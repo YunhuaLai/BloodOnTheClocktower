@@ -282,6 +282,48 @@ test("repeated edits in one sheet session write one timeline entry; untouched se
   assert.equal(savedGame(modules).timeline.filter((entry) => entry.text.includes(" 更新：")).length, 2);
 });
 
+test("the update line names what changed and leaves untouched defaults out", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  const player = game.players[1];
+  const open = () => modules.actions.handleNotesAction(button("open-player", { playerId: player.id }));
+  const close = () => modules.actions.handleNotesAction(button("close-player-sheet", { playerId: player.id }));
+  const cycle = (field) => modules.actions.handleNotesAction(button("cycle-player-field", { playerId: player.id, field }));
+  const lastUpdate = () => updateEntries(game)[0].text;
+
+  // Tagging alone: the tag is the whole line, with no 判断 未知 / 状态 存 / 状态词 ? padding.
+  open();
+  modules.actions.handleNotesAction(button("toggle-tag", { playerId: player.id, tag: "suspicious" }));
+  close();
+  assert.equal(lastUpdate(), "2号位 更新：标签 可疑");
+
+  // A judgement is listed once set, and still listed when this edit sets it back to the default.
+  open();
+  cycle("alignment");
+  close();
+  assert.equal(lastUpdate(), "2号位 更新：标签 可疑；判断 好");
+  open();
+  cycle("alignment");
+  cycle("alignment");
+  cycle("alignment");
+  close();
+  assert.equal(player.alignment, "unknown");
+  assert.equal(lastUpdate(), "2号位 更新：标签 可疑；判断 未知");
+
+  // Removing the last tag says so instead of writing an empty line.
+  open();
+  modules.actions.handleNotesAction(button("toggle-tag", { playerId: player.id, tag: "suspicious" }));
+  close();
+  assert.equal(lastUpdate(), "2号位 更新：标签 无");
+
+  // A name-only edit is not an empty line either (the name is already in the label).
+  open();
+  modules.actions.handleNotesFieldChange(playerInput(player.id, "name", "小明"));
+  close();
+  assert.equal(lastUpdate(), "2号位 小明 更新：称呼 小明");
+  assert.equal(updateEntries(game).length, 5);
+});
+
 test("storyteller games keep their two tabs and inline saving without timeline entries", async (t) => {
   const modules = await loadFrontend(t);
   const game = openGame(modules, "storyteller", { mode: "storyteller" });
