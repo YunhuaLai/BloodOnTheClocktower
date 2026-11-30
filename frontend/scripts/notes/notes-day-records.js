@@ -45,6 +45,8 @@ export function createDayRecord(dayNumber) {
     executedSurvived: false,
     // Manual alive count for the vote threshold; null derives it from deaths.
     aliveCount: null,
+    // Kept for older versions and backups: set while the day has a vote summary to show (see
+    // hasDayPublicSummary), empty otherwise. Edits save on their own, so nothing waits for a save.
     publicRecordSavedAt: "",
   };
 }
@@ -100,12 +102,16 @@ function normalizeAbilityRecord(record, playerCount) {
   };
 }
 
+// changedStatus: the automatic execution is what marked the player executed. False when they were
+// already dead (by hand or otherwise), so undoing the execution leaves their death alone. Null for
+// entries saved before the flag existed: syncAutoExecutionStatuses then judges by the player's death.
 export function normalizeAutoExecutionApplied(applied, playerCount) {
   return Array.isArray(applied)
     ? applied
         .map((entry) => ({
           dayNumber: clampNumber(Number(entry?.dayNumber) || 1, 1, 99),
           seat: normalizeSeatValue(entry?.seat, playerCount),
+          changedStatus: typeof entry?.changedStatus === "boolean" ? entry.changedStatus : null,
         }))
         .filter((entry) => entry.seat)
     : [];
@@ -161,7 +167,45 @@ export function normalizeDayRecords(records, playerCount) {
     }
   });
 
+  // Older versions only showed a day's summary after 保存到白天末尾. Now it follows the day's content:
+  // a day noted but never saved gets a summary, and a stamp left on a day with nothing to show goes.
+  normalized.forEach((record) => {
+    if (!hasDayPublicSummary(record)) {
+      record.publicRecordSavedAt = "";
+    } else if (!record.publicRecordSavedAt) {
+      record.publicRecordSavedAt = getLatestNominationTime(record);
+    }
+  });
+
   return normalized.sort((left, right) => left.dayNumber - right.dayNumber);
+}
+
+// A nomination counts once someone is nominated: votes only count toward an execution then, and it
+// is what makes a line of the summary. Without a nominee it is still being filled in (待补全).
+export function isNominationComplete(nomination) {
+  return Boolean(nomination?.nomineeSeat);
+}
+
+// Whether the day has a 投票与处决 summary for the timeline: a nomination with a nominee, or an
+// execution set by hand. A day with nothing (or only half-filled nominations) shows none.
+export function hasDayPublicSummary(record) {
+  return Boolean(
+    record &&
+      ((record.nominations || []).some(isNominationComplete) || record.executionOverride),
+  );
+}
+
+function getLatestNominationTime(record) {
+  const times = (record.nominations || []).map((nomination) => String(nomination.createdAt || "")).filter(Boolean).sort();
+  return times[times.length - 1] || new Date().toISOString();
+}
+
+// After any edit of a day's public actions: keep publicRecordSavedAt in step with the summary.
+export function touchDayPublicRecord(record) {
+  if (!record) {
+    return;
+  }
+  record.publicRecordSavedAt = hasDayPublicSummary(record) ? new Date().toISOString() : "";
 }
 
 export function ensureDayRecords(game) {
@@ -311,6 +355,22 @@ function getPlayerBySeat(game, seat) {
   return (game?.players || []).find((player) => Number(player.seat) === Number(seat)) || null;
 }
 
+// Older entries carry no changedStatus flag, and older versions added one even for a player who was
+// already dead. For those, only a death that looks exactly like the automatic one (executed on that
+// day) is treated as the sync's own work; anything else was set by hand and is left alone.
+function wasExecutedAutomatically(player, entry) {
+  if (typeof entry.changedStatus === "boolean") {
+    return entry.changedStatus;
+  }
+  const death = player?.death;
+  return Boolean(
+    death &&
+      death.cause === "execution" &&
+      death.phaseType === "day" &&
+      Number(death.phaseNumber) === Number(entry.dayNumber),
+  );
+}
+
 export function syncAutoExecutionStatuses(game) {
   if (!game) {
     return [];
@@ -321,12 +381,18 @@ export function syncAutoExecutionStatuses(game) {
     getMaxSeatNumber(game) || game.playerCount,
   );
 
+  // Undo what the last sync did, then work it out again from the day records: a vote changed back,
+  // a nominee changed or a nomination deleted leaves nobody executed by mistake. A ghost vote marked
+  // on a player who is executed again is kept; one on a player brought back is cleared below.
+  const undone = new Map();
   previous.forEach((entry) => {
     const player = getPlayerBySeat(game, entry.seat);
-    if (player?.status === "executed") {
-      player.status = "alive";
-      player.death = null;
+    if (player?.status !== "executed" || !wasExecutedAutomatically(player, entry)) {
+      return;
     }
+    undone.set(player, Boolean(player.ghostVoteUsed));
+    player.status = "alive";
+    player.death = null;
   });
 
   game.autoExecutionApplied = [];
@@ -340,7 +406,8 @@ export function syncAutoExecutionStatuses(game) {
 
     // Executing an already-dead player keeps their original death.
     const player = getPlayerBySeat(game, result.seat);
-    if (player && !isDeadStatus(player.status)) {
+    const changedStatus = Boolean(player && !isDeadStatus(player.status));
+    if (changedStatus) {
       player.status = "executed";
       player.death = normalizeDeath(
         { phaseType: "day", phaseNumber: record.dayNumber, cause: "execution" },
@@ -348,10 +415,20 @@ export function syncAutoExecutionStatuses(game) {
       );
     }
 
+    if (changedStatus && undone.has(player)) {
+      player.ghostVoteUsed = undone.get(player);
+      undone.delete(player);
+    }
+
     applied.push({
       dayNumber: record.dayNumber,
       seat: result.seat,
+      changedStatus,
     });
+  });
+
+  undone.forEach((_, player) => {
+    player.ghostVoteUsed = false;
   });
 
   game.autoExecutionApplied = applied;

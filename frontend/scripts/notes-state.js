@@ -456,12 +456,12 @@ function normalizePlayer(player, index, options = {}) {
   const status = noteStatusOptions.some((option) => option.value === rawStatus)
     ? rawStatus
     : "alive";
-  const normalizedCondition =
-    player?.condition === "drunk" ? "poisoned" : player?.condition;
+  // 醉酒 is kept as stored: the storyteller view sets it apart from 中毒, and the player view already
+  // shows and cycles it as 中毒/醉酒 (notes-player-render.js / notes-player-actions.js).
   const condition = noteConditionOptions.some(
-    (option) => option.value === normalizedCondition,
+    (option) => option.value === player?.condition,
   )
-    ? normalizedCondition
+    ? player.condition
     : "unknown";
   const alignment = noteAlignmentOptions.some(
     (option) => option.value === player?.alignment,

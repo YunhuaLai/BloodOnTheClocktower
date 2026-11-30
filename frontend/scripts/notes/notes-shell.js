@@ -1191,6 +1191,10 @@ function renderGamePage(notes, game) {
   // The player sheet scrolls on its own, and every edit re-renders it: keep it where the user was.
   const scrolled = app.querySelector?.("[data-scroll-key]");
   const scrollState = scrolled ? { key: scrolled.dataset.scrollKey, top: scrolled.scrollTop } : null;
+  // The day panel saves (and re-renders) on every vote chip or select: keep focus on the control the
+  // user was on, without scrolling, so several votes can be ticked in a row.
+  const focusKey = document.activeElement?.dataset?.focusKey || "";
+  const pageScrollY = focusKey && typeof window.scrollY === "number" ? window.scrollY : null;
   app.innerHTML = `
     <section class="notes-shell">
       ${renderNotesStageBar(game)}
@@ -1213,6 +1217,15 @@ function renderGamePage(notes, game) {
     if (target?.dataset.scrollKey === scrollState.key) {
       target.scrollTop = scrollState.top;
     }
+  }
+  if (focusKey) {
+    const focusTarget = [...(app.querySelectorAll?.("[data-focus-key]") || [])].find(
+      (element) => element.dataset.focusKey === focusKey,
+    );
+    focusTarget?.focus?.({ preventScroll: true });
+  }
+  if (pageScrollY !== null && window.scrollY !== pageScrollY) {
+    window.scrollTo?.(window.scrollX || 0, pageScrollY);
   }
   applySeatAngles(app);
 }

@@ -103,6 +103,28 @@ function readGroups(html) {
     });
 }
 
+// The day panel's selects and vote chips, as the page's change handler sees them.
+function pickSeat(modules, dayNumber, nominationId, nominationField, value) {
+  const select = {
+    value,
+    type: "select-one",
+    dataset: { dayNumber: String(dayNumber), nominationId, nominationField },
+    closest: (selector) => (selector === "[data-day-number][data-nomination-id][data-nomination-field]" ? select : null),
+  };
+  modules.actions.handleNotesFieldChange(select, true);
+}
+
+function tickVote(modules, dayNumber, nominationId, seat, checked = true) {
+  const chip = {
+    type: "checkbox",
+    checked,
+    value: "on",
+    dataset: { dayNumber: String(dayNumber), nominationId, voterSeat: String(seat) },
+    closest: (selector) => (selector === "[data-day-number][data-nomination-id][data-voter-seat]" ? chip : null),
+  };
+  modules.actions.handleNotesFieldChange(chip, true);
+}
+
 function entry(id, type, phase, text) {
   return { id, type, phase, text, createdAt: "2026-01-01T00:00:00.000Z" };
 }
@@ -330,22 +352,20 @@ for (const mode of ["player", "storyteller"]) {
     const modules = await loadFrontend(t);
     const game = openGame(modules, { mode }, { phaseType: "day", phaseNumber: 1 });
 
-    // Day 1: two nominations, votes, saved to the day's end; the execution follows the votes.
+    // Day 1: two nominations and their votes; the summary and the execution follow every edit.
     modules.actions.handleNotesAction(button("add-nomination", { dayNumber: "1" }));
     modules.actions.handleNotesAction(button("add-nomination", { dayNumber: "1" }));
     const [first, second] = game.dayRecords[0].nominations;
-    first.nominatorSeat = "1";
-    first.nomineeSeat = "2";
-    first.voterSeats = ["1", "3", "4", "5"];
-    second.nominatorSeat = "3";
-    second.nomineeSeat = "6";
-    second.voterSeats = ["1"];
-    // Before saving, the panel at the top says so; the day's group does not repeat it.
-    let groups = readGroups(render(modules));
-    assert.equal(groups.length, 0);
-    assert.ok(modules.app.innerHTML.includes("投票和处决会在点击保存后写入当天白天末尾"));
-    assert.ok(!modules.app.innerHTML.includes("还没保存到白天末尾"));
-    modules.actions.handleNotesAction(button("save-day-public-record", { dayNumber: "1" }));
+    pickSeat(modules, 1, first.id, "nominatorSeat", "1");
+    pickSeat(modules, 1, first.id, "nomineeSeat", "2");
+    ["1", "3", "4", "5"].forEach((seat) => tickVote(modules, 1, first.id, seat));
+    pickSeat(modules, 1, second.id, "nominatorSeat", "3");
+    pickSeat(modules, 1, second.id, "nomineeSeat", "6");
+    tickVote(modules, 1, second.id, "1");
+    let groups = readGroups(modules.app.innerHTML);
+    assert.deepEqual(groups.map((group) => group.key), ["day-1"]);
+    assert.ok(groups[0].body.includes("处决结果：2号（4 票）"));
+    assert.ok(!modules.app.innerHTML.includes("保存到白天末尾"));
     assert.equal(game.players[1].status, "executed");
 
     // Night 2: the panel is gone, but day 1 is reachable from the picker and from its group.
@@ -368,17 +388,10 @@ for (const mode of ["player", "storyteller"]) {
     // Change the second nomination to outvote the first (through the vote chips): seat 6 is executed
     // instead of seat 2.
     for (const seat of ["2", "3", "4", "5"]) {
-      const chip = {
-        type: "checkbox",
-        checked: true,
-        value: "on",
-        dataset: { dayNumber: "1", nominationId: second.id, voterSeat: seat },
-        closest: (selector) => (selector === "[data-day-number][data-nomination-id][data-voter-seat]" ? chip : null),
-      };
-      modules.actions.handleNotesFieldChange(chip, true);
+      tickVote(modules, 1, second.id, seat);
     }
     assert.deepEqual(game.dayRecords[0].nominations[1].voterSeats, ["1", "2", "3", "4", "5"]);
-    modules.actions.handleNotesAction(button("save-day-public-record", { dayNumber: "1" }));
+    // No save step: the change is already in the summary and in the players' status.
     assert.equal(game.players[5].status, "executed");
     assert.equal(game.players[1].status, "alive");
     groups = readGroups(modules.app.innerHTML);
@@ -477,10 +490,9 @@ test("entries with a hand-typed phase show in an open 其他 group; 夜晚 0 cou
 function recordDayOne(modules, game) {
   modules.actions.handleNotesAction(button("add-nomination", { dayNumber: "1" }));
   const [nomination] = game.dayRecords.find((record) => record.dayNumber === 1).nominations;
-  nomination.nominatorSeat = "1";
-  nomination.nomineeSeat = "2";
-  nomination.voterSeats = ["1", "3", "4", "5"];
-  modules.actions.handleNotesAction(button("save-day-public-record", { dayNumber: "1" }));
+  pickSeat(modules, 1, nomination.id, "nominatorSeat", "1");
+  pickSeat(modules, 1, nomination.id, "nomineeSeat", "2");
+  ["1", "3", "4", "5"].forEach((seat) => tickVote(modules, 1, nomination.id, seat));
 }
 
 function snapshot(game) {
@@ -601,7 +613,7 @@ test("jumping back keeps the timeline, day records and deaths; jumping forward a
   // Day 1's panel is back on top with its saved nomination; later groups are still listed.
   const html = modules.app.innerHTML;
   assert.ok(html.includes("第 1 天公开行动"));
-  assert.ok(html.includes("已写入当天白天末尾"));
+  assert.ok(html.includes("改动自动保存"));
   const groups = readGroups(html);
   assert.deepEqual(groups.map((group) => group.key), ["night-4", "day-1", "night-1"]);
   assert.ok(groups.find((group) => group.key === "day-1").open);
@@ -651,39 +663,4 @@ test("leaving the tab or the game closes the phase picker", async (t) => {
   modules.actions.handleNotesAction(button("open-phase-picker"));
   modules.actions.handleNotesAction(button("go-home"));
   assert.equal(modules.state.notes.ui.phasePickerOpen, false);
-});
-
-// --- Unsaved-nominations reminder ----------------------------------------------------------------
-
-test("a day with only unsaved nominations says 未保存 in its group title, not 0 条", async (t) => {
-  const modules = await loadFrontend(t);
-  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 1 });
-  modules.actions.handleNotesAction(button("add-nomination", { dayNumber: "1" }));
-  game.dayRecords[0].nominations[0].nomineeSeat = "2";
-  setPhase(modules, "night", 2);
-  const dayOne = readGroups(modules.app.innerHTML).find((group) => group.key === "day-1");
-  assert.ok(dayOne);
-  assert.ok(!dayOne.summary.includes("0 条"));
-  assert.ok(dayOne.summary.includes("未保存"));
-  assert.ok(dayOne.body.includes("还没保存到白天末尾"));
-});
-
-test("during the day the unsaved reminder shows once, in the panel at the top", async (t) => {
-  const modules = await loadFrontend(t);
-  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 2 });
-  game.timeline = [entry("d2", "info", "白天 2", "白天的发言")];
-  modules.actions.handleNotesAction(button("add-nomination", { dayNumber: "2" }));
-  game.dayRecords.find((record) => record.dayNumber === 2).nominations[0].nomineeSeat = "2";
-  let html = render(modules);
-  assert.equal(html.split("还没保存到白天末尾").length - 1, 0);
-  assert.equal(html.split("投票和处决会在点击保存后写入当天白天末尾").length - 1, 1);
-  const dayTwo = readGroups(html).find((group) => group.key === "day-2");
-  assert.equal(dayTwo.count, 1);
-  assert.ok(!dayTwo.summary.includes("未保存"));
-
-  // With a past day's panel on top instead, the group carries the reminder again.
-  modules.actions.handleNotesAction(button("edit-day-record", { dayNumber: "1" }));
-  html = modules.app.innerHTML;
-  assert.ok(html.includes("第 1 天公开行动（补记）"));
-  assert.equal(html.split("还没保存到白天末尾").length - 1, 1);
 });

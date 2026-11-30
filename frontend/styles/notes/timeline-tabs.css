@@ -136,26 +136,22 @@
   border-color: var(--blue);
 }
 
-.notes-public-record-save {
-  display: grid;
-  gap: 10px;
-  align-items: center;
-  padding: 10px 12px;
-  background: #fffaf0;
-  border: 1px solid rgba(221, 176, 51, 0.45);
-  border-radius: 8px;
-}
-
-.notes-public-record-save span {
+.notes-day-record-autosave {
+  margin: 0;
   color: var(--muted);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
-.notes-public-record-save .secondary-link {
-  min-height: 44px;
-  margin: 0;
-  justify-content: center;
+.notes-nomination-incomplete {
+  margin-left: 8px;
+  padding: 1px 6px;
+  color: #7a5a00;
+  background: #fffaf0;
+  border: 1px solid rgba(221, 176, 51, 0.45);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 900;
 }
 
 /* 时间线 tab: the phase's main action on top, then the record grouped by phase. */
@@ -254,39 +250,10 @@
   font-size: 13px;
 }
 
-.notes-timeline-group-count + .notes-timeline-group-count {
-  margin-left: 0;
-}
-
-.notes-timeline-group-count--pending {
-  padding: 1px 6px;
-  color: #7a5a00;
-  background: #fffaf0;
-  border: 1px solid rgba(221, 176, 51, 0.45);
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 900;
-}
-
 .notes-timeline-group-body {
   display: grid;
   gap: 8px;
   padding: 0 10px 10px;
-}
-
-.notes-timeline-pending {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  color: var(--muted);
-  background: #fffaf0;
-  border: 1px solid rgba(221, 176, 51, 0.45);
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 800;
 }
 
 .notes-timeline-fab {
@@ -364,10 +331,6 @@
 
   .notes-voter-grid {
     grid-template-columns: repeat(auto-fit, minmax(46px, 1fr));
-  }
-
-  .notes-public-record-save {
-    grid-template-columns: minmax(0, 1fr) minmax(180px, 220px);
   }
 }
 
