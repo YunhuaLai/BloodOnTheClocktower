@@ -1,5 +1,8 @@
 import { clampNumber, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, ensureNotesState, getActiveGame, importNotesBackup, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getGameScript, getSetupFabledRoleOptions, isFabledRole, isTravellerRole } from "../notes-claims.js";
+import { remapGameSeats } from "./notes-seat-remap.js";
+import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
+import { findAcquiredRole } from "./notes-acquired-abilities.js";
 import { createNominationRecord, getDayRecord, normalizeAliveCount, normalizeSeatValue, syncAutoExecutionStatuses, touchDayPublicRecord } from "./notes-day-records.js";
 import { newTimelineTypeOptions, phaseTypeOptions, scriptModeOptions, state } from "../state.js";
 import { createId } from "../utils.js";
@@ -525,7 +528,7 @@ export function updateNominationRecordField(dayNumber, nominationId, field, valu
 export function updateNominationVoter(dayNumber, nominationId, seat, checked) {
   const game = getActiveGame();
   const nomination = findNomination(game, dayNumber, nominationId);
-  const voterSeat = normalizeSeatValue(seat, game?.playerCount || 15);
+  const voterSeat = normalizeSeatValue(seat, getMaxSeatNumber(game) || 15);
   if (!game || !nomination || !voterSeat) {
     return;
   }
@@ -631,6 +634,58 @@ export function addTravellerToGame(value) {
   return true;
 }
 
+// Removes a traveller from `game` in place. The travellers after them move up a seat, and every record
+// that points at a seat follows its player; records pointing at the traveller who left are dropped.
+// Returns how many references were dropped.
+function applyTravellerRemoval(game, player) {
+  const remaining = game.players.filter((item) => item.id !== player.id);
+  const residentCount = remaining.filter((item) => !isTravellerPlayer(item)).length;
+  const seatMap = new Map([[Number(player.seat), 0]]);
+  remaining.filter(isTravellerPlayer).forEach((item, index) => {
+    const nextSeat = residentCount + index + 1;
+    if (Number(item.seat) !== nextSeat) {
+      seatMap.set(Number(item.seat), nextSeat);
+    }
+  });
+
+  const { dropped } = remapGameSeats(game, seatMap, { roles: state.roles, resolveRole: findAcquiredRole });
+  game.players = remaining;
+  normalizeTravellerSeats(game);
+  syncTravellerRoleIds(game);
+  // The day's ability items carry text written from the old seats ("目标 10"): write them again.
+  const sources = new Map();
+  (game.dayRecords || []).forEach((record) =>
+    (record.abilityRecords || []).forEach((item) => {
+      if (!sources.has(item.playerId)) {
+        sources.set(item.playerId, new Set());
+      }
+      sources.get(item.playerId).add(item.source === "storyteller" ? "storyteller" : "player");
+    }),
+  );
+  game.players.forEach((item) => {
+    (sources.get(item.id) || []).forEach((source) => syncAbilityRecordsForPlayer(game, item, source));
+  });
+  syncAutoExecutionStatuses(game);
+  return dropped;
+}
+
+// Status changes the removal would cause (a past day's threshold depends on how many were alive):
+// "2号 变为被处决", "6号 恢复存活".
+function describeStatusChanges(before, after) {
+  return after.players
+    .map((player) => {
+      const old = before.players.find((item) => item.id === player.id);
+      if (!old || old.status === player.status) {
+        return "";
+      }
+      if (player.status === "executed") {
+        return `${player.seat}号 变为被处决`;
+      }
+      return player.status === "alive" ? `${player.seat}号 恢复存活` : "";
+    })
+    .filter(Boolean);
+}
+
 export function removeTravellerFromGame(playerId) {
   const game = getActiveGame();
   const player = game?.players.find((item) => item.id === playerId);
@@ -638,17 +693,22 @@ export function removeTravellerFromGame(playerId) {
     return false;
   }
 
-  if (!window.confirm(`移除 ${player.seat}号旅行者？`)) {
+  // Try it on a copy first, so the confirmation can say what goes and what changes.
+  const preview = JSON.parse(JSON.stringify(game));
+  const dropped = applyTravellerRemoval(preview, preview.players.find((item) => item.id === playerId));
+  const changes = describeStatusChanges(game, preview);
+  const notes = [
+    dropped ? `记录里有 ${dropped} 处涉及这名旅行者（提名、投票、技能等），移除后会一并删去。` : "",
+    changes.length ? `按剩下的票重新结算：${changes.join("，")}。` : "",
+  ].filter(Boolean);
+  if (!window.confirm([`移除 ${player.seat}号旅行者？`, ...notes].join("\n"))) {
     return false;
   }
 
-  game.players = game.players.filter((item) => item.id !== playerId);
-  normalizeTravellerSeats(game);
-  syncTravellerRoleIds(game);
+  applyTravellerRemoval(game, player);
   if (state.notes.ui.selectedPlayerId === playerId) {
     state.notes.ui.selectedPlayerId = getSelectedPlayerIdForGame(game);
   }
-  syncAutoExecutionStatuses(game);
   game.timeline.unshift({
     id: createId("note"),
     type: "info",

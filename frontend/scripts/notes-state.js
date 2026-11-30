@@ -645,10 +645,12 @@ function normalizeGame(game, index) {
           .filter((entry) => entry.text)
       : [],
     suspectedRoles: cloneSuspectedRoles(game?.suspectedRoles),
-    dayRecords: normalizeDayRecords(game?.dayRecords, playerCount),
+    // Travellers sit after the residents: their seats count too, or their votes and nominations
+    // would be dropped on every load.
+    dayRecords: normalizeDayRecords(game?.dayRecords, normalizedPlayers.length),
     autoExecutionApplied: normalizeAutoExecutionApplied(
       game?.autoExecutionApplied,
-      playerCount,
+      normalizedPlayers.length,
     ),
     inference: normalizeInference(game?.inference),
     storyteller: normalizeStorytellerState(game?.storyteller),
