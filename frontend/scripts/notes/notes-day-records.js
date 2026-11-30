@@ -103,15 +103,15 @@ function normalizeAbilityRecord(record, playerCount) {
 }
 
 // changedStatus: the automatic execution is what marked the player executed. False when they were
-// already dead (by hand or otherwise), so undoing the execution leaves their death alone. Entries from
-// before the flag existed count as changed, as they always did.
+// already dead (by hand or otherwise), so undoing the execution leaves their death alone. Null for
+// entries saved before the flag existed: syncAutoExecutionStatuses then judges by the player's death.
 export function normalizeAutoExecutionApplied(applied, playerCount) {
   return Array.isArray(applied)
     ? applied
         .map((entry) => ({
           dayNumber: clampNumber(Number(entry?.dayNumber) || 1, 1, 99),
           seat: normalizeSeatValue(entry?.seat, playerCount),
-          changedStatus: entry?.changedStatus !== false,
+          changedStatus: typeof entry?.changedStatus === "boolean" ? entry.changedStatus : null,
         }))
         .filter((entry) => entry.seat)
     : [];
@@ -355,6 +355,22 @@ function getPlayerBySeat(game, seat) {
   return (game?.players || []).find((player) => Number(player.seat) === Number(seat)) || null;
 }
 
+// Older entries carry no changedStatus flag, and older versions added one even for a player who was
+// already dead. For those, only a death that looks exactly like the automatic one (executed on that
+// day) is treated as the sync's own work; anything else was set by hand and is left alone.
+function wasExecutedAutomatically(player, entry) {
+  if (typeof entry.changedStatus === "boolean") {
+    return entry.changedStatus;
+  }
+  const death = player?.death;
+  return Boolean(
+    death &&
+      death.cause === "execution" &&
+      death.phaseType === "day" &&
+      Number(death.phaseNumber) === Number(entry.dayNumber),
+  );
+}
+
 export function syncAutoExecutionStatuses(game) {
   if (!game) {
     return [];
@@ -366,14 +382,17 @@ export function syncAutoExecutionStatuses(game) {
   );
 
   // Undo what the last sync did, then work it out again from the day records: a vote changed back,
-  // a nominee changed or a nomination deleted leaves nobody executed by mistake.
+  // a nominee changed or a nomination deleted leaves nobody executed by mistake. A ghost vote marked
+  // on a player who is executed again is kept; one on a player brought back is cleared below.
+  const undone = new Map();
   previous.forEach((entry) => {
     const player = getPlayerBySeat(game, entry.seat);
-    if (entry.changedStatus && player?.status === "executed") {
-      player.status = "alive";
-      player.death = null;
-      player.ghostVoteUsed = false;
+    if (player?.status !== "executed" || !wasExecutedAutomatically(player, entry)) {
+      return;
     }
+    undone.set(player, Boolean(player.ghostVoteUsed));
+    player.status = "alive";
+    player.death = null;
   });
 
   game.autoExecutionApplied = [];
@@ -396,11 +415,20 @@ export function syncAutoExecutionStatuses(game) {
       );
     }
 
+    if (changedStatus && undone.has(player)) {
+      player.ghostVoteUsed = undone.get(player);
+      undone.delete(player);
+    }
+
     applied.push({
       dayNumber: record.dayNumber,
       seat: result.seat,
       changedStatus,
     });
+  });
+
+  undone.forEach((_, player) => {
+    player.ghostVoteUsed = false;
   });
 
   game.autoExecutionApplied = applied;

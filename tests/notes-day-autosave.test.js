@@ -353,3 +353,95 @@ test("older saves: saved days still show, days noted but never saved now show to
     [[1, "2", true], [2, "6", true]],
   );
 });
+
+test("a ghost vote marked on an executed player survives later edits and a reload", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  const id = addNomination(modules, game);
+  pickSeat(modules, 1, id, "nomineeSeat", 2);
+  vote(modules, 1, id, [1, 3, 4, 5]);
+  assert.equal(status(game, 2), "executed");
+  game.players[1].ghostVoteUsed = true;
+
+  // Day 2's panel being edited re-runs the sync for every day.
+  game.phaseNumber = 2;
+  addNomination(modules, game, 2);
+  assert.equal(game.players[1].ghostVoteUsed, true);
+
+  modules.notes.flushNotesState();
+  modules.state.notes.loaded = false;
+  modules.notes.ensureNotesState();
+  assert.equal(modules.notes.getActiveGame().players[1].ghostVoteUsed, true);
+
+  // Brought back to life by changing the votes: the ghost vote goes with the death.
+  modules.state.notes.ui.screen = "game";
+  vote(modules, 1, modules.notes.getActiveGame().dayRecords[0].nominations[0].id, [5], false);
+  const reloaded = modules.notes.getActiveGame();
+  assert.equal(status(reloaded, 2), "alive");
+  assert.equal(reloaded.players[1].ghostVoteUsed, false);
+});
+
+test("an old autoExecutionApplied entry does not rewrite a death that was set by hand", async (t) => {
+  const modules = await loadFrontend(t);
+  const players = Array.from({ length: 7 }, (_, index) => ({ id: `p${index + 1}`, seat: index + 1, status: "alive" }));
+  // Seat 3 was marked executed on day 1 by hand; day 2's votes later went to seat 3 too, and older
+  // versions logged an entry for that even though seat 3 was already dead.
+  players[2] = { id: "p3", seat: 3, status: "executed", death: { phaseType: "day", phaseNumber: 1, cause: "execution" } };
+  modules.notes.importNotesBackup({
+    schemaVersion: 2,
+    games: [
+      {
+        id: "old-entry",
+        playerCount: 7,
+        phaseType: "night",
+        phaseNumber: 3,
+        players,
+        dayRecords: [{ dayNumber: 2, nominations: [{ id: "n", nomineeSeat: "3", voterSeats: ["1", "2", "4", "5"] }], publicRecordSavedAt: "2026-01-02T00:00:00.000Z" }],
+        autoExecutionApplied: [{ dayNumber: 2, seat: "3" }],
+      },
+    ],
+  });
+  const game = modules.state.notes.games[0];
+  assert.equal(status(game, 3), "executed");
+  assert.deepEqual(game.players[2].death, { phaseType: "day", phaseNumber: 1, cause: "execution" });
+  assert.deepEqual(game.autoExecutionApplied, [{ dayNumber: 2, seat: "3", changedStatus: false }]);
+});
+
+test("the day panel keeps focus on the control in use and the page where it was", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  const id = addNomination(modules, game);
+  pickSeat(modules, 1, id, "nomineeSeat", 2);
+
+  // Minimal DOM: the chip the user tapped is focused, the page is scrolled down.
+  const focused = [];
+  const chip = { dataset: { focusKey: `vote:${id}:3` }, focus: (options) => focused.push(options) };
+  const other = { dataset: { focusKey: `vote:${id}:4` }, focus: () => focused.push("wrong") };
+  global.document.activeElement = { dataset: { focusKey: `vote:${id}:3` } };
+  modules.app.querySelectorAll = (selector) => (selector === "[data-focus-key]" ? [other, chip] : []);
+  const scrolls = [];
+  global.window.scrollX = 0;
+  global.window.scrollY = 640;
+  global.window.scrollTo = (x, y) => scrolls.push([x, y]);
+  // (loadFrontend's own cleanup puts the real globals back.)
+
+  vote(modules, 1, id, [3]);
+  assert.deepEqual(focused, [{ preventScroll: true }]);
+  assert.deepEqual(scrolls, [], "nothing to restore while the page stayed put");
+  // The browser moved the page during the re-render: it goes back.
+  global.window.scrollTo = (x, y) => scrolls.push([x, y]);
+  const originalInner = Object.getOwnPropertyDescriptor(modules.app, "innerHTML");
+  let value = modules.app.innerHTML;
+  Object.defineProperty(modules.app, "innerHTML", {
+    configurable: true,
+    get: () => value,
+    set: (next) => {
+      value = next;
+      global.window.scrollY = 0;
+    },
+  });
+  vote(modules, 1, id, [4]);
+  Object.defineProperty(modules.app, "innerHTML", originalInner);
+  modules.app.innerHTML = value;
+  assert.deepEqual(scrolls, [[0, 640]]);
+});
