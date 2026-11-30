@@ -1,5 +1,6 @@
 import { clampNumber, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, ensureNotesState, getActiveGame, importNotesBackup, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getGameScript, getSetupFabledRoleOptions, isFabledRole, isTravellerRole } from "../notes-claims.js";
+import { remapGameSeats } from "./notes-seat-remap.js";
 import { createNominationRecord, getDayRecord, normalizeAliveCount, normalizeSeatValue, syncAutoExecutionStatuses, touchDayPublicRecord } from "./notes-day-records.js";
 import { newTimelineTypeOptions, phaseTypeOptions, scriptModeOptions, state } from "../state.js";
 import { createId } from "../utils.js";
@@ -525,7 +526,7 @@ export function updateNominationRecordField(dayNumber, nominationId, field, valu
 export function updateNominationVoter(dayNumber, nominationId, seat, checked) {
   const game = getActiveGame();
   const nomination = findNomination(game, dayNumber, nominationId);
-  const voterSeat = normalizeSeatValue(seat, game?.playerCount || 15);
+  const voterSeat = normalizeSeatValue(seat, getMaxSeatNumber(game) || 15);
   if (!game || !nomination || !voterSeat) {
     return;
   }
@@ -638,11 +639,28 @@ export function removeTravellerFromGame(playerId) {
     return false;
   }
 
-  if (!window.confirm(`移除 ${player.seat}号旅行者？`)) {
+  // The travellers after this one move up a seat: work out who goes where before anything changes,
+  // so every record that points at a seat can follow its player.
+  const remaining = game.players.filter((item) => item.id !== playerId);
+  const residentCount = remaining.filter((item) => !isTravellerPlayer(item)).length;
+  const seatMap = new Map([[Number(player.seat), 0]]);
+  remaining.filter(isTravellerPlayer).forEach((item, index) => {
+    const nextSeat = residentCount + index + 1;
+    if (Number(item.seat) !== nextSeat) {
+      seatMap.set(Number(item.seat), nextSeat);
+    }
+  });
+  const { dropped } = remapGameSeats(game, seatMap, { roles: state.roles, dryRun: true });
+  const warning = dropped
+    ? `
+记录里有 ${dropped} 处指向这名旅行者（提名、投票、技能目标等），移除后会一并删去，投票数和处决结果可能随之变化。`
+    : "";
+  if (!window.confirm(`移除 ${player.seat}号旅行者？${warning}`)) {
     return false;
   }
 
-  game.players = game.players.filter((item) => item.id !== playerId);
+  remapGameSeats(game, seatMap, { roles: state.roles });
+  game.players = remaining;
   normalizeTravellerSeats(game);
   syncTravellerRoleIds(game);
   if (state.notes.ui.selectedPlayerId === playerId) {
