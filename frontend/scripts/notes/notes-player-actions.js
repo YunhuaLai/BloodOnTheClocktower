@@ -1,5 +1,5 @@
 import { clearPlayerDraft, clonePlayerForDraft, cloneRoleInfo, getActiveGame, getPlayerDraft, saveNotesState, setPlayerDraft } from "../notes-state.js";
-import { noteAlignmentOptions, noteConditionOptions, noteStatusOptions, state } from "../state.js";
+import { noteAlignmentOptions, noteConditionOptions, noteStatusOptions, noteTagOptions, state } from "../state.js";
 import { createId, getOptionLabel } from "../utils.js";
 import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
 import { formatPhaseLabel, getPlayerLabel } from "./notes-core.js";
@@ -353,10 +353,25 @@ export function adjustPlayerDraftRoleInfoRows(playerId, section, step, phase = n
   return true;
 }
 
-function buildPlayerSaveSummary(player, game = getActiveGame()) {
+function getStatusText(player) {
+  return getDeathBadge(player) || getOptionLabel(noteStatusOptions, player.status);
+}
+
+function getTagsText(player) {
+  return (player.tags || []).map((tag) => getOptionLabel(noteTagOptions, tag)).join("、");
+}
+
+/**
+ * The update line is a snapshot of what is recorded about the player. A field still at its default is left
+ * out unless this edit changed it (`before` is the player as the edit found them), so tagging a seat reads
+ * "标签 可疑" rather than a row of untouched defaults, and setting a judgement back to 未知 is still recorded.
+ */
+function buildPlayerSaveSummary(player, game = getActiveGame(), before = null) {
   const parts = [];
   if (player.claim) {
     parts.push(`自称 ${player.claim}`);
+  } else if (before?.claim) {
+    parts.push("自称 已清除");
   }
 
   // The saved update keeps every record (the overview shows only the latest few).
@@ -367,12 +382,32 @@ function buildPlayerSaveSummary(player, game = getActiveGame()) {
 
   if (player.extraInfo) {
     parts.push(player.extraInfo);
+  } else if (before?.extraInfo) {
+    parts.push("额外信息 已清除");
   }
 
-  parts.push(`判断 ${getOptionLabel(noteAlignmentOptions, player.alignment)}`);
-  parts.push(`状态 ${getDeathBadge(player) || getOptionLabel(noteStatusOptions, player.status)}`);
-  parts.push(`状态词 ${getOptionLabel(noteConditionOptions, player.condition)}`);
-  return parts.join("；");
+  const tagsText = getTagsText(player);
+  if (tagsText) {
+    parts.push(`标签 ${tagsText}`);
+  } else if (before && getTagsText(before)) {
+    parts.push("标签 无");
+  }
+
+  if (player.alignment !== "unknown" || (before && before.alignment !== player.alignment)) {
+    parts.push(`判断 ${getOptionLabel(noteAlignmentOptions, player.alignment)}`);
+  }
+  if (player.status !== "alive" || (before && getStatusText(before) !== getStatusText(player))) {
+    parts.push(`状态 ${getStatusText(player)}`);
+  }
+  if (player.condition !== "unknown" || (before && before.condition !== player.condition)) {
+    parts.push(`状态词 ${getOptionLabel(noteConditionOptions, player.condition)}`);
+  }
+
+  if (!parts.length && before && String(before.name || "") !== String(player.name || "")) {
+    parts.push(player.name ? `称呼 ${player.name}` : "称呼 已清除");
+  }
+  // Anything else that changed (an acquired ability, say) still gets a line rather than an empty one.
+  return parts.join("；") || "记录已修改";
 }
 
 // Comparable snapshot of everything a player edit can change; empty role-info rows do not count.
@@ -420,7 +455,7 @@ export function finishPlayerEdit() {
     id: createId("note"),
     type: "info",
     phase: formatPhaseLabel(game.phaseType, game.phaseNumber),
-    text: `${getPlayerLabel(player, game)} 更新：${buildPlayerSaveSummary(player, game)}`,
+    text: `${getPlayerLabel(player, game)} 更新：${buildPlayerSaveSummary(player, game, JSON.parse(session.signature))}`,
     createdAt: new Date().toISOString(),
   });
   saveNotesState();
