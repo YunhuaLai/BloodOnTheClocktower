@@ -39,6 +39,7 @@ async function loadFrontend(t) {
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
   const modules = {
     app: appStub,
+    directory,
     storage,
     confirms,
     state: (await load("state.js")).state,
@@ -61,9 +62,9 @@ async function loadFrontend(t) {
       id: "r-seer",
       name: "测试先知",
       type: "townsfolk",
-      abilityData: { interactionSchema: { targets: { fields: [{ key: "player", type: "seat", aliases: ["target"] }, { key: "note", type: "text" }] } } },
+      abilityData: { interactionSchema: { target: { fields: [{ key: "player", type: "seat", aliases: ["target"] }, { key: "note", type: "text" }] } } },
     },
-    { id: "r-thief", name: "测试窃贼", type: "traveller", abilityData: { interactionSchema: { targets: { fields: [{ key: "victim", type: "player" }] } } } },
+    { id: "r-thief", name: "测试窃贼", englishName: "Test Thief", type: "traveller", abilityData: { interactionSchema: { target: { fields: [{ key: "victim", type: "seat" }] } } } },
   ];
   modules.notes.ensureNotesState();
   return modules;
@@ -85,6 +86,17 @@ function openGame(modules) {
 }
 
 const byName = (game, name) => game.players.find((player) => player.name === name);
+
+// Any edit of a day runs the execution sync, as it would have during the game.
+function touchDay(modules, dayNumber, nominationId, nominatorSeat) {
+  const select = {
+    value: String(nominatorSeat),
+    type: "select-one",
+    dataset: { dayNumber: String(dayNumber), nominationId, nominationField: "nominatorSeat" },
+    closest: (selector) => (selector === "[data-day-number][data-nomination-id][data-nomination-field]" ? select : null),
+  };
+  modules.actions.handleNotesFieldChange(select, true);
+}
 
 test("removing a traveller moves every seat reference of the travellers after them", async (t) => {
   const modules = await loadFrontend(t);
@@ -110,15 +122,17 @@ test("removing a traveller moves every seat reference of the travellers after th
     roleId: "r-seer",
     records: [{ phaseType: "night", phaseNumber: 2, targetEntries: [{ player: "10", note: "10 号很可疑" }, { target: "9" }, { player: "3" }], resultEntries: [] }],
   };
+  // Written in the free-text box with different case: found the way the app finds it.
   game.players[1].acquiredAbilities = [
-    { id: "x", role: "测试窃贼", sourceSeat: "10", records: [{ phaseType: "night", phaseNumber: 2, roleInfo: { targetEntries: [{ victim: "10" }], resultEntries: [] } }] },
+    { id: "x", role: "test thief", sourceSeat: "10", records: [{ phaseType: "night", phaseNumber: 2, roleInfo: { targetEntries: [{ victim: "10" }], resultEntries: [] } }] },
   ];
   const c = byName(game, "C");
+  touchDay(modules, 1, "n1", 9);
+  assert.equal(c.status, "executed");
 
   assert.equal(modules.gameActions.removeTravellerFromGame(byName(game, "B").id), true);
-  // The confirmation says what goes with B.
-  assert.match(modules.confirms[0], /移除 9号旅行者？/);
-  assert.match(modules.confirms[0], /记录里有 5 处指向这名旅行者/);
+  // The confirmation says what goes with B, and nobody's status changes.
+  assert.equal(modules.confirms[0], "移除 9号旅行者？\n记录里有 5 处涉及这名旅行者（提名、投票、技能等），移除后会一并删去。");
 
   assert.deepEqual(game.players.map((player) => [player.seat, player.name]).slice(7), [[8, "A"], [9, "C"]]);
   assert.equal(c.seat, 9);
@@ -127,7 +141,8 @@ test("removing a traveller moves every seat reference of the travellers after th
   assert.deepEqual([first.nominatorSeat, first.nomineeSeat, first.voterSeats], ["", "9", ["1", "8", "9"]]);
   // C nominated B: still C's nomination; B as nominee is gone.
   assert.deepEqual([second.nominatorSeat, second.nomineeSeat, second.voterSeats], ["9", "", ["9"]]);
-  assert.deepEqual(game.dayRecords[0].abilityRecords.map((item) => [item.seat, item.text]), [["9", "C 的技能"]]);
+  assert.deepEqual(game.dayRecords[0].abilityRecords.filter((item) => item.text === "C 的技能").map((item) => item.seat), ["9"]);
+  assert.ok(!game.dayRecords[0].abilityRecords.some((item) => item.text === "B 的技能"));
   assert.equal(game.dayRecords[1].executionOverride, "9");
   assert.deepEqual(game.players[0].roleInfo.records[0].targetEntries, [{ player: "9", note: "10 号很可疑" }, { target: "" }, { player: "3" }]);
   assert.equal(game.players[1].acquiredAbilities[0].sourceSeat, "9");
@@ -159,7 +174,8 @@ test("an auto execution stays with the player who moved, and can still be undone
   const c = byName(game, "C");
   assert.equal(c.status, "executed");
 
-  // A has no records, so removing them asks without a warning.
+  // A has no records, but one fewer alive moves day 1's threshold: the confirmation does not say
+  // so here because C stays executed either way.
   modules.gameActions.removeTravellerFromGame(byName(game, "A").id);
   assert.equal(modules.confirms[0], "移除 8号旅行者？");
   assert.equal(c.seat, 9);
@@ -212,4 +228,54 @@ test("a traveller's vote chip counts like anyone else's", async (t) => {
     modules.actions.handleNotesFieldChange(chip, true);
   });
   assert.deepEqual(game.dayRecords[0].nominations[0].voterSeats, ["8", "10"]);
+});
+
+test("an execution set by hand on the traveller who leaves becomes 无人处决, not the votes' pick", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  // 10 alive, threshold 5: seat 2 has 5 votes, but the storyteller executed B (9) by hand.
+  game.dayRecords = [{ id: "d1", dayNumber: 1, nominations: [{ id: "n1", nominatorSeat: "1", nomineeSeat: "2", voterSeats: ["1", "3", "4", "5", "6"] }], executionOverride: "9", abilityRecords: [] }];
+  touchDay(modules, 1, "n1", 1);
+  assert.equal(game.players[1].status, "alive");
+  modules.gameActions.removeTravellerFromGame(byName(game, "B").id);
+  assert.equal(game.dayRecords[0].executionOverride, "none");
+  assert.equal(game.players[1].status, "alive");
+});
+
+test("the confirmation says whose execution changes when the alive count drops", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  game.players.push({ ...modules.notes.createDefaultPlayer(11, { isTraveller: true }), name: "D", claim: "测试窃贼" });
+  // 11 alive, threshold 6: seat 2's 5 votes are not enough, until a traveller leaves.
+  game.dayRecords = [{ id: "d1", dayNumber: 1, nominations: [{ id: "n1", nominatorSeat: "1", nomineeSeat: "2", voterSeats: ["1", "3", "4", "5", "6"] }], abilityRecords: [] }];
+  touchDay(modules, 1, "n1", 1);
+  assert.equal(game.players[1].status, "alive");
+  modules.gameActions.removeTravellerFromGame(byName(game, "D").id);
+  assert.equal(modules.confirms[0], "移除 11号旅行者？\n按剩下的票重新结算：2号 变为被处决。");
+  assert.equal(game.players[1].status, "executed");
+});
+
+test("the day's ability items are written again with the new seat numbers", async (t) => {
+  const modules = await loadFrontend(t);
+  modules.state.roles[0].abilityData = {
+    abilityMeta: { recordable: true },
+    interactionSchema: { target: { fields: [{ key: "player", type: "seat", label: "目标" }] } },
+  };
+  const game = openGame(modules);
+  const seer = game.players[0];
+  seer.claim = "测试先知";
+  seer.roleInfo = { version: 3, roleId: "r-seer", records: [{ phaseType: "night", phaseNumber: 2, targetEntries: [{ player: "10" }], resultEntries: [] }] };
+  // Closing the player sheet after a change writes the ability items, as in the app.
+  const playerActions = await import(pathToFileURL(path.join(modules.directory, "notes/notes-player-actions.js")).href);
+  playerActions.beginPlayerEdit(seer.id);
+  seer.notes = "改一下";
+  playerActions.finishPlayerEdit();
+  const items = () => game.dayRecords.flatMap((record) => record.abilityRecords).filter((item) => item.playerId === seer.id);
+  assert.ok(items().length);
+  assert.ok(items().every((item) => /10/.test(item.text)));
+
+  modules.gameActions.removeTravellerFromGame(byName(game, "B").id);
+  assert.deepEqual(seer.roleInfo.records[0].targetEntries, [{ player: "9" }]);
+  assert.ok(items().length);
+  assert.ok(items().every((item) => /9/.test(item.text) && !/10/.test(item.text)), JSON.stringify(items().map((item) => item.text)));
 });

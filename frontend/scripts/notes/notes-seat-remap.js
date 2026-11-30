@@ -77,15 +77,16 @@ function remapRoleInfo(roleInfo, seatKeys, seatMap, count) {
 }
 
 /**
- * Applies seatMap to every seat reference in the game (in place; the players' own seat numbers are the
- * caller's job). With dryRun nothing changes. Returns how many references moved and how many were dropped.
+ * Applies seatMap to every seat reference in the game, in place (the players' own seat numbers are the
+ * caller's job). resolveRole(name) finds an acquired ability's role the way the app does.
+ * Returns how many references moved and how many were dropped.
  */
-export function remapGameSeats(game, seatMap, { roles = [], dryRun = false } = {}) {
+export function remapGameSeats(game, seatMap, { roles = [], resolveRole = null } = {}) {
   const stats = { moved: 0, dropped: 0 };
   if (!game || !seatMap?.size) {
     return stats;
   }
-  const target = dryRun ? JSON.parse(JSON.stringify(game)) : game;
+  const target = game;
   const count = (dropped) => {
     stats[dropped ? "dropped" : "moved"] += 1;
   };
@@ -114,7 +115,12 @@ export function remapGameSeats(game, seatMap, { roles = [], dryRun = false } = {
       nomination.voterSeats = [...new Set(voters)].sort((left, right) => Number(left) - Number(right));
     });
     if (record.executionOverride && record.executionOverride !== "none") {
-      remapField(record, "executionOverride");
+      const result = mapSeat(seatMap, record.executionOverride);
+      if (result.changed) {
+        // The execution was set by hand on the player who left: keep it "nobody", not "work it out".
+        record.executionOverride = result.dropped ? "none" : result.value;
+        count(result.dropped);
+      }
     }
     record.abilityRecords = (record.abilityRecords || []).filter((item) => {
       const result = mapSeat(seatMap, item.seat);
@@ -137,11 +143,14 @@ export function remapGameSeats(game, seatMap, { roles = [], dryRun = false } = {
   });
 
   (target.players || []).forEach((player) => {
-    const ownRole = findRole(roles, player.roleInfo?.roleId) || findRole(roles, player.trueRole, player.claim);
+    // Without a stored roleId (older role info), the storyteller view writes the true role's form and
+    // the player view the claimed one.
+    const [first, second] = target.mode === "storyteller" ? [player.trueRole, player.claim] : [player.claim, player.trueRole];
+    const ownRole = findRole(roles, player.roleInfo?.roleId) || findRole(roles, first) || findRole(roles, second);
     remapRoleInfo(player.roleInfo, getSeatFieldKeys(ownRole), seatMap, count);
     (player.acquiredAbilities || []).forEach((ability) => {
       remapField(ability, "sourceSeat");
-      const abilityRole = findRole(roles, ability.role);
+      const abilityRole = (resolveRole && resolveRole(ability.role)) || findRole(roles, ability.role);
       const keys = getSeatFieldKeys(abilityRole);
       (ability.records || []).forEach((record) => remapRoleInfo(record.roleInfo, keys, seatMap, count));
     });
