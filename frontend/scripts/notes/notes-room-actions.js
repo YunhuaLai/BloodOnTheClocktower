@@ -5,7 +5,6 @@ import {
   handleDeleteGame,
   removeTravellerFromGame,
 } from "./notes-game-actions.js";
-import { persistPlayerDraft } from "./notes-player-actions.js";
 import { renderNotesPage } from "./notes-shell.js";
 
 export function handleRoomAction(action, button, notes, game) {
@@ -34,10 +33,7 @@ export function handleRoomAction(action, button, notes, game) {
   }
 
   if (action === "save-game") {
-    // 保存 now sits in 详情 on every tab, so also commit an open player draft (no-op without one).
-    if (notes.ui.selectedPlayerId) {
-      persistPlayerDraft(notes.ui.selectedPlayerId);
-    }
+    // Player edits are already saved as they are made; this writes them out at once.
     saveNotesState({ immediate: true, touch: false });
     renderNotesPage();
     return true;

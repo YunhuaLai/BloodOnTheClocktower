@@ -660,3 +660,30 @@ test("re-rendering keeps open night-order items and acquired records open", asyn
   const html = modules.storyRender.renderStorytellerTab ? modules.storyRender.renderStorytellerTab(game) : "";
   if (html) assert.match(html, /data-details-key="story-night:/);
 });
+
+test("player-mode claim typing keeps recorded role info until the claim names another role", async (t) => {
+  const modules = await loadFrontend(t);
+  const { playerActions } = modules;
+  const game = createGame(modules, "night", 1);
+  const player = game.players[2];
+  player.claim = "占卜师";
+  const typeClaim = (value) => {
+    playerActions.updatePlayerField(player.id, "claim", value);
+    playerActions.persistPlayerDraft(player.id);
+  };
+  playerActions.updatePlayerDraftRoleInfo(player.id, "target", 0, "seat1", "1", { phaseType: "night", phaseNumber: 1 });
+  playerActions.persistPlayerDraft(player.id);
+  const recorded = JSON.stringify(player.roleInfo);
+
+  // Each keystroke is saved: clearing, half-typed text and pinyin must not wipe the records.
+  for (const value of ["", "zhan", "占", "占卜师"]) {
+    typeClaim(value);
+    assert.equal(JSON.stringify(player.roleInfo), recorded, `kept while the claim is "${value}"`);
+  }
+  assert.equal(modules.notes.getPlayerDraft(player.id), null, "no draft outlives a save");
+
+  // A claim that names a different role starts that role afresh.
+  typeClaim("共情者");
+  assert.notEqual(player.roleInfo.roleId, JSON.parse(recorded).roleId);
+  assert.deepEqual(player.roleInfo.records, []);
+});

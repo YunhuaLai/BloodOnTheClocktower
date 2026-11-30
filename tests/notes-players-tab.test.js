@@ -340,3 +340,41 @@ test("an imported old backup opens on the 玩家 tab list view", async (t) => {
   modules.actions.handleNotesFieldChange(playerInput(game.players[0].id, "claim", "厨师"));
   assert.equal(savedGame(modules).players[0].claim, "厨师");
 });
+
+test("opening another game ends an open sheet session instead of carrying it over", async (t) => {
+  const modules = await loadFrontend(t);
+  const gameA = openGame(modules);
+  const gameB = modules.notes.createGameFromSetup({ scriptMode: "free", playerCount: 5 });
+  modules.state.notes.games.push(gameB);
+  const player = gameA.players[1];
+  modules.actions.handleNotesAction(button("open-player", { playerId: player.id }));
+  modules.actions.handleNotesFieldChange(playerInput(player.id, "extraInfo", "首夜报 3/8"));
+
+  // e.g. a /notes?game= link reached with the browser back gesture while the sheet was open.
+  modules.actions.handleNotesAction(button("open-game", { gameId: gameB.id }));
+  assert.equal(modules.state.notes.activeGameId, gameB.id);
+  assert.equal(updateEntries(gameA).length, 1, "the session in the previous game was logged");
+  assert.equal(modules.state.notes.ui.playerSheetOpen, false);
+  assert.equal(modules.state.notes.ui.playerEditSession, null);
+  assert.ok(!modules.app.innerHTML.includes("notes-player-sheet"));
+
+  // A stale open flag without a session never shows the sheet.
+  modules.state.notes.ui.playerSheetOpen = true;
+  modules.shell.renderNotesPage();
+  assert.ok(!modules.app.innerHTML.includes("notes-player-sheet"));
+});
+
+test("row edits leave no draft behind, so later changes from elsewhere are not overwritten", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  const player = game.players[2];
+  modules.actions.handleNotesAction(button("cycle-player-field", { playerId: player.id, field: "alignment" }));
+  assert.equal(modules.notes.getPlayerDraft(player.id), null);
+
+  // Something outside the 玩家 tab (e.g. an execution recorded on 时间线) changes the player directly.
+  player.status = "executed";
+  modules.actions.handleNotesFieldChange(playerInput(player.id, "claim", "厨师"));
+  assert.equal(player.status, "executed");
+  assert.equal(player.alignment, "good");
+  assert.equal(savedGame(modules).players[2].status, "executed");
+});

@@ -258,15 +258,18 @@ test("storyteller games keep their 详情 without the player game-management row
   assert.ok(!html.includes('data-notes-action="delete-game"'));
 });
 
-test("保存 in 详情 also commits an open player draft", async (t) => {
+test("保存 in 详情 writes autosaved player edits out at once", async (t) => {
   const modules = await loadFrontend(t);
   const game = openGame(modules, "players");
-  const { ensurePlayerDraftForId } = await import(
-    pathToFileURL(path.join(modules.directory, "notes/notes-player-actions.js")).href
-  );
   const player = game.players[3];
-  modules.state.notes.ui.selectedPlayerId = player.id;
-  ensurePlayerDraftForId(player.id).extraInfo = "说自己是厨师";
+  const input = {
+    value: "说自己是厨师",
+    type: "text",
+    dataset: { playerId: player.id, field: "extraInfo" },
+    closest: (selector) => (selector === "[data-player-id][data-field]" ? input : null),
+  };
+  modules.actions.handleNotesFieldChange(input);
+  assert.equal(modules.notes.getPlayerDraft(player.id), null, "no draft is left behind");
   modules.actions.handleNotesAction(fakeButton("save-game"));
 
   assert.equal(player.extraInfo, "说自己是厨师");

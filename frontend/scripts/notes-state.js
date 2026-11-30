@@ -766,6 +766,9 @@ export function importNotesBackup(payload) {
   notes.activeGameId = importedGames[0].id;
   notes.ui.selectedPlayerId = "";
   notes.ui.selectedSavedGameIds = [];
+  notes.ui.playerSheetOpen = false;
+  notes.ui.playerEditSession = null;
+  notes.ui.playerDrafts = {};
   notes.ui.activeTab =
     importedGames[0].mode === "storyteller" ? "storyteller" : "players";
   notes.ui.creatingGame = false;

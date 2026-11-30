@@ -29,9 +29,12 @@ function renderPlayerViewSwitch(view) {
  */
 export function renderPlayersTab(game) {
   const view = state.notes.ui.playerView === "table" ? "table" : "list";
-  const selectedPlayer = state.notes.ui.playerSheetOpen
-    ? game.players.find((player) => player.id === state.notes.ui.selectedPlayerId) || null
-    : null;
+  // The sheet belongs to an edit session; a stale open flag without one never shows it.
+  const sessionPlayerId = state.notes.ui.playerEditSession?.playerId;
+  const selectedPlayer =
+    state.notes.ui.playerSheetOpen && sessionPlayerId === state.notes.ui.selectedPlayerId
+      ? game.players.find((player) => player.id === sessionPlayerId) || null
+      : null;
 
   return `
     <div class="player-page">

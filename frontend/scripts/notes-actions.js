@@ -1,6 +1,5 @@
-import { ensureNotesState, getActiveGame, saveNotesState } from "./notes-state.js";
+import { ensureNotesState, getActiveGame } from "./notes-state.js";
 import {
-  getSelectedPlayerIdForGame,
   updateDayAliveCount,
   updateDayExecutedSurvived,
   updateDayExecutionOverride,
@@ -46,18 +45,6 @@ export async function handleNotesImportFile(target) {
 
 export function handleNotesFieldChange(target, refreshInterface = false) {
   if (handleAcquiredFieldChange(target, refreshInterface)) return;
-  if (target.id === "gameSelect") {
-    finishPlayerEdit();
-    const notes = ensureNotesState();
-    notes.activeGameId = target.value;
-    notes.ui.creatingGame = false;
-    const game = getActiveGame();
-    notes.ui.selectedPlayerId = getSelectedPlayerIdForGame(game);
-    saveNotesState({ touch: false });
-    renderNotesPage();
-    return;
-  }
-
   const setupField = target.closest("[data-setup-field]");
   if (setupField) {
     const shouldRerender = updateSetupDraftField(
