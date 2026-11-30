@@ -9,7 +9,7 @@ import { getClaimedRole } from "./notes-role-info.js";
 import { renderRoleInfoRoleDatalists } from "./notes-role-info-fields.js";
 import { renderNotesSheet, syncNotesSheet } from "./notes-sheet.js";
 import { renderStorytellerTab } from "./notes-storyteller-render.js";
-import { rememberTimelineGroupState, renderInferenceTab, renderTimelineTab } from "./notes-timeline-render.js";
+import { parseTimelinePhase, rememberTimelineGroupState, renderInferenceTab, renderTimelineTab } from "./notes-timeline-render.js";
 
 // The site top bar is hidden on /notes, so these are the way out to the encyclopedia.
 function renderWikiLinks() {
@@ -65,11 +65,16 @@ function renderNotesStageBar(game) {
   `;
 }
 
-// Rounds listed in the phase picker: a couple past the current one (and past any day already recorded),
-// at least four, plus whatever 更多轮次 added; never more than the 99 a phase number allows.
+// Rounds listed in the phase picker: a couple past the current one (and past any round already recorded
+// in a day record or a timeline entry), at least four, plus whatever 更多轮次 added; never more than the
+// 99 a phase number allows.
 export function getPhasePickerRounds(game, extraRounds = 0) {
   const current = Math.max(Number(game.phaseNumber) || 1, 1);
-  const recorded = Math.max(0, ...(game.dayRecords || []).map((record) => Number(record.dayNumber) || 0));
+  const recorded = Math.max(
+    0,
+    ...(game.dayRecords || []).map((record) => Number(record.dayNumber) || 0),
+    ...(game.timeline || []).map((entry) => parseTimelinePhase(entry.phase)?.phaseNumber || 0),
+  );
   return Math.min(Math.max(current + 2, recorded + 1, 4) + Math.max(Number(extraRounds) || 0, 0), 99);
 }
 
@@ -79,11 +84,15 @@ function renderPhasePickerSheet(game) {
     return "";
   }
 
-  const rounds = getPhasePickerRounds(game, state.notes.ui.phasePickerExtraRounds);
+  const extraRounds = Number(state.notes.ui.phasePickerExtraRounds) || 0;
+  const rounds = getPhasePickerRounds(game, extraRounds);
+  // After 更多轮次 focus goes to the first round it added; otherwise to the current phase.
+  const focusRound = extraRounds ? Math.max(rounds - 5, 1) : 0;
   const isCurrent = (phaseType, round) => game.phaseType === phaseType && Number(game.phaseNumber) === round;
   const renderChoice = (phaseType, round) => {
     const label = formatPhaseLabel(phaseType, round);
     const current = isCurrent(phaseType, round);
+    const autofocus = focusRound ? phaseType === "night" && round === focusRound : current;
     return `
       <button
         type="button"
@@ -91,7 +100,7 @@ function renderPhasePickerSheet(game) {
         data-notes-action="set-phase"
         data-phase-type="${phaseType}"
         data-phase-number="${round}"
-        ${current ? 'aria-current="true" data-sheet-autofocus' : ""}
+        ${current ? 'aria-current="true"' : ""}${autofocus ? " data-sheet-autofocus" : ""}
       >${escapeHtml(label)}${current ? "<small>当前</small>" : ""}</button>
     `;
   };
@@ -113,7 +122,7 @@ function renderPhasePickerSheet(game) {
     closeAction: "close-phase-picker",
     className: "notes-phase-sheet",
     body: `
-      <p class="notes-phase-sheet-hint">点一个阶段直接切换；已记的时间线、提名和玩家状态都会保留。</p>
+      <p class="notes-phase-sheet-hint">点一个阶段直接切换，等同于连续点 − / +；已记的时间线、提名和死亡都会保留。</p>
       <div class="notes-phase-grid">${rows.join("")}</div>
       ${
         rounds < 99

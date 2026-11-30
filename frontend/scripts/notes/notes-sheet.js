@@ -52,9 +52,20 @@ function getFocusable(sheet) {
   );
 }
 
+// Focus without scrolling the page, then scroll only the sheet's own panel so the target is in view
+// (the panel is rebuilt on every render and starts at the top).
 function focusInside(sheet) {
   const target = sheet.querySelector?.("[data-sheet-autofocus]") || getFocusable(sheet)[0];
   target?.focus?.({ preventScroll: true });
+  const panel = sheet.querySelector?.(".notes-sheet-panel");
+  if (!target || !panel?.getBoundingClientRect || !target.getBoundingClientRect) {
+    return;
+  }
+  const panelBox = panel.getBoundingClientRect();
+  const targetBox = target.getBoundingClientRect();
+  if (targetBox.bottom > panelBox.bottom || targetBox.top < panelBox.top) {
+    panel.scrollTop += targetBox.top - panelBox.top - (panel.clientHeight - targetBox.height) / 2;
+  }
 }
 
 function lockPage() {
@@ -68,6 +79,11 @@ function unlockPage() {
 function handleKeydown(event) {
   const sheet = openSheet && getSheetElement();
   if (!sheet) {
+    return;
+  }
+
+  // Esc while an input method is composing cancels the composition, not the sheet.
+  if (event.isComposing || event.keyCode === 229) {
     return;
   }
 

@@ -1,0 +1,172 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+// notes-sheet.js against a small fake DOM: one optional sheet, its controls, and the page's triggers.
+function createDom() {
+  const classes = new Set();
+  const listeners = {};
+  const dom = {
+    sheet: null,
+    triggers: [],
+    activeElement: null,
+    scrolledTo: null,
+  };
+  const makeElement = (name, extra = {}) => {
+    const element = {
+      name,
+      dataset: {},
+      focus() {
+        dom.activeElement = element;
+      },
+      closest: () => null,
+      ...extra,
+    };
+    return element;
+  };
+  dom.makeSheet = (id) => {
+    const close = makeElement("close", { clicked: 0 });
+    close.click = () => {
+      close.clicked += 1;
+    };
+    const input = makeElement("input");
+    const submit = makeElement("submit");
+    const controls = [close, input, submit];
+    const sheet = makeElement("sheet", {
+      dataset: { notesSheet: id },
+      contains: (element) => controls.includes(element),
+      querySelector: (selector) => {
+        if (selector === "[data-sheet-autofocus]") return input;
+        if (selector === "[data-sheet-close]") return close;
+        return null;
+      },
+      querySelectorAll: () => controls,
+    });
+    Object.assign(sheet, { close, input, submit });
+    return sheet;
+  };
+  global.window = {
+    scrollY: 0,
+    scrollTo: (x, y) => {
+      dom.scrolledTo = y;
+    },
+  };
+  global.document = {
+    documentElement: {
+      classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name) },
+    },
+    get activeElement() {
+      return dom.activeElement;
+    },
+    querySelector: (selector) => (selector === "[data-notes-sheet]" ? dom.sheet : null),
+    querySelectorAll: (selector) => {
+      const match = selector.match(/data-sheet-trigger="([^"]+)"/);
+      return match ? dom.triggers.filter((trigger) => trigger.dataset.sheetTrigger === match[1]) : [];
+    },
+    addEventListener: (type, handler) => {
+      listeners[type] = handler;
+    },
+  };
+  dom.locked = () => classes.has("notes-sheet-locked");
+  dom.key = (key, extra = {}) => {
+    const event = { key, shiftKey: false, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...extra };
+    listeners.keydown?.(event);
+    return event;
+  };
+  dom.trigger = (id) => {
+    const trigger = makeElement(`trigger-${id}`);
+    trigger.dataset.sheetTrigger = id;
+    return trigger;
+  };
+  return dom;
+}
+
+async function loadSheet(t) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-notes-sheet-"));
+  const previousDocument = global.document;
+  const previousWindow = global.window;
+  fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
+  fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
+  t.after(() => {
+    global.document = previousDocument;
+    global.window = previousWindow;
+    const resolved = path.resolve(directory);
+    assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
+    fs.rmSync(resolved, { recursive: true, force: true });
+  });
+  return import(pathToFileURL(path.join(directory, "notes/notes-sheet.js")).href);
+}
+
+test("a sheet locks the page, takes focus, and gives both back to the trigger that opened it", async (t) => {
+  const dom = createDom();
+  const sheet = await loadSheet(t);
+  const fab = dom.trigger("timeline-compose");
+  const card = dom.trigger("timeline-compose");
+  dom.triggers = [card, fab];
+  window.scrollY = 420;
+
+  sheet.noteSheetTrigger("timeline-compose", fab);
+  dom.sheet = dom.makeSheet("timeline-compose");
+  sheet.syncNotesSheet();
+  assert.equal(dom.locked(), true);
+  assert.equal(dom.activeElement, dom.sheet.input);
+
+  // A re-render under the open sheet keeps the lock and puts focus back inside.
+  window.scrollY = 0;
+  dom.sheet = dom.makeSheet("timeline-compose");
+  sheet.syncNotesSheet();
+  assert.equal(dom.locked(), true);
+  assert.equal(dom.activeElement, dom.sheet.input);
+
+  // Closed: unlocked, scroll back to where it was, focus on the same trigger (the page re-rendered it).
+  const newFab = dom.trigger("timeline-compose");
+  dom.triggers = [dom.trigger("timeline-compose"), newFab];
+  dom.sheet = null;
+  sheet.syncNotesSheet();
+  assert.equal(dom.locked(), false);
+  assert.equal(dom.scrolledTo, 420);
+  assert.equal(dom.activeElement, newFab);
+});
+
+test("closing onto another page (no trigger left) unlocks without moving scroll; leaving /notes releases", async (t) => {
+  const dom = createDom();
+  const sheet = await loadSheet(t);
+  dom.sheet = dom.makeSheet("phase-picker");
+  sheet.syncNotesSheet();
+  assert.equal(dom.locked(), true);
+  dom.sheet = null;
+  sheet.syncNotesSheet();
+  assert.equal(dom.locked(), false);
+  assert.equal(dom.scrolledTo, null);
+
+  dom.sheet = dom.makeSheet("phase-picker");
+  sheet.syncNotesSheet();
+  sheet.releaseNotesSheet();
+  assert.equal(dom.locked(), false);
+});
+
+test("Esc closes the open sheet, but not while an input method is composing; Tab wraps inside", async (t) => {
+  const dom = createDom();
+  const sheet = await loadSheet(t);
+  dom.sheet = dom.makeSheet("timeline-compose");
+  sheet.syncNotesSheet();
+
+  dom.key("Escape", { isComposing: true });
+  assert.equal(dom.sheet.close.clicked, 0);
+  dom.key("Escape");
+  assert.equal(dom.sheet.close.clicked, 1);
+
+  dom.activeElement = dom.sheet.submit;
+  assert.equal(dom.key("Tab").defaultPrevented, true);
+  assert.equal(dom.activeElement, dom.sheet.close);
+  assert.equal(dom.key("Tab", { shiftKey: true }).defaultPrevented, true);
+  assert.equal(dom.activeElement, dom.sheet.submit);
+
+  // No sheet: keys are left alone.
+  dom.sheet = null;
+  sheet.syncNotesSheet();
+  assert.equal(dom.key("Escape").defaultPrevented, false);
+});
