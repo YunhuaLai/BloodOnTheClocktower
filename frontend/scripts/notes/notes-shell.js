@@ -4,8 +4,7 @@ import { getJinxesForRoleIds, getJinxRoleLabel, isJinxObservedForRoleIds } from 
 import { app, CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, noteModeOptions, noteTabOptions, roleTypeOrder, scriptModeOptions, state, typeLabels } from "../state.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
 import { formatPhaseLabel, getAliveCount, getStandardSetup, getTotalPlayerCount, getTravellerPlayers } from "./notes-core.js";
-import { renderOverviewTab } from "./notes-overview-render.js";
-import { renderPlayersTab } from "./notes-player-render.js";
+import { renderPlayersTab } from "./notes-players-tab-render.js";
 import { getClaimedRole } from "./notes-role-info.js";
 import { renderRoleInfoRoleDatalists } from "./notes-role-info-fields.js";
 import { renderStorytellerTab } from "./notes-storyteller-render.js";
@@ -326,7 +325,7 @@ function renderGameMeta(game) {
   const isCustom = isCustomRoleGame(game) || isFreeRoleGame(game);
   const roleCount = getRoomRoleOptions(game).length;
   const travellerCount = getTravellerPlayers(game).length;
-  const showScriptButton = state.notes.ui.activeTab === "overview";
+  const showScriptButton = game.mode !== "storyteller" && state.notes.ui.activeTab === "players";
 
   const scriptLabel = game.scriptName || (isCustom ? getRoleSourceLabel(game) : "未选剧本");
   const summaryLine = [scriptLabel, `${game.playerCount} 人`, travellerCount ? `旅行者 ${travellerCount}` : ""]
@@ -1044,10 +1043,6 @@ function renderTabContent(game) {
     return renderStorytellerTab(game);
   }
 
-  if (tab === "players") {
-    return renderPlayersTab(game);
-  }
-
   if (tab === "timeline") {
     return renderTimelineTab(game);
   }
@@ -1056,7 +1051,8 @@ function renderTabContent(game) {
     return renderInferenceTab(game);
   }
 
-  return renderOverviewTab(game);
+  state.notes.ui.activeTab = "players";
+  return renderPlayersTab(game);
 }
 
 function renderTabBar() {
@@ -1071,7 +1067,7 @@ function renderTabBar() {
       : noteTabOptions;
 
   return `
-    <nav class="notes-tabbar${game?.mode === "storyteller" ? " notes-tabbar--storyteller" : ""}" aria-label="记录页面">
+    <nav class="notes-tabbar" aria-label="记录页面">
       ${tabs
         .map(
           (tab) => `

@@ -146,10 +146,6 @@ export function adjustAcquiredRecordRows(playerId, source, abilityId, phaseType,
   return true;
 }
 
-function persistInline(playerId) {
-  if (["overview", "storyteller"].includes(state.notes.ui.activeTab)) persistPlayerDraft(playerId);
-}
-
 function getElementContext(element) {
   const panel = element.closest(".notes-acquired-panel");
   if (!panel) return null;
@@ -172,7 +168,7 @@ export function handleAcquiredFieldChange(target, refreshInterface) {
   } else if (target.dataset.roleinfoField) {
     updateAcquiredRecord(playerId, source, abilityId, phaseType, phaseNumber, target.dataset.roleinfoSection, Number(target.dataset.roleinfoRow), target.dataset.roleinfoField, target.value);
   }
-  persistInline(playerId);
+  persistPlayerDraft(playerId);
   if (refreshInterface) renderNotesPage();
   return true;
 }
@@ -191,7 +187,7 @@ export function applyAcquiredSuggestion(button, fill, basisOf) {
   Object.entries(fill).forEach(([key, value]) => {
     updateAcquiredRecord(playerId, source, abilityId, phaseType, phaseNumber, "result", index, key, value);
   });
-  persistInline(playerId);
+  persistPlayerDraft(playerId);
   renderNotesPage();
   return true;
 }
@@ -212,7 +208,7 @@ export function handleAcquiredAction(action, button) {
   } else {
     return false;
   }
-  persistInline(playerId);
+  persistPlayerDraft(playerId);
   renderNotesPage();
   return true;
 }

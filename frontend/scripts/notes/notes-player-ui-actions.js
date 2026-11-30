@@ -1,18 +1,14 @@
-import { clearPlayerDraft } from "../notes-state.js";
-import { state } from "../state.js";
+import { setPlayerView } from "../notes-state.js";
 import {
   adjustPlayerDraftRoleInfoRows,
+  beginPlayerEdit,
   cyclePlayerDraftRoleInfoField,
   cyclePlayerFieldValue,
   ensurePlayerDraftForId,
+  finishPlayerEdit,
   persistPlayerDraft,
-  savePlayerDraft,
 } from "./notes-player-actions.js";
 import { renderNotesPage } from "./notes-shell.js";
-
-function shouldPersistInline() {
-  return ["overview", "storyteller"].includes(state.notes.ui.activeTab);
-}
 
 function getButtonPhase(button) {
   const { phaseType, phaseNumber } = button.dataset;
@@ -24,8 +20,14 @@ function getButtonPhase(button) {
 }
 
 export function handlePlayerUiAction(action, button, notes) {
-  if (action === "open-player" || action === "select-player") {
-    notes.ui.selectedPlayerId = button.dataset.playerId || "";
+  // The list rows and the roundtable seats open the same sheet. Every edit in it is saved straight away.
+  if (action === "open-player") {
+    const playerId = button.dataset.playerId || "";
+    if (notes.ui.playerEditSession?.playerId !== playerId) {
+      finishPlayerEdit();
+      beginPlayerEdit(playerId);
+    }
+    notes.ui.selectedPlayerId = playerId;
     notes.ui.activeTab = "players";
     notes.ui.playerSheetOpen = true;
     renderNotesPage();
@@ -33,31 +35,15 @@ export function handlePlayerUiAction(action, button, notes) {
   }
 
   if (action === "close-player-sheet") {
-    // No-op without a draft, so closing an untouched seat adds nothing to the timeline.
-    savePlayerDraft(button.dataset.playerId);
+    // Writes one timeline entry when the player changed while the sheet was open; nothing otherwise.
+    finishPlayerEdit();
     notes.ui.playerSheetOpen = false;
     renderNotesPage();
     return true;
   }
 
-  if (action === "toggle-overview-player") {
-    const playerId = button.dataset.playerId || "";
-    const wasExpanded = notes.ui.overviewExpandedPlayerId === playerId;
-    notes.ui.selectedPlayerId = playerId;
-    notes.ui.overviewExpandedPlayerId = wasExpanded ? "" : playerId;
-    if (wasExpanded || notes.ui.overviewExpandedExtraPlayerId !== playerId) {
-      notes.ui.overviewExpandedExtraPlayerId = "";
-    }
-    renderNotesPage();
-    return true;
-  }
-
-  if (action === "toggle-overview-extra") {
-    const playerId = button.dataset.playerId || "";
-    notes.ui.selectedPlayerId = playerId;
-    notes.ui.overviewExpandedPlayerId = playerId;
-    notes.ui.overviewExpandedExtraPlayerId =
-      notes.ui.overviewExpandedExtraPlayerId === playerId ? "" : playerId;
+  if (action === "set-player-view") {
+    setPlayerView(button.dataset.view);
     renderNotesPage();
     return true;
   }
@@ -70,9 +56,7 @@ export function handlePlayerUiAction(action, button, notes) {
 
   if (action === "cycle-player-field") {
     cyclePlayerFieldValue(button.dataset.playerId, button.dataset.field);
-    if (shouldPersistInline()) {
-      persistPlayerDraft(button.dataset.playerId);
-    }
+    persistPlayerDraft(button.dataset.playerId);
     renderNotesPage();
     return true;
   }
@@ -80,7 +64,7 @@ export function handlePlayerUiAction(action, button, notes) {
   if (action === "cycle-roleinfo-field") {
     const playerId =
       button.dataset.playerId ||
-      button.closest(".notes-player-detail, .notes-overview-editor, .story-night-detail")?.dataset.playerId ||
+      button.closest(".notes-player-detail, .story-night-detail")?.dataset.playerId ||
       "";
     cyclePlayerDraftRoleInfoField(
       playerId,
@@ -89,7 +73,7 @@ export function handlePlayerUiAction(action, button, notes) {
       button.dataset.field || "",
       getButtonPhase(button),
     );
-    if (shouldPersistInline() && playerId) {
+    if (playerId) {
       persistPlayerDraft(playerId);
     }
     renderNotesPage();
@@ -106,6 +90,7 @@ export function handlePlayerUiAction(action, button, notes) {
     draft.tags = draft.tags.includes(tag)
       ? draft.tags.filter((item) => item !== tag)
       : [...draft.tags, tag];
+    persistPlayerDraft(button.dataset.playerId);
     renderNotesPage();
     return true;
   }
@@ -117,23 +102,7 @@ export function handlePlayerUiAction(action, button, notes) {
       action === "add-roleinfo-row" ? 1 : -1,
       getButtonPhase(button),
     );
-    if (shouldPersistInline()) {
-      persistPlayerDraft(button.dataset.playerId);
-    }
-    renderNotesPage();
-    return true;
-  }
-
-  if (action === "save-player") {
-    savePlayerDraft(button.dataset.playerId);
-    notes.ui.playerSheetOpen = false;
-    renderNotesPage();
-    return true;
-  }
-
-  if (action === "discard-player") {
-    clearPlayerDraft(button.dataset.playerId);
-    notes.ui.playerSheetOpen = false;
+    persistPlayerDraft(button.dataset.playerId);
     renderNotesPage();
     return true;
   }

@@ -56,6 +56,7 @@ test("acquired abilities preserve identity, phased history, drafts, backups and 
   state.notes.ui.activeTab = "players";
   const player = game.players[0];
   player.claim = "哲学家";
+  playerActions.beginPlayerEdit(player.id);
   const ability = actions.addAcquiredAbility(player.id);
   assert.equal(ability.status, "pending");
   actions.updateAcquiredAbility(player.id, "player", ability.id, "role", "占卜师");
@@ -69,12 +70,12 @@ test("acquired abilities preserve identity, phased history, drafts, backups and 
   actions.updateAcquiredRecord(player.id, "player", ability.id, "night", 2, "result", 0, "answer", "", true);
   assert.equal(actions.updateAcquiredAbility(player.id, "player", ability.id, "role", "共情者"), false);
   assert.equal(actions.updateAcquiredAbility(player.id, "player", ability.id, "status", "pending"), false);
-  playerActions.savePlayerDraft(player.id);
+  assert.equal(playerActions.finishPlayerEdit(), true);
   assert.equal(player.claim, "哲学家");
   assert.equal(player.acquiredAbilities[0].records[0].roleInfo.resultEntries[0].answer, "yes");
   assert.equal(game.dayRecords.find((day) => day.dayNumber === 2).abilityRecords.filter((item) => item.acquiredAbilityId).length, 1);
 
-  // Cancelled edits must not mutate the persisted nested records.
+  // A draft that is dropped before it is persisted must not mutate the stored nested records.
   actions.updateAcquiredRecord(player.id, "player", ability.id, "night", 2, "result", 0, "answer", "no");
   notes.clearPlayerDraft(player.id);
   assert.equal(player.acquiredAbilities[0].records[0].roleInfo.resultEntries[0].answer, "yes");
@@ -97,6 +98,7 @@ test("acquired abilities preserve identity, phased history, drafts, backups and 
 
   const cannibal = game.players[2];
   cannibal.claim = "食人族";
+  playerActions.beginPlayerEdit(cannibal.id);
   const first = actions.addAcquiredAbility(cannibal.id);
   assert.equal(first.kind, "replaceable");
   assert.equal(first.certainty, "unknown");
@@ -115,7 +117,7 @@ test("acquired abilities preserve identity, phased history, drafts, backups and 
   assert.equal(model.isAcquiredAbilityActive(first, game), false);
   assert.equal(model.isAcquiredAbilityActive(first, { phaseType: "night", phaseNumber: 3 }), true);
   assert.equal(actions.updateAcquiredRecord(cannibal.id, "player", first.id, "night", 4, "result", 0, "count", "2"), false);
-  playerActions.savePlayerDraft(cannibal.id);
+  playerActions.finishPlayerEdit();
   const historic = game.dayRecords.find((day) => day.dayNumber === 3).abilityRecords.find((item) => item.acquiredAbilityId === first.id);
   assert.match(historic.roleName, /食人族 · 共情者（推测）/);
   assert.match(historic.text, /1/);

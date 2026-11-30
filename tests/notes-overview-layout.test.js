@@ -65,7 +65,7 @@ function openingTag(html, className) {
 
 test("the game card renders as a collapsed, keyed <details> so each tab starts with its own content", async (t) => {
   const modules = await loadFrontend(t);
-  const game = openGame(modules, "overview");
+  const game = openGame(modules, "players");
   modules.shell.renderNotesPage();
   const html = modules.app.innerHTML;
 
@@ -83,9 +83,9 @@ test("the game card renders as a collapsed, keyed <details> so each tab starts w
   assert.ok(html.indexOf("travellerRoleInput") < html.indexOf("</details>"));
 });
 
-test("the script button stays outside the collapsible summary and only shows on the overview tab", async (t) => {
+test("the script button stays outside the collapsible summary and only shows on the 玩家 tab", async (t) => {
   const modules = await loadFrontend(t);
-  openGame(modules, "overview");
+  openGame(modules, "players");
   modules.shell.renderNotesPage();
   let html = modules.app.innerHTML;
   const button = html.indexOf('data-notes-action="toggle-script-sheet"');
@@ -96,11 +96,17 @@ test("the script button stays outside the collapsible summary and only shows on 
   html = modules.app.innerHTML;
   assert.ok(!html.includes('data-notes-action="toggle-script-sheet"'));
   assert.ok(html.includes('data-details-key="game-meta"'));
+
+  // Also in the roundtable view of the same tab.
+  modules.state.notes.ui.activeTab = "players";
+  modules.state.notes.ui.playerView = "table";
+  modules.shell.renderNotesPage();
+  assert.ok(modules.app.innerHTML.includes('data-notes-action="toggle-script-sheet"'));
 });
 
-test("overview rows mark empty summary / extra cells so the phone layout can drop them", async (t) => {
+test("list rows mark empty summary / extra cells so the phone layout can drop them", async (t) => {
   const modules = await loadFrontend(t);
-  const game = openGame(modules, "overview");
+  const game = openGame(modules, "players");
   game.players[1].extraInfo = "首夜报 3/8";
   modules.shell.renderNotesPage();
   const rows = modules.app.innerHTML.split('<article class="notes-overview-item').slice(1);
@@ -110,56 +116,6 @@ test("overview rows mark empty summary / extra cells so the phone layout can dro
   assert.match(openingTag(rows[0], "notes-overview-cell--summary"), /is-empty/);
   assert.doesNotMatch(openingTag(rows[1], "notes-overview-cell--extra"), /is-empty/);
   assert.ok(rows[1].includes("首夜报 3/8"));
-});
-
-test("the player editor is a sheet: closed until a seat is tapped, and closing it saves the draft", async (t) => {
-  const modules = await loadFrontend(t);
-  const game = openGame(modules, "players");
-  const { handlePlayerUiAction } = await import(
-    pathToFileURL(path.join(modules.directory, "notes/notes-player-ui-actions.js")).href
-  );
-  const { ensurePlayerDraftForId } = await import(
-    pathToFileURL(path.join(modules.directory, "notes/notes-player-actions.js")).href
-  );
-  const notes = modules.state.notes;
-  const player = game.players[2];
-  const button = { dataset: { playerId: player.id } };
-
-  modules.shell.renderNotesPage();
-  assert.ok(modules.app.innerHTML.includes("player-roundtable-board"));
-  assert.ok(!modules.app.innerHTML.includes("notes-player-sheet"), "no editor before a seat is picked");
-
-  handlePlayerUiAction("select-player", button, notes);
-  assert.equal(notes.ui.playerSheetOpen, true);
-  assert.match(modules.app.innerHTML, new RegExp(`data-scroll-key="player-sheet:${player.id}"`));
-
-  ensurePlayerDraftForId(player.id).extraInfo = "首夜报 3/8";
-  handlePlayerUiAction("close-player-sheet", button, notes);
-  assert.equal(notes.ui.playerSheetOpen, false);
-  assert.equal(notes.ui.activeTab, "players");
-  assert.equal(player.extraInfo, "首夜报 3/8");
-  assert.equal(modules.notes.getPlayerDraft(player.id), null);
-  assert.ok(!modules.app.innerHTML.includes("notes-player-sheet"));
-
-  // 取消 drops the edits and also closes the sheet.
-  handlePlayerUiAction("select-player", button, notes);
-  ensurePlayerDraftForId(player.id).extraInfo = "写错了";
-  handlePlayerUiAction("discard-player", button, notes);
-  assert.equal(notes.ui.playerSheetOpen, false);
-  assert.equal(player.extraInfo, "首夜报 3/8");
-});
-
-test("closing an untouched seat does not add a timeline entry", async (t) => {
-  const modules = await loadFrontend(t);
-  const game = openGame(modules, "players");
-  const { handlePlayerUiAction } = await import(
-    pathToFileURL(path.join(modules.directory, "notes/notes-player-ui-actions.js")).href
-  );
-  const button = { dataset: { playerId: game.players[0].id } };
-  const before = game.timeline.length;
-  handlePlayerUiAction("select-player", button, modules.state.notes);
-  handlePlayerUiAction("close-player-sheet", button, modules.state.notes);
-  assert.equal(game.timeline.length, before);
 });
 
 test("the notes pages link out to the encyclopedia, since the site top bar is hidden there", async (t) => {

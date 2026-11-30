@@ -1,12 +1,9 @@
 import { getGameScript, isCustomRoleGame, isFreeRoleGame } from "../notes-claims.js";
 import { getDraftOrPlayer } from "../notes-state.js";
-import { state } from "../state.js";
 import { escapeHtml } from "../utils.js";
 import { getOverviewSecondaryText, isTravellerPlayer } from "./notes-core.js";
 import { renderPlayerCycleField } from "./notes-player-render.js";
-import { renderOverviewRoleInfoInputs } from "./notes-role-info-overview.js";
 import { getRoleInfoSummary, getRoleInfoSummaryData } from "./notes-role-info.js";
-import { renderAcquiredAbilities } from "./notes-acquired-render.js";
 import { getAcquiredAbilitySummary } from "./notes-acquired-abilities.js";
 
 function renderOverviewJudgementControls(player) {
@@ -15,28 +12,6 @@ function renderOverviewJudgementControls(player) {
       ${renderPlayerCycleField(player, "alignment", "判断")}
       ${renderPlayerCycleField(player, "condition", "醉/毒")}
     </div>
-  `;
-}
-
-function renderOverviewInlineEditor(player, game) {
-  const draft = getDraftOrPlayer(player);
-  const roleInfoInputs = renderOverviewRoleInfoInputs(draft, game);
-
-  return `
-    <section class="notes-overview-editor" data-player-id="${escapeHtml(player.id)}">
-      ${roleInfoInputs}
-      ${renderAcquiredAbilities(draft, game)}
-      <label class="note-field note-field--wide">
-        <span>额外信息</span>
-        <input
-          class="notes-player-field"
-          data-player-id="${escapeHtml(draft.id)}"
-          data-field="extraInfo"
-          value="${escapeHtml(draft.extraInfo)}"
-          placeholder="首夜报 3/8，今天别先出票"
-        />
-      </label>
-    </section>
   `;
 }
 
@@ -84,9 +59,9 @@ export function renderOverviewSummary(player, game) {
   return tags.length ? `<span class="notes-summary-tags">${tags.join("")}</span>` : "--";
 }
 
-function renderOverviewRows(game) {
-  const expandedPlayerId = state.notes.ui.overviewExpandedPlayerId;
-
+// List view of the 玩家 tab: status / claim / judgement are edited right in the row; the seat number,
+// summary and extra cells open the shared player sheet.
+function renderOverviewRows(game, selectedPlayerId) {
   return game.players
     .map((player) => {
       const draft = getDraftOrPlayer(player);
@@ -95,20 +70,17 @@ function renderOverviewRows(game) {
       const summaryText = getRoleInfoSummary(draft, game);
       const summaryHtml = renderOverviewSummary(draft, game);
       const supplementText = getOverviewSecondaryText(draft);
-      const isExpanded = expandedPlayerId === player.id;
+      const isSelected = player.id === selectedPlayerId;
 
       return `
-        <article class="notes-overview-item${isExpanded ? " is-expanded" : ""}">
-          <div
-            class="notes-overview-row${isSelf ? " is-self" : ""}${isTraveller ? " is-traveller" : ""}${isExpanded ? " is-expanded" : ""}"
-            aria-expanded="${isExpanded ? "true" : "false"}"
-          >
+        <article class="notes-overview-item">
+          <div class="notes-overview-row${isSelf ? " is-self" : ""}${isTraveller ? " is-traveller" : ""}${isSelected ? " is-selected" : ""}">
             <button
               type="button"
               class="notes-overview-cell notes-overview-cell--seat notes-overview-toggle"
-              data-notes-action="toggle-overview-player"
+              data-notes-action="open-player"
               data-player-id="${escapeHtml(player.id)}"
-              aria-label="${escapeHtml(`${player.seat}号位${isExpanded ? "，收起" : "，展开"}`)}"
+              aria-label="${escapeHtml(`编辑${player.seat}号位`)}"
             >
               ${player.seat}${isSelf ? "*" : ""}${isTraveller ? "旅" : ""}
             </button>
@@ -122,7 +94,7 @@ function renderOverviewRows(game) {
             <button
               type="button"
               class="notes-overview-cell notes-overview-cell--summary notes-overview-toggle${summaryHtml === "--" ? " is-empty" : ""}"
-              data-notes-action="toggle-overview-player"
+              data-notes-action="open-player"
               data-player-id="${escapeHtml(player.id)}"
               aria-label="${escapeHtml(`技能记录：${summaryText}`)}"
             >${summaryHtml}</button>
@@ -132,25 +104,19 @@ function renderOverviewRows(game) {
             <button
               type="button"
               class="notes-overview-cell notes-overview-cell--extra notes-overview-toggle${draft.extraInfo ? "" : " is-empty"}"
-              data-notes-action="toggle-overview-player"
+              data-notes-action="open-player"
               data-player-id="${escapeHtml(player.id)}"
             >${escapeHtml(supplementText)}</button>
           </div>
-          ${isExpanded ? renderOverviewInlineEditor(player, game) : ""}
         </article>
       `;
     })
     .join("");
 }
 
-export function renderOverviewTab(game) {
+export function renderPlayerList(game, selectedPlayerId = "") {
   return `
-    <section class="notes-panel">
-      <div class="notes-panel-header">
-        <div>
-          <p class="eyebrow">总览页</p>
-        </div>
-      </div>
+    <section class="notes-panel notes-player-list">
       <div class="notes-overview-head">
         <span>编号</span>
         <span>状态</span>
@@ -160,7 +126,7 @@ export function renderOverviewTab(game) {
         <span class="notes-overview-head-wide">补充</span>
       </div>
       <div class="notes-overview-list">
-        ${renderOverviewRows(game)}
+        ${renderOverviewRows(game, selectedPlayerId)}
       </div>
     </section>
   `;

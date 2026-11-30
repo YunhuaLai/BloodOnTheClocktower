@@ -651,33 +651,6 @@
   min-width: 92px;
 }
 
-.notes-savebar {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-  background: #f7f8f4;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.notes-savehint {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 800;
-}
-
-.notes-savebar-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.notes-savebar-actions .primary-link,
-.notes-savebar-actions .secondary-link {
-  margin: 0;
-  justify-content: center;
-}
-
 .note-tags {
   display: flex;
   flex-wrap: wrap;
@@ -884,10 +857,6 @@ select.notes-roleinfo-phase-picker:focus {
 
 .notes-seat-field[disabled] {
   cursor: not-allowed;
-}
-
-.notes-overview-editor .notes-seat-field {
-  min-height: 36px;
 }
 
 .notes-seat-picker {

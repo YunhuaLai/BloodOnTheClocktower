@@ -358,21 +358,47 @@ function buildPlayerSaveSummary(player, game = getActiveGame()) {
   return parts.join("；");
 }
 
-export function savePlayerDraft(playerId) {
+// Comparable snapshot of everything a player edit can change; empty role-info rows do not count.
+function getPlayerEditSignature(player, game) {
+  const copy = clonePlayerForDraft(player);
+  copy.roleInfo = trimRoleInfoEntries(ensureRoleInfoMatchesClaim(getRoleInfoSubject(copy, game), game));
+  return JSON.stringify(copy);
+}
+
+/**
+ * Edits are saved as they happen (persistPlayerDraft), so the timeline is not written per change. Opening a
+ * seat in the player sheet starts an edit session; finishPlayerEdit closes it and writes one "更新" entry
+ * when the player ended up different from how the session found them.
+ */
+export function beginPlayerEdit(playerId) {
   const game = getActiveGame();
   const player = game?.players.find((item) => item.id === playerId);
-  const draft = getPlayerDraft(playerId);
-  if (!player || !draft) {
-    return;
+  state.notes.ui.playerEditSession = player
+    ? { playerId, signature: getPlayerEditSignature(player, game) }
+    : null;
+}
+
+export function finishPlayerEdit() {
+  const session = state.notes.ui.playerEditSession;
+  state.notes.ui.playerEditSession = null;
+  const game = getActiveGame();
+  const player = session && game?.players.find((item) => item.id === session.playerId);
+  if (!player || !getPlayerDraft(player.id)) {
+    // Untouched (no draft was ever made): nothing to tidy and nothing for the timeline.
+    return false;
   }
 
-  const savedDraft = clonePlayerForDraft(draft);
-  savedDraft.roleInfo = trimRoleInfoEntries(
-    ensureRoleInfoMatchesClaim(getRoleInfoSubject(savedDraft, game), game),
+  persistPlayerDraft(player.id);
+  player.roleInfo = trimRoleInfoEntries(
+    ensureRoleInfoMatchesClaim(getRoleInfoSubject(player, game), game),
   );
-  Object.assign(player, savedDraft);
   syncAbilityRecordsForPlayer(game, player, getAbilityRecordSource(game));
-  clearPlayerDraft(playerId);
+  clearPlayerDraft(player.id);
+
+  if (getPlayerEditSignature(player, game) === session.signature) {
+    saveNotesState({ touch: false });
+    return false;
+  }
 
   game.timeline.unshift({
     id: createId("note"),
@@ -382,6 +408,7 @@ export function savePlayerDraft(playerId) {
     createdAt: new Date().toISOString(),
   });
   saveNotesState();
+  return true;
 }
 
 export function persistPlayerDraft(playerId) {

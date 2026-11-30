@@ -755,7 +755,7 @@ export function openGameById(gameId) {
 
   notes.activeGameId = nextGame.id;
   notes.ui.selectedPlayerId = getSelectedPlayerIdForGame(nextGame);
-  notes.ui.activeTab = "overview";
+  notes.ui.activeTab = "players";
   notes.ui.creatingGame = false;
   notes.ui.screen = "game";
   saveNotesState({ touch: false });
@@ -816,7 +816,7 @@ export function deleteSavedGames(notes, gameIds, confirmMessage = "删除所选�
   } else if (!notes.games.some((item) => item.id === notes.activeGameId)) {
     notes.activeGameId = notes.games[0].id;
     notes.ui.selectedPlayerId = getSelectedPlayerIdForGame(notes.games[0]);
-    notes.ui.activeTab = "overview";
+    notes.ui.activeTab = "players";
     notes.ui.screen = "home";
   } else {
     notes.ui.screen = "home";
@@ -860,7 +860,7 @@ export function handleCreateGame() {
 
   state.notes.games.unshift(game);
   state.notes.activeGameId = game.id;
-  state.notes.ui.activeTab = game.mode === "storyteller" ? "storyteller" : "overview";
+  state.notes.ui.activeTab = game.mode === "storyteller" ? "storyteller" : "players";
   state.notes.ui.selectedPlayerId = getSelectedPlayerIdForGame(game);
   state.notes.ui.creatingGame = false;
   state.notes.ui.screen = "game";
@@ -883,7 +883,7 @@ export function handleDeleteGame(notes, game) {
   } else {
     notes.activeGameId = notes.games[0].id;
     notes.ui.selectedPlayerId = getSelectedPlayerIdForGame(notes.games[0]);
-    notes.ui.activeTab = "overview";
+    notes.ui.activeTab = "players";
     notes.ui.screen = "home";
   }
   saveNotesState({ touch: false });

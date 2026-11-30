@@ -1,4 +1,4 @@
-import { saveNotesState } from "../notes-state.js";
+import { normalizeNotesTab, saveNotesState } from "../notes-state.js";
 import {
   addTravellerToGame,
   exportActiveGame,
@@ -44,7 +44,7 @@ export function handleRoomAction(action, button, notes, game) {
   }
 
   if (action === "switch-tab") {
-    notes.ui.activeTab = button.dataset.tab || "overview";
+    notes.ui.activeTab = normalizeNotesTab(button.dataset.tab);
     notes.ui.scriptSheetOpen = false;
     notes.ui.playerSheetOpen = false;
     renderNotesPage();

@@ -60,7 +60,6 @@ async function loadFrontend(t) {
     notes: await load("notes-state.js"),
     fields: await load("notes/notes-role-info-fields.js"),
     panel: await load("notes/notes-role-info-panel.js"),
-    overview: await load("notes/notes-role-info-overview.js"),
     playerActions: await load("notes/notes-player-actions.js"),
     actions: await load("notes-actions.js"),
     acquiredActions: await load("notes/notes-acquired-actions.js"),
@@ -179,7 +178,7 @@ test("number fields use buttons for small hand-set ranges and a stepper input ot
 
   const mathematician = game.players[1];
   mathematician.claim = "数学家";
-  const stepperHtml = modules.overview.renderOverviewRoleInfoInputs(mathematician, game);
+  const stepperHtml = modules.panel.renderRoleInfoInputs(mathematician, game);
   assert.match(stepperHtml, /type="number"\s+inputmode="numeric"/);
   assert.equal(findButtons(stepperHtml, "count").length, 0);
   assert.equal((stepperHtml.match(/data-notes-action="step-roleinfo-field"/g) || []).length, 2);
@@ -301,7 +300,7 @@ test("segment and stepper clicks go through handleNotesAction into the player dr
   const game = createGame(modules);
   state.notes.ui.screen = "game";
   const card = (playerId) => ({ dataset: { playerId } });
-  const playerSelectors = (playerId) => ({ ".notes-player-detail, .notes-overview-editor, .story-night-detail": card(playerId) });
+  const playerSelectors = (playerId) => ({ ".notes-player-detail, .story-night-detail": card(playerId) });
 
   // Boolean segment in the player panel.
   const teller = game.players[0];
@@ -404,7 +403,7 @@ test("seat picker taps go through handleNotesAction: open, pick, move on to the 
   state.notes.ui.screen = "game";
   const teller = game.players[0];
   teller.claim = "占卜师";
-  const selectors = { ".notes-player-detail, .notes-overview-editor, .story-night-detail": { dataset: { playerId: teller.id } } };
+  const selectors = { ".notes-player-detail, .story-night-detail": { dataset: { playerId: teller.id } } };
   const flat = (html) => html.replace(/\s+/g, " ").replace(/ >/g, ">");
   const render = () => flat(modules.panel.renderRoleInfoInputs(notes.getPlayerDraft(teller.id) || teller, game));
   const target = () => notes.getPlayerDraft(teller.id)?.roleInfo.records[0]?.targetEntries[0] || {};

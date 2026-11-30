@@ -15,6 +15,7 @@ import {
   updateSuspectedRole,
 } from "./notes/notes-game-actions.js";
 import {
+  finishPlayerEdit,
   persistPlayerDraft,
   getPlayerDraftRoleInfoEntry,
   moveOnceRoleInfoPhase,
@@ -28,7 +29,6 @@ import { handleSetupAction } from "./notes/notes-setup-actions.js";
 import { refreshSetupScriptSelection, renderNotesPage } from "./notes/notes-shell.js";
 import { handleStorytellerAction } from "./notes/notes-storyteller-ui-actions.js";
 import { handleTimelineAction } from "./notes/notes-timeline-actions.js";
-import { state } from "./state.js";
 import { applyAcquiredSuggestion, handleAcquiredAction, handleAcquiredFieldChange } from "./notes/notes-acquired-actions.js";
 import { decodeTruthFill, encodeTruthBasis } from "./notes/notes-storyteller-truth-render.js";
 import { getSteppedNumberValue, parsePhaseChoiceValue } from "./notes/notes-role-info-fields.js";
@@ -47,6 +47,7 @@ export async function handleNotesImportFile(target) {
 export function handleNotesFieldChange(target, refreshInterface = false) {
   if (handleAcquiredFieldChange(target, refreshInterface)) return;
   if (target.id === "gameSelect") {
+    finishPlayerEdit();
     const notes = ensureNotesState();
     notes.activeGameId = target.value;
     notes.ui.creatingGame = false;
@@ -187,12 +188,7 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
       playerField.dataset.field,
       target.type === "checkbox" ? target.checked : target.value,
     );
-    const shouldPersistInline = ["overview", "storyteller"].includes(
-      state.notes.ui.activeTab,
-    );
-    if (shouldPersistInline) {
-      persistPlayerDraft(playerId);
-    }
+    persistPlayerDraft(playerId);
     if (shouldRerender && refreshInterface) {
       renderNotesPage();
     }
@@ -200,7 +196,7 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
   }
 
   const phasePicker = target.closest("[data-roleinfo-phase-picker]");
-  const pickerCard = target.closest(".notes-player-detail, .notes-overview-editor");
+  const pickerCard = target.closest(".notes-player-detail");
   if (phasePicker && pickerCard) {
     const playerId = pickerCard.dataset.playerId;
     const changed = moveOnceRoleInfoPhase(
@@ -208,7 +204,7 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
       readRoleInfoPhase(phasePicker.dataset, "roleinfoPhase"),
       parsePhaseChoiceValue(target.value),
     );
-    if (changed && ["overview", "storyteller"].includes(state.notes.ui.activeTab)) {
+    if (changed) {
       persistPlayerDraft(playerId);
     }
     if (refreshInterface) {
@@ -220,7 +216,7 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
   const roleInfoField = target.closest(
     "[data-roleinfo-section][data-roleinfo-row][data-roleinfo-field]",
   );
-  const playerCard = target.closest(".notes-player-detail, .notes-overview-editor, .story-night-detail");
+  const playerCard = target.closest(".notes-player-detail, .story-night-detail");
   if (roleInfoField && playerCard) {
     const playerId = playerCard.dataset.playerId;
     updatePlayerDraftRoleInfo(
@@ -231,9 +227,7 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
       target.value,
       readRoleInfoPhase(roleInfoField.dataset, "roleinfoPhase"),
     );
-    if (["overview", "storyteller"].includes(state.notes.ui.activeTab)) {
-      persistPlayerDraft(playerId);
-    }
+    persistPlayerDraft(playerId);
     if (refreshInterface) {
       renderNotesPage();
     }
@@ -282,7 +276,7 @@ function applyRoleInfoSuggestion(button) {
 }
 
 // Segment and stepper buttons write through the same path as the role-info inputs and selects,
-// so the player panel, overview, storyteller night and acquired-ability forms all share it.
+// so the player sheet, storyteller night and acquired-ability forms all share it.
 function handleRoleInfoButtonAction(action, button) {
   if (action === "set-roleinfo-field") {
     handleNotesFieldChange(button, true);
@@ -328,6 +322,11 @@ export function handleNotesAction(button) {
   const notes = ensureNotesState();
   const game = getActiveGame();
 
+  // Leaving the 玩家 tab or the game closes the player sheet: end its edit session first.
+  if (["switch-tab", "go-home"].includes(action)) {
+    finishPlayerEdit();
+  }
+
   if (handleSetupAction(action, button, notes)) {
     return;
   }
@@ -343,7 +342,7 @@ export function handleNotesAction(button) {
   if (handleRoleInfoButtonAction(action, button)) return;
 
   // A picker left open would reappear when the same player is opened again.
-  if (["switch-tab", "toggle-overview-player", "go-home"].includes(action)) {
+  if (["switch-tab", "open-player", "go-home"].includes(action)) {
     setOpenSeatPickerKey("");
   }
 

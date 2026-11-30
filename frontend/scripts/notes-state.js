@@ -4,7 +4,7 @@ import { normalizeDeath } from "./notes/notes-death.js";
 import { createGameBackupEnvelope, createNotesBackupEnvelope, getImportableGames, NOTES_SCHEMA_VERSION } from "./notes/notes-backup.js";
 import { isTravellerPlayer } from "./notes/notes-core.js";
 import { cloneRoleInfoRecords, createEmptyPhasedRoleInfo, isPhasedRoleInfo } from "./notes/notes-role-info-records.js";
-import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, LEGACY_CUSTOM_ROLE_SOURCE_NAME, noteAlignmentOptions, noteConditionOptions, noteModeOptions, noteStatusOptions, noteTagOptions, notesStorageKey, phaseTypeOptions, scriptModeOptions, state, timelineTypeOptions } from "./state.js";
+import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, LEGACY_CUSTOM_ROLE_SOURCE_NAME, noteAlignmentOptions, noteConditionOptions, noteModeOptions, notePlayerViewOptions, noteStatusOptions, noteTagOptions, notesStorageKey, notesUiPrefsStorageKey, phaseTypeOptions, scriptModeOptions, state, timelineTypeOptions } from "./state.js";
 import { createId, getOptionLabel } from "./utils.js";
 
 const NOTES_SAVE_DELAY_MS = 250;
@@ -112,18 +112,51 @@ export function validateSetupDraft(draft) {
 function createNotesUiState() {
   return {
     screen: "home",
-    activeTab: "overview",
+    activeTab: "players",
+    playerView: "list",
     selectedPlayerId: "",
     selectedSavedGameIds: [],
-    overviewExpandedPlayerId: "",
-    overviewExpandedExtraPlayerId: "",
     abilityTextExpanded: false,
     scriptSheetOpen: false,
     playerSheetOpen: false,
+    // { playerId, signature } of the seat open in the player sheet; closing it writes one timeline entry
+    // when the player changed (see finishPlayerEdit).
+    playerEditSession: null,
     creatingGame: false,
     setupDraft: createDefaultSetupDraft(),
     playerDrafts: {},
   };
+}
+
+export function normalizePlayerView(value) {
+  return notePlayerViewOptions.some((option) => option.value === value) ? value : "list";
+}
+
+// 总览 and 玩家 became one 玩家 tab: older code paths and states that still say "overview" land on it.
+export function normalizeNotesTab(tab) {
+  return !tab || tab === "overview" ? "players" : tab;
+}
+
+function loadNotesUiPrefs() {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(notesUiPrefsStorageKey) || "{}");
+    return { playerView: normalizePlayerView(parsed?.playerView) };
+  } catch (error) {
+    return { playerView: "list" };
+  }
+}
+
+export function setPlayerView(view) {
+  ensureNotesState();
+  state.notes.ui.playerView = normalizePlayerView(view);
+  try {
+    window.localStorage.setItem(
+      notesUiPrefsStorageKey,
+      JSON.stringify({ playerView: state.notes.ui.playerView }),
+    );
+  } catch (error) {
+    console.warn("Failed to save notes view preference", error);
+  }
 }
 
 function createDefaultInference() {
@@ -622,7 +655,7 @@ function loadNotesState() {
     activeGameId: "",
     games: [],
     loaded: true,
-    ui: createNotesUiState(),
+    ui: { ...createNotesUiState(), ...loadNotesUiPrefs() },
   };
 
   try {
@@ -640,6 +673,7 @@ function loadNotesState() {
       loaded: true,
       ui: {
         ...createNotesUiState(),
+        ...loadNotesUiPrefs(),
       },
     };
   } catch (error) {
@@ -733,7 +767,7 @@ export function importNotesBackup(payload) {
   notes.ui.selectedPlayerId = "";
   notes.ui.selectedSavedGameIds = [];
   notes.ui.activeTab =
-    importedGames[0].mode === "storyteller" ? "storyteller" : "overview";
+    importedGames[0].mode === "storyteller" ? "storyteller" : "players";
   notes.ui.creatingGame = false;
   notes.ui.screen = "home";
   saveNotesState({ immediate: true, touch: false });
@@ -782,17 +816,12 @@ export function ensureNotesState() {
     state.notes.ui.selectedSavedGameIds = [];
   }
 
-  if (typeof state.notes.ui.overviewExpandedPlayerId !== "string") {
-    state.notes.ui.overviewExpandedPlayerId = "";
-  }
-
   if (typeof state.notes.ui.abilityTextExpanded !== "boolean") {
     state.notes.ui.abilityTextExpanded = false;
   }
 
-  if (typeof state.notes.ui.overviewExpandedExtraPlayerId !== "string") {
-    state.notes.ui.overviewExpandedExtraPlayerId = "";
-  }
+  state.notes.ui.activeTab = normalizeNotesTab(state.notes.ui.activeTab);
+  state.notes.ui.playerView = normalizePlayerView(state.notes.ui.playerView);
 
   if (!state.notes.games.length) {
     state.notes.activeGameId = "";

@@ -23,6 +23,12 @@ export const typeDescriptions = {
 };
 
 export const notesStorageKey = "botc-game-notes-v1";
+// View preferences live apart from the game data, so the backup / import format stays unchanged.
+export const notesUiPrefsStorageKey = "botc-notes-ui-prefs-v1";
+export const notePlayerViewOptions = [
+  { value: "list", label: "列表" },
+  { value: "table", label: "圆桌" },
+];
 
 export const noteAlignmentOptions = [
   { value: "unknown", label: "未知" },
@@ -64,7 +70,6 @@ export const LEGACY_FREE_ROLE_SOURCE_NAME = "自由模式";
 export const LEGACY_CUSTOM_ROLE_SOURCE_NAME = "自定义角色池";
 
 export const noteTabOptions = [
-  { value: "overview", label: "总览" },
   { value: "players", label: "玩家" },
   { value: "timeline", label: "时间线" },
   { value: "deduction", label: "推理" },
@@ -150,7 +155,7 @@ export const state = {
     loaded: false,
     ui: {
       screen: "home",
-      activeTab: "overview",
+      activeTab: "players",
       selectedPlayerId: "",
       creatingGame: false,
       setupDraft: null,
