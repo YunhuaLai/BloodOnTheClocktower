@@ -290,3 +290,38 @@ test("role source uses the new names, and old free / custom games load under the
   assert.equal(byId("old-custom-default").scriptName, "自选角色");
   assert.equal(byId("old-custom-named").scriptName, "周五自制本");
 });
+
+test("a chosen script never becomes the 自选角色 name, and a typed name survives mode switches", async (t) => {
+  const { notes, state, actions } = await loadFrontend(t);
+  state.notes.ui.setupDraft = notes.createDefaultSetupDraft();
+  actions.updateSetupDraftField("scriptQuery", "月");
+  assert.equal(state.notes.ui.setupDraft.scriptId, "s002");
+  actions.updateSetupDraftField("scriptMode", "custom");
+  assert.equal(state.notes.ui.setupDraft.scriptName, "");
+
+  actions.selectSetupScript("s001");
+  actions.updateSetupDraftField("scriptMode", "free");
+  actions.updateSetupDraftField("scriptMode", "custom");
+  assert.equal(state.notes.ui.setupDraft.scriptName, "");
+
+  actions.updateSetupDraftField("scriptName", "周五自制本");
+  for (const mode of ["script", "free", "custom", "script", "custom"]) {
+    actions.updateSetupDraftField("scriptMode", mode);
+    if (mode === "script") {
+      assert.equal(state.notes.ui.setupDraft.scriptId, "s001");
+      assert.equal(state.notes.ui.setupDraft.scriptName, "暗流涌动");
+      assert.equal(state.notes.ui.setupDraft.scriptQuery, "");
+    }
+  }
+  assert.equal(state.notes.ui.setupDraft.scriptName, "周五自制本");
+
+  // Creating with an empty name falls back to the default.
+  state.notes.ui.setupDraft = { ...state.notes.ui.setupDraft, scriptName: "", customRoleIds: ["town"] };
+  assert.equal(actions.handleCreateGame(), true);
+  assert.equal(state.notes.games[0].scriptName, "自选角色");
+
+  // Carrying over the last game: a typed name is kept, the default name leaves the box empty.
+  const named = notes.createGameFromSetup({ scriptMode: "custom", scriptName: "周五自制本", customRoleIds: ["town"] });
+  assert.equal(notes.createSetupDraftFromGames([named]).scriptName, "周五自制本");
+  assert.equal(notes.createSetupDraftFromGames([state.notes.games[0]]).scriptName, "");
+});

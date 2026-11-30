@@ -49,7 +49,9 @@ export function createSetupDraftFromGames(games) {
     draft.scriptId = script?.id || "";
     draft.scriptName = script?.name || "";
   } else if (draft.scriptMode === "custom") {
-    draft.scriptName = String(lastGame.scriptName || "");
+    // The default name stays out of the box (the placeholder shows it); a name the player typed carries over.
+    const name = String(lastGame.scriptName || "").trim();
+    draft.scriptName = name === CUSTOM_ROLE_SOURCE_NAME || name === LEGACY_CUSTOM_ROLE_SOURCE_NAME ? "" : name;
     draft.customRoleIds = normalizeCustomRoleIds(lastGame.customRoleIds);
   }
   if (draft.scriptMode !== "script") {

@@ -45,8 +45,9 @@ export function updateSetupDraftField(field, value) {
       nextDraft.scriptName = state.scripts.find((script) => script.id === nextDraft.scriptId)?.name || "";
     } else {
       nextDraft.scriptQuery = "";
-      if (nextDraft.scriptMode === "custom" && draft.scriptMode !== "custom" && typeof draft.customScriptName === "string") {
-        nextDraft.scriptName = draft.customScriptName;
+      // scriptName is shared with script mode: entering 自选角色 must not inherit a script's name.
+      if (nextDraft.scriptMode === "custom" && draft.scriptMode !== "custom") {
+        nextDraft.scriptName = String(draft.customScriptName || "");
       }
     }
   } else if (field === "scriptQuery") {
