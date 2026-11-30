@@ -4,7 +4,7 @@ import { normalizeDeath } from "./notes/notes-death.js";
 import { createGameBackupEnvelope, createNotesBackupEnvelope, getImportableGames, NOTES_SCHEMA_VERSION } from "./notes/notes-backup.js";
 import { isTravellerPlayer } from "./notes/notes-core.js";
 import { cloneRoleInfoRecords, createEmptyPhasedRoleInfo, isPhasedRoleInfo } from "./notes/notes-role-info-records.js";
-import { noteAlignmentOptions, noteConditionOptions, noteModeOptions, noteStatusOptions, noteTagOptions, notesStorageKey, phaseTypeOptions, scriptModeOptions, state, timelineTypeOptions } from "./state.js";
+import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, LEGACY_CUSTOM_ROLE_SOURCE_NAME, noteAlignmentOptions, noteConditionOptions, noteModeOptions, noteStatusOptions, noteTagOptions, notesStorageKey, phaseTypeOptions, scriptModeOptions, state, timelineTypeOptions } from "./state.js";
 import { createId, getOptionLabel } from "./utils.js";
 
 const NOTES_SAVE_DELAY_MS = 250;
@@ -316,6 +316,12 @@ function normalizeTravellerRoleIds(roleIds) {
   return normalizeRoleIds(roleIds, isTravellerRole);
 }
 
+// A custom game keeps the name its player typed; only the old built-in default is renamed.
+function getCustomRoleSourceName(value) {
+  const name = String(value || "").trim();
+  return !name || name === LEGACY_CUSTOM_ROLE_SOURCE_NAME ? CUSTOM_ROLE_SOURCE_NAME : name;
+}
+
 export function createGameFromSetup(setup, nextIndex = 1) {
   const scriptMode = getValidScriptMode(setup.scriptMode);
   const customRoleIds =
@@ -333,7 +339,7 @@ export function createGameFromSetup(setup, nextIndex = 1) {
       : clampNumber(Number(setup.selfSeat) || 1, 1, playerCount);
   const title = String(setup.title || "").trim() || `第 ${nextIndex} 局`;
   const scriptName = String(setup.scriptName || "").trim();
-  const customScriptName = scriptName || "自定义角色池";
+  const customScriptName = scriptName || CUSTOM_ROLE_SOURCE_NAME;
 
   const now = new Date().toISOString();
 
@@ -342,7 +348,7 @@ export function createGameFromSetup(setup, nextIndex = 1) {
     title,
     scriptMode,
     scriptId: scriptMode === "script" ? script?.id || "" : "",
-    scriptName: scriptMode === "free" ? "自由模式" : scriptMode === "custom" ? customScriptName : script?.name || scriptName,
+    scriptName: scriptMode === "free" ? FREE_ROLE_SOURCE_NAME : scriptMode === "custom" ? customScriptName : script?.name || scriptName,
     customRoleIds,
     fabledRoleIds,
     travellerRoleIds,
@@ -574,9 +580,9 @@ function normalizeGame(game, index) {
     scriptId: scriptMode !== "script" ? "" : game?.scriptId || "",
     scriptName:
       scriptMode === "free"
-        ? "自由模式"
+        ? FREE_ROLE_SOURCE_NAME
         : scriptMode === "custom"
-        ? game?.scriptName || "自定义角色池"
+        ? getCustomRoleSourceName(game?.scriptName)
         : game?.scriptName || "",
     customRoleIds,
     fabledRoleIds,

@@ -39,6 +39,12 @@ export function handleSetupAction(action, button, notes) {
     return true;
   }
 
+  if (action === "set-setup-script-mode") {
+    updateSetupDraftField("scriptMode", button.dataset.scriptMode || "script");
+    renderNotesPage();
+    return true;
+  }
+
   if (action === "set-setup-mode") {
     updateSetupDraftField("mode", button.dataset.mode === "storyteller" ? "storyteller" : "player");
     renderNotesPage();

@@ -315,12 +315,12 @@ export function getRoomRoleOptions(game) {
 
 export function getClaimPickerHint(game) {
   if (isFreeRoleGame(game)) {
-    return "自由模式：可从全部基础角色中选择身份。";
+    return "全部角色：可从全部基础角色中选择身份。";
   }
 
   if (isCustomRoleGame(game)) {
     const count = getClaimRoleOptions(game).length;
-    return count ? `自定义池：${count} 个角色。` : "自定义池为空。";
+    return count ? `自选角色：${count} 个角色。` : "还没有选任何角色。";
   }
 
   const script = getGameScript(game);

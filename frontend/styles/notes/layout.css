@@ -885,6 +885,24 @@
   background: var(--red);
 }
 
+.notes-setup-segmented--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.notes-setup-segmented--3 .notes-setup-segment {
+  padding: 8px 4px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.notes-setup-segment-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 .notes-setup-scripts {
   gap: 10px;
 }

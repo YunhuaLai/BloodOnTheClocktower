@@ -838,7 +838,7 @@ export function handleCreateGame() {
     return false;
   }
   if (scriptMode === "custom" && !(draft.customRoleIds || []).length) {
-    state.notes.ui.setupDraft = { ...draft, setupError: "自定义角色池为空，请先添加角色。" };
+    state.notes.ui.setupDraft = { ...draft, setupError: "还没有选任何角色，请先添加。" };
     renderNotesPage();
     return false;
   }

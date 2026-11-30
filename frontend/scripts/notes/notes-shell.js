@@ -1,8 +1,8 @@
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getClaimRoleOptions, getCustomRoleOptionsFromIds, getFabledRoleOptions, getRoomFabledRoleOptions, getRoomRoleOptions, getRoomTokenRoleOptions, getGameScript, getSetupFabledRoleOptions, isBaseRole, isCustomRoleGame, isFreeRoleGame, isFabledRole, renderAllRoleNameDatalist, renderFabledRoleNameDatalist, renderRoleNameDatalist, renderScriptNameDatalist, renderTravellerRoleNameDatalist } from "../notes-claims.js";
 import { createDefaultSetupDraft, ensureNotesState, getActiveGame, getDraftOrPlayer, resolveScriptQuery } from "../notes-state.js";
 import { getJinxesForRoleIds, getJinxRoleLabel, isJinxObservedForRoleIds } from "../catalog-helpers.js";
-import { app, noteModeOptions, noteTabOptions, roleTypeOrder, scriptModeOptions, state, typeLabels } from "../state.js";
-import { escapeHtml, getOptionLabel, renderSelectOptions } from "../utils.js";
+import { app, CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, noteModeOptions, noteTabOptions, roleTypeOrder, scriptModeOptions, state, typeLabels } from "../state.js";
+import { escapeHtml, getOptionLabel } from "../utils.js";
 import { formatPhaseLabel, getAliveCount, getStandardSetup, getTotalPlayerCount, getTravellerPlayers } from "./notes-core.js";
 import { renderOverviewTab } from "./notes-overview-render.js";
 import { renderPlayersTab } from "./notes-player-render.js";
@@ -123,6 +123,30 @@ function renderScriptSheetJinxRules(jinxes, observedRoleIds) {
   `;
 }
 
+function getRoleSourceLabel(game) {
+  if (isFreeRoleGame(game)) return FREE_ROLE_SOURCE_NAME;
+  if (isCustomRoleGame(game)) return CUSTOM_ROLE_SOURCE_NAME;
+  return "当前剧本";
+}
+
+function renderSetupRoleSource(draft) {
+  const active = scriptModeOptions.find((option) => option.value === draft.scriptMode) || scriptModeOptions[0];
+  return `
+    <div class="note-field note-field--wide">
+      <span>可选角色</span>
+      <div class="notes-setup-segmented notes-setup-segmented--3" role="group" aria-label="可选角色">
+        ${scriptModeOptions
+          .map((option) => {
+            const selected = option.value === active.value;
+            return `<button type="button" class="notes-setup-segment${selected ? " is-selected" : ""}" data-notes-action="set-setup-script-mode" data-script-mode="${escapeHtml(option.value)}" aria-pressed="${selected ? "true" : "false"}">${escapeHtml(option.label)}</button>`;
+          })
+          .join("")}
+      </div>
+      <p class="notes-setup-segment-hint">${escapeHtml(active.description)}</p>
+    </div>
+  `;
+}
+
 function renderScriptSheetOverlay(game) {
   if (!state.notes.ui.scriptSheetOpen) {
     return "";
@@ -159,7 +183,7 @@ function renderScriptSheetOverlay(game) {
       <section class="notes-script-sheet-panel">
         <header class="notes-script-sheet-header">
           <div>
-            <p class="eyebrow">${isCustom ? "自定义角色池" : "当前剧本"}</p>
+            <p class="eyebrow">${escapeHtml(getRoleSourceLabel(game))}</p>
             <h3>${escapeHtml(script?.name || game.scriptName || "可选角色")}</h3>
           </div>
           <button
@@ -282,7 +306,7 @@ function renderGameMeta(game) {
   const travellerCount = getTravellerPlayers(game).length;
   const showScriptButton = state.notes.ui.activeTab === "overview";
 
-  const scriptLabel = game.scriptName || (isCustom ? "自定义角色池" : "未选剧本");
+  const scriptLabel = game.scriptName || (isCustom ? getRoleSourceLabel(game) : "未选剧本");
   const summaryLine = [scriptLabel, `${game.playerCount} 人`, travellerCount ? `旅行者 ${travellerCount}` : ""]
     .filter(Boolean)
     .join(" · ");
@@ -317,7 +341,7 @@ function renderGameMeta(game) {
               class="note-icon-button notes-script-sheet-button"
               data-notes-action="toggle-script-sheet"
               ${script || roleCount ? "" : "disabled"}
-            >${isCustom ? "角色池" : "剧本"}</button>
+            >${isCustom ? "可选角色" : "剧本"}</button>
           `
           : ""
       }
@@ -430,7 +454,7 @@ function renderCustomRoleBuilder(draft) {
     <section class="notes-custom-roles">
       <div class="notes-custom-role-header">
         <div>
-          <strong>自定义角色池</strong>
+          <strong>自选角色</strong>
           <span>${selectedCount} / ${allRoles.length}</span>
         </div>
       </div>
@@ -770,26 +794,21 @@ function renderSetupPage(notes) {
             </div>
           </div>
 
-          <label class="note-field note-field--wide">
-            <span>角色来源</span>
-            <select name="scriptMode" data-setup-field="scriptMode">
-              ${renderSelectOptions(scriptModeOptions, draft.scriptMode)}
-            </select>
-          </label>
+          ${renderSetupRoleSource(draft)}
 
           ${
             isFreeRoleGame(draft)
-              ? `<div class="notes-setup-preview note-field--wide">开放选人：无需选择剧本或预先添加角色，开局后可直接从全部镇民、外来者、爪牙和恶魔中选择身份。</div>`
+              ? ""
               : isCustomScriptMode
               ? `
                 <label class="note-field note-field--wide">
-                  <span>角色池名称</span>
+                  <span>名称</span>
                   <input
                     name="scriptName"
                     data-setup-field="scriptName"
                     value="${escapeHtml(draft.scriptName)}"
                     autocomplete="off"
-                    placeholder="自定义角色池"
+                    placeholder="${escapeHtml(CUSTOM_ROLE_SOURCE_NAME)}"
                   />
                 </label>
                 ${renderCustomRoleBuilder(draft)}

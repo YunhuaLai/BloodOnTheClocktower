@@ -186,7 +186,7 @@ test("script chips show the base editions first time, then sort by how often eac
   assert.match(app.innerHTML, /美梦成真<\/strong>\s*<small>1 局<\/small>/);
   assert.doesNotMatch(app.innerHTML, /黯月初升<\/strong>\s*<small>/);
   assert.match(app.innerHTML, /<details id="notesSetupMore"/);
-  assert.ok(app.innerHTML.indexOf("记录视角") < app.innerHTML.indexOf("角色来源"));
+  assert.ok(app.innerHTML.indexOf("记录视角") < app.innerHTML.indexOf("可选角色"));
 });
 
 test("a stale create error clears on the next setup action, and only where the page updates", async (t) => {
@@ -196,11 +196,11 @@ test("a stale create error clears on the next setup action, and only where the p
   state.notes.ui.setupDraft = { ...notes.createDefaultSetupDraft(), scriptMode: "custom" };
 
   assert.equal(actions.handleCreateGame(), false);
-  assert.match(state.notes.ui.setupDraft.setupError, /自定义角色池为空/);
+  assert.match(state.notes.ui.setupDraft.setupError, /还没有选任何角色/);
   setupActions.handleSetupAction("toggle-setup-custom-role", { dataset: { roleId: "town" } }, state.notes);
   assert.deepEqual(state.notes.ui.setupDraft.customRoleIds, ["town"]);
   assert.equal(state.notes.ui.setupDraft.setupError, "");
-  assert.doesNotMatch(app.innerHTML, /自定义角色池为空/);
+  assert.doesNotMatch(app.innerHTML, /还没有选任何角色/);
 
   // A field that neither re-renders nor patches the page keeps the error, so screen and draft agree.
   state.notes.ui.setupDraft = { ...notes.createDefaultSetupDraft(), setupError: "请先选择剧本。" };
@@ -254,4 +254,39 @@ test("the selected script keeps a chip beyond the top list, and old games resolv
   const draft = notes.createSetupDraftFromGames([legacy]);
   assert.equal(draft.scriptId, "s002");
   assert.equal(draft.scriptName, "黯月初升");
+});
+
+test("role source uses the new names, and old free / custom games load under them", async (t) => {
+  const { app, notes, state, shell, setupActions } = await loadFrontend(t);
+  state.notes.ui.creatingGame = true;
+  state.notes.ui.screen = "setup";
+  state.notes.ui.setupDraft = notes.createDefaultSetupDraft();
+  shell.renderNotesPage();
+  const labels = [...app.innerHTML.matchAll(/data-script-mode="(\w+)"[^>]*>([^<]+)</g)].map((match) => `${match[1]}:${match[2]}`);
+  assert.deepEqual(labels, ["script:按剧本", "free:全部角色", "custom:自选角色"]);
+  assert.match(app.innerHTML, /只能选这个剧本里的角色/);
+  setupActions.handleSetupAction("set-setup-script-mode", { dataset: { scriptMode: "free" } }, state.notes);
+  assert.equal(state.notes.ui.setupDraft.scriptMode, "free");
+  assert.match(app.innerHTML, /data-script-mode="free"[^>]*aria-pressed="true"/);
+  assert.match(app.innerHTML, /不限剧本，任何角色都能选/);
+
+  assert.equal(notes.createGameFromSetup({ scriptMode: "free" }).scriptName, "全部角色");
+  assert.equal(notes.createGameFromSetup({ scriptMode: "custom", customRoleIds: ["town"] }).scriptName, "自选角色");
+
+  const base = notes.createGameFromSetup({ scriptMode: "script", scriptId: "s001" });
+  const backup = {
+    games: [
+      { ...base, id: "old-free", scriptMode: "free", scriptId: "", scriptName: "自由模式" },
+      { ...base, id: "old-custom-default", scriptMode: "custom", scriptId: "", scriptName: "自定义角色池", customRoleIds: ["town"] },
+      { ...base, id: "old-custom-named", scriptMode: "custom", scriptId: "", scriptName: "周五自制本", customRoleIds: ["town"] },
+    ],
+  };
+  assert.equal(notes.importNotesBackup(backup), 3);
+  state.notes.loaded = false;
+  const byId = (id) => notes.ensureNotesState().games.find((game) => game.id === id);
+  assert.equal(byId("old-free").scriptMode, "free");
+  assert.equal(byId("old-free").scriptName, "全部角色");
+  assert.equal(byId("old-custom-default").scriptMode, "custom");
+  assert.equal(byId("old-custom-default").scriptName, "自选角色");
+  assert.equal(byId("old-custom-named").scriptName, "周五自制本");
 });
