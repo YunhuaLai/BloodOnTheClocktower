@@ -477,12 +477,11 @@
 }
 
 .timeline-type--public {
-  background: var(--gold);
-  color: var(--ink);
+  background: var(--ink);
 }
 
 .timeline-entry--public {
-  border-left-color: var(--gold);
+  border-left-color: var(--ink);
 }
 
 .note-icon-button {

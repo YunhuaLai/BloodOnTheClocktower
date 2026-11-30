@@ -330,6 +330,8 @@ export function handleNotesAction(button) {
   // Leaving the 玩家 tab or the game closes the player sheet: end its edit session first.
   if (["switch-tab", "go-home"].includes(action)) {
     finishPlayerEdit();
+    // The "+ 记一条" sheet closes too; what was typed in it is kept for when it is opened again.
+    notes.ui.timelineComposeOpen = false;
   }
 
   if (handleSetupAction(action, button, notes)) {

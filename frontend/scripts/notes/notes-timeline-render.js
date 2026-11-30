@@ -260,15 +260,18 @@ function renderDayRecordPanel(game, dayNumber, isPast) {
 
 // Day numbers whose public actions can be filled in or changed after the fact: every day before the
 // current one, plus any later day that already has public actions (a game stepped back keeps them).
-// During the day the current day is edited in the main panel, so it is left out.
+// During the day the current day is edited in the main panel, so it is left out. The day being edited
+// stays listed even when its last nomination is deleted, so the panel does not vanish mid-edit.
 function getPastDayNumbers(game) {
   const currentNumber = Number(game.phaseNumber) || 1;
   const days = new Set();
   for (let day = 1; day < currentNumber; day += 1) {
     days.add(day);
   }
+  const editDay = Number(state.notes?.ui?.timelineEditDay) || 0;
   (game.dayRecords || []).forEach((record) => {
-    const hasContent = record.nominations.length || record.publicRecordSavedAt || record.executionOverride;
+    const hasContent =
+      record.nominations.length || record.publicRecordSavedAt || record.executionOverride || record.dayNumber === editDay;
     if (hasContent && !(game.phaseType === "day" && record.dayNumber === currentNumber)) {
       days.add(record.dayNumber);
     }
@@ -370,11 +373,11 @@ export function parseTimelinePhase(label) {
   const text = String(label || "");
   let match = text.match(/(白天|夜晚)\s*(\d+)/);
   if (match) {
-    return { phaseType: match[1] === "夜晚" ? "night" : "day", phaseNumber: Number(match[2]) };
+    return { phaseType: match[1] === "夜晚" ? "night" : "day", phaseNumber: Math.max(Number(match[2]), 1) };
   }
   match = text.match(/第\s*(\d+)\s*(天|夜)/);
   if (match) {
-    return { phaseType: match[2] === "夜" ? "night" : "day", phaseNumber: Number(match[1]) };
+    return { phaseType: match[2] === "夜" ? "night" : "day", phaseNumber: Math.max(Number(match[1]), 1) };
   }
   return null;
 }
@@ -440,7 +443,7 @@ export function buildTimelineGroups(game) {
 }
 
 // Groups the user opened or closed by hand keep that state across re-renders (per game, for this page
-// session); the others follow the default (current phase and the one before it open).
+// session); the others follow the default (current phase and the one before it open, plus "其他").
 const timelineGroupOverrides = new Map();
 // Groups to show at their default on the next render, whatever the page still shows (see revealTimelineGroup).
 const revealedTimelineGroups = new Set();
@@ -468,8 +471,9 @@ export function revealTimelineGroup(game, phaseType, phaseNumber) {
 }
 
 function isGroupOpenByDefault(game, group) {
+  // Entries from early versions with a hand-typed phase: rare, and they should not look lost.
   if (group.isOther) {
-    return false;
+    return true;
   }
   const current = getPhaseIndex(game.phaseType, game.phaseNumber);
   return group.index === current || group.index === current - 1;

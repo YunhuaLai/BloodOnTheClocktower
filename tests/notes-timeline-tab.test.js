@@ -410,3 +410,62 @@ test("entries written by other pages land in the group of the phase they were wr
   assert.ok(groups[0].body.includes("更新"));
   assert.ok(groups[0].open);
 });
+
+test("the 时间线 sheet, draft and past-day editor do not follow the user into another game", async (t) => {
+  const modules = await loadFrontend(t);
+  const first = openGame(modules, {}, { phaseType: "night", phaseNumber: 3 });
+  const second = modules.notes.createGameFromSetup({ scriptMode: "free", playerCount: 7 });
+  Object.assign(second, { phaseType: "night", phaseNumber: 3 });
+  modules.state.notes.games.push(second);
+
+  modules.actions.handleNotesAction(button("open-timeline-compose"));
+  modules.actions.handleNotesFieldChange(field("data-timeline-draft", { timelineDraft: "text" }, "只属于第一局"));
+  modules.state.notes.ui.timelineEditDay = 1;
+
+  modules.actions.handleNotesAction(button("open-game", { gameId: second.id }));
+  assert.equal(modules.state.notes.activeGameId, second.id);
+  modules.state.notes.ui.activeTab = "timeline";
+  const html = render(modules);
+  assert.ok(!html.includes("notes-timeline-sheet-panel"));
+  assert.ok(!html.includes("只属于第一局"));
+  assert.ok(!html.includes('id="notesDayRecordPanel"'));
+  modules.actions.handleNotesAction(button("add-timeline"));
+  assert.equal(second.timeline.length, 0);
+  assert.equal(first.timeline.length, 0);
+});
+
+test("switching tabs closes the sheet but keeps what was typed", async (t) => {
+  const modules = await loadFrontend(t);
+  openGame(modules);
+  modules.actions.handleNotesAction(button("open-timeline-compose"));
+  modules.actions.handleNotesFieldChange(field("data-timeline-draft", { timelineDraft: "text" }, "写了一半"));
+  modules.actions.handleNotesAction(button("switch-tab", { tab: "players" }));
+  modules.actions.handleNotesAction(button("switch-tab", { tab: "timeline" }));
+  assert.ok(!modules.app.innerHTML.includes("notes-timeline-sheet-panel"));
+  modules.actions.handleNotesAction(button("open-timeline-compose"));
+  assert.ok(modules.app.innerHTML.includes("写了一半</textarea>"));
+});
+
+test("a later day being edited stays open when its last nomination is deleted", async (t) => {
+  const modules = await loadFrontend(t);
+  // Stepped back to night 2 after nominations were started on day 3.
+  const game = openGame(modules, {}, { phaseType: "night", phaseNumber: 2 });
+  modules.actions.handleNotesAction(button("edit-day-record", { dayNumber: "1" }));
+  modules.actions.handleNotesAction(button("add-nomination", { dayNumber: "3" }));
+  modules.actions.handleNotesAction(button("edit-day-record", { dayNumber: "3" }));
+  assert.ok(modules.app.innerHTML.includes("第 3 天公开行动（补记）"));
+  const nominationId = game.dayRecords.find((record) => record.dayNumber === 3).nominations[0].id;
+  modules.actions.handleNotesAction(button("delete-nomination", { dayNumber: "3", nominationId }));
+  assert.ok(modules.app.innerHTML.includes("第 3 天公开行动（补记）"));
+  // Once closed, an empty later day leaves the picker.
+  modules.actions.handleNotesAction(button("close-day-record-editor"));
+  assert.ok(!/<option value="3">/.test(modules.app.innerHTML));
+});
+
+test("entries with a hand-typed phase show in an open 其他 group; 夜晚 0 counts as night 1", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 4 });
+  game.timeline = [entry("a", "info", "未标记阶段", "很早的一条"), entry("b", "info", "夜晚 0", "零")];
+  const groups = readGroups(render(modules));
+  assert.deepEqual(groups.map((group) => [group.key, group.open]), [["night-1", false], ["other", true]]);
+});

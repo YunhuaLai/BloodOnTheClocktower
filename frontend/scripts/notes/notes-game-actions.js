@@ -778,6 +778,10 @@ export function openGameById(gameId) {
 
   notes.activeGameId = nextGame.id;
   notes.ui.selectedPlayerId = getSelectedPlayerIdForGame(nextGame);
+  // The 时间线 sheet, its draft and the past-day editor belong to the game they were opened in.
+  notes.ui.timelineComposeOpen = false;
+  notes.ui.timelineDraft = { type: "info", text: "" };
+  notes.ui.timelineEditDay = 0;
   notes.ui.activeTab = "players";
   notes.ui.creatingGame = false;
   notes.ui.screen = "game";
