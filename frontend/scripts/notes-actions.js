@@ -12,6 +12,7 @@ import {
   updateStorytellerBluff,
   updateStorytellerField,
   updateSuspectedRole,
+  updateTimelineDraft,
 } from "./notes/notes-game-actions.js";
 import {
   finishPlayerEdit,
@@ -27,7 +28,7 @@ import { handleSavedGameAction } from "./notes/notes-saved-actions.js";
 import { handleSetupAction } from "./notes/notes-setup-actions.js";
 import { refreshSetupScriptSelection, renderNotesPage } from "./notes/notes-shell.js";
 import { handleStorytellerAction } from "./notes/notes-storyteller-ui-actions.js";
-import { handleTimelineAction } from "./notes/notes-timeline-actions.js";
+import { handleTimelineAction, openDayRecordEditor } from "./notes/notes-timeline-actions.js";
 import { applyAcquiredSuggestion, handleAcquiredAction, handleAcquiredFieldChange } from "./notes/notes-acquired-actions.js";
 import { decodeTruthFill, encodeTruthBasis } from "./notes/notes-storyteller-truth-render.js";
 import { getSteppedNumberValue, parsePhaseChoiceValue } from "./notes/notes-role-info-fields.js";
@@ -69,6 +70,23 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
     );
     if (shouldRerender || refreshInterface) {
       renderNotesPage();
+    }
+    return;
+  }
+
+  const timelineDraft = target.closest("[data-timeline-draft]");
+  if (timelineDraft) {
+    // Kept in ui state without a re-render, so typing never loses focus.
+    if (target.type !== "radio" || target.checked) {
+      updateTimelineDraft(timelineDraft.dataset.timelineDraft, target.value);
+    }
+    return;
+  }
+
+  const timelineEditDay = target.closest("[data-timeline-edit-day]");
+  if (timelineEditDay) {
+    if (refreshInterface) {
+      openDayRecordEditor(Number(target.value) || 0);
     }
     return;
   }

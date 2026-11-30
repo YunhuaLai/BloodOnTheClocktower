@@ -125,6 +125,11 @@ function createNotesUiState() {
     creatingGame: false,
     setupDraft: createDefaultSetupDraft(),
     playerDrafts: {},
+    // 时间线 tab, this page session only: the "+ 记一条" sheet, what is typed in it, and the past day
+    // whose nominations are being filled in (0 = none).
+    timelineComposeOpen: false,
+    timelineDraft: { type: "info", text: "" },
+    timelineEditDay: 0,
   };
 }
 

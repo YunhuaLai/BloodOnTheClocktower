@@ -88,6 +88,12 @@ export const timelineTypeOptions = [
   { value: "death", label: "死亡" },
 ];
 
+// Types a new free entry can take. 提名 / 投票 are kept above so older entries of those types still
+// load and show their label, but new ones go through the day's structured nomination panel.
+export const newTimelineTypeOptions = timelineTypeOptions.filter(
+  (option) => !["nomination", "vote"].includes(option.value),
+);
+
 export const noteTagOptions = [
   { value: "trusted", label: "可信" },
   { value: "suspicious", label: "可疑" },
