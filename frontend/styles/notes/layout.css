@@ -613,6 +613,58 @@
   min-height: 40px;
 }
 
+/* Save / export / back, then delete on its own row below a divider so it is hard to hit by accident. */
+.notes-game-meta-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.notes-game-meta-action-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.notes-game-meta-action-row .primary-link,
+.notes-game-meta-action-row .secondary-link {
+  min-height: 44px;
+  margin: 0;
+  padding-inline: 8px;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.notes-game-meta-danger {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+
+.notes-game-meta-delete {
+  min-height: 44px;
+  padding: 8px 12px;
+  color: var(--red);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.notes-game-meta-delete:hover {
+  text-decoration: underline;
+}
+
+.notes-game-meta-delete:focus-visible {
+  outline: 3px solid rgba(178, 31, 45, 0.3);
+  outline-offset: 2px;
+}
+
 .notes-room-role-tools {
   display: grid;
   gap: 10px;

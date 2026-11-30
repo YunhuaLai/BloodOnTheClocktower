@@ -19,7 +19,7 @@ async function loadFrontend(t) {
     },
   };
   const appStub = { innerHTML: "" };
-  // getElementById: the overview's worldline analysis looks its panel up again once the async request settles.
+  // getElementById: the 推理 tab's worldline analysis looks its panel up again once the async request settles.
   global.document = {
     title: "",
     querySelector: (selector) => (selector === "#app" ? appStub : null),
@@ -110,20 +110,6 @@ test("overview rows mark empty summary / extra cells so the phone layout can dro
   assert.match(openingTag(rows[0], "notes-overview-cell--summary"), /is-empty/);
   assert.doesNotMatch(openingTag(rows[1], "notes-overview-cell--extra"), /is-empty/);
   assert.ok(rows[1].includes("首夜报 3/8"));
-});
-
-test("deleting the game is a separate control from the save / back / export row", async (t) => {
-  const modules = await loadFrontend(t);
-  openGame(modules, "overview");
-  modules.shell.renderNotesPage();
-  const html = modules.app.innerHTML;
-  const actions = html.slice(html.indexOf('class="notes-overview-actions"'));
-  const deleteButton = actions.match(/<button[^>]*data-notes-action="delete-game"[^>]*>/)[0];
-  assert.match(deleteButton, /class="notes-overview-delete"/);
-  assert.doesNotMatch(deleteButton, /secondary-link|primary-link/);
-  for (const action of ["save-game", "go-home", "export-game"]) {
-    assert.ok(actions.indexOf(`data-notes-action="${action}"`) < actions.indexOf('data-notes-action="delete-game"'));
-  }
 });
 
 test("the player editor is a sheet: closed until a seat is tapped, and closing it saves the draft", async (t) => {

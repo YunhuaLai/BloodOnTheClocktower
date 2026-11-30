@@ -2,6 +2,8 @@ import { countAliveForDay, getDayAliveCount, getDayRecord, normalizeAliveCount, 
 import { phaseTypeOptions, state, timelineTypeOptions } from "../state.js";
 import { escapeHtml, getOptionLabel, renderSelectOptions } from "../utils.js";
 import { formatPhaseLabel, getPlayerLabel } from "./notes-core.js";
+import { cloneSuspectedRoles } from "../notes-state.js";
+import { renderBeyondWorldlineAnalysis } from "./notes-worldline-analysis.js";
 
 function getTimelineTypeLabel(value) {
   return getOptionLabel(timelineTypeOptions, value);
@@ -434,6 +436,75 @@ export function renderTimelineTab(game) {
   `;
 }
 
+// Roles believed to be in play without a seat. Edits save straight away (updateSuspectedRole /
+// adjustSuspectedRoles call saveNotesState), so the tab they sit on does not matter.
+function renderSuspectedRoles(game) {
+  const records = cloneSuspectedRoles(game.suspectedRoles);
+
+  return `
+    <section class="notes-roleinfo-section notes-suspected-roles">
+      <div class="notes-roleinfo-section-header">
+        <strong>疑似存在角色</strong>
+        <small>${records.length ? `${records.length} 条` : "可添加"}</small>
+      </div>
+      ${
+        records.length
+          ? `
+            <div class="notes-suspected-role-list">
+              ${records
+                .map(
+                  (record, index) => `
+                    <div class="notes-suspected-role-row">
+                      <span class="notes-roleinfo-index">${index + 1}</span>
+                      <div class="notes-roleinfo-fields notes-suspected-role-fields">
+                        <label class="notes-roleinfo-field">
+                          <span>角色</span>
+                          <input
+                            value="${escapeHtml(record.role)}"
+                            placeholder="投毒者、洗脑师、鹰身女妖"
+                            list="roleNameList"
+                            autocomplete="off"
+                            autocapitalize="off"
+                            spellcheck="false"
+                            data-suspected-role-row="${index}"
+                            data-suspected-role-field="role"
+                          />
+                        </label>
+                        <label class="notes-roleinfo-field">
+                          <span>线索</span>
+                          <input
+                            value="${escapeHtml(record.note)}"
+                            placeholder="谁爆的，或为什么认为在场"
+                            data-suspected-role-row="${index}"
+                            data-suspected-role-field="note"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  `,
+                )
+                .join("")}
+            </div>
+          `
+          : `<div class="notes-roleinfo-empty">暂无疑似角色。</div>`
+      }
+      <div class="notes-roleinfo-actions">
+        <button
+          type="button"
+          class="note-icon-button"
+          data-notes-action="add-suspected-role"
+        >+ 一条</button>
+        <button
+          type="button"
+          class="note-icon-button"
+          data-notes-action="remove-suspected-role"
+          ${records.length ? "" : "disabled"}
+        >- 末条</button>
+      </div>
+    </section>
+  `;
+}
+
 export function renderInferenceTab(game) {
   return `
     <section class="notes-panel">
@@ -443,40 +514,49 @@ export function renderInferenceTab(game) {
         </div>
       </div>
 
-      <div class="notes-form-grid">
-        <label class="note-field note-field--wide">
-          <span>当前局面</span>
-          <textarea
-            data-inference-field="summary"
-            rows="4"
-            placeholder="现在最像什么局，哪些信息链已经站稳"
-          >${escapeHtml(game.inference.summary)}</textarea>
-        </label>
-        <label class="note-field note-field--wide">
-          <span>好人候选</span>
-          <textarea
-            data-inference-field="goodTeam"
-            rows="4"
-            placeholder="谁更像好，为什么"
-          >${escapeHtml(game.inference.goodTeam)}</textarea>
-        </label>
-        <label class="note-field note-field--wide">
-          <span>坏人候选</span>
-          <textarea
-            data-inference-field="evilTeam"
-            rows="4"
-            placeholder="恶魔/爪牙候选，关键矛盾"
-          >${escapeHtml(game.inference.evilTeam)}</textarea>
-        </label>
-        <label class="note-field note-field--wide">
-          <span>下一步</span>
-          <textarea
-            data-inference-field="plan"
-            rows="4"
-            placeholder="今天想问谁、想提谁、想验证什么"
-          >${escapeHtml(game.inference.plan)}</textarea>
-        </label>
-      </div>
+      ${renderBeyondWorldlineAnalysis(game)}
+      ${renderSuspectedRoles(game)}
+
+      <section class="notes-inference-memo">
+        <div class="notes-roleinfo-section-header">
+          <strong>我的备忘</strong>
+          <small>手写，不参与自动分析</small>
+        </div>
+        <div class="notes-form-grid">
+          <label class="note-field note-field--wide">
+            <span>当前局面</span>
+            <textarea
+              data-inference-field="summary"
+              rows="4"
+              placeholder="现在最像什么局，哪些信息链已经站稳"
+            >${escapeHtml(game.inference.summary)}</textarea>
+          </label>
+          <label class="note-field note-field--wide">
+            <span>好人候选</span>
+            <textarea
+              data-inference-field="goodTeam"
+              rows="4"
+              placeholder="谁更像好，为什么"
+            >${escapeHtml(game.inference.goodTeam)}</textarea>
+          </label>
+          <label class="note-field note-field--wide">
+            <span>坏人候选</span>
+            <textarea
+              data-inference-field="evilTeam"
+              rows="4"
+              placeholder="恶魔/爪牙候选，关键矛盾"
+            >${escapeHtml(game.inference.evilTeam)}</textarea>
+          </label>
+          <label class="note-field note-field--wide">
+            <span>下一步</span>
+            <textarea
+              data-inference-field="plan"
+              rows="4"
+              placeholder="今天想问谁、想提谁、想验证什么"
+            >${escapeHtml(game.inference.plan)}</textarea>
+          </label>
+        </div>
+      </section>
     </section>
   `;
 }

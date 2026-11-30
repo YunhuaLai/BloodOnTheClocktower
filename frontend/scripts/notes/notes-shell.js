@@ -298,6 +298,28 @@ function renderRoomRoleTools(game) {
   `;
 }
 
+// Game management lives in the collapsed 详情 body so it stays out of the way of note-taking. Deleting is
+// rare and irreversible: it sits in its own row, set apart from save / back / export, and still asks first.
+// Storyteller games never had this row (only 返回房间 on the 说书人 tab), so it stays player-only.
+function renderGameMetaActions(game) {
+  if (game.mode === "storyteller") {
+    return "";
+  }
+
+  return `
+    <div class="notes-game-meta-actions">
+      <div class="notes-game-meta-action-row">
+        <button type="button" class="primary-link" data-notes-action="save-game">保存</button>
+        <button type="button" class="secondary-link" data-notes-action="export-game">导出</button>
+        <button type="button" class="secondary-link" data-notes-action="go-home">返回列表</button>
+      </div>
+      <div class="notes-game-meta-danger">
+        <button type="button" class="notes-game-meta-delete" data-notes-action="delete-game">删除这局</button>
+      </div>
+    </div>
+  `;
+}
+
 function renderGameMeta(game) {
   const config = getStandardSetup(game.playerCount);
   const script = getGameScript(game);
@@ -331,6 +353,7 @@ function renderGameMeta(game) {
             ${escapeHtml(getOptionLabel(noteModeOptions, game.mode))}视角${isCustom ? ` / ${roleCount} 个角色` : ""}
           </p>
           ${renderRoomRoleTools(game)}
+          ${renderGameMetaActions(game)}
         </div>
       </details>
       ${

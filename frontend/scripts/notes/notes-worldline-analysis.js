@@ -166,7 +166,7 @@ function renderAnalysisPanel(game, analysis) {
     : 0;
 
   if (!analysis.observations.length && !analysis.unsupported.length) {
-    return "";
+    return renderAnalysisGuide();
   }
 
   return `
@@ -207,9 +207,24 @@ function renderAnalysisPanel(game, analysis) {
   `;
 }
 
+// Shown instead of an empty space when nothing recorded yet can be computed.
+function renderAnalysisGuide() {
+  return `
+    <section class="notes-analysis-signals notes-analysis-guide">
+      <h4>局势推理</h4>
+      <p>在总览或玩家页记录身份和技能信息后，这里会列出可能的局势。</p>
+    </section>
+  `;
+}
+
+// The request body doubles as the cache key (notes-analysis-client.js), so leave out what the
+// deduction backend never reads but changes often: the save timestamp, the hand-written memos and
+// the suspected-role list that sit on the same tab. Otherwise every memo or suspected-role edit
+// would refetch and flash the panel back to its loading state.
 function buildAnalysisGame(game) {
+  const { updatedAt, inference, suspectedRoles, ...rest } = game;
   return {
-    ...game,
+    ...rest,
     players: game.players.map((player) => getDraftOrPlayer(player)),
   };
 }
@@ -249,12 +264,7 @@ async function hydrateAnalysis(panelId, game) {
       return;
     }
 
-    const html = renderAnalysisPanel(game, analysis);
-    if (html) {
-      currentPanel.outerHTML = html;
-    } else {
-      currentPanel.remove();
-    }
+    currentPanel.outerHTML = renderAnalysisPanel(game, analysis);
   } catch (error) {
     console.error(error);
     const currentPanel = document.getElementById(panelId);
