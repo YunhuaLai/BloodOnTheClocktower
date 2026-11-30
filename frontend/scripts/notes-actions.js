@@ -25,7 +25,7 @@ import { handlePlayerUiAction } from "./notes/notes-player-ui-actions.js";
 import { handleRoomAction } from "./notes/notes-room-actions.js";
 import { handleSavedGameAction } from "./notes/notes-saved-actions.js";
 import { handleSetupAction } from "./notes/notes-setup-actions.js";
-import { renderNotesPage } from "./notes/notes-shell.js";
+import { refreshSetupScriptSelection, renderNotesPage } from "./notes/notes-shell.js";
 import { handleStorytellerAction } from "./notes/notes-storyteller-ui-actions.js";
 import { handleTimelineAction } from "./notes/notes-timeline-actions.js";
 import { state } from "./state.js";
@@ -65,6 +65,8 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
     );
     if (shouldRerender) {
       renderNotesPage();
+    } else if (["scriptQuery", "title"].includes(setupField.dataset.setupField)) {
+      refreshSetupScriptSelection({ scriptChanged: setupField.dataset.setupField === "scriptQuery" });
     } else if (refreshInterface && setupField.dataset.setupField === "scriptName") {
       renderNotesPage();
     }

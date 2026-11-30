@@ -1,5 +1,5 @@
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getClaimRoleOptions, getCustomRoleOptionsFromIds, getFabledRoleOptions, getRoomFabledRoleOptions, getRoomRoleOptions, getRoomTokenRoleOptions, getGameScript, getSetupFabledRoleOptions, isBaseRole, isCustomRoleGame, isFreeRoleGame, isFabledRole, renderAllRoleNameDatalist, renderFabledRoleNameDatalist, renderRoleNameDatalist, renderScriptNameDatalist, renderTravellerRoleNameDatalist } from "../notes-claims.js";
-import { createDefaultSetupDraft, ensureNotesState, getActiveGame, getDraftOrPlayer } from "../notes-state.js";
+import { createDefaultSetupDraft, ensureNotesState, getActiveGame, getDraftOrPlayer, resolveScriptQuery } from "../notes-state.js";
 import { getJinxesForRoleIds, getJinxRoleLabel, isJinxObservedForRoleIds } from "../catalog-helpers.js";
 import { app, noteModeOptions, noteTabOptions, roleTypeOrder, scriptModeOptions, state, typeLabels } from "../state.js";
 import { escapeHtml, getOptionLabel, renderSelectOptions } from "../utils.js";
@@ -588,6 +588,158 @@ function renderFabledRoleBuilder(draft) {
   `;
 }
 
+// The three base editions, looked up by their stable englishName rather than a guessed id.
+const BASE_SCRIPT_ENGLISH_NAMES = ["trouble-brewing", "bad-moon-rising", "sects-and-violets"];
+const PLAYED_SCRIPT_LIMIT = 6;
+
+// First use shows the three base editions. Once games exist, the scripts played most come first
+// (ties: the more recently played one), then any base edition not played yet.
+// The selected script always gets a chip, even when it falls outside the top list.
+function getSetupScriptChoices(games, selectedScriptId = "") {
+  const playCounts = new Map();
+  (Array.isArray(games) ? games : []).forEach((game) => {
+    const script = game?.scriptMode === "script" ? getGameScript(game) : null;
+    if (script) {
+      playCounts.set(script.id, (playCounts.get(script.id) || 0) + 1);
+    }
+  });
+  // Map keeps first-seen order and games[0] is the latest, so a stable sort breaks ties by recency.
+  const ranked = [...playCounts.entries()].sort((a, b) => b[1] - a[1]);
+  const top = ranked.slice(0, PLAYED_SCRIPT_LIMIT);
+  const selectedEntry = ranked.slice(PLAYED_SCRIPT_LIMIT).find(([scriptId]) => scriptId === selectedScriptId);
+  const playedScripts = [...top, ...(selectedEntry ? [selectedEntry] : [])]
+    .map(([scriptId, count]) => ({ script: state.scripts.find((item) => item.id === scriptId), count }));
+  const shownIds = new Set(playedScripts.map(({ script }) => script.id));
+  const baseScripts = BASE_SCRIPT_ENGLISH_NAMES
+    .map((englishName) => state.scripts.find((script) => script.englishName === englishName))
+    .filter((script) => script && !shownIds.has(script.id))
+    .map((script) => ({ script, count: 0 }));
+  const choices = [...playedScripts, ...baseScripts];
+  const selectedScript = state.scripts.find((script) => script.id === selectedScriptId);
+  if (selectedScript && !choices.some(({ script }) => script.id === selectedScript.id)) {
+    choices.push({ script: selectedScript, count: 0 });
+  }
+  return choices;
+}
+
+function getSetupScriptStatus(draft) {
+  if (draft.setupError) {
+    return { text: draft.setupError, tone: "error" };
+  }
+
+  const query = String(draft.scriptQuery || "").trim();
+  if (query) {
+    const { script, exact, alternatives } = resolveScriptQuery(query);
+    if (!script) {
+      return { text: `找不到“${query}”，换个名字试试。`, tone: "warn" };
+    }
+    if (exact) {
+      return { text: `将使用：${script.name}`, tone: "ok" };
+    }
+    return {
+      text: `将使用：${script.name}（模糊匹配${alternatives ? `，另有 ${alternatives} 个剧本也匹配` : ""}）`,
+      tone: "warn",
+    };
+  }
+
+  const selected = state.scripts.find((script) => script.id === draft.scriptId);
+  return selected
+    ? { text: `已选：${selected.name}`, tone: "ok" }
+    : { text: "请选择剧本。", tone: "muted" };
+}
+
+function renderSetupScriptStatus(draft) {
+  const status = getSetupScriptStatus(draft);
+  return `<p id="setupScriptStatus" class="notes-setup-script-status notes-setup-script-status--${status.tone}" aria-live="polite">${escapeHtml(status.text)}</p>`;
+}
+
+function renderSetupScriptPicker(notes, draft) {
+  const choices = getSetupScriptChoices(notes.games, draft.scriptId);
+  return `
+    <div class="note-field note-field--wide notes-setup-scripts">
+      <span>剧本</span>
+      <div class="notes-setup-script-chips" role="group" aria-label="常用剧本">
+        ${choices
+          .map(({ script, count }) => {
+            const selected = script.id === draft.scriptId;
+            return `
+              <button
+                type="button"
+                class="notes-setup-script-chip${selected ? " is-selected" : ""}"
+                data-notes-action="select-setup-script"
+                data-script-id="${escapeHtml(script.id)}"
+                aria-pressed="${selected ? "true" : "false"}"
+              >
+                <strong>${escapeHtml(script.name)}</strong>
+                ${count ? `<small>${count} 局</small>` : ""}
+              </button>
+            `;
+          })
+          .join("")}
+      </div>
+      <label class="note-field notes-setup-script-search">
+        <span>更多剧本</span>
+        <input
+          id="setupScriptQuery"
+          name="scriptQuery"
+          data-setup-field="scriptQuery"
+          value="${escapeHtml(draft.scriptQuery || "")}"
+          list="scriptNameList"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="搜索其他剧本名"
+        />
+      </label>
+      ${renderScriptNameDatalist()}
+      ${renderSetupScriptStatus(draft)}
+    </div>
+  `;
+}
+
+function renderSetupFabledBlock(draft) {
+  const isScriptMode = !isCustomRoleGame(draft) && !isFreeRoleGame(draft);
+  if (isScriptMode && !getSetupFabledRoleOptions(draft).length) {
+    return `<p class="notes-setup-more-note">${draft.scriptId ? "该剧本没有传奇角色。" : "选好剧本后显示剧本自带的传奇角色。"}</p>`;
+  }
+  return renderFabledRoleBuilder(draft);
+}
+
+function getSetupMoreSummary(draft, displayTitle) {
+  const fabledCount = isCustomRoleGame(draft) || isFreeRoleGame(draft)
+    ? getCustomRoleOptionsFromIds(draft.fabledRoleIds, isFabledRole).length
+    : getSetupFabledRoleOptions(draft).length;
+  return `${displayTitle}${fabledCount ? ` · 传奇 ${fabledCount}` : ""}`;
+}
+
+// Typing in 更多剧本 must not re-render the page (that would drop focus), so the parts that depend on
+// the chosen script are patched in place.
+export function refreshSetupScriptSelection({ scriptChanged = true } = {}) {
+  const draft = state.notes.ui.setupDraft || createDefaultSetupDraft();
+  const status = document.querySelector("#setupScriptStatus");
+  if (status) {
+    // Update the aria-live region in place; replacing the node would stop screen readers announcing it.
+    const { text, tone } = getSetupScriptStatus(draft);
+    status.textContent = text;
+    status.className = `notes-setup-script-status notes-setup-script-status--${tone}`;
+  }
+  document.querySelectorAll(".notes-setup-script-chip").forEach((chip) => {
+    const selected = chip.dataset.scriptId === draft.scriptId;
+    chip.classList.toggle("is-selected", selected);
+    chip.setAttribute("aria-pressed", selected ? "true" : "false");
+  });
+  const fabledSlot = scriptChanged ? document.querySelector("#setupFabledSlot") : null;
+  if (fabledSlot) {
+    fabledSlot.innerHTML = renderSetupFabledBlock(draft);
+  }
+  const summary = document.querySelector("#setupMoreSummary");
+  if (summary) {
+    const notes = ensureNotesState();
+    const displayTitle = String(draft.title || "").trim() || `第 ${notes.games.length + 1} 局`;
+    summary.textContent = getSetupMoreSummary(draft, displayTitle);
+  }
+}
+
 function renderSetupPage(notes) {
   const draft = state.notes.ui.setupDraft || createDefaultSetupDraft();
   const config = getStandardSetup(draft.playerCount);
@@ -595,6 +747,8 @@ function renderSetupPage(notes) {
   const isCustomScriptMode = draft.scriptMode === "custom";
   const defaultTitle = `第 ${notes.games.length + 1} 局`;
   const displayTitle = String(draft.title || "").trim() || defaultTitle;
+  // Keep 更多设置 open across re-renders (e.g. after toggling a fabled role inside it).
+  const moreOpen = Boolean(document.querySelector("#notesSetupMore")?.open);
 
   document.title = "创建对局房间";
   app.innerHTML = `
@@ -602,19 +756,19 @@ function renderSetupPage(notes) {
       <div class="notes-setup-panel">
         <p class="eyebrow">对局房间</p>
         <h1>创建对局</h1>
-        <p class="lead">选剧本、人数和视角。</p>
 
-        <form id="notesSetupForm" class="notes-setup-form">
-          <label class="note-field note-field--wide notes-setup-title-field">
-            <span>局名</span>
-            <input
-              class="notes-setup-title-input"
-              name="title"
-              data-setup-field="title"
-              value="${escapeHtml(displayTitle)}"
-              aria-label="局名"
-            />
-          </label>
+        <form id="notesSetupForm" class="notes-setup-form" novalidate>
+          <div class="note-field note-field--wide">
+            <span>记录视角</span>
+            <div class="notes-setup-segmented" role="group" aria-label="记录视角">
+              ${noteModeOptions
+                .map((option) => {
+                  const selected = option.value === draft.mode;
+                  return `<button type="button" class="notes-setup-segment${selected ? " is-selected" : ""}" data-notes-action="set-setup-mode" data-mode="${escapeHtml(option.value)}" aria-pressed="${selected ? "true" : "false"}">${escapeHtml(option.label)}</button>`;
+                })
+                .join("")}
+            </div>
+          </div>
 
           <label class="note-field note-field--wide">
             <span>角色来源</span>
@@ -640,36 +794,13 @@ function renderSetupPage(notes) {
                 </label>
                 ${renderCustomRoleBuilder(draft)}
               `
-              : `
-                <label class="note-field note-field--wide">
-                  <span>剧本</span>
-                  <input
-                    name="scriptName"
-                    data-setup-field="scriptName"
-                    value="${escapeHtml(draft.scriptName)}"
-                    list="scriptNameList"
-                    autocomplete="off"
-                    placeholder="输入剧本名自动搜索"
-                    required
-                  />
-                  ${renderScriptNameDatalist()}
-                </label>
-              `
+              : renderSetupScriptPicker(notes, draft)
           }
-
-          ${renderFabledRoleBuilder(draft)}
-
-          <label class="note-field note-field--wide">
-            <span>记录视角</span>
-            <select name="mode" data-setup-field="mode">
-              ${renderSelectOptions(noteModeOptions, draft.mode)}
-            </select>
-          </label>
 
           <div class="notes-setup-grid">
             <label class="note-field">
               <span>人数</span>
-              <select name="playerCount" data-setup-field="playerCount" required>
+              <select name="playerCount" data-setup-field="playerCount">
                 ${Array.from({ length: 11 }, (_, index) => {
                   const count = index + 5;
                   return `<option value="${count}"${count === draft.playerCount ? " selected" : ""}>${count} 人</option>`;
@@ -683,13 +814,12 @@ function renderSetupPage(notes) {
                   <div class="notes-setup-static-field">
                     <span>自己所在位置</span>
                     <strong>说书人</strong>
-                    <input type="hidden" name="selfSeat" value="1" />
                   </div>
                 `
                 : `
                   <label class="note-field">
                     <span>自己所在位置</span>
-                    <select name="selfSeat" data-setup-field="selfSeat" required>
+                    <select name="selfSeat" data-setup-field="selfSeat">
                       ${renderSetupSeatOptions(draft.playerCount, draft.selfSeat)}
                     </select>
                   </label>
@@ -700,6 +830,31 @@ function renderSetupPage(notes) {
           <div class="notes-setup-preview">
             <span>镇民 ${config.townsfolk} / 外来者 ${config.outsider} / 爪牙 ${config.minion} / 恶魔 ${config.demon}</span>
           </div>
+
+          ${
+            draft.setupError && draft.scriptMode !== "script"
+              ? `<p class="notes-setup-script-status notes-setup-script-status--error" role="alert">${escapeHtml(draft.setupError)}</p>`
+              : ""
+          }
+
+          <details id="notesSetupMore" class="notes-setup-more"${moreOpen ? " open" : ""}>
+            <summary>
+              <strong>更多设置</strong>
+              <span id="setupMoreSummary">${escapeHtml(getSetupMoreSummary(draft, displayTitle))}</span>
+            </summary>
+            <div class="notes-setup-more-body">
+              <label class="note-field note-field--wide">
+                <span>局名</span>
+                <input
+                  name="title"
+                  data-setup-field="title"
+                  value="${escapeHtml(displayTitle)}"
+                  autocomplete="off"
+                />
+              </label>
+              <div id="setupFabledSlot">${renderSetupFabledBlock(draft)}</div>
+            </div>
+          </details>
 
           <div class="notes-setup-actions">
             <button type="button" class="primary-link" data-notes-action="create-game">创建并进入对局</button>

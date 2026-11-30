@@ -1,4 +1,4 @@
-import { createDefaultSetupDraft } from "../notes-state.js";
+import { createSetupDraftFromGames } from "../notes-state.js";
 import {
   addSetupCustomRole,
   addSetupFabledRole,
@@ -10,12 +10,18 @@ import {
   handleCreateGame,
   removeSetupCustomRole,
   removeSetupFabledRole,
+  selectSetupScript,
   toggleSetupCustomRole,
   toggleSetupFabledRole,
+  updateSetupDraftField,
 } from "./notes-game-actions.js";
 import { renderNotesPage } from "./notes-shell.js";
 
 export function handleSetupAction(action, button, notes) {
+  if (action !== "create-game" && notes.ui.setupDraft?.setupError) {
+    notes.ui.setupDraft = { ...notes.ui.setupDraft, setupError: "" };
+  }
+
   if (action === "export-all-games") {
     exportAllGames();
     return true;
@@ -23,6 +29,19 @@ export function handleSetupAction(action, button, notes) {
 
   if (action === "import-games") {
     document.querySelector("[data-notes-import]")?.click();
+    return true;
+  }
+
+  if (action === "select-setup-script") {
+    if (selectSetupScript(button.dataset.scriptId || "")) {
+      renderNotesPage();
+    }
+    return true;
+  }
+
+  if (action === "set-setup-mode") {
+    updateSetupDraftField("mode", button.dataset.mode === "storyteller" ? "storyteller" : "player");
+    renderNotesPage();
     return true;
   }
 
@@ -114,7 +133,7 @@ export function handleSetupAction(action, button, notes) {
   if (action === "new-game") {
     notes.ui.creatingGame = true;
     notes.ui.screen = "setup";
-    notes.ui.setupDraft = createDefaultSetupDraft();
+    notes.ui.setupDraft = createSetupDraftFromGames(notes.games);
     renderNotesPage();
     return true;
   }

@@ -1,0 +1,257 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+async function loadFrontend(t) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-setup-page-"));
+  const previousDocument = global.document;
+  const previousWindow = global.window;
+  const storage = new Map();
+  global.window = {
+    clearTimeout,
+    setTimeout,
+    localStorage: {
+      getItem: (key) => storage.get(key) || null,
+      setItem: (key, value) => storage.set(key, value),
+    },
+  };
+  const appStub = { innerHTML: "" };
+  global.document = {
+    title: "",
+    querySelector: (selector) => (selector === "#app" ? appStub : null),
+    querySelectorAll: () => [],
+    getElementById: () => null,
+  };
+  fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
+  fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
+  const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
+  const modules = {
+    app: appStub,
+    state: (await load("state.js")).state,
+    notes: await load("notes-state.js"),
+    actions: await load("notes/notes-game-actions.js"),
+    shell: await load("notes/notes-shell.js"),
+    setupActions: await load("notes/notes-setup-actions.js"),
+  };
+  t.after(() => {
+    modules.notes.flushNotesState();
+    global.document = previousDocument;
+    global.window = previousWindow;
+    const resolved = path.resolve(directory);
+    assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
+    fs.rmSync(resolved, { recursive: true, force: true });
+  });
+  modules.state.roles = [
+    { id: "town", name: "镇民甲", type: "townsfolk" },
+    { id: "demon", name: "恶魔甲", type: "demon" },
+    { id: "fabled", name: "传奇甲", type: "fabled" },
+  ];
+  modules.state.scripts = [
+    { id: "s001", name: "暗流涌动", en: "Trouble Brewing", englishName: "trouble-brewing", roleIds: ["town", "demon"] },
+    { id: "s002", name: "黯月初升", en: "Bad Moon Rising", englishName: "bad-moon-rising", roleIds: ["town", "demon"] },
+    { id: "s003", name: "梦殒春宵", en: "Sects & Violets", englishName: "sects-and-violets", roleIds: ["town", "demon"] },
+    { id: "s010", name: "美愿成真", englishName: "wish-come-true", roleIds: ["town", "demon"] },
+    { id: "s011", name: "美梦成真", englishName: "dream-come-true", roleIds: ["town", "demon"] },
+  ];
+  modules.notes.ensureNotesState();
+  return modules;
+}
+
+test("without saved games the setup draft keeps the plain defaults", async (t) => {
+  const { notes } = await loadFrontend(t);
+  assert.deepEqual(notes.createSetupDraftFromGames([]), notes.createDefaultSetupDraft());
+  assert.deepEqual(notes.createSetupDraftFromGames(undefined), notes.createDefaultSetupDraft());
+});
+
+test("a new setup draft carries over the latest game but not its seat", async (t) => {
+  const { notes } = await loadFrontend(t);
+  const latest = notes.createGameFromSetup({
+    scriptMode: "script", scriptId: "s010", scriptName: "美愿成真",
+    playerCount: 12, selfSeat: 7, mode: "storyteller", title: "周五局",
+  });
+  const older = notes.createGameFromSetup({ scriptMode: "script", scriptName: "暗流涌动", playerCount: 8 });
+
+  const draft = notes.createSetupDraftFromGames([latest, older]);
+  assert.equal(draft.scriptMode, "script");
+  assert.equal(draft.scriptId, "s010");
+  assert.equal(draft.scriptName, "美愿成真");
+  assert.equal(draft.playerCount, 12);
+  assert.equal(draft.mode, "storyteller");
+  assert.equal(draft.selfSeat, 1);
+  assert.equal(draft.title, "");
+  assert.equal(notes.validateSetupDraft(draft).script?.id, "s010");
+
+  const custom = notes.createGameFromSetup({
+    scriptMode: "custom", scriptName: "我的池", customRoleIds: ["town", "demon"],
+    fabledRoleIds: ["fabled"], playerCount: 6, selfSeat: 4,
+  });
+  const customDraft = notes.createSetupDraftFromGames([custom, latest]);
+  assert.equal(customDraft.scriptMode, "custom");
+  assert.equal(customDraft.scriptName, "我的池");
+  assert.deepEqual(customDraft.customRoleIds, ["town", "demon"]);
+  assert.deepEqual(customDraft.fabledRoleIds, ["fabled"]);
+  assert.equal(customDraft.playerCount, 6);
+  assert.equal(customDraft.mode, "player");
+  assert.equal(customDraft.selfSeat, 1);
+});
+
+test("an old game whose script no longer resolves leaves the script unselected", async (t) => {
+  const { notes } = await loadFrontend(t);
+  const legacy = notes.createGameFromSetup({ scriptMode: "script", scriptName: "不存在的剧本", playerCount: 9 });
+  assert.equal(legacy.scriptId, "");
+  const draft = notes.createSetupDraftFromGames([legacy]);
+  assert.equal(draft.scriptId, "");
+  assert.equal(draft.scriptName, "");
+  assert.equal(draft.playerCount, 9);
+  assert.equal(notes.validateSetupDraft(draft).ok, false);
+});
+
+test("the script search resolves exact names first and reports fuzzy picks", async (t) => {
+  const { notes, state, actions } = await loadFrontend(t);
+  assert.equal(notes.resolveScriptQuery("黯月初升").script?.id, "s002");
+  assert.equal(notes.resolveScriptQuery("黯月初升").exact, true);
+  const fuzzy = notes.resolveScriptQuery("成真");
+  assert.equal(fuzzy.script?.id, "s010");
+  assert.equal(fuzzy.exact, false);
+  assert.equal(fuzzy.alternatives, 1);
+
+  state.notes.ui.setupDraft = notes.createDefaultSetupDraft();
+  assert.equal(actions.updateSetupDraftField("scriptQuery", "美梦"), false);
+  assert.equal(state.notes.ui.setupDraft.scriptId, "s011");
+  assert.equal(state.notes.ui.setupDraft.scriptName, "美梦成真");
+  actions.updateSetupDraftField("scriptQuery", "查无此本");
+  assert.equal(state.notes.ui.setupDraft.scriptId, "");
+  assert.equal(actions.selectSetupScript("s003"), true);
+  assert.equal(state.notes.ui.setupDraft.scriptId, "s003");
+  assert.equal(state.notes.ui.setupDraft.scriptQuery, "");
+});
+
+test("the create page refuses a script that does not resolve and keeps the draft", async (t) => {
+  const { app, notes, state, actions } = await loadFrontend(t);
+  state.notes.ui.creatingGame = true;
+  state.notes.ui.screen = "setup";
+  state.notes.ui.setupDraft = notes.createDefaultSetupDraft();
+  actions.updateSetupDraftField("scriptQuery", "查无此本");
+
+  assert.equal(actions.handleCreateGame(), false);
+  assert.equal(state.notes.games.length, 0);
+  assert.equal(state.notes.ui.screen, "setup");
+  assert.match(state.notes.ui.setupDraft.setupError, /找不到剧本“查无此本”/);
+  assert.match(app.innerHTML, /找不到剧本“查无此本”/);
+
+  state.notes.ui.setupDraft = notes.createDefaultSetupDraft();
+  assert.equal(actions.handleCreateGame(), false);
+  assert.equal(state.notes.ui.setupDraft.setupError, "请先选择剧本。");
+  assert.equal(state.notes.games.length, 0);
+
+  actions.selectSetupScript("s002");
+  actions.updateSetupDraftField("mode", "storyteller");
+  assert.equal(actions.handleCreateGame(), true);
+  assert.equal(state.notes.games.length, 1);
+  assert.equal(state.notes.games[0].scriptId, "s002");
+  assert.equal(state.notes.games[0].scriptName, "黯月初升");
+  assert.equal(state.notes.games[0].mode, "storyteller");
+  assert.equal(state.notes.ui.screen, "game");
+});
+
+test("script chips show the base editions first time, then sort by how often each was played", async (t) => {
+  const { app, notes, state, shell } = await loadFrontend(t);
+  const chipIds = () => [...app.innerHTML.matchAll(/data-script-id="([^"]+)"/g)].map((match) => match[1]);
+  state.notes.ui.creatingGame = true;
+  state.notes.ui.screen = "setup";
+  state.notes.ui.setupDraft = notes.createSetupDraftFromGames(state.notes.games);
+  shell.renderNotesPage();
+  assert.deepEqual(chipIds(), ["s001", "s002", "s003"]);
+  assert.doesNotMatch(app.innerHTML, /<small>\d+ 局<\/small>/);
+
+  const play = (scriptId) => notes.createGameFromSetup({ scriptMode: "script", scriptId });
+  // Newest first: s011 latest (1 play), s001 twice, s010 twice but older, plus a custom-pool game.
+  state.notes.games = [
+    play("s011"),
+    play("s001"),
+    notes.createGameFromSetup({ scriptMode: "custom", customRoleIds: ["town"] }),
+    play("s010"),
+    play("s001"),
+    play("s010"),
+  ];
+  state.notes.ui.setupDraft = notes.createSetupDraftFromGames(state.notes.games);
+  shell.renderNotesPage();
+
+  assert.deepEqual(chipIds(), ["s001", "s010", "s011", "s002", "s003"]);
+  assert.match(app.innerHTML, /data-script-id="s011"\s+aria-pressed="true"/);
+  assert.match(app.innerHTML, /暗流涌动<\/strong>\s*<small>2 局<\/small>/);
+  assert.match(app.innerHTML, /美梦成真<\/strong>\s*<small>1 局<\/small>/);
+  assert.doesNotMatch(app.innerHTML, /黯月初升<\/strong>\s*<small>/);
+  assert.match(app.innerHTML, /<details id="notesSetupMore"/);
+  assert.ok(app.innerHTML.indexOf("记录视角") < app.innerHTML.indexOf("角色来源"));
+});
+
+test("a stale create error clears on the next setup action, and only where the page updates", async (t) => {
+  const { app, notes, state, actions, setupActions } = await loadFrontend(t);
+  state.notes.ui.creatingGame = true;
+  state.notes.ui.screen = "setup";
+  state.notes.ui.setupDraft = { ...notes.createDefaultSetupDraft(), scriptMode: "custom" };
+
+  assert.equal(actions.handleCreateGame(), false);
+  assert.match(state.notes.ui.setupDraft.setupError, /自定义角色池为空/);
+  setupActions.handleSetupAction("toggle-setup-custom-role", { dataset: { roleId: "town" } }, state.notes);
+  assert.deepEqual(state.notes.ui.setupDraft.customRoleIds, ["town"]);
+  assert.equal(state.notes.ui.setupDraft.setupError, "");
+  assert.doesNotMatch(app.innerHTML, /自定义角色池为空/);
+
+  // A field that neither re-renders nor patches the page keeps the error, so screen and draft agree.
+  state.notes.ui.setupDraft = { ...notes.createDefaultSetupDraft(), setupError: "请先选择剧本。" };
+  assert.equal(actions.updateSetupDraftField("selfSeat", "3"), false);
+  assert.equal(state.notes.ui.setupDraft.setupError, "请先选择剧本。");
+  assert.equal(actions.updateSetupDraftField("playerCount", "8"), true);
+  assert.equal(state.notes.ui.setupDraft.setupError, "");
+});
+
+test("switching role source and back keeps the chosen script and the pool name", async (t) => {
+  const { notes, state, actions } = await loadFrontend(t);
+  state.notes.ui.setupDraft = notes.createDefaultSetupDraft();
+  actions.selectSetupScript("s001");
+  actions.updateSetupDraftField("scriptMode", "free");
+  actions.updateSetupDraftField("scriptMode", "script");
+  assert.equal(state.notes.ui.setupDraft.scriptId, "s001");
+  assert.equal(state.notes.ui.setupDraft.scriptName, "暗流涌动");
+
+  actions.updateSetupDraftField("scriptMode", "custom");
+  actions.updateSetupDraftField("scriptName", "我的池");
+  actions.updateSetupDraftField("scriptMode", "script");
+  assert.equal(state.notes.ui.setupDraft.scriptName, "暗流涌动");
+  actions.updateSetupDraftField("scriptMode", "custom");
+  assert.equal(state.notes.ui.setupDraft.scriptName, "我的池");
+
+  // A non-script game never picks up the parked script id.
+  state.notes.ui.setupDraft = { ...state.notes.ui.setupDraft, customRoleIds: ["town"] };
+  assert.equal(actions.handleCreateGame(), true);
+  assert.equal(state.notes.games[0].scriptMode, "custom");
+  assert.equal(state.notes.games[0].scriptId, "");
+  assert.equal(state.notes.games[0].scriptName, "我的池");
+});
+
+test("the selected script keeps a chip beyond the top list, and old games resolve like the room does", async (t) => {
+  const { app, notes, state, shell } = await loadFrontend(t);
+  const extra = Array.from({ length: 7 }, (_, index) => ({ id: `x${index}`, name: `剧本${index}`, englishName: `extra-${index}`, roleIds: [] }));
+  state.scripts = [...state.scripts, ...extra];
+  const play = (scriptId) => notes.createGameFromSetup({ scriptMode: "script", scriptId });
+  // Latest game uses x6 once; six other scripts are played twice each.
+  state.notes.games = [play("x6"), ...["x0", "x1", "x2", "x3", "x4", "x5"].flatMap((id) => [play(id), play(id)])];
+  state.notes.ui.creatingGame = true;
+  state.notes.ui.screen = "setup";
+  state.notes.ui.setupDraft = notes.createSetupDraftFromGames(state.notes.games);
+  shell.renderNotesPage();
+  const chipIds = [...app.innerHTML.matchAll(/data-script-id="([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(chipIds.slice(0, 7), ["x0", "x1", "x2", "x3", "x4", "x5", "x6"]);
+  assert.match(app.innerHTML, /data-script-id="x6"\s+aria-pressed="true"/);
+
+  // A game stored with the englishName as its scriptId still counts and still seeds the draft.
+  const legacy = { ...play("s001"), scriptId: "bad-moon-rising", scriptName: "" };
+  const draft = notes.createSetupDraftFromGames([legacy]);
+  assert.equal(draft.scriptId, "s002");
+  assert.equal(draft.scriptName, "黯月初升");
+});

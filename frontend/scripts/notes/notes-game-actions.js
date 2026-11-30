@@ -1,4 +1,4 @@
-import { clampNumber, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, ensureNotesState, getActiveGame, importNotesBackup, saveNotesState } from "../notes-state.js";
+import { clampNumber, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, ensureNotesState, getActiveGame, importNotesBackup, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getGameScript, getSetupFabledRoleOptions, isFabledRole, isTravellerRole } from "../notes-claims.js";
 import { createNominationRecord, getDayRecord, normalizeAliveCount, normalizeSeatValue, syncAutoExecutionStatuses } from "./notes-day-records.js";
 import { phaseTypeOptions, scriptModeOptions, state } from "../state.js";
@@ -34,12 +34,29 @@ export function updateSetupDraftField(field, value) {
       nextDraft.selfSeat = 1;
     }
   } else if (field === "scriptMode") {
+    // scriptId survives a trip through the other modes (non-script games ignore it), and the custom
+    // pool's name is parked in customScriptName, so switching back restores both.
     nextDraft.scriptMode = scriptModeOptions.some((option) => option.value === value) ? value : "script";
-    if (nextDraft.scriptMode !== "script") {
-      nextDraft.scriptId = "";
-    } else {
-      nextDraft.customRoleQuery = "";
+    if (draft.scriptMode === "custom" && nextDraft.scriptMode !== "custom") {
+      nextDraft.customScriptName = draft.scriptName;
     }
+    if (nextDraft.scriptMode === "script") {
+      nextDraft.customRoleQuery = "";
+      nextDraft.scriptName = state.scripts.find((script) => script.id === nextDraft.scriptId)?.name || "";
+    } else {
+      nextDraft.scriptQuery = "";
+      if (nextDraft.scriptMode === "custom" && draft.scriptMode !== "custom" && typeof draft.customScriptName === "string") {
+        nextDraft.scriptName = draft.customScriptName;
+      }
+    }
+  } else if (field === "scriptQuery") {
+    // Typing in 更多剧本 picks whatever the text resolves to; the last choice (chip or search) wins.
+    const query = String(value || "");
+    const { script } = resolveScriptQuery(query);
+    nextDraft.scriptQuery = query;
+    nextDraft.scriptId = script?.id || "";
+    nextDraft.scriptName = script?.name || query.trim();
+    nextDraft.setupError = "";
   } else if (field === "customRoleQuery") {
     nextDraft.customRoleQuery = value;
   } else if (field === "fabledRoleQuery") {
@@ -48,8 +65,31 @@ export function updateSetupDraftField(field, value) {
     nextDraft[field] = value;
   }
 
+  const rerenders = ["playerCount", "mode", "scriptMode", "customRoleType"].includes(field);
+  // Clear the error only where the page also updates; otherwise the draft and the screen disagree.
+  if (rerenders || field === "scriptQuery") {
+    nextDraft.setupError = "";
+  }
   state.notes.ui.setupDraft = nextDraft;
-  return ["playerCount", "mode", "scriptMode", "customRoleType"].includes(field);
+  return rerenders;
+}
+
+export function selectSetupScript(scriptId) {
+  const draft = state.notes.ui.setupDraft || createDefaultSetupDraft();
+  const script = state.scripts.find((item) => item.id === scriptId);
+  if (!script) {
+    return false;
+  }
+
+  state.notes.ui.setupDraft = {
+    ...draft,
+    scriptMode: "script",
+    scriptId: script.id,
+    scriptName: script.name,
+    scriptQuery: "",
+    setupError: "",
+  };
+  return true;
 }
 
 export function addSetupCustomRole(value) {
@@ -786,33 +826,35 @@ export function deleteSavedGames(notes, gameIds, confirmMessage = "删除所选�
 }
 
 export function handleCreateGame() {
-  const form = document.querySelector("#notesSetupForm");
-  if (!form || !form.reportValidity()) {
-    return;
+  const draft = state.notes.ui.setupDraft || createDefaultSetupDraft();
+  const scriptMode = scriptModeOptions.some((option) => option.value === draft.scriptMode)
+    ? draft.scriptMode
+    : "script";
+  const validation = validateSetupDraft({ ...draft, scriptMode });
+  if (!validation.ok) {
+    state.notes.ui.setupDraft = { ...draft, setupError: validation.error };
+    renderNotesPage();
+    document.querySelector?.("#setupScriptQuery")?.focus?.();
+    return false;
+  }
+  if (scriptMode === "custom" && !(draft.customRoleIds || []).length) {
+    state.notes.ui.setupDraft = { ...draft, setupError: "自定义角色池为空，请先添加角色。" };
+    renderNotesPage();
+    return false;
   }
 
-  const formData = new FormData(form);
+  const mode = draft.mode === "storyteller" ? "storyteller" : "player";
   const setup = {
-    title: String(formData.get("title") || ""),
-    scriptMode: String(formData.get("scriptMode") || "script"),
-    scriptId: String(formData.get("scriptId") || ""),
-    scriptName: String(formData.get("scriptName") || ""),
-    playerCount: Number(formData.get("playerCount") || 10),
-    mode: String(formData.get("mode") || "player"),
+    title: String(draft.title || ""),
+    scriptMode,
+    scriptId: validation.script?.id || "",
+    scriptName: validation.script?.name || String(draft.scriptName || ""),
+    playerCount: Number(draft.playerCount) || 10,
+    mode,
+    selfSeat: mode === "storyteller" ? 1 : Number(draft.selfSeat) || 1,
+    customRoleIds: scriptMode === "custom" ? [...(draft.customRoleIds || [])] : [],
+    fabledRoleIds: scriptMode !== "script" ? [...(draft.fabledRoleIds || [])] : [],
   };
-  setup.customRoleIds =
-    setup.scriptMode === "custom"
-      ? [...(state.notes.ui.setupDraft?.customRoleIds || [])]
-      : [];
-  setup.fabledRoleIds =
-    setup.scriptMode !== "script"
-      ? [...(state.notes.ui.setupDraft?.fabledRoleIds || [])]
-      : [];
-  if (setup.scriptMode === "custom" && !setup.customRoleIds.length) {
-    window.alert("自定义池为空。");
-    return;
-  }
-  setup.selfSeat = setup.mode === "storyteller" ? 1 : Number(formData.get("selfSeat") || 1);
   const game = createGameFromSetup(setup, state.notes.games.length + 1);
 
   state.notes.games.unshift(game);
@@ -824,6 +866,7 @@ export function handleCreateGame() {
   state.notes.ui.setupDraft = createDefaultSetupDraft();
   saveNotesState({ touch: false });
   renderNotesPage();
+  return true;
 }
 
 export function handleDeleteGame(notes, game) {
