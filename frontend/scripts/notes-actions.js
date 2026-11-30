@@ -332,6 +332,7 @@ export function handleNotesAction(button) {
     finishPlayerEdit();
     // The "+ 记一条" sheet closes too; what was typed in it is kept for when it is opened again.
     notes.ui.timelineComposeOpen = false;
+    notes.ui.phasePickerOpen = false;
   }
 
   if (handleSetupAction(action, button, notes)) {

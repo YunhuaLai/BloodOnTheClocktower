@@ -760,6 +760,36 @@ export function shiftGamePhase(game, step) {
   }
 }
 
+/**
+ * Jump straight to a phase (the header's phase picker). Walks there one phase at a time through
+ * shiftGamePhase, so the game ends up exactly as if − / + had been pressed that many times. Nothing
+ * recorded is touched: the timeline, day records and deaths are kept whichever way it goes.
+ */
+export function setGamePhase(game, phaseType, phaseNumber) {
+  if (!game) {
+    return false;
+  }
+
+  const target = getShiftedPhase(phaseType === "night" ? "night" : "day", phaseNumber, 0);
+  const toIndex = getPhaseOrder(target.phaseType, target.phaseNumber);
+  let guard = 0;
+  while (guard < 200) {
+    const fromIndex = getPhaseOrder(game.phaseType, game.phaseNumber);
+    if (fromIndex === toIndex) {
+      break;
+    }
+    shiftGamePhase(game, toIndex > fromIndex ? 1 : -1);
+    guard += 1;
+  }
+  return true;
+}
+
+// Night 1 = 0, day 1 = 1, night 2 = 2 ...
+function getPhaseOrder(phaseType, phaseNumber) {
+  const { phaseType: type, phaseNumber: number } = getShiftedPhase(phaseType, phaseNumber, 0);
+  return (number - 1) * 2 + (type === "night" ? 0 : 1);
+}
+
 export function openGameById(gameId) {
   // Also reached straight from a /notes?game= link: close a player sheet left open in the previous game.
   finishPlayerEdit();
@@ -780,6 +810,7 @@ export function openGameById(gameId) {
   notes.ui.selectedPlayerId = getSelectedPlayerIdForGame(nextGame);
   // The 时间线 sheet, its draft and the past-day editor belong to the game they were opened in.
   notes.ui.timelineComposeOpen = false;
+  notes.ui.phasePickerOpen = false;
   notes.ui.timelineDraft = { type: "info", text: "" };
   notes.ui.timelineEditDay = 0;
   notes.ui.activeTab = "players";

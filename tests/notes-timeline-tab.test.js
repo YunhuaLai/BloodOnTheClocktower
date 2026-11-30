@@ -95,7 +95,8 @@ function readGroups(html) {
       return {
         key: body.match(/data-timeline-group="[^:"]+:([^"]+)"/)[1],
         title: body.match(/notes-timeline-group-title">([^<]+)</)[1],
-        count: Number(body.match(/notes-timeline-group-count">(\d+) 条/)[1]),
+        count: Number(body.match(/notes-timeline-group-count">(\d+) 条/)?.[1] || 0),
+        summary: body.slice(0, body.indexOf("</summary>")),
         open: /data-default-open="(true|false)" open>/.test(body),
         body,
       };
@@ -144,10 +145,10 @@ test("the + 记一条 sheet offers 信息 / 身份声明 / 死亡 only and recor
     ["info", "claim", "death"],
   );
 
-  assert.ok(!render(modules).includes("notes-timeline-sheet-panel"));
+  assert.ok(!render(modules).includes('data-notes-sheet="timeline-compose"'));
   modules.actions.handleNotesAction(button("open-timeline-compose"));
   const sheet = modules.app.innerHTML;
-  assert.ok(sheet.includes("notes-timeline-sheet-panel"));
+  assert.ok(sheet.includes('data-notes-sheet="timeline-compose"'));
   const values = [...sheet.matchAll(/name="timelineType" value="([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual(values, ["info", "claim", "death"]);
   assert.ok(sheet.includes("记入 夜晚 2"));
@@ -173,7 +174,7 @@ test("the + 记一条 sheet offers 信息 / 身份声明 / 死亡 only and recor
   assert.equal(modules.state.notes.ui.timelineDraft.text, "");
   // The next note starts as 信息 again.
   assert.equal(modules.state.notes.ui.timelineDraft.type, "info");
-  assert.ok(!modules.app.innerHTML.includes("notes-timeline-sheet-panel"));
+  assert.ok(!modules.app.innerHTML.includes('data-notes-sheet="timeline-compose"'));
 
   // A 提名 / 投票 type can no longer be created, even from a stale draft.
   modules.state.notes.ui.timelineDraft = { type: "nomination", text: "2号提名5号" };
@@ -339,10 +340,11 @@ for (const mode of ["player", "storyteller"]) {
     second.nominatorSeat = "3";
     second.nomineeSeat = "6";
     second.voterSeats = ["1"];
-    // Before saving, the day's group points at the unsaved nominations.
+    // Before saving, the panel at the top says so; the day's group does not repeat it.
     let groups = readGroups(render(modules));
-    assert.equal(groups.length, 1);
-    assert.ok(groups[0].body.includes("还没保存到白天末尾"));
+    assert.equal(groups.length, 0);
+    assert.ok(modules.app.innerHTML.includes("投票和处决会在点击保存后写入当天白天末尾"));
+    assert.ok(!modules.app.innerHTML.includes("还没保存到白天末尾"));
     modules.actions.handleNotesAction(button("save-day-public-record", { dayNumber: "1" }));
     assert.equal(game.players[1].status, "executed");
 
@@ -426,7 +428,7 @@ test("the 时间线 sheet, draft and past-day editor do not follow the user into
   assert.equal(modules.state.notes.activeGameId, second.id);
   modules.state.notes.ui.activeTab = "timeline";
   const html = render(modules);
-  assert.ok(!html.includes("notes-timeline-sheet-panel"));
+  assert.ok(!html.includes('data-notes-sheet="timeline-compose"'));
   assert.ok(!html.includes("只属于第一局"));
   assert.ok(!html.includes('id="notesDayRecordPanel"'));
   modules.actions.handleNotesAction(button("add-timeline"));
@@ -441,7 +443,7 @@ test("switching tabs closes the sheet but keeps what was typed", async (t) => {
   modules.actions.handleNotesFieldChange(field("data-timeline-draft", { timelineDraft: "text" }, "写了一半"));
   modules.actions.handleNotesAction(button("switch-tab", { tab: "players" }));
   modules.actions.handleNotesAction(button("switch-tab", { tab: "timeline" }));
-  assert.ok(!modules.app.innerHTML.includes("notes-timeline-sheet-panel"));
+  assert.ok(!modules.app.innerHTML.includes('data-notes-sheet="timeline-compose"'));
   modules.actions.handleNotesAction(button("open-timeline-compose"));
   assert.ok(modules.app.innerHTML.includes("写了一半</textarea>"));
 });
@@ -468,4 +470,220 @@ test("entries with a hand-typed phase show in an open 其他 group; 夜晚 0 cou
   game.timeline = [entry("a", "info", "未标记阶段", "很早的一条"), entry("b", "info", "夜晚 0", "零")];
   const groups = readGroups(render(modules));
   assert.deepEqual(groups.map((group) => [group.key, group.open]), [["night-1", false], ["other", true]]);
+});
+
+// --- Phase picker (header) -------------------------------------------------------------------------
+
+function recordDayOne(modules, game) {
+  modules.actions.handleNotesAction(button("add-nomination", { dayNumber: "1" }));
+  const [nomination] = game.dayRecords.find((record) => record.dayNumber === 1).nominations;
+  nomination.nominatorSeat = "1";
+  nomination.nomineeSeat = "2";
+  nomination.voterSeats = ["1", "3", "4", "5"];
+  modules.actions.handleNotesAction(button("save-day-public-record", { dayNumber: "1" }));
+}
+
+function snapshot(game) {
+  return JSON.parse(
+    JSON.stringify({
+      phaseType: game.phaseType,
+      phaseNumber: game.phaseNumber,
+      players: game.players.map((player) => ({ status: player.status, death: player.death, newRoleFirstNight: player.newRoleFirstNight })),
+      // Rendering the 时间线 tab during a day creates that day's (empty) record; stepping through days
+      // with the tab open leaves such records behind, a jump does not. They hold nothing, so skip them.
+      dayRecords: game.dayRecords.filter(
+        (record) => record.nominations.length || record.publicRecordSavedAt || record.abilityRecords.length || record.executionOverride,
+      ),
+      autoExecutionApplied: game.autoExecutionApplied,
+      timeline: game.timeline.map((item) => [item.phase, item.text]),
+    }),
+  );
+}
+
+function setPhase(modules, phaseType, phaseNumber) {
+  modules.actions.handleNotesAction(button("set-phase", { phaseType, phaseNumber: String(phaseNumber) }));
+}
+
+function readAlive(html) {
+  return html.match(/<span>存活<\/span>\s*<strong>([^<]+)<\/strong>/)[1];
+}
+
+for (const mode of ["player", "storyteller"]) {
+  test(`${mode}: the header phase opens a picker; picking a phase jumps there and closes it`, async (t) => {
+    const modules = await loadFrontend(t);
+    const game = openGame(modules, { mode });
+    let html = render(modules);
+    assert.match(html, /data-notes-action="open-phase-picker"\s+data-sheet-trigger="phase-picker"/);
+    assert.ok(!html.includes('data-notes-sheet="phase-picker"'));
+
+    modules.actions.handleNotesAction(button("open-phase-picker"));
+    html = modules.app.innerHTML;
+    assert.ok(html.includes('data-notes-sheet="phase-picker"'));
+    assert.match(html, /data-phase-type="night"\s+data-phase-number="1"\s+aria-current="true" data-sheet-autofocus/);
+    assert.match(html, /data-phase-type="day"\s+data-phase-number="3"/);
+
+    setPhase(modules, "night", 4);
+    assert.equal(game.phaseType, "night");
+    assert.equal(game.phaseNumber, 4);
+    html = modules.app.innerHTML;
+    assert.ok(!html.includes('data-notes-sheet="phase-picker"'));
+    assert.match(html, /<strong>夜晚 4<\/strong>/);
+
+    // Something noted right after the jump goes into the new phase.
+    modules.actions.handleNotesAction(button("switch-tab", { tab: "timeline" }));
+    modules.actions.handleNotesAction(button("open-timeline-compose"));
+    modules.actions.handleNotesFieldChange(field("data-timeline-draft", { timelineDraft: "text" }, "跳过来之后记的"));
+    modules.actions.handleNotesAction(button("add-timeline"));
+    assert.equal(game.timeline[0].phase, "夜晚 4");
+  });
+}
+
+test("jumping straight to a later phase ends up the same as stepping there with +", async (t) => {
+  const modules = await loadFrontend(t);
+  const stepped = openGame(modules, {}, { phaseType: "night", phaseNumber: 1 });
+  stepped.players[3].newRoleFirstNight = true;
+  stepped.timeline = [entry("n1", "info", "夜晚 1", "first night")];
+  modules.actions.handleNotesAction(button("advance-phase", { step: "1" }));
+  recordDayOne(modules, stepped);
+  // Set again after day 1: the jump below must clear it the way the steps do.
+  stepped.players[3].newRoleFirstNight = true;
+  const jumped = JSON.parse(JSON.stringify(stepped));
+  jumped.id = `${stepped.id}-copy`;
+
+  for (let step = 0; step < 5; step += 1) {
+    modules.actions.handleNotesAction(button("advance-phase", { step: "1" }));
+  }
+  const steppedAlive = readAlive(modules.app.innerHTML);
+
+  modules.state.notes.games = [jumped];
+  modules.state.notes.activeGameId = jumped.id;
+  setPhase(modules, "night", 4);
+  const jumpedAlive = readAlive(modules.app.innerHTML);
+
+  assert.deepEqual(snapshot(jumped), snapshot(stepped));
+  assert.equal(jumped.phaseType, "night");
+  assert.equal(jumped.phaseNumber, 4);
+  assert.equal(jumped.players[3].newRoleFirstNight, false);
+  assert.equal(jumped.players[1].status, "executed");
+  assert.equal(jumpedAlive, steppedAlive);
+  assert.equal(jumpedAlive, "6 / 7");
+
+  // The top of 时间线 and the open group follow the new phase.
+  const html = modules.app.innerHTML;
+  assert.ok(html.includes("notes-timeline-compose-card"));
+  assert.ok(!html.includes('id="notesDayRecordPanel"'));
+  assert.ok(html.includes("记入 夜晚 4"));
+});
+
+test("jumping back keeps the timeline, day records and deaths; jumping forward again changes nothing", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 1 });
+  game.timeline = [entry("n1", "info", "夜晚 1", "first night")];
+  recordDayOne(modules, game);
+  setPhase(modules, "night", 4);
+  modules.actions.handleNotesAction(button("open-timeline-compose"));
+  modules.actions.handleNotesFieldChange(field("data-timeline-draft", { timelineDraft: "text" }, "第四夜"));
+  modules.actions.handleNotesAction(button("add-timeline"));
+  const atNightFour = snapshot(game);
+
+  modules.state.notes.ui.timelineEditDay = 1;
+  setPhase(modules, "day", 1);
+  assert.equal(game.phaseType, "day");
+  assert.equal(game.phaseNumber, 1);
+  assert.equal(modules.state.notes.ui.timelineEditDay, 0);
+  const back = snapshot(game);
+  assert.deepEqual(back.timeline, atNightFour.timeline);
+  assert.deepEqual(back.dayRecords, atNightFour.dayRecords);
+  assert.deepEqual(back.players, atNightFour.players);
+  assert.deepEqual(back.autoExecutionApplied, atNightFour.autoExecutionApplied);
+  assert.equal(game.players[1].status, "executed");
+
+  // Day 1's panel is back on top with its saved nomination; later groups are still listed.
+  const html = modules.app.innerHTML;
+  assert.ok(html.includes("第 1 天公开行动"));
+  assert.ok(html.includes("已写入当天白天末尾"));
+  const groups = readGroups(html);
+  assert.deepEqual(groups.map((group) => group.key), ["night-4", "day-1", "night-1"]);
+  assert.ok(groups.find((group) => group.key === "day-1").open);
+
+  setPhase(modules, "night", 4);
+  assert.deepEqual(snapshot(game), atNightFour);
+});
+
+test("a picked phase outside the game's range is brought into it", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 3 });
+  const cases = [
+    [["night", "0"], ["night", 1]],
+    [["day", "-4"], ["day", 1]],
+    [["night", "abc"], ["night", 1]],
+    [["day", "500"], ["day", 99]],
+    [["dusk", "2"], ["day", 2]],
+  ];
+  for (const [[phaseType, phaseNumber], expected] of cases) {
+    setPhase(modules, phaseType, phaseNumber);
+    assert.deepEqual([game.phaseType, game.phaseNumber], expected, `${phaseType} ${phaseNumber}`);
+  }
+});
+
+test("the picker lists rounds past the current one and past recorded days; 更多轮次 adds more", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, {}, { phaseType: "night", phaseNumber: 6 });
+  game.dayRecords = [{ id: "d9", dayNumber: 9, nominations: [], abilityRecords: [] }];
+  modules.actions.handleNotesAction(button("open-phase-picker"));
+  let html = modules.app.innerHTML;
+  assert.ok(html.includes("第 10 轮"));
+  assert.ok(!html.includes("第 11 轮"));
+  modules.actions.handleNotesAction(button("more-phase-rounds"));
+  html = modules.app.innerHTML;
+  assert.ok(html.includes("第 16 轮"));
+  modules.actions.handleNotesAction(button("close-phase-picker"));
+  assert.ok(!modules.app.innerHTML.includes('data-notes-sheet="phase-picker"'));
+  assert.equal(game.phaseNumber, 6);
+});
+
+test("leaving the tab or the game closes the phase picker", async (t) => {
+  const modules = await loadFrontend(t);
+  openGame(modules);
+  modules.actions.handleNotesAction(button("open-phase-picker"));
+  modules.actions.handleNotesAction(button("switch-tab", { tab: "players" }));
+  assert.ok(!modules.app.innerHTML.includes('data-notes-sheet="phase-picker"'));
+  modules.actions.handleNotesAction(button("open-phase-picker"));
+  modules.actions.handleNotesAction(button("go-home"));
+  assert.equal(modules.state.notes.ui.phasePickerOpen, false);
+});
+
+// --- Unsaved-nominations reminder ----------------------------------------------------------------
+
+test("a day with only unsaved nominations says 未保存 in its group title, not 0 条", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 1 });
+  modules.actions.handleNotesAction(button("add-nomination", { dayNumber: "1" }));
+  game.dayRecords[0].nominations[0].nomineeSeat = "2";
+  setPhase(modules, "night", 2);
+  const dayOne = readGroups(modules.app.innerHTML).find((group) => group.key === "day-1");
+  assert.ok(dayOne);
+  assert.ok(!dayOne.summary.includes("0 条"));
+  assert.ok(dayOne.summary.includes("未保存"));
+  assert.ok(dayOne.body.includes("还没保存到白天末尾"));
+});
+
+test("during the day the unsaved reminder shows once, in the panel at the top", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 2 });
+  game.timeline = [entry("d2", "info", "白天 2", "白天的发言")];
+  modules.actions.handleNotesAction(button("add-nomination", { dayNumber: "2" }));
+  game.dayRecords.find((record) => record.dayNumber === 2).nominations[0].nomineeSeat = "2";
+  let html = render(modules);
+  assert.equal(html.split("还没保存到白天末尾").length - 1, 0);
+  assert.equal(html.split("投票和处决会在点击保存后写入当天白天末尾").length - 1, 1);
+  const dayTwo = readGroups(html).find((group) => group.key === "day-2");
+  assert.equal(dayTwo.count, 1);
+  assert.ok(!dayTwo.summary.includes("未保存"));
+
+  // With a past day's panel on top instead, the group carries the reminder again.
+  modules.actions.handleNotesAction(button("edit-day-record", { dayNumber: "1" }));
+  html = modules.app.innerHTML;
+  assert.ok(html.includes("第 1 天公开行动（补记）"));
+  assert.equal(html.split("还没保存到白天末尾").length - 1, 1);
 });
