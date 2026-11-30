@@ -1,6 +1,6 @@
 import { countAliveForDay, getDayAliveCount, getDayRecord, normalizeAliveCount, resolveAutomaticDayExecution, resolveDayExecution } from "./notes-day-records.js";
-import { phaseTypeOptions, state, timelineTypeOptions } from "../state.js";
-import { escapeHtml, getOptionLabel, renderSelectOptions } from "../utils.js";
+import { newTimelineTypeOptions, state, timelineTypeOptions } from "../state.js";
+import { escapeHtml, getOptionLabel } from "../utils.js";
 import { formatPhaseLabel, getPlayerLabel } from "./notes-core.js";
 import { cloneSuspectedRoles } from "../notes-state.js";
 import { renderBeyondWorldlineAnalysis } from "./notes-worldline-analysis.js";
@@ -186,13 +186,7 @@ function renderDayAliveCountSelect(game, record) {
 }
 
 function renderPublicRecordSave(record) {
-  const hasPublicDraft =
-    record.nominations.some(
-      (nomination) =>
-        nomination.nominatorSeat ||
-        nomination.nomineeSeat ||
-        (nomination.voterSeats || []).length,
-    ) || record.executionOverride;
+  const hasPublicDraft = hasPublicDraftContent(record);
 
   return `
     <div class="notes-public-record-save">
@@ -212,61 +206,142 @@ function renderPublicRecordSave(record) {
   `;
 }
 
-function renderDayRecordPanel(game) {
-  const dayNumber = game.phaseNumber || 1;
+function hasPublicDraftContent(record) {
+  return Boolean(
+    record &&
+      ((record.nominations || []).some(
+        (nomination) =>
+          nomination.nominatorSeat ||
+          nomination.nomineeSeat ||
+          (nomination.voterSeats || []).length,
+      ) ||
+        record.executionOverride),
+  );
+}
+
+function renderDayRecordPanel(game, dayNumber, isPast) {
   const record = getDayRecord(game, dayNumber, true);
-  const olderRecords = (game.dayRecords || [])
-    .filter((item) => item.dayNumber !== dayNumber)
-    .sort((left, right) => right.dayNumber - left.dayNumber);
 
   return `
-    <section class="notes-detail-section notes-day-record-panel">
+    <section class="notes-detail-section notes-day-record-panel" id="notesDayRecordPanel">
       <div class="notes-day-record-header">
         <div>
-          <p class="eyebrow">第 ${dayNumber} 天公开行动</p>
+          <p class="eyebrow">第 ${dayNumber} 天公开行动${isPast ? "（补记）" : ""}</p>
           <h3>提名、投票与处决</h3>
         </div>
-        <button
-          type="button"
-          class="primary-link"
-          data-notes-action="add-nomination"
-          data-day-number="${dayNumber}"
-        >新增提名</button>
-      </div>
-      ${renderExecutionOverride(game, record)}
-      ${renderPublicRecordSave(record)}
-      <div class="notes-nomination-list">
-        ${
-          record.nominations.length
-            ? record.nominations
-                .map((nomination, index) => renderNominationRow(game, record, nomination, index))
-                .join("")
-            : `<div class="empty-state">暂无提名。</div>`
-        }
+        <div class="notes-day-record-header-actions">
+          <button
+            type="button"
+            class="primary-link"
+            data-notes-action="add-nomination"
+            data-day-number="${dayNumber}"
+          >新增提名</button>
+          ${
+            isPast
+              ? `<button type="button" class="secondary-link" data-notes-action="close-day-record-editor">收起</button>`
+              : ""
+          }
+        </div>
       </div>
       ${
-        olderRecords.length
-          ? `
-            <div class="notes-day-history">
-              <h4>已记录的其他白天</h4>
-              ${olderRecords
-                .map((item) => {
-                  const result = resolveDayExecution(game, item);
-                  return `<span>第 ${item.dayNumber} 天：${item.nominations.length} 次提名，${escapeHtml(formatExecutionResult(result))}</span>`;
-                })
+        record.nominations.length
+          ? `<div class="notes-nomination-list">
+              ${record.nominations
+                .map((nomination, index) => renderNominationRow(game, record, nomination, index))
                 .join("")}
-            </div>
-          `
+            </div>`
           : ""
       }
+      ${renderExecutionOverride(game, record)}
+      ${renderPublicRecordSave(record)}
     </section>
+  `;
+}
+
+// Day numbers whose public actions can be filled in or changed after the fact: every day before the
+// current one, plus any later day that already has public actions (a game stepped back keeps them).
+// During the day the current day is edited in the main panel, so it is left out. The day being edited
+// stays listed even when its last nomination is deleted, so the panel does not vanish mid-edit.
+function getPastDayNumbers(game) {
+  const currentNumber = Number(game.phaseNumber) || 1;
+  const days = new Set();
+  for (let day = 1; day < currentNumber; day += 1) {
+    days.add(day);
+  }
+  const editDay = Number(state.notes?.ui?.timelineEditDay) || 0;
+  (game.dayRecords || []).forEach((record) => {
+    const hasContent =
+      record.nominations.length || record.publicRecordSavedAt || record.executionOverride || record.dayNumber === editDay;
+    if (hasContent && !(game.phaseType === "day" && record.dayNumber === currentNumber)) {
+      days.add(record.dayNumber);
+    }
+  });
+  return [...days].sort((left, right) => right - left);
+}
+
+function getEditingPastDay(game, pastDays) {
+  const editDay = Number(state.notes?.ui?.timelineEditDay) || 0;
+  return pastDays.includes(editDay) ? editDay : 0;
+}
+
+function renderPastDayPicker(game, pastDays, editingDay) {
+  if (!pastDays.length) {
+    return "";
+  }
+
+  return `
+    <label class="note-field notes-timeline-edit-day">
+      <span>补记或修改往日白天</span>
+      <select data-timeline-edit-day>
+        <option value=""${editingDay ? "" : " selected"}>选择一天的提名与处决…</option>
+        ${pastDays
+          .map((day) => {
+            const record = getDayRecord(game, day);
+            const count = record?.nominations.length || 0;
+            return `<option value="${day}"${editingDay === day ? " selected" : ""}>第 ${day} 天${count ? `（${count} 次提名）` : ""}</option>`;
+          })
+          .join("")}
+      </select>
+    </label>
+  `;
+}
+
+function renderComposeEntry(game) {
+  return `
+    <button type="button" class="notes-timeline-compose-card" data-notes-action="open-timeline-compose">
+      <strong>+ 记一条信息</strong>
+      <span>记入 ${escapeHtml(formatPhaseLabel(game.phaseType, game.phaseNumber))}</span>
+    </button>
+  `;
+}
+
+// The top of the tab follows the game's phase (set in the page header): during the day the
+// nomination / vote / execution panel, at night a prominent way to note what was learned.
+// A past day's panel replaces either while it is being filled in.
+function renderPhaseMainAction(game) {
+  const pastDays = getPastDayNumbers(game);
+  const editingDay = getEditingPastDay(game, pastDays);
+  let main = "";
+  if (editingDay) {
+    main = renderDayRecordPanel(game, editingDay, true);
+  } else if (game.phaseType === "day") {
+    main = renderDayRecordPanel(game, Number(game.phaseNumber) || 1, false);
+  } else {
+    main = renderComposeEntry(game);
+  }
+
+  return `
+    <div class="notes-timeline-main">
+      ${main}
+      ${renderPastDayPicker(game, pastDays, editingDay)}
+    </div>
   `;
 }
 
 function getStructuredTimelineItems(game, record) {
   const abilityItems = (record.abilityRecords || []).map((item) => ({
     id: item.id,
-    phaseType: item.phaseType,
+    phaseType: item.phaseType === "night" ? "night" : "day",
     order: item.order,
     title: `${item.seat}号 ${item.roleName}`,
     meta: item.source === "storyteller" ? "真技能" : "玩家记录",
@@ -279,6 +354,7 @@ function getStructuredTimelineItems(game, record) {
           id: `${record.id}:public`,
           phaseType: "day",
           order: 99999,
+          isPublic: true,
           title: "投票与处决",
           meta: "白天末尾",
           text: [
@@ -289,149 +365,254 @@ function getStructuredTimelineItems(game, record) {
       ]
     : [];
 
-  return [...abilityItems, ...publicItems].sort(
-    (left, right) =>
-      (left.phaseType === "night" ? 0 : 1) - (right.phaseType === "night" ? 0 : 1) ||
-      left.order - right.order,
-  );
+  return [...abilityItems, ...publicItems].sort((left, right) => left.order - right.order);
 }
 
-function renderStructuredTimeline(game) {
-  const records = (game.dayRecords || [])
-    .map((record) => ({
-      record,
-      items: getStructuredTimelineItems(game, record),
-    }))
-    .filter((entry) => entry.items.length)
-    .sort((left, right) => right.record.dayNumber - left.record.dayNumber);
-
-  if (!records.length) {
-    return "";
+// "夜晚 2" / "白天 1" (formatPhaseLabel); older or imported entries may say "第2夜" / "第1天".
+export function parseTimelinePhase(label) {
+  const text = String(label || "");
+  let match = text.match(/(白天|夜晚)\s*(\d+)/);
+  if (match) {
+    return { phaseType: match[1] === "夜晚" ? "night" : "day", phaseNumber: Math.max(Number(match[2]), 1) };
   }
+  match = text.match(/第\s*(\d+)\s*(天|夜)/);
+  if (match) {
+    return { phaseType: match[2] === "夜" ? "night" : "day", phaseNumber: Math.max(Number(match[1]), 1) };
+  }
+  return null;
+}
 
+// Night 1, day 1, night 2, day 2 ...: one step per phase.
+function getPhaseIndex(phaseType, phaseNumber) {
+  return (Math.max(Number(phaseNumber) || 1, 1) - 1) * 2 + (phaseType === "night" ? 0 : 1);
+}
+
+function formatGroupTitle(phaseType, phaseNumber) {
+  return phaseType === "night" ? `第 ${phaseNumber} 夜` : `第 ${phaseNumber} 天`;
+}
+
+/**
+ * The recorded timeline, one group per phase, newest phase first. A group holds that phase's
+ * structured records (ability records, the saved day-end vote summary) in action order, then the free
+ * entries newest first. Entries whose phase label cannot be read go to a last "其他" group.
+ */
+export function buildTimelineGroups(game) {
+  const groups = new Map();
+  const ensureGroup = (phaseType, phaseNumber) => {
+    const key = `${phaseType}-${phaseNumber}`;
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key,
+        phaseType,
+        phaseNumber,
+        index: getPhaseIndex(phaseType, phaseNumber),
+        title: formatGroupTitle(phaseType, phaseNumber),
+        structured: [],
+        entries: [],
+        pendingDay: null,
+      });
+    }
+    return groups.get(key);
+  };
+
+  (game.dayRecords || []).forEach((record) => {
+    getStructuredTimelineItems(game, record).forEach((item) => {
+      ensureGroup(item.phaseType, record.dayNumber).structured.push({ ...item, dayNumber: record.dayNumber });
+    });
+    // Nominations noted but not yet saved to the day's end: point at them so they are not forgotten.
+    if (!record.publicRecordSavedAt && hasPublicDraftContent(record)) {
+      ensureGroup("day", record.dayNumber).pendingDay = record;
+    }
+  });
+
+  const other = [];
+  (game.timeline || []).forEach((entry) => {
+    const phase = parseTimelinePhase(entry.phase);
+    if (phase) {
+      ensureGroup(phase.phaseType, phase.phaseNumber).entries.push(entry);
+    } else {
+      other.push(entry);
+    }
+  });
+
+  const result = [...groups.values()].sort((left, right) => right.index - left.index);
+  if (other.length) {
+    result.push({ key: "other", title: "其他", index: -1, structured: [], entries: other, pendingDay: null, isOther: true });
+  }
+  return result.map((group) => ({ ...group, count: group.structured.length + group.entries.length }));
+}
+
+// Groups the user opened or closed by hand keep that state across re-renders (per game, for this page
+// session); the others follow the default (current phase and the one before it open, plus "其他").
+const timelineGroupOverrides = new Map();
+// Groups to show at their default on the next render, whatever the page still shows (see revealTimelineGroup).
+const revealedTimelineGroups = new Set();
+
+export function rememberTimelineGroupState(root) {
+  root?.querySelectorAll?.("details[data-timeline-group]").forEach((element) => {
+    const key = element.dataset.timelineGroup;
+    if (revealedTimelineGroups.has(key)) {
+      return;
+    }
+    if (Boolean(element.open) === (element.dataset.defaultOpen === "true")) {
+      timelineGroupOverrides.delete(key);
+    } else {
+      timelineGroupOverrides.set(key, Boolean(element.open));
+    }
+  });
+  revealedTimelineGroups.clear();
+}
+
+// A new entry is shown: the group it was written into opens even if the user had closed it.
+export function revealTimelineGroup(game, phaseType, phaseNumber) {
+  const key = `${game.id}:${phaseType}-${phaseNumber}`;
+  timelineGroupOverrides.delete(key);
+  revealedTimelineGroups.add(key);
+}
+
+function isGroupOpenByDefault(game, group) {
+  // Entries from early versions with a hand-typed phase: rare, and they should not look lost.
+  if (group.isOther) {
+    return true;
+  }
+  const current = getPhaseIndex(game.phaseType, game.phaseNumber);
+  return group.index === current || group.index === current - 1;
+}
+
+function renderStructuredItem(item) {
   return `
-    <section class="notes-structured-timeline">
-      <div class="notes-structured-timeline-header">
-        <p class="eyebrow">当天记录</p>
-        <h3>按角色行动顺序整理</h3>
+    <article class="timeline-entry timeline-entry--structured${item.isPublic ? " timeline-entry--public" : ""}">
+      <div class="timeline-entry-head">
+        <strong>
+          <span class="timeline-type timeline-type--${item.isPublic ? "public" : "ability"}">${escapeHtml(item.meta)}</span>
+          ${escapeHtml(item.title)}
+        </strong>
       </div>
-      <div class="notes-day-record-list">
-        ${records
-          .map(
-            ({ record, items }) => `
-              <article class="notes-day-card">
-                <h4>第 ${record.dayNumber} 天</h4>
-                <div class="notes-day-card-items">
-                  ${items
-                    .map(
-                      (item) => `
-                        <div class="notes-day-card-item notes-day-card-item--${escapeHtml(item.phaseType)}">
-                          <span>${escapeHtml(item.phaseType === "night" ? "夜晚" : "白天")}</span>
-                          <div>
-                            <strong>${escapeHtml(item.title)}</strong>
-                            <small>${escapeHtml(item.meta)}</small>
-                            <p>${escapeHtml(item.text)}</p>
-                          </div>
-                        </div>
-                      `,
-                    )
-                    .join("")}
-                </div>
-              </article>
-            `,
-          )
-          .join("")}
-      </div>
-    </section>
+      <p>${escapeHtml(item.text)}</p>
+      ${
+        item.isPublic
+          ? `<button type="button" class="note-icon-button" data-notes-action="edit-day-record" data-day-number="${item.dayNumber}">修改第 ${item.dayNumber} 天提名</button>`
+          : ""
+      }
+    </article>
   `;
 }
 
-function renderTimelineEntries(game) {
-  if (!game.timeline.length) {
-    return `<div class="empty-state">暂无时间线。</div>`;
+function renderPendingDayNotice(record) {
+  return `
+    <div class="notes-timeline-pending">
+      <span>第 ${record.dayNumber} 天有 ${record.nominations.length} 次提名还没保存到白天末尾。</span>
+      <button type="button" class="note-icon-button" data-notes-action="edit-day-record" data-day-number="${record.dayNumber}">去保存</button>
+    </div>
+  `;
+}
+
+function renderFreeEntry(entry, showPhase) {
+  return `
+    <article class="timeline-entry">
+      <div class="timeline-entry-head">
+        <strong>
+          <span class="timeline-type timeline-type--${escapeHtml(entry.type)}">${escapeHtml(getTimelineTypeLabel(entry.type))}</span>
+          ${showPhase ? escapeHtml(entry.phase) : ""}
+        </strong>
+        <small>${escapeHtml(formatTimelineTime(entry.createdAt))}</small>
+      </div>
+      <p>${escapeHtml(entry.text)}</p>
+      <button
+        type="button"
+        class="note-icon-button"
+        data-notes-action="delete-timeline"
+        data-entry-id="${escapeHtml(entry.id)}"
+      >删除</button>
+    </article>
+  `;
+}
+
+function renderTimelineGroups(game) {
+  const groups = buildTimelineGroups(game);
+  if (!groups.length) {
+    return `<div class="empty-state notes-timeline-empty">还没有记录。夜里点「+ 记一条」记下信息，白天在上方记提名和投票。</div>`;
   }
 
-  return game.timeline
-    .map(
-      (entry) => `
-        <article class="timeline-entry">
-          <div class="timeline-entry-head">
-            <strong>
-              <span class="timeline-type timeline-type--${escapeHtml(entry.type)}">${escapeHtml(getTimelineTypeLabel(entry.type))}</span>
-              ${escapeHtml(entry.phase)}
-            </strong>
-            <small>${escapeHtml(formatTimelineTime(entry.createdAt))}</small>
-          </div>
-          <p>${escapeHtml(entry.text)}</p>
-          <button
-            type="button"
-            class="note-icon-button"
-            data-notes-action="delete-timeline"
-            data-entry-id="${escapeHtml(entry.id)}"
-          >删除</button>
-        </article>
-      `,
-    )
-    .join("");
+  return `
+    <div class="notes-timeline-groups">
+      ${groups
+        .map((group) => {
+          const key = `${game.id}:${group.key}`;
+          const defaultOpen = isGroupOpenByDefault(game, group);
+          const open = timelineGroupOverrides.has(key) ? timelineGroupOverrides.get(key) : defaultOpen;
+          const isCurrent = !group.isOther && group.index === getPhaseIndex(game.phaseType, game.phaseNumber);
+          return `
+            <details class="notes-timeline-group" data-timeline-group="${escapeHtml(key)}" data-default-open="${defaultOpen}"${open ? " open" : ""}>
+              <summary>
+                <span class="notes-timeline-group-title">${escapeHtml(group.title)}</span>
+                ${isCurrent ? `<span class="notes-timeline-group-current">当前</span>` : ""}
+                <span class="notes-timeline-group-count">${group.count} 条</span>
+              </summary>
+              <div class="notes-timeline-group-body">
+                ${group.structured.map(renderStructuredItem).join("")}
+                ${group.pendingDay ? renderPendingDayNotice(group.pendingDay) : ""}
+                ${group.entries.map((entry) => renderFreeEntry(entry, group.isOther)).join("")}
+              </div>
+            </details>
+          `;
+        })
+        .join("")}
+    </div>
+  `;
+}
+
+function getTimelineDraft() {
+  const draft = state.notes?.ui?.timelineDraft || {};
+  const type = newTimelineTypeOptions.some((option) => option.value === draft.type) ? draft.type : "info";
+  return { type, text: String(draft.text || "") };
+}
+
+// "+ 记一条" opens this bottom sheet; what is typed lives in ui.timelineDraft, so a re-render never loses it.
+function renderComposeSheet(game) {
+  if (!state.notes?.ui?.timelineComposeOpen) {
+    return "";
+  }
+
+  const draft = getTimelineDraft();
+  const phaseLabel = formatPhaseLabel(game.phaseType, game.phaseNumber);
+  return `
+    <div class="notes-timeline-sheet" role="dialog" aria-modal="true" aria-label="记一条">
+      <button type="button" class="notes-timeline-sheet-backdrop" data-notes-action="close-timeline-compose" aria-label="收起"></button>
+      <div class="notes-timeline-sheet-panel">
+        <div class="notes-timeline-sheet-head">
+          <strong>记一条 · ${escapeHtml(phaseLabel)}</strong>
+          <button type="button" class="secondary-link" data-notes-action="close-timeline-compose">收起</button>
+        </div>
+        <div class="notes-timeline-type-choices" role="radiogroup" aria-label="记录类型">
+          ${newTimelineTypeOptions
+            .map(
+              (option) => `
+                <label class="notes-timeline-type-choice">
+                  <input type="radio" name="timelineType" value="${option.value}" data-timeline-draft="type"${draft.type === option.value ? " checked" : ""} />
+                  <span>${escapeHtml(option.label)}</span>
+                </label>
+              `,
+            )
+            .join("")}
+        </div>
+        <label class="note-field">
+          <span>内容</span>
+          <textarea id="timelineText" rows="4" data-timeline-draft="text" placeholder="例如：3号说自己是共情者，得到 1">${escapeHtml(draft.text)}</textarea>
+        </label>
+        <button type="button" class="primary-link notes-timeline-submit" data-notes-action="add-timeline">记入 ${escapeHtml(phaseLabel)}</button>
+      </div>
+    </div>
+  `;
 }
 
 export function renderTimelineTab(game) {
   return `
-    <section class="notes-panel">
-      <div class="notes-panel-header">
-        <div>
-          <p class="eyebrow">时间线</p>
-        </div>
-      </div>
-
-      <div class="notes-detail-section">
-        <div class="notes-phase-row">
-          <label class="note-field">
-            <span>当前阶段</span>
-            <select data-game-field="phaseType">
-              ${renderSelectOptions(phaseTypeOptions, game.phaseType)}
-            </select>
-          </label>
-          <label class="note-field">
-            <span>轮次</span>
-            <input
-              type="number"
-              min="1"
-              max="99"
-              step="1"
-              data-game-field="phaseNumber"
-              value="${game.phaseNumber}"
-            />
-          </label>
-        </div>
-
-        ${renderDayRecordPanel(game)}
-        ${renderStructuredTimeline(game)}
-
-        <div class="notes-timeline-compose">
-          <label class="note-field">
-            <span>记录类型</span>
-            <select id="timelineType">
-              ${renderSelectOptions(timelineTypeOptions, "info")}
-            </select>
-          </label>
-          <label class="note-field note-field--wide">
-            <span>内容</span>
-            <textarea
-              id="timelineText"
-              rows="4"
-              placeholder="2号提名7号；今晚死11号"
-            ></textarea>
-          </label>
-          <button type="button" class="primary-link notes-timeline-submit" data-notes-action="add-timeline">
-            记入 ${escapeHtml(formatPhaseLabel(game.phaseType, game.phaseNumber))}
-          </button>
-        </div>
-      </div>
-
-      <div class="timeline-list">
-        ${renderTimelineEntries(game)}
-      </div>
+    <section class="notes-panel notes-timeline-panel">
+      ${renderPhaseMainAction(game)}
+      ${renderTimelineGroups(game)}
+      <button type="button" class="notes-timeline-fab" data-notes-action="open-timeline-compose">+ 记一条</button>
+      ${renderComposeSheet(game)}
     </section>
   `;
 }

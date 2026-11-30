@@ -54,7 +54,6 @@
 }
 
 .notes-setup-grid,
-.notes-phase-row,
 .notes-form-grid {
   display: grid;
   grid-template-columns: 1fr;

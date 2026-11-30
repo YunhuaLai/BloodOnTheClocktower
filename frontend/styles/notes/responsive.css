@@ -50,8 +50,7 @@
     align-items: end;
   }
 
-  .notes-setup-grid,
-  .notes-phase-row {
+  .notes-setup-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -138,14 +137,8 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .notes-claim-control,
-  .notes-timeline-compose {
+  .notes-claim-control {
     grid-template-columns: minmax(0, 1fr) minmax(180px, 220px);
-  }
-
-  .notes-timeline-compose .note-field--wide,
-  .notes-timeline-submit {
-    grid-column: 1 / -1;
   }
 
   .notes-overview-row {

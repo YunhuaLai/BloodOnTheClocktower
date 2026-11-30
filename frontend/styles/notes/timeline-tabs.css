@@ -1,12 +1,5 @@
 /* Split from styles/notes.css. Imported by styles/notes.css. */
 
-.notes-phase-row,
-.notes-timeline-compose {
-  display: grid;
-  gap: 12px;
-}
-
-.notes-timeline-submit,
 .notes-toolbar .secondary-link {
   margin: 0;
   justify-content: center;
@@ -29,7 +22,16 @@
   align-items: end;
 }
 
-.notes-day-record-header .primary-link {
+.notes-day-record-header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.notes-day-record-header-actions .primary-link,
+.notes-day-record-header-actions .secondary-link {
+  flex: 1;
+  justify-content: center;
+  min-height: 44px;
   margin: 0;
 }
 
@@ -103,7 +105,7 @@
 .notes-voter-chip {
   position: relative;
   display: block;
-  min-height: 36px;
+  min-height: 44px;
 }
 
 .notes-voter-chip input {
@@ -114,7 +116,7 @@
 
 .notes-voter-chip span {
   display: grid;
-  min-height: 36px;
+  min-height: 44px;
   place-items: center;
   color: var(--muted);
   background: #eef1ed;
@@ -134,28 +136,6 @@
   border-color: var(--blue);
 }
 
-.notes-day-history {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.notes-day-history h4 {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--ink);
-}
-
-.notes-day-history span {
-  padding: 6px 8px;
-  background: #eef1ed;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
 .notes-public-record-save {
   display: grid;
   gap: 10px;
@@ -173,88 +153,248 @@
 }
 
 .notes-public-record-save .secondary-link {
+  min-height: 44px;
   margin: 0;
   justify-content: center;
 }
 
-.notes-structured-timeline {
-  display: grid;
+/* 时间线 tab: the phase's main action on top, then the record grouped by phase. */
+.notes-timeline-panel {
   gap: 12px;
-  padding: 12px;
-  background: #f7f8f4;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  /* Room for the floating "+ 记一条" button over the last group. */
+  margin-bottom: 56px;
 }
 
-.notes-structured-timeline-header h3 {
-  margin: 0;
+/* Touch-sized 删除 / 修改 / 删除提名 buttons on this tab. */
+.notes-timeline-panel .note-icon-button {
+  min-height: 44px;
 }
 
-.notes-day-record-list {
+.notes-timeline-main {
   display: grid;
   gap: 10px;
 }
 
-.notes-day-card {
+.notes-timeline-compose-card {
   display: grid;
-  gap: 10px;
-  padding: 12px;
+  gap: 2px;
+  justify-items: start;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 14px;
+  color: #fff;
+  text-align: left;
+  background: var(--ink);
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.notes-timeline-compose-card strong {
+  font-size: 18px;
+}
+
+.notes-timeline-compose-card span {
+  font-size: 13px;
+  font-weight: 800;
+  opacity: 0.8;
+}
+
+.notes-timeline-edit-day select {
+  min-height: 44px;
+}
+
+.notes-timeline-groups {
+  display: grid;
+  gap: 8px;
+}
+
+.notes-timeline-group {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
 
-.notes-day-card h4 {
-  margin: 0;
+.notes-timeline-group > summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-weight: 900;
+  cursor: pointer;
+  list-style: none;
 }
 
-.notes-day-card-items {
+.notes-timeline-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.notes-timeline-group > summary::before {
+  content: "▸";
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.notes-timeline-group[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.notes-timeline-group-current {
+  padding: 1px 6px;
+  color: #fff;
+  background: var(--teal);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.notes-timeline-group-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.notes-timeline-group-body {
   display: grid;
   gap: 8px;
+  padding: 0 10px 10px;
 }
 
-.notes-day-card-item {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-  gap: 10px;
-  padding: 9px 0 9px 10px;
-  border-left: 4px solid var(--teal);
-}
-
-.notes-day-card-item--day {
-  border-left-color: var(--gold);
-}
-
-.notes-day-card-item > span {
+.notes-timeline-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 900;
-}
-
-.notes-day-card-item div {
-  display: grid;
-  gap: 3px;
-}
-
-.notes-day-card-item strong,
-.notes-day-card-item p,
-.notes-day-card-item small {
-  margin: 0;
-}
-
-.notes-day-card-item small {
-  color: var(--muted);
+  background: #fffaf0;
+  border: 1px solid rgba(221, 176, 51, 0.45);
+  border-radius: 8px;
+  font-size: 13px;
   font-weight: 800;
 }
 
-.notes-day-card-item p {
-  color: var(--ink);
+.notes-timeline-fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  z-index: 35;
+  min-width: 112px;
+  min-height: 48px;
+  padding: 10px 16px;
+  color: #fff;
+  background: var(--ink);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(21, 21, 21, 0.28);
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.notes-timeline-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+}
+
+.notes-timeline-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  background: rgba(27, 31, 35, 0.54);
+  border: 0;
+  cursor: default;
+}
+
+.notes-timeline-sheet-panel {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  width: min(100%, 760px);
+  max-height: 88vh;
+  max-height: 88dvh;
+  overflow-y: auto;
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -12px 40px rgba(21, 21, 21, 0.22);
+}
+
+.notes-timeline-sheet-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.notes-timeline-sheet-head .secondary-link {
+  min-height: 44px;
+  margin: 0;
+}
+
+.notes-timeline-type-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.notes-timeline-type-choice {
+  position: relative;
+  display: block;
+}
+
+.notes-timeline-type-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.notes-timeline-type-choice span {
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+  color: var(--muted);
+  background: #eef1ed;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.notes-timeline-type-choice input:checked + span {
+  color: #fff;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.notes-timeline-type-choice input:focus-visible + span {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.notes-timeline-submit {
+  justify-content: center;
+  min-height: 44px;
+  margin: 0;
 }
 
 @media (min-width: 721px) {
   .notes-day-record-header,
   .notes-execution-control {
     grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+  }
+
+  .notes-timeline-sheet {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .notes-timeline-sheet-panel {
+    border-radius: 16px;
   }
 
   .notes-nomination-fields {
@@ -330,6 +470,18 @@
 
 .timeline-type--death {
   background: var(--outsider);
+}
+
+.timeline-type--ability {
+  background: var(--muted);
+}
+
+.timeline-type--public {
+  background: var(--ink);
+}
+
+.timeline-entry--public {
+  border-left-color: var(--ink);
 }
 
 .note-icon-button {

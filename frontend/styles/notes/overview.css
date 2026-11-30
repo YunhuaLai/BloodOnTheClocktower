@@ -1,7 +1,6 @@
 /* Split from styles/notes.css. Imported by styles/notes.css. */
 
-.notes-overview-list,
-.timeline-list {
+.notes-overview-list {
   display: grid;
   gap: 10px;
 }

@@ -8,7 +8,7 @@ import { renderPlayersTab } from "./notes-players-tab-render.js";
 import { getClaimedRole } from "./notes-role-info.js";
 import { renderRoleInfoRoleDatalists } from "./notes-role-info-fields.js";
 import { renderStorytellerTab } from "./notes-storyteller-render.js";
-import { renderInferenceTab, renderTimelineTab } from "./notes-timeline-render.js";
+import { rememberTimelineGroupState, renderInferenceTab, renderTimelineTab } from "./notes-timeline-render.js";
 
 // The site top bar is hidden on /notes, so these are the way out to the encyclopedia.
 function renderWikiLinks() {
@@ -1110,6 +1110,7 @@ export function restoreDetailsState(root, state) {
 function renderGamePage(notes, game) {
   document.title = `${game.title} · 对局房间`;
   const detailsState = captureDetailsState(app);
+  rememberTimelineGroupState(app);
   // The player sheet scrolls on its own, and every edit re-renders it: keep it where the user was.
   const scrolled = app.querySelector?.("[data-scroll-key]");
   const scrollState = scrolled ? { key: scrolled.dataset.scrollKey, top: scrolled.scrollTop } : null;

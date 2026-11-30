@@ -1,11 +1,12 @@
 import { clampNumber, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, ensureNotesState, getActiveGame, importNotesBackup, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getGameScript, getSetupFabledRoleOptions, isFabledRole, isTravellerRole } from "../notes-claims.js";
 import { createNominationRecord, getDayRecord, normalizeAliveCount, normalizeSeatValue, syncAutoExecutionStatuses } from "./notes-day-records.js";
-import { phaseTypeOptions, scriptModeOptions, state } from "../state.js";
+import { newTimelineTypeOptions, phaseTypeOptions, scriptModeOptions, state } from "../state.js";
 import { createId } from "../utils.js";
 import { formatPhaseLabel, getMaxSeatNumber, isTravellerPlayer } from "./notes-core.js";
 import { getShiftedPhase } from "./notes-phase.js";
 import { renderNotesPage } from "./notes-shell.js";
+import { revealTimelineGroup } from "./notes-timeline-render.js";
 import { finishPlayerEdit } from "./notes-player-actions.js";
 
 export function getSelectedPlayerIdForGame(game) {
@@ -423,26 +424,45 @@ export function adjustSuspectedRoles(step) {
   saveNotesState();
 }
 
+export function updateTimelineDraft(field, value) {
+  const ui = ensureNotesState().ui;
+  ui.timelineDraft = { type: "info", text: "", ...(ui.timelineDraft || {}) };
+  if (field === "type" || field === "text") {
+    ui.timelineDraft[field] = String(value || "");
+  }
+}
+
+// Writes the "+ 记一条" draft as a free entry of the current phase, then closes the sheet.
 export function addTimelineEntry() {
   const game = getActiveGame();
-  const typeInput = document.querySelector("#timelineType");
+  const ui = ensureNotesState().ui;
   const textInput = document.querySelector("#timelineText");
-  const text = textInput?.value.trim() || "";
+  const checkedType = document.querySelector('[data-timeline-draft="type"]:checked');
+  const draft = ui.timelineDraft || {};
+  const text = String(textInput?.value ?? draft.text ?? "").trim();
+  const requestedType = checkedType?.value || draft.type;
+  const type = newTimelineTypeOptions.some((option) => option.value === requestedType)
+    ? requestedType
+    : "info";
 
   if (!game || !text) {
     textInput?.focus();
-    return;
+    return false;
   }
 
   game.timeline.unshift({
     id: createId("note"),
-    type: typeInput?.value || "info",
+    type,
     phase: formatPhaseLabel(game.phaseType, game.phaseNumber),
     text,
     createdAt: new Date().toISOString(),
   });
+  ui.timelineDraft = { type: "info", text: "" };
+  ui.timelineComposeOpen = false;
+  revealTimelineGroup(game, game.phaseType, game.phaseNumber);
   saveNotesState();
   renderNotesPage();
+  return true;
 }
 
 function findNomination(game, dayNumber, nominationId) {
@@ -758,6 +778,10 @@ export function openGameById(gameId) {
 
   notes.activeGameId = nextGame.id;
   notes.ui.selectedPlayerId = getSelectedPlayerIdForGame(nextGame);
+  // The 时间线 sheet, its draft and the past-day editor belong to the game they were opened in.
+  notes.ui.timelineComposeOpen = false;
+  notes.ui.timelineDraft = { type: "info", text: "" };
+  notes.ui.timelineEditDay = 0;
   notes.ui.activeTab = "players";
   notes.ui.creatingGame = false;
   notes.ui.screen = "game";
