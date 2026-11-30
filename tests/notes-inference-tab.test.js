@@ -158,7 +158,14 @@ test("memo and suspected-role edits reuse the cached analysis, player edits refr
 
   // A claim typed on 总览 changes what the backend reads, so 推理 asks again.
   modules.state.notes.ui.activeTab = "overview";
-  game.players[0].claim = "洗衣妇";
+  const claimInput = {
+    value: "洗衣妇",
+    type: "text",
+    dataset: { playerId: game.players[0].id, field: "claim" },
+    closest: (selector) => (selector === "[data-player-id][data-field]" ? claimInput : null),
+  };
+  modules.actions.handleNotesFieldChange(claimInput);
+  assert.equal(game.players[0].claim, "洗衣妇", "总览 edits are saved straight away");
   modules.state.notes.ui.activeTab = "deduction";
   modules.shell.renderNotesPage();
   assert.ok(modules.app.innerHTML.includes("正在计算局势"));
@@ -190,7 +197,9 @@ test("the 总览 tab no longer carries the analysis, suspected roles or game man
   openGame(modules, "overview");
   modules.shell.renderNotesPage();
   const html = modules.app.innerHTML;
-  const tab = html.slice(html.indexOf("总览页"));
+  const start = html.indexOf("总览页");
+  assert.ok(start > 0, "the 总览 tab rendered");
+  const tab = html.slice(start);
 
   assert.ok(!tab.includes("notesWorldAnalysis-"));
   assert.ok(!tab.includes("notes-suspected-roles"));
@@ -247,4 +256,20 @@ test("storyteller games keep their 详情 without the player game-management row
   assert.ok(html.includes('data-details-key="game-meta"'));
   assert.ok(!html.includes("notes-game-meta-actions"));
   assert.ok(!html.includes('data-notes-action="delete-game"'));
+});
+
+test("保存 in 详情 also commits an open player draft", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, "players");
+  const { ensurePlayerDraftForId } = await import(
+    pathToFileURL(path.join(modules.directory, "notes/notes-player-actions.js")).href
+  );
+  const player = game.players[3];
+  modules.state.notes.ui.selectedPlayerId = player.id;
+  ensurePlayerDraftForId(player.id).extraInfo = "说自己是厨师";
+  modules.actions.handleNotesAction(fakeButton("save-game"));
+
+  assert.equal(player.extraInfo, "说自己是厨师");
+  const saved = JSON.parse(modules.storage.get(modules.stateModule.notesStorageKey));
+  assert.equal(saved.games[0].players[3].extraInfo, "说自己是厨师");
 });
