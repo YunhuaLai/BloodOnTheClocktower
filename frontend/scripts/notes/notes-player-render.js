@@ -301,7 +301,7 @@ function renderClaimControl(player, game) {
     : isFreeRoleGame(game)
       ? "输入或搜索全部基础角色"
       : isCustomRoleGame(game)
-      ? "输入或搜索自定义角色"
+      ? "输入或搜索自选角色"
       : "先选剧本";
 
   return `

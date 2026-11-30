@@ -302,24 +302,6 @@
   color: var(--muted);
 }
 
-.notes-setup-title-input {
-  width: 100%;
-  min-width: 0;
-  padding: 0;
-  color: var(--ink);
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  font-size: 18px;
-  font-weight: 900;
-  line-height: 1.2;
-  outline: none;
-}
-
-.notes-setup-title-input:focus {
-  box-shadow: 0 0 0 3px rgba(178, 31, 45, 0.14);
-}
-
 .notes-setup-actions {
   display: flex;
   flex-direction: column;
@@ -790,21 +772,6 @@
   grid-column: 1 / -1;
 }
 
-.notes-setup-title-field {
-  gap: 4px;
-}
-
-.note-field .notes-setup-title-input {
-  min-height: 42px;
-  padding: 2px 0;
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  font-size: 18px;
-  font-weight: 900;
-  line-height: 1.2;
-}
-
 .notes-tab-content {
   margin-top: 12px;
 }
@@ -887,4 +854,186 @@
 .notes-seat-editor-field {
   max-width: 320px;
   margin-top: 10px;
+}
+
+/* Create page: perspective segments, script chips, collapsible extras. */
+.notes-setup-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  background: #f7f8f4;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.notes-setup-segment {
+  min-height: 44px;
+  padding: 8px 12px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.notes-setup-segment.is-selected {
+  color: #fff;
+  background: var(--red);
+}
+
+.notes-setup-segmented--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.notes-setup-segmented--3 .notes-setup-segment {
+  padding: 8px 4px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.notes-setup-segment-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.notes-setup-scripts {
+  gap: 10px;
+}
+
+.notes-setup-script-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+}
+
+.notes-setup-script-chip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 6px;
+  min-height: 48px;
+  padding: 6px 8px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.notes-setup-script-chip strong {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.notes-setup-script-chip small {
+  padding: 1px 6px;
+  color: var(--muted);
+  background: #f0f1ec;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.notes-setup-script-chip.is-selected {
+  color: var(--red);
+  background: #fbeff0;
+  border-color: var(--red);
+  box-shadow: inset 0 0 0 1px var(--red);
+}
+
+.notes-setup-script-chip.is-selected small {
+  color: var(--red);
+  background: #fff;
+}
+
+.notes-setup-script-search input {
+  min-height: 44px;
+}
+
+.notes-setup-script-status {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.notes-setup-script-status--ok {
+  color: var(--green);
+}
+
+.notes-setup-script-status--warn {
+  color: #8a6512;
+}
+
+.notes-setup-script-status--muted {
+  color: var(--muted);
+}
+
+.notes-setup-script-status--error {
+  padding: 8px 10px;
+  color: var(--red);
+  background: #fbeff0;
+  border: 1px solid rgba(178, 31, 45, 0.35);
+  border-radius: 8px;
+}
+
+.notes-setup-more {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f7f8f4;
+}
+
+.notes-setup-more > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.notes-setup-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.notes-setup-more > summary::after {
+  content: "▾";
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.notes-setup-more[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.notes-setup-more > summary span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-setup-more-body {
+  display: grid;
+  gap: 12px;
+  padding: 0 14px 14px;
+}
+
+.notes-setup-more-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
 }

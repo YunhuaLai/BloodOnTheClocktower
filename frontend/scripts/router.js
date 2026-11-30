@@ -19,7 +19,7 @@ import {
   handleNotesImportFile,
 } from "./notes-actions.js";
 import { deleteSavedGames, openGameById, toggleGameFavorite } from "./notes/notes-game-actions.js";
-import { createDefaultSetupDraft, ensureNotesState, flushNotesState } from "./notes-state.js";
+import { createSetupDraftFromGames, ensureNotesState, flushNotesState } from "./notes-state.js";
 import { renderNotesPage } from "./notes/notes-shell.js";
 import { app, state } from "./state.js";
 
@@ -105,7 +105,7 @@ export async function renderRoute() {
     if (shouldCreate) {
       notes.ui.creatingGame = true;
       notes.ui.screen = "setup";
-      notes.ui.setupDraft = createDefaultSetupDraft();
+      notes.ui.setupDraft = createSetupDraftFromGames(notes.games);
       window.history.replaceState({}, "", "/notes");
     } else if (previousPath !== "/notes") {
       // Coming back from an encyclopedia page mid-game (the 百科 link in the stage bar) resumes that game;
@@ -247,6 +247,13 @@ document.addEventListener("input", (event) => {
 
   if (event.target.closest(".notes-setup, .notes-shell, .notes-home")) {
     handleNotesFieldChange(event.target);
+  }
+});
+
+// Enter in a lone text field would submit the create form and reload the page; creating is a button.
+document.addEventListener("submit", (event) => {
+  if (event.target.id === "notesSetupForm") {
+    event.preventDefault();
   }
 });
 

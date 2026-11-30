@@ -23,8 +23,10 @@
 .notes-seat-tab:focus-visible,
 .note-tag:focus-visible,
 .note-icon-button:focus-visible,
+.notes-setup-segment:focus-visible,
+.notes-setup-script-chip:focus-visible,
+.notes-setup-more > summary:focus-visible,
 .notes-tab:focus-visible,
-.notes-setup-title-input:focus-visible,
 .note-field input:focus-visible,
 .note-field select:focus-visible,
 .note-field textarea:focus-visible {

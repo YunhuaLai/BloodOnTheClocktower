@@ -43,7 +43,7 @@ test("free mode opens the catalog independently of stale script and custom pool 
   const game = createGameFromSetup(setup);
   assert.equal(game.scriptMode, "free");
   assert.equal(game.scriptId, "");
-  assert.equal(game.scriptName, "自由模式");
+  assert.equal(game.scriptName, "全部角色");
   assert.deepEqual(game.customRoleIds, []);
   assert.deepEqual(claims.getClaimRoleOptions(game).map((role) => role.id).sort(), ["demon", "town", "traveller"]);
   assert.deepEqual(claims.getRoomFabledRoleOptions(game).map((role) => role.id), ["fabled"]);

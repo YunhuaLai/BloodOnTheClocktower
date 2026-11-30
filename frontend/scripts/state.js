@@ -50,11 +50,18 @@ export const noteModeOptions = [
   { value: "storyteller", label: "说书人" },
 ];
 
+// Stored values (script / free / custom) are part of saved games and backups: never rename them.
 export const scriptModeOptions = [
-  { value: "script", label: "固定剧本" },
-  { value: "free", label: "自由模式（开放选人）" },
-  { value: "custom", label: "自定义角色池" },
+  { value: "script", label: "按剧本", description: "只能选这个剧本里的角色" },
+  { value: "free", label: "全部角色", description: "不限剧本，任何角色都能选" },
+  { value: "custom", label: "自选角色", description: "自己挑一批角色，适合自制剧本" },
 ];
+
+export const FREE_ROLE_SOURCE_NAME = "全部角色";
+export const CUSTOM_ROLE_SOURCE_NAME = "自选角色";
+// Default names older versions stored on free / custom games; loading maps them to the names above.
+export const LEGACY_FREE_ROLE_SOURCE_NAME = "自由模式";
+export const LEGACY_CUSTOM_ROLE_SOURCE_NAME = "自定义角色池";
 
 export const noteTabOptions = [
   { value: "overview", label: "总览" },

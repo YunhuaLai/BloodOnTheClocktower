@@ -1,10 +1,10 @@
-import { isBaseRole, isFabledRole, isTravellerRole, normalizeMatchText } from "./notes-claims.js";
+import { getGameScript, isBaseRole, isFabledRole, isTravellerRole, normalizeMatchText } from "./notes-claims.js";
 import { normalizeAutoExecutionApplied, normalizeDayRecords, syncAutoExecutionStatuses } from "./notes/notes-day-records.js";
 import { normalizeDeath } from "./notes/notes-death.js";
 import { createGameBackupEnvelope, createNotesBackupEnvelope, getImportableGames, NOTES_SCHEMA_VERSION } from "./notes/notes-backup.js";
 import { isTravellerPlayer } from "./notes/notes-core.js";
 import { cloneRoleInfoRecords, createEmptyPhasedRoleInfo, isPhasedRoleInfo } from "./notes/notes-role-info-records.js";
-import { noteAlignmentOptions, noteConditionOptions, noteModeOptions, noteStatusOptions, noteTagOptions, notesStorageKey, phaseTypeOptions, scriptModeOptions, state, timelineTypeOptions } from "./state.js";
+import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, LEGACY_CUSTOM_ROLE_SOURCE_NAME, noteAlignmentOptions, noteConditionOptions, noteModeOptions, noteStatusOptions, noteTagOptions, notesStorageKey, phaseTypeOptions, scriptModeOptions, state, timelineTypeOptions } from "./state.js";
 import { createId, getOptionLabel } from "./utils.js";
 
 const NOTES_SAVE_DELAY_MS = 250;
@@ -20,6 +20,8 @@ export function createDefaultSetupDraft() {
     scriptMode: "script",
     scriptId: "",
     scriptName: "",
+    scriptQuery: "",
+    setupError: "",
     customRoleIds: [],
     customRoleQuery: "",
     customRoleType: "all",
@@ -29,6 +31,81 @@ export function createDefaultSetupDraft() {
     playerCount: 10,
     selfSeat: 1,
     mode: "player",
+  };
+}
+
+// The draft a new game starts from: carries over the latest game's role source, script, player count
+// and perspective (never its seat or title), so back-to-back games need no re-entry.
+export function createSetupDraftFromGames(games) {
+  const draft = createDefaultSetupDraft();
+  const lastGame = Array.isArray(games) ? games[0] : null;
+  if (!lastGame || typeof lastGame !== "object") {
+    return draft;
+  }
+
+  draft.scriptMode = getValidScriptMode(lastGame.scriptMode);
+  if (draft.scriptMode === "script") {
+    const script = getGameScript(lastGame);
+    draft.scriptId = script?.id || "";
+    draft.scriptName = script?.name || "";
+  } else if (draft.scriptMode === "custom") {
+    // The default name stays out of the box (the placeholder shows it); a name the player typed carries over.
+    const name = String(lastGame.scriptName || "").trim();
+    draft.scriptName = name === CUSTOM_ROLE_SOURCE_NAME || name === LEGACY_CUSTOM_ROLE_SOURCE_NAME ? "" : name;
+    draft.customRoleIds = normalizeCustomRoleIds(lastGame.customRoleIds);
+  }
+  if (draft.scriptMode !== "script") {
+    draft.fabledRoleIds = normalizeFabledRoleIds(lastGame.fabledRoleIds);
+  }
+  draft.playerCount = clampNumber(Number(lastGame.playerCount) || 10, 5, 15);
+  draft.mode = noteModeOptions.some((option) => option.value === lastGame.mode)
+    ? lastGame.mode
+    : "player";
+  return draft;
+}
+
+function getScriptSearchFields(script) {
+  return [script.name, script.en, script.id, script.englishName];
+}
+
+// Resolves the 更多剧本 search text: an exact name/id match wins, otherwise the first partial match.
+// `alternatives` counts the other partial matches so the page can say the pick is ambiguous.
+export function resolveScriptQuery(query) {
+  const normalizedQuery = normalizeMatchText(query);
+  if (!normalizedQuery) {
+    return { script: null, exact: false, alternatives: 0 };
+  }
+
+  const exact = state.scripts.find((item) =>
+    getScriptSearchFields(item).some((value) => normalizeMatchText(value) === normalizedQuery),
+  );
+  if (exact) {
+    return { script: exact, exact: true, alternatives: 0 };
+  }
+
+  const matches = state.scripts.filter((item) =>
+    getScriptSearchFields(item).some((value) => normalizeMatchText(value).includes(normalizedQuery)),
+  );
+  return { script: matches[0] || null, exact: false, alternatives: Math.max(matches.length - 1, 0) };
+}
+
+// The create page only lets a script-mode game through once it names a real script.
+// Other create paths (import, tests) keep using createGameFromSetup's lenient matching.
+export function validateSetupDraft(draft) {
+  if (getValidScriptMode(draft?.scriptMode) !== "script") {
+    return { ok: true, script: null, error: "" };
+  }
+
+  const script = state.scripts.find((item) => item.id === String(draft?.scriptId || ""));
+  if (script) {
+    return { ok: true, script, error: "" };
+  }
+
+  const query = String(draft?.scriptQuery || draft?.scriptName || "").trim();
+  return {
+    ok: false,
+    script: null,
+    error: query ? `找不到剧本“${query}”，请从列表中选择。` : "请先选择剧本。",
   };
 }
 
@@ -241,6 +318,12 @@ function normalizeTravellerRoleIds(roleIds) {
   return normalizeRoleIds(roleIds, isTravellerRole);
 }
 
+// A custom game keeps the name its player typed; only the old built-in default is renamed.
+function getCustomRoleSourceName(value) {
+  const name = String(value || "").trim();
+  return !name || name === LEGACY_CUSTOM_ROLE_SOURCE_NAME ? CUSTOM_ROLE_SOURCE_NAME : name;
+}
+
 export function createGameFromSetup(setup, nextIndex = 1) {
   const scriptMode = getValidScriptMode(setup.scriptMode);
   const customRoleIds =
@@ -258,7 +341,7 @@ export function createGameFromSetup(setup, nextIndex = 1) {
       : clampNumber(Number(setup.selfSeat) || 1, 1, playerCount);
   const title = String(setup.title || "").trim() || `第 ${nextIndex} 局`;
   const scriptName = String(setup.scriptName || "").trim();
-  const customScriptName = scriptName || "自定义角色池";
+  const customScriptName = scriptName || CUSTOM_ROLE_SOURCE_NAME;
 
   const now = new Date().toISOString();
 
@@ -267,7 +350,7 @@ export function createGameFromSetup(setup, nextIndex = 1) {
     title,
     scriptMode,
     scriptId: scriptMode === "script" ? script?.id || "" : "",
-    scriptName: scriptMode === "free" ? "自由模式" : scriptMode === "custom" ? customScriptName : script?.name || scriptName,
+    scriptName: scriptMode === "free" ? FREE_ROLE_SOURCE_NAME : scriptMode === "custom" ? customScriptName : script?.name || scriptName,
     customRoleIds,
     fabledRoleIds,
     travellerRoleIds,
@@ -499,9 +582,9 @@ function normalizeGame(game, index) {
     scriptId: scriptMode !== "script" ? "" : game?.scriptId || "",
     scriptName:
       scriptMode === "free"
-        ? "自由模式"
+        ? FREE_ROLE_SOURCE_NAME
         : scriptMode === "custom"
-        ? game?.scriptName || "自定义角色池"
+        ? getCustomRoleSourceName(game?.scriptName)
         : game?.scriptName || "",
     customRoleIds,
     fabledRoleIds,

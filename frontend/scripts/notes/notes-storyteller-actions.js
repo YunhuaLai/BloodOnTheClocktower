@@ -1,6 +1,6 @@
 import { getClaimRoleOptions, getGameScript, isCustomRoleGame, isFreeRoleGame, isFabledRole, isTravellerRole } from "../notes-claims.js";
 import { clearPlayerDraft, createDefaultStorytellerState, createEmptyRoleInfo, getActiveGame, saveNotesState } from "../notes-state.js";
-import { roleTypeOrder, state, typeLabels } from "../state.js";
+import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, roleTypeOrder, state, typeLabels } from "../state.js";
 import { createId } from "../utils.js";
 import { formatPhaseLabel, getResidentPlayers, getStandardSetup, isTravellerPlayer } from "./notes-core.js";
 import { normalizeRoleName } from "./notes-role-info.js";
@@ -167,7 +167,7 @@ export function assignRandomStorytellerRoles() {
   );
 
   if (missingType) {
-    const sourceName = isCustom ? game.scriptName || "自定义角色池" : `《${script.name}》`;
+    const sourceName = isCustom ? game.scriptName || (isFreeRoleGame(game) ? FREE_ROLE_SOURCE_NAME : CUSTOM_ROLE_SOURCE_NAME) : `《${script.name}》`;
     window.alert(`${sourceName}的${typeLabels[missingType]}数量不足，无法按 ${game.playerCount} 人配置随机。`);
     return;
   }
