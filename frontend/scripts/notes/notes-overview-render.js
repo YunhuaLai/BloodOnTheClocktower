@@ -1,5 +1,5 @@
 import { getGameScript, isCustomRoleGame, isFreeRoleGame } from "../notes-claims.js";
-import { cloneSuspectedRoles, getDraftOrPlayer } from "../notes-state.js";
+import { getDraftOrPlayer } from "../notes-state.js";
 import { state } from "../state.js";
 import { escapeHtml } from "../utils.js";
 import { getOverviewSecondaryText, isTravellerPlayer } from "./notes-core.js";
@@ -8,18 +8,6 @@ import { renderOverviewRoleInfoInputs } from "./notes-role-info-overview.js";
 import { getRoleInfoSummary, getRoleInfoSummaryData } from "./notes-role-info.js";
 import { renderAcquiredAbilities } from "./notes-acquired-render.js";
 import { getAcquiredAbilitySummary } from "./notes-acquired-abilities.js";
-import { renderBeyondWorldlineAnalysis } from "./notes-worldline-analysis.js";
-
-function renderOverviewActions() {
-  return `
-    <div class="notes-overview-actions">
-      <button type="button" class="primary-link notes-overview-save" data-notes-action="save-game">保存</button>
-      <button type="button" class="secondary-link" data-notes-action="go-home">返回列表</button>
-      <button type="button" class="secondary-link" data-notes-action="export-game">导出</button>
-      <button type="button" class="notes-overview-delete" data-notes-action="delete-game">删除这局</button>
-    </div>
-  `;
-}
 
 function renderOverviewJudgementControls(player) {
   return `
@@ -48,73 +36,6 @@ function renderOverviewInlineEditor(player, game) {
           placeholder="首夜报 3/8，今天别先出票"
         />
       </label>
-    </section>
-  `;
-}
-
-function renderOverviewSuspectedRoles(game) {
-  const records = cloneSuspectedRoles(game.suspectedRoles);
-
-  return `
-    <section class="notes-roleinfo-section notes-suspected-roles">
-      <div class="notes-roleinfo-section-header">
-        <strong>疑似存在角色</strong>
-        <small>${records.length ? `${records.length} 条` : "可添加"}</small>
-      </div>
-      ${
-        records.length
-          ? `
-            <div class="notes-suspected-role-list">
-              ${records
-                .map(
-                  (record, index) => `
-                    <div class="notes-suspected-role-row">
-                      <span class="notes-roleinfo-index">${index + 1}</span>
-                      <div class="notes-roleinfo-fields notes-suspected-role-fields">
-                        <label class="notes-roleinfo-field">
-                          <span>角色</span>
-                          <input
-                            value="${escapeHtml(record.role)}"
-                            placeholder="投毒者、洗脑师、鹰身女妖"
-                            list="roleNameList"
-                            autocomplete="off"
-                            autocapitalize="off"
-                            spellcheck="false"
-                            data-suspected-role-row="${index}"
-                            data-suspected-role-field="role"
-                          />
-                        </label>
-                        <label class="notes-roleinfo-field">
-                          <span>线索</span>
-                          <input
-                            value="${escapeHtml(record.note)}"
-                            placeholder="谁爆的，或为什么认为在场"
-                            data-suspected-role-row="${index}"
-                            data-suspected-role-field="note"
-                          />
-                        </label>
-                      </div>
-                    </div>
-                  `,
-                )
-                .join("")}
-            </div>
-          `
-          : `<div class="notes-roleinfo-empty">暂无疑似角色。</div>`
-      }
-      <div class="notes-roleinfo-actions">
-        <button
-          type="button"
-          class="note-icon-button"
-          data-notes-action="add-suspected-role"
-        >+ 一条</button>
-        <button
-          type="button"
-          class="note-icon-button"
-          data-notes-action="remove-suspected-role"
-          ${records.length ? "" : "disabled"}
-        >- 末条</button>
-      </div>
     </section>
   `;
 }
@@ -241,9 +162,6 @@ export function renderOverviewTab(game) {
       <div class="notes-overview-list">
         ${renderOverviewRows(game)}
       </div>
-      ${renderBeyondWorldlineAnalysis(game)}
-      ${renderOverviewSuspectedRoles(game)}
-      ${renderOverviewActions()}
     </section>
   `;
 }
