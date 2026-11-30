@@ -212,7 +212,7 @@ function renderAnalysisGuide() {
   return `
     <section class="notes-analysis-signals notes-analysis-guide">
       <h4>局势推理</h4>
-      <p>在总览或玩家页记录身份和技能信息后，这里会列出可能的局势。</p>
+      <p>在玩家页记录身份和技能信息后，这里会列出可能的局势。</p>
     </section>
   `;
 }

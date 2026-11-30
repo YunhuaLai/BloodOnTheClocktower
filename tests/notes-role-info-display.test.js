@@ -192,8 +192,10 @@ test("the saved update line keeps every record and its own separators", async (t
     claim: "共情者",
     roleInfo: { version: 3, roleId: "r005", records: [1, 2, 3, 4, 5].map((n) => nightRecord(n, [], [{ count: String(n % 3) }])) },
   });
-  modules.playerActions.ensurePlayerDraftForId(player.id);
-  modules.playerActions.savePlayerDraft(player.id);
+  modules.playerActions.beginPlayerEdit(player.id);
+  modules.playerActions.updatePlayerField(player.id, "extraInfo", "首夜报 3/8");
+  modules.playerActions.persistPlayerDraft(player.id);
+  assert.equal(modules.playerActions.finishPlayerEdit(), true);
   const text = game.timeline[0].text;
   assert.match(text, /；信息 N1 1，N2 2，N3 0，N4 1，N5 2；/);
   assert.doesNotMatch(text, /共 5 条/);

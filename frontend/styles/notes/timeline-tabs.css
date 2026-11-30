@@ -356,7 +356,9 @@
   left: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* 玩家 / 时间线 / 推理 (说书人 / 时间线 for storyteller games) share the full width equally. */
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: 8px;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
   background: rgba(244, 245, 241, 0.96);
@@ -379,13 +381,6 @@
   color: #fff;
   background: var(--ink);
   border-color: var(--ink);
-}
-
-.notes-tabbar--storyteller {
-  /* Storyteller mode has fewer tabs: share the full width instead of leaving empty columns. */
-  grid-template-columns: none;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
 }
 
 /* 推理 tab: automatic analysis and suspected roles on top, the hand-written memo fields last. */

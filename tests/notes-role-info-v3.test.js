@@ -88,7 +88,6 @@ async function loadFrontend(t) {
     playerActions: await load("notes/notes-player-actions.js"),
     abilityRecords: await load("notes/notes-ability-records.js"),
     panel: await load("notes/notes-role-info-panel.js"),
-    overview: await load("notes/notes-role-info-overview.js"),
     fields: await load("notes/notes-role-info-fields.js"),
     oncePhase: await load("notes/notes-role-info-once-phase.js"),
     overviewRender: await load("notes/notes-overview-render.js"),
@@ -236,7 +235,7 @@ test("form rows follow phases, deaths and timing instead of row numbers", async 
   const panel = modules.panel.renderRoleInfoInputs(player, game);
   assert.match(panel, /第 2 夜/);
   assert.match(panel, /data-roleinfo-phase-type="night" data-roleinfo-phase-number="2"/);
-  assert.match(modules.overview.renderOverviewRoleInfoInputs(player, game), /第 1 夜/);
+  assert.match(panel, /第 1 夜/);
 });
 
 test("edits land on their own phase, saves keep v3 and timeline items are not duplicated", async (t) => {
@@ -245,29 +244,38 @@ test("edits land on their own phase, saves keep v3 and timeline items are not du
   const game = createGame(modules, "night", 1);
   const player = game.players[2];
   player.claim = "占卜师";
+  // An edit session of the player sheet: changes are saved as made, closing it tidies and logs once.
+  const save = () => {
+    playerActions.persistPlayerDraft(player.id);
+    playerActions.finishPlayerEdit();
+  };
 
   const edit = (section, field, value, phase) => playerActions.updatePlayerDraftRoleInfo(player.id, section, 0, field, value, phase);
+  playerActions.beginPlayerEdit(player.id);
   assert.equal(edit("target", "seat1", "1", { phaseType: "night", phaseNumber: 1 }), true);
   assert.equal(edit("target", "seat2", "2", { phaseType: "night", phaseNumber: 1 }), true);
   assert.equal(edit("result", "has_demon", "no", { phaseType: "night", phaseNumber: 2 }), false, "future phase rejected");
-  playerActions.savePlayerDraft(player.id);
+  save();
   assert.equal(player.roleInfo.version, 3);
   assert.deepEqual(phasesOf(player.roleInfo), ["night1"]);
 
   // Advance to night 3 and record night 3 plus a late night 2 entry.
   game.phaseType = "night";
   game.phaseNumber = 3;
+  playerActions.beginPlayerEdit(player.id);
   edit("target", "seat1", "3", { phaseType: "night", phaseNumber: 3 });
   playerActions.cyclePlayerDraftRoleInfoField(player.id, "result", 0, "has_demon", { phaseType: "night", phaseNumber: 3 });
   edit("target", "seat1", "5", { phaseType: "night", phaseNumber: 2 });
-  playerActions.savePlayerDraft(player.id);
+  save();
   assert.deepEqual(phasesOf(player.roleInfo), ["night1", "night2", "night3"]);
   assert.equal(player.roleInfo.records[2].resultEntries[0].has_demon, "yes");
 
   // Save again on day 3: nothing should be copied into later days.
   game.phaseType = "day";
+  playerActions.beginPlayerEdit(player.id);
   playerActions.updatePlayerField(player.id, "name", "小明");
-  playerActions.savePlayerDraft(player.id);
+  save();
+  assert.equal(game.timeline.filter((entry) => entry.text.includes("更新")).length, 3, "one update line per session");
   const itemsByDay = Object.fromEntries(game.dayRecords.map((day) => [
     day.dayNumber,
     day.abilityRecords.filter((item) => item.playerId === player.id).map((item) => `${item.phaseType}:${item.text}`),
@@ -298,7 +306,7 @@ test("edits land on their own phase, saves keep v3 and timeline items are not du
   const oldPlayer = oldGame.players[2];
   assert.equal(oldPlayer.roleInfo.version, 2, "stored format is kept until the player is edited");
   assert.deepEqual(phasesOf(modules.roleInfo.ensureRoleInfoMatchesClaim(oldPlayer, oldGame)), ["night1"]);
-  state.notes.ui.activeTab = "overview";
+  state.notes.ui.activeTab = "players";
   playerActions.updatePlayerField(oldPlayer.id, "name", "旧数据");
   playerActions.persistPlayerDraft(oldPlayer.id);
   assert.equal(oldPlayer.roleInfo.version, 3);
@@ -583,16 +591,16 @@ test("player mode offers the executed player's claim to abilities that learn the
   const undertaker = game.players[0];
   undertaker.claim = "送葬者";
 
-  const html = modules.overview.renderOverviewRoleInfoInputs(undertaker, game);
+  const html = modules.panel.renderRoleInfoInputs(undertaker, game);
   assert.match(html, /data-notes-action="set-roleinfo-field"[^>]*data-roleinfo-field="role"[^>]*data-roleinfo-phase-number="2"[^>]*value="共情者"/);
   assert.match(html, /第1天 3号 · 自称共情者/);
   assert.match(html, /第2天未记录处决/, "the current night says nothing was recorded");
   game.phaseNumber = 4;
-  assert.doesNotMatch(modules.overview.renderOverviewRoleInfoInputs(undertaker, game), /第2天未记录处决/, "older nights stay quiet");
+  assert.doesNotMatch(modules.panel.renderRoleInfoInputs(undertaker, game), /第2天未记录处决/, "older nights stay quiet");
   game.phaseNumber = 3;
 
   game.mode = "storyteller";
-  assert.doesNotMatch(modules.overview.renderOverviewRoleInfoInputs(undertaker, game), /notes-execution-hint/, "storyteller mode uses its own suggestions");
+  assert.doesNotMatch(modules.panel.renderRoleInfoInputs(undertaker, game), /notes-execution-hint/, "storyteller mode uses its own suggestions");
 });
 
 test("notes saved under renamed field keys stay readable, and non-recordable roles keep their records", async (t) => {
@@ -651,4 +659,31 @@ test("re-rendering keeps open night-order items and acquired records open", asyn
   modules.state.notes.ui.activeTab = "storyteller";
   const html = modules.storyRender.renderStorytellerTab ? modules.storyRender.renderStorytellerTab(game) : "";
   if (html) assert.match(html, /data-details-key="story-night:/);
+});
+
+test("player-mode claim typing keeps recorded role info until the claim names another role", async (t) => {
+  const modules = await loadFrontend(t);
+  const { playerActions } = modules;
+  const game = createGame(modules, "night", 1);
+  const player = game.players[2];
+  player.claim = "占卜师";
+  const typeClaim = (value) => {
+    playerActions.updatePlayerField(player.id, "claim", value);
+    playerActions.persistPlayerDraft(player.id);
+  };
+  playerActions.updatePlayerDraftRoleInfo(player.id, "target", 0, "seat1", "1", { phaseType: "night", phaseNumber: 1 });
+  playerActions.persistPlayerDraft(player.id);
+  const recorded = JSON.stringify(player.roleInfo);
+
+  // Each keystroke is saved: clearing, half-typed text and pinyin must not wipe the records.
+  for (const value of ["", "zhan", "占", "占卜师"]) {
+    typeClaim(value);
+    assert.equal(JSON.stringify(player.roleInfo), recorded, `kept while the claim is "${value}"`);
+  }
+  assert.equal(modules.notes.getPlayerDraft(player.id), null, "no draft outlives a save");
+
+  // A claim that names a different role starts that role afresh.
+  typeClaim("共情者");
+  assert.notEqual(player.roleInfo.roleId, JSON.parse(recorded).roleId);
+  assert.deepEqual(player.roleInfo.records, []);
 });

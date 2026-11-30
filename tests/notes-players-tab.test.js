@@ -1,0 +1,380 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+// 总览 and 玩家 merged into one 玩家 tab: list (default) / roundtable views, one player sheet, edits saved as made.
+
+async function loadFrontend(t, storage = new Map()) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-players-tab-"));
+  const previousDocument = global.document;
+  const previousWindow = global.window;
+  global.window = {
+    clearTimeout,
+    setTimeout,
+    confirm: () => true,
+    localStorage: {
+      getItem: (key) => (storage.has(key) ? storage.get(key) : null),
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: (key) => storage.delete(key),
+    },
+  };
+  const appStub = { innerHTML: "" };
+  global.document = {
+    title: "",
+    querySelector: (selector) => (selector === "#app" ? appStub : null),
+    getElementById: () => null,
+  };
+  fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
+  fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
+  const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
+  const stateModule = await load("state.js");
+  const modules = {
+    app: appStub,
+    storage,
+    stateModule,
+    state: stateModule.state,
+    notes: await load("notes-state.js"),
+    shell: await load("notes/notes-shell.js"),
+    actions: await load("notes-actions.js"),
+  };
+  t.after(() => {
+    modules.notes.flushNotesState();
+    global.document = previousDocument;
+    global.window = previousWindow;
+    const resolved = path.resolve(directory);
+    assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
+    fs.rmSync(resolved, { recursive: true, force: true });
+  });
+  modules.state.roles = [];
+  modules.notes.ensureNotesState();
+  return modules;
+}
+
+function openGame(modules, tab = "players", setup = {}) {
+  const { notes, state } = modules;
+  const game = notes.createGameFromSetup({ scriptMode: "free", playerCount: 7, ...setup });
+  state.notes.games = [game];
+  state.notes.activeGameId = game.id;
+  state.notes.ui.screen = "game";
+  state.notes.ui.activeTab = tab;
+  return game;
+}
+
+function button(action, dataset = {}) {
+  return { dataset: { notesAction: action, ...dataset }, closest: () => null };
+}
+
+function playerInput(playerId, field, value) {
+  const input = {
+    value,
+    type: "text",
+    dataset: { playerId, field },
+    closest: (selector) => (selector === "[data-player-id][data-field]" ? input : null),
+  };
+  return input;
+}
+
+function savedGame(modules) {
+  modules.notes.flushNotesState();
+  const saved = JSON.parse(modules.storage.get(modules.stateModule.notesStorageKey));
+  return saved.games.find((item) => item.id === modules.state.notes.activeGameId);
+}
+
+function tabValues(html) {
+  return [...html.matchAll(/data-notes-action="switch-tab"\s+data-tab="([^"]+)"/g)].map((match) => match[1]);
+}
+
+function updateEntries(game) {
+  return game.timeline.filter((entry) => entry.text.includes(" 更新："));
+}
+
+test("player games have three tabs: 玩家 / 时间线 / 推理", async (t) => {
+  const modules = await loadFrontend(t);
+  assert.deepEqual(modules.stateModule.noteTabOptions.map((tab) => tab.value), ["players", "timeline", "deduction"]);
+  openGame(modules);
+  modules.shell.renderNotesPage();
+  assert.deepEqual(tabValues(modules.app.innerHTML), ["players", "timeline", "deduction"]);
+  assert.ok(!modules.app.innerHTML.includes("notes-tabbar--"), "one grid rule shares the width for any tab count");
+});
+
+test("an old activeTab of overview lands on the 玩家 tab in the list view", async (t) => {
+  const modules = await loadFrontend(t);
+  openGame(modules, "overview");
+  modules.shell.renderNotesPage();
+  const html = modules.app.innerHTML;
+  assert.equal(modules.state.notes.ui.activeTab, "players");
+  assert.ok(html.includes("notes-overview-list"), "list rows render");
+  assert.ok(!html.includes("player-roundtable-board"));
+  assert.match(html, /class="notes-tab active"[^>]*data-tab="players"/);
+  assert.match(html, /notes-player-view-option active"[^>]*data-view="list"/);
+
+  // A tab switch without a target, or one still saying overview, goes to the same place.
+  modules.actions.handleNotesAction(button("switch-tab", { tab: "overview" }));
+  assert.equal(modules.state.notes.ui.activeTab, "players");
+  modules.actions.handleNotesAction(button("switch-tab"));
+  assert.equal(modules.state.notes.ui.activeTab, "players");
+});
+
+test("the view preference defaults to list, is saved apart from game data and survives a reload", async (t) => {
+  const storage = new Map();
+  const first = await loadFrontend(t, storage);
+  assert.equal(first.state.notes.ui.playerView, "list");
+  openGame(first);
+  first.actions.handleNotesAction(button("set-player-view", { view: "table" }));
+  assert.equal(first.state.notes.ui.playerView, "table");
+  assert.ok(first.app.innerHTML.includes("player-roundtable-board"));
+  assert.ok(!first.app.innerHTML.includes("notes-overview-list"));
+  assert.deepEqual(JSON.parse(storage.get(first.stateModule.notesUiPrefsStorageKey)), { playerView: "table" });
+  first.notes.saveNotesState({ immediate: true });
+  const savedData = JSON.parse(storage.get(first.stateModule.notesStorageKey));
+  assert.equal(savedData.ui, undefined, "the game data format is unchanged");
+  assert.deepEqual(Object.keys(savedData).sort(), ["activeGameId", "games", "schemaVersion"]);
+
+  const second = await loadFrontend(t, storage);
+  assert.equal(second.state.notes.ui.playerView, "table");
+  assert.equal(second.state.notes.ui.activeTab, "players");
+
+  storage.set(first.stateModule.notesUiPrefsStorageKey, '{"playerView":"grid"}');
+  const third = await loadFrontend(t, storage);
+  assert.equal(third.state.notes.ui.playerView, "list", "unknown values fall back to list");
+
+  storage.set(first.stateModule.notesUiPrefsStorageKey, "not json");
+  const fourth = await loadFrontend(t, storage);
+  assert.equal(fourth.state.notes.ui.playerView, "list");
+});
+
+test("list view edits are saved straight away without touching the timeline", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  const player = game.players[1];
+  modules.shell.renderNotesPage();
+
+  modules.actions.handleNotesAction(button("cycle-player-field", { playerId: player.id, field: "status" }));
+  modules.actions.handleNotesAction(button("cycle-player-field", { playerId: player.id, field: "alignment" }));
+  modules.actions.handleNotesAction(button("cycle-player-field", { playerId: player.id, field: "condition" }));
+  modules.actions.handleNotesFieldChange(playerInput(player.id, "claim", "洗衣妇"));
+
+  assert.equal(player.status, "night-dead");
+  assert.equal(player.alignment, "good");
+  assert.equal(player.condition, "sober");
+  assert.equal(player.claim, "洗衣妇");
+  const stored = savedGame(modules).players[1];
+  assert.equal(stored.status, "night-dead");
+  assert.equal(stored.alignment, "good");
+  assert.equal(stored.claim, "洗衣妇");
+  assert.equal(updateEntries(game).length, 0, "row edits never wrote the timeline");
+});
+
+test("both views open the same sheet, with no 保存 / 取消, and its edits are saved straight away", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  const [listPlayer, tablePlayer] = [game.players[2], game.players[4]];
+
+  modules.shell.renderNotesPage();
+  const listButton = modules.app.innerHTML.match(
+    new RegExp(`<button[^>]*data-notes-action="open-player"[^>]*data-player-id="${listPlayer.id}"`),
+  );
+  assert.ok(listButton, "list rows open the sheet");
+  modules.actions.handleNotesAction(button("open-player", { playerId: listPlayer.id }));
+  let html = modules.app.innerHTML;
+  assert.ok(html.includes("notes-overview-list"), "the list stays behind the sheet");
+  assert.match(html, new RegExp(`data-scroll-key="player-sheet:${listPlayer.id}"`));
+  for (const action of ["save-player", "discard-player"]) {
+    assert.ok(!html.includes(`data-notes-action="${action}"`), `no ${action} button`);
+  }
+  assert.ok(!html.includes("notes-savebar"));
+  assert.match(html, /data-notes-action="close-player-sheet"[^>]*>完成</);
+  // Union of the old 总览 inline editor and the 玩家 sheet (获得能力 shows for roles that can gain one).
+  const sheet = html.slice(html.indexOf('class="notes-player-sheet"'));
+  for (const field of ["name", "claim", "extraInfo", "status", "alignment", "condition"]) {
+    assert.ok(sheet.includes(`data-field="${field}"`), `sheet has ${field}`);
+  }
+  for (const text of ["技能记录", "快速标签", "身份候选", 'data-notes-action="toggle-tag"']) {
+    assert.ok(sheet.includes(text), `sheet has ${text}`);
+  }
+
+  modules.actions.handleNotesFieldChange(playerInput(listPlayer.id, "extraInfo", "首夜报 3/8"));
+  modules.actions.handleNotesAction(button("toggle-tag", { playerId: listPlayer.id, tag: modules.stateModule.noteTagOptions[0].value }));
+  assert.equal(listPlayer.extraInfo, "首夜报 3/8");
+  assert.deepEqual(listPlayer.tags, [modules.stateModule.noteTagOptions[0].value]);
+  assert.equal(savedGame(modules).players[2].extraInfo, "首夜报 3/8", "saved before the sheet is closed");
+  modules.actions.handleNotesAction(button("close-player-sheet", { playerId: listPlayer.id }));
+  assert.equal(modules.state.notes.ui.playerSheetOpen, false);
+
+  // Roundtable view: same sheet markup.
+  modules.actions.handleNotesAction(button("set-player-view", { view: "table" }));
+  assert.match(
+    modules.app.innerHTML,
+    new RegExp(`player-roundtable-seat[^"]*"[^>]*data-notes-action="open-player"\\s+data-player-id="${tablePlayer.id}"`),
+  );
+  modules.actions.handleNotesAction(button("open-player", { playerId: tablePlayer.id }));
+  html = modules.app.innerHTML;
+  assert.ok(html.includes("player-roundtable-board"));
+  assert.match(html, new RegExp(`data-scroll-key="player-sheet:${tablePlayer.id}"`));
+  assert.ok(!html.includes('data-notes-action="save-player"'));
+  modules.actions.handleNotesAction(button("cycle-player-field", { playerId: tablePlayer.id, field: "alignment" }));
+  modules.actions.handleNotesFieldChange(playerInput(tablePlayer.id, "claim", "厨师"));
+  assert.equal(savedGame(modules).players[4].alignment, "good");
+  assert.equal(savedGame(modules).players[4].claim, "厨师");
+});
+
+test("roundtable seats show the claim, judgement and death instead of only 未声明", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  Object.assign(game.players[0], { claim: "洗衣妇", alignment: "evil", status: "executed" });
+  Object.assign(game.players[1], { claim: "", alignment: "good" });
+  modules.state.notes.ui.playerView = "table";
+  modules.shell.renderNotesPage();
+  const seats = modules.app.innerHTML.split("player-roundtable-seat story-grimoire-seat--").slice(1);
+  assert.equal(seats.length, 7);
+  assert.match(seats[0], /player-roundtable-seat--judgement-evil is-dead/);
+  assert.match(seats[0], /<strong class="">洗衣妇<\/strong>/);
+  assert.match(seats[0], /<span class="player-seat-flags"><b>坏<\/b><b>[^<]+<\/b><\/span>/);
+  assert.match(seats[0], /aria-label="[^"]*自称洗衣妇[^"]*判断坏/);
+  assert.match(seats[1], /player-roundtable-seat--judgement-good has-flags"/);
+  assert.match(seats[1], /<b>好<\/b>/);
+  assert.ok(!modules.app.innerHTML.includes("未声明</strong>"));
+  assert.ok(!seats[2].includes("player-seat-flags"), "nothing to flag on an untouched seat");
+});
+
+test("repeated edits in one sheet session write one timeline entry; untouched sessions write none", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  const player = game.players[3];
+  const open = () => modules.actions.handleNotesAction(button("open-player", { playerId: player.id }));
+  const close = () => modules.actions.handleNotesAction(button("close-player-sheet", { playerId: player.id }));
+
+  // Typing fires one input event per keystroke; each is saved, none goes to the timeline.
+  open();
+  for (const value of ["首", "首夜", "首夜报", "首夜报 3/8"]) {
+    modules.actions.handleNotesFieldChange(playerInput(player.id, "extraInfo", value));
+  }
+  modules.actions.handleNotesFieldChange(playerInput(player.id, "extraInfo", "首夜报 3/8"), true);
+  modules.actions.handleNotesAction(button("cycle-player-field", { playerId: player.id, field: "alignment" }));
+  modules.actions.handleNotesAction(button("cycle-player-field", { playerId: player.id, field: "alignment" }));
+  assert.equal(updateEntries(game).length, 0);
+  close();
+  assert.equal(updateEntries(game).length, 1);
+  assert.match(updateEntries(game)[0].text, /首夜报 3\/8/);
+  assert.match(updateEntries(game)[0].text, /判断 坏/);
+  assert.equal(modules.notes.getPlayerDraft(player.id), null);
+
+  // Opening and closing again without changes, or changing and changing back, adds nothing.
+  open();
+  close();
+  open();
+  modules.actions.handleNotesFieldChange(playerInput(player.id, "extraInfo", "改一下"));
+  modules.actions.handleNotesFieldChange(playerInput(player.id, "extraInfo", "首夜报 3/8"));
+  close();
+  assert.equal(updateEntries(game).length, 1);
+
+  // Leaving the tab with the sheet open ends the session the same way (one entry, sheet closed).
+  open();
+  modules.actions.handleNotesFieldChange(playerInput(player.id, "name", "小明"));
+  modules.actions.handleNotesAction(button("switch-tab", { tab: "timeline" }));
+  assert.equal(updateEntries(game).length, 2);
+  assert.equal(modules.state.notes.ui.playerSheetOpen, false);
+  modules.actions.handleNotesAction(button("switch-tab", { tab: "players" }));
+  assert.equal(updateEntries(game).length, 2);
+  assert.equal(savedGame(modules).timeline.filter((entry) => entry.text.includes(" 更新：")).length, 2);
+});
+
+test("storyteller games keep their two tabs and inline saving without timeline entries", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, "storyteller", { mode: "storyteller" });
+  modules.shell.renderNotesPage();
+  let html = modules.app.innerHTML;
+  assert.deepEqual(tabValues(html), ["storyteller", "timeline"]);
+  assert.ok(!html.includes("notes-player-view-switch"));
+  assert.ok(!html.includes('data-notes-action="toggle-script-sheet"'));
+
+  // An old "overview" / "players" tab value still shows the 说书人 tab for a storyteller game.
+  for (const tab of ["overview", "players"]) {
+    modules.state.notes.ui.activeTab = tab;
+    modules.shell.renderNotesPage();
+    assert.equal(modules.state.notes.ui.activeTab, "storyteller");
+  }
+
+  const player = game.players[0];
+  const before = game.timeline.length;
+  modules.actions.handleNotesFieldChange(playerInput(player.id, "trueRole", "洗衣妇"));
+  modules.actions.handleNotesAction(button("cycle-player-field", { playerId: player.id, field: "status" }));
+  assert.equal(player.trueRole, "洗衣妇");
+  assert.equal(player.status, "night-dead");
+  assert.equal(savedGame(modules).players[0].trueRole, "洗衣妇");
+  assert.equal(game.timeline.length, before);
+  html = modules.app.innerHTML;
+  assert.ok(!html.includes("notes-player-sheet"));
+});
+
+test("an imported old backup opens on the 玩家 tab list view", async (t) => {
+  const modules = await loadFrontend(t);
+  const legacy = {
+    title: "旧局",
+    playerCount: 5,
+    scriptName: "",
+    players: [1, 2, 3, 4, 5].map((seat) => ({
+      seat,
+      name: seat === 1 ? "阿明" : "",
+      claim: seat === 2 ? "洗衣妇" : "",
+      alignment: seat === 2 ? "good" : "unknown",
+      status: "alive",
+      notes: "",
+    })),
+    timeline: [{ type: "info", phase: "第 1 天", text: "旧记录" }],
+  };
+  modules.state.notes.ui.activeTab = "overview";
+  modules.notes.importNotesBackup(legacy);
+  assert.equal(modules.state.notes.ui.activeTab, "players");
+  const game = modules.notes.getActiveGame();
+  modules.actions.handleNotesAction(button("open-game", { gameId: game.id }));
+  assert.equal(modules.state.notes.ui.screen, "game");
+  const html = modules.app.innerHTML;
+  assert.ok(html.includes("notes-overview-list"));
+  assert.match(html, /value="洗衣妇"/);
+  assert.equal(game.timeline[0].text, "旧记录");
+
+  modules.actions.handleNotesFieldChange(playerInput(game.players[0].id, "claim", "厨师"));
+  assert.equal(savedGame(modules).players[0].claim, "厨师");
+});
+
+test("opening another game ends an open sheet session instead of carrying it over", async (t) => {
+  const modules = await loadFrontend(t);
+  const gameA = openGame(modules);
+  const gameB = modules.notes.createGameFromSetup({ scriptMode: "free", playerCount: 5 });
+  modules.state.notes.games.push(gameB);
+  const player = gameA.players[1];
+  modules.actions.handleNotesAction(button("open-player", { playerId: player.id }));
+  modules.actions.handleNotesFieldChange(playerInput(player.id, "extraInfo", "首夜报 3/8"));
+
+  // e.g. a /notes?game= link reached with the browser back gesture while the sheet was open.
+  modules.actions.handleNotesAction(button("open-game", { gameId: gameB.id }));
+  assert.equal(modules.state.notes.activeGameId, gameB.id);
+  assert.equal(updateEntries(gameA).length, 1, "the session in the previous game was logged");
+  assert.equal(modules.state.notes.ui.playerSheetOpen, false);
+  assert.equal(modules.state.notes.ui.playerEditSession, null);
+  assert.ok(!modules.app.innerHTML.includes("notes-player-sheet"));
+
+  // A stale open flag without a session never shows the sheet.
+  modules.state.notes.ui.playerSheetOpen = true;
+  modules.shell.renderNotesPage();
+  assert.ok(!modules.app.innerHTML.includes("notes-player-sheet"));
+});
+
+test("row edits leave no draft behind, so later changes from elsewhere are not overwritten", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  const player = game.players[2];
+  modules.actions.handleNotesAction(button("cycle-player-field", { playerId: player.id, field: "alignment" }));
+  assert.equal(modules.notes.getPlayerDraft(player.id), null);
+
+  // Something outside the 玩家 tab (e.g. an execution recorded on 时间线) changes the player directly.
+  player.status = "executed";
+  modules.actions.handleNotesFieldChange(playerInput(player.id, "claim", "厨师"));
+  assert.equal(player.status, "executed");
+  assert.equal(player.alignment, "good");
+  assert.equal(savedGame(modules).players[2].status, "executed");
+});

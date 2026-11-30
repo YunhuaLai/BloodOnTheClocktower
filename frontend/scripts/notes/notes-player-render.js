@@ -1,6 +1,6 @@
 import { getClaimPickerHint, getGameScript, isCustomRoleGame, isFreeRoleGame } from "../notes-claims.js";
-import { getDraftOrPlayer, getPlayerDraft } from "../notes-state.js";
-import { noteAlignmentOptions, noteConditionOptions, noteStatusOptions, noteTagOptions, state, typeLabels } from "../state.js";
+import { getDraftOrPlayer } from "../notes-state.js";
+import { noteAlignmentOptions, noteConditionOptions, noteStatusOptions, noteTagOptions, typeLabels } from "../state.js";
 import { escapeHtml, getOptionLabel, renderSelectOptions } from "../utils.js";
 import { formatPhaseLabel, getAliveCount, getSeatLabel, getTotalPlayerCount, isTravellerPlayer } from "./notes-core.js";
 import { getClaimedRole } from "./notes-role-info.js";
@@ -69,28 +69,6 @@ function renderStorytellerFields(player, game) {
         </label>
       </div>
     </section>
-  `;
-}
-
-function getSelectedPlayer(game) {
-  const selectedId = state.notes.ui.selectedPlayerId;
-  return (
-    game.players.find((player) => player.id === selectedId) ||
-    game.players.find((player) => player.seat === game.selfSeat) ||
-    game.players[0] ||
-    null
-  );
-}
-
-export function renderPlayersTab(game) {
-  const selectedPlayer = getSelectedPlayer(game);
-  const sheetOpen = Boolean(state.notes.ui.playerSheetOpen && selectedPlayer);
-
-  return `
-    <div class="player-page">
-      ${renderPlayerRoundtable(game, sheetOpen ? selectedPlayer : null)}
-      ${sheetOpen ? renderPlayerSheet(selectedPlayer, game) : ""}
-    </div>
   `;
 }
 
@@ -227,6 +205,10 @@ function getPlayerTableMarkerTokens(player, game) {
   return tokens.slice(0, 5);
 }
 
+const judgementBadges = { good: "好", evil: "坏", suspect: "疑" };
+
+// A seat shows the claim, its judgement (number badge colour + 好/坏/疑) and death (greyed, death badge),
+// so the table reads at a glance on a phone where the longer marker line is hidden.
 function renderPlayerRoundtableSeat(player, game, index, selectedPlayer) {
   const draft = getDraftOrPlayer(player);
   const role = getClaimedRole(draft, game);
@@ -234,24 +216,36 @@ function renderPlayerRoundtableSeat(player, game, index, selectedPlayer) {
   const isSelected = player.id === selectedPlayer?.id;
   const isSelf = player.seat === game.selfSeat;
   const isTraveller = isTravellerPlayer(player);
+  const isDead = draft.status !== "alive";
   const markerTokens = getPlayerTableMarkerTokens(draft, game);
   const seatLabel = draft.name || (isTraveller ? "旅行者" : isSelf ? "自己" : "未命名");
-  const claimLabel = draft.claim || "未声明";
+  const claimLabel = draft.claim || "—";
   const roleType = role?.type || (isTraveller ? "traveller" : "unknown");
+  const judgement = judgementBadges[draft.alignment] || "";
+  const deathBadge = isDead ? getDeathBadge(draft) || getOptionLabel(noteStatusOptions, draft.status) : "";
+  const flags = [judgement, deathBadge].filter(Boolean);
+  const ariaLabel = [
+    `${player.seat}号位 ${seatLabel}`,
+    draft.claim ? `自称${draft.claim}` : "未声明",
+    judgement ? `判断${getOptionLabel(noteAlignmentOptions, draft.alignment)}` : "",
+    deathBadge,
+  ]
+    .filter(Boolean)
+    .join("，");
 
   return `
     <button
       type="button"
-      class="story-grimoire-seat player-roundtable-seat story-grimoire-seat--${escapeHtml(roleType)} player-roundtable-seat--judgement-${escapeHtml(draft.alignment || "unknown")}${draft.status === "alive" ? "" : " is-dead"}${isSelected ? " is-selected" : ""}${isSelf ? " is-self" : ""}${isTraveller ? " is-traveller" : ""}"
+      class="story-grimoire-seat player-roundtable-seat story-grimoire-seat--${escapeHtml(roleType)} player-roundtable-seat--judgement-${escapeHtml(draft.alignment || "unknown")}${isDead ? " is-dead" : ""}${isSelected ? " is-selected" : ""}${isSelf ? " is-self" : ""}${isTraveller ? " is-traveller" : ""}${flags.length ? " has-flags" : ""}"
       data-seat-angle="${angle}"
-      data-notes-action="select-player"
+      data-notes-action="open-player"
       data-player-id="${escapeHtml(player.id)}"
-      aria-pressed="${isSelected ? "true" : "false"}"
-      aria-label="${escapeHtml(`${player.seat}号位 ${seatLabel}`)}"
+      aria-label="${escapeHtml(ariaLabel)}"
     >
       <span class="story-seat-number">${player.seat}${isSelf ? "*" : ""}</span>
       <span class="story-seat-name">${escapeHtml(seatLabel)}</span>
-      <strong>${escapeHtml(claimLabel)}</strong>
+      <strong class="${draft.claim ? "" : "is-empty"}">${escapeHtml(claimLabel)}</strong>
+      ${flags.length ? `<span class="player-seat-flags">${flags.map((flag) => `<b>${escapeHtml(flag)}</b>`).join("")}</span>` : ""}
       <span class="story-seat-alignment">${escapeHtml(role ? typeLabels[role.type] : getJudgementSummary(draft))}</span>
       <span class="story-seat-markers">
         ${
@@ -266,16 +260,9 @@ function renderPlayerRoundtableSeat(player, game, index, selectedPlayer) {
   `;
 }
 
-function renderPlayerRoundtable(game, selectedPlayer) {
+export function renderPlayerRoundtable(game, selectedPlayer) {
   return `
     <section class="story-grimoire-panel player-roundtable-panel">
-      <div class="story-grimoire-header">
-        <div>
-          <p class="eyebrow">玩家圆桌</p>
-          <p class="notes-inline-hint">点座位记录该玩家。</p>
-        </div>
-      </div>
-
       <div class="story-grimoire-layout player-roundtable-layout">
         <div class="story-grimoire-board player-roundtable-board" aria-label="玩家圆桌座位盘">
           <div class="story-grimoire-center player-roundtable-center">
@@ -323,9 +310,9 @@ function renderClaimControl(player, game) {
   `;
 }
 
-// The player editor opens over the roundtable as a bottom sheet. Tapping the backdrop or 完成 saves and closes,
-// so a half-filled seat is never lost; 取消 is the only way to drop the edits.
-function renderPlayerSheet(player, game) {
+// The one player editor, opened from both the list rows and the roundtable seats as a bottom sheet. Every
+// change is saved as it is made, so tapping the backdrop or 完成 only closes it.
+export function renderPlayerSheet(player, game) {
   return `
     <div class="notes-player-sheet">
       <button
@@ -333,7 +320,7 @@ function renderPlayerSheet(player, game) {
         class="notes-player-sheet-backdrop"
         data-notes-action="close-player-sheet"
         data-player-id="${escapeHtml(player.id)}"
-        aria-label="保存并关闭"
+        aria-label="关闭"
       ></button>
       <div
         class="notes-player-sheet-panel"
@@ -353,7 +340,6 @@ function renderPlayerDetail(player, game) {
   }
 
   const draft = getDraftOrPlayer(player);
-  const hasDraft = Boolean(getPlayerDraft(player.id));
 
   return `
     <article class="notes-player-detail" data-player-id="${escapeHtml(player.id)}">
@@ -364,6 +350,7 @@ function renderPlayerDetail(player, game) {
         <div class="notes-player-detail-side">
           ${player.seat === game.selfSeat ? `<span class="notes-self-badge">自己</span>` : ""}
           ${isTravellerPlayer(player) ? `<span class="notes-self-badge notes-traveller-badge">旅行者</span>` : ""}
+          <span class="notes-autosave-hint">自动保存</span>
           <button
             type="button"
             class="note-icon-button notes-player-sheet-close"
@@ -411,14 +398,6 @@ function renderPlayerDetail(player, game) {
         <p class="eyebrow">身份候选</p>
         <p class="notes-inline-hint">${escapeHtml(getClaimPickerHint(game))}</p>
       </section>
-
-      <div class="notes-savebar">
-        <span class="notes-savehint">${hasDraft ? "未保存" : "已保存"}</span>
-        <div class="notes-savebar-actions">
-          <button type="button" class="secondary-link" data-notes-action="discard-player" data-player-id="${escapeHtml(player.id)}">取消</button>
-          <button type="button" class="primary-link" data-notes-action="save-player" data-player-id="${escapeHtml(player.id)}">保存</button>
-        </div>
-      </div>
 
       ${renderStorytellerFields(draft, game)}
     </article>

@@ -6,6 +6,7 @@ import { createId } from "../utils.js";
 import { formatPhaseLabel, getMaxSeatNumber, isTravellerPlayer } from "./notes-core.js";
 import { getShiftedPhase } from "./notes-phase.js";
 import { renderNotesPage } from "./notes-shell.js";
+import { finishPlayerEdit } from "./notes-player-actions.js";
 
 export function getSelectedPlayerIdForGame(game) {
   return (
@@ -740,6 +741,8 @@ export function shiftGamePhase(game, step) {
 }
 
 export function openGameById(gameId) {
+  // Also reached straight from a /notes?game= link: close a player sheet left open in the previous game.
+  finishPlayerEdit();
   const notes = ensureNotesState();
   const nextGame =
     notes.games.find((item) => item.id === gameId) ||
@@ -755,7 +758,7 @@ export function openGameById(gameId) {
 
   notes.activeGameId = nextGame.id;
   notes.ui.selectedPlayerId = getSelectedPlayerIdForGame(nextGame);
-  notes.ui.activeTab = "overview";
+  notes.ui.activeTab = "players";
   notes.ui.creatingGame = false;
   notes.ui.screen = "game";
   saveNotesState({ touch: false });
@@ -803,6 +806,7 @@ export function deleteSavedGames(notes, gameIds, confirmMessage = "删除所选�
   if (!ids.size || !window.confirm(confirmMessage)) {
     return;
   }
+  finishPlayerEdit();
 
   notes.games = notes.games.filter((item) => !ids.has(item.id));
   notes.ui.selectedSavedGameIds = (notes.ui.selectedSavedGameIds || []).filter(
@@ -816,7 +820,7 @@ export function deleteSavedGames(notes, gameIds, confirmMessage = "删除所选�
   } else if (!notes.games.some((item) => item.id === notes.activeGameId)) {
     notes.activeGameId = notes.games[0].id;
     notes.ui.selectedPlayerId = getSelectedPlayerIdForGame(notes.games[0]);
-    notes.ui.activeTab = "overview";
+    notes.ui.activeTab = "players";
     notes.ui.screen = "home";
   } else {
     notes.ui.screen = "home";
@@ -827,6 +831,7 @@ export function deleteSavedGames(notes, gameIds, confirmMessage = "删除所选�
 }
 
 export function handleCreateGame() {
+  finishPlayerEdit();
   const draft = state.notes.ui.setupDraft || createDefaultSetupDraft();
   const scriptMode = scriptModeOptions.some((option) => option.value === draft.scriptMode)
     ? draft.scriptMode
@@ -860,7 +865,7 @@ export function handleCreateGame() {
 
   state.notes.games.unshift(game);
   state.notes.activeGameId = game.id;
-  state.notes.ui.activeTab = game.mode === "storyteller" ? "storyteller" : "overview";
+  state.notes.ui.activeTab = game.mode === "storyteller" ? "storyteller" : "players";
   state.notes.ui.selectedPlayerId = getSelectedPlayerIdForGame(game);
   state.notes.ui.creatingGame = false;
   state.notes.ui.screen = "game";
@@ -874,6 +879,7 @@ export function handleDeleteGame(notes, game) {
   if (!window.confirm("删除当前对局？")) {
     return;
   }
+  finishPlayerEdit();
 
   notes.games = notes.games.filter((item) => item.id !== game.id);
   if (!notes.games.length) {
@@ -883,7 +889,7 @@ export function handleDeleteGame(notes, game) {
   } else {
     notes.activeGameId = notes.games[0].id;
     notes.ui.selectedPlayerId = getSelectedPlayerIdForGame(notes.games[0]);
-    notes.ui.activeTab = "overview";
+    notes.ui.activeTab = "players";
     notes.ui.screen = "home";
   }
   saveNotesState({ touch: false });

@@ -312,12 +312,46 @@
   border-left-color: var(--outsider);
 }
 
+/* Player judgement: the seat number badge and a light tint carry 好 / 坏 / 疑; self is ringed. */
 .player-roundtable-seat.is-self .story-seat-number {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink);
+}
+
+.player-roundtable-seat--judgement-good {
+  background: #eaf1f8;
+}
+
+.player-roundtable-seat--judgement-evil {
+  background: #f8e9ea;
+}
+
+.player-roundtable-seat--judgement-suspect {
+  background: #f8f1df;
+}
+
+.player-roundtable-seat--judgement-good .story-seat-number {
   background: var(--blue);
 }
 
-.player-roundtable-seat.is-selected .story-seat-number {
+.player-roundtable-seat--judgement-evil .story-seat-number {
   background: var(--red);
+}
+
+.player-roundtable-seat--judgement-suspect .story-seat-number {
+  background: var(--gold);
+}
+
+.player-roundtable-seat strong.is-empty {
+  color: var(--muted);
+}
+
+/* Short 好/坏/疑 + death badge; only the phone table shows it (the wide seat has the marker line). */
+.player-seat-flags {
+  display: none;
+}
+
+.player-roundtable-seat.is-dead strong {
+  text-decoration: line-through;
 }
 
 .player-roundtable-seat--judgement-evil .story-seat-alignment {

@@ -131,7 +131,7 @@ test("with nothing computable the 推理 tab shows a guide instead of a blank sp
   await settle();
 
   const [panel] = [...modules.panels.values()];
-  assert.match(panel.outerHTML, /在总览或玩家页记录身份和技能信息后，这里会列出可能的局势/);
+  assert.match(panel.outerHTML, /在玩家页记录身份和技能信息后，这里会列出可能的局势/);
 
   // The result is cached: the next render shows the guide straight away.
   modules.shell.renderNotesPage();
@@ -156,8 +156,8 @@ test("memo and suspected-role edits reuse the cached analysis, player edits refr
   assert.equal(modules.requests.length, 1);
   assert.equal(modules.requests[0].game.inference, undefined);
 
-  // A claim typed on 总览 changes what the backend reads, so 推理 asks again.
-  modules.state.notes.ui.activeTab = "overview";
+  // A claim typed in the 玩家 list changes what the backend reads, so 推理 asks again.
+  modules.state.notes.ui.activeTab = "players";
   const claimInput = {
     value: "洗衣妇",
     type: "text",
@@ -165,7 +165,7 @@ test("memo and suspected-role edits reuse the cached analysis, player edits refr
     closest: (selector) => (selector === "[data-player-id][data-field]" ? claimInput : null),
   };
   modules.actions.handleNotesFieldChange(claimInput);
-  assert.equal(game.players[0].claim, "洗衣妇", "总览 edits are saved straight away");
+  assert.equal(game.players[0].claim, "洗衣妇", "玩家 list edits are saved straight away");
   modules.state.notes.ui.activeTab = "deduction";
   modules.shell.renderNotesPage();
   assert.ok(modules.app.innerHTML.includes("正在计算局势"));
@@ -192,13 +192,13 @@ test("suspected roles added and edited on the 推理 tab are saved", async (t) =
   assert.match(modules.app.innerHTML, /value="投毒者"/);
 });
 
-test("the 总览 tab no longer carries the analysis, suspected roles or game management buttons", async (t) => {
+test("the 玩家 tab does not carry the analysis, suspected roles or game management buttons", async (t) => {
   const modules = await loadFrontend(t);
-  openGame(modules, "overview");
+  openGame(modules, "players");
   modules.shell.renderNotesPage();
   const html = modules.app.innerHTML;
-  const start = html.indexOf("总览页");
-  assert.ok(start > 0, "the 总览 tab rendered");
+  const start = html.indexOf("notes-player-view-switch");
+  assert.ok(start > 0, "the 玩家 tab rendered");
   const tab = html.slice(start);
 
   assert.ok(!tab.includes("notesWorldAnalysis-"));
@@ -206,12 +206,12 @@ test("the 总览 tab no longer carries the analysis, suspected roles or game man
   assert.ok(!tab.includes("notes-overview-actions"));
   assert.equal(modules.requests.length, 0);
   await settle();
-  assert.equal(modules.requests.length, 0, "the overview does not request an analysis any more");
+  assert.equal(modules.requests.length, 0, "the 玩家 tab does not request an analysis");
 });
 
 test("game management sits in the 详情 body with 删除这局 on its own row", async (t) => {
   const modules = await loadFrontend(t);
-  openGame(modules, "overview");
+  openGame(modules, "players");
   modules.shell.renderNotesPage();
   const html = modules.app.innerHTML;
   const body = html.slice(html.indexOf("</summary>"), html.indexOf("</details>"));
@@ -239,7 +239,7 @@ test("game management sits in the 详情 body with 删除这局 on its own row",
 
 test("deleting from 详情 still asks first", async (t) => {
   const modules = await loadFrontend(t);
-  const game = openGame(modules, "overview");
+  const game = openGame(modules, "players");
   global.window.confirm = () => false;
   modules.actions.handleNotesAction(fakeButton("delete-game"));
   assert.equal(modules.state.notes.games.length, 1);
@@ -258,15 +258,18 @@ test("storyteller games keep their 详情 without the player game-management row
   assert.ok(!html.includes('data-notes-action="delete-game"'));
 });
 
-test("保存 in 详情 also commits an open player draft", async (t) => {
+test("保存 in 详情 writes autosaved player edits out at once", async (t) => {
   const modules = await loadFrontend(t);
   const game = openGame(modules, "players");
-  const { ensurePlayerDraftForId } = await import(
-    pathToFileURL(path.join(modules.directory, "notes/notes-player-actions.js")).href
-  );
   const player = game.players[3];
-  modules.state.notes.ui.selectedPlayerId = player.id;
-  ensurePlayerDraftForId(player.id).extraInfo = "说自己是厨师";
+  const input = {
+    value: "说自己是厨师",
+    type: "text",
+    dataset: { playerId: player.id, field: "extraInfo" },
+    closest: (selector) => (selector === "[data-player-id][data-field]" ? input : null),
+  };
+  modules.actions.handleNotesFieldChange(input);
+  assert.equal(modules.notes.getPlayerDraft(player.id), null, "no draft is left behind");
   modules.actions.handleNotesAction(fakeButton("save-game"));
 
   assert.equal(player.extraInfo, "说自己是厨师");

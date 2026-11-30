@@ -1,12 +1,12 @@
-import { clearPlayerDraft, clonePlayerForDraft, getActiveGame, getPlayerDraft, saveNotesState, setPlayerDraft } from "../notes-state.js";
+import { clearPlayerDraft, clonePlayerForDraft, cloneRoleInfo, getActiveGame, getPlayerDraft, saveNotesState, setPlayerDraft } from "../notes-state.js";
 import { noteAlignmentOptions, noteConditionOptions, noteStatusOptions, state } from "../state.js";
 import { createId, getOptionLabel } from "../utils.js";
 import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
 import { formatPhaseLabel, getPlayerLabel } from "./notes-core.js";
-import { ensureRoleInfoMatchesClaim, getRoleAbilityData, getRoleInfoNode, getRoleInfoSummary, isExclusiveField, isExclusiveValueOn } from "./notes-role-info.js";
+import { ensureRoleInfoMatchesClaim, getClaimedRole, getRoleAbilityData, getRoleInfoNode, getRoleInfoSummary, isExclusiveField, isExclusiveValueOn } from "./notes-role-info.js";
 import { buildRoleInfoForm } from "./notes-role-info-form.js";
 import { getOncePhaseChoice, setOncePhaseChoice } from "./notes-role-info-once-phase.js";
-import { ensureRoleInfoRecord, findRoleInfoRecord, getGamePhase, isPhased, isRoleInfoEntryFilled, normalizeRecordPhase, phaseOrderIndex, sortRoleInfoRecords, trimRoleInfoRecords } from "./notes-role-info-records.js";
+import { ensureRoleInfoRecord, findRoleInfoRecord, getGamePhase, isPhased, isPhasedRoleInfo, isRoleInfoEntryFilled, normalizeRecordPhase, phaseOrderIndex, sortRoleInfoRecords, trimRoleInfoRecords } from "./notes-role-info-records.js";
 import { getRoleAlignmentValue, getRoleByLooseName } from "./notes-storyteller-actions.js";
 import { applyDeathCause, applyDeathPhase, applyStatusChange, getDeathBadge, isDeadStatus } from "./notes-death.js";
 
@@ -27,6 +27,18 @@ function getAbilityRecordSource(game) {
     : "player";
 }
 
+/**
+ * Role info for the claimed role. Edits are saved as they are typed, so while a player-mode claim does not
+ * name a role yet (cleared, half typed, IME pinyin) the recorded role info is kept rather than wiped; a claim
+ * that names a different role still starts that role's records afresh.
+ */
+function matchRoleInfo(subject, game) {
+  if (game?.mode !== "storyteller" && subject?.claim !== undefined && !getClaimedRole(subject, game)) {
+    return cloneRoleInfo(subject.roleInfo);
+  }
+  return ensureRoleInfoMatchesClaim(subject, game);
+}
+
 export function ensurePlayerDraftForId(playerId) {
   const game = getActiveGame();
   const player = game?.players.find((item) => item.id === playerId);
@@ -40,12 +52,17 @@ export function ensurePlayerDraftForId(playerId) {
   }
 
   const draft = clonePlayerForDraft(player);
-  draft.roleInfo = ensureRoleInfoMatchesClaim(getRoleInfoSubject(draft, game), game);
+  draft.roleInfo = matchRoleInfo(getRoleInfoSubject(draft, game), game);
   setPlayerDraft(playerId, draft);
   return draft;
 }
 
+// Old (v2) role info kept under an unresolved claim is left as it is: trimming would turn it into empty v3.
 function trimRoleInfoEntries(roleInfo) {
+  if (!isPhasedRoleInfo(roleInfo)) {
+    return roleInfo;
+  }
+
   return {
     version: 3,
     roleId: roleInfo?.roleId || "",
@@ -108,7 +125,7 @@ function updatePlayerDraftField(playerId, field, value) {
   }
 
   if (field === "claim") {
-    draft.roleInfo = ensureRoleInfoMatchesClaim(getRoleInfoSubject(draft, getActiveGame()), getActiveGame());
+    draft.roleInfo = matchRoleInfo(getRoleInfoSubject(draft, getActiveGame()), getActiveGame());
   }
 
   return [
@@ -163,7 +180,7 @@ function prepareRoleInfoDraft(playerId) {
   }
 
   const subject = getRoleInfoSubject(draft, game);
-  draft.roleInfo = ensureRoleInfoMatchesClaim(subject, game);
+  draft.roleInfo = matchRoleInfo(subject, game);
   const abilityData = getRoleAbilityData(subject, game);
   if (!abilityData?.abilityMeta?.recordable) {
     return null;
@@ -358,21 +375,46 @@ function buildPlayerSaveSummary(player, game = getActiveGame()) {
   return parts.join("；");
 }
 
-export function savePlayerDraft(playerId) {
+// Comparable snapshot of everything a player edit can change; empty role-info rows do not count.
+function getPlayerEditSignature(player, game) {
+  const copy = clonePlayerForDraft(player);
+  copy.roleInfo = trimRoleInfoEntries(matchRoleInfo(getRoleInfoSubject(copy, game), game));
+  return JSON.stringify(copy);
+}
+
+/**
+ * Edits are saved as they happen (persistPlayerDraft), so the timeline is not written per change. Opening a
+ * seat in the player sheet starts an edit session; finishPlayerEdit closes it and writes one "更新" entry
+ * when the player ended up different from how the session found them.
+ */
+export function beginPlayerEdit(playerId) {
   const game = getActiveGame();
   const player = game?.players.find((item) => item.id === playerId);
-  const draft = getPlayerDraft(playerId);
-  if (!player || !draft) {
-    return;
+  state.notes.ui.playerEditSession = player
+    ? { playerId, signature: getPlayerEditSignature(player, game) }
+    : null;
+}
+
+export function finishPlayerEdit() {
+  const session = state.notes.ui.playerEditSession;
+  state.notes.ui.playerEditSession = null;
+  state.notes.ui.playerSheetOpen = false;
+  const game = getActiveGame();
+  const player = session && game?.players.find((item) => item.id === session.playerId);
+  if (!player) {
+    return false;
   }
 
-  const savedDraft = clonePlayerForDraft(draft);
-  savedDraft.roleInfo = trimRoleInfoEntries(
-    ensureRoleInfoMatchesClaim(getRoleInfoSubject(savedDraft, game), game),
-  );
-  Object.assign(player, savedDraft);
+  if (getPlayerDraft(player.id)) {
+    persistPlayerDraft(player.id);
+  }
+  if (getPlayerEditSignature(player, game) === session.signature) {
+    // Untouched, or changed and changed back: nothing for the timeline.
+    return false;
+  }
+
+  player.roleInfo = trimRoleInfoEntries(matchRoleInfo(getRoleInfoSubject(player, game), game));
   syncAbilityRecordsForPlayer(game, player, getAbilityRecordSource(game));
-  clearPlayerDraft(playerId);
 
   game.timeline.unshift({
     id: createId("note"),
@@ -382,6 +424,7 @@ export function savePlayerDraft(playerId) {
     createdAt: new Date().toISOString(),
   });
   saveNotesState();
+  return true;
 }
 
 export function persistPlayerDraft(playerId) {
@@ -393,10 +436,12 @@ export function persistPlayerDraft(playerId) {
   }
 
   const savedDraft = clonePlayerForDraft(draft);
-  savedDraft.roleInfo = ensureRoleInfoMatchesClaim(getRoleInfoSubject(savedDraft, game), game);
+  savedDraft.roleInfo = matchRoleInfo(getRoleInfoSubject(savedDraft, game), game);
   Object.assign(player, savedDraft);
   syncAbilityRecordsForPlayer(game, player, getAbilityRecordSource(game));
-  setPlayerDraft(playerId, clonePlayerForDraft(savedDraft));
+  // Saved, so the draft is done: a draft left behind would later write stale values (seat, status set from
+  // the timeline) back over the player.
+  clearPlayerDraft(playerId);
   saveNotesState();
 }
 

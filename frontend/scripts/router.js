@@ -289,11 +289,12 @@ document.addEventListener("change", (event) => {
   }
 });
 
-// Role-info segment and stepper buttons keep focus where it is: blurring a typed field would fire
-// `change`, re-render the page before the tap's click, and drop the click. The `input` event has
-// already saved what was typed.
+// Role-info segment and stepper buttons, and the buttons of a 玩家 list row or the player sheet (typing a
+// claim or extra info and then tapping a seat number, status or tag), keep focus where it is: blurring a
+// typed field would fire `change`, re-render the page before the tap's click, and drop the click. The
+// `input` event has already saved what was typed.
 document.addEventListener("mousedown", (event) => {
-  if (event.target.closest(".notes-roleinfo-step, .notes-roleinfo-segment, .notes-roleinfo-ability-toggle, .story-truth-chip")) {
+  if (event.target.closest(".notes-roleinfo-step, .notes-roleinfo-segment, .notes-roleinfo-ability-toggle, .story-truth-chip, .notes-overview-row button, .notes-player-sheet button")) {
     event.preventDefault();
   }
 });
