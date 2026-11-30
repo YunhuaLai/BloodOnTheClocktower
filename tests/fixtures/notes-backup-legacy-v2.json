@@ -1,0 +1,98 @@
+{
+  "type": "botc-notes-backup",
+  "schemaVersion": 2,
+  "exportedAt": "2026-08-20T12:00:00.000Z",
+  "activeGameId": "legacy-player-game",
+  "games": [
+    {
+      "id": "legacy-player-game",
+      "title": "旧版玩家局",
+      "scriptMode": "script",
+      "scriptId": "s001",
+      "scriptName": "暗流涌动",
+      "playerCount": 7,
+      "selfSeat": 3,
+      "mode": "player",
+      "favorite": true,
+      "phaseType": "night",
+      "phaseNumber": 3,
+      "createdAt": "2026-08-20T10:00:00.000Z",
+      "updatedAt": "2026-08-20T11:30:00.000Z",
+      "players": [
+        { "id": "p1", "seat": 1, "name": "小明", "claim": "洗衣妇", "alignment": "good", "status": "alive", "condition": "unknown", "tags": ["trusted"], "extraInfo": "", "notes": "说 3 号或 5 号是厨师", "roleInfo": { "profile": "", "entries": [] } },
+        { "id": "p2", "seat": 2, "name": "小红", "claim": "共情者", "alignment": "unknown", "status": "executed", "death": { "phaseType": "day", "phaseNumber": 1, "cause": "execution" }, "condition": "unknown", "tags": ["suspicious"], "notes": "" },
+        { "id": "p3", "seat": 3, "name": "我", "claim": "厨师", "alignment": "good", "status": "alive", "condition": "sober", "tags": [], "notes": "得到 1" },
+        { "id": "p4", "seat": 4, "name": "阿强", "claim": "士兵", "alignment": "unknown", "status": "dead", "condition": "drunk", "tags": ["conflict"], "summary": "旧版的一句话总结", "votes": "第1天投了2号" },
+        { "id": "p5", "seat": 5, "name": "老王", "claim": "调查员", "alignment": "unknown", "status": "night-dead", "death": { "phaseType": "night", "phaseNumber": 2, "cause": "night" }, "condition": "unknown", "tags": [] },
+        { "id": "p6", "seat": 6, "name": "", "claim": "", "alignment": "evil", "status": "alive", "condition": "poisoned", "tags": ["demon"] },
+        { "id": "p7", "seat": 7, "name": "小李", "claim": "僧侣", "alignment": "unknown", "status": "alive", "condition": "unknown", "tags": [] }
+      ],
+      "timeline": [
+        { "id": "t-death", "type": "death", "phase": "夜晚 2", "text": "5号夜里死亡", "createdAt": "2026-08-20T11:20:00.000Z" },
+        { "id": "t-vote", "type": "vote", "phase": "白天 2", "text": "6号得 2 票，被处决", "createdAt": "2026-08-20T11:10:00.000Z" },
+        { "id": "t-nom", "type": "nomination", "phase": "白天 2", "text": "1号提名6号", "createdAt": "2026-08-20T11:05:00.000Z" },
+        { "id": "t-claim", "type": "claim", "phase": "第1天", "text": "2号自称共情者，得到 0", "createdAt": "2026-08-20T10:40:00.000Z" },
+        { "id": "t-info", "type": "info", "phase": "第1夜", "text": "我得到 1", "createdAt": "2026-08-20T10:20:00.000Z" },
+        { "id": "t-odd", "type": "info", "phase": "开局前", "text": "说书人说本局有 1 个外来者", "createdAt": "2026-08-20T10:05:00.000Z" }
+      ],
+      "dayRecords": [
+        {
+          "id": "day-1",
+          "dayNumber": 1,
+          "abilityRecords": [],
+          "nominations": [
+            { "id": "n1", "nominatorSeat": "1", "nomineeSeat": "2", "voterSeats": ["1", "3", "4", "5"], "note": "", "createdAt": "2026-08-20T10:45:00.000Z" }
+          ],
+          "executionOverride": "",
+          "publicRecordSavedAt": "2026-08-20T10:50:00.000Z"
+        },
+        {
+          "id": "day-2",
+          "dayNumber": 2,
+          "abilityRecords": [],
+          "nominations": [
+            { "id": "n2", "nominatorSeat": "1", "nomineeSeat": "6", "voterSeats": ["1", "7"], "note": "", "createdAt": "2026-08-20T11:05:00.000Z" },
+            { "id": "n3", "nominatorSeat": "6", "nomineeSeat": "", "voterSeats": [], "note": "", "createdAt": "2026-08-20T11:08:00.000Z" }
+          ],
+          "executionOverride": "",
+          "publicRecordSavedAt": ""
+        }
+      ],
+      "autoExecutionApplied": [{ "dayNumber": 1, "seat": "2" }],
+      "inference": { "summary": "6号像恶魔", "goodTeam": "1 3 7", "evilTeam": "6", "plan": "明天提 6" }
+    },
+    {
+      "id": "legacy-storyteller-game",
+      "title": "旧版说书人局",
+      "scriptMode": "script",
+      "scriptId": "s001",
+      "scriptName": "暗流涌动",
+      "playerCount": 5,
+      "mode": "storyteller",
+      "phase": "第2夜",
+      "createdAt": "2026-08-18T10:00:00.000Z",
+      "players": [
+        { "id": "s1", "seat": 1, "name": "甲", "claim": "", "trueRole": "小恶魔", "trueAlignment": "evil", "status": "alive", "storytellerNotes": "第 1 夜杀 3 号" },
+        { "id": "s2", "seat": 2, "name": "乙", "trueRole": "投毒者", "trueAlignment": "evil", "status": "alive" },
+        { "id": "s3", "seat": 3, "name": "丙", "trueRole": "洗衣妇", "trueAlignment": "good", "status": "night-dead", "death": { "phaseType": "night", "phaseNumber": 2, "cause": "night" } },
+        { "id": "s4", "seat": 4, "name": "丁", "trueRole": "厨师", "trueAlignment": "good", "status": "executed" },
+        { "id": "s5", "seat": 5, "name": "戊", "trueRole": "圣徒", "trueAlignment": "good", "status": "alive", "condition": "drunk" }
+      ],
+      "timeline": [
+        { "id": "st-1", "type": "nomination", "phase": "白天 1", "text": "5号提名4号", "createdAt": "2026-08-18T10:30:00.000Z" }
+      ],
+      "dayRecords": [
+        {
+          "id": "st-day-1",
+          "dayNumber": 1,
+          "nominations": [
+            { "id": "sn1", "nominatorSeat": "5", "nomineeSeat": "4", "voterSeats": ["1", "2"], "createdAt": "2026-08-18T10:30:00.000Z" }
+          ],
+          "executionOverride": "4",
+          "publicRecordSavedAt": "2026-08-18T10:35:00.000Z"
+        }
+      ],
+      "storyteller": { "bluffs": ["共情者", "士兵", "镇长", "多余的"] }
+    }
+  ]
+}

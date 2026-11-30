@@ -1,0 +1,18 @@
+{
+  "title": "最早版本的对局",
+  "playerCount": 5,
+  "phase": "白天 2",
+  "players": [
+    { "seat": 1, "name": "一号", "claim": "厨师", "status": "alive", "condition": "unknown", "tags": [], "notes": "", "roleInfo": { "profile": "得到 0", "entries": [] } },
+    { "seat": 2, "name": "二号", "claim": "共情者", "status": "dead", "condition": "drunk", "tags": ["confirmed-dead"], "votes": "提名了 4 号" },
+    { "seat": 3, "name": "三号", "claim": "", "status": "alive", "tags": ["unknown-tag"] },
+    { "seat": 4, "name": "四号", "claim": "士兵", "status": "executed" },
+    { "seat": 5, "name": "五号", "claim": "", "status": "alive", "summary": "可能是恶魔" }
+  ],
+  "timeline": [
+    { "type": "nomination", "phase": "白天 1", "text": "2号提名4号" },
+    { "type": "vote", "text": "4号 3 票，处决" },
+    { "type": "rumor", "phase": "夜晚 1", "text": "未知类型按信息显示" },
+    { "type": "info", "phase": "夜晚 2", "text": "" }
+  ]
+}

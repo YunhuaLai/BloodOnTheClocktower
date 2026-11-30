@@ -1,6 +1,6 @@
 import { clampNumber, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, ensureNotesState, getActiveGame, importNotesBackup, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getGameScript, getSetupFabledRoleOptions, isFabledRole, isTravellerRole } from "../notes-claims.js";
-import { createNominationRecord, getDayRecord, normalizeAliveCount, normalizeSeatValue, syncAutoExecutionStatuses } from "./notes-day-records.js";
+import { createNominationRecord, getDayRecord, normalizeAliveCount, normalizeSeatValue, syncAutoExecutionStatuses, touchDayPublicRecord } from "./notes-day-records.js";
 import { newTimelineTypeOptions, phaseTypeOptions, scriptModeOptions, state } from "../state.js";
 import { createId } from "../utils.js";
 import { formatPhaseLabel, getMaxSeatNumber, isTravellerPlayer } from "./notes-core.js";
@@ -465,6 +465,15 @@ export function addTimelineEntry() {
   return true;
 }
 
+// Every edit of a day's nominations, votes or execution saves straight away: the day's 投票与处决
+// summary on the timeline and the executed player's status follow it, with no save button.
+function commitDayRecordEdit(game, record) {
+  touchDayPublicRecord(record);
+  syncAutoExecutionStatuses(game);
+  saveNotesState();
+  renderNotesPage();
+}
+
 function findNomination(game, dayNumber, nominationId) {
   const record = getDayRecord(game, dayNumber);
   return (
@@ -481,9 +490,7 @@ export function addNominationRecord(dayNumber) {
 
   const record = getDayRecord(game, dayNumber, true);
   record.nominations.push(createNominationRecord());
-  syncAutoExecutionStatuses(game);
-  saveNotesState();
-  renderNotesPage();
+  commitDayRecordEdit(game, record);
 }
 
 export function deleteNominationRecord(dayNumber, nominationId) {
@@ -496,9 +503,7 @@ export function deleteNominationRecord(dayNumber, nominationId) {
   record.nominations = record.nominations.filter(
     (nomination) => nomination.id !== nominationId,
   );
-  syncAutoExecutionStatuses(game);
-  saveNotesState();
-  renderNotesPage();
+  commitDayRecordEdit(game, record);
 }
 
 export function updateNominationRecordField(dayNumber, nominationId, field, value) {
@@ -514,9 +519,7 @@ export function updateNominationRecordField(dayNumber, nominationId, field, valu
     nomination.note = value;
   }
 
-  syncAutoExecutionStatuses(game);
-  saveNotesState();
-  renderNotesPage();
+  commitDayRecordEdit(game, getDayRecord(game, dayNumber));
 }
 
 export function updateNominationVoter(dayNumber, nominationId, seat, checked) {
@@ -535,9 +538,7 @@ export function updateNominationVoter(dayNumber, nominationId, seat, checked) {
   }
 
   nomination.voterSeats = [...voters].sort((left, right) => Number(left) - Number(right));
-  syncAutoExecutionStatuses(game);
-  saveNotesState();
-  renderNotesPage();
+  commitDayRecordEdit(game, getDayRecord(game, dayNumber));
 }
 
 export function updateDayExecutionOverride(dayNumber, value) {
@@ -550,9 +551,7 @@ export function updateDayExecutionOverride(dayNumber, value) {
   record.executionOverride = value === "none"
     ? "none"
     : normalizeSeatValue(value, getMaxSeatNumber(game));
-  syncAutoExecutionStatuses(game);
-  saveNotesState();
-  renderNotesPage();
+  commitDayRecordEdit(game, record);
 }
 
 export function updateDayAliveCount(dayNumber, value) {
@@ -563,9 +562,7 @@ export function updateDayAliveCount(dayNumber, value) {
 
   const record = getDayRecord(game, dayNumber, true);
   record.aliveCount = normalizeAliveCount(value);
-  syncAutoExecutionStatuses(game);
-  saveNotesState();
-  renderNotesPage();
+  commitDayRecordEdit(game, record);
 }
 
 export function updateDayExecutedSurvived(dayNumber, survived) {
@@ -576,22 +573,7 @@ export function updateDayExecutedSurvived(dayNumber, survived) {
 
   const record = getDayRecord(game, dayNumber, true);
   record.executedSurvived = Boolean(survived);
-  syncAutoExecutionStatuses(game);
-  saveNotesState();
-  renderNotesPage();
-}
-
-export function saveDayPublicRecord(dayNumber) {
-  const game = getActiveGame();
-  if (!game) {
-    return;
-  }
-
-  const record = getDayRecord(game, dayNumber, true);
-  record.publicRecordSavedAt = new Date().toISOString();
-  syncAutoExecutionStatuses(game);
-  saveNotesState();
-  renderNotesPage();
+  commitDayRecordEdit(game, record);
 }
 
 function normalizeTravellerSeats(game) {

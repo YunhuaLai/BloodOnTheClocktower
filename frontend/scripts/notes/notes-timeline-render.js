@@ -1,4 +1,4 @@
-import { countAliveForDay, getDayAliveCount, getDayRecord, normalizeAliveCount, resolveAutomaticDayExecution, resolveDayExecution } from "./notes-day-records.js";
+import { countAliveForDay, getDayAliveCount, getDayRecord, hasDayPublicSummary, isNominationComplete, normalizeAliveCount, resolveAutomaticDayExecution, resolveDayExecution } from "./notes-day-records.js";
 import { newTimelineTypeOptions, state, timelineTypeOptions } from "../state.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
 import { formatPhaseLabel, getPlayerLabel } from "./notes-core.js";
@@ -46,6 +46,7 @@ function renderVoterGrid(game, nomination, dayNumber) {
             <label class="notes-voter-chip${voterSeats.has(seat) ? " is-checked" : ""}">
               <input
                 type="checkbox"
+                data-focus-key="vote:${escapeHtml(nomination.id)}:${seat}"
                 data-day-number="${dayNumber}"
                 data-nomination-id="${escapeHtml(nomination.id)}"
                 data-voter-seat="${seat}"
@@ -66,13 +67,14 @@ function renderNominationRow(game, record, nomination, index) {
   return `
     <article class="notes-nomination-row">
       <div class="notes-nomination-row-head">
-        <strong>提名 ${index + 1}</strong>
+        <strong>提名 ${index + 1}${isNominationComplete(nomination) ? "" : `<small class="notes-nomination-incomplete">待选被提名人</small>`}</strong>
         <span>${voteCount} 票</span>
       </div>
       <div class="notes-nomination-fields">
         <label class="note-field">
           <span>发起提名</span>
           <select
+            data-focus-key="nominator:${escapeHtml(nomination.id)}"
             data-day-number="${record.dayNumber}"
             data-nomination-id="${escapeHtml(nomination.id)}"
             data-nomination-field="nominatorSeat"
@@ -83,6 +85,7 @@ function renderNominationRow(game, record, nomination, index) {
         <label class="note-field">
           <span>被提名</span>
           <select
+            data-focus-key="nominee:${escapeHtml(nomination.id)}"
             data-day-number="${record.dayNumber}"
             data-nomination-id="${escapeHtml(nomination.id)}"
             data-nomination-field="nomineeSeat"
@@ -106,18 +109,30 @@ function renderNominationRow(game, record, nomination, index) {
   `;
 }
 
-function formatSeatLabel(seat) {
-  return seat ? `${seat}号` : "未填";
-}
-
 function formatVoterSeats(voterSeats) {
   const seats = Array.isArray(voterSeats) ? voterSeats : [];
   return seats.length ? seats.map((seat) => `${seat}号`).join("、") : "无人投票";
 }
 
+// Only nominations with a nominee get a line; one without a nominator says so instead of "未填提名".
 function formatNominationSummary(nomination) {
   const voteCount = (nomination.voterSeats || []).length;
-  return `${formatSeatLabel(nomination.nominatorSeat)}提名${formatSeatLabel(nomination.nomineeSeat)}；${formatVoterSeats(nomination.voterSeats)}（${voteCount}票）`;
+  const nominator = nomination.nominatorSeat ? `${nomination.nominatorSeat}号` : "（提名人待补）";
+  return `${nominator}提名${nomination.nomineeSeat}号；${formatVoterSeats(nomination.voterSeats)}（${voteCount}票）`;
+}
+
+// The day's 投票与处决 line: each nomination with a nominee, how many are still being filled in,
+// then the execution. Only built for a day with hasDayPublicSummary.
+export function formatDayPublicSummary(game, record) {
+  const nominations = record.nominations || [];
+  const complete = nominations.filter(isNominationComplete);
+  const pending = nominations.length - complete.length;
+  const result = resolveDayExecution(game, record);
+  return [
+    ...complete.map(formatNominationSummary),
+    ...(pending ? [`另有 ${pending} 次提名待补全`] : []),
+    `处决结果：${formatExecutionResult(result)}${record.executedSurvived && result.seat ? "（未死亡）" : ""}`,
+  ].join("；");
 }
 
 function formatExecutionResult(result) {
@@ -142,7 +157,7 @@ function renderExecutionOverride(game, record) {
         ${
           result.seat
             ? `<label class="note-checkbox notes-execution-survived">
-                <input type="checkbox" data-day-executed-survived="${record.dayNumber}"${record.executedSurvived ? " checked" : ""} />
+                <input type="checkbox" data-focus-key="survived:${record.dayNumber}" data-day-executed-survived="${record.dayNumber}"${record.executedSurvived ? " checked" : ""} />
                 <span>被处决者未死亡（僵怖、和平主义者等）</span>
               </label>`
             : ""
@@ -152,7 +167,7 @@ function renderExecutionOverride(game, record) {
       ${renderDayAliveCountSelect(game, record)}
       <label class="note-field">
         <span>手动更改</span>
-        <select data-day-execution-override="${record.dayNumber}">
+        <select data-focus-key="override:${record.dayNumber}" data-day-execution-override="${record.dayNumber}">
           <option value=""${record.executionOverride ? "" : " selected"}>使用自动结算</option>
           <option value="none"${record.executionOverride === "none" ? " selected" : ""}>无人处决</option>
           ${game.players
@@ -176,7 +191,7 @@ function renderDayAliveCountSelect(game, record) {
   return `
     <label class="note-field">
       <span>当天存活人数</span>
-      <select data-day-alive-count="${record.dayNumber}">
+      <select data-focus-key="alive:${record.dayNumber}" data-day-alive-count="${record.dayNumber}">
         <option value=""${frozen ? "" : " selected"}>按死亡记录（${countAliveForDay(game, record.dayNumber)} 人）</option>
         ${counts
           .map((count) => `<option value="${count}"${frozen === count ? " selected" : ""}>${count} 人</option>`)
@@ -184,40 +199,6 @@ function renderDayAliveCountSelect(game, record) {
       </select>
     </label>
   `;
-}
-
-function renderPublicRecordSave(record) {
-  const hasPublicDraft = hasPublicDraftContent(record);
-
-  return `
-    <div class="notes-public-record-save">
-      <span>${
-        record.publicRecordSavedAt
-          ? "已写入当天白天末尾；再次保存会覆盖末尾摘要。"
-          : "投票和处决会在点击保存后写入当天白天末尾。"
-      }</span>
-      <button
-        type="button"
-        class="secondary-link"
-        data-notes-action="save-day-public-record"
-        data-day-number="${record.dayNumber}"
-        ${hasPublicDraft ? "" : "disabled"}
-      >保存到白天末尾</button>
-    </div>
-  `;
-}
-
-function hasPublicDraftContent(record) {
-  return Boolean(
-    record &&
-      ((record.nominations || []).some(
-        (nomination) =>
-          nomination.nominatorSeat ||
-          nomination.nomineeSeat ||
-          (nomination.voterSeats || []).length,
-      ) ||
-        record.executionOverride),
-  );
 }
 
 function renderDayRecordPanel(game, dayNumber, isPast) {
@@ -254,7 +235,7 @@ function renderDayRecordPanel(game, dayNumber, isPast) {
           : ""
       }
       ${renderExecutionOverride(game, record)}
-      ${renderPublicRecordSave(record)}
+      <p class="notes-day-record-autosave">改动自动保存，选了被提名人的提名会写进下方第 ${dayNumber} 天的投票与处决摘要。</p>
     </section>
   `;
 }
@@ -272,7 +253,7 @@ function getPastDayNumbers(game) {
   const editDay = Number(state.notes?.ui?.timelineEditDay) || 0;
   (game.dayRecords || []).forEach((record) => {
     const hasContent =
-      record.nominations.length || record.publicRecordSavedAt || record.executionOverride || record.dayNumber === editDay;
+      record.nominations.length || hasDayPublicSummary(record) || record.dayNumber === editDay;
     if (hasContent && !(game.phaseType === "day" && record.dayNumber === currentNumber)) {
       days.add(record.dayNumber);
     }
@@ -349,7 +330,7 @@ function getStructuredTimelineItems(game, record) {
     text: item.text,
   }));
 
-  const publicItems = record.publicRecordSavedAt
+  const publicItems = hasDayPublicSummary(record)
     ? [
         {
           id: `${record.id}:public`,
@@ -358,10 +339,7 @@ function getStructuredTimelineItems(game, record) {
           isPublic: true,
           title: "投票与处决",
           meta: "白天末尾",
-          text: [
-            ...(record.nominations || []).map(formatNominationSummary),
-            `处决结果：${formatExecutionResult(resolveDayExecution(game, record))}${record.executedSurvived && resolveDayExecution(game, record).seat ? "（未死亡）" : ""}`,
-          ].join("；"),
+          text: formatDayPublicSummary(game, record),
         },
       ]
     : [];
@@ -394,7 +372,7 @@ function formatGroupTitle(phaseType, phaseNumber) {
 
 /**
  * The recorded timeline, one group per phase, newest phase first. A group holds that phase's
- * structured records (ability records, the saved day-end vote summary) in action order, then the free
+ * structured records (ability records, the day-end vote summary) in action order, then the free
  * entries newest first. Entries whose phase label cannot be read go to a last "其他" group.
  */
 export function buildTimelineGroups(game) {
@@ -410,7 +388,6 @@ export function buildTimelineGroups(game) {
         title: formatGroupTitle(phaseType, phaseNumber),
         structured: [],
         entries: [],
-        pendingDay: null,
       });
     }
     return groups.get(key);
@@ -420,10 +397,6 @@ export function buildTimelineGroups(game) {
     getStructuredTimelineItems(game, record).forEach((item) => {
       ensureGroup(item.phaseType, record.dayNumber).structured.push({ ...item, dayNumber: record.dayNumber });
     });
-    // Nominations noted but not yet saved to the day's end: point at them so they are not forgotten.
-    if (!record.publicRecordSavedAt && hasPublicDraftContent(record)) {
-      ensureGroup("day", record.dayNumber).pendingDay = record;
-    }
   });
 
   const other = [];
@@ -438,7 +411,7 @@ export function buildTimelineGroups(game) {
 
   const result = [...groups.values()].sort((left, right) => right.index - left.index);
   if (other.length) {
-    result.push({ key: "other", title: "其他", index: -1, structured: [], entries: other, pendingDay: null, isOther: true });
+    result.push({ key: "other", title: "其他", index: -1, structured: [], entries: other, isOther: true });
   }
   return result.map((group) => ({ ...group, count: group.structured.length + group.entries.length }));
 }
@@ -499,15 +472,6 @@ function renderStructuredItem(item) {
   `;
 }
 
-function renderPendingDayNotice(record) {
-  return `
-    <div class="notes-timeline-pending">
-      <span>第 ${record.dayNumber} 天有 ${record.nominations.length} 次提名还没保存到白天末尾。</span>
-      <button type="button" class="note-icon-button" data-notes-action="edit-day-record" data-day-number="${record.dayNumber}">去保存</button>
-    </div>
-  `;
-}
-
 function renderFreeEntry(entry, showPhase) {
   return `
     <article class="timeline-entry">
@@ -529,34 +493,8 @@ function renderFreeEntry(entry, showPhase) {
   `;
 }
 
-// During the day the current day's unsaved nominations are right there in the panel at the top (which
-// says they are written at the day's end once saved), so its group does not repeat the reminder. It
-// does while a past day's panel has taken the top's place.
-function isPendingShownAbove(game, record) {
-  if (game.phaseType !== "day" || Number(record?.dayNumber) !== Number(game.phaseNumber)) {
-    return false;
-  }
-  return !getEditingPastDay(game, getPastDayNumbers(game));
-}
-
-function renderGroupCount(group, showPending) {
-  if (!group.count) {
-    // Only the "not saved yet" reminder: "0 条" would read as if the day were empty.
-    return `<span class="notes-timeline-group-count notes-timeline-group-count--pending">未保存</span>`;
-  }
-  return `
-    <span class="notes-timeline-group-count">${group.count} 条</span>
-    ${showPending ? `<span class="notes-timeline-group-count notes-timeline-group-count--pending">未保存</span>` : ""}
-  `;
-}
-
 function renderTimelineGroups(game) {
-  const groups = buildTimelineGroups(game)
-    .map((group) => ({
-      ...group,
-      pendingDay: group.pendingDay && !isPendingShownAbove(game, group.pendingDay) ? group.pendingDay : null,
-    }))
-    .filter((group) => group.count || group.pendingDay);
+  const groups = buildTimelineGroups(game).filter((group) => group.count);
   if (!groups.length) {
     return `<div class="empty-state notes-timeline-empty">还没有记录。夜里点「+ 记一条」记下信息，白天在上方记提名和投票。</div>`;
   }
@@ -574,11 +512,10 @@ function renderTimelineGroups(game) {
               <summary>
                 <span class="notes-timeline-group-title">${escapeHtml(group.title)}</span>
                 ${isCurrent ? `<span class="notes-timeline-group-current">当前</span>` : ""}
-                ${renderGroupCount(group, Boolean(group.pendingDay))}
+                <span class="notes-timeline-group-count">${group.count} 条</span>
               </summary>
               <div class="notes-timeline-group-body">
                 ${group.structured.map(renderStructuredItem).join("")}
-                ${group.pendingDay ? renderPendingDayNotice(group.pendingDay) : ""}
                 ${group.entries.map((entry) => renderFreeEntry(entry, group.isOther)).join("")}
               </div>
             </details>

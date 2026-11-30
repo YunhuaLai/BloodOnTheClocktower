@@ -4,7 +4,6 @@ import {
   addTimelineEntry,
   adjustSuspectedRoles,
   deleteNominationRecord,
-  saveDayPublicRecord,
   setGamePhase,
   shiftGamePhase,
 } from "./notes-game-actions.js";
@@ -39,11 +38,6 @@ export function handleTimelineAction(action, button, game) {
       Number(button.dataset.dayNumber || game.phaseNumber || 1),
       button.dataset.nominationId || "",
     );
-    return true;
-  }
-
-  if (action === "save-day-public-record") {
-    saveDayPublicRecord(Number(button.dataset.dayNumber || game.phaseNumber || 1));
     return true;
   }
 
