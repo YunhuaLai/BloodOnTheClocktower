@@ -130,6 +130,9 @@ function createNotesUiState() {
     timelineComposeOpen: false,
     timelineDraft: { type: "info", text: "" },
     timelineEditDay: 0,
+    // The header's phase picker sheet, and how many rounds it lists beyond the usual (更多轮次).
+    phasePickerOpen: false,
+    phasePickerExtraRounds: 0,
   };
 }
 

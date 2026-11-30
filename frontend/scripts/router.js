@@ -20,6 +20,7 @@ import {
 } from "./notes-actions.js";
 import { deleteSavedGames, openGameById, toggleGameFavorite } from "./notes/notes-game-actions.js";
 import { createSetupDraftFromGames, ensureNotesState, flushNotesState } from "./notes-state.js";
+import { releaseNotesSheet } from "./notes/notes-sheet.js";
 import { renderNotesPage } from "./notes/notes-shell.js";
 import { app, state } from "./state.js";
 
@@ -61,6 +62,14 @@ export async function renderRoute() {
 
   document.body.classList.toggle("notes-route", isNotesRoute);
   syncNavCurrent(segments[0] || "");
+  if (!isNotesRoute) {
+    // Left the game page (back button, a link) with a bottom sheet open: it is gone, so is its scroll lock.
+    if (state.notes?.ui) {
+      state.notes.ui.timelineComposeOpen = false;
+      state.notes.ui.phasePickerOpen = false;
+    }
+    releaseNotesSheet();
+  }
 
   if (!segments.length) {
     await loadHomeCatalog();

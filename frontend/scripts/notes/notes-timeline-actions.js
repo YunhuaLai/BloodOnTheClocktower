@@ -5,8 +5,10 @@ import {
   adjustSuspectedRoles,
   deleteNominationRecord,
   saveDayPublicRecord,
+  setGamePhase,
   shiftGamePhase,
 } from "./notes-game-actions.js";
+import { noteSheetTrigger } from "./notes-sheet.js";
 import { renderNotesPage } from "./notes-shell.js";
 import { state } from "../state.js";
 
@@ -51,9 +53,10 @@ export function handleTimelineAction(action, button, game) {
   }
 
   if (action === "open-timeline-compose") {
+    noteSheetTrigger("timeline-compose", button);
+    state.notes.ui.phasePickerOpen = false;
     state.notes.ui.timelineComposeOpen = true;
     renderNotesPage();
-    document.querySelector("#timelineText")?.focus?.();
     return true;
   }
 
@@ -86,6 +89,37 @@ export function handleTimelineAction(action, button, game) {
   if (action === "advance-phase") {
     shiftGamePhase(game, Number(button.dataset.step) || 1);
     state.notes.ui.timelineEditDay = 0;
+    saveNotesState();
+    renderNotesPage();
+    return true;
+  }
+
+  if (action === "open-phase-picker") {
+    noteSheetTrigger("phase-picker", button);
+    state.notes.ui.timelineComposeOpen = false;
+    state.notes.ui.phasePickerOpen = true;
+    state.notes.ui.phasePickerExtraRounds = 0;
+    renderNotesPage();
+    return true;
+  }
+
+  if (action === "close-phase-picker") {
+    state.notes.ui.phasePickerOpen = false;
+    renderNotesPage();
+    return true;
+  }
+
+  if (action === "more-phase-rounds") {
+    state.notes.ui.phasePickerExtraRounds = (Number(state.notes.ui.phasePickerExtraRounds) || 0) + 6;
+    renderNotesPage();
+    return true;
+  }
+
+  // A phase picked in the sheet: the same as pressing − / + until it is reached.
+  if (action === "set-phase") {
+    setGamePhase(game, button.dataset.phaseType, Number(button.dataset.phaseNumber));
+    state.notes.ui.timelineEditDay = 0;
+    state.notes.ui.phasePickerOpen = false;
     saveNotesState();
     renderNotesPage();
     return true;

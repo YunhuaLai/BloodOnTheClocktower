@@ -630,7 +630,8 @@
 
 /* Way out to the encyclopedia: the site top bar is hidden on the notes pages. */
 .notes-stagebar {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  /* The phase control takes the width it needs (− 白天 12 ▾ +); 存活 gets the rest. */
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
 }
 

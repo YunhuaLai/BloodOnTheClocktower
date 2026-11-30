@@ -7,8 +7,9 @@ import { formatPhaseLabel, getAliveCount, getStandardSetup, getTotalPlayerCount,
 import { renderPlayersTab } from "./notes-players-tab-render.js";
 import { getClaimedRole } from "./notes-role-info.js";
 import { renderRoleInfoRoleDatalists } from "./notes-role-info-fields.js";
+import { renderNotesSheet, syncNotesSheet } from "./notes-sheet.js";
 import { renderStorytellerTab } from "./notes-storyteller-render.js";
-import { rememberTimelineGroupState, renderInferenceTab, renderTimelineTab } from "./notes-timeline-render.js";
+import { parseTimelinePhase, rememberTimelineGroupState, renderInferenceTab, renderTimelineTab } from "./notes-timeline-render.js";
 
 // The site top bar is hidden on /notes, so these are the way out to the encyclopedia.
 function renderWikiLinks() {
@@ -23,6 +24,7 @@ function renderWikiLinks() {
 
 function renderNotesStageBar(game) {
   const aliveCount = getAliveCount(game);
+  const phaseLabel = formatPhaseLabel(game.phaseType, game.phaseNumber);
 
   return `
     <header class="notes-stagebar">
@@ -37,7 +39,14 @@ function renderNotesStageBar(game) {
             aria-label="上一阶段"
             ${game.phaseType === "night" && Number(game.phaseNumber) <= 1 ? "disabled" : ""}
           >-</button>
-          <strong>${escapeHtml(formatPhaseLabel(game.phaseType, game.phaseNumber))}</strong>
+          <button
+            type="button"
+            class="notes-stagebar-phase-label"
+            data-notes-action="open-phase-picker"
+            data-sheet-trigger="phase-picker"
+            aria-haspopup="dialog"
+            aria-label="当前阶段：${escapeHtml(phaseLabel)}，点按选择阶段"
+          ><strong>${escapeHtml(phaseLabel)}</strong><span class="notes-stagebar-phase-caret" aria-hidden="true">▾</span></button>
           <button
             type="button"
             class="notes-stagebar-button"
@@ -54,6 +63,74 @@ function renderNotesStageBar(game) {
       <a class="notes-stagebar-link" href="/roles" data-link aria-label="打开角色百科，稍后可回到这局">百科</a>
     </header>
   `;
+}
+
+// Rounds listed in the phase picker: a couple past the current one (and past any round already recorded
+// in a day record or a timeline entry), at least four, plus whatever 更多轮次 added; never more than the
+// 99 a phase number allows.
+export function getPhasePickerRounds(game, extraRounds = 0) {
+  const current = Math.max(Number(game.phaseNumber) || 1, 1);
+  const recorded = Math.max(
+    0,
+    ...(game.dayRecords || []).map((record) => Number(record.dayNumber) || 0),
+    ...(game.timeline || []).map((entry) => parseTimelinePhase(entry.phase)?.phaseNumber || 0),
+  );
+  return Math.min(Math.max(current + 2, recorded + 1, 4) + Math.max(Number(extraRounds) || 0, 0), 99);
+}
+
+// The header's phase picker: one tap on a phase jumps there (same result as pressing − / + that often).
+function renderPhasePickerSheet(game) {
+  if (!state.notes?.ui?.phasePickerOpen) {
+    return "";
+  }
+
+  const extraRounds = Number(state.notes.ui.phasePickerExtraRounds) || 0;
+  const rounds = getPhasePickerRounds(game, extraRounds);
+  // After 更多轮次 focus goes to the first round it added; otherwise to the current phase.
+  const focusRound = extraRounds ? Math.max(rounds - 5, 1) : 0;
+  const isCurrent = (phaseType, round) => game.phaseType === phaseType && Number(game.phaseNumber) === round;
+  const renderChoice = (phaseType, round) => {
+    const label = formatPhaseLabel(phaseType, round);
+    const current = isCurrent(phaseType, round);
+    const autofocus = focusRound ? phaseType === "night" && round === focusRound : current;
+    return `
+      <button
+        type="button"
+        class="notes-phase-choice notes-phase-choice--${phaseType}${current ? " is-current" : ""}"
+        data-notes-action="set-phase"
+        data-phase-type="${phaseType}"
+        data-phase-number="${round}"
+        ${current ? 'aria-current="true"' : ""}${autofocus ? " data-sheet-autofocus" : ""}
+      >${escapeHtml(label)}${current ? "<small>当前</small>" : ""}</button>
+    `;
+  };
+  const rows = [];
+  for (let round = 1; round <= rounds; round += 1) {
+    rows.push(`
+      <div class="notes-phase-round">
+        <span class="notes-phase-round-label">第 ${round} 轮</span>
+        ${renderChoice("night", round)}
+        ${renderChoice("day", round)}
+      </div>
+    `);
+  }
+
+  return renderNotesSheet({
+    id: "phase-picker",
+    label: "选择阶段",
+    title: "跳到阶段",
+    closeAction: "close-phase-picker",
+    className: "notes-phase-sheet",
+    body: `
+      <p class="notes-phase-sheet-hint">点一个阶段直接切换，等同于连续点 − / +；已记的时间线、提名和死亡都会保留。</p>
+      <div class="notes-phase-grid">${rows.join("")}</div>
+      ${
+        rounds < 99
+          ? `<button type="button" class="secondary-link notes-phase-more" data-notes-action="more-phase-rounds">更多轮次</button>`
+          : ""
+      }
+    `,
+  });
 }
 
 function getOverviewClaimedRoleIds(game) {
@@ -1127,6 +1204,7 @@ function renderGamePage(notes, game) {
       ${renderRoleInfoRoleDatalists(game)}
       ${renderTravellerRoleNameDatalist(game)}
       ${renderTabBar()}
+      ${renderPhasePickerSheet(game)}
     </section>
   `;
   restoreDetailsState(app, detailsState);
@@ -1152,13 +1230,11 @@ export function renderNotesPage() {
 
   if (notes.ui.screen === "setup") {
     renderSetupPage(notes);
-    return;
-  }
-
-  if (notes.ui.screen !== "game" || !game) {
+  } else if (notes.ui.screen !== "game" || !game) {
     renderNotesHome(notes);
-    return;
+  } else {
+    renderGamePage(notes, game);
   }
-
-  renderGamePage(notes, game);
+  // Lock or release the page behind a bottom sheet, whichever way this render went.
+  syncNotesSheet();
 }

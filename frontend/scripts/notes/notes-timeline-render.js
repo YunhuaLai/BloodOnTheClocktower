@@ -4,6 +4,7 @@ import { escapeHtml, getOptionLabel } from "../utils.js";
 import { formatPhaseLabel, getPlayerLabel } from "./notes-core.js";
 import { cloneSuspectedRoles } from "../notes-state.js";
 import { renderBeyondWorldlineAnalysis } from "./notes-worldline-analysis.js";
+import { renderNotesSheet } from "./notes-sheet.js";
 
 function getTimelineTypeLabel(value) {
   return getOptionLabel(timelineTypeOptions, value);
@@ -308,7 +309,7 @@ function renderPastDayPicker(game, pastDays, editingDay) {
 
 function renderComposeEntry(game) {
   return `
-    <button type="button" class="notes-timeline-compose-card" data-notes-action="open-timeline-compose">
+    <button type="button" class="notes-timeline-compose-card" data-notes-action="open-timeline-compose" data-sheet-trigger="timeline-compose" aria-haspopup="dialog">
       <strong>+ 记一条信息</strong>
       <span>记入 ${escapeHtml(formatPhaseLabel(game.phaseType, game.phaseNumber))}</span>
     </button>
@@ -528,8 +529,34 @@ function renderFreeEntry(entry, showPhase) {
   `;
 }
 
+// During the day the current day's unsaved nominations are right there in the panel at the top (which
+// says they are written at the day's end once saved), so its group does not repeat the reminder. It
+// does while a past day's panel has taken the top's place.
+function isPendingShownAbove(game, record) {
+  if (game.phaseType !== "day" || Number(record?.dayNumber) !== Number(game.phaseNumber)) {
+    return false;
+  }
+  return !getEditingPastDay(game, getPastDayNumbers(game));
+}
+
+function renderGroupCount(group, showPending) {
+  if (!group.count) {
+    // Only the "not saved yet" reminder: "0 条" would read as if the day were empty.
+    return `<span class="notes-timeline-group-count notes-timeline-group-count--pending">未保存</span>`;
+  }
+  return `
+    <span class="notes-timeline-group-count">${group.count} 条</span>
+    ${showPending ? `<span class="notes-timeline-group-count notes-timeline-group-count--pending">未保存</span>` : ""}
+  `;
+}
+
 function renderTimelineGroups(game) {
-  const groups = buildTimelineGroups(game);
+  const groups = buildTimelineGroups(game)
+    .map((group) => ({
+      ...group,
+      pendingDay: group.pendingDay && !isPendingShownAbove(game, group.pendingDay) ? group.pendingDay : null,
+    }))
+    .filter((group) => group.count || group.pendingDay);
   if (!groups.length) {
     return `<div class="empty-state notes-timeline-empty">还没有记录。夜里点「+ 记一条」记下信息，白天在上方记提名和投票。</div>`;
   }
@@ -547,7 +574,7 @@ function renderTimelineGroups(game) {
               <summary>
                 <span class="notes-timeline-group-title">${escapeHtml(group.title)}</span>
                 ${isCurrent ? `<span class="notes-timeline-group-current">当前</span>` : ""}
-                <span class="notes-timeline-group-count">${group.count} 条</span>
+                ${renderGroupCount(group, Boolean(group.pendingDay))}
               </summary>
               <div class="notes-timeline-group-body">
                 ${group.structured.map(renderStructuredItem).join("")}
@@ -576,34 +603,32 @@ function renderComposeSheet(game) {
 
   const draft = getTimelineDraft();
   const phaseLabel = formatPhaseLabel(game.phaseType, game.phaseNumber);
-  return `
-    <div class="notes-timeline-sheet" role="dialog" aria-modal="true" aria-label="记一条">
-      <button type="button" class="notes-timeline-sheet-backdrop" data-notes-action="close-timeline-compose" aria-label="收起"></button>
-      <div class="notes-timeline-sheet-panel">
-        <div class="notes-timeline-sheet-head">
-          <strong>记一条 · ${escapeHtml(phaseLabel)}</strong>
-          <button type="button" class="secondary-link" data-notes-action="close-timeline-compose">收起</button>
-        </div>
-        <div class="notes-timeline-type-choices" role="radiogroup" aria-label="记录类型">
-          ${newTimelineTypeOptions
-            .map(
-              (option) => `
-                <label class="notes-timeline-type-choice">
-                  <input type="radio" name="timelineType" value="${option.value}" data-timeline-draft="type"${draft.type === option.value ? " checked" : ""} />
-                  <span>${escapeHtml(option.label)}</span>
-                </label>
-              `,
-            )
-            .join("")}
-        </div>
-        <label class="note-field">
-          <span>内容</span>
-          <textarea id="timelineText" rows="4" data-timeline-draft="text" placeholder="例如：3号说自己是共情者，得到 1">${escapeHtml(draft.text)}</textarea>
-        </label>
-        <button type="button" class="primary-link notes-timeline-submit" data-notes-action="add-timeline">记入 ${escapeHtml(phaseLabel)}</button>
+  return renderNotesSheet({
+    id: "timeline-compose",
+    label: "记一条",
+    title: `记一条 · ${escapeHtml(phaseLabel)}`,
+    closeAction: "close-timeline-compose",
+    className: "notes-timeline-sheet",
+    body: `
+      <div class="notes-timeline-type-choices" role="radiogroup" aria-label="记录类型">
+        ${newTimelineTypeOptions
+          .map(
+            (option) => `
+              <label class="notes-timeline-type-choice">
+                <input type="radio" name="timelineType" value="${option.value}" data-timeline-draft="type"${draft.type === option.value ? " checked" : ""} />
+                <span>${escapeHtml(option.label)}</span>
+              </label>
+            `,
+          )
+          .join("")}
       </div>
-    </div>
-  `;
+      <label class="note-field">
+        <span>内容</span>
+        <textarea id="timelineText" rows="4" data-timeline-draft="text" data-sheet-autofocus placeholder="例如：3号说自己是共情者，得到 1">${escapeHtml(draft.text)}</textarea>
+      </label>
+      <button type="button" class="primary-link notes-timeline-submit" data-notes-action="add-timeline">记入 ${escapeHtml(phaseLabel)}</button>
+    `,
+  });
 }
 
 export function renderTimelineTab(game) {
@@ -611,7 +636,7 @@ export function renderTimelineTab(game) {
     <section class="notes-panel notes-timeline-panel">
       ${renderPhaseMainAction(game)}
       ${renderTimelineGroups(game)}
-      <button type="button" class="notes-timeline-fab" data-notes-action="open-timeline-compose">+ 记一条</button>
+      <button type="button" class="notes-timeline-fab" data-notes-action="open-timeline-compose" data-sheet-trigger="timeline-compose" aria-haspopup="dialog">+ 记一条</button>
       ${renderComposeSheet(game)}
     </section>
   `;
