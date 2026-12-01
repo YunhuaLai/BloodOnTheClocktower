@@ -8,8 +8,9 @@ const COSTS = {
   poisonFirstNight: 8, // poisoned(seat, night): first night a source poisons this target
   poisonRepeatNight: 3, // each further night the same source poisons the same target
   misregister: 3, // misregister: per affected piece of information
-  globalInfoRule: 8, // a demon rule that makes townsfolk information false (Vortox)
-  gatekeyCorrectInfo: 18, // per observation, kept as the old per-failure charge
+  hintedMalfunction: 10, // a seat whose notes mention drunk/poison may malfunction (once per seat)
+  vortoxFalseInfo: 8, // per observation, as before stage 2, while Vortox is judged by name
+  gatekeyCorrectInfo: 18, // per observation, as before stage 2
   unexplained: 30, // per failure no hypothesis can explain
 
   // Evil sources are not constrained by their information; a small, per-source preference for
@@ -35,7 +36,16 @@ const COSTS = {
 // (at worst the greedy one) and flags the result.
 const SOLVER_NODE_LIMIT = 4000;
 
+// Worlds whose explanation cost cannot come within this of the best world's are not searched
+// exactly (scorer.js): they keep the greedy cost and are flagged approximate.
+const SOLVER_EXACT_MARGIN = 60;
+
+// Search nodes for a whole analysis, spent on the most promising worlds first (scorer.js).
+const SOLVER_TOTAL_NODE_LIMIT = 200000;
+
 module.exports = {
   COSTS,
+  SOLVER_EXACT_MARGIN,
   SOLVER_NODE_LIMIT,
+  SOLVER_TOTAL_NODE_LIMIT,
 };

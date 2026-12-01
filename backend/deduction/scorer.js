@@ -3,7 +3,7 @@
 const { checkObservation } = require("./checkers");
 const { getClaimRoleOptions } = require("./claims");
 const { checkHardConstraints, findClaimGroups } = require("./constraints");
-const { COSTS } = require("./costs");
+const { COSTS, SOLVER_EXACT_MARGIN, SOLVER_NODE_LIMIT, SOLVER_TOTAL_NODE_LIMIT } = require("./costs");
 const { buildSeatInfo, explainWorld, findMalfunctionSources } = require("./explain");
 const { extractObservations, getPlayerRole } = require("./observations");
 const { formatSeatList, generateWorlds, hasEvil, isDemon } = require("./worlds");
@@ -82,7 +82,7 @@ function baselineCosts(world, context) {
   return costs;
 }
 
-function evaluateWorld(world, context) {
+function evaluateWorld(world, context, options = {}) {
   const trueObservations = [];
   const failures = [];
   context.observations.forEach((observation) => {
@@ -90,14 +90,18 @@ function evaluateWorld(world, context) {
   });
 
   const baseline = baselineCosts(world, context);
-  const { requirements, violations } = checkHardConstraints(world, context);
-  const explained = explainWorld(world, failures, requirements, context);
+  const constraints = checkHardConstraints(world, context);
+  const baselineCost = baseline.reduce((sum, item) => sum + item.cost, 0);
+  const explained = explainWorld(world, failures, constraints.requirements, context, {
+    ...options,
+    cutoff: options.cutoff === undefined ? undefined : options.cutoff - baselineCost,
+  });
+  const violations = [...constraints.violations, ...explained.violations];
   const falseObservations = failures.map((observation) => ({
     observation,
     explanation: explained.explanations.get(observation.id),
   }));
-  const cost =
-    baseline.reduce((sum, item) => sum + item.cost, 0) + explained.cost;
+  const cost = baselineCost + explained.cost;
 
   return {
     world,
@@ -114,6 +118,10 @@ function evaluateWorld(world, context) {
       .filter((hypothesis) => hypothesis.type === "unexplained")
       .reduce((sum, hypothesis) => sum + hypothesis.covers.length, 0),
     solverFallback: explained.fallback,
+    // The cost may be above the minimum: the node budget ran out, or the world was too far behind
+    // the best one to be worth an exact search.
+    approximate: explained.approximate,
+    solverNodes: explained.nodes,
   };
 }
 
@@ -216,12 +224,42 @@ function buildContext(game, catalog, players, observations) {
   };
 }
 
+/**
+ * Two passes. A greedy pass gives every world an upper-bound cost. Then worlds are searched exactly
+ * in order of that cost, cheapest first, while the analysis-wide node budget lasts, and only when
+ * their lower bound comes within SOLVER_EXACT_MARGIN of the best feasible cost. The rest keep the
+ * greedy cost (flagged approximate): too far behind, or past the budget, to change the top results.
+ */
+function evaluateAll(worlds, context) {
+  const greedy = worlds.map((world) => evaluateWorld(world, context, { nodeLimit: 0 }));
+  const best = greedy.reduce((min, result) => (result.feasible ? Math.min(min, result.cost) : min), Infinity);
+  const cutoff = best === Infinity ? undefined : best + SOLVER_EXACT_MARGIN;
+  const order = greedy.map((result, index) => index).sort((left, right) => greedy[left].cost - greedy[right].cost);
+  const results = [...greedy];
+  let budget = SOLVER_TOTAL_NODE_LIMIT;
+
+  for (const index of order) {
+    if (budget <= 0) {
+      break;
+    }
+
+    const result = evaluateWorld(worlds[index], context, {
+      cutoff,
+      nodeLimit: Math.min(SOLVER_NODE_LIMIT, budget),
+    });
+    budget -= result.solverNodes;
+    results[index] = result;
+  }
+
+  return results;
+}
+
 function analyzeWorlds(game, catalog) {
   const extraction = extractObservations(game, catalog);
   const { players, observations, unsupported } = extraction;
   const { worlds, setup } = generateWorlds(game, players);
   const context = buildContext(game, catalog, players, observations);
-  const evaluated = worlds.map((world) => evaluateWorld(world, context)).sort(compareResults);
+  const evaluated = evaluateAll(worlds, context).sort(compareResults);
   const results = addRelativeMatchScores(evaluated.slice(0, 20));
 
   return {

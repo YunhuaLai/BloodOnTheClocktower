@@ -171,3 +171,83 @@ test("analyzeWorlds keeps infeasible worlds after the feasible ones and counts t
   assert.equal(analysis.results[firstInfeasible].matchScore, 1);
   assert.match(analysis.results[firstInfeasible].violations[0].text, /管家/);
 });
+
+test("unphased (v2) rows of different players get separate poison slots", () => {
+  const ctx = context(seats(7), { 1: roles.butler, 2: roles.butler });
+  // Both are row 1 of their player, but different players' rows: both can be poisoned.
+  const v2 = [
+    { id: "a", sourceSeat: 1, rowIndex: 1, phase: null },
+    { id: "b", sourceSeat: 2, rowIndex: 1, phase: null },
+  ];
+  const separate = explainWorld(world(5, [6]), v2, [], ctx);
+  assert.equal(separate.cost, 2 * COSTS.poisonFirstNight);
+  assert.deepEqual(separate.hypotheses.map((item) => item.type), ["poisoned", "poisoned"]);
+});
+
+test("at most one drunk per world", () => {
+  const ctx = context(seats(7), { 1: roles.fortuneTeller, 2: roles.fortuneTeller, 3: roles.fortuneTeller });
+  const result = explainWorld(world(5, [6]), [failure(1, 1), failure(2, 2), failure(3, 3)], [], ctx);
+  const types = result.hypotheses.map((item) => item.type).sort();
+  assert.deepEqual(types, ["drunk", "poisoned", "poisoned"]);
+  assert.equal(result.cost, COSTS.drunk + 2 * COSTS.poisonFirstNight);
+});
+
+test("two duplicate claims cannot both be explained by the single drunk", () => {
+  const ctx = context(seats(7), {
+    1: roles.fortuneTeller,
+    2: roles.fortuneTeller,
+    3: { id: "chef", name: "厨师", type: "townsfolk" },
+    4: { id: "chef", name: "厨师", type: "townsfolk" },
+  });
+  const { requirements, violations } = checkHardConstraints(world(5, [6]), ctx);
+  assert.equal(violations.length, 0);
+  assert.equal(requirements.length, 2);
+  const result = explainWorld(world(5, [6]), [], requirements, ctx);
+  assert.equal(result.violations.length, 1);
+  assert.equal(result.violations[0].type, "duplicate_claim");
+});
+
+test("notes hinting at poison allow a per-seat malfunction but not a drunk", () => {
+  const hinted = context(seats(7, { 2: { notes: "可能中毒" } }), { 2: roles.butler, 3: roles.butler }, { poison: false });
+  const result = explainWorld(world(5, [6]), [failure(2, 1), failure(2, 2)], [], hinted);
+  assert.deepEqual(result.hypotheses.map((item) => item.type), ["possible_poison"]);
+  assert.equal(result.cost, COSTS.hintedMalfunction);
+  assert.equal(hinted.seatInfo.get(2).canBeDrunk, false);
+});
+
+test("a demon claiming Vortox explains each townsfolk failure separately, as before", () => {
+  const ctx = context(seats(7, { 5: { claim: "涡流" } }), {
+    1: roles.fortuneTeller,
+    5: { id: "vortox", name: "涡流", type: "demon" },
+  }, { poison: false });
+  const result = explainWorld(world(5, [6]), [failure(1, 1), failure(1, 2)], [], ctx, { maxDrunks: 0 });
+  assert.deepEqual(result.hypotheses.map((item) => item.type), ["global_false_info", "global_false_info"]);
+  assert.equal(result.cost, 2 * COSTS.vortoxFalseInfo);
+});
+
+test("past the cutoff the greedy cover is kept and flagged approximate", () => {
+  const ctx = context(seats(7), { 1: roles.butler, 2: roles.butler });
+  const failures = [failure(1, 1), failure(2, 1), failure(2, 2), failure(2, 3)];
+  const cut = explainWorld(world(5, [6]), failures, [], ctx, { cutoff: 0 });
+  assert.equal(cut.approximate, true);
+  assert.equal(cut.nodes, 0);
+  assert.equal(cut.cost, 2 * COSTS.poisonFirstNight + COSTS.unexplained + COSTS.poisonRepeatNight);
+  const exact = explainWorld(world(5, [6]), failures, [], ctx);
+  assert.equal(exact.approximate, false);
+});
+
+test("analyzeWorlds reports how each world was solved", () => {
+  const game = {
+    playerCount: 5,
+    timeline: [],
+    dayRecords: [],
+    players: Array.from({ length: 5 }, (_, index) => ({ id: `p${index + 1}`, seat: index + 1, status: "alive" })),
+  };
+  const analysis = analyzeWorlds(game, { roles: [], scripts: [] });
+  analysis.results.forEach((result) => {
+    assert.equal(typeof result.solverFallback, "boolean");
+    assert.equal(typeof result.approximate, "boolean");
+    assert.ok(Array.isArray(result.hypotheses));
+    assert.equal(result.feasible, true);
+  });
+});
