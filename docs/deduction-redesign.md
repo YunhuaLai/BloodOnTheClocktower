@@ -264,6 +264,10 @@ frontend/scripts/notes/
 - ~~Worker 的单次运行没有超时~~：已加超时 `ANALYSIS_WORKER_TIMEOUT_MS = 20000`（`notes-analysis-client.js`），超时后终止 Worker、这一次回退到接口；这个 Worker 之前回答过就在下一次重新建，从没回答过（多半没加载完）就和加载失败一样，这一页之后都走接口。取消正在进行的分析时仍然重建 Worker：核心是同步计算，只能 `terminate()` 停下；实测新建一个模块 Worker 约 18 毫秒（复用约 1 毫秒），远小于被取消的那次分析，所以保留现状。
 - 服务端回退路径慢（见 10.3）。
 - ~~`explain.js` 超过 1000 行~~：已按职责拆成 6 个文件（见第 6 节），纯重构，对外导出不变；拆分前后所有基准局的 `analyzeWorlds` / `analyzeAllWorlds` 输出深度相等。
-- `npm run deduction:check` 报告有 213 处待同步，重做开始前就存在，尚未处理。
+- `npm run deduction:check` 原本报告 213 处待同步。原因不是推断规则变了（`deduction-profile-inference.js` 从 5 月起没改过推断逻辑），而是 11 月 23 日和 24 日两次重新生成能力数据时，把 210 个角色的 `abilityMeta.recordable` 改成了 `false`，却没有重新同步推理画像；按文本推断（`inferByText`）只对可记录的角色生效，所以这些画像现在会被删除。另有 3 个角色的 `recordable` 本来就是 `false`，或者一直是 `true`。处理结果：
+  - **已写回 134 个**：不可记录、未审核、自动生成的角色上残留的 `action_history`（130 个）/ `natural_language`（4 个）画像。推理只用这两类做标签，删除后不影响分析结果。
+  - **未写回 77 个**：不可记录角色上的 `effectType: poison_drunk`（如 r1024 道具[吟游花间酒]"非恶魔玩家醉酒"）。第 5 节的降级规则靠它允许"可能失能"假设，删掉会让含这些角色的剧本失去这个解释，而这些角色确实会致醉/致毒。要不要让 `inferByText` 对 `poison_drunk` 不再要求可记录，需要用户决定。
+  - **未写回 2 个**：r161 考古学家（`poison_drunk` 会变成 `natural_language`）；r818 大人物（会丢掉手写的 `note`，`source` 从 manual 变成 inferred）。
+  - 现在 `deduction:check` 报告 79 处，就是上面未写回的这些。
 - 首批只有暗流涌动的 7 个角色和涡流写了 `worldEffects`，其余剧本走第 5 节的降级规则。
 - 推理核心现在作为前端代码公开提供。
