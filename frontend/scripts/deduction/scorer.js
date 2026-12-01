@@ -1,14 +1,14 @@
 // Orchestrates the world ranking: enumerate worlds, check observations, explain the failures with
 // the cheapest hypotheses, apply hard constraints, sort. Every number comes from costs.js.
-const { checkObservation } = require("./checkers");
-const { getClaimRoleOptions } = require("./claims");
-const { findClaimGroups } = require("./constraints");
-const { COSTS, SOLVER_EXACT_MARGIN, SOLVER_NODE_LIMIT, SOLVER_TOTAL_NODE_LIMIT } = require("./costs");
-const { collectEffects } = require("./effects");
-const { buildSeatInfo, explainWorld } = require("./explain");
-const { summarizeWorlds } = require("./summary");
-const { extractObservations, getPlayerRole } = require("./observations");
-const { formatSeatList, generateWorlds, hasEvil, isDemon } = require("./worlds");
+import { checkObservation } from "./checkers.js";
+import { getClaimRoleOptions } from "./claims.js";
+import { findClaimGroups } from "./constraints.js";
+import { COSTS, SOLVER_EXACT_MARGIN, SOLVER_NODE_LIMIT, SOLVER_TOTAL_NODE_LIMIT } from "./costs.js";
+import { collectEffects } from "./effects.js";
+import { buildSeatInfo, explainWorld } from "./explain.js";
+import { summarizeWorlds } from "./summary.js";
+import { extractObservations, getPlayerRole } from "./observations.js";
+import { formatSeatList, generateWorlds, hasEvil, isDemon } from "./worlds.js";
 
 function roleShapeCost(role, seat, world) {
   if (!role) {
@@ -233,14 +233,14 @@ function buildContext(game, catalog, players, observations) {
  * their lower bound comes within SOLVER_EXACT_MARGIN of the best feasible cost. The rest keep the
  * greedy cost (flagged approximate): too far behind, or past the budget, to change the top results.
  */
-function evaluateAll(worlds, context) {
+function evaluateAll(worlds, context, { totalNodeLimit = SOLVER_TOTAL_NODE_LIMIT } = {}) {
   const memos = worlds.map(() => ({}));
   const greedy = worlds.map((world, index) => evaluateWorld(world, context, { nodeLimit: 0 }, memos[index]));
   const best = greedy.reduce((min, result) => (result.feasible ? Math.min(min, result.cost) : min), Infinity);
   const cutoff = best === Infinity ? undefined : best + SOLVER_EXACT_MARGIN;
   const order = greedy.map((result, index) => index).sort((left, right) => greedy[left].cost - greedy[right].cost);
   const results = [...greedy];
-  let budget = SOLVER_TOTAL_NODE_LIMIT;
+  let budget = totalNodeLimit;
 
   for (const index of order) {
     if (budget <= 0) {
@@ -260,21 +260,22 @@ function evaluateAll(worlds, context) {
   return results;
 }
 
-function evaluateGame(game, catalog) {
+function evaluateGame(game, catalog, options) {
   const extraction = extractObservations(game, catalog);
   const { players, observations, unsupported } = extraction;
   const context = buildContext(game, catalog, players, observations);
   const { worlds, setup } = generateWorlds(game, players, context.effects);
-  const evaluated = evaluateAll(worlds, context).sort(compareResults);
+  const evaluated = evaluateAll(worlds, context, options).sort(compareResults);
   return { setup, players, observations, unsupported, worlds, evaluated };
 }
 
 /**
  * Every world, sorted like analyzeWorlds and described like its results, not just the top 20.
  * For tests and offline checks only: describing thousands of worlds is too slow for a request.
+ * options.totalNodeLimit overrides the analysis-wide solver budget (SOLVER_TOTAL_NODE_LIMIT).
  */
-function analyzeAllWorlds(game, catalog) {
-  return addRelativeMatchScores(evaluateGame(game, catalog).evaluated);
+function analyzeAllWorlds(game, catalog, options = {}) {
+  return addRelativeMatchScores(evaluateGame(game, catalog, options).evaluated);
 }
 
 function analyzeWorlds(game, catalog) {
@@ -297,7 +298,7 @@ function analyzeWorlds(game, catalog) {
   };
 }
 
-module.exports = {
+export {
   analyzeAllWorlds,
   analyzeWorlds,
 };

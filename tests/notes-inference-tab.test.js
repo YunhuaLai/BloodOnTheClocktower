@@ -122,6 +122,8 @@ test("the 推理 tab shows the analysis area first, then suspected roles, then �
     assert.ok(html.indexOf(`data-inference-field="${field}"`) > memo);
   }
   assert.ok(html.includes("正在计算局势"));
+  // Let the analysis request queued by the renders finish before the stubs are torn down.
+  await settle();
 });
 
 test("with nothing computable the 推理 tab shows a guide instead of a blank space", async (t) => {
@@ -190,6 +192,8 @@ test("suspected roles added and edited on the 推理 tab are saved", async (t) =
   const savedGame = saved.games.find((item) => item.id === game.id);
   assert.deepEqual(savedGame.suspectedRoles, [{ role: "投毒者", note: "3号说的" }]);
   assert.match(modules.app.innerHTML, /value="投毒者"/);
+  // Let the analysis request queued by the renders finish before the stubs are torn down.
+  await settle();
 });
 
 test("the 玩家 tab does not carry the analysis, suspected roles or game management buttons", async (t) => {
@@ -235,6 +239,8 @@ test("game management sits in the 详情 body with 删除这局 on its own row",
     assert.ok(tabHtml.slice(0, tabHtml.indexOf("</details>")).includes('data-notes-action="delete-game"'));
     assert.ok(!tabHtml.includes("travellerRoleInput", tabHtml.indexOf("</details>")));
   }
+  // Let the analysis request queued by the renders finish before the stubs are torn down.
+  await settle();
 });
 
 test("deleting from 详情 still asks first", async (t) => {

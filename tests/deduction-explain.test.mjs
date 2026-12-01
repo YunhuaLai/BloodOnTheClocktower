@@ -1,11 +1,11 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const { analyzeWorlds } = require("../backend/deduction/scorer");
-const { checkHardConstraints, findClaimGroups } = require("../backend/deduction/constraints");
-const { COSTS } = require("../backend/deduction/costs");
-const { collectEffects } = require("../backend/deduction/effects");
-const { buildSeatInfo, explainWorld } = require("../backend/deduction/explain");
-const { generateWorlds, makeWorld } = require("../backend/deduction/worlds");
+import test from "node:test";
+import assert from "node:assert/strict";
+import { analyzeWorlds } from "../frontend/scripts/deduction/scorer.js";
+import { checkHardConstraints, findClaimGroups } from "../frontend/scripts/deduction/constraints.js";
+import { COSTS } from "../frontend/scripts/deduction/costs.js";
+import { collectEffects } from "../frontend/scripts/deduction/effects.js";
+import { buildSeatInfo, explainWorld } from "../frontend/scripts/deduction/explain.js";
+import { generateWorlds, makeWorld } from "../frontend/scripts/deduction/worlds.js";
 
 function effect(type, fields = {}) {
   return { type, ...fields };

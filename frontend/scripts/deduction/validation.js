@@ -1,4 +1,4 @@
-const { countRoleInfoRows } = require("./role-info-rows");
+import { countRoleInfoRows } from "./role-info-rows.js";
 
 const MIN_PLAYER_COUNT = 5;
 const MAX_PLAYER_COUNT = 15;
@@ -82,7 +82,7 @@ function validateDeductionGame(game) {
   return errors;
 }
 
-module.exports = {
+export {
   MAX_PLAYER_COUNT,
   MAX_TRAVELLER_COUNT,
   MIN_PLAYER_COUNT,

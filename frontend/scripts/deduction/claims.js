@@ -158,7 +158,7 @@ function getClaimedRole(playerOrClaim, game, catalog) {
   );
 }
 
-module.exports = {
+export {
   getClaimRoleOptions,
   getClaimedRole,
   getGameScript,

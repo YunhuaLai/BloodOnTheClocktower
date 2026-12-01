@@ -42,7 +42,7 @@
   - `reviewStatus: auto` 表示自动生成未人工确认；`needs_review` 表示复杂技能需复核；`reviewed` 表示人工确认；`source_changed` 表示官方源文本变化后需要重新确认
   - `reviewed` 的角色带 `abilitySemantics.review`（审核者、`reviewerKind: ai|human`、日期、范围）；`ai` 表示 AI 审核、尚未经维护者抽查。`sync-*` 脚本不会改写已审核角色的 `abilityPattern` 和 `deduction`
   - 用 `npm run ability-review:audit -- --script=s001` 按剧本收录数查看审核进度，报告写到 `tmp/`
-- `abilityData.deduction.worldEffects`（可选，手写）告诉推理模块这个角色在场时世界可以怎样变化。可以写在任何 `status` 下；没有 `deduction` 的角色先补 `status: world_effect` 和 `effectType`。每项一个 `type`，各类型的字段如下（以 `backend/deduction/effects.js` 的 `WORLD_EFFECT_SPEC` 为准，`npm run validate:data` 会校验）：
+- `abilityData.deduction.worldEffects`（可选，手写）告诉推理模块这个角色在场时世界可以怎样变化。可以写在任何 `status` 下；没有 `deduction` 的角色先补 `status: world_effect` 和 `effectType`。每项一个 `type`，各类型的字段如下（以 `frontend/scripts/deduction/effects.js` 的 `WORLD_EFFECT_SPEC` 为准，`npm run validate:data` 会校验）：
 
   | `type` | 含义 | 字段 | 例子 |
   | --- | --- | --- | --- |

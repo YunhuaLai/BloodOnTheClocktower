@@ -1,4 +1,4 @@
-// Hand-built benchmark games for backend/deduction (暗流涌动 roles only).
+// Hand-built benchmark games for the deduction core (frontend/scripts/deduction) (暗流涌动 roles only).
 // Each game is rule-consistent from the storyteller's grimoire: `truth` is what the
 // storyteller knows, `game` is only what the players recorded on the notes page.
 //

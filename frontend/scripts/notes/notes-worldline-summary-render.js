@@ -1,4 +1,4 @@
-// Rendering for the analysis summary (backend/deduction/summary.js) and the per-world hypotheses.
+// Rendering for the analysis summary (frontend/scripts/deduction/summary.js) and the per-world hypotheses.
 // Pure functions of the analysis response; notes-worldline-analysis.js composes them.
 import { escapeHtml } from "../utils.js";
 
@@ -126,8 +126,43 @@ function successionText(world) {
   return `${succession.fromSeat}号原为恶魔，${phase}由${succession.toSeat}号继任`;
 }
 
-/** The world's line of seats; a succession is spelled out instead of listing the dead demon as a minion. */
-export function renderWorldTeam(result) {
+function evilSeatKey(result) {
+  return [...(result?.world?.evilSeats || [])]
+    .map(Number)
+    .sort((left, right) => left - right)
+    .join(",");
+}
+
+/**
+ * For each shown result, whether it is a base world whose succession variant is also shown: same
+ * evil seats, and the variant's former demon is this world's demon. Without a line saying no
+ * succession happened, the two cards are easy to mistake for the same world. Worlds that merely
+ * share evil seats with a different demon (3 demon/6 minion vs 6 demon/3 minion) are not twins.
+ */
+export function findSeatTwins(results) {
+  return results.map((result) => {
+    const world = result?.world;
+    if (!world || world.succession) {
+      return false;
+    }
+
+    const key = evilSeatKey(result);
+    return results.some(
+      (other) =>
+        other !== result &&
+        other?.world?.succession &&
+        Number(other.world.succession.fromSeat) === Number(world.demonSeat) &&
+        evilSeatKey(other) === key,
+    );
+  });
+}
+
+/**
+ * The world's line of seats; a succession is spelled out instead of listing the dead demon as a
+ * minion. `twin` (findSeatTwins): this base world's succession variant is also shown, so it says
+ * no succession happened instead of looking identical.
+ */
+export function renderWorldTeam(result, { twin = false } = {}) {
   const world = result.world || {};
   const succession = successionText(world);
   const minions = succession
@@ -139,6 +174,11 @@ export function renderWorldTeam(result) {
       恶魔 ${escapeHtml(world.demonSeat)}号；爪牙 ${escapeHtml(minionText)}；邪恶方 ${escapeHtml(result.evilText || "")}
     </p>
     ${succession ? `<p class="notes-world-succession">${escapeHtml(succession)}</p>` : ""}
+    ${
+      !succession && twin
+        ? `<p class="notes-world-succession">${escapeHtml(`恶魔全程是${world.demonSeat}号，没有传位（另有同座位的传位局势）`)}</p>`
+        : ""
+    }
   `;
 }
 

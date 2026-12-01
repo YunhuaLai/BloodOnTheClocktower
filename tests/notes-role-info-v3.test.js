@@ -4,9 +4,16 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { extractObservations } = require("../backend/deduction/observations");
-const { getRoleInfoRows: getBackendRoleInfoRows } = require("../backend/deduction/role-info-rows");
-const { validateDeductionGame } = require("../backend/deduction/validation");
+let extractObservations;
+let getBackendRoleInfoRows;
+let validateDeductionGame;
+
+// The deduction core is ESM (frontend/scripts/deduction); load it once before the tests.
+test.before(async () => {
+  ({ extractObservations } = await import("../frontend/scripts/deduction/observations.js"));
+  ({ getRoleInfoRows: getBackendRoleInfoRows } = await import("../frontend/scripts/deduction/role-info-rows.js"));
+  ({ validateDeductionGame } = await import("../frontend/scripts/deduction/validation.js"));
+});
 
 const seatField = (key, label = key) => ({ key, type: "seat", label });
 const supported = (...templates) => ({ status: "supported", source: "manual", templates });

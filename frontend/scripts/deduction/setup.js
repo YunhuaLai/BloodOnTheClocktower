@@ -16,6 +16,6 @@ function getStandardSetup(playerCount) {
   return STANDARD_SETUPS[Number(playerCount)] || STANDARD_SETUPS[10];
 }
 
-module.exports = {
+export {
   getStandardSetup,
 };

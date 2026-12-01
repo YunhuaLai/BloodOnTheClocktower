@@ -207,9 +207,10 @@ function misregistrationOf(role) {
   return effect ? { role, modes: registrationModes(effect.registersAs) } : null;
 }
 
-module.exports = {
+export {
   WORLD_EFFECT_SPEC,
   WORLD_EFFECT_TYPES,
+  changesCountsUnmodelled,
   collectEffects,
   isDegradedMalfunctionRole,
   misregistrationOf,

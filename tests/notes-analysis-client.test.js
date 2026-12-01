@@ -1,0 +1,282 @@
+// notes-analysis-client.js: world-line analysis runs in a module Web Worker, falls back to
+// /api/deduction/analyze, caches by signature and drops superseded results.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+const roles = [
+  { id: "r001", name: "洗衣妇", type: "townsfolk" },
+  { id: "r002", name: "图书管理员", type: "townsfolk" },
+  { id: "r999", name: "无关角色", type: "townsfolk" },
+];
+const scripts = [{ id: "s001", name: "暗流涌动", roleIds: ["r001", "r002"] }];
+
+// A stand-in for the browser Worker: records messages; the test replies or fails it by hand.
+function createWorkerStub() {
+  const instances = [];
+  class FakeWorker {
+    constructor(url, options) {
+      this.url = String(url);
+      this.options = options;
+      this.messages = [];
+      this.listeners = { message: [], error: [], messageerror: [] };
+      this.terminated = false;
+      instances.push(this);
+    }
+
+    addEventListener(type, listener) {
+      this.listeners[type].push(listener);
+    }
+
+    postMessage(data) {
+      this.messages.push(structuredClone(data));
+    }
+
+    terminate() {
+      this.terminated = true;
+    }
+
+    reply(data) {
+      this.listeners.message.forEach((listener) => listener({ data }));
+    }
+
+    fail(message = "load failed") {
+      this.listeners.error.forEach((listener) => listener({ message, preventDefault() {} }));
+    }
+
+    get last() {
+      return this.messages.at(-1);
+    }
+  }
+  return { FakeWorker, instances };
+}
+
+async function loadClient(t, { worker = true, catalogLoaded = true } = {}) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-analysis-client-"));
+  const previous = {
+    window: global.window,
+    document: global.document,
+    fetch: global.fetch,
+    Worker: global.Worker,
+    warn: console.warn,
+  };
+  const storage = new Map();
+  global.window = {
+    localStorage: {
+      getItem: (key) => storage.get(key) || null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: (key) => storage.delete(key),
+    },
+  };
+  global.document = { querySelector: () => null, getElementById: () => null };
+  const fetchCalls = [];
+  let apiResponse = { results: [], source: "api" };
+  global.fetch = async (url, options) => {
+    fetchCalls.push({ url, body: JSON.parse(options.body) });
+    return { ok: true, json: async () => apiResponse };
+  };
+  const stub = createWorkerStub();
+  if (worker) {
+    global.Worker = stub.FakeWorker;
+  } else {
+    delete global.Worker;
+  }
+  console.warn = () => {};
+
+  fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
+  fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
+  const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
+  const state = (await load("state.js")).state;
+  const client = await load("notes/notes-analysis-client.js");
+  state.roles = roles;
+  state.scripts = scripts;
+  state.catalog.fullLoaded = catalogLoaded;
+
+  t.after(() => {
+    Object.entries(previous).forEach(([key, value]) => {
+      if (key === "warn") {
+        console.warn = value;
+      } else if (value === undefined) {
+        delete global[key];
+      } else {
+        global[key] = value;
+      }
+    });
+    const resolved = path.resolve(directory);
+    assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
+    fs.rmSync(resolved, { recursive: true, force: true });
+  });
+
+  return {
+    client,
+    fetchCalls,
+    workers: stub.instances,
+    setApiResponse: (value) => {
+      apiResponse = value;
+    },
+  };
+}
+
+const gameA = { scriptId: "s001", players: [{ seat: 1, claim: "洗衣妇" }] };
+const gameB = { scriptId: "s001", players: [{ seat: 1, claim: "图书管理员" }] };
+
+async function tick() {
+  await new Promise((resolve) => setImmediate(resolve));
+}
+
+test("analysis runs in a module worker with a catalogue subset, then comes from the cache", async (t) => {
+  const { client, fetchCalls, workers } = await loadClient(t);
+  const pending = client.loadWorldlineAnalysis(gameA);
+  assert.equal(workers.length, 1);
+  assert.deepEqual(workers[0].options, { type: "module" });
+  assert.match(workers[0].url, /notes\/notes-analysis-worker\.js$/);
+
+  const message = workers[0].last;
+  assert.deepEqual(message.game, gameA);
+  assert.deepEqual(message.catalog.scripts.map((script) => script.id), ["s001"]);
+  assert.deepEqual(message.catalog.roles.map((role) => role.id), ["r001", "r002"]);
+
+  const analysis = { results: [{ cost: 0 }], source: "worker" };
+  workers[0].reply({ id: message.id, analysis, elapsedMs: 12.5 });
+  assert.deepEqual(await pending, analysis);
+  assert.deepEqual(client.getWorldlineAnalysisStats(), { source: "worker", elapsedMs: 12.5 });
+
+  assert.deepEqual(client.getCachedWorldlineAnalysis(gameA), analysis);
+  assert.deepEqual(await client.loadWorldlineAnalysis({ ...gameA }), analysis);
+  assert.equal(workers[0].messages.length, 1, "a cache hit posts nothing");
+  assert.equal(fetchCalls.length, 0, "the API is not called on the normal path");
+});
+
+test("the same game requested twice while running shares one worker run", async (t) => {
+  const { client, workers } = await loadClient(t);
+  const first = client.loadWorldlineAnalysis(gameA);
+  const second = client.loadWorldlineAnalysis(gameA);
+  assert.equal(first, second);
+  assert.equal(workers[0].messages.length, 1);
+  workers[0].reply({ id: workers[0].last.id, analysis: { results: [] } });
+  await first;
+});
+
+test("a newer game supersedes the running analysis; the stale result is dropped", async (t) => {
+  const { client, fetchCalls, workers } = await loadClient(t);
+  const stale = client.loadWorldlineAnalysis(gameA);
+  const staleId = workers[0].last.id;
+  const fresh = client.loadWorldlineAnalysis(gameB);
+
+  await assert.rejects(stale, (error) => client.isStaleAnalysisError(error));
+  assert.equal(workers[0].terminated, true, "the busy worker is terminated");
+  assert.equal(workers.length, 2, "a new worker takes the newer request");
+
+  // A late reply from the old worker (or with the old id) changes nothing.
+  workers[0].reply({ id: staleId, analysis: { results: ["stale"] } });
+  workers[1].reply({ id: staleId, analysis: { results: ["stale"] } });
+  assert.equal(client.getCachedWorldlineAnalysis(gameA), null);
+
+  workers[1].reply({ id: workers[1].last.id, analysis: { results: ["fresh"] } });
+  assert.deepEqual(await fresh, { results: ["fresh"] });
+  assert.equal(fetchCalls.length, 0);
+
+  // The stale game is not stuck: asking again analyses it anew.
+  const again = client.loadWorldlineAnalysis(gameA);
+  workers[1].reply({ id: workers[1].last.id, analysis: { results: ["again"] } });
+  assert.deepEqual(await again, { results: ["again"] });
+});
+
+test("a worker that fails to load falls back to the API, and later requests skip the worker", async (t) => {
+  const { client, fetchCalls, workers, setApiResponse } = await loadClient(t);
+  setApiResponse({ results: ["from api"] });
+  const pending = client.loadWorldlineAnalysis(gameA);
+  workers[0].fail("Failed to load module script");
+  assert.deepEqual(await pending, { results: ["from api"] });
+  assert.equal(fetchCalls.length, 1);
+  assert.equal(fetchCalls[0].url, "/api/deduction/analyze");
+  assert.deepEqual(fetchCalls[0].body, { game: gameA });
+  assert.equal(client.getWorldlineAnalysisStats().source, "api");
+
+  await client.loadWorldlineAnalysis(gameB);
+  assert.equal(workers.length, 1, "no new worker after a load failure");
+  assert.equal(fetchCalls.length, 2);
+});
+
+test("an error thrown inside the analysis falls back to the API for that request", async (t) => {
+  const { client, fetchCalls, workers, setApiResponse } = await loadClient(t);
+  setApiResponse({ results: ["from api"] });
+  const pending = client.loadWorldlineAnalysis(gameA);
+  workers[0].reply({ id: workers[0].last.id, error: "TypeError: boom" });
+  assert.deepEqual(await pending, { results: ["from api"] });
+  assert.equal(fetchCalls.length, 1);
+
+  const next = client.loadWorldlineAnalysis(gameB);
+  assert.equal(workers[0].messages.length, 2, "the worker is kept for the next request");
+  workers[0].reply({ id: workers[0].last.id, analysis: { results: ["worker"] } });
+  assert.deepEqual(await next, { results: ["worker"] });
+});
+
+test("an invalid game is rejected without calling the API", async (t) => {
+  const { client, fetchCalls, workers } = await loadClient(t);
+  const pending = client.loadWorldlineAnalysis(gameA);
+  workers[0].reply({ id: workers[0].last.id, invalid: ["players must be an array"] });
+  await assert.rejects(pending, /Invalid game payload/);
+  assert.equal(fetchCalls.length, 0);
+  assert.equal(client.getCachedWorldlineAnalysis(gameA), null);
+});
+
+test("without Worker support, the API is used", async (t) => {
+  const noWorker = await loadClient(t, { worker: false });
+  noWorker.setApiResponse({ results: ["api"] });
+  assert.deepEqual(await noWorker.client.loadWorldlineAnalysis(gameA), { results: ["api"] });
+  assert.equal(noWorker.fetchCalls.length, 1);
+});
+
+test("before the full catalogue is loaded, the API is used", async (t) => {
+  const { client, fetchCalls, workers } = await loadClient(t, { catalogLoaded: false });
+  await client.loadWorldlineAnalysis(gameA);
+  assert.equal(workers.length, 0);
+  assert.equal(fetchCalls.length, 1);
+});
+
+test("the worker module answers like the API: validated, JSON-shaped analysis", async (t) => {
+  const { client } = await loadClient(t, { worker: false });
+  assert.ok(client);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-analysis-worker-"));
+  const previousSelf = global.self;
+  const posted = [];
+  const listeners = [];
+  global.self = {
+    addEventListener: (type, listener) => listeners.push(listener),
+    postMessage: (data) => posted.push(data),
+  };
+  t.after(() => {
+    if (previousSelf === undefined) {
+      delete global.self;
+    } else {
+      global.self = previousSelf;
+    }
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+  fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
+  fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
+  await import(pathToFileURL(path.join(directory, "notes/notes-analysis-worker.js")).href);
+  const { analyzeWorlds } = await import(pathToFileURL(path.join(directory, "deduction/scorer.js")).href);
+
+  const game = {
+    scriptId: "s001",
+    playerCount: 5,
+    players: [1, 2, 3, 4, 5].map((seat) => ({ seat, claim: seat === 1 ? "洗衣妇" : "" })),
+  };
+  const catalog = { roles, scripts };
+  listeners.forEach((listener) => listener({ data: { id: 7, game, catalog } }));
+  listeners.forEach((listener) => listener({ data: { id: 8, game: { players: "nope" }, catalog } }));
+  await tick();
+
+  assert.equal(posted[0].id, 7);
+  assert.equal(posted[0].error, undefined);
+  assert.equal(posted[0].invalid, undefined);
+  assert.deepEqual(posted[0].analysis, JSON.parse(JSON.stringify(analyzeWorlds(game, catalog))));
+  assert.equal(typeof posted[0].elapsedMs, "number");
+  assert.equal(posted[1].id, 8);
+  assert.ok(posted[1].invalid.length > 0);
+});

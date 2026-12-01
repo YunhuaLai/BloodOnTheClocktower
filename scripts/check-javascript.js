@@ -14,7 +14,7 @@ function collectJavaScriptFiles(directory) {
       return collectJavaScriptFiles(fullPath);
     }
 
-    return entry.isFile() && entry.name.endsWith(".js") ? [fullPath] : [];
+    return entry.isFile() && /\.m?js$/.test(entry.name) ? [fullPath] : [];
   });
 }
 
