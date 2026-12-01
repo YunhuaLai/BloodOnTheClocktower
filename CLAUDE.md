@@ -1,0 +1,80 @@
+# CLAUDE.md
+
+本文件为 Claude Code 在本仓库工作时提供上下文。
+
+## 项目概述
+
+血染钟楼（Blood on the Clocktower）中文百科 + 对局笔记 Web 应用。
+
+- 百科：角色、剧本（板子）、术语、相克规则（jinxes）
+- 对局房间 / 笔记页（`/notes`）：玩家模式与**说书人模式**，记录玩家状态、阵营、中毒/醉酒、日夜时间线、声明（claims）、获得能力等
+- 世界线推理：根据对局记录分析可能的世界线（`frontend/scripts/deduction/`）。笔记页在浏览器的模块 Web Worker 里运行，`POST /api/deduction/analyze` 复用同一份代码作为回退
+- 目标：手机浏览器上可流畅使用（注意 `frontend/styles/responsive.css`）
+
+仓库：https://github.com/YunhuaLai/BloodOnTheClocktower ，部署在 Render（见 `render.yaml`，推送 `main` 自动部署）。
+
+## 技术栈与约束
+
+- Node.js >= 18，后端只用原生 `http` 模块，**不引入 Web 框架**
+- 前端是原生 HTML/CSS/ES Module JavaScript，**没有打包工具、没有框架**，浏览器直接加载 `frontend/scripts/*.js`
+- 唯一运行时依赖：`js-yaml`。新增依赖前先和我确认
+- 服务端设置了严格 CSP（`script-src 'self'`、`style-src 'self'`）：**不要写内联 `<script>` / 内联 `style` 属性，不要引用外部 CDN 脚本或样式**；外部图片（https）允许
+- 后端用 CommonJS（`require`），前端用 ESM（`import`）
+- 推理核心 `frontend/scripts/deduction/` 是前后端共用的唯一一份 ESM（目录内的 `package.json` 声明 `"type": "module"`）：Node 端（`backend/server.js`、`scripts/`、测试）只能用 `import()` 加载，不能 `require`；里面不能出现 Node 专有 API 或 I/O
+- UI 文案使用简体中文
+
+## 常用命令
+
+```bash
+npm install
+npm run build        # YAML -> dist/data/*.json（修改 YAML 后必须重新构建）
+npm start            # http://localhost:3000，端口被占用会自动顺延
+npm run check        # 完整检查：JS 语法 + 测试 + 数据校验（提交前必跑）
+npm test             # node --test tests
+npm run check:js     # 只检查语法
+npm run validate:data
+```
+
+数据维护脚本见 `scripts/README.md`。约定：`check-*` 只读；`sync-*` 默认 dry-run，加 `--write` 才写回 YAML；`audit-*` 只出报告。先跑不带 `--write` 的版本看差异。
+
+## 目录结构
+
+- `backend/server.js`：HTTP 服务、静态文件、API 路由、gzip、安全头
+- `backend/data/`：数据加载与缓存（`library.js`、`catalog.js`、`encyclopedia-cache.js`）
+- `backend/data/library/`：**唯一主数据源**（YAML）
+  - `scripts/*.yaml`：剧本，id 形如 `s001`
+  - `roles/*.yaml`：角色，id 形如 `r001`，技能结构化数据在 `abilityData`
+  - `jinxes/`、`meta/`（含 `role-ability-schema.yaml`）、`rules.yaml`、`terms.yaml`
+  - `TEMPLATES.md`：YAML 模板说明，新增/修改数据前先读
+- `frontend/index.html`：单页入口
+- `frontend/scripts/deduction/`：世界线推理核心（observations、timeline、worlds、effects、constraints、checkers、explain、costs、summary、scorer）；入口是 `scorer.js` 的 `analyzeWorlds(game, catalog)`，所有代价数值集中在 `costs.js`
+- `frontend/scripts/notes/notes-analysis-client.js` / `notes-analysis-worker.js`：分析的 Worker 客户端（缓存、取消过期分析、回退到 API）
+- `docs/deduction-redesign.md`：推理模块的设计与实施记录
+- `frontend/scripts/`：`router.js`（前端路由）、`state.js`（全局状态与常量）、`catalog-*.js`（百科页面）
+- `frontend/scripts/notes/`：对局笔记页，按 `*-render.js`（渲染）/ `*-actions.js`（交互）拆分；说书人相关在 `notes-storyteller-*.js`
+- `frontend/scripts/notes-state.js`：笔记数据与 localStorage 持久化（key：`botc-game-notes-v1`）
+- `frontend/styles/`：按页面拆分的 CSS
+- `scripts/`：数据维护脚本；共享逻辑放 `scripts/lib/`
+- `tests/`：`node:test` 测试
+- `dist/`、`tmp/`：构建产物/临时文件，已被 gitignore，不要手改
+
+## 数据约定
+
+- 文件名 `id-中文名.yaml` 只为方便人工阅读，程序只依赖文件内的 `id`
+- 原英文标识保存在 `englishName`
+- 修改 YAML 后：`npm run validate:data` → `npm run build`
+- 改了角色能力结构后，考虑跑 `ability-terms:check`、`ability-semantics:check`、`deduction:check`
+- 角色对推理的影响（投毒、酒鬼、开局修饰、错误登记、传位、全局信息规则）写在角色 YAML 的 `abilityData.deduction.worldEffects`，不要在推理代码里按角色名或 id 写特例
+
+## 测试约定
+
+- 前端模块的测试做法：把 `frontend/scripts` 复制到临时目录、写入 `{"type":"module"}` 的 `package.json`，再动态 `import`；用 `global.window` / `global.document` 的最小桩（含 `localStorage` 的 Map 实现）。新测试沿用 `tests/notes-*.test.js` 的写法
+- 修 bug 或改笔记页逻辑时，补充对应测试
+- 推理核心的测试是 `tests/deduction-*.test.mjs`。`tests/deduction-baseline.test.mjs` 是基准对局（夹具在 `tests/fixtures/deduction/baseline-games.js`），断言真相世界的排名：改推理逻辑或 `costs.js` 的数值后必须全部通过，不要为了通过而放宽夹具的 `expect`
+
+## 注意事项
+
+- 笔记存储格式变更要兼容旧数据（已有用户的 localStorage 备份和导入/导出功能）
+- 保持手机端可用：新 UI 需要在窄屏下检查，触控目标不要太小
+- 开发环境在 Windows（OneDrive 目录），路径和脚本要兼顾 Windows
+- 提交前运行 `npm run check`
