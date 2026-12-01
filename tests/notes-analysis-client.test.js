@@ -201,6 +201,66 @@ test("a worker that fails to load falls back to the API, and later requests skip
   assert.equal(fetchCalls.length, 2);
 });
 
+// Replaces the global timers for one test so the Worker timeout can fire by hand.
+function stubTimers(t) {
+  const original = { setTimeout: global.setTimeout, clearTimeout: global.clearTimeout };
+  const timers = new Map();
+  let nextTimer = 0;
+  global.setTimeout = (callback, delay) => {
+    nextTimer += 1;
+    timers.set(nextTimer, { callback, delay });
+    return nextTimer;
+  };
+  global.clearTimeout = (handle) => timers.delete(handle);
+  t.after(() => Object.assign(global, original));
+  return {
+    pending: () => [...timers.values()],
+    fire(delay) {
+      const [handle, timer] = [...timers].find(([, entry]) => entry.delay === delay);
+      timers.delete(handle);
+      timer.callback();
+    },
+  };
+}
+
+test("a worker run that times out is terminated and falls back to the API", async (t) => {
+  const { client, fetchCalls, workers, setApiResponse } = await loadClient(t);
+  const timers = stubTimers(t);
+  setApiResponse({ results: ["from api"] });
+  const pending = client.loadWorldlineAnalysis(gameA);
+  const timedOutId = workers[0].last.id;
+  assert.deepEqual(timers.pending().map((timer) => timer.delay), [client.ANALYSIS_WORKER_TIMEOUT_MS]);
+
+  timers.fire(client.ANALYSIS_WORKER_TIMEOUT_MS);
+  assert.deepEqual(await pending, { results: ["from api"] });
+  assert.equal(workers[0].terminated, true);
+  assert.equal(fetchCalls.length, 1);
+  assert.equal(client.getWorldlineAnalysisStats().source, "api");
+
+  // A late answer from the timed-out run changes nothing; the next request gets a new worker.
+  workers[0].reply({ id: timedOutId, analysis: { results: ["late"] } });
+  assert.deepEqual(client.getCachedWorldlineAnalysis(gameA), { results: ["from api"] });
+  const next = client.loadWorldlineAnalysis(gameB);
+  assert.equal(workers.length, 2);
+  workers[1].reply({ id: workers[1].last.id, analysis: { results: ["worker"] } });
+  assert.deepEqual(await next, { results: ["worker"] });
+  assert.equal(fetchCalls.length, 1);
+  assert.deepEqual(timers.pending(), [], "an answered run clears its timer");
+});
+
+test("superseding or failing a run clears its timeout", async (t) => {
+  const { client, workers } = await loadClient(t);
+  const timers = stubTimers(t);
+  const stale = client.loadWorldlineAnalysis(gameA);
+  const fresh = client.loadWorldlineAnalysis(gameB);
+  await assert.rejects(stale, (error) => client.isStaleAnalysisError(error));
+  assert.equal(timers.pending().length, 1, "only the newer run has a timer");
+
+  workers[1].fail("crashed");
+  await fresh;
+  assert.deepEqual(timers.pending(), []);
+});
+
 test("an error thrown inside the analysis falls back to the API for that request", async (t) => {
   const { client, fetchCalls, workers, setApiResponse } = await loadClient(t);
   setApiResponse({ results: ["from api"] });

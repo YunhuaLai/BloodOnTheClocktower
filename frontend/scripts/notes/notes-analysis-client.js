@@ -5,7 +5,10 @@
 //
 // Results are cached by request signature. Only one Worker analysis runs at a time: a request for a
 // different game supersedes the running one, whose Worker is terminated and whose promise rejects
-// with a stale error (isStaleAnalysisError) that callers ignore.
+// with a stale error (isStaleAnalysisError) that callers ignore. A superseded Worker is terminated
+// and rebuilt rather than reused: the core is synchronous, so terminate() is the only way to stop it,
+// and starting a fresh module Worker costs about 18 ms in Chromium (measured), against hundreds of
+// milliseconds for the analysis it cancels.
 
 import { selectDeductionCatalog } from "../deduction/catalog-subset.js";
 import { state } from "../state.js";
@@ -13,12 +16,20 @@ import { state } from "../state.js";
 const WORKER_URL = new URL("./notes-analysis-worker.js", import.meta.url);
 const STALE_ERROR_NAME = "StaleAnalysisError";
 
+// A Worker run that has not answered after this long is terminated and the request falls back to
+// /api/deduction/analyze. The solver has node budgets, so a run only gets here if the Worker hangs
+// (a module that never finishes loading) or the device is far slower than measured. The slowest
+// measured run is a 15-player game with 8 deaths: 0.9 s in desktop Chromium, 2.7 s worst case; a
+// low-end phone is roughly 4–6 times slower, so about 15 s. 20 s leaves headroom above that while
+// still bounding how long the page can wait on a stuck Worker.
+export const ANALYSIS_WORKER_TIMEOUT_MS = 20000;
+
 const analysisCache = new Map();
 const stats = { source: null, elapsedMs: null };
 
 let worker = null;
 let workerBroken = false;
-let running = null; // { id, signature, resolve, reject }
+let running = null; // { id, signature, resolve, reject, timer }
 let nextRequestId = 0;
 
 function getAnalysisSignature(game) {
@@ -65,7 +76,28 @@ function settleRunning(id, settle) {
 
   const request = running;
   running = null;
+  globalThis.clearTimeout(request.timer);
   settle(request);
+}
+
+function clearRunning() {
+  const request = running;
+  running = null;
+  if (request) {
+    globalThis.clearTimeout(request.timer);
+  }
+  return request;
+}
+
+// The Worker did not answer in time: stop it and let this request use the API. The next request
+// starts a new Worker, so one slow game does not switch the whole page to the API.
+function handleWorkerTimeout(id) {
+  if (!running || running.id !== id) {
+    return;
+  }
+  const request = clearRunning();
+  discardWorker();
+  request.reject(new WorkerFailure(`Analysis worker timed out after ${ANALYSIS_WORKER_TIMEOUT_MS} ms`));
 }
 
 function discardWorker() {
@@ -97,8 +129,7 @@ function handleWorkerError(event) {
   workerBroken = true;
   discardWorker();
   if (running) {
-    const request = running;
-    running = null;
+    const request = clearRunning();
     request.reject(new WorkerFailure(event?.message || "Analysis worker failed"));
   }
 }
@@ -130,8 +161,7 @@ function getWorker() {
 function analyzeInWorker(game, signature) {
   if (running && running.signature !== signature) {
     // The game changed while the previous analysis was running: its result would be stale.
-    const superseded = running;
-    running = null;
+    const superseded = clearRunning();
     discardWorker();
     superseded.reject(staleError());
   }
@@ -144,12 +174,13 @@ function analyzeInWorker(game, signature) {
 
   const id = (nextRequestId += 1);
   return new Promise((resolve, reject) => {
-    running = { id, signature, resolve, reject };
+    running = { id, signature, resolve, reject, timer: null };
     try {
       const catalog = selectDeductionCatalog(game, { roles: state.roles, scripts: state.scripts });
       activeWorker.postMessage({ id, game, catalog });
+      running.timer = globalThis.setTimeout(() => handleWorkerTimeout(id), ANALYSIS_WORKER_TIMEOUT_MS);
     } catch (error) {
-      running = null;
+      clearRunning();
       reject(new WorkerFailure(error?.message || String(error)));
     }
   });
