@@ -159,6 +159,7 @@ function getClaimedRole(playerOrClaim, game, catalog) {
 }
 
 module.exports = {
+  getClaimRoleOptions,
   getClaimedRole,
   getGameScript,
   normalizeMatchText,
