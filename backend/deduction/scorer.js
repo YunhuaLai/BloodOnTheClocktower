@@ -189,7 +189,7 @@ function serializeWorld(world) {
 }
 
 // matchScore compares worlds with the best feasible one; it is not a probability.
-// An infeasible world scores 1 whenever some feasible world exists.
+// An infeasible world always scores 1: it breaks a hard constraint, however cheap it is.
 function addRelativeMatchScores(results) {
   if (!results.length) {
     return [];
@@ -199,8 +199,7 @@ function addRelativeMatchScores(results) {
   const best = Math.min(...(feasible.length ? feasible : results).map((result) => result.cost));
   return results.map(describeResult).map((result) => {
     const gap = result.cost - best;
-    const matchScore =
-      feasible.length && !result.feasible ? 1 : Math.max(1, Math.round(96 - gap * 3.2));
+    const matchScore = result.feasible ? Math.max(1, Math.round(96 - gap * 3.2)) : 1;
     const classification = classifyWorld(result);
     return {
       ...result,

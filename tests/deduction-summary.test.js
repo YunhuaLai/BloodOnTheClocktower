@@ -29,13 +29,16 @@ test("seat shares weigh feasible worlds by exp(-(cost - best) / T) and skip infe
   const summary = summarizeWorlds(evaluated, players, observations);
   const weight = Math.exp(-1);
   const total = 1 + weight;
-  const round = (value) => Math.round(value * 1000) / 1000;
+  const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≈ ${expected}`);
 
   assert.equal(summary.feasibleCount, 2);
   assert.equal(summary.infeasibleCount, 1);
-  assert.deepEqual(summary.seatSummary[1], { evilShare: round(1 / total), demonShare: round(1 / total) });
-  assert.deepEqual(summary.seatSummary[2], { evilShare: 1, demonShare: 0 });
-  assert.deepEqual(summary.seatSummary[3], { evilShare: round(weight / total), demonShare: round(weight / total) });
+  close(summary.seatSummary[1].evilShare, 1 / total);
+  close(summary.seatSummary[1].demonShare, 1 / total);
+  close(summary.seatSummary[2].evilShare, 1);
+  close(summary.seatSummary[2].demonShare, 0);
+  close(summary.seatSummary[3].evilShare, weight / total);
+  close(summary.seatSummary[3].demonShare, weight / total);
   assert.deepEqual(summary.seatSummary[4], { evilShare: 0, demonShare: 0 }, "the infeasible world adds nothing");
 });
 
@@ -53,6 +56,27 @@ test("signals are the observations closest to holding in half of the weighted wo
   assert.equal(signal.trueCount, 2);
   assert.equal(signal.falseCount, 2);
   assert.ok(Math.abs(signal.trueShare - 2 / 3) < 0.01);
+});
+
+test("a seat that is evil in some feasible world never reads as exactly 0", () => {
+  // The second world is 60 behind: its weight is about e^-10, far below any rounding step.
+  const summary = summarizeWorlds([result(1, [2], 0, []), result(3, [4], 60, [])], players, observations);
+  assert.ok(summary.seatSummary[3].demonShare > 0);
+  assert.ok(summary.seatSummary[3].demonShare < 0.001);
+  assert.ok(summary.seatSummary[1].demonShare < 1);
+});
+
+test("in a succession world the current demon is the successor; the dead former demon stays evil", () => {
+  const succession = {
+    world: { demonSeat: 4, minionSeats: [1], evilSeats: [1, 4], succession: { fromSeat: 1, toSeat: 4 } },
+    cost: 0,
+    feasible: true,
+    trueObservations: [],
+  };
+  const summary = summarizeWorlds([succession], players, observations);
+  assert.equal(summary.seatSummary[4].demonShare, 1);
+  assert.equal(summary.seatSummary[1].demonShare, 0);
+  assert.equal(summary.seatSummary[1].evilShare, 1);
 });
 
 test("with no feasible world the summary is empty", () => {

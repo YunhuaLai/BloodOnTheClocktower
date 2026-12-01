@@ -92,7 +92,7 @@ export function renderConflictNotice(analysis) {
   return `
     <section class="notes-analysis-signals notes-world-conflict" role="alert">
       <h4>所有局势都有冲突</h4>
-      <p>没有一个局势能同时满足所有记录，可能有记录填错了。下方仍按冲突最少的顺序列出，最常见的冲突：</p>
+      <p>没有一个局势能同时满足所有记录，可能有记录填错了。下方仍按解释成本排序列出，排在前面的局势中出现的冲突：</p>
       ${texts.length ? `<ul>${texts.map((text) => `<li>${escapeHtml(text)}</li>`).join("")}</ul>` : ""}
     </section>
   `;

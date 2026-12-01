@@ -108,7 +108,11 @@ function renderSignals(signals) {
   return `
     <section class="notes-world-signals">
       <h4>最值得验证的信息</h4>
-      <p>在可行局势中成立占比最接近一半的信息。</p>
+      ${
+        signals.some((signal) => signal.trueShare !== undefined)
+          ? "<p>在可行局势中成立占比（按解释成本加权）最接近一半的信息。</p>"
+          : ""
+      }
       <div>
         ${signals
           .map(
@@ -118,7 +122,7 @@ function renderSignals(signals) {
                 <small>${
                   signal.trueShare === undefined
                     ? `${signal.trueCount}真 / ${signal.falseCount}假`
-                    : `${escapeHtml(formatShare(signal.trueShare))}局势成立`
+                    : `加权 ${escapeHtml(formatShare(signal.trueShare))} 成立`
                 }</small>
               </span>
             `,

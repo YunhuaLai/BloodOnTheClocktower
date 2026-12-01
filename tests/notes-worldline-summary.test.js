@@ -223,13 +223,15 @@ test("the 推理 panel shows the summary above the world list, and older respons
   assert.equal(conflict, -1);
   assert.ok(seats > 0 && seats < signals && signals < list);
   assert.match(html, /枚举 42 个局势，其中 40 个可行/);
-  assert.match(html, /48%局势成立/);
+  assert.match(html, /加权 48% 成立/);
+  assert.match(html, /按解释成本加权）最接近一半/);
 
   // A response from before the summary (no seatSummary, counts-based signals) renders as before.
   const legacy = analysis({ seatSummary: undefined, feasibleCount: undefined, signals: [{ observation: observation("o1", "x"), trueCount: 3, falseCount: 2, swing: 1 }] });
   const { html: legacyHtml } = await renderPanel(t, legacy);
   assert.doesNotMatch(legacyHtml, /座位占比/);
   assert.match(legacyHtml, /3真 \/ 2假/);
+  assert.doesNotMatch(legacyHtml, /最接近一半/, "the weighted wording is only for weighted signals");
   assert.doesNotMatch(legacyHtml, /其中 .* 个可行/);
 });
 
@@ -253,4 +255,22 @@ test("when every world conflicts the panel says so before the list", async (t) =
   assert.ok(notice > 0 && notice < html.indexOf("notes-world-list"));
   assert.match(html, /notes-world-card--infeasible/);
   assert.match(html, /冲突：4号已死亡/);
+});
+
+test("every interpolated text is escaped", async (t) => {
+  const { render } = await loadModules(t, analysis());
+  const attack = '<img src=x onerror="alert(1)">';
+  const seats = render.renderSeatSummary(
+    analysis({ players: [{ seat: 1, claim: attack }], seatSummary: { 1: { evilShare: 0.5, demonShare: 0.1 } } }),
+  );
+  const hypotheses = render.renderHypotheses(
+    result({ feasible: false, violations: [{ text: attack }], hypotheses: [{ type: "drunk", cost: 8, text: attack }] }),
+  );
+  const notices =
+    render.renderConflictNotice(analysis({ feasibleCount: 0, results: [result({ feasible: false, violations: [{ text: attack }] })] })) +
+    render.renderCurrentStateNotice(analysis({ observations: [observation("o", attack, { usesCurrentState: true })] }));
+  for (const html of [seats, hypotheses, notices]) {
+    assert.doesNotMatch(html, /<img/);
+    assert.match(html, /&lt;img/);
+  }
 });
