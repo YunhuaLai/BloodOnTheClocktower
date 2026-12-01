@@ -134,19 +134,33 @@ function evilSeatKey(result) {
 }
 
 /**
- * For each shown result, whether another shown result has the same evil seats: a base world and
- * its succession variant (or two variants of one base). Those cards need to say who changed.
+ * For each shown result, whether it is a base world whose succession variant is also shown: same
+ * evil seats, and the variant's former demon is this world's demon. Without a line saying no
+ * succession happened, the two cards are easy to mistake for the same world. Worlds that merely
+ * share evil seats with a different demon (3 demon/6 minion vs 6 demon/3 minion) are not twins.
  */
 export function findSeatTwins(results) {
-  const counts = new Map();
-  results.forEach((result) => counts.set(evilSeatKey(result), (counts.get(evilSeatKey(result)) || 0) + 1));
-  return results.map((result) => counts.get(evilSeatKey(result)) > 1);
+  return results.map((result) => {
+    const world = result?.world;
+    if (!world || world.succession) {
+      return false;
+    }
+
+    const key = evilSeatKey(result);
+    return results.some(
+      (other) =>
+        other !== result &&
+        other?.world?.succession &&
+        Number(other.world.succession.fromSeat) === Number(world.demonSeat) &&
+        evilSeatKey(other) === key,
+    );
+  });
 }
 
 /**
  * The world's line of seats; a succession is spelled out instead of listing the dead demon as a
- * minion. `twin`: another shown world has the same evil seats, so a world without a succession
- * says so instead of looking identical.
+ * minion. `twin` (findSeatTwins): this base world's succession variant is also shown, so it says
+ * no succession happened instead of looking identical.
  */
 export function renderWorldTeam(result, { twin = false } = {}) {
   const world = result.world || {};

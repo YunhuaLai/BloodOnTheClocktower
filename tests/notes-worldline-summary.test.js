@@ -197,7 +197,12 @@ test("a base world and its succession variant with the same seats are told apart
   const other = result({ world: world(4, [5]), evilText: "4号、5号" });
   const { modules, html } = await renderPanel(t, analysis({ results: [base, variant, other] }));
   const { render } = modules;
-  assert.deepEqual(render.findSeatTwins([base, variant, other]), [true, true, false]);
+  assert.deepEqual(render.findSeatTwins([base, variant, other]), [true, false, false]);
+  // Same evil seats, demon and minion swapped, no succession shown: not a twin.
+  const swapped = result({ world: world(6, [3]), evilText: "3号、6号" });
+  assert.deepEqual(render.findSeatTwins([base, swapped, other]), [false, false, false]);
+  // The variant's former demon must be this world's demon.
+  assert.deepEqual(render.findSeatTwins([swapped, variant]), [false, false]);
   assert.match(render.renderWorldTeam(base, { twin: true }), /恶魔全程是3号，没有传位/);
   assert.doesNotMatch(render.renderWorldTeam(base), /没有传位/);
   assert.doesNotMatch(render.renderWorldTeam(variant, { twin: true }), /没有传位/);

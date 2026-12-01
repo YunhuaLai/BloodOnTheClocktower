@@ -419,7 +419,8 @@ function handleStatic(request, response) {
   }
 
   // frontend/scripts/deduction/package.json only tells Node the core is ESM; nothing to serve.
-  if (path.basename(filePath).toLowerCase() === "package.json") {
+  // (Trailing dots/spaces are stripped by Windows when opening the file, so ignore them here too.)
+  if (path.basename(filePath).toLowerCase().replace(/[. ]+$/, "") === "package.json") {
     sendJson(request, response, 404, { error: "Not found" });
     return;
   }
