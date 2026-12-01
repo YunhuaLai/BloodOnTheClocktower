@@ -48,9 +48,13 @@ const SOLVER_EXACT_MARGIN = 30;
 // Search nodes for a whole analysis, spent on the most promising worlds first (scorer.js).
 const SOLVER_TOTAL_NODE_LIMIT = 100000;
 
+// Summary weights (summary.js): a world weighs exp(-(cost - best) / SUMMARY_TEMPERATURE).
+const SUMMARY_TEMPERATURE = 6;
+
 module.exports = {
   COSTS,
   SOLVER_EXACT_MARGIN,
   SOLVER_NODE_LIMIT,
   SOLVER_TOTAL_NODE_LIMIT,
+  SUMMARY_TEMPERATURE,
 };

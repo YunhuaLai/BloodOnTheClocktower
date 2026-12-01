@@ -6,6 +6,7 @@ const { findClaimGroups } = require("./constraints");
 const { COSTS, SOLVER_EXACT_MARGIN, SOLVER_NODE_LIMIT, SOLVER_TOTAL_NODE_LIMIT } = require("./costs");
 const { collectEffects } = require("./effects");
 const { buildSeatInfo, explainWorld } = require("./explain");
+const { summarizeWorlds } = require("./summary");
 const { extractObservations, getPlayerRole } = require("./observations");
 const { formatSeatList, generateWorlds, hasEvil, isDemon } = require("./worlds");
 
@@ -188,7 +189,7 @@ function serializeWorld(world) {
 }
 
 // matchScore compares worlds with the best feasible one; it is not a probability.
-// An infeasible world scores 1 whenever some feasible world exists.
+// An infeasible world always scores 1: it breaks a hard constraint, however cheap it is.
 function addRelativeMatchScores(results) {
   if (!results.length) {
     return [];
@@ -198,8 +199,7 @@ function addRelativeMatchScores(results) {
   const best = Math.min(...(feasible.length ? feasible : results).map((result) => result.cost));
   return results.map(describeResult).map((result) => {
     const gap = result.cost - best;
-    const matchScore =
-      feasible.length && !result.feasible ? 1 : Math.max(1, Math.round(96 - gap * 3.2));
+    const matchScore = result.feasible ? Math.max(1, Math.round(96 - gap * 3.2)) : 1;
     const classification = classifyWorld(result);
     return {
       ...result,
@@ -211,26 +211,6 @@ function addRelativeMatchScores(results) {
       minionText: formatSeatList(result.world.minionSeats),
     };
   });
-}
-
-function buildSignals(results, observations) {
-  const top = results.slice(0, 12);
-  return observations
-    .map((observation) => {
-      const trueCount = top.filter((result) =>
-        result.trueObservations.some((item) => item.id === observation.id),
-      ).length;
-      const falseCount = top.length - trueCount;
-      return {
-        observation,
-        trueCount,
-        falseCount,
-        swing: Math.abs(trueCount - falseCount),
-      };
-    })
-    .filter((item) => item.trueCount && item.falseCount)
-    .sort((left, right) => left.swing - right.swing)
-    .slice(0, 4);
 }
 
 function buildContext(game, catalog, players, observations) {
@@ -300,6 +280,7 @@ function analyzeAllWorlds(game, catalog) {
 function analyzeWorlds(game, catalog) {
   const { setup, players, observations, unsupported, worlds, evaluated } = evaluateGame(game, catalog);
   const results = addRelativeMatchScores(evaluated.slice(0, 20));
+  const summary = summarizeWorlds(evaluated, players, observations);
 
   return {
     setup,
@@ -307,9 +288,12 @@ function analyzeWorlds(game, catalog) {
     observations,
     unsupported,
     worldsChecked: worlds.length,
-    infeasibleCount: evaluated.filter((result) => !result.feasible).length,
+    infeasibleCount: summary.infeasibleCount,
+    feasibleCount: summary.feasibleCount,
     results,
-    signals: buildSignals(results, observations),
+    // Shares among feasible worlds weighted by explanation cost (summary.js); not probabilities.
+    seatSummary: summary.seatSummary,
+    signals: summary.signals,
   };
 }
 

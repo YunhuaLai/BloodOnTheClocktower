@@ -1,0 +1,171 @@
+// Rendering for the analysis summary (backend/deduction/summary.js) and the per-world hypotheses.
+// Pure functions of the analysis response; notes-worldline-analysis.js composes them.
+import { escapeHtml } from "../utils.js";
+
+export function formatShare(share) {
+  const value = Number(share);
+  if (!Number.isFinite(value)) {
+    return "—";
+  }
+
+  const percent = value * 100;
+  if (percent > 0 && percent < 1) {
+    return "<1%";
+  }
+
+  if (percent < 100 && percent > 99) {
+    return ">99%";
+  }
+
+  return `${Math.round(percent)}%`;
+}
+
+function meter(share, kind) {
+  const value = Math.min(1, Math.max(0, Number(share) || 0));
+  return `<meter class="notes-seat-share-meter notes-seat-share-meter--${kind}" min="0" max="1" value="${value}"></meter>`;
+}
+
+function playerClaim(analysis, seat) {
+  const player = (analysis.players || []).find((item) => Number(item.seat) === Number(seat));
+  return player?.claim || "";
+}
+
+/** Per-seat evil / current-demon shares over every feasible world. Empty when there are none. */
+export function renderSeatSummary(analysis) {
+  const seatSummary = analysis.seatSummary || {};
+  const seats = Object.keys(seatSummary)
+    .map(Number)
+    .sort((left, right) => left - right);
+  if (!seats.length) {
+    return "";
+  }
+
+  return `
+    <section class="notes-analysis-signals notes-seat-share">
+      <h4>座位占比</h4>
+      <p>在 ${escapeHtml(analysis.feasibleCount ?? "")} 个可行局势中的占比，按解释成本加权；不是概率。</p>
+      <ol class="notes-seat-share-list">
+        ${seats
+          .map((seat) => {
+            const { evilShare, demonShare } = seatSummary[seat];
+            const claim = playerClaim(analysis, seat);
+            return `
+              <li class="notes-seat-share-item">
+                <div class="notes-seat-share-name">
+                  <strong>${escapeHtml(seat)}号</strong>
+                  ${claim ? `<span>${escapeHtml(claim)}</span>` : ""}
+                </div>
+                <div class="notes-seat-share-row">
+                  <span>邪恶</span>
+                  ${meter(evilShare, "evil")}
+                  <em>${escapeHtml(formatShare(evilShare))}</em>
+                </div>
+                <div class="notes-seat-share-row">
+                  <span>恶魔</span>
+                  ${meter(demonShare, "demon")}
+                  <em>${escapeHtml(formatShare(demonShare))}</em>
+                </div>
+              </li>
+            `;
+          })
+          .join("")}
+      </ol>
+    </section>
+  `;
+}
+
+/** Shown when every world breaks a hard constraint: what conflicts. */
+export function renderConflictNotice(analysis) {
+  if (!analysis.results?.length || analysis.feasibleCount !== 0) {
+    return "";
+  }
+
+  const texts = [
+    ...new Set(
+      analysis.results
+        .slice(0, 5)
+        .flatMap((result) => (result.violations || []).map((violation) => violation.text))
+        .filter(Boolean),
+    ),
+  ].slice(0, 5);
+
+  return `
+    <section class="notes-analysis-signals notes-world-conflict" role="alert">
+      <h4>所有局势都有冲突</h4>
+      <p>没有一个局势能同时满足所有记录，可能有记录填错了。下方仍按解释成本排序列出，排在前面的局势中出现的冲突：</p>
+      ${texts.length ? `<ul>${texts.map((text) => `<li>${escapeHtml(text)}</li>`).join("")}</ul>` : ""}
+    </section>
+  `;
+}
+
+/** Observations judged on players' current state because a death phase (or the row's phase) is missing. */
+export function renderCurrentStateNotice(analysis) {
+  const items = (analysis.observations || []).filter((observation) => observation.usesCurrentState);
+  if (!items.length) {
+    return "";
+  }
+
+  return `
+    <section class="notes-analysis-signals notes-analysis-signals--muted notes-current-state">
+      <h4>按当前状态判定</h4>
+      <p>这些信息需要知道当时谁还活着，但相关玩家缺少死亡阶段记录，暂按现在的存活状态计算。补上死亡阶段后会更准。</p>
+      <ul>${items.map((observation) => `<li>${escapeHtml(observation.label)}</li>`).join("")}</ul>
+    </section>
+  `;
+}
+
+function successionText(world) {
+  const succession = world?.succession;
+  if (!succession) {
+    return "";
+  }
+
+  const phase = succession.phase
+    ? `第${succession.phase.number}${succession.phase.type === "night" ? "夜" : "天"}`
+    : "（死亡阶段未记录，按当前状态）";
+  return `${succession.fromSeat}号原为恶魔，${phase}由${succession.toSeat}号继任`;
+}
+
+/** The world's line of seats; a succession is spelled out instead of listing the dead demon as a minion. */
+export function renderWorldTeam(result) {
+  const world = result.world || {};
+  const succession = successionText(world);
+  const minions = succession
+    ? (world.minionSeats || []).filter((seat) => seat !== world.succession.fromSeat)
+    : world.minionSeats || [];
+  const minionText = minions.length ? minions.map((seat) => `${seat}号`).join("、") : "无";
+  return `
+    <p class="notes-world-team">
+      恶魔 ${escapeHtml(world.demonSeat)}号；爪牙 ${escapeHtml(minionText)}；邪恶方 ${escapeHtml(result.evilText || "")}
+    </p>
+    ${succession ? `<p class="notes-world-succession">${escapeHtml(succession)}</p>` : ""}
+  `;
+}
+
+/** The hypotheses a world needs, and for an infeasible world the constraints it breaks. */
+export function renderHypotheses(result) {
+  const violations = result.violations || [];
+  const hypotheses = result.hypotheses || [];
+  if (!violations.length && !hypotheses.length) {
+    return "";
+  }
+
+  return `
+    <div class="notes-world-hypotheses">
+      ${
+        violations.length
+          ? `<ul class="notes-world-violations">${violations
+              .map((violation) => `<li>冲突：${escapeHtml(violation.text)}</li>`)
+              .join("")}</ul>`
+          : ""
+      }
+      ${
+        hypotheses.length
+          ? `<h5>假设</h5><ul>${hypotheses
+              .map((hypothesis) => `<li>${escapeHtml(hypothesis.text)}<small>成本 ${escapeHtml(hypothesis.cost)}</small></li>`)
+              .join("")}</ul>`
+          : ""
+      }
+    </div>
+  `;
+}
