@@ -1,6 +1,14 @@
 import { escapeHtml } from "../utils.js";
 import { getDraftOrPlayer } from "../notes-state.js";
 import { getCachedWorldlineAnalysis, loadWorldlineAnalysis } from "./notes-analysis-client.js";
+import {
+  formatShare,
+  renderConflictNotice,
+  renderCurrentStateNotice,
+  renderHypotheses,
+  renderSeatSummary,
+  renderWorldTeam,
+} from "./notes-worldline-summary-render.js";
 
 let analysisRenderId = 0;
 
@@ -70,15 +78,14 @@ function renderWorldResult(result, index) {
         </div>
         <em>匹配 ${matchScore}/100</em>
       </div>
-      <p class="notes-world-team">
-        恶魔 ${result.world.demonSeat}号；爪牙 ${escapeHtml(result.minionText || "无")}；邪恶方 ${escapeHtml(result.evilText)}
-      </p>
+      ${renderWorldTeam(result)}
       <div class="notes-world-cost">
         <span>解释成本 ${result.cost}</span>
         <span>错误信息 ${result.falseObservations.length}</span>
         <span>未解释 ${result.unexplainedCount}</span>
       </div>
       ${renderBaselineList(result.baseline)}
+      ${renderHypotheses(result)}
       <div class="notes-world-card-grid">
         <section>
           <h5>自然成立</h5>
@@ -101,13 +108,18 @@ function renderSignals(signals) {
   return `
     <section class="notes-world-signals">
       <h4>最值得验证的信息</h4>
+      <p>在可行局势中成立占比最接近一半的信息。</p>
       <div>
         ${signals
           .map(
             (signal) => `
               <span>
                 ${escapeHtml(signal.observation.label)}
-                <small>${signal.trueCount}真 / ${signal.falseCount}假</small>
+                <small>${
+                  signal.trueShare === undefined
+                    ? `${signal.trueCount}真 / ${signal.falseCount}假`
+                    : `${escapeHtml(formatShare(signal.trueShare))}局势成立`
+                }</small>
               </span>
             `,
           )
@@ -183,7 +195,9 @@ function renderAnalysisPanel(game, analysis) {
         <h4>证据覆盖 ${coverage}%</h4>
         <p>匹配分只用于比较本次候选局势，不代表真实概率。</p>
         <ul>
-          <li>${escapeHtml(`参与排序 ${analysis.observations.length} 条；未参与 ${analysis.unsupported.length} 条；枚举 ${analysis.worldsChecked} 个局势`)}</li>
+          <li>${escapeHtml(`参与排序 ${analysis.observations.length} 条；未参与 ${analysis.unsupported.length} 条；枚举 ${analysis.worldsChecked} 个局势${
+            analysis.feasibleCount === undefined ? "" : `，其中 ${analysis.feasibleCount} 个可行`
+          }`)}</li>
           ${renderObservationList(analysis.observations, "暂无计算信息", 6)}
         </ul>
       </section>
@@ -191,7 +205,10 @@ function renderAnalysisPanel(game, analysis) {
       ${
         analysis.observations.length
           ? `
+            ${renderConflictNotice(analysis)}
+            ${renderSeatSummary(analysis)}
             ${renderSignals(analysis.signals)}
+            ${renderCurrentStateNotice(analysis)}
             <div class="notes-world-list">
               ${
                 analysis.results.length

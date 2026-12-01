@@ -426,6 +426,163 @@
   }
 }
 
+/* Analysis summary: per-seat shares among feasible worlds (summary.js), hypotheses, notices. */
+.notes-world-card--infeasible {
+  background: #fbf8f8;
+  border-color: rgba(178, 31, 45, 0.5);
+  border-style: dashed;
+}
+
+.notes-world-succession {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.notes-seat-share-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notes-seat-share-item {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 6px 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.notes-seat-share-name {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.notes-seat-share-name strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.notes-seat-share-name span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-seat-share-row {
+  display: grid;
+  grid-template-columns: 2.4em minmax(0, 1fr) 3.4em;
+  gap: 6px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.notes-seat-share-row em {
+  color: var(--ink);
+  font-style: normal;
+  font-weight: 900;
+  text-align: right;
+}
+
+.notes-seat-share-meter {
+  width: 100%;
+  height: 8px;
+  background: #eceee8;
+  border: 0;
+  border-radius: 999px;
+  appearance: none;
+}
+
+.notes-seat-share-meter::-webkit-meter-bar {
+  height: 8px;
+  background: #eceee8;
+  border: 0;
+  border-radius: 999px;
+}
+
+.notes-seat-share-meter--evil::-webkit-meter-optimum-value {
+  background: var(--red);
+  border-radius: 999px;
+}
+
+.notes-seat-share-meter--demon::-webkit-meter-optimum-value {
+  background: var(--ink);
+  border-radius: 999px;
+}
+
+.notes-seat-share-meter--evil::-moz-meter-bar {
+  background: var(--red);
+  border-radius: 999px;
+}
+
+.notes-seat-share-meter--demon::-moz-meter-bar {
+  background: var(--ink);
+  border-radius: 999px;
+}
+
+.notes-world-hypotheses {
+  display: grid;
+  gap: 4px;
+}
+
+.notes-world-hypotheses h5 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.notes-world-hypotheses ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding-left: 16px;
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.notes-world-hypotheses li small {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.notes-world-violations {
+  color: var(--red);
+  font-weight: 800;
+}
+
+.notes-world-conflict {
+  background: rgba(178, 31, 45, 0.06);
+  border-color: rgba(178, 31, 45, 0.4);
+}
+
+.notes-world-conflict h4 {
+  color: var(--red);
+}
+
+@media (max-width: 560px) {
+  .notes-seat-share-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Role ability summary tags (overview "信息" column). Wrap instead of widening the row. */
 .notes-overview-cell--summary {
   white-space: normal;
@@ -495,4 +652,11 @@
 .notes-player-view-option.active {
   color: #fff;
   background: var(--ink);
+}
+
+.notes-world-signals p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.35;
 }

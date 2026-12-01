@@ -6,6 +6,7 @@ const { findClaimGroups } = require("./constraints");
 const { COSTS, SOLVER_EXACT_MARGIN, SOLVER_NODE_LIMIT, SOLVER_TOTAL_NODE_LIMIT } = require("./costs");
 const { collectEffects } = require("./effects");
 const { buildSeatInfo, explainWorld } = require("./explain");
+const { summarizeWorlds } = require("./summary");
 const { extractObservations, getPlayerRole } = require("./observations");
 const { formatSeatList, generateWorlds, hasEvil, isDemon } = require("./worlds");
 
@@ -213,26 +214,6 @@ function addRelativeMatchScores(results) {
   });
 }
 
-function buildSignals(results, observations) {
-  const top = results.slice(0, 12);
-  return observations
-    .map((observation) => {
-      const trueCount = top.filter((result) =>
-        result.trueObservations.some((item) => item.id === observation.id),
-      ).length;
-      const falseCount = top.length - trueCount;
-      return {
-        observation,
-        trueCount,
-        falseCount,
-        swing: Math.abs(trueCount - falseCount),
-      };
-    })
-    .filter((item) => item.trueCount && item.falseCount)
-    .sort((left, right) => left.swing - right.swing)
-    .slice(0, 4);
-}
-
 function buildContext(game, catalog, players, observations) {
   // getPlayerRole resolves a claim against the same role pool (script, custom list or catalogue).
   const seatInfo = buildSeatInfo(players, (player) => getPlayerRole(player, game, catalog));
@@ -300,6 +281,7 @@ function analyzeAllWorlds(game, catalog) {
 function analyzeWorlds(game, catalog) {
   const { setup, players, observations, unsupported, worlds, evaluated } = evaluateGame(game, catalog);
   const results = addRelativeMatchScores(evaluated.slice(0, 20));
+  const summary = summarizeWorlds(evaluated, players, observations);
 
   return {
     setup,
@@ -307,9 +289,12 @@ function analyzeWorlds(game, catalog) {
     observations,
     unsupported,
     worldsChecked: worlds.length,
-    infeasibleCount: evaluated.filter((result) => !result.feasible).length,
+    infeasibleCount: summary.infeasibleCount,
+    feasibleCount: summary.feasibleCount,
     results,
-    signals: buildSignals(results, observations),
+    // Shares among feasible worlds weighted by explanation cost (summary.js); not probabilities.
+    seatSummary: summary.seatSummary,
+    signals: summary.signals,
   };
 }
 
