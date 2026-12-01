@@ -100,7 +100,6 @@ games.forEach((fixture) => {
     const seat = fixture.expect.chargeOncePerSource;
     test(
       `baseline ${fixture.id}: ${seat}号的多条错误信息只算一次假设`,
-      { todo: "explainers.js 对每条失败信息单独计费，同一来源的醉/毒假设会被重复收取" },
       (t) => {
         const analysis = analyze(fixture);
         const info = truthRank(analysis, fixture.truth);
@@ -118,7 +117,6 @@ games.forEach((fixture) => {
     const { role, seats } = fixture.duplicateClaim;
     test(
       `baseline ${fixture.id}: 两名${role}声明者都为好人的世界应计重复声明假设`,
-      { todo: fixture.duplicateTodo },
       (t) => {
         const analysis = analyze(fixture);
         const bothGood = analysis.results.filter((item) =>

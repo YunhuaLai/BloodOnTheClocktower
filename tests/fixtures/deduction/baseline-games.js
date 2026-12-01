@@ -127,8 +127,6 @@ module.exports = [
     // With 3 wrong answers that agree with each other, the honest-FT worlds need two
     // other good players to be wrong; the truth needs only "4 was poisoned".
     expect: { maxRank: 3, unique: false, chargeOncePerSource: 4 },
-    todo: "每条错误信息单独按醉/毒计费（explainers.js），同一中毒源的 3 条错误被罚 3 次",
-    current: "真相未进前 20（最优 24）",
     game: game(8, [
       player(1, "共情者", { roleInfo: info(night(1, {}, { count: "0" })) }),
       player(2, "厨师", { roleInfo: info(night(1, {}, { count: "0" })) }),
@@ -260,7 +258,6 @@ module.exports = [
     truth: { demonSeat: 3, minionSeats: [5], roles: { 3: "小恶魔", 5: "红唇女郎", 6: "占卜师" } },
     expect: { maxRank: 1, unique: true, duplicateClaimPenalty: true },
     duplicateClaim: { role: "占卜师", seats: [3, 6] },
-    duplicateTodo: "没有处理重复声明：两名占卜师声明者都是好人的世界不额外计任何假设",
     game: game(7, [
       player(1, "厨师", { roleInfo: info(night(1, {}, { count: "0" })) }),
       player(2, "洗衣妇", { roleInfo: info(night(1, {}, { seat1: "6", seat2: "3", role: "占卜师" })) }),

@@ -1,23 +1,28 @@
+// Orchestrates the world ranking: enumerate worlds, check observations, explain the failures with
+// the cheapest hypotheses, apply hard constraints, sort. Every number comes from costs.js.
 const { checkObservation } = require("./checkers");
-const { explainFailure } = require("./explainers");
+const { getClaimRoleOptions } = require("./claims");
+const { checkHardConstraints, findClaimGroups } = require("./constraints");
+const { COSTS } = require("./costs");
+const { buildSeatInfo, explainWorld, findMalfunctionSources } = require("./explain");
 const { extractObservations, getPlayerRole } = require("./observations");
 const { formatSeatList, generateWorlds, hasEvil, isDemon } = require("./worlds");
 
-function roleShapeCost(player, role, world) {
+function roleShapeCost(role, seat, world) {
   if (!role) {
     return 0;
   }
 
-  if (role.type === "demon" && !isDemon(world, player.seat)) {
-    return 24;
+  if (role.type === "demon" && !isDemon(world, seat)) {
+    return COSTS.claimedDemonNotDemon;
   }
 
-  if (role.type === "minion" && !world.minionSeatSet.has(Number(player.seat))) {
-    return 16;
+  if (role.type === "minion" && !world.minionSeatSet.has(Number(seat))) {
+    return COSTS.claimedMinionNotMinion;
   }
 
-  if ((role.type === "townsfolk" || role.type === "outsider") && hasEvil(world, player.seat)) {
-    return 4;
+  if ((role.type === "townsfolk" || role.type === "outsider") && hasEvil(world, seat)) {
+    return COSTS.claimedGoodButEvil;
   }
 
   return 0;
@@ -26,30 +31,22 @@ function roleShapeCost(player, role, world) {
 function manualJudgementCost(player, world) {
   const evil = hasEvil(world, player.seat);
   if (player.alignment === "good" && evil) {
-    return 18;
+    return COSTS.manualGoodButEvil;
   }
 
   if (player.alignment === "evil" && !evil) {
-    return 16;
+    return COSTS.manualEvilButGood;
   }
 
-  if (player.alignment === "suspect" && evil) {
-    return -3;
-  }
-
-  if (player.alignment === "suspect" && !evil) {
-    return 3;
+  if (player.alignment === "suspect") {
+    return evil ? COSTS.manualSuspectMatch : COSTS.manualSuspectMismatch;
   }
 
   return 0;
 }
 
 function statusCost(player, world) {
-  if (player.status !== "alive" && isDemon(world, player.seat)) {
-    return 22;
-  }
-
-  return 0;
+  return player.status !== "alive" && isDemon(world, player.seat) ? COSTS.deadDemon : 0;
 }
 
 function pushBaselineCost(costs, cost, text) {
@@ -67,24 +64,19 @@ function pushBaselineCost(costs, cost, text) {
 function baselineCosts(world, context) {
   const costs = [];
 
-  context.players.forEach((player) => {
-    const role = getPlayerRole(player, context.game, context.catalog);
+  context.seatInfo.forEach(({ player, role, seat }) => {
     const judgementCost = manualJudgementCost(player, world);
     pushBaselineCost(
       costs,
-      roleShapeCost(player, role, world),
-      `${player.seat}号自称${role?.name || player.claim || "未填身份"}，与此局势有张力`,
+      roleShapeCost(role, seat, world),
+      `${seat}号自称${role?.name || player.claim || "未填身份"}，与此局势有张力`,
     );
     pushBaselineCost(
       costs,
       judgementCost,
-      `${player.seat}号的手动判断与此局势${judgementCost < 0 ? "吻合" : "有张力"}`,
+      `${seat}号的手动判断与此局势${judgementCost < 0 ? "吻合" : "有张力"}`,
     );
-    pushBaselineCost(
-      costs,
-      statusCost(player, world),
-      `${player.seat}号已死亡/不存活，但此局势仍把他作为现任恶魔`,
-    );
+    pushBaselineCost(costs, statusCost(player, world), `${seat}号已死亡/不存活，但此局势仍把他作为现任恶魔`);
   });
 
   return costs;
@@ -92,42 +84,53 @@ function baselineCosts(world, context) {
 
 function evaluateWorld(world, context) {
   const trueObservations = [];
-  const falseObservations = [];
-  const assumptions = [];
-  const baseline = baselineCosts(world, context);
-  let cost = baseline.reduce((sum, item) => sum + item.cost, 0);
-
+  const failures = [];
   context.observations.forEach((observation) => {
-    if (checkObservation(observation, world, context)) {
-      trueObservations.push(observation);
-      return;
-    }
-
-    const explanation = explainFailure(observation, world, context);
-    cost += explanation.cost;
-    falseObservations.push({
-      observation,
-      explanation,
-    });
-    assumptions.push(explanation);
+    (checkObservation(observation, world, context) ? trueObservations : failures).push(observation);
   });
 
-  const unexplainedCount = falseObservations.filter(
-    (item) => item.explanation.type === "unexplained",
-  ).length;
+  const baseline = baselineCosts(world, context);
+  const { requirements, violations } = checkHardConstraints(world, context);
+  const explained = explainWorld(world, failures, requirements, context);
+  const falseObservations = failures.map((observation) => ({
+    observation,
+    explanation: explained.explanations.get(observation.id),
+  }));
+  const cost =
+    baseline.reduce((sum, item) => sum + item.cost, 0) + explained.cost;
 
   return {
     world,
     cost: Math.max(0, Math.round(cost)),
+    feasible: violations.length === 0,
+    violations,
     baseline,
     trueObservations,
     falseObservations,
-    assumptions,
-    unexplainedCount,
+    hypotheses: explained.hypotheses,
+    // Kept for older clients: the hypotheses and lies behind the failures.
+    assumptions: explained.hypotheses,
+    unexplainedCount: explained.hypotheses
+      .filter((hypothesis) => hypothesis.type === "unexplained")
+      .reduce((sum, hypothesis) => sum + hypothesis.covers.length, 0),
+    solverFallback: explained.fallback,
   };
 }
 
+// Feasible worlds first, then by cost. Ties keep enumeration order (Array#sort is stable).
+function compareResults(left, right) {
+  if (left.feasible !== right.feasible) {
+    return left.feasible ? -1 : 1;
+  }
+
+  return left.cost - right.cost;
+}
+
 function classifyWorld(result) {
+  if (!result.feasible) {
+    return "infeasible";
+  }
+
   if (result.unexplainedCount > 0 || result.cost >= 70) {
     return "conspiracy";
   }
@@ -143,6 +146,7 @@ const classificationLabels = {
   stable: "稳局势",
   fragile: "脆弱局势",
   conspiracy: "阴谋局势",
+  infeasible: "有冲突的局势",
 };
 
 function serializeWorld(world) {
@@ -153,15 +157,19 @@ function serializeWorld(world) {
   };
 }
 
+// matchScore compares worlds with the best feasible one; it is not a probability.
+// An infeasible world scores 1 whenever some feasible world exists.
 function addRelativeMatchScores(results) {
   if (!results.length) {
     return [];
   }
 
-  const best = Math.min(...results.map((result) => result.cost));
+  const feasible = results.filter((result) => result.feasible);
+  const best = Math.min(...(feasible.length ? feasible : results).map((result) => result.cost));
   return results.map((result) => {
     const gap = result.cost - best;
-    const matchScore = Math.max(1, Math.round(96 - gap * 3.2));
+    const matchScore =
+      feasible.length && !result.feasible ? 1 : Math.max(1, Math.round(96 - gap * 3.2));
     const classification = classifyWorld(result);
     return {
       ...result,
@@ -195,17 +203,26 @@ function buildSignals(results, observations) {
     .slice(0, 4);
 }
 
+function buildContext(game, catalog, players, observations) {
+  const seatInfo = buildSeatInfo(players, (player) => getPlayerRole(player, game, catalog));
+  return {
+    catalog,
+    game,
+    players,
+    observations,
+    seatInfo,
+    claimGroups: findClaimGroups(seatInfo),
+    malfunctionSources: findMalfunctionSources(getClaimRoleOptions(game, catalog)),
+  };
+}
+
 function analyzeWorlds(game, catalog) {
   const extraction = extractObservations(game, catalog);
   const { players, observations, unsupported } = extraction;
   const { worlds, setup } = generateWorlds(game, players);
-  const context = { catalog, game, players, observations };
-  const evaluated = addRelativeMatchScores(
-    worlds
-      .map((world) => evaluateWorld(world, context))
-      .sort((left, right) => left.cost - right.cost)
-      .slice(0, 20),
-  );
+  const context = buildContext(game, catalog, players, observations);
+  const evaluated = worlds.map((world) => evaluateWorld(world, context)).sort(compareResults);
+  const results = addRelativeMatchScores(evaluated.slice(0, 20));
 
   return {
     setup,
@@ -213,8 +230,9 @@ function analyzeWorlds(game, catalog) {
     observations,
     unsupported,
     worldsChecked: worlds.length,
-    results: evaluated,
-    signals: buildSignals(evaluated, observations),
+    infeasibleCount: evaluated.filter((result) => !result.feasible).length,
+    results,
+    signals: buildSignals(results, observations),
   };
 }
 
