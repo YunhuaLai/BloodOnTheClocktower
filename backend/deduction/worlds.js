@@ -79,9 +79,11 @@ function successionVariants(base, players, effects) {
     demonPlayer.death?.cause || (demonPlayer.status === "executed" ? "execution" : demonPlayer.status === "night-dead" ? "night" : "");
   const diedAtNight = phase ? phase.type === "night" : cause !== "execution";
   const aliveCount = players.filter((player) => player === demonPlayer || aliveDuring(player, phase)).length;
+  // Without a recorded death phase the alive count would be today's: do not hold it against minAlive.
   const mechanisms = effects.succession.filter(
     (effect) =>
-      (effect.trigger !== "self_kill_at_night" || diedAtNight) && (!effect.minAlive || aliveCount >= effect.minAlive),
+      (effect.trigger !== "self_kill_at_night" || diedAtNight) &&
+      (!effect.minAlive || !phase || aliveCount >= effect.minAlive),
   );
   if (!mechanisms.length) {
     return [];
@@ -103,6 +105,8 @@ function successionVariants(base, players, effects) {
             fromPlayer: demonPlayer,
             phase,
             mechanisms,
+            // When the death phase is unknown, every phase sees the successor (current state).
+            usesCurrentState: !phase,
           },
         },
       ),

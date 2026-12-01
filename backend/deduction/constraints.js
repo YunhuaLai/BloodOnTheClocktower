@@ -33,7 +33,8 @@ function seatText(seats) {
  * - good players claiming townsfolk beyond the townsfolk slots must include drunks (a drunk
  *   believes they are a townsfolk), and so must two good players claiming the same role;
  * - drunks take outsider slots, and there are only as many as the pool has drunk-type roles.
- * Only an excess is checked: unclaimed seats never make a world infeasible.
+ * Only an excess is checked: unclaimed seats never make a world infeasible. The counts are skipped
+ * when the pool has roles that change them without a world effect (effects.countsReliable).
  * Returns { requirements, violations, maxDrunks, outsiderSlots, townsfolkSlots }.
  */
 function checkHardConstraints(world, context, setupOption = null) {
@@ -71,7 +72,10 @@ function checkHardConstraints(world, context, setupOption = null) {
     }
   });
 
-  if (outsiderClaims.length > outsiderSlots) {
+  // Without a full model of the setup (an unmodelled setup or role-changing role in the pool, or
+  // an unknown script) claim counts prove nothing: only the drunk-role count limits drunks.
+  const countsReliable = context.effects?.countsReliable !== false;
+  if (countsReliable && outsiderClaims.length > outsiderSlots) {
     violations.push({
       type: "outsider_count",
       seats: outsiderClaims,
@@ -80,10 +84,12 @@ function checkHardConstraints(world, context, setupOption = null) {
   }
 
   const drunkRoles = context.effects?.selfMalfunction?.length || 0;
-  const maxDrunks = Math.max(0, Math.min(drunkRoles, outsiderSlots - outsiderClaims.length));
+  const maxDrunks = countsReliable
+    ? Math.max(0, Math.min(drunkRoles, outsiderSlots - outsiderClaims.length))
+    : drunkRoles;
   const canBeDrunk = (seat) => drunkRoles > 0 && Boolean(context.seatInfo.get(seat)?.canBeDrunk);
 
-  const excess = townsfolkClaims.length - townsfolkSlots;
+  const excess = countsReliable ? townsfolkClaims.length - townsfolkSlots : 0;
   if (excess > 0) {
     const eligible = townsfolkClaims.filter(canBeDrunk);
     if (eligible.length < excess || excess > maxDrunks) {

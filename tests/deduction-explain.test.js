@@ -5,7 +5,7 @@ const { checkHardConstraints, findClaimGroups } = require("../backend/deduction/
 const { COSTS } = require("../backend/deduction/costs");
 const { collectEffects } = require("../backend/deduction/effects");
 const { buildSeatInfo, explainWorld } = require("../backend/deduction/explain");
-const { makeWorld } = require("../backend/deduction/worlds");
+const { generateWorlds, makeWorld } = require("../backend/deduction/worlds");
 
 function effect(type, fields = {}) {
   return { type, ...fields };
@@ -327,4 +327,39 @@ test("analyzeWorlds keeps infeasible worlds after the feasible ones and counts t
     assert.equal(typeof result.approximate, "boolean");
     assert.ok(Array.isArray(result.hypotheses));
   });
+});
+
+test("after a star-pass the only minion is the demon and can no longer poison", () => {
+  const imp = role("imp", "小恶魔", "demon", [
+    effect("demon_succession", { trigger: "self_kill_at_night", successor: "any_minion" }),
+  ]);
+  const players = seats(8, { 3: { status: "night-dead", death: { phaseType: "night", phaseNumber: 2, cause: "night" } } });
+  const ctx = context(players, { 1: roles.butler }, { pool: [roles.poisoner, imp] });
+  const variant = generateWorlds({ playerCount: 8 }, players, ctx.effects).worlds.find(
+    (item) => item.succession?.fromSeat === 3 && item.succession.toSeat === 6 && item.minionSeats.length === 1,
+  );
+  const before = explainWorld(variant, [failure(1, 1)], ctx);
+  assert.ok(before.hypotheses.some((item) => item.type === "poisoned"), "night 1: 6 is still the Poisoner");
+  const after = explainWorld(variant, [failure(1, 3)], ctx);
+  assert.ok(!after.hypotheses.some((item) => item.type === "poisoned"), "night 3: 6 is the Imp");
+  assert.ok(after.hypotheses.some((item) => item.type === "unexplained"));
+});
+
+test("claim counts are not enforced when the pool has a setup role without a world effect", () => {
+  const godfather = { id: "godfather", name: "教父", type: "minion", setup: true };
+  const claims = { 1: roles.butler, 2: role("saint", "圣徒", "outsider") };
+  assert.equal(collectEffects([roles.poisoner, godfather]).countsReliable, false);
+  assert.equal(collectEffects([roles.poisoner, roles.baron, roles.drunk]).countsReliable, true);
+  const strict = explainWorld(world(7, [8]), [], eight(claims, { pool: [roles.poisoner] }));
+  assert.equal(strict.violations[0].type, "outsider_count");
+  const lenient = explainWorld(world(7, [8]), [], eight(claims, { pool: [roles.poisoner, godfather] }));
+  assert.deepEqual(lenient.violations, []);
+});
+
+test("the greedy start meets duplicate claims before spending the drunk on a failure", () => {
+  // 3 and 4 both claim 占卜师; 3 also has a failure. Greedy must keep the drunk for the duplicate.
+  const ctx = eight({ 3: roles.fortuneTeller, 4: roles.fortuneTeller, 5: roles.chef }, { pool: [roles.drunk] });
+  const greedy = explainWorld(world(7, [8]), [failure(5, 1)], ctx, { nodeLimit: 0 });
+  assert.deepEqual(greedy.violations, []);
+  assert.deepEqual(greedy.hypotheses.map((item) => item.type).sort(), ["drunk", "unexplained"]);
 });

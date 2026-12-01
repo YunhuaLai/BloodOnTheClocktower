@@ -9,6 +9,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const yaml = require("js-yaml");
 const { analyzeAllWorlds, analyzeWorlds } = require("../backend/deduction/scorer");
+const { getStandardSetup } = require("../backend/deduction/setup");
 const { validateDeductionGame } = require("../backend/deduction/validation");
 const games = require("./fixtures/deduction/baseline-games");
 
@@ -133,6 +134,10 @@ games.forEach((fixture) => {
       const bothGood = all.filter((item) => seats.every((seat) => !item.world.evilSeats.includes(seat)));
       assert.ok(bothGood.length > 0, "应有声明者都是好人的世界");
       const untreated = bothGood.filter((item) => !duplicateTreated(item, seats));
+      // Without an outsider slot nobody can be the drunk: then every such world must be infeasible.
+      if (!getStandardSetup(fixture.game.playerCount).outsider) {
+        assert.ok(bothGood.every((item) => !item.feasible), "没有外来者名额时，这类世界都应不可行");
+      }
       const infeasible = bothGood.filter((item) => !item.feasible).length;
       t.diagnostic(`${bothGood.length} 个此类世界：${infeasible} 个不可行，${untreated.length} 个没有处理重复声明`);
       assert.equal(untreated.length, 0);

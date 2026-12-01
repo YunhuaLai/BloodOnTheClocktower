@@ -108,7 +108,8 @@ const fixedCosts = {
  * fixed: hypotheses always included (a setup modifier being tried).
  */
 class Problem {
-  constructor({ maxDrunks, minionCapacity }) {
+  constructor({ maxDrunks, minionCapacity, successorSeat = null }) {
+    this.successorSeat = successorSeat;
     this.hypotheses = [];
     this.indexById = new Map();
     this.items = [];
@@ -168,6 +169,7 @@ class State {
     this.rolePin = new Map();
     this.pinRefs = new Map();
     this.seatPin = new Map();
+    this.restrictedRefs = new Map();
     problem.fixed.forEach((index) => {
       this.add(index, this.marginal(index));
     });
@@ -179,17 +181,52 @@ class State {
       return false;
     }
 
-    if (!hasPin(minionRole)) {
+    if (hasPin(minionRole)) {
+      const pinned = this.rolePin.get(minionRole.roleId);
+      if (pinned !== undefined && pinned !== minionRole.pin) {
+        return false;
+      }
+
+      const holder = this.seatPin.get(minionRole.pin);
+      if (holder !== undefined && holder !== minionRole.roleId) {
+        return false;
+      }
+    }
+
+    return this.successorRuleHolds(minionRole);
+  }
+
+  // A role acting after a succession (restricted) cannot sit on the successor's seat, who is the
+  // demon by then. Restricted roles, and roles pinned elsewhere, share the other minion seats.
+  successorRuleHolds(extra) {
+    const successor = this.problem.successorSeat;
+    if (successor === null) {
       return true;
     }
 
-    const pinned = this.rolePin.get(minionRole.roleId);
-    if (pinned !== undefined && pinned !== minionRole.pin) {
+    const restricted = new Set([...this.restrictedRefs.keys()]);
+    if (extra.restricted) {
+      restricted.add(extra.roleId);
+    }
+    if (!restricted.size) {
+      return true;
+    }
+
+    const pins = new Map(this.rolePin);
+    if (hasPin(extra)) {
+      pins.set(extra.roleId, extra.pin);
+    }
+    if ([...restricted].some((roleId) => pins.get(roleId) === successor)) {
       return false;
     }
 
-    const holder = this.seatPin.get(minionRole.pin);
-    return holder === undefined || holder === minionRole.roleId;
+    const elsewhere = new Set(restricted);
+    pins.forEach((seat, roleId) => {
+      if (seat !== successor) {
+        elsewhere.add(roleId);
+      }
+    });
+    return elsewhere.size <= this.problem.minionCapacity - 1;
   }
 
   // Extra cost of adding hypothesis `index`; Infinity when it breaks a rule.
@@ -238,6 +275,9 @@ class State {
     const minionRole = hypothesis.minionRole;
     if (minionRole) {
       this.roleRefs.set(minionRole.roleId, (this.roleRefs.get(minionRole.roleId) || 0) + 1);
+      if (minionRole.restricted) {
+        this.restrictedRefs.set(minionRole.roleId, (this.restrictedRefs.get(minionRole.roleId) || 0) + 1);
+      }
       if (hasPin(minionRole)) {
         this.rolePin.set(minionRole.roleId, minionRole.pin);
         this.seatPin.set(minionRole.pin, minionRole.roleId);
@@ -270,6 +310,14 @@ class State {
         this.roleRefs.delete(minionRole.roleId);
       }
 
+      if (minionRole.restricted) {
+        const restrictedRefs = this.restrictedRefs.get(minionRole.roleId) - 1;
+        if (restrictedRefs) {
+          this.restrictedRefs.set(minionRole.roleId, restrictedRefs);
+        } else {
+          this.restrictedRefs.delete(minionRole.roleId);
+        }
+      }
       if (hasPin(minionRole)) {
         const pins = this.pinRefs.get(minionRole.roleId) - 1;
         if (pins) {
@@ -390,10 +438,15 @@ function greedyCover(problem, order, wantBound) {
  * be above the minimum (fallback, or the cutoff skipped the search).
  */
 function solveCover(problem, { nodeLimit = SOLVER_NODE_LIMIT, cutoff = Infinity } = {}) {
-  // Most constrained items first: fewer branches near the root.
+  // Requirements first (so the greedy start does not spend the only drunk on a failure a costlier
+  // hypothesis could explain and then miss a duplicate claim), then the most constrained items.
   const order = problem.items
     .map((item, index) => index)
-    .sort((left, right) => problem.items[left].candidates.length - problem.items[right].candidates.length);
+    .sort(
+      (left, right) =>
+        (problem.items[left].seat === null ? 0 : 1) - (problem.items[right].seat === null ? 0 : 1) ||
+        problem.items[left].candidates.length - problem.items[right].candidates.length,
+    );
   const greedy = greedyCover(problem, order, cutoff !== Infinity);
 
   // No cover can cost less than the root bound: past the cutoff, the greedy cover is good enough.
@@ -665,8 +718,12 @@ function observationCandidates(problem, observation, world, context) {
       candidates.push(problem.hypothesis({ id: `malfunction:${seat}`, kind: "malfunction", seat }));
     }
 
+    // After a succession the successor is the demon: a minion source acting then is another minion.
+    const afterSuccession =
+      Boolean(world.succession) && viewAt(world, observation.phase).demonSeat === world.succession.toSeat;
     (effects.malfunctionSources || []).forEach(({ role }) => {
-      if (role.type === "minion" && !problem.minionCapacity) {
+      const isMinion = role.type === "minion";
+      if (isMinion && problem.minionCapacity - (afterSuccession ? 1 : 0) <= 0) {
         return;
       }
 
@@ -679,7 +736,7 @@ function observationCandidates(problem, observation, world, context) {
           slot,
           source: role.id,
           sourceName: role.name,
-          minionRole: role.type === "minion" ? { roleId: role.id, pin: null } : null,
+          minionRole: isMinion ? { roleId: role.id, pin: null, restricted: afterSuccession } : null,
         }),
       );
     });
@@ -746,6 +803,7 @@ function buildProblem(world, goodFailures, constraints, context) {
   const problem = new Problem({
     maxDrunks: constraints.maxDrunks,
     minionCapacity: initialMinionSeats(world).length,
+    successorSeat: world.succession ? world.succession.toSeat : null,
   });
 
   goodFailures.forEach((observation) => {

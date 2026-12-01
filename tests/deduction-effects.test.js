@@ -148,3 +148,13 @@ test("a registration view changes how one seat registers, nothing else", () => {
   assert.deepEqual([...asGood.minionSeatSet], []);
   assert.deepEqual([...world.evilSeatSet].sort(), [7, 8], "the world itself is untouched");
 });
+
+test("a succession without a recorded death phase is kept and flagged as current state", () => {
+  const unknown = players(8, { 3: { status: "executed" } });
+  const variants = generateWorlds({ playerCount: 8 }, unknown, { succession: [scarletWoman] }).worlds.filter(
+    (world) => world.succession,
+  );
+  assert.ok(variants.length > 0, "minAlive is not judged on today's alive count");
+  assert.ok(variants.every((world) => world.succession.usesCurrentState));
+  assert.deepEqual(demonAt(variants[0], { type: "night", number: 1 }).usesCurrentState, true);
+});

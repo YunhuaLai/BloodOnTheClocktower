@@ -181,6 +181,7 @@ function serializeWorld(world) {
       fromSeat: world.succession.fromSeat,
       toSeat: world.succession.toSeat,
       phase: world.succession.phase,
+      usesCurrentState: world.succession.usesCurrentState,
     };
   }
   return serialized;

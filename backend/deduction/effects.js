@@ -111,6 +111,23 @@ function isDegradedMalfunctionRole(role) {
   return role?.abilityData?.deduction?.effectType === "poison_drunk" && !worldEffectsOf(role).length;
 }
 
+/**
+ * A role that can change how many townsfolk/outsiders are in play, or who holds which character,
+ * without a world effect saying how: a setup role (`setup: true` or configurationAdjustments)
+ * with no setup_modifier/self_malfunction effect (Godfather, Fang Gu...), or an
+ * alignment/role-changing role with no worldEffects (Pit-Hag...). With one in the pool the
+ * claim counts prove nothing, so constraints.js skips the count rules.
+ */
+function changesCountsUnmodelled(role) {
+  const effects = worldEffectsOf(role);
+  const setupRole = role?.setup === true || (role?.setupMeta?.configurationAdjustments || []).length > 0;
+  if (setupRole && !effects.some((effect) => effect.type === "setup_modifier" || effect.type === "self_malfunction")) {
+    return true;
+  }
+
+  return role?.abilityData?.deduction?.effectType === "alignment_role_change" && !effects.length;
+}
+
 /** How a registration list maps to world views (worlds.js registrationView). */
 function registrationModes(registersAs) {
   const modes = [];
@@ -135,7 +152,7 @@ function registrationModes(registersAs) {
  *   malfunctionSources: [{ role }], selfMalfunction: [{ role }],
  *   setupModifiers: [{ role, outsiderDelta }], misregistration: [{ role, modes }],
  *   succession: [{ role, trigger, successor, minAlive }], globalInfoRules: [{ role, rule }],
- *   genericMalfunction: boolean
+ *   genericMalfunction: boolean, countsReliable: boolean
  * }
  */
 function collectEffects(rolePool) {
@@ -147,11 +164,16 @@ function collectEffects(rolePool) {
     succession: [],
     globalInfoRules: [],
     genericMalfunction: false,
+    countsReliable: true,
   };
 
   (rolePool || []).forEach((role) => {
     if (isDegradedMalfunctionRole(role)) {
       effects.genericMalfunction = true;
+    }
+
+    if (changesCountsUnmodelled(role)) {
+      effects.countsReliable = false;
     }
 
     worldEffectsOf(role).forEach((effect) => {
