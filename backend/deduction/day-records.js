@@ -1,3 +1,5 @@
+const { aliveAt } = require("./timeline");
+
 function clampNumber(value, min, max) {
   return Math.min(Math.max(value, min), max);
 }
@@ -60,28 +62,9 @@ function getLaterExecutionSeats(game, dayNumber) {
 }
 
 // true / false, or null when a dead player's death has no recorded phase.
+// An execution on this day still leaves the player alive during it (see timeline.js).
 function isAliveDuringDay(player, dayNumber) {
-  if (player?.status === "alive") {
-    return true;
-  }
-
-  if (!["night-dead", "executed"].includes(player?.status)) {
-    return false;
-  }
-
-  const phaseNumber = Number.parseInt(player?.death?.phaseNumber, 10);
-  const phaseType = player?.death?.phaseType;
-  if (!Number.isFinite(phaseNumber) || !["night", "day"].includes(phaseType)) {
-    return null;
-  }
-
-  const day = Number(dayNumber);
-  if (phaseType === "night") {
-    return phaseNumber > day;
-  }
-
-  const cause = player.death.cause || (player.status === "executed" ? "execution" : "night");
-  return phaseNumber > day || (phaseNumber === day && cause === "execution");
+  return aliveAt(player, { type: "day", number: Number(dayNumber) });
 }
 
 function countAliveForDay(game, dayNumber) {

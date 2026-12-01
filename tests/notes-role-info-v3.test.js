@@ -362,12 +362,15 @@ test("deduction reads v3 records and matches the observations of the v2 data it 
   assert.deepEqual(validateDeductionGame(v2Game), []);
   assert.deepEqual(validateDeductionGame(v3Game), []);
 
+  // phase / usesCurrentState differ by design: v2 rows have no phase and fall back to the current state.
   const semantic = (game) => extractObservations(game, catalog).observations
-    .map(({ id, rowIndex, ...rest }) => rest)
+    .map(({ id, rowIndex, phase, usesCurrentState, ...rest }) => rest)
     .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
   const before = semantic(v2Game);
   assert.ok(before.length >= 5);
   assert.deepEqual(semantic(v3Game), before);
+  assert.ok(extractObservations(v2Game, catalog).observations.every((item) => item.phase === null));
+  assert.ok(extractObservations(v3Game, catalog).observations.every((item) => item.phase?.type === "night"));
   assert.ok(before.some((item) => item.kind === "role_at_day_execution" && item.dayNumber === 2 && item.targetSeat === 6));
 
   // v3 records that skip a night keep the right day for the undertaker.

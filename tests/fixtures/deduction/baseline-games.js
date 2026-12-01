@@ -236,9 +236,6 @@ module.exports = [
     title: "共情者首夜报 1，邻座 4 号次夜死亡",
     truth: { demonSeat: 5, minionSeats: [2], roles: { 2: "投毒者", 5: "小恶魔" } },
     expect: { maxRank: 1, unique: true },
-    todo: "共情者存活邻座按玩家当前状态算（observations.js aliveNeighborSeats），4 号次夜死亡后首夜信息被改成看 2、5 号",
-    current: "真相第 8，与 5 个世界并列（代价 24，最优 8）",
-    floor: null,
     game: game(7, [
       player(1, "洗衣妇", { roleInfo: info(night(1, {}, { seat1: "6", seat2: "7", role: "占卜师" })) }),
       player(2, "士兵"),
@@ -250,6 +247,8 @@ module.exports = [
         roleInfo: info(
           night(1, { seat1: "5", seat2: "1" }, { has_demon: "yes" }),
           night(2, { seat1: "2", seat2: "7" }, { has_demon: "no" }),
+          // Rules out 1 as the demon: without it, demon 1 + minion 4 fits every record too.
+          night(3, { seat1: "1", seat2: "3" }, { has_demon: "no" }),
         ),
       }),
       player(7, "镇长"),

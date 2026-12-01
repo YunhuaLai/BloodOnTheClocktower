@@ -113,4 +113,5 @@ module.exports = {
   countRoleInfoRows,
   describeRowPhase,
   getRoleInfoRows,
+  phaseOrderIndex,
 };
