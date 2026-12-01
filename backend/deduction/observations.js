@@ -7,6 +7,7 @@ const {
 } = require("./day-records");
 const { getRoleDeductionProfile, getRoleDeductionReview, templateLabels } = require("./profiles");
 const { describeRowPhase, getRoleInfoRows } = require("./role-info-rows");
+const { aliveAtOrNow, deadSeatsAt, phaseOfRow } = require("./timeline");
 
 const yesValues = new Set(["yes", "true", "1", "是", "有", "命中"]);
 const noValues = new Set(["no", "false", "0", "否", "无", "没有", "未命中"]);
@@ -127,36 +128,43 @@ function seatFrom(row, spec, playerCount) {
   return normalizeSeat(valueFrom(row, spec), playerCount);
 }
 
-function aliveNeighborSeats(players, seat, playerCount) {
+// Alive neighbours of `seat` during `phase` (the phase the information was learnt in).
+// The centre seat is where the search starts, so its own life or death never matters (a dead
+// source, e.g. a Ravenkeeper, still has neighbours). A player whose death phase is unknown, or
+// every player when the row has no phase (v2), falls back to the current status;
+// usesCurrentState is set when such a player was passed over or picked on the way to a neighbour.
+function aliveNeighborSeats(players, seat, playerCount, phase) {
   const currentSeat = normalizeSeat(seat, playerCount);
   if (!currentSeat) {
-    return [];
+    return { seats: [], usesCurrentState: false };
   }
 
-  const aliveSeats = new Set(
+  const states = new Map(
     players
-      .filter((player) => player.status === "alive" || Number(player.seat) === currentSeat)
-      .map((player) => Number(player.seat)),
+      .filter((player) => Number(player.seat) !== currentSeat)
+      .map((player) => [Number(player.seat), aliveAtOrNow(player, phase)]),
   );
+  let usesCurrentState = false;
   const result = [];
+  const walk = (step) => {
+    for (let offset = 1; offset < playerCount; offset += 1) {
+      const next = ((currentSeat - 1 + step * offset + playerCount * offset) % playerCount) + 1;
+      const state = states.get(next);
+      if (!state) {
+        continue;
+      }
 
-  for (let offset = 1; offset < playerCount; offset += 1) {
-    const left = ((currentSeat - offset - 1 + playerCount) % playerCount) + 1;
-    if (aliveSeats.has(left)) {
-      result.push(left);
-      break;
+      usesCurrentState = usesCurrentState || state.usesCurrentState;
+      if (state.alive) {
+        result.push(next);
+        return;
+      }
     }
-  }
+  };
 
-  for (let offset = 1; offset < playerCount; offset += 1) {
-    const right = ((currentSeat + offset - 1) % playerCount) + 1;
-    if (aliveSeats.has(right)) {
-      result.push(right);
-      break;
-    }
-  }
-
-  return [...new Set(result)];
+  walk(-1);
+  walk(1);
+  return { seats: [...new Set(result)], usesCurrentState };
 }
 
 function clockwiseSeatsBetween(startSeat, endSeat, playerCount) {
@@ -218,6 +226,7 @@ function baseObservation(source, role, row, template, label, extra = {}) {
     sourceRoleName: role?.name || source.claim || "未填身份",
     sourceRoleType: role?.type || "",
     rowIndex: row.index + 1,
+    phase: phaseOfRow(row),
     kind: template.type,
     templateType: template.type,
     templateLabel: templateLabels[template.type] || template.type,
@@ -233,17 +242,23 @@ function sourceLabel(source, role) {
 function groupFromTemplate(template, source, row, players, game) {
   const playerCount = game.playerCount;
 
+  const phase = phaseOfRow(row);
+
   if (template.group === "source_alive_neighbors") {
+    const neighbors = aliveNeighborSeats(players, source.seat, playerCount, phase);
     return {
-      targets: aliveNeighborSeats(players, source.seat, playerCount),
+      targets: neighbors.seats,
+      usesCurrentState: neighbors.usesCurrentState,
     };
   }
 
   if (template.group === "target_alive_neighbors") {
     const targetSeat = seatFrom(row, template.seat, playerCount);
+    const neighbors = aliveNeighborSeats(players, targetSeat, playerCount, phase);
     return {
-      targets: aliveNeighborSeats(players, targetSeat, playerCount),
+      targets: neighbors.seats,
       targetSeat,
+      usesCurrentState: neighbors.usesCurrentState,
     };
   }
 
@@ -311,7 +326,7 @@ function buildRowObservation(template, source, role, row, players, game, catalog
   }
 
   if (template.type === "evil_count_group" || template.type === "clockwise_evil_count") {
-    const { targets, targetSeat } = groupFromTemplate(template, source, row, players, game);
+    const { targets, targetSeat, usesCurrentState } = groupFromTemplate(template, source, row, players, game);
     const value = numericValue(row, template);
     if (value === null || !targets.length) {
       return null;
@@ -327,6 +342,7 @@ function buildRowObservation(template, source, role, row, players, game, catalog
       targetSeat,
       targetMustBeGood: Boolean(template.targetMustBeGood),
       value,
+      ...(usesCurrentState === undefined ? {} : { usesCurrentState }),
     });
   }
 
@@ -470,9 +486,14 @@ function buildRowObservation(template, source, role, row, players, game, catalog
 
   if (template.type === "evil_dead_count") {
     const value = numericValue(row, template);
+    // checkers.js recounts the dead with the same rule; the flag is for the UI.
+    const { usesCurrentState } = deadSeatsAt(players, phaseOfRow(row));
     return value === null
       ? null
-      : baseObservation(source, role, row, template, `${sourceText}报死亡邪恶数为${value}`, { value });
+      : baseObservation(source, role, row, template, `${sourceText}报死亡邪恶数为${value}`, {
+          value,
+          usesCurrentState,
+        });
   }
 
   if (template.type === "demon_minion_distance") {

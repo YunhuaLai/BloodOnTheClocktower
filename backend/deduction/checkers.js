@@ -1,3 +1,4 @@
+const { deadSeatsAt } = require("./timeline");
 const { hasEvil, hasMinion, isDemon } = require("./worlds");
 
 function countMatching(items, predicate) {
@@ -143,8 +144,9 @@ function checkObservation(observation, world, context) {
       );
 
     case "evil_dead_count":
+      // Dead as of the phase the information was learnt in (current status when unknown).
       return (
-        context.players.filter((player) => player.status !== "alive" && hasEvil(world, player.seat))
+        deadSeatsAt(context.players, observation.phase).seats.filter((seat) => hasEvil(world, seat))
           .length === observation.value
       );
 
