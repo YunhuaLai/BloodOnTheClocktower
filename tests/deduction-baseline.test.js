@@ -1,0 +1,139 @@
+// Benchmark games for the world-line deduction (backend/deduction).
+// Each fixture in tests/fixtures/deduction/baseline-games.js is a hand-built, rule-consistent
+// game whose grimoire is known. These tests record where the true world ranks.
+// Games the current engine gets wrong are `todo` tests: they show the expected rank and the
+// current one, and should become normal tests once the deduction rewrite handles them.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const yaml = require("js-yaml");
+const { analyzeWorlds } = require("../backend/deduction/scorer");
+const { validateDeductionGame } = require("../backend/deduction/validation");
+const games = require("./fixtures/deduction/baseline-games");
+
+// Real role data for 暗流涌动 (r001-r022): deduction templates and form fields.
+const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
+const roles = fs
+  .readdirSync(ROLE_DIR)
+  .filter((name) => /^r0(0[1-9]|1\d|2[0-2])-/.test(name))
+  .map((name) => yaml.load(fs.readFileSync(path.join(ROLE_DIR, name), "utf8")));
+const catalog = { roles, scripts: [] };
+
+function worldKey(world) {
+  return `${world.demonSeat}|${[...world.minionSeats].map(Number).sort((a, b) => a - b).join(",")}`;
+}
+
+// Rank of the truth world among the returned results (the top 20 by cost).
+// rank = 1 + number of worlds strictly cheaper; ties = other worlds with the same cost.
+function truthRank(analysis, truth) {
+  const key = worldKey(truth);
+  const result = analysis.results.find((item) => worldKey(item.world) === key);
+  if (!result) {
+    return { rank: null, ties: 0, cost: null, best: analysis.results[0]?.cost ?? null, result: null };
+  }
+
+  return {
+    rank: 1 + analysis.results.filter((item) => item.cost < result.cost).length,
+    ties: analysis.results.filter((item) => item.cost === result.cost).length - 1,
+    cost: result.cost,
+    best: analysis.results[0].cost,
+    result,
+  };
+}
+
+function describeRank(info) {
+  if (info.rank === null) {
+    return `未进前 20（最优代价 ${info.best}）`;
+  }
+
+  const tie = info.ties ? `，与 ${info.ties} 个世界并列` : "";
+  return `第 ${info.rank}${tie}（代价 ${info.cost}，最优 ${info.best}）`;
+}
+
+function meetsRank(info, { maxRank, unique }) {
+  return info.rank !== null && info.rank <= maxRank && (!unique || info.ties === 0);
+}
+
+function expectRank(info, expectation) {
+  assert.ok(
+    meetsRank(info, expectation),
+    `真相世界应排在前 ${expectation.maxRank}${expectation.unique ? " 且唯一" : ""}，实际：${describeRank(info)}`,
+  );
+}
+
+function analyze(fixture) {
+  assert.deepEqual(validateDeductionGame(fixture.game), [], `${fixture.id} must be a valid deduction payload`);
+  return analyzeWorlds(fixture.game, catalog);
+}
+
+test("every benchmark game is well-formed and fully parsed into observations", () => {
+  games.forEach((fixture) => {
+    const analysis = analyze(fixture);
+    assert.equal(analysis.unsupported.length, 0, `${fixture.id}: every recorded row should be understood`);
+    assert.ok(analysis.observations.length > 0, `${fixture.id}: has observations`);
+    const evil = new Set([fixture.truth.demonSeat, ...fixture.truth.minionSeats]);
+    assert.equal(evil.size, 1 + fixture.truth.minionSeats.length, `${fixture.id}: truth seats are distinct`);
+  });
+});
+
+games.forEach((fixture) => {
+  const options = fixture.todo ? { todo: fixture.todo } : {};
+
+  test(`baseline ${fixture.id}: ${fixture.title}`, options, (t) => {
+    const info = truthRank(analyze(fixture), fixture.truth);
+    t.diagnostic(`真相世界 ${worldKey(fixture.truth)} 排名：${describeRank(info)}`);
+    if (fixture.current) {
+      t.diagnostic(`编写夹具时的排名：${fixture.current}`);
+    }
+
+    expectRank(info, fixture.expect);
+  });
+
+  if (fixture.floor) {
+    test(`baseline ${fixture.id}: current engine keeps its floor`, () => {
+      expectRank(truthRank(analyze(fixture), fixture.truth), fixture.floor);
+    });
+  }
+
+  if (fixture.expect.chargeOncePerSource) {
+    const seat = fixture.expect.chargeOncePerSource;
+    test(
+      `baseline ${fixture.id}: ${seat}号的多条错误信息只算一次假设`,
+      { todo: "explainers.js 对每条失败信息单独计费，同一来源的醉/毒假设会被重复收取" },
+      (t) => {
+        const analysis = analyze(fixture);
+        const info = truthRank(analysis, fixture.truth);
+        assert.ok(info.result, `真相世界应在结果中，实际：${describeRank(info)}`);
+        const charges = info.result.falseObservations
+          .filter((item) => item.observation.sourceSeat === seat)
+          .map((item) => item.explanation.cost);
+        t.diagnostic(`${seat}号失败信息 ${charges.length} 条，收费 ${charges.join(" + ")}`);
+        assert.equal(charges.reduce((sum, cost) => sum + cost, 0), Math.max(0, ...charges));
+      },
+    );
+  }
+
+  if (fixture.expect.duplicateClaimPenalty) {
+    const { role, seats } = fixture.duplicateClaim;
+    test(
+      `baseline ${fixture.id}: 两名${role}声明者都为好人的世界应计重复声明假设`,
+      { todo: fixture.duplicateTodo },
+      (t) => {
+        const analysis = analyze(fixture);
+        const bothGood = analysis.results.filter((item) =>
+          seats.every((seat) => !item.world.evilSeats.includes(seat)),
+        );
+        assert.ok(bothGood.length > 0, "前 20 中应有声明者都是好人的世界");
+        const unpenalized = bothGood.filter(
+          (item) =>
+            ![...item.baseline, ...item.assumptions].some(
+              (entry) => entry.type === "duplicate_claim" || /重复|同报|同一角色/.test(entry.text || ""),
+            ),
+        );
+        t.diagnostic(`${bothGood.length} 个此类世界中有 ${unpenalized.length} 个没有重复声明假设`);
+        assert.equal(unpenalized.length, 0);
+      },
+    );
+  }
+});
