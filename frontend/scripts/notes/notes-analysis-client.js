@@ -1,7 +1,45 @@
+// World-line analysis for the notes page. The deduction core (frontend/scripts/deduction) runs in a
+// module Web Worker on the catalogue the page already loaded, so analysis works offline and never
+// blocks the server. /api/deduction/analyze (same core on the server) is the fallback when the
+// Worker cannot start or fails, or when the full catalogue is not loaded.
+//
+// Results are cached by request signature. Only one Worker analysis runs at a time: a request for a
+// different game supersedes the running one, whose Worker is terminated and whose promise rejects
+// with a stale error (isStaleAnalysisError) that callers ignore.
+
+import { selectDeductionCatalog } from "../deduction/catalog-subset.js";
+import { state } from "../state.js";
+
+const WORKER_URL = new URL("./notes-analysis-worker.js", import.meta.url);
+const STALE_ERROR_NAME = "StaleAnalysisError";
+
 const analysisCache = new Map();
+const stats = { source: null, elapsedMs: null };
+
+let worker = null;
+let workerBroken = false;
+let running = null; // { id, signature, resolve, reject }
+let nextRequestId = 0;
 
 function getAnalysisSignature(game) {
   return JSON.stringify(game);
+}
+
+function staleError() {
+  const error = new Error("Superseded by a newer analysis request");
+  error.name = STALE_ERROR_NAME;
+  return error;
+}
+
+class WorkerFailure extends Error {}
+
+export function isStaleAnalysisError(error) {
+  return error?.name === STALE_ERROR_NAME;
+}
+
+/** Where the last analysis ran ("worker" or "api") and, for the Worker, how long it took. */
+export function getWorldlineAnalysisStats() {
+  return { ...stats };
 }
 
 async function fetchWorldlineAnalysis(game) {
@@ -18,6 +56,122 @@ async function fetchWorldlineAnalysis(game) {
   }
 
   return response.json();
+}
+
+function settleRunning(id, settle) {
+  if (!running || running.id !== id) {
+    return; // A result for a request that was superseded: drop it.
+  }
+
+  const request = running;
+  running = null;
+  settle(request);
+}
+
+function discardWorker() {
+  if (worker) {
+    worker.terminate();
+    worker = null;
+  }
+}
+
+function handleWorkerMessage(event) {
+  const { id, analysis, invalid, error, elapsedMs } = event.data || {};
+  settleRunning(id, (request) => {
+    if (invalid) {
+      request.reject(new Error(`Invalid game payload: ${invalid.join("; ")}`));
+    } else if (error) {
+      request.reject(new WorkerFailure(error));
+    } else {
+      stats.source = "worker";
+      stats.elapsedMs = elapsedMs ?? null;
+      request.resolve(analysis);
+    }
+  });
+}
+
+// The Worker script failed to load or crashed (no module Worker support, a blocked or missing
+// file): stop using Workers for this page and let the running request fall back to the API.
+function handleWorkerError(event) {
+  event?.preventDefault?.();
+  workerBroken = true;
+  discardWorker();
+  if (running) {
+    const request = running;
+    running = null;
+    request.reject(new WorkerFailure(event?.message || "Analysis worker failed"));
+  }
+}
+
+function getWorker() {
+  if (worker || workerBroken) {
+    return worker;
+  }
+
+  if (typeof globalThis.Worker !== "function") {
+    workerBroken = true;
+    return null;
+  }
+
+  try {
+    worker = new globalThis.Worker(WORKER_URL, { type: "module" });
+  } catch (error) {
+    workerBroken = true;
+    worker = null;
+    return null;
+  }
+
+  worker.addEventListener("message", handleWorkerMessage);
+  worker.addEventListener("error", handleWorkerError);
+  worker.addEventListener("messageerror", handleWorkerError);
+  return worker;
+}
+
+function analyzeInWorker(game, signature) {
+  if (running && running.signature !== signature) {
+    // The game changed while the previous analysis was running: its result would be stale.
+    const superseded = running;
+    running = null;
+    discardWorker();
+    superseded.reject(staleError());
+  }
+
+  const catalogReady = state.catalog?.fullLoaded && Array.isArray(state.roles) && state.roles.length;
+  const activeWorker = catalogReady ? getWorker() : null;
+  if (!activeWorker) {
+    return null;
+  }
+
+  const id = (nextRequestId += 1);
+  return new Promise((resolve, reject) => {
+    running = { id, signature, resolve, reject };
+    try {
+      const catalog = selectDeductionCatalog(game, { roles: state.roles, scripts: state.scripts });
+      activeWorker.postMessage({ id, game, catalog });
+    } catch (error) {
+      running = null;
+      reject(new WorkerFailure(error?.message || String(error)));
+    }
+  });
+}
+
+async function runWorldlineAnalysis(game, signature) {
+  const inWorker = analyzeInWorker(game, signature);
+  if (inWorker) {
+    try {
+      return await inWorker;
+    } catch (error) {
+      if (!(error instanceof WorkerFailure)) {
+        throw error; // Stale or invalid: the API would not do better.
+      }
+      console.warn("Worker analysis failed; using /api/deduction/analyze", error);
+    }
+  }
+
+  const analysis = await fetchWorldlineAnalysis(game);
+  stats.source = "api";
+  stats.elapsedMs = null;
+  return analysis;
 }
 
 export function getCachedWorldlineAnalysis(game) {
@@ -37,13 +191,15 @@ export function loadWorldlineAnalysis(game) {
     return cached.promise;
   }
 
-  const promise = fetchWorldlineAnalysis(game).then(
+  const promise = runWorldlineAnalysis(game, signature).then(
     (analysis) => {
       analysisCache.set(signature, { status: "fulfilled", analysis });
       return analysis;
     },
     (error) => {
-      analysisCache.delete(signature);
+      if (analysisCache.get(signature)?.promise === promise) {
+        analysisCache.delete(signature);
+      }
       throw error;
     },
   );

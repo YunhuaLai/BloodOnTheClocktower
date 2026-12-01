@@ -6,8 +6,8 @@
 // is described as its current state (demonSeat = the successor, minionSeats = the other evil seats,
 // including the dead former demon) and carries `succession`. Checks read a world through
 // viewAt(world, phase), which gives who was demon/minion when the information was learnt.
-const { getStandardSetup } = require("./setup");
-const { aliveAtOrNow, demonAt } = require("./timeline");
+import { getStandardSetup } from "./setup.js";
+import { aliveAtOrNow, demonAt } from "./timeline.js";
 
 function combinations(items, size) {
   const results = [];
@@ -221,7 +221,7 @@ function formatSeatList(seats) {
   return [...seats].sort((a, b) => a - b).map((seat) => `${seat}号`).join("、");
 }
 
-module.exports = {
+export {
   formatSeatList,
   generateWorlds,
   hasEvil,

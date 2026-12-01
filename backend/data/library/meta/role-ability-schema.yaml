@@ -167,7 +167,7 @@ enums:
     - action_history
     - natural_language
     - awake_malfunction
-  # deduction.worldEffects[].type; the fields each type takes are in backend/deduction/effects.js
+  # deduction.worldEffects[].type; the fields each type takes are in frontend/scripts/deduction/effects.js
   # (WORLD_EFFECT_SPEC) and TEMPLATES.md.
   deductionWorldEffectType:
     - malfunction_source

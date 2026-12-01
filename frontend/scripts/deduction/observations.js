@@ -1,13 +1,8 @@
-const { getClaimedRole, normalizeMatchText } = require("./claims");
-const {
-  getDayExecutionDeathSeat,
-  getDayNominatorSeats,
-  getDayVotingSeats,
-  hasDayActionHistory,
-} = require("./day-records");
-const { getRoleDeductionProfile, getRoleDeductionReview, templateLabels } = require("./profiles");
-const { describeRowPhase, getRoleInfoRows } = require("./role-info-rows");
-const { aliveAtOrNow, deadSeatsAt, phaseOfRow } = require("./timeline");
+import { getClaimedRole, normalizeMatchText } from "./claims.js";
+import { getDayExecutionDeathSeat, getDayNominatorSeats, getDayVotingSeats, hasDayActionHistory } from "./day-records.js";
+import { getRoleDeductionProfile, getRoleDeductionReview, templateLabels } from "./profiles.js";
+import { describeRowPhase, getRoleInfoRows } from "./role-info-rows.js";
+import { aliveAtOrNow, deadSeatsAt, phaseOfRow } from "./timeline.js";
 
 const yesValues = new Set(["yes", "true", "1", "是", "有", "命中"]);
 const noValues = new Set(["no", "false", "0", "否", "无", "没有", "未命中"]);
@@ -603,7 +598,7 @@ function extractObservations(game, catalog) {
   return { players, observations, unsupported };
 }
 
-module.exports = {
+export {
   extractObservations,
   getPlayerBySeat,
   getPlayerRole,

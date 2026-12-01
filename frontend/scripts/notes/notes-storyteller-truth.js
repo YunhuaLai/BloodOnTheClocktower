@@ -4,7 +4,7 @@ import { getDayExecutionDeathSeat, getDayNominatorSeats, getDayVotingSeats, hasD
 //
 // Pure: takes the role's abilityData (deduction.templates), the row being recorded and the true grimoire
 // (trueRole / trueAlignment / status / markers) and returns what the result fields are in truth. It mirrors
-// the meaning of the backend checkers (backend/deduction/checkers.js + observations.js): the backend asks
+// the meaning of the backend checkers (frontend/scripts/deduction/checkers.js + observations.js): the backend asks
 // "is this recorded info consistent with a world", this asks "what does the real world say". The two must
 // agree; tests/notes-storyteller-truth.test.js feeds each suggestion back through the backend checker.
 // Intended differences (the backend's abstract worlds cannot express them): the Fortune Teller's red

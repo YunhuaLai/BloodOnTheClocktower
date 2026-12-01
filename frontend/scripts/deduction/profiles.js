@@ -231,7 +231,7 @@ function getRoleDeductionReview(role) {
   };
 }
 
-module.exports = {
+export {
   getRoleDeductionProfile,
   getRoleDeductionReview,
   templateLabels,

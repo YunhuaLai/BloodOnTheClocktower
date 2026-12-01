@@ -1,5 +1,5 @@
-const { deadSeatsAt } = require("./timeline");
-const { hasEvil, hasMinion, isDemon, viewAt } = require("./worlds");
+import { deadSeatsAt } from "./timeline.js";
+import { hasEvil, hasMinion, isDemon, viewAt } from "./worlds.js";
 
 function countMatching(items, predicate) {
   return items.reduce((count, item) => count + (predicate(item) ? 1 : 0), 0);
@@ -177,6 +177,6 @@ function checkObservation(observation, worldOrView, context) {
   }
 }
 
-module.exports = {
+export {
   checkObservation,
 };

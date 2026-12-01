@@ -1,4 +1,4 @@
-// Rendering for the analysis summary (backend/deduction/summary.js) and the per-world hypotheses.
+// Rendering for the analysis summary (frontend/scripts/deduction/summary.js) and the per-world hypotheses.
 // Pure functions of the analysis response; notes-worldline-analysis.js composes them.
 import { escapeHtml } from "../utils.js";
 
@@ -126,8 +126,29 @@ function successionText(world) {
   return `${succession.fromSeat}号原为恶魔，${phase}由${succession.toSeat}号继任`;
 }
 
-/** The world's line of seats; a succession is spelled out instead of listing the dead demon as a minion. */
-export function renderWorldTeam(result) {
+function evilSeatKey(result) {
+  return [...(result?.world?.evilSeats || [])]
+    .map(Number)
+    .sort((left, right) => left - right)
+    .join(",");
+}
+
+/**
+ * For each shown result, whether another shown result has the same evil seats: a base world and
+ * its succession variant (or two variants of one base). Those cards need to say who changed.
+ */
+export function findSeatTwins(results) {
+  const counts = new Map();
+  results.forEach((result) => counts.set(evilSeatKey(result), (counts.get(evilSeatKey(result)) || 0) + 1));
+  return results.map((result) => counts.get(evilSeatKey(result)) > 1);
+}
+
+/**
+ * The world's line of seats; a succession is spelled out instead of listing the dead demon as a
+ * minion. `twin`: another shown world has the same evil seats, so a world without a succession
+ * says so instead of looking identical.
+ */
+export function renderWorldTeam(result, { twin = false } = {}) {
   const world = result.world || {};
   const succession = successionText(world);
   const minions = succession
@@ -139,6 +160,11 @@ export function renderWorldTeam(result) {
       恶魔 ${escapeHtml(world.demonSeat)}号；爪牙 ${escapeHtml(minionText)}；邪恶方 ${escapeHtml(result.evilText || "")}
     </p>
     ${succession ? `<p class="notes-world-succession">${escapeHtml(succession)}</p>` : ""}
+    ${
+      !succession && twin
+        ? `<p class="notes-world-succession">${escapeHtml(`恶魔全程是${world.demonSeat}号，没有传位（另有同座位的传位局势）`)}</p>`
+        : ""
+    }
   `;
 }
 

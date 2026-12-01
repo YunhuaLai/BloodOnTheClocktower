@@ -12,8 +12,27 @@ const {
   getScriptById,
   getTermById,
 } = require("./data/encyclopedia-cache");
-const { analyzeWorlds } = require("./deduction/scorer");
-const { validateDeductionGame } = require("./deduction/validation");
+
+// The deduction core is browser ESM shared with the notes page's Web Worker
+// (frontend/scripts/deduction, which has its own {"type":"module"} package.json). Node 18 cannot
+// require() ESM, so load it once with import(); /api/deduction/analyze is now the fallback for
+// browsers without a working Worker and for older cached frontends.
+let deductionCorePromise = null;
+function loadDeductionCore() {
+  if (!deductionCorePromise) {
+    deductionCorePromise = Promise.all([
+      import("../frontend/scripts/deduction/scorer.js"),
+      import("../frontend/scripts/deduction/validation.js"),
+    ]).then(([scorer, validation]) => ({
+      analyzeWorlds: scorer.analyzeWorlds,
+      validateDeductionGame: validation.validateDeductionGame,
+    }));
+    deductionCorePromise.catch(() => {
+      deductionCorePromise = null;
+    });
+  }
+  return deductionCorePromise;
+}
 
 const DEFAULT_PORT = Number(process.env.PORT || 3000);
 const MAX_PORT_ATTEMPTS = 20;
@@ -183,11 +202,23 @@ function readJsonBody(request, response, onBody) {
       return;
     }
 
+    let payload;
     try {
-      onBody(body ? JSON.parse(body) : {});
+      payload = body ? JSON.parse(body) : {};
     } catch (error) {
       sendJson(request, response, 400, { error: "Invalid JSON body" });
+      return;
     }
+
+    Promise.resolve()
+      .then(() => onBody(payload))
+      .catch((error) => {
+        // Same answer as before the handler became async: a throw while handling the body.
+        console.error(error);
+        if (!response.headersSent) {
+          sendJson(request, response, 400, { error: "Invalid JSON body" });
+        }
+      });
   });
 
   request.on("error", () => {
@@ -207,11 +238,21 @@ function handleApi(request, response) {
       return;
     }
 
-    readJsonBody(request, response, (payload) => {
+    readJsonBody(request, response, async (payload) => {
       if (!payload?.game || typeof payload.game !== "object") {
         sendJson(request, response, 400, { error: "Missing game payload" });
         return;
       }
+
+      let core;
+      try {
+        core = await loadDeductionCore();
+      } catch (error) {
+        console.error(error);
+        sendJson(request, response, 500, { error: "Failed to analyze deduction state" });
+        return;
+      }
+      const { analyzeWorlds, validateDeductionGame } = core;
 
       const validationErrors = validateDeductionGame(payload.game);
       if (validationErrors.length) {
@@ -377,6 +418,12 @@ function handleStatic(request, response) {
     return;
   }
 
+  // frontend/scripts/deduction/package.json only tells Node the core is ESM; nothing to serve.
+  if (path.basename(filePath).toLowerCase() === "package.json") {
+    sendJson(request, response, 404, { error: "Not found" });
+    return;
+  }
+
   fs.stat(filePath, (error, stats) => {
     if (!error && stats.isFile()) {
       sendFile(request, response, filePath, stats);
@@ -441,3 +488,4 @@ function listen(port, attemptsLeft = MAX_PORT_ATTEMPTS) {
 }
 
 listen(DEFAULT_PORT);
+loadDeductionCore().catch((error) => console.error(error));

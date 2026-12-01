@@ -1,12 +1,15 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const yaml = require("js-yaml");
-const { checkObservation } = require("../backend/deduction/checkers");
-const { collectEffects, validateWorldEffect, worldEffectsOf } = require("../backend/deduction/effects");
-const { demonAt } = require("../backend/deduction/timeline");
-const { generateWorlds, makeWorld, registrationView, viewAt } = require("../backend/deduction/worlds");
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import yaml from "js-yaml";
+import { checkObservation } from "../frontend/scripts/deduction/checkers.js";
+import { collectEffects, validateWorldEffect, worldEffectsOf } from "../frontend/scripts/deduction/effects.js";
+import { demonAt } from "../frontend/scripts/deduction/timeline.js";
+import { generateWorlds, makeWorld, registrationView, viewAt } from "../frontend/scripts/deduction/worlds.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 function loadRole(id) {

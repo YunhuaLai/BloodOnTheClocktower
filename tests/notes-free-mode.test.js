@@ -4,7 +4,12 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const backendClaims = require("../backend/deduction/claims");
+let backendClaims;
+
+// The deduction core is ESM (frontend/scripts/deduction); load it once before the tests.
+test.before(async () => {
+  backendClaims = await import("../frontend/scripts/deduction/claims.js");
+});
 
 test("free mode opens the catalog independently of stale script and custom pool selections", async (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-free-mode-"));

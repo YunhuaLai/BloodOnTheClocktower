@@ -1,8 +1,8 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const { analyzeWorlds } = require("../backend/deduction/scorer");
-const { generateWorlds } = require("../backend/deduction/worlds");
-const { validateDeductionGame } = require("../backend/deduction/validation");
+import test from "node:test";
+import assert from "node:assert/strict";
+import { analyzeWorlds } from "../frontend/scripts/deduction/scorer.js";
+import { generateWorlds } from "../frontend/scripts/deduction/worlds.js";
+import { validateDeductionGame } from "../frontend/scripts/deduction/validation.js";
 
 function makeGame(playerCount, overrides = {}) {
   return {

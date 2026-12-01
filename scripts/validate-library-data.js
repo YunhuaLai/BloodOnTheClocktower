@@ -1,6 +1,7 @@
 const { augmentEncyclopedia } = require("../backend/data/catalog");
 const { loadLibraryData } = require("../backend/data/library");
-const { validateWorldEffect } = require("../backend/deduction/effects");
+// Set in the entry point below: the deduction core is ESM (frontend/scripts/deduction).
+let validateWorldEffect;
 const { makeJinxConflictKey } = require("./lib/jinx-utils");
 const { hasReviewedSourceDrift, isReviewedAbilityData } = require("./lib/ability-review");
 
@@ -741,4 +742,12 @@ function main() {
   );
 }
 
-main();
+import("../frontend/scripts/deduction/effects.js")
+  .then((effects) => {
+    validateWorldEffect = effects.validateWorldEffect;
+    main();
+  })
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });

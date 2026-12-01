@@ -1,7 +1,12 @@
 import { escapeHtml } from "../utils.js";
 import { getDraftOrPlayer } from "../notes-state.js";
-import { getCachedWorldlineAnalysis, loadWorldlineAnalysis } from "./notes-analysis-client.js";
 import {
+  getCachedWorldlineAnalysis,
+  isStaleAnalysisError,
+  loadWorldlineAnalysis,
+} from "./notes-analysis-client.js";
+import {
+  findSeatTwins,
   formatShare,
   renderConflictNotice,
   renderCurrentStateNotice,
@@ -67,7 +72,7 @@ function renderBaselineList(items) {
   `;
 }
 
-function renderWorldResult(result, index) {
+function renderWorldResult(result, index, twin = false) {
   const matchScore = result.matchScore ?? result.likelihood ?? 0;
   return `
     <article class="notes-world-card notes-world-card--${escapeHtml(result.classification)}">
@@ -78,7 +83,7 @@ function renderWorldResult(result, index) {
         </div>
         <em>匹配 ${matchScore}/100</em>
       </div>
-      ${renderWorldTeam(result)}
+      ${renderWorldTeam(result, { twin })}
       <div class="notes-world-cost">
         <span>解释成本 ${result.cost}</span>
         <span>错误信息 ${result.falseObservations.length}</span>
@@ -174,6 +179,11 @@ function renderEmpty(analysis) {
   `;
 }
 
+function renderWorldResults(results) {
+  const twins = findSeatTwins(results);
+  return results.map((result, index) => renderWorldResult(result, index, twins[index])).join("");
+}
+
 function renderAnalysisPanel(game, analysis) {
   const evilSlots = analysis.setup.minion + analysis.setup.demon;
   const totalEvidence = analysis.observations.length + analysis.unsupported.length;
@@ -216,7 +226,7 @@ function renderAnalysisPanel(game, analysis) {
             <div class="notes-world-list">
               ${
                 analysis.results.length
-                  ? analysis.results.slice(0, 10).map(renderWorldResult).join("")
+                  ? renderWorldResults(analysis.results.slice(0, 10))
                   : "<p class=\"notes-analysis-empty\">暂无局势。</p>"
               }
             </div>
@@ -287,6 +297,9 @@ async function hydrateAnalysis(panelId, game) {
 
     currentPanel.outerHTML = renderAnalysisPanel(game, analysis);
   } catch (error) {
+    if (isStaleAnalysisError(error)) {
+      return; // The game changed; the newer render's own panel shows the newer analysis.
+    }
     console.error(error);
     const currentPanel = document.getElementById(panelId);
     if (currentPanel) {

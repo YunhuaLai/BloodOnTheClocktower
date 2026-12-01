@@ -1,6 +1,6 @@
 // Game-time queries for the deduction: every "was this player alive then?" check goes through here.
 // A phase is { type: "night" | "day", number }. Order: night 1 < day 1 < night 2 < day 2 < ...
-const { phaseOrderIndex } = require("./role-info-rows");
+import { phaseOrderIndex } from "./role-info-rows.js";
 
 const deadStatuses = new Set(["night-dead", "executed"]);
 
@@ -112,7 +112,7 @@ function demonAt(world, phase) {
   return { seat: alive ? succession.fromSeat : succession.toSeat, usesCurrentState: false };
 }
 
-module.exports = {
+export {
   aliveAt,
   aliveAtOrNow,
   deadSeatsAt,

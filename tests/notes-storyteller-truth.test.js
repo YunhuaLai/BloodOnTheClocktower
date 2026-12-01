@@ -5,8 +5,14 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const yaml = require("js-yaml");
-const { extractObservations } = require("../backend/deduction/observations");
-const { checkObservation } = require("../backend/deduction/checkers");
+let extractObservations;
+let checkObservation;
+
+// The deduction core is ESM (frontend/scripts/deduction); load it once before the tests.
+test.before(async () => {
+  ({ extractObservations } = await import("../frontend/scripts/deduction/observations.js"));
+  ({ checkObservation } = await import("../frontend/scripts/deduction/checkers.js"));
+});
 
 // Real role data (deduction templates and form fields) for the roles exercised below.
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");

@@ -109,7 +109,7 @@ function describeRowPhase(row) {
   return `第${row.index + 1}条`;
 }
 
-module.exports = {
+export {
   countRoleInfoRows,
   describeRowPhase,
   getRoleInfoRows,

@@ -1,12 +1,15 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const yaml = require("js-yaml");
-const { aliveAt, aliveAtOrNow, deadSeatsAt, phaseIndex, phaseOfRow } = require("../backend/deduction/timeline");
-const { extractObservations } = require("../backend/deduction/observations");
-const { checkObservation } = require("../backend/deduction/checkers");
-const { countAliveForDay } = require("../backend/deduction/day-records");
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import yaml from "js-yaml";
+import { aliveAt, aliveAtOrNow, deadSeatsAt, phaseIndex, phaseOfRow } from "../frontend/scripts/deduction/timeline.js";
+import { extractObservations } from "../frontend/scripts/deduction/observations.js";
+import { checkObservation } from "../frontend/scripts/deduction/checkers.js";
+import { countAliveForDay } from "../frontend/scripts/deduction/day-records.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roles = fs

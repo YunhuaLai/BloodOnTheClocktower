@@ -6,7 +6,7 @@
 // Shares are not rounded: a seat that is evil in some feasible world must not read as 0%.
 // Worlds past the solver budget (scorer.js evaluateAll) keep their greedy cost, an upper bound, and
 // its feasibility; they are far behind the best world, so their weight is negligible.
-const { SUMMARY_TEMPERATURE } = require("./costs");
+import { SUMMARY_TEMPERATURE } from "./costs.js";
 
 const SIGNAL_LIMIT = 4;
 // Observations that hold in (almost) every or (almost) no weighted world do not split anything.
@@ -79,6 +79,6 @@ function summarizeWorlds(evaluated, players, observations) {
   return { seatSummary, signals, feasibleCount: feasible.length, infeasibleCount, totalWeight };
 }
 
-module.exports = {
+export {
   summarizeWorlds,
 };

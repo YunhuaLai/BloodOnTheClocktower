@@ -1,12 +1,15 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const yaml = require("js-yaml");
-const { SUMMARY_TEMPERATURE } = require("../backend/deduction/costs");
-const { analyzeAllWorlds, analyzeWorlds } = require("../backend/deduction/scorer");
-const { summarizeWorlds } = require("../backend/deduction/summary");
-const games = require("./fixtures/deduction/baseline-games");
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import yaml from "js-yaml";
+import { SUMMARY_TEMPERATURE } from "../frontend/scripts/deduction/costs.js";
+import { analyzeAllWorlds, analyzeWorlds } from "../frontend/scripts/deduction/scorer.js";
+import { summarizeWorlds } from "../frontend/scripts/deduction/summary.js";
+import games from "./fixtures/deduction/baseline-games.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const players = [1, 2, 3, 4].map((seat) => ({ seat }));
 const observations = [{ id: "a" }, { id: "b" }, { id: "c" }];

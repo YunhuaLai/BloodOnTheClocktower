@@ -22,12 +22,12 @@
 // target again is cheaper than the first night. The cheapest cover is found by branch and bound
 // with a per-seat lower bound and a node budget; past the budget the best cover so far (at worst
 // the greedy one) is kept and flagged.
-const { checkObservation } = require("./checkers");
-const { normalizeMatchText } = require("./claims");
-const { checkHardConstraints } = require("./constraints");
-const { COSTS, SOLVER_NODE_LIMIT } = require("./costs");
-const { misregistrationOf } = require("./effects");
-const { hasEvil, initialMinionSeats, registrationView, viewAt } = require("./worlds");
+import { checkObservation } from "./checkers.js";
+import { normalizeMatchText } from "./claims.js";
+import { checkHardConstraints } from "./constraints.js";
+import { COSTS, SOLVER_NODE_LIMIT } from "./costs.js";
+import { misregistrationOf } from "./effects.js";
+import { hasEvil, initialMinionSeats, registrationView, viewAt } from "./worlds.js";
 
 const poisonKeywords = ["醉", "毒", "错误信息", "中毒", "酒鬼", "失去能力"];
 
@@ -1005,7 +1005,7 @@ function explainWorld(world, failures, context, options = {}) {
   };
 }
 
-module.exports = {
+export {
   buildSeatInfo,
   explainWorld,
 };

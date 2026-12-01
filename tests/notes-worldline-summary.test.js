@@ -188,6 +188,27 @@ test("a succession is spelled out instead of listing the dead demon as a minion"
   assert.match(unknown, /死亡阶段未记录，按当前状态/);
 });
 
+test("a base world and its succession variant with the same seats are told apart", async (t) => {
+  const base = result({ world: world(3, [6]), evilText: "3号、6号" });
+  const variant = result({
+    world: world(6, [3], { initialDemonSeat: 3, succession: { fromSeat: 3, toSeat: 6, phase: { type: "night", number: 2 } } }),
+    evilText: "3号、6号",
+  });
+  const other = result({ world: world(4, [5]), evilText: "4号、5号" });
+  const { modules, html } = await renderPanel(t, analysis({ results: [base, variant, other] }));
+  const { render } = modules;
+  assert.deepEqual(render.findSeatTwins([base, variant, other]), [true, true, false]);
+  assert.match(render.renderWorldTeam(base, { twin: true }), /恶魔全程是3号，没有传位/);
+  assert.doesNotMatch(render.renderWorldTeam(base), /没有传位/);
+  assert.doesNotMatch(render.renderWorldTeam(variant, { twin: true }), /没有传位/);
+
+  const cards = html.split("notes-world-card notes-world-card--").slice(1);
+  assert.equal(cards.length, 3);
+  assert.match(cards[0], /恶魔全程是3号，没有传位/);
+  assert.match(cards[1], /3号原为恶魔，第2夜由6号继任/);
+  assert.doesNotMatch(cards[2], /没有传位|继任/);
+});
+
 test("the notices: every world conflicting, and information judged on the current state", async (t) => {
   const { render } = await loadModules(t, analysis());
   const conflicted = analysis({

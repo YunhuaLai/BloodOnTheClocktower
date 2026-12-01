@@ -1,17 +1,20 @@
-// Benchmark games for the world-line deduction (backend/deduction).
+// Benchmark games for the world-line deduction (frontend/scripts/deduction).
 // Each fixture in tests/fixtures/deduction/baseline-games.js is a hand-built, rule-consistent
 // game whose grimoire is known. These tests record where the true world ranks.
 // Games the current engine gets wrong are `todo` tests: they show the expected rank and the
 // current one, and should become normal tests once the deduction rewrite handles them.
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const yaml = require("js-yaml");
-const { analyzeAllWorlds, analyzeWorlds } = require("../backend/deduction/scorer");
-const { getStandardSetup } = require("../backend/deduction/setup");
-const { validateDeductionGame } = require("../backend/deduction/validation");
-const games = require("./fixtures/deduction/baseline-games");
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import yaml from "js-yaml";
+import { analyzeAllWorlds, analyzeWorlds } from "../frontend/scripts/deduction/scorer.js";
+import { getStandardSetup } from "../frontend/scripts/deduction/setup.js";
+import { validateDeductionGame } from "../frontend/scripts/deduction/validation.js";
+import games from "./fixtures/deduction/baseline-games.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Real role data for 暗流涌动 (r001-r022): deduction templates and form fields.
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
@@ -169,4 +172,30 @@ test("baseline duplicate-claim with an outsider slot: one claimant may be the dr
     (item) => item.feasible && item.hypotheses.some((entry) => entry.type === "drunk" && seats.includes(entry.seat)),
   );
   assert.ok(feasibleWithDrunk.length > 0, "有外来者名额时，应有可行世界把其中一名声明者当作酒鬼");
+});
+
+// When the analysis-wide solver budget runs out, the remaining worlds keep their greedy cost: never
+// below the exact cost, flagged approximate, and still ranked (feasibility unchanged).
+test("an exhausted analysis-wide node budget leaves greedy, approximate costs", () => {
+  const fixture = games.find((item) => item.id === "poisoned-repeat");
+  const key = (item) => `${worldKey(item.world)}|${item.world.succession?.toSeat ?? ""}`;
+  const exact = new Map(analyzeAllWorlds(fixture.game, catalog).map((item) => [key(item), item]));
+  const capped = analyzeAllWorlds(fixture.game, catalog, { totalNodeLimit: 0 });
+
+  assert.equal(capped.length, exact.size);
+  let raised = 0;
+  capped.forEach((item) => {
+    const reference = exact.get(key(item));
+    assert.ok(reference, key(item));
+    assert.equal(item.feasible, reference.feasible);
+    assert.ok(item.cost >= reference.cost, `${key(item)}: ${item.cost} < ${reference.cost}`);
+    if (item.cost > reference.cost) {
+      // A cost above the minimum is always flagged.
+      assert.equal(item.approximate, true, key(item));
+      raised += 1;
+    }
+  });
+  assert.ok(raised > 0, "the greedy cost is above the exact one for some world");
+  // The normal budget is enough for this game: the top world is searched exactly.
+  assert.equal(analyzeWorlds(fixture.game, catalog).results[0].approximate, false);
 });

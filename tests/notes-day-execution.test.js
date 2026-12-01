@@ -205,8 +205,8 @@ test("votes cast after death mark the dead vote as used", async (t) => {
   assert.equal(death.isGhostVoteUsed(game, unknown), true);
 });
 
-test("backend day records follow the same execution rules", () => {
-  const backend = require("../backend/deduction/day-records");
+test("backend day records follow the same execution rules", async () => {
+  const backend = await import("../frontend/scripts/deduction/day-records.js");
   const game = createGame(7);
   game.dayRecords = [{ dayNumber: 1, nominations: [nomination(2, [1, 3, 4, 5]), nomination(6, [1, 2, 3, 7])] }];
   assert.equal(backend.getDayExecutionSeat(game, 1), 0);
@@ -293,7 +293,7 @@ test("a same-day vote before a daytime death is not a dead vote", async (t) => {
 test("surviving executions do not count as death by execution", async (t) => {
   const load = await loadFrontend(t);
   const days = await load("notes/notes-day-records.js");
-  const backend = require("../backend/deduction/day-records");
+  const backend = await import("../frontend/scripts/deduction/day-records.js");
   const game = createGame(7);
   days.getDayRecord(game, 1, true).nominations.push(nomination(2, [1, 3, 4, 5]));
   days.getDayRecord(game, 1).executedSurvived = true;

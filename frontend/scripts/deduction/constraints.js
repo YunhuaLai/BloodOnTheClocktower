@@ -3,8 +3,8 @@
 //
 // Some constraints can be met with drunk hypotheses; those come back as requirements for
 // explain.js: { id, type, seats, need, eligible, reason }.
-const { getStandardSetup } = require("./setup");
-const { hasEvil } = require("./worlds");
+import { getStandardSetup } from "./setup.js";
+import { hasEvil } from "./worlds.js";
 
 // Roles claimed by two or more seats: [{ role, seats }]. World-independent, computed once.
 function findClaimGroups(seatInfo) {
@@ -141,7 +141,7 @@ function checkHardConstraints(world, context, setupOption = null) {
   return { requirements, violations, maxDrunks, outsiderSlots, townsfolkSlots };
 }
 
-module.exports = {
+export {
   checkHardConstraints,
   findClaimGroups,
 };
