@@ -47,6 +47,12 @@ test("aliveAt: a night-N death counts from night N's information onward", () => 
   assert.equal(aliveAt(killed, night(3)), false);
 });
 
+test("aliveAt: a night-1 death is already dead for night-1 information", () => {
+  const firstNight = diedAt("night", 1, "night");
+  assert.equal(aliveAt(firstNight, night(1)), false);
+  assert.equal(aliveAt(firstNight, day(1)), false);
+});
+
 test("aliveAt: an executed player is alive for the rest of that day and dead from the next night", () => {
   const executed = diedAt("day", 1, "execution");
   assert.equal(aliveAt(executed, night(1)), true);
@@ -122,6 +128,13 @@ test("empath neighbours are taken at the night the information was learnt", () =
   const [unknown] = extractObservations(empathGame(phased, { status: "night-dead" }), catalog).observations;
   assert.deepEqual(unknown.targets, [7, 3]);
   assert.equal(unknown.usesCurrentState, true);
+
+  // An unknown death far from the source does not touch the neighbours, so nothing is flagged.
+  const far = empathGame(phased, diedAt("night", 2, "night"));
+  far.players[4] = { ...far.players[4], status: "night-dead" };
+  const [farFirst] = extractObservations(far, catalog).observations;
+  assert.deepEqual(farFirst.targets, [7, 2]);
+  assert.equal(farFirst.usesCurrentState, false);
 });
 
 test("v2 records without phases keep the current-state behaviour", () => {

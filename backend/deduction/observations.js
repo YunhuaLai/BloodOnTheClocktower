@@ -131,47 +131,39 @@ function seatFrom(row, spec, playerCount) {
 // Alive neighbours of `seat` during `phase` (the phase the information was learnt in).
 // The centre seat is where the search starts, so its own life or death never matters (a dead
 // source, e.g. a Ravenkeeper, still has neighbours). A player whose death phase is unknown, or
-// every player when the row has no phase (v2), falls back to the current status, and
-// usesCurrentState says so.
+// every player when the row has no phase (v2), falls back to the current status;
+// usesCurrentState is set when such a player was passed over or picked on the way to a neighbour.
 function aliveNeighborSeats(players, seat, playerCount, phase) {
   const currentSeat = normalizeSeat(seat, playerCount);
   if (!currentSeat) {
     return { seats: [], usesCurrentState: false };
   }
 
+  const states = new Map(
+    players
+      .filter((player) => Number(player.seat) !== currentSeat)
+      .map((player) => [Number(player.seat), aliveAtOrNow(player, phase)]),
+  );
   let usesCurrentState = false;
-  const aliveSeats = new Set();
-  players.forEach((player) => {
-    const playerSeat = Number(player.seat);
-    if (playerSeat === currentSeat) {
-      aliveSeats.add(playerSeat);
-      return;
-    }
-
-    const state = aliveAtOrNow(player, phase);
-    usesCurrentState = usesCurrentState || state.usesCurrentState;
-    if (state.alive) {
-      aliveSeats.add(playerSeat);
-    }
-  });
   const result = [];
+  const walk = (step) => {
+    for (let offset = 1; offset < playerCount; offset += 1) {
+      const next = ((currentSeat - 1 + step * offset + playerCount * offset) % playerCount) + 1;
+      const state = states.get(next);
+      if (!state) {
+        continue;
+      }
 
-  for (let offset = 1; offset < playerCount; offset += 1) {
-    const left = ((currentSeat - offset - 1 + playerCount) % playerCount) + 1;
-    if (aliveSeats.has(left)) {
-      result.push(left);
-      break;
+      usesCurrentState = usesCurrentState || state.usesCurrentState;
+      if (state.alive) {
+        result.push(next);
+        return;
+      }
     }
-  }
+  };
 
-  for (let offset = 1; offset < playerCount; offset += 1) {
-    const right = ((currentSeat + offset - 1) % playerCount) + 1;
-    if (aliveSeats.has(right)) {
-      result.push(right);
-      break;
-    }
-  }
-
+  walk(-1);
+  walk(1);
   return { seats: [...new Set(result)], usesCurrentState };
 }
 
