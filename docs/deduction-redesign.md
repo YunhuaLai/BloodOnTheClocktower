@@ -183,7 +183,12 @@ frontend/scripts/deduction/      前后端共用的唯一一份 ESM
   effects.js        从剧本角色读 worldEffects，给出可用假设
   constraints.js    硬约束
   checkers.js       保留；通过 timeline 读状态
-  explain.js        最小代价假设求解，替换了 explainers.js
+  explain.js        最小代价假设求解的入口（替换了 explainers.js）：选开局方案、组装结果
+  explain-seats.js       每个座位的醉/毒标记、能否是酒鬼、错误登记
+  explain-problem.js     假设模型（Problem）与每类假设的代价
+  explain-candidates.js  为一个世界列出候选假设、要求和可尝试的开局方案
+  explain-solver.js      求解状态、贪心覆盖、分支限界
+  explain-describe.js    给用户看的假设文案
   costs.js          代价表与求解参数
   summary.js        权重、座位占比、分歧信息
   scorer.js         只做编排；analyzeWorlds(game, catalog) 签名不变
@@ -258,7 +263,7 @@ frontend/scripts/notes/
 - ~~"Worker 加载失败后回退到接口"只有单元测试覆盖~~：已在内置 Chromium 里触发（Worker 脚本返回 404 → 控制台警告 → `POST /api/deduction/analyze` → 页面正常出结果）。
 - ~~Worker 的单次运行没有超时~~：已加超时 `ANALYSIS_WORKER_TIMEOUT_MS = 20000`（`notes-analysis-client.js`），超时后终止 Worker、这一次回退到接口；这个 Worker 之前回答过就在下一次重新建，从没回答过（多半没加载完）就和加载失败一样，这一页之后都走接口。取消正在进行的分析时仍然重建 Worker：核心是同步计算，只能 `terminate()` 停下；实测新建一个模块 Worker 约 18 毫秒（复用约 1 毫秒），远小于被取消的那次分析，所以保留现状。
 - 服务端回退路径慢（见 10.3）。
-- `explain.js` 超过 1000 行，可以考虑拆分。
+- ~~`explain.js` 超过 1000 行~~：已按职责拆成 6 个文件（见第 6 节），纯重构，对外导出不变；拆分前后所有基准局的 `analyzeWorlds` / `analyzeAllWorlds` 输出深度相等。
 - `npm run deduction:check` 报告有 213 处待同步，重做开始前就存在，尚未处理。
 - 首批只有暗流涌动的 7 个角色和涡流写了 `worldEffects`，其余剧本走第 5 节的降级规则。
 - 推理核心现在作为前端代码公开提供。
