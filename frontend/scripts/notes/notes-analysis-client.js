@@ -28,6 +28,7 @@ const analysisCache = new Map();
 const stats = { source: null, elapsedMs: null };
 
 let worker = null;
+let workerAnswered = false; // the current Worker has posted at least one message
 let workerBroken = false;
 let running = null; // { id, signature, resolve, reject, timer }
 let nextRequestId = 0;
@@ -89,13 +90,17 @@ function clearRunning() {
   return request;
 }
 
-// The Worker did not answer in time: stop it and let this request use the API. The next request
-// starts a new Worker, so one slow game does not switch the whole page to the API.
+// The Worker did not answer in time: stop it and let this request use the API. A Worker that has
+// answered before was only slow on this game, so the next request starts a new one; a Worker that
+// never answered at all most likely never finished loading, so the page stops using Workers.
 function handleWorkerTimeout(id) {
   if (!running || running.id !== id) {
     return;
   }
   const request = clearRunning();
+  if (!workerAnswered) {
+    workerBroken = true;
+  }
   discardWorker();
   request.reject(new WorkerFailure(`Analysis worker timed out after ${ANALYSIS_WORKER_TIMEOUT_MS} ms`));
 }
@@ -108,6 +113,7 @@ function discardWorker() {
 }
 
 function handleWorkerMessage(event) {
+  workerAnswered = true;
   const { id, analysis, invalid, error, elapsedMs } = event.data || {};
   settleRunning(id, (request) => {
     if (invalid) {
@@ -145,6 +151,7 @@ function getWorker() {
   }
 
   try {
+    workerAnswered = false;
     worker = new globalThis.Worker(WORKER_URL, { type: "module" });
   } catch (error) {
     workerBroken = true;

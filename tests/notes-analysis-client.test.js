@@ -226,8 +226,13 @@ function stubTimers(t) {
 test("a worker run that times out is terminated and falls back to the API", async (t) => {
   const { client, fetchCalls, workers, setApiResponse } = await loadClient(t);
   const timers = stubTimers(t);
+  // The worker has answered before, so a timeout means this game was slow, not a broken worker.
+  const warmUp = client.loadWorldlineAnalysis(gameB);
+  workers[0].reply({ id: workers[0].last.id, analysis: { results: ["warm"] } });
+  await warmUp;
   setApiResponse({ results: ["from api"] });
-  const pending = client.loadWorldlineAnalysis(gameA);
+  const gameC = { ...gameA, scriptName: "c" };
+  const pending = client.loadWorldlineAnalysis(gameC);
   const timedOutId = workers[0].last.id;
   assert.deepEqual(timers.pending().map((timer) => timer.delay), [client.ANALYSIS_WORKER_TIMEOUT_MS]);
 
@@ -239,13 +244,28 @@ test("a worker run that times out is terminated and falls back to the API", asyn
 
   // A late answer from the timed-out run changes nothing; the next request gets a new worker.
   workers[0].reply({ id: timedOutId, analysis: { results: ["late"] } });
-  assert.deepEqual(client.getCachedWorldlineAnalysis(gameA), { results: ["from api"] });
-  const next = client.loadWorldlineAnalysis(gameB);
+  assert.deepEqual(client.getCachedWorldlineAnalysis(gameC), { results: ["from api"] });
+  const next = client.loadWorldlineAnalysis(gameA);
   assert.equal(workers.length, 2);
   workers[1].reply({ id: workers[1].last.id, analysis: { results: ["worker"] } });
   assert.deepEqual(await next, { results: ["worker"] });
   assert.equal(fetchCalls.length, 1);
   assert.deepEqual(timers.pending(), [], "an answered run clears its timer");
+});
+
+test("a worker that never answered and times out is not used again", async (t) => {
+  const { client, fetchCalls, workers, setApiResponse } = await loadClient(t);
+  const timers = stubTimers(t);
+  setApiResponse({ results: ["from api"] });
+  const pending = client.loadWorldlineAnalysis(gameA);
+  timers.fire(client.ANALYSIS_WORKER_TIMEOUT_MS);
+  assert.deepEqual(await pending, { results: ["from api"] });
+  assert.equal(workers[0].terminated, true);
+
+  assert.deepEqual(await client.loadWorldlineAnalysis(gameB), { results: ["from api"] });
+  assert.equal(workers.length, 1, "no new worker after a worker that never answered");
+  assert.equal(fetchCalls.length, 2);
+  assert.deepEqual(timers.pending(), []);
 });
 
 test("superseding or failing a run clears its timeout", async (t) => {

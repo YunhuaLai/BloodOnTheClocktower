@@ -256,7 +256,7 @@ frontend/scripts/notes/
 
 - 只在 Chromium 里验证过。Firefox、Safari 和真机没有测；不支持模块 Worker 的浏览器（如 Firefox 114 之前）走服务端回退。
 - ~~"Worker 加载失败后回退到接口"只有单元测试覆盖~~：已在内置 Chromium 里触发（Worker 脚本返回 404 → 控制台警告 → `POST /api/deduction/analyze` → 页面正常出结果）。
-- ~~Worker 的单次运行没有超时~~：已加超时 `ANALYSIS_WORKER_TIMEOUT_MS = 20000`（`notes-analysis-client.js`），超时后终止 Worker、这一次回退到接口，下一次重新建 Worker。取消正在进行的分析时仍然重建 Worker：核心是同步计算，只能 `terminate()` 停下；实测新建一个模块 Worker 约 18 毫秒（复用约 1 毫秒），远小于被取消的那次分析，所以保留现状。
+- ~~Worker 的单次运行没有超时~~：已加超时 `ANALYSIS_WORKER_TIMEOUT_MS = 20000`（`notes-analysis-client.js`），超时后终止 Worker、这一次回退到接口；这个 Worker 之前回答过就在下一次重新建，从没回答过（多半没加载完）就和加载失败一样，这一页之后都走接口。取消正在进行的分析时仍然重建 Worker：核心是同步计算，只能 `terminate()` 停下；实测新建一个模块 Worker 约 18 毫秒（复用约 1 毫秒），远小于被取消的那次分析，所以保留现状。
 - 服务端回退路径慢（见 10.3）。
 - `explain.js` 超过 1000 行，可以考虑拆分。
 - `npm run deduction:check` 报告有 213 处待同步，重做开始前就存在，尚未处理。
