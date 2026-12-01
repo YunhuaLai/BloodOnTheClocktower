@@ -1,0 +1,150 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const yaml = require("js-yaml");
+const { checkObservation } = require("../backend/deduction/checkers");
+const { collectEffects, validateWorldEffect, worldEffectsOf } = require("../backend/deduction/effects");
+const { demonAt } = require("../backend/deduction/timeline");
+const { generateWorlds, makeWorld, registrationView, viewAt } = require("../backend/deduction/worlds");
+
+const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
+function loadRole(id) {
+  const file = fs.readdirSync(ROLE_DIR).find((name) => name.startsWith(`${id}-`));
+  return yaml.load(fs.readFileSync(path.join(ROLE_DIR, file), "utf8"));
+}
+
+test("world effect entries are validated field by field", () => {
+  assert.deepEqual(validateWorldEffect({ type: "setup_modifier", outsiderDelta: [2] }), []);
+  assert.deepEqual(validateWorldEffect({ type: "setup_modifier", outsiderDelta: [-1, 1] }), []);
+  assert.match(validateWorldEffect({ type: "setup_modifier" }).join(), /requires outsiderDelta/);
+  assert.match(validateWorldEffect({ type: "setup_modifier", outsiderDelta: [0] }).join(), /non-zero/);
+  assert.match(validateWorldEffect({ type: "teleport" }).join(), /unknown type/);
+  assert.match(validateWorldEffect({ type: "misregistration", registersAs: ["purple"] }).join(), /registersAs/);
+  assert.match(validateWorldEffect({ type: "malfunction_source", reach: 2 }).join(), /unknown field "reach"/);
+  assert.match(
+    validateWorldEffect({ type: "demon_succession", trigger: "demon_death", successor: "self", minAlive: 4.5 }).join(),
+    /minAlive must be an integer/,
+  );
+  // Invalid entries are ignored by the engine.
+  assert.deepEqual(worldEffectsOf({ abilityData: { deduction: { worldEffects: [{ type: "setup_modifier" }] } } }), []);
+});
+
+test("the Trouble Brewing roles carry their world effects in YAML", () => {
+  const ids = ["r015", "r016", "r017", "r018", "r019", "r020", "r021", "r083"];
+  const effects = collectEffects(ids.map(loadRole));
+  assert.deepEqual(effects.malfunctionSources.map(({ role }) => role.name), ["投毒者"]);
+  assert.deepEqual(effects.selfMalfunction.map(({ role }) => role.name), ["酒鬼"]);
+  assert.deepEqual(effects.setupModifiers.map(({ role, outsiderDelta }) => [role.name, outsiderDelta]), [["男爵", [2]]]);
+  assert.deepEqual(
+    effects.misregistration.map(({ role, modes }) => [role.name, modes]),
+    [
+      ["陌客", ["minion", "demon"]],
+      ["间谍", ["good"]],
+    ],
+  );
+  assert.deepEqual(
+    effects.succession.map(({ role, trigger, successor }) => [role.name, trigger, successor]),
+    [
+      ["红唇女郎", "demon_death", "self"],
+      ["小恶魔", "self_kill_at_night", "any_minion"],
+    ],
+  );
+  assert.deepEqual(effects.globalInfoRules.map(({ role, rule }) => [role.name, rule]), [["涡流", "townsfolk_info_false"]]);
+  assert.equal(effects.genericMalfunction, false);
+});
+
+function players(count, extra = {}) {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `p${index + 1}`,
+    seat: index + 1,
+    status: "alive",
+    ...(extra[index + 1] || {}),
+  }));
+}
+
+const imp = { role: { id: "imp", name: "小恶魔", type: "demon" }, trigger: "self_kill_at_night", successor: "any_minion", minAlive: 0 };
+const scarletWoman = { role: { id: "sw", name: "红唇女郎", type: "minion" }, trigger: "demon_death", successor: "self", minAlive: 5 };
+
+test("a dead initial demon expands into one succession variant per living minion", () => {
+  const seats = players(8, {
+    3: { status: "night-dead", death: { phaseType: "night", phaseNumber: 2, cause: "night" } },
+    5: { status: "night-dead", death: { phaseType: "night", phaseNumber: 1, cause: "night" } },
+  });
+  const game = { playerCount: 8 };
+  assert.equal(generateWorlds(game, seats).worlds.length, 56, "no succession roles: base worlds only");
+
+  const { worlds } = generateWorlds(game, seats, { succession: [imp] });
+  const variants = worlds.filter((world) => world.succession);
+  // Demon 3 (died night 2) with minion m: one variant unless m was already dead (5 died night 1).
+  assert.equal(variants.filter((world) => world.succession.fromSeat === 3).length, 6);
+  const starpass = variants.find((world) => world.succession.fromSeat === 3 && world.succession.toSeat === 6);
+  assert.equal(starpass.demonSeat, 6);
+  assert.deepEqual(starpass.minionSeats, [3]);
+  assert.deepEqual(starpass.succession.phase, { type: "night", number: 2 });
+});
+
+test("an Imp star-pass needs a night death; the Scarlet Woman needs five alive", () => {
+  const executed = players(8, { 3: { status: "executed", death: { phaseType: "day", phaseNumber: 1, cause: "execution" } } });
+  const game = { playerCount: 8 };
+  assert.equal(generateWorlds(game, executed, { succession: [imp] }).worlds.filter((world) => world.succession).length, 0);
+  assert.ok(generateWorlds(game, executed, { succession: [scarletWoman] }).worlds.some((world) => world.succession));
+
+  const fewAlive = players(5, {
+    1: { status: "executed", death: { phaseType: "day", phaseNumber: 2, cause: "execution" } },
+    2: { status: "night-dead", death: { phaseType: "night", phaseNumber: 1, cause: "night" } },
+  });
+  const variants = generateWorlds({ playerCount: 5 }, fewAlive, { succession: [scarletWoman] }).worlds.filter(
+    (world) => world.succession,
+  );
+  // Demon 1 executed on day 2 with 1, 3, 4, 5 alive (4 < 5): no Scarlet Woman.
+  assert.equal(variants.filter((world) => world.succession.fromSeat === 1).length, 0);
+  // Demon 2 killed on night 1 with all 5 alive before it: the Scarlet Woman may take over.
+  assert.ok(variants.some((world) => world.succession.fromSeat === 2));
+});
+
+test("demonAt and viewAt follow the succession through the game", () => {
+  const seats = players(8, { 3: { status: "night-dead", death: { phaseType: "night", phaseNumber: 2, cause: "night" } } });
+  const starpass = generateWorlds({ playerCount: 8 }, seats, { succession: [imp] }).worlds.find(
+    (world) => world.succession?.fromSeat === 3 && world.succession.toSeat === 6,
+  );
+  assert.deepEqual(demonAt(starpass, { type: "night", number: 1 }), { seat: 3, usesCurrentState: false });
+  assert.deepEqual(demonAt(starpass, { type: "day", number: 1 }), { seat: 3, usesCurrentState: false });
+  assert.deepEqual(demonAt(starpass, { type: "night", number: 2 }), { seat: 6, usesCurrentState: false });
+  assert.deepEqual(demonAt(starpass, null), { seat: 6, usesCurrentState: true });
+  assert.deepEqual(demonAt(makeWorld(4, [5], [4, 5]), { type: "night", number: 3 }), { seat: 4, usesCurrentState: false });
+
+  const before = viewAt(starpass, { type: "night", number: 1 });
+  assert.equal(before.demonSeat, 3);
+  assert.deepEqual([...before.minionSeatSet], [6]);
+  const after = viewAt(starpass, { type: "night", number: 2 });
+  assert.equal(after.demonSeat, 6);
+  assert.deepEqual([...after.minionSeatSet], []);
+  // The dead former Imp still holds a demon character.
+  assert.deepEqual([...after.demonSeatSet].sort(), [3, 6]);
+
+  const fortuneTeller = (night, targets) => ({
+    kind: "demon_in_group",
+    phase: { type: "night", number: night },
+    targets,
+    value: true,
+  });
+  assert.equal(checkObservation(fortuneTeller(1, [3, 5]), starpass, {}), true);
+  assert.equal(checkObservation(fortuneTeller(1, [6, 8]), starpass, {}), false);
+  assert.equal(checkObservation(fortuneTeller(2, [6, 8]), starpass, {}), true);
+  const investigator = { kind: "role_at_seat", phase: { type: "night", number: 1 }, targetSeat: 6, role: { type: "minion" } };
+  assert.equal(checkObservation(investigator, starpass, {}), true);
+});
+
+test("a registration view changes how one seat registers, nothing else", () => {
+  const world = makeWorld(7, [8], [7, 8]);
+  const asMinion = registrationView(world, 2, "minion");
+  assert.deepEqual([...asMinion.evilSeatSet].sort(), [2, 7, 8]);
+  assert.deepEqual([...asMinion.minionSeatSet].sort(), [2, 8]);
+  const asDemon = registrationView(world, 2, "demon");
+  assert.deepEqual([...asDemon.demonSeatSet].sort(), [2, 7]);
+  const asGood = registrationView(world, 8, "good");
+  assert.deepEqual([...asGood.evilSeatSet], [7]);
+  assert.deepEqual([...asGood.minionSeatSet], []);
+  assert.deepEqual([...world.evilSeatSet].sort(), [7, 8], "the world itself is untouched");
+});

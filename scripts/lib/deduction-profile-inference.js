@@ -532,6 +532,20 @@ function inferDeductionData(abilityData, roleData = {}) {
   return inferBySchema(abilityData, roleData) || inferByText(abilityData, roleData);
 }
 
+/**
+ * Hand-written deduction.worldEffects (backend/deduction/effects.js) are never inferred: a re-inferred
+ * profile keeps them, and a role whose profile would be dropped keeps its old one.
+ */
+function keepWorldEffects(previous, next) {
+  const worldEffects = previous?.worldEffects;
+  if (!Array.isArray(worldEffects) || !worldEffects.length) {
+    return next;
+  }
+
+  return next ? { ...next, worldEffects } : previous;
+}
+
 module.exports = {
   inferDeductionData,
+  keepWorldEffects,
 };

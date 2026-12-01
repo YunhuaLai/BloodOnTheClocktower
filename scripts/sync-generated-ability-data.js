@@ -15,6 +15,7 @@ const path = require("node:path");
 const { ROLES_DIR, SCRIPTS_DIR, readYamlCollection, writeYamlFile } = require("./lib/library-io");
 const { hasHandReviewedAbilityData } = require("./lib/ability-review");
 const { carryFieldAliases, hasOnlyGeneratedFields, makeRoleAbilityData } = require("./lib/ability-generator");
+const { keepWorldEffects } = require("./lib/deduction-profile-inference");
 
 const REPORT_FILE = path.join(__dirname, "..", "tmp", "generated-ability-data.md");
 
@@ -46,7 +47,12 @@ function regenerateRole(role, nightOrders) {
   };
   const { id, englishName, name, ...abilityData } = makeRoleAbilityData(role, officialRole);
   // Saved notes use the old keys: renamed fields keep them as aliases.
-  return carryFieldAliases(role.abilityData, abilityData);
+  const regenerated = carryFieldAliases(role.abilityData, abilityData);
+  const deduction = keepWorldEffects(role.abilityData?.deduction, regenerated.deduction);
+  if (deduction) {
+    regenerated.deduction = deduction;
+  }
+  return regenerated;
 }
 
 function describeFields(abilityData, section) {

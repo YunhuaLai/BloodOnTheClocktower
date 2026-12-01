@@ -94,3 +94,12 @@ abilityData:
       repeatMode: none
       defaultRows: 0
       fields: []
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: setup_rule_modifier
+    note: 开局多 2 个外来者。
+    worldEffects:
+      - type: setup_modifier
+        outsiderDelta:
+          - 2

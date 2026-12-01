@@ -155,9 +155,6 @@ module.exports = [
       roles: { 3: "小恶魔（已传位）", 6: "红唇女郎→小恶魔" },
     },
     expect: { maxRank: 1, unique: true },
-    todo: "世界只有一个恶魔座位、没有时间维度，无法表示传位；首夜对 3 号的占卜和对 6 号的调查都被当成错误",
-    current: "真相第 12，与 6 个世界并列（代价 40，最优 24）",
-    floor: null,
     game: game(8, [
       player(1, "占卜师", {
         roleInfo: info(
@@ -183,8 +180,6 @@ module.exports = [
     // 2/4/8 all claim outsiders: 3 outsiders in an 8-player game needs a Baron.
     // If 8 (a claimed outsider) were the Baron there would be only 2 outsiders.
     expect: { maxRank: 1, unique: true },
-    todo: "只用标准配置表（setup.js），不看外来者声明数量，无法用男爵 +2 外来者排除 8 号是爪牙",
-    current: "真相与 6|8 并列第 1（代价 8）",
     floor: { maxRank: 1, unique: false },
     game: game(8, [
       player(1, "洗衣妇", { roleInfo: info(night(1, {}, { seat1: "5", seat2: "7", role: "占卜师" })) }),
@@ -209,9 +204,6 @@ module.exports = [
     truth: { demonSeat: 8, minionSeats: [5], roles: { 2: "陌客", 5: "间谍", 8: "小恶魔" } },
     // Ideal is still top 3: registration makes 2 look evil to every info role.
     expect: { maxRank: 3, unique: false },
-    todo: "没有间谍/陌客错误登记模型，陌客被看作恶魔/爪牙/邪恶的三条信息都按醉/毒计费",
-    current: "真相未进前 20（最优 24）",
-    floor: null,
     game: game(8, [
       player(1, "占卜师", {
         roleInfo: info(

@@ -1,4 +1,13 @@
+// Worlds: which seats are evil and which is the demon (design doc 3.1, 3.3).
+//
+// A base world is a set of evil seats plus the initial demon seat. When the initial demon is dead
+// and the role pool has a demon_succession role (Imp star-pass, Scarlet Woman), the base world also
+// expands into one variant per minion alive at that death: the minion becomes the demon. A variant
+// is described as its current state (demonSeat = the successor, minionSeats = the other evil seats,
+// including the dead former demon) and carries `succession`. Checks read a world through
+// viewAt(world, phase), which gives who was demon/minion when the information was learnt.
 const { getStandardSetup } = require("./setup");
+const { aliveAtOrNow, demonAt } = require("./timeline");
 
 function combinations(items, size) {
   const results = [];
@@ -22,7 +31,89 @@ function combinations(items, size) {
   return results;
 }
 
-function generateWorlds(game, players) {
+function makeWorld(demonSeat, minionSeats, evilSeats, extra = {}) {
+  return {
+    demonSeat,
+    minionSeats,
+    evilSeats,
+    evilSeatSet: new Set(evilSeats),
+    minionSeatSet: new Set(minionSeats),
+    demonSeatSet: new Set([demonSeat]),
+    ...extra,
+  };
+}
+
+function seatPlayer(players, seat) {
+  return players.find((player) => Number(player.seat) === Number(seat)) || null;
+}
+
+function deathPhaseOf(player) {
+  const number = Number.parseInt(player?.death?.phaseNumber, 10);
+  const type = player?.death?.phaseType;
+  return (type === "night" || type === "day") && Number.isFinite(number) ? { type, number } : null;
+}
+
+function aliveDuring(player, phase) {
+  return phase ? aliveAtOrNow(player, phase).alive : player?.status === "alive";
+}
+
+/**
+ * Succession variants of a base world whose initial demon is dead: one per minion alive when the
+ * demon died, kept only when some demon_succession effect can produce it.
+ * - self_kill_at_night (Imp): the demon died at night; any minion may succeed.
+ * - demon_death (Scarlet Woman): any death with at least minAlive players alive; the successor must
+ *   hold that role (explain.js pins it to the successor seat).
+ */
+function successionVariants(base, players, effects) {
+  if (!effects?.succession?.length) {
+    return [];
+  }
+
+  const demonPlayer = seatPlayer(players, base.demonSeat);
+  if (!demonPlayer || demonPlayer.status === "alive") {
+    return [];
+  }
+
+  const phase = deathPhaseOf(demonPlayer);
+  const cause =
+    demonPlayer.death?.cause || (demonPlayer.status === "executed" ? "execution" : demonPlayer.status === "night-dead" ? "night" : "");
+  const diedAtNight = phase ? phase.type === "night" : cause !== "execution";
+  const aliveCount = players.filter((player) => player === demonPlayer || aliveDuring(player, phase)).length;
+  const mechanisms = effects.succession.filter(
+    (effect) =>
+      (effect.trigger !== "self_kill_at_night" || diedAtNight) && (!effect.minAlive || aliveCount >= effect.minAlive),
+  );
+  if (!mechanisms.length) {
+    return [];
+  }
+
+  return base.minionSeats
+    .filter((seat) => aliveDuring(seatPlayer(players, seat), phase))
+    .map((toSeat) =>
+      makeWorld(
+        toSeat,
+        base.evilSeats.filter((seat) => seat !== toSeat),
+        base.evilSeats,
+        {
+          initialDemonSeat: base.demonSeat,
+          initialMinionSeats: base.minionSeats,
+          succession: {
+            fromSeat: base.demonSeat,
+            toSeat,
+            fromPlayer: demonPlayer,
+            phase,
+            mechanisms,
+          },
+        },
+      ),
+    );
+}
+
+/**
+ * Every base world (evil seats x initial demon) plus succession variants when `effects`
+ * (effects.js collectEffects) has demon_succession roles.
+ */
+function generateWorlds(game, players, effects = null) {
   const setup = getStandardSetup(game.playerCount);
   const evilCount = setup.minion + setup.demon;
   const seats = players.map((player) => Number(player.seat));
@@ -31,18 +122,83 @@ function generateWorlds(game, players) {
 
   evilGroups.forEach((evilSeats) => {
     evilSeats.forEach((demonSeat) => {
-      const minionSeats = evilSeats.filter((seat) => seat !== demonSeat);
-      worlds.push({
+      const base = makeWorld(
         demonSeat,
-        minionSeats,
+        evilSeats.filter((seat) => seat !== demonSeat),
         evilSeats,
-        evilSeatSet: new Set(evilSeats),
-        minionSeatSet: new Set(minionSeats),
-      });
+      );
+      worlds.push(base, ...successionVariants(base, players, effects));
     });
   });
 
   return { worlds, setup };
+}
+
+/** Minion seats at the start of the game (the successor was one of them). */
+function initialMinionSeats(world) {
+  return world.initialMinionSeats || world.minionSeats;
+}
+
+/**
+ * The world as it stood during `phase`. Before a succession: the initial demon and minions. After:
+ * the successor is the demon and no longer a minion; the dead former demon still holds a demon
+ * character, so demon checks see both.
+ */
+function viewAt(world, phase) {
+  if (world.isView || !world.succession) {
+    return world;
+  }
+
+  const { fromSeat, toSeat } = world.succession;
+  if (demonAt(world, phase).seat === fromSeat) {
+    world.beforeView ||= makeWorld(fromSeat, world.initialMinionSeats, world.evilSeats, { isView: true });
+    return world.beforeView;
+  }
+
+  if (!world.afterView) {
+    world.afterView = makeWorld(
+      toSeat,
+      world.initialMinionSeats.filter((seat) => seat !== toSeat),
+      world.evilSeats,
+      { isView: true },
+    );
+    world.afterView.demonSeatSet.add(fromSeat);
+  }
+  return world.afterView;
+}
+
+/**
+ * A view where `seat` registers differently (misregistration):
+ * mode "good" (registers as good: not evil, minion or demon), "evil", "minion" or "demon".
+ */
+function registrationView(view, seat, mode) {
+  const evil = new Set(view.evilSeatSet);
+  const minion = new Set(view.minionSeatSet);
+  const demon = new Set(view.demonSeatSet);
+  const target = Number(seat);
+
+  if (mode === "good") {
+    evil.delete(target);
+    minion.delete(target);
+    demon.delete(target);
+  } else {
+    evil.add(target);
+    if (mode === "minion") {
+      minion.add(target);
+    } else if (mode === "demon") {
+      demon.add(target);
+    }
+  }
+
+  return {
+    demonSeat: view.demonSeat,
+    minionSeats: [...minion],
+    evilSeats: [...evil],
+    evilSeatSet: evil,
+    minionSeatSet: minion,
+    demonSeatSet: demon,
+    isView: true,
+  };
 }
 
 function hasEvil(world, seat) {
@@ -54,7 +210,7 @@ function hasMinion(world, seat) {
 }
 
 function isDemon(world, seat) {
-  return world.demonSeat === Number(seat);
+  return world.demonSeatSet ? world.demonSeatSet.has(Number(seat)) : world.demonSeat === Number(seat);
 }
 
 function formatSeatList(seats) {
@@ -66,5 +222,9 @@ module.exports = {
   generateWorlds,
   hasEvil,
   hasMinion,
+  initialMinionSeats,
   isDemon,
+  makeWorld,
+  registrationView,
+  viewAt,
 };

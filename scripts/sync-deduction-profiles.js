@@ -1,4 +1,4 @@
-const { inferDeductionData } = require("./lib/deduction-profile-inference");
+const { inferDeductionData, keepWorldEffects } = require("./lib/deduction-profile-inference");
 const { hasHandReviewedAbilityData } = require("./lib/ability-review");
 const {
   ROLES_DIR,
@@ -26,7 +26,7 @@ function syncRoleDeduction(role) {
     name: role.name,
     ...(role.abilityData || {}),
   };
-  const nextDeduction = inferDeductionData(abilityData, role);
+  const nextDeduction = keepWorldEffects(abilityData.deduction, inferDeductionData(abilityData, role));
   const before = stable(abilityData.deduction || null);
   let removed = false;
 

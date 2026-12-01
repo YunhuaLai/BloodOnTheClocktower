@@ -91,10 +91,32 @@ function deadSeatsAt(players, phase) {
   return { seats, usesCurrentState };
 }
 
+/**
+ * The demon during `phase`: { seat, usesCurrentState }. A world with a succession
+ * { fromSeat, toSeat, fromPlayer } (worlds.js) switches to the successor once the original demon is
+ * no longer alive (aliveAt: a demon killed on night N is replaced for night N; one executed on day N
+ * is still the demon for day N). When that cannot be told (no phase, or the death phase was not
+ * recorded) the current state wins: the successor.
+ */
+function demonAt(world, phase) {
+  const succession = world?.succession;
+  if (!succession) {
+    return { seat: world?.demonSeat, usesCurrentState: false };
+  }
+
+  const alive = phase ? aliveAt(succession.fromPlayer, phase) : null;
+  if (alive === null) {
+    return { seat: succession.toSeat, usesCurrentState: true };
+  }
+
+  return { seat: alive ? succession.fromSeat : succession.toSeat, usesCurrentState: false };
+}
+
 module.exports = {
   aliveAt,
   aliveAtOrNow,
   deadSeatsAt,
+  demonAt,
   phaseIndex,
   phaseOfRow,
 };

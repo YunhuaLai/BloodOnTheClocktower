@@ -1,5 +1,5 @@
 const { deadSeatsAt } = require("./timeline");
-const { hasEvil, hasMinion, isDemon } = require("./worlds");
+const { hasEvil, hasMinion, isDemon, viewAt } = require("./worlds");
 
 function countMatching(items, predicate) {
   return items.reduce((count, item) => count + (predicate(item) ? 1 : 0), 0);
@@ -87,7 +87,10 @@ function roleMatchesSeat(role, seat, world) {
   return false;
 }
 
-function checkObservation(observation, world, context) {
+// Judges an observation in a world, as the world stood when the information was learnt
+// (worlds.js viewAt: who was the demon before/after a succession). A view is used as is.
+function checkObservation(observation, worldOrView, context) {
+  const world = viewAt(worldOrView, observation.phase);
   switch (observation.kind) {
     case "adjacent_evil_pair_count":
       return adjacentEvilPairCount(world, context.game.playerCount) === observation.value;
@@ -135,7 +138,7 @@ function checkObservation(observation, world, context) {
     }
 
     case "demon_voted_today":
-      return observation.voterSeats.includes(world.demonSeat) === observation.value;
+      return observation.voterSeats.some((seat) => isDemon(world, seat)) === observation.value;
 
     case "minion_nominated_today":
       return (
