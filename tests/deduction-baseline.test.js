@@ -8,7 +8,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const yaml = require("js-yaml");
-const { analyzeWorlds } = require("../backend/deduction/scorer");
+const { analyzeAllWorlds, analyzeWorlds } = require("../backend/deduction/scorer");
+const { getStandardSetup } = require("../backend/deduction/setup");
 const { validateDeductionGame } = require("../backend/deduction/validation");
 const games = require("./fixtures/deduction/baseline-games");
 
@@ -60,6 +61,14 @@ function expectRank(info, expectation) {
     meetsRank(info, expectation),
     `真相世界应排在前 ${expectation.maxRank}${expectation.unique ? " 且唯一" : ""}，实际：${describeRank(info)}`,
   );
+}
+
+// A world treats a duplicate claim explicitly: a drunk hypothesis on one of the claimants, or
+// infeasible with a duplicate_claim violation.
+function duplicateTreated(item, seats) {
+  const drunk = item.hypotheses.some((entry) => entry.type === "drunk" && seats.includes(entry.seat));
+  const violation = !item.feasible && item.violations.some((entry) => entry.type === "duplicate_claim");
+  return drunk || violation;
 }
 
 function analyze(fixture) {
@@ -115,23 +124,49 @@ games.forEach((fixture) => {
 
   if (fixture.expect.duplicateClaimPenalty) {
     const { role, seats } = fixture.duplicateClaim;
-    test(
-      `baseline ${fixture.id}: 两名${role}声明者都为好人的世界应计重复声明假设`,
-      (t) => {
-        const analysis = analyze(fixture);
-        const bothGood = analysis.results.filter((item) =>
-          seats.every((seat) => !item.world.evilSeats.includes(seat)),
-        );
-        assert.ok(bothGood.length > 0, "前 20 中应有声明者都是好人的世界");
-        const unpenalized = bothGood.filter(
-          (item) =>
-            ![...item.baseline, ...item.assumptions].some(
-              (entry) => entry.type === "duplicate_claim" || /重复|同报|同一角色/.test(entry.text || ""),
-            ),
-        );
-        t.diagnostic(`${bothGood.length} 个此类世界中有 ${unpenalized.length} 个没有重复声明假设`);
-        assert.equal(unpenalized.length, 0);
-      },
-    );
+    // Every world where all claimants are good must treat the duplicate explicitly: one claimant is
+    // the drunk (a drunk hypothesis on a claimant seat), or the world is infeasible with a
+    // duplicate_claim violation (design doc 3.4). Checked over all worlds, not only the top 20:
+    // infeasible worlds sort after every feasible one.
+    test(`baseline ${fixture.id}: 两名${role}声明者都为好人的世界应计重复声明假设`, (t) => {
+      assert.deepEqual(validateDeductionGame(fixture.game), []);
+      const all = analyzeAllWorlds(fixture.game, catalog);
+      const bothGood = all.filter((item) => seats.every((seat) => !item.world.evilSeats.includes(seat)));
+      assert.ok(bothGood.length > 0, "应有声明者都是好人的世界");
+      const untreated = bothGood.filter((item) => !duplicateTreated(item, seats));
+      // Without an outsider slot nobody can be the drunk: then every such world must be infeasible.
+      if (!getStandardSetup(fixture.game.playerCount).outsider) {
+        assert.ok(bothGood.every((item) => !item.feasible), "没有外来者名额时，这类世界都应不可行");
+      }
+      const infeasible = bothGood.filter((item) => !item.feasible).length;
+      t.diagnostic(`${bothGood.length} 个此类世界：${infeasible} 个不可行，${untreated.length} 个没有处理重复声明`);
+      assert.equal(untreated.length, 0);
+    });
   }
+
+});
+
+// The other branch of the duplicate-claim rule: with an outsider slot (8 players) one claimant can
+// be the drunk, so a world where both 占卜师 claimants are good stays feasible with a drunk hypothesis.
+test("baseline duplicate-claim with an outsider slot: one claimant may be the drunk", () => {
+  const fixture = games.find((item) => item.id === "duplicate-claim");
+  const { seats } = fixture.duplicateClaim;
+  const game = {
+    ...fixture.game,
+    playerCount: 8,
+    players: [
+      ...fixture.game.players,
+      { id: "p8", seat: 8, claim: "士兵", status: "alive", alignment: "unknown", condition: "unknown" },
+    ],
+  };
+  assert.deepEqual(validateDeductionGame(game), []);
+  const bothGood = analyzeAllWorlds(game, catalog).filter((item) =>
+    seats.every((seat) => !item.world.evilSeats.includes(seat)),
+  );
+  assert.ok(bothGood.length > 0);
+  assert.ok(bothGood.every((item) => duplicateTreated(item, seats)));
+  const feasibleWithDrunk = bothGood.filter(
+    (item) => item.feasible && item.hypotheses.some((entry) => entry.type === "drunk" && seats.includes(entry.seat)),
+  );
+  assert.ok(feasibleWithDrunk.length > 0, "有外来者名额时，应有可行世界把其中一名声明者当作酒鬼");
 });

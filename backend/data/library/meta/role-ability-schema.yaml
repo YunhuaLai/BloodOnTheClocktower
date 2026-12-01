@@ -167,6 +167,30 @@ enums:
     - action_history
     - natural_language
     - awake_malfunction
+  # deduction.worldEffects[].type; the fields each type takes are in backend/deduction/effects.js
+  # (WORLD_EFFECT_SPEC) and TEMPLATES.md.
+  deductionWorldEffectType:
+    - malfunction_source
+    - self_malfunction
+    - setup_modifier
+    - misregistration
+    - demon_succession
+    - global_info_rule
+  deductionRegistration:
+    - good
+    - evil
+    - townsfolk
+    - outsider
+    - minion
+    - demon
+  deductionSuccessionTrigger:
+    - self_kill_at_night
+    - demon_death
+  deductionSuccessor:
+    - any_minion
+    - self
+  deductionGlobalInfoRule:
+    - townsfolk_info_false
 commonOptionSets:
   teams:
     - good

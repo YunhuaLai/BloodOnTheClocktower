@@ -1,5 +1,9 @@
 // Hard constraints (design doc 3.4). A world that breaks one is kept but marked infeasible, so the
 // user can still see which record conflicts when every world does.
+//
+// Some constraints can be met with drunk hypotheses; those come back as requirements for
+// explain.js: { id, type, seats, need, eligible, reason }.
+const { getStandardSetup } = require("./setup");
 const { hasEvil } = require("./worlds");
 
 // Roles claimed by two or more seats: [{ role, seats }]. World-independent, computed once.
@@ -17,45 +21,124 @@ function findClaimGroups(seatInfo) {
   return [...groups.values()].filter((group) => group.seats.length > 1);
 }
 
+function seatText(seats) {
+  return seats.map((seat) => `${seat}号`).join("、");
+}
+
 /**
- * Two good players cannot both hold the same role, unless all but one of them are drunk (a drunk
- * believes they are a townsfolk). Each duplicate becomes a requirement explain.js must meet with
- * drunk hypotheses: { id, type, role, seats, need, eligible }.
- * Requirements that cannot be met (not enough seats that could be drunk) become violations.
+ * Hard constraints of a world under a setup option (null, or { role, delta } from a setup_modifier
+ * such as the Baron's +2 outsiders):
+ * - the current demon must be alive (a dead demon needs a succession variant, worlds.js);
+ * - good players claiming outsiders cannot outnumber the outsider slots;
+ * - good players claiming townsfolk beyond the townsfolk slots must include drunks (a drunk
+ *   believes they are a townsfolk), and so must two good players claiming the same role;
+ * - drunks take outsider slots, and there are only as many as the pool has drunk-type roles.
+ * Only an excess is checked: unclaimed seats never make a world infeasible. The counts are skipped
+ * when the pool has roles that change them without a world effect (effects.countsReliable).
+ * Returns { requirements, violations, maxDrunks, outsiderSlots, townsfolkSlots }.
  */
-function checkHardConstraints(world, context) {
+function checkHardConstraints(world, context, setupOption = null) {
   const requirements = [];
   const violations = [];
 
-  context.claimGroups.forEach((group) => {
+  const demon = context.seatInfo.get(Number(world.demonSeat));
+  if (demon && demon.player?.status !== "alive") {
+    violations.push({
+      type: "dead_demon",
+      seats: [Number(world.demonSeat)],
+      text: world.succession
+        ? `继任的${world.demonSeat}号恶魔也已死亡，此局势中没有下一位继任者`
+        : `${world.demonSeat}号已死亡，此局势中没有可用的恶魔继任者`,
+    });
+  }
+
+  const standard = getStandardSetup(context.game?.playerCount);
+  const delta = setupOption?.delta || 0;
+  const outsiderSlots = Math.max(0, standard.outsider + delta);
+  const townsfolkSlots = Math.max(0, standard.townsfolk - delta);
+  const setupText = setupOption ? `（${setupOption.role.name}${delta > 0 ? "+" : ""}${delta}外来者）` : "";
+
+  const outsiderClaims = [];
+  const townsfolkClaims = [];
+  context.seatInfo.forEach((info) => {
+    if (hasEvil(world, info.seat)) {
+      return;
+    }
+
+    if (info.role?.type === "outsider") {
+      outsiderClaims.push(info.seat);
+    } else if (info.role?.type === "townsfolk") {
+      townsfolkClaims.push(info.seat);
+    }
+  });
+
+  // Without a full model of the setup (an unmodelled setup or role-changing role in the pool, or
+  // an unknown script) claim counts prove nothing: only the drunk-role count limits drunks.
+  const countsReliable = context.effects?.countsReliable !== false;
+  if (countsReliable && outsiderClaims.length > outsiderSlots) {
+    violations.push({
+      type: "outsider_count",
+      seats: outsiderClaims,
+      text: `好人中有${outsiderClaims.length}人报外来者（${seatText(outsiderClaims)}），超过此配置${setupText}的${outsiderSlots}个外来者`,
+    });
+  }
+
+  const drunkRoles = context.effects?.selfMalfunction?.length || 0;
+  const maxDrunks = countsReliable
+    ? Math.max(0, Math.min(drunkRoles, outsiderSlots - outsiderClaims.length))
+    : drunkRoles;
+  const canBeDrunk = (seat) => drunkRoles > 0 && Boolean(context.seatInfo.get(seat)?.canBeDrunk);
+
+  const excess = countsReliable ? townsfolkClaims.length - townsfolkSlots : 0;
+  if (excess > 0) {
+    const eligible = townsfolkClaims.filter(canBeDrunk);
+    if (eligible.length < excess || excess > maxDrunks) {
+      violations.push({
+        type: "townsfolk_count",
+        seats: townsfolkClaims,
+        text: `好人中有${townsfolkClaims.length}人报镇民，超过此配置${setupText}的${townsfolkSlots}个镇民，且无法都用酒鬼解释`,
+      });
+    } else {
+      requirements.push({
+        id: "townsfolk_count",
+        type: "townsfolk_count",
+        seats: townsfolkClaims,
+        need: excess,
+        eligible,
+        reason: `好人报镇民的人数超过${townsfolkSlots}个名额`,
+      });
+    }
+  }
+
+  (context.claimGroups || []).forEach((group) => {
     const seats = group.seats.filter((seat) => !hasEvil(world, seat));
     if (seats.length < 2) {
       return;
     }
 
-    const eligible = seats.filter((seat) => context.seatInfo.get(seat)?.canBeDrunk);
-    const requirement = {
-      id: `dup:${group.role.id}`,
-      type: "duplicate_claim",
-      role: group.role,
-      seats,
-      need: seats.length - 1,
-      eligible,
-    };
-
-    if (eligible.length < requirement.need) {
+    const need = seats.length - 1;
+    const eligible = seats.filter(canBeDrunk);
+    if (eligible.length < need || need > maxDrunks) {
       violations.push({
         type: "duplicate_claim",
         seats,
-        text: `${seats.map((seat) => `${seat}号`).join("、")}都报${group.role.name}且都为好人，无法用酒鬼解释重复声明`,
+        text: `${seatText(seats)}都报${group.role.name}且都为好人，无法用酒鬼解释重复声明`,
       });
       return;
     }
 
-    requirements.push(requirement);
+    requirements.push({
+      id: `dup:${group.role.id}`,
+      type: "duplicate_claim",
+      role: group.role,
+      seats,
+      need,
+      eligible,
+      reason: `与{others}重复声明${group.role.name}`,
+    });
   });
 
-  return { requirements, violations };
+  return { requirements, violations, maxDrunks, outsiderSlots, townsfolkSlots };
 }
 
 module.exports = {

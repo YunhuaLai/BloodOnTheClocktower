@@ -87,3 +87,13 @@ abilityData:
       repeatMode: none
       defaultRows: 0
       fields: []
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: alignment_role_change
+    note: 恶魔死亡且存活玩家不少于 5 人时成为恶魔。
+    worldEffects:
+      - type: demon_succession
+        trigger: demon_death
+        successor: self
+        minAlive: 5

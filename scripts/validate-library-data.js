@@ -1,5 +1,6 @@
 const { augmentEncyclopedia } = require("../backend/data/catalog");
 const { loadLibraryData } = require("../backend/data/library");
+const { validateWorldEffect } = require("../backend/deduction/effects");
 const { makeJinxConflictKey } = require("./lib/jinx-utils");
 const { hasReviewedSourceDrift, isReviewedAbilityData } = require("./lib/ability-review");
 
@@ -656,6 +657,18 @@ function validateDeductionProfile(ability) {
     (!Array.isArray(deduction.templates) || !deduction.templates.length)
   ) {
     addError(`role.abilityData ${label(ability)} deduction.status=supported requires templates`);
+  }
+
+  if (deduction.worldEffects !== undefined) {
+    if (!Array.isArray(deduction.worldEffects)) {
+      addError(`role.abilityData ${label(ability)} deduction.worldEffects must be a list`);
+    } else {
+      deduction.worldEffects.forEach((effect, index) => {
+        validateWorldEffect(effect).forEach((problem) => {
+          addError(`role.abilityData ${label(ability)} deduction.worldEffects[${index}] ${problem}`);
+        });
+      });
+    }
   }
 }
 

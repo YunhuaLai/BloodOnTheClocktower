@@ -102,3 +102,9 @@ abilityData:
     status: manual
     source: manual
     label: 信息型角色，但需要人工语义归类
+    worldEffects:
+      - type: misregistration
+        registersAs:
+          - good
+          - townsfolk
+          - outsider

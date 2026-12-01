@@ -101,3 +101,7 @@ abilityData:
     status: record_only
     source: manual
     label: 只记录行动，不作为信息校验
+    worldEffects:
+      - type: demon_succession
+        trigger: self_kill_at_night
+        successor: any_minion

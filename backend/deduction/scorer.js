@@ -2,9 +2,10 @@
 // the cheapest hypotheses, apply hard constraints, sort. Every number comes from costs.js.
 const { checkObservation } = require("./checkers");
 const { getClaimRoleOptions } = require("./claims");
-const { checkHardConstraints, findClaimGroups } = require("./constraints");
+const { findClaimGroups } = require("./constraints");
 const { COSTS, SOLVER_EXACT_MARGIN, SOLVER_NODE_LIMIT, SOLVER_TOTAL_NODE_LIMIT } = require("./costs");
-const { buildSeatInfo, explainWorld, findMalfunctionSources } = require("./explain");
+const { collectEffects } = require("./effects");
+const { buildSeatInfo, explainWorld } = require("./explain");
 const { extractObservations, getPlayerRole } = require("./observations");
 const { formatSeatList, generateWorlds, hasEvil, isDemon } = require("./worlds");
 
@@ -45,10 +46,6 @@ function manualJudgementCost(player, world) {
   return 0;
 }
 
-function statusCost(player, world) {
-  return player.status !== "alive" && isDemon(world, player.seat) ? COSTS.deadDemon : 0;
-}
-
 function pushBaselineCost(costs, cost, text) {
   if (cost === 0) {
     return;
@@ -76,31 +73,31 @@ function baselineCosts(world, context) {
       judgementCost,
       `${seat}号的手动判断与此局势${judgementCost < 0 ? "吻合" : "有张力"}`,
     );
-    pushBaselineCost(costs, statusCost(player, world), `${seat}号已死亡/不存活，但此局势仍把他作为现任恶魔`);
   });
 
   return costs;
 }
 
-function evaluateWorld(world, context, options = {}) {
-  const trueObservations = [];
-  const failures = [];
-  context.observations.forEach((observation) => {
-    (checkObservation(observation, world, context) ? trueObservations : failures).push(observation);
-  });
+// memo: kept between the greedy and the exact pass over the same world (evaluateAll).
+function evaluateWorld(world, context, options = {}, memo = {}) {
+  if (!memo.checked) {
+    const trueObservations = [];
+    const failures = [];
+    context.observations.forEach((observation) => {
+      (checkObservation(observation, world, context) ? trueObservations : failures).push(observation);
+    });
+    memo.checked = { trueObservations, failures, baseline: baselineCosts(world, context) };
+    memo.explain = {};
+  }
 
-  const baseline = baselineCosts(world, context);
-  const constraints = checkHardConstraints(world, context);
+  const { trueObservations, failures, baseline } = memo.checked;
   const baselineCost = baseline.reduce((sum, item) => sum + item.cost, 0);
-  const explained = explainWorld(world, failures, constraints.requirements, context, {
+  const explained = explainWorld(world, failures, context, {
     ...options,
+    cache: memo.explain,
     cutoff: options.cutoff === undefined ? undefined : options.cutoff - baselineCost,
   });
-  const violations = [...constraints.violations, ...explained.violations];
-  const falseObservations = failures.map((observation) => ({
-    observation,
-    explanation: explained.explanations.get(observation.id),
-  }));
+  const { violations } = explained;
   const cost = baselineCost + explained.cost;
 
   return {
@@ -110,18 +107,32 @@ function evaluateWorld(world, context, options = {}) {
     violations,
     baseline,
     trueObservations,
-    falseObservations,
-    hypotheses: explained.hypotheses,
-    // Kept for older clients: the hypotheses and lies behind the failures.
-    assumptions: explained.hypotheses,
-    unexplainedCount: explained.hypotheses
-      .filter((hypothesis) => hypothesis.type === "unexplained")
-      .reduce((sum, hypothesis) => sum + hypothesis.covers.length, 0),
+    failures,
+    explained,
     solverFallback: explained.fallback,
     // The cost may be above the minimum: the node budget ran out, or the world was too far behind
     // the best one to be worth an exact search.
     approximate: explained.approximate,
     solverNodes: explained.nodes,
+  };
+}
+
+// Adds the texts of a shown world: which hypothesis explains each failure.
+function describeResult(result) {
+  const { failures, explained, ...rest } = result;
+  const hypotheses = explained.hypotheses;
+  return {
+    ...rest,
+    falseObservations: failures.map((observation) => ({
+      observation,
+      explanation: explained.explanations.get(observation.id),
+    })),
+    hypotheses,
+    // Kept for older clients: the hypotheses and lies behind the failures.
+    assumptions: hypotheses,
+    unexplainedCount: hypotheses
+      .filter((hypothesis) => hypothesis.type === "unexplained")
+      .reduce((sum, hypothesis) => sum + hypothesis.covers.length, 0),
   };
 }
 
@@ -157,12 +168,23 @@ const classificationLabels = {
   infeasible: "有冲突的局势",
 };
 
+// A succession variant is shown as its current state (demonSeat = successor) plus who it started from.
 function serializeWorld(world) {
-  return {
+  const serialized = {
     demonSeat: world.demonSeat,
     minionSeats: world.minionSeats,
     evilSeats: world.evilSeats,
   };
+  if (world.succession) {
+    serialized.initialDemonSeat = world.succession.fromSeat;
+    serialized.succession = {
+      fromSeat: world.succession.fromSeat,
+      toSeat: world.succession.toSeat,
+      phase: world.succession.phase,
+      usesCurrentState: world.succession.usesCurrentState,
+    };
+  }
+  return serialized;
 }
 
 // matchScore compares worlds with the best feasible one; it is not a probability.
@@ -174,7 +196,7 @@ function addRelativeMatchScores(results) {
 
   const feasible = results.filter((result) => result.feasible);
   const best = Math.min(...(feasible.length ? feasible : results).map((result) => result.cost));
-  return results.map((result) => {
+  return results.map(describeResult).map((result) => {
     const gap = result.cost - best;
     const matchScore =
       feasible.length && !result.feasible ? 1 : Math.max(1, Math.round(96 - gap * 3.2));
@@ -212,6 +234,7 @@ function buildSignals(results, observations) {
 }
 
 function buildContext(game, catalog, players, observations) {
+  // getPlayerRole resolves a claim against the same role pool (script, custom list or catalogue).
   const seatInfo = buildSeatInfo(players, (player) => getPlayerRole(player, game, catalog));
   return {
     catalog,
@@ -220,7 +243,7 @@ function buildContext(game, catalog, players, observations) {
     observations,
     seatInfo,
     claimGroups: findClaimGroups(seatInfo),
-    malfunctionSources: findMalfunctionSources(getClaimRoleOptions(game, catalog)),
+    effects: collectEffects(getClaimRoleOptions(game, catalog)),
   };
 }
 
@@ -231,7 +254,8 @@ function buildContext(game, catalog, players, observations) {
  * greedy cost (flagged approximate): too far behind, or past the budget, to change the top results.
  */
 function evaluateAll(worlds, context) {
-  const greedy = worlds.map((world) => evaluateWorld(world, context, { nodeLimit: 0 }));
+  const memos = worlds.map(() => ({}));
+  const greedy = worlds.map((world, index) => evaluateWorld(world, context, { nodeLimit: 0 }, memos[index]));
   const best = greedy.reduce((min, result) => (result.feasible ? Math.min(min, result.cost) : min), Infinity);
   const cutoff = best === Infinity ? undefined : best + SOLVER_EXACT_MARGIN;
   const order = greedy.map((result, index) => index).sort((left, right) => greedy[left].cost - greedy[right].cost);
@@ -243,10 +267,12 @@ function evaluateAll(worlds, context) {
       break;
     }
 
-    const result = evaluateWorld(worlds[index], context, {
-      cutoff,
-      nodeLimit: Math.min(SOLVER_NODE_LIMIT, budget),
-    });
+    const result = evaluateWorld(
+      worlds[index],
+      context,
+      { cutoff, nodeLimit: Math.min(SOLVER_NODE_LIMIT, budget) },
+      memos[index],
+    );
     budget -= result.solverNodes;
     results[index] = result;
   }
@@ -254,12 +280,25 @@ function evaluateAll(worlds, context) {
   return results;
 }
 
-function analyzeWorlds(game, catalog) {
+function evaluateGame(game, catalog) {
   const extraction = extractObservations(game, catalog);
   const { players, observations, unsupported } = extraction;
-  const { worlds, setup } = generateWorlds(game, players);
   const context = buildContext(game, catalog, players, observations);
+  const { worlds, setup } = generateWorlds(game, players, context.effects);
   const evaluated = evaluateAll(worlds, context).sort(compareResults);
+  return { setup, players, observations, unsupported, worlds, evaluated };
+}
+
+/**
+ * Every world, sorted like analyzeWorlds and described like its results, not just the top 20.
+ * For tests and offline checks only: describing thousands of worlds is too slow for a request.
+ */
+function analyzeAllWorlds(game, catalog) {
+  return addRelativeMatchScores(evaluateGame(game, catalog).evaluated);
+}
+
+function analyzeWorlds(game, catalog) {
+  const { setup, players, observations, unsupported, worlds, evaluated } = evaluateGame(game, catalog);
   const results = addRelativeMatchScores(evaluated.slice(0, 20));
 
   return {
@@ -275,5 +314,6 @@ function analyzeWorlds(game, catalog) {
 }
 
 module.exports = {
+  analyzeAllWorlds,
   analyzeWorlds,
 };

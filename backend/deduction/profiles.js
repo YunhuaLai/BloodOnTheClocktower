@@ -40,16 +40,6 @@ const resultRole = {
   keys: ["role", "character", "claim"],
 };
 
-const worldEffectProfiles = {
-  r017: { type: "poison_drunk" },
-  r024: { type: "poison_drunk" },
-  r025: { type: "awake_malfunction", note: "侍女需要夜晚唤醒/行动模型。" },
-  r030: { type: "poison_drunk" },
-  r053: { type: "awake_malfunction", note: "数学家需要异常来源模型。" },
-  r060: { type: "natural_language" },
-  r078: { type: "poison_drunk" },
-};
-
 function getFields(role, section) {
   return role?.abilityData?.interactionSchema?.[section]?.fields || [];
 }
@@ -218,15 +208,6 @@ function getRoleDeductionReview(role) {
     return {
       status: profile.status,
       label: profile.label,
-    };
-  }
-
-  const effect = worldEffectProfiles[role?.id];
-  if (effect) {
-    return {
-      status: "world_effect",
-      label: effect.note || worldEffectLabels[effect.type] || "世界效果",
-      effectType: effect.type,
     };
   }
 

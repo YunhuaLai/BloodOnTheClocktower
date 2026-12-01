@@ -85,3 +85,11 @@ abilityData:
       repeatMode: none
       defaultRows: 0
       fields: []
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: poison_drunk
+    note: 酒鬼以为自己是镇民，信息全程不可靠，并占用一个外来者名额。
+    worldEffects:
+      - type: self_malfunction
+        believesRoleType: townsfolk

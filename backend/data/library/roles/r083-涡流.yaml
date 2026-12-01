@@ -110,3 +110,6 @@ abilityData:
     source: manual
     effectType: awake_malfunction
     note: 涡流在场时镇民能力给出的信息都是错误的。
+    worldEffects:
+      - type: global_info_rule
+        rule: townsfolk_info_false

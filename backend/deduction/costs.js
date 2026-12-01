@@ -2,20 +2,28 @@
 // The values are tuned against tests/deduction-baseline.test.js: change one, rerun all of it.
 
 const COSTS = {
-  // Hypotheses (explain.js). Each is charged once, however many failures it explains.
+  // Hypotheses (explain.js). Seat-level ones are charged once, however many failures they explain.
   markedMalfunction: 1, // the user marked this seat drunk/poisoned
-  drunk: 6, // drunk(seat): the seat's information is unreliable for the whole game
+  drunk: 8, // drunk(seat): unreliable all game; takes an outsider slot (doc start value 6)
   poisonFirstNight: 8, // poisoned(seat, night): first night a source poisons this target
   poisonRepeatNight: 3, // each further night the same source poisons the same target
-  misregister: 3, // misregister: per affected piece of information
-  hintedMalfunction: 10, // a seat whose notes mention drunk/poison may malfunction (once per seat)
-  vortoxFalseInfo: 8, // per observation, as before stage 2, while Vortox is judged by name
-  gatekeyCorrectInfo: 18, // per observation, as before stage 2
+  // misregister, per affected piece of information: the target claims a misregistering role
+  // (Recluse), or a hidden minion holds one (Spy).
+  misregisterClaimed: 2,
+  misregisterHidden: 8,
+  // Generic "may malfunction" (once per seat): the pool has a poison_drunk role without
+  // worldEffects, or the seat's notes mention drunk/poison. Dearer than a known source.
+  genericMalfunction: 10,
+  globalInfoRule: 8, // a global_info_rule demon (Vortox) makes townsfolk information false: once
+  setupModifier: 0, // a setup_modifier role (Baron) in play; it still takes a minion seat
+  succession: 4, // a demon_succession (Imp star-pass, Scarlet Woman) after the demon died
   unexplained: 30, // per failure no hypothesis can explain
 
   // Evil sources are not constrained by their information; a small, per-source preference for
   // worlds where more recorded information holds.
-  evilFalseInfo: 4,
+  // Doc start value 4: too cheap once misregistration and succession open more alternatives (an
+  // evil Fortune Teller + a hidden Spy undercut a three-night poisoning in poisoned-repeat).
+  evilFalseInfo: 8,
 
   // Manual judgements on the players page.
   manualGoodButEvil: 18,
@@ -27,9 +35,6 @@ const COSTS = {
   claimedDemonNotDemon: 24,
   claimedMinionNotMinion: 16,
   claimedGoodButEvil: 4,
-
-  // Soft until demon succession is modelled.
-  deadDemon: 22,
 };
 
 // Branch-and-bound node budget per world; past it explain.js keeps the best solution found so far
@@ -38,10 +43,10 @@ const SOLVER_NODE_LIMIT = 4000;
 
 // Worlds whose explanation cost cannot come within this of the best world's are not searched
 // exactly (scorer.js): they keep the greedy cost and are flagged approximate.
-const SOLVER_EXACT_MARGIN = 60;
+const SOLVER_EXACT_MARGIN = 30;
 
 // Search nodes for a whole analysis, spent on the most promising worlds first (scorer.js).
-const SOLVER_TOTAL_NODE_LIMIT = 200000;
+const SOLVER_TOTAL_NODE_LIMIT = 100000;
 
 module.exports = {
   COSTS,
