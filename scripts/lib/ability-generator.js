@@ -734,12 +734,13 @@ function makeRoleAbilityData(roleData, officialRole = {}) {
 
   // Conservative clean-up rules (first-night-only / night-star timing, empty recordable, role type filters)
   // and seat filters (存活 / 死亡 / 除你以外) apply to fresh data exactly as they do to the library.
-  // The deduction profile is inferred before clean-up, as the importer always did: switching a role without
-  // fields to "not recordable" must not drop its world effect (中毒、醉酒…) for the possible-world analyzer.
-  const deduction = inferDeductionData(abilityData, role);
   const draft = { ...role, abilityData };
   planCleanup(draft).forEach((step) => step.apply(abilityData));
   applySeatFilters(draft, inferSeatFilters(draft));
+  // The deduction profile is inferred from the cleaned-up data, exactly as sync-deduction-profiles.js infers it
+  // from the stored YAML, so the two never disagree. A world effect (中毒、醉酒…) survives a switch to
+  // "not recordable" because inferDeductionData does not gate it on recordable.
+  const deduction = inferDeductionData(abilityData, role);
 
   return refreshDerivedAbilityData(abilityData, role, officialRole, needsReview, deduction);
 }

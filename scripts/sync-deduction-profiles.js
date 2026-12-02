@@ -1,3 +1,11 @@
+// Re-infer the deduction profile (abilityData.deduction) of every role that is not reviewed.
+//
+//   node scripts/sync-deduction-profiles.js           dry run: list the roles whose stored profile differs
+//   node scripts/sync-deduction-profiles.js --check   same, but exit with code 1 when any role differs (npm run check)
+//   node scripts/sync-deduction-profiles.js --write   write roles/*.yaml
+//
+// Reviewed roles keep their hand-checked deduction (mark a role reviewed to protect a hand-written profile);
+// other roles keep only hand-written worldEffects (lib/deduction-profile-inference.js keepWorldEffects).
 const { inferDeductionData, keepWorldEffects } = require("./lib/deduction-profile-inference");
 const { hasHandReviewedAbilityData } = require("./lib/ability-review");
 const {
@@ -48,6 +56,7 @@ function syncRoleDeduction(role) {
 
 function main() {
   const write = process.argv.includes("--write");
+  const check = !write && process.argv.includes("--check");
   const roleEntries = readYamlCollection(ROLES_DIR);
   const changedIds = [];
   let removed = 0;
@@ -86,7 +95,10 @@ function main() {
   }
 
   if (!write && changedIds.length) {
-    console.log("Run with --write to update roles/*.yaml abilityData.");
+    console.log("Run npm run deduction:sync (--write) to update roles/*.yaml abilityData.");
+    if (check) {
+      process.exitCode = 1;
+    }
   }
 }
 

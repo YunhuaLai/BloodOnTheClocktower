@@ -101,6 +101,35 @@ test("deduction sync leaves reviewed roles alone, including a deliberately absen
   assert.equal(autoResult.abilityData.deduction.status, "candidate");
 });
 
+// A role with nothing to record (fields switched off by clean-up), as most passive roles are.
+function makePassiveRole(ability, deduction) {
+  const role = makeRole("needs_review");
+  role.ability = ability;
+  role.abilityData.abilityMeta = { ...role.abilityData.abilityMeta, pageType: "rule_modifier", recordable: false };
+  role.abilityData.interactionSchema = {
+    target: { repeatMode: "none", defaultRows: 0, fields: [] },
+    result: { repeatMode: "none", defaultRows: 0, fields: [] },
+  };
+  if (deduction) role.abilityData.deduction = deduction;
+  return role;
+}
+
+test("deduction sync keeps poison/drunk world effects of roles with nothing to record", () => {
+  // A passive poisoner changes the possible worlds (generic malfunction) though the notes page records nothing.
+  const poisoner = makePassiveRole("与你邻近的存活镇民之一中毒，即使你已死亡。");
+  const result = syncRoleDeduction(poisoner);
+  assert.equal(result.changed, true);
+  assert.equal(result.abilityData.deduction.status, "world_effect");
+  assert.equal(result.abilityData.deduction.effectType, "poison_drunk");
+
+  // Labels that only explain unchecked records go away when there is nothing to record.
+  const stale = { status: "world_effect", source: "inferred", effectType: "action_history", note: "" };
+  const voter = makePassiveRole("当你提名时，所有玩家都会得知此事。", stale);
+  const voterResult = syncRoleDeduction(voter);
+  assert.equal(voterResult.removed, true);
+  assert.equal(voterResult.abilityData.deduction, undefined);
+});
+
 test("semantics sync neither adds a deduction to nor re-patterns a reviewed role", () => {
   const reviewed = makeRole("reviewed");
   const reviewedResult = syncRoleAbilitySemantics(reviewed, termsConfig);

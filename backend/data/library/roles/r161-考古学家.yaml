@@ -104,5 +104,5 @@ abilityData:
   deduction:
     status: world_effect
     source: inferred
-    effectType: poison_drunk
+    effectType: natural_language
     note: ''

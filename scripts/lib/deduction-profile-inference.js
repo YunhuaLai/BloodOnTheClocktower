@@ -499,12 +499,16 @@ function inferBySchema(abilityData, roleData = {}) {
 }
 
 function inferByText(abilityData, roleData = {}) {
-  if (!abilityData?.abilityMeta?.recordable) {
-    return null;
-  }
-
+  // Poisoning / drunkenness changes the possible worlds whether or not the notes page has anything to
+  // record for the role (frontend/scripts/deduction/effects.js isDegradedMalfunctionRole), so it does not
+  // depend on recordable: a passive poisoner (邻座镇民中毒) is not recordable but still a world effect.
   if (textMatches(roleData, abilityData, /中毒|醉酒|失去能力/)) {
     return worldEffect({ effectType: "poison_drunk" }, "inferred");
+  }
+
+  // The other labels only explain why recorded rows are not checked; a role with nothing to record has none.
+  if (!abilityData?.abilityMeta?.recordable) {
+    return null;
   }
 
   if (textMatches(roleData, abilityData, /投票|提名/)) {

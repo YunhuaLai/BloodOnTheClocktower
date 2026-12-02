@@ -182,3 +182,17 @@ test("only untouched generator output counts as generated", () => {
     false,
   );
 });
+
+test("the deduction profile is inferred from the cleaned-up data, as the deduction sync infers it", () => {
+  // A passive poisoner has nothing to record but keeps its world effect for the possible-world analysis.
+  const poisoner = generate("与你邻近的存活镇民之一中毒，即使你已死亡。", "none");
+  assert.equal(poisoner.abilityMeta.recordable, false);
+  assert.equal(poisoner.deduction?.effectType, "poison_drunk");
+
+  // Whatever the generator stores, sync-deduction-profiles.js re-infers to the same profile.
+  const { inferDeductionData } = require("../scripts/lib/deduction-profile-inference");
+  for (const text of ["与你邻近的存活镇民之一中毒，即使你已死亡。", "当你被提名时，所有玩家都会得知此事。", "你不会死亡。"]) {
+    const data = generate(text, "none");
+    assert.deepEqual(inferDeductionData(data, { name: "测试", ability: text }) || undefined, data.deduction, text);
+  }
+});
