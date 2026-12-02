@@ -5,6 +5,7 @@ import { formatPhaseLabel, getPlayerLabel } from "./notes-core.js";
 import { cloneSuspectedRoles } from "../notes-state.js";
 import { renderBeyondWorldlineAnalysis } from "./notes-worldline-analysis.js";
 import { renderNotesSheet } from "./notes-sheet.js";
+import { isDeadVoterOnDay, isGhostVoteUsed } from "./notes-death.js";
 
 function getTimelineTypeLabel(value) {
   return getOptionLabel(timelineTypeOptions, value);
@@ -34,6 +35,35 @@ function renderSeatOptions(game, selectedSeat, emptyLabel = "未选择") {
   ].join("");
 }
 
+// How a seat shows in a nomination's vote grid: dead by this day (亡, a vote here is their dead vote),
+// and whether that dead vote already went to another nomination (已用: still clickable, records can be
+// wrong). Living seats show plain.
+function getVoterChipState(game, player, dayNumber, checked) {
+  const dead = isDeadVoterOnDay(player, dayNumber);
+  const ghostVoteUsed = dead && isGhostVoteUsed(game, player);
+  const usedElsewhere = ghostVoteUsed && !checked;
+  const classes = ["notes-voter-chip"];
+  const labelParts = [`${player.seat}号`];
+  if (checked) {
+    classes.push("is-checked");
+  }
+  if (dead) {
+    classes.push("is-dead");
+    labelParts.push("已死亡");
+  }
+  if (usedElsewhere) {
+    classes.push("is-ghost-used");
+  }
+  if (ghostVoteUsed) {
+    labelParts.push(checked ? "死人票用在此提名" : "死人票已用");
+  }
+  return {
+    className: classes.join(" "),
+    label: labelParts.join("，"),
+    badge: usedElsewhere ? "已用" : dead ? "亡" : "",
+  };
+}
+
 function renderVoterGrid(game, nomination, dayNumber) {
   const voterSeats = new Set((nomination.voterSeats || []).map(String));
 
@@ -42,17 +72,20 @@ function renderVoterGrid(game, nomination, dayNumber) {
       ${game.players
         .map((player) => {
           const seat = String(player.seat);
+          const checked = voterSeats.has(seat);
+          const chip = getVoterChipState(game, player, dayNumber, checked);
           return `
-            <label class="notes-voter-chip${voterSeats.has(seat) ? " is-checked" : ""}">
+            <label class="${chip.className}">
               <input
                 type="checkbox"
+                aria-label="${escapeHtml(chip.label)}"
                 data-focus-key="vote:${escapeHtml(nomination.id)}:${seat}"
                 data-day-number="${dayNumber}"
                 data-nomination-id="${escapeHtml(nomination.id)}"
                 data-voter-seat="${seat}"
-                ${voterSeats.has(seat) ? "checked" : ""}
+                ${checked ? "checked" : ""}
               />
-              <span>${seat}</span>
+              <span aria-hidden="true">${seat}${chip.badge ? `<small class="notes-voter-badge">${chip.badge}</small>` : ""}</span>
             </label>
           `;
         })

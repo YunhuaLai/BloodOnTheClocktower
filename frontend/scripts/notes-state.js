@@ -1,6 +1,6 @@
 import { getGameScript, isBaseRole, isFabledRole, isTravellerRole, normalizeMatchText } from "./notes-claims.js";
 import { normalizeAutoExecutionApplied, normalizeDayRecords, syncAutoExecutionStatuses } from "./notes/notes-day-records.js";
-import { normalizeDeath } from "./notes/notes-death.js";
+import { normalizeDeath, normalizeGhostVoteSource } from "./notes/notes-death.js";
 import { createGameBackupEnvelope, createNotesBackupEnvelope, getImportableGames, NOTES_SCHEMA_VERSION } from "./notes/notes-backup.js";
 import { isTravellerPlayer } from "./notes/notes-core.js";
 import { cloneRoleInfoRecords, createEmptyPhasedRoleInfo, isPhasedRoleInfo } from "./notes/notes-role-info-records.js";
@@ -201,6 +201,7 @@ export function createDefaultPlayer(seat, options = {}) {
     status: "alive",
     death: null,
     ghostVoteUsed: false,
+    ghostVoteSource: "",
     condition: "unknown",
     tags: [],
     extraInfo: "",
@@ -516,6 +517,8 @@ function normalizePlayer(player, index, options = {}) {
     status,
     death: normalizeDeath(player?.death, status),
     ghostVoteUsed: status !== "alive" && Boolean(player?.ghostVoteUsed),
+    // Older saves have no source: a ghost vote marked there counts as marked by hand.
+    ghostVoteSource: status !== "alive" ? normalizeGhostVoteSource({ ...player, status }) : "",
     condition,
     tags,
     extraInfo: player?.extraInfo || player?.summary || "",

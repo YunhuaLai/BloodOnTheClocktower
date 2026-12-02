@@ -1,6 +1,6 @@
 import { createId } from "../utils.js";
 import { getMaxSeatNumber } from "./notes-core.js";
-import { isAliveDuringDay, isDeadStatus, normalizeDeath } from "./notes-death.js";
+import { isAliveDuringDay, isDeadStatus, isKnownDeadVoterOnDay, normalizeDeath, normalizeGhostVoteSource } from "./notes-death.js";
 
 function clampNumber(value, min, max) {
   return Math.min(Math.max(value, min), max);
@@ -390,7 +390,10 @@ export function syncAutoExecutionStatuses(game) {
     if (player?.status !== "executed" || !wasExecutedAutomatically(player, entry)) {
       return;
     }
-    undone.set(player, Boolean(player.ghostVoteUsed));
+    undone.set(player, {
+      ghostVoteUsed: Boolean(player.ghostVoteUsed),
+      ghostVoteSource: normalizeGhostVoteSource(player),
+    });
     player.status = "alive";
     player.death = null;
   });
@@ -416,7 +419,7 @@ export function syncAutoExecutionStatuses(game) {
     }
 
     if (changedStatus && undone.has(player)) {
-      player.ghostVoteUsed = undone.get(player);
+      Object.assign(player, undone.get(player));
       undone.delete(player);
     }
 
@@ -429,10 +432,55 @@ export function syncAutoExecutionStatuses(game) {
 
   undone.forEach((_, player) => {
     player.ghostVoteUsed = false;
+    player.ghostVoteSource = "";
   });
 
   game.autoExecutionApplied = applied;
+  // Who is dead on which day may have changed: the dead votes follow.
+  syncAutoGhostVotes(game);
   return applied;
+}
+
+// Votes the player certainly cast while dead (their death has a phase before the vote), as
+// { dayNumber, nominationId }.
+export function getDeadVotes(game, player) {
+  const seat = String(player?.seat || "");
+  if (!seat || !isDeadStatus(player?.status)) {
+    return [];
+  }
+
+  return (Array.isArray(game?.dayRecords) ? game.dayRecords : []).flatMap((record) =>
+    isKnownDeadVoterOnDay(player, record?.dayNumber)
+      ? (record.nominations || [])
+          .filter((nomination) => (nomination.voterSeats || []).map(String).includes(seat))
+          .map((nomination) => ({ dayNumber: Number(record.dayNumber), nominationId: nomination.id }))
+      : [],
+  );
+}
+
+// Keeps player.ghostVoteUsed in step with the votes in the day records, the way
+// syncAutoExecutionStatuses does for executions: a dead player who voted gets it marked ("auto"); once
+// none of their votes is a dead vote any more (vote removed, nomination deleted, death moved later),
+// that automatic mark goes. A mark set by hand on the player page, either way, is left as it is, and
+// so is any mark on a player whose status is unclear (?): only a living player has none.
+export function syncAutoGhostVotes(game) {
+  (game?.players || []).forEach((player) => {
+    if (player.status === "alive") {
+      player.ghostVoteUsed = false;
+      player.ghostVoteSource = "";
+      return;
+    }
+
+    const source = normalizeGhostVoteSource(player);
+    player.ghostVoteSource = source;
+    if (source === "manual" || !isDeadStatus(player.status)) {
+      return;
+    }
+
+    const voted = getDeadVotes(game, player).length > 0;
+    player.ghostVoteUsed = voted;
+    player.ghostVoteSource = voted ? "auto" : "";
+  });
 }
 
 // Seat that died by execution on this day (送葬者 and similar): 0 when nobody was

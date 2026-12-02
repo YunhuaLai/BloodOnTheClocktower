@@ -74,6 +74,7 @@ export function applyStatusChange(player, status, game) {
     if (status === "alive") {
       player.death = null;
       player.ghostVoteUsed = false;
+      player.ghostVoteSource = "";
     }
     return;
   }
@@ -222,4 +223,42 @@ export function getGhostVoteDays(game, player) {
 
 export function isGhostVoteUsed(game, player) {
   return Boolean(player?.ghostVoteUsed) || getGhostVoteDays(game, player).length > 0;
+}
+
+// Whether a vote on day `dayNumber` counts as the player's dead vote: they had died by then (an
+// execution on that day still leaves them alive for its votes), or they are dead with no recorded
+// phase, which is taken as dead.
+export function isDeadVoterOnDay(player, dayNumber) {
+  if (!isDeadStatus(player?.status)) {
+    return false;
+  }
+
+  return isAliveDuringDay(player, dayNumber) !== true;
+}
+
+// Whether a vote on day `dayNumber` is certainly the player's dead vote: their death has a recorded
+// phase before that day's votes. Only these mark the ghost vote used automatically; a death with no
+// phase (all deaths in saves from before the phase existed) could have come after the vote.
+export function isKnownDeadVoterOnDay(player, dayNumber) {
+  return isDeadStatus(player?.status) && isAliveDuringDay(player, dayNumber) === false;
+}
+
+// Who set player.ghostVoteUsed: "auto" (syncAutoGhostVotes, from a dead vote in the day records),
+// "manual" (the 死人票已用 switch on the player page; also a false set there, which the sync then leaves
+// alone) or "" (nobody yet). Saves from before this field have none: a ghost vote already marked
+// there was marked by hand.
+const ghostVoteSources = new Set(["auto", "manual"]);
+
+export function normalizeGhostVoteSource(player) {
+  // Only coming back to life clears the ghost vote (applyStatusChange); an unclear status keeps it.
+  if (player?.status === "alive") {
+    return "";
+  }
+
+  const source = ghostVoteSources.has(player?.ghostVoteSource) ? player.ghostVoteSource : "";
+  if (player?.ghostVoteUsed) {
+    return source || "manual";
+  }
+
+  return source === "manual" ? "manual" : "";
 }
