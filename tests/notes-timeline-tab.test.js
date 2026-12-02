@@ -40,6 +40,7 @@ async function loadFrontend(t) {
     actions: await load("notes-actions.js"),
     timeline: await load("notes/notes-timeline-render.js"),
     playerActions: await load("notes/notes-player-actions.js"),
+    dayRecords: await load("notes/notes-day-records.js"),
   };
   t.after(() => {
     modules.notes.flushNotesState();
@@ -775,4 +776,206 @@ test("the nomination being filled in stays open across re-renders until folded o
   const saved = modules.storage.get(modules.stateModule.notesStorageKey);
   assert.ok(!saved.includes("nominationExpanded"));
   assert.ok(!Object.keys(dayOneNominations(game)[0]).some((key) => /expand|open/i.test(key)));
+});
+
+// --- Vote status on the nomination cards -------------------------------------------------------------
+
+function seats(count, from = 1) {
+  return Array.from({ length: count }, (_, index) => String(from + index));
+}
+
+// Sets day 1's nominations as [nominee, voteCount] pairs (nominator 1号, ids n1, n2 ...).
+function setNominations(modules, game, list) {
+  const record = modules.dayRecords.getDayRecord(game, 1, true);
+  record.nominations = list.map(([nomineeSeat, votes], index) => ({
+    ...modules.dayRecords.createNominationRecord(),
+    id: `n${index + 1}`,
+    nominatorSeat: "1",
+    nomineeSeat,
+    voterSeats: Array.isArray(votes) ? votes : seats(votes),
+  }));
+  return record;
+}
+
+// Each card's toggle button: its words (what a screen reader reads as its name) and status markers.
+function readTallies(html) {
+  return readNominationCards(html).map((card) => {
+    const start = card.body.indexOf('class="notes-nomination-toggle"');
+    const button = start >= 0 ? card.body.slice(start, card.body.indexOf("</button>", start)) : "";
+    const words = button.replace(/^[^>]*>/, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    return {
+      id: card.id,
+      words,
+      tally: words.match(/\d+ 票 \/ 需 \d+/)?.[0] || "",
+      status: card.body.match(/notes-nomination-status is-(\w+)/)?.[1] || "",
+      overruled: card.body.includes("is-overruled"),
+      manual: card.body.match(/notes-nomination-manual">([^<]+)</)?.[1] || "",
+      collapsed: card.collapsed,
+      body: card.body,
+    };
+  });
+}
+
+function today(modules, game) {
+  return modules.dayRecords.getDayRecord(game, 1);
+}
+
+function statusesOf(modules) {
+  return readTallies(render(modules)).map((card) => card.status);
+}
+
+test("each folded nomination shows its votes against the threshold and a worded status", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 1 });
+  // 7 alive: 4 votes to go on the block.
+  setNominations(modules, game, [["5", 3], ["3", 5], ["2", 4]]);
+
+  const cards = readTallies(render(modules));
+  assert.deepEqual(
+    cards.map((card) => [card.tally, card.status]),
+    [["3 票 / 需 4", "below"], ["5 票 / 需 4", "leading"], ["4 票 / 需 4", "surpassed"]],
+  );
+  assert.ok(cards.every((card) => card.collapsed));
+  // The status is in the button's words, not only its colour.
+  assert.ok(cards[0].words.includes("未过半"));
+  assert.ok(cards[1].words.includes("3号") && cards[1].words.includes("上处决台"));
+  assert.ok(cards[2].words.includes("已被超过"));
+  assert.ok(cards.every((card) => !card.manual && !card.overruled));
+  // The execution block below is still there, and agrees.
+  assert.ok(modules.app.innerHTML.includes("<strong>3号（5 票）</strong>"));
+});
+
+test("the open card's head shows the same status as the folded line", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 1 });
+  setNominations(modules, game, [["5", 5]]);
+  modules.actions.handleNotesAction(button("toggle-nomination", { dayNumber: "1", nominationId: "n1" }));
+  const [card] = readTallies(render(modules));
+  assert.ok(!card.collapsed && card.body.includes('data-notes-action="delete-nomination"'));
+  assert.equal(card.tally, "5 票 / 需 4");
+  assert.equal(card.status, "leading");
+});
+
+test("two different nominees level on top are 平票; one ahead of the tie leads alone", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 1 });
+  const record = setNominations(modules, game, [["5", 4], ["3", 4], ["2", 2]]);
+  assert.deepEqual(statusesOf(modules), ["tied", "tied", "below"]);
+  assert.equal(modules.dayRecords.resolveAutomaticDayExecution(game, record).tied, true);
+  assert.ok(modules.app.innerHTML.includes("平票（4 票），无人处决"));
+
+  today(modules, game).nominations[2].voterSeats = seats(5);
+  assert.deepEqual(statusesOf(modules), ["surpassed", "surpassed", "leading"]);
+});
+
+test("the same player nominated twice with the same top count is no tie", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 1 });
+  const record = setNominations(modules, game, [["5", 4], ["5", 4]]);
+  assert.deepEqual(statusesOf(modules), ["leading", "leading"]);
+  assert.equal(modules.dayRecords.resolveAutomaticDayExecution(game, record).seat, "5");
+
+  // A different nominee level with them makes it a tie for all three.
+  const day = today(modules, game);
+  day.nominations.push({ ...day.nominations[0], id: "n3", nomineeSeat: "3" });
+  assert.deepEqual(statusesOf(modules), ["tied", "tied", "tied"]);
+
+  // The same player again with more votes: the earlier nomination of them is behind.
+  const again = today(modules, game);
+  again.nominations = [again.nominations[0], { ...again.nominations[1], voterSeats: seats(6) }];
+  assert.deepEqual(statusesOf(modules), ["surpassed", "leading"]);
+});
+
+test("a hand-set alive count moves the threshold on the cards", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 1 });
+  setNominations(modules, game, [["5", 2]]);
+  assert.deepEqual(readTallies(render(modules)).map((card) => [card.tally, card.status]), [["2 票 / 需 4", "below"]]);
+
+  today(modules, game).aliveCount = 3;
+  assert.equal(modules.dayRecords.getDayExecutionThreshold(game, 1, today(modules, game)), 2);
+  assert.deepEqual(readTallies(render(modules)).map((card) => [card.tally, card.status]), [["2 票 / 需 2", "leading"]]);
+});
+
+test("with the execution changed by hand the cards still follow the votes and say it was changed", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 1 });
+  setNominations(modules, game, [["5", 5], ["3", 4], ["2", 1]]);
+
+  today(modules, game).executionOverride = "none";
+  let cards = readTallies(render(modules));
+  assert.deepEqual(cards.map((card) => card.status), ["leading", "surpassed", "below"]);
+  assert.ok(cards[0].overruled);
+  assert.equal(cards[0].manual, "已手动更改");
+  assert.ok(cards[0].words.includes("已手动更改"));
+  assert.ok(cards.slice(1).every((card) => !card.overruled && !card.manual));
+
+  today(modules, game).executionOverride = "3";
+  cards = readTallies(render(modules));
+  assert.deepEqual(cards.map((card) => card.status), ["leading", "surpassed", "below"]);
+  assert.equal(cards[0].manual, "已手动更改");
+  assert.equal(cards[1].manual, "手动处决");
+  assert.ok(!cards[1].overruled);
+
+  // Executing by hand the player the votes would have executed anyway: nothing is struck out.
+  today(modules, game).executionOverride = "5";
+  cards = readTallies(render(modules));
+  assert.ok(!cards[0].overruled);
+  assert.equal(cards[0].manual, "手动处决");
+
+  // A tie overruled by hand is struck out too.
+  setNominations(modules, game, [["5", 4], ["3", 4]]).executionOverride = "none";
+  cards = readTallies(render(modules));
+  assert.deepEqual(cards.map((card) => [card.status, card.overruled, card.manual]), [
+    ["tied", true, "已手动更改"],
+    ["tied", true, "已手动更改"],
+  ]);
+});
+
+test("a nomination without a nominee shows no vote status", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 1 });
+  const record = setNominations(modules, game, [["", 6], ["3", 4]]);
+  const [pending, filled] = readTallies(render(modules));
+  assert.ok(pending.body.includes("待选被提名人"));
+  assert.equal(pending.status, "");
+  assert.ok(!pending.body.includes("需 4"));
+  assert.equal(filled.status, "leading");
+  assert.ok(!modules.dayRecords.getNominationVoteStatuses(game, record).has("n1"));
+});
+
+test("nomination statuses agree with the automatic execution for many random days", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 1 });
+  const { getNominationVoteStatuses, resolveAutomaticDayExecution } = modules.dayRecords;
+  let seed = 7;
+  const random = (max) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return Math.floor(seed / 65536) % max;
+  };
+
+  for (let round = 0; round < 300; round += 1) {
+    const record = setNominations(
+      modules,
+      game,
+      Array.from({ length: 1 + random(4) }, () => [String(1 + random(4)), 1 + random(7)]),
+    );
+    record.aliveCount = random(2) ? 3 + random(5) : null;
+    const auto = resolveAutomaticDayExecution(game, record);
+    const statuses = getNominationVoteStatuses(game, record);
+    const withStatus = (name) => record.nominations.filter((nomination) => statuses.get(nomination.id).status === name);
+    const leading = withStatus("leading");
+
+    assert.equal(new Set(leading.map((nomination) => nomination.nomineeSeat)).size, auto.seat ? 1 : 0);
+    if (auto.seat) {
+      assert.equal(leading[0].nomineeSeat, auto.seat);
+      assert.ok(leading.some((nomination) => nomination.id === auto.nominationId));
+    }
+    assert.equal(withStatus("tied").length > 0, auto.tied);
+    record.nominations.forEach((nomination) => {
+      const status = statuses.get(nomination.id);
+      assert.equal(status.threshold, auto.threshold);
+      assert.equal(status.status === "below", nomination.voterSeats.length < auto.threshold);
+    });
+  }
 });
