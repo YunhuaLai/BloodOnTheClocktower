@@ -72,8 +72,9 @@ abilityData:
     review:
       reviewer: claude-opus-5-5
       reviewerKind: ai
-      reviewedAt: '2026-11-23'
+      reviewedAt: '2026-12-02'
       scope: 常用角色第二批审核（被 ≥30 个剧本收录）
+      note: 2026-12-02 推理画像复核：去掉 poison_drunk（只把落难少女变成不在场的镇民，不让人中毒、醉酒或得到错误信息）
   abilityMeta:
     pageType: pick_and_record
     phaseTiming: night
@@ -113,8 +114,3 @@ abilityData:
           min: null
           max: null
           placeholder: null
-  deduction:
-    status: world_effect
-    source: inferred
-    effectType: poison_drunk
-    note: ''

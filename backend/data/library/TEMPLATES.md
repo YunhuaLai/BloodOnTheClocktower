@@ -53,7 +53,7 @@
   | `demon_succession` | 恶魔死后由爪牙继任 | `trigger: self_kill_at_night`（夜里自杀）或 `demon_death`（恶魔任何方式死亡）；`successor: any_minion` 或 `self`；可选 `minAlive` | 小恶魔、红唇女郎 |
   | `global_info_rule` | 恶魔的全局信息规则 | `rule: townsfolk_info_false` | 涡流 |
 
-  只标了 `effectType: poison_drunk`、没有写 `worldEffects` 的角色在场时，推理只能用代价更高的通用"可能失能"假设。`sync-deduction-profiles.js` 重新推断推理画像时会保留手写的 `worldEffects`。
+  只标了 `effectType: poison_drunk`、没有写 `worldEffects` 的角色在场时，推理只能用代价更高的通用"可能失能"假设。`effectType` 不限于 `status: world_effect`：既能被记录信息、又会让人中毒的角色可以是 `status: candidate`（或 `manual`、`supported`）加 `effectType: poison_drunk`。`sync-deduction-profiles.js` 重新推断推理画像时会保留手写的 `worldEffects`。
 
 注意：
 

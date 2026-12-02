@@ -58,8 +58,9 @@ abilityData:
     review:
       reviewer: claude-opus-5-5
       reviewerKind: ai
-      reviewedAt: '2026-11-23'
+      reviewedAt: '2026-12-02'
       scope: s001/s002/s003 基础剧本审核
+      note: 2026-12-02 推理画像复核：加 effectType poison_drunk（所选善良角色在场时，该玩家醉酒）
     timing:
       phase: each_night
       event: null
@@ -103,3 +104,4 @@ abilityData:
     status: record_only
     source: manual
     label: 记录获得的能力
+    effectType: poison_drunk

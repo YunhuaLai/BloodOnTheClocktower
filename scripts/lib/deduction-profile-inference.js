@@ -508,10 +508,16 @@ const POISON_WORDS = /中毒|醉酒|失去能力/;
 const FALSE_INFO_WORDS =
   /(?:错误|虚假|[“"]有问题[”"]|有问题)的?(?:信息|情报|通知|效果)|(?:信息|情报)(?:都|会|必定|必然|始终|是)+(?:错误|虚假)|产生错误|正误对调/;
 
-// The holder thinks it is a good character but is not, so the information it reports is made up (酒鬼-like).
-// Not when it does have that character's ability (双生子, 关羽: 且拥有该角色的能力) and not for an evil holder,
-// whose information is a lie anyway.
-const BELIEVES_GOOD_ROLE = /以为你是(?:一[个名])?(?:在场的?|不在场的?|其他)?(?:善良)?(?:镇民|善良)/;
+// A player thinks it is a character it is not, so the information it reports from that character is made up:
+// the holder (酒鬼, 弃徒: 你会以为自己是一个在场的镇民角色; 假海龟: 你以为你是柴郡猫) or another player (星之彩:
+// 他丧失理智，然后以为自己是该角色; 讨债人: 两名…玩家以为自己是盲目). Not when it does have that character's
+// ability (双生子, 关羽: 且拥有该角色的能力), not a believed demon, minion or evil character (疯子, 恶魔会以为你是
+// 爪牙): no information comes from it, and not an evil holder believing it, whose information is a lie anyway.
+// Each alternative counts on its own (蘑菇: 一个镇民或一个邪恶的恶魔), and a following 你拥有…能力 sentence keeps
+// the ability (少年勇者: 你以为你是勇者，但其实你不是。你拥有勇者相同的能力).
+const BELIEVED_ROLE = /以为(你|自己)是([^，,。；;：:]{1,14})/g;
+// A believed alignment (他们会仍然以为自己是初始的阵营) is not a believed character.
+const BELIEVED_NOT_GOOD_ROLE = /恶魔|爪牙|邪恶|阵营$/;
 const KEEPS_BELIEVED_ABILITY = /拥有(?:该|这个|那个|此|他的|其)?[^。；;，,]{0,6}能力|获得你以为的角色能力/;
 
 // A player thinks it still has its ability but does not (死灵法师: 以为自己拥有能力，但其实没有).
@@ -536,6 +542,11 @@ const ALL_BUT_ONE_POISONED = /只有一(?:人|名[^，,。；;]{0,6})不(?:会)?
 //   demon, minion or evil player losing its ability;
 // - the holder's own information being wrong by its own rule (如果…，你会得知错误信息, 说书人会给你一条错误信息):
 //   that is the role's own unreliable information, not a malfunction of other players;
+// - the holder asking the storyteller for its own information (你要拜访说书人得知一条错误信息) or an implicit
+//   "you" (如果你两侧的邻座玩家阵营不同，则会获得错误信息): also the role's own information;
+// - a state that is only described or asked about (处于异常状态（中毒、醉酒）, 处于过醉酒或中毒的状态), and the
+//   holder's own hallucinations (你时常会出现幻觉（黑猫来访/错误信息/恐惧）);
+// - false information someone said (说出了错误的信息) or that comes true (他得知过的一条错误信息可能会成真);
 // - quoted reminder names (“中毒”的提示标记), what a player sets out to prove (“疯狂”证明某条信息是错误的), and
 //   false information caused by another role's ability (会因为涡流的能力产生错误信息).
 const CLAUSE = "[^，,。；;：:！!？?]";
@@ -557,6 +568,12 @@ const NON_CAUSING_PARTS = [
   new RegExp(`(?:恶魔|爪牙|邪恶玩家)${CLAUSE}*?失去能力`, "g"),
   new RegExp(`你(?:的能力)?(?:会|可能会?|将|必定|只会|也|就)*(?:得知|获得|获取|得到|产生|知晓|收到)${CLAUSE}*?(?:错误|虚假|有问题)${CLAUSE}*`, "g"),
   new RegExp(`(?:给|告诉)你${CLAUSE}*?(?:错误|虚假)${CLAUSE}*`, "g"),
+  new RegExp(`你(?:要|可以)?(?:拜访|私下询问|询问)说书人(?:以|并)?得知${CLAUSE}*`, "g"),
+  /则(?:会)?(?:获得|得知|获取)(?:一条)?(?:错误|虚假)的?信息/g,
+  new RegExp(`处于${CLAUSE}*`, "g"),
+  new RegExp(`幻觉${CLAUSE}*`, "g"),
+  new RegExp(`(?:说出|说了)${CLAUSE}*?(?:错误|虚假)${CLAUSE}*`, "g"),
+  new RegExp(`(?:错误|虚假)的?信息${CLAUSE}*?成真`, "g"),
   new RegExp(`因(?:为)?${CLAUSE}*?的能力(?:而)?产生错误${CLAUSE}*`, "g"),
 ];
 
@@ -568,24 +585,46 @@ function causingText(roleData = {}) {
   return text;
 }
 
-function believesGoodRoleWithoutIt(roleData = {}) {
-  if (["minion", "demon"].includes(roleData?.type)) {
-    return false;
+// Whether the "以为…是" at index in a sentence is about the holder: 以为你是, or 以为自己是 after a 你 subject.
+function believerIsHolder(sentence, match) {
+  if (match[1] === "你") {
+    return true;
   }
 
-  return String(roleData?.ability || "")
-    .split(/[。；;]/)
-    .some((sentence) => BELIEVES_GOOD_ROLE.test(sentence) && !KEEPS_BELIEVED_ABILITY.test(sentence));
+  const before = sentence.slice(0, match.index);
+  return before.lastIndexOf("你") > Math.max(before.lastIndexOf("他"), before.lastIndexOf("她"), before.lastIndexOf("玩家"));
+}
+
+function believesRoleWithoutIt(roleData = {}) {
+  const evilHolder = ["minion", "demon"].includes(roleData?.type);
+  const sentences = String(roleData?.ability || "").split(/[。；;]/);
+  return sentences.some((sentence, index) => {
+    const next = sentences[index + 1] || "";
+    if (KEEPS_BELIEVED_ABILITY.test(sentence) || (/^\s*你(?:也)?拥有/.test(next) && KEEPS_BELIEVED_ABILITY.test(next))) {
+      return false;
+    }
+
+    return [...sentence.matchAll(BELIEVED_ROLE)].some(
+      (match) =>
+        !/^或/.test(match[2]) &&
+        match[2].split(/或者?/).some((believed) => !BELIEVED_NOT_GOOD_ROLE.test(believed)) &&
+        !(evilHolder && believerIsHolder(sentence, match)),
+    );
+  });
 }
 
 /**
  * Whether the ability text itself has the role make some player's information unreliable: it poisons, makes
- * drunk or disables a player, has a player get false information, or is a good player who only thinks it is a
- * good character. Only the ability text counts, not reminders (一次性能力的「失去能力」标记), tags or labels.
+ * drunk or disables a player, has a player get false information, or has a player think it is a character it is
+ * not. Only the ability text counts, not reminders (一次性能力的「失去能力」标记), tags or labels.
  */
 function abilityCausesMalfunction(roleData = {}) {
   const ability = String(roleData?.ability || "");
-  if (ALL_BUT_ONE_POISONED.test(ability) || THINKS_IT_HAS_ABILITY.test(ability) || believesGoodRoleWithoutIt(roleData)) {
+  if (
+    ALL_BUT_ONE_POISONED.test(ability) ||
+    THINKS_IT_HAS_ABILITY.test(ability) ||
+    believesRoleWithoutIt(roleData)
+  ) {
     return true;
   }
 
@@ -628,7 +667,16 @@ function inferDeductionData(abilityData, roleData = {}) {
     return worldEffect(explicitEffect);
   }
 
-  return inferBySchema(abilityData, roleData) || inferByText(abilityData, roleData);
+  // A recordable information role can poison or give false information too (狐狸手套, 档案官). Its schema profile
+  // (candidate / manual / inferred supported) keeps its status, label and templates and also carries
+  // effectType poison_drunk: effects.js reads effectType whatever the status, observations.js only status
+  // supported, so the role both turns on the generic "may malfunction" hypothesis and keeps its template.
+  const schemaProfile = inferBySchema(abilityData, roleData);
+  if (schemaProfile) {
+    return abilityCausesMalfunction(roleData) ? { ...schemaProfile, effectType: "poison_drunk" } : schemaProfile;
+  }
+
+  return inferByText(abilityData, roleData);
 }
 
 /**

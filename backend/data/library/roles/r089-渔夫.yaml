@@ -67,9 +67,9 @@ abilityData:
     review:
       reviewer: claude-opus-5-5
       reviewerKind: ai
-      reviewedAt: '2026-11-23'
+      reviewedAt: '2026-12-02'
       scope: 常用角色第二批审核（被 ≥30 个剧本收录）
-      note: 现有结构合理，未改动
+      note: 现有结构合理，未改动；2026-12-02 推理画像复核：去掉 poison_drunk（只从说书人得到建议）
   abilityMeta:
     pageType: record_result_only
     phaseTiming: day
@@ -96,8 +96,3 @@ abilityData:
           min: null
           max: null
           placeholder: null
-  deduction:
-    status: world_effect
-    source: inferred
-    effectType: poison_drunk
-    note: ''

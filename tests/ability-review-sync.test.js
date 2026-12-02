@@ -300,6 +300,67 @@ test("recordable roles use the same poison test: ability text only, without conc
   assert.equal(syncRoleDeduction(reviewed).abilityData.deduction, undefined);
 });
 
+test("a templated information role that also poisons keeps its candidate profile and turns on malfunction", () => {
+  // makeRole has a target seat and a result role field, so the schema rules make it a role_at_seat candidate.
+  const poisoner = makeRole("needs_review");
+  poisoner.ability = "每个夜晚，你要选择一名玩家：你会得知他的角色，随后他中毒直到下个黄昏。";
+  const deduction = syncRoleDeduction(poisoner).abilityData.deduction;
+  assert.equal(deduction.status, "candidate");
+  assert.equal(deduction.label, "可模板化：目标身份信息");
+  assert.equal(deduction.templates[0].type, "role_at_seat");
+  assert.equal(deduction.effectType, "poison_drunk");
+
+  // The plain information role stays as it was, without effectType.
+  assert.equal(syncRoleDeduction(makeRole("needs_review")).abilityData.deduction.effectType, undefined);
+
+  // Another player made to think it is some other character (星之彩) reports made-up information.
+  const madness = makeRole("needs_review");
+  madness.type = "minion";
+  madness.ability = "每个夜晚，你要选择除你以外的一名玩家和一个角色：他丧失理智，然后以为自己是该角色。";
+  assert.equal(syncRoleDeduction(madness).abilityData.deduction.effectType, "poison_drunk");
+
+  // The role's own information asked of the storyteller, a state it asks about, false information somebody said
+  // or that comes true are not sources; information a killed player learnt turning false is.
+  [
+    "每个白天，你要拜访说书人得知一条错误信息。每局游戏限一次，你得知正确信息。",
+    "在你的首个夜晚，你要选择一个角色类型，然后得知一个相关的信息。如果你两侧的邻座玩家阵营不同，则会获得错误信息。",
+    "每个白天，私信说书人选择三名其他玩家，你得知他们之中是否有人处于异常状态（中毒、醉酒、诅咒）。",
+    "每个夜晚，你可以得知有几名玩家今晚处于或处于过醉酒或中毒的状态。",
+    "每个夜晚*，你会得知一名玩家，他在今天白天说出了错误的信息或自身角色。",
+    "在你死于处决的当晚你会得知一名玩家：他得知过的一条错误信息可能会成真。",
+  ].forEach((ability) => assert.equal(effectOfPassive(ability), null, ability));
+  assert.equal(
+    effectOfPassive("每个夜晚*，你要选择一名玩家：他死亡且他得知过的正确信息可能转变为错误信息。", "demon"),
+    "poison_drunk",
+  );
+});
+
+test("a player who thinks it is a character it is not is a malfunction source", () => {
+  // The holder (酒鬼-like), in any wording, or other players.
+  [
+    ["你不知道你是弃徒，你会以为自己是一个在场的镇民角色,但其实你不是。", "outsider"],
+    ["你以为你是一名具有假面的镇民角色，但其实你不是。", "outsider"],
+    ["你以为你是一个其他角色，但其实你不是。如果在白天外来者都参与过提名，邪恶玩家会得知此信息。", "outsider"],
+    ["你以为你是柴郡猫，但你可能获取错误信息。", "outsider"],
+    ["你以为你是一个镇民或一个邪恶的恶魔，但其实你不是。", "outsider"],
+    ["你以为你是一个不在场的善良阵营身份，但其实你不是。", "outsider"],
+    ["两名互为对立阵营的玩家以为自己是盲目，但其实他们不是。", "townsfolk"],
+  ].forEach(([ability, type]) => assert.equal(effectOfPassive(ability, type), "poison_drunk", ability));
+
+  // Not a believed demon/minion or alignment, not when it keeps the ability (also in the next sentence), and not
+  // an evil holder.
+  [
+    ["你以为你是一个恶魔，但其实你不是。恶魔知道你是疯子。", "outsider"],
+    ["你以为你是勇者，但其实你不是。你拥有勇者相同的能力，但被你杀死的爪牙保留他的能力。", "outsider"],
+    ["非王的玩家都会转变为邪恶阵营，但他们会仍然以为自己是初始的阵营。", "demon"],
+    ["你以为你是巡山人，但其实你不是，你不会得知恶魔信息。", "demon"],
+    ["你拥有所有你以为你是或你需要“疯狂”证明的角色的能力。", "fabled"],
+  ].forEach(([ability, type]) => assert.equal(effectOfPassive(ability, type), null, ability));
+
+  // The holder's own hallucinations are its own information.
+  assert.equal(effectOfPassive("你无法复活。【当你抱起黑猫，你时常会出现幻觉（黑猫来访/错误信息/恐惧）】", "outsider"), null);
+});
+
 test("semantics sync neither adds a deduction to nor re-patterns a reviewed role", () => {
   const reviewed = makeRole("reviewed");
   const reviewedResult = syncRoleAbilitySemantics(reviewed, termsConfig);

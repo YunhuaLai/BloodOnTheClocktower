@@ -114,3 +114,4 @@ abilityData:
     status: manual
     source: inferred
     label: 信息型角色，但需要人工语义归类
+    effectType: poison_drunk
