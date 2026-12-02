@@ -1,5 +1,5 @@
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getClaimRoleOptions, getCustomRoleOptionsFromIds, getFabledRoleOptions, getRoomFabledRoleOptions, getRoomRoleOptions, getRoomTokenRoleOptions, getGameScript, getSetupFabledRoleOptions, isBaseRole, isCustomRoleGame, isFreeRoleGame, isFabledRole, renderAllRoleNameDatalist, renderFabledRoleNameDatalist, renderRoleNameDatalist, renderScriptNameDatalist, renderTravellerRoleNameDatalist } from "../notes-claims.js";
-import { createDefaultSetupDraft, ensureNotesState, getActiveGame, getDraftOrPlayer, resolveScriptQuery } from "../notes-state.js";
+import { createDefaultSetupDraft, ensureNotesState, getActiveGame, getDefaultTravellerJoinedDay, getDraftOrPlayer, resolveScriptQuery } from "../notes-state.js";
 import { getJinxesForRoleIds, getJinxRoleLabel, isJinxObservedForRoleIds } from "../catalog-helpers.js";
 import { app, CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, noteModeOptions, noteTabOptions, roleTypeOrder, scriptModeOptions, state, typeLabels } from "../state.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
@@ -345,7 +345,10 @@ function renderRoomRoleTools(game) {
                 ${travellerPlayers
                   .map((player) =>
                     renderRoomRoleChip(
-                      { name: `${player.seat}号 ${player.claim || player.trueRole || "旅行者"}`, type: "traveller" },
+                      {
+                        name: `${player.seat}号 ${player.claim || player.trueRole || "旅行者"}${player.joinedDay > 1 ? `（第 ${player.joinedDay} 天加入）` : ""}`,
+                        type: "traveller",
+                      },
                       `<button type="button" data-notes-action="remove-traveller" data-player-id="${escapeHtml(player.id)}" aria-label="${escapeHtml(`移除${player.seat}号旅行者`)}">×</button>`,
                     ),
                   )
@@ -366,6 +369,14 @@ function renderRoomRoleTools(game) {
               placeholder="${travellerOptions.length ? "输入旅行者角色" : "无旅行者"}"
               ${travellerOptions.length ? "" : "disabled"}
             />
+          </label>
+          <label class="note-field">
+            <span>加入天数</span>
+            <select id="travellerJoinedDayInput" ${travellerOptions.length ? "" : "disabled"}>
+              ${Array.from({ length: getDefaultTravellerJoinedDay(game) }, (_, index) => index + 1)
+                .map((day) => `<option value="${day}"${day === getDefaultTravellerJoinedDay(game) ? " selected" : ""}>第 ${day} 天</option>`)
+                .join("")}
+            </select>
           </label>
           <button type="button" class="note-icon-button" data-notes-action="add-traveller" ${travellerOptions.length ? "" : "disabled"}>添加</button>
         </div>

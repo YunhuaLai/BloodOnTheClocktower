@@ -21,6 +21,10 @@ import {
   isExileNomination,
   resolveDayExecution,
   findDayRecord,
+  countAliveForDay,
+  countPlayersOnDay,
+  getDayExecutionThreshold,
+  normalizeGameRecords,
 } from "../frontend/scripts/deduction/day-records.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -152,4 +156,60 @@ test("the undertaker learns nothing from an exile, and still learns the day's ex
   assert.ok(analysis.worldsChecked > 0);
   assert.ok(analysis.observations.some((item) => item.kind === "role_at_day_execution" && item.dayNumber === 2));
   assert.ok(!analysis.observations.some((item) => item.kind === "role_at_day_execution" && item.dayNumber === 1));
+});
+
+test("a traveller counts from the day they joined: earlier days keep their alive count and thresholds", () => {
+  // 7 residents; travellers 8 and 9 joined on day 3. Day 1: 4 of 7 votes execute 2.
+  const joined = { joinedDay: 3 };
+  const game = makeGame({
+    overrides: { 8: joined, 9: joined },
+    dayRecords: [
+      { dayNumber: 1, nominations: [nomination("a", 1, 2, [1, 3, 4, 5])] },
+      { dayNumber: 3, nominations: [nomination("b", 1, 8, [1, 3, 4, 5])] },
+    ],
+  });
+  assert.equal(countAliveForDay(game, 1), 7);
+  assert.equal(getDayExecutionThreshold(game, 1), 4);
+  assert.equal(getDayExecutionSeat(game, 1), 2);
+  assert.equal(countPlayersOnDay(game, 1), 7);
+  assert.equal(getExileThreshold(game, 1), 4);
+  // Day 3: all 9 are there; the exile of 8 needs 5.
+  assert.equal(countAliveForDay(game, 3), 9);
+  assert.equal(countPlayersOnDay(game, 3), 9);
+  assert.deepEqual(getDayExiles(game, 3), [{ nominationId: "b", seat: "8", votes: 4, threshold: 5, exiled: false }]);
+  // Without a day: everyone, as now.
+  assert.equal(getExileThreshold(game), 5);
+
+  // Saved without joinedDay (older data), or a bad value: there from the start. Residents ignore it.
+  const old = makeGame({ overrides: { 8: { joinedDay: undefined }, 9: { joinedDay: "x" }, 1: { joinedDay: 5 } } });
+  assert.equal(countAliveForDay(old, 1), 9);
+  assert.equal(getExileThreshold(old, 1), 5);
+});
+
+test("analyzeWorlds hands back the players as they were sent, not the normalized copies", () => {
+  const game = makeGame({ dayRecords: [{ dayNumber: 1, nominations: [nomination("a", 1, 2, [1, 3, 4, 5])] }] });
+  game.players.forEach((player) => delete player.death);
+  game.players[1] = { ...game.players[1], status: "executed" };
+  const before = JSON.parse(JSON.stringify(game.players));
+  const analysis = analyzeWorlds(game, catalog);
+  assert.ok(analysis.players.length > 0);
+  analysis.players.forEach((player) => {
+    assert.ok(game.players.includes(player), `seat ${player.seat} is the caller's object`);
+    assert.ok(!("death" in player), `seat ${player.seat} gained no death field`);
+  });
+  assert.deepEqual(game.players, before, "the caller's players are untouched");
+});
+
+test("findDayRecord reads a normalized game's records as they are, and normalizes any other game's", () => {
+  const raw = makeGame({ dayRecords: [{ dayNumber: 2, nominations: [nomination("a", 1, 2, [1, 3])] }] });
+  const normalized = normalizeGameRecords(raw);
+  const first = findDayRecord(normalized, 2);
+  assert.equal(first, normalized.dayRecords[0], "no fresh copy for the normalized game");
+  assert.equal(findDayRecord(normalized, 2), first);
+  assert.deepEqual(findDayRecord(raw, 2), first, "the raw game reads the same");
+  assert.notEqual(findDayRecord(raw, 2), findDayRecord(raw, 2), "a raw game is normalized on each call");
+  // A seat count that changed since (a player added to the copy) is normalized again.
+  normalized.players = [...normalized.players, { id: "p10", seat: 10, status: "alive", isTraveller: true }];
+  assert.notEqual(findDayRecord(normalized, 2), first);
+  assert.equal(findDayRecord({ players: [] }, 1), null);
 });

@@ -1,4 +1,4 @@
-import { clampNumber, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, ensureNotesState, getActiveGame, importNotesBackup, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
+import { clampNumber, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, ensureNotesState, getActiveGame, getDefaultTravellerJoinedDay, importNotesBackup, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getGameScript, getSetupFabledRoleOptions, isFabledRole, isTravellerRole } from "../notes-claims.js";
 import { remapGameSeats } from "./notes-seat-remap.js";
 import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
@@ -658,9 +658,10 @@ export function updateDayExecutionOverride(dayNumber, value) {
   }
 
   const record = getDayRecord(game, dayNumber, true);
-  record.executionOverride = value === "none"
-    ? "none"
-    : normalizeSeatValue(value, getMaxSeatNumber(game));
+  const seat = value === "none" ? "none" : normalizeSeatValue(value, getMaxSeatNumber(game));
+  // Travellers are exiled, never executed: a traveller's seat is not a manual execution.
+  const traveller = seat && seat !== "none" && game.players.some((player) => String(player.seat) === seat && isTravellerPlayer(player));
+  record.executionOverride = traveller ? "" : seat;
   commitDayRecordEdit(game, record);
 }
 
@@ -706,7 +707,9 @@ function syncTravellerRoleIds(game) {
   game.travellerRoleIds = [...roleIds];
 }
 
-export function addTravellerToGame(value) {
+// joinedDay: the first day the traveller is in play (their seat counts towards that day's alive count
+// and exile threshold, not the days before); the current day when not given.
+export function addTravellerToGame(value, joinedDay = null) {
   const game = getActiveGame();
   if (!game) {
     return false;
@@ -725,6 +728,7 @@ export function addTravellerToGame(value) {
     trueRole: role.name,
     trueAlignment: "unknown",
     newRoleFirstNight: true,
+    joinedDay: normalizeJoinedDay(joinedDay) || getDefaultTravellerJoinedDay(game),
   });
   game.players.push(traveller);
   // Seats changed: a deleted nomination waiting for 撤销 no longer matches them.

@@ -1,5 +1,6 @@
 import {
   createDayExecutionRules,
+  countPlayersOnDay,
   getExileThreshold,
   isExileNomination,
   normalizeAliveCount,
@@ -17,7 +18,7 @@ import { isDeadStatus, isKnownDeadVoterOnDay, normalizeDeath, normalizeGhostVote
 // Day records and the execution rules live in ../deduction/day-records.js, shared with the
 // deduction: the same normal form (normalizeDayRecords) and the same rules. The notes page adds what
 // only it needs: fresh ids for new records, time stamps, and normalizing game.dayRecords in place.
-export { getExileThreshold, isExileNomination, normalizeAliveCount, normalizeAutoExecutionApplied, normalizeSeatValue, normalizeVoteSeats, resolveDayExiles };
+export { countPlayersOnDay, getExileThreshold, isExileNomination, normalizeAliveCount, normalizeAutoExecutionApplied, normalizeSeatValue, normalizeVoteSeats, resolveDayExiles };
 
 // The exiles the sync marked (syncAutoExecutionStatuses), like game.autoExecutionApplied:
 // [{ dayNumber, seat, changedStatus }]. changedStatus: the exile is what killed the traveller (they

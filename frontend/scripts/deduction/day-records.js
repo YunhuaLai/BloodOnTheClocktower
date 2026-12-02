@@ -5,7 +5,7 @@
 // timeline.js isAliveDuringDay, so a game gives the same answers whether or not the notes page has
 // normalized it yet (tests/notes-day-records-parity.test.js).
 import { normalizeDeath } from "./deaths.js";
-import { isAliveDuringDay, normalizeDayNumber } from "./timeline.js";
+import { isAliveDuringDay, isPresentOnDay, normalizeDayNumber } from "./timeline.js";
 
 const asArray = (value) => (Array.isArray(value) ? value : []);
 
@@ -84,13 +84,27 @@ function isExileNomination(game, nomination) {
 }
 
 /**
- * Support an exile needs: half of every player in the game, alive or dead, travellers included,
- * rounded up. Neither the day's alive count nor its manual aliveCount plays a part. Players are
- * counted as they are now (a traveller who joins later raises the bar for earlier days too: the
- * records do not say when anyone joined).
+ * How many players were in the game on day `dayNumber`, alive or dead, travellers included: a
+ * traveller counts from the day they joined (timeline.js isPresentOnDay; one saved without a
+ * joinedDay was there from the start). Without a day: every player, as they are now.
  */
-function getExileThreshold(game) {
-  const total = asArray(game?.players).length || Number(game?.playerCount) || 1;
+function countPlayersOnDay(game, dayNumber = null) {
+  const players = asArray(game?.players);
+  if (dayNumber === null || dayNumber === undefined) {
+    return players.length;
+  }
+
+  return players.filter((player) => isPresentOnDay(player, dayNumber)).length;
+}
+
+/**
+ * Support an exile on day `dayNumber` needs: half of every player in the game that day, alive or
+ * dead, travellers included (countPlayersOnDay), rounded up. Neither the day's alive count nor its
+ * manual aliveCount plays a part. A traveller who joins later does not raise the bar for the days
+ * before they joined. Without a day: everyone as they are now.
+ */
+function getExileThreshold(game, dayNumber = null) {
+  const total = countPlayersOnDay(game, dayNumber) || Number(game?.playerCount) || 1;
   return Math.max(1, Math.ceil(total / 2));
 }
 
@@ -105,7 +119,7 @@ function resolveDayExiles(game, record) {
   }
 
   const seatCount = getSeatCount(game);
-  const threshold = getExileThreshold(game);
+  const threshold = getExileThreshold(game, record.dayNumber);
   return asArray(record.nominations)
     .filter((nomination) => isExileNomination(game, nomination))
     .map((nomination) => {
@@ -243,11 +257,17 @@ function normalizeDayRecords(records, playerCount) {
   return [...byDay.values()].sort((left, right) => left.dayNumber - right.dayNumber);
 }
 
+// Day-record lists normalizeGameRecords made, with the seat count they were normalized against. They
+// are already in normal form, so findDayRecord reads them as they are instead of normalizing every
+// list again on each call (the deduction asks for a day's record many times per analysis).
+const normalizedRecordLists = new WeakMap();
+
 /**
  * A copy of `game` whose day records, automatic executions and player deaths are in normal form
  * (normalizeDayRecords, normalizeAutoExecutionApplied, deaths.js normalizeDeath), as the notes page
  * keeps them. The deduction runs on this, so /api/deduction/analyze, which gets games the notes page
- * never normalized, reads them the same way. `game` itself is left as it is.
+ * never normalized, reads them the same way. `game` itself is left as it is. The copy is for reading:
+ * findDayRecord trusts its day records to stay in normal form.
  */
 function normalizeGameRecords(game) {
   if (!game || typeof game !== "object") {
@@ -255,6 +275,8 @@ function normalizeGameRecords(game) {
   }
 
   const seatCount = getSeatCount(game);
+  const dayRecords = normalizeDayRecords(game.dayRecords, seatCount);
+  normalizedRecordLists.set(dayRecords, seatCount);
   return {
     ...game,
     players: Array.isArray(game.players)
@@ -262,16 +284,21 @@ function normalizeGameRecords(game) {
           player && typeof player === "object" ? { ...player, death: normalizeDeath(player.death, player.status) } : player,
         )
       : game.players,
-    dayRecords: normalizeDayRecords(game.dayRecords, seatCount),
+    dayRecords,
     autoExecutionApplied: normalizeAutoExecutionApplied(game.autoExecutionApplied, seatCount),
   };
 }
 
 // A day's record in normal form, or null. Read-only: the notes page's getDayRecord normalizes
-// game.dayRecords in place first and finds an equal record.
+// game.dayRecords in place first and finds an equal record. A game from normalizeGameRecords is read
+// without normalizing its records again; any other game's records are normalized on each call.
 function findDayRecord(game, dayNumber) {
   const day = normalizeDayNumber(dayNumber);
-  return normalizeDayRecords(game?.dayRecords, getSeatCount(game)).find((record) => record.dayNumber === day) || null;
+  const seatCount = getSeatCount(game);
+  const records = Array.isArray(game?.dayRecords) && normalizedRecordLists.get(game.dayRecords) === seatCount
+    ? game.dayRecords
+    : normalizeDayRecords(game?.dayRecords, seatCount);
+  return records.find((record) => record.dayNumber === day) || null;
 }
 
 /**
@@ -296,7 +323,12 @@ function createDayExecutionRules({ getDayRecord }) {
   function countAliveForDay(game, dayNumber) {
     const day = normalizeDayNumber(dayNumber);
     const laterExecutionSeats = getLaterExecutionSeats(game, day);
+    // A traveller who had not joined yet was not there to be alive (timeline.js isPresentOnDay).
     return asArray(game?.players).filter((player) => {
+      if (!isPresentOnDay(player, day)) {
+        return false;
+      }
+
       const alive = isAliveDuringDay(player, day);
       if (alive !== null) {
         return alive;
@@ -507,6 +539,7 @@ const {
 export {
   createDayExecutionRules,
   countAliveForDay,
+  countPlayersOnDay,
   findDayRecord,
   getDayAliveCount,
   getDayExiles,

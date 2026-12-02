@@ -53,6 +53,7 @@ async function loadFrontend(t) {
     gameActions: await load("notes/notes-game-actions.js"),
     dayRecords: await load("notes/notes-day-records.js"),
     death: await load("notes/notes-death.js"),
+    deathRender: await load("notes/notes-death-render.js"),
     timeline: await load("notes/notes-timeline-render.js"),
   };
   t.after(() => {
@@ -476,4 +477,183 @@ test("a game without travellers shows no exile anywhere", async (t) => {
   assert.doesNotMatch(modules.app.innerHTML, /流放/);
   assert.deepEqual(game.autoExileApplied, []);
   assert.equal(seatOf(game, 2).status, "executed");
+});
+
+// The day's 手动更改 select, as rendered: the values it offers.
+function overrideOptions(html, dayNumber) {
+  const match = html.match(new RegExp(`<select data-focus-key="override:${dayNumber}"[^>]*>([\\s\\S]*?)</select>`));
+  assert.ok(match, `override select of day ${dayNumber}`);
+  return [...match[1].matchAll(/<option value="([^"]*)"/g)].map((item) => item[1]);
+}
+
+test("the manual execution select offers no traveller, and a traveller's seat is not taken", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, { travellers: 2 });
+  nominate(modules, game, 1, 1, 2, [1, 3, 4, 5]);
+  modules.shell.renderNotesPage();
+  assert.deepEqual(overrideOptions(modules.app.innerHTML, 1), ["", "none", "1", "2", "3", "4", "5", "6", "7"]);
+
+  modules.gameActions.updateDayExecutionOverride(1, "8");
+  assert.equal(record(game, 1).executionOverride, "");
+  modules.gameActions.updateDayExecutionOverride(1, "3");
+  assert.equal(record(game, 1).executionOverride, "3");
+
+  // Older data that already names a traveller still shows it, selected, rather than losing it.
+  record(game, 1).executionOverride = "9";
+  modules.shell.renderNotesPage();
+  assert.deepEqual(overrideOptions(modules.app.innerHTML, 1), ["", "none", "1", "2", "3", "4", "5", "6", "7", "9"]);
+  assert.match(modules.app.innerHTML, /<option value="9" selected>/);
+});
+
+test("流放 is a death cause for travellers only; a stored exile on anyone else still shows", async (t) => {
+  const modules = await loadFrontend(t);
+  const { death, deathRender } = modules;
+  const values = (player) => death.getDeathCauseOptions(player).map((option) => option.value);
+  const game = openGame(modules);
+  const resident = seatOf(game, 2);
+  const traveller = seatOf(game, 8);
+  assert.ok(!values(resident).includes("exile"));
+  assert.ok(values(traveller).includes("exile"));
+
+  // Choosing it for a resident does nothing; for a traveller it applies.
+  resident.status = "night-dead";
+  resident.death = { phaseType: "night", phaseNumber: 1, cause: "night" };
+  death.applyDeathCause(resident, "exile", game);
+  assert.equal(resident.death.cause, "night");
+  death.applyDeathCause(traveller, "exile", game);
+  assert.equal(traveller.death.cause, "exile");
+
+  const causeOptions = (html) => {
+    const match = html.match(/data-field="deathCause">([\s\S]*?)<\/select>/);
+    assert.ok(match, "death cause select");
+    return match[1];
+  };
+  assert.doesNotMatch(causeOptions(deathRender.renderDeathEditor(resident, game)), /exile/);
+  assert.match(causeOptions(deathRender.renderDeathEditor(traveller, game)), /value="exile"/);
+
+  // Imported data with an exiled resident: the cause is listed and selected, and the editor renders.
+  resident.death = { phaseType: "day", phaseNumber: 1, cause: "exile" };
+  assert.match(causeOptions(deathRender.renderDeathEditor(resident, game)), /<option value="exile" selected>流放（旅行者）<\/option>/);
+});
+
+test("a traveller who joins later leaves the earlier days' executions and exiles alone", async (t) => {
+  const modules = await loadFrontend(t);
+  const { dayRecords, gameActions } = modules;
+  // 7 residents, no traveller yet. Day 1: 4 of 7 votes execute seat 2.
+  const game = openGame(modules, { travellers: 0 });
+  nominate(modules, game, 1, 1, 2, [1, 3, 4, 5]);
+  assert.equal(seatOf(game, 2).status, "executed");
+
+  // Day 3: two travellers join (the default is the current day). Day 1 still had 7 alive.
+  Object.assign(game, { phaseType: "day", phaseNumber: 3 });
+  assert.equal(gameActions.addTravellerToGame("测试窃贼"), true);
+  assert.equal(gameActions.addTravellerToGame("测试窃贼", "3"), true);
+  assert.deepEqual([seatOf(game, 8).joinedDay, seatOf(game, 9).joinedDay], [3, 3]);
+  assert.equal(dayRecords.countAliveForDay(game, 1), 7);
+  assert.equal(dayRecords.getDayExecutionThreshold(game, 1), 4);
+  assert.equal(seatOf(game, 2).status, "executed");
+
+  // From day 3 they count: 6 residents alive + 2 travellers, and an exile needs half of all 9.
+  assert.equal(dayRecords.countAliveForDay(game, 3), 8);
+  assert.equal(dayRecords.getExileThreshold(game, 3), 5);
+  assert.equal(dayRecords.getExileThreshold(game, 1), 4);
+  const exileId = nominate(modules, game, 3, 1, 8, [1, 3, 4, 5]);
+  assert.equal(seatOf(game, 8).status, "alive");
+  vote(modules, 3, exileId, [6]);
+  assert.equal(seatOf(game, 8).death.cause, "exile");
+
+  // Without a day the add picks the current one; a day given by the room's select wins.
+  Object.assign(game, { phaseType: "night", phaseNumber: 4 });
+  assert.equal(gameActions.addTravellerToGame("测试窃贼"), true);
+  assert.equal(seatOf(game, 10).joinedDay, 4);
+  assert.equal(gameActions.addTravellerToGame("测试窃贼", "2"), true);
+  assert.equal(seatOf(game, 11).joinedDay, 2);
+  // Joined on day 2: day 1's execution still had 7 alive, day 2 one more.
+  assert.equal(dayRecords.countAliveForDay(game, 1), 7);
+  assert.equal(seatOf(game, 2).status, "executed");
+});
+
+test("the room's 加入天数 select offers days 1 to now, the current day chosen", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, { travellers: 0, phaseNumber: 3 });
+  modules.shell.renderNotesPage();
+  const html = modules.app.innerHTML;
+  assert.equal(game.phaseNumber, 3);
+  const select = html.match(/<select id="travellerJoinedDayInput"[^>]*>([\s\S]*?)<\/select>/);
+  assert.ok(select, "加入天数 select");
+  assert.deepEqual([...select[1].matchAll(/<option value="(\d+)"/g)].map((item) => item[1]), ["1", "2", "3"]);
+  assert.match(select[1], /<option value="3" selected>第 3 天<\/option>/);
+});
+
+test("a traveller saved without joinedDay was there from the start", async (t) => {
+  const modules = await loadFrontend(t);
+  const players = [
+    ...Array.from({ length: 7 }, (_, index) => ({ id: `p${index + 1}`, seat: index + 1, status: "alive" })),
+    { id: "t1", seat: 8, status: "alive", isTraveller: true, claim: "测试窃贼" },
+  ];
+  modules.notes.importNotesBackup({
+    type: "botc-game-backup",
+    schemaVersion: 3,
+    game: {
+      id: "old-traveller",
+      playerCount: 7,
+      phaseType: "day",
+      phaseNumber: 2,
+      players,
+      dayRecords: [{ dayNumber: 1, nominations: [{ id: "a", nominatorSeat: "1", nomineeSeat: "2", voterSeats: ["1", "3", "4", "5"] }] }],
+    },
+  });
+  const game = modules.notes.getActiveGame();
+  assert.equal(seatOf(game, 8).joinedDay, null);
+  assert.equal(seatOf(game, 1).joinedDay, null);
+  // 8 alive on day 1: 4 votes still reach the threshold of 4.
+  assert.equal(modules.dayRecords.countAliveForDay(game, 1), 8);
+  assert.equal(seatOf(game, 2).status, "executed");
+});
+
+test("loading a save with a gap in its seats keeps every record on its player", async (t) => {
+  const modules = await loadFrontend(t);
+  // 7 residents and a traveller saved at seat 9 (no seat 8): loading seats the traveller at 8.
+  const players = [
+    ...Array.from({ length: 7 }, (_, index) => ({ id: `p${index + 1}`, seat: index + 1, status: "alive" })),
+    { id: "t1", seat: 9, status: "alive", isTraveller: true, claim: "测试窃贼" },
+  ];
+  modules.notes.importNotesBackup({
+    type: "botc-game-backup",
+    schemaVersion: 3,
+    game: {
+      id: "gap",
+      playerCount: 7,
+      phaseType: "day",
+      phaseNumber: 1,
+      players,
+      dayRecords: [
+        {
+          dayNumber: 1,
+          nominations: [
+            { id: "a", nominatorSeat: "9", nomineeSeat: "2", voterSeats: ["1", "3", "9"] },
+            { id: "b", nominatorSeat: "1", nomineeSeat: "9", voterSeats: ["1", "2", "3", "4"] },
+          ],
+        },
+      ],
+    },
+  });
+  const game = modules.notes.getActiveGame();
+  assert.equal(seatOf(game, 8).id, "t1");
+  const [a, b] = record(game, 1).nominations;
+  assert.deepEqual([a.nominatorSeat, a.voterSeats], ["8", ["1", "3", "8"]]);
+  assert.equal(b.nomineeSeat, "8");
+  // The exile of the traveller (now seat 8) still stands: 4 of 8.
+  assert.equal(seatOf(game, 8).death?.cause, "exile");
+
+  // Loaded again, nothing moves: the seats are already 1..8.
+  modules.notes.importNotesBackup(JSON.parse(JSON.stringify(modules.notes.createActiveGameBackup())));
+  const again = modules.notes.getActiveGame();
+  assert.deepEqual(
+    record(again, 1).nominations.map((item) => [item.nominatorSeat, item.nomineeSeat, item.voterSeats]),
+    [
+      ["8", "2", ["1", "3", "8"]],
+      ["1", "8", ["1", "2", "3", "4"]],
+    ],
+  );
 });

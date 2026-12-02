@@ -74,7 +74,7 @@
   }
 
   .notes-room-role-control {
-    grid-template-columns: minmax(0, 1fr) 104px;
+    grid-template-columns: minmax(0, 1fr) 112px 104px;
     align-items: end;
   }
 

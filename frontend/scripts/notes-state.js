@@ -2,7 +2,8 @@ import { getGameScript, isBaseRole, isFabledRole, isTravellerRole, normalizeMatc
 import { normalizeAutoExecutionApplied, normalizeAutoExileApplied, normalizeDayRecords, syncAutoExecutionStatuses } from "./notes/notes-day-records.js";
 import { normalizeDeath, normalizeGhostVoteSource } from "./notes/notes-death.js";
 import { createGameBackupEnvelope, createNotesBackupEnvelope, getImportableGames, NOTES_SCHEMA_VERSION } from "./notes/notes-backup.js";
-import { isTravellerPlayer } from "./notes/notes-core.js";
+import { getMaxSeatNumber, isTravellerPlayer } from "./notes/notes-core.js";
+import { remapGameSeats } from "./notes/notes-seat-remap.js";
 import { cloneRoleInfoRecords, createEmptyPhasedRoleInfo, isPhasedRoleInfo } from "./notes/notes-role-info-records.js";
 import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, LEGACY_CUSTOM_ROLE_SOURCE_NAME, noteAlignmentOptions, noteConditionOptions, noteModeOptions, notePlayerViewOptions, noteStatusOptions, noteTagOptions, notesStorageKey, notesUiPrefsStorageKey, phaseTypeOptions, scriptModeOptions, state, timelineTypeOptions } from "./state.js";
 import { createId, getOptionLabel } from "./utils.js";
@@ -194,6 +195,20 @@ export function createDefaultStorytellerState() {
   };
 }
 
+// A traveller's joinedDay: the first day they are in play (1-99), or null when not known, which reads
+// as "there from the start" (deduction/timeline.js getJoinedDay). Games saved before the field
+// existed have none.
+export function normalizeJoinedDay(value) {
+  const day = Math.trunc(Number(value));
+  return Number.isFinite(day) && day >= 1 ? Math.min(day, 99) : null;
+}
+
+// The day a traveller added now joins: the current day number (night N comes before day N, so a
+// traveller added on night N joins for day N).
+export function getDefaultTravellerJoinedDay(game) {
+  return normalizeJoinedDay(game?.phaseNumber) || 1;
+}
+
 export function createDefaultPlayer(seat, options = {}) {
   const isTraveller = Boolean(options.isTraveller || options.seatType === "traveller");
   return {
@@ -218,6 +233,7 @@ export function createDefaultPlayer(seat, options = {}) {
     trueAlignment: options.trueAlignment || "unknown",
     storytellerNotes: "",
     newRoleFirstNight: Boolean(options.newRoleFirstNight),
+    joinedDay: isTraveller ? normalizeJoinedDay(options.joinedDay) : null,
   };
 }
 
@@ -536,6 +552,7 @@ function normalizePlayer(player, index, options = {}) {
     trueAlignment,
     storytellerNotes: player?.storytellerNotes || "",
     newRoleFirstNight: Boolean(player?.newRoleFirstNight),
+    joinedDay: isTraveller ? normalizeJoinedDay(player?.joinedDay) : null,
   };
 }
 
@@ -571,6 +588,42 @@ function normalizeStorytellerState(storyteller) {
       ? storyteller.bluffs.slice(0, 3).map((value) => String(value || ""))
       : [],
   };
+}
+
+// The stored game's seat records (day records, auto executions and exiles), moved from the stored
+// seat numbers to the ones normalizeGame gave the same players, and the players' role info likewise
+// (in place: `normalizedPlayers` are already copies). A seat two stored players shared is left alone.
+// The stored game is not changed; with no seat renumbered its records come back as they are.
+function remapLoadedSeats(game, players, normalizedPlayers) {
+  const records = {
+    dayRecords: game?.dayRecords,
+    autoExecutionApplied: game?.autoExecutionApplied,
+    autoExileApplied: game?.autoExileApplied,
+  };
+  const oldSeatCounts = new Map();
+  players.forEach((player) => oldSeatCounts.set(player.seat, (oldSeatCounts.get(player.seat) || 0) + 1));
+  const seatMap = new Map();
+  players.forEach((player) => {
+    const next = normalizedPlayers.find((item) => item.id === player.id);
+    if (next && next.seat !== player.seat && oldSeatCounts.get(player.seat) === 1) {
+      seatMap.set(player.seat, next.seat);
+    }
+  });
+  if (!seatMap.size) {
+    return records;
+  }
+
+  const target = {
+    mode: game?.mode,
+    players: normalizedPlayers,
+    ...JSON.parse(JSON.stringify({
+      dayRecords: Array.isArray(records.dayRecords) ? records.dayRecords : [],
+      autoExecutionApplied: Array.isArray(records.autoExecutionApplied) ? records.autoExecutionApplied : [],
+      autoExileApplied: Array.isArray(records.autoExileApplied) ? records.autoExileApplied : [],
+    })),
+  };
+  remapGameSeats(target, seatMap, { roles: state.roles });
+  return target;
 }
 
 function normalizeGame(game, index) {
@@ -624,6 +677,11 @@ function normalizeGame(game, index) {
     seatType: "traveller",
   }));
   const normalizedPlayers = [...normalizedResidents, ...normalizedTravellers];
+  // Loading numbers the seats 1..N again (residents, then travellers). A save with a gap in its seats
+  // (a traveller at 12 with 11 players) has records that point at the old numbers: they follow their
+  // players here, and are then read against the same seat count as at run time (getMaxSeatNumber).
+  const seatRecords = remapLoadedSeats(game, players, normalizedPlayers);
+  const seatCount = getMaxSeatNumber({ playerCount, players: normalizedPlayers }) || playerCount;
   const travellerRoleIds = [
     ...new Set([
       ...storedTravellerRoleIds,
@@ -677,13 +735,10 @@ function normalizeGame(game, index) {
     suspectedRoles: cloneSuspectedRoles(game?.suspectedRoles),
     // Travellers sit after the residents: their seats count too, or their votes and nominations
     // would be dropped on every load.
-    dayRecords: normalizeDayRecords(game?.dayRecords, normalizedPlayers.length),
-    autoExecutionApplied: normalizeAutoExecutionApplied(
-      game?.autoExecutionApplied,
-      normalizedPlayers.length,
-    ),
+    dayRecords: normalizeDayRecords(seatRecords.dayRecords, seatCount),
+    autoExecutionApplied: normalizeAutoExecutionApplied(seatRecords.autoExecutionApplied, seatCount),
     // The exiles the sync marked a traveller dead for (syncAutoExecutionStatuses); [] when missing.
-    autoExileApplied: normalizeAutoExileApplied(game?.autoExileApplied, normalizedPlayers.length),
+    autoExileApplied: normalizeAutoExileApplied(seatRecords.autoExileApplied, seatCount),
     inference: normalizeInference(game?.inference),
     storyteller: normalizeStorytellerState(game?.storyteller),
   };

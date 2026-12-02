@@ -270,7 +270,13 @@ function evaluateGame(rawGame, catalog, options) {
   const context = buildContext(game, catalog, players, observations);
   const { worlds, setup } = generateWorlds(game, players, context.effects);
   const evaluated = evaluateAll(worlds, context, options).sort(compareResults);
-  return { setup, players, observations, unsupported, worlds, evaluated };
+  // The caller's own player objects, in the same order: the normalized copies (deaths filled in)
+  // are for the analysis only, so the output keeps the shape the caller sent.
+  const rawPlayers = new Map(
+    Array.isArray(game?.players) ? game.players.map((player, index) => [player, rawGame.players[index]]) : [],
+  );
+  const outputPlayers = players.map((player) => rawPlayers.get(player) ?? player);
+  return { setup, players, outputPlayers, observations, unsupported, worlds, evaluated };
 }
 
 /**
@@ -283,13 +289,13 @@ function analyzeAllWorlds(game, catalog, options = {}) {
 }
 
 function analyzeWorlds(game, catalog) {
-  const { setup, players, observations, unsupported, worlds, evaluated } = evaluateGame(game, catalog);
+  const { setup, players, outputPlayers, observations, unsupported, worlds, evaluated } = evaluateGame(game, catalog);
   const results = addRelativeMatchScores(evaluated.slice(0, 20));
   const summary = summarizeWorlds(evaluated, players, observations);
 
   return {
     setup,
-    players,
+    players: outputPlayers,
     observations,
     unsupported,
     worldsChecked: worlds.length,
