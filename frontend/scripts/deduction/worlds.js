@@ -76,7 +76,7 @@ function successionVariants(base, players, effects) {
 
   const phase = deathPhaseOf(demonPlayer);
   const cause = normalizeDeath(demonPlayer.death, demonPlayer.status)?.cause || "";
-  const diedAtNight = phase ? phase.type === "night" : cause !== "execution";
+  const diedAtNight = phase ? phase.type === "night" : !["execution", "exile"].includes(cause);
   const aliveCount = players.filter((player) => player === demonPlayer || aliveDuring(player, phase)).length;
   // Without a recorded death phase the alive count would be today's: do not hold it against minAlive.
   const mechanisms = effects.succession.filter(

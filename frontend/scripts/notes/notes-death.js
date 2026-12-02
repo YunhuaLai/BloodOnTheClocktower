@@ -10,12 +10,14 @@ import {
   normalizeDeath,
   normalizePhaseNumber,
 } from "../deduction/deaths.js";
+import { isExileNomination } from "../deduction/day-records.js";
 import { isAliveDuringDay } from "../deduction/timeline.js";
 
 export { isAliveDuringDay };
 
 export const deathCauseOptions = [
   { value: "execution", label: "处决", short: "处" },
+  { value: "exile", label: "流放（旅行者）", short: "流" },
   { value: "night", label: "夜晚死亡", short: "夜" },
   { value: "day", label: "白天死亡（技能等）", short: "白" },
   { value: "unknown", label: "原因不明", short: "死" },
@@ -40,7 +42,7 @@ export function getDefaultDeathPhase(cause, game) {
     return { phaseType: "night", phaseNumber };
   }
 
-  if (cause === "execution" || cause === "day") {
+  if (cause === "execution" || cause === "exile" || cause === "day") {
     return phaseType === "day"
       ? { phaseType: "day", phaseNumber }
       : { phaseType: "day", phaseNumber: Math.max(phaseNumber - 1, 1) };
@@ -83,10 +85,10 @@ export function applyDeathCause(player, cause, game) {
   const current = normalizeDeath(player.death, status) || { phaseType: "", phaseNumber: null };
   player.status = status;
   player.death = { ...current, cause };
-  // Night deaths belong to a night, executions and day deaths to a day.
+  // Night deaths belong to a night, executions, exiles and day deaths to a day.
   const phaseConflicts =
     (cause === "night" && current.phaseType === "day") ||
-    (["execution", "day"].includes(cause) && current.phaseType === "night");
+    (["execution", "exile", "day"].includes(cause) && current.phaseType === "night");
   if (!current.phaseType || phaseConflicts) {
     Object.assign(player.death, getDefaultDeathPhase(cause, game));
   }
@@ -164,7 +166,7 @@ function isDeadForWholeDay(player, dayNumber) {
   return death.phaseType === "night" ? day >= death.phaseNumber : day > death.phaseNumber;
 }
 
-// Days on which the player voted after their death (their dead vote).
+// Days on which the player voted after their death (their dead vote). Supporting an exile is no vote.
 export function getGhostVoteDays(game, player) {
   const seat = String(player?.seat || "");
   if (!seat || !isDeadStatus(player?.status)) {
@@ -175,7 +177,7 @@ export function getGhostVoteDays(game, player) {
     .filter((record) =>
       isDeadForWholeDay(player, record?.dayNumber) &&
       (record.nominations || []).some((nomination) =>
-        (nomination.voterSeats || []).map(String).includes(seat),
+        (nomination.voterSeats || []).map(String).includes(seat) && !isExileNomination(game, nomination),
       ),
     )
     .map((record) => Number(record.dayNumber));

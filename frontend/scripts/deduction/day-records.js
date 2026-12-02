@@ -1,5 +1,5 @@
 // Day records and the day execution rules: who is on the block, the vote threshold, who voted and
-// nominated. The one implementation for the deduction (browser worker and /api/deduction/analyze)
+// nominated; and the exiles (a nomination of a traveller), which are not executions. The one implementation for the deduction (browser worker and /api/deduction/analyze)
 // and the notes page (frontend/scripts/notes/notes-day-records.js re-exports it). Pure: nothing here
 // changes its arguments. The rules read the records through normalizeDayRecords and deaths through
 // timeline.js isAliveDuringDay, so a game gives the same answers whether or not the notes page has
@@ -63,6 +63,66 @@ function getMaxSeatNumber(game) {
 
 function getSeatCount(game) {
   return getMaxSeatNumber(game) || game?.playerCount;
+}
+
+// Same test as notes-core.js isTravellerPlayer and observations.js.
+function isTravellerPlayer(player) {
+  return Boolean(player?.isTraveller || player?.seatType === "traveller");
+}
+
+/**
+ * Whether a nomination is an exile: its nominee is, right now, a traveller. Worked out from the
+ * players each time (nothing is stored on the nomination), so a traveller who is removed, or a seat
+ * that stops being a traveller's, turns the nomination back into an ordinary one.
+ * An exile is not an execution: it never takes part in the day's execution (resolveDayExecution),
+ * any player alive or dead may support it without spending a dead vote, and it succeeds on its own
+ * when the support reaches getExileThreshold (resolveDayExiles).
+ */
+function isExileNomination(game, nomination) {
+  const seat = normalizeSeatValue(nomination?.nomineeSeat, getSeatCount(game));
+  return Boolean(seat) && asArray(game?.players).some((player) => String(player?.seat) === seat && isTravellerPlayer(player));
+}
+
+/**
+ * Support an exile needs: half of every player in the game, alive or dead, travellers included,
+ * rounded up. Neither the day's alive count nor its manual aliveCount plays a part. Players are
+ * counted as they are now (a traveller who joins later raises the bar for earlier days too: the
+ * records do not say when anyone joined).
+ */
+function getExileThreshold(game) {
+  const total = asArray(game?.players).length || Number(game?.playerCount) || 1;
+  return Math.max(1, Math.ceil(total / 2));
+}
+
+/**
+ * Each exile on the record (isExileNomination, with a nominee), in nomination order:
+ * { nominationId, seat, votes, threshold, exiled }. Every exile stands alone: exiled when its
+ * support reaches the threshold, with no "most votes" between them.
+ */
+function resolveDayExiles(game, record) {
+  if (!game || !record) {
+    return [];
+  }
+
+  const seatCount = getSeatCount(game);
+  const threshold = getExileThreshold(game);
+  return asArray(record.nominations)
+    .filter((nomination) => isExileNomination(game, nomination))
+    .map((nomination) => {
+      const votes = normalizeVoteSeats(nomination?.voterSeats, seatCount).length;
+      return {
+        nominationId: nomination.id,
+        seat: normalizeSeatValue(nomination.nomineeSeat, seatCount),
+        votes,
+        threshold,
+        exiled: votes >= threshold,
+      };
+    });
+}
+
+// The record's nominations that can lead to an execution: everything but the exiles.
+function getExecutionNominations(game, record) {
+  return asArray(record?.nominations).filter((nomination) => !isExileNomination(game, nomination));
 }
 
 // Ids for entries saved without one: derived from where they sit, so normalizing twice (or on both
@@ -278,7 +338,8 @@ function createDayExecutionRules({ getDayRecord }) {
       tied: false,
     };
 
-    asArray(record.nominations).forEach((nomination) => {
+    // Exiles are not executions: however many support one, it is never on the block.
+    getExecutionNominations(game, record).forEach((nomination) => {
       const nomineeSeat = normalizeSeatValue(nomination?.nomineeSeat, seatCount);
       const votes = normalizeVoteSeats(nomination?.voterSeats, seatCount).length;
       if (!nomineeSeat || votes < threshold) {
@@ -350,6 +411,8 @@ function createDayExecutionRules({ getDayRecord }) {
     return isAliveDuringDay(player, dayNumber) === false ? 0 : seat;
   }
 
+  // Who voted on the day's nominations (the Flowergirl's "a Demon voted today"). Supporting an exile
+  // is not a vote: exiles are left out.
   function getDayVotingSeats(game, dayNumber) {
     const record = getDayRecord(game, dayNumber);
     if (!record) {
@@ -357,11 +420,13 @@ function createDayExecutionRules({ getDayRecord }) {
     }
 
     return normalizeVoteSeats(
-      asArray(record.nominations).flatMap((nomination) => asArray(nomination?.voterSeats)),
+      getExecutionNominations(game, record).flatMap((nomination) => asArray(nomination?.voterSeats)),
       getSeatCount(game),
     ).map(Number);
   }
 
+  // Who nominated (the Town Crier's "a Minion nominated today"). Calling for an exile is not a
+  // nomination: exiles are left out.
   function getDayNominatorSeats(game, dayNumber) {
     const record = getDayRecord(game, dayNumber);
     if (!record) {
@@ -370,7 +435,7 @@ function createDayExecutionRules({ getDayRecord }) {
 
     return [
       ...new Set(
-        asArray(record.nominations)
+        getExecutionNominations(game, record)
           .map((nomination) => normalizeSeatValue(nomination?.nominatorSeat, getSeatCount(game)))
           .filter(Boolean)
           .map(Number),
@@ -378,6 +443,9 @@ function createDayExecutionRules({ getDayRecord }) {
     ];
   }
 
+  // Whether the day's public actions were noted at all, so that an empty getDayVotingSeats /
+  // getDayNominatorSeats means "nobody", not "not written down". An exile counts as noting the day:
+  // a day with only an exile had no votes and no nominations.
   function hasDayActionHistory(game, dayNumber, actionType) {
     const record = getDayRecord(game, dayNumber);
     const nominations = asArray(record?.nominations);
@@ -403,9 +471,14 @@ function createDayExecutionRules({ getDayRecord }) {
     return true;
   }
 
+  function getDayExiles(game, dayNumber) {
+    return resolveDayExiles(game, getDayRecord(game, dayNumber));
+  }
+
   return {
     countAliveForDay,
     getDayAliveCount,
+    getDayExiles,
     getDayExecutionThreshold,
     resolveAutomaticDayExecution,
     resolveDayExecution,
@@ -420,6 +493,7 @@ function createDayExecutionRules({ getDayRecord }) {
 const {
   countAliveForDay,
   getDayAliveCount,
+  getDayExiles,
   getDayExecutionThreshold,
   resolveAutomaticDayExecution,
   resolveDayExecution,
@@ -435,12 +509,16 @@ export {
   countAliveForDay,
   findDayRecord,
   getDayAliveCount,
+  getDayExiles,
   getDayExecutionDeathSeat,
   getDayExecutionSeat,
   getDayExecutionThreshold,
   getDayNominatorSeats,
   getDayVotingSeats,
+  getExileThreshold,
   hasDayActionHistory,
+  isExileNomination,
+  isTravellerPlayer,
   normalizeAliveCount,
   normalizeAutoExecutionApplied,
   normalizeDayRecords,
@@ -450,4 +528,5 @@ export {
   normalizeVoteSeats,
   resolveAutomaticDayExecution,
   resolveDayExecution,
+  resolveDayExiles,
 };

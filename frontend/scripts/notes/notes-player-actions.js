@@ -522,12 +522,13 @@ function getPlayerFieldCycleValues(field) {
 
 // 状态 cycles 存 → 夜 → 处 → 白 → ? → 存. 白 (died during the day to an ability: Psychopath, Golem, Slayer ...)
 // is not a stored status: it is the non-execution dead status with death cause "day", the same record
-// the death editor's 死因 select writes, so saves, backups and the deduction need no new value.
+// the death editor's 死因 select writes, so saves, backups and the deduction need no new value. An
+// exiled traveller (death cause "exile", same dead status) stands on the 白 step.
 const statusCycleSteps = ["alive", "night", "executed", "day", "unclear"];
 
 function getStatusCycleStep(player) {
   if (player.status === "night-dead") {
-    return player.death?.cause === "day" ? "day" : "night";
+    return ["day", "exile"].includes(player.death?.cause) ? "day" : "night";
   }
 
   return statusCycleSteps.includes(player.status) ? player.status : "alive";

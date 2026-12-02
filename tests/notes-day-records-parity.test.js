@@ -123,6 +123,24 @@ const cases = {
     players: players(7),
     dayRecords: [{ dayNumber: 1, nominations: [nomination("a", 6, 7, [1, 2, 6, 7]), nomination("b", 7, 3, [1, 2, 3])] }],
   },
+  "exiles beside an execution, travellers dead and alive": {
+    playerCount: 7,
+    players: players(9, {
+      2: killedOn(1),
+      8: { isTraveller: true, seatType: "traveller", status: "night-dead", death: { phaseType: "day", phaseNumber: 1, cause: "exile" } },
+      9: { seatType: "traveller" },
+    }),
+    dayRecords: [
+      { dayNumber: 1, nominations: [nomination("a", 1, 8, [1, 2, 3, 4, 5, 6, 7, 8, 9]), nomination("b", 3, 4, [1, 3, 5, 6])] },
+      { dayNumber: 2, aliveCount: 3, nominations: [
+        nomination("c", 2, 9, [2, 3, 4, 5]),
+        nomination("d", 9, 9, [1, 2, 3, 5, 6]),
+        nomination("e", 1, 5, [1, 3, 9]),
+        nomination("f", 4, 6, [1, 3, 9]),
+      ] },
+      { dayNumber: 3, nominations: [nomination("g", 8, 9, [1, 3, 4])] },
+    ],
+  },
   "no records at all": { playerCount: 6, players: players(6) },
   "empty game": {},
   "malformed records": {
@@ -162,6 +180,7 @@ function answers(rules, getRecord, game) {
       votingSeats: rules.getDayVotingSeats(game, day),
       nominatorSeats: rules.getDayNominatorSeats(game, day),
       history: ["vote", "nomination", "other"].map((type) => rules.hasDayActionHistory(game, day, type)),
+      exiles: rules.getDayExiles(game, day),
     };
   });
 }
@@ -171,6 +190,9 @@ test("the notes page uses the shared day rules, not a copy", async (t) => {
   assert.equal(notes.normalizeSeatValue, shared.normalizeSeatValue);
   assert.equal(notes.normalizeAliveCount, shared.normalizeAliveCount);
   assert.equal(notes.normalizeAutoExecutionApplied, shared.normalizeAutoExecutionApplied);
+  assert.equal(notes.isExileNomination, shared.isExileNomination);
+  assert.equal(notes.resolveDayExiles, shared.resolveDayExiles);
+  assert.equal(notes.getExileThreshold, shared.getExileThreshold);
   const source = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/notes/notes-day-records.js"), "utf8");
   assert.match(source, /from "\.\.\/deduction\/day-records\.js"/);
   assert.doesNotMatch(
@@ -352,6 +374,8 @@ function generateGame(seed) {
       seat: pick([index + 1, index + 1, String(index + 1)]),
       status: pick(["alive", "alive", "night-dead", "executed", "unclear", undefined]),
       death: death(),
+      // Some travellers: their nominations are exiles.
+      ...(next() < 0.2 ? { isTraveller: true, seatType: "traveller" } : {}),
     })),
     dayRecords: pick([list(recordValue, 5), list(recordValue, 5), list(recordValue, 5), "x", null, undefined, {}]),
     autoExecutionApplied: pick([
@@ -381,6 +405,7 @@ function answersOn(rules, getRecord, game) {
       votingSeats: rules.getDayVotingSeats(game, day),
       nominatorSeats: rules.getDayNominatorSeats(game, day),
       history: ["vote", "nomination", "other"].map((type) => rules.hasDayActionHistory(game, day, type)),
+      exiles: rules.getDayExiles(game, day),
     };
   });
 }

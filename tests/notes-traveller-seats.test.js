@@ -152,13 +152,14 @@ test("removing a traveller moves every seat reference of the travellers after th
   assert.equal(game.timeline[0].text, "旅行者离场：9号 测试窃贼");
 });
 
-test("an auto execution stays with the player who moved, and can still be undone", async (t) => {
+test("an auto exile stays with the traveller who moved, and can still be undone", async (t) => {
   const modules = await loadFrontend(t);
   const game = openGame(modules);
   game.phaseType = "day";
   game.phaseNumber = 1;
   game.dayRecords = [{ id: "d1", dayNumber: 1, nominations: [{ id: "n1", nominatorSeat: "1", nomineeSeat: "10", voterSeats: ["1", "2", "3", "4", "5"] }], abilityRecords: [] }];
-  // Any edit of the day runs the execution sync: 5 of 10 votes executes C.
+  // Any edit of the day runs the execution sync: C is a traveller, so this is an exile, and 5 of 10
+  // players supporting it exiles C.
   modules.actions.handleNotesFieldChange(
     (() => {
       const select = {
@@ -172,15 +173,17 @@ test("an auto execution stays with the player who moved, and can still be undone
     true,
   );
   const c = byName(game, "C");
-  assert.equal(c.status, "executed");
+  assert.equal(c.status, "night-dead");
+  assert.equal(c.death.cause, "exile");
 
-  // A has no records, but one fewer alive moves day 1's threshold: the confirmation does not say
-  // so here because C stays executed either way.
+  // A has no records, but one fewer player moves the exile threshold: the confirmation does not say
+  // so here because C stays exiled either way (half of 9 is still 5).
   modules.gameActions.removeTravellerFromGame(byName(game, "A").id);
   assert.equal(modules.confirms[0], "移除 8号旅行者？");
   assert.equal(c.seat, 9);
-  assert.equal(c.status, "executed");
-  assert.deepEqual(game.autoExecutionApplied, [{ dayNumber: 1, seat: "9", changedStatus: true }]);
+  assert.equal(c.status, "night-dead");
+  assert.deepEqual(game.autoExecutionApplied, []);
+  assert.deepEqual(game.autoExileApplied, [{ dayNumber: 1, seat: "9", changedStatus: true }]);
   assert.equal(game.players.find((player) => player.seat === 9), c);
 
   // Taking a vote away brings C back, not whoever sits at the old seat.
