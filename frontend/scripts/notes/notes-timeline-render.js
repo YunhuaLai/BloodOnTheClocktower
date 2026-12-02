@@ -1,7 +1,7 @@
-import { countAliveForDay, findDeadVoteConflict, getDayAliveCount, getDayRecord, getDeadVoteConflicts, getExileThreshold, getNominationVoteStatuses, hasDayPublicSummary, isExileNomination, isNominationComplete, normalizeAliveCount, resolveAutomaticDayExecution, resolveDayExecution, resolveDayExiles } from "./notes-day-records.js";
+import { countAliveForDay, findDeadVoteConflict, getDayAliveCount, getDayRecord, getDeadVoteConflicts, getExileThreshold, getNominationVoteStatuses, hasDayPublicSummary, isExileNomination, isNominationComplete, normalizeAliveCount, normalizeVoteSeats, resolveAutomaticDayExecution, resolveDayExecution, resolveDayExiles } from "./notes-day-records.js";
 import { newTimelineTypeOptions, state, timelineTypeOptions } from "../state.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
-import { formatPhaseLabel, getPlayerLabel } from "./notes-core.js";
+import { formatPhaseLabel, getMaxSeatNumber, getPlayerLabel } from "./notes-core.js";
 import { cloneSuspectedRoles } from "../notes-state.js";
 import { renderBeyondWorldlineAnalysis } from "./notes-worldline-analysis.js";
 import { renderNotesSheet } from "./notes-sheet.js";
@@ -23,6 +23,12 @@ function formatTimelineTime(value) {
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
+}
+
+// Short pieces that read wrong split over two lines ("3" / "号", "（未死亡）") are kept on one line on
+// narrow screens. Takes escaped HTML text and returns it with those pieces wrapped.
+export function keepTogether(html) {
+  return String(html).replace(/\d+号|（未死亡）/g, (piece) => `<span class="notes-nowrap">${piece}</span>`);
 }
 
 function renderSeatOptions(game, selectedSeat, emptyLabel = "未选择") {
@@ -145,10 +151,34 @@ function renderDeadVoteConflictTag(nominationConflicts) {
   return `<span class="notes-nomination-conflict"><span class="notes-nomination-conflict-mark" aria-hidden="true">!</span><span class="notes-nomination-conflict-text">死人票冲突</span></span>`;
 }
 
+// The cards opened or folded by hand (state.notes.ui.nominationExpanded), when they belong to this
+// game: ui.nominationExpandedGameId says whose they are (without it they are taken as the open
+// game's). Another game's are ignored: ids of older records are derived from their place in the
+// records and can repeat from game to game.
+export function getNominationExpandedOverrides(game) {
+  const ui = state.notes?.ui || {};
+  if (ui.nominationExpandedGameId && game && ui.nominationExpandedGameId !== game.id) {
+    return {};
+  }
+  return ui.nominationExpanded || {};
+}
+
+// Records a card opened or folded by hand in this game (dropping another game's choices); without
+// a nominationId, forgets them all (the next nomination folds the filled-in ones).
+export function setNominationExpanded(game, nominationId = "", expanded = true) {
+  const ui = state.notes.ui;
+  const overrides = nominationId ? { ...getNominationExpandedOverrides(game) } : {};
+  if (nominationId) {
+    overrides[nominationId] = Boolean(expanded);
+  }
+  ui.nominationExpanded = overrides;
+  ui.nominationExpandedGameId = game?.id || "";
+}
+
 // Open/folded state of a nomination card: what the user chose for it this page session
-// (state.notes.ui.nominationExpanded), else open until someone is nominated.
-export function isNominationExpanded(nomination) {
-  const overrides = state.notes?.ui?.nominationExpanded || {};
+// (getNominationExpandedOverrides), else open until someone is nominated.
+export function isNominationExpanded(nomination, game = null) {
+  const overrides = getNominationExpandedOverrides(game);
   if (Object.prototype.hasOwnProperty.call(overrides, nomination.id)) {
     return Boolean(overrides[nomination.id]);
   }
@@ -164,6 +194,8 @@ function formatNominationHeadline(nomination, exile = false) {
 const NOMINATION_STATUS_LABELS = {
   below: "未过半",
   leading: "上处决台",
+  // The same player again at the same top count: on the block through the earlier nomination.
+  "same-nominee": "同一人",
   tied: "平票",
   surpassed: "已被超过",
   // An exile's result (getNominationVoteStatuses: exile: true).
@@ -172,15 +204,15 @@ const NOMINATION_STATUS_LABELS = {
 };
 
 // "5 票 / 需 5" and a worded badge (never colour alone). With the day's execution set by hand the
-// badge still follows the votes, and a note says the result was changed: struck-through on the
-// nomination the votes would have executed, "手动处决" on the player executed by hand. An exile shows
+// badge still follows the votes, and a note says when the result was changed (overruled: struck
+// through, on the nomination the votes decided), "手动处决" on the player executed by hand. An exile shows
 // its own threshold (half of all players) and 流放成功 / 未通过, never an execution badge.
 function renderNominationVoteStatus(voteStatus, conflictTag = "") {
   if (!voteStatus) {
     return `<span class="notes-nomination-tally">${conflictTag}</span>`;
   }
-  const { votes, threshold, status, manual, executed } = voteStatus;
-  const overruled = manual && !executed && (status === "leading" || status === "tied");
+  const { votes, threshold, status, executed } = voteStatus;
+  const overruled = Boolean(voteStatus.overruled);
   const note = executed ? "手动处决" : overruled ? "已手动更改" : "";
   // The words wrap inside their own box; the fold arrow (::after on the tally) stays beside them.
   return `
@@ -210,7 +242,7 @@ function renderNominationToggle(record, nomination, index, expanded, bodyId, vot
     >
       <span class="notes-nomination-who">
         <span class="notes-nomination-index">提名 ${index + 1}</span>
-        <strong>${escapeHtml(formatNominationHeadline(nomination, exile))}</strong>
+        <strong>${keepTogether(escapeHtml(formatNominationHeadline(nomination, exile)))}</strong>
       </span>
       ${renderNominationVoteStatus(voteStatus, conflictTag)}
     </button>
@@ -223,9 +255,9 @@ function renderNominationRow(game, record, nomination, index, voteStatuses, conf
   const exile = isExileNomination(game, nomination);
   const nominationConflicts = exile ? [] : getNominationDeadVoteConflicts(conflicts, nomination);
   const conflictTag = renderDeadVoteConflictTag(nominationConflicts);
-  const voteCount = (nomination.voterSeats || []).length;
+  const voteCount = normalizeVoteSeats(nomination.voterSeats, getMaxSeatNumber(game) || game.playerCount).length;
   const complete = isNominationComplete(nomination);
-  const expanded = !complete || isNominationExpanded(nomination);
+  const expanded = !complete || isNominationExpanded(nomination, game);
   const bodyId = `nomination-body-${escapeHtml(nomination.id)}`;
 
   if (!expanded) {
@@ -300,14 +332,16 @@ function formatVoterSeats(voterSeats) {
 
 // Only nominations with a nominee get a line; one without a nominator says so instead of "未填提名".
 // An exile says so and how it ended: "3号发起流放12号；…（8票），流放成功".
-function formatNominationSummary(nomination, exile = null) {
-  const voteCount = (nomination.voterSeats || []).length;
+// The votes are counted as the execution counts them (normalizeVoteSeats: seats in the game, once each).
+function formatNominationSummary(game, nomination, exile = null) {
+  const voterSeats = normalizeVoteSeats(nomination.voterSeats, getMaxSeatNumber(game) || game.playerCount);
+  const voteCount = voterSeats.length;
   if (exile) {
     const caller = nomination.nominatorSeat ? `${nomination.nominatorSeat}号` : "（发起人待补）";
-    return `${caller}发起流放${nomination.nomineeSeat}号；${formatVoterSeats(nomination.voterSeats)}（${voteCount}票），${exile.exiled ? "流放成功" : "未通过"}`;
+    return `${caller}发起流放${nomination.nomineeSeat}号；${formatVoterSeats(voterSeats)}（${voteCount}票），${exile.exiled ? "流放成功" : "未通过"}`;
   }
   const nominator = nomination.nominatorSeat ? `${nomination.nominatorSeat}号` : "（提名人待补）";
-  return `${nominator}提名${nomination.nomineeSeat}号；${formatVoterSeats(nomination.voterSeats)}（${voteCount}票）`;
+  return `${nominator}提名${nomination.nomineeSeat}号；${formatVoterSeats(voterSeats)}（${voteCount}票）`;
 }
 
 // The day's 投票与处决 line: each nomination with a nominee, how many are still being filled in,
@@ -319,7 +353,7 @@ export function formatDayPublicSummary(game, record) {
   const result = resolveDayExecution(game, record);
   const exiles = new Map(resolveDayExiles(game, record).map((exile) => [exile.nominationId, exile]));
   return [
-    ...complete.map((nomination) => formatNominationSummary(nomination, exiles.get(nomination.id))),
+    ...complete.map((nomination) => formatNominationSummary(game, nomination, exiles.get(nomination.id))),
     ...(pending ? [`另有 ${pending} 次提名待补全`] : []),
     `处决结果：${formatExecutionResult(result)}${record.executedSurvived && result.seat ? "（未死亡）" : ""}`,
   ].join("；");
@@ -332,7 +366,7 @@ function getSummaryNominationTag(voteStatus) {
   if (!voteStatus) {
     return null;
   }
-  const { status, manual, executed } = voteStatus;
+  const { status, overruled, executed } = voteStatus;
   if (voteStatus.exile) {
     return status === "exiled" ? { kind: "exiled", label: "流放成功" } : { kind: "exile-failed", label: "流放未通过" };
   }
@@ -340,10 +374,13 @@ function getSummaryNominationTag(voteStatus) {
     return { kind: "executed", label: "手动处决" };
   }
   if (status === "leading") {
-    return manual ? { kind: "overruled", label: "上处决台，已手动更改" } : { kind: "executed", label: "导致处决" };
+    return overruled ? { kind: "overruled", label: "上处决台，已手动更改" } : { kind: "executed", label: "导致处决" };
+  }
+  if (status === "same-nominee") {
+    return { kind: "same-nominee", label: "同一人" };
   }
   if (status === "tied") {
-    return manual ? { kind: "overruled", label: "平票，已手动更改" } : { kind: "tied", label: "平票" };
+    return overruled ? { kind: "overruled", label: "平票，已手动更改" } : { kind: "tied", label: "平票" };
   }
   if (status === "surpassed") {
     return { kind: "surpassed", label: "被超过" };
@@ -355,17 +392,18 @@ function getSummaryNominationTag(voteStatus) {
  * The day's 投票与处决 summary as data for the timeline list: one item per nomination with a
  * nominee (in nomination order), how many are still being filled in, and the execution. Only built
  * for a day with hasDayPublicSummary. formatDayPublicSummary is the same summary as one line of text.
+ * Votes are counted as the execution counts them (normalizeVoteSeats). `conflicts` is the game's
+ * getDeadVoteConflicts, worked out once by a caller summing up several days.
  */
-export function getDayPublicSummary(game, record) {
+export function getDayPublicSummary(game, record, conflicts = getDeadVoteConflicts(game)) {
   const nominations = record.nominations || [];
   const complete = nominations.filter(isNominationComplete);
   const voteStatuses = getNominationVoteStatuses(game, record);
   const result = resolveDayExecution(game, record);
+  const seatCount = getMaxSeatNumber(game) || game.playerCount;
   return {
     nominations: complete.map((nomination) => {
-      const voterSeats = (Array.isArray(nomination.voterSeats) ? nomination.voterSeats : [])
-        .map(String)
-        .sort((left, right) => Number(left) - Number(right));
+      const voterSeats = normalizeVoteSeats(nomination.voterSeats, seatCount);
       const voteStatus = voteStatuses.get(nomination.id);
       return {
         id: nomination.id,
@@ -378,7 +416,7 @@ export function getDayPublicSummary(game, record) {
     }),
     pending: nominations.length - complete.length,
     // One line per dead player who has a dead vote on this day and more than one in all.
-    deadVoteConflicts: getDeadVoteConflicts(game)
+    deadVoteConflicts: (conflicts || [])
       .filter((conflict) => conflict.votes.some((vote) => vote.dayNumber === Number(record.dayNumber)))
       .map((conflict) => `${conflict.seat}号记了 ${conflict.votes.length} 张死人票（${conflict.votes.map(formatDeadVotePlace).join("、")}）`),
     execution: {
@@ -394,8 +432,8 @@ export function renderDayPublicSummary(summary, dayNumber) {
     ...summary.nominations.map(
       (nomination) => `
         <li class="timeline-day-nomination${nomination.exile ? " is-exile" : ""}${nomination.tag ? ` is-${nomination.tag.kind}` : ""}">
-          <strong class="timeline-day-who">${escapeHtml(nomination.headline)}</strong>
-          <span class="timeline-day-votes"><b>${nomination.votes} 票</b>：${escapeHtml(nomination.voters)}</span>
+          <strong class="timeline-day-who">${keepTogether(escapeHtml(nomination.headline))}</strong>
+          <span class="timeline-day-votes"><b>${nomination.votes} 票</b>：${keepTogether(escapeHtml(nomination.voters))}</span>
           ${nomination.tag ? `<span class="timeline-day-tag is-${nomination.tag.kind}">${escapeHtml(nomination.tag.label)}</span>` : ""}
         </li>
       `,
@@ -406,7 +444,7 @@ export function renderDayPublicSummary(summary, dayNumber) {
       : []),
     `
       <li class="timeline-day-result${summary.execution.executed ? " is-executed" : ""}">
-        <strong>${escapeHtml(summary.execution.text)}</strong>${summary.execution.survived ? `<span class="timeline-day-survived">（未死亡）</span>` : ""}
+        <strong>${keepTogether(escapeHtml(summary.execution.text))}</strong>${summary.execution.survived ? `<span class="timeline-day-survived notes-nowrap">（未死亡）</span>` : ""}
       </li>
     `,
   ];
@@ -430,8 +468,8 @@ function renderExecutionOverride(game, record) {
     <div class="notes-execution-control">
       <div>
         <span>处决结果</span>
-        <strong>${escapeHtml(formatExecutionResult(result))}</strong>
-        <small>${getDayAliveCount(game, record.dayNumber, record)} 人存活，票数门槛 ${result.threshold}；自动结算：${escapeHtml(formatExecutionResult(autoResult))}</small>
+        <strong>${keepTogether(escapeHtml(formatExecutionResult(result)))}</strong>
+        <small>${getDayAliveCount(game, record.dayNumber, record)} 人存活，票数门槛 ${result.threshold}；自动结算：${keepTogether(escapeHtml(formatExecutionResult(autoResult)))}</small>
         ${
           result.seat
             ? `<label class="note-checkbox notes-execution-survived">
@@ -476,7 +514,7 @@ function renderExileResults(game, record) {
           .map(
             (exile) => `
               <li class="${exile.exiled ? "is-exiled" : "is-exile-failed"}">
-                <strong>${exile.seat}号 ${exile.exiled ? "流放成功" : "未通过"}</strong>
+                <strong><span class="notes-nowrap">${exile.seat}号</span> ${exile.exiled ? "流放成功" : "未通过"}</strong>
                 <small>${exile.votes} 票 / 需 ${exile.threshold}</small>
               </li>
             `,
@@ -540,11 +578,14 @@ function formatDeletedNomination(deleted) {
   return `已删除：${who}，${votes} 票`;
 }
 
+// role="status" only on the render right after the deletion (deleted.announced is not yet set), so
+// the page re-rendering for other edits does not read "已删除…" out again; the 撤销 button keeps the
+// message as its description.
 function renderNominationUndo(deleted, dayNumber) {
   const messageId = `nomination-undo-message-${dayNumber}`;
   return `
-    <div class="notes-nomination-undo" role="status">
-      <span id="${messageId}">${escapeHtml(formatDeletedNomination(deleted))}</span>
+    <div class="notes-nomination-undo"${deleted.announced ? "" : ' role="status"'}>
+      <span id="${messageId}">${keepTogether(escapeHtml(formatDeletedNomination(deleted)))}</span>
       <button
         type="button"
         class="secondary-link notes-nomination-undo-button"
@@ -557,9 +598,8 @@ function renderNominationUndo(deleted, dayNumber) {
   `;
 }
 
-function renderNominationList(game, record, voteStatuses) {
+function renderNominationList(game, record, voteStatuses, conflicts) {
   const deleted = getDeletedNomination(game, record.dayNumber);
-  const conflicts = getDeadVoteConflicts(game);
   const rows = record.nominations.map((nomination, index) => renderNominationRow(game, record, nomination, index, voteStatuses, conflicts));
   if (deleted) {
     rows.splice(Math.min(deleted.index, rows.length), 0, renderNominationUndo(deleted, record.dayNumber));
@@ -570,6 +610,8 @@ function renderNominationList(game, record, voteStatuses) {
 function renderDayRecordPanel(game, dayNumber, isPast) {
   const record = getDayRecord(game, dayNumber, true);
   const voteStatuses = getNominationVoteStatuses(game, record);
+  // Worked out once for the panel and handed to every card.
+  const conflicts = getDeadVoteConflicts(game);
 
   // 新增提名 sits after the list (before the execution), so nominations can be noted one after
   // another without scrolling back up.
@@ -588,7 +630,7 @@ function renderDayRecordPanel(game, dayNumber, isPast) {
             : ""
         }
       </div>
-      ${renderNominationList(game, record, voteStatuses)}
+      ${renderNominationList(game, record, voteStatuses, conflicts)}
       <button
         type="button"
         class="primary-link notes-nomination-add"
@@ -683,7 +725,7 @@ function renderPhaseMainAction(game) {
   `;
 }
 
-function getStructuredTimelineItems(game, record) {
+function getStructuredTimelineItems(game, record, conflicts) {
   const abilityItems = (record.abilityRecords || []).map((item) => ({
     id: item.id,
     phaseType: item.phaseType === "night" ? "night" : "day",
@@ -703,7 +745,7 @@ function getStructuredTimelineItems(game, record) {
           title: "投票与处决",
           meta: "白天末尾",
           text: formatDayPublicSummary(game, record),
-          summary: getDayPublicSummary(game, record),
+          summary: getDayPublicSummary(game, record, conflicts),
         },
       ]
     : [];
@@ -757,8 +799,10 @@ export function buildTimelineGroups(game) {
     return groups.get(key);
   };
 
+  // The dead-vote conflicts span days: worked out once for all the day summaries.
+  const conflicts = getDeadVoteConflicts(game);
   (game.dayRecords || []).forEach((record) => {
-    getStructuredTimelineItems(game, record).forEach((item) => {
+    getStructuredTimelineItems(game, record, conflicts).forEach((item) => {
       ensureGroup(item.phaseType, record.dayNumber).structured.push({ ...item, dayNumber: record.dayNumber });
     });
   });

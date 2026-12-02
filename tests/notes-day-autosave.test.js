@@ -23,7 +23,16 @@ async function loadFrontend(t) {
       removeItem: (key) => storage.delete(key),
     },
   };
-  const appStub = { innerHTML: "" };
+  // The page as text checks read it: the nowrap spans (keepTogether) only keep "3号" on one line.
+  let appHtml = "";
+  const appStub = {
+    get innerHTML() {
+      return appHtml.replace(/<span class="notes-nowrap">([^<]*)<\/span>/g, "$1");
+    },
+    set innerHTML(value) {
+      appHtml = value;
+    },
+  };
   global.document = {
     title: "",
     querySelector: (selector) => (selector === "#app" ? appStub : null),
@@ -551,7 +560,7 @@ test("the day summary follows an execution set by hand, and says when the execut
   game.dayRecords[0].executedSurvived = true;
   modules.shell.renderNotesPage();
   assert.deepEqual(summaryLines(dayGroup(modules.app.innerHTML, 1)).at(-1), "处决结果：2号（4 票）（未死亡）");
-  assert.ok(dayGroup(modules.app.innerHTML, 1).includes('<span class="timeline-day-survived">（未死亡）</span>'));
+  assert.ok(dayGroup(modules.app.innerHTML, 1).includes('<span class="timeline-day-survived notes-nowrap">（未死亡）</span>'));
 });
 
 test("the day summary escapes what it shows", async (t) => {
@@ -574,9 +583,14 @@ test("the day summary escapes what it shows", async (t) => {
     dayNumber: 1,
     nominations: [{ id: "x", nominatorSeat: '<img src=x onerror="alert(1)">', nomineeSeat: "2", voterSeats: ["<script>x</script>", "1"] }],
   };
-  const html = modules.timeline.renderDayPublicSummary(modules.timeline.getDayPublicSummary(game, record), 1);
+  const summary = modules.timeline.getDayPublicSummary(game, record);
+  // The votes are counted as the execution counts them: a seat that is no seat is no vote.
+  assert.equal(summary.nominations[0].votes, 1);
+  assert.equal(summary.nominations[0].voters, "1号");
+  summary.nominations[0].voters = "<script>x</script>";
+  const html = modules.timeline.renderDayPublicSummary(summary, 1);
   assert.ok(!html.includes("<img"));
   assert.ok(!html.includes("<script>"));
-  assert.ok(html.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;号 → 2号"));
+  assert.ok(html.includes('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;号 → <span class="notes-nowrap">2号</span>'));
   assert.ok(html.includes("&lt;script&gt;x&lt;/script&gt;"));
 });

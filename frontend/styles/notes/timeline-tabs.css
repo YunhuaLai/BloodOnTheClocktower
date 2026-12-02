@@ -30,6 +30,11 @@
   white-space: nowrap;
 }
 
+/* "3号", "（未死亡）": short pieces kept on one line (keepTogether in notes-timeline-render.js). */
+.notes-nowrap {
+  white-space: nowrap;
+}
+
 .notes-day-record-header,
 .notes-execution-control {
   align-items: end;
@@ -40,7 +45,6 @@
   gap: 8px;
 }
 
-.notes-day-record-header-actions .primary-link,
 .notes-day-record-header-actions .secondary-link {
   flex: 1;
   justify-content: center;
@@ -66,6 +70,14 @@
   font-size: 12px;
   font-weight: 900;
   text-transform: uppercase;
+}
+
+/* "3号" inside the result reads as the text around it, not as one of the block's labels above. */
+.notes-execution-control .notes-nowrap {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  text-transform: none;
 }
 
 .notes-execution-control > .notes-execution-inputs {
@@ -218,6 +230,12 @@
   color: var(--muted);
 }
 
+/* The same player nominated again at the same top count: on the block through the other card. */
+.notes-nomination-status.is-same-nominee {
+  color: var(--red);
+  border-style: dashed;
+}
+
 .notes-nomination-status.is-leading {
   color: #fff;
   background: var(--red);
@@ -306,6 +324,9 @@
 .notes-nomination-tally::after {
   flex: none;
   content: "▸";
+  /* Decoration only: an empty alternative text keeps screen readers from reading the arrow (the
+     button's aria-expanded says it). Browsers without the syntax keep the line above. */
+  content: "▸" / "";
   color: var(--muted);
   transition: transform 0.15s;
 }
@@ -807,6 +828,11 @@
 }
 
 .timeline-day-tag.is-overruled {
+  border-style: dashed;
+}
+
+.timeline-day-tag.is-same-nominee {
+  color: var(--red);
   border-style: dashed;
 }
 

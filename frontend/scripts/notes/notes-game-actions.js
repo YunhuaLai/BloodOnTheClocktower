@@ -10,7 +10,7 @@ import { createId } from "../utils.js";
 import { formatPhaseLabel, getMaxSeatNumber, isTravellerPlayer } from "./notes-core.js";
 import { getShiftedPhase } from "./notes-phase.js";
 import { renderNotesPage } from "./notes-shell.js";
-import { getDeletedNomination, getSeatSignature, revealTimelineGroup } from "./notes-timeline-render.js";
+import { getDeletedNomination, getNominationExpandedOverrides, getSeatSignature, revealTimelineGroup, setNominationExpanded } from "./notes-timeline-render.js";
 import { finishPlayerEdit } from "./notes-player-actions.js";
 
 export function getSelectedPlayerIdForGame(game) {
@@ -550,6 +550,12 @@ export function deleteNominationRecord(dayNumber, nominationId) {
   }
   saveNotesState();
   renderNotesPage();
+  // Its status line has been read out once (role="status" on that render): later renders show it
+  // without, so editing something else does not announce the deletion again.
+  const shown = ensureNotesState().ui.deletedNomination;
+  if (undoable && shown) {
+    shown.announced = true;
+  }
   return undoable;
 }
 
@@ -610,10 +616,9 @@ export function updateNominationRecordField(dayNumber, nominationId, field, valu
     nomination[field] = normalizeSeatValue(value, getMaxSeatNumber(game));
     // A filled-in nomination folds to one line by default; the one being edited stays open until
     // the user folds it (or adds the next nomination).
-    const ui = ensureNotesState().ui;
-    ui.nominationExpanded = ui.nominationExpanded || {};
-    if (!(nomination.id in ui.nominationExpanded)) {
-      ui.nominationExpanded[nomination.id] = true;
+    ensureNotesState();
+    if (!(nomination.id in getNominationExpandedOverrides(game))) {
+      setNominationExpanded(game, nomination.id, true);
     }
   } else if (field === "note") {
     nomination.note = value;
@@ -966,6 +971,9 @@ export function openGameById(gameId) {
   notes.ui.phasePickerOpen = false;
   notes.ui.timelineDraft = { type: "info", text: "" };
   notes.ui.timelineEditDay = 0;
+  // Cards opened or folded by hand were the previous game's.
+  notes.ui.nominationExpanded = {};
+  notes.ui.nominationExpandedGameId = nextGame.id;
   notes.ui.activeTab = "players";
   notes.ui.creatingGame = false;
   notes.ui.screen = "game";

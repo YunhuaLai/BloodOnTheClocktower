@@ -26,7 +26,16 @@ async function loadFrontend(t) {
       removeItem: (key) => storage.delete(key),
     },
   };
-  const appStub = { innerHTML: "" };
+  // The page as text checks read it: the nowrap spans (keepTogether) only keep "3号" on one line.
+  let appHtml = "";
+  const appStub = {
+    get innerHTML() {
+      return appHtml.replace(/<span class="notes-nowrap">([^<]*)<\/span>/g, "$1");
+    },
+    set innerHTML(value) {
+      appHtml = value;
+    },
+  };
   global.document = {
     title: "",
     querySelector: (selector) => (selector === "#app" ? appStub : null),
