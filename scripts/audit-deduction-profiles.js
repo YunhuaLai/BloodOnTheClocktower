@@ -1,13 +1,16 @@
 const { inferDeductionData } = require("./lib/deduction-profile-inference");
+const { hasHandReviewedAbilityData } = require("./lib/ability-review");
 const {
   ROLES_DIR,
   readYamlCollection,
 } = require("./lib/library-io");
 
+// A stored profile as is; otherwise what the sync would infer, except for reviewed roles, whose missing profile
+// is deliberate (the sync never adds one), so they show their actual state.
 function classify(roleAbility, roleById) {
   return (
     roleAbility.deduction ||
-    inferDeductionData(roleAbility, roleById.get(roleAbility.id)) ||
+    (!hasHandReviewedAbilityData(roleAbility) && inferDeductionData(roleAbility, roleById.get(roleAbility.id))) ||
     {
       status: roleAbility.abilityMeta?.recordable ? "record_only" : "none",
       label: roleAbility.abilityMeta?.recordable

@@ -498,12 +498,40 @@ function inferBySchema(abilityData, roleData = {}) {
   return null;
 }
 
+const POISON_WORDS = /中毒|醉酒|失去能力/;
+
+// Parts of an ability text that mention poisoning without causing it: concessions (即使你醉酒…), immunities
+// (不会醉酒或中毒, 免疫中毒, 不受…影响), "whether or not" / "except" asides, and conditions on the holder's own
+// state (如果你因此中毒…, 直到你中毒或者醉酒). A concession runs to the end of its sentence, since it often lists
+// states with commas (即使你醉酒，中毒或已死亡); the other patterns stay inside one clause.
+const NON_CAUSING_POISON_PARTS = [
+  /即使[^。；;！!？?]*/g,
+  /[（(][^）)]*(?:是否|无论|除外)[^）)]*[）)]/g,
+  /(?:无论|不论)[^，,。；;：:！!？?]*/g,
+  /(?:不会|不受|不因|无法|不能|不再|免疫|免受|无视)[^，,。；;：:！!？?]*(?:中毒|醉酒|失去能力)/g,
+  /(?:如果|若|直到)你[^，,。；;：:！!？?]*?(?:醉酒|中毒)[^，,。；;：:！!？?]*/g,
+];
+
+/** Whether the ability text itself has the role poison / make drunk / disable someone (itself included). */
+function abilityCausesPoison(roleData = {}) {
+  let text = String(roleData?.ability || "");
+  NON_CAUSING_POISON_PARTS.forEach((pattern) => {
+    text = text.replace(pattern, "");
+  });
+  return POISON_WORDS.test(text);
+}
+
 function inferByText(abilityData, roleData = {}) {
   if (!abilityData?.abilityMeta?.recordable) {
-    return null;
+    // Poisoning / drunkenness changes the possible worlds whether or not the notes page has anything to record
+    // (frontend/scripts/deduction/effects.js isDegradedMalfunctionRole): a passive poisoner (邻座镇民中毒) is
+    // not recordable but still a world effect. Only the ability text counts here, not reminders (一次性能力的
+    // 「失去能力」标记) or tags, and only where the role causes it (abilityCausesPoison). The other labels only
+    // explain why recorded rows are not checked; a role with nothing to record has none.
+    return abilityCausesPoison(roleData) ? worldEffect({ effectType: "poison_drunk" }, "inferred") : null;
   }
 
-  if (textMatches(roleData, abilityData, /中毒|醉酒|失去能力/)) {
+  if (textMatches(roleData, abilityData, POISON_WORDS)) {
     return worldEffect({ effectType: "poison_drunk" }, "inferred");
   }
 
@@ -545,7 +573,18 @@ function keepWorldEffects(previous, next) {
   return next ? { ...next, worldEffects } : previous;
 }
 
+/**
+ * Whether a stored profile was written by hand: source "manual" but not from the explicit tables above
+ * (those are re-applied on every sync). Syncs keep such a profile as written, as they keep reviewed roles.
+ */
+function isHandWrittenProfile(deduction, abilityData) {
+  const id = abilityData?.id;
+  return deduction?.source === "manual" && !explicitSupportedProfiles[id] && !explicitWorldEffects[id];
+}
+
 module.exports = {
+  abilityCausesPoison,
   inferDeductionData,
+  isHandWrittenProfile,
   keepWorldEffects,
 };

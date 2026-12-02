@@ -16,7 +16,7 @@
 | 任务 | npm 命令 | 直接运行 |
 | --- | --- | --- |
 | 构建运行时资料缓存 | `npm run build` | `node scripts/build-library-data.js` |
-| 全量检查 JS、测试与数据 | `npm run check` | `npm run check:js && npm test && npm run validate:data` |
+| 全量检查 JS、测试、数据与推理画像 | `npm run check` | `npm run check:js && npm test && npm run validate:data && npm run deduction:check` |
 | 只检查 JS 语法 | `npm run check:js` | `node scripts/check-javascript.js` |
 | 只校验资料库数据 | `npm run validate:data` | `node scripts/validate-library-data.js` |
 | 导入官方 JSON | `npm run official:import -- <json或目录>` | `node scripts/manage-official-json.js import <json或目录>` |
@@ -30,7 +30,7 @@
 | 重新生成未审核角色的能力数据 | `npm run ability-generate:sync` | `node scripts/sync-generated-ability-data.js --write` |
 | 检查座位过滤（seatFilter） | `npm run seat-filters:check` | `node scripts/sync-seat-filters.js` |
 | 写入座位过滤（已审核角色需加 `--include-reviewed`） | `npm run seat-filters:sync` | `node scripts/sync-seat-filters.js --write` |
-| 检查推理画像 | `npm run deduction:check` | `node scripts/sync-deduction-profiles.js` |
+| 检查推理画像（有待改项时退出码为 1） | `npm run deduction:check` | `node scripts/sync-deduction-profiles.js --check` |
 | 写入推理画像 | `npm run deduction:sync` | `node scripts/sync-deduction-profiles.js --write` |
 | 审计推理画像覆盖情况 | `npm run deduction:audit` | `node scripts/audit-deduction-profiles.js` |
 | 按剧本收录数审计能力数据审核进度 | `npm run ability-review:audit -- [--script=s001]` | `node scripts/audit-ability-review.js [--script=s001]` |
@@ -64,6 +64,16 @@ npm run ability-review:audit -- --script=s001,s002,s003
 - `--limit=<数量>`：控制台打印的明细条数；报告文件始终包含全部。
 
 已审核（`reviewStatus: reviewed`）的角色由 `abilitySemantics.review` 记录审核者和日期；`sync-*` 脚本不会改写它们的 `abilityPattern` 和 `deduction`，只会刷新 `termIds`。
+
+## 推理画像
+
+`sync-deduction-profiles.js` 用 `lib/deduction-profile-inference.js` 从角色的 `abilityData` 重新推断推理画像（`abilityData.deduction`），已审核角色和手写画像（`source: manual`，且不在脚本的显式表里）不动，其它角色只保留手写的 `worldEffects`。`lib/ability-generator.js` 在清理规则之后用同一套推断，所以生成器和这个脚本写出的画像一致。
+
+- 不带参数：dry-run，列出画像与推断不一致的角色，退出码总是 0。
+- `--check`：同上，但有待改项时退出码为 1。`npm run check` 通过 `npm run deduction:check` 跑它，改了角色能力数据（例如清理规则把角色改成不可记录）却没重新同步画像时会报错；按提示运行 `npm run deduction:sync`。
+- `--write`：写回 YAML，只改 `abilityData.deduction`。
+
+中毒/醉酒类世界效果（`effectType: poison_drunk`，推理用它决定是否允许「可能失效」的假设）不要求角色可记录，但对不可记录的角色只看能力正文，不看提示标记和标签（一次性能力的「失去能力」标记不算）；并且先去掉不造成中毒的说法（「即使…」「不会/免疫…中毒」「如果你中毒…」「直到你中毒…」「（无论是否醉酒）」等），剩下的正文里角色确实让人（或自己）中毒/醉酒/失去能力才算。投票提名、自然语言这类只解释记录为何不校验的标签，只给可记录的角色。
 
 ## 重新生成能力数据
 

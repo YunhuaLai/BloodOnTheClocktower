@@ -1,4 +1,13 @@
-const { inferDeductionData, keepWorldEffects } = require("./lib/deduction-profile-inference");
+// Re-infer the deduction profile (abilityData.deduction) of every role that is not reviewed.
+//
+//   node scripts/sync-deduction-profiles.js           dry run: list the roles whose stored profile differs
+//   node scripts/sync-deduction-profiles.js --check   same, but exit with code 1 when any role differs (npm run check)
+//   node scripts/sync-deduction-profiles.js --write   write roles/*.yaml
+//
+// Reviewed roles keep their hand-checked deduction, and a hand-written profile (source: manual, not from the
+// explicit tables in lib/deduction-profile-inference.js) is kept as written; other roles keep only
+// hand-written worldEffects (keepWorldEffects).
+const { inferDeductionData, isHandWrittenProfile, keepWorldEffects } = require("./lib/deduction-profile-inference");
 const { hasHandReviewedAbilityData } = require("./lib/ability-review");
 const {
   ROLES_DIR,
@@ -13,10 +22,14 @@ function stable(value) {
 /**
  * Re-infer one role's deduction profile.
  * Returns { changed, removed, skipped, abilityData } where abilityData is the embedded data to write.
- * Reviewed roles keep their hand-checked deduction (including a deliberately absent one).
+ * Reviewed roles keep their hand-checked deduction (including a deliberately absent one); a hand-written
+ * profile is kept too.
  */
 function syncRoleDeduction(role) {
-  if (hasHandReviewedAbilityData(role.abilityData)) {
+  if (
+    hasHandReviewedAbilityData(role.abilityData) ||
+    isHandWrittenProfile(role.abilityData?.deduction, { ...role.abilityData, id: role.id })
+  ) {
     return { changed: false, removed: false, skipped: true, abilityData: role.abilityData };
   }
 
@@ -48,6 +61,7 @@ function syncRoleDeduction(role) {
 
 function main() {
   const write = process.argv.includes("--write");
+  const check = !write && process.argv.includes("--check");
   const roleEntries = readYamlCollection(ROLES_DIR);
   const changedIds = [];
   let removed = 0;
@@ -78,7 +92,7 @@ function main() {
   console.log(
     `${write ? "Synced" : "Checked"} deduction profiles: ${changedIds.length} role file(s) ${
       write ? "changed" : "would change"
-    }, ${removed} stale profile(s) ${write ? "removed" : "would be removed"}, ${skipped} reviewed role(s) kept as is.`,
+    }, ${removed} stale profile(s) ${write ? "removed" : "would be removed"}, ${skipped} reviewed or hand-written role(s) kept as is.`,
   );
 
   if (changedIds.length) {
@@ -86,7 +100,10 @@ function main() {
   }
 
   if (!write && changedIds.length) {
-    console.log("Run with --write to update roles/*.yaml abilityData.");
+    console.log("Run npm run deduction:sync (--write) to update roles/*.yaml abilityData.");
+    if (check) {
+      process.exitCode = 1;
+    }
   }
 }
 
