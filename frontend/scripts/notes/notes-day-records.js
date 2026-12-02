@@ -322,3 +322,35 @@ export function syncAutoGhostVotes(game) {
     player.ghostVoteSource = voted ? "auto" : "";
   });
 }
+
+// Dead players whose dead votes (getDeadVotes) are recorded in more than one nomination: a dead
+// player has a single dead vote, so all but the first are a conflict in the notes (a mistake, or an
+// ability that gave them more). Only a hint: vote counts, executions and ghostVoteUsed are untouched,
+// and a ghost vote switched off by hand does not excuse it: only the votes count.
+// Returns [{ seat, votes: [{ dayNumber, nominationId, nominationIndex, extra }] }], votes in the
+// order cast (by day, then nomination order on the day); `extra` is every vote after the first.
+export function getDeadVoteConflicts(game) {
+  const records = Array.isArray(game?.dayRecords) ? game.dayRecords : [];
+  const nominationIndexOf = (dayNumber, nominationId) => {
+    const record = records.find((item) => Number(item?.dayNumber) === dayNumber);
+    return (record?.nominations || []).findIndex((nomination) => nomination.id === nominationId);
+  };
+
+  return (game?.players || []).flatMap((player) => {
+    const votes = getDeadVotes(game, player)
+      .map((vote) => ({ ...vote, nominationIndex: nominationIndexOf(vote.dayNumber, vote.nominationId) }))
+      .sort((left, right) => left.dayNumber - right.dayNumber || left.nominationIndex - right.nominationIndex);
+    if (votes.length < 2) {
+      return [];
+    }
+    return [{ seat: String(player.seat), votes: votes.map((vote, index) => ({ ...vote, extra: index > 0 })) }];
+  });
+}
+
+// The conflicting dead vote of `seat` in this nomination, with the player's first dead vote and all
+// of them: { seat, vote, first, votes }, or null when that vote is no conflict.
+export function findDeadVoteConflict(conflicts, seat, nominationId) {
+  const conflict = (conflicts || []).find((item) => item.seat === String(seat));
+  const vote = conflict?.votes.find((item) => item.nominationId === nominationId);
+  return vote ? { seat: conflict.seat, vote, first: conflict.votes[0], votes: conflict.votes } : null;
+}
