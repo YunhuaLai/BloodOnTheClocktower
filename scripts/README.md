@@ -67,13 +67,13 @@ npm run ability-review:audit -- --script=s001,s002,s003
 
 ## 推理画像
 
-`sync-deduction-profiles.js` 用 `lib/deduction-profile-inference.js` 从角色的 `abilityData` 重新推断推理画像（`abilityData.deduction`），已审核角色不动，未审核角色只保留手写的 `worldEffects`。`lib/ability-generator.js` 在清理规则之后用同一套推断，所以生成器和这个脚本写出的画像一致。
+`sync-deduction-profiles.js` 用 `lib/deduction-profile-inference.js` 从角色的 `abilityData` 重新推断推理画像（`abilityData.deduction`），已审核角色和手写画像（`source: manual`，且不在脚本的显式表里）不动，其它角色只保留手写的 `worldEffects`。`lib/ability-generator.js` 在清理规则之后用同一套推断，所以生成器和这个脚本写出的画像一致。
 
 - 不带参数：dry-run，列出画像与推断不一致的角色，退出码总是 0。
 - `--check`：同上，但有待改项时退出码为 1。`npm run check` 通过 `npm run deduction:check` 跑它，改了角色能力数据（例如清理规则把角色改成不可记录）却没重新同步画像时会报错；按提示运行 `npm run deduction:sync`。
 - `--write`：写回 YAML，只改 `abilityData.deduction`。
 
-中毒/醉酒类世界效果（`effectType: poison_drunk`，推理用它决定是否允许「可能失效」的假设）不要求角色可记录；投票提名、自然语言这类只解释记录为何不校验的标签，只给可记录的角色。
+中毒/醉酒类世界效果（`effectType: poison_drunk`，推理用它决定是否允许「可能失效」的假设）不要求角色可记录，但对不可记录的角色只看能力正文，不看提示标记和标签（一次性能力的「失去能力」标记不算）；并且先去掉不造成中毒的说法（「即使…」「不会/免疫…中毒」「如果你中毒…」「直到你中毒…」「（无论是否醉酒）」等），剩下的正文里角色确实让人（或自己）中毒/醉酒/失去能力才算。投票提名、自然语言这类只解释记录为何不校验的标签，只给可记录的角色。
 
 ## 重新生成能力数据
 

@@ -100,6 +100,6 @@ abilityData:
       fields: []
   deduction:
     status: world_effect
-    source: inferred
+    source: manual
     effectType: action_history
-    note: ''
+    note: 被提名者选择代言人；投票前只有代言人可发言，并需维持被提名者为善良的疯狂。

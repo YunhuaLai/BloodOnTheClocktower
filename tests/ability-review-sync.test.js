@@ -94,11 +94,20 @@ test("deduction sync leaves reviewed roles alone, including a deliberately absen
   const reviewedWith = makeRole("reviewed", { deduction: handProfile });
   assert.deepEqual(syncRoleDeduction(reviewedWith).abilityData.deduction, handProfile);
 
-  const auto = makeRole("needs_review", { deduction: handProfile });
+  // A role that is not reviewed: an inferred profile is re-inferred...
+  const inferredProfile = { status: "record_only", source: "inferred", label: "只记录行动" };
+  const auto = makeRole("needs_review", { deduction: inferredProfile });
   const autoResult = syncRoleDeduction(auto);
   assert.equal(autoResult.skipped, false);
   assert.equal(autoResult.changed, true);
   assert.equal(autoResult.abilityData.deduction.status, "candidate");
+
+  // ...but a hand-written one (source: manual, not from the script's explicit tables) is kept as written.
+  const handWritten = { status: "world_effect", source: "manual", effectType: "action_history", note: "被提名者选择代言人" };
+  const autoHand = makeRole("needs_review", { deduction: handWritten });
+  const handResult = syncRoleDeduction(autoHand);
+  assert.equal(handResult.changed, false);
+  assert.deepEqual(handResult.abilityData.deduction, handWritten);
 });
 
 // A role with nothing to record (fields switched off by clean-up), as most passive roles are.
@@ -128,6 +137,35 @@ test("deduction sync keeps poison/drunk world effects of roles with nothing to r
   const voterResult = syncRoleDeduction(voter);
   assert.equal(voterResult.removed, true);
   assert.equal(voterResult.abilityData.deduction, undefined);
+});
+
+test("a role with nothing to record is a poison source only when its ability text causes poisoning", () => {
+  const effectOf = (role) => syncRoleDeduction(role).abilityData.deduction?.effectType || null;
+
+  // Real sources: the role poisons / makes drunk / disables someone, itself included.
+  [
+    "每局游戏限一次，在夜晚时，你可以使所有镇民中毒并产生错误信息，直到下个黄昏。",
+    "你不会醉酒或中毒。有一名恶魔中毒且与爪牙互相不认识。[+1恶魔，-1爪牙]",
+    "其他善良玩家醉酒（旅行者除外），你们互相认识且无法转变阵营，对调胜负结果，即使你失去能力。",
+    "与你邻近的存活的玩家（旅行者除外）醉酒且获得错误信息。",
+  ].forEach((ability) => assert.equal(effectOf(makePassiveRole(ability)), "poison_drunk", ability));
+
+  // Mentions that cause nothing: concessions, immunities, conditions on the holder's own state, asides.
+  [
+    "在你的首个白天，你可以拜访说书人获得一个剧本外角色的能力，即使你醉酒或中毒。",
+    "你免疫中毒和醉酒。在你发起的提名中，你的投票算作4票。",
+    "除首个夜晚，其他善良玩家不会醉酒、中毒或得知错误信息。",
+    "当游戏结束时，善良阵营才会获胜，否则落败，即使你醉酒，中毒或者已死亡。",
+    "如果你中毒，改为他同意且与你为同一阵营时，他立刻被处决。",
+    "始终有一名存活的非恶魔玩家知道龙门镖局在场，直到你中毒或者醉酒。",
+    "当戏法师进行（无论是否醉酒/中毒）猜测后，会转变为角色列表上未登场的镇民。",
+  ].forEach((ability) => assert.equal(effectOf(makePassiveRole(ability)), null, ability));
+
+  // Reminders and tags do not count: a one-shot ability's 「失去能力」 used-marker is not a poison source.
+  const oneShot = makePassiveRole("每局游戏限一次，你可以在白天公开声称自己是栗子馒头，当晚恶魔不会造成死亡。");
+  oneShot.reminders = ["失去能力"];
+  oneShot.abilityData.tags = ["失去能力"];
+  assert.equal(effectOf(oneShot), null);
 });
 
 test("semantics sync neither adds a deduction to nor re-patterns a reviewed role", () => {
