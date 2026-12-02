@@ -50,6 +50,7 @@ async function loadFrontend(t) {
     notes: await load("notes-state.js"),
     shell: await load("notes/notes-shell.js"),
     actions: await load("notes-actions.js"),
+    gameActions: await load("notes/notes-game-actions.js"),
   };
   t.after(() => {
     modules.notes.flushNotesState();
@@ -187,7 +188,7 @@ test("deleting a nomination offers 撤销 in its place, and 撤销 restores it e
   const html = modules.app.innerHTML;
   const bar = undoBar(html);
   assert.ok(bar.includes('role="status"'));
-  assert.ok(bar.includes("已删除提名 2（3号 → 5号，5 票）"));
+  assert.ok(bar.includes("已删除：3号 → 5号，5 票"));
   assert.ok(bar.includes('data-notes-action="undo-delete-nomination"'));
   assert.ok(bar.includes('data-focus-key="nomination-undo:1"'));
   // In the deleted card's place: after nomination 1, before what is now nomination 2.
@@ -231,7 +232,7 @@ test("a blank nomination is deleted without 撤销", async (t) => {
   const kept = nominate(modules, game, 1, 4, [1]);
   remove(modules, 1, kept);
   remove(modules, 1, addNomination(modules, game, 1));
-  assert.ok(undoBar(modules.app.innerHTML).includes("已删除提名 1（提名人待补 → 4号，1 票）"));
+  assert.ok(undoBar(modules.app.innerHTML).includes("已删除：（提名人待补） → 4号，1 票"));
 });
 
 test("a second deletion replaces the first one's 撤销", async (t) => {
@@ -241,7 +242,7 @@ test("a second deletion replaces the first one's 撤销", async (t) => {
   const second = nominate(modules, game, 1, 5, [1, 2]);
   remove(modules, 1, first);
   remove(modules, 1, second);
-  assert.ok(undoBar(modules.app.innerHTML).includes("已删除提名 1（提名人待补 → 5号，2 票）"));
+  assert.ok(undoBar(modules.app.innerHTML).includes("已删除：（提名人待补） → 5号，2 票"));
   undo(modules, 1);
   assert.deepEqual(record(game, 1).nominations.map((item) => item.id), [second]);
   assert.equal(undoBar(modules.app.innerHTML), "");
@@ -275,7 +276,7 @@ test("撤销 never restores into another game or day", async (t) => {
   modules.state.notes.activeGameId = game.id;
   game.phaseNumber = 1;
   modules.shell.renderNotesPage();
-  assert.ok(undoBar(modules.app.innerHTML).includes("已删除提名 1"));
+  assert.ok(undoBar(modules.app.innerHTML).includes("已删除：（提名人待补） → 4号，2 票"));
   undo(modules, 1);
   assert.deepEqual(record(game, 1).nominations.map((item) => item.id), [id]);
 });
@@ -290,4 +291,101 @@ test("the deleted nomination is never saved", async (t) => {
   assert.ok(saved.includes(game.id));
   assert.ok(!saved.includes(id));
   assert.ok(!saved.includes("deletedNomination"));
+});
+
+test("the undo bar names no card number, and reads well without seats", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  const first = addNomination(modules, game, 1);
+  pickSeat(modules, 1, first, "nominatorSeat", 3);
+  remove(modules, 1, first);
+  assert.ok(undoBar(modules.app.innerHTML).includes("已删除：3号发起的提名（未选被提名人），0 票"));
+  const second = addNomination(modules, game, 1);
+  vote(modules, 1, second, [2]);
+  remove(modules, 1, second);
+  assert.ok(undoBar(modules.app.innerHTML).includes("已删除：未选座位的提名，1 票"));
+});
+
+// Seat 5 is executed on day 1 (4 votes of 7) and then edited on the player page.
+function executeFive(modules) {
+  const game = openGame(modules);
+  const id = nominate(modules, game, 1, 5, [1, 2, 3, 4]);
+  assert.equal(player(game, 5).status, "executed");
+  return { game, id };
+}
+
+test("撤销 gives the executed player back their hand-marked ghost vote", async (t) => {
+  const modules = await loadFrontend(t);
+  const { game, id } = executeFive(modules);
+  setPlayerField(modules, 5, "ghostVoteUsed", true);
+  assert.equal(player(game, 5).ghostVoteSource, "manual");
+  const before = clone(player(game, 5));
+  const applied = clone(game.autoExecutionApplied);
+
+  remove(modules, 1, id);
+  assert.equal(player(game, 5).status, "alive");
+  undo(modules, 1);
+  assert.deepEqual(player(game, 5), before);
+  assert.deepEqual(game.autoExecutionApplied, applied);
+});
+
+test("撤销 gives the executed player back a death phase changed by hand", async (t) => {
+  const modules = await loadFrontend(t);
+  const { game, id } = executeFive(modules);
+  setPlayerField(modules, 5, "deathPhase", "day-2");
+  assert.equal(player(game, 5).status, "executed");
+  assert.equal(player(game, 5).death.phaseNumber, 2);
+  const before = clone(player(game, 5));
+
+  remove(modules, 1, id);
+  assert.equal(player(game, 5).status, "alive");
+  undo(modules, 1);
+  assert.deepEqual(player(game, 5), before);
+});
+
+test("a player changed by hand while 撤销 waits keeps the change", async (t) => {
+  const modules = await loadFrontend(t);
+  const { game, id } = executeFive(modules);
+  setPlayerField(modules, 5, "ghostVoteUsed", true);
+  remove(modules, 1, id);
+  setPlayerField(modules, 5, "status", "night-dead");
+  setPlayerField(modules, 5, "deathPhase", "night-1");
+  const edited = clone(player(game, 5));
+  undo(modules, 1);
+  assert.deepEqual(record(game, 1).nominations.map((item) => item.id), [id]);
+  assert.deepEqual(player(game, 5), edited);
+});
+
+test("a traveller joining or leaving drops the waiting 撤销", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  const a = modules.notes.createDefaultPlayer(8, { isTraveller: true });
+  const b = modules.notes.createDefaultPlayer(9, { isTraveller: true });
+  game.players.push(a, b);
+  const id = nominate(modules, game, 1, 2, [8, 9]);
+  pickSeat(modules, 1, id, "nominatorSeat", 9);
+  assert.deepEqual(record(game, 1).nominations[0].voterSeats, ["8", "9"]);
+  remove(modules, 1, id);
+  assert.ok(undoBar(modules.app.innerHTML));
+
+  assert.equal(modules.gameActions.removeTravellerFromGame(a.id), true);
+  assert.equal(b.seat, 8);
+  assert.equal(modules.state.notes.ui.deletedNomination, null);
+  modules.shell.renderNotesPage();
+  assert.equal(undoBar(modules.app.innerHTML), "");
+  undo(modules, 1);
+  assert.equal(record(game, 1).nominations.length, 0);
+});
+
+test("seats that moved some other way also refuse the old copy", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  const id = nominate(modules, game, 1, 4, [1, 2]);
+  remove(modules, 1, id);
+  const [one, two] = game.players;
+  [one.seat, two.seat] = [two.seat, one.seat];
+  modules.shell.renderNotesPage();
+  assert.equal(undoBar(modules.app.innerHTML), "");
+  undo(modules, 1);
+  assert.equal(record(game, 1).nominations.length, 0);
 });

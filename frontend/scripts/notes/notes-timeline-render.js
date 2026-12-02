@@ -318,11 +318,20 @@ function renderDayAliveCountSelect(game, record) {
   `;
 }
 
+// Who sits where: a deleted nomination can only be put back while this has not changed.
+export function getSeatSignature(game) {
+  return (game?.players || []).map((player) => `${player.seat}:${player.id}`).join(",");
+}
+
 // The deleted nomination waiting for 撤销 (state.notes.ui.deletedNomination), when it belongs to this
 // game and day; one from another game or day is never shown or restored here.
 export function getDeletedNomination(game, dayNumber) {
   const deleted = state.notes?.ui?.deletedNomination;
   if (!deleted || !game || deleted.gameId !== game.id || deleted.dayNumber !== Number(dayNumber)) {
+    return null;
+  }
+  // Seats moved since (a traveller joined or left): its seat numbers would point at other players.
+  if (deleted.seatSignature !== getSeatSignature(game)) {
     return null;
   }
   return deleted;
@@ -331,10 +340,16 @@ export function getDeletedNomination(game, dayNumber) {
 // Where a deleted nomination was: what went, and 撤销 to put it back (only the latest deletion).
 function formatDeletedNomination(deleted) {
   const nomination = deleted.nomination;
-  const nominator = nomination.nominatorSeat ? `${nomination.nominatorSeat}号` : "提名人待补";
-  const nominee = nomination.nomineeSeat ? `${nomination.nomineeSeat}号` : "被提名人待选";
+  // No number: the cards left are numbered again, so "提名 1" would name another one.
+  const nominator = nomination.nominatorSeat ? `${nomination.nominatorSeat}号` : "";
+  const nominee = nomination.nomineeSeat ? `${nomination.nomineeSeat}号` : "";
   const votes = (nomination.voterSeats || []).length;
-  return `已删除提名 ${deleted.index + 1}（${nominator} → ${nominee}，${votes} 票）`;
+  const who = nominee
+    ? `${nominator || "（提名人待补）"} → ${nominee}`
+    : nominator
+      ? `${nominator}发起的提名（未选被提名人）`
+      : "未选座位的提名";
+  return `已删除：${who}，${votes} 票`;
 }
 
 function renderNominationUndo(deleted, dayNumber) {
