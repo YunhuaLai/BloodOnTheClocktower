@@ -1,7 +1,7 @@
 import { escapeHtml, renderSelectOptions } from "../utils.js";
 import {
-  deathCauseOptions,
   formatDeathPhaseValue,
+  getDeathCauseOptions,
   getDeathPhaseChoices,
   getGhostVoteDays,
   isDeadStatus,
@@ -37,7 +37,7 @@ export function renderDeathEditor(player, game) {
       <label class="note-field">
         <span>死因</span>
         <select data-player-id="${playerId}" data-field="deathCause">
-          ${renderSelectOptions(deathCauseOptions, death.cause)}
+          ${renderSelectOptions(getDeathCauseOptions(player), death.cause)}
         </select>
       </label>
       <label class="notes-ghost-vote${ghostVoteUsed ? " is-used" : ""}">

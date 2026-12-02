@@ -12,6 +12,7 @@ import {
 } from "../deduction/deaths.js";
 import { isExileNomination } from "../deduction/day-records.js";
 import { isAliveDuringDay } from "../deduction/timeline.js";
+import { isTravellerPlayer } from "./notes-core.js";
 
 export { isAliveDuringDay };
 
@@ -24,6 +25,17 @@ export const deathCauseOptions = [
 ];
 
 const deathCauses = new Set(DEATH_CAUSES);
+
+// The causes offered for `player`: 流放 only for a traveller (only travellers are exiled). A
+// non-traveller whose death already says exile (older or imported data) keeps it listed, so the
+// stored cause still shows and can be changed.
+export function getDeathCauseOptions(player) {
+  if (isTravellerPlayer(player) || player?.death?.cause === "exile") {
+    return deathCauseOptions;
+  }
+
+  return deathCauseOptions.filter((option) => option.value !== "exile");
+}
 
 export { isDeadStatus, normalizeDeath };
 
@@ -77,7 +89,8 @@ export function applyStatusChange(player, status, game) {
 }
 
 export function applyDeathCause(player, cause, game) {
-  if (!deathCauses.has(cause)) {
+  // Only a traveller can be exiled.
+  if (!deathCauses.has(cause) || (cause === "exile" && !isTravellerPlayer(player))) {
     return;
   }
 

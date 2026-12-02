@@ -19,7 +19,12 @@ export function handleRoomAction(action, button, notes, game) {
   }
 
   if (action === "add-traveller") {
-    if (addTravellerToGame(document.querySelector("#travellerRoleInput")?.value || "")) {
+    if (
+      addTravellerToGame(
+        document.querySelector("#travellerRoleInput")?.value || "",
+        document.querySelector("#travellerJoinedDayInput")?.value || null,
+      )
+    ) {
       renderNotesPage();
     }
     return true;

@@ -78,6 +78,29 @@ function isAliveDuringDay(player, dayNumber) {
   return aliveAt(player, { type: "day", number: normalizeDayNumber(dayNumber) });
 }
 
+/**
+ * The first day a player takes part in: a traveller's joinedDay (1-99, fractions round down), and day
+ * 1 for everyone else. A traveller saved without one (games from before the field existed) was in
+ * play from the start: day 1.
+ */
+function getJoinedDay(player) {
+  if (!(player?.isTraveller || player?.seatType === "traveller")) {
+    return 1;
+  }
+
+  const day = Math.trunc(Number(player?.joinedDay));
+  return Number.isFinite(day) && day >= 1 ? Math.min(day, 99) : 1;
+}
+
+/**
+ * Whether the player was in the game during day `dayNumber` (read like isAliveDuringDay): false for
+ * a traveller on the days before they joined, so they count neither as alive nor towards an exile's
+ * threshold on those days.
+ */
+function isPresentOnDay(player, dayNumber) {
+  return getJoinedDay(player) <= normalizeDayNumber(dayNumber);
+}
+
 /** Fallback used when the timeline cannot answer: the player's current status. */
 function aliveNow(player) {
   return player?.status === "alive";
@@ -132,7 +155,9 @@ export {
   aliveAtOrNow,
   deadSeatsAt,
   demonAt,
+  getJoinedDay,
   isAliveDuringDay,
+  isPresentOnDay,
   normalizeDayNumber,
   phaseIndex,
   phaseOfRow,

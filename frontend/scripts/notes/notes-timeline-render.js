@@ -1,7 +1,7 @@
-import { countAliveForDay, findDeadVoteConflict, getDayAliveCount, getDayRecord, getDeadVoteConflicts, getExileThreshold, getNominationVoteStatuses, hasDayPublicSummary, isExileNomination, isNominationComplete, normalizeAliveCount, normalizeVoteSeats, resolveAutomaticDayExecution, resolveDayExecution, resolveDayExiles } from "./notes-day-records.js";
+import { countAliveForDay, countPlayersOnDay, findDeadVoteConflict, getDayAliveCount, getDayRecord, getDeadVoteConflicts, getExileThreshold, getNominationVoteStatuses, hasDayPublicSummary, isExileNomination, isNominationComplete, normalizeAliveCount, normalizeVoteSeats, resolveAutomaticDayExecution, resolveDayExecution, resolveDayExiles } from "./notes-day-records.js";
 import { newTimelineTypeOptions, state, timelineTypeOptions } from "../state.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
-import { formatPhaseLabel, getMaxSeatNumber, getPlayerLabel } from "./notes-core.js";
+import { formatPhaseLabel, getMaxSeatNumber, getPlayerLabel, isTravellerPlayer } from "./notes-core.js";
 import { cloneSuspectedRoles } from "../notes-state.js";
 import { renderBeyondWorldlineAnalysis } from "./notes-worldline-analysis.js";
 import { renderNotesSheet } from "./notes-sheet.js";
@@ -312,7 +312,7 @@ function renderNominationRow(game, record, nomination, index, voteStatuses, conf
         </div>
         ${
           exile
-            ? `<p class="notes-nomination-exile-note">被提名人是旅行者：按流放结算，不算处决。活人和死人都可支持，不消耗死人票；支持达全体 ${game.players.length} 人的一半（${getExileThreshold(game)} 人）即流放。</p>`
+            ? `<p class="notes-nomination-exile-note">被提名人是旅行者：按流放结算，不算处决。活人和死人都可支持，不消耗死人票；支持达全体 ${countPlayersOnDay(game, record.dayNumber)} 人的一半（${getExileThreshold(game, record.dayNumber)} 人）即流放。</p>`
             : ""
         }
         <div class="notes-nomination-votes">
@@ -487,6 +487,8 @@ function renderExecutionOverride(game, record) {
           <option value=""${record.executionOverride ? "" : " selected"}>使用自动结算</option>
           <option value="none"${record.executionOverride === "none" ? " selected" : ""}>无人处决</option>
           ${game.players
+            // Travellers are exiled, never executed: not offered here (one already chosen stays listed).
+            .filter((player) => !isTravellerPlayer(player) || record.executionOverride === String(player.seat))
             .map((player) => {
               const seat = String(player.seat);
               return `<option value="${seat}"${record.executionOverride === seat ? " selected" : ""}>${escapeHtml(getPlayerLabel(player, game))}</option>`;
