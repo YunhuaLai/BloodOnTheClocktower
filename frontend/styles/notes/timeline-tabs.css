@@ -98,9 +98,11 @@
   padding: 0;
 }
 
+/* The fold toggle and 删除 sit 16px apart, with a rule between them, so a thumb aimed at one does
+   not land on the other. */
 .notes-nomination-row-head {
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: 16px;
   align-items: center;
 }
 
@@ -176,11 +178,21 @@
 
 .notes-nomination-tally {
   display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  margin-left: auto;
+}
+
+/* Votes, badge and note wrap among themselves; the arrow beside them never gets a line of its own. */
+.notes-nomination-tally-main {
+  display: flex;
   flex-wrap: wrap;
   gap: 2px 6px;
   align-items: center;
   justify-content: flex-end;
-  margin-left: auto;
+  min-width: 0;
   white-space: nowrap;
 }
 
@@ -247,7 +259,47 @@
 }
 
 .notes-nomination-row-head .notes-nomination-delete {
+  position: relative;
   min-width: 56px;
+  min-height: 44px;
+  justify-content: center;
+}
+
+.notes-nomination-row-head .notes-nomination-delete::before {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: -9px;
+  width: 1px;
+  content: "";
+  background: var(--line);
+}
+
+/* Takes the deleted card's place in the list until 撤销 or the next deletion. */
+.notes-nomination-undo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 12px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  background: #f7f8f4;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+}
+
+.notes-nomination-undo > span {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+
+.notes-nomination-undo .notes-nomination-undo-button {
+  min-width: 72px;
+  min-height: 44px;
+  margin: 0;
   justify-content: center;
 }
 

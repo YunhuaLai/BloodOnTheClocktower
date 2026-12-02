@@ -133,6 +133,8 @@ function createNotesUiState() {
     // Nomination cards of the day panel opened or folded by hand ({ [nominationId]: boolean }); without
     // an entry a card is open until someone is nominated, then folds to one line. Not saved.
     nominationExpanded: {},
+    // The last deleted nomination, for 撤销: { gameId, dayNumber, index, nomination }. Not saved.
+    deletedNomination: null,
     // The header's phase picker sheet, and how many rounds it lists beyond the usual (更多轮次).
     phasePickerOpen: false,
     phasePickerExtraRounds: 0,
