@@ -4,6 +4,7 @@ import {
   addTimelineEntry,
   adjustSuspectedRoles,
   deleteNominationRecord,
+  restoreDeletedNomination,
   setGamePhase,
   shiftGamePhase,
 } from "./notes-game-actions.js";
@@ -20,6 +21,16 @@ export function openDayRecordEditor(dayNumber) {
   state.notes.ui.timelineEditDay = dayNumber > 0 && !isCurrentDay ? dayNumber : 0;
   renderNotesPage();
   document.querySelector("#notesDayRecordPanel")?.scrollIntoView?.({ block: "start" });
+}
+
+// Moves focus to the re-rendered control with this data-focus-key, without scrolling the page.
+function focusByKey(key) {
+  const app = document.querySelector?.("#app");
+  const target = [...(app?.querySelectorAll?.("[data-focus-key]") || [])].find(
+    (element) => element.dataset.focusKey === key,
+  );
+  target?.focus?.({ preventScroll: true });
+  return Boolean(target);
 }
 
 export function handleTimelineAction(action, button, game) {
@@ -52,10 +63,21 @@ export function handleTimelineAction(action, button, game) {
   }
 
   if (action === "delete-nomination") {
-    deleteNominationRecord(
-      Number(button.dataset.dayNumber || game.phaseNumber || 1),
-      button.dataset.nominationId || "",
-    );
+    const dayNumber = Number(button.dataset.dayNumber || game.phaseNumber || 1);
+    const undoable = deleteNominationRecord(dayNumber, button.dataset.nominationId || "");
+    // The delete button is gone: land on 撤销 (or 新增提名 when there is nothing to undo).
+    focusByKey(undoable ? `nomination-undo:${dayNumber}` : `nomination-add:${dayNumber}`);
+    return true;
+  }
+
+  if (action === "undo-delete-nomination") {
+    const dayNumber = Number(button.dataset.dayNumber || game.phaseNumber || 1);
+    const restoredId = restoreDeletedNomination(dayNumber);
+    if (restoredId) {
+      focusByKey(`nomination-toggle:${restoredId}`) || focusByKey(`nominator:${restoredId}`);
+    } else {
+      focusByKey(`nomination-add:${dayNumber}`);
+    }
     return true;
   }
 

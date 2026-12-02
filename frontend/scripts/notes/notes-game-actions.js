@@ -10,7 +10,7 @@ import { createId } from "../utils.js";
 import { formatPhaseLabel, getMaxSeatNumber, isTravellerPlayer } from "./notes-core.js";
 import { getShiftedPhase } from "./notes-phase.js";
 import { renderNotesPage } from "./notes-shell.js";
-import { revealTimelineGroup } from "./notes-timeline-render.js";
+import { getDeletedNomination, revealTimelineGroup } from "./notes-timeline-render.js";
 import { finishPlayerEdit } from "./notes-player-actions.js";
 
 export function getSelectedPlayerIdForGame(game) {
@@ -497,17 +497,61 @@ export function addNominationRecord(dayNumber) {
   commitDayRecordEdit(game, record);
 }
 
+function isBlankNomination(nomination) {
+  return !nomination.nominatorSeat && !nomination.nomineeSeat && !(nomination.voterSeats || []).length;
+}
+
+// Deletes a nomination and keeps a copy in the page-session UI state (never saved) so 撤销 can put it
+// back. Only the latest deletion can be undone; an untouched blank nomination goes without one.
+// Returns whether an undo was offered.
 export function deleteNominationRecord(dayNumber, nominationId) {
   const game = getActiveGame();
   const record = getDayRecord(game, dayNumber);
   if (!game || !record) {
-    return;
+    return false;
   }
 
-  record.nominations = record.nominations.filter(
-    (nomination) => nomination.id !== nominationId,
-  );
+  const index = record.nominations.findIndex((nomination) => nomination.id === nominationId);
+  if (index < 0) {
+    return false;
+  }
+
+  const [removed] = record.nominations.splice(index, 1);
+  const undoable = !isBlankNomination(removed);
+  if (undoable) {
+    ensureNotesState().ui.deletedNomination = {
+      gameId: game.id,
+      dayNumber: record.dayNumber,
+      index,
+      nomination: JSON.parse(JSON.stringify(removed)),
+    };
+  }
   commitDayRecordEdit(game, record);
+  return undoable;
+}
+
+// Puts the last deleted nomination back where it was (same id, order, seats, votes and createdAt);
+// the day's execution, statuses and ghost votes follow through the usual sync. Refuses a copy taken
+// from another game or day. Returns the restored nomination's id, or "".
+export function restoreDeletedNomination(dayNumber) {
+  const game = getActiveGame();
+  const deleted = getDeletedNomination(game, dayNumber);
+  const ui = ensureNotesState().ui;
+  if (!deleted) {
+    return "";
+  }
+
+  ui.deletedNomination = null;
+  const record = getDayRecord(game, deleted.dayNumber, true);
+  if (record.nominations.some((nomination) => nomination.id === deleted.nomination.id)) {
+    renderNotesPage();
+    return "";
+  }
+
+  const index = Math.min(Math.max(Number(deleted.index) || 0, 0), record.nominations.length);
+  record.nominations.splice(index, 0, deleted.nomination);
+  commitDayRecordEdit(game, record);
+  return deleted.nomination.id;
 }
 
 export function updateNominationRecordField(dayNumber, nominationId, field, value) {

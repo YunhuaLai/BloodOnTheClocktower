@@ -126,11 +126,14 @@ function renderNominationVoteStatus(voteStatus) {
   const { votes, threshold, status, manual, executed } = voteStatus;
   const overruled = manual && !executed && (status === "leading" || status === "tied");
   const note = executed ? "手动处决" : overruled ? "已手动更改" : "";
+  // The words wrap inside their own box; the fold arrow (::after on the tally) stays beside them.
   return `
     <span class="notes-nomination-tally">
-      <span class="notes-nomination-votecount">${votes} 票<small> / 需 ${threshold}</small></span>
-      <span class="notes-nomination-status is-${status}${overruled ? " is-overruled" : ""}">${NOMINATION_STATUS_LABELS[status]}</span>
-      ${note ? `<span class="notes-nomination-manual">${note}</span>` : ""}
+      <span class="notes-nomination-tally-main">
+        <span class="notes-nomination-votecount">${votes} 票<small> / 需 ${threshold}</small></span>
+        <span class="notes-nomination-status is-${status}${overruled ? " is-overruled" : ""}">${NOMINATION_STATUS_LABELS[status]}</span>
+        ${note ? `<span class="notes-nomination-manual">${note}</span>` : ""}
+      </span>
     </span>
   `;
 }
@@ -315,6 +318,51 @@ function renderDayAliveCountSelect(game, record) {
   `;
 }
 
+// The deleted nomination waiting for 撤销 (state.notes.ui.deletedNomination), when it belongs to this
+// game and day; one from another game or day is never shown or restored here.
+export function getDeletedNomination(game, dayNumber) {
+  const deleted = state.notes?.ui?.deletedNomination;
+  if (!deleted || !game || deleted.gameId !== game.id || deleted.dayNumber !== Number(dayNumber)) {
+    return null;
+  }
+  return deleted;
+}
+
+// Where a deleted nomination was: what went, and 撤销 to put it back (only the latest deletion).
+function formatDeletedNomination(deleted) {
+  const nomination = deleted.nomination;
+  const nominator = nomination.nominatorSeat ? `${nomination.nominatorSeat}号` : "提名人待补";
+  const nominee = nomination.nomineeSeat ? `${nomination.nomineeSeat}号` : "被提名人待选";
+  const votes = (nomination.voterSeats || []).length;
+  return `已删除提名 ${deleted.index + 1}（${nominator} → ${nominee}，${votes} 票）`;
+}
+
+function renderNominationUndo(deleted, dayNumber) {
+  const messageId = `nomination-undo-message-${dayNumber}`;
+  return `
+    <div class="notes-nomination-undo" role="status">
+      <span id="${messageId}">${escapeHtml(formatDeletedNomination(deleted))}</span>
+      <button
+        type="button"
+        class="secondary-link notes-nomination-undo-button"
+        data-notes-action="undo-delete-nomination"
+        data-focus-key="nomination-undo:${dayNumber}"
+        data-day-number="${dayNumber}"
+        aria-describedby="${messageId}"
+      >撤销</button>
+    </div>
+  `;
+}
+
+function renderNominationList(game, record, voteStatuses) {
+  const deleted = getDeletedNomination(game, record.dayNumber);
+  const rows = record.nominations.map((nomination, index) => renderNominationRow(game, record, nomination, index, voteStatuses));
+  if (deleted) {
+    rows.splice(Math.min(deleted.index, rows.length), 0, renderNominationUndo(deleted, record.dayNumber));
+  }
+  return rows.length ? `<div class="notes-nomination-list">${rows.join("")}</div>` : "";
+}
+
 function renderDayRecordPanel(game, dayNumber, isPast) {
   const record = getDayRecord(game, dayNumber, true);
   const voteStatuses = getNominationVoteStatuses(game, record);
@@ -336,20 +384,13 @@ function renderDayRecordPanel(game, dayNumber, isPast) {
             : ""
         }
       </div>
-      ${
-        record.nominations.length
-          ? `<div class="notes-nomination-list">
-              ${record.nominations
-                .map((nomination, index) => renderNominationRow(game, record, nomination, index, voteStatuses))
-                .join("")}
-            </div>`
-          : ""
-      }
+      ${renderNominationList(game, record, voteStatuses)}
       <button
         type="button"
         class="primary-link notes-nomination-add"
         data-notes-action="add-nomination"
         data-day-number="${dayNumber}"
+        data-focus-key="nomination-add:${dayNumber}"
       >新增提名</button>
       ${renderExecutionOverride(game, record)}
       <p class="notes-day-record-autosave">改动自动保存，选了被提名人的提名会写进下方第 ${dayNumber} 天的投票与处决摘要。</p>
