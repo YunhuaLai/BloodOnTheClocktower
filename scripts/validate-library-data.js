@@ -644,7 +644,6 @@ function validateDeductionProfile(ability) {
   }
 
   if (
-    deduction.status === "world_effect" &&
     deduction.effectType &&
     !KNOWN_DEDUCTION_EFFECT_TYPES.has(deduction.effectType)
   ) {

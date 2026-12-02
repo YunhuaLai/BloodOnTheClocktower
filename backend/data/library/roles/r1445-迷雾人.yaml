@@ -127,3 +127,4 @@ abilityData:
     source: inferred
     label: 可模板化：身份信息
     templates: []
+    effectType: poison_drunk

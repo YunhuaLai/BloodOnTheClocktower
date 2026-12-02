@@ -517,6 +517,10 @@ const KEEPS_BELIEVED_ABILITY = /拥有(?:该|这个|那个|此|他的|其)?[^。
 // A player thinks it still has its ability but does not (死灵法师: 以为自己拥有能力，但其实没有).
 const THINKS_IT_HAS_ABILITY = /以为自己(?:仍)?(?:拥有|具有)[^。；;，,]{0,6}能力[，,]?但(?:其实|实际上)?(?:没有|不是)/;
 
+// Another player is made to think it is some other character (星之彩: 他丧失理智，然后以为自己是该角色): it does not
+// gain that ability, so what it reports from it is made up.
+const OTHER_BELIEVES_ROLE = /他[^。；;]{0,8}以为自己是(?:该|那个|这个|一个|某个)?(?:角色|镇民|外来者|善良)/;
+
 // "Only one of them is not drunk" (下克上: 相同角色在场，只有一人不会醉酒): everyone else is.
 const ALL_BUT_ONE_POISONED = /只有一(?:人|名[^，,。；;]{0,6})不(?:会)?(?:醉酒|中毒)/;
 
@@ -536,6 +540,10 @@ const ALL_BUT_ONE_POISONED = /只有一(?:人|名[^，,。；;]{0,6})不(?:会)?
 //   demon, minion or evil player losing its ability;
 // - the holder's own information being wrong by its own rule (如果…，你会得知错误信息, 说书人会给你一条错误信息):
 //   that is the role's own unreliable information, not a malfunction of other players;
+// - the holder asking the storyteller for its own information (你要拜访说书人得知一条错误信息) or an implicit
+//   "you" (如果你两侧的邻座玩家阵营不同，则会获得错误信息): also the role's own information;
+// - a state that is only described or asked about (处于异常状态（中毒、醉酒）, 处于过醉酒或中毒的状态);
+// - false information someone said (说出了错误的信息) or that comes true (他得知过的一条错误信息可能会成真);
 // - quoted reminder names (“中毒”的提示标记), what a player sets out to prove (“疯狂”证明某条信息是错误的), and
 //   false information caused by another role's ability (会因为涡流的能力产生错误信息).
 const CLAUSE = "[^，,。；;：:！!？?]";
@@ -557,6 +565,11 @@ const NON_CAUSING_PARTS = [
   new RegExp(`(?:恶魔|爪牙|邪恶玩家)${CLAUSE}*?失去能力`, "g"),
   new RegExp(`你(?:的能力)?(?:会|可能会?|将|必定|只会|也|就)*(?:得知|获得|获取|得到|产生|知晓|收到)${CLAUSE}*?(?:错误|虚假|有问题)${CLAUSE}*`, "g"),
   new RegExp(`(?:给|告诉)你${CLAUSE}*?(?:错误|虚假)${CLAUSE}*`, "g"),
+  new RegExp(`你(?:要|可以)?(?:拜访|私下询问|询问)说书人(?:以|并)?得知${CLAUSE}*`, "g"),
+  /则(?:会)?(?:获得|得知|获取)(?:一条)?(?:错误|虚假)的?信息/g,
+  new RegExp(`处于${CLAUSE}*`, "g"),
+  new RegExp(`(?:说出|说了)${CLAUSE}*?(?:错误|虚假)${CLAUSE}*`, "g"),
+  new RegExp(`(?:错误|虚假)的?信息${CLAUSE}*?成真`, "g"),
   new RegExp(`因(?:为)?${CLAUSE}*?的能力(?:而)?产生错误${CLAUSE}*`, "g"),
 ];
 
@@ -585,7 +598,12 @@ function believesGoodRoleWithoutIt(roleData = {}) {
  */
 function abilityCausesMalfunction(roleData = {}) {
   const ability = String(roleData?.ability || "");
-  if (ALL_BUT_ONE_POISONED.test(ability) || THINKS_IT_HAS_ABILITY.test(ability) || believesGoodRoleWithoutIt(roleData)) {
+  if (
+    ALL_BUT_ONE_POISONED.test(ability) ||
+    THINKS_IT_HAS_ABILITY.test(ability) ||
+    OTHER_BELIEVES_ROLE.test(ability) ||
+    believesGoodRoleWithoutIt(roleData)
+  ) {
     return true;
   }
 
@@ -628,7 +646,16 @@ function inferDeductionData(abilityData, roleData = {}) {
     return worldEffect(explicitEffect);
   }
 
-  return inferBySchema(abilityData, roleData) || inferByText(abilityData, roleData);
+  // A recordable information role can poison or give false information too (狐狸手套, 档案官). Its schema profile
+  // (candidate / manual / inferred supported) keeps its status, label and templates and also carries
+  // effectType poison_drunk: effects.js reads effectType whatever the status, observations.js only status
+  // supported, so the role both turns on the generic "may malfunction" hypothesis and keeps its template.
+  const schemaProfile = inferBySchema(abilityData, roleData);
+  if (schemaProfile) {
+    return abilityCausesMalfunction(roleData) ? { ...schemaProfile, effectType: "poison_drunk" } : schemaProfile;
+  }
+
+  return inferByText(abilityData, roleData);
 }
 
 /**

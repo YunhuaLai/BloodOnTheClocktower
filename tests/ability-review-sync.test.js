@@ -300,6 +300,41 @@ test("recordable roles use the same poison test: ability text only, without conc
   assert.equal(syncRoleDeduction(reviewed).abilityData.deduction, undefined);
 });
 
+test("a templated information role that also poisons keeps its candidate profile and turns on malfunction", () => {
+  // makeRole has a target seat and a result role field, so the schema rules make it a role_at_seat candidate.
+  const poisoner = makeRole("needs_review");
+  poisoner.ability = "每个夜晚，你要选择一名玩家：你会得知他的角色，随后他中毒直到下个黄昏。";
+  const deduction = syncRoleDeduction(poisoner).abilityData.deduction;
+  assert.equal(deduction.status, "candidate");
+  assert.equal(deduction.label, "可模板化：目标身份信息");
+  assert.equal(deduction.templates[0].type, "role_at_seat");
+  assert.equal(deduction.effectType, "poison_drunk");
+
+  // The plain information role stays as it was, without effectType.
+  assert.equal(syncRoleDeduction(makeRole("needs_review")).abilityData.deduction.effectType, undefined);
+
+  // Another player made to think it is some other character (星之彩) reports made-up information.
+  const madness = makeRole("needs_review");
+  madness.type = "minion";
+  madness.ability = "每个夜晚，你要选择除你以外的一名玩家和一个角色：他丧失理智，然后以为自己是该角色。";
+  assert.equal(syncRoleDeduction(madness).abilityData.deduction.effectType, "poison_drunk");
+
+  // The role's own information asked of the storyteller, a state it asks about, false information somebody said
+  // or that comes true are not sources; information a killed player learnt turning false is.
+  [
+    "每个白天，你要拜访说书人得知一条错误信息。每局游戏限一次，你得知正确信息。",
+    "在你的首个夜晚，你要选择一个角色类型，然后得知一个相关的信息。如果你两侧的邻座玩家阵营不同，则会获得错误信息。",
+    "每个白天，私信说书人选择三名其他玩家，你得知他们之中是否有人处于异常状态（中毒、醉酒、诅咒）。",
+    "每个夜晚，你可以得知有几名玩家今晚处于或处于过醉酒或中毒的状态。",
+    "每个夜晚*，你会得知一名玩家，他在今天白天说出了错误的信息或自身角色。",
+    "在你死于处决的当晚你会得知一名玩家：他得知过的一条错误信息可能会成真。",
+  ].forEach((ability) => assert.equal(effectOfPassive(ability), null, ability));
+  assert.equal(
+    effectOfPassive("每个夜晚*，你要选择一名玩家：他死亡且他得知过的正确信息可能转变为错误信息。", "demon"),
+    "poison_drunk",
+  );
+});
+
 test("semantics sync neither adds a deduction to nor re-patterns a reviewed role", () => {
   const reviewed = makeRole("reviewed");
   const reviewedResult = syncRoleAbilitySemantics(reviewed, termsConfig);

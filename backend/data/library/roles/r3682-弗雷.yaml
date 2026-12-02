@@ -130,3 +130,4 @@ abilityData:
             - role
             - character
             - claim
+    effectType: poison_drunk
