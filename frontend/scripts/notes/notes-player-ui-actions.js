@@ -1,4 +1,5 @@
 import { setPlayerView } from "../notes-state.js";
+import { noteTagOptions } from "../state.js";
 import {
   adjustPlayerDraftRoleInfoRows,
   beginPlayerEdit,
@@ -87,6 +88,9 @@ export function handlePlayerUiAction(action, button, notes) {
     }
 
     const tag = button.dataset.tag;
+    if (!noteTagOptions.some((option) => option.value === tag)) {
+      return true;
+    }
     draft.tags = draft.tags.includes(tag)
       ? draft.tags.filter((item) => item !== tag)
       : [...draft.tags, tag];

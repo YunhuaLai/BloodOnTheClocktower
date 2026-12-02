@@ -447,11 +447,27 @@ function parseLegacyPhase(game) {
   return { phaseType: "day", phaseNumber: 1 };
 }
 
+// Retired quick tags. 可信 / 可疑 duplicated the 判断 field, so they become a judgement when none was
+// recorded yet; 信息位 and 已确认死亡 are dropped (the claim and the status field already hold them, and
+// how the player died is unknown, so the status is not changed).
+const legacyTagJudgements = { trusted: "good", suspicious: "suspect" };
+
+function migrateLegacyTagJudgement(rawTags, alignment) {
+  if (alignment !== "unknown") {
+    return alignment;
+  }
+  const judgements = [...new Set(rawTags.map((tag) => legacyTagJudgements[tag]).filter(Boolean))];
+  if (judgements.length === 1) {
+    return judgements[0];
+  }
+  // Tagged both 可信 and 可疑: the only honest reading is 疑.
+  return judgements.length > 1 ? "suspect" : alignment;
+}
+
 function normalizePlayer(player, index, options = {}) {
   const validTags = new Set(noteTagOptions.map((tag) => tag.value));
-  const tags = Array.isArray(player?.tags)
-    ? player.tags.filter((tag) => validTags.has(tag))
-    : [];
+  const rawTags = Array.isArray(player?.tags) ? player.tags : [];
+  const tags = [...new Set(rawTags.filter((tag) => validTags.has(tag)))];
   const rawStatus = player?.status === "dead" ? "night-dead" : player?.status;
   const status = noteStatusOptions.some((option) => option.value === rawStatus)
     ? rawStatus
@@ -463,11 +479,12 @@ function normalizePlayer(player, index, options = {}) {
   )
     ? player.condition
     : "unknown";
-  const alignment = noteAlignmentOptions.some(
-    (option) => option.value === player?.alignment,
-  )
-    ? player.alignment
-    : "unknown";
+  const alignment = migrateLegacyTagJudgement(
+    rawTags,
+    noteAlignmentOptions.some((option) => option.value === player?.alignment)
+      ? player.alignment
+      : "unknown",
+  );
   const trueAlignment = noteAlignmentOptions.some(
     (option) => option.value === player?.trueAlignment,
   )

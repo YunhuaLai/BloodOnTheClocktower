@@ -364,7 +364,7 @@ function getTagsText(player) {
 /**
  * The update line is a snapshot of what is recorded about the player. A field still at its default is left
  * out unless this edit changed it (`before` is the player as the edit found them), so tagging a seat reads
- * "标签 可疑" rather than a row of untouched defaults, and setting a judgement back to 未知 is still recorded.
+ * "标签 恶魔?" rather than a row of untouched defaults, and setting a judgement back to 未知 is still recorded.
  */
 function buildPlayerSaveSummary(player, game = getActiveGame(), before = null) {
   const parts = [];

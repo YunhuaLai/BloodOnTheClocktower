@@ -345,8 +345,10 @@
   color: var(--muted);
 }
 
-/* Short 好/坏/疑 + death badge; only the phone table shows it (the wide seat has the marker line). */
-.player-seat-flags {
+/* Short 好/坏/疑 + death badge and the quick-tag badges; only the phone table shows them (the wide seat
+   has the marker line). */
+.player-seat-flags,
+.player-seat-tags {
   display: none;
 }
 
