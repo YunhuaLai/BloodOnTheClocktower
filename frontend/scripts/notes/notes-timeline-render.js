@@ -61,50 +61,104 @@ function renderVoterGrid(game, nomination, dayNumber) {
   `;
 }
 
+// Open/folded state of a nomination card: what the user chose for it this page session
+// (state.notes.ui.nominationExpanded), else open until someone is nominated.
+export function isNominationExpanded(nomination) {
+  const overrides = state.notes?.ui?.nominationExpanded || {};
+  if (Object.prototype.hasOwnProperty.call(overrides, nomination.id)) {
+    return Boolean(overrides[nomination.id]);
+  }
+  return !isNominationComplete(nomination);
+}
+
+function formatNominationHeadline(nomination) {
+  const nominator = nomination.nominatorSeat ? `${nomination.nominatorSeat}号` : "提名人待补";
+  return `${nominator} → ${nomination.nomineeSeat}号`;
+}
+
+function renderNominationToggle(record, nomination, index, expanded, bodyId) {
+  const voteCount = (nomination.voterSeats || []).length;
+  return `
+    <button
+      type="button"
+      class="notes-nomination-toggle"
+      data-notes-action="toggle-nomination"
+      data-focus-key="nomination-toggle:${escapeHtml(nomination.id)}"
+      data-day-number="${record.dayNumber}"
+      data-nomination-id="${escapeHtml(nomination.id)}"
+      aria-expanded="${expanded ? "true" : "false"}"
+      ${expanded ? `aria-controls="${bodyId}"` : ""}
+    >
+      <span class="notes-nomination-index">提名 ${index + 1}</span>
+      <strong>${escapeHtml(formatNominationHeadline(nomination))}</strong>
+      <span class="notes-nomination-votecount">${voteCount} 票</span>
+    </button>
+  `;
+}
+
+// A filled-in nomination folds to one tappable line ("提名 2 · 3号 → 5号 · 5 票"); open, it shows the
+// two seat pickers side by side, the vote chips, and a small 删除 in its head.
 function renderNominationRow(game, record, nomination, index) {
   const voteCount = (nomination.voterSeats || []).length;
+  const complete = isNominationComplete(nomination);
+  const expanded = !complete || isNominationExpanded(nomination);
+  const bodyId = `nomination-body-${escapeHtml(nomination.id)}`;
+
+  if (!expanded) {
+    return `
+      <article class="notes-nomination-row is-collapsed">
+        ${renderNominationToggle(record, nomination, index, false, bodyId)}
+      </article>
+    `;
+  }
 
   return `
     <article class="notes-nomination-row">
       <div class="notes-nomination-row-head">
-        <strong>提名 ${index + 1}${isNominationComplete(nomination) ? "" : `<small class="notes-nomination-incomplete">待选被提名人</small>`}</strong>
-        <span>${voteCount} 票</span>
+        ${
+          complete
+            ? renderNominationToggle(record, nomination, index, true, bodyId)
+            : `<strong class="notes-nomination-title">提名 ${index + 1}<small class="notes-nomination-incomplete">待选被提名人</small><span class="notes-nomination-votecount">${voteCount} 票</span></strong>`
+        }
+        <button
+          type="button"
+          class="note-icon-button notes-nomination-delete"
+          data-notes-action="delete-nomination"
+          data-day-number="${record.dayNumber}"
+          data-nomination-id="${escapeHtml(nomination.id)}"
+          aria-label="删除提名 ${index + 1}"
+        >删除</button>
       </div>
-      <div class="notes-nomination-fields">
-        <label class="note-field">
-          <span>发起提名</span>
-          <select
-            data-focus-key="nominator:${escapeHtml(nomination.id)}"
-            data-day-number="${record.dayNumber}"
-            data-nomination-id="${escapeHtml(nomination.id)}"
-            data-nomination-field="nominatorSeat"
-          >
-            ${renderSeatOptions(game, nomination.nominatorSeat, "谁提的")}
-          </select>
-        </label>
-        <label class="note-field">
-          <span>被提名</span>
-          <select
-            data-focus-key="nominee:${escapeHtml(nomination.id)}"
-            data-day-number="${record.dayNumber}"
-            data-nomination-id="${escapeHtml(nomination.id)}"
-            data-nomination-field="nomineeSeat"
-          >
-            ${renderSeatOptions(game, nomination.nomineeSeat, "提谁")}
-          </select>
-        </label>
+      <div class="notes-nomination-body" id="${bodyId}">
+        <div class="notes-nomination-fields">
+          <label class="note-field">
+            <span>发起提名</span>
+            <select
+              data-focus-key="nominator:${escapeHtml(nomination.id)}"
+              data-day-number="${record.dayNumber}"
+              data-nomination-id="${escapeHtml(nomination.id)}"
+              data-nomination-field="nominatorSeat"
+            >
+              ${renderSeatOptions(game, nomination.nominatorSeat, "谁提的")}
+            </select>
+          </label>
+          <label class="note-field">
+            <span>被提名</span>
+            <select
+              data-focus-key="nominee:${escapeHtml(nomination.id)}"
+              data-day-number="${record.dayNumber}"
+              data-nomination-id="${escapeHtml(nomination.id)}"
+              data-nomination-field="nomineeSeat"
+            >
+              ${renderSeatOptions(game, nomination.nomineeSeat, "提谁")}
+            </select>
+          </label>
+        </div>
+        <div class="notes-nomination-votes">
+          <span>投票</span>
+          ${renderVoterGrid(game, nomination, record.dayNumber)}
+        </div>
       </div>
-      <div class="notes-nomination-votes">
-        <span>投票</span>
-        ${renderVoterGrid(game, nomination, record.dayNumber)}
-      </div>
-      <button
-        type="button"
-        class="note-icon-button"
-        data-notes-action="delete-nomination"
-        data-day-number="${record.dayNumber}"
-        data-nomination-id="${escapeHtml(nomination.id)}"
-      >删除提名</button>
     </article>
   `;
 }
@@ -204,6 +258,8 @@ function renderDayAliveCountSelect(game, record) {
 function renderDayRecordPanel(game, dayNumber, isPast) {
   const record = getDayRecord(game, dayNumber, true);
 
+  // 新增提名 sits after the list (before the execution), so nominations can be noted one after
+  // another without scrolling back up.
   return `
     <section class="notes-detail-section notes-day-record-panel" id="notesDayRecordPanel">
       <div class="notes-day-record-header">
@@ -211,19 +267,13 @@ function renderDayRecordPanel(game, dayNumber, isPast) {
           <p class="eyebrow">第 ${dayNumber} 天公开行动${isPast ? "（补记）" : ""}</p>
           <h3>提名、投票与处决</h3>
         </div>
-        <div class="notes-day-record-header-actions">
-          <button
-            type="button"
-            class="primary-link"
-            data-notes-action="add-nomination"
-            data-day-number="${dayNumber}"
-          >新增提名</button>
-          ${
-            isPast
-              ? `<button type="button" class="secondary-link" data-notes-action="close-day-record-editor">收起</button>`
-              : ""
-          }
-        </div>
+        ${
+          isPast
+            ? `<div class="notes-day-record-header-actions">
+                <button type="button" class="secondary-link" data-notes-action="close-day-record-editor">收起</button>
+              </div>`
+            : ""
+        }
       </div>
       ${
         record.nominations.length
@@ -234,6 +284,12 @@ function renderDayRecordPanel(game, dayNumber, isPast) {
             </div>`
           : ""
       }
+      <button
+        type="button"
+        class="primary-link notes-nomination-add"
+        data-notes-action="add-nomination"
+        data-day-number="${dayNumber}"
+      >新增提名</button>
       ${renderExecutionOverride(game, record)}
       <p class="notes-day-record-autosave">改动自动保存，选了被提名人的提名会写进下方第 ${dayNumber} 天的投票与处决摘要。</p>
     </section>

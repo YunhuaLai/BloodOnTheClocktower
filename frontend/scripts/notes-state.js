@@ -130,6 +130,9 @@ function createNotesUiState() {
     timelineComposeOpen: false,
     timelineDraft: { type: "info", text: "" },
     timelineEditDay: 0,
+    // Nomination cards of the day panel opened or folded by hand ({ [nominationId]: boolean }); without
+    // an entry a card is open until someone is nominated, then folds to one line. Not saved.
+    nominationExpanded: {},
     // The header's phase picker sheet, and how many rounds it lists beyond the usual (更多轮次).
     phasePickerOpen: false,
     phasePickerExtraRounds: 0,

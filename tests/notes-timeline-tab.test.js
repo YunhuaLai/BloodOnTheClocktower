@@ -664,3 +664,115 @@ test("leaving the tab or the game closes the phase picker", async (t) => {
   modules.actions.handleNotesAction(button("go-home"));
   assert.equal(modules.state.notes.ui.phasePickerOpen, false);
 });
+
+// --- Compact nomination cards -----------------------------------------------------------------------
+
+// { id: { expanded, html } } for every nomination card of the day panel, in page order.
+function readNominationCards(html) {
+  return html
+    .split('<article class="notes-nomination-row')
+    .slice(1)
+    .map((chunk) => {
+      const body = chunk.slice(0, chunk.indexOf("</article>"));
+      return {
+        id: body.match(/data-nomination-id="([^"]+)"/)[1],
+        collapsed: body.startsWith(' is-collapsed"'),
+        toggle: body.match(/aria-expanded="(true|false)"/)?.[1] || "",
+        hasSelects: body.includes('data-nomination-field="nomineeSeat"'),
+        hasVotes: body.includes("data-voter-seat="),
+        hasDelete: body.includes('data-notes-action="delete-nomination"'),
+        body,
+      };
+    });
+}
+
+function dayOneNominations(game) {
+  return game.dayRecords.find((record) => record.dayNumber === 1).nominations;
+}
+
+test("a filled-in nomination folds to one line; one without a nominee stays open", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 1 });
+  modules.actions.handleNotesAction(button("add-nomination", { dayNumber: "1" }));
+  modules.actions.handleNotesAction(button("add-nomination", { dayNumber: "1" }));
+  const [first, second] = dayOneNominations(game);
+  Object.assign(first, { nominatorSeat: "3", nomineeSeat: "5", voterSeats: ["1", "2", "4", "6", "7"] });
+  second.nominatorSeat = "2";
+
+  const [folded, open] = readNominationCards(render(modules));
+  assert.equal(folded.id, first.id);
+  assert.ok(folded.collapsed);
+  assert.equal(folded.toggle, "false");
+  assert.ok(!folded.hasSelects && !folded.hasVotes && !folded.hasDelete);
+  assert.ok(folded.body.includes('data-notes-action="toggle-nomination"'));
+  assert.ok(folded.body.includes("3号 → 5号"));
+  assert.ok(folded.body.includes("5 票"));
+
+  assert.equal(open.id, second.id);
+  assert.ok(!open.collapsed);
+  assert.equal(open.toggle, "");
+  assert.ok(open.hasSelects && open.hasVotes && open.hasDelete);
+  assert.ok(open.body.includes("待选被提名人"));
+});
+
+test("新增提名 comes after the nominations and before the execution; 收起 stays in the header", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 1 });
+  let html = render(modules);
+  assert.ok(html.includes('data-notes-action="add-nomination"'));
+  assert.ok(html.indexOf('data-notes-action="add-nomination"') < html.indexOf("notes-execution-control"));
+
+  modules.actions.handleNotesAction(button("add-nomination", { dayNumber: "1" }));
+  html = modules.app.innerHTML;
+  const lastCard = html.lastIndexOf("notes-nomination-row");
+  const add = html.indexOf('data-notes-action="add-nomination"');
+  assert.ok(lastCard < add && add < html.indexOf("notes-execution-control"));
+  assert.equal(dayOneNominations(game).length, 1);
+
+  game.phaseType = "night";
+  modules.actions.handleNotesAction(button("edit-day-record", { dayNumber: "1" }));
+  html = modules.app.innerHTML;
+  const header = html.slice(html.indexOf("notes-day-record-header"), html.indexOf("notes-nomination-list"));
+  assert.ok(header.includes('data-notes-action="close-day-record-editor"'));
+  assert.ok(!header.includes('data-notes-action="add-nomination"'));
+});
+
+test("the nomination being filled in stays open across re-renders until folded or the next one is added", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 1 });
+  modules.actions.handleNotesAction(button("add-nomination", { dayNumber: "1" }));
+  const [first] = dayOneNominations(game);
+  assert.ok(!readNominationCards(modules.app.innerHTML)[0].collapsed);
+
+  // Picking the nominee completes it, but it does not fold under the user's finger.
+  pickSeat(modules, 1, first.id, "nominatorSeat", "3");
+  pickSeat(modules, 1, first.id, "nomineeSeat", "5");
+  let [card] = readNominationCards(modules.app.innerHTML);
+  assert.ok(!card.collapsed && card.hasVotes);
+  assert.equal(card.toggle, "true");
+  tickVote(modules, 1, first.id, 2);
+  tickVote(modules, 1, first.id, 4);
+  [card] = readNominationCards(render(modules));
+  assert.ok(!card.collapsed && card.body.includes("2 票"));
+  assert.ok(card.body.includes(`data-focus-key="vote:${first.id}:4"`));
+
+  // Folding by hand sticks across renders, and so does opening it again.
+  modules.actions.handleNotesAction(button("toggle-nomination", { dayNumber: "1", nominationId: first.id }));
+  assert.ok(readNominationCards(render(modules))[0].collapsed);
+  modules.actions.handleNotesAction(button("toggle-nomination", { dayNumber: "1", nominationId: first.id }));
+  [card] = readNominationCards(render(modules));
+  assert.ok(!card.collapsed && card.hasSelects);
+  assert.ok(card.body.includes(`aria-controls="nomination-body-${first.id}"`));
+  assert.ok(card.body.includes(`id="nomination-body-${first.id}"`));
+
+  // Adding the next nomination folds the finished one; the new one is open.
+  modules.actions.handleNotesAction(button("add-nomination", { dayNumber: "1" }));
+  const cards = readNominationCards(modules.app.innerHTML);
+  assert.deepEqual(cards.map((item) => item.collapsed), [true, false]);
+
+  // The open/folded state is page-session only: the saved game has no trace of it.
+  modules.notes.flushNotesState();
+  const saved = modules.storage.get(modules.stateModule.notesStorageKey);
+  assert.ok(!saved.includes("nominationExpanded"));
+  assert.ok(!Object.keys(dayOneNominations(game)[0]).some((key) => /expand|open/i.test(key)));
+});

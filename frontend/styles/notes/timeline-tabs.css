@@ -17,6 +17,19 @@
   gap: 10px;
 }
 
+/* The two seat pickers stay side by side even on a phone; long player names are cut off. */
+.notes-nomination-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.notes-nomination-fields select {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .notes-day-record-header,
 .notes-execution-control {
   align-items: end;
@@ -74,21 +87,106 @@
 
 .notes-nomination-row {
   display: grid;
-  gap: 12px;
-  padding: 12px;
+  gap: 10px;
+  padding: 10px 12px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
 
+.notes-nomination-row.is-collapsed {
+  padding: 0;
+}
+
 .notes-nomination-row-head {
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
   align-items: center;
 }
 
-.notes-nomination-row-head span {
+.notes-nomination-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.notes-nomination-title .notes-nomination-incomplete {
+  margin-left: 0;
+}
+
+.notes-nomination-votecount {
   color: var(--red);
   font-weight: 900;
+  white-space: nowrap;
+}
+
+/* The whole folded line is the tap target; open, the same button folds the card again. */
+.notes-nomination-toggle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.notes-nomination-row-head .notes-nomination-toggle {
+  padding: 0 4px 0 0;
+}
+
+.notes-nomination-toggle:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.notes-nomination-toggle strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-nomination-index {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.notes-nomination-toggle::after {
+  content: "▸";
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.notes-nomination-toggle[aria-expanded="true"]::after {
+  transform: rotate(90deg);
+}
+
+.notes-nomination-row-head .notes-nomination-delete {
+  min-width: 56px;
+  justify-content: center;
+}
+
+.notes-nomination-body {
+  display: grid;
+  gap: 10px;
+}
+
+.notes-nomination-add {
+  justify-content: center;
+  min-height: 44px;
+  margin: 0;
 }
 
 .notes-nomination-votes {
@@ -325,8 +423,9 @@
     grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
   }
 
-  .notes-nomination-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .notes-nomination-add {
+    justify-self: start;
+    min-width: 200px;
   }
 
   .notes-voter-grid {

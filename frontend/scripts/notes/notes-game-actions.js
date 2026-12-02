@@ -518,6 +518,13 @@ export function updateNominationRecordField(dayNumber, nominationId, field, valu
 
   if (field === "nominatorSeat" || field === "nomineeSeat") {
     nomination[field] = normalizeSeatValue(value, getMaxSeatNumber(game));
+    // A filled-in nomination folds to one line by default; the one being edited stays open until
+    // the user folds it (or adds the next nomination).
+    const ui = ensureNotesState().ui;
+    ui.nominationExpanded = ui.nominationExpanded || {};
+    if (!(nomination.id in ui.nominationExpanded)) {
+      ui.nominationExpanded[nomination.id] = true;
+    }
   } else if (field === "note") {
     nomination.note = value;
   }
