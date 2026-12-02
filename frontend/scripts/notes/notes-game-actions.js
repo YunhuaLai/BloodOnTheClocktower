@@ -3,7 +3,7 @@ import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBa
 import { remapGameSeats } from "./notes-seat-remap.js";
 import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
 import { findAcquiredRole } from "./notes-acquired-abilities.js";
-import { createNominationRecord, getDayRecord, normalizeAliveCount, normalizeSeatValue, syncAutoExecutionStatuses, touchDayPublicRecord } from "./notes-day-records.js";
+import { createNominationRecord, getDayRecord, normalizeAliveCount, normalizeSeatValue, syncAutoExecutionStatuses, syncAutoGhostVotes, touchDayPublicRecord } from "./notes-day-records.js";
 import { isKnownDeadVoterOnDay } from "./notes-death.js";
 import { newTimelineTypeOptions, phaseTypeOptions, scriptModeOptions, state } from "../state.js";
 import { createId } from "../utils.js";
@@ -588,6 +588,9 @@ export function restoreDeletedNomination(dayNumber) {
       Object.assign(player, JSON.parse(JSON.stringify(entry.before)));
     }
   });
+  // The snapshot's ghost vote mark is from before the deletion; votes may have changed since. Only a
+  // hand-set mark is given back as it was: an automatic one follows the votes as they are now.
+  syncAutoGhostVotes(game);
   saveNotesState();
   renderNotesPage();
   return deleted.nomination.id;

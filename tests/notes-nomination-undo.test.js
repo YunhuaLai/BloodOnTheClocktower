@@ -356,6 +356,66 @@ test("a player changed by hand while 撤销 waits keeps the change", async (t) =
   assert.deepEqual(player(game, 5), edited);
 });
 
+// Seat 5 executed on day 1; the game is on day 2, where seat 6 is nominated.
+function executeFiveThenDayTwo(modules, dayTwoVoters) {
+  const game = openGame(modules, "player", { phaseType: "day", phaseNumber: 2 });
+  const id = nominate(modules, game, 1, 5, [1, 2, 3, 4]);
+  assert.equal(player(game, 5).status, "executed");
+  const dayTwo = nominate(modules, game, 2, 6, dayTwoVoters);
+  return { game, id, dayTwo };
+}
+
+test("撤销 drops an automatic ghost vote whose dead vote was taken back while it waited", async (t) => {
+  const modules = await loadFrontend(t);
+  const { game, id, dayTwo } = executeFiveThenDayTwo(modules, [5]);
+  assert.equal(player(game, 5).ghostVoteUsed, true);
+  assert.equal(player(game, 5).ghostVoteSource, "auto");
+
+  remove(modules, 1, id);
+  assert.equal(player(game, 5).status, "alive");
+  assert.equal(player(game, 5).ghostVoteUsed, false);
+  vote(modules, 2, dayTwo, [5], false);
+  undo(modules, 1);
+  assert.equal(player(game, 5).status, "executed");
+  assert.equal(player(game, 5).ghostVoteUsed, false);
+  assert.equal(player(game, 5).ghostVoteSource, "");
+  // What is saved agrees too.
+  modules.notes.flushNotesState();
+  const saved = JSON.parse(modules.storage.get("botc-game-notes-v1"));
+  const savedFive = saved.games.find((item) => item.id === game.id).players.find((item) => item.seat === 5);
+  assert.equal(savedFive.ghostVoteUsed, false);
+  assert.equal(savedFive.ghostVoteSource, "");
+});
+
+test("撤销 marks the ghost vote of a dead vote cast while it waited", async (t) => {
+  const modules = await loadFrontend(t);
+  const { game, id, dayTwo } = executeFiveThenDayTwo(modules, []);
+  assert.equal(player(game, 5).ghostVoteUsed, false);
+
+  remove(modules, 1, id);
+  vote(modules, 2, dayTwo, [5]);
+  // Alive now, so the vote is no dead vote yet.
+  assert.equal(player(game, 5).ghostVoteUsed, false);
+  undo(modules, 1);
+  assert.equal(player(game, 5).status, "executed");
+  assert.equal(player(game, 5).ghostVoteUsed, true);
+  assert.equal(player(game, 5).ghostVoteSource, "auto");
+});
+
+test("撤销 keeps a hand-marked ghost vote even after the dead vote was taken back", async (t) => {
+  const modules = await loadFrontend(t);
+  const { game, id, dayTwo } = executeFiveThenDayTwo(modules, [5]);
+  setPlayerField(modules, 5, "ghostVoteUsed", true);
+  assert.equal(player(game, 5).ghostVoteSource, "manual");
+
+  remove(modules, 1, id);
+  vote(modules, 2, dayTwo, [5], false);
+  undo(modules, 1);
+  assert.equal(player(game, 5).status, "executed");
+  assert.equal(player(game, 5).ghostVoteUsed, true);
+  assert.equal(player(game, 5).ghostVoteSource, "manual");
+});
+
 test("a traveller joining or leaving drops the waiting 撤销", async (t) => {
   const modules = await loadFrontend(t);
   const game = openGame(modules);
