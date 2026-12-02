@@ -50,8 +50,14 @@ abilityData:
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-5
+      reviewerKind: ai
+      reviewedAt: '2026-12-02'
+      scope: 推理画像 poison_drunk 误报复查
+      note: 规则说明：醉酒的玩家与酒鬼得到的信息必然错误，本身不让任何人醉酒或得到错误信息，不写推理画像（不算 poison_drunk 来源）
     timing:
       phase: passive
       event: null
@@ -78,8 +84,3 @@ abilityData:
       repeatMode: none
       defaultRows: 0
       fields: []
-  deduction:
-    status: world_effect
-    source: inferred
-    effectType: poison_drunk
-    note: ''

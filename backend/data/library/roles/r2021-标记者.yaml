@@ -103,8 +103,3 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
-  deduction:
-    status: world_effect
-    source: inferred
-    effectType: poison_drunk
-    note: ''
