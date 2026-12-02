@@ -40,6 +40,7 @@ async function loadFrontend(t) {
     shell: await load("notes/notes-shell.js"),
     actions: await load("notes-actions.js"),
     days: await load("notes/notes-day-records.js"),
+    timeline: await load("notes/notes-timeline-render.js"),
   };
   t.after(() => {
     modules.notes.flushNotesState();
@@ -121,6 +122,17 @@ function dayGroup(html, dayNumber) {
   return chunk ? chunk.slice(0, chunk.indexOf("</details>")) : "";
 }
 
+// The lines of the day's 投票与处决 list, as text (tags dropped, spaces collapsed).
+function summaryLines(html) {
+  const list = html.match(/<ul class="timeline-day-summary"[\s\S]*?<\/ul>/);
+  if (!list) {
+    return [];
+  }
+  return [...list[0].matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((match) =>
+    match[1].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").replace(/ ([（：])/g, "$1").trim(),
+  );
+}
+
 function status(game, seat) {
   return game.players.find((player) => player.seat === seat).status;
 }
@@ -137,13 +149,13 @@ for (const mode of ["player", "storyteller"]) {
     pickSeat(modules, 1, id, "nomineeSeat", 2);
     let group = dayGroup(modules.app.innerHTML, 1);
     assert.ok(group.includes("投票与处决"));
-    assert.ok(group.includes("1号提名2号；无人投票（0票）；处决结果：无人处决"));
+    assert.deepEqual(summaryLines(group), ["1号 → 2号 0 票：无人投票", "处决结果：无人处决"]);
 
     vote(modules, 1, id, [1, 3, 4]);
     assert.equal(status(game, 2), "alive");
     vote(modules, 1, id, [5]);
     group = dayGroup(modules.app.innerHTML, 1);
-    assert.ok(group.includes("1号提名2号；1号、3号、4号、5号（4票）；处决结果：2号（4 票）"));
+    assert.deepEqual(summaryLines(group), ["1号 → 2号 4 票：1、3、4、5号 导致处决", "处决结果：2号（4 票）"]);
     assert.equal(status(game, 2), "executed");
     assert.deepEqual(game.players[1].death, { phaseType: "day", phaseNumber: 1, cause: "execution" });
     assert.ok(game.dayRecords[0].publicRecordSavedAt);
@@ -283,7 +295,7 @@ test("half-filled nominations make no summary; with a complete one they are coun
   const other = addNomination(modules, game);
   pickSeat(modules, 1, other, "nomineeSeat", 4);
   const group = dayGroup(modules.app.innerHTML, 1);
-  assert.ok(group.includes("（提名人待补）提名4号；无人投票（0票）；另有 1 次提名待补全；处决结果：无人处决"));
+  assert.deepEqual(summaryLines(group), ["提名人待补 → 4号 0 票：无人投票", "另有 1 次提名待补全", "处决结果：无人处决"]);
   assert.ok(!group.includes("未填"));
 });
 
@@ -336,7 +348,7 @@ test("older saves: saved days still show, days noted but never saved now show to
   modules.shell.renderNotesPage();
   const html = modules.app.innerHTML;
   assert.ok(dayGroup(html, 1).includes("处决结果：2号（4 票）"));
-  assert.ok(dayGroup(html, 2).includes("3号提名6号"));
+  assert.ok(dayGroup(html, 2).includes("3号 → 6号"));
   assert.ok(dayGroup(html, 2).includes("处决结果：6号（4 票）"));
   assert.equal(dayGroup(html, 3), "");
   assert.equal(status(game, 2), "executed");
@@ -444,4 +456,127 @@ test("the day panel keeps focus on the control in use and the page where it was"
   Object.defineProperty(modules.app, "innerHTML", originalInner);
   modules.app.innerHTML = value;
   assert.deepEqual(scrolls, [[0, 640]]);
+});
+
+// The day's 投票与处决 in the timeline: a list, one line per nomination, then 待补全, then the execution.
+test("the day summary lists each nomination on its own line and marks the one that executed", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  const below = addNomination(modules, game);
+  pickSeat(modules, 1, below, "nominatorSeat", 1);
+  pickSeat(modules, 1, below, "nomineeSeat", 2);
+  vote(modules, 1, below, [3, 1]);
+  const leading = addNomination(modules, game);
+  pickSeat(modules, 1, leading, "nominatorSeat", 3);
+  pickSeat(modules, 1, leading, "nomineeSeat", 5);
+  vote(modules, 1, leading, [6, 1, 2, 3, 4]);
+  const surpassed = addNomination(modules, game);
+  pickSeat(modules, 1, surpassed, "nomineeSeat", 6);
+  vote(modules, 1, surpassed, [1, 2, 3, 4]);
+  const silent = addNomination(modules, game);
+  pickSeat(modules, 1, silent, "nominatorSeat", 7);
+  pickSeat(modules, 1, silent, "nomineeSeat", 1);
+  addNomination(modules, game);
+
+  const html = dayGroup(modules.app.innerHTML, 1);
+  assert.ok(html.includes('<ul class="timeline-day-summary" aria-label="第 1 天投票与处决">'));
+  assert.deepEqual(summaryLines(html), [
+    "1号 → 2号 2 票：1、3号",
+    "3号 → 5号 5 票：1、2、3、4、6号 导致处决",
+    "提名人待补 → 6号 4 票：1、2、3、4号 被超过",
+    "7号 → 1号 0 票：无人投票",
+    "另有 1 次提名待补全",
+    "处决结果：5号（5 票）",
+  ]);
+  assert.equal((html.match(/导致处决/g) || []).length, 1);
+  assert.ok(html.includes('class="timeline-day-result is-executed"'));
+  // The edit button is unchanged.
+  assert.ok(html.includes('data-notes-action="edit-day-record" data-day-number="1">修改第 1 天提名</button>'));
+
+  // Plain text callers still get one readable line.
+  const record = game.dayRecords[0];
+  assert.equal(
+    modules.timeline.formatDayPublicSummary(game, record),
+    "1号提名2号；1号、3号（2票）；3号提名5号；1号、2号、3号、4号、6号（5票）；（提名人待补）提名6号；1号、2号、3号、4号（4票）；7号提名1号；无人投票（0票）；另有 1 次提名待补全；处决结果：5号（5 票）",
+  );
+  const summary = modules.timeline.getDayPublicSummary(game, record);
+  assert.deepEqual(summary.nominations.map((item) => item.tag?.kind || ""), ["", "executed", "surpassed", ""]);
+  assert.equal(summary.pending, 1);
+});
+
+test("the day summary says when the top votes tie", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  const first = addNomination(modules, game);
+  pickSeat(modules, 1, first, "nomineeSeat", 2);
+  vote(modules, 1, first, [1, 3, 4, 5]);
+  const second = addNomination(modules, game);
+  pickSeat(modules, 1, second, "nomineeSeat", 6);
+  vote(modules, 1, second, [1, 2, 3, 4]);
+  assert.deepEqual(summaryLines(dayGroup(modules.app.innerHTML, 1)), [
+    "提名人待补 → 2号 4 票：1、3、4、5号 平票",
+    "提名人待补 → 6号 4 票：1、2、3、4号 平票",
+    "处决结果：平票（4 票），无人处决",
+  ]);
+  assert.ok(!dayGroup(modules.app.innerHTML, 1).includes("导致处决"));
+});
+
+test("the day summary follows an execution set by hand, and says when the executed survived", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  const id = addNomination(modules, game);
+  pickSeat(modules, 1, id, "nominatorSeat", 1);
+  pickSeat(modules, 1, id, "nomineeSeat", 2);
+  vote(modules, 1, id, [1, 3, 4, 5]);
+  const other = addNomination(modules, game);
+  pickSeat(modules, 1, other, "nominatorSeat", 4);
+  pickSeat(modules, 1, other, "nomineeSeat", 5);
+  vote(modules, 1, other, [6]);
+
+  setOverride(modules, 1, "none");
+  assert.deepEqual(summaryLines(dayGroup(modules.app.innerHTML, 1)), [
+    "1号 → 2号 4 票：1、3、4、5号 上处决台，已手动更改",
+    "4号 → 5号 1 票：6号",
+    "处决结果：无人处决",
+  ]);
+
+  setOverride(modules, 1, "5");
+  assert.deepEqual(summaryLines(dayGroup(modules.app.innerHTML, 1)), [
+    "1号 → 2号 4 票：1、3、4、5号 上处决台，已手动更改",
+    "4号 → 5号 1 票：6号 手动处决",
+    "处决结果：5号（手动）",
+  ]);
+
+  setOverride(modules, 1, "");
+  game.dayRecords[0].executedSurvived = true;
+  modules.shell.renderNotesPage();
+  assert.deepEqual(summaryLines(dayGroup(modules.app.innerHTML, 1)).at(-1), "处决结果：2号（4 票）（未死亡）");
+  assert.ok(dayGroup(modules.app.innerHTML, 1).includes('<span class="timeline-day-survived">（未死亡）</span>'));
+});
+
+test("the day summary escapes what it shows", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  const id = addNomination(modules, game);
+  pickSeat(modules, 1, id, "nomineeSeat", 2);
+  // Hand-edited or damaged data: seat fields that are not numbers.
+  const nomination = game.dayRecords[0].nominations[0];
+  nomination.nominatorSeat = '<img src=x onerror="alert(1)">';
+  nomination.voterSeats = ["<script>x</script>", "1"];
+  // The page normalises the stored game first, so nothing of it reaches the list...
+  modules.shell.renderNotesPage();
+  const page = dayGroup(modules.app.innerHTML, 1);
+  assert.ok(page.includes("timeline-day-summary"));
+  assert.ok(!page.includes("<img") && !page.includes("<script>"));
+
+  // ...and the list escapes whatever it is given all the same.
+  const record = {
+    dayNumber: 1,
+    nominations: [{ id: "x", nominatorSeat: '<img src=x onerror="alert(1)">', nomineeSeat: "2", voterSeats: ["<script>x</script>", "1"] }],
+  };
+  const html = modules.timeline.renderDayPublicSummary(modules.timeline.getDayPublicSummary(game, record), 1);
+  assert.ok(!html.includes("<img"));
+  assert.ok(!html.includes("<script>"));
+  assert.ok(html.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;号 → 2号"));
+  assert.ok(html.includes("&lt;script&gt;x&lt;/script&gt;"));
 });

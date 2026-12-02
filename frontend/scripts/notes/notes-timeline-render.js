@@ -252,6 +252,82 @@ export function formatDayPublicSummary(game, record) {
   ].join("；");
 }
 
+// The worded mark a nomination gets in the day summary, read off getNominationVoteStatuses (never
+// worked out here): the one that put its nominee to death, a tie, one that was outvoted, and what a
+// hand-set execution changed. Below the threshold says nothing more than its vote count.
+function getSummaryNominationTag(voteStatus) {
+  if (!voteStatus) {
+    return null;
+  }
+  const { status, manual, executed } = voteStatus;
+  if (executed) {
+    return { kind: "executed", label: "手动处决" };
+  }
+  if (status === "leading") {
+    return manual ? { kind: "overruled", label: "上处决台，已手动更改" } : { kind: "executed", label: "导致处决" };
+  }
+  if (status === "tied") {
+    return manual ? { kind: "overruled", label: "平票，已手动更改" } : { kind: "tied", label: "平票" };
+  }
+  if (status === "surpassed") {
+    return { kind: "surpassed", label: "被超过" };
+  }
+  return null;
+}
+
+/**
+ * The day's 投票与处决 summary as data for the timeline list: one item per nomination with a
+ * nominee (in nomination order), how many are still being filled in, and the execution. Only built
+ * for a day with hasDayPublicSummary. formatDayPublicSummary is the same summary as one line of text.
+ */
+export function getDayPublicSummary(game, record) {
+  const nominations = record.nominations || [];
+  const complete = nominations.filter(isNominationComplete);
+  const voteStatuses = getNominationVoteStatuses(game, record);
+  const result = resolveDayExecution(game, record);
+  return {
+    nominations: complete.map((nomination) => {
+      const voterSeats = (Array.isArray(nomination.voterSeats) ? nomination.voterSeats : [])
+        .map(String)
+        .sort((left, right) => Number(left) - Number(right));
+      return {
+        id: nomination.id,
+        headline: formatNominationHeadline(nomination),
+        votes: voterSeats.length,
+        voters: voterSeats.length ? `${voterSeats.join("、")}号` : "无人投票",
+        tag: getSummaryNominationTag(voteStatuses.get(nomination.id)),
+      };
+    }),
+    pending: nominations.length - complete.length,
+    execution: {
+      text: `处决结果：${formatExecutionResult(result)}`,
+      survived: Boolean(record.executedSurvived && result.seat),
+      executed: Boolean(result.seat),
+    },
+  };
+}
+
+export function renderDayPublicSummary(summary, dayNumber) {
+  const items = [
+    ...summary.nominations.map(
+      (nomination) => `
+        <li class="timeline-day-nomination${nomination.tag ? ` is-${nomination.tag.kind}` : ""}">
+          <strong class="timeline-day-who">${escapeHtml(nomination.headline)}</strong>
+          <span class="timeline-day-votes"><b>${nomination.votes} 票</b>：${escapeHtml(nomination.voters)}</span>
+          ${nomination.tag ? `<span class="timeline-day-tag is-${nomination.tag.kind}">${escapeHtml(nomination.tag.label)}</span>` : ""}
+        </li>
+      `,
+    ),
+    ...(summary.pending ? [`<li class="timeline-day-pending">另有 ${summary.pending} 次提名待补全</li>`] : []),
+    `
+      <li class="timeline-day-result${summary.execution.executed ? " is-executed" : ""}">
+        <strong>${escapeHtml(summary.execution.text)}</strong>${summary.execution.survived ? `<span class="timeline-day-survived">（未死亡）</span>` : ""}
+      </li>
+    `,
+  ];
+  return `<ul class="timeline-day-summary" aria-label="第 ${dayNumber} 天投票与处决">${items.join("")}</ul>`;
+}
+
 function formatExecutionResult(result) {
   if (!result.seat) {
     return result.tied ? `平票（${result.votes} 票），无人处决` : "无人处决";
@@ -513,6 +589,7 @@ function getStructuredTimelineItems(game, record) {
           title: "投票与处决",
           meta: "白天末尾",
           text: formatDayPublicSummary(game, record),
+          summary: getDayPublicSummary(game, record),
         },
       ]
     : [];
@@ -635,7 +712,7 @@ function renderStructuredItem(item) {
           ${escapeHtml(item.title)}
         </strong>
       </div>
-      <p>${escapeHtml(item.text)}</p>
+      ${item.summary ? renderDayPublicSummary(item.summary, item.dayNumber) : `<p>${escapeHtml(item.text)}</p>`}
       ${
         item.isPublic
           ? `<button type="button" class="note-icon-button" data-notes-action="edit-day-record" data-day-number="${item.dayNumber}">修改第 ${item.dayNumber} 天提名</button>`

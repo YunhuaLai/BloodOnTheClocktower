@@ -663,6 +663,105 @@
   border-left-color: var(--ink);
 }
 
+/* A day's 投票与处决: one line per nomination, then what is still missing, then the execution. */
+.timeline-day-summary {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-day-summary li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.timeline-day-nomination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: baseline;
+  padding: 6px 8px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.timeline-day-nomination.is-executed {
+  border-color: var(--red);
+}
+
+.timeline-day-who {
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* Who and the mark on the first line, the votes on their own line (read in source order: who, votes, mark). */
+.timeline-day-votes {
+  flex: 1 1 100%;
+  order: 1;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.timeline-day-votes b {
+  color: var(--ink);
+}
+
+.timeline-day-tag {
+  padding: 0 7px;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 20px;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+
+.timeline-day-tag.is-executed {
+  color: #fff;
+  background: var(--red);
+  border-color: var(--red);
+}
+
+.timeline-day-tag.is-tied {
+  color: #6b4c05;
+  background: #fbf1d6;
+  border-color: var(--gold);
+}
+
+.timeline-day-tag.is-surpassed,
+.timeline-day-tag.is-overruled {
+  color: var(--muted);
+  border-color: var(--line);
+}
+
+.timeline-day-tag.is-overruled {
+  border-style: dashed;
+}
+
+.timeline-day-pending {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.timeline-day-result {
+  padding-top: 6px;
+  color: var(--ink);
+  font-size: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.timeline-day-result.is-executed strong {
+  color: var(--red);
+}
+
+.timeline-day-survived {
+  color: var(--muted);
+  font-weight: 800;
+}
+
 .note-icon-button {
   justify-self: start;
   min-height: 36px;
