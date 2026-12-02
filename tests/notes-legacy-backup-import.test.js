@@ -75,7 +75,12 @@ function renderTab(modules, game, tab) {
 }
 
 function publicSummaries(html) {
-  return [...html.matchAll(/timeline-entry--public[\s\S]*?<p>([^<]*)<\/p>/g)].map((match) => match[1]);
+  // Each day's 投票与处决 list, its lines as text joined with " / ".
+  return [...html.matchAll(/<ul class="timeline-day-summary"[\s\S]*?<\/ul>/g)].map((list) =>
+    [...list[0].matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)]
+      .map((match) => match[1].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").replace(/ ([（：])/g, "$1").trim())
+      .join(" / "),
+  );
 }
 
 const playerStates = (game) => game.players.map((player) => [player.seat, player.status, player.death?.phaseType || "", player.death?.phaseNumber || null]);
@@ -159,8 +164,8 @@ test("each imported game shows its 玩家 / 时间线 / 推理 (and 说书人) t
 
   let html = renderTab(modules, playerGame, "timeline");
   assert.deepEqual(publicSummaries(html), [
-    "1号提名6号；1号、7号（2票）；另有 1 次提名待补全；处决结果：6号（2 票）",
-    "1号提名2号；1号、3号、4号、5号（4票）；处决结果：2号（4 票）",
+    "1号 → 6号 2 票：1、7号 导致处决 / 另有 1 次提名待补全 / 处决结果：6号（2 票）",
+    "1号 → 2号 4 票：1、3、4、5号 导致处决 / 处决结果：2号（4 票）",
   ]);
   assert.ok(html.includes('timeline-type--vote">投票<'));
   assert.ok(html.includes('timeline-type--nomination">提名<'));
@@ -171,7 +176,7 @@ test("each imported game shows its 玩家 / 时间线 / 推理 (and 说书人) t
   assert.ok(renderTab(modules, playerGame, "deduction").includes("6号像恶魔"));
 
   html = renderTab(modules, storytellerGame, "timeline");
-  assert.deepEqual(publicSummaries(html), ["5号提名4号；1号、2号（2票）；处决结果：4号（手动）"]);
+  assert.deepEqual(publicSummaries(html), ["5号 → 4号 2 票：1、2号 手动处决 / 处决结果：4号（手动）"]);
   assert.ok(renderTab(modules, storytellerGame, "storyteller").includes("小恶魔"));
 
   html = renderTab(modules, oldestGame, "timeline");
