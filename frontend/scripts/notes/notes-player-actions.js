@@ -504,10 +504,6 @@ export function togglePlayerStoryMarker(playerId, marker) {
 }
 
 function getPlayerFieldCycleValues(field) {
-  if (field === "status") {
-    return ["alive", "night-dead", "executed", "unclear"];
-  }
-
   if (field === "alignment") {
     return ["unknown", "good", "evil", "suspect"];
   }
@@ -519,10 +515,38 @@ function getPlayerFieldCycleValues(field) {
   return [];
 }
 
+// 状态 cycles 存 → 夜 → 处 → 白 → ? → 存. 白 (died during the day to an ability: Psychopath, Golem, Slayer ...)
+// is not a stored status: it is the non-execution dead status with death cause "day", the same record
+// the death editor's 死因 select writes, so saves, backups and the deduction need no new value.
+const statusCycleSteps = ["alive", "night", "executed", "day", "unclear"];
+
+function getStatusCycleStep(player) {
+  if (player.status === "night-dead") {
+    return player.death?.cause === "day" ? "day" : "night";
+  }
+
+  return statusCycleSteps.includes(player.status) ? player.status : "alive";
+}
+
+function cyclePlayerStatus(draft) {
+  const game = getActiveGame();
+  const next = statusCycleSteps[(statusCycleSteps.indexOf(getStatusCycleStep(draft)) + 1) % statusCycleSteps.length];
+  if (next === "day") {
+    applyDeathCause(draft, "day", game);
+  } else {
+    applyStatusChange(draft, next === "night" ? "night-dead" : next, game);
+  }
+  return true;
+}
+
 export function cyclePlayerFieldValue(playerId, field) {
   const draft = ensurePlayerDraftForId(playerId);
   if (!draft) {
     return false;
+  }
+
+  if (field === "status") {
+    return cyclePlayerStatus(draft);
   }
 
   const values = getPlayerFieldCycleValues(field);
