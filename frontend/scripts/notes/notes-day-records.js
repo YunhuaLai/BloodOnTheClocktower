@@ -2,34 +2,24 @@ import {
   createDayExecutionRules,
   normalizeAliveCount,
   normalizeAutoExecutionApplied,
+  normalizeDayRecords as normalizeDayRecordsShared,
   normalizeSeatValue,
   normalizeVoteSeats,
 } from "../deduction/day-records.js";
+import { normalizeDayNumber } from "../deduction/timeline.js";
 import { createId } from "../utils.js";
 import { getMaxSeatNumber } from "./notes-core.js";
-import { isAliveDuringDay, isDeadStatus, isKnownDeadVoterOnDay, normalizeDeath, normalizeGhostVoteSource } from "./notes-death.js";
+import { isDeadStatus, isKnownDeadVoterOnDay, normalizeDeath, normalizeGhostVoteSource } from "./notes-death.js";
 
-// The execution rules live in ../deduction/day-records.js, shared with the deduction. The notes page
-// runs them over its own day records (getDayRecord below normalizes game.dayRecords in place first)
-// and its own alive-during-day rule (notes-death.js).
+// Day records and the execution rules live in ../deduction/day-records.js, shared with the
+// deduction: the same normal form (normalizeDayRecords) and the same rules. The notes page adds what
+// only it needs: fresh ids for new records, time stamps, and normalizing game.dayRecords in place.
 export { normalizeAliveCount, normalizeAutoExecutionApplied, normalizeSeatValue };
-
-function clampNumber(value, min, max) {
-  return Math.min(Math.max(value, min), max);
-}
-
-function normalizeExecutionOverride(value, playerCount) {
-  if (value === "none") {
-    return "none";
-  }
-
-  return normalizeSeatValue(value, playerCount);
-}
 
 export function createDayRecord(dayNumber) {
   return {
     id: createId("day"),
-    dayNumber: clampNumber(Number(dayNumber) || 1, 1, 99),
+    dayNumber: normalizeDayNumber(dayNumber),
     abilityRecords: [],
     nominations: [],
     executionOverride: "",
@@ -54,94 +44,21 @@ export function createNominationRecord() {
   };
 }
 
-function normalizeNomination(nomination, playerCount) {
-  return {
-    id: nomination?.id || createId("nomination"),
-    nominatorSeat: normalizeSeatValue(nomination?.nominatorSeat, playerCount),
-    nomineeSeat: normalizeSeatValue(nomination?.nomineeSeat, playerCount),
-    voterSeats: normalizeVoteSeats(nomination?.voterSeats, playerCount),
-    note: String(nomination?.note || ""),
-    createdAt: nomination?.createdAt || new Date().toISOString(),
-  };
-}
-
-function normalizePhaseType(value) {
-  return value === "night" ? "night" : "day";
-}
-
-function normalizeAbilityRecord(record, playerCount) {
-  const source = record?.source === "storyteller" ? "storyteller" : "player";
-
-  return {
-    id: record?.id || createId("ability"),
-    source,
-    phaseType: normalizePhaseType(record?.phaseType),
-    order: Number.isFinite(Number(record?.order)) ? Number(record.order) : 9999,
-    playerId: String(record?.playerId || ""),
-    seat: normalizeSeatValue(record?.seat, playerCount),
-    playerName: String(record?.playerName || ""),
-    roleId: String(record?.roleId || ""),
-    acquiredAbilityId: String(record?.acquiredAbilityId || ""),
-    roleName: String(record?.roleName || ""),
-    rowIndex: Math.max(Number(record?.rowIndex) || 1, 1),
-    text: String(record?.text || ""),
-    updatedAt: record?.updatedAt || "",
-  };
-}
-
+// The shared normal form, plus the notes page's time stamps: a nomination saved without a time gets
+// the current one, and publicRecordSavedAt follows whether the day has a summary to show.
 export function normalizeDayRecords(records, playerCount) {
-  const normalized = [];
+  const normalized = normalizeDayRecordsShared(records, playerCount);
+  let now = "";
+  const stamp = () => (now ||= new Date().toISOString());
 
-  (Array.isArray(records) ? records : []).forEach((record) => {
-    const dayNumber = clampNumber(Number(record?.dayNumber) || 1, 1, 99);
-    const dayRecord =
-      normalized.find((item) => item.dayNumber === dayNumber) || createDayRecord(dayNumber);
-
-    if (!normalized.includes(dayRecord)) {
-      dayRecord.id = record?.id || dayRecord.id;
-      normalized.push(dayRecord);
-    }
-
-    dayRecord.abilityRecords.push(
-      ...(Array.isArray(record?.abilityRecords)
-        ? record.abilityRecords
-            .map((abilityRecord) =>
-              normalizeAbilityRecord(abilityRecord, playerCount),
-            )
-            .filter((abilityRecord) => abilityRecord.seat && abilityRecord.text)
-        : []),
-    );
-
-    dayRecord.nominations.push(
-      ...(Array.isArray(record?.nominations)
-        ? record.nominations.map((nomination) =>
-            normalizeNomination(nomination, playerCount),
-          )
-        : []),
-    );
-
-    const override = normalizeExecutionOverride(record?.executionOverride, playerCount);
-    if (override || record?.executionOverride === "none") {
-      dayRecord.executionOverride = override || "none";
-    }
-
-    if (record?.executedSurvived) {
-      dayRecord.executedSurvived = true;
-    }
-
-    const aliveCount = normalizeAliveCount(record?.aliveCount);
-    if (aliveCount) {
-      dayRecord.aliveCount = aliveCount;
-    }
-
-    if (record?.publicRecordSavedAt) {
-      dayRecord.publicRecordSavedAt = String(record.publicRecordSavedAt);
-    }
-  });
-
-  // Older versions only showed a day's summary after 保存到白天末尾. Now it follows the day's content:
-  // a day noted but never saved gets a summary, and a stamp left on a day with nothing to show goes.
   normalized.forEach((record) => {
+    record.nominations.forEach((nomination) => {
+      nomination.createdAt ||= stamp();
+    });
+
+    // Older versions only showed a day's summary after 保存到白天末尾. Now it follows the day's
+    // content: a day noted but never saved gets a summary, and a stamp left on a day with nothing to
+    // show goes.
     if (!hasDayPublicSummary(record)) {
       record.publicRecordSavedAt = "";
     } else if (!record.publicRecordSavedAt) {
@@ -149,7 +66,7 @@ export function normalizeDayRecords(records, playerCount) {
     }
   });
 
-  return normalized.sort((left, right) => left.dayNumber - right.dayNumber);
+  return normalized;
 }
 
 // A nomination counts once someone is nominated: votes only count toward an execution then, and it
@@ -196,7 +113,7 @@ export function ensureDayRecords(game) {
 
 export function getDayRecord(game, dayNumber, createIfMissing = false) {
   const records = ensureDayRecords(game);
-  const normalizedDay = clampNumber(Number(dayNumber) || 1, 1, 99);
+  const normalizedDay = normalizeDayNumber(dayNumber);
   let record = records.find((item) => item.dayNumber === normalizedDay) || null;
 
   if (!record && createIfMissing) {
@@ -221,7 +138,6 @@ export const {
   hasDayActionHistory,
 } = createDayExecutionRules({
   getDayRecord: (game, dayNumber) => getDayRecord(game, dayNumber),
-  isAliveDuringDay,
 });
 
 // Where each nomination with a nominee stands against the day's threshold, read off the automatic

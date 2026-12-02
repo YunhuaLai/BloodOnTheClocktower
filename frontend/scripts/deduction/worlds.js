@@ -7,6 +7,7 @@
 // including the dead former demon) and carries `succession`. Checks read a world through
 // viewAt(world, phase), which gives who was demon/minion when the information was learnt.
 import { getStandardSetup } from "./setup.js";
+import { normalizeDeath } from "./deaths.js";
 import { aliveAtOrNow, demonAt } from "./timeline.js";
 
 function combinations(items, size) {
@@ -48,9 +49,8 @@ function seatPlayer(players, seat) {
 }
 
 function deathPhaseOf(player) {
-  const number = Number.parseInt(player?.death?.phaseNumber, 10);
-  const type = player?.death?.phaseType;
-  return (type === "night" || type === "day") && Number.isFinite(number) ? { type, number } : null;
+  const death = normalizeDeath(player?.death, player?.status);
+  return death?.phaseType ? { type: death.phaseType, number: death.phaseNumber } : null;
 }
 
 function aliveDuring(player, phase) {
@@ -75,8 +75,7 @@ function successionVariants(base, players, effects) {
   }
 
   const phase = deathPhaseOf(demonPlayer);
-  const cause =
-    demonPlayer.death?.cause || (demonPlayer.status === "executed" ? "execution" : demonPlayer.status === "night-dead" ? "night" : "");
+  const cause = normalizeDeath(demonPlayer.death, demonPlayer.status)?.cause || "";
   const diedAtNight = phase ? phase.type === "night" : cause !== "execution";
   const aliveCount = players.filter((player) => player === demonPlayer || aliveDuring(player, phase)).length;
   // Without a recorded death phase the alive count would be today's: do not hold it against minAlive.

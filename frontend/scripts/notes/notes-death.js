@@ -1,6 +1,18 @@
 // Death records: when a player died (phase) and why (cause), plus whether their
 // dead vote is spent. `player.status` stays the source of alive/dead; `player.death`
-// only adds detail and is null for living players.
+// only adds detail and is null for living players. The normal form (normalizeDeath) and whether a
+// player was alive during a day (isAliveDuringDay) are the deduction's (../deduction/deaths.js and
+// ../deduction/timeline.js), so the notes page and the analysis read deaths the same way.
+import {
+  DEATH_CAUSES,
+  getDefaultCauseForStatus,
+  isDeadStatus,
+  normalizeDeath,
+  normalizePhaseNumber,
+} from "../deduction/deaths.js";
+import { isAliveDuringDay } from "../deduction/timeline.js";
+
+export { isAliveDuringDay };
 
 export const deathCauseOptions = [
   { value: "execution", label: "处决", short: "处" },
@@ -9,40 +21,12 @@ export const deathCauseOptions = [
   { value: "unknown", label: "原因不明", short: "死" },
 ];
 
-const deathCauses = new Set(deathCauseOptions.map((option) => option.value));
-const deadStatuses = new Set(["night-dead", "executed"]);
+const deathCauses = new Set(DEATH_CAUSES);
 
-export function isDeadStatus(status) {
-  return deadStatuses.has(status);
-}
-
-function normalizePhaseNumber(value) {
-  const number = Number.parseInt(value, 10);
-  return Number.isFinite(number) && number >= 1 && number <= 99 ? number : null;
-}
+export { isDeadStatus, normalizeDeath };
 
 export function getStatusForDeathCause(cause) {
   return cause === "execution" ? "executed" : "night-dead";
-}
-
-function getDefaultCauseForStatus(status) {
-  return status === "executed" ? "execution" : "night";
-}
-
-export function normalizeDeath(death, status) {
-  if (!isDeadStatus(status)) {
-    return null;
-  }
-
-  const phaseNumber = normalizePhaseNumber(death?.phaseNumber);
-  const phaseType = phaseNumber && ["night", "day"].includes(death?.phaseType) ? death.phaseType : "";
-  const cause = deathCauses.has(death?.cause) ? death.cause : getDefaultCauseForStatus(status);
-
-  return {
-    phaseType,
-    phaseNumber: phaseType ? phaseNumber : null,
-    cause,
-  };
 }
 
 // Phase a death most likely belongs to when it is marked during `game`'s current
@@ -165,30 +149,6 @@ export function getDeathBadge(player) {
   const death = normalizeDeath(player.death, player.status);
   const short = deathCauseOptions.find((option) => option.value === death.cause)?.short || "死";
   return `${short}${death.phaseNumber || ""}`;
-}
-
-// Whether the player was alive while day `dayNumber`'s votes were cast:
-// true / false, or null when their death has no recorded phase.
-export function isAliveDuringDay(player, dayNumber) {
-  if (player?.status === "alive") {
-    return true;
-  }
-
-  if (!isDeadStatus(player?.status)) {
-    return false;
-  }
-
-  const death = normalizeDeath(player.death, player.status);
-  if (!death.phaseType) {
-    return null;
-  }
-
-  const day = Number(dayNumber);
-  if (death.phaseType === "night") {
-    return death.phaseNumber > day;
-  }
-
-  return death.phaseNumber > day || (death.phaseNumber === day && death.cause === "execution");
 }
 
 // Whether every vote on day `dayNumber` was certainly cast after the death. A night

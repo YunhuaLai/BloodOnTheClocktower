@@ -1,8 +1,7 @@
 // Game-time queries for the deduction: every "was this player alive then?" check goes through here.
 // A phase is { type: "night" | "day", number }. Order: night 1 < day 1 < night 2 < day 2 < ...
+import { isDeadStatus, normalizeDeath } from "./deaths.js";
 import { phaseOrderIndex } from "./role-info-rows.js";
-
-const deadStatuses = new Set(["night-dead", "executed"]);
 
 /** Sort key of a phase; -1 when the type is neither night nor day. */
 function phaseIndex(type, number) {
@@ -42,25 +41,39 @@ function aliveAt(player, phase) {
     return true;
   }
 
-  if (!deadStatuses.has(player?.status)) {
+  if (!isDeadStatus(player?.status)) {
     return false;
   }
 
+  // The death as the notes page stores it (deaths.js): a phase outside 1-99 is no phase, an unknown
+  // cause is the status's.
   const at = phaseIndex(phase?.type, phase?.number);
-  const deathNumber = Number.parseInt(player?.death?.phaseNumber, 10);
-  const deathType = player?.death?.phaseType;
-  if (at < 0 || !Number.isFinite(deathNumber) || (deathType !== "night" && deathType !== "day")) {
+  const death = normalizeDeath(player.death, player.status);
+  if (at < 0 || !death.phaseType) {
     return null;
   }
 
-  const diedAt = phaseIndex(deathType, deathNumber);
+  const diedAt = phaseIndex(death.phaseType, death.phaseNumber);
   if (diedAt !== at) {
     return diedAt > at;
   }
 
   // Died in this very phase: only an execution leaves them alive for the rest of that day.
-  const cause = player.death.cause || (player.status === "executed" ? "execution" : "night");
-  return phase.type === "day" && cause === "execution";
+  return phase.type === "day" && death.cause === "execution";
+}
+
+/** A day number 1-99: missing, 0 or not a number is day 1, past 99 is day 99, fractions round down. */
+function normalizeDayNumber(value) {
+  return Math.min(Math.max(Math.trunc(Number(value)) || 1, 1), 99);
+}
+
+/**
+ * Whether the player was alive while day `dayNumber`'s votes were cast: aliveAt for that day, with
+ * the day number read like a day record's (normalizeDayNumber). true / false, or null when a dead
+ * player's death has no recorded phase. The notes page uses this same function (notes-death.js).
+ */
+function isAliveDuringDay(player, dayNumber) {
+  return aliveAt(player, { type: "day", number: normalizeDayNumber(dayNumber) });
 }
 
 /** Fallback used when the timeline cannot answer: the player's current status. */
@@ -117,6 +130,8 @@ export {
   aliveAtOrNow,
   deadSeatsAt,
   demonAt,
+  isAliveDuringDay,
+  normalizeDayNumber,
   phaseIndex,
   phaseOfRow,
 };
