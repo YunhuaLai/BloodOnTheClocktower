@@ -335,6 +335,32 @@ test("a templated information role that also poisons keeps its candidate profile
   );
 });
 
+test("a player who thinks it is a character it is not is a malfunction source", () => {
+  // The holder (酒鬼-like), in any wording, or other players.
+  [
+    ["你不知道你是弃徒，你会以为自己是一个在场的镇民角色,但其实你不是。", "outsider"],
+    ["你以为你是一名具有假面的镇民角色，但其实你不是。", "outsider"],
+    ["你以为你是一个其他角色，但其实你不是。如果在白天外来者都参与过提名，邪恶玩家会得知此信息。", "outsider"],
+    ["你以为你是柴郡猫，但你可能获取错误信息。", "outsider"],
+    ["你以为你是一个镇民或一个邪恶的恶魔，但其实你不是。", "outsider"],
+    ["你以为你是一个不在场的善良阵营身份，但其实你不是。", "outsider"],
+    ["两名互为对立阵营的玩家以为自己是盲目，但其实他们不是。", "townsfolk"],
+  ].forEach(([ability, type]) => assert.equal(effectOfPassive(ability, type), "poison_drunk", ability));
+
+  // Not a believed demon/minion or alignment, not when it keeps the ability (also in the next sentence), and not
+  // an evil holder.
+  [
+    ["你以为你是一个恶魔，但其实你不是。恶魔知道你是疯子。", "outsider"],
+    ["你以为你是勇者，但其实你不是。你拥有勇者相同的能力，但被你杀死的爪牙保留他的能力。", "outsider"],
+    ["非王的玩家都会转变为邪恶阵营，但他们会仍然以为自己是初始的阵营。", "demon"],
+    ["你以为你是巡山人，但其实你不是，你不会得知恶魔信息。", "demon"],
+    ["你拥有所有你以为你是或你需要“疯狂”证明的角色的能力。", "fabled"],
+  ].forEach(([ability, type]) => assert.equal(effectOfPassive(ability, type), null, ability));
+
+  // The holder's own hallucinations are its own information.
+  assert.equal(effectOfPassive("你无法复活。【当你抱起黑猫，你时常会出现幻觉（黑猫来访/错误信息/恐惧）】", "outsider"), null);
+});
+
 test("semantics sync neither adds a deduction to nor re-patterns a reviewed role", () => {
   const reviewed = makeRole("reviewed");
   const reviewedResult = syncRoleAbilitySemantics(reviewed, termsConfig);

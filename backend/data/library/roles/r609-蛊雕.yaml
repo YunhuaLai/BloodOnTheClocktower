@@ -76,8 +76,9 @@ abilityData:
     review:
       reviewer: claude-opus-5-5
       reviewerKind: ai
-      reviewedAt: '2026-11-23'
+      reviewedAt: '2026-12-02'
       scope: 常用角色第二批审核（被 ≥30 个剧本收录）
+      note: 2026-12-02 推理画像复核：加 effectType poison_drunk（每晚让一名善良玩家中毒）
   abilityMeta:
     pageType: pick_and_record
     phaseTiming: each_night
@@ -122,3 +123,4 @@ abilityData:
     source: inferred
     label: 可模板化：身份信息
     templates: []
+    effectType: poison_drunk

@@ -67,9 +67,9 @@ abilityData:
     review:
       reviewer: claude-opus-5-5
       reviewerKind: ai
-      reviewedAt: '2026-11-23'
+      reviewedAt: '2026-12-02'
       scope: 常用角色第二批审核（被 ≥30 个剧本收录）
-      note: 现有结构合理，未改动
+      note: 现有结构合理，未改动；2026-12-02 推理画像复核：加 effectType poison_drunk（邻近的一名善良玩家醉酒）
   abilityMeta:
     pageType: no_input
     phaseTiming: passive
@@ -87,3 +87,8 @@ abilityData:
       repeatMode: none
       defaultRows: 0
       fields: []
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: poison_drunk
+    note: 邻近的一名善良玩家醉酒

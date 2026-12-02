@@ -71,8 +71,9 @@ abilityData:
     review:
       reviewer: claude-opus-5-5
       reviewerKind: ai
-      reviewedAt: '2026-11-23'
+      reviewedAt: '2026-12-02'
       scope: 常用角色第二批审核（被 ≥30 个剧本收录）
+      note: 2026-12-02 推理画像复核：加 effectType poison_drunk（所选镇民醉酒并死亡（死亡时触发的信息可能出错））
   abilityMeta:
     pageType: pick_and_record
     phaseTiming: night
@@ -106,3 +107,4 @@ abilityData:
     source: inferred
     label: 可模板化：身份信息
     templates: []
+    effectType: poison_drunk

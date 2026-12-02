@@ -59,8 +59,9 @@ abilityData:
     review:
       reviewer: claude-opus-5-5
       reviewerKind: ai
-      reviewedAt: '2026-11-23'
+      reviewedAt: '2026-12-02'
       scope: s001/s002/s003 基础剧本审核
+      note: 2026-12-02 推理画像复核：去掉 poison_drunk（只让玩家清醒健康或能力生效两次，不造成失效）
     timing:
       phase: each_night
       event: null
@@ -107,8 +108,3 @@ abilityData:
           min: null
           max: null
           placeholder: null
-  deduction:
-    status: world_effect
-    source: manual
-    effectType: poison_drunk
-    note: 受益者清醒健康或能力生效两次。

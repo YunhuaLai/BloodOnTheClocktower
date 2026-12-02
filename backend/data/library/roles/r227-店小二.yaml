@@ -72,8 +72,9 @@ abilityData:
     review:
       reviewer: claude-opus-5-5
       reviewerKind: ai
-      reviewedAt: '2026-11-23'
+      reviewedAt: '2026-12-02'
       scope: 常用角色第二批审核（被 ≥30 个剧本收录）
+      note: 2026-12-02 推理画像复核：加 effectType poison_drunk（得知的两名善良玩家之一醉酒）
   abilityMeta:
     pageType: record_result_only
     phaseTiming: first_night
@@ -123,3 +124,4 @@ abilityData:
           source: result
           keys:
             - seat2
+    effectType: poison_drunk
