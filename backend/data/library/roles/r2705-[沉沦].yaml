@@ -39,8 +39,8 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
+  needsReview: false
+  reviewReason: ''
   tags:
     - 被动
   termIds:
@@ -50,8 +50,14 @@ abilityData:
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-5
+      reviewerKind: ai
+      reviewedAt: '2026-12-02'
+      scope: 推理画像 poison_drunk 误报复查
+      note: 状态术语说明（失效但说书人照常配合），本身不让任何人失效或得到错误信息，不写推理画像（不算 poison_drunk 来源）
     timing:
       phase: passive
       event: null

@@ -142,7 +142,7 @@ test("deduction sync keeps poison/drunk world effects of roles with nothing to r
 test("a role with nothing to record is a poison source only when its ability text causes poisoning", () => {
   const effectOf = (role) => syncRoleDeduction(role).abilityData.deduction?.effectType || null;
 
-  // Real sources: the role poisons / makes drunk / disables someone, itself included.
+  // Real sources: the role poisons / makes drunk / disables someone, or has someone get false information.
   [
     "每局游戏限一次，在夜晚时，你可以使所有镇民中毒并产生错误信息，直到下个黄昏。",
     "你不会醉酒或中毒。有一名恶魔中毒且与爪牙互相不认识。[+1恶魔，-1爪牙]",
@@ -166,6 +166,138 @@ test("a role with nothing to record is a poison source only when its ability tex
   oneShot.reminders = ["失去能力"];
   oneShot.abilityData.tags = ["失去能力"];
   assert.equal(effectOf(oneShot), null);
+});
+
+const effectOfPassive = (ability, type = "townsfolk") => {
+  const role = makePassiveRole(ability);
+  role.type = type;
+  return syncRoleDeduction(role).abilityData.deduction?.effectType || null;
+};
+
+test("rules, conditions and consequences of poisoning are not a poison source", () => {
+  [
+    // The poisoned state as a subject or a description.
+    "醉酒或中毒的玩家会失去能力，但会认为自己仍具有能力。醉酒或中毒的玩家不会得知自己醉酒或中毒。",
+    "1.中毒/醉酒的玩家信息必错（包括酒鬼）。2.间谍可以给魔典拍照。",
+    "在游戏的前三天，旅行者不能被流放。可选规则：中毒的镇民必定产生错误信息。",
+    "每局游戏限一次，在夜晚时*，你可以让所有中毒的善良玩家死亡。",
+    "中毒与醉酒状态只属于玩家。只要玩家拥有此异常状态，就一定会同时影响假面能力和基础能力。",
+    "中毒醉酒的玩家不会死亡，直到明天黎明。",
+    "戏子可能会得知一个善良的伪装。戏子在其首次中毒/醉酒期间可能会得知这一信息。",
+    // ...as something that does not matter, or the one who poisons you.
+    "中毒或醉酒不会影响你和存活邪恶玩家的能力使用，直到下个黎明。",
+    "从这个黄昏开始，直到下个黎明，让你中毒或醉酒的玩家会在当晚死亡。",
+    // A sentence whose condition is a poisoned state says what poisoning does.
+    "如果醉酒或中毒玩家的角色能力会给他提供信息，说书人可能会给出错误信息。",
+    "每个夜晚*，你要选择一名玩家：如果当晚他醉酒或中毒，你死亡。",
+    // A quoted reminder name.
+    "即使莉莉丝重新入场，其“中毒”的提示标记仍然继承；如果巡山人的能力产生了互动，会发生一些有利的事情。",
+  ].forEach((ability) => assert.equal(effectOfPassive(ability), null, ability));
+
+  // A condition that already holds the consequence, a concession that only opens the sentence, and a poisoned
+  // player who also cannot die are still sources.
+  [
+    "杀死你的玩家当天必须进行提名，否则如果他是鹅会一直醉酒，如果他是鸭会一直中毒，即使你已死亡。",
+    "每个夜晚*，你要选择一名玩家：即使你已死亡，被你选择的外来者醉酒并转变为善良阵营。",
+    "在你的首个夜晚，你要选择一名善良玩家：他中毒但不会死亡。",
+    "每个夜晚*，你要选择一名玩家：如果他存活，那么他要选择让自己失去能力，或死亡并保留能力直到下个黄昏。",
+  ].forEach((ability) => assert.equal(effectOfPassive(ability), "poison_drunk", ability));
+});
+
+test("a role that only loses its own ability, or only disables evil players, is not a poison source", () => {
+  // A player without ability gets no information rather than wrong information, and evil players' abilities
+  // give good players no information, so no recorded information can fail because of these.
+  [
+    "每个夜晚*，和你约会成功的玩家之一会得知你的角色，如果属性变为1，你失去能力。",
+    "在你拥有能力时首个被处决的善良玩家不会死亡，随后你失去能力。每个夜晚，你可以选择让你失去能力，直到下个黄昏。",
+    "你和恶魔被镇民的能力当做对方的角色，在夜晚时你可以令自己失去能力。",
+    "每个白天，你可以拜访说书人以回答一个问题，如果你答对了，你失去能力直至下个黎明。",
+    "每个白天，你可以编一个故事，当晚恶魔要猜测谁是落魄小说家。如果猜测错误，恶魔当晚失去能力。",
+    "每个夜晚，你和存活恶魔共同决定你们谁失去能力直到下个黄昏。",
+  ].forEach((ability) => assert.equal(effectOfPassive(ability), null, ability));
+
+  // Making itself drunk still counts: a drunk information role gets wrong information.
+  assert.equal(effectOfPassive("所有玩家在投票时闭眼。每个夜晚，你要选择自己是否醉酒直到下个黄昏。"), "poison_drunk");
+});
+
+test("all but one drunk counts as making players drunk", () => {
+  assert.equal(effectOfPassive("第三个夜晚结束时，存活的大名之一转变为邪恶。相同角色在场，只有一人不会醉酒。"), "poison_drunk");
+  // An immunity alone still does not.
+  assert.equal(effectOfPassive("所有玩家不会醉酒或中毒。"), null);
+});
+
+test("a role that has other players get false information is a malfunction source", () => {
+  [
+    "可能会有一名善良玩家得知一条虚假的信息，即使你已死亡。",
+    "每局游戏限一次，一名善良玩家可能会得知“有问题”的信息。",
+    "癫狂玩家的能力都会产生错误信息。",
+    "每局游戏限一次：晚上，你可以使自己进入警戒状态，所有当晚因自身能力选择你的玩家会产生错误信息。如果你因此中毒或醉酒，此技能失效。",
+    "所有玩家不会醉酒或中毒。如果你“疯狂”地证明你是“是酒鬼”，镇民玩家的能力会产生错误信息，即使你已死亡。",
+    "在等同于初始外来者数量的当晚，所有善良玩家的信息必定错误，直到下个黄昏。",
+    "本局游戏存在两名说书人，其中一位只会给出正确信息，另外一位只会给出错误信息。",
+  ].forEach((ability) => assert.equal(effectOfPassive(ability, "fabled"), "poison_drunk", ability));
+
+  // A good player who only thinks it is a good character (酒鬼-like) reports made-up information...
+  assert.equal(effectOfPassive("你不知道你是无忧鬼。你以为你是一个镇民角色，但其实你不是。", "outsider"), "poison_drunk");
+  // ...but not when it has that character's ability, nor when the holder is evil (its information is a lie).
+  assert.equal(effectOfPassive("你以为你是一个在场的镇民角色，且拥有该角色的能力。", "outsider"), null);
+  assert.equal(effectOfPassive("你以为你是一个善良角色，但其实你不是。恶魔会知道你是提线木偶。", "minion"), null);
+  // A player who thinks it still has its ability but does not.
+  assert.equal(effectOfPassive("每局游戏限一次，在夜晚时，你可以选择一名玩家：他会被当作存活且以为自己拥有能力，但其实没有。"), "poison_drunk");
+
+  // Not the holder's own unreliable information, false information another role causes, or what a player proves.
+  [
+    "如果与你邻近的玩家中有邪恶阵营，你会得知错误信息。",
+    "每个白天，你可以给说书人提供一条信息。如果信息正确，说书人会给你一条正确信息；如果信息错误，说书人会给你一条错误信息。",
+    "如果有村夫在场，隐士可以认为自己是村夫。奇遇角色会因为涡流的能力产生错误信息。",
+    "如果你死亡，当晚会有两名玩家死亡。如果你“疯狂”证明某条信息是错误的，可能会有更少的玩家因你的能力而死亡。",
+    "除首个夜晚，其他善良玩家不会醉酒、中毒或得知错误信息。",
+  ].forEach((ability) => assert.equal(effectOfPassive(ability), null, ability));
+});
+
+// A recordable role whose fields the schema rules do not template, so the text decides its profile.
+function makeRecordableRole(ability, extra = {}) {
+  const role = makeRole("needs_review");
+  role.ability = ability;
+  role.abilityData.interactionSchema = {
+    target: { repeatMode: "sequence", defaultRows: 3, fields: [seatField("seat", "选择对象")] },
+    result: { repeatMode: "none", defaultRows: 0, fields: [] },
+  };
+  Object.assign(role, extra);
+  return role;
+}
+
+test("recordable roles use the same poison test: ability text only, without concessions or rules", () => {
+  const effectOf = (role) => syncRoleDeduction(role).abilityData.deduction?.effectType || null;
+
+  assert.equal(effectOf(makeRecordableRole("每个夜晚，你要选择一名玩家：他中毒直到下个黄昏。")), "poison_drunk");
+  assert.equal(
+    effectOf(makeRecordableRole("每个夜晚，你要选择一名玩家：如果他是镇民，他的能力会产生错误信息，直到下个黄昏。")),
+    "poison_drunk",
+  );
+
+  // A reminder or tag alone is not a source, and the role falls through to its other labels.
+  const oneShot = makeRecordableRole("每局游戏限一次，在夜晚时*，你可以选择一名玩家：他死亡。", { reminders: ["失去能力"] });
+  oneShot.abilityData.tags = ["失去能力"];
+  assert.equal(effectOf(oneShot), null);
+  const nominator = makeRecordableRole("每局游戏限一次，你可以选择一名被提名过的玩家：你会得知他是否提名过邪恶玩家。", {
+    reminders: ["失去能力"],
+  });
+  assert.equal(effectOf(nominator), "action_history");
+
+  // Concessions, protections, conditions and the holder's own information are not sources either.
+  [
+    "每个夜晚，选择两名其他玩家，如果他们角色类型彼此不同，得知“成功”，即使你中毒或醉酒。",
+    "每个夜晚*，你要选择一名玩家，他不会中毒或醉酒直到下个黄昏，且在当晚不会死亡。",
+    "每个夜晚，你要选择一名玩家：他当晚只会因自身能力中毒、醉酒、疯狂或获得错误信息。",
+    "在你的首个夜晚，你要选择一名玩家：如果他中毒、醉酒或死亡，你可能会得知错误信息。",
+    "每个夜晚，你要选择一名玩家：如果你选中了爪牙，他会得知此事。所有被你选中的爪牙失去能力。",
+  ].forEach((ability) => assert.equal(effectOf(makeRecordableRole(ability)), null, ability));
+
+  // A reviewed role keeps whatever it has.
+  const reviewed = makeRecordableRole("每个夜晚，你要选择一名玩家：他中毒直到下个黄昏。");
+  reviewed.abilityData.abilitySemantics.reviewStatus = "reviewed";
+  assert.equal(syncRoleDeduction(reviewed).abilityData.deduction, undefined);
 });
 
 test("semantics sync neither adds a deduction to nor re-patterns a reviewed role", () => {

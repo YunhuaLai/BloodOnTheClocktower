@@ -498,41 +498,112 @@ function inferBySchema(abilityData, roleData = {}) {
   return null;
 }
 
+// effectType poison_drunk only turns on the generic "may malfunction" hypothesis (frontend/scripts/deduction/
+// effects.js isDegradedMalfunctionRole): any good player's failed information may then be explained as a
+// malfunction. So a role counts when it can make some player's information wrong: it poisons, makes drunk or
+// disables a player who may hold an information role, or has a player get false information.
 const POISON_WORDS = /中毒|醉酒|失去能力/;
 
-// Parts of an ability text that mention poisoning without causing it: concessions (即使你醉酒…), immunities
-// (不会醉酒或中毒, 免疫中毒, 不受…影响), "whether or not" / "except" asides, and conditions on the holder's own
-// state (如果你因此中毒…, 直到你中毒或者醉酒). A concession runs to the end of its sentence, since it often lists
-// states with commas (即使你醉酒，中毒或已死亡); the other patterns stay inside one clause.
-const NON_CAUSING_POISON_PARTS = [
-  /即使[^。；;！!？?]*/g,
+// Another player gets false information (乌鸦嘴, 骗人精, 涡流-like rules, 两名说书人之一只给出错误信息).
+const FALSE_INFO_WORDS =
+  /(?:错误|虚假|[“"]有问题[”"]|有问题)的?(?:信息|情报|通知|效果)|(?:信息|情报)(?:都|会|必定|必然|始终|是)+(?:错误|虚假)|产生错误|正误对调/;
+
+// The holder thinks it is a good character but is not, so the information it reports is made up (酒鬼-like).
+// Not when it does have that character's ability (双生子, 关羽: 且拥有该角色的能力) and not for an evil holder,
+// whose information is a lie anyway.
+const BELIEVES_GOOD_ROLE = /以为你是(?:一[个名])?(?:在场的?|不在场的?|其他)?(?:善良)?(?:镇民|善良)/;
+const KEEPS_BELIEVED_ABILITY = /拥有(?:该|这个|那个|此|他的|其)?[^。；;，,]{0,6}能力|获得你以为的角色能力/;
+
+// A player thinks it still has its ability but does not (死灵法师: 以为自己拥有能力，但其实没有).
+const THINKS_IT_HAS_ABILITY = /以为自己(?:仍)?(?:拥有|具有)[^。；;，,]{0,6}能力[，,]?但(?:其实|实际上)?(?:没有|不是)/;
+
+// "Only one of them is not drunk" (下克上: 相同角色在场，只有一人不会醉酒): everyone else is.
+const ALL_BUT_ONE_POISONED = /只有一(?:人|名[^，,。；;]{0,6})不(?:会)?(?:醉酒|中毒)/;
+
+// Parts of an ability text that mention poisoning or false information without causing it:
+// - concessions (即使你醉酒…) to the end of the sentence, since they often list states with commas
+//   (即使你醉酒，中毒或已死亡);
+// - "whether or not" / "except" asides;
+// - a sentence whose condition is a poisoned state (如果你因此中毒…, 直到你中毒或者醉酒, 如果醉酒或中毒玩家的
+//   角色能力会给他提供信息，说书人可能会给出错误信息): it says what poisoning does, not who causes it. Not a
+//   condition that already holds the consequence (如果他是鹅会一直醉酒);
+// - immunities and negations (不会醉酒或中毒, 免疫中毒, 不受…影响, 中毒或醉酒不会影响…, 不会得知错误信息,
+//   只会因自身能力中毒);
+// - the poisoned state as a description or a subject (醉酒的玩家获取的信息必然错误, 让所有中毒的善良玩家死亡,
+//   中毒与醉酒状态只属于玩家, 在其首次中毒/醉酒期间) to the end of the clause;
+// - the holder disabling only itself (你失去能力, 令自己失去能力): a role without ability gives no information at
+//   all, it does not give wrong information, so no recorded information can fail because of it; likewise a
+//   demon, minion or evil player losing its ability;
+// - the holder's own information being wrong by its own rule (如果…，你会得知错误信息, 说书人会给你一条错误信息):
+//   that is the role's own unreliable information, not a malfunction of other players;
+// - quoted reminder names (“中毒”的提示标记), what a player sets out to prove (“疯狂”证明某条信息是错误的), and
+//   false information caused by another role's ability (会因为涡流的能力产生错误信息).
+const CLAUSE = "[^，,。；;：:！!？?]";
+const STATE = "(?:中毒|醉酒)(?:(?:或|或者|与|和|、|/|／)?(?:中毒|醉酒))*";
+const NON_CAUSING_PARTS = [
+  new RegExp(`即使${CLAUSE}*(?:[，,、](?:或者?|你|已)*(?:中毒|醉酒|死亡|失去能力)(?:(?:或者?|、|和)(?:已)?(?:中毒|醉酒|死亡|失去能力))*)*`, "g"),
   /[（(][^）)]*(?:是否|无论|除外)[^）)]*[）)]/g,
   /(?:无论|不论)[^，,。；;：:！!？?]*/g,
-  /(?:不会|不受|不因|无法|不能|不再|免疫|免受|无视)[^，,。；;：:！!？?]*(?:中毒|醉酒|失去能力)/g,
-  /(?:如果|若|直到)你[^，,。；;：:！!？?]*?(?:醉酒|中毒)[^，,。；;：:！!？?]*/g,
+  /[“"「](?:中毒|醉酒)[”"」]/g,
+  new RegExp(`证明${CLAUSE}*`, "g"),
+  new RegExp(`(?:如果|假如|若|直到)[^，,。；;：:！!？?会则就]*?(?:醉酒|中毒)[^。；;！!？?]*`, "g"),
+  new RegExp(
+    `(?:不会|不受|不因|无法|不能|不再|免疫|免受|无视|只会因自身能力)${CLAUSE}*(?:中毒|醉酒|失去能力|错误的?信息|虚假的?信息)`,
+    "g",
+  ),
+  new RegExp(`${STATE}(?:状态|期间|${CLAUSE}{0,2}?不会?影响|的?(?:善良|邪恶)?(?:玩家|镇民|外来者|爪牙|恶魔|角色))${CLAUSE}*`, "g"),
+  /你(?:可以|要|会)?(?:选择)?(?:让|令|使)(?:你)?自己失去(?:你的)?能力/g,
+  /(?:让|令|使)?你(?:会|将|就|也|立即|永久|暂时)*失去(?:你的)?能力/g,
+  new RegExp(`(?:恶魔|爪牙|邪恶玩家)${CLAUSE}*?失去能力`, "g"),
+  new RegExp(`你(?:的能力)?(?:会|可能会?|将|必定|只会|也|就)*(?:得知|获得|获取|得到|产生|知晓|收到)${CLAUSE}*?(?:错误|虚假|有问题)${CLAUSE}*`, "g"),
+  new RegExp(`(?:给|告诉)你${CLAUSE}*?(?:错误|虚假)${CLAUSE}*`, "g"),
+  new RegExp(`因(?:为)?${CLAUSE}*?的能力(?:而)?产生错误${CLAUSE}*`, "g"),
 ];
 
-/** Whether the ability text itself has the role poison / make drunk / disable someone (itself included). */
-function abilityCausesPoison(roleData = {}) {
+function causingText(roleData = {}) {
   let text = String(roleData?.ability || "");
-  NON_CAUSING_POISON_PARTS.forEach((pattern) => {
+  NON_CAUSING_PARTS.forEach((pattern) => {
     text = text.replace(pattern, "");
   });
-  return POISON_WORDS.test(text);
+  return text;
+}
+
+function believesGoodRoleWithoutIt(roleData = {}) {
+  if (["minion", "demon"].includes(roleData?.type)) {
+    return false;
+  }
+
+  return String(roleData?.ability || "")
+    .split(/[。；;]/)
+    .some((sentence) => BELIEVES_GOOD_ROLE.test(sentence) && !KEEPS_BELIEVED_ABILITY.test(sentence));
+}
+
+/**
+ * Whether the ability text itself has the role make some player's information unreliable: it poisons, makes
+ * drunk or disables a player, has a player get false information, or is a good player who only thinks it is a
+ * good character. Only the ability text counts, not reminders (一次性能力的「失去能力」标记), tags or labels.
+ */
+function abilityCausesMalfunction(roleData = {}) {
+  const ability = String(roleData?.ability || "");
+  if (ALL_BUT_ONE_POISONED.test(ability) || THINKS_IT_HAS_ABILITY.test(ability) || believesGoodRoleWithoutIt(roleData)) {
+    return true;
+  }
+
+  const text = causingText(roleData);
+  return POISON_WORDS.test(text) || FALSE_INFO_WORDS.test(text);
 }
 
 function inferByText(abilityData, roleData = {}) {
-  if (!abilityData?.abilityMeta?.recordable) {
-    // Poisoning / drunkenness changes the possible worlds whether or not the notes page has anything to record
-    // (frontend/scripts/deduction/effects.js isDegradedMalfunctionRole): a passive poisoner (邻座镇民中毒) is
-    // not recordable but still a world effect. Only the ability text counts here, not reminders (一次性能力的
-    // 「失去能力」标记) or tags, and only where the role causes it (abilityCausesPoison). The other labels only
-    // explain why recorded rows are not checked; a role with nothing to record has none.
-    return abilityCausesPoison(roleData) ? worldEffect({ effectType: "poison_drunk" }, "inferred") : null;
+  // Poisoning / drunkenness / false information changes the possible worlds whether or not the notes page has
+  // anything to record: a passive poisoner (邻座镇民中毒) is not recordable but still a world effect. The same
+  // test holds for recordable roles (abilityCausesMalfunction).
+  if (abilityCausesMalfunction(roleData)) {
+    return worldEffect({ effectType: "poison_drunk" }, "inferred");
   }
 
-  if (textMatches(roleData, abilityData, POISON_WORDS)) {
-    return worldEffect({ effectType: "poison_drunk" }, "inferred");
+  // The other labels only explain why recorded rows are not checked; a role with nothing to record has none.
+  if (!abilityData?.abilityMeta?.recordable) {
+    return null;
   }
 
   if (textMatches(roleData, abilityData, /投票|提名/)) {
@@ -583,7 +654,7 @@ function isHandWrittenProfile(deduction, abilityData) {
 }
 
 module.exports = {
-  abilityCausesPoison,
+  abilityCausesMalfunction,
   inferDeductionData,
   isHandWrittenProfile,
   keepWorldEffects,

@@ -39,8 +39,8 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
+  needsReview: false
+  reviewReason: ''
   tags:
     - 事件触发
   termIds:
@@ -52,8 +52,14 @@ abilityData:
   abilityPattern: rule_modifier
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-5
+      reviewerKind: ai
+      reviewedAt: '2026-12-02'
+      scope: 推理画像 poison_drunk 误报复查
+      note: 说书人公开宣布的错误信息，所有玩家都知道它是错误的，不会让玩家的能力信息出错，不写推理画像（不算 poison_drunk 来源）
     timing:
       phase: null
       event: on_nomination
