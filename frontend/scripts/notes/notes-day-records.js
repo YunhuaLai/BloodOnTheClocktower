@@ -1,6 +1,6 @@
 import { createId } from "../utils.js";
 import { getMaxSeatNumber } from "./notes-core.js";
-import { isAliveDuringDay, isDeadStatus, isDeadVoterOnDay, normalizeDeath, normalizeGhostVoteSource } from "./notes-death.js";
+import { isAliveDuringDay, isDeadStatus, isKnownDeadVoterOnDay, normalizeDeath, normalizeGhostVoteSource } from "./notes-death.js";
 
 function clampNumber(value, min, max) {
   return Math.min(Math.max(value, min), max);
@@ -441,7 +441,8 @@ export function syncAutoExecutionStatuses(game) {
   return applied;
 }
 
-// Votes the player cast while dead (their dead vote), as { dayNumber, nominationId }.
+// Votes the player certainly cast while dead (their death has a phase before the vote), as
+// { dayNumber, nominationId }.
 export function getDeadVotes(game, player) {
   const seat = String(player?.seat || "");
   if (!seat || !isDeadStatus(player?.status)) {
@@ -449,7 +450,7 @@ export function getDeadVotes(game, player) {
   }
 
   return (Array.isArray(game?.dayRecords) ? game.dayRecords : []).flatMap((record) =>
-    isDeadVoterOnDay(player, record?.dayNumber)
+    isKnownDeadVoterOnDay(player, record?.dayNumber)
       ? (record.nominations || [])
           .filter((nomination) => (nomination.voterSeats || []).map(String).includes(seat))
           .map((nomination) => ({ dayNumber: Number(record.dayNumber), nominationId: nomination.id }))
@@ -460,18 +461,19 @@ export function getDeadVotes(game, player) {
 // Keeps player.ghostVoteUsed in step with the votes in the day records, the way
 // syncAutoExecutionStatuses does for executions: a dead player who voted gets it marked ("auto"); once
 // none of their votes is a dead vote any more (vote removed, nomination deleted, death moved later),
-// that automatic mark goes. A mark set by hand on the player page, either way, is left as it is.
+// that automatic mark goes. A mark set by hand on the player page, either way, is left as it is, and
+// so is any mark on a player whose status is unclear (?): only a living player has none.
 export function syncAutoGhostVotes(game) {
   (game?.players || []).forEach((player) => {
-    const source = normalizeGhostVoteSource(player);
-    if (!isDeadStatus(player.status)) {
+    if (player.status === "alive") {
       player.ghostVoteUsed = false;
       player.ghostVoteSource = "";
       return;
     }
 
+    const source = normalizeGhostVoteSource(player);
     player.ghostVoteSource = source;
-    if (source === "manual") {
+    if (source === "manual" || !isDeadStatus(player.status)) {
       return;
     }
 

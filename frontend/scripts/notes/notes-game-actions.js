@@ -4,7 +4,7 @@ import { remapGameSeats } from "./notes-seat-remap.js";
 import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
 import { findAcquiredRole } from "./notes-acquired-abilities.js";
 import { createNominationRecord, getDayRecord, normalizeAliveCount, normalizeSeatValue, syncAutoExecutionStatuses, touchDayPublicRecord } from "./notes-day-records.js";
-import { isDeadVoterOnDay } from "./notes-death.js";
+import { isKnownDeadVoterOnDay } from "./notes-death.js";
 import { newTimelineTypeOptions, phaseTypeOptions, scriptModeOptions, state } from "../state.js";
 import { createId } from "../utils.js";
 import { formatPhaseLabel, getMaxSeatNumber, isTravellerPlayer } from "./notes-core.js";
@@ -546,7 +546,7 @@ export function updateNominationVoter(dayNumber, nominationId, seat, checked) {
     voters.add(voterSeat);
     // A dead vote ticked here marks the ghost vote, even if the player page had it switched off.
     const voter = game.players.find((player) => String(player.seat) === voterSeat);
-    if (voter && isDeadVoterOnDay(voter, dayNumber) && voter.ghostVoteSource === "manual" && !voter.ghostVoteUsed) {
+    if (voter && isKnownDeadVoterOnDay(voter, dayNumber) && voter.ghostVoteSource === "manual" && !voter.ghostVoteUsed) {
       voter.ghostVoteSource = "";
     }
   } else {

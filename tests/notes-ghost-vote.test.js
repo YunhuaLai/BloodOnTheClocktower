@@ -223,9 +223,48 @@ test("moving the death after the vote makes it a living vote again", async (t) =
   assert.equal(player(game, 3).ghostVoteUsed, true);
   setPlayerField(modules, 3, "deathPhase", "night-3");
   assert.equal(player(game, 3).ghostVoteUsed, false);
-  // An unknown phase is taken as dead: the vote is a dead vote again.
-  setPlayerField(modules, 3, "deathPhase", "");
+  setPlayerField(modules, 3, "deathPhase", "night-2");
   assert.equal(player(game, 3).ghostVoteUsed, true);
+  // With no phase the death may have come after the vote: no automatic mark.
+  setPlayerField(modules, 3, "deathPhase", "");
+  assert.equal(player(game, 3).ghostVoteUsed, false);
+  assert.equal(player(game, 3).ghostVoteSource, "");
+});
+
+test("a dead player with no death phase shows dead in the grid but gets no automatic mark", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, "player", { phaseType: "day", phaseNumber: 2 });
+  setPlayerField(modules, 4, "status", "night-dead");
+  setPlayerField(modules, 4, "deathPhase", "");
+  const id = nominate(modules, game, 2, 5, [4]);
+  assert.equal(player(game, 4).ghostVoteUsed, false);
+  const ticked = chip(modules, id, 4);
+  assert.ok(ticked.includes("is-dead"));
+  assert.ok(ticked.includes(">亡</small>"));
+});
+
+test("an unclear status keeps the ghost vote, marked by hand or automatically", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openDayTwo(modules);
+  setPlayerField(modules, 3, "ghostVoteUsed", true);
+  setPlayerField(modules, 3, "status", "unclear");
+  assert.equal(player(game, 3).ghostVoteUsed, true);
+  nominate(modules, game, 2, 5, []);
+  assert.equal(player(game, 3).ghostVoteUsed, true);
+  setPlayerField(modules, 3, "status", "night-dead");
+  assert.equal(player(game, 3).ghostVoteUsed, true);
+  assert.equal(player(game, 3).ghostVoteSource, "manual");
+
+  // Seat 4: an automatic mark, through ? and back.
+  setPlayerField(modules, 4, "status", "night-dead");
+  setPlayerField(modules, 4, "deathPhase", "night-2");
+  nominate(modules, game, 2, 6, [4]);
+  assert.equal(player(game, 4).ghostVoteSource, "auto");
+  setPlayerField(modules, 4, "status", "unclear");
+  assert.equal(player(game, 4).ghostVoteUsed, true);
+  setPlayerField(modules, 4, "status", "night-dead");
+  assert.equal(player(game, 4).ghostVoteUsed, true);
+  assert.equal(player(game, 4).ghostVoteSource, "auto");
 });
 
 test("the player executed that day votes that day as a living player", async (t) => {
@@ -256,7 +295,14 @@ test("saves without the source field keep a ghost vote marked there as marked by
     ghostVoteUsed: true,
   });
   Object.assign(saved.players[3], { status: "night-dead", death: { phaseType: "night", phaseNumber: 2, cause: "night" } });
-  saved.dayRecords = [{ dayNumber: 2, nominations: [{ id: "n1", nomineeSeat: "5", voterSeats: ["4"] }] }];
+  // Seat 5: dead from before death phases were stored, with a vote: it may have been cast alive.
+  Object.assign(saved.players[4], { status: "night-dead" });
+  // Seat 6: status ? with a mark, kept as it is.
+  Object.assign(saved.players[5], { status: "unclear", ghostVoteUsed: true });
+  saved.dayRecords = [
+    { dayNumber: 1, nominations: [{ id: "n0", nomineeSeat: "2", voterSeats: ["5"] }] },
+    { dayNumber: 2, nominations: [{ id: "n1", nomineeSeat: "5", voterSeats: ["4", "5"] }] },
+  ];
   modules.storage.set(modules.stateModule.notesStorageKey, JSON.stringify({ activeGameId: saved.id, games: [saved] }));
   modules.state.notes.loaded = false;
   modules.notes.ensureNotesState();
@@ -266,11 +312,17 @@ test("saves without the source field keep a ghost vote marked there as marked by
   assert.equal(loaded.players[2].ghostVoteSource, "manual");
   assert.equal(loaded.players[3].ghostVoteUsed, true);
   assert.equal(loaded.players[3].ghostVoteSource, "auto");
+  assert.equal(loaded.players[4].ghostVoteUsed, false);
+  assert.equal(loaded.players[4].ghostVoteSource, "");
+  assert.equal(loaded.players[5].ghostVoteUsed, true);
+  assert.equal(loaded.players[5].ghostVoteSource, "manual");
 
   // Editing the day leaves the hand-set mark alone.
   modules.state.notes.ui.screen = "game";
   addNomination(modules, loaded, 2);
   assert.equal(loaded.players[2].ghostVoteUsed, true);
+  assert.equal(loaded.players[4].ghostVoteUsed, false);
+  assert.equal(loaded.players[5].ghostVoteUsed, true);
 });
 
 test("the vote grid marks dead seats and a dead vote spent elsewhere", async (t) => {
