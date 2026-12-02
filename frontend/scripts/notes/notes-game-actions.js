@@ -554,9 +554,9 @@ export function deleteNominationRecord(dayNumber, nominationId) {
 }
 
 // Puts the last deleted nomination back where it was (same id, order, seats, votes and createdAt);
-// the day's execution, statuses and ghost votes follow through the usual sync. A player executed
-// again is given back exactly what they had before the deletion, unless they were changed by hand
-// while the undo was waiting. Refuses a copy taken from another game or day, or from before the
+// the day's execution, statuses and ghost votes follow through the usual sync. A player executed (or
+// a traveller exiled) again is given back exactly what they had before the deletion, unless they were
+// changed by hand while the undo was waiting. Refuses a copy taken from another game or day, or from before the
 // seats changed. Returns the restored nomination's id, or "".
 export function restoreDeletedNomination(dayNumber) {
   const game = getActiveGame();
@@ -584,7 +584,10 @@ export function restoreDeletedNomination(dayNumber) {
   untouched.forEach((entry) => {
     const player = game.players.find((item) => item.id === entry.playerId);
     const reExecuted = applied.some((item) => item.changedStatus && String(item.seat) === String(player.seat));
-    if (player.status === "executed" && entry.before.status === "executed" && reExecuted) {
+    const reExiled = (game.autoExileApplied || []).some((item) => item.changedStatus && String(item.seat) === String(player.seat));
+    const executedBack = player.status === "executed" && entry.before.status === "executed" && reExecuted;
+    const exiledBack = player.death?.cause === "exile" && entry.before.death?.cause === "exile" && reExiled;
+    if (executedBack || exiledBack) {
       Object.assign(player, JSON.parse(JSON.stringify(entry.before)));
     }
   });
@@ -722,6 +725,8 @@ export function addTravellerToGame(value) {
   // Seats changed: a deleted nomination waiting for 撤销 no longer matches them.
   state.notes.ui.deletedNomination = null;
   game.travellerRoleIds = [...new Set([...(game.travellerRoleIds || []), role.id])];
+  // One more player raises the support an exile needs (half of everyone): the exiles follow.
+  syncAutoExecutionStatuses(game);
   state.notes.ui.selectedPlayerId = traveller.id;
   state.notes.ui.activeTab = game.mode === "storyteller" ? "storyteller" : "players";
   game.timeline.unshift({
@@ -781,6 +786,9 @@ function describeStatusChanges(before, after) {
       }
       if (player.status === "executed") {
         return `${player.seat}号 变为被处决`;
+      }
+      if (player.death?.cause === "exile") {
+        return `${player.seat}号 变为被流放`;
       }
       return player.status === "alive" ? `${player.seat}号 恢复存活` : "";
     })

@@ -134,13 +134,17 @@ export function remapGameSeats(game, seatMap, { roles = [], resolveRole = null }
 
   // The auto executions are worked out again by syncAutoExecutionStatuses; they only need to keep
   // pointing at the same players so that sync can undo them correctly.
-  target.autoExecutionApplied = (target.autoExecutionApplied || []).filter((entry) => {
-    const result = mapSeat(seatMap, entry.seat);
-    if (result.changed) {
-      entry.seat = result.value;
-    }
-    return !result.dropped;
-  });
+  const remapAppliedEntries = (entries) =>
+    (entries || []).filter((entry) => {
+      const result = mapSeat(seatMap, entry.seat);
+      if (result.changed) {
+        entry.seat = result.value;
+      }
+      return !result.dropped;
+    });
+  target.autoExecutionApplied = remapAppliedEntries(target.autoExecutionApplied);
+  // The same for the exiles (game.autoExileApplied), which the same sync works out again.
+  target.autoExileApplied = remapAppliedEntries(target.autoExileApplied);
 
   (target.players || []).forEach((player) => {
     // Without a stored roleId (older role info), the storyteller view writes the true role's form and

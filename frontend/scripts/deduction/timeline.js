@@ -22,9 +22,9 @@ function phaseOfRow(row) {
  * (the player is dead but the death has no recorded phase, or `phase` is missing).
  *
  * Boundaries:
- * - Day N: someone executed on day N still counts as alive during day N (they nominated and voted
- *   before dying); someone who died on day N any other way (e.g. a Slayer shot) does not. Same as
- *   the vote-threshold rule that day-records.js uses.
+ * - Day N: someone executed (or exiled, as a traveller) on day N still counts as alive during day N
+ *   (they nominated and voted before dying); someone who died on day N any other way (e.g. a Slayer
+ *   shot) does not. Same as the vote-threshold rule that day-records.js uses.
  * - Night N: someone who died on night N counts as dead for night N. Night information resolves
  *   after the demon's kill in the night order (Empath, Fortune Teller, Oracle... all wake after
  *   the Imp), so an Empath on night N already sees past a neighbour killed that night. Someone who
@@ -58,8 +58,10 @@ function aliveAt(player, phase) {
     return diedAt > at;
   }
 
-  // Died in this very phase: only an execution leaves them alive for the rest of that day.
-  return phase.type === "day" && death.cause === "execution";
+  // Died in this very phase: only an execution or an exile leaves them alive for the rest of that
+  // day (both come out of the day's nominations, so the records do not say whether a vote came first;
+  // like an execution, the exiled traveller counts as alive for that day's votes).
+  return phase.type === "day" && (death.cause === "execution" || death.cause === "exile");
 }
 
 /** A day number 1-99: missing, 0 or not a number is day 1, past 99 is day 99, fractions round down. */

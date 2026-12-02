@@ -3,7 +3,10 @@
 // here changes its arguments. `player.status` stays the source of alive/dead; `player.death` only
 // adds detail and is null for players who are not dead.
 
-const DEATH_CAUSES = Object.freeze(["execution", "night", "day", "unknown"]);
+// "exile": a traveller exiled by the town (day-records.js resolveDayExiles). Not an execution: it is
+// stored with the non-execution dead status, like "day", and nothing that asks about executions
+// counts it.
+const DEATH_CAUSES = Object.freeze(["execution", "exile", "night", "day", "unknown"]);
 const deathCauses = new Set(DEATH_CAUSES);
 const deadStatuses = new Set(["night-dead", "executed"]);
 

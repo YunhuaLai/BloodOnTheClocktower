@@ -1,5 +1,5 @@
 import { getGameScript, isBaseRole, isFabledRole, isTravellerRole, normalizeMatchText } from "./notes-claims.js";
-import { normalizeAutoExecutionApplied, normalizeDayRecords, syncAutoExecutionStatuses } from "./notes/notes-day-records.js";
+import { normalizeAutoExecutionApplied, normalizeAutoExileApplied, normalizeDayRecords, syncAutoExecutionStatuses } from "./notes/notes-day-records.js";
 import { normalizeDeath, normalizeGhostVoteSource } from "./notes/notes-death.js";
 import { createGameBackupEnvelope, createNotesBackupEnvelope, getImportableGames, NOTES_SCHEMA_VERSION } from "./notes/notes-backup.js";
 import { isTravellerPlayer } from "./notes/notes-core.js";
@@ -414,6 +414,7 @@ export function createGameFromSetup(setup, nextIndex = 1) {
     suspectedRoles: [],
     dayRecords: [],
     autoExecutionApplied: [],
+    autoExileApplied: [],
     inference: createDefaultInference(),
     storyteller: createDefaultStorytellerState(),
   };
@@ -677,6 +678,8 @@ function normalizeGame(game, index) {
       game?.autoExecutionApplied,
       normalizedPlayers.length,
     ),
+    // The exiles the sync marked a traveller dead for (syncAutoExecutionStatuses); [] when missing.
+    autoExileApplied: normalizeAutoExileApplied(game?.autoExileApplied, normalizedPlayers.length),
     inference: normalizeInference(game?.inference),
     storyteller: normalizeStorytellerState(game?.storyteller),
   };
