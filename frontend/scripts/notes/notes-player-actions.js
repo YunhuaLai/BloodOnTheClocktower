@@ -2,6 +2,7 @@ import { clearPlayerDraft, clonePlayerForDraft, cloneRoleInfo, getActiveGame, ge
 import { noteAlignmentOptions, noteConditionOptions, noteStatusOptions, noteTagOptions, state } from "../state.js";
 import { createId, getOptionLabel } from "../utils.js";
 import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
+import { syncAutoGhostVotes } from "./notes-day-records.js";
 import { formatPhaseLabel, getPlayerLabel } from "./notes-core.js";
 import { ensureRoleInfoMatchesClaim, getClaimedRole, getRoleAbilityData, getRoleInfoNode, getRoleInfoSummary, isExclusiveField, isExclusiveValueOn } from "./notes-role-info.js";
 import { buildRoleInfoForm } from "./notes-role-info-form.js";
@@ -84,6 +85,8 @@ function updatePlayerDraftField(playerId, field, value) {
 
   if (draft && field === "ghostVoteUsed") {
     draft.ghostVoteUsed = isDeadStatus(draft.status) && Boolean(value);
+    // Set by hand: the automatic dead-vote sync leaves it alone from now on.
+    draft.ghostVoteSource = isDeadStatus(draft.status) ? "manual" : "";
     return true;
   }
 
@@ -474,6 +477,8 @@ export function persistPlayerDraft(playerId) {
   savedDraft.roleInfo = matchRoleInfo(getRoleInfoSubject(savedDraft, game), game);
   Object.assign(player, savedDraft);
   syncAbilityRecordsForPlayer(game, player, getAbilityRecordSource(game));
+  // A changed death decides whether the player's votes were dead votes.
+  syncAutoGhostVotes(game);
   // Saved, so the draft is done: a draft left behind would later write stale values (seat, status set from
   // the timeline) back over the player.
   clearPlayerDraft(playerId);

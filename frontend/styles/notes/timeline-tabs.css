@@ -234,6 +234,37 @@
   border-color: var(--blue);
 }
 
+/* Dead by this day: a vote here is their dead vote. */
+.notes-voter-chip.is-dead span {
+  color: #6b6f68;
+  background: repeating-linear-gradient(135deg, #e2e4df 0 6px, #d7dad3 6px 12px);
+  border-style: dashed;
+  border-color: #9a9e96;
+}
+
+.notes-voter-chip.is-dead.is-checked span {
+  color: #fff;
+  background: #4b4f6e;
+  border-style: solid;
+  border-color: #2f3350;
+}
+
+/* Their dead vote went to another nomination: faded, still clickable to fix a mistake. */
+.notes-voter-chip.is-ghost-used span {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.notes-voter-badge {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  text-decoration: none;
+}
+
 .notes-day-record-autosave {
   margin: 0;
   color: var(--muted);

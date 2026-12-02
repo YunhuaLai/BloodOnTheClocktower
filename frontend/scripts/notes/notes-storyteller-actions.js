@@ -188,6 +188,7 @@ export function assignRandomStorytellerRoles() {
     player.status = "alive";
     player.death = null;
     player.ghostVoteUsed = false;
+    player.ghostVoteSource = "";
     player.condition = "sober";
     player.claim = "";
     player.alignment = "unknown";

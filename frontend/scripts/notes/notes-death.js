@@ -74,6 +74,7 @@ export function applyStatusChange(player, status, game) {
     if (status === "alive") {
       player.death = null;
       player.ghostVoteUsed = false;
+      player.ghostVoteSource = "";
     }
     return;
   }
@@ -222,4 +223,34 @@ export function getGhostVoteDays(game, player) {
 
 export function isGhostVoteUsed(game, player) {
   return Boolean(player?.ghostVoteUsed) || getGhostVoteDays(game, player).length > 0;
+}
+
+// Whether a vote on day `dayNumber` counts as the player's dead vote: they had died by then (an
+// execution on that day still leaves them alive for its votes), or they are dead with no recorded
+// phase, which is taken as dead.
+export function isDeadVoterOnDay(player, dayNumber) {
+  if (!isDeadStatus(player?.status)) {
+    return false;
+  }
+
+  return isAliveDuringDay(player, dayNumber) !== true;
+}
+
+// Who set player.ghostVoteUsed: "auto" (syncAutoGhostVotes, from a dead vote in the day records),
+// "manual" (the 死人票已用 switch on the player page; also a false set there, which the sync then leaves
+// alone) or "" (nobody yet). Saves from before this field have none: a ghost vote already marked
+// there was marked by hand.
+const ghostVoteSources = new Set(["auto", "manual"]);
+
+export function normalizeGhostVoteSource(player) {
+  if (!isDeadStatus(player?.status)) {
+    return "";
+  }
+
+  const source = ghostVoteSources.has(player?.ghostVoteSource) ? player.ghostVoteSource : "";
+  if (player?.ghostVoteUsed) {
+    return source || "manual";
+  }
+
+  return source === "manual" ? "manual" : "";
 }
