@@ -1,4 +1,4 @@
-import { countAliveForDay, getDayAliveCount, getDayRecord, hasDayPublicSummary, isNominationComplete, normalizeAliveCount, resolveAutomaticDayExecution, resolveDayExecution } from "./notes-day-records.js";
+import { countAliveForDay, getDayAliveCount, getDayRecord, getNominationVoteStatuses, hasDayPublicSummary, isNominationComplete, normalizeAliveCount, resolveAutomaticDayExecution, resolveDayExecution } from "./notes-day-records.js";
 import { newTimelineTypeOptions, state, timelineTypeOptions } from "../state.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
 import { formatPhaseLabel, getPlayerLabel } from "./notes-core.js";
@@ -109,8 +109,33 @@ function formatNominationHeadline(nomination) {
   return `${nominator} → ${nomination.nomineeSeat}号`;
 }
 
-function renderNominationToggle(record, nomination, index, expanded, bodyId) {
-  const voteCount = (nomination.voterSeats || []).length;
+const NOMINATION_STATUS_LABELS = {
+  below: "未过半",
+  leading: "上处决台",
+  tied: "平票",
+  surpassed: "已被超过",
+};
+
+// "5 票 / 需 5" and a worded badge (never colour alone). With the day's execution set by hand the
+// badge still follows the votes, and a note says the result was changed: struck-through on the
+// nomination the votes would have executed, "手动处决" on the player executed by hand.
+function renderNominationVoteStatus(voteStatus) {
+  if (!voteStatus) {
+    return '<span class="notes-nomination-tally"></span>';
+  }
+  const { votes, threshold, status, manual, executed } = voteStatus;
+  const overruled = manual && !executed && (status === "leading" || status === "tied");
+  const note = executed ? "手动处决" : overruled ? "已手动更改" : "";
+  return `
+    <span class="notes-nomination-tally">
+      <span class="notes-nomination-votecount">${votes} 票<small> / 需 ${threshold}</small></span>
+      <span class="notes-nomination-status is-${status}${overruled ? " is-overruled" : ""}">${NOMINATION_STATUS_LABELS[status]}</span>
+      ${note ? `<span class="notes-nomination-manual">${note}</span>` : ""}
+    </span>
+  `;
+}
+
+function renderNominationToggle(record, nomination, index, expanded, bodyId, voteStatus) {
   return `
     <button
       type="button"
@@ -122,16 +147,18 @@ function renderNominationToggle(record, nomination, index, expanded, bodyId) {
       aria-expanded="${expanded ? "true" : "false"}"
       ${expanded ? `aria-controls="${bodyId}"` : ""}
     >
-      <span class="notes-nomination-index">提名 ${index + 1}</span>
-      <strong>${escapeHtml(formatNominationHeadline(nomination))}</strong>
-      <span class="notes-nomination-votecount">${voteCount} 票</span>
+      <span class="notes-nomination-who">
+        <span class="notes-nomination-index">提名 ${index + 1}</span>
+        <strong>${escapeHtml(formatNominationHeadline(nomination))}</strong>
+      </span>
+      ${renderNominationVoteStatus(voteStatus)}
     </button>
   `;
 }
 
 // A filled-in nomination folds to one tappable line ("提名 2 · 3号 → 5号 · 5 票"); open, it shows the
 // two seat pickers side by side, the vote chips, and a small 删除 in its head.
-function renderNominationRow(game, record, nomination, index) {
+function renderNominationRow(game, record, nomination, index, voteStatuses) {
   const voteCount = (nomination.voterSeats || []).length;
   const complete = isNominationComplete(nomination);
   const expanded = !complete || isNominationExpanded(nomination);
@@ -140,7 +167,7 @@ function renderNominationRow(game, record, nomination, index) {
   if (!expanded) {
     return `
       <article class="notes-nomination-row is-collapsed">
-        ${renderNominationToggle(record, nomination, index, false, bodyId)}
+        ${renderNominationToggle(record, nomination, index, false, bodyId, voteStatuses.get(nomination.id))}
       </article>
     `;
   }
@@ -150,7 +177,7 @@ function renderNominationRow(game, record, nomination, index) {
       <div class="notes-nomination-row-head">
         ${
           complete
-            ? renderNominationToggle(record, nomination, index, true, bodyId)
+            ? renderNominationToggle(record, nomination, index, true, bodyId, voteStatuses.get(nomination.id))
             : `<strong class="notes-nomination-title">提名 ${index + 1}<small class="notes-nomination-incomplete">待选被提名人</small><span class="notes-nomination-votecount">${voteCount} 票</span></strong>`
         }
         <button
@@ -290,6 +317,7 @@ function renderDayAliveCountSelect(game, record) {
 
 function renderDayRecordPanel(game, dayNumber, isPast) {
   const record = getDayRecord(game, dayNumber, true);
+  const voteStatuses = getNominationVoteStatuses(game, record);
 
   // 新增提名 sits after the list (before the execution), so nominations can be noted one after
   // another without scrolling back up.
@@ -312,7 +340,7 @@ function renderDayRecordPanel(game, dayNumber, isPast) {
         record.nominations.length
           ? `<div class="notes-nomination-list">
               ${record.nominations
-                .map((nomination, index) => renderNominationRow(game, record, nomination, index))
+                .map((nomination, index) => renderNominationRow(game, record, nomination, index, voteStatuses))
                 .join("")}
             </div>`
           : ""

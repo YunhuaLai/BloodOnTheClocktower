@@ -124,7 +124,8 @@
 /* The whole folded line is the tap target; open, the same button folds the card again. */
 .notes-nomination-toggle {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   align-items: center;
   width: 100%;
   min-width: 0;
@@ -148,6 +149,16 @@
   outline-offset: 2px;
 }
 
+/* Who on the left, the tally on the right; when the line is too narrow the tally drops below
+   rather than squeezing the seats or the votes. */
+.notes-nomination-who {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
 .notes-nomination-toggle strong {
   flex: 1;
   min-width: 0;
@@ -163,13 +174,75 @@
   white-space: nowrap;
 }
 
-.notes-nomination-toggle::after {
+.notes-nomination-tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.notes-nomination-votecount small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* The badge's word carries the meaning; colour only backs it up. */
+.notes-nomination-status {
+  padding: 1px 7px;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 18px;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+
+.notes-nomination-status.is-below,
+.notes-nomination-status.is-surpassed {
+  color: var(--muted);
+}
+
+.notes-nomination-status.is-leading {
+  color: #fff;
+  background: var(--red);
+  border-color: var(--red);
+}
+
+.notes-nomination-status.is-tied {
+  color: #6b4c05;
+  background: #fbf1d6;
+  border-color: var(--gold);
+}
+
+/* The votes put this one on the block, but the result was changed by hand. */
+.notes-nomination-status.is-overruled {
+  color: var(--muted);
+  background: transparent;
+  border-color: var(--line);
+  border-style: dashed;
+  text-decoration: line-through;
+}
+
+.notes-nomination-manual {
+  color: var(--teal);
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+/* The arrow rides with the tally so it never wraps onto a line of its own. */
+.notes-nomination-tally::after {
+  flex: none;
   content: "▸";
   color: var(--muted);
   transition: transform 0.15s;
 }
 
-.notes-nomination-toggle[aria-expanded="true"]::after {
+.notes-nomination-toggle[aria-expanded="true"] .notes-nomination-tally::after {
   transform: rotate(90deg);
 }
 

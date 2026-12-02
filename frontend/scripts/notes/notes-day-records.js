@@ -314,6 +314,57 @@ export function resolveAutomaticDayExecution(game, record) {
   return best;
 }
 
+// Where each nomination with a nominee stands against the day's threshold, read off the automatic
+// execution so it can never disagree with it. Map of nomination id -> { votes, threshold, status,
+// manual, executed }:
+//   "below"     fewer votes than the threshold;
+//   "leading"   the nominee the automatic execution picks (a second nomination of that same player
+//               with the same top count is "leading" too: it is the same player on the block);
+//   "tied"      at the top count, level with a different nominee: nobody is executed;
+//   "surpassed" reached the threshold, but another nomination has more votes.
+// manual: the day's execution is set by hand (executionOverride), so the votes are not what decided
+// it. executed: under that manual result, this nomination's nominee is the one executed.
+export function getNominationVoteStatuses(game, record) {
+  const statuses = new Map();
+  if (!game || !record) {
+    return statuses;
+  }
+
+  const auto = resolveAutomaticDayExecution(game, record);
+  const final = resolveDayExecution(game, record);
+  const manual = final.mode !== "auto";
+  const seatCount = getMaxSeatNumber(game) || game.playerCount;
+
+  (record.nominations || []).forEach((nomination) => {
+    const nomineeSeat = normalizeSeatValue(nomination.nomineeSeat, seatCount);
+    if (!nomineeSeat) {
+      return;
+    }
+
+    const votes = normalizeVoteSeats(nomination.voterSeats, seatCount).length;
+    let status = "surpassed";
+    if (votes < auto.threshold) {
+      status = "below";
+    } else if (votes === auto.votes) {
+      if (auto.tied) {
+        status = "tied";
+      } else if (nomineeSeat === auto.seat) {
+        status = "leading";
+      }
+    }
+
+    statuses.set(nomination.id, {
+      votes,
+      threshold: auto.threshold,
+      status,
+      manual,
+      executed: manual && final.seat === nomineeSeat,
+    });
+  });
+
+  return statuses;
+}
+
 export function resolveDayExecution(game, record) {
   if (!game || !record) {
     return resolveAutomaticDayExecution(game, record);
