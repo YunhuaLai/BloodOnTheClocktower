@@ -25,7 +25,17 @@ async function loadFrontend(t) {
       removeItem: (key) => storage.delete(key),
     },
   };
-  const appStub = { innerHTML: "", focused: "" };
+  // The page as text checks read it: the nowrap spans (keepTogether) only keep "3号" on one line.
+  let appHtml = "";
+  const appStub = {
+    get innerHTML() {
+      return appHtml.replace(/<span class="notes-nowrap">([^<]*)<\/span>/g, "$1");
+    },
+    set innerHTML(value) {
+      appHtml = value;
+    },
+    focused: "",
+  };
   // Enough of querySelectorAll for focus moves: one element per data-focus-key in the rendered HTML.
   appStub.querySelectorAll = (selector) =>
     selector !== "[data-focus-key]" ? [] : [...appStub.innerHTML.matchAll(/data-focus-key="([^"]+)"/g)].map((match) => ({

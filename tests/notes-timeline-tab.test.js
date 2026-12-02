@@ -21,7 +21,16 @@ async function loadFrontend(t) {
       removeItem: (key) => storage.delete(key),
     },
   };
-  const appStub = { innerHTML: "" };
+  // The page as text checks read it: the nowrap spans (keepTogether) only keep "3号" on one line.
+  let appHtml = "";
+  const appStub = {
+    get innerHTML() {
+      return appHtml.replace(/<span class="notes-nowrap">([^<]*)<\/span>/g, "$1");
+    },
+    set innerHTML(value) {
+      appHtml = value;
+    },
+  };
   global.document = {
     title: "",
     querySelector: (selector) => (selector === "#app" ? appStub : null),
@@ -807,7 +816,7 @@ function readTallies(html) {
       id: card.id,
       words,
       tally: words.match(/\d+ 票 \/ 需 \d+/)?.[0] || "",
-      status: card.body.match(/notes-nomination-status is-(\w+)/)?.[1] || "",
+      status: card.body.match(/notes-nomination-status is-([\w-]+)/)?.[1] || "",
       overruled: card.body.includes("is-overruled"),
       manual: card.body.match(/notes-nomination-manual">([^<]+)</)?.[1] || "",
       collapsed: card.collapsed,
@@ -872,8 +881,10 @@ test("the same player nominated twice with the same top count is no tie", async 
   const modules = await loadFrontend(t);
   const game = openGame(modules, {}, { phaseType: "day", phaseNumber: 1 });
   const record = setNominations(modules, game, [["5", 4], ["5", 4]]);
-  assert.deepEqual(statusesOf(modules), ["leading", "leading"]);
+  // Only the nomination the execution picks (the first) put them on the block; the other is 同一人.
+  assert.deepEqual(statusesOf(modules), ["leading", "same-nominee"]);
   assert.equal(modules.dayRecords.resolveAutomaticDayExecution(game, record).seat, "5");
+  assert.equal(modules.dayRecords.resolveAutomaticDayExecution(game, record).nominationId, "n1");
 
   // A different nominee level with them makes it a tie for all three.
   const day = today(modules, game);
@@ -923,12 +934,20 @@ test("with the execution changed by hand the cards still follow the votes and sa
   assert.ok(!cards[0].overruled);
   assert.equal(cards[0].manual, "手动处决");
 
-  // A tie overruled by hand is struck out too.
-  setNominations(modules, game, [["5", 4], ["3", 4]]).executionOverride = "none";
+  // A tie broken by hand is struck out too...
+  setNominations(modules, game, [["5", 4], ["3", 4]]).executionOverride = "2";
   cards = readTallies(render(modules));
   assert.deepEqual(cards.map((card) => [card.status, card.overruled, card.manual]), [
     ["tied", true, "已手动更改"],
     ["tied", true, "已手动更改"],
+  ]);
+
+  // ...but 无人处决 after a tie is what the votes gave anyway: nothing changed, nothing is struck out.
+  today(modules, game).executionOverride = "none";
+  cards = readTallies(render(modules));
+  assert.deepEqual(cards.map((card) => [card.status, card.overruled, card.manual]), [
+    ["tied", false, ""],
+    ["tied", false, ""],
   ]);
 });
 

@@ -10,7 +10,7 @@ import {
 } from "./notes-game-actions.js";
 import { noteSheetTrigger } from "./notes-sheet.js";
 import { renderNotesPage } from "./notes-shell.js";
-import { isNominationExpanded } from "./notes-timeline-render.js";
+import { isNominationExpanded, setNominationExpanded } from "./notes-timeline-render.js";
 import { state } from "../state.js";
 
 // Shows a past day's nomination / vote / execution panel at the top of the 时间线 tab (the day of the
@@ -46,10 +46,7 @@ export function handleTimelineAction(action, button, game) {
       .flatMap((record) => record.nominations || [])
       .find((item) => item.id === nominationId);
     if (nomination) {
-      state.notes.ui.nominationExpanded = {
-        ...(state.notes.ui.nominationExpanded || {}),
-        [nominationId]: !isNominationExpanded(nomination),
-      };
+      setNominationExpanded(game, nominationId, !isNominationExpanded(nomination, game));
       renderNotesPage();
     }
     return true;
@@ -57,7 +54,7 @@ export function handleTimelineAction(action, button, game) {
 
   if (action === "add-nomination") {
     // Starting the next nomination folds the filled-in ones back to their one-line summaries.
-    state.notes.ui.nominationExpanded = {};
+    setNominationExpanded(game);
     addNominationRecord(Number(button.dataset.dayNumber || game.phaseNumber || 1));
     return true;
   }

@@ -25,7 +25,17 @@ async function loadFrontend(t) {
       removeItem: (key) => storage.delete(key),
     },
   };
-  const appStub = { innerHTML: "", querySelectorAll: () => [] };
+  // The page as text checks read it: the nowrap spans (keepTogether) only keep "3号" on one line.
+  let appHtml = "";
+  const appStub = {
+    get innerHTML() {
+      return appHtml.replace(/<span class="notes-nowrap">([^<]*)<\/span>/g, "$1");
+    },
+    set innerHTML(value) {
+      appHtml = value;
+    },
+    querySelectorAll: () => [],
+  };
   global.document = {
     title: "",
     querySelector: (selector) => (selector === "#app" ? appStub : null),
@@ -153,7 +163,7 @@ test("the exile threshold is half of all players, dead and travellers included, 
   });
   const id = nominate(modules, game, 2, 1, 8, [1, 2, 3, 4]);
   const status = modules.dayRecords.getNominationVoteStatuses(game, record(game, 2)).get(id);
-  assert.deepEqual(status, { votes: 4, threshold: 5, status: "exile-failed", exile: true, manual: false, executed: false });
+  assert.deepEqual(status, { votes: 4, threshold: 5, status: "exile-failed", exile: true, manual: false, overruled: false, executed: false });
   assert.equal(seatOf(game, 8).status, "alive");
 
   // A manual alive count does not move it.

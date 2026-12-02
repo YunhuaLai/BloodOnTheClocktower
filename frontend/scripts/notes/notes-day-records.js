@@ -17,7 +17,7 @@ import { isDeadStatus, isKnownDeadVoterOnDay, normalizeDeath, normalizeGhostVote
 // Day records and the execution rules live in ../deduction/day-records.js, shared with the
 // deduction: the same normal form (normalizeDayRecords) and the same rules. The notes page adds what
 // only it needs: fresh ids for new records, time stamps, and normalizing game.dayRecords in place.
-export { getExileThreshold, isExileNomination, normalizeAliveCount, normalizeAutoExecutionApplied, normalizeSeatValue, resolveDayExiles };
+export { getExileThreshold, isExileNomination, normalizeAliveCount, normalizeAutoExecutionApplied, normalizeSeatValue, normalizeVoteSeats, resolveDayExiles };
 
 // The exiles the sync marked (syncAutoExecutionStatuses), like game.autoExecutionApplied:
 // [{ dayNumber, seat, changedStatus }]. changedStatus: the exile is what killed the traveller (they
@@ -158,17 +158,21 @@ export const {
 
 // Where each nomination with a nominee stands against the day's threshold, read off the automatic
 // execution so it can never disagree with it. Map of nomination id -> { votes, threshold, status,
-// manual, executed }:
-//   "below"     fewer votes than the threshold;
-//   "leading"   the nominee the automatic execution picks (a second nomination of that same player
-//               with the same top count is "leading" too: it is the same player on the block);
-//   "tied"      at the top count, level with a different nominee: nobody is executed;
-//   "surpassed" reached the threshold, but another nomination has more votes.
-// manual: the day's execution is set by hand (executionOverride), so the votes are not what decided
-// it. executed: under that manual result, this nomination's nominee is the one executed.
+// manual, overruled, executed }:
+//   "below"        fewer votes than the threshold;
+//   "leading"      the nomination the automatic execution picks (its nominationId);
+//   "same-nominee" another nomination of that same player with the same top count: the same player
+//                  on the block, no tie, but not the nomination that put them there (the first did);
+//   "tied"         at the top count, level with a different nominee: nobody is executed;
+//   "surpassed"    reached the threshold, but another nomination has more votes.
+// manual: the day's execution is set by hand (executionOverride). overruled: the hand-set result
+// differs from what the votes gave, on a nomination the votes decided ("leading" or "tied");
+// 无人处决 after a tie, or executing the player the votes executed anyway, overrules nothing.
+// executed: under a hand-set execution, the nomination of the executed player (their one with the
+// most votes, the first of those): one at most, none when the player was not nominated.
 // An exile (isExileNomination) is none of these: it gets exile: true and status "exiled" (support
 // reached getExileThreshold) or "exile-failed", read off resolveDayExiles; the day's execution and
-// its manual override have nothing to do with it (manual and executed are false).
+// its manual override have nothing to do with it (manual, overruled and executed are false).
 export function getNominationVoteStatuses(game, record) {
   const statuses = new Map();
   if (!game || !record) {
@@ -178,8 +182,10 @@ export function getNominationVoteStatuses(game, record) {
   const auto = resolveAutomaticDayExecution(game, record);
   const final = resolveDayExecution(game, record);
   const manual = final.mode !== "auto";
+  const changed = manual && final.seat !== auto.seat;
   const seatCount = getMaxSeatNumber(game) || game.playerCount;
   const exiles = new Map(resolveDayExiles(game, record).map((exile) => [exile.nominationId, exile]));
+  let executed = null;
 
   (record.nominations || []).forEach((nomination) => {
     const nomineeSeat = normalizeSeatValue(nomination.nomineeSeat, seatCount);
@@ -195,6 +201,7 @@ export function getNominationVoteStatuses(game, record) {
         status: exile.exiled ? "exiled" : "exile-failed",
         exile: true,
         manual: false,
+        overruled: false,
         executed: false,
       });
       return;
@@ -207,20 +214,32 @@ export function getNominationVoteStatuses(game, record) {
     } else if (votes === auto.votes) {
       if (auto.tied) {
         status = "tied";
-      } else if (nomineeSeat === auto.seat) {
+      } else if (nomination.id === auto.nominationId) {
         status = "leading";
+      } else if (nomineeSeat === auto.seat) {
+        status = "same-nominee";
       }
     }
 
-    statuses.set(nomination.id, {
+    const entry = {
       votes,
       threshold: auto.threshold,
       status,
       exile: false,
       manual,
-      executed: manual && final.seat === nomineeSeat,
-    });
+      overruled: changed && (status === "leading" || status === "tied"),
+      executed: false,
+    };
+    if (final.mode === "manual-seat" && nomineeSeat === final.seat && (!executed || votes > executed.votes)) {
+      executed = entry;
+    }
+    statuses.set(nomination.id, entry);
   });
+
+  if (executed) {
+    executed.executed = true;
+    executed.overruled = false;
+  }
 
   return statuses;
 }
