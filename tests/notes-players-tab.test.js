@@ -352,6 +352,45 @@ test("storyteller games keep their two tabs and inline saving without timeline e
   assert.ok(!html.includes("notes-player-sheet"));
 });
 
+test("the status button cycles 存 → 夜 → 处 → 白 → ? and 白 is stored as a day death", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules, "storyteller", { mode: "storyteller" });
+  game.phaseType = "day";
+  game.phaseNumber = 2;
+  const player = game.players[0];
+  const cycle = () =>
+    modules.actions.handleNotesAction(button("cycle-player-field", { playerId: player.id, field: "status" }));
+
+  cycle();
+  assert.equal(player.status, "night-dead");
+  assert.deepEqual(player.death, { phaseType: "night", phaseNumber: 2, cause: "night" });
+
+  cycle();
+  assert.equal(player.status, "executed");
+  assert.deepEqual(player.death, { phaseType: "day", phaseNumber: 2, cause: "execution" });
+
+  // 白: no new stored status, the same record the 死因 select writes for 白天死亡（技能等）.
+  cycle();
+  assert.equal(player.status, "night-dead");
+  assert.deepEqual(player.death, { phaseType: "day", phaseNumber: 2, cause: "day" });
+  assert.deepEqual(savedGame(modules).players[0].death, { phaseType: "day", phaseNumber: 2, cause: "day" });
+  assert.ok(modules.app.innerHTML.includes("白2"));
+
+  cycle();
+  assert.equal(player.status, "unclear");
+
+  cycle();
+  assert.equal(player.status, "alive");
+  assert.equal(player.death, null);
+
+  // A day death chosen in the death editor is the 白 step too: the next tap moves on to ?, not back to 处.
+  cycle();
+  modules.actions.handleNotesFieldChange(playerInput(player.id, "deathCause", "day"));
+  assert.equal(player.death.cause, "day");
+  cycle();
+  assert.equal(player.status, "unclear");
+});
+
 test("an imported old backup opens on the 玩家 tab list view", async (t) => {
   const modules = await loadFrontend(t);
   const legacy = {
