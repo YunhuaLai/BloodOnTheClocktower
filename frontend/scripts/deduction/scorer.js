@@ -4,6 +4,7 @@ import { checkObservation } from "./checkers.js";
 import { getClaimRoleOptions } from "./claims.js";
 import { findClaimGroups } from "./constraints.js";
 import { COSTS, SOLVER_EXACT_MARGIN, SOLVER_NODE_LIMIT, SOLVER_TOTAL_NODE_LIMIT } from "./costs.js";
+import { normalizeGameRecords } from "./day-records.js";
 import { collectEffects } from "./effects.js";
 import { buildSeatInfo, explainWorld } from "./explain.js";
 import { summarizeWorlds } from "./summary.js";
@@ -260,7 +261,10 @@ function evaluateAll(worlds, context, { totalNodeLimit = SOLVER_TOTAL_NODE_LIMIT
   return results;
 }
 
-function evaluateGame(game, catalog, options) {
+function evaluateGame(rawGame, catalog, options) {
+  // Day records and deaths in the notes page's normal form (a copy): the API fallback gets games the
+  // notes page never normalized, and must read them as the notes page does.
+  const game = normalizeGameRecords(rawGame);
   const extraction = extractObservations(game, catalog);
   const { players, observations, unsupported } = extraction;
   const context = buildContext(game, catalog, players, observations);

@@ -1,11 +1,13 @@
-// Day execution rules: who is on the block, the vote threshold, who voted and nominated. The one
-// implementation for the deduction (browser worker and /api/deduction/analyze) and the notes page
-// (frontend/scripts/notes/notes-day-records.js re-exports it). Pure: nothing here changes the game.
-import { aliveAt } from "./timeline.js";
+// Day records and the day execution rules: who is on the block, the vote threshold, who voted and
+// nominated. The one implementation for the deduction (browser worker and /api/deduction/analyze)
+// and the notes page (frontend/scripts/notes/notes-day-records.js re-exports it). Pure: nothing here
+// changes its arguments. The rules read the records through normalizeDayRecords and deaths through
+// timeline.js isAliveDuringDay, so a game gives the same answers whether or not the notes page has
+// normalized it yet (tests/notes-day-records-parity.test.js).
+import { normalizeDeath } from "./deaths.js";
+import { isAliveDuringDay, normalizeDayNumber } from "./timeline.js";
 
-function clampNumber(value, min, max) {
-  return Math.min(Math.max(value, min), max);
-}
+const asArray = (value) => (Array.isArray(value) ? value : []);
 
 function normalizeSeatValue(value, playerCount) {
   const seat = Number.parseInt(value, 10);
@@ -17,10 +19,9 @@ function normalizeSeatValue(value, playerCount) {
 }
 
 function normalizeVoteSeats(value, playerCount) {
-  const seats = Array.isArray(value) ? value : [];
   return [
     ...new Set(
-      seats
+      asArray(value)
         .map((seat) => normalizeSeatValue(seat, playerCount))
         .filter(Boolean),
     ),
@@ -32,60 +33,199 @@ function normalizeAliveCount(value) {
   return Number.isFinite(count) && count >= 1 && count <= 99 ? count : null;
 }
 
+function normalizeExecutionOverride(value, playerCount) {
+  if (value === "none") {
+    return "none";
+  }
+
+  return normalizeSeatValue(value, playerCount);
+}
+
 // changedStatus: the automatic execution is what marked the player executed. False when they were
 // already dead (by hand or otherwise), so undoing the execution leaves their death alone. Null for
 // entries saved before the flag existed: syncAutoExecutionStatuses then judges by the player's death.
 function normalizeAutoExecutionApplied(applied, playerCount) {
-  return Array.isArray(applied)
-    ? applied
-        .map((entry) => ({
-          dayNumber: clampNumber(Number(entry?.dayNumber) || 1, 1, 99),
-          seat: normalizeSeatValue(entry?.seat, playerCount),
-          changedStatus: typeof entry?.changedStatus === "boolean" ? entry.changedStatus : null,
-        }))
-        .filter((entry) => entry.seat)
-    : [];
+  return asArray(applied)
+    .map((entry) => ({
+      dayNumber: normalizeDayNumber(entry?.dayNumber),
+      seat: normalizeSeatValue(entry?.seat, playerCount),
+      changedStatus: typeof entry?.changedStatus === "boolean" ? entry.changedStatus : null,
+    }))
+    .filter((entry) => entry.seat);
 }
 
 // Same result as notes-core.js getMaxSeatNumber (travellers can push seats past playerCount).
 function getMaxSeatNumber(game) {
-  const maxSeat = (game?.players || []).reduce(
-    (max, player) => Math.max(max, Number(player.seat) || 0),
-    0,
-  );
-  return Math.max(Number(game?.playerCount) || 0, maxSeat, (game?.players || []).length);
+  const players = asArray(game?.players);
+  const maxSeat = players.reduce((max, player) => Math.max(max, Number(player?.seat) || 0), 0);
+  return Math.max(Number(game?.playerCount) || 0, maxSeat, players.length);
 }
 
-// Read-only lookup of a day's record as stored (first match).
-function findDayRecord(game, dayNumber) {
-  const normalizedDay = clampNumber(Number(dayNumber) || 1, 1, 99);
-  return (
-    (Array.isArray(game?.dayRecords) ? game.dayRecords : []).find(
-      (item) => Number(item?.dayNumber) === normalizedDay,
-    ) || null
-  );
+function getSeatCount(game) {
+  return getMaxSeatNumber(game) || game?.playerCount;
 }
 
-// true / false, or null when a dead player's death has no recorded phase.
-// An execution on this day still leaves the player alive during it (see timeline.js).
-function isAliveDuringDayByTimeline(player, dayNumber) {
-  return aliveAt(player, { type: "day", number: Number(dayNumber) });
+// Ids for entries saved without one: derived from where they sit, so normalizing twice (or on both
+// sides) gives the same id, and never one already taken in the records.
+function createIdAllocator(records) {
+  const used = new Set();
+  asArray(records).forEach((record) => {
+    [record, ...asArray(record?.nominations), ...asArray(record?.abilityRecords)].forEach((item) => {
+      if (item?.id) {
+        used.add(String(item.id));
+      }
+    });
+  });
+
+  return (base) => {
+    let id = base;
+    for (let suffix = 2; used.has(id); suffix += 1) {
+      id = `${base}-${suffix}`;
+    }
+    used.add(id);
+    return id;
+  };
+}
+
+function normalizeNomination(nomination, playerCount) {
+  return {
+    id: nomination?.id || "",
+    nominatorSeat: normalizeSeatValue(nomination?.nominatorSeat, playerCount),
+    nomineeSeat: normalizeSeatValue(nomination?.nomineeSeat, playerCount),
+    voterSeats: normalizeVoteSeats(nomination?.voterSeats, playerCount),
+    note: String(nomination?.note || ""),
+    // The notes page stamps nominations saved without a time (notes-day-records.js).
+    createdAt: nomination?.createdAt || "",
+  };
+}
+
+function normalizeAbilityRecord(record, playerCount) {
+  return {
+    id: record?.id || "",
+    source: record?.source === "storyteller" ? "storyteller" : "player",
+    phaseType: record?.phaseType === "night" ? "night" : "day",
+    order: Number.isFinite(Number(record?.order)) ? Number(record.order) : 9999,
+    playerId: String(record?.playerId || ""),
+    seat: normalizeSeatValue(record?.seat, playerCount),
+    playerName: String(record?.playerName || ""),
+    roleId: String(record?.roleId || ""),
+    acquiredAbilityId: String(record?.acquiredAbilityId || ""),
+    roleName: String(record?.roleName || ""),
+    rowIndex: Math.max(Number(record?.rowIndex) || 1, 1),
+    text: String(record?.text || ""),
+    updatedAt: record?.updatedAt || "",
+  };
 }
 
 /**
- * The rules, given how to find a day's record and whether a player was alive during a day:
- * - getDayRecord(game, dayNumber) -> record or null. The deduction reads game.dayRecords as they are;
- *   the notes page normalizes them in place first (ensureDayRecords).
- * - isAliveDuringDay(player, dayNumber) -> true / false / null. The deduction uses timeline.js aliveAt;
- *   the notes page uses notes-death.js, which reads player.death through normalizeDeath. The two agree
- *   on well-formed deaths but not on malformed ones (tests/day-records-parity.test.mjs lists them).
+ * The day records in normal form, as new objects sorted by day: one record per day (records for the
+ * same day are merged in order), day numbers 1-99 (timeline.js normalizeDayNumber: missing or 0 is
+ * day 1, past 99 is day 99), lists that are not arrays read as empty, seats checked against
+ * `playerCount`. Normalizing a normalized list gives an equal list.
  */
-function createDayExecutionRules({ getDayRecord, isAliveDuringDay }) {
+function normalizeDayRecords(records, playerCount) {
+  const nextId = createIdAllocator(records);
+  const byDay = new Map();
+
+  asArray(records).forEach((record) => {
+    const dayNumber = normalizeDayNumber(record?.dayNumber);
+    let dayRecord = byDay.get(dayNumber);
+    if (!dayRecord) {
+      dayRecord = {
+        id: record?.id || nextId(`day-${dayNumber}`),
+        dayNumber,
+        abilityRecords: [],
+        nominations: [],
+        executionOverride: "",
+        // The executed player did not die (Zombuul, Pacifist, Sailor ...).
+        executedSurvived: false,
+        // Manual alive count for the vote threshold; null derives it from deaths.
+        aliveCount: null,
+        // Notes page only (notes-day-records.js hasDayPublicSummary); carried through here.
+        publicRecordSavedAt: "",
+      };
+      byDay.set(dayNumber, dayRecord);
+    }
+
+    asArray(record?.abilityRecords).forEach((abilityRecord) => {
+      const normalized = normalizeAbilityRecord(abilityRecord, playerCount);
+      if (normalized.seat && normalized.text) {
+        normalized.id ||= nextId(`ability-d${dayNumber}-${dayRecord.abilityRecords.length}`);
+        dayRecord.abilityRecords.push(normalized);
+      }
+    });
+
+    asArray(record?.nominations).forEach((nomination) => {
+      const normalized = normalizeNomination(nomination, playerCount);
+      normalized.id ||= nextId(`nomination-d${dayNumber}-${dayRecord.nominations.length}`);
+      dayRecord.nominations.push(normalized);
+    });
+
+    const override = normalizeExecutionOverride(record?.executionOverride, playerCount);
+    if (override) {
+      dayRecord.executionOverride = override;
+    }
+
+    if (record?.executedSurvived) {
+      dayRecord.executedSurvived = true;
+    }
+
+    const aliveCount = normalizeAliveCount(record?.aliveCount);
+    if (aliveCount) {
+      dayRecord.aliveCount = aliveCount;
+    }
+
+    if (record?.publicRecordSavedAt) {
+      dayRecord.publicRecordSavedAt = String(record.publicRecordSavedAt);
+    }
+  });
+
+  return [...byDay.values()].sort((left, right) => left.dayNumber - right.dayNumber);
+}
+
+/**
+ * A copy of `game` whose day records, automatic executions and player deaths are in normal form
+ * (normalizeDayRecords, normalizeAutoExecutionApplied, deaths.js normalizeDeath), as the notes page
+ * keeps them. The deduction runs on this, so /api/deduction/analyze, which gets games the notes page
+ * never normalized, reads them the same way. `game` itself is left as it is.
+ */
+function normalizeGameRecords(game) {
+  if (!game || typeof game !== "object") {
+    return game;
+  }
+
+  const seatCount = getSeatCount(game);
+  return {
+    ...game,
+    players: Array.isArray(game.players)
+      ? game.players.map((player) =>
+          player && typeof player === "object" ? { ...player, death: normalizeDeath(player.death, player.status) } : player,
+        )
+      : game.players,
+    dayRecords: normalizeDayRecords(game.dayRecords, seatCount),
+    autoExecutionApplied: normalizeAutoExecutionApplied(game.autoExecutionApplied, seatCount),
+  };
+}
+
+// A day's record in normal form, or null. Read-only: the notes page's getDayRecord normalizes
+// game.dayRecords in place first and finds an equal record.
+function findDayRecord(game, dayNumber) {
+  const day = normalizeDayNumber(dayNumber);
+  return normalizeDayRecords(game?.dayRecords, getSeatCount(game)).find((record) => record.dayNumber === day) || null;
+}
+
+/**
+ * The rules, given how to find a day's record: getDayRecord(game, dayNumber) -> the record in normal
+ * form, or null. The deduction uses findDayRecord (read-only); the notes page passes its own, which
+ * normalizes game.dayRecords in place with the same normalizeDayRecords. Day numbers are read with
+ * normalizeDayNumber and alive-during-day with timeline.js isAliveDuringDay on both sides.
+ */
+function createDayExecutionRules({ getDayRecord }) {
   // Seats executed on this day or later: they were still alive during this day.
   function getLaterExecutionSeats(game, dayNumber) {
     return new Set(
-      normalizeAutoExecutionApplied(game?.autoExecutionApplied, getMaxSeatNumber(game) || game?.playerCount || 15)
-        .filter((entry) => Number(entry.dayNumber) >= Number(dayNumber))
+      normalizeAutoExecutionApplied(game?.autoExecutionApplied, getSeatCount(game) || 15)
+        .filter((entry) => entry.dayNumber >= dayNumber)
         .map((entry) => Number(entry.seat)),
     );
   }
@@ -94,9 +234,10 @@ function createDayExecutionRules({ getDayRecord, isAliveDuringDay }) {
   // phase. Deaths without a phase fall back to: executed on this day or later
   // counts as alive, anything else as dead.
   function countAliveForDay(game, dayNumber) {
-    const laterExecutionSeats = getLaterExecutionSeats(game, dayNumber);
-    return (game?.players || []).filter((player) => {
-      const alive = isAliveDuringDay(player, dayNumber);
+    const day = normalizeDayNumber(dayNumber);
+    const laterExecutionSeats = getLaterExecutionSeats(game, day);
+    return asArray(game?.players).filter((player) => {
+      const alive = isAliveDuringDay(player, day);
       if (alive !== null) {
         return alive;
       }
@@ -127,7 +268,7 @@ function createDayExecutionRules({ getDayRecord, isAliveDuringDay }) {
     }
 
     const threshold = getDayExecutionThreshold(game, record.dayNumber, record);
-    const seatCount = getMaxSeatNumber(game) || game.playerCount;
+    const seatCount = getSeatCount(game);
     const best = {
       mode: "auto",
       seat: "",
@@ -137,9 +278,9 @@ function createDayExecutionRules({ getDayRecord, isAliveDuringDay }) {
       tied: false,
     };
 
-    (record.nominations || []).forEach((nomination) => {
-      const nomineeSeat = normalizeSeatValue(nomination.nomineeSeat, seatCount);
-      const votes = normalizeVoteSeats(nomination.voterSeats, seatCount).length;
+    asArray(record.nominations).forEach((nomination) => {
+      const nomineeSeat = normalizeSeatValue(nomination?.nomineeSeat, seatCount);
+      const votes = normalizeVoteSeats(nomination?.voterSeats, seatCount).length;
       if (!nomineeSeat || votes < threshold) {
         return;
       }
@@ -176,7 +317,7 @@ function createDayExecutionRules({ getDayRecord, isAliveDuringDay }) {
       };
     }
 
-    const overrideSeat = normalizeSeatValue(record.executionOverride, getMaxSeatNumber(game) || game.playerCount);
+    const overrideSeat = normalizeSeatValue(record.executionOverride, getSeatCount(game));
     if (overrideSeat) {
       return {
         mode: "manual-seat",
@@ -205,7 +346,7 @@ function createDayExecutionRules({ getDayRecord, isAliveDuringDay }) {
       return 0;
     }
 
-    const player = (game?.players || []).find((item) => Number(item.seat) === seat) || null;
+    const player = asArray(game?.players).find((item) => Number(item?.seat) === seat) || null;
     return isAliveDuringDay(player, dayNumber) === false ? 0 : seat;
   }
 
@@ -216,8 +357,8 @@ function createDayExecutionRules({ getDayRecord, isAliveDuringDay }) {
     }
 
     return normalizeVoteSeats(
-      (record.nominations || []).flatMap((nomination) => nomination.voterSeats || []),
-      getMaxSeatNumber(game) || game.playerCount,
+      asArray(record.nominations).flatMap((nomination) => asArray(nomination?.voterSeats)),
+      getSeatCount(game),
     ).map(Number);
   }
 
@@ -229,8 +370,8 @@ function createDayExecutionRules({ getDayRecord, isAliveDuringDay }) {
 
     return [
       ...new Set(
-        (record.nominations || [])
-          .map((nomination) => normalizeSeatValue(nomination.nominatorSeat, getMaxSeatNumber(game) || game.playerCount))
+        asArray(record.nominations)
+          .map((nomination) => normalizeSeatValue(nomination?.nominatorSeat, getSeatCount(game)))
           .filter(Boolean)
           .map(Number),
       ),
@@ -239,22 +380,23 @@ function createDayExecutionRules({ getDayRecord, isAliveDuringDay }) {
 
   function hasDayActionHistory(game, dayNumber, actionType) {
     const record = getDayRecord(game, dayNumber);
-    if (!record || !record.nominations?.length) {
+    const nominations = asArray(record?.nominations);
+    if (!nominations.length) {
       return false;
     }
 
     if (actionType === "vote") {
-      return record.nominations.some(
+      return nominations.some(
         (nomination) =>
-          nomination.nominatorSeat ||
-          nomination.nomineeSeat ||
-          (nomination.voterSeats || []).length,
+          nomination?.nominatorSeat ||
+          nomination?.nomineeSeat ||
+          asArray(nomination?.voterSeats).length,
       );
     }
 
     if (actionType === "nomination") {
-      return record.nominations.some(
-        (nomination) => nomination.nominatorSeat || nomination.nomineeSeat,
+      return nominations.some(
+        (nomination) => nomination?.nominatorSeat || nomination?.nomineeSeat,
       );
     }
 
@@ -286,7 +428,7 @@ const {
   getDayVotingSeats,
   getDayNominatorSeats,
   hasDayActionHistory,
-} = createDayExecutionRules({ getDayRecord: findDayRecord, isAliveDuringDay: isAliveDuringDayByTimeline });
+} = createDayExecutionRules({ getDayRecord: findDayRecord });
 
 export {
   createDayExecutionRules,
@@ -301,6 +443,9 @@ export {
   hasDayActionHistory,
   normalizeAliveCount,
   normalizeAutoExecutionApplied,
+  normalizeDayRecords,
+  normalizeExecutionOverride,
+  normalizeGameRecords,
   normalizeSeatValue,
   normalizeVoteSeats,
   resolveAutomaticDayExecution,

@@ -1,8 +1,8 @@
-// The day execution rules have one implementation, frontend/scripts/deduction/day-records.js; the notes
-// page re-exports it (notes/notes-day-records.js) with its own record lookup (which normalizes
-// game.dayRecords in place) and its own alive-during-day rule (notes-death.js). These tests keep the
-// two from drifting apart again: on well-formed and on most malformed games, both give the same
-// answers. The inputs where they still differ are pinned at the end, each with both results.
+// Day records, deaths and the day execution rules have one implementation in the deduction core
+// (frontend/scripts/deduction/day-records.js, deaths.js, timeline.js); the notes page re-exports it
+// (notes/notes-day-records.js, notes/notes-death.js) and only normalizes game.dayRecords in place
+// before reading them. These tests keep the two sides giving the same answers on any input: the
+// hand-written cases below, the formerly different inputs, and a batch of generated malformed games.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -28,7 +28,13 @@ async function loadFrontend(t) {
   fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
-  return { notes: await load("notes/notes-day-records.js"), shared: await load("deduction/day-records.js") };
+  return {
+    notes: await load("notes/notes-day-records.js"),
+    shared: await load("deduction/day-records.js"),
+    notesDeath: await load("notes/notes-death.js"),
+    sharedDeaths: await load("deduction/deaths.js"),
+    timeline: await load("deduction/timeline.js"),
+  };
 }
 
 const clone = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
@@ -194,10 +200,17 @@ for (const [name, game] of Object.entries(cases)) {
   });
 }
 
-// Inputs where the two sides still answer differently. Kept as they are on purpose (this refactor
-// changes no behaviour); each test pins both results so changing either side is a visible decision.
-test("known difference: two records for the same day", async (t) => {
+// Inputs where the two sides used to answer differently (before the normal form was shared). Each
+// pins the one answer both now give.
+async function bothSides(t) {
   const { notes, shared } = await loadFrontend(t);
+  return [
+    ["notes", notes, (game, day) => notes.getDayRecord(game, day)],
+    ["deduction", shared, shared.findDayRecord],
+  ];
+}
+
+test("formerly different: two records for the same day are merged", async (t) => {
   const game = {
     playerCount: 7,
     players: players(7),
@@ -206,57 +219,222 @@ test("known difference: two records for the same day", async (t) => {
       { dayNumber: 1, nominations: [nomination("b", 1, 2, [4, 5])] },
     ],
   };
-  // The notes page merges them (ensureDayRecords); the deduction reads only the first one.
-  assert.deepEqual(notes.getDayVotingSeats(clone(game), 1), [1, 3, 4, 5]);
-  assert.deepEqual(shared.getDayVotingSeats(clone(game), 1), [1, 3]);
+  for (const [side, rules] of await bothSides(t)) {
+    assert.deepEqual(rules.getDayVotingSeats(clone(game), 1), [1, 3, 4, 5], side);
+  }
 });
 
-test("known difference: records whose day number is missing or out of range", async (t) => {
-  const { notes, shared } = await loadFrontend(t);
-  // The notes page files them under a day (no or 0 -> day 1, 150 -> day 99); the deduction finds no
-  // record for that day. With no record the threshold falls back to 1, with an empty one it is 4.
-  [null, {}, { dayNumber: 0 }].forEach((entry) => {
-    const game = { playerCount: 7, players: players(7), dayRecords: [entry] };
-    assert.equal(notes.resolveDayExecution(clone(game), notes.getDayRecord(clone(game), 1)).threshold, 4);
-    assert.equal(shared.resolveDayExecution(clone(game), shared.findDayRecord(clone(game), 1)).threshold, 1);
-  });
-  const late = { playerCount: 7, players: players(7), dayRecords: [{ dayNumber: 150, nominations: [nomination("a", 1, 2, [1, 3, 4, 5])] }] };
-  assert.equal(notes.getDayExecutionSeat(clone(late), 99), 2);
-  assert.equal(shared.getDayExecutionSeat(clone(late), 99), 0);
+test("formerly different: a missing or out-of-range day number files the record under day 1 or 99", async (t) => {
+  for (const [side, rules, getRecord] of await bothSides(t)) {
+    [null, {}, { dayNumber: 0 }].forEach((entry) => {
+      const game = { playerCount: 7, players: players(7), dayRecords: [entry] };
+      // An (empty) record for day 1 exists, so the threshold comes from the 7 living players.
+      assert.equal(rules.resolveDayExecution(clone(game), getRecord(clone(game), 1)).threshold, 4, side);
+    });
+    const late = { playerCount: 7, players: players(7), dayRecords: [{ dayNumber: 150, nominations: [nomination("a", 1, 2, [1, 3, 4, 5])] }] };
+    assert.equal(rules.getDayExecutionSeat(clone(late), 99), 2, side);
+  }
 });
 
-test("known difference: nominations that are not an array", async (t) => {
-  const { notes, shared } = await loadFrontend(t);
+test("formerly different: nominations that are not an array read as none", async (t) => {
   const game = { playerCount: 5, players: players(5), dayRecords: [{ dayNumber: 1, nominations: "x" }] };
-  assert.equal(notes.getDayExecutionSeat(clone(game), 1), 0);
-  assert.equal(notes.hasDayActionHistory(clone(game), 1, "vote"), false);
-  assert.throws(() => shared.getDayExecutionSeat(clone(game), 1), TypeError);
-  assert.throws(() => shared.hasDayActionHistory(clone(game), 1, "vote"), TypeError);
+  for (const [side, rules] of await bothSides(t)) {
+    assert.equal(rules.getDayExecutionSeat(clone(game), 1), 0, side);
+    assert.equal(rules.hasDayActionHistory(clone(game), 1, "vote"), false, side);
+    assert.deepEqual(rules.getDayVotingSeats(clone(game), 1), [], side);
+  }
 });
 
-test("known difference: deaths outside the notes page's normal form", async (t) => {
-  const { notes, shared } = await loadFrontend(t);
+test("formerly different: deaths outside the normal form", async (t) => {
+  const sides = await bothSides(t);
   const game = (death) => ({ playerCount: 3, players: players(3, { 1: death }) });
+  const expectations = [
+    // Death phase above 99: no recorded phase, so dead (not in autoExecutionApplied).
+    [game({ status: "night-dead", death: { phaseType: "night", phaseNumber: 100, cause: "night" } }), 1, 2],
+    // Death phase 0: no recorded phase; an execution not in autoExecutionApplied counts as dead.
+    [game({ status: "executed", death: { phaseType: "day", phaseNumber: 0, cause: "execution" } }), 1, 2],
+    // An unknown cause on an executed player is "execution": alive for that day's votes.
+    [game({ status: "executed", death: { phaseType: "day", phaseNumber: 1, cause: "foo" } }), 1, 3],
+    // Day 0 is read as day 1, like a day record's number: a night-1 death is dead on it.
+    [game(killedOn(1)), 0, 2],
+    // Past 99 is day 99.
+    [game(killedOn(99)), 150, 2],
+  ];
+  for (const [side, rules] of sides) {
+    expectations.forEach(([value, day, expected], index) => {
+      assert.equal(rules.countAliveForDay(clone(value), day), expected, `${side} #${index}`);
+    });
+  }
+});
 
-  // Death phase above 99: the notes page reads it as no phase (dead), the deduction as a late night.
-  const phaseHundred = game({ status: "night-dead", death: { phaseType: "night", phaseNumber: 100, cause: "night" } });
-  assert.equal(notes.countAliveForDay(clone(phaseHundred), 1), 2);
-  assert.equal(shared.countAliveForDay(clone(phaseHundred), 1), 3);
+test("one alive-during-day rule and one death normal form", async (t) => {
+  const { notesDeath, sharedDeaths, timeline } = await loadFrontend(t);
+  assert.equal(notesDeath.isAliveDuringDay, timeline.isAliveDuringDay);
+  assert.equal(notesDeath.normalizeDeath, sharedDeaths.normalizeDeath);
+  assert.equal(notesDeath.isDeadStatus, sharedDeaths.isDeadStatus);
+  assert.deepEqual(notesDeath.deathCauseOptions.map((option) => option.value), [...sharedDeaths.DEATH_CAUSES]);
+});
 
-  // Death phase 0: the notes page reads it as no phase (an execution not in autoExecutionApplied:
-  // dead), the deduction as phase 1 (executed on day 1: alive for day 1's votes).
-  const phaseZero = game({ status: "executed", death: { phaseType: "day", phaseNumber: 0, cause: "execution" } });
-  assert.equal(notes.countAliveForDay(clone(phaseZero), 1), 2);
-  assert.equal(shared.countAliveForDay(clone(phaseZero), 1), 3);
+// Generated games: a seeded mix of well-formed and malformed players, deaths and day records.
+function random(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
-  // An unknown cause on an executed player: the notes page falls back to "execution" (alive for that
-  // day's votes), the deduction keeps the unknown cause (dead).
-  const oddCause = game({ status: "executed", death: { phaseType: "day", phaseNumber: 1, cause: "foo" } });
-  assert.equal(notes.countAliveForDay(clone(oddCause), 1), 3);
-  assert.equal(shared.countAliveForDay(clone(oddCause), 1), 2);
+function generateGame(seed) {
+  const next = random(seed);
+  const pick = (items) => items[Math.floor(next() * items.length)];
+  const count = pick([5, 7, 8, 10]);
+  const seat = () => pick([1, 2, 3, count, count + 1, "3", " 4", 0, -1, "x", 2.5, null, undefined, 99]);
+  const day = () => pick([1, 1, 2, 2, 3, "2", 0, null, undefined, 150, 99, -2, 2.5, "x"]);
+  const phaseNumber = () => pick([1, 2, 3, "2", 0, 100, -1, null, "", 2.5, "x"]);
+  const death = () =>
+    pick([
+      null,
+      undefined,
+      {},
+      {
+        phaseType: pick(["night", "day", "", "dusk"]),
+        phaseNumber: phaseNumber(),
+        cause: pick(["execution", "night", "day", "unknown", "", "foo", undefined]),
+      },
+    ]);
+  const list = (make, max) => Array.from({ length: Math.floor(next() * (max + 1)) }, make);
+  const voterSeats = () => pick([list(seat, count), list(seat, 4), "1,2,3", null, undefined, 3]);
+  const nominationValue = () =>
+    pick([
+      { id: pick(["", undefined, `n${Math.floor(next() * 4)}`]), nominatorSeat: seat(), nomineeSeat: seat(), voterSeats: voterSeats() },
+      {
+        id: `m${Math.floor(next() * 1000)}`,
+        nominatorSeat: seat(),
+        nomineeSeat: seat(),
+        voterSeats: list(() => pick([1, 2, 3, 4, 5, 6, 7]), count),
+      },
+      // Mostly well-formed, with enough votes to put someone on the block.
+      {
+        id: `v${Math.floor(next() * 1000)}`,
+        nominatorSeat: 1 + Math.floor(next() * count),
+        nomineeSeat: String(1 + Math.floor(next() * count)),
+        voterSeats: Array.from({ length: count }, (_, index) => index + 1).filter(() => next() < 0.7),
+      },
+      {},
+      null,
+      "x",
+    ]);
+  const recordValue = () =>
+    pick([
+      null,
+      "x",
+      {
+        dayNumber: pick([1, 2, 3]),
+        nominations: list(nominationValue, 4),
+      },
+      {
+        id: pick(["", undefined, `d${Math.floor(next() * 3)}`]),
+        dayNumber: day(),
+        nominations: pick([list(nominationValue, 5), list(nominationValue, 5), "x", null, undefined, {}]),
+        executionOverride: pick(["", "", "none", seat(), seat(), undefined]),
+        executedSurvived: pick([false, false, true, "yes", undefined]),
+        aliveCount: pick([null, null, 0, 3, "4", 120, "abc", undefined]),
+      },
+    ]);
 
-  // Day 0 asked directly: the notes page compares against 0, the deduction reads it as day 1.
-  const nightOne = game(killedOn(1));
-  assert.equal(notes.countAliveForDay(clone(nightOne), 0), 3);
-  assert.equal(shared.countAliveForDay(clone(nightOne), 0), 2);
+  return {
+    playerCount: pick([count, String(count), undefined, count - 1]),
+    players: Array.from({ length: count + pick([0, 0, 1]) }, (_, index) => ({
+      id: `p${index + 1}`,
+      seat: pick([index + 1, index + 1, String(index + 1)]),
+      status: pick(["alive", "alive", "night-dead", "executed", "unclear", undefined]),
+      death: death(),
+    })),
+    dayRecords: pick([list(recordValue, 5), list(recordValue, 5), list(recordValue, 5), "x", null, undefined, {}]),
+    autoExecutionApplied: pick([
+      undefined,
+      "x",
+      list(() => pick([null, { dayNumber: day(), seat: seat(), changedStatus: pick([true, false, undefined, "yes"]) }]), 3),
+    ]),
+  };
+}
+
+const generatedDays = [0, 1, 2, 3, 4, 5, "2", 2.5, 99, 120, -1, "x", undefined];
+
+// Every shared rule, on every day, called the way each side calls it.
+function answersOn(rules, getRecord, game) {
+  return generatedDays.map((day) => {
+    const record = getRecord(game, day);
+    return {
+      day,
+      record: record && withoutStamps([record])[0],
+      countAlive: rules.countAliveForDay(game, day),
+      aliveCount: rules.getDayAliveCount(game, day, record),
+      threshold: rules.getDayExecutionThreshold(game, day, record),
+      automatic: rules.resolveAutomaticDayExecution(game, record),
+      final: rules.resolveDayExecution(game, record),
+      executionSeat: rules.getDayExecutionSeat(game, day),
+      executionDeathSeat: rules.getDayExecutionDeathSeat(game, day),
+      votingSeats: rules.getDayVotingSeats(game, day),
+      nominatorSeats: rules.getDayNominatorSeats(game, day),
+      history: ["vote", "nomination", "other"].map((type) => rules.hasDayActionHistory(game, day, type)),
+    };
+  });
+}
+
+// The notes page also stamps times (createdAt, publicRecordSavedAt); everything else must match.
+function withoutStamps(records) {
+  return records.map(({ publicRecordSavedAt, ...record }) => ({
+    ...record,
+    nominations: record.nominations.map(({ createdAt, ...item }) => item),
+  }));
+}
+
+test("notes page and deduction agree on 1000 generated games", async (t) => {
+  const { notes, shared, timeline } = await loadFrontend(t);
+  for (let seed = 1; seed <= 1000; seed += 1) {
+    const game = generateGame(seed);
+    const label = `seed ${seed}: ${JSON.stringify(game)}`;
+    const sharedGame = clone(game);
+    const notesGame = clone(game);
+
+    const sharedAnswers = answersOn(shared, shared.findDayRecord, sharedGame);
+    const notesAnswers = answersOn(notes, (value, day) => notes.getDayRecord(value, day), notesGame);
+    assert.deepEqual(notesAnswers, sharedAnswers, label);
+    // The shared side only reads the game.
+    assert.deepEqual(sharedGame, clone(game), label);
+
+    // Both sides keep the same records, and normalizing them again changes nothing.
+    const normalized = shared.normalizeGameRecords(clone(game));
+    assert.deepEqual(withoutStamps(notesGame.dayRecords), withoutStamps(normalized.dayRecords), label);
+    assert.deepEqual(notesGame.autoExecutionApplied, normalized.autoExecutionApplied, label);
+    assert.deepEqual(shared.normalizeGameRecords(clone(normalized)), normalized, label);
+
+    // The deduction's normalized copy gives the same answers as the raw game.
+    assert.deepEqual(answersOn(shared, shared.findDayRecord, normalized), sharedAnswers, label);
+
+    // The alive-during-day rule reads raw and normalized deaths alike.
+    game.players.forEach((player, index) => {
+      generatedDays.forEach((day) => {
+        assert.equal(
+          timeline.isAliveDuringDay(player, day),
+          timeline.isAliveDuringDay(normalized.players[index], day),
+          `${label} player ${index + 1} day ${day}`,
+        );
+      });
+    });
+  }
+});
+
+test("a normalized notes save reads back unchanged", async (t) => {
+  const { notes } = await loadFrontend(t);
+  for (let seed = 1; seed <= 100; seed += 1) {
+    const game = generateGame(seed);
+    notes.ensureDayRecords(game);
+    const saved = clone(game.dayRecords);
+    assert.deepEqual(notes.normalizeDayRecords(clone(saved), 99), saved, `seed ${seed}`);
+  }
 });
