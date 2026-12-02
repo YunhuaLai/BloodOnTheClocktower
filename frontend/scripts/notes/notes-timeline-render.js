@@ -1,4 +1,4 @@
-import { countAliveForDay, getDayAliveCount, getDayRecord, getNominationVoteStatuses, hasDayPublicSummary, isNominationComplete, normalizeAliveCount, resolveAutomaticDayExecution, resolveDayExecution } from "./notes-day-records.js";
+import { countAliveForDay, findDeadVoteConflict, getDayAliveCount, getDayRecord, getDeadVoteConflicts, getNominationVoteStatuses, hasDayPublicSummary, isNominationComplete, normalizeAliveCount, resolveAutomaticDayExecution, resolveDayExecution } from "./notes-day-records.js";
 import { newTimelineTypeOptions, state, timelineTypeOptions } from "../state.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
 import { formatPhaseLabel, getPlayerLabel } from "./notes-core.js";
@@ -35,10 +35,23 @@ function renderSeatOptions(game, selectedSeat, emptyLabel = "未选择") {
   ].join("");
 }
 
+// "第 1 天提名 2": where a dead vote was cast.
+function formatDeadVotePlace(vote) {
+  return `第 ${vote.dayNumber} 天提名 ${vote.nominationIndex + 1}`;
+}
+
+// The dead-vote conflicts (getDeadVoteConflicts) that involve this nomination.
+function getNominationDeadVoteConflicts(conflicts, nomination) {
+  return (conflicts || [])
+    .map((conflict) => findDeadVoteConflict([conflict], conflict.seat, nomination.id))
+    .filter(Boolean);
+}
+
 // How a seat shows in a nomination's vote grid: dead by this day (亡, a vote here is their dead vote),
 // and whether that dead vote already went to another nomination (已用: still clickable, records can be
-// wrong). Living seats show plain.
-function getVoterChipState(game, player, dayNumber, checked) {
+// wrong). A checked dead vote that repeats one cast earlier (getDeadVoteConflicts) says 重复; the
+// first of them says in its label that more followed. Living seats show plain.
+function getVoterChipState(game, player, dayNumber, checked, conflict = null) {
   const dead = isDeadVoterOnDay(player, dayNumber);
   const ghostVoteUsed = dead && isGhostVoteUsed(game, player);
   const usedElsewhere = ghostVoteUsed && !checked;
@@ -54,17 +67,23 @@ function getVoterChipState(game, player, dayNumber, checked) {
   if (usedElsewhere) {
     classes.push("is-ghost-used");
   }
-  if (ghostVoteUsed) {
+  const repeated = Boolean(checked && conflict?.vote.extra);
+  if (repeated) {
+    classes.push("is-ghost-conflict");
+    labelParts.push(`死人票已在${formatDeadVotePlace(conflict.first)} 用过，此票重复`);
+  } else if (checked && conflict) {
+    labelParts.push(`死人票用在此提名，之后又记了 ${conflict.votes.length - 1} 次`);
+  } else if (ghostVoteUsed) {
     labelParts.push(checked ? "死人票用在此提名" : "死人票已用");
   }
   return {
     className: classes.join(" "),
     label: labelParts.join("，"),
-    badge: usedElsewhere ? "已用" : dead ? "亡" : "",
+    badge: repeated ? "重复" : usedElsewhere ? "已用" : dead ? "亡" : "",
   };
 }
 
-function renderVoterGrid(game, nomination, dayNumber) {
+function renderVoterGrid(game, nomination, dayNumber, conflicts) {
   const voterSeats = new Set((nomination.voterSeats || []).map(String));
 
   return `
@@ -73,7 +92,7 @@ function renderVoterGrid(game, nomination, dayNumber) {
         .map((player) => {
           const seat = String(player.seat);
           const checked = voterSeats.has(seat);
-          const chip = getVoterChipState(game, player, dayNumber, checked);
+          const chip = getVoterChipState(game, player, dayNumber, checked, findDeadVoteConflict(conflicts, seat, nomination.id));
           return `
             <label class="${chip.className}">
               <input
@@ -92,6 +111,32 @@ function renderVoterGrid(game, nomination, dayNumber) {
         .join("")}
     </div>
   `;
+}
+
+// One sentence per dead player whose dead vote here conflicts with another one, next to the grid.
+function renderDeadVoteConflictNote(nominationConflicts) {
+  if (!nominationConflicts.length) {
+    return "";
+  }
+  const lines = nominationConflicts.map(({ seat, vote, first, votes }) =>
+    vote.extra
+      ? `${seat}号的死人票已在${formatDeadVotePlace(first)} 用过`
+      : `${seat}号的死人票之后又记在${votes.slice(1).map(formatDeadVotePlace).join("、")}`,
+  );
+  return `
+    <ul class="notes-nomination-conflict-note">
+      ${lines.map((line) => `<li><strong>死人票冲突：</strong>${escapeHtml(line)}</li>`).join("")}
+    </ul>
+  `;
+}
+
+// The mark on a nomination's head that one of its votes is a conflicting dead vote. On the narrowest
+// screens only the "!" shows; the words stay as its accessible name.
+function renderDeadVoteConflictTag(nominationConflicts) {
+  if (!nominationConflicts.length) {
+    return "";
+  }
+  return `<span class="notes-nomination-conflict"><span class="notes-nomination-conflict-mark" aria-hidden="true">!</span><span class="notes-nomination-conflict-text">死人票冲突</span></span>`;
 }
 
 // Open/folded state of a nomination card: what the user chose for it this page session
@@ -119,9 +164,9 @@ const NOMINATION_STATUS_LABELS = {
 // "5 票 / 需 5" and a worded badge (never colour alone). With the day's execution set by hand the
 // badge still follows the votes, and a note says the result was changed: struck-through on the
 // nomination the votes would have executed, "手动处决" on the player executed by hand.
-function renderNominationVoteStatus(voteStatus) {
+function renderNominationVoteStatus(voteStatus, conflictTag = "") {
   if (!voteStatus) {
-    return '<span class="notes-nomination-tally"></span>';
+    return `<span class="notes-nomination-tally">${conflictTag}</span>`;
   }
   const { votes, threshold, status, manual, executed } = voteStatus;
   const overruled = manual && !executed && (status === "leading" || status === "tied");
@@ -133,12 +178,13 @@ function renderNominationVoteStatus(voteStatus) {
         <span class="notes-nomination-votecount">${votes} 票<small> / 需 ${threshold}</small></span>
         <span class="notes-nomination-status is-${status}${overruled ? " is-overruled" : ""}">${NOMINATION_STATUS_LABELS[status]}</span>
         ${note ? `<span class="notes-nomination-manual">${note}</span>` : ""}
+        ${conflictTag}
       </span>
     </span>
   `;
 }
 
-function renderNominationToggle(record, nomination, index, expanded, bodyId, voteStatus) {
+function renderNominationToggle(record, nomination, index, expanded, bodyId, voteStatus, conflictTag = "") {
   return `
     <button
       type="button"
@@ -154,14 +200,16 @@ function renderNominationToggle(record, nomination, index, expanded, bodyId, vot
         <span class="notes-nomination-index">提名 ${index + 1}</span>
         <strong>${escapeHtml(formatNominationHeadline(nomination))}</strong>
       </span>
-      ${renderNominationVoteStatus(voteStatus)}
+      ${renderNominationVoteStatus(voteStatus, conflictTag)}
     </button>
   `;
 }
 
 // A filled-in nomination folds to one tappable line ("提名 2 · 3号 → 5号 · 5 票"); open, it shows the
 // two seat pickers side by side, the vote chips, and a small 删除 in its head.
-function renderNominationRow(game, record, nomination, index, voteStatuses) {
+function renderNominationRow(game, record, nomination, index, voteStatuses, conflicts) {
+  const nominationConflicts = getNominationDeadVoteConflicts(conflicts, nomination);
+  const conflictTag = renderDeadVoteConflictTag(nominationConflicts);
   const voteCount = (nomination.voterSeats || []).length;
   const complete = isNominationComplete(nomination);
   const expanded = !complete || isNominationExpanded(nomination);
@@ -170,7 +218,7 @@ function renderNominationRow(game, record, nomination, index, voteStatuses) {
   if (!expanded) {
     return `
       <article class="notes-nomination-row is-collapsed">
-        ${renderNominationToggle(record, nomination, index, false, bodyId, voteStatuses.get(nomination.id))}
+        ${renderNominationToggle(record, nomination, index, false, bodyId, voteStatuses.get(nomination.id), conflictTag)}
       </article>
     `;
   }
@@ -180,8 +228,8 @@ function renderNominationRow(game, record, nomination, index, voteStatuses) {
       <div class="notes-nomination-row-head">
         ${
           complete
-            ? renderNominationToggle(record, nomination, index, true, bodyId, voteStatuses.get(nomination.id))
-            : `<strong class="notes-nomination-title">提名 ${index + 1}<small class="notes-nomination-incomplete">待选被提名人</small><span class="notes-nomination-votecount">${voteCount} 票</span></strong>`
+            ? renderNominationToggle(record, nomination, index, true, bodyId, voteStatuses.get(nomination.id), conflictTag)
+            : `<strong class="notes-nomination-title">提名 ${index + 1}<small class="notes-nomination-incomplete">待选被提名人</small><span class="notes-nomination-votecount">${voteCount} 票</span>${conflictTag}</strong>`
         }
         <button
           type="button"
@@ -219,7 +267,8 @@ function renderNominationRow(game, record, nomination, index, voteStatuses) {
         </div>
         <div class="notes-nomination-votes">
           <span>投票</span>
-          ${renderVoterGrid(game, nomination, record.dayNumber)}
+          ${renderVoterGrid(game, nomination, record.dayNumber, conflicts)}
+          ${renderDeadVoteConflictNote(nominationConflicts)}
         </div>
       </div>
     </article>
@@ -299,6 +348,10 @@ export function getDayPublicSummary(game, record) {
       };
     }),
     pending: nominations.length - complete.length,
+    // One line per dead player who has a dead vote on this day and more than one in all.
+    deadVoteConflicts: getDeadVoteConflicts(game)
+      .filter((conflict) => conflict.votes.some((vote) => vote.dayNumber === Number(record.dayNumber)))
+      .map((conflict) => `${conflict.seat}号记了 ${conflict.votes.length} 张死人票（${conflict.votes.map(formatDeadVotePlace).join("、")}）`),
     execution: {
       text: `处决结果：${formatExecutionResult(result)}`,
       survived: Boolean(record.executedSurvived && result.seat),
@@ -319,6 +372,9 @@ export function renderDayPublicSummary(summary, dayNumber) {
       `,
     ),
     ...(summary.pending ? [`<li class="timeline-day-pending">另有 ${summary.pending} 次提名待补全</li>`] : []),
+    ...(summary.deadVoteConflicts?.length
+      ? [`<li class="timeline-day-conflict"><strong>死人票冲突：</strong>${escapeHtml(summary.deadVoteConflicts.join("；"))}</li>`]
+      : []),
     `
       <li class="timeline-day-result${summary.execution.executed ? " is-executed" : ""}">
         <strong>${escapeHtml(summary.execution.text)}</strong>${summary.execution.survived ? `<span class="timeline-day-survived">（未死亡）</span>` : ""}
@@ -447,7 +503,8 @@ function renderNominationUndo(deleted, dayNumber) {
 
 function renderNominationList(game, record, voteStatuses) {
   const deleted = getDeletedNomination(game, record.dayNumber);
-  const rows = record.nominations.map((nomination, index) => renderNominationRow(game, record, nomination, index, voteStatuses));
+  const conflicts = getDeadVoteConflicts(game);
+  const rows = record.nominations.map((nomination, index) => renderNominationRow(game, record, nomination, index, voteStatuses, conflicts));
   if (deleted) {
     rows.splice(Math.min(deleted.index, rows.length), 0, renderNominationUndo(deleted, record.dayNumber));
   }

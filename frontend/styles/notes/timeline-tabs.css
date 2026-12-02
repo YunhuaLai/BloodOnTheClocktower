@@ -246,6 +246,62 @@
   white-space: nowrap;
 }
 
+/* A dead player's dead vote is recorded here and in another nomination. Last in the tally, so on a
+   narrow line it is the one that wraps onto a line of its own; on the narrowest screens only the "!"
+   shows (the words stay its accessible name). */
+.notes-nomination-conflict {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  padding: 1px 7px;
+  color: #7a3d00;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 18px;
+  white-space: nowrap;
+  background: #fff1dc;
+  border: 1px solid #c86a00;
+  border-radius: 999px;
+}
+
+.notes-nomination-conflict-mark {
+  font-weight: 900;
+}
+
+@media (max-width: 340px) {
+  .notes-nomination-conflict {
+    padding: 1px 6px;
+  }
+
+  .notes-nomination-conflict-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.notes-nomination-title .notes-nomination-conflict {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.notes-nomination-conflict-note {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 6px 10px;
+  color: #5c2e00;
+  font-size: 13px;
+  font-weight: 700;
+  list-style: none;
+  background: #fff1dc;
+  border: 1px solid #c86a00;
+  border-radius: 8px;
+}
+
 /* The arrow rides with the tally so it never wraps onto a line of its own. */
 .notes-nomination-tally::after {
   flex: none;
@@ -378,6 +434,19 @@
 .notes-voter-chip.is-ghost-used span {
   opacity: 0.55;
   text-decoration: line-through;
+}
+
+/* This dead vote repeats one recorded earlier: badge 重复, solid warning border, still clickable. */
+.notes-voter-chip.is-ghost-conflict span {
+  outline: 3px solid #c86a00;
+  outline-offset: -3px;
+}
+
+.notes-voter-chip.is-ghost-conflict .notes-voter-badge {
+  padding: 1px 2px;
+  color: #7a3d00;
+  background: #fff1dc;
+  border-radius: 3px;
 }
 
 .notes-voter-badge {
@@ -744,6 +813,15 @@
 .timeline-day-pending {
   color: var(--muted);
   font-size: 13px;
+}
+
+.timeline-day-conflict {
+  padding: 4px 8px;
+  color: #5c2e00;
+  font-size: 13px;
+  background: #fff1dc;
+  border: 1px solid #c86a00;
+  border-radius: 6px;
 }
 
 .timeline-day-result {
