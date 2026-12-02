@@ -321,7 +321,8 @@
   }
 
   /* Hangs on the seat's bottom edge so the number and claim keep the whole small seat. */
-  .player-roundtable-seat.has-flags {
+  .player-roundtable-seat.has-flags,
+  .player-roundtable-seat.has-tags {
     overflow: visible;
   }
 
@@ -342,6 +343,43 @@
     font-size: 9px;
     line-height: 13px;
     white-space: nowrap;
+  }
+
+  /* Quick-tag badges hang on the top edge, opposite the 好/坏/疑 + death flags, so neither crowds the other. */
+  .player-seat-tags {
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    display: flex;
+    gap: 2px;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .player-seat-tags b {
+    padding: 0 3px;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    font-size: 9px;
+    line-height: 11px;
+    white-space: nowrap;
+  }
+
+  .player-seat-tags b[data-tag="demon"],
+  .player-seat-tags b[data-tag="minion"] {
+    color: var(--red);
+  }
+
+  .player-seat-tags b[data-tag="outsider"] {
+    color: var(--blue);
+  }
+
+  /* A darker gold than --gold: 9px text on white needs the contrast. */
+  .player-seat-tags b[data-tag="conflict"],
+  .player-seat-tags b[data-tag="reclaimed"] {
+    color: #85620f;
   }
 
   .player-roundtable-seat--judgement-good .player-seat-flags b:first-child {

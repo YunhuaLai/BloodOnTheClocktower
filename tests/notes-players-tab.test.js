@@ -293,26 +293,26 @@ test("the update line names what changed and leaves untouched defaults out", asy
 
   // Tagging alone: the tag is the whole line, with no 判断 未知 / 状态 存 / 状态词 ? padding.
   open();
-  modules.actions.handleNotesAction(button("toggle-tag", { playerId: player.id, tag: "suspicious" }));
+  modules.actions.handleNotesAction(button("toggle-tag", { playerId: player.id, tag: "demon" }));
   close();
-  assert.equal(lastUpdate(), "2号位 更新：标签 可疑");
+  assert.equal(lastUpdate(), "2号位 更新：标签 恶魔?");
 
   // A judgement is listed once set, and still listed when this edit sets it back to the default.
   open();
   cycle("alignment");
   close();
-  assert.equal(lastUpdate(), "2号位 更新：标签 可疑；判断 好");
+  assert.equal(lastUpdate(), "2号位 更新：标签 恶魔?；判断 好");
   open();
   cycle("alignment");
   cycle("alignment");
   cycle("alignment");
   close();
   assert.equal(player.alignment, "unknown");
-  assert.equal(lastUpdate(), "2号位 更新：标签 可疑；判断 未知");
+  assert.equal(lastUpdate(), "2号位 更新：标签 恶魔?；判断 未知");
 
   // Removing the last tag says so instead of writing an empty line.
   open();
-  modules.actions.handleNotesAction(button("toggle-tag", { playerId: player.id, tag: "suspicious" }));
+  modules.actions.handleNotesAction(button("toggle-tag", { playerId: player.id, tag: "demon" }));
   close();
   assert.equal(lastUpdate(), "2号位 更新：标签 无");
 

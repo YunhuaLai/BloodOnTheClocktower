@@ -9,6 +9,13 @@ import { renderAcquiredAbilities } from "./notes-acquired-render.js";
 import { getDeathBadge, isGhostVoteUsed } from "./notes-death.js";
 import { renderDeathEditor } from "./notes-death-render.js";
 
+// A player's tags in the quick-tag order (not the order they were tapped), so the marker line and the
+// seat badges read the same every time.
+function getOrderedTagOptions(player) {
+  const tags = new Set(player.tags || []);
+  return noteTagOptions.filter((tag) => tags.has(tag.value));
+}
+
 function renderNoteTagButtons(player) {
   return noteTagOptions
     .map((tag) => {
@@ -192,11 +199,9 @@ function getPlayerTableMarkerTokens(player, game) {
     tokens.push(getOptionLabel(noteConditionOptions, condition));
   }
 
-  (player.tags || [])
-    .map((tag) => getOptionLabel(noteTagOptions, tag))
-    .filter(Boolean)
+  getOrderedTagOptions(player)
     .slice(0, 2)
-    .forEach((tag) => tokens.push(tag));
+    .forEach((tag) => tokens.push(tag.label));
 
   if (player.extraInfo) {
     tokens.push(String(player.extraInfo).trim().replace(/\s+/g, " "));
@@ -206,9 +211,15 @@ function getPlayerTableMarkerTokens(player, game) {
 }
 
 const judgementBadges = { good: "好", evil: "坏", suspect: "疑" };
+const MAX_SEAT_TAG_BADGES = 2;
 
-// A seat shows the claim, its judgement (number badge colour + 好/坏/疑) and death (greyed, death badge),
-// so the table reads at a glance on a phone where the longer marker line is hidden.
+// The phone seat is too small for more than two badges.
+function getSeatTagOptions(player) {
+  return getOrderedTagOptions(player).slice(0, MAX_SEAT_TAG_BADGES);
+}
+
+// A seat shows the claim, its judgement (number badge colour + 好/坏/疑), death (greyed, death badge) and
+// up to two quick-tag badges, so the table reads at a glance on a phone where the longer marker line is hidden.
 function renderPlayerRoundtableSeat(player, game, index, selectedPlayer) {
   const draft = getDraftOrPlayer(player);
   const role = getClaimedRole(draft, game);
@@ -224,11 +235,13 @@ function renderPlayerRoundtableSeat(player, game, index, selectedPlayer) {
   const judgement = judgementBadges[draft.alignment] || "";
   const deathBadge = isDead ? getDeathBadge(draft) || getOptionLabel(noteStatusOptions, draft.status) : "";
   const flags = [judgement, deathBadge].filter(Boolean);
+  const seatTags = getSeatTagOptions(draft);
   const ariaLabel = [
     `${player.seat}号位 ${seatLabel}`,
     draft.claim ? `自称${draft.claim}` : "未声明",
     judgement ? `判断${getOptionLabel(noteAlignmentOptions, draft.alignment)}` : "",
     deathBadge,
+    seatTags.length ? `标签${seatTags.map((tag) => tag.label).join("、")}` : "",
   ]
     .filter(Boolean)
     .join("，");
@@ -236,7 +249,7 @@ function renderPlayerRoundtableSeat(player, game, index, selectedPlayer) {
   return `
     <button
       type="button"
-      class="story-grimoire-seat player-roundtable-seat story-grimoire-seat--${escapeHtml(roleType)} player-roundtable-seat--judgement-${escapeHtml(draft.alignment || "unknown")}${isDead ? " is-dead" : ""}${isSelected ? " is-selected" : ""}${isSelf ? " is-self" : ""}${isTraveller ? " is-traveller" : ""}${flags.length ? " has-flags" : ""}"
+      class="story-grimoire-seat player-roundtable-seat story-grimoire-seat--${escapeHtml(roleType)} player-roundtable-seat--judgement-${escapeHtml(draft.alignment || "unknown")}${isDead ? " is-dead" : ""}${isSelected ? " is-selected" : ""}${isSelf ? " is-self" : ""}${isTraveller ? " is-traveller" : ""}${flags.length ? " has-flags" : ""}${seatTags.length ? " has-tags" : ""}"
       data-seat-angle="${angle}"
       data-notes-action="open-player"
       data-player-id="${escapeHtml(player.id)}"
@@ -246,6 +259,7 @@ function renderPlayerRoundtableSeat(player, game, index, selectedPlayer) {
       <span class="story-seat-name">${escapeHtml(seatLabel)}</span>
       <strong class="${draft.claim ? "" : "is-empty"}">${escapeHtml(claimLabel)}</strong>
       ${flags.length ? `<span class="player-seat-flags">${flags.map((flag) => `<b>${escapeHtml(flag)}</b>`).join("")}</span>` : ""}
+      ${seatTags.length ? `<span class="player-seat-tags">${seatTags.map((tag) => `<b data-tag="${escapeHtml(tag.value)}">${escapeHtml(tag.short || tag.label)}</b>`).join("")}</span>` : ""}
       <span class="story-seat-alignment">${escapeHtml(role ? typeLabels[role.type] : getJudgementSummary(draft))}</span>
       <span class="story-seat-markers">
         ${

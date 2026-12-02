@@ -94,15 +94,15 @@ export const newTimelineTypeOptions = timelineTypeOptions.filter(
   (option) => !["nomination", "vote"].includes(option.value),
 );
 
+// Quick tags for things the other player fields cannot hold. `short` is the badge on the phone
+// roundtable seat. Stored values are kept as they are (saves and backups depend on them); the retired
+// trusted / suspicious / info / confirmed-dead tags are migrated in notes-state.js (normalizePlayer).
 export const noteTagOptions = [
-  { value: "trusted", label: "可信" },
-  { value: "suspicious", label: "可疑" },
-  { value: "info", label: "信息位" },
-  { value: "outsider", label: "外来者候选" },
-  { value: "demon", label: "恶魔候选" },
-  { value: "minion", label: "爪牙候选" },
-  { value: "conflict", label: "说法冲突" },
-  { value: "confirmed-dead", label: "已确认死亡" },
+  { value: "demon", label: "恶魔?", short: "魔?" },
+  { value: "minion", label: "爪牙?", short: "爪?" },
+  { value: "outsider", label: "外来?", short: "外?" },
+  { value: "conflict", label: "冲突", short: "冲" },
+  { value: "reclaimed", label: "改口", short: "改" },
 ];
 
 export const oneInOneOutRoleOrder = [
