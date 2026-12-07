@@ -11,6 +11,44 @@ import { createId, getOptionLabel } from "./utils.js";
 const NOTES_SAVE_DELAY_MS = 250;
 let notesSaveTimer = null;
 
+// Why the notes are not reaching localStorage, for the page's banner (see notes-save-alert.js):
+// "" = the last write worked; "write-failed" = setItem threw (storage full, private mode, storage
+// disabled); "load-blocked" = the stored notes could not be read and could not be set aside either,
+// so writing would overwrite them. Listeners hear only changes, so repeated failures (the debounced
+// save runs on every edit) never repeat the banner.
+let notesSaveProblem = "";
+const notesSaveListeners = new Set();
+// A stored blob that could not be read is copied to its own key (this prefix + a timestamp) before
+// anything is written over it.
+export const unreadableNotesKeyPrefix = `${notesStorageKey}-unreadable-`;
+// Stored games that normalizeGame could not read, kept as they were and written back after the
+// readable ones, so a load-time bug in one game never deletes it.
+let unreadableStoredGames = [];
+let notesWritesBlocked = false;
+
+export function getNotesSaveProblem() {
+  return notesSaveProblem;
+}
+
+export function onNotesSaveProblemChange(listener) {
+  notesSaveListeners.add(listener);
+  return () => notesSaveListeners.delete(listener);
+}
+
+function setNotesSaveProblem(problem) {
+  if (problem === notesSaveProblem) {
+    return;
+  }
+  notesSaveProblem = problem;
+  notesSaveListeners.forEach((listener) => {
+    try {
+      listener(problem);
+    } catch (error) {
+      console.warn("Notes save status listener failed", error);
+    }
+  });
+}
+
 export function clampNumber(value, min, max) {
   return Math.min(Math.max(value, min), max);
 }
@@ -755,27 +793,63 @@ function loadNotesState() {
     ui: { ...createNotesUiState(), ...loadNotesUiPrefs() },
   };
 
+  unreadableStoredGames = [];
+  notesWritesBlocked = false;
+
+  let raw = null;
   try {
-    const raw = window.localStorage.getItem(notesStorageKey);
-    if (!raw) {
-      return fallback;
-    }
-
-    const parsed = JSON.parse(raw);
-    const games = Array.isArray(parsed.games) ? parsed.games.map(normalizeGame) : [];
-
-    return {
-      activeGameId: parsed.activeGameId || "",
-      games,
-      loaded: true,
-      ui: {
-        ...createNotesUiState(),
-        ...loadNotesUiPrefs(),
-      },
-    };
+    raw = window.localStorage.getItem(notesStorageKey);
   } catch (error) {
+    // Storage is not available at all: nothing can be overwritten, and saving will report itself.
     console.warn("Failed to load game notes", error);
     return fallback;
+  }
+  if (!raw) {
+    return fallback;
+  }
+
+  let parsed = null;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    console.warn("Failed to load game notes", error);
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || (parsed.games != null && !Array.isArray(parsed.games))) {
+    // Starting empty here would write the empty state over the stored notes at the next save:
+    // set them aside first, or refuse to save if that is not possible.
+    setAsideUnreadableNotes(raw);
+    return fallback;
+  }
+
+  const games = [];
+  (parsed.games || []).forEach((game, index) => {
+    try {
+      games.push(normalizeGame(game, index));
+    } catch (error) {
+      console.warn("Failed to load a saved game; it is kept as stored", error);
+      unreadableStoredGames.push(game);
+    }
+  });
+
+  return {
+    activeGameId: parsed.activeGameId || "",
+    games,
+    loaded: true,
+    ui: {
+      ...createNotesUiState(),
+      ...loadNotesUiPrefs(),
+    },
+  };
+}
+
+function setAsideUnreadableNotes(raw) {
+  try {
+    window.localStorage.setItem(`${unreadableNotesKeyPrefix}${new Date().toISOString()}`, raw);
+    console.warn(`Stored game notes could not be read; a copy was kept under ${unreadableNotesKeyPrefix}*`);
+  } catch (error) {
+    console.warn("Stored game notes could not be read or copied; saving is off for this page", error);
+    notesWritesBlocked = true;
+    setNotesSaveProblem("load-blocked");
   }
 }
 
@@ -787,19 +861,35 @@ export function getNotesGameCount() {
   return state.notes.games.length;
 }
 
+// Never throws: the notes in memory stay as they are whether or not they reach localStorage.
 function writeNotesState() {
+  if (notesWritesBlocked) {
+    setNotesSaveProblem("load-blocked");
+    return false;
+  }
+
   try {
     window.localStorage.setItem(
       notesStorageKey,
       JSON.stringify({
         schemaVersion: NOTES_SCHEMA_VERSION,
         activeGameId: state.notes.activeGameId,
-        games: state.notes.games,
+        games: unreadableStoredGames.length
+          ? [...state.notes.games, ...unreadableStoredGames]
+          : state.notes.games,
       }),
     );
   } catch (error) {
-    console.warn("Failed to save game notes", error);
+    // Warn once per run of failures, not on every debounced save.
+    if (notesSaveProblem !== "write-failed") {
+      console.warn("Failed to save game notes", error);
+    }
+    setNotesSaveProblem("write-failed");
+    return false;
   }
+
+  setNotesSaveProblem("");
+  return true;
 }
 
 function touchActiveGame() {

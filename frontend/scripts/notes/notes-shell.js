@@ -7,6 +7,7 @@ import { formatPhaseLabel, getAliveCount, getStandardSetup, getTotalPlayerCount,
 import { renderPlayersTab } from "./notes-players-tab-render.js";
 import { getClaimedRole } from "./notes-role-info.js";
 import { renderRoleInfoRoleDatalists } from "./notes-role-info-fields.js";
+import { renderNotesSaveAlert } from "./notes-save-alert.js";
 import { renderNotesSheet, syncNotesSheet } from "./notes-sheet.js";
 import { renderStorytellerTab } from "./notes-storyteller-render.js";
 import { parseTimelinePhase, rememberTimelineGroupState, renderInferenceTab, renderTimelineTab } from "./notes-timeline-render.js";
@@ -61,6 +62,7 @@ function renderNotesStageBar(game) {
         <strong>${aliveCount} / ${getTotalPlayerCount(game)}</strong>
       </div>
       <a class="notes-stagebar-link" href="/roles" data-link aria-label="打开角色百科，稍后可回到这局">百科</a>
+      ${renderNotesSaveAlert("game")}
     </header>
   `;
 }
@@ -887,6 +889,7 @@ function renderSetupPage(notes) {
   document.title = "创建对局房间";
   app.innerHTML = `
     <section class="notes-setup">
+      ${renderNotesSaveAlert("setup")}
       <div class="notes-setup-panel">
         <p class="eyebrow">对局房间</p>
         <h1>创建对局</h1>
@@ -1068,6 +1071,7 @@ function renderNotesHome(notes) {
   document.title = "对局房间";
   app.innerHTML = `
     <section class="notes-home">
+      ${renderNotesSaveAlert("home")}
       <div class="notes-home-panel">
         <div class="notes-home-top">
           <h1>对局房间</h1>
