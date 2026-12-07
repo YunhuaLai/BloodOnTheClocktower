@@ -1,0 +1,249 @@
+// /api/home, /api/bootstrap and /api/encyclopedia: what the browser gets (no roleAbilities /
+// roleAbilitySchema, roles keep abilityData), gzip worked out once per data version, ETag + 304, and
+// a data rebuild changing both. The server runs on a tiny YAML library in a temp dir, then on
+// compiled dist-style files written there, the same two modes as npm start without / with npm run build.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const http = require("node:http");
+const os = require("node:os");
+const path = require("node:path");
+const zlib = require("node:zlib");
+
+const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "botc-server-payloads-"));
+const libraryDir = path.join(tempRoot, "library");
+const compiledDir = path.join(tempRoot, "dist-data");
+
+function writeFile(filePath, content) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, content);
+}
+
+// Long enough that /api/encyclopedia clears the 1 KB gzip threshold.
+const LONG_ABILITY = "每个夜晚，你会得知一名玩家的角色。".repeat(40);
+
+writeFile(path.join(libraryDir, "rules.yaml"), "- id: rule-1\n  title: 规则\n  text: 说明\n");
+writeFile(path.join(libraryDir, "terms.yaml"), "terms:\n  - id: t001\n    name: 术语\n    category: 状态\n");
+writeFile(
+  path.join(libraryDir, "scripts", "s001-test.yaml"),
+  "id: s001\nname: 测试剧本\nroleIds:\n  - r001\n  - r002\n",
+);
+writeFile(
+  path.join(libraryDir, "roles", "r001-a.yaml"),
+  [
+    "id: r001",
+    "englishName: alpha",
+    "name: 甲",
+    "type: townsfolk",
+    `ability: ${LONG_ABILITY}`,
+    "abilityData:",
+    "  timing: eachNight",
+    "  fields:",
+    "    - key: role",
+    "      label: 角色",
+    "",
+  ].join("\n"),
+);
+writeFile(
+  path.join(libraryDir, "roles", "r002-b.yaml"),
+  "id: r002\nenglishName: beta\nname: 乙\ntype: demon\nability: 每个夜晚*，选择一名玩家。\nabilityData:\n  timing: eachNightExceptFirst\n",
+);
+writeFile(path.join(libraryDir, "meta", "role-ability-schema.yaml"), "fields:\n  timing: 时机\n");
+
+process.env.BOTC_LIBRARY_DIR = libraryDir;
+process.env.BOTC_COMPILED_DATA_DIR = compiledDir;
+process.env.DATA_CACHE_CHECK_INTERVAL_MS = "0";
+
+// Count gzip work: encyclopedia-cache calls zlib.gzip through the module object.
+let gzipCalls = 0;
+const originalGzip = zlib.gzip;
+zlib.gzip = function countedGzip(...args) {
+  gzipCalls += 1;
+  return originalGzip.apply(this, args);
+};
+
+const { server } = require("../backend/server.js");
+const { getEncyclopediaData } = require("../backend/data/encyclopedia-cache.js");
+
+let baseUrl = "";
+
+test.before(async () => {
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+});
+
+test.after(async () => {
+  zlib.gzip = originalGzip;
+  await new Promise((resolve) => server.close(resolve));
+  fs.rmSync(tempRoot, { recursive: true, force: true });
+});
+
+function get(pathname, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const request = http.request(`${baseUrl}${pathname}`, { headers }, (response) => {
+      const chunks = [];
+      response.on("data", (chunk) => chunks.push(chunk));
+      response.on("end", () => {
+        const raw = Buffer.concat(chunks);
+        const body =
+          response.headers["content-encoding"] === "gzip" ? zlib.gunzipSync(raw) : raw;
+        resolve({ status: response.statusCode, headers: response.headers, raw, body });
+      });
+    });
+    request.on("error", reject);
+    request.end();
+  });
+}
+
+function getJson(pathname, headers) {
+  return get(pathname, headers).then((response) => ({
+    ...response,
+    json: JSON.parse(response.body.toString("utf8")),
+  }));
+}
+
+// A different size and a later mtime, so the data signature is sure to change.
+function bumpMtime(filePath) {
+  const later = new Date(Date.now() + 5000);
+  fs.utimesSync(filePath, later, later);
+}
+
+function expectSecurityHeaders(headers) {
+  assert.match(headers["content-security-policy"], /script-src 'self'/);
+  assert.equal(headers["x-content-type-options"], "nosniff");
+  assert.equal(headers["x-frame-options"], "DENY");
+  assert.equal(headers["referrer-policy"], "strict-origin-when-cross-origin");
+}
+
+test("the encyclopedia payload has no roleAbilities / roleAbilitySchema; roles keep abilityData", async () => {
+  const { status, json } = await getJson("/api/encyclopedia", { "Accept-Encoding": "gzip" });
+  assert.equal(status, 200);
+  assert.equal("roleAbilities" in json, false);
+  assert.equal("roleAbilitySchema" in json, false);
+  assert.deepEqual(
+    json.roles.map((role) => [role.id, role.abilityData?.timing]),
+    [
+      ["r001", "eachNight"],
+      ["r002", "eachNightExceptFirst"],
+    ],
+  );
+  assert.deepEqual(json.roles[0].abilityData.fields, [{ key: "role", label: "角色" }]);
+
+  // The server-side data (deduction fallback, /api/roles/:id) is the same shape.
+  const data = getEncyclopediaData();
+  assert.equal("roleAbilities" in data, false);
+  assert.equal("roleAbilitySchema" in data, false);
+  assert.equal(data.roles[0].abilityData.timing, "eachNight");
+});
+
+test("gzip is computed once per data version and reused", async () => {
+  const first = await get("/api/encyclopedia", { "Accept-Encoding": "gzip, deflate" });
+  const callsAfterFirst = gzipCalls;
+  const second = await get("/api/encyclopedia", { "Accept-Encoding": "gzip" });
+  const third = await get("/api/encyclopedia", { "Accept-Encoding": "br, gzip" });
+
+  assert.equal(first.headers["content-encoding"], "gzip");
+  assert.equal(second.headers["content-encoding"], "gzip");
+  assert.equal(gzipCalls, callsAfterFirst, "no new gzip for the same data version");
+  assert.deepEqual(second.raw, first.raw);
+  assert.deepEqual(third.raw, first.raw);
+  assert.equal(Number(first.headers["content-length"]), first.raw.length);
+  assert.equal(first.headers.vary, "Accept-Encoding");
+  expectSecurityHeaders(first.headers);
+
+  // Without gzip: the same content, uncompressed, still varying on Accept-Encoding.
+  const identity = await get("/api/encyclopedia", { "Accept-Encoding": "identity" });
+  assert.equal(identity.headers["content-encoding"], undefined);
+  assert.equal(identity.headers.vary, "Accept-Encoding");
+  assert.deepEqual(identity.body, first.body);
+  assert.equal(identity.headers.etag, first.headers.etag);
+});
+
+test("a matching If-None-Match gets a body-less 304 with the security and caching headers", async () => {
+  for (const pathname of ["/api/home", "/api/bootstrap", "/api/encyclopedia"]) {
+    const fresh = await get(pathname, { "Accept-Encoding": "gzip" });
+    assert.equal(fresh.status, 200, pathname);
+    assert.match(fresh.headers.etag, /^W\/"[A-Za-z0-9_-]+"$/, pathname);
+    assert.match(fresh.headers["cache-control"], /max-age=60/, pathname);
+
+    const callsBefore = gzipCalls;
+    const revalidated = await get(pathname, {
+      "Accept-Encoding": "gzip",
+      "If-None-Match": fresh.headers.etag,
+    });
+    assert.equal(revalidated.status, 304, pathname);
+    assert.equal(revalidated.raw.length, 0, pathname);
+    assert.equal(revalidated.headers.etag, fresh.headers.etag, pathname);
+    assert.equal(revalidated.headers["cache-control"], fresh.headers["cache-control"], pathname);
+    assert.equal(revalidated.headers.vary, "Accept-Encoding", pathname);
+    assert.equal(revalidated.headers["content-encoding"], undefined, pathname);
+    expectSecurityHeaders(revalidated.headers);
+    assert.equal(gzipCalls, callsBefore, pathname);
+  }
+
+  const { headers } = await get("/api/encyclopedia");
+  // A list of tags, a strong spelling of the same tag, and * all match; another tag does not.
+  for (const ifNoneMatch of [`"stale", ${headers.etag}`, headers.etag.replace(/^W\//, ""), "*"]) {
+    assert.equal((await get("/api/encyclopedia", { "If-None-Match": ifNoneMatch })).status, 304, ifNoneMatch);
+  }
+  assert.equal((await get("/api/encyclopedia", { "If-None-Match": 'W/"stale"' })).status, 200);
+});
+
+test("a library edit changes the ETag and the content", async () => {
+  const before = await getJson("/api/encyclopedia", { "Accept-Encoding": "gzip" });
+  const callsBefore = gzipCalls;
+
+  const rolePath = path.join(libraryDir, "roles", "r002-b.yaml");
+  fs.writeFileSync(rolePath, fs.readFileSync(rolePath, "utf8").replace("name: 乙", "name: 乙改"));
+  bumpMtime(rolePath);
+
+  const after = await getJson("/api/encyclopedia", {
+    "Accept-Encoding": "gzip",
+    "If-None-Match": before.headers.etag,
+  });
+  assert.equal(after.status, 200);
+  assert.notEqual(after.headers.etag, before.headers.etag);
+  assert.equal(after.json.roles[1].name, "乙改");
+  assert.equal(gzipCalls, callsBefore + 1, "the new version is compressed once");
+});
+
+test("npm run build output is served, and a rebuild replaces it (no stale body or ETag)", async () => {
+  const libraryVersion = await get("/api/encyclopedia", { "Accept-Encoding": "gzip" });
+
+  const writeCompiled = (marker) => {
+    const encyclopedia = {
+      rules: [{ id: "rule-1", title: marker, text: LONG_ABILITY }],
+      scripts: [],
+      roles: [{ id: "r001", name: "甲", type: "townsfolk", abilityData: { timing: "eachNight" } }],
+      jinxes: [],
+      terms: [],
+    };
+    writeFile(path.join(compiledDir, "home.json"), JSON.stringify({ rules: encyclopedia.rules, marker }));
+    writeFile(path.join(compiledDir, "bootstrap.json"), JSON.stringify({ ...encyclopedia, marker }));
+    writeFile(path.join(compiledDir, "encyclopedia.json"), JSON.stringify(encyclopedia));
+    bumpMtime(path.join(compiledDir, "encyclopedia.json"));
+  };
+
+  writeCompiled("build-1");
+  const build1 = await getJson("/api/encyclopedia", { "Accept-Encoding": "gzip" });
+  assert.notEqual(build1.headers.etag, libraryVersion.headers.etag);
+  assert.equal(build1.json.rules[0].title, "build-1");
+  const home1 = await getJson("/api/home", { "Accept-Encoding": "gzip" });
+  assert.equal(home1.json.marker, "build-1");
+
+  const callsBefore = gzipCalls;
+  writeCompiled("build-2-rebuilt");
+  const build2 = await getJson("/api/encyclopedia", {
+    "Accept-Encoding": "gzip",
+    "If-None-Match": build1.headers.etag,
+  });
+  assert.equal(build2.status, 200);
+  assert.notEqual(build2.headers.etag, build1.headers.etag);
+  assert.equal(build2.json.rules[0].title, "build-2-rebuilt");
+  const home2 = await getJson("/api/home", { "If-None-Match": home1.headers.etag });
+  assert.equal(home2.status, 200);
+  assert.equal(home2.json.marker, "build-2-rebuilt");
+  const bootstrap2 = await getJson("/api/bootstrap", { "Accept-Encoding": "gzip" });
+  assert.equal(bootstrap2.json.marker, "build-2-rebuilt");
+  assert.equal(gzipCalls, callsBefore + 2, "encyclopedia and bootstrap compressed once each (home was asked for without gzip)");
+});

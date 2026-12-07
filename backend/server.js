@@ -3,11 +3,9 @@ const http = require("node:http");
 const path = require("node:path");
 const zlib = require("node:zlib");
 const {
-  getBootstrapJson,
   getEncyclopediaData,
-  getEncyclopediaJson,
-  getHomeJson,
   getJinxById,
+  getJsonPayload,
   getRoleById,
   getScriptById,
   getTermById,
@@ -121,6 +119,69 @@ function sendRawJson(request, response, statusCode, payload) {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
   }, body);
+}
+
+// /api/home, /api/bootstrap and /api/encyclopedia. Within max-age the browser reuses its copy outright;
+// after that it revalidates with If-None-Match and gets a body-less 304 while the data is unchanged.
+const CATALOG_CACHE_CONTROL = "public, max-age=60, stale-while-revalidate=300";
+
+function matchesIfNoneMatch(request, etag) {
+  const header = request.headers["if-none-match"];
+  if (!header) {
+    return false;
+  }
+
+  // Weak comparison (RFC 9110 13.1.2): W/ prefixes are ignored on both sides.
+  const opaque = (tag) => tag.trim().replace(/^W\//, "");
+  const target = opaque(etag);
+  return String(header)
+    .split(",")
+    .some((tag) => tag.trim() === "*" || opaque(tag) === target);
+}
+
+/**
+ * Sends one of the per-data-version catalog payloads from encyclopedia-cache's getJsonPayload: the
+ * gzip is computed once per version and reused, and a matching If-None-Match gets a 304.
+ */
+function sendCatalogPayload(request, response, payload) {
+  const headers = {
+    ...SECURITY_HEADERS,
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": CATALOG_CACHE_CONTROL,
+    ETag: payload.etag,
+    Vary: "Accept-Encoding",
+  };
+
+  if (matchesIfNoneMatch(request, payload.etag)) {
+    response.writeHead(304, headers);
+    response.end();
+    return;
+  }
+
+  const sendIdentity = () => {
+    response.writeHead(200, { ...headers, "Content-Length": payload.body.length });
+    response.end(request.method === "HEAD" ? undefined : payload.body);
+  };
+
+  if (payload.body.length < MIN_GZIP_BYTES || !acceptsGzip(request)) {
+    sendIdentity();
+    return;
+  }
+
+  payload.getGzip().then(
+    (compressed) => {
+      response.writeHead(200, {
+        ...headers,
+        "Content-Encoding": "gzip",
+        "Content-Length": compressed.length,
+      });
+      response.end(request.method === "HEAD" ? undefined : compressed);
+    },
+    (error) => {
+      console.error(error);
+      sendIdentity();
+    },
+  );
 }
 
 function getStaticCacheControl(filePath) {
@@ -290,7 +351,7 @@ function handleApi(request, response) {
 
   if (requestUrl.pathname === "/api/home") {
     try {
-      sendRawJson(request, response, 200, getHomeJson());
+      sendCatalogPayload(request, response, getJsonPayload("home"));
     } catch (error) {
       console.error(error);
       sendJson(request, response, 500, { error: "Failed to read home data" });
@@ -300,7 +361,7 @@ function handleApi(request, response) {
 
   if (requestUrl.pathname === "/api/bootstrap") {
     try {
-      sendRawJson(request, response, 200, getBootstrapJson());
+      sendCatalogPayload(request, response, getJsonPayload("bootstrap"));
     } catch (error) {
       console.error(error);
       sendJson(request, response, 500, { error: "Failed to read bootstrap data" });
@@ -310,7 +371,7 @@ function handleApi(request, response) {
 
   if (requestUrl.pathname === "/api/encyclopedia") {
     try {
-      sendRawJson(request, response, 200, getEncyclopediaJson());
+      sendCatalogPayload(request, response, getJsonPayload("encyclopedia"));
     } catch (error) {
       console.error(error);
       sendJson(request, response, 500, { error: "Failed to read encyclopedia data" });
@@ -488,5 +549,9 @@ function listen(port, attemptsLeft = MAX_PORT_ATTEMPTS) {
   });
 }
 
-listen(DEFAULT_PORT);
-loadDeductionCore().catch((error) => console.error(error));
+if (require.main === module) {
+  listen(DEFAULT_PORT);
+  loadDeductionCore().catch((error) => console.error(error));
+}
+
+module.exports = { server };

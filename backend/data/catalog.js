@@ -243,6 +243,11 @@ function normalizeTerms(rawTerms, roleIdByEnglishName, roleIds, termReplacements
 function augmentEncyclopedia(data) {
   const baseData = { ...data };
   delete baseData.termReplacements;
+  // roleAbilities is only an input here: normalizeRole copies each entry onto roles[].abilityData, so
+  // keeping the list doubled the payload (~5 MB) for nobody. roleAbilitySchema (meta/role-ability-schema.yaml)
+  // documents the YAML for maintainers; no code reads it. Neither reaches dist/data or the browser.
+  delete baseData.roleAbilities;
+  delete baseData.roleAbilitySchema;
   const rawScripts = data.scripts || [];
   const rawRoles = data.roles || [];
   const rawJinxes = data.jinxes || [];
