@@ -11,6 +11,8 @@ const {
   getTermById,
 } = require("./data/encyclopedia-cache");
 const {
+  APP_RESPONSE_HEADER,
+  APP_RESPONSE_HEADER_VALUE,
   createOfflineManifestSource,
   parseVersionedPath,
   renderServiceWorkerScript,
@@ -55,6 +57,13 @@ const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
 };
+// Sent on every response this server writes. The Service Worker only trusts (and caches) a response that
+// carries it: Render's "service waking up" page, captive-portal logins and proxy error pages do not, and
+// must not be taken for the page shell or the catalog data.
+const COMMON_HEADERS = {
+  ...SECURITY_HEADERS,
+  [APP_RESPONSE_HEADER]: APP_RESPONSE_HEADER_VALUE,
+};
 
 const contentTypes = {
   ".css": "text/css; charset=utf-8",
@@ -87,7 +96,7 @@ function writeResponse(request, response, statusCode, headers, body) {
 
   if (!shouldCompress) {
     response.writeHead(statusCode, {
-      ...SECURITY_HEADERS,
+      ...COMMON_HEADERS,
       ...headers,
       "Content-Length": buffer.length,
     });
@@ -98,7 +107,7 @@ function writeResponse(request, response, statusCode, headers, body) {
   zlib.gzip(buffer, (error, compressed) => {
     if (error) {
       response.writeHead(statusCode, {
-        ...SECURITY_HEADERS,
+        ...COMMON_HEADERS,
         ...headers,
         "Content-Length": buffer.length,
       });
@@ -107,7 +116,7 @@ function writeResponse(request, response, statusCode, headers, body) {
     }
 
     response.writeHead(statusCode, {
-      ...SECURITY_HEADERS,
+      ...COMMON_HEADERS,
       ...headers,
       "Content-Encoding": "gzip",
       "Content-Length": compressed.length,
@@ -156,7 +165,7 @@ function matchesIfNoneMatch(request, etag) {
  */
 function sendCatalogPayload(request, response, payload) {
   const headers = {
-    ...SECURITY_HEADERS,
+    ...COMMON_HEADERS,
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": CATALOG_CACHE_CONTROL,
     ETag: payload.etag,
@@ -214,6 +223,7 @@ function sendFile(request, response, filePath, stats = null) {
     const modifiedSince = Date.parse(request.headers["if-modified-since"] || "");
     if (Number.isFinite(modifiedSince) && stats.mtime.getTime() <= modifiedSince + 999) {
       response.writeHead(304, {
+        [APP_RESPONSE_HEADER]: APP_RESPONSE_HEADER_VALUE,
         "Cache-Control": getStaticCacheControl(filePath),
         "Last-Modified": stats.mtime.toUTCString(),
       });

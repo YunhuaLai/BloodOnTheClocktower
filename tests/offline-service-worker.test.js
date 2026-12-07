@@ -9,6 +9,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const {
+  APP_RESPONSE_HEADER,
   OFFLINE_DATA_URLS,
   createOfflineManifestSource,
   parseVersionedPath,
@@ -225,6 +226,30 @@ test.describe("server", () => {
     }
   });
 
+  test("the app's own responses carry the marker header the worker trusts, 304s included", async () => {
+    const { manifest } = await readServiceWorkerManifest();
+    const marked = async (url, init) => {
+      const response = await fetch(`${baseUrl}${url}`, init);
+      await response.arrayBuffer();
+      assert.equal(response.headers.get(APP_RESPONSE_HEADER), "1", `${url} ${response.status}`);
+      return response;
+    };
+
+    for (const url of ["/", "/notes", "/sw.js", manifest.shell, `/v/${manifest.version}/scripts/main.js`, "/api/missing"]) {
+      await marked(url);
+    }
+    for (const url of OFFLINE_DATA_URLS) {
+      const first = await marked(url);
+      assert.equal(first.status, 200);
+      // The browser turns a 304 into the cached 200 for the worker; the 304 must keep the marker too.
+      const revalidated = await marked(url, { headers: { "If-None-Match": first.headers.get("etag") } });
+      assert.equal(revalidated.status, 304, url);
+    }
+    const lastModified = (await marked("/scripts/main.js")).headers.get("last-modified");
+    const notModified = await marked("/scripts/main.js", { headers: { "If-Modified-Since": lastModified } });
+    assert.equal(notModified.status, 304);
+  });
+
   test("unversioned asset URLs keep working as before", async () => {
     const response = await fetch(`${baseUrl}/scripts/main.js`);
     await response.arrayBuffer();
@@ -252,29 +277,16 @@ class FakeCache {
   async put(request, response) {
     this.entries.set(this.key(request), response);
   }
-
-  async addAll(urls) {
-    const responses = await Promise.all(urls.map((url) => this.fetch(url)));
-    responses.forEach((response, index) => {
-      if (!response.ok) {
-        throw new TypeError(`${urls[index]} returned ${response.status}`);
-      }
-    });
-    responses.forEach((response, index) => this.entries.set(this.key(urls[index]), response));
-  }
 }
 
 class FakeCacheStorage {
-  constructor(fetchImpl) {
+  constructor() {
     this.caches = new Map();
-    this.fetchImpl = fetchImpl;
   }
 
   async open(name) {
     if (!this.caches.has(name)) {
-      const cache = new FakeCache();
-      cache.fetch = (url) => this.fetchImpl(url);
-      this.caches.set(name, cache);
+      this.caches.set(name, new FakeCache());
     }
     return this.caches.get(name);
   }
@@ -308,7 +320,7 @@ function loadServiceWorker({ network, timers = { setTimeout, clearTimeout } } = 
     calls.fetched.push(url.pathname);
     return network(url);
   };
-  const storage = new FakeCacheStorage(fetchImpl);
+  const storage = new FakeCacheStorage();
   const sandbox = {
     URL,
     Date,
@@ -366,7 +378,12 @@ function loadServiceWorker({ network, timers = { setTimeout, clearTimeout } } = 
   return { calls, dispatchFetch, lifecycle, storage };
 }
 
-const ok = (body, init = {}) => new Response(body, { status: 200, ...init });
+// What this app's server sends (with its marker header), and what something in between sends instead:
+// Render's page while a sleeping instance starts, a captive-portal login, a proxy's error page.
+const ok = (body, init = {}) =>
+  new Response(body, { status: 200, ...init, headers: { [APP_RESPONSE_HEADER]: "1", ...(init.headers || {}) } });
+const foreign = (body, status = 200) =>
+  new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
 
 test("install precaches the version and the catalog data, then takes over", async () => {
   const sw = loadServiceWorker({ network: (url) => ok(`body of ${url.pathname}`) });
@@ -514,4 +531,81 @@ test("same-origin images are cached as they are used, cross-origin ones never", 
   const offline = await sw.dispatchFetch("/assets/clock-tower-night.jpg").responded;
   assert.equal(await offline.text(), "jpg");
   assert.ok(![...sw.storage.caches.keys()].some((name) => name.includes("example.net")));
+});
+
+test("a page the app server did not write is not taken for the shell: the cached shell is used", async () => {
+  let mode = "online";
+  const sw = loadServiceWorker({
+    network: (url) => {
+      if (mode === "render-waking") {
+        return foreign("<html>Service waking up…</html>");
+      }
+      if (mode === "proxy-error") {
+        return foreign("<html>Bad gateway</html>", 404);
+      }
+      return ok(`network ${url.pathname}`);
+    },
+  });
+  await sw.lifecycle("install");
+
+  for (const failure of ["render-waking", "proxy-error"]) {
+    mode = failure;
+    const response = await sw.dispatchFetch("/notes", { mode: "navigate" }).responded;
+    assert.equal(await response.text(), `network ${SW_MANIFEST.shell}`, failure);
+  }
+
+  mode = "online";
+  const online = await sw.dispatchFetch("/notes", { mode: "navigate" }).responded;
+  assert.equal(await online.text(), "network /notes", "the app's own page still wins");
+});
+
+test("with nothing cached, an unmarked response is passed through unchanged", async () => {
+  const sw = loadServiceWorker({ network: () => foreign("<html>Wi-Fi login</html>") });
+  const page = await sw.dispatchFetch("/notes", { mode: "navigate" }).responded;
+  assert.equal(await page.text(), "<html>Wi-Fi login</html>");
+  const data = await sw.dispatchFetch("/api/encyclopedia").responded;
+  assert.equal(await data.text(), "<html>Wi-Fi login</html>");
+  assert.ok(!sw.storage.caches.has("botc-data-v1") || !(await sw.storage.caches.get("botc-data-v1").match("/api/encyclopedia")));
+});
+
+test("catalog data from something other than the app server is neither used nor stored", async () => {
+  let mode = "online";
+  let revision = 1;
+  const sw = loadServiceWorker({
+    network: (url) => (mode === "captive" ? foreign("<html>Log in to Wi-Fi</html>") : ok(`${url.pathname} r${revision}`)),
+  });
+  await sw.lifecycle("install");
+
+  mode = "captive";
+  const event = sw.dispatchFetch("/api/encyclopedia");
+  assert.equal(await (await event.responded).text(), "/api/encyclopedia r1", "the cached data, not the login page");
+  await Promise.all(event.waiting);
+  const stored = await sw.storage.caches.get("botc-data-v1").match("/api/encyclopedia");
+  assert.equal(await stored.text(), "/api/encyclopedia r1", "the cache was not overwritten");
+
+  mode = "online";
+  revision = 2;
+  const fresh = sw.dispatchFetch("/api/encyclopedia");
+  assert.equal(await (await fresh.responded).text(), "/api/encyclopedia r2", "the app's own answer goes through");
+  await Promise.all(fresh.waiting);
+  const updated = await sw.storage.caches.get("botc-data-v1").match("/api/encyclopedia");
+  assert.equal(await updated.text(), "/api/encyclopedia r2", "and updates the cache");
+});
+
+test("install refuses files the app server did not write", async () => {
+  const sw = loadServiceWorker({
+    network: (url) => (url.pathname.endsWith("/scripts/main.js") ? foreign("<html>portal</html>") : ok("x")),
+  });
+  await assert.rejects(sw.lifecycle("install"));
+  assert.ok(!sw.storage.caches.has(`botc-shell-${SW_MANIFEST.version}`));
+  assert.ok(!sw.storage.caches.has("botc-data-v1"), "no data stored from a failed install");
+  assert.equal(sw.calls.skipWaiting, 0);
+});
+
+test("same-origin images are cached only when the app server sent them", async () => {
+  const sw = loadServiceWorker({ network: () => foreign("<html>portal</html>") });
+  const event = sw.dispatchFetch("/assets/clock-tower-night.jpg");
+  await (await event.responded).arrayBuffer();
+  await Promise.all(event.waiting);
+  assert.equal(await sw.storage.caches.get("botc-assets-v1").match("/assets/clock-tower-night.jpg"), undefined);
 });

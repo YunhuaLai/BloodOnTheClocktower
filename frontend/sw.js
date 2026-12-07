@@ -19,6 +19,11 @@
 //   revalidation is cheap) and the last good copy is kept for offline use. After a request has timed out
 //   or failed, data requests answer from the cache at once for a short while, refreshing it in the
 //   background.
+// - Only responses that carry the server's marker header (OFFLINE.appHeader, set on every response by
+//   backend/server.js) count as an answer from the app. Anything else that comes back from "the
+//   network" (Render's page shown while a sleeping instance starts, a hotel Wi-Fi login, a proxy's
+//   error page) is treated like no answer: the cache is used when it has a copy, and such a response is
+//   never stored. With nothing cached it is passed through unchanged.
 // - Same-origin images under /assets/ are cached as they are used. Everything else goes straight to the
 //   network: POST /api/deduction/analyze, single-item API requests (offline they fail and the page shows
 //   its load error), and cross-origin role art, whose opaque responses would eat the storage quota.
@@ -41,8 +46,17 @@ const UNREACHABLE_GRACE_MS = 30000;
 
 let unreachableUntil = 0;
 
+// Written by this app's server, not by something between it and the browser.
+function fromApp(response) {
+  return Boolean(response) && response.headers.get(OFFLINE.appHeader.name) === OFFLINE.appHeader.value;
+}
+
+function cacheable(response) {
+  return response.ok && fromApp(response);
+}
+
 function markReachable(response) {
-  if (response && response.status < 500) {
+  if (usable(response)) {
     unreachableUntil = 0;
   } else {
     unreachableUntil = Date.now() + UNREACHABLE_GRACE_MS;
@@ -79,24 +93,27 @@ function within(promise, timeoutMs) {
 }
 
 function usable(response) {
-  return Boolean(response) && response.status < 500;
+  return fromApp(response) && response.status < 500;
+}
+
+async function fetchFromApp(url, init) {
+  const response = await fetch(url, init);
+  if (!cacheable(response)) {
+    throw new Error(`${url}: status ${response.status}${fromApp(response) ? "" : ", not from the app server"}`);
+  }
+  return response;
 }
 
 async function precache() {
   const cache = await caches.open(SHELL_CACHE);
   try {
+    // All of it or nothing, like cache.addAll, but refusing responses the app server did not write.
     // /v/ URLs are immutable, so the copies the page just loaded into the HTTP cache are good to use.
-    await cache.addAll(OFFLINE.files);
+    const files = await Promise.all(OFFLINE.files.map((url) => fetchFromApp(url)));
+    const data = await Promise.all(OFFLINE.data.map((url) => fetchFromApp(url, { cache: "no-cache" })));
+    await Promise.all(files.map((response, index) => cache.put(OFFLINE.files[index], response)));
     const dataCache = await caches.open(DATA_CACHE);
-    await Promise.all(
-      OFFLINE.data.map(async (url) => {
-        const response = await fetch(url, { cache: "no-cache" });
-        if (!response.ok) {
-          throw new Error(`${url} returned ${response.status}`);
-        }
-        await dataCache.put(url, response);
-      }),
-    );
+    await Promise.all(data.map((response, index) => dataCache.put(OFFLINE.data[index], response)));
   } catch (error) {
     // A half-filled cache must not survive: it would be kept as "the previous version" later.
     await caches.delete(SHELL_CACHE);
@@ -158,7 +175,7 @@ async function handleVersioned(request, version) {
 
 async function handleData(event, cacheKey) {
   const network = fetch(event.request).then((response) => {
-    if (response.ok) {
+    if (cacheable(response)) {
       const copy = response.clone();
       event.waitUntil(caches.open(DATA_CACHE).then((cache) => cache.put(cacheKey, copy)));
     }
@@ -181,7 +198,7 @@ async function handleAsset(event) {
   const cache = await caches.open(ASSET_CACHE);
   const cached = await cache.match(event.request, { ignoreVary: true });
   const network = fetch(event.request).then((response) => {
-    if (response.ok) {
+    if (cacheable(response)) {
       const copy = response.clone();
       event.waitUntil(cache.put(event.request, copy));
     }

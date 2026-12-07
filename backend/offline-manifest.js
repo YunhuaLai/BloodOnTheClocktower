@@ -36,6 +36,13 @@ const SERVICE_WORKER_FILE = "sw.js";
 // stores them next to the shell so /notes, /roles, /scripts and /terms open without the server.
 const OFFLINE_DATA_URLS = ["/api/home", "/api/bootstrap", "/api/encyclopedia"];
 
+// Marks a response as written by this server (backend/server.js puts it on every response, 304s
+// included). The Service Worker gets the name through the manifest and treats an unmarked response, such
+// as Render's "waking up" page or a captive-portal login, as no answer at all: it falls back to the
+// cache and never stores it.
+const APP_RESPONSE_HEADER = "X-Botc-App";
+const APP_RESPONSE_HEADER_VALUE = "1";
+
 const VERSION_PATTERN = /^[0-9a-f]{16}$/;
 const VERSIONED_PREFIX = "/v/";
 
@@ -173,11 +180,14 @@ function renderServiceWorkerScript(manifest) {
     files: manifest.files.map((relativePath) => versionedUrl(manifest.version, relativePath)),
     shell: versionedUrl(manifest.version, "index.html"),
     data: OFFLINE_DATA_URLS,
+    appHeader: { name: APP_RESPONSE_HEADER, value: APP_RESPONSE_HEADER_VALUE },
   };
   return `self.__BOTC_OFFLINE__ = ${JSON.stringify(payload)};\n${manifest.swSource}`;
 }
 
 module.exports = {
+  APP_RESPONSE_HEADER,
+  APP_RESPONSE_HEADER_VALUE,
   OFFLINE_DATA_URLS,
   SERVICE_WORKER_FILE,
   createOfflineManifestSource,
