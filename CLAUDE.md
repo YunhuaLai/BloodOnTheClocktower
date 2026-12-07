@@ -46,7 +46,8 @@ npm run validate:data
   - `roles/*.yaml`：角色，id 形如 `r001`，技能结构化数据在 `abilityData`
   - `jinxes/`、`meta/`（含 `role-ability-schema.yaml`）、`rules.yaml`、`terms.yaml`
   - `TEMPLATES.md`：YAML 模板说明，新增/修改数据前先读
-- `frontend/index.html`：单页入口
+- `frontend/index.html`：单页入口（服务端改写成版本化地址后下发，见下文「离线 / Service Worker」）
+- `backend/offline-manifest.js`、`frontend/sw.js`、`frontend/scripts/sw-register.js`：离线支持（预缓存清单与版本号、Service Worker、注册）
 - `frontend/scripts/deduction/`：世界线推理核心（observations、timeline、worlds、effects、constraints、checkers、explain、costs、summary、scorer）；入口是 `scorer.js` 的 `analyzeWorlds(game, catalog)`，所有代价数值集中在 `costs.js`
 - `frontend/scripts/notes/notes-analysis-client.js` / `notes-analysis-worker.js`：分析的 Worker 客户端（缓存、取消过期分析、回退到 API）
 - `docs/deduction-redesign.md`：推理模块的设计与实施记录
@@ -71,6 +72,15 @@ npm run validate:data
 - 前端模块的测试做法：把 `frontend/scripts` 复制到临时目录、写入 `{"type":"module"}` 的 `package.json`，再动态 `import`；用 `global.window` / `global.document` 的最小桩（含 `localStorage` 的 Map 实现）。新测试沿用 `tests/notes-*.test.js` 的写法
 - 修 bug 或改笔记页逻辑时，补充对应测试
 - 推理核心的测试是 `tests/deduction-*.test.mjs`。`tests/deduction-baseline.test.mjs` 是基准对局（夹具在 `tests/fixtures/deduction/baseline-games.js`），断言真相世界的排名：改推理逻辑或 `costs.js` 的数值后必须全部通过，不要为了通过而放宽夹具的 `expect`
+
+## 离线 / Service Worker
+
+- 所有 `.js` / `.css` / `.html` 都以 `/v/<版本>/<路径>` 下发，版本是这些文件内容的哈希（`backend/offline-manifest.js` 从 `frontend/` 扫出来，没有手写清单）。页面壳 `index.html` 由服务端把 `/styles.css`、`/scripts/main.js` 改写成当前版本地址，`no-store`；`/v/` 下的文件 `immutable`，版本不对或内容对不上清单一律 404
+- `/sw.js` = 清单 + `frontend/sw.js`，`no-cache`。每个版本整体预缓存到自己的缓存里，`/v/<版本>/` 只从该版本的缓存取，所以新 SW 可以立刻接管，旧页面后加载的模块（推理 Worker）仍是旧版本。导航和三个目录接口是网络优先、3 秒超时回退缓存；`POST /api/deduction/analyze`、单条详情接口、跨域图片不经缓存
+- 新增前端模块不需要改任何清单。**前端代码里引用自己的文件要用相对路径**（`./x.js`、`new URL("./x.js", import.meta.url)`），写成 `/scripts/...` 这样的绝对路径会跳出版本前缀，造成新旧混用
+- 本地开发：`npm start` 下 SW 照常注册。改了前端文件直接普通刷新即可——导航总是先问服务器，服务器给出新版本号的页面壳，新文件走网络，不需要注销 SW 或清缓存
+- 本地验证离线：先联网打开一次页面（等 SW 装好：DevTools → Application → Service workers 显示 activated），然后停掉 `npm start`（或 DevTools Network 勾 Offline）再刷新。要模拟 Render 休眠（请求挂起不返回），可以在同一端口起一个只接收不应答的 `http.createServer(() => {})`，页面应在约 3 秒后从缓存打开
+- 需要彻底重置时：DevTools → Application → Storage → Clear site data
 
 ## 注意事项
 
