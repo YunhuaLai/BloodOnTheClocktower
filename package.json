@@ -25,6 +25,8 @@
     "deduction:sync": "node scripts/sync-deduction-profiles.js --write",
     "deduction:audit": "node scripts/audit-deduction-profiles.js",
     "ability-review:audit": "node scripts/audit-ability-review.js",
+    "review-flags:check": "node scripts/sync-review-flags.js",
+    "review-flags:sync": "node scripts/sync-review-flags.js --write",
     "setup-meta:check": "node scripts/sync-setup-meta.js",
     "setup-meta:sync": "node scripts/sync-setup-meta.js --write",
     "setup-meta:refresh": "node scripts/sync-setup-meta.js --write --refresh",

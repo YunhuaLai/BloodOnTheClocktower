@@ -34,6 +34,8 @@
 | 写入推理画像 | `npm run deduction:sync` | `node scripts/sync-deduction-profiles.js --write` |
 | 审计推理画像覆盖情况 | `npm run deduction:audit` | `node scripts/audit-deduction-profiles.js` |
 | 按剧本收录数审计能力数据审核进度 | `npm run ability-review:audit -- [--script=s001]` | `node scripts/audit-ability-review.js [--script=s001]` |
+| 检查已审核角色残留的 needsReview | `npm run review-flags:check` | `node scripts/sync-review-flags.js` |
+| 清除已审核角色残留的 needsReview | `npm run review-flags:sync` | `node scripts/sync-review-flags.js --write` |
 | 检查 setupMeta | `npm run setup-meta:check` | `node scripts/sync-setup-meta.js` |
 | 补写缺失 setupMeta | `npm run setup-meta:sync` | `node scripts/sync-setup-meta.js --write` |
 | 刷新已有 setupMeta | `npm run setup-meta:refresh` | `node scripts/sync-setup-meta.js --write --refresh` |
@@ -64,6 +66,8 @@ npm run ability-review:audit -- --script=s001,s002,s003
 - `--limit=<数量>`：控制台打印的明细条数；报告文件始终包含全部。
 
 已审核（`reviewStatus: reviewed`）的角色由 `abilitySemantics.review` 记录审核者和日期；`sync-*` 脚本不会改写它们的 `abilityPattern` 和 `deduction`，只会刷新 `termIds`。
+
+审核完一个角色后要删掉生成器留下的 `needsReview` 和 `reviewReason`（`npm run validate:data` 会对残留发警告）。`sync-review-flags.js` 批量做这件事：只处理 `reviewStatus: reviewed`、审核记录完整、且原文在审核后没有变过（`sourceAbility.sourceHash` 与当前原文一致）的角色，只删这两个键。原文在审核后变了的角色（导入时会重新打上 `needsReview`）不动，列出来等人重新审核。
 
 ## 推理画像
 
