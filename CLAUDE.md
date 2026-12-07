@@ -48,10 +48,11 @@ npm run validate:data
   - `TEMPLATES.md`：YAML 模板说明，新增/修改数据前先读
 - `frontend/index.html`：单页入口（服务端改写成版本化地址后下发，见下文「离线 / Service Worker」）
 - `backend/offline-manifest.js`、`frontend/sw.js`、`frontend/scripts/sw-register.js`：离线支持（预缓存清单与版本号、Service Worker、注册）
+- `backend/module-graph.js`：从前端源码解析静态 `import` / `export … from` 和 CSS `@import`，算出页面壳的预加载列表
 - `frontend/scripts/deduction/`：世界线推理核心（observations、timeline、worlds、effects、constraints、checkers、explain、costs、summary、scorer）；入口是 `scorer.js` 的 `analyzeWorlds(game, catalog)`，所有代价数值集中在 `costs.js`
 - `frontend/scripts/notes/notes-analysis-client.js` / `notes-analysis-worker.js`：分析的 Worker 客户端（缓存、取消过期分析、回退到 API）
 - `docs/deduction-redesign.md`：推理模块的设计与实施记录
-- `frontend/scripts/`：`router.js`（前端路由）、`state.js`（全局状态与常量）、`catalog-*.js`（百科页面）
+- `frontend/scripts/`：`router.js`（前端路由）、`state.js`（全局状态与常量）、`catalog-*.js`（百科页面）；`routes/notes.js` 是 `/notes` 按需加载的入口
 - `frontend/scripts/notes/`：对局笔记页，按 `*-render.js`（渲染）/ `*-actions.js`（交互）拆分；说书人相关在 `notes-storyteller-*.js`
 - `frontend/scripts/notes-state.js`：笔记数据与 localStorage 持久化（key：`botc-game-notes-v1`）
 - `frontend/styles/`：按页面拆分的 CSS
@@ -78,6 +79,8 @@ npm run validate:data
 - 所有 `.js` / `.css` / `.html` 都以 `/v/<版本>/<路径>` 下发，版本是这些文件内容的哈希（`backend/offline-manifest.js` 从 `frontend/` 扫出来，没有手写清单）。页面壳 `index.html` 由服务端把 `/styles.css`、`/scripts/main.js` 改写成当前版本地址，`no-store`；`/v/` 下的文件 `immutable`，版本不对或内容对不上清单一律 404
 - `/sw.js` = 清单 + `frontend/sw.js`，`no-cache`。每个版本整体预缓存到自己的缓存里，`/v/<版本>/` 只从该版本的缓存取，所以新 SW 可以立刻接管，旧页面后加载的模块（推理 Worker）仍是旧版本。导航和三个目录接口是网络优先、3 秒超时回退缓存；`POST /api/deduction/analyze`、单条详情接口、跨域图片不经缓存
 - 新增前端模块不需要改任何清单。**前端代码里引用自己的文件要用相对路径**（`./x.js`、`new URL("./x.js", import.meta.url)`），写成 `/scripts/...` 这样的绝对路径会跳出版本前缀，造成新旧混用
+- 预加载：服务端下发页面壳时自动注入 `<link rel="modulepreload">`（入口 `scripts/main.js` 静态可达的全部模块）和 `<link rel="preload" as="style">`（`styles.css` 各层 `@import` 的样式），都指向当前版本，冷加载一轮请求就能全部发出。依赖图每次随文件变化从源码重新算（`backend/module-graph.js`），没有手写列表；只看静态 import，Worker（`new URL(..., import.meta.url)`）和 `import()` 加载的模块不算。样式仍靠 `styles.css` 的 `@import` 决定层叠顺序，预加载只是提前下载
+- 按路由懒加载：路由 `/<name>` 按需加载的模块放在 `frontend/scripts/routes/<name>.js`，`router.js` 用 `import("./routes/<name>.js")`（**相对路径、字符串字面量**）加载；服务端只在 `/<name>` 的页面壳里额外预加载它的静态依赖，其他页面在空闲时预取。加载失败要给出简体中文提示（见 `router.js` 的 `renderNotesLoadError`），不能白屏。目前只有 `/notes` 这样做：首页和百科页不加载笔记页模块
 - 本地开发：`npm start` 下 SW 照常注册。改了前端文件直接普通刷新即可——导航总是先问服务器，服务器给出新版本号的页面壳，新文件走网络，不需要注销 SW 或清缓存
 - 本地验证离线：先联网打开一次页面（等 SW 装好：DevTools → Application → Service workers 显示 activated），然后停掉 `npm start`（或 DevTools Network 勾 Offline）再刷新。要模拟 Render 休眠（请求挂起不返回），可以在同一端口起一个只接收不应答的 `http.createServer(() => {})`，页面应在约 3 秒后从缓存打开
 - 需要彻底重置时：DevTools → Application → Storage → Clear site data

@@ -1,0 +1,409 @@
+// Preloading: the static import graph of the frontend (backend/module-graph.js) and the modulepreload /
+// preload tags the page shell gets from it (backend/offline-manifest.js), for the page routes the server
+// sends and for the Service Worker's cached copy of the shell.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const {
+  buildDependencyGraph,
+  collectReachable,
+  parseCssImports,
+  parseJsImports,
+  resolveRelative,
+  tokenizeJs,
+} = require("../backend/module-graph.js");
+const { createOfflineManifestSource, renderShellHtml, shellPreloads } = require("../backend/offline-manifest.js");
+const { server } = require("../backend/server.js");
+
+const FRONTEND_DIR = path.resolve(__dirname, "..", "frontend");
+const SHELL_HTML = fs.readFileSync(path.join(FRONTEND_DIR, "index.html"), "utf8");
+
+function listFiles(directory, prefix = "") {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
+    const absolutePath = path.join(directory, entry.name);
+    return entry.isDirectory() ? listFiles(absolutePath, relativePath) : [relativePath];
+  });
+}
+
+function makeTempFrontend(t, files) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-preload-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const write = (relativePath, content) => {
+    const filePath = path.join(directory, ...relativePath.split("/"));
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, content);
+    // A later mtime, so the manifest notices the edit even within the same clock tick.
+    const later = new Date(Date.now() + 1000 * Object.keys(files).length + Math.random() * 1000);
+    fs.utimesSync(filePath, later, later);
+  };
+  Object.entries(files).forEach(([relativePath, content]) => write(relativePath, content));
+  return { directory, write };
+}
+
+// The tags renderShellHtml injected: [rel, href].
+function preloadTags(html) {
+  return [...html.matchAll(/<link rel="(modulepreload|preload)"(?: as="style")? href="([^"]+)" \/>/g)].map(
+    (match) => [match[1], match[2]],
+  );
+}
+
+test("static imports are found in every form, and nothing that only looks like one", () => {
+  const source = [
+    '#!/usr/bin/env node',
+    'import a from "./a.js";',
+    "import { b,",
+    "  // a comment inside the braces",
+    "  c as d } from './b.js'",
+    'import * as ns from "./ns.js";',
+    'import def, { e } from "./mixed.js";',
+    'import "./side-effect.js";',
+    'import { "string name" as f } from "./string-name.js";',
+    'import from from "./from.js";',
+    'export * from "./reexport-all.js";',
+    'export * as grouped from "./reexport-ns.js";',
+    'export { g, h as i } from "./reexport-some.js";',
+    "export { a, d };",
+    "export const answer = 42;",
+    '// import fake from "./line-comment.js";',
+    '/* import fake from "./block-comment.js"; */',
+    'const text = "import fake from \'./string.js\'";',
+    "const template = `import fake from \"./template.js\" ${'${'} nested ${`import x from \"./inner.js\"`}`;",
+    'const pattern = /import ["\']\\/regex.js/g;',
+    'const divided = answer / 2; import "./after-division.js"; const again = (divided) / 3;',
+    'const third = (again) / 3; import "./after-paren-division.js"; const fourth = items[0] / 4;',
+    'const quoted = "a" / 2; import "./after-string-division.js"; const back = quoted / 1;',
+    'const lazy = import("./dynamic.js");',
+    'const here = import.meta.url;',
+    'const worker = new URL("./worker.js", import.meta.url);',
+    'const object = { import: 1 }; object.import; obj.export;',
+    "function f() { return /\"/.test(text); }",
+    "",
+  ].join("\n");
+
+  assert.deepEqual(parseJsImports(source), [
+    "./a.js",
+    "./b.js",
+    "./ns.js",
+    "./mixed.js",
+    "./side-effect.js",
+    "./string-name.js",
+    "./from.js",
+    "./reexport-all.js",
+    "./reexport-ns.js",
+    "./reexport-some.js",
+    "./after-division.js",
+    "./after-paren-division.js",
+    "./after-string-division.js",
+  ]);
+});
+
+test("the tokenizer keeps template literals, regexes and brackets apart", () => {
+  const tokens = tokenizeJs("const x = `a${ {b: `c${d}`} }e`; const r = /[/]{2}/u; f(x)");
+  assert.ok(tokens.every((token) => token.depth >= 0));
+  assert.equal(tokens[tokens.length - 1].depth, 0, "every bracket is closed again");
+  assert.ok(tokens.some((token) => token.type === "regex" && token.value === "/[/]{2}/u"));
+});
+
+test("the parser agrees with V8 on every module of the frontend", (t) => {
+  // vm.SourceTextModule (behind a flag) lists a module's static import specifiers as V8 parses them.
+  const script = `
+    const vm = require("node:vm");
+    const fs = require("node:fs");
+    const files = JSON.parse(process.argv[1]);
+    const result = {};
+    for (const file of files) {
+      const module = new vm.SourceTextModule(fs.readFileSync(file, "utf8"));
+      result[file] = module.moduleRequests
+        ? [...new Set(module.moduleRequests.map((request) => request.specifier))]
+        : [...module.dependencySpecifiers];
+    }
+    process.stdout.write(JSON.stringify(result));
+  `;
+  const files = listFiles(FRONTEND_DIR)
+    .filter((file) => file.endsWith(".js") && file !== "sw.js")
+    .map((file) => path.join(FRONTEND_DIR, ...file.split("/")));
+  const child = spawnSync(
+    process.execPath,
+    ["--experimental-vm-modules", "--no-warnings", "-e", script, JSON.stringify(files)],
+    { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+  );
+  if (child.status !== 0 || !child.stdout) {
+    t.skip(`vm.SourceTextModule is not available here: ${child.stderr.split("\n")[0]}`);
+    return;
+  }
+  const expected = JSON.parse(child.stdout);
+  assert.ok(files.length > 50);
+  for (const file of files) {
+    const ours = [...new Set(parseJsImports(fs.readFileSync(file, "utf8")))];
+    assert.deepEqual(ours, expected[file], path.relative(FRONTEND_DIR, file));
+  }
+});
+
+test("every import in the frontend is relative, static or dynamic, so it stays inside its version", () => {
+  for (const file of listFiles(FRONTEND_DIR).filter((name) => name.endsWith(".js") && name !== "sw.js")) {
+    const source = fs.readFileSync(path.join(FRONTEND_DIR, ...file.split("/")), "utf8");
+    parseJsImports(source).forEach((specifier) => {
+      assert.ok(resolveRelative(file, specifier), `${file}: import "${specifier}" must be a relative path`);
+    });
+    const tokens = tokenizeJs(source);
+    tokens.forEach((token, index) => {
+      const next = tokens[index + 1];
+      if (token.type === "name" && token.value === "import" && next?.type === "punct" && next.value === "(") {
+        const argument = tokens[index + 2];
+        assert.equal(argument?.type, "string", `${file}: import() takes a string literal`);
+        assert.ok(resolveRelative(file, argument.value), `${file}: import("${argument.value}") must be relative`);
+      }
+    });
+  }
+});
+
+test("@import is read as browsers do: leading rules only, every url form, comments skipped", () => {
+  const css = [
+    '﻿@charset "utf-8";',
+    "/* @import url('./comment.css'); */",
+    '@import url("./double.css");',
+    "@import url('./single.css') screen and (max-width: 600px);",
+    "@import url(./bare.css);",
+    '@import "./string.css" layer(base);',
+    "@layer base, theme;",
+    "@IMPORT url('./upper.css');",
+    "body { content: '@import url(./in-rule.css);' }",
+    "@import url('./too-late.css');",
+  ].join("\n");
+  assert.deepEqual(parseCssImports(css), [
+    "./double.css",
+    "./single.css",
+    "./bare.css",
+    "./string.css",
+    "./upper.css",
+  ]);
+  assert.deepEqual(parseCssImports("@layer base { a { color: red } }\n@import './after-block.css';"), []);
+});
+
+test("only relative paths inside frontend/ resolve", () => {
+  assert.equal(resolveRelative("scripts/notes/a.js", "../b.js"), "scripts/b.js");
+  assert.equal(resolveRelative("scripts/a.js", "./routes/notes.js"), "scripts/routes/notes.js");
+  assert.equal(resolveRelative("styles.css", "./styles/base.css"), "styles/base.css");
+  for (const specifier of ["/scripts/a.js", "js-yaml", "https://cdn.example/x.js", "./a.js?v=1", "./a.js#x", "../../x.js"]) {
+    assert.equal(resolveRelative("scripts/a.js", specifier), null, specifier);
+  }
+});
+
+test("reachability follows every edge once, cycles included", () => {
+  const graph = new Map([
+    ["main.js", ["a.js", "b.js"]],
+    ["a.js", ["b.js", "c.js"]],
+    ["b.js", ["a.js"]], // a <-> b
+    ["c.js", ["c.js"]], // c imports itself
+    ["unreached.js", ["main.js"]],
+  ]);
+  assert.deepEqual(collectReachable(graph, ["main.js"]), ["main.js", "a.js", "b.js", "c.js"]);
+  assert.deepEqual(collectReachable(graph, []), []);
+});
+
+test("the shell preloads exactly the entry's static graph, never the Worker's or the lazy routes'", (t) => {
+  const { directory, write } = makeTempFrontend(t, {
+    "index.html": [
+      "<!doctype html>",
+      "<html>",
+      "  <head>",
+      '    <link rel="stylesheet" href="/styles.css" />',
+      "  </head>",
+      "  <body>",
+      '    <script type="module" src="/scripts/main.js"></script>',
+      "  </body>",
+      "</html>",
+    ].join("\n"),
+    "styles.css": '@import url("./styles/a.css");\n@import url("./styles/b.css");',
+    "styles/a.css": '@import url("./nested/x.css");\nbody{}',
+    "styles/b.css": "p{}",
+    "styles/nested/x.css": "a{}",
+    "styles/unused.css": "q{}",
+    "scripts/main.js": 'import { a } from "./a.js";\nimport "./router.js";',
+    "scripts/a.js": 'import { b } from "./b.js";\nexport const a = 1;',
+    "scripts/b.js": 'import { a } from "./a.js"; // cycle\nexport const b = 2;\nconst w = new URL("./worker.js", import.meta.url);',
+    "scripts/worker.js": 'import "./deduction/core.js";',
+    "scripts/deduction/core.js": "export const core = 1;",
+    "scripts/router.js": [
+      'const load = () => import("./routes/notes.js");',
+      "export { load };",
+    ].join("\n"),
+    "scripts/routes/notes.js": 'import {\n  page, // the page\n} from "../notes/page.js";\nexport { page };',
+    "scripts/notes/page.js": 'import { a } from "../a.js";\nexport const page = a;',
+  });
+  const manifest = createOfflineManifestSource(directory).getManifest();
+  const html = fs.readFileSync(path.join(directory, "index.html"), "utf8");
+
+  const home = shellPreloads(html, manifest, "/");
+  assert.deepEqual(home.modules, ["scripts/a.js", "scripts/router.js", "scripts/b.js"]);
+  assert.deepEqual(home.styles, ["styles/a.css", "styles/b.css", "styles/nested/x.css"]);
+
+  const notes = shellPreloads(html, manifest, "/notes");
+  assert.deepEqual(notes.modules, [
+    "scripts/routes/notes.js",
+    "scripts/a.js",
+    "scripts/router.js",
+    "scripts/notes/page.js",
+    "scripts/b.js",
+  ]);
+  assert.deepEqual(shellPreloads(html, manifest, "/notes/").modules, notes.modules);
+  for (const pathname of ["", "/roles", "/notes/x", "/routes", "/../notes"]) {
+    assert.deepEqual(shellPreloads(html, manifest, pathname).modules, home.modules, pathname);
+  }
+
+  const shell = renderShellHtml(html, manifest, "/notes");
+  const tags = preloadTags(shell);
+  assert.deepEqual(
+    tags,
+    [
+      ...notes.styles.map((file) => ["preload", `/v/${manifest.version}/${file}`]),
+      ...notes.modules.map((file) => ["modulepreload", `/v/${manifest.version}/${file}`]),
+    ],
+  );
+  assert.ok(shell.indexOf("</head>") > shell.lastIndexOf("<link rel="), "all tags go inside <head>");
+  assert.match(shell, /\n {4}<link rel="preload" as="style" href="\/v\/[0-9a-f]{16}\/styles\/a\.css" \/>\n/);
+  assert.ok(!/(?:src|href)="\/(?!v\/)[^"]*\.(?:js|css)"/.test(shell), "no unversioned file URL is left");
+  assert.ok(!shell.includes("worker.js") && !shell.includes("deduction/core.js") && !shell.includes("unused.css"));
+
+  // A new module is picked up on the next request, under the new version.
+  write("scripts/c.js", "export const c = 3;");
+  write("scripts/a.js", 'import { b } from "./b.js";\nimport { c } from "./c.js";\nexport const a = 1;');
+  const next = createOfflineManifestSource(directory).getManifest();
+  assert.notEqual(next.version, manifest.version);
+  const nextTags = preloadTags(renderShellHtml(html, next, "/"));
+  assert.ok(nextTags.some(([, href]) => href === `/v/${next.version}/scripts/c.js`));
+  assert.ok(nextTags.every(([, href]) => href.startsWith(`/v/${next.version}/`)));
+});
+
+test("the shell keeps its line endings and lists nothing it already names", () => {
+  const manifest = {
+    version: "0123456789abcdef",
+    files: ["index.html", "styles.css", "styles/a.css", "scripts/main.js", "scripts/a.js"],
+    dependencies: new Map([
+      ["styles.css", ["styles/a.css"]],
+      ["styles/a.css", []],
+      ["scripts/main.js", ["scripts/a.js"]],
+      ["scripts/a.js", ["scripts/main.js"]],
+    ]),
+  };
+  const html = '<html>\r\n  <head>\r\n    <link rel="stylesheet" href="/styles.css" />\r\n  </head>\r\n  <body><script type="module" src="/scripts/main.js"></script></body>\r\n</html>\r\n';
+  const shell = renderShellHtml(html, manifest);
+  assert.ok(!/[^\r]\n/.test(shell), "CRLF throughout");
+  assert.deepEqual(preloadTags(shell), [
+    ["preload", "/v/0123456789abcdef/styles/a.css"],
+    ["modulepreload", "/v/0123456789abcdef/scripts/a.js"],
+  ]);
+
+  // No graph (an older manifest shape): the rewrite still happens, nothing is injected.
+  const plain = renderShellHtml(html, { version: manifest.version, files: manifest.files });
+  assert.deepEqual(preloadTags(plain), []);
+  assert.ok(plain.includes('src="/v/0123456789abcdef/scripts/main.js"'));
+});
+
+test("the real frontend: one round for the home page, the notes page on /notes, stylesheets in cascade order", () => {
+  const manifest = createOfflineManifestSource(FRONTEND_DIR).getManifest();
+  const home = shellPreloads(SHELL_HTML, manifest, "/");
+  const notes = shellPreloads(SHELL_HTML, manifest, "/notes");
+
+  for (const file of ["scripts/router.js", "scripts/state.js", "scripts/catalog-home.js", "scripts/sw-register.js"]) {
+    assert.ok(home.modules.includes(file), `${file} is preloaded on every page`);
+  }
+  for (const file of ["scripts/routes/notes.js", "scripts/notes-actions.js", "scripts/notes/notes-shell.js"]) {
+    assert.ok(!home.modules.includes(file), `${file} is not loaded by the home page`);
+    assert.ok(notes.modules.includes(file), `${file} is preloaded on /notes`);
+  }
+  for (const preloads of [home, notes]) {
+    assert.ok(!preloads.modules.includes("scripts/main.js"), "the entry is already named by the shell");
+    assert.ok(!preloads.modules.includes("scripts/notes/notes-analysis-worker.js"), "the Worker loads on its own");
+    assert.ok(!preloads.modules.includes("scripts/deduction/scorer.js"), "the Worker's modules are not preloaded");
+    assert.equal(new Set(preloads.modules).size, preloads.modules.length);
+  }
+  assert.ok(home.modules.length * 2 < notes.modules.length, "the home page needs less than half the modules");
+
+  // Depth-first, in source order: the order the @import rules apply in.
+  const cascade = [];
+  const visit = (file) => {
+    cascade.push(file);
+    parseCssImports(fs.readFileSync(path.join(FRONTEND_DIR, ...file.split("/")), "utf8")).forEach((url) =>
+      visit(resolveRelative(file, url)),
+    );
+  };
+  visit("styles.css");
+  assert.equal(cascade.length, 12);
+  assert.deepEqual([...home.styles].sort(), cascade.slice(1).sort(), "every stylesheet below styles.css");
+  assert.deepEqual(notes.styles, home.styles);
+  assert.equal(
+    fs.readFileSync(path.join(FRONTEND_DIR, "styles.css"), "utf8").includes("@import"),
+    true,
+    "styles.css still applies them through @import (the preloads only start the downloads)",
+  );
+});
+
+test.describe("server", () => {
+  let baseUrl = "";
+
+  test.before(async () => {
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    baseUrl = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  test.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  async function serviceWorkerFiles() {
+    const script = await (await fetch(`${baseUrl}/sw.js`)).text();
+    const sandbox = { self: {} };
+    vm.runInNewContext(script.slice(0, script.indexOf("\n")), sandbox);
+    return JSON.parse(JSON.stringify(sandbox.self.__BOTC_OFFLINE__));
+  }
+
+  test("each page route's shell preloads its graph under the current version, all of it precached", async () => {
+    const offline = await serviceWorkerFiles();
+    const precached = new Set(offline.files);
+    const manifest = createOfflineManifestSource(FRONTEND_DIR).getManifest();
+
+    for (const route of ["/", "/index.html", "/roles", "/roles/r001", "/scripts", "/terms", "/notes", "/notes?create=1"]) {
+      const response = await fetch(`${baseUrl}${route}`);
+      const html = await response.text();
+      const pathname = route.split("?")[0] === "/index.html" ? "/" : route.split("?")[0];
+      const expected = shellPreloads(SHELL_HTML, manifest, pathname);
+      const tags = preloadTags(html);
+
+      assert.equal(response.status, 200, route);
+      assert.match(response.headers.get("content-security-policy"), /script-src 'self'/, route);
+      assert.deepEqual(
+        tags.map(([, href]) => href),
+        [...expected.styles, ...expected.modules].map((file) => `/v/${offline.version}/${file}`),
+        route,
+      );
+      tags.forEach(([, href]) => assert.ok(precached.has(href), `${route}: ${href} is in the Service Worker's cache`));
+      assert.equal(tags.some(([, href]) => href.endsWith("/routes/notes.js")), pathname === "/notes", route);
+    }
+
+    // Each preloaded URL is served (200, immutable): nothing points at a file the server would refuse.
+    const notesShell = await (await fetch(`${baseUrl}/notes`)).text();
+    for (const [, href] of preloadTags(notesShell)) {
+      const response = await fetch(`${baseUrl}${href}`);
+      await response.arrayBuffer();
+      assert.equal(response.status, 200, href);
+    }
+  });
+
+  test("the Service Worker's copy of the shell carries the same preloads, on its own version", async () => {
+    const offline = await serviceWorkerFiles();
+    const cached = await (await fetch(`${baseUrl}${offline.shell}`)).text();
+    const home = await (await fetch(`${baseUrl}/`)).text();
+
+    assert.deepEqual(preloadTags(cached), preloadTags(home));
+    assert.ok(preloadTags(cached).length > 20);
+    preloadTags(cached).forEach(([, href]) => assert.ok(href.startsWith(`/v/${offline.version}/`), href));
+    assert.ok(!cached.includes("routes/notes.js"), "one copy serves every route: only what all of them need");
+  });
+});
