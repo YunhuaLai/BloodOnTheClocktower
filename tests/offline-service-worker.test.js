@@ -609,3 +609,27 @@ test("same-origin images are cached only when the app server sent them", async (
   await Promise.all(event.waiting);
   assert.equal(await sw.storage.caches.get("botc-assets-v1").match("/assets/clock-tower-night.jpg"), undefined);
 });
+
+test("re-installing a version that was cached before makes it the newest cache (rollbacks, reverted edits)", async () => {
+  // Version history A (this worker's), then 1111…, then A again: after this install, A must count as the
+  // newest, so that the next version keeps A (what open pages use) rather than 1111… as "the previous one".
+  const sw = loadServiceWorker({ network: (url) => ok(`body of ${url.pathname}`) });
+  const stale = await sw.storage.open(`botc-shell-${SW_MANIFEST.version}`);
+  await stale.put("/v/aaaaaaaaaaaaaaaa/left-over.js", ok("old"));
+  await sw.storage.open("botc-shell-1111111111111111");
+
+  await sw.lifecycle("install");
+  const shells = (await sw.storage.keys()).filter((name) => name.startsWith("botc-shell-"));
+  assert.deepEqual(shells, ["botc-shell-1111111111111111", `botc-shell-${SW_MANIFEST.version}`]);
+  const fresh = sw.storage.caches.get(`botc-shell-${SW_MANIFEST.version}`);
+  assert.deepEqual([...fresh.entries.keys()], SW_MANIFEST.files.map((file) => `${ORIGIN}${file}`));
+});
+
+test("a failed re-install leaves the existing copy of that version alone", async () => {
+  const sw = loadServiceWorker({ network: () => foreign("<html>portal</html>") });
+  const existing = await sw.storage.open(`botc-shell-${SW_MANIFEST.version}`);
+  await existing.put(SW_MANIFEST.shell, ok("shell"));
+  await assert.rejects(sw.lifecycle("install"));
+  const kept = await sw.storage.caches.get(`botc-shell-${SW_MANIFEST.version}`).match(SW_MANIFEST.shell);
+  assert.equal(await kept.text(), "shell");
+});

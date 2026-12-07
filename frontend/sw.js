@@ -105,12 +105,16 @@ async function fetchFromApp(url, init) {
 }
 
 async function precache() {
-  const cache = await caches.open(SHELL_CACHE);
+  // All of it or nothing, like cache.addAll, but refusing responses the app server did not write. Nothing
+  // is touched until everything has arrived. /v/ URLs are immutable, so the copies the page just loaded
+  // into the HTTP cache are good to use.
+  const files = await Promise.all(OFFLINE.files.map((url) => fetchFromApp(url)));
+  const data = await Promise.all(OFFLINE.data.map((url) => fetchFromApp(url, { cache: "no-cache" })));
   try {
-    // All of it or nothing, like cache.addAll, but refusing responses the app server did not write.
-    // /v/ URLs are immutable, so the copies the page just loaded into the HTTP cache are good to use.
-    const files = await Promise.all(OFFLINE.files.map((url) => fetchFromApp(url)));
-    const data = await Promise.all(OFFLINE.data.map((url) => fetchFromApp(url, { cache: "no-cache" })));
+    // Re-created even when this version was installed before (a reverted edit, a rollback deploy), so
+    // that it is the newest cache in caches.keys(), which removeOldShellCaches relies on.
+    await caches.delete(SHELL_CACHE);
+    const cache = await caches.open(SHELL_CACHE);
     await Promise.all(files.map((response, index) => cache.put(OFFLINE.files[index], response)));
     const dataCache = await caches.open(DATA_CACHE);
     await Promise.all(data.map((response, index) => dataCache.put(OFFLINE.data[index], response)));
@@ -122,7 +126,8 @@ async function precache() {
 }
 
 // Keeps this version's cache and the newest other one (the version this worker replaced, which pages
-// opened before the switch still load files from). caches.keys() lists caches in creation order.
+// opened before the switch still load files from). caches.keys() lists caches in creation order, and
+// every install re-creates its cache, so the newest other cache is the last version installed before.
 async function removeOldShellCaches() {
   const others = (await caches.keys()).filter(
     (name) => name.startsWith(SHELL_CACHE_PREFIX) && name !== SHELL_CACHE,
