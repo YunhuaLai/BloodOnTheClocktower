@@ -1,0 +1,517 @@
+// Offline support: the precache manifest and version worked out from frontend/ (backend/offline-manifest.js),
+// what the server sends for /sw.js, the page shell and /v/<version>/ files, and the Service Worker's
+// routing (frontend/sw.js) run in a vm sandbox with in-memory caches and a scripted fetch.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const {
+  OFFLINE_DATA_URLS,
+  createOfflineManifestSource,
+  parseVersionedPath,
+  renderServiceWorkerScript,
+  renderShellHtml,
+} = require("../backend/offline-manifest.js");
+const { server } = require("../backend/server.js");
+
+const FRONTEND_DIR = path.resolve(__dirname, "..", "frontend");
+const ORIGIN = "https://botc.example";
+
+function listFiles(directory, prefix = "") {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
+    const absolutePath = path.join(directory, entry.name);
+    return entry.isDirectory() ? listFiles(absolutePath, relativePath) : [relativePath];
+  });
+}
+
+function makeTempFrontend(t) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-offline-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const write = (relativePath, content) => {
+    const filePath = path.join(directory, ...relativePath.split("/"));
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, content);
+    return filePath;
+  };
+  write("index.html", '<link rel="stylesheet" href="/styles.css" /><script type="module" src="/scripts/main.js"></script>');
+  write("styles.css", "body{}");
+  write("scripts/main.js", "import './a.js';");
+  write("scripts/a.js", "export const a = 1;");
+  write("scripts/deduction/package.json", '{"type":"module"}');
+  write("assets/picture.png", "png");
+  write("sw.js", "// worker");
+  return { directory, write };
+}
+
+test("the manifest lists every page file under frontend/, and nothing that must not be precached", () => {
+  const manifest = createOfflineManifestSource(FRONTEND_DIR).getManifest();
+  const expected = listFiles(FRONTEND_DIR)
+    .filter((file) => /\.(?:css|html|js)$/.test(file) && file !== "sw.js")
+    .sort();
+
+  assert.match(manifest.version, /^[0-9a-f]{16}$/);
+  assert.deepEqual(manifest.files, expected);
+  for (const required of [
+    "index.html",
+    "styles.css",
+    "styles/notes/layout.css",
+    "scripts/main.js",
+    "scripts/sw-register.js",
+    "scripts/notes/notes-analysis-worker.js",
+    "scripts/deduction/scorer.js",
+  ]) {
+    assert.ok(manifest.files.includes(required), `${required} is precached`);
+  }
+  for (const file of manifest.files) {
+    assert.ok(!file.includes("\\"), `${file} uses URL separators`);
+    assert.ok(!/package\.json$|^sw\.js$|\.(?:png|jpe?g|gif|webp|svg)$/.test(file), `${file} is not precached`);
+  }
+});
+
+test("the version follows file contents: same files, same version; any edit, a new one", (t) => {
+  const { directory, write } = makeTempFrontend(t);
+  const source = createOfflineManifestSource(directory);
+  const first = source.getManifest();
+
+  assert.deepEqual(first.files, ["index.html", "scripts/a.js", "scripts/main.js", "styles.css"]);
+  assert.equal(source.getManifest(), first, "unchanged files reuse the manifest");
+  assert.equal(createOfflineManifestSource(directory).getManifest().version, first.version, "deterministic");
+
+  // Same length, different bytes, and a different mtime (as an editor save gives).
+  const edited = write("scripts/a.js", "export const a = 2;");
+  fs.utimesSync(edited, new Date(), new Date(Date.now() + 5000));
+  const second = source.getManifest();
+  assert.notEqual(second.version, first.version);
+
+  write("scripts/notes/new-module.js", "export {};");
+  const third = source.getManifest();
+  assert.ok(third.files.includes("scripts/notes/new-module.js"), "a new module is picked up without a list to edit");
+  assert.notEqual(third.version, second.version);
+
+  const sw = write("sw.js", "// worker, changed");
+  fs.utimesSync(sw, new Date(), new Date(Date.now() + 10000));
+  const fourth = source.getManifest();
+  assert.notEqual(fourth.version, third.version, "changing the worker's logic is a new version too");
+  assert.ok(!fourth.files.includes("sw.js"));
+
+  const picture = write("assets/picture.png", "other png");
+  fs.utimesSync(picture, new Date(), new Date(Date.now() + 15000));
+  assert.equal(source.getManifest().version, fourth.version, "images are not part of the version");
+});
+
+test("the page shell points precached files at the version prefix and leaves links alone", () => {
+  const manifest = { version: "0123456789abcdef", files: ["index.html", "styles.css", "scripts/main.js"] };
+  const html = [
+    '<link rel="stylesheet" href="/styles.css" />',
+    '<a href="/notes" data-link>对局</a>',
+    '<a href="/scripts" data-link>板子</a>',
+    '<a href="https://clocktower-wiki.gstonegames.com/">钟楼百科</a>',
+    '<script type="module" src="/scripts/main.js"></script>',
+  ].join("\n");
+
+  const shell = renderShellHtml(html, manifest);
+  assert.match(shell, /href="\/v\/0123456789abcdef\/styles\.css"/);
+  assert.match(shell, /src="\/v\/0123456789abcdef\/scripts\/main\.js"/);
+  assert.match(shell, /href="\/notes"/);
+  assert.match(shell, /href="\/scripts"/);
+  assert.match(shell, /href="https:\/\/clocktower-wiki/);
+});
+
+test("versioned paths parse only for a well-formed version and a path inside frontend/", () => {
+  assert.deepEqual(parseVersionedPath("/v/0123456789abcdef/scripts/main.js"), {
+    relativePath: "scripts/main.js",
+    version: "0123456789abcdef",
+  });
+  for (const pathname of [
+    "/scripts/main.js",
+    "/v/0123456789abcdef",
+    "/v/0123456789abcdef/",
+    "/v/0123456789ABCDEF/scripts/main.js",
+    "/v/0123/scripts/main.js",
+    "/v/0123456789abcdef/../backend/server.js",
+    "/v/0123456789abcdef/scripts//main.js",
+  ]) {
+    assert.equal(parseVersionedPath(pathname), null, pathname);
+  }
+});
+
+test.describe("server", () => {
+  let baseUrl = "";
+
+  test.before(async () => {
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    baseUrl = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  test.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  async function readServiceWorkerManifest() {
+    const response = await fetch(`${baseUrl}/sw.js`);
+    const script = await response.text();
+    const sandbox = { self: {} };
+    vm.runInNewContext(script.slice(0, script.indexOf("\n")), sandbox);
+    // Through JSON so the arrays belong to this realm (deepEqual compares prototypes).
+    return { manifest: JSON.parse(JSON.stringify(sandbox.self.__BOTC_OFFLINE__)), response, script };
+  }
+
+  test("/sw.js carries the manifest, is never HTTP-cached and keeps the CSP", async () => {
+    const { manifest, response, script } = await readServiceWorkerManifest();
+    const current = createOfflineManifestSource(FRONTEND_DIR).getManifest();
+
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type"), /^text\/javascript/);
+    assert.equal(response.headers.get("cache-control"), "no-cache");
+    assert.match(response.headers.get("content-security-policy"), /script-src 'self'/);
+    assert.ok(script.endsWith(fs.readFileSync(path.join(FRONTEND_DIR, "sw.js"), "utf8")));
+
+    assert.equal(manifest.version, current.version);
+    assert.equal(manifest.shell, `/v/${current.version}/index.html`);
+    assert.deepEqual(manifest.files, current.files.map((file) => `/v/${current.version}/${file}`));
+    assert.deepEqual(manifest.data, ["/api/home", "/api/bootstrap", "/api/encyclopedia"]);
+    assert.deepEqual(manifest.data, OFFLINE_DATA_URLS);
+    const listed = JSON.stringify(manifest);
+    assert.ok(!listed.includes("/api/deduction"), "the analysis API is never cached");
+    assert.ok(!listed.includes("sw.js") && !listed.includes("package.json") && !listed.includes("/assets/"));
+  });
+
+  test("page routes get the shell with versioned asset URLs, never cached", async () => {
+    const { manifest } = await readServiceWorkerManifest();
+    for (const route of ["/", "/index.html", "/notes", "/roles", "/roles/r001", "/terms"]) {
+      const response = await fetch(`${baseUrl}${route}`);
+      const html = await response.text();
+      assert.equal(response.status, 200, route);
+      assert.equal(response.headers.get("cache-control"), "no-store", route);
+      assert.ok(html.includes(`src="/v/${manifest.version}/scripts/main.js"`), route);
+      assert.ok(html.includes(`href="/v/${manifest.version}/styles.css"`), route);
+    }
+  });
+
+  test("every precached file is served under its version, immutable", async () => {
+    const { manifest } = await readServiceWorkerManifest();
+    for (const url of manifest.files) {
+      const response = await fetch(`${baseUrl}${url}`);
+      await response.arrayBuffer();
+      assert.equal(response.status, 200, url);
+      assert.equal(response.headers.get("cache-control"), "public, max-age=31536000, immutable", url);
+    }
+
+    const shell = await (await fetch(`${baseUrl}${manifest.shell}`)).text();
+    assert.ok(shell.includes(`src="/v/${manifest.version}/scripts/main.js"`), "the cached shell names its own version");
+    const worker = await fetch(`${baseUrl}/v/${manifest.version}/scripts/notes/notes-analysis-worker.js`);
+    assert.match(worker.headers.get("content-type"), /^text\/javascript/);
+  });
+
+  test("other versions and files outside the manifest are 404 under /v/", async () => {
+    const { manifest } = await readServiceWorkerManifest();
+    const other = manifest.version === "0000000000000000" ? "1111111111111111" : "0000000000000000";
+    for (const url of [
+      `/v/${other}/scripts/main.js`,
+      `/v/${manifest.version}/sw.js`,
+      `/v/${manifest.version}/scripts/deduction/package.json`,
+      `/v/${manifest.version}/assets/clock-tower-night.jpg`,
+      `/v/${manifest.version}/scripts/missing.js`,
+      `/v/${manifest.version}/scripts%5C..%5C..%5Cbackend%5Cserver.js`,
+      "/v/not-a-version/scripts/main.js",
+    ]) {
+      const response = await fetch(`${baseUrl}${url}`);
+      await response.arrayBuffer();
+      assert.equal(response.status, 404, url);
+    }
+  });
+
+  test("unversioned asset URLs keep working as before", async () => {
+    const response = await fetch(`${baseUrl}/scripts/main.js`);
+    await response.arrayBuffer();
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-cache");
+  });
+});
+
+// --- frontend/sw.js in a sandbox -------------------------------------------------------------------
+
+class FakeCache {
+  constructor() {
+    this.entries = new Map();
+  }
+
+  key(request) {
+    return new URL(typeof request === "string" ? request : request.url, ORIGIN).href;
+  }
+
+  async match(request) {
+    const response = this.entries.get(this.key(request));
+    return response ? response.clone() : undefined;
+  }
+
+  async put(request, response) {
+    this.entries.set(this.key(request), response);
+  }
+
+  async addAll(urls) {
+    const responses = await Promise.all(urls.map((url) => this.fetch(url)));
+    responses.forEach((response, index) => {
+      if (!response.ok) {
+        throw new TypeError(`${urls[index]} returned ${response.status}`);
+      }
+    });
+    responses.forEach((response, index) => this.entries.set(this.key(urls[index]), response));
+  }
+}
+
+class FakeCacheStorage {
+  constructor(fetchImpl) {
+    this.caches = new Map();
+    this.fetchImpl = fetchImpl;
+  }
+
+  async open(name) {
+    if (!this.caches.has(name)) {
+      const cache = new FakeCache();
+      cache.fetch = (url) => this.fetchImpl(url);
+      this.caches.set(name, cache);
+    }
+    return this.caches.get(name);
+  }
+
+  async delete(name) {
+    return this.caches.delete(name);
+  }
+
+  async keys() {
+    return [...this.caches.keys()];
+  }
+
+  async match(request, { cacheName } = {}) {
+    const cache = this.caches.get(cacheName);
+    return cache ? cache.match(request) : undefined;
+  }
+}
+
+const SW_MANIFEST = {
+  version: "aaaaaaaaaaaaaaaa",
+  files: ["/v/aaaaaaaaaaaaaaaa/index.html", "/v/aaaaaaaaaaaaaaaa/scripts/main.js"],
+  shell: "/v/aaaaaaaaaaaaaaaa/index.html",
+  data: OFFLINE_DATA_URLS,
+};
+
+function loadServiceWorker({ network, timers = { setTimeout, clearTimeout } } = {}) {
+  const listeners = {};
+  const calls = { claimed: 0, skipWaiting: 0, fetched: [] };
+  const fetchImpl = async (input) => {
+    const url = new URL(typeof input === "string" ? input : input.url, ORIGIN);
+    calls.fetched.push(url.pathname);
+    return network(url);
+  };
+  const storage = new FakeCacheStorage(fetchImpl);
+  const sandbox = {
+    URL,
+    Date,
+    Promise,
+    caches: storage,
+    clearTimeout: timers.clearTimeout,
+    console,
+    fetch: fetchImpl,
+    setTimeout: timers.setTimeout,
+  };
+  sandbox.self = Object.assign(sandbox, {
+    addEventListener: (type, listener) => {
+      listeners[type] = listener;
+    },
+    clients: { claim: async () => { calls.claimed += 1; } },
+    location: { origin: ORIGIN },
+    registration: { navigationPreload: null },
+    skipWaiting: async () => { calls.skipWaiting += 1; },
+  });
+
+  const script = renderServiceWorkerScript({
+    version: SW_MANIFEST.version,
+    files: SW_MANIFEST.files.map((url) => url.replace(`/v/${SW_MANIFEST.version}/`, "")),
+    swSource: fs.readFileSync(path.join(FRONTEND_DIR, "sw.js"), "utf8"),
+  });
+  vm.runInNewContext(script, sandbox);
+
+  async function lifecycle(type) {
+    let pending = null;
+    listeners[type]({ waitUntil: (promise) => { pending = promise; } });
+    await pending;
+  }
+
+  function dispatchFetch(url, init = {}) {
+    const request = new Request(new URL(url, ORIGIN), init.method ? { method: init.method } : {});
+    const event = {
+      request,
+      mode: init.mode,
+      preloadResponse: undefined,
+      responded: null,
+      waiting: [],
+      respondWith(promise) {
+        this.responded = Promise.resolve(promise);
+      },
+      waitUntil(promise) {
+        this.waiting.push(promise);
+      },
+    };
+    // Request.mode cannot be set to "navigate" from script; the worker only reads it.
+    Object.defineProperty(request, "mode", { value: init.mode || "cors" });
+    listeners.fetch(event);
+    return event;
+  }
+
+  return { calls, dispatchFetch, lifecycle, storage };
+}
+
+const ok = (body, init = {}) => new Response(body, { status: 200, ...init });
+
+test("install precaches the version and the catalog data, then takes over", async () => {
+  const sw = loadServiceWorker({ network: (url) => ok(`body of ${url.pathname}`) });
+  await sw.lifecycle("install");
+
+  const shellCache = sw.storage.caches.get(`botc-shell-${SW_MANIFEST.version}`);
+  assert.deepEqual([...shellCache.entries.keys()], SW_MANIFEST.files.map((file) => `${ORIGIN}${file}`));
+  const dataCache = sw.storage.caches.get("botc-data-v1");
+  assert.deepEqual([...dataCache.entries.keys()], OFFLINE_DATA_URLS.map((url) => `${ORIGIN}${url}`));
+  assert.equal(sw.calls.skipWaiting, 1);
+});
+
+test("a failed install leaves no half-filled version cache behind", async () => {
+  const sw = loadServiceWorker({
+    network: (url) => (url.pathname === "/api/encyclopedia" ? new Response("", { status: 500 }) : ok("x")),
+  });
+  await assert.rejects(sw.lifecycle("install"));
+  assert.ok(!sw.storage.caches.has(`botc-shell-${SW_MANIFEST.version}`));
+  assert.equal(sw.calls.skipWaiting, 0);
+});
+
+test("activate keeps this version and the one before it, and claims open pages", async () => {
+  const sw = loadServiceWorker({ network: () => ok("x") });
+  for (const name of ["botc-shell-1111111111111111", "botc-data-v1", "botc-shell-2222222222222222"]) {
+    await sw.storage.open(name);
+  }
+  await sw.lifecycle("install");
+  await sw.lifecycle("activate");
+  assert.deepEqual(await sw.storage.keys(), [
+    "botc-data-v1",
+    "botc-shell-2222222222222222",
+    `botc-shell-${SW_MANIFEST.version}`,
+  ]);
+  assert.equal(sw.calls.claimed, 1);
+});
+
+test("requests that must not be cached are left to the browser", async () => {
+  const sw = loadServiceWorker({ network: () => ok("x") });
+  await sw.lifecycle("install");
+  const untouched = [
+    sw.dispatchFetch("/api/deduction/analyze", { method: "POST" }),
+    sw.dispatchFetch("https://images.example.net/roles/washerwoman.png"),
+    sw.dispatchFetch("/api/roles/r001"),
+    sw.dispatchFetch("/api/encyclopedia?x=1"),
+    sw.dispatchFetch("/scripts/main.js"),
+    sw.dispatchFetch("/api/health", { mode: "navigate" }),
+  ];
+  untouched.forEach((event) => assert.equal(event.responded, null, event.request.url));
+});
+
+test("/v/ requests are answered from that version's own cache, whichever version is current", async () => {
+  let online = true;
+  const sw = loadServiceWorker({
+    network: (url) => {
+      if (!online) {
+        throw new TypeError("offline");
+      }
+      return ok(`network ${url.pathname}`);
+    },
+  });
+  await sw.lifecycle("install");
+  const oldCache = await sw.storage.open("botc-shell-1111111111111111");
+  await oldCache.put("/v/1111111111111111/scripts/main.js", ok("old main"));
+  online = false;
+
+  const current = await sw.dispatchFetch(`/v/${SW_MANIFEST.version}/scripts/main.js`).responded;
+  assert.equal(await current.text(), `network /v/${SW_MANIFEST.version}/scripts/main.js`, "precached copy");
+  const old = await sw.dispatchFetch("/v/1111111111111111/scripts/main.js").responded;
+  assert.equal(await old.text(), "old main", "an older page keeps its own version");
+  await assert.rejects(
+    sw.dispatchFetch("/v/2222222222222222/scripts/main.js").responded,
+    "no cache for a version: the network decides (here: offline)",
+  );
+});
+
+test("navigations are network-first and fall back to the cached shell when the server fails or hangs", async () => {
+  let mode = "online";
+  const pending = [];
+  const sw = loadServiceWorker({
+    network: (url) => {
+      if (mode === "offline") {
+        throw new TypeError("offline");
+      }
+      if (mode === "hanging") {
+        return new Promise((resolve) => pending.push(resolve));
+      }
+      return ok(`network ${url.pathname}`);
+    },
+    // The navigation timeout fires at once, so the hanging case does not wait 3 s.
+    timers: { setTimeout: (callback) => setTimeout(callback, 0), clearTimeout },
+  });
+  await sw.lifecycle("install");
+
+  const online = await sw.dispatchFetch("/notes", { mode: "navigate" }).responded;
+  assert.equal(await online.text(), "network /notes");
+
+  mode = "offline";
+  const offline = await sw.dispatchFetch("/notes", { mode: "navigate" }).responded;
+  assert.equal(await offline.text(), `network ${SW_MANIFEST.shell}`, "the precached shell");
+
+  mode = "hanging";
+  const hanging = await sw.dispatchFetch("/roles/r001", { mode: "navigate" }).responded;
+  assert.equal(await hanging.text(), `network ${SW_MANIFEST.shell}`);
+  assert.equal(pending.length, 1, "the request to the sleeping server was still made");
+});
+
+test("catalog data is network-first, refreshes the cache, and is served from it when offline", async () => {
+  let mode = "online";
+  let revision = 1;
+  const sw = loadServiceWorker({
+    network: (url) => {
+      if (mode === "offline") {
+        throw new TypeError("offline");
+      }
+      return ok(`${url.pathname} r${revision}`);
+    },
+  });
+  await sw.lifecycle("install");
+
+  revision = 2;
+  const event = sw.dispatchFetch("/api/encyclopedia");
+  assert.equal(await (await event.responded).text(), "/api/encyclopedia r2", "fresh data while online");
+  await Promise.all(event.waiting);
+
+  mode = "offline";
+  const offline = await sw.dispatchFetch("/api/encyclopedia").responded;
+  assert.equal(await offline.text(), "/api/encyclopedia r2", "the refreshed copy, not the install-time one");
+});
+
+test("same-origin images are cached as they are used, cross-origin ones never", async () => {
+  let online = true;
+  const sw = loadServiceWorker({
+    network: () => {
+      if (!online) {
+        throw new TypeError("offline");
+      }
+      return ok("jpg", { headers: { "Content-Type": "image/jpeg" } });
+    },
+  });
+  const first = sw.dispatchFetch("/assets/clock-tower-night.jpg");
+  await (await first.responded).arrayBuffer();
+  await Promise.all(first.waiting);
+
+  online = false;
+  const offline = await sw.dispatchFetch("/assets/clock-tower-night.jpg").responded;
+  assert.equal(await offline.text(), "jpg");
+  assert.ok(![...sw.storage.caches.keys()].some((name) => name.includes("example.net")));
+});

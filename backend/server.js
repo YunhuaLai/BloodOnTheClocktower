@@ -10,6 +10,13 @@ const {
   getScriptById,
   getTermById,
 } = require("./data/encyclopedia-cache");
+const {
+  createOfflineManifestSource,
+  parseVersionedPath,
+  renderServiceWorkerScript,
+  renderShellHtml,
+  sha256,
+} = require("./offline-manifest");
 
 // The deduction core is browser ESM shared with the notes page's Web Worker
 // (frontend/scripts/deduction, which has its own {"type":"module"} package.json). Node 18 cannot
@@ -38,6 +45,10 @@ const MAX_JSON_BODY_BYTES = 512 * 1024;
 const MIN_GZIP_BYTES = 1024;
 const ROOT_DIR = path.resolve(__dirname, "..");
 const FRONTEND_DIR = path.join(ROOT_DIR, "frontend");
+const SHELL_PATH = path.join(FRONTEND_DIR, "index.html");
+const offlineManifest = createOfflineManifestSource(FRONTEND_DIR);
+// /v/<version>/ URLs are content-addressed (see offline-manifest.js), so they never need revalidating.
+const VERSIONED_CACHE_CONTROL = "public, max-age=31536000, immutable";
 const SECURITY_HEADERS = {
   "Content-Security-Policy": "default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
   "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -466,9 +477,101 @@ function handleApi(request, response) {
   sendJson(request, response, 404, { error: "API route not found" });
 }
 
+// The page shell: index.html pointing at the current version's /v/ URLs. Never cached by the browser,
+// so a refresh always learns the current version (the Service Worker falls back to its own copy only
+// when the server does not answer).
+function sendShell(request, response) {
+  let html;
+  let manifest;
+  try {
+    manifest = offlineManifest.getManifest();
+    html = renderShellHtml(fs.readFileSync(SHELL_PATH, "utf8"), manifest);
+  } catch (error) {
+    console.error(error);
+    sendJson(request, response, 500, { error: "Failed to read page shell" });
+    return;
+  }
+
+  writeResponse(request, response, 200, {
+    "Content-Type": contentTypes[".html"],
+    "Cache-Control": "no-store",
+  }, html);
+}
+
+// /sw.js: the manifest of the current version followed by frontend/sw.js. No HTTP caching, so the
+// browser's update check always compares against what the server has now.
+function sendServiceWorker(request, response) {
+  let script;
+  try {
+    script = renderServiceWorkerScript(offlineManifest.getManifest());
+  } catch (error) {
+    console.error(error);
+    sendJson(request, response, 500, { error: "Failed to build service worker" });
+    return;
+  }
+
+  writeResponse(request, response, 200, {
+    "Content-Type": contentTypes[".js"],
+    "Cache-Control": "no-cache",
+  }, script);
+}
+
+// /v/<version>/<path>: a precached file of exactly that version. Its content is hashed and compared with
+// the manifest before it is sent; anything else (another version, a file that changed since, a file
+// that is not precached) is a 404, never different content under the same immutable URL.
+function sendVersionedFile(request, response, versioned) {
+  const readVerified = (manifest) => {
+    if (manifest.version !== versioned.version || !manifest.hashes.has(versioned.relativePath)) {
+      return null;
+    }
+    const content = fs.readFileSync(path.join(FRONTEND_DIR, ...versioned.relativePath.split("/")));
+    return sha256(content) === manifest.hashes.get(versioned.relativePath) ? content : null;
+  };
+
+  let content;
+  try {
+    // The cached manifest first (no stat walk per module); if it disagrees, a file changed: look again.
+    content = readVerified(offlineManifest.getCachedManifest()) || readVerified(offlineManifest.getManifest());
+  } catch (error) {
+    content = null;
+  }
+
+  if (!content) {
+    sendJson(request, response, 404, { error: "Not found" });
+    return;
+  }
+
+  const extension = path.extname(versioned.relativePath).toLowerCase();
+  const body =
+    versioned.relativePath === "index.html"
+      ? Buffer.from(renderShellHtml(content.toString("utf8"), offlineManifest.getCachedManifest()))
+      : content;
+  writeResponse(request, response, 200, {
+    "Content-Type": contentTypes[extension] || "application/octet-stream",
+    "Cache-Control": VERSIONED_CACHE_CONTROL,
+  }, body);
+}
+
 function handleStatic(request, response) {
   const requestUrl = new URL(request.url, "http://localhost");
   const pathname = decodeURIComponent(requestUrl.pathname);
+
+  if (pathname === "/sw.js") {
+    sendServiceWorker(request, response);
+    return;
+  }
+
+  const versioned = parseVersionedPath(pathname);
+  if (versioned) {
+    sendVersionedFile(request, response, versioned);
+    return;
+  }
+
+  if (pathname.startsWith("/v/")) {
+    sendJson(request, response, 404, { error: "Not found" });
+    return;
+  }
+
   const relativePath = pathname === "/" ? "index.html" : pathname.slice(1);
   const filePath = path.resolve(FRONTEND_DIR, relativePath);
   const isInsideFrontend =
@@ -486,6 +589,11 @@ function handleStatic(request, response) {
     return;
   }
 
+  if (filePath === SHELL_PATH) {
+    sendShell(request, response);
+    return;
+  }
+
   fs.stat(filePath, (error, stats) => {
     if (!error && stats.isFile()) {
       sendFile(request, response, filePath, stats);
@@ -497,10 +605,8 @@ function handleStatic(request, response) {
       return;
     }
 
-    const indexPath = path.join(FRONTEND_DIR, "index.html");
-    fs.stat(indexPath, (indexError, indexStats) => {
-      sendFile(request, response, indexPath, indexError ? null : indexStats);
-    });
+    // A front-end route (/notes, /roles/r001…): the single-page app's shell.
+    sendShell(request, response);
   });
 }
 
