@@ -1,5 +1,7 @@
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const zlib = require("node:zlib");
 const { augmentEncyclopedia } = require("./catalog");
 const { buildBootstrapData, buildHomeData } = require("./catalog-summaries");
 const { getImageAssetDirectories } = require("./image-assets");
@@ -8,7 +10,9 @@ const { loadLibraryData } = require("./library");
 const LIBRARY_DIR = process.env.BOTC_LIBRARY_DIR
   ? path.resolve(process.env.BOTC_LIBRARY_DIR)
   : path.join(__dirname, "library");
-const COMPILED_DATA_DIR = path.resolve(__dirname, "..", "..", "dist", "data");
+const COMPILED_DATA_DIR = process.env.BOTC_COMPILED_DATA_DIR
+  ? path.resolve(process.env.BOTC_COMPILED_DATA_DIR)
+  : path.resolve(__dirname, "..", "..", "dist", "data");
 const COMPILED_FILES = {
   bootstrap: path.join(COMPILED_DATA_DIR, "bootstrap.json"),
   encyclopedia: path.join(COMPILED_DATA_DIR, "encyclopedia.json"),
@@ -111,6 +115,9 @@ function buildCacheEntry(signature) {
       jinxesById: createIndex(data.jinxes),
       termsById: createIndex(data.terms),
     },
+    // Response bodies of /api/home, /api/bootstrap and /api/encyclopedia for this data version (see
+    // getJsonPayload). They live on the entry so a rebuild drops them with everything else.
+    payloads: new Map(),
     signature,
   };
 }
@@ -140,8 +147,7 @@ function getEncyclopediaData() {
 }
 
 function getEncyclopediaJson() {
-  getCacheEntry();
-  return getCompiledBuffer("encyclopedia") || Buffer.from(JSON.stringify(getEncyclopediaData()));
+  return getJsonPayload("encyclopedia").body;
 }
 
 function getBootstrapData() {
@@ -149,8 +155,7 @@ function getBootstrapData() {
 }
 
 function getBootstrapJson() {
-  getCacheEntry();
-  return getCompiledBuffer("bootstrap") || Buffer.from(JSON.stringify(getBootstrapData()));
+  return getJsonPayload("bootstrap").body;
 }
 
 function getHomeData() {
@@ -158,8 +163,50 @@ function getHomeData() {
 }
 
 function getHomeJson() {
-  getCacheEntry();
-  return getCompiledBuffer("home") || Buffer.from(JSON.stringify(getHomeData()));
+  return getJsonPayload("home").body;
+}
+
+function createJsonPayload(body) {
+  let gzipPromise = null;
+
+  return {
+    body,
+    // Content hash, weak because the gzip and identity encodings share it (Vary: Accept-Encoding).
+    etag: `W/"${crypto.createHash("sha1").update(body).digest("base64url")}"`,
+    getGzip() {
+      if (!gzipPromise) {
+        gzipPromise = new Promise((resolve, reject) => {
+          zlib.gzip(body, (error, compressed) => (error ? reject(error) : resolve(compressed)));
+        });
+        gzipPromise.catch(() => {
+          gzipPromise = null;
+        });
+      }
+      return gzipPromise;
+    },
+  };
+}
+
+/**
+ * The JSON body of one of the catalog endpoints ("home" | "bootstrap" | "encyclopedia") for the
+ * current data version: { body, etag, getGzip() }. The body, its ETag and its gzip are worked out
+ * once per version; a changed data signature (npm run build, library edits) starts over.
+ */
+function getJsonPayload(kind) {
+  const entry = getCacheEntry();
+  let payload = entry.payloads.get(kind);
+
+  if (!payload) {
+    const fallbacks = { bootstrap: entry.bootstrap, encyclopedia: entry.data, home: entry.home };
+    if (!(kind in fallbacks)) {
+      throw new Error(`Unknown catalog payload: ${kind}`);
+    }
+    const body = getCompiledBuffer(kind) || Buffer.from(JSON.stringify(fallbacks[kind]));
+    payload = createJsonPayload(body);
+    entry.payloads.set(kind, payload);
+  }
+
+  return payload;
 }
 
 function getScriptById(id) {
@@ -186,6 +233,7 @@ module.exports = {
   getHomeData,
   getHomeJson,
   getJinxById,
+  getJsonPayload,
   getRoleById,
   getScriptById,
   getTermById,
