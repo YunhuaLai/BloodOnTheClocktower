@@ -354,7 +354,8 @@ test("the real frontend: one round for the home page, the notes page on /notes, 
     );
   };
   visit("styles.css");
-  assert.equal(cascade.length, 12);
+  assert.equal(cascade.length, 13);
+  assert.equal(cascade[1], "styles/theme.css", "the colour tokens come before every stylesheet that uses them");
   assert.deepEqual([...home.styles].sort(), cascade.slice(1).sort(), "every stylesheet below styles.css");
   assert.deepEqual(notes.styles, home.styles);
   assert.equal(

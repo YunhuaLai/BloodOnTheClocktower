@@ -17,6 +17,9 @@ const {
 
 const FRONTEND_DIR = path.resolve(__dirname, "..", "frontend");
 const ICON_DIR = path.join(FRONTEND_DIR, "assets", "icons");
+// The light palette's page background (frontend/styles/theme.css, the first :root block).
+const THEME_CSS = fs.readFileSync(path.join(FRONTEND_DIR, "styles", "theme.css"), "utf8");
+const LIGHT_PAPER = THEME_CSS.slice(THEME_CSS.indexOf(":root {")).match(/--paper:\s*(#[0-9a-f]{6});/i)[1];
 
 // Width, height and RGBA pixels of a PNG written by the icon generator; its decoder also checks every
 // chunk CRC and the PNG layout the generator writes.
@@ -63,6 +66,10 @@ test("the manifest describes an installable, standalone, Chinese app", () => {
   assert.ok(manifestJson.short_name && manifestJson.short_name.length <= 12, "short_name fits under an icon");
   assert.match(manifestJson.theme_color, /^#[0-9a-f]{6}$/i);
   assert.match(manifestJson.background_color, /^#[0-9a-f]{6}$/i);
+  // The launch splash and the installed window's bar: the light palette's page background. (The manifest
+  // has no dark variant; in the page itself the media-qualified <meta name="theme-color"> pair takes over.)
+  assert.equal(manifestJson.theme_color.toLowerCase(), LIGHT_PAPER.toLowerCase());
+  assert.equal(manifestJson.background_color.toLowerCase(), LIGHT_PAPER.toLowerCase());
 
   const has = (size, purpose) =>
     manifestJson.icons.some(
@@ -143,7 +150,16 @@ test("the committed icons are what the generator draws", () => {
 test("the page shell links the manifest and icons without inline script or style", () => {
   const html = fs.readFileSync(path.join(FRONTEND_DIR, "index.html"), "utf8");
   assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest" \/>/);
-  assert.match(html, new RegExp(`<meta name="theme-color" content="${manifestJson.theme_color}" />`));
+  // theme-color only per colour scheme: an unconditional tag above them would win for every reader, dark
+  // systems included. The light one matches the manifest. theme-boot.js rewrites the tags already parsed
+  // when the reader picked 浅色/深色, so it comes after every one of them.
+  assert.ok(html.includes(`<meta name="theme-color" content="${manifestJson.theme_color}" media="(prefers-color-scheme: light)" />`));
+  const themeColorTags = html.match(/<meta name="theme-color"[^>]*>/g);
+  assert.equal(themeColorTags.length, 2);
+  assert.ok(themeColorTags.every((tag) => / media="\(prefers-color-scheme: (light|dark)\)"/.test(tag)), "no unconditional theme-color");
+  const bootScript = html.indexOf("<script src=\"/scripts/theme-boot.js\"></script>");
+  assert.ok(bootScript > html.lastIndexOf("<meta name=\"theme-color\""), "the boot script runs after every theme-color tag");
+  assert.ok(bootScript < html.indexOf("<link rel=\"stylesheet\""));
   assert.match(html, /<meta name="description" content="[^"]*血染钟楼[^"]*" \/>/);
   assert.match(html, /<link rel="apple-touch-icon" href="\/assets\/icons\/apple-touch-icon\.png"/);
   assert.match(html, /<link rel="icon" href="\/assets\/icons\/icon\.svg" type="image\/svg\+xml" \/>/);

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Generates the app icons in frontend/assets/icons/ (the Web App Manifest's icons, the iOS
 // apple-touch-icon and the SVG favicon) from one hand-written drawing: a clock tower on the brand
-// mark's red, the same red square with a dark border as .brand-mark in frontend/styles/base.css.
+// mark's red, the same red square with a dark border as .brand-mark (frontend/styles/base.css) in the light
+// palette. The icons do not follow dark mode.
 //
 // Only Node built-ins: the drawing is a handful of rectangles, circles and polygons, so this script
 // rasterises them itself (4x4 supersampling per pixel) and writes the PNGs with node:zlib. The same
@@ -21,7 +22,7 @@ const DESIGN_SIZE = 512;
 const CENTER = DESIGN_SIZE / 2;
 const SUPERSAMPLE = 4;
 
-// Colours from frontend/styles/base.css (--red, --ink, --paper).
+// The light palette's --red, --ink and --paper (frontend/styles/theme.css).
 const RED = "#b21f2d";
 const INK = "#151515";
 const PAPER = "#f4f5f1";

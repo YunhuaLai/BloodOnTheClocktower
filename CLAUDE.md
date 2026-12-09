@@ -90,5 +90,6 @@ npm run validate:data
 
 - 笔记存储格式变更要兼容旧数据（已有用户的 localStorage 备份和导入/导出功能）
 - 保持手机端可用：新 UI 需要在窄屏下检查，触控目标不要太小
+- 浅色 / 深色：所有颜色都是 `frontend/styles/theme.css` 里的变量（浅色一套，深色两份相同的副本：跟随系统 + 手动选择）。其他 CSS 里不要写颜色字面量（`tests/theme.test.js` 会检查），新颜色先在 theme.css 加变量并给出深色值。实心色块上的文字用 `--on-fill`（金色块用 `--on-gold`），不要用 `#fff` 或 `--surface`。外观选择存在 localStorage 的 `botc-theme`，由 `<head>` 里的普通（非 module）脚本 `scripts/theme-boot.js` 在首帧前应用，切换按钮在 `scripts/theme.js`
 - 开发环境在 Windows（OneDrive 目录），路径和脚本要兼顾 Windows
 - 提交前运行 `npm run check`

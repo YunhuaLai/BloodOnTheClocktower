@@ -41,9 +41,9 @@
 
 .story-privacy-bar.is-active,
 .story-privacy-shield {
-  background: rgba(31, 34, 39, 0.96);
-  border-color: rgba(31, 34, 39, 0.96);
-  color: var(--surface);
+  background: var(--privacy-bg);
+  border-color: var(--privacy-line);
+  color: #fff;
 }
 
 .story-privacy-bar.is-active span,
@@ -110,7 +110,7 @@
   min-height: 30px;
   padding: 4px 9px;
   color: var(--ink);
-  background: #eef1ed;
+  background: var(--surface-3);
   border: 1px solid var(--line);
   border-radius: 6px;
   font-size: 12px;
@@ -119,12 +119,12 @@
 
 .story-count.is-ok {
   border-color: var(--teal);
-  background: rgba(33, 115, 102, 0.08);
+  background: rgba(var(--teal-rgb), 0.08);
 }
 
 .story-count.is-warn {
   border-color: var(--gold);
-  background: rgba(221, 176, 51, 0.12);
+  background: rgba(var(--amber-rgb), 0.12);
 }
 
 .story-setup-alerts {
@@ -136,7 +136,7 @@
   display: grid;
   gap: 8px;
   padding: 10px;
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
@@ -158,27 +158,27 @@
 .story-setup-checklist span.is-ok {
   color: var(--teal);
   border-color: var(--teal);
-  background: rgba(33, 115, 102, 0.08);
+  background: rgba(var(--teal-rgb), 0.08);
 }
 
 .story-setup-checklist span.is-warn {
-  color: #7a611c;
+  color: var(--gold-ink-soft);
   border-color: var(--gold);
-  background: rgba(221, 176, 51, 0.12);
+  background: rgba(var(--amber-rgb), 0.12);
 }
 
 .story-setup-alert {
   display: grid;
   gap: 4px;
   padding: 9px 10px;
-  background: rgba(221, 176, 51, 0.1);
+  background: rgba(var(--amber-rgb), 0.1);
   border: 1px solid var(--gold);
   border-left-width: 5px;
   border-radius: 8px;
 }
 
 .story-setup-alert.is-danger {
-  background: rgba(166, 57, 57, 0.1);
+  background: rgba(var(--red-rgb), 0.1);
   border-color: var(--red);
 }
 
@@ -213,7 +213,7 @@
   min-height: 36px;
   padding: 7px 9px;
   color: var(--ink);
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 6px;
   font-weight: 800;
@@ -242,7 +242,7 @@
   min-height: 86px;
   padding: 9px;
   color: var(--ink);
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 2px solid var(--line);
   border-left-width: 8px;
   border-radius: 8px;
@@ -280,7 +280,7 @@
 
 .story-grimoire-seat.is-selected {
   border-color: var(--ink);
-  box-shadow: 0 0 0 3px rgba(31, 34, 39, 0.12);
+  box-shadow: 0 0 0 3px rgba(var(--ink-rgb), 0.12);
 }
 
 .player-roundtable-layout {
@@ -318,15 +318,15 @@
 }
 
 .player-roundtable-seat--judgement-good {
-  background: #eaf1f8;
+  background: var(--blue-bg);
 }
 
 .player-roundtable-seat--judgement-evil {
-  background: #f8e9ea;
+  background: var(--red-bg-strong);
 }
 
 .player-roundtable-seat--judgement-suspect {
-  background: #f8f1df;
+  background: var(--gold-bg-soft);
 }
 
 .player-roundtable-seat--judgement-good .story-seat-number {
@@ -375,7 +375,7 @@
   justify-content: center;
   width: 34px;
   height: 34px;
-  color: #fff;
+  color: var(--on-fill);
   background: var(--ink);
   border-radius: 999px;
   font-size: 16px;
@@ -428,7 +428,7 @@
   gap: 12px;
   align-content: start;
   padding: 14px;
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
@@ -479,7 +479,7 @@
   gap: 10px;
   align-items: end;
   padding: 12px;
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
@@ -532,7 +532,7 @@
   justify-self: start;
   min-height: 28px;
   padding: 5px 8px;
-  color: #fff;
+  color: var(--on-fill);
   background: var(--outsider);
   border-radius: 6px;
   font-size: 12px;
@@ -552,7 +552,7 @@
 }
 
 .story-role-badge--demon {
-  color: var(--ink);
+  color: var(--on-gold);
   background: var(--gold);
 }
 
@@ -565,7 +565,7 @@
   display: grid;
   gap: 8px;
   padding: 12px;
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-left: 5px solid var(--blue);
   border-radius: 8px;
@@ -655,7 +655,7 @@
   display: grid;
   gap: 4px;
   padding: 10px;
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
@@ -673,7 +673,7 @@
   align-items: center;
   min-height: 36px;
   padding: 6px 8px;
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
@@ -700,7 +700,7 @@
   padding: 6px 8px;
   border: 1px dashed var(--line);
   border-radius: 8px;
-  background: #f7f8f4;
+  background: var(--surface-2);
 }
 
 .story-truth-label {
@@ -733,7 +733,7 @@
 }
 
 .story-truth-chip.is-applied {
-  color: #fff;
+  color: var(--on-fill);
   background: var(--teal);
 }
 

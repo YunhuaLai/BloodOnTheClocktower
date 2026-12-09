@@ -3,9 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f4f5f1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121315" media="(prefers-color-scheme: dark)" />
     <title>血染钟楼对局房间</title>
     <meta name="description" content="血染钟楼中文百科与对局笔记：角色、板子、术语、相克规则，记录对局并推理世界线。" />
-    <meta name="theme-color" content="#f4f5f1" />
     <meta name="application-name" content="血染钟楼" />
     <meta name="apple-mobile-web-app-title" content="血染钟楼" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -15,6 +17,8 @@
     <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml" />
     <link rel="icon" href="/assets/icons/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" sizes="180x180" />
+    <!-- Applies a saved 浅色/深色 choice before the first paint: a plain blocking script, not a module. -->
+    <script src="/scripts/theme-boot.js"></script>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
@@ -29,6 +33,7 @@
         <a href="/scripts" data-link data-nav="scripts">板子</a>
         <a href="/terms" data-link data-nav="terms">术语</a>
       </nav>
+      <button type="button" class="theme-toggle" data-theme-toggle><span class="theme-toggle-icon" aria-hidden="true"></span><span class="visually-hidden">外观：</span><span class="theme-toggle-text" data-theme-label="system">自动</span><span class="theme-toggle-text" data-theme-label="light">浅色</span><span class="theme-toggle-text" data-theme-label="dark">深色</span></button>
     </header>
 
     <main id="app"></main>

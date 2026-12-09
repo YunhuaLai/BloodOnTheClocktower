@@ -350,7 +350,7 @@
   gap: 2px;
   min-height: 56px;
   padding: 10px 12px;
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
@@ -361,7 +361,7 @@
 
 .home-recent-game:focus-visible,
 .home-recent-all:focus-visible {
-  outline: 3px solid rgba(178, 31, 45, 0.3);
+  outline: 3px solid rgba(var(--red-rgb), 0.3);
   outline-offset: 2px;
 }
 
@@ -447,7 +447,7 @@
     gap: 8px;
     width: auto;
     padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
-    background: rgba(244, 245, 241, 0.96);
+    background: rgba(var(--paper-rgb), 0.96);
     border-top: 1px solid var(--line);
     backdrop-filter: blur(14px);
   }
@@ -464,7 +464,7 @@
   }
 
   .nav a[aria-current="page"] {
-    color: #fff;
+    color: var(--on-fill);
     background: var(--ink);
     border-color: var(--ink);
   }
