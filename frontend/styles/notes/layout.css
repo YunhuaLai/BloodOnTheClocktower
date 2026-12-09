@@ -1442,3 +1442,112 @@ html.notes-sheet-locked {
   font-weight: 700;
   cursor: pointer;
 }
+
+/* 对局房间首页 · 云同步卡片 */
+.notes-cloud {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.notes-cloud-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.notes-cloud-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.notes-cloud-badge {
+  flex: none;
+  padding: 3px 9px;
+  color: var(--muted);
+  background: var(--surface-3);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.notes-cloud-badge.is-on {
+  color: var(--on-fill);
+  background: var(--green);
+}
+
+.notes-cloud-lead,
+.notes-cloud-account,
+.notes-cloud-status,
+.notes-cloud-message {
+  margin: 0;
+  max-width: none;
+  line-height: 1.5;
+}
+
+.notes-cloud-lead,
+.notes-cloud-status {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.notes-cloud-account {
+  overflow-wrap: anywhere;
+  font-weight: 800;
+}
+
+.notes-cloud-message {
+  padding: 10px 12px;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.notes-cloud-status.is-error {
+  color: var(--red);
+}
+
+.notes-cloud-message.is-error {
+  color: var(--red);
+  background: var(--red-bg);
+  border-color: var(--red);
+}
+
+.notes-cloud-form {
+  display: grid;
+  gap: 12px;
+}
+
+/* 16px so iOS does not zoom into the field. */
+.notes-cloud-form input {
+  font-size: 16px;
+}
+
+.notes-cloud-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.notes-cloud-actions .primary-link,
+.notes-cloud-actions .secondary-link {
+  margin: 0;
+  justify-content: center;
+}
+
+.notes-cloud-actions .secondary-link:hover {
+  color: var(--ink);
+  background: var(--surface-3);
+  border-color: var(--ink);
+}
+
+.notes-cloud-actions button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}

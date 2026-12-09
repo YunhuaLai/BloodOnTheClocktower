@@ -313,6 +313,13 @@ document.addEventListener("input", (event) => {
 document.addEventListener("submit", (event) => {
   if (event.target.id === "notesSetupForm") {
     event.preventDefault();
+    return;
+  }
+
+  // 云同步 card: Enter (or the keyboard's Go) sends the code / logs in without reloading the page.
+  if (event.target.matches?.("[data-cloud-form]")) {
+    event.preventDefault();
+    notesRoute?.handleCloudFormSubmit(event.target);
   }
 });
 
@@ -443,6 +450,16 @@ window.addEventListener("popstate", () => {
 
 window.addEventListener("pagehide", flushNotesState);
 
+// A 云同步 login link from the email (#access_token=... or #error=...) lands on Supabase's Site URL, which
+// may be the home page rather than /notes: open /notes with it, where notes-cloud.js signs in.
+function redirectAuthLinkToNotes() {
+  const hash = String(window.location.hash || "");
+  if (/^#(?:.*&)?(access_token|error_description|error)=/.test(hash) && !isNotesPath(window.location.pathname)) {
+    window.history.replaceState({}, "", `/notes${hash}`);
+  }
+}
+
 export function startApp() {
+  redirectAuthLinkToNotes();
   loadInitialCatalog();
 }

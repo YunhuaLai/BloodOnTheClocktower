@@ -25,6 +25,7 @@ import {
 } from "./notes/notes-player-actions.js";
 import { handlePlayerUiAction } from "./notes/notes-player-ui-actions.js";
 import { handleRoomAction } from "./notes/notes-room-actions.js";
+import { handleCloudAction, handleCloudFieldChange } from "./notes/notes-cloud-actions.js";
 import { handleSavedGameAction } from "./notes/notes-saved-actions.js";
 import { handleSetupAction } from "./notes/notes-setup-actions.js";
 import { refreshSetupScriptSelection, renderNotesPage } from "./notes/notes-shell.js";
@@ -59,6 +60,7 @@ export async function handleSetupScriptImportFile(target) {
 }
 
 export function handleNotesFieldChange(target, refreshInterface = false) {
+  if (handleCloudFieldChange(target)) return;
   if (handleAcquiredFieldChange(target, refreshInterface)) return;
   const setupField = target.closest("[data-setup-field]");
   if (setupField) {
@@ -347,6 +349,10 @@ export function handleNotesAction(button) {
     // The "+ 记一条" sheet closes too; what was typed in it is kept for when it is opened again.
     notes.ui.timelineComposeOpen = false;
     notes.ui.phasePickerOpen = false;
+  }
+
+  if (handleCloudAction(action)) {
+    return;
   }
 
   if (handleSetupAction(action, button, notes)) {
