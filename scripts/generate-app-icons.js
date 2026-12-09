@@ -328,11 +328,94 @@ function renderSvg(shapes) {
   ].join("\n");
 }
 
+// --- Reading the committed files back ----------------------------------------------------------------
+
+// Width, height and RGBA pixels of a PNG as this script writes it (8-bit RGBA, not interlaced, filter type
+// 0 on every row), or null for anything else, a broken file or a bad chunk CRC included.
+function decodePng(buffer) {
+  const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (buffer.length < 8 || signature.some((byte, index) => buffer[index] !== byte)) {
+    return null;
+  }
+  let offset = 8;
+  let header = null;
+  const data = [];
+  let ended = false;
+  while (offset + 12 <= buffer.length && !ended) {
+    const length = buffer.readUInt32BE(offset);
+    if (offset + 12 + length > buffer.length) {
+      return null;
+    }
+    const type = buffer.toString("ascii", offset + 4, offset + 8);
+    const body = buffer.subarray(offset + 4, offset + 8 + length);
+    if (buffer.readUInt32BE(offset + 8 + length) !== crc32(body)) {
+      return null;
+    }
+    const content = body.subarray(4);
+    if (type === "IHDR") {
+      header = {
+        width: content.readUInt32BE(0),
+        height: content.readUInt32BE(4),
+        bitDepth: content[8],
+        colorType: content[9],
+        interlace: content[12],
+      };
+    } else if (type === "IDAT") {
+      data.push(content);
+    } else if (type === "IEND") {
+      ended = true;
+    }
+    offset += 12 + length;
+  }
+  if (!header || !ended || header.bitDepth !== 8 || header.colorType !== 6 || header.interlace !== 0) {
+    return null;
+  }
+
+  let raw;
+  try {
+    raw = zlib.inflateSync(Buffer.concat(data));
+  } catch (error) {
+    return null;
+  }
+  const stride = header.width * 4;
+  if (raw.length !== (stride + 1) * header.height) {
+    return null;
+  }
+  const pixels = Buffer.alloc(stride * header.height);
+  for (let y = 0; y < header.height; y += 1) {
+    if (raw[y * (stride + 1)] !== 0) {
+      return null;
+    }
+    raw.copy(pixels, y * stride, y * (stride + 1) + 1, (y + 1) * (stride + 1));
+  }
+  return { width: header.width, height: header.height, pixels };
+}
+
 // --- Main --------------------------------------------------------------------------------------------
 
 function render(output) {
   const shapes = output.shapes();
   return output.svg ? Buffer.from(renderSvg(shapes)) : encodePng(rasterize(shapes, output.size), output.size);
+}
+
+// Whether the committed file already holds what the drawing gives. PNGs are compared by their pixels,
+// not their bytes: zlib builds of different Node versions may compress the same pixels differently. The
+// SVG is compared as text, ignoring CRLF line endings (a Windows checkout with core.autocrlf).
+function isUpToDate(output, current) {
+  if (!current) {
+    return false;
+  }
+  const shapes = output.shapes();
+  if (output.svg) {
+    return current.toString("utf8").replace(/\r\n/g, "\n") === renderSvg(shapes);
+  }
+  const image = decodePng(current);
+  return Boolean(
+    image &&
+      image.width === output.size &&
+      image.height === output.size &&
+      image.pixels.equals(rasterize(shapes, output.size)),
+  );
 }
 
 function main() {
@@ -341,17 +424,13 @@ function main() {
 
   OUTPUTS.forEach((output) => {
     const filePath = path.join(OUTPUT_DIR, output.file);
-    const content = render(output);
-    let current = fs.existsSync(filePath) ? fs.readFileSync(filePath) : null;
-    if (current && output.svg) {
-      // A Windows checkout with core.autocrlf has CRLF line endings in the SVG; same drawing.
-      current = Buffer.from(current.toString("utf8").replace(/\r\n/g, "\n"));
-    }
-    if (current && current.equals(content)) {
+    const current = fs.existsSync(filePath) ? fs.readFileSync(filePath) : null;
+    if (isUpToDate(output, current)) {
       console.log(`unchanged  ${output.file}`);
       return;
     }
     changed += 1;
+    const content = render(output);
     if (write) {
       fs.mkdirSync(OUTPUT_DIR, { recursive: true });
       fs.writeFileSync(filePath, content);
@@ -360,7 +439,9 @@ function main() {
   });
 
   if (changed && !write) {
-    console.log("\nDry run. Run again with --write to write these files.");
+    console.log("\nDry run: these icons are out of date. Run `npm run icons:generate` to write them.");
+    // Like the other checks, so this can gate a commit or CI.
+    process.exitCode = 1;
   }
 }
 
@@ -368,4 +449,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { OUTPUTS, crc32, encodePng, rasterize, render };
+module.exports = { OUTPUTS, crc32, decodePng, encodePng, isUpToDate, rasterize, render, renderSvg };

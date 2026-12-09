@@ -105,6 +105,22 @@ test("the version follows file contents: same files, same version; any edit, a n
   assert.equal(source.getManifest().version, fourth.version, "images are not part of the version");
 });
 
+test("an icon-only change keeps the version but changes /sw.js, so browsers re-install the worker", (t) => {
+  const { directory, write } = makeTempFrontend(t);
+  const icon = write("assets/icons/icon-192.png", "icon v1");
+  const source = createOfflineManifestSource(directory);
+  const first = source.getManifest();
+  const firstScript = renderServiceWorkerScript(first);
+  assert.deepEqual(first.icons.map((entry) => entry.path), ["assets/icons/icon-192.png"]);
+
+  fs.writeFileSync(icon, "icon v2");
+  fs.utimesSync(icon, new Date(), new Date(Date.now() + 5000));
+  const second = source.getManifest();
+  assert.equal(second.version, first.version, "icons are not under /v/: same version");
+  assert.notEqual(second.icons[0].hash, first.icons[0].hash);
+  assert.notEqual(renderServiceWorkerScript(second), firstScript, "the worker's bytes change");
+});
+
 test("the page shell points precached files at the version prefix and leaves links alone", () => {
   const manifest = { version: "0123456789abcdef", files: ["index.html", "styles.css", "scripts/main.js"] };
   const html = [
@@ -182,10 +198,12 @@ test.describe("server", () => {
     assert.ok(!listed.includes("sw.js") && !listed.includes("package.json"));
     // Images are cached as they are used, except the app icons, which install stores up front.
     assert.ok(!JSON.stringify(manifest.files).includes("/assets/"));
-    assert.deepEqual(manifest.assets, current.icons.map((file) => `/${file}`));
-    assert.ok(manifest.assets.includes("/assets/icons/icon-192.png"));
-    assert.ok(manifest.assets.includes("/assets/icons/apple-touch-icon.png"));
-    assert.ok(manifest.assets.every((url) => url.startsWith("/assets/icons/")), "only the app icons");
+    const assetUrls = manifest.assets.map((asset) => asset.url);
+    assert.deepEqual(assetUrls, current.icons.map((icon) => `/${icon.path}`));
+    assert.ok(assetUrls.includes("/assets/icons/icon-192.png"));
+    assert.ok(assetUrls.includes("/assets/icons/apple-touch-icon.png"));
+    assert.ok(assetUrls.every((url) => url.startsWith("/assets/icons/")), "only the app icons");
+    assert.ok(manifest.assets.every((asset) => /^[0-9a-f]{16}$/.test(asset.hash)), "each with its content hash");
   });
 
   test("page routes get the shell with versioned asset URLs, never cached", async () => {
@@ -268,7 +286,8 @@ test.describe("server", () => {
 // --- frontend/sw.js in a sandbox -------------------------------------------------------------------
 
 class FakeCache {
-  constructor() {
+  constructor(storage) {
+    this.storage = storage;
     this.entries = new Map();
   }
 
@@ -282,7 +301,11 @@ class FakeCache {
   }
 
   async put(request, response) {
-    this.entries.set(this.key(request), response);
+    const key = this.key(request);
+    if (this.storage && this.storage.failPut && this.storage.failPut(key)) {
+      throw new Error(`QuotaExceededError: ${key}`);
+    }
+    this.entries.set(key, response);
   }
 }
 
@@ -291,9 +314,13 @@ class FakeCacheStorage {
     this.caches = new Map();
   }
 
+  async has(name) {
+    return this.caches.has(name);
+  }
+
   async open(name) {
     if (!this.caches.has(name)) {
-      this.caches.set(name, new FakeCache());
+      this.caches.set(name, new FakeCache(this));
     }
     return this.caches.get(name);
   }
@@ -319,19 +346,26 @@ const SW_MANIFEST = {
   data: OFFLINE_DATA_URLS,
 };
 
-function loadServiceWorker({ network, icons = [], timers = { setTimeout, clearTimeout } } = {}) {
+function loadServiceWorker({
+  network,
+  icons = [],
+  version = SW_MANIFEST.version,
+  storage = new FakeCacheStorage(),
+  timers = { setTimeout, clearTimeout },
+} = {}) {
   const listeners = {};
-  const calls = { claimed: 0, skipWaiting: 0, fetched: [] };
-  const fetchImpl = async (input) => {
+  const calls = { claimed: 0, skipWaiting: 0, fetched: [], cacheModes: {} };
+  const fetchImpl = async (input, init = {}) => {
     const url = new URL(typeof input === "string" ? input : input.url, ORIGIN);
     calls.fetched.push(url.pathname);
+    calls.cacheModes[url.pathname] = init.cache || "default";
     return network(url);
   };
-  const storage = new FakeCacheStorage();
   const sandbox = {
     URL,
     Date,
     Promise,
+    Response,
     caches: storage,
     clearTimeout: timers.clearTimeout,
     console,
@@ -349,9 +383,9 @@ function loadServiceWorker({ network, icons = [], timers = { setTimeout, clearTi
   });
 
   const script = renderServiceWorkerScript({
-    version: SW_MANIFEST.version,
+    version,
     files: SW_MANIFEST.files.map((url) => url.replace(`/v/${SW_MANIFEST.version}/`, "")),
-    icons,
+    icons: icons.map((icon) => (typeof icon === "string" ? { path: icon, hash: "0123456789abcdef" } : icon)),
     swSource: fs.readFileSync(path.join(FRONTEND_DIR, "sw.js"), "utf8"),
   });
   vm.runInNewContext(script, sandbox);
@@ -420,6 +454,10 @@ test("install stores the app icons, which then open offline", async () => {
 
   const assetCache = sw.storage.caches.get("botc-assets-v1");
   assert.deepEqual([...assetCache.entries.keys()], icons.map((file) => `${ORIGIN}/${file}`));
+  for (const file of icons) {
+    // A changed icon is why the worker re-installs: the HTTP cache's day-old copy must not be stored.
+    assert.equal(sw.calls.cacheModes[`/${file}`], "no-cache", file);
+  }
 
   online = false;
   const event = sw.dispatchFetch("/assets/icons/icon-192.png");
@@ -457,6 +495,7 @@ test("activate keeps this version and the one before it, and claims open pages",
     "botc-data-v1",
     "botc-shell-2222222222222222",
     `botc-shell-${SW_MANIFEST.version}`,
+    "botc-meta-v1",
   ]);
   assert.equal(sw.calls.claimed, 1);
 });
@@ -651,19 +690,52 @@ test("same-origin images are cached only when the app server sent them", async (
   assert.equal(await sw.storage.caches.get("botc-assets-v1").match("/assets/clock-tower-night.jpg"), undefined);
 });
 
-test("re-installing a version that was cached before makes it the newest cache (rollbacks, reverted edits)", async () => {
+test("re-installing a version that was cached before counts it as the newest (rollbacks, reverted edits)", async () => {
   // Version history A (this worker's), then 1111…, then A again: after this install, A must count as the
   // newest, so that the next version keeps A (what open pages use) rather than 1111… as "the previous one".
-  const sw = loadServiceWorker({ network: (url) => ok(`body of ${url.pathname}`) });
-  const stale = await sw.storage.open(`botc-shell-${SW_MANIFEST.version}`);
-  await stale.put("/v/aaaaaaaaaaaaaaaa/left-over.js", ok("old"));
-  await sw.storage.open("botc-shell-1111111111111111");
+  const storage = new FakeCacheStorage();
+  const network = (url) => ok(`body of ${url.pathname}`);
+  const stale = await storage.open(`botc-shell-${SW_MANIFEST.version}`);
+  await stale.put(SW_MANIFEST.shell, ok("A's shell"));
+  await storage.open("botc-shell-1111111111111111");
 
-  await sw.lifecycle("install");
-  const shells = (await sw.storage.keys()).filter((name) => name.startsWith("botc-shell-"));
-  assert.deepEqual(shells, ["botc-shell-1111111111111111", `botc-shell-${SW_MANIFEST.version}`]);
-  const fresh = sw.storage.caches.get(`botc-shell-${SW_MANIFEST.version}`);
-  assert.deepEqual([...fresh.entries.keys()], SW_MANIFEST.files.map((file) => `${ORIGIN}${file}`));
+  const again = loadServiceWorker({ network, storage });
+  await again.lifecycle("install");
+  await again.lifecycle("activate");
+  const kept = await storage.caches.get(`botc-shell-${SW_MANIFEST.version}`).match(SW_MANIFEST.shell);
+  assert.equal(await kept.text(), `body of ${SW_MANIFEST.shell}`, "refreshed in place");
+
+  const next = loadServiceWorker({ network, storage, version: "bbbbbbbbbbbbbbbb" });
+  await next.lifecycle("install");
+  await next.lifecycle("activate");
+  const shells = (await storage.keys()).filter((name) => name.startsWith("botc-shell-")).sort();
+  assert.deepEqual(shells, [`botc-shell-${SW_MANIFEST.version}`, "botc-shell-bbbbbbbbbbbbbbbb"]);
+});
+
+test("re-installing the active version never takes its cache away, even when storing fails", async () => {
+  // An icon-only deploy re-installs the same version while a worker of that version serves from its cache.
+  const storage = new FakeCacheStorage();
+  const existing = await storage.open(`botc-shell-${SW_MANIFEST.version}`);
+  for (const file of SW_MANIFEST.files) {
+    await existing.put(file, ok(`cached ${file}`));
+  }
+  const sw = loadServiceWorker({ network: (url) => ok(`new ${url.pathname}`), storage });
+  storage.failPut = (key) => key.endsWith("/scripts/main.js");
+
+  await assert.rejects(sw.lifecycle("install"), /QuotaExceededError/);
+  const cache = storage.caches.get(`botc-shell-${SW_MANIFEST.version}`);
+  assert.ok(cache, "the version keeps its cache");
+  for (const file of SW_MANIFEST.files) {
+    assert.ok(await cache.match(file), `${file} still there`);
+  }
+});
+
+test("a failed first install of a version removes its half-filled cache", async () => {
+  const storage = new FakeCacheStorage();
+  const sw = loadServiceWorker({ network: (url) => ok(`new ${url.pathname}`), storage });
+  storage.failPut = (key) => key.endsWith("/scripts/main.js");
+  await assert.rejects(sw.lifecycle("install"));
+  assert.ok(!storage.caches.has(`botc-shell-${SW_MANIFEST.version}`));
 });
 
 test("a failed re-install leaves the existing copy of that version alone", async () => {

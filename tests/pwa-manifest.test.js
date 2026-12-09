@@ -5,58 +5,25 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const zlib = require("node:zlib");
 
 const { createOfflineManifestSource } = require("../backend/offline-manifest.js");
 const { server } = require("../backend/server.js");
-const { OUTPUTS, crc32, rasterize } = require("../scripts/generate-app-icons.js");
+const {
+  OUTPUTS,
+  decodePng: decodeGeneratedPng,
+  rasterize,
+  renderSvg,
+} = require("../scripts/generate-app-icons.js");
 
 const FRONTEND_DIR = path.resolve(__dirname, "..", "frontend");
 const ICON_DIR = path.join(FRONTEND_DIR, "assets", "icons");
 
-// Width, height and RGBA pixels of a PNG written by the icon generator (8-bit RGBA, no interlacing,
-// filter type 0 on every row), checking every chunk's CRC on the way.
+// Width, height and RGBA pixels of a PNG written by the icon generator; its decoder also checks every
+// chunk CRC and the PNG layout the generator writes.
 function decodePng(buffer) {
-  assert.deepEqual([...buffer.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], "PNG signature");
-  let offset = 8;
-  let header = null;
-  const data = [];
-  let ended = false;
-  while (offset < buffer.length) {
-    const length = buffer.readUInt32BE(offset);
-    const type = buffer.toString("ascii", offset + 4, offset + 8);
-    const body = buffer.subarray(offset + 4, offset + 8 + length);
-    assert.equal(buffer.readUInt32BE(offset + 8 + length), crc32(body), `${type} CRC`);
-    const content = body.subarray(4);
-    if (type === "IHDR") {
-      header = {
-        width: content.readUInt32BE(0),
-        height: content.readUInt32BE(4),
-        bitDepth: content[8],
-        colorType: content[9],
-        interlace: content[12],
-      };
-    } else if (type === "IDAT") {
-      data.push(content);
-    } else if (type === "IEND") {
-      ended = true;
-    }
-    offset += 12 + length;
-  }
-  assert.ok(header && ended, "IHDR and IEND present");
-  assert.equal(header.bitDepth, 8);
-  assert.equal(header.colorType, 6);
-  assert.equal(header.interlace, 0);
-
-  const raw = zlib.inflateSync(Buffer.concat(data));
-  const stride = header.width * 4;
-  assert.equal(raw.length, (stride + 1) * header.height);
-  const pixels = Buffer.alloc(stride * header.height);
-  for (let y = 0; y < header.height; y += 1) {
-    assert.equal(raw[y * (stride + 1)], 0, "filter type none");
-    raw.copy(pixels, y * stride, y * (stride + 1) + 1, (y + 1) * (stride + 1));
-  }
-  return { width: header.width, height: header.height, pixels };
+  const image = decodeGeneratedPng(buffer);
+  assert.ok(image, "a well-formed 8-bit RGBA PNG");
+  return image;
 }
 
 // Width and height of a WebP file (lossy VP8, lossless VP8L or extended VP8X).
@@ -74,6 +41,10 @@ function webpSize(buffer) {
   assert.equal(format, "VP8 ");
   return { width: buffer.readUInt16LE(26) & 0x3fff, height: buffer.readUInt16LE(28) & 0x3fff };
 }
+
+// --red and --paper from frontend/styles/base.css, as opaque RGBA.
+const RED = [0xb2, 0x1f, 0x2d, 255];
+const PAPER = [0xf4, 0xf5, 0xf1, 255];
 
 function pixelAt({ width, pixels }, x, y) {
   const offset = (y * width + x) * 4;
@@ -121,16 +92,16 @@ test("every icon the manifest names exists with the size it claims, maskable one
     assert.ok(icon.src.startsWith("/assets/icons/"), icon.src);
     const image = decodePng(fs.readFileSync(path.join(FRONTEND_DIR, ...icon.src.slice(1).split("/"))));
     assert.equal(`${image.width}x${image.height}`, icon.sizes, icon.src);
-    const corner = pixelAt(image, 0, 0);
+    const at = (x, y) => pixelAt(image, Math.floor(image.width * x), Math.floor(image.height * y));
     if ((icon.purpose || "any").includes("maskable")) {
-      // Maskable and apple-touch-icon: opaque to the edges (iOS shows transparency as black).
-      assert.equal(corner[3], 255, `${icon.src} is opaque in the corner`);
+      // Maskable and apple-touch-icon: red to the edges (iOS shows transparency as black).
+      assert.deepEqual(at(0, 0), RED, `${icon.src} is opaque red in the corner`);
     } else {
-      assert.equal(corner[3], 0, `${icon.src} has rounded, transparent corners`);
+      assert.equal(at(0, 0)[3], 0, `${icon.src} has rounded, transparent corners`);
+      assert.deepEqual(at(0.15, 0.5), RED, `${icon.src} is red inside its border`);
     }
-    // The centre of the drawing is the light clock tower, not the red background.
-    const middle = pixelAt(image, Math.floor(image.width / 2), Math.floor(image.height * 0.8));
-    assert.equal(middle[3], 255, `${icon.src} centre is opaque`);
+    // Left of the door, below the clock: the light tower body, in every variant.
+    assert.deepEqual(at(0.42, 0.66), PAPER, `${icon.src} shows the light clock tower`);
   }
 });
 
@@ -155,19 +126,17 @@ test("the committed icons are what the generator draws", () => {
     const filePath = path.join(ICON_DIR, output.file);
     assert.ok(fs.existsSync(filePath), `${output.file} is committed`);
     if (output.svg) {
-      const svg = fs.readFileSync(filePath, "utf8");
-      assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 512 512">/);
+      // As text, ignoring the CRLF line endings of a Windows checkout with core.autocrlf.
+      const svg = fs.readFileSync(filePath, "utf8").replace(/\r\n/g, "\n");
+      assert.equal(svg, renderSvg(output.shapes()), `${output.file} is up to date`);
       assert.ok(!/<script|style=|href=/i.test(svg), "a plain drawing: no script, inline style or links");
       continue;
     }
+    // Pixels rather than bytes: zlib's output may differ between Node versions.
     const image = decodePng(fs.readFileSync(filePath));
     assert.equal(image.width, output.size, output.file);
-    // Pixels rather than bytes: zlib's output may differ between Node versions. The 512 px icons take
-    // seconds of CPU to redraw (enough to slow the timing-sensitive tests running in parallel), and they
-    // come from the same drawings as the smaller sizes, which are compared instead.
-    if (output.size <= 192) {
-      assert.ok(image.pixels.equals(rasterize(output.shapes(), output.size)), `${output.file} is up to date`);
-    }
+    assert.equal(image.height, output.size, output.file);
+    assert.ok(image.pixels.equals(rasterize(output.shapes(), output.size)), `${output.file} is up to date`);
   }
 });
 
@@ -253,7 +222,7 @@ test.describe("server", () => {
       "/assets/icons/icon.svg",
     ];
     for (const url of used) {
-      assert.ok(offline.assets.includes(url), `${url} precached`);
+      assert.ok(offline.assets.some((asset) => asset.url === url), `${url} precached`);
     }
   });
 });
