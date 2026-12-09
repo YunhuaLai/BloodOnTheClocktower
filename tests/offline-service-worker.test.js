@@ -51,13 +51,14 @@ function makeTempFrontend(t) {
 test("the manifest lists every page file under frontend/, and nothing that must not be precached", () => {
   const manifest = createOfflineManifestSource(FRONTEND_DIR).getManifest();
   const expected = listFiles(FRONTEND_DIR)
-    .filter((file) => /\.(?:css|html|js)$/.test(file) && file !== "sw.js")
+    .filter((file) => /\.(?:css|html|js|webmanifest)$/.test(file) && file !== "sw.js")
     .sort();
 
   assert.match(manifest.version, /^[0-9a-f]{16}$/);
   assert.deepEqual(manifest.files, expected);
   for (const required of [
     "index.html",
+    "manifest.webmanifest",
     "styles.css",
     "styles/notes/layout.css",
     "scripts/main.js",
@@ -178,7 +179,13 @@ test.describe("server", () => {
     assert.deepEqual(manifest.data, OFFLINE_DATA_URLS);
     const listed = JSON.stringify(manifest);
     assert.ok(!listed.includes("/api/deduction"), "the analysis API is never cached");
-    assert.ok(!listed.includes("sw.js") && !listed.includes("package.json") && !listed.includes("/assets/"));
+    assert.ok(!listed.includes("sw.js") && !listed.includes("package.json"));
+    // Images are cached as they are used, except the app icons, which install stores up front.
+    assert.ok(!JSON.stringify(manifest.files).includes("/assets/"));
+    assert.deepEqual(manifest.assets, current.icons.map((file) => `/${file}`));
+    assert.ok(manifest.assets.includes("/assets/icons/icon-192.png"));
+    assert.ok(manifest.assets.includes("/assets/icons/apple-touch-icon.png"));
+    assert.ok(manifest.assets.every((url) => url.startsWith("/assets/icons/")), "only the app icons");
   });
 
   test("page routes get the shell with versioned asset URLs, never cached", async () => {
@@ -312,7 +319,7 @@ const SW_MANIFEST = {
   data: OFFLINE_DATA_URLS,
 };
 
-function loadServiceWorker({ network, timers = { setTimeout, clearTimeout } } = {}) {
+function loadServiceWorker({ network, icons = [], timers = { setTimeout, clearTimeout } } = {}) {
   const listeners = {};
   const calls = { claimed: 0, skipWaiting: 0, fetched: [] };
   const fetchImpl = async (input) => {
@@ -344,6 +351,7 @@ function loadServiceWorker({ network, timers = { setTimeout, clearTimeout } } = 
   const script = renderServiceWorkerScript({
     version: SW_MANIFEST.version,
     files: SW_MANIFEST.files.map((url) => url.replace(`/v/${SW_MANIFEST.version}/`, "")),
+    icons,
     swSource: fs.readFileSync(path.join(FRONTEND_DIR, "sw.js"), "utf8"),
   });
   vm.runInNewContext(script, sandbox);
@@ -394,6 +402,39 @@ test("install precaches the version and the catalog data, then takes over", asyn
   const dataCache = sw.storage.caches.get("botc-data-v1");
   assert.deepEqual([...dataCache.entries.keys()], OFFLINE_DATA_URLS.map((url) => `${ORIGIN}${url}`));
   assert.equal(sw.calls.skipWaiting, 1);
+});
+
+test("install stores the app icons, which then open offline", async () => {
+  let online = true;
+  const icons = ["assets/icons/icon-192.png", "assets/icons/apple-touch-icon.png"];
+  const sw = loadServiceWorker({
+    icons,
+    network: (url) => {
+      if (!online) {
+        throw new TypeError("offline");
+      }
+      return ok(`icon ${url.pathname}`, { headers: { "Content-Type": "image/png" } });
+    },
+  });
+  await sw.lifecycle("install");
+
+  const assetCache = sw.storage.caches.get("botc-assets-v1");
+  assert.deepEqual([...assetCache.entries.keys()], icons.map((file) => `${ORIGIN}/${file}`));
+
+  online = false;
+  const event = sw.dispatchFetch("/assets/icons/icon-192.png");
+  assert.equal(await (await event.responded).text(), "icon /assets/icons/icon-192.png");
+  await Promise.all(event.waiting.map((promise) => Promise.resolve(promise).catch(() => null)));
+});
+
+test("an icon the server does not answer for fails the install like any other precached file", async () => {
+  const sw = loadServiceWorker({
+    icons: ["assets/icons/icon-192.png"],
+    network: (url) => (url.pathname.startsWith("/assets/") ? foreign("<html>waking up</html>") : ok("x")),
+  });
+  await assert.rejects(sw.lifecycle("install"));
+  assert.ok(!sw.storage.caches.has(`botc-shell-${SW_MANIFEST.version}`));
+  assert.ok(!sw.storage.caches.has("botc-assets-v1"));
 });
 
 test("a failed install leaves no half-filled version cache behind", async () => {

@@ -52,7 +52,7 @@ const offlineManifest = createOfflineManifestSource(FRONTEND_DIR);
 // /v/<version>/ URLs are content-addressed (see offline-manifest.js), so they never need revalidating.
 const VERSIONED_CACHE_CONTROL = "public, max-age=31536000, immutable";
 const SECURITY_HEADERS = {
-  "Content-Security-Policy": "default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+  "Content-Security-Policy": "default-src 'self'; img-src 'self' https: data:; manifest-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
@@ -75,6 +75,7 @@ const contentTypes = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".svg": "image/svg+xml",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
   ".webp": "image/webp",
 };
 
@@ -83,7 +84,7 @@ function acceptsGzip(request) {
 }
 
 function isCompressibleContentType(contentType) {
-  return /(?:application\/json|text\/|javascript|svg\+xml)/i.test(contentType);
+  return /(?:application\/json|\+json|text\/|javascript|svg\+xml)/i.test(contentType);
 }
 
 function writeResponse(request, response, statusCode, headers, body) {

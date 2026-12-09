@@ -1,5 +1,5 @@
 // Offline Service Worker. Served at /sw.js by backend/server.js with the manifest of the current frontend
-// version prepended (self.__BOTC_OFFLINE__ = { version, files, shell, data }; see
+// version prepended (self.__BOTC_OFFLINE__ = { version, files, shell, data, assets }; see
 // backend/offline-manifest.js). A classic script on purpose: module Service Workers are not supported by
 // every mobile browser this app is used on.
 //
@@ -24,7 +24,8 @@
 //   network" (Render's page shown while a sleeping instance starts, a hotel Wi-Fi login, a proxy's
 //   error page) is treated like no answer: the cache is used when it has a copy, and such a response is
 //   never stored. With nothing cached it is passed through unchanged.
-// - Same-origin images under /assets/ are cached as they are used. Everything else goes straight to the
+// - Same-origin images under /assets/ are cached as they are used; the app icons (OFFLINE.assets) are
+//   stored at install already, for the Web App Manifest and the home-screen icon. Everything else goes straight to the
 //   network: POST /api/deduction/analyze, single-item API requests (offline they fail and the page shows
 //   its load error), and cross-origin role art, whose opaque responses would eat the storage quota.
 
@@ -110,6 +111,10 @@ async function precache() {
   // into the HTTP cache are good to use.
   const files = await Promise.all(OFFLINE.files.map((url) => fetchFromApp(url)));
   const data = await Promise.all(OFFLINE.data.map((url) => fetchFromApp(url, { cache: "no-cache" })));
+  // The app icons (unversioned URLs): stored next to the images cached at runtime, so that the browser's
+  // manifest and install checks find them offline too.
+  const assets = OFFLINE.assets || [];
+  const icons = await Promise.all(assets.map((url) => fetchFromApp(url)));
   try {
     // Re-created even when this version was installed before (a reverted edit, a rollback deploy), so
     // that it is the newest cache in caches.keys(), which removeOldShellCaches relies on.
@@ -118,6 +123,10 @@ async function precache() {
     await Promise.all(files.map((response, index) => cache.put(OFFLINE.files[index], response)));
     const dataCache = await caches.open(DATA_CACHE);
     await Promise.all(data.map((response, index) => dataCache.put(OFFLINE.data[index], response)));
+    if (icons.length) {
+      const assetCache = await caches.open(ASSET_CACHE);
+      await Promise.all(icons.map((response, index) => assetCache.put(assets[index], response)));
+    }
   } catch (error) {
     // A half-filled cache must not survive: it would be kept as "the previous version" later.
     await caches.delete(SHELL_CACHE);
