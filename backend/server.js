@@ -487,15 +487,16 @@ function handleApi(request, response) {
   sendJson(request, response, 404, { error: "API route not found" });
 }
 
-// The page shell: index.html pointing at the current version's /v/ URLs. Never cached by the browser,
-// so a refresh always learns the current version (the Service Worker falls back to its own copy only
-// when the server does not answer).
-function sendShell(request, response) {
+// The page shell: index.html pointing at the current version's /v/ URLs, with preload tags for the
+// modules and stylesheets that page route needs. Never cached by the browser, so a refresh always learns
+// the current version (the Service Worker falls back to its own copy only when the server does not
+// answer).
+function sendShell(request, response, pathname) {
   let html;
   let manifest;
   try {
     manifest = offlineManifest.getManifest();
-    html = renderShellHtml(fs.readFileSync(SHELL_PATH, "utf8"), manifest);
+    html = renderShellHtml(fs.readFileSync(SHELL_PATH, "utf8"), manifest, pathname);
   } catch (error) {
     console.error(error);
     sendJson(request, response, 500, { error: "Failed to read page shell" });
@@ -600,7 +601,7 @@ function handleStatic(request, response) {
   }
 
   if (filePath === SHELL_PATH) {
-    sendShell(request, response);
+    sendShell(request, response, "/");
     return;
   }
 
@@ -616,7 +617,7 @@ function handleStatic(request, response) {
     }
 
     // A front-end route (/notes, /roles/r001…): the single-page app's shell.
-    sendShell(request, response);
+    sendShell(request, response, pathname);
   });
 }
 
