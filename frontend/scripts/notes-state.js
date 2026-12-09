@@ -842,7 +842,31 @@ function loadNotesState() {
   };
 }
 
+// The key of an earlier copy of exactly this unreadable blob, if any: reloading a page whose notes
+// cannot be read (and that saves nothing) must not add a full copy each time and fill the quota.
+function findUnreadableNotesCopy(raw) {
+  try {
+    const storage = window.localStorage;
+    const count = Number(storage.length) || 0;
+    for (let index = 0; index < count; index += 1) {
+      const key = storage.key(index);
+      if (key?.startsWith(unreadableNotesKeyPrefix) && storage.getItem(key) === raw) {
+        return key;
+      }
+    }
+  } catch (error) {
+    console.warn("Could not look for earlier copies of unreadable game notes", error);
+  }
+  return "";
+}
+
 function setAsideUnreadableNotes(raw) {
+  const existingCopy = findUnreadableNotesCopy(raw);
+  if (existingCopy) {
+    console.warn(`Stored game notes could not be read; a copy is already kept under ${existingCopy}`);
+    return;
+  }
+
   try {
     window.localStorage.setItem(`${unreadableNotesKeyPrefix}${new Date().toISOString()}`, raw);
     console.warn(`Stored game notes could not be read; a copy was kept under ${unreadableNotesKeyPrefix}*`);

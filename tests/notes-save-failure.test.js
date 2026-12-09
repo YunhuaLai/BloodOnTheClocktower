@@ -51,6 +51,10 @@ async function loadFrontend(t, { stored = null, patchNormalizeGame = false } = {
         storage.set(key, String(value));
       },
       removeItem: (key) => storage.delete(key),
+      get length() {
+        return storage.size;
+      },
+      key: (index) => [...storage.keys()][index] ?? null,
     },
   };
 
@@ -256,6 +260,37 @@ test("unreadable stored notes are copied aside before anything is saved over the
   modules.notes.saveNotesState({ immediate: true });
   assert.equal(storedGames(modules)[0].title, "新对局");
   assert.equal(modules.storage.get(asideKeys[0]), raw);
+});
+
+test("reloading the same unreadable notes keeps one copy; different unreadable notes get their own", async (t) => {
+  const raw = '{"games":[{"title":"坏掉的';
+  const modules = await loadFrontend(t, { stored: raw });
+  const asideKeys = () => [...modules.storage.keys()].filter((key) => key.startsWith(modules.notes.unreadableNotesKeyPrefix));
+  const reload = () => {
+    modules.state.notes.loaded = false;
+    modules.notes.ensureNotesState();
+  };
+  assert.equal(asideKeys().length, 1);
+
+  // The page is reloaded several times without saving anything: the main key still holds the same blob.
+  // (A pause between loads, so a copy per load would get its own timestamped key.)
+  for (let round = 0; round < 4; round += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    reload();
+  }
+  assert.equal(modules.storage.get(NOTES_KEY), raw);
+  assert.equal(asideKeys().length, 1);
+  assert.equal(modules.storage.get(asideKeys()[0]), raw);
+
+  // Other unreadable content is copied too (keys carry a timestamp: wait so they differ), once.
+  const other = "not json at all";
+  modules.storage.set(NOTES_KEY, other);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  reload();
+  reload();
+  const contents = asideKeys().map((key) => modules.storage.get(key)).sort();
+  assert.deepEqual(contents, [raw, other].sort());
+  assert.equal(modules.notes.getNotesSaveProblem(), "");
 });
 
 test("when unreadable notes cannot be copied aside, nothing is written over them", async (t) => {
