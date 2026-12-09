@@ -342,7 +342,11 @@ function main() {
   OUTPUTS.forEach((output) => {
     const filePath = path.join(OUTPUT_DIR, output.file);
     const content = render(output);
-    const current = fs.existsSync(filePath) ? fs.readFileSync(filePath) : null;
+    let current = fs.existsSync(filePath) ? fs.readFileSync(filePath) : null;
+    if (current && output.svg) {
+      // A Windows checkout with core.autocrlf has CRLF line endings in the SVG; same drawing.
+      current = Buffer.from(current.toString("utf8").replace(/\r\n/g, "\n"));
+    }
     if (current && current.equals(content)) {
       console.log(`unchanged  ${output.file}`);
       return;
