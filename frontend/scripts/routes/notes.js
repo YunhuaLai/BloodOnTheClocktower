@@ -4,7 +4,7 @@
 // scripts/routes/<name>.js belongs to the route /<name>), so opening /notes directly still fetches
 // everything in one round.
 
-import { handleNotesAction, handleNotesFieldChange, handleNotesImportFile } from "../notes-actions.js";
+import { handleNotesAction, handleNotesFieldChange, handleNotesImportFile, handleSetupScriptImportFile } from "../notes-actions.js";
 import { createSetupDraftFromGames, ensureNotesState } from "../notes-state.js";
 import { deleteSavedGames, openGameById, toggleGameFavorite } from "../notes/notes-game-actions.js";
 import { releaseNotesSheet } from "../notes/notes-sheet.js";
@@ -15,6 +15,7 @@ export {
   handleNotesAction,
   handleNotesFieldChange,
   handleNotesImportFile,
+  handleSetupScriptImportFile,
   releaseNotesSheet,
   toggleGameFavorite,
 };

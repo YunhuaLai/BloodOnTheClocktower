@@ -322,6 +322,11 @@ document.addEventListener("change", (event) => {
     return;
   }
 
+  if (event.target.matches("[data-notes-script-import]")) {
+    void notesRoute?.handleSetupScriptImportFile(event.target);
+    return;
+  }
+
   if (event.target.id === "scriptStatusFilter") {
     state.scriptStatusFilter = event.target.value;
     resetScriptRenderLimit();

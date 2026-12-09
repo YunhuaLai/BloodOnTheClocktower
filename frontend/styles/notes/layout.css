@@ -127,6 +127,112 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* 导入剧本 JSON（自选角色里的折叠块） */
+.notes-script-import {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.notes-script-import > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.notes-script-import > summary::-webkit-details-marker {
+  display: none;
+}
+
+.notes-script-import > summary::after {
+  content: "▾";
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.notes-script-import[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.notes-script-import > summary strong {
+  font-size: 14px;
+}
+
+.notes-script-import > summary strong {
+  flex: none;
+}
+
+.notes-script-import > summary span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-script-import > summary span,
+.notes-script-import-hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.notes-script-import-body {
+  display: grid;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.notes-script-import-body textarea {
+  min-height: 88px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+
+.notes-script-import-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.notes-script-import-actions .note-icon-button {
+  width: 100%;
+  min-height: 44px;
+}
+
+.notes-script-import-hint {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.notes-script-import-result {
+  display: grid;
+  gap: 8px;
+}
+
+.notes-script-import-list {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  font-size: 13px;
+  background: #fbf6e8;
+  border: 1px solid rgba(138, 101, 18, 0.3);
+  border-radius: 8px;
+}
+
+.notes-script-import-list ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
 .notes-role-picker-actions .note-icon-button {
   min-height: 38px;
 }
