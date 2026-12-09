@@ -380,6 +380,9 @@ const SANCTIONED_LITERALS = [
   // The storyteller's privacy cover: always dark (--privacy-bg), white text.
   ["notes/storyteller.css", ".story-privacy-bar.is-active, .story-privacy-shield", "color: #fff"],
   ["notes/storyteller.css", ".story-privacy-bar.is-active span, .story-privacy-shield p", "color: rgba(255, 255, 255, 0.72)"],
+  // Its main button: white with dark text (the outline button inherits the cover's white).
+  ["notes/storyteller.css", ".story-privacy-bar.is-active .primary-link:not(:hover)", "color: #151515"],
+  ["notes/storyteller.css", ".story-privacy-bar.is-active .primary-link:not(:hover)", "background: #fff"],
   // A dead vote that was cast: white on --indigo, which stays dark in both palettes.
   ["notes/timeline-tabs.css", ".notes-voter-chip.is-dead.is-checked span", "color: #fff"],
   // The once-per-game phase picker's chevron: a mid grey that reads on both.

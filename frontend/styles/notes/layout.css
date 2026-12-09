@@ -493,6 +493,7 @@
 .notes-saved-swipe-actions--star {
   left: 0;
   justify-content: flex-start;
+  color: var(--on-gold);
   background: var(--gold);
 }
 

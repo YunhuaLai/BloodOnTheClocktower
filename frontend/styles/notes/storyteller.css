@@ -51,6 +51,20 @@
   color: rgba(255, 255, 255, 0.72);
 }
 
+/* Buttons on the cover: it is dark in both palettes, so they cannot take --ink (dark in the light palette,
+   which left 返回房间 as dark text on the dark cover). The outline button takes the cover's own white; the
+   main one is white with dark text, like the featured card's action. Hover keeps the usual red. */
+.story-privacy-bar.is-active .secondary-link:not(:hover) {
+  color: inherit;
+  border-color: currentColor;
+}
+
+.story-privacy-bar.is-active .primary-link:not(:hover) {
+  color: #151515;
+  background: #fff;
+  border-color: transparent;
+}
+
 .story-privacy-shield {
   min-height: 240px;
   align-content: center;
@@ -338,6 +352,7 @@
 }
 
 .player-roundtable-seat--judgement-suspect .story-seat-number {
+  color: var(--on-gold);
   background: var(--gold);
 }
 
@@ -364,8 +379,9 @@
   color: var(--blue);
 }
 
+/* Small text: the darker gold, --gold itself is too faint on a light seat. */
 .player-roundtable-seat--judgement-suspect .story-seat-alignment {
-  color: var(--gold);
+  color: var(--gold-ink);
 }
 
 .story-seat-number {
@@ -751,7 +767,7 @@
 }
 
 .story-truth--misinfo .story-truth-label {
-  color: var(--gold);
+  color: var(--gold-ink);
 }
 
 .story-truth--mismatch {
