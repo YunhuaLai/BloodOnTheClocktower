@@ -6,8 +6,11 @@
 // 是剧本信息（name、author …）。
 
 export const SCRIPT_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
+const META_NAME_MAX_LENGTH = 60;
 
 const baseRoleTypes = new Set(["townsfolk", "outsider", "minion", "demon"]);
+// 和 notes-claims.js 的 isTravellerRole 一致：traveller2 这类对局里选不到的类型不算旅行者。
+const travellerRoleTypes = new Set(["traveller", "traveler"]);
 
 // 比较前统一大小写，并去掉下划线、连字符和空白："Fortune_Teller"、"fortune-teller"、"fortuneteller" 视为同一个。
 export function normalizeScriptRoleKey(value) {
@@ -20,12 +23,17 @@ function cleanText(value) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-// 解析剧本文本。成功：{ ok: true, meta, entries }，entries 是去重后的 { id, name }（name 只有对象写法才可能有）。
+// 解析剧本文本。成功：{ ok: true, meta, entries, skipped }，entries 是去重后的 { id, name }（name 只有对象写法
+// 才可能有），skipped 是既不是 id 字符串、也不是带 id 的对象的条目数。
 // 失败：{ ok: false, error }，error 是给用户看的简体中文。
 export function parseScriptJson(text) {
-  const source = String(text ?? "").replace(/^﻿/, "").trim();
+  // trim() 也会去掉开头的 BOM（U+FEFF）。
+  const source = String(text ?? "").trim();
   if (!source) {
     return { ok: false, error: "没有内容：请粘贴剧本 JSON，或选择 .json 文件。" };
+  }
+  if (source.length > SCRIPT_IMPORT_MAX_BYTES) {
+    return { ok: false, error: "内容超过 2 MB，不像是剧本 JSON，没有导入。" };
   }
 
   let data;
@@ -43,6 +51,7 @@ export function parseScriptJson(text) {
   }
 
   let meta = null;
+  let skipped = 0;
   const entries = [];
   const seen = new Set();
   for (const item of data) {
@@ -55,25 +64,26 @@ export function parseScriptJson(text) {
       name = cleanText(item.name);
       if (id === "_meta") {
         meta ||= {
-          name: cleanText(item.name),
-          author: cleanText(item.author),
+          name: cleanText(item.name).slice(0, META_NAME_MAX_LENGTH),
+          author: cleanText(item.author).slice(0, META_NAME_MAX_LENGTH),
         };
         continue;
       }
     }
 
-    if (!id || id === "_meta") {
+    const key = normalizeScriptRoleKey(id);
+    if (!key || id === "_meta") {
+      skipped += 1;
       continue;
     }
-    const key = normalizeScriptRoleKey(id);
-    if (!key || seen.has(key)) {
+    if (seen.has(key)) {
       continue;
     }
     seen.add(key);
     entries.push({ id, name });
   }
 
-  return { ok: true, meta, entries };
+  return { ok: true, meta, entries, skipped };
 }
 
 function roleNumber(role) {
@@ -118,7 +128,7 @@ export function getScriptRoleCategory(role) {
   if (type === "fabled") {
     return "fabled";
   }
-  if (type.startsWith("travel")) {
+  if (travellerRoleTypes.has(type)) {
     return "traveller";
   }
   return "other";
@@ -168,7 +178,12 @@ export function importScriptJson(text, roles) {
     return parsed;
   }
   if (!parsed.entries.length) {
-    return { ok: false, error: "这份剧本里没有任何角色。" };
+    return {
+      ok: false,
+      error: parsed.skipped
+        ? `这份剧本里没有可识别的角色 id（${parsed.skipped} 项格式不对）。`
+        : "这份剧本里没有任何角色。",
+    };
   }
 
   const matched = matchScriptRoles(parsed.entries, roles);
@@ -182,6 +197,7 @@ export function importScriptJson(text, roles) {
       ok: false,
       error: `一个角色都没对上：剧本里的 ${parsed.entries.length} 个角色本站都暂未收录，已选角色没有改动。`,
       unknown: matched.unknown,
+      skipped: parsed.skipped,
     };
   }
   if (!matched.baseRoles.length) {
@@ -189,6 +205,7 @@ export function importScriptJson(text, roles) {
       ok: false,
       error: "剧本里没有本站收录的镇民、外来者、爪牙或恶魔，无法导入，已选角色没有改动。",
       unknown: matched.unknown,
+      skipped: parsed.skipped,
     };
   }
 
@@ -201,6 +218,7 @@ export function importScriptJson(text, roles) {
     travellerRoles: matched.travellerRoles.map(({ id, name }) => ({ id, name })),
     otherRoles: matched.otherRoles.map(({ id, name }) => ({ id, name })),
     unknown: matched.unknown,
+    skipped: parsed.skipped,
   };
 }
 

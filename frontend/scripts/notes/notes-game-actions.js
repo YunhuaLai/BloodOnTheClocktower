@@ -337,7 +337,7 @@ export function importSetupScriptJson(text) {
     state.notes.ui.setupDraft = {
       ...draft,
       scriptImportText: String(text ?? ""),
-      scriptImportResult: { ok: false, error: result.error, unknown },
+      scriptImportResult: { ok: false, error: result.error, unknown, skipped: result.skipped || 0 },
     };
     return false;
   }
@@ -361,6 +361,7 @@ export function importSetupScriptJson(text) {
       travellers: result.travellerRoles.map((role) => role.name || role.id),
       others: result.otherRoles.map((role) => role.name || role.id),
       unknown,
+      skipped: result.skipped || 0,
     },
     setupError: "",
   };
@@ -372,13 +373,17 @@ export async function importSetupScriptFile(file) {
     return false;
   }
 
-  const draft = state.notes.ui.setupDraft || createDefaultSetupDraft();
-  if (file.size > SCRIPT_IMPORT_MAX_BYTES) {
+  // 读文件是异步的，期间草稿可能变了：每次都从 state 取最新的。
+  const currentDraft = () => state.notes.ui.setupDraft || createDefaultSetupDraft();
+  const fail = (error) => {
     state.notes.ui.setupDraft = {
-      ...draft,
-      scriptImportResult: { ok: false, error: "文件超过 2 MB，不像是剧本 JSON，没有导入。", unknown: [] },
+      ...currentDraft(),
+      scriptImportResult: { ok: false, error, unknown: [], skipped: 0 },
     };
     return false;
+  };
+  if (file.size > SCRIPT_IMPORT_MAX_BYTES) {
+    return fail("文件超过 2 MB，不像是剧本 JSON，没有导入。");
   }
 
   let text;
@@ -386,17 +391,14 @@ export async function importSetupScriptFile(file) {
     text = await file.text();
   } catch (error) {
     console.warn("Failed to read script JSON", error);
-    state.notes.ui.setupDraft = {
-      ...draft,
-      scriptImportResult: { ok: false, error: "文件读取失败，请重新选择。", unknown: [] },
-    };
-    return false;
+    return fail("文件读取失败，请重新选择。");
   }
 
+  const pastedText = currentDraft().scriptImportText || "";
   const imported = importSetupScriptJson(text);
   if (!imported) {
     // 文件内容不放进粘贴框，免得一大段乱码占满屏幕。
-    state.notes.ui.setupDraft = { ...state.notes.ui.setupDraft, scriptImportText: draft.scriptImportText || "" };
+    state.notes.ui.setupDraft = { ...currentDraft(), scriptImportText: pastedText };
   }
   return imported;
 }

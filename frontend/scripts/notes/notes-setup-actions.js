@@ -22,6 +22,10 @@ export function handleSetupAction(action, button, notes) {
   if (action !== "create-game" && notes.ui.setupDraft?.setupError) {
     notes.ui.setupDraft = { ...notes.ui.setupDraft, setupError: "" };
   }
+  // 导入结果只说明刚才那次导入：之后改了角色或模式，它就过时了。
+  if (action !== "pick-script-json" && notes.ui.setupDraft?.scriptImportResult) {
+    notes.ui.setupDraft = { ...notes.ui.setupDraft, scriptImportResult: null };
+  }
 
   if (action === "export-all-games") {
     exportAllGames();

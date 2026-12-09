@@ -565,6 +565,12 @@ function renderScriptImportList(label, items) {
   `;
 }
 
+function renderScriptImportSkipped(count) {
+  return count > 0
+    ? `<p class="notes-script-import-hint">另有 ${escapeHtml(String(count))} 项不是角色 id（格式不对），已忽略。</p>`
+    : "";
+}
+
 function renderScriptImportResult(result) {
   if (!result) {
     return "";
@@ -575,6 +581,7 @@ function renderScriptImportResult(result) {
       <div id="setupScriptImportResult" class="notes-script-import-result">
         <p class="notes-setup-script-status notes-setup-script-status--error" role="alert">${escapeHtml(result.error || "导入失败。")}</p>
         ${renderScriptImportList("以下角色本站暂未收录：", result.unknown)}
+        ${renderScriptImportSkipped(result.skipped)}
       </div>
     `;
   }
@@ -590,12 +597,14 @@ function renderScriptImportResult(result) {
       ${renderScriptImportList("以下角色本站暂未收录，没有导入：", result.unknown)}
       ${renderScriptImportList("旅行者不在这里选，开局后在对局里添加：", result.travellers)}
       ${renderScriptImportList("以下角色不能放进自选角色，已跳过：", result.others)}
+      ${renderScriptImportSkipped(result.skipped)}
     </div>
   `;
 }
 
 function renderScriptImportPanel(draft) {
-  // Keep the panel open across re-renders, and open it whenever there is a result to show.
+  // Keep the panel open across re-renders, and open it to show a result (the result is dropped on the next
+  // setup action, so after that the panel stays however the player left it).
   const open = Boolean(draft.scriptImportResult) || Boolean(document.querySelector("#setupScriptImport")?.open);
   return `
     <details id="setupScriptImport" class="notes-script-import"${open ? " open" : ""}>

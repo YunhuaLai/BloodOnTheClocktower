@@ -160,11 +160,8 @@
 }
 
 .notes-script-import > summary strong {
-  font-size: 14px;
-}
-
-.notes-script-import > summary strong {
   flex: none;
+  font-size: 14px;
 }
 
 .notes-script-import > summary span {

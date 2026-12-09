@@ -17,6 +17,7 @@ const roles = [
   { id: "r104", name: "圣洁之魂", type: "fabled", englishName: "spirit-of-ivory" },
   { id: "r128", name: "窃贼", type: "traveller", englishName: "thief" },
   { id: "r900", name: "提示标记", type: "token", englishName: "some-token" },
+  { id: "r458", name: "游侠", type: "traveller2", englishName: "ranger" },
 ];
 
 async function loadFrontend(t) {
@@ -35,9 +36,10 @@ async function loadFrontend(t) {
     },
   };
   const appStub = { innerHTML: "" };
+  const elements = new Map([["#app", appStub]]);
   global.document = {
     title: "",
-    querySelector: (selector) => (selector === "#app" ? appStub : null),
+    querySelector: (selector) => elements.get(selector) || null,
     querySelectorAll: () => [],
     getElementById: () => null,
   };
@@ -46,11 +48,13 @@ async function loadFrontend(t) {
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
   const modules = {
     app: appStub,
+    elements,
     state: (await load("state.js")).state,
     notes: await load("notes-state.js"),
     actions: await load("notes/notes-game-actions.js"),
     shell: await load("notes/notes-shell.js"),
     importer: await load("notes/notes-script-import.js"),
+    setupActions: await load("notes/notes-setup-actions.js"),
   };
   t.after(() => {
     modules.notes.flushNotesState();
@@ -230,4 +234,97 @@ test("a chosen file is read and imported; an oversized file is refused", async (
   assert.equal(await actions.importSetupScriptFile(file("garbage")), false);
   assert.equal(state.notes.ui.setupDraft.scriptImportText, "");
   assert.deepEqual(state.notes.ui.setupDraft.customRoleIds, ["r001", "r021"]);
+});
+
+test("entries that are not ids are counted, traveller2 is not offered as a traveller, sizes are capped", async (t) => {
+  const { importer } = await loadFrontend(t);
+  const parsed = importer.parseScriptJson('[123, null, {"name":"自制"}, "", "_meta", {"id":"_meta","name":"x"}, "imp"]');
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.skipped, 5);
+  assert.deepEqual(parsed.entries, [{ id: "imp", name: "" }]);
+  assert.equal(importer.importScriptJson('[123, null, "imp"]', roles).skipped, 2);
+  assert.match(importer.importScriptJson('[123, {"name":"x"}]', roles).error, /没有可识别的角色 id（2 项格式不对）/);
+
+  const ranger = importer.importScriptJson('["imp","ranger"]', roles);
+  assert.deepEqual(ranger.travellerRoles, []);
+  assert.deepEqual(ranger.otherRoles, [{ id: "r458", name: "游侠" }]);
+
+  const longName = "名".repeat(200);
+  const named = importer.importScriptJson(JSON.stringify([{ id: "_meta", name: longName }, "imp"]), roles);
+  assert.equal(named.scriptName.length, 60);
+
+  const huge = `["imp",${'"x",'.repeat(600000)}"washerwoman"]`;
+  assert.ok(huge.length > importer.SCRIPT_IMPORT_MAX_BYTES);
+  assert.match(importer.importScriptJson(huge, roles).error, /超过 2 MB/);
+});
+
+test("the import panel shows only in 自选角色, escapes what the script says, and lists skipped entries", async (t) => {
+  const modules = await loadFrontend(t);
+  const { state, notes, actions, shell, app } = modules;
+  state.notes.ui.creatingGame = true;
+  state.notes.ui.screen = "setup";
+  state.notes.ui.setupDraft = notes.createDefaultSetupDraft();
+  shell.renderNotesPage();
+  assert.doesNotMatch(app.innerHTML, /导入剧本 JSON/);
+
+  openCustomSetup(modules);
+  shell.renderNotesPage();
+  assert.match(app.innerHTML, /导入剧本 JSON/);
+  assert.doesNotMatch(app.innerHTML, /id="setupScriptImport" class="notes-script-import" open/);
+
+  actions.importSetupScriptJson(JSON.stringify([
+    { id: "_meta", name: "<img src=x onerror=1>", author: "<b>A</b>" },
+    "imp", { id: "<script>x</script>", name: "<i>自制</i>" }, 7,
+  ]));
+  shell.renderNotesPage();
+  assert.doesNotMatch(app.innerHTML, /<img src=x|<b>A<\/b>|<script>x|<i>自制/);
+  assert.match(app.innerHTML, /&lt;img src=x onerror=1&gt;/);
+  assert.match(app.innerHTML, /&lt;i&gt;自制&lt;\/i&gt;（&lt;script&gt;x&lt;\/script&gt;）/);
+  assert.match(app.innerHTML, /另有 1 项不是角色 id/);
+  assert.match(app.innerHTML, /id="setupScriptImport" class="notes-script-import" open/);
+});
+
+test("the import button reads the textarea, and the result goes away on the next setup action", async (t) => {
+  const modules = await loadFrontend(t);
+  const { state, setupActions, elements, app } = modules;
+  openCustomSetup(modules);
+  elements.set("#scriptImportText", { value: '[{"id":"_meta","name":"按钮导入"},"washerwoman","imp"]' });
+
+  assert.equal(setupActions.handleSetupAction("import-script-json", {}, state.notes), true);
+  assert.equal(state.notes.ui.setupDraft.scriptName, "按钮导入");
+  assert.deepEqual(state.notes.ui.setupDraft.customRoleIds, ["r001", "r021"]);
+  assert.match(app.innerHTML, /已导入「按钮导入」/);
+
+  // Choosing a file keeps the message until the file arrives.
+  setupActions.handleSetupAction("pick-script-json", {}, state.notes);
+  assert.equal(state.notes.ui.setupDraft.scriptImportResult?.ok, true);
+
+  setupActions.handleSetupAction("toggle-setup-custom-role", { dataset: { roleId: "r006" } }, state.notes);
+  assert.equal(state.notes.ui.setupDraft.scriptImportResult, null);
+  assert.deepEqual(state.notes.ui.setupDraft.customRoleIds, ["r001", "r021", "r006"]);
+  assert.doesNotMatch(app.innerHTML, /已导入「按钮导入」/);
+
+  elements.set("#scriptImportText", { value: "oops" });
+  setupActions.handleSetupAction("import-script-json", {}, state.notes);
+  assert.equal(state.notes.ui.setupDraft.scriptImportResult.ok, false);
+  setupActions.handleSetupAction("clear-custom-roles", {}, state.notes);
+  assert.equal(state.notes.ui.setupDraft.scriptImportResult, null);
+  assert.deepEqual(state.notes.ui.setupDraft.customRoleIds, []);
+});
+
+test("a file that fails to read does not undo edits made while it was loading", async (t) => {
+  const modules = await loadFrontend(t);
+  const { state, actions } = modules;
+  openCustomSetup(modules);
+  state.notes.ui.setupDraft.customRoleIds = ["r001"];
+  const file = {
+    size: 10,
+    text: async () => {
+      state.notes.ui.setupDraft = { ...state.notes.ui.setupDraft, customRoleIds: ["r001", "r021"] };
+      throw new Error("read failed");
+    },
+  };
+  assert.equal(await actions.importSetupScriptFile(file), false);
+  assert.deepEqual(state.notes.ui.setupDraft.customRoleIds, ["r001", "r021"]);
+  assert.match(state.notes.ui.setupDraft.scriptImportResult.error, /读取失败/);
 });
