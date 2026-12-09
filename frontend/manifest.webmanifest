@@ -1,0 +1,73 @@
+{
+  "id": "/",
+  "name": "血染钟楼对局房间",
+  "short_name": "血染钟楼",
+  "description": "血染钟楼中文百科与对局笔记：角色、板子、术语、相克规则，记录对局并推理世界线。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#f4f5f1",
+  "background_color": "#f4f5f1",
+  "categories": ["games", "entertainment", "reference"],
+  "icons": [
+    {
+      "src": "/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/assets/screenshots/screenshot-wide.webp",
+      "sizes": "1280x800",
+      "type": "image/webp",
+      "form_factor": "wide",
+      "label": "首页：创建对局、查角色、板子和术语"
+    },
+    {
+      "src": "/assets/screenshots/screenshot-narrow.webp",
+      "sizes": "824x1740",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "手机上的首页"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "创建对局",
+      "short_name": "创建对局",
+      "description": "新建一局对局笔记",
+      "url": "/notes?create=1",
+      "icons": [{ "src": "/assets/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "角色",
+      "short_name": "角色",
+      "description": "浏览全部角色",
+      "url": "/roles",
+      "icons": [{ "src": "/assets/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }]
+    }
+  ]
+}

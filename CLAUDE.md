@@ -84,6 +84,7 @@ npm run validate:data
 - 本地开发：`npm start` 下 SW 照常注册。改了前端文件直接普通刷新即可——导航总是先问服务器，服务器给出新版本号的页面壳，新文件走网络，不需要注销 SW 或清缓存
 - 本地验证离线：先联网打开一次页面（等 SW 装好：DevTools → Application → Service workers 显示 activated），然后停掉 `npm start`（或 DevTools Network 勾 Offline）再刷新。要模拟 Render 休眠（请求挂起不返回），可以在同一端口起一个只接收不应答的 `http.createServer(() => {})`，页面应在约 3 秒后从缓存打开
 - 需要彻底重置时：DevTools → Application → Storage → Clear site data
+- 安装到主屏幕（PWA）：`frontend/manifest.webmanifest` 和其他页面文件一样走 `/v/<版本>/` 并预缓存（靠 `"id": "/"` 保证换地址后仍是同一个已安装应用）；图标在 `frontend/assets/icons/`，地址不带版本、SW 安装时存进资源缓存。图标由 `scripts/generate-app-icons.js` 从手写图形生成（`npm run icons:generate`），改图形后重新生成并提交，`tests/pwa-manifest.test.js` 会比对像素
 
 ## 注意事项
 

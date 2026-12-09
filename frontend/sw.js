@@ -1,5 +1,5 @@
 // Offline Service Worker. Served at /sw.js by backend/server.js with the manifest of the current frontend
-// version prepended (self.__BOTC_OFFLINE__ = { version, files, shell, data }; see
+// version prepended (self.__BOTC_OFFLINE__ = { version, files, shell, data, assets }; see
 // backend/offline-manifest.js). A classic script on purpose: module Service Workers are not supported by
 // every mobile browser this app is used on.
 //
@@ -24,7 +24,8 @@
 //   network" (Render's page shown while a sleeping instance starts, a hotel Wi-Fi login, a proxy's
 //   error page) is treated like no answer: the cache is used when it has a copy, and such a response is
 //   never stored. With nothing cached it is passed through unchanged.
-// - Same-origin images under /assets/ are cached as they are used. Everything else goes straight to the
+// - Same-origin images under /assets/ are cached as they are used; the app icons (OFFLINE.assets) are
+//   stored at install already, for the Web App Manifest and the home-screen icon. Everything else goes straight to the
 //   network: POST /api/deduction/analyze, single-item API requests (offline they fail and the page shows
 //   its load error), and cross-origin role art, whose opaque responses would eat the storage quota.
 
@@ -110,30 +111,80 @@ async function precache() {
   // into the HTTP cache are good to use.
   const files = await Promise.all(OFFLINE.files.map((url) => fetchFromApp(url)));
   const data = await Promise.all(OFFLINE.data.map((url) => fetchFromApp(url, { cache: "no-cache" })));
+  // The app icons (unversioned URLs): stored next to the images cached at runtime, so that the browser's
+  // manifest and install checks find them offline too. Past the HTTP cache (max-age=86400): an icon that
+  // changed is the reason this worker was installed (its hash is in OFFLINE.assets).
+  const assets = OFFLINE.assets || [];
+  const icons = await Promise.all(assets.map((asset) => fetchFromApp(asset.url, { cache: "no-cache" })));
+
+  // This version may have been installed before (a reverted edit, a rollback deploy, or a deploy that only
+  // changed an icon). Its cache then stays where it is: an active worker of this version may be serving
+  // from it, and since /v/ files are content-addressed the copies in it are already right. Writing the
+  // same responses over them cannot leave it worse off, whereas deleting it first would leave this
+  // version with nothing offline if a write failed (storage full).
+  const existed = await caches.has(SHELL_CACHE);
   try {
-    // Re-created even when this version was installed before (a reverted edit, a rollback deploy), so
-    // that it is the newest cache in caches.keys(), which removeOldShellCaches relies on.
-    await caches.delete(SHELL_CACHE);
     const cache = await caches.open(SHELL_CACHE);
     await Promise.all(files.map((response, index) => cache.put(OFFLINE.files[index], response)));
     const dataCache = await caches.open(DATA_CACHE);
     await Promise.all(data.map((response, index) => dataCache.put(OFFLINE.data[index], response)));
+    if (icons.length) {
+      const assetCache = await caches.open(ASSET_CACHE);
+      await Promise.all(icons.map((response, index) => assetCache.put(assets[index].url, response)));
+    }
+    await recordInstalled(OFFLINE.version);
   } catch (error) {
-    // A half-filled cache must not survive: it would be kept as "the previous version" later.
-    await caches.delete(SHELL_CACHE);
+    // A half-filled new cache must not survive: it would be kept as "the previous version" later.
+    if (!existed) {
+      await caches.delete(SHELL_CACHE);
+    }
     throw error;
   }
 }
 
-// Keeps this version's cache and the newest other one (the version this worker replaced, which pages
-// opened before the switch still load files from). caches.keys() lists caches in creation order, and
-// every install re-creates its cache, so the newest other cache is the last version installed before.
-async function removeOldShellCaches() {
-  const others = (await caches.keys()).filter(
-    (name) => name.startsWith(SHELL_CACHE_PREFIX) && name !== SHELL_CACHE,
+// The order in which versions were installed, newest last, kept as a small JSON entry because a cache
+// that is reused (see precache) keeps its old place in caches.keys().
+const META_CACHE = "botc-meta-v1";
+const INSTALL_ORDER_KEY = "/__botc/install-order.json";
+
+async function readInstallOrder() {
+  try {
+    const response = await (await caches.open(META_CACHE)).match(INSTALL_ORDER_KEY);
+    const order = response ? await response.json() : [];
+    return Array.isArray(order) ? order.filter((version) => typeof version === "string") : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+async function recordInstalled(version, keep = null) {
+  const order = (await readInstallOrder()).filter((entry) => entry !== version && (!keep || keep.has(entry)));
+  order.push(version);
+  const cache = await caches.open(META_CACHE);
+  await cache.put(
+    INSTALL_ORDER_KEY,
+    new Response(JSON.stringify(order), { headers: { "Content-Type": "application/json" } }),
   );
-  const previous = others[others.length - 1];
+}
+
+// Keeps this version's cache and the newest other one (the version this worker replaced, which pages
+// opened before the switch still load files from). Newest by the recorded install order; caches from
+// before that record existed count as older than any recorded one, in creation order (caches.keys()).
+async function removeOldShellCaches() {
+  const names = await caches.keys();
+  const order = await readInstallOrder();
+  const others = names.filter((name) => name.startsWith(SHELL_CACHE_PREFIX) && name !== SHELL_CACHE);
+  const rank = (name) => [order.indexOf(name.slice(SHELL_CACHE_PREFIX.length)), names.indexOf(name)];
+  const byAge = others.slice().sort((a, b) => {
+    const [orderA, keysA] = rank(a);
+    const [orderB, keysB] = rank(b);
+    return orderA - orderB || keysA - keysB;
+  });
+  const previous = byAge[byAge.length - 1];
   await Promise.all(others.filter((name) => name !== previous).map((name) => caches.delete(name)));
+  // Forget the versions whose caches are gone. Only bookkeeping: a failure here must not fail activation.
+  const kept = new Set([previous, SHELL_CACHE].filter(Boolean).map((name) => name.slice(SHELL_CACHE_PREFIX.length)));
+  await recordInstalled(OFFLINE.version, kept).catch(() => {});
 }
 
 self.addEventListener("install", (event) => {

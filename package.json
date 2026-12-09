@@ -13,6 +13,8 @@
     "official:import": "node scripts/manage-official-json.js import",
     "official:export": "node scripts/manage-official-json.js export",
     "images:cache": "node scripts/cache-library-images.js",
+    "icons:check": "node scripts/generate-app-icons.js",
+    "icons:generate": "node scripts/generate-app-icons.js --write",
     "ability-terms:check": "node scripts/sync-ability-terms.js",
     "ability-terms:sync": "node scripts/sync-ability-terms.js --write",
     "ability-semantics:check": "node scripts/sync-ability-semantics.js",
