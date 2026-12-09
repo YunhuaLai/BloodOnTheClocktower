@@ -1,0 +1,209 @@
+/* Colour tokens for the whole site, light and dark. Imported first by styles.css; every other stylesheet
+   uses these variables instead of colour literals, so a palette change happens here only.
+
+   Which palette applies (see scripts/theme-boot.js and scripts/theme.js):
+   - <html> without data-theme, or data-theme="system": follows prefers-color-scheme;
+   - data-theme="light" / "dark": the reader's own choice, whatever the system says.
+   The dark values are written twice (the media query and the forced selector) because CSS cannot share
+   one block between them; tests/theme.test.js checks the two copies stay identical.
+
+   Naming: --*-rgb are "r, g, b" triplets for rgba(var(--x-rgb), alpha) tints. --on-fill is the text on a
+   solid --ink / accent fill (white in light; near-black in dark, where the fills are light). */
+
+:root {
+  color-scheme: light;
+
+  --ink: #151515;
+  --muted: #5a5d5b;
+  --paper: #f4f5f1;
+  --surface: #ffffff;
+  --surface-2: #f7f8f4;
+  --surface-3: #eef1ed;
+  --surface-warm: #f4f1ec;
+  --line: #d8dad2;
+  --red: #b21f2d;
+  --blue: #2368a2;
+  --teal: #087568;
+  --gold: #c49322;
+  --green: #287a3e;
+  --outsider: #6d6f76;
+  --on-fill: #ffffff;
+  /* Text on a --gold fill: dark in both palettes (white on gold is too faint). */
+  --on-gold: #151515;
+
+  --cream: #fffaf0;
+  --cream-2: #f8f7ef;
+  --red-bg: #fbeff0;
+  --red-bg-strong: #fbeaea;
+  --red-bg-faint: #fbf8f8;
+  --blue-bg: #eaf1f8;
+  --gold-bg: #fbf1d6;
+  --gold-bg-soft: #f8f1df;
+  --night-bg: #e7e9f2;
+  --indigo: #4b4f6e;
+  --indigo-line: #2f3350;
+  --gold-ink: #85620f;
+  --gold-ink-mid: #7a5a00;
+  --gold-ink-soft: #7a611c;
+  --gold-ink-strong: #6b4c05;
+  --warn: #c86a00;
+  --warn-bg: #fff1dc;
+  --warn-ink: #7a3d00;
+  --warn-ink-strong: #5c2e00;
+  --dead-ink: #6b6f68;
+  --dead-stripe-a: #e2e4df;
+  --dead-stripe-b: #d7dad3;
+  --dead-line: #9a9e96;
+
+  --ink-rgb: 21, 21, 21;
+  --paper-rgb: 244, 245, 241;
+  --surface-rgb: 255, 255, 255;
+  --on-fill-rgb: 255, 255, 255;
+  --red-rgb: 178, 31, 45;
+  --blue-rgb: 35, 104, 162;
+  --teal-rgb: 8, 117, 104;
+  --amber-rgb: 221, 176, 51;
+  --gold-deep-rgb: 154, 122, 34;
+  --outsider-rgb: 109, 111, 118;
+  --shadow-rgb: 21, 21, 21;
+
+  --shadow: 0 18px 48px rgba(21, 21, 21, 0.14);
+  --backdrop: rgba(27, 31, 35, 0.54);
+  /* The storyteller's privacy cover: opaque enough to hide the grimoire, in both palettes. */
+  --privacy-bg: rgba(31, 34, 39, 0.96);
+  --privacy-line: rgba(31, 34, 39, 0.96);
+  /* The always-dark featured card on the home page. */
+  --hero-line: #151515;
+}
+
+/* theme-dark:start (follow the system) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --ink: #ecebe6;
+    --muted: #a8aca6;
+    --paper: #121315;
+    --surface: #1c1e21;
+    --surface-2: #212327;
+    --surface-3: #2a2d31;
+    --surface-warm: #24221e;
+    --line: #43474d;
+    --red: #f0727b;
+    --blue: #6eaee8;
+    --teal: #3cc0ad;
+    --gold: #e3b649;
+    --green: #63c07e;
+    --outsider: #a5a8b0;
+    --on-fill: #111214;
+    --on-gold: #111214;
+
+    --cream: #23211b;
+    --cream-2: #211f1a;
+    --red-bg: #3a1f23;
+    --red-bg-strong: #44222a;
+    --red-bg-faint: #261d1f;
+    --blue-bg: #1d2a38;
+    --gold-bg: #3a3016;
+    --gold-bg-soft: #312a18;
+    --night-bg: #262a3d;
+    --indigo: #5b6092;
+    --indigo-line: #8d93cc;
+    --gold-ink: #e6c063;
+    --gold-ink-mid: #e8c25f;
+    --gold-ink-soft: #e8c25f;
+    --gold-ink-strong: #f0cc6f;
+    --warn: #f0973a;
+    --warn-bg: #3a2710;
+    --warn-ink: #ffb871;
+    --warn-ink-strong: #ffc58c;
+    --dead-ink: #9ea29b;
+    --dead-stripe-a: #26282b;
+    --dead-stripe-b: #2e3134;
+    --dead-line: #5f635c;
+
+    --ink-rgb: 236, 235, 230;
+    --paper-rgb: 18, 19, 21;
+    --surface-rgb: 28, 30, 33;
+    --on-fill-rgb: 17, 18, 20;
+    --red-rgb: 240, 114, 123;
+    --blue-rgb: 110, 174, 232;
+    --teal-rgb: 60, 192, 173;
+    --amber-rgb: 227, 182, 73;
+    --gold-deep-rgb: 227, 182, 73;
+    --outsider-rgb: 165, 168, 176;
+    --shadow-rgb: 0, 0, 0;
+
+    --shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+    --backdrop: rgba(0, 0, 0, 0.62);
+    --privacy-bg: rgba(6, 7, 8, 0.97);
+    --privacy-line: #43474d;
+    --hero-line: #43474d;
+  }
+}
+/* theme-dark:end */
+
+/* theme-dark:start (chosen by hand) */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --ink: #ecebe6;
+  --muted: #a8aca6;
+  --paper: #121315;
+  --surface: #1c1e21;
+  --surface-2: #212327;
+  --surface-3: #2a2d31;
+  --surface-warm: #24221e;
+  --line: #43474d;
+  --red: #f0727b;
+  --blue: #6eaee8;
+  --teal: #3cc0ad;
+  --gold: #e3b649;
+  --green: #63c07e;
+  --outsider: #a5a8b0;
+  --on-fill: #111214;
+  --on-gold: #111214;
+
+  --cream: #23211b;
+  --cream-2: #211f1a;
+  --red-bg: #3a1f23;
+  --red-bg-strong: #44222a;
+  --red-bg-faint: #261d1f;
+  --blue-bg: #1d2a38;
+  --gold-bg: #3a3016;
+  --gold-bg-soft: #312a18;
+  --night-bg: #262a3d;
+  --indigo: #5b6092;
+  --indigo-line: #8d93cc;
+  --gold-ink: #e6c063;
+  --gold-ink-mid: #e8c25f;
+  --gold-ink-soft: #e8c25f;
+  --gold-ink-strong: #f0cc6f;
+  --warn: #f0973a;
+  --warn-bg: #3a2710;
+  --warn-ink: #ffb871;
+  --warn-ink-strong: #ffc58c;
+  --dead-ink: #9ea29b;
+  --dead-stripe-a: #26282b;
+  --dead-stripe-b: #2e3134;
+  --dead-line: #5f635c;
+
+  --ink-rgb: 236, 235, 230;
+  --paper-rgb: 18, 19, 21;
+  --surface-rgb: 28, 30, 33;
+  --on-fill-rgb: 17, 18, 20;
+  --red-rgb: 240, 114, 123;
+  --blue-rgb: 110, 174, 232;
+  --teal-rgb: 60, 192, 173;
+  --amber-rgb: 227, 182, 73;
+  --gold-deep-rgb: 227, 182, 73;
+  --outsider-rgb: 165, 168, 176;
+  --shadow-rgb: 0, 0, 0;
+
+  --shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  --backdrop: rgba(0, 0, 0, 0.62);
+  --privacy-bg: rgba(6, 7, 8, 0.97);
+  --privacy-line: #43474d;
+  --hero-line: #43474d;
+}
+/* theme-dark:end */

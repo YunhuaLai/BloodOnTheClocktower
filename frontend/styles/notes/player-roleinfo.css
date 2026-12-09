@@ -5,7 +5,7 @@
   align-items: center;
   min-height: 24px;
   padding: 2px 8px;
-  color: #fff;
+  color: var(--on-fill);
   background: var(--blue);
   border-radius: 999px;
   font-size: 12px;
@@ -32,7 +32,7 @@
 .notes-script-sheet-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(27, 31, 35, 0.54);
+  background: var(--backdrop);
   border: 0;
 }
 
@@ -48,7 +48,7 @@
   background: var(--surface);
   border: 2px solid var(--ink);
   border-radius: 8px;
-  box-shadow: 0 24px 60px rgba(27, 31, 35, 0.26);
+  box-shadow: 0 24px 60px rgba(var(--shadow-rgb), 0.26);
 }
 
 .notes-script-sheet-header {
@@ -96,7 +96,7 @@
   gap: 6px;
   min-width: 0;
   padding: 8px;
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 6px;
 }
@@ -157,7 +157,7 @@
   gap: 6px 8px;
   min-width: 0;
   padding: 8px;
-  background: #fffaf0;
+  background: var(--cream);
   border: 1px solid var(--line);
   border-left: 5px solid var(--gold);
   border-radius: 6px;
@@ -187,7 +187,7 @@
 .notes-script-sheet-jinx > span {
   align-self: start;
   padding: 2px 6px;
-  color: #fff;
+  color: var(--on-fill);
   background: var(--red);
   border-radius: 6px;
   font-size: 11px;
@@ -210,7 +210,7 @@
   min-width: 34px;
   min-height: 24px;
   padding: 2px 6px;
-  color: #fff;
+  color: var(--on-fill);
   background: var(--ink);
   border-radius: 6px;
   font-size: 11px;
@@ -235,7 +235,7 @@
 .notes-pill--status--unclear,
 .notes-overview-token--status-unclear {
   background: var(--gold);
-  color: var(--ink);
+  color: var(--on-gold);
 }
 
 .notes-pill--alignment--good {
@@ -248,7 +248,7 @@
 
 .notes-pill--alignment--suspect {
   background: var(--gold);
-  color: var(--ink);
+  color: var(--on-gold);
 }
 
 .notes-pill--alignment--unknown,
@@ -266,7 +266,7 @@
 
 .notes-pill--condition--drunk {
   background: var(--gold);
-  color: var(--ink);
+  color: var(--on-gold);
 }
 
 .notes-seat-tabs {
@@ -285,7 +285,7 @@
   min-height: 64px;
   padding: 8px;
   color: var(--muted);
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 8px;
   text-align: center;
@@ -313,7 +313,7 @@
 }
 
 .notes-seat-tab.active {
-  background: rgba(35, 104, 162, 0.08);
+  background: rgba(var(--blue-rgb), 0.08);
 }
 
 .notes-claim-control {
@@ -351,7 +351,7 @@
   min-height: 26px;
   padding: 3px 8px;
   color: var(--muted);
-  background: #eef1ed;
+  background: var(--surface-3);
   border: 1px solid var(--line);
   border-radius: 6px;
   font-size: 12px;
@@ -361,7 +361,7 @@
 .notes-roleinfo-empty {
   padding: 12px;
   color: var(--muted);
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px dashed var(--line);
   border-radius: 8px;
   font-size: 13px;
@@ -375,7 +375,7 @@
 
 .notes-roleinfo-section {
   padding: 12px;
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
@@ -543,7 +543,7 @@
 }
 
 .notes-roleinfo-segment.is-selected {
-  color: #fff;
+  color: var(--on-fill);
   background: var(--teal);
   border-color: var(--teal);
 }
@@ -661,7 +661,7 @@
   min-height: 32px;
   padding: 5px 9px;
   color: var(--ink);
-  background: #eef1ed;
+  background: var(--surface-3);
   border: 1px solid var(--line);
   border-radius: 8px;
   font-size: 13px;
@@ -669,7 +669,7 @@
 }
 
 .note-tag.active {
-  color: #fff;
+  color: var(--on-fill);
   background: var(--ink);
   border-color: var(--ink);
 }
@@ -824,7 +824,7 @@ select.notes-roleinfo-phase-picker:focus {
 .notes-roleinfo-pending-text {
   padding: 6px 8px;
   color: var(--muted);
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px dashed var(--line);
   border-radius: 6px;
   font-size: 12px;
@@ -852,7 +852,7 @@ select.notes-roleinfo-phase-picker:focus {
 
 .notes-seat-field.is-open {
   border-color: var(--teal);
-  box-shadow: 0 0 0 2px rgba(8, 117, 104, 0.18);
+  box-shadow: 0 0 0 2px rgba(var(--teal-rgb), 0.18);
 }
 
 .notes-seat-field[disabled] {
@@ -864,7 +864,7 @@ select.notes-roleinfo-phase-picker:focus {
   display: grid;
   gap: 6px;
   padding: 8px;
-  background: #f3f6f2;
+  background: var(--paper);
   border: 1px solid var(--teal);
   border-radius: 8px;
 }
@@ -956,12 +956,12 @@ select.notes-roleinfo-phase-picker:focus {
 }
 
 .notes-seat-option.is-selected {
-  color: #fff;
+  color: var(--on-fill);
   background: var(--ink);
   border-color: var(--ink);
   opacity: 1;
 }
 
 .notes-seat-option.is-selected small {
-  color: rgba(255, 255, 255, 0.8);
+  color: rgba(var(--on-fill-rgb), 0.8);
 }

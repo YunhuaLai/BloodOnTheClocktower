@@ -64,7 +64,7 @@
   display: grid;
   gap: 4px;
   padding: 14px;
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
@@ -73,7 +73,7 @@
   display: grid;
   gap: 12px;
   padding: 12px;
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
@@ -159,7 +159,7 @@
   min-width: 0;
   padding: 7px 8px;
   color: var(--ink);
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--role-color, var(--line));
   border-radius: 7px;
   text-align: left;
@@ -280,7 +280,7 @@
   min-height: 44px;
   padding: 9px 12px;
   color: var(--muted);
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 8px;
   font-size: 13px;
@@ -346,7 +346,7 @@
 .notes-saved-item {
   position: relative;
   overflow: hidden;
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
@@ -356,7 +356,7 @@
 }
 
 .notes-saved-item.is-favorite {
-  border-color: rgba(221, 176, 51, 0.56);
+  border-color: rgba(var(--amber-rgb), 0.56);
 }
 
 .notes-saved-swipe {
@@ -366,7 +366,7 @@
   grid-template-columns: 34px 34px minmax(0, 1fr) auto;
   align-items: stretch;
   min-height: 78px;
-  background: #f7f8f4;
+  background: var(--surface-2);
   transition: transform 160ms ease;
   touch-action: pan-y;
 }
@@ -382,7 +382,7 @@
   align-items: center;
   min-width: 116px;
   padding: 0 18px;
-  color: var(--surface);
+  color: var(--on-fill);
   font-size: 13px;
   font-weight: 900;
 }
@@ -436,7 +436,7 @@
 }
 
 .notes-saved-star {
-  color: rgba(31, 34, 39, 0.28);
+  color: rgba(var(--ink-rgb), 0.28);
   font-size: 20px;
   line-height: 1;
 }
@@ -517,7 +517,7 @@
   height: 28px;
   padding: 0;
   color: var(--ink);
-  background: #eef1ed;
+  background: var(--surface-3);
   border: 1px solid var(--line);
   border-radius: 6px;
   font-size: 18px;
@@ -548,7 +548,7 @@
 }
 
 .notes-game-meta-summary:focus-visible {
-  outline: 3px solid rgba(178, 31, 45, 0.24);
+  outline: 3px solid rgba(var(--red-rgb), 0.24);
   outline-offset: 2px;
 }
 
@@ -660,7 +660,7 @@
 }
 
 .notes-game-meta-delete:focus-visible {
-  outline: 3px solid rgba(178, 31, 45, 0.3);
+  outline: 3px solid rgba(var(--red-rgb), 0.3);
   outline-offset: 2px;
 }
 
@@ -710,7 +710,7 @@
   gap: 6px;
   padding: 4px 8px;
   color: var(--ink);
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--role-color, var(--line));
   border-radius: 8px;
   font-size: 12px;
@@ -816,7 +816,7 @@
 .note-field textarea:focus,
 .notes-toolbar-field select:focus {
   border-color: var(--red);
-  box-shadow: 0 0 0 3px rgba(178, 31, 45, 0.14);
+  box-shadow: 0 0 0 3px rgba(var(--red-rgb), 0.14);
 }
 
 .note-field--wide {
@@ -897,7 +897,7 @@
 }
 
 .notes-seat-editor-summary:focus-visible {
-  outline: 3px solid rgba(178, 31, 45, 0.24);
+  outline: 3px solid rgba(var(--red-rgb), 0.24);
   outline-offset: 3px;
   border-radius: 8px;
 }
@@ -913,7 +913,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
@@ -932,7 +932,7 @@
 }
 
 .notes-setup-segment.is-selected {
-  color: #fff;
+  color: var(--on-fill);
   background: var(--red);
 }
 
@@ -988,7 +988,7 @@
 .notes-setup-script-chip small {
   padding: 1px 6px;
   color: var(--muted);
-  background: #f0f1ec;
+  background: var(--surface-3);
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
@@ -996,14 +996,14 @@
 
 .notes-setup-script-chip.is-selected {
   color: var(--red);
-  background: #fbeff0;
+  background: var(--red-bg);
   border-color: var(--red);
   box-shadow: inset 0 0 0 1px var(--red);
 }
 
 .notes-setup-script-chip.is-selected small {
   color: var(--red);
-  background: #fff;
+  background: var(--surface);
 }
 
 .notes-setup-script-search input {
@@ -1022,7 +1022,7 @@
 }
 
 .notes-setup-script-status--warn {
-  color: #8a6512;
+  color: var(--gold-ink);
 }
 
 .notes-setup-script-status--muted {
@@ -1032,15 +1032,15 @@
 .notes-setup-script-status--error {
   padding: 8px 10px;
   color: var(--red);
-  background: #fbeff0;
-  border: 1px solid rgba(178, 31, 45, 0.35);
+  background: var(--red-bg);
+  border: 1px solid rgba(var(--red-rgb), 0.35);
   border-radius: 8px;
 }
 
 .notes-setup-more {
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #f7f8f4;
+  background: var(--surface-2);
 }
 
 .notes-setup-more > summary {
@@ -1109,7 +1109,7 @@ html.notes-sheet-locked {
   position: absolute;
   inset: 0;
   padding: 0;
-  background: rgba(27, 31, 35, 0.54);
+  background: var(--backdrop);
   border: 0;
   cursor: default;
 }
@@ -1125,7 +1125,7 @@ html.notes-sheet-locked {
   padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px));
   background: var(--surface);
   border-radius: 16px 16px 0 0;
-  box-shadow: 0 -12px 40px rgba(21, 21, 21, 0.22);
+  box-shadow: 0 -12px 40px rgba(var(--shadow-rgb), 0.22);
 }
 
 .notes-sheet-head {
@@ -1204,7 +1204,7 @@ html.notes-sheet-locked {
 }
 
 .notes-stagebar-phase-label:focus-visible {
-  outline: 3px solid rgba(178, 31, 45, 0.24);
+  outline: 3px solid rgba(var(--red-rgb), 0.24);
   outline-offset: 2px;
 }
 
@@ -1240,7 +1240,7 @@ html.notes-sheet-locked {
   min-height: 44px;
   padding: 6px 8px;
   color: var(--ink);
-  background: #eef1ed;
+  background: var(--surface-3);
   border: 1px solid var(--line);
   border-radius: 8px;
   font: inherit;
@@ -1249,7 +1249,7 @@ html.notes-sheet-locked {
 }
 
 .notes-phase-choice--night {
-  background: #e7e9f2;
+  background: var(--night-bg);
 }
 
 .notes-phase-choice small {
@@ -1258,7 +1258,7 @@ html.notes-sheet-locked {
 }
 
 .notes-phase-choice.is-current {
-  color: #fff;
+  color: var(--on-fill);
   background: var(--ink);
   border-color: var(--ink);
 }
@@ -1286,7 +1286,7 @@ html.notes-sheet-locked {
   gap: 6px;
   padding: 8px 12px;
   color: var(--ink);
-  background: #fbeaea;
+  background: var(--red-bg-strong);
   border: 1px solid var(--red);
   border-left-width: 4px;
   border-radius: 8px;

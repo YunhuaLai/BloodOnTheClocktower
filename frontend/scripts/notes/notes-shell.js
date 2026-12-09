@@ -2,6 +2,7 @@ import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBa
 import { createDefaultSetupDraft, ensureNotesState, getActiveGame, getDefaultTravellerJoinedDay, getDraftOrPlayer, resolveScriptQuery } from "../notes-state.js";
 import { getJinxesForRoleIds, getJinxRoleLabel, isJinxObservedForRoleIds } from "../catalog-helpers.js";
 import { app, CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, noteModeOptions, noteTabOptions, roleTypeOrder, scriptModeOptions, state, typeLabels } from "../state.js";
+import { renderThemeToggle } from "../theme.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
 import { formatPhaseLabel, getAliveCount, getStandardSetup, getTotalPlayerCount, getTravellerPlayers } from "./notes-core.js";
 import { renderPlayersTab } from "./notes-players-tab-render.js";
@@ -443,6 +444,10 @@ function renderGameMeta(game) {
           </p>
           ${renderRoomRoleTools(game)}
           ${renderGameMetaActions(game)}
+          <div class="notes-game-meta-appearance">
+            <span>外观</span>
+            ${renderThemeToggle("notes-theme-toggle")}
+          </div>
         </div>
       </details>
       ${
@@ -1075,7 +1080,10 @@ function renderNotesHome(notes) {
       <div class="notes-home-panel">
         <div class="notes-home-top">
           <h1>对局房间</h1>
-          ${renderWikiLinks()}
+          <div class="notes-home-links">
+            ${renderWikiLinks()}
+            ${renderThemeToggle("notes-theme-toggle")}
+          </div>
         </div>
         <div class="notes-home-actions">
           <button type="button" class="primary-link" data-notes-action="new-game">创建对局</button>

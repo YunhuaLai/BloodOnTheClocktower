@@ -24,7 +24,7 @@
 
 .search-box input:focus {
   border-color: var(--red);
-  box-shadow: 0 0 0 3px rgba(178, 31, 45, 0.16);
+  box-shadow: 0 0 0 3px rgba(var(--red-rgb), 0.16);
 }
 
 .script-tools {
@@ -60,7 +60,7 @@
 
 .select-box select:focus {
   border-color: var(--red);
-  box-shadow: 0 0 0 3px rgba(178, 31, 45, 0.16);
+  box-shadow: 0 0 0 3px rgba(var(--red-rgb), 0.16);
 }
 
 .script-result-row {
@@ -96,7 +96,7 @@
   align-items: center;
   min-height: 26px;
   padding: 3px 8px;
-  color: #fff;
+  color: var(--on-fill);
   background: var(--teal);
   border-radius: 6px;
   font-size: 12px;
@@ -109,7 +109,7 @@
 }
 
 .status-chip--review {
-  color: var(--ink);
+  color: var(--on-gold);
   background: var(--gold);
 }
 
@@ -136,7 +136,7 @@
 
 .filter:hover,
 .filter.active {
-  color: #fff;
+  color: var(--on-fill);
   background: var(--ink);
   border-color: var(--ink);
 }
@@ -231,7 +231,7 @@
   display: inline-flex;
   flex: 0 0 auto;
   padding: 4px 8px;
-  color: #fff;
+  color: var(--on-fill);
   background: var(--role-color, var(--teal));
   border-radius: 6px;
   font-size: 12px;
@@ -272,7 +272,7 @@
 }
 
 .role-card[data-type="fabled"] small {
-  color: var(--ink);
+  color: var(--on-gold);
 }
 
 .empty-state {
@@ -313,7 +313,7 @@
   align-content: center;
   min-height: 180px;
   padding: 22px;
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 2px solid var(--ink);
   border-radius: 8px;
   box-shadow: var(--shadow);
@@ -343,7 +343,7 @@
   min-height: 42px;
   margin-bottom: 22px;
   padding: 8px 13px;
-  color: #fff;
+  color: var(--on-fill);
   background: var(--ink);
   border: 1px solid var(--ink);
   border-radius: 8px;
@@ -358,7 +358,7 @@
 .back-link:hover,
 .primary-link:hover,
 .secondary-link:hover {
-  color: #fff;
+  color: var(--on-fill);
   background: var(--red);
   border-color: var(--red);
 }
@@ -417,10 +417,10 @@
 .script-night-column,
 .script-role-sheet {
   min-width: 0;
-  background: #fffdf7;
+  background: var(--cream);
   border: 2px solid var(--ink);
   border-radius: 8px;
-  box-shadow: 0 12px 26px rgba(21, 21, 21, 0.08);
+  box-shadow: 0 12px 26px rgba(var(--shadow-rgb), 0.08);
 }
 
 .script-night-column {
@@ -487,14 +487,14 @@
   gap: 10px;
   margin-bottom: 10px;
   padding: 7px 10px;
-  color: #fff;
+  color: var(--on-fill);
   background: var(--role-color);
   border: 1px solid var(--ink);
   border-radius: 8px;
 }
 
 .script-role-group[data-type="fabled"] .script-role-group-heading {
-  color: var(--ink);
+  color: var(--on-gold);
 }
 
 .script-role-group-heading h3 {
@@ -508,7 +508,7 @@
   min-height: 28px;
   padding: 2px 8px;
   color: var(--ink);
-  background: #fff;
+  background: var(--surface);
   border-radius: 6px;
   font-size: 13px;
   font-weight: 900;
@@ -528,7 +528,7 @@
   min-height: 116px;
   padding: 11px 12px 12px;
   color: var(--ink);
-  background: #f8f7ef;
+  background: var(--cream-2);
   border: 1px solid var(--line);
   border-left: 6px solid var(--role-color);
   border-radius: 8px;
@@ -573,7 +573,7 @@
 .script-role-card:hover,
 .script-role-card:focus-visible {
   border-color: var(--ink);
-  box-shadow: 0 10px 24px rgba(21, 21, 21, 0.1);
+  box-shadow: 0 10px 24px rgba(var(--shadow-rgb), 0.1);
   transform: translateY(-2px);
 }
 
@@ -592,7 +592,7 @@
 .script-role-card small {
   flex: 0 0 auto;
   padding: 3px 7px;
-  color: #fff;
+  color: var(--on-fill);
   background: var(--role-color);
   border-radius: 6px;
   font-size: 11px;
@@ -601,7 +601,7 @@
 }
 
 .script-role-card[data-type="fabled"] small {
-  color: var(--ink);
+  color: var(--on-gold);
 }
 
 .script-role-card p {
@@ -628,7 +628,7 @@
   gap: 8px;
   min-width: 0;
   padding: 12px;
-  background: #fffaf0;
+  background: var(--cream);
   border: 1px solid var(--line);
   border-left: 6px solid var(--gold);
   border-radius: 8px;
@@ -678,7 +678,7 @@
   display: grid;
   place-items: center;
   min-height: 42px;
-  color: #fff;
+  color: var(--on-fill);
   background: var(--ink);
   border-radius: 8px;
   font-size: 12px;
@@ -693,7 +693,7 @@
   min-height: 42px;
   padding: 7px 8px;
   color: var(--ink);
-  background: #f8f7ef;
+  background: var(--cream-2);
   border: 1px solid var(--line);
   border-left: 5px solid var(--role-color);
   border-radius: 8px;
@@ -749,7 +749,7 @@
   border: 2px solid var(--ink);
   border-left: 8px solid var(--red);
   border-radius: 8px;
-  box-shadow: 0 14px 32px rgba(21, 21, 21, 0.1);
+  box-shadow: 0 14px 32px rgba(var(--shadow-rgb), 0.1);
 }
 
 .ability-block .ability-text {
@@ -849,7 +849,7 @@
   gap: 12px;
   min-height: 46px;
   padding: 10px 12px;
-  background: #f7f8f4;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 8px;
   transition:
@@ -900,7 +900,7 @@
 .compact-list a[data-type] small {
   min-height: 26px;
   padding: 3px 8px;
-  color: #fff;
+  color: var(--on-fill);
   background: var(--role-color, var(--blue));
   border-radius: 6px;
   font-size: 12px;
@@ -908,7 +908,7 @@
 }
 
 .compact-list a[data-type="fabled"] small {
-  color: var(--ink);
+  color: var(--on-gold);
 }
 
 .role-detail-hero {
@@ -952,7 +952,7 @@
   width: min(100%, 340px);
   aspect-ratio: 1;
   margin-left: auto;
-  color: #fff;
+  color: var(--on-fill);
   background: var(--role-color, var(--teal));
   border: 3px solid var(--ink);
   border-radius: 8px;
@@ -971,7 +971,7 @@
   width: min(100%, 340px);
   aspect-ratio: 1;
   margin-left: auto;
-  color: var(--ink);
+  color: var(--on-gold);
   background: var(--gold);
   border: 3px solid var(--ink);
   border-radius: 8px;
@@ -984,7 +984,7 @@
   width: 45%;
   aspect-ratio: 1;
   color: var(--gold);
-  background: #fff;
+  background: var(--surface);
   border: 3px solid var(--ink);
   border-radius: 8px;
   font-size: 78px;
@@ -1009,7 +1009,7 @@
   min-height: 32px;
   padding: 5px 10px;
   color: var(--ink);
-  background: #eef1ed;
+  background: var(--surface-3);
   border: 1px solid var(--line);
   border-radius: 8px;
   font-size: 13px;
@@ -1017,7 +1017,7 @@
 }
 
 a.keyword-chip:hover {
-  color: #fff;
+  color: var(--on-fill);
   background: var(--ink);
   border-color: var(--ink);
 }
@@ -1028,7 +1028,7 @@ a.keyword-chip:hover {
   width: 45%;
   aspect-ratio: 1;
   color: var(--role-color, var(--teal));
-  background: #fff;
+  background: var(--surface);
   border: 3px solid var(--ink);
   border-radius: 8px;
   font-size: 78px;
@@ -1054,11 +1054,11 @@ a.keyword-chip:hover {
 
 .catalog-load-more:hover,
 .catalog-load-more:focus-visible {
-  color: #fff;
+  color: var(--on-fill);
   background: var(--ink);
   border-color: var(--ink);
   outline: none;
-  box-shadow: 0 0 0 3px rgba(23, 19, 27, 0.14);
+  box-shadow: 0 0 0 3px rgba(var(--ink-rgb), 0.14);
 }
 
 /* Index pages (roles / scripts / terms): compact title row, then the lookup tools. */
@@ -1109,7 +1109,7 @@ a.keyword-chip:hover {
   gap: 10px;
   margin: 0 calc(clamp(18px, 5vw, 72px) * -1) 12px;
   padding: 12px clamp(18px, 5vw, 72px);
-  background: rgba(244, 245, 241, 0.96);
+  background: rgba(var(--paper-rgb), 0.96);
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(14px);
 }
@@ -1156,7 +1156,7 @@ a.keyword-chip:hover {
 }
 
 .catalog-scope-toggle:focus-visible {
-  outline: 3px solid rgba(178, 31, 45, 0.3);
+  outline: 3px solid rgba(var(--red-rgb), 0.3);
   outline-offset: 2px;
 }
 
