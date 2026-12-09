@@ -26,6 +26,15 @@ let scriptSearchTimer = null;
 // elements only exist after it rendered them, so the handlers below can rely on it being there.
 let notesRoute = null;
 let notesRoutePromise = null;
+// Counts renderRoute calls: a render that awaited something is stale once a later one has started (the
+// user went elsewhere, or left /notes and came back), and must not draw over the page shown now.
+let routeRenderCount = 0;
+
+// /notes, also written /notes/ (the same test the server uses to preload routes/notes.js).
+function isNotesPath(pathname) {
+  const segments = pathname.split("/").filter(Boolean);
+  return segments.length === 1 && segments[0] === "notes";
+}
 
 function loadNotesRoute() {
   if (!notesRoutePromise) {
@@ -102,7 +111,9 @@ export function syncNavCurrent(section) {
 export async function renderRoute() {
   const previousPath = state.currentPath;
   const segments = window.location.pathname.split("/").filter(Boolean);
-  const isNotesRoute = segments.length === 1 && segments[0] === "notes";
+  const isNotesRoute = isNotesPath(window.location.pathname);
+  const renderNumber = ++routeRenderCount;
+  const isCurrentRender = () => renderNumber === routeRenderCount;
   state.currentPath = window.location.pathname;
 
   document.body.classList.toggle("notes-route", isNotesRoute);
@@ -151,13 +162,13 @@ export async function renderRoute() {
     } catch (error) {
       catalogLoading.catch(() => {});
       console.error(error);
-      if (state.currentPath === "/notes") {
+      if (isCurrentRender()) {
         renderNotesLoadError();
       }
       return;
     }
     await catalogLoading;
-    if (state.currentPath !== "/notes") {
+    if (!isCurrentRender()) {
       return; // the user went elsewhere while it loaded
     }
     route.renderNotesRoute(previousPath);
@@ -208,7 +219,7 @@ async function loadInitialCatalog() {
     console.error(error);
     renderLoadError();
   }
-  if (state.currentPath !== "/notes") {
+  if (!isNotesPath(window.location.pathname)) {
     prefetchNotesRoute();
   }
 }

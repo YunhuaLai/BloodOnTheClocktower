@@ -111,17 +111,25 @@ test("the tokenizer keeps template literals, regexes and brackets apart", () => 
 });
 
 test("the parser agrees with V8 on every module of the frontend", (t) => {
-  // vm.SourceTextModule (behind a flag) lists a module's static import specifiers as V8 parses them.
+  // vm.SourceTextModule (behind a flag) lists a module's static import specifiers as V8 parses them:
+  // dependencySpecifiers on Node 18-22 (deduplicated, in source order), moduleRequests on newer Node.
+  // A file this Node's V8 cannot parse is reported per file and left out of the comparison; with no
+  // SourceTextModule at all, the child exits non-zero and the test is skipped.
   const script = `
     const vm = require("node:vm");
     const fs = require("node:fs");
+    if (typeof vm.SourceTextModule !== "function") process.exit(3);
     const files = JSON.parse(process.argv[1]);
     const result = {};
     for (const file of files) {
-      const module = new vm.SourceTextModule(fs.readFileSync(file, "utf8"));
-      result[file] = module.moduleRequests
-        ? [...new Set(module.moduleRequests.map((request) => request.specifier))]
-        : [...module.dependencySpecifiers];
+      try {
+        const module = new vm.SourceTextModule(fs.readFileSync(file, "utf8"));
+        result[file] = Array.isArray(module.moduleRequests)
+          ? [...new Set(module.moduleRequests.map((request) => request.specifier))]
+          : [...module.dependencySpecifiers];
+      } catch (error) {
+        result[file] = { error: String(error && error.message) };
+      }
     }
     process.stdout.write(JSON.stringify(result));
   `;
@@ -134,14 +142,25 @@ test("the parser agrees with V8 on every module of the frontend", (t) => {
     { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
   );
   if (child.status !== 0 || !child.stdout) {
-    t.skip(`vm.SourceTextModule is not available here: ${child.stderr.split("\n")[0]}`);
+    t.skip(`vm.SourceTextModule is not available here: ${String(child.stderr || child.error || "").split("\n")[0]}`);
     return;
   }
   const expected = JSON.parse(child.stdout);
   assert.ok(files.length > 50);
+  let compared = 0;
   for (const file of files) {
+    const name = path.relative(FRONTEND_DIR, file);
+    if (!Array.isArray(expected[file])) {
+      t.diagnostic(`${name}: not compared, this Node cannot parse it (${expected[file] && expected[file].error})`);
+      continue;
+    }
     const ours = [...new Set(parseJsImports(fs.readFileSync(file, "utf8")))];
-    assert.deepEqual(ours, expected[file], path.relative(FRONTEND_DIR, file));
+    assert.deepEqual(ours, expected[file], name);
+    compared += 1;
+  }
+  t.diagnostic(`compared ${compared} of ${files.length} modules with V8`);
+  if (!compared) {
+    t.skip("this Node could not parse any frontend module");
   }
 });
 
@@ -343,6 +362,100 @@ test("the real frontend: one round for the home page, the notes page on /notes, 
     true,
     "styles.css still applies them through @import (the preloads only start the downloads)",
   );
+});
+
+test("a file the parser cannot read loses only its own edges, and says so once", () => {
+  const unreadable = {
+    toString() {
+      throw new Error("cannot read");
+    },
+  };
+  const sources = new Map([
+    ["scripts/main.js", 'import "./a.js";'],
+    ["scripts/a.js", 'import "./b.js";'],
+    ["scripts/b.js", unreadable],
+    ["styles.css", '@import url("./styles/x.css");'],
+    ["styles/x.css", "p{}"],
+  ]);
+  const reported = [];
+  const graph = buildDependencyGraph(sources, (file, error) => reported.push([file, error.message]));
+
+  assert.deepEqual(reported, [["scripts/b.js", "cannot read"]]);
+  assert.deepEqual(graph.get("scripts/b.js"), []);
+  assert.deepEqual(graph.get("scripts/main.js"), ["scripts/a.js"]);
+  assert.deepEqual(graph.get("scripts/a.js"), ["scripts/b.js"]);
+  assert.deepEqual(graph.get("styles.css"), ["styles/x.css"]);
+});
+
+test("malformed sources still give a manifest and a shell, with the other files' edges intact", (t) => {
+  const { directory } = makeTempFrontend(t, {
+    "index.html": '<head>\n  <link rel="stylesheet" href="/styles.css" />\n</head>\n<script type="module" src="/scripts/main.js"></script>',
+    "styles.css": '@import url("./styles/a.css");\n@import url("./styles/broken.css");',
+    "styles/a.css": "a{}",
+    "styles/broken.css": '@import url("./never-closed.css\n@import "unterminated',
+    "scripts/main.js": 'import "./a.js";\nimport "./broken.js";',
+    "scripts/a.js": "export const a = 1;",
+    // An unterminated template literal, unclosed brackets, a regex and a string that never end.
+    "scripts/broken.js": 'import "./a.js";\nconst x = `never closed ${ { [ ( /unterminated\n"also open',
+    "scripts/binary.js": Buffer.from([0xff, 0xfe, 0x00, 0x60, 0x24, 0x7b, 0x2f, 0x2a, 0x27, 0x22]),
+  });
+  const manifest = createOfflineManifestSource(directory).getManifest();
+  assert.match(manifest.version, /^[0-9a-f]{16}$/);
+  assert.deepEqual(manifest.dependencies.get("scripts/main.js"), ["scripts/a.js", "scripts/broken.js"]);
+  assert.deepEqual(manifest.dependencies.get("scripts/broken.js"), ["scripts/a.js"]);
+  assert.deepEqual(manifest.dependencies.get("scripts/binary.js"), []);
+
+  const html = fs.readFileSync(path.join(directory, "index.html"), "utf8");
+  const tags = preloadTags(renderShellHtml(html, manifest, "/")).map(([, href]) =>
+    href.replace(/^\/v\/[0-9a-f]{16}\//, ""),
+  );
+  assert.deepEqual(tags, ["styles/a.css", "styles/broken.css", "scripts/a.js", "scripts/broken.js"]);
+});
+
+test("if working out the graph fails outright, the manifest and the shell are still built, without preloads", (t) => {
+  const graphPath = require.resolve("../backend/module-graph.js");
+  const manifestPath = require.resolve("../backend/offline-manifest.js");
+  const real = { graph: require.cache[graphPath], manifest: require.cache[manifestPath] };
+  const warn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args.map(String).join(" "));
+  t.after(() => {
+    require.cache[graphPath] = real.graph;
+    require.cache[manifestPath] = real.manifest;
+    console.warn = warn;
+  });
+
+  // A fresh copy of offline-manifest.js whose graph module throws on every call.
+  const failing = () => {
+    throw new Error("graph exploded");
+  };
+  const fake = Object.create(real.graph);
+  fake.exports = { ...real.graph.exports, buildDependencyGraph: failing, collectReachable: failing };
+  require.cache[graphPath] = fake;
+  delete require.cache[manifestPath];
+  const isolated = require("../backend/offline-manifest.js");
+
+  const { directory } = makeTempFrontend(t, {
+    "index.html": '<head>\n  <link rel="stylesheet" href="/styles.css" />\n</head>\n<script type="module" src="/scripts/main.js"></script>',
+    "styles.css": '@import url("./styles/a.css");',
+    "styles/a.css": "a{}",
+    "scripts/main.js": 'import "./a.js";',
+    "scripts/a.js": "export const a = 1;",
+  });
+  const html = fs.readFileSync(path.join(directory, "index.html"), "utf8");
+  const manifest = isolated.createOfflineManifestSource(directory).getManifest();
+  assert.match(manifest.version, /^[0-9a-f]{16}$/);
+  assert.equal(manifest.dependencies.size, 0);
+
+  const shell = isolated.renderShellHtml(html, manifest, "/");
+  assert.ok(shell.includes(`src="/v/${manifest.version}/scripts/main.js"`));
+  assert.deepEqual(preloadTags(shell), []);
+
+  // Even when working out the shell's preloads throws, only the preload tags are lost.
+  const shellAgain = isolated.renderShellHtml(html, { ...manifest, dependencies: new Map([["x", []]]) }, "/");
+  assert.ok(shellAgain.includes(`href="/v/${manifest.version}/styles.css"`));
+  assert.deepEqual(preloadTags(shellAgain), []);
+  assert.ok(warnings.some((line) => line.includes("graph exploded")), "the failure is logged");
 });
 
 test.describe("server", () => {

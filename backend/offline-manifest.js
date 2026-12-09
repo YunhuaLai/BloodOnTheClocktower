@@ -104,13 +104,24 @@ function buildManifest(frontendDir, files, signature) {
 
   return {
     // Static imports and @imports between the files, for the shell's preload list.
-    dependencies: buildDependencyGraph(sources),
+    dependencies: safeDependencyGraph(sources),
     files: relativePaths,
     hashes,
     signature,
     swSource,
     version: sha256(versionInput).slice(0, 16),
   };
+}
+
+// Preloading is an optimisation: whatever goes wrong while working out the graph, the manifest (and so
+// the shell, /sw.js and every /v/ file) is still built, only with fewer preload tags.
+function safeDependencyGraph(sources) {
+  try {
+    return buildDependencyGraph(sources);
+  } catch (error) {
+    console.warn("Preload graph: could not be built, the page shell goes without preload tags:", error);
+    return new Map();
+  }
 }
 
 /**
@@ -268,7 +279,12 @@ function renderShellHtml(html, manifest, pathname = "") {
     precached.has(relativePath) ? `${prefix}${versionedUrl(manifest.version, relativePath)}"` : match,
   );
 
-  const preloads = shellPreloads(source, manifest, pathname);
+  let preloads = { modules: [], styles: [] };
+  try {
+    preloads = shellPreloads(source, manifest, pathname);
+  } catch (error) {
+    console.warn("Preload graph: no preload tags for this shell:", error);
+  }
   const tags = [
     // Stylesheets first: they block rendering. Same request as the @import's, so the browser reuses it.
     ...preloads.styles.map(

@@ -389,21 +389,32 @@ function resolveRelative(fromPath, specifier) {
   return resolved;
 }
 
+function reportParseError(relativePath, error) {
+  console.warn(`Preload graph: could not read the imports of ${relativePath}, not preloading them:`, error);
+}
+
 /**
  * The direct static dependencies of each .js and .css file: Map<relativePath, relativePath[]>, keeping
  * only dependencies that are themselves among the files (sources maps a frontend-relative path to its
  * text). Order follows the source; duplicates are dropped.
+ *
+ * Preloading is only an optimisation, so a file the parser cannot handle must not break anything: it gets
+ * no dependency edges (the browser then discovers its imports itself) and onError hears about it once
+ * per graph build. Every other file is unaffected.
  */
-function buildDependencyGraph(sources) {
+function buildDependencyGraph(sources, onError = reportParseError) {
   const graph = new Map();
   sources.forEach((source, relativePath) => {
     const extension = path.posix.extname(relativePath).toLowerCase();
+    if (extension !== ".js" && extension !== ".css") {
+      return;
+    }
     let specifiers;
-    if (extension === ".js") {
-      specifiers = parseJsImports(source);
-    } else if (extension === ".css") {
-      specifiers = parseCssImports(source);
-    } else {
+    try {
+      specifiers = extension === ".js" ? parseJsImports(source) : parseCssImports(source);
+    } catch (error) {
+      onError(relativePath, error);
+      graph.set(relativePath, []);
       return;
     }
     const dependencies = [];

@@ -19,7 +19,8 @@ export {
   toggleGameFavorite,
 };
 
-// Renders /notes (the catalog is already loaded). previousPath is the page the app showed before.
+// Renders /notes (the catalog is already loaded). previousPath is the page the app showed before
+// ("/notes/" counts as /notes).
 export function renderNotesRoute(previousPath) {
   const notes = ensureNotesState();
   const params = new URLSearchParams(window.location.search);
@@ -38,7 +39,7 @@ export function renderNotesRoute(previousPath) {
     notes.ui.screen = "setup";
     notes.ui.setupDraft = createSetupDraftFromGames(notes.games);
     window.history.replaceState({}, "", "/notes");
-  } else if (previousPath !== "/notes") {
+  } else if (String(previousPath || "").replace(/\/+$/, "") !== "/notes") {
     // Coming back from an encyclopedia page mid-game (the 百科 link in the stage bar) resumes that game;
     // a fresh page load still starts on the saved-games list.
     const resumeGame = Boolean(previousPath) && notes.ui.screen === "game";
