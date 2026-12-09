@@ -13,21 +13,75 @@ import {
   showMoreScripts,
   syncFilterButtons,
 } from "./catalog-indexes.js";
-import {
-  handleNotesAction,
-  handleNotesFieldChange,
-  handleNotesImportFile,
-} from "./notes-actions.js";
-import { deleteSavedGames, openGameById, toggleGameFavorite } from "./notes/notes-game-actions.js";
-import { createSetupDraftFromGames, ensureNotesState, flushNotesState } from "./notes-state.js";
-import { releaseNotesSheet } from "./notes/notes-sheet.js";
-import { renderNotesPage } from "./notes/notes-shell.js";
+import { ensureNotesState, flushNotesState } from "./notes-state.js";
 import { app, state } from "./state.js";
 
 let savedSwipeState = null;
 let suppressSavedSwipeClick = false;
 let roleSearchTimer = null;
 let scriptSearchTimer = null;
+
+// The /notes page is most of the app's code and the home page and encyclopedia never use it, so it is
+// loaded on demand (routes/notes.js). notesRoute is that module once it has loaded: the notes page's own
+// elements only exist after it rendered them, so the handlers below can rely on it being there.
+let notesRoute = null;
+let notesRoutePromise = null;
+// Counts renderRoute calls: a render that awaited something is stale once a later one has started (the
+// user went elsewhere, or left /notes and came back), and must not draw over the page shown now.
+let routeRenderCount = 0;
+
+// /notes, also written /notes/ (the same test the server uses to preload routes/notes.js).
+function isNotesPath(pathname) {
+  const segments = pathname.split("/").filter(Boolean);
+  return segments.length === 1 && segments[0] === "notes";
+}
+
+function loadNotesRoute() {
+  if (!notesRoutePromise) {
+    // Relative, so it stays inside the version this page was loaded from (see CLAUDE.md).
+    notesRoutePromise = import("./routes/notes.js").then(
+      (module) => {
+        notesRoute = module;
+        return module;
+      },
+      (error) => {
+        notesRoutePromise = null; // let the next visit to /notes try again
+        throw error;
+      },
+    );
+  }
+  return notesRoutePromise;
+}
+
+// After a page other than /notes is shown: fetch the notes page while the browser is idle, so opening
+// it later is instant and still works if the connection drops in between. Skipped in data-saver mode.
+function prefetchNotesRoute() {
+  if (notesRoute || navigator.connection?.saveData) {
+    return;
+  }
+  const load = () => {
+    loadNotesRoute().catch(() => {});
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(load, { timeout: 5000 });
+  } else {
+    window.setTimeout(load, 2000);
+  }
+}
+
+// The notes page could not be loaded (offline before it was ever cached, or a deploy removed this
+// version from the server). The link is a full page load (no data-link): a new page shell, a new version.
+function renderNotesLoadError() {
+  document.title = "对局页面加载失败 · 血染钟楼对局房间";
+  app.innerHTML = `
+    <section class="not-found">
+      <p class="eyebrow">加载失败</p>
+      <h1>对局页面没能打开。</h1>
+      <p class="lead">可能是网络断开了，或者网站刚刚更新。已保存的对局不受影响，刷新页面后再试。</p>
+      <a class="primary-link" href="/notes">刷新页面</a>
+    </section>
+  `;
+}
 
 export function scrollToHash() {
   if (!window.location.hash) {
@@ -57,7 +111,9 @@ export function syncNavCurrent(section) {
 export async function renderRoute() {
   const previousPath = state.currentPath;
   const segments = window.location.pathname.split("/").filter(Boolean);
-  const isNotesRoute = segments.length === 1 && segments[0] === "notes";
+  const isNotesRoute = isNotesPath(window.location.pathname);
+  const renderNumber = ++routeRenderCount;
+  const isCurrentRender = () => renderNumber === routeRenderCount;
   state.currentPath = window.location.pathname;
 
   document.body.classList.toggle("notes-route", isNotesRoute);
@@ -68,7 +124,7 @@ export async function renderRoute() {
       state.notes.ui.timelineComposeOpen = false;
       state.notes.ui.phasePickerOpen = false;
     }
-    releaseNotesSheet();
+    notesRoute?.releaseNotesSheet();
   }
 
   if (!segments.length) {
@@ -97,34 +153,25 @@ export async function renderRoute() {
     return;
   }
 
-  if (segments.length === 1 && segments[0] === "notes") {
-    await ensureFullCatalog();
-    const notes = ensureNotesState();
-    const params = new URLSearchParams(window.location.search);
-    const shouldCreate = params.get("create") === "1";
-    const requestedGameId = params.get("game") || "";
-
-    // /notes?game=<id>: the home page's "continue" links open that saved game directly.
-    if (!shouldCreate && notes.games.some((game) => game.id === requestedGameId)) {
-      window.history.replaceState({}, "", "/notes");
-      openGameById(requestedGameId);
+  if (isNotesRoute) {
+    // Both at once; a catalog failure is reported as usual (renderRoute throws), a module failure here.
+    const catalogLoading = ensureFullCatalog();
+    let route;
+    try {
+      route = await loadNotesRoute();
+    } catch (error) {
+      catalogLoading.catch(() => {});
+      console.error(error);
+      if (isCurrentRender()) {
+        renderNotesLoadError();
+      }
       return;
     }
-
-    if (shouldCreate) {
-      notes.ui.creatingGame = true;
-      notes.ui.screen = "setup";
-      notes.ui.setupDraft = createSetupDraftFromGames(notes.games);
-      window.history.replaceState({}, "", "/notes");
-    } else if (previousPath !== "/notes") {
-      // Coming back from an encyclopedia page mid-game (the 百科 link in the stage bar) resumes that game;
-      // a fresh page load still starts on the saved-games list.
-      const resumeGame = Boolean(previousPath) && notes.ui.screen === "game";
-      if (notes.ui.screen !== "setup" && !resumeGame) {
-        notes.ui.screen = "home";
-      }
+    await catalogLoading;
+    if (!isCurrentRender()) {
+      return; // the user went elsewhere while it loaded
     }
-    renderNotesPage();
+    route.renderNotesRoute(previousPath);
     return;
   }
 
@@ -171,6 +218,9 @@ async function loadInitialCatalog() {
   } catch (error) {
     console.error(error);
     renderLoadError();
+  }
+  if (!isNotesPath(window.location.pathname)) {
+    prefetchNotesRoute();
   }
 }
 
@@ -235,7 +285,7 @@ document.addEventListener("click", (event) => {
   if (button.type !== "checkbox") {
     event.preventDefault();
   }
-  handleNotesAction(button);
+  notesRoute?.handleNotesAction(button);
 });
 
 document.addEventListener("input", (event) => {
@@ -255,7 +305,7 @@ document.addEventListener("input", (event) => {
   }
 
   if (event.target.closest(".notes-setup, .notes-shell, .notes-home")) {
-    handleNotesFieldChange(event.target);
+    notesRoute?.handleNotesFieldChange(event.target);
   }
 });
 
@@ -268,7 +318,7 @@ document.addEventListener("submit", (event) => {
 
 document.addEventListener("change", (event) => {
   if (event.target.matches("[data-notes-import]")) {
-    void handleNotesImportFile(event.target);
+    void notesRoute?.handleNotesImportFile(event.target);
     return;
   }
 
@@ -294,7 +344,7 @@ document.addEventListener("change", (event) => {
   }
 
   if (event.target.closest(".notes-setup, .notes-shell, .notes-home")) {
-    handleNotesFieldChange(event.target, true);
+    notesRoute?.handleNotesFieldChange(event.target, true);
   }
 });
 
@@ -368,11 +418,14 @@ document.addEventListener("pointerup", (event) => {
     return;
   }
 
+  if (!notesRoute) {
+    return;
+  }
   const notes = ensureNotesState();
   if (deltaX > 0) {
-    toggleGameFavorite(notes, gameId);
+    notesRoute.toggleGameFavorite(notes, gameId);
   } else {
-    deleteSavedGames(notes, [gameId], "删除这个对局？");
+    notesRoute.deleteSavedGames(notes, [gameId], "删除这个对局？");
   }
 });
 

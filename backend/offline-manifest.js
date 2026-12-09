@@ -22,6 +22,8 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { buildDependencyGraph, collectReachable } = require("./module-graph");
+
 const DEFAULT_FRONTEND_DIR = path.resolve(__dirname, "..", "frontend");
 
 // What the page needs to run: markup, styles and modules. Images are left out on purpose: the local ones
@@ -84,8 +86,11 @@ function statSignature(frontendDir, files) {
 
 function buildManifest(frontendDir, files, signature) {
   const hashes = new Map();
+  const sources = new Map();
   files.forEach(({ relativePath, absolutePath }) => {
-    hashes.set(relativePath, sha256(fs.readFileSync(absolutePath)));
+    const content = fs.readFileSync(absolutePath);
+    hashes.set(relativePath, sha256(content));
+    sources.set(relativePath, content.toString("utf8"));
   });
 
   const swPath = path.join(frontendDir, SERVICE_WORKER_FILE);
@@ -98,12 +103,25 @@ function buildManifest(frontendDir, files, signature) {
     .join("\n");
 
   return {
+    // Static imports and @imports between the files, for the shell's preload list.
+    dependencies: safeDependencyGraph(sources),
     files: relativePaths,
     hashes,
     signature,
     swSource,
     version: sha256(versionInput).slice(0, 16),
   };
+}
+
+// Preloading is an optimisation: whatever goes wrong while working out the graph, the manifest (and so
+// the shell, /sw.js and every /v/ file) is still built, only with fewer preload tags.
+function safeDependencyGraph(sources) {
+  try {
+    return buildDependencyGraph(sources);
+  } catch (error) {
+    console.warn("Preload graph: could not be built, the page shell goes without preload tags:", error);
+    return new Map();
+  }
 }
 
 /**
@@ -158,16 +176,136 @@ function parseVersionedPath(pathname) {
   return { relativePath, version };
 }
 
+// The tags of an HTML document and their attributes, enough to find the shell's entry points.
+function readTags(html, tagName) {
+  const tags = [];
+  const tagPattern = tagName === "script" ? /<script\b([^>]*)>/gi : /<link\b([^>]*)>/gi;
+  let match;
+  while ((match = tagPattern.exec(html))) {
+    const attributes = {};
+    const attributePattern = /([a-zA-Z-]+)(?:\s*=\s*"([^"]*)")?/g;
+    let attribute;
+    while ((attribute = attributePattern.exec(match[1]))) {
+      attributes[attribute[1].toLowerCase()] = attribute[2] === undefined ? "" : attribute[2];
+    }
+    tags.push(attributes);
+  }
+  return tags;
+}
+
+// "/scripts/main.js" -> "scripts/main.js" when it names a precached file, else null.
+function precachedPath(url, precached) {
+  if (typeof url !== "string" || !url.startsWith("/") || url.startsWith("//")) {
+    return null;
+  }
+  const relativePath = url.slice(1);
+  return precached.has(relativePath) ? relativePath : null;
+}
+
+// The directory, next to an entry module, of the modules that page routes load on demand: the route
+// /<name> loads <entry dir>/routes/<name>.js with import() (frontend/scripts/router.js).
+const ROUTE_MODULE_DIRECTORY = "routes";
+
+// The on-demand module of the page at pathname ("/notes" -> "scripts/routes/notes.js"), if there is one.
+// Only single-segment routes, as in the router: "/notes/x" is a not-found page.
+function routeModule(entry, pathname, precached) {
+  const segments = String(pathname || "").split("/").filter(Boolean);
+  const segment = segments.length === 1 ? segments[0] : "";
+  if (!/^[a-z0-9-]+$/i.test(segment)) {
+    return null;
+  }
+  const directory = path.posix.dirname(entry);
+  const relativePath = `${directory === "." ? "" : `${directory}/`}${ROUTE_MODULE_DIRECTORY}/${segment}.js`;
+  return precached.has(relativePath) ? relativePath : null;
+}
+
+/**
+ * What the shell should ask for up front so that a cold load fetches everything in one round: every
+ * module statically reachable from its entry module scripts, and every stylesheet its stylesheets pull in
+ * through @import (all levels), minus the files the shell itself already names. Modules the page only
+ * loads in a Worker or through import() are not reachable and are not listed, except the module of the
+ * page being opened (pathname, see routeModule) and what it imports: /notes gets the notes page's
+ * modules, the home page does not. Without a pathname (the Service Worker's copy of the shell, used for
+ * every route) only the entry's own imports are listed.
+ */
+function shellPreloads(html, manifest, pathname = "") {
+  const precached = new Set(manifest.files);
+  const graph = manifest.dependencies || new Map();
+  const named = new Set();
+  const moduleEntries = [];
+  const styleEntries = [];
+
+  readTags(html, "script").forEach((attributes) => {
+    const relativePath = precachedPath(attributes.src, precached);
+    if (relativePath) {
+      named.add(relativePath);
+      if (attributes.type === "module") {
+        moduleEntries.push(relativePath);
+      }
+    }
+  });
+  readTags(html, "link").forEach((attributes) => {
+    const relativePath = precachedPath(attributes.href, precached);
+    if (relativePath) {
+      named.add(relativePath);
+      if (String(attributes.rel).toLowerCase().split(/\s+/).includes("stylesheet")) {
+        styleEntries.push(relativePath);
+      }
+    }
+  });
+
+  const routeEntries = moduleEntries
+    .map((entry) => routeModule(entry, pathname, precached))
+    .filter(Boolean);
+  const notNamed = (relativePath) => !named.has(relativePath);
+  return {
+    modules: collectReachable(graph, [...moduleEntries, ...routeEntries])
+      .filter((file) => file.endsWith(".js"))
+      .filter(notNamed),
+    styles: collectReachable(graph, styleEntries).filter((file) => file.endsWith(".css")).filter(notNamed),
+  };
+}
+
 /**
  * index.html with every root-relative src/href that names a precached file ("/styles.css",
- * "/scripts/main.js") moved under /v/<version>/. Navigation links (/notes, /roles…) are not files and
- * stay as they are.
+ * "/scripts/main.js") moved under /v/<version>/, and preload tags for what those files import, all
+ * under the same version (see shellPreloads; pathname is the page route the shell is sent for).
+ * Navigation links (/notes, /roles…) are not files and stay as they are.
  */
-function renderShellHtml(html, manifest) {
+function renderShellHtml(html, manifest, pathname = "") {
+  const source = String(html);
   const precached = new Set(manifest.files);
-  return String(html).replace(/(\s(?:src|href)=")\/([^"?#]+)"/g, (match, prefix, relativePath) =>
+  let rendered = source.replace(/(\s(?:src|href)=")\/([^"?#]+)"/g, (match, prefix, relativePath) =>
     precached.has(relativePath) ? `${prefix}${versionedUrl(manifest.version, relativePath)}"` : match,
   );
+
+  let preloads = { modules: [], styles: [] };
+  try {
+    preloads = shellPreloads(source, manifest, pathname);
+  } catch (error) {
+    console.warn("Preload graph: no preload tags for this shell:", error);
+  }
+  const tags = [
+    // Stylesheets first: they block rendering. Same request as the @import's, so the browser reuses it.
+    ...preloads.styles.map(
+      (relativePath) => `<link rel="preload" as="style" href="${versionedUrl(manifest.version, relativePath)}" />`,
+    ),
+    ...preloads.modules.map(
+      (relativePath) => `<link rel="modulepreload" href="${versionedUrl(manifest.version, relativePath)}" />`,
+    ),
+  ];
+  const headEnd = rendered.search(/<\/head>/i);
+  if (tags.length && headEnd !== -1) {
+    // On their own lines just above </head>, indented one step more than it.
+    const lineStart = rendered.lastIndexOf("\n", headEnd) + 1;
+    const before = rendered.slice(lineStart, headEnd);
+    const at = /^[ \t]*$/.test(before) ? lineStart : headEnd;
+    const indent = at === lineStart ? before + "  " : "";
+    const newline = rendered.includes("\r\n") ? "\r\n" : "\n";
+    const lines = tags.map((tag) => indent + tag + newline).join("");
+    rendered = rendered.slice(0, at) + (at === lineStart ? "" : newline) + lines + rendered.slice(at);
+  }
+  return rendered;
 }
 
 /**
@@ -195,5 +333,6 @@ module.exports = {
   renderServiceWorkerScript,
   renderShellHtml,
   sha256,
+  shellPreloads,
   versionedUrl,
 };
