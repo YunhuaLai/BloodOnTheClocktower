@@ -666,7 +666,7 @@ function remapLoadedSeats(game, players, normalizedPlayers) {
   return target;
 }
 
-function normalizeGame(game, index) {
+export function normalizeGame(game, index) {
   const fallbackSetup = createDefaultSetupDraft();
   const fallbackPhase = parseLegacyPhase(game);
   const scriptMode = getValidScriptMode(
@@ -915,6 +915,75 @@ function writeNotesState() {
   }
 
   setNotesSaveProblem("");
+  notesSavedListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch (error) {
+      console.warn("Notes saved listener failed", error);
+    }
+  });
+  return true;
+}
+
+// Called after every successful write of the notes to localStorage (云同步 schedules an upload).
+const notesSavedListeners = new Set();
+
+export function onNotesSaved(listener) {
+  notesSavedListeners.add(listener);
+  return () => notesSavedListeners.delete(listener);
+}
+
+/**
+ * Applies games downloaded by 云同步: `games` (raw game objects) replace the local games with the same id
+ * or are added; `removeIds` are deleted. Saves at once. Returns true if anything changed.
+ */
+export function applyCloudChanges({ games = [], removeIds = [] } = {}) {
+  const notes = ensureNotesState();
+  const remove = new Set(removeIds);
+  const before = notes.games.length;
+  let changed = false;
+
+  if (remove.size) {
+    notes.games = notes.games.filter((game) => !remove.has(game.id));
+    changed = notes.games.length !== before;
+  }
+
+  const added = [];
+  games.forEach((raw, index) => {
+    let normalized;
+    try {
+      normalized = normalizeGame(raw, notes.games.length + index);
+    } catch (error) {
+      console.warn("A game from the cloud could not be read; it is left out", error);
+      return;
+    }
+    const existingIndex = notes.games.findIndex((game) => game.id === normalized.id);
+    if (existingIndex >= 0) {
+      notes.games[existingIndex] = normalized;
+    } else {
+      added.push(normalized);
+    }
+    changed = true;
+  });
+  if (added.length) {
+    notes.games = [...added, ...notes.games];
+  }
+
+  if (!changed) {
+    return false;
+  }
+
+  notes.ui.selectedSavedGameIds = (notes.ui.selectedSavedGameIds || []).filter((id) =>
+    notes.games.some((game) => game.id === id),
+  );
+  if (!notes.games.some((game) => game.id === notes.activeGameId)) {
+    notes.activeGameId = notes.games[0]?.id || "";
+    notes.ui.selectedPlayerId = "";
+    if (notes.ui.screen === "game") {
+      notes.ui.screen = "home";
+    }
+  }
+  saveNotesState({ immediate: true, touch: false });
   return true;
 }
 

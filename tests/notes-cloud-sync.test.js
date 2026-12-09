@@ -1,0 +1,382 @@
+// 云同步（notes-cloud.js / notes-cloud-merge.js）：合并规则，以及对着一个假的 Supabase（fetch 桩）
+// 走一遍验证码登录、上传、下载、删除同步、令牌刷新。CSP 要放行 cloud-config.js 里的 Supabase 地址。
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const http = require("node:http");
+const os = require("node:os");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+const NOTES_KEY = "botc-game-notes-v1";
+const CLOUD_KEY = "botc-notes-cloud-v1";
+const USER_ID = "00000000-0000-4000-8000-000000000001";
+
+// A stand-in for the Supabase project: auth (otp / verify / refresh / logout) and the notes_games table.
+function createFakeSupabase() {
+  const rows = new Map();
+  const calls = [];
+  let tokenCount = 0;
+  const control = { failRest: false, expireNextToken: false };
+
+  const issueSession = () => {
+    tokenCount += 1;
+    return {
+      access_token: `access-${tokenCount}`,
+      refresh_token: `refresh-${tokenCount}`,
+      expires_in: 3600,
+      expires_at: Math.floor(Date.now() / 1000) + (control.expireNextToken ? -10 : 3600),
+      user: { id: USER_ID, email: "player@example.com" },
+    };
+  };
+  const json = (status, body) => ({
+    ok: status >= 200 && status < 300,
+    status,
+    text: async () => (body === undefined ? "" : JSON.stringify(body)),
+  });
+
+  async function fetch(url, init = {}) {
+    const parsed = new URL(url);
+    const method = init.method || "GET";
+    const body = init.body ? JSON.parse(init.body) : undefined;
+    const headers = init.headers || {};
+    calls.push({ method, path: parsed.pathname, search: parsed.search, body, headers });
+    assert.ok(headers.apikey, "every request carries the publishable key");
+
+    if (parsed.pathname === "/auth/v1/otp") {
+      return json(200, {});
+    }
+    if (parsed.pathname === "/auth/v1/verify") {
+      if (body.token !== "123456") {
+        return json(403, { code: 403, error_code: "otp_expired", msg: "Token has expired or is invalid" });
+      }
+      const session = issueSession();
+      control.expireNextToken = false;
+      return json(200, session);
+    }
+    if (parsed.pathname === "/auth/v1/token") {
+      return json(200, issueSession());
+    }
+    if (parsed.pathname === "/auth/v1/user") {
+      return headers.Authorization === "Bearer link-access"
+        ? json(200, { id: USER_ID, email: "player@example.com" })
+        : json(401, { msg: "invalid JWT" });
+    }
+    if (parsed.pathname === "/auth/v1/logout") {
+      return json(204);
+    }
+
+    if (parsed.pathname === "/rest/v1/notes_games") {
+      assert.match(headers.Authorization || "", /^Bearer (access-\d+|link-access)$/);
+      if (control.failRest) {
+        return json(404, { code: "PGRST205", message: "Could not find the table 'public.notes_games'" });
+      }
+      if (method === "GET") {
+        const filter = parsed.searchParams.get("game_id");
+        let list = [...rows.values()];
+        if (filter) {
+          const ids = JSON.parse(`[${filter.replace(/^in\.\(/, "").replace(/\)$/, "")}]`);
+          list = list.filter((row) => ids.includes(row.game_id));
+        }
+        const columns = parsed.searchParams.get("select").split(",");
+        return json(200, list.map((row) => Object.fromEntries(columns.map((column) => [column, row[column]]))));
+      }
+      if (method === "POST") {
+        assert.match(headers.Prefer || "", /resolution=merge-duplicates/);
+        body.forEach((row) => {
+          assert.equal(row.user_id, USER_ID);
+          rows.set(row.game_id, JSON.parse(JSON.stringify(row)));
+        });
+        return json(201);
+      }
+    }
+    return json(404, { message: "not found" });
+  }
+
+  return { rows, calls, control, fetch };
+}
+
+async function loadFrontend(t, { storage = new Map() } = {}) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-cloud-sync-"));
+  const previous = { window: global.window, document: global.document, fetch: global.fetch };
+  const supabase = createFakeSupabase();
+  const panel = { innerHTML: "", querySelector: () => null };
+
+  global.window = {
+    clearTimeout,
+    setTimeout,
+    confirm: () => true,
+    alert: () => {},
+    addEventListener: () => {},
+    location: { origin: "http://localhost:3000", pathname: "/notes", search: "", hash: "" },
+    history: { state: null, replaceState() {} },
+    localStorage: {
+      getItem: (key) => (storage.has(key) ? storage.get(key) : null),
+      setItem: (key, value) => storage.set(key, String(value)),
+      removeItem: (key) => storage.delete(key),
+      get length() {
+        return storage.size;
+      },
+      key: (index) => [...storage.keys()][index] ?? null,
+    },
+  };
+  global.document = {
+    title: "",
+    visibilityState: "visible",
+    addEventListener: () => {},
+    querySelector: (selector) => (selector === "[data-cloud-panel]" ? panel : null),
+    querySelectorAll: () => [],
+    getElementById: () => null,
+  };
+  global.fetch = supabase.fetch;
+
+  fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
+  fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
+  const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
+  const modules = {
+    storage,
+    supabase,
+    panel,
+    state: (await load("state.js")).state,
+    notes: await load("notes-state.js"),
+    cloud: await load("notes/notes-cloud.js"),
+    render: await load("notes/notes-cloud-render.js"),
+    merge: await load("notes/notes-cloud-merge.js"),
+  };
+  modules.state.roles = [];
+  modules.state.scripts = [];
+  modules.notes.ensureNotesState();
+
+  t.after(() => {
+    modules.cloud.resetCloudSyncForTests();
+    modules.notes.flushNotesState();
+    global.window = previous.window;
+    global.document = previous.document;
+    global.fetch = previous.fetch;
+    const resolved = path.resolve(directory);
+    assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
+    fs.rmSync(resolved, { recursive: true, force: true });
+  });
+  return modules;
+}
+
+function addGame(modules, title, updatedAt) {
+  const game = modules.notes.createGameFromSetup({ title, scriptMode: "custom", playerCount: 5, selfSeat: 1, mode: "player" });
+  game.updatedAt = updatedAt;
+  modules.state.notes.games.unshift(game);
+  modules.state.notes.activeGameId = game.id;
+  return game;
+}
+
+async function signIn(modules) {
+  await modules.cloud.requestEmailCode("player@example.com");
+  assert.equal(modules.cloud.getCloudState().step, "code");
+  await modules.cloud.verifyEmailCode("123456");
+  assert.equal(modules.cloud.getCloudState().signedIn, true);
+  await modules.cloud.syncNow();
+}
+
+test("planCloudSync: newer side wins, local deletions become tombstones, cloud tombstones delete", async (t) => {
+  const { merge } = await loadFrontend(t);
+  const at = (minute) => `2026-12-10T10:${String(minute).padStart(2, "0")}:00.000Z`;
+  const plan = merge.planCloudSync({
+    localGames: [
+      { id: "same", updatedAt: at(1) },
+      { id: "local-newer", updatedAt: at(5) },
+      { id: "remote-newer", updatedAt: at(1) },
+      { id: "local-only", updatedAt: at(1) },
+      { id: "deleted-remotely", updatedAt: at(1) },
+      { id: "edited-after-delete", updatedAt: at(9) },
+    ],
+    remoteRows: [
+      { game_id: "same", deleted: false, client_updated_at: at(1) },
+      { game_id: "local-newer", deleted: false, client_updated_at: at(2) },
+      { game_id: "remote-newer", deleted: false, client_updated_at: at(3) },
+      { game_id: "deleted-remotely", deleted: true, client_updated_at: at(4) },
+      { game_id: "edited-after-delete", deleted: true, client_updated_at: at(4) },
+      { game_id: "deleted-here", deleted: false, client_updated_at: at(1) },
+      { game_id: "new-elsewhere", deleted: false, client_updated_at: at(1) },
+      { game_id: "changed-after-local-delete", deleted: false, client_updated_at: at(7) },
+      { game_id: "old-tombstone", deleted: true, client_updated_at: at(1) },
+    ],
+    syncedVersions: { "deleted-here": at(1), "changed-after-local-delete": at(1) },
+    now: at(30),
+  });
+
+  assert.deepEqual(plan.push.sort(), ["edited-after-delete", "local-newer", "local-only"]);
+  assert.deepEqual(plan.pull.sort(), ["changed-after-local-delete", "new-elsewhere", "remote-newer"]);
+  assert.deepEqual(plan.removeLocal, ["deleted-remotely"]);
+  assert.deepEqual(plan.pushDeletes, [{ game_id: "deleted-here", client_updated_at: at(30) }]);
+  assert.deepEqual(Object.keys(plan.inSync), ["same"]);
+});
+
+test("log in with the emailed code, upload local games and download the cloud's", async (t) => {
+  const modules = await loadFrontend(t);
+  const local = addGame(modules, "本机对局", "2026-12-10T09:00:00.000Z");
+  modules.supabase.rows.set("game-remote", {
+    user_id: USER_ID,
+    game_id: "game-remote",
+    deleted: false,
+    client_updated_at: "2026-12-09T20:00:00.000Z",
+    data: { id: "game-remote", title: "另一台设备的对局", playerCount: 5, players: [] },
+  });
+
+  await signIn(modules);
+
+  const state = modules.cloud.getCloudState();
+  assert.equal(state.status, "idle", state.error);
+  assert.equal(state.accountEmail, "player@example.com");
+  assert.ok(state.lastSyncedAt);
+  assert.equal(modules.supabase.rows.get(local.id).data.title, "本机对局");
+  assert.equal(modules.supabase.rows.get(local.id).client_updated_at, "2026-12-10T09:00:00.000Z");
+
+  const downloaded = modules.state.notes.games.find((game) => game.id === "game-remote");
+  assert.equal(downloaded?.title, "另一台设备的对局");
+  assert.equal(downloaded.updatedAt, "2026-12-09T20:00:00.000Z");
+  assert.equal(modules.cloud.takeCloudDataChange(), true);
+
+  // Both games survive a reload: they are in localStorage, and the session is kept separately.
+  const saved = JSON.parse(modules.storage.get(NOTES_KEY));
+  assert.deepEqual(saved.games.map((game) => game.id).sort(), [local.id, "game-remote"].sort());
+  const cloudStored = JSON.parse(modules.storage.get(CLOUD_KEY));
+  assert.equal(cloudStored.session.user.id, USER_ID);
+  assert.deepEqual(Object.keys(cloudStored.syncedVersions).sort(), [local.id, "game-remote"].sort());
+
+  // Nothing new: a second sync uploads nothing.
+  const posts = modules.supabase.calls.filter((call) => call.method === "POST" && call.path === "/rest/v1/notes_games").length;
+  await modules.cloud.syncNow();
+  assert.equal(
+    modules.supabase.calls.filter((call) => call.method === "POST" && call.path === "/rest/v1/notes_games").length,
+    posts,
+  );
+});
+
+test("a game deleted here is deleted in the cloud, and one deleted elsewhere is deleted here", async (t) => {
+  const modules = await loadFrontend(t);
+  const keep = addGame(modules, "保留", "2026-12-10T09:00:00.000Z");
+  const drop = addGame(modules, "删掉", "2026-12-10T09:01:00.000Z");
+  modules.state.notes.ui.screen = "home";
+  await signIn(modules);
+
+  modules.state.notes.games = modules.state.notes.games.filter((game) => game.id !== drop.id);
+  modules.notes.saveNotesState({ immediate: true, touch: false });
+  await modules.cloud.syncNow();
+  const tombstone = modules.supabase.rows.get(drop.id);
+  assert.equal(tombstone.deleted, true);
+  assert.equal(tombstone.data, null);
+
+  // Another device deletes the other one later.
+  modules.supabase.rows.set(keep.id, {
+    ...modules.supabase.rows.get(keep.id),
+    deleted: true,
+    data: null,
+    client_updated_at: "2026-12-10T11:00:00.000Z",
+  });
+  await modules.cloud.syncNow();
+  assert.equal(modules.state.notes.games.length, 0);
+  assert.equal(modules.state.notes.activeGameId, "");
+});
+
+test("the game open on screen is not replaced; it is updated once the user leaves it", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = addGame(modules, "旧标题", "2026-12-10T09:00:00.000Z");
+  modules.state.notes.ui.screen = "home";
+  await signIn(modules);
+
+  modules.supabase.rows.set(game.id, {
+    ...modules.supabase.rows.get(game.id),
+    data: { ...modules.supabase.rows.get(game.id).data, title: "新标题" },
+    client_updated_at: "2026-12-10T12:00:00.000Z",
+  });
+  modules.state.notes.ui.screen = "game";
+  await modules.cloud.syncNow();
+  assert.equal(modules.state.notes.games[0].title, "旧标题");
+
+  modules.state.notes.ui.screen = "home";
+  await modules.cloud.syncNow();
+  assert.equal(modules.state.notes.games[0].title, "新标题");
+});
+
+test("the email's login link (no code) signs in on /notes and starts a sync", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = addGame(modules, "链接登录", "2026-12-10T09:00:00.000Z");
+  const replaced = [];
+  window.history.replaceState = (_state, _title, url) => replaced.push(url);
+  window.location.hash = "#access_token=link-access&refresh_token=link-refresh&expires_in=3600&token_type=bearer&type=magiclink";
+
+  const changes = new Promise((resolve) => {
+    modules.cloud.onCloudChange(() => {
+      if (modules.supabase.rows.has(game.id)) resolve();
+    });
+  });
+  modules.cloud.initCloudSync();
+  await changes;
+
+  // The tokens are taken out of the address bar.
+  assert.deepEqual(replaced, ["/notes"]);
+  const state = modules.cloud.getCloudState();
+  assert.equal(state.signedIn, true);
+  assert.equal(state.accountEmail, "player@example.com");
+  assert.equal(modules.supabase.rows.get(game.id).data.title, "链接登录");
+});
+
+test("an expired login link says so", async (t) => {
+  const modules = await loadFrontend(t);
+  window.location.hash = "#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired";
+  const changed = new Promise((resolve) => modules.cloud.onCloudChange(resolve));
+  modules.cloud.initCloudSync();
+  await changed;
+  assert.equal(modules.cloud.getCloudState().signedIn, false);
+  assert.equal(modules.cloud.getCloudState().message.text, "登录链接已失效，请重新发送登录邮件。");
+});
+
+test("a wrong code, an expired token and a missing table are reported in Chinese", async (t) => {
+  const modules = await loadFrontend(t);
+  await modules.cloud.requestEmailCode("player@example.com");
+  assert.equal(await modules.cloud.verifyEmailCode("000000"), false);
+  assert.equal(modules.cloud.getCloudState().message.text, "验证码错误或已过期，请重新获取。");
+  assert.equal(modules.cloud.getCloudState().signedIn, false);
+
+  assert.equal(await modules.cloud.requestEmailCode("not-an-email"), false);
+  assert.equal(modules.cloud.getCloudState().message.text, "请输入正确的邮箱地址。");
+
+  // An access token that has run out is refreshed before the next request.
+  modules.supabase.control.expireNextToken = true;
+  await modules.cloud.requestEmailCode("player@example.com");
+  await modules.cloud.verifyEmailCode("123456");
+  await modules.cloud.syncNow();
+  assert.ok(modules.supabase.calls.some((call) => call.path === "/auth/v1/token"));
+  assert.equal(modules.cloud.getCloudState().status, "idle");
+
+  modules.supabase.control.failRest = true;
+  await modules.cloud.syncNow();
+  const state = modules.cloud.getCloudState();
+  assert.equal(state.status, "error");
+  assert.match(state.error, /notes_games/);
+
+  // The card shows it.
+  assert.match(modules.render.renderCloudPanel(), /notes_games/);
+
+  await modules.cloud.signOut();
+  assert.equal(modules.cloud.getCloudState().signedIn, false);
+  assert.equal(JSON.parse(modules.storage.get(CLOUD_KEY)).session, null);
+});
+
+test("the server's CSP lets the page reach the Supabase project in cloud-config.js", async (t) => {
+  const source = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/cloud-config.js"), "utf8");
+  const url = source.match(/SUPABASE_URL\s*=\s*"([^"]+)"/)[1];
+  const { server } = require("../backend/server.js");
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const { port } = server.address();
+  const csp = await new Promise((resolve, reject) => {
+    http
+      .get({ host: "127.0.0.1", port, path: "/no-such-file.txt" }, (response) => {
+        response.resume();
+        resolve(response.headers["content-security-policy"]);
+      })
+      .on("error", reject);
+  });
+  const connectSrc = csp.split(";").map((part) => part.trim()).find((part) => part.startsWith("connect-src"));
+  assert.equal(connectSrc, `connect-src 'self' ${new URL(url).origin}`);
+});

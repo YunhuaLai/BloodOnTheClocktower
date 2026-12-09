@@ -6,12 +6,16 @@
 
 import { handleNotesAction, handleNotesFieldChange, handleNotesImportFile, handleSetupScriptImportFile } from "../notes-actions.js";
 import { createSetupDraftFromGames, ensureNotesState } from "../notes-state.js";
+import { initCloudSync, onCloudChange, takeCloudDataChange } from "../notes/notes-cloud.js";
+import { handleCloudFormSubmit } from "../notes/notes-cloud-actions.js";
+import { refreshCloudPanel } from "../notes/notes-cloud-render.js";
 import { deleteSavedGames, openGameById, toggleGameFavorite } from "../notes/notes-game-actions.js";
 import { releaseNotesSheet } from "../notes/notes-sheet.js";
 import { renderNotesPage } from "../notes/notes-shell.js";
 
 export {
   deleteSavedGames,
+  handleCloudFormSubmit,
   handleNotesAction,
   handleNotesFieldChange,
   handleNotesImportFile,
@@ -22,7 +26,37 @@ export {
 
 // Renders /notes (the catalog is already loaded). previousPath is the page the app showed before
 // ("/notes/" counts as /notes).
+let cloudStarted = false;
+
+function isNotesPageShown() {
+  const segments = window.location.pathname.split("/").filter(Boolean);
+  return segments.length === 1 && segments[0] === "notes";
+}
+
+// 云同步 starts the first time /notes is shown. A sync that changed the games redraws the saved-games
+// list on the home screen; the game being played is never redrawn under the user (see notes-cloud.js).
+function startCloudSync() {
+  if (cloudStarted) {
+    return;
+  }
+  cloudStarted = true;
+  onCloudChange(() => {
+    const changed = takeCloudDataChange();
+    if (!isNotesPageShown()) {
+      return;
+    }
+    const screen = ensureNotesState().ui.screen;
+    if (changed && screen === "home") {
+      renderNotesPage();
+      return;
+    }
+    refreshCloudPanel();
+  });
+  initCloudSync();
+}
+
 export function renderNotesRoute(previousPath) {
+  startCloudSync();
   const notes = ensureNotesState();
   const params = new URLSearchParams(window.location.search);
   const shouldCreate = params.get("create") === "1";

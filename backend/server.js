@@ -51,8 +51,21 @@ const SHELL_PATH = path.join(FRONTEND_DIR, "index.html");
 const offlineManifest = createOfflineManifestSource(FRONTEND_DIR);
 // /v/<version>/ URLs are content-addressed (see offline-manifest.js), so they never need revalidating.
 const VERSIONED_CACHE_CONTROL = "public, max-age=31536000, immutable";
+// The notes page's 云同步 talks to Supabase from the browser (frontend/scripts/cloud-config.js): allow that
+// one origin, read from the same file so the two never disagree.
+function readCloudSyncOrigin() {
+  try {
+    const source = fs.readFileSync(path.join(FRONTEND_DIR, "scripts", "cloud-config.js"), "utf8");
+    const match = source.match(/SUPABASE_URL\s*=\s*"([^"]+)"/);
+    return match ? new URL(match[1]).origin : "";
+  } catch (error) {
+    console.warn("Could not read the cloud sync origin from cloud-config.js", error);
+    return "";
+  }
+}
+const CLOUD_SYNC_ORIGIN = readCloudSyncOrigin();
 const SECURITY_HEADERS = {
-  "Content-Security-Policy": "default-src 'self'; img-src 'self' https: data:; manifest-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+  "Content-Security-Policy": `default-src 'self'; img-src 'self' https: data:; manifest-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'${CLOUD_SYNC_ORIGIN ? ` ${CLOUD_SYNC_ORIGIN}` : ""}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",

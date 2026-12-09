@@ -9,6 +9,7 @@ import { renderPlayersTab } from "./notes-players-tab-render.js";
 import { getClaimedRole } from "./notes-role-info.js";
 import { renderRoleInfoRoleDatalists } from "./notes-role-info-fields.js";
 import { renderNotesSaveAlert } from "./notes-save-alert.js";
+import { renderCloudPanel } from "./notes-cloud-render.js";
 import { renderNotesSheet, syncNotesSheet } from "./notes-sheet.js";
 import { renderStorytellerTab } from "./notes-storyteller-render.js";
 import { parseTimelinePhase, rememberTimelineGroupState, renderInferenceTab, renderTimelineTab } from "./notes-timeline-render.js";
@@ -1186,6 +1187,8 @@ function renderNotesHome(notes) {
           <input type="file" accept=".json,application/json" data-notes-import hidden />
         </div>
       </div>
+
+      ${renderCloudPanel()}
 
       ${
         notes.games.length
