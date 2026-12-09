@@ -10,6 +10,7 @@
 - `audit-*`：输出分析报告，不写入文件。
 - `manage-*`：带子命令的导入/导出工具。
 - `clean-*` / `dedupe-*` / `cache-*`：执行具体维护动作，通常支持 dry-run 或过滤参数。
+- `generate-*`：生成要提交的文件；默认 dry-run，加 `--write` 才写入。
 
 ## 常用命令
 
@@ -22,6 +23,8 @@
 | 导入官方 JSON | `npm run official:import -- <json或目录>` | `node scripts/manage-official-json.js import <json或目录>` |
 | 导出官方 JSON | `npm run official:export -- <scriptId或名称> <输出文件>` | `node scripts/manage-official-json.js export <scriptId或名称> <输出文件>` |
 | 缓存远程图片 | `npm run images:cache -- [参数]` | `node scripts/cache-library-images.js [参数]` |
+| 检查应用图标是否需要重新生成 | `npm run icons:check` | `node scripts/generate-app-icons.js` |
+| 生成应用图标（PWA / apple-touch-icon / favicon，写入 `frontend/assets/icons/`） | `npm run icons:generate` | `node scripts/generate-app-icons.js --write` |
 | 检查技能术语 metadata | `npm run ability-terms:check` | `node scripts/sync-ability-terms.js` |
 | 写入技能术语 metadata | `npm run ability-terms:sync` | `node scripts/sync-ability-terms.js --write` |
 | 检查技能语义结构 | `npm run ability-semantics:check` | `node scripts/sync-ability-semantics.js` |
