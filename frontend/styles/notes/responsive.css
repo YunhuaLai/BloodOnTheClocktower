@@ -391,6 +391,7 @@
   }
 
   .player-roundtable-seat--judgement-suspect .player-seat-flags b:first-child {
+    color: var(--on-gold);
     background: var(--gold);
   }
 
