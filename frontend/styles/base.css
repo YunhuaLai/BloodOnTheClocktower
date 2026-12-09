@@ -118,17 +118,36 @@ textarea {
   outline-offset: 2px;
 }
 
-.theme-toggle-icon::before {
-  content: "\25D0";
-  font-size: 16px;
+/* The button carries all three labels; the one matching <html data-theme> shows (no data-theme counts as
+   跟随系统). The icon is drawn here rather than a glyph, so it looks the same on every font and phone:
+   自动 a half-filled circle, 浅色 a dot in a ring, 深色 a crescent. */
+.theme-toggle-text {
+  display: none;
 }
 
-.theme-toggle[data-theme-choice="light"] .theme-toggle-icon::before {
-  content: "\2600";
+:root:not([data-theme="light"]):not([data-theme="dark"]) .theme-toggle-text[data-theme-label="system"],
+:root[data-theme="light"] .theme-toggle-text[data-theme-label="light"],
+:root[data-theme="dark"] .theme-toggle-text[data-theme-label="dark"] {
+  display: inline;
 }
 
-.theme-toggle[data-theme-choice="dark"] .theme-toggle-icon::before {
-  content: "\263E";
+.theme-toggle-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+
+:root[data-theme="light"] .theme-toggle-icon {
+  background: radial-gradient(circle, currentColor 0 2.5px, transparent 3px);
+}
+
+:root[data-theme="dark"] .theme-toggle-icon {
+  border: 0;
+  background: transparent;
+  box-shadow: inset -4px -2px 0 0 currentColor;
 }
 
 .nav a:hover {

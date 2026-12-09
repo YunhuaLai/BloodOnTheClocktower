@@ -5,14 +5,16 @@
 // theme-boot.js applies the stored choice before the first paint; this module keeps it applied when the
 // reader changes it: the toggle buttons ([data-theme-toggle], one in the site top bar of index.html and
 // one on the notes pages, see renderThemeToggle), other tabs changing it, and the <meta> tags.
+//
+// The buttons hold no state of their own: each carries all three labels and the stylesheet shows the one
+// matching <html data-theme> (styles/base.css). So the static top-bar button is right from the first paint,
+// a re-rendered notes page needs nothing filled in, and a choice that could not be stored (storage full or
+// blocked) still shows and cycles correctly, because the applied attribute, not storage, is the truth.
 
 export const THEME_STORAGE_KEY = "botc-theme";
 export const THEME_CHOICES = ["system", "light", "dark"];
 // The page background (--paper) of each palette: the browser's own UI colour (<meta name="theme-color">).
 export const THEME_COLORS = { light: "#f4f5f1", dark: "#121315" };
-
-const THEME_LABELS = { system: "跟随系统", light: "浅色", dark: "深色" };
-const THEME_SHORT_LABELS = { system: "自动", light: "浅色", dark: "深色" };
 
 function normalizeThemeChoice(value) {
   return value === "light" || value === "dark" ? value : "system";
@@ -26,7 +28,7 @@ function getStorage() {
   }
 }
 
-export function getThemeChoice() {
+function getStoredThemeChoice() {
   try {
     return normalizeThemeChoice(getStorage()?.getItem(THEME_STORAGE_KEY));
   } catch {
@@ -34,41 +36,22 @@ export function getThemeChoice() {
   }
 }
 
+// The choice in effect on this page: what <html data-theme> says (set by theme-boot.js before the first
+// paint, then by every change), falling back to storage only before anything has been applied.
+export function getThemeChoice() {
+  const applied = globalThis.document?.documentElement?.getAttribute?.("data-theme");
+  return applied ? normalizeThemeChoice(applied) : getStoredThemeChoice();
+}
+
 export function getNextThemeChoice(choice) {
   const index = THEME_CHOICES.indexOf(normalizeThemeChoice(choice));
   return THEME_CHOICES[(index + 1) % THEME_CHOICES.length];
 }
 
-function themeToggleLabel(choice) {
-  return `外观：${THEME_LABELS[choice]}，点按切换`;
-}
-
-// The toggle for pages rendered as HTML strings (the notes pages). Clicks are handled by
-// initThemeToggle's document listener, so nothing needs wiring after a re-render.
+// The button's markup, the same as the static one in index.html. Its accessible name is the visible label
+// with a hidden "外观：" in front ("外观：自动"). Clicks are handled by initThemeToggle's document listener.
 export function renderThemeToggle(className = "") {
-  const choice = getThemeChoice();
-  return `
-    <button
-      type="button"
-      class="theme-toggle${className ? ` ${className}` : ""}"
-      data-theme-toggle
-      data-theme-choice="${choice}"
-      aria-label="${themeToggleLabel(choice)}"
-      title="${themeToggleLabel(choice)}"
-    ><span class="theme-toggle-icon" aria-hidden="true"></span><span class="theme-toggle-text">${THEME_SHORT_LABELS[choice]}</span></button>
-  `;
-}
-
-function syncThemeToggles(choice) {
-  globalThis.document?.querySelectorAll?.("[data-theme-toggle]").forEach((button) => {
-    button.dataset.themeChoice = choice;
-    button.setAttribute("aria-label", themeToggleLabel(choice));
-    button.setAttribute("title", themeToggleLabel(choice));
-    const text = button.querySelector(".theme-toggle-text");
-    if (text) {
-      text.textContent = THEME_SHORT_LABELS[choice];
-    }
-  });
+  return `<button type="button" class="theme-toggle${className ? ` ${className}` : ""}" data-theme-toggle><span class="theme-toggle-icon" aria-hidden="true"></span><span class="visually-hidden">外观：</span><span class="theme-toggle-text" data-theme-label="system">自动</span><span class="theme-toggle-text" data-theme-label="light">浅色</span><span class="theme-toggle-text" data-theme-label="dark">深色</span></button>`;
 }
 
 function syncThemeMeta(choice) {
@@ -89,7 +72,6 @@ export function applyThemeChoice(choice) {
   const normalized = normalizeThemeChoice(choice);
   globalThis.document?.documentElement?.setAttribute("data-theme", normalized);
   syncThemeMeta(normalized);
-  syncThemeToggles(normalized);
   return normalized;
 }
 
@@ -104,7 +86,7 @@ export function setThemeChoice(choice) {
       storage?.setItem(THEME_STORAGE_KEY, normalized);
     }
   } catch {
-    // Not stored (private mode, quota): still applied for this page.
+    // Not stored (private mode, quota shared with the notes): still applied for this page.
   }
   return applyThemeChoice(normalized);
 }
@@ -127,13 +109,13 @@ export function initThemeToggle() {
       return;
     }
     event.preventDefault();
-    setThemeChoice(getNextThemeChoice(button.dataset.themeChoice || getThemeChoice()));
+    setThemeChoice(getNextThemeChoice(getThemeChoice()));
   });
 
   // Another tab changed it.
   window?.addEventListener?.("storage", (event) => {
     if (event.key === THEME_STORAGE_KEY || event.key === null) {
-      applyThemeChoice(getThemeChoice());
+      applyThemeChoice(getStoredThemeChoice());
     }
   });
 }

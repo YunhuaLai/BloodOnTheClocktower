@@ -215,8 +215,8 @@
   gap: 4px;
   padding: 8px 10px;
   font-size: 13px;
-  background: #fbf6e8;
-  border: 1px solid rgba(138, 101, 18, 0.3);
+  background: var(--gold-bg-faint);
+  border: 1px solid rgba(var(--gold-ink-rgb), 0.3);
   border-radius: 8px;
 }
 

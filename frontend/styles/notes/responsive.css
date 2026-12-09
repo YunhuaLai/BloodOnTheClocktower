@@ -543,7 +543,7 @@
 
 .notes-cycle-button--condition-poisoned {
   border-color: var(--green);
-  background: rgba(var(--teal-rgb), 0.12);
+  background: rgba(var(--green-rgb), 0.12);
 }
 
 @media (min-width: 721px) {

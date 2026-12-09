@@ -33,6 +33,7 @@
 
   --cream: #fffaf0;
   --cream-2: #f8f7ef;
+  --gold-bg-faint: #fbf6e8;
   --red-bg: #fbeff0;
   --red-bg-strong: #fbeaea;
   --red-bg-faint: #fbf8f8;
@@ -62,8 +63,10 @@
   --red-rgb: 178, 31, 45;
   --blue-rgb: 35, 104, 162;
   --teal-rgb: 8, 117, 104;
+  --green-rgb: 40, 122, 62;
   --amber-rgb: 221, 176, 51;
   --gold-deep-rgb: 154, 122, 34;
+  --gold-ink-rgb: 138, 101, 18;
   --outsider-rgb: 109, 111, 118;
   --shadow-rgb: 21, 21, 21;
 
@@ -100,6 +103,7 @@
 
     --cream: #23211b;
     --cream-2: #211f1a;
+    --gold-bg-faint: #26221a;
     --red-bg: #3a1f23;
     --red-bg-strong: #44222a;
     --red-bg-faint: #261d1f;
@@ -129,8 +133,10 @@
     --red-rgb: 240, 114, 123;
     --blue-rgb: 110, 174, 232;
     --teal-rgb: 60, 192, 173;
+    --green-rgb: 99, 192, 126;
     --amber-rgb: 227, 182, 73;
     --gold-deep-rgb: 227, 182, 73;
+    --gold-ink-rgb: 230, 192, 99;
     --outsider-rgb: 165, 168, 176;
     --shadow-rgb: 0, 0, 0;
 
@@ -166,6 +172,7 @@
 
   --cream: #23211b;
   --cream-2: #211f1a;
+  --gold-bg-faint: #26221a;
   --red-bg: #3a1f23;
   --red-bg-strong: #44222a;
   --red-bg-faint: #261d1f;
@@ -195,8 +202,10 @@
   --red-rgb: 240, 114, 123;
   --blue-rgb: 110, 174, 232;
   --teal-rgb: 60, 192, 173;
+  --green-rgb: 99, 192, 126;
   --amber-rgb: 227, 182, 73;
   --gold-deep-rgb: 227, 182, 73;
+  --gold-ink-rgb: 230, 192, 99;
   --outsider-rgb: 165, 168, 176;
   --shadow-rgb: 0, 0, 0;
 
