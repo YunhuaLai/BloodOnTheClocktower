@@ -67,6 +67,8 @@ export function createDefaultSetupDraft() {
     sourceScriptName: "",
     fabledRoleIds: [],
     fabledRoleQuery: "",
+    scriptImportText: "",
+    scriptImportResult: null,
     playerCount: 10,
     selfSeat: 1,
     mode: "player",

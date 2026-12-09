@@ -558,6 +558,90 @@ function renderSetupRolePickerResults(
   `;
 }
 
+function renderScriptImportList(label, items) {
+  if (!items?.length) {
+    return "";
+  }
+  return `
+    <div class="notes-script-import-list">
+      <strong>${escapeHtml(label)}</strong>
+      <ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>
+    </div>
+  `;
+}
+
+function renderScriptImportSkipped(count) {
+  return count > 0
+    ? `<p class="notes-script-import-hint">另有 ${escapeHtml(String(count))} 项不是角色 id（格式不对），已忽略。</p>`
+    : "";
+}
+
+function renderScriptImportResult(result) {
+  if (!result) {
+    return "";
+  }
+
+  if (!result.ok) {
+    return `
+      <div id="setupScriptImportResult" class="notes-script-import-result">
+        <p class="notes-setup-script-status notes-setup-script-status--error" role="alert">${escapeHtml(result.error || "导入失败。")}</p>
+        ${renderScriptImportList("以下角色本站暂未收录：", result.unknown)}
+        ${renderScriptImportSkipped(result.skipped)}
+      </div>
+    `;
+  }
+
+  const parts = [`镇民/外来者/爪牙/恶魔 ${result.baseCount} 个`];
+  if (result.fabledCount) {
+    parts.push(`传奇 ${result.fabledCount} 个`);
+  }
+  const title = result.name ? `「${result.name}」${result.author ? `（${result.author}）` : ""}` : "剧本";
+  return `
+    <div id="setupScriptImportResult" class="notes-script-import-result" role="status">
+      <p class="notes-setup-script-status notes-setup-script-status--ok">已导入${escapeHtml(title)}：${escapeHtml(parts.join("，"))}。已替换原来选的角色。</p>
+      ${renderScriptImportList("以下角色本站暂未收录，没有导入：", result.unknown)}
+      ${renderScriptImportList("旅行者不在这里选，开局后在对局里添加：", result.travellers)}
+      ${renderScriptImportList("以下角色不能放进自选角色，已跳过：", result.others)}
+      ${renderScriptImportSkipped(result.skipped)}
+    </div>
+  `;
+}
+
+function renderScriptImportPanel(draft) {
+  // Keep the panel open across re-renders, and open it to show a result (the result is dropped on the next
+  // setup action, so after that the panel stays however the player left it).
+  const open = Boolean(draft.scriptImportResult) || Boolean(document.querySelector("#setupScriptImport")?.open);
+  return `
+    <details id="setupScriptImport" class="notes-script-import"${open ? " open" : ""}>
+      <summary>
+        <strong>导入剧本 JSON</strong>
+        <span>剧本工具导出的文件或文本</span>
+      </summary>
+      <div class="notes-script-import-body">
+        <label class="note-field">
+          <span>粘贴剧本 JSON</span>
+          <textarea
+            id="scriptImportText"
+            data-setup-field="scriptImportText"
+            rows="3"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder='[{"id":"_meta","name":"剧本名"},"washerwoman","imp"]'
+          >${escapeHtml(draft.scriptImportText || "")}</textarea>
+        </label>
+        <div class="notes-script-import-actions">
+          <button type="button" class="note-icon-button" data-notes-action="import-script-json">导入粘贴内容</button>
+          <button type="button" class="note-icon-button" data-notes-action="pick-script-json">选择 JSON 文件</button>
+          <input type="file" accept=".json,application/json,text/plain" data-notes-script-import hidden />
+        </div>
+        <p class="notes-script-import-hint">导入会替换已选的角色和传奇，剧本名会填进"名称"。</p>
+        ${renderScriptImportResult(draft.scriptImportResult)}
+      </div>
+    </details>
+  `;
+}
+
 function renderCustomRoleBuilder(draft) {
   const allRoles = getBaseRoleOptions();
   const selectedCount = getCustomRoleOptionsFromIds(draft.customRoleIds, isBaseRole).length;
@@ -588,6 +672,7 @@ function renderCustomRoleBuilder(draft) {
         </label>
         <button type="button" class="note-icon-button" data-notes-action="copy-script-roles">复制角色</button>
       </div>
+      ${renderScriptImportPanel(draft)}
       ${renderScriptNameDatalist()}
       <div class="notes-role-picker-filters">
         <label class="note-field">
