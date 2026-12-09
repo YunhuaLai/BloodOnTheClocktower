@@ -455,7 +455,9 @@ function validateReviewedAbility(ability, role, reviewedDrift) {
   }
 
   if (ability.needsReview) {
-    addWarning(`role.abilityData ${label(ability)} is reviewed but still has needsReview: true`);
+    addWarning(
+      `role.abilityData ${label(ability)} is reviewed but still has needsReview: true (stale after review: npm run review-flags:sync)`,
+    );
   }
 
   if (hasReviewedSourceDrift(ability, role)) {

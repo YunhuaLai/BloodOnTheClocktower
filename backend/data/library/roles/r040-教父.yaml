@@ -48,8 +48,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 首夜得知在场外来者与外来者白天死亡后的击杀是两段能力，放在同一张表里（击杀对象 + 在场外来者 + 备注），记录方式需用户确认。
   tags:
     - 特殊机制
     - 开局信息

@@ -12,6 +12,7 @@ const {
 const { syncRoleDeduction } = require("../scripts/sync-deduction-profiles");
 const { syncRoleAbilitySemantics } = require("../scripts/sync-ability-semantics");
 const { buildCoverage, describeRole } = require("../scripts/audit-ability-review");
+const { clearReviewFlags, planReviewFlag } = require("../scripts/sync-review-flags");
 
 const termsConfig = { terms: [], replacements: [] };
 
@@ -440,4 +441,40 @@ test("official re-import keeps a reviewed role's hand-checked data and only flag
   const flagged = { ...changedRole, abilityData: embedded };
   assert.equal(syncRoleDeduction(flagged).skipped, true);
   assert.deepEqual(syncRoleAbilitySemantics(flagged, termsConfig).abilityData.deduction, reviewed.abilityData.deduction);
+});
+
+test("review-flags sync clears a stale needsReview only on reviewed roles whose text is unchanged", () => {
+  const review = { reviewer: "someone", reviewerKind: "human", reviewedAt: "2026-11-23" };
+  const flagged = (reviewStatus, extra = {}) => {
+    const role = makeRole(reviewStatus, { needsReview: true, reviewReason: "官方能力文本包含复杂结算，需人工确认笔记页记录字段。" });
+    role.abilityData.abilitySemantics.review = review;
+    Object.assign(role.abilityData, extra);
+    return role;
+  };
+
+  const stale = flagged("reviewed");
+  const before = JSON.parse(JSON.stringify(stale.abilityData));
+  assert.equal(planReviewFlag(stale).action, "clear");
+  clearReviewFlags(stale.abilityData);
+  // Only the two flag keys go; everything else is as it was.
+  const { needsReview, reviewReason, ...rest } = before;
+  assert.deepEqual(stale.abilityData, rest);
+  assert.equal(planReviewFlag(stale), null);
+
+  // Not reviewed: the flag is the generator's real request for a review.
+  assert.equal(planReviewFlag(flagged("needs_review")), null);
+  assert.equal(planReviewFlag(flagged("auto")), null);
+
+  // Reviewed, but the role text changed afterwards: keep the flag for a re-review.
+  const drifted = flagged("reviewed");
+  drifted.ability = "每个夜晚，你要选择两名玩家：你会得知他们的角色。";
+  assert.equal(planReviewFlag(drifted).action, "keep");
+
+  // Reviewed without a usable review record or source hash: keep it, a person has to look.
+  const noRecord = flagged("reviewed");
+  delete noRecord.abilityData.abilitySemantics.review;
+  assert.equal(planReviewFlag(noRecord).action, "keep");
+  const noHash = flagged("reviewed");
+  delete noHash.abilityData.sourceAbility.sourceHash;
+  assert.equal(planReviewFlag(noHash).action, "keep");
 });
