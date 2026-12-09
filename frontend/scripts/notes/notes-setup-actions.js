@@ -8,6 +8,7 @@ import {
   copySetupRolesFromScript,
   exportAllGames,
   handleCreateGame,
+  importSetupScriptJson,
   removeSetupCustomRole,
   removeSetupFabledRole,
   selectSetupScript,
@@ -20,6 +21,10 @@ import { renderNotesPage } from "./notes-shell.js";
 export function handleSetupAction(action, button, notes) {
   if (action !== "create-game" && notes.ui.setupDraft?.setupError) {
     notes.ui.setupDraft = { ...notes.ui.setupDraft, setupError: "" };
+  }
+  // 导入结果只说明刚才那次导入：之后改了角色或模式，它就过时了。
+  if (action !== "pick-script-json" && notes.ui.setupDraft?.scriptImportResult) {
+    notes.ui.setupDraft = { ...notes.ui.setupDraft, scriptImportResult: null };
   }
 
   if (action === "export-all-games") {
@@ -100,6 +105,18 @@ export function handleSetupAction(action, button, notes) {
     if (removeSetupCustomRole(button.dataset.roleId || "")) {
       renderNotesPage();
     }
+    return true;
+  }
+
+  if (action === "pick-script-json") {
+    document.querySelector("[data-notes-script-import]")?.click();
+    return true;
+  }
+
+  if (action === "import-script-json") {
+    importSetupScriptJson(document.querySelector("#scriptImportText")?.value || "");
+    renderNotesPage();
+    document.querySelector("#setupScriptImportResult")?.scrollIntoView?.({ block: "nearest" });
     return true;
   }
 

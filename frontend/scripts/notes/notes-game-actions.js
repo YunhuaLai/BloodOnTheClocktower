@@ -12,6 +12,7 @@ import { getShiftedPhase } from "./notes-phase.js";
 import { renderNotesPage } from "./notes-shell.js";
 import { getDeletedNomination, getNominationExpandedOverrides, getSeatSignature, revealTimelineGroup, setNominationExpanded } from "./notes-timeline-render.js";
 import { finishPlayerEdit } from "./notes-player-actions.js";
+import { formatUnknownScriptRole, importScriptJson, SCRIPT_IMPORT_MAX_BYTES } from "./notes-script-import.js";
 
 export function getSelectedPlayerIdForGame(game) {
   return (
@@ -323,6 +324,83 @@ export function addFilteredSetupFabledRoles() {
     ],
   };
   return true;
+}
+
+// 导入剧本 JSON（剧本工具导出的格式）。成功时替换自选角色和传奇角色，_meta.name 预填"名称"；
+// 失败时只记下提示，不动已选角色。结果放在 draft.scriptImportResult 里由页面显示。
+export function importSetupScriptJson(text) {
+  const draft = state.notes.ui.setupDraft || createDefaultSetupDraft();
+  const result = importScriptJson(text, state.roles);
+  const unknown = (result.unknown || []).map(formatUnknownScriptRole);
+
+  if (!result.ok) {
+    state.notes.ui.setupDraft = {
+      ...draft,
+      scriptImportText: String(text ?? ""),
+      scriptImportResult: { ok: false, error: result.error, unknown, skipped: result.skipped || 0 },
+    };
+    return false;
+  }
+
+  const name = result.scriptName || "";
+  state.notes.ui.setupDraft = {
+    ...draft,
+    scriptMode: "custom",
+    scriptName: name || draft.scriptName || "",
+    customRoleIds: result.customRoleIds,
+    fabledRoleIds: result.fabledRoleIds,
+    customRoleQuery: "",
+    fabledRoleQuery: "",
+    scriptImportText: "",
+    scriptImportResult: {
+      ok: true,
+      name,
+      author: result.meta?.author || "",
+      baseCount: result.customRoleIds.length,
+      fabledCount: result.fabledRoleIds.length,
+      travellers: result.travellerRoles.map((role) => role.name || role.id),
+      others: result.otherRoles.map((role) => role.name || role.id),
+      unknown,
+      skipped: result.skipped || 0,
+    },
+    setupError: "",
+  };
+  return true;
+}
+
+export async function importSetupScriptFile(file) {
+  if (!file) {
+    return false;
+  }
+
+  // 读文件是异步的，期间草稿可能变了：每次都从 state 取最新的。
+  const currentDraft = () => state.notes.ui.setupDraft || createDefaultSetupDraft();
+  const fail = (error) => {
+    state.notes.ui.setupDraft = {
+      ...currentDraft(),
+      scriptImportResult: { ok: false, error, unknown: [], skipped: 0 },
+    };
+    return false;
+  };
+  if (file.size > SCRIPT_IMPORT_MAX_BYTES) {
+    return fail("文件超过 2 MB，不像是剧本 JSON，没有导入。");
+  }
+
+  let text;
+  try {
+    text = await file.text();
+  } catch (error) {
+    console.warn("Failed to read script JSON", error);
+    return fail("文件读取失败，请重新选择。");
+  }
+
+  const pastedText = currentDraft().scriptImportText || "";
+  const imported = importSetupScriptJson(text);
+  if (!imported) {
+    // 文件内容不放进粘贴框，免得一大段乱码占满屏幕。
+    state.notes.ui.setupDraft = { ...currentDraft(), scriptImportText: pastedText };
+  }
+  return imported;
 }
 
 export function updateGameField(field, value) {

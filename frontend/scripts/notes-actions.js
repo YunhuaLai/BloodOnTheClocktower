@@ -6,6 +6,7 @@ import {
   updateGameField,
   updateInferenceField,
   importNotesBackupFile,
+  importSetupScriptFile,
   updateNominationRecordField,
   updateNominationVoter,
   updateSetupDraftField,
@@ -42,6 +43,19 @@ export async function handleNotesImportFile(target) {
 
   await importNotesBackupFile(file);
   target.value = "";
+}
+
+// 创建对局 · 自选角色：选择的剧本 JSON 文件。
+export async function handleSetupScriptImportFile(target) {
+  const file = target?.files?.[0];
+  if (!file) {
+    return;
+  }
+
+  await importSetupScriptFile(file);
+  target.value = "";
+  renderNotesPage();
+  document.querySelector("#setupScriptImportResult")?.scrollIntoView?.({ block: "nearest" });
 }
 
 export function handleNotesFieldChange(target, refreshInterface = false) {
