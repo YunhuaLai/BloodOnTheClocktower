@@ -10,6 +10,8 @@ import { getClaimedRole } from "./notes-role-info.js";
 import { renderRoleInfoRoleDatalists } from "./notes-role-info-fields.js";
 import { renderNotesSaveAlert } from "./notes-save-alert.js";
 import { renderCloudPanel } from "./notes-cloud-render.js";
+import { isIncomingShareActive } from "./notes-share.js";
+import { renderShareReceivePage, renderSharePanel } from "./notes-share-render.js";
 import { renderNotesSheet, syncNotesSheet } from "./notes-sheet.js";
 import { renderStorytellerTab } from "./notes-storyteller-render.js";
 import { parseTimelinePhase, rememberTimelineGroupState, renderInferenceTab, renderTimelineTab } from "./notes-timeline-render.js";
@@ -402,6 +404,7 @@ function renderGameMetaActions(game) {
       <div class="notes-game-meta-action-row">
         <button type="button" class="primary-link" data-notes-action="save-game">保存</button>
         <button type="button" class="secondary-link" data-notes-action="export-game">导出</button>
+        <button type="button" class="secondary-link" data-notes-action="share-game" data-game-id="${escapeHtml(game.id)}" data-sheet-trigger="share">分享</button>
         <button type="button" class="secondary-link" data-notes-action="go-home">返回列表</button>
       </div>
       <div class="notes-game-meta-danger">
@@ -1133,13 +1136,23 @@ function renderSavedGameCard(game, selectedGameIds) {
           <span>${escapeHtml(game.scriptName || "未选剧本")}</span>
           <small>${escapeHtml(formatPhaseLabel(game.phaseType, game.phaseNumber))} / 存活 ${aliveCount} / ${getTotalPlayerCount(game)}</small>
         </button>
-        <button
-          type="button"
-          class="notes-saved-delete"
-          data-notes-action="delete-saved-game"
-          data-game-id="${escapeHtml(game.id)}"
-          aria-label="删除对局"
-        >删除</button>
+        <div class="notes-saved-side">
+          <button
+            type="button"
+            class="notes-saved-share"
+            data-notes-action="share-game"
+            data-game-id="${escapeHtml(game.id)}"
+            data-sheet-trigger="share"
+            aria-label="分享「${escapeHtml(game.title)}」"
+          >分享</button>
+          <button
+            type="button"
+            class="notes-saved-delete"
+            data-notes-action="delete-saved-game"
+            data-game-id="${escapeHtml(game.id)}"
+            aria-label="删除对局"
+          >删除</button>
+        </div>
       </div>
     </article>
   `;
@@ -1215,6 +1228,7 @@ function renderNotesHome(notes) {
             </section>
           `
       }
+      ${renderSharePanel()}
     </section>
   `;
 }
@@ -1320,6 +1334,7 @@ function renderGamePage(notes, game) {
       ${renderTravellerRoleNameDatalist(game)}
       ${renderTabBar()}
       ${renderPhasePickerSheet(game)}
+      ${renderSharePanel()}
     </section>
   `;
   restoreDetailsState(app, detailsState);
@@ -1352,7 +1367,10 @@ export function renderNotesPage() {
   const notes = ensureNotesState();
   const game = getActiveGame();
 
-  if (notes.ui.screen === "setup") {
+  // /notes?share=<令牌>: the preview of a shared game comes first, until it is saved or cancelled.
+  if (isIncomingShareActive()) {
+    renderShareReceivePage();
+  } else if (notes.ui.screen === "setup") {
     renderSetupPage(notes);
   } else if (notes.ui.screen !== "game" || !game) {
     renderNotesHome(notes);

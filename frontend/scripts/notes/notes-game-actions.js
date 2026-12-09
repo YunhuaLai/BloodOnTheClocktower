@@ -13,6 +13,7 @@ import { renderNotesPage } from "./notes-shell.js";
 import { getDeletedNomination, getNominationExpandedOverrides, getSeatSignature, revealTimelineGroup, setNominationExpanded } from "./notes-timeline-render.js";
 import { finishPlayerEdit } from "./notes-player-actions.js";
 import { formatUnknownScriptRole, importScriptJson, SCRIPT_IMPORT_MAX_BYTES } from "./notes-script-import.js";
+import { createGameBackupEnvelope } from "./notes-backup.js";
 
 export function getSelectedPlayerIdForGame(game) {
   return (
@@ -924,11 +925,26 @@ export function exportActiveGame() {
     return;
   }
 
-  const safeTitle = (backup.game.title || "botc-notes")
+  downloadJson(backup, getGameBackupFilename(backup.game));
+}
+
+// The file name 导出 gives a game (also used by 对局分享's 发送文件).
+export function getGameBackupFilename(game) {
+  const safeTitle = (game?.title || "botc-notes")
     .trim()
     .replace(/[\\/:*?"<>|\s]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  downloadJson(backup, `${safeTitle || "botc-notes"}.json`);
+  return `${safeTitle || "botc-notes"}.json`;
+}
+
+// 导出 for any saved game (the 分享 panel can also be opened from the saved-games list).
+export function exportGameById(gameId) {
+  const game = ensureNotesState().games.find((item) => item.id === gameId);
+  if (!game) {
+    return false;
+  }
+  downloadJson(createGameBackupEnvelope(game), getGameBackupFilename(game));
+  return true;
 }
 
 function downloadJson(data, filename) {

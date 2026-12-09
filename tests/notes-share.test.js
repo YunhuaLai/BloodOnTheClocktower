@@ -1,0 +1,452 @@
+// 对局分享（notes-share.js / notes-share-render.js / notes-share-actions.js、notes-state.js 的 importSharedGame）：
+// 对着一个假的 Supabase（fetch 桩，含 create_notes_share / get_notes_share 两个 RPC）走一遍生成链接、
+// 匿名读取、预览、导入为新对局 / 更新同 id / 另存副本，以及各种失败提示。
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+const NOTES_KEY = "botc-game-notes-v1";
+const USER_ID = "00000000-0000-4000-8000-000000000001";
+const TOKEN = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde";
+
+function createFakeSupabase() {
+  const shares = new Map();
+  const rows = new Map();
+  const calls = [];
+  let tokenCount = 0;
+  const control = { offline: false, createError: null, readError: null };
+
+  const json = (status, body) => ({
+    ok: status >= 200 && status < 300,
+    status,
+    text: async () => (body === undefined ? "" : JSON.stringify(body)),
+  });
+
+  async function fetch(url, init = {}) {
+    const parsed = new URL(url);
+    const method = init.method || "GET";
+    const body = init.body ? JSON.parse(init.body) : undefined;
+    const headers = init.headers || {};
+    calls.push({ method, path: parsed.pathname, body, headers });
+    assert.ok(headers.apikey, "every request carries the publishable key");
+    if (control.offline) {
+      throw new TypeError("Failed to fetch");
+    }
+
+    if (parsed.pathname === "/auth/v1/otp") {
+      return json(200, {});
+    }
+    if (parsed.pathname === "/auth/v1/verify") {
+      tokenCount += 1;
+      return json(200, {
+        access_token: `access-${tokenCount}`,
+        refresh_token: `refresh-${tokenCount}`,
+        expires_in: 3600,
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+        user: { id: USER_ID, email: "player@example.com" },
+      });
+    }
+
+    if (parsed.pathname === "/rest/v1/rpc/create_notes_share") {
+      assert.match(headers.Authorization || "", /^Bearer access-\d+$/);
+      if (control.createError) {
+        return json(control.createError.status, control.createError.body);
+      }
+      const token = `${TOKEN.slice(0, 40)}${String(shares.size).padStart(3, "0")}`;
+      const expiresAt = new Date(Date.now() + 30 * 86400000).toISOString();
+      shares.set(token, { data: body.game, created_at: new Date().toISOString(), expires_at: expiresAt });
+      return json(200, [{ token, expires_at: expiresAt }]);
+    }
+    if (parsed.pathname === "/rest/v1/rpc/get_notes_share") {
+      assert.equal(headers.Authorization, undefined, "reading a share needs no login");
+      if (control.readError) {
+        return json(control.readError.status, control.readError.body);
+      }
+      const share = shares.get(body.share_token);
+      return json(200, share && Date.parse(share.expires_at) > Date.now() ? [share] : []);
+    }
+
+    if (parsed.pathname === "/rest/v1/notes_games") {
+      if (method === "GET") {
+        const columns = parsed.searchParams.get("select").split(",");
+        const filter = parsed.searchParams.get("game_id");
+        let list = [...rows.values()];
+        if (filter) {
+          const ids = JSON.parse(`[${filter.replace(/^in\.\(/, "").replace(/\)$/, "")}]`);
+          list = list.filter((row) => ids.includes(row.game_id));
+        }
+        return json(200, list.map((row) => Object.fromEntries(columns.map((column) => [column, row[column]]))));
+      }
+      body.forEach((row) => rows.set(row.game_id, JSON.parse(JSON.stringify(row))));
+      return json(201);
+    }
+    return json(404, { message: "not found" });
+  }
+
+  return { shares, rows, calls, control, fetch };
+}
+
+async function loadFrontend(t, { search = "" } = {}) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-notes-share-"));
+  const previous = { window: global.window, document: global.document, fetch: global.fetch };
+  const storage = new Map();
+  const supabase = createFakeSupabase();
+  const appStub = { innerHTML: "", querySelector: () => null, querySelectorAll: () => [] };
+  const replaced = [];
+  const alerts = [];
+
+  global.window = {
+    clearTimeout,
+    setTimeout,
+    confirm: () => true,
+    alert: (text) => alerts.push(text),
+    addEventListener: () => {},
+    scrollTo: () => {},
+    location: { origin: "http://localhost:3000", pathname: "/notes", search, hash: "" },
+    history: {
+      state: null,
+      replaceState(_state, _title, url) {
+        replaced.push(url);
+        const next = new URL(url, "http://localhost:3000");
+        global.window.location.pathname = next.pathname;
+        global.window.location.search = next.search;
+      },
+    },
+    localStorage: {
+      getItem: (key) => (storage.has(key) ? storage.get(key) : null),
+      setItem: (key, value) => storage.set(key, String(value)),
+      removeItem: (key) => storage.delete(key),
+    },
+  };
+  global.document = {
+    title: "",
+    visibilityState: "visible",
+    addEventListener: () => {},
+    querySelector: (selector) => (selector === "#app" ? appStub : null),
+    querySelectorAll: () => [],
+    getElementById: () => null,
+  };
+  global.fetch = supabase.fetch;
+
+  fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
+  fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
+  const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
+  const modules = {
+    storage,
+    supabase,
+    app: appStub,
+    replaced,
+    alerts,
+    state: (await load("state.js")).state,
+    notes: await load("notes-state.js"),
+    cloud: await load("notes/notes-cloud.js"),
+    share: await load("notes/notes-share.js"),
+    render: await load("notes/notes-share-render.js"),
+    actions: await load("notes-actions.js"),
+    route: await load("routes/notes.js"),
+  };
+  modules.state.roles = [];
+  modules.state.scripts = [];
+  modules.notes.ensureNotesState();
+
+  t.after(() => {
+    modules.share.resetShareForTests();
+    modules.cloud.resetCloudSyncForTests();
+    modules.notes.flushNotesState();
+    global.window = previous.window;
+    global.document = previous.document;
+    global.fetch = previous.fetch;
+    const resolved = path.resolve(directory);
+    assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
+    fs.rmSync(resolved, { recursive: true, force: true });
+  });
+  return modules;
+}
+
+function addGame(modules, title, { updatedAt = "2026-12-10T09:00:00.000Z", mode = "player" } = {}) {
+  const game = modules.notes.createGameFromSetup({ title, scriptMode: "custom", playerCount: 7, selfSeat: 1, mode });
+  game.updatedAt = updatedAt;
+  modules.state.notes.games.unshift(game);
+  modules.state.notes.activeGameId = game.id;
+  return game;
+}
+
+async function signIn(modules) {
+  await modules.cloud.requestEmailCode("player@example.com");
+  await modules.cloud.verifyEmailCode("123456");
+  assert.equal(modules.cloud.getCloudState().signedIn, true);
+}
+
+function sharedPayload(modules, game) {
+  return JSON.parse(JSON.stringify(modules.share.createSharePayload(game)));
+}
+
+function storeShare(modules, data, { expiresAt = new Date(Date.now() + 86400000).toISOString() } = {}) {
+  modules.supabase.shares.set(TOKEN, { data, created_at: "2026-12-10T08:00:00.000Z", expires_at: expiresAt });
+}
+
+function button(dataset) {
+  return { dataset, type: "button" };
+}
+
+test("signed in: 分享 makes a link from a snapshot of the game, without its star", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = addGame(modules, "周五局");
+  game.favorite = true;
+  await signIn(modules);
+
+  const result = await modules.share.createShareLink(game.id);
+  assert.equal(result.ok, true, result.error);
+  assert.match(result.url, /^http:\/\/localhost:3000\/notes\?share=[A-Za-z0-9_-]{16,}$/);
+
+  const call = modules.supabase.calls.find((item) => item.path === "/rest/v1/rpc/create_notes_share");
+  assert.equal(call.method, "POST");
+  assert.equal(call.body.game.type, "botc-game-backup");
+  assert.equal(call.body.game.game.id, game.id, "the game keeps its id");
+  assert.equal(call.body.game.game.title, "周五局");
+  assert.equal("favorite" in call.body.game.game, false, "the star stays on this device");
+  assert.equal(game.favorite, true, "the local game is untouched");
+
+  // The panel shows the link, with the copy fallback and the snapshot notes.
+  modules.share.openSharePanel(game.id);
+  const panel = modules.share.getSharePanelState();
+  assert.equal(panel.status, "ready", "an unchanged game reuses the link just made");
+  assert.equal(panel.url, result.url);
+  assert.equal(modules.supabase.calls.filter((item) => item.path === "/rest/v1/rpc/create_notes_share").length, 1);
+  const html = modules.render.renderSharePanel();
+  assert.match(html, /data-share-link-input/);
+  assert.match(html, /链接 30 天后失效/);
+  assert.match(html, /这是当前的快照，之后的修改需要重新分享/);
+  assert.doesNotMatch(html, /包含全部|真实身份/);
+});
+
+test("signed out: no request is sent, and the panel offers the file instead", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = addGame(modules, "离线局");
+
+  const result = await modules.share.createShareLink(game.id);
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "signed-out");
+  modules.share.openSharePanel(game.id);
+  assert.equal(modules.supabase.calls.length, 0);
+
+  const html = modules.render.renderSharePanel();
+  assert.match(html, /登录云同步后，可以生成一个链接/);
+  assert.match(html, /data-notes-action="share-download-file"/);
+  assert.match(html, /data-notes-action="share-sign-in"/);
+  // Node has no navigator.canShare: 发送文件 only shows where the system can share files.
+  assert.doesNotMatch(html, /share-send-file/);
+});
+
+test("a storyteller game warns that every true role goes with it", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = addGame(modules, "说书局", { mode: "storyteller" });
+  modules.share.openSharePanel(game.id);
+  assert.match(modules.render.renderSharePanel(), /说书人对局：里面有全部玩家的真实身份/);
+});
+
+test("creating a link: the 50-link limit, a missing table and a lost connection are reported in Chinese", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = addGame(modules, "上限");
+  await signIn(modules);
+
+  modules.supabase.control.createError = { status: 400, body: { code: "P0001", message: "notes_share_limit_reached" } };
+  let result = await modules.share.createShareLink(game.id);
+  assert.match(result.error, /50 个未过期的分享链接/);
+
+  modules.supabase.control.createError = {
+    status: 404,
+    body: { code: "PGRST202", message: "Could not find the function public.create_notes_share(game)" },
+  };
+  result = await modules.share.createShareLink(game.id);
+  assert.match(result.error, /还没有开通对局分享/);
+
+  modules.supabase.control.createError = { status: 400, body: { code: "54000", message: "notes_share_too_large" } };
+  result = await modules.share.createShareLink(game.id);
+  assert.match(result.error, /太大/);
+
+  modules.supabase.control.createError = null;
+  modules.supabase.control.offline = true;
+  modules.share.openSharePanel(game.id);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const panel = modules.share.getSharePanelState();
+  assert.equal(panel.status, "error");
+  assert.match(panel.error, /连不上云端/);
+  assert.match(modules.render.renderSharePanel(), /share-retry/);
+});
+
+test("reading a share needs no login; the preview escapes what was shared", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = addGame(modules, "<img src=x onerror=alert(1)>");
+  const payload = sharedPayload(modules, game);
+  modules.state.notes.games = [];
+  storeShare(modules, payload);
+
+  const share = await modules.share.loadIncomingShare(TOKEN);
+  assert.equal(share.status, "ready", share.error);
+  const call = modules.supabase.calls.find((item) => item.path === "/rest/v1/rpc/get_notes_share");
+  assert.deepEqual(call.body, { share_token: TOKEN });
+  assert.equal(call.headers.Authorization, undefined);
+
+  modules.render.renderShareReceivePage();
+  assert.doesNotMatch(modules.app.innerHTML, /<img/);
+  assert.match(modules.app.innerHTML, /&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.match(modules.app.innerHTML, /保存到本机并打开/);
+  assert.match(modules.app.innerHTML, /7 人/);
+  assert.equal(modules.state.notes.games.length, 0, "nothing is imported by opening the link");
+});
+
+test("an expired or unknown link, a malformed link and a lost connection each say so", async (t) => {
+  const modules = await loadFrontend(t);
+
+  let share = await modules.share.loadIncomingShare(TOKEN);
+  assert.equal(share.status, "error");
+  assert.match(share.error, /已失效或不存在/);
+
+  const game = addGame(modules, "过期");
+  storeShare(modules, sharedPayload(modules, game), { expiresAt: "2026-01-01T00:00:00.000Z" });
+  share = await modules.share.loadIncomingShare(TOKEN, { force: true });
+  assert.match(share.error, /已失效或不存在/);
+
+  const calls = modules.supabase.calls.length;
+  share = await modules.share.loadIncomingShare("bad token!");
+  assert.match(share.error, /不完整或格式不对/);
+  assert.equal(modules.supabase.calls.length, calls, "a malformed token is not sent");
+
+  modules.supabase.control.offline = true;
+  share = await modules.share.loadIncomingShare(TOKEN, { force: true });
+  assert.match(share.error, /连不上云端/);
+  assert.equal(share.retryable, true);
+  modules.render.renderShareReceivePage();
+  assert.match(modules.app.innerHTML, /share-retry-load/);
+  assert.match(modules.app.innerHTML, /返回对局房间/);
+});
+
+test("invalid shared data is refused, and nothing is saved", async (t) => {
+  const modules = await loadFrontend(t);
+  storeShare(modules, { type: "botc-game-backup", schemaVersion: 3, game: { title: "没有玩家" } });
+  const share = await modules.share.loadIncomingShare(TOKEN);
+  assert.equal(share.status, "error");
+  assert.match(share.error, /数据无效/);
+
+  assert.throws(() => modules.notes.importSharedGame({ nope: true }), /备份文件格式无效|没有可恢复的对局/);
+  assert.throws(() => modules.notes.importSharedGame({ type: "botc-game-backup", schemaVersion: 99, game: { players: [] } }), /更新版本/);
+  assert.equal(modules.state.notes.games.length, 0);
+
+  // A response that is far too big is not even parsed.
+  modules.supabase.control.readError = { status: 200, body: [{ data: { pad: "x".repeat(8000001) } }] };
+  const big = await modules.share.loadIncomingShare(TOKEN, { force: true });
+  assert.match(big.error, /太大/);
+});
+
+test("/notes?share=: preview, then 保存到本机并打开 imports it as a new game and clears the link", async (t) => {
+  const modules = await loadFrontend(t, { search: `?share=${TOKEN}` });
+  const source = addGame(modules, "朋友的局", { updatedAt: "2026-12-09T10:00:00.000Z" });
+  const payload = sharedPayload(modules, source);
+  modules.state.notes.games = [];
+  modules.state.notes.activeGameId = "";
+  storeShare(modules, payload);
+
+  modules.route.renderNotesRoute("");
+  assert.match(modules.app.innerHTML, /正在读取分享的对局/);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.match(modules.app.innerHTML, /朋友的局/);
+  assert.match(modules.app.innerHTML, /保存到本机并打开/);
+
+  const before = Date.now();
+  modules.actions.handleNotesAction(button({ notesAction: "share-import", shareMode: "auto" }));
+  const games = modules.state.notes.games;
+  assert.equal(games.length, 1);
+  assert.equal(games[0].id, source.id, "a new game keeps the shared id");
+  assert.equal(games[0].title, "朋友的局");
+  assert.ok(Date.parse(games[0].updatedAt) >= before, "marked as changed now, so 云同步 uploads it");
+  assert.equal(modules.state.notes.activeGameId, source.id);
+  assert.equal(modules.state.notes.ui.screen, "game");
+  assert.deepEqual(modules.replaced.slice(-1), ["/notes"], "?share= is taken out of the address");
+  assert.equal(modules.share.isIncomingShareActive(), false);
+  modules.notes.flushNotesState();
+  assert.equal(JSON.parse(modules.storage.get(NOTES_KEY)).games[0].id, source.id);
+
+  // Reloading /notes (no ?share= any more) imports nothing again.
+  modules.route.renderNotesRoute("");
+  assert.equal(modules.state.notes.games.length, 1);
+});
+
+test("same id: 更新本机这一局 replaces it in place, and warns first when the local copy is newer", async (t) => {
+  const modules = await loadFrontend(t);
+  const local = addGame(modules, "本机版本", { updatedAt: "2026-12-10T09:30:00.000Z" });
+  local.favorite = true;
+  const other = addGame(modules, "另一局");
+  const payload = sharedPayload(modules, { ...local, title: "分享版本", updatedAt: "2026-12-10T09:00:00.000Z" });
+  storeShare(modules, payload);
+
+  await modules.share.loadIncomingShare(TOKEN);
+  modules.render.renderShareReceivePage();
+  const html = modules.app.innerHTML;
+  assert.match(html, /更新本机这一局/);
+  assert.match(html, /另存为副本/);
+  assert.match(html, /本机这一局比分享的版本更新/);
+  assert.match(html, /覆盖本机较新的记录/);
+  assert.doesNotMatch(html, /保存到本机并打开/);
+
+  const before = Date.now();
+  const game = modules.notes.importSharedGame(payload, { mode: "replace" });
+  const games = modules.state.notes.games;
+  assert.equal(games.length, 2);
+  assert.equal(game.id, local.id);
+  assert.equal(games.find((item) => item.id === local.id).title, "分享版本");
+  assert.equal(games[1].id, local.id, "kept in its place in the list");
+  assert.equal(games[0].id, other.id);
+  assert.equal(game.favorite, true, "the local star is kept");
+  assert.ok(Date.parse(game.updatedAt) >= before, "marked as changed now, so it wins the next sync");
+});
+
+test("same id: 另存为副本 adds a copy with a new id and keeps the local game", async (t) => {
+  const modules = await loadFrontend(t);
+  const local = addGame(modules, "原局");
+  const payload = sharedPayload(modules, { ...local, title: "原局" });
+
+  const copy = modules.notes.importSharedGame(payload, { mode: "copy" });
+  const games = modules.state.notes.games;
+  assert.equal(games.length, 2);
+  assert.notEqual(copy.id, local.id);
+  assert.equal(copy.title, "原局（副本）");
+  assert.equal(copy.favorite, false);
+  assert.equal(games.find((item) => item.id === local.id).title, "原局");
+  assert.equal(modules.state.notes.activeGameId, copy.id);
+});
+
+test("an imported game is uploaded by 云同步, even when a sync was already running", async (t) => {
+  const modules = await loadFrontend(t);
+  const source = addGame(modules, "同步中导入");
+  const payload = sharedPayload(modules, source);
+  modules.state.notes.games = [];
+  modules.state.notes.activeGameId = "";
+  modules.state.notes.ui.screen = "home";
+  await signIn(modules);
+
+  const running = modules.cloud.syncNow();
+  const game = modules.notes.importSharedGame(payload);
+  await running;
+  await modules.cloud.syncNow();
+  assert.equal(modules.state.notes.games.length, 1);
+  assert.equal(modules.supabase.rows.get(game.id)?.data?.title, "同步中导入");
+  assert.equal(modules.cloud.getCloudState().status, "idle", modules.cloud.getCloudState().error);
+});
+
+test("取消 leaves the games alone and takes ?share= out of the address", async (t) => {
+  const modules = await loadFrontend(t, { search: `?share=${TOKEN}` });
+  const game = addGame(modules, "不要");
+  storeShare(modules, sharedPayload(modules, { ...game, id: "game-shared" }));
+  modules.route.renderNotesRoute("");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  modules.actions.handleNotesAction(button({ notesAction: "share-cancel" }));
+  assert.equal(modules.state.notes.games.length, 1);
+  assert.equal(modules.share.isIncomingShareActive(), false);
+  assert.deepEqual(modules.replaced.slice(-1), ["/notes"]);
+  assert.match(modules.app.innerHTML, /对局房间/);
+});

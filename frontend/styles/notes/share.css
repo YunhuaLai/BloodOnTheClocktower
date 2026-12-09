@@ -1,0 +1,198 @@
+/* 对局分享：「分享」底部弹层、已保存卡片上的分享按钮、/notes?share= 的预览页。Imported by styles/notes.css. */
+
+/* 已保存卡片：右侧一列上「分享」下「删除」，卡片宽度不变。 */
+.notes-saved-side {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  border-left: 1px solid var(--line);
+}
+
+.notes-saved-share,
+.notes-saved-side .notes-saved-delete {
+  min-width: 56px;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.notes-saved-share {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--blue);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.notes-saved-share:hover {
+  background: var(--blue-bg);
+}
+
+.notes-saved-share:focus-visible {
+  outline: 3px solid rgba(var(--blue-rgb), 0.3);
+  outline-offset: -3px;
+}
+
+/* 面板和预览页共用 */
+.notes-share,
+.notes-share-receive-body {
+  display: grid;
+  gap: 12px;
+}
+
+.notes-share-game {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  max-width: none;
+}
+
+.notes-share-game strong {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.notes-share-game span,
+.notes-share-text,
+.notes-share-status {
+  margin: 0;
+  max-width: none;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.notes-share-warning,
+.notes-share-error,
+.notes-share-notice,
+.notes-share-existing {
+  margin: 0;
+  max-width: none;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.notes-share-warning,
+.notes-share-existing.is-newer {
+  color: var(--warn-ink-strong);
+  background: var(--warn-bg);
+  border-color: var(--warn);
+}
+
+.notes-share-error {
+  color: var(--red);
+  background: var(--red-bg);
+  border-color: var(--red);
+}
+
+.notes-share-notice,
+.notes-share-existing {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.notes-share-existing {
+  display: grid;
+  gap: 6px;
+}
+
+.notes-share-existing p {
+  margin: 0;
+  max-width: none;
+}
+
+.notes-share-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.notes-share-actions:empty {
+  display: none;
+}
+
+.notes-share-actions .primary-link,
+.notes-share-actions .secondary-link {
+  min-height: 44px;
+  margin: 0;
+  justify-content: center;
+}
+
+.notes-share-actions .secondary-link:hover {
+  color: var(--ink);
+  background: var(--surface-3);
+  border-color: var(--ink);
+}
+
+/* 16px so iOS does not zoom into the field. */
+.notes-share-link input {
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+
+.notes-share-notes {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* 预览页 */
+.notes-share-preview {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.notes-share-preview h2 {
+  margin: 0;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.notes-share-facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.notes-share-facts div {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr);
+  gap: 8px;
+}
+
+.notes-share-facts dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.notes-share-facts dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* 预览页按钮在窄屏上一行一个 */
+.notes-share-receive-actions {
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 521px) {
+  .notes-share-receive-actions {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}

@@ -1059,6 +1059,73 @@ export function importNotesBackup(payload) {
   return importedGames.length;
 }
 
+// Ids of shared games come from someone else: they go into attributes and the 云同步 table (1..200 characters).
+function isUsableGameId(id) {
+  return typeof id === "string" && id.length >= 1 && id.length <= 200;
+}
+
+/**
+ * Reads a shared game (对局分享: the same envelope as 导出, or a bare game) the way an import would, without
+ * saving anything: throws when it holds no importable game. Used for the preview before importing.
+ */
+export function readSharedGame(payload) {
+  const [source] = getImportableGames(payload);
+  const game = normalizeGame(source, 0);
+  if (!isUsableGameId(game.id)) {
+    game.id = createId("game");
+  }
+  return game;
+}
+
+/**
+ * Saves a shared game (对局分享) on this device and makes it the active game. Goes through the same checks
+ * as importing a backup (getImportableGames + normalizeGame). `mode`:
+ * - "replace": replaces the local game with the same id (kept in its place, keeps its local star); added
+ *   if there is none.
+ * - "copy": always a new game with a new id (title marked 副本).
+ * - "auto" (default): keeps the shared id unless a local game already has it, then like "copy" without
+ *   renaming.
+ * The game is marked as changed now, so 云同步 uploads it like any other save. Returns the saved game.
+ */
+export function importSharedGame(payload, { mode = "auto" } = {}) {
+  const notes = ensureNotesState();
+  const game = readSharedGame(payload);
+  const existingIndex = notes.games.findIndex((item) => item.id === game.id);
+
+  if (mode === "copy" || (mode !== "replace" && existingIndex >= 0)) {
+    const usedIds = new Set(notes.games.map((item) => item.id));
+    do {
+      game.id = createId("game");
+    } while (usedIds.has(game.id));
+    if (mode === "copy") {
+      game.title = `${game.title}（副本）`;
+    }
+  }
+
+  const replaceIndex = notes.games.findIndex((item) => item.id === game.id);
+  game.favorite = replaceIndex >= 0 ? Boolean(notes.games[replaceIndex].favorite) : false;
+  game.updatedAt = new Date().toISOString();
+
+  if (replaceIndex >= 0) {
+    notes.games[replaceIndex] = game;
+  } else {
+    notes.games = [game, ...notes.games];
+  }
+
+  notes.activeGameId = game.id;
+  notes.ui.selectedPlayerId = "";
+  notes.ui.selectedSavedGameIds = (notes.ui.selectedSavedGameIds || []).filter((id) =>
+    notes.games.some((item) => item.id === id),
+  );
+  notes.ui.playerSheetOpen = false;
+  notes.ui.playerEditSession = null;
+  notes.ui.playerDrafts = {};
+  notes.ui.activeTab = game.mode === "storyteller" ? "storyteller" : "players";
+  notes.ui.creatingGame = false;
+  saveNotesState({ immediate: true, touch: false });
+  return game;
+}
+
 export function flushNotesState() {
   if (notesSaveTimer === null) {
     return;
