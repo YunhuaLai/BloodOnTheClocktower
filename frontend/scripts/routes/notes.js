@@ -9,6 +9,9 @@ import { createSetupDraftFromGames, ensureNotesState } from "../notes-state.js";
 import { initCloudSync, onCloudChange, takeCloudDataChange } from "../notes/notes-cloud.js";
 import { handleCloudFormSubmit } from "../notes/notes-cloud-actions.js";
 import { refreshCloudPanel } from "../notes/notes-cloud-render.js";
+import { clearIncomingShare, closeSharePanel, loadIncomingShare, onShareChange } from "../notes/notes-share.js";
+import { refreshSharePanel } from "../notes/notes-share-render.js";
+import { syncNotesSheet } from "../notes/notes-sheet.js";
 import { deleteSavedGames, openGameById, toggleGameFavorite } from "../notes/notes-game-actions.js";
 import { releaseNotesSheet } from "../notes/notes-sheet.js";
 import { renderNotesPage } from "../notes/notes-shell.js";
@@ -27,6 +30,7 @@ export {
 // Renders /notes (the catalog is already loaded). previousPath is the page the app showed before
 // ("/notes/" counts as /notes).
 let cloudStarted = false;
+let shareStarted = false;
 
 function isNotesPageShown() {
   const segments = window.location.pathname.split("/").filter(Boolean);
@@ -55,12 +59,45 @@ function startCloudSync() {
   initCloudSync();
 }
 
+// 对局分享: the 分享 sheet is redrawn in place when its link is ready; the ?share= page when the shared game
+// has been read.
+function startShareUpdates() {
+  if (shareStarted) {
+    return;
+  }
+  shareStarted = true;
+  onShareChange((kind) => {
+    if (!isNotesPageShown()) {
+      return;
+    }
+    if (kind === "outgoing" && refreshSharePanel()) {
+      syncNotesSheet();
+      return;
+    }
+    renderNotesPage();
+  });
+}
+
 export function renderNotesRoute(previousPath) {
   startCloudSync();
+  startShareUpdates();
   const notes = ensureNotesState();
   const params = new URLSearchParams(window.location.search);
   const shouldCreate = params.get("create") === "1";
   const requestedGameId = params.get("game") || "";
+  const shareToken = params.get("share");
+
+  // Coming to /notes from another page: a 分享 sheet left open there is gone.
+  closeSharePanel({ silent: true });
+
+  // /notes?share=<令牌>: a game someone shared. It is read (no login needed) and previewed; nothing is saved
+  // until the user picks 保存到本机 (notes-share-actions.js), which also takes ?share= out of the address.
+  if (shareToken !== null) {
+    void loadIncomingShare(shareToken);
+    renderNotesPage();
+    return;
+  }
+  clearIncomingShare();
 
   // /notes?game=<id>: the home page's "continue" links open that saved game directly.
   if (!shouldCreate && notes.games.some((game) => game.id === requestedGameId)) {

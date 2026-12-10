@@ -41,7 +41,7 @@ let applyingCloud = false;
 let dataChanged = false;
 const listeners = new Set();
 
-class CloudError extends Error {
+export class CloudError extends Error {
   constructor(message, { status = 0, code = "", signedOut = false } = {}) {
     super(message);
     this.status = status;
@@ -140,9 +140,10 @@ function setMessage(tone, text) {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// HTTP
+// HTTP（对局分享 notes-share.js 也用这两个：cloudRequest 只带 apikey，authedCloudRequest 带登录令牌并会刷新）
 
-async function request(path, { method = "GET", body, token = "", headers = {} } = {}) {
+// maxBytes: a response longer than this (characters of its text) is refused with code "too_large".
+async function request(path, { method = "GET", body, token = "", headers = {}, maxBytes = 0 } = {}) {
   const controller = typeof AbortController === "function" ? new AbortController() : null;
   const timer = controller ? window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
   let response;
@@ -168,6 +169,9 @@ async function request(path, { method = "GET", body, token = "", headers = {} } 
   }
 
   const text = await response.text();
+  if (maxBytes && text.length > maxBytes) {
+    throw new CloudError("云端返回的数据太大。", { status: response.status, code: "too_large" });
+  }
   let data = null;
   if (text) {
     try {
@@ -283,6 +287,8 @@ async function authedRequest(path, options = {}) {
   const freshToken = await refreshSession();
   return request(path, { ...options, token: freshToken });
 }
+
+export { request as cloudRequest, authedRequest as authedCloudRequest };
 
 // ---------------------------------------------------------------------------------------------------
 // 登录 / 退出

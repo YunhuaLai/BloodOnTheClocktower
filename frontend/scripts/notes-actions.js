@@ -26,6 +26,7 @@ import {
 import { handlePlayerUiAction } from "./notes/notes-player-ui-actions.js";
 import { handleRoomAction } from "./notes/notes-room-actions.js";
 import { handleCloudAction, handleCloudFieldChange } from "./notes/notes-cloud-actions.js";
+import { handleShareAction } from "./notes/notes-share-actions.js";
 import { handleSavedGameAction } from "./notes/notes-saved-actions.js";
 import { handleSetupAction } from "./notes/notes-setup-actions.js";
 import { refreshSetupScriptSelection, renderNotesPage } from "./notes/notes-shell.js";
@@ -352,6 +353,10 @@ export function handleNotesAction(button) {
   }
 
   if (handleCloudAction(action)) {
+    return;
+  }
+
+  if (handleShareAction(action, button, notes)) {
     return;
   }
 

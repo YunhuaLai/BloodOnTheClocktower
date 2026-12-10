@@ -374,7 +374,7 @@ document.addEventListener("pointerdown", (event) => {
   const swipe = event.target.closest("[data-swipe-game-id]");
   if (
     !swipe ||
-    event.target.closest(".notes-saved-check, .notes-saved-star, .notes-saved-delete")
+    event.target.closest(".notes-saved-check, .notes-saved-star, .notes-saved-delete, .notes-saved-share")
   ) {
     return;
   }

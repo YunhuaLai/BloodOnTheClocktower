@@ -141,6 +141,7 @@ function renderStorytellerPrivacyBar(storyteller) {
           data-notes-action="toggle-story-privacy"
           aria-pressed="${hidden ? "true" : "false"}"
         >${hidden ? "显示私密信息" : "开启隐私遮罩"}</button>
+        <button type="button" class="secondary-link" data-notes-action="share-game" data-sheet-trigger="share">分享</button>
         <button type="button" class="secondary-link" data-notes-action="go-home">返回房间</button>
       </div>
     </section>
