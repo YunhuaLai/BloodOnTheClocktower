@@ -54,6 +54,12 @@ function createFakeSupabase() {
       });
     }
 
+    if (parsed.pathname === "/rest/v1/rpc/list_notes_shares") {
+      return json(200,Array.from(shares.keys(),token => ({token})));
+    }
+    if (parsed.pathname === "/rest/v1/rpc/revoke_notes_share") {
+      return json(200,shares.delete(body.share_token));
+    }
     if (parsed.pathname === "/rest/v1/rpc/create_notes_share") {
       assert.match(headers.Authorization || "", /^Bearer access-\d+$/);
       if (control.beforeCreate) await control.beforeCreate();
@@ -220,6 +226,58 @@ function storeShare(modules, data, { expiresAt = new Date(Date.now() + 86400000)
 function button(dataset) {
   return { dataset, type: "button" };
 }
+
+test("truth preview matches IDs, filters private fields and imports only settlement", async t => {
+  const m = await loadFrontend(t);
+  const game = addGame(m,"对照");
+  game.endedAt = new Date().toISOString();
+  game.players[0].notes = "私人笔记";
+  game.players[0].guessedRole = "我的判断";
+  game.settlement = { reflection:"私人总结",players:[] };
+  const host = { ...game,mode:"storyteller",settlement:{ winner:"evil",storyteller:"私人备注",
+    reflection:"私人总结",reason:"<unsafe>",players:game.players.map(p => ({
+      id:p.id,seat:p.seat,finalRole:"真实身份",notes:"私人内容",
+    })) } };
+  assert.throws(() => m.share.createSharePayload(game,"truth"));
+  const truth = m.share.createSharePayload(host,"truth");
+  assert.doesNotMatch(JSON.stringify(truth),/私人|我的判断/);
+  const full = m.share.createSharePayload(host,"full");
+  assert.match(JSON.stringify(full),/私人笔记/);
+  assert.equal(full.scope,"full");
+  assert.doesNotMatch(JSON.stringify(m.share.createSharePayload(host)),/真实身份|私人/);
+  storeShare(m,truth);
+  await m.share.loadIncomingShare(TOKEN);
+  m.render.renderShareReceivePage();
+  assert.match(m.app.innerHTML,/我的判断 \/ 真实身份/);
+  assert.match(m.app.innerHTML,/&lt;unsafe&gt;/);
+  assert.match(m.app.innerHTML,/导入结算/);
+  window.confirm = () => false;
+  m.actions.handleNotesAction(button({notesAction:"share-import"}));
+  assert.equal(m.state.notes.games[0].settlement.winner,undefined);
+  window.confirm = () => true;
+  m.actions.handleNotesAction(button({notesAction:"share-import"}));
+  const saved = m.state.notes.games[0];
+  assert.equal(saved.settlement.winner,"evil");
+  assert.equal(saved.settlement.reflection,"私人总结");
+  assert.equal(saved.players[0].notes,"私人笔记");
+  assert.equal(saved.players[0].guessedRole,"我的判断");
+  assert.equal(saved.mode,"player");
+});
+
+test("revocation drops cached links and non-public links never become defaults",async t => {
+  const m = await loadFrontend(t);
+  await signIn(m);
+  const game = addGame(m,"管理");
+  const original = await m.share.createShareLink(game.id);
+  await m.share.createShareLink(game.id,"full");
+  m.share.openSharePanel(game.id);
+  assert.equal(m.share.getSharePanelState().url,original.url);
+  assert.equal((await m.share.listShares()).length,2);
+  await m.share.revokeShare(original.token);
+  assert.equal(m.share.getSharePanelState().url,"");
+  assert.equal((await m.share.listShares()).length,1);
+  assert.equal((await m.share.loadIncomingShare(original.token)).status,"error");
+});
 
 function gate() {
   let release;

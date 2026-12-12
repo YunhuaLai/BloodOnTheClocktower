@@ -1,6 +1,7 @@
 // 对局分享的界面：发送方的「分享」面板（底部弹层，见 notes-sheet.js），和打开 /notes?share=<令牌> 时的
 // 预览页。分享来的内容是别人写的：显示的每个值都经过 escapeHtml。
 
+import { mergeTruth } from "./notes-share-truth.js";
 import { ensureNotesState, getNotesSpaceId } from "../notes-state.js";
 import { app, noteModeOptions } from "../state.js";
 import { renderThemeToggle } from "../theme.js";
@@ -77,6 +78,7 @@ function renderNotice(panel) {
 }
 
 function renderLinkState(panel) {
+  if (panel.status === "revoked") return '<p role="status">链接已撤销。</p>';
   if (panel.status === "creating" || panel.status === "idle") {
     return `<p class="notes-share-status" role="status">正在生成链接…</p>`;
   }
@@ -116,7 +118,8 @@ function renderSharePanelBody(panel) {
     return `<p class="notes-share-error" role="alert">找不到这局对局。</p>`;
   }
   const info = describeGame(game);
-  const warning = `<p class="notes-share-warning" role="note">链接与分享文件仅含公开信息（含对局标题）。玩家视角也可能有私聊、私人笔记与手动判断，这些内容只随完整备份导出。</p>`;
+  const scope = panel.scope === "truth" ? "说书人结算" : panel.scope === "full" ? "完整备份（含私人信息）" : "公开信息";
+  const warning = `<p class="notes-share-warning" role="note">默认链接与分享文件仅含公开信息（含对局标题）。撤销链接无法收回已经下载或保存的副本。</p>`;
 
   let body;
   if (!panel.configured) {
@@ -131,7 +134,14 @@ function renderSharePanelBody(panel) {
       ${renderNotice(panel)}
     `;
   } else {
-    body = renderLinkState(panel);
+    const disabled = panel.status === "creating" ? "disabled" : "";
+    const option = (key,label) => `<button type="button" class="secondary-link" data-notes-action="share-scope" data-scope="${key}" ${disabled}>生成${label}链接</button>`;
+    body = `<strong>当前范围 · ${scope}</strong>${renderLinkState(panel)}
+      <div class="notes-share-actions">
+        ${option("public","公开")}${option("full","完整备份")}
+        ${game.mode === "storyteller" && game.endedAt && game.settlement ? option("truth","结算") : ""}
+        <button type="button" class="secondary-link" data-notes-action="share-manage">管理分享链接</button>
+      </div>`;
   }
 
   return `
@@ -174,10 +184,37 @@ export function refreshSharePanel() {
 // ---------------------------------------------------------------------------------------------------
 // 接收方：/notes?share=<令牌>
 
+function comparison(local, source, truth) {
+  const rows = truth ? source.settlement.players : source.players;
+  return `<details open><summary>同局视角对照 · 本机判断 / ${truth ? "结算身份" : "对方声明"}</summary>
+    <ul>${rows.map(p => {
+      const own = local.players.find(item => item.id === p.id);
+      const value = truth ? [p.initialRole,p.finalRole].filter(Boolean).join(" → ") : p.claim;
+      return `<li>${Number(p.seat)} 号 · ${escapeHtml(own ? own.guessedRole || "未判断" : "玩家不匹配")} / ${escapeHtml(value || "未知")}</li>`;
+    }).join("")}</ul></details>`;
+}
+
+function truthPreview(game, local) {
+  let compatible = false;
+  try { mergeTruth(local,game); compatible = true; } catch { /* preview only */ }
+  const s = game.settlement;
+  const align = v => v === "good" ? "善良" : v === "evil" ? "邪恶" : "未知";
+  return `<h2>说书人结算 · ${escapeHtml(local?.title || game.id)}</h2>
+    <p>胜方 ${align(s.winner)} · ${escapeHtml(s.reason)} · 伪装 ${escapeHtml(s.bluffs || "未填")}</p>
+    ${local ? comparison(local,game,true) : ""}
+    <ul>${s.players.map(p => `<li>${p.seat} 号 · ${escapeHtml(p.initialRole)}（${align(p.initialAlignment)}）→
+      ${escapeHtml(p.finalRole)}（${align(p.finalAlignment)}） ${escapeHtml(p.changes)} ${escapeHtml(p.impairment)}</li>`).join("")}</ul>
+    <p>请核实来源。仅覆盖上述结算字段，保留私人笔记、手动判断、历史和个人总结。</p>
+    ${compatible ? '<button class="primary-link" data-notes-action="share-import">导入结算</button>' :
+      "<p>需有相同对局 ID、玩家匹配且已结束的本机对局才能导入。</p>"}
+    <button class="secondary-link" data-notes-action="share-cancel">取消</button>`;
+}
+
 function renderPreview(share) {
   const game = share.game;
-  const info = describeGame(game);
   const local = ensureNotesState().games.find((item) => item.id === game.id) || null;
+  if (share.payload.type === "botc-truth") return truthPreview(game,local);
+  const info = describeGame(game);
   const destination = getNotesSpaceId() ? "保存在当前账号的空间，联网后同步到云端。" : "保存在本机游客空间。";
   const rows = [
     ["剧本", info.script],
@@ -221,6 +258,8 @@ function renderPreview(share) {
       </dl>
     </article>
     ${game.mode === "storyteller" ? `<p class="notes-share-warning" role="note">这是说书人对局，包含全部玩家的真实身份。</p>` : ""}
+    ${share.payload.scope === "full" ? "<p>完整备份可能含私人信息，请勿擅自转发。</p>" : ""}
+    ${local ? comparison(local,game,false) + "<p>整局更新会覆盖私人笔记、手动判断、私聊、历史快照及结算。另存为副本可保留原局。</p>" : ""}
     ${existing}
     <div class="notes-share-actions notes-share-receive-actions">${actions}</div>
     <p class="notes-share-text">快照${destination}对方之后的修改不会自动同步过来。</p>

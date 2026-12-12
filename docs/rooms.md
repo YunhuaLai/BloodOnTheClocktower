@@ -6,6 +6,12 @@
 
 通信使用现有 CSP 允许的项目 HTTPS 地址。官方 supabase-js 2.120.0 浏览器包实测 minify 232348 字节，gzip 61664 字节。房间只需最新快照，采用两秒轮询，未变化时说书人每约 16 秒发心跳。超时后重试，后台标签页可能被节流。二维码随版本缓存，离线可生成，加入和同步需要网络。首版估算 4–6 人日，含权限和断线测试。
 
+## 分享管理
+
+在已有 notes_shares 表和房间权限迁移的项目上执行 20261213000200_notes_share_management.sql。该迁移只增加两个函数，不重写旧快照。回滚时先回退前端，再撤销 authenticated 对 list_notes_shares()、revoke_notes_share(text) 的执行权限。撤销链接会删除服务端快照，无法从已打开的浏览器、备份或下载文件中收回数据。
+
+默认仅分享公开视角。完整备份需要发送者确认已得到相关笔记作者的授权。说书人结算链接仅含对局标识和筛选后的结算，接收方应核实来源，按相同对局和玩家 ID 对照并确认后导入。链接本身不证明发布者身份。过往未标记范围的链接按可能包含私人信息提示。
+
 ## qrcode-generator 2.0.4
 
 frontend/scripts/rooms/qr.js 由 npm 包的 ESM 入口通过 esbuild --bundle --minify --format=esm 生成。gzip 约 7.6 KB。
