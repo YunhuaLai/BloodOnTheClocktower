@@ -122,7 +122,10 @@ export function restorePhase(game, { at = phase(game), view = "player", deductio
     const owner = sameSeats ? current : p;
     const archived = sameSeats ? primary : list(p.claimHistory).find(c => c.id === primary?.id);
     const selected = primary && primary.role !== owner.claim && archived?.roleInfo ? archived.roleInfo : owner.roleInfo;
-    const info = evidence(selected,at,view,live,deduction,roles);
+    // Old storyteller records predate visibility flags. Their roleId can itself disclose the true role.
+    const safeInfo = game.mode === "storyteller" && view === "player"
+      ? { roleId:selected?.roleId, records:list(selected?.records).filter(r => r.visibility) } : selected;
+    const info = evidence(safeInfo,at,view,live,deduction,roles);
     if (info?.records) info.records = info.records.filter(r => !r.claimId || r.claimId === primary?.id);
     if (deduction && info?.records) info.records.forEach(r => { delete r.claimId; });
     if (info && (!info.records || info.records.length)) player.roleInfo = info;

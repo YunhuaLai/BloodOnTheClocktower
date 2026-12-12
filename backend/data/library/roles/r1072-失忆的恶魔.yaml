@@ -1,4 +1,6 @@
 id: r1072
+notesRules:
+  afterDeath: true
 englishName: kaali-c
 name: 失忆的恶魔
 type: demon

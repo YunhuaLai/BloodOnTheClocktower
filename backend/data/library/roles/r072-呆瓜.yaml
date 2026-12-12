@@ -1,4 +1,6 @@
 id: r072
+notesRules:
+  afterDeath: true
 name: 呆瓜
 type: outsider
 englishName: klutz

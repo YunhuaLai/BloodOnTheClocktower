@@ -1,4 +1,6 @@
 id: r233
+notesRules:
+  deadVoting: true
 englishName: banshee
 name: 报丧女妖
 type: townsfolk

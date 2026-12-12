@@ -1,4 +1,6 @@
 id: r1324
+notesRules:
+  afterDeath: true
 englishName: qingyilou
 name: 青衣楼
 type: minion

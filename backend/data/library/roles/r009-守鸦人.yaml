@@ -1,4 +1,6 @@
 id: r009
+notesRules:
+  afterDeath: true
 name: 守鸦人
 type: townsfolk
 englishName: ravenkeeper

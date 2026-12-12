@@ -1,4 +1,6 @@
 id: r1148
+notesRules:
+  afterDeath: true
 englishName: f298bd6e-536a-4404-9a75-66f4da78085d
 name: 河伯
 type: minion

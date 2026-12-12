@@ -1,3 +1,4 @@
+import { renderReview } from "./notes-review.js";
 import { conversationEntries } from "./notes-conversations.js";
 import { countAliveForDay, countPlayersOnDay, findDeadVoteConflict, getDayAliveCount, getDayRecord, getDeadVoteConflicts, getExileThreshold, getNominationVoteStatuses, hasDayPublicSummary, isExileNomination, isNominationComplete, normalizeAliveCount, normalizeVoteSeats, resolveAutomaticDayExecution, resolveDayExecution, resolveDayExiles } from "./notes-day-records.js";
 import { newTimelineTypeOptions, state, timelineTypeOptions } from "../state.js";
@@ -1066,6 +1067,7 @@ export function renderInferenceTab(game) {
         </div>
       </div>
 
+      ${renderReview(game,state)}
       ${renderBeyondWorldlineAnalysis(game)}
       ${renderSuspectedRoles(game)}
 
