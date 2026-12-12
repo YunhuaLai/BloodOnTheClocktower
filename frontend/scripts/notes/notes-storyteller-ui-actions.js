@@ -9,7 +9,15 @@ import {
 } from "./notes-storyteller-actions.js";
 import { createDefaultStorytellerState, getActiveGame, saveNotesState } from "../notes-state.js";
 
+import { runNightGuide } from "./notes-storyteller-render.js";
 export function handleStorytellerAction(action, button, notes) {
+  if (action.startsWith("guide-")) {
+    if (runNightGuide(getActiveGame(), action, button)) {
+      saveNotesState();
+      renderNotesPage();
+    }
+    return true;
+  }
   if (action === "toggle-story-privacy") {
     const game = getActiveGame();
     if (game) {

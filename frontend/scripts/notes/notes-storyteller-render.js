@@ -853,6 +853,79 @@ export function getNightDormantReason(item) {
   return "";
 }
 
+export function nightProgress(items, saved = {}) {
+  const keys = items.map(({ player, role }) => JSON.stringify([player?.id, role.id]));
+  const pending = keys.filter(key => saved.steps?.[key]?.status !== "done");
+  const current = keys.includes(saved.cursor) ? saved.cursor : pending[0];
+  return { keys, pending, current, index: keys.indexOf(current) };
+}
+
+function renderGuide(game, items) {
+  if (game.phaseType !== "night" || !items.some(item => item.player)) return "";
+  const saved = game.storyteller?.nights?.[game.phaseNumber] || {};
+  const { keys, pending, current, index } = nightProgress(items, saved);
+  const step = saved.steps?.[current] || {};
+  const item = items[index];
+  const button = (action, label, key = "") =>
+    `<button type="button" class="secondary-link" data-notes-action="guide-${action}" data-step="${escapeHtml(key)}">${escapeHtml(label)}</button>`;
+  const affected = game.players.filter(p => ["drunk", "poisoned"].includes(p.condition))
+    .map(p => p.seat + (p.condition === "drunk" ? "号醉酒" : "号中毒"));
+  const finished = saved.finished && keys.every(k => saved.steps?.[k]?.status);
+  return `<div class="story-night-detail" data-guide>
+    <strong>夜间向导 · 已确认 ${keys.length - pending.length}/${keys.length} ${finished ? "· 已结束" : ""}</strong>
+    <p>天亮前核对状态到期和特殊规则，手动更新标记。当前醉毒：${escapeHtml(affected.join("、") || "无")}</p>
+    ${!finished && item ? `<h3>第 ${index + 1} 步 · ${escapeHtml(item.player.seat + "号 " + item.role.name)} ${escapeHtml(item.dormantReason)}</h3>
+      <p>${escapeHtml((item.useFirstNightAction && item.firstReminder) || item.otherReminder || item.role.ability || "")}</p>
+      <label>行动目标<input data-target-seat value="${escapeHtml(step.target || "")}" placeholder="座位号或名称"></label>
+      <label>实际告知（仅此文字用于大字展示）<textarea data-message-text>${escapeHtml(step.message || "")}</textarea></label>
+      <div>${index ? button("jump", "上一步", keys[index - 1]) : ""}
+      ${button("show", "大字展示")} ${button("save", "保存进度")} ${button("skip", "跳过")} ${button("done", "确认继续")}</div>` : ""}
+    <div>遗漏检查 · ${pending.length} 项待复核</div>
+    <div>${keys.map((key, i) => button("jump", (i + 1) + " " + items[i].role.name +
+      ({ done: " ✓", skip: " 已跳过" }[saved.steps?.[key]?.status] || " 待办"), key)).join(" ")}</div>
+    ${finished ? "" : button("finish", "结束向导")}
+  </div>`;
+}
+
+export function runNightGuide(game, action, button) {
+  const root = button.closest("[data-guide]");
+  if (!root || game.phaseType !== "night" || game.storyteller.privacyShield) return;
+  const message = root.querySelector("[data-message-text]")?.value || "";
+  if (action === "guide-show") {
+    if (!message.trim()) return window.alert("请先填写实际告知内容。");
+    const screen = document.createElement("dialog");
+    screen.className = "story-message";
+    screen.textContent = message;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "返回说书人";
+    close.onclick = () => screen.close();
+    screen.append(close);
+    screen.onclose = () => screen.remove();
+    document.body.append(screen);
+    screen.showModal();
+    return;
+  }
+  const nights = game.storyteller.nights ||= {};
+  const saved = nights[game.phaseNumber] ||= { steps: {} };
+  const items = getNightOrderRoles(game);
+  const { keys, current, index, pending } = nightProgress(items, saved);
+  if (action === "guide-finish" && !window.confirm(`还有 ${pending.length} 项未确认（含跳过）。已核对到期状态并结束本夜向导？`)) return;
+  if (current && root.querySelector("[data-target-seat]")) {
+    saved.steps[current] = {
+      message, target: root.querySelector("[data-target-seat]").value,
+      status: action === "guide-done" ? "done" : action === "guide-skip" ? "skip" : saved.steps[current]?.status,
+    };
+  }
+  saved.finished = action === "guide-finish";
+  if (saved.finished) {
+    for (const key of pending) (saved.steps[key] ||= {}).status = "skip";
+  }
+  saved.cursor = action === "guide-jump" ? button.dataset.step :
+    action === "guide-save" ? current : keys[index + 1] || "";
+  return true;
+}
+
 function renderNightOrderPanel(game) {
   const nightRoles = getNightOrderRoles(game);
 
@@ -864,6 +937,7 @@ function renderNightOrderPanel(game) {
           <h2>${game.phaseNumber <= 1 ? "首夜" : "每晚"}助手</h2>
         </div>
       </div>
+      ${renderGuide(game, nightRoles)}
       ${
         nightRoles.length
           ? `
