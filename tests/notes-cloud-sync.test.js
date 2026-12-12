@@ -80,7 +80,7 @@ function createFakeSupabase() {
       assert.ok(account);
       assert.equal(body.p_user_id, account);
       const old = scopedRows.get(body.p_game_id);
-      assert.equal(body.p_schema_version, 4);
+      assert.equal(body.p_schema_version, 5);
       if ((old?.revision ?? null) !== body.p_expected_revision || old?.schema_version > body.p_schema_version) {
         return json(409, { message: "conflict" });
       }

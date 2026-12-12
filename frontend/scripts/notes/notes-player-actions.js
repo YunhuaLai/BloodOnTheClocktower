@@ -1,3 +1,4 @@
+import { actualPhase, phase as recordPhase } from "./notes-replay.js";
 import { clearPlayerDraft, clonePlayerForDraft, cloneRoleInfo, getActiveGame, getPlayerDraft, saveNotesState, setPlayerDraft } from "../notes-state.js";
 import { noteAlignmentOptions, noteConditionOptions, noteStatusOptions, noteTagOptions, state } from "../state.js";
 import { createId, getOptionLabel } from "../utils.js";
@@ -217,6 +218,10 @@ export function updatePlayerDraftRoleInfo(playerId, section, index, field, value
     return false;
   }
 
+  record.occurredPhase ||= recordPhase(record);
+  record.learnedPhase ||= recordIsFilled(record) ? recordPhase(record) : actualPhase(game);
+  record.visibility ||= game.mode === "storyteller" ? "storyteller" : "private";
+  record.createdAt ||= new Date().toISOString();
   const entries = record[getRoleInfoSectionKey(section)];
   while (entries.length <= safeIndex) {
     entries.push({});
@@ -273,7 +278,7 @@ export function moveOnceRoleInfoPhase(playerId, fromPhase, toPhase) {
   draft.roleInfo.records = sortRoleInfoRecords(
     draft.roleInfo.records
       .filter((item) => item !== occupant)
-      .map((item) => (item === record ? { ...item, ...to } : item)),
+      .map((item) => (item === record ? { ...item, ...to, occurredPhase: to } : item)),
   );
   setOncePhaseChoice(playerId, roleId, to);
   return true;
@@ -457,6 +462,7 @@ export function finishPlayerEdit() {
   game.timeline.unshift({
     id: createId("note"),
     type: "info",
+    phaseType: game.phaseType, phaseNumber: game.phaseNumber,
     phase: formatPhaseLabel(game.phaseType, game.phaseNumber),
     text: `${getPlayerLabel(player, game)} 更新：${buildPlayerSaveSummary(player, game, JSON.parse(session.signature))}`,
     createdAt: new Date().toISOString(),

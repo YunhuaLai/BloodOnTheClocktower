@@ -334,7 +334,10 @@ test("storyteller mode records the current night against the true role", async (
   assert.equal(playerActions.updatePlayerDraftRoleInfo(checker.id, "target", 0, "seat", "4"), true, "defaults to the current phase");
   assert.equal(playerActions.updatePlayerDraftRoleInfo(checker.id, "result", 0, "role", "投毒者"), true);
   playerActions.persistPlayerDraft(checker.id);
-  assert.deepEqual(checker.roleInfo.records, [{ phaseType: "night", phaseNumber: 2, targetEntries: [{ seat: "4" }], resultEntries: [{ role: "投毒者" }] }]);
+  const {createdAt} = checker.roleInfo.records[0];
+  assert.ok(Number.isFinite(Date.parse(createdAt)));
+  const at = {phaseType:"night", phaseNumber:2};
+  assert.deepEqual(checker.roleInfo.records, [{ ...at, occurredPhase:at, learnedPhase:at, visibility:"storyteller", createdAt, targetEntries: [{ seat: "4" }], resultEntries: [{ role: "投毒者" }] }]);
   assert.equal(ri.ensureRoleInfoMatchesClaim({ ...checker, claim: checker.trueRole }, game).roleId, "r904");
   const day2 = game.dayRecords.find((day) => day.dayNumber === 2);
   assert.deepEqual(day2.abilityRecords.map((item) => [item.source, item.phaseType, item.text]), [["storyteller", "night", "目标 4 / 结果 投毒"]]);

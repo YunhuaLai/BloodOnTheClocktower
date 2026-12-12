@@ -1,3 +1,4 @@
+import { phase, parsePhase } from "./notes/notes-replay.js";
 import { profiles, saveProfiles } from "./notes/notes-roster.js";
 import { history } from "./notes/notes-history.js";
 import { getGameScript, isBaseRole, isFabledRole, isTravellerRole, normalizeMatchText } from "./notes-claims.js";
@@ -30,6 +31,7 @@ let unreadableStoredGames = [];
 // Keep this container stable when a future release bumps individual game versions.
 const storageFormat = 3;
 let needsV4Backup = false;
+let needsV5Backup = false;
 let loadedRaw;
 let storageWarning = "";
 let notesSpaceId;
@@ -834,6 +836,7 @@ function normalizePlayer(player, index, options = {}) {
 
   return {
     id: options.id,
+    ...(phase(player?.joinedPhase) ? { joinedPhase: phase(player.joinedPhase) } : {}),
     seat,
     isTraveller,
     seatType: isTraveller ? "traveller" : "player",
@@ -868,6 +871,7 @@ function normalizeTimelineEntry(entry, game, id) {
   return {
     id,
     type,
+    ...(phase(entry) || (entry?.phaseType !== 'unknown' && parsePhase(entry?.phase)) || { phaseType:'unknown', phaseNumber:0 }),
     phase: entry?.phase || `${getOptionLabel(phaseTypeOptions, phaseState.phaseType)} ${phaseState.phaseNumber}`,
     text: entry?.text || "",
     createdAt: entry?.createdAt || new Date().toISOString(),
@@ -1014,6 +1018,10 @@ export function normalizeGame(game, index) {
   const timeline = Array.isArray(game?.timeline) ? game.timeline : [];
   const allocateTimelineId = createLegacyIdAllocator(timeline, `${id}-note`);
   const normalizedGame = {
+    ...(phase(game?.furthestPhase) ? { furthestPhase: phase(game.furthestPhase) } : {}),
+    ...(game?.phaseSnapshots && typeof game.phaseSnapshots === "object" ? { phaseSnapshots: structuredClone(game.phaseSnapshots) } : {}),
+    ...(Array.isArray(game?.seatHistory) ? { seatHistory: structuredClone(game.seatHistory) } : {}),
+    ...(Array.isArray(game?.departures) ? { departures: structuredClone(game.departures) } : {}),
     id,
     title: game?.title || `第 ${index + 1} 局`,
     scriptMode,
@@ -1075,6 +1083,7 @@ function loadNotesState() {
 
   loadedRaw = null;
   needsV4Backup = false;
+  needsV5Backup = false;
   try {
     loadedRaw = window.localStorage.getItem(notesSpaceKey(getNotesSpaceId()));
     storageWarning = refreshStorageWarning({ snapshot: true });
@@ -1102,6 +1111,7 @@ function loadNotesState() {
     setNotesSaveProblem("upgrade");
     return fallback;
   }
+  needsV5Backup = parsed.games?.some(g => g?.schemaVersion === 4);
   needsV4Backup = parsed.games?.some(g => (g?.schemaVersion ?? 3) < 4);
   const games = [];
   (parsed.games || []).forEach((game, index) => {
@@ -1251,7 +1261,12 @@ function writeNotesState(next = state.notes, { trackDeletes = true } = {}) {
       const backupKey = key + ":before-game-v4";
       if (storage.getItem(backupKey) === null) storage.setItem(backupKey, loadedRaw);
     }
+    if (loadedRaw && needsV5Backup) {
+      const backupKey = key + ":before-game-v5";
+      if (storage.getItem(backupKey) === null) storage.setItem(backupKey, loadedRaw);
+    }
     storage.setItem(key, raw);
+    needsV5Backup = false;
     needsV4Backup = false;
     loadedRaw = raw;
     notesDirty = false;

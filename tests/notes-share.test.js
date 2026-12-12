@@ -241,6 +241,9 @@ test("signed in: 分享 makes a link from a snapshot of the game, without its st
   await signIn(modules);
   const game = addGame(modules, "周五局");
   game.favorite = true;
+  game.players[0].notes = "私人备注";
+  game.players[0].trueRole = "保密身份";
+  game.players[0].name = "保密昵称";
 
   const result = await modules.share.createShareLink(game.id);
   assert.equal(result.ok, true, result.error);
@@ -249,6 +252,7 @@ test("signed in: 分享 makes a link from a snapshot of the game, without its st
   const call = modules.supabase.calls.find((item) => item.path === "/rest/v1/rpc/create_notes_share");
   assert.equal(call.method, "POST");
   assert.equal(call.body.game.type, "botc-game-backup");
+  assert.doesNotMatch(JSON.stringify(call.body.game), /私人备注|保密身份|保密昵称/);
   assert.equal(call.body.game.game.id, game.id, "the game keeps its id");
   assert.equal(call.body.game.game.title, "周五局");
   assert.equal("favorite" in call.body.game.game, false, "the star stays on this device");
@@ -285,11 +289,11 @@ test("signed out: no request is sent, and the panel offers the file instead", as
   assert.doesNotMatch(html, /share-send-file/);
 });
 
-test("a storyteller game warns that every true role goes with it", async (t) => {
+test("storyteller shares only public information", async (t) => {
   const modules = await loadFrontend(t);
   const game = addGame(modules, "说书局", { mode: "storyteller" });
   modules.share.openSharePanel(game.id);
-  assert.match(modules.render.renderSharePanel(), /说书人对局：里面有全部玩家的真实身份/);
+  assert.match(modules.render.renderSharePanel(), /仅含公开信息/);
 });
 
 test("creating a link: the 50-link limit, a missing table and a lost connection are reported in Chinese", async (t) => {

@@ -1,3 +1,4 @@
+import { renderFacts } from "./notes-fact-controls.js";
 import { renderHistory } from "./notes-history.js";
 import { getClaimPickerHint, getGameScript, isCustomRoleGame, isFreeRoleGame } from "../notes-claims.js";
 import { getDraftOrPlayer } from "../notes-state.js";
@@ -391,6 +392,7 @@ function renderPlayerDetail(player, game) {
       ${renderDeathEditor(draft, game)}
 
       ${renderRoleInfoInputs(draft, game)}
+      ${renderFacts(draft, game)}
       ${renderAcquiredAbilities(draft, game)}
 
       <section class="notes-detail-section">

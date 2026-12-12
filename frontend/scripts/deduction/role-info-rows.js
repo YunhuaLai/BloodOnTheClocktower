@@ -1,3 +1,4 @@
+import { recordMetadata } from "./record-metadata.js";
 // Reads a player's main ability record in either format:
 // - v3: { version: 3, records: [{ phaseType, phaseNumber, targetEntries, resultEntries }] }
 // - v2 (older clients): { targetEntries, resultEntries } where row i is implied by position.
@@ -65,6 +66,7 @@ function getRawRoleInfoRows(roleInfo) {
       const results = asEntries(record.resultEntries);
       for (let entryIndex = 0; entryIndex < Math.max(targets.length, results.length); entryIndex += 1) {
         rows.push({
+          ...recordMetadata(record),
           target: targets[entryIndex] || {},
           result: results[entryIndex] || {},
           index: rows.length,

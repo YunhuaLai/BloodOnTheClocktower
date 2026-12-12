@@ -1,3 +1,4 @@
+import { recordMetadata } from "./record-metadata.js";
 // Day records and the day execution rules: who is on the block, the vote threshold, who voted and
 // nominated; and the exiles (a nomination of a traveller), which are not executions. The one implementation for the deduction (browser worker and /api/deduction/analyze)
 // and the notes page (frontend/scripts/notes/notes-day-records.js re-exports it). Pure: nothing here
@@ -163,6 +164,7 @@ function createIdAllocator(records) {
 
 function normalizeNomination(nomination, playerCount) {
   return {
+    ...recordMetadata(nomination),
     id: nomination?.id || "",
     nominatorSeat: normalizeSeatValue(nomination?.nominatorSeat, playerCount),
     nomineeSeat: normalizeSeatValue(nomination?.nomineeSeat, playerCount),
@@ -175,6 +177,7 @@ function normalizeNomination(nomination, playerCount) {
 
 function normalizeAbilityRecord(record, playerCount) {
   return {
+    ...recordMetadata(record),
     id: record?.id || "",
     source: record?.source === "storyteller" ? "storyteller" : "player",
     phaseType: record?.phaseType === "night" ? "night" : "day",

@@ -1,3 +1,5 @@
+import { state } from "../state.js";
+import { buildDeductionInput } from "./notes-replay.js";
 import { escapeHtml } from "../utils.js";
 import { getDraftOrPlayer } from "../notes-state.js";
 import {
@@ -253,11 +255,7 @@ function renderAnalysisGuide() {
 // the suspected-role list that sit on the same tab. Otherwise every memo or suspected-role edit
 // would refetch and flash the panel back to its loading state.
 function buildAnalysisGame(game) {
-  const { updatedAt, inference, suspectedRoles, ...rest } = game;
-  return {
-    ...rest,
-    players: game.players.map((player) => getDraftOrPlayer(player)),
-  };
+  return buildDeductionInput({ ...game, players: game.players.map(getDraftOrPlayer) }, { roles: state.roles });
 }
 
 function renderAnalysisLoading(panelId) {

@@ -1,3 +1,5 @@
+import { editFact } from "./notes/notes-fact-controls.js";
+import { savePhase } from "./notes/notes-replay.js";
 import { timerAction, timerSetting } from "./notes/notes-timers.js";
 import { arrangeSeats, editRoster } from "./notes/notes-roster.js";
 import { getNotesSpaceId } from "./notes-state.js";
@@ -93,6 +95,14 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
     return;
   }
 
+  if (target.dataset?.fact) {
+    if (refreshInterface) {
+      editFact(getActiveGame(),target);
+      saveNotesState();
+      renderNotesPage();
+    }
+    return;
+  }
   const gameField = target.closest("[data-game-field]");
   if (gameField) {
     const shouldRerender = updateGameField(
@@ -367,7 +377,13 @@ export function handleNotesAction(button) {
     renderNotesPage();
     return;
   }
+  if (game && action === "correct-history") {
+    if (window.confirm("将以当前判断、标签和备注修正此阶段，保留存活状态和原分析摘要。确定修正？") && savePhase(game, null, true)) saveNotesState({ immediate:true });
+    renderNotesPage();
+    return;
+  }
   if (game && ["game-end", "game-archive"].includes(action)) {
+    if (!game.endedAt) savePhase(game);
     if (action === "game-archive") {
       if (game.archived) delete game.archived;
       else {

@@ -2,7 +2,7 @@
 // 「保存到本机」/「取消」。
 
 import { getNotesSpaceToken, importSharedGame } from "../notes-state.js";
-import { exportGameById, getGameBackupFilename, openGameById } from "./notes-game-actions.js";
+import { downloadJson, getGameBackupFilename, openGameById } from "./notes-game-actions.js";
 import { finishPlayerEdit } from "./notes-player-actions.js";
 import { noteSheetTrigger } from "./notes-sheet.js";
 import { renderNotesPage } from "./notes-shell.js";
@@ -165,8 +165,9 @@ export function handleShareAction(action, button, notes) {
   }
 
   if (action === "share-download-file") {
-    const { gameId } = getSharePanelState();
-    if (exportGameById(gameId)) {
+    const { game } = getSharePanelState();
+    if (game) {
+      downloadJson(createSharePayload(game), getGameBackupFilename(game));
       setShareNotice("已下载对局文件，把它发给对方即可。");
     }
     return true;
