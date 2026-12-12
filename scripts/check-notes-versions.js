@@ -16,8 +16,14 @@ async function verify() {
       grant usage on schema auth to authenticated;`);
     await migrate("20261210000000_notes_games");
     await db.exec("insert into notes_games(game_id,data,client_updated_at) values ('legacy','{}',now())");
+    // Every migration can be run again, and re-running the first one after the lockdown gives no write access back.
     await migrate("20261212000100_notes_versions");
+    await migrate("20261212000100_notes_versions");
+    await migrate("20261210000000_notes_games");
     await migrate("20261212000200_notes_lockdown");
+    await migrate("20261212000200_notes_lockdown");
+    await migrate("20261210000000_notes_games");
+    await migrate("20261212000100_notes_versions");
     await db.exec("set role authenticated");
     const read = async () => (await db.query("select * from notes_games order by game_id")).rows;
     assert.equal((await read())[0].schema_version, 3);
@@ -44,6 +50,8 @@ async function verify() {
     assert.deepEqual((await read())[0].data, original[0].data);
     await assert.rejects(write(4, 2, false), /conflict/);
     assert.equal(await write(4, 3, false), 4);
+    // Each write adds exactly one to revision (one trigger, whatever ran before).
+    assert.equal(await write(4, 4, false), 5);
     console.log("PostgreSQL notes version checks passed");
   } finally {
     await db.close();

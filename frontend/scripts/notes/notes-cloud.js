@@ -9,7 +9,7 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "../cloud-config.js";
 import { NOTES_SCHEMA_VERSION, supportsNotesVersion } from "./notes-backup.js";
 import { protectedGameIds, applyCloudChanges, ensureNotesState, flushNotesState, onNotesSaved } from "../notes-state.js";
-import { getGameVersion, planCloudSync, toTime } from "./notes-cloud-merge.js";
+import { getGameVersion, isNewerFormatRow, planCloudSync, toTime } from "./notes-cloud-merge.js";
 
 export const cloudStorageKey = "botc-notes-cloud-v1";
 const TABLE_PATH = "/rest/v1/notes_games";
@@ -18,9 +18,11 @@ const REQUEST_TIMEOUT_MS = 20000;
 // Coming back to the page (visibilitychange / online) syncs at most this often.
 const RESUME_SYNC_INTERVAL_MS = 30000;
 const PULL_CHUNK_SIZE = 20;
+// Every row this client writes to needs its server revision; one without (or with a format this client does
+// not know) is left alone.
 function compatibleRow(row) {
   return Number.isSafeInteger(row.revision) && row.revision > 0 &&
-    Number.isSafeInteger(row.schema_version) && supportsNotesVersion({ schemaVersion: row.schema_version });
+    Number.isSafeInteger(row.schema_version) && !isNewerFormatRow(row, NOTES_SCHEMA_VERSION);
 }
 
 const ui = {
@@ -33,6 +35,8 @@ const ui = {
   message: null,
   status: "idle", // idle | syncing | error
   error: "",
+  // Games the last sync left alone (saved by a newer version of the app, or unreadable here).
+  skipped: 0,
 };
 
 let stored = null;
@@ -378,6 +382,7 @@ export async function signOut() {
   clearSession();
   ui.status = "idle";
   ui.error = "";
+  ui.skipped = 0;
   ui.step = "email";
   setMessage("info", "已退出登录。本机的对局都还在。");
   notify();
@@ -477,7 +482,8 @@ async function writeRows(rows, manifest) {
 }
 
 function describeSyncError(error) {
-  if (error.status === 409 || error.code === "42501") return "云端版本已变化，请升级或刷新后再同步。";
+  if (error.status === 409) return "云端对局刚被别的设备改过，请稍后再同步。";
+  if (error.status === 403) return "云端拒绝写入：登录账号不一致或应用版本过旧，请刷新页面后重新登录。";
   if (error.code === "network") {
     return error.message;
   }
@@ -510,11 +516,18 @@ async function runSync() {
   if (getStored().session?.user?.id !== userId) throw new CloudError("账号已切换");
   for (const row of manifest) if (!compatibleRow(row)) blocked.add(row.game_id);
   for (const game of notes.games) if (!supportsNotesVersion(game)) blocked.add(game.id);
-  const remoteRows = manifest.filter((row) => !blocked.has(row.game_id));
   const now = new Date().toISOString();
   const previousBase = { ...getStored().syncedVersions };
-  const plan = planCloudSync({ localGames: notes.games.filter((game) => !blocked.has(game.id)), remoteRows, syncedVersions: previousBase, now });
-  const remoteById = new Map(remoteRows.map((row) => [row.game_id, row]));
+  const plan = planCloudSync({
+    localGames: notes.games,
+    remoteRows: manifest,
+    syncedVersions: previousBase,
+    now,
+    supportedVersion: NOTES_SCHEMA_VERSION,
+    blockedIds: blocked,
+  });
+  plan.skipped.forEach((id) => blocked.add(id));
+  const remoteById = new Map(manifest.filter((row) => !blocked.has(row.game_id)).map((row) => [row.game_id, row]));
 
   const protectedId = getProtectedGameId(notes);
   const pullIds = plan.pull.filter((id) => id !== protectedId);
@@ -581,8 +594,7 @@ async function runSync() {
   getStored().syncedVersions = base;
   getStored().lastSyncedAt = new Date().toISOString();
   writeStored();
-  if (blocked.size) throw new CloudError("已跳过无法识别或版本变化的对局，原文已保留，请升级或刷新。");
-  return { changed };
+  return { changed, skipped: blocked.size };
 }
 
 export function syncNow() {
@@ -605,9 +617,10 @@ export function syncNow() {
       do {
         syncAgain = false;
         const pass = await runSync();
-        result = { changed: result.changed || pass.changed };
+        result = { changed: result.changed || pass.changed, skipped: pass.skipped || 0 };
       } while (syncAgain && getStored().session);
       ui.status = "idle";
+      ui.skipped = result.skipped || 0;
       if (ui.message?.text === "已登录，正在同步…") {
         setMessage("", "");
       }
@@ -681,5 +694,5 @@ export function resetCloudSyncForTests() {
   applyingCloud = false;
   dataChanged = false;
   listeners.clear();
-  Object.assign(ui, { step: "email", email: "", code: "", busy: false, message: null, status: "idle", error: "" });
+  Object.assign(ui, { step: "email", email: "", code: "", busy: false, message: null, status: "idle", error: "", skipped: 0 });
 }

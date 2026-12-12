@@ -40,25 +40,37 @@ create trigger notes_games_touch_updated_at
 alter table public.notes_games enable row level security;
 
 revoke all on public.notes_games from anon;
-grant select, insert, update, delete on public.notes_games to authenticated;
+grant select on public.notes_games to authenticated;
 
 drop policy if exists "notes_games_select_own" on public.notes_games;
 create policy "notes_games_select_own" on public.notes_games
   for select to authenticated
   using ((select auth.uid()) = user_id);
 
-drop policy if exists "notes_games_insert_own" on public.notes_games;
-create policy "notes_games_insert_own" on public.notes_games
-  for insert to authenticated
-  with check ((select auth.uid()) = user_id);
+-- 直接写删的权限只在第一次建表时给。已执行过 20261212000100_notes_versions.sql（有 write_notes_game）
+-- 的库，写入要走那个函数，重跑本脚本不能把 20261212000200_notes_lockdown.sql 收回的权限再给回去。
+do $$
+begin
+  if to_regprocedure('public.write_notes_game(uuid,text,integer,bigint,boolean,jsonb,timestamptz)') is not null then
+    return;
+  end if;
 
-drop policy if exists "notes_games_update_own" on public.notes_games;
-create policy "notes_games_update_own" on public.notes_games
-  for update to authenticated
-  using ((select auth.uid()) = user_id)
-  with check ((select auth.uid()) = user_id);
+  grant insert, update, delete on public.notes_games to authenticated;
 
-drop policy if exists "notes_games_delete_own" on public.notes_games;
-create policy "notes_games_delete_own" on public.notes_games
-  for delete to authenticated
-  using ((select auth.uid()) = user_id);
+  drop policy if exists "notes_games_insert_own" on public.notes_games;
+  create policy "notes_games_insert_own" on public.notes_games
+    for insert to authenticated
+    with check ((select auth.uid()) = user_id);
+
+  drop policy if exists "notes_games_update_own" on public.notes_games;
+  create policy "notes_games_update_own" on public.notes_games
+    for update to authenticated
+    using ((select auth.uid()) = user_id)
+    with check ((select auth.uid()) = user_id);
+
+  drop policy if exists "notes_games_delete_own" on public.notes_games;
+  create policy "notes_games_delete_own" on public.notes_games
+    for delete to authenticated
+    using ((select auth.uid()) = user_id);
+end;
+$$;

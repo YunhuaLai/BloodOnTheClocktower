@@ -400,7 +400,12 @@ test("migration retries without losing mixed versions or replaying a later legac
     return set(key, value);
   };
   const m = await loadFrontend(t, { storage });
-  assert.equal(m.notes.getNotesSaveProblem(), "load-blocked");
+  // The copy did not fit: the old notes are shown read-only, nothing is written anywhere.
+  assert.equal(m.notes.getNotesSaveProblem(), "migrate-blocked");
+  assert.deepEqual(m.state.notes.games.map((g) => g.id), ["ok"]);
+  m.state.notes.games[0].title = "not saved";
+  m.notes.saveNotesState({ immediate: true });
+  assert.equal(storage.has(NOTES_KEY), false);
   assert.equal(storage.get(legacy), source);
   storage.set = set;
   m.state.notes.loaded = false;
@@ -442,7 +447,9 @@ test("manifest and detail versions independently protect games while compatible 
     return m.supabase.fetch(url, init);
   };
   await signIn(m);
-  assert.match(m.cloud.getCloudState().error, /升级/);
+  assert.equal(m.cloud.getCloudState().status, "idle");
+  assert.equal(m.cloud.getCloudState().skipped, 2);
+  assert.match(m.render.renderCloudPanel(), /有 2 局对局由更新版本的应用保存/);
   assert.equal(m.supabase.rows.get(local.id), remote);
   assert.equal(m.supabase.rows.get(ok.id).revision, 1);
   assert.equal(m.state.notes.games.some((g) => g.id === "detail"), false);
@@ -457,5 +464,134 @@ test("a newer local envelope stays untouched on save and sync", async (t) => {
   await signIn(m);
   assert.equal(m.storage.get(NOTES_KEY), raw);
   assert.equal(m.supabase.rows.size, 0);
-  assert.match(m.cloud.getCloudState().error, /升级/);
+  assert.equal(m.cloud.getCloudState().status, "error");
+  assert.match(m.cloud.getCloudState().error, /导出备份/);
+});
+
+test("planCloudSync: a game saved in a newer format is left alone on both sides; the rest sync", async (t) => {
+  const { merge } = await loadFrontend(t);
+  const at = (minute) => `2026-12-10T10:${String(minute).padStart(2, "0")}:00.000Z`;
+  const plan = merge.planCloudSync({
+    localGames: [
+      // (a) older format here but edited later than the cloud's copy
+      { id: "newer-format", updatedAt: at(9) },
+      { id: "newer-format-tombstone", updatedAt: at(1) },
+      { id: "plain-local-newer", updatedAt: at(5) },
+      { id: "unversioned", updatedAt: at(1) },
+      { id: "blocked-here", updatedAt: at(9) },
+    ],
+    remoteRows: [
+      { game_id: "newer-format", deleted: false, client_updated_at: at(2), schema_version: 4 },
+      { game_id: "newer-format-tombstone", deleted: true, client_updated_at: at(4), schema_version: 4 },
+      // (b) only in the cloud, and synced here before: not pulled, and not taken as deleted here
+      { game_id: "newer-format-remote-only", deleted: false, client_updated_at: at(1), schema_version: 4 },
+      { game_id: "newer-format-new", deleted: false, client_updated_at: at(1), schema_version: 4 },
+      // (c) ordinary games in the same pass
+      { game_id: "plain-local-newer", deleted: false, client_updated_at: at(2), schema_version: 3 },
+      { game_id: "plain-remote-only", deleted: false, client_updated_at: at(1), schema_version: 3 },
+      // (d) a row with no version information syncs as before
+      { game_id: "unversioned", deleted: false, client_updated_at: at(3) },
+      { game_id: "not-a-version", deleted: false, client_updated_at: at(1), schema_version: "4" },
+      { game_id: "blocked-here", deleted: false, client_updated_at: at(1), schema_version: 3 },
+    ],
+    syncedVersions: { "newer-format-remote-only": at(1), "newer-format": at(1) },
+    now: at(30),
+    supportedVersion: 3,
+    blockedIds: ["blocked-here"],
+  });
+
+  assert.deepEqual(plan.skipped, [
+    "blocked-here",
+    "newer-format",
+    "newer-format-new",
+    "newer-format-remote-only",
+    "newer-format-tombstone",
+    "not-a-version",
+  ]);
+  assert.deepEqual(plan.push, ["plain-local-newer"]);
+  assert.deepEqual(plan.pull.sort(), ["plain-remote-only", "unversioned"]);
+  assert.deepEqual(plan.pushDeletes, []);
+  assert.deepEqual(plan.removeLocal, []);
+  assert.deepEqual(plan.inSync, {});
+
+  // Without supportedVersion (the old behaviour) nothing is skipped.
+  const unchecked = merge.planCloudSync({
+    localGames: [{ id: "newer-format", updatedAt: at(9) }],
+    remoteRows: [{ game_id: "newer-format", deleted: false, client_updated_at: at(2), schema_version: 4 }],
+    now: at(30),
+  });
+  assert.deepEqual(unchecked.push, ["newer-format"]);
+  assert.deepEqual(unchecked.skipped, []);
+});
+
+test("a newer-format game synced here before and gone locally is not deleted in the cloud, and keeps its base", async (t) => {
+  const m = await loadFrontend(t);
+  const plain = addGame(m, "plain", "2026-12-11T00:00:00.000Z");
+  const future = {
+    game_id: "future", schema_version: 4, revision: 3, deleted: false,
+    client_updated_at: "2026-12-01T00:00:00.000Z", data: { id: "future", schemaVersion: 4, players: [], extra: 1 },
+  };
+  await signIn(m);
+  // It was synced here once (it is in the base) and is not in the local list now.
+  const cloudStored = JSON.parse(m.storage.get(CLOUD_KEY));
+  cloudStored.syncedVersions.future = "2026-12-01T00:00:00.000Z";
+  m.storage.set(CLOUD_KEY, JSON.stringify(cloudStored));
+  m.cloud.resetCloudSyncForTests();
+  m.supabase.rows.set("future", future);
+  await m.cloud.syncNow();
+
+  assert.equal(m.supabase.rows.get("future"), future, "neither overwritten nor turned into a tombstone");
+  assert.equal(m.supabase.calls.some((call) => call.body?.p_game_id === "future"), false);
+  assert.equal(m.state.notes.games.some((game) => game.id === "future"), false);
+  assert.equal(m.supabase.rows.get(plain.id).revision, 1);
+  const stored = JSON.parse(m.storage.get(CLOUD_KEY));
+  assert.equal(stored.syncedVersions.future, "2026-12-01T00:00:00.000Z");
+  assert.equal(m.cloud.getCloudState().skipped, 1);
+});
+
+test("an old page's later changes to the old key are offered for export, never merged, until marked handled", async (t) => {
+  const legacy = "botc-game-notes-v1";
+  const storage = new Map([[legacy, JSON.stringify({ schemaVersion: 3, games: [{ id: "a", title: "A", players: [] }] })]]);
+  const m = await loadFrontend(t, { storage });
+  assert.equal(m.notes.getNotesSaveProblem(), "");
+  assert.equal(m.notes.getLegacyNotesBackup().games.length, 1);
+
+  // An old tab keeps writing the old key.
+  const later = JSON.stringify({ schemaVersion: 3, games: [{ id: "a", title: "A2", players: [] }, { id: "b", title: "B", players: [] }] });
+  storage.set(legacy, later);
+  m.state.notes.loaded = false;
+  m.notes.ensureNotesState();
+  assert.equal(m.notes.getNotesSaveProblem(), "legacy-changed");
+  assert.deepEqual(m.state.notes.games.map((game) => game.title), ["A"], "not merged by itself");
+
+  const backup = m.notes.getLegacyNotesBackup();
+  assert.equal(backup.type, "botc-notes-backup");
+  assert.deepEqual(backup.games.map((game) => game.title), ["A2", "B"]);
+  m.notes.importNotesBackup(backup);
+  assert.equal(m.state.notes.games.length, 3, "the taken id comes in as a new game");
+
+  assert.equal(m.notes.acknowledgeLegacyNotesChange(), true);
+  assert.equal(m.notes.getNotesSaveProblem(), "");
+  m.notes.saveNotesState({ immediate: true });
+  m.state.notes.loaded = false;
+  m.notes.ensureNotesState();
+  assert.equal(m.notes.getNotesSaveProblem(), "");
+  assert.equal(storage.get(legacy), later, "the old key is only ever read");
+
+  storage.set(legacy, JSON.stringify({ games: [] }));
+  m.state.notes.loaded = false;
+  m.notes.ensureNotesState();
+  assert.equal(m.notes.getNotesSaveProblem(), "legacy-changed", "a further change warns again");
+});
+
+test("a save after another tab saved leaves that tab's notes alone and says why", async (t) => {
+  const m = await loadFrontend(t);
+  const game = addGame(m, "mine", "2026-12-11T00:00:00.000Z");
+  m.notes.saveNotesState({ immediate: true });
+  const theirs = JSON.stringify({ schemaVersion: 3, games: [{ id: "theirs", players: [] }] });
+  m.storage.set(NOTES_KEY, theirs);
+  game.title = "edited";
+  m.notes.saveNotesState({ immediate: true });
+  assert.equal(m.storage.get(NOTES_KEY), theirs);
+  assert.equal(m.notes.getNotesSaveProblem(), "other-tab");
 });

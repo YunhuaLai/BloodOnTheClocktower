@@ -11,11 +11,19 @@ import { app } from "../state.js";
 const SAVE_ALERT_COPY = {
   "legacy-changed": {
     title: "旧版页面修改了笔记",
-    text: "旧数据未自动合并。请从旧版导出备份，核对后手动导入。",
+    text: "这台设备上还没更新的页面在升级后又改了笔记，这些修改没有自动合并进来。可以导出旧版数据，再用「导入」恢复需要的对局（会作为新对局加入）。",
   },
   upgrade: {
     title: "部分笔记需要更新应用或重新加载",
-    text: "已保留原始数据。请先导出当前修改，升级并刷新后再编辑受影响的对局。",
+    text: "这些对局由更新版本的应用保存，已原样保留。请先导出备份，刷新页面或更新应用后再编辑它们。",
+  },
+  "other-tab": {
+    title: "笔记已在其他页面修改",
+    text: "为免互相覆盖，这个页面的修改暂不保存。请先导出备份，再刷新页面。",
+  },
+  "migrate-blocked": {
+    title: "存储空间不足，笔记暂时只读",
+    text: "升级需要在本机多存一份笔记。修改暂不保存：请先导出备份，清理浏览器存储空间后刷新再试。",
   },
   "write-failed": {
     title: "最近的修改没有保存到本机",
@@ -49,6 +57,12 @@ function renderSaveAlertBody(problem, context) {
       ${
         cleanup
           ? `<button type="button" class="notes-save-alert-button" data-notes-action="${cleanup.action}">${cleanup.label}</button>`
+          : ""
+      }
+      ${
+        problem === "legacy-changed"
+          ? `<button type="button" class="notes-save-alert-button" data-notes-action="export-legacy-notes">导出旧版数据</button>
+      <button type="button" class="notes-save-alert-button" data-notes-action="dismiss-legacy-notes">已处理</button>`
           : ""
       }
     </div>

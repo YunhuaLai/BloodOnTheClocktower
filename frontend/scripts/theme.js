@@ -1,5 +1,5 @@
 // Light / dark appearance. Three choices: 跟随系统 (prefers-color-scheme, the default), 浅色, 深色.
-// The choice is stored on its own key, apart from the notes (botc-game-notes-v1), and applied as
+// The choice is stored on its own key, apart from the notes (botc-game-notes-v2), and applied as
 // <html data-theme="system|light|dark">; styles/theme.css holds both palettes.
 //
 // theme-boot.js applies the stored choice before the first paint; this module keeps it applied when the
