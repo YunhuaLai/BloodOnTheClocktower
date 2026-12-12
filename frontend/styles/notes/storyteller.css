@@ -794,8 +794,8 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: clamp(3rem, 10vw, 9rem);
-  background: #10121b;
-  color: white;
+  background: var(--surface);
+  color: var(--ink);
 }
-.story-message::backdrop { background: #10121b; }
+.story-message::backdrop { background: var(--surface); }
 .story-message button { font-size: 1rem; }
