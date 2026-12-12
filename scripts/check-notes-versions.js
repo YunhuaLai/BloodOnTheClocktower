@@ -24,6 +24,8 @@ async function verify() {
     await migrate("20261212000200_notes_lockdown");
     await migrate("20261210000000_notes_games");
     await migrate("20261212000100_notes_versions");
+    await migrate("20261212000300_notes_tombstone_purge");
+    await migrate("20261212000300_notes_tombstone_purge");
     await db.exec("set role authenticated");
     const read = async () => (await db.query("select * from notes_games order by game_id")).rows;
     assert.equal((await read())[0].schema_version, 3);
@@ -52,6 +54,30 @@ async function verify() {
     assert.equal(await write(4, 3, false), 4);
     // Each write adds exactly one to revision (one trigger, whatever ran before).
     assert.equal(await write(4, 4, false), 5);
+
+    // Tombstones keep their content for 7 days, then only the tombstone is left.
+    await assert.rejects(db.query("select public.purge_notes_game_tombstones()"), /permission denied/);
+    assert.equal(await write(4, 5, true), 6);
+    await db.exec("reset role");
+    await db.exec(`insert into notes_games(user_id,game_id,data,deleted,client_updated_at,schema_version)
+      values ('${uid}','old-tomb','{"id":"old-tomb"}',true,now(),4), ('${uid}','old-live','{"id":"old-live"}',false,now(),4)`);
+    await db.exec("set session_replication_role = replica");
+    await db.exec("update notes_games set updated_at = now() - interval '8 days' where game_id in ('old-tomb','old-live')");
+    await db.exec("set session_replication_role = origin");
+    assert.equal((await db.query("select public.purge_notes_game_tombstones() as n")).rows[0].n, 1);
+    const after = Object.fromEntries((await db.query("select game_id, deleted, data, revision, schema_version from notes_games")).rows.map((row) => [row.game_id, row]));
+    assert.equal(after["old-tomb"].data, null);
+    assert.equal(after["old-tomb"].deleted, true, "the tombstone itself stays");
+    assert.equal(after["old-tomb"].revision, 2);
+    assert.equal(after["old-tomb"].schema_version, 4);
+    assert.deepEqual(after["old-live"].data, { id: "old-live" }, "live games are never touched");
+    assert.equal(after.g.deleted, true);
+    assert.equal(after.g.data.id, "g", "a recent tombstone keeps its content");
+    await db.exec("set role authenticated");
+    // Restoring a purged tombstone works from the client's copy.
+    const restored = await db.query("select write_notes_game($1,'old-tomb',4,2,false,$2,now()) as rev",
+      [uid, JSON.stringify({ id: "old-tomb", schemaVersion: 4 })]);
+    assert.equal(restored.rows[0].rev, 3);
     console.log("PostgreSQL notes version checks passed");
   } finally {
     await db.close();

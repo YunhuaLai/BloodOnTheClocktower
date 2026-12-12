@@ -24,7 +24,7 @@
 
 ## 分步上线
 
-1. 备份 `notes_games`（含墓碑）。在 Supabase SQL Editor 执行 `20261212000100_notes_versions.sql`（加列、revision 触发器、`write_notes_game`）。可重复执行。**先不要执行第二份**。
+1. 备份 `notes_games`（含墓碑）。在 Supabase SQL Editor 执行 `20261212000100_notes_versions.sql`（加列、revision 触发器、`write_notes_game`），再执行 `20261212000300_notes_tombstone_purge.sql`（删除对局 7 天后清空正文）。都可重复执行。**先不要执行 `20261212000200_notes_lockdown.sql`**。执行清理脚本后，在 Database → Cron（或 `select * from cron.job`）确认有 `notes-games-purge-tombstones` 这个每日任务；项目没有 pg_cron 时脚本会跳过登记，需要启用 pg_cron 后重跑，或定期手动执行 `select public.purge_notes_game_tombstones();`。
 2. 发布新版前端。用测试账号验证：清单、详情、新建、更新、删除、恢复都走 `write_notes_game`，成功时返回的 `revision` 加一。
 3. 执行 `20261212000200_notes_lockdown.sql`（收回直接写删，只留读取）。用 authenticated 身份验证：直接写删被拒绝、过期 revision 和降级被拒绝、只能读到自己的行。之后重跑 `20261210000000_notes_games.sql` 也不会把写权限给回去（它发现 `write_notes_game` 已存在就跳过授权）。
 4. **至少隔一次发布再合入第一个格式变更。** 已经打开、没有闸门的旧页面没法补救：它们只能靠第 3 步在云端被拒绝，本机靠新键隔离。首次变更格式前，必须验证数据库拒绝旧写入、本地跨版本保留和账号隔离（账号隔离在 PR 1.2）。
@@ -34,7 +34,9 @@
 
 保留两份迁移和新版数据。回滚只回到仍带版本检查的客户端；更早的客户端在第 3 步之后无法写云端，只会显示同步失败。不要恢复直接写权限，不要把旧键整体复制回新键。旧键发生变化时，用「导出旧版数据」导出，核对后手动导入。
 
-软删除会保留正文（`deleted = true`，`data` 不清空），以便恢复时校验格式。之前已经写下的空墓碑找不回原文。
+## 删除的对局
+
+删除是软删除：先只置 `deleted = true`，正文和格式保留 7 天（误删时还在云端，备份也能导出）。`purge_notes_game_tombstones()` 每天把删除超过 7 天的正文清空（`data = null`），按墓碑的服务器写入时间 `updated_at` 算，不信客户端时间。墓碑本身（id、版本、时间）一直保留：整行删掉的话，离线很久、本机还留着这一局的设备会把它当成新对局重新上传。之后在别的设备上又编辑了这一局，同步时照常用那台设备的正文恢复。之前已经写下的空墓碑找不回原文。
 
 ## 本地验证
 
