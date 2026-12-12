@@ -421,6 +421,11 @@ export function handleNotesAction(button) {
     applyClaimEdit(game,button);
     return;
   }
+  if (game?.endedAt && action === "settlement") {
+    import("./replay/settlement.js").then(module => module.openSettlement(game))
+      .catch(() => window.alert("无法打开结算，请刷新后重试。"));
+    return;
+  }
   if (game && action === "correct-history") {
     if (window.confirm("将以当前判断、标签和备注修正此阶段，保留存活状态和原分析摘要。确定修正？") && savePhase(game, null, true)) saveNotesState({ immediate:true });
     renderNotesPage();

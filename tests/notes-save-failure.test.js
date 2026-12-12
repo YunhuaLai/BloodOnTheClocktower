@@ -348,6 +348,17 @@ test("v4 preserves v3 before writing and blocks migration when the copy cannot f
   m.control.failKeys = null;
   assert.ok(m.notes.saveNotesState({ immediate: true }));
   assert.equal(window.localStorage.getItem(backupKey), stored);
-  assert.equal(storedGames(m)[0].schemaVersion, 8);
+  assert.equal(storedGames(m)[0].schemaVersion, 9);
   assert.ok(!storedGames(m)[0].archived);
+});
+
+test("v9 settlement survives normalization and preserves the exact v8 source", async t => {
+  const stored = JSON.stringify({schemaVersion:3, games:[{id:"old", schemaVersion:8, playerCount:5}]});
+  const m = await loadFrontend(t,{stored});
+  m.notes.ensureNotesState();
+  const game = m.state.notes.games[0];
+  game.settlement = {winner:"good",players:[{seat:1,initialRole:"厨师"}]};
+  assert.ok(m.notes.saveNotesState({immediate:true}));
+  assert.equal(window.localStorage.getItem(NOTES_KEY + ":before-game-v9"),stored);
+  assert.deepEqual(m.notes.normalizeGame(storedGames(m)[0],0).settlement,game.settlement);
 });

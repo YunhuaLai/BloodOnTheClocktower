@@ -668,3 +668,20 @@
 .scenario-scroll table { border-collapse: collapse; width: 100%; }
 .scenario-scroll :is(td, th) { padding: .5rem; white-space: nowrap; text-align: center; }
 .notes-analysis-signals [data-value] select { max-width: 100%; }
+
+.notes-replay {
+  color: inherit;
+  background: var(--surface);
+  width: min(42rem, 94vw);
+  max-height: 86dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border: 1px solid currentColor;
+  border-radius: 1rem;
+  padding: 1rem;
+}
+.notes-replay::backdrop { background: var(--backdrop); }
+.notes-replay label { display: grid; gap: .3rem; margin-block: .6rem; }
+.notes-replay :is(textarea, select, input) { min-width: 0; width: 100%; font-size: 1rem; }
+.notes-replay :is(button, summary) { min-height: 44px; padding: .6rem; cursor: pointer; }
+.notes-replay > button:first-child { float: right; }
