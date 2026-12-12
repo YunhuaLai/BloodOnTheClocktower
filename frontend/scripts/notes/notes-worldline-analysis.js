@@ -208,7 +208,27 @@ function renderCoverage(analysis, excluded) {
   </details>`;
 }
 
-function renderAnalysisPanel(game, analysis, excluded) {
+function renderScenarios(game, analysis, gameId) {
+  if (game.scriptMode !== "script" || game.scriptId !== "s001") return "";
+  const id = "scenario-" + (++analysisRenderId);
+  queueMicrotask(() => {
+    const details = document.getElementById(id);
+    if (!details) return;
+    details.addEventListener("toggle", async () => {
+      if (!details.open || details.dataset.loaded) return;
+      details.dataset.loaded = "1";
+      const root = details.querySelector("section");
+      try {
+        const { mount } = await import("../scenarios/panel.js");
+        if (root.isConnected) mount(root, game, gameId, analysis);
+      } catch { root.textContent = "方案加载失败，请刷新后重试。"; }
+    });
+  });
+  return `<details class="notes-analysis-signals" id="${id}"><summary>临时假设与方案</summary><section>加载中…</section></details>`;
+}
+
+function renderAnalysisPanel(game, analysis, excluded, gameId) {
+  const scenarios = renderScenarios(game, analysis, gameId);
   const evilSlots = analysis.setup.minion + analysis.setup.demon;
   const totalEvidence = analysis.observations.length + analysis.unsupported.length;
   const coverage = totalEvidence
@@ -216,11 +236,12 @@ function renderAnalysisPanel(game, analysis, excluded) {
     : 0;
 
   if (!analysis.observations.length && !analysis.unsupported.length && !excluded.length) {
-    return renderAnalysisGuide();
+    return renderAnalysisGuide() + scenarios;
   }
 
   return `
     <section class="notes-analysis-panel notes-world-panel">
+      ${scenarios}
       <div class="notes-analysis-header">
         <div>
           <p class="eyebrow">局势推理</p>
@@ -304,7 +325,7 @@ function renderAnalysisError() {
   `;
 }
 
-async function hydrateAnalysis(panelId, game, excluded) {
+async function hydrateAnalysis(panelId, game, excluded, gameId) {
   const panel = document.getElementById(panelId);
   if (!panel) {
     return;
@@ -319,7 +340,7 @@ async function hydrateAnalysis(panelId, game, excluded) {
       return;
     }
 
-    currentPanel.outerHTML = renderAnalysisPanel(game, analysis, excluded);
+    currentPanel.outerHTML = renderAnalysisPanel(game, analysis, excluded, gameId);
   } catch (error) {
     if (isStaleAnalysisError(error)) {
       return; // The game changed; the newer render's own panel shows the newer analysis.
@@ -345,10 +366,10 @@ export function renderBeyondWorldlineAnalysis(game) {
   const cachedAnalysis = getCachedWorldlineAnalysis(analysisGame);
 
   if (cachedAnalysis) {
-    return renderAnalysisPanel(analysisGame, cachedAnalysis, excluded);
+    return renderAnalysisPanel(analysisGame, cachedAnalysis, excluded, game.id);
   }
 
   const panelId = `notesWorldAnalysis-${(analysisRenderId += 1)}`;
-  queueMicrotask(() => hydrateAnalysis(panelId, analysisGame, excluded));
+  queueMicrotask(() => hydrateAnalysis(panelId, analysisGame, excluded, game.id));
   return renderAnalysisLoading(panelId);
 }

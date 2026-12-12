@@ -1,6 +1,7 @@
 // Builds a world's Problem (explain-problem.js): which hypotheses could explain each failed
 // observation, the drunks the hard constraints require, the succession mechanism a variant needs,
 // and the setups worth trying.
+import { constrain } from "./scenario.js";
 import { checkObservation } from "./checkers.js";
 import { checkHardConstraints } from "./constraints.js";
 import { Problem } from "./explain-problem.js";
@@ -224,6 +225,7 @@ function buildProblem(world, goodFailures, constraints, context) {
     );
   }
 
+  if (context.rules?.length) constrain(problem, world, context, constraints);
   return problem;
 }
 
@@ -239,7 +241,7 @@ function setupCandidates(world, context) {
     plain.violations.some((violation) => violation.type !== "dead_demon") ||
     plain.requirements.some((requirement) => requirement.type === "townsfolk_count") ||
     plain.maxDrunks < (context.effects?.selfMalfunction?.length || 0);
-  if (!mayHelp) {
+  if (!mayHelp && !context.rules?.some(rule => rule.kind === "role")) {
     return candidates;
   }
 

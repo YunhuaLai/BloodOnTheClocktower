@@ -35,13 +35,13 @@ let running = null; // { id, signature, resolve, reject, timer }
 let nextRequestId = 0;
 
 let lastRoles, lastScripts, rulesRevision = 0;
-function getAnalysisSignature(game) {
+function getAnalysisSignature(game, rules) {
   if (lastRoles !== state.roles || lastScripts !== state.scripts) {
     lastRoles = state.roles;
     lastScripts = state.scripts;
     rulesRevision++;
   }
-  return JSON.stringify(["3.1", rulesRevision, game]);
+  return JSON.stringify(["3.2", rulesRevision, game, rules]);
 }
 
 function staleError() {
@@ -191,7 +191,7 @@ function getWorker() {
   return worker;
 }
 
-function analyzeInWorker(game, signature) {
+function analyzeInWorker(game, signature, rules) {
   if (running && running.signature !== signature) {
     // The game changed while the previous analysis was running: its result would be stale.
     const superseded = clearRunning();
@@ -210,7 +210,7 @@ function analyzeInWorker(game, signature) {
     running = { id, signature, resolve, reject, timer: null };
     try {
       const catalog = selectDeductionCatalog(game, { roles: state.roles, scripts: state.scripts });
-      activeWorker.postMessage({ id, game, catalog, reportProgress: true });
+      activeWorker.postMessage({ id, game, catalog, rules, reportProgress: true });
       running.timer = globalThis.setTimeout(() => handleWorkerTimeout(id), ANALYSIS_WORKER_TIMEOUT_MS);
     } catch (error) {
       clearRunning();
@@ -219,8 +219,8 @@ function analyzeInWorker(game, signature) {
   });
 }
 
-async function runWorldlineAnalysis(game, signature, space) {
-  const inWorker = analyzeInWorker(game, signature);
+async function runWorldlineAnalysis(game, signature, space, rules) {
+  const inWorker = analyzeInWorker(game, signature, rules);
   if (inWorker) {
     try {
       return await inWorker;
@@ -233,6 +233,7 @@ async function runWorldlineAnalysis(game, signature, space) {
   }
 
   if (space !== getNotesSpaceToken()) throw staleError();
+  if (rules) throw new Error("临时方案需要浏览器 Worker，当前无法运行");
   const analysis = await fetchWorldlineAnalysis(game);
   if (space !== getNotesSpaceToken()) throw staleError();
   stats.source = "api";
@@ -245,8 +246,8 @@ export function getCachedWorldlineAnalysis(game) {
   return cached?.status === "fulfilled" ? cached.analysis : null;
 }
 
-export function loadWorldlineAnalysis(game, onProgress) {
-  const signature = getAnalysisSignature(game);
+export function loadWorldlineAnalysis(game, onProgress, rules) {
+  const signature = getAnalysisSignature(game, rules);
   const cached = analysisCache.get(signature);
 
   if (cached?.status === "fulfilled") {
@@ -258,7 +259,7 @@ export function loadWorldlineAnalysis(game, onProgress) {
   }
 
   const space = getNotesSpaceToken();
-  const promise = runWorldlineAnalysis(game, signature, space).then(
+  const promise = runWorldlineAnalysis(game, signature, space, rules).then(
     (analysis) => {
       if (space !== getNotesSpaceToken()) throw staleError();
       analysisCache.set(signature, { status: "fulfilled", analysis });
