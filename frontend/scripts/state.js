@@ -22,7 +22,7 @@ export const typeDescriptions = {
   token: "\u53ea\u5728\u7279\u5b9a\u5267\u672c\u4e2d\u4f7f\u7528\u7684\u73a9\u5bb6\u6807\u8bb0\u6216\u4fe1\u606f\u7247",
 };
 
-export const notesStorageKey = "botc-game-notes-v1";
+export const notesStorageKey = "botc-game-notes-v2";
 // View preferences live apart from the game data, so the backup / import format stays unchanged.
 export const notesUiPrefsStorageKey = "botc-notes-ui-prefs-v1";
 export const notePlayerViewOptions = [

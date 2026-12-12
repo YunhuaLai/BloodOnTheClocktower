@@ -55,7 +55,7 @@ npm run validate:data
 - `docs/deduction-redesign.md`：推理模块的设计与实施记录
 - `frontend/scripts/`：`router.js`（前端路由）、`state.js`（全局状态与常量）、`catalog-*.js`（百科页面）；`routes/notes.js` 是 `/notes` 按需加载的入口
 - `frontend/scripts/notes/`：对局笔记页，按 `*-render.js`（渲染）/ `*-actions.js`（交互）拆分；说书人相关在 `notes-storyteller-*.js`
-- `frontend/scripts/notes-state.js`：笔记数据与 localStorage 持久化（key：`botc-game-notes-v1`）
+- `frontend/scripts/notes-state.js`：笔记数据与 localStorage 持久化（key：`botc-game-notes-v2`；旧键 `botc-game-notes-v1` 只作只读迁移来源，见 `docs/notes-version-rollout.md`）
 - `frontend/styles/`：按页面拆分的 CSS；`theme.css` 是全部颜色变量（浅色和深色两套配色）
 - `frontend/scripts/theme-boot.js`、`frontend/scripts/theme.js`：浅色 / 深色外观（首帧前应用已保存的选择、切换按钮）
 - `scripts/`：数据维护脚本；共享逻辑放 `scripts/lib/`

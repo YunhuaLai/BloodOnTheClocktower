@@ -8,7 +8,7 @@ const { pathToFileURL } = require("node:url");
 // The quick tags are 恶魔? / 爪牙? / 外来? / 冲突 / 改口. The retired 可信 / 可疑 / 信息位 / 已确认死亡 tags
 // are migrated by normalizePlayer, which both localStorage saves and imported backups go through.
 
-const NOTES_KEY = "botc-game-notes-v1";
+const NOTES_KEY = "botc-game-notes-v2";
 
 async function loadFrontend(t, storage = new Map()) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-quick-tags-"));

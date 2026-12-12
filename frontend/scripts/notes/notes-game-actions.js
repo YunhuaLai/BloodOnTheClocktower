@@ -1,4 +1,4 @@
-import { clampNumber, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, ensureNotesState, getActiveGame, getDefaultTravellerJoinedDay, importNotesBackup, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
+import { acknowledgeLegacyNotesChange, clampNumber, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getDefaultTravellerJoinedDay, importNotesBackup, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getGameScript, getSetupFabledRoleOptions, isFabledRole, isTravellerRole } from "../notes-claims.js";
 import { remapGameSeats } from "./notes-seat-remap.js";
 import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
@@ -970,6 +970,26 @@ export function exportAllGames() {
 
   const date = new Date().toISOString().slice(0, 10);
   downloadJson(backup, `血染钟楼-对局备份-${date}.json`);
+}
+
+// The 「旧版页面修改了笔记」 banner: the games an old page created or changed under the old key after the
+// copy, as a backup file that 导入 can restore from (games whose id is taken come in as new games).
+export function exportLegacyNotes() {
+  const backup = getLegacyNotesBackup();
+  if (!backup?.games.length) {
+    window.alert("旧版页面在升级后没有新建或修改过对局，不需要导出。");
+    return false;
+  }
+  const date = new Date().toISOString().slice(0, 10);
+  downloadJson(backup, `血染钟楼-旧版页面数据-${date}.json`);
+  return true;
+}
+
+export function dismissLegacyNotesWarning() {
+  if (!window.confirm("确定已经导出并处理好旧版页面的修改了吗？之后旧版数据再变化时还会提示。")) {
+    return false;
+  }
+  return acknowledgeLegacyNotesChange();
 }
 
 export async function importNotesBackupFile(file) {

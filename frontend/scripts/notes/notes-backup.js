@@ -1,5 +1,10 @@
 export const NOTES_SCHEMA_VERSION = 3;
 
+export function supportsNotesVersion(record) {
+  const version = record?.schemaVersion;
+  return version === undefined || (Number.isSafeInteger(version) && version >= 1 && version <= NOTES_SCHEMA_VERSION);
+}
+
 export function createGameBackupEnvelope(game, exportedAt = new Date().toISOString()) {
   return {
     type: "botc-game-backup",
@@ -28,8 +33,7 @@ export function getImportableGames(payload) {
     throw new Error("备份文件格式无效。");
   }
 
-  const schemaVersion = Number(payload.schemaVersion) || 1;
-  if (schemaVersion > NOTES_SCHEMA_VERSION) {
+  if (!supportsNotesVersion(payload)) {
     throw new Error("这个备份由更新版本创建，请先更新应用后再导入。");
   }
 
@@ -42,6 +46,9 @@ export function getImportableGames(payload) {
     games = [payload];
   }
 
+  if (games.some((game) => !supportsNotesVersion(game))) {
+    throw new Error("备份包含无法识别的对局，请先更新应用后再导入。");
+  }
   const validGames = games.filter(
     (game) =>
       game &&

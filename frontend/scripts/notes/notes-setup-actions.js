@@ -6,7 +6,9 @@ import {
   addFilteredSetupFabledRoles,
   clearSetupCustomRoles,
   copySetupRolesFromScript,
+  dismissLegacyNotesWarning,
   exportAllGames,
+  exportLegacyNotes,
   handleCreateGame,
   importSetupScriptJson,
   removeSetupCustomRole,
@@ -29,6 +31,16 @@ export function handleSetupAction(action, button, notes) {
 
   if (action === "export-all-games") {
     exportAllGames();
+    return true;
+  }
+
+  if (action === "export-legacy-notes") {
+    exportLegacyNotes();
+    return true;
+  }
+
+  if (action === "dismiss-legacy-notes") {
+    dismissLegacyNotesWarning();
     return true;
   }
 

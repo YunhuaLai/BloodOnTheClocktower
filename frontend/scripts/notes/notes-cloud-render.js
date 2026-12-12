@@ -25,6 +25,15 @@ function renderMessage(cloud) {
   return `<p class="notes-cloud-message${tone}">${escapeHtml(cloud.message.text)}</p>`;
 }
 
+// Games the sync left alone: saved by a newer version of the app (or unreadable on this device). They
+// are kept as they are on both sides until this page is refreshed or the app is updated.
+function renderSkipped(cloud) {
+  if (cloud.status === "error" || !cloud.skipped) {
+    return "";
+  }
+  return `<p class="notes-cloud-message is-error" data-notes-cloud-skipped>有 ${cloud.skipped} 局对局由更新版本的应用保存（或本机读不出来），没有同步，两边的原文都保留着。请刷新页面或更新应用后再同步这几局；其他对局已正常同步。</p>`;
+}
+
 function renderSignedIn(cloud) {
   let status;
   if (cloud.status === "syncing") {
@@ -45,6 +54,7 @@ function renderSignedIn(cloud) {
     </div>
     <p class="notes-cloud-account">${escapeHtml(cloud.accountEmail || "已登录")}</p>
     <p class="notes-cloud-status${statusTone}">${escapeHtml(status)}</p>
+    ${renderSkipped(cloud)}
     ${renderMessage(cloud)}
     <div class="notes-cloud-actions">
       <button type="button" class="secondary-link" data-notes-action="cloud-sync-now" ${cloud.status === "syncing" ? "disabled" : ""}>立即同步</button>
