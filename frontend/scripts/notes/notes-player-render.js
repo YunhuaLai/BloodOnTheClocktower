@@ -1,3 +1,4 @@
+import { renderConversations } from "./notes-conversations.js";
 import { renderClaims } from "./notes-claim-history.js";
 import { renderFacts } from "./notes-fact-controls.js";
 import { renderHistory } from "./notes-history.js";
@@ -395,6 +396,7 @@ function renderPlayerDetail(player, game) {
 
       ${renderRoleInfoInputs(draft, game)}
       ${renderFacts(draft, game)}
+      ${renderConversations(game,draft)}
       ${renderAcquiredAbilities(draft, game)}
 
       <section class="notes-detail-section">

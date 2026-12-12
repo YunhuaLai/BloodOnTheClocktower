@@ -556,7 +556,7 @@ test("privacy hides the game, archive round-trips and can be undone", async t =>
   m.actions.handleNotesAction(button("privacy"));
   m.actions.handleNotesAction(button("game-archive"));
   const backup = m.notes.createActiveGameBackup();
-  assert.equal(backup.schemaVersion, 6);
+  assert.equal(backup.schemaVersion, 7);
   const restored = m.notes.normalizeGame(backup.game, 0);
   assert.ok(restored.archived && restored.endedAt);
   m.actions.handleNotesAction(button("undo"));

@@ -116,7 +116,7 @@ function renderSharePanelBody(panel) {
     return `<p class="notes-share-error" role="alert">找不到这局对局。</p>`;
   }
   const info = describeGame(game);
-  const warning = `<p class="notes-share-warning" role="note">链接与分享文件仅含公开信息（含对局标题）。私人笔记与手动判断仅保存在完整备份中。</p>`;
+  const warning = `<p class="notes-share-warning" role="note">链接与分享文件仅含公开信息（含对局标题）。玩家视角也可能有私聊、私人笔记与手动判断，这些内容只随完整备份导出。</p>`;
 
   let body;
   if (!panel.configured) {
