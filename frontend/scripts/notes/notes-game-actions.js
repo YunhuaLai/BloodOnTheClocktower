@@ -1,5 +1,5 @@
-import { actualPhase, advance, rememberSeats, buildDeductionInput } from "./notes-replay.js";
-import { getCachedWorldlineAnalysis } from "./notes-analysis-client.js";
+import { actualPhase, advance, rememberSeats } from "./notes-replay.js";
+import { captureSummaries } from "./notes-phase-summary.js";
 import { applyRoster } from "./notes-roster.js";
 import { getNotesSpaceId } from "../notes-state.js";
 import { acknowledgeLegacyNotesChange, clampNumber, clearLegacyNotesCopies, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, createLegacyCopiesBackup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getLegacyNotesCleanup, getDefaultTravellerJoinedDay, getNotesSpaceToken, importNotesBackup, markNotesSetupDraftEdited, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
@@ -1095,8 +1095,7 @@ export function setGamePhase(game, phaseType, phaseNumber) {
   const target = getShiftedPhase(phaseType === "night" ? "night" : "day", phaseNumber, 0);
   const toIndex = getPhaseOrder(target.phaseType, target.phaseNumber);
   const fromIndex = getPhaseOrder(game.phaseType, game.phaseNumber);
-  const analysis = getCachedWorldlineAnalysis(buildDeductionInput(game, { at: actualPhase(game), roles: state.roles }));
-  advance(game, target, analysis ? { setup: analysis.setup, count: analysis.results?.length } : null);
+  advance(game, target, captureSummaries(game));
   if (toIndex > fromIndex && (game.phaseType === "day" || toIndex - fromIndex > 1)) {
     game.players.forEach(player => { player.newRoleFirstNight = false; });
   }

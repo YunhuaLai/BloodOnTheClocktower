@@ -241,8 +241,8 @@ async function runWorldlineAnalysis(game, signature, space, rules, analysisMode)
   return analysis;
 }
 
-export function getCachedWorldlineAnalysis(game) {
-  const cached = analysisCache.get(getAnalysisSignature(game));
+export function getCachedWorldlineAnalysis(game, rules, analysisMode) {
+  const cached = analysisCache.get(getAnalysisSignature(game, rules, analysisMode));
   return cached?.status === "fulfilled" ? cached.analysis : null;
 }
 
