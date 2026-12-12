@@ -9,6 +9,14 @@ import { app } from "../state.js";
 // other way round, so failing saves in a row leave the banner alone.
 
 const SAVE_ALERT_COPY = {
+  "legacy-changed": {
+    title: "旧版页面修改了笔记",
+    text: "旧数据未自动合并。请从旧版导出备份，核对后手动导入。",
+  },
+  upgrade: {
+    title: "部分笔记需要更新应用或重新加载",
+    text: "已保留原始数据。请先导出当前修改，升级并刷新后再编辑受影响的对局。",
+  },
   "write-failed": {
     title: "最近的修改没有保存到本机",
     text: "可能是存储空间已满。关闭或刷新页面会丢失这些修改：请先导出备份，或删除旧对局腾出空间。",

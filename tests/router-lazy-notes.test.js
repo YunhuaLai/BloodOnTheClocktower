@@ -1,6 +1,14 @@
 // The router loads the /notes page on demand (import("./routes/notes.js")): it renders through that
 // module, shows a message in Chinese instead of a blank page when the module cannot be loaded, tries
 // again on the next visit, and fetches it while idle after any other page.
+async function waitUntil(ready) {
+  const deadline = Date.now() + 5000;
+  while (!ready()) {
+    assert.ok(Date.now() < deadline, "router did not finish loading");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -141,12 +149,12 @@ test("other pages fetch the notes module when the browser is idle, and /notes th
 
   window.location.pathname = "/nowhere";
   router.startApp();
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await waitUntil(() => idle.length);
   assert.equal(calls.loads, 0, "nothing extra before the page is idle");
   assert.equal(idle.length, 1);
 
   idle.shift()();
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await waitUntil(() => calls.loads);
   assert.equal(calls.loads, 1);
 
   window.location.pathname = "/notes";
@@ -160,7 +168,7 @@ test("/notes/ with a trailing slash is the notes page too", async (t) => {
 
   window.location.pathname = "/notes/";
   router.startApp();
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await waitUntil(() => calls.renders.length);
   assert.equal(calls.loads, 1);
   assert.deepEqual(calls.renders, [""], "rendered, not left on 正在加载资料…");
   assert.equal(idle.length, 0, "no idle prefetch on the notes page itself");

@@ -7,7 +7,8 @@
 // 登录信息和同步基线存在 localStorage 的 botc-notes-cloud-v1，和对局数据分开。
 
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "../cloud-config.js";
-import { applyCloudChanges, ensureNotesState, flushNotesState, onNotesSaved } from "../notes-state.js";
+import { NOTES_SCHEMA_VERSION, supportsNotesVersion } from "./notes-backup.js";
+import { protectedGameIds, applyCloudChanges, ensureNotesState, flushNotesState, onNotesSaved } from "../notes-state.js";
 import { getGameVersion, planCloudSync, toTime } from "./notes-cloud-merge.js";
 
 export const cloudStorageKey = "botc-notes-cloud-v1";
@@ -17,7 +18,10 @@ const REQUEST_TIMEOUT_MS = 20000;
 // Coming back to the page (visibilitychange / online) syncs at most this often.
 const RESUME_SYNC_INTERVAL_MS = 30000;
 const PULL_CHUNK_SIZE = 20;
-const PUSH_BATCH_BYTES = 1500000;
+function compatibleRow(row) {
+  return Number.isSafeInteger(row.revision) && row.revision > 0 &&
+    Number.isSafeInteger(row.schema_version) && supportsNotesVersion({ schemaVersion: row.schema_version });
+}
 
 const ui = {
   // "email": 输入邮箱；"code": 输入验证码
@@ -427,20 +431,27 @@ function quoteFilterValue(value) {
 }
 
 async function fetchRemoteRows() {
-  const rows = await authedRequest(`${TABLE_PATH}?select=game_id,deleted,client_updated_at`);
-  return Array.isArray(rows) ? rows : [];
+  const rows = await authedRequest(`${TABLE_PATH}?select=game_id,deleted,client_updated_at,schema_version,revision,updated_at`);
+  if (!Array.isArray(rows)) throw new CloudError("云端清单无效。");
+  return rows;
 }
 
-async function fetchRemoteGames(ids) {
+async function fetchRemoteGames(ids, manifest, blocked) {
   const games = [];
   for (let index = 0; index < ids.length; index += PULL_CHUNK_SIZE) {
     const chunk = ids.slice(index, index + PULL_CHUNK_SIZE);
     const filter = encodeURIComponent(`(${chunk.map(quoteFilterValue).join(",")})`);
     const rows = await authedRequest(
-      `${TABLE_PATH}?select=game_id,data,deleted,client_updated_at&game_id=in.${filter}`,
+      `${TABLE_PATH}?select=game_id,data,deleted,client_updated_at,schema_version,revision,updated_at&game_id=in.${filter}`,
     );
-    (Array.isArray(rows) ? rows : []).forEach((row) => {
-      if (!row.deleted && row.data && typeof row.data === "object") {
+    if (!Array.isArray(rows)) throw new CloudError("云端详情无效。");
+    for (const id of chunk) if (!rows.some((row) => row.game_id === id)) blocked.add(id);
+    rows.forEach((row) => {
+      if (!chunk.includes(row.game_id)) return;
+      if (!compatibleRow(row) || row.revision !== manifest.get(row.game_id)?.revision ||
+          row.deleted || !supportsNotesVersion(row.data) || !Array.isArray(row.data?.players)) {
+        blocked.add(row.game_id);
+      } else {
         games.push({ ...row.data, id: row.game_id, updatedAt: row.client_updated_at });
       }
     });
@@ -448,37 +459,29 @@ async function fetchRemoteGames(ids) {
   return games;
 }
 
-async function upsertRows(rows) {
-  let batch = [];
-  let batchBytes = 0;
-  const send = async () => {
-    if (!batch.length) {
-      return;
-    }
-    await authedRequest(`${TABLE_PATH}?on_conflict=user_id,game_id`, {
-      method: "POST",
-      body: batch,
-      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    });
-    batch = [];
-    batchBytes = 0;
-  };
-
+async function writeRows(rows, manifest) {
   for (const row of rows) {
-    const bytes = JSON.stringify(row).length;
-    if (batch.length && batchBytes + bytes > PUSH_BATCH_BYTES) {
-      await send();
-    }
-    batch.push(row);
-    batchBytes += bytes;
+    const expected = manifest.get(row.game_id)?.revision ?? null;
+    if (getStored().session?.user?.id !== row.user_id) throw new CloudError("账号已切换");
+    const revision = await authedRequest("/rest/v1/rpc/write_notes_game", {
+      method: "POST",
+      body: {
+        p_user_id: row.user_id, p_game_id: row.game_id,
+        p_schema_version: NOTES_SCHEMA_VERSION, p_expected_revision: expected,
+        p_deleted: row.deleted, p_client_updated_at: row.client_updated_at,
+        p_data: row.deleted ? null : { ...row.data, schemaVersion: NOTES_SCHEMA_VERSION },
+      },
+    });
+    if (revision !== (expected ?? 0) + 1) throw new CloudError("云端版本返回异常，请刷新。");
   }
-  await send();
 }
 
 function describeSyncError(error) {
+  if (error.status === 409 || error.code === "42501") return "云端版本已变化，请升级或刷新后再同步。";
   if (error.code === "network") {
     return error.message;
   }
+  if (error.code === "PGRST202" || error.code === "42703") return "云端版本保护尚不可用，请升级后再同步。";
   if (error.code === "PGRST205" || error.code === "42P01" || error.status === 404) {
     return "云端还没有建好数据表（notes_games），请先在 Supabase 执行 supabase/migrations 里的 SQL。";
   }
@@ -502,17 +505,22 @@ async function runSync() {
     return { changed: false };
   }
 
-  const remoteRows = await fetchRemoteRows();
+  const blocked = protectedGameIds();
+  const manifest = await fetchRemoteRows();
+  if (getStored().session?.user?.id !== userId) throw new CloudError("账号已切换");
+  for (const row of manifest) if (!compatibleRow(row)) blocked.add(row.game_id);
+  for (const game of notes.games) if (!supportsNotesVersion(game)) blocked.add(game.id);
+  const remoteRows = manifest.filter((row) => !blocked.has(row.game_id));
   const now = new Date().toISOString();
   const previousBase = { ...getStored().syncedVersions };
-  const plan = planCloudSync({ localGames: notes.games, remoteRows, syncedVersions: previousBase, now });
+  const plan = planCloudSync({ localGames: notes.games.filter((game) => !blocked.has(game.id)), remoteRows, syncedVersions: previousBase, now });
   const remoteById = new Map(remoteRows.map((row) => [row.game_id, row]));
 
   const protectedId = getProtectedGameId(notes);
   const pullIds = plan.pull.filter((id) => id !== protectedId);
   const removeIds = plan.removeLocal.filter((id) => id !== protectedId);
 
-  // Upload first: if it fails nothing below has happened, and the next sync starts from the same place.
+  // Each RPC commits independently. A failed pass must not advance the local baseline.
   const pushed = {};
   const pushRows = [];
   plan.push.forEach((id) => {
@@ -527,9 +535,11 @@ async function runSync() {
   plan.pushDeletes.forEach((row) => {
     pushRows.push({ user_id: userId, game_id: row.game_id, data: null, deleted: true, client_updated_at: row.client_updated_at });
   });
-  await upsertRows(pushRows);
+  await writeRows(pushRows, remoteById);
 
-  const pulledGames = pullIds.length ? await fetchRemoteGames(pullIds) : [];
+  const pulledGames = pullIds.length ? await fetchRemoteGames(pullIds, remoteById, blocked) : [];
+  if (getStored().session?.user?.id !== userId) throw new CloudError("账号已切换");
+  protectedGameIds();
 
   // The user may have edited while the requests ran: only take what is still newer than the local copy.
   const current = ensureNotesState();
@@ -566,9 +576,12 @@ async function runSync() {
       base[id] = previousBase[id];
     }
   });
+  protectedGameIds();
+  for (const id of blocked) if (previousBase[id]) base[id] = previousBase[id];
   getStored().syncedVersions = base;
   getStored().lastSyncedAt = new Date().toISOString();
   writeStored();
+  if (blocked.size) throw new CloudError("已跳过无法识别或版本变化的对局，原文已保留，请升级或刷新。");
   return { changed };
 }
 

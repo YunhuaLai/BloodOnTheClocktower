@@ -391,7 +391,7 @@ test("撤销 drops an automatic ghost vote whose dead vote was taken back while 
   assert.equal(player(game, 5).ghostVoteSource, "");
   // What is saved agrees too.
   modules.notes.flushNotesState();
-  const saved = JSON.parse(modules.storage.get("botc-game-notes-v1"));
+  const saved = JSON.parse(modules.storage.get("botc-game-notes-v2"));
   const savedFive = saved.games.find((item) => item.id === game.id).players.find((item) => item.seat === 5);
   assert.equal(savedFive.ghostVoteUsed, false);
   assert.equal(savedFive.ghostVoteSource, "");

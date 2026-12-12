@@ -161,6 +161,9 @@ test.describe("server", () => {
   let baseUrl = "";
 
   test.before(async () => {
+    // Building the catalog can outlast the default idle timeout on slow disks.
+    // Keep pooled test sockets alive until server.close() so revalidation is deterministic.
+    server.keepAliveTimeout = 0;
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     baseUrl = `http://127.0.0.1:${server.address().port}`;
   });

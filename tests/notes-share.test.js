@@ -8,7 +8,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
-const NOTES_KEY = "botc-game-notes-v1";
+const NOTES_KEY = "botc-game-notes-v2";
 const USER_ID = "00000000-0000-4000-8000-000000000001";
 const TOKEN = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde";
 
@@ -80,8 +80,18 @@ function createFakeSupabase() {
         }
         return json(200, list.map((row) => Object.fromEntries(columns.map((column) => [column, row[column]]))));
       }
-      body.forEach((row) => rows.set(row.game_id, JSON.parse(JSON.stringify(row))));
-      return json(201);
+      throw new Error("Direct write to notes_games");
+    }
+    if (parsed.pathname === "/rest/v1/rpc/write_notes_game" && method === "POST") {
+      const previous = rows.get(body.p_game_id);
+      assert.equal(body.p_expected_revision, previous?.revision ?? null);
+      const revision = (previous?.revision ?? 0) + 1;
+      rows.set(body.p_game_id, {
+        game_id: body.p_game_id, revision, schema_version: body.p_schema_version,
+        deleted: body.p_deleted, client_updated_at: body.p_client_updated_at,
+        data: body.p_deleted ? previous.data : body.p_data,
+      });
+      return json(200, revision);
     }
     return json(404, { message: "not found" });
   }

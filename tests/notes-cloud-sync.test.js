@@ -8,7 +8,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
-const NOTES_KEY = "botc-game-notes-v1";
+const NOTES_KEY = "botc-game-notes-v2";
 const CLOUD_KEY = "botc-notes-cloud-v1";
 const USER_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -66,6 +66,21 @@ function createFakeSupabase() {
       return json(204);
     }
 
+    if (parsed.pathname === "/rest/v1/rpc/write_notes_game" && method === "POST") {
+      const old = rows.get(body.p_game_id);
+      assert.equal(body.p_user_id, USER_ID);
+      assert.equal(body.p_schema_version, 3);
+      if ((old?.revision ?? null) !== body.p_expected_revision || old?.schema_version > body.p_schema_version) {
+        return json(409, { message: "conflict" });
+      }
+      const revision = (old?.revision ?? 0) + 1;
+      rows.set(body.p_game_id, {
+        game_id: body.p_game_id, revision, schema_version: body.p_schema_version,
+        client_updated_at: body.p_client_updated_at, deleted: body.p_deleted,
+        data: body.p_deleted ? old.data : body.p_data,
+      });
+      return json(200, revision);
+    }
     if (parsed.pathname === "/rest/v1/notes_games") {
       assert.match(headers.Authorization || "", /^Bearer (access-\d+|link-access)$/);
       if (control.failRest) {
@@ -81,14 +96,7 @@ function createFakeSupabase() {
         const columns = parsed.searchParams.get("select").split(",");
         return json(200, list.map((row) => Object.fromEntries(columns.map((column) => [column, row[column]]))));
       }
-      if (method === "POST") {
-        assert.match(headers.Prefer || "", /resolution=merge-duplicates/);
-        body.forEach((row) => {
-          assert.equal(row.user_id, USER_ID);
-          rows.set(row.game_id, JSON.parse(JSON.stringify(row)));
-        });
-        return json(201);
-      }
+
     }
     return json(404, { message: "not found" });
   }
@@ -214,7 +222,7 @@ test("log in with the emailed code, upload local games and download the cloud's"
   const modules = await loadFrontend(t);
   const local = addGame(modules, "本机对局", "2026-12-10T09:00:00.000Z");
   modules.supabase.rows.set("game-remote", {
-    user_id: USER_ID,
+    revision: 1, schema_version: 3, user_id: USER_ID,
     game_id: "game-remote",
     deleted: false,
     client_updated_at: "2026-12-09T20:00:00.000Z",
@@ -243,10 +251,10 @@ test("log in with the emailed code, upload local games and download the cloud's"
   assert.deepEqual(Object.keys(cloudStored.syncedVersions).sort(), [local.id, "game-remote"].sort());
 
   // Nothing new: a second sync uploads nothing.
-  const posts = modules.supabase.calls.filter((call) => call.method === "POST" && call.path === "/rest/v1/notes_games").length;
+  const posts = modules.supabase.calls.filter((call) => call.method === "POST" && call.path === "/rest/v1/rpc/write_notes_game").length;
   await modules.cloud.syncNow();
   assert.equal(
-    modules.supabase.calls.filter((call) => call.method === "POST" && call.path === "/rest/v1/notes_games").length,
+    modules.supabase.calls.filter((call) => call.method === "POST" && call.path === "/rest/v1/rpc/write_notes_game").length,
     posts,
   );
 });
@@ -263,7 +271,7 @@ test("a game deleted here is deleted in the cloud, and one deleted elsewhere is 
   await modules.cloud.syncNow();
   const tombstone = modules.supabase.rows.get(drop.id);
   assert.equal(tombstone.deleted, true);
-  assert.equal(tombstone.data, null);
+  assert.equal(tombstone.data.id, drop.id);
 
   // Another device deletes the other one later.
   modules.supabase.rows.set(keep.id, {
@@ -379,4 +387,75 @@ test("the server's CSP lets the page reach the Supabase project in cloud-config.
   });
   const connectSrc = csp.split(";").map((part) => part.trim()).find((part) => part.startsWith("connect-src"));
   assert.equal(connectSrc, `connect-src 'self' ${new URL(url).origin}`);
+});
+
+test("migration retries without losing mixed versions or replaying a later legacy rewrite", async (t) => {
+  const legacy = "botc-game-notes-v1";
+  const future = { id: "future", schemaVersion: 4, players: [], opaque: { field: [1, 2] } };
+  const source = JSON.stringify({ games: [future, { id: "ok", title: "old", players: [] }] });
+  const storage = new Map([[legacy, source]]);
+  const set = storage.set.bind(storage);
+  storage.set = (key, value) => {
+    if (key === NOTES_KEY) throw new Error("interrupted");
+    return set(key, value);
+  };
+  const m = await loadFrontend(t, { storage });
+  assert.equal(m.notes.getNotesSaveProblem(), "load-blocked");
+  assert.equal(storage.get(legacy), source);
+  storage.set = set;
+  m.state.notes.loaded = false;
+  const notes = m.notes.ensureNotesState();
+  assert.deepEqual(notes.games.map((g) => g.id), ["ok"]);
+  assert.equal(storage.get(NOTES_KEY), source);
+  assert.throws(() => m.notes.importNotesBackup({ games: [future] }), /更新/);
+  storage.set(legacy, '{"games":[]}');
+  notes.games[0].title = "edited";
+  m.notes.saveNotesState({ immediate: true });
+  assert.equal(m.notes.getNotesSaveProblem(), "legacy-changed");
+  const saved = JSON.parse(storage.get(NOTES_KEY));
+  assert.deepEqual(saved.games[1], future);
+  assert.equal(saved.games[0].title, "edited");
+  assert.equal(storage.get(legacy), '{"games":[]}');
+  m.supabase.rows.set("future", {
+    game_id: "future", schema_version: 3, revision: 1, deleted: false,
+    client_updated_at: "2026-01-01T00:00:00Z", data: { players: [] },
+  });
+  await signIn(m);
+  assert.equal(m.supabase.rows.get("future").revision, 1);
+  assert.equal(m.supabase.rows.get("ok").data.title, "edited");
+  assert.deepEqual(notes.games.map((g) => g.id), ["ok"]);
+  const copy = m.notes.importSharedGame({ id: "future", players: [] }, { mode: "replace" });
+  assert.notEqual(copy.id, "future");
+  assert.deepEqual(JSON.parse(storage.get(NOTES_KEY)).games.find((g) => g.id === "future"), future);
+});
+
+test("manifest and detail versions independently protect games while compatible uploads continue", async (t) => {
+  const m = await loadFrontend(t);
+  const local = addGame(m, "keep", "2026-12-11T00:00:00Z");
+  const ok = addGame(m, "upload", "2026-12-11T00:00:00Z");
+  const remote = { game_id: local.id, schema_version: 4, revision: 2, deleted: false,
+    client_updated_at: "2026-01-01T00:00:00Z", data: { players: [], extra: true } };
+  m.supabase.rows.set(local.id, remote);
+  m.supabase.rows.set("detail", { ...remote, game_id: "detail", schema_version: 3 });
+  global.fetch = (url, init) => {
+    if (new URL(url).searchParams.has("game_id")) m.supabase.rows.get("detail").schema_version = 4;
+    return m.supabase.fetch(url, init);
+  };
+  await signIn(m);
+  assert.match(m.cloud.getCloudState().error, /升级/);
+  assert.equal(m.supabase.rows.get(local.id), remote);
+  assert.equal(m.supabase.rows.get(ok.id).revision, 1);
+  assert.equal(m.state.notes.games.some((g) => g.id === "detail"), false);
+  assert.equal(m.supabase.calls.some((c) => c.body?.p_game_id === local.id), false);
+});
+
+test("a newer local envelope stays untouched on save and sync", async (t) => {
+  const raw = '{"schemaVersion":4,"games":[],"unknown":42}';
+  const m = await loadFrontend(t, { storage: new Map([[NOTES_KEY, raw]]) });
+  addGame(m, "unsaved", "2026-12-11T00:00:00Z");
+  m.notes.saveNotesState({ immediate: true });
+  await signIn(m);
+  assert.equal(m.storage.get(NOTES_KEY), raw);
+  assert.equal(m.supabase.rows.size, 0);
+  assert.match(m.cloud.getCloudState().error, /升级/);
 });

@@ -1,7 +1,7 @@
 import { getGameScript, isBaseRole, isFabledRole, isTravellerRole, normalizeMatchText } from "./notes-claims.js";
 import { normalizeAutoExecutionApplied, normalizeAutoExileApplied, normalizeDayRecords, syncAutoExecutionStatuses } from "./notes/notes-day-records.js";
 import { normalizeDeath, normalizeGhostVoteSource } from "./notes/notes-death.js";
-import { createGameBackupEnvelope, createNotesBackupEnvelope, getImportableGames, NOTES_SCHEMA_VERSION } from "./notes/notes-backup.js";
+import { createGameBackupEnvelope, createNotesBackupEnvelope, getImportableGames, supportsNotesVersion, NOTES_SCHEMA_VERSION } from "./notes/notes-backup.js";
 import { getMaxSeatNumber, isTravellerPlayer } from "./notes/notes-core.js";
 import { remapGameSeats } from "./notes/notes-seat-remap.js";
 import { cloneRoleInfoRecords, createEmptyPhasedRoleInfo, isPhasedRoleInfo } from "./notes/notes-role-info-records.js";
@@ -24,6 +24,57 @@ export const unreadableNotesKeyPrefix = `${notesStorageKey}-unreadable-`;
 // Stored games that normalizeGame could not read, kept as they were and written back after the
 // readable ones, so a load-time bug in one game never deletes it.
 let unreadableStoredGames = [];
+// Keep this container stable when a future release bumps individual game versions.
+const storageFormat = 3;
+const legacyKey = "botc-game-notes-v1";
+const migrationKey = notesStorageKey + "-source";
+let loadedRaw;
+let storageWarning = "";
+
+function fingerprint(raw) {
+  if (raw == null) return "absent";
+  let hash = 2166136261;
+  for (let i = 0; i < raw.length; i++) hash = Math.imul(hash ^ raw.charCodeAt(i), 16777619);
+  return raw.length + ":" + hash;
+}
+
+function readNotesStorage() {
+  const storage = window.localStorage;
+  let raw = storage.getItem(notesStorageKey);
+  const source = storage.getItem(legacyKey);
+  const marker = storage.getItem(migrationKey);
+  if (raw == null && marker == null && source != null) {
+    // Copy verbatim before normalizing. A failed copy can be retried on reload.
+    storage.setItem(notesStorageKey, source);
+    raw = source;
+  }
+  // The page may have stopped after copying but before recording the source.
+  if (marker == null && source != null && raw === source) {
+    storage.setItem(migrationKey, fingerprint(source));
+  }
+  if ((marker ?? "absent") !== fingerprint(source) && raw !== source) {
+    storageWarning = "legacy-changed";
+    setNotesSaveProblem(storageWarning);
+  }
+  return raw;
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener?.("storage", (event) => {
+    if (event.key !== legacyKey) return;
+    storageWarning = "legacy-changed";
+    if (!notesWritesBlocked && notesSaveProblem !== "write-failed") setNotesSaveProblem(storageWarning);
+  });
+}
+
+export function protectedGameIds() {
+  if (notesWritesBlocked || notesSaveProblem === "write-failed" ||
+      state.notes.games.some((game) => !supportsNotesVersion(game)) ||
+      window.localStorage.getItem(notesStorageKey) !== loadedRaw) {
+    throw new Error("本机笔记未安全加载或已在其他页面修改，请备份后刷新并升级。");
+  }
+  return new Set(unreadableStoredGames.map((game) => game?.id));
+}
 let notesWritesBlocked = false;
 
 export function getNotesSaveProblem() {
@@ -667,6 +718,7 @@ function remapLoadedSeats(game, players, normalizedPlayers) {
 }
 
 export function normalizeGame(game, index) {
+  if (!supportsNotesVersion(game)) throw new Error("请升级后再打开此对局。");
   const fallbackSetup = createDefaultSetupDraft();
   const fallbackPhase = parseLegacyPhase(game);
   const scriptMode = getValidScriptMode(
@@ -800,9 +852,12 @@ function loadNotesState() {
 
   let raw = null;
   try {
-    raw = window.localStorage.getItem(notesStorageKey);
+    storageWarning = "";
+    setNotesSaveProblem("");
+    loadedRaw = raw = readNotesStorage();
   } catch (error) {
-    // Storage is not available at all: nothing can be overwritten, and saving will report itself.
+    notesWritesBlocked = true;
+    setNotesSaveProblem("load-blocked");
     console.warn("Failed to load game notes", error);
     return fallback;
   }
@@ -823,6 +878,11 @@ function loadNotesState() {
     return fallback;
   }
 
+  if (!supportsNotesVersion(parsed) || parsed.schemaVersion > storageFormat) {
+    notesWritesBlocked = true;
+    setNotesSaveProblem("upgrade");
+    return fallback;
+  }
   const games = [];
   (parsed.games || []).forEach((game, index) => {
     try {
@@ -830,6 +890,10 @@ function loadNotesState() {
     } catch (error) {
       console.warn("Failed to load a saved game; it is kept as stored", error);
       unreadableStoredGames.push(game);
+      if (!supportsNotesVersion(game)) {
+        storageWarning = "upgrade";
+        setNotesSaveProblem(storageWarning);
+      }
     }
   });
 
@@ -890,21 +954,27 @@ export function getNotesGameCount() {
 // Never throws: the notes in memory stay as they are whether or not they reach localStorage.
 function writeNotesState() {
   if (notesWritesBlocked) {
-    setNotesSaveProblem("load-blocked");
+    setNotesSaveProblem(storageWarning || notesSaveProblem || "load-blocked");
     return false;
   }
 
   try {
-    window.localStorage.setItem(
-      notesStorageKey,
-      JSON.stringify({
-        schemaVersion: NOTES_SCHEMA_VERSION,
-        activeGameId: state.notes.activeGameId,
-        games: unreadableStoredGames.length
-          ? [...state.notes.games, ...unreadableStoredGames]
-          : state.notes.games,
-      }),
-    );
+    const storage = window.localStorage;
+    if (storage.getItem(notesStorageKey) !== loadedRaw ||
+        state.notes.games.some((game) => !supportsNotesVersion(game))) {
+      setNotesSaveProblem("upgrade");
+      return false;
+    }
+    if ((storage.getItem(migrationKey) ?? "absent") !== fingerprint(storage.getItem(legacyKey))) {
+      storageWarning = "legacy-changed";
+    }
+    const raw = JSON.stringify({
+      schemaVersion: storageFormat,
+      activeGameId: state.notes.activeGameId,
+      games: [...state.notes.games.map((game) => ({ ...game, schemaVersion: NOTES_SCHEMA_VERSION })), ...unreadableStoredGames],
+    });
+    storage.setItem(notesStorageKey, raw);
+    loadedRaw = raw;
   } catch (error) {
     // Warn once per run of failures, not on every debounced save.
     if (notesSaveProblem !== "write-failed") {
@@ -914,7 +984,7 @@ function writeNotesState() {
     return false;
   }
 
-  setNotesSaveProblem("");
+  setNotesSaveProblem(storageWarning);
   notesSavedListeners.forEach((listener) => {
     try {
       listener();
@@ -1033,7 +1103,7 @@ export function importNotesBackup(payload) {
   const notes = ensureNotesState();
   const sourceGames = getImportableGames(payload);
 
-  const usedIds = new Set(notes.games.map((game) => game.id));
+  const usedIds = new Set([...notes.games, ...unreadableStoredGames].map((game) => game?.id));
   const importedGames = sourceGames.map((sourceGame, index) => {
     const normalized = normalizeGame(sourceGame, notes.games.length + index);
     if (usedIds.has(normalized.id)) {
@@ -1092,8 +1162,8 @@ export function importSharedGame(payload, { mode = "auto" } = {}) {
   const game = readSharedGame(payload);
   const existingIndex = notes.games.findIndex((item) => item.id === game.id);
 
-  if (mode === "copy" || (mode !== "replace" && existingIndex >= 0)) {
-    const usedIds = new Set(notes.games.map((item) => item.id));
+  if (mode === "copy" || (mode !== "replace" && existingIndex >= 0) || unreadableStoredGames.some((item) => item?.id === game.id)) {
+    const usedIds = new Set([...notes.games, ...unreadableStoredGames].map((item) => item?.id));
     do {
       game.id = createId("game");
     } while (usedIds.has(game.id));
