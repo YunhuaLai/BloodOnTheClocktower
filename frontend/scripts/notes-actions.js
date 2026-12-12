@@ -1,8 +1,8 @@
 import { arrangeSeats, editRoster } from "./notes/notes-roster.js";
 import { getNotesSpaceId } from "./notes-state.js";
-import { history } from "./notes/notes-history.js";
 import { saveNotesState, ensureNotesState, getActiveGame, getNotesSpaceToken, markNotesSetupDraftEdited } from "./notes-state.js";
 import {
+  moveHistory,
   swapSeats,
   updateDayAliveCount,
   updateDayExecutedSurvived,
@@ -368,15 +368,10 @@ export function handleNotesAction(button) {
     return;
   }
   if (game && (action === "undo" || action === "redo")) {
-    if (!history.move(game, action)) {
+    if (!moveHistory(game, action)) {
       window.alert(action === "undo" ? "没有可撤销的操作" : "没有可重做的操作");
       return;
     }
-    Object.assign(notes.ui, {
-      playerDrafts: {}, playerEditSession: null, playerSheetOpen: false,
-      deletedNomination: null, selectedPlayerId: "", nominationExpanded: {},
-    });
-    saveNotesState({ immediate: true });
     renderNotesPage();
     return;
   }

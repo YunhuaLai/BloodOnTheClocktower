@@ -3,6 +3,9 @@
 export function createHistory(limit = 16 * 1024 * 1024) {
   const rooms = new Map();
   let current, baseline, group, lastEdit;
+  // Every change to the live game this history has seen: an edit it recorded, an undo, a redo. Code
+  // that offered to undo one particular edit compares it to tell whether that edit is still the newest.
+  let changes = 0;
   const snapshot = ({ updatedAt, favorite, ...game }) => JSON.stringify(game);
 
   function open(game) {
@@ -42,6 +45,7 @@ export function createHistory(limit = 16 * 1024 * 1024) {
     const room = open(game) || { undo: [], redo: [] };
     const next = snapshot(game);
     if (next === baseline) return;
+    changes += 1;
     rooms.set(game, room);
     if (!key || key !== group || (typeof key === "string" && now - lastEdit > 900)) {
       room.undo.push(baseline);
@@ -57,6 +61,7 @@ export function createHistory(limit = 16 * 1024 * 1024) {
     const room = open(game);
     const value = room?.[direction].pop();
     if (!value) return false;
+    changes += 1;
     room[direction === "undo" ? "redo" : "undo"].push(baseline);
     baseline = value;
     group = null;
@@ -69,7 +74,7 @@ export function createHistory(limit = 16 * 1024 * 1024) {
     return true;
   }
 
-  return { open, record, move, prune };
+  return { open, record, move, prune, changes: () => changes };
 }
 
 export const history = createHistory();

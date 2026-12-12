@@ -349,8 +349,9 @@ test("deleting an exile brings the traveller back, and 撤销 exiles them again 
   assert.deepEqual(game.autoExileApplied, []);
   modules.actions.handleNotesAction(button("undo-delete-nomination", { dayNumber: "1" }));
   assert.equal(record(game, 1).nominations[0].id, id);
-  assert.equal(traveller.status, "night-dead");
-  assert.deepEqual(traveller.death, before.death);
+  // 撤销 puts the whole game back, so the players are read from it again.
+  assert.equal(seatOf(game, 8).status, "night-dead");
+  assert.deepEqual(seatOf(game, 8).death, before.death);
   assert.deepEqual(game.autoExileApplied, [{ dayNumber: 1, seat: "8", changedStatus: true }]);
 });
 
