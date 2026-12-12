@@ -442,6 +442,33 @@ test("invalid shared data is refused, and nothing is saved", async (t) => {
   assert.match(big.error, /太大/);
 });
 
+// A share made by a newer version of the app is not broken data: its text stays in the cloud and this
+// device can open it after an update. The preview says so instead of 「数据无效」, and saves nothing.
+test("a share from a newer version asks for an update, and is never saved", async (t) => {
+  const modules = await loadFrontend(t, { search: `?share=${TOKEN}` });
+  const player = { seat: 1, name: "青" };
+
+  for (const [what, data] of [
+    ["外层", { type: "botc-game-backup", schemaVersion: 99, game: { id: "g-future", title: "未来局", players: [player] } }],
+    ["单局", { type: "botc-game-backup", schemaVersion: 3, game: { id: "g-future", title: "未来局", schemaVersion: 99, players: [player] } }],
+  ]) {
+    storeShare(modules, data);
+    const share = await modules.share.loadIncomingShare(TOKEN, { force: true });
+    assert.equal(share.status, "error", what);
+    assert.match(share.error, /更新版本的应用创建/, what);
+    assert.doesNotMatch(share.error, /数据无效/, what);
+    assert.equal(share.game, null, what);
+    // Retrying the same link cannot help: the page has to be refreshed or the app updated.
+    assert.equal(share.retryable, false, what);
+
+    modules.render.renderShareReceivePage();
+    assert.match(modules.app.innerHTML, /更新版本的应用创建/, what);
+    assert.ok(!modules.app.innerHTML.includes("保存到本机"), what);
+    assert.equal(modules.state.notes.games.length, 0, what);
+    assert.equal(modules.storage.get(modules.notesStorageKey), undefined, what);
+  }
+});
+
 test("/notes?share=: preview, then 保存到本机并打开 imports it as a new game and clears the link", async (t) => {
   const modules = await loadFrontend(t, { search: `?share=${TOKEN}` });
   const source = addGame(modules, "朋友的局", { updatedAt: "2026-12-09T10:00:00.000Z" });
