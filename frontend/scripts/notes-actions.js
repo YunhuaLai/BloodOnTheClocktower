@@ -2,6 +2,7 @@ import { markReview } from "./notes/notes-review.js";
 import { saveConversation } from "./notes/notes-conversations.js";
 import { commitClaim, editClaim } from "./notes/notes-claim-history.js";
 import { editFact } from "./notes/notes-fact-controls.js";
+import { captureSummaries } from "./notes/notes-phase-summary.js";
 import { savePhase } from "./notes/notes-replay.js";
 import { timerAction, timerSetting } from "./notes/notes-timers.js";
 import { arrangeSeats, editRoster } from "./notes/notes-roster.js";
@@ -421,6 +422,11 @@ export function handleNotesAction(button) {
     applyClaimEdit(game,button);
     return;
   }
+  if (game && action === "phase-replay") {
+    import("./replay/history.js").then(module => module.openHistory(game))
+      .catch(() => window.alert("无法打开回放，请刷新后重试。"));
+    return;
+  }
   if (game?.endedAt && action === "settlement") {
     import("./replay/settlement.js").then(module => module.openSettlement(game))
       .catch(() => window.alert("无法打开结算，请刷新后重试。"));
@@ -432,7 +438,7 @@ export function handleNotesAction(button) {
     return;
   }
   if (game && ["game-end", "game-archive"].includes(action)) {
-    if (!game.endedAt) savePhase(game);
+    if (!game.endedAt) savePhase(game, captureSummaries(game));
     if (action === "game-archive") {
       if (game.archived) delete game.archived;
       else {

@@ -100,7 +100,8 @@ export function restorePhase(game, { at = phase(game), view = "player", deductio
     result.conversations = list(game.conversations).filter(c => visible(c,at,view));
     result.timeline = list(game.timeline).filter(entry => by(entry,at)).map(entry => pick(entry,"id type phaseType phaseNumber phase text createdAt"));
   }
-  if (view !== "public") Object.assign(result,pick(source,"suspectedRoles inference summary"));
+  if (view !== "public") Object.assign(result,pick(source,"suspectedRoles inference"));
+  if (view === "player" && source.summary) result.summary = source.summary;
   result.players = source.players.map(p => {
     const current = game.players.find(q => q.id === p.id) || p;
     const player = pick(p,"id seat isTraveller seatType joinedDay status");

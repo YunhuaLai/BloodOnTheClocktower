@@ -114,7 +114,7 @@ async function loadClient(t, { worker = true, catalogLoaded = true } = {}) {
   });
 
   return {
-    client,
+    client, load,
     fetchCalls,
     workers: stub.instances,
     switchNotesSpace,
@@ -395,4 +395,26 @@ test("the worker module answers like the API: validated, JSON-shaped analysis", 
   assert.equal(typeof posted[0].elapsedMs, "number");
   assert.equal(posted[1].id, 8);
   assert.ok(posted[1].invalid.length > 0);
+});
+
+test("只冻结输入匹配的独立视角摘要，补录与新版结果不回写", async t => {
+  const {load,client,workers} = await loadClient(t);
+  const {buildDeductionInput,savePhase,restorePhase} = await load("notes/notes-replay.js");
+  const {captureSummaries} = await load("notes/notes-phase-summary.js");
+  const game = {...structuredClone(gameA),phaseNumber:1,phaseType:"night",playerCount:5};
+  const input = buildDeductionInput(game,{roles});
+  const pending = client.loadWorldlineAnalysis(input);
+  const response = {coverage:{engine:"old"},feasibleCount:4,results:[{cost:2}],seatSummary:{1:{demonShare:.25,evilShare:.5}}};
+  workers[0].reply({id:workers[0].last.id,analysis:response});
+  await pending;
+  const saved = captureSummaries(game);
+  assert.deepEqual(Object.keys(saved),["player"]);
+  savePhase(game,saved);
+  game.players[0].claim = "图书管理员";
+  assert.equal(captureSummaries(game),null);
+  response.coverage.engine = "new";
+  response.seatSummary[1].evilShare = 1;
+  assert.equal(game.phaseSnapshots[2].summary.player.engine,"old");
+  assert.equal(game.phaseSnapshots[2].summary.player.seatSummary[1].evilShare,.5);
+  assert.equal(restorePhase(game,{view:"public",roles}).summary,undefined);
 });
