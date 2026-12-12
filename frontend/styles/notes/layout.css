@@ -1636,6 +1636,21 @@ html.notes-sheet-locked {
   font-size: 16px;
 }
 
+.notes-tools, #notesTimers [data-clock] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.notes-tools { justify-content: space-between; }
+.notes-private { padding-top: 20vh; text-align: center; min-height: 90vh; }
+#notesTimers, .notes-archive { margin-block: 10px; }
+#notesTimers summary, .notes-archive summary { padding-block: 10px; cursor: pointer; }
+#notesTimers [data-clock] { margin-block: 12px; }
+#notesTimers output { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+#notesTimers input[type="number"] { width: 5em; font-size: 16px; }
+
 /* The swap row is a touch target like the rest: the select and the button match. */
 .notes-swap select,
 .notes-swap button {

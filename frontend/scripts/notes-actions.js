@@ -1,3 +1,4 @@
+import { timerAction, timerSetting } from "./notes/notes-timers.js";
 import { arrangeSeats, editRoster } from "./notes/notes-roster.js";
 import { getNotesSpaceId } from "./notes-state.js";
 import { saveNotesState, ensureNotesState, getActiveGame, getNotesSpaceToken, markNotesSetupDraftEdited } from "./notes-state.js";
@@ -67,6 +68,7 @@ export async function handleSetupScriptImportFile(target) {
 }
 
 export function handleNotesFieldChange(target, refreshInterface = false) {
+  if (timerSetting(target)) return;
   if (target.dataset?.rosterField) {
     editRoster(ensureNotesState().ui.setupDraft, target, getNotesSpaceId());
     markNotesSetupDraftEdited();
@@ -356,6 +358,30 @@ export function handleNotesAction(button) {
   const notes = ensureNotesState();
   const game = getActiveGame();
 
+  if (action?.startsWith("timer-")) {
+    timerAction(button);
+    return;
+  }
+  if (game && action === "privacy") {
+    notes.ui.hiddenGame = notes.ui.hiddenGame === game.id ? "" : game.id;
+    renderNotesPage();
+    return;
+  }
+  if (game && ["game-end", "game-archive"].includes(action)) {
+    if (action === "game-archive") {
+      if (game.archived) delete game.archived;
+      else {
+        game.endedAt ||= new Date().toISOString();
+        game.archived = true;
+      }
+    } else if (game.endedAt) {
+      delete game.endedAt;
+      delete game.archived;
+    } else game.endedAt = new Date().toISOString();
+    saveNotesState({ immediate: true });
+    renderNotesPage();
+    return;
+  }
   if (action?.startsWith("roster-")) {
     arrangeSeats(notes.ui.setupDraft, action, Number(button.dataset.index), notes.games[0], getNotesSpaceId());
     markNotesSetupDraftEdited();

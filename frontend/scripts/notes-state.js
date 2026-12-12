@@ -29,6 +29,7 @@ export const unreadableNotesKeyPrefix = `${notesStorageKey}-unreadable-`;
 let unreadableStoredGames = [];
 // Keep this container stable when a future release bumps individual game versions.
 const storageFormat = 3;
+let needsV4Backup = false;
 let loadedRaw;
 let storageWarning = "";
 let notesSpaceId;
@@ -1030,6 +1031,9 @@ export function normalizeGame(game, index) {
     selfSeat,
     mode,
     favorite: Boolean(game?.favorite),
+    ...(typeof game?.endedAt === "string" && Number.isFinite(Date.parse(game.endedAt))
+      ? { endedAt: game.endedAt } : {}),
+    ...(game?.archived === true ? { archived: true } : {}),
     phaseType: fallbackPhase.phaseType,
     phaseNumber: fallbackPhase.phaseNumber,
     createdAt,
@@ -1070,6 +1074,7 @@ function loadNotesState() {
   notesDirty = false;
 
   loadedRaw = null;
+  needsV4Backup = false;
   try {
     loadedRaw = window.localStorage.getItem(notesSpaceKey(getNotesSpaceId()));
     storageWarning = refreshStorageWarning({ snapshot: true });
@@ -1097,6 +1102,7 @@ function loadNotesState() {
     setNotesSaveProblem("upgrade");
     return fallback;
   }
+  needsV4Backup = parsed.games?.some(g => (g?.schemaVersion ?? 3) < 4);
   const games = [];
   (parsed.games || []).forEach((game, index) => {
     try {
@@ -1240,7 +1246,13 @@ function writeNotesState(next = state.notes, { trackDeletes = true } = {}) {
       setNotesSaveProblem(storageWarning);
       return true;
     }
+    // Preserve the original account record on the first v3 rewrite.
+    if (loadedRaw && needsV4Backup) {
+      const backupKey = key + ":before-game-v4";
+      if (storage.getItem(backupKey) === null) storage.setItem(backupKey, loadedRaw);
+    }
     storage.setItem(key, raw);
+    needsV4Backup = false;
     loadedRaw = raw;
     notesDirty = false;
     savedGameIds = new Set(next.games.map((game) => game.id));

@@ -46,7 +46,7 @@ async function loadFrontend(t, storage = new Map()) {
     global.window = previousWindow;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    fs.rmSync(resolved, { recursive: true, force: true, maxRetries: 3 });
   });
   modules.state.roles = [];
   modules.notes.ensureNotesState();

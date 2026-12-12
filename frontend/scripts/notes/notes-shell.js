@@ -1,5 +1,6 @@
+import { attachTimers, clearTimerSpace, detachTimers, renderTimers } from "./notes-timers.js";
 import { renderRoster, renderSwap } from "./notes-roster.js";
-import { getNotesSpaceId } from "../notes-state.js";
+import { getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
 import { renderHistory } from "./notes-history.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getClaimRoleOptions, getCustomRoleOptionsFromIds, getFabledRoleOptions, getRoomFabledRoleOptions, getRoomRoleOptions, getRoomTokenRoleOptions, getGameScript, getSetupFabledRoleOptions, isBaseRole, isCustomRoleGame, isFreeRoleGame, isFabledRole, renderAllRoleNameDatalist, renderFabledRoleNameDatalist, renderRoleNameDatalist, renderScriptNameDatalist, renderTravellerRoleNameDatalist } from "../notes-claims.js";
 import { createDefaultSetupDraft, ensureNotesState, getActiveGame, getDefaultTravellerJoinedDay, getDraftOrPlayer, resolveScriptQuery } from "../notes-state.js";
@@ -18,6 +19,8 @@ import { renderShareReceivePage, renderSharePanel } from "./notes-share-render.j
 import { renderNotesSheet, syncNotesSheet } from "./notes-sheet.js";
 import { renderStorytellerTab } from "./notes-storyteller-render.js";
 import { parseTimelinePhase, rememberTimelineGroupState, renderInferenceTab, renderTimelineTab } from "./notes-timeline-render.js";
+
+onNotesSpaceChange(clearTimerSpace);
 
 // The site top bar is hidden on /notes, so these are the way out to the encyclopedia.
 function renderWikiLinks() {
@@ -450,6 +453,10 @@ function renderGameMeta(game) {
             ${escapeHtml(getOptionLabel(noteModeOptions, game.mode))}视角${isCustom ? ` / ${roleCount} 个角色` : ""}
           </p>
           ${renderRoomRoleTools(game)}
+          <div class="notes-game-meta-action-row">
+            <button type="button" class="secondary-link" data-notes-action="game-end">${game.endedAt ? "继续对局" : "结束对局"}</button>
+            <button type="button" class="secondary-link" data-notes-action="game-archive">${game.archived ? "取消归档" : game.endedAt ? "归档" : "结束并归档"}</button>
+          </div>
           ${renderSwap(game)}
           ${renderGameMetaActions(game)}
           <div class="notes-game-meta-appearance">
@@ -1137,7 +1144,7 @@ function renderSavedGameCard(game, selectedGameIds) {
           data-notes-action="open-game"
           data-game-id="${escapeHtml(game.id)}"
         >
-          <strong>${escapeHtml(game.title)}</strong>
+          <strong>${game.endedAt ? "已结束 · " : ""}${escapeHtml(game.title)}</strong>
           <span>${escapeHtml(game.scriptName || "未选剧本")}</span>
           <small>${escapeHtml(formatPhaseLabel(game.phaseType, game.phaseNumber))} / 存活 ${aliveCount} / ${getTotalPlayerCount(game)}</small>
         </button>
@@ -1223,7 +1230,12 @@ function renderNotesHome(notes) {
                 </div>
               </div>
               <div class="notes-saved-list">
-                ${savedGames.map((game) => renderSavedGameCard(game, selectedGameIds)).join("")}
+                ${savedGames.filter(game => !game.archived).map(game => renderSavedGameCard(game, selectedGameIds)).join("")}
+                ${savedGames.some(game => game.archived) ? `
+                  <details class="notes-archive" ${selectedCount ? "open" : ""}>
+                    <summary>已归档（${savedGames.filter(game => game.archived).length}）</summary>
+                    ${savedGames.filter(game => game.archived).map(game => renderSavedGameCard(game, selectedGameIds)).join("")}
+                  </details>` : ""}
               </div>
             </section>
           `
@@ -1329,7 +1341,12 @@ function renderGamePage(notes, game) {
     <section class="notes-shell">
       ${renderNotesStageBar(game)}
       ${renderGameMeta(game)}
-      ${renderHistory()}
+      <div class="notes-tools">
+        <button type="button" class="secondary-link" data-notes-action="privacy">遮挡笔记</button>
+        ${game.archived ? "已归档" : game.endedAt ? "已结束" : ""}
+        ${renderHistory()}
+      </div>
+      ${renderTimers(getNotesSpaceId(), game.id)}
 
       <main class="notes-tab-content">
         ${renderTabContent(game)}
@@ -1370,6 +1387,7 @@ export function applySeatAngles(root) {
 }
 
 export function renderNotesPage() {
+  detachTimers();
   const notes = ensureNotesState();
   const game = getActiveGame();
 
@@ -1381,7 +1399,14 @@ export function renderNotesPage() {
   } else if (notes.ui.screen !== "game" || !game) {
     renderNotesHome(notes);
   } else {
-    renderGamePage(notes, game);
+    if (notes.ui.hiddenGame === game.id) {
+      document.title = "笔记已遮挡";
+      app.innerHTML = `<section class="notes-shell notes-private">
+        <button type="button" class="primary-link" data-notes-action="privacy">显示笔记</button>
+        ${renderTimers(getNotesSpaceId(), game.id)}
+      </section>`;
+    } else renderGamePage(notes, game);
+    attachTimers();
   }
   // Lock or release the page behind a bottom sheet, whichever way this render went.
   syncNotesSheet();
