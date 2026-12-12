@@ -1214,6 +1214,7 @@ function renderNotesHome(notes) {
               ? `<button type="button" class="secondary-link" data-notes-action="export-all-games">备份全部</button>`
               : ""
           }
+          <button type="button" class="secondary-link" data-notes-action="statistics">个人统计</button>
           <button type="button" class="secondary-link" data-notes-action="import-games">导入备份</button>
           <input type="file" accept=".json,application/json" data-notes-import hidden />
         </div>

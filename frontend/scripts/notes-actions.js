@@ -394,6 +394,13 @@ export function handleNotesAction(button) {
   const notes = ensureNotesState();
   const game = getActiveGame();
 
+  if (action === "statistics") {
+    const token = getNotesSpaceToken();
+    import("./statistics/dialog.js").then(module => {
+      if (token === getNotesSpaceToken()) module.openStatistics();
+    }).catch(() => window.alert("统计加载失败，请刷新重试。"));
+    return;
+  }
   if (action?.startsWith("timer-")) {
     timerAction(button);
     return;
