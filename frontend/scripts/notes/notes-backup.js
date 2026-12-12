@@ -1,4 +1,4 @@
-export const NOTES_SCHEMA_VERSION = 3;
+export const NOTES_SCHEMA_VERSION = 4;
 
 export function supportsNotesVersion(record) {
   const version = record?.schemaVersion;

@@ -337,3 +337,17 @@ test("a stored game that fails to load is kept as stored and written back with t
   assert.equal(games[0].title, "正常对局（改）");
   assert.deepEqual(games[1], broken);
 });
+
+test("v4 preserves v3 before writing and blocks migration when the copy cannot fit", async t => {
+  const stored = JSON.stringify({ schemaVersion: 3, games: [{ id: "old", schemaVersion: 3, playerCount: 5 }] });
+  const m = await loadFrontend(t, { stored });
+  const backupKey = NOTES_KEY + ":before-game-v4";
+  m.control.failKeys = key => key === backupKey;
+  assert.equal(m.notes.saveNotesState({ immediate: true }), false);
+  assert.equal(window.localStorage.getItem(NOTES_KEY), stored);
+  m.control.failKeys = null;
+  assert.ok(m.notes.saveNotesState({ immediate: true }));
+  assert.equal(window.localStorage.getItem(backupKey), stored);
+  assert.equal(storedGames(m)[0].schemaVersion, 4);
+  assert.ok(!storedGames(m)[0].archived);
+});

@@ -374,7 +374,10 @@ function renderPlayerDetail(player, game) {
           >完成</button>
         </div>
       </header>
-      ${renderHistory()}
+      <div class="notes-tools">
+        <button type="button" class="secondary-link" data-notes-action="privacy">遮挡笔记</button>
+        ${renderHistory()}
+      </div>
 
       <div class="notes-form-grid">
         ${renderClaimControl(draft, game)}

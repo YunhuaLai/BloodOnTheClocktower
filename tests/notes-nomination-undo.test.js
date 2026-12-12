@@ -540,3 +540,59 @@ test("copy names into a fresh game, back up local profiles separately and isolat
   m.notes.importNotesBackup(backup);
   assert.deepEqual(m.notes.createAllGamesBackup().profiles, backup.profiles);
 });
+
+test("privacy hides the game, archive round-trips and can be undone", async t => {
+  const m = await loadFrontend(t);
+  const g = openGame(m);
+  m.actions.handleNotesAction(button("privacy"));
+  assert.match(m.app.innerHTML, /显示笔记/);
+  assert.doesNotMatch(m.app.innerHTML, /notes-tab-content/);
+  m.actions.handleNotesAction(button("privacy"));
+  m.actions.handleNotesAction(button("game-archive"));
+  const backup = m.notes.createActiveGameBackup();
+  assert.equal(backup.schemaVersion, 4);
+  const restored = m.notes.normalizeGame(backup.game, 0);
+  assert.ok(restored.archived && restored.endedAt);
+  m.actions.handleNotesAction(button("undo"));
+  assert.ok(!g.archived && !g.endedAt);
+  m.actions.handleNotesAction(button("redo"));
+  m.actions.handleNotesAction(button("go-home"));
+  assert.match(m.app.innerHTML, /已归档（1）/);
+});
+
+test("clock uses absolute time, persists independently and only rings once after suspension", async t => {
+  const m = await loadFrontend(t);
+  const g = openGame(m);
+  const before = clone(g);
+  const timers = await import(pathToFileURL(path.join(m.directory, "notes/notes-timers.js")).href);
+  const started = timers.transition({}, "start", 120, 1000);
+  const paused = timers.transition(started, "pause", 0, 21000);
+  assert.equal(timers.remaining(paused, 999999), 100000);
+  const extra = timers.transition(paused, "extend", 0, 31000);
+  assert.equal(timers.transition(extra, "resume", 0, 45000).end, 205000);
+  let rings = 0;
+  const previousAudio = global.Audio;
+  global.Audio = class { play() { if (!this.muted) rings++; } };
+  t.after(() => { global.Audio = previousAudio; });
+  const row = { dataset: { clock: "day" }, querySelector: () => ({ value: "60" }) };
+  document.querySelector = () => ({ querySelector: () => row });
+  window.setInterval = () => 0;
+  document.addEventListener = () => {};
+  const start = button("timer-start");
+  start.closest = () => row;
+  m.actions.handleNotesAction(start);
+  assert.deepEqual(clone(g), before);
+  const key = [...m.storage.keys()].find(k => k.endsWith(":timers:" + g.id));
+  const saved = JSON.parse(m.storage.get(key));
+  assert.ok(saved.day.end > Date.now());
+  saved.day.end = Date.now() - 1000;
+  m.storage.set(key, JSON.stringify(saved));
+  for (let i = 0; i < 2; i++) {
+    timers.detachTimers();
+    timers.renderTimers("", g.id);
+    timers.attachTimers();
+  }
+  assert.equal(rings, 1);
+  timers.detachTimers();
+  assert.doesNotMatch(timers.renderTimers("other", g.id), /白天讨论 结束/);
+});
