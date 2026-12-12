@@ -1,0 +1,57 @@
+// NODE_PATH must contain @electric-sql/pglite. No remote connections.
+const { PGlite } = require("@electric-sql/pglite");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+async function run() {
+  const db = new PGlite();
+  const id = n => "00000000-0000-4000-8000-00000000000" + n;
+  const login = (n, guest = false) => db.exec(`reset role; set role ${n ? "authenticated" : "anon"};
+    set app.uid='${n ? id(n) : ""}'; set app.guest='${guest}';`);
+  const query = async (sql, ...params) => (await db.query("select " + sql + " as value", params.map(p => p && typeof p === "object" ? JSON.stringify(p) : p))).rows[0].value;
+  try {
+    await db.exec(`create role anon; create role authenticated; create schema auth;
+      create table auth.users(id uuid primary key);
+      insert into auth.users values ('${id(1)}'),('${id(2)}'),('${id(3)}');
+      create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('app.uid',true),'')::uuid $$;
+      create function auth.jwt() returns jsonb language sql as $$ select jsonb_build_object('is_anonymous', current_setting('app.guest',true)) $$;
+      grant usage on schema auth to authenticated;`);
+    for (const file of fs.readdirSync("supabase/migrations").sort()) {
+      if (file.includes("purge")) continue;
+      const sql = fs.readFileSync("supabase/migrations/" + file, "utf8");
+      await db.exec(sql);
+      if (file.startsWith("20261213")) await db.exec(sql);
+    }
+    await login(1);
+    const board = { players: [{ seat: 1, name: "A", role: "secret" }, { seat: 2 }], private: "secret" };
+    const code = await query("notes_room('create',null,$1)",board);
+    const room = (action, seat = null, memo = null) => query("notes_room($1,$2,null,$3,$4)",action,code,seat,memo);
+    await query("notes_profiles_sync(0,'[{\"name\":\"private\"}]')");
+    await assert.rejects(query("notes_profiles_sync(0,'[]')"),/conflict/);
+    await login(0);
+    assert(!JSON.stringify(await room("read")).includes("secret"));
+    await assert.rejects(room("claim",1),/identity/);
+    await login(2,true);
+    await assert.rejects(query("notes_profiles_sync()"),/account/);
+    await assert.rejects(query("notes_room('create',null,$1)",board),/account/);
+    await assert.rejects(query("write_notes_game($1,'g',4,null,false,$2,now())",id(2),{id:"g",schemaVersion:4}),/account/);
+    await assert.rejects(room("claim",3),/invalid/);
+    await room("claim",1);
+    await room("save",null,"private");
+    await login(3,true);
+    await assert.rejects(room("claim",1),/duplicate/);
+    assert.equal((await room("claim",2)).memo,"");
+    await assert.rejects(db.query("select * from notes_seats"),/permission/);
+    await assert.rejects(room("close"),/account/);
+    await login(2,true);
+    assert.deepEqual(await room("mine"),{seat:1,memo:"private"});
+    await login(3);
+    assert.deepEqual((await query("notes_profiles_sync()")).entries,[]);
+    await assert.rejects(query("notes_room('publish',$1,$2)",code,board),/unavailable/);
+    await login(1);
+    assert.equal((await room("mine")).memo,null);
+    await room("close");
+    await assert.rejects(room("read"),/unavailable/);
+    console.log("Room isolation OK");
+  } finally { await db.close(); }
+}
+run().catch(error => { console.error(error.message, error.detail, error.where, error.query?.slice(0,150)); process.exitCode=1; });

@@ -163,6 +163,7 @@ function renderSignedIn(cloud) {
     ${renderSkipped(cloud)}
     ${renderMessage(cloud)}
     <div class="notes-cloud-actions">
+      <button type="button" class="secondary-link" data-notes-action="sync-profiles">合并同步常用玩家</button>
       <button type="button" class="secondary-link" data-notes-action="cloud-sync-now" ${cloud.status === "syncing" ? "disabled" : ""}>立即同步</button>
       <button type="button" class="secondary-link" data-notes-action="cloud-sign-out">退出登录</button>
     </div>

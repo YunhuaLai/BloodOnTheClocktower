@@ -522,7 +522,8 @@ function renderStorytellerGrimoire(game) {
           <h2>桌面局势</h2>
         </div>
         <div class="story-toolbar-actions">
-          <button type="button" class="secondary-link" data-notes-action="open-board">打开同设备公共屏幕</button>
+          <button type="button" class="secondary-link" data-notes-action="host-room">多人房间</button>
+      <button type="button" class="secondary-link" data-notes-action="open-board">打开同设备公共屏幕</button>
           <button type="button" class="primary-link" data-notes-action="random-assign-roles">随机分配</button>
           <button type="button" class="secondary-link" data-notes-action="clear-assignments">清空</button>
         </div>

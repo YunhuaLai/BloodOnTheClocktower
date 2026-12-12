@@ -26,6 +26,10 @@ export function handleCloudAction(action, button) {
     changeEmail();
     return true;
   }
+  if (action === "sync-profiles") {
+    import("../rooms/host.js").then(m => m.syncProfiles()).catch(() => alert("加载失败，请刷新重试。"));
+    return true;
+  }
   if (action === "cloud-sync-now") {
     void syncNow();
     return true;
