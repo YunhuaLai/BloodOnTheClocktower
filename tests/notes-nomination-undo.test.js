@@ -497,3 +497,46 @@ test("large storyteller game retains fifty steps within the default budget", asy
   for (let i = 0; i < 50; ++i) assert.ok(history.move(game, "undo"));
   assert.equal(game.title, title);
 });
+
+test("seat exchange follows the player and undo restores the entire day", async t => {
+  const m = await loadFrontend(t);
+  const g = openGame(m);
+  nominate(m, g, 1, 5, [1, 2, 3, 4, 6]);
+  const before = clone(g);
+  assert.ok(m.gameActions.swapSeats(g, 1, 5));
+  assert.equal(g.players[0].id, before.players[4].id);
+  assert.equal(Number(record(g, 1).nominations[0].nomineeSeat), 1);
+  assert.ok(record(g, 1).nominations[0].voterSeats.includes("5"));
+  m.actions.handleNotesAction(button("undo"));
+  assert.deepEqual(clone(g), { ...before, updatedAt: g.updatedAt });
+});
+
+test("copy names into a fresh game, back up local profiles separately and isolate accounts", async t => {
+  const m = await loadFrontend(t);
+  const old = openDayTwo(m);
+  nominate(m, old, 2, 5, [3]);
+  Object.assign(old.players[0], { name: "青", claim: "test", trueRole: "secret", notes: "private" });
+  const draft = m.notes.createSetupDraftFromGames([old]);
+  draft.rememberRoster = true;
+  m.state.notes.ui.setupDraft = draft;
+  m.state.notes.ui.screen = "setup";
+  m.state.notes.ui.creatingGame = true;
+  m.actions.handleNotesAction(button("roster-copy"));
+  m.actions.handleNotesFieldChange({
+    dataset: { rosterField: "group", rosterSeat: "0" }, value: "周六", closest: () => null,
+  });
+  assert.ok(m.gameActions.handleCreateGame());
+  const fresh = m.notes.getActiveGame();
+  assert.equal(fresh.players[0].name, "青");
+  assert.notEqual(fresh.players[0].id, old.players[0].id);
+  assert.ok(fresh.players.every(p => !p.claim && !p.trueRole && !p.death && !p.ghostVoteUsed));
+  assert.ok(fresh.dayRecords.every(d => !d.nominations.length && !d.abilityRecords.length));
+  assert.ok(!JSON.stringify(fresh).includes("private"));
+  assert.ok(!JSON.stringify(m.notes.createActiveGameBackup()).includes("周六"));
+  const backup = m.notes.createAllGamesBackup();
+  assert.equal(backup.profiles[0].group, "周六");
+  m.notes.switchNotesSpace("other");
+  assert.equal(m.notes.createAllGamesBackup().profiles, undefined);
+  m.notes.importNotesBackup(backup);
+  assert.deepEqual(m.notes.createAllGamesBackup().profiles, backup.profiles);
+});

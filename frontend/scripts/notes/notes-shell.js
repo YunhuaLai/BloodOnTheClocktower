@@ -1,3 +1,5 @@
+import { renderRoster, renderSwap } from "./notes-roster.js";
+import { getNotesSpaceId } from "../notes-state.js";
 import { renderHistory } from "./notes-history.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getClaimRoleOptions, getCustomRoleOptionsFromIds, getFabledRoleOptions, getRoomFabledRoleOptions, getRoomRoleOptions, getRoomTokenRoleOptions, getGameScript, getSetupFabledRoleOptions, isBaseRole, isCustomRoleGame, isFreeRoleGame, isFabledRole, renderAllRoleNameDatalist, renderFabledRoleNameDatalist, renderRoleNameDatalist, renderScriptNameDatalist, renderTravellerRoleNameDatalist } from "../notes-claims.js";
 import { createDefaultSetupDraft, ensureNotesState, getActiveGame, getDefaultTravellerJoinedDay, getDraftOrPlayer, resolveScriptQuery } from "../notes-state.js";
@@ -448,6 +450,7 @@ function renderGameMeta(game) {
             ${escapeHtml(getOptionLabel(noteModeOptions, game.mode))}视角${isCustom ? ` / ${roleCount} 个角色` : ""}
           </p>
           ${renderRoomRoleTools(game)}
+          ${renderSwap(game)}
           ${renderGameMetaActions(game)}
           <div class="notes-game-meta-appearance">
             <span>外观</span>
@@ -1064,6 +1067,7 @@ function renderSetupPage(notes) {
               : ""
           }
 
+          ${renderRoster(draft, notes.games[0], getNotesSpaceId())}
           <details id="notesSetupMore" class="notes-setup-more"${moreOpen ? " open" : ""}>
             <summary>
               <strong>更多设置</strong>
