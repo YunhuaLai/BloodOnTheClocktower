@@ -685,3 +685,5 @@
 .notes-replay :is(textarea, select, input) { min-width: 0; width: 100%; font-size: 1rem; }
 .notes-replay :is(button, summary) { min-height: 44px; padding: .6rem; cursor: pointer; }
 .notes-replay > button:first-child { float: right; }
+
+.notes-replay canvas { display: block; width: 100%; height: auto; }

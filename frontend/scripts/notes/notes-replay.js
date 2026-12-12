@@ -135,6 +135,10 @@ export function restorePhase(game, { at = phase(game), view = "player", deductio
   return copy(result);
 
 }
+export function publicPhase(game, roles, at = actualPhase(game)) {
+  return restorePhase(game,{at,view:"public",roles});
+}
+
 export function buildDeductionInput(game, options = {}) {
   const source = restorePhase(game,{...options,deduction:true});
   return { ...pick(source,"scriptMode scriptId customRoleIds playerCount phaseType phaseNumber dayRecords"),

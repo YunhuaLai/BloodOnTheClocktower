@@ -335,6 +335,11 @@ function analyzeWorlds(game, catalog, options = {}) {
     unsupported,
     worldsChecked: worlds.length,
     approximateCount: evaluated.filter(item => item.approximate).length,
+    // Local replay matches these keys after analysis. No revealed roles enter the engine.
+    ...(options.report ? { audit:evaluated.map(({world,feasible,violations,failures}) => ({
+      evil:world.evilSeats, demon:world.demonSeat, initial:world.initialDemonSeat ?? world.demonSeat,
+      feasible, reasons:violations.map(v => v.text), failures:failures.map(o => o.id),
+    })) } : {}),
     ...(options.partitions && game.scriptId === "s001" && game.scriptMode === "script"
       ? { partitions:candidateCounts(players,evaluated) } : {}),
     ...(options.sensitivity && game.scriptId === "s001" && game.scriptMode === "script"

@@ -272,3 +272,15 @@ test("分布不变不算关键证据，冲突解除没有距离", () => {
   assert.equal(distributionChange(split,split).distance,0);
   assert.deepEqual(distributionChange({feasibleCount:0},split),{distance:null,conflict:"解除冲突"});
 });
+
+test("复盘索引包含全部局势，不读取揭晓信息且不进入基础分析", () => {
+  const game = {...games[0].game,scriptMode:"script",scriptId:"s001"};
+  assert.equal(analyzeWorlds(game,catalog).audit,undefined);
+  const base = analyzeWorlds(game,catalog,{report:true});
+  const revealed = {...game,settlement:{winner:"evil"},players:game.players.map(p =>
+    ({...p,trueRole:"小恶魔",trueAlignment:"evil"}))};
+  const next = analyzeWorlds(revealed,catalog,{report:true});
+  assert.equal(base.audit.length,base.worldsChecked);
+  assert.deepEqual(base.audit,next.audit);
+  assert.deepEqual(base.seatSummary,next.seatSummary);
+});

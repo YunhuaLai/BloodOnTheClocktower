@@ -1,5 +1,5 @@
 import { state } from "../state.js";
-import { restorePhase, actualPhase } from "./notes-replay.js";
+import { publicPhase } from "./notes-replay.js";
 // 对局分享：登录云同步的人把一局对局存成云端快照（Supabase 表 public.notes_shares，只能经
 // create_notes_share / get_notes_share 两个函数访问，见 supabase/migrations/*_notes_shares.sql），
 // 得到链接 <站点>/notes?share=<令牌>。收到链接的人不用登录：先预览，确认后才存到本机（notes-state.js 的
@@ -66,7 +66,7 @@ export function getShareUrl(token) {
 
 /** Link and file sharing use the same public projection. Backup export is separate. */
 export function createSharePayload(game) {
-  return createGameBackupEnvelope(restorePhase(game, { at: actualPhase(game), view: "public", roles: state.roles }));
+  return createGameBackupEnvelope(publicPhase(game, state.roles));
 }
 
 function findGame(gameId) {

@@ -422,6 +422,11 @@ export function handleNotesAction(button) {
     applyClaimEdit(game,button);
     return;
   }
+  if (game?.endedAt && action === "post-report") {
+    import("./replay/report.js").then(module => module.openReport(game))
+      .catch(() => window.alert("无法打开复盘报告，请刷新后重试。"));
+    return;
+  }
   if (game && action === "phase-replay") {
     import("./replay/history.js").then(module => module.openHistory(game))
       .catch(() => window.alert("无法打开回放，请刷新后重试。"));
