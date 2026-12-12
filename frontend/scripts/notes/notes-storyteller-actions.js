@@ -223,6 +223,7 @@ export function assignRandomStorytellerRoles() {
   game.timeline.unshift({
     id: createId("note"),
     type: "info",
+    phaseType: game.phaseType, phaseNumber: game.phaseNumber,
     phase: formatPhaseLabel(game.phaseType, game.phaseNumber),
     text: setupNoteLines.length
       ? `说书人随机分配了 ${game.playerCount} 个身份，并生成 ${setupNoteLines.length} 条开局提醒。`

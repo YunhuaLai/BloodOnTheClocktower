@@ -39,8 +39,6 @@ function describeGame(game) {
   };
 }
 
-const STORYTELLER_WARNING =
-  "这是说书人对局：里面有全部玩家的真实身份、伪装和标记，拿到链接或文件的人都能看到。只发给可以看的人。";
 
 // Whether this browser can hand a file to the system share sheet (most phones).
 export function canShareFiles() {
@@ -118,8 +116,7 @@ function renderSharePanelBody(panel) {
     return `<p class="notes-share-error" role="alert">找不到这局对局。</p>`;
   }
   const info = describeGame(game);
-  const warning =
-    game.mode === "storyteller" ? `<p class="notes-share-warning" role="note">${escapeHtml(STORYTELLER_WARNING)}</p>` : "";
+  const warning = `<p class="notes-share-warning" role="note">链接与分享文件仅含公开信息（含对局标题）。私人笔记与手动判断仅保存在完整备份中。</p>`;
 
   let body;
   if (!panel.configured) {

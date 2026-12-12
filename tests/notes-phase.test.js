@@ -1,0 +1,55 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const source = fs.readFileSync("frontend/scripts/notes/notes-replay.js");
+const replay = import("data:text/javascript;base64," + source.toString("base64"));
+const day = phaseNumber => ({ phaseType:"day", phaseNumber });
+const night = phaseNumber => ({ phaseType:"night", phaseNumber });
+const roles = [{id:"a", abilityData:{ interactionSchema:{ target:{ fields:[{key:"seat",type:"seat"},{key:"memo",type:"text"}] } } }}];
+function fixture() {
+  const fact = { ...night(1), learnedPhase:day(1), visibility:"public", publishedPhase:day(3),
+    targetEntries:[{seat:"2",memo:"SECRET"}],resultEntries:[] };
+  return { ...day(2), title:"周五", storyteller:{bluffs:["SECRET"]}, inference:{summary:"SECRET"},
+    players:[{id:"a",seat:1,name:"SECRET",claim:"SECRET",notes:"SECRET",trueRole:"SECRET",alignment:"good",status:"alive",
+      roleInfo:{ version:3, roleId:"a", records:[fact,{ ...fact, learnedPhase:day(3), visibility:"private" }] }}],
+    dayRecords:[{dayNumber:1,nominations:[{ note:"SECRET",nomineeSeat:"1" }]},{dayNumber:3}] };
+}
+test("facts respect occurrence, knowledge, publication and participation independently", async () => {
+  const { restorePhase, advance, buildDeductionInput } = await replay;
+  const game = fixture();
+  advance(game,day(3));
+  const at = day(2);
+  const player = restorePhase(game,{at,roles});
+  assert.equal(player.players[0].roleInfo.records.length,1);
+  assert.equal(player.players[0].claim,"");
+  assert.equal(player.dayRecords.length,1);
+  assert.equal(restorePhase(game,{at,view:"public",roles}).players[0].roleInfo,undefined);
+  const shared = restorePhase(game,{view:"public",roles});
+  assert.doesNotMatch(JSON.stringify(shared),/SECRET/);
+  assert.deepEqual(shared.players[0].roleInfo.records[0].targetEntries,[{seat:"2"}]);
+  assert.doesNotMatch(JSON.stringify(buildDeductionInput(game,{at,roles})),/SECRET/);
+  game.players[0].roleInfo.records[0].includeInDeduction = false;
+  assert.equal(buildDeductionInput(game,{at,roles}).players[0].roleInfo,undefined);
+  delete game.players[0].roleInfo.records[0].publishedPhase;
+  assert.equal(restorePhase(game,{view:"public",roles}).players[0].roleInfo,undefined);
+});
+test("jumps, corrections, final snapshot and seat changes preserve historical decisions", async () => {
+  const { advance, restorePhase, savePhase, rememberSeats } = await replay;
+  const game = fixture();
+  advance(game,day(4),{count:3});
+  assert.ok(restorePhase(game,{at:day(3)}).unavailable);
+  advance(game,day(2));
+  game.players[0].alignment = "evil";
+  assert.equal(restorePhase(game).players[0].alignment,"good");
+  savePhase(game,null,true);
+  assert.equal(restorePhase(game).players[0].alignment,"evil");
+  assert.equal(restorePhase(game).summary.count,3);
+  advance(game,day(4));
+  rememberSeats(game,game.players[0]);
+  game.players[0].seat = 2;
+  game.players[0].status = "night-dead";
+  savePhase(game);
+  assert.equal(game.departures[0].seats[0].seat,1);
+  assert.equal(restorePhase(game,{at:day(2)}).players[0].status,"alive");
+  assert.deepEqual(Object.keys(game.phaseSnapshots),["5","9"]);
+});

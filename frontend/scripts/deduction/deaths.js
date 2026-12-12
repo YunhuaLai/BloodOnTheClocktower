@@ -1,3 +1,4 @@
+import { recordMetadata } from "./record-metadata.js";
 // Death records: when a player died (phase) and why (cause). The one normal form, shared by the
 // deduction and the notes page (frontend/scripts/notes/notes-death.js re-exports it). Pure: nothing
 // here changes its arguments. `player.status` stays the source of alive/dead; `player.death` only
@@ -40,6 +41,7 @@ function normalizeDeath(death, status) {
 
   return {
     phaseType,
+    ...recordMetadata(death),
     phaseNumber: phaseType ? phaseNumber : null,
     cause,
   };

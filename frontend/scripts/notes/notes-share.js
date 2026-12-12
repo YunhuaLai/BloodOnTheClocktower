@@ -1,3 +1,5 @@
+import { state } from "../state.js";
+import { restorePhase, actualPhase } from "./notes-replay.js";
 // 对局分享：登录云同步的人把一局对局存成云端快照（Supabase 表 public.notes_shares，只能经
 // create_notes_share / get_notes_share 两个函数访问，见 supabase/migrations/*_notes_shares.sql），
 // 得到链接 <站点>/notes?share=<令牌>。收到链接的人不用登录：先预览，确认后才存到本机（notes-state.js 的
@@ -15,8 +17,6 @@ export const SHARE_MAX_CHARS = 3500000;
 // A share read back is refused past this many characters, before it is parsed.
 const SHARE_READ_MAX_CHARS = 8000000;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
-// Only meaningful on the device that has them: not part of what is shared.
-const LOCAL_ONLY_FIELDS = ["favorite"];
 
 const CREATE_PATH = "/rest/v1/rpc/create_notes_share";
 const READ_PATH = "/rest/v1/rpc/get_notes_share";
@@ -64,13 +64,9 @@ export function getShareUrl(token) {
   return `${window.location.origin}/notes?share=${encodeURIComponent(token)}`;
 }
 
-/** What is shared: the game as 导出 writes it, minus the fields that only mean something on this device. */
+/** Link and file sharing use the same public projection. Backup export is separate. */
 export function createSharePayload(game) {
-  const shared = { ...game };
-  LOCAL_ONLY_FIELDS.forEach((field) => {
-    delete shared[field];
-  });
-  return createGameBackupEnvelope(shared);
+  return createGameBackupEnvelope(restorePhase(game, { at: actualPhase(game), view: "public", roles: state.roles }));
 }
 
 function findGame(gameId) {

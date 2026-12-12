@@ -1,3 +1,5 @@
+import { actualPhase, advance, rememberSeats, buildDeductionInput } from "./notes-replay.js";
+import { getCachedWorldlineAnalysis } from "./notes-analysis-client.js";
 import { applyRoster } from "./notes-roster.js";
 import { getNotesSpaceId } from "../notes-state.js";
 import { acknowledgeLegacyNotesChange, clampNumber, clearLegacyNotesCopies, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, createLegacyCopiesBackup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getLegacyNotesCleanup, getDefaultTravellerJoinedDay, getNotesSpaceToken, importNotesBackup, markNotesSetupDraftEdited, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
@@ -418,11 +420,9 @@ export function updateGameField(field, value) {
   }
 
   if (field === "phaseType") {
-    game.phaseType = phaseTypeOptions.some((option) => option.value === value)
-      ? value
-      : "day";
+    setGamePhase(game, phaseTypeOptions.some(option => option.value === value) ? value : "day", game.phaseNumber);
   } else if (field === "phaseNumber") {
-    game.phaseNumber = clampNumber(Number(value) || 1, 1, 99);
+    setGamePhase(game, game.phaseType, clampNumber(Number(value) || 1, 1, 99));
   } else {
     game[field] = value;
   }
@@ -546,6 +546,7 @@ export function addTimelineEntry() {
   game.timeline.unshift({
     id: createId("note"),
     type,
+    phaseType: game.phaseType, phaseNumber: game.phaseNumber,
     phase: formatPhaseLabel(game.phaseType, game.phaseNumber),
     text,
     createdAt: new Date().toISOString(),
@@ -583,7 +584,9 @@ export function addNominationRecord(dayNumber) {
   }
 
   const record = getDayRecord(game, dayNumber, true);
-  record.nominations.push(createNominationRecord());
+  const occurredPhase = { phaseType:"day", phaseNumber:record.dayNumber };
+  record.nominations.push({ ...createNominationRecord(), occurredPhase, learnedPhase:actualPhase(game),
+    visibility:"public", publishedPhase:occurredPhase });
   commitDayRecordEdit(game, record);
 }
 
@@ -794,6 +797,7 @@ export function addTravellerToGame(value, joinedDay = null) {
     newRoleFirstNight: true,
     joinedDay: normalizeJoinedDay(joinedDay) || getDefaultTravellerJoinedDay(game),
   });
+  traveller.joinedPhase = actualPhase(game);
   game.players.push(traveller);
   game.travellerRoleIds = [...new Set([...(game.travellerRoleIds || []), role.id])];
   // One more player raises the support an exile needs (half of everyone): the exiles follow.
@@ -803,6 +807,7 @@ export function addTravellerToGame(value, joinedDay = null) {
   game.timeline.unshift({
     id: createId("note"),
     type: "info",
+    phaseType: game.phaseType, phaseNumber: game.phaseNumber,
     phase: formatPhaseLabel(game.phaseType, game.phaseNumber),
     text: `旅行者加入：${nextSeat}号 ${role.name}`,
     createdAt: new Date().toISOString(),
@@ -815,6 +820,7 @@ export function addTravellerToGame(value, joinedDay = null) {
 // that points at a seat follows its player; records pointing at the traveller who left are dropped.
 // Returns how many references were dropped.
 function applyTravellerRemoval(game, player) {
+  rememberSeats(game, player);
   const remaining = game.players.filter((item) => item.id !== player.id);
   const residentCount = remaining.filter((item) => !isTravellerPlayer(item)).length;
   const seatMap = new Map([[Number(player.seat), 0]]);
@@ -846,6 +852,7 @@ export function swapSeats(game, a, b) {
     return false;
   }
   finishPlayerEdit();
+  rememberSeats(game);
   remapGameSeats(game, new Map([[a, b], [b, a]]), { roles: state.roles, resolveRole: findAcquiredRole });
   first.seat = b;
   second.seat = a;
@@ -919,6 +926,7 @@ export function removeTravellerFromGame(playerId) {
   game.timeline.unshift({
     id: createId("note"),
     type: "info",
+    phaseType: game.phaseType, phaseNumber: game.phaseNumber,
     phase: formatPhaseLabel(game.phaseType, game.phaseNumber),
     text: `旅行者离场：${player.seat}号 ${player.claim || player.trueRole || ""}`.trim(),
     createdAt: new Date().toISOString(),
@@ -955,7 +963,7 @@ export function exportGameById(gameId) {
   return true;
 }
 
-function downloadJson(data, filename) {
+export function downloadJson(data, filename) {
   const blob = new Blob([JSON.stringify(data, null, 2)], {
     type: "application/json;charset=utf-8",
   });
@@ -1070,27 +1078,15 @@ export function shiftGamePhase(game, step) {
     return;
   }
 
-  const previousPhaseType = game.phaseType;
   const { phaseType, phaseNumber } = getShiftedPhase(
     game.phaseType,
     game.phaseNumber,
     step,
   );
 
-  game.phaseType = phaseType;
-  game.phaseNumber = phaseNumber;
-  if (previousPhaseType === "night" && phaseType === "day") {
-    game.players.forEach((player) => {
-      player.newRoleFirstNight = false;
-    });
-  }
+  setGamePhase(game, phaseType, phaseNumber);
 }
 
-/**
- * Jump straight to a phase (the header's phase picker). Walks there one phase at a time through
- * shiftGamePhase, so the game ends up exactly as if − / + had been pressed that many times. Nothing
- * recorded is touched: the timeline, day records and deaths are kept whichever way it goes.
- */
 export function setGamePhase(game, phaseType, phaseNumber) {
   if (!game) {
     return false;
@@ -1098,14 +1094,11 @@ export function setGamePhase(game, phaseType, phaseNumber) {
 
   const target = getShiftedPhase(phaseType === "night" ? "night" : "day", phaseNumber, 0);
   const toIndex = getPhaseOrder(target.phaseType, target.phaseNumber);
-  let guard = 0;
-  while (guard < 200) {
-    const fromIndex = getPhaseOrder(game.phaseType, game.phaseNumber);
-    if (fromIndex === toIndex) {
-      break;
-    }
-    shiftGamePhase(game, toIndex > fromIndex ? 1 : -1);
-    guard += 1;
+  const fromIndex = getPhaseOrder(game.phaseType, game.phaseNumber);
+  const analysis = getCachedWorldlineAnalysis(buildDeductionInput(game, { at: actualPhase(game), roles: state.roles }));
+  advance(game, target, analysis ? { setup: analysis.setup, count: analysis.results?.length } : null);
+  if (toIndex > fromIndex && (game.phaseType === "day" || toIndex - fromIndex > 1)) {
+    game.players.forEach(player => { player.newRoleFirstNight = false; });
   }
   return true;
 }

@@ -128,6 +128,7 @@ export function cloneRoleInfoRecords(records) {
     (Array.isArray(records) ? records : [])
       .filter((record) => record && typeof record === "object")
       .map((record) => ({
+        ...structuredClone(record),
         ...normalizeRecordPhase(record.phaseType, record.phaseNumber),
         targetEntries: cloneEntries(record.targetEntries),
         resultEntries: cloneEntries(record.resultEntries),

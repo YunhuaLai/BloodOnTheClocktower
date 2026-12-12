@@ -1,0 +1,119 @@
+const copy = value => structuredClone(value);
+const list = value => Array.isArray(value) ? value : [];
+const pick = (value, keys) => Object.fromEntries(keys.split(" ").filter(k => value?.[k] !== undefined).map(k => [k, value[k]]));
+export function phase(value) {
+  const { phaseType, phaseNumber } = value || {};
+  return ["night","day"].includes(phaseType) && Number.isInteger(phaseNumber) && phaseNumber > 0 && phaseNumber <= 99
+    ? { phaseType, phaseNumber } : null;
+}
+export function parsePhase(text) {
+  const match = /^(夜晚?|白天|日|天)\s*(\d+)$/.exec(String(text).trim());
+  return match && phase({ phaseType: match[1].startsWith("夜") ? "night" : "day", phaseNumber: Number(match[2]) });
+}
+export const actualPhase = game => phase(game.furthestPhase) || phase(game);
+export const phaseIndex = p => phase(p) ? p.phaseNumber * 2 + Number(p.phaseType === "day") : -1;
+const by = (p, end) => phaseIndex(p) >= 0 && phaseIndex(p) <= phaseIndex(end);
+export function visible(record, end, view) {
+  if (!by(record.occurredPhase || record, end)) return false;
+  if (view === "public") return record.visibility === "public" && by(record.publishedPhase, end);
+  if (view === "omniscient") return true;
+  return record.visibility !== "storyteller" && by(record.learnedPhase || record.occurredPhase || record, end);
+}
+const judgement = "alignment tags condition notes extraInfo";
+function references(game) {
+  return copy({
+    players: game.players.map(p => pick(p,"id seat name isTraveller seatType joinedDay status death roleInfo claimHistory")),
+    dayRecords: game.dayRecords, autoExecutionApplied: game.autoExecutionApplied,
+  });
+}
+export function rememberSeats(game, leaving) {
+  const at = actualPhase(game);
+  (game.seatHistory ||= []).push({ at, ...references(game) });
+  if (leaving) {
+    (game.departures ||= []).push({
+      ...pick(leaving,"id name joinedPhase joinedDay"), leftPhase: at,
+      seats: game.seatHistory.flatMap(h => h.players.filter(p => p.id === leaving.id).map(p => ({ at:h.at, seat:p.seat }))),
+    });
+  }
+}
+export function savePhase(game, summary = null, correct = false) {
+  const end = correct ? phase(game) : actualPhase(game);
+  if (!end) return false;
+  const key = phaseIndex(end);
+  const snapshots = game.phaseSnapshots ||= {};
+  if (Boolean(snapshots[key]) !== correct) return false;
+  const snapshot = snapshots[key] ||= { ...references(game), at:end, summary:copy(summary) };
+  for (const p of snapshot.players) {
+    const current = game.players.find(item => item.id === p.id);
+    if (current) Object.assign(p, copy(pick(current, judgement)));
+  }
+  Object.assign(snapshot, copy(pick(game,"suspectedRoles inference")));
+  return true;
+}
+export function advance(game, target, summary) {
+  const last = actualPhase(game);
+  if (phaseIndex(target) > phaseIndex(last)) {
+    savePhase(game, summary);
+    game.furthestPhase = phase(target);
+  } else game.furthestPhase = last;
+  Object.assign(game, phase(target));
+}
+const structuredTypes = new Set(["seat","player","role","number","boolean","choice","team","character_type","status"]);
+function entries(rows, section) {
+  const fields = new Set(list(section?.fields).filter(f => structuredTypes.has(f.type)).flatMap(f => [f.key,...list(f.aliases)]));
+  return list(rows).map(row => Object.fromEntries(Object.entries(row || {}).filter(([k,v]) =>
+    fields.has(k) && ["string","boolean","number"].includes(typeof v))));
+}
+function evidence(info, end, view, live, deduction, roles) {
+  const schema = roles.find(role => role.id === info?.roleId)?.abilityData?.interactionSchema;
+  if (!info) return undefined;
+  if (!Array.isArray(info.records)) return live && view === "player" ?
+    { version:2, roleId:info.roleId, targetEntries:entries(info.targetEntries,schema?.target), resultEntries:entries(info.resultEntries,schema?.result) } : undefined;
+  const records = info.records.filter(r => visible(r,end,view) && (!deduction || r.includeInDeduction !== false)).map(r => ({
+    ...phase(r), targetEntries:entries(r.targetEntries,schema?.target), resultEntries:entries(r.resultEntries,schema?.result),
+    ...deduction ? {} : view === "public" ? { visibility:"public", publishedPhase:phase(r.publishedPhase), learnedPhase:phase(r.publishedPhase) }
+      : { learnedPhase:phase(r.learnedPhase) || phase(r), estimated:!r.learnedPhase || r.estimated === true },
+  }));
+  return records.length ? { version:3, roleId:info.roleId, records } : undefined;
+}
+function days(source,end,view) {
+  return list(source.dayRecords).filter(d => by({phaseType:"day",phaseNumber:d.dayNumber},end)).map(d => ({
+    ...pick(d,"dayNumber executionOverride executedSurvived aliveCount"),
+    nominations:list(d.nominations).filter(n => (!n.visibility && view !== "public") || visible({...n,occurredPhase:{phaseType:"day",phaseNumber:d.dayNumber}},end,view))
+      .map(n => ({ ...pick(n,"id nominatorSeat nomineeSeat voterSeats"),
+        ...(view === "public" ? { visibility:"public", publishedPhase:phase(n.publishedPhase) } : {}) })),
+  }));
+}
+export function restorePhase(game, { at = phase(game), view = "player", deduction = false, roles = [] } = {}) {
+  const live = phaseIndex(at) === phaseIndex(actualPhase(game)) && (!game.endedAt || !game.phaseSnapshots?.[phaseIndex(at)]);
+  const snapshot = game.phaseSnapshots?.[phaseIndex(at)];
+  const source = live ? game : snapshot;
+  const result = { ...pick(game,"id title scriptMode scriptId scriptName customRoleIds fabledRoleIds playerCount createdAt updatedAt"),
+    ...phase(at), mode:"player", players:[], dayRecords:[] };
+  if (!Array.isArray(source?.players)) return { ...result, unavailable:"该阶段没有快照，无法还原当时的座位和判断" };
+  const sameSeats = source.players.length === game.players.length && source.players.every(p => game.players.some(q => q.id === p.id && q.seat === p.seat));
+  const data = live ? game : source;
+  result.dayRecords = days(data,at,view);
+  if (view === "player" && !deduction) {
+    result.timeline = list(game.timeline).filter(entry => by(entry,at)).map(entry => pick(entry,"id type phaseType phaseNumber phase text createdAt"));
+  }
+  if (view !== "public") Object.assign(result,pick(source,"suspectedRoles inference summary"));
+  result.players = source.players.map(p => {
+    const current = game.players.find(q => q.id === p.id) || p;
+    const player = pick(p,"id seat isTraveller seatType joinedDay status");
+    if (view !== "public") Object.assign(player,pick(p,judgement));
+    if (p.death && by(p.death,at)) player.death = pick(p.death,view === "public" ? "phaseType phaseNumber" : "phaseType phaseNumber cause");
+    const claims = list(current.claimHistory).filter(c => visible(c,at,view) && !by(c.withdrawnPhase,at));
+    player.claim = claims.filter(c => c.primary !== false).at(-1)?.role || (live && view === "player" && !current.claimHistory ? current.claim || "" : "");
+    const info = evidence((sameSeats ? current : p).roleInfo,at,view,live,deduction,roles);
+    if (info) player.roleInfo = info;
+    return player;
+  });
+  return copy(result);
+
+}
+export function buildDeductionInput(game, options = {}) {
+  const source = restorePhase(game,{...options,deduction:true});
+  return { ...pick(source,"scriptMode scriptId customRoleIds playerCount phaseType phaseNumber dayRecords"),
+    players:source.players.map(p => pick(p,"seat isTraveller seatType joinedDay status death alignment tags claim roleInfo")) };
+}
