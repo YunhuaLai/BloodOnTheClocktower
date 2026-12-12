@@ -1,3 +1,5 @@
+import { applyRoster } from "./notes-roster.js";
+import { getNotesSpaceId } from "../notes-state.js";
 import { acknowledgeLegacyNotesChange, clampNumber, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getDefaultTravellerJoinedDay, getNotesSpaceToken, importNotesBackup, markNotesSetupDraftEdited, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getGameScript, getSetupFabledRoleOptions, isFabledRole, isTravellerRole } from "../notes-claims.js";
 import { remapGameSeats } from "./notes-seat-remap.js";
@@ -854,6 +856,31 @@ function applyTravellerRemoval(game, player) {
   game.players = remaining;
   normalizeTravellerSeats(game);
   syncTravellerRoleIds(game);
+  refreshSeatRecords(game);
+  return dropped;
+}
+
+export function swapSeats(game, a, b) {
+  const first = game.players.find(p => p.seat === a);
+  const second = game.players.find(p => p.seat === b);
+  if (!first || !second || first === second) return false;
+  if (isTravellerPlayer(first) !== isTravellerPlayer(second)) {
+    window.alert("旅行者只能与旅行者换座。");
+    return false;
+  }
+  finishPlayerEdit();
+  remapGameSeats(game, new Map([[a, b], [b, a]]), { roles: state.roles, resolveRole: findAcquiredRole });
+  first.seat = b;
+  second.seat = a;
+  game.players.sort((x, y) => x.seat - y.seat);
+  state.notes.ui.deletedNomination = null;
+  state.notes.ui.playerDrafts = {};
+  refreshSeatRecords(game);
+  saveNotesState();
+  return true;
+}
+
+function refreshSeatRecords(game) {
   // The day's ability items carry text written from the old seats ("目标 10"): write them again.
   const sources = new Map();
   (game.dayRecords || []).forEach((record) =>
@@ -868,7 +895,6 @@ function applyTravellerRemoval(game, player) {
     (sources.get(item.id) || []).forEach((source) => syncAbilityRecordsForPlayer(game, item, source));
   });
   syncAutoExecutionStatuses(game);
-  return dropped;
 }
 
 // Status changes the removal would cause (a past day's threshold depends on how many were alive):
@@ -1216,6 +1242,12 @@ export function handleCreateGame() {
   };
   const game = createGameFromSetup(setup, state.notes.games.length + 1);
 
+  try {
+    applyRoster(game, draft, getNotesSpaceId());
+  } catch {
+    window.alert("无法保存常用玩家，请检查本机存储，或取消勾选保存档案后重试。");
+    return false;
+  }
   state.notes.games.unshift(game);
   state.notes.activeGameId = game.id;
   state.notes.ui.activeTab = game.mode === "storyteller" ? "storyteller" : "players";

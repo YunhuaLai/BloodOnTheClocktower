@@ -1,6 +1,9 @@
+import { arrangeSeats, editRoster } from "./notes/notes-roster.js";
+import { getNotesSpaceId } from "./notes-state.js";
 import { history } from "./notes/notes-history.js";
 import { saveNotesState, ensureNotesState, getActiveGame, getNotesSpaceToken, markNotesSetupDraftEdited } from "./notes-state.js";
 import {
+  swapSeats,
   updateDayAliveCount,
   updateDayExecutedSurvived,
   updateDayExecutionOverride,
@@ -64,6 +67,11 @@ export async function handleSetupScriptImportFile(target) {
 }
 
 export function handleNotesFieldChange(target, refreshInterface = false) {
+  if (target.dataset?.rosterField) {
+    editRoster(ensureNotesState().ui.setupDraft, target, getNotesSpaceId());
+    markNotesSetupDraftEdited();
+    return;
+  }
   if (handleCloudFieldChange(target)) return;
   if (handleAcquiredFieldChange(target, refreshInterface)) return;
   const setupField = target.closest("[data-setup-field]");
@@ -348,6 +356,17 @@ export function handleNotesAction(button) {
   const notes = ensureNotesState();
   const game = getActiveGame();
 
+  if (action?.startsWith("roster-")) {
+    arrangeSeats(notes.ui.setupDraft, action, Number(button.dataset.index), notes.games[0], getNotesSpaceId());
+    markNotesSetupDraftEdited();
+    renderNotesPage();
+    return;
+  }
+  if (game && action === "swap-seats") {
+    const [a, b] = button.closest(".notes-swap").querySelectorAll("select");
+    if (swapSeats(game, Number(a.value), Number(b.value))) renderNotesPage();
+    return;
+  }
   if (game && (action === "undo" || action === "redo")) {
     if (!history.move(game, action)) {
       window.alert(action === "undo" ? "没有可撤销的操作" : "没有可重做的操作");

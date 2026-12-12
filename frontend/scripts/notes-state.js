@@ -1,3 +1,4 @@
+import { profiles, saveProfiles } from "./notes/notes-roster.js";
 import { history } from "./notes/notes-history.js";
 import { getGameScript, isBaseRole, isFabledRole, isTravellerRole, normalizeMatchText } from "./notes-claims.js";
 import { normalizeAutoExecutionApplied, normalizeAutoExileApplied, normalizeDayRecords, syncAutoExecutionStatuses } from "./notes/notes-day-records.js";
@@ -1266,7 +1267,14 @@ export function createActiveGameBackup() {
 
 export function createAllGamesBackup() {
   const notes = ensureNotesState();
-  return createNotesBackupEnvelope(notes.games, notes.activeGameId);
+  const backup = createNotesBackupEnvelope(notes.games, notes.activeGameId);
+  try {
+    const roster = profiles(getNotesSpaceId());
+    if (roster.length) backup.profiles = roster;
+  } catch {
+    window.alert("档案无法读取，本次只备份对局。");
+  }
+  return backup;
 }
 
 function getSpaceImportGames(record) {
@@ -1358,6 +1366,7 @@ export function importNotesBackup(payload) {
     return normalized;
   });
 
+  if (Array.isArray(payload.profiles)) saveProfiles(getNotesSpaceId(), payload.profiles, true);
   notes.games = [...importedGames, ...notes.games];
   notes.activeGameId = importedGames[0].id;
   notes.ui.selectedPlayerId = "";

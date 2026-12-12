@@ -484,7 +484,9 @@ test("a later day being edited stays open when its last nomination is deleted", 
   assert.ok(modules.app.innerHTML.includes("第 3 天公开行动（补记）"));
   // Once closed, an empty later day leaves the picker.
   modules.actions.handleNotesAction(button("close-day-record-editor"));
-  assert.ok(!/<option value="3">/.test(modules.app.innerHTML));
+  const picker = modules.app.innerHTML.match(/<select data-timeline-edit-day>([\s\S]*?)<\/select>/);
+  assert.ok(picker);
+  assert.doesNotMatch(picker[1], /<option value="3"/);
 });
 
 test("entries with a hand-typed phase show in an open 其他 group; 夜晚 0 counts as night 1", async (t) => {
