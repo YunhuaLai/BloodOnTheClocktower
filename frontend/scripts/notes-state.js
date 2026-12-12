@@ -113,12 +113,16 @@ export function getLegacyNotesBackup() {
       return null;
     }
     const migratedAt = Date.parse(storage.getItem(migrationTimeKey) || "");
+    const changedAt = (game) => Date.parse(game?.updatedAt || game?.createdAt || "");
+    const here = new Map(state.notes.games.map((game) => [game.id, game]));
     const games = parsed.games.filter((game) => {
-      if (!Number.isFinite(migratedAt)) {
-        return true;
+      const time = changedAt(game);
+      // An old page that syncs also pulls in what this page changed: those are already here.
+      const mine = here.get(game?.id);
+      if (mine && Number.isFinite(time) && changedAt(mine) >= time) {
+        return false;
       }
-      const changedAt = Date.parse(game?.updatedAt || game?.createdAt || "");
-      return !Number.isFinite(changedAt) || changedAt > migratedAt;
+      return !Number.isFinite(migratedAt) || !Number.isFinite(time) || time > migratedAt;
     });
     return games.length ? createNotesBackupEnvelope(games, "") : null;
   } catch (error) {

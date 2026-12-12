@@ -21,7 +21,8 @@ const REQUEST_TIMEOUT_MS = 20000;
 // Coming back to the page (visibilitychange / online) syncs at most this often.
 const RESUME_SYNC_INTERVAL_MS = 30000;
 const PULL_CHUNK_SIZE = 20;
-// The list is read in pages (PostgREST caps a response at its max-rows, 1000 on Supabase by default).
+// The list is read in pages (PostgREST caps a response at its max-rows, 1000 on Supabase by default). A short
+// page ends the list, so this must not be larger than the project's max-rows.
 const LIST_PAGE_SIZE = 500;
 // Every row this client writes to needs its server revision; one without (or with a format this client does
 // not know) is left alone.
@@ -94,9 +95,23 @@ function readStored() {
   const own = readJson(cloudBaseStorageKey);
   let base;
   if (!own) {
-    // First run of this version: start from the base the older page kept, which describes the same games
-    // (they were copied to the new key as they were).
-    base = readBase(shared);
+    // First run of this version: start from the base the older page kept, but only for games this page has.
+    // That base keeps changing while an older page is open; a game it created after the copy is not here,
+    // and keeping its entry would make it look deleted here. Dropping an entry only means pulling the game.
+    // Written straight away, so this happens once even if the first sync fails.
+    const inherited = readBase(shared);
+    const localIds = new Set(ensureNotesState().games.map((game) => game.id));
+    base = {
+      syncedVersions: Object.fromEntries(
+        Object.entries(inherited.syncedVersions).filter(([id]) => localIds.has(id)),
+      ),
+      lastSyncedAt: inherited.lastSyncedAt,
+    };
+    try {
+      window.localStorage.setItem(cloudBaseStorageKey, JSON.stringify({ userId, ...base }));
+    } catch (error) {
+      console.warn("Could not save the cloud sync settings", error);
+    }
   } else if ((own.userId || "") === userId) {
     base = readBase(own);
   } else {

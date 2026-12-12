@@ -694,3 +694,61 @@ test("the cloud list is read in pages", async (t) => {
   assert.equal(m.cloud.getCloudState().status, "idle");
   assert.equal(m.supabase.rows.get(local.id).revision, 5, "updated against the revision it read, not created anew");
 });
+
+test("the base inherited from an older page is taken once, and only for games this page has", async (t) => {
+  const legacy = "botc-game-notes-v1";
+  const A = "2026-12-01T00:00:00.000Z";
+  const session = {
+    access_token: "access-90", refresh_token: "refresh-90",
+    expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: USER_ID, email: "player@example.com" },
+  };
+  const row = (id, at) => ({
+    game_id: id, schema_version: 3, revision: 1, deleted: false, client_updated_at: at,
+    data: { id, title: id, players: [] },
+  });
+  const storage = new Map([
+    [legacy, JSON.stringify({ schemaVersion: 3, games: [{ id: "a", title: "a", players: [], updatedAt: A }] })],
+    [CLOUD_KEY, JSON.stringify({ session, syncedVersions: { a: A, "deleted-before": A }, lastSyncedAt: A })],
+  ]);
+  const m = await loadFrontend(t, { storage });
+  m.supabase.rows.set("a", row("a", A));
+
+  // The first sync fails: the inherited base is stored anyway.
+  m.supabase.control.failRest = true;
+  await m.cloud.syncNow();
+  assert.deepEqual(JSON.parse(storage.get(BASE_KEY)).syncedVersions, { a: A });
+
+  // The older page, still open, creates x and syncs it (its base, in the shared key, now has x).
+  const X = new Date().toISOString();
+  m.supabase.rows.set("x", row("x", X));
+  const shared = JSON.parse(storage.get(CLOUD_KEY));
+  shared.syncedVersions = { a: A, x: X };
+  storage.set(CLOUD_KEY, JSON.stringify(shared));
+
+  // This page reloads and syncs: x is new to it, so it is pulled, never taken as deleted here.
+  m.supabase.control.failRest = false;
+  m.cloud.resetCloudSyncForTests();
+  m.state.notes.loaded = false;
+  m.notes.ensureNotesState();
+  await m.cloud.syncNow();
+  assert.equal(m.supabase.rows.get("x").deleted, false);
+  assert.equal(m.state.notes.games.some((game) => game.id === "x"), true);
+});
+
+test("「导出旧版数据」 leaves out what the old page only pulled from this one", async (t) => {
+  const legacy = "botc-game-notes-v1";
+  const storage = new Map([[legacy, JSON.stringify({ schemaVersion: 3, games: [{ id: "a", title: "a", players: [], updatedAt: "2026-12-01T00:00:00.000Z" }] })]]);
+  const m = await loadFrontend(t, { storage });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const game = m.state.notes.games[0];
+  game.title = "edited here";
+  game.updatedAt = new Date().toISOString();
+  m.notes.saveNotesState({ immediate: true, touch: false });
+  // The old page syncs and pulls that same version into the old key, and also creates a game of its own.
+  const own = { id: "old-only", title: "old page", players: [], updatedAt: new Date(Date.now() + 1000).toISOString() };
+  storage.set(legacy, JSON.stringify({ schemaVersion: 3, games: [{ ...game }, own] }));
+  m.state.notes.loaded = false;
+  m.notes.ensureNotesState();
+  assert.equal(m.notes.getNotesSaveProblem(), "legacy-changed");
+  assert.deepEqual(m.notes.getLegacyNotesBackup().games.map((item) => item.id), ["old-only"]);
+});
