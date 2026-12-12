@@ -7,6 +7,8 @@ export function phase(value) {
     ? { phaseType, phaseNumber } : null;
 }
 export function parsePhase(text) {
+  const legacy = /^第\s*(\d+)\s*(天|夜)$/.exec(String(text).trim());
+  if (legacy) return phase({ phaseType:legacy[2] === "夜" ? "night" : "day", phaseNumber:Number(legacy[1]) });
   const match = /^(夜晚?|白天|日|天)\s*(\d+)$/.exec(String(text).trim());
   return match && phase({ phaseType: match[1].startsWith("夜") ? "night" : "day", phaseNumber: Number(match[2]) });
 }
@@ -95,6 +97,7 @@ export function restorePhase(game, { at = phase(game), view = "player", deductio
   const data = live ? game : source;
   result.dayRecords = days(data,at,view);
   if (view === "player" && !deduction) {
+    result.conversations = list(game.conversations).filter(c => visible(c,at,view));
     result.timeline = list(game.timeline).filter(entry => by(entry,at)).map(entry => pick(entry,"id type phaseType phaseNumber phase text createdAt"));
   }
   if (view !== "public") Object.assign(result,pick(source,"suspectedRoles inference summary"));
@@ -105,7 +108,7 @@ export function restorePhase(game, { at = phase(game), view = "player", deductio
     if (p.death && by(p.death,at)) player.death = pick(p.death,view === "public" ? "phaseType phaseNumber" : "phaseType phaseNumber cause");
     const claims = list(current.claimHistory).filter(c => (visible(c,at,view) ||
       (live && view === "player" && !c.occurredPhase && c.visibility !== "storyteller")) && !by(c.withdrawnPhase,at));
-    const primary = claims.filter(c => c.primary !== false).sort((a,b) => {
+    const primary = claims.filter(c => c.primary !== false && (!deduction || c.includeInDeduction !== false)).sort((a,b) => {
       const rank = c => phaseIndex(by(c.primaryPhase,at) && view !== "public" ? c.primaryPhase :
         view === "public" ? c.publishedPhase : c.learnedPhase || c.occurredPhase);
       return rank(a) - rank(b);

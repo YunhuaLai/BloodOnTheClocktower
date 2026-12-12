@@ -37,6 +37,7 @@ async function loadFrontend(t, storage = new Map()) {
     stateModule,
     state: stateModule.state,
     notes: await load("notes-state.js"),
+    chats: await load("notes/notes-conversations.js"),
     replay: await load("notes/notes-replay.js"),
     shell: await load("notes/notes-shell.js"),
     actions: await load("notes-actions.js"),
@@ -491,4 +492,32 @@ test("a private change of claim keeps the public one, corrections do not add cla
   const legacy = modules.notes.normalizeGame({playerCount:5,players:[{claim:"厨师"}]},0);
   assert.equal(legacy.players[0].claimHistory[0].occurredPhase,null);
   assert.equal(modules.replay.restorePhase(legacy,{view:"public"}).players[0].claim,"");
+});
+
+test("two relays of one source retain separate accounts without duplicate solver evidence",async t => {
+  const m = await loadFrontend(t);
+  const game = openGame(m);
+  const [source,a,b] = game.players;
+  const at = {phaseType:"day",phaseNumber:1};
+  Object.assign(game,at);
+  source.claim = "厨师";
+  const row = {phaseType:"night",phaseNumber:1,targetEntries:[],resultEntries:[{count:"1"}]};
+  source.roleInfo = {version:3,roleId:"chef",records:[row]};
+  assert.equal(m.chats.recordConversation(game,source.id,{at,fact:0,note:"私人原文"}),"");
+  assert.deepEqual(row.learnedPhase,at);
+  assert.equal(m.replay.buildDeductionInput(game).players[0].roleInfo.records.length,1);
+  for (const [p,variant] of [[a,"据说是二"],[b,"据说是三"]]) {
+    assert.equal(m.chats.recordConversation(game,p.id,{sourceId:source.id,at,fact:0,variant}),"");
+  }
+  const restored = m.notes.normalizeGame(game,0);
+  assert.equal(new Set(restored.conversations.map(c => c.factId)).size,1);
+  assert.equal(restored.conversations[0].includeInDeduction,false);
+  assert.equal(m.chats.conversationEntries(restored).length,3);
+  assert.match(m.chats.conversationEntries(restored)[1].text,/据说是二/);
+  const input = m.replay.buildDeductionInput(restored);
+  assert.equal(input.players[0].roleInfo.records.length,1);
+  assert.doesNotMatch(JSON.stringify(input),/私人原文|据说/);
+  assert.doesNotMatch(JSON.stringify(m.replay.restorePhase(restored,{view:"public"})),/私人原文|据说|conversations|chef/);
+  assert.equal(m.replay.restorePhase(restored).conversations.length,3);
+  assert.equal(m.chats.recordConversation(game,a.id,{at,fact:0,variant:"不对"}),"请选择原始来源本人的技能记录");
 });

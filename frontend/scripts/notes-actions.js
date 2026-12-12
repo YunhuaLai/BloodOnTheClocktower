@@ -1,3 +1,4 @@
+import { saveConversation } from "./notes/notes-conversations.js";
 import { commitClaim, editClaim } from "./notes/notes-claim-history.js";
 import { editFact } from "./notes/notes-fact-controls.js";
 import { savePhase } from "./notes/notes-replay.js";
@@ -398,6 +399,15 @@ export function handleNotesAction(button) {
   if (game && action === "privacy") {
     notes.ui.hiddenGame = notes.ui.hiddenGame === game.id ? "" : game.id;
     renderNotesPage();
+    return;
+  }
+  if (game && action === "save-conversation") {
+    const error = saveConversation(game,button);
+    if (error) window.alert(error);
+    else {
+      saveNotesState({ immediate:true });
+      renderNotesPage();
+    }
     return;
   }
   if (game && action === "claim-edit") {

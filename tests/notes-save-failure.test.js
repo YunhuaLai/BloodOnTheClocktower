@@ -348,6 +348,6 @@ test("v4 preserves v3 before writing and blocks migration when the copy cannot f
   m.control.failKeys = null;
   assert.ok(m.notes.saveNotesState({ immediate: true }));
   assert.equal(window.localStorage.getItem(backupKey), stored);
-  assert.equal(storedGames(m)[0].schemaVersion, 6);
+  assert.equal(storedGames(m)[0].schemaVersion, 7);
   assert.ok(!storedGames(m)[0].archived);
 });

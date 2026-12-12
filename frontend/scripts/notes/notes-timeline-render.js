@@ -1,3 +1,4 @@
+import { conversationEntries } from "./notes-conversations.js";
 import { countAliveForDay, countPlayersOnDay, findDeadVoteConflict, getDayAliveCount, getDayRecord, getDeadVoteConflicts, getExileThreshold, getNominationVoteStatuses, hasDayPublicSummary, isExileNomination, isNominationComplete, normalizeAliveCount, normalizeVoteSeats, resolveAutomaticDayExecution, resolveDayExecution, resolveDayExiles } from "./notes-day-records.js";
 import { newTimelineTypeOptions, state, timelineTypeOptions } from "../state.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
@@ -804,7 +805,7 @@ export function buildTimelineGroups(game) {
   });
 
   const other = [];
-  (game.timeline || []).forEach((entry) => {
+  [...conversationEntries(game), ...(game.timeline || [])].forEach((entry) => {
     const phase = parseTimelinePhase(entry.phase);
     if (phase) {
       ensureGroup(phase.phaseType, phase.phaseNumber).entries.push(entry);
@@ -891,12 +892,12 @@ function renderFreeEntry(entry, showPhase) {
         <small>${escapeHtml(formatTimelineTime(entry.createdAt))}</small>
       </div>
       <p>${escapeHtml(entry.text)}</p>
-      <button
+      ${entry.conversation ? '<small>私人记录</small>' : `<button
         type="button"
         class="note-icon-button"
         data-notes-action="delete-timeline"
         data-entry-id="${escapeHtml(entry.id)}"
-      >删除</button>
+      >删除</button>`}
     </article>
   `;
 }
