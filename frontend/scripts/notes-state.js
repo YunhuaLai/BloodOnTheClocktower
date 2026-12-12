@@ -1595,6 +1595,16 @@ export function importSharedGame(payload, { mode = "auto" } = {}) {
   return game;
 }
 
+// Commit only the reviewed settlement. Do not re-normalize private local fields.
+export function importSharedSettlement(local, settlement) {
+  const notes = ensureNotesState();
+  if (!notes.games.includes(local) || !flushNotesState()) throw Error("对局已变化，请重新预览。");
+  const game = { ...local, settlement, updatedAt:new Date().toISOString() };
+  const games = notes.games.map(item => item === local ? game : item);
+  if (!writeNotesState({ ...notes, games })) throw Error("保存结算失败，请检查本机存储。");
+  return game;
+}
+
 export function flushNotesState() {
   if (notesSaveTimer === null) {
     return !notesDirty || writeNotesState();

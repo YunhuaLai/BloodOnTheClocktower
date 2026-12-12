@@ -1,7 +1,8 @@
 // 对局分享的按钮：打开 / 关闭「分享」面板、复制链接、系统分享、发送 / 下载文件，以及收到的分享
 // 「保存到本机」/「取消」。
 
-import { getNotesSpaceToken, importSharedGame } from "../notes-state.js";
+import { mergeTruth } from "./notes-share-truth.js";
+import { importSharedSettlement, ensureNotesState, getNotesSpaceToken, importSharedGame } from "../notes-state.js";
 import { downloadJson, getGameBackupFilename, openGameById } from "./notes-game-actions.js";
 import { finishPlayerEdit } from "./notes-player-actions.js";
 import { noteSheetTrigger } from "./notes-sheet.js";
@@ -106,7 +107,15 @@ function importIncoming(mode) {
   finishPlayerEdit();
   let game;
   try {
-    game = importSharedGame(share.payload, { mode });
+    if (share.payload.type === "botc-truth") {
+      const local = ensureNotesState().games.find(g => g.id === share.game.id);
+      const merged = mergeTruth(local, share.payload);
+      if (!window.confirm("仅更新结算胜方、原因、伪装及玩家身份、阵营、变化和醉毒。保留私人笔记、原始判断和个人总结。确定导入？")) return;
+      game = importSharedSettlement(local, merged.settlement);
+    } else {
+      if (mode === "replace" && !window.confirm("整局替换会覆盖本机私人笔记、手动判断、阶段快照、结算和私聊。要保留这些内容，请取消并另存为副本。仍要替换？")) return;
+      game = importSharedGame(share.payload, { mode });
+    }
   } catch (error) {
     console.warn("Could not import the shared game", error);
     window.alert(error instanceof Error ? `保存失败：${error.message}` : "保存失败。");
@@ -144,8 +153,18 @@ export function handleShareAction(action, button, notes) {
     return true;
   }
 
-  if (action === "share-retry") {
-    void createShareLink();
+  if (action === "share-manage") {
+    const space = getNotesSpaceToken();
+    import("./notes-share-manage.js").then(m => {
+      if (space === getNotesSpaceToken()) return m.manageShares();
+    }).catch(() => window.alert("无法加载链接管理，请刷新重试。"));
+    return true;
+  }
+  if (action === "share-retry" || action === "share-scope") {
+    const scope = action === "share-retry" ? getSharePanelState().scope : button.dataset.scope;
+    if (scope === "full" && !window.confirm("完整备份会公开所有身份、私人笔记、私聊、判断和历史。持有链接者都能保存，撤销无法收回副本。确认已获得所有相关笔记作者授权并生成链接？")) return true;
+    if (scope === "truth" && !window.confirm("将发布结算身份、阵营、变化、醉毒、胜方、原因及伪装。请确认文字中没有未经授权的私人内容。已保存副本无法撤回。")) return true;
+    void createShareLink(undefined, scope);
     return true;
   }
 

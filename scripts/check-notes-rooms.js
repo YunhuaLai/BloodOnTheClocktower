@@ -51,7 +51,22 @@ async function run() {
     assert.equal((await room("mine")).memo,null);
     await room("close");
     await assert.rejects(room("read"),/unavailable/);
-    console.log("Room isolation OK");
+    const token = await query("(select token from create_notes_share($1))",{scope:"public",game:{id:"shared"}});
+    assert.equal(await query("(select scope from list_notes_shares())"),"public");
+    await login(2);
+    assert.equal(await query("(select count(*) from list_notes_shares())"),0);
+    assert.equal(await query("revoke_notes_share($1)",token),false);
+    await login(3,true);
+    await assert.rejects(query("(select token from create_notes_share($1))",{id:"other"}),/account/);
+    await login(0);
+    await assert.rejects(db.query("select * from list_notes_shares()"),/permission/);
+    const read = () => query("(select count(*) from get_notes_share($1))",token);
+    assert.equal(await read(),1);
+    await login(1);
+    assert.equal(await query("revoke_notes_share($1)",token),true);
+    await login(0);
+    assert.equal(await read(),0);
+    console.log("Room isolation and share revocation OK");
   } finally { await db.close(); }
 }
 run().catch(error => { console.error(error.message, error.detail, error.where, error.query?.slice(0,150)); process.exitCode=1; });

@@ -1,3 +1,4 @@
+import { publishTruth, readTruth } from "./notes-share-truth.js";
 import { state } from "../state.js";
 import { publicPhase } from "./notes-replay.js";
 // 对局分享：登录云同步的人把一局对局存成云端快照（Supabase 表 public.notes_shares，只能经
@@ -33,7 +34,7 @@ let incoming = createIdleIncoming();
 const listeners = new Set();
 
 function createClosedOutgoing() {
-  return { status: "closed", gameId: "", url: "", expiresAt: "", error: "", notice: "" };
+  return { scope: "public", status: "closed", gameId: "", url: "", expiresAt: "", error: "", notice: "" };
 }
 
 function createIdleIncoming() {
@@ -65,8 +66,30 @@ export function getShareUrl(token) {
 }
 
 /** Link and file sharing use the same public projection. Backup export is separate. */
-export function createSharePayload(game) {
-  return createGameBackupEnvelope(publicPhase(game, state.roles));
+export function createSharePayload(game, scope = "public") {
+  if (scope === "truth") return publishTruth(game);
+  if (scope === "full") {
+    const { favorite, ...backup } = game;
+    return { ...createGameBackupEnvelope(structuredClone(backup)), scope };
+  }
+  return { ...createGameBackupEnvelope(publicPhase(game, state.roles)), scope:"public" };
+}
+
+export async function listShares() {
+  const rows = await authedCloudRequest("/rest/v1/rpc/list_notes_shares", { method:"POST", body:{} });
+  return rows.filter(row => isShareToken(row.token));
+}
+
+export async function revokeShare(token) {
+  const space = getNotesSpaceToken();
+  await authedCloudRequest("/rest/v1/rpc/revoke_notes_share", { method:"POST", body:{ share_token:token } });
+  if (space !== getNotesSpaceToken()) return;
+  const url = getShareUrl(token);
+  for (const [id,entry] of linkCache) if (entry.url === url) linkCache.delete(id);
+  if (outgoing.url === url) {
+    outgoing = { ...outgoing, status:"revoked", url:"", expiresAt:"", notice:"" };
+    notify("outgoing");
+  }
 }
 
 function findGame(gameId) {
@@ -151,10 +174,12 @@ function describeCreateError(error) {
  * Makes a share link for a saved game. Needs 云同步 login: signed out, nothing is sent and the result says
  * so. Resolves to { ok: true, url, token, expiresAt } or { ok: false, code, error }.
  */
-export async function createShareLink(gameId = outgoing.gameId) {
+export async function createShareLink(gameId = outgoing.gameId, scope = "public") {
+  const request = Symbol();
+  if (outgoing.gameId === gameId) outgoing = { ...outgoing, request, scope };
   const game = findGame(gameId);
   const space = getNotesSpaceToken();
-  const forPanel = () => space === getNotesSpaceToken() && outgoing.gameId === gameId && outgoing.status !== "closed";
+  const forPanel = () => space === getNotesSpaceToken() && outgoing.gameId === gameId && outgoing.request === request && outgoing.status !== "closed";
   const stale = { ok: false, code: "space-changed", error: "已切换空间，请重新打开分享面板。" };
   const fail = (code, error) => {
     if (forPanel()) {
@@ -174,7 +199,9 @@ export async function createShareLink(gameId = outgoing.gameId) {
   }
 
   const version = getGameVersion(game);
-  const payload = createSharePayload(game);
+  let payload;
+  try { payload = createSharePayload(game, scope); }
+  catch (error) { return fail("invalid", error.message); }
   if (JSON.stringify(payload).length > SHARE_MAX_CHARS) {
     return fail("too-large", "这局对局太大，无法生成链接。可以改用发送文件或下载文件。");
   }
@@ -200,7 +227,7 @@ export async function createShareLink(gameId = outgoing.gameId) {
 
   const url = getShareUrl(row.token);
   const expiresAt = String(row.expires_at || new Date(Date.now() + SHARE_TTL_DAYS * 86400000).toISOString());
-  linkCache.set(gameId, { version, url, expiresAt });
+  if (scope === "public") linkCache.set(gameId, { version, url, expiresAt });
   if (forPanel()) {
     outgoing = { ...outgoing, status: "ready", url, expiresAt, error: "", notice: "" };
     notify("outgoing");
@@ -302,7 +329,7 @@ export async function loadIncomingShare(token, { force = false } = {}) {
 
   let game;
   try {
-    game = readSharedGame(row.data);
+    game = row.data.type === "botc-truth" ? readTruth(row.data) : readSharedGame(row.data);
   } catch (error) {
     console.warn("The shared game could not be read", error);
     // 分享快照也带格式版本。更高的版本不是坏数据：原样留在云端，这台设备更新后就能打开，
