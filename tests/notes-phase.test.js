@@ -72,3 +72,31 @@ test("结算和说书人真相不会进入推理或公开快照", async () => {
   assert.deepEqual(buildDeductionInput(game,{roles}),base);
   assert.doesNotMatch(JSON.stringify(restorePhase(game,{view:"public",roles})),/SECRET|settlement|trueRole/);
 });
+
+const report = import("data:text/javascript;base64," + fs.readFileSync("frontend/scripts/replay/report-data.js").toString("base64"));
+test("公开报告从分享过滤器取值，不含姓名、私聊、判断、真相、内部标识或私人摘要", async () => {
+  const {publicPhase,savePhase} = await replay;
+  const {publicRow} = await report;
+  const game = fixture();
+  game.title = "SECRET";
+  game.settlement = {players:[{id:"a",finalRole:"SECRET"}]};
+  game.conversations = [{...day(1),text:"SECRET"}];
+  savePhase(game,{player:{view:"player",engine:"SECRET"}});
+  game.endedAt = "2026-12-13";
+  const row = publicRow(publicPhase(game,roles),{feasibleCount:2,seatSummary:{1:{evilShare:.5,demonShare:.5}},audit:["SECRET"]});
+  assert.equal(row.seats[0].evil,.5);
+  assert.doesNotMatch(JSON.stringify(row),/SECRET|summary|audit|settlement|notes|playerId/);
+});
+
+test("真相按玩家 ID 比对，缺失时不下结论，局势冲突保留原因", async () => {
+  const {matchTruth,turningPoints} = await report;
+  const game = {players:[{id:"d",seat:3,status:"alive"},{id:"a",seat:2,status:"alive"}]};
+  const roles = [{name:"魔",type:"demon"},{name:"民",type:"townsfolk"}];
+  const actual = {players:[{id:"a",initialRole:"民",finalRole:"民",initialAlignment:"good",finalAlignment:"good"},
+    {id:"d",seat:1,initialRole:"魔",finalRole:"魔",initialAlignment:"evil",finalAlignment:"evil"}]};
+  const audit = [{initial:3,demon:3,evil:[3],feasible:false,reasons:["座位冲突"]}];
+  assert.equal(matchTruth(game,actual,roles,audit).reasons[0],"座位冲突");
+  actual.players.pop();
+  assert.equal(matchTruth(game,actual,roles,audit),null);
+  assert.equal(turningPoints([{count:3},{count:0}])[0].conflict,"出现冲突");
+});
