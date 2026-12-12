@@ -111,8 +111,8 @@ export function renderRoster(draft, last, space) {
 export function renderSwap(game) {
   const options = game.players.map(p => `<option value="${Number(p.seat)}">${Number(p.seat)}号 ${escapeHtml(p.name)}</option>`).join("");
   return `<div class="notes-swap">
-    <select aria-label="原座位">${options}</select>
-    <select aria-label="目标座位">${options}</select>
+    <label class="notes-swap-field"><span>原座位</span><select>${options}</select></label>
+    <label class="notes-swap-field"><span>目标座位</span><select>${options}</select></label>
     <button type="button" class="secondary-link" data-notes-action="swap-seats">交换座位</button>
   </div>`;
 }

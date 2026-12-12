@@ -863,7 +863,11 @@ function applyTravellerRemoval(game, player) {
 export function swapSeats(game, a, b) {
   const first = game.players.find(p => p.seat === a);
   const second = game.players.find(p => p.seat === b);
-  if (!first || !second || first === second) return false;
+  if (!first || !second) return false;
+  if (first === second) {
+    window.alert("请选择两个不同的座位。");
+    return false;
+  }
   if (isTravellerPlayer(first) !== isTravellerPlayer(second)) {
     window.alert("旅行者只能与旅行者换座。");
     return false;
