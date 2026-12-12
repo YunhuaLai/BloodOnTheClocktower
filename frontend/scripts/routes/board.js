@@ -34,6 +34,26 @@ export function mountBoard(app) {
   const waiting = () => { app.textContent = "等待连接，请保持同设备的说书人页面开启。"; };
   waiting();
   const key = location.hash.slice(1);
+  if (!key) {
+    app.innerHTML = '<form class="notes-room"><label>邀请码或链接<input required></label><button>加入房间</button></form>';
+    app.querySelector("form").onsubmit = e => {
+      e.preventDefault();
+      const code = app.querySelector("input").value.trim().split("#room-").pop();
+      if (/^[a-f0-9-]{36}$/.test(code)) {
+        location.replace("/board#room-" + code);
+        location.reload();
+      }
+      else alert("邀请码格式错误");
+    };
+    return;
+  }
+  if (/^room-[a-f0-9-]{36}$/.test(key)) {
+    let closed = false, cleanup;
+    import("../rooms/guest.js").then(({ join }) => {
+      if (!closed) cleanup = join(app, key.slice(5));
+    }).catch(() => { if (!closed) app.textContent = "无法加载房间，请刷新重试。"; });
+    return () => { closed = true; cleanup?.(); };
+  }
   if (!/^\d+(-\d+){3}$/.test(key) || !window.BroadcastChannel) return;
   const channel = new BroadcastChannel("board-" + key);
   let last = 0;

@@ -13,6 +13,10 @@ import { createDefaultStorytellerState, getActiveGame, saveNotesState } from "..
 import { openBoard } from "./notes-board.js";
 import { runNightGuide } from "./notes-storyteller-render.js";
 export function handleStorytellerAction(action, button, notes) {
+  if (action === "host-room") {
+    import("../rooms/host.js").then(m => m.hostRoom()).catch(() => alert("加载失败，请刷新重试。"));
+    return true;
+  }
   if (action === "open-board") {
     openBoard();
     return true;

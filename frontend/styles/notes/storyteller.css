@@ -811,3 +811,12 @@
 .public-board svg { width: min(100vw, 100dvh); text-anchor: middle; fill: currentColor; }
 .public-board circle.alive { fill: var(--surface-2); stroke: var(--teal); stroke-width: 4; }
 .public-board circle.dead { fill: var(--surface-3); stroke: var(--red); stroke-dasharray: 8 5; }
+
+.notes-room { width: min(92vw, 28rem); margin: auto; padding: 1rem; color: inherit; overflow-wrap: anywhere; }
+dialog.notes-room { background: var(--surface); color: var(--ink); border-radius: 1rem; }
+.notes-room img { max-width: 100%; }
+.notes-room :is(input, textarea) { width: 100%; display: block; }
+.notes-room button { min-height: 44px; }
+.notes-room textarea { min-height: 6rem; }
+.notes-room + div .public-board { position: static; }
+.notes-room + div .public-board svg { max-width: 100%; min-width: 0; }
