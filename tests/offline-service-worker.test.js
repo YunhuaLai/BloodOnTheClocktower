@@ -44,6 +44,7 @@ function makeTempFrontend(t) {
   write("scripts/a.js", "export const a = 1;");
   write("scripts/deduction/package.json", '{"type":"module"}');
   write("assets/picture.png", "png");
+  write("assets/bell.wav", "RIFF bell v1");
   write("sw.js", "// worker");
   return { directory, write };
 }
@@ -70,7 +71,10 @@ test("the manifest lists every page file under frontend/, and nothing that must 
   }
   for (const file of manifest.files) {
     assert.ok(!file.includes("\\"), `${file} uses URL separators`);
-    assert.ok(!/package\.json$|^sw\.js$|\.(?:png|jpe?g|gif|webp|svg)$/.test(file), `${file} is not precached`);
+    assert.ok(
+      !/package\.json$|^sw\.js$|\.(?:png|jpe?g|gif|webp|svg|wav|mp3|ogg|m4a)$/.test(file),
+      `${file} is not precached`,
+    );
   }
 });
 
@@ -105,20 +109,52 @@ test("the version follows file contents: same files, same version; any edit, a n
   assert.equal(source.getManifest().version, fourth.version, "images are not part of the version");
 });
 
-test("an icon-only change keeps the version but changes /sw.js, so browsers re-install the worker", (t) => {
+test("the install assets are the app icons and the sounds, never a picture or a page file", (t) => {
+  const { directory, write } = makeTempFrontend(t);
+  write("assets/icons/icon-192.png", "icon v1");
+  write("assets/sounds/alarm.mp3", "alarm");
+  const manifest = createOfflineManifestSource(directory).getManifest();
+
+  assert.deepEqual(manifest.assets.map((entry) => entry.path), [
+    "assets/bell.wav",
+    "assets/icons/icon-192.png",
+    "assets/sounds/alarm.mp3",
+  ], "sounds anywhere under assets/, icons from assets/icons");
+  assert.ok(manifest.assets.every((entry) => /^[0-9a-f]{16}$/.test(entry.hash)));
+  // Not under /v/: a sound is served and asked for at its plain /assets/ URL, which is the one the
+  // Service Worker answers from its asset cache.
+  assert.ok(!manifest.files.some((file) => file.startsWith("assets/")));
+  const payload = JSON.parse(
+    renderServiceWorkerScript(manifest).match(/self\.__BOTC_OFFLINE__ = (\{.*\});/)[1],
+  );
+  assert.deepEqual(payload.assets.map((asset) => asset.url), [
+    "/assets/bell.wav",
+    "/assets/icons/icon-192.png",
+    "/assets/sounds/alarm.mp3",
+  ]);
+});
+
+test("an icon- or sound-only change keeps the version but changes /sw.js, so browsers re-install the worker", (t) => {
   const { directory, write } = makeTempFrontend(t);
   const icon = write("assets/icons/icon-192.png", "icon v1");
   const source = createOfflineManifestSource(directory);
   const first = source.getManifest();
   const firstScript = renderServiceWorkerScript(first);
-  assert.deepEqual(first.icons.map((entry) => entry.path), ["assets/icons/icon-192.png"]);
+  assert.deepEqual(first.assets.map((entry) => entry.path), ["assets/bell.wav", "assets/icons/icon-192.png"]);
 
   fs.writeFileSync(icon, "icon v2");
   fs.utimesSync(icon, new Date(), new Date(Date.now() + 5000));
   const second = source.getManifest();
   assert.equal(second.version, first.version, "icons are not under /v/: same version");
-  assert.notEqual(second.icons[0].hash, first.icons[0].hash);
+  assert.notEqual(second.assets[1].hash, first.assets[1].hash);
   assert.notEqual(renderServiceWorkerScript(second), firstScript, "the worker's bytes change");
+
+  const bell = write("assets/bell.wav", "RIFF bell v2");
+  fs.utimesSync(bell, new Date(), new Date(Date.now() + 10000));
+  const third = source.getManifest();
+  assert.equal(third.version, second.version, "sounds are not under /v/ either: same version");
+  assert.notEqual(third.assets[0].hash, second.assets[0].hash);
+  assert.notEqual(renderServiceWorkerScript(third), renderServiceWorkerScript(second));
 });
 
 test("the page shell points precached files at the version prefix and leaves links alone", () => {
@@ -199,13 +235,17 @@ test.describe("server", () => {
     const listed = JSON.stringify(manifest);
     assert.ok(!listed.includes("/api/deduction"), "the analysis API is never cached");
     assert.ok(!listed.includes("sw.js") && !listed.includes("package.json"));
-    // Images are cached as they are used, except the app icons, which install stores up front.
+    // Pictures are cached as they are used; the app icons and the app's sounds install stores up front.
     assert.ok(!JSON.stringify(manifest.files).includes("/assets/"));
     const assetUrls = manifest.assets.map((asset) => asset.url);
-    assert.deepEqual(assetUrls, current.icons.map((icon) => `/${icon.path}`));
+    assert.deepEqual(assetUrls, current.assets.map((asset) => `/${asset.path}`));
     assert.ok(assetUrls.includes("/assets/icons/icon-192.png"));
     assert.ok(assetUrls.includes("/assets/icons/apple-touch-icon.png"));
-    assert.ok(assetUrls.every((url) => url.startsWith("/assets/icons/")), "only the app icons");
+    assert.ok(assetUrls.every((url) => url.startsWith("/assets/")), "only files the worker serves from /assets/");
+    assert.ok(
+      assetUrls.every((url) => /\.(?:png|svg|wav|mp3|ogg|m4a)$/.test(url)),
+      "app icons and sounds, nothing else",
+    );
     assert.ok(manifest.assets.every((asset) => /^[0-9a-f]{16}$/.test(asset.hash)), "each with its content hash");
   });
 
@@ -351,7 +391,7 @@ const SW_MANIFEST = {
 
 function loadServiceWorker({
   network,
-  icons = [],
+  assets = [],
   version = SW_MANIFEST.version,
   storage = new FakeCacheStorage(),
   timers = { setTimeout, clearTimeout },
@@ -388,7 +428,7 @@ function loadServiceWorker({
   const script = renderServiceWorkerScript({
     version,
     files: SW_MANIFEST.files.map((url) => url.replace(`/v/${SW_MANIFEST.version}/`, "")),
-    icons: icons.map((icon) => (typeof icon === "string" ? { path: icon, hash: "0123456789abcdef" } : icon)),
+    assets: assets.map((asset) => (typeof asset === "string" ? { path: asset, hash: "0123456789abcdef" } : asset)),
     swSource: fs.readFileSync(path.join(FRONTEND_DIR, "sw.js"), "utf8"),
   });
   vm.runInNewContext(script, sandbox);
@@ -441,36 +481,41 @@ test("install precaches the version and the catalog data, then takes over", asyn
   assert.equal(sw.calls.skipWaiting, 1);
 });
 
-test("install stores the app icons, which then open offline", async () => {
+test("install stores the app icons and sounds, which then open offline", async () => {
   let online = true;
-  const icons = ["assets/icons/icon-192.png", "assets/icons/apple-touch-icon.png"];
+  const assets = ["assets/icons/icon-192.png", "assets/icons/apple-touch-icon.png", "assets/notes-bell.wav"];
   const sw = loadServiceWorker({
-    icons,
+    assets,
     network: (url) => {
       if (!online) {
         throw new TypeError("offline");
       }
-      return ok(`icon ${url.pathname}`, { headers: { "Content-Type": "image/png" } });
+      return ok(`asset ${url.pathname}`, { headers: { "Content-Type": "image/png" } });
     },
   });
   await sw.lifecycle("install");
 
   const assetCache = sw.storage.caches.get("botc-assets-v1");
-  assert.deepEqual([...assetCache.entries.keys()], icons.map((file) => `${ORIGIN}/${file}`));
-  for (const file of icons) {
-    // A changed icon is why the worker re-installs: the HTTP cache's day-old copy must not be stored.
+  assert.deepEqual([...assetCache.entries.keys()], assets.map((file) => `${ORIGIN}/${file}`));
+  for (const file of assets) {
+    // A changed icon or sound is why the worker re-installs: the HTTP cache's day-old copy must not be
+    // stored.
     assert.equal(sw.calls.cacheModes[`/${file}`], "no-cache", file);
   }
 
   online = false;
-  const event = sw.dispatchFetch("/assets/icons/icon-192.png");
-  assert.equal(await (await event.responded).text(), "icon /assets/icons/icon-192.png");
-  await Promise.all(event.waiting.map((promise) => Promise.resolve(promise).catch(() => null)));
+  // The sound the notes page plays: its first use may well be the first offline one, so the precached
+  // copy, not a runtime one, is what has to answer here.
+  for (const file of ["assets/icons/icon-192.png", "assets/notes-bell.wav"]) {
+    const event = sw.dispatchFetch(`/${file}`);
+    assert.equal(await (await event.responded).text(), `asset /${file}`, file);
+    await Promise.all(event.waiting.map((promise) => Promise.resolve(promise).catch(() => null)));
+  }
 });
 
 test("an icon the server does not answer for fails the install like any other precached file", async () => {
   const sw = loadServiceWorker({
-    icons: ["assets/icons/icon-192.png"],
+    assets: ["assets/icons/icon-192.png"],
     network: (url) => (url.pathname.startsWith("/assets/") ? foreign("<html>waking up</html>") : ok("x")),
   });
   await assert.rejects(sw.lifecycle("install"));

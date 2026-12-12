@@ -10,9 +10,9 @@ import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "../cloud-config.js";
 import { notesAuthStorageKey } from "../state.js";
 import { NOTES_SCHEMA_VERSION, supportsNotesVersion } from "./notes-backup.js";
 import {
-  commitNotesCloudChanges, ensureNotesState, flushNotesState, getNotesDeletedGameIds, getNotesImportOptions,
-  getNotesSpaceId, getNotesSpaceToken, getNotesSyncMetadata, normalizeGame, onNotesSaved, protectedGameIds,
-  resolveNotesImport, switchNotesSpace,
+  commitNotesCloudChanges, ensureNotesState, flushNotesState, getLegacyNotesCleanup, getNotesDeletedGameIds,
+  getNotesImportOptions, getNotesSpaceId, getNotesSpaceToken, getNotesSyncMetadata, normalizeGame, onNotesSaved,
+  protectedGameIds, resolveNotesImport, switchNotesSpace,
 } from "../notes-state.js";
 import { createId } from "../utils.js";
 import { getGameDigest, getGameVersion, isNewerFormatRow, planCloudGame, toTime } from "./notes-cloud-merge.js";
@@ -216,6 +216,7 @@ export function getCloudState() {
     lastSyncedAt: current ? lastSyncTime(userId(current)) : "",
     guestImport: current ? options.guest || 0 : 0,
     unclaimed: options.pending || 0,
+    legacyCleanup: getLegacyNotesCleanup(),
     conflicts: Object.entries(conflicts).map(([id, conflict]) => ({
       id,
       title: conflict.local?.title || conflict.remote?.title || id,

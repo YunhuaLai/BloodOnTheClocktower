@@ -3,12 +3,12 @@ import { history } from "./notes/notes-history.js";
 import { getGameScript, isBaseRole, isFabledRole, isTravellerRole, normalizeMatchText } from "./notes-claims.js";
 import { normalizeAutoExecutionApplied, normalizeAutoExileApplied, normalizeDayRecords, syncAutoExecutionStatuses } from "./notes/notes-day-records.js";
 import { normalizeDeath, normalizeGhostVoteSource } from "./notes/notes-death.js";
-import { createGameBackupEnvelope, createNotesBackupEnvelope, getImportableGames, supportsNotesVersion, NOTES_SCHEMA_VERSION } from "./notes/notes-backup.js";
+import { createGameBackupEnvelope, createNotesBackupEnvelope, getImportableGames, supportsNotesVersion, unsupportedVersionError, NOTES_SCHEMA_VERSION } from "./notes/notes-backup.js";
 import { getGameDigest } from "./notes/notes-cloud-merge.js";
 import { getMaxSeatNumber, isTravellerPlayer } from "./notes/notes-core.js";
 import { remapGameSeats } from "./notes/notes-seat-remap.js";
 import { cloneRoleInfoRecords, createEmptyPhasedRoleInfo, isPhasedRoleInfo } from "./notes/notes-role-info-records.js";
-import { acknowledgeLegacyNotes, changedLegacyGames, changedLegacyNotes, claimPendingNotes, isLegacyNotesKey, notesSpaceKey, pendingNotesBelongHere, readNotesRecord, readPendingNotes, readStoredNotesSession } from "./notes/notes-spaces.js";
+import { acknowledgeLegacyNotes, changedLegacyGames, changedLegacyNotes, claimPendingNotes, clearLegacyNotes, isLegacyNotesKey, legacyNotesCopies, notesSpaceKey, pendingNotesBelongHere, readNotesRecord, readPendingNotes, readStoredNotesSession } from "./notes/notes-spaces.js";
 import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, LEGACY_CUSTOM_ROLE_SOURCE_NAME, noteAlignmentOptions, noteConditionOptions, noteModeOptions, notePlayerViewOptions, noteStatusOptions, noteTagOptions, notesAuthStorageKey, notesStorageKey, notesUiPrefsStorageKey, phaseTypeOptions, scriptModeOptions, state, timelineTypeOptions } from "./state.js";
 import { createId, getOptionLabel } from "./utils.js";
 
@@ -160,6 +160,101 @@ export function acknowledgeLegacyNotesChange() {
     setNotesSaveProblem(storageWarning);
   }
   return true;
+}
+
+// The games an old copy holds that this space has no record of at all: not among its games, not among
+// the ids it knows were deleted, not among the games it set aside unread. Deleting the copy would be
+// the end of them, so it is kept. A copy that cannot be read at all counts here too: there is no
+// telling what is in it.
+function legacyGamesNotHere(copies) {
+  const notes = ensureNotesState();
+  const here = new Set([
+    ...notes.games.map((game) => game.id),
+    ...getNotesDeletedGameIds(),
+    ...unreadableStoredGames.map((game) => game?.id),
+  ]);
+  const games = new Map();
+  let unreadable = 0;
+  for (const { key, raw } of copies) {
+    const record = readNotesRecord(raw);
+    if (!record) {
+      unreadable += 1;
+      continue;
+    }
+    (record.games || []).forEach((game, index) => {
+      const id = game?.id;
+      if (isUsableGameId(id) && here.has(id)) return;
+      games.set(isUsableGameId(id) ? id : `${key}:${index}`, game);
+    });
+  }
+  return { games: [...games.values()], unreadable };
+}
+
+/**
+ * The copies of the notes left over from before the account spaces (the snapshot of the old key, and the
+ * old keys themselves), as something the user can delete — or null when there is nothing to offer them:
+ * no copies left, the copies belong to another account space, or they have not been claimed into a space
+ * yet. `ready` is false while any game in those copies is not in this space; nothing is deleted then.
+ */
+export function getLegacyNotesCleanup() {
+  try {
+    const storage = window.localStorage;
+    const pending = readPendingNotes(storage);
+    // An unclaimed snapshot is still the only record of its games: 认领 comes first.
+    if (!pending || pending.owner == null || !pendingNotesBelongHere(pending, getNotesSpaceId())) return null;
+    const copies = legacyNotesCopies(storage, pending);
+    if (!copies.length) return null;
+    const { games: absent, unreadable } = legacyGamesNotHere(copies);
+    const ids = new Set();
+    for (const { raw } of copies) {
+      for (const game of readNotesRecord(raw)?.games || []) if (isUsableGameId(game?.id)) ids.add(game.id);
+    }
+    return {
+      keys: copies.map((copy) => copy.key),
+      games: ids.size,
+      missing: absent.length + unreadable,
+      exportable: absent.length,
+      ready: !absent.length && !unreadable && !notesWritesBlocked &&
+        !["other-tab", "write-failed", "load-blocked"].includes(notesSaveProblem),
+    };
+  } catch (error) {
+    console.warn("Could not look at the old copies of the game notes", error);
+    return null;
+  }
+}
+
+/** The games only the old copies still hold, as an importable backup, or null. */
+export function createLegacyCopiesBackup() {
+  try {
+    const storage = window.localStorage;
+    const pending = readPendingNotes(storage);
+    if (!pending || !pendingNotesBelongHere(pending, getNotesSpaceId())) return null;
+    const { games } = legacyGamesNotHere(legacyNotesCopies(storage, pending));
+    return games.length ? createNotesBackupEnvelope(games, "") : null;
+  } catch (error) {
+    console.warn("Could not read the old copies of the game notes", error);
+    return null;
+  }
+}
+
+/**
+ * Deletes the old copies, once every game in them is also in this space. Returns what was deleted, or
+ * null when nothing was: the caller tells the user either way. The notes of this space are written out
+ * first, so a copy is never the last thing holding an edit.
+ */
+export function clearLegacyNotesCopies() {
+  const plan = getLegacyNotesCleanup();
+  if (!plan?.ready || !flushNotesState()) return null;
+  try {
+    protectedGameIds();
+    clearLegacyNotes(window.localStorage);
+  } catch (error) {
+    console.warn("Could not delete the old copies of the game notes", error);
+    return null;
+  }
+  storageWarning = refreshStorageWarning();
+  setNotesSaveProblem(storageWarning);
+  return plan;
 }
 
 export function getNotesSaveProblem() {
@@ -325,9 +420,12 @@ function createNotesUiState() {
     // getNominationExpandedOverrides).
     nominationExpanded: {},
     nominationExpandedGameId: "",
-    // The last deleted nomination, for 撤销: { gameId, dayNumber, index, nomination, announced }.
+    // Where the last deleted nomination was, so the day panel can offer 撤销 in its place:
+    // { gameId, dayNumber, index, text, changes, announced }. It keeps no copy of the nomination —
+    // that 撤销 is the page's own one-step undo (notes-history.js) — and `changes` is what the history
+    // had seen when the card went, so the offer goes away as soon as anything else changes.
     // announced: its status line has been read out once. Not saved.
-    deletedNomination: null,
+    nominationUndo: null,
     // The header's phase picker sheet, and how many rounds it lists beyond the usual (更多轮次).
     phasePickerOpen: false,
     phasePickerExtraRounds: 0,
@@ -832,7 +930,7 @@ function remapLoadedSeats(game, players, normalizedPlayers) {
 }
 
 export function normalizeGame(game, index) {
-  if (!supportsNotesVersion(game)) throw new Error("请升级后再打开此对局。");
+  if (!supportsNotesVersion(game)) throw unsupportedVersionError("请升级后再打开此对局。");
   const id = game?.id || createId("game");
   const fallbackSetup = createDefaultSetupDraft();
   const fallbackPhase = parseLegacyPhase(game);

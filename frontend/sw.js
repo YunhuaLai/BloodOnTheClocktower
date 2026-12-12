@@ -24,10 +24,12 @@
 //   network" (Render's page shown while a sleeping instance starts, a hotel Wi-Fi login, a proxy's
 //   error page) is treated like no answer: the cache is used when it has a copy, and such a response is
 //   never stored. With nothing cached it is passed through unchanged.
-// - Same-origin images under /assets/ are cached as they are used; the app icons (OFFLINE.assets) are
-//   stored at install already, for the Web App Manifest and the home-screen icon. Everything else goes straight to the
-//   network: POST /api/deduction/analyze, single-item API requests (offline they fail and the page shows
-//   its load error), and cross-origin role art, whose opaque responses would eat the storage quota.
+// - Same-origin files under /assets/ are cached as they are used; the app icons and the app's sounds
+//   (OFFLINE.assets) are stored at install already, in that same cache, so the Web App Manifest, the
+//   home-screen icon and the notes page's timer bell also work the first time offline, before anything
+//   has been fetched at runtime. Everything else goes straight to the network: POST
+//   /api/deduction/analyze, single-item API requests (offline they fail and the page shows its load
+//   error), and cross-origin role art, whose opaque responses would eat the storage quota.
 
 const OFFLINE = self.__BOTC_OFFLINE__;
 if (!OFFLINE || !OFFLINE.version) {
@@ -111,11 +113,12 @@ async function precache() {
   // into the HTTP cache are good to use.
   const files = await Promise.all(OFFLINE.files.map((url) => fetchFromApp(url)));
   const data = await Promise.all(OFFLINE.data.map((url) => fetchFromApp(url, { cache: "no-cache" })));
-  // The app icons (unversioned URLs): stored next to the images cached at runtime, so that the browser's
-  // manifest and install checks find them offline too. Past the HTTP cache (max-age=86400): an icon that
-  // changed is the reason this worker was installed (its hash is in OFFLINE.assets).
+  // The app icons and sounds (unversioned URLs): stored next to the files cached at runtime, so that the
+  // browser's manifest and install checks find the icons offline too and a sound can be played before it
+  // has ever been fetched. Past the HTTP cache (max-age=86400): a file that changed is the reason this
+  // worker was installed (its hash is in OFFLINE.assets).
   const assets = OFFLINE.assets || [];
-  const icons = await Promise.all(assets.map((asset) => fetchFromApp(asset.url, { cache: "no-cache" })));
+  const assetResponses = await Promise.all(assets.map((asset) => fetchFromApp(asset.url, { cache: "no-cache" })));
 
   // This version may have been installed before (a reverted edit, a rollback deploy, or a deploy that only
   // changed an icon). Its cache then stays where it is: an active worker of this version may be serving
@@ -128,9 +131,9 @@ async function precache() {
     await Promise.all(files.map((response, index) => cache.put(OFFLINE.files[index], response)));
     const dataCache = await caches.open(DATA_CACHE);
     await Promise.all(data.map((response, index) => dataCache.put(OFFLINE.data[index], response)));
-    if (icons.length) {
+    if (assetResponses.length) {
       const assetCache = await caches.open(ASSET_CACHE);
-      await Promise.all(icons.map((response, index) => assetCache.put(assets[index].url, response)));
+      await Promise.all(assetResponses.map((response, index) => assetCache.put(assets[index].url, response)));
     }
     await recordInstalled(OFFLINE.version);
   } catch (error) {

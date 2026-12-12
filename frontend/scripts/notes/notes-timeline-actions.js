@@ -4,7 +4,7 @@ import {
   addTimelineEntry,
   adjustSuspectedRoles,
   deleteNominationRecord,
-  restoreDeletedNomination,
+  undoNominationDelete,
   setGamePhase,
   shiftGamePhase,
 } from "./notes-game-actions.js";
@@ -69,7 +69,7 @@ export function handleTimelineAction(action, button, game) {
 
   if (action === "undo-delete-nomination") {
     const dayNumber = Number(button.dataset.dayNumber || game.phaseNumber || 1);
-    const restoredId = restoreDeletedNomination(dayNumber);
+    const restoredId = undoNominationDelete(dayNumber);
     if (restoredId) {
       focusByKey(`nomination-toggle:${restoredId}`) || focusByKey(`nominator:${restoredId}`);
     } else {

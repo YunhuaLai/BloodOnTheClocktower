@@ -309,7 +309,11 @@ export async function loadIncomingShare(token, { force = false } = {}) {
     game = readSharedGame(row.data);
   } catch (error) {
     console.warn("The shared game could not be read", error);
-    incomingError(value, "分享的对局数据无效，无法打开。");
+    // 分享快照也带格式版本。更高的版本不是坏数据：原样留在云端，这台设备更新后就能打开，
+    // 所以这里说的是升级，不是「数据无效」。两种情况都不写本机。
+    incomingError(value, error?.code === "unsupported-version"
+      ? "这个分享由更新版本的应用创建，这台设备还读不了。请刷新页面或更新应用后再打开这个链接。"
+      : "分享的对局数据无效，无法打开。");
     notify("incoming");
     return incoming;
   }

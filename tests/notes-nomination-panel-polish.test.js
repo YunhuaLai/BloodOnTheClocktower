@@ -246,7 +246,7 @@ test("the undo bar is a status message only on the render that shows it first", 
 
   modules.actions.handleNotesAction(button("delete-nomination", { dayNumber: "1", nominationId: "n1" }));
   // The deletion's own render announced it...
-  assert.equal(modules.state.notes.ui.deletedNomination.announced, true);
+  assert.equal(modules.state.notes.ui.nominationUndo.announced, true);
   // ...later renders keep the bar and its 撤销, without the live region.
   const html = render(modules);
   const bar = html.match(/<div class="notes-nomination-undo"([^>]*)>([\s\S]*?)<\/div>/);
@@ -257,7 +257,7 @@ test("the undo bar is a status message only on the render that shows it first", 
 
   // A fresh deletion is announced again.
   modules.actions.handleNotesAction(button("delete-nomination", { dayNumber: "1", nominationId: "n2" }));
-  modules.state.notes.ui.deletedNomination.announced = false;
+  modules.state.notes.ui.nominationUndo.announced = false;
   assert.match(render(modules), /<div class="notes-nomination-undo" role="status">/);
 });
 

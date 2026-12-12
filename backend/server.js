@@ -84,12 +84,15 @@ const contentTypes = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
-  ".wav": "audio/wav",
+  ".m4a": "audio/mp4",
+  ".mp3": "audio/mpeg",
+  ".ogg": "audio/ogg",
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".svg": "image/svg+xml",
   ".webmanifest": "application/manifest+json; charset=utf-8",
+  ".wav": "audio/wav",
   ".webp": "image/webp",
 };
 
@@ -226,7 +229,9 @@ function getStaticCacheControl(filePath) {
     return "no-store";
   }
 
-  if ([".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"].includes(extension)) {
+  // Images and sounds: unversioned URLs whose content hardly ever changes. The Service Worker keeps
+  // its own copies of the app icons and sounds and re-fetches them past this cache when it installs.
+  if ([".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".m4a", ".mp3", ".ogg", ".wav"].includes(extension)) {
     return "public, max-age=86400";
   }
 
