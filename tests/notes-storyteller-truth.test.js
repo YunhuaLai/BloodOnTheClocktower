@@ -53,6 +53,8 @@ async function loadTruth(t) {
     truthRender: await load("notes/notes-storyteller-truth-render.js"),
     storyRender: await load("notes/notes-storyteller-render.js"),
     storyActions: await load("notes/notes-storyteller-actions.js"),
+    board: await load("notes/notes-board.js"),
+    display: await load("routes/board.js"),
     acquiredRender: await load("notes/notes-acquired-render.js"),
     fields: await load("notes/notes-role-info-fields.js"),
     form: await load("notes/notes-role-info-form.js"),
@@ -545,4 +547,27 @@ test("planner respects counts, pins, exclusions, bluffs and outsider modifiers",
     assert.equal(setupCandidates(pool, 6, ids, [], true).length, 0);
   }
   assert.deepEqual(setupCandidates(pool, 5, ["0"], ["0"]), []);
+});
+
+test("board projects public votes and safe labels without disclosing night deaths", async t => {
+  const { board: { projectBoard }, display: { renderBoard } } = await loadTruth(t);
+  const at = { phaseType: "day", phaseNumber: 1 };
+  const game = { ...at, playerCount: 5, storyteller: { setupNotes: "SECRET" },
+    players: [1,2,3,4,5].map(seat => ({ seat, name: "<b>", trueRole: "SECRET", status: "alive" })),
+    dayRecords: [{ dayNumber: 1, aliveCount: 5, nominations: [
+      { nomineeSeat: "2", voterSeats: ["1","2"], visibility: "public", publishedPhase: at },
+      { nomineeSeat: "3", voterSeats: ["1","2","3"], visibility: "storyteller", publishedPhase: at },
+    ] }] };
+  const board = projectBoard(game, { end: 61000, chat: "SECRET" });
+  assert.equal(board.highest, 2);
+  assert.equal(board.threshold, 3);
+  assert.equal(board.nomination.to, 2);
+  assert.ok(!JSON.stringify(board).includes("SECRET"));
+  assert.match(renderBoard(board, 1000), /1:00/);
+  assert.match(renderBoard(board), /&lt;b&gt;/);
+  Object.assign(game, { phaseType: "night", phaseNumber: 2 });
+  Object.assign(game.players[0], { status: "night-dead", death: { phaseType: "night", phaseNumber: 2 } });
+  assert.equal(projectBoard(game).players[0].dead, false);
+  game.phaseType = "day";
+  assert.equal(projectBoard(game).players[0].vote, true);
 });

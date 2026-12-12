@@ -12,6 +12,11 @@ export function clearTimerSpace() {
   unsaved.clear();
 }
 
+export function publicDayTimer() {
+  const { end, left } = timers.day || {};
+  return { end, left };
+}
+
 export function remaining(timer, now = Date.now()) {
   return Math.max(0, timer.end ? timer.end - now : timer.left || 0);
 }
