@@ -572,10 +572,14 @@ function extractObservations(game, catalog) {
   players.forEach((source) => {
     const role = getPlayerRole(source, game, catalog);
     const rows = getRows(source, role?.abilityData).filter(hasRecordedValue);
-    if (!role || !rows.length) {
+    if (!rows.length) {
       return;
     }
 
+    if (!role) {
+      rows.forEach(row => unsupported.push(unsupportedEntry(source, role, row, {status:"missing", label:"无法识别身份"})));
+      return;
+    }
     const profile = getRoleDeductionProfile(role);
     const review = getRoleDeductionReview(role);
     if (profile?.status !== "supported" || !profile.templates?.length) {
@@ -583,15 +587,20 @@ function extractObservations(game, catalog) {
       return;
     }
 
-    let matchedCount = 0;
+    const matched = new Set();
     profile.templates.forEach((template) => {
       const nextObservations = buildTemplateObservations(template, source, role, rows, players, game, catalog);
-      matchedCount += nextObservations.length;
+      if (template.rowMode === "all_targets" && nextObservations.length) {
+        rows.forEach(row => matched.add(row.index));
+      } else {
+        nextObservations.forEach(item => matched.add(item.rowIndex - 1));
+      }
       observations.push(...nextObservations);
     });
 
-    if (!matchedCount) {
-      rows.forEach((row) => unsupported.push(unsupportedEntry(source, role, row, review)));
+    for (const row of rows) {
+      if (!matched.has(row.index)) unsupported.push(unsupportedEntry(source, role, row,
+        { status: "incomplete", label: "缺少有效目标或结果" }));
     }
   });
 

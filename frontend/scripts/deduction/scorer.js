@@ -1,5 +1,6 @@
 // Orchestrates the world ranking: enumerate worlds, check observations, explain the failures with
 // the cheapest hypotheses, apply hard constraints, sort. Every number comes from costs.js.
+import { roleCoverage } from "./catalog-subset.js";
 import { checkObservation } from "./checkers.js";
 import { getClaimRoleOptions } from "./claims.js";
 import { findClaimGroups } from "./constraints.js";
@@ -234,7 +235,7 @@ function buildContext(game, catalog, players, observations) {
  * their lower bound comes within SOLVER_EXACT_MARGIN of the best feasible cost. The rest keep the
  * greedy cost (flagged approximate): too far behind, or past the budget, to change the top results.
  */
-function evaluateAll(worlds, context, { totalNodeLimit = SOLVER_TOTAL_NODE_LIMIT } = {}) {
+function evaluateAll(worlds, context, { totalNodeLimit = SOLVER_TOTAL_NODE_LIMIT, onProgress } = {}) {
   const memos = worlds.map(() => ({}));
   const greedy = worlds.map((world, index) => evaluateWorld(world, context, { nodeLimit: 0 }, memos[index]));
   const best = greedy.reduce((min, result) => (result.feasible ? Math.min(min, result.cost) : min), Infinity);
@@ -243,7 +244,9 @@ function evaluateAll(worlds, context, { totalNodeLimit = SOLVER_TOTAL_NODE_LIMIT
   const results = [...greedy];
   let budget = totalNodeLimit;
 
+  let checked = 0;
   for (const index of order) {
+    if (checked++ % 128 === 0) onProgress?.(checked, order.length);
     if (budget <= 0) {
       break;
     }
@@ -288,8 +291,27 @@ function analyzeAllWorlds(game, catalog, options = {}) {
   return addRelativeMatchScores(evaluateGame(game, catalog, options).evaluated);
 }
 
-function analyzeWorlds(game, catalog) {
-  const { setup, players, outputPlayers, observations, unsupported, worlds, evaluated } = evaluateGame(game, catalog);
+function describeCoverage(game, catalog, evaluated) {
+  const roles = getClaimRoleOptions(game, catalog);
+  const counts = {};
+  let feasible = 0;
+  for (const { world, feasible: ok } of evaluated) {
+    if (!ok) continue;
+    feasible++;
+    for (const seat of world.evilSeats) {
+      const count = counts[seat] ??= { evil: 0, demon: 0 };
+      count.evil++;
+      if (Number(world.demonSeat) === Number(seat)) count.demon++;
+    }
+  }
+  return {
+    engine: "3.1", feasible, counts,
+    ...(catalog?.coverage ?? roleCoverage(roles)),
+  };
+}
+
+function analyzeWorlds(game, catalog, options = {}) {
+  const { setup, players, outputPlayers, observations, unsupported, worlds, evaluated } = evaluateGame(game, catalog, options);
   const results = addRelativeMatchScores(evaluated.slice(0, 20));
   const summary = summarizeWorlds(evaluated, players, observations);
 
@@ -299,6 +321,8 @@ function analyzeWorlds(game, catalog) {
     observations,
     unsupported,
     worldsChecked: worlds.length,
+    approximateCount: evaluated.filter(item => item.approximate).length,
+    coverage: describeCoverage(game, catalog, evaluated),
     infeasibleCount: summary.infeasibleCount,
     feasibleCount: summary.feasibleCount,
     results,

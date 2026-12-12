@@ -76,8 +76,17 @@ function selectDeductionCatalog(game, catalog) {
   const strings = collectGameStrings(game, new Set());
 
   return {
+    coverage: roleCoverage(fullPool),
     scripts: script ? [script] : [],
     roles: roles.filter((role) => pool.has(role) || isNamedIn(role, strings)),
+  };
+}
+
+export function roleCoverage(roles) {
+  return {
+    roles: roles.length,
+    supported: roles.filter(role => role.abilityData?.deduction?.status === "supported").length,
+    effects: roles.filter(role => role.abilityData?.deduction?.worldEffects?.length).map(role => role.name),
   };
 }
 

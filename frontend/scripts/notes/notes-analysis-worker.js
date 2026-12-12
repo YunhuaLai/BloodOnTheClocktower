@@ -26,7 +26,9 @@ self.addEventListener("message", (event) => {
     const started = performance.now();
     // A JSON round trip gives the page exactly what /api/deduction/analyze would have sent
     // (no undefined fields, Infinity as null), so the renderer sees one shape either way.
-    const analysis = JSON.parse(JSON.stringify(analyzeWorlds(game, catalog)));
+    const analysis = JSON.parse(JSON.stringify(analyzeWorlds(game, catalog, {
+      onProgress: event.data.reportProgress ? (checked, total) => self.postMessage({ id, progress: { checked, total } }) : undefined,
+    })));
     self.postMessage({ id, analysis, elapsedMs: performance.now() - started });
   } catch (error) {
     self.postMessage({ id, error: String(error?.stack || error?.message || error) });
