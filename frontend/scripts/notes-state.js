@@ -234,7 +234,7 @@ export function getLegacyNotesCleanup() {
       missing: absent.length + unreadable,
       exportable: absent.length,
       ready: !absent.length && !unreadable && !notesWritesBlocked &&
-        !["other-tab", "write-failed", "load-blocked"].includes(notesSaveProblem),
+        !["other-tab", "write-failed", "apply-failed", "load-blocked"].includes(notesSaveProblem),
     };
   } catch (error) {
     console.warn("Could not look at the old copies of the game notes", error);
@@ -1307,11 +1307,13 @@ function writeNotesState(next = state.notes, { trackDeletes = true } = {}) {
     history.prune(next.games);
     storageWarning = refreshStorageWarning({ snapshot: true });
   } catch (error) {
-    // Warn once per run of failures, not on every debounced save.
-    if (notesSaveProblem !== "write-failed") {
+    // A staged import, settlement or sync is discarded on failure. Only
+    // edits retained in memory can be retried by flushing the current state.
+    const problem = notesDirty ? "write-failed" : "apply-failed";
+    if (notesSaveProblem !== problem) {
       console.warn("Failed to save game notes", error);
     }
-    setNotesSaveProblem("write-failed");
+    setNotesSaveProblem(problem);
     return false;
   }
 

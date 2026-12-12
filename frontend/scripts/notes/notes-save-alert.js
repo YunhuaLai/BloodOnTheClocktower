@@ -27,7 +27,11 @@ const SAVE_ALERT_COPY = {
   },
   "write-failed": {
     title: "最近的修改没有保存到本机",
-    text: "可能是存储空间已满。关闭或刷新页面会丢失这些修改：请先导出备份，或删除旧对局腾出空间。",
+    text: "关闭或刷新页面可能丢失修改。请先导出备份，检查浏览器存储空间和权限后重试。",
+  },
+  "apply-failed": {
+    title: "本次操作未能写入本机",
+    text: "本次操作的结果未保留在当前笔记中。请检查浏览器存储空间和权限后，重新执行原操作。",
   },
   "load-blocked": {
     title: "本机原有的笔记读不出来，修改暂不保存",
@@ -54,6 +58,9 @@ function renderSaveAlertBody(problem, context) {
     <p class="notes-save-alert-text">${copy.text}</p>
     <div class="notes-save-alert-actions">
       <button type="button" class="notes-save-alert-button" data-notes-action="export-all-games">导出备份</button>
+      ${problem === "write-failed"
+        ? '<button type="button" class="notes-save-alert-button" data-notes-action="retry-save">重试保存</button>'
+        : ""}
       ${
         cleanup
           ? `<button type="button" class="notes-save-alert-button" data-notes-action="${cleanup.action}">${cleanup.label}</button>`
