@@ -1,3 +1,4 @@
+import { renderClaims } from "./notes-claim-history.js";
 import { renderFacts } from "./notes-fact-controls.js";
 import { renderHistory } from "./notes-history.js";
 import { getClaimPickerHint, getGameScript, isCustomRoleGame, isFreeRoleGame } from "../notes-claims.js";
@@ -382,6 +383,7 @@ function renderPlayerDetail(player, game) {
 
       <div class="notes-form-grid">
         ${renderClaimControl(draft, game)}
+        ${renderClaims(draft,game)}
       </div>
 
       <div class="notes-player-cycle-grid">

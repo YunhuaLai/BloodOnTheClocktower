@@ -152,6 +152,10 @@ export function remapGameSeats(game, seatMap, { roles = [], resolveRole = null }
     const [first, second] = target.mode === "storyteller" ? [player.trueRole, player.claim] : [player.claim, player.trueRole];
     const ownRole = findRole(roles, player.roleInfo?.roleId) || findRole(roles, first) || findRole(roles, second);
     remapRoleInfo(player.roleInfo, getSeatFieldKeys(ownRole), seatMap, count);
+    (player.claimHistory || []).forEach(claim => {
+      const role = findRole(roles,claim.roleInfo?.roleId) || findRole(roles,claim.role);
+      remapRoleInfo(claim.roleInfo,getSeatFieldKeys(role),seatMap,count);
+    });
     (player.acquiredAbilities || []).forEach((ability) => {
       remapField(ability, "sourceSeat");
       const abilityRole = (resolveRole && resolveRole(ability.role)) || findRole(roles, ability.role);

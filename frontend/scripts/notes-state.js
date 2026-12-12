@@ -1,3 +1,4 @@
+import { historyFor } from "./notes/notes-claim-history.js";
 import { phase, parsePhase } from "./notes/notes-replay.js";
 import { profiles, saveProfiles } from "./notes/notes-roster.js";
 import { history } from "./notes/notes-history.js";
@@ -842,6 +843,10 @@ function normalizePlayer(player, index, options = {}) {
     seatType: isTraveller ? "traveller" : "player",
     name: player?.name || "",
     claim: player?.claim || "",
+    ...(player?.claim || Array.isArray(player?.claimHistory) ? {
+      claimHistory: structuredClone(historyFor({...player,id:options.id}).filter(c => c && typeof c.role === "string")),
+    } : {}),
+    ...(player?.guessedRole ? { guessedRole:String(player.guessedRole) } : {}),
     alignment,
     status,
     death: normalizeDeath(player?.death, status),

@@ -37,6 +37,7 @@ async function loadFrontend(t, storage = new Map()) {
     stateModule,
     state: stateModule.state,
     notes: await load("notes-state.js"),
+    replay: await load("notes/notes-replay.js"),
     shell: await load("notes/notes-shell.js"),
     actions: await load("notes-actions.js"),
   };
@@ -459,4 +460,35 @@ test("row edits leave no draft behind, so later changes from elsewhere are not o
   assert.equal(player.status, "executed");
   assert.equal(player.alignment, "good");
   assert.equal(savedGame(modules).players[2].status, "executed");
+});
+
+test("a private change of claim keeps the public one, corrections do not add claims", async t => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  const player = game.players[0];
+  Object.assign(game,{ phaseType:"day",phaseNumber:1 });
+  const input = playerInput(player.id,"claim","厨");
+  modules.actions.handleNotesFieldChange(input);
+  input.value = "厨师";
+  modules.actions.handleNotesFieldChange(input,true);
+  assert.equal(player.claimHistory.length,1);
+  const first = player.claimHistory[0];
+  modules.actions.handleNotesAction(button("claim-edit",{owner:player.id,claimKey:first.id,claimField:"publish"}));
+  modules.replay.advance(game,{phaseType:"day",phaseNumber:2});
+  modules.actions.handleNotesFieldChange(playerInput(player.id,"claim","占卜师"),true);
+  assert.equal(player.claim,"占卜师");
+  const shared = modules.replay.restorePhase(game,{view:"public"});
+  assert.equal(shared.players[0].claim,"厨师");
+  assert.doesNotMatch(JSON.stringify(shared),/占卜师/);
+  const second = player.claimHistory[1];
+  const field = { dataset:{owner:player.id,claimKey:second.id,claimField:"role"},value:"共情者",closest:()=>null };
+  modules.actions.handleNotesFieldChange(field,true);
+  assert.equal(player.claimHistory.length,2);
+  assert.equal(player.claim,"共情者");
+  modules.actions.handleNotesAction(button("claim-edit",{...field.dataset,claimField:"withdraw"}));
+  assert.equal(player.claim,"厨师");
+  assert.equal(savedGame(modules).players[0].claimHistory.length,2);
+  const legacy = modules.notes.normalizeGame({playerCount:5,players:[{claim:"厨师"}]},0);
+  assert.equal(legacy.players[0].claimHistory[0].occurredPhase,null);
+  assert.equal(modules.replay.restorePhase(legacy,{view:"public"}).players[0].claim,"");
 });

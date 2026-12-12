@@ -1,3 +1,4 @@
+import { commitClaim, editClaim } from "./notes/notes-claim-history.js";
 import { editFact } from "./notes/notes-fact-controls.js";
 import { savePhase } from "./notes/notes-replay.js";
 import { timerAction, timerSetting } from "./notes/notes-timers.js";
@@ -95,6 +96,10 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
     return;
   }
 
+  if (target.dataset?.claimField) {
+    if (refreshInterface) applyClaimEdit(getActiveGame(),target);
+    return;
+  }
   if (target.dataset?.fact) {
     if (refreshInterface) {
       editFact(getActiveGame(),target);
@@ -229,6 +234,16 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
   const playerField = target.closest("[data-player-id][data-field]");
   if (playerField) {
     const playerId = playerField.dataset.playerId;
+    if (playerField.dataset.field === "claim") {
+      const game = getActiveGame();
+      const player = game.players.find(p => p.id === playerId);
+      if (!player) return;
+      commitClaim(game,player,target,refreshInterface);
+      updatePlayerField(playerId,"claim",player.claim);
+      persistPlayerDraft(playerId);
+      if (refreshInterface) renderNotesPage();
+      return;
+    }
     const shouldRerender = updatePlayerField(
       playerId,
       playerField.dataset.field,
@@ -363,6 +378,14 @@ function handleRoleInfoButtonAction(action, button) {
   return false;
 }
 
+function applyClaimEdit(game,target) {
+  const player = editClaim(game,target);
+  if (!player) return;
+  updatePlayerField(player.id,"claim",player.claim);
+  persistPlayerDraft(player.id);
+  renderNotesPage();
+}
+
 export function handleNotesAction(button) {
   const action = button.dataset.notesAction;
   const notes = ensureNotesState();
@@ -375,6 +398,10 @@ export function handleNotesAction(button) {
   if (game && action === "privacy") {
     notes.ui.hiddenGame = notes.ui.hiddenGame === game.id ? "" : game.id;
     renderNotesPage();
+    return;
+  }
+  if (game && action === "claim-edit") {
+    applyClaimEdit(game,button);
     return;
   }
   if (game && action === "correct-history") {
