@@ -1,3 +1,4 @@
+import { compare, impact } from "./compare.js";
 import { escapeHtml as esc } from "../utils.js";
 import { getNotesSpaceId, getNotesSpaceToken } from "../notes-state.js";
 import { loadWorldlineAnalysis, isStaleAnalysisError } from "../notes/notes-analysis-client.js";
@@ -29,7 +30,10 @@ export function mount(root, game, id, base) {
       <label><input type="checkbox" name="soft">软约束</label>
       <button type="submit">添加假设</button>
     </form>
-    <p role="alert"></p><div data-rules></div><div data-result aria-live="polite"></div>`;
+    <p role="alert"></p><div data-rules></div><div data-result aria-live="polite"></div>
+    <button type="button" data-compare>对比原始与已存方案</button>
+    <button type="button" data-impact>分析当前方案的关键证据</button>
+    <div data-report aria-live="polite"></div>`;
   const find = s => root.querySelector(s);
   const form = find("form"), fields = form.elements, select = find("[data-plans]");
   const notice = find("p[role]"), output = find("[data-result]");
@@ -48,6 +52,7 @@ export function mount(root, game, id, base) {
   }
   async function update() {
     const current = ++revision;
+    find("[data-report]").textContent = "";
     notice.textContent = "";
     find("[data-rules]").innerHTML = rules.map((rule,i) =>
       `<div><label><input type="checkbox" data-index="${i}" ${rule.enabled ? "checked" : ""}>${esc(rule.label)}</label></div>`).join("");
@@ -102,6 +107,41 @@ export function mount(root, game, id, base) {
     list();
     select.value = String(plans.length - 1);
   };
+  let job = 0;
+  async function report(mode) {
+    const current = revision;
+    const task = ++job;
+    const valid = () => root.isConnected && revision === current && job === task && token === getNotesSpaceToken();
+    const target = find("[data-report]");
+    const progress = ({checked,total}) => {
+      if (valid()) target.textContent = "分析中 " + checked + " / " + total;
+    };
+    const run = (items, sensitivity) => {
+      const enabled = items.filter(r => r.enabled);
+      if (enabled.some(r => r.kind === "ignore" && !base.observations.some(o => o.id === r.value))) {
+        throw new Error("方案中的记录已变化，请重新选择信息。");
+      }
+      return loadWorldlineAnalysis(game,progress,enabled,sensitivity);
+    };
+    target.textContent = "分析中…";
+    try {
+      if (mode === "compare") {
+        const columns = [{name:"原始",result:base}];
+        for (const plan of plans) {
+          if (!valid()) return;
+          columns.push({name:plan.name,result:await run(plan.rules,false)});
+        }
+        if (valid()) target.innerHTML = compare(columns);
+      } else {
+        const result = await run(rules,true);
+        if (valid()) target.innerHTML = impact(result);
+      }
+    } catch (error) {
+      if (valid()) target.textContent = error.message;
+    }
+  }
+  find("[data-compare]").onclick = () => report("compare");
+  find("[data-impact]").onclick = () => report("impact");
   list();
   inputs();
 }

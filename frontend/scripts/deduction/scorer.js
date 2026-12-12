@@ -9,6 +9,7 @@ import { COSTS, SOLVER_EXACT_MARGIN, SOLVER_NODE_LIMIT, SOLVER_TOTAL_NODE_LIMIT 
 import { normalizeGameRecords } from "./day-records.js";
 import { collectEffects } from "./effects.js";
 import { buildSeatInfo, explainWorld } from "./explain.js";
+import { sensitivity } from "./sensitivity.js";
 import { summarizeWorlds } from "./summary.js";
 import { extractObservations, getPlayerRole } from "./observations.js";
 import { formatSeatList, generateWorlds, hasEvil, isDemon } from "./worlds.js";
@@ -290,7 +291,7 @@ function evaluateGame(rawGame, catalog, options) {
     Array.isArray(game?.players) ? game.players.map((player, index) => [player, rawGame.players[index]]) : [],
   );
   const outputPlayers = players.map((player) => rawPlayers.get(player) ?? player);
-  return { setup, players, outputPlayers, observations, unsupported, worlds, evaluated };
+  return { context, setup, players, outputPlayers, observations, unsupported, worlds, evaluated };
 }
 
 /**
@@ -316,13 +317,13 @@ function describeCoverage(game, catalog, evaluated) {
     }
   }
   return {
-    engine: "3.2", feasible, counts,
+    engine: "3.3", feasible, counts,
     ...(catalog?.coverage ?? roleCoverage(roles)),
   };
 }
 
 function analyzeWorlds(game, catalog, options = {}) {
-  const { setup, players, outputPlayers, observations, unsupported, worlds, evaluated } = evaluateGame(game, catalog, options);
+  const { context, setup, players, outputPlayers, observations, unsupported, worlds, evaluated } = evaluateGame(game, catalog, options);
   const results = addRelativeMatchScores(evaluated.slice(0, 20));
   const summary = summarizeWorlds(evaluated, players, observations);
 
@@ -333,6 +334,8 @@ function analyzeWorlds(game, catalog, options = {}) {
     unsupported,
     worldsChecked: worlds.length,
     approximateCount: evaluated.filter(item => item.approximate).length,
+    ...(options.sensitivity && game.scriptId === "s001" && game.scriptMode === "script"
+      ? { sensitivity:sensitivity(context,evaluated,summary,evaluateWorld,options) } : {}),
     coverage: describeCoverage(game, catalog, evaluated),
     infeasibleCount: summary.infeasibleCount,
     feasibleCount: summary.feasibleCount,
