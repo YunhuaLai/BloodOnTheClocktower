@@ -1,0 +1,86 @@
+id: s887
+englishName: submit-b8a50680c51416b7
+name: 请您喝茶
+status: draft
+en: ''
+author: 濮水斋
+logo: ''
+description: 27 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 27 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-b8a50680c51416b7
+detail:
+  overview: 27 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r004
+  - r023
+  - r033
+  - r024
+  - r025
+  - r066
+  - r139
+  - r029
+  - r005
+  - r155
+  - r091
+  - r034
+  - r012
+  - r039
+  - r036
+  - r016
+  - r072
+  - r121
+  - r041
+  - r633
+  - r042
+  - r044
+  - r082
+  - r141
+  - r045
+travellerIds: []
+fabledIds:
+  - r1612
+  - r158
+nightOrder:
+  first:
+    - r155
+    - r066
+    - r039
+    - r121
+    - r024
+    - r141
+    - r041
+    - r045
+    - r004
+    - r005
+    - r023
+    - r139
+    - r025
+  other:
+    - r066
+    - r024
+    - r041
+    - r039
+    - r044
+    - r045
+    - r082
+    - r141
+    - r042
+    - r029
+    - r036
+    - r023
+    - r005
+    - r139
+    - r025

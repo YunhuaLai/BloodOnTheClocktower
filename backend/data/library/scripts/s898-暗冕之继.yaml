@@ -1,0 +1,89 @@
+id: s898
+englishName: submit-26f98427ab4ff5c0
+name: 暗冕之继
+status: draft
+en: ''
+author: 涂学彬
+logo: ''
+description: 30 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 30 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-26f98427ab4ff5c0
+detail:
+  overview: 30 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r003
+  - r048
+  - r002
+  - r005
+  - r025
+  - r006
+  - r056
+  - r008
+  - r029
+  - r058
+  - r059
+  - r022
+  - r009
+  - r015
+  - r016
+  - r072
+  - r037
+  - r040
+  - r074
+  - r042
+  - r020
+  - r082
+  - r021
+  - r083
+  - r079
+travellerIds:
+  - r132
+  - r125
+  - r738
+  - r131
+  - r148
+fabledIds: []
+nightOrder:
+  first:
+    - r059
+    - r040
+    - r074
+    - r002
+    - r003
+    - r005
+    - r006
+    - r048
+    - r058
+    - r025
+  other:
+    - r059
+    - r008
+    - r074
+    - r020
+    - r021
+    - r079
+    - r082
+    - r083
+    - r042
+    - r040
+    - r029
+    - r037
+    - r009
+    - r005
+    - r006
+    - r056
+    - r058
+    - r025

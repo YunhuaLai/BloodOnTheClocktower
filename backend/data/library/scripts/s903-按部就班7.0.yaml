@@ -1,0 +1,83 @@
+id: s903
+englishName: nbr-7c9683fd79169df4
+name: 按部就班7.0
+status: draft
+en: ''
+author: 妖怪
+logo: ''
+description: 25 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 25 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/nbr-7c9683fd79169df4
+detail:
+  overview: 25 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r442
+  - r089
+  - r049
+  - r230
+  - r055
+  - r054
+  - r091
+  - r053
+  - r029
+  - r025
+  - r059
+  - r232
+  - r1292
+  - r324
+  - r015
+  - r070
+  - r068
+  - r121
+  - r042
+  - r040
+  - r336
+  - r082
+  - r083
+  - r095
+  - r241
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r336
+    - r059
+    - r095
+    - r121
+    - r040
+    - r049
+    - r442
+    - r025
+    - r053
+  other:
+    - r059
+    - r324
+    - r082
+    - r083
+    - r095
+    - r241
+    - r042
+    - r040
+    - r029
+    - r070
+    - r068
+    - r1292
+    - r232
+    - r054
+    - r055
+    - r230
+    - r025
+    - r053

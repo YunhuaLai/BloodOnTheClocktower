@@ -1,0 +1,80 @@
+id: s894
+englishName: local-91bcbf8a9c4d3c8e
+name: 死无定数
+status: draft
+en: ''
+author: Matt
+logo: ''
+description: 23 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 23 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/local-91bcbf8a9c4d3c8e
+detail:
+  overview: 23 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r048
+  - r023
+  - r002
+  - r005
+  - r006
+  - r026
+  - r054
+  - r056
+  - r007
+  - r060
+  - r022
+  - r058
+  - r008
+  - r039
+  - r067
+  - r068
+  - r016
+  - r040
+  - r042
+  - r020
+  - r121
+  - r082
+  - r045
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r039
+    - r121
+    - r040
+    - r045
+    - r002
+    - r005
+    - r006
+    - r023
+    - r048
+    - r058
+  other:
+    - r008
+    - r020
+    - r039
+    - r026
+    - r045
+    - r082
+    - r042
+    - r040
+    - r023
+    - r068
+    - r005
+    - r006
+    - r007
+    - r054
+    - r056
+    - r058

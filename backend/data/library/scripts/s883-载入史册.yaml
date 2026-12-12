@@ -1,0 +1,84 @@
+id: s883
+englishName: local-74ae2fefe6c88b45
+name: 载入史册
+status: draft
+en: ''
+author: 久久久 & 小烯C2H43g
+logo: ''
+description: 25 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 25 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/local-74ae2fefe6c88b45
+detail:
+  overview: 25 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r004
+  - r049
+  - r084
+  - r005
+  - r006
+  - r025
+  - r028
+  - r229
+  - r230
+  - r606
+  - r022
+  - r062
+  - r009
+  - r014
+  - r038
+  - r820
+  - r015
+  - r042
+  - r020
+  - r074
+  - r040
+  - r083
+  - r045
+  - r021
+  - r082
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r820
+    - r040
+    - r074
+    - r045
+    - r004
+    - r005
+    - r006
+    - r084
+    - r049
+    - r025
+  other:
+    - r028
+    - r074
+    - r020
+    - r229
+    - r021
+    - r045
+    - r082
+    - r083
+    - r820
+    - r042
+    - r040
+    - r606
+    - r009
+    - r005
+    - r006
+    - r230
+    - r062
+    - r025

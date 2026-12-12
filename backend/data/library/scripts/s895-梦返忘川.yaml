@@ -1,0 +1,89 @@
+id: s895
+englishName: local-8948accfbcdbe297
+name: 梦返忘川
+status: draft
+en: ''
+author: JC
+logo: ''
+description: 26 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 26 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/local-8948accfbcdbe297
+detail:
+  overview: 26 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r048
+  - r139
+  - r053
+  - r101
+  - r140
+  - r087
+  - r086
+  - r150
+  - r134
+  - r010
+  - r033
+  - r063
+  - r091
+  - r016
+  - r036
+  - r135
+  - r068
+  - r041
+  - r042
+  - r337
+  - r093
+  - r080
+  - r045
+  - r141
+  - r082
+travellerIds: []
+fabledIds:
+  - r976
+nightOrder:
+  first:
+    - r101
+    - r141
+    - r337
+    - r041
+    - r093
+    - r045
+    - r048
+    - r140
+    - r087
+    - r139
+    - r134
+    - r086
+    - r053
+  other:
+    - r101
+    - r041
+    - r150
+    - r042
+    - r036
+    - r068
+    - r063
+    - r337
+    - r093
+    - r045
+    - r082
+    - r080
+    - r141
+    - r140
+    - r087
+    - r139
+    - r134
+    - r086
+    - r053

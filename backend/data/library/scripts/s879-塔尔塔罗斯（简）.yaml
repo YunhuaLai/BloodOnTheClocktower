@@ -1,0 +1,79 @@
+id: s879
+englishName: submit-8000be47c9788d7d
+name: 塔尔塔罗斯（简）
+status: draft
+en: ''
+author: 桌游大拿
+logo: ''
+description: 25 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 25 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-8000be47c9788d7d
+detail:
+  overview: 25 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-09。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r023
+  - r307
+  - r442
+  - r087
+  - r086
+  - r060
+  - r089
+  - r140
+  - r064
+  - r088
+  - r012
+  - r011
+  - r065
+  - r015
+  - r069
+  - r071
+  - r116
+  - r017
+  - r107
+  - r120
+  - r337
+  - r077
+  - r136
+  - r929
+travellerIds: []
+fabledIds:
+  - r127
+nightOrder:
+  first:
+    - r088
+    - r071
+    - r017
+    - r337
+    - r107
+    - r136
+    - r064
+    - r023
+    - r140
+    - r442
+    - r087
+    - r086
+    - r307
+  other:
+    - r088
+    - r017
+    - r337
+    - r107
+    - r136
+    - r023
+    - r064
+    - r140
+    - r087
+    - r086

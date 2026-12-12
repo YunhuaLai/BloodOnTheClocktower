@@ -1,0 +1,84 @@
+id: s911
+englishName: submit-9adea5ee91a30bdc
+name: 将进酒
+status: draft
+en: ''
+author: ''
+logo: ''
+description: 26 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 26 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-9adea5ee91a30bdc
+detail:
+  overview: 26 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r004
+  - r442
+  - r307
+  - r025
+  - r054
+  - r209
+  - r008
+  - r057
+  - r029
+  - r319
+  - r058
+  - r594
+  - r278
+  - r232
+  - r015
+  - r016
+  - r070
+  - r067
+  - r040
+  - r075
+  - r121
+  - r020
+  - r082
+  - r083
+  - r114
+  - r642
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r121
+    - r040
+    - r075
+    - r004
+    - r058
+    - r442
+    - r594
+    - r642
+    - r307
+    - r025
+  other:
+    - r008
+    - r075
+    - r020
+    - r082
+    - r083
+    - r114
+    - r642
+    - r040
+    - r029
+    - r070
+    - r278
+    - r232
+    - r054
+    - r058
+    - r209
+    - r594
+    - r025

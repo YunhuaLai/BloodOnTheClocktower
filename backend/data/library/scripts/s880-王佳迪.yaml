@@ -1,0 +1,88 @@
+id: s880
+englishName: submit-c1d6a4d04ed5ab9d
+name: 王佳迪
+status: draft
+en: ''
+author: 赵
+logo: ''
+description: 25 个角色，适合 5-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 25 个角色，适合 5-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-c1d6a4d04ed5ab9d
+detail:
+  overview: 25 个角色，适合 5-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-08。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r004
+  - r049
+  - r048
+  - r101
+  - r058
+  - r150
+  - r035
+  - r006
+  - r054
+  - r029
+  - r056
+  - r091
+  - r140
+  - r028
+  - r015
+  - r039
+  - r016
+  - r363
+  - r040
+  - r107
+  - r017
+  - r041
+  - r103
+  - r021
+  - r141
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r039
+    - r101
+    - r103
+    - r141
+    - r017
+    - r040
+    - r041
+    - r107
+    - r004
+    - r006
+    - r048
+    - r058
+    - r049
+    - r140
+  other:
+    - r101
+    - r017
+    - r028
+    - r041
+    - r107
+    - r039
+    - r150
+    - r021
+    - r141
+    - r103
+    - r040
+    - r029
+    - r363
+    - r006
+    - r054
+    - r056
+    - r058
+    - r140

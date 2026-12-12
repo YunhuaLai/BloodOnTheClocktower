@@ -1,0 +1,85 @@
+id: s886
+englishName: local-15dd7f7300c21ba6
+name: 谈笑风生
+status: draft
+en: ''
+author: 卷饼
+logo: ''
+description: 22 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 22 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/local-15dd7f7300c21ba6
+detail:
+  overview: 22 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r594
+  - r101
+  - r140
+  - r087
+  - r086
+  - r133
+  - r055
+  - r059
+  - r064
+  - r061
+  - r057
+  - r334
+  - r088
+  - r039
+  - r067
+  - r071
+  - r908
+  - r017
+  - r075
+  - r641
+  - r107
+  - r384
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r088
+    - r059
+    - r071
+    - r039
+    - r061
+    - r101
+    - r017
+    - r075
+    - r107
+    - r064
+    - r140
+    - r594
+    - r087
+    - r086
+    - r133
+    - r384
+  other:
+    - r088
+    - r059
+    - r061
+    - r101
+    - r017
+    - r075
+    - r107
+    - r039
+    - r064
+    - r055
+    - r140
+    - r087
+    - r594
+    - r086
+    - r133
+    - r384

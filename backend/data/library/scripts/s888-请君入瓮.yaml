@@ -1,0 +1,79 @@
+id: s888
+englishName: submit-2f0d9a1079ca24ca
+name: 请君入瓮
+status: draft
+en: ''
+author: 蓝铃兰
+logo: ''
+description: 23 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 23 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-2f0d9a1079ca24ca
+detail:
+  overview: 23 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r003
+  - r055
+  - r004
+  - r005
+  - r025
+  - r028
+  - r026
+  - r054
+  - r056
+  - r057
+  - r058
+  - r606
+  - r090
+  - r016
+  - r037
+  - r015
+  - r036
+  - r043
+  - r235
+  - r113
+  - r042
+  - r083
+  - r045
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r113
+    - r235
+    - r045
+    - r003
+    - r004
+    - r005
+    - r058
+    - r025
+  other:
+    - r028
+    - r235
+    - r113
+    - r026
+    - r045
+    - r083
+    - r042
+    - r606
+    - r036
+    - r037
+    - r090
+    - r005
+    - r054
+    - r055
+    - r056
+    - r058
+    - r025

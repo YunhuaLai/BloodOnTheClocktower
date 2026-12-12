@@ -1,0 +1,85 @@
+id: s896
+englishName: submit-879078d5cccf5a77
+name: 暗流狂涌
+status: draft
+en: ''
+author: 半仙
+logo: ''
+description: 26 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 26 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-879078d5cccf5a77
+detail:
+  overview: 26 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r001
+  - r002
+  - r003
+  - r004
+  - r005
+  - r006
+  - r007
+  - r008
+  - r097
+  - r052
+  - r028
+  - r057
+  - r062
+  - r010
+  - r015
+  - r039
+  - r016
+  - r067
+  - r017
+  - r018
+  - r075
+  - r121
+  - r021
+  - r082
+  - r083
+  - r099
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r039
+    - r121
+    - r017
+    - r052
+    - r075
+    - r097
+    - r001
+    - r002
+    - r003
+    - r004
+    - r005
+    - r006
+    - r018
+  other:
+    - r017
+    - r028
+    - r052
+    - r008
+    - r075
+    - r039
+    - r021
+    - r082
+    - r083
+    - r099
+    - r005
+    - r006
+    - r007
+    - r062
+    - r018

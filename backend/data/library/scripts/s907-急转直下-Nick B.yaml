@@ -1,0 +1,85 @@
+id: s907
+englishName: nbr-d2c0e24ecb56a6f1
+name: 急转直下-Nick B
+status: draft
+en: ''
+author: ''
+logo: ''
+description: 26 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 26 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/nbr-d2c0e24ecb56a6f1
+detail:
+  overview: 26 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r048
+  - r097
+  - r049
+  - r005
+  - r052
+  - r133
+  - r008
+  - r056
+  - r054
+  - r059
+  - r022
+  - r062
+  - r009
+  - r072
+  - r070
+  - r015
+  - r159
+  - r107
+  - r020
+  - r017
+  - r019
+  - r113
+  - r021
+  - r080
+  - r083
+travellerIds: []
+fabledIds:
+  - r104
+nightOrder:
+  first:
+    - r059
+    - r113
+    - r017
+    - r052
+    - r107
+    - r097
+    - r005
+    - r048
+    - r049
+    - r133
+  other:
+    - r059
+    - r017
+    - r052
+    - r008
+    - r107
+    - r020
+    - r113
+    - r021
+    - r083
+    - r080
+    - r070
+    - r009
+    - r159
+    - r005
+    - r054
+    - r056
+    - r062
+    - r133

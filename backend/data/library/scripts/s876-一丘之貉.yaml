@@ -1,0 +1,84 @@
+id: s876
+englishName: yi-qiu-zhi-he
+name: 一丘之貉
+status: draft
+en: ''
+author: 太师
+logo: ''
+description: 24 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 24 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-911480e8a536488e
+detail:
+  overview: 24 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-08。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r004
+  - r002
+  - r023
+  - r005
+  - r007
+  - r028
+  - r062
+  - r057
+  - r607
+  - r091
+  - r088
+  - r090
+  - r278
+  - r015
+  - r070
+  - r016
+  - r111
+  - r020
+  - r017
+  - r018
+  - r075
+  - r121
+  - r683
+  - r095
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r088
+    - r683
+    - r095
+    - r121
+    - r017
+    - r075
+    - r002
+    - r004
+    - r005
+    - r111
+    - r023
+    - r018
+  other:
+    - r088
+    - r017
+    - r028
+    - r607
+    - r075
+    - r111
+    - r020
+    - r683
+    - r095
+    - r023
+    - r070
+    - r090
+    - r278
+    - r005
+    - r007
+    - r062
+    - r018

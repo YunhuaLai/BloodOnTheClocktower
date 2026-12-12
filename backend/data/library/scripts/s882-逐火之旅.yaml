@@ -1,0 +1,89 @@
+id: s882
+englishName: submit-5a000304cb89d3af
+name: 逐火之旅
+status: draft
+en: ''
+author: 无铭
+logo: ''
+description: 26 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 26 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-5a000304cb89d3af
+detail:
+  overview: 26 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r155
+  - r048
+  - r142
+  - r005
+  - r024
+  - r086
+  - r056
+  - r007
+  - r064
+  - r058
+  - r022
+  - r115
+  - r065
+  - r015
+  - r119
+  - r071
+  - r111
+  - r018
+  - r042
+  - r336
+  - r113
+  - r095
+  - r689
+  - r083
+  - r096
+travellerIds: []
+fabledIds:
+  - r104
+nightOrder:
+  first:
+    - r336
+    - r155
+    - r115
+    - r095
+    - r071
+    - r113
+    - r689
+    - r024
+    - r064
+    - r005
+    - r111
+    - r048
+    - r058
+    - r142
+    - r086
+    - r018
+  other:
+    - r024
+    - r111
+    - r113
+    - r083
+    - r096
+    - r095
+    - r689
+    - r042
+    - r064
+    - r005
+    - r007
+    - r056
+    - r058
+    - r142
+    - r086
+    - r018

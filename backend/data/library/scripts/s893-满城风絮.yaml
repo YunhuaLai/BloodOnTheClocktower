@@ -1,0 +1,83 @@
+id: s893
+englishName: submit-d21742aa1ad4e8d3
+name: 满城风絮
+status: draft
+en: ''
+author: 法罗峡湾
+logo: ''
+description: 24 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 24 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-d21742aa1ad4e8d3
+detail:
+  overview: 24 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r307
+  - r058
+  - r442
+  - r232
+  - r057
+  - r481
+  - r109
+  - r140
+  - r530
+  - r484
+  - r029
+  - r035
+  - r278
+  - r820
+  - r015
+  - r111
+  - r908
+  - r020
+  - r078
+  - r611
+  - r609
+  - r240
+  - r096
+  - r612
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r820
+    - r078
+    - r609
+    - r611
+    - r111
+    - r058
+    - r442
+    - r481
+    - r140
+    - r307
+    - r530
+  other:
+    - r609
+    - r484
+    - r611
+    - r111
+    - r020
+    - r109
+    - r096
+    - r612
+    - r240
+    - r820
+    - r029
+    - r278
+    - r232
+    - r058
+    - r140
+    - r481
+    - r530

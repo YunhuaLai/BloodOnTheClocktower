@@ -1,0 +1,81 @@
+id: s878
+englishName: e-mo-mi-cheng-v9
+name: 恶魔谜城V9.0
+status: draft
+en: ''
+author: ''
+logo: ''
+description: 25 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 25 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-31379f3b55ba6b0b
+detail:
+  overview: 25 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r049
+  - r100
+  - r027
+  - r056
+  - r097
+  - r106
+  - r140
+  - r334
+  - r087
+  - r101
+  - r054
+  - r090
+  - r088
+  - r038
+  - r067
+  - r015
+  - r072
+  - r040
+  - r075
+  - r078
+  - r076
+  - r045
+  - r080
+  - r021
+travellerIds: []
+fabledIds:
+  - r104
+nightOrder:
+  first:
+    - r088
+    - r101
+    - r078
+    - r040
+    - r075
+    - r045
+    - r097
+    - r049
+    - r140
+    - r087
+    - r100
+  other:
+    - r088
+    - r101
+    - r076
+    - r027
+    - r075
+    - r021
+    - r045
+    - r080
+    - r040
+    - r090
+    - r054
+    - r056
+    - r140
+    - r087
