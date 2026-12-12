@@ -3,7 +3,7 @@ import { history } from "./notes/notes-history.js";
 import { getGameScript, isBaseRole, isFabledRole, isTravellerRole, normalizeMatchText } from "./notes-claims.js";
 import { normalizeAutoExecutionApplied, normalizeAutoExileApplied, normalizeDayRecords, syncAutoExecutionStatuses } from "./notes/notes-day-records.js";
 import { normalizeDeath, normalizeGhostVoteSource } from "./notes/notes-death.js";
-import { createGameBackupEnvelope, createNotesBackupEnvelope, getImportableGames, supportsNotesVersion, NOTES_SCHEMA_VERSION } from "./notes/notes-backup.js";
+import { createGameBackupEnvelope, createNotesBackupEnvelope, getImportableGames, supportsNotesVersion, unsupportedVersionError, NOTES_SCHEMA_VERSION } from "./notes/notes-backup.js";
 import { getGameDigest } from "./notes/notes-cloud-merge.js";
 import { getMaxSeatNumber, isTravellerPlayer } from "./notes/notes-core.js";
 import { remapGameSeats } from "./notes/notes-seat-remap.js";
@@ -831,7 +831,7 @@ function remapLoadedSeats(game, players, normalizedPlayers) {
 }
 
 export function normalizeGame(game, index) {
-  if (!supportsNotesVersion(game)) throw new Error("请升级后再打开此对局。");
+  if (!supportsNotesVersion(game)) throw unsupportedVersionError("请升级后再打开此对局。");
   const id = game?.id || createId("game");
   const fallbackSetup = createDefaultSetupDraft();
   const fallbackPhase = parseLegacyPhase(game);
