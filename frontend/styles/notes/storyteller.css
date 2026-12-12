@@ -799,3 +799,15 @@
 }
 .story-message::backdrop { background: var(--surface); }
 .story-message button { font-size: 1rem; }
+
+.public-board {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  color: var(--ink);
+}
+.public-board svg { width: min(100vw, 100dvh); text-anchor: middle; fill: currentColor; }
+.public-board circle.alive { fill: var(--surface-2); stroke: var(--teal); stroke-width: 4; }
+.public-board circle.dead { fill: var(--surface-3); stroke: var(--red); stroke-dasharray: 8 5; }

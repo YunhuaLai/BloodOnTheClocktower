@@ -10,8 +10,13 @@ import {
 } from "./notes-storyteller-actions.js";
 import { createDefaultStorytellerState, getActiveGame, saveNotesState } from "../notes-state.js";
 
+import { openBoard } from "./notes-board.js";
 import { runNightGuide } from "./notes-storyteller-render.js";
 export function handleStorytellerAction(action, button, notes) {
+  if (action === "open-board") {
+    openBoard();
+    return true;
+  }
   if (action.startsWith("plan-")) {
     applySetupPlan(button, action);
     return true;

@@ -329,6 +329,10 @@ test("the real frontend: one round for the home page, the notes page on /notes, 
   const manifest = createOfflineManifestSource(FRONTEND_DIR).getManifest();
   const home = shellPreloads(SHELL_HTML, manifest, "/");
   const notes = shellPreloads(SHELL_HTML, manifest, "/notes");
+  const board = shellPreloads(SHELL_HTML, manifest, "/board");
+  assert.ok(board.modules.includes("scripts/routes/board.js"));
+  assert.ok(!notes.modules.includes("scripts/routes/board.js"));
+  assert.ok(!board.modules.includes("scripts/notes/notes-board.js"));
 
   for (const file of ["scripts/router.js", "scripts/state.js", "scripts/catalog-home.js", "scripts/sw-register.js"]) {
     assert.ok(home.modules.includes(file), `${file} is preloaded on every page`);
@@ -483,7 +487,7 @@ test.describe("server", () => {
     const precached = new Set(offline.files);
     const manifest = createOfflineManifestSource(FRONTEND_DIR).getManifest();
 
-    for (const route of ["/", "/index.html", "/roles", "/roles/r001", "/scripts", "/terms", "/notes", "/notes?create=1"]) {
+    for (const route of ["/", "/index.html", "/roles", "/roles/r001", "/scripts", "/terms", "/notes", "/notes?create=1", "/board"]) {
       const response = await fetch(`${baseUrl}${route}`);
       const html = await response.text();
       const pathname = route.split("?")[0] === "/index.html" ? "/" : route.split("?")[0];
@@ -499,6 +503,7 @@ test.describe("server", () => {
       );
       tags.forEach(([, href]) => assert.ok(precached.has(href), `${route}: ${href} is in the Service Worker's cache`));
       assert.equal(tags.some(([, href]) => href.endsWith("/routes/notes.js")), pathname === "/notes", route);
+      assert.equal(tags.some(([, href]) => href.endsWith("/routes/board.js")), pathname === "/board", route);
     }
 
     // Each preloaded URL is served (200, immutable): nothing points at a file the server would refuse.

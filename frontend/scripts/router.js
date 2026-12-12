@@ -108,7 +108,10 @@ export function syncNavCurrent(section) {
   });
 }
 
+let closeBoard;
 export async function renderRoute() {
+  closeBoard?.();
+  closeBoard = null;
   const previousPath = state.currentPath;
   const segments = window.location.pathname.split("/").filter(Boolean);
   const isNotesRoute = isNotesPath(window.location.pathname);
@@ -127,6 +130,12 @@ export async function renderRoute() {
     notesRoute?.releaseNotesSheet();
   }
 
+  if (segments.length === 1 && segments[0] === "board") {
+    document.body.classList.toggle("notes-route", true);
+    const board = await import("./routes/board.js");
+    if (isCurrentRender()) closeBoard = board.mountBoard(app);
+    return;
+  }
   if (!segments.length) {
     await loadHomeCatalog();
     renderHome();
