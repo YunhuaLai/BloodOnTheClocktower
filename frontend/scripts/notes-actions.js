@@ -1,4 +1,5 @@
-import { ensureNotesState, getActiveGame, getNotesSpaceToken, markNotesSetupDraftEdited } from "./notes-state.js";
+import { history } from "./notes/notes-history.js";
+import { saveNotesState, ensureNotesState, getActiveGame, getNotesSpaceToken, markNotesSetupDraftEdited } from "./notes-state.js";
 import {
   updateDayAliveCount,
   updateDayExecutedSurvived,
@@ -346,6 +347,20 @@ export function handleNotesAction(button) {
   const action = button.dataset.notesAction;
   const notes = ensureNotesState();
   const game = getActiveGame();
+
+  if (game && (action === "undo" || action === "redo")) {
+    if (!history.move(game, action)) {
+      window.alert(action === "undo" ? "没有可撤销的操作" : "没有可重做的操作");
+      return;
+    }
+    Object.assign(notes.ui, {
+      playerDrafts: {}, playerEditSession: null, playerSheetOpen: false,
+      deletedNomination: null, selectedPlayerId: "", nominationExpanded: {},
+    });
+    saveNotesState({ immediate: true });
+    renderNotesPage();
+    return;
+  }
 
   // Leaving the 玩家 tab or the game closes the player sheet: end its edit session first.
   if (["switch-tab", "go-home"].includes(action)) {

@@ -444,7 +444,7 @@ export function finishPlayerEdit() {
   }
 
   if (getPlayerDraft(player.id)) {
-    persistPlayerDraft(player.id);
+    persistPlayerDraft(player.id, session);
   }
   if (getPlayerEditSignature(player, game) === session.signature) {
     // Untouched, or changed and changed back: nothing for the timeline.
@@ -461,11 +461,11 @@ export function finishPlayerEdit() {
     text: `${getPlayerLabel(player, game)} 更新：${buildPlayerSaveSummary(player, game, JSON.parse(session.signature))}`,
     createdAt: new Date().toISOString(),
   });
-  saveNotesState();
+  saveNotesState({ historyGroup: session });
   return true;
 }
 
-export function persistPlayerDraft(playerId) {
+export function persistPlayerDraft(playerId, historyGroup) {
   const game = getActiveGame();
   const player = game?.players.find((item) => item.id === playerId);
   const draft = getPlayerDraft(playerId);
@@ -482,7 +482,7 @@ export function persistPlayerDraft(playerId) {
   // Saved, so the draft is done: a draft left behind would later write stale values (seat, status set from
   // the timeline) back over the player.
   clearPlayerDraft(playerId);
-  saveNotesState();
+  saveNotesState({ historyGroup });
 }
 
 export function updatePlayerField(playerId, field, value) {

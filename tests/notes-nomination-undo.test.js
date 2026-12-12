@@ -53,7 +53,7 @@ async function loadFrontend(t) {
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
   const modules = {
-    app: appStub,
+    directory, app: appStub,
     storage,
     state: (await load("state.js")).state,
     stateModule: await load("state.js"),
@@ -458,4 +458,42 @@ test("seats that moved some other way also refuse the old copy", async (t) => {
   assert.equal(undoBar(modules.app.innerHTML), "");
   undo(modules, 1);
   assert.equal(record(game, 1).nominations.length, 0);
+});
+
+test("global undo restores a whole vote, closes drafts and persists redo", async (t) => {
+  const m = await loadFrontend(t);
+  const game = openDayTwo(m);
+  const id = nominate(m, game, 2, 5, [1, 2, 3, 4, 6]);
+  const before = clone(game);
+  remove(m, 2, id);
+  const after = clone(game);
+  Object.assign(m.state.notes.ui, { playerSheetOpen: true, playerDrafts: { old: {} } });
+  m.actions.handleNotesAction(button("undo", {}));
+  assert.deepEqual(clone(game), { ...before, updatedAt: game.updatedAt });
+  assert.equal(m.state.notes.ui.playerSheetOpen, false);
+  assert.deepEqual(m.state.notes.ui.playerDrafts, {});
+  m.actions.handleNotesAction(button("redo", {}));
+  assert.deepEqual(clone(game), { ...after, updatedAt: game.updatedAt });
+  assert.ok([...m.storage.values()].some(value => value.includes(game.id)));
+});
+
+test("large storyteller game retains fifty steps within the default budget", async (t) => {
+  const m = await loadFrontend(t);
+  const game = m.notes.createGameFromSetup({ scriptMode: "free", playerCount: 15, mode: "storyteller" });
+  game.timeline = Array.from({ length: 300 }, (_, n) => ({
+    id: String(n), type: "info", phase: "第 5 天", text: "记录玩家发言及投票".repeat(8),
+    createdAt: new Date().toISOString(),
+  }));
+  t.diagnostic("UTF-16 bytes per snapshot: " + JSON.stringify(game).length * 2);
+  m.state.notes.games = [game];
+  m.state.notes.activeGameId = game.id;
+  m.notes.ensureNotesState();
+  const title = game.title;
+  for (let i = 0; i < 50; ++i) {
+    game.title = String(i);
+    m.notes.saveNotesState();
+  }
+  const { history } = await import(pathToFileURL(path.join(m.directory, "notes/notes-history.js")).href);
+  for (let i = 0; i < 50; ++i) assert.ok(history.move(game, "undo"));
+  assert.equal(game.title, title);
 });
