@@ -121,6 +121,7 @@ async function loadFrontend(t, { stored = null, patchNormalizeGame = false } = {
     state: (await load("state.js")).state,
     notes: await load("notes-state.js"),
     shell: await load("notes/notes-shell.js"),
+    actions: await load("notes-actions.js"),
   };
   t.after(() => {
     control.failWrites = false;
@@ -262,12 +263,52 @@ test("the banner slot is on the game page, the saved list and the setup page", a
     assert.equal(slots[0].dataset.notesSaveAlert, screen);
     assert.equal(slots[0].hidden, false, screen);
     assert.match(modules.app.innerHTML, /最近的修改没有保存到本机/, screen);
+    assert.match(modules.app.innerHTML, /data-notes-action="retry-save"/, screen);
   }
   // On the game page it is part of the sticky stage bar, not a fixed overlay.
   render(modules, "game");
   assert.match(modules.app.innerHTML, /<header class="notes-stagebar">[\s\S]*data-notes-save-alert="game"[\s\S]*<\/header>/);
   // No inline styles (CSP style-src 'self').
   assert.doesNotMatch(modules.app.innerHTML, /\sstyle="/);
+});
+
+test("retry saves retained edits without touching timestamps or replaying rejected cloud changes", async (t) => {
+  const modules = await loadFrontend(t);
+  const { notes, actions, control, storage } = modules;
+  const retry = () => actions.handleNotesAction({ dataset: { notesAction: "retry-save" } });
+  const game = createGame(modules);
+  const [slot] = render(modules, "home");
+  control.failWrites = true;
+  notes.saveNotesState({ immediate: true });
+  const timestamp = game.updatedAt;
+  let message = "";
+  window.alert = (text) => { message = text; };
+  retry();
+  assert.match(message, /仍无法保存/);
+  assert.equal(slot.hidden, false);
+  control.failWrites = false;
+  retry();
+  assert.equal(slot.hidden, true);
+  assert.equal(storedGames(modules)[0].updatedAt, timestamp);
+
+  control.failWrites = true;
+  assert.equal(notes.commitNotesCloudChanges({ spaceToken: notes.getNotesSpaceToken(), removeIds: [game.id] }), false);
+  assert.match(slot.innerHTML, /重新执行原操作/);
+  assert.doesNotMatch(slot.innerHTML, /retry-save/);
+  control.failWrites = false;
+  retry();
+  assert.equal(notes.getNotesSaveProblem(), "apply-failed");
+  assert.equal(storedGames(modules)[0].id, game.id);
+
+  control.failWrites = true;
+  game.title = "待保存";
+  notes.saveNotesState({ immediate: true });
+  control.failWrites = false;
+  storage.set(NOTES_KEY, '{"games":[]}');
+  retry();
+  assert.equal(notes.getNotesSaveProblem(), "other-tab");
+  assert.doesNotMatch(slot.innerHTML, /retry-save/);
+  assert.deepEqual(storedGames(modules), []);
 });
 
 test("importing while storage is full keeps the imported games in memory and warns", async (t) => {

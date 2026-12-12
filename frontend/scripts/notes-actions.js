@@ -6,7 +6,7 @@ import { captureSummaries } from "./notes/notes-phase-summary.js";
 import { savePhase } from "./notes/notes-replay.js";
 import { timerAction, timerSetting } from "./notes/notes-timers.js";
 import { arrangeSeats, editRoster } from "./notes/notes-roster.js";
-import { getNotesSpaceId } from "./notes-state.js";
+import { flushNotesState, getNotesSaveProblem, getNotesSpaceId } from "./notes-state.js";
 import { saveNotesState, ensureNotesState, getActiveGame, getNotesSpaceToken, markNotesSetupDraftEdited } from "./notes-state.js";
 import {
   moveHistory,
@@ -391,6 +391,13 @@ function applyClaimEdit(game,target) {
 
 export function handleNotesAction(button) {
   const action = button.dataset.notesAction;
+  if (action === "retry-save") {
+    if (getNotesSaveProblem() !== "write-failed") return;
+    if (!flushNotesState() && getNotesSaveProblem() === "write-failed") {
+      window.alert("仍无法保存到本机，请先导出备份。");
+    }
+    return;
+  }
   const notes = ensureNotesState();
   const game = getActiveGame();
 
