@@ -4,10 +4,12 @@ import {
   addSetupFabledRole,
   addFilteredSetupCustomRoles,
   addFilteredSetupFabledRoles,
+  clearLegacyCopies,
   clearSetupCustomRoles,
   copySetupRolesFromScript,
   dismissLegacyNotesWarning,
   exportAllGames,
+  exportLegacyCopies,
   exportLegacyNotes,
   handleCreateGame,
   importSetupScriptJson,
@@ -41,6 +43,18 @@ export function handleSetupAction(action, button, notes) {
 
   if (action === "dismiss-legacy-notes") {
     dismissLegacyNotesWarning();
+    return true;
+  }
+
+  if (action === "export-legacy-copies") {
+    exportLegacyCopies();
+    return true;
+  }
+
+  if (action === "clear-legacy-copies") {
+    if (clearLegacyCopies()) {
+      renderNotesPage();
+    }
     return true;
   }
 

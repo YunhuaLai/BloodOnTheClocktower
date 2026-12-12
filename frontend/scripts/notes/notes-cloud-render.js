@@ -52,7 +52,41 @@ function renderOwnershipChoices(cloud) {
         <button type="button" class="secondary-link" data-notes-action="cloud-claim-unowned">${cloud.signedIn ? "认领并同步" : "认领到游客空间"}</button>
       </div>
     </section>` : "";
-  return guest + unclaimed;
+  return guest + unclaimed + renderLegacyCleanup(cloud.legacyCleanup);
+}
+
+// 升级前留下的笔记副本（迁移快照和旧键）：只有确认每一局都已经在当前空间时，才给出删除的入口。
+function renderLegacyCleanup(cleanup) {
+  if (!cleanup) return "";
+  const keys = escapeHtml(cleanup.keys.join("、"));
+  const copies = escapeHtml(cleanup.keys.length);
+  const body = cleanup.ready
+    ? `
+      <h3>清理旧版副本</h3>
+      <p>升级前的笔记在本机还留着 ${copies} 份副本（${keys}），里面的 ${escapeHtml(cleanup.games)} 局对局都已经在当前空间里。清理只删这些副本，当前空间的对局和档案不受影响。</p>
+      <p>删除后无法恢复，这台设备上还没更新的旧版页面也将看不到这些对局。建议先备份全部。</p>
+      <div class="notes-cloud-actions">
+        <button type="button" class="primary-link" data-notes-action="export-all-games">备份全部</button>
+        <button type="button" class="secondary-link danger" data-notes-action="clear-legacy-copies">清理旧副本</button>
+      </div>`
+    : cleanup.missing
+      ? `
+      <h3>旧版副本暂不清理</h3>
+      <p>本机还留着 ${copies} 份旧版笔记副本（${keys}），其中 ${escapeHtml(cleanup.missing)} 局对局不在当前空间。删掉副本它们就没有了，所以先保留着。</p>
+      <p>${cleanup.exportable
+          ? "可以先导出这几局，用「导入备份」加回当前空间，之后这里就能清理了。"
+          : "有副本读不出来，先刷新页面或更新应用再看看。"}</p>
+      ${cleanup.exportable
+          ? `<div class="notes-cloud-actions">
+        <button type="button" class="secondary-link" data-notes-action="export-legacy-copies">导出这 ${escapeHtml(cleanup.exportable)} 局</button>
+      </div>`
+          : ""}`
+      : `
+      <h3>旧版副本暂不清理</h3>
+      <p>本机还留着 ${copies} 份旧版笔记副本（${keys}）。请先按提示处理本机存储，笔记安全保存后再来清理。</p>`;
+  return `
+    <section class="notes-cloud-choice" aria-label="旧版副本" data-notes-cloud-legacy-cleanup>${body}
+    </section>`;
 }
 
 function renderConflicts(conflicts, disabled) {
@@ -204,7 +238,7 @@ function renderCloudPanelInner(cloud = getCloudState()) {
 
 export function renderCloudPanel() {
   const cloud = getCloudState();
-  if (!cloud.configured && !cloud.unclaimed) {
+  if (!cloud.configured && !cloud.unclaimed && !cloud.legacyCleanup) {
     return "";
   }
   return `

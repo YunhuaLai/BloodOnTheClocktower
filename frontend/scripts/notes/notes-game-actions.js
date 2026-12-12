@@ -1,6 +1,6 @@
 import { applyRoster } from "./notes-roster.js";
 import { getNotesSpaceId } from "../notes-state.js";
-import { acknowledgeLegacyNotesChange, clampNumber, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getDefaultTravellerJoinedDay, getNotesSpaceToken, importNotesBackup, markNotesSetupDraftEdited, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
+import { acknowledgeLegacyNotesChange, clampNumber, clearLegacyNotesCopies, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, createLegacyCopiesBackup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getLegacyNotesCleanup, getDefaultTravellerJoinedDay, getNotesSpaceToken, importNotesBackup, markNotesSetupDraftEdited, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getGameScript, getSetupFabledRoleOptions, isFabledRole, isTravellerRole } from "../notes-claims.js";
 import { remapGameSeats } from "./notes-seat-remap.js";
 import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
@@ -990,6 +990,44 @@ export function exportLegacyNotes() {
   }
   const date = new Date().toISOString().slice(0, 10);
   downloadJson(backup, `血染钟楼-旧版页面数据-${date}.json`);
+  return true;
+}
+
+// 「清理旧版副本」: the games only the old copies still hold, so they can be imported back into this
+// space and the copies then cleaned up.
+export function exportLegacyCopies() {
+  const backup = createLegacyCopiesBackup();
+  if (!backup?.games.length) {
+    window.alert("旧版副本里的对局都已经在当前空间，不需要导出。");
+    return false;
+  }
+  const date = new Date().toISOString().slice(0, 10);
+  downloadJson(backup, `血染钟楼-旧版副本-${date}.json`);
+  return true;
+}
+
+/**
+ * 「清理旧版副本」: deletes the copies left over from before the account spaces, once every game in them
+ * is also in this space. Says exactly what goes and that it cannot be undone before deleting anything.
+ */
+export function clearLegacyCopies() {
+  const plan = getLegacyNotesCleanup();
+  if (!plan?.ready) {
+    window.alert("现在还不能清理旧版副本，请按卡片上的提示处理后再试。");
+    return false;
+  }
+  if (!window.confirm(
+    `将删除本机的 ${plan.keys.length} 份旧版笔记副本：${plan.keys.join("、")}。\n\n` +
+    `这 ${plan.games} 局对局都已经在当前空间，当前空间的对局和档案不受影响；` +
+    "但副本删除后无法恢复，这台设备上还没更新的旧版页面也将看不到它们。\n\n确定清理吗？",
+  )) {
+    return false;
+  }
+  if (!clearLegacyNotesCopies()) {
+    window.alert("清理没有完成，旧版副本仍保留在本机。请先处理本机存储提示再试。");
+    return false;
+  }
+  window.alert(`已清理 ${plan.keys.length} 份旧版副本。`);
   return true;
 }
 

@@ -3,6 +3,8 @@ import { notesAuthStorageKey, notesStorageKey } from "../state.js";
 const legacyKeys = ["botc-game-notes-v2", "botc-game-notes-v1"];
 export const legacyNotesAuthStorageKey = "botc-notes-cloud-v1";
 const pendingKey = "botc-game-notes-v3:pending";
+// What the one-time copy out of a legacy key wrote beside it; they only describe that key.
+const legacySideKeys = (key) => [`${key}-migrated-at`, `${key}-source`];
 
 export function notesSpaceKey(userId) {
   return userId ? `botc-game-notes-v3:account:${encodeURIComponent(userId)}` : notesStorageKey;
@@ -51,6 +53,8 @@ export function readPendingNotes(storage, { snapshot = false } = {}) {
   const stored = storage.getItem(pendingKey);
   if (stored != null) {
     const pending = JSON.parse(stored);
+    // The user cleaned the old copies up: there is nothing set aside, and nothing to snapshot again.
+    if (pending?.cleared === true) return null;
     if (!pending || typeof pending.raw !== "string" || !legacyKeys.includes(pending.source)) {
       throw new Error("The pending game notes could not be read");
     }
@@ -85,6 +89,32 @@ export function claimPendingNotes(storage, pending, owner) {
 
 export function pendingNotesBelongHere(pending, userId) {
   return pending && (pending.owner == null || pending.owner === userId);
+}
+
+/**
+ * Every copy of the notes this device still keeps from before they moved to the account spaces: the
+ * snapshot taken at the copy, then each old key that is still there. Empty once they are cleaned up.
+ */
+export function legacyNotesCopies(storage, pending) {
+  const copies = pending ? [{ key: pendingKey, raw: pending.raw }] : [];
+  for (const key of legacyKeys) {
+    const raw = storage.getItem(key);
+    if (raw != null) copies.push({ key, raw });
+  }
+  return copies;
+}
+
+/**
+ * Deletes every old copy and records that the one-time copy out of the old keys is over, so an old key
+ * written again later is never snapshotted (nor offered for claiming) a second time. The marker replaces
+ * the snapshot before anything is deleted: it is smaller than what it overwrites, so it cannot run out
+ * of space halfway and leave the copies behind without it.
+ */
+export function clearLegacyNotes(storage) {
+  storage.setItem(pendingKey, JSON.stringify({ cleared: true, clearedAt: new Date().toISOString() }));
+  for (const key of legacyKeys) {
+    for (const stored of [key, ...legacySideKeys(key)]) storage.removeItem(stored);
+  }
 }
 
 export function changedLegacyNotes(storage, pending) {
