@@ -520,3 +520,12 @@ test("strip only on rows with result inputs; a stale chip does not write", async
   tap("seat1=5&seat2=6");
   assert.equal(teller.roleInfo.records[0].resultEntries[0].has_demon, "yes");
 });
+test("night guide resumes skipped steps and tracks changed roles independently", async t => {
+  const { storyRender: { nightProgress } } = await loadTruth(t);
+  const items = ["a", "b"].map(id => ({ player: { id }, role: { id } }));
+  const { keys } = nightProgress(items);
+  const saved = { steps: { [keys[0]]: { status: "skip" }, [keys[1]]: { status: "done" } } };
+  assert.equal(nightProgress(items.reverse(), saved).index, 1);
+  items[0].role.id = "c";
+  assert.equal(nightProgress(items, saved).pending.length, 2);
+});
