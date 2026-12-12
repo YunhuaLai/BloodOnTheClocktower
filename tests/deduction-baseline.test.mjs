@@ -199,3 +199,13 @@ test("an exhausted analysis-wide node budget leaves greedy, approximate costs", 
   // The normal budget is enough for this game: the top world is searched exactly.
   assert.equal(analyzeWorlds(fixture.game, catalog).results[0].approximate, false);
 });
+
+test("暗流涌动：部分缺失的占卜记录和等权座位计数", () => {
+  const game = structuredClone(games[0].game);
+  game.players[4].roleInfo.records[1].resultEntries = [{}];
+  const analysis = analyzeWorlds(game, catalog, { totalNodeLimit: 0 });
+  assert.equal(analysis.unsupported.filter(item => item.status === "incomplete").length, 1);
+  assert.equal(analysis.observations.filter(item => item.sourceSeat === 5).length, 2);
+  assert.ok(analysis.approximateCount > 0);
+  assert.equal(Object.values(analysis.coverage.counts).reduce((sum, seat) => sum + seat.demon, 0), analysis.feasibleCount);
+});

@@ -1,5 +1,5 @@
 import { state } from "../state.js";
-import { buildDeductionInput } from "./notes-replay.js";
+import { buildDeductionInput, visible, actualPhase } from "./notes-replay.js";
 import { escapeHtml } from "../utils.js";
 import { getDraftOrPlayer } from "../notes-state.js";
 import {
@@ -20,6 +20,7 @@ import {
 let analysisRenderId = 0;
 
 const deductionStatusLabels = {
+  incomplete: "缺少数据",
   missing: "尚未建模",
   candidate: "候选规则待接入",
   manual: "需要人工判断",
@@ -114,7 +115,7 @@ function renderSignals(signals) {
 
   return `
     <section class="notes-world-signals">
-      <h4>最值得验证的信息</h4>
+      <h4>争议信息</h4>
       ${
         signals.some((signal) => signal.trueShare !== undefined)
           ? "<p>在可行局势中成立占比（按解释成本加权）最接近一半的信息。</p>"
@@ -186,14 +187,35 @@ function renderWorldResults(results) {
   return results.map((result, index) => renderWorldResult(result, index, twins[index])).join("");
 }
 
-function renderAnalysisPanel(game, analysis) {
+function renderCoverage(analysis, excluded) {
+  const data = analysis.coverage;
+  const rows = analysis.observations.map(item => {
+    const partial = item.usesCurrentState ? "部分参与（按当前状态）" :
+      item.sourceRoleName === "占卜师" ? "部分参与（未建模红鲱鱼）" : "完整参与";
+    return partial + " · " + item.label;
+  });
+  const counts = data?.feasible ? analysis.players.map(({ seat }) => {
+    const count = data.counts[seat];
+    return seat + "号 · 恶魔 " + (count?.demon || 0) + " / " + data.feasible +
+      "，邪恶 " + (count?.evil || 0) + " / " + data.feasible;
+  }) : [];
+  return `<details class="notes-analysis-details">
+    <summary>记录明细与规则覆盖 · 引擎 ${escapeHtml(data?.engine || "未知")}</summary>
+    <p>仅枚举阵营、恶魔和解释假设，未分配全部身份。暗流涌动以外的剧本仅供参考。</p>
+    <p>信息规则覆盖 ${data?.supported ?? "未知"} / ${data?.roles ?? "未知"} 个角色。特殊效果来源 · ${escapeHtml(data?.effects.join("、") || "无")}</p>
+    <ul>${[...rows, ...excluded].map(text => `<li>${escapeHtml(text)}</li>`).join("")}</ul>
+    ${counts.length ? `<p>可行局势占比（等权计数）。下方座位分析按解释成本加权，两者均非真实概率。</p><ul>${counts.map(text => `<li>${escapeHtml(text)}</li>`).join("")}</ul>` : ""}
+  </details>`;
+}
+
+function renderAnalysisPanel(game, analysis, excluded) {
   const evilSlots = analysis.setup.minion + analysis.setup.demon;
   const totalEvidence = analysis.observations.length + analysis.unsupported.length;
   const coverage = totalEvidence
     ? Math.round((analysis.observations.length / totalEvidence) * 100)
     : 0;
 
-  if (!analysis.observations.length && !analysis.unsupported.length) {
+  if (!analysis.observations.length && !analysis.unsupported.length && !excluded.length) {
     return renderAnalysisGuide();
   }
 
@@ -209,6 +231,8 @@ function renderAnalysisPanel(game, analysis) {
 
       <section class="notes-analysis-signals">
         <h4>证据覆盖 ${coverage}%</h4>
+        ${analysis.approximateCount ? `<p>近似求解 · ${analysis.approximateCount} 个局势使用估算成本，排序和占比可能变化。</p>` : ""}
+        ${renderCoverage(analysis, excluded)}
         <p>匹配分只用于比较本次候选局势，不代表真实概率。</p>
         <ul>
           <li>${escapeHtml(`参与排序 ${analysis.observations.length} 条；未参与 ${analysis.unsupported.length} 条；枚举 ${analysis.worldsChecked} 个局势${
@@ -280,20 +304,22 @@ function renderAnalysisError() {
   `;
 }
 
-async function hydrateAnalysis(panelId, game) {
+async function hydrateAnalysis(panelId, game, excluded) {
   const panel = document.getElementById(panelId);
   if (!panel) {
     return;
   }
 
   try {
-    const analysis = await loadWorldlineAnalysis(game);
+    const analysis = await loadWorldlineAnalysis(game, ({ checked, total }) => {
+      panel.textContent = "正在复核局势 " + checked + " / " + total;
+    });
     const currentPanel = document.getElementById(panelId);
     if (!currentPanel) {
       return;
     }
 
-    currentPanel.outerHTML = renderAnalysisPanel(game, analysis);
+    currentPanel.outerHTML = renderAnalysisPanel(game, analysis, excluded);
   } catch (error) {
     if (isStaleAnalysisError(error)) {
       return; // The game changed; the newer render's own panel shows the newer analysis.
@@ -308,13 +334,21 @@ async function hydrateAnalysis(panelId, game) {
 
 export function renderBeyondWorldlineAnalysis(game) {
   const analysisGame = buildAnalysisGame(game);
+  const excluded = game.players.map(getDraftOrPlayer).flatMap(player =>
+    [...(player.claimHistory || []), ...(player.roleInfo?.records || [])]
+      .filter(record => record.includeInDeduction === false && visible(record, actualPhase(game), "player"))
+      .map(record => {
+        const at = record.occurredPhase || record;
+        return "主动排除 · " + player.seat + "号 第" + at.phaseNumber +
+          (at.phaseType === "night" ? "夜 " : "天 ") + (record.role || "技能记录");
+      }));
   const cachedAnalysis = getCachedWorldlineAnalysis(analysisGame);
 
   if (cachedAnalysis) {
-    return renderAnalysisPanel(analysisGame, cachedAnalysis);
+    return renderAnalysisPanel(analysisGame, cachedAnalysis, excluded);
   }
 
   const panelId = `notesWorldAnalysis-${(analysisRenderId += 1)}`;
-  queueMicrotask(() => hydrateAnalysis(panelId, analysisGame));
+  queueMicrotask(() => hydrateAnalysis(panelId, analysisGame, excluded));
   return renderAnalysisLoading(panelId);
 }

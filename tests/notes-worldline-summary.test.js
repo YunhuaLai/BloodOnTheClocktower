@@ -242,9 +242,10 @@ test("the notices: every world conflicting, and information judged on the curren
 
 test("the 推理 panel shows the summary above the world list, and older responses still render", async (t) => {
   const { html } = await renderPanel(t, analysis());
+  assert.match(html, /完整参与/);
   const conflict = html.indexOf("所有局势都有冲突");
   const seats = html.indexOf("座位占比");
-  const signals = html.indexOf("最值得验证的信息");
+  const signals = html.indexOf("争议信息");
   const list = html.indexOf("notes-world-list");
   assert.equal(conflict, -1);
   assert.ok(seats > 0 && seats < signals && signals < list);

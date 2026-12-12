@@ -34,8 +34,14 @@ let workerBroken = false;
 let running = null; // { id, signature, resolve, reject, timer }
 let nextRequestId = 0;
 
+let lastRoles, lastScripts, rulesRevision = 0;
 function getAnalysisSignature(game) {
-  return JSON.stringify(game);
+  if (lastRoles !== state.roles || lastScripts !== state.scripts) {
+    lastRoles = state.roles;
+    lastScripts = state.scripts;
+    rulesRevision++;
+  }
+  return JSON.stringify(["3.1", rulesRevision, game]);
 }
 
 function staleError() {
@@ -125,6 +131,10 @@ onNotesSpaceChange(() => {
 function handleWorkerMessage(event) {
   workerAnswered = true;
   const { id, analysis, invalid, error, elapsedMs } = event.data || {};
+  if (event.data?.progress) {
+    if (running?.id === id) running.onProgress?.(event.data.progress);
+    return;
+  }
   settleRunning(id, (request) => {
     if (invalid) {
       request.reject(new Error(`Invalid game payload: ${invalid.join("; ")}`));
@@ -200,7 +210,7 @@ function analyzeInWorker(game, signature) {
     running = { id, signature, resolve, reject, timer: null };
     try {
       const catalog = selectDeductionCatalog(game, { roles: state.roles, scripts: state.scripts });
-      activeWorker.postMessage({ id, game, catalog });
+      activeWorker.postMessage({ id, game, catalog, reportProgress: true });
       running.timer = globalThis.setTimeout(() => handleWorkerTimeout(id), ANALYSIS_WORKER_TIMEOUT_MS);
     } catch (error) {
       clearRunning();
@@ -235,7 +245,7 @@ export function getCachedWorldlineAnalysis(game) {
   return cached?.status === "fulfilled" ? cached.analysis : null;
 }
 
-export function loadWorldlineAnalysis(game) {
+export function loadWorldlineAnalysis(game, onProgress) {
   const signature = getAnalysisSignature(game);
   const cached = analysisCache.get(signature);
 
@@ -262,6 +272,8 @@ export function loadWorldlineAnalysis(game) {
     },
   );
 
+  if (running?.signature === signature) running.onProgress = onProgress;
+  if (analysisCache.size >= 12) analysisCache.delete(analysisCache.keys().next().value);
   analysisCache.set(signature, { status: "pending", promise });
   return promise;
 }
