@@ -367,16 +367,6 @@ function findColorLiterals(declaration) {
 
 // The places allowed to keep a literal, by file + selector + declaration: they look the same in both palettes.
 const SANCTIONED_LITERALS = [
-  // The home page's featured card: always dark, with a white action button.
-  ["home.css", ".directory-card--featured", "color: #fff"],
-  ["home.css", ".directory-card--featured", "background: linear-gradient(135deg, rgba(21, 21, 21, 0.94), rgba(67, 21, 27, 0.94)), #151515"],
-  [
-    "home.css",
-    ".directory-card--featured .eyebrow, .directory-card--featured > p:not(.eyebrow), .directory-card--featured .directory-meta span",
-    "color: rgba(255, 255, 255, 0.78)",
-  ],
-  ["home.css", ".directory-card--featured .card-action", "color: #151515"],
-  ["home.css", ".directory-card--featured .card-action", "background: #fff"],
   // The storyteller's privacy cover: always dark (--privacy-bg), white text.
   ["notes/storyteller.css", ".story-privacy-bar.is-active, .story-privacy-shield", "color: #fff"],
   ["notes/storyteller.css", ".story-privacy-bar.is-active span, .story-privacy-shield p", "color: rgba(255, 255, 255, 0.72)"],
