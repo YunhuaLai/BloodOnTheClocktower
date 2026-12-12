@@ -19,12 +19,15 @@
   border-color: var(--ink);
 }
 
-.notes-saved-bulk-actions .secondary-link.danger {
+/* 删除性质的按钮（批量删除、清理旧版副本）：红字红框，hover 时整块变红。 */
+.notes-saved-bulk-actions .secondary-link.danger,
+.notes-cloud-actions .secondary-link.danger {
   color: var(--red);
   border-color: var(--red);
 }
 
-.notes-saved-bulk-actions .secondary-link.danger:hover {
+.notes-saved-bulk-actions .secondary-link.danger:hover,
+.notes-cloud-actions .secondary-link.danger:hover {
   color: var(--on-fill);
   background: var(--red);
   border-color: var(--red);
