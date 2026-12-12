@@ -972,12 +972,12 @@ export function exportAllGames() {
   downloadJson(backup, `血染钟楼-对局备份-${date}.json`);
 }
 
-// The 「旧版页面修改了笔记」 banner: what an old page stored under the old key, as a backup file that
-// 导入 can restore from (games whose id is taken come in as new games).
+// The 「旧版页面修改了笔记」 banner: the games an old page created or changed under the old key after the
+// copy, as a backup file that 导入 can restore from (games whose id is taken come in as new games).
 export function exportLegacyNotes() {
   const backup = getLegacyNotesBackup();
   if (!backup?.games.length) {
-    window.alert("旧版数据里没有对局。");
+    window.alert("旧版页面在升级后没有新建或修改过对局，不需要导出。");
     return false;
   }
   const date = new Date().toISOString().slice(0, 10);

@@ -4,7 +4,9 @@
 // CSP 也不允许外部脚本）。本地 localStorage 仍是主存储：没登录、断网或云端出错时，对局照常保存在本机，
 // 下次同步时再合并。合并规则见 notes-cloud-merge.js。
 //
-// 登录信息和同步基线存在 localStorage 的 botc-notes-cloud-v1，和对局数据分开。
+// 登录信息存在 localStorage 的 botc-notes-cloud-v1（和旧版页面共用：刷新令牌只能用一次，两边要看到同一份）；
+// 同步基线存在 botc-notes-cloud-base-v2，只属于读写新键 botc-game-notes-v2 的页面。旧版页面的基线描述的是
+// 旧键里的对局，混用会让一边把另一边新建的对局当成"本地已删除"去写墓碑。
 
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "../cloud-config.js";
 import { NOTES_SCHEMA_VERSION, supportsNotesVersion } from "./notes-backup.js";
@@ -12,12 +14,15 @@ import { protectedGameIds, applyCloudChanges, ensureNotesState, flushNotesState,
 import { getGameVersion, isNewerFormatRow, planCloudSync, toTime } from "./notes-cloud-merge.js";
 
 export const cloudStorageKey = "botc-notes-cloud-v1";
+export const cloudBaseStorageKey = "botc-notes-cloud-base-v2";
 const TABLE_PATH = "/rest/v1/notes_games";
 const PUSH_DELAY_MS = 4000;
 const REQUEST_TIMEOUT_MS = 20000;
 // Coming back to the page (visibilitychange / online) syncs at most this often.
 const RESUME_SYNC_INTERVAL_MS = 30000;
 const PULL_CHUNK_SIZE = 20;
+// The list is read in pages (PostgREST caps a response at its max-rows, 1000 on Supabase by default).
+const LIST_PAGE_SIZE = 500;
 // Every row this client writes to needs its server revision; one without (or with a format this client does
 // not know) is left alone.
 function compatibleRow(row) {
@@ -62,21 +67,43 @@ function createEmptyStored() {
   return { session: null, syncedVersions: {}, lastSyncedAt: "" };
 }
 
-function readStored() {
+function readJson(key) {
   try {
-    const parsed = JSON.parse(window.localStorage.getItem(cloudStorageKey) || "null");
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      return {
-        session: isValidSession(parsed.session) ? parsed.session : null,
-        syncedVersions:
-          parsed.syncedVersions && typeof parsed.syncedVersions === "object" ? parsed.syncedVersions : {},
-        lastSyncedAt: typeof parsed.lastSyncedAt === "string" ? parsed.lastSyncedAt : "",
-      };
-    }
+    const parsed = JSON.parse(window.localStorage.getItem(key) || "null");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
   } catch (error) {
     console.warn("Could not read the cloud sync settings", error);
+    return null;
   }
-  return createEmptyStored();
+}
+
+function readBase(value) {
+  return {
+    syncedVersions:
+      value?.syncedVersions && typeof value.syncedVersions === "object" && !Array.isArray(value.syncedVersions)
+        ? value.syncedVersions
+        : {},
+    lastSyncedAt: typeof value?.lastSyncedAt === "string" ? value.lastSyncedAt : "",
+  };
+}
+
+function readStored() {
+  const shared = readJson(cloudStorageKey);
+  const session = isValidSession(shared?.session) ? shared.session : null;
+  const userId = session?.user?.id || "";
+  const own = readJson(cloudBaseStorageKey);
+  let base;
+  if (!own) {
+    // First run of this version: start from the base the older page kept, which describes the same games
+    // (they were copied to the new key as they were).
+    base = readBase(shared);
+  } else if ((own.userId || "") === userId) {
+    base = readBase(own);
+  } else {
+    // Another account signed in on another page since: this base says nothing about it.
+    base = readBase(null);
+  }
+  return { session, ...base };
 }
 
 function getStored() {
@@ -87,8 +114,17 @@ function getStored() {
 }
 
 function writeStored() {
+  const { session, syncedVersions, lastSyncedAt } = getStored();
   try {
-    window.localStorage.setItem(cloudStorageKey, JSON.stringify(getStored()));
+    // The shared key keeps whatever base an older page stored there, unless the account changed.
+    const shared = readJson(cloudStorageKey);
+    const sameUser = (shared?.session?.user?.id || "") === (session?.user?.id || "");
+    const legacyBase = sameUser ? readBase(shared) : readBase(null);
+    window.localStorage.setItem(cloudStorageKey, JSON.stringify({ session, ...legacyBase }));
+    window.localStorage.setItem(
+      cloudBaseStorageKey,
+      JSON.stringify({ userId: session?.user?.id || "", syncedVersions, lastSyncedAt }),
+    );
   } catch (error) {
     console.warn("Could not save the cloud sync settings", error);
   }
@@ -436,9 +472,18 @@ function quoteFilterValue(value) {
 }
 
 async function fetchRemoteRows() {
-  const rows = await authedRequest(`${TABLE_PATH}?select=game_id,deleted,client_updated_at,schema_version,revision,updated_at`);
-  if (!Array.isArray(rows)) throw new CloudError("云端清单无效。");
-  return rows;
+  const all = [];
+  for (let offset = 0; ; offset += LIST_PAGE_SIZE) {
+    const rows = await authedRequest(
+      `${TABLE_PATH}?select=game_id,deleted,client_updated_at,schema_version,revision,updated_at` +
+        `&order=game_id.asc&limit=${LIST_PAGE_SIZE}&offset=${offset}`,
+    );
+    if (!Array.isArray(rows)) throw new CloudError("云端清单无效。");
+    all.push(...rows);
+    if (rows.length < LIST_PAGE_SIZE) {
+      return all;
+    }
+  }
 }
 
 async function fetchRemoteGames(ids, manifest, blocked) {

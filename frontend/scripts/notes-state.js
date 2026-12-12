@@ -28,6 +28,8 @@ let unreadableStoredGames = [];
 const storageFormat = 3;
 const legacyKey = "botc-game-notes-v1";
 const migrationKey = notesStorageKey + "-source";
+// When the old key was copied: 「导出旧版数据」 offers only the games an old page changed after it.
+const migrationTimeKey = notesStorageKey + "-migrated-at";
 let loadedRaw;
 let storageWarning = "";
 // Set when the old key could not be copied to the new one (storage full): the notes are shown from the
@@ -59,7 +61,15 @@ function readNotesStorage() {
   }
   // The page may have stopped after copying but before recording the source.
   if (marker == null && source != null && raw === source) {
-    storage.setItem(migrationKey, fingerprint(source));
+    try {
+      storage.setItem(migrationTimeKey, new Date().toISOString());
+      storage.setItem(migrationKey, fingerprint(source));
+    } catch (error) {
+      // Without the record a save would look like an old page's change: stay read-only, retry next load.
+      console.warn("Could not record the copy of the game notes; showing them read-only", error);
+      migrationCopyFailed = true;
+      return raw;
+    }
   }
   if ((marker ?? "absent") !== fingerprint(source) && raw !== source) {
     storageWarning = "legacy-changed";
@@ -90,17 +100,27 @@ export function protectedGameIds() {
 }
 
 /**
- * What an old page (from before the notes moved to their new key) has stored since then, as an importable
- * backup, or null. Used by the 「旧版页面修改了笔记」 banner: the old data is never merged by itself.
+ * The games an old page (from before the notes moved to their new key) created or changed after the copy,
+ * as an importable backup, or null. Used by the 「旧版页面修改了笔记」 banner: the old data is never merged
+ * by itself, and games untouched since the copy are left out so importing does not duplicate them.
  */
 export function getLegacyNotesBackup() {
   try {
-    const raw = window.localStorage.getItem(legacyKey);
+    const storage = window.localStorage;
+    const raw = storage.getItem(legacyKey);
     const parsed = raw ? JSON.parse(raw) : null;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !Array.isArray(parsed.games)) {
       return null;
     }
-    return createNotesBackupEnvelope(parsed.games, parsed.activeGameId || "");
+    const migratedAt = Date.parse(storage.getItem(migrationTimeKey) || "");
+    const games = parsed.games.filter((game) => {
+      if (!Number.isFinite(migratedAt)) {
+        return true;
+      }
+      const changedAt = Date.parse(game?.updatedAt || game?.createdAt || "");
+      return !Number.isFinite(changedAt) || changedAt > migratedAt;
+    });
+    return games.length ? createNotesBackupEnvelope(games, "") : null;
   } catch (error) {
     console.warn("Could not read the old game notes", error);
     return null;
@@ -117,10 +137,11 @@ export function acknowledgeLegacyNotesChange() {
     return false;
   }
   if (storageWarning === "legacy-changed") {
-    storageWarning = "";
+    // Games this version cannot read are still kept as they are: keep saying so.
+    storageWarning = unreadableStoredGames.some((game) => !supportsNotesVersion(game)) ? "upgrade" : "";
   }
   if (notesSaveProblem === "legacy-changed") {
-    setNotesSaveProblem("");
+    setNotesSaveProblem(storageWarning);
   }
   return true;
 }
@@ -946,8 +967,9 @@ function loadNotesState() {
     } catch (error) {
       console.warn("Failed to load a saved game; it is kept as stored", error);
       unreadableStoredGames.push(game);
-      // Saving being off (copy to the new key failed) is the more urgent message.
-      if (!supportsNotesVersion(game) && !notesWritesBlocked) {
+      // Saving being off (copy to the new key failed) is the more urgent message, and the old page's changes
+      // come first because they can be dealt with (「已处理」 then brings this one back).
+      if (!supportsNotesVersion(game) && !notesWritesBlocked && storageWarning !== "legacy-changed") {
         storageWarning = "upgrade";
         setNotesSaveProblem(storageWarning);
       }

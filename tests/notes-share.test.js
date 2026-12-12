@@ -78,6 +78,12 @@ function createFakeSupabase() {
           const ids = JSON.parse(`[${filter.replace(/^in\.\(/, "").replace(/\)$/, "")}]`);
           list = list.filter((row) => ids.includes(row.game_id));
         }
+        if (parsed.searchParams.get("order") === "game_id.asc") {
+          list.sort((a, b) => (a.game_id < b.game_id ? -1 : a.game_id > b.game_id ? 1 : 0));
+        }
+        const offset = Number(parsed.searchParams.get("offset") || 0);
+        const limit = parsed.searchParams.has("limit") ? Number(parsed.searchParams.get("limit")) : Infinity;
+        list = list.slice(offset, offset + limit);
         return json(200, list.map((row) => Object.fromEntries(columns.map((column) => [column, row[column]]))));
       }
       throw new Error("Direct write to notes_games");
