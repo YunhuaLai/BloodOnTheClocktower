@@ -333,7 +333,7 @@ export function trimRoleInfoRecords(records) {
         targets.push(target);
         results.push(result);
       }
-      return { ...normalizeRecordPhase(record.phaseType, record.phaseNumber), targetEntries: targets, resultEntries: results };
+      return { ...record, ...normalizeRecordPhase(record.phaseType, record.phaseNumber), targetEntries: targets, resultEntries: results };
     })
     .filter((record) => record.targetEntries.length || record.resultEntries.length);
 }

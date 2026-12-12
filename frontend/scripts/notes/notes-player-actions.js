@@ -1,3 +1,4 @@
+import { mainClaim } from "./notes-claim-history.js";
 import { actualPhase, phase as recordPhase } from "./notes-replay.js";
 import { clearPlayerDraft, clonePlayerForDraft, cloneRoleInfo, getActiveGame, getPlayerDraft, saveNotesState, setPlayerDraft } from "../notes-state.js";
 import { noteAlignmentOptions, noteConditionOptions, noteStatusOptions, noteTagOptions, state } from "../state.js";
@@ -218,6 +219,7 @@ export function updatePlayerDraftRoleInfo(playerId, section, index, field, value
     return false;
   }
 
+  if (getAbilityRecordSource(game) === "player" && mainClaim(draft)) record.claimId ||= mainClaim(draft).id;
   record.occurredPhase ||= recordPhase(record);
   record.learnedPhase ||= recordIsFilled(record) ? recordPhase(record) : actualPhase(game);
   record.visibility ||= game.mode === "storyteller" ? "storyteller" : "private";

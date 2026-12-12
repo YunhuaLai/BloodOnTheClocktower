@@ -191,6 +191,7 @@ export function assignRandomStorytellerRoles() {
     player.ghostVoteSource = "";
     player.condition = "sober";
     player.claim = "";
+    delete player.claimHistory;
     player.alignment = "unknown";
     player.storytellerNotes = "";
     player.roleInfo = createEmptyRoleInfo();

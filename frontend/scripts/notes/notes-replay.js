@@ -19,10 +19,10 @@ export function visible(record, end, view) {
   if (view === "omniscient") return true;
   return record.visibility !== "storyteller" && by(record.learnedPhase || record.occurredPhase || record, end);
 }
-const judgement = "alignment tags condition notes extraInfo";
+const judgement = "alignment tags condition notes extraInfo guessedRole";
 function references(game) {
   return copy({
-    players: game.players.map(p => pick(p,"id seat name isTraveller seatType joinedDay status death roleInfo claimHistory")),
+    players: game.players.map(p => pick(p,"id seat name guessedRole isTraveller seatType joinedDay status death roleInfo claimHistory")),
     dayRecords: game.dayRecords, autoExecutionApplied: game.autoExecutionApplied,
   });
 }
@@ -70,7 +70,7 @@ function evidence(info, end, view, live, deduction, roles) {
   if (!Array.isArray(info.records)) return live && view === "player" ?
     { version:2, roleId:info.roleId, targetEntries:entries(info.targetEntries,schema?.target), resultEntries:entries(info.resultEntries,schema?.result) } : undefined;
   const records = info.records.filter(r => visible(r,end,view) && (!deduction || r.includeInDeduction !== false)).map(r => ({
-    ...phase(r), targetEntries:entries(r.targetEntries,schema?.target), resultEntries:entries(r.resultEntries,schema?.result),
+    ...phase(r), ...(r.claimId ? {claimId:r.claimId} : {}), targetEntries:entries(r.targetEntries,schema?.target), resultEntries:entries(r.resultEntries,schema?.result),
     ...deduction ? {} : view === "public" ? { visibility:"public", publishedPhase:phase(r.publishedPhase), learnedPhase:phase(r.publishedPhase) }
       : { learnedPhase:phase(r.learnedPhase) || phase(r), estimated:!r.learnedPhase || r.estimated === true },
   }));
@@ -103,10 +103,26 @@ export function restorePhase(game, { at = phase(game), view = "player", deductio
     const player = pick(p,"id seat isTraveller seatType joinedDay status");
     if (view !== "public") Object.assign(player,pick(p,judgement));
     if (p.death && by(p.death,at)) player.death = pick(p.death,view === "public" ? "phaseType phaseNumber" : "phaseType phaseNumber cause");
-    const claims = list(current.claimHistory).filter(c => visible(c,at,view) && !by(c.withdrawnPhase,at));
-    player.claim = claims.filter(c => c.primary !== false).at(-1)?.role || (live && view === "player" && !current.claimHistory ? current.claim || "" : "");
-    const info = evidence((sameSeats ? current : p).roleInfo,at,view,live,deduction,roles);
-    if (info) player.roleInfo = info;
+    const claims = list(current.claimHistory).filter(c => (visible(c,at,view) ||
+      (live && view === "player" && !c.occurredPhase && c.visibility !== "storyteller")) && !by(c.withdrawnPhase,at));
+    const primary = claims.filter(c => c.primary !== false).sort((a,b) => {
+      const rank = c => phaseIndex(by(c.primaryPhase,at) && view !== "public" ? c.primaryPhase :
+        view === "public" ? c.publishedPhase : c.learnedPhase || c.occurredPhase);
+      return rank(a) - rank(b);
+    }).at(-1);
+    player.claim = primary?.role || (live && view === "player" && !current.claimHistory ? current.claim || "" : "");
+    if (!deduction && claims.length) player.claimHistory = claims.map(c => ({
+      ...pick(c,"id playerId role primary visibility occurredPhase"),
+      ...(view === "public" ? { learnedPhase:phase(c.publishedPhase), publishedPhase:phase(c.publishedPhase) } :
+        { learnedPhase:phase(c.learnedPhase) || phase(c.occurredPhase), estimated:!c.learnedPhase }),
+    }));
+    const owner = sameSeats ? current : p;
+    const archived = sameSeats ? primary : list(p.claimHistory).find(c => c.id === primary?.id);
+    const selected = primary && primary.role !== owner.claim && archived?.roleInfo ? archived.roleInfo : owner.roleInfo;
+    const info = evidence(selected,at,view,live,deduction,roles);
+    if (info?.records) info.records = info.records.filter(r => !r.claimId || r.claimId === primary?.id);
+    if (deduction && info?.records) info.records.forEach(r => { delete r.claimId; });
+    if (info && (!info.records || info.records.length)) player.roleInfo = info;
     return player;
   });
   return copy(result);
