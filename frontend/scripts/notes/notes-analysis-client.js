@@ -11,6 +11,7 @@
 // milliseconds for the analysis it cancels.
 
 import { selectDeductionCatalog } from "../deduction/catalog-subset.js";
+import { getNotesSpaceToken, onNotesSpaceChange } from "../notes-state.js";
 import { state } from "../state.js";
 
 const WORKER_URL = new URL("./notes-analysis-worker.js", import.meta.url);
@@ -112,6 +113,15 @@ function discardWorker() {
   }
 }
 
+onNotesSpaceChange(() => {
+  const request = clearRunning();
+  discardWorker();
+  request?.reject(staleError());
+  analysisCache.clear();
+  stats.source = null;
+  stats.elapsedMs = null;
+});
+
 function handleWorkerMessage(event) {
   workerAnswered = true;
   const { id, analysis, invalid, error, elapsedMs } = event.data || {};
@@ -159,9 +169,15 @@ function getWorker() {
     return null;
   }
 
-  worker.addEventListener("message", handleWorkerMessage);
-  worker.addEventListener("error", handleWorkerError);
-  worker.addEventListener("messageerror", handleWorkerError);
+  const createdWorker = worker;
+  createdWorker.addEventListener("message", (event) => {
+    if (worker === createdWorker) handleWorkerMessage(event);
+  });
+  const onError = (event) => {
+    if (worker === createdWorker) handleWorkerError(event);
+  };
+  createdWorker.addEventListener("error", onError);
+  createdWorker.addEventListener("messageerror", onError);
   return worker;
 }
 
@@ -193,7 +209,7 @@ function analyzeInWorker(game, signature) {
   });
 }
 
-async function runWorldlineAnalysis(game, signature) {
+async function runWorldlineAnalysis(game, signature, space) {
   const inWorker = analyzeInWorker(game, signature);
   if (inWorker) {
     try {
@@ -206,7 +222,9 @@ async function runWorldlineAnalysis(game, signature) {
     }
   }
 
+  if (space !== getNotesSpaceToken()) throw staleError();
   const analysis = await fetchWorldlineAnalysis(game);
+  if (space !== getNotesSpaceToken()) throw staleError();
   stats.source = "api";
   stats.elapsedMs = null;
   return analysis;
@@ -229,8 +247,10 @@ export function loadWorldlineAnalysis(game) {
     return cached.promise;
   }
 
-  const promise = runWorldlineAnalysis(game, signature).then(
+  const space = getNotesSpaceToken();
+  const promise = runWorldlineAnalysis(game, signature, space).then(
     (analysis) => {
+      if (space !== getNotesSpaceToken()) throw staleError();
       analysisCache.set(signature, { status: "fulfilled", analysis });
       return analysis;
     },
@@ -238,7 +258,7 @@ export function loadWorldlineAnalysis(game) {
       if (analysisCache.get(signature)?.promise === promise) {
         analysisCache.delete(signature);
       }
-      throw error;
+      throw space === getNotesSpaceToken() ? error : staleError();
     },
   );
 

@@ -1,3 +1,4 @@
+import { onNotesSpaceChange } from "../notes-state.js";
 import { escapeHtml } from "../utils.js";
 import { getClaimAbbreviation, isTravellerPlayer } from "./notes-core.js";
 
@@ -11,6 +12,7 @@ import { getClaimAbbreviation, isTravellerPlayer } from "./notes-core.js";
 const deadStatuses = ["night-dead", "executed"];
 const seatFilterValues = ["alive", "dead", "notSelf"];
 let openKey = "";
+onNotesSpaceChange(() => { openKey = ""; });
 
 export function getOpenSeatPickerKey() {
   return openKey;

@@ -1,4 +1,4 @@
-import { ensureNotesState, getActiveGame } from "./notes-state.js";
+import { ensureNotesState, getActiveGame, getNotesSpaceToken, markNotesSetupDraftEdited } from "./notes-state.js";
 import {
   updateDayAliveCount,
   updateDayExecutedSurvived,
@@ -54,8 +54,10 @@ export async function handleSetupScriptImportFile(target) {
     return;
   }
 
+  const spaceToken = getNotesSpaceToken();
   await importSetupScriptFile(file);
   target.value = "";
+  if (spaceToken !== getNotesSpaceToken()) return;
   renderNotesPage();
   document.querySelector("#setupScriptImportResult")?.scrollIntoView?.({ block: "nearest" });
 }
@@ -69,6 +71,7 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
       setupField.dataset.setupField,
       target.value,
     );
+    markNotesSetupDraftEdited();
     if (shouldRerender) {
       renderNotesPage();
     } else if (["scriptQuery", "title"].includes(setupField.dataset.setupField)) {
@@ -352,7 +355,7 @@ export function handleNotesAction(button) {
     notes.ui.phasePickerOpen = false;
   }
 
-  if (handleCloudAction(action)) {
+  if (handleCloudAction(action, button)) {
     return;
   }
 
@@ -360,7 +363,11 @@ export function handleNotesAction(button) {
     return;
   }
 
+  const previousSetupDraft = notes.ui.setupDraft;
   if (handleSetupAction(action, button, notes)) {
+    if (action !== "new-game" && notes.ui.screen === "setup" && notes.ui.setupDraft !== previousSetupDraft) {
+      markNotesSetupDraftEdited();
+    }
     return;
   }
 

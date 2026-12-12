@@ -2,7 +2,7 @@ import { countAliveForDay, countPlayersOnDay, findDeadVoteConflict, getDayAliveC
 import { newTimelineTypeOptions, state, timelineTypeOptions } from "../state.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
 import { formatPhaseLabel, getMaxSeatNumber, getPlayerLabel, isTravellerPlayer } from "./notes-core.js";
-import { cloneSuspectedRoles } from "../notes-state.js";
+import { cloneSuspectedRoles, onNotesSpaceChange } from "../notes-state.js";
 import { renderBeyondWorldlineAnalysis } from "./notes-worldline-analysis.js";
 import { renderNotesSheet } from "./notes-sheet.js";
 import { isDeadVoterOnDay, isGhostVoteUsed } from "./notes-death.js";
@@ -831,6 +831,10 @@ export function buildTimelineGroups(game) {
 const timelineGroupOverrides = new Map();
 // Groups to show at their default on the next render, whatever the page still shows (see revealTimelineGroup).
 const revealedTimelineGroups = new Set();
+onNotesSpaceChange(() => {
+  timelineGroupOverrides.clear();
+  revealedTimelineGroups.clear();
+});
 
 export function rememberTimelineGroupState(root) {
   root?.querySelectorAll?.("details[data-timeline-group]").forEach((element) => {

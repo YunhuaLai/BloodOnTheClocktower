@@ -1,4 +1,4 @@
-import { acknowledgeLegacyNotesChange, clampNumber, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getDefaultTravellerJoinedDay, importNotesBackup, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
+import { acknowledgeLegacyNotesChange, clampNumber, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getDefaultTravellerJoinedDay, getNotesSpaceToken, importNotesBackup, markNotesSetupDraftEdited, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getGameScript, getSetupFabledRoleOptions, isFabledRole, isTravellerRole } from "../notes-claims.js";
 import { remapGameSeats } from "./notes-seat-remap.js";
 import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
@@ -374,6 +374,7 @@ export async function importSetupScriptFile(file) {
     return false;
   }
 
+  const spaceToken = getNotesSpaceToken();
   // 读文件是异步的，期间草稿可能变了：每次都从 state 取最新的。
   const currentDraft = () => state.notes.ui.setupDraft || createDefaultSetupDraft();
   const fail = (error) => {
@@ -391,9 +392,11 @@ export async function importSetupScriptFile(file) {
   try {
     text = await file.text();
   } catch (error) {
+    if (spaceToken !== getNotesSpaceToken()) return false;
     console.warn("Failed to read script JSON", error);
     return fail("文件读取失败，请重新选择。");
   }
+  if (spaceToken !== getNotesSpaceToken()) return false;
 
   const pastedText = currentDraft().scriptImportText || "";
   const imported = importSetupScriptJson(text);
@@ -401,6 +404,7 @@ export async function importSetupScriptFile(file) {
     // 文件内容不放进粘贴框，免得一大段乱码占满屏幕。
     state.notes.ui.setupDraft = { ...currentDraft(), scriptImportText: pastedText };
   }
+  if (imported) markNotesSetupDraftEdited();
   return imported;
 }
 
@@ -508,10 +512,13 @@ export function adjustSuspectedRoles(step) {
 }
 
 export function updateTimelineDraft(field, value) {
-  const ui = ensureNotesState().ui;
+  const { activeGameId, ui } = ensureNotesState();
+  if (ui.timelineDraftGameId !== activeGameId) ui.timelineDraft = { type: "info", text: "" };
   ui.timelineDraft = { type: "info", text: "", ...(ui.timelineDraft || {}) };
   if (field === "type" || field === "text") {
     ui.timelineDraft[field] = String(value || "");
+    ui.timelineDraftGameId = activeGameId;
+    saveNotesState({ touch: false });
   }
 }
 
@@ -541,6 +548,7 @@ export function addTimelineEntry() {
     createdAt: new Date().toISOString(),
   });
   ui.timelineDraft = { type: "info", text: "" };
+  ui.timelineDraftGameId = "";
   ui.timelineComposeOpen = false;
   revealTimelineGroup(game, game.phaseType, game.phaseNumber);
   saveNotesState();
@@ -1002,13 +1010,17 @@ export async function importNotesBackupFile(file) {
     return false;
   }
 
+  const spaceToken = getNotesSpaceToken();
   try {
-    const payload = JSON.parse(await file.text());
+    const text = await file.text();
+    if (spaceToken !== getNotesSpaceToken()) return false;
+    const payload = JSON.parse(text);
     const importedCount = importNotesBackup(payload);
     renderNotesPage();
     window.alert(`已恢复 ${importedCount} 个对局。原有对局未被覆盖。`);
     return true;
   } catch (error) {
+    if (spaceToken !== getNotesSpaceToken()) return false;
     console.warn("Failed to import game notes", error);
     window.alert(error instanceof Error ? error.message : "备份导入失败。");
     return false;
@@ -1087,7 +1099,14 @@ export function openGameById(gameId) {
   // The 时间线 sheet, its draft and the past-day editor belong to the game they were opened in.
   notes.ui.timelineComposeOpen = false;
   notes.ui.phasePickerOpen = false;
-  notes.ui.timelineDraft = { type: "info", text: "" };
+  if (notes.ui.timelineDraftGameId !== nextGame.id) {
+    notes.ui.timelineDraft = { type: "info", text: "" };
+    notes.ui.timelineDraftGameId = "";
+  }
+  if (notes.ui.playerDraftGameId !== nextGame.id) {
+    notes.ui.playerDrafts = {};
+    notes.ui.playerDraftGameId = "";
+  }
   notes.ui.timelineEditDay = 0;
   // Cards opened or folded by hand were the previous game's.
   notes.ui.nominationExpanded = {};
@@ -1204,6 +1223,7 @@ export function handleCreateGame() {
   state.notes.ui.creatingGame = false;
   state.notes.ui.screen = "game";
   state.notes.ui.setupDraft = createDefaultSetupDraft();
+  state.notes.ui.setupDraftDirty = false;
   saveNotesState({ touch: false });
   renderNotesPage();
   return true;

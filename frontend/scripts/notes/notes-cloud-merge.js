@@ -1,25 +1,18 @@
-// 云同步的合并规则（纯函数，不碰网络和存储）。
-//
-// 每个对局按 id 单独合并，比较对局在客户端的 updatedAt：
-// - 两边都有：较新的一方胜出（一样新就不动）。
-// - 只有本地：上传。
-// - 只有云端：如果上次同步后本地删掉了它（syncedVersions 里有它，而云端没有再改过），上传删除；
-//   否则下载。
-// - 云端是删除墓碑：本地在删除之后又改过就上传（恢复），否则本地也删掉。
-//
-// syncedVersions：{ [gameId]: 上次同步时两边一致的 updatedAt }，用来分辨"本地删除"和"别的设备新建"。
-//
-// 版本闸门：云端行的 schema_version 高于本客户端认识的格式（supportedVersion）时，这一局两边都不动——
-// 不下载、不上传、不当成本地已删除去写墓碑，列在 skipped 里；调用方保留它的同步基线。没有
-// schema_version 的行（加列之前的数据）视为当前或更低的格式，照常同步。blockedIds 是调用方另外要跳过的局
-// （本机读不出来的、云端元数据不完整的）。
+// 云同步按服务器 revision 和业务内容判定，设备时间只供界面展示。
+
+const GAME_METADATA = new Set(["id", "schemaVersion", "schema_version", "revision", "deleted",
+  "game_id", "user_id", "client_updated_at", "updated_at"]);
+const DISPLAY_TIMESTAMPS = new Set(["createdAt", "updatedAt", "publicRecordSavedAt"]);
+const FNV_128_OFFSET = [0x6c62272e, 0x07bb0142, 0x62b82175, 0x6295c58d];
+const FNV_128_PRIME_LOW = 0x13b;
+const WORD_BASE = 0x100000000;
+const utf8 = new TextEncoder();
 
 export function toTime(value) {
   const time = Date.parse(value || "");
   return Number.isFinite(time) ? time : 0;
 }
 
-/** The row was written in a format newer than `supportedVersion` (or one that is not a version at all). */
 export function isNewerFormatRow(row, supportedVersion) {
   const version = row?.schema_version;
   if (version === undefined || version === null) {
@@ -33,84 +26,73 @@ export function getGameVersion(game) {
   return time ? new Date(time).toISOString() : new Date(0).toISOString();
 }
 
+// The caller passes a normalized game. Sort object keys so a database JSON round-trip doesn't
+// change the digest. Arrays retain their order, and recorded game phases retain their values.
+export function getGameDigest(game) {
+  if (!game) return null;
+  const canonical = JSON.stringify(game, (key, value) => {
+    if (DISPLAY_TIMESTAMPS.has(key)) return undefined;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    const keys = Object.keys(value).filter((field) => value !== game || !GAME_METADATA.has(field)).sort();
+    return Object.fromEntries(keys.map((field) => [field, value[field]]));
+  });
+  // A compact synchronous FNV-1a 128-bit digest keeps the baseline small and allows comparison
+  // and application without yielding to local edits. It serves content comparison, not authentication.
+  let [high, upper, lower, low] = FNV_128_OFFSET;
+  const bytes = utf8.encode(canonical);
+  for (let index = 0; index < bytes.length; index += 1) {
+    const start = (low ^ bytes[index]) >>> 0;
+    // The FNV-128 prime is 2^88 + 0x13b. The shift contributes only to the upper
+    // two 32-bit words. Multiplication by 0x13b and its carries are exact in a Number.
+    const shiftUpper = (start << 24) >>> 0;
+    const shiftHigh = ((lower << 24) | (start >>> 8)) >>> 0;
+    let product = start * FNV_128_PRIME_LOW;
+    low = product >>> 0;
+    product = lower * FNV_128_PRIME_LOW + Math.floor(product / WORD_BASE);
+    lower = product >>> 0;
+    product = upper * FNV_128_PRIME_LOW + shiftUpper + Math.floor(product / WORD_BASE);
+    upper = product >>> 0;
+    product = high * FNV_128_PRIME_LOW + shiftHigh + Math.floor(product / WORD_BASE);
+    high = product >>> 0;
+  }
+  return [high, upper, lower, low].map((word) => word.toString(16).padStart(8, "0")).join("");
+}
+
 /**
- * @param {object} input
- * @param {object[]} input.localGames  本地对局
- * @param {{game_id: string, deleted: boolean, client_updated_at: string}[]} input.remoteRows 云端行（不含 data）
- * @param {Record<string, string>} input.syncedVersions
- * @param {string} input.now 现在（ISO），用作本地删除的时间
- * @param {number} [input.supportedVersion] 本客户端认识的最高格式；不给就不检查
- * @param {Iterable<string>} [input.blockedIds] 另外要跳过的对局 id
- * @returns {{ pull: string[], push: string[], pushDeletes: {game_id: string, client_updated_at: string}[],
- *   removeLocal: string[], inSync: Record<string, string>, skipped: string[] }}
- *   pull / push / removeLocal / skipped 是对局 id；inSync 是不需要任何动作、两边已一致的对局及其版本。
+ * Decide one game's next sync action. The caller validates the row's schema and owns all writes.
+ *
+ * A baseline is { revision, digest }, with a null digest for a synced tombstone. Only an explicit
+ * local deletion can delete an active remote row. An undefined remoteDigest means the manifest
+ * was read but the required active game's body still has to be fetched.
+ *
+ * A "pull" needs the remote body; a "conflict" preserves the local and remote states for a user
+ * decision. A "match" allows the caller to record the observed revision after persistence.
  */
-export function planCloudSync({ localGames, remoteRows, syncedVersions = {}, now, supportedVersion, blockedIds = [] }) {
-  const skipped = new Set(blockedIds);
-  if (supportedVersion !== undefined) {
-    (remoteRows || []).forEach((row) => {
-      if (row && typeof row.game_id === "string" && isNewerFormatRow(row, supportedVersion)) {
-        skipped.add(row.game_id);
-      }
-    });
+export function planCloudGame({ localDigest = null, row, remoteDigest, base, locallyDeleted = false }) {
+  if (locallyDeleted && localDigest !== null) return "skip";
+  if (!row) {
+    if (base) return "skip"; // A previously synced row should still exist as a tombstone.
+    return localDigest === null ? "none" : "push";
+  }
+  if (!Number.isSafeInteger(row.revision) || row.revision < 1 ||
+      (base && row.revision < base.revision)) {
+    return "skip";
   }
 
-  const local = new Map();
-  (localGames || []).forEach((game) => {
-    if (game && typeof game.id === "string" && game.id && !skipped.has(game.id)) {
-      local.set(game.id, game);
-    }
-  });
-  const remote = new Map();
-  (remoteRows || []).forEach((row) => {
-    if (row && typeof row.game_id === "string" && row.game_id && !skipped.has(row.game_id)) {
-      remote.set(row.game_id, row);
-    }
-  });
+  if (row.deleted) {
+    if (localDigest === null) return "match";
+    return base?.digest === localDigest ? "remove" : "conflict";
+  }
 
-  const plan = { pull: [], push: [], pushDeletes: [], removeLocal: [], inSync: {}, skipped: [...skipped].sort() };
-
-  local.forEach((game, id) => {
-    const localTime = toTime(getGameVersion(game));
-    const row = remote.get(id);
-    if (!row) {
-      plan.push.push(id);
-      return;
-    }
-
-    const remoteTime = toTime(row.client_updated_at);
-    if (row.deleted) {
-      if (localTime > remoteTime) {
-        plan.push.push(id);
-      } else {
-        plan.removeLocal.push(id);
-      }
-      return;
-    }
-
-    if (remoteTime > localTime) {
-      plan.pull.push(id);
-    } else if (localTime > remoteTime) {
-      plan.push.push(id);
-    } else {
-      plan.inSync[id] = getGameVersion(game);
-    }
-  });
-
-  remote.forEach((row, id) => {
-    if (local.has(id) || row.deleted) {
-      return;
-    }
-
-    const base = syncedVersions[id];
-    if (base && toTime(row.client_updated_at) <= toTime(base)) {
-      // Synced here before, gone locally, and unchanged in the cloud since: it was deleted here.
-      const deletedAt = new Date(Math.max(toTime(now), toTime(row.client_updated_at) + 1)).toISOString();
-      plan.pushDeletes.push({ game_id: id, client_updated_at: deletedAt });
-    } else {
-      plan.pull.push(id);
-    }
-  });
-
-  return plan;
+  const remoteUnchanged = base && base.digest !== null && base.revision === row.revision;
+  if (localDigest === null) {
+    if (!locallyDeleted) return "pull";
+    return remoteUnchanged ? "delete" : "conflict";
+  }
+  if (remoteUnchanged) {
+    return localDigest === base.digest ? "match" : "push";
+  }
+  if (localDigest === base?.digest) return "pull";
+  if (remoteDigest === undefined) return "read";
+  return remoteDigest === localDigest ? "match" : "conflict";
 }

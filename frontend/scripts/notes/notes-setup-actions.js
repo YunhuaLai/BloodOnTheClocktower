@@ -1,4 +1,4 @@
-import { createSetupDraftFromGames } from "../notes-state.js";
+import { createDefaultSetupDraft, prepareNotesSetup, saveNotesState } from "../notes-state.js";
 import {
   addSetupCustomRole,
   addSetupFabledRole,
@@ -168,7 +168,7 @@ export function handleSetupAction(action, button, notes) {
   if (action === "new-game") {
     notes.ui.creatingGame = true;
     notes.ui.screen = "setup";
-    notes.ui.setupDraft = createSetupDraftFromGames(notes.games);
+    prepareNotesSetup(notes);
     renderNotesPage();
     return true;
   }
@@ -176,6 +176,11 @@ export function handleSetupAction(action, button, notes) {
   if (action === "cancel-create" || action === "go-home") {
     notes.ui.creatingGame = false;
     notes.ui.screen = "home";
+    if (action === "cancel-create" && notes.ui.setupDraftDirty) {
+      notes.ui.setupDraft = createDefaultSetupDraft();
+      notes.ui.setupDraftDirty = false;
+      saveNotesState({ touch: false });
+    }
     renderNotesPage();
     return true;
   }

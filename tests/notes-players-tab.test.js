@@ -130,8 +130,9 @@ test("the view preference defaults to list, is saved apart from game data and su
   assert.deepEqual(JSON.parse(storage.get(first.stateModule.notesUiPrefsStorageKey)), { playerView: "table" });
   first.notes.saveNotesState({ immediate: true });
   const savedData = JSON.parse(storage.get(first.stateModule.notesStorageKey));
-  assert.equal(savedData.ui, undefined, "the game data format is unchanged");
-  assert.deepEqual(Object.keys(savedData).sort(), ["activeGameId", "games", "schemaVersion"]);
+  assert.equal(savedData.ui, undefined, "the storage record does not serialize the UI state");
+  assert.equal(savedData.drafts.playerView, undefined);
+  assert.equal(savedData.games[0].playerView, undefined);
 
   const second = await loadFrontend(t, storage);
   assert.equal(second.state.notes.ui.playerView, "table");

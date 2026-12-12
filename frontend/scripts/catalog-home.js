@@ -1,4 +1,4 @@
-import { ensureNotesState } from "./notes-state.js";
+import { ensureNotesState, onNotesSpaceChange } from "./notes-state.js";
 import { formatPhaseLabel, getAliveCount, getTotalPlayerCount } from "./notes/notes-core.js";
 import { scrollToHash } from "./router.js";
 import { app, roleTypeOrder, state, typeLabels } from "./state.js";
@@ -213,3 +213,7 @@ export function renderHome() {
 
   scrollToHash();
 }
+
+onNotesSpaceChange(() => {
+  if (state.currentPath === "/") renderHome();
+});

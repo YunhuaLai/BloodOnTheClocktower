@@ -1,7 +1,7 @@
 // 对局分享的界面：发送方的「分享」面板（底部弹层，见 notes-sheet.js），和打开 /notes?share=<令牌> 时的
 // 预览页。分享来的内容是别人写的：显示的每个值都经过 escapeHtml。
 
-import { ensureNotesState } from "../notes-state.js";
+import { ensureNotesState, getNotesSpaceId } from "../notes-state.js";
 import { app, noteModeOptions } from "../state.js";
 import { renderThemeToggle } from "../theme.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
@@ -181,6 +181,7 @@ function renderPreview(share) {
   const game = share.game;
   const info = describeGame(game);
   const local = ensureNotesState().games.find((item) => item.id === game.id) || null;
+  const destination = getNotesSpaceId() ? "保存在当前账号的空间，联网后同步到云端。" : "保存在本机游客空间。";
   const rows = [
     ["剧本", info.script],
     ["进度", info.phase],
@@ -225,7 +226,7 @@ function renderPreview(share) {
     ${game.mode === "storyteller" ? `<p class="notes-share-warning" role="note">这是说书人对局，包含全部玩家的真实身份。</p>` : ""}
     ${existing}
     <div class="notes-share-actions notes-share-receive-actions">${actions}</div>
-    <p class="notes-share-text">保存的是分享那一刻的快照，对方之后的修改不会自动同步过来。</p>
+    <p class="notes-share-text">快照${destination}对方之后的修改不会自动同步过来。</p>
   `;
 }
 

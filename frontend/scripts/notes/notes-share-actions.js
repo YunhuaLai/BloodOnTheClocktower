@@ -1,7 +1,7 @@
 // 对局分享的按钮：打开 / 关闭「分享」面板、复制链接、系统分享、发送 / 下载文件，以及收到的分享
 // 「保存到本机」/「取消」。
 
-import { importSharedGame } from "../notes-state.js";
+import { getNotesSpaceToken, importSharedGame } from "../notes-state.js";
 import { exportGameById, getGameBackupFilename, openGameById } from "./notes-game-actions.js";
 import { finishPlayerEdit } from "./notes-player-actions.js";
 import { noteSheetTrigger } from "./notes-sheet.js";
@@ -34,14 +34,16 @@ function isAbort(error) {
 }
 
 async function copyLink() {
+  const space = getNotesSpaceToken();
   const { url } = getSharePanelState();
   if (!url) {
     return;
   }
   try {
     await navigator.clipboard.writeText(url);
-    setShareNotice("链接已复制，可以粘贴发给对方了。");
+    if (space === getNotesSpaceToken()) setShareNotice("链接已复制，可以粘贴发给对方了。");
   } catch (error) {
+    if (space !== getNotesSpaceToken()) return;
     console.warn("Could not copy the share link", error);
     const input = document.querySelector?.("[data-share-link-input]");
     input?.focus?.();
@@ -51,6 +53,7 @@ async function copyLink() {
 }
 
 async function shareLinkWithSystem() {
+  const space = getNotesSpaceToken();
   const { url, game } = getSharePanelState();
   if (!url) {
     return;
@@ -58,7 +61,7 @@ async function shareLinkWithSystem() {
   try {
     await navigator.share({ title: game?.title || "血染钟楼对局", text: `血染钟楼对局「${game?.title || ""}」`, url });
   } catch (error) {
-    if (!isAbort(error)) {
+    if (space === getNotesSpaceToken() && !isAbort(error)) {
       console.warn("System share failed", error);
       setShareNotice("系统分享没有成功，可以改用「复制链接」。");
     }
@@ -66,6 +69,7 @@ async function shareLinkWithSystem() {
 }
 
 async function sendGameFile() {
+  const space = getNotesSpaceToken();
   const { game } = getSharePanelState();
   if (!game) {
     return;
@@ -75,7 +79,7 @@ async function sendGameFile() {
     const file = new File([text], getGameBackupFilename(game), { type: "application/json" });
     await navigator.share({ files: [file], title: game.title });
   } catch (error) {
-    if (!isAbort(error)) {
+    if (space === getNotesSpaceToken() && !isAbort(error)) {
       console.warn("Could not share the game file", error);
       setShareNotice("没能发送文件，可以改用「下载文件」再手动发给对方。");
     }

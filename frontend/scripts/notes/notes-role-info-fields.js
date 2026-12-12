@@ -1,4 +1,5 @@
 import { getClaimRoleOptions } from "../notes-claims.js";
+import { onNotesSpaceChange } from "../notes-state.js";
 import { roleTypeOrder, typeLabels } from "../state.js";
 import { escapeHtml } from "../utils.js";
 import { getChoiceLabel, isExclusiveField, isExclusiveValueOn } from "./notes-role-info.js";
@@ -300,6 +301,10 @@ function renderRoleSelect(field, currentValue, roles, sharedData) {
 // Filtered role inputs over ROLE_SELECT_LIMIT share one datalist per type set. Fields register the
 // set while the tab content renders; the shell then emits the lists next to #roleNameList.
 const pendingRoleLists = new Map();
+onNotesSpaceChange(() => {
+  formUi = { pickerScope: "", ownerSeat: 0 };
+  pendingRoleLists.clear();
+});
 
 export function getRoleListId(types) {
   return `roleNameList-${types.join("-")}`;

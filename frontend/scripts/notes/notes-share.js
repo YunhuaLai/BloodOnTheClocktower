@@ -5,7 +5,7 @@
 //
 // 这里是网络和状态；面板和预览页在 notes-share-render.js，按钮在 notes-share-actions.js。
 
-import { ensureNotesState, readSharedGame } from "../notes-state.js";
+import { ensureNotesState, getNotesSpaceToken, onNotesSpaceChange, readSharedGame } from "../notes-state.js";
 import { createGameBackupEnvelope } from "./notes-backup.js";
 import { authedCloudRequest, cloudRequest, getCloudState } from "./notes-cloud.js";
 
@@ -97,6 +97,7 @@ export function getSharePanelState() {
 
 /** Opens the 分享 panel for a game; signed in, it makes the link straight away (or shows the one made already). */
 export function openSharePanel(gameId) {
+  const cloud = getCloudState();
   const game = findGame(gameId);
   if (!game) {
     return false;
@@ -105,7 +106,7 @@ export function openSharePanel(gameId) {
   const cached = linkCache.get(game.id);
   if (cached && cached.version === getGameVersion(game) && Date.parse(cached.expiresAt) > Date.now()) {
     outgoing = { ...outgoing, status: "ready", url: cached.url, expiresAt: cached.expiresAt };
-  } else if (getCloudState().configured && getCloudState().signedIn) {
+  } else if (cloud.configured && cloud.signedIn) {
     void createShareLink(game.id);
   }
   notify("outgoing");
@@ -156,7 +157,9 @@ function describeCreateError(error) {
  */
 export async function createShareLink(gameId = outgoing.gameId) {
   const game = findGame(gameId);
-  const forPanel = () => outgoing.gameId === gameId && outgoing.status !== "closed";
+  const space = getNotesSpaceToken();
+  const forPanel = () => space === getNotesSpaceToken() && outgoing.gameId === gameId && outgoing.status !== "closed";
+  const stale = { ok: false, code: "space-changed", error: "已切换空间，请重新打开分享面板。" };
   const fail = (code, error) => {
     if (forPanel()) {
       outgoing = { ...outgoing, status: "error", error, url: "", expiresAt: "", notice: "" };
@@ -169,6 +172,7 @@ export async function createShareLink(gameId = outgoing.gameId) {
     return fail("missing", "找不到这局对局。");
   }
   const cloud = getCloudState();
+  if (space !== getNotesSpaceToken()) return stale;
   if (!cloud.configured || !cloud.signedIn) {
     return { ok: false, code: "signed-out", error: "登录云同步后才能生成链接。" };
   }
@@ -189,9 +193,11 @@ export async function createShareLink(gameId = outgoing.gameId) {
     const data = await authedCloudRequest(CREATE_PATH, { method: "POST", body: { game: payload } });
     row = Array.isArray(data) ? data[0] : data;
   } catch (error) {
+    if (space !== getNotesSpaceToken()) return stale;
     console.warn("Could not create a share link", error);
     return fail(error?.code || "error", describeCreateError(error));
   }
+  if (space !== getNotesSpaceToken()) return stale;
   if (!isShareToken(row?.token)) {
     return fail("bad-response", "云端返回的分享链接无效，请稍后再试。");
   }
@@ -263,7 +269,10 @@ export async function loadIncomingShare(token, { force = false } = {}) {
     return incoming;
   }
 
-  incoming = { ...createIdleIncoming(), status: "loading", token: value };
+  const loading = { ...createIdleIncoming(), status: "loading", token: value };
+  const space = getNotesSpaceToken();
+  const isCurrent = () => incoming === loading && space === getNotesSpaceToken();
+  incoming = loading;
   notify("incoming");
 
   let row;
@@ -275,7 +284,7 @@ export async function loadIncomingShare(token, { force = false } = {}) {
     });
     row = Array.isArray(data) ? data[0] : data;
   } catch (error) {
-    if (incoming.token !== value) {
+    if (!isCurrent()) {
       return incoming;
     }
     console.warn("Could not read the shared game", error);
@@ -285,7 +294,7 @@ export async function loadIncomingShare(token, { force = false } = {}) {
     return incoming;
   }
   // Cancelled, or another link opened meanwhile.
-  if (incoming.token !== value || incoming.status !== "loading") {
+  if (!isCurrent()) {
     return incoming;
   }
 
@@ -318,10 +327,16 @@ export async function loadIncomingShare(token, { force = false } = {}) {
   return incoming;
 }
 
-// For tests.
-export function resetShareForTests() {
+function resetShareState() {
   outgoing = createClosedOutgoing();
   incoming = createIdleIncoming();
   linkCache.clear();
+}
+
+onNotesSpaceChange(resetShareState);
+
+// For tests.
+export function resetShareForTests() {
+  resetShareState();
   listeners.clear();
 }

@@ -2,7 +2,10 @@
 // Nothing is recorded until a field is filled, so the choice lives only in memory: after a reload the row
 // falls back to the latest phase the ability could have been used in.
 
+import { onNotesSpaceChange } from "../notes-state.js";
+
 const choices = new Map();
+onNotesSpaceChange(() => choices.clear());
 
 function getKey(playerId, roleId) {
   return `${playerId || ""}:${roleId || ""}`;

@@ -65,6 +65,8 @@ async function loadClient(t, { worker = true, catalogLoaded = true } = {}) {
   };
   const storage = new Map();
   global.window = {
+    clearTimeout,
+    setTimeout,
     localStorage: {
       getItem: (key) => storage.get(key) || null,
       setItem: (key, value) => storage.set(key, value),
@@ -91,6 +93,7 @@ async function loadClient(t, { worker = true, catalogLoaded = true } = {}) {
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
   const state = (await load("state.js")).state;
   const client = await load("notes/notes-analysis-client.js");
+  const { switchNotesSpace } = await load("notes-state.js");
   state.roles = roles;
   state.scripts = scripts;
   state.catalog.fullLoaded = catalogLoaded;
@@ -114,6 +117,7 @@ async function loadClient(t, { worker = true, catalogLoaded = true } = {}) {
     client,
     fetchCalls,
     workers: stub.instances,
+    switchNotesSpace,
     setApiResponse: (value) => {
       apiResponse = value;
     },
@@ -148,6 +152,38 @@ test("analysis runs in a module worker with a catalogue subset, then comes from 
   assert.deepEqual(await client.loadWorldlineAnalysis({ ...gameA }), analysis);
   assert.equal(workers[0].messages.length, 1, "a cache hit posts nothing");
   assert.equal(fetchCalls.length, 0, "the API is not called on the normal path");
+});
+
+test("changing accounts evicts cached analysis and terminates the previous account's worker", async (t) => {
+  const { client, switchNotesSpace, workers } = await loadClient(t);
+  const first = client.loadWorldlineAnalysis(gameA);
+  workers[0].reply({ id: workers[0].last.id, analysis: { results: ["previous account"] } });
+  await first;
+  const pending = client.loadWorldlineAnalysis(gameB);
+  const rejected = assert.rejects(pending, client.isStaleAnalysisError);
+
+  switchNotesSpace("00000000-0000-4000-8000-000000000001");
+  await rejected;
+  assert.equal(workers[0].terminated, true);
+  assert.equal(client.getCachedWorldlineAnalysis(gameA), null);
+  assert.deepEqual(client.getWorldlineAnalysisStats(), { source: null, elapsedMs: null });
+
+  const fresh = client.loadWorldlineAnalysis(gameA);
+  workers[0].fail("late error that must not stop the new worker");
+  const analysis = { results: ["current account"] };
+  workers[1].reply({ id: workers[1].last.id, analysis });
+  assert.deepEqual(await fresh, analysis);
+});
+
+test("an API response in flight cannot repopulate the analysis cache after switching spaces", async (t) => {
+  const { client, switchNotesSpace } = await loadClient(t, { worker: false });
+  let complete;
+  global.fetch = () => new Promise((resolve) => { complete = resolve; });
+  const pending = client.loadWorldlineAnalysis(gameA);
+  switchNotesSpace("00000000-0000-4000-8000-000000000001");
+  complete({ ok: true, json: async () => ({ results: ["previous account"] }) });
+  await assert.rejects(pending, client.isStaleAnalysisError);
+  assert.equal(client.getCachedWorldlineAnalysis(gameA), null);
 });
 
 test("the same game requested twice while running shares one worker run", async (t) => {

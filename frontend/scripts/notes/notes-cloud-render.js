@@ -22,7 +22,7 @@ function renderMessage(cloud) {
     return "";
   }
   const tone = cloud.message.tone === "error" ? " is-error" : "";
-  return `<p class="notes-cloud-message${tone}">${escapeHtml(cloud.message.text)}</p>`;
+  return `<p class="notes-cloud-message${tone}" role="status">${escapeHtml(cloud.message.text)}</p>`;
 }
 
 // Games the sync left alone: saved by a newer version of the app (or unreadable on this device). They
@@ -31,13 +31,82 @@ function renderSkipped(cloud) {
   if (cloud.status === "error" || !cloud.skipped) {
     return "";
   }
-  return `<p class="notes-cloud-message is-error" data-notes-cloud-skipped>有 ${cloud.skipped} 局对局由更新版本的应用保存（或本机读不出来），没有同步，两边的原文都保留着。请刷新页面或更新应用后再同步这几局；其他对局已正常同步。</p>`;
+  return `<p class="notes-cloud-message is-error" data-notes-cloud-skipped>有 ${cloud.skipped} 局对局由更新版本的应用保存（或本机读不出来），两边的原文都保留着。请刷新页面或更新应用后再同步这几局。</p>`;
+}
+
+function renderOwnershipChoices(cloud) {
+  const guest = cloud.guestImport ? `
+    <section class="notes-cloud-choice" aria-label="导入游客对局" data-notes-cloud-guest-import>
+      <h3>导入游客对局？</h3>
+      <p>本机有 ${escapeHtml(cloud.guestImport)} 局游客对局。导入会把副本保存到当前账号，并在联网后同步到云端。</p>
+      <div class="notes-cloud-actions">
+        <button type="button" class="primary-link" data-notes-action="cloud-skip-guest">仅留在游客空间</button>
+        <button type="button" class="secondary-link" data-notes-action="cloud-import-guest">导入并同步</button>
+      </div>
+    </section>` : "";
+  const unclaimed = cloud.unclaimed ? `
+    <section class="notes-cloud-choice" aria-label="待认领的旧版对局" data-notes-cloud-unclaimed>
+      <h3>待认领的旧版对局</h3>
+      <p>有 ${escapeHtml(cloud.unclaimed)} 局对局来自旧版应用，原账号未知。确认这些对局属于你后，可认领到${cloud.signedIn ? "当前账号" : "游客空间"}。</p>
+      <div class="notes-cloud-actions">
+        <button type="button" class="secondary-link" data-notes-action="cloud-claim-unowned">${cloud.signedIn ? "认领并同步" : "认领到游客空间"}</button>
+      </div>
+    </section>` : "";
+  return guest + unclaimed;
+}
+
+function renderConflicts(conflicts, disabled) {
+  if (!conflicts?.length) return "";
+  return `
+    <section class="notes-cloud-items" aria-labelledby="notesCloudConflicts" data-notes-cloud-conflicts>
+      <h3 id="notesCloudConflicts">待处理的同步冲突</h3>
+      ${conflicts.map(({ id, title, localTitle, remoteTitle, localDeleted, remoteDeleted }) => {
+        const local = localDeleted ? "已删除" : `「${localTitle || title}」的记录`;
+        const remote = remoteDeleted ? "已删除" : `「${remoteTitle || title}」的记录`;
+        const both = localDeleted || remoteDeleted
+          ? "保留两份会维持原局的删除状态，并把有记录的一方保存为新对局。"
+          : "保留两份会把其中一份保存为新的对局。";
+        const gameId = escapeHtml(id);
+        return `
+          <div class="notes-cloud-choice" role="group" aria-label="${escapeHtml(title)}">
+            <strong>${escapeHtml(title)}</strong>
+            <p>本机 ${escapeHtml(local)} · 云端 ${escapeHtml(remote)}</p>
+            <p>${both}</p>
+            <div class="notes-cloud-actions">
+              <button type="button" class="primary-link" data-notes-action="cloud-resolve-conflict" data-game-id="${gameId}" data-cloud-choice="both" ${disabled}>保留两份</button>
+              <button type="button" class="secondary-link" data-notes-action="cloud-resolve-conflict" data-game-id="${gameId}" data-cloud-choice="local" ${disabled}>采用本机${localDeleted ? "删除" : "记录"}</button>
+              <button type="button" class="secondary-link" data-notes-action="cloud-resolve-conflict" data-game-id="${gameId}" data-cloud-choice="cloud" ${disabled}>采用云端${remoteDeleted ? "删除" : "记录"}</button>
+            </div>
+          </div>`;
+      }).join("")}
+    </section>`;
+}
+
+function renderRecoverable(recoverable, disabled) {
+  if (!recoverable?.length) return "";
+  return `
+    <section class="notes-cloud-items" aria-labelledby="notesCloudDeleted" data-notes-cloud-recoverable>
+      <h3 id="notesCloudDeleted">最近删除</h3>
+      ${recoverable.map(({ id, title, purgeAt }) => {
+        const expires = formatSyncTime(purgeAt);
+        return `
+          <div class="notes-cloud-choice">
+            <strong>${escapeHtml(title)}</strong>
+            ${expires ? `<p>可恢复至 ${escapeHtml(expires)}</p>` : ""}
+            <div class="notes-cloud-actions">
+              <button type="button" class="secondary-link" data-notes-action="cloud-restore-game" data-game-id="${escapeHtml(id)}" aria-label="恢复${escapeHtml(title)}" ${disabled}>恢复对局</button>
+            </div>
+          </div>`;
+      }).join("")}
+    </section>`;
 }
 
 function renderSignedIn(cloud) {
   let status;
   if (cloud.status === "syncing") {
     status = "正在同步…";
+  } else if (cloud.status === "offline") {
+    status = "离线 · 当前账号的本机对局仍可编辑";
   } else if (cloud.status === "error") {
     status = cloud.error || "同步失败";
   } else if (cloud.lastSyncedAt) {
@@ -46,20 +115,26 @@ function renderSignedIn(cloud) {
     status = "尚未同步";
   }
   const statusTone = cloud.status === "error" ? " is-error" : "";
+  const disabled = cloud.status === "syncing" || cloud.status === "offline" ? "disabled" : "";
+  const conflictIds = new Set(cloud.conflicts.map(({ id }) => id));
+  const recoverable = cloud.recoverable.filter(({ id }) => !conflictIds.has(id));
 
   return `
     <div class="notes-cloud-head">
       <h2 id="notesCloudTitle">云同步</h2>
-      <span class="notes-cloud-badge is-on">已开启</span>
+      <span class="notes-cloud-badge${cloud.status === "offline" ? "" : " is-on"}">${cloud.status === "offline" ? "离线" : "已开启"}</span>
     </div>
     <p class="notes-cloud-account">${escapeHtml(cloud.accountEmail || "已登录")}</p>
-    <p class="notes-cloud-status${statusTone}">${escapeHtml(status)}</p>
+    <p class="notes-cloud-status${statusTone}" role="status">${escapeHtml(status)}</p>
     ${renderSkipped(cloud)}
     ${renderMessage(cloud)}
     <div class="notes-cloud-actions">
       <button type="button" class="secondary-link" data-notes-action="cloud-sync-now" ${cloud.status === "syncing" ? "disabled" : ""}>立即同步</button>
       <button type="button" class="secondary-link" data-notes-action="cloud-sign-out">退出登录</button>
     </div>
+    ${renderOwnershipChoices(cloud)}
+    ${renderConflicts(cloud.conflicts, disabled)}
+    ${renderRecoverable(recoverable, disabled)}
   `;
 }
 
@@ -113,24 +188,28 @@ function renderSignedOut(cloud) {
       <h2 id="notesCloudTitle">云同步</h2>
       <span class="notes-cloud-badge">未登录</span>
     </div>
-    <p class="notes-cloud-lead">用邮箱登录后，对局会自动保存到云端，并在手机、电脑之间同步。不登录也能照常使用，对局只存在本机。</p>
+    <p class="notes-cloud-lead">当前使用游客空间，对局只保存在本机。用邮箱登录后会进入该账号的空间，同步该账号的对局。</p>
     ${form}
     ${renderMessage(cloud)}
+    ${renderOwnershipChoices(cloud)}
   `;
 }
 
-function renderCloudPanelInner() {
-  const cloud = getCloudState();
+function renderCloudPanelInner(cloud = getCloudState()) {
+  if (!cloud.configured) {
+    return `<h2 id="notesCloudTitle">旧版对局</h2>${renderMessage(cloud)}${renderOwnershipChoices(cloud)}`;
+  }
   return cloud.signedIn ? renderSignedIn(cloud) : renderSignedOut(cloud);
 }
 
 export function renderCloudPanel() {
-  if (!getCloudState().configured) {
+  const cloud = getCloudState();
+  if (!cloud.configured && !cloud.unclaimed) {
     return "";
   }
   return `
     <section class="notes-cloud" data-cloud-panel aria-labelledby="notesCloudTitle">
-      ${renderCloudPanelInner()}
+      ${renderCloudPanelInner(cloud)}
     </section>
   `;
 }

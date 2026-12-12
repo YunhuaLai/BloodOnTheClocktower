@@ -2,14 +2,17 @@ import { getGameScript, isBaseRole, isFabledRole, isTravellerRole, normalizeMatc
 import { normalizeAutoExecutionApplied, normalizeAutoExileApplied, normalizeDayRecords, syncAutoExecutionStatuses } from "./notes/notes-day-records.js";
 import { normalizeDeath, normalizeGhostVoteSource } from "./notes/notes-death.js";
 import { createGameBackupEnvelope, createNotesBackupEnvelope, getImportableGames, supportsNotesVersion, NOTES_SCHEMA_VERSION } from "./notes/notes-backup.js";
+import { getGameDigest } from "./notes/notes-cloud-merge.js";
 import { getMaxSeatNumber, isTravellerPlayer } from "./notes/notes-core.js";
 import { remapGameSeats } from "./notes/notes-seat-remap.js";
 import { cloneRoleInfoRecords, createEmptyPhasedRoleInfo, isPhasedRoleInfo } from "./notes/notes-role-info-records.js";
-import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, LEGACY_CUSTOM_ROLE_SOURCE_NAME, noteAlignmentOptions, noteConditionOptions, noteModeOptions, notePlayerViewOptions, noteStatusOptions, noteTagOptions, notesStorageKey, notesUiPrefsStorageKey, phaseTypeOptions, scriptModeOptions, state, timelineTypeOptions } from "./state.js";
+import { acknowledgeLegacyNotes, changedLegacyGames, changedLegacyNotes, claimPendingNotes, isLegacyNotesKey, notesSpaceKey, pendingNotesBelongHere, readNotesRecord, readPendingNotes, readStoredNotesSession } from "./notes/notes-spaces.js";
+import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, LEGACY_CUSTOM_ROLE_SOURCE_NAME, noteAlignmentOptions, noteConditionOptions, noteModeOptions, notePlayerViewOptions, noteStatusOptions, noteTagOptions, notesAuthStorageKey, notesStorageKey, notesUiPrefsStorageKey, phaseTypeOptions, scriptModeOptions, state, timelineTypeOptions } from "./state.js";
 import { createId, getOptionLabel } from "./utils.js";
 
 const NOTES_SAVE_DELAY_MS = 250;
 let notesSaveTimer = null;
+let notesDirty = false;
 
 // Why the notes are not reaching localStorage, for the page's banner (see notes-save-alert.js):
 // "" = the last write worked; "write-failed" = setItem threw (storage full, private mode, storage
@@ -18,82 +21,97 @@ let notesSaveTimer = null;
 // save runs on every edit) never repeat the banner.
 let notesSaveProblem = "";
 const notesSaveListeners = new Set();
-// A stored blob that could not be read is copied to its own key (this prefix + a timestamp) before
-// anything is written over it.
 export const unreadableNotesKeyPrefix = `${notesStorageKey}-unreadable-`;
 // Stored games that normalizeGame could not read, kept as they were and written back after the
 // readable ones, so a load-time bug in one game never deletes it.
 let unreadableStoredGames = [];
 // Keep this container stable when a future release bumps individual game versions.
 const storageFormat = 3;
-const legacyKey = "botc-game-notes-v1";
-const migrationKey = notesStorageKey + "-source";
-// When the old key was copied: 「导出旧版数据」 offers only the games an old page changed after it.
-const migrationTimeKey = notesStorageKey + "-migrated-at";
 let loadedRaw;
 let storageWarning = "";
-// Set when the old key could not be copied to the new one (storage full): the notes are shown from the
-// old key, read-only, and the copy is tried again on the next load.
-let migrationCopyFailed = false;
+let notesSpaceId;
+let notesSpaceToken = 0;
+let savedGameIds = new Set();
+let notesWritesBlocked = false;
+const notesSpaceListeners = new Set();
 
-function fingerprint(raw) {
-  if (raw == null) return "absent";
-  let hash = 2166136261;
-  for (let i = 0; i < raw.length; i++) hash = Math.imul(hash ^ raw.charCodeAt(i), 16777619);
-  return raw.length + ":" + hash;
+export function getNotesSpaceId() {
+  if (notesSpaceId === undefined) {
+    notesSpaceId = readCachedNotesUserId();
+  }
+  return notesSpaceId;
 }
 
-function readNotesStorage() {
-  const storage = window.localStorage;
-  let raw = storage.getItem(notesStorageKey);
-  const source = storage.getItem(legacyKey);
-  const marker = storage.getItem(migrationKey);
-  if (raw == null && marker == null && source != null) {
-    // Copy verbatim before normalizing. A failed copy can be retried on reload.
+function readCachedNotesUserId() {
+  try {
+    return readStoredNotesSession(window.localStorage)?.user.id || "";
+  } catch {
+    return "";
+  }
+}
+
+export function getNotesSpaceToken() {
+  return notesSpaceToken;
+}
+
+export function onNotesSpaceChange(listener) {
+  notesSpaceListeners.add(listener);
+  return () => notesSpaceListeners.delete(listener);
+}
+
+export function switchNotesSpace(userId = "") {
+  if (typeof userId !== "string") userId = "";
+  if (getNotesSpaceId() === userId) return true;
+
+  const saved = flushNotesState();
+  notesSpaceId = userId;
+  notesSpaceToken += 1;
+  state.notes = loadNotesState();
+  for (const listener of notesSpaceListeners) {
     try {
-      storage.setItem(notesStorageKey, source);
+      listener(notesSpaceToken, userId);
     } catch (error) {
-      console.warn("Could not copy the game notes to their new key; showing them read-only", error);
-      migrationCopyFailed = true;
-      return source;
-    }
-    raw = source;
-  }
-  // The page may have stopped after copying but before recording the source.
-  if (marker == null && source != null && raw === source) {
-    try {
-      storage.setItem(migrationTimeKey, new Date().toISOString());
-      storage.setItem(migrationKey, fingerprint(source));
-    } catch (error) {
-      // Without the record a save would look like an old page's change: stay read-only, retry next load.
-      console.warn("Could not record the copy of the game notes; showing them read-only", error);
-      migrationCopyFailed = true;
-      return raw;
+      console.warn("Notes space change listener failed", error);
     }
   }
-  if ((marker ?? "absent") !== fingerprint(source) && raw !== source) {
-    storageWarning = "legacy-changed";
-    setNotesSaveProblem(storageWarning);
+  return saved;
+}
+
+function refreshStorageWarning({ snapshot = false } = {}) {
+  try {
+    const storage = window.localStorage;
+    const pending = readPendingNotes(storage, { snapshot });
+    if (pendingNotesBelongHere(pending, getNotesSpaceId())) {
+      if (changedLegacyNotes(storage, pending).length) return "legacy-changed";
+      const source = readNotesRecord(pending.raw);
+      if (source && (!supportsNotesVersion(source) || source.games?.some((game) => !supportsNotesVersion(game)))) return "upgrade";
+    }
+  } catch (error) {
+    if (storageWarning !== "legacy-pending-blocked") console.warn("Could not copy the legacy game notes", error);
+    return "legacy-pending-blocked";
   }
-  return raw;
+  return unreadableStoredGames.some((game) => !supportsNotesVersion(game)) ? "upgrade" : "";
 }
 
 if (typeof window !== "undefined") {
   window.addEventListener?.("storage", (event) => {
+    if (event.key === notesAuthStorageKey || event.key === null) {
+      switchNotesSpace(readCachedNotesUserId());
+    }
     if (!state.notes.loaded || notesWritesBlocked || notesSaveProblem === "write-failed") return;
-    if (event.key === legacyKey) {
-      storageWarning = "legacy-changed";
+    if (isLegacyNotesKey(event.key)) {
+      storageWarning = refreshStorageWarning({ snapshot: true });
       if (notesSaveProblem !== "other-tab") setNotesSaveProblem(storageWarning);
-    } else if (event.key === notesStorageKey && event.newValue !== loadedRaw) {
+    } else if (event.key === notesSpaceKey(getNotesSpaceId()) && event.newValue !== loadedRaw) {
       setNotesSaveProblem("other-tab");
     }
   });
 }
 
 export function protectedGameIds() {
-  if (notesWritesBlocked || notesSaveProblem === "write-failed" ||
+  if (notesWritesBlocked || notesDirty ||
       state.notes.games.some((game) => !supportsNotesVersion(game)) ||
-      window.localStorage.getItem(notesStorageKey) !== loadedRaw) {
+      window.localStorage.getItem(notesSpaceKey(getNotesSpaceId())) !== loadedRaw) {
     throw new Error("本机笔记未安全保存或已在其他页面修改，请先导出备份再刷新页面。");
   }
   return new Set(unreadableStoredGames.map((game) => game?.id).filter(Boolean));
@@ -107,22 +125,13 @@ export function protectedGameIds() {
 export function getLegacyNotesBackup() {
   try {
     const storage = window.localStorage;
-    const raw = storage.getItem(legacyKey);
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !Array.isArray(parsed.games)) {
-      return null;
-    }
-    const migratedAt = Date.parse(storage.getItem(migrationTimeKey) || "");
-    const changedAt = (game) => Date.parse(game?.updatedAt || game?.createdAt || "");
+    const pending = readPendingNotes(storage);
+    if (!pendingNotesBelongHere(pending, getNotesSpaceId())) return null;
     const here = new Map(state.notes.games.map((game) => [game.id, game]));
-    const games = parsed.games.filter((game) => {
-      const time = changedAt(game);
+    const games = changedLegacyGames(storage, pending).filter((game) => {
       // An old page that syncs also pulls in what this page changed: those are already here.
       const mine = here.get(game?.id);
-      if (mine && Number.isFinite(time) && changedAt(mine) >= time) {
-        return false;
-      }
-      return !Number.isFinite(migratedAt) || !Number.isFinite(time) || time > migratedAt;
+      return !mine || !supportsNotesVersion(game) || getGameDigest(mine) !== getGameDigest(normalizeGame(game, 0));
     });
     return games.length ? createNotesBackupEnvelope(games, "") : null;
   } catch (error) {
@@ -135,21 +144,19 @@ export function getLegacyNotesBackup() {
 export function acknowledgeLegacyNotesChange() {
   try {
     const storage = window.localStorage;
-    storage.setItem(migrationKey, fingerprint(storage.getItem(legacyKey)));
+    const pending = readPendingNotes(storage);
+    if (!pendingNotesBelongHere(pending, getNotesSpaceId())) return false;
+    acknowledgeLegacyNotes(storage, pending);
   } catch (error) {
     console.warn("Could not record that the old game notes were handled", error);
     return false;
   }
-  if (storageWarning === "legacy-changed") {
-    // Games this version cannot read are still kept as they are: keep saying so.
-    storageWarning = unreadableStoredGames.some((game) => !supportsNotesVersion(game)) ? "upgrade" : "";
-  }
+  storageWarning = refreshStorageWarning();
   if (notesSaveProblem === "legacy-changed") {
     setNotesSaveProblem(storageWarning);
   }
   return true;
 }
-let notesWritesBlocked = false;
 
 export function getNotesSaveProblem() {
   return notesSaveProblem;
@@ -230,6 +237,15 @@ export function createSetupDraftFromGames(games) {
   return draft;
 }
 
+export function prepareNotesSetup(notes) {
+  if (!notes.ui.setupDraftDirty) notes.ui.setupDraft = createSetupDraftFromGames(notes.games);
+}
+
+export function markNotesSetupDraftEdited() {
+  ensureNotesState().ui.setupDraftDirty = true;
+  saveNotesState({ touch: false });
+}
+
 function getScriptSearchFields(script) {
   return [script.name, script.en, script.id, script.englishName];
 }
@@ -290,11 +306,14 @@ function createNotesUiState() {
     playerEditSession: null,
     creatingGame: false,
     setupDraft: createDefaultSetupDraft(),
+    setupDraftDirty: false,
     playerDrafts: {},
+    playerDraftGameId: "",
     // 时间线 tab, this page session only: the "+ 记一条" sheet, what is typed in it, and the past day
     // whose nominations are being filled in (0 = none).
     timelineComposeOpen: false,
     timelineDraft: { type: "info", text: "" },
+    timelineDraftGameId: "",
     timelineEditDay: 0,
     // Nomination cards of the day panel opened or folded by hand ({ [nominationId]: boolean }); without
     // an entry a card is open until someone is nominated, then folds to one line. Not saved. They
@@ -377,7 +396,7 @@ export function getDefaultTravellerJoinedDay(game) {
 export function createDefaultPlayer(seat, options = {}) {
   const isTraveller = Boolean(options.isTraveller || options.seatType === "traveller");
   return {
-    id: createId("player"),
+    id: options.id || createId("player"),
     seat,
     isTraveller,
     seatType: isTraveller ? "traveller" : "player",
@@ -464,10 +483,12 @@ export function clonePlayerForDraft(player) {
   };
 }
 
-export function cloneAcquiredAbilities(abilities) {
+export function cloneAcquiredAbilities(abilities, legacyPrefix = "") {
   const phaseNumber = (value) => clampNumber(Math.trunc(Number(value)) || 1, 1, 99);
-  return (Array.isArray(abilities) ? abilities : []).filter((item) => item && typeof item === "object").map((item) => ({
-    id: String(item.id || createId("acquired")),
+  const records = (Array.isArray(abilities) ? abilities : []).filter((item) => item && typeof item === "object");
+  const allocateId = legacyPrefix && createLegacyIdAllocator(records, legacyPrefix);
+  return records.map((item, index) => ({
+    id: String(item.id || (allocateId ? allocateId(index + 1) : createId("acquired"))),
     source: item.source === "storyteller" ? "storyteller" : "player",
     ownerRole: String(item.ownerRole || ""),
     role: String(item.role || ""),
@@ -656,6 +677,21 @@ function migrateLegacyTagJudgement(rawTags, alignment) {
   return judgements.length > 1 ? "suspect" : alignment;
 }
 
+// A compatible legacy game can be normalized independently in two spaces. Assign stable ids to
+// its unnamed entries so generated identities don't look like edits to the sync planner.
+function createLegacyIdAllocator(records, prefix) {
+  const used = new Set(records.filter((item) => item?.id).map((item) => String(item.id)));
+  return (position) => {
+    const base = `legacy-${prefix}-${position}`;
+    let id = base;
+    for (let suffix = 2; used.has(id); suffix += 1) {
+      id = `${base}-${suffix}`;
+    }
+    used.add(id);
+    return id;
+  };
+}
+
 function normalizePlayer(player, index, options = {}) {
   const validTags = new Set(noteTagOptions.map((tag) => tag.value));
   const rawTags = Array.isArray(player?.tags) ? player.tags : [];
@@ -695,7 +731,7 @@ function normalizePlayer(player, index, options = {}) {
   }
 
   return {
-    id: player?.id || createId("player"),
+    id: options.id,
     seat,
     isTraveller,
     seatType: isTraveller ? "traveller" : "player",
@@ -712,7 +748,7 @@ function normalizePlayer(player, index, options = {}) {
     extraInfo: player?.extraInfo || player?.summary || "",
     notes: notesParts.filter(Boolean).join("\n"),
     roleInfo: cloneRoleInfo(player?.roleInfo),
-    acquiredAbilities: cloneAcquiredAbilities(player?.acquiredAbilities),
+    acquiredAbilities: cloneAcquiredAbilities(player?.acquiredAbilities, `${options.id}-acquired`),
     trueRole: player?.trueRole || "",
     trueAlignment,
     storytellerNotes: player?.storytellerNotes || "",
@@ -721,14 +757,14 @@ function normalizePlayer(player, index, options = {}) {
   };
 }
 
-function normalizeTimelineEntry(entry, game) {
+function normalizeTimelineEntry(entry, game, id) {
   const type = timelineTypeOptions.some((option) => option.value === entry?.type)
     ? entry.type
     : "info";
   const phaseState = parseLegacyPhase(game);
 
   return {
-    id: entry?.id || createId("note"),
+    id,
     type,
     phase: entry?.phase || `${getOptionLabel(phaseTypeOptions, phaseState.phaseType)} ${phaseState.phaseNumber}`,
     text: entry?.text || "",
@@ -793,6 +829,7 @@ function remapLoadedSeats(game, players, normalizedPlayers) {
 
 export function normalizeGame(game, index) {
   if (!supportsNotesVersion(game)) throw new Error("请升级后再打开此对局。");
+  const id = game?.id || createId("game");
   const fallbackSetup = createDefaultSetupDraft();
   const fallbackPhase = parseLegacyPhase(game);
   const scriptMode = getValidScriptMode(
@@ -813,19 +850,21 @@ export function normalizeGame(game, index) {
     (Array.isArray(game?.players) ? game.players.length : 0) ||
     fallbackSetup.playerCount;
   const playerCount = clampNumber(rawPlayerCount, 5, 15);
-  const players = Array.isArray(game?.players)
-    ? game.players.map((player, playerIndex) =>
-        normalizePlayer(player, playerIndex, {
-          isTraveller: isTravellerPlayer(player) || playerIndex >= playerCount,
-        }),
-      )
-    : createPlayersForCount(playerCount);
+  const rawPlayers = Array.isArray(game?.players) ? game.players : [];
+  const allocatePlayerId = createLegacyIdAllocator(rawPlayers, `${id}-player`);
+  const players = rawPlayers.map((player, playerIndex) =>
+    normalizePlayer(player, playerIndex, {
+      id: player?.id || allocatePlayerId(playerIndex + 1),
+      isTraveller: isTravellerPlayer(player) || playerIndex >= playerCount,
+    }),
+  );
 
   const residentPlayers = players.filter((player) => !isTravellerPlayer(player));
   const travellerPlayers = players.filter(isTravellerPlayer);
 
   while (residentPlayers.length < playerCount) {
-    residentPlayers.push(createDefaultPlayer(residentPlayers.length + 1));
+    const seat = residentPlayers.length + 1;
+    residentPlayers.push(createDefaultPlayer(seat, { id: allocatePlayerId(`seat-${seat}`) }));
   }
 
   const normalizedResidents = residentPlayers
@@ -870,8 +909,10 @@ export function normalizeGame(game, index) {
     : "player";
 
   const createdAt = game?.createdAt || new Date().toISOString();
+  const timeline = Array.isArray(game?.timeline) ? game.timeline : [];
+  const allocateTimelineId = createLegacyIdAllocator(timeline, `${id}-note`);
   const normalizedGame = {
-    id: game?.id || createId("game"),
+    id,
     title: game?.title || `第 ${index + 1} 局`,
     scriptMode,
     scriptId: scriptMode !== "script" ? "" : game?.scriptId || "",
@@ -893,11 +934,9 @@ export function normalizeGame(game, index) {
     createdAt,
     updatedAt: game?.updatedAt || createdAt,
     players: normalizedPlayers,
-    timeline: Array.isArray(game?.timeline)
-      ? game.timeline
-          .map((entry) => normalizeTimelineEntry(entry, game))
-          .filter((entry) => entry.text)
-      : [],
+    timeline: timeline.map((entry, entryIndex) =>
+      normalizeTimelineEntry(entry, game, entry?.id || allocateTimelineId(entryIndex + 1)),
+    ).filter((entry) => entry.text),
     suspectedRoles: cloneSuspectedRoles(game?.suspectedRoles),
     // Travellers sit after the residents: their seats count too, or their votes and nominations
     // would be dropped on every load.
@@ -918,44 +957,37 @@ function loadNotesState() {
     activeGameId: "",
     games: [],
     loaded: true,
+    deletedGameIds: [],
+    imports: {},
+    sync: {},
     ui: { ...createNotesUiState(), ...loadNotesUiPrefs() },
   };
 
   unreadableStoredGames = [];
+  savedGameIds = new Set();
   notesWritesBlocked = false;
-  migrationCopyFailed = false;
+  notesDirty = false;
 
-  let raw = null;
+  loadedRaw = null;
   try {
-    storageWarning = "";
-    setNotesSaveProblem("");
-    loadedRaw = raw = readNotesStorage();
-    if (migrationCopyFailed) {
-      // Nothing may be written until the copy exists: the next save would be the only copy.
-      notesWritesBlocked = true;
-      storageWarning = "migrate-blocked";
-      setNotesSaveProblem(storageWarning);
-    }
+    loadedRaw = window.localStorage.getItem(notesSpaceKey(getNotesSpaceId()));
+    storageWarning = refreshStorageWarning({ snapshot: true });
+    setNotesSaveProblem(storageWarning);
   } catch (error) {
     notesWritesBlocked = true;
     setNotesSaveProblem("load-blocked");
     console.warn("Failed to load game notes", error);
     return fallback;
   }
-  if (!raw) {
+  if (loadedRaw == null) {
     return fallback;
   }
 
-  let parsed = null;
-  try {
-    parsed = JSON.parse(raw);
-  } catch (error) {
-    console.warn("Failed to load game notes", error);
-  }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || (parsed.games != null && !Array.isArray(parsed.games))) {
+  const parsed = readNotesRecord(loadedRaw);
+  if (!parsed) {
     // Starting empty here would write the empty state over the stored notes at the next save:
     // set them aside first, or refuse to save if that is not possible.
-    setAsideUnreadableNotes(raw);
+    setAsideUnreadableNotes(loadedRaw);
     return fallback;
   }
 
@@ -971,35 +1003,49 @@ function loadNotesState() {
     } catch (error) {
       console.warn("Failed to load a saved game; it is kept as stored", error);
       unreadableStoredGames.push(game);
-      // Saving being off (copy to the new key failed) is the more urgent message, and the old page's changes
-      // come first because they can be dealt with (「已处理」 then brings this one back).
-      if (!supportsNotesVersion(game) && !notesWritesBlocked && storageWarning !== "legacy-changed") {
+      if (!supportsNotesVersion(game) && !storageWarning) {
         storageWarning = "upgrade";
         setNotesSaveProblem(storageWarning);
       }
     }
   });
+  savedGameIds = new Set(games.map((game) => game.id));
+  const activeGameId = savedGameIds.has(parsed.activeGameId) ? parsed.activeGameId : games[0]?.id || "";
+  const hasTimelineDraft = activeGameId && parsed.drafts?.timelineDraftGameId === activeGameId;
+  const hasPlayerDrafts = activeGameId && parsed.drafts?.playerDraftGameId === activeGameId;
 
   return {
-    activeGameId: parsed.activeGameId || "",
+    ...fallback,
+    activeGameId,
     games,
-    loaded: true,
+    deletedGameIds: Array.isArray(parsed.deletedGameIds) ? parsed.deletedGameIds.filter(isUsableGameId) : [],
+    imports: objectRecord(parsed.imports),
+    sync: objectRecord(parsed.sync),
     ui: {
-      ...createNotesUiState(),
-      ...loadNotesUiPrefs(),
+      ...fallback.ui,
+      setupDraft: { ...fallback.ui.setupDraft, ...objectRecord(parsed.drafts?.setupDraft) },
+      setupDraftDirty: Boolean(parsed.drafts?.setupDraft),
+      timelineDraft: hasTimelineDraft ? { ...fallback.ui.timelineDraft, ...objectRecord(parsed.drafts.timelineDraft) } : fallback.ui.timelineDraft,
+      timelineDraftGameId: hasTimelineDraft ? activeGameId : "",
+      playerDrafts: hasPlayerDrafts ? objectRecord(parsed.drafts.playerDrafts) : {},
+      playerDraftGameId: hasPlayerDrafts ? activeGameId : "",
     },
   };
 }
 
+function objectRecord(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+
 // The key of an earlier copy of exactly this unreadable blob, if any: reloading a page whose notes
 // cannot be read (and that saves nothing) must not add a full copy each time and fill the quota.
-function findUnreadableNotesCopy(raw) {
+function findUnreadableNotesCopy(raw, prefix) {
   try {
     const storage = window.localStorage;
     const count = Number(storage.length) || 0;
     for (let index = 0; index < count; index += 1) {
       const key = storage.key(index);
-      if (key?.startsWith(unreadableNotesKeyPrefix) && storage.getItem(key) === raw) {
+      if (key?.startsWith(prefix) && storage.getItem(key) === raw) {
         return key;
       }
     }
@@ -1010,15 +1056,16 @@ function findUnreadableNotesCopy(raw) {
 }
 
 function setAsideUnreadableNotes(raw) {
-  const existingCopy = findUnreadableNotesCopy(raw);
+  const prefix = `${notesSpaceKey(getNotesSpaceId())}-unreadable-`;
+  const existingCopy = findUnreadableNotesCopy(raw, prefix);
   if (existingCopy) {
     console.warn(`Stored game notes could not be read; a copy is already kept under ${existingCopy}`);
     return;
   }
 
   try {
-    window.localStorage.setItem(`${unreadableNotesKeyPrefix}${new Date().toISOString()}`, raw);
-    console.warn(`Stored game notes could not be read; a copy was kept under ${unreadableNotesKeyPrefix}*`);
+    window.localStorage.setItem(`${prefix}${new Date().toISOString()}`, raw);
+    console.warn(`Stored game notes could not be read; a copy was kept under ${prefix}*`);
   } catch (error) {
     console.warn("Stored game notes could not be read or copied; saving is off for this page", error);
     notesWritesBlocked = true;
@@ -1034,8 +1081,25 @@ export function getNotesGameCount() {
   return state.notes.games.length;
 }
 
+export function getNotesDeletedGameIds() {
+  return getDeletedGameIds(ensureNotesState());
+}
+
+function getDeletedGameIds(notes) {
+  const deleted = new Set(notes.deletedGameIds);
+  const currentIds = new Set(notes.games.map((game) => game.id));
+  for (const id of savedGameIds) {
+    if (!currentIds.has(id)) deleted.add(id);
+  }
+  return deleted;
+}
+
+export function getNotesSyncMetadata() {
+  return JSON.parse(JSON.stringify(ensureNotesState().sync || {}));
+}
+
 // Never throws: the notes in memory stay as they are whether or not they reach localStorage.
-function writeNotesState() {
+function writeNotesState(next = state.notes, { trackDeletes = true } = {}) {
   if (notesWritesBlocked) {
     setNotesSaveProblem(storageWarning || notesSaveProblem || "load-blocked");
     return false;
@@ -1043,25 +1107,43 @@ function writeNotesState() {
 
   try {
     const storage = window.localStorage;
-    if (storage.getItem(notesStorageKey) !== loadedRaw) {
+    const key = notesSpaceKey(getNotesSpaceId());
+    if (storage.getItem(key) !== loadedRaw) {
       // Another page (another tab of this version) saved since this one loaded: neither overwrites the other.
       setNotesSaveProblem("other-tab");
       return false;
     }
-    if (state.notes.games.some((game) => !supportsNotesVersion(game))) {
+    if (next.games.some((game) => !supportsNotesVersion(game))) {
       setNotesSaveProblem("upgrade");
       return false;
     }
-    if ((storage.getItem(migrationKey) ?? "absent") !== fingerprint(storage.getItem(legacyKey))) {
-      storageWarning = "legacy-changed";
-    }
+    const deletedGameIds = trackDeletes ? [...getDeletedGameIds(state.notes)] : next.deletedGameIds;
     const raw = JSON.stringify({
       schemaVersion: storageFormat,
-      activeGameId: state.notes.activeGameId,
-      games: [...state.notes.games.map((game) => ({ ...game, schemaVersion: NOTES_SCHEMA_VERSION })), ...unreadableStoredGames],
+      activeGameId: next.activeGameId,
+      games: [...next.games.map((game) => ({ ...game, schemaVersion: NOTES_SCHEMA_VERSION })), ...unreadableStoredGames],
+      deletedGameIds,
+      imports: next.imports,
+      sync: next.sync,
+      drafts: {
+        setupDraft: next.ui.setupDraftDirty ? next.ui.setupDraft : undefined,
+        timelineDraft: next.ui.timelineDraftGameId ? next.ui.timelineDraft : undefined,
+        timelineDraftGameId: next.ui.timelineDraftGameId || undefined,
+        playerDrafts: next.ui.playerDraftGameId ? next.ui.playerDrafts : undefined,
+        playerDraftGameId: next.ui.playerDraftGameId || undefined,
+      },
     });
-    storage.setItem(notesStorageKey, raw);
+    if (raw === loadedRaw) {
+      notesDirty = false;
+      setNotesSaveProblem(storageWarning);
+      return true;
+    }
+    storage.setItem(key, raw);
     loadedRaw = raw;
+    notesDirty = false;
+    savedGameIds = new Set(next.games.map((game) => game.id));
+    Object.assign(state.notes, next, { deletedGameIds });
+    storageWarning = refreshStorageWarning({ snapshot: true });
   } catch (error) {
     // Warn once per run of failures, not on every debounced save.
     if (notesSaveProblem !== "write-failed") {
@@ -1090,58 +1172,49 @@ export function onNotesSaved(listener) {
   return () => notesSavedListeners.delete(listener);
 }
 
-/**
- * Applies games downloaded by 云同步: `games` (raw game objects) replace the local games with the same id
- * or are added; `removeIds` are deleted. Saves at once. Returns true if anything changed.
- */
-export function applyCloudChanges({ games = [], removeIds = [] } = {}) {
+/** Writes the downloaded content and its per-account sync metadata in the same localStorage operation. */
+export function commitNotesCloudChanges({
+  spaceToken,
+  games = [],
+  removeIds = [],
+  clearDeletedIds = [],
+  sync,
+} = {}) {
+  if (spaceToken !== getNotesSpaceToken() || !flushNotesState()) return false;
   const notes = ensureNotesState();
   const remove = new Set(removeIds);
-  const before = notes.games.length;
-  let changed = false;
-
-  if (remove.size) {
-    notes.games = notes.games.filter((game) => !remove.has(game.id));
-    changed = notes.games.length !== before;
-  }
-
+  const next = { ...notes, games: notes.games.filter((game) => !remove.has(game.id)), ui: { ...notes.ui } };
+  const deleted = getNotesDeletedGameIds();
+  for (const id of clearDeletedIds) deleted.delete(id);
+  next.deletedGameIds = [...deleted];
+  next.sync = sync ?? notes.sync;
   const added = [];
-  games.forEach((raw, index) => {
-    let normalized;
-    try {
-      normalized = normalizeGame(raw, notes.games.length + index);
-    } catch (error) {
-      console.warn("A game from the cloud could not be read; it is left out", error);
-      return;
+  try {
+    const protectedIds = protectedGameIds();
+    for (const id of remove) {
+      if (protectedIds.has(id)) return false;
     }
-    const existingIndex = notes.games.findIndex((game) => game.id === normalized.id);
-    if (existingIndex >= 0) {
-      notes.games[existingIndex] = normalized;
-    } else {
-      added.push(normalized);
+    for (const game of games) {
+      const normalized = normalizeGame(game, next.games.length + added.length);
+      if (protectedIds.has(normalized.id)) return false;
+      const existingIndex = next.games.findIndex((item) => item.id === normalized.id);
+      if (existingIndex >= 0) next.games[existingIndex] = normalized;
+      else added.push(normalized);
     }
-    changed = true;
-  });
-  if (added.length) {
-    notes.games = [...added, ...notes.games];
-  }
-
-  if (!changed) {
+  } catch (error) {
+    console.warn("Could not safely apply cloud changes", error);
     return false;
   }
-
-  notes.ui.selectedSavedGameIds = (notes.ui.selectedSavedGameIds || []).filter((id) =>
-    notes.games.some((game) => game.id === id),
+  next.games = [...added, ...next.games];
+  next.ui.selectedSavedGameIds = (next.ui.selectedSavedGameIds || []).filter((id) =>
+    next.games.some((game) => game.id === id),
   );
-  if (!notes.games.some((game) => game.id === notes.activeGameId)) {
-    notes.activeGameId = notes.games[0]?.id || "";
-    notes.ui.selectedPlayerId = "";
-    if (notes.ui.screen === "game") {
-      notes.ui.screen = "home";
-    }
+  if (!next.games.some((game) => game.id === next.activeGameId)) {
+    next.activeGameId = next.games[0]?.id || "";
+    next.ui.selectedPlayerId = "";
+    if (next.ui.screen === "game") next.ui.screen = "home";
   }
-  saveNotesState({ immediate: true, touch: false });
-  return true;
+  return writeNotesState(next, { trackDeletes: false });
 }
 
 function touchActiveGame() {
@@ -1154,16 +1227,17 @@ function touchActiveGame() {
 }
 
 export function saveNotesState({ immediate = false, touch = true } = {}) {
+  if (!state.notes.loaded) ensureNotesState();
   window.clearTimeout(notesSaveTimer);
   notesSaveTimer = null;
+  notesDirty = true;
 
   if (touch) {
     touchActiveGame();
   }
 
   if (immediate) {
-    writeNotesState();
-    return;
+    return writeNotesState();
   }
 
   notesSaveTimer = window.setTimeout(() => {
@@ -1186,16 +1260,90 @@ export function createAllGamesBackup() {
   return createNotesBackupEnvelope(notes.games, notes.activeGameId);
 }
 
+function getSpaceImportGames(record) {
+  if (!record || !supportsNotesVersion(record)) return [];
+  return (record.games || []).filter((game) => game && Array.isArray(game.players) && supportsNotesVersion(game));
+}
+
+function readSpaceImportSource(source) {
+  const storage = window.localStorage;
+  if (source === "guest" && getNotesSpaceId()) {
+    return { games: getSpaceImportGames(readNotesRecord(storage.getItem(notesStorageKey))) };
+  }
+  if (source === "pending") {
+    const pending = readPendingNotes(storage);
+    if (pendingNotesBelongHere(pending, getNotesSpaceId())) {
+      return { games: getSpaceImportGames(readNotesRecord(pending.raw)), pending };
+    }
+  }
+  return { games: [] };
+}
+
+export function getNotesImportOptions() {
+  const notes = ensureNotesState();
+  const counts = { guest: 0, pending: 0 };
+  try {
+    for (const source of Object.keys(counts)) {
+      if (!notes.imports?.[source]) counts[source] = readSpaceImportSource(source).games.length;
+    }
+  } catch (error) {
+    console.warn("Could not read games from another notes space", error);
+  }
+  return counts;
+}
+
+function newUnusedGameId(usedIds) {
+  let id;
+  do {
+    id = createId("game");
+  } while (usedIds.has(id));
+  return id;
+}
+
+export function resolveNotesImport(source, importGames) {
+  if (!["guest", "pending"].includes(source) || !flushNotesState()) return false;
+  const notes = ensureNotesState();
+  if (notes.imports?.[source]) return false;
+  try {
+    const { games, pending } = readSpaceImportSource(source);
+    if (!games.length) return false;
+    const imported = [];
+    if (importGames) {
+      const seen = new Map(notes.games.map((game) => [game.id, getGameDigest(game)]));
+      const usedIds = new Set([...seen.keys(), ...protectedGameIds(), ...getNotesDeletedGameIds()]);
+      for (const sourceGame of games) {
+        const game = normalizeGame(sourceGame, notes.games.length + imported.length);
+        const digest = getGameDigest(game);
+        if (seen.get(game.id) === digest) continue;
+        if (!isUsableGameId(game.id) || usedIds.has(game.id)) game.id = newUnusedGameId(usedIds);
+        imported.push(game);
+        usedIds.add(game.id);
+        seen.set(game.id, digest);
+      }
+      // A failed account save still leaves the original intact. The owner can retry safely.
+      if (pending) claimPendingNotes(window.localStorage, pending, getNotesSpaceId());
+    }
+    return writeNotesState({
+      ...notes,
+      games: [...imported, ...notes.games],
+      activeGameId: notes.activeGameId || imported[0]?.id || "",
+      imports: { ...notes.imports, [source]: importGames ? "imported" : "declined" },
+    });
+  } catch (error) {
+    console.warn("Could not import games from another notes space", error);
+    return false;
+  }
+}
+
 export function importNotesBackup(payload) {
   const notes = ensureNotesState();
   const sourceGames = getImportableGames(payload);
 
   const usedIds = new Set([...notes.games, ...unreadableStoredGames].map((game) => game?.id));
+  for (const id of getNotesDeletedGameIds()) usedIds.add(id);
   const importedGames = sourceGames.map((sourceGame, index) => {
     const normalized = normalizeGame(sourceGame, notes.games.length + index);
-    if (usedIds.has(normalized.id)) {
-      normalized.id = createId("game");
-    }
+    if (!isUsableGameId(normalized.id) || usedIds.has(normalized.id)) normalized.id = newUnusedGameId(usedIds);
     usedIds.add(normalized.id);
     normalized.updatedAt = new Date().toISOString();
     return normalized;
@@ -1246,14 +1394,15 @@ export function readSharedGame(payload) {
  */
 export function importSharedGame(payload, { mode = "auto" } = {}) {
   const notes = ensureNotesState();
+  if (!flushNotesState()) throw new Error("本机笔记未安全保存，请先处理存储提示。");
   const game = readSharedGame(payload);
   const existingIndex = notes.games.findIndex((item) => item.id === game.id);
 
-  if (mode === "copy" || (mode !== "replace" && existingIndex >= 0) || unreadableStoredGames.some((item) => item?.id === game.id)) {
+  const deletedIds = getNotesDeletedGameIds();
+  if (mode === "copy" || (mode !== "replace" && existingIndex >= 0) || deletedIds.has(game.id) || unreadableStoredGames.some((item) => item?.id === game.id)) {
     const usedIds = new Set([...notes.games, ...unreadableStoredGames].map((item) => item?.id));
-    do {
-      game.id = createId("game");
-    } while (usedIds.has(game.id));
+    for (const id of deletedIds) usedIds.add(id);
+    game.id = newUnusedGameId(usedIds);
     if (mode === "copy") {
       game.title = `${game.title}（副本）`;
     }
@@ -1263,34 +1412,37 @@ export function importSharedGame(payload, { mode = "auto" } = {}) {
   game.favorite = replaceIndex >= 0 ? Boolean(notes.games[replaceIndex].favorite) : false;
   game.updatedAt = new Date().toISOString();
 
-  if (replaceIndex >= 0) {
-    notes.games[replaceIndex] = game;
-  } else {
-    notes.games = [game, ...notes.games];
-  }
+  const games = [...notes.games];
+  if (replaceIndex >= 0) games[replaceIndex] = game;
+  else games.unshift(game);
 
-  notes.activeGameId = game.id;
-  notes.ui.selectedPlayerId = "";
-  notes.ui.selectedSavedGameIds = (notes.ui.selectedSavedGameIds || []).filter((id) =>
-    notes.games.some((item) => item.id === id),
-  );
-  notes.ui.playerSheetOpen = false;
-  notes.ui.playerEditSession = null;
-  notes.ui.playerDrafts = {};
-  notes.ui.activeTab = game.mode === "storyteller" ? "storyteller" : "players";
-  notes.ui.creatingGame = false;
-  saveNotesState({ immediate: true, touch: false });
+  const ui = {
+    ...notes.ui,
+    selectedPlayerId: "",
+    selectedSavedGameIds: (notes.ui.selectedSavedGameIds || []).filter((id) => games.some((item) => item.id === id)),
+    playerSheetOpen: false,
+    playerEditSession: null,
+    playerDrafts: {},
+    playerDraftGameId: "",
+    timelineDraft: { type: "info", text: "" },
+    timelineDraftGameId: "",
+    activeTab: game.mode === "storyteller" ? "storyteller" : "players",
+    creatingGame: false,
+  };
+  if (!writeNotesState({ ...notes, activeGameId: game.id, games, ui })) {
+    throw new Error("无法保存分享的对局，请检查本机存储后重试。");
+  }
   return game;
 }
 
 export function flushNotesState() {
   if (notesSaveTimer === null) {
-    return;
+    return !notesDirty || writeNotesState();
   }
 
   window.clearTimeout(notesSaveTimer);
   notesSaveTimer = null;
-  writeNotesState();
+  return writeNotesState();
 }
 
 export function ensureNotesState() {
@@ -1373,17 +1525,24 @@ export function getActiveGame() {
 
 export function getPlayerDraft(playerId) {
   ensureNotesState();
+  if (state.notes.ui.playerDraftGameId !== state.notes.activeGameId) return null;
   return state.notes.ui.playerDrafts[playerId] || null;
 }
 
 export function setPlayerDraft(playerId, draft) {
   ensureNotesState();
-  state.notes.ui.playerDrafts[playerId] = draft;
+  const { activeGameId, ui } = state.notes;
+  if (ui.playerDraftGameId !== activeGameId) ui.playerDrafts = {};
+  ui.playerDraftGameId = activeGameId;
+  ui.playerDrafts[playerId] = draft;
+  saveNotesState({ touch: false });
 }
 
 export function clearPlayerDraft(playerId) {
   ensureNotesState();
+  if (!getPlayerDraft(playerId)) return;
   delete state.notes.ui.playerDrafts[playerId];
+  saveNotesState({ touch: false });
 }
 
 export function getDraftOrPlayer(player) {

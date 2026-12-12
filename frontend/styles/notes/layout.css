@@ -1558,3 +1558,39 @@ html.notes-sheet-locked {
   cursor: default;
   opacity: 0.6;
 }
+
+.notes-cloud-items,
+.notes-cloud-choice {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.notes-cloud-choice {
+  padding: 12px;
+  overflow-wrap: anywhere;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.notes-cloud-items h3,
+.notes-cloud-choice h3,
+.notes-cloud-choice p {
+  margin: 0;
+}
+
+.notes-cloud-items h3,
+.notes-cloud-choice h3 {
+  font-size: 15px;
+}
+
+.notes-cloud-choice p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.notes-cloud-choice .notes-cloud-actions button {
+  min-width: 0;
+  min-height: 44px;
+}

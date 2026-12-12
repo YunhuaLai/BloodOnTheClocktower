@@ -1,8 +1,19 @@
 // 「云同步」卡片的按钮、输入和表单提交。
 
-import { changeEmail, requestEmailCode, setCloudDraft, signOut, syncNow, verifyEmailCode } from "./notes-cloud.js";
+import {
+  changeEmail,
+  claimUnownedGames,
+  decideGuestImport,
+  requestEmailCode,
+  resolveCloudConflict,
+  restoreCloudGame,
+  setCloudDraft,
+  signOut,
+  syncNow,
+  verifyEmailCode,
+} from "./notes-cloud.js";
 
-export function handleCloudAction(action) {
+export function handleCloudAction(action, button) {
   if (action === "cloud-send-code") {
     void requestEmailCode();
     return true;
@@ -20,9 +31,29 @@ export function handleCloudAction(action) {
     return true;
   }
   if (action === "cloud-sign-out") {
-    if (window.confirm("退出云同步登录？本机的对局会保留，之后不再自动同步。")) {
+    if (window.confirm("退出后将返回游客空间。下次登录这个账号时，可以继续查看该账号的对局。")) {
       void signOut();
     }
+    return true;
+  }
+  if (action === "cloud-import-guest" || action === "cloud-skip-guest") {
+    void decideGuestImport(action === "cloud-import-guest");
+    return true;
+  }
+  if (action === "cloud-claim-unowned") {
+    void claimUnownedGames();
+    return true;
+  }
+  if (action === "cloud-resolve-conflict") {
+    const { gameId, cloudChoice } = button.dataset;
+    if (gameId && ["local", "cloud", "both"].includes(cloudChoice)) {
+      void resolveCloudConflict(gameId, cloudChoice);
+    }
+    return true;
+  }
+  if (action === "cloud-restore-game") {
+    const { gameId } = button.dataset;
+    if (gameId) void restoreCloudGame(gameId);
     return true;
   }
   return false;

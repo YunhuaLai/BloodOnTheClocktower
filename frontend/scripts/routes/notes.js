@@ -5,15 +5,14 @@
 // everything in one round.
 
 import { handleNotesAction, handleNotesFieldChange, handleNotesImportFile, handleSetupScriptImportFile } from "../notes-actions.js";
-import { createSetupDraftFromGames, ensureNotesState } from "../notes-state.js";
+import { ensureNotesState, onNotesSpaceChange, prepareNotesSetup } from "../notes-state.js";
 import { initCloudSync, onCloudChange, takeCloudDataChange } from "../notes/notes-cloud.js";
 import { handleCloudFormSubmit } from "../notes/notes-cloud-actions.js";
 import { refreshCloudPanel } from "../notes/notes-cloud-render.js";
 import { clearIncomingShare, closeSharePanel, loadIncomingShare, onShareChange } from "../notes/notes-share.js";
 import { refreshSharePanel } from "../notes/notes-share-render.js";
-import { syncNotesSheet } from "../notes/notes-sheet.js";
+import { releaseNotesSheet, syncNotesSheet } from "../notes/notes-sheet.js";
 import { deleteSavedGames, openGameById, toggleGameFavorite } from "../notes/notes-game-actions.js";
-import { releaseNotesSheet } from "../notes/notes-sheet.js";
 import { renderNotesPage } from "../notes/notes-shell.js";
 
 export {
@@ -57,6 +56,19 @@ function startCloudSync() {
     refreshCloudPanel();
   });
   initCloudSync();
+  onNotesSpaceChange(() => {
+    releaseNotesSheet();
+    if (!isNotesPageShown()) return;
+    const { pathname, search, hash } = window.location;
+    const params = new URLSearchParams(search);
+    if (params.has("share") || params.has("game")) {
+      params.delete("share");
+      params.delete("game");
+      const query = params.toString();
+      window.history.replaceState(window.history.state, "", `${pathname}${query ? `?${query}` : ""}${hash || ""}`);
+    }
+    renderNotesPage();
+  });
 }
 
 // 对局分享: the 分享 sheet is redrawn in place when its link is ready; the ?share= page when the shared game
@@ -107,9 +119,7 @@ export function renderNotesRoute(previousPath) {
   }
 
   if (shouldCreate) {
-    notes.ui.creatingGame = true;
-    notes.ui.screen = "setup";
-    notes.ui.setupDraft = createSetupDraftFromGames(notes.games);
+    prepareNotesSetup(notes);
     window.history.replaceState({}, "", "/notes");
   } else if (String(previousPath || "").replace(/\/+$/, "") !== "/notes") {
     // Coming back from an encyclopedia page mid-game (the 百科 link in the stage bar) resumes that game;

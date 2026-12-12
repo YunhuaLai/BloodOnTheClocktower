@@ -293,7 +293,7 @@ test("cards opened or folded by hand stay with their game", async (t) => {
 
   // The choices are page-session state only: never saved.
   modules.notes.flushNotesState();
-  const saved = global.window.localStorage.getItem("botc-game-notes-v2");
+  const saved = global.window.localStorage.getItem("botc-game-notes-v3:guest");
   assert.ok(saved && !saved.includes("nominationExpanded"));
 });
 

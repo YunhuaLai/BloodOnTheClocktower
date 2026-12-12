@@ -4,18 +4,23 @@
 // CSP 也不允许外部脚本）。本地 localStorage 仍是主存储：没登录、断网或云端出错时，对局照常保存在本机，
 // 下次同步时再合并。合并规则见 notes-cloud-merge.js。
 //
-// 登录信息存在 localStorage 的 botc-notes-cloud-v1（和旧版页面共用：刷新令牌只能用一次，两边要看到同一份）；
-// 同步基线存在 botc-notes-cloud-base-v2，只属于读写新键 botc-game-notes-v2 的页面。旧版页面的基线描述的是
-// 旧键里的对局，混用会让一边把另一边新建的对局当成"本地已删除"去写墓碑。
+// 登录令牌使用独立存储。对局、删除标记、同步基线和待处理冲突保存在当前账号的笔记空间内。
 
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "../cloud-config.js";
+import { notesAuthStorageKey } from "../state.js";
 import { NOTES_SCHEMA_VERSION, supportsNotesVersion } from "./notes-backup.js";
-import { protectedGameIds, applyCloudChanges, ensureNotesState, flushNotesState, onNotesSaved } from "../notes-state.js";
-import { getGameVersion, isNewerFormatRow, planCloudSync, toTime } from "./notes-cloud-merge.js";
+import {
+  commitNotesCloudChanges, ensureNotesState, flushNotesState, getNotesDeletedGameIds, getNotesImportOptions,
+  getNotesSpaceId, getNotesSpaceToken, getNotesSyncMetadata, normalizeGame, onNotesSaved, protectedGameIds,
+  resolveNotesImport, switchNotesSpace,
+} from "../notes-state.js";
+import { createId } from "../utils.js";
+import { getGameDigest, getGameVersion, isNewerFormatRow, planCloudGame, toTime } from "./notes-cloud-merge.js";
+import { legacyNotesAuthStorageKey, notesSpaceKey, readStoredNotesSession } from "./notes-spaces.js";
 
-export const cloudStorageKey = "botc-notes-cloud-v1";
-export const cloudBaseStorageKey = "botc-notes-cloud-base-v2";
+export const cloudStorageKey = notesAuthStorageKey;
 const TABLE_PATH = "/rest/v1/notes_games";
+const MANIFEST_FIELDS = "game_id,deleted,client_updated_at,schema_version,revision,updated_at";
 const PUSH_DELAY_MS = 4000;
 const REQUEST_TIMEOUT_MS = 20000;
 // Coming back to the page (visibilitychange / online) syncs at most this often.
@@ -24,6 +29,8 @@ const PULL_CHUNK_SIZE = 20;
 // The list is read in pages (PostgREST caps a response at its max-rows, 1000 on Supabase by default). A short
 // page ends the list, so this must not be larger than the project's max-rows.
 const LIST_PAGE_SIZE = 500;
+const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_SYNC_ATTEMPTS = 3;
 // Every row this client writes to needs its server revision; one without (or with a format this client does
 // not know) is left alone.
 function compatibleRow(row) {
@@ -39,16 +46,19 @@ const ui = {
   busy: false,
   // { tone: "info" | "error", text }
   message: null,
-  status: "idle", // idle | syncing | error
+  status: "idle", // idle | syncing | offline | error
   error: "",
   // Games the last sync left alone (saved by a newer version of the app, or unreadable here).
   skipped: 0,
+  recoverable: [],
 };
 
-let stored = null;
+let session;
 let initialized = false;
-let syncPromise = null;
-let syncAgain = false;
+let syncTask = null;
+let actionTask = null;
+let refreshTask = null;
+let authAttempt = 0;
 let pushTimer = null;
 let applyingCloud = false;
 // Set when a sync changed the local games (the page should redraw them); read with takeCloudDataChange.
@@ -64,10 +74,6 @@ export class CloudError extends Error {
   }
 }
 
-function createEmptyStored() {
-  return { session: null, syncedVersions: {}, lastSyncedAt: "" };
-}
-
 function readJson(key) {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(key) || "null");
@@ -78,81 +84,99 @@ function readJson(key) {
   }
 }
 
-function readBase(value) {
-  return {
-    syncedVersions:
-      value?.syncedVersions && typeof value.syncedVersions === "object" && !Array.isArray(value.syncedVersions)
-        ? value.syncedVersions
-        : {},
-    lastSyncedAt: typeof value?.lastSyncedAt === "string" ? value.lastSyncedAt : "",
-  };
-}
-
-function readStored() {
-  const shared = readJson(cloudStorageKey);
-  const session = isValidSession(shared?.session) ? shared.session : null;
-  const userId = session?.user?.id || "";
-  const own = readJson(cloudBaseStorageKey);
-  let base;
-  if (!own) {
-    // First run of this version: start from the base the older page kept, but only for games this page has.
-    // That base keeps changing while an older page is open; a game it created after the copy is not here,
-    // and keeping its entry would make it look deleted here. Dropping an entry only means pulling the game.
-    // Written straight away, so this happens once even if the first sync fails.
-    const inherited = readBase(shared);
-    const localIds = new Set(ensureNotesState().games.map((game) => game.id));
-    base = {
-      syncedVersions: Object.fromEntries(
-        Object.entries(inherited.syncedVersions).filter(([id]) => localIds.has(id)),
-      ),
-      lastSyncedAt: inherited.lastSyncedAt,
-    };
-    try {
-      window.localStorage.setItem(cloudBaseStorageKey, JSON.stringify({ userId, ...base }));
-    } catch (error) {
-      console.warn("Could not save the cloud sync settings", error);
-    }
-  } else if ((own.userId || "") === userId) {
-    base = readBase(own);
-  } else {
-    // Another account signed in on another page since: this base says nothing about it.
-    base = readBase(null);
-  }
-  return { session, ...base };
-}
-
-function getStored() {
-  if (!stored) {
-    stored = readStored();
-  }
-  return stored;
-}
-
-function writeStored() {
-  const { session, syncedVersions, lastSyncedAt } = getStored();
-  try {
-    // The shared key keeps whatever base an older page stored there, unless the account changed.
-    const shared = readJson(cloudStorageKey);
-    const sameUser = (shared?.session?.user?.id || "") === (session?.user?.id || "");
-    const legacyBase = sameUser ? readBase(shared) : readBase(null);
-    window.localStorage.setItem(cloudStorageKey, JSON.stringify({ session, ...legacyBase }));
-    window.localStorage.setItem(
-      cloudBaseStorageKey,
-      JSON.stringify({ userId: session?.user?.id || "", syncedVersions, lastSyncedAt }),
-    );
-  } catch (error) {
-    console.warn("Could not save the cloud sync settings", error);
-  }
-}
-
 function isValidSession(session) {
   return Boolean(
     session &&
-      typeof session.access_token === "string" &&
-      typeof session.refresh_token === "string" &&
-      session.user &&
-      typeof session.user.id === "string",
+      typeof session.access_token === "string" && session.access_token &&
+      typeof session.refresh_token === "string" && session.refresh_token &&
+      typeof session.user?.id === "string" && session.user.id,
   );
+}
+
+function readSession() {
+  try {
+    return readStoredNotesSession(window.localStorage);
+  } catch {
+    return null;
+  }
+}
+
+function userId(value) {
+  return value?.user?.id || "";
+}
+
+function adoptSession(next) {
+  const changed = userId(session) !== userId(next);
+  session = next;
+  if (changed) {
+    authAttempt += 1;
+    window.clearTimeout(pushTimer);
+    pushTimer = null;
+    syncTask = null;
+    actionTask = null;
+    refreshTask = null;
+    dataChanged = false;
+    Object.assign(ui, { step: "email", email: "", code: "", busy: false, message: null,
+      status: "idle", error: "", skipped: 0, recoverable: [] });
+  }
+  switchNotesSpace(userId(next));
+  return changed;
+}
+
+function getSession() {
+  if (session === undefined) {
+    const initial = readSession();
+    try {
+      const storage = window.localStorage;
+      if (storage.getItem(cloudStorageKey) === null) {
+        // Move the existing session once. Never expose a login from this version to an old tab.
+        storage.setItem(cloudStorageKey, JSON.stringify({ session: initial }));
+        const legacy = readJson(legacyNotesAuthStorageKey);
+        if (isValidSession(legacy?.session) && legacy.session.refresh_token === initial?.refresh_token) {
+          storage.setItem(legacyNotesAuthStorageKey, JSON.stringify({ ...legacy, session: null }));
+        }
+      }
+    } catch (error) {
+      console.warn("Could not migrate the cloud login", error);
+    }
+    adoptSession(initial);
+  }
+  return session;
+}
+
+function setSession(next) {
+  window.localStorage.setItem(cloudStorageKey, JSON.stringify({ session: next }));
+  adoptSession(next);
+}
+
+function getContext() {
+  return { userId: userId(getSession()), spaceToken: getNotesSpaceToken() };
+}
+
+function isCurrent(context) {
+  return context.spaceToken === getNotesSpaceToken() &&
+    context.userId === getNotesSpaceId() && context.userId === userId(getSession()) && context.userId === userId(readSession());
+}
+
+function requireCurrent(context) {
+  if (!isCurrent(context)) throw new CloudError("账号已切换。", { code: "account_changed" });
+}
+
+function getSync() {
+  const sync = getNotesSyncMetadata();
+  return { bases: { ...sync?.bases }, conflicts: { ...sync?.conflicts } };
+}
+
+function lastSyncKey(accountId) {
+  return notesSpaceKey(accountId) + ":last-sync";
+}
+
+function lastSyncTime(accountId) {
+  try {
+    return window.localStorage.getItem(lastSyncKey(accountId)) || "";
+  } catch {
+    return "";
+  }
 }
 
 function notify() {
@@ -177,14 +201,29 @@ export function onCloudChange(listener) {
 }
 
 export function getCloudState() {
-  const { session, lastSyncedAt } = getStored();
+  const cached = getSession();
+  const currentScope = userId(cached) === getNotesSpaceId();
+  const current = currentScope ? cached : null;
+  const { conflicts } = getSync();
+  const options = getNotesImportOptions();
   // email / code are what is typed in the login form; accountEmail is who is signed in.
   return {
     ...ui,
+    ...(!currentScope ? { email: "", code: "", message: null, status: "idle", error: "", skipped: 0, recoverable: [] } : {}),
     configured: Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY),
-    signedIn: Boolean(session),
-    accountEmail: session?.user?.email || "",
-    lastSyncedAt,
+    signedIn: Boolean(current),
+    accountEmail: current?.user?.email || "",
+    lastSyncedAt: current ? lastSyncTime(userId(current)) : "",
+    guestImport: current ? options.guest || 0 : 0,
+    unclaimed: options.pending || 0,
+    conflicts: Object.entries(conflicts).map(([id, conflict]) => ({
+      id,
+      title: conflict.local?.title || conflict.remote?.title || id,
+      localTitle: conflict.local?.title,
+      remoteTitle: conflict.remote?.title,
+      localDeleted: !conflict.local,
+      remoteDeleted: !conflict.remote,
+    })),
   };
 }
 
@@ -220,7 +259,9 @@ async function request(path, { method = "GET", body, token = "", headers = {}, m
       cache: "no-store",
     });
   } catch (error) {
-    throw new CloudError("连不上云端，可能是网络断开了。对局仍保存在本机。", { code: "network" });
+    const timeout = error?.name === "AbortError";
+    throw new CloudError(timeout ? "云端响应超时。对局仍保存在本机。" : "连不上云端。对局仍保存在本机。",
+      { code: timeout ? "timeout" : "network" });
   } finally {
     if (timer) {
       window.clearTimeout(timer);
@@ -268,83 +309,89 @@ function describeAuthError(error, fallback) {
 }
 
 function storeSession(data) {
-  if (!data?.access_token || !data?.refresh_token || !data?.user?.id) {
+  if (!isValidSession(data)) {
     throw new CloudError("登录返回的数据不完整。");
   }
   const expiresAt = Number(data.expires_at) || Math.floor(Date.now() / 1000) + (Number(data.expires_in) || 3600);
-  const previousUserId = getStored().session?.user?.id || "";
-  if (previousUserId !== data.user.id) {
-    // Another account: what was synced with the last one says nothing about this one.
-    getStored().syncedVersions = {};
-    getStored().lastSyncedAt = "";
-  }
-  getStored().session = {
+  setSession({
     access_token: data.access_token,
     refresh_token: data.refresh_token,
     expires_at: expiresAt,
     user: { id: data.user.id, email: data.user.email || "" },
-  };
-  writeStored();
+  });
 }
 
-function clearSession() {
-  stored = { ...createEmptyStored() };
-  writeStored();
-}
-
-async function refreshSession() {
-  // Another tab may have refreshed it already (refresh tokens are single-use).
-  const latest = readStored();
-  const current = getStored().session;
-  if (latest.session && latest.session.refresh_token !== current?.refresh_token) {
-    stored = latest;
-    if (latest.session.expires_at - 60 > Date.now() / 1000) {
-      return latest.session.access_token;
-    }
-  }
-
-  const session = getStored().session;
-  if (!session) {
-    throw new CloudError("请先登录。", { signedOut: true });
-  }
+async function refreshWithSession(context, current) {
   try {
     const data = await request("/auth/v1/token?grant_type=refresh_token", {
       method: "POST",
-      body: { refresh_token: session.refresh_token },
+      body: { refresh_token: current.refresh_token },
     });
+    requireCurrent(context);
+    const latest = readSession();
+    if (latest.refresh_token !== current.refresh_token) return latest.access_token;
+    if (userId(data) !== context.userId) throw new CloudError("登录账号不一致。");
     storeSession(data);
-    return getStored().session.access_token;
+    return getSession().access_token;
   } catch (error) {
-    if (error.code === "network") {
-      throw error;
-    }
-    clearSession();
+    requireCurrent(context);
+    const latest = readSession();
+    if (latest.refresh_token !== current.refresh_token) return latest.access_token;
+    if (!error.status || error.status >= 500 || error.status === 429) throw error;
+    setSession(null);
+    setMessage("error", "登录已过期，请重新登录。");
+    notify();
     throw new CloudError("登录已过期，请重新登录。", { signedOut: true });
   }
 }
 
-async function getAccessToken() {
-  const session = getStored().session;
-  if (!session) {
-    throw new CloudError("请先登录。", { signedOut: true });
-  }
-  if (session.expires_at - 60 > Date.now() / 1000) {
-    return session.access_token;
-  }
-  return refreshSession();
+function refreshSession(context, rejectedToken = "") {
+  const current = sessionFor(context);
+  if (rejectedToken && current.access_token !== rejectedToken) return current.access_token;
+  if (refreshTask) return refreshTask.promise;
+  const task = { promise: null };
+  refreshTask = task;
+  task.promise = refreshWithSession(context, current).finally(() => {
+    if (refreshTask === task) refreshTask = null;
+  });
+  return task.promise;
 }
 
-async function authedRequest(path, options = {}) {
-  const token = await getAccessToken();
-  try {
-    return await request(path, { ...options, token });
-  } catch (error) {
-    if (error.status !== 401) {
-      throw error;
-    }
+function sessionFor(context) {
+  const current = readSession();
+  if (!context.userId) throw new CloudError("请先登录。", { signedOut: true });
+  requireCurrent(context);
+  return current;
+}
+
+async function getAccessToken(context) {
+  const current = sessionFor(context);
+  if (current.expires_at - 60 > Date.now() / 1000) {
+    return current.access_token;
   }
-  const freshToken = await refreshSession();
-  return request(path, { ...options, token: freshToken });
+  return refreshSession(context);
+}
+
+async function requestFor(context, path, options, token) {
+  requireCurrent(context);
+  const data = await request(path, { ...options, token });
+  requireCurrent(context);
+  return data;
+}
+
+async function authedRequest(path, options = {}, context = getContext()) {
+  const token = await getAccessToken(context);
+  try {
+    return await requestFor(context, path, options, token);
+  } catch (error) {
+    if (error.status !== 401) throw error;
+  }
+  const freshToken = await refreshSession(context, token);
+  return requestFor(context, path, options, freshToken);
+}
+
+function authRequestIsCurrent(attempt, context) {
+  return attempt === authAttempt && isCurrent(context);
 }
 
 export { request as cloudRequest, authedRequest as authedCloudRequest };
@@ -353,6 +400,8 @@ export { request as cloudRequest, authedRequest as authedCloudRequest };
 // 登录 / 退出
 
 export async function requestEmailCode(email = ui.email) {
+  const context = getContext();
+  const attempt = ++authAttempt;
   const address = String(email || "").trim();
   ui.email = address;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
@@ -370,6 +419,7 @@ export async function requestEmailCode(email = ui.email) {
       method: "POST",
       body: { email: address, create_user: true },
     });
+    if (!authRequestIsCurrent(attempt, context)) return false;
     ui.step = "code";
     ui.code = "";
     setMessage(
@@ -378,19 +428,29 @@ export async function requestEmailCode(email = ui.email) {
     );
     return true;
   } catch (error) {
+    if (!authRequestIsCurrent(attempt, context)) return false;
     setMessage("error", describeAuthError(error, "send"));
     return false;
   } finally {
-    ui.busy = false;
-    notify();
+    if (authRequestIsCurrent(attempt, context)) {
+      ui.busy = false;
+      notify();
+    }
   }
 }
 
 export async function verifyEmailCode(code = ui.code) {
+  const context = getContext();
+  const attempt = ++authAttempt;
   const token = String(code || "").replace(/\s+/g, "");
   ui.code = token;
   if (!/^\d{6,10}$/.test(token)) {
     setMessage("error", "请输入邮件里的数字验证码。");
+    notify();
+    return false;
+  }
+  if (!flushNotesState()) {
+    setMessage("error", "本机还有改动未保存。请处理存储提示后再登录。");
     notify();
     return false;
   }
@@ -403,11 +463,13 @@ export async function verifyEmailCode(code = ui.code) {
       method: "POST",
       body: { type: "email", email: ui.email, token },
     });
+    if (!authRequestIsCurrent(attempt, context)) return false;
     storeSession(data);
     ui.step = "email";
     ui.code = "";
     setMessage("info", "已登录，正在同步…");
   } catch (error) {
+    if (!authRequestIsCurrent(attempt, context)) return false;
     setMessage("error", describeAuthError(error, "verify"));
     ui.busy = false;
     notify();
@@ -420,6 +482,8 @@ export async function verifyEmailCode(code = ui.code) {
 }
 
 export function changeEmail() {
+  authAttempt += 1;
+  ui.busy = false;
   ui.step = "email";
   ui.code = "";
   setMessage("", "");
@@ -427,19 +491,20 @@ export function changeEmail() {
 }
 
 export async function signOut() {
-  const session = getStored().session;
-  window.clearTimeout(pushTimer);
-  pushTimer = null;
-  clearSession();
-  ui.status = "idle";
-  ui.error = "";
-  ui.skipped = 0;
-  ui.step = "email";
-  setMessage("info", "已退出登录。本机的对局都还在。");
+  const current = getSession();
+  if (!flushNotesState() && !window.confirm("有改动还未保存。现在退出会丢失这些改动。仍要退出吗？")) return false;
+  authAttempt += 1;
+  try {
+    setSession(null);
+    setMessage("info", "已退出登录，已返回游客空间。");
+  } catch {
+    adoptSession(null);
+    setMessage("error", "已返回游客空间。浏览器阻止了清除登录缓存。");
+  }
   notify();
-  if (session) {
+  if (current) {
     try {
-      await request("/auth/v1/logout?scope=local", { method: "POST", token: session.access_token });
+      await request("/auth/v1/logout?scope=local", { method: "POST", token: current.access_token });
     } catch {
       // The tokens are gone here either way.
     }
@@ -463,8 +528,11 @@ async function consumeAuthRedirect() {
   }
 
   const accessToken = params.get("access_token") || "";
+  const context = getContext();
+  const attempt = ++authAttempt;
   try {
     const user = await request("/auth/v1/user", { token: accessToken });
+    if (!authRequestIsCurrent(attempt, context)) return;
     storeSession({
       access_token: accessToken,
       refresh_token: params.get("refresh_token") || "",
@@ -474,6 +542,7 @@ async function consumeAuthRedirect() {
     });
     setMessage("info", "已登录，正在同步…");
   } catch (error) {
+    if (!authRequestIsCurrent(attempt, context)) return;
     setMessage("error", `登录失败：${error.message}`);
   }
   notify();
@@ -486,225 +555,367 @@ function quoteFilterValue(value) {
   return `"${String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
-async function fetchRemoteRows() {
-  const all = [];
-  for (let offset = 0; ; offset += LIST_PAGE_SIZE) {
-    const rows = await authedRequest(
-      `${TABLE_PATH}?select=game_id,deleted,client_updated_at,schema_version,revision,updated_at` +
-        `&order=game_id.asc&limit=${LIST_PAGE_SIZE}&offset=${offset}`,
+async function fetchRemoteRows(context) {
+  const rows = [];
+  for (let after = ""; ;) {
+    const cursor = after ? "&game_id=gt." + encodeURIComponent(after) : "";
+    const page = await authedRequest(
+      TABLE_PATH + "?select=" + MANIFEST_FIELDS + "&order=game_id.asc&limit=" + LIST_PAGE_SIZE + cursor,
+      {}, context,
     );
-    if (!Array.isArray(rows)) throw new CloudError("云端清单无效。");
-    all.push(...rows);
-    if (rows.length < LIST_PAGE_SIZE) {
-      return all;
+    if (!Array.isArray(page) || page.some((row) => typeof row?.game_id !== "string" || !row.game_id)) {
+      throw new CloudError("云端清单无效。");
+    }
+    rows.push(...page);
+    if (!page.length) return rows;
+    const lastId = page.at(-1).game_id;
+    if (lastId === after) throw new CloudError("云端清单分页无效。");
+    after = lastId;
+    // A project's row cap may be below LIST_PAGE_SIZE. Continue to the first empty page.
+  }
+}
+
+async function fetchRemoteDetails(context, ids) {
+  const details = new Map();
+  for (let index = 0; index < ids.length; index += PULL_CHUNK_SIZE) {
+    let remaining = ids.slice(index, index + PULL_CHUNK_SIZE);
+    while (remaining.length) {
+      const filter = encodeURIComponent("(" + remaining.map(quoteFilterValue).join(",") + ")");
+      const rows = await authedRequest(TABLE_PATH + "?select=" + MANIFEST_FIELDS + ",data&game_id=in." + filter, {}, context);
+      if (!Array.isArray(rows)) throw new CloudError("云端详情无效。");
+      for (const row of rows) {
+        if (remaining.includes(row?.game_id)) details.set(row.game_id, row);
+      }
+      const missing = remaining.filter((id) => !details.has(id));
+      if (missing.length === remaining.length) break;
+      remaining = missing;
     }
   }
+  return details;
 }
 
-async function fetchRemoteGames(ids, manifest, blocked) {
-  const games = [];
-  for (let index = 0; index < ids.length; index += PULL_CHUNK_SIZE) {
-    const chunk = ids.slice(index, index + PULL_CHUNK_SIZE);
-    const filter = encodeURIComponent(`(${chunk.map(quoteFilterValue).join(",")})`);
-    const rows = await authedRequest(
-      `${TABLE_PATH}?select=game_id,data,deleted,client_updated_at,schema_version,revision,updated_at&game_id=in.${filter}`,
-    );
-    if (!Array.isArray(rows)) throw new CloudError("云端详情无效。");
-    for (const id of chunk) if (!rows.some((row) => row.game_id === id)) blocked.add(id);
-    rows.forEach((row) => {
-      if (!chunk.includes(row.game_id)) return;
-      if (!compatibleRow(row) || row.revision !== manifest.get(row.game_id)?.revision ||
-          row.deleted || !supportsNotesVersion(row.data) || !Array.isArray(row.data?.players)) {
-        blocked.add(row.game_id);
-      } else {
-        games.push({ ...row.data, id: row.game_id, updatedAt: row.client_updated_at });
-      }
-    });
+function readRemoteGame(row) {
+  if (!compatibleRow(row) || !supportsNotesVersion(row.data) || !Array.isArray(row.data?.players)) return null;
+  try {
+    return normalizeGame({ ...row.data, id: row.game_id, updatedAt: row.client_updated_at }, 0);
+  } catch {
+    return null;
   }
-  return games;
 }
 
-async function writeRows(rows, manifest) {
-  for (const row of rows) {
-    const expected = manifest.get(row.game_id)?.revision ?? null;
-    if (getStored().session?.user?.id !== row.user_id) throw new CloudError("账号已切换");
-    const revision = await authedRequest("/rest/v1/rpc/write_notes_game", {
-      method: "POST",
-      body: {
-        p_user_id: row.user_id, p_game_id: row.game_id,
-        p_schema_version: NOTES_SCHEMA_VERSION, p_expected_revision: expected,
-        p_deleted: row.deleted, p_client_updated_at: row.client_updated_at,
-        p_data: row.deleted ? null : { ...row.data, schemaVersion: NOTES_SCHEMA_VERSION },
-      },
-    });
-    if (revision !== (expected ?? 0) + 1) throw new CloudError("云端版本返回异常，请刷新。");
-  }
+async function writeRemoteGame(context, id, expected, game) {
+  const data = game ? { ...structuredClone(game), schemaVersion: NOTES_SCHEMA_VERSION } : null;
+  const revision = await authedRequest("/rest/v1/rpc/write_notes_game", {
+    method: "POST",
+    body: {
+      p_user_id: context.userId, p_game_id: id,
+      p_schema_version: NOTES_SCHEMA_VERSION, p_expected_revision: expected,
+      p_deleted: !game, p_client_updated_at: game ? getGameVersion(game) : new Date().toISOString(),
+      p_data: data,
+    },
+  }, context);
+  if (revision !== (expected ?? 0) + 1) throw new CloudError("云端版本返回异常，请刷新。");
+  return revision;
 }
 
 function describeSyncError(error) {
-  if (error.status === 409) return "云端对局刚被别的设备改过，请稍后再同步。";
+  if (error.status === 409) return "云端对局仍在其他设备上修改，请稍后重试。";
   if (error.status === 403) return "云端拒绝写入：登录账号不一致或应用版本过旧，请刷新页面后重新登录。";
-  if (error.code === "network") {
+  if (["network", "timeout", "local_save", "restore_unavailable", "open_game"].includes(error.code) || error.signedOut) {
     return error.message;
   }
   if (error.code === "PGRST202" || error.code === "42703") return "云端版本保护尚不可用，请升级后再同步。";
   if (error.code === "PGRST205" || error.code === "42P01" || error.status === 404) {
     return "云端还没有建好数据表（notes_games），请先在 Supabase 执行 supabase/migrations 里的 SQL。";
   }
-  if (error.signedOut) {
-    return error.message;
-  }
-  return `同步失败：${error.message}`;
+  return "同步失败：" + error.message;
 }
 
-// The game shown on the 对局 screen is not replaced or removed under the user's hands: it waits until
-// they leave it (the next sync after that picks it up).
-function getProtectedGameId(notes) {
-  return notes.ui?.screen === "game" ? notes.activeGameId : "";
+function localSaveError() {
+  return new CloudError("本机写入失败。请先处理笔记的存储提示，再重新同步。", { code: "local_save" });
 }
 
-async function runSync() {
-  flushNotesState();
-  const notes = ensureNotesState();
-  const userId = getStored().session?.user?.id;
-  if (!userId) {
-    return { changed: false };
-  }
+function flushLocal() {
+  if (!flushNotesState()) throw localSaveError();
+}
 
-  const blocked = protectedGameIds();
-  const manifest = await fetchRemoteRows();
-  if (getStored().session?.user?.id !== userId) throw new CloudError("账号已切换");
-  for (const row of manifest) if (!compatibleRow(row)) blocked.add(row.game_id);
-  for (const game of notes.games) if (!supportsNotesVersion(game)) blocked.add(game.id);
-  const now = new Date().toISOString();
-  const previousBase = { ...getStored().syncedVersions };
-  const plan = planCloudSync({
-    localGames: notes.games,
-    remoteRows: manifest,
-    syncedVersions: previousBase,
-    now,
-    supportedVersion: NOTES_SCHEMA_VERSION,
-    blockedIds: blocked,
-  });
-  plan.skipped.forEach((id) => blocked.add(id));
-  const remoteById = new Map(manifest.filter((row) => !blocked.has(row.game_id)).map((row) => [row.game_id, row]));
-
-  const protectedId = getProtectedGameId(notes);
-  const pullIds = plan.pull.filter((id) => id !== protectedId);
-  const removeIds = plan.removeLocal.filter((id) => id !== protectedId);
-
-  // Each RPC commits independently. A failed pass must not advance the local baseline.
-  const pushed = {};
-  const pushRows = [];
-  plan.push.forEach((id) => {
-    const game = notes.games.find((item) => item.id === id);
-    if (!game) {
-      return;
-    }
-    const version = getGameVersion(game);
-    pushed[id] = version;
-    pushRows.push({ user_id: userId, game_id: id, data: game, deleted: false, client_updated_at: version });
-  });
-  plan.pushDeletes.forEach((row) => {
-    pushRows.push({ user_id: userId, game_id: row.game_id, data: null, deleted: true, client_updated_at: row.client_updated_at });
-  });
-  await writeRows(pushRows, remoteById);
-
-  const pulledGames = pullIds.length ? await fetchRemoteGames(pullIds, remoteById, blocked) : [];
-  if (getStored().session?.user?.id !== userId) throw new CloudError("账号已切换");
-  protectedGameIds();
-
-  // The user may have edited while the requests ran: only take what is still newer than the local copy.
-  const current = ensureNotesState();
-  const localVersion = (id) => {
-    const game = current.games.find((item) => item.id === id);
-    return game ? toTime(getGameVersion(game)) : null;
-  };
-  const gamesToApply = pulledGames.filter((game) => {
-    const local = localVersion(game.id);
-    return local === null || toTime(game.updatedAt) > local;
-  });
-  const idsToRemove = removeIds.filter((id) => {
-    const local = localVersion(id);
-    return local !== null && local <= toTime(remoteById.get(id)?.client_updated_at);
-  });
-
+function persist(context, sync, { games = [], removeIds = [], clearDeletedIds = [] } = {}) {
+  requireCurrent(context);
   applyingCloud = true;
-  let changed = false;
   try {
-    changed = applyCloudChanges({ games: gamesToApply, removeIds: idsToRemove });
-    dataChanged = dataChanged || changed;
+    if (!commitNotesCloudChanges({ spaceToken: context.spaceToken, sync, games, removeIds, clearDeletedIds })) {
+      throw localSaveError();
+    }
+    dataChanged ||= Boolean(games.length || removeIds.length);
   } finally {
     applyingCloud = false;
   }
+}
 
-  // The new base: every game both sides now agree on, at the version they agree on.
-  const base = { ...plan.inSync, ...pushed };
-  gamesToApply.forEach((game) => {
-    base[game.id] = new Date(toTime(game.updatedAt)).toISOString();
+function entry(record, id) {
+  return Object.hasOwn(record, id) ? record[id] : undefined;
+}
+
+function putBase(sync, id, revision, digest) {
+  Object.defineProperty(sync.bases, id, { value: { revision, digest }, enumerable: true, configurable: true, writable: true });
+}
+
+function makeConflict(local, remote, revision, previous) {
+  if (previous && previous.revision === revision && getGameDigest(previous.local) === getGameDigest(local)) {
+    return previous;
+  }
+  return { local: local ? structuredClone(local) : null, remote, revision, copy: previous?.copy };
+}
+
+function localGameState() {
+  return {
+    notes: ensureNotesState(),
+    deleted: getNotesDeletedGameIds(),
+    blocked: protectedGameIds(),
+  };
+}
+
+function localVersion(state, id) {
+  return state.notes.games.find((game) => game.id === id) || null;
+}
+
+function decideGame(id, local, state, sync, row, remote) {
+  const localDigest = getGameDigest(local);
+  const remoteDigest = remote ? getGameDigest(remote) : undefined;
+  const conflict = entry(sync.conflicts, id);
+  if (conflict && row && row.revision >= conflict.revision) {
+    // A pending choice remains pending until the two copies converge or the user chooses a side.
+    if (row.deleted) return localDigest === null ? "match" : "conflict";
+    if (remoteDigest === undefined) return "read";
+    return localDigest === remoteDigest ? "match" : "conflict";
+  }
+  return planCloudGame({
+    localDigest, row, remoteDigest,
+    base: entry(sync.bases, id), locallyDeleted: state.deleted.has(id),
   });
-  // Games left as they were (the open game, or edited meanwhile) keep their old base.
-  [...plan.pull, ...plan.removeLocal].forEach((id) => {
-    if (!(id in base) && previousBase[id] && !idsToRemove.includes(id)) {
-      base[id] = previousBase[id];
+}
+
+function neededDetails(rows, state, sync) {
+  const local = new Map(state.notes.games.map((game) => [game.id, game]));
+  return rows.filter((row) => {
+    if (state.blocked.has(row.game_id) || !compatibleRow(row)) return false;
+    if (row.deleted) return recoveryDeadline(row) > Date.now();
+    const decision = decideGame(row.game_id, local.get(row.game_id), state, sync, row);
+    return decision === "read" || decision === "pull" || decision === "conflict";
+  }).map((row) => row.game_id);
+}
+
+function recoveryDeadline(row) {
+  return row.deleted && toTime(row.updated_at) ? toTime(row.updated_at) + RETENTION_MS : 0;
+}
+
+function recoveryEntry(row, game) {
+  const deadline = recoveryDeadline(row);
+  return game && deadline > Date.now()
+    ? { id: row.game_id, title: game.title, purgeAt: new Date(deadline).toISOString() }
+    : null;
+}
+
+function openGameId(state) {
+  return state.notes.ui?.screen === "game" ? state.notes.activeGameId : "";
+}
+
+function prepareChanges(rows, details, state, sync) {
+  const blocked = state.blocked;
+  const remote = new Map();
+  const bodies = new Map();
+  const recoverable = [];
+  for (const listed of rows) {
+    const id = listed.game_id;
+    const detail = details.get(id);
+    const row = detail && detail.revision >= listed.revision ? detail : listed;
+    remote.set(id, row);
+    if (!compatibleRow(row) || (detail && !compatibleRow(detail))) blocked.add(id);
+    if (row === detail && row.data != null) {
+      const game = readRemoteGame(row);
+      if (game) bodies.set(id, game);
+      else blocked.add(id);
     }
-  });
-  protectedGameIds();
-  for (const id of blocked) if (previousBase[id]) base[id] = previousBase[id];
-  getStored().syncedVersions = base;
-  getStored().lastSyncedAt = new Date().toISOString();
-  writeStored();
-  return { changed, skipped: blocked.size };
+    const recovery = recoveryEntry(row, bodies.get(id));
+    if (recovery && !blocked.has(id)) recoverable.push(recovery);
+  }
+
+  const localById = new Map(state.notes.games.map((game) => [game.id, game]));
+  const ids = new Set([...remote.keys(), ...localById.keys()]);
+  const changes = { games: [], removeIds: [], clearDeletedIds: [] };
+  const writes = [];
+  const protectedId = openGameId(state);
+  let persistChanges = false;
+  let needsFreshDetails = false;
+  for (const id of ids) {
+    if (blocked.has(id)) continue;
+    const row = remote.get(id);
+    const local = localById.get(id);
+    const body = row?.deleted ? null : bodies.get(id);
+    const decision = decideGame(id, local, state, sync, row, body);
+    if (decision === "push" || decision === "delete") {
+      writes.push({ id, row });
+      continue;
+    }
+    if (decision === "skip" || (details.get(id) && !row?.deleted && !body)) {
+      blocked.add(id);
+      continue;
+    }
+    if (decision === "read" || (!row?.deleted && ["pull", "conflict"].includes(decision) && !body)) {
+      needsFreshDetails = true;
+      continue;
+    }
+    if (decision === "conflict") {
+      const previous = entry(sync.conflicts, id);
+      const next = makeConflict(local, body, row.revision, previous);
+      if (next !== previous) {
+        sync.conflicts = { ...sync.conflicts, [id]: next };
+        persistChanges = true;
+      }
+      continue;
+    }
+
+    if (decision === "none") continue;
+    if (id === protectedId && (decision === "pull" || decision === "remove")) continue;
+    if (decision === "pull") changes.games.push(body);
+    if (decision === "remove") changes.removeIds.push(id);
+    if (state.deleted.has(id)) changes.clearDeletedIds.push(id);
+    const digest = row.deleted ? null : getGameDigest(decision === "pull" ? body : local);
+    const base = entry(sync.bases, id);
+    if (base?.revision !== row.revision || base.digest !== digest) {
+      putBase(sync, id, row.revision, digest);
+      persistChanges = true;
+    }
+    if (entry(sync.conflicts, id)) {
+      delete sync.conflicts[id];
+      persistChanges = true;
+    }
+  }
+  return { changes, persistChanges, blocked, writes, recoverable, needsFreshDetails };
+}
+
+async function runSync(context) {
+  flushLocal();
+  const rows = await fetchRemoteRows(context);
+  flushLocal();
+  const details = await fetchRemoteDetails(context, neededDetails(rows, localGameState(), getSync()));
+  // Local edits and deletes may have happened during either request. Only this plan can be applied.
+  requireCurrent(context);
+  flushLocal();
+  const sync = getSync();
+  const plan = prepareChanges(rows, details, localGameState(), sync);
+  if (plan.persistChanges || plan.changes.games.length || plan.changes.removeIds.length ||
+      plan.changes.clearDeletedIds.length) {
+    persist(context, sync, plan.changes);
+  }
+
+  const justDeleted = [];
+  for (const { id, row } of plan.writes) {
+    requireCurrent(context);
+    flushLocal();
+    const state = localGameState();
+    if (state.blocked.has(id)) continue;
+    const before = getSync();
+    const local = localVersion(state, id);
+    const decision = decideGame(id, local, state, before, row);
+    if (decision !== "push" && decision !== "delete") continue;
+
+    // Confirm the exact outgoing data is on disk before sending an independently committed write.
+    persist(context, before);
+    const outgoing = decision === "push" ? local : null;
+    const digest = getGameDigest(outgoing);
+    const revision = await writeRemoteGame(context, id, row?.revision ?? null, outgoing);
+    requireCurrent(context);
+    flushLocal();
+    const after = getSync();
+    putBase(after, id, revision, digest);
+    delete after.conflicts[id];
+    persist(context, after, { clearDeletedIds: outgoing ? [] : [id] });
+    if (!outgoing) justDeleted.push(id);
+  }
+
+  if (plan.needsFreshDetails) throw changedSinceChoice();
+  for (const row of (await fetchRemoteDetails(context, justDeleted)).values()) {
+    const recovery = recoveryEntry(row, readRemoteGame(row));
+    if (recovery) plan.recoverable.push(recovery);
+  }
+
+  requireCurrent(context);
+  try {
+    // A no-op sync should not invalidate another tab's copy of this account's games.
+    window.localStorage.setItem(lastSyncKey(context.userId), new Date().toISOString());
+  } catch (error) {
+    console.warn("Could not record the last cloud sync time", error);
+  }
+  ui.recoverable = plan.recoverable;
+  return { changed: Boolean(plan.changes.games.length || plan.changes.removeIds.length), skipped: plan.blocked.size };
+}
+
+function markSyncFailure(error, context) {
+  if (!isCurrent(context)) return;
+  ui.status = window.navigator?.onLine === false ? "offline" : "error";
+  ui.error = describeSyncError(error);
 }
 
 export function syncNow() {
-  if (!getStored().session) {
-    return Promise.resolve({ changed: false });
-  }
+  const context = getContext();
+  const unchanged = { changed: false };
+  if (!context.userId || !isCurrent(context)) return Promise.resolve(unchanged);
   window.clearTimeout(pushTimer);
   pushTimer = null;
-  if (syncPromise) {
-    syncAgain = true;
-    return syncPromise;
+  if (syncTask) {
+    syncTask.again = true;
+    return syncTask.promise;
+  }
+  if (actionTask) return actionTask.promise.then(() => unchanged);
+  if (window.navigator?.onLine === false) {
+    ui.status = "offline";
+    ui.error = "";
+    notify();
+    return Promise.resolve(unchanged);
   }
 
+  const task = { again: false, promise: null };
+  syncTask = task;
   ui.status = "syncing";
   ui.error = "";
-  notify();
-  syncPromise = (async () => {
-    let result = { changed: false };
+  task.promise = (async () => {
+    let result = unchanged;
     try {
       do {
-        syncAgain = false;
-        const pass = await runSync();
-        result = { changed: result.changed || pass.changed, skipped: pass.skipped || 0 };
-      } while (syncAgain && getStored().session);
-      ui.status = "idle";
-      ui.skipped = result.skipped || 0;
-      if (ui.message?.text === "已登录，正在同步…") {
-        setMessage("", "");
+        task.again = false;
+        for (let attempt = 1; ; attempt += 1) {
+          try {
+            const pass = await runSync(context);
+            result = { changed: result.changed || pass.changed, skipped: pass.skipped };
+            break;
+          } catch (error) {
+            if (error.status !== 409 || attempt === MAX_SYNC_ATTEMPTS) throw error;
+            requireCurrent(context);
+          }
+        }
+      } while (task.again && isCurrent(context));
+      if (isCurrent(context)) {
+        ui.status = "idle";
+        ui.skipped = result.skipped;
+        if (ui.message?.text === "已登录，正在同步…") setMessage("", "");
       }
     } catch (error) {
-      console.warn("Cloud sync failed", error);
-      ui.status = "error";
-      ui.error = describeSyncError(error);
-      if (error.signedOut) {
-        ui.status = "idle";
-        setMessage("error", error.message);
-      }
+      markSyncFailure(error, context);
     } finally {
-      syncPromise = null;
+      if (syncTask === task) {
+        syncTask = null;
+        notify();
+      }
     }
-    notify();
     return result;
   })();
-  return syncPromise;
+  notify();
+  return task.promise;
 }
 
 function schedulePush() {
-  if (applyingCloud || !getStored().session) {
-    return;
-  }
+  if (applyingCloud || !getSession()) return;
   window.clearTimeout(pushTimer);
   pushTimer = window.setTimeout(() => {
     pushTimer = null;
@@ -713,46 +924,196 @@ function schedulePush() {
 }
 
 function syncOnResume() {
-  if (!getStored().session || syncPromise) {
-    return;
-  }
-  const last = toTime(getStored().lastSyncedAt);
-  if (Date.now() - last < RESUME_SYNC_INTERVAL_MS) {
-    return;
-  }
+  const current = getSession();
+  if (!current || syncTask) return;
+  const last = toTime(lastSyncTime(userId(current)));
+  if (ui.status !== "offline" && Date.now() - last < RESUME_SYNC_INTERVAL_MS) return;
   void syncNow();
+}
+
+function handleAuthStorage(event) {
+  if (event.key !== null && event.key !== cloudStorageKey) return;
+  if (adoptSession(readSession())) {
+    notify();
+    void syncNow();
+  }
+}
+
+function importIntoCurrentSpace(source, importGames) {
+  const context = getContext();
+  if (!isCurrent(context)) return false;
+  const success = resolveNotesImport(source, importGames);
+  if (success && importGames) dataChanged = true;
+  setMessage(success ? "info" : "error", success
+    ? (importGames ? "对局已保存到当前空间。" : "游客对局已留在游客空间。")
+    : "无法保存导入选择，请检查本机存储后重试。");
+  notify();
+  if (success && importGames) void syncNow();
+  return success;
+}
+
+export function decideGuestImport(importGames) {
+  return Boolean(getSession()) && importIntoCurrentSpace("guest", importGames === true);
+}
+
+export function claimUnownedGames() {
+  return importIntoCurrentSpace("pending", true);
+}
+
+function cloudAction(operation) {
+  const context = getContext();
+  if (!context.userId || actionTask) return Promise.resolve(false);
+  const pendingSync = syncTask?.promise;
+  const task = { promise: null };
+  actionTask = task;
+  task.promise = (async () => {
+    let refresh = false;
+    try {
+      await pendingSync;
+      requireCurrent(context);
+      ui.status = "syncing";
+      ui.error = "";
+      setMessage("", "");
+      notify();
+      await operation(context);
+      requireCurrent(context);
+      ui.status = "idle";
+      refresh = true;
+      return true;
+    } catch (error) {
+      if (isCurrent(context)) {
+        markSyncFailure(error, context);
+        setMessage("error", error.status === 409 ? "对局在处理期间有更新，请查看最新冲突后再选择。" : describeSyncError(error));
+        refresh = error.status === 409;
+      }
+      return false;
+    } finally {
+      if (actionTask === task) {
+        actionTask = null;
+        notify();
+        if (refresh) void syncNow();
+      }
+    }
+  })();
+  return task.promise;
+}
+
+function changedSinceChoice() {
+  return new CloudError("对局已变化。", { status: 409 });
+}
+
+export function resolveCloudConflict(id, choice) {
+  if (!["local", "cloud", "both"].includes(choice)) return Promise.resolve(false);
+  const selected = entry(getSync().conflicts, id);
+  if (!selected) return Promise.resolve(false);
+
+  return cloudAction(async (context) => {
+    const row = (await fetchRemoteDetails(context, [id])).get(id);
+    if (!row || !compatibleRow(row) || row.revision !== selected.revision) throw changedSinceChoice();
+    const remote = row.deleted ? null : readRemoteGame(row);
+    if (!row.deleted && !remote) throw changedSinceChoice();
+    flushLocal();
+    const state = localGameState();
+    if (openGameId(state) === id) throw new CloudError("请返回对局列表后再处理这局的冲突。", { code: "open_game" });
+    const current = localVersion(state, id);
+    const currentDigest = getGameDigest(current);
+    if (state.blocked.has(id) || currentDigest !== getGameDigest(selected.local)) throw changedSinceChoice();
+
+    const keepBoth = choice === "both";
+    const chosen = choice === "local" ? current : remote;
+    const original = keepBoth && (!current || !remote) ? null : chosen;
+    const archived = keepBoth ? current || remote : null;
+    let copy = null;
+    const sync = getSync();
+    const latest = entry(sync.conflicts, id);
+    if (!latest || latest.revision !== selected.revision) throw changedSinceChoice();
+    if (archived) {
+      const digest = getGameDigest(archived);
+      if (latest.copy?.digest !== digest || !localVersion(state, latest.copy.id)) {
+        copy = { ...archived, id: createId("game"), title: archived.title + "（冲突副本）" };
+        sync.conflicts = { ...sync.conflicts, [id]: { ...latest, copy: { id: copy.id, digest } } };
+      }
+    }
+
+    let revision = row.revision;
+    const digest = getGameDigest(original);
+    if (digest !== getGameDigest(remote)) {
+      // Persist the copy before any remote overwrite. Keep its id if a competing write wins.
+      persist(context, sync, copy ? { games: [copy] } : {});
+      copy = null;
+      revision = await writeRemoteGame(context, id, row.revision, original);
+      flushLocal();
+    }
+    const after = getSync();
+    putBase(after, id, revision, digest);
+    delete after.conflicts[id];
+    const currentAfterWrite = localVersion(localGameState(), id);
+    const editedDuringWrite = getGameDigest(currentAfterWrite) !== currentDigest;
+    persist(context, after, {
+      games: [copy, !editedDuringWrite && original && digest !== currentDigest ? original : null].filter(Boolean),
+      removeIds: !editedDuringWrite && !original && current ? [id] : [],
+      clearDeletedIds: editedDuringWrite ? [] : [id],
+    });
+  });
+}
+
+export function restoreCloudGame(id) {
+  return cloudAction(async (context) => {
+    const row = (await fetchRemoteDetails(context, [id])).get(id);
+    const game = row && readRemoteGame(row);
+    if (!game || recoveryDeadline(row) <= Date.now()) {
+      throw new CloudError("这局已超过恢复期限，或已在其他设备上恢复。", { code: "restore_unavailable" });
+    }
+    flushLocal();
+    const state = localGameState();
+    if (state.blocked.has(id) || localVersion(state, id) || entry(getSync().conflicts, id)) {
+      throw changedSinceChoice();
+    }
+    persist(context, getSync());
+    const revision = await writeRemoteGame(context, id, row.revision, game);
+    flushLocal();
+    const after = getSync();
+    putBase(after, id, revision, getGameDigest(game));
+    const latest = localGameState();
+    const changed = localVersion(latest, id) || latest.deleted.has(id) !== state.deleted.has(id);
+    persist(context, after, changed ? {} : { games: [game], clearDeletedIds: [id] });
+  });
 }
 
 // Once per page: picks up a login link, listens for saves, and syncs.
 export function initCloudSync() {
-  if (initialized) {
-    return;
-  }
+  if (initialized) return;
   initialized = true;
+  getSession();
   onNotesSaved(schedulePush);
-  window.addEventListener?.("online", syncOnResume);
+  window.addEventListener?.("online", () => void syncNow());
+  window.addEventListener?.("offline", () => {
+    if (!getSession()) return;
+    ui.status = "offline";
+    ui.error = "";
+    notify();
+  });
+  window.addEventListener?.("storage", handleAuthStorage);
   document.addEventListener?.("visibilitychange", () => {
-    if (document.visibilityState === "visible") {
-      syncOnResume();
-    }
+    if (document.visibilityState === "visible") syncOnResume();
   });
   void consumeAuthRedirect().then(() => {
-    if (getStored().session) {
-      void syncNow();
-    }
+    if (getSession()) void syncNow();
   });
 }
 
 // For tests.
 export function resetCloudSyncForTests() {
-  stored = null;
+  session = undefined;
   initialized = false;
-  syncPromise = null;
-  syncAgain = false;
+  syncTask = null;
+  actionTask = null;
+  refreshTask = null;
+  authAttempt += 1;
   window.clearTimeout(pushTimer);
   pushTimer = null;
   applyingCloud = false;
   dataChanged = false;
   listeners.clear();
-  Object.assign(ui, { step: "email", email: "", code: "", busy: false, message: null, status: "idle", error: "", skipped: 0 });
+  Object.assign(ui, { step: "email", email: "", code: "", busy: false, message: null, status: "idle", error: "", skipped: 0, recoverable: [] });
 }

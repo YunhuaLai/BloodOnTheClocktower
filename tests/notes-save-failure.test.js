@@ -9,7 +9,7 @@ const { pathToFileURL } = require("node:url");
 // so once, keep working from memory, and clear the warning when a save works again. Loading notes
 // that cannot be read must not lead to an empty state being written over them.
 
-const NOTES_KEY = "botc-game-notes-v2";
+const NOTES_KEY = "botc-game-notes-v3:guest";
 
 // The markup between a slot's opening tag (ending at start) and its matching </div>.
 function readSlotBody(html, start) {

@@ -8,16 +8,18 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
-const NOTES_KEY = "botc-game-notes-v2";
 const USER_ID = "00000000-0000-4000-8000-000000000001";
+const OTHER_USER_ID = "00000000-0000-4000-8000-000000000002";
 const TOKEN = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde";
 
 function createFakeSupabase() {
   const shares = new Map();
   const rows = new Map();
+  const otherRows = new Map();
+  const accounts = new Map();
   const calls = [];
   let tokenCount = 0;
-  const control = { offline: false, createError: null, readError: null };
+  const control = { offline: false, createError: null, readError: null, beforeCreate: null, beforeRead: null };
 
   const json = (status, body) => ({
     ok: status >= 200 && status < 300,
@@ -40,18 +42,21 @@ function createFakeSupabase() {
       return json(200, {});
     }
     if (parsed.pathname === "/auth/v1/verify") {
-      tokenCount += 1;
+      const token = `access-${++tokenCount}`;
+      const userId = body.email === "other@example.com" ? OTHER_USER_ID : USER_ID;
+      accounts.set(`Bearer ${token}`, userId);
       return json(200, {
-        access_token: `access-${tokenCount}`,
+        access_token: token,
         refresh_token: `refresh-${tokenCount}`,
         expires_in: 3600,
         expires_at: Math.floor(Date.now() / 1000) + 3600,
-        user: { id: USER_ID, email: "player@example.com" },
+        user: { id: userId, email: body.email },
       });
     }
 
     if (parsed.pathname === "/rest/v1/rpc/create_notes_share") {
       assert.match(headers.Authorization || "", /^Bearer access-\d+$/);
+      if (control.beforeCreate) await control.beforeCreate();
       if (control.createError) {
         return json(control.createError.status, control.createError.body);
       }
@@ -62,6 +67,7 @@ function createFakeSupabase() {
     }
     if (parsed.pathname === "/rest/v1/rpc/get_notes_share") {
       assert.equal(headers.Authorization, undefined, "reading a share needs no login");
+      if (control.beforeRead) await control.beforeRead();
       if (control.readError) {
         return json(control.readError.status, control.readError.body);
       }
@@ -69,12 +75,15 @@ function createFakeSupabase() {
       return json(200, share && Date.parse(share.expires_at) > Date.now() ? [share] : []);
     }
 
+    const accountRows = accounts.get(headers.Authorization) === OTHER_USER_ID ? otherRows : rows;
     if (parsed.pathname === "/rest/v1/notes_games") {
       if (method === "GET") {
         const columns = parsed.searchParams.get("select").split(",");
         const filter = parsed.searchParams.get("game_id");
-        let list = [...rows.values()];
-        if (filter) {
+        let list = [...accountRows.values()];
+        if (filter?.startsWith("gt.")) {
+          list = list.filter((row) => row.game_id > filter.slice(3));
+        } else if (filter) {
           const ids = JSON.parse(`[${filter.replace(/^in\.\(/, "").replace(/\)$/, "")}]`);
           list = list.filter((row) => ids.includes(row.game_id));
         }
@@ -89,12 +98,13 @@ function createFakeSupabase() {
       throw new Error("Direct write to notes_games");
     }
     if (parsed.pathname === "/rest/v1/rpc/write_notes_game" && method === "POST") {
-      const previous = rows.get(body.p_game_id);
+      const previous = accountRows.get(body.p_game_id);
       assert.equal(body.p_expected_revision, previous?.revision ?? null);
       const revision = (previous?.revision ?? 0) + 1;
-      rows.set(body.p_game_id, {
+      accountRows.set(body.p_game_id, {
         game_id: body.p_game_id, revision, schema_version: body.p_schema_version,
         deleted: body.p_deleted, client_updated_at: body.p_client_updated_at,
+        updated_at: new Date().toISOString(),
         data: body.p_deleted ? previous.data : body.p_data,
       });
       return json(200, revision);
@@ -157,6 +167,7 @@ async function loadFrontend(t, { search = "" } = {}) {
     replaced,
     alerts,
     state: (await load("state.js")).state,
+    notesStorageKey: (await load("state.js")).notesStorageKey,
     notes: await load("notes-state.js"),
     cloud: await load("notes/notes-cloud.js"),
     share: await load("notes/notes-share.js"),
@@ -182,18 +193,20 @@ async function loadFrontend(t, { search = "" } = {}) {
   return modules;
 }
 
-function addGame(modules, title, { updatedAt = "2026-12-10T09:00:00.000Z", mode = "player" } = {}) {
+function addGame(modules, title, { updatedAt = "2026-12-10T09:00:00.000Z", mode = "player", id } = {}) {
   const game = modules.notes.createGameFromSetup({ title, scriptMode: "custom", playerCount: 7, selfSeat: 1, mode });
+  if (id) game.id = id;
   game.updatedAt = updatedAt;
   modules.state.notes.games.unshift(game);
   modules.state.notes.activeGameId = game.id;
   return game;
 }
 
-async function signIn(modules) {
-  await modules.cloud.requestEmailCode("player@example.com");
+async function signIn(modules, email = "player@example.com") {
+  await modules.cloud.requestEmailCode(email);
   await modules.cloud.verifyEmailCode("123456");
   assert.equal(modules.cloud.getCloudState().signedIn, true);
+  await modules.cloud.syncNow();
 }
 
 function sharedPayload(modules, game) {
@@ -208,11 +221,26 @@ function button(dataset) {
   return { dataset, type: "button" };
 }
 
+function gate() {
+  let release;
+  let start;
+  const stopped = new Promise((resolve) => { start = resolve; });
+  const resumed = new Promise((resolve) => { release = resolve; });
+  return {
+    stopped,
+    release,
+    wait() {
+      start();
+      return resumed;
+    },
+  };
+}
+
 test("signed in: 分享 makes a link from a snapshot of the game, without its star", async (t) => {
   const modules = await loadFrontend(t);
+  await signIn(modules);
   const game = addGame(modules, "周五局");
   game.favorite = true;
-  await signIn(modules);
 
   const result = await modules.share.createShareLink(game.id);
   assert.equal(result.ok, true, result.error);
@@ -266,8 +294,8 @@ test("a storyteller game warns that every true role goes with it", async (t) => 
 
 test("creating a link: the 50-link limit, a missing table and a lost connection are reported in Chinese", async (t) => {
   const modules = await loadFrontend(t);
-  const game = addGame(modules, "上限");
   await signIn(modules);
+  const game = addGame(modules, "上限");
 
   modules.supabase.control.createError = { status: 400, body: { code: "P0001", message: "notes_share_limit_reached" } };
   let result = await modules.share.createShareLink(game.id);
@@ -292,6 +320,62 @@ test("creating a link: the 50-link limit, a missing table and a lost connection 
   assert.equal(panel.status, "error");
   assert.match(panel.error, /连不上云端/);
   assert.match(modules.render.renderSharePanel(), /share-retry/);
+});
+
+test("switching accounts clears cached links and drops an older account's delayed link", async (t) => {
+  const modules = await loadFrontend(t);
+  await signIn(modules);
+  const game = addGame(modules, "账号甲的对局");
+  const firstLink = await modules.share.createShareLink(game.id);
+  assert.equal(firstLink.ok, true);
+  modules.share.openSharePanel(game.id);
+  assert.equal(modules.share.getSharePanelState().url, firstLink.url);
+
+  const delayed = gate();
+  modules.supabase.control.beforeCreate = delayed.wait;
+  const oldRequest = modules.share.createShareLink(game.id);
+  await delayed.stopped;
+
+  await modules.cloud.signOut();
+  assert.equal(modules.share.getSharePanelState().open, false);
+  await signIn(modules, "other@example.com");
+  const other = addGame(modules, "账号乙的对局", { id: game.id });
+  modules.share.openSharePanel(other.id);
+  assert.equal(modules.share.getSharePanelState().status, "creating");
+  assert.equal(modules.share.getSharePanelState().url, "");
+
+  delayed.release();
+  assert.equal((await oldRequest).code, "space-changed");
+  await new Promise((resolve) => setImmediate(resolve));
+  const panel = modules.share.getSharePanelState();
+  assert.equal(panel.status, "ready");
+  assert.equal(panel.game.title, "账号乙的对局");
+  assert.notEqual(panel.url, firstLink.url);
+  const token = new URL(panel.url).searchParams.get("share");
+  assert.equal(modules.supabase.shares.get(token)?.data.game.title, "账号乙的对局");
+});
+
+test("switching spaces closes an open share preview and ignores the delayed download", async (t) => {
+  const modules = await loadFrontend(t, { search: `?share=${TOKEN}` });
+  await signIn(modules);
+  const source = addGame(modules, "还在读取的私人快照");
+  storeShare(modules, sharedPayload(modules, source));
+
+  const delayed = gate();
+  modules.supabase.control.beforeRead = delayed.wait;
+  modules.route.renderNotesRoute("");
+  await delayed.stopped;
+  assert.match(modules.app.innerHTML, /正在读取分享的对局/);
+
+  await modules.cloud.signOut();
+  assert.equal(global.window.location.search, "");
+  assert.equal(modules.share.isIncomingShareActive(), false);
+  await signIn(modules, "other@example.com");
+  delayed.release();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(modules.share.isIncomingShareActive(), false);
+  assert.doesNotMatch(modules.app.innerHTML, /还在读取的私人快照|收到的对局/);
+  assert.equal(modules.state.notes.games.length, 0);
 });
 
 test("reading a share needs no login; the preview escapes what was shared", async (t) => {
@@ -371,6 +455,7 @@ test("/notes?share=: preview, then 保存到本机并打开 imports it as a new 
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.match(modules.app.innerHTML, /朋友的局/);
   assert.match(modules.app.innerHTML, /保存到本机并打开/);
+  assert.match(modules.app.innerHTML, /保存在本机游客空间/);
 
   const before = Date.now();
   modules.actions.handleNotesAction(button({ notesAction: "share-import", shareMode: "auto" }));
@@ -384,7 +469,7 @@ test("/notes?share=: preview, then 保存到本机并打开 imports it as a new 
   assert.deepEqual(modules.replaced.slice(-1), ["/notes"], "?share= is taken out of the address");
   assert.equal(modules.share.isIncomingShareActive(), false);
   modules.notes.flushNotesState();
-  assert.equal(JSON.parse(modules.storage.get(NOTES_KEY)).games[0].id, source.id);
+  assert.equal(JSON.parse(modules.storage.get(modules.notesStorageKey)).games[0].id, source.id);
 
   // Reloading /notes (no ?share= any more) imports nothing again.
   modules.route.renderNotesRoute("");
@@ -417,7 +502,7 @@ test("same id: 更新本机这一局 replaces it in place, and warns first when 
   assert.equal(games[1].id, local.id, "kept in its place in the list");
   assert.equal(games[0].id, other.id);
   assert.equal(game.favorite, true, "the local star is kept");
-  assert.ok(Date.parse(game.updatedAt) >= before, "marked as changed now, so it wins the next sync");
+  assert.ok(Date.parse(game.updatedAt) >= before, "the timestamp describes the local replacement");
 });
 
 test("same id: 另存为副本 adds a copy with a new id and keeps the local game", async (t) => {
@@ -435,22 +520,29 @@ test("same id: 另存为副本 adds a copy with a new id and keeps the local gam
   assert.equal(modules.state.notes.activeGameId, copy.id);
 });
 
-test("an imported game is uploaded by 云同步, even when a sync was already running", async (t) => {
-  const modules = await loadFrontend(t);
+test("saving from a share belongs to the current account and uploads during sync", async (t) => {
+  const modules = await loadFrontend(t, { search: `?share=${TOKEN}` });
   const source = addGame(modules, "同步中导入");
   const payload = sharedPayload(modules, source);
   modules.state.notes.games = [];
   modules.state.notes.activeGameId = "";
   modules.state.notes.ui.screen = "home";
   await signIn(modules);
+  storeShare(modules, payload);
+  await modules.share.loadIncomingShare(TOKEN);
+  modules.route.renderNotesRoute("");
+  assert.match(modules.app.innerHTML, /保存在当前账号的空间/);
 
   const running = modules.cloud.syncNow();
-  const game = modules.notes.importSharedGame(payload);
+  modules.actions.handleNotesAction(button({ notesAction: "share-import", shareMode: "auto" }));
+  const [game] = modules.state.notes.games;
   await running;
   await modules.cloud.syncNow();
   assert.equal(modules.state.notes.games.length, 1);
   assert.equal(modules.supabase.rows.get(game.id)?.data?.title, "同步中导入");
   assert.equal(modules.cloud.getCloudState().status, "idle", modules.cloud.getCloudState().error);
+  await modules.cloud.signOut();
+  assert.equal(modules.state.notes.games.length, 0, "the share was not saved into the guest space");
 });
 
 test("取消 leaves the games alone and takes ?share= out of the address", async (t) => {

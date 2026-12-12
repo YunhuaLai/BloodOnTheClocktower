@@ -320,7 +320,7 @@ test("a past day edited from 补记 saves straight away too", async (t) => {
   assert.equal(status(game, 3), "executed");
   assert.ok(dayGroup(modules.app.innerHTML, 1).includes("处决结果：3号（4 票）"));
   modules.notes.flushNotesState();
-  const stored = JSON.parse(modules.storage.get("botc-game-notes-v2"));
+  const stored = JSON.parse(modules.storage.get("botc-game-notes-v3:guest"));
   const storedDay = stored.games[0].dayRecords.find((record) => record.dayNumber === 1);
   assert.equal(storedDay.nominations[0].nomineeSeat, "3");
   assert.ok(storedDay.publicRecordSavedAt);

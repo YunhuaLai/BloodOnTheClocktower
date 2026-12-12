@@ -201,7 +201,7 @@ test("exporting the imported games and importing that again gives the same games
   const exported = JSON.parse(JSON.stringify(modules.notes.createAllGamesBackup()));
   assert.equal(exported.schemaVersion, 3);
 
-  modules.state.notes.games = [];
+  modules.notes.switchNotesSpace("backup-roundtrip");
   assert.equal(modules.notes.importNotesBackup(exported), 3);
   const secondPass = modules.state.notes.games;
   const comparable = (game) => {
