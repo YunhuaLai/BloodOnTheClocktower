@@ -1,0 +1,58 @@
+id: s892
+englishName: submit-3f8f222bb5d66797
+name: 爪牙的三门题
+status: draft
+en: ''
+author: YDC
+logo: ''
+description: 12 个角色，适合 5-6 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 12 个角色，适合 5-6 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-3f8f222bb5d66797
+detail:
+  overview: 12 个角色，适合 5-6 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r028
+  - r058
+  - r063
+  - r087
+  - r334
+  - r091
+  - r039
+  - r098
+  - r041
+  - r1613
+  - r045
+  - r080
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r098
+    - r039
+    - r041
+    - r045
+    - r058
+    - r087
+    - r1613
+  other:
+    - r028
+    - r041
+    - r039
+    - r045
+    - r080
+    - r063
+    - r058
+    - r087

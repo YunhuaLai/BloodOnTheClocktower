@@ -1,0 +1,73 @@
+id: s904
+englishName: submit-8b29a72aaa3dc4fc
+name: 我是新手
+status: draft
+en: ''
+author: 西欧柴
+logo: ''
+description: 22 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 22 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-8b29a72aaa3dc4fc
+detail:
+  overview: 22 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r011
+  - r022
+  - r010
+  - r008
+  - r006
+  - r005
+  - r004
+  - r002
+  - r001
+  - r058
+  - r056
+  - r055
+  - r233
+  - r015
+  - r069
+  - r092
+  - r234
+  - r019
+  - r020
+  - r017
+  - r074
+  - r021
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r017
+    - r074
+    - r001
+    - r002
+    - r004
+    - r005
+    - r006
+    - r058
+    - r092
+  other:
+    - r017
+    - r008
+    - r074
+    - r020
+    - r021
+    - r233
+    - r005
+    - r006
+    - r055
+    - r056
+    - r058

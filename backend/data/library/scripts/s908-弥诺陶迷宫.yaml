@@ -1,0 +1,80 @@
+id: s908
+englishName: local-bce47ff965309faf
+name: 弥诺陶迷宫
+status: draft
+en: ''
+author: Urban Minotaur
+logo: ''
+description: 26 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 26 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/local-bce47ff965309faf
+detail:
+  overview: 26 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r048
+  - r003
+  - r006
+  - r053
+  - r055
+  - r008
+  - r057
+  - r022
+  - r089
+  - r058
+  - r031
+  - r091
+  - r009
+  - r016
+  - r072
+  - r067
+  - r135
+  - r040
+  - r074
+  - r075
+  - r020
+  - r021
+  - r046
+  - r047
+  - r079
+travellerIds: []
+fabledIds:
+  - r1550
+nightOrder:
+  first:
+    - r040
+    - r074
+    - r075
+    - r003
+    - r006
+    - r048
+    - r058
+    - r053
+  other:
+    - r008
+    - r074
+    - r075
+    - r020
+    - r021
+    - r046
+    - r047
+    - r079
+    - r040
+    - r009
+    - r031
+    - r006
+    - r055
+    - r058
+    - r053

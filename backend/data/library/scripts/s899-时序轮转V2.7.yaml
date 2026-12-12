@@ -1,0 +1,89 @@
+id: s899
+englishName: nbr-bef106123e1cb4cf
+name: 时序轮转V2.7
+status: draft
+en: ''
+author: 终眠
+logo: ''
+description: 26 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 26 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/nbr-bef106123e1cb4cf
+detail:
+  overview: 26 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r048
+  - r100
+  - r481
+  - r053
+  - r530
+  - r025
+  - r058
+  - r209
+  - r057
+  - r029
+  - r823
+  - r091
+  - r233
+  - r119
+  - r820
+  - r070
+  - r111
+  - r302
+  - r609
+  - r042
+  - r020
+  - r045
+  - r635
+  - r114
+  - r642
+travellerIds: []
+fabledIds:
+  - r104
+nightOrder:
+  first:
+    - r820
+    - r302
+    - r609
+    - r045
+    - r111
+    - r048
+    - r058
+    - r481
+    - r642
+    - r100
+    - r530
+    - r025
+    - r053
+  other:
+    - r302
+    - r609
+    - r111
+    - r020
+    - r045
+    - r114
+    - r635
+    - r642
+    - r820
+    - r042
+    - r029
+    - r070
+    - r233
+    - r058
+    - r209
+    - r481
+    - r530
+    - r025
+    - r053

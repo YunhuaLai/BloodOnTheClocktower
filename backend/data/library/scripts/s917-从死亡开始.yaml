@@ -1,0 +1,75 @@
+id: s917
+englishName: local-f43bcaf17f241638
+name: 从死亡开始
+status: draft
+en: ''
+author: 小巷
+logo: ''
+description: 26 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 26 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/local-f43bcaf17f241638
+detail:
+  overview: 26 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r008
+  - r028
+  - r056
+  - r150
+  - r214
+  - r031
+  - r010
+  - r032
+  - r034
+  - r035
+  - r066
+  - r009
+  - r233
+  - r070
+  - r067
+  - r069
+  - r186
+  - r020
+  - r042
+  - r1613
+  - r043
+  - r021
+  - r080
+  - r083
+  - r082
+travellerIds: []
+fabledIds:
+  - r976
+nightOrder:
+  first:
+    - r066
+    - r1613
+  other:
+    - r066
+    - r028
+    - r008
+    - r020
+    - r150
+    - r021
+    - r082
+    - r083
+    - r080
+    - r042
+    - r214
+    - r070
+    - r009
+    - r233
+    - r031
+    - r056

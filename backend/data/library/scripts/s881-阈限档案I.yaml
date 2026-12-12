@@ -1,0 +1,84 @@
+id: s881
+englishName: nbr-438a874b8fb4c2b3
+name: 阈限档案I
+status: draft
+en: ''
+author: 看本客
+logo: ''
+description: 25 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 25 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/nbr-438a874b8fb4c2b3
+detail:
+  overview: 25 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r023
+  - r028
+  - r029
+  - r035
+  - r033
+  - r007
+  - r027
+  - r025
+  - r004
+  - r006
+  - r051
+  - r087
+  - r214
+  - r015
+  - r014
+  - r037
+  - r038
+  - r041
+  - r042
+  - r078
+  - r302
+  - r021
+  - r080
+  - r045
+  - r047
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r302
+    - r078
+    - r041
+    - r045
+    - r004
+    - r006
+    - r023
+    - r051
+    - r087
+    - r025
+  other:
+    - r302
+    - r027
+    - r028
+    - r041
+    - r021
+    - r045
+    - r047
+    - r080
+    - r042
+    - r214
+    - r029
+    - r037
+    - r023
+    - r006
+    - r007
+    - r051
+    - r087
+    - r025

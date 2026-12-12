@@ -1,0 +1,81 @@
+id: s913
+englishName: official-hdcs
+name: 华灯初上
+status: draft
+en: ''
+author: 官方 · 染·钟楼谜团
+logo: ''
+description: 25 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 官方剧本
+mood: ''
+text: 25 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 官方剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/official-hdcs
+detail:
+  overview: 25 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r595
+  - r632
+  - r891
+  - r108
+  - r1191
+  - r823
+  - r307
+  - r597
+  - r607
+  - r463
+  - r227
+  - r484
+  - r319
+  - r347
+  - r820
+  - r363
+  - r111
+  - r237
+  - r892
+  - r235
+  - r633
+  - r114
+  - r689
+  - r568
+  - r612
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r689
+    - r820
+    - r1191
+    - r892
+    - r235
+    - r595
+    - r111
+    - r108
+    - r597
+    - r227
+    - r307
+  other:
+    - r484
+    - r607
+    - r595
+    - r235
+    - r111
+    - r114
+    - r568
+    - r612
+    - r689
+    - r820
+    - r237
+    - r463
+    - r363
+    - r597

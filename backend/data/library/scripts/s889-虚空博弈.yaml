@@ -1,0 +1,78 @@
+id: s889
+englishName: local-40a48350539e9835
+name: 虚空博弈
+status: draft
+en: ''
+author: 卷饼
+logo: ''
+description: 24 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 24 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/local-40a48350539e9835
+detail:
+  overview: 24 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r002
+  - r049
+  - r097
+  - r442
+  - r594
+  - r1250
+  - r055
+  - r030
+  - r059
+  - r334
+  - r022
+  - r155
+  - r115
+  - r014
+  - r069
+  - r119
+  - r116
+  - r074
+  - r641
+  - r337
+  - r121
+  - r1613
+  - r103
+travellerIds: []
+fabledIds:
+  - r127
+nightOrder:
+  first:
+    - r059
+    - r155
+    - r115
+    - r1250
+    - r121
+    - r103
+    - r030
+    - r337
+    - r074
+    - r097
+    - r002
+    - r049
+    - r442
+    - r594
+    - r1613
+  other:
+    - r059
+    - r030
+    - r337
+    - r074
+    - r103
+    - r055
+    - r1250
+    - r594

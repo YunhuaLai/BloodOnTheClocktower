@@ -1,0 +1,87 @@
+id: s916
+englishName: submit-de9c2496c0317807
+name: 偷天换日（牧羊人自用）
+status: draft
+en: ''
+author: ''
+logo: ''
+description: 26 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 26 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-de9c2496c0317807
+detail:
+  overview: 26 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r097
+  - r133
+  - r005
+  - r053
+  - r027
+  - r055
+  - r054
+  - r150
+  - r057
+  - r058
+  - r009
+  - r088
+  - r115
+  - r039
+  - r067
+  - r038
+  - r015
+  - r016
+  - r017
+  - r093
+  - r074
+  - r020
+  - r021
+  - r045
+  - r079
+travellerIds: []
+fabledIds:
+  - r118
+nightOrder:
+  first:
+    - r088
+    - r115
+    - r039
+    - r017
+    - r074
+    - r093
+    - r045
+    - r097
+    - r005
+    - r058
+    - r133
+    - r053
+  other:
+    - r088
+    - r017
+    - r027
+    - r074
+    - r093
+    - r020
+    - r039
+    - r150
+    - r021
+    - r045
+    - r079
+    - r009
+    - r005
+    - r054
+    - r055
+    - r058
+    - r133
+    - r053

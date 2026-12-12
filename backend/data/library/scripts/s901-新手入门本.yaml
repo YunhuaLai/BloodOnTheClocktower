@@ -1,0 +1,74 @@
+id: s901
+englishName: submit-a2e7c054b71a5614
+name: 新手入门本
+status: draft
+en: ''
+author: 罗怜草
+logo: ''
+description: 23 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 23 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-a2e7c054b71a5614
+detail:
+  overview: 23 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r004
+  - r002
+  - r139
+  - r005
+  - r086
+  - r007
+  - r008
+  - r028
+  - r022
+  - r060
+  - r009
+  - r606
+  - r614
+  - r015
+  - r234
+  - r016
+  - r098
+  - r040
+  - r077
+  - r042
+  - r020
+  - r021
+  - r082
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r098
+    - r040
+    - r002
+    - r004
+    - r005
+    - r139
+    - r086
+  other:
+    - r028
+    - r008
+    - r020
+    - r021
+    - r082
+    - r042
+    - r040
+    - r606
+    - r009
+    - r005
+    - r007
+    - r139
+    - r086

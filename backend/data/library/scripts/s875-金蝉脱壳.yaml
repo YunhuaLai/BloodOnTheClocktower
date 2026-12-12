@@ -1,0 +1,86 @@
+id: s875
+englishName: jin-chan-tuo-ke
+name: 金蝉脱壳
+status: draft
+en: ''
+author: 榴莲
+logo: ''
+description: 25 个角色，适合 5-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 25 个角色，适合 5-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-686c30375c9c3b7a
+detail:
+  overview: 25 个角色，适合 5-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-08。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r002
+  - r058
+  - r005
+  - r025
+  - r006
+  - r056
+  - r012
+  - r134
+  - r097
+  - r140
+  - r059
+  - r090
+  - r091
+  - r015
+  - r016
+  - r072
+  - r071
+  - r069
+  - r074
+  - r075
+  - r121
+  - r302
+  - r079
+  - r082
+  - r136
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r059
+    - r071
+    - r121
+    - r302
+    - r074
+    - r075
+    - r136
+    - r097
+    - r002
+    - r005
+    - r006
+    - r058
+    - r140
+    - r134
+    - r025
+  other:
+    - r059
+    - r302
+    - r074
+    - r075
+    - r079
+    - r082
+    - r136
+    - r090
+    - r005
+    - r006
+    - r056
+    - r058
+    - r140
+    - r134
+    - r025

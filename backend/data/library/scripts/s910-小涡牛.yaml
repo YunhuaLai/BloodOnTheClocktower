@@ -1,0 +1,86 @@
+id: s910
+englishName: nbr-35b938925339b3ac
+name: 小涡牛
+status: draft
+en: ''
+author: 田泼茶
+logo: ''
+description: 27 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 27 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/nbr-35b938925339b3ac
+detail:
+  overview: 27 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r004
+  - r049
+  - r005
+  - r055
+  - r058
+  - r056
+  - r029
+  - r063
+  - r089
+  - r140
+  - r091
+  - r139
+  - r334
+  - r135
+  - r037
+  - r070
+  - r072
+  - r302
+  - r040
+  - r042
+  - r020
+  - r121
+  - r103
+  - r083
+  - r683
+travellerIds: []
+fabledIds:
+  - r118
+  - r104
+nightOrder:
+  first:
+    - r683
+    - r121
+    - r103
+    - r302
+    - r040
+    - r004
+    - r005
+    - r058
+    - r049
+    - r140
+    - r139
+  other:
+    - r302
+    - r020
+    - r083
+    - r103
+    - r683
+    - r042
+    - r040
+    - r029
+    - r037
+    - r070
+    - r063
+    - r005
+    - r055
+    - r056
+    - r058
+    - r140
+    - r139

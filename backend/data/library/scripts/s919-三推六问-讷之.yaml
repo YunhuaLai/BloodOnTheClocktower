@@ -1,0 +1,79 @@
+id: s919
+englishName: local-c0c60e84bd894316
+name: 三推六问-讷之
+status: draft
+en: ''
+author: ''
+logo: ''
+description: 23 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 23 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/local-c0c60e84bd894316
+detail:
+  overview: 23 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r001
+  - r004
+  - r307
+  - r005
+  - r053
+  - r051
+  - r530
+  - r329
+  - r230
+  - r334
+  - r134
+  - r232
+  - r010
+  - r908
+  - r016
+  - r072
+  - r068
+  - r018
+  - r020
+  - r078
+  - r302
+  - r021
+  - r082
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r302
+    - r078
+    - r001
+    - r004
+    - r005
+    - r051
+    - r134
+    - r018
+    - r307
+    - r530
+    - r053
+  other:
+    - r302
+    - r329
+    - r020
+    - r021
+    - r082
+    - r068
+    - r005
+    - r232
+    - r051
+    - r230
+    - r134
+    - r018
+    - r530
+    - r053

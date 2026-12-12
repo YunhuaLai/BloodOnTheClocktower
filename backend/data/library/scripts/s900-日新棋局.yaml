@@ -1,0 +1,89 @@
+id: s900
+englishName: local-16057e0f811cfa92
+name: 日新棋局
+status: draft
+en: ''
+author: 尘醉
+logo: ''
+description: 26 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 26 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/local-16057e0f811cfa92
+detail:
+  overview: 26 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r004
+  - r049
+  - r594
+  - r005
+  - r006
+  - r025
+  - r026
+  - r055
+  - r484
+  - r059
+  - r058
+  - r606
+  - r233
+  - r016
+  - r234
+  - r111
+  - r363
+  - r042
+  - r020
+  - r336
+  - r040
+  - r083
+  - r045
+  - r114
+  - r082
+travellerIds: []
+fabledIds:
+  - r104
+nightOrder:
+  first:
+    - r336
+    - r059
+    - r040
+    - r045
+    - r004
+    - r005
+    - r006
+    - r111
+    - r058
+    - r049
+    - r594
+    - r025
+  other:
+    - r059
+    - r484
+    - r111
+    - r020
+    - r026
+    - r045
+    - r082
+    - r083
+    - r114
+    - r042
+    - r040
+    - r233
+    - r606
+    - r363
+    - r005
+    - r006
+    - r055
+    - r058
+    - r594
+    - r025

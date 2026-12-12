@@ -1,0 +1,74 @@
+id: s920
+englishName: local-d4fdfbf9c28ee372
+name: 一寸短一寸险
+status: draft
+en: ''
+author: 小巷
+logo: ''
+description: 24 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 24 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/local-d4fdfbf9c28ee372
+detail:
+  overview: 24 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r004
+  - r085
+  - r084
+  - r007
+  - r028
+  - r055
+  - r056
+  - r054
+  - r010
+  - r034
+  - r035
+  - r011
+  - r090
+  - r014
+  - r036
+  - r068
+  - r067
+  - r017
+  - r020
+  - r019
+  - r042
+  - r021
+  - r082
+  - r045
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r017
+    - r045
+    - r004
+    - r084
+    - r085
+  other:
+    - r017
+    - r028
+    - r020
+    - r021
+    - r045
+    - r082
+    - r042
+    - r036
+    - r068
+    - r090
+    - r007
+    - r054
+    - r055
+    - r056

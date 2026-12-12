@@ -1,0 +1,83 @@
+id: s891
+englishName: submit-efd3471128af199d
+name: 白日西斜
+status: draft
+en: ''
+author: 霁雨
+logo: ''
+description: 26 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 26 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-efd3471128af199d
+detail:
+  overview: 26 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r003
+  - r100
+  - r097
+  - r025
+  - r053
+  - r006
+  - r055
+  - r056
+  - r027
+  - r028
+  - r029
+  - r060
+  - r091
+  - r015
+  - r016
+  - r037
+  - r067
+  - r040
+  - r075
+  - r042
+  - r078
+  - r045
+  - r082
+  - r083
+  - r079
+travellerIds: []
+fabledIds:
+  - r118
+nightOrder:
+  first:
+    - r078
+    - r040
+    - r075
+    - r045
+    - r097
+    - r003
+    - r006
+    - r100
+    - r025
+    - r053
+  other:
+    - r027
+    - r028
+    - r075
+    - r045
+    - r079
+    - r082
+    - r083
+    - r042
+    - r040
+    - r029
+    - r037
+    - r006
+    - r055
+    - r056
+    - r025
+    - r053

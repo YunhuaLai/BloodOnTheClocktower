@@ -1,0 +1,89 @@
+id: s905
+englishName: submit-3f0362765d1fc79c
+name: 我成替身了 (牧羊人自用）
+status: draft
+en: ''
+author: ''
+logo: ''
+description: 30 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 30 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-3f0362765d1fc79c
+detail:
+  overview: 30 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r049
+  - r100
+  - r006
+  - r052
+  - r051
+  - r027
+  - r028
+  - r056
+  - r058
+  - r029
+  - r066
+  - r009
+  - r091
+  - r039
+  - r038
+  - r135
+  - r186
+  - r042
+  - r040
+  - r077
+  - r302
+  - r021
+  - r083
+  - r079
+  - r080
+travellerIds:
+  - r128
+  - r132
+  - r125
+  - r148
+  - r124
+fabledIds: []
+nightOrder:
+  first:
+    - r066
+    - r039
+    - r302
+    - r052
+    - r040
+    - r006
+    - r051
+    - r058
+    - r049
+    - r100
+  other:
+    - r066
+    - r302
+    - r027
+    - r028
+    - r052
+    - r039
+    - r021
+    - r079
+    - r083
+    - r080
+    - r042
+    - r040
+    - r029
+    - r009
+    - r006
+    - r051
+    - r056
+    - r058

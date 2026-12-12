@@ -1,0 +1,85 @@
+id: s906
+englishName: submit-d5acde9d12003f6f
+name: 恶魔低语
+status: draft
+en: ''
+author: 张墨
+logo: ''
+description: 26 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 26 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-d5acde9d12003f6f
+detail:
+  overview: 26 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r084
+  - r085
+  - r049
+  - r024
+  - r101
+  - r027
+  - r028
+  - r056
+  - r150
+  - r030
+  - r066
+  - r063
+  - r011
+  - r072
+  - r038
+  - r119
+  - r116
+  - r042
+  - r074
+  - r017
+  - r840
+  - r083
+  - r136
+  - r081
+  - r096
+travellerIds: []
+fabledIds:
+  - r127
+nightOrder:
+  first:
+    - r066
+    - r024
+    - r101
+    - r017
+    - r030
+    - r074
+    - r084
+    - r085
+    - r840
+    - r136
+    - r049
+  other:
+    - r066
+    - r024
+    - r101
+    - r017
+    - r027
+    - r030
+    - r840
+    - r028
+    - r074
+    - r150
+    - r083
+    - r096
+    - r081
+    - r136
+    - r042
+    - r063
+    - r056

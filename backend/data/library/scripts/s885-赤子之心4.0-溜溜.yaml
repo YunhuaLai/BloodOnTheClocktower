@@ -1,0 +1,82 @@
+id: s885
+englishName: nbr-a83d6b29e7e1c849
+name: 赤子之心4.0-溜溜
+status: draft
+en: ''
+author: ''
+logo: ''
+description: 23 个角色，适合 7-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 23 个角色，适合 7-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/nbr-a83d6b29e7e1c849
+detail:
+  overview: 23 个角色，适合 7-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r227
+  - r058
+  - r134
+  - r232
+  - r823
+  - r544
+  - r595
+  - r361
+  - r006
+  - r059
+  - r209
+  - r278
+  - r109
+  - r002
+  - r186
+  - r641
+  - r020
+  - r017
+  - r1361
+  - r074
+  - r079
+  - r114
+  - r080
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r059
+    - r544
+    - r017
+    - r074
+    - r595
+    - r002
+    - r006
+    - r058
+    - r227
+    - r1361
+    - r134
+  other:
+    - r059
+    - r017
+    - r595
+    - r020
+    - r109
+    - r278
+    - r1361
+    - r074
+    - r079
+    - r080
+    - r114
+    - r006
+    - r232
+    - r058
+    - r361
+    - r209
+    - r134

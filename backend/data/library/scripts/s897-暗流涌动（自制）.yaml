@@ -1,0 +1,76 @@
+id: s897
+englishName: submit-71da6696e1a43c85
+name: 暗流涌动（自制）
+status: draft
+en: ''
+author: The Pandemonium Institute
+logo: ''
+description: 24 个角色，适合 5-15 人。
+townsfolkName: 镇民
+additional: []
+level: 社区剧本
+mood: ''
+text: 24 个角色，适合 5-15 人。
+image: /assets/clock-tower-night.jpg
+tags:
+  - 社区剧本
+  - 官混
+sourceUrl: https://ran.dogyupi.com/scripts/submit-71da6696e1a43c85
+detail:
+  overview: 24 个角色，适合 5-15 人。
+  bestFor: []
+  playStyle: []
+  storytellerNotes:
+    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  commonPitfalls: []
+roleIds:
+  - r001
+  - r002
+  - r003
+  - r004
+  - r005
+  - r006
+  - r007
+  - r008
+  - r009
+  - r010
+  - r022
+  - r011
+  - r012
+  - r013
+  - r015
+  - r016
+  - r014
+  - r017
+  - r018
+  - r020
+  - r019
+  - r021
+  - r083
+  - r099
+travellerIds: []
+fabledIds: []
+nightOrder:
+  first:
+    - r017
+    - r001
+    - r002
+    - r003
+    - r004
+    - r005
+    - r006
+    - r013
+    - r018
+  other:
+    - r017
+    - r008
+    - r020
+    - r021
+    - r083
+    - r099
+    - r009
+    - r005
+    - r006
+    - r013
+    - r007
+    - r018
