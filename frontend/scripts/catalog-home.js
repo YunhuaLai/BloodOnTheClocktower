@@ -18,47 +18,39 @@ function renderHomeDirectory() {
   const counts = state.catalog.counts || {};
   const cards = [
     {
-      eyebrow: "角色百科",
       title: "角色目录",
       href: "/roles",
       count: counts.roles || state.roles.length,
       countLabel: "个角色",
       text: "按身份、能力关键词或所属剧本查角色。",
-      action: "查角色",
-      featured: true,
     },
     {
-      eyebrow: "剧本 / 板子",
       title: "板子目录",
       href: "/scripts",
       count: counts.scripts || state.scripts.length,
       countLabel: "个板子",
       text: "查看剧本介绍、角色表、首夜与其他夜顺序。",
-      action: "看板子",
     },
     {
-      eyebrow: "关键词 / 术语",
       title: "术语目录",
       href: "/terms",
       count: counts.terms || state.terms.length,
       countLabel: "个术语",
       text: "查常见机制、状态和能力用语。",
-      action: "查术语",
     },
   ];
 
   return cards
     .map(
       (card) => `
-        <a class="directory-card${card.featured ? " directory-card--featured" : ""}" href="${card.href}" data-link>
-          <p class="eyebrow">${escapeHtml(card.eyebrow)}</p>
+        <a class="directory-card" href="${card.href}" data-link>
           <h3>${escapeHtml(card.title)}</h3>
           <p>${escapeHtml(card.text)}</p>
           <div class="directory-meta">
             <strong>${card.count}</strong>
             <span>${escapeHtml(card.countLabel)}</span>
           </div>
-          <span class="card-action">${escapeHtml(card.action)}</span>
+          <span class="card-action" aria-hidden="true">&#8599;</span>
         </a>
       `,
     )

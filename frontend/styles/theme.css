@@ -77,6 +77,16 @@
   --privacy-line: rgba(31, 34, 39, 0.96);
   /* The always-dark featured card on the home page. */
   --hero-line: #151515;
+  --town-sky: #201b30;
+  --town-title: #fff6e6;
+  --town-lead: #e1d7dd;
+  --town-text: white;
+  --town-line: #ffffff66;
+  --town-button: #bf2b40;
+  --town-edge: #e45966;
+  --town-hover: #9f2035;
+  --town-highlight: #ffabb0;
+  --directory-accent: var(--red);
 }
 
 /* theme-dark:start (follow the system) */
@@ -145,6 +155,16 @@
     --privacy-bg: rgba(6, 7, 8, 0.97);
     --privacy-line: #43474d;
     --hero-line: #43474d;
+    --town-sky: #201b30;
+    --town-title: #fff6e6;
+    --town-lead: #e1d7dd;
+    --town-text: white;
+    --town-line: #ffffff66;
+    --town-button: #bf2b40;
+    --town-edge: #e45966;
+    --town-hover: #9f2035;
+    --town-highlight: #ffabb0;
+    --directory-accent: var(--red);
   }
 }
 /* theme-dark:end */
@@ -214,5 +234,15 @@
   --privacy-bg: rgba(6, 7, 8, 0.97);
   --privacy-line: #43474d;
   --hero-line: #43474d;
+  --town-sky: #201b30;
+  --town-title: #fff6e6;
+  --town-lead: #e1d7dd;
+  --town-text: white;
+  --town-line: #ffffff66;
+  --town-button: #bf2b40;
+  --town-edge: #e45966;
+  --town-hover: #9f2035;
+  --town-highlight: #ffabb0;
+  --directory-accent: var(--red);
 }
 /* theme-dark:end */

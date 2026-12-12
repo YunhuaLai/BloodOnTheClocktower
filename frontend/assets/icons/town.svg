@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400">
+  <defs>
+    <radialGradient id="sky" cx="68%" cy="62%" r="61%">
+      <stop stop-color="#ef9276"/><stop offset=".5" stop-color="#85415b"/><stop offset="1" stop-color="#201b30"/>
+    </radialGradient>
+    <pattern id="stars" width="171" height="103" patternUnits="userSpaceOnUse">
+      <path fill="#ffeac2" d="M25 24l1 4 4 1-4 1-1 4-1-4-4-1 4-1zM120 80h2v2h-2zM90 43h1v1h-1zM8 85h2v2H8z"/>
+    </pattern>
+    <g id="house">
+      <path d="M0 100V30L25 0l16 19V8h6v18l9 10v64Z"/>
+      <path fill="#ffc287" d="M23 24h4v9h-4zM10 46h5v10h-5zM36 46h5v10h-5z"/>
+    </g>
+    <g id="street"><use href="#house" x="0" y="21"/><use href="#house" x="48" y="5"/><use href="#house" x="96" y="30"/><use href="#house" x="141" y="0"/><use href="#house" x="190" y="18"/><use href="#house" x="232" y="33"/><use href="#house" x="280" y="9"/><use href="#house" x="330" y="28"/></g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h800v400H0z"/>
+  <path fill="url(#stars)" d="M0 0h800v270H0z"/>
+  <circle cx="539" cy="168" r="115" fill="#ffd693" opacity=".12"/>
+  <circle cx="539" cy="168" r="102" fill="#ffdeaa"/>
+  <path fill="#512e48" opacity=".65" d="M0 230l185-45 130 84 93-39 140 54 163-88 89 25v179H0z"/>
+  <g fill="#392339"><use href="#street" x="122" y="258"/><use href="#street" x="492" y="240"/></g>
+  <g fill="#191728">
+    <path d="M452 360V167l-9-14h12l17-32 16-96 16 96 17 32h12l-9 14v193z"/>
+    <path d="M446 153l6-55 7 55m58 0 7-55 6 55M486 50V12h3v38"/>
+    <path stroke="#d89473" stroke-width="2" d="M477 146v-17q4-10 8 0v17m6 0v-17q4-10 8 0v17M455 221h66"/>
+    <circle cx="488" cy="188" r="26" stroke="#ffcb88" stroke-width="3"/>
+    <circle cx="488" cy="188" r="21" fill="#ffdc9f"/>
+    <path stroke="#291c33" stroke-width="3" fill="none" d="M477 180l11 8 4-17"/>
+    <path fill="#f5ad71" d="M468 264v-24q4-13 8 0v24zm16 0v-24q4-13 8 0v24zm16 0v-24q4-13 8 0v24z"/>
+    <path d="M562 134q10-3 16 4 3-9 17-10-13 5-16 15-7-8-17-9m42-27q8-2 11 3 4-6 12-6-9 3-11 10z"/>
+    <use href="#street" x="64" y="314"/><use href="#street" x="430" y="302"/>
+    <path d="M0 378h800v22H0z"/>
+  </g>
+</svg>
