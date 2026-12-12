@@ -27,6 +27,7 @@
 // hypothesis model and its costs), explain-candidates.js (building a world's problem),
 // explain-solver.js (the search) and explain-describe.js (the texts). This file picks the setup
 // and assembles the result.
+import { bindings } from "./scenario.js";
 import { COSTS } from "./costs.js";
 import { buildProblem, setupCandidates } from "./explain-candidates.js";
 import { describeHypotheses, explainSeatLies, requirementReason, seatText } from "./explain-describe.js";
@@ -48,6 +49,10 @@ function solveSetup(world, problem, constraints, options) {
       return;
     }
 
+    if (item.scenario) {
+      violations.push({type:"scenario", seats:[], text:"强制假设与身份、醉毒名额或其他限制冲突"});
+      return;
+    }
     violations.push(
       item.succession
         ? {
@@ -88,11 +93,19 @@ function explainWorld(world, failures, context, options = {}) {
     const goodFailures = failures.filter((observation) => !hasEvil(world, observation.sourceSeat));
     prepared = {
       lies: failures.filter((observation) => hasEvil(world, observation.sourceSeat)),
-      setups: setupCandidates(world, context).map((constraints) => ({
+      setups: setupCandidates(world, context).flatMap(setup =>
+        bindings(world, context.rules || [])
+          .filter(binding => !binding || Boolean(binding.r019) === Boolean(setup.setupOption))
+          .map(binding => ({ ...setup, binding }))).map((constraints) => ({
         constraints,
         problem: buildProblem(world, goodFailures, constraints, context),
       })),
     };
+    if (!prepared.setups.length) {
+      const constraints = setupCandidates(world, context)[0];
+      constraints.violations.push({type:"scenario", seats:[], text:"爪牙假设与开局配置冲突"});
+      prepared.setups.push({constraints, problem:buildProblem(world, goodFailures, constraints, context)});
+    }
     if (options.cache) {
       options.cache.prepared = prepared;
     }

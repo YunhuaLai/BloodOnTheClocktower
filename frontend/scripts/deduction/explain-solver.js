@@ -92,6 +92,11 @@ class State {
     }
 
     const hypothesis = this.problem.hypotheses[index];
+    if (this.problem.blocked?.has(hypothesis.id)) return Infinity;
+    const { binding, successorSeat } = this.problem;
+    const role = hypothesis.minionRole;
+    if (binding && role && (!binding[role.roleId] || (hasPin(role) && binding[role.roleId] !== role.pin)
+        || (role.restricted && binding[role.roleId] === successorSeat))) return Infinity;
     if (hypothesis.kind === "drunk" && this.drunks >= this.problem.maxDrunks) {
       return Infinity;
     }

@@ -209,3 +209,32 @@ test("暗流涌动：部分缺失的占卜记录和等权座位计数", () => {
   assert.ok(analysis.approximateCount > 0);
   assert.equal(Object.values(analysis.coverage.counts).reduce((sum, seat) => sum + seat.demon, 0), analysis.feasibleCount);
 });
+
+test("方案隔离、冲突、软约束及临时屏蔽", () => {
+  const game = {...games[0].game, scriptMode:"script", scriptId:"s001"};
+  const before = structuredClone(game);
+  const run = (...rules) => analyzeWorlds(game,catalog,{rules});
+  const base = run();
+  const evil = {kind:"evil", seats:[3]};
+  const good = {...evil, forbid:true};
+  assert.equal(run(evil,good).feasibleCount,0);
+  assert.deepEqual(run({...evil,enabled:false}),base);
+  assert.equal(run({...evil,soft:true}).feasibleCount,base.feasibleCount);
+  assert.equal(run({kind:"ignore", seats:[], value:base.observations[0].id}).observations.length,base.observations.length-1);
+  assert.equal(run({kind:"same",seats:[3,4]},evil,{kind:"count",seats:[3,4],value:1}).feasibleCount,0);
+  assert.deepEqual(game,before);
+});
+
+test("强制醉毒、爪牙绑定及禁止条件共同求解", () => {
+  const game = {...games[0].game,scriptMode:"script",scriptId:"s001"};
+  const run = (...rules) => analyzeWorlds(game,catalog,{rules});
+  const role = {kind:"role",seats:[6],value:"r017"};
+  const poison = {kind:"poison",seats:[3],value:1};
+  const result = run(role,poison);
+  assert.ok(result.feasibleCount);
+  assert.ok(result.results.filter(r => r.feasible).every(r => r.world.minionSeats.includes(6)));
+  assert.equal(run(role,poison,{...poison,forbid:true}).feasibleCount,0);
+  assert.equal(run(role,poison,{...poison,seats:[1]}).feasibleCount,0);
+  assert.equal(run(role,{kind:"drunk",seats:[3]}).feasibleCount,0);
+  assert.equal(run({...role,value:"r018"},poison).feasibleCount,0);
+});

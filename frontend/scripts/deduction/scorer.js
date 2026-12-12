@@ -1,5 +1,6 @@
 // Orchestrates the world ranking: enumerate worlds, check observations, explain the failures with
 // the cheapest hypotheses, apply hard constraints, sort. Every number comes from costs.js.
+import { bindings, permits } from "./scenario.js";
 import { roleCoverage } from "./catalog-subset.js";
 import { checkObservation } from "./checkers.js";
 import { getClaimRoleOptions } from "./claims.js";
@@ -78,6 +79,9 @@ function baselineCosts(world, context) {
     );
   });
 
+  for (const rule of context.rules || []) {
+    if (rule.soft && !permits(world, rule)) pushBaselineCost(costs, 6, "偏离软假设 · " + rule.label);
+  }
   return costs;
 }
 
@@ -269,9 +273,16 @@ function evaluateGame(rawGame, catalog, options) {
   // notes page never normalized, and must read them as the notes page does.
   const game = normalizeGameRecords(rawGame);
   const extraction = extractObservations(game, catalog);
-  const { players, observations, unsupported } = extraction;
+  const rules = game.scriptId === "s001" && game.scriptMode === "script"
+    ? (options?.rules || []).filter(rule => rule.enabled !== false) : [];
+  const { players, unsupported } = extraction;
+  const ignored = new Set(rules.filter(r => r.kind === "ignore").map(r => r.value));
+  const observations = extraction.observations.filter(item => !ignored.has(item.id));
   const context = buildContext(game, catalog, players, observations);
-  const { worlds, setup } = generateWorlds(game, players, context.effects);
+  context.rules = rules;
+  const { worlds: all, setup } = generateWorlds(game, players, context.effects);
+  const worlds = rules.length ? all.filter(world => rules.every(r => r.soft || permits(world,r))
+    && bindings(world,rules).length) : all;
   const evaluated = evaluateAll(worlds, context, options).sort(compareResults);
   // The caller's own player objects, in the same order: the normalized copies (deaths filled in)
   // are for the analysis only, so the output keeps the shape the caller sent.
@@ -305,7 +316,7 @@ function describeCoverage(game, catalog, evaluated) {
     }
   }
   return {
-    engine: "3.1", feasible, counts,
+    engine: "3.2", feasible, counts,
     ...(catalog?.coverage ?? roleCoverage(roles)),
   };
 }
