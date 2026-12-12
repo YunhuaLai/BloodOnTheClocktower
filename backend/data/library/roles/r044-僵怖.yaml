@@ -1,4 +1,6 @@
 id: r044
+notesRules:
+  afterDeath: true
 name: 僵怖
 type: demon
 englishName: zombuul

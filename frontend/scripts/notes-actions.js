@@ -1,3 +1,4 @@
+import { markReview } from "./notes/notes-review.js";
 import { saveConversation } from "./notes/notes-conversations.js";
 import { commitClaim, editClaim } from "./notes/notes-claim-history.js";
 import { editFact } from "./notes/notes-fact-controls.js";
@@ -398,6 +399,12 @@ export function handleNotesAction(button) {
   }
   if (game && action === "privacy") {
     notes.ui.hiddenGame = notes.ui.hiddenGame === game.id ? "" : game.id;
+    renderNotesPage();
+    return;
+  }
+  if (game && action === "review-mark") {
+    markReview(game,button.dataset.review,button.dataset.status);
+    saveNotesState();
     renderNotesPage();
     return;
   }

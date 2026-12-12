@@ -1023,6 +1023,7 @@ export function normalizeGame(game, index) {
   const timeline = Array.isArray(game?.timeline) ? game.timeline : [];
   const allocateTimelineId = createLegacyIdAllocator(timeline, `${id}-note`);
   const normalizedGame = {
+    ...(game?.reviews && typeof game.reviews === "object" ? { reviews:structuredClone(game.reviews) } : {}),
     ...(Array.isArray(game?.conversations) ? { conversations:structuredClone(game.conversations.filter(c =>
       c && typeof c.playerId === "string" && typeof c.sourceId === "string" && phase(c.occurredPhase))) } : {}),
     ...(phase(game?.furthestPhase) ? { furthestPhase: phase(game.furthestPhase) } : {}),

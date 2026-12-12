@@ -38,6 +38,7 @@ async function loadFrontend(t, storage = new Map()) {
     state: stateModule.state,
     notes: await load("notes-state.js"),
     chats: await load("notes/notes-conversations.js"),
+    review: await load("notes/notes-review.js"),
     replay: await load("notes/notes-replay.js"),
     shell: await load("notes/notes-shell.js"),
     actions: await load("notes-actions.js"),
@@ -520,4 +521,48 @@ test("two relays of one source retain separate accounts without duplicate solver
   assert.doesNotMatch(JSON.stringify(m.replay.restorePhase(restored,{view:"public"})),/私人原文|据说|conversations|chef/);
   assert.equal(m.replay.restorePhase(restored).conversations.length,3);
   assert.equal(m.chats.recordConversation(game,a.id,{at,fact:0,variant:"不对"}),"请选择原始来源本人的技能记录");
+});
+
+test("review uses YAML death exceptions and core claims, with reversible review state",async t => {
+  const m = await loadFrontend(t);
+  const game = openGame(m);
+  const {reviewGame,renderReview,markReview} = m.review;
+  const loadRole = name => require("js-yaml").load(fs.readFileSync(path.resolve(__dirname,"../backend/data/library/roles",name+".yaml"),"utf8"));
+  const roles = ["r044-僵怖","r005-共情者","r009-守鸦人","r016-陌客","r233-报丧女妖"].map(loadRole);
+  const catalog = {roles,scripts:[]};
+  Object.assign(game,{phaseType:"day",phaseNumber:3,scriptMode:"custom",customRoleIds:roles.map(r => r.id)});
+  const [a,b,c,d,e] = game.players;
+  function dead(p,role) {
+    p.claim = role.name;
+    p.status = "executed";
+    p.death = {phaseType:"day",phaseNumber:1,cause:"execution"};
+    p.roleInfo = {version:3,roleId:role.id,records:[{phaseType:"night",phaseNumber:2,resultEntries:[{count:"1"}]}]};
+  }
+  dead(a,roles[0]);
+  dead(b,roles[1]);
+  dead(c,roles[2]);
+  d.claim = b.claim;
+  e.claim = roles[3].name;
+  b.claimHistory = [{role:"厨师"},{role:b.claim}];
+  b.roleInfo.records.push({phaseType:"night",phaseNumber:2,resultEntries:[{count:"0"}]});
+  game.dayRecords = [{dayNumber:2,nominations:["3","4"].map((seat,i) => ({
+    id:"n"+i,nominatorSeat:"2",nomineeSeat:seat,voterSeats:["2"],
+  }))}];
+  const issues = reviewGame(game,catalog);
+  assert.deepEqual(issues.filter(i => i.kind === "after-death").map(i => i.seats),[[2]]);
+  for (const kind of ["duplicate_claim","changed","missing","result","vote","nomination"]) {
+    assert.ok(issues.some(i => i.kind === kind),kind);
+  }
+  const issue = issues.find(i => i.kind === "changed");
+  markReview(game,issue.id,"ignored");
+  assert.match(renderReview(game,catalog),/本阶段忽略/);
+  m.replay.advance(game,{phaseType:"night",phaseNumber:4});
+  assert.doesNotMatch(renderReview(game,catalog),/本阶段忽略/);
+  markReview(game,issue.id,"explained");
+  assert.equal(m.notes.normalizeGame(game,0).reviews[issue.id].status,"explained");
+  assert.equal(m.replay.restorePhase(game,{view:"public"}).reviews,undefined);
+  markReview(game,issue.id,"open");
+  assert.equal(game.reviews[issue.id],undefined);
+  dead(b,roles[4]);
+  assert.ok(!reviewGame(game,catalog).some(i => ["nomination","vote"].includes(i.kind)));
 });

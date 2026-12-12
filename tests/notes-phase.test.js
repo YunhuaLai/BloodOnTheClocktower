@@ -53,3 +53,12 @@ test("jumps, corrections, final snapshot and seat changes preserve historical de
   assert.equal(restorePhase(game,{at:day(2)}).players[0].status,"alive");
   assert.deepEqual(Object.keys(game.phaseSnapshots),["5","9"]);
 });
+
+test("unlabelled legacy storyteller evidence does not identify the true role to the solver",async () => {
+  const {buildDeductionInput} = await replay;
+  const game = fixture();
+  game.mode = "storyteller";
+  game.players[0].claim = "";
+  game.players[0].roleInfo = {version:3,roleId:"SECRET",records:[{...night(1),resultEntries:[{role:"SECRET"}]}]};
+  assert.doesNotMatch(JSON.stringify(buildDeductionInput(game)),/SECRET/);
+});

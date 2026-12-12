@@ -1,4 +1,6 @@
 id: r1156
+notesRules:
+  afterDeath: true
 englishName: 4a98b054-66a3-4e21-8078-3bbba4f3113d
 name: 灯花婆婆
 type: minion
