@@ -5,12 +5,17 @@ import {
 import { renderNotesPage } from "./notes-shell.js";
 import {
   assignRandomStorytellerRoles,
+  applySetupPlan,
   clearStorytellerAssignments,
 } from "./notes-storyteller-actions.js";
 import { createDefaultStorytellerState, getActiveGame, saveNotesState } from "../notes-state.js";
 
 import { runNightGuide } from "./notes-storyteller-render.js";
 export function handleStorytellerAction(action, button, notes) {
+  if (action.startsWith("plan-")) {
+    applySetupPlan(button, action);
+    return true;
+  }
   if (action.startsWith("guide-")) {
     if (runNightGuide(getActiveGame(), action, button)) {
       saveNotesState();
