@@ -238,3 +238,37 @@ test("强制醉毒、爪牙绑定及禁止条件共同求解", () => {
   assert.equal(run(role,{kind:"drunk",seats:[3]}).feasibleCount,0);
   assert.equal(run({...role,value:"r018"},poison).feasibleCount,0);
 });
+
+import { distributionChange } from "../frontend/scripts/deduction/sensitivity.js";
+
+test("增量移除与完整重算一致，含共享中毒、登记和恶魔继任", () => {
+  for (const id of ["clean-7","poisoned-repeat","imp-starpass","spy-recluse-registration"]) {
+    const game = {...games.find(item => item.id === id).game,scriptMode:"script",scriptId:"s001"};
+    const keys = results => results.map(r => worldKey(r.world)).sort();
+    const sets = new Map();
+    const result = analyzeWorlds(game,catalog,{sensitivity:true,
+      inspectRemoval:(removed,feasible) => sets.set(removed.id,keys(feasible))});
+    assert.equal(result.sensitivity.checked,result.observations.length);
+    for (const row of result.sensitivity.rows) {
+      const rules = [{kind:"ignore",seats:[],value:row.id}];
+      const full = analyzeAllWorlds(game,catalog,{rules}).filter(r => r.feasible);
+      assert.deepEqual(sets.get(row.id),keys(full));
+      assert.equal(row.minimum,full[0]?.cost ?? null);
+      const reference = analyzeWorlds(game,catalog,{rules});
+      if (!reference.approximateCount && !row.approximate) {
+        for (const seat in reference.seatSummary) {
+          for (const key of ["evilShare","demonShare"]) {
+            assert.ok(Math.abs(reference.seatSummary[seat][key]-row.seatSummary[seat][key]) < 1e-10);
+          }
+        }
+      }
+    }
+    assert.equal(analyzeWorlds(game,catalog,{sensitivity:true,sensitivityBudget:0}).sensitivity.checked,0);
+  }
+});
+
+test("分布不变不算关键证据，冲突解除没有距离", () => {
+  const split = {feasibleCount:2,seatSummary:{1:{demonShare:.5},2:{demonShare:.5}}};
+  assert.equal(distributionChange(split,split).distance,0);
+  assert.deepEqual(distributionChange({feasibleCount:0},split),{distance:null,conflict:"解除冲突"});
+});
