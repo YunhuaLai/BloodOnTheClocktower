@@ -52,6 +52,7 @@ async function loadTruth(t) {
     truth: await load("notes/notes-storyteller-truth.js"),
     truthRender: await load("notes/notes-storyteller-truth-render.js"),
     storyRender: await load("notes/notes-storyteller-render.js"),
+    storyActions: await load("notes/notes-storyteller-actions.js"),
     acquiredRender: await load("notes/notes-acquired-render.js"),
     fields: await load("notes/notes-role-info-fields.js"),
     form: await load("notes/notes-role-info-form.js"),
@@ -528,4 +529,20 @@ test("night guide resumes skipped steps and tracks changed roles independently",
   assert.equal(nightProgress(items.reverse(), saved).index, 1);
   items[0].role.id = "c";
   assert.equal(nightProgress(items, saved).pending.length, 2);
+});
+
+test("planner respects counts, pins, exclusions, bluffs and outsider modifiers", async t => {
+  const { storyActions: { setupCandidates } } = await loadTruth(t);
+  const pool = ["minion", "demon", "outsider", "outsider", ...Array(6).fill("townsfolk")]
+    .map((type, i) => ({ id: String(i), type }));
+  pool[0].setupMeta = { configurationAdjustments: [{ type: "outsider_count", min: 2, max: 2 }] };
+  const candidates = setupCandidates(pool, 5, ["0"], ["4"]);
+  assert.equal(candidates.length, 3);
+  for (const { ids, bluffs } of candidates) {
+    assert.equal(ids.length, 5);
+    assert.ok(["0", "1", "2", "3"].every(id => ids.includes(id)));
+    assert.ok(!ids.includes("4") && bluffs.every(id => id !== "4" && !ids.includes(id)));
+    assert.equal(setupCandidates(pool, 6, ids, [], true).length, 0);
+  }
+  assert.deepEqual(setupCandidates(pool, 5, ["0"], ["0"]), []);
 });

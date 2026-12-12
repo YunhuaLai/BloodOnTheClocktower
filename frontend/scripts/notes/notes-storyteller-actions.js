@@ -147,6 +147,84 @@ function buildRandomSetupNoteLines(game, selectedRoles) {
   return lines;
 }
 
+function outsiderChanges(roles) {
+  let possible = new Set([0]);
+  for (const adjustment of roles.flatMap(getRoleSetupAdjustments)) {
+    const { type, min, max, source } = adjustment;
+    if (type !== "outsider_count" || !Number.isInteger(min) || !Number.isInteger(max)) continue;
+    const choices = [min, max];
+    if (!String(source).includes("或")) {
+      for (let n = Math.max(-15, min + 1); n < max && n <= 15; n++) choices.push(n);
+    }
+    possible = new Set([...possible].flatMap(value => choices.map(n => value + n)));
+  }
+  return possible;
+}
+
+export function setupCandidates(pool, count, required, excluded, exact = false) {
+  if (!Number.isInteger(count) || count < 5 || count > 15) return [];
+  const base = getStandardSetup(count);
+  const types = Object.keys(base);
+  const available = pool.filter(r => types.includes(r.type) && isRandomAssignableRole(r) && !excluded.includes(r.id));
+  const pinned = available.filter(r => required.includes(r.id));
+  if (pinned.length !== required.length || (exact && pinned.length !== count)) return [];
+  const groups = types.map(type => ({
+    type, fixed: pinned.filter(r => r.type === type),
+    rest: available.filter(r => r.type === type && !required.includes(r.id)),
+  }));
+  const seen = new Set();
+  const results = [];
+  const max = base.outsider + base.townsfolk;
+  for (let i = 0; i < (exact ? max + 1 : 300) && results.length < 3; i++) {
+    const outsider = i % (max + 1);
+    const sizes = { ...base, outsider, townsfolk: max - outsider };
+    if (groups.some(({ type, fixed, rest }) => fixed.length > sizes[type] || fixed.length + rest.length < sizes[type])) continue;
+    const roles = groups.flatMap(({ type, fixed, rest }) =>
+      fixed.concat(takeRandomRoles(rest, sizes[type] - fixed.length)));
+    const ids = roles.map(r => r.id);
+    const key = JSON.stringify([...ids].sort());
+    if (seen.has(key) || !outsiderChanges(roles).has(outsider - base.outsider)) continue;
+    seen.add(key);
+    const bluffs = takeRandomRoles(available.filter(r => isStorytellerBluffRole(r) && !ids.includes(r.id)), 3);
+    results.push({ ids, bluffs: bluffs.map(r => r.id) });
+  }
+  return results;
+}
+
+export function applySetupPlan(button, action) {
+  const game = getActiveGame();
+  const root = button.closest("[data-planner]");
+  if (!root || !game || game.storyteller.privacyShield) return;
+  const pool = getClaimRoleOptions(game);
+  const count = getResidentPlayers(game).length;
+  const plan = game.storyteller.plan || {};
+  if (action === "plan-generate") {
+    const read = name => Array.from(root.querySelector(name).selectedOptions, option => option.value);
+    const required = read("[data-required]");
+    const excluded = read("[data-excluded]");
+    const candidates = setupCandidates(pool, count, required, excluded);
+    game.storyteller.plan = { required, excluded, candidates, saved: plan.saved };
+  } else {
+    const candidate = button.dataset.index === "saved" ? plan.saved : plan.candidates?.[Number(button.dataset.index)];
+    if (!Array.isArray(candidate?.ids) || !Array.isArray(candidate.bluffs) ||
+        !setupCandidates(pool, count, candidate.ids, [], true).length) {
+      return window.alert("人数或剧本已变化，请重新生成。");
+    }
+    if (action === "plan-apply") {
+      const selected = pool.filter(role => candidate.ids.includes(role.id));
+      const bluffs = pool.filter(role => candidate.bluffs.includes(role.id) &&
+        !candidate.ids.includes(role.id) && isStorytellerBluffRole(role)).slice(0, 3);
+      if (window.confirm("已复核相克和特殊配置？随机分配将重置常驻玩家身份、状态和行动信息。")) {
+        dealRoles(game, selected, bluffs);
+      }
+      return;
+    }
+    plan.saved = candidate;
+  }
+  saveNotesState();
+  renderNotesPage();
+}
+
 export function assignRandomStorytellerRoles() {
   const game = getActiveGame();
   if (!game) {
@@ -178,6 +256,10 @@ export function assignRandomStorytellerRoles() {
     ...takeRandomRoles(rolesByType.minion, config.minion),
     ...takeRandomRoles(rolesByType.demon, config.demon),
   ];
+  dealRoles(game, selectedRoles);
+}
+
+function dealRoles(game, selectedRoles, recommended) {
   const shuffledRoles = shuffleItems(selectedRoles);
 
   getResidentPlayers(game).forEach((player, index) => {
@@ -199,7 +281,7 @@ export function assignRandomStorytellerRoles() {
   });
 
   const selectedRoleIds = new Set(selectedRoles.map((role) => role.id));
-  const bluffRoles = shuffleItems(
+  const bluffRoles = recommended || shuffleItems(
     getClaimRoleOptions(game).filter(
       (role) =>
         role.type !== "fabled" &&

@@ -1,4 +1,4 @@
-import { getRoleById } from "../catalog-helpers.js";
+import { getRoleById, getJinxesForRoleIds } from "../catalog-helpers.js";
 import { getClaimRoleOptions, getGameScript } from "../notes-claims.js";
 import { clampNumber, createDefaultStorytellerState, getDraftOrPlayer } from "../notes-state.js";
 import { noteAlignmentOptions, noteConditionOptions, noteStatusOptions, state, typeLabels } from "../state.js";
@@ -1018,6 +1018,39 @@ function renderPublicBoardPanel(game) {
   `;
 }
 
+function renderPlanner(game) {
+  const plan = game.storyteller?.plan || {};
+  const pool = getClaimRoleOptions(game).filter(r =>
+    ["townsfolk", "outsider", "minion", "demon"].includes(r.type) && r.setupMeta?.randomAssignable !== false);
+  const names = ids => pool.filter(r => ids.includes(r.id)).map(r => r.name).join("、");
+  const options = ids => pool.map(r =>
+    `<option value="${escapeHtml(r.id)}" ${ids?.includes(r.id) ? "selected" : ""}>${escapeHtml(typeLabels[r.type] + " · " + r.name)}</option>`).join("");
+  function card({ ids, bluffs }, index) {
+    const warnings = getJinxesForRoleIds(ids).map(j => j.name + "：" + j.rule);
+    const notes = pool.filter(r => ids.includes(r.id)).flatMap(getRoleSetupNotes);
+    return `<article class="story-night-detail">
+      <strong>${index === "saved" ? "已保存" : "方案 " + (index + 1)} · ${escapeHtml(names(ids))}</strong>
+      <p>推荐伪装：${escapeHtml(names(bluffs) || "暂无")}</p>
+      <p>相克：${escapeHtml(warnings.join("；") || "未匹配到已收录规则")}</p>
+      ${notes.map(note => `<p>${escapeHtml(note)}</p>`).join("")}
+      ${index === "saved" ? "" : `<button type="button" class="secondary-link" data-notes-action="plan-save" data-index="${index}">保存为本局配置</button>`}
+      <button type="button" class="secondary-link" data-notes-action="plan-apply" data-index="${index}">复核后随机分配</button>
+    </article>`;
+  }
+  return `<details class="story-console-panel" data-details-key="story-planner" data-planner>
+    <summary>智能身份配置 · ${game.players.filter(p => !isTravellerPlayer(p)).length} 名常驻玩家</summary>
+    <p>支持 5–15 人。按标准人数和已收录的外来者增减筛选。身份覆盖、相克及其他特殊组合请人工复核。</p>
+    <div class="story-night-record-grid">
+      <label>指定（多选）<select multiple data-required>${options(plan.required)}</select></label>
+      <label>排除（多选）<select multiple data-excluded>${options(plan.excluded)}</select></label>
+    </div>
+    <button type="button" class="primary-link" data-notes-action="plan-generate">生成候选</button>
+    ${plan.saved ? card(plan.saved, "saved") : ""}
+    ${plan.candidates?.length === 0 ? "<p>未找到候选，请检查人数、指定与排除冲突或调整角色池后重试。</p>" : ""}
+    ${(plan.candidates || []).map(card).join("")}
+  </details>`;
+}
+
 export function renderStorytellerTab(game) {
   if (game.mode !== "storyteller") {
     return `
@@ -1044,6 +1077,7 @@ export function renderStorytellerTab(game) {
     <div class="story-console">
       ${renderStorytellerPrivacyBar(storyteller)}
       ${renderStorytellerGrimoire(game)}
+      ${renderPlanner(game)}
       ${renderNightOrderPanel(game)}
       ${renderPublicBoardPanel(game)}
     </div>
