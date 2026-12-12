@@ -33,6 +33,7 @@ let unreadableStoredGames = [];
 const storageFormat = 3;
 let needsV4Backup = false;
 let needsV5Backup = false;
+let needsV9Backup = false;
 let loadedRaw;
 let storageWarning = "";
 let notesSpaceId;
@@ -1027,6 +1028,7 @@ export function normalizeGame(game, index) {
     ...(Array.isArray(game?.conversations) ? { conversations:structuredClone(game.conversations.filter(c =>
       c && typeof c.playerId === "string" && typeof c.sourceId === "string" && phase(c.occurredPhase))) } : {}),
     ...(phase(game?.furthestPhase) ? { furthestPhase: phase(game.furthestPhase) } : {}),
+    ...(Array.isArray(game?.settlement?.players) ? { settlement:structuredClone(game.settlement) } : {}),
     ...(game?.phaseSnapshots && typeof game.phaseSnapshots === "object" ? { phaseSnapshots: structuredClone(game.phaseSnapshots) } : {}),
     ...(Array.isArray(game?.seatHistory) ? { seatHistory: structuredClone(game.seatHistory) } : {}),
     ...(Array.isArray(game?.departures) ? { departures: structuredClone(game.departures) } : {}),
@@ -1092,6 +1094,7 @@ function loadNotesState() {
   loadedRaw = null;
   needsV4Backup = false;
   needsV5Backup = false;
+  needsV9Backup = false;
   try {
     loadedRaw = window.localStorage.getItem(notesSpaceKey(getNotesSpaceId()));
     storageWarning = refreshStorageWarning({ snapshot: true });
@@ -1119,6 +1122,7 @@ function loadNotesState() {
     setNotesSaveProblem("upgrade");
     return fallback;
   }
+  needsV9Backup = parsed.games?.some(g => g?.schemaVersion >= 5 && g.schemaVersion < 9);
   needsV5Backup = parsed.games?.some(g => g?.schemaVersion === 4);
   needsV4Backup = parsed.games?.some(g => (g?.schemaVersion ?? 3) < 4);
   const games = [];
@@ -1273,7 +1277,12 @@ function writeNotesState(next = state.notes, { trackDeletes = true } = {}) {
       const backupKey = key + ":before-game-v5";
       if (storage.getItem(backupKey) === null) storage.setItem(backupKey, loadedRaw);
     }
+    if (loadedRaw && needsV9Backup) {
+      const backupKey = key + ":before-game-v9";
+      if (storage.getItem(backupKey) === null) storage.setItem(backupKey, loadedRaw);
+    }
     storage.setItem(key, raw);
+    needsV9Backup = false;
     needsV5Backup = false;
     needsV4Backup = false;
     loadedRaw = raw;

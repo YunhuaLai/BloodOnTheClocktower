@@ -62,3 +62,13 @@ test("unlabelled legacy storyteller evidence does not identify the true role to 
   game.players[0].roleInfo = {version:3,roleId:"SECRET",records:[{...night(1),resultEntries:[{role:"SECRET"}]}]};
   assert.doesNotMatch(JSON.stringify(buildDeductionInput(game)),/SECRET/);
 });
+
+test("结算和说书人真相不会进入推理或公开快照", async () => {
+  const {buildDeductionInput,restorePhase} = await replay;
+  const game = fixture();
+  const base = buildDeductionInput(game,{roles});
+  game.settlement = {winner:"evil",players:[{seat:1,finalRole:"SECRET"}]};
+  Object.assign(game.players[0],{trueRole:"小恶魔",trueAlignment:"evil"});
+  assert.deepEqual(buildDeductionInput(game,{roles}),base);
+  assert.doesNotMatch(JSON.stringify(restorePhase(game,{view:"public",roles})),/SECRET|settlement|trueRole/);
+});
