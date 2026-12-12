@@ -3,6 +3,7 @@ import { newTimelineTypeOptions, state, timelineTypeOptions } from "../state.js"
 import { escapeHtml, getOptionLabel } from "../utils.js";
 import { formatPhaseLabel, getMaxSeatNumber, getPlayerLabel, isTravellerPlayer } from "./notes-core.js";
 import { cloneSuspectedRoles, onNotesSpaceChange } from "../notes-state.js";
+import { history } from "./notes-history.js";
 import { renderBeyondWorldlineAnalysis } from "./notes-worldline-analysis.js";
 import { renderNotesSheet } from "./notes-sheet.js";
 import { isDeadVoterOnDay, isGhostVoteUsed } from "./notes-death.js";
@@ -546,29 +547,22 @@ function renderDayAliveCountSelect(game, record) {
   `;
 }
 
-// Who sits where: a deleted nomination can only be put back while this has not changed.
-export function getSeatSignature(game) {
-  return (game?.players || []).map((player) => `${player.seat}:${player.id}`).join(",");
-}
-
-// The deleted nomination waiting for 撤销 (state.notes.ui.deletedNomination), when it belongs to this
-// game and day; one from another game or day is never shown or restored here.
-export function getDeletedNomination(game, dayNumber) {
-  const deleted = state.notes?.ui?.deletedNomination;
-  if (!deleted || !game || deleted.gameId !== game.id || deleted.dayNumber !== Number(dayNumber)) {
+// The 撤销 offered where a nomination was deleted (state.notes.ui.nominationUndo), while it belongs to
+// this game and day and the deletion is still the newest change. That 撤销 is the page's own undo, one
+// step back, so anything recorded, undone or redone since takes the offer away rather than putting the
+// card back on top of later edits. Seats that moved, a traveller who joined or left and a game replaced
+// by an import or a download are all changes, so none of them needs its own guard here.
+export function getNominationUndo(game, dayNumber) {
+  const undo = state.notes?.ui?.nominationUndo;
+  if (!undo || !game || undo.gameId !== game.id || undo.dayNumber !== Number(dayNumber)) {
     return null;
   }
-  // Seats moved since (a traveller joined or left): its seat numbers would point at other players.
-  if (deleted.seatSignature !== getSeatSignature(game)) {
-    return null;
-  }
-  return deleted;
+  return undo.changes === history.changes() ? undo : null;
 }
 
-// Where a deleted nomination was: what went, and 撤销 to put it back (only the latest deletion).
-function formatDeletedNomination(deleted) {
-  const nomination = deleted.nomination;
-  // No number: the cards left are numbered again, so "提名 1" would name another one.
+// What went, for the line above that 撤销. No number: the cards left are numbered again, so "提名 1"
+// would name another one.
+export function describeDeletedNomination(nomination) {
   const nominator = nomination.nominatorSeat ? `${nomination.nominatorSeat}号` : "";
   const nominee = nomination.nomineeSeat ? `${nomination.nomineeSeat}号` : "";
   const votes = (nomination.voterSeats || []).length;
@@ -580,14 +574,14 @@ function formatDeletedNomination(deleted) {
   return `已删除：${who}，${votes} 票`;
 }
 
-// role="status" only on the render right after the deletion (deleted.announced is not yet set), so
+// role="status" only on the render right after the deletion (undo.announced is not yet set), so
 // the page re-rendering for other edits does not read "已删除…" out again; the 撤销 button keeps the
 // message as its description.
-function renderNominationUndo(deleted, dayNumber) {
+function renderNominationUndo(undo, dayNumber) {
   const messageId = `nomination-undo-message-${dayNumber}`;
   return `
-    <div class="notes-nomination-undo"${deleted.announced ? "" : ' role="status"'}>
-      <span id="${messageId}">${keepTogether(escapeHtml(formatDeletedNomination(deleted)))}</span>
+    <div class="notes-nomination-undo"${undo.announced ? "" : ' role="status"'}>
+      <span id="${messageId}">${keepTogether(escapeHtml(undo.text))}</span>
       <button
         type="button"
         class="secondary-link notes-nomination-undo-button"
@@ -601,10 +595,10 @@ function renderNominationUndo(deleted, dayNumber) {
 }
 
 function renderNominationList(game, record, voteStatuses, conflicts) {
-  const deleted = getDeletedNomination(game, record.dayNumber);
+  const undo = getNominationUndo(game, record.dayNumber);
   const rows = record.nominations.map((nomination, index) => renderNominationRow(game, record, nomination, index, voteStatuses, conflicts));
-  if (deleted) {
-    rows.splice(Math.min(deleted.index, rows.length), 0, renderNominationUndo(deleted, record.dayNumber));
+  if (undo) {
+    rows.splice(Math.min(undo.index, rows.length), 0, renderNominationUndo(undo, record.dayNumber));
   }
   return rows.length ? `<div class="notes-nomination-list">${rows.join("")}</div>` : "";
 }

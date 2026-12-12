@@ -235,14 +235,34 @@ test("a blank nomination is deleted without 撤销", async (t) => {
   remove(modules, 1, addNomination(modules, game, 1));
   assert.equal(record(game, 1).nominations.length, 0);
   assert.equal(undoBar(modules.app.innerHTML), "");
-  assert.equal(modules.state.notes.ui.deletedNomination, null);
+  assert.equal(modules.state.notes.ui.nominationUndo, null);
   assert.equal(modules.app.focused, "nomination-add:1");
 
-  // After a real deletion, deleting a blank one leaves that deletion undoable.
+  // Deleting a blank one after a real deletion is a change of its own, so the offer that stood for
+  // the real one goes: 撤销 there would now take back the blank deletion instead.
   const kept = nominate(modules, game, 1, 4, [1]);
   remove(modules, 1, kept);
-  remove(modules, 1, addNomination(modules, game, 1));
   assert.ok(undoBar(modules.app.innerHTML).includes("已删除：（提名人待补） → 4号，1 票"));
+  remove(modules, 1, addNomination(modules, game, 1));
+  assert.equal(undoBar(modules.app.innerHTML), "");
+});
+
+test("the 撤销 offered in the card's place is the page's own undo", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  const id = nominate(modules, game, 1, 4, [1, 2]);
+  remove(modules, 1, id);
+  // Rendering again changes nothing, so the offer stands.
+  modules.shell.renderNotesPage();
+  assert.ok(undoBar(modules.app.innerHTML).includes("已删除：（提名人待补） → 4号，2 票"));
+
+  // 撤销 anywhere on the page is the same one step back, and takes the offer with it.
+  modules.actions.handleNotesAction(button("undo", {}));
+  assert.deepEqual(record(game, 1).nominations.map((item) => item.id), [id]);
+  assert.equal(undoBar(modules.app.innerHTML), "");
+  // So the card is not put back twice.
+  undo(modules, 1);
+  assert.equal(record(game, 1).nominations.length, 1);
 });
 
 test("a second deletion replaces the first one's 撤销", async (t) => {
@@ -300,7 +320,7 @@ test("the deleted nomination is never saved", async (t) => {
   const saved = [...modules.storage.values()].join("\n");
   assert.ok(saved.includes(game.id));
   assert.ok(!saved.includes(id));
-  assert.ok(!saved.includes("deletedNomination"));
+  assert.ok(!saved.includes("nominationUndo"));
 });
 
 test("the undo bar names no card number, and reads well without seats", async (t) => {
@@ -353,17 +373,20 @@ test("撤销 gives the executed player back a death phase changed by hand", asyn
   assert.deepEqual(player(game, 5), before);
 });
 
-test("a player changed by hand while 撤销 waits keeps the change", async (t) => {
+// Changing anything else is a step of its own, so the offer goes rather than putting the card back
+// on top of the newer edit. Taking that edit back as well is 撤销 twice, from the page's buttons.
+test("an edit made after the deletion takes the 撤销 offer away", async (t) => {
   const modules = await loadFrontend(t);
   const { game, id } = executeFive(modules);
-  setPlayerField(modules, 5, "ghostVoteUsed", true);
   remove(modules, 1, id);
+  assert.ok(undoBar(modules.app.innerHTML));
+
   setPlayerField(modules, 5, "status", "night-dead");
-  setPlayerField(modules, 5, "deathPhase", "night-1");
-  const edited = clone(player(game, 5));
+  modules.shell.renderNotesPage();
+  assert.equal(undoBar(modules.app.innerHTML), "");
   undo(modules, 1);
-  assert.deepEqual(record(game, 1).nominations.map((item) => item.id), [id]);
-  assert.deepEqual(player(game, 5), edited);
+  assert.equal(record(game, 1).nominations.length, 0);
+  assert.equal(player(game, 5).status, "night-dead");
 });
 
 // Seat 5 executed on day 1; the game is on day 2, where seat 6 is nominated.
@@ -375,55 +398,36 @@ function executeFiveThenDayTwo(modules, dayTwoVoters) {
   return { game, id, dayTwo };
 }
 
-test("撤销 drops an automatic ghost vote whose dead vote was taken back while it waited", async (t) => {
-  const modules = await loadFrontend(t);
-  const { game, id, dayTwo } = executeFiveThenDayTwo(modules, [5]);
+// A later day's votes depend on the execution the deletion took back, so the two are undone one step
+// at a time, each giving the ghost vote marks of its own moment.
+test("a later day's votes are a step of their own, and 撤销 walks back through both", async (t) => {
+  const m = await loadFrontend(t);
+  const { game, id, dayTwo } = executeFiveThenDayTwo(m, [5]);
   assert.equal(player(game, 5).ghostVoteUsed, true);
   assert.equal(player(game, 5).ghostVoteSource, "auto");
+  const before = clone(game);
 
-  remove(modules, 1, id);
+  remove(m, 2, dayTwo);
+  remove(m, 1, id);
   assert.equal(player(game, 5).status, "alive");
   assert.equal(player(game, 5).ghostVoteUsed, false);
-  vote(modules, 2, dayTwo, [5], false);
-  undo(modules, 1);
-  assert.equal(player(game, 5).status, "executed");
-  assert.equal(player(game, 5).ghostVoteUsed, false);
-  assert.equal(player(game, 5).ghostVoteSource, "");
-  // What is saved agrees too.
-  modules.notes.flushNotesState();
-  const saved = JSON.parse(modules.storage.get("botc-game-notes-v3:guest"));
-  const savedFive = saved.games.find((item) => item.id === game.id).players.find((item) => item.seat === 5);
-  assert.equal(savedFive.ghostVoteUsed, false);
-  assert.equal(savedFive.ghostVoteSource, "");
-});
 
-test("撤销 marks the ghost vote of a dead vote cast while it waited", async (t) => {
-  const modules = await loadFrontend(t);
-  const { game, id, dayTwo } = executeFiveThenDayTwo(modules, []);
-  assert.equal(player(game, 5).ghostVoteUsed, false);
-
-  remove(modules, 1, id);
-  vote(modules, 2, dayTwo, [5]);
-  // Alive now, so the vote is no dead vote yet.
-  assert.equal(player(game, 5).ghostVoteUsed, false);
-  undo(modules, 1);
+  // One step back is the day-1 deletion: alive again on day 2, so no dead vote is marked yet.
+  m.actions.handleNotesAction(button("undo", {}));
   assert.equal(player(game, 5).status, "executed");
+  assert.equal(record(game, 2).nominations.length, 0);
+  // The next is the day-2 deletion, and everything is as it was.
+  m.actions.handleNotesAction(button("undo", {}));
+  assert.deepEqual(clone(game), { ...before, updatedAt: game.updatedAt });
   assert.equal(player(game, 5).ghostVoteUsed, true);
   assert.equal(player(game, 5).ghostVoteSource, "auto");
-});
 
-test("撤销 keeps a hand-marked ghost vote even after the dead vote was taken back", async (t) => {
-  const modules = await loadFrontend(t);
-  const { game, id, dayTwo } = executeFiveThenDayTwo(modules, [5]);
-  setPlayerField(modules, 5, "ghostVoteUsed", true);
-  assert.equal(player(game, 5).ghostVoteSource, "manual");
-
-  remove(modules, 1, id);
-  vote(modules, 2, dayTwo, [5], false);
-  undo(modules, 1);
-  assert.equal(player(game, 5).status, "executed");
-  assert.equal(player(game, 5).ghostVoteUsed, true);
-  assert.equal(player(game, 5).ghostVoteSource, "manual");
+  // What is saved agrees too.
+  m.notes.flushNotesState();
+  const saved = JSON.parse(m.storage.get("botc-game-notes-v3:guest"));
+  const savedFive = saved.games.find((item) => item.id === game.id).players.find((item) => item.seat === 5);
+  assert.equal(savedFive.ghostVoteUsed, true);
+  assert.equal(savedFive.ghostVoteSource, "auto");
 });
 
 test("a traveller joining or leaving drops the waiting 撤销", async (t) => {
@@ -440,20 +444,22 @@ test("a traveller joining or leaving drops the waiting 撤销", async (t) => {
 
   assert.equal(modules.gameActions.removeTravellerFromGame(a.id), true);
   assert.equal(b.seat, 8);
-  assert.equal(modules.state.notes.ui.deletedNomination, null);
   modules.shell.renderNotesPage();
   assert.equal(undoBar(modules.app.innerHTML), "");
   undo(modules, 1);
   assert.equal(record(game, 1).nominations.length, 0);
+  // The seats the card named moved with the traveller who left, so 撤销 there would have put it back
+  // against the wrong players; the page's 撤销 takes the removal back instead.
+  modules.actions.handleNotesAction(button("undo", {}));
+  assert.equal(game.players.length, 9);
 });
 
-test("seats that moved some other way also refuse the old copy", async (t) => {
+test("a seat swap also drops the waiting 撤销", async (t) => {
   const modules = await loadFrontend(t);
   const game = openGame(modules);
   const id = nominate(modules, game, 1, 4, [1, 2]);
   remove(modules, 1, id);
-  const [one, two] = game.players;
-  [one.seat, two.seat] = [two.seat, one.seat];
+  assert.equal(modules.gameActions.swapSeats(game, 1, 2), true);
   modules.shell.renderNotesPage();
   assert.equal(undoBar(modules.app.innerHTML), "");
   undo(modules, 1);

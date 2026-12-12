@@ -5,14 +5,15 @@ import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBa
 import { remapGameSeats } from "./notes-seat-remap.js";
 import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
 import { findAcquiredRole } from "./notes-acquired-abilities.js";
-import { createNominationRecord, getDayRecord, normalizeAliveCount, normalizeSeatValue, syncAutoExecutionStatuses, syncAutoGhostVotes, touchDayPublicRecord } from "./notes-day-records.js";
+import { createNominationRecord, getDayRecord, normalizeAliveCount, normalizeSeatValue, syncAutoExecutionStatuses, touchDayPublicRecord } from "./notes-day-records.js";
 import { isKnownDeadVoterOnDay } from "./notes-death.js";
 import { newTimelineTypeOptions, phaseTypeOptions, scriptModeOptions, state } from "../state.js";
 import { createId } from "../utils.js";
 import { formatPhaseLabel, getMaxSeatNumber, isTravellerPlayer } from "./notes-core.js";
 import { getShiftedPhase } from "./notes-phase.js";
 import { renderNotesPage } from "./notes-shell.js";
-import { getDeletedNomination, getNominationExpandedOverrides, getSeatSignature, revealTimelineGroup, setNominationExpanded } from "./notes-timeline-render.js";
+import { describeDeletedNomination, getNominationExpandedOverrides, getNominationUndo, revealTimelineGroup, setNominationExpanded } from "./notes-timeline-render.js";
+import { history } from "./notes-history.js";
 import { finishPlayerEdit } from "./notes-player-actions.js";
 import { formatUnknownScriptRole, importScriptJson, SCRIPT_IMPORT_MAX_BYTES } from "./notes-script-import.js";
 import { createGameBackupEnvelope } from "./notes-backup.js";
@@ -590,22 +591,26 @@ function isBlankNomination(nomination) {
   return !nomination.nominatorSeat && !nomination.nomineeSeat && !(nomination.voterSeats || []).length;
 }
 
-// The player fields a nomination's deletion can move through the execution sync.
-const SYNCED_PLAYER_FIELDS = ["status", "death", "ghostVoteUsed", "ghostVoteSource"];
-
-function snapshotPlayer(player) {
-  return JSON.parse(JSON.stringify(Object.fromEntries(SYNCED_PLAYER_FIELDS.map((field) => [field, player[field] ?? null]))));
+// One step back or forward in the page's own history (notes-history.js), with the open panels, drafts
+// and per-seat selections that another state would not match. Returns false when there is no step
+// left, or when the game was replaced since (an import or a download drops its history). The caller
+// renders.
+export function moveHistory(game, direction) {
+  if (!history.move(game, direction)) {
+    return false;
+  }
+  Object.assign(ensureNotesState().ui, {
+    playerDrafts: {}, playerEditSession: null, playerSheetOpen: false,
+    nominationUndo: null, selectedPlayerId: "", nominationExpanded: {},
+  });
+  saveNotesState({ immediate: true });
+  return true;
 }
 
-function samePlayerSnapshot(left, right) {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
-
-// Deletes a nomination and keeps a copy in the page-session UI state (never saved) so 撤销 can put it
-// back. Only the latest deletion can be undone; an untouched blank nomination goes without one.
-// The players the deletion changed (the executed player brought back, a ghost vote unmarked) are
-// remembered before and after, so 撤销 can give back what the sync alone cannot (a ghost vote or
-// death marked by hand). Returns whether an undo was offered.
+// Deletes a nomination and offers 撤销 where its card was (notes-timeline-render.js). The undo itself
+// is the page's one-step undo, so everything the deletion moved through the execution sync — the
+// executed player brought back, a ghost vote unmarked, a death or a mark set by hand — comes back
+// with the card. An untouched blank nomination goes without an offer. Returns whether one was made.
 export function deleteNominationRecord(dayNumber, nominationId) {
   const game = getActiveGame();
   const record = getDayRecord(game, dayNumber);
@@ -618,80 +623,50 @@ export function deleteNominationRecord(dayNumber, nominationId) {
     return false;
   }
 
-  const before = new Map(game.players.map((player) => [player.id, snapshotPlayer(player)]));
   const [removed] = record.nominations.splice(index, 1);
   touchDayPublicRecord(record);
   syncAutoExecutionStatuses(game);
+  // Recorded first: the offer carries the history's count from after the deletion, so that anything
+  // else changing afterwards takes it away.
+  saveNotesState();
 
   const undoable = !isBlankNomination(removed);
-  if (undoable) {
-    const players = game.players
-      .map((player) => ({ playerId: player.id, before: before.get(player.id), after: snapshotPlayer(player) }))
-      .filter((entry) => entry.before && !samePlayerSnapshot(entry.before, entry.after));
-    ensureNotesState().ui.deletedNomination = {
-      gameId: game.id,
-      dayNumber: record.dayNumber,
-      index,
-      seatSignature: getSeatSignature(game),
-      nomination: JSON.parse(JSON.stringify(removed)),
-      players,
-    };
-  }
-  saveNotesState();
+  const ui = ensureNotesState().ui;
+  ui.nominationUndo = undoable
+    ? {
+        gameId: game.id,
+        dayNumber: record.dayNumber,
+        index,
+        text: describeDeletedNomination(removed),
+        changes: history.changes(),
+        announced: false,
+      }
+    : null;
   renderNotesPage();
   // Its status line has been read out once (role="status" on that render): later renders show it
   // without, so editing something else does not announce the deletion again.
-  const shown = ensureNotesState().ui.deletedNomination;
-  if (undoable && shown) {
-    shown.announced = true;
+  if (ui.nominationUndo) {
+    ui.nominationUndo.announced = true;
   }
   return undoable;
 }
 
-// Puts the last deleted nomination back where it was (same id, order, seats, votes and createdAt);
-// the day's execution, statuses and ghost votes follow through the usual sync. A player executed (or
-// a traveller exiled) again is given back exactly what they had before the deletion, unless they were
-// changed by hand while the undo was waiting. Refuses a copy taken from another game or day, or from before the
-// seats changed. Returns the restored nomination's id, or "".
-export function restoreDeletedNomination(dayNumber) {
+// The 撤销 offered where a nomination was deleted: one step back, which is that deletion as long as
+// the offer is on screen at all. Returns the restored nomination's id, or "".
+export function undoNominationDelete(dayNumber) {
   const game = getActiveGame();
-  const deleted = getDeletedNomination(game, dayNumber);
-  const ui = ensureNotesState().ui;
-  if (!deleted) {
+  const undo = getNominationUndo(game, dayNumber);
+  if (!undo) {
     return "";
   }
 
-  ui.deletedNomination = null;
-  const record = getDayRecord(game, deleted.dayNumber, true);
-  if (record.nominations.some((nomination) => nomination.id === deleted.nomination.id)) {
+  if (!moveHistory(game, "undo")) {
+    ensureNotesState().ui.nominationUndo = null;
     renderNotesPage();
     return "";
   }
-
-  const untouched = (deleted.players || []).filter((entry) => {
-    const player = game.players.find((item) => item.id === entry.playerId);
-    return player && samePlayerSnapshot(snapshotPlayer(player), entry.after);
-  });
-  const index = Math.min(Math.max(Number(deleted.index) || 0, 0), record.nominations.length);
-  record.nominations.splice(index, 0, deleted.nomination);
-  touchDayPublicRecord(record);
-  const applied = syncAutoExecutionStatuses(game);
-  untouched.forEach((entry) => {
-    const player = game.players.find((item) => item.id === entry.playerId);
-    const reExecuted = applied.some((item) => item.changedStatus && String(item.seat) === String(player.seat));
-    const reExiled = (game.autoExileApplied || []).some((item) => item.changedStatus && String(item.seat) === String(player.seat));
-    const executedBack = player.status === "executed" && entry.before.status === "executed" && reExecuted;
-    const exiledBack = player.death?.cause === "exile" && entry.before.death?.cause === "exile" && reExiled;
-    if (executedBack || exiledBack) {
-      Object.assign(player, JSON.parse(JSON.stringify(entry.before)));
-    }
-  });
-  // The snapshot's ghost vote mark is from before the deletion; votes may have changed since. Only a
-  // hand-set mark is given back as it was: an automatic one follows the votes as they are now.
-  syncAutoGhostVotes(game);
-  saveNotesState();
   renderNotesPage();
-  return deleted.nomination.id;
+  return getDayRecord(game, undo.dayNumber)?.nominations[undo.index]?.id || "";
 }
 
 export function updateNominationRecordField(dayNumber, nominationId, field, value) {
@@ -820,8 +795,6 @@ export function addTravellerToGame(value, joinedDay = null) {
     joinedDay: normalizeJoinedDay(joinedDay) || getDefaultTravellerJoinedDay(game),
   });
   game.players.push(traveller);
-  // Seats changed: a deleted nomination waiting for 撤销 no longer matches them.
-  state.notes.ui.deletedNomination = null;
   game.travellerRoleIds = [...new Set([...(game.travellerRoleIds || []), role.id])];
   // One more player raises the support an exile needs (half of everyone): the exiles follow.
   syncAutoExecutionStatuses(game);
@@ -873,7 +846,6 @@ export function swapSeats(game, a, b) {
   first.seat = b;
   second.seat = a;
   game.players.sort((x, y) => x.seat - y.seat);
-  state.notes.ui.deletedNomination = null;
   state.notes.ui.playerDrafts = {};
   refreshSeatRecords(game);
   saveNotesState();
@@ -937,8 +909,6 @@ export function removeTravellerFromGame(playerId) {
   }
 
   applyTravellerRemoval(game, player);
-  // Seats moved up: a deleted nomination waiting for 撤销 still has the old ones, so it goes.
-  state.notes.ui.deletedNomination = null;
   if (state.notes.ui.selectedPlayerId === playerId) {
     state.notes.ui.selectedPlayerId = getSelectedPlayerIdForGame(game);
   }

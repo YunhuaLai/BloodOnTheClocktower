@@ -324,9 +324,12 @@ function createNotesUiState() {
     // getNominationExpandedOverrides).
     nominationExpanded: {},
     nominationExpandedGameId: "",
-    // The last deleted nomination, for 撤销: { gameId, dayNumber, index, nomination, announced }.
+    // Where the last deleted nomination was, so the day panel can offer 撤销 in its place:
+    // { gameId, dayNumber, index, text, changes, announced }. It keeps no copy of the nomination —
+    // that 撤销 is the page's own one-step undo (notes-history.js) — and `changes` is what the history
+    // had seen when the card went, so the offer goes away as soon as anything else changes.
     // announced: its status line has been read out once. Not saved.
-    deletedNomination: null,
+    nominationUndo: null,
     // The header's phase picker sheet, and how many rounds it lists beyond the usual (更多轮次).
     phasePickerOpen: false,
     phasePickerExtraRounds: 0,
