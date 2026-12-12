@@ -18,6 +18,21 @@ const NOTES_SAVE_DELAY_MS = 250;
 let notesSaveTimer = null;
 let notesDirty = false;
 
+function guardUnsavedNotes(event) {
+  if (flushNotesState()) return;
+  event.preventDefault();
+  event.returnValue = true;
+}
+
+// Keep clean pages eligible for the back/forward cache. pagehide still covers
+// browsers that skip beforeunload, especially when backgrounded on mobile.
+function setNotesDirty(dirty) {
+  if (dirty === notesDirty) return;
+  notesDirty = dirty;
+  if (dirty) window.addEventListener?.("beforeunload", guardUnsavedNotes);
+  else window.removeEventListener?.("beforeunload", guardUnsavedNotes);
+}
+
 // Why the notes are not reaching localStorage, for the page's banner (see notes-save-alert.js):
 // "" = the last write worked; "write-failed" = setItem threw (storage full, private mode, storage
 // disabled); "load-blocked" = the stored notes could not be read and could not be set aside either,
@@ -1089,7 +1104,7 @@ function loadNotesState() {
   unreadableStoredGames = [];
   savedGameIds = new Set();
   notesWritesBlocked = false;
-  notesDirty = false;
+  setNotesDirty(false);
 
   loadedRaw = null;
   needsV4Backup = false;
@@ -1264,7 +1279,7 @@ function writeNotesState(next = state.notes, { trackDeletes = true } = {}) {
       },
     });
     if (raw === loadedRaw) {
-      notesDirty = false;
+      setNotesDirty(false);
       setNotesSaveProblem(storageWarning);
       return true;
     }
@@ -1286,7 +1301,7 @@ function writeNotesState(next = state.notes, { trackDeletes = true } = {}) {
     needsV5Backup = false;
     needsV4Backup = false;
     loadedRaw = raw;
-    notesDirty = false;
+    setNotesDirty(false);
     savedGameIds = new Set(next.games.map((game) => game.id));
     Object.assign(state.notes, next, { deletedGameIds });
     history.prune(next.games);
@@ -1377,7 +1392,7 @@ export function saveNotesState({ immediate = false, touch = true, historyGroup }
   if (!state.notes.loaded) ensureNotesState();
   window.clearTimeout(notesSaveTimer);
   notesSaveTimer = null;
-  notesDirty = true;
+  setNotesDirty(true);
 
   if (touch) {
     const game = state.notes.games.find((item) => item.id === state.notes.activeGameId);

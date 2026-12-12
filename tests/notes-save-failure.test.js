@@ -34,7 +34,10 @@ async function loadFrontend(t, { stored = null, patchNormalizeGame = false } = {
     storage.set(NOTES_KEY, stored);
   }
   const control = { failWrites: false, failKeys: null, writes: 0, warnings: [] };
+  control.events = new EventTarget();
   global.window = {
+    addEventListener: control.events.addEventListener.bind(control.events),
+    removeEventListener: control.events.removeEventListener.bind(control.events),
     clearTimeout,
     setTimeout,
     confirm: () => true,
@@ -146,6 +149,39 @@ function createGame(modules, title = "测试对局") {
 function storedGames(modules) {
   return JSON.parse(modules.storage.get(NOTES_KEY)).games;
 }
+
+test("leaving flushes pending edits and requests confirmation only while a write fails", async (t) => {
+  const modules = await loadFrontend(t);
+  const { notes, control, storage } = modules;
+  const leaving = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    // BeforeUnloadEvent overrides Event's read-only returnValue.
+    Object.defineProperty(event, "returnValue", { writable: true, value: false });
+    const allowed = control.events.dispatchEvent(event);
+    assert.equal(event.returnValue, !allowed);
+    return allowed;
+  };
+  const game = createGame(modules);
+  notes.saveNotesState();
+  assert.equal(leaving(), true);
+  assert.equal(storedGames(modules)[0].title, game.title);
+
+  game.title = "未保存";
+  control.failWrites = true;
+  notes.saveNotesState({ immediate: true });
+  assert.equal(leaving(), false);
+  control.failWrites = false;
+  assert.equal(leaving(), true);
+  assert.equal(storedGames(modules)[0].title, game.title);
+
+  storage.set(NOTES_KEY, '{"games":[]}');
+  assert.equal(leaving(), true);
+  game.title = "另一个页面已写入";
+  notes.saveNotesState();
+  assert.equal(leaving(), false);
+  assert.equal(notes.getNotesSaveProblem(), "other-tab");
+  assert.deepEqual(storedGames(modules), []);
+});
 
 function render(modules, screen) {
   modules.state.notes.ui.screen = screen;
