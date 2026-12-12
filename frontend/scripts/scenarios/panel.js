@@ -1,4 +1,4 @@
-import { compare, impact } from "./compare.js";
+import { compare, impact, renderPartitions } from "./compare.js";
 import { escapeHtml as esc } from "../utils.js";
 import { getNotesSpaceId, getNotesSpaceToken } from "../notes-state.js";
 import { loadWorldlineAnalysis, isStaleAnalysisError } from "../notes/notes-analysis-client.js";
@@ -33,6 +33,7 @@ export function mount(root, game, id, base) {
     <p role="alert"></p><div data-rules></div><div data-result aria-live="polite"></div>
     <button type="button" data-compare>对比原始与已存方案</button>
     <button type="button" data-impact>分析当前方案的关键证据</button>
+    <button type="button" data-partitions>候选目标与剩余局势</button>
     <div data-report aria-live="polite"></div>`;
   const find = s => root.querySelector(s);
   const form = find("form"), fields = form.elements, select = find("[data-plans]");
@@ -116,12 +117,12 @@ export function mount(root, game, id, base) {
     const progress = ({checked,total}) => {
       if (valid()) target.textContent = "分析中 " + checked + " / " + total;
     };
-    const run = (items, sensitivity) => {
+    const run = (items, analysisMode) => {
       const enabled = items.filter(r => r.enabled);
       if (enabled.some(r => r.kind === "ignore" && !base.observations.some(o => o.id === r.value))) {
         throw new Error("方案中的记录已变化，请重新选择信息。");
       }
-      return loadWorldlineAnalysis(game,progress,enabled,sensitivity);
+      return loadWorldlineAnalysis(game,progress,enabled,analysisMode);
     };
     target.textContent = "分析中…";
     try {
@@ -133,15 +134,16 @@ export function mount(root, game, id, base) {
         }
         if (valid()) target.innerHTML = compare(columns);
       } else {
-        const result = await run(rules,true);
-        if (valid()) target.innerHTML = impact(result);
+        const result = await run(rules,mode);
+        if (valid()) target.innerHTML = mode === "partitions" ? renderPartitions(result) : impact(result);
       }
     } catch (error) {
       if (valid()) target.textContent = error.message;
     }
   }
   find("[data-compare]").onclick = () => report("compare");
-  find("[data-impact]").onclick = () => report("impact");
+  find("[data-impact]").onclick = () => report("sensitivity");
+  find("[data-partitions]").onclick = () => report("partitions");
   list();
   inputs();
 }

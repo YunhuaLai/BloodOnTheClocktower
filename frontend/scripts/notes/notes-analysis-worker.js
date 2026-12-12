@@ -28,7 +28,8 @@ self.addEventListener("message", (event) => {
     // (no undefined fields, Infinity as null), so the renderer sees one shape either way.
     const analysis = JSON.parse(JSON.stringify(analyzeWorlds(game, catalog, {
       rules: event.data.rules,
-      sensitivity: event.data.sensitivity,
+      sensitivity: event.data.analysisMode === "sensitivity",
+      partitions: event.data.analysisMode === "partitions",
       onProgress: event.data.reportProgress ? (checked, total) => self.postMessage({ id, progress: { checked, total } }) : undefined,
     })));
     self.postMessage({ id, analysis, elapsedMs: performance.now() - started });

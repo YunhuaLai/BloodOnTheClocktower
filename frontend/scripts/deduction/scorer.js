@@ -9,6 +9,7 @@ import { COSTS, SOLVER_EXACT_MARGIN, SOLVER_NODE_LIMIT, SOLVER_TOTAL_NODE_LIMIT 
 import { normalizeGameRecords } from "./day-records.js";
 import { collectEffects } from "./effects.js";
 import { buildSeatInfo, explainWorld } from "./explain.js";
+import { candidateCounts } from "./partitions.js";
 import { sensitivity } from "./sensitivity.js";
 import { summarizeWorlds } from "./summary.js";
 import { extractObservations, getPlayerRole } from "./observations.js";
@@ -317,7 +318,7 @@ function describeCoverage(game, catalog, evaluated) {
     }
   }
   return {
-    engine: "3.3", feasible, counts,
+    engine: "3.4", feasible, counts,
     ...(catalog?.coverage ?? roleCoverage(roles)),
   };
 }
@@ -334,6 +335,8 @@ function analyzeWorlds(game, catalog, options = {}) {
     unsupported,
     worldsChecked: worlds.length,
     approximateCount: evaluated.filter(item => item.approximate).length,
+    ...(options.partitions && game.scriptId === "s001" && game.scriptMode === "script"
+      ? { partitions:candidateCounts(players,evaluated) } : {}),
     ...(options.sensitivity && game.scriptId === "s001" && game.scriptMode === "script"
       ? { sensitivity:sensitivity(context,evaluated,summary,evaluateWorld,options) } : {}),
     coverage: describeCoverage(game, catalog, evaluated),
