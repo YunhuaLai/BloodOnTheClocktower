@@ -1,3 +1,4 @@
+import { renderHistory } from "./notes-history.js";
 import { getClaimPickerHint, getGameScript, isCustomRoleGame, isFreeRoleGame } from "../notes-claims.js";
 import { getDraftOrPlayer } from "../notes-state.js";
 import { noteAlignmentOptions, noteConditionOptions, noteStatusOptions, noteTagOptions, typeLabels } from "../state.js";
@@ -373,6 +374,7 @@ function renderPlayerDetail(player, game) {
           >完成</button>
         </div>
       </header>
+      ${renderHistory()}
 
       <div class="notes-form-grid">
         ${renderClaimControl(draft, game)}

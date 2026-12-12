@@ -1594,3 +1594,15 @@ html.notes-sheet-locked {
   min-width: 0;
   min-height: 44px;
 }
+
+.notes-history {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-block: 6px;
+}
+
+.notes-history button {
+  min-height: 36px;
+  padding: 4px 12px;
+}

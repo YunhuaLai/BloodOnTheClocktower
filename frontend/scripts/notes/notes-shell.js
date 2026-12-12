@@ -1,3 +1,4 @@
+import { renderHistory } from "./notes-history.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getClaimRoleOptions, getCustomRoleOptionsFromIds, getFabledRoleOptions, getRoomFabledRoleOptions, getRoomRoleOptions, getRoomTokenRoleOptions, getGameScript, getSetupFabledRoleOptions, isBaseRole, isCustomRoleGame, isFreeRoleGame, isFabledRole, renderAllRoleNameDatalist, renderFabledRoleNameDatalist, renderRoleNameDatalist, renderScriptNameDatalist, renderTravellerRoleNameDatalist } from "../notes-claims.js";
 import { createDefaultSetupDraft, ensureNotesState, getActiveGame, getDefaultTravellerJoinedDay, getDraftOrPlayer, resolveScriptQuery } from "../notes-state.js";
 import { getJinxesForRoleIds, getJinxRoleLabel, isJinxObservedForRoleIds } from "../catalog-helpers.js";
@@ -1324,6 +1325,7 @@ function renderGamePage(notes, game) {
     <section class="notes-shell">
       ${renderNotesStageBar(game)}
       ${renderGameMeta(game)}
+      ${renderHistory()}
 
       <main class="notes-tab-content">
         ${renderTabContent(game)}

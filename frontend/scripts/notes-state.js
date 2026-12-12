@@ -1,3 +1,4 @@
+import { history } from "./notes/notes-history.js";
 import { getGameScript, isBaseRole, isFabledRole, isTravellerRole, normalizeMatchText } from "./notes-claims.js";
 import { normalizeAutoExecutionApplied, normalizeAutoExileApplied, normalizeDayRecords, syncAutoExecutionStatuses } from "./notes/notes-day-records.js";
 import { normalizeDeath, normalizeGhostVoteSource } from "./notes/notes-death.js";
@@ -67,6 +68,7 @@ export function switchNotesSpace(userId = "") {
   notesSpaceId = userId;
   notesSpaceToken += 1;
   state.notes = loadNotesState();
+  history.prune([]);
   for (const listener of notesSpaceListeners) {
     try {
       listener(notesSpaceToken, userId);
@@ -1076,6 +1078,7 @@ function setAsideUnreadableNotes(raw) {
 export function getNotesGameCount() {
   if (!state.notes.loaded) {
     state.notes = loadNotesState();
+    history.prune([]);
   }
 
   return state.notes.games.length;
@@ -1143,6 +1146,7 @@ function writeNotesState(next = state.notes, { trackDeletes = true } = {}) {
     notesDirty = false;
     savedGameIds = new Set(next.games.map((game) => game.id));
     Object.assign(state.notes, next, { deletedGameIds });
+    history.prune(next.games);
     storageWarning = refreshStorageWarning({ snapshot: true });
   } catch (error) {
     // Warn once per run of failures, not on every debounced save.
@@ -1226,13 +1230,18 @@ function touchActiveGame() {
   }
 }
 
-export function saveNotesState({ immediate = false, touch = true } = {}) {
+export function saveNotesState({ immediate = false, touch = true, historyGroup } = {}) {
   if (!state.notes.loaded) ensureNotesState();
   window.clearTimeout(notesSaveTimer);
   notesSaveTimer = null;
   notesDirty = true;
 
   if (touch) {
+    const game = state.notes.games.find((item) => item.id === state.notes.activeGameId);
+    const field = globalThis.document?.activeElement;
+    const typing = field?.matches?.('textarea, input:not([type]), input[type="text"], input[type="number"]');
+    if (game) history.record(game, historyGroup || state.notes.ui.playerEditSession ||
+      (typing ? JSON.stringify(field.dataset) : null));
     touchActiveGame();
   }
 
@@ -1448,6 +1457,7 @@ export function flushNotesState() {
 export function ensureNotesState() {
   if (!state.notes.loaded) {
     state.notes = loadNotesState();
+    history.prune([]);
   }
 
   if (!state.notes.ui) {
@@ -1511,6 +1521,7 @@ export function ensureNotesState() {
       "";
   }
 
+  history.open(state.notes.games.find((item) => item.id === state.notes.activeGameId));
   return state.notes;
 }
 
