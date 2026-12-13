@@ -58,7 +58,7 @@ abilityData:
     reviewStatus: source_changed
     confidence: 0.45
     timing:
-      phase: each_night
+      phase: each_night_star
       event: null
       frequency: once_per_night
     actor:
@@ -76,7 +76,7 @@ abilityData:
         eventTiming: null
   abilityMeta:
     pageType: event_triggered
-    phaseTiming: each_night
+    phaseTiming: each_night_star
     eventTiming: null
     usagePattern: once_per_night
     activationMode: passive

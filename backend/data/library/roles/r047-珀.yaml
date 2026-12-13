@@ -87,12 +87,18 @@ abilityData:
         - key: seat
           type: seat
           label: 攻击对象
+          distinctGroup: attack
           required: false
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+        - key: skip
+          type: boolean
+          label: 今晚不选
+          exclusive: true
+          phaseExclusive: true
     result:
       repeatMode: none
       defaultRows: 0

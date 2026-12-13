@@ -67,25 +67,46 @@ abilityData:
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
   abilityMeta:
-    pageType: record_result_only
+    pageType: pick_and_record
     phaseTiming: each_day
     eventTiming: null
     usagePattern: once_per_day
-    activationMode: passive
-    drivenBy: storyteller
+    activationMode: active
+    drivenBy: player
     recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 1
+      fields:
+        - key: seat1
+          type: seat
+          label: 查验1
+          required: true
+          distinctGroup: check
+          seatFilter:
+            - notSelf
+        - key: seat2
+          type: seat
+          label: 查验2
+          required: true
+          distinctGroup: check
+          seatFilter:
+            - notSelf
+        - key: seat3
+          type: seat
+          label: 查验3
+          required: true
+          distinctGroup: check
+          seatFilter:
+            - notSelf
     result:
       repeatMode: sequence
       defaultRows: 3
       fields:
         - key: answer
           type: boolean
-          label: 有人处于异常状态
+          label: 有人处于异常状态吗？
           required: true
           optionsSource: custom
           options:
@@ -94,6 +115,9 @@ abilityData:
           min: null
           max: null
           placeholder: null
+        - key: affected
+          type: text
+          label: 生长后得知的异常玩家（可选）
   deduction:
     status: manual
     source: inferred

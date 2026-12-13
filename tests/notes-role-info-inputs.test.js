@@ -59,6 +59,8 @@ async function loadFrontend(t) {
     state: (await load("state.js")).state,
     notes: await load("notes-state.js"),
     fields: await load("notes/notes-role-info-fields.js"),
+    form: await load("notes/notes-role-info-form.js"),
+    picker: await load("notes/notes-role-info-seat-picker.js"),
     panel: await load("notes/notes-role-info-panel.js"),
     playerActions: await load("notes/notes-player-actions.js"),
     actions: await load("notes-actions.js"),
@@ -88,6 +90,109 @@ function createGame(modules) {
   state.notes.ui.activeTab = "players";
   return game;
 }
+
+test("engineer switches require consent, preserve legacy values and survive backup", async (t) => {
+  const m = await loadFrontend(t);
+  const { ROLES_DIR, readYamlFile } = require("../scripts/lib/library-io");
+  const engineer = readYamlFile(path.join(ROLES_DIR, fs.readdirSync(ROLES_DIR).find(f => f.startsWith("r061-"))));
+  m.state.roles = [engineer, ...roles, { name: "小恶魔", type: "demon" }, { name: "间谍", type: "minion" }, { name: "男爵", type: "minion" }];
+  const game = createGame(m);
+  const [player, holder] = game.players;
+  player.claim = engineer.name;
+  const phase = { phaseType: "night", phaseNumber: 1 };
+  const set = (section, i, key, value) => m.playerActions.updatePlayerDraftRoleInfo(player.id, section, i, key, value, phase);
+  const choose = value => set("result", 0, "change_type", value);
+  const target = (i, value) => set("target", i, "role", value);
+  m.playerActions.beginPlayerEdit(player.id);
+  choose("minions");
+  target(0, "间谍");
+  target(1, "男爵");
+  const record = () => m.notes.getPlayerDraft(player.id).roleInfo.records[0];
+  const before = JSON.stringify(record());
+  window.confirm = message => { assert.match(message, /间谍.*男爵/); return false; };
+  assert.equal(choose("demon"), false);
+  assert.equal(JSON.stringify(record()), before);
+  window.confirm = () => true;
+  assert.ok(choose("demon"));
+  assert.ok(!record().targetEntries.some(e => e.role));
+  target(0, "小恶魔");
+  choose("minions");
+  assert.ok(!record().targetEntries.some(e => e.role));
+  target(0, "间谍");
+  m.playerActions.finishPlayerEdit();
+  m.notes.importNotesBackup(JSON.parse(JSON.stringify(m.notes.createActiveGameBackup())));
+  const restored = m.state.notes.games[0].players[0];
+  const saved = restored.roleInfo.records[0];
+  assert.equal(saved.targetEntries[0].role, "间谍");
+  assert.equal(saved.resultEntries[0].change_type, "minions");
+  saved.resultEntries[0].change_type = "demon";
+  assert.match(m.panel.renderRoleInfoInputs(restored, m.state.notes.games[0]), /请核对变更类型/);
+  assert.equal(saved.targetEntries[0].role, "间谍");
+
+  m.state.notes.activeGameId = game.id;
+  holder.claim = "共情者";
+  const a = m.acquiredActions;
+  const ability = a.addAcquiredAbility(holder.id);
+  const args = [holder.id, "player", ability.id];
+  a.updateAcquiredAbility(...args, "role", engineer.name);
+  a.updateAcquiredAbility(...args, "status", "active");
+  const update = (...fields) => a.updateAcquiredRecord(...args, "night", 1, ...fields);
+  update("result", 0, "change_type", "minions");
+  update("target", 0, "role", "间谍");
+  window.confirm = () => false;
+  assert.equal(update("result", 0, "change_type", "demon"), false);
+  window.confirm = () => true;
+  assert.ok(update("result", 0, "change_type", "demon"));
+  const info = m.notes.getPlayerDraft(holder.id).acquiredAbilities[0].records[0].roleInfo;
+  assert.ok(!info.targetEntries.some(e => e.role));
+  assert.equal(m.form.buildAcquiredRecordForm({ abilityData: engineer.abilityData, record: { ...phase, roleInfo: info }, game }).actions.canAdd, false);
+});
+
+test("catalog forms respect phase, selection groups and persisted legacy fields", async (t) => {
+  const modules = await loadFrontend(t);
+  const { ROLES_DIR, readYamlFile } = require("../scripts/lib/library-io");
+  const files = fs.readdirSync(ROLES_DIR);
+  const role = (id) => readYamlFile(path.join(ROLES_DIR, files.find((file) => file.startsWith(id + "-"))));
+  const game = createGame(modules);
+  const player = game.players[0];
+  const form = (id, records = []) => modules.form.buildRoleInfoForm({
+    abilityData: role(id).abilityData, player, game, roleInfo: { records },
+  });
+  const keys = (row) => row.cells.map((cell) => cell.field.key);
+  for (const id of ["r106", "r161", "r163", "r2645", "r463"]) assert.equal(form(id).rows.length, 0, id);
+  for (const id of ["r892", "r2487", "r3778"]) assert.equal(form(id).rows.length, 1, id);
+  game.phaseType = "day";
+  game.phaseNumber = 3;
+  assert.deepEqual(form("r106").rows.map((row) => row.label), ["第 1 天"]);
+  assert.deepEqual(form("r141").rows.map(keys), [["host"], ["seat"], ["seat"]]);
+  assert.deepEqual(form("r161").rows.map(keys), [["question", "answer"], ["question", "answer"]]);
+  const old = { phaseType: "day", phaseNumber: 1, targetEntries: [{ clue: "旧线索" }], resultEntries: [{ reward: "旧奖励" }] };
+  assert.deepEqual(form("r161", [old]).rows[0].cells.filter((cell) => cell.value).map((cell) => cell.value), ["旧线索", "旧奖励"]);
+  const night = { phaseType: "night", phaseNumber: 2 };
+  const po = form("r047", [{ ...night, targetEntries: [{ skip: "yes" }] }]);
+  assert.equal(po.rows.length, 4);
+  assert.equal(po.actions.canRemove, false);
+  assert.equal(po.actions.canAdd, false);
+  const engineer = form("r061", [{ ...night, resultEntries: [{ change_type: "demon" }] }]);
+  assert.deepEqual(keys(engineer.rows[0]), ["change_type", "role"]);
+  assert.deepEqual(engineer.rows[0].cells[1].field.roleTypes, ["demon"]);
+  assert.equal(engineer.actions.canAdd, false);
+  assert.deepEqual(keys(form("r4080").rows[0]), ["seat1", "seat2", "answer"]);
+  assert.deepEqual(keys(form("r463").rows[0]), ["participant", "audience"]);
+  modules.state.roles = [role("r657"), ...roles];
+  player.claim = "银杏";
+  const phase = { phaseType: "day", phaseNumber: 3 };
+  modules.playerActions.beginPlayerEdit(player.id);
+  modules.playerActions.updatePlayerDraftRoleInfo(player.id, "target", 0, "seat1", "2", phase);
+  modules.playerActions.updatePlayerDraftRoleInfo(player.id, "result", 0, "answer", "no", phase);
+  modules.playerActions.finishPlayerEdit();
+  modules.picker.setOpenSeatPickerKey(modules.picker.getSeatPickerKey(player.id, "target", 0, "seat2", phase));
+  const html = modules.panel.renderRoleInfoInputs(player, game);
+  assert.match(html, /该玩家已选/);
+  assert.match(html, /不可选择自己/);
+  assert.equal(findButtons(html, "answer").at(-1).pressed, true);
+  assert.equal(player.roleInfo.records[0].targetEntries[0].seat1, "2");
+});
 
 // Read the attributes of every button carrying `action` for `field`, the way the click delegation sees them.
 function findButtons(html, field, action = "set-roleinfo-field") {

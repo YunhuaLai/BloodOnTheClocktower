@@ -104,6 +104,8 @@ export function renderSeatPicker({ field, currentValue, sharedData, key, nextKey
         ${options
           .map((option) => {
             const selected = option.value === currentValue;
+            const duplicate = field.excludedSeats?.includes(option.value);
+            const blocked = !selected && (duplicate || (field.distinctGroup && option.self && getSeatFilters(field).includes("notSelf")));
             const classes = [
               "notes-seat-option",
               selected ? "is-selected" : "",
@@ -119,6 +121,7 @@ export function renderSeatPicker({ field, currentValue, sharedData, key, nextKey
               value="${selected ? "" : escapeHtml(option.value)}"
               data-next-picker-key="${escapeHtml(selected ? key : nextKey)}"
               aria-pressed="${selected ? "true" : "false"}"
+              ${blocked ? 'disabled title="' + (duplicate ? "该玩家已选" : "不可选择自己") + '"' : ""}
               aria-label="${escapeHtml(`${option.seat}号${option.dead ? "（死亡）" : ""}${option.caption ? ` ${option.caption}` : ""}`)}"
               ${sharedData}
             ><b>${option.seat}</b><small>${escapeHtml(caption || "")}</small></button>`;

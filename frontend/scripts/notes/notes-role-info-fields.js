@@ -2,7 +2,7 @@ import { getClaimRoleOptions } from "../notes-claims.js";
 import { onNotesSpaceChange } from "../notes-state.js";
 import { roleTypeOrder, typeLabels } from "../state.js";
 import { escapeHtml } from "../utils.js";
-import { getChoiceLabel, isExclusiveField, isExclusiveValueOn } from "./notes-role-info.js";
+import { conflictsWithRoleChoice, getChoiceLabel, isExclusiveField, isExclusiveValueOn } from "./notes-role-info.js";
 import { formatRoleInfoPhaseLabel } from "./notes-role-info-records.js";
 import { getResidentPlayers, getStandardSetup } from "./notes-core.js";
 import { getOpenSeatPickerKey, getSeatPickerKey, renderSeatFieldButton, renderSeatPicker } from "./notes-role-info-seat-picker.js";
@@ -555,6 +555,8 @@ export function getExclusiveDisabledKeys(cells) {
 
 // Most columns a field fits in on a phone-width row.
 function getFieldMaxColumns(field) {
+  if (field?.type === "text") return 1;
+  if (String(field?.label || "").length > 10) return 2;
   if (field?.type === "seat" || field?.type === "player") {
     return 5;
   }
@@ -745,7 +747,8 @@ export function renderRoleInfoForm(model, options = {}) {
   };
 
   const packed =
-    !renderRowExtra && density === "compact" && model.rows.length > 1 && model.rows.every((row) => row.cells.length === 1);
+    !renderRowExtra && density === "compact" && model.rows.length > 1 &&
+    model.rows.every((row) => row.cells.length === 1 && row.cells[0].field.key === model.rows[0].cells[0].field.key);
   const rowsHtml = !model.rows.length
     ? renderPendingRow(model.pending)
     : packed
@@ -756,9 +759,12 @@ export function renderRoleInfoForm(model, options = {}) {
     ? `${playerId ? `data-player-id="${escapeHtml(playerId)}"` : ""} data-section="${escapeHtml(actions.section)}" ${renderPhaseData("", actions)}`
     : "";
   const heading = title || model.sections.map((section) => section.label).join(" → ");
+  const conflict = model.rows.some(row => row.cells.some(cell =>
+    cell.field.roleTypesByChoice && conflictsWithRoleChoice(cell.value, row.roleChoice, row.entryIndex)));
 
   return `
     <section class="notes-roleinfo-section notes-roleinfo-form notes-roleinfo-form--${density}${className ? ` ${className}` : ""}">
+      ${conflict ? "<p role='status'>原记录中的目标与当前类型不符或无法识别，请核对变更类型和目标。</p>" : ""}
       ${
         heading || hint
           ? `<div class="notes-roleinfo-section-header">
@@ -767,6 +773,7 @@ export function renderRoleInfoForm(model, options = {}) {
             </div>`
           : ""
       }
+      ${packed ? `<div class="notes-inline-hint">${escapeHtml(model.rows[0].cells[0].field.label)}</div>` : ""}
       <div class="notes-roleinfo-list">${rowsHtml}</div>
       ${
         actions

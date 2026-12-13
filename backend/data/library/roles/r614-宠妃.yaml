@@ -85,7 +85,7 @@ abilityData:
       fields:
         - key: note
           type: text
-          label: 记录
+          label: 说书人为你打破了什么规则？
           required: false
           optionsSource: null
           options: null

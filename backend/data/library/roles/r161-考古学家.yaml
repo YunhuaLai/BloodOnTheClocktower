@@ -57,9 +57,9 @@ abilityData:
     reviewStatus: source_changed
     confidence: 0.45
     timing:
-      phase: day
+      phase: each_night_star
       event: null
-      frequency: repeatable
+      frequency: once_per_night
     actor:
       drivenBy: storyteller
     operations:
@@ -67,40 +67,51 @@ abilityData:
       - kind: event_trigger
         eventTiming: null
   abilityMeta:
-    pageType: event_triggered
-    phaseTiming: day
+    pageType: pick_and_record
+    phaseTiming: each_night_star
     eventTiming: null
-    usagePattern: repeatable
+    usagePattern: once_per_night
     activationMode: conditional
     drivenBy: mixed
     recordable: true
   interactionSchema:
     target:
-      repeatMode: once
+      repeatMode: sequence
       defaultRows: 1
       fields:
+        - key: question
+          type: text
+          label: 说书人的问题
         - key: clue
           type: text
-          label: 找到的线索
+          label: 旧记录·线索
           required: false
           optionsSource: null
           options: null
           min: null
           max: null
           placeholder: null
+          legacyOnly: true
     result:
-      repeatMode: once
+      repeatMode: sequence
       defaultRows: 1
       fields:
+        - key: answer
+          type: boolean
+          label: 我的回答
+          options:
+            - 'yes'
+            - 'no'
         - key: reward
           type: text
-          label: 奖励
+          label: 旧记录·奖励
           required: false
           optionsSource: null
           options: null
           min: null
           max: null
           placeholder: null
+          legacyOnly: true
   deduction:
     status: world_effect
     source: inferred

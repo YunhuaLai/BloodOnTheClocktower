@@ -55,7 +55,7 @@ abilityData:
     reviewStatus: reviewed
     confidence: 0.9
     timing:
-      phase: each_night
+      phase: day
       event: null
       frequency: once_per_game
     actor:
@@ -69,19 +69,32 @@ abilityData:
       scope: 常用角色第二批审核（被 ≥30 个剧本收录）
       note: 白天邀请观众的规则，写在额外信息
   abilityMeta:
-    pageType: no_input
-    phaseTiming: each_night
+    pageType: pick_and_record
+    phaseTiming: day
     eventTiming: null
     usagePattern: once_per_game
-    activationMode: passive
-    drivenBy: storyteller
-    recordable: false
+    activationMode: active
+    drivenBy: player
+    recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: variable
+      defaultRows: 1
+      fields:
+        - key: participant
+          type: seat
+          label: 参加者
+          required: true
+          seatFilter:
+            - notSelf
+          distinctGroup: participants
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: variable
+      defaultRows: 1
+      fields:
+        - key: audience
+          type: boolean
+          label: 选为观众？
+          options:
+            - 'yes'
+            - 'no'

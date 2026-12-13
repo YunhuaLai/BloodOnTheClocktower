@@ -49,6 +49,7 @@ enums:
     - null
     - setup
     - first_night
+    - first_day
     - each_night
     - each_night_star
     - night

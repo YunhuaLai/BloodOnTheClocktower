@@ -6,7 +6,7 @@ import { createId, getOptionLabel } from "../utils.js";
 import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
 import { syncAutoGhostVotes } from "./notes-day-records.js";
 import { formatPhaseLabel, getPlayerLabel } from "./notes-core.js";
-import { ensureRoleInfoMatchesClaim, getClaimedRole, getRoleAbilityData, getRoleInfoNode, getRoleInfoSummary, isExclusiveField, isExclusiveValueOn } from "./notes-role-info.js";
+import { confirmRoleChoice, ensureRoleInfoMatchesClaim, getClaimedRole, getRoleAbilityData, getRoleInfoNode, getRoleInfoSummary, isExclusiveField, isExclusiveValueOn } from "./notes-role-info.js";
 import { buildRoleInfoForm } from "./notes-role-info-form.js";
 import { getOncePhaseChoice, setOncePhaseChoice } from "./notes-role-info-once-phase.js";
 import { ensureRoleInfoRecord, findRoleInfoRecord, getGamePhase, isPhased, isPhasedRoleInfo, isRoleInfoEntryFilled, normalizeRecordPhase, phaseOrderIndex, sortRoleInfoRecords, trimRoleInfoRecords } from "./notes-role-info-records.js";
@@ -218,6 +218,8 @@ export function updatePlayerDraftRoleInfo(playerId, section, index, field, value
   if (!record) {
     return false;
   }
+  const schemaField = getRoleInfoNode(context.abilityData, section).fields.find((item) => item.key === field);
+  if (!confirmRoleChoice(record, schemaField, value)) return false;
 
   if (getAbilityRecordSource(game) === "player" && mainClaim(draft)) record.claimId ||= mainClaim(draft).id;
   record.occurredPhase ||= recordPhase(record);
@@ -230,7 +232,6 @@ export function updatePlayerDraftRoleInfo(playerId, section, index, field, value
   }
 
   // Turning on an exclusive switch (无爪牙) clears the fields it replaces.
-  const schemaField = getRoleInfoNode(context.abilityData, section).fields.find((item) => item.key === field);
   entries[safeIndex] =
     isExclusiveField(schemaField) && isExclusiveValueOn(value)
       ? { [field]: value }

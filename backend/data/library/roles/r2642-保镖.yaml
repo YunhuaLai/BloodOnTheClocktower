@@ -82,7 +82,7 @@ abilityData:
       fields:
         - key: role
           type: role
-          label: 选择角色
+          label: 保护的角色
           required: true
           optionsSource: current_script_roles
           options: null

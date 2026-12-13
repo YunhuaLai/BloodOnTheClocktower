@@ -67,18 +67,23 @@ abilityData:
     operations:
       - kind: death_or_execution_effect
   abilityMeta:
-    pageType: no_input
+    pageType: pick_and_record
     phaseTiming: first_night
     eventTiming: null
     usagePattern: once
-    activationMode: passive
-    drivenBy: storyteller
-    recordable: false
+    activationMode: active
+    drivenBy: player
+    recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: day_number
+          type: number
+          label: 选择第几天
+          min: 1
+          max: null
     result:
       repeatMode: none
       defaultRows: 0

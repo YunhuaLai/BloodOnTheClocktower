@@ -12,6 +12,7 @@ export const abilityPageTypeLabels = {
 export const abilityPhaseTimingLabels = {
   setup: "开局",
   first_night: "首夜",
+  first_day: "首日",
   each_night: "每晚",
   each_night_star: "每晚*",
   night: "夜间",

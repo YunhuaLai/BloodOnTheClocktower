@@ -63,25 +63,35 @@ abilityData:
       - kind: learn_boolean
         question: boolean_check
   abilityMeta:
-    pageType: record_result_only
+    pageType: pick_and_record
     phaseTiming: each_day
     eventTiming: null
     usagePattern: once_per_day
-    activationMode: passive
-    drivenBy: storyteller
+    activationMode: active
+    drivenBy: player
     recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 1
+      fields:
+        - key: seat1
+          type: seat
+          label: 查验1
+          required: true
+          distinctGroup: check
+        - key: seat2
+          type: seat
+          label: 查验2
+          required: true
+          distinctGroup: check
     result:
       repeatMode: sequence
       defaultRows: 3
       fields:
         - key: answer
           type: boolean
-          label: 是否
+          label: 有人与正常发动的能力有关吗？
           required: true
           optionsSource: custom
           options:

@@ -88,6 +88,14 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          roleTypes:
+            - demon
+            - minion
+          roleTypesByChoice:
+            demon:
+              - demon
+            minions:
+              - minion
     result:
       repeatMode: once
       defaultRows: 1
@@ -103,6 +111,7 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          controlsRole: true
   deduction:
     status: candidate
     source: inferred

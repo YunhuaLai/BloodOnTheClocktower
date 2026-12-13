@@ -67,18 +67,25 @@ abilityData:
     operations:
       - kind: death_or_execution_effect
   abilityMeta:
-    pageType: no_input
+    pageType: pick_and_record
     phaseTiming: first_night
     eventTiming: null
     usagePattern: once
-    activationMode: passive
-    drivenBy: storyteller
-    recordable: false
+    activationMode: active
+    drivenBy: player
+    recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: goal
+          type: choice
+          label: 选择
+          options:
+            - 存活
+            - 死亡
+          required: true
     result:
       repeatMode: none
       defaultRows: 0

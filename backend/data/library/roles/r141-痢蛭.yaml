@@ -98,6 +98,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: later
         - key: host
           type: seat
           label: 宿主（首夜）
@@ -109,6 +110,7 @@ abilityData:
           placeholder: null
           seatFilter:
             - alive
+          nightScope: first
     result:
       repeatMode: none
       defaultRows: 0
