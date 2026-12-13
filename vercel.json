@@ -1,0 +1,29 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build && node scripts/build-vercel.js",
+  "outputDirectory": "dist/vercel",
+  "functions": {
+    "api/index.js": { "includeFiles": "{frontend/**,dist/data/**}" }
+  },
+  "headers": [
+    {
+      "source": "/api/:name(home|bootstrap|encyclopedia)",
+      "headers": [
+        { "key": "X-Botc-App", "value": "1" },
+        { "key": "Cache-Control", "value": "public, max-age=60, stale-while-revalidate=300" }
+      ]
+    },
+    {
+      "source": "/v/:version/:file(.*\\.(?:js|css))",
+      "headers": [
+        { "key": "X-Botc-App", "value": "1" },
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    }
+  ],
+  "rewrites": [
+    { "source": "/api/:name(home|bootstrap|encyclopedia)", "destination": "/:name.json" },
+    { "source": "/(.*)", "destination": "/api/index" }
+  ]
+}
