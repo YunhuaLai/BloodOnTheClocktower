@@ -76,10 +76,11 @@ export function parseScriptJson(text) {
       skipped += 1;
       continue;
     }
-    if (seen.has(key)) {
+    const identity = JSON.stringify([key, name]);
+    if (seen.has(identity)) {
       continue;
     }
-    seen.add(key);
+    seen.add(identity);
     entries.push({ id, name });
   }
 
@@ -137,6 +138,12 @@ export function getScriptRoleCategory(role) {
 // 把解析出的条目对应到本站角色。返回各类角色（保持剧本里的顺序）和没对上的条目。
 export function matchScriptRoles(entries, roles) {
   const index = buildScriptRoleIndex(roles);
+  const byId = new Map((Array.isArray(roles) ? roles : []).filter(role => role?.id).map(role => [role.id, role]));
+  const named = new Map();
+  for (const role of byId.values()) {
+    const key = JSON.stringify([normalizeScriptRoleKey(role.englishName), cleanText(role.name)]);
+    named.set(key, preferRole(named.get(key), role));
+  }
   const result = {
     baseRoles: [],
     fabledRoles: [],
@@ -147,7 +154,9 @@ export function matchScriptRoles(entries, roles) {
   const seenRoleIds = new Set();
 
   for (const entry of Array.isArray(entries) ? entries : []) {
-    const role = index.get(normalizeScriptRoleKey(entry?.id));
+    const key = normalizeScriptRoleKey(entry?.id);
+    const role = byId.get(entry?.id) ||
+      (entry?.name && named.get(JSON.stringify([key, cleanText(entry.name)]))) || index.get(key);
     if (!role) {
       result.unknown.push({ id: String(entry?.id || ""), name: String(entry?.name || "") });
       continue;

@@ -203,6 +203,10 @@ function findRoleEntry(roles, officialRole) {
   const type = getOfficialRoleType(officialRole);
   const sameNameRoles = roles.filter((entry) => entry.data?.name === officialRole.name);
   const sameNameSameTypeRoles = sameNameRoles.filter((entry) => normalizeRoleType(entry.data?.type) === type);
+  // Our own export includes the stable local id. Only trust it for an exact round trip.
+  const exact = sameNameSameTypeRoles.find(({data}) =>
+    data.id === officialRole.id && data.ability === officialRole.ability && !data.quarantined);
+  if (exact) return { entry: exact, reason: "local_id", candidate: null, candidates: [] };
   const sameNameDifferentTypeRoles = sameNameRoles.filter((entry) => normalizeRoleType(entry.data?.type) !== type);
 
   if (!sameNameSameTypeRoles.length) {
@@ -1074,6 +1078,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  findRoleEntry,
   importOfficialJson,
   importOfficialJsonPath,
   exportOfficialJson,

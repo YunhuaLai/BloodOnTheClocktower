@@ -249,12 +249,13 @@ function augmentEncyclopedia(data) {
   delete baseData.roleAbilities;
   delete baseData.roleAbilitySchema;
   const rawScripts = data.scripts || [];
-  const rawRoles = data.roles || [];
+  const rawRoles = (data.roles || []).filter(role => !role.quarantined);
   const rawJinxes = data.jinxes || [];
-  const rawRoleAbilities = data.roleAbilities || [];
+  const quarantined = new Set((data.roles || []).filter(role => role.quarantined).map(role => role.id));
+  const rawRoleAbilities = (data.roleAbilities || []).filter(ability => !quarantined.has(ability.id));
   const rawTerms = Array.isArray(data.terms) ? data.terms : [];
   const termReplacements = normalizeTermReplacements(data.termReplacements);
-  const roleIds = new Set(rawRoles.map((role) => role.id));
+  const roleIds = new Set(rawRoles.map(role => role.id));
   const roleIdByEnglishName = new Map(
     rawRoles.map((role) => [role.englishName || role.id, role.id]),
   );

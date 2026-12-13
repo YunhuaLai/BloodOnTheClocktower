@@ -1,4 +1,5 @@
 id: r878
+quarantined: true # 名称与技能均缺失，勿作为僧侣别名导入
 englishName: monk
 type: townsfolk
 edition: custom
@@ -6,7 +7,7 @@ image: ''
 flavor: ''
 setup: false
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
   setupAlertLevel: none
   identityOverlay:

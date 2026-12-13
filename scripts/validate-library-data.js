@@ -267,15 +267,15 @@ function validateScripts(scripts, roleIds) {
 function validateRoles(roles) {
   roles.forEach((role) => {
     requireString(role, "id", "role");
-    recommendString(role, "name", "role");
+    if (role.id === "r878" && role.quarantined === true) return;
+    if (role.quarantined) addError(`Unexpected quarantine: ${role.id}`);
+    requireString(role, "name", "role");
 
     if (!KNOWN_ROLE_TYPES.has(role?.type)) {
       addWarning(`role ${label(role)} has unknown type "${role?.type || ""}"`);
     }
 
-    if (!String(role?.ability || "").trim()) {
-      addWarning(`role ${label(role)} is missing ability`);
-    }
+    requireString(role, "ability", "role");
   });
 }
 
@@ -711,7 +711,7 @@ function validateOrphans(data) {
 function main() {
   const rawData = loadLibraryData();
   const data = augmentEncyclopedia(rawData);
-  const roleIds = new Set(rawData.roles.map((role) => role.id));
+  const roleIds = new Set(rawData.roles.filter(role => !role.quarantined).map(role => role.id));
   const scriptIds = new Set(rawData.scripts.map((script) => script.id));
 
   findDuplicates(rawData.scripts, "id", "scripts");
