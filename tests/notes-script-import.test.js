@@ -124,6 +124,29 @@ test("an English id shared by several site roles picks the named, earliest one",
   assert.deepEqual(reversed.customRoleIds, ["r008", "r1008"]);
 });
 
+test("quarantine excludes the incomplete monk and its ability from the catalog", () => {
+  const { augmentEncyclopedia } = require("../backend/data/catalog");
+  const data = augmentEncyclopedia({
+    roles: roles.map(r => ({ ...r, quarantined: r.id === "r878" })),
+    roleAbilities: [{ id: "r878", englishName: "monk", recordable: true }],
+  });
+  assert.ok(!data.roles.some(r => r.id === "r878"));
+  assert.ok(!data.roles.find(r => r.id === "r008").abilityData?.recordable);
+});
+
+test("local exports preserve stable ids and named English collisions stay distinct", async t => {
+  const { importer } = await loadFrontend(t);
+  const versions = [1, 2].map(i => ({ id: "r90" + i, englishName: "shared", name: "同名", type: "townsfolk", ability: "相同" }));
+  const entries = versions.map(role => ({ ...role, team: role.type }));
+  const { findRoleEntry } = require("../scripts/manage-official-json");
+  const files = versions.map(data => ({ data }));
+  assert.equal(findRoleEntry(files, entries[1]).entry.data.id, "r902");
+  const result = importer.importScriptJson(JSON.stringify([...entries,
+    { id: "prisoner", name: "囚犯" }, { id: "prisoner", name: "卢卡" },
+  ]), [...roles, ...versions]);
+  assert.deepEqual(result.customRoleIds, ["r901", "r902", "r1008", "r2436"]);
+});
+
 test("unknown ids are reported, the rest still import", async (t) => {
   const { importer } = await loadFrontend(t);
   const result = importer.importScriptJson(

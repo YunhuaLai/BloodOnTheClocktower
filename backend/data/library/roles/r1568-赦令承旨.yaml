@@ -22,7 +22,7 @@ reminders: []
 remindersGlobal: []
 firstNightReminder: ''
 otherNightReminder: ''
-ability: ''
+ability: 解除所有角色能力在进行选择时的限制条件。
 abilityData:
   schemaVersion: 2
   generatedFromOfficial: true
@@ -30,7 +30,7 @@ abilityData:
     source: role-file
     roleId: r1568
     officialId: 29_shanyuyulai
-    sourceHash: 816ef1107760507817cae4fba2711a9197d29079
+    sourceHash: 346f113d58dc904ba0b27679bac98f236f147137
     sourceHashFields:
       - ability
       - type
