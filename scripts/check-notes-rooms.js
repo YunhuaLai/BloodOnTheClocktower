@@ -11,7 +11,7 @@ async function run() {
   try {
     await db.exec(`create role anon; create role authenticated; create schema auth;
       create table auth.users(id uuid primary key);
-      insert into auth.users values ('${id(1)}'),('${id(2)}'),('${id(3)}');
+      insert into auth.users values ('${id(1)}'),('${id(2)}'),('${id(3)}'),('${id(4)}');
       create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('app.uid',true),'')::uuid $$;
       create function auth.jwt() returns jsonb language sql as $$ select jsonb_build_object('is_anonymous', current_setting('app.guest',true)) $$;
       grant usage on schema auth to authenticated;`);
@@ -44,13 +44,20 @@ async function run() {
     await assert.rejects(room("close"),/account/);
     await login(2,true);
     assert.deepEqual(await room("mine"),{seat:1,memo:"private"});
-    await login(3);
+    await login(4);
     assert.deepEqual((await query("notes_profiles_sync()")).entries,[]);
+    assert.equal((await room("mine")).memo,null);
+    await assert.rejects(room("close"),/unavailable/);
     await assert.rejects(query("notes_room('publish',$1,$2)",code,board),/unavailable/);
     await login(1);
     assert.equal((await room("mine")).memo,null);
     await room("close");
     await assert.rejects(room("read"),/unavailable/);
+    await login(2,true);
+    for (const action of ["read", "mine", "claim", "save"]) {
+      await assert.rejects(room(action,1,"late"),/unavailable/);
+    }
+    await login(1);
     const token = await query("(select token from create_notes_share($1))",{scope:"public",game:{id:"shared"}});
     assert.equal(await query("(select scope from list_notes_shares())"),"public");
     await login(2);
@@ -65,6 +72,10 @@ async function run() {
     await login(1);
     assert.equal(await query("revoke_notes_share($1)",token),true);
     await login(0);
+    assert.equal(await read(),0);
+    await login(2,true);
+    assert.equal(await read(),0);
+    await login(4);
     assert.equal(await read(),0);
     console.log("Room isolation and share revocation OK");
   } finally { await db.close(); }
