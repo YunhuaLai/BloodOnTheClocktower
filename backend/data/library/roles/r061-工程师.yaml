@@ -40,8 +40,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: Official ability text changed; review semantics and note fields.
   tags:
     - 一次性
     - 主动选角色
@@ -55,8 +53,13 @@ abilityData:
   abilityPattern: manual_record
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: source_changed
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: Codex
+      reviewerKind: ai
+      reviewedAt: '2026-12-13'
+      scope: Phase 1 · 本地技能原文、时机、旧字段与推理配置
     timing:
       phase: night
       event: null
@@ -113,7 +116,6 @@ abilityData:
           placeholder: null
           controlsRole: true
   deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：身份信息
-    templates: []
+    status: record_only
+    source: manual
+    label: 记录选择，不据此断言实际身份变化

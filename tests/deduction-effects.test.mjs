@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
 import { checkObservation } from "../frontend/scripts/deduction/checkers.js";
+import { extractObservations } from "../frontend/scripts/deduction/observations.js";
 import { collectEffects, validateWorldEffect, worldEffectsOf } from "../frontend/scripts/deduction/effects.js";
 import { demonAt } from "../frontend/scripts/deduction/timeline.js";
 import { generateWorlds, makeWorld, registrationView, viewAt } from "../frontend/scripts/deduction/worlds.js";
@@ -12,6 +13,30 @@ import { generateWorlds, makeWorld, registrationView, viewAt } from "../frontend
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
+test("Tiefling must report a wrong count for an evil target, with both neighbours excluded", () => {
+  const role = loadRole("r197");
+  const world = makeWorld(4, [5], [4, 5]);
+  function observe(seat, count, deathNight) {
+    const players = Array.from({ length: 7 }, (_, i) => ({ seat: i + 1, status: "alive" }));
+    if (deathNight) Object.assign(players[seat - 1], {
+      status: "night-dead", death: { phaseType: "night", phaseNumber: deathNight, cause: "night" },
+    });
+    players[0].claim = role.name;
+    players[0].roleInfo = { version: 3, roleId: role.id, records: [{
+      phaseType: "night", phaseNumber: 2,
+      targetEntries: [{ seat: String(seat) }], resultEntries: [{ count: String(count) }],
+    }] };
+    return extractObservations({ players, playerCount: 7 }, { roles: [role] }).observations[0];
+  }
+  assert.equal(observe(2, 0), undefined);
+  assert.equal(observe(7, 2), undefined);
+  assert.equal(observe(6, 2, 1), undefined);
+  assert.ok(observe(6, 2, 3));
+  assert.equal(checkObservation(observe(5, 1), world, {}), false);
+  assert.equal(checkObservation(observe(5, 0), world, {}), true);
+  assert.equal(checkObservation(observe(6, 2), world, {}), true);
+  assert.equal(checkObservation(observe(6, 1), world, {}), false);
+});
 function loadRole(id) {
   const file = fs.readdirSync(ROLE_DIR).find((name) => name.startsWith(`${id}-`));
   return yaml.load(fs.readFileSync(path.join(ROLE_DIR, file), "utf8"));

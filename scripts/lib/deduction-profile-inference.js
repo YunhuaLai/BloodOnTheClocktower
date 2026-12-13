@@ -222,7 +222,7 @@ const explicitSupportedProfiles = {
         group: "clockwise_between_source_and_target",
         seat: targetSeat,
         value: resultCount,
-        targetMustBeGood: true,
+        wrongIfTargetEvil: true,
       },
     ],
   },

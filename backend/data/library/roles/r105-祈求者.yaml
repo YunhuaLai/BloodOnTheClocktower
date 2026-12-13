@@ -31,8 +31,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: Official ability text changed; review semantics and note fields.
   tags:
     - 每晚
     - 信息型
@@ -42,11 +40,16 @@ abilityData:
     - information
     - alignment
     - townsfolk
-  abilityPattern: team_info
+  abilityPattern: role_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: source_changed
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: Codex
+      reviewerKind: ai
+      reviewedAt: '2026-12-13'
+      scope: Phase 1 · 本地技能原文、时机、旧字段与推理配置
     timing:
       phase: each_night
       event: null
@@ -56,7 +59,6 @@ abilityData:
     operations:
       - kind: learn_role
         roleType: null
-      - kind: learn_team
   abilityMeta:
     pageType: record_result_only
     phaseTiming: each_night
@@ -76,7 +78,7 @@ abilityData:
       fields:
         - key: role
           type: role
-          label: 角色
+          label: 得知的角色
           required: true
           optionsSource: current_script_roles
           options: null
@@ -93,10 +95,9 @@ abilityData:
           max: null
           placeholder: null
   deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：阵营信息
-    templates: []
+    status: record_only
+    source: manual
+    label: 记录角色，受益阵营仅为个人推测
 edition: custom
 image: ''
 flavor: ''
