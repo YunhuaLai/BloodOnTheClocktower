@@ -641,7 +641,7 @@ function handleStatic(request, response) {
   });
 }
 
-const server = http.createServer((request, response) => {
+function handleRequest(request, response) {
   if (!request.url || !request.method) {
     sendJson(request, response, 400, { error: "Bad request" });
     return;
@@ -668,7 +668,9 @@ const server = http.createServer((request, response) => {
     console.error(error);
     sendJson(request, response, 500, { error: "Internal server error" });
   }
-});
+}
+
+const server = http.createServer(handleRequest);
 
 function listen(port, attemptsLeft = MAX_PORT_ATTEMPTS) {
   server.once("error", (error) => {
@@ -691,4 +693,4 @@ if (require.main === module) {
   loadDeductionCore().catch((error) => console.error(error));
 }
 
-module.exports = { server };
+module.exports = { server, handleRequest };
