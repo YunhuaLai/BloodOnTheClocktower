@@ -184,6 +184,7 @@ export function isTimedRecurringAbility(meta) {
 export function getAbilityPhasePlan(abilityMeta) {
   const meta = abilityMeta || {};
   const timing = meta.phaseTiming || "";
+  if (timing === "first_day") return { kind: "fixed", phaseType: "day", firstNumber: 1 };
 
   if (meta.eventTiming === "on_death") {
     return { kind: "death", phaseType: "", firstNumber: 0 };

@@ -60,18 +60,18 @@ abilityData:
     reviewStatus: needs_review
     confidence: 0.45
     timing:
-      phase: each_night
-      event: null
-      frequency: once_per_night
+      phase: special
+      event: on_death
+      frequency: once
     actor:
       drivenBy: storyteller
     operations:
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: record_result_only
-    phaseTiming: each_night
-    eventTiming: null
-    usagePattern: once_per_night
+    phaseTiming: special
+    eventTiming: on_death
+    usagePattern: once
     activationMode: passive
     drivenBy: storyteller
     recordable: true
@@ -81,12 +81,28 @@ abilityData:
       defaultRows: 0
       fields: []
     result:
-      repeatMode: sequence
-      defaultRows: 3
+      repeatMode: once
+      defaultRows: 1
       fields:
+        - key: townsfolk
+          type: seat
+          label: 镇民玩家
+          required: false
+        - key: outsider
+          type: seat
+          label: 外来者玩家
+          required: false
+        - key: minion
+          type: seat
+          label: 爪牙玩家
+          required: false
+        - key: demon
+          type: seat
+          label: 恶魔玩家
+          required: false
         - key: note
           type: text
-          label: 记录
+          label: 说书人提供的玩家信息（补充）
           required: false
           optionsSource: null
           options: null

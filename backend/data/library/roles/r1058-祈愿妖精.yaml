@@ -56,33 +56,37 @@ abilityData:
     reviewStatus: needs_review
     confidence: 0.45
     timing:
-      phase: each_night
+      phase: first_day
       event: null
-      frequency: once_per_night
+      frequency: once
     actor:
       drivenBy: storyteller
     operations:
       - kind: manual_record
   abilityMeta:
-    pageType: record_result_only
-    phaseTiming: each_night
+    pageType: pick_and_record
+    phaseTiming: first_day
     eventTiming: null
-    usagePattern: once_per_night
+    usagePattern: once
     activationMode: passive
     drivenBy: storyteller
     recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: effect
+          type: text
+          label: 那么……（你选择的效果）
+          required: false
     result:
-      repeatMode: sequence
-      defaultRows: 3
+      repeatMode: once
+      defaultRows: 1
       fields:
         - key: note
           type: text
-          label: 记录
+          label: 如果……（说书人给出的条件）
           required: false
           optionsSource: null
           options: null

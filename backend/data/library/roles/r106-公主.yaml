@@ -52,8 +52,8 @@ abilityData:
     reviewStatus: source_changed
     confidence: 0.45
     timing:
-      phase: day
-      event: on_execution
+      phase: first_day
+      event: null
       frequency: once
     actor:
       drivenBy: storyteller
@@ -68,8 +68,8 @@ abilityData:
         eventTiming: on_execution
   abilityMeta:
     pageType: event_triggered
-    phaseTiming: day
-    eventTiming: on_execution
+    phaseTiming: first_day
+    eventTiming: null
     usagePattern: once
     activationMode: conditional
     drivenBy: mixed
@@ -94,8 +94,8 @@ abilityData:
       fields:
         - key: demon_death_blocked
           type: boolean
-          label: 阻止恶魔杀人
-          required: true
+          label: 确认阻止恶魔造成死亡（可选）
+          required: false
           optionsSource: custom
           options:
             - 'yes'

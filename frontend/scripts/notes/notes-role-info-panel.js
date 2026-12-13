@@ -114,7 +114,7 @@ export function renderRoleInfoInputs(player, game) {
           }
         </div>
       </div>
-      ${renderRoleAbilityText(role.ability, state.notes.ui.abilityTextExpanded)}
+      ${renderRoleAbilityText(role.ability || "技能说明待补充。", state.notes.ui.abilityTextExpanded)}
       ${
         formHtml
           ? formHtml

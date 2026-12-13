@@ -70,18 +70,25 @@ abilityData:
         effect: poison_drunk_or_malfunction
       - kind: protect_player
   abilityMeta:
-    pageType: no_input
+    pageType: pick_and_record
     phaseTiming: each_night
     eventTiming: null
     usagePattern: once_per_night
-    activationMode: passive
-    drivenBy: storyteller
-    recordable: false
+    activationMode: active
+    drivenBy: player
+    recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 1
+      fields:
+        - key: direction
+          type: choice
+          label: 方向
+          options:
+            - 顺时针方向
+            - 逆时针方向
+          required: true
     result:
       repeatMode: none
       defaultRows: 0

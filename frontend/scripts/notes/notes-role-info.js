@@ -17,12 +17,31 @@ import {
 } from "./notes-role-info-records.js";
 import { acquiredPhaseIndex, findAcquiredRole, getCurrentAcquiredAbilities, getAcquiredAbilitySummary, isAcquiredAbilityActive } from "./notes-acquired-abilities.js";
 
+export function conflictsWithRoleChoice(value, choice, index) {
+  if (!value || !["demon", "minions"].includes(choice)) return false;
+  if (choice === "demon" && index > 0) return true;
+  const type = choice === "demon" ? "demon" : "minion";
+  return !state.roles.some(role => (role.name === value || role.id === value) && role.type === type);
+}
+
+// Only an explicit change may discard targets. Opening an old record is read-only.
+export function confirmRoleChoice(record, field, choice) {
+  if (!field?.controlsRole || record.resultEntries[0]?.[field.key] === choice) return true;
+  const targets = record.targetEntries;
+  const conflicts = targets.filter((entry, i) => conflictsWithRoleChoice(entry.role, choice, i));
+  if (conflicts.length && !window.confirm(`切换变更类型将清除以下目标：${conflicts.map(e => e.role).join("、")}。确定继续吗？`)) return false;
+  for (const entry of conflicts) delete entry.role;
+  while (targets.length > 1 && !isRoleInfoEntryFilled(targets.at(-1))) targets.pop();
+  return true;
+}
+
 // Role ability metadata and summaries. Field/panel renderers live next to this file.
 
 export { abilityPageTypeLabels, abilityUsagePatternLabels, getAbilityTimingText };
 
 const abilityValueLabels = {
   yes: "是",
+  minions: "爪牙",
   no: "否",
   good: "好",
   evil: "坏",

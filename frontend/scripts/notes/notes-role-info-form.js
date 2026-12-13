@@ -68,12 +68,17 @@ function buildRows({ abilityData, sections, phases, records, game, minEntries })
   });
 
   const rows = [];
+  const controller = sections.find((section) => section.key === "result")?.fields.find((field) => field.controlsRole);
+  const skip = sections.find((section) => section.key === "target")?.fields.find((field) => field.phaseExclusive);
   phases.forEach((phase) => {
     const record = findRoleInfoRecord({ records }, phase.phaseType, phase.phaseNumber);
+    const choice = controller && record?.resultEntries?.[0]?.[controller.key];
+    const previous = skip && phase.phaseNumber > 1 && findRoleInfoRecord({ records }, phase.phaseType, phase.phaseNumber - 1);
+    const triple = !!previous && previous.targetEntries?.[0]?.[skip.key] === "yes";
     const entryCount = Math.max(
       record?.targetEntries?.length || 0,
       record?.resultEntries?.length || 0,
-      minEntries(phase),
+      triple ? 3 : minEntries(phase),
     );
     for (let entryIndex = 0; entryIndex < entryCount; entryIndex += 1) {
       const rowKey = `${phaseKey(phase)}#${entryIndex}`;
@@ -85,15 +90,32 @@ function buildRows({ abilityData, sections, phases, records, game, minEntries })
         }
         const entry = migrateEntryAliases(record?.[`${section.key}Entries`]?.[entryIndex], section.fields);
         section.fields.forEach((field) => {
+          const filled = String(entry[field.key] ?? "").trim();
+          if (!filled && (field.legacyOnly || (field.nightScope === "first" && phase.phaseNumber > 1) ||
+              (field.nightScope === "later" && phase.phaseNumber === 1) ||
+              (field.phaseExclusive && (entryIndex > 0 || entryCount > 1)))) return;
+          if (field.roleTypesByChoice?.[choice]) {
+            field = { ...field, roleTypes: field.roleTypesByChoice[choice] };
+          }
+          if (field.distinctGroup) {
+            const excludedSeats = (record?.[section.key + "Entries"] || []).flatMap((other, i) =>
+              section.fields.filter((f) => f.distinctGroup === field.distinctGroup && (i !== entryIndex || f.key !== field.key))
+                .map((f) => String(other?.[f.key] ?? "")).filter(Boolean));
+            field = { ...field, excludedSeats };
+          }
           cells.push({ section: section.key, field, value: entry[field.key] ?? "" });
         });
       });
+      if (controller) cells.sort((a, b) => Number(!!b.field.controlsRole) - Number(!!a.field.controlsRole));
       rows.push({
         key: rowKey,
+        ...(skip ? { minTargets: triple ? 3 : 1 } : {}),
+        ...(controller ? { roleChoice: choice } : {}),
         phaseType: phase.phaseType,
         phaseNumber: phase.phaseNumber,
         entryIndex,
-        label: getRoleInfoPhaseRowLabel(phase.phaseType, phase.phaseNumber, entryIndex, abilityData),
+        label: getRoleInfoPhaseRowLabel(phase.phaseType, phase.phaseNumber, entryIndex, abilityData) +
+          (triple && !entryIndex ? " · 上次未选，今晚选三人" : ""),
         isCurrent: phase.phaseType === current.phaseType && phase.phaseNumber === current.phaseNumber,
         cells,
       });
@@ -116,7 +138,7 @@ function getPendingRow(plan, alive, game) {
     return { phaseType: "", phaseNumber: 0, label: "已死亡", text: "已死亡，不再自动新增" };
   }
 
-  if ((plan.kind === "recurring" || plan.kind === "once") && plan.phaseType && !listPlanPhases(plan, game).length) {
+  if (plan.phaseType && !listPlanPhases(plan, game).length) {
     const label = formatRoleInfoPhaseLabel(plan.phaseType, plan.firstNumber);
     return { phaseType: plan.phaseType, phaseNumber: plan.firstNumber, label, text: `${label}起可录入` };
   }
@@ -162,7 +184,7 @@ function buildActions(sections, rows, target, perPhaseMax, minimum) {
     phaseType: target.phaseType,
     phaseNumber: target.phaseNumber,
     section: repeatable[0].key,
-    canAdd: count < perPhaseMax,
+    canAdd: count < perPhaseMax && !rows.some(row => samePhase(row, target) && row.roleChoice === "demon"),
     canRemove: count > minimum,
   };
 }
@@ -251,6 +273,15 @@ export function buildRoleInfoForm({ abilityData, roleInfo, player, game, scope =
   const lastPhased = [...model.rows].reverse().find((row) => isPhased(row.phaseType));
   const actionPhase = scope === "current" || plan.kind === "untimed" ? current : lastPhased;
   model.actions = buildActions(sections, model.rows, actionPhase, perPhaseMax, 1);
+  if (model.actions) {
+    const activeRows = model.rows.filter((row) => samePhase(row, actionPhase));
+    const cells = activeRows.flatMap((row) => row.cells);
+    if (activeRows[0]?.minTargets) {
+      model.actions.canAdd = activeRows.length < 3;
+      model.actions.canRemove = activeRows.length > activeRows[0].minTargets;
+    }
+    if (cells.some(({ field, value }) => field.phaseExclusive && value === "yes")) model.actions.canAdd = false;
+  }
   return model;
 }
 
