@@ -148,6 +148,60 @@ test("engineer switches require consent, preserve legacy values and survive back
   assert.equal(m.form.buildAcquiredRecordForm({ abilityData: engineer.abilityData, record: { ...phase, roleInfo: info }, game }).actions.canAdd, false);
 });
 
+test("reviewed phases preserve edited legacy notes and later Po choices", async t => {
+  const m = await loadFrontend(t);
+  const { ROLES_DIR, readYamlFile } = require("../scripts/lib/library-io");
+  const files = fs.readdirSync(ROLES_DIR);
+  const read = id => readYamlFile(path.join(ROLES_DIR, files.find(name => name.startsWith(id + "-"))));
+  const [po, archaeologist, princess, preacher, admin, side, tiefling, engineer] =
+    ["r047", "r161", "r106", "r105", "r163", "r164", "r197", "r061"].map(read);
+  m.state.roles = [po, archaeologist, princess, preacher, admin, side, tiefling, engineer];
+  const game = createGame(m);
+  game.phaseNumber = 3;
+  const [player, old] = game.players;
+  const form = (role, owner = player) => m.form.buildRoleInfoForm({
+    abilityData: role.abilityData, game, player: owner, roleInfo: owner.roleInfo,
+  });
+  const keys = role => form(role).rows[0].cells.map(cell => cell.field.key);
+  assert.deepEqual(keys(princess), ["nominated_seat", "executed_seat", "demon_death_blocked"]);
+  assert.deepEqual(keys(preacher), ["role", "helped_team"]);
+  assert.deepEqual(keys(side), ["target_seat", "side"]);
+  for (const role of [admin, tiefling, archaeologist]) {
+    assert.deepEqual(form(role).rows.map(r => r.phaseNumber), [2, 3]);
+  }
+  for (const role of [side, preacher]) assert.deepEqual(form(role).rows.map(r => r.phaseNumber), [1, 2, 3]);
+  assert.equal(preacher.abilityData.deduction.status, "record_only");
+  assert.equal(engineer.abilityData.deduction.status, "record_only");
+  const actions = m.playerActions;
+  player.claim = po.name;
+  actions.beginPlayerEdit(player.id);
+  const night = phaseNumber => ({ phaseType: "night", phaseNumber });
+  const skip = value => actions.updatePlayerDraftRoleInfo(player.id, "target", 0, "skip", value, night(2));
+  skip("yes");
+  for (let i = 0; i < 3; i++) actions.updatePlayerDraftRoleInfo(player.id, "target", i, "seat", String(i + 2), night(3));
+  actions.finishPlayerEdit();
+  assert.equal(form(po).actions.canRemove, false);
+  actions.beginPlayerEdit(player.id);
+  skip("no");
+  actions.finishPlayerEdit();
+  assert.equal(form(po).actions.canRemove, true);
+  assert.deepEqual(player.roleInfo.records.find(r => r.phaseNumber === 3).targetEntries.map(e => e.seat), ["2", "3", "4"]);
+
+  old.claim = archaeologist.name;
+  actions.beginPlayerEdit(old.id);
+  const day = { phaseType: "day", phaseNumber: 1 };
+  actions.updatePlayerDraftRoleInfo(old.id, "target", 0, "clue", "旧线索", day);
+  actions.updatePlayerDraftRoleInfo(old.id, "result", 0, "reward", "旧奖励", day);
+  actions.finishPlayerEdit();
+  actions.beginPlayerEdit(old.id);
+  actions.updatePlayerDraftRoleInfo(old.id, "target", 0, "clue", "修正线索", day);
+  actions.finishPlayerEdit();
+  actions.beginPlayerEdit(old.id);
+  const reopened = form(archaeologist, m.notes.getPlayerDraft(old.id) || old);
+  assert.deepEqual(reopened.rows[0].cells.filter(c => c.value).map(c => c.value), ["修正线索", "旧奖励"]);
+  assert.ok(!reopened.rows.some(r => r.cells.some(c => c.field.key === "answer" && c.value)));
+});
+
 test("catalog forms respect phase, selection groups and persisted legacy fields", async (t) => {
   const modules = await loadFrontend(t);
   const { ROLES_DIR, readYamlFile } = require("../scripts/lib/library-io");

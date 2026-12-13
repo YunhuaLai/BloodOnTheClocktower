@@ -40,8 +40,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: Official ability text changed; review semantics and note fields.
   tags:
     - 白天
     - 事件触发
@@ -54,8 +52,13 @@ abilityData:
   abilityPattern: manual_record
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: source_changed
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: Codex
+      reviewerKind: ai
+      reviewedAt: '2026-12-13'
+      scope: Phase 1 · 本地技能原文、时机、旧字段与推理配置
     timing:
       phase: each_night_star
       event: null
@@ -64,8 +67,6 @@ abilityData:
       drivenBy: storyteller
     operations:
       - kind: death_or_execution_effect
-      - kind: event_trigger
-        eventTiming: null
   abilityMeta:
     pageType: pick_and_record
     phaseTiming: each_night_star

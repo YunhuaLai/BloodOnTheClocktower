@@ -468,6 +468,13 @@ test("review fixes: ties, juggler, overlays, travellers, edge targets, inferred 
 
   // Tiefling-style target next to the actor: nothing in between.
   assert.equal(compute(truth, makeGame(), 1, "提夫林", { target: { seat: "2" } }).status, "unavailable");
+  assert.equal(compute(truth, makeGame(), 1, "提夫林", { target: { seat: "7" } }).status, "unavailable");
+  const past = makeGame();
+  past.players[5].status = "night-dead";
+  past.players[5].death = { phaseType: "night", phaseNumber: 3, cause: "night" };
+  assert.equal(compute(truth, past, 1, "提夫林", { target: { seat: "6" } }).status, "ok");
+  past.players[5].death.phaseNumber = 1;
+  assert.match(compute(truth, past, 1, "提夫林", { target: { seat: "6" } }).reason, /存活玩家/);
   assert.match(compute(truth, makeGame(), 1, "提夫林", { target: { seat: "5" } }).reason, /须给错误信息/);
 
   // Librarian "no outsider" chip clears the seat/role fields.

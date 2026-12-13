@@ -1,3 +1,4 @@
+import { aliveAt, phaseOfRow } from "../deduction/timeline.js";
 import { getDayExecutionDeathSeat, getDayNominatorSeats, getDayVotingSeats, hasDayActionHistory } from "./notes-day-records.js";
 
 // Storyteller-only "what should this ability tell" calculator.
@@ -292,9 +293,11 @@ const handlers = {
       const seat = normalizeSeat(entryValue(row, specField(template.seat, abilityData, "target")), truth);
       if (!seat) return "目标未填完";
       group = clockwiseBetween(truth, source.seat, seat);
-      if (seat === source.seat || !group.length) return "目标须与你之间隔着至少一名玩家";
+      if (circularSteps(truth, source.seat, seat) <= 1) return "目标须与你之间隔着至少一名玩家";
       const target = truth.bySeat.get(seat);
-      if (template.targetMustBeGood) {
+      if (template.wrongIfTargetEvil || template.targetMustBeGood) {
+        const player = ctx.game?.players?.find(item => Number(item.seat) === seat);
+        if (player?.status && aliveAt(player, phaseOfRow(row)) === false) return "目标当时已死亡，须选择存活玩家";
         const missing = requireAlignment([target]);
         if (missing) return missing;
         if (isEvil(target)) return `${seatLabel(seat)}是邪恶：须给错误信息`;

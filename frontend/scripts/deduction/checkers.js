@@ -98,6 +98,9 @@ function checkObservation(observation, worldOrView, context) {
     case "evil_count_group":
     case "clockwise_evil_count": {
       const count = countMatching(observation.targets, (seat) => hasEvil(world, seat));
+      if (observation.wrongIfTargetEvil && hasEvil(world, observation.targetSeat)) {
+        return count !== observation.value;
+      }
       const targetIsAllowed =
         !observation.targetMustBeGood || !hasEvil(world, observation.targetSeat);
       return count === observation.value && targetIsAllowed;

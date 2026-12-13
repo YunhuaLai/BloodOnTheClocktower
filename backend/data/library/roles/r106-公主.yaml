@@ -31,8 +31,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: Official ability text changed; review semantics and note fields.
   tags:
     - 首个白天
     - 提名
@@ -49,8 +47,13 @@ abilityData:
   abilityPattern: execution_trigger
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: source_changed
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: Codex
+      reviewerKind: ai
+      reviewedAt: '2026-12-13'
+      scope: Phase 1 · 本地技能原文、时机、旧字段与推理配置
     timing:
       phase: first_day
       event: null
@@ -58,11 +61,6 @@ abilityData:
     actor:
       drivenBy: storyteller
     operations:
-      - kind: choose_player
-        count: 1
-        source: target
-      - kind: learn_boolean
-        question: demon_check
       - kind: death_or_execution_effect
       - kind: event_trigger
         eventTiming: on_execution
@@ -79,10 +77,16 @@ abilityData:
       repeatMode: once
       defaultRows: 1
       fields:
+        - key: nominated_seat
+          type: seat
+          label: 我提名的玩家
+          required: false
+          min: 1
+          max: 15
         - key: executed_seat
           type: seat
-          label: 被处决号码
-          required: true
+          label: 被处决的玩家（如有）
+          required: false
           optionsSource: null
           options: null
           min: 1

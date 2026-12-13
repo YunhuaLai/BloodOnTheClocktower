@@ -41,8 +41,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: Official ability text changed; review semantics and note fields.
   tags:
     - 每晚
     - 醉酒
@@ -52,11 +50,16 @@ abilityData:
     - death
     - townsfolk
     - demon
-  abilityPattern: target_demon_check
+  abilityPattern: status_effect
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: source_changed
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: Codex
+      reviewerKind: ai
+      reviewedAt: '2026-12-13'
+      scope: Phase 1 · 本地技能原文、时机、旧字段与推理配置
     timing:
       phase: each_night_star
       event: null
@@ -64,16 +67,9 @@ abilityData:
     actor:
       drivenBy: storyteller
     operations:
-      - kind: choose_player
-        count: 1
-        source: target
-      - kind: learn_boolean
-        question: demon_check
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
       - kind: death_or_execution_effect
-      - kind: event_trigger
-        eventTiming: null
   abilityMeta:
     pageType: event_triggered
     phaseTiming: each_night_star

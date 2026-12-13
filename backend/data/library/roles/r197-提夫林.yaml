@@ -39,8 +39,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: Official ability text changed; review semantics and note fields.
   tags:
     - 每晚
     - 主动选择
@@ -53,8 +51,13 @@ abilityData:
   abilityPattern: target_number_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: source_changed
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: Codex
+      reviewerKind: ai
+      reviewedAt: '2026-12-13'
+      scope: Phase 1 · 本地技能原文、时机、旧字段与推理配置
     timing:
       phase: each_night_star
       event: null
@@ -66,7 +69,7 @@ abilityData:
         count: 1
         source: target
       - kind: learn_number
-        numberKind: distance
+        numberKind: evil_count
   abilityMeta:
     pageType: pick_and_record
     phaseTiming: each_night_star
@@ -82,7 +85,8 @@ abilityData:
       fields:
         - key: seat
           type: seat
-          label: 选择对象
+          label: 距离大于 1 的存活玩家
+          seatFilter: [alive, notSelf]
           required: true
           optionsSource: null
           options: null
@@ -95,7 +99,7 @@ abilityData:
       fields:
         - key: count
           type: number
-          label: 邪恶数量
+          label: 顺时针区间邪恶人数
           required: true
           optionsSource: null
           options: null
@@ -122,4 +126,4 @@ abilityData:
             - evilCount
             - number
             - value
-        targetMustBeGood: true
+        wrongIfTargetEvil: true

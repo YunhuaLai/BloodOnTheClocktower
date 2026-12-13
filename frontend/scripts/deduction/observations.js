@@ -2,7 +2,7 @@ import { getClaimedRole, normalizeMatchText } from "./claims.js";
 import { getDayExecutionDeathSeat, getDayNominatorSeats, getDayVotingSeats, hasDayActionHistory } from "./day-records.js";
 import { getRoleDeductionProfile, getRoleDeductionReview, templateLabels } from "./profiles.js";
 import { describeRowPhase, getRoleInfoRows } from "./role-info-rows.js";
-import { aliveAtOrNow, deadSeatsAt, phaseOfRow } from "./timeline.js";
+import { aliveAt, aliveAtOrNow, deadSeatsAt, phaseOfRow } from "./timeline.js";
 
 const yesValues = new Set(["yes", "true", "1", "是", "有", "命中"]);
 const noValues = new Set(["no", "false", "0", "否", "无", "没有", "未命中"]);
@@ -259,8 +259,15 @@ function groupFromTemplate(template, source, row, players, game) {
 
   if (template.group === "clockwise_between_source_and_target") {
     const targetSeat = seatFrom(row, template.seat, playerCount);
+    const targets = clockwiseSeatsBetween(source.seat, targetSeat, playerCount);
+    // The long clockwise arc to a counterclockwise neighbour is still distance one.
+    if (template.wrongIfTargetEvil) {
+      const target = getPlayerBySeat(players, targetSeat);
+      if (targets.length >= playerCount - 2 || !target ||
+          (target.status && aliveAt(target, phase) === false)) return { targets: [] };
+    }
     return {
-      targets: clockwiseSeatsBetween(source.seat, targetSeat, playerCount),
+      targets,
       targetSeat,
     };
   }
@@ -336,6 +343,7 @@ function buildRowObservation(template, source, role, row, players, game, catalog
       targets,
       targetSeat,
       targetMustBeGood: Boolean(template.targetMustBeGood),
+      wrongIfTargetEvil: Boolean(template.wrongIfTargetEvil),
       value,
       ...(usesCurrentState === undefined ? {} : { usesCurrentState }),
     });

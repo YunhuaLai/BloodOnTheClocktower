@@ -39,8 +39,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: Official ability text changed; review semantics and note fields.
   tags:
     - 每晚
     - 选择玩家
@@ -50,8 +48,13 @@ abilityData:
   abilityPattern: manual_record
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: source_changed
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: Codex
+      reviewerKind: ai
+      reviewedAt: '2026-12-13'
+      scope: Phase 1 · 本地技能原文、时机、旧字段与推理配置
     timing:
       phase: each_night
       event: null
@@ -62,6 +65,7 @@ abilityData:
       - kind: choose_player
         count: 1
         source: target
+      - kind: manual_record
   abilityMeta:
     pageType: pick_and_record
     phaseTiming: each_night
@@ -77,7 +81,7 @@ abilityData:
       fields:
         - key: target_seat
           type: seat
-          label: 选择号码
+          label: 查询对象
           required: true
           optionsSource: null
           options: null
@@ -90,7 +94,7 @@ abilityData:
       fields:
         - key: side
           type: choice
-          label: 左边或右边
+          label: 角色表上的位置
           required: true
           optionsSource: custom
           options:
@@ -99,3 +103,7 @@ abilityData:
           min: null
           max: null
           placeholder: null
+  deduction:
+    status: record_only
+    source: manual
+    label: 记录角色表位置，不推断阵营
