@@ -869,6 +869,12 @@ function getSetupScriptChoices(games, selectedScriptId = "") {
   return choices;
 }
 
+function scriptMatchStatus(script, text, tone = "ok") {
+  return script.nightOrderEstimated
+    ? { text: text + "。夜序为推算结果，请在开局前核对原剧本。", tone: "warn" }
+    : { text, tone };
+}
+
 function getSetupScriptStatus(draft) {
   if (draft.setupError) {
     return { text: draft.setupError, tone: "error" };
@@ -881,17 +887,14 @@ function getSetupScriptStatus(draft) {
       return { text: `找不到“${query}”，换个名字试试。`, tone: "warn" };
     }
     if (exact) {
-      return { text: `将使用：${script.name}`, tone: "ok" };
+      return scriptMatchStatus(script, `将使用：${script.name}`);
     }
-    return {
-      text: `将使用：${script.name}（模糊匹配${alternatives ? `，另有 ${alternatives} 个剧本也匹配` : ""}）`,
-      tone: "warn",
-    };
+    return scriptMatchStatus(script, `将使用：${script.name}（模糊匹配${alternatives ? `，另有 ${alternatives} 个剧本也匹配` : ""}）`, "warn");
   }
 
   const selected = state.scripts.find((script) => script.id === draft.scriptId);
   return selected
-    ? { text: `已选：${selected.name}`, tone: "ok" }
+    ? scriptMatchStatus(selected, `已选：${selected.name}`)
     : { text: "请选择剧本。", tone: "muted" };
 }
 

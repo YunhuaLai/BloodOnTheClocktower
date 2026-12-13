@@ -301,6 +301,7 @@ export function renderScriptDetail(id) {
 
     <section class="detail-layout script-detail-layout">
       <article class="detail-main">
+        ${script.nightOrderEstimated ? '<p class="script-jinx-note">夜序为推算结果，请在开局前核对原剧本。</p>' : ""}
         <div class="script-sheet-layout">
           ${renderNightOrderColumn("首夜顺序", "无固定首夜行动。", script.nightOrder?.first)}
           ${renderScriptRoleSheet(roles)}

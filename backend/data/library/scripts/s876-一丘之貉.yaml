@@ -50,6 +50,7 @@ roleIds:
   - r095
 travellerIds: []
 fabledIds: []
+nightOrderEstimated: true
 nightOrder:
   first:
     - r088
