@@ -939,6 +939,7 @@ function renderNightOrderPanel(game) {
           <h2>${game.phaseNumber <= 1 ? "首夜" : "每晚"}助手</h2>
         </div>
       </div>
+      ${getGameScript(game)?.nightOrderEstimated ? '<p class="notes-setup-script-status notes-setup-script-status--warn">夜序为推算结果，请按原剧本核对后唤醒玩家。</p>' : ""}
       ${renderGuide(game, nightRoles)}
       ${
         nightRoles.length

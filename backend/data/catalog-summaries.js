@@ -17,6 +17,7 @@ function summarizeScript(script) {
     fabledIds: script.fabledIds,
     tokenIds: script.tokenIds,
     nightOrder: script.nightOrder,
+    nightOrderEstimated: script.nightOrderEstimated,
   };
 }
 

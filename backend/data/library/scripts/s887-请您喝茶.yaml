@@ -53,6 +53,7 @@ travellerIds: []
 fabledIds:
   - r1612
   - r158
+nightOrderEstimated: true
 nightOrder:
   first:
     - r155

@@ -54,6 +54,8 @@ async function loadFrontend(t) {
     actions: await load("notes/notes-game-actions.js"),
     shell: await load("notes/notes-shell.js"),
     importer: await load("notes/notes-script-import.js"),
+    catalog: await load("catalog-details.js"),
+    story: await load("notes/notes-storyteller-render.js"),
     setupActions: await load("notes/notes-setup-actions.js"),
   };
   t.after(() => {
@@ -76,6 +78,35 @@ function openCustomSetup(modules) {
   state.notes.ui.screen = "setup";
   state.notes.ui.setupDraft = { ...notes.createDefaultSetupDraft(), scriptMode: "custom" };
 }
+
+test("estimated order warnings survive bootstrap and appear at all three decision points", async t => {
+  const { state, notes, shell, app, catalog, story } = await loadFrontend(t);
+  const { buildBootstrapData } = require("../backend/data/catalog-summaries");
+  const { SCRIPTS_DIR, readYamlFile } = require("../scripts/lib/library-io");
+  const scripts = fs.readdirSync(SCRIPTS_DIR).filter(f => /^s(87[5-9]|8[89]\d|9[01]\d|920)-/.test(f))
+    .map(f => readYamlFile(path.join(SCRIPTS_DIR, f)));
+  assert.equal(scripts.length, 46);
+  const summary = buildBootstrapData({ scripts, roles, terms: [], jinxes: [], rules: [] });
+  assert.ok(summary.scripts.every(s => s.nightOrderEstimated));
+  const script = { ...scripts[0], roleIds: ["r001"], nightOrder: { first: ["r001"], other: ["r001"] } };
+  state.scripts = [script];
+  catalog.renderScriptDetail(script.id);
+  assert.match(app.innerHTML, /夜序为推算结果/);
+  state.notes.ui.creatingGame = true;
+  state.notes.ui.screen = "setup";
+  const draft = { ...notes.createDefaultSetupDraft(), scriptId: script.id, scriptMode: "script", mode: "storyteller" };
+  state.notes.ui.setupDraft = draft;
+  for (const query of ["", script.name, script.name.slice(0, 2)]) {
+    draft.scriptQuery = query;
+    shell.renderNotesPage();
+    assert.match(app.innerHTML, /夜序为推算结果/);
+  }
+  const game = notes.createGameFromSetup({ ...draft, scriptQuery: script.name, playerCount: 7 });
+  game.phaseType = "night";
+  assert.match(story.renderStorytellerTab(game), /夜序为推算结果/);
+  script.nightOrderEstimated = false;
+  assert.doesNotMatch(story.renderStorytellerTab(game), /夜序为推算结果/);
+});
 
 test("both entry forms are read, _meta is kept apart and duplicates collapse", async (t) => {
   const { importer } = await loadFrontend(t);
