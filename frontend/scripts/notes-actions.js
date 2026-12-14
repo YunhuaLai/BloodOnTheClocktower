@@ -48,13 +48,13 @@ import { decodeTruthFill, encodeTruthBasis } from "./notes/notes-storyteller-tru
 import { getSteppedNumberValue, parsePhaseChoiceValue } from "./notes/notes-role-info-fields.js";
 import { setOpenSeatPickerKey } from "./notes/notes-role-info-seat-picker.js";
 
-export async function handleNotesImportFile(target) {
+export async function handleNotesImportFile(target, onImported) {
   const file = target?.files?.[0];
   if (!file) {
     return;
   }
 
-  await importNotesBackupFile(file);
+  await importNotesBackupFile(file, onImported);
   target.value = "";
 }
 

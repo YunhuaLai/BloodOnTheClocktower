@@ -69,6 +69,7 @@ async function fakeSupabase(context, origin) {
       const userId = request.headers().authorization?.slice(7);
       const accountRows = rows.get(userId);
       assert.ok(accountRows, "authenticated requests use the expected account");
+      if (url.pathname === "/rest/v1/rpc/list_notes_shares") return respond(200, []);
       if (url.pathname === "/rest/v1/notes_games" && request.method() === "GET") {
         const filter = url.searchParams.get("game_id");
         let list = [...accountRows.values()];
@@ -155,6 +156,17 @@ async function exercise(browser, base, theme, width) {
     await page.getByText(titles.guest, { exact: true }).waitFor();
     assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
 
+    assert.equal(await page.locator(".notes-home-actions button").count(), 1);
+    await page.locator(".notes-cloud-summary a[href*=account]").click();
+    await page.locator('[data-notes-action="statistics"]').click();
+    await page.locator("dialog select").waitFor();
+    await page.locator("dialog button").first().click();
+    const download = page.waitForEvent("download");
+    await page.locator('[data-notes-action="export-all-games"]').click();
+    const backup = await (await download).path();
+    await page.locator("[data-notes-import]").setInputFiles(backup);
+    await page.locator(".profile-game").nth(1).waitFor();
+    assert.equal(new URL(page.url()).pathname, "/profile");
     await login(page, "a@example.test");
     const conflict = panel.locator("[data-notes-cloud-conflicts]");
     await conflict.getByRole("button", { name: "保留两份" }).waitFor();
@@ -180,13 +192,16 @@ async function exercise(browser, base, theme, width) {
     await page.getByText(titles.cloud, { exact: true }).waitFor();
     await page.getByText(`${titles.local}（冲突副本）`, { exact: true }).waitFor();
     await panel.getByRole("button", { name: `恢复${titles.retired}` }).click();
-    await page.locator(".notes-saved-item").getByText(titles.retired, { exact: true }).waitFor();
+    await page.locator(".profile-list").getByText(titles.retired, { exact: true }).waitFor();
 
     await panel.getByRole("button", { name: "退出登录" }).click();
-    await page.getByText(titles.guest, { exact: true }).waitFor();
+    await page.getByText(titles.guest, { exact: true }).first().waitFor();
     assert.equal(await page.getByText(titles.retired, { exact: true }).count(), 0);
     await login(page, "b@example.test");
     await page.getByText(titles.other, { exact: true }).waitFor();
+    await page.locator('[data-notes-action="share-manage"]').click();
+    await page.locator("dialog [role=status]").filter({ hasText: /0/ }).waitFor();
+    await page.locator("dialog button").first().click();
     assert.equal(await page.getByText(titles.guest, { exact: true }).count(), 0);
     assert.equal(await page.getByText(titles.retired, { exact: true }).count(), 0);
     assert.equal(await page.getByText(`${titles.local}（冲突副本）`, { exact: true }).count(), 0);

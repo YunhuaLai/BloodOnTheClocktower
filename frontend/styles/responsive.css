@@ -287,7 +287,7 @@
   }
 }
 
-/* Main nav: four sections, current one marked. */
+/* Main nav, current section marked. */
 .nav a {
   display: inline-flex;
   align-items: center;
@@ -441,7 +441,7 @@
     left: 0;
     z-index: 30;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 8px;
     width: auto;
     padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));

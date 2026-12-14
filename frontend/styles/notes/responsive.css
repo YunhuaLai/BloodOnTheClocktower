@@ -41,10 +41,6 @@
     padding: 0 24px 120px;
   }
 
-  .notes-home-actions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .notes-panel-header:has(.notes-saved-bulk-actions) {
     grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
     align-items: end;

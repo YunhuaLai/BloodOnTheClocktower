@@ -1046,7 +1046,7 @@ export function dismissLegacyNotesWarning() {
   return acknowledgeLegacyNotesChange();
 }
 
-export async function importNotesBackupFile(file) {
+export async function importNotesBackupFile(file, onImported = renderNotesPage) {
   if (!file) {
     return false;
   }
@@ -1062,7 +1062,7 @@ export async function importNotesBackupFile(file) {
     if (spaceToken !== getNotesSpaceToken()) return false;
     const payload = JSON.parse(text);
     const importedCount = importNotesBackup(payload);
-    renderNotesPage();
+    onImported();
     window.alert(`已恢复 ${importedCount} 个对局。原有对局未被覆盖。`);
     return true;
   } catch (error) {
