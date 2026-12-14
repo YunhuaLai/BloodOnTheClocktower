@@ -4,7 +4,7 @@
 // scripts/routes/<name>.js belongs to the route /<name>), so opening /notes directly still fetches
 // everything in one round.
 
-import { handleNotesAction, handleNotesFieldChange, handleNotesImportFile, handleSetupScriptImportFile } from "../notes-actions.js";
+import { handleNotesAction, handleNotesFieldChange, handleSetupScriptImportFile } from "../notes-actions.js";
 import { ensureNotesState, onNotesSpaceChange, prepareNotesSetup } from "../notes-state.js";
 import { initCloudSync, onCloudChange, takeCloudDataChange } from "../notes/notes-cloud.js";
 import { handleCloudFormSubmit } from "../notes/notes-cloud-actions.js";
@@ -20,7 +20,6 @@ export {
   handleCloudFormSubmit,
   handleNotesAction,
   handleNotesFieldChange,
-  handleNotesImportFile,
   handleSetupScriptImportFile,
   releaseNotesSheet,
   toggleGameFavorite,
@@ -38,7 +37,7 @@ function isNotesPageShown() {
 
 // 云同步 starts the first time /notes is shown. A sync that changed the games redraws the saved-games
 // list on the home screen; the game being played is never redrawn under the user (see notes-cloud.js).
-function startCloudSync() {
+export function startCloudSync() {
   if (cloudStarted) {
     return;
   }
@@ -121,6 +120,8 @@ export function renderNotesRoute(previousPath) {
   if (shouldCreate) {
     prepareNotesSetup(notes);
     window.history.replaceState({}, "", "/notes");
+  } else if (previousPath === "/profile" || previousPath === "/profile/") {
+    notes.ui.screen = "home";
   } else if (String(previousPath || "").replace(/\/+$/, "") !== "/notes") {
     // Coming back from an encyclopedia page mid-game (the 百科 link in the stage bar) resumes that game;
     // a fresh page load still starts on the saved-games list.

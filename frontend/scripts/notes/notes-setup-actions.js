@@ -21,6 +21,7 @@ import {
   updateSetupDraftField,
 } from "./notes-game-actions.js";
 import { renderNotesPage } from "./notes-shell.js";
+import { refreshCloudPanel } from "./notes-cloud-render.js";
 
 export function handleSetupAction(action, button, notes) {
   if (action !== "create-game" && notes.ui.setupDraft?.setupError) {
@@ -53,7 +54,7 @@ export function handleSetupAction(action, button, notes) {
 
   if (action === "clear-legacy-copies") {
     if (clearLegacyCopies()) {
-      renderNotesPage();
+      refreshCloudPanel();
     }
     return true;
   }

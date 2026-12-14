@@ -1,0 +1,115 @@
+import { ensureNotesState, getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
+import { onCloudChange } from "../notes/notes-cloud.js";
+import { renderCloudPanel } from "../notes/notes-cloud-render.js";
+import { handleNotesImportFile } from "../notes-actions.js";
+import { escapeHtml as html } from "../utils.js";
+
+function readProfile(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    return { name: String(value?.name || ""), bio: String(value?.bio || "") };
+  } catch {
+    return { name: "", bio: "" };
+  }
+}
+
+function recentGame(game) {
+  const date = new Date(game.updatedAt);
+  const stamp = Number.isFinite(date.getTime()) ? date.toLocaleDateString("zh-CN") : "";
+  return `<a class="profile-game" data-link href="/notes?game=${encodeURIComponent(game.id)}">
+    <span><strong>${html(game.title || game.scriptName || "未命名对局")}</strong>
+    <small>${html(game.scriptName)} · ${html(game.playerCount)} 人 · ${game.mode === "storyteller" ? "说书人" : "玩家"}</small></span>
+    <small>${stamp}　›</small></a>`;
+}
+
+export function mountProfile(app) {
+  document.title = "我的档案 · 血染钟楼对局房间";
+  let currentKey;
+  function draw() {
+    const key = "player-profile:v1:" + (getNotesSpaceId() || "guest");
+    const games = ensureNotesState().games;
+    const hosted = games.filter(game => game.mode === "storyteller").length;
+    const recent = [...games].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0, 5);
+    if (currentKey !== key) {
+      currentKey = key;
+      const profile = readProfile(key);
+      const name = profile.name || (getNotesSpaceId() ? "钟楼玩家" : "游客");
+      app.innerHTML = `<section class="profile">
+        <p class="eyebrow">我的档案</p>
+        <div class="profile-card">
+          <div class="profile-row">
+            <span class="profile-avatar" aria-hidden="true">${html(Array.from(name)[0])}</span>
+            <div><h1>${html(name)}</h1><p>${html(profile.bio || "还没有填写个人签名")}</p></div>
+          </div>
+          <details><summary>编辑资料</summary>
+            <form>
+              <label>昵称<input name="nickname" maxlength="20" required value="${html(name)}"></label>
+              <label>个人签名<input name="bio" maxlength="80" value="${html(profile.bio)}" placeholder="写一句你的开场白"></label>
+              <small>资料仅保存在此浏览器，按账号和游客空间分别保存。</small>
+              <div class="profile-row"><button class="primary-link">保存</button><button type="button" class="secondary-link">取消</button></div>
+              <span role="alert"></span>
+            </form>
+          </details>
+          <div class="profile-stats"></div>
+          <button class="secondary-link profile-details" data-notes-action="statistics">详细统计</button>
+        </div>
+        <section class="profile-card"><div class="profile-row"><h2>最近编辑</h2><a href="/notes" data-link>全部对局 ›</a></div>
+          <div class="profile-list"></div>
+        </section>
+        <section class="profile-card">
+          <h2>对局备份</h2>
+          <p>导入 JSON 备份会添加对局，保留原有记录。文件上限为 20 MB。</p>
+          <div class="profile-backup">
+            <button class="secondary-link" data-notes-action="import-games">导入备份</button>
+            <button class="secondary-link" data-notes-action="export-all-games">备份全部</button>
+            <input type="file" accept=".json,application/json" data-notes-import hidden>
+          </div>
+        </section>
+        <div class="profile-account" id="account"></div>
+      </section>`;
+      const picker = app.querySelector("[data-notes-import]");
+      picker.onchange = () => handleNotesImportFile(picker, () => {
+        if (picker.isConnected) draw();
+      });
+      const form = app.querySelector("form");
+      form.querySelector('[type="button"]').onclick = () => {
+        form.reset();
+        form.closest("details").open = false;
+      };
+      form.onsubmit = event => {
+        event.preventDefault();
+        if (currentKey !== key) return;
+        const name = form.elements.nickname.value.trim();
+        const bio = form.elements.bio.value.trim();
+        const alert = form.querySelector('[role="alert"]');
+        if (!name) {
+          alert.textContent = "请填写昵称";
+          return;
+        }
+        try {
+          localStorage.setItem(key, JSON.stringify({ name, bio }));
+        } catch {
+          alert.textContent = "无法保存，请检查浏览器存储空间或权限。";
+          return;
+        }
+        currentKey = null;
+        draw();
+        app.querySelector("summary").focus();
+      };
+    }
+    app.querySelector(".profile-stats").innerHTML = `
+      <span><b>${games.length}</b>对局笔记</span><span><b>${games.length - hosted}</b>玩家场次</span><span><b>${hosted}</b>说书场次</span>`;
+    app.querySelector(".profile-list").innerHTML = recent.length ? recent.map(recentGame).join("") :
+      '<div class="profile-empty"><p>还没有对局笔记</p><a class="primary-link" href="/notes?create=1" data-link>新建对局</a></div>';
+    app.querySelector('[data-notes-action="export-all-games"]').disabled = !games.length;
+    const focused = document.activeElement?.dataset?.cloudField;
+    app.querySelector(".profile-account").innerHTML = renderCloudPanel() ||
+      '<section class="profile-card"><h2>游客空间</h2><p>对局仅保存在本机</p></section>';
+    if (focused) app.querySelector("[data-cloud-field]")?.focus({ preventScroll: true });
+  }
+  draw();
+  if (window.location.hash === "#account") app.querySelector("#account").scrollIntoView();
+  const stopCloud = onCloudChange(draw);
+  const stopSpace = onNotesSpaceChange(draw);
+  return () => { stopCloud(); stopSpace(); };
+}

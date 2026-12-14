@@ -1,4 +1,4 @@
-// 对局房间首页的「云同步」卡片。状态变化时只换掉卡片里面（refreshCloudPanel），不重画整页。
+// 档案页显示完整管理面板，对局首页仅显示状态和入口。
 
 import { escapeHtml } from "../utils.js";
 import { getCloudState } from "./notes-cloud.js";
@@ -135,7 +135,7 @@ function renderRecoverable(recoverable, disabled) {
     </section>`;
 }
 
-function renderSignedIn(cloud) {
+function syncStatus(cloud) {
   let status;
   if (cloud.status === "syncing") {
     status = "正在同步…";
@@ -148,6 +148,11 @@ function renderSignedIn(cloud) {
   } else {
     status = "尚未同步";
   }
+  return status;
+}
+
+function renderSignedIn(cloud) {
+  const status = syncStatus(cloud);
   const statusTone = cloud.status === "error" ? " is-error" : "";
   const disabled = cloud.status === "syncing" || cloud.status === "offline" ? "disabled" : "";
   const conflictIds = new Set(cloud.conflicts.map(({ id }) => id));
@@ -166,11 +171,11 @@ function renderSignedIn(cloud) {
       <button type="button" class="secondary-link" data-notes-action="share-manage">管理分享链接</button>
       <button type="button" class="secondary-link" data-notes-action="sync-profiles">合并同步常用玩家</button>
       <button type="button" class="secondary-link" data-notes-action="cloud-sync-now" ${cloud.status === "syncing" ? "disabled" : ""}>立即同步</button>
-      <button type="button" class="secondary-link" data-notes-action="cloud-sign-out">退出登录</button>
     </div>
     ${renderOwnershipChoices(cloud)}
     ${renderConflicts(cloud.conflicts, disabled)}
     ${renderRecoverable(recoverable, disabled)}
+    <div class="profile-signout"><button type="button" class="secondary-link" data-notes-action="cloud-sign-out">退出登录</button></div>
   `;
 }
 
@@ -238,6 +243,19 @@ function renderCloudPanelInner(cloud = getCloudState()) {
   return cloud.signedIn ? renderSignedIn(cloud) : renderSignedOut(cloud);
 }
 
+function renderSummaryContent(cloud) {
+  const pending = cloud.conflicts.length || cloud.unclaimed || cloud.guestImport || cloud.skipped ||
+    cloud.legacyCleanup || cloud.message?.tone === "error";
+  const status = cloud.signedIn ? syncStatus(cloud) : "游客模式 · 仅存本机";
+  return `<span role="status" class="notes-cloud-status${pending || cloud.status === "error" ? " is-error" : ""}">${escapeHtml(status)}${pending ? " · 有待处理事项" : ""}</span>
+    ${cloud.configured && !cloud.signedIn ? '<a href="/profile#account" data-link>登录并同步</a>' : ""}
+    <a href="/profile" data-link>我的档案 ›</a>`;
+}
+
+export function renderCloudSummary() {
+  return `<div class="notes-cloud-summary" data-cloud-panel data-summary>${renderSummaryContent(getCloudState())}</div>`;
+}
+
 export function renderCloudPanel() {
   const cloud = getCloudState();
   if (!cloud.configured && !cloud.unclaimed && !cloud.legacyCleanup) {
@@ -257,7 +275,7 @@ export function refreshCloudPanel() {
     return false;
   }
   const focusedField = document.activeElement?.closest?.("[data-cloud-field]")?.dataset.cloudField || "";
-  panel.innerHTML = renderCloudPanelInner();
+  panel.innerHTML = panel.hasAttribute?.("data-summary") ? renderSummaryContent(getCloudState()) : renderCloudPanelInner();
   if (focusedField) {
     const input = panel.querySelector(`[data-cloud-field="${focusedField}"]`);
     if (input && !input.disabled) {

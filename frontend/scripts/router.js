@@ -108,10 +108,10 @@ export function syncNavCurrent(section) {
   });
 }
 
-let closeBoard;
+let closeRoute;
 export async function renderRoute() {
-  closeBoard?.();
-  closeBoard = null;
+  closeRoute?.();
+  closeRoute = null;
   const previousPath = state.currentPath;
   const segments = window.location.pathname.split("/").filter(Boolean);
   const isNotesRoute = isNotesPath(window.location.pathname);
@@ -130,10 +130,19 @@ export async function renderRoute() {
     notesRoute?.releaseNotesSheet();
   }
 
+  if (segments.length === 1 && segments[0] === "profile") {
+    const [route, profile] = await Promise.all([loadNotesRoute(), import("./routes/profile.js"), ensureFullCatalog()]);
+    if (!isCurrentRender()) return;
+    window.scrollTo(0, 0);
+    ensureNotesState();
+    route.startCloudSync();
+    closeRoute = profile.mountProfile(app);
+    return;
+  }
   if (segments.length === 1 && segments[0] === "board") {
     document.body.classList.toggle("notes-route", true);
     const board = await import("./routes/board.js");
-    if (isCurrentRender()) closeBoard = board.mountBoard(app);
+    if (isCurrentRender()) closeRoute = board.mountBoard(app);
     return;
   }
   if (!segments.length) {
@@ -313,7 +322,7 @@ document.addEventListener("input", (event) => {
     return;
   }
 
-  if (event.target.closest(".notes-setup, .notes-shell, .notes-home")) {
+  if (event.target.closest(".notes-setup, .notes-shell, .notes-home, .profile-account")) {
     notesRoute?.handleNotesFieldChange(event.target);
   }
 });
@@ -333,11 +342,6 @@ document.addEventListener("submit", (event) => {
 });
 
 document.addEventListener("change", (event) => {
-  if (event.target.matches("[data-notes-import]")) {
-    void notesRoute?.handleNotesImportFile(event.target);
-    return;
-  }
-
   if (event.target.matches("[data-notes-script-import]")) {
     void notesRoute?.handleSetupScriptImportFile(event.target);
     return;

@@ -14,7 +14,7 @@ import { renderPlayersTab } from "./notes-players-tab-render.js";
 import { getClaimedRole } from "./notes-role-info.js";
 import { renderRoleInfoRoleDatalists } from "./notes-role-info-fields.js";
 import { renderNotesSaveAlert } from "./notes-save-alert.js";
-import { renderCloudPanel } from "./notes-cloud-render.js";
+import { renderCloudSummary } from "./notes-cloud-render.js";
 import { isIncomingShareActive } from "./notes-share.js";
 import { renderShareReceivePage, renderSharePanel } from "./notes-share-render.js";
 import { renderNotesSheet, syncNotesSheet } from "./notes-sheet.js";
@@ -1207,23 +1207,9 @@ function renderNotesHome(notes) {
         </div>
         <div class="notes-home-actions">
           <button type="button" class="primary-link" data-notes-action="new-game">创建对局</button>
-          ${
-            notes.games.length
-              ? `<button type="button" class="secondary-link" data-notes-action="view-saved">查看已保存</button>`
-              : ""
-          }
-          ${
-            notes.games.length
-              ? `<button type="button" class="secondary-link" data-notes-action="export-all-games">备份全部</button>`
-              : ""
-          }
-          <button type="button" class="secondary-link" data-notes-action="statistics">个人统计</button>
-          <button type="button" class="secondary-link" data-notes-action="import-games">导入备份</button>
-          <input type="file" accept=".json,application/json" data-notes-import hidden />
         </div>
+        ${renderCloudSummary()}
       </div>
-
-      ${renderCloudPanel()}
 
       ${
         notes.games.length
