@@ -3,6 +3,7 @@ import { escapeHtml as h } from "../utils.js";
 import { getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
 import { getCloudState, cloudRequest, authedCloudRequest } from "../notes/notes-cloud.js";
 import qr from "../rooms/qr.js";
+import { downloadCalendar, overlappingTeams } from "./team-calendar.js";
 
 const roles = { player: "玩家", host: "说书人", organizer: "仅组织", wait: "候补", removed: "已移出" };
 const login = '<a class="primary-link" href="/profile" data-link>登录后组队</a>';
@@ -80,6 +81,9 @@ function detailView(t, signed) {
     ${["organizer","host","player","wait"].map(k=>t.members.filter(m=>m.kind===k).map((m,i)=>
       `<div class="team-row team-member"><span>${roles[k]} ${k==="wait"?i+1:""}　${h(m.name)} ${m.leader?"· 房主":""} ${m.self?"（我）":""}</span>
       ${manage&&!m.leader?`<button data-op="remove" data-seat="${m.seat}" class="secondary-link">移除</button>`:""}</div>`).join("")).join("")}</section>
+    ${open ? `<section class="profile-card team-row">
+      <button class="secondary-link" data-op="calendar">导出日历</button>
+      <small>仅包含公开地点和小队链接。时间变更后请重新导入。</small></section>` : ""}
     <details class="profile-card"><summary>分享链接与二维码</summary>
       <img alt="小队二维码" src="${code.createDataURL(4)}"><p>${h(url)}</p>
       <button class="secondary-link" data-op="copy">复制链接</button></details>`;
@@ -127,6 +131,7 @@ export function mountTeams(app, navigate) {
   const msg = page.querySelector("[role=status]");
   const reload = () => navigate(location.pathname+location.search);
   let active = true, busy = false;
+  let currentTeam;
   const off = onNotesSpaceChange(()=>{ if(active) reload(); });
   async function load() {
     if (!signed && (mine||params.has("new"))) {
@@ -142,7 +147,10 @@ export function mountTeams(app, navigate) {
       if(!active) return;
       if(!id) listing(root,data,mine);
       else if(!data.length) root.textContent="找不到该小队";
-      else root.innerHTML = params.has("edit")&&data[0].owner?editor(data[0]):detailView(data[0],signed);
+      else {
+        currentTeam = data[0];
+        root.innerHTML = params.has("edit")&&currentTeam.owner?editor(currentTeam):detailView(currentTeam,signed);
+      }
     } catch(error) {
       root.textContent = error.status===404?"组队服务尚未启用":"小队加载失败，请稍后刷新重试";
     }
@@ -150,8 +158,29 @@ export function mountTeams(app, navigate) {
   async function save(op, payload) {
     if(busy) return;
     busy=true;
-    msg.textContent="正在提交…";
     try {
+      if (["create","edit","join"].includes(op)) {
+        msg.textContent = "正在核对活动时间…";
+        const candidate = op === "join" ? currentTeam : { ...payload, id };
+        let warning = "";
+        try {
+          const conflicts = overlappingTeams(candidate, await rpc("mine"));
+          if (conflicts.length) {
+            const lines = conflicts.map(t =>
+              local(t.starts).replace("T"," ") + " 至 " + local(t.ends).replace("T"," ") +
+              " · " + t.title.replace(/[\r\n]/g," ") + (t.mine === "wait" ? "（候补）" : ""));
+            warning = "以下小队与你选择的时间重叠\n" + lines.join("\n");
+          }
+        } catch {
+          warning = "暂时无法核对其他小队的时间。";
+        }
+        if (!active) return;
+        if (warning && !confirm(warning + "\n\n仍要继续" + ({create:"发布",edit:"修改",join:"报名"})[op] + "吗？")) {
+          msg.textContent = "未提交，已保留填写的内容";
+          return;
+        }
+      }
+      msg.textContent="正在提交…";
       const result = await rpc(op,payload);
       if(!active) return;
       if(result.error) msg.textContent=result.error;
@@ -181,6 +210,7 @@ export function mountTeams(app, navigate) {
     if(!button||busy) return;
     const {op,seat}=button.dataset;
     if(op==="reload") return reload();
+    if(op==="calendar" && currentTeam) return downloadCalendar(currentTeam);
     if(op==="copy") {
       try { await navigator.clipboard.writeText(location.origin+link(id)); button.textContent="已复制"; }
       catch { button.textContent="请手动复制上方链接"; }
