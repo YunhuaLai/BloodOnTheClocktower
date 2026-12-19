@@ -1,3 +1,4 @@
+import { scheduleFields, datesFor, crewList, sessionPanels, launchTeamGame, recordResult } from "./team-sessions.js";
 import { managementFields, teamManagement, inboxView, friendChoices } from "./team-management.js";
 import { state } from "../state.js";
 import { escapeHtml as h } from "../utils.js";
@@ -15,17 +16,17 @@ const local = value => {
 const option = (value, label, current) => `<option value="${h(value)}" ${current===value?"selected":""}>${h(label)}</option>`;
 const scriptName = t => state.scripts.find(s => s.id===t.script)?.name || "剧本待定";
 const link = id => "/teams?id=" + encodeURIComponent(id);
-const status = t => t.cancelled ? "已取消" : Date.parse(t.ends)<=Date.now() ? "已结束"
+const status = t => t.cancelled ? "已取消" : t.played ? "已开局" : Date.parse(t.ends)<=Date.now() ? "已结束"
   : Date.parse(t.starts)<=Date.now() ? "报名结束" : !t.host ? "招募说书人"
   : t.players>=t.capacity ? "已满员" : t.players>=t.minimum ? "已成团" : "招募中";
 
-function nickname() {
+function nickname(previous) {
   let name = "";
   try { name = JSON.parse(localStorage.getItem("player-profile:v1:" + getNotesSpaceId()))?.name; } catch {}
-  return `<label>公开昵称<input name="nickname" required maxlength="30" value="${h(name)}" placeholder="其他人会看到这个名字"></label>`;
+  return `<label>公开昵称<input name="nickname" required maxlength="30" value="${h(previous||name)}" placeholder="其他人会看到这个名字"></label>`;
 }
 
-function editor(t = {}) {
+function editor(t = {}, crews=[], selected, again=false) {
   const start = Math.ceil((Date.now()+3600000)/1800000)*1800000;
   const field = (key,label,max,required=false) => `<label>${label}<input name="${key}" maxlength="${max}" value="${h(t[key])}" ${required?"required":""}></label>`;
   return `<form class="profile-card team-form">
@@ -40,10 +41,11 @@ function editor(t = {}) {
     <label class="wide">剧本<select name="script"><option value="">暂未决定</option>
       ${state.scripts.map(s=>option(s.id,s.name,t.script)).join("")}</select></label>
     ${managementFields(t)}
+    ${t.id?'':scheduleFields(crews,selected,again)}
     <div class="wide team-counts">${[["minimum","最低",7],["goal","目标",10],["capacity","上限",12]].map(([key,label,n])=>
       `<label>${label}人数<input type="number" required min="1" max="50" name="${key}" value="${t[key]??n}"></label>`).join("")}</div>
     <small class="wide">人数仅统计玩家。满员后开放候补，空位按顺序递补。</small>
-    ${t.id?"":nickname()+`<label>我的身份<select name="kind">${["host","player","organizer"].map(k=>option(k,roles[k])).join("")}</select></label>`}
+    ${t.id?"":nickname(t.leader)+`<label>我的身份<select name="kind">${["host","player","organizer"].map(k=>option(k,roles[k],t.mine)).join("")}</select></label>`}
     <label class="wide">公开介绍（选填）<textarea name="intro" maxlength="500" rows="3">${h(t.intro)}</textarea></label>
     <div class="wide team-row"><button class="primary-link">${t.id?"保存修改":"发布小队"}</button>
       <a data-link href="${t.id?link(t.id):"/teams"}">返回</a></div>
@@ -64,7 +66,7 @@ function summary(t, detail=false) {
 }
 
 function detailView(t, signed) {
-  const open = !t.cancelled && Date.parse(t.starts)>Date.now();
+  const open = !t.played && !t.cancelled && Date.parse(t.starts)>Date.now();
   const full = t.players>=t.capacity;
   const manage = t.owner && open;
   const url = location.origin+link(t.id);
@@ -79,6 +81,7 @@ function detailView(t, signed) {
       `<form class="team-row">${nickname()}<button class="primary-link" value="${full?"wait":"player"}">${full?"申请候补":t.review?"申请加入":"加入玩家"}</button>
       ${t.host?"":'<button class="secondary-link" value="host">报名说书人</button>'}</form>`}
     </article>
+    ${sessionPanels(t)}
     ${teamManagement(t,open,roles)}
     ${open ? `<section class="profile-card team-row">
       <button class="secondary-link" data-op="calendar">导出日历</button>
@@ -115,16 +118,19 @@ export function mountTeams(app, navigate) {
   const id = params.get("id");
   const mine = params.has("mine");
   const inbox = params.has("inbox");
+  const crews = params.has("crews");
+  const again = params.get("again");
   const signed = getCloudState().signedIn;
   const rpc = (op,payload={}) => (signed?authedCloudRequest:cloudRequest)("/rest/v1/rpc/team_lobby",{
-    method:"POST",body:{op,target:id,payload}
+    method:"POST",body:{op,target:op==="schedule"?(payload.reinvite?again:null):id,payload}
   });
   app.innerHTML = `<section class="profile teams">
     <header class="team-row"><h1>组队大厅</h1>
       ${signed?'<a class="primary-link" data-link href="/teams?new">＋ 创建小队</a>':login}</header>
-    <nav class="team-row"><a data-link href="/teams" class="${mine||inbox?"secondary":"primary"}-link">全部小队</a>
+    <nav class="team-row"><a data-link href="/teams" class="${mine||inbox||crews?"secondary":"primary"}-link">全部小队</a>
       <a data-link href="/teams?mine" class="${mine?"primary":"secondary"}-link">我的小队</a>
       ${signed?`<a data-link href="/teams?inbox" class="${inbox?"primary":"secondary"}-link">消息<span data-unread></span></a>`:""}
+      ${signed?`<a data-link href="/teams?crews" class="${crews?"primary":"secondary"}-link">车队</a>`:""}
       <button class="secondary-link" data-op="reload">刷新</button></nav>
     <div class="team-body">正在加载…</div><div role="status"></div></section>`;
   const page = app.querySelector(".teams");
@@ -135,7 +141,7 @@ export function mountTeams(app, navigate) {
   let currentTeam;
   const off = onNotesSpaceChange(()=>{ if(active) reload(); });
   async function load() {
-    if (!signed && (mine||inbox||params.has("new"))) {
+    if (!signed && (mine||inbox||crews||again||params.has("round")||params.has("new"))) {
       root.innerHTML = login;
       return;
     }
@@ -148,11 +154,30 @@ export function mountTeams(app, navigate) {
       }).catch(()=>{ if(inbox) root.textContent="消息加载失败，请刷新重试"; });
       if(inbox) return;
     }
-    if(params.has("new")&&!id) {
-      root.innerHTML = editor();
-      return;
-    }
     try {
+      if (params.has("round")) {
+        const match=await rpc("lookup",{round:params.get("round")});
+        if (active && match?.id) navigate(link(match.id));
+        else root.textContent="未找到关联小队";
+        return;
+      }
+      if (crews) {
+        root.innerHTML=crewList(await rpc("crews"));
+        return;
+      }
+      if((params.has("new")||again)&&!id) {
+        const groups=await rpc("crews");
+        let template={};
+        if (again) {
+          const [old]=await authedCloudRequest("/rest/v1/rpc/team_lobby",{method:"POST",body:{op:"detail",target:again}});
+          if (!old?.owner) { root.textContent="仅原房主可再约"; return; }
+          const next=new Date(old.starts);
+          next.setDate(next.getDate()+7*Math.max(1,Math.ceil((Date.now()+3600000-next)/604800000)));
+          template={...old,id:null,starts:+next,ends:+next+Date.parse(old.ends)-Date.parse(old.starts)};
+        }
+        root.innerHTML=editor(template,groups,params.get("crew"),!!again);
+        return;
+      }
       const data = await rpc(id?"detail":mine?"mine":"list");
       if(!active) return;
       if(!id) listing(root,data,mine);
@@ -169,12 +194,13 @@ export function mountTeams(app, navigate) {
     if(busy) return;
     busy=true;
     try {
-      if (["create","edit","join"].includes(op)) {
+      if (["create","edit","join","schedule"].includes(op)) {
         msg.textContent = "正在核对活动时间…";
         const candidate = op === "join" ? currentTeam : { ...payload, id };
         let warning = "";
         try {
-          const conflicts = overlappingTeams(candidate, await rpc("mine"));
+          const mineList = await rpc("mine");
+          const conflicts = [...new Set((payload.dates||[candidate]).flatMap(date=>overlappingTeams(date,mineList)))];
           if (conflicts.length) {
             const lines = conflicts.map(t =>
               local(t.starts).replace("T"," ") + " 至 " + local(t.ends).replace("T"," ") +
@@ -185,7 +211,7 @@ export function mountTeams(app, navigate) {
           warning = "暂时无法核对其他小队的时间。";
         }
         if (!active) return;
-        if (warning && !confirm(warning + "\n\n仍要继续" + ({create:"发布",edit:"修改",join:"报名"})[op] + "吗？")) {
+        if (warning && !confirm(warning + "\n\n仍要继续" + ({create:"发布",schedule:"发布",edit:"修改",join:"报名"})[op] + "吗？")) {
           msg.textContent = "未提交，已保留填写的内容";
           return;
         }
@@ -194,7 +220,14 @@ export function mountTeams(app, navigate) {
       const result = await rpc(op,payload);
       if(!active) return;
       if(result.error) msg.textContent=result.error;
-      else navigate(op==="read"?"/teams?inbox":link(result.id));
+      else if(op==="start"||op==="reconnect") {
+        try { launchTeamGame(currentTeam,result,navigate,op==="start"); }
+        catch { msg.textContent="房间已创建，但无法打开笔记，请检查本机存储并刷新小队"; }
+      } else if(["new_crew","accept_crew","leave_crew","disband"].includes(op)) navigate("/teams?crews");
+      else {
+        if(op==="finish"&&!recordResult(payload)) alert("复盘已发布，但本机战绩保存失败，请检查存储空间。");
+        navigate(op==="read"?"/teams?inbox":link(result.id));
+      }
     } catch {
       msg.textContent="提交结果未确认，请刷新查看小队状态";
     } finally { busy=false; }
@@ -202,6 +235,11 @@ export function mountTeams(app, navigate) {
   page.onsubmit = e=>{
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.target));
+    if(e.target.dataset.action==="finish") {
+      if(confirm("发布胜负和复盘给正式成员，并移除本局圆桌入口？已持有链接的人仍可访问至过期。")) save("finish",data);
+      return;
+    }
+    if(e.target.dataset.action==="new_crew") return save("new_crew",data);
     if(e.target.dataset.action==="announce") return save("announce",data);
     if(e.target.classList.contains("team-form")) {
       data.candidates = new FormData(e.target).getAll("candidate").filter(Boolean);
@@ -223,13 +261,37 @@ export function mountTeams(app, navigate) {
         return;
       }
       for(const k of ["starts","ends"]) data[k]=new Date(data[k]).toISOString();
-      save(id?"edit":"create",data);
+      if (!id && (data.crew || data.reinvite || Number(data.count)>1)) {
+        if(!data.crew) delete data.crew;
+        data.dates=datesFor(data);
+        if (data.dates.some((d,i)=>d.ends<=d.starts || (i && d.starts<data.dates[i-1].ends))) {
+          msg.textContent="活动时长超过重复间隔，请调整时间";return;
+        }
+        if(confirm("发布 "+data.count+" 期活动"+(data.reinvite||data.crew?"并向成员发送邀请":"")+"？")) save("schedule",data);
+      } else save(id?"edit":"create",data);
     } else save("join",{...data,kind:e.submitter?.value||"player"});
   };
   page.onclick = async e=>{
     const button=e.target.closest("[data-op]");
     if(!button||busy) return;
     const {op,seat}=button.dataset;
+    const ref=button.dataset.ref;
+    if (op==="start") {
+      const players=currentTeam.members.filter(m=>m.kind==="player");
+      const waiting=players.filter(m=>!m.confirmed).length;
+      if(currentTeam.script&&!state.scripts.some(s=>s.id===currentTeam.script)) {
+        msg.textContent="剧本不可用，请房主重新选择";return;
+      }
+      if(confirm("导入 "+players.length+" 名玩家（"+waiting+" 人未确认），锁定名单并开启公共圆桌？未选剧本时使用自由模式。")) {
+        save("start",{seats:players.map(m=>m.seat),script:currentTeam.script});
+      }
+      return;
+    }
+    if(op==="reconnect") return save(op,{round:ref});
+    if(["accept_crew","leave_crew","disband"].includes(op)) {
+      if(op==="accept_crew"||confirm(op==="disband"?"解散固定车队？已发布的活动将保留。":"确定离开或拒绝加入车队？")) save(op,{crew:ref});
+      return;
+    }
     if (op==="friends" || op==="invite") {
       busy=true;
       try {

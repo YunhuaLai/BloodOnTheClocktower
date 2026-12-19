@@ -455,6 +455,7 @@ function renderGameMeta(game) {
             ${escapeHtml(getOptionLabel(noteModeOptions, game.mode))}视角${isCustom ? ` / ${roleCount} 个角色` : ""}
           </p>
           ${renderRoomRoleTools(game)}
+          ${/^team-[a-f0-9-]{36}$/.test(game.id) ? `<a class="secondary-link" data-link href="/teams?round=${game.id.slice(5)}">返回小队 · 发布复盘</a>` : ""}
           <div class="notes-game-meta-action-row">
             <button type="button" class="secondary-link" data-notes-action="game-end">${game.endedAt ? "继续对局" : "结束对局"}</button>
             <button type="button" class="secondary-link" data-notes-action="game-archive">${game.archived ? "取消归档" : game.endedAt ? "归档" : "结束并归档"}</button>

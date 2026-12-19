@@ -46,6 +46,9 @@ export async function hostRoom() {
   const current = () => space === getNotesSpaceToken() && getActiveGame()?.id === id &&
     getActiveGame()?.mode === "storyteller" && state.notes.ui.screen === "game" && /^\/notes\/?$/.test(location.pathname);
   const key = "notes-room:" + getNotesSpaceId() + ":" + id;
+  if (/^team-[a-f0-9-]{36}$/.test(id) && !localStorage.getItem(key)) {
+    return alert("请从小队详情选择「继续主持」，以同步公共圆桌入口。");
+  }
   const dialog = document.createElement("dialog");
   dialog.className = "notes-room";
   dialog.innerHTML = `<h2>多人房间</h2><p role="status">连接中…</p><img alt="加入房间二维码" hidden>

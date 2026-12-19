@@ -51,6 +51,11 @@
 .teams .team-row > span { min-width: 0; }
 .teams [role=status]:not(:empty) { position: sticky; bottom: 88px; z-index: 1; }
 .teams nav.team-row { gap: 6px; }
+.teams .team-check { display: flex; align-items: center; }
+.teams .team-check input { width: auto; }
+.teams .team-panel > details > form { margin-top: 12px; }
+.teams .team-panel { grid-template-columns: minmax(0,1fr); }
+.teams .team-panel .team-row > label { min-width: 0; flex: 1 1 120px; }
 @media (max-width: 460px) {
   .teams nav .primary-link, .teams nav .secondary-link { padding-inline: 7px; font-size: 13px; }
   .team-ballot { grid-template-columns: minmax(0,1fr); }
