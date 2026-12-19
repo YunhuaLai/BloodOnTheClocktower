@@ -327,5 +327,13 @@ export function mountTeams(app, navigate) {
     if(confirm({cancel:"确定取消活动？取消后无法恢复。",leave:"确定退出小队？空位将自动递补。",remove:"移除后该成员无法再次加入，确定移除？"}[op])) save(op,{seat});
   };
   load();
-  return ()=>{ active=false; off(); };
+  return () => {
+    active = false;
+    off();
+    // The router awaits module loading even on a same-URL refresh. Retire the
+    // old controls now so edits cannot land in a form about to be replaced.
+    page.onsubmit = null;
+    page.onclick = null;
+    page.remove();
+  };
 }
