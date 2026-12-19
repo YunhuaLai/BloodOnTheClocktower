@@ -1,5 +1,6 @@
 import { phaseIndex, actualPhase } from "./notes-replay.js";
 import { attachTimers, clearTimerSpace, detachTimers, renderTimers } from "./notes-timers.js";
+import { fieldKit } from "./field-kit.js";
 import { renderRoster, renderSwap } from "./notes-roster.js";
 import { getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
 import { renderHistory } from "./notes-history.js";
@@ -72,7 +73,7 @@ function renderNotesStageBar(game) {
         <span>存活</span>
         <strong>${aliveCount} / ${getTotalPlayerCount(game)}</strong>
       </div>
-      <a class="notes-stagebar-link" href="/roles" data-link aria-label="打开角色百科，稍后可回到这局">百科</a>
+      <button type="button" class="notes-stagebar-link" data-notes-action="privacy">防窥</button>
       ${renderNotesSaveAlert("game")}
     </header>
   `;
@@ -1338,10 +1339,11 @@ function renderGamePage(notes, game) {
       ${renderNotesStageBar(game)}
       ${renderGameMeta(game)}
       <div class="notes-tools">
-        <button type="button" class="secondary-link" data-notes-action="privacy">遮挡笔记</button>
+        <a class="notes-stagebar-link" href="/roles" data-link aria-label="打开角色百科，稍后可回到这局">角色百科</a>
         ${game.archived ? "已归档" : game.endedAt ? "已结束" : ""}
         ${renderHistory()}
       </div>
+      ${fieldKit(game)}
       ${renderTimers(getNotesSpaceId(), game.id)}
 
       <main class="notes-tab-content">

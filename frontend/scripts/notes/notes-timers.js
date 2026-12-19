@@ -52,6 +52,7 @@ function clock(ms) {
 }
 
 function wantsLock() {
+  if (activeKey && timers.alwaysAwake && !document.hidden) return true;
   return activeKey && timers.awake && !document.hidden &&
     Object.keys(kinds).some(k => timers[k]?.end > Date.now());
 }
@@ -71,7 +72,11 @@ async function syncLock() {
     if (!wantsLock()) await syncLock();
   } catch {
     if (requestedKey !== activeKey) return;
-    timers.awake = false;
+    timers.alwaysAwake = timers.awake = false;
+    const always = document.querySelector('[data-timer-setting="alwaysAwake"]');
+    if (always) always.checked = false;
+    const warning = document.querySelector("#wakeWarning");
+    if (warning) warning.textContent = "设备未允许常亮，请检查省电设置。";
     save();
     const field = document.querySelector('[data-timer-setting="awake"]');
     if (field) field.checked = false;
@@ -114,7 +119,7 @@ function tick() {
 }
 
 function summary() {
-  return "计时器" + Object.entries(kinds).map(([k, label]) => {
+  return "计时器 · 常亮" + (timers.alwaysAwake ? "已开启" : "设置") + Object.entries(kinds).map(([k, label]) => {
     const timer = timers[k];
     if (!timer?.duration && !timer?.left) return "";
     const left = remaining(timer);
@@ -165,6 +170,7 @@ export function renderTimers(space, gameId) {
       </div>`;
     }).join("")}
     ${globalThis.navigator?.wakeLock ? `<label><input type="checkbox" data-timer-setting="awake" ${timers.awake ? "checked" : ""}>计时期间保持屏幕常亮</label>` : ""}
+    ${globalThis.navigator?.wakeLock ? `<label><input type="checkbox" data-timer-setting="alwaysAwake" ${timers.alwaysAwake ? "checked" : ""}>本局全程常亮</label><small id="wakeWarning" role="alert"></small>` : "<small>当前浏览器不支持屏幕常亮</small>"}
     <p>仅在本页打开时提醒，后台或静音时可能无声。</p>
     <span role="status"></span>
   </details>`;
@@ -173,7 +179,11 @@ export function renderTimers(space, gameId) {
 export function timerSetting(target) {
   const setting = target.dataset?.timerSetting;
   if (!setting) return false;
-  if (setting === "awake") timers.awake = target.checked;
+  if (setting === "awake" || setting === "alwaysAwake") {
+    timers[setting] = target.checked;
+    const warning = document.querySelector("#wakeWarning");
+    if (warning) warning.textContent = "";
+  }
   else {
     const k = target.closest("[data-clock]").dataset.clock;
     (timers[k] ||= {})[setting] = target.checked;

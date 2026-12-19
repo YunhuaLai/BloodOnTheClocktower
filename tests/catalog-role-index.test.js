@@ -55,6 +55,29 @@ async function loadCatalog(t) {
 
 const names = (list) => list.map((role) => role.name).sort();
 
+test("catalog stars persist independently and combine with role filters", async t => {
+  const { indexes, elements, state } = await loadCatalog(t);
+  const storage = new Map();
+  window.localStorage = {getItem:key => storage.get(key), setItem:(key,value) => storage.set(key,value)};
+  const grid = elements.get("#roleGrid");
+  const filter = {checked:false};
+  elements.set("#roleStars", filter);
+  indexes.renderRoleIndex();
+  const star = {dataset:{star:"role:r1"},setAttribute() {}};
+  const click = () => grid.onclick({target:{closest:() => star}});
+  click();
+  indexes.renderRoleIndex();
+  filter.checked = true;
+  filter.onchange();
+  assert.match(grid.innerHTML, /role:r1/);
+  assert.doesNotMatch(grid.innerHTML, /role:r2/);
+  state.activeFilter = "minion";
+  assert.deepEqual(indexes.getRoleMatches("",true).visible, []);
+  state.activeFilter = "all";
+  click();
+  assert.deepEqual(indexes.getRoleMatches("",true).visible, []);
+});
+
 test("the role index lists only roles from published scripts until the scope is widened", async (t) => {
   const { state, indexes } = await loadCatalog(t);
 

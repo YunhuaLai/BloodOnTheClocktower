@@ -378,7 +378,7 @@ document.addEventListener("change", (event) => {
 // typed field would fire `change`, re-render the page before the tap's click, and drop the click. The
 // `input` event has already saved what was typed.
 document.addEventListener("mousedown", (event) => {
-  if (event.target.closest(".notes-roleinfo-step, .notes-roleinfo-segment, .notes-roleinfo-ability-toggle, .story-truth-chip, .notes-overview-row button, .notes-player-sheet button")) {
+  if (event.target.closest('[data-notes-action="privacy"], .notes-roleinfo-step, .notes-roleinfo-segment, .notes-roleinfo-ability-toggle, .story-truth-chip, .notes-overview-row button, .notes-player-sheet button')) {
     event.preventDefault();
   }
 });

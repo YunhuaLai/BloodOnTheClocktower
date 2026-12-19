@@ -5,3 +5,49 @@
 @import url("./styles/notes.css");
 @import url("./styles/responsive.css");
 @import url("./styles/profile.css");
+
+.field-kit { border-bottom: 1px solid var(--line); }
+.field-kit summary { cursor: pointer; padding-block: 13px; font-weight: 600; }
+.field-kit > div, .star-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.field-kit > div { flex-wrap: wrap; margin-bottom: 10px; }
+.field-kit :is(select, input:not([type=checkbox])) {
+  flex: 1 1 7em;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--surface-3);
+  font-size: 16px;
+}
+.field-kit div input:not([type=checkbox]) { flex-basis: 14em; }
+.field-kit input[type=checkbox] { width: 24px; height: 24px; }
+.field-kit input:checked ~ input { text-decoration: line-through; }
+.star-filter { white-space: nowrap; cursor: pointer; }
+.star-card { position: relative; min-width: 0; }
+.star-card > a { height: 100%; }
+.star-card .role-card header { padding-right: 42px; }
+.catalog-star {
+  position: absolute;
+  z-index: 2;
+  top: 5px;
+  right: 5px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface-3);
+  color: var(--ink);
+  font-size: 23px;
+  cursor: pointer;
+}
+.catalog-star[aria-pressed=true] { color: var(--red, var(--ink)); }
+.script-result-row:has(.star-filter) { flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.script-result-row .star-filter { margin-right: auto; }
