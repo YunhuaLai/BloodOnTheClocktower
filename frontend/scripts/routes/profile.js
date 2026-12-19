@@ -28,14 +28,16 @@ export function mountProfile(app) {
   document.title = "我的档案 · 血染钟楼对局房间";
   let currentKey;
   let online;
+  let lastAccountMarkup;
   function draw() {
     const key = "player-profile:v1:" + (getNotesSpaceId() || "guest");
     const games = ensureNotesState().games;
     const hosted = games.filter(game => game.mode === "storyteller").length;
     const recent = [...games].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0, 5);
-    const signedIn = getCloudState().signedIn;
+    const { signedIn, configured } = getCloudState();
     if (currentKey !== key || online !== signedIn) {
       online = signedIn;
+      lastAccountMarkup = undefined;
       currentKey = key;
       const profile = readProfile(key);
       const name = profile.name || (getNotesSpaceId() ? "钟楼玩家" : "游客");
@@ -64,6 +66,7 @@ export function mountProfile(app) {
           ${signedIn ? `<div data-room-inbox></div><p data-room-feedback role="status"></p>
             <small>最近 90 秒内打开本站并保持页面可见，即向好友显示在线。说书人可在「多人房间」邀请好友。</small>` : ""}
           <div class="friends-list">${signedIn ? "" : "<p>登录后可使用好友码添加好友、管理申请。</p>"}</div>
+          ${!signedIn && configured ? '<button class="primary-link" data-login-jump>登录并添加好友</button>' : ""}
         </section>
         <section class="profile-card"><div class="profile-row"><h2>最近编辑</h2><a href="/notes" data-link>全部对局 ›</a></div>
           <div class="profile-list"></div>
@@ -87,6 +90,12 @@ export function mountProfile(app) {
         if (picker.isConnected) draw();
       });
       const form = app.querySelector("form");
+      const login = app.querySelector("[data-login-jump]");
+      if (login) login.onclick = () => {
+        const account = app.querySelector(".profile-account");
+        account.scrollIntoView({ block: "center" });
+        account.querySelector("[data-cloud-field]")?.focus({ preventScroll: true });
+      };
       const saveOnline = signedIn && mountSocial(app.querySelector(".profile-friends"), form, key, (name, bio) => {
         app.querySelector(".profile-avatar").textContent = Array.from(name)[0];
         app.querySelector(".profile h1").textContent = name;
@@ -95,6 +104,7 @@ export function mountProfile(app) {
       form.querySelector('[type="button"]').onclick = () => {
         form.reset();
         form.closest("details").open = false;
+        form.closest("details").querySelector("summary").focus();
       };
       form.onsubmit = event => {
         event.preventDefault();
@@ -123,10 +133,14 @@ export function mountProfile(app) {
     app.querySelector(".profile-list").innerHTML = recent.length ? recent.map(recentGame).join("") :
       '<div class="profile-empty"><p>还没有对局笔记</p><a class="primary-link" href="/notes?create=1" data-link>新建对局</a></div>';
     app.querySelector('[data-notes-action="export-all-games"]').disabled = !games.length;
-    const focused = document.activeElement?.dataset?.cloudField;
-    app.querySelector(".profile-account").innerHTML = renderCloudPanel() ||
+    const account = app.querySelector(".profile-account");
+    const markup = renderCloudPanel() ||
       '<section class="profile-card"><h2>游客空间</h2><p>对局仅保存在本机</p></section>';
-    if (focused) app.querySelector("[data-cloud-field]")?.focus({ preventScroll: true });
+    if (lastAccountMarkup === markup) return;
+    lastAccountMarkup = markup;
+    const focused = document.activeElement?.dataset?.cloudField;
+    account.innerHTML = markup;
+    if (focused) account.querySelector("[data-cloud-field]")?.focus({ preventScroll: true });
   }
   draw();
   if (window.location.hash === "#account") app.querySelector("#account").scrollIntoView();
