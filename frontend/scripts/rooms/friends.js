@@ -42,6 +42,9 @@ function paint(data) {
   }
   const select = document.querySelector("dialog.notes-room [data-invite-friend]");
   if (select?.onchange) {
+    const version = JSON.stringify(data?.friends ?? null);
+    if (select.dataset.version === version) return;
+    select.dataset.version = version;
     const previous = select.value;
     const prompt = !data ? "暂时无法获取好友" : friends.size ? "选择好友" : "暂无好友，请先在我的档案添加";
     select.replaceChildren(new Option(prompt, ""));
@@ -52,6 +55,10 @@ function paint(data) {
     select.disabled = !friends.size;
     select.onchange();
   }
+}
+
+export function showCurrentPresence() {
+  paint(snapshot);
 }
 
 export async function refreshFriends() {
@@ -73,9 +80,14 @@ export function startFriends() {
     paint(null);
     void refreshFriends();
   });
-  document.addEventListener("visibilitychange", refreshFriends);
-  window.addEventListener("online", refreshFriends);
-  window.setInterval(refreshFriends, 25000);
+  function refreshPage() {
+    if (document.hidden || !getNotesSpaceId()) return;
+    document.querySelector(".profile-friends")?.dispatchEvent(new Event("friends-refresh"));
+    void refreshFriends();
+  }
+  document.addEventListener("visibilitychange", refreshPage);
+  window.addEventListener("online", refreshPage);
+  window.setInterval(refreshPage, 25000);
   void refreshFriends();
 }
 
@@ -112,13 +124,15 @@ export function bindInvite(dialog, room, current) {
   select.onchange = () => { send.disabled = sending || !select.value; };
   send.onclick = async () => {
     if (!current() || sending || !select.value) return;
-    const name = select.selectedOptions[0].text;
+    const id = select.value;
+    const name = snapshot?.friends.find(friend => friend.id === id)?.name || "好友";
     sending = true;
     send.disabled = true;
     status.textContent = "正在发送…";
     try {
-      const result = await request("invite", select.value, room);
-      status.textContent = result.error || "已邀请 " + name + "，10 分钟内有效。";
+      const result = await request("invite", id, room);
+      status.textContent = result.error || "已邀请「" + name + "」，10 分钟内有效。";
+      if (result.ok && select.value === id) select.value = "";
     } catch { status.textContent = "邀请失败，请重试。"; }
     finally {
       sending = false;

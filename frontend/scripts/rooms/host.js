@@ -50,15 +50,17 @@ export async function hostRoom() {
   dialog.className = "notes-room";
   dialog.innerHTML = `<h2>多人房间</h2><p role="status">连接中…</p><img alt="加入房间二维码" hidden>
     <label>邀请链接（最后一段为邀请码）<input readonly></label>
+    <button data-copy-room disabled>复制房间链接</button> <span role="status" data-copy-result></span>
     <p>链接 24 小时有效，持有者可看公共圆桌、认领座位。保持此局开启。关闭房间会删除所有房间笔记。</p>
-    <button>收起</button> <button disabled>关闭房间</button>
+    <button data-hide-room>收起</button> <button data-close-room disabled>关闭房间</button>
     <section hidden data-invite-panel><h3>邀请好友</h3>
       <select data-invite-friend aria-label="选择好友"></select>
       <button data-send-invite disabled>发送邀请</button>
       <p role="status" data-invite-status>好友可在「我的」查看邀请，10 分钟内有效。</p>
     </section>`;
   document.body.append(dialog);
-  const [hide, close] = dialog.querySelectorAll("button");
+  const hide = dialog.querySelector("[data-hide-room]");
+  const close = dialog.querySelector("[data-close-room]");
   const status = dialog.querySelector("p");
   hide.onclick = () => dialog.close();
   dialog.showModal();
@@ -94,6 +96,19 @@ export async function hostRoom() {
           const input = dialog.querySelector("input");
           input.value = url;
           input.onclick = () => input.select();
+          const copy = dialog.querySelector("[data-copy-room]");
+          const result = dialog.querySelector("[data-copy-result]");
+          copy.disabled = false;
+          copy.onclick = async () => {
+            try {
+              await navigator.clipboard.writeText(url);
+              result.textContent = "链接已复制";
+            } catch {
+              input.focus();
+              input.select();
+              result.textContent = "链接已选中，请手动复制";
+            }
+          };
           const image = dialog.querySelector("img");
           const q = qr(0, "M");
           q.addData(url);
