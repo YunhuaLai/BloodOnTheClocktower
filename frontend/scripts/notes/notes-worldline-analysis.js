@@ -1,4 +1,5 @@
 import { state } from "../state.js";
+import { evidenceMap } from "./evidence-map.js";
 import { buildDeductionInput, visible, actualPhase } from "./notes-replay.js";
 import { escapeHtml } from "../utils.js";
 import { getDraftOrPlayer } from "../notes-state.js";
@@ -236,12 +237,13 @@ function renderAnalysisPanel(game, analysis, excluded, gameId) {
     : 0;
 
   if (!analysis.observations.length && !analysis.unsupported.length && !excluded.length) {
-    return renderAnalysisGuide() + scenarios;
+    return renderAnalysisGuide() + scenarios + evidenceMap(game, analysis);
   }
 
   return `
     <section class="notes-analysis-panel notes-world-panel">
       ${scenarios}
+      ${evidenceMap(game, analysis)}
       <div class="notes-analysis-header">
         <div>
           <p class="eyebrow">局势推理</p>
@@ -268,6 +270,7 @@ function renderAnalysisPanel(game, analysis, excluded, gameId) {
           ? `
             ${renderConflictNotice(analysis)}
             ${renderSeatSummary(analysis)}
+
             ${renderSignals(analysis.signals)}
             ${renderCurrentStateNotice(analysis)}
             <div class="notes-world-list">
