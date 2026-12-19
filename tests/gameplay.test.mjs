@@ -1,4 +1,10 @@
 import test from "node:test";
+import {sheet} from "../frontend/scripts/studio.js";
+test("打印剧本只列所选相克与夜序，转义角色名",()=>{
+ const roles=[{name:"<甲>",type:"demon",id:"a"},{name:"乙",type:"townsfolk",id:"b"}];
+ const out=sheet(roles,[{roleIds:["a","b"],rule:"已选"},{roleIds:["a","c"],rule:"未选"}],[{roleIds:["a","b"],nightOrder:{first:["b","a"]}}]);
+ assert.match(out,/乙 → &lt;甲&gt;/);assert.match(out,/已选/);assert.doesNotMatch(out,/未选|<甲>/);
+});
 import {nightReview} from "../frontend/scripts/notes/night-review.js";
 test("夜间复核保留跳过和醉毒提示",()=>{
  const role={name:"测试"};
