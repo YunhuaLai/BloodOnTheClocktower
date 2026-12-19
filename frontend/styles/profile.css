@@ -94,6 +94,11 @@
 .profile-friends .profile-game { flex-wrap: wrap; gap: 8px; }
 .profile-friends .profile-game > div { flex: 1 1 130px; }
 .profile-friends h3 { margin: 20px 0 0; font-size: 16px; }
+.friend-presence { margin-left: 10px; color: var(--muted); font-size: 13px; }
+.friend-presence.is-online { color: var(--ink); font-weight: 700; }
+.friends-list, [data-room-inbox]:not(:empty) { margin-block: 16px; }
+.notes-room [data-invite-panel] { border-top: 1px solid var(--line); margin-top: 16px; }
+.notes-room [data-invite-friend] { max-width: 100%; min-height: 44px; padding: 8px; margin-right: 6px; }
 .profile-friends .friend-add { grid-template-columns: minmax(0, 1fr) auto; margin-top: 14px; }
 .profile-friends [role="status"]:not(:empty) { color: var(--red); margin-bottom: 12px; }
 .profile-signout { border-top: 1px solid var(--line); padding-top: 14px; }

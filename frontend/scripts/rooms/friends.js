@@ -1,0 +1,131 @@
+import { authedCloudRequest, getCloudState } from "../notes/notes-cloud.js";
+import { getNotesSpaceId, getNotesSpaceToken, onNotesSpaceChange } from "../notes-state.js";
+import { escapeHtml as html } from "../utils.js";
+
+function request(op, target = null, room_code = null) {
+  return authedCloudRequest("/rest/v1/rpc/player_room_social", {
+    method: "POST", body: { op, target, room_code },
+  });
+}
+
+let started = false;
+let sequence = 0;
+let snapshot = null;
+
+function paint(data) {
+  snapshot = data;
+  const nav = document.querySelector('[data-nav="profile"]');
+  const invites = data?.invites || [];
+  if (nav) {
+    const count = invites.length;
+    nav.textContent = count ? "我的 · " + count : "我的";
+    nav.setAttribute("aria-label", count ? "我的，收到 " + count + " 个房间邀请" : "我的");
+  }
+  const inbox = document.querySelector("[data-room-inbox]");
+  if (inbox) {
+    const items = invites.map(item => `<div class="profile-game">
+      <div><strong>${html(item.name)}</strong> 邀请你加入房间</div>
+      <button class="primary-link" data-response="join" data-id="${html(item.id)}">加入</button>
+      <button class="secondary-link" data-response="decline" data-id="${html(item.id)}">拒绝</button>
+    </div>`).join("");
+    const markup = items ? "<h3>房间邀请</h3><small>邀请发出后 10 分钟内有效，加入后可自行认领座位。</small>" + items : "";
+    if (inbox.dataset.version !== JSON.stringify(invites)) {
+      inbox.innerHTML = markup;
+      inbox.dataset.version = JSON.stringify(invites);
+    }
+  }
+  const friends = new Map(data?.friends.map(friend => [friend.id, friend]));
+  for (const label of document.querySelectorAll("[data-presence]")) {
+    const friend = friends.get(label.dataset.presence);
+    label.textContent = friend ? (friend.online ? "● 在线" : "○ 离线") : "状态未知";
+    label.classList.toggle("is-online", Boolean(friend?.online));
+  }
+  const select = document.querySelector("dialog.notes-room [data-invite-friend]");
+  if (select?.onchange) {
+    const previous = select.value;
+    const prompt = !data ? "暂时无法获取好友" : friends.size ? "选择好友" : "暂无好友，请先在我的档案添加";
+    select.replaceChildren(new Option(prompt, ""));
+    for (const friend of friends.values()) {
+      select.add(new Option(friend.name + (friend.online ? " · 在线" : " · 离线"), friend.id));
+    }
+    if (friends.has(previous)) select.value = previous;
+    select.disabled = !friends.size;
+    select.onchange();
+  }
+}
+
+export async function refreshFriends() {
+  const ticket = ++sequence;
+  if (!getNotesSpaceId() || !getCloudState().signedIn) return paint(null);
+  if (document.hidden) return;
+  try {
+    const result = await request("pulse");
+    if (ticket === sequence) paint(result);
+  } catch {
+    if (ticket === sequence) paint(null);
+  }
+}
+
+export function startFriends() {
+  if (started) return;
+  started = true;
+  onNotesSpaceChange(() => {
+    paint(null);
+    void refreshFriends();
+  });
+  document.addEventListener("visibilitychange", refreshFriends);
+  window.addEventListener("online", refreshFriends);
+  window.setInterval(refreshFriends, 25000);
+  void refreshFriends();
+}
+
+export function bindInbox(card) {
+  const inbox = card.querySelector("[data-room-inbox]");
+  const feedback = card.querySelector("[data-room-feedback]");
+  inbox.onclick = async event => {
+    const button = event.target.closest("[data-response]");
+    if (!button || inbox.inert) return;
+    const token = getNotesSpaceToken();
+    inbox.inert = true;
+    feedback.textContent = "正在处理…";
+    try {
+      const result = await request(button.dataset.response, button.dataset.id);
+      if (!inbox.isConnected || token !== getNotesSpaceToken()) return;
+      if (result.room) {
+        location.assign("/board#room-" + encodeURIComponent(result.room));
+        return;
+      }
+      feedback.textContent = result.error || "已拒绝邀请";
+      void refreshFriends();
+    } catch {
+      feedback.textContent = "处理失败，请刷新后重试。";
+    } finally { inbox.inert = false; }
+  };
+  paint(snapshot);
+}
+
+export function bindInvite(dialog, room, current) {
+  const select = dialog.querySelector("[data-invite-friend]");
+  const send = dialog.querySelector("[data-send-invite]");
+  const status = dialog.querySelector("[data-invite-status]");
+  let sending = false;
+  select.onchange = () => { send.disabled = sending || !select.value; };
+  send.onclick = async () => {
+    if (!current() || sending || !select.value) return;
+    const name = select.selectedOptions[0].text;
+    sending = true;
+    send.disabled = true;
+    status.textContent = "正在发送…";
+    try {
+      const result = await request("invite", select.value, room);
+      status.textContent = result.error || "已邀请 " + name + "，10 分钟内有效。";
+    } catch { status.textContent = "邀请失败，请重试。"; }
+    finally {
+      sending = false;
+      select.onchange();
+    }
+  };
+  dialog.querySelector("[data-invite-panel]").hidden = false;
+  paint(snapshot);
+  void refreshFriends();
+}

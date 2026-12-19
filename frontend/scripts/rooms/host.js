@@ -5,6 +5,7 @@ import { projectBoard } from "../notes/notes-board.js";
 import { publicDayTimer } from "../notes/notes-timers.js";
 import { state } from "../state.js";
 import qr from "./qr.js";
+import { bindInvite, refreshFriends } from "./friends.js";
 
 const call = (name, body) => authedCloudRequest("/rest/v1/rpc/notes_" + name, { method: "POST", body });
 let active;
@@ -35,7 +36,10 @@ export async function syncProfiles() {
 
 export async function hostRoom() {
   if (!getCloudState().signedIn) return alert("请先登录云同步。");
-  if (active?.current()) return active.dialog.showModal();
+  if (active?.current()) {
+    void refreshFriends();
+    return active.dialog.showModal();
+  }
   active?.finish();
   const id = getActiveGame().id;
   const space = getNotesSpaceToken();
@@ -47,7 +51,12 @@ export async function hostRoom() {
   dialog.innerHTML = `<h2>多人房间</h2><p role="status">连接中…</p><img alt="加入房间二维码" hidden>
     <label>邀请链接（最后一段为邀请码）<input readonly></label>
     <p>链接 24 小时有效，持有者可看公共圆桌、认领座位。保持此局开启。关闭房间会删除所有房间笔记。</p>
-    <button>收起</button> <button disabled>关闭房间</button>`;
+    <button>收起</button> <button disabled>关闭房间</button>
+    <section hidden data-invite-panel><h3>邀请好友</h3>
+      <select data-invite-friend aria-label="选择好友"></select>
+      <button data-send-invite disabled>发送邀请</button>
+      <p role="status" data-invite-status>好友可在「我的」查看邀请，10 分钟内有效。</p>
+    </section>`;
   document.body.append(dialog);
   const [hide, close] = dialog.querySelectorAll("button");
   const status = dialog.querySelector("p");
@@ -92,6 +101,7 @@ export async function hostRoom() {
           image.src = q.createDataURL(4);
           image.hidden = false;
           close.disabled = false;
+          bindInvite(dialog, code, current);
         }
         last = json;
         sent = Date.now();
