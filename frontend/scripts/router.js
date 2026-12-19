@@ -130,6 +130,15 @@ export async function renderRoute() {
     notesRoute?.releaseNotesSheet();
   }
 
+  if (segments.length === 1 && segments[0] === "teams") {
+    const [route, teams] = await Promise.all([loadNotesRoute(), import("./routes/teams.js"), ensureFullCatalog()]);
+    if (!isCurrentRender()) return;
+    window.scrollTo(0, 0);
+    ensureNotesState();
+    route.startCloudSync();
+    closeRoute = teams.mountTeams(app, navigateTo);
+    return;
+  }
   if (segments.length === 1 && segments[0] === "profile") {
     const [route, profile] = await Promise.all([loadNotesRoute(), import("./routes/profile.js"), ensureFullCatalog()]);
     if (!isCurrentRender()) return;

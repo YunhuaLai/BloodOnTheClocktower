@@ -1,0 +1,46 @@
+.profile.teams {
+  width: min(1000px, 100% - 32px);
+  grid-template-columns: minmax(0, 1fr);
+}
+.teams :is(h1,h2,p) { margin: 0; }
+.teams h1 { font-size: clamp(24px,4vw,34px); }
+.teams h2 { font-size: 20px; }
+.teams :is(p,small) { color: var(--muted); line-height: 1.6; white-space: pre-wrap; }
+.teams .team-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.teams :is(header,.team-member,.team-card > div).team-row { justify-content: space-between; }
+.teams nav button { margin-left: auto; }
+.teams :is(.primary-link,.secondary-link) {
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 10px; padding: 10px 14px; min-height: 42px; margin: 0;
+  font: inherit; font-size: 14px; border: 1px solid var(--line); cursor: pointer;
+  color: var(--ink); background: var(--surface); text-decoration: none;
+}
+.teams .primary-link { background: var(--ink); color: var(--on-fill); }
+.team-body,.team-card,.team-grid,.team-form,.team-counts,.team-filters,.teams label {
+  display: grid; gap: 14px; min-width: 0;
+}
+.team-body { grid-template-columns: minmax(0,1fr); }
+.team-grid,.team-form { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.teams :is(.wide,.team-form h2) { grid-column: 1/-1; }
+.team-counts { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.team-filters { grid-template-columns: 2fr 1fr 1.2fr 1fr; }
+.teams label { gap: 7px; font-size: 14px; }
+.teams :is(input,textarea,select) {
+  min-width: 0; width: 100%; padding: 10px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit;
+}
+.teams .team-card { color: var(--ink); text-decoration: none; gap: 10px; align-content: start; }
+.teams a.team-card:hover { border-color: var(--ink); }
+.team-tag { background: var(--surface-3); border-radius: 20px; padding: 5px 10px; font-size: 13px; }
+.team-card progress { width: 100%; height: 9px; accent-color: var(--ink); }
+.team-member { border-top: 1px solid var(--line); padding: 12px 0; margin-top: 10px; }
+.team-card form { align-items: end; }
+.teams summary { cursor: pointer; }
+.teams img { max-width: 100%; }
+.teams [role=status]:not(:empty) { padding: 12px; background: var(--surface-3); border-radius: 10px; }
+@media (max-width: 720px) {
+  .team-grid,.team-form { grid-template-columns: minmax(0,1fr); }
+  .team-filters { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .teams :is(input,textarea,select) { font-size: 16px; }
+  .teams :is(.primary-link,.secondary-link) { padding-inline: 10px; }
+}
