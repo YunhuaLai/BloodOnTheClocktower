@@ -44,3 +44,14 @@
   .teams :is(input,textarea,select) { font-size: 16px; }
   .teams :is(.primary-link,.secondary-link) { padding-inline: 10px; }
 }
+.team-panel, .team-panel form { display: grid; gap: 10px; min-width: 0; }
+.team-panel form button { justify-self: start; }
+.team-panel .team-member { margin-top: 0; }
+.team-ballot { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-top: 10px; }
+.teams .team-row > span { min-width: 0; }
+.teams [role=status]:not(:empty) { position: sticky; bottom: 88px; z-index: 1; }
+.teams nav.team-row { gap: 6px; }
+@media (max-width: 460px) {
+  .teams nav .primary-link, .teams nav .secondary-link { padding-inline: 7px; font-size: 13px; }
+  .team-ballot { grid-template-columns: minmax(0,1fr); }
+}
