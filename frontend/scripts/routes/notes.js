@@ -14,6 +14,7 @@ import { refreshSharePanel } from "../notes/notes-share-render.js";
 import { releaseNotesSheet, syncNotesSheet } from "../notes/notes-sheet.js";
 import { deleteSavedGames, openGameById, toggleGameFavorite } from "../notes/notes-game-actions.js";
 import { renderNotesPage } from "../notes/notes-shell.js";
+import { state } from "../state.js";
 
 export {
   deleteSavedGames,
@@ -96,6 +97,8 @@ export function renderNotesRoute(previousPath) {
   const params = new URLSearchParams(window.location.search);
   const shouldCreate = params.get("create") === "1";
   const requestedGameId = params.get("game") || "";
+  const launch = state.pendingTeamGame;
+  delete state.pendingTeamGame;
   const shareToken = params.get("share");
 
   // Coming to /notes from another page: a 分享 sheet left open there is gone.
@@ -114,6 +117,18 @@ export function renderNotesRoute(previousPath) {
   if (!shouldCreate && notes.games.some((game) => game.id === requestedGameId)) {
     window.history.replaceState({}, "", "/notes");
     openGameById(requestedGameId);
+    const game = notes.games.find(g=>g.id===requestedGameId);
+    if (game && launch===game && game.mode==="storyteller") {
+      notes.ui.activeTab="storyteller";
+      renderNotesPage();
+      import("../rooms/host.js").then(module=>{
+        if (notes===state.notes && notes.activeGameId===game.id && /^\/notes\/?$/.test(location.pathname)) return module.hostRoom();
+      }).catch(()=>alert("无法连接公共圆桌，请从小队详情继续主持。"));
+    } else if(game && params.get("replay")==="1") {
+      import("../replay/history.js").then(module=>{
+        if (notes===state.notes && notes.activeGameId===game.id && /^\/notes\/?$/.test(location.pathname)) module.openHistory(game);
+      }).catch(()=>alert("无法打开回放，请刷新后重试。"));
+    }
     return;
   }
 
