@@ -1,5 +1,6 @@
 import { authedCloudRequest } from "../notes/notes-cloud.js";
 import { escapeHtml as html } from "../utils.js";
+import { bindInbox, refreshFriends } from "../rooms/friends.js";
 
 const groups = [
   ["received", "收到的申请", [["accept", "接受"], ["decline", "拒绝"]]],
@@ -19,13 +20,16 @@ function renderFriends({ profile, links }) {
       const rows = links.filter(link => link.state === state);
       if (!rows.length && state !== "friend") return "";
       return `<h3>${title} · ${rows.length}</h3>${rows.map(row =>
-        `<div class="profile-game"><div><strong>${html(row.name)}</strong><p>${html(row.bio)}</p></div>
+        `<div class="profile-game"><div><strong>${html(row.name)}</strong>
+          ${state === "friend" ? `<span class="friend-presence" data-presence="${html(row.id)}">查询中…</span>` : ""}
+          <p>${html(row.bio)}</p></div>
           ${actions.map(([op, label]) => `<button class="secondary-link" data-social="${op}" data-id="${html(row.id)}">${label}</button>`).join("")}
         </div>`).join("") || "<p>还没有好友，把好友码发给一起玩过的伙伴吧。</p>"}`;
     }).join("")}`;
 }
 
 export function mountSocial(card, form, key, showProfile) {
+  bindInbox(card);
   const list = card.querySelector(".friends-list");
   const status = card.querySelector('[role="status"]');
   const alert = form.querySelector('[role="alert"]');
@@ -63,6 +67,7 @@ export function mountSocial(card, form, key, showProfile) {
         if (saving) form.closest("details").open = false;
       }
       list.innerHTML = renderFriends(data);
+      void refreshFriends();
       status.textContent = saving ? "资料已同步" : op === "send" ? "申请已发送" : "";
     } catch {
       if (saving) alert.textContent = "保存失败，请检查网络和登录状态后重试。";

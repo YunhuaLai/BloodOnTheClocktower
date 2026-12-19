@@ -61,6 +61,8 @@ export function mountProfile(app) {
         <section class="profile-card profile-friends">
           <div class="profile-row"><h2>好友</h2>${signedIn ? '<button class="secondary-link" data-social="load">刷新</button>' : ""}</div>
           <p role="status"></p>
+          ${signedIn ? `<div data-room-inbox></div><p data-room-feedback role="status"></p>
+            <small>最近 90 秒内打开本站并保持页面可见，即向好友显示在线。说书人可在「多人房间」邀请好友。</small>` : ""}
           <div class="friends-list">${signedIn ? "" : "<p>登录后可使用好友码添加好友、管理申请。</p>"}</div>
         </section>
         <section class="profile-card"><div class="profile-row"><h2>最近编辑</h2><a href="/notes" data-link>全部对局 ›</a></div>
