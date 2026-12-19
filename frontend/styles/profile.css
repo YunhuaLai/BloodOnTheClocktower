@@ -90,6 +90,12 @@
 .profile-backup button:disabled { opacity: .55; cursor: default; }
 .profile-account, .profile-account .notes-cloud { min-width: 0; }
 .profile-account .notes-cloud { border-radius: 14px; padding: clamp(16px, 4vw, 28px); }
+.profile-friends .profile-row { justify-content: space-between; flex-wrap: wrap; }
+.profile-friends .profile-game { flex-wrap: wrap; gap: 8px; }
+.profile-friends .profile-game > div { flex: 1 1 130px; }
+.profile-friends h3 { margin: 20px 0 0; font-size: 16px; }
+.profile-friends .friend-add { grid-template-columns: minmax(0, 1fr) auto; margin-top: 14px; }
+.profile-friends [role="status"]:not(:empty) { color: var(--red); margin-bottom: 12px; }
 .profile-signout { border-top: 1px solid var(--line); padding-top: 14px; }
 .profile-signout button { color: var(--red); }
 .notes-cloud-summary {

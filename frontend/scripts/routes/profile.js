@@ -1,5 +1,7 @@
+import {club} from "./club.js";
 import { ensureNotesState, getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
-import { onCloudChange } from "../notes/notes-cloud.js";
+import { getCloudState, onCloudChange } from "../notes/notes-cloud.js";
+import { mountSocial } from "./profile-social.js";
 import { renderCloudPanel } from "../notes/notes-cloud-render.js";
 import { handleNotesImportFile } from "../notes-actions.js";
 import { escapeHtml as html } from "../utils.js";
@@ -22,17 +24,18 @@ function recentGame(game) {
     <small>${stamp}　›</small></a>`;
 }
 
-import {club} from "./club.js";
-
 export function mountProfile(app) {
   document.title = "我的档案 · 血染钟楼对局房间";
   let currentKey;
+  let online;
   function draw() {
     const key = "player-profile:v1:" + (getNotesSpaceId() || "guest");
     const games = ensureNotesState().games;
     const hosted = games.filter(game => game.mode === "storyteller").length;
     const recent = [...games].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0, 5);
-    if (currentKey !== key) {
+    const signedIn = getCloudState().signedIn;
+    if (currentKey !== key || online !== signedIn) {
+      online = signedIn;
       currentKey = key;
       const profile = readProfile(key);
       const name = profile.name || (getNotesSpaceId() ? "钟楼玩家" : "游客");
@@ -47,7 +50,7 @@ export function mountProfile(app) {
             <form>
               <label>昵称<input name="nickname" maxlength="20" required value="${html(name)}"></label>
               <label>个人签名<input name="bio" maxlength="80" value="${html(profile.bio)}" placeholder="写一句你的开场白"></label>
-              <small>资料仅保存在此浏览器，按账号和游客空间分别保存。</small>
+              <small>${signedIn ? "保存后昵称和签名将同步到账号，好友和申请双方可见。对局笔记不会分享。" : "资料仅保存在此浏览器，按账号和游客空间分别保存。"}</small>
               <div class="profile-row"><button class="primary-link">保存</button><button type="button" class="secondary-link">取消</button></div>
               <span role="alert"></span>
             </form>
@@ -55,6 +58,11 @@ export function mountProfile(app) {
           <div class="profile-stats"></div>
           <button class="secondary-link profile-details" data-notes-action="statistics">详细统计</button>
         </div>
+        <section class="profile-card profile-friends">
+          <div class="profile-row"><h2>好友</h2>${signedIn ? '<button class="secondary-link" data-social="load">刷新</button>' : ""}</div>
+          <p role="status"></p>
+          <div class="friends-list">${signedIn ? "" : "<p>登录后可使用好友码添加好友、管理申请。</p>"}</div>
+        </section>
         <section class="profile-card"><div class="profile-row"><h2>最近编辑</h2><a href="/notes" data-link>全部对局 ›</a></div>
           <div class="profile-list"></div>
         </section>
@@ -77,6 +85,11 @@ export function mountProfile(app) {
         if (picker.isConnected) draw();
       });
       const form = app.querySelector("form");
+      const saveOnline = signedIn && mountSocial(app.querySelector(".profile-friends"), form, key, (name, bio) => {
+        app.querySelector(".profile-avatar").textContent = Array.from(name)[0];
+        app.querySelector(".profile h1").textContent = name;
+        app.querySelector(".profile h1 + p").textContent = bio || "还没有填写个人签名";
+      });
       form.querySelector('[type="button"]').onclick = () => {
         form.reset();
         form.closest("details").open = false;
@@ -91,6 +104,7 @@ export function mountProfile(app) {
           alert.textContent = "请填写昵称";
           return;
         }
+        if (saveOnline) return saveOnline(name, bio);
         try {
           localStorage.setItem(key, JSON.stringify({ name, bio }));
         } catch {
