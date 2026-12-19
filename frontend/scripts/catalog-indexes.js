@@ -110,6 +110,7 @@ export function renderScriptIndex() {
 
     <section class="section catalog-section" id="scripts" aria-labelledby="scriptsTitle">
       ${renderScriptControls()}
+      <details><summary>自制剧本 · 编辑、分享与打印</summary><div id="studio"></div></details>
       <div class="script-result-row">
         <label class="star-filter"><input type="checkbox" id="scriptStars">只看收藏</label>
         <span id="scriptResultCount"></span>
@@ -118,6 +119,8 @@ export function renderScriptIndex() {
     </section>
   `;
 
+  const studio = document.getElementById("studio");
+  if (studio?.parentElement) import("./studio.js").then(({mountStudio})=>mountStudio(studio,state));
   bindFavorites("script",renderScripts,resetScriptRenderLimit);
   renderScripts();
 }

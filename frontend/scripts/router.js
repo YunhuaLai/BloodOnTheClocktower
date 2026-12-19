@@ -90,7 +90,7 @@ export function scrollToHash() {
   }
 
   requestAnimationFrame(() => {
-    const target = document.querySelector(window.location.hash);
+    const target = document.querySelector(window.location.hash.startsWith("#studio=") ? "#studio" : window.location.hash);
     if (target) {
       target.scrollIntoView();
     }
