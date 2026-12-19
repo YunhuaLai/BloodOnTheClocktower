@@ -22,6 +22,8 @@ function recentGame(game) {
     <small>${stamp}　›</small></a>`;
 }
 
+import {club} from "./club.js";
+
 export function mountProfile(app) {
   document.title = "我的档案 · 血染钟楼对局房间";
   let currentKey;
@@ -65,8 +67,11 @@ export function mountProfile(app) {
             <input type="file" accept=".json,application/json" data-notes-import hidden>
           </div>
         </section>
+        <section class="profile-card" data-club></section>
         <div class="profile-account" id="account"></div>
       </section>`;
+      const clubhouse = app.querySelector("[data-club]");
+      if (clubhouse) club(clubhouse,key,getNotesSpaceId(),games);
       const picker = app.querySelector("[data-notes-import]");
       picker.onchange = () => handleNotesImportFile(picker, () => {
         if (picker.isConnected) draw();
