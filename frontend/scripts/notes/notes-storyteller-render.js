@@ -862,6 +862,8 @@ export function nightProgress(items, saved = {}) {
   return { keys, pending, current, index: keys.indexOf(current) };
 }
 
+import { nightReview } from "./night-review.js";
+
 function renderGuide(game, items) {
   if (game.phaseType !== "night" || !items.some(item => item.player)) return "";
   const saved = game.storyteller?.nights?.[game.phaseNumber] || {};
@@ -883,6 +885,10 @@ function renderGuide(game, items) {
       <div>${index ? button("jump", "上一步", keys[index - 1]) : ""}
       ${button("show", "大字展示")} ${button("save", "保存进度")} ${button("skip", "跳过")} ${button("done", "确认继续")}</div>` : ""}
     <div>遗漏检查 · ${pending.length} 项待复核</div>
+    <details><summary>天亮前核对 · 跳过、醉毒与异常行动</summary>
+      <p>点击返回对应步骤。检查提示仅供裁定，特殊能力和状态到期请手动核实。</p>
+      ${nightReview(items,keys,saved.steps).map(r=>button("jump",r.label,r.key)).join(" ") || "未发现待核对项"}
+    </details>
     <div>${keys.map((key, i) => button("jump", (i + 1) + " " + items[i].role.name +
       ({ done: " ✓", skip: " 已跳过" }[saved.steps?.[key]?.status] || " 待办"), key)).join(" ")}</div>
     ${finished ? "" : button("finish", "结束向导")}
@@ -912,7 +918,10 @@ export function runNightGuide(game, action, button) {
   const saved = nights[game.phaseNumber] ||= { steps: {} };
   const items = getNightOrderRoles(game);
   const { keys, current, index, pending } = nightProgress(items, saved);
-  if (action === "guide-finish" && !window.confirm(`还有 ${pending.length} 项未确认（含跳过）。已核对到期状态并结束本夜向导？`)) return;
+  if (action === "guide-finish") {
+    const review = nightReview(items, keys, saved.steps).map(r => r.label);
+    if (!window.confirm([...review, "已核对状态到期并结束本夜向导？"].join("\n"))) return;
+  }
   if (current && root.querySelector("[data-target-seat]")) {
     saved.steps[current] = {
       message, target: root.querySelector("[data-target-seat]").value,
