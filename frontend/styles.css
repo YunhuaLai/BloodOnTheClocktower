@@ -5,6 +5,7 @@
 @import url("./styles/notes.css");
 @import url("./styles/responsive.css");
 @import url("./styles/profile.css");
+@import url("./styles/teams.css");
 
 .field-kit { border-bottom: 1px solid var(--line); }
 .field-kit summary { cursor: pointer; padding-block: 13px; font-weight: 600; }
