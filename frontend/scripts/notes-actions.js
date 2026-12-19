@@ -5,6 +5,7 @@ import { editFact } from "./notes/notes-fact-controls.js";
 import { captureSummaries } from "./notes/notes-phase-summary.js";
 import { savePhase } from "./notes/notes-replay.js";
 import { timerAction, timerSetting } from "./notes/notes-timers.js";
+import { kitAction } from "./notes/field-kit.js";
 import { arrangeSeats, editRoster } from "./notes/notes-roster.js";
 import { flushNotesState, getNotesSaveProblem, getNotesSpaceId } from "./notes-state.js";
 import { saveNotesState, ensureNotesState, getActiveGame, getNotesSpaceToken, markNotesSetupDraftEdited } from "./notes-state.js";
@@ -401,6 +402,10 @@ export function handleNotesAction(button) {
   const notes = ensureNotesState();
   const game = getActiveGame();
 
+  if (game && (action === "brief" || action?.startsWith("task-"))) {
+    if (kitAction(game, button)) renderNotesPage();
+    return;
+  }
   if (action === "statistics") {
     const token = getNotesSpaceToken();
     import("./statistics/dialog.js").then(module => {

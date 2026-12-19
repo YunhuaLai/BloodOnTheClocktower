@@ -66,7 +66,7 @@ export function getShareUrl(token) {
 }
 
 /** Link and file sharing use the same public projection. Backup export is separate. */
-export function createSharePayload(game, scope = "public") {
+export function createSharePayload({ checklist, ...game }, scope = "public") {
   if (scope === "truth") return publishTruth(game);
   if (scope === "full") {
     const { favorite, ...backup } = game;

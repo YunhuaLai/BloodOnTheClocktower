@@ -59,6 +59,8 @@ async function loadFrontend(t) {
     stateModule: await load("state.js"),
     notes: await load("notes-state.js"),
     shell: await load("notes/notes-shell.js"),
+    kit: await load("notes/field-kit.js"),
+    sharing: await load("notes/notes-share.js"),
     actions: await load("notes-actions.js"),
     gameActions: await load("notes/notes-game-actions.js"),
   };
@@ -86,6 +88,61 @@ function openGame(modules, mode = "player", phase = { phaseType: "day", phaseNum
   modules.shell.renderNotesPage();
   return game;
 }
+
+test("briefs require confirmation, preserve claims and keep the checklist private", async t => {
+  const m = await loadFrontend(t);
+  const game = openGame(m);
+  const p = player(game, 3);
+  const { parseBrief, applyBrief, kitAction } = m.kit;
+  const record = raw => applyBrief(game, parseBrief(raw, 1, "notes"));
+  window.confirm = () => false;
+  assert.equal(record("3号跳厨师"), false);
+  assert.equal(p.claim, "");
+  window.confirm = () => true;
+  record("3号跳厨师");
+  record("３跳洗衣妇");
+  assert.deepEqual(p.claimHistory.map(c => c.role), ["厨师", "洗衣妇"]);
+  record("3信息 查好");
+  record("3信息 第二晚");
+  assert.equal(p.extraInfo, "查好；第二晚");
+  record("3可疑");
+  assert.equal(p.alignment, "suspect");
+  const row = { dataset:{index:"0"}, querySelectorAll:() => [{value:"3"}],
+    querySelector:() => ({value:"private checklist item"}) };
+  const task = action => kitAction(game, {parentElement:row, dataset:{notesAction:action}, checked:true});
+  task("task-save");
+  task("task-toggle");
+  assert.equal(m.notes.normalizeGame(game,0).checklist[0].playerId,p.id);
+  assert.equal(game.checklist[0].done,true);
+  assert.doesNotMatch(JSON.stringify(m.sharing.createSharePayload(game)), /private checklist item/);
+  task("task-delete");
+  assert.equal(game.checklist.length,0);
+});
+
+test("whole-game screen lock works without a countdown and releases on exit", async t => {
+  const m = await loadFrontend(t);
+  const timers = await import(pathToFileURL(path.join(m.directory, "notes/notes-timers.js")).href);
+  const original = Object.getOwnPropertyDescriptor(global, "navigator");
+  t.after(() => {
+    if (original) Object.defineProperty(global,"navigator",original);
+    else delete global.navigator;
+  });
+  const device = {};
+  Object.defineProperty(global,"navigator",{configurable:true,value:device});
+  assert.match(timers.renderTimers("", "test"), /不支持屏幕常亮/);
+  let locks = 0;
+  device.wakeLock = {async request(kind) {
+    assert.equal(kind,"screen");
+    locks++;
+    return {async release() { locks--; }};
+  }};
+  document.querySelector = () => ({querySelector:() => ({querySelector:() => ({})})});
+  timers.timerSetting({dataset:{timerSetting:"alwaysAwake"},checked:true});
+  await Promise.resolve();
+  assert.equal(locks,1);
+  timers.detachTimers();
+  assert.equal(locks,0);
+});
 
 function button(action, dataset = {}) {
   return { dataset: { notesAction: action, ...dataset }, closest: () => null };

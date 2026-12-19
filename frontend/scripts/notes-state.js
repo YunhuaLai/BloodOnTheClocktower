@@ -1072,6 +1072,10 @@ export function normalizeGame(game, index) {
     createdAt,
     updatedAt: game?.updatedAt || createdAt,
     players: normalizedPlayers,
+    ...(Array.isArray(game.checklist) ? {
+      checklist: game.checklist.filter(item => typeof item?.text === "string" && item.text.trim())
+        .map(item => ({ text:item.text.slice(0,240), playerId:String(item.playerId || ""), done:item.done === true })),
+    } : {}),
     timeline: timeline.map((entry, entryIndex) =>
       normalizeTimelineEntry(entry, game, entry?.id || allocateTimelineId(entryIndex + 1)),
     ).filter((entry) => entry.text),

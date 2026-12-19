@@ -61,6 +61,46 @@ export function renderTermIndex() {
   renderTerms();
 }
 
+const favoriteKey = "botc.catalog.favorites.v1";
+function readFavorites() {
+  try {
+    const ids = JSON.parse(window.localStorage.getItem(favoriteKey));
+    return new Set(Array.isArray(ids) ? ids : []);
+  } catch { return new Set(); }
+}
+let favorites = readFavorites();
+
+function favoriteButton(kind, item) {
+  const key = kind + ":" + item.id;
+  const on = favorites.has(key);
+  return `<button type="button" class="catalog-star" data-star="${escapeHtml(key)}"
+    aria-label="收藏${escapeHtml(item.name)}" aria-pressed="${on}">${on ? "★" : "☆"}</button>`;
+}
+
+function bindFavorites(kind, render, reset) {
+  const grid = document.querySelector("#" + kind + "Grid");
+  const filter = document.querySelector("#" + kind + "Stars");
+  if (!filter || !grid) return;
+  favorites = readFavorites();
+  filter.onchange = () => { reset(); render(); };
+  grid.onclick = event => {
+    const button = event.target.closest("[data-star]");
+    if (!button) return;
+    const key = button.dataset.star;
+    const next = readFavorites();
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    try { window.localStorage.setItem(favoriteKey, JSON.stringify([...next])); }
+    catch { window.alert("无法保存收藏，请检查本机存储权限。"); return; }
+    favorites = next;
+    if (filter.checked) render();
+    else {
+      button.setAttribute("aria-pressed", String(next.has(key)));
+      button.textContent = next.has(key) ? "★" : "☆";
+    }
+  };
+}
+
 export function renderScriptIndex() {
   resetScriptRenderLimit();
   document.title = "板子目录 · 血染钟楼百科";
@@ -71,12 +111,14 @@ export function renderScriptIndex() {
     <section class="section catalog-section" id="scripts" aria-labelledby="scriptsTitle">
       ${renderScriptControls()}
       <div class="script-result-row">
+        <label class="star-filter"><input type="checkbox" id="scriptStars">只看收藏</label>
         <span id="scriptResultCount"></span>
       </div>
       <div class="script-grid" id="scriptGrid"></div>
     </section>
   `;
 
+  bindFavorites("script",renderScripts,resetScriptRenderLimit);
   renderScripts();
 }
 
@@ -105,6 +147,7 @@ export function renderRoleIndex() {
       </div>
 
       <div class="script-result-row role-result-row" aria-live="polite">
+        <label class="star-filter"><input type="checkbox" id="roleStars">只看收藏</label>
         <span id="roleResultCount"></span>
         <button type="button" class="catalog-scope-toggle" id="roleScopeToggle" data-catalog-action="toggle-role-scope"></button>
       </div>
@@ -113,6 +156,7 @@ export function renderRoleIndex() {
     </section>
   `;
 
+  bindFavorites("role",renderRoles,resetRoleRenderLimit);
   renderRoles();
   syncFilterButtons();
 }
@@ -268,7 +312,9 @@ function scriptMatchesSearch(script, query) {
 function getVisibleScripts() {
   const query = state.scriptQuery.trim();
   const indexedScripts = state.scripts.map((script, index) => ({ script, index }));
+  const starred = document.querySelector("#scriptStars")?.checked;
   const visibleScripts = indexedScripts.filter(({ script }) => {
+    if (starred && !favorites.has("script:" + script.id)) return false;
     const status = getScriptStatus(script);
     const matchesStatus =
       state.scriptStatusFilter === "all" || status === state.scriptStatusFilter;
@@ -329,6 +375,7 @@ export function renderScripts() {
       (script) => {
         const status = getScriptStatus(script);
         return `
+        <div class="star-card">${favoriteButton("script",script)}
         <a class="script-card" href="/scripts/${escapeHtml(script.id)}" data-link>
           <img src="${escapeHtml(script.image)}" alt="${escapeHtml(script.name)}氛围图" loading="lazy" decoding="async" />
           <div class="script-body">
@@ -344,7 +391,7 @@ export function renderScripts() {
               ${(script.tags || []).map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("")}
             </div>
           </div>
-        </a>
+        </a></div>
       `;
       },
     )
@@ -413,8 +460,9 @@ export function getRoleScriptSummary(role) {
  * Roles matching the type filter and search, split by scope. Most of the catalog comes from draft homebrew
  * scripts, so the default scope only lists roles that appear in a published script.
  */
-export function getRoleMatches(query) {
+export function getRoleMatches(query, starred = false) {
   const matched = state.roles.filter((role) => {
+    if (starred && !favorites.has("role:" + role.id)) return false;
     const matchesFilter = state.activeFilter === "all" || role.type === state.activeFilter;
     return matchesFilter && roleMatchesSearch(role, query);
   });
@@ -435,7 +483,7 @@ export function renderRoles() {
 
   const searchInput = document.querySelector("#searchInput");
   const query = searchInput?.value.trim() || "";
-  const { visible: visibleRoles, hiddenCount, showAll } = getRoleMatches(query);
+  const { visible: visibleRoles, hiddenCount, showAll } = getRoleMatches(query, document.querySelector("#roleStars")?.checked);
   const resultCount = document.querySelector("#roleResultCount");
   if (resultCount) {
     resultCount.textContent = `${visibleRoles.length} 个角色`;
@@ -490,6 +538,7 @@ export function renderRoles() {
 
 function renderRoleCard(role) {
   return `
+    <div class="star-card">${favoriteButton("role",role)}
     <a class="role-card" href="/roles/${escapeHtml(role.id)}" data-link data-type="${escapeHtml(role.type)}">
       <header>
         <h3>${escapeHtml(role.name)}</h3>
@@ -497,7 +546,7 @@ function renderRoleCard(role) {
       </header>
       <p>${escapeHtml(getRoleAbilityText(role))}</p>
       <div class="script-name">${escapeHtml(getRoleScriptSummary(role))}</div>
-    </a>
+    </a></div>
   `;
 }
 
