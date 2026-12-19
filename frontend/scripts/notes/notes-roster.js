@@ -30,6 +30,10 @@ export function saveProfiles(space, rows, importing = false) {
   window.localStorage.setItem(key(space), JSON.stringify([...byName.values()]));
 }
 
+export function removeProfile(space,name) {
+  window.localStorage.setItem(key(space), JSON.stringify(profiles(space).filter(row=>row.name!==name)));
+}
+
 export function seats(draft) {
   return Array.from({ length: draft.playerCount }, (_, i) => ({
     name: clean(draft.roster?.[i]?.name), group: clean(draft.roster?.[i]?.group),
