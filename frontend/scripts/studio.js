@@ -46,7 +46,11 @@ export function mountStudio(root,state){
   if(!Array.isArray(v.ids)||!v.ids.every(id=>lookup.has(id))){status.textContent="包含未收录角色，未载入";return}
   selected=[...new Set(v.ids)];name.value=String(v.name||"我的剧本").slice(0,60);render();
  }
- q.oninput=search;name.onchange=render;
+ q.oninput=search;
+ // A blur-triggered render removes the role button between pointerdown and click.
+ name.oninput=()=>{
+  out.querySelector("h3").textContent=name.value+" · "+selected.length+" 个角色";
+ };
  history.onchange=()=>{if(history.value!=="")restore(versions[history.value])};
  root.onclick=e=>{
   const {add,remove}=e.target.dataset;
@@ -60,7 +64,7 @@ export function mountStudio(root,state){
   if(a>=0&&b>=0){selected.splice(b,0,...selected.splice(a,1));render()}
  };
  find("[data-save]").onclick=()=>{
-  const next=[{name:name.value,ids:selected,time:new Date().toLocaleString()},...versions].slice(0,50);
+  const next=[{name:name.value,ids:[...selected],time:new Date().toLocaleString()},...versions].slice(0,50);
   try{localStorage.setItem(key,JSON.stringify(next));versions=next;render();status.textContent="已保存，保留最近 50 版"}catch{status.textContent="保存失败，请导出备份"}
  };
  file.onchange=async()=>{
