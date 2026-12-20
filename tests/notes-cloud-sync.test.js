@@ -292,7 +292,7 @@ test("the server's CSP lets the page reach the Supabase project in cloud-config.
       .on("error", reject);
   });
   const connectSrc = csp.split(";").map((part) => part.trim()).find((part) => part.startsWith("connect-src"));
-  assert.equal(connectSrc, `connect-src 'self' ${new URL(url).origin}`);
+  assert.equal(connectSrc, `connect-src 'self' ${new URL(url).origin} wss://${new URL(url).host}`);
 });
 
 
