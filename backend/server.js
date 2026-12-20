@@ -65,7 +65,7 @@ function readCloudSyncOrigin() {
 }
 const CLOUD_SYNC_ORIGIN = readCloudSyncOrigin();
 const SECURITY_HEADERS = {
-  "Content-Security-Policy": `default-src 'self'; img-src 'self' https: data:; manifest-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'${CLOUD_SYNC_ORIGIN ? ` ${CLOUD_SYNC_ORIGIN}` : ""}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
+  "Content-Security-Policy": `default-src 'self'; img-src 'self' https: data:; manifest-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'${CLOUD_SYNC_ORIGIN ? ` ${CLOUD_SYNC_ORIGIN} ${CLOUD_SYNC_ORIGIN.replace(/^https:/, "wss:")}` : ""}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",

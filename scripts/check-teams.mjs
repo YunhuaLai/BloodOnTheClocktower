@@ -18,6 +18,11 @@ try {
   await db.exec("create table public.notes_games(id uuid); create table public.notes_shares(id uuid);");
   await db.exec(fs.readFileSync("supabase/migrations/20261213000100_notes_rooms.sql","utf8"));
   await db.exec(fs.readFileSync("supabase/migrations/20261219224731_team_sessions.sql","utf8"));
+  await db.exec(`create schema realtime;
+    create table realtime.signals(body jsonb,event text,topic text,private boolean);
+    create function realtime.send(jsonb,text,text,boolean) returns void language sql as
+    $$insert into realtime.signals values($1,$2,$3,$4)$$;`);
+  await db.exec(fs.readFileSync("supabase/migrations/20261220082246_team_live.sql","utf8"));
   let id = null;
   async function call(n,op,payload={}) {
     await db.exec(`reset role; set role ${n?"authenticated":"anon"}; set app.uid='${n?user(n):""}';`);
@@ -28,6 +33,10 @@ try {
   assert.ok((await call(0,"create",data)).error);
   id=(await call(1,"create",data)).id;
   assert.ok(id);
+  // Creating a team inserts both a team and an owner. Only one empty signal is sent.
+  await db.exec("reset role");
+  assert.deepEqual((await db.query("select * from realtime.signals")).rows,
+    [{body:{},event:"changed",topic:"team-lobby-v1",private:false}]);
   assert.equal((await call(0,"list"))[0].details,null);
   const join=(n,kind)=>call(n,"join",{kind,nickname:"member"+n});
   assert.equal((await join(2,"host")).id,id);

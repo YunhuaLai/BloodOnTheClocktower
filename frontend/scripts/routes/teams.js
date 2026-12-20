@@ -1,3 +1,4 @@
+import { watchLobby, patchDetail } from "./team-live.js";
 import { scheduleFields, datesFor, crewList, sessionPanels, launchTeamGame, recordResult } from "./team-sessions.js";
 import { managementFields, teamManagement, inboxView, friendChoices } from "./team-management.js";
 import { state } from "../state.js";
@@ -111,6 +112,7 @@ function listing(root, teams, mine) {
   }
   root.querySelector(".team-filters").oninput = render;
   render();
+  return next => { teams=next; render(); };
 }
 
 export function mountTeams(app, navigate) {
@@ -132,66 +134,112 @@ export function mountTeams(app, navigate) {
       ${signed?`<a data-link href="/teams?inbox" class="${inbox?"primary":"secondary"}-link">消息<span data-unread></span></a>`:""}
       ${signed?`<a data-link href="/teams?crews" class="${crews?"primary":"secondary"}-link">车队</a>`:""}
       <button class="secondary-link" data-op="reload">刷新</button></nav>
+    <small data-live aria-live="polite">正在连接…</small>
     <div class="team-body">正在加载…</div><div role="status"></div></section>`;
   const page = app.querySelector(".teams");
   const root = page.querySelector(".team-body");
   const msg = page.querySelector("[role=status]");
   const reload = () => navigate(location.pathname+location.search);
   let active = true, busy = false;
-  let currentTeam;
+  let currentTeam, live, updateList, boundary;
+  let revision=0, snapshot="", messageSnapshot="", initialized=false;
+  const indicator=page.querySelector("[data-live]");
+  let mode="正在连接…", failed=false;
+  const setMode=value=>{
+    mode=value;
+    indicator.textContent=failed?"同步延迟，正在重试":mode;
+  };
   const off = onNotesSpaceChange(()=>{ if(active) reload(); });
-  async function load() {
-    if (!signed && (mine||inbox||crews||again||params.has("round")||params.has("new"))) {
-      root.innerHTML = login;
+  const creating=(params.has("new")||again)&&!id;
+  async function updateInbox(valid) {
+    if(!signed) return;
+    const messages=await rpc("inbox");
+    if(!valid()||!Array.isArray(messages)) return;
+    const stamp=JSON.stringify(messages);
+    if(stamp===messageSnapshot) return;
+    messageSnapshot=stamp;
+    const unread=messages.filter(m=>!m.seen).length;
+    page.querySelector("[data-unread]").textContent=unread?" "+unread:"";
+    if(inbox) root.innerHTML=inboxView(messages);
+  }
+
+  async function updateBody(valid) {
+    if(inbox) return;
+    if(creating) {
+      if(initialized) return;
+      const groups=await rpc("crews");
+      let template={};
+      if (again) {
+        const [old]=await authedCloudRequest("/rest/v1/rpc/team_lobby",{method:"POST",body:{op:"detail",target:again}});
+        if(!valid()) return;
+        if(!old?.owner) { root.textContent="仅原房主可再约"; return; }
+        const next=new Date(old.starts);
+        next.setDate(next.getDate()+7*Math.max(1,Math.ceil((Date.now()+3600000-next)/604800000)));
+        template={...old,id:null,starts:+next,ends:+next+Date.parse(old.ends)-Date.parse(old.starts)};
+      }
+      if(valid()) root.innerHTML=editor(template,groups,params.get("crew"),!!again);
       return;
     }
-    if (signed) {
-      rpc("inbox").then(messages=>{
-        if (!active || !Array.isArray(messages)) return;
-        const unread = messages.filter(m=>!m.seen).length;
-        page.querySelector("[data-unread]").textContent = unread ? " "+unread : "";
-        if(inbox) root.innerHTML=inboxView(messages);
-      }).catch(()=>{ if(inbox) root.textContent="消息加载失败，请刷新重试"; });
-      if(inbox) return;
+    const data=await rpc(crews?"crews":id?"detail":mine?"mine":"list");
+    if(!valid()) return;
+    if(!Array.isArray(data)) throw Error("invalid lobby response");
+    const now=Date.now();
+    const times=data.flatMap(t=>[Date.parse(t.starts),Date.parse(t.ends)]).filter(Number.isFinite);
+    const stamp=JSON.stringify(data)+"|"+times.filter(t=>t<=now).length;
+    clearTimeout(boundary);
+    const next=times.reduce((min,t)=>t>now?Math.min(min,t):min,Infinity);
+    if(next-now<2147483000) boundary=setTimeout(()=>live?.request(),next-now+100);
+    if(snapshot===stamp) return;
+    if(crews) root.innerHTML=crewList(data);
+    else if(!id) {
+      if(updateList) updateList(data);
+      else updateList=listing(root,data,mine);
+    } else if(!data.length) {
+      currentTeam=null;
+      root.textContent="找不到该小队";
+    } else {
+      currentTeam=data[0];
+      if(params.has("edit")&&currentTeam.owner&&!currentTeam.played&&!currentTeam.cancelled&&Date.parse(currentTeam.starts)>now) {
+        if(!root.querySelector(".team-form")) root.innerHTML=editor(currentTeam);
+      } else patchDetail(root,detailView(currentTeam,signed));
     }
-    try {
-      if (params.has("round")) {
+    snapshot=stamp;
+  }
+
+  async function sync(afterWrite=false) {
+    if(!active || (busy && !afterWrite)) { if(active) live?.request(); return; }
+    const version=revision;
+    const valid=()=>active && version===revision && (!busy || afterWrite);
+    const [body,mail]=await Promise.allSettled([updateBody(valid),updateInbox(valid)]);
+    if(!valid()) return;
+    const error=body.reason || mail.reason;
+    failed=!!error;
+    setMode(mode);
+    if(body.status==="rejected" || (inbox && mail.status==="rejected")) {
+      if(!initialized) root.textContent=error?.status===404?"组队服务尚未启用":"加载失败，正在重试";
+    } else initialized=true;
+  }
+
+  async function load() {
+    if(!signed && (mine||inbox||crews||again||params.has("round")||params.has("new"))) {
+      indicator.textContent="";
+      root.innerHTML=login;
+      return;
+    }
+    if(params.has("round")) {
+      try {
         const match=await rpc("lookup",{round:params.get("round")});
-        if (active && match?.id) navigate(link(match.id));
-        else root.textContent="未找到关联小队";
-        return;
-      }
-      if (crews) {
-        root.innerHTML=crewList(await rpc("crews"));
-        return;
-      }
-      if((params.has("new")||again)&&!id) {
-        const groups=await rpc("crews");
-        let template={};
-        if (again) {
-          const [old]=await authedCloudRequest("/rest/v1/rpc/team_lobby",{method:"POST",body:{op:"detail",target:again}});
-          if (!old?.owner) { root.textContent="仅原房主可再约"; return; }
-          const next=new Date(old.starts);
-          next.setDate(next.getDate()+7*Math.max(1,Math.ceil((Date.now()+3600000-next)/604800000)));
-          template={...old,id:null,starts:+next,ends:+next+Date.parse(old.ends)-Date.parse(old.starts)};
-        }
-        root.innerHTML=editor(template,groups,params.get("crew"),!!again);
-        return;
-      }
-      const data = await rpc(id?"detail":mine?"mine":"list");
-      if(!active) return;
-      if(!id) listing(root,data,mine);
-      else if(!data.length) root.textContent="找不到该小队";
-      else {
-        currentTeam = data[0];
-        root.innerHTML = params.has("edit")&&currentTeam.owner?editor(currentTeam):detailView(currentTeam,signed);
-      }
-    } catch(error) {
-      root.textContent = error.status===404?"组队服务尚未启用":"小队加载失败，请稍后刷新重试";
+        if(active && match?.id) return navigate(link(match.id));
+      } catch {}
+      root.textContent="未找到关联小队";
+      return;
     }
+    await sync();
+    if(active) live=watchLobby(sync,setMode);
   }
   async function save(op, payload) {
-    if(busy) return;
+    if(busy||!active) return;
+    revision++;
     busy=true;
     try {
       if (["create","edit","join","schedule"].includes(op)) {
@@ -219,7 +267,13 @@ export function mountTeams(app, navigate) {
       msg.textContent="正在提交…";
       const result = await rpc(op,payload);
       if(!active) return;
-      if(result.error) msg.textContent=result.error;
+      if(result.error) {
+        msg.textContent=result.error;
+        live?.request();
+      } else if(["approve","reject","vote","confirm","remove","lock","read"].includes(op)) {
+        msg.textContent="";
+        await sync(true);
+      }
       else if(op==="start"||op==="reconnect") {
         try { launchTeamGame(currentTeam,result,navigate,op==="start"); }
         catch { msg.textContent="房间已创建，但无法打开笔记，请检查本机存储并刷新小队"; }
@@ -330,6 +384,8 @@ export function mountTeams(app, navigate) {
   return () => {
     active = false;
     off();
+    clearTimeout(boundary);
+    live?.stop();
     // The router awaits module loading even on a same-URL refresh. Retire the
     // old controls now so edits cannot land in a form about to be replaced.
     page.onsubmit = null;
