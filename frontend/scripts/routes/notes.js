@@ -9,7 +9,7 @@ import { ensureNotesState, onNotesSpaceChange, prepareNotesSetup } from "../note
 import { initCloudSync, onCloudChange, takeCloudDataChange } from "../notes/notes-cloud.js";
 import { handleCloudFormSubmit } from "../notes/notes-cloud-actions.js";
 import { refreshCloudPanel } from "../notes/notes-cloud-render.js";
-import { clearIncomingShare, closeSharePanel, loadIncomingShare, onShareChange } from "../notes/notes-share.js";
+import { clearIncomingShare, closeSharePanel, loadIncomingShare, onShareChange, openSharePanel } from "../notes/notes-share.js";
 import { refreshSharePanel } from "../notes/notes-share-render.js";
 import { releaseNotesSheet, syncNotesSheet } from "../notes/notes-sheet.js";
 import { deleteSavedGames, openGameById, toggleGameFavorite } from "../notes/notes-game-actions.js";
@@ -118,6 +118,11 @@ export function renderNotesRoute(previousPath) {
     window.history.replaceState({}, "", "/notes");
     openGameById(requestedGameId);
     const game = notes.games.find(g=>g.id===requestedGameId);
+    // ?panel=share: 从分享面板去登录，登录后回到这一局并重新打开分享面板（notes-share-actions.js）。
+    if (game && params.get("panel") === "share" && openSharePanel(game.id)) {
+      renderNotesPage();
+      return;
+    }
     if (game && launch===game && game.mode==="storyteller") {
       notes.ui.activeTab="storyteller";
       renderNotesPage();

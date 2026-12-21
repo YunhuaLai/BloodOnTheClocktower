@@ -248,7 +248,7 @@ function renderSummaryContent(cloud) {
     cloud.legacyCleanup || cloud.message?.tone === "error";
   const status = cloud.signedIn ? syncStatus(cloud) : "游客模式 · 仅存本机";
   return `<span role="status" class="notes-cloud-status${pending || cloud.status === "error" ? " is-error" : ""}">${escapeHtml(status)}${pending ? " · 有待处理事项" : ""}</span>
-    ${cloud.configured && !cloud.signedIn ? '<a href="/profile#account" data-link>登录并同步</a>' : ""}
+    ${cloud.configured && !cloud.signedIn ? '<a href="/profile?return=%2Fnotes#account" data-link data-keyboard>登录并同步</a>' : ""}
     <a href="/profile" data-link>我的档案 ›</a>`;
 }
 

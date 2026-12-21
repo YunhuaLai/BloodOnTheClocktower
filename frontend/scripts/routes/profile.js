@@ -5,6 +5,7 @@ import { mountSocial } from "./profile-social.js";
 import { renderCloudPanel } from "../notes/notes-cloud-render.js";
 import { handleNotesImportFile } from "../notes-actions.js";
 import { escapeHtml as html } from "../utils.js";
+import { releaseKeyboard } from "../keyboard-proxy.js";
 
 function readProfile(key) {
   try {
@@ -25,16 +26,34 @@ function recentGame(game) {
 }
 
 // 登录 / 云同步的唯一入口在档案页顶部（#account）。对局、组队、分享、好友里的「登录」都跳到这里，
-// 没登录时直接把光标放进邮箱框。
+// 没登录时直接把光标放进邮箱框（点按时叫出的键盘也交给它，见 keyboard-proxy.js）。
 function showAccount(app) {
   const account = app.querySelector("#account");
-  if (!account) return;
-  account.scrollIntoView({ block: "start" });
-  account.querySelector("[data-cloud-field]")?.focus({ preventScroll: true });
+  if (account) {
+    account.scrollIntoView({ block: "start" });
+    account.querySelector("[data-cloud-field]")?.focus({ preventScroll: true });
+  }
+  releaseKeyboard();
 }
 
-export function mountProfile(app) {
+// /profile?return=<站内路径>：从别处来登录的，登录后回到那里。只认本站路径（以单个 / 开头、解析后仍是本站）。
+export function readReturnPath(search, origin) {
+  const value = new URLSearchParams(search).get("return") || "";
+  if (!/^\/(?![/\\])/.test(value) || /[\s\u0000-\u001f]/.test(value)) return "";
+  try {
+    const url = new URL(value, origin);
+    return url.origin === origin ? `${url.pathname}${url.search}${url.hash}` : "";
+  } catch {
+    return "";
+  }
+}
+
+export function mountProfile(app, navigate) {
   document.title = "我的档案 · 血染钟楼对局房间";
+  const wantsAccount = window.location.hash === "#account";
+  let returnTo = getCloudState().signedIn ? "" : readReturnPath(window.location.search, window.location.origin);
+  // 地址只留 /profile：之后刷新不会再跳到登录卡片，也不会带着旧的返回地址。
+  if (wantsAccount || window.location.search) window.history.replaceState({}, "", "/profile");
   let currentKey;
   let online;
   let lastAccountMarkup;
@@ -43,7 +62,16 @@ export function mountProfile(app) {
     const games = ensureNotesState().games;
     const hosted = games.filter(game => game.mode === "storyteller").length;
     const recent = [...games].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0, 5);
-    const { signedIn, configured } = getCloudState();
+    const cloud = getCloudState();
+    const { signedIn, configured } = cloud;
+    // 登录成功就回去；要先在这里决定的事（导入游客对局、认领旧版对局）处理完再回去。
+    if (returnTo && signedIn && !cloud.guestImport && !cloud.unclaimed && navigate) {
+      const target = returnTo;
+      returnTo = "";
+      setTimeout(() => {
+        if (window.location.pathname === "/profile") navigate(target);
+      });
+    }
     if (currentKey !== key || online !== signedIn) {
       online = signedIn;
       lastAccountMarkup = undefined;
@@ -148,7 +176,7 @@ export function mountProfile(app) {
     if (focused) account.querySelector("[data-cloud-field]")?.focus({ preventScroll: true });
   }
   draw();
-  if (window.location.hash === "#account") showAccount(app);
+  if (wantsAccount) showAccount(app);
   const stopCloud = onCloudChange(draw);
   const stopSpace = onNotesSpaceChange(draw);
   return () => { stopCloud(); stopSpace(); };

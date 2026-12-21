@@ -7,6 +7,7 @@ import { downloadJson, getGameBackupFilename, openGameById } from "./notes-game-
 import { finishPlayerEdit } from "./notes-player-actions.js";
 import { noteSheetTrigger } from "./notes-sheet.js";
 import { renderNotesPage } from "./notes-shell.js";
+import { holdKeyboard } from "../keyboard-proxy.js";
 import {
   clearIncomingShare,
   closeSharePanel,
@@ -88,12 +89,16 @@ async function sendGameFile() {
 }
 
 // 登录表单只在档案页顶部（/profile#account）：关掉分享面板，再像点站内链接一样换到那一页（router.js 监听 popstate）。
+// 登录后回到这一局并重新打开分享面板（routes/notes.js 认 ?panel=share）。
 function goToCloudLogin(notes) {
+  const gameId = getSharePanelState().gameId || notes.activeGameId;
   finishPlayerEdit();
   closeSharePanel({ silent: true });
   notes.ui.timelineComposeOpen = false;
   notes.ui.phasePickerOpen = false;
-  window.history.pushState({}, "", "/profile#account");
+  const back = gameId ? `/notes?game=${encodeURIComponent(gameId)}&panel=share` : "/notes";
+  holdKeyboard();
+  window.history.pushState({}, "", `/profile?return=${encodeURIComponent(back)}#account`);
   window.dispatchEvent(new Event("popstate"));
 }
 

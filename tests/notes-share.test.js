@@ -363,8 +363,25 @@ test("signed out: 去登录云同步 closes the panel and opens the login card a
 
   modules.actions.handleNotesAction(button({ notesAction: "share-sign-in" }));
   assert.equal(modules.share.getSharePanelState().open, false);
-  assert.deepEqual(modules.pushed, ["/profile#account"]);
+  // 登录后回到这一局，并重新打开分享面板。
+  const back = `/notes?game=${encodeURIComponent(game.id)}&panel=share`;
+  assert.deepEqual(modules.pushed, [`/profile?return=${encodeURIComponent(back)}#account`]);
   assert.deepEqual(modules.dispatched, ["popstate"]);
+});
+
+test("coming back with ?game=<id>&panel=share opens that game with the 分享 panel, and cleans the address", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = addGame(modules, "回来分享");
+  modules.state.notes.activeGameId = "";
+  modules.state.notes.ui.screen = "home";
+  global.window.location.search = `?game=${encodeURIComponent(game.id)}&panel=share`;
+
+  modules.route.renderNotesRoute("/profile");
+  assert.equal(modules.state.notes.activeGameId, game.id);
+  const panel = modules.share.getSharePanelState();
+  assert.equal(panel.open, true);
+  assert.equal(panel.gameId, game.id);
+  assert.equal(modules.replaced.at(-1), "/notes");
 });
 
 test("storyteller shares only public information", async (t) => {

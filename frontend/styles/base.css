@@ -206,3 +206,17 @@ body.notes-route .footer {
 .footer a:hover {
   color: var(--red);
 }
+
+/* keyboard-proxy.js 的占位输入框：看不见、点不到，只用来在点按时叫出手机键盘。16px 防止 iOS 聚焦时放大页面。 */
+.keyboard-proxy {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  pointer-events: none;
+}

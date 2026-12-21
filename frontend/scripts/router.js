@@ -15,6 +15,7 @@ import {
 } from "./catalog-indexes.js";
 import { ensureNotesState, flushNotesState } from "./notes-state.js";
 import { app, state } from "./state.js";
+import { holdKeyboard } from "./keyboard-proxy.js";
 
 let savedSwipeState = null;
 let suppressSavedSwipeClick = false;
@@ -145,7 +146,7 @@ export async function renderRoute() {
     window.scrollTo(0, 0);
     ensureNotesState();
     route.startCloudSync();
-    closeRoute = profile.mountProfile(app);
+    closeRoute = profile.mountProfile(app, navigateTo);
     return;
   }
   if (segments.length === 1 && segments[0] === "board") {
@@ -263,6 +264,8 @@ document.addEventListener("click", (event) => {
   }
 
   event.preventDefault();
+  // 去登录卡片这类链接：点按时先把键盘叫出来（iOS 不会在异步加载之后再弹），见 keyboard-proxy.js。
+  if (link.hasAttribute("data-keyboard")) holdKeyboard();
   navigateTo(`${url.pathname}${url.search}${url.hash}`);
 });
 

@@ -10,7 +10,8 @@ import { downloadCalendar, overlappingTeams } from "./team-calendar.js";
 import { recruitText, copyText } from "./team-share.js";
 
 const roles = { pending:"玩家待审核", pending_host:"说书人待审核", player: "玩家", host: "说书人", organizer: "仅组织", wait: "候补", removed: "已移出" };
-const login = '<a class="primary-link" href="/profile#account" data-link>登录后组队</a>';
+// 登录在「我的」页顶部；登录后回到当前这一页（列表或某个小队）。
+const login = () => `<a class="primary-link" href="/profile?return=${encodeURIComponent(location.pathname + location.search)}#account" data-link data-keyboard>登录后组队</a>`;
 const local = value => {
   const d = new Date(value);
   return new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0,16);
@@ -78,7 +79,7 @@ function detailView(t, signed) {
   return `<article class="profile-card team-card">${summary(t,true)}
     <p>${h(t.intro)}</p>${t.details?`<strong>集合信息 · ${h(t.details)}</strong>`:""}
     ${!open?"":manage?`<div class="team-row"><a class="primary-link" data-link href="${link(t.id)}&edit">编辑小队</a>
-      <button data-op="cancel" class="secondary-link">取消活动</button></div>`:!signed?login:t.mine?
+      <button data-op="cancel" class="secondary-link">取消活动</button></div>`:!signed?login():t.mine?
       (t.mine==="removed"?"":`<button class="secondary-link" data-op="leave">${t.mine.startsWith("pending")?"撤回申请":"退出小队"}</button>`):
       `<form class="team-row">${nickname()}<button class="primary-link" value="${full?"wait":"player"}">${full?"申请候补":t.review?"申请加入":"加入玩家"}</button>
       ${t.host?"":'<button class="secondary-link" value="host">报名说书人</button>'}</form>`}
@@ -130,7 +131,7 @@ export function mountTeams(app, navigate) {
   });
   app.innerHTML = `<section class="profile teams">
     <header class="team-row"><h1>组队大厅</h1>
-      ${signed?'<a class="primary-link" data-link href="/teams?new">＋ 创建小队</a>':login}</header>
+      ${signed?'<a class="primary-link" data-link href="/teams?new">＋ 创建小队</a>':login()}</header>
     <nav class="team-row"><a data-link href="/teams" class="${mine||inbox||crews?"secondary":"primary"}-link">全部小队</a>
       <a data-link href="/teams?mine" class="${mine?"primary":"secondary"}-link">我的小队</a>
       ${signed?`<a data-link href="/teams?inbox" class="${inbox?"primary":"secondary"}-link">消息<span data-unread></span></a>`:""}
@@ -225,7 +226,7 @@ export function mountTeams(app, navigate) {
   async function load() {
     if(!signed && (mine||inbox||crews||again||params.has("round")||params.has("new"))) {
       indicator.textContent="";
-      root.innerHTML=login;
+      root.innerHTML=login();
       return;
     }
     if(params.has("round")) {
