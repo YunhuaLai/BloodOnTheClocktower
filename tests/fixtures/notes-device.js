@@ -96,7 +96,8 @@ function createDevice(t, { indexedDB = true, quota = Infinity } = {}) {
     Date.now = saved.now;
     if (saved.indexedDB) Object.defineProperty(globalThis, "indexedDB", saved.indexedDB);
     else delete globalThis.indexedDB;
-    fs.rmSync(directory, { recursive: true, force: true });
+    // 系统忙时，Windows 可能还占着刚读过的文件，删除要重试。
+    fs.rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   });
   return device;
 }

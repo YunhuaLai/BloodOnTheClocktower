@@ -149,7 +149,8 @@ async function exercise(browser, base, theme, width) {
     page.setDefaultTimeout(12000);
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
-    page.on("dialog", (dialog) => dialog.accept());
+    const dialogs = [];
+    page.on("dialog", (dialog) => { dialogs.push(dialog.message()); return dialog.accept(); });
     await page.goto(`${base}/notes`, { waitUntil: "domcontentloaded" });
     const panel = page.locator("[data-cloud-panel]");
     await panel.waitFor();
@@ -164,8 +165,11 @@ async function exercise(browser, base, theme, width) {
     const download = page.waitForEvent("download");
     await page.locator('[data-notes-action="export-all-games"]').click();
     const backup = await (await download).path();
+    const restored = page.waitForEvent("dialog");
     await page.locator("[data-notes-import]").setInputFiles(backup);
-    await page.locator(".profile-game").nth(1).waitFor();
+    await restored;
+    assert.match(dialogs.at(-1), /没有新的对局需要恢复：1 局和本机相同，已跳过/);
+    assert.equal(await page.locator(".profile-game").count(), 1, "restoring the same backup adds nothing");
     assert.equal(new URL(page.url()).pathname, "/profile");
     await login(page, "a@example.test");
     const conflict = panel.locator("[data-notes-cloud-conflicts]");

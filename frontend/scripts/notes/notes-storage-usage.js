@@ -65,9 +65,9 @@ async function readUsage() {
 }
 
 const PERSISTENCE_TEXT = new Map([
-  [true, "已开启：设备空间紧张时，浏览器不会自动清掉这里的对局。"],
-  [false, "未开启：设备空间紧张或很久不打开时，浏览器可能清掉本机的对局。"],
-  [null, "这个浏览器不支持，请定期备份或登录云同步。"],
+  [true, "持久存储已开启：设备空间紧张时，浏览器不会自动清掉这里的对局。"],
+  [false, "持久存储未开启：设备空间紧张或很久不打开时，浏览器可能清掉本机的对局。"],
+  [null, "这个浏览器不支持持久存储，请定期备份或登录云同步。"],
 ]);
 
 function renderUsage({ persistent, estimate, backups }) {
@@ -75,11 +75,12 @@ function renderUsage({ persistent, estimate, backups }) {
   const free = estimate?.quota ? estimate.quota - (estimate.usage || 0) : 0;
   return `<p>当前空间 ${games} 局对局，约 ${formatBytes(textBytes(size))}。${
     free > 0 ? `浏览器给本站的空间还剩约 ${formatBytes(free)}。` : ""}</p>
-    <p>持久存储${PERSISTENCE_TEXT.get(persistent)}</p>
-    ${persistent === false ? '<button type="button" class="secondary-link" data-storage="persist">申请持久存储</button>' : ""}
-    ${backups.map(({ savedAt, size: length, expiresAt }, index) => `<div class="profile-backup">
-      <p>升级存储前的原文（${escapeHtml(formatDay(savedAt))}，约 ${formatBytes(textBytes(length))}），
-        ${escapeHtml(formatDay(expiresAt))} 后自动删除。对局都已经搬到新的存储里，它只用来恢复旧版。</p>
+    <p>${PERSISTENCE_TEXT.get(persistent)}</p>
+    ${persistent === false ? '<div class="profile-backup"><button type="button" class="secondary-link" data-storage="persist">申请持久存储</button></div>' : ""}
+    ${backups.map(({ savedAt, size: length, expiresAt }, index) => `<p>升级存储前的原文（${
+      escapeHtml(formatDay(savedAt))}，约 ${formatBytes(textBytes(length))}），${
+      escapeHtml(formatDay(expiresAt))} 后自动删除。对局都已经搬到新的存储里，它只用来恢复旧版。</p>
+    <div class="profile-backup">
       <button type="button" class="secondary-link" data-storage="export" data-index="${index}">导出原文</button>
       <button type="button" class="secondary-link" data-storage="remove" data-index="${index}">现在删除</button>
     </div>`).join("")}
