@@ -103,6 +103,28 @@ function getGameVersion(game) {
 // ---------------------------------------------------------------------------------------------------
 // 发送方
 
+// 从分享面板去登录时记下这一局（本标签页的 sessionStorage）。回来时只有对得上才重新打开分享面板，
+// 别人拼出来的 ?panel=share 链接不会替已登录的人生成分享链接。
+const SHARE_RETURN_KEY = "botc-share-return";
+
+export function markShareReturn(gameId) {
+  try {
+    window.sessionStorage?.setItem(SHARE_RETURN_KEY, gameId);
+  } catch {
+    // 存不下只是回来时不自动打开分享面板。
+  }
+}
+
+export function takeShareReturn(gameId) {
+  try {
+    const marked = window.sessionStorage?.getItem(SHARE_RETURN_KEY);
+    window.sessionStorage?.removeItem(SHARE_RETURN_KEY);
+    return Boolean(gameId) && marked === gameId;
+  } catch {
+    return false;
+  }
+}
+
 export function getSharePanelState() {
   const cloud = getCloudState();
   return {

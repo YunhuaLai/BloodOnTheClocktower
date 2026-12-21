@@ -89,7 +89,7 @@
 }
 .profile-backup button:disabled { opacity: .55; cursor: default; }
 .profile-account, .profile-account .notes-cloud { min-width: 0; }
-/* 顶栏是 sticky 的：跳到 #account 时别让它盖住卡片标题。手机上顶栏矮一些，导航在底部。 */
+/* 顶栏是 sticky 的：跳到 #account 时别让它盖住卡片标题。顶栏在电脑和手机上都约 69px 高，再留一点空。 */
 .profile-account { scroll-margin-top: 84px; }
 .profile-account .notes-cloud { border-radius: 14px; padding: clamp(16px, 4vw, 28px); }
 .profile-friends .profile-row { justify-content: space-between; flex-wrap: wrap; }

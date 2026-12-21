@@ -15,6 +15,7 @@ import {
 } from "./catalog-indexes.js";
 import { ensureNotesState, flushNotesState } from "./notes-state.js";
 import { app, state } from "./state.js";
+import { holdKeyboard, releaseKeyboard } from "./keyboard-proxy.js";
 
 let savedSwipeState = null;
 let suppressSavedSwipeClick = false;
@@ -231,7 +232,7 @@ function navigateTo(url) {
   renderRoute().catch((error) => {
     console.error(error);
     renderLoadError();
-  });
+  }).finally(releaseKeyboard);
 }
 
 async function loadInitialCatalog() {
@@ -263,6 +264,8 @@ document.addEventListener("click", (event) => {
   }
 
   event.preventDefault();
+  // 去登录卡片这类链接：点按时先把键盘叫出来（iOS 不会在异步加载之后再弹），见 keyboard-proxy.js。
+  if (link.hasAttribute("data-keyboard")) holdKeyboard();
   navigateTo(`${url.pathname}${url.search}${url.hash}`);
 });
 
@@ -464,10 +467,11 @@ document.addEventListener("pointerup", (event) => {
 });
 
 window.addEventListener("popstate", () => {
+  // 页面画好（或加载失败）后，点按时叫出键盘的占位输入框就没用了（keyboard-proxy.js）。
   renderRoute().catch((error) => {
     console.error(error);
     renderLoadError();
-  });
+  }).finally(releaseKeyboard);
 });
 
 window.addEventListener("pagehide", flushNotesState);

@@ -125,6 +125,7 @@ async function loadFrontend(t, { search = "" } = {}) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-notes-share-"));
   const previous = { window: global.window, document: global.document, fetch: global.fetch };
   const storage = new Map();
+  const session = new Map();
   const supabase = createFakeSupabase();
   const appStub = { innerHTML: "", querySelector: () => null, querySelectorAll: () => [] };
   const replaced = [];
@@ -157,6 +158,11 @@ async function loadFrontend(t, { search = "" } = {}) {
       getItem: (key) => (storage.has(key) ? storage.get(key) : null),
       setItem: (key, value) => storage.set(key, String(value)),
       removeItem: (key) => storage.delete(key),
+    },
+    sessionStorage: {
+      getItem: (key) => (session.has(key) ? session.get(key) : null),
+      setItem: (key, value) => session.set(key, String(value)),
+      removeItem: (key) => session.delete(key),
     },
   };
   global.document = {
@@ -363,8 +369,50 @@ test("signed out: 去登录云同步 closes the panel and opens the login card a
 
   modules.actions.handleNotesAction(button({ notesAction: "share-sign-in" }));
   assert.equal(modules.share.getSharePanelState().open, false);
-  assert.deepEqual(modules.pushed, ["/profile#account"]);
+  // 登录后回到这一局，并重新打开分享面板。
+  const back = `/notes?game=${encodeURIComponent(game.id)}&panel=share`;
+  assert.deepEqual(modules.pushed, [`/profile?return=${encodeURIComponent(back)}#account`]);
   assert.deepEqual(modules.dispatched, ["popstate"]);
+});
+
+test("coming back with ?game=<id>&panel=share opens that game with the 分享 panel, and cleans the address", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = addGame(modules, "回来分享");
+  modules.share.openSharePanel(game.id);
+  modules.actions.handleNotesAction(button({ notesAction: "share-sign-in" }));
+  modules.state.notes.activeGameId = "";
+  modules.state.notes.ui.screen = "home";
+  global.window.location.search = `?game=${encodeURIComponent(game.id)}&panel=share`;
+
+  modules.route.renderNotesRoute("/profile");
+  assert.equal(modules.state.notes.activeGameId, game.id);
+  const panel = modules.share.getSharePanelState();
+  assert.equal(panel.open, true);
+  assert.equal(panel.gameId, game.id);
+  assert.equal(modules.replaced.at(-1), "/notes");
+});
+
+test("a ?panel=share link this tab did not start opens the game but not the 分享 panel", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = addGame(modules, "别人拼的链接");
+  modules.state.notes.activeGameId = "";
+  global.window.location.search = `?game=${encodeURIComponent(game.id)}&panel=share`;
+
+  modules.route.renderNotesRoute("");
+  assert.equal(modules.state.notes.activeGameId, game.id);
+  assert.equal(modules.share.getSharePanelState().open, false);
+});
+
+test("a ?game= that is not in this space lands on the game list with a clean address", async (t) => {
+  const modules = await loadFrontend(t);
+  global.window.sessionStorage.setItem("botc-share-return", "guest-only-game");
+  global.window.location.search = "?game=guest-only-game&panel=share";
+
+  modules.route.renderNotesRoute("/profile");
+  assert.equal(modules.state.notes.ui.screen, "home");
+  assert.equal(modules.share.getSharePanelState().open, false);
+  assert.equal(modules.replaced.at(-1), "/notes");  // The return marker is used up even though the game was not here.
+  assert.equal(global.window.sessionStorage.getItem("botc-share-return"), null);
 });
 
 test("storyteller shares only public information", async (t) => {
