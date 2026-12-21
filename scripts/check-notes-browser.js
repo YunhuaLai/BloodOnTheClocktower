@@ -38,6 +38,8 @@ async function exercise(browser, url, root, width, mode) {
     await action("new-game").waitFor();
     await page.waitForFunction(() => navigator.serviceWorker.controller, null, {timeout: 60000});
     const before = await version();
+    // 导入备份的入口在「我的档案」页。
+    await page.goto(new URL("/profile", url).href, { waitUntil: "domcontentloaded" });
     await page.locator("[data-notes-import]").setInputFiles("tests/fixtures/notes-backup-legacy-v2.json");
     await waitForSaved(games => games.length === 2, "imported games");
     await page.goto(url, { waitUntil: "domcontentloaded" });
