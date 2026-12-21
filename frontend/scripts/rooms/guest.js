@@ -12,10 +12,14 @@ async function post(path, body, token) {
       body: JSON.stringify(body),
     });
     const data = await response.json();
-    if (!response.ok) throw Error(data.message);
+    if (!response.ok) throw Object.assign(Error(data.message), { code: data.code });
     return data;
   } finally { clearTimeout(timeout); }
 }
+
+const POLL_MS = 2000;
+const POLL_MAX_MS = 30000;
+const SEAT_TAKEN = "23505"; // unique_violation: notes_seats allows one person per seat
 
 // A room identity never replaces the email account or activates notes sync.
 export async function identity(key, create) {
@@ -44,7 +48,8 @@ export function join(app, invitation) {
   const [claim, save] = controls.querySelectorAll("button");
   const select = controls.querySelector("select");
   const memo = controls.querySelector("textarea");
-  let stopped, timer, ticker, data, options, busy, mine;
+  let stopped, timer, ticker, data, options, busy, mine, polling;
+  let delay = POLL_MS;
   function show(row) {
     if (!row?.seat) return;
     mine = row.seat;
@@ -68,14 +73,35 @@ export function join(app, invitation) {
         await rpc("save", { message }, token);
         feedback.textContent = memo.value === message ? mine + " 号 · 已保存" : "仍有未保存的更改";
       }
-    } catch { feedback.textContent = claiming ? "认领失败，请检查座位和匿名登录配置后重试。" : "保存失败，内容仍在编辑框，请重试。"; }
+    } catch (error) {
+      feedback.textContent = !claiming ? "保存失败，内容仍在编辑框，请重试。"
+        : error.code === SEAT_TAKEN ? "这个座位刚被别人认领，请换一个座位。" : "认领失败，请检查网络后重试。";
+    }
     finally { busy = false; save.disabled = false; claim.disabled = !select.value; }
   };
   memo.oninput = () => { feedback.textContent = "有未保存的更改"; };
+  function stop() {
+    stopped = true;
+    clearTimeout(timer);
+    clearInterval(ticker);
+    document.removeEventListener("visibilitychange", wake);
+    window.removeEventListener("online", wake);
+  }
+  // Back in front of the player, or back online: ask at once. Hidden pages do not poll at all.
+  function wake() {
+    clearTimeout(timer);
+    if (!document.hidden) {
+      delay = POLL_MS;
+      refresh();
+    }
+  }
   async function refresh() {
+    if (stopped || polling) return;
+    polling = true;
     try {
       data = await rpc("read");
       if (stopped) return;
+      delay = POLL_MS;
       status.textContent = data.online ? "已连接" : "说书人暂时离线，显示上次状态";
       board.innerHTML = renderBoard(data.board);
       const free = data.board.players.map(p => p.seat).filter(s => !data.taken.includes(s));
@@ -95,17 +121,20 @@ export function join(app, invitation) {
       }
     } catch (error) {
       if (error.message === "unavailable") {
+        stop();
         status.textContent = "房间不存在或已关闭";
         board.replaceChildren();
-        clearInterval(ticker);
         claim.disabled = save.disabled = true;
         return;
       }
       status.textContent = "连接中断，自动重试中";
-    }
-    if (!stopped) timer = setTimeout(refresh, 2000);
+      delay = Math.min(delay * 2, POLL_MAX_MS);
+    } finally { polling = false; }
+    if (!stopped && !document.hidden) timer = setTimeout(refresh, delay);
   }
+  document.addEventListener("visibilitychange", wake);
+  window.addEventListener("online", wake);
   ticker = setInterval(() => { if (data?.board.end) board.innerHTML = renderBoard(data.board); }, 1000);
   refresh();
-  return () => { stopped = true; clearTimeout(timer); clearInterval(ticker); };
+  return stop;
 }

@@ -410,6 +410,8 @@ function roleMatchesSearch(role, query) {
 
   const haystack = [
     role.name,
+    role.englishName,
+    String(role.englishName || "").replaceAll("-", " "), // fortune-teller is also found as "fortune teller"
     getRoleScriptLabel(role),
     typeLabels[role.type],
     getRoleAbilityText(role),

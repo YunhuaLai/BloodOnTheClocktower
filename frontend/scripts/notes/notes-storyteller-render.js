@@ -875,7 +875,7 @@ function renderGuide(game, items) {
   const affected = game.players.filter(p => ["drunk", "poisoned"].includes(p.condition))
     .map(p => p.seat + (p.condition === "drunk" ? "号醉酒" : "号中毒"));
   const finished = saved.finished && keys.every(k => saved.steps?.[k]?.status);
-  return `<div class="story-night-detail" data-guide>
+  return `<div class="story-night-detail" data-guide data-step="${escapeHtml(current || "")}">
     <strong>夜间向导 · 已确认 ${keys.length - pending.length}/${keys.length} ${finished ? "· 已结束" : ""}</strong>
     <p>天亮前核对状态到期和特殊规则，手动更新标记。当前醉毒：${escapeHtml(affected.join("、") || "无")}</p>
     ${!finished && item ? `<h3>第 ${index + 1} 步 · ${escapeHtml(item.player.seat + "号 " + item.role.name)} ${escapeHtml(item.dormantReason)}</h3>
@@ -893,6 +893,19 @@ function renderGuide(game, items) {
       ({ done: " ✓", skip: " 已跳过" }[saved.steps?.[key]?.status] || " 待办"), key)).join(" ")}</div>
     ${finished ? "" : button("finish", "结束向导")}
   </div>`;
+}
+
+// Typing in the guide's two fields is kept at once, without a re-render: tapping anything else on the
+// page draws the guide again from what is stored. The step is the one the fields were drawn for.
+export function updateNightGuideDraft(game, target) {
+  const field = target.matches?.("[data-target-seat]") ? "target" : target.matches?.("[data-message-text]") ? "message" : "";
+  const key = field && target.closest("[data-guide]")?.dataset.step;
+  if (!key || game?.phaseType !== "night" || !game.storyteller) return "";
+  const nights = game.storyteller.nights ||= {};
+  const saved = nights[game.phaseNumber] ||= { steps: {} };
+  (saved.steps[key] ||= {})[field] = target.value;
+  saved.cursor = key;
+  return key;
 }
 
 export function runNightGuide(game, action, button) {

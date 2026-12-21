@@ -105,6 +105,16 @@ test("role search matches ability text, and reports matches hidden by the scope"
   assert.deepEqual(names(indexes.getRoleMatches("中毒").visible), []);
 });
 
+test("role search finds English names, with or without the hyphen", async (t) => {
+  const { state, indexes } = await loadCatalog(t);
+  state.roles = [{ ...roles[0], englishName: "fortune-teller" }, { ...roles[1], englishName: "poisoner" }];
+
+  assert.deepEqual(names(indexes.getRoleMatches("Poisoner").visible), ["投毒者"]);
+  for (const query of ["fortune-teller", "Fortune Teller", "fortune"]) {
+    assert.deepEqual(names(indexes.getRoleMatches(query).visible), ["占卜师"], query);
+  }
+});
+
 test("role cards show the ability and a short script line with published scripts first", async (t) => {
   const { indexes, elements } = await loadCatalog(t);
 
