@@ -178,6 +178,32 @@ enums:
     - demon_succession
     - global_info_rule
     - red_herring
+  # malfunction_source fields; the first value of each is the default (deductionMalfunctionTrigger: none).
+  deductionMalfunctionScope:
+    - one_player_per_night
+    - one_player_per_game
+    - one_player_per_trigger
+    - every_victim
+  deductionMalfunctionVictims:
+    - anyone
+    - townsfolk_neighbours
+    - choosers_of_source
+  deductionMalfunctionTrigger:
+    - source_death
+    - minion_executed
+    - minion_killed_at_night
+  deductionMalfunctionLasts:
+    - until_dusk
+    - until_next_night
+    - until_tomorrow_dusk
+    - three_nights
+    - while_source_alive
+    - rest_of_game
+  deductionMalfunctionVictimDies:
+    - next_night
+  deductionMalfunctionState:
+    - poisoned
+    - drunk
   deductionRegistration:
     - good
     - evil

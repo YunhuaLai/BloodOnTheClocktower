@@ -4,22 +4,9 @@
 import { constrain } from "./scenario.js";
 import { canBeFalse, checkObservation } from "./checkers.js";
 import { checkHardConstraints } from "./constraints.js";
-import { Problem, poisonDescriptor } from "./explain-problem.js";
+import { Problem } from "./explain-problem.js";
+import { malfunctionsBy } from "./malfunction-sources.js";
 import { drunkView, hasEvil, initialMinionSeats, registrationView, viewAt } from "./worlds.js";
-
-// Poisoning lasts from night N to day N; information from day N or night N shares night N.
-// Unphased (v2) rows have no night: each row of each source is its own slot.
-function nightSlot(observation) {
-  const number = Number(observation.phase?.number);
-  if (observation.phase && Number.isFinite(number)) {
-    return { key: `n${number}`, label: `第${number}夜` };
-  }
-
-  return {
-    key: `r${observation.sourceSeat}:${observation.rowIndex}`,
-    label: `第${observation.rowIndex}条记录时`,
-  };
-}
 
 function phaseLabel(phase) {
   return phase ? `第${phase.number}${phase.type === "night" ? "夜" : "天"}` : "";
@@ -105,16 +92,18 @@ function malfunctionCandidates(problem, observation, world, context) {
     candidates.push(problem.hypothesis({ id: `malfunction:${seat}`, kind: "malfunction", seat }));
   }
 
-  // After a succession the successor is the demon: a minion source acting then is another minion.
-  const afterSuccession =
-    Boolean(world.succession) && viewAt(world, observation.phase).demonSeat === world.succession.toSeat;
-  (effects.malfunctionSources || []).forEach(({ role }) => {
-    if (role.type === "minion" && problem.minionCapacity - (afterSuccession ? 1 : 0) <= 0) {
-      return;
-    }
-
-    candidates.push(problem.hypothesis(poisonDescriptor(role, seat, nightSlot(observation), afterSuccession)));
-  });
+  // Which source could have done it does not depend on the setup being tried.
+  if (!problem.malfunctions.has(observation)) {
+    const sources = effects.malfunctionSources || [];
+    problem.malfunctions.set(
+      observation,
+      sources.flatMap((source) => malfunctionsBy(source, observation, world, context)),
+    );
+  }
+  problem.malfunctions
+    .get(observation)
+    .filter(({ minionRole }) => !minionRole || problem.minionCapacity > (minionRole.restricted ? 1 : 0))
+    .forEach((descriptor) => candidates.push(problem.hypothesis(descriptor)));
   return candidates;
 }
 
@@ -201,7 +190,7 @@ function ruleCandidates(problem, observation, context) {
 }
 
 function ruleDescriptor(role) {
-  return { id: `rule:${role.id}`, kind: "rule", seat: null, roleName: role.name };
+  return { id: `rule:${role.id}`, kind: "rule", seat: null, roleName: role.name, demonRole: role.id };
 }
 
 function unexplained(problem, observation) {
@@ -294,6 +283,7 @@ function successionCandidates(problem, world) {
       toSeat,
       phaseText,
       roleName: mechanism.role.name,
+      demonRole: mechanism.role.type === "demon" ? mechanism.role.id : null,
       minionRole:
         mechanism.successor === "self" && mechanism.role.type === "minion"
           ? { roleId: mechanism.role.id, pin: toSeat }
@@ -303,10 +293,13 @@ function successionCandidates(problem, world) {
 }
 
 // goodFailures / held: the observations from good sources that are false / true in this world.
-function buildProblem(world, goodFailures, held, constraints, context) {
+// malfunctions: a map shared by the problems of one world, filled on the way.
+function buildProblem(world, goodFailures, held, constraints, context, malfunctions = new Map()) {
   const problem = new Problem({
+    malfunctions,
     maxDrunks: constraints.maxDrunks,
     minionCapacity: initialMinionSeats(world).length,
+    hiddenCapacity: [...context.seatInfo.values()].filter((info) => !info.role && !hasEvil(world, info.seat)).length,
     successorSeat: world.succession ? world.succession.toSeat : null,
   });
 
@@ -349,6 +342,7 @@ function buildProblem(world, goodFailures, held, constraints, context) {
         roleName: setupOption.role.name,
         delta: setupOption.delta,
         minionRole: setupOption.role.type === "minion" ? { roleId: setupOption.role.id, pin: null } : null,
+        demonRole: setupOption.role.type === "demon" ? setupOption.role.id : null,
       }),
     );
   }

@@ -107,3 +107,8 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: ''
+    worldEffects:
+      - type: malfunction_source
+        scope: every_victim
+        victims: townsfolk_neighbours
+        lasts: while_source_alive

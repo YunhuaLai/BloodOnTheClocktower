@@ -5,7 +5,8 @@
 //   has the matching world effect (effects.js):
 //     marked        the user marked the source drunk/poisoned
 //     drunk         the source is the drunk (self_malfunction; takes an outsider slot)
-//     poison        a malfunction_source poisoned the source that night (one target per night)
+//     poison        a malfunction_source made the source drunk or poisoned (malfunction-sources.js: who,
+//                   when and for how long; e.g. one target per night, or both neighbours at once)
 //     malfunction   generic "may malfunction": a poison_drunk role without worldEffects is in the
 //                   pool, or the notes hint at it
 //     herring       a good target always registers as the demon to the source (red_herring)
@@ -19,6 +20,8 @@
 // - minionRole: a minion-type role used by a hypothesis (poisoner, spy, baron, scarlet woman) takes
 //   one minion seat; each role takes at most one seat, each seat at most one role. One minion
 //   cannot both poison and be the Baron.
+// - demonRole: likewise the demon is one character: not a No Dashii and a Vortox at once.
+// - hiddenRole: a good source nobody good claims must be a good player whose claim is unknown.
 // - Setup modifiers (Baron) are tried as alternatives: the cheapest feasible one wins.
 //
 // Seat-level hypotheses are charged once however many failures they cover; poisoning the same
@@ -27,9 +30,9 @@
 // the greedy one) is kept and flagged.
 //
 // The work is split across files: explain-seats.js (per-seat facts), explain-problem.js (the
-// hypothesis model and its costs), explain-candidates.js (building a world's problem),
-// explain-solver.js (the search) and explain-describe.js (the texts). This file picks the setup
-// and assembles the result.
+// hypothesis model and its costs), malfunction-sources.js (what each drunk/poison source can do),
+// explain-candidates.js (building a world's problem), explain-solver.js (the search) and
+// explain-describe.js (the texts). This file picks the setup and assembles the result.
 import { bindingFitsSetup, bindings } from "./scenario.js";
 import { COSTS } from "./costs.js";
 import { buildProblem, setupCandidates } from "./explain-candidates.js";
@@ -100,6 +103,7 @@ function explainWorld(world, failures, context, options = {}) {
     const fromGood = (observation) => !hasEvil(world, observation.sourceSeat);
     const goodFailures = failures.filter(fromGood);
     const held = (options.held || []).filter(fromGood);
+    const malfunctions = new Map();
     prepared = {
       lies: failures.filter((observation) => hasEvil(world, observation.sourceSeat)),
       setups: setupCandidates(world, context).flatMap(setup =>
@@ -107,7 +111,7 @@ function explainWorld(world, failures, context, options = {}) {
           .filter(binding => bindingFitsSetup(binding, setup.setupOption, context.effects))
           .map(binding => ({ ...setup, binding }))).map((constraints) => ({
         constraints,
-        problem: buildProblem(world, goodFailures, held, constraints, context),
+        problem: buildProblem(world, goodFailures, held, constraints, context, malfunctions),
       })),
     };
     if (!prepared.setups.length) {
@@ -126,7 +130,9 @@ function explainWorld(world, failures, context, options = {}) {
   let chosen = null;
   let nodes = 0;
   prepared.setups.forEach(({ constraints, problem }) => {
-    const attempt = solveSetup(world, problem, constraints, { ...options, cutoff });
+    // A later setup only wins by being cheaper than a feasible one.
+    const limit = chosen && !chosen.violations.length ? Math.min(cutoff, chosen.solution.cost) : cutoff;
+    const attempt = solveSetup(world, problem, constraints, { ...options, cutoff: limit });
     nodes += attempt.solution.nodes;
     // Feasible beats infeasible; then the cheaper one; ties keep the standard setup.
     const rank = (item) => [item.violations.length ? 1 : 0, item.solution.cost];

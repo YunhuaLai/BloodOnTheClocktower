@@ -381,7 +381,7 @@ module.exports = [
     title: "梦殒春宵 9 人：诺-达鲺让神谕者中毒，其他镇民信息都是真的",
     truth: { demonSeat: 6, minionSeats: [3], roles: { 3: "女巫", 6: "诺-达鲺", 7: "神谕者" }, poisoned: [5, 7] },
     // Three townsfolk learnt true things, so the demon cannot be the 涡流: 7 alone was wrong.
-    expect: { maxRank: 3, unique: false, hypotheses: ["possible_poison"], noHypotheses: ["global_info_rule"] },
+    expect: { maxRank: 1, unique: false, hypotheses: ["poisoned"], noHypotheses: ["possible_poison", "global_info_rule"] },
     game: game(
       9,
       [
@@ -463,8 +463,6 @@ module.exports = [
     // 5 is an outsider, so the nearest townsfolk of the demon at 6 are 4 and 7: both were wrong, for one
     // reason. With demon 2 and minion 7 only 4 was wrong, but 4 is not next to that demon.
     expect: { maxRank: 1, unique: false, hypotheses: ["poisoned"], noHypotheses: ["possible_poison", "global_info_rule"] },
-    todo: "两名中毒的镇民各算一次通用的“可能失能”，不知道他们都是诺-达鲺的邻座",
-    current: "第 12，与 6 个世界并列（代价 28，最优 16）",
     game: game(
       9,
       [
@@ -508,8 +506,6 @@ module.exports = [
     // 1 was poisoned on night 1 and died on night 2, 6 on night 2 and died on night 3. A long-lived
     // player who was wrong night after night is no Pukka victim.
     expect: { maxRank: 1, unique: true, hypotheses: ["poisoned"], noHypotheses: ["possible_poison"] },
-    todo: "通用的“可能失能”让一名玩家整局失能只算一次，压过普卡每夜换人的两次中毒",
-    current: "第 6，与 4 个世界并列（代价 28，最优 26）",
     game: game(
       9,
       [

@@ -1,0 +1,438 @@
+// Roles that make others drunk or poisoned (malfunction_source): the ten of 黯月初升 and 梦殒春宵, read
+// from their YAML, and what each can and cannot explain.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import yaml from "js-yaml";
+import { findClaimGroups } from "../frontend/scripts/deduction/constraints.js";
+import { COSTS } from "../frontend/scripts/deduction/costs.js";
+import { collectEffects } from "../frontend/scripts/deduction/effects.js";
+import { buildSeatInfo, explainWorld } from "../frontend/scripts/deduction/explain.js";
+import { Problem, hypothesisCost } from "../frontend/scripts/deduction/explain-problem.js";
+import { solveCover } from "../frontend/scripts/deduction/explain-solver.js";
+import { malfunctionsBy } from "../frontend/scripts/deduction/malfunction-sources.js";
+import { extractObservations } from "../frontend/scripts/deduction/observations.js";
+import { analyzeWorlds } from "../frontend/scripts/deduction/scorer.js";
+import { aliveEntering } from "../frontend/scripts/deduction/timeline.js";
+import { makeWorld } from "../frontend/scripts/deduction/worlds.js";
+
+const LIBRARY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../backend/data/library");
+const load = (folder, id) => {
+  const file = fs.readdirSync(path.join(LIBRARY, folder)).find((name) => name.startsWith(`${id}-`));
+  return yaml.load(fs.readFileSync(path.join(LIBRARY, folder, file), "utf8"));
+};
+const role = (id) => load("roles", id);
+
+const SAILOR = role("r024");
+const INNKEEPER = role("r027");
+const COURTIER = role("r030");
+const MINSTREL = role("r032");
+const GOON = role("r038");
+const PUKKA = role("r045");
+const PHILOSOPHER = role("r059");
+const SWEETHEART = role("r068");
+const VIGORMORTIS = role("r080");
+const NO_DASHII = role("r082");
+const VORTOX = role("r083");
+const IMP = role("r021");
+
+const townsfolk = { id: "t", name: "镇民", type: "townsfolk" };
+const outsider = { id: "o", name: "外来者", type: "outsider" };
+
+const night = (number) => ({ type: "night", number });
+const day = (number) => ({ type: "day", number });
+const executed = (number) => ({ status: "executed", death: { phaseType: "day", phaseNumber: number, cause: "execution" } });
+const killed = (number) => ({ status: "night-dead", death: { phaseType: "night", phaseNumber: number, cause: "night" } });
+
+function world(demonSeat, minionSeats, extra = {}) {
+  return makeWorld(demonSeat, minionSeats, [demonSeat, ...minionSeats], extra);
+}
+
+// Nine players who claim townsfolk unless `claims` says otherwise (null: no claim), all alive unless `dead`.
+function context(pool, { claims = {}, dead = {}, count = 9 } = {}) {
+  const players = Array.from({ length: count }, (_, index) => ({
+    seat: index + 1,
+    status: "alive",
+    ...(dead[index + 1] || {}),
+  }));
+  const seatInfo = buildSeatInfo(players, ({ seat }) => (seat in claims ? claims[seat] : { ...townsfolk, id: `t${seat}` }));
+  return {
+    game: { playerCount: count },
+    seatInfo,
+    claimGroups: findClaimGroups(seatInfo),
+    effects: collectEffects(pool),
+  };
+}
+
+function learnt(seat, phase, extra = {}) {
+  return { id: `${seat}:${phase?.type}${phase?.number}`, sourceSeat: seat, rowIndex: 0, phase, ...extra };
+}
+
+// Whether the pool's only source can spoil what `seat` learnt in `phase`.
+function spoils(ctx, inWorld, seat, phase, extra) {
+  return malfunctionsBy(ctx.effects.malfunctionSources[0], learnt(seat, phase, extra), inWorld, ctx).length > 0;
+}
+
+const spoiltSeats = (ctx, inWorld, phase) =>
+  Array.from(ctx.seatInfo.keys()).filter((seat) => !inWorld.evilSeatSet.has(seat) && spoils(ctx, inWorld, seat, phase));
+
+const kinds = (explained) => explained.hypotheses.map(({ type }) => type);
+
+test("黯月初升和梦殒春宵的醉毒来源都有结构化数据，不再使用通用的可能失能", () => {
+  ["s002", "s003"].forEach((id) => {
+    const script = load("scripts", id);
+    const effects = collectEffects(script.roleIds.map(role));
+    assert.equal(effects.genericMalfunction, false, script.name);
+  });
+
+  const sources = collectEffects([
+    SAILOR, INNKEEPER, COURTIER, MINSTREL, GOON, PUKKA, PHILOSOPHER, SWEETHEART, VIGORMORTIS, NO_DASHII,
+  ]).malfunctionSources;
+  assert.deepEqual(
+    sources.map((item) => [
+      item.role.name, item.scope, item.victims, item.trigger, item.lasts, item.fromNight, item.victimDies, item.state,
+    ]),
+    [
+      ["水手", "one_player_per_night", "anyone", null, "until_dusk", 1, null, "drunk"],
+      ["旅店老板", "one_player_per_night", "anyone", null, "until_dusk", 2, null, "drunk"],
+      ["侍臣", "one_player_per_game", "anyone", null, "three_nights", 1, null, "drunk"],
+      ["吟游诗人", "every_victim", "anyone", "minion_executed", "until_tomorrow_dusk", 1, null, "drunk"],
+      ["莽夫", "one_player_per_night", "choosers_of_source", null, "until_dusk", 1, null, "drunk"],
+      ["普卡", "one_player_per_night", "anyone", null, "until_next_night", 1, "next_night", "poisoned"],
+      ["哲学家", "one_player_per_game", "anyone", null, "while_source_alive", 1, null, "drunk"],
+      ["心上人", "one_player_per_game", "anyone", "source_death", "rest_of_game", 1, null, "drunk"],
+      ["亡骨魔", "one_player_per_trigger", "townsfolk_neighbours", "minion_killed_at_night", "while_source_alive", 1, null, "poisoned"],
+      ["诺-达鲺", "every_victim", "townsfolk_neighbours", null, "while_source_alive", 1, null, "poisoned"],
+    ],
+  );
+});
+
+test("诺-达鲺：两侧最近的镇民中毒，跳过外来者和邪恶玩家，死者也算", () => {
+  // Demon 6; 5 is an outsider, 7 a minion, 4 is dead.
+  const ctx = context([NO_DASHII], { claims: { 5: outsider }, dead: { 4: killed(2) } });
+  assert.deepEqual(spoiltSeats(ctx, world(6, [7]), night(2)), [4, 8]);
+  // Around the end of the circle.
+  assert.deepEqual(spoiltSeats(ctx, world(1, [9]), night(2)), [2, 8]);
+
+  // 5 has no known claim: a townsfolk, or not, and then it is 4.
+  const unknown = context([NO_DASHII], { claims: { 5: null } });
+  assert.deepEqual(spoiltSeats(unknown, world(6, [2]), night(1)), [4, 5, 7]);
+});
+
+test("诺-达鲺：两名邻座合计只算一次，恶魔死后不再中毒", () => {
+  const ctx = context([NO_DASHII]);
+  const both = explainWorld(world(6, [2]), [learnt(5, night(1)), learnt(5, night(3)), learnt(7, day(2))], ctx);
+  assert.equal(both.cost, COSTS.demonHitsNeighbours);
+  assert.deepEqual(both.hypotheses.map(({ type, text }) => [type, text]), [
+    ["poisoned", "假设恶魔是诺-达鲺，6号两侧最近的镇民都中毒"],
+  ]);
+  assert.equal(explainWorld(world(6, [2]), [learnt(4, night(1))], ctx).cost, COSTS.unexplained);
+
+  const dead = context([NO_DASHII], { dead: { 6: executed(2) } });
+  assert.equal(spoils(dead, world(6, [2]), 5, day(2)), true);
+  assert.equal(spoils(dead, world(6, [2]), 5, night(3)), false);
+});
+
+test("恶魔只有一个角色：诺-达鲺不能同时是涡流，也不能是传位的小恶魔", () => {
+  const ctx = context([NO_DASHII, VORTOX]);
+  // 5 is next to the demon, 3 is not: the Vortox explains both, never one each.
+  const failures = [learnt(5, night(1)), learnt(3, night(1))];
+  assert.deepEqual(kinds(explainWorld(world(6, [2]), failures, ctx)), ["global_info_rule"]);
+
+  const starpassed = (demonRole) =>
+    world(5, [], {
+      evilSeats: [5, 6],
+      evilSeatSet: new Set([5, 6]),
+      initialDemonSeat: 6,
+      initialMinionSeats: [5],
+      succession: {
+        fromSeat: 6, toSeat: 5, fromPlayer: { seat: 6, ...killed(2) }, phase: night(2), usesCurrentState: false,
+        mechanisms: [{ role: demonRole, trigger: "self_kill_at_night", successor: "any_minion", minAlive: 0 }],
+      },
+    });
+  const imps = context([NO_DASHII, IMP], { dead: { 6: killed(2) } });
+  const passed = explainWorld(starpassed(IMP), [learnt(7, night(1))], imps);
+  assert.deepEqual(kinds(passed).sort(), ["succession", "unexplained"]);
+});
+
+test("普卡：中毒到次夜为止，每夜换人；次夜死亡的受害者代价更低", () => {
+  const ctx = context([PUKKA], { dead: { 3: killed(2), 4: killed(4) } });
+  const price = (seat, phase) =>
+    malfunctionsBy(ctx.effects.malfunctionSources[0], learnt(seat, phase), world(6, [2]), ctx).map((item) => [
+      item.slot.key,
+      hypothesisCost(item),
+    ]);
+  assert.deepEqual(price(3, night(1)), [["n1", COSTS.poisonVictimDied]]);
+  assert.deepEqual(price(3, day(1)), [["n1", COSTS.poisonVictimDied]]);
+  // On night 2 the poison may be last night's or a new one.
+  assert.deepEqual(price(5, night(2)), [["n2", COSTS.poisonFirstNight], ["n1", COSTS.poisonFirstNight]]);
+  assert.deepEqual(price(4, night(3)), [["n3", COSTS.poisonVictimDied], ["n2", COSTS.poisonFirstNight]]);
+
+  // Wrong night after night is a new victim every time, and one night has one victim.
+  const twoNights = explainWorld(world(6, [2]), [learnt(5, night(1)), learnt(5, night(3))], ctx);
+  assert.equal(twoNights.cost, 2 * COSTS.poisonFirstNight);
+  const sameNight = explainWorld(world(6, [2]), [learnt(5, night(1)), learnt(7, night(1))], ctx);
+  assert.deepEqual(kinds(sameNight).sort(), ["poisoned", "unexplained"]);
+});
+
+test("亡骨魔：每名夜里死去的爪牙让一侧的镇民邻座中毒", () => {
+  // Demon 1; the minions 4 and 7 died, 4 at night.
+  const ctx = context([VIGORMORTIS], { claims: { 5: outsider }, dead: { 4: killed(2), 7: executed(1) } });
+  const inWorld = world(1, [4, 7]);
+  assert.deepEqual(spoiltSeats(ctx, inWorld, night(2)), [3, 6]);
+  assert.deepEqual(spoiltSeats(ctx, inWorld, day(1)), []);
+  const explained = explainWorld(inWorld, [learnt(3, night(2)), learnt(3, night(4)), learnt(6, night(3))], ctx);
+  assert.deepEqual(kinds(explained).sort(), ["poisoned", "unexplained"]);
+  assert.match(explained.hypotheses.find(({ type }) => type === "poisoned").text, /4号爪牙死亡后，亡骨魔让3号中毒/);
+
+  const dead = context([VIGORMORTIS], { dead: { 4: killed(2), 1: executed(3) } });
+  assert.equal(spoils(dead, world(1, [4]), 3, day(3)), true);
+  assert.equal(spoils(dead, world(1, [4]), 3, night(4)), false);
+});
+
+test("水手和旅店老板：每夜一人醉酒，旅店老板首夜不行动，死后不再生效", () => {
+  const sailor = context([SAILOR], { claims: { 4: SAILOR }, dead: { 4: killed(3) } });
+  const inWorld = world(6, [2]);
+  assert.deepEqual([1, 2, 3, 4].map((number) => spoils(sailor, inWorld, 5, night(number))), [true, true, true, false]);
+  // They may pick themself.
+  assert.equal(spoils(sailor, inWorld, 4, night(1)), true);
+  const two = explainWorld(inWorld, [learnt(5, night(1)), learnt(7, night(1))], sailor);
+  assert.deepEqual(kinds(two).sort(), ["poisoned", "unexplained"]);
+  const again = explainWorld(inWorld, [learnt(5, night(1)), learnt(5, night(2))], sailor);
+  assert.equal(again.cost, COSTS.poisonFirstNight + COSTS.poisonRepeatNight);
+  assert.equal(again.hypotheses[0].text, "假设5号在第1夜、第2夜因水手醉酒");
+
+  const innkeeper = context([INNKEEPER], { claims: { 4: INNKEEPER } });
+  assert.deepEqual([night(1), day(1), night(2)].map((phase) => spoils(innkeeper, inWorld, 5, phase)), [false, false, true]);
+});
+
+test("侍臣：整局一次，让一名玩家醉三天三夜", () => {
+  const ctx = context([COURTIER], { claims: { 4: COURTIER } });
+  const inWorld = world(6, [2]);
+  const nights = (...numbers) => numbers.map((number) => learnt(5, night(number)));
+  assert.equal(explainWorld(inWorld, [...nights(2, 3, 4), learnt(5, day(4))], ctx).cost, COSTS.poisonFirstNight);
+  assert.equal(explainWorld(inWorld, nights(1, 4), ctx).cost, COSTS.poisonFirstNight + COSTS.unexplained);
+  assert.equal(
+    explainWorld(inWorld, [learnt(5, night(1)), learnt(7, night(4))], ctx).cost,
+    COSTS.poisonFirstNight + COSTS.unexplained,
+  );
+  assert.match(explainWorld(inWorld, nights(2, 3), ctx).hypotheses[0].text, /^假设5号从第[12]夜起三天三夜因侍臣醉酒$/);
+});
+
+test("哲学家生前、心上人死后才能让一名玩家醉酒", () => {
+  const inWorld = world(6, [2]);
+  const philosopher = context([PHILOSOPHER], { claims: { 4: PHILOSOPHER }, dead: { 4: executed(2) } });
+  assert.deepEqual([night(1), day(2), night(3)].map((phase) => spoils(philosopher, inWorld, 5, phase)), [true, true, false]);
+  assert.equal(spoils(philosopher, inWorld, 4, night(1)), false);
+
+  const sweetheart = context([SWEETHEART], { claims: { 4: SWEETHEART }, dead: { 4: executed(2) } });
+  assert.deepEqual([night(1), night(2), night(3), day(5)].map((phase) => spoils(sweetheart, inWorld, 5, phase)), [
+    false, false, true, true,
+  ]);
+  const alive = context([SWEETHEART], { claims: { 4: SWEETHEART } });
+  assert.equal(spoils(alive, inWorld, 5, night(3)), false);
+  const all = explainWorld(inWorld, [learnt(5, night(3)), learnt(5, night(4)), learnt(7, night(4))], sweetheart);
+  assert.equal(all.cost, COSTS.poisonFirstNight + COSTS.unexplained);
+});
+
+test("吟游诗人：爪牙被处决后其他人醉到次日黄昏，只算一次", () => {
+  const inWorld = world(6, [2]);
+  const ctx = context([MINSTREL], { claims: { 4: MINSTREL }, dead: { 2: executed(2) } });
+  assert.deepEqual([night(2), day(2), night(3), day(3), night(4)].map((phase) => spoils(ctx, inWorld, 5, phase)), [
+    false, false, true, true, false,
+  ]);
+  assert.equal(spoils(ctx, inWorld, 4, night(3)), false);
+  // Someone claims it and the minion was executed: hardly a guess.
+  const failures = [1, 3, 5, 7].map((seat) => learnt(seat, night(3)));
+  const explained = explainWorld(inWorld, failures, ctx);
+  assert.equal(explained.cost, COSTS.claimedHitsEveryone);
+  assert.deepEqual(explained.hypotheses.map(({ text }) => text), ["假设2号爪牙死亡后，吟游诗人让其他所有玩家都醉酒"]);
+
+  const hidden = context([MINSTREL], { claims: { 4: null }, dead: { 2: executed(2) } });
+  assert.equal(explainWorld(inWorld, failures, hidden).cost, COSTS.poisonFirstNight);
+  // Executing the demon, or a minion dying at night, does nothing.
+  assert.equal(spoils(context([MINSTREL], { claims: { 4: MINSTREL }, dead: { 6: executed(2) } }), inWorld, 5, night(3)), false);
+  assert.equal(spoils(context([MINSTREL], { claims: { 4: MINSTREL }, dead: { 2: killed(2) } }), inWorld, 5, night(3)), false);
+});
+
+test("莽夫：只有当夜选择了莽夫的玩家醉酒", () => {
+  const ctx = context([GOON], { claims: { 4: GOON } });
+  const inWorld = world(6, [2]);
+  assert.equal(spoils(ctx, inWorld, 5, night(2), { chosenSeats: [4] }), true);
+  assert.equal(spoils(ctx, inWorld, 5, night(2), { chosenSeats: [3] }), false);
+  assert.equal(spoils(ctx, inWorld, 5, night(2)), false);
+  assert.equal(spoils(ctx, inWorld, 5, day(2), { chosenSeats: [4] }), false);
+});
+
+test("观察只带上来源自己选择的座位", () => {
+  const roles = [role("r028"), role("r029"), SAILOR];
+  const player = (seat, claim, row) => ({
+    id: `p${seat}`, seat, claim, status: "alive", ...(row ? { roleInfo: { version: 3, records: [row] } } : {}),
+  });
+  const game = {
+    playerCount: 5, scriptMode: "custom", customRoleIds: roles.map(({ id }) => id),
+    players: [
+      player(1, "赌徒", { phaseType: "night", phaseNumber: 2, targetEntries: [{ seat: "3", role: "水手" }], resultEntries: [{ correct: "no" }] }),
+      player(2, "祖母"), player(3, "水手"), player(4, ""), player(5, ""),
+    ],
+  };
+  const { observations } = extractObservations(game, { roles, scripts: [] });
+  assert.deepEqual(observations.map(({ sourceSeat, chosenSeats }) => [sourceSeat, chosenSeats]), [[1, [3]]]);
+});
+
+test("善良来源要由善良玩家持有：邪恶玩家自称的不算，没有身份的空位有限", () => {
+  const claimed = context([SAILOR], { claims: { 4: SAILOR } });
+  assert.equal(spoils(claimed, world(6, [2]), 5, night(1)), true);
+  assert.equal(spoils(claimed, world(4, [2]), 5, night(1)), false);
+  assert.equal(spoils(context([SAILOR]), world(6, [2]), 5, night(1)), false);
+
+  // One good player without a claim may be the Sailor or the Courtier, not both.
+  const failures = [learnt(5, night(1)), learnt(7, night(1))];
+  const one = context([SAILOR, COURTIER], { claims: { 4: null } });
+  assert.deepEqual(kinds(explainWorld(world(6, [2]), failures, one)).sort(), ["poisoned", "unexplained"]);
+  const two = context([SAILOR, COURTIER], { claims: { 3: null, 4: null } });
+  assert.deepEqual(kinds(explainWorld(world(6, [2]), failures, two)), ["poisoned", "poisoned"]);
+});
+
+test("aliveEntering：当夜死亡的玩家在那一夜开始时还活着", () => {
+  assert.equal(aliveEntering({ status: "alive" }, night(5)), true);
+  assert.deepEqual([night(2), night(3), day(3)].map((phase) => aliveEntering(killed(3), phase)), [true, true, false]);
+  assert.deepEqual([day(3), night(4)].map((phase) => aliveEntering(executed(3), phase)), [true, false]);
+  assert.equal(aliveEntering({ status: "night-dead" }, night(2)), null);
+});
+
+test("真实剧本里不再出现通用的可能失能", () => {
+  ["s002", "s003"].forEach((id) => {
+    const script = load("scripts", id);
+    const roles = script.roleIds.map(role);
+    const row = (number, target, result) => ({
+      phaseType: "night", phaseNumber: number, targetEntries: [target], resultEntries: [result],
+    });
+    // Wrong in every world where both are good: nobody is dead; the 教授 is who they say.
+    const [claims, records] =
+      id === "s003"
+        ? [["神谕者", "数学家"], [row(2, {}, { count: "2" }), row(3, {}, { count: "1" })]]
+        : [["赌徒", "教授"], [row(2, { seat: "2", role: "教授" }, { correct: "no" })]];
+    const game = {
+      playerCount: 7, scriptMode: "script", scriptId: id,
+      players: Array.from({ length: 7 }, (_, index) => ({
+        id: `p${index + 1}`, seat: index + 1, status: "alive", claim: claims[index] || "",
+        ...(index === 0 ? { roleInfo: { version: 3, records } } : {}),
+      })),
+    };
+    const { results } = analyzeWorlds(game, { roles, scripts: [script] });
+    assert.ok(results.some(({ hypotheses }) => hypotheses.some(({ type }) => type === "poisoned")), script.name);
+    results.forEach(({ hypotheses }) => assert.ok(!hypotheses.some(({ type }) => type === "possible_poison"), script.name));
+  });
+});
+
+// Every subset of the hypotheses, checked against the rules one by one: slow, and with no bounds.
+function cheapestByHand(problem) {
+  let best = Infinity;
+  const count = problem.hypotheses.length;
+  for (let mask = 0; mask < 1 << count; mask += 1) {
+    const chosen = problem.hypotheses.filter((_, index) => mask & (1 << index));
+    const has = (index) => Boolean(mask & (1 << index));
+    const distinct = (key) => new Set(chosen.map((item) => item[key]).filter(Boolean)).size;
+    const limits = chosen.map(({ limit }) => limit).filter(Boolean);
+    if (
+      distinct("demonRole") > 1 ||
+      distinct("hiddenRole") > problem.hiddenCapacity ||
+      new Set(limits).size < limits.length ||
+      chosen.filter(({ kind }) => kind === "drunk").length > problem.maxDrunks ||
+      !problem.items.every(
+        ({ candidates, when, need }) => (when !== undefined && !has(when)) || candidates.filter(has).length >= need,
+      )
+    ) {
+      continue;
+    }
+
+    const targets = new Set();
+    const cost = chosen.reduce((sum, item) => {
+      const target = item.repeats && `${item.source}|${item.seat}`;
+      const repeated = target && targets.has(target);
+      targets.add(target);
+      return sum + (repeated ? COSTS.poisonRepeatNight : hypothesisCost(item));
+    }, 0);
+    best = Math.min(best, cost);
+  }
+  return best;
+}
+
+test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举一致）", () => {
+  let state = 20240501;
+  const random = (limit) => {
+    state = (Math.imul(state, 1103515245) + 12345) & 0x7fffffff;
+    return (state >>> 8) % limit;
+  };
+  const poison = (fields) => ({ kind: "poison", slot: {}, price: COSTS.poisonFirstNight, limit: null, ...fields });
+
+  for (let round = 0; round < 250; round += 1) {
+    const problem = new Problem({ maxDrunks: random(3), minionCapacity: 1, hiddenCapacity: random(3) });
+    const seatCount = 2 + random(3);
+    // Hypotheses that reach several seats: two demon roles, a hidden good role, the drunk among the targets.
+    const shared = [
+      poison({ id: "nd", seat: null, shared: true, wide: true, demonRole: "nd" }),
+      { id: "rule", kind: "rule", seat: null, demonRole: "vortox" },
+      poison({ id: "minstrel", seat: null, shared: true, wide: true, price: 2 + random(8), hiddenRole: "minstrel" }),
+    ];
+    for (let seat = 1; seat <= seatCount; seat += 1) {
+      const failures = 1 + random(2);
+      for (let number = 1; number <= failures; number += 1) {
+        const pool = [
+          poison({ id: `poisoner:${seat}:${number}`, seat, source: "p", repeats: true, limit: `p|n${number}` }),
+          poison({ id: `sweetheart:${seat}`, seat, source: "s", wide: true, limit: "s|", hiddenRole: "s" }),
+          { id: `drunk:${seat}`, kind: "drunk", seat },
+          { id: `drunk:${1 + random(seatCount)}`, kind: "drunk" },
+          ...shared,
+        ].filter(() => random(3) > 0);
+        const candidates = pool.map((item) =>
+          problem.hypothesis(item.kind === "drunk" ? { ...item, seat: Number(item.id.split(":")[1]) } : item),
+        );
+        candidates.push(problem.hypothesis({ id: `unexplained:${seat}:${number}`, kind: "unexplained", seat }));
+        problem.addItem({ observation: {}, seat, need: 1, candidates: [...new Set(candidates)] });
+      }
+    }
+    // What the global rule contradicts.
+    const rule = problem.indexById.get("rule");
+    if (rule !== undefined && random(2)) {
+      const seat = 1 + random(seatCount);
+      problem.addItem({
+        observation: {},
+        seat,
+        need: 1,
+        when: rule,
+        candidates: [
+          problem.hypothesis({ id: `drunk:${seat}`, kind: "drunk", seat }),
+          problem.hypothesis({ id: "unexplained:held", kind: "unexplained", seat }),
+        ],
+      });
+    }
+    if (problem.hypotheses.length > 17) {
+      continue;
+    }
+
+    const solution = solveCover(problem);
+    const cheapest = cheapestByHand(problem);
+    assert.equal(solution.approximate, false, `round ${round}`);
+    assert.equal(solution.cost, cheapest, `round ${round}`);
+    assert.ok(problem.greedy.rootCost <= cheapest, `round ${round}: bound ${problem.greedy.rootCost}, cost ${cheapest}`);
+  }
+});
+
+test("下界：全局规则与某座位自己的失败可以共用同一个酒鬼假设", () => {
+  const problem = new Problem({ maxDrunks: 1, minionCapacity: 1 });
+  const rule = problem.hypothesis({ id: "rule", kind: "rule", seat: null, demonRole: "vortox" });
+  const drunk = problem.hypothesis({ id: "drunk:4", kind: "drunk", seat: 4 });
+  const unexplained = (seat, name) => problem.hypothesis({ id: `unexplained:${name}`, kind: "unexplained", seat });
+  [1, 2, 3].forEach((seat) =>
+    problem.addItem({ observation: {}, seat, need: 1, candidates: [rule, unexplained(seat, seat)] }),
+  );
+  problem.addItem({ observation: {}, seat: 4, need: 1, candidates: [drunk, unexplained(4, 4)] });
+  problem.addItem({ observation: {}, seat: 4, need: 1, when: rule, candidates: [drunk, unexplained(4, "held")] });
+  const solution = solveCover(problem);
+  assert.equal(solution.cost, COSTS.globalInfoRule + COSTS.drunk);
+  assert.ok(problem.greedy.rootCost <= solution.cost);
+});

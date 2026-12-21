@@ -91,3 +91,8 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: 首个用自身能力选择莽夫的玩家醉酒
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_night
+        victims: choosers_of_source
+        state: drunk

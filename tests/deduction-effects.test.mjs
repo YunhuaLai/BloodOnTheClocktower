@@ -50,6 +50,30 @@ test("world effect entries are validated field by field", () => {
   assert.match(validateWorldEffect({ type: "teleport" }).join(), /unknown type/);
   assert.match(validateWorldEffect({ type: "misregistration", registersAs: ["purple"] }).join(), /registersAs/);
   assert.match(validateWorldEffect({ type: "malfunction_source", reach: 2 }).join(), /unknown field "reach"/);
+  assert.deepEqual(
+    validateWorldEffect({
+      type: "malfunction_source",
+      scope: "one_player_per_trigger",
+      victims: "townsfolk_neighbours",
+      trigger: "minion_killed_at_night",
+      lasts: "while_source_alive",
+      fromNight: 2,
+      victimDies: "next_night",
+      state: "drunk",
+    }),
+    [],
+  );
+  ["scope", "victims", "trigger", "lasts", "victimDies", "state"].forEach((field) => {
+    assert.match(
+      validateWorldEffect({ type: "malfunction_source", [field]: "sometimes" }).join(),
+      new RegExp(`${field} must be one of`),
+    );
+  });
+  assert.match(validateWorldEffect({ type: "malfunction_source", fromNight: 1.5 }).join(), /fromNight must be an integer/);
+  assert.match(
+    validateWorldEffect({ type: "malfunction_source", scope: "one_player_per_trigger" }).join(),
+    /requires trigger/,
+  );
   assert.match(
     validateWorldEffect({ type: "demon_succession", trigger: "demon_death", successor: "self", minAlive: 4.5 }).join(),
     /minAlive must be an integer/,

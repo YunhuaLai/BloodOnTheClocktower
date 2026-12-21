@@ -1,8 +1,16 @@
 // World effects of the roles that may be in play (design doc 5). Roles describe them in YAML:
 //
 //   abilityData.deduction.worldEffects:
-//     - type: malfunction_source     # another player can be poisoned: poisoned(seat, night)
-//       scope: one_player_per_night
+//     - type: malfunction_source     # makes others drunk/poisoned (malfunction-sources.js); the first
+//       scope: one_player_per_night  # value of every field is its default
+//         | one_player_per_game | one_player_per_trigger | every_victim
+//       victims: anyone | townsfolk_neighbours | choosers_of_source
+//       trigger: source_death | minion_executed | minion_killed_at_night   # none: at will
+//       lasts: until_dusk | until_next_night | until_tomorrow_dusk | three_nights
+//         | while_source_alive | rest_of_game
+//       fromNight: 2                 # it cannot act before this night
+//       victimDies: next_night       # the victim dies of it, unless something saves them
+//       state: poisoned | drunk      # wording only
 //     - type: self_malfunction       # a good player may hold this role unknowingly: drunk(seat)
 //       believesRoleType: townsfolk
 //     - type: setup_modifier         # changes the outsider count
@@ -26,7 +34,15 @@ const REGISTRATIONS = ["good", "evil", "townsfolk", "outsider", "minion", "demon
 
 const WORLD_EFFECT_SPEC = {
   malfunction_source: {
-    scope: { enum: ["one_player_per_night"] },
+    scope: { enum: ["one_player_per_night", "one_player_per_game", "one_player_per_trigger", "every_victim"] },
+    victims: { enum: ["anyone", "townsfolk_neighbours", "choosers_of_source"] },
+    trigger: { enum: ["source_death", "minion_executed", "minion_killed_at_night"] },
+    lasts: {
+      enum: ["until_dusk", "until_next_night", "until_tomorrow_dusk", "three_nights", "while_source_alive", "rest_of_game"],
+    },
+    fromNight: { integer: true },
+    victimDies: { enum: ["next_night"] },
+    state: { enum: ["poisoned", "drunk"] },
   },
   self_malfunction: {
     believesRoleType: { enum: ["townsfolk"] },
@@ -102,6 +118,10 @@ function validateWorldEffect(effect) {
     }
   });
 
+  if (effect.type === "malfunction_source" && effect.scope === "one_player_per_trigger" && !effect.trigger) {
+    errors.push("(malfunction_source) scope one_player_per_trigger requires trigger");
+  }
+
   return errors;
 }
 
@@ -133,6 +153,20 @@ function changesCountsUnmodelled(role) {
   return role?.abilityData?.deduction?.effectType === "alignment_role_change" && !effects.length;
 }
 
+// A malfunction_source effect with its defaults filled in.
+function malfunctionSource(role, effect) {
+  return {
+    role,
+    scope: effect.scope || "one_player_per_night",
+    victims: effect.victims || "anyone",
+    trigger: effect.trigger || null,
+    lasts: effect.lasts || "until_dusk",
+    fromNight: effect.fromNight || 1,
+    victimDies: effect.victimDies || null,
+    state: effect.state || "poisoned",
+  };
+}
+
 /** How a registration list maps to world views (worlds.js registrationView). */
 function registrationModes(registersAs) {
   const modes = [];
@@ -154,7 +188,8 @@ function registrationModes(registersAs) {
 /**
  * Effects available in a role pool (the script's roles, or every role when it is unknown):
  * {
- *   malfunctionSources: [{ role }], selfMalfunction: [{ role }],
+ *   malfunctionSources: [{ role, scope, victims, trigger, lasts, fromNight, victimDies, state }],
+ *   selfMalfunction: [{ role }],
  *   setupModifiers: [{ role, outsiderDelta }], misregistration: [{ role, modes }],
  *   succession: [{ role, trigger, successor, minAlive }], globalInfoRules: [{ role, rule }],
  *   evilRoles: { minion: [role], demon: [role] },
@@ -187,7 +222,7 @@ function collectEffects(rolePool) {
     effects.evilRoles[role?.type]?.push(role);
     worldEffectsOf(role).forEach((effect) => {
       if (effect.type === "malfunction_source") {
-        effects.malfunctionSources.push({ role });
+        effects.malfunctionSources.push(malfunctionSource(role, effect));
       } else if (effect.type === "self_malfunction") {
         effects.selfMalfunction.push({ role });
       } else if (effect.type === "setup_modifier") {

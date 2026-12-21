@@ -122,3 +122,9 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: ''
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_trigger
+        victims: townsfolk_neighbours
+        trigger: minion_killed_at_night
+        lasts: while_source_alive

@@ -7,6 +7,14 @@ const COSTS = {
   drunk: 8, // drunk(seat): unreliable all game; takes an outsider slot (doc start value 6)
   poisonFirstNight: 8, // poisoned(seat, night): first night a source poisons this target
   poisonRepeatNight: 3, // each further night the same source poisons the same target
+  // A malfunction_source that hits every possible victim at once, charged once for all of them. A demon's
+  // (No Dashii) is a guess at which demon is in play, like a Vortox; a good player's (Minstrel) leaves
+  // nothing to guess once someone claims the role and the trigger happened.
+  demonHitsNeighbours: 8,
+  claimedHitsEveryone: 2,
+  // Instead of poisonFirstNight, when the source's victims die the next night (Pukka) and this one did.
+  // A victim who lived is no evidence against it: Bad Moon Rising has many ways to save them.
+  poisonVictimDied: 6,
   // misregister, per affected piece of information: the target claims a misregistering role
   // (Recluse), or a hidden minion holds one (Spy).
   misregisterClaimed: 2,

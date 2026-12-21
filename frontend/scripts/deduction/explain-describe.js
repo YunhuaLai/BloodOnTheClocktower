@@ -7,8 +7,28 @@ function seatText(seats) {
   return seats.map((seat) => `${seat}号`).join("、");
 }
 
-function poisonCost(nights) {
-  return COSTS.poisonFirstNight + COSTS.poisonRepeatNight * (nights - 1);
+/** What a poison hypothesis (malfunction-sources.js) says. nights: the nights the entry covers so far. */
+function poisonText({ seat, center, effect, sourceName }, nights) {
+  const drunk = effect.state === "drunk";
+  const state = drunk ? "醉酒" : "中毒";
+  if (effect.scope === "every_victim") {
+    const victims = effect.victims === "townsfolk_neighbours" ? `${center}号两侧最近的镇民` : "其他所有玩家";
+    if (effect.trigger) {
+      return `假设${center}号爪牙死亡后，${sourceName}让${victims}都${state}`;
+    }
+    return `假设${effect.role.type === "demon" ? "恶魔是" : "场上有"}${sourceName}，${victims}都${state}`;
+  }
+
+  if (effect.trigger === "source_death") {
+    return `假设${sourceName}死后，${seat}号一直${state}`;
+  }
+  if (effect.trigger) {
+    return `假设${center}号爪牙死亡后，${sourceName}让${seat}号${state}`;
+  }
+
+  const lasting = { three_nights: "起三天三夜", while_source_alive: "某夜起", rest_of_game: "某夜起" }[effect.lasts] || "";
+  const when = effect.lasts === "three_nights" ? `从${nights.join("、")}${lasting}` : lasting ? `从${lasting}` : `在${nights.join("、")}`;
+  return drunk ? `假设${seat}号${when}因${sourceName}醉酒` : `假设${seat}号${when}被${sourceName}下毒`;
 }
 
 function requirementReason(requirement, seat) {
@@ -28,7 +48,7 @@ function describeHypotheses(problem, indexes, requirements, context) {
     const hypothesis = problem.hypotheses[index];
     let entryId = hypothesis.id;
     if (hypothesis.kind === "poison") {
-      entryId = `poisoned:${hypothesis.source}:${hypothesis.seat}`;
+      entryId = hypothesis.shared ? hypothesis.id : `poisoned:${hypothesis.source}:${hypothesis.seat}`;
     } else if (hypothesis.kind === "misregister") {
       entryId = `misregister:${hypothesis.target}`;
     }
@@ -37,8 +57,8 @@ function describeHypotheses(problem, indexes, requirements, context) {
     const existing = entries.get(entryId);
     if (existing && hypothesis.kind === "poison") {
       existing.nights.push(hypothesis.slot.label);
-      existing.cost = poisonCost(existing.nights.length);
-      existing.text = `假设${hypothesis.seat}号在${existing.nights.join("、")}被${hypothesis.sourceName}下毒`;
+      existing.cost += hypothesis.repeats ? COSTS.poisonRepeatNight : hypothesisCost(hypothesis);
+      existing.text = poisonText(hypothesis, existing.nights);
       return;
     }
 
@@ -68,10 +88,10 @@ function describeHypotheses(problem, indexes, requirements, context) {
     } else if (hypothesis.kind === "poison") {
       entry = {
         type: "poisoned",
-        seat: hypothesis.seat,
-        nights: [hypothesis.slot.label],
+        ...(hypothesis.shared ? {} : { seat: hypothesis.seat }),
+        ...(hypothesis.slot.label ? { nights: [hypothesis.slot.label] } : {}),
         source: hypothesis.sourceName,
-        text: `假设${hypothesis.seat}号在${hypothesis.slot.label}被${hypothesis.sourceName}下毒`,
+        text: poisonText(hypothesis, [hypothesis.slot.label]),
       };
     } else if (hypothesis.kind === "misregister") {
       entry = {
@@ -109,7 +129,7 @@ function describeHypotheses(problem, indexes, requirements, context) {
     entries.set(entryId, {
       id: entryId,
       ...entry,
-      cost: hypothesis.kind === "poison" ? poisonCost(1) : hypothesisCost(hypothesis),
+      cost: hypothesisCost(hypothesis),
       covers: [],
     });
   });
