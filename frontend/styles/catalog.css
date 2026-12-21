@@ -1283,3 +1283,6 @@ a.keyword-chip:hover {
     min-height: 0;
   }
 }
+
+/* 自制剧本: the role search lists every role, so it scrolls inside its own box. */
+.studio-results { max-height: 10rem; overflow: auto; }
