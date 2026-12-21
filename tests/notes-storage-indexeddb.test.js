@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { playLargeGame } = require("./fixtures/large-game.js");
-const { bodyKeys, clone, createDevice, DAY_MS, KEY, largeGames, size } = require("./fixtures/notes-device.js");
+const { bodyKeys, clone, createDevice, DAY_MS, KEY, largeGames, oldRecord, size } = require("./fixtures/notes-device.js");
 
 test("games not being played move to IndexedDB, and dozens of them no longer fill localStorage", async (t) => {
   const device = createDevice(t, { quota: 400000 });
@@ -136,6 +136,31 @@ test("games whose bodies cannot be read yet are neither lost, nor deleted, nor s
   assert.deepEqual([...damaged.notes.getNotesDeletedGameIds()], []);
   assert.deepEqual([...damaged.notes.protectedGameIds()], []);
   assert.equal(typeof putColdBodies, "function");
+});
+
+test("an old copy of a game whose body is gone is kept, and restores it", async (t) => {
+  const device = createDevice(t);
+  const old = await largeGames(device, 2);
+  device.storage.set("botc-game-notes-v2", oldRecord(old));
+  const page = await device.open();
+  assert.equal(page.notes.resolveNotesImport("pending", true), true);
+  await device.settle();
+  assert.equal(page.notes.getLegacyNotesCleanup().ready, true);
+
+  const { deleteColdBodies } = await page.load("notes/notes-cold-store.js");
+  await deleteColdBodies(device.cold.bodies());
+  const damaged = await device.open();
+  assert.equal(damaged.games().length, 1);
+  await device.settle(3500);
+  const plan = damaged.notes.getLegacyNotesCleanup();
+  assert.deepEqual([plan.missing, plan.exportable, plan.ready], [1, 1, false]);
+  assert.equal(damaged.notes.clearLegacyNotesCopies(), null);
+  assert.ok(device.storage.has("botc-game-notes-v2"));
+
+  assert.equal(damaged.notes.dropMissingGames(), true);
+  assert.equal(damaged.notes.importNotesBackup(damaged.notes.createLegacyCopiesBackup()), 1);
+  assert.deepEqual(damaged.games().map((game) => game.id).sort(), old.map((game) => game.id).sort());
+  assert.equal(damaged.notes.getLegacyNotesCleanup().ready, true);
 });
 
 test("downloaded games go straight to IndexedDB, so a long history fits on a new device", async (t) => {

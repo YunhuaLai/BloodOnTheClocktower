@@ -195,14 +195,14 @@ export function acknowledgeLegacyNotesChange() {
 
 // The games an old copy holds that this space has no record of at all: not among its games, not among
 // the ids it knows were deleted, not among the games it set aside unread. Deleting the copy would be
-// the end of them, so it is kept. A copy that cannot be read at all counts here too: there is no
-// telling what is in it.
+// the end of them, so it is kept. A game whose body is missing here is not here either: the copy may be
+// all that is left of it. A copy that cannot be read at all counts too: there is no telling what is in it.
 function legacyGamesNotHere(copies) {
   const notes = ensureNotesState();
   const here = new Set([
     ...notes.games.map((game) => game.id),
     ...getNotesDeletedGameIds(),
-    ...keptSlots.map((slot) => slot.id),
+    ...keptSlots.filter((slot) => !slot.missing).map((slot) => slot.id),
   ]);
   const games = new Map();
   let unreadable = 0;
