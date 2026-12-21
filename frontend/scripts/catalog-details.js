@@ -1,8 +1,12 @@
-import { abilityBlock, compactListLinks, detailBlock, getJinxesForScript, getJinxRoleLabel, getRoleById, getRoleScriptLabel, getScriptById, getScriptsForRole, getTermById, renderKeywordLinks, sortScriptRoles } from "./catalog-helpers.js";
+import { abilityBlock, compactListLinks, detailBlock, getJinxesForScript, getJinxRoleLabel, getRoleById, getScriptById, getScriptsForRole, getTermById, renderKeywordLinks, sortScriptRoles } from "./catalog-helpers.js";
+import { getRoleScriptSummary, isPublishedScript } from "./catalog-indexes.js";
 import { app, roleTypeOrder, state, typeDescriptions, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
 const scriptRoleGroupTypes = ["townsfolk", "outsider", "minion", "demon", "traveller", "fabled", "token"];
+const lineBreakTagPattern = /(?:<br\s*\/?>\s*)+/gi;
+// A role's 所属剧本 panel lists this many scripts; the rest sit behind a 展开.
+const roleScriptListLimit = 8;
 
 function cleanText(value) {
   if (value === undefined || value === null) {
@@ -19,8 +23,18 @@ function cleanText(value) {
       .join("；");
   }
 
-  const text = String(value).trim();
+  // Imported script texts carry literal "<br>" line breaks; escaped, they would show up as tags.
+  const text = String(value).replace(lineBreakTagPattern, " ").replace(/\s+/g, " ").trim();
   return text && text !== "undefined" && text !== "null" && !text.startsWith("这里填写") ? text : "";
+}
+
+// One entry per paragraph of a text that uses "<br>" for its line breaks.
+function splitParagraphs(value) {
+  if (typeof value !== "string") {
+    return asTextList(value);
+  }
+
+  return value.split(lineBreakTagPattern).map(cleanText).filter(Boolean);
 }
 
 function asTextList(value) {
@@ -116,9 +130,11 @@ function getSpecialSummary(script, roles) {
     lines.push("本剧本没有单独列出的传奇角色；重点放在常规角色能力之间的互证、污染和伪装空间。");
   }
 
-  const additionalRules = asTextList(script.additional);
+  const additionalRules = Array.isArray(script.additional)
+    ? script.additional.flatMap(splitParagraphs)
+    : splitParagraphs(script.additional);
   if (additionalRules.length) {
-    lines.push(`额外规则：${additionalRules.join("；")}`);
+    lines.push(`额外规则：${additionalRules[0]}`, ...additionalRules.slice(1));
   }
 
   return lines;
@@ -321,6 +337,25 @@ export function renderScriptDetail(id) {
   `;
 }
 
+// Published scripts first, the first few as links and the rest folded away: a base-set role is in hundreds.
+function renderRoleScriptLinks(scripts) {
+  const ordered = [...scripts.filter(isPublishedScript), ...scripts.filter((script) => !isPublishedScript(script))];
+  const shown = ordered.slice(0, roleScriptListLimit);
+  const rest = ordered.slice(roleScriptListLimit);
+
+  return `
+    ${compactListLinks(shown, "scripts")}
+    ${
+      rest.length
+        ? `<details class="compact-list-more">
+            <summary>其余 ${rest.length} 个板子</summary>
+            ${compactListLinks(rest, "scripts")}
+          </details>`
+        : ""
+    }
+  `;
+}
+
 export function renderRoleDetail(id) {
   const role = getRoleById(id);
 
@@ -340,7 +375,7 @@ export function renderRoleDetail(id) {
       <a class="back-link" href="/roles" data-link>返回角色目录</a>
       <div class="detail-hero-grid">
         <div>
-          <p class="eyebrow">${escapeHtml(getRoleScriptLabel(role))} · ${escapeHtml(typeLabels[role.type] || role.type)}</p>
+          <p class="eyebrow">${escapeHtml(getRoleScriptSummary(role))} · ${escapeHtml(typeLabels[role.type] || role.type)}</p>
           <h1>${escapeHtml(role.name)}</h1>
           <p class="lead">${escapeHtml(role.detail.overview)}</p>
           <div class="script-meta detail-tags">
@@ -368,8 +403,8 @@ export function renderRoleDetail(id) {
           <p class="eyebrow">所属剧本</p>
           ${
             scripts.length
-              ? compactListLinks(scripts, "scripts")
-              : `<h2>${escapeHtml(getRoleScriptLabel(role))}</h2>`
+              ? renderRoleScriptLinks(scripts)
+              : `<h2>${escapeHtml(getRoleScriptSummary(role))}</h2>`
           }
         </section>
         <section class="side-panel">

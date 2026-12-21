@@ -830,3 +830,82 @@
     border-bottom-left-radius: 0;
   }
 }
+
+/* 实战速记 / 待确认 / 计时器: closed, the three share one row of chips instead of three full-width lines,
+   so the player list starts higher on a phone. An open one takes the full width below. */
+.notes-folds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.notes-folds > details,
+.notes-folds > #notesTimers {
+  min-width: 0;
+  margin: 0;
+  border-bottom: 0;
+}
+
+.notes-folds > details[open] {
+  flex: 1 1 100%;
+}
+
+.notes-folds > details > summary,
+.notes-folds > #notesTimers > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--ink);
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 800;
+  list-style: none;
+  cursor: pointer;
+}
+
+.notes-folds > details > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* No caret (three chips have to fit 351px): an open chip is the one with the dark fill. */
+.notes-folds > details[open] > summary {
+  margin-bottom: 8px;
+  color: var(--on-fill);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.notes-folds > details > summary:focus-visible {
+  outline: 3px solid rgba(var(--red-rgb), 0.24);
+  outline-offset: 2px;
+}
+
+/* An empty night timeline already shows the big 记一条信息 card: the floating button would be a second copy. */
+.notes-timeline-panel:has(.notes-timeline-compose-card):has(.notes-timeline-empty) .notes-timeline-fab {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  /* 列表 / 圆桌 lines up with the cards under it. */
+  .notes-player-view-switch {
+    width: 100%;
+  }
+}
+
+@media (min-width: 1081px) {
+  /* The tab bar keeps to the page column instead of stretching across a wide window. */
+  .notes-tabbar {
+    padding-inline: max(24px, calc((100vw - 1280px) / 2 + 24px));
+  }
+}
+
+@media (min-width: 721px) {
+  /* Wide rows: the status button fills its 44px column instead of shrinking to one glyph. */
+  .notes-overview-cell--status .notes-cycle-button {
+    width: 100%;
+  }
+}

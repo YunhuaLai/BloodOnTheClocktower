@@ -55,6 +55,19 @@ function mapRoleReference(roleReference, roleIdByEnglishName, roleIds) {
   return roleIds.has(roleReference) ? roleReference : roleIdByEnglishName.get(roleReference) || roleReference;
 }
 
+// "占卜师是《暗流涌动》《抢凳游戏》等 326 个板子中的镇民。": a role in hundreds of scripts names two of them,
+// not all. The ability text has its own block on the page, so it is not repeated here.
+function makeRoleOverview(roleData, typeLabel) {
+  const scriptNames = (roleData.scriptNames || []).filter(Boolean);
+  if (!scriptNames.length) {
+    return `${roleData.name}是${typeLabel}。`;
+  }
+
+  const shown = scriptNames.slice(0, 2).map((name) => `《${name}》`).join("");
+  const more = scriptNames.length > 2 ? `等 ${scriptNames.length} 个板子` : "";
+  return `${roleData.name}是${shown}${more}中的${typeLabel}。`;
+}
+
 function makeDetail(roleData) {
   const typeLabel = ROLE_TYPES[roleData.type] || "角色";
   const abilityText = roleData.ability || roleData.summary;
@@ -135,7 +148,7 @@ function makeDetail(roleData) {
   };
 
   return {
-    overview: `${roleData.name}是《${roleData.script}》中的${typeLabel}。${roleData.summary}`,
+    overview: makeRoleOverview(roleData, typeLabel),
     abilitySummary: abilityText,
     playTips: typeTips[roleData.type] || typeTips.townsfolk,
     storytellerTips: storytellerTips[roleData.type] || storytellerTips.townsfolk,

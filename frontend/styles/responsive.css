@@ -110,7 +110,6 @@
   }
 
   .notes-meta-grid,
-  .script-tools,
   .note-player-grid,
   .note-player-fields,
   .storyteller-fields,
@@ -142,8 +141,7 @@
     justify-self: start;
   }
 
-  .script-role-sheet-heading,
-  .script-role-card header {
+  .script-role-sheet-heading {
     align-items: stretch;
     flex-direction: column;
   }
@@ -493,7 +491,7 @@
   border: none;
   border-radius: 8px;
 }
-.brand, .intro-panel h1, .collection-hero h1, .directory-card h3 {
+.brand, .intro-panel h1, .collection-hero h1, .directory-card h3, .teams h1 {
   font-family: "STZhongsong", "Songti SC", SimSun, serif;
   font-weight: 900;
   letter-spacing: .035em;
