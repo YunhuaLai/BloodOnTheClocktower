@@ -5,13 +5,14 @@
 // everything in one round.
 
 import { handleNotesAction, handleNotesFieldChange, handleSetupScriptImportFile } from "../notes-actions.js";
-import { ensureNotesState, onNotesSpaceChange, prepareNotesSetup } from "../notes-state.js";
+import { ensureNotesState, onNotesSaved, onNotesSpaceChange, prepareNotesSetup } from "../notes-state.js";
 import { initCloudSync, onCloudChange, takeCloudDataChange } from "../notes/notes-cloud.js";
 import { handleCloudFormSubmit } from "../notes/notes-cloud-actions.js";
 import { refreshCloudPanel } from "../notes/notes-cloud-render.js";
 import { clearIncomingShare, closeSharePanel, loadIncomingShare, onShareChange, openSharePanel, takeShareReturn } from "../notes/notes-share.js";
 import { refreshSharePanel } from "../notes/notes-share-render.js";
 import { releaseNotesSheet, syncNotesSheet } from "../notes/notes-sheet.js";
+import { keepNotesStorage } from "../notes/notes-storage-usage.js";
 import { deleteSavedGames, openGameById, toggleGameFavorite } from "../notes/notes-game-actions.js";
 import { renderNotesPage } from "../notes/notes-shell.js";
 import { state } from "../state.js";
@@ -56,6 +57,7 @@ export function startCloudSync() {
     refreshCloudPanel();
   });
   initCloudSync();
+  onNotesSaved(keepNotesStorage);
   onNotesSpaceChange(() => {
     releaseNotesSheet();
     if (!isNotesPageShown()) return;

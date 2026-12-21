@@ -104,8 +104,8 @@ function sameOutline(a, b) {
 }
 
 /** 记下「内存里这局就是存着的这份」，之后没改动就不用重新打包。 */
-export function trackSlot(slot, game) {
-  return { ...slot, game, outline: outline(game) };
+export function trackSlot(slot, game, schemaVersion) {
+  return { ...slot, game, schemaVersion, outline: outline(game) };
 }
 
 /** 一局要存的 slot：没改动时原样返回 known，否则是一份等着提交的新 slot（rev 为 null）。 */

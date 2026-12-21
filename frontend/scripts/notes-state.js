@@ -54,7 +54,8 @@ const slotOfGame = new WeakMap();
 const touchedGameIds = new Set();
 // False while the bodies that are missing may still turn up in IndexedDB.
 let missingIsFinal = false;
-let coldReadFailed = false;
+// Whether IndexedDB has answered since the notes were loaded: only then is a missing body really gone.
+let coldAnswered = false;
 let loadedRaw;
 let storageWarning = "";
 let notesSpaceId;
@@ -1120,6 +1121,7 @@ function loadNotesState() {
   keptSlots = [];
   touchedGameIds.clear();
   missingIsFinal = false;
+  coldAnswered = false;
   savedGameIds = new Set();
   notesWritesBlocked = false;
   setNotesDirty(false);
@@ -1162,7 +1164,7 @@ function loadNotesState() {
     }
     try {
       const game = normalizeGame(slot.game, index);
-      slotOfGame.set(game, trackSlot(slot, game));
+      slotOfGame.set(game, trackSlot(slot, game, NOTES_SCHEMA_VERSION));
       games.push(game);
     } catch (error) {
       console.warn("Failed to load a saved game; it is kept as stored", error);
@@ -1254,12 +1256,10 @@ async function recoverMissingGames() {
   const current = () => token === notesSpaceToken && state.notes.loaded;
   const reading = hasColdStore() ? hydrateNotesStorage() : Promise.reject(new Error("IndexedDB is not available"));
   const recovered = reading.then(() => {
-    coldReadFailed = false;
-    if (current()) addRecoveredGames();
-  }, (error) => {
-    coldReadFailed = true;
-    console.warn("Could not read the game notes from IndexedDB", error);
-  });
+    if (!current()) return;
+    coldAnswered = true;
+    addRecoveredGames();
+  }, (error) => console.warn("Could not read the game notes from IndexedDB", error));
   await Promise.race([recovered, wait(3000)]);
   if (!current()) return;
   missingIsFinal = true;
@@ -1285,7 +1285,7 @@ function addRecoveredGames() {
     try {
       const at = position.get(slot.rev);
       const game = normalizeGame(found.game, at);
-      slotOfGame.set(game, trackSlot(found, game));
+      slotOfGame.set(game, trackSlot(found, game, NOTES_SCHEMA_VERSION));
       const before = state.notes.games.findIndex((item) => positionOf(item) > at);
       state.notes.games.splice(before < 0 ? state.notes.games.length : before, 0, game);
       savedGameIds.add(game.id);
@@ -1308,7 +1308,7 @@ export function getMissingGames() {
   return {
     count: missingIsFinal ? keptSlots.filter((slot) => slot.missing).length : 0,
     // While IndexedDB itself does not answer they are most likely still there.
-    droppable: missingIsFinal && !coldReadFailed,
+    droppable: missingIsFinal && coldAnswered,
   };
 }
 

@@ -1,4 +1,4 @@
-import { getNotesSaveProblem, onNotesSaveProblemChange } from "../notes-state.js";
+import { getMissingGames, getNotesSaveProblem, onNotesSaveProblemChange } from "../notes-state.js";
 import { app } from "../state.js";
 
 // The banner that says the notes are not reaching localStorage. Every notes screen renders one slot
@@ -16,6 +16,10 @@ const SAVE_ALERT_COPY = {
   upgrade: {
     title: "部分笔记需要更新应用或重新加载",
     text: "这些对局由更新版本的应用保存，已原样保留。请先导出备份，刷新页面或更新应用后再编辑它们。",
+  },
+  "games-missing": {
+    title: "有些对局的内容暂时读不出来",
+    text: "它们的记录已原样保留，其他对局照常保存，云同步也不会删除它们。请先刷新页面再看。",
   },
   "other-tab": {
     title: "笔记已在其他页面修改",
@@ -64,6 +68,11 @@ function renderSaveAlertBody(problem, context) {
       ${
         cleanup
           ? `<button type="button" class="notes-save-alert-button" data-notes-action="${cleanup.action}">${cleanup.label}</button>`
+          : ""
+      }
+      ${
+        problem === "games-missing" && getMissingGames().droppable
+          ? '<button type="button" class="notes-save-alert-button" data-notes-action="drop-missing-games">放弃这些记录</button>'
           : ""
       }
       ${

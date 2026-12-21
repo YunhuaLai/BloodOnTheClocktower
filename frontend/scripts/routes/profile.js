@@ -4,6 +4,7 @@ import { getCloudState, onCloudChange } from "../notes/notes-cloud.js";
 import { mountSocial } from "./profile-social.js";
 import { renderCloudPanel } from "../notes/notes-cloud-render.js";
 import { handleNotesImportFile } from "../notes-actions.js";
+import { mountStorageUsage } from "../notes/notes-storage-usage.js";
 import { escapeHtml as html } from "../utils.js";
 import { releaseKeyboard } from "../keyboard-proxy.js";
 
@@ -57,6 +58,7 @@ export function mountProfile(app) {
   if (wantsAccount || wantsAchievements || window.location.search) window.history.replaceState({}, "", "/profile");
   let currentKey;
   let clubView;
+  let storageView;
   let online;
   let lastAccountMarkup;
   function draw() {
@@ -117,16 +119,18 @@ export function mountProfile(app) {
         </section>
         <section class="profile-card">
           <h2>对局备份</h2>
-          <p>导入 JSON 备份会添加对局，保留原有记录。文件上限为 20 MB。</p>
+          <p>导入 JSON 备份会添加对局，保留原有记录；和本机内容相同的对局会跳过。文件上限为 20 MB。</p>
           <div class="profile-backup">
             <button class="secondary-link" data-notes-action="import-games">导入备份</button>
             <button class="secondary-link" data-notes-action="export-all-games">备份全部</button>
             <input type="file" accept=".json,application/json" data-notes-import hidden>
           </div>
         </section>
+        <section class="profile-card"><h2>本机存储</h2><div data-storage-usage></div></section>
         <section class="profile-card" data-club></section>
       </section>`;
       clubView = club(app.querySelector("[data-club]"), getNotesSpaceId(), games);
+      storageView = mountStorageUsage(app.querySelector("[data-storage-usage]"));
       const picker = app.querySelector("[data-notes-import]");
       picker.onchange = () => handleNotesImportFile(picker, () => {
         if (picker.isConnected) draw();
@@ -166,7 +170,10 @@ export function mountProfile(app) {
         app.querySelector("summary").focus();
       };
     }
-    if (!remount) clubView?.update(games);
+    if (!remount) {
+      clubView?.update(games);
+      storageView?.refresh();
+    }
     app.querySelector(".profile-stats").innerHTML = `
       <span><b>${games.length}</b>对局笔记</span><span><b>${games.length - hosted}</b>玩家场次</span><span><b>${hosted}</b>说书场次</span>`;
     app.querySelector(".profile-list").innerHTML = recent.length ? recent.map(recentGame).join("") :
