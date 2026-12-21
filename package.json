@@ -6,7 +6,8 @@
   "scripts": {
     "build": "node scripts/build-library-data.js",
     "start": "node backend/server.js",
-    "check": "npm run check:js && npm test && npm run validate:data && npm run deduction:check",
+    "check": "npm run check:js && npm test && npm run validate:data && npm run deduction:check && npm run db:check",
+    "db:check": "node scripts/check-database.mjs",
     "check:js": "node scripts/check-javascript.js",
     "test": "node --test tests",
     "validate:data": "node scripts/validate-library-data.js",

@@ -33,4 +33,6 @@ jobs:
       - run: node --version
       - run: npm ci
       - run: npm run build
+      # Test-only database for scripts/check-database.mjs, kept out of package.json.
+      - run: npm install --prefix tmp/social-test --no-save --no-package-lock @electric-sql/pglite@0.6.3
       - run: npm run check
