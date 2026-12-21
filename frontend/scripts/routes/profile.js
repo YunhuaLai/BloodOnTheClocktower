@@ -51,10 +51,12 @@ export function readReturnPath(search, origin) {
 export function mountProfile(app) {
   document.title = "我的档案 · 血染钟楼对局房间";
   const wantsAccount = window.location.hash === "#account";
+  const wantsAchievements = window.location.hash === "#achievements";
   let returnTo = getCloudState().signedIn ? "" : readReturnPath(window.location.search, window.location.origin);
   // 地址只留 /profile：之后刷新不会再跳到登录卡片，也不会带着旧的返回地址。
-  if (wantsAccount || window.location.search) window.history.replaceState({}, "", "/profile");
+  if (wantsAccount || wantsAchievements || window.location.search) window.history.replaceState({}, "", "/profile");
   let currentKey;
+  let clubView;
   let online;
   let lastAccountMarkup;
   function draw() {
@@ -75,7 +77,8 @@ export function mountProfile(app) {
         window.dispatchEvent(new Event("popstate"));
       });
     }
-    if (currentKey !== key || online !== signedIn) {
+    const remount = currentKey !== key || online !== signedIn;
+    if (remount) {
       online = signedIn;
       lastAccountMarkup = undefined;
       currentKey = key;
@@ -123,8 +126,7 @@ export function mountProfile(app) {
         </section>
         <section class="profile-card" data-club></section>
       </section>`;
-      const clubhouse = app.querySelector("[data-club]");
-      if (clubhouse) club(clubhouse,key,getNotesSpaceId(),games);
+      clubView = club(app.querySelector("[data-club]"), getNotesSpaceId(), games);
       const picker = app.querySelector("[data-notes-import]");
       picker.onchange = () => handleNotesImportFile(picker, () => {
         if (picker.isConnected) draw();
@@ -164,6 +166,7 @@ export function mountProfile(app) {
         app.querySelector("summary").focus();
       };
     }
+    if (!remount) clubView?.update(games);
     app.querySelector(".profile-stats").innerHTML = `
       <span><b>${games.length}</b>对局笔记</span><span><b>${games.length - hosted}</b>玩家场次</span><span><b>${hosted}</b>说书场次</span>`;
     app.querySelector(".profile-list").innerHTML = recent.length ? recent.map(recentGame).join("") :
@@ -180,6 +183,8 @@ export function mountProfile(app) {
   }
   draw();
   if (wantsAccount) showAccount(app);
+  // /profile#achievements（对局页「解锁成就」提示里的「查看」）：展开全部成就并滚到成就墙。
+  else if (wantsAchievements) clubView?.reveal();
   const stopCloud = onCloudChange(draw);
   const stopSpace = onNotesSpaceChange(draw);
   return () => { stopCloud(); stopSpace(); };
