@@ -33,7 +33,7 @@ function draw(root, {players, links, results}) {
   const nodes = [...points].map(([n,[x,y]]) => `<g transform="translate(${x} ${y})">
     <circle r="13" fill="${n===seat?"#a64430":"#254960"}"/>
     <text y="5" text-anchor="middle" fill="white" font-size="14">${html(n)}</text></g>`);
-  root.querySelector("figure").innerHTML = `<svg style="max-width:380px;display:block;margin:auto" viewBox="0 0 320 320" width="100%" aria-hidden="true">${lines.join("")}${nodes.join("")}</svg>
+  root.querySelector("figure").innerHTML = `<svg class="evidence-map-graph" viewBox="0 0 320 320" width="100%" aria-hidden="true">${lines.join("")}${nodes.join("")}</svg>
     <figcaption>蓝线为信息关联，红虚线为重跳，需结合醉毒和特殊规则判断。</figcaption>
     ${active.map(l=>`<p>${html(l.from)} → ${html(l.to)} · ${html(l.label)}</p>`).join("") || "暂无关联"}`;
   if (results.length < 2) return;
@@ -59,9 +59,9 @@ export function evidenceMap(game, analysis) {
   });
   return `<details id="${id}"><summary>关系图与世界线对照 · ${count} 对重跳待核实</summary>
     <label>关联座位 <select><option value="0">全部</option>${game.players.map(p=>`<option value="${html(p.seat)}">${html(p.seat)}号</option>`).join("")}</select></label>
-    <figure style="margin:0"></figure>
+    <figure class="evidence-map-figure"></figure>
     ${options.length>1?`<h4>对照候选局势</h4><select aria-label="左侧局势">${options.join("")}</select>
     <select aria-label="右侧局势">${options.join("").replace('value="1"','value="1" selected')}</select>
-    <div data-diff style="display:grid;grid-template-columns:1fr 1fr;gap:1em"></div>`:""}</details>`;
+    <div class="evidence-map-diff" data-diff></div>`:""}</details>`;
 }
 let sequence = 0;

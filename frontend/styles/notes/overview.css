@@ -669,6 +669,16 @@
 .scenario-scroll :is(td, th) { padding: .5rem; white-space: nowrap; text-align: center; }
 .notes-analysis-signals [data-value] select { max-width: 100%; }
 
+.evidence-map-figure { margin: 0; }
+.evidence-map-graph { display: block; max-width: 380px; margin-inline: auto; }
+.evidence-map-diff {
+  display: grid;
+  /* minmax(0, …): a long unbroken word must wrap inside its column instead of widening it on phones. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1em;
+  overflow-wrap: anywhere;
+}
+
 .notes-replay {
   color: inherit;
   background: var(--surface);

@@ -19,7 +19,7 @@
 - Node.js >= 18，后端只用原生 `http` 模块，**不引入 Web 框架**
 - 前端是原生 HTML/CSS/ES Module JavaScript，**没有打包工具、没有框架**，浏览器直接加载 `frontend/scripts/*.js`
 - 唯一运行时依赖：`js-yaml`。新增依赖前先和我确认
-- 服务端设置了严格 CSP（`script-src 'self'`、`style-src 'self'`）：**不要写内联 `<script>` / 内联 `style` 属性，不要引用外部 CDN 脚本或样式**；外部图片（https）允许
+- 服务端设置了严格 CSP（`script-src 'self'`、`style-src 'self'`）：**不要写内联 `<script>` / 内联 `style` 属性，不要引用外部 CDN 脚本或样式**；外部图片（https）允许。内联样式由 `tests/inline-style.test.js` 检查；要按数据算出来的样式用 CSSOM（`element.style.…`）设置
 - 后端用 CommonJS（`require`），前端用 ESM（`import`）
 - 推理核心 `frontend/scripts/deduction/` 是前后端共用的唯一一份 ESM（目录内的 `package.json` 声明 `"type": "module"`）：Node 端（`backend/server.js`、`scripts/`、测试）只能用 `import()` 加载，不能 `require`；里面不能出现 Node 专有 API 或 I/O
 - UI 文案使用简体中文
