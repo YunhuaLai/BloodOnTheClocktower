@@ -55,6 +55,15 @@ test("a run past the timeout is stopped, and the next job gets a new thread", as
   assert.notEqual(after.threadId, before.threadId);
 });
 
+test("an idle thread is released, and the next job starts a new one", async () => {
+  const queue = createQueue({ idleTimeoutMs: 50 });
+  const first = JSON.parse(await queue.analyze(job({ ms: 150 }))); // Longer than the idle time: not cut off.
+  const second = JSON.parse(await queue.analyze(job({})));
+  assert.equal(second.threadId, first.threadId);
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.notEqual(JSON.parse(await queue.analyze(job({}))).threadId, first.threadId);
+});
+
 test("a job that waited too long is refused without being run", async () => {
   const queue = createQueue({ maxQueueWaitMs: 50 });
   await queue.analyze(job({}));

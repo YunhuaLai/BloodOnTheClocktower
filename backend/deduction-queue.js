@@ -9,11 +9,14 @@ const DEFAULT_WORKER_PATH = path.join(__dirname, "deduction-worker.js");
 const FALLBACK_NODE_LIMIT = 20000;
 
 // The free instance has a fraction of a CPU: one analysis at a time, a short line behind it, and a bound on
-// both waits so that the last in line still hears back before the hosting proxy gives up.
+// both waits (75 s together) so that the last in line still hears back before the hosting proxy gives up.
 const DEFAULTS = {
   maxQueued: 4,
   maxQueueWaitMs: 30_000,
-  runTimeoutMs: 20_000,
+  // A large game takes 1-3 s of a full core, so tens of seconds there.
+  runTimeoutMs: 45_000,
+  // After a large game the thread holds on to some 300 MB; starting a new one is cheap.
+  idleTimeoutMs: 60_000,
   // The largest games (15 players + 5 travellers) need just under this much; the instance has 512 MB for
   // this and the main thread's catalogue.
   maxOldGenerationSizeMb: 320,
@@ -34,11 +37,12 @@ class DeductionQueueError extends Error {
  * thread starts with the first job and never keeps the process alive.
  */
 function createDeductionQueue(options = {}) {
-  const { maxQueued, maxQueueWaitMs, runTimeoutMs, maxOldGenerationSizeMb } = { ...DEFAULTS, ...options };
+  const { maxQueued, maxQueueWaitMs, runTimeoutMs, idleTimeoutMs, maxOldGenerationSizeMb } = { ...DEFAULTS, ...options };
   const workerPath = options.workerPath || DEFAULT_WORKER_PATH;
   const waiting = [];
   let running = null;
   let worker = null;
+  let idleTimer = null;
   let nextId = 0;
 
   function settle(job, method, value) {
@@ -99,10 +103,25 @@ function createDeductionQueue(options = {}) {
     return worker;
   }
 
+  function stopWhenIdle() {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      const idle = worker;
+      worker = null;
+      idle?.terminate().catch(() => {});
+    }, idleTimeoutMs);
+    idleTimer.unref();
+  }
+
   function startNext() {
-    if (running || !waiting.length) {
+    if (running) {
       return;
     }
+    if (!waiting.length) {
+      stopWhenIdle();
+      return;
+    }
+    clearTimeout(idleTimer);
     const job = waiting.shift();
     clearTimeout(job.timer);
     running = job;

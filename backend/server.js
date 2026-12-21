@@ -342,7 +342,7 @@ function readJsonBody(request, response, onBody) {
 
 const DEDUCTION_FAILURES = {
   busy: [503, "推理服务繁忙，请稍后再试。", { "Retry-After": 10 }],
-  timeout: [504, "这局的推理超时了，请稍后再试。"],
+  timeout: [504, "推理超时：这局记录的信息较多，服务器没能算完。"],
 };
 
 async function handleDeduction(request, response, payload) {
