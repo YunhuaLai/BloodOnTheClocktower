@@ -231,7 +231,7 @@ const explicitSupportedProfiles = {
       {
         type: "not_role_type_group",
         seats: { source: "target", keys: ["seat1", "seat2", "first", "second"] },
-        role: resultRole,
+        roleType: { source: "result", keys: ["character_type"] },
       },
     ],
   },

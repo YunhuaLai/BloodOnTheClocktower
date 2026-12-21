@@ -103,6 +103,7 @@ function evaluateWorld(world, context, options = {}, memo = {}) {
   const baselineCost = baseline.reduce((sum, item) => sum + item.cost, 0);
   const explained = explainWorld(world, failures, context, {
     ...options,
+    held: trueObservations,
     cache: memo.explain,
     cutoff: options.cutoff === undefined ? undefined : options.cutoff - baselineCost,
   });
@@ -129,12 +130,16 @@ function evaluateWorld(world, context, options = {}, memo = {}) {
 // Adds the texts of a shown world: which hypothesis explains each failure.
 function describeResult(result) {
   const { failures, explained, ...rest } = result;
-  const hypotheses = explained.hypotheses;
+  const { hypotheses, explanations } = explained;
+  // Information that would hold, but contradicts a chosen hypothesis (a red herring), needs an
+  // explanation like a failure does.
+  const contradicted = result.trueObservations.filter((observation) => explanations.has(observation.id));
   return {
     ...rest,
-    falseObservations: failures.map((observation) => ({
+    trueObservations: result.trueObservations.filter((observation) => !explanations.has(observation.id)),
+    falseObservations: [...failures, ...contradicted].map((observation) => ({
       observation,
-      explanation: explained.explanations.get(observation.id),
+      explanation: explanations.get(observation.id),
     })),
     hypotheses,
     // Kept for older clients: the hypotheses and lies behind the failures.
@@ -163,7 +168,9 @@ function classifyWorld(result) {
     return "conspiracy";
   }
 
-  if (result.cost >= 28 || result.falseObservations.length >= 3) {
+  // Red herrings are part of every fortune teller's game: their answers do not make a world fragile.
+  const strained = result.falseObservations.filter(({ explanation }) => explanation?.type !== "red_herring");
+  if (result.cost >= 28 || strained.length >= 3) {
     return "fragile";
   }
 
@@ -198,11 +205,19 @@ function serializeWorld(world) {
 
 // matchScore compares worlds with the best feasible one; it is not a probability.
 // An infeasible world always scores 1: it breaks a hard constraint, however cheap it is.
-function addRelativeMatchScores(results) {
+// tiedCount: how many other feasible worlds of `evaluated` (every world, not only the shown
+// `results`) cost the same. A top score shared with dozens of worlds says little.
+function addRelativeMatchScores(results, evaluated = results) {
   if (!results.length) {
     return [];
   }
 
+  const sameCost = new Map();
+  evaluated.forEach((result) => {
+    if (result.feasible) {
+      sameCost.set(result.cost, (sameCost.get(result.cost) || 0) + 1);
+    }
+  });
   const feasible = results.filter((result) => result.feasible);
   const best = Math.min(...(feasible.length ? feasible : results).map((result) => result.cost));
   return results.map(describeResult).map((result) => {
@@ -213,6 +228,7 @@ function addRelativeMatchScores(results) {
       ...result,
       world: serializeWorld(result.world),
       matchScore,
+      tiedCount: result.feasible ? sameCost.get(result.cost) - 1 : 0,
       classification,
       classificationLabel: classificationLabels[classification],
       evilText: formatSeatList(result.world.evilSeats),
@@ -284,7 +300,7 @@ function evaluateGame(rawGame, catalog, options) {
   context.rules = rules;
   const { worlds: all, setup } = generateWorlds(game, players, context.effects);
   const worlds = rules.length ? all.filter(world => rules.every(r => r.soft || permits(world,r))
-    && bindings(world,rules).length) : all;
+    && bindings(world,context).length) : all;
   const evaluated = evaluateAll(worlds, context, options).sort(compareResults);
   // The caller's own player objects, in the same order: the normalized copies (deaths filled in)
   // are for the analysis only, so the output keeps the shape the caller sent.
@@ -318,14 +334,14 @@ function describeCoverage(game, catalog, evaluated) {
     }
   }
   return {
-    engine: "3.4", feasible, counts,
+    engine: "3.5", feasible, counts,
     ...(catalog?.coverage ?? roleCoverage(roles)),
   };
 }
 
 function analyzeWorlds(game, catalog, options = {}) {
   const { context, setup, players, outputPlayers, observations, unsupported, worlds, evaluated } = evaluateGame(game, catalog, options);
-  const results = addRelativeMatchScores(evaluated.slice(0, 20));
+  const results = addRelativeMatchScores(evaluated.slice(0, 20), evaluated);
   const summary = summarizeWorlds(evaluated, players, observations);
 
   return {

@@ -1,17 +1,20 @@
 import { compare, impact, renderPartitions } from "./compare.js";
 import { escapeHtml as esc } from "../utils.js";
+import { state } from "../state.js";
+import { getClaimRoleOptions } from "../deduction/claims.js";
 import { getNotesSpaceId, getNotesSpaceToken } from "../notes-state.js";
 import { loadWorldlineAnalysis, isStaleAnalysisError } from "../notes/notes-analysis-client.js";
 import { renderSeatSummary, renderConflictNotice } from "../notes/notes-worldline-summary-render.js";
 
 const kinds = {evil:"邪恶",demon:"当前恶魔",minion:"当前爪牙",same:"同阵营",count:"组内邪恶人数",
   drunk:"酒鬼",poison:"中毒",role:"初始爪牙身份",ignore:"忽略信息"};
-const roles = {r017:"投毒者",r018:"间谍",r019:"男爵",r020:"红唇女郎"};
 const options = map => Object.entries(map).map(([key,name]) =>
   `<option value="${esc(key)}">${esc(name)}</option>`).join("");
 
 export function mount(root, game, id, base) {
   const token = getNotesSpaceToken();
+  const minions = Object.fromEntries(getClaimRoleOptions(game, {roles:state.roles,scripts:state.scripts})
+    .filter(role => role.type === "minion").map(role => [role.id,role.name]));
   const key = JSON.stringify(["notes-scenarios-v1",getNotesSpaceId(),id]);
   let plans = [], rules = [], revision = 0;
   try {
@@ -46,7 +49,7 @@ export function mount(root, game, id, base) {
     find("[data-seats]").hidden = kind === "ignore";
     fields.forbid.disabled = kind === "ignore";
     fields.soft.disabled = ["ignore","role","poison","drunk"].includes(kind);
-    find("[data-value]").innerHTML = kind === "role" ? '身份 <select name="value">' + options(roles) + '</select>' :
+    find("[data-value]").innerHTML = kind === "role" ? '身份 <select name="value">' + options(minions) + '</select>' :
       kind === "ignore" ? '信息 <select name="value">' + options(base.observations.map(o => o.label)) + '</select>' :
       kind === "poison" || kind === "count" ? (kind === "poison" ? "第几夜" : "人数") +
       ' <input name="value" type="number" min="0" max="99" required>' : "";
@@ -88,7 +91,7 @@ export function mount(root, game, id, base) {
         (kind === "ignore" && !value)) {
       notice.textContent = "请检查座位及参数。同阵营需两个座位，组内人数可选多个，其他假设选一个。"; return;
     }
-    const detail = kind === "ignore" ? fields.value.selectedOptions[0].textContent : roles[value] ?? value ?? "";
+    const detail = kind === "ignore" ? fields.value.selectedOptions[0].textContent : minions[value] ?? value ?? "";
     const label = (soft ? "软约束 " : "") + (forbid ? "排除 " : "") +
       (seats.length ? seats.join("、") + "号 " : "") + kinds[kind] + " " + (kind === "poison" ? "第" + value + "夜" : detail);
     rules.push({kind,seats,value,forbid,soft,label,enabled:true});

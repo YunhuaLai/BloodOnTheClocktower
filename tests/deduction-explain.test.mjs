@@ -263,6 +263,115 @@ test("a global information rule is charged once for every townsfolk failure", ()
   assert.equal(result.cost, COSTS.globalInfoRule);
 });
 
+// 8 players, 7 the demon, 8 the minion: "a and b are on the same team".
+function sameTeam(id, source, targets, value) {
+  return { id, sourceSeat: source, rowIndex: 1, phase: { type: "night", number: 1 }, kind: "team_relation", targets, value };
+}
+
+const vortoxOrPo = [roles.vortox, role("po", "珀", "demon")];
+const typesOf = (result) => result.hypotheses.map((item) => item.type).sort();
+
+test("a Vortox cannot explain a failure while other townsfolk information holds", () => {
+  const ctx = eight({ 1: roles.fortuneTeller, 2: roles.chef, 3: roles.butler }, { pool: vortoxOrPo });
+  const wrong = sameTeam("wrong", 1, [3, 7], true);
+  const right = sameTeam("right", 2, [3, 7], false);
+  const alone = explainWorld(world(7, [8]), [wrong], ctx, { held: [] });
+  assert.deepEqual(typesOf(alone), ["global_info_rule"]);
+
+  // 2's answer cannot be false in this world: a Vortox would need that explained too.
+  const contradicted = explainWorld(world(7, [8]), [wrong], ctx, { held: [right] });
+  assert.deepEqual(typesOf(contradicted), ["unexplained"]);
+  assert.equal(contradicted.cost, COSTS.unexplained);
+  assert.deepEqual([...contradicted.contradictable], ["right"]);
+
+  // The same answer from an outsider, or from an evil player, is no townsfolk information.
+  const outsider = explainWorld(world(7, [8]), [wrong], ctx, { held: [{ ...right, sourceSeat: 3 }] });
+  assert.deepEqual(typesOf(outsider), ["global_info_rule"]);
+  const evil = explainWorld(world(2, [8]), [sameTeam("wrong", 1, [2, 3], true)], ctx, { held: [right] });
+  assert.deepEqual(typesOf(evil), ["global_info_rule"]);
+});
+
+test("information that may as well be false does not contradict a Vortox", () => {
+  const ctx = eight({ 1: roles.fortuneTeller, 2: roles.chef, 3: roles.butler }, { pool: vortoxOrPo });
+  const wrong = sameTeam("wrong", 1, [3, 7], true);
+  const shown = (seat) => ({ ...sameTeam("shown", 2, [seat, 5]), kind: "role_in_group", role: roles.butler });
+  // "4 or 5 is the 管家": both are good, but neither claims it. "3 or 5 is": 3 does.
+  assert.deepEqual(typesOf(explainWorld(world(7, [8]), [wrong], ctx, { held: [shown(4)] })), ["global_info_rule"]);
+  assert.deepEqual(typesOf(explainWorld(world(7, [8]), [wrong], ctx, { held: [shown(3)] })), ["unexplained"]);
+});
+
+test("the drunk is no townsfolk: their information may hold under a Vortox", () => {
+  const claims = { 1: roles.fortuneTeller, 2: roles.chef, 4: role("monk", "僧侣", "townsfolk") };
+  const ctx = eight(claims, { pool: [...vortoxOrPo, roles.drunk] });
+  const failures = [sameTeam("a", 1, [3, 7], true), sameTeam("b", 4, [3, 8], true)];
+  const result = explainWorld(world(7, [8]), failures, ctx, { held: [sameTeam("right", 2, [3, 7], false)] });
+  // The one drunk explains 2's true answer, the Vortox the two wrong ones.
+  assert.deepEqual(typesOf(result), ["drunk", "global_info_rule"]);
+  assert.equal(result.hypotheses.find((item) => item.type === "drunk").seat, 2);
+  assert.equal(result.cost, COSTS.globalInfoRule + COSTS.drunk);
+});
+
+test("when the Vortox is the only demon, true townsfolk information needs an explanation", () => {
+  const ctx = eight({ 2: roles.chef, 3: roles.butler }, { pool: [roles.vortox] });
+  const right = sameTeam("right", 2, [3, 7], false);
+  const result = explainWorld(world(7, [8]), [], ctx, { held: [right] });
+  assert.deepEqual(typesOf(result), ["global_info_rule", "unexplained"]);
+  assert.ok(result.explanations.has("right"));
+  assert.deepEqual(typesOf(explainWorld(world(7, [8]), [], eight({}, { pool: vortoxOrPo }))), []);
+});
+
+const seer = role("seer", "占卜师", "townsfolk", [effect("red_herring", { registersAs: "demon" })]);
+function reading(night, targets, value) {
+  return { id: `n${night}`, sourceSeat: 1, rowIndex: night, phase: { type: "night", number: night }, kind: "demon_in_group", targets, value };
+}
+
+test("one good seat may be the red herring of a source, charged once", () => {
+  const ctx = eight({ 1: seer }, { pool: [roles.poisoner] });
+  const failures = [reading(1, [2, 3], true), reading(2, [2, 4], true), reading(3, [2, 5], true)];
+  const result = explainWorld(world(7, [8]), failures, ctx);
+  assert.deepEqual(result.hypotheses.map((item) => [item.type, item.seat, item.covers.length]), [["red_herring", 2, 3]]);
+  assert.equal(result.cost, COSTS.redHerring);
+  assert.match(result.hypotheses[0].text, /1号占卜师的红鲱鱼是2号/);
+
+  // No single good seat is in both pairs of a sober source: only one of them can be the red herring.
+  const sober = context(seats(8, { 1: { condition: "sober" } }), { 1: seer }, { pool: [roles.poisoner] });
+  const apart = explainWorld(world(7, [8]), [reading(1, [2, 3], true), reading(2, [4, 5], true)], sober);
+  assert.deepEqual(typesOf(apart), ["red_herring", "unexplained"]);
+  // Evil players are never the red herring, and other roles have none.
+  const evilOnly = explainWorld(world(7, [8]), [reading(1, [8, 8], true)], ctx);
+  assert.deepEqual(typesOf(evilOnly), ["poisoned"]);
+  const chef = explainWorld(world(7, [8]), failures, eight({ 1: roles.butler }, { pool: [roles.poisoner] }));
+  assert.deepEqual(typesOf(chef), ["poisoned"]);
+});
+
+test("a red herring registers every night: an answer that denies it needs its own explanation", () => {
+  const ctx = eight({ 1: seer }, { pool: [roles.poisoner] });
+  const failures = [reading(1, [2, 3], true), reading(2, [2, 4], true)];
+  // "No" about 2 on night 3: either 2 is the red herring and 1 was poisoned that night, or 1 was
+  // poisoned on nights 1 and 2. The second is cheaper here.
+  const denied = explainWorld(world(7, [8]), failures, ctx, { held: [reading(3, [2, 5], false)] });
+  assert.equal(denied.cost, COSTS.poisonFirstNight + COSTS.poisonRepeatNight);
+  assert.deepEqual([...denied.contradictable], ["n3"]);
+
+  // With four wrong answers the red herring wins, and the denial is explained by a poisoning.
+  const many = [1, 2, 3, 4].map((night) => reading(night, [2, night + 2], true));
+  const result = explainWorld(world(7, [8]), many, ctx, { held: [reading(5, [2, 3], false)] });
+  assert.equal(result.cost, COSTS.redHerring + COSTS.poisonFirstNight);
+  assert.deepEqual(typesOf(result), ["poisoned", "red_herring"]);
+  assert.equal(result.explanations.get("n5").type, "poisoned");
+  // A denial about other seats changes nothing.
+  assert.equal(explainWorld(world(7, [8]), many, ctx, { held: [reading(5, [3, 4], false)] }).cost, COSTS.redHerring);
+});
+
+test("a wrong guess about a claimed character may mean its claimant is the drunk", () => {
+  // 1 guessed that 2 is the 厨师, was wrong, and 2 claims exactly that.
+  const ctx = eight({ 1: roles.butler, 2: roles.chef }, { pool: [roles.drunk], playerCount: 9 });
+  const wrongGuess = { id: "g", sourceSeat: 1, rowIndex: 1, phase: { type: "night", number: 2 }, kind: "role_guess", targetSeat: 2, role: roles.chef, value: false };
+  const result = explainWorld(world(7, [8]), [wrongGuess], ctx);
+  assert.deepEqual(result.hypotheses.map((item) => [item.type, item.seat]), [["drunk", 2]]);
+  assert.equal(result.cost, COSTS.drunk);
+});
+
 test("the solver stops at its node budget and keeps a complete cover", () => {
   const players = seats(12);
   const roleBySeat = Object.fromEntries(players.map((player) => [player.seat, roles.butler]));

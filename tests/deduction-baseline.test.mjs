@@ -16,32 +16,53 @@ import games from "./fixtures/deduction/baseline-games.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+const LIBRARY_DIR = path.resolve(__dirname, "../backend/data/library");
+
+function loadYaml(directory, accepts) {
+  return fs
+    .readdirSync(path.join(LIBRARY_DIR, directory))
+    .filter(accepts)
+    .map((name) => yaml.load(fs.readFileSync(path.join(LIBRARY_DIR, directory, name), "utf8")));
+}
+
 // Real role data for 暗流涌动 (r001-r022): deduction templates and form fields.
-const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
-const roles = fs
-  .readdirSync(ROLE_DIR)
-  .filter((name) => /^r0(0[1-9]|1\d|2[0-2])-/.test(name))
-  .map((name) => yaml.load(fs.readFileSync(path.join(ROLE_DIR, name), "utf8")));
-const catalog = { roles, scripts: [] };
+const catalog = { roles: loadYaml("roles", (name) => /^r0(0[1-9]|1\d|2[0-2])-/.test(name)), scripts: [] };
+
+// The catalogue of a game that names its script: that script and its roles.
+const scriptCatalogs = new Map();
+function catalogOf({ game }) {
+  const { scriptId } = game;
+  if (!scriptId) {
+    return catalog;
+  }
+
+  if (!scriptCatalogs.has(scriptId)) {
+    const scripts = loadYaml("scripts", (name) => name.startsWith(`${scriptId}-`));
+    const roleIds = new Set(scripts[0].roleIds);
+    scriptCatalogs.set(scriptId, { roles: loadYaml("roles", (name) => roleIds.has(name.split("-")[0])), scripts });
+  }
+  return scriptCatalogs.get(scriptId);
+}
 
 function worldKey(world) {
   return `${world.demonSeat}|${[...world.minionSeats].map(Number).sort((a, b) => a - b).join(",")}`;
 }
 
-// Rank of the truth world among the returned results (the top 20 by cost).
+// Rank of the truth world among `results`: the returned ones (the top 20 by cost), or every world
+// for a fixture with expect.overall.
 // rank = 1 + number of worlds strictly cheaper; ties = other worlds with the same cost.
-function truthRank(analysis, truth) {
+function truthRank({ results }, truth) {
   const key = worldKey(truth);
-  const result = analysis.results.find((item) => worldKey(item.world) === key);
+  const result = results.find((item) => worldKey(item.world) === key);
   if (!result) {
-    return { rank: null, ties: 0, cost: null, best: analysis.results[0]?.cost ?? null, result: null };
+    return { rank: null, ties: 0, cost: null, best: results[0]?.cost ?? null, result: null };
   }
 
   return {
-    rank: 1 + analysis.results.filter((item) => item.cost < result.cost).length,
-    ties: analysis.results.filter((item) => item.cost === result.cost).length - 1,
+    rank: 1 + results.filter((item) => item.cost < result.cost).length,
+    ties: results.filter((item) => item.cost === result.cost).length - 1,
     cost: result.cost,
-    best: analysis.results[0].cost,
+    best: results[0].cost,
     result,
   };
 }
@@ -76,7 +97,7 @@ function duplicateTreated(item, seats) {
 
 function analyze(fixture) {
   assert.deepEqual(validateDeductionGame(fixture.game), [], `${fixture.id} must be a valid deduction payload`);
-  return analyzeWorlds(fixture.game, catalog);
+  return analyzeWorlds(fixture.game, catalogOf(fixture));
 }
 
 test("every benchmark game is well-formed and fully parsed into observations", () => {
@@ -93,13 +114,31 @@ games.forEach((fixture) => {
   const options = fixture.todo ? { todo: fixture.todo } : {};
 
   test(`baseline ${fixture.id}: ${fixture.title}`, options, (t) => {
-    const info = truthRank(analyze(fixture), fixture.truth);
+    const { expect } = fixture;
+    const analysis = analyze(fixture);
+    const results = expect.overall ? analyzeAllWorlds(fixture.game, catalogOf(fixture)) : analysis.results;
+    const info = truthRank({ results }, fixture.truth);
     t.diagnostic(`真相世界 ${worldKey(fixture.truth)} 排名：${describeRank(info)}`);
     if (fixture.current) {
       t.diagnostic(`编写夹具时的排名：${fixture.current}`);
     }
 
-    expectRank(info, fixture.expect);
+    expectRank(info, expect);
+    assert.equal(info.result.feasible, true);
+
+    const types = info.result.hypotheses.map((item) => item.type);
+    (expect.hypotheses || []).forEach((type) => assert.ok(types.includes(type), `真相世界应使用 ${type}：${types}`));
+    (expect.noHypotheses || []).forEach((type) => assert.ok(!types.includes(type), `真相世界不应使用 ${type}`));
+
+    const shares = (key, [seat, other]) => [analysis.seatSummary[seat][key], analysis.seatSummary[other][key]];
+    (expect.lessEvil || []).forEach((seats) => {
+      const [share, reference] = shares("evilShare", seats);
+      assert.ok(share <= reference + 1e-9, `${seats[0]}号邪恶占比 ${share} 不应高于${seats[1]}号 ${reference}`);
+    });
+    (expect.moreDemon || []).forEach((seats) => {
+      const [share, reference] = shares("demonShare", seats);
+      assert.ok(share > reference, `${seats[0]}号恶魔占比 ${share} 应高于${seats[1]}号 ${reference}`);
+    });
   });
 
   if (fixture.floor) {
@@ -242,8 +281,13 @@ test("强制醉毒、爪牙绑定及禁止条件共同求解", () => {
 import { distributionChange } from "../frontend/scripts/deduction/sensitivity.js";
 
 test("增量移除与完整重算一致，含共享中毒、登记和恶魔继任", () => {
-  for (const id of ["clean-7","poisoned-repeat","imp-starpass","spy-recluse-registration"]) {
-    const game = {...games.find(item => item.id === id).game,scriptMode:"script",scriptId:"s001"};
+  // The last game: a "no" about a possible red herring holds, but a red herring would contradict it.
+  const denied = structuredClone(games.find(item => item.id === "poisoned-repeat").game);
+  denied.players[3].roleInfo.records.push({phaseType:"night",phaseNumber:4,
+    targetEntries:[{seat1:"2",seat2:"8"}],resultEntries:[{has_demon:"no"}]});
+  const byId = id => games.find(item => item.id === id).game;
+  for (const source of [byId("clean-7"),byId("poisoned-repeat"),byId("imp-starpass"),byId("spy-recluse-registration"),denied]) {
+    const game = {...source,scriptMode:"script",scriptId:"s001"};
     const keys = results => results.map(r => worldKey(r.world)).sort();
     const sets = new Map();
     const result = analyzeWorlds(game,catalog,{sensitivity:true,
@@ -283,4 +327,40 @@ test("复盘索引包含全部局势，不读取揭晓信息且不进入基础�
   assert.equal(base.audit.length,base.worldsChecked);
   assert.deepEqual(base.audit,next.audit);
   assert.deepEqual(base.seatSummary,next.seatSummary);
+});
+
+// Roles act through their data, never their id or name (CLAUDE.md): the same script with other ids and
+// names gives the same worlds, plans included.
+test("换掉角色编号和名字，方案与推理结果不变", () => {
+  const renamed = (value) => typeof value === "string" ? value.replaceAll(/r0(\d\d)/g,"x9$1").replaceAll("投毒者","甲").replaceAll("男爵","乙")
+    : Array.isArray(value) ? value.map(renamed)
+    : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key,item]) => [key,renamed(item)])) : value;
+  const worlds = (analysis) => analysis.results.map(r => [worldKey(r.world),r.cost,r.feasible,r.hypotheses.map(h => h.type)]);
+  const plans = [
+    [],
+    [{kind:"role",seats:[6],value:"r017"},{kind:"poison",seats:[3],value:1}],
+    [{kind:"role",seats:[3],value:"r019"}],
+    [{kind:"role",seats:[3],value:"r019",forbid:true},{kind:"poison",seats:[1],value:1,forbid:true}],
+  ];
+  for (const id of ["clean-7","baron-outsiders","poisoned-repeat"]) {
+    const game = {...games.find(item => item.id === id).game,scriptMode:"script",scriptId:"s001"};
+    const script = {id:"s001",name:"暗流涌动",roleIds:catalog.roles.map(role => role.id)};
+    const original = {roles:catalog.roles,scripts:[script]};
+    for (const rules of plans) {
+      const before = analyzeWorlds(game,original,{rules});
+      const after = analyzeWorlds(renamed(game),renamed(original),{rules:renamed(rules)});
+      assert.equal(after.feasibleCount,before.feasibleCount);
+      assert.deepEqual(worlds(after),worlds(before));
+    }
+  }
+});
+
+test("并列数按全部可行局势计算，不只看展示的 20 个", () => {
+  const fixture = games.find(item => item.id === "snv-juggler");
+  const all = analyzeAllWorlds(fixture.game,catalogOf(fixture)).filter(item => item.feasible);
+  const [top] = analyzeWorlds(fixture.game,catalogOf(fixture)).results;
+  const tied = all.filter(item => item.cost === top.cost).length;
+  assert.ok(tied > 20);
+  assert.equal(top.tiedCount,tied-1);
+  assert.equal(analyzeWorlds(games[0].game,catalog).results[0].tiedCount,0);
 });

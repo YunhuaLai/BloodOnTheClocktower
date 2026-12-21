@@ -121,9 +121,7 @@ abilityData:
             - seat2
             - first
             - second
-        role:
+        roleType:
           source: result
           keys:
-            - role
-            - character
-            - claim
+            - character_type

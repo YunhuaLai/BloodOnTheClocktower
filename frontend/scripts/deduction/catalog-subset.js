@@ -6,7 +6,8 @@
 //   - getClaimRoleOptions: the role pool (script roles, the custom list, travellers; every role
 //     in free mode or when the script is unknown). collectEffects reads the pool, but only roles
 //     with world effects change its lists; degraded poison_drunk roles and unmodelled count
-//     changers only flip a flag, so one of each is enough;
+//     changers only flip a flag, so one of each is enough; of the minions and demons the checks
+//     only ask whether there is a single one, so two of each are enough;
 //   - exact name/id lookups (getClaimedRole, getRoleByName) for claims and recorded rows.
 // So the subset is the named script, the pool when it is a short list (or only what collectEffects
 // needs from it when it is the whole library), and every role whose name, English name or id
@@ -40,12 +41,18 @@ function collectGameStrings(value, strings, depth = 0) {
   return strings;
 }
 
-// Whole-library pool: every role with world effects, plus the first role that sets each flag.
+// Whole-library pool: every role with world effects, plus the first role that sets each flag and
+// the first two minions and demons.
 function effectRolesOf(roles) {
   const picked = new Set();
   let degraded = false;
   let countChanger = false;
+  const evil = { minion: 0, demon: 0 };
   roles.forEach((role) => {
+    if (evil[role.type] < 2) {
+      evil[role.type] += 1;
+      picked.add(role);
+    }
     if (worldEffectsOf(role).length) {
       picked.add(role);
     } else if (!degraded && isDegradedMalfunctionRole(role)) {

@@ -15,6 +15,10 @@ const COSTS = {
   // worldEffects, or the seat's notes mention drunk/poison. Dearer than a known source.
   genericMalfunction: 10,
   globalInfoRule: 8, // a global_info_rule demon (Vortox) makes townsfolk information false: once
+  // red_herring(source, seat): this good seat is the source's red herring, once per source. One always
+  // exists, so it is cheaper than a poisoning; not by more, as which seat it is remains a guess: at 6 or
+  // less it ties or undercuts the three-night poisoning in poisoned-repeat.
+  redHerring: 7,
   setupModifier: 0, // a setup_modifier role (Baron) in play; it still takes a minion seat
   succession: 4, // a demon_succession (Imp star-pass, Scarlet Woman) after the demon died
   unexplained: 30, // per failure no hypothesis can explain

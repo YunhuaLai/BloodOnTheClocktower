@@ -1,3 +1,4 @@
+import { poisonDescriptor } from "./explain-problem.js";
 import { hasEvil, initialMinionSeats, viewAt } from "./worlds.js";
 
 export function permits(world, rule) {
@@ -15,16 +16,22 @@ export function permits(world, rule) {
 
 // Enumerate only the initial minion seats (at most three in standard games).
 // Different role bindings remain alternatives for one world, never extra weight.
-export function bindings(world, rules) {
-  const pins = rules.filter(r => r.kind === "role");
+export function bindings(world, { rules, effects }) {
+  const pins = (rules || []).filter(r => r.kind === "role");
   if (!pins.length) return [null];
   const seats = initialMinionSeats(world);
   let choices = [{}];
   for (const seat of seats) {
-    choices = choices.flatMap(map => ["r017","r018","r019","r020"]
+    choices = choices.flatMap(map => effects.evilRoles.minion.map(role => role.id)
       .filter(id => !map[id]).map(id => ({ ...map, [id]: seat })));
   }
   return choices.filter(map => pins.every(r => (map[r.value] === r.seats[0]) !== Boolean(r.forbid)));
+}
+
+// A minion that modifies the setup (Baron) is in play exactly when the setup tried is its own.
+export function bindingFitsSetup(binding, setupOption, effects) {
+  return !binding || effects.setupModifiers.every(({ role }) =>
+    role.type !== "minion" || Boolean(binding[role.id]) === (setupOption?.role.id === role.id));
 }
 
 export function constrain(problem, world, context, constraints) {
@@ -34,19 +41,18 @@ export function constrain(problem, world, context, constraints) {
     const seat = rule.seats[0];
     if (!["drunk","poison"].includes(rule.kind)) continue;
     const night = rule.value;
-    const id = rule.kind === "drunk" ? "drunk:" + seat : "poison:r017:" + seat + ":n" + night;
+    const afterSuccession = Boolean(world.succession) &&
+      viewAt(world,{type:"night",number:night}).demonSeat === world.succession.toSeat;
+    const descriptors = rule.kind === "drunk" ? [{ id:"drunk:" + seat, seat, kind:"drunk" }] :
+      context.effects.malfunctionSources.map(({ role }) => poisonDescriptor(role, seat,
+        {key:"n" + night, label:"第" + night + "夜"}, afterSuccession));
     if (rule.forbid) {
-      problem.blocked.add(id);
+      descriptors.forEach(({ id }) => problem.blocked.add(id));
       continue;
     }
     const info = context.seatInfo.get(seat);
-    const descriptor = rule.kind === "drunk" ? { id, seat, kind:"drunk" } : {
-      id, seat, kind:"poison", source:"r017", sourceName:"投毒者",
-      slot:{key:"n" + night, label:"第" + night + "夜"},
-      minionRole:{roleId:"r017", pin:null, restricted:Boolean(world.succession) &&
-        viewAt(world,{type:"night",number:night}).demonSeat === world.succession.toSeat},
-    };
     const valid = rule.kind === "drunk" ? info?.canBeDrunk && !hasEvil(world,seat) : info && !info.sober;
-    problem.addItem({ scenario:true, seat:null, need:1, candidates:valid ? [problem.hypothesis(descriptor)] : [] });
+    problem.addItem({ scenario:true, seat:null, need:1,
+      candidates:valid ? descriptors.map(item => problem.hypothesis(item)) : [] });
   }
 }

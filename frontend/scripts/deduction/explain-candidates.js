@@ -1,11 +1,11 @@
 // Builds a world's Problem (explain-problem.js): which hypotheses could explain each failed
-// observation, the drunks the hard constraints require, the succession mechanism a variant needs,
-// and the setups worth trying.
+// observation, the observations a global rule or a red herring would contradict, the drunks the
+// hard constraints require, the succession mechanism a variant needs, and the setups worth trying.
 import { constrain } from "./scenario.js";
-import { checkObservation } from "./checkers.js";
+import { canBeFalse, checkObservation } from "./checkers.js";
 import { checkHardConstraints } from "./constraints.js";
-import { Problem } from "./explain-problem.js";
-import { hasEvil, initialMinionSeats, registrationView, viewAt } from "./worlds.js";
+import { Problem, poisonDescriptor } from "./explain-problem.js";
+import { drunkView, hasEvil, initialMinionSeats, registrationView, viewAt } from "./worlds.js";
 
 // Poisoning lasts from night N to day N; information from day N or night N shares night N.
 // Unphased (v2) rows have no night: each row of each source is its own slot.
@@ -82,7 +82,8 @@ function involvedSeats(observation) {
   return seats.length ? new Set(seats) : null;
 }
 
-function observationCandidates(problem, observation, world, context) {
+// Hypotheses that make the source's own ability unreliable when `observation` was learnt.
+function malfunctionCandidates(problem, observation, world, context) {
   const seat = Number(observation.sourceSeat);
   const info = context.seatInfo.get(seat);
   const effects = context.effects || {};
@@ -92,49 +93,45 @@ function observationCandidates(problem, observation, world, context) {
     candidates.push(problem.hypothesis({ id: `marked:${seat}`, kind: "marked", seat }));
   }
 
-  if (!info?.sober) {
-    if (info?.canBeDrunk && problem.maxDrunks > 0) {
-      candidates.push(problem.hypothesis({ id: `drunk:${seat}`, kind: "drunk", seat }));
-    }
-
-    if (info?.hinted || effects.genericMalfunction) {
-      candidates.push(problem.hypothesis({ id: `malfunction:${seat}`, kind: "malfunction", seat }));
-    }
-
-    // After a succession the successor is the demon: a minion source acting then is another minion.
-    const afterSuccession =
-      Boolean(world.succession) && viewAt(world, observation.phase).demonSeat === world.succession.toSeat;
-    (effects.malfunctionSources || []).forEach(({ role }) => {
-      const isMinion = role.type === "minion";
-      if (isMinion && problem.minionCapacity - (afterSuccession ? 1 : 0) <= 0) {
-        return;
-      }
-
-      const slot = nightSlot(observation);
-      candidates.push(
-        problem.hypothesis({
-          id: `poison:${role.id}:${seat}:${slot.key}`,
-          kind: "poison",
-          seat,
-          slot,
-          source: role.id,
-          sourceName: role.name,
-          minionRole: isMinion ? { roleId: role.id, pin: null, restricted: afterSuccession } : null,
-        }),
-      );
-    });
+  if (info?.sober) {
+    return candidates;
   }
 
+  if (info?.canBeDrunk && problem.maxDrunks > 0) {
+    candidates.push(problem.hypothesis({ id: `drunk:${seat}`, kind: "drunk", seat }));
+  }
+
+  if (info?.hinted || effects.genericMalfunction) {
+    candidates.push(problem.hypothesis({ id: `malfunction:${seat}`, kind: "malfunction", seat }));
+  }
+
+  // After a succession the successor is the demon: a minion source acting then is another minion.
+  const afterSuccession =
+    Boolean(world.succession) && viewAt(world, observation.phase).demonSeat === world.succession.toSeat;
+  (effects.malfunctionSources || []).forEach(({ role }) => {
+    if (role.type === "minion" && problem.minionCapacity - (afterSuccession ? 1 : 0) <= 0) {
+      return;
+    }
+
+    candidates.push(problem.hypothesis(poisonDescriptor(role, seat, nightSlot(observation), afterSuccession)));
+  });
+  return candidates;
+}
+
+// Seats that read differently than the world says, so that `accepts(view)` holds: misregistering
+// seats, and a good target who is the drunk rather than the character they claim.
+function targetCandidates(problem, observation, world, context, accepts) {
+  const seat = Number(observation.sourceSeat);
   const view = viewAt(world, observation.phase);
   const involved = involvedSeats(observation);
+  const candidates = [];
+
   misregistrationSeats(world, view, context).forEach((candidate) => {
     if (involved && !involved.has(candidate.seat)) {
       return;
     }
 
-    const mode = candidate.modes.find((item) =>
-      checkObservation(observation, registrationView(view, candidate.seat, item), context),
-    );
+    const mode = candidate.modes.find((item) => accepts(registrationView(view, candidate.seat, item)));
     if (mode) {
       candidates.push(
         problem.hypothesis({
@@ -150,16 +147,139 @@ function observationCandidates(problem, observation, world, context) {
     }
   });
 
-  if (info?.role?.type === "townsfolk") {
-    (effects.globalInfoRules || [])
-      .filter(({ role, rule }) => rule === "townsfolk_info_false" && role.type === "demon")
-      .forEach(({ role }) => {
-        candidates.push(problem.hypothesis({ id: `rule:${role.id}`, kind: "rule", seat: null, roleName: role.name }));
-      });
+  if (problem.maxDrunks > 0) {
+    involved?.forEach((target) => {
+      if (
+        target !== seat &&
+        context.seatInfo.get(target)?.canBeDrunk &&
+        !hasEvil(world, target) &&
+        accepts(drunkView(view, target))
+      ) {
+        candidates.push(problem.hypothesis({ id: `drunk:${target}`, kind: "drunk", seat: target }));
+      }
+    });
   }
 
-  candidates.push(problem.hypothesis({ id: `unexplained:${observation.id}`, kind: "unexplained", seat }));
   return candidates;
+}
+
+// The world as the source's ability sees it when `target` is its red herring.
+function herringView(world, observation, info, target) {
+  return registrationView(viewAt(world, observation.phase), target, info.redHerring);
+}
+
+// Good targets who may be the source's red herring, so that `accepts(target)` holds.
+function herringCandidates(problem, observation, world, context, accepts) {
+  const seat = Number(observation.sourceSeat);
+  const info = context.seatInfo.get(seat);
+  if (!info?.redHerring) {
+    return [];
+  }
+
+  return [...(involvedSeats(observation) || [])]
+    .filter((target) => !hasEvil(world, target) && accepts(target))
+    .map((target) =>
+      problem.hypothesis({
+        id: `herring:${seat}:${target}`,
+        kind: "herring",
+        seat,
+        target,
+        roleName: info.role.name,
+        modeLabel: registrationLabels[info.redHerring],
+      }),
+    );
+}
+
+function ruleCandidates(problem, observation, context) {
+  if (context.seatInfo.get(Number(observation.sourceSeat))?.role?.type !== "townsfolk") {
+    return [];
+  }
+
+  return (context.effects?.globalInfoRules || [])
+    .filter(({ role, rule }) => rule === "townsfolk_info_false" && role.type === "demon")
+    .map(({ role }) => problem.hypothesis(ruleDescriptor(role)));
+}
+
+function ruleDescriptor(role) {
+  return { id: `rule:${role.id}`, kind: "rule", seat: null, roleName: role.name };
+}
+
+function unexplained(problem, observation) {
+  const seat = Number(observation.sourceSeat);
+  return problem.hypothesis({ id: `unexplained:${observation.id}`, kind: "unexplained", seat });
+}
+
+// What could explain an observation that is false in this world.
+function failureCandidates(problem, observation, world, context) {
+  const info = context.seatInfo.get(Number(observation.sourceSeat));
+  return [
+    ...malfunctionCandidates(problem, observation, world, context),
+    ...herringCandidates(problem, observation, world, context, (target) =>
+      checkObservation(observation, herringView(world, observation, info, target), context),
+    ),
+    ...targetCandidates(problem, observation, world, context, (view) => checkObservation(observation, view, context)),
+    ...ruleCandidates(problem, observation, context),
+    unexplained(problem, observation),
+  ];
+}
+
+/**
+ * A global rule and a red herring contradict some information that holds in this world. Each such
+ * observation becomes an item that only binds with the hypothesis (`when`):
+ * - under a Vortox every townsfolk's information is false, drunk or poisoned or not. What cannot be
+ *   false needs a source who is no townsfolk (the drunk) or a target that reads differently;
+ * - a red herring registers every night, so an answer that denies it needs a malfunction that night.
+ * New hypotheses may contradict more, so the catalogue is walked while it grows.
+ */
+function addContradictions(problem, goodFailures, held, world, context) {
+  for (let index = 0; index < problem.hypotheses.length; index += 1) {
+    const { kind, seat, target } = problem.hypotheses[index];
+    if (kind === "rule") {
+      held
+        .filter((observation) => context.seatInfo.get(Number(observation.sourceSeat))?.role?.type === "townsfolk")
+        .filter((observation) => !canBeFalse(observation, world, context))
+        .forEach((observation) => {
+          const source = Number(observation.sourceSeat);
+          const info = context.seatInfo.get(source);
+          const own = [...goodFailures, ...held].filter((item) => Number(item.sourceSeat) === source);
+          problem.addItem({
+            observation,
+            seat: source,
+            need: 1,
+            when: index,
+            candidates: [
+              ...(info.canBeDrunk && problem.maxDrunks > 0
+                ? [problem.hypothesis({ id: `drunk:${source}`, kind: "drunk", seat: source })]
+                : []),
+              // The rule holds for all of the source's answers: a red herring must not make one true.
+              ...herringCandidates(problem, observation, world, context, (candidate) =>
+                own.every((item) => canBeFalse(item, herringView(world, item, info, candidate), context)),
+              ),
+              ...targetCandidates(problem, observation, world, context, (view) => canBeFalse(observation, view, context)),
+              unexplained(problem, observation),
+            ],
+          });
+        });
+    } else if (kind === "herring") {
+      const info = context.seatInfo.get(seat);
+      held
+        .filter((observation) => Number(observation.sourceSeat) === seat)
+        .filter((observation) => !checkObservation(observation, herringView(world, observation, info, target), context))
+        .forEach((observation) => {
+          problem.addItem({
+            observation,
+            seat,
+            need: 1,
+            when: index,
+            candidates: [
+              ...malfunctionCandidates(problem, observation, world, context),
+              ...ruleCandidates(problem, observation, context),
+              unexplained(problem, observation),
+            ],
+          });
+        });
+    }
+  }
 }
 
 function successionCandidates(problem, world) {
@@ -182,7 +302,8 @@ function successionCandidates(problem, world) {
   );
 }
 
-function buildProblem(world, goodFailures, constraints, context) {
+// goodFailures / held: the observations from good sources that are false / true in this world.
+function buildProblem(world, goodFailures, held, constraints, context) {
   const problem = new Problem({
     maxDrunks: constraints.maxDrunks,
     minionCapacity: initialMinionSeats(world).length,
@@ -194,9 +315,16 @@ function buildProblem(world, goodFailures, constraints, context) {
       observation,
       seat: Number(observation.sourceSeat),
       need: 1,
-      candidates: observationCandidates(problem, observation, world, context),
+      candidates: failureCandidates(problem, observation, world, context),
     });
   });
+
+  // The only demon the script has makes townsfolk information false: the rule holds in every world.
+  const [onlyDemon, otherDemon] = context.effects?.evilRoles.demon || [];
+  if (!otherDemon && context.effects?.globalInfoRules.some(({ role }) => role === onlyDemon)) {
+    problem.fixed.push(problem.hypothesis(ruleDescriptor(onlyDemon)));
+  }
+  addContradictions(problem, goodFailures, held, world, context);
 
   constraints.requirements.forEach((requirement) => {
     problem.addItem({

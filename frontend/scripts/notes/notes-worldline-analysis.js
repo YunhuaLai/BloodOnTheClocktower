@@ -85,7 +85,7 @@ function renderWorldResult(result, index, twin = false) {
           <strong>局势 ${index + 1}</strong>
           <span>${escapeHtml(result.classificationLabel)}</span>
         </div>
-        <em>匹配 ${matchScore}/100</em>
+        <em>匹配 ${matchScore}/100${result.tiedCount ? ` · 与另外 ${escapeHtml(result.tiedCount)} 个局势并列` : ""}</em>
       </div>
       ${renderWorldTeam(result, { twin })}
       <div class="notes-world-cost">
@@ -191,8 +191,7 @@ function renderWorldResults(results) {
 function renderCoverage(analysis, excluded) {
   const data = analysis.coverage;
   const rows = analysis.observations.map(item => {
-    const partial = item.usesCurrentState ? "部分参与（按当前状态）" :
-      item.sourceRoleName === "占卜师" ? "部分参与（未建模红鲱鱼）" : "完整参与";
+    const partial = item.usesCurrentState ? "部分参与（按当前状态）" : "完整参与";
     return partial + " · " + item.label;
   });
   const counts = data?.feasible ? analysis.players.map(({ seat }) => {

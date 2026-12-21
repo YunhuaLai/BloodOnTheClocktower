@@ -8,9 +8,12 @@
 //     poison        a malfunction_source poisoned the source that night (one target per night)
 //     malfunction   generic "may malfunction": a poison_drunk role without worldEffects is in the
 //                   pool, or the notes hint at it
+//     herring       a good target always registers as the demon to the source (red_herring)
 //     misregister   a target registered as another alignment/type (misregistration)
 //     rule          a global_info_rule demon makes townsfolk information false
 //     unexplained   nothing applies
+// - rule and herring also contradict information that holds: a Vortox world has no true townsfolk
+//   information, and a red herring registers every night. Choosing one means explaining those too.
 // - Requirements from constraints.js (too many townsfolk claims, duplicate claims) are met with
 //   drunk hypotheses; a succession variant (worlds.js) needs one demon_succession mechanism.
 // - minionRole: a minion-type role used by a hypothesis (poisoner, spy, baron, scarlet woman) takes
@@ -27,7 +30,7 @@
 // hypothesis model and its costs), explain-candidates.js (building a world's problem),
 // explain-solver.js (the search) and explain-describe.js (the texts). This file picks the setup
 // and assembles the result.
-import { bindings } from "./scenario.js";
+import { bindingFitsSetup, bindings } from "./scenario.js";
 import { COSTS } from "./costs.js";
 import { buildProblem, setupCandidates } from "./explain-candidates.js";
 import { describeHypotheses, explainSeatLies, requirementReason, seatText } from "./explain-describe.js";
@@ -75,14 +78,18 @@ function solveSetup(world, problem, constraints, options) {
  * @param world - a world from worlds.js
  * @param failures - observations checkers.js judged false in this world
  * @param context - analysis context: game, seatInfo, claimGroups, effects
- * @param options - { cutoff, nodeLimit, cache }. cutoff: when even the lower bound on the
+ * @param options - { held, cutoff, nodeLimit, cache }. held: the observations judged true in this
+ *   world, which a global rule or a red herring may contradict. cutoff: when even the lower bound on the
  *   explanation cost exceeds it, the greedy cover is returned without searching (approximate).
  *   cache: an object kept between calls for the same world and failures.
- * @returns {{ cost, hypotheses, explanations: Map, violations, fallback, approximate, nodes }}
+ * @returns {{ cost, hypotheses, explanations: Map, contradictable: Set, violations, fallback, approximate, nodes }}
  *   hypotheses and explanations are built on first access.
  *   hypotheses: [{ id, type, cost, text, covers: [observationId], seat?, nights? }]
  *   explanations: observation id -> { type, cost, text, hypothesisId }; a hypothesis's cost is
- *   attributed to the first failure it covers, the others show 0.
+ *   attributed to the first failure it covers, the others show 0. Besides the failures it has the
+ *   held observations that a chosen hypothesis contradicts.
+ *   contradictable: ids of the held observations some hypothesis could contradict; the other held
+ *   ones do not affect the cost.
  *   violations: hard constraints the world breaks (empty when feasible).
  */
 function explainWorld(world, failures, context, options = {}) {
@@ -90,21 +97,23 @@ function explainWorld(world, failures, context, options = {}) {
   // twice (scorer.js: greedy pass, then exact pass) passes the same options.cache to build them once.
   let prepared = options.cache?.prepared;
   if (!prepared) {
-    const goodFailures = failures.filter((observation) => !hasEvil(world, observation.sourceSeat));
+    const fromGood = (observation) => !hasEvil(world, observation.sourceSeat);
+    const goodFailures = failures.filter(fromGood);
+    const held = (options.held || []).filter(fromGood);
     prepared = {
       lies: failures.filter((observation) => hasEvil(world, observation.sourceSeat)),
       setups: setupCandidates(world, context).flatMap(setup =>
-        bindings(world, context.rules || [])
-          .filter(binding => !binding || Boolean(binding.r019) === Boolean(setup.setupOption))
+        bindings(world, context)
+          .filter(binding => bindingFitsSetup(binding, setup.setupOption, context.effects))
           .map(binding => ({ ...setup, binding }))).map((constraints) => ({
         constraints,
-        problem: buildProblem(world, goodFailures, constraints, context),
+        problem: buildProblem(world, goodFailures, held, constraints, context),
       })),
     };
     if (!prepared.setups.length) {
       const constraints = setupCandidates(world, context)[0];
       constraints.violations.push({type:"scenario", seats:[], text:"爪牙假设与开局配置冲突"});
-      prepared.setups.push({constraints, problem:buildProblem(world, goodFailures, constraints, context)});
+      prepared.setups.push({constraints, problem:buildProblem(world, goodFailures, held, constraints, context)});
     }
     if (options.cache) {
       options.cache.prepared = prepared;
@@ -138,7 +147,7 @@ function explainWorld(world, failures, context, options = {}) {
     const selected = new Set(solution.indexes);
     const { entries, entryOf } = describeHypotheses(problem, solution.indexes, chosen.constraints.requirements, context);
     problem.items.forEach((item) => {
-      if (item.observation) {
+      if (item.observation && (item.when === undefined || selected.has(item.when))) {
         const covering = item.candidates.find((candidate) => selected.has(candidate));
         entries.get(entryOf.get(covering)).covers.push(item.observation.id);
       }
@@ -167,6 +176,13 @@ function explainWorld(world, failures, context, options = {}) {
     },
     get explanations() {
       return describe().explanations;
+    },
+    get contradictable() {
+      return new Set(
+        prepared.setups.flatMap((setup) =>
+          setup.problem.items.filter((item) => item.when !== undefined).map((item) => item.observation.id),
+        ),
+      );
     },
     violations: chosen.violations,
     fallback: solution.fallback,

@@ -177,6 +177,7 @@ enums:
     - misregistration
     - demon_succession
     - global_info_rule
+    - red_herring
   deductionRegistration:
     - good
     - evil
