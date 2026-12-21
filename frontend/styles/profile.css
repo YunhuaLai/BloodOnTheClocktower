@@ -1,5 +1,5 @@
 .profile {
-  width: min(720px, 100% - 32px);
+  width: min(880px, 100% - 32px);
   margin: clamp(24px, 5vw, 60px) auto;
   display: grid;
   gap: 16px;

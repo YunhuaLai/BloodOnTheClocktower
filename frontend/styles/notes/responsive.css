@@ -909,3 +909,40 @@
     width: 100%;
   }
 }
+
+/* Two columns on a wide window (notes-shell.js decides when): 玩家 left, 时间线 / 推理 right. */
+.notes-shell--split {
+  max-width: 1440px;
+  padding-bottom: 32px;
+}
+
+.notes-tab-content--split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(380px, 0.8fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.notes-split-main,
+.notes-split-side {
+  min-width: 0;
+}
+
+.notes-split-side {
+  display: grid;
+  gap: 12px;
+}
+
+/* The side column's own 时间线 / 推理 switch: in the flow, not pinned to the window's bottom edge. */
+.notes-tabbar--inline {
+  position: static;
+  padding: 0;
+  background: none;
+  border-top: 0;
+  backdrop-filter: none;
+}
+
+/* No bottom tab bar to clear in this layout. */
+.notes-shell--split .notes-timeline-fab {
+  bottom: 24px;
+}

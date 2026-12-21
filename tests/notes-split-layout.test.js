@@ -1,0 +1,121 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+// Wide windows show a player game as two columns: 玩家 on the left, 时间线 or 推理 beside it.
+
+async function loadFrontend(t, wide) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-split-layout-"));
+  const previousDocument = global.document;
+  const previousWindow = global.window;
+  const storage = new Map();
+  const media = { matches: wide, addEventListener: () => {} };
+  global.window = {
+    clearTimeout,
+    setTimeout,
+    confirm: () => true,
+    alert: () => {},
+    matchMedia: () => media,
+    localStorage: {
+      getItem: (key) => storage.get(key) || null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: (key) => storage.delete(key),
+    },
+  };
+  const appStub = { innerHTML: "" };
+  global.document = {
+    title: "",
+    querySelector: (selector) => (selector === "#app" ? appStub : null),
+    getElementById: () => null,
+  };
+  fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
+  fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
+  const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
+  const modules = {
+    app: appStub,
+    media,
+    state: (await load("state.js")).state,
+    notes: await load("notes-state.js"),
+    shell: await load("notes/notes-shell.js"),
+  };
+  t.after(() => {
+    modules.notes.flushNotesState();
+    global.document = previousDocument;
+    global.window = previousWindow;
+    const resolved = path.resolve(directory);
+    assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
+    fs.rmSync(resolved, { recursive: true, force: true });
+  });
+  modules.state.roles = [];
+  modules.notes.ensureNotesState();
+  return modules;
+}
+
+function openGame(modules, mode, tab) {
+  const { notes, state } = modules;
+  const game = notes.createGameFromSetup({ scriptMode: "free", playerCount: 7, mode });
+  state.notes.games = [game];
+  state.notes.activeGameId = game.id;
+  state.notes.ui.screen = "game";
+  state.notes.ui.activeTab = tab;
+  modules.shell.renderNotesPage();
+  return game;
+}
+
+test("a wide window shows the players beside the timeline, with no bottom tab bar", async (t) => {
+  const modules = await loadFrontend(t, true);
+  openGame(modules, "player", "players");
+  const html = modules.app.innerHTML;
+
+  assert.match(html, /notes-shell--split/);
+  assert.match(html, /notes-split-main[\s\S]*player-page[\s\S]*notes-split-side[\s\S]*notes-timeline-panel/);
+  assert.doesNotMatch(html, /class="notes-tabbar"/);
+  assert.match(html, /notes-tabbar--inline/);
+  // The side switch offers 时间线 and 推理 only: 玩家 is always on screen.
+  assert.doesNotMatch(html, /data-tab="players"/);
+});
+
+test("the side column keeps showing 推理 after a player is opened", async (t) => {
+  const modules = await loadFrontend(t, true);
+  openGame(modules, "player", "deduction");
+  assert.doesNotMatch(modules.app.innerHTML, /notes-timeline-panel/);
+
+  // Opening a player sets the active tab back to 玩家.
+  modules.state.notes.ui.activeTab = "players";
+  modules.shell.renderNotesPage();
+  const html = modules.app.innerHTML;
+  assert.doesNotMatch(html, /notes-timeline-panel/);
+  assert.match(html, /class="notes-tab active"[^>]*data-tab="deduction"/);
+});
+
+test("a narrow window keeps the single column and the bottom tab bar", async (t) => {
+  const modules = await loadFrontend(t, false);
+  openGame(modules, "player", "players");
+  const html = modules.app.innerHTML;
+
+  assert.doesNotMatch(html, /notes-shell--split/);
+  assert.match(html, /class="notes-tabbar"/);
+  assert.match(html, /data-tab="players"/);
+});
+
+test("a storyteller game stays single column on a wide window", async (t) => {
+  const modules = await loadFrontend(t, true);
+  openGame(modules, "storyteller", "storyteller");
+  const html = modules.app.innerHTML;
+
+  assert.doesNotMatch(html, /notes-shell--split/);
+  assert.match(html, /class="notes-tabbar"/);
+});
+
+test("the notes home links out to the home page and the team lobby", async (t) => {
+  const modules = await loadFrontend(t, false);
+  modules.state.notes.ui.screen = "home";
+  modules.shell.renderNotesPage();
+  const html = modules.app.innerHTML;
+
+  assert.match(html, /<a href="\/" data-link>首页<\/a>/);
+  assert.match(html, /<a href="\/teams" data-link>组队<\/a>/);
+});
