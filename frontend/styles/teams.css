@@ -1,5 +1,4 @@
 .profile.teams {
-  width: min(1000px, 100% - 32px);
   grid-template-columns: minmax(0, 1fr);
 }
 .teams :is(h1,h2,p) { margin: 0; }

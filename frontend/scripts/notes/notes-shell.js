@@ -24,10 +24,12 @@ import { parseTimelinePhase, rememberTimelineGroupState, renderInferenceTab, ren
 
 onNotesSpaceChange(clearTimerSpace);
 
-// The site top bar is hidden on /notes, so these are the way out to the encyclopedia.
+// The site top bar is hidden on /notes, so these are the way out to the rest of the site.
 function renderWikiLinks() {
   return `
-    <nav class="notes-wiki-links" aria-label="百科">
+    <nav class="notes-wiki-links" aria-label="站内导航">
+      <a href="/" data-link>首页</a>
+      <a href="/teams" data-link>组队</a>
       <a href="/roles" data-link>角色</a>
       <a href="/scripts" data-link>板子</a>
       <a href="/terms" data-link>术语</a>
@@ -1272,6 +1274,58 @@ function renderTabContent(game) {
   return renderPlayersTab(game);
 }
 
+// Wide windows show a player game as two columns: 玩家 on the left, 时间线 or 推理 beside it.
+const SPLIT_LAYOUT_QUERY = "(min-width: 1200px)";
+const splitLayoutMedia = typeof window !== "undefined" ? window.matchMedia?.(SPLIT_LAYOUT_QUERY) || null : null;
+// Which of the two the side column shows. Opening a player sets the active tab back to 玩家, and the
+// side column must not jump back to 时间线 with it, so it is remembered apart from the active tab.
+let splitSideTab = "timeline";
+
+export function isSplitLayout(game) {
+  return Boolean(game && game.mode !== "storyteller" && splitLayoutMedia?.matches);
+}
+
+function getSplitSideTab() {
+  const tab = state.notes.ui.activeTab;
+  if (tab === "timeline" || tab === "deduction") {
+    splitSideTab = tab;
+  }
+  return splitSideTab;
+}
+
+function renderTabButtons(tabs, activeTab) {
+  return tabs
+    .map(
+      (tab) => `
+        <button
+          type="button"
+          class="notes-tab${activeTab === tab.value ? " active" : ""}"
+          data-notes-action="switch-tab"
+          data-tab="${escapeHtml(tab.value)}"
+          aria-pressed="${activeTab === tab.value ? "true" : "false"}"
+        >${escapeHtml(tab.label)}</button>
+      `,
+    )
+    .join("");
+}
+
+function renderSplitContent(game) {
+  const side = getSplitSideTab();
+  const sideTabs = noteTabOptions.filter((tab) => tab.value === "timeline" || tab.value === "deduction");
+
+  return `
+    <div class="notes-split-main">
+      ${renderPlayersTab(game)}
+    </div>
+    <div class="notes-split-side">
+      <nav class="notes-tabbar notes-tabbar--inline" aria-label="右侧栏内容">
+        ${renderTabButtons(sideTabs, side)}
+      </nav>
+      ${side === "deduction" ? renderInferenceTab(game) : renderTimelineTab(game)}
+    </div>
+  `;
+}
+
 function renderTabBar() {
   const game = getActiveGame();
   const tabs =
@@ -1285,19 +1339,7 @@ function renderTabBar() {
 
   return `
     <nav class="notes-tabbar" aria-label="记录页面">
-      ${tabs
-        .map(
-          (tab) => `
-            <button
-              type="button"
-              class="notes-tab${state.notes.ui.activeTab === tab.value ? " active" : ""}"
-              data-notes-action="switch-tab"
-              data-tab="${escapeHtml(tab.value)}"
-              aria-pressed="${state.notes.ui.activeTab === tab.value ? "true" : "false"}"
-            >${escapeHtml(tab.label)}</button>
-          `,
-        )
-        .join("")}
+      ${renderTabButtons(tabs, state.notes.ui.activeTab)}
     </nav>
   `;
 }
@@ -1335,8 +1377,9 @@ function renderGamePage(notes, game) {
   // user was on, without scrolling, so several votes can be ticked in a row.
   const focusKey = document.activeElement?.dataset?.focusKey || "";
   const pageScrollY = focusKey && typeof window.scrollY === "number" ? window.scrollY : null;
+  const split = isSplitLayout(game);
   app.innerHTML = `
-    <section class="notes-shell">
+    <section class="notes-shell${split ? " notes-shell--split" : ""}">
       ${renderNotesStageBar(game)}
       ${renderGameMeta(game)}
       <div class="notes-tools">
@@ -1349,14 +1392,14 @@ function renderGamePage(notes, game) {
         ${renderTimers(getNotesSpaceId(), game.id)}
       </div>
 
-      <main class="notes-tab-content">
-        ${renderTabContent(game)}
+      <main class="notes-tab-content${split ? " notes-tab-content--split" : ""}">
+        ${split ? renderSplitContent(game) : renderTabContent(game)}
       </main>
 
       ${renderRoleNameDatalist(game)}
       ${renderRoleInfoRoleDatalists(game)}
       ${renderTravellerRoleNameDatalist(game)}
-      ${renderTabBar()}
+      ${split ? "" : renderTabBar()}
       ${renderPhasePickerSheet(game)}
       ${renderSharePanel()}
     </section>
@@ -1386,6 +1429,13 @@ export function applySeatAngles(root) {
     element.style.setProperty("--seat-angle", `${Number(element.dataset.seatAngle) || 0}deg`);
   });
 }
+
+// Crossing the two-column width redraws an open game in the other layout.
+splitLayoutMedia?.addEventListener?.("change", () => {
+  if (app?.querySelector?.(".notes-shell:not(.notes-private)")) {
+    renderNotesPage();
+  }
+});
 
 export function renderNotesPage() {
   detachTimers();
