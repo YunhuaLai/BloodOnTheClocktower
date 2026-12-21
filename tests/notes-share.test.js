@@ -128,6 +128,8 @@ async function loadFrontend(t, { search = "" } = {}) {
   const supabase = createFakeSupabase();
   const appStub = { innerHTML: "", querySelector: () => null, querySelectorAll: () => [] };
   const replaced = [];
+  const pushed = [];
+  const dispatched = [];
   const alerts = [];
 
   global.window = {
@@ -136,10 +138,14 @@ async function loadFrontend(t, { search = "" } = {}) {
     confirm: () => true,
     alert: (text) => alerts.push(text),
     addEventListener: () => {},
+    dispatchEvent: (event) => dispatched.push(event.type),
     scrollTo: () => {},
     location: { origin: "http://localhost:3000", pathname: "/notes", search, hash: "" },
     history: {
       state: null,
+      pushState(_state, _title, url) {
+        pushed.push(url);
+      },
       replaceState(_state, _title, url) {
         replaced.push(url);
         const next = new URL(url, "http://localhost:3000");
@@ -171,6 +177,8 @@ async function loadFrontend(t, { search = "" } = {}) {
     supabase,
     app: appStub,
     replaced,
+    pushed,
+    dispatched,
     alerts,
     state: (await load("state.js")).state,
     notesStorageKey: (await load("state.js")).notesStorageKey,
@@ -345,6 +353,18 @@ test("signed out: no request is sent, and the panel offers the file instead", as
   assert.match(html, /data-notes-action="share-sign-in"/);
   // Node has no navigator.canShare: 发送文件 only shows where the system can share files.
   assert.doesNotMatch(html, /share-send-file/);
+});
+
+test("signed out: 去登录云同步 closes the panel and opens the login card at the top of 我的", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = addGame(modules, "去登录");
+  modules.share.openSharePanel(game.id);
+  assert.equal(modules.share.getSharePanelState().open, true);
+
+  modules.actions.handleNotesAction(button({ notesAction: "share-sign-in" }));
+  assert.equal(modules.share.getSharePanelState().open, false);
+  assert.deepEqual(modules.pushed, ["/profile#account"]);
+  assert.deepEqual(modules.dispatched, ["popstate"]);
 });
 
 test("storyteller shares only public information", async (t) => {

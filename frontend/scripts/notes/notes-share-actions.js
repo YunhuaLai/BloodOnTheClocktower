@@ -87,16 +87,14 @@ async function sendGameFile() {
   }
 }
 
+// 登录表单只在档案页顶部（/profile#account）：关掉分享面板，再像点站内链接一样换到那一页（router.js 监听 popstate）。
 function goToCloudLogin(notes) {
   finishPlayerEdit();
   closeSharePanel({ silent: true });
-  notes.ui.screen = "home";
   notes.ui.timelineComposeOpen = false;
   notes.ui.phasePickerOpen = false;
-  renderNotesPage();
-  const panel = document.querySelector?.("[data-cloud-panel]");
-  panel?.scrollIntoView?.({ behavior: "smooth", block: "start" });
-  panel?.querySelector?.("[data-cloud-field]")?.focus?.({ preventScroll: true });
+  window.history.pushState({}, "", "/profile#account");
+  window.dispatchEvent(new Event("popstate"));
 }
 
 function importIncoming(mode) {

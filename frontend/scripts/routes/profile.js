@@ -24,6 +24,15 @@ function recentGame(game) {
     <small>${stamp}　›</small></a>`;
 }
 
+// 登录 / 云同步的唯一入口在档案页顶部（#account）。对局、组队、分享、好友里的「登录」都跳到这里，
+// 没登录时直接把光标放进邮箱框。
+function showAccount(app) {
+  const account = app.querySelector("#account");
+  if (!account) return;
+  account.scrollIntoView({ block: "start" });
+  account.querySelector("[data-cloud-field]")?.focus({ preventScroll: true });
+}
+
 export function mountProfile(app) {
   document.title = "我的档案 · 血染钟楼对局房间";
   let currentKey;
@@ -60,6 +69,7 @@ export function mountProfile(app) {
           <div class="profile-stats"></div>
           <button class="secondary-link profile-details" data-notes-action="statistics">详细统计</button>
         </div>
+        <div class="profile-account" id="account"></div>
         <section class="profile-card profile-friends">
           <div class="profile-row"><h2>好友</h2>${signedIn ? '<button class="secondary-link" data-social="load">刷新</button>' : ""}</div>
           <p role="status"></p>
@@ -81,7 +91,6 @@ export function mountProfile(app) {
           </div>
         </section>
         <section class="profile-card" data-club></section>
-        <div class="profile-account" id="account"></div>
       </section>`;
       const clubhouse = app.querySelector("[data-club]");
       if (clubhouse) club(clubhouse,key,getNotesSpaceId(),games);
@@ -91,11 +100,7 @@ export function mountProfile(app) {
       });
       const form = app.querySelector("form");
       const login = app.querySelector("[data-login-jump]");
-      if (login) login.onclick = () => {
-        const account = app.querySelector(".profile-account");
-        account.scrollIntoView({ block: "center" });
-        account.querySelector("[data-cloud-field]")?.focus({ preventScroll: true });
-      };
+      if (login) login.onclick = () => showAccount(app);
       const saveOnline = signedIn && mountSocial(app.querySelector(".profile-friends"), form, key, (name, bio) => {
         app.querySelector(".profile-avatar").textContent = Array.from(name)[0];
         app.querySelector(".profile h1").textContent = name;
@@ -143,7 +148,7 @@ export function mountProfile(app) {
     if (focused) account.querySelector("[data-cloud-field]")?.focus({ preventScroll: true });
   }
   draw();
-  if (window.location.hash === "#account") app.querySelector("#account").scrollIntoView();
+  if (window.location.hash === "#account") showAccount(app);
   const stopCloud = onCloudChange(draw);
   const stopSpace = onNotesSpaceChange(draw);
   return () => { stopCloud(); stopSpace(); };
