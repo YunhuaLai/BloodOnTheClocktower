@@ -15,7 +15,7 @@ import {
 } from "./catalog-indexes.js";
 import { ensureNotesState, flushNotesState } from "./notes-state.js";
 import { app, state } from "./state.js";
-import { holdKeyboard } from "./keyboard-proxy.js";
+import { holdKeyboard, releaseKeyboard } from "./keyboard-proxy.js";
 
 let savedSwipeState = null;
 let suppressSavedSwipeClick = false;
@@ -146,7 +146,7 @@ export async function renderRoute() {
     window.scrollTo(0, 0);
     ensureNotesState();
     route.startCloudSync();
-    closeRoute = profile.mountProfile(app, navigateTo);
+    closeRoute = profile.mountProfile(app);
     return;
   }
   if (segments.length === 1 && segments[0] === "board") {
@@ -232,7 +232,7 @@ function navigateTo(url) {
   renderRoute().catch((error) => {
     console.error(error);
     renderLoadError();
-  });
+  }).finally(releaseKeyboard);
 }
 
 async function loadInitialCatalog() {
@@ -467,10 +467,11 @@ document.addEventListener("pointerup", (event) => {
 });
 
 window.addEventListener("popstate", () => {
+  // 页面画好（或加载失败）后，点按时叫出键盘的占位输入框就没用了（keyboard-proxy.js）。
   renderRoute().catch((error) => {
     console.error(error);
     renderLoadError();
-  });
+  }).finally(releaseKeyboard);
 });
 
 window.addEventListener("pagehide", flushNotesState);

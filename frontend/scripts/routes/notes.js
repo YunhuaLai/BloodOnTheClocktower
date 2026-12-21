@@ -9,7 +9,7 @@ import { ensureNotesState, onNotesSpaceChange, prepareNotesSetup } from "../note
 import { initCloudSync, onCloudChange, takeCloudDataChange } from "../notes/notes-cloud.js";
 import { handleCloudFormSubmit } from "../notes/notes-cloud-actions.js";
 import { refreshCloudPanel } from "../notes/notes-cloud-render.js";
-import { clearIncomingShare, closeSharePanel, loadIncomingShare, onShareChange, openSharePanel } from "../notes/notes-share.js";
+import { clearIncomingShare, closeSharePanel, loadIncomingShare, onShareChange, openSharePanel, takeShareReturn } from "../notes/notes-share.js";
 import { refreshSharePanel } from "../notes/notes-share-render.js";
 import { releaseNotesSheet, syncNotesSheet } from "../notes/notes-sheet.js";
 import { deleteSavedGames, openGameById, toggleGameFavorite } from "../notes/notes-game-actions.js";
@@ -113,13 +113,16 @@ export function renderNotesRoute(previousPath) {
   }
   clearIncomingShare();
 
+  // ?panel=share: 从分享面板去登录，登录后回到这一局并重新打开分享面板（notes-share-actions.js）。只认本标签页
+  // 刚从分享面板出发的那一局；标记无论这局在不在都用掉。
+  const reopenShare = params.get("panel") === "share" && takeShareReturn(requestedGameId);
+
   // /notes?game=<id>: the home page's "continue" links open that saved game directly.
   if (!shouldCreate && notes.games.some((game) => game.id === requestedGameId)) {
     window.history.replaceState({}, "", "/notes");
     openGameById(requestedGameId);
     const game = notes.games.find(g=>g.id===requestedGameId);
-    // ?panel=share: 从分享面板去登录，登录后回到这一局并重新打开分享面板（notes-share-actions.js）。
-    if (game && params.get("panel") === "share" && openSharePanel(game.id)) {
+    if (game && reopenShare && openSharePanel(game.id)) {
       renderNotesPage();
       return;
     }
@@ -135,6 +138,11 @@ export function renderNotesRoute(previousPath) {
       }).catch(()=>alert("无法打开回放，请刷新后重试。"));
     }
     return;
+  }
+
+  // ?game= 指向当前空间里没有的对局（比如登录后选了「仅留在游客空间」的游客对局）：落在对局首页，地址也清干净。
+  if (requestedGameId && !shouldCreate) {
+    window.history.replaceState({}, "", "/notes");
   }
 
   if (shouldCreate) {

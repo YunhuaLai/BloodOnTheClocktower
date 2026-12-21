@@ -48,7 +48,7 @@ export function readReturnPath(search, origin) {
   }
 }
 
-export function mountProfile(app, navigate) {
+export function mountProfile(app) {
   document.title = "我的档案 · 血染钟楼对局房间";
   const wantsAccount = window.location.hash === "#account";
   let returnTo = getCloudState().signedIn ? "" : readReturnPath(window.location.search, window.location.origin);
@@ -64,12 +64,15 @@ export function mountProfile(app, navigate) {
     const recent = [...games].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0, 5);
     const cloud = getCloudState();
     const { signedIn, configured } = cloud;
-    // 登录成功就回去；要先在这里决定的事（导入游客对局、认领旧版对局）处理完再回去。
-    if (returnTo && signedIn && !cloud.guestImport && !cloud.unclaimed && navigate) {
+    // 登录成功就回去；「导入游客对局？」要先在这里选好再回去。旧版对局的认领随时可以回来做，不挡着。
+    // 换掉当前这条历史记录（router.js 听 popstate），返回键不会再回到「我的」页。
+    if (returnTo && signedIn && !cloud.guestImport) {
       const target = returnTo;
       returnTo = "";
       setTimeout(() => {
-        if (window.location.pathname === "/profile") navigate(target);
+        if (window.location.pathname !== "/profile") return;
+        window.history.replaceState({}, "", target);
+        window.dispatchEvent(new Event("popstate"));
       });
     }
     if (currentKey !== key || online !== signedIn) {

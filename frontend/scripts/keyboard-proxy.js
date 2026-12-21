@@ -16,7 +16,8 @@ export function holdKeyboard() {
   proxy = doc.createElement("input");
   proxy.type = "text";
   proxy.className = "keyboard-proxy";
-  proxy.setAttribute("aria-hidden", "true");
+  // 它会短暂拿到焦点，所以不能 aria-hidden；给读屏一个说明。
+  proxy.setAttribute("aria-label", "正在打开输入框");
   proxy.tabIndex = -1;
   doc.body.append(proxy);
   try {

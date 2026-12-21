@@ -92,7 +92,9 @@ test("holdKeyboard focuses a hidden input at once; releaseKeyboard blurs and rem
   const proxy = appended[0];
   assert.equal(proxy.tag, "input");
   assert.equal(proxy.className, "keyboard-proxy");
-  assert.equal(proxy.attributes["aria-hidden"], "true");
+  // It takes focus for a moment, so it must not be aria-hidden.
+  assert.equal(proxy.attributes["aria-hidden"], undefined);
+  assert.equal(proxy.attributes["aria-label"], "正在打开输入框");
   assert.equal(doc.activeElement, proxy);
 
   keyboard.releaseKeyboard();

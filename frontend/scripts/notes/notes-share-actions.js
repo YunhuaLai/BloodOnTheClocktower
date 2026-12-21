@@ -15,6 +15,7 @@ import {
   createSharePayload,
   getIncomingShare,
   getSharePanelState,
+  markShareReturn,
   loadIncomingShare,
   openSharePanel,
   setShareNotice,
@@ -96,6 +97,7 @@ function goToCloudLogin(notes) {
   closeSharePanel({ silent: true });
   notes.ui.timelineComposeOpen = false;
   notes.ui.phasePickerOpen = false;
+  if (gameId) markShareReturn(gameId);
   const back = gameId ? `/notes?game=${encodeURIComponent(gameId)}&panel=share` : "/notes";
   holdKeyboard();
   window.history.pushState({}, "", `/profile?return=${encodeURIComponent(back)}#account`);
