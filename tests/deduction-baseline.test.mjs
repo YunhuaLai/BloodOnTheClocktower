@@ -28,18 +28,23 @@ function loadYaml(directory, accepts) {
 // Real role data for 暗流涌动 (r001-r022): deduction templates and form fields.
 const catalog = { roles: loadYaml("roles", (name) => /^r0(0[1-9]|1\d|2[0-2])-/.test(name)), scripts: [] };
 
-// The catalogue of a game that names its script: that script and its roles.
+const rolesOf = (ids) => loadYaml("roles", (name) => ids.includes(name.split("-")[0]));
+
+// The catalogue of a game that names its script or lists its roles: that script and those roles.
 const scriptCatalogs = new Map();
 function catalogOf({ game }) {
   const { scriptId } = game;
+  if (game.scriptMode === "custom") {
+    return { roles: rolesOf(game.customRoleIds), scripts: [] };
+  }
+
   if (!scriptId) {
     return catalog;
   }
 
   if (!scriptCatalogs.has(scriptId)) {
     const scripts = loadYaml("scripts", (name) => name.startsWith(`${scriptId}-`));
-    const roleIds = new Set(scripts[0].roleIds);
-    scriptCatalogs.set(scriptId, { roles: loadYaml("roles", (name) => roleIds.has(name.split("-")[0])), scripts });
+    scriptCatalogs.set(scriptId, { roles: rolesOf(scripts[0].roleIds), scripts });
   }
   return scriptCatalogs.get(scriptId);
 }
