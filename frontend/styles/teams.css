@@ -60,3 +60,6 @@
   .teams nav .primary-link, .teams nav .secondary-link { padding-inline: 7px; font-size: 13px; }
   .team-ballot { grid-template-columns: minmax(0,1fr); }
 }
+.team-copy-buffer { position: fixed; top: 0; left: -9999px; opacity: 0; }
+.teams .team-member > a { padding-block: 10px; }
+.teams .team-script-link { display: inline-block; padding-block: 9px; }

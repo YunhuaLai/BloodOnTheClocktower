@@ -7,6 +7,7 @@ import { getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
 import { getCloudState, cloudRequest, authedCloudRequest } from "../notes/notes-cloud.js";
 import qr from "../rooms/qr.js";
 import { downloadCalendar, overlappingTeams } from "./team-calendar.js";
+import { recruitText, copyText } from "./team-share.js";
 
 const roles = { pending:"玩家待审核", pending_host:"说书人待审核", player: "玩家", host: "说书人", organizer: "仅组织", wait: "候补", removed: "已移出" };
 const login = '<a class="primary-link" href="/profile" data-link>登录后组队</a>';
@@ -49,7 +50,7 @@ function editor(t = {}, crews=[], selected, again=false) {
     ${t.id?"":nickname(t.leader)+`<label>我的身份<select name="kind">${["host","player","organizer"].map(k=>option(k,roles[k],t.mine)).join("")}</select></label>`}
     <label class="wide">公开介绍（选填）<textarea name="intro" maxlength="500" rows="3">${h(t.intro)}</textarea></label>
     <div class="wide team-row"><button class="primary-link">${t.id?"保存修改":"发布小队"}</button>
-      <a data-link href="${t.id?link(t.id):"/teams"}">返回</a></div>
+      <a class="secondary-link" data-link href="${t.id?link(t.id):"/teams"}">返回</a></div>
   </form>`;
 }
 
@@ -60,7 +61,7 @@ function summary(t, detail=false) {
     <h2>${h(t.title)}</h2>
     <strong>${start.replace("T"," ")} – ${start.slice(0,10)===end.slice(0,10)?end.slice(11):end.replace("T"," ")}</strong>
     <p>${h(t.mode)} · ${h(t.area)} · ${h(t.fee||"费用待定")}</p>
-    <p>${detail && t.script?`<a data-link href="/scripts/${encodeURIComponent(t.script)}">${h(scriptName(t))} ›</a>`:h(scriptName(t))}</p>
+    <p>${detail && t.script?`<a class="team-script-link" data-link href="/scripts/${encodeURIComponent(t.script)}">${h(scriptName(t))} ›</a>`:h(scriptName(t))}</p>
     <p>${t.review?"需审核 · ":""}房主 ${h(t.leader)}　说书人 ${h(t.host||"招募中")}</p>
     <progress value="${t.players}" max="${t.capacity}" aria-label="玩家人数"></progress>
     <small>玩家 ${t.players}/${t.capacity}　最低 ${t.minimum} · 目标 ${t.goal}　候补 ${t.waiting}</small>`;
@@ -82,11 +83,12 @@ function detailView(t, signed) {
       `<form class="team-row">${nickname()}<button class="primary-link" value="${full?"wait":"player"}">${full?"申请候补":t.review?"申请加入":"加入玩家"}</button>
       ${t.host?"":'<button class="secondary-link" value="host">报名说书人</button>'}</form>`}
     </article>
+    ${open ? `<section class="profile-card team-row">
+      <button class="secondary-link" data-op="recruit">复制招募文案</button>
+      <button class="secondary-link" data-op="calendar">导出日历</button>
+      <small>文案和日历只含公开信息与小队链接，不含集合信息。时间变更后请重新导入日历。</small></section>` : ""}
     ${sessionPanels(t)}
     ${teamManagement(t,open,roles)}
-    ${open ? `<section class="profile-card team-row">
-      <button class="secondary-link" data-op="calendar">导出日历</button>
-      <small>仅包含公开地点和小队链接。时间变更后请重新导入。</small></section>` : ""}
     <details class="profile-card"><summary>分享链接与二维码</summary>
       <img alt="小队二维码" src="${code.createDataURL(4)}"><p>${h(url)}</p>
       <button class="secondary-link" data-op="copy">复制链接</button></details>`;
@@ -374,8 +376,18 @@ export function mountTeams(app, navigate) {
     if(op==="reload") return reload();
     if(op==="calendar" && currentTeam) return downloadCalendar(currentTeam);
     if(op==="copy") {
-      try { await navigator.clipboard.writeText(location.origin+link(id)); button.textContent="已复制"; }
-      catch { button.textContent="请手动复制上方链接"; }
+      button.textContent = await copyText(location.origin+link(id)) ? "已复制" : "请手动复制上方链接";
+      return;
+    }
+    if(op==="recruit" && currentTeam) {
+      const text=recruitText(currentTeam,location.origin+link(id),scriptName(currentTeam));
+      if(await copyText(text)) {
+        button.textContent="已复制";
+        msg.textContent="招募文案已复制，可直接粘贴到群聊";
+      } else {
+        msg.innerHTML=`<label>复制失败，请长按全选后手动复制<textarea readonly rows="9">${h(text)}</textarea></label>`;
+        msg.querySelector("textarea").select();
+      }
       return;
     }
     if(confirm({cancel:"确定取消活动？取消后无法恢复。",leave:"确定退出小队？空位将自动递补。",remove:"移除后该成员无法再次加入，确定移除？"}[op])) save(op,{seat});
