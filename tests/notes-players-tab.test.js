@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { readStoredNotes } = require("./fixtures/stored-notes.js");
 
 // 总览 and 玩家 merged into one 玩家 tab: list (default) / roundtable views, one player sheet, edits saved as made.
 
@@ -82,7 +83,7 @@ function playerInput(playerId, field, value) {
 
 function savedGame(modules) {
   modules.notes.flushNotesState();
-  const saved = JSON.parse(modules.storage.get(modules.stateModule.notesStorageKey));
+  const saved = readStoredNotes(modules.storage, modules.stateModule.notesStorageKey);
   return saved.games.find((item) => item.id === modules.state.notes.activeGameId);
 }
 
@@ -132,7 +133,7 @@ test("the view preference defaults to list, is saved apart from game data and su
   assert.ok(!first.app.innerHTML.includes("notes-overview-list"));
   assert.deepEqual(JSON.parse(storage.get(first.stateModule.notesUiPrefsStorageKey)), { playerView: "table" });
   first.notes.saveNotesState({ immediate: true });
-  const savedData = JSON.parse(storage.get(first.stateModule.notesStorageKey));
+  const savedData = readStoredNotes(storage, first.stateModule.notesStorageKey);
   assert.equal(savedData.ui, undefined, "the storage record does not serialize the UI state");
   assert.equal(savedData.drafts.playerView, undefined);
   assert.equal(savedData.games[0].playerView, undefined);

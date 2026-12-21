@@ -12,7 +12,7 @@ import { NOTES_SCHEMA_VERSION, supportsNotesVersion } from "./notes-backup.js";
 import {
   commitNotesCloudChanges, ensureNotesState, flushNotesState, getLegacyNotesCleanup, getNotesDeletedGameIds,
   getNotesImportOptions, getNotesSpaceId, getNotesSpaceToken, getNotesSyncMetadata, normalizeGame, onNotesSaved,
-  protectedGameIds, resolveNotesImport, switchNotesSpace,
+  protectedGameIds, resolveNotesImport, stageCloudGames, switchNotesSpace,
 } from "../notes-state.js";
 import { createId } from "../utils.js";
 import { getGameDigest, getGameVersion, isNewerFormatRow, planCloudGame, toTime } from "./notes-cloud-merge.js";
@@ -800,6 +800,8 @@ async function runSync(context) {
   const rows = await fetchRemoteRows(context);
   flushLocal();
   const details = await fetchRemoteDetails(context, neededDetails(rows, localGameState(), getSync()));
+  requireCurrent(context);
+  await stageCloudGames([...details.values()].filter((row) => !row.deleted).map(readRemoteGame).filter(Boolean));
   // Local edits and deletes may have happened during either request. Only this plan can be applied.
   requireCurrent(context);
   flushLocal();
