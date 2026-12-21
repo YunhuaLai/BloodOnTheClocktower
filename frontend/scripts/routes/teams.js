@@ -10,7 +10,7 @@ import { downloadCalendar, overlappingTeams } from "./team-calendar.js";
 import { recruitText, copyText } from "./team-share.js";
 
 const roles = { pending:"玩家待审核", pending_host:"说书人待审核", player: "玩家", host: "说书人", organizer: "仅组织", wait: "候补", removed: "已移出" };
-const login = '<a class="primary-link" href="/profile" data-link>登录后组队</a>';
+const login = '<a class="primary-link" href="/profile#account" data-link>登录后组队</a>';
 const local = value => {
   const d = new Date(value);
   return new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0,16);
