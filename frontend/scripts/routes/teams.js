@@ -8,6 +8,7 @@ import { getCloudState, cloudRequest, authedCloudRequest } from "../notes/notes-
 import qr from "../rooms/qr.js";
 import { downloadCalendar, overlappingTeams } from "./team-calendar.js";
 import { recruitText, copyText } from "./team-share.js";
+import { submitErrorText } from "./team-errors.js";
 
 const roles = { pending:"玩家待审核", pending_host:"说书人待审核", player: "玩家", host: "说书人", organizer: "仅组织", wait: "候补", removed: "已移出" };
 // 登录在「我的」页顶部；登录后回到当前这一页（列表或某个小队）。
@@ -285,8 +286,8 @@ export function mountTeams(app, navigate) {
         if(op==="finish"&&!recordResult(payload)) alert("复盘已发布，但本机战绩保存失败，请检查存储空间。");
         navigate(op==="read"?"/teams?inbox":link(result.id));
       }
-    } catch {
-      msg.textContent="提交结果未确认，请刷新查看小队状态";
+    } catch(error) {
+      msg.textContent=submitErrorText(error);
     } finally { busy=false; }
   }
   page.onsubmit = e=>{
