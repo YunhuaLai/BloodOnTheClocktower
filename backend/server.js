@@ -19,27 +19,36 @@ const {
   renderShellHtml,
   sha256,
 } = require("./offline-manifest");
+const { createDeductionQueue } = require("./deduction-queue");
+const { createRateLimiter, getClientKey } = require("./rate-limit");
 
 // The deduction core is browser ESM shared with the notes page's Web Worker
 // (frontend/scripts/deduction, which has its own {"type":"module"} package.json). Node 18 cannot
-// require() ESM, so load it once with import(); /api/deduction/analyze is now the fallback for
-// browsers without a working Worker and for older cached frontends.
-let deductionCorePromise = null;
-function loadDeductionCore() {
-  if (!deductionCorePromise) {
-    deductionCorePromise = Promise.all([
-      import("../frontend/scripts/deduction/scorer.js"),
+// require() ESM, so load it with import(). /api/deduction/analyze is the fallback for browsers without a
+// working Worker and for older cached frontends. Only the cheap parts run here: checking the game and
+// picking its roles; the analysis itself runs in a worker thread (deduction-queue.js).
+let deductionInputPromise = null;
+function loadDeductionInput() {
+  if (!deductionInputPromise) {
+    deductionInputPromise = Promise.all([
+      import("../frontend/scripts/deduction/catalog-subset.js"),
       import("../frontend/scripts/deduction/validation.js"),
-    ]).then(([scorer, validation]) => ({
-      analyzeWorlds: scorer.analyzeWorlds,
+    ]).then(([subset, validation]) => ({
+      selectDeductionCatalog: subset.selectDeductionCatalog,
       validateDeductionGame: validation.validateDeductionGame,
     }));
-    deductionCorePromise.catch(() => {
-      deductionCorePromise = null;
+    deductionInputPromise.catch(() => {
+      deductionInputPromise = null;
     });
   }
-  return deductionCorePromise;
+  return deductionInputPromise;
 }
+
+// Normal use analyses in the browser, so an address only gets here through the fallback, once per edit of
+// a game. Players at one table often share an address.
+const DEDUCTION_REQUESTS_PER_MINUTE = 20;
+const deductionQueue = createDeductionQueue();
+const deductionLimiter = createRateLimiter({ limit: DEDUCTION_REQUESTS_PER_MINUTE, windowMs: 60_000 });
 
 const DEFAULT_PORT = Number(process.env.PORT || 3000);
 const MAX_PORT_ATTEMPTS = 20;
@@ -144,11 +153,12 @@ function writeResponse(request, response, statusCode, headers, body) {
   });
 }
 
-function sendJson(request, response, statusCode, payload) {
+function sendJson(request, response, statusCode, payload, headers = {}) {
   writeResponse(request, response, statusCode, {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
-  }, JSON.stringify(payload));
+    ...headers,
+  }, Buffer.isBuffer(payload) ? payload : JSON.stringify(payload));
 }
 
 function sendRawJson(request, response, statusCode, payload) {
@@ -330,6 +340,68 @@ function readJsonBody(request, response, onBody) {
   });
 }
 
+const DEDUCTION_FAILURES = {
+  busy: [503, "推理服务繁忙，请稍后再试。", { "Retry-After": 10 }],
+  timeout: [504, "这局的推理超时了，请稍后再试。"],
+};
+
+async function handleDeduction(request, response, payload) {
+  if (!payload?.game || typeof payload.game !== "object") {
+    sendJson(request, response, 400, { error: "Missing game payload" });
+    return;
+  }
+
+  let input;
+  try {
+    input = await loadDeductionInput();
+  } catch (error) {
+    console.error(error);
+    sendJson(request, response, 500, { error: "Failed to analyze deduction state" });
+    return;
+  }
+
+  const validationErrors = input.validateDeductionGame(payload.game);
+  if (validationErrors.length) {
+    sendJson(request, response, 422, {
+      error: "Invalid game payload",
+      details: validationErrors,
+    });
+    return;
+  }
+
+  const data = readData(request, response, "Failed to read deduction data");
+  if (!data) {
+    return;
+  }
+
+  // Nobody is waiting for the answer once the connection closes: give up the place in the queue.
+  const disconnected = new AbortController();
+  const onClose = () => disconnected.abort();
+  response.on("close", onClose);
+  if (response.destroyed) {
+    onClose();
+  }
+
+  try {
+    const body = await deductionQueue.analyze(
+      () => ({ game: payload.game, catalog: input.selectDeductionCatalog(payload.game, data) }),
+      { signal: disconnected.signal },
+    );
+    response.off("close", onClose);
+    sendJson(request, response, 200, Buffer.from(body));
+  } catch (error) {
+    response.off("close", onClose);
+    if (error.code === "aborted") {
+      return;
+    }
+    const [status, message, headers] = DEDUCTION_FAILURES[error.code] || [500, "Failed to analyze deduction state"];
+    if (status === 500) {
+      console.error(error);
+    }
+    sendJson(request, response, status, { error: message }, headers);
+  }
+}
+
 function handleApi(request, response) {
   const requestUrl = new URL(request.url, "http://localhost");
   const segments = requestUrl.pathname.split("/").filter(Boolean);
@@ -340,43 +412,13 @@ function handleApi(request, response) {
       return;
     }
 
-    readJsonBody(request, response, async (payload) => {
-      if (!payload?.game || typeof payload.game !== "object") {
-        sendJson(request, response, 400, { error: "Missing game payload" });
-        return;
-      }
+    const retryAfter = deductionLimiter.take(getClientKey(request));
+    if (retryAfter) {
+      sendJson(request, response, 429, { error: "推理请求太频繁，请稍后再试。" }, { "Retry-After": retryAfter });
+      return;
+    }
 
-      let core;
-      try {
-        core = await loadDeductionCore();
-      } catch (error) {
-        console.error(error);
-        sendJson(request, response, 500, { error: "Failed to analyze deduction state" });
-        return;
-      }
-      const { analyzeWorlds, validateDeductionGame } = core;
-
-      const validationErrors = validateDeductionGame(payload.game);
-      if (validationErrors.length) {
-        sendJson(request, response, 422, {
-          error: "Invalid game payload",
-          details: validationErrors,
-        });
-        return;
-      }
-
-      const data = readData(request, response, "Failed to read deduction data");
-      if (!data) {
-        return;
-      }
-
-      try {
-        sendJson(request, response, 200, analyzeWorlds(payload.game, data));
-      } catch (error) {
-        console.error(error);
-        sendJson(request, response, 500, { error: "Failed to analyze deduction state" });
-      }
-    });
+    readJsonBody(request, response, (payload) => handleDeduction(request, response, payload));
     return;
   }
 
@@ -690,7 +732,7 @@ function listen(port, attemptsLeft = MAX_PORT_ATTEMPTS) {
 
 if (require.main === module) {
   listen(DEFAULT_PORT);
-  loadDeductionCore().catch((error) => console.error(error));
+  loadDeductionInput().catch((error) => console.error(error));
 }
 
 module.exports = { server, handleRequest };

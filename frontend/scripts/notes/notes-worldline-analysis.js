@@ -319,11 +319,11 @@ function renderAnalysisLoading(panelId) {
   `;
 }
 
-function renderAnalysisError() {
+function renderAnalysisError(message = "暂无推理结果。") {
   return `
     <section class="notes-analysis-signals notes-analysis-signals--muted">
       <h4>局势推理</h4>
-      <p>暂无推理结果。</p>
+      <p>${escapeHtml(message)}</p>
     </section>
   `;
 }
@@ -351,7 +351,7 @@ async function hydrateAnalysis(panelId, game, excluded, gameId) {
     console.error(error);
     const currentPanel = document.getElementById(panelId);
     if (currentPanel) {
-      currentPanel.outerHTML = renderAnalysisError();
+      currentPanel.outerHTML = renderAnalysisError(error.userMessage);
     }
   }
 }

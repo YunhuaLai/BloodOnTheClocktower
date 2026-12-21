@@ -9,7 +9,7 @@
 - 百科：角色、剧本（板子）、术语、相克规则（jinxes）
 - 对局房间 / 笔记页（`/notes`）：玩家模式与**说书人模式**，记录玩家状态、阵营、中毒/醉酒、日夜时间线、声明（claims）、获得能力等
 - 对局分享链接：登录云同步后「分享」把对局快照存进 Supabase 表 `notes_shares`（只能经 `create_notes_share` / `get_notes_share` 两个 security definer 函数访问，迁移在 `supabase/migrations/`），得到 `/notes?share=<令牌>`，30 天后失效；接收方不用登录，`routes/notes.js` 识别 `?share=` 后先预览、确认才经 `notes-state.js` 的 `importSharedGame` 存到本机。代码在 `frontend/scripts/notes/notes-share*.js`
-- 世界线推理：根据对局记录分析可能的世界线（`frontend/scripts/deduction/`）。笔记页在浏览器的模块 Web Worker 里运行，`POST /api/deduction/analyze` 复用同一份代码作为回退
+- 世界线推理：根据对局记录分析可能的世界线（`frontend/scripts/deduction/`）。笔记页在浏览器的模块 Web Worker 里运行，`POST /api/deduction/analyze` 复用同一份代码作为回退（在 `worker_threads` 里单并发排队，见 `backend/deduction-queue.js`）
 - 目标：手机浏览器上可流畅使用（注意 `frontend/styles/responsive.css`）
 
 仓库：https://github.com/YunhuaLai/BloodOnTheClocktower ，部署在 Render（见 `render.yaml`，推送 `main` 自动部署）。
@@ -41,6 +41,7 @@ npm run validate:data
 ## 目录结构
 
 - `backend/server.js`：HTTP 服务、静态文件、API 路由、gzip、安全头
+- `backend/deduction-queue.js` / `deduction-worker.js`：推理接口的排队、超时和工作线程（节点预算比浏览器小；队列满 503，超时 504）；`backend/rate-limit.js`：按 IP 限流（429）
 - `backend/data/`：数据加载与缓存（`library.js`、`catalog.js`、`encyclopedia-cache.js`）
 - `backend/data/library/`：**唯一主数据源**（YAML）
   - `scripts/*.yaml`：剧本，id 形如 `s001`
