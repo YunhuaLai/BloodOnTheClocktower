@@ -441,6 +441,10 @@ function getPublishedScripts() {
   return publishedScriptCache;
 }
 
+export function isPublishedScript(script) {
+  return getPublishedScripts().ids.has(script.id);
+}
+
 export function isRoleInPublishedScript(role) {
   const { ids } = getPublishedScripts();
   return (role.scriptIds || [role.scriptId]).some((id) => ids.has(id));

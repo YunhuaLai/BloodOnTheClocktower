@@ -1344,8 +1344,10 @@ function renderGamePage(notes, game) {
         ${game.archived ? "已归档" : game.endedAt ? "已结束" : ""}
         ${renderHistory()}
       </div>
-      ${fieldKit(game)}
-      ${renderTimers(getNotesSpaceId(), game.id)}
+      <div class="notes-folds">
+        ${fieldKit(game)}
+        ${renderTimers(getNotesSpaceId(), game.id)}
+      </div>
 
       <main class="notes-tab-content">
         ${renderTabContent(game)}

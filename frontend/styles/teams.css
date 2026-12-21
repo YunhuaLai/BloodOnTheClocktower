@@ -3,7 +3,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .teams :is(h1,h2,p) { margin: 0; }
-.teams h1 { font-size: clamp(24px,4vw,34px); }
+.teams h1 { font-size: clamp(24px,4vw,28px); line-height: 1.2; }
 .teams h2 { font-size: 20px; }
 .teams :is(p,small) { color: var(--muted); line-height: 1.6; white-space: pre-wrap; }
 .teams .team-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }

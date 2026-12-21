@@ -498,6 +498,7 @@
 }
 
 .script-role-group-heading h3 {
+  margin: 0;
   font-size: 18px;
 }
 
@@ -1182,4 +1183,103 @@ a.keyword-chip:hover {
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 所属剧本 on a role page: the first few scripts, the rest behind a fold. */
+.compact-list-more {
+  margin-top: 10px;
+}
+
+.compact-list-more summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.compact-list-more .compact-list {
+  margin-top: 10px;
+}
+
+/* A script card's picture comes from another host: hold its place with a tint, not a white hole. */
+.script-card img,
+.detail-image {
+  background: var(--surface-3);
+}
+
+/* Role index: every card sits under its type heading, so the type chip in the card only repeats it.
+   The star then has the corner to itself, drawn as a bare icon inside its 44px target. */
+.role-folder .role-card header small {
+  display: none;
+}
+
+.role-folder .catalog-star {
+  top: 6px;
+  right: 4px;
+  background: none;
+  border-color: transparent;
+}
+
+.role-folder .catalog-star:hover,
+.role-folder .catalog-star:focus-visible {
+  background: var(--surface-3);
+  border-color: var(--line);
+}
+
+@media (max-width: 1080px) {
+  /* One column: 核心体验 leads, ahead of the night order and the role sheet. */
+  .script-detail-layout {
+    gap: 16px;
+  }
+
+  .script-detail-side {
+    display: contents;
+  }
+
+  .script-detail-side .detail-block:first-child {
+    order: -1;
+  }
+}
+
+@media (max-width: 720px) {
+  /* Search on its own row, the three selects share the next one: the list starts on the first screen. */
+  .catalog-section .script-tools {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .catalog-section .script-tools .script-search {
+    grid-column: 1 / -1;
+  }
+
+  .catalog-section .script-tools .script-search > span,
+  .catalog-section .script-tools .select-box > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .catalog-section .script-tools .select-box select {
+    padding: 10px 22px 10px 10px;
+    font-size: 14px;
+  }
+
+  .script-grid .script-card {
+    grid-template-rows: 120px 1fr;
+  }
+
+  /* Single column: a card is as tall as its text, no reserved height. */
+  .term-card,
+  .quick-rule-card {
+    min-height: 0;
+  }
 }
