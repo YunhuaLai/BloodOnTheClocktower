@@ -57,7 +57,7 @@
   background: var(--surface-2);
   font-size: 16px;
 }
-.profile-stats {
+.profile-stats, .club-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   padding-top: 18px;
@@ -66,8 +66,8 @@
   color: var(--muted);
   font-size: 13px;
 }
-.profile-stats span + span { border-left: 1px solid var(--line); }
-.profile-stats b { display: block; font-size: 24px; color: var(--ink); }
+.profile-stats span + span, .club-stats span + span { border-left: 1px solid var(--line); }
+.profile-stats b, .club-stats b { display: block; font-size: 24px; color: var(--ink); }
 .profile-game {
   justify-content: space-between;
   border-top: 1px solid var(--line);

@@ -1,6 +1,7 @@
 import { actualPhase, advance, rememberSeats } from "./notes-replay.js";
 import { captureSummaries } from "./notes-phase-summary.js";
 import { applyRoster } from "./notes-roster.js";
+import { announceAchievements } from "../achievements/notify.js";
 import { getNotesSpaceId } from "../notes-state.js";
 import { acknowledgeLegacyNotesChange, clampNumber, clearLegacyNotesCopies, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, createLegacyCopiesBackup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getLegacyNotesCleanup, getDefaultTravellerJoinedDay, getNotesSpaceToken, importNotesBackup, markNotesSetupDraftEdited, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getGameScript, getSetupFabledRoleOptions, isFabledRole, isTravellerRole } from "../notes-claims.js";
@@ -1262,6 +1263,7 @@ export function handleCreateGame() {
   state.notes.ui.setupDraftDirty = false;
   saveNotesState({ touch: false });
   renderNotesPage();
+  announceAchievements();
   return true;
 }
 

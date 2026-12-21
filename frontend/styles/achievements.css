@@ -1,0 +1,248 @@
+/* 成长档案（「我的」页）：成就墙、每日推理；以及对局页弹出的「解锁成就」提示。颜色全部来自 theme.css。 */
+
+.club-stats { margin-top: 14px; }
+.club-status:empty { display: none; }
+.profile-card .club-status { color: var(--red); font-weight: 700; }
+
+/* 进度条：总进度和每个未解锁成就的小进度条，金色填充。 */
+.achievements progress {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 8px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-3);
+  accent-color: var(--gold);
+}
+.achievements progress::-webkit-progress-bar { background: var(--surface-3); border-radius: 999px; }
+.achievements progress::-webkit-progress-value { background: var(--gold); border-radius: 999px; }
+.achievements progress::-moz-progress-bar { background: var(--gold); border-radius: 999px; }
+
+.achievements {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  /* 顶栏是 sticky 的：从提示里的「查看」跳过来时别让它盖住标题。 */
+  scroll-margin-top: 84px;
+}
+.achievements-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.achievements h3 { margin: 0; font-size: 17px; }
+.achievements-count { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.achievements-count b { color: var(--ink); font-size: 22px; }
+.achievement-meter { width: 100%; height: 10px; }
+.profile-card .achievement-next, .profile-card .achievement-hint { margin: 0; font-size: 14px; }
+.achievement-next b { color: var(--ink); }
+
+.achievement-medal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--on-gold);
+  box-shadow: inset 0 0 0 2px rgba(var(--gold-deep-rgb), 0.55);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.achievement-recent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.achievement-recent li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  background: var(--gold-bg);
+  color: var(--gold-ink-strong);
+  font-size: 14px;
+  font-weight: 700;
+}
+.achievement-recent .achievement-medal { width: 30px; height: 30px; font-size: 15px; }
+
+.achievement-new {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--red);
+  color: var(--on-fill);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1.5;
+  vertical-align: 2px;
+}
+.achievement-recent .achievement-new { margin-left: -2px; vertical-align: 0; }
+
+.achievement-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.achievement-filter button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.achievement-filter button:hover { border-color: var(--ink); }
+.achievement-filter button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-fill);
+}
+
+.achievement-group h4 {
+  margin: 18px 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+.achievement-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.achievement {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.achievement.is-unlocked {
+  border-color: rgba(var(--gold-deep-rgb), 0.4);
+  background: var(--gold-bg-faint);
+}
+.achievement.is-locked .achievement-medal {
+  background: var(--surface-3);
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.achievement-body { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.achievement-body strong { font-size: 15px; }
+.achievement.is-locked .achievement-body strong { color: var(--muted); }
+.profile .achievement-body small { margin-top: 0; font-size: 13px; }
+.achievement-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.achievement.is-unlocked .achievement-status { color: var(--gold-ink); font-weight: 700; }
+.achievement-status progress { flex: 1; max-width: 140px; height: 6px; }
+
+.achievement-notes {
+  display: grid;
+  gap: 4px;
+  margin: 18px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* 每日推理：六个座位按钮够大，手机上一行三个。 */
+.club-clues {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0;
+  padding-left: 20px;
+  font-size: 14px;
+}
+.club-seats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.club-seats button { justify-content: center; min-height: 44px; margin: 0; padding: 8px 4px; }
+.club-seats button:disabled { opacity: 0.55; cursor: default; }
+.club-seats button:disabled:hover { border-color: var(--ink); background: transparent; color: var(--ink); }
+.profile-card .club-puzzle [data-result]:not(:empty) { color: var(--ink); font-weight: 700; }
+.club-book { max-height: 24rem; overflow: auto; }
+@media (max-width: 420px) {
+  .club-seats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* 对局页的「解锁成就」提示：顶部居中（手机底部是导航栏），几秒后自己消失。 */
+.achievement-toast {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(420px, calc(100% - 24px));
+  padding: 8px 4px 8px 12px;
+  border: 1px solid rgba(var(--gold-deep-rgb), 0.45);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+  animation: achievement-toast-in 0.25s ease-out;
+}
+.achievement-toast:empty { display: none; }
+.achievement-toast-text { display: grid; flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.achievement-toast-text strong { color: var(--gold-ink); font-size: 12px; letter-spacing: 0.08em; }
+.achievement-toast a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--red);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.achievement-toast button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.achievement-toast button:hover { color: var(--ink); }
+@keyframes achievement-toast-in {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .achievement-toast { animation: none; }
+}

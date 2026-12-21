@@ -1,4 +1,5 @@
 import { markReview } from "./notes/notes-review.js";
+import { announceAchievements } from "./achievements/notify.js";
 import { saveConversation } from "./notes/notes-conversations.js";
 import { commitClaim, editClaim } from "./notes/notes-claim-history.js";
 import { editFact } from "./notes/notes-fact-controls.js";
@@ -473,8 +474,9 @@ export function handleNotesAction(button) {
       delete game.endedAt;
       delete game.archived;
     } else game.endedAt = new Date().toISOString();
-    saveNotesState({ immediate: true });
+    const saved = saveNotesState({ immediate: true });
     renderNotesPage();
+    if (saved && game.endedAt) announceAchievements();
     return;
   }
   if (action?.startsWith("roster-")) {

@@ -12,7 +12,8 @@ function bump(map, label, won) {
   map.set(label,row);
 }
 
-function judgement(game, truth, roles, end) {
+// 结束阶段保存的「我的推测」是否猜中恶魔：true / false；身份不完整或推测不唯一时为 null。成就（achievements/catalog.js）也用它。
+export function judgement(game, truth, roles, end) {
   const index = end.phaseNumber * 2 + Number(end.phaseType === "day");
   const snapshot = game.phaseSnapshots?.[index];
   if (!Array.isArray(snapshot?.players) || snapshot.players.length !== game.players.length ||

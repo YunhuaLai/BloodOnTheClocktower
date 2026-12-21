@@ -4,6 +4,7 @@ import { escapeHtml as esc } from "../utils.js";
 import { state } from "../state.js";
 import { downloadJson } from "../notes/notes-game-actions.js";
 import { buildDeductionInput, actualPhase } from "../notes/notes-replay.js";
+import { announceAchievements } from "../achievements/notify.js";
 
 const details = {reason:"胜负原因", bluffs:"恶魔伪装", storyteller:"说书人备注", reflection:"个人总结"};
 const fields = {initialRole:"初始身份",initialAlignment:"初始阵营",finalRole:"最终身份",finalAlignment:"最终阵营",
@@ -56,8 +57,14 @@ export function openSettlement(game) {
   root.querySelector("[data-save]").onclick = () => {
     if (getActiveGame() !== game) return;
     game.settlement = collect();
-    root.querySelector("[role=status]").textContent = saveNotesState({immediate:true}) ?
-      "结算已保存" : "保存失败，请保留页面并检查存储空间。";
+    const status = root.querySelector("[role=status]");
+    if (!saveNotesState({immediate:true})) {
+      status.textContent = "保存失败，请保留页面并检查存储空间。";
+      return;
+    }
+    // 胜负类成就看结算：新解锁的写在状态里，同时弹出提示。
+    const fresh = announceAchievements();
+    status.textContent = fresh.length ? "结算已保存。解锁成就：" + fresh.map(item => item.title).join("、") : "结算已保存";
   };
   root.querySelector("[data-export]").onclick = () => {
     if (getActiveGame() === game) downloadJson(benchmark(game,collect(),state.roles),"deduction-benchmark.json");
