@@ -111,6 +111,20 @@ test("胜负类按赛后结算：未结束、胜方或自己阵营未知的不�
   assert.equal(facts.turned, 1, "w2 初始善良、最终邪恶");
 });
 
+test("死亡不确定、已经不是恶魔的获胜，不会误解锁（解锁收不回来）", async (t) => {
+  const { catalog } = await loadFrontend(t);
+  const facts = (game) => catalog.collectFacts({ games: [game], catalog: ROLES });
+  for (const [status, expected] of [["alive", 0], ["unclear", 0], ["", 0], ["night-dead", 1], ["executed", 1]]) {
+    assert.equal(facts(playerGame({ status })).deadWins, expected, `状态 ${status || "空"}`);
+  }
+  // 开局是恶魔，换成镇民后跟善良一起赢。
+  const swapped = facts(playerGame({ self: { initialRole: "小恶魔", initialAlignment: "evil", finalRole: "洗衣妇", finalAlignment: "good" } }));
+  assert.deepEqual([swapped.wins, swapped.demonWins], [1, 0]);
+  // 最终身份没填：按初始身份算。
+  const unfilled = facts(playerGame({ winner: "evil", self: { initialRole: "小恶魔", initialAlignment: "evil", finalRole: "", finalAlignment: "evil" } }));
+  assert.equal(unfilled.demonWins, 1);
+});
+
 test("扮演过的角色：结算的初始和最终身份，加上图鉴「玩过」；四类和旅行者", async (t) => {
   const { catalog } = await loadFrontend(t);
   const facts = catalog.collectFacts({

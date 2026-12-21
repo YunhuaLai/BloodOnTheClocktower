@@ -4,6 +4,7 @@
 // 口径和「详细统计」（statistics/summary.js）一致：胜负、阵营看赛后结算里自己那一行的最终阵营和胜方，
 // 恶魔判断沿用同一个 judgement。只算玩家视角的对局；说书人对局只计入「说书」一组。
 // 解锁是永久的：条件满足的那天记进 unlocked，之后删了对局也不会收回。
+import { isDeadStatus } from "../deduction/deaths.js";
 import { judgement } from "../statistics/summary.js";
 
 const list = value => Array.isArray(value) ? value : [];
@@ -147,8 +148,9 @@ export function collectFacts({ games = [], club = {}, catalog = [], friends = 0 
     facts.wins++;
     if (winner === "good") facts.goodWins++;
     else facts.evilWins++;
-    if (self.status && self.status !== "alive") facts.deadWins++;
-    if (ownRoles.some(role => role.type === "demon")) facts.demonWins++;
+    // 解锁收不回来，只认确定的：状态「?」不算死亡；换过身份的看最终身份（没填最终身份才看初始）。
+    if (isDeadStatus(self.status)) facts.deadWins++;
+    if (roles.get(text(row.finalRole) || text(row.initialRole))?.type === "demon") facts.demonWins++;
   }
   for (const [id, status] of Object.entries(club?.book && typeof club.book === "object" ? club.book : {})) {
     if (status === "玩过" && roles.has(id)) played.add(roles.get(id).id);
