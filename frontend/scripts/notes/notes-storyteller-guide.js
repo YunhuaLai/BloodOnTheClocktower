@@ -18,6 +18,7 @@ import { findRoleInfoRecord, getGamePhase } from "./notes-role-info-records.js";
 import { asOverlayRole, isPretendAbility } from "./notes-overlay-role.js";
 import { getOpenSeatPickerKey, getSeatPickerKey, renderSeatPicker, setOpenSeatPickerKey } from "./notes-role-info-seat-picker.js";
 import { getRoleByLooseName } from "./notes-storyteller-actions.js";
+import { getStepKey } from "./notes-storyteller-guide-steps.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
 import { isScreenSettling, markScreenChange } from "./notes-storyteller-tap-guard.js";
 import { createTruthRowRenderer } from "./notes-storyteller-truth-render.js";
@@ -241,8 +242,6 @@ function getToldMessage(item, game) {
   return item?.player ? formatToldMessage(buildNightRecord(item, game).form) : "";
 }
 
-const getStepKey = ({ player, role }) => JSON.stringify([player?.id, role.id]);
-
 /**
  * Tonight's roles as the steps of the guide: fabled roles that stand together are one step (`fabled`), kept under the
  * first of them. A night that ended before the guide had steps for them stays as it was, ended.
@@ -262,7 +261,8 @@ function getGuideSteps(game, items) {
 export function nightProgress(items, saved = {}) {
   const keys = items.map(getStepKey);
   const pending = keys.filter((key) => saved.steps?.[key]?.status !== "done");
-  const current = keys.includes(saved.cursor) ? saved.cursor : pending[0];
+  // Without a place to stand it opens the first step nobody has looked at, before one that was skipped.
+  const current = keys.includes(saved.cursor) ? saved.cursor : getNextStep(keys, saved.steps || {}, -1) || pending[0];
   return { keys, pending, current, index: keys.indexOf(current) };
 }
 
