@@ -22,8 +22,8 @@ reminders:
   - 死亡
   - 失去能力
 remindersGlobal: []
-firstNightReminder: ''
-otherNightReminder: 如果刺客未曾使用能力，唤醒刺客，他可以摇头不使用能力，或选择攻击一名玩家。
+firstNightReminder: 唤醒笔仙，让他选择一名玩家。标记那名玩家中毒。
+otherNightReminder: 如果笔仙还没有更换过选择，唤醒他，他可以摇头不更换，或选择一名新的玩家。如果他更换了，标记新的玩家中毒，上一名被选中的玩家死亡。
 ability: 在你的首个夜晚，你要选择一名玩家：他中毒，并会被善良玩家当作邪恶的笔仙。每局游戏限一次，你可以更换你的选择，上一个被你选中的玩家死亡。
 abilityData:
   schemaVersion: 2
@@ -32,7 +32,7 @@ abilityData:
     source: role-file
     roleId: r514
     officialId: bixian111
-    sourceHash: e455ab56184395e68e2a7bd7c222bd319c70452c
+    sourceHash: b4cd9384d1ddd3c7a342685a7069afa27d127b40
     sourceHashFields:
       - ability
       - type
@@ -41,8 +41,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 每晚
@@ -55,36 +53,41 @@ abilityData:
     - good
     - evil
     - minion
-  abilityPattern: choose_player_death
+  abilityPattern: choose_player_status_effect
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
-      phase: first_night
+      phase: each_night
       event: null
-      frequency: once
+      frequency: once_per_night
     actor:
       drivenBy: player
     operations:
       - kind: choose_player
-        count: 1
+        count: 2
         source: target
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: pick_and_record
-    phaseTiming: first_night
+    phaseTiming: each_night
     eventTiming: null
-    usagePattern: once
+    usagePattern: once_per_night
     activationMode: active
     drivenBy: player
     recordable: true
   interactionSchema:
     target:
-      repeatMode: once
-      defaultRows: 1
+      repeatMode: sequence
+      defaultRows: 3
       fields:
         - key: seat
           type: seat
@@ -95,12 +98,23 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: first
+        - key: new_seat
+          type: seat
+          label: 更换后的对象（每局一次）
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          nightScope: later
     result:
       repeatMode: none
       defaultRows: 0
       fields: []
   deduction:
     status: world_effect
-    source: inferred
+    source: manual
     effectType: poison_drunk
-    note: ''
+    note: 所选玩家中毒，并会被善良玩家的能力当作邪恶的笔仙；每局一次可以更换，原来那名玩家死亡。

@@ -21,8 +21,8 @@ setupMeta:
 reminders:
   - 死亡
 remindersGlobal: []
-firstNightReminder: ''
-otherNightReminder: ''
+firstNightReminder: 数一数今晚其他玩家因自身能力被唤醒的次数。达到玩家数时，立即唤醒末日行者，让他选择一名玩家：他死亡，再继续后面的步骤。
+otherNightReminder: 数一数今晚其他玩家因自身能力被唤醒的次数。达到玩家数时，立即唤醒末日行者，让他选择一名玩家：他死亡，再继续后面的步骤。
 ability: 每当除你以外的玩家因自身能力被唤醒等同于玩家数次时，你会被唤醒并选择一名玩家，他死亡。
 abilityData:
   schemaVersion: 2
@@ -31,7 +31,7 @@ abilityData:
     source: role-file
     roleId: r717
     officialId: uwhqchq
-    sourceHash: 5c0b65cc31a9499dd429312651ac6a8350542c15
+    sourceHash: e2f138c1ea04d8793e22bdb7f2f5d256fb398e52
     sourceHashFields:
       - ability
       - type
@@ -40,22 +40,29 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
+    - 首夜
+    - 每晚
     - 主动选择
   termIds:
+    - night
+    - first-night
     - death
     - minion
-  abilityPattern: death_trigger
+  abilityPattern: choose_player_death
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
-      phase: null
-      event: on_death
-      frequency: passive
+      phase: each_night
+      event: null
+      frequency: variable
     actor:
       drivenBy: player
     operations:
@@ -63,14 +70,12 @@ abilityData:
         count: 1
         source: target
       - kind: death_or_execution_effect
-      - kind: event_trigger
-        eventTiming: on_death
   abilityMeta:
     pageType: pick_and_record
-    phaseTiming: null
-    eventTiming: on_death
-    usagePattern: passive
-    activationMode: active
+    phaseTiming: each_night
+    eventTiming: null
+    usagePattern: variable
+    activationMode: conditional
     drivenBy: player
     recordable: true
   interactionSchema:
@@ -81,7 +86,7 @@ abilityData:
         - key: seat
           type: seat
           label: 攻击对象
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1

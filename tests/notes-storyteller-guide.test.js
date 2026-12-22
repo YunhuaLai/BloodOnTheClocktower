@@ -8,7 +8,7 @@ const { openGuide } = require("./fixtures/guide-page");
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
-const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r139", "r182", "r188", "r248", "r254", "r258", "r370", "r396", "r477", "r506", "r509", "r524", "r533", "r536", "r579", "r608", "r645", "r656", "r700", "r1965"].map((id) =>
+const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r139", "r182", "r188", "r248", "r254", "r258", "r212", "r370", "r374", "r396", "r425", "r477", "r506", "r509", "r524", "r533", "r536", "r579", "r608", "r645", "r656", "r700", "r1965"].map((id) =>
   yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8")));
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
@@ -211,6 +211,33 @@ test("a role that comes in on a later night is asked for its first night, before
   assert.deepEqual([page.player(2).newRoleFirstNight, page.player(2).newRoleNight], [true, 2]);
 });
 
+test("a role that comes in on a later night stands where the other nights have it", async (t) => {
+  const id = (name) => roles.find((role) => role.name === name).id;
+  const script = {
+    id: "s900", name: "夜序测试", roleIds: roles.map((role) => role.id),
+    nightOrder: {
+      first: ["勒西弗", "投毒者", "洗衣妇", "占卜师"].map(id),
+      other: ["投毒者", "小恶魔", "勒西弗", "送葬者", "占卜师"].map(id),
+    },
+  };
+  const page = await openGuide(t, {
+    roles, scripts: [script], setup: { scriptMode: "script", scriptId: "s900", playerCount: 7 },
+    seats: { 1: "占卜师", 2: "投毒者", 3: "送葬者", 4: "小恶魔" },
+  });
+  const { getNightOrderRoles } = await page.load("notes/notes-storyteller-night-order.js");
+  const order = (phaseNumber, comesIn = "") => {
+    Object.assign(page.current(), { phaseNumber });
+    Object.assign(page.player(6), { trueRole: comesIn, newRoleFirstNight: Boolean(comesIn) });
+    return getNightOrderRoles(page.current()).map((item) => item.role.name + (item.useFirstNightAction ? "（首夜）" : "")).join(" ");
+  };
+  assert.equal(order(3), "投毒者 小恶魔 送葬者 占卜师");
+  assert.equal(order(3, "勒西弗"), "投毒者 小恶魔 勒西弗（首夜） 送葬者 占卜师", "does its first night, in its usual place");
+  assert.equal(order(3, "洗衣妇"), "洗衣妇（首夜） 投毒者 小恶魔 送葬者 占卜师", "only the first night has a place for it");
+  assert.equal(order(3, "小恶魔"), "投毒者 小恶魔 小恶魔 送葬者 占卜师", "「每个夜晚*」");
+  assert.equal(order(3, "共情者"), "投毒者 小恶魔 送葬者 占卜师", "in neither order");
+  assert.equal(order(1, "勒西弗"), "勒西弗（首夜） 投毒者（首夜） 占卜师（首夜）", "the first night has its own order");
+});
+
 test("新入场: put back to the role it was, dealt or cleared again, a seat is as before; a traveller has a first night", async (t) => {
   const page = await loadGuide(t, SEATS, { phaseType: "night", phaseNumber: 3 });
   const change = await roleChanger(page);
@@ -390,6 +417,16 @@ test("讲师: who it was and what they did wrong are told together", async (t) =
   assert.equal(told({ seat: "3", note: "投错了票" }), "3号\n投错了票");
   assert.equal(told({ seat: "3" }), "");
   assert.equal(told({ note: "投错了票" }), "");
+});
+
+test("怀璧者: the demon may choose any character, though the label says 恶魔", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 6: { trueRole: "怀璧者", status: "executed" } });
+  page.goTo("怀璧者");
+  assert.match(page.step(), /恶魔选择的角色/);
+  const { getRoleFieldCandidates } = await page.load("notes/notes-role-info-fields.js");
+  const [field] = page.state.roles.find((role) => role.name === "怀璧者").abilityData.interactionSchema.target.fields;
+  const types = getRoleFieldCandidates(field, page.state.roles).map((role) => role.type);
+  assert.deepEqual([...new Set(types)].sort(), ["demon", "minion", "outsider", "townsfolk"]);
 });
 
 test("雏菊: the first player chosen in a game from before the form was checked is still there", async (t) => {
@@ -602,6 +639,26 @@ test("dead and not-tonight roles are said on their step, without opening seats",
   page.goTo("占卜师");
   assert.match(page.step(), /已死亡/);
   assert.doesNotMatch(page.step(), /data-notes-action="pick-seat"/);
+});
+
+test("an ability set off by death is asked for on the night it works, not on the ones after", async (t) => {
+  const seats = { 1: "巴隆-撒麦迪", 2: "亡语师", 3: "守鸦人", 4: "小恶魔" };
+  const page = await loadGuide(t, seats);
+  const lacking = (night, status) => {
+    page.current().phaseNumber = night;
+    [1, 2, 3].forEach((seat) => { page.player(seat).status = status; });
+    delete page.current().storyteller?.nights?.[night];
+    page.render();
+    Object.values(seats).slice(0, 3).forEach((name) => { page.goTo(name); page.tap("guide-done"); });
+    return [...page.app.innerHTML.matchAll(/(\d)号 [^<]*没有记录/g)].map(([, seat]) => Number(seat));
+  };
+  assert.deepEqual(lacking(2, "alive"), []);
+  assert.deepEqual(lacking(2, "executed"), [2], "巴隆-撒麦迪 only when the demon kills him, 守鸦人 only at night");
+  assert.deepEqual(lacking(2, "night-dead"), [1, 2, 3]);
+
+  const tell = (name, role) => { page.goTo(name); return page.type("data-roleinfo-field", role); };
+  assert.deepEqual([tell("巴隆-撒麦迪", "共情者"), tell("亡语师", "投毒者")], ["你获得的能力：共情者", "你获得的能力：投毒者"]);
+  assert.deepEqual(lacking(3, "night-dead"), [3], "nothing was ever recorded for the 守鸦人");
 });
 
 test("天亮: asks once with what is left, then moves to the day through the usual phase step", async (t) => {

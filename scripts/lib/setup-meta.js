@@ -52,7 +52,7 @@ function inferSetupMeta(role, type) {
 /** The role only enters play later, or its own bracket says nobody starts as it (佞舌: [无佞舌在场]). */
 function isAbsentAtSetup(ability, name) {
   return (
-    /初始配置不在场|仅可通过[^，。\]】]*入场|只能因[^，。\]】]*(?:添加|加入|出场)/.test(ability) ||
+    /初始配置不在场|^非角色牌|仅可通过[^，。\]】]*入场|只能因[^，。\]】]*(?:添加|加入|出场)/.test(ability) ||
     (Boolean(name) && bracketClauses(ability).some((clauses) => clauses.some(({ text }) => text === `无${name}在场`)))
   );
 }

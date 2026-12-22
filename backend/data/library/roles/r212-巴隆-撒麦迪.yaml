@@ -1,4 +1,6 @@
 id: r212
+notesRules:
+  afterDeath: true
 englishName: baron-samedi
 name: 巴隆-撒麦迪
 type: townsfolk
@@ -22,7 +24,7 @@ reminders: []
 remindersGlobal:
   - 是巴隆
 firstNightReminder: ''
-otherNightReminder: '当你首次被恶魔杀死时，你仍存活但会被当作死亡，且会获得一个不在场的镇民能力。 '
+otherNightReminder: 如果巴隆-撒麦迪首次被恶魔杀死，他仍存活但会被当作死亡。标记他获得的能力：一个不在场镇民的能力。唤醒巴隆-撒麦迪，对他展示是哪个角色的能力。
 ability: 当你首次被恶魔杀死时，你仍存活但会被当作死亡，且会获得一个不在场的镇民能力。如果只有三名玩家存活，你死亡。
 abilityData:
   schemaVersion: 2
@@ -31,7 +33,7 @@ abilityData:
     source: role-file
     roleId: r212
     officialId: 6_jinhulun
-    sourceHash: 6e5d77362d2f02818b2a585d850570c4774fcdf2
+    sourceHash: c431e0c60f584aae43fa640255a4899d29173698
     sourceHashFields:
       - ability
       - type
@@ -40,43 +42,66 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 每晚
+    - 死亡触发
   termIds:
-    - night
     - death
     - alive
     - townsfolk
     - demon
-  abilityPattern: no_input
+  abilityPattern: death_trigger
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第二批（按中文原文核对；他得知获得了哪个能力，由维护者确认）
     timing:
-      phase: each_night
-      event: null
-      frequency: once_per_night
+      phase: null
+      event: on_death
+      frequency: once
     actor:
       drivenBy: storyteller
     operations:
+      - kind: learn_role
+        roleType: townsfolk
       - kind: death_or_execution_effect
+      - kind: event_trigger
+        eventTiming: on_death
   abilityMeta:
-    pageType: no_input
-    phaseTiming: each_night
-    eventTiming: null
-    usagePattern: once_per_night
-    activationMode: passive
+    pageType: event_triggered
+    phaseTiming: null
+    eventTiming: on_death
+    usagePattern: once
+    activationMode: conditional
     drivenBy: storyteller
-    recordable: false
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: role
+          type: role
+          label: 获得的镇民能力
+          told: true
+          required: true
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          toldAs: 你获得的能力
+          roleTypes:
+            - townsfolk
+  deduction:
+    status: record_only
+    source: manual
+    label: 记录获得的能力

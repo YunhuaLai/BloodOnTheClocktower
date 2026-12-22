@@ -41,8 +41,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 每晚
@@ -59,8 +57,13 @@ abilityData:
   abilityPattern: choose_player_death
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
       phase: each_night
       event: null
@@ -87,7 +90,7 @@ abilityData:
       fields:
         - key: seat
           type: seat
-          label: 攻击对象
+          label: 选择对象
           required: true
           optionsSource: null
           options: null
@@ -100,6 +103,6 @@ abilityData:
       fields: []
   deduction:
     status: world_effect
-    source: inferred
+    source: manual
     effectType: action_history
-    note: ''
+    note: 次日白天提名所选玩家的善良玩家立刻死亡。

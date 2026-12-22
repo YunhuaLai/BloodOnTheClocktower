@@ -92,6 +92,7 @@ test("a role that starts out of play is never dealt", () => {
   assert.equal(dealt("【无其他爪牙角色在场，仅可通过航天员转化入场，+任意数量外来者】", "航线"), false);
   assert.equal(dealt("[只能因怀疑论者而添加到游戏中]", "[未知]"), false);
   assert.equal(dealt("你的能力由祭品玩家的能力词语构成。[初始配置不在场]", "枯木"), false);
+  assert.equal(dealt("非角色牌；技能卡在这个夜间结算顺位结算。", "技能卡结算"), false);
   // Somebody else is out of play, or it is a condition of the ability.
   assert.equal(dealt("[无恶魔在场]", "召唤师"), true);
   assert.equal(dealt("如果该角色不在场，他变成该角色。", "麻脸巫婆"), true);

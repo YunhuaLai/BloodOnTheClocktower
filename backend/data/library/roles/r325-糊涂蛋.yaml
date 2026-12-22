@@ -25,8 +25,8 @@ reminders:
   - 糊里糊涂
 remindersGlobal:
   - 是糊涂蛋
-firstNightReminder: ''
-otherNightReminder: ''
+firstNightReminder: 唤醒恶魔，让他二选一：每个夜晚得知糊涂蛋选择的玩家和那名玩家的主/副角色，或者让糊涂蛋拥有一个不在场爪牙角色的能力。如果他选了第二项，不要告诉糊涂蛋。
+otherNightReminder: 如果恶魔在首个夜晚选了第一项，唤醒恶魔，告知他糊涂蛋今晚选择的玩家和那名玩家的主/副角色。
 ability: 你以为你是机灵鬼，但其实你不是。你和恶魔互相不认识。在你的首个夜晚，由恶魔二选一：1）每个夜晚，得知你选择的玩家和他的主/副角色；2）拥有一个不在场爪牙角色的能力。[-机灵鬼]
 abilityData:
   schemaVersion: 2
@@ -35,7 +35,7 @@ abilityData:
     source: role-file
     roleId: r325
     officialId: hutudan
-    sourceHash: 5a448cc3066249571b3f81cb120fce5266318ba4
+    sourceHash: 8b6d634b8971ea94cf22483e0567bd40005e8f6f
     sourceHashFields:
       - ability
       - type
@@ -44,25 +44,26 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 每晚
     - 设置
-    - 信息型
   termIds:
     - night
     - setup
     - first-night
-    - information
     - minion
     - demon
-  abilityPattern: role_info
+  abilityPattern: record_result_only
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对；二选一和得知结果的是恶魔；第二项由糊涂蛋拥有那个爪牙的能力，但他不知道，由维护者确认）
     timing:
       phase: each_night
       event: null
@@ -79,7 +80,7 @@ abilityData:
     phaseTiming: each_night
     eventTiming: null
     usagePattern: once_per_night
-    activationMode: passive
+    activationMode: conditional
     drivenBy: storyteller
     recordable: true
   interactionSchema:
@@ -91,20 +92,44 @@ abilityData:
       repeatMode: sequence
       defaultRows: 3
       fields:
-        - key: role
-          type: role
-          label: 得知角色
+        - key: demon_choice
+          type: choice
+          label: 恶魔的选择
           told: false
           required: true
+          optionsSource: custom
+          options:
+            - 得知选择
+            - 爪牙能力
+          min: null
+          max: null
+          placeholder: null
+          nightScope: first
+        - key: role
+          type: role
+          label: 糊涂蛋拥有的爪牙能力
+          told: false
+          required: false
           optionsSource: current_script_roles
           options: null
           min: null
           max: null
           placeholder: null
+          nightScope: first
           roleTypes:
             - minion
+        - key: note
+          type: text
+          label: 告知恶魔的玩家和主/副角色
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: null
   deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：身份信息
-    templates: []
+    status: world_effect
+    source: manual
+    effectType: poison_drunk
+    note: 以为自己是机灵鬼，他的选择不会产生机灵鬼的效果。恶魔可以让他拥有一个不在场爪牙的能力，他自己不知道。

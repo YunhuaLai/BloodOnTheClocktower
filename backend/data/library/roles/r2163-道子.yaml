@@ -20,7 +20,7 @@ setupMeta:
   setupNotes: []
 reminders: []
 remindersGlobal: []
-firstNightReminder: .
+firstNightReminder: ''
 otherNightReminder: ''
 ability: 每个白天，你可以私下拜访天道以许一个愿望，你的愿望可能会被扭曲并实现。
 abilityData:
@@ -30,7 +30,7 @@ abilityData:
     source: role-file
     roleId: r2163
     officialId: 23ed9a2f-d219-4ecd-bde1-8f6a88cb8eb2
-    sourceHash: 9661c473c7c02e7bb0ab396afd3da93637e90f77
+    sourceHash: 51ef3ce7f0d8a3742625464ad67a2d2ea824e0ff
     sourceHashFields:
       - ability
       - type

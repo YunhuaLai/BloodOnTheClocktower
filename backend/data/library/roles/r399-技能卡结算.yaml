@@ -7,9 +7,9 @@ image: https://www.bloodstar.xyz/p/westwind/Goldapple/21_goldapple.png
 flavor: ''
 setup: false
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
@@ -17,7 +17,8 @@ setupMeta:
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 初始配置不在场：不要将该角色加入初始随机直发池。
 reminders: []
 remindersGlobal: []
 firstNightReminder: ''
@@ -39,8 +40,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 每晚
   termIds:
@@ -49,10 +48,15 @@ abilityData:
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对；不是角色牌，只占一个夜间结算顺位，由维护者确认）
     timing:
-      phase: each_night
+      phase: each_night_star
       event: null
       frequency: once_per_night
     actor:
@@ -61,7 +65,7 @@ abilityData:
       - kind: passive_rule
   abilityMeta:
     pageType: no_input
-    phaseTiming: each_night
+    phaseTiming: each_night_star
     eventTiming: null
     usagePattern: once_per_night
     activationMode: passive

@@ -54,17 +54,19 @@ function getNightOrderForGame(game, assignedRoles) {
         return null;
       }
 
-      // A role that comes in on a later night and has no place in the first night (「每个夜晚*」) keeps its usual one.
-      const useFirstNightAction = isFirstNight || (Boolean(item.newRoleFirstNight) && orders.first.includes(item.role.id));
-      const nightOrder = useFirstNightAction ? orders.first : orders.other;
-      const orderIndex = nightOrder.indexOf(item.role.id);
-      if (orderIndex === -1) {
+      // A role that comes in on a later night (新入场) does what it does on its first night. It stands where the other
+      // nights have it, as whoever turns into it does so in the middle of the night; only a role with no place there
+      // (「在你的首个夜晚」) goes first. One with no place in the first night (「每个夜晚*」) does what it always does.
+      const firstIndex = orders.first.indexOf(item.role.id);
+      const otherIndex = isFirstNight ? -1 : orders.other.indexOf(item.role.id);
+      const useFirstNightAction = isFirstNight || (Boolean(item.newRoleFirstNight) && firstIndex !== -1);
+      if (otherIndex === -1 && (!useFirstNightAction || firstIndex === -1)) {
         return null;
       }
 
       return {
         ...item,
-        order: orderIndex + (useFirstNightAction ? 0 : orders.first.length),
+        order: otherIndex === -1 ? firstIndex : orders.first.length + otherIndex,
         fallbackOrder: fallbackIndex,
         fromNightOrder: true,
         useFirstNightAction,

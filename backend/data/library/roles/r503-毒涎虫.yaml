@@ -23,7 +23,7 @@ reminders:
   - 死亡
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: 唤醒毒涎虫，让其攻击一名玩家。然后与其相邻的一名玩家中毒。
+otherNightReminder: 唤醒毒涎虫，让其攻击一名玩家。然后与其相邻的一名善良玩家中毒，直到下个黄昏。
 ability: 每个夜晚*，你要选择一名玩家：他死亡，一名与其相邻的善良玩家中毒到下个黄昏。
 abilityData:
   schemaVersion: 2
@@ -32,7 +32,7 @@ abilityData:
     source: role-file
     roleId: r503
     officialId: jiezhidongwu111
-    sourceHash: f1e790d5ac8bc2020ee53a47eedae13bba2d24fe
+    sourceHash: a9aafbe899f8d40b0bea79120505c2de08538aef
     sourceHashFields:
       - ability
       - type
@@ -41,8 +41,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 每晚
     - 主动选择
@@ -55,8 +53,13 @@ abilityData:
   abilityPattern: choose_player_death
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
       phase: each_night_star
       event: null
@@ -67,6 +70,8 @@ abilityData:
       - kind: choose_player
         count: 1
         source: target
+      - kind: learn_player
+        count: 1
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
       - kind: death_or_execution_effect
@@ -93,11 +98,21 @@ abilityData:
           max: 15
           placeholder: null
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 3
+      fields:
+        - key: poisoned_seat
+          type: seat
+          label: 中毒的善良邻座
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
   deduction:
     status: world_effect
-    source: inferred
+    source: manual
     effectType: poison_drunk
-    note: ''
+    note: 每次攻击后，与被攻击者相邻的一名善良玩家中毒到下个黄昏。

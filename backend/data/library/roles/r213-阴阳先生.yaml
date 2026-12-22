@@ -24,7 +24,7 @@ reminders: []
 remindersGlobal:
   - 是阴阳先生
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 如果今天有邪恶玩家被处决，唤醒阴阳先生，对他展示“你是”提示卡和一个不在场的镇民角色标记。
 ability: 你以为你是一个外来者，但其实你不是。如果有邪恶阵营玩家被处决，你变为一个不在场的镇民。
 abilityData:
   schemaVersion: 2
@@ -33,7 +33,7 @@ abilityData:
     source: role-file
     roleId: r213
     officialId: 4fd5eca9-b393-4ebd-83ec-dbc54976c2f5
-    sourceHash: 2ff5964fd0070952f153281259804d20b8e630c0
+    sourceHash: 72b6e63ab1556d561b65ded31d947dfc83eab866
     sourceHashFields:
       - ability
       - type
@@ -42,8 +42,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 每晚
     - 设置
@@ -55,40 +53,61 @@ abilityData:
     - evil
     - townsfolk
     - outsider
-  abilityPattern: no_input
+  abilityPattern: execution_trigger
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
-      phase: each_night
+      phase: each_night_star
       event: null
-      frequency: once_per_night
+      frequency: once_per_game
     actor:
       drivenBy: storyteller
     operations:
       - kind: setup_modifier
         adjustments: []
+      - kind: learn_role
+        roleType: townsfolk
       - kind: death_or_execution_effect
+      - kind: event_trigger
+        eventTiming: null
   abilityMeta:
-    pageType: no_input
-    phaseTiming: each_night
+    pageType: event_triggered
+    phaseTiming: each_night_star
     eventTiming: null
-    usagePattern: once_per_night
-    activationMode: passive
+    usagePattern: once_per_game
+    activationMode: conditional
     drivenBy: storyteller
-    recordable: false
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: role
+          type: role
+          label: 变成的镇民
+          told: true
+          required: false
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          roleTypes:
+            - townsfolk
   deduction:
     status: world_effect
-    source: inferred
+    source: manual
     effectType: poison_drunk
-    note: ''
+    note: 以为自己是外来者，那个外来者能力实际不生效；有邪恶玩家被处决后变为一个不在场的镇民。

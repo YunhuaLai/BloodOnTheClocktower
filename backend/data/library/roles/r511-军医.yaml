@@ -23,8 +23,8 @@ reminders:
   - 使用一次
   - 失去能力
 remindersGlobal: []
-firstNightReminder: ''
-otherNightReminder: 唤醒赌徒，让他进行猜测。如果猜测错误，他死亡。
+firstNightReminder: 唤醒军医，他可以摇头不使用能力，或指向一名存活的玩家（每局限两次）。如果那名玩家今晚将要死亡，他改为存活；反之他死亡，但恶魔不会因此死亡。
+otherNightReminder: 唤醒军医，他可以摇头不使用能力，或指向一名存活的玩家（每局限两次）。如果那名玩家今晚将要死亡，他改为存活；反之他死亡，但恶魔不会因此死亡。
 ability: 每局游戏限两次，在夜晚时，你可以选择一名存活的玩家，如果他将要死亡，他存活，反之亦然。恶魔不会因此死亡。
 abilityData:
   schemaVersion: 2
@@ -33,7 +33,7 @@ abilityData:
     source: role-file
     roleId: r511
     officialId: wojiu111
-    sourceHash: bed764761a81ed39284bdd47d3ee7a62781f97b4
+    sourceHash: 8594f65220ac9fed7f5ee64f52c4562f2ffbd44c
     sourceHashFields:
       - ability
       - type
@@ -42,13 +42,13 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
+    - 首夜
     - 每晚
     - 主动选择
   termIds:
     - night
+    - first-night
     - death
     - alive
     - townsfolk
@@ -56,12 +56,17 @@ abilityData:
   abilityPattern: choose_player_death
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
       phase: each_night
       event: null
-      frequency: once_per_night
+      frequency: variable
     actor:
       drivenBy: player
     operations:
@@ -73,7 +78,7 @@ abilityData:
     pageType: pick_and_record
     phaseTiming: each_night
     eventTiming: null
-    usagePattern: once_per_night
+    usagePattern: variable
     activationMode: active
     drivenBy: player
     recordable: true
@@ -84,8 +89,8 @@ abilityData:
       fields:
         - key: seat
           type: seat
-          label: 攻击对象
-          required: true
+          label: 选择对象（每局两次）
+          required: false
           optionsSource: null
           options: null
           min: 1

@@ -42,8 +42,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 每晚
@@ -54,15 +52,20 @@ abilityData:
     - death
     - townsfolk
     - minion
-  abilityPattern: choose_player_death
+  abilityPattern: choose_player_status_effect
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
       phase: each_night
       event: null
-      frequency: once_per_game
+      frequency: variable
     actor:
       drivenBy: player
     operations:
@@ -76,19 +79,31 @@ abilityData:
     pageType: pick_and_record
     phaseTiming: each_night
     eventTiming: null
-    usagePattern: once_per_game
+    usagePattern: variable
     activationMode: active
     drivenBy: player
     recordable: true
   interactionSchema:
     target:
-      repeatMode: once
-      defaultRows: 1
+      repeatMode: sequence
+      defaultRows: 3
       fields:
+        - key: effect
+          type: choice
+          label: 选择的效果
+          required: false
+          optionsSource: custom
+          options:
+            - 拥有能力
+            - 失去能力
+            - 额外目标
+          min: null
+          max: null
+          placeholder: null
         - key: seat
           type: seat
           label: 选择对象
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
@@ -100,6 +115,6 @@ abilityData:
       fields: []
   deduction:
     status: world_effect
-    source: inferred
+    source: manual
     effectType: poison_drunk
-    note: ''
+    note: 所选玩家可能失去能力直到下个黄昏。

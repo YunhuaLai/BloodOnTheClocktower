@@ -1,4 +1,6 @@
 id: r722
+notesRules:
+  afterDeath: true
 englishName: srmmm
 name: 盟主
 type: demon
@@ -47,8 +49,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 每晚
@@ -66,10 +66,15 @@ abilityData:
   abilityPattern: choose_player_death
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
-      phase: each_night_star
+      phase: each_night
       event: null
       frequency: once_per_night
     actor:
@@ -83,12 +88,12 @@ abilityData:
             source: '[-2爪牙]'
             note: 配置调整：爪牙数量 -2。
       - kind: choose_player
-        count: 2
+        count: 4
         source: target
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: pick_and_record
-    phaseTiming: each_night_star
+    phaseTiming: each_night
     eventTiming: null
     usagePattern: once_per_night
     activationMode: active
@@ -101,23 +106,52 @@ abilityData:
       fields:
         - key: seat1
           type: seat
-          label: 选择1
+          label: 加入邪恶的玩家1
           required: true
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          nightScope: first
+          distinctGroup: check
         - key: seat2
           type: seat
-          label: 选择2
+          label: 加入邪恶的玩家2
           required: true
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          nightScope: first
+          distinctGroup: check
+        - key: attack1
+          type: seat
+          label: 玩家1的攻击对象
+          required: true
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          nightScope: later
+        - key: attack2
+          type: seat
+          label: 玩家2的攻击对象
+          required: true
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          nightScope: later
     result:
       repeatMode: none
       defaultRows: 0
       fields: []
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: alignment_role_change
+    note: 首个夜晚所选的两名玩家加入邪恶阵营。

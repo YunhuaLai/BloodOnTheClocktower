@@ -44,41 +44,59 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 每晚
+    - 主动选择
   termIds:
     - night
     - first-night
     - minion
-  abilityPattern: no_input
+  abilityPattern: manual_record
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
       phase: each_night
       event: null
       frequency: once_per_game
     actor:
-      drivenBy: storyteller
+      drivenBy: player
     operations:
-      - kind: passive_rule
+      - kind: manual_record
   abilityMeta:
-    pageType: no_input
+    pageType: pick_and_record
     phaseTiming: each_night
     eventTiming: null
     usagePattern: once_per_game
-    activationMode: passive
-    drivenBy: storyteller
-    recordable: false
+    activationMode: active
+    drivenBy: player
+    recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: motto
+          type: choice
+          label: 播报的格言
+          required: false
+          optionsSource: custom
+          options:
+            - 鬼谋
+            - 暴虐
+            - 千变
+            - 黑冕
+            - 不播报
+          min: null
+          max: null
+          placeholder: null
     result:
       repeatMode: none
       defaultRows: 0

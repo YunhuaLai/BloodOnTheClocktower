@@ -13,7 +13,7 @@ import {
   isExclusiveValueOn,
 } from "./notes-role-info.js";
 import { getExclusiveDisabledKeys, renderRoleInfoForm } from "./notes-role-info-fields.js";
-import { buildRoleInfoForm, getRoleInfoPhaseRowLabel } from "./notes-role-info-form.js";
+import { buildRoleInfoForm, getRoleInfoPhaseRowLabel, recordHasData } from "./notes-role-info-form.js";
 import { findRoleInfoRecord, getGamePhase } from "./notes-role-info-records.js";
 import { asOverlayRole, isPretendAbility } from "./notes-overlay-role.js";
 import { getOpenSeatPickerKey, getSeatPickerKey, renderSeatPicker, setOpenSeatPickerKey } from "./notes-role-info-seat-picker.js";
@@ -188,6 +188,22 @@ function mayTellNothing({ role, newRoleFirstNight }, game, cells) {
   const isOccasional = !isFirstNight && eventTiming !== "on_death" && (isVariable || activationMode === "conditional");
   return (usagePattern === "once_per_game" || isOccasional) &&
     !cells.some((cell) => isFilled(cell) && (cell.section === "result" || !isVariable));
+}
+
+/**
+ * Whether an ability set off by the player's own death (守鸦人) has nothing to record tonight. A dead player keeps the
+ * step, but the ability works once: it was recorded on an earlier night, or the player was executed and only a death
+ * at night counts (贤者: 「如果恶魔杀死了你」; not 秉笔, who also learns something after a death by day).
+ */
+function isDeathAbilityOver({ player, role }, game, roleInfo) {
+  const { eventTiming, usagePattern } = role.abilityData?.abilityMeta || {};
+  if (eventTiming !== "on_death" || usagePattern !== "once") {
+    return false;
+  }
+  const ability = String(role.ability || "");
+  const isNightOnly = /你(?:首次)?(?:在夜晚死亡|被恶魔杀死)|恶魔杀死了你/.test(ability) && !/在白天死亡/.test(ability);
+  return (player.status === "executed" && isNightOnly) || (roleInfo?.records || []).some((record) =>
+    recordHasData(record) && record.phaseNumber && Number(record.phaseNumber) < Number(game.phaseNumber));
 }
 
 /** What the record of a confirmed step still lacks in its result: "none", "part" or "". */
@@ -384,7 +400,8 @@ function reviewNight(items, keys, steps = {}, game) {
     const note = getStepNote(item);
     if (!item.player || item.dormantReason) return { ...item, note };
     const step = steps[keys[index]] || {};
-    const { form } = buildNightRecord(item, game);
+    const { form, roleInfo } = buildNightRecord(item, game);
+    if (isDeathAbilityOver(item, game, roleInfo)) return { ...item, note };
     const targets = form.rows.flatMap((row) => row.cells).filter((cell) => cell.section === "target" && cell.field.required !== false);
     const gap = getResultGap(item, game, form);
     return {

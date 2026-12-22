@@ -120,7 +120,7 @@ async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "
     actions.handleNotesAction(button);
   };
   const type = (attribute, value) => {
-    const tag = html().match(new RegExp(`<(?:input|textarea)\\b[^>]*\\b${attribute}[^>]*>`));
+    const tag = html().match(new RegExp(`<(?:input|textarea|select)\\b[^>]*\\b${attribute}[^>]*>`));
     assert.ok(tag, `field ${attribute} is on the page`);
     const field = element(tag[0]);
     field.value = value;

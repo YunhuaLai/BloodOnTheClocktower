@@ -45,6 +45,16 @@ const editor = async (page) => {
   };
 };
 
+test("published scripts: a first-night step never falls back to what the role does on the other nights", () => {
+  // 桑芙寂: 「每个夜晚*」 has a first-night step for the minions, and must not be told to attack on it.
+  const blank = (text) => !String(text || "").trim();
+  const wrong = scripts.flatMap((script) => (script.nightOrder?.first || [])
+    .map((id) => readYamlFile(roleFiles.get(id)))
+    .filter((role) => blank(role.firstNightReminder) && !blank(role.otherNightReminder))
+    .map((role) => `${script.id} ${role.id} ${role.name}`));
+  assert.deepEqual(wrong, []);
+});
+
 test("众星捧月: 绮月 and 凶星 have their own steps from the second night, next to the ones that are acted out", async (t) => {
   const page = await openScript(t, "s041", 8, ECLIPSE);
   assert.deepEqual([...steps(page, 1), ...steps(page, 3)], ["1号 共情者（装样子）", "3号 占卜师（装样子）"]);

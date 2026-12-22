@@ -53,6 +53,19 @@ test("nightly role records grow once per night and remain stable through the fol
     const values = rows(ability("each_night"), { phaseType, phaseNumber: 2 }, recorded).map((row) => row.cells[0].value);
     assert.deepEqual(values, ["0", "1", "2"], "existing information must survive the automatic row count");
   }
+
+  // 笔仙, 残念: what happens on the first night only can still be filled in once the player is dead, as with a
+  // 「首个夜晚」 ability. The nights without a record are not listed.
+  const split = ability("each_night");
+  split.interactionSchema.result.fields.unshift({ key: "seat", type: "seat", nightScope: "first" });
+  const dead = (abilityData, roleInfo = { records: [] }) => buildRoleInfoForm({
+    abilityData, roleInfo, player: { status: "executed" }, game: { phaseType: "day", phaseNumber: 3 },
+  }).rows.map((row) => [row.phaseNumber, ...row.cells.map((cell) => cell.field.key)].join(" "));
+  assert.deepEqual(dead(split), ["1 seat count"]);
+  assert.deepEqual(dead(split, recorded), ["1 seat count", "2 count", "3 count"]);
+  assert.deepEqual(dead(ability("each_night")), []);
+  split.interactionSchema.result.fields[0].legacyOnly = true;
+  assert.deepEqual(dead(split), []);
 });
 
 test("a role that comes in later has its first-night fields on its own first night", async (t) => {
@@ -157,4 +170,9 @@ test("role data: what is settled once is asked once, the nightly part keeps its 
   // 点指兵兵: any number of players each night; how many must be chosen is known from the second night on.
   assert.deepEqual(rows("r524", [record("night", 1, [{ seat: "2" }, { seat: "3" }], [])], "night", 2).map((row) => [row[0], row[1], row.at(-1)]),
     [["night 1", "seat1=2", "seat5="], ["night 1", "seat1=3", "seat5="], ["night 2", "seat1=", "count="]]);
+  // Two parts, one of the first night and one of the nights after it: 盟主 picks two players who then attack, 影子侍从
+  // learns an ability and may poison again, 天气之子 chooses the weather every night but attacks from the second on.
+  assert.deepEqual(rows("r722", [], "night", 2), [["night 1", "seat1=", "seat2="], ["night 2", "attack1=", "attack2="]]);
+  assert.deepEqual(rows("r718", [], "night", 2), [["night 1", "seat=", "role="], ["night 2", "second_seat="]]);
+  assert.deepEqual(rows("r599", [], "night", 2).map((row) => row.includes("seat=")), [false, true]);
 });

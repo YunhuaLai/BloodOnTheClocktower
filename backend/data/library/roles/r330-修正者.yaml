@@ -41,8 +41,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 每晚
     - 主动选择
@@ -53,8 +51,13 @@ abilityData:
   abilityPattern: choose_player_death
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
       phase: each_night_star
       event: null
@@ -90,6 +93,7 @@ abilityData:
           placeholder: null
           aliases:
             - seat
+          distinctGroup: check
         - key: seat2
           type: seat
           label: 选择2
@@ -99,6 +103,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          distinctGroup: check
         - key: seat3
           type: seat
           label: 选择3
@@ -108,6 +113,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          distinctGroup: check
     result:
       repeatMode: none
       defaultRows: 0
