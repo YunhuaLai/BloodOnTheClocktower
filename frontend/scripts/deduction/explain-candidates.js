@@ -5,6 +5,7 @@ import { constrain } from "./scenario.js";
 import { canBeFalse, checkObservation } from "./checkers.js";
 import { checkHardConstraints } from "./constraints.js";
 import { Problem } from "./explain-problem.js";
+import { seatMask } from "./holders.js";
 import { Malfunctions } from "./malfunction-sources.js";
 import { drunkView, hasEvil, initialMinionSeats, registrationView, viewAt } from "./worlds.js";
 
@@ -375,12 +376,16 @@ function successionCandidates(problem, world) {
 // goodFailures / held: the observations from good sources that are false / true in this world.
 // malfunctions: shared by the problems of one world, as it does not depend on the setup being tried.
 function buildProblem(world, goodFailures, held, constraints, context, malfunctions = new Malfunctions(world, context)) {
+  const goodPlayers = [...context.seatInfo.values()].filter((info) => !hasEvil(world, info.seat));
   const problem = new Problem({
     world,
     malfunctions,
     maxDrunks: constraints.maxDrunks,
     minionCapacity: initialMinionSeats(world).length,
-    hiddenCapacity: [...context.seatInfo.values()].filter((info) => !info.role && !hasEvil(world, info.seat)).length,
+    goodSeats: seatMask(goodPlayers.map((info) => info.seat)),
+    claimedSeats: seatMask(goodPlayers.filter((info) => info.role).map((info) => info.seat)),
+    // Where there may be drunks, they are the outsiders nobody claims.
+    hiddenOutsiders: context.effects?.selfMalfunction?.length ? 0 : constraints.missingOutsiders,
     successorSeat: world.succession ? world.succession.toSeat : null,
   });
 

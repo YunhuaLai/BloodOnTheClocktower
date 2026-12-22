@@ -524,6 +524,36 @@ module.exports = [
     ),
   },
   {
+    id: "snv-concealed-sweetheart",
+    title: "梦殒春宵 9 人：2 号心上人自称数学家，被处决后神谕者一直醉酒",
+    truth: { demonSeat: 6, minionSeats: [3], roles: { 2: "心上人", 3: "女巫", 6: "诺-达鲺" }, drunk: [4], poisoned: [5, 7] },
+    // Nobody claims the Sweetheart and nobody left their claim open, but only one of the two outsiders says
+    // they are one. The demon's neighbours recorded nothing.
+    expect: { maxRank: 3, unique: false, hypotheses: ["poisoned"], noHypotheses: ["possible_poison", "unexplained"] },
+    game: game(
+      9,
+      [
+        player(1, "钟表匠", { ...nightDeath(3), roleInfo: info(night(1, {}, { distance: "3" })) }),
+        player(2, "数学家", { status: "executed", death: { phaseType: "day", phaseNumber: 1, cause: "execution" } }),
+        player(3, "女裁缝"),
+        // Drunk since day 1: everybody dead so far is good.
+        player(4, "神谕者", { roleInfo: info(night(2, {}, { count: "1" }), night(3, {}, { count: "1" })) }),
+        player(5, "艺术家", nightDeath(2)),
+        player(6, "贤者"),
+        player(7, "博学者"),
+        player(8, "呆瓜"),
+        player(9, "筑梦师", {
+          roleInfo: info(
+            night(1, { seat: "3" }, { good_role: "女裁缝", evil_role: "女巫" }),
+            night(2, { seat: "1" }, { good_role: "钟表匠", evil_role: "涡流" }),
+            night(3, { seat: "6" }, { good_role: "贤者", evil_role: "诺-达鲺" }),
+          ),
+        }),
+      ],
+      { scriptId: "s003", scriptMode: "script", dayRecords: [{ dayNumber: 1, nominations: [], executionOverride: "2" }] },
+    ),
+  },
+  {
     id: "pukka-chain",
     title: "自定义剧本 9 人：普卡每夜毒一人，中毒者次夜死亡",
     truth: { demonSeat: 4, minionSeats: [8], roles: { 4: "普卡", 8: "刺客" }, poisoned: [1, 6] },

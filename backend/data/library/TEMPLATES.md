@@ -67,12 +67,12 @@
   | `scope` 一次影响几个人 | `one_player_per_night` 每夜一人；`one_player_per_game` 整局一人；`one_player_per_trigger` 每次触发一人（必须写 `trigger`）；`every_victim` 符合条件的所有人 | 水手；侍臣；亡骨魔；诺-达鲺 |
   | `victims` 谁会受影响 | `anyone` 任何人；`townsfolk_neighbours` 来源（有爪牙触发时是那名爪牙）两侧最近的镇民；`choosers_of_source` 当夜用自己的能力选择了来源的玩家 | 普卡；诺-达鲺、亡骨魔；莽夫 |
   | `trigger` 由什么触发 | `source_death` 来源死亡；`minion_executed` 爪牙被处决；`minion_killed_at_night` 爪牙夜里死亡 | 心上人；吟游诗人；亡骨魔 |
-  | `lasts` 持续到什么时候 | `until_dusk` 次日黄昏；`until_next_night` 下一夜；`until_tomorrow_dusk` 触发后下一个白天的黄昏；`three_nights` 三夜三天；`while_source_alive` 来源活着期间；`rest_of_game` 整局 | 投毒者；普卡；吟游诗人；侍臣；哲学家、诺-达鲺；心上人 |
+  | `lasts` 持续到什么时候 | `until_dusk` 次日黄昏；`until_next_night` 下一夜；`until_tomorrow_dusk` 触发后下一个白天的黄昏；`three_nights` 三夜三天，来源死亡时提前结束；`while_source_alive` 来源活着期间；`rest_of_game` 整局 | 投毒者；普卡；吟游诗人；侍臣；哲学家、诺-达鲺；心上人 |
   | `fromNight` 第几夜起才能行动 | 正整数 | 旅店老板写 `2` |
   | `victimDies` 受影响的人会死 | `next_night` 下一夜死亡 | 普卡 |
   | `state` 醉酒还是中毒（只影响文案） | `poisoned`、`drunk` | 水手写 `drunk` |
 
-  来源由谁持有看角色类型：爪牙占一个爪牙座位；恶魔必须是当时的恶魔，且全局只能有一个恶魔身份；善良角色要有善良玩家自称，或有身份未知的善良玩家。
+  来源由谁持有看角色类型：爪牙占一个爪牙座位；恶魔必须是当时的恶魔，且全局只能有一个恶魔身份；善良角色由自称它的善良玩家持有，没有就由身份未知的善良玩家持有；谁都没有自称时，也可能是某名善良玩家隐瞒了身份（代价更高）。
 
   只标了 `effectType: poison_drunk`、没有写 `worldEffects` 的角色在场时，推理只能用代价更高的通用"可能失能"假设。`effectType` 不限于 `status: world_effect`：既能被记录信息、又会让人中毒的角色可以是 `status: candidate`（或 `manual`、`supported`）加 `effectType: poison_drunk`。`sync-deduction-profiles.js` 重新推断推理画像时会保留手写的 `worldEffects`。
 

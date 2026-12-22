@@ -27,7 +27,9 @@ const fixedCosts = {
  * An item with `when` (hypothesis indexes) only needs covering once all of those are chosen: it is
  * something they contradict (a townsfolk's true information under a Vortox).
  * fixed: hypotheses always included (a setup modifier being tried).
- * hiddenCapacity: good players with an unknown claim, who may hold the hiddenRole of a poisoning.
+ * goodSeats, claimedSeats: who is good in the world, and who claims something, as bits (holders.js). They
+ * say who may hold the goodRole of a poisoning. hiddenOutsiders: how many outsiders seem to claim something
+ * else, whatever is chosen.
  * malfunctions: the poisonings that could spoil an observation (malfunction-sources.js).
  */
 class Problem {
@@ -35,7 +37,9 @@ class Problem {
     world = null,
     maxDrunks,
     minionCapacity,
-    hiddenCapacity = 0,
+    goodSeats = 0,
+    claimedSeats = 0,
+    hiddenOutsiders = 0,
     successorSeat = null,
     malfunctions = null,
   }) {
@@ -48,7 +52,9 @@ class Problem {
     this.fixed = [];
     this.maxDrunks = maxDrunks;
     this.minionCapacity = minionCapacity;
-    this.hiddenCapacity = hiddenCapacity;
+    this.goodSeats = goodSeats;
+    this.claimedSeats = claimedSeats;
+    this.hiddenOutsiders = hiddenOutsiders;
     // Observation -> whether it can be false in the world (explain-candidates.js).
     this.deniable = new Map();
   }

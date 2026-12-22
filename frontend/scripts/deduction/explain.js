@@ -22,7 +22,8 @@
 //   one minion seat; each role takes at most one seat, each seat at most one role. One minion
 //   cannot both poison and be the Baron.
 // - demonRole: likewise the demon is one character: not a No Dashii and a Vortox at once.
-// - hiddenRole: a good source nobody good claims must be a good player whose claim is unknown.
+// - goodRole: a good source is one good player, and nobody is two of them (holders.js): who claims it, or
+//   else who has no known claim, or else, for an extra charge, somebody who hides it behind another claim.
 // - Setup modifiers (Baron) are tried as alternatives: the cheapest feasible one wins.
 //
 // Seat-level hypotheses are charged once however many failures they cover; poisoning the same

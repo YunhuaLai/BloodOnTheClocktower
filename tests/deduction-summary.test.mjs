@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
 import { SUMMARY_TEMPERATURE } from "../frontend/scripts/deduction/costs.js";
 import { analyzeAllWorlds, analyzeWorlds } from "../frontend/scripts/deduction/scorer.js";
-import { summarizeWorlds } from "../frontend/scripts/deduction/summary.js";
+import { approximationMatters, summarizeWorlds } from "../frontend/scripts/deduction/summary.js";
 import games from "./fixtures/deduction/baseline-games.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -122,4 +122,37 @@ test("analyzeWorlds reports seat shares over every feasible world, not only the 
   });
   // Still a relative score, not a probability.
   assert.equal("likelihood" in analysis.results[0], false);
+});
+
+// When the "approximate" notice is shown: only if the exact costs could change what the page shows, the
+// first worlds or a visible part of a share.
+const exact = (cost) => ({ cost, feasible: true, approximate: false, skipBound: cost });
+const greedy = (cost, skipBound, feasible = true) => ({ cost, feasible, approximate: true, skipBound });
+
+test("全部精确时不提示", () => {
+  assert.equal(approximationMatters([exact(8), exact(12)], 1), false);
+  assert.equal(approximationMatters([], 20), false);
+});
+
+test("展示的局势可能变化时提示", () => {
+  // A shown world is approximate itself, or one below could belong among the shown ones, even in a tie.
+  assert.equal(approximationMatters([exact(8), greedy(60, 50)], 2), true);
+  assert.equal(approximationMatters([exact(8), exact(50), greedy(60, 50)], 2), true);
+  assert.equal(approximationMatters([exact(8), exact(50), greedy(60, 51)], 2), false);
+  // There is room for a world that is in conflict only as long as its cost is approximate.
+  assert.equal(approximationMatters([exact(8), greedy(90, 80, false)], 2), true);
+  assert.equal(approximationMatters([exact(8), greedy(90, 80, false)], 1), false);
+  assert.equal(approximationMatters([greedy(60, 50, false)], 20), true);
+});
+
+test("占比可能看得出变化时提示", () => {
+  // exp(-31 / 6) is 0.0057 of the best world's weight, exp(-32 / 6) is 0.0048.
+  assert.equal(approximationMatters([exact(8), greedy(60, 39)], 1), true);
+  assert.equal(approximationMatters([exact(8), greedy(60, 40)], 1), false);
+  // Many small changes add up.
+  assert.equal(approximationMatters([exact(8), greedy(60, 40), greedy(60, 40)], 1), true);
+  // What the world already weighs is no change.
+  assert.equal(approximationMatters([exact(8), greedy(39, 39)], 1), false);
+  // An infeasible world weighs nothing now and could weigh something.
+  assert.equal(approximationMatters([exact(8), greedy(39, 39, false)], 1), true);
 });

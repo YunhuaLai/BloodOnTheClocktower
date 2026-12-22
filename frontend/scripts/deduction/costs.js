@@ -15,6 +15,11 @@ const COSTS = {
   // Instead of poisonFirstNight, when the source's victims die the next night (Pukka) and this one did.
   // A victim who lived is no evidence against it: Bad Moon Rising has many ways to save them.
   poisonVictimDied: 6,
+  // Added once per good source (Philosopher) that nobody claims and nobody without a claim can be: a good
+  // player hides that they are it. With one poisoning it comes to 12, a little more than genericMalfunction.
+  // Not charged for an outsider when too few players say they are one: somebody seems to hide it anyway
+  // (missingOutsiders in constraints.js).
+  concealedSource: 4,
   // misregister, per affected piece of information: the target claims a misregistering role
   // (Recluse), or a hidden minion holds one (Spy).
   misregisterClaimed: 2,

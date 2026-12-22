@@ -11,9 +11,12 @@ import { collectEffects } from "./effects.js";
 import { buildSeatInfo, explainWorld } from "./explain.js";
 import { candidateCounts } from "./partitions.js";
 import { sensitivity } from "./sensitivity.js";
-import { summarizeWorlds } from "./summary.js";
+import { approximationMatters, summarizeWorlds } from "./summary.js";
 import { extractObservations, getPlayerRole } from "./observations.js";
 import { formatSeatList, generateWorlds, hasEvil, isDemon } from "./worlds.js";
+
+// How many worlds a result shows.
+const SHOWN_WORLDS = 20;
 
 function roleShapeCost(role, seat, world) {
   if (!role) {
@@ -380,7 +383,7 @@ function describeCoverage(game, catalog, evaluated) {
 
 function analyzeWorlds(game, catalog, options = {}) {
   const { context, setup, players, outputPlayers, observations, unsupported, worlds, evaluated } = evaluateGame(game, catalog, options);
-  const results = addRelativeMatchScores(evaluated.slice(0, 20), evaluated);
+  const results = addRelativeMatchScores(evaluated.slice(0, SHOWN_WORLDS), evaluated);
   const summary = summarizeWorlds(evaluated, players, observations);
 
   return {
@@ -389,7 +392,9 @@ function analyzeWorlds(game, catalog, options = {}) {
     observations,
     unsupported,
     worldsChecked: worlds.length,
-    approximateCount: evaluated.filter(item => item.approximate).length,
+    // Only when it matters: most games have worlds too far behind to be worth an exact cost.
+    approximateCount: approximationMatters(evaluated, SHOWN_WORLDS)
+      ? evaluated.filter(item => item.approximate).length : 0,
     // Local replay matches these keys after analysis. No revealed roles enter the engine.
     ...(options.report ? { audit:evaluated.map(({world,feasible,violations,failures}) => ({
       evil:world.evilSeats, demon:world.demonSeat, initial:world.initialDemonSeat ?? world.demonSeat,

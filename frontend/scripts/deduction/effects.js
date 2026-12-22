@@ -7,7 +7,7 @@
 //       victims: anyone | townsfolk_neighbours | choosers_of_source
 //       trigger: source_death | minion_executed | minion_killed_at_night   # none: at will
 //       lasts: until_dusk | until_next_night | until_tomorrow_dusk | three_nights
-//         | while_source_alive | rest_of_game
+//         | while_source_alive | rest_of_game     # three_nights ends early when the source dies
 //       fromNight: 2                 # it cannot act before this night
 //       victimDies: next_night       # the victim dies of it, unless something saves them
 //       state: poisoned | drunk      # wording only

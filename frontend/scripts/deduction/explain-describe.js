@@ -2,6 +2,7 @@
 // per-source evil lies.
 import { COSTS } from "./costs.js";
 import { hypothesisCost } from "./explain-problem.js";
+import { assignHolders, countSeats, lowestSeat } from "./holders.js";
 
 function seatText(seats) {
   return seats.map((seat) => `${seat}号`).join("、");
@@ -31,6 +32,35 @@ function poisonText({ seat, center, effect, sourceName }, nights) {
   return drunk ? `假设${seat}号${when}因${sourceName}醉酒` : `假设${seat}号${when}被${sourceName}下毒`;
 }
 
+/**
+ * The good sources among `chosen` whose holder claims something else:
+ * role id -> { who, cost }, who that is and the charge for it.
+ */
+function concealedSources(problem, chosen) {
+  const characters = new Map();
+  chosen.forEach(({ goodRole, holders, hidden, outsider }) => {
+    if (goodRole) {
+      const earlier = characters.get(goodRole)?.holders ?? problem.goodSeats;
+      characters.set(goodRole, { holders: earlier & holders, liars: hidden ? problem.claimedSeats : 0, outsider });
+    }
+  });
+
+  const seats = assignHolders([...characters.values()], problem.hiddenOutsiders)?.seats || [];
+  const concealed = new Map();
+  let expected = problem.hiddenOutsiders;
+  [...characters].forEach(([role, { holders, liars, outsider }], index) => {
+    if (liars & (1 << seats[index])) {
+      const isExpected = outsider && expected > 0;
+      expected -= isExpected ? 1 : 0;
+      concealed.set(role, {
+        who: countSeats(holders) === 1 ? `${lowestSeat(holders)}号` : "有善良玩家",
+        cost: isExpected ? 0 : COSTS.concealedSource,
+      });
+    }
+  });
+  return concealed;
+}
+
 function requirementReason(requirement, seat) {
   return requirement.reason.replace(
     "{others}",
@@ -43,6 +73,14 @@ function describeHypotheses(problem, indexes, requirements, context) {
   const entries = new Map();
   const entryOf = new Map();
   const drunkRole = context.effects?.selfMalfunction?.[0]?.role;
+  const concealed = concealedSources(problem, indexes.map((index) => problem.hypotheses[index]));
+  // The first entry of such a source says who hides it, and has the charge for it.
+  const introductions = new Map();
+  const textOf = (hypothesis, entryId, nights) => {
+    const text = poisonText(hypothesis, nights);
+    const who = introductions.get(entryId);
+    return who ? text.replace("假设", `假设${who}隐瞒了自己是${hypothesis.sourceName}；`) : text;
+  };
 
   indexes.forEach((index) => {
     const hypothesis = problem.hypotheses[index];
@@ -58,7 +96,7 @@ function describeHypotheses(problem, indexes, requirements, context) {
     if (existing && hypothesis.kind === "poison") {
       existing.nights.push(hypothesis.slot.label);
       existing.cost += hypothesis.repeats ? COSTS.poisonRepeatNight : hypothesisCost(hypothesis);
-      existing.text = poisonText(hypothesis, existing.nights);
+      existing.text = textOf(hypothesis, entryId, existing.nights);
       return;
     }
 
@@ -71,6 +109,13 @@ function describeHypotheses(problem, indexes, requirements, context) {
     }
 
     let entry;
+    let extra = 0;
+    if (concealed.has(hypothesis.goodRole)) {
+      const { who, cost } = concealed.get(hypothesis.goodRole);
+      introductions.set(entryId, who);
+      concealed.delete(hypothesis.goodRole);
+      extra = cost;
+    }
     if (hypothesis.kind === "marked") {
       entry = { type: "marked_poison", seat: hypothesis.seat, text: `${hypothesis.seat}号已标记醉/毒，信息可以失真` };
     } else if (hypothesis.kind === "drunk") {
@@ -91,7 +136,7 @@ function describeHypotheses(problem, indexes, requirements, context) {
         ...(hypothesis.shared ? {} : { seat: hypothesis.seat }),
         ...(hypothesis.slot.label ? { nights: [hypothesis.slot.label] } : {}),
         source: hypothesis.sourceName,
-        text: poisonText(hypothesis, [hypothesis.slot.label]),
+        text: textOf(hypothesis, entryId, [hypothesis.slot.label]),
       };
     } else if (hypothesis.kind === "misregister") {
       entry = {
@@ -129,7 +174,7 @@ function describeHypotheses(problem, indexes, requirements, context) {
     entries.set(entryId, {
       id: entryId,
       ...entry,
-      cost: hypothesisCost(hypothesis),
+      cost: hypothesisCost(hypothesis) + extra,
       covers: [],
     });
   });

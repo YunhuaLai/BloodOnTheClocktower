@@ -300,11 +300,12 @@ test("增量移除与完整重算一致，含共享中毒、登记和恶魔继�
     assert.equal(result.sensitivity.checked,result.observations.length);
     for (const row of result.sensitivity.rows) {
       const rules = [{kind:"ignore",seats:[],value:row.id}];
-      const full = analyzeAllWorlds(game,catalog,{rules}).filter(r => r.feasible);
+      const all = analyzeAllWorlds(game,catalog,{rules});
+      const full = all.filter(r => r.feasible);
       assert.deepEqual(sets.get(row.id),keys(full));
       assert.equal(row.minimum,full[0]?.cost ?? null);
       const reference = analyzeWorlds(game,catalog,{rules});
-      if (!reference.approximateCount && !row.approximate) {
+      if (!all.some(r => r.approximate) && !row.approximate) {
         for (const seat in reference.seatSummary) {
           for (const key of ["evilShare","demonShare"]) {
             assert.ok(Math.abs(reference.seatSummary[seat][key]-row.seatSummary[seat][key]) < 1e-10);
