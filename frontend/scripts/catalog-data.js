@@ -1,15 +1,20 @@
 // Loads the encyclopedia into state, no more of it than the page needs:
 // - loadBootstrapCatalog: /api/catalog, every role / script / jinx / term with what lists and search show;
 // - ensureFullCatalog: that plus /api/details, for the notes page and the deduction;
-// - ensureCatalogDetail: one item, for its detail page, without waiting for either.
+// - ensureCatalogDetail: one item, for its detail page, without waiting for either. When that request fails or
+//   hangs, the page shows what this device has.
 //
 // /api/bootstrap and /api/encyclopedia hold the same data in the format older versions used. They are the
 // fallback when the current ones do not answer: offline right after an update, this browser may only have
 // the old ones cached (frontend/sw.js), and a server that was rolled back only knows those.
 
 import { addDetails, readCollections } from "./catalog-format.js";
-import { CATALOG_URLS, keepForOffline } from "./offline-data.js";
+import { CATALOG_URLS, keepForOffline, readStored } from "./offline-data.js";
 import { state } from "./state.js";
+
+// How long a detail page waits for the network before it uses what is stored on this device. The Service
+// Worker gives up on the whole-table endpoints after the same time, but single items do not go through it.
+const DETAIL_TIMEOUT_MS = 3000;
 
 const detailRequests = {
   roles: new Map(),
@@ -188,6 +193,11 @@ async function repairMixedCatalog() {
   return collections ? { collections } : { collections: state, mixed: true };
 }
 
+function applyFullCatalog({ collections, mixed = false }) {
+  applyCatalogData(collections, { full: true });
+  mixedRevisions = mixed;
+}
+
 export async function ensureFullCatalog() {
   if (state.catalog.fullLoaded && !mixedRevisions) {
     return;
@@ -200,14 +210,11 @@ export async function ensureFullCatalog() {
           collections: readCollections(await fetchJson("/api/encyclopedia")),
         }))
     )
-      .then(({ collections, mixed = false }) => {
-        applyCatalogData(collections, { full: true });
-        mixedRevisions = mixed;
-        if (mixed) {
+      .then((loaded) => {
+        applyFullCatalog(loaded);
+        if (loaded.mixed) {
           fullCatalogRequest = null;
         }
-        Object.values(detailRequests).forEach((requests) => requests.clear());
-        Object.values(detailCatalogs).forEach((catalogs) => catalogs.clear());
       })
       .catch((error) => {
         fullCatalogRequest = null;
@@ -258,32 +265,109 @@ function findItem(kind, id) {
   return getCollection(kind).find((item) => item.id === id) || null;
 }
 
-/** The item with everything its detail page shows, or null when there is no such item. */
-export async function ensureCatalogDetail(kind, id) {
+/** Whether there is anything to show of an item: at least its row in the catalog, maybe without details. */
+export function hasCatalogItem(kind, id) {
+  return Boolean(findItem(kind, id));
+}
+
+// Puts the catalog stored on this device into state, as much of it as there is, for a detail page whose
+// request is not answered. Only reads the cache: it must not start a download of hundreds of KB.
+async function useStoredCatalog(kind, id) {
+  const [catalog, details] = await Promise.all(CATALOG_URLS.map((url) => readStored(url)));
+  if (catalog && !state.catalog.bootstrapLoaded) {
+    applyCatalogData(readCollections(catalog));
+    catalogRevision = catalog.revision ?? null;
+  }
+  if (state.catalog.fullLoaded) {
+    return;
+  }
+  if (details && state.catalog.bootstrapLoaded) {
+    applyFullCatalog({ collections: addDetails(state, details), mixed: details.catalogRevision !== catalogRevision });
+    return;
+  }
+
+  // Right after an update this may be the only full copy. It can lack what is new in the catalog in state.
+  const older = await readStored("/api/encyclopedia");
+  const collections = older && readCollections(older);
+  if (collections?.[kind].some((item) => item.id === id) && !state.catalog.fullLoaded) {
+    applyFullCatalog({ collections });
+    catalogRevision = null;
+  }
+}
+
+function takesLongerThan(promise, timeoutMs) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(true), timeoutMs);
+    const settled = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    promise.then(settled, settled);
+  });
+}
+
+/**
+ * The item with everything its detail page shows, or null when there is no such item. Rejects when the
+ * details cannot be had; the page can then still show what the catalog says (hasCatalogItem).
+ *
+ * When the network has not answered after a few seconds, the copy on this device is used if it has the
+ * details. If only the catalog has the item, onPartial is called and the wait for the details goes on.
+ */
+export async function ensureCatalogDetail(kind, id, { onPartial } = {}) {
   const existing = findItem(kind, id);
   if (hasFullDetail(kind, existing)) {
     return existing;
   }
 
+  const loading = loadDetail(kind, id);
+  if (await takesLongerThan(loading, DETAIL_TIMEOUT_MS)) {
+    detailRequests[kind].delete(id); // it may never be answered: until it is, the next visit asks again
+    await useStoredCatalog(kind, id);
+    const item = findItem(kind, id);
+    if (hasFullDetail(kind, item)) {
+      return item; // should the answer still come, it updates the item in state for the next visit
+    }
+    if (item) {
+      onPartial?.();
+    }
+  }
+  return loading;
+}
+
+// One item from the server, or from the full catalog when the server's answer cannot be had.
+async function loadDetail(kind, id) {
   const requests = detailRequests[kind];
   if (!requests.has(id)) {
     requests.set(id, fetchJson(`/api/${kind}/${encodeURIComponent(id)}`, { notFoundNull: true }));
   }
 
+  const request = requests.get(id);
   let answer;
   try {
-    answer = await requests.get(id);
+    answer = await request;
   } catch (error) {
-    requests.delete(id); // a failed request is not the answer: the next visit asks again
+    if (requests.get(id) === request) {
+      requests.delete(id); // a failed request is not the answer: the next visit asks again
+    }
+    const stored = findItem(kind, id);
+    if (hasFullDetail(kind, stored)) {
+      return stored; // the page has long been showing the copy on this device
+    }
     // Detail requests are not cached for offline use, the full catalog is (frontend/sw.js).
     try {
       await ensureFullCatalog();
     } catch {
+      await loadBootstrapCatalog().catch(() => {}); // details failed first; the catalog may still be coming
       throw error;
     }
-    return findItem(kind, id);
+    const item = findItem(kind, id);
+    if (item && mixedRevisions && !hasFullDetail(kind, item)) {
+      throw error; // new in the catalog, and the stored details are older
+    }
+    return item;
   }
 
+  requests.set(id, request); // back in its place if it had been given up on
   if (!answer) {
     return null;
   }

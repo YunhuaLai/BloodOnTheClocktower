@@ -109,9 +109,23 @@ test("data-saver mode: nothing in the background, but what the page loaded is st
   assert.equal(cached.get("/api/details"), "details");
 });
 
+test("the stored copy is read from the cache alone; a missing or broken one is null", async (t) => {
+  const { cached, readStored, requests, warnings } = await loadOfflineData(t, {
+    stored: { "/api/catalog": appResponse('{"revision":"x"}'), "/api/details": appResponse("{ broken") },
+  });
+  assert.deepEqual(await readStored("/api/catalog"), { revision: "x" });
+  assert.equal(await readStored("/api/encyclopedia"), null);
+  assert.equal(warnings.length, 0);
+  assert.equal(await readStored("/api/details"), null);
+  assert.equal(warnings.length, 1);
+  assert.deepEqual([requests, cached.size], [[], 2]);
+});
+
 test("without a Service Worker nothing is stored or fetched", async (t) => {
-  const { keepForOffline, opened, requests, saveCatalogForOffline } = await loadOfflineData(t, { serviceWorker: false });
+  const { keepForOffline, opened, readStored, requests, saveCatalogForOffline } =
+    await loadOfflineData(t, { serviceWorker: false });
   await keepForOffline("/api/catalog", appResponse("x"));
+  assert.equal(await readStored("/api/catalog"), null);
   await saveCatalogForOffline();
   assert.deepEqual([opened, requests], [[], []]);
 });

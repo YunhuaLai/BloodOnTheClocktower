@@ -747,7 +747,70 @@ test("with only the previous version's catalog stored, a hanging server fails th
   assert.equal(await old.text(), "old catalog");
 });
 
-test("the previous version's catalog is removed at the first activation after the new one is stored", async () => {
+test("the previous version's catalog stays until the update after the one that replaced it", async () => {
+  // A page of the new version stores its catalog before the new worker has activated for the first time.
+  const storage = new FakeCacheStorage();
+  await storage.open("botc-shell-1111111111111111"); // the version whose pages load the old endpoints
+  const data = await storage.open("botc-data-v1");
+  for (const url of ["/api/bootstrap", "/api/encyclopedia", "/api/catalog", "/api/details"]) {
+    await data.put(url, ok(`stored ${url}`));
+  }
+  const oldCopies = () => ["/api/bootstrap", "/api/encyclopedia"].filter((url) => data.entries.has(`${ORIGIN}${url}`));
+  let online = true;
+  const network = (url) => {
+    if (!online) {
+      throw new TypeError("offline");
+    }
+    return ok(`body of ${url.pathname}`);
+  };
+  const update = async (version) => {
+    const sw = loadServiceWorker({ network, storage, version });
+    await sw.lifecycle("install");
+    await sw.lifecycle("activate");
+    return sw;
+  };
+
+  const first = await update("aaaaaaaaaaaaaaaa");
+  assert.equal(oldCopies().length, 2);
+  online = false;
+  assert.equal(await load(first, "/api/encyclopedia"), "stored /api/encyclopedia", "an open page of the old version");
+  online = true;
+  await update("aaaaaaaaaaaaaaaa"); // only an icon changed
+  assert.equal(oldCopies().length, 2, "its cached files are still those of the old version");
+
+  await update("bbbbbbbbbbbbbbbb");
+  assert.equal(oldCopies().length, 0);
+});
+
+test("after a rollback to a version that loads the old endpoints, their copies stay for one more update", async () => {
+  const storage = new FakeCacheStorage();
+  const network = (url) => ok(`body of ${url.pathname}`);
+  const update = async (version) => {
+    const sw = loadServiceWorker({ network, storage, version });
+    await sw.lifecycle("install");
+    await sw.lifecycle("activate");
+    return sw;
+  };
+  const sw = await update("aaaaaaaaaaaaaaaa");
+  await load(sw, "/api/catalog");
+  await load(sw, "/api/details");
+
+  // What installing the older version leaves behind: its files, its place in the order and its data.
+  await storage.open("botc-shell-1111111111111111");
+  await (await storage.open("botc-meta-v1")).put(
+    "/__botc/install-order.json",
+    ok(JSON.stringify(["aaaaaaaaaaaaaaaa", "1111111111111111"])),
+  );
+  const data = await storage.open("botc-data-v1");
+  await data.put("/api/encyclopedia", ok("old full catalog"));
+
+  await update("bbbbbbbbbbbbbbbb");
+  assert.ok(await data.match("/api/encyclopedia"));
+  await update("cccccccccccccccc");
+  assert.equal(await data.match("/api/encyclopedia"), undefined);
+});
+
+test("the previous version's catalog is not removed before the new one is stored", async () => {
   const storage = new FakeCacheStorage();
   const data = await storage.open("botc-data-v1");
   await data.put("/api/bootstrap", ok("old catalog"));
