@@ -1,5 +1,13 @@
-import { renderLoadError, renderNotFound, renderRoleDetail, renderScriptDetail, renderTermDetail } from "./catalog-details.js";
-import { ensureCatalogDetail, ensureFullCatalog, getDetailCatalog, hasCatalogItem, loadBootstrapCatalog, loadHomeCatalog } from "./catalog-data.js";
+import { renderDetail, renderLoadError, renderNotFound } from "./catalog-details.js";
+import {
+  ensureCatalogDetail,
+  ensureFullCatalog,
+  getDetailCatalog,
+  hasCatalogItem,
+  loadBootstrapCatalog,
+  loadHomeCatalog,
+  prefetchCatalogDetail,
+} from "./catalog-data.js";
 import { renderHome } from "./catalog-home.js";
 import {
   renderRoleIndex,
@@ -15,6 +23,9 @@ import {
 } from "./catalog-indexes.js";
 import { ensureNotesState, flushNotesState } from "./notes-state.js";
 import { saveCatalogForOffline } from "./offline-data.js";
+import { setPageMeta } from "./page-head.js";
+import { getPageMeta } from "./page-meta.js";
+import { matchRoute } from "./page-routes.js";
 import { redrawInPlace } from "./redraw-in-place.js";
 import { app, state } from "./state.js";
 import { holdKeyboard, releaseKeyboard } from "./keyboard-proxy.js";
@@ -33,10 +44,9 @@ let notesRoutePromise = null;
 // user went elsewhere, or left /notes and came back), and must not draw over the page shown now.
 let routeRenderCount = 0;
 
-// /notes, also written /notes/ (the same test the server uses to preload routes/notes.js).
+// /notes, also written /notes/.
 function isNotesPath(pathname) {
-  const segments = pathname.split("/").filter(Boolean);
-  return segments.length === 1 && segments[0] === "notes";
+  return matchRoute(pathname).page === "notes";
 }
 
 function loadNotesRoute() {
@@ -56,20 +66,23 @@ function loadNotesRoute() {
   return notesRoutePromise;
 }
 
+function whenIdle(load) {
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(load, { timeout: 5000 });
+  } else {
+    window.setTimeout(load, 2000);
+  }
+}
+
 // After a page other than /notes is shown: fetch the notes page while the browser is idle, so opening
 // it later is instant and still works if the connection drops in between. Skipped in data-saver mode.
 function prefetchNotesRoute() {
   if (notesRoute || navigator.connection?.saveData) {
     return;
   }
-  const load = () => {
+  whenIdle(() => {
     loadNotesRoute().catch(() => {});
-  };
-  if (typeof window.requestIdleCallback === "function") {
-    window.requestIdleCallback(load, { timeout: 5000 });
-  } else {
-    window.setTimeout(load, 2000);
-  }
+  });
 }
 
 // The notes page could not be loaded (offline before it was ever cached, or a deploy removed this
@@ -111,6 +124,10 @@ export function syncNavCurrent(section) {
   });
 }
 
+function getNavSection(route) {
+  return route.page === "detail" ? route.kind : route.page;
+}
+
 let closeRoute;
 export async function renderRoute() {
   const renderNumber = ++routeRenderCount;
@@ -126,15 +143,13 @@ export async function renderRoute() {
   }
 }
 
-const detailRenderers = { scripts: renderScriptDetail, roles: renderRoleDetail, terms: renderTermDetail };
-
 // The page of one script, role or term. When the details do not come but the catalog has the item, the page
 // shows that much and says so; it is drawn again if the details arrive while it is still open.
 async function drawDetailRoute(kind, id, isCurrentRender) {
   let drawn = false;
   const draw = (detailsMissing = "") => {
     if (!isCurrentRender()) return;
-    const render = () => detailRenderers[kind](id, getDetailCatalog(kind, id), { detailsMissing });
+    const render = () => renderDetail(kind, id, getDetailCatalog(kind, id), { detailsMissing });
     if (drawn) {
       redrawInPlace(app, render);
     } else {
@@ -160,12 +175,14 @@ async function drawRoute(isCurrentRender) {
   closeRoute?.();
   closeRoute = null;
   const previousPath = state.currentPath;
-  const segments = window.location.pathname.split("/").filter(Boolean);
-  const isNotesRoute = isNotesPath(window.location.pathname);
+  const route = matchRoute(window.location.pathname);
+  const isNotesRoute = route.page === "notes";
+  // Once the page is about to be drawn: until then the previous one is still on screen.
+  const showMeta = () => setPageMeta(getPageMeta(route, window.location.search));
   state.currentPath = window.location.pathname;
 
   document.body.classList.toggle("notes-route", isNotesRoute);
-  syncNavCurrent(segments[0] || "");
+  syncNavCurrent(getNavSection(route));
   if (!isNotesRoute) {
     // Left the game page (back button, a link) with a bottom sheet open: it is gone, so is its scroll lock.
     if (state.notes?.ui) {
@@ -177,56 +194,64 @@ async function drawRoute(isCurrentRender) {
 
   // 组队 and 我的 only need names and types of roles and scripts, and which role-info fields are seats (reading
   // saved games): the catalog has those. The ability data is loaded when a game is opened on /notes.
-  if (segments.length === 1 && segments[0] === "teams") {
-    const [route, teams] = await Promise.all([loadNotesRoute(), import("./routes/teams.js"), loadBootstrapCatalog()]);
+  if (route.page === "teams") {
+    const [notes, teams] = await Promise.all([loadNotesRoute(), import("./routes/teams.js"), loadBootstrapCatalog()]);
     if (!isCurrentRender()) return;
+    showMeta();
     window.scrollTo(0, 0);
     ensureNotesState();
-    route.startCloudSync();
+    notes.startCloudSync();
     closeRoute = teams.mountTeams(app, navigateTo);
     return;
   }
-  if (segments.length === 1 && segments[0] === "profile") {
-    const [route, profile] = await Promise.all([loadNotesRoute(), import("./routes/profile.js"), loadBootstrapCatalog()]);
+  if (route.page === "profile") {
+    const [notes, profile] = await Promise.all([loadNotesRoute(), import("./routes/profile.js"), loadBootstrapCatalog()]);
     if (!isCurrentRender()) return;
+    showMeta();
     window.scrollTo(0, 0);
     ensureNotesState();
-    route.startCloudSync();
+    notes.startCloudSync();
     closeRoute = profile.mountProfile(app);
     return;
   }
-  if (segments.length === 1 && segments[0] === "board") {
+  if (route.page === "board") {
     document.body.classList.toggle("notes-route", true);
     const board = await import("./routes/board.js");
-    if (isCurrentRender()) closeRoute = board.mountBoard(app);
+    if (!isCurrentRender()) return;
+    showMeta();
+    closeRoute = board.mountBoard(app);
     return;
   }
-  if (!segments.length) {
+  if (route.page === "home") {
     await loadHomeCatalog();
     if (!isCurrentRender()) return;
+    showMeta();
     renderHome();
     return;
   }
 
   window.scrollTo({ top: 0, behavior: "auto" });
 
-  if (segments.length === 1 && segments[0] === "scripts") {
+  if (route.page === "scripts") {
     await loadBootstrapCatalog();
     if (!isCurrentRender()) return;
+    showMeta();
     renderScriptIndex();
     return;
   }
 
-  if (segments.length === 1 && segments[0] === "roles") {
+  if (route.page === "roles") {
     await loadBootstrapCatalog();
     if (!isCurrentRender()) return;
+    showMeta();
     renderRoleIndex();
     return;
   }
 
-  if (segments.length === 1 && segments[0] === "terms") {
+  if (route.page === "terms") {
     await loadBootstrapCatalog();
     if (!isCurrentRender()) return;
+    showMeta();
     renderTermIndex();
     return;
   }
@@ -234,13 +259,14 @@ async function drawRoute(isCurrentRender) {
   if (isNotesRoute) {
     // Both at once; a catalog failure is reported as usual (renderRoute throws), a module failure here.
     const catalogLoading = ensureFullCatalog();
-    let route;
+    let notes;
     try {
-      route = await loadNotesRoute();
+      notes = await loadNotesRoute();
     } catch (error) {
       catalogLoading.catch(() => {});
       console.error(error);
       if (isCurrentRender()) {
+        showMeta();
         renderNotesLoadError();
       }
       return;
@@ -249,13 +275,13 @@ async function drawRoute(isCurrentRender) {
     if (!isCurrentRender()) {
       return; // the user went elsewhere while it loaded
     }
-    route.renderNotesRoute(previousPath);
+    showMeta(); // the notes page then puts the game's name into the title
+    notes.renderNotesRoute(previousPath);
     return;
   }
 
-  // Not Object.hasOwn: Safari before 15.4 does not have it.
-  if (segments.length === 2 && Object.prototype.hasOwnProperty.call(detailRenderers, segments[0])) {
-    await drawDetailRoute(segments[0], segments[1], isCurrentRender);
+  if (route.page === "detail") {
+    await drawDetailRoute(route.kind, route.id, isCurrentRender);
     return;
   }
 
@@ -273,17 +299,42 @@ function navigateTo(url) {
   }).finally(releaseKeyboard);
 }
 
+// The server sends detail pages and not-found pages complete (backend/pages.js): #app then names the page it
+// holds. It was drawn by the same functions as here from the same data, so it stays as it is: nothing to wait for,
+// nothing to draw again. Its item is fetched once the browser is idle, for when the reader comes back to it from
+// another page; a few KB, so in data-saver mode too. The copy of the shell that the Service Worker opens offline
+// has no page in it, and after a login link was sent on to /notes the page is not the one to show.
+function keepServerPage() {
+  const path = app.dataset?.serverPage;
+  if (path === undefined) {
+    return false;
+  }
+  delete app.dataset.serverPage;
+  const route = matchRoute(window.location.pathname);
+  if (path !== route.path) {
+    return false;
+  }
+  state.currentPath = window.location.pathname;
+  syncNavCurrent(getNavSection(route));
+  if (route.page === "detail" && !app.querySelector(".not-found")) {
+    whenIdle(() => prefetchCatalogDetail(route.kind, route.id));
+  }
+  return true;
+}
+
 async function loadInitialCatalog() {
-  app.innerHTML = `
-    <section class="section" aria-live="polite" aria-busy="true">
-      <div class="empty-state">正在加载资料…</div>
-    </section>
-  `;
-  try {
-    await renderRoute();
-  } catch (error) {
-    console.error(error);
-    renderLoadError();
+  if (!keepServerPage()) {
+    app.innerHTML = `
+      <section class="section" aria-live="polite" aria-busy="true">
+        <div class="empty-state">正在加载资料…</div>
+      </section>
+    `;
+    try {
+      await renderRoute();
+    } catch (error) {
+      console.error(error);
+      renderLoadError();
+    }
   }
   if (!isNotesPath(window.location.pathname)) {
     prefetchNotesRoute();

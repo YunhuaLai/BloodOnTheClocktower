@@ -161,7 +161,6 @@ export function renderHomeRecentGames(games) {
 }
 
 export function renderHome() {
-  document.title = "血染钟楼对局房间";
   const savedGames = ensureNotesState().games;
   const recentGames = renderHomeRecentGames(savedGames);
   app.innerHTML = `

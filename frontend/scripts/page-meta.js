@@ -1,0 +1,123 @@
+// What a page says about itself in <head>: title, description, canonical address, whether search engines may
+// list it. Used by the server for the HTML it sends (backend/pages.js) and by the browser when the page changes
+// (page-head.js), so the two always agree. Pure module: no DOM, no state. The pages of single items
+// describe themselves in catalog-details.js.
+//
+// A page's meta: { title, description, path, type, noindex }. path is set only for pages of the encyclopedia.
+// The others have no canonical address on purpose: theirs may carry the token of a shared game or a team
+// (/notes?share=…, /teams?id=…), and nothing taken from a query string is ever written into <head>.
+
+export const SITE_NAME = "血染钟楼";
+export const SITE_DESCRIPTION =
+  "血染钟楼中文百科与对局笔记：角色、板子、术语、相克规则，记录对局并推理世界线。";
+const APP_TITLE = "血染钟楼对局房间";
+const ENCYCLOPEDIA_TITLE = "血染钟楼百科";
+// The site's own icon: link previews must not depend on pictures of other sites.
+const PREVIEW_IMAGE = "/assets/icons/icon-512.png";
+const DESCRIPTION_LENGTH = 160;
+
+const PAGES = {
+  home: { title: APP_TITLE, description: SITE_DESCRIPTION, path: "/" },
+  roles: {
+    title: `角色目录 · ${ENCYCLOPEDIA_TITLE}`,
+    description: "血染钟楼角色目录：镇民、外来者、爪牙、恶魔、旅行者和传奇角色的中文能力，可按身份、能力关键词或所属板子查找。",
+    path: "/roles",
+  },
+  scripts: {
+    title: `板子目录 · ${ENCYCLOPEDIA_TITLE}`,
+    description: "血染钟楼板子（剧本）目录：剧本介绍、角色表、首夜与其他夜晚的行动顺序和相克规则。",
+    path: "/scripts",
+  },
+  terms: {
+    title: `术语目录 · ${ENCYCLOPEDIA_TITLE}`,
+    description: "血染钟楼术语目录：中毒、醉酒、提名、处决等常见机制、状态和能力用语的中文说明。",
+    path: "/terms",
+  },
+  // The notes page changes its title itself as the user moves between its screens (notes/notes-shell.js).
+  notes: {
+    title: "对局房间",
+    description: "记录血染钟楼对局：座位、身份声明、投票和每晚信息，支持玩家和说书人两种模式。",
+    noindex: true,
+  },
+  teams: {
+    title: `组队大厅 · ${APP_TITLE}`,
+    description: "血染钟楼组队：查看活动的时间、地点、剧本和空位，报名或招募玩家与说书人。",
+    noindex: true,
+  },
+  profile: {
+    title: `我的档案 · ${APP_TITLE}`,
+    description: "血染钟楼个人档案：对局统计、成就、角色图鉴和每日推理。",
+    noindex: true,
+  },
+  board: {
+    title: "公共屏幕",
+    description: "血染钟楼公共圆桌：用邀请码加入房间，查看座位、提名和计时。",
+    noindex: true,
+  },
+};
+
+const SHARED_GAME = {
+  title: "收到的对局 · 对局房间",
+  description: "有人分享了一局血染钟楼对局。打开后先预览，确认后才会保存到本机。",
+  noindex: true,
+};
+
+export const NOT_FOUND_META = {
+  title: `未找到 · ${ENCYCLOPEDIA_TITLE}`,
+  description: SITE_DESCRIPTION,
+  noindex: true,
+};
+
+/**
+ * The meta of a route from page-routes.js, from the address alone: what a single item's page says about the item is
+ * in its own meta (createItemMeta).
+ */
+export function getPageMeta(route, search = "") {
+  if (route.page === "detail") {
+    return { title: APP_TITLE, description: SITE_DESCRIPTION, path: route.path };
+  }
+  if (route.page === "notes" && new URLSearchParams(search).has("share")) {
+    return SHARED_GAME;
+  }
+  return PAGES[route.page] || NOT_FOUND_META;
+}
+
+/** The same page when what it shows could not be loaded. */
+export function getLoadErrorMeta(route) {
+  return { ...getPageMeta(route), title: `资料加载失败 · ${ENCYCLOPEDIA_TITLE}` };
+}
+
+/** The meta of one item's page. */
+export function createItemMeta({ name, description, path, noindex = false }) {
+  const characters = Array.from(description); // not cut in the middle of a surrogate pair
+  return {
+    title: `${name} · ${ENCYCLOPEDIA_TITLE}`,
+    description: characters.length > DESCRIPTION_LENGTH
+      ? `${characters.slice(0, DESCRIPTION_LENGTH - 1).join("")}…`
+      : description || SITE_DESCRIPTION,
+    path,
+    type: "article",
+    noindex,
+  };
+}
+
+/**
+ * The tags of <head> that depend on the page, except <title>: { tag, key: [attribute, value], attribute, value }.
+ * An empty value means that the page has no such tag. origin is the site's ("https://…"); without one the
+ * tags that need an absolute address are left out.
+ */
+export function getHeadTags({ title, description, path = "", type = "website", noindex = false }, origin) {
+  const address = origin && path ? `${origin}${path}` : "";
+  const meta = (attribute, name, value) => ({ tag: "meta", key: [attribute, name], attribute: "content", value });
+  return [
+    meta("name", "description", description),
+    { tag: "link", key: ["rel", "canonical"], attribute: "href", value: address },
+    meta("name", "robots", noindex ? "noindex" : ""),
+    meta("property", "og:site_name", SITE_NAME),
+    meta("property", "og:type", type),
+    meta("property", "og:title", title),
+    meta("property", "og:description", description),
+    meta("property", "og:url", address),
+    meta("property", "og:image", origin ? `${origin}${PREVIEW_IMAGE}` : ""),
+  ];
+}

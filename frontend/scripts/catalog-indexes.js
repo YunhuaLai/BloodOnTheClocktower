@@ -49,7 +49,6 @@ export function showMoreRoles() {
 }
 
 export function renderTermIndex() {
-  document.title = "术语目录 · 血染钟楼百科";
   app.innerHTML = `
     ${renderCollectionHeader("术语目录", `${state.terms.length} 个术语`, "termsTitle")}
 
@@ -103,7 +102,6 @@ function bindFavorites(kind, render, reset) {
 
 export function renderScriptIndex() {
   resetScriptRenderLimit();
-  document.title = "板子目录 · 血染钟楼百科";
   const statusCounts = getScriptStatusCounts();
   app.innerHTML = `
     ${renderCollectionHeader("板子目录", getScriptCountText(statusCounts), "scriptsTitle")}
@@ -127,7 +125,6 @@ export function renderScriptIndex() {
 
 export function renderRoleIndex() {
   resetRoleRenderLimit();
-  document.title = "角色目录 · 血染钟楼百科";
   app.innerHTML = `
     ${renderCollectionHeader("角色目录", `${state.roles.length} 个角色`, "rolesTitle")}
 
@@ -447,8 +444,8 @@ function getPublishedScripts(scripts = state.scripts) {
   return publishedScripts.get(scripts);
 }
 
-export function isRoleInPublishedScript(role) {
-  const { ids } = getPublishedScripts();
+export function isRoleInPublishedScript(role, catalog = state) {
+  const { ids } = getPublishedScripts(catalog.scripts);
   return (role.scriptIds || [role.scriptId]).some((id) => ids.has(id));
 }
 
@@ -475,7 +472,7 @@ export function getRoleMatches(query, starred = false) {
     const matchesFilter = state.activeFilter === "all" || role.type === state.activeFilter;
     return matchesFilter && roleMatchesSearch(role, query);
   });
-  const published = matched.filter(isRoleInPublishedScript);
+  const published = matched.filter((role) => isRoleInPublishedScript(role));
   const showAll = state.roleScope === "all";
   return {
     visible: sortCatalogRoles(showAll ? matched : published),

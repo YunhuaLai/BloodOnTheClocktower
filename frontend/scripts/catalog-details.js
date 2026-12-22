@@ -1,5 +1,8 @@
 import { abilityBlock, compactListLinks, detailBlock, getJinxesForScript, getJinxRoleLabel, getRoleById, getRoleOverview, getScriptById, getScriptRoleIds, getScriptsForRole, getTermById, renderKeywordLinks, sortScriptRoles } from "./catalog-helpers.js";
-import { getRoleScriptSummary, isPublishedScript } from "./catalog-indexes.js";
+import { getRoleScriptSummary, isPublishedScript, isRoleInPublishedScript } from "./catalog-indexes.js";
+import { setPageMeta } from "./page-head.js";
+import { NOT_FOUND_META, createItemMeta, getLoadErrorMeta } from "./page-meta.js";
+import { detailPath, matchRoute } from "./page-routes.js";
 import { app, roleTypeOrder, state, typeDescriptions, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
@@ -293,15 +296,17 @@ function renderDetailsMissing(detailsMissing) {
   `;
 }
 
-// The detail pages: `catalog` is where the item and the names it links to are looked up (getDetailCatalog).
-// detailsMissing: it only has what /api/catalog says about the item; the rest is still "loading" or has "failed"
-// to load (drawDetailRoute in router.js).
-export function renderScriptDetail(id, catalog = state, { detailsMissing = "" } = {}) {
+// The detail pages, as { html, meta }: what goes into #app and what the page says about itself in <head>
+// (page-meta.js), or null when there is no such item. The server sends exactly these pages (backend/pages.js), so
+// building one must not touch the DOM or `state`.
+//
+// `catalog` is where the item and the names it links to are looked up (getDetailCatalog). detailsMissing: it only has
+// what /api/catalog says about the item; the rest is still "loading" or has "failed" to load (drawDetailRoute in
+// router.js).
+function buildScriptPage(id, catalog, detailsMissing) {
   const script = getScriptById(id, catalog);
-
   if (!script) {
-    renderNotFound("剧本不存在。");
-    return;
+    return null;
   }
 
   const roles = getScriptRoles(script, catalog);
@@ -312,8 +317,13 @@ export function renderScriptDetail(id, catalog = state, { detailsMissing = "" } 
     ...((script.tags || []).map(cleanText).filter(Boolean)),
   ].filter(Boolean);
   const scriptImage = cleanText(script.image) || "/assets/clock-tower-night.jpg";
-  document.title = `${script.name} · 血染钟楼百科`;
-  app.innerHTML = `
+  const meta = createItemMeta({
+    name: script.name,
+    description: overview,
+    path: detailPath("scripts", script.id),
+    noindex: !isPublishedScript(script),
+  });
+  const html = `
     <section class="detail-hero">
       <a class="back-link" href="/scripts" data-link>返回板子目录</a>
       <div class="detail-hero-grid">
@@ -352,6 +362,7 @@ export function renderScriptDetail(id, catalog = state, { detailsMissing = "" } 
       </aside>
     </section>
   `;
+  return { html, meta };
 }
 
 // Published scripts first, the first few as links and the rest folded away: a base-set role is in hundreds.
@@ -373,12 +384,10 @@ function renderRoleScriptLinks(scripts) {
   `;
 }
 
-export function renderRoleDetail(id, catalog = state, { detailsMissing = "" } = {}) {
+function buildRolePage(id, catalog, detailsMissing) {
   const role = getRoleById(id, catalog);
-
   if (!role) {
-    renderNotFound("角色不存在。");
-    return;
+    return null;
   }
 
   const detail = role.detail || {};
@@ -388,8 +397,14 @@ export function renderRoleDetail(id, catalog = state, { detailsMissing = "" } = 
     .map((roleId) => getRoleById(roleId, catalog))
     .filter(Boolean);
 
-  document.title = `${role.name} · 血染钟楼百科`;
-  app.innerHTML = `
+  const ability = cleanText(role.ability || role.summary);
+  const meta = createItemMeta({
+    name: role.name,
+    description: `${getRoleOverview(role, catalog)}${ability ? `能力：${ability}` : ""}`,
+    path: detailPath("roles", role.id),
+    noindex: !isRoleInPublishedScript(role, catalog),
+  });
+  const html = `
     <section class="detail-hero role-detail-hero" data-type="${escapeHtml(role.type)}">
       <a class="back-link" href="/roles" data-link>返回角色目录</a>
       <div class="detail-hero-grid">
@@ -445,22 +460,25 @@ export function renderRoleDetail(id, catalog = state, { detailsMissing = "" } = 
       </aside>
     </section>
   `;
+  return { html, meta };
 }
 
-export function renderTermDetail(id, catalog = state, { detailsMissing = "" } = {}) {
+function buildTermPage(id, catalog, detailsMissing) {
   const term = getTermById(id, catalog);
-
   if (!term) {
-    renderNotFound("术语不存在。");
-    return;
+    return null;
   }
 
   const detail = term.detail || {};
   const relatedTerms = (term.relatedTermIds || []).map((termId) => getTermById(termId, catalog)).filter(Boolean);
   const relatedRoles = (term.relatedRoleIds || []).map((roleId) => getRoleById(roleId, catalog)).filter(Boolean);
 
-  document.title = `${term.name} · 血染钟楼百科`;
-  app.innerHTML = `
+  const meta = createItemMeta({
+    name: term.name,
+    description: cleanText(term.summary) || cleanText(detail.overview),
+    path: detailPath("terms", term.id),
+  });
+  const html = `
     <section class="detail-hero term-detail-hero">
       <a class="back-link" href="/terms" data-link>返回术语目录</a>
       <div class="detail-hero-grid">
@@ -504,11 +522,39 @@ export function renderTermDetail(id, catalog = state, { detailsMissing = "" } = 
       </aside>
     </section>
   `;
+  return { html, meta };
 }
 
-export function renderNotFound(message = "页面不存在。") {
-  document.title = "未找到 · 血染钟楼百科";
-  app.innerHTML = `
+const detailPages = {
+  scripts: { build: buildScriptPage, isListed: isPublishedScript, missing: "剧本不存在。" },
+  roles: { build: buildRolePage, isListed: isRoleInPublishedScript, missing: "角色不存在。" },
+  terms: { build: buildTermPage, isListed: () => true, missing: "术语不存在。" },
+};
+
+/** The addresses of the pages without noindex: the drafts and what only they use stay out of search engines. */
+export function getListedPaths(kind, catalog) {
+  const { isListed } = detailPages[kind];
+  return catalog[kind].filter((item) => isListed(item, catalog)).map((item) => detailPath(kind, item.id));
+}
+
+/** The page of one script, role or term as { html, meta, found }; the not-found page when there is no such item. */
+export function buildDetailPage(kind, id, catalog, { detailsMissing = "" } = {}) {
+  const { build, missing } = detailPages[kind];
+  const page = build(id, catalog, detailsMissing);
+  return page ? { ...page, found: true } : { ...buildNotFoundPage(missing), found: false };
+}
+
+function showPage({ html, meta }) {
+  setPageMeta(meta);
+  app.innerHTML = html;
+}
+
+export function renderDetail(kind, id, catalog = state, options = {}) {
+  showPage(buildDetailPage(kind, id, catalog, options));
+}
+
+export function buildNotFoundPage(message = "页面不存在。") {
+  const html = `
     <section class="not-found">
       <p class="eyebrow">404</p>
       <h1>${escapeHtml(message)}</h1>
@@ -516,10 +562,15 @@ export function renderNotFound(message = "页面不存在。") {
       <a class="primary-link" href="/" data-link>回到百科首页</a>
     </section>
   `;
+  return { html, meta: NOT_FOUND_META };
+}
+
+export function renderNotFound() {
+  showPage(buildNotFoundPage());
 }
 
 export function renderLoadError() {
-  document.title = "资料加载失败 · 血染钟楼百科";
+  setPageMeta(getLoadErrorMeta(matchRoute(window.location.pathname)));
   app.innerHTML = `
     <section class="not-found">
       <p class="eyebrow">加载失败</p>

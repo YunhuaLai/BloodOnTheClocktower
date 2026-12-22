@@ -21,7 +21,9 @@ const {
   sha256,
 } = require("./offline-manifest");
 const { createDeductionQueue } = require("./deduction-queue");
+const { buildPage, buildRobots, buildSitemap, loadPageModules, renderPage } = require("./pages");
 const { createRateLimiter, getClientKey } = require("./rate-limit");
+const { getSiteOrigin, warnAboutSiteOrigin } = require("./site-origin");
 
 // The deduction core is browser ESM shared with the notes page's Web Worker
 // (frontend/scripts/deduction, which has its own {"type":"module"} package.json). Node 18 cannot
@@ -101,9 +103,11 @@ const contentTypes = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".svg": "image/svg+xml",
+  ".txt": "text/plain; charset=utf-8",
   ".webmanifest": "application/manifest+json; charset=utf-8",
   ".wav": "audio/wav",
   ".webp": "image/webp",
+  ".xml": "application/xml; charset=utf-8",
 };
 
 function acceptsGzip(request) {
@@ -489,26 +493,59 @@ function handleApi(request, response) {
   sendJson(request, response, 404, { error: "API route not found" });
 }
 
-// The page shell: index.html pointing at the current version's /v/ URLs, with preload tags for the
-// modules and stylesheets that page route needs. Never cached by the browser, so a refresh always learns
-// the current version (the Service Worker falls back to its own copy only when the server does not
-// answer).
-function sendShell(request, response, pathname) {
-  let html;
-  let manifest;
+// A page: the shell (index.html pointing at the current version's /v/ URLs, with preload tags for the modules
+// and stylesheets that page route needs), with the <head> and, for detail pages, the content that belong to
+// the address (pages.js). 404 when there is no such page. Never cached by the browser, so a refresh always
+// learns the current version (the Service Worker falls back to its own copy of the plain shell only when the
+// server does not answer). No CDN copies either: the page may name an address taken from the request.
+//
+// Errors are logged without the address: a shared game's or a team's token is in its query string.
+async function sendPage(request, response, { pathname, search }) {
+  let page = null;
   try {
-    manifest = offlineManifest.getManifest();
-    html = renderShellHtml(fs.readFileSync(SHELL_PATH, "utf8"), manifest, pathname);
+    page = await buildPage(pathname, search);
+  } catch (error) {
+    console.error(error); // the plain shell still opens every page
+  }
+
+  let html;
+  try {
+    const shell = fs.readFileSync(SHELL_PATH, "utf8");
+    html = renderShellHtml(shell, offlineManifest.getManifest(), page?.status === 404 ? "" : pathname);
+    if (page) {
+      html = await renderPage(html, page, getSiteOrigin(request).origin);
+    }
   } catch (error) {
     console.error(error);
     sendJson(request, response, 500, { error: "Failed to read page shell" });
     return;
   }
 
-  writeResponse(request, response, 200, {
+  writeResponse(request, response, page ? page.status : 200, {
     "Content-Type": contentTypes[".html"],
     "Cache-Control": "no-store",
   }, html);
+}
+
+// /sitemap.xml and /robots.txt. They name the site's address, so caches may only keep them when that address is
+// configured: one worked out from the request could be anything the Host header said.
+async function sendCrawlerFile(request, response, pathname) {
+  const { origin, fixed } = getSiteOrigin(request);
+  let body;
+  try {
+    body = pathname === "/robots.txt" ? buildRobots(origin) : origin && (await buildSitemap(origin));
+  } catch (error) {
+    console.error(error);
+  }
+  if (!body) {
+    sendJson(request, response, 503, { error: "Sitemap not available" });
+    return;
+  }
+
+  writeResponse(request, response, 200, {
+    "Content-Type": contentTypes[path.extname(pathname)],
+    "Cache-Control": fixed ? "public, max-age=3600" : "no-store",
+  }, body);
 }
 
 // /sw.js: the manifest of the current version followed by frontend/sw.js. No HTTP caching, so the
@@ -566,11 +603,17 @@ function sendVersionedFile(request, response, versioned) {
 }
 
 function handleStatic(request, response) {
-  const requestUrl = new URL(request.url, "http://localhost");
+  // "//notes" is the page /notes, not a host called "notes".
+  const requestUrl = new URL(request.url.replace(/^\/{2,}/, "/"), "http://localhost");
   const pathname = decodeURIComponent(requestUrl.pathname);
 
   if (pathname === "/sw.js") {
     sendServiceWorker(request, response);
+    return;
+  }
+
+  if (pathname === "/sitemap.xml" || pathname === "/robots.txt") {
+    void sendCrawlerFile(request, response, pathname);
     return;
   }
 
@@ -603,7 +646,7 @@ function handleStatic(request, response) {
   }
 
   if (filePath === SHELL_PATH) {
-    sendShell(request, response, "/");
+    void sendPage(request, response, { pathname: "/", search: requestUrl.search });
     return;
   }
 
@@ -613,13 +656,14 @@ function handleStatic(request, response) {
       return;
     }
 
-    if (path.extname(filePath)) {
+    // A missing file. Someone who opened its address in a browser gets the not-found page below.
+    if (path.extname(filePath) && !/\btext\/html\b/.test(request.headers.accept || "")) {
       sendJson(request, response, 404, { error: "Not found" });
       return;
     }
 
-    // A front-end route (/notes, /roles/r001…): the single-page app's shell.
-    sendShell(request, response, pathname);
+    // A page of the single-page app (/notes, /roles/r001…), or the not-found page.
+    void sendPage(request, response, requestUrl);
   });
 }
 
@@ -670,9 +714,11 @@ function listen(port, attemptsLeft = MAX_PORT_ATTEMPTS) {
   });
 }
 
+warnAboutSiteOrigin(); // also where the server is only loaded, as a function on Vercel
 if (require.main === module) {
   listen(DEFAULT_PORT);
   loadDeductionInput().catch((error) => console.error(error));
+  loadPageModules().catch((error) => console.error(error));
 }
 
 module.exports = { server, handleRequest };

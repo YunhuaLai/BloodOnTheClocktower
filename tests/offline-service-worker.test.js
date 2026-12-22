@@ -637,6 +637,60 @@ test("navigations are network-first and fall back to the cached shell when the s
   assert.equal(pending.length, 1, "the request to the sleeping server was still made");
 });
 
+test("pages differ by address: none of them is stored, and offline every address opens the same plain shell", async () => {
+  let online = true;
+  const sw = loadServiceWorker({
+    network: (url) => {
+      if (!online) {
+        throw new TypeError("offline");
+      }
+      return ok(`network ${url.pathname}`, { status: url.pathname === "/no-such-page" ? 404 : 200 });
+    },
+  });
+  await sw.lifecycle("install");
+  const stored = () => [...sw.storage.caches].flatMap(([name, cache]) => [...cache.entries.keys()].map((url) => `${name} ${url}`)).sort();
+  const before = stored();
+
+  const navigate = async (url) => {
+    const event = sw.dispatchFetch(url, { mode: "navigate" });
+    const response = await event.responded;
+    await Promise.all(event.waiting);
+    return [response.status, await response.text()];
+  };
+  assert.deepEqual(await navigate("/roles/r001"), [200, "network /roles/r001"]);
+  assert.deepEqual(await navigate("/no-such-page"), [404, "network /no-such-page"], "the server's 404 page is an answer");
+  assert.deepEqual(stored(), before);
+
+  online = false;
+  for (const url of ["/roles/r001", "/roles/r002", "/notes?share=x", "/no-such-page"]) {
+    assert.deepEqual(await navigate(url), [200, `network ${SW_MANIFEST.shell}`], url);
+  }
+  // Not pages of the app: the browser asks for these itself.
+  assert.equal(sw.dispatchFetch("/sitemap.xml", { mode: "navigate" }).responded, null);
+  assert.equal(sw.dispatchFetch("/robots.txt", { mode: "navigate" }).responded, null);
+});
+
+test("after a 404 page the server still counts as reachable: data requests keep waiting for it", async () => {
+  let mode = "online";
+  const pending = [];
+  const timeouts = [];
+  const sw = loadServiceWorker({
+    network: (url) => {
+      if (mode === "hanging") {
+        return new Promise((resolve) => pending.push(resolve));
+      }
+      return ok(url.pathname, { status: url.pathname === "/no-such-page" ? 404 : 200 });
+    },
+    timers: { setTimeout: (callback, ms) => timeouts.push(ms) && setTimeout(callback, 0), clearTimeout },
+  });
+  await sw.lifecycle("install");
+  await sw.dispatchFetch("/no-such-page", { mode: "navigate" }).responded;
+  timeouts.length = 0;
+  mode = "hanging";
+  assert.equal(await (await sw.dispatchFetch("/api/home").responded).text(), "/api/home", "the stored copy");
+  assert.deepEqual(timeouts, [3000]);
+});
+
 // A page asks for a URL; resolves with the body once the worker has also finished storing it.
 async function load(sw, url) {
   const event = sw.dispatchFetch(url);
