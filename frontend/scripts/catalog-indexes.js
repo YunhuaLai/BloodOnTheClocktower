@@ -432,19 +432,19 @@ export function getRoleAbilityText(role) {
   return String(role.ability || role.summary || "").trim();
 }
 
-let publishedScriptCache = { scripts: null, ids: new Set(), names: new Set() };
+// By the array they were made from, like scriptIndexes in catalog-helpers.js.
+const publishedScripts = new WeakMap();
 
 function getPublishedScripts(scripts = state.scripts) {
-  if (publishedScriptCache.scripts !== scripts) {
+  if (!publishedScripts.has(scripts)) {
     const published = scripts.filter((script) => getScriptStatus(script) === "published");
-    publishedScriptCache = {
-      scripts,
+    publishedScripts.set(scripts, {
       ids: new Set(published.map((script) => script.id)),
       names: new Set(published.map((script) => script.name)),
-    };
+    });
   }
 
-  return publishedScriptCache;
+  return publishedScripts.get(scripts);
 }
 
 export function isRoleInPublishedScript(role) {

@@ -42,6 +42,21 @@ export async function keepForOffline(url, response, { replace = false } = {}) {
   }
 }
 
+/**
+ * The copy of a catalog payload on this device, or null. Read from the cache itself, so it never starts a
+ * download and does not wait for a network that hangs. Never throws.
+ */
+export async function readStored(url) {
+  try {
+    const cache = await openDataCache();
+    const response = await cache?.match(url, { ignoreVary: true });
+    return response ? await response.json() : null;
+  } catch (error) {
+    console.warn("Could not read the stored catalog", error);
+    return null;
+  }
+}
+
 function whenIdle() {
   return new Promise((resolve) => {
     if (typeof globalThis.requestIdleCallback === "function") {

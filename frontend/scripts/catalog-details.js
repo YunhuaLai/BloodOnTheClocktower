@@ -277,8 +277,26 @@ function renderScriptJinxRules(jinxes) {
   `;
 }
 
+const detailsMissingTexts = {
+  loading: { title: "详细资料还在获取", text: "网络较慢，先显示本机已有的内容，取到后会自动补全。" },
+  failed: { title: "详细资料暂时没取到", text: "先显示本机已有的内容。联网后刷新，就能看到完整资料。" },
+};
+
+// In place of the texts that come with the details: "暂无资料" there would say that nobody has written them.
+function renderDetailsMissing(detailsMissing) {
+  const { title, text } = detailsMissingTexts[detailsMissing];
+  return `
+    <section class="detail-block" role="status">
+      <h2>${title}</h2>
+      <p>${text}</p>
+    </section>
+  `;
+}
+
 // The detail pages: `catalog` is where the item and the names it links to are looked up (getDetailCatalog).
-export function renderScriptDetail(id, catalog = state) {
+// detailsMissing: it only has what /api/catalog says about the item; the rest is still "loading" or has "failed"
+// to load (drawDetailRoute in router.js).
+export function renderScriptDetail(id, catalog = state, { detailsMissing = "" } = {}) {
   const script = getScriptById(id, catalog);
 
   if (!script) {
@@ -315,6 +333,7 @@ export function renderScriptDetail(id, catalog = state) {
 
     <section class="detail-layout script-detail-layout">
       <article class="detail-main">
+        ${detailsMissing ? renderDetailsMissing(detailsMissing) : ""}
         ${script.nightOrderEstimated ? '<p class="script-jinx-note">夜序为推算结果，请在开局前核对原剧本。</p>' : ""}
         <div class="script-sheet-layout">
           ${renderNightOrderColumn("首夜顺序", "无固定首夜行动。", script.nightOrder?.first, catalog)}
@@ -325,7 +344,7 @@ export function renderScriptDetail(id, catalog = state) {
       </article>
 
       <aside class="detail-side script-detail-side">
-        ${detailBlock("核心体验", getCoreExperience(script, roles))}
+        ${detailsMissing ? "" : detailBlock("核心体验", getCoreExperience(script, roles))}
         ${detailBlock("特殊角色 / 规则", getSpecialSummary(script, roles))}
         ${renderMaybeDetailBlock("适合玩家", script.detail?.bestFor)}
         ${renderMaybeDetailBlock("说书人提示", script.detail?.storytellerNotes)}
@@ -354,7 +373,7 @@ function renderRoleScriptLinks(scripts) {
   `;
 }
 
-export function renderRoleDetail(id, catalog = state) {
+export function renderRoleDetail(id, catalog = state, { detailsMissing = "" } = {}) {
   const role = getRoleById(id, catalog);
 
   if (!role) {
@@ -362,7 +381,6 @@ export function renderRoleDetail(id, catalog = state) {
     return;
   }
 
-  // Missing offline when the role was added after this browser last stored the details (catalog-data.js).
   const detail = role.detail || {};
   const scripts = getScriptsForRole(role, catalog);
   const scriptSummary = getRoleScriptSummary(role, catalog);
@@ -394,9 +412,13 @@ export function renderRoleDetail(id, catalog = state) {
     <section class="detail-layout">
       <article class="detail-main">
         ${abilityBlock(role, catalog.terms)}
-        ${detailBlock("玩家玩法提示", detail.playTips)}
-        ${detailBlock("说书人注意", detail.storytellerTips)}
-        ${detailBlock("常见误区", detail.commonMistakes)}
+        ${
+          detailsMissing
+            ? renderDetailsMissing(detailsMissing)
+            : `${detailBlock("玩家玩法提示", detail.playTips)}
+               ${detailBlock("说书人注意", detail.storytellerTips)}
+               ${detailBlock("常见误区", detail.commonMistakes)}`
+        }
       </article>
 
       <aside class="detail-side">
@@ -412,16 +434,20 @@ export function renderRoleDetail(id, catalog = state) {
           <p class="eyebrow">关键词</p>
           ${renderKeywordLinks(role.keywords, catalog.terms)}
         </section>
-        <section class="side-panel">
-          <p class="eyebrow">关联角色</p>
-          ${compactListLinks(relatedRoles, "roles")}
-        </section>
+        ${
+          detailsMissing
+            ? ""
+            : `<section class="side-panel">
+                <p class="eyebrow">关联角色</p>
+                ${compactListLinks(relatedRoles, "roles")}
+              </section>`
+        }
       </aside>
     </section>
   `;
 }
 
-export function renderTermDetail(id, catalog = state) {
+export function renderTermDetail(id, catalog = state, { detailsMissing = "" } = {}) {
   const term = getTermById(id, catalog);
 
   if (!term) {
@@ -441,7 +467,7 @@ export function renderTermDetail(id, catalog = state) {
         <div>
           <p class="eyebrow">${escapeHtml(term.category)}</p>
           <h1>${escapeHtml(term.name)}</h1>
-          <p class="lead">${escapeHtml(detail.overview || "")}</p>
+          <p class="lead">${escapeHtml(detail.overview || term.summary || "")}</p>
           ${
             (term.aliases || []).length
               ? `<div class="script-meta detail-tags">${term.aliases.map((alias) => `<span class="tag">${escapeHtml(alias)}</span>`).join("")}</div>`
@@ -457,9 +483,13 @@ export function renderTermDetail(id, catalog = state) {
 
     <section class="detail-layout">
       <article class="detail-main">
-        ${detailBlock("怎么理解", detail.howItWorks)}
-        ${detailBlock("常见误区", detail.commonMistakes)}
-        ${detailBlock("实战提示", detail.examples)}
+        ${
+          detailsMissing
+            ? renderDetailsMissing(detailsMissing)
+            : `${detailBlock("怎么理解", detail.howItWorks)}
+               ${detailBlock("常见误区", detail.commonMistakes)}
+               ${detailBlock("实战提示", detail.examples)}`
+        }
       </article>
 
       <aside class="detail-side">

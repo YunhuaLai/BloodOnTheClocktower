@@ -63,7 +63,7 @@ const OFFLINE_DATA_URLS = ["/api/home"];
 // Hundreds of KB, so installing neither downloads nor waits for them: the worker stores them when a page
 // loads them, and pages fetch the rest while idle (frontend/scripts/offline-data.js). `replaces` is the
 // endpoint older versions loaded for the same purpose. The worker still answers those, for pages opened
-// before an update, and keeps their stored copies until the new ones are there.
+// before an update, and keeps their stored copies until the next update after that.
 const OFFLINE_CATALOG_URLS = [
   { url: "/api/catalog", replaces: "/api/bootstrap" },
   { url: "/api/details", replaces: "/api/encyclopedia" },

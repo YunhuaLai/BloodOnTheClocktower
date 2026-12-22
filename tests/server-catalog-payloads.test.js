@@ -227,6 +227,34 @@ test("a single item comes with the names its detail page shows", async () => {
   assert.equal(missing.status, 404);
 });
 
+test("a script comes with the jinxes that apply to it and every role in its night order", async (t) => {
+  const added = {
+    // Wakes at night without being in one of the script's role lists.
+    "roles/r003-c.yaml": "id: r003\nenglishName: gamma\nname: 丙\ntype: fabled\nability: 说书人使用。\n",
+    "roles/r004-d.yaml": "id: r004\nenglishName: delta\nname: 丁\ntype: minion\nability: 不在这个板子里。\n",
+    "scripts/s002-night.yaml":
+      "id: s002\nname: 夜序剧本\nroleIds: [r001, r002]\nnightOrder:\n  first: [r003, r001]\n  other: [r002]\n",
+    "jinxes/j001.yaml": "id: j001\nkind: jinx\nname: 甲&乙\nroleIds: [r001, r002]\nrule: 甲乙同场时的规则。\n",
+    "jinxes/j002.yaml": "id: j002\nkind: jinx\nname: 甲&丁\nroleIds: [r001, r004]\nrule: 用不上。\n",
+    "jinxes/j003.yaml":
+      "id: j003\nkind: jinx\nname: 本板规则\nroleIds: []\nsourceScriptIds: [s002]\nrule: 只在这个板子里。\n",
+  };
+  Object.entries(added).forEach(([name, text]) => writeFile(path.join(libraryDir, name), text));
+  t.after(() => Object.keys(added).forEach((name) => fs.rmSync(path.join(libraryDir, name))));
+
+  const { json: script } = await getJson("/api/scripts/s002");
+  assert.deepEqual(script.nightOrder, { first: ["r003", "r001"], other: ["r002"] });
+  assert.deepEqual(script.related.roles.map((role) => [role.id, role.name, role.type]).sort(), [
+    ["r001", "甲", "townsfolk"],
+    ["r002", "乙", "demon"],
+    ["r003", "丙", "fabled"],
+  ]);
+  assert.deepEqual(script.related.jinxes.map((jinx) => [jinx.id, jinx.rule]), [
+    ["j001", "甲乙同场时的规则。"],
+    ["j003", "只在这个板子里。"],
+  ]);
+});
+
 test("a library edit changes the ETag and the content", async () => {
   const before = await getJson("/api/encyclopedia", { "Accept-Encoding": "gzip" });
   const callsBefore = gzipCalls;

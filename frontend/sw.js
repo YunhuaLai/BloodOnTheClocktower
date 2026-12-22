@@ -33,7 +33,7 @@
 //   (OFFLINE.assets) are stored at install already, in that same cache, so the Web App Manifest, the
 //   home-screen icon and the notes page's timer bell also work the first time offline, before anything
 //   has been fetched at runtime. Everything else goes straight to the network: POST
-//   /api/deduction/analyze, single-item API requests (when they fail the page reads the item from
+//   /api/deduction/analyze, single-item API requests (when they fail or hang the page reads the item from
 //   the full catalog, which is cached), and cross-origin role art, whose opaque responses would eat the storage quota.
 
 const OFFLINE = self.__BOTC_OFFLINE__;
@@ -186,8 +186,9 @@ async function recordInstalled(version, keep = null) {
 }
 
 // Keeps this version's cache and the newest other one (the version this worker replaced, which pages
-// opened before the switch still load files from). Newest by the recorded install order; caches from
-// before that record existed count as older than any recorded one, in creation order (caches.keys()).
+// opened before the switch still load files from), and returns that other version. Newest by the recorded
+// install order; caches from before that record existed count as older than any recorded one, in creation
+// order (caches.keys()).
 async function removeOldShellCaches() {
   const names = await caches.keys();
   const order = await readInstallOrder();
@@ -203,6 +204,7 @@ async function removeOldShellCaches() {
   // Forget the versions whose caches are gone. Only bookkeeping: a failure here must not fail activation.
   const kept = new Set([previous, SHELL_CACHE].filter(Boolean).map((name) => name.slice(SHELL_CACHE_PREFIX.length)));
   await recordInstalled(OFFLINE.version, kept).catch(() => {});
+  return previous ? previous.slice(SHELL_CACHE_PREFIX.length) : "";
 }
 
 self.addEventListener("install", (event) => {
@@ -212,8 +214,8 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      await removeOldShellCaches();
-      await removeReplacedData().catch(() => {});
+      const previousVersion = await removeOldShellCaches();
+      await removeReplacedData(previousVersion).catch(() => {});
       if (self.registration.navigationPreload) {
         await self.registration.navigationPreload.enable();
       }
@@ -301,9 +303,21 @@ async function handleData(event, cacheKey) {
   return response || network;
 }
 
-// The older versions' copies go once the current ones are stored. On activation, so at the first update
-// after that: a page of the older version may still be open until then.
-async function removeReplacedData() {
+// The version whose worker was activated last, among those whose pages load OFFLINE.catalog.
+const CATALOG_VERSION_KEY = "/__botc/catalog-version";
+
+// Pages of the previous version may still be open, and offline they need the copies their version loads. So
+// the replaced copies stay until the previous version, too, is one that loads the current endpoints, which
+// is at the earliest the update after the one that brought those. And only once the current ones are stored.
+async function removeReplacedData(previousVersion) {
+  const meta = await caches.open(META_CACHE);
+  const record = await meta.match(CATALOG_VERSION_KEY);
+  const lastVersion = record ? await record.text() : "";
+  await meta.put(CATALOG_VERSION_KEY, new Response(OFFLINE.version));
+  if (!previousVersion || previousVersion !== lastVersion) {
+    return;
+  }
+
   const cache = await caches.open(DATA_CACHE);
   const current = await Promise.all(OFFLINE.catalog.map(({ url }) => cache.match(url)));
   if (current.every(Boolean)) {
