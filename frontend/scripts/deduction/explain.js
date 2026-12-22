@@ -42,6 +42,11 @@ import { buildSeatInfo } from "./explain-seats.js";
 import { solveCover } from "./explain-solver.js";
 import { hasEvil } from "./worlds.js";
 
+// Ids of the held observations that some hypothesis of the problem could contradict.
+function contradictableIn(problem) {
+  return problem.items.filter((item) => item.when !== undefined).map((item) => item.observation.id);
+}
+
 function solveSetup(world, problem, constraints, options) {
   const solution = solveCover(problem, options);
   const chosen = new Set(solution.indexes);
@@ -108,6 +113,7 @@ function explainWorld(world, failures, context, options = {}) {
     const held = (options.held || []).filter(fromGood);
     const malfunctions = new Map();
     prepared = {
+      contradictable: new Set(),
       lies: failures.filter((observation) => hasEvil(world, observation.sourceSeat)),
       setups: setupCandidates(world, context).flatMap(setup =>
         bindings(world, context)
@@ -144,6 +150,21 @@ function explainWorld(world, failures, context, options = {}) {
       chosen = attempt;
     }
   });
+
+  // Once some setup is feasible, forget those that cannot beat it whatever a later pass finds: for all
+  // worlds together they take a lot of memory. A tie goes to the earlier setup.
+  if (!chosen.violations.length) {
+    const winner = prepared.setups.findIndex((setup) => setup.problem === chosen.problem);
+    prepared.setups = prepared.setups.filter(({ constraints, problem }, index) => {
+      const lead = chosen.solution.cost - problem.greedy.rootCost;
+      if (index === winner || (!constraints.violations.length && (lead > 0 || (lead === 0 && index < winner)))) {
+        return true;
+      }
+
+      contradictableIn(problem).forEach((id) => prepared.contradictable.add(id));
+      return false;
+    });
+  }
 
   const { problem, solution } = chosen;
   const selected = new Set(solution.indexes);
@@ -194,11 +215,10 @@ function explainWorld(world, failures, context, options = {}) {
       problem.items.filter((item) => item.when !== undefined && binds(item)).map((item) => item.observation.id),
     ),
     get contradictable() {
-      return new Set(
-        prepared.setups.flatMap((setup) =>
-          setup.problem.items.filter((item) => item.when !== undefined).map((item) => item.observation.id),
-        ),
-      );
+      return new Set([
+        ...prepared.contradictable,
+        ...prepared.setups.flatMap((setup) => contradictableIn(setup.problem)),
+      ]);
     },
     violations: chosen.violations,
     fallback: solution.fallback,

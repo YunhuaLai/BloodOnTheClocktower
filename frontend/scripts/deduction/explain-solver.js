@@ -415,6 +415,7 @@ class State {
 
 // A first cover, and a bound below which no cover can cost. Computed once per problem.
 function greedyCover(problem) {
+  problem.link();
   // Requirements first (so the greedy start does not spend the only drunk on a failure a costlier
   // hypothesis could explain and then miss a duplicate claim), then the most constrained items.
   const order = problem.items
@@ -471,7 +472,13 @@ function greedyCover(problem) {
  * requirement cannot be met; fallback when the node budget ran out; approximate when the cost may
  * be above the minimum (fallback, or the cutoff skipped the search).
  */
-function solveCover(problem, { nodeLimit = SOLVER_NODE_LIMIT, cutoff = Infinity } = {}) {
+function solveCover(problem, options = {}) {
+  const solution = searchCover(problem, options);
+  problem.unlink();
+  return solution;
+}
+
+function searchCover(problem, { nodeLimit = SOLVER_NODE_LIMIT, cutoff = Infinity }) {
   problem.greedy ||= greedyCover(problem);
   const { order, rootCost, ...greedy } = problem.greedy;
 
@@ -481,6 +488,7 @@ function solveCover(problem, { nodeLimit = SOLVER_NODE_LIMIT, cutoff = Infinity 
     return { ...greedy, fallback: false, approximate: greedy.cost > rootCost, nodes: 0 };
   }
 
+  problem.link();
   let best = greedy.complete ? { indexes: greedy.indexes, cost: greedy.cost } : null;
   let nodes = 0;
   let aborted = false;

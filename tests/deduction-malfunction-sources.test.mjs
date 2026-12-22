@@ -478,3 +478,22 @@ test("下界：两名酒鬼推翻同一座位的信息时，一个假设可以�
   assert.equal(solution.cost, 2 * COSTS.drunk + COSTS.genericMalfunction);
   assert.ok(problem.greedy.rootCost <= solution.cost, `${problem.greedy.rootCost}`);
 });
+
+test("两遍搜索之间只保留还可能胜出的开局方案，不保留只在建立和求解时用的索引", () => {
+  // Baron in the pool: with two outsider claims beyond the slots his setup wins, otherwise the standard one.
+  const BARON = role("r019");
+  const kept = (claims) => {
+    const cache = {};
+    const ctx = context([BARON, SAILOR], { claims, count: 8 });
+    const explained = explainWorld(world(7, [8]), [], ctx, { cache, held: [] });
+    return { explained, setups: cache.prepared.setups };
+  };
+  const plain = kept({ 1: outsider, 2: null });
+  assert.deepEqual(plain.setups.map(({ constraints }) => constraints.setupOption), [null]);
+  const baron = kept({ 1: outsider, 2: { ...outsider, id: "o2" }, 3: { ...outsider, id: "o3" } });
+  assert.deepEqual(baron.explained.violations, []);
+  assert.deepEqual(baron.setups.map(({ constraints }) => constraints.setupOption?.role.name), ["男爵"]);
+  [...plain.setups, ...baron.setups].forEach(({ problem }) => {
+    assert.deepEqual([problem.covers, problem.exposes, problem.indexById, problem.malfunctions], [null, null, null, null]);
+  });
+});

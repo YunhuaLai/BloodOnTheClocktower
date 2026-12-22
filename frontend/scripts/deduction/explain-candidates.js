@@ -413,6 +413,7 @@ function buildProblem(world, goodFailures, held, constraints, context, malfuncti
   if (context.rules?.length) constrain(problem, world, context, constraints);
   // Last: every hypothesis above may contradict something.
   addContradictions(problem, goodFailures, held, world, context);
+  problem.finish();
   return problem;
 }
 

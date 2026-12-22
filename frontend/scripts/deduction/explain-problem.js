@@ -35,7 +35,7 @@ const fixedCosts = {
  * Hypothesis: { id, kind, seat, minionRole?: { roleId, pin }, demonRole?: roleId }; a poison hypothesis
  * also has the fields of malfunction-sources.js. Never changed once made: worlds share them.
  * demonRole: the hypothesis takes that role for the demon's character, and there is only one.
- * covers[index] / exposes[index]: the items hypothesis `index` covers / contradicts.
+ * covers[index] / exposes[index]: the items hypothesis `index` covers / contradicts, while solving (link).
  * An item with `when` (hypothesis indexes) only needs covering once all of those are chosen: it is
  * something they contradict (a townsfolk's true information under a Vortox).
  * fixed: hypotheses always included (a setup modifier being tried).
@@ -47,8 +47,8 @@ class Problem {
     this.malfunctions = malfunctions;
     this.successorSeat = successorSeat;
     this.hypotheses = [];
-    this.covers = [];
-    this.exposes = [];
+    this.covers = null;
+    this.exposes = null;
     this.indexById = new Map();
     this.items = [];
     this.fixed = [];
@@ -62,8 +62,6 @@ class Problem {
     if (index === undefined) {
       index = this.hypotheses.length;
       this.hypotheses.push(descriptor);
-      this.covers.push([]);
-      this.exposes.push([]);
       this.indexById.set(descriptor.id, index);
     }
     return index;
@@ -72,9 +70,32 @@ class Problem {
   addItem(item) {
     const index = this.items.length;
     this.items.push(item);
-    item.candidates.forEach((candidate) => this.covers[candidate].push(index));
-    item.when?.forEach((condition) => this.exposes[condition].push(index));
     return index;
+  }
+
+  // Thousands of worlds keep their problems between two passes (scorer.js), so what only building or
+  // only solving needs is freed: finish() after building, link() / unlink() around a search.
+  finish() {
+    this.indexById = null;
+    this.malfunctions = null;
+  }
+
+  link() {
+    if (this.covers) {
+      return;
+    }
+
+    this.covers = this.hypotheses.map(() => []);
+    this.exposes = this.hypotheses.map(() => []);
+    this.items.forEach((item, index) => {
+      item.candidates.forEach((candidate) => this.covers[candidate].push(index));
+      item.when?.forEach((condition) => this.exposes[condition].push(index));
+    });
+  }
+
+  unlink() {
+    this.covers = null;
+    this.exposes = null;
   }
 }
 
