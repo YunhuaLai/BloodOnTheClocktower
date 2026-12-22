@@ -24,7 +24,7 @@ reminders:
   - 红月蔽目
   - 红月蔽目
 remindersGlobal: []
-firstNightReminder: ''
+firstNightReminder: 如果有爪牙以为自己是善良角色，唤醒桑芙寂，告知他这些爪牙的角色。今晚轮到这些爪牙时，改为唤醒桑芙寂，由他代替他们使用能力。今晚他不攻击。
 otherNightReminder: 唤醒桑芙寂，让他攻击一名玩家。
 ability: 每个夜晚*，你要选择一名玩家：他死亡。爪牙可能认为他是善良角色，你知道这些爪牙的角色并代替他们被唤醒与使用能力。
 abilityData:
@@ -34,7 +34,7 @@ abilityData:
     source: role-file
     roleId: r569
     officialId: qqmk
-    sourceHash: d714cbf2a285e5255fc877950de55adff4fb1736
+    sourceHash: 43722139aa99b30e57064b34cb53357ee17fce1c
     sourceHashFields:
       - ability
       - type

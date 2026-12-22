@@ -22,7 +22,7 @@ reminders:
   - 幸福的
 remindersGlobal: []
 firstNightReminder: 唤醒幸福，让他选择一名玩家。然后唤醒那名玩家，告知他被幸福选中。
-otherNightReminder: '-'
+otherNightReminder: ''
 ability: 在你的首个夜晚，你要选择一名玩家：他会得知被幸福选中，且他只能与你一同获胜。
 abilityData:
   schemaVersion: 2
@@ -31,7 +31,7 @@ abilityData:
     source: role-file
     roleId: r516
     officialId: xingfu111
-    sourceHash: 94362898c4f5b6304bc1c0c56896e3d1587a59bb
+    sourceHash: 2bfe275462605a58c0e0546010eea16846149cc3
     sourceHashFields:
       - ability
       - type

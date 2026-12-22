@@ -8,7 +8,7 @@ const { openGuide } = require("./fixtures/guide-page");
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
-const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r139", "r182", "r188", "r248", "r254", "r258", "r370", "r396", "r477", "r506", "r509", "r524", "r533", "r536", "r579", "r608", "r645", "r656", "r700", "r1965"].map((id) =>
+const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r139", "r182", "r188", "r248", "r254", "r258", "r370", "r396", "r425", "r477", "r506", "r509", "r524", "r533", "r536", "r579", "r608", "r645", "r656", "r700", "r1965"].map((id) =>
   yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8")));
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
@@ -390,6 +390,16 @@ test("讲师: who it was and what they did wrong are told together", async (t) =
   assert.equal(told({ seat: "3", note: "投错了票" }), "3号\n投错了票");
   assert.equal(told({ seat: "3" }), "");
   assert.equal(told({ note: "投错了票" }), "");
+});
+
+test("怀璧者: the demon may choose any character, though the label says 恶魔", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 6: { trueRole: "怀璧者", status: "executed" } });
+  page.goTo("怀璧者");
+  assert.match(page.step(), /恶魔选择的角色/);
+  const { getRoleFieldCandidates } = await page.load("notes/notes-role-info-fields.js");
+  const [field] = page.state.roles.find((role) => role.name === "怀璧者").abilityData.interactionSchema.target.fields;
+  const types = getRoleFieldCandidates(field, page.state.roles).map((role) => role.type);
+  assert.deepEqual([...new Set(types)].sort(), ["demon", "minion", "outsider", "townsfolk"]);
 });
 
 test("雏菊: the first player chosen in a game from before the form was checked is still there", async (t) => {

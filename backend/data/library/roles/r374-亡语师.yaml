@@ -42,6 +42,8 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
+  needsReview: true
+  reviewReason: 原文「你获得一个除恶魔外的死亡角色能力」没有写他知不知道是哪个能力。两种读法：① 告诉他获得了哪个角色的能力；② 不告诉他，只由说书人记录。现在能记是哪个能力，没有定是否告知。
   tags:
     - 死亡触发
   termIds:
@@ -51,13 +53,8 @@ abilityData:
   abilityPattern: death_trigger
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: reviewed
-    confidence: 0.9
-    review:
-      reviewer: claude-opus-5-6
-      reviewerKind: ai
-      reviewedAt: '2026-12-22'
-      scope: 已上架未核对角色第二批（按中文原文核对）
+    reviewStatus: needs_review
+    confidence: 0.45
     timing:
       phase: null
       event: on_death
@@ -90,7 +87,6 @@ abilityData:
         - key: role
           type: role
           label: 获得能力的死亡角色
-          told: false
           required: false
           optionsSource: current_script_roles
           options: null
