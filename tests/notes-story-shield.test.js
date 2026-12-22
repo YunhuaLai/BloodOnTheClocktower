@@ -142,18 +142,17 @@ test("撤销 never lifts the shield, whatever tab it is tapped on, and turning t
 function fakeForm(html) {
   const fields = {};
   for (const [, tag, name, body] of html.matchAll(/<(select|textarea) name="(\w+)"[^>]*>([\s\S]*?)<\/\1>/g)) {
-    fields[name] ||= { value: tag === "select" ? body.match(/value="(\w*)" selected/)?.[1] || "" : body };
+    const field = { value: tag === "select" ? body.match(/value="(\w*)" selected/)?.[1] || "" : body, mark: null, before(mark) { field.mark = mark; } };
+    fields[name] ||= field;
   }
   const players = [...html.matchAll(/<details>([\s\S]*?)<\/details>/g)].map(([, part]) => fakeForm(part));
   const nodes = {};
   return {
-    fields, players,
+    fields, players, open: false,
     querySelector(selector) {
       const name = selector.match(/^\[name="(\w+)"\]$/)?.[1];
       if (name) return fields[name] || null;
-      const attribute = selector.match(/^\[(data-\w+)\]$/)?.[1];
-      if (attribute && !html.includes(attribute)) return null;
-      return (nodes[selector] ||= { textContent: "", removed: false, remove() { this.removed = true; }, append() {} });
+      return (nodes[selector] ||= Object.assign(fakeForm(""), { textContent: "", hidden: false, append() {} }));
     },
   };
 }
@@ -171,7 +170,7 @@ async function openSettlementPage(t) {
   global.document.createElement = (tagName) => {
     let html = "", form = fakeForm("");
     const self = {
-      tagName, children: [], closed: false, setAttribute() {}, append(...items) { self.children.push(...items); }, remove() {}, showModal() {}, addEventListener() {},
+      tagName, children: [], closed: false, hidden: false, setAttribute() {}, append(...items) { self.children.push(...items); }, remove() {}, showModal() {}, addEventListener() {},
       close() { self.closed = true; },
       get innerHTML() { return html; },
       set innerHTML(value) { html = value; form = fakeForm(value); },
@@ -188,13 +187,17 @@ async function openSettlementPage(t) {
     openSettlement(page.current());
     const [dialog] = made;
     const [close, , main] = dialog.children;
-    const press = (name) => main.querySelector(`[data-${name}]`).onclick();
-    const type = (field, value, player) => {
-      (player === undefined ? main.form : main.form.players[player]).fields[field].value = value;
+    const cell = (name, seat) => (seat ? main.form.players[seat - 1] : main.form).fields[name];
+    const type = (name, value, seat) => {
+      cell(name, seat).value = value;
       main.oninput();
     };
-    const read = () => [main.form.fields.winner.value, main.form.fields.reason.value, main.form.players[2].fields.changes.value];
-    return { dialog, close, main, press, type, read };
+    const press = (name) => main.querySelector(`[data-${name}]`).onclick();
+    // What the window says about content that is not saved: null, or the text over the form.
+    const notice = () => { const node = main.querySelector("[data-restored]"); return node.hidden ? null : node.querySelector("p").textContent; };
+    const isMarked = (name, seat) => Boolean(cell(name, seat).mark && !cell(name, seat).mark.hidden);
+    const status = () => main.querySelector("[role=status]").textContent;
+    return { dialog, close, main, press, type, notice, isMarked, status, read: (name, seat) => cell(name, seat).value };
   };
   return { page, label, openWindow };
 }
@@ -202,10 +205,9 @@ async function openSettlementPage(t) {
 test("what was typed into the settlement is there again however its window was closed", async (t) => {
   const { page, label, openWindow } = await openSettlementPage(t);
   let view = openWindow();
-  assert.doesNotMatch(view.main.innerHTML, /data-discard/);
+  assert.equal(view.notice(), null);
   view.type("winner", "good");
-  view.type("reason", "处决恶魔");
-  view.type("changes", "第 2 夜变邪恶", 2);
+  view.type("changes", "第 2 夜变邪恶", 3);
   assert.equal(label.textContent, "赛后结算（未保存）");
   // Chrome closes a dialog on the second Esc whatever the page says: nothing may depend on being asked.
   assert.equal(view.dialog.oncancel, undefined);
@@ -217,46 +219,114 @@ test("what was typed into the settlement is there again however its window was c
   assert.match(page.app.innerHTML, /data-notes-action="settlement">赛后结算（未保存）</);
 
   view = openWindow();
-  assert.deepEqual(view.read(), ["good", "处决恶魔", "第 2 夜变邪恶"]);
-  assert.match(view.main.innerHTML, /没保存的内容已经放回来/);
+  assert.deepEqual([view.read("winner"), view.read("changes", 3)], ["good", "第 2 夜变邪恶"]);
+  assert.match(view.notice(), /已经放回来：胜方、3号。/);
+  assert.deepEqual([view.isMarked("winner"), view.isMarked("reason"), view.isMarked("changes", 3), view.isMarked("changes", 2)], [true, false, true, false]);
+  assert.deepEqual(view.main.form.players.map(({ open: isOpen }) => isOpen), [false, false, true, false, false, false, false]);
   view.press("save");
-  const saved = page.current().settlement;
-  assert.deepEqual([saved.winner, saved.reason, saved.players[2].changes], ["good", "处决恶魔", "第 2 夜变邪恶"]);
-  assert.equal(view.main.querySelector("[data-restored]").removed, true);
+  const { settlement } = page.current();
+  assert.deepEqual([settlement.winner, settlement.players[2].changes], ["good", "第 2 夜变邪恶"]);
+  assert.equal(view.notice(), null);
+  assert.equal(view.isMarked("winner"), false);
   assert.equal(label.textContent, "赛后结算");
 
   view = openWindow();
-  assert.deepEqual(view.read(), ["good", "处决恶魔", "第 2 夜变邪恶"]);
-  assert.doesNotMatch(view.main.innerHTML, /data-discard/, "nothing unsaved");
-  view.type("reason", "写错了");
+  assert.equal(view.read("winner"), "good");
+  assert.equal(view.notice(), null, "nothing unsaved");
+  view.type("winner", "evil");
   view = openWindow();
   page.dialogs.answer = false;
   view.press("discard");
-  assert.equal(view.read()[1], "写错了");
+  assert.equal(view.read("winner"), "evil");
   page.dialogs.answer = true;
   view.press("discard");
-  assert.equal(view.read()[1], "处决恶魔", "back to the saved one");
+  assert.equal(view.read("winner"), "good", "back to the saved one");
+  assert.equal(view.notice(), null);
   assert.equal(label.textContent, "赛后结算");
-  assert.equal(page.current().settlement.reason, "处决恶魔");
+  assert.equal(page.current().settlement.winner, "good");
 });
 
-test("an unsaved settlement outlives a game replaced by the sync, and stays with its account", async (t) => {
+test("only changed cells are kept: the others follow the game, and putting a cell back leaves nothing unsaved", async (t) => {
+  const { page, label, openWindow } = await openSettlementPage(t);
+  let view = openWindow();
+  view.type("reason", "处");
+  assert.equal(label.textContent, "赛后结算（未保存）");
+  view.type("reason", " ");
+  assert.equal(label.textContent, "赛后结算", "typed and deleted again");
+  view.type("reason", "处决恶魔");
+  assert.equal(view.read("finalRole", 1), "共情者");
+
+  Object.assign(page.player(1), { trueRole: "厨师" });
+  Object.assign(page.player(4), { trueRole: "圣徒", trueAlignment: "good" });
+  view = openWindow();
+  assert.deepEqual([view.read("finalRole", 1), view.read("finalRole", 4), view.read("finalAlignment", 4)], ["厨师", "圣徒", "good"]);
+  assert.equal(view.read("reason"), "处决恶魔");
+  view.press("save");
+  const { settlement } = page.current();
+  assert.deepEqual([settlement.reason, settlement.players[0].finalRole, settlement.players[3].finalRole], ["处决恶魔", "厨师", "圣徒"]);
+
+  view.type("reason", "处决恶魔。");
+  view = openWindow();
+  assert.equal(view.isMarked("reason"), true);
+  view.type("reason", "处决恶魔");
+  assert.deepEqual([view.isMarked("reason"), view.notice(), label.textContent], [false, null, "赛后结算"]);
+});
+
+test("an unsaved settlement outlives a game replaced by the sync, over what another device has saved", async (t) => {
+  const { page, label, openWindow } = await openSettlementPage(t);
+  let view = openWindow();
+  view.type("reason", "本机写的");
+  view.type("changes", "两边一样", 2);
+  const settled = view.main.form.players.map((_, index) => ({ id: page.player(index + 1).id, seat: index + 1, finalRole: "圣徒", finalAlignment: "good", changes: index === 1 ? "两边一样" : "" }));
+  page.state.notes.games[0] = { ...structuredClone(page.current()), settlement: { winner: "evil", reason: "平板写的", reflection: "平板的总结", players: settled } };
+  view.press("save");
+  assert.match(view.status(), /没有保存/);
+  assert.equal(page.current().settlement.reason, "平板写的");
+
+  view = openWindow();
+  assert.deepEqual([view.read("winner"), view.read("reflection"), view.read("finalRole", 5)], ["evil", "平板的总结", "圣徒"]);
+  assert.equal(view.read("reason"), "本机写的");
+  assert.match(view.notice(), /已经放回来：胜负原因。/, "the cell that is the same by now is not listed");
+  view.press("save");
+  assert.deepEqual([page.current().settlement.reason, page.current().settlement.winner], ["本机写的", "evil"]);
+  assert.equal(label.textContent, "赛后结算");
+});
+
+test("an unsaved settlement stays with its account and its game", async (t) => {
   const { page, openWindow } = await openSettlementPage(t);
   const { getSettlementLabel } = await page.load("replay/settlement-draft.js");
-  let view = openWindow();
+  const view = openWindow();
   view.type("reason", "处决恶魔");
-  page.state.notes.games[0] = structuredClone(page.current());
-  view.press("save");
-  assert.match(view.main.querySelector("[role=status]").textContent, /没有保存/);
-  assert.equal(page.current().settlement, undefined);
-  view = openWindow();
-  assert.equal(view.read()[1], "处决恶魔");
-
   const game = page.current();
+  const other = { ...structuredClone(game), id: "another" };
+  assert.equal(getSettlementLabel(other), "赛后结算");
+  Object.assign(page.state.notes, { games: [game, other], activeGameId: "another" });
+  assert.equal(openWindow().read("reason"), "");
+  page.state.notes.activeGameId = game.id;
+  assert.equal(openWindow().read("reason"), "处决恶魔");
+
   page.notes.switchNotesSpace("other");
   assert.equal(getSettlementLabel(game), "赛后结算");
   view.type("reason", "窗口关得慢");
   assert.equal(getSettlementLabel(game), "赛后结算", "typed as the account changed: still the first one's");
   page.notes.switchNotesSpace("");
   assert.equal(getSettlementLabel(game), "赛后结算（未保存）");
+});
+
+test("a settlement that could not be written is still unsaved", async (t) => {
+  const { page, label, openWindow } = await openSettlementPage(t);
+  let view = openWindow();
+  view.type("reason", "处决恶魔");
+  const { setItem } = global.window.localStorage;
+  global.window.localStorage.setItem = () => { throw new Error("QuotaExceededError"); };
+  view.press("save");
+  assert.match(view.status(), /保存失败/);
+  assert.equal(label.textContent, "赛后结算（未保存）");
+  view.close.onclick();
+  global.window.localStorage.setItem = setItem;
+  view = openWindow();
+  assert.equal(view.read("reason"), "处决恶魔");
+  view.press("save");
+  assert.match(view.status(), /结算已保存/);
+  assert.equal(label.textContent, "赛后结算");
 });
