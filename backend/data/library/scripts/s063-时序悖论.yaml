@@ -63,6 +63,7 @@ nightOrder:
     - r702
     - r703
     - r721
+    - r717
   other:
     - r713
     - r719
@@ -84,4 +85,5 @@ nightOrder:
     - r709
     - r707
     - r703
+    - r717
 status: published
