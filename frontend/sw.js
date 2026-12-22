@@ -28,8 +28,8 @@
 //   (OFFLINE.assets) are stored at install already, in that same cache, so the Web App Manifest, the
 //   home-screen icon and the notes page's timer bell also work the first time offline, before anything
 //   has been fetched at runtime. Everything else goes straight to the network: POST
-//   /api/deduction/analyze, single-item API requests (offline they fail and the page shows its load
-//   error), and cross-origin role art, whose opaque responses would eat the storage quota.
+//   /api/deduction/analyze, single-item API requests (when they fail the page reads the item from
+//   the full catalog, which is cached), and cross-origin role art, whose opaque responses would eat the storage quota.
 
 const OFFLINE = self.__BOTC_OFFLINE__;
 if (!OFFLINE || !OFFLINE.version) {

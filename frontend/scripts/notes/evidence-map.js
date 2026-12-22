@@ -28,11 +28,11 @@ function draw(root, {players, links, results}) {
   const lines = active.map(({from,to,warning}) => {
     if (!points.has(from)) return "";
     const [x,y] = points.get(from), [u,v] = points.get(to);
-    return `<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${warning?"#dc6252":"#499fc8"}" stroke-width="2" ${warning?'stroke-dasharray="5 3"':""}/>`;
+    return `<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" class="evidence-map-link${warning?" is-warning":""}"/>`;
   });
   const nodes = [...points].map(([n,[x,y]]) => `<g transform="translate(${x} ${y})">
-    <circle r="13" fill="${n===seat?"#a64430":"#254960"}"/>
-    <text y="5" text-anchor="middle" fill="white" font-size="14">${html(n)}</text></g>`);
+    <circle r="13" class="evidence-map-seat${n===seat?" is-selected":""}"/>
+    <text y="5" class="evidence-map-seat-label">${html(n)}</text></g>`);
   root.querySelector("figure").innerHTML = `<svg class="evidence-map-graph" viewBox="0 0 320 320" width="100%" aria-hidden="true">${lines.join("")}${nodes.join("")}</svg>
     <figcaption>蓝线为信息关联，红虚线为重跳，需结合醉毒和特殊规则判断。</figcaption>
     ${active.map(l=>`<p>${html(l.from)} → ${html(l.to)} · ${html(l.label)}</p>`).join("") || "暂无关联"}`;

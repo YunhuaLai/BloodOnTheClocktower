@@ -58,6 +58,23 @@ test("frontend markup has no inline styles, which the CSP would block", () => {
   assert.deepEqual(problems, []);
 });
 
+// Colours written into generated SVG ignore the dark theme; the class rules in frontend/styles/ use its variables.
+const SVG_COLOR = /(?:fill|stroke|stop-color)=["'](?!none|currentColor|["'])(?:[^"'$]|\$\{[^}]*(?:#[0-9a-f]{3}|\b(?:white|black)\b))/i;
+
+test("SVG in frontend markup takes its colours from the theme", () => {
+  for (const literal of ['<text fill="white">', '<line stroke="#499fc8"/>', '`<circle fill="${on ? "#a64430" : "#254960"}"/>`']) {
+    assert.match(literal, SVG_COLOR, literal);
+  }
+  for (const allowed of ['<circle fill="none" stroke="currentColor"/>', '<circle class="evidence-map-seat"/>', '<line stroke-width="2"/>']) {
+    assert.doesNotMatch(allowed, SVG_COLOR, allowed);
+  }
+  const problems = files
+    .filter(({ file }) => file !== QR_LIBRARY)
+    .flatMap(({ file, source }) => source.split(/\r?\n/)
+      .flatMap((line, index) => (SVG_COLOR.test(line) ? [`${file}:${index + 1}: ${line.trim().slice(0, 120)}`] : [])));
+  assert.deepEqual(problems, []);
+});
+
 test("nothing calls the QR library method that writes inline styles", () => {
   assert.ok(files.some(({ file }) => file === QR_LIBRARY), "drop the exemption when the library goes");
   const callers = files.filter(({ file, source }) => file !== QR_LIBRARY && source.includes("createTableTag"));
