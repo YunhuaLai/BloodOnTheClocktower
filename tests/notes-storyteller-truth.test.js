@@ -22,7 +22,7 @@ test.before(async () => {
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const ROLE_IDS = [
   "r001", "r002", "r003", "r004", "r005", "r006", "r007", "r009", "r015", "r016", "r017", "r018", "r021",
-  "r023", "r028", "r048", "r049", "r051", "r054", "r055", "r056", "r058", "r062", "r063", "r085", "r100", "r121", "r197",
+  "r023", "r028", "r048", "r049", "r051", "r054", "r055", "r056", "r058", "r062", "r063", "r085", "r100", "r121", "r197", "r4130",
 ];
 const roleFiles = fs.readdirSync(ROLE_DIR);
 const roles = ROLE_IDS.map((id) => {
@@ -182,6 +182,7 @@ test("exact answers for every supported template agree with the backend checker"
     ["flowergirl: demon voted", 1, "卖花女孩", {}, { voted: "yes" }],
     ["town crier: minion nominated", 1, "城镇公告员", {}, { nominated: "yes" }],
     ["shugenja nearest evil", 2, "修行者", {}, { direction: "clockwise" }],
+    ["evil among the living neighbours of 6 (4 and 1)", 2, "植物学家★", { target: { seat: "6" } }, { count: "1" }],
     ["clockwise evil count between 1 and 6", 1, "提夫林", { target: { seat: "6" } }, { count: "2" }],
   ];
 

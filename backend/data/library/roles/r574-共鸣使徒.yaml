@@ -22,8 +22,8 @@ reminders:
   - 同阵营
   - 不同阵营
 remindersGlobal: []
-firstNightReminder: 每个夜晚，选择一名其他存活玩家，你会得知：目标玩家与相邻存活玩家的阵营是否相同。
-otherNightReminder: 每个夜晚，选择一名其他存活玩家，你会得知：目标玩家与相邻存活玩家的阵营是否相同。
+firstNightReminder: ''
+otherNightReminder: 每个夜晚*，选择一名其他存活玩家，你会得知：目标玩家与相邻存活玩家的阵营是否相同。
 ability: 每个夜晚*，你要选择除你以外的一名存活的玩家，你会得知他与邻近的存活玩家是否为同一阵营。
 abilityData:
   schemaVersion: 2
@@ -32,7 +32,7 @@ abilityData:
     source: role-file
     roleId: r574
     officialId: shuijiadacaifeng
-    sourceHash: a08335dc2345242f7a016161ce6fac98da999346
+    sourceHash: 39124e4beaffd4a9e4b2bb4417b191f30f5daf0a
     sourceHashFields:
       - ability
       - type
@@ -41,23 +41,26 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
-    - 首夜
     - 每晚
     - 主动选择
+    - 信息型
   termIds:
     - night
-    - first-night
+    - information
     - alive
     - alignment
     - townsfolk
   abilityPattern: target_boolean_check
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第二批审核（按中文原文核对）
     timing:
       phase: each_night_star
       event: null
@@ -101,7 +104,7 @@ abilityData:
       fields:
         - key: answer
           type: boolean
-          label: 同一阵营
+          label: 与邻近存活玩家同阵营
           told: true
           required: true
           optionsSource: custom

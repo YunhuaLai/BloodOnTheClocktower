@@ -41,8 +41,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
     - 首夜
     - 每晚
@@ -56,11 +54,16 @@ abilityData:
     - evil
     - minion
     - demon
-  abilityPattern: choose_player_death
+  abilityPattern: choose_player_effect
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第二批审核（按中文原文核对）
     timing:
       phase: each_night
       event: null
@@ -71,6 +74,8 @@ abilityData:
       - kind: choose_player
         count: 1
         source: target
+      - kind: learn_role_at_target
+        targetSource: target
       - kind: protect_player
       - kind: death_or_execution_effect
   abilityMeta:
@@ -88,7 +93,7 @@ abilityData:
       fields:
         - key: seat
           type: seat
-          label: 保护对象
+          label: 变成爪牙的玩家
           required: true
           optionsSource: null
           options: null
@@ -96,6 +101,34 @@ abilityData:
           max: 15
           placeholder: null
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 3
+      fields:
+        - key: role
+          type: role
+          label: 变成的爪牙角色
+          told: false
+          required: false
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          roleTypes:
+            - minion
+        - key: victim
+          type: seat
+          label: 今晚死亡的玩家
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          nightScope: later
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: alignment_role_change
+    note: 每个夜晚选择的玩家变成邪恶的爪牙（邪恶玩家已比初始多一名时对善良玩家无效）。

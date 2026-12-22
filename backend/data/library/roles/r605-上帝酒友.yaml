@@ -39,47 +39,73 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
-    - 被动
+    - 首夜
+    - 每晚
+    - 主动选择
   termIds:
     - night
+    - first-night
     - drunk
     - minion
-  abilityPattern: no_input
+  abilityPattern: choose_player_effect
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第二批审核（按中文原文核对）
     timing:
-      phase: passive
+      phase: each_night
       event: null
       frequency: once_per_game
     actor:
-      drivenBy: storyteller
+      drivenBy: player
     operations:
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
   abilityMeta:
-    pageType: no_input
-    phaseTiming: passive
+    pageType: pick_and_record
+    phaseTiming: each_night
     eventTiming: null
     usagePattern: once_per_game
-    activationMode: passive
-    drivenBy: storyteller
-    recordable: false
+    activationMode: active
+    drivenBy: player
+    recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: effect
+          type: choice
+          label: 选择的效果
+          required: false
+          optionsSource: custom
+          options:
+            - 指定事件
+            - 全体醉酒
+          min: null
+          max: null
+          placeholder: null
+        - key: event
+          type: text
+          label: 决定的拜访日事件
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: null
     result:
       repeatMode: none
       defaultRows: 0
       fields: []
   deduction:
     status: world_effect
-    source: inferred
+    source: manual
     effectType: poison_drunk
-    note: ''
+    note: 所有拜访者可能醉酒到下个黎明。

@@ -21,7 +21,7 @@ setupMeta:
 reminders:
   - 同伴
 remindersGlobal: []
-firstNightReminder: ''
+firstNightReminder: 向所有玩家公布一名与侏儒阵营相同的玩家。
 otherNightReminder: ''
 ability: 当你加入游戏时，所有玩家会得知一名与你阵营相同的玩家。每当他被提名时，你可以杀死提名者。
 abilityData:
@@ -31,7 +31,7 @@ abilityData:
     source: role-file
     roleId: r741
     officialId: zhubiba
-    sourceHash: cb8b110151fbe2d1aa097430df5be83b2c3ac693
+    sourceHash: 288dac1040cc78647a7ad08d0f1e5365370fd42b
     sourceHashFields:
       - ability
       - type
@@ -40,42 +40,75 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
     - 首夜
+    - 主动选择
+    - 信息型
   termIds:
     - first-night
+    - information
     - nomination
     - alignment
     - traveler
-  abilityPattern: no_input
+  abilityPattern: player_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第二批审核（按中文原文核对）
     timing:
-      phase: first_night
+      phase: special
       event: null
-      frequency: once
+      frequency: variable
     actor:
-      drivenBy: storyteller
+      drivenBy: player
     operations:
-      - kind: passive_rule
+      - kind: choose_player
+        count: 1
+        source: target
+      - kind: learn_player
+        count: 1
   abilityMeta:
-    pageType: no_input
-    phaseTiming: first_night
+    pageType: pick_and_record
+    phaseTiming: special
     eventTiming: null
-    usagePattern: once
-    activationMode: passive
-    drivenBy: storyteller
-    recordable: false
+    usagePattern: variable
+    activationMode: active
+    drivenBy: player
+    recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 3
+      fields:
+        - key: kill_seat
+          type: seat
+          label: 杀死的提名者
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 3
+      fields:
+        - key: seat
+          type: seat
+          label: 公布的同阵营玩家
+          told: true
+          required: true
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+  deduction:
+    status: manual
+    source: manual
+    label: 信息型角色，但需要人工语义归类

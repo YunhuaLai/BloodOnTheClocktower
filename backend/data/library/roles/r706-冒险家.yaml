@@ -40,23 +40,24 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
-    - 首夜
     - 每晚
     - 主动选择
   termIds:
     - night
-    - first-night
     - death
     - good
     - townsfolk
-  abilityPattern: choose_player_death
+  abilityPattern: choose_player_protection
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第二批审核（按中文原文核对）
     timing:
       phase: each_night_star
       event: null
@@ -84,7 +85,7 @@ abilityData:
       fields:
         - key: seat
           type: seat
-          label: 攻击对象
+          label: 保护对象
           required: true
           optionsSource: null
           options: null
@@ -93,6 +94,7 @@ abilityData:
           placeholder: null
           seatFilter:
             - notSelf
+          distinctGroup: check
     result:
       repeatMode: none
       defaultRows: 0

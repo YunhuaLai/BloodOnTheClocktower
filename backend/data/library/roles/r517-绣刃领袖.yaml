@@ -27,8 +27,8 @@ setupMeta:
 reminders:
   - 死亡
 remindersGlobal: []
-firstNightReminder: 唤醒卡扎力，让他选择玩家变成邪恶爪牙。
-otherNightReminder: 唤醒卡扎力，让他攻击一名玩家。
+firstNightReminder: 唤醒爪牙，让他们决定谁是绣刃领袖。如果没有玩家能决定，由你决定。
+otherNightReminder: 唤醒绣刃领袖，让他攻击一名玩家。
 ability: 每个夜晚*，你要选择一名玩家：他死亡。[+0/1外来者，爪牙们决定你是谁]（佞舌&绣刃领袖：如果没有玩家能决定谁是绣刃领袖，则说书人决定谁是绣刃领袖。）
 abilityData:
   schemaVersion: 2
@@ -37,7 +37,7 @@ abilityData:
     source: role-file
     roleId: r517
     officialId: kakakakkakakakakakakakaakakak111
-    sourceHash: f7315e85d63d17c4c8006300f54aad96f4ef68b1
+    sourceHash: 8d0f89c847bc76a869d4991109514951d2a178ba
     sourceHashFields:
       - ability
       - type
@@ -46,17 +46,13 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
-    - 首夜
     - 每晚
     - 设置
     - 主动选择
   termIds:
     - night
     - setup
-    - first-night
     - death
     - outsider
     - minion
@@ -65,8 +61,13 @@ abilityData:
   abilityPattern: choose_player_death
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第二批审核（按中文原文核对）
     timing:
       phase: each_night_star
       event: null
@@ -107,6 +108,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: later
     result:
       repeatMode: none
       defaultRows: 0
