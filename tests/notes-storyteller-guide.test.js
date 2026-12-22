@@ -326,6 +326,40 @@ test("without a night order: a role set off by a death, an execution or a nomina
   assert.equal(names(await tonight(page, { phaseNumber: 1 })), "共情者 煞星");
 });
 
+test("梅花, 妖狐, 无常…: the night their own death sets something off, the step is not greyed as 已死亡", async (t) => {
+  const setOffByDeath = ["r646", "r430", "r634", "r235", "r066"].map(readRole);
+  const page = await openGuide(t, {
+    roles: [...roles, ...setOffByDeath],
+    seats: { ...Object.fromEntries(setOffByDeath.map((role, index) => [index + 1, { trueRole: role.name, status: index ? "executed" : "night-dead" }])), 6: { trueRole: "共情者", status: "night-dead" }, 7: "小恶魔" },
+  });
+  const steps = await tonight(page);
+  assert.deepEqual(steps.filter((item) => item.dormantReason).map((item) => `${item.role.name}${item.dormantReason}`), ["共情者已死亡"]);
+  for (const { name, otherNightReminder } of setOffByDeath) {
+    page.goTo(name);
+    assert.ok(page.step().includes(otherNightReminder), name);
+    assert.doesNotMatch(page.step(), /story-night-dormant">已死亡/, name);
+    page.tap("guide-done");
+  }
+  page.goTo("共情者");
+  page.tap("guide-done");
+  assert.deepEqual([...new Set(page.app.innerHTML.match(/[^>]*已行动，请核对已死亡/g))].map((text) => text.trim().split(" ")[1]), ["共情者"]);
+});
+
+test("异教徒: who knows of him on the first night, the side he joins on a later one, and he is told", async (t) => {
+  const heretic = readRole("r715");
+  const page = await openGuide(t, { roles: [...roles, heretic], phase: { phaseType: "night", phaseNumber: 1 }, seats: { 1: "异教徒", 2: "小恶魔", 3: "投毒者" } });
+  page.goTo("异教徒");
+  assert.match(page.step(), /得知他是异教徒的邪恶玩家/);
+  assert.doesNotMatch(page.step(), /加入的阵营/);
+  page.current().phaseNumber = 2;
+  page.render();
+  page.goTo("异教徒");
+  assert.doesNotMatch(page.step(), /得知他是异教徒的邪恶玩家/);
+  page.tap("set-roleinfo-field", "坏");
+  assert.deepEqual(entry(page.player(1), "result"), { team: "evil" });
+  assert.match(page.message(), /你现在的阵营：邪恶/);
+});
+
 test("煞星, 磁感实验员 and 养蛊人: who dies of it goes into the record, and an empty night is not missing", async (t) => {
   const page = await openGuide(t, {
     roles: [...roles, ...laterRoles],

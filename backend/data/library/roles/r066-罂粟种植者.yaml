@@ -1,4 +1,6 @@
 id: r066
+notesRules:
+  afterDeath: true
 name: 罂粟种植者
 type: townsfolk
 englishName: poppy-grower

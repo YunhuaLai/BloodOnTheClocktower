@@ -24,7 +24,7 @@ reminders:
   - 失去技能
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: 整局游戏限一次，当晚所有邪恶阵营的技能目标之一改为你，即使你已死亡。
+otherNightReminder: 如果落叶死亡时场上的存活玩家大于四，当晚恶魔可以行动两次。落叶生长后，改为整局游戏限一次，当晚所有邪恶阵营的技能目标之一改为他，即使他已死亡。
 ability: 如果你死亡时，场上的存活玩家大于四，当晚恶魔可以行动两次。生长：你的技能改为，整局游戏限一次，当晚所有邪恶阵营的技能目标之一改为你，即使你已死亡。
 abilityData:
   schemaVersion: 2
@@ -33,7 +33,7 @@ abilityData:
     source: role-file
     roleId: r662
     officialId: 17_guiyihuayuan
-    sourceHash: 15392bc67084d3c1736ff83602684a41af27f90b
+    sourceHash: 65e5b770d46efccf73d86aa059e6d782e8141786
     sourceHashFields:
       - ability
       - type

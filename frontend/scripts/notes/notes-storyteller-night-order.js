@@ -227,7 +227,8 @@ export function getNightDormantReason(item) {
   if (meta.eventTiming === "on_death") {
     return dead ? "" : "死亡当晚才唤醒";
   }
-  if (dead && !/即使你已死亡|即使已死亡|死亡后/.test(ability)) {
+  // 梅花, 无常: the night to act is the one after (or of) their own death.
+  if (dead && !item.role.notesRules?.afterDeath && !/即使你已死亡|即使已死亡|死亡后/.test(ability)) {
     return "已死亡";
   }
   return "";

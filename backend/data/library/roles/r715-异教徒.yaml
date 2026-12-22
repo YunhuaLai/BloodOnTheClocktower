@@ -43,7 +43,9 @@ abilityData:
       - otherNightReminder
   tags:
     - 首夜
+    - 每晚
   termIds:
+    - night
     - first-night
     - execution
     - alignment
@@ -60,20 +62,21 @@ abilityData:
       reviewedAt: '2026-12-23'
       scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: first_night
+      phase: each_night
       event: null
-      frequency: once
+      frequency: variable
     actor:
       drivenBy: storyteller
     operations:
+      - kind: learn_team
       - kind: learn_player
         count: 1
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: record_result_only
-    phaseTiming: first_night
+    phaseTiming: each_night
     eventTiming: null
-    usagePattern: once
+    usagePattern: variable
     activationMode: conditional
     drivenBy: storyteller
     recordable: true
@@ -83,7 +86,7 @@ abilityData:
       defaultRows: 0
       fields: []
     result:
-      repeatMode: once
+      repeatMode: sequence
       defaultRows: 1
       fields:
         - key: seat
@@ -99,6 +102,18 @@ abilityData:
           nightScope: first
           seatFilter:
             - notSelf
+        - key: team
+          type: team
+          label: 加入的阵营（知情者死于处决的当晚）
+          told: true
+          required: false
+          optionsSource: teams
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          nightScope: later
+          toldAs: 你现在的阵营
   deduction:
     status: world_effect
     source: manual
