@@ -112,6 +112,7 @@ abilityData:
         - key: correct
           type: boolean
           label: 是否猜中
+          told: false
           required: false
           optionsSource: custom
           options:

@@ -104,6 +104,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 都是镇民
+          told: true
           required: true
           optionsSource: custom
           options:

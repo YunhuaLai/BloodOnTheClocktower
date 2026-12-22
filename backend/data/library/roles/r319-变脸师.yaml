@@ -86,6 +86,7 @@ abilityData:
         - key: role
           type: role
           label: 疯狂证明的善良角色
+          told: false
           required: false
           optionsSource: current_script_roles
           options: null

@@ -86,6 +86,7 @@ abilityData:
         - key: note
           type: text
           label: 得知的同答案问题
+          told: true
           required: false
           optionsSource: null
           options: null

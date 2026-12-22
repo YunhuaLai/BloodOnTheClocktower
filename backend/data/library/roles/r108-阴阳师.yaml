@@ -92,6 +92,7 @@ abilityData:
         - key: good_role_1
           type: role
           label: 善良角色1
+          told: true
           required: true
           optionsSource: current_script_roles
           options: null
@@ -101,6 +102,7 @@ abilityData:
         - key: good_role_2
           type: role
           label: 善良角色2
+          told: true
           required: true
           optionsSource: current_script_roles
           options: null
@@ -110,6 +112,7 @@ abilityData:
         - key: evil_role_1
           type: role
           label: 邪恶角色1
+          told: true
           required: true
           optionsSource: current_script_roles
           options: null
@@ -119,6 +122,7 @@ abilityData:
         - key: evil_role_2
           type: role
           label: 邪恶角色2
+          told: true
           required: true
           optionsSource: current_script_roles
           options: null

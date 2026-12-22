@@ -96,6 +96,7 @@ abilityData:
         - key: demon_notified
           type: boolean
           label: 已提示恶魔
+          told: false
           required: false
           optionsSource: custom
           options:

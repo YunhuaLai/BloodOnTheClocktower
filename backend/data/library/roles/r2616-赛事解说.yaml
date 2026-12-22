@@ -98,6 +98,7 @@ abilityData:
         - key: distance
           type: number
           label: 距离
+          told: true
           required: true
           optionsSource: null
           options: null

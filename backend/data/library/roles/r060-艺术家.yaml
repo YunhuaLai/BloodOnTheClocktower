@@ -87,6 +87,7 @@ abilityData:
         - key: question
           type: text
           label: 问题
+          told: false
           required: false
           optionsSource: null
           options: null
@@ -96,6 +97,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 答案
+          told: true
           required: true
           optionsSource: custom
           options:

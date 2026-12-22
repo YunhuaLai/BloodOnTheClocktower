@@ -85,11 +85,27 @@ export function renderSeatFieldButton(field, currentValue, key, disabled, access
   `;
 }
 
+// Several seats in one written value ("3、5"): a tap adds the seat or takes it out, other words stay.
+function toggleSeatText(value, seat) {
+  const parts = splitSeatText(value);
+  const rest = parts.filter((part) => !isSeatPart(part, seat));
+  return (rest.length < parts.length ? rest : [...parts, seat]).join("、");
+}
+
+// "3" and the hand-written "3号" are the same seat.
+function isSeatPart(part, seat) {
+  return part.replace(/号$/, "") === seat;
+}
+
+function splitSeatText(value) {
+  return String(value || "").split(/[、，,\s]+/).filter(Boolean);
+}
+
 /**
  * The grid under a row. sharedData addresses the field (same attributes as the other controls);
- * nextKey is the picker to open after a pick ("" closes it).
+ * nextKey is the picker to open after a pick ("" closes it). multiple: the value is a list of seats.
  */
-export function renderSeatPicker({ field, currentValue, sharedData, key, nextKey, game, maxSeat, ownerSeat, accessibleLabel }) {
+export function renderSeatPicker({ field, currentValue, sharedData, key, nextKey, game, maxSeat, ownerSeat, accessibleLabel, multiple = false }) {
   const options = getSeatPickerOptions(game, maxSeat, field, ownerSeat);
   const hint = getSeatFilterHint(field);
   return `
@@ -103,7 +119,7 @@ export function renderSeatPicker({ field, currentValue, sharedData, key, nextKey
       <div class="notes-seat-picker-grid">
         ${options
           .map((option) => {
-            const selected = option.value === currentValue;
+            const selected = multiple ? splitSeatText(currentValue).some((part) => isSeatPart(part, option.value)) : option.value === currentValue;
             const duplicate = field.excludedSeats?.includes(option.value);
             const blocked = !selected && (duplicate || (field.distinctGroup && option.self && getSeatFilters(field).includes("notSelf")));
             const classes = [
@@ -118,7 +134,7 @@ export function renderSeatPicker({ field, currentValue, sharedData, key, nextKey
               type="button"
               class="${classes}"
               data-notes-action="pick-seat"
-              value="${selected ? "" : escapeHtml(option.value)}"
+              value="${escapeHtml(multiple ? toggleSeatText(currentValue, option.value) : selected ? "" : option.value)}"
               data-next-picker-key="${escapeHtml(selected ? key : nextKey)}"
               aria-pressed="${selected ? "true" : "false"}"
               ${blocked ? 'disabled title="' + (duplicate ? "该玩家已选" : "不可选择自己") + '"' : ""}

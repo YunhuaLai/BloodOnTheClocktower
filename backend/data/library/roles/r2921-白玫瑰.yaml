@@ -83,6 +83,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 有“漫游”标记
+          told: true
           required: true
           optionsSource: custom
           options:

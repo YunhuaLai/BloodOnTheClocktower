@@ -92,6 +92,7 @@ abilityData:
         - key: grimoire_note
           type: text
           label: 魔典记录
+          told: false
           required: false
           optionsSource: null
           options: null

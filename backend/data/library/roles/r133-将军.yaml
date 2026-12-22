@@ -90,6 +90,7 @@ abilityData:
         - key: side
           type: choice
           label: 优势阵营
+          told: true
           required: true
           optionsSource: custom
           options:

@@ -93,6 +93,7 @@ abilityData:
         - key: seat
           type: seat
           label: 醉酒者
+          told: false
           required: false
           optionsSource: null
           options: null

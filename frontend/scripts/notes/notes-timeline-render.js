@@ -4,6 +4,7 @@ import { countAliveForDay, countPlayersOnDay, findDeadVoteConflict, getDayAliveC
 import { newTimelineTypeOptions, state, timelineTypeOptions } from "../state.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
 import { formatPhaseLabel, getMaxSeatNumber, getPlayerLabel, isTravellerPlayer } from "./notes-core.js";
+import { renderNightfallBar } from "./notes-storyteller-phase-bar.js";
 import { cloneSuspectedRoles, onNotesSpaceChange } from "../notes-state.js";
 import { history } from "./notes-history.js";
 import { renderBeyondWorldlineAnalysis } from "./notes-worldline-analysis.js";
@@ -710,7 +711,7 @@ function renderPhaseMainAction(game) {
   if (editingDay) {
     main = renderDayRecordPanel(game, editingDay, true);
   } else if (game.phaseType === "day") {
-    main = renderDayRecordPanel(game, Number(game.phaseNumber) || 1, false);
+    main = renderDayRecordPanel(game, Number(game.phaseNumber) || 1, false) + renderNightfallBar(game);
   } else {
     main = renderComposeEntry(game);
   }

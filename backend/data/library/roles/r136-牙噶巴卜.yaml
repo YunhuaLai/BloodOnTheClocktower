@@ -89,6 +89,7 @@ abilityData:
         - key: phrase
           type: text
           label: 秘密短语
+          told: true
           required: true
           optionsSource: null
           options: null

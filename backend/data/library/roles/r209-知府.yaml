@@ -86,6 +86,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 今天有非镇民且非旅行者死亡吗？
+          told: true
           required: true
           optionsSource: custom
           options:

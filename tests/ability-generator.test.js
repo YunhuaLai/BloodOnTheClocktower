@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   carryFieldAliases,
+  carryToldMarks,
   hasOnlyGeneratedFields,
   inferUsagePattern,
   isOwnAction,
@@ -156,6 +157,18 @@ test("renamed keys are kept as aliases so saved notes stay readable", () => {
   // Existing aliases survive a regeneration that keeps the key.
   const again = carryFieldAliases(after, schema([{ key: "seat", type: "seat" }], [{ key: "role", type: "role" }]));
   assert.deepEqual(again.interactionSchema.result.fields[0].aliases, ["outsider_role", "very_old"]);
+});
+
+test("told marks survive a regeneration that keeps the field, and never move to another one", () => {
+  const schema = (result) => ({ interactionSchema: { target: { fields: [] }, result: { fields: result } } });
+  const before = schema([
+    { key: "hit", type: "boolean", label: "是否", told: false }, { key: "note", type: "text", label: "记录" }, { key: "seat", type: "seat", label: "得知玩家", told: true },
+  ]);
+  const after = carryToldMarks(before, schema([
+    { key: "hit", type: "boolean", label: "是否", required: true }, { key: "note", type: "text", label: "记录" }, { key: "seat1", type: "seat", label: "候选1" },
+  ]));
+  assert.equal(JSON.stringify(after.interactionSchema.result.fields[0]), '{"key":"hit","type":"boolean","label":"是否","told":false,"required":true}');
+  assert.deepEqual(after.interactionSchema.result.fields.slice(1).map((field) => "told" in field), [false, false]);
 });
 
 test("only untouched generator output counts as generated", () => {

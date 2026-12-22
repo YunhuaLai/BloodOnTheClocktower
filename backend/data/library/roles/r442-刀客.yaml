@@ -106,6 +106,7 @@ abilityData:
         - key: role
           type: role
           label: 得知的爪牙角色
+          told: true
           required: false
           optionsSource: current_script_roles
           options: null

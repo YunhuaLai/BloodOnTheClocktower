@@ -87,6 +87,7 @@ abilityData:
         - key: seat
           type: seat
           label: 得知玩家
+          told: true
           required: true
           optionsSource: null
           options: null
@@ -96,6 +97,7 @@ abilityData:
         - key: character_type
           type: character_type
           label: 角色类型
+          told: true
           required: true
           optionsSource: character_types
           options: null

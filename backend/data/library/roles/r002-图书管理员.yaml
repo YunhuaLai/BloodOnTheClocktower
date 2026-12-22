@@ -93,6 +93,7 @@ abilityData:
         - key: seat1
           type: seat
           label: 候选1
+          told: true
           required: false
           optionsSource: null
           options: null
@@ -102,6 +103,7 @@ abilityData:
         - key: seat2
           type: seat
           label: 候选2
+          told: true
           required: false
           optionsSource: null
           options: null
@@ -111,6 +113,7 @@ abilityData:
         - key: role
           type: role
           label: 外来者角色
+          told: true
           required: false
           optionsSource: current_script_roles
           options: null
@@ -122,6 +125,7 @@ abilityData:
         - key: no_outsider
           type: boolean
           label: 无外来者
+          told: true
           exclusive: true
           required: false
           optionsSource: custom

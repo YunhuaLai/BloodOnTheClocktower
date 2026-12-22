@@ -106,6 +106,7 @@ abilityData:
         - key: swapped
           type: boolean
           label: 换成恶魔
+          told: false
           required: false
           optionsSource: custom
           options:

@@ -86,6 +86,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 包含恶魔或你自己
+          told: true
           required: true
           optionsSource: custom
           options:

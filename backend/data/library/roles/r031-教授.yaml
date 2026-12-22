@@ -105,6 +105,7 @@ abilityData:
         - key: revived
           type: boolean
           label: 复活成功
+          told: false
           required: false
           optionsSource: custom
           options:

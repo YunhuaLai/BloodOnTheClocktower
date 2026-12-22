@@ -121,6 +121,7 @@ abilityData:
         - key: seat1_choice
           type: choice
           label: 1的决定
+          told: false
           required: false
           optionsSource: custom
           options:
@@ -132,6 +133,7 @@ abilityData:
         - key: seat2_choice
           type: choice
           label: 2的决定
+          told: false
           required: false
           optionsSource: custom
           options:
@@ -143,6 +145,7 @@ abilityData:
         - key: seat3_choice
           type: choice
           label: 3的决定
+          told: false
           required: false
           optionsSource: custom
           options:

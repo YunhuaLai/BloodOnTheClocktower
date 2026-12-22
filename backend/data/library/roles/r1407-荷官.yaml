@@ -93,6 +93,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 能被该数字整除
+          told: true
           required: true
           optionsSource: custom
           options:

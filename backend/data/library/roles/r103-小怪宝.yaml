@@ -104,6 +104,7 @@ abilityData:
         - key: death_seat
           type: seat
           label: 当晚死亡
+          told: false
           required: false
           optionsSource: null
           options: null

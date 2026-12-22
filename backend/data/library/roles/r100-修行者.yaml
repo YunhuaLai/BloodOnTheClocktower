@@ -89,6 +89,7 @@ abilityData:
         - key: direction
           type: choice
           label: 最近邪恶方向
+          told: true
           required: true
           optionsSource: custom
           options:

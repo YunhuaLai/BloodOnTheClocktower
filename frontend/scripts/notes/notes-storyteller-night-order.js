@@ -1,0 +1,142 @@
+import { getRoleById } from "../catalog-helpers.js";
+import { getClaimRoleOptions, getGameScript } from "../notes-claims.js";
+import { getRoleByLooseName } from "./notes-storyteller-actions.js";
+
+// Who acts tonight, in what order: the steps of the night guide and of the 每晚助手 list.
+
+function getScriptNightOrders(game) {
+  const script = getGameScript(game);
+  return {
+    first: Array.isArray(script?.nightOrder?.first) ? script.nightOrder.first : [],
+    other: Array.isArray(script?.nightOrder?.other) ? script.nightOrder.other : [],
+  };
+}
+
+function hasScriptNightOrder(game) {
+  const orders = getScriptNightOrders(game);
+  return Boolean(orders.first.length || orders.other.length);
+}
+
+function getNightOrderForGame(game, assignedRoles) {
+  const hasAssignments = assignedRoles.length > 0;
+  const isFirstNight = game.phaseNumber <= 1;
+  const orders = getScriptNightOrders(game);
+  const previewOrder = isFirstNight ? orders.first : orders.other;
+
+  if (!hasAssignments) {
+    return previewOrder
+      .map((roleId, index) => {
+        const role = getRoleById(roleId);
+        return role
+          ? {
+              player: null,
+              role,
+              order: index,
+              fromNightOrder: true,
+              useFirstNightAction: isFirstNight,
+            }
+          : null;
+      })
+      .filter(Boolean);
+  }
+
+  if (!orders.first.length && !orders.other.length) {
+    return [];
+  }
+
+  return assignedRoles
+    .map((item, fallbackIndex) => {
+      if (!item.role?.id) {
+        return null;
+      }
+
+      const useFirstNightAction = isFirstNight || Boolean(item.newRoleFirstNight);
+      const nightOrder = useFirstNightAction ? orders.first : orders.other;
+      const orderIndex = nightOrder.indexOf(item.role.id);
+      if (orderIndex === -1) {
+        return null;
+      }
+
+      return {
+        ...item,
+        order: orderIndex + (useFirstNightAction ? 0 : orders.first.length),
+        fallbackOrder: fallbackIndex,
+        fromNightOrder: true,
+        useFirstNightAction,
+      };
+    })
+    .filter(Boolean)
+    .sort((left, right) => left.order - right.order || left.fallbackOrder - right.fallbackOrder);
+}
+
+export function getNightOrderRoles(game) {
+  const assignedRoles = game.players
+    .map((player) => ({
+      player,
+      role: getRoleByLooseName(player?.trueRole, game),
+      newRoleFirstNight: Boolean(player.newRoleFirstNight),
+    }))
+    .filter((item) => item.role);
+  const hasAssignments = assignedRoles.length > 0;
+  const orderedRoles = getNightOrderForGame(game, assignedRoles);
+  const source = orderedRoles.length
+    ? orderedRoles
+    : hasAssignments
+      ? hasScriptNightOrder(game)
+        ? []
+        : assignedRoles
+      : getClaimRoleOptions(game)
+          .filter((role) => role.type !== "fabled")
+          .map((role) => ({ player: null, role }));
+
+  return source
+    .map((item, index) => {
+      const timing = item.role.abilityData?.abilityMeta?.phaseTiming || "";
+      const firstReminder = item.role.firstNightReminder || "";
+      const otherReminder = item.role.otherNightReminder || "";
+      const useFirstNightAction =
+        item.useFirstNightAction ?? Boolean(game.phaseNumber <= 1 || item.newRoleFirstNight);
+      const reminder = useFirstNightAction
+        ? firstReminder || otherReminder
+        : otherReminder;
+      const hasNightAction =
+        item.fromNightOrder ||
+        Boolean(reminder) ||
+        (useFirstNightAction
+          ? ["setup", "first_night", "each_night", "each_night_star", "night"].includes(timing)
+          : ["each_night", "each_night_star", "night"].includes(timing));
+
+      return {
+        ...item,
+        order: item.order ?? index,
+        timing,
+        firstReminder,
+        otherReminder,
+        useFirstNightAction,
+        hasNightAction,
+        dormantReason: getNightDormantReason(item),
+      };
+    })
+    .filter((item) => item.hasNightAction);
+}
+
+const nightDeadStatuses = ["night-dead", "executed"];
+
+/**
+ * Why an assigned role probably does not wake tonight, or "". The step stays listed (greyed) because the
+ * grimoire may not be updated yet: a 守鸦人 killed tonight still wakes.
+ */
+export function getNightDormantReason(item) {
+  if (!item?.player || !item.role) {
+    return "";
+  }
+  const dead = nightDeadStatuses.includes(item.player.status);
+  const meta = item.role.abilityData?.abilityMeta || {};
+  if (meta.eventTiming === "on_death") {
+    return dead ? "" : "死亡当晚才唤醒";
+  }
+  if (dead && !/即使你已死亡|即使已死亡|死亡后/.test(String(item.role.ability || ""))) {
+    return "已死亡";
+  }
+  return "";
+}

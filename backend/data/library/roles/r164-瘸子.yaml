@@ -95,6 +95,7 @@ abilityData:
         - key: side
           type: choice
           label: 角色表上的位置
+          told: true
           required: true
           optionsSource: custom
           options:

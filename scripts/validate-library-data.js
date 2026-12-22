@@ -516,6 +516,9 @@ function validateReviewedAbility(ability, role, reviewedDrift) {
       if (field?.tone !== undefined && field.tone !== null && (field.type !== "boolean" || !["evil", "good", "neutral"].includes(field.tone))) {
         addError(`${where} tone must be evil, good or neutral on a boolean field`);
       }
+      if (field?.told !== undefined && (typeof field.told !== "boolean" || section !== "result")) {
+        addError(`${where} told must be true/false on a result field (omit it when undecided)`);
+      }
       if (field?.aliases !== undefined && field.aliases !== null) {
         const sectionKeys = new Set(fields.map((item) => item?.key));
         if (
@@ -646,6 +649,15 @@ function validateDeductionProfile(ability) {
         addError(
           `role.abilityData ${label(ability)} deduction.templates[${index}].information may only be false (omit it for information)`,
         );
+      }
+      // An effect is not something the storyteller tells: the two marks must not contradict each other.
+      if (template?.information === false) {
+        const keys = Object.values(template).flatMap((reference) => (reference?.source === "result" ? reference.keys || [] : []));
+        (ability.interactionSchema?.result?.fields || [])
+          .filter((field) => field?.told === true && keys.includes(field.key))
+          .forEach((field) => addError(
+            `role.abilityData ${label(ability)} result.${field.key} is told: true but deduction.templates[${index}] says information: false`,
+          ));
       }
     });
   }

@@ -43,6 +43,11 @@
   - `reviewed` 的角色带 `abilitySemantics.review`（审核者、`reviewerKind: ai|human`、日期、范围）；`ai` 表示 AI 审核、尚未经维护者抽查。`sync-*` 脚本不会改写已审核角色的 `abilityPattern` 和 `deduction`
   - 用 `npm run ability-review:audit -- --script=s001` 按剧本收录数查看审核进度，报告写到 `tmp/`
 - `abilityData.deduction.templates` 里的一条模板可以加 `information: false`：玩家记录的是能力的效果，不是说书人给的信息（猎手的目标死没死、赌徒猜完死没死、道士选中恶魔后死没死）。涡流只让镇民**得到的信息**为假，这类记录照常约束世界，但既不能用涡流解释，也不与涡流矛盾。得知的内容一律不写这个字段
+- `abilityData.interactionSchema.result.fields` 里的字段可以加 `told`：说书人要不要把这个值告诉行动的玩家。说书人夜间向导只把 `told: true` 的字段自动带进「实际告知」和大字展示
+  - `told: true`：能力文字明写玩家会得知，而且字段记的就是得知的内容（共情者的数字、洗衣妇的两个座位和角色）
+  - `told: false`：说书人自己的记录，玩家不会得知（驱魔人是否选中恶魔、水手谁醉酒、心上人让谁醉酒），或玩家自己说的、选的内容（艺术家的问题）
+  - 不写：拿不准，或字段是笼统的「记录」。向导不会自动带出，由说书人手写。新增角色、导入后重新生成的字段默认就是这样，不会误展示
+  - 和 `information: false` 的区别：`information` 写在推理模板上，决定涡流能不能让这条记录为假；`told` 写在字段上，只决定夜间向导展示什么，推理不读它。`information: false` 引用的结果字段不能是 `told: true`（`npm run validate:data` 会检查）；反过来，`told: false` 不代表要写 `information: false`
 - `abilityData.deduction.worldEffects`（可选，手写）告诉推理模块这个角色在场时世界可以怎样变化。可以写在任何 `status` 下；没有 `deduction` 的角色先补 `status: world_effect` 和 `effectType`。每项一个 `type`，各类型的字段如下（以 `frontend/scripts/deduction/effects.js` 的 `WORLD_EFFECT_SPEC` 为准，`npm run validate:data` 会校验）：
 
   | `type` | 含义 | 字段 | 例子 |

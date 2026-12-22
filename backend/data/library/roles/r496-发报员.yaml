@@ -107,6 +107,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 和昨晚选择的相等
+          told: true
           required: true
           optionsSource: custom
           options:

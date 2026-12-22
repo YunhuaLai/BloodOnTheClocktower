@@ -1,0 +1,519 @@
+import { getDraftOrPlayer, clampNumber, onNotesSpaceChange } from "../notes-state.js";
+import { typeLabels } from "../state.js";
+import { escapeHtml } from "../utils.js";
+import { nightReview } from "./night-review.js";
+import { formatPhaseLabel, getMaxSeatNumber } from "./notes-core.js";
+import {
+  ensureRoleInfoMatchesClaim,
+  formatRoleInfoPairText,
+  formatRoleInfoRowTexts,
+  getChoiceLabel,
+  getRoleInfoRows,
+  isExclusiveField,
+  isExclusiveValueOn,
+} from "./notes-role-info.js";
+import { getExclusiveDisabledKeys, renderRoleInfoForm } from "./notes-role-info-fields.js";
+import { buildRoleInfoForm, getRoleInfoPhaseRowLabel } from "./notes-role-info-form.js";
+import { findRoleInfoRecord, getGamePhase } from "./notes-role-info-records.js";
+import { getOpenSeatPickerKey, getSeatPickerKey, renderSeatPicker, setOpenSeatPickerKey } from "./notes-role-info-seat-picker.js";
+import { getRoleByLooseName } from "./notes-storyteller-actions.js";
+import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
+import { isScreenSettling, markScreenChange } from "./notes-storyteller-tap-guard.js";
+import { createTruthRowRenderer } from "./notes-storyteller-truth-render.js";
+
+// 夜间向导: one step per screen. What is filled in goes into the player's ability record, the same record
+// the rest of the app reads (timeline, 已告知记录, deduction). game.storyteller.nights[night] keeps only how
+// far the night has got: { steps: { [key]: { status, message, target } }, cursor, finished }.
+// - message: 实际告知 as rewritten by hand; blank means "as recorded" (see formatToldMessage).
+// - target: a target in words, for abilities without fields and in games from before the two were joined.
+
+const isBlank = (value) => !String(value ?? "").trim();
+const isSeatField = (field) => ["seat", "player"].includes(field?.type);
+
+/** The ability record form of a night step (this phase only), for the guide and the 每晚助手 list. */
+export function buildNightRecord(item, game) {
+  const draft = getDraftOrPlayer(item.player);
+  const abilityData = item.role.abilityData || null;
+  const roleInfo = ensureRoleInfoMatchesClaim({ ...draft, claim: draft.trueRole }, game);
+  return {
+    draft,
+    abilityData,
+    roleInfo,
+    form: buildRoleInfoForm({ abilityData, roleInfo, player: draft, game, scope: "current" }),
+  };
+}
+
+export function renderNightRecord(item, game, { draft, abilityData, roleInfo, form } = buildNightRecord(item, game)) {
+  if (!form.rows.length) {
+    return "";
+  }
+
+  const renderRowExtra = createTruthRowRenderer({
+    abilityData,
+    sourceRole: item.role,
+    source: draft,
+    game,
+    resolveRole: (name) => getRoleByLooseName(name, game),
+    rows: getRoleInfoRows(roleInfo),
+    getEntries: (row) => {
+      const record = findRoleInfoRecord(roleInfo, row.phaseType, row.phaseNumber);
+      return {
+        target: record?.targetEntries?.[row.entryIndex] || {},
+        result: record?.resultEntries?.[row.entryIndex] || {},
+      };
+    },
+  });
+  return `
+    <div class="story-night-record-grid">
+      ${renderRoleInfoForm(form, {
+        game,
+        maxSeat: getGameSeatCount(game),
+        hint: "玩家选择 / 给出的信息",
+        playerId: item.player.id,
+        className: "story-night-record-section",
+        renderRowExtra,
+      })}
+    </div>
+  `;
+}
+
+function getGameSeatCount(game) {
+  return clampNumber(getMaxSeatNumber(game) || 15, 1, 25);
+}
+
+function formatToldValue(field, value) {
+  const text = String(value).trim();
+  if (field.type === "team") {
+    return { good: "善良", evil: "邪恶" }[text] || text;
+  }
+  if (field.type === "character_type") {
+    return typeLabels[text] || text;
+  }
+  return ["boolean", "choice", "status"].includes(field.type) ? getChoiceLabel(text) : text;
+}
+
+const isFilled = (cell) => !isBlank(cell.value);
+const getResultCells = (row) => row.cells.filter((cell) => cell.section === "result");
+const getExclusiveOn = (cells) => cells.find((cell) => isExclusiveField(cell.field) && isExclusiveValueOn(cell.value));
+
+/**
+ * What the player is told of the recorded result, as it is held up to them: "2号、8号 / 共情者", "1", "是".
+ * Only fields the role data marks `told: true`: the storyteller also records what the player never learns
+ * (驱魔人: whether the demon was chosen). Nothing until every one of them is filled, because half an answer
+ * gives away the other half (one seat with its role). Seats and roles are put in an order of their own, or
+ * the first one, usually the true one, would stand out. Seats and roles speak for themselves; any other
+ * answer is named once there is more than one of them.
+ */
+export function formatToldMessage(form) {
+  const texts = [];
+  for (const row of form.rows) {
+    const cells = getResultCells(row).filter((cell) => cell.field.told === true);
+    const none = getExclusiveOn(cells);
+    if (none) {
+      texts.push(none.field.label);
+      continue;
+    }
+
+    const learnt = cells.filter((cell) => !isExclusiveField(cell.field));
+    if (!learnt.some(isFilled)) {
+      continue;
+    }
+    if (!learnt.every(isFilled)) {
+      return "";
+    }
+
+    const pick = (test) => learnt.filter((cell) => test(cell.field));
+    const seats = pick(isSeatField).map((cell) => String(cell.value).trim())
+      .sort((left, right) => Number(left) - Number(right)).map((seat) => `${seat}号`).join("、");
+    const roles = pick((field) => field.type === "role").map((cell) => String(cell.value).trim())
+      .sort((left, right) => left.localeCompare(right, "zh-Hans-CN")).join("、");
+    const answers = pick((field) => !isSeatField(field) && field.type !== "role");
+    const named = answers.length > 1 || (answers.length && roles);
+    texts.push([
+      seats,
+      roles,
+      ...answers.map(({ field, value }) => `${named ? `${field.label}：` : ""}${formatToldValue(field, value)}`),
+    ].filter(Boolean).join("\n"));
+  }
+  return texts.join("\n");
+}
+
+/** What the record of a confirmed step still lacks in its result: "none", "part" or "". */
+function getResultGap(form) {
+  const rows = form.rows.filter((row) => getResultCells(row).length);
+  const started = rows.filter((row) => row.cells.some(isFilled));
+  const isShort = (row) => {
+    const cells = getResultCells(row);
+    // "Or there is none" stands for the other fields, so they are only optional in the schema.
+    const either = cells.some((cell) => isExclusiveField(cell.field));
+    return !getExclusiveOn(cells)
+      && cells.some((cell) => !isFilled(cell) && !isExclusiveField(cell.field) && (cell.field.required || either));
+  };
+  if (!(started.length ? started : rows.slice(0, 1)).some(isShort)) {
+    return "";
+  }
+  return rows.some((row) => getResultCells(row).some(isFilled)) ? "part" : "none";
+}
+
+function getToldMessage(item, game) {
+  return item?.player ? formatToldMessage(buildNightRecord(item, game).form) : "";
+}
+
+export function nightProgress(items, saved = {}) {
+  const keys = items.map(({ player, role }) => JSON.stringify([player?.id, role.id]));
+  const pending = keys.filter((key) => saved.steps?.[key]?.status !== "done");
+  const current = keys.includes(saved.cursor) ? saved.cursor : pending[0];
+  return { keys, pending, current, index: keys.indexOf(current) };
+}
+
+// Every step confirmed or skipped, and none opened again since: the guide shows the way to the day.
+function isNightWalked(keys, saved) {
+  return keys.every((key) => saved.steps?.[key]?.status) && Boolean(saved.finished || !keys.includes(saved.cursor));
+}
+
+// The step after a confirmed or skipped one: the next that still waits, wherever it is.
+function getNextStep(keys, steps, index) {
+  const waits = (key) => !steps[key]?.status;
+  return keys.find((key, position) => position > index && waits(key)) || keys.find(waits) || "";
+}
+
+// The step whose first empty seat has been opened, so closing the seats by hand keeps them closed.
+let openedStep = "";
+onNotesSpaceChange(() => { openedStep = ""; });
+
+/** Opens the seats of the first empty seat field on the next render (a suggestion has filled some of them). */
+export function openNextGuideSeat() {
+  openedStep = "";
+}
+
+function openFirstEmptySeat(stepId, form, playerId) {
+  if (openedStep === stepId) {
+    return;
+  }
+  openedStep = stepId;
+  for (const row of form.rows) {
+    const disabled = getExclusiveDisabledKeys(row.cells);
+    const cell = row.cells.find(({ section, field, value }) =>
+      isSeatField(field) && isBlank(value) && !disabled.has(`${section}:${field.key}`));
+    if (cell) {
+      setOpenSeatPickerKey(getSeatPickerKey(playerId, cell.section, row.entryIndex, cell.field.key, row));
+      return;
+    }
+  }
+  setOpenSeatPickerKey("");
+}
+
+const guideButton = (action, label, { key = "", className = "secondary-link" } = {}) =>
+  `<button type="button" class="${className}" data-notes-action="guide-${action}" data-step="${escapeHtml(key)}">${escapeHtml(label)}</button>`;
+
+// A target in words: abilities without target fields, and what an older game has written there.
+function renderWrittenTarget(item, game, target, hasForm) {
+  const input = `<input data-target-seat value="${escapeHtml(target)}" placeholder="座位号或名称" autocomplete="off">`;
+  if (hasForm) {
+    return `<label class="story-guide-field"><span>早先手写的行动目标（没有写进技能记录）</span>${input}</label>`;
+  }
+
+  const field = { key: "target", type: "seat", label: "行动目标" };
+  const key = getSeatPickerKey(item.player.id, "guide", 0, field.key, getGamePhase(game));
+  const isOpen = key === getOpenSeatPickerKey();
+  return `
+    <div class="story-guide-field">
+      <label><span>行动目标（没有就留空）</span>${input}</label>
+      <button type="button" class="secondary-link" data-notes-action="toggle-seat-picker" data-seat-picker-key="${escapeHtml(isOpen ? "" : key)}" aria-expanded="${isOpen}">${isOpen ? "收起座位" : "点选座位"}</button>
+      ${
+        isOpen
+          ? renderSeatPicker({
+              field,
+              currentValue: target,
+              sharedData: "data-target-seat",
+              key,
+              nextKey: key,
+              game,
+              maxSeat: getGameSeatCount(game),
+              ownerSeat: Number(item.player.seat) || 0,
+              multiple: true,
+            })
+          : ""
+      }
+    </div>
+  `;
+}
+
+function renderToldMessage(item, form, message, told) {
+  const rewritten = !isBlank(message);
+  const differs = rewritten && !isBlank(told) && message !== told;
+  const text = rewritten ? message : told;
+  const rows = Math.min(text.split("\n").length, 4);
+  const results = form.sections.filter((section) => section.key === "result").flatMap((section) => section.fields);
+  const body = `
+    <div class="story-guide-message">
+      <label class="story-guide-field">
+        <span>实际告知（大字展示这段文字）${differs ? " · 已手改" : ""}</span>
+        <textarea rows="${rows}" placeholder="${results.some((field) => field.told === true) ? "上面填齐后自动带出" : "写下要给玩家看的话"}" data-message-text>${escapeHtml(text)}</textarea>
+      </label>
+      ${guideButton("show", "大字展示")}
+      ${differs ? guideButton("auto", `改回按记录：${told.replace(/\n/g, " ")}`) : ""}
+    </div>
+  `;
+  // Nothing to tell for an ability that only picks a target, or whose result the player never learns:
+  // folded away unless something was written. Undecided fields leave it open, for the storyteller to write.
+  return !form.rows.length || results.some((field) => field.told !== false)
+    ? body
+    : `<details class="story-guide-fold" data-details-key="${escapeHtml(`story-night:message:${item.player.id}:${item.role.id}`)}"${rewritten ? " open" : ""}>
+        <summary>告知玩家（可选）</summary>
+        ${body}
+      </details>`;
+}
+
+function renderStep(item, game, step, index) {
+  const record = buildNightRecord(item, game);
+  const { form } = record;
+  const { player, role } = item;
+  if (step.status || item.dormantReason) {
+    openedStep = "";
+  } else {
+    openFirstEmptySeat(JSON.stringify([game.id, game.phaseNumber, player.id, role.id]), form, player.id);
+  }
+  // The form's rows are all of this night: only a label that says more (a second entry, a rule) is worth a line.
+  const nightLabel = getRoleInfoPhaseRowLabel(game.phaseType, Number(game.phaseNumber), 0, record.abilityData);
+  form.rows.forEach((row) => {
+    if (row.label === nightLabel) row.label = "";
+  });
+  const reminder = (item.useFirstNightAction && item.firstReminder) || item.otherReminder || role.ability || "按角色能力处理。";
+  const badges = [
+    item.dormantReason,
+    { poisoned: "中毒", drunk: "醉酒" }[player.condition],
+    item.newRoleFirstNight ? "新入场" : "",
+    { done: "已确认", skip: "已跳过" }[step.status],
+  ].filter(Boolean);
+  return `
+    <div class="story-guide-title">
+      <h3>第 ${index + 1} 步 · ${escapeHtml(`${player.seat}号 ${role.name}`)}</h3>
+      ${player.name ? `<span>${escapeHtml(player.name)}</span>` : ""}
+      ${badges.map((badge) => `<em class="story-night-dormant">${escapeHtml(badge)}</em>`).join("")}
+    </div>
+    <p class="story-guide-reminder">${escapeHtml(reminder)}</p>
+    ${renderNightRecord(item, game, record)}
+    ${!form.rows.length || !isBlank(step.target) ? renderWrittenTarget(item, game, step.target || "", form.rows.length > 0) : ""}
+    ${renderToldMessage(item, form, step.message, formatToldMessage(form))}
+  `;
+}
+
+function renderWalked(saved) {
+  return `
+    <div class="story-guide-title"><h3>${saved.finished ? "本夜已结束" : "本夜步骤都处理完了"}</h3></div>
+    <p class="story-guide-reminder">天亮前核对状态到期和特殊规则，手动更新标记。</p>
+  `;
+}
+
+function formatStepRecord(item, game, step) {
+  const { form, abilityData, roleInfo } = buildNightRecord(item, game);
+  const record = findRoleInfoRecord(roleInfo, game.phaseType, Number(game.phaseNumber));
+  const texts = form.rows.map((row) => {
+    const { targetText, resultText } = formatRoleInfoRowTexts(
+      record?.targetEntries?.[row.entryIndex] || {}, record?.resultEntries?.[row.entryIndex] || {}, abilityData);
+    return formatRoleInfoPairText(targetText, resultText);
+  });
+  return texts.filter(Boolean).join("；") || [step.target, step.message].filter((text) => !isBlank(text)).join("→");
+}
+
+// 天亮前核对. Confirming a step takes one tap, so one confirmed without the target or the result it asks for
+// is pointed out. What was only written in words (in games from before the two were joined) counts too.
+function reviewNight(items, keys, steps = {}, game) {
+  const checked = items.map((item, index) => {
+    if (!item.player || item.dormantReason) return item;
+    const step = steps[keys[index]] || {};
+    const { form } = buildNightRecord(item, game);
+    const targets = form.rows.flatMap((row) => row.cells).filter((cell) => cell.section === "target");
+    const gap = getResultGap(form);
+    return {
+      ...item,
+      missingTarget: isBlank(step.target) && targets.length > 0 && !targets.some(isFilled),
+      missingResult: gap === "none" && !isBlank(step.message) ? "" : gap,
+    };
+  });
+  return nightReview(checked, keys, steps);
+}
+
+export function renderGuide(game, items) {
+  if (game.phaseType !== "night" || !items.some((item) => item.player)) return "";
+  const saved = game.storyteller?.nights?.[game.phaseNumber] || {};
+  const { keys, pending, current, index } = nightProgress(items, saved);
+  const walked = isNightWalked(keys, saved);
+  const item = walked ? null : items[index];
+  const affected = game.players
+    .filter((player) => ["drunk", "poisoned"].includes(player.condition))
+    .map((player) => `${player.seat}号${player.condition === "drunk" ? "醉酒" : "中毒"}`);
+  const review = reviewNight(items, keys, saved.steps, game);
+  const dayLabel = formatPhaseLabel("day", game.phaseNumber);
+  const previous = walked ? keys[keys.length - 1] : keys[index - 1];
+  const reviewButtons = `
+    <div class="story-guide-jumps">
+      ${review.map((entry) => guideButton("jump", entry.label, { key: entry.key })).join("") || "<span>未发现待核对项</span>"}
+    </div>
+  `;
+  const steps = `
+    <div class="story-guide-steps">
+      ${keys
+        .map((key, position) => {
+          const step = saved.steps?.[key] || {};
+          const { player, role, dormantReason } = items[position];
+          const label = { done: "✓", skip: "已跳过" }[step.status] || "待办";
+          return `<button type="button" class="story-guide-step${dormantReason ? " is-dormant" : ""}${item && key === current ? " is-current" : ""}" data-notes-action="guide-jump" data-step="${escapeHtml(key)}">
+            <b>${position + 1}</b>
+            <strong>${escapeHtml(`${player.seat}号 ${role.name}`)}</strong>
+            <span>${escapeHtml(formatStepRecord(items[position], game, step) || dormantReason)}</span>
+            <small>${escapeHtml(label)}</small>
+          </button>`;
+        })
+        .join("")}
+    </div>
+  `;
+  return `<div class="story-night-detail story-guide" data-guide data-step="${escapeHtml(item ? current : "")}" data-player-id="${escapeHtml(item?.player.id || "")}">
+    <div class="story-guide-head">
+      <strong>夜间向导 · 已确认 ${keys.length - pending.length}/${keys.length}${saved.finished && walked ? " · 已结束" : ""}</strong>
+      <span>醉毒：${escapeHtml(affected.join("、") || "无")}</span>
+    </div>
+    <div class="story-guide-body">
+      ${item ? renderStep(item, game, saved.steps?.[current] || {}, index) : renderWalked(saved)}
+      ${walked ? reviewButtons + steps : ""}
+    </div>
+    <div class="story-guide-actions">
+      ${previous ? guideButton("jump", "上一步", { key: previous }) : ""}
+      ${
+        walked
+          ? guideButton("finish", `天亮 · 进入${dayLabel}`, { className: "primary-link" })
+          : `${guideButton("skip", "跳过")}${guideButton("done", "确认继续", { className: "primary-link" })}`
+      }
+    </div>
+    ${
+      walked
+        ? ""
+        : `<details class="story-guide-fold" data-details-key="story-night:steps">
+            <summary>全部步骤 · 共 ${keys.length} 步</summary>
+            ${steps}
+          </details>`
+    }
+    ${
+      walked
+        ? ""
+        : `<details class="story-guide-fold" data-details-key="story-night:review">
+            <summary>天亮前核对 · ${pending.length} 项待复核</summary>
+            <p>点击返回对应步骤。检查提示仅供裁定，特殊能力和状态到期请手动核实。</p>
+            ${reviewButtons}
+            ${guideButton("finish", `提前天亮 · 进入${dayLabel}`)}
+          </details>`
+    }
+  </div>`;
+}
+
+// Which of the guide's own two fields this is; the ability fields next to them save as they do elsewhere.
+export function getGuideField(target) {
+  if (target.matches?.("[data-target-seat]")) return "target";
+  return target.matches?.("[data-message-text]") ? "message" : "";
+}
+
+// Typing in the guide's two fields is kept at once, without a re-render: tapping anything else on the
+// page draws the guide again from what is stored. The step is the one the fields were drawn for.
+export function updateNightGuideDraft(game, target) {
+  const field = getGuideField(target);
+  const key = field && target.closest("[data-guide]")?.dataset.step;
+  if (!key || game?.phaseType !== "night" || !game.storyteller) return "";
+  const nights = game.storyteller.nights ||= {};
+  const saved = nights[game.phaseNumber] ||= { steps: {} };
+  (saved.steps[key] ||= {})[field] = target.value;
+  saved.cursor = key;
+  return key;
+}
+
+/** Typing in an ability field redraws nothing, so 实际告知 follows it here (unless rewritten by hand). */
+export function refreshToldMessage(game, target) {
+  const root = target.closest?.("[data-guide]");
+  const field = root?.querySelector?.("[data-message-text]");
+  const items = field && game?.phaseType === "night" ? getNightOrderRoles(game) : [];
+  const item = items[nightProgress(items).keys.indexOf(root?.dataset.step)];
+  if (item && isBlank(game.storyteller?.nights?.[game.phaseNumber]?.steps?.[root.dataset.step]?.message)) {
+    field.value = getToldMessage(item, game);
+  }
+}
+
+// 大字展示: the message alone on the screen, held up to the player without a word.
+function showToldMessage(message) {
+  const screen = document.createElement("dialog");
+  screen.className = "story-message";
+  const text = document.createElement("p");
+  text.textContent = message;
+  const actions = document.createElement("div");
+  const addButton = (label, className, onclick) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.textContent = label;
+    // The second tap of a double tap on 大字展示 must not answer for the player.
+    button.onclick = () => { if (!isScreenSettling()) onclick(); };
+    actions.append(button);
+  };
+  // Taken out at once: `close` comes a moment later, when the next step may already show its own screen.
+  const leave = () => {
+    screen.close();
+    screen.remove();
+    markScreenChange();
+  };
+  addButton("返回说书人", "secondary-link", leave);
+  addButton("已告知，下一步", "primary-link", () => {
+    screen.close();
+    screen.remove();
+    document.querySelector('[data-guide] [data-notes-action="guide-done"]')?.click();
+  });
+  screen.append(text, actions);
+  screen.onclose = () => screen.remove();
+  document.body.append(screen);
+  screen.showModal();
+  markScreenChange();
+}
+
+/**
+ * A button of the guide. Returns "step" when the guide has to be drawn again, "dawn" when the night is over
+ * and the game goes on to the day, "" when nothing changed.
+ */
+export function runNightGuide(game, action, button) {
+  const root = button.closest("[data-guide]");
+  if (!root || game?.phaseType !== "night" || !game.storyteller || game.storyteller.privacyShield) return "";
+  if (action === "guide-show") {
+    const message = root.querySelector("[data-message-text]")?.value || "";
+    if (isBlank(message)) window.alert("请先填写实际告知内容。");
+    else showToldMessage(message);
+    return "";
+  }
+
+  const items = getNightOrderRoles(game);
+  const saved = game.storyteller.nights?.[game.phaseNumber] || {};
+  const steps = saved.steps || {};
+  const { keys, pending } = nightProgress(items, saved);
+  if (action === "guide-finish") {
+    const review = reviewNight(items, keys, steps, game).map((entry) => entry.label);
+    const question = `已核对状态到期，结束本夜并进入${formatPhaseLabel("day", game.phaseNumber)}？`;
+    if (!window.confirm([...review, question].join("\n"))) return "";
+  }
+
+  // The step the buttons were drawn for; the typed fields have been saved as they were typed.
+  const drawn = keys.indexOf(root.dataset.step);
+  const status = { "guide-done": "done", "guide-skip": "skip" }[action];
+  if (drawn >= 0 && (status || action === "guide-auto")) {
+    const step = steps[keys[drawn]] ||= {};
+    if (action === "guide-auto" || isBlank(step.message) || step.message === getToldMessage(items[drawn], game)) {
+      delete step.message;
+    }
+    if (status) step.status = status;
+  }
+  if (action === "guide-finish") {
+    for (const key of pending) (steps[key] ||= {}).status = "skip";
+  }
+  saved.steps = steps;
+  saved.finished = action === "guide-finish";
+  saved.cursor = status
+    ? getNextStep(keys, steps, drawn)
+    : action === "guide-jump" ? button.dataset.step : action === "guide-auto" ? root.dataset.step : "";
+  (game.storyteller.nights ||= {})[game.phaseNumber] = saved;
+  return action === "guide-finish" ? "dawn" : "step";
+}

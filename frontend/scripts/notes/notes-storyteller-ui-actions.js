@@ -11,14 +11,34 @@ import {
 import { createDefaultStorytellerState, getActiveGame, saveNotesState } from "../notes-state.js";
 
 import { openBoard } from "./notes-board.js";
-import { runNightGuide, updateNightGuideDraft } from "./notes-storyteller-render.js";
+import { getGuideField, refreshToldMessage, runNightGuide, updateNightGuideDraft } from "./notes-storyteller-guide.js";
+import { markScreenChange } from "./notes-storyteller-tap-guard.js";
+import { handleTimelineAction } from "./notes-timeline-actions.js";
+
+export { openNextGuideSeat } from "./notes-storyteller-guide.js";
 
 export function handleStorytellerFieldChange(target, committed) {
-  if (!target.closest?.("[data-guide]")) return false;
+  if (!target.closest?.("[data-guide]") || !getGuideField(target)) return false;
   // `input` has saved it already; a `change` fired by a redraw would write the previous step back.
   const key = !committed && updateNightGuideDraft(getActiveGame(), target);
   if (key) saveNotesState({ historyGroup: "guide:" + key });
   return true;
+}
+
+// An ability field typed in the guide has been saved without a re-render.
+export function refreshNightGuide(target) {
+  refreshToldMessage(getActiveGame(), target);
+}
+
+// Each step starts at the top of the screen, wherever the page was scrolled to; at once, not gliding there.
+function showOnScreen(selector) {
+  document.querySelector(selector)?.scrollIntoView?.({ block: "start", behavior: "instant" });
+}
+
+// The same step as the + in the header, snapshot of the ended phase included.
+function advancePhase(notes) {
+  notes.ui.activeTab = "storyteller";
+  handleTimelineAction("advance-phase", { dataset: { step: "1" } }, getActiveGame());
 }
 
 export function handleStorytellerAction(action, button, notes) {
@@ -35,9 +55,25 @@ export function handleStorytellerAction(action, button, notes) {
     return true;
   }
   if (action.startsWith("guide-")) {
-    if (runNightGuide(getActiveGame(), action, button)) {
+    const next = runNightGuide(getActiveGame(), action, button);
+    if (next === "dawn") {
+      advancePhase(notes);
+      showOnScreen("[data-story-day]");
+    } else if (next) {
       saveNotesState();
       renderNotesPage();
+      if (action === "guide-auto") return true;
+      showOnScreen("[data-guide]");
+    }
+    if (next) markScreenChange(button);
+    return true;
+  }
+  if (action === "begin-night" || action === "begin-day") {
+    const game = getActiveGame();
+    if (game?.phaseType === (action === "begin-night" ? "day" : "night")) {
+      advancePhase(notes);
+      showOnScreen(action === "begin-night" ? "[data-guide]" : "[data-story-day]");
+      markScreenChange(button);
     }
     return true;
   }

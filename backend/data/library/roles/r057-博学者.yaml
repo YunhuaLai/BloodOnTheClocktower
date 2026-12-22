@@ -89,6 +89,7 @@ abilityData:
         - key: statement1
           type: text
           label: 信息1
+          told: true
           required: false
           optionsSource: null
           options: null
@@ -98,6 +99,7 @@ abilityData:
         - key: statement2
           type: text
           label: 信息2
+          told: true
           required: false
           optionsSource: null
           options: null

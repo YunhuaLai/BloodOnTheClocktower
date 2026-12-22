@@ -103,6 +103,7 @@ abilityData:
         - key: target_died
           type: boolean
           label: 当晚死亡
+          told: false
           required: false
           optionsSource: custom
           options:

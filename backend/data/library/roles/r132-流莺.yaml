@@ -103,6 +103,7 @@ abilityData:
         - key: agreed
           type: boolean
           label: 对方同意
+          told: false
           required: false
           optionsSource: custom
           options:
@@ -114,6 +115,7 @@ abilityData:
         - key: role
           type: role
           label: 得知角色
+          told: true
           required: false
           optionsSource: current_script_roles
           options: null

@@ -96,6 +96,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 可以被阴神杀害
+          told: true
           required: true
           optionsSource: custom
           options:

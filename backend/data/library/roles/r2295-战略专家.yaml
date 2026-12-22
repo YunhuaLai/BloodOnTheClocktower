@@ -117,6 +117,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 均属于同一阵营
+          told: true
           required: true
           optionsSource: custom
           options:
