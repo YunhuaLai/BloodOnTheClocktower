@@ -95,3 +95,9 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: ''
+    worldEffects:
+      - type: malfunction_source
+        scope: every_victim
+        trigger: minion_executed
+        lasts: until_tomorrow_dusk
+        state: drunk

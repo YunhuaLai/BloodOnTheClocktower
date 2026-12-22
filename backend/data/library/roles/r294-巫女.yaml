@@ -53,7 +53,7 @@ abilityData:
     reviewStatus: auto
     confidence: 0.75
     timing:
-      phase: each_night_star
+      phase: each_night
       event: null
       frequency: once_per_night
     actor:
@@ -68,7 +68,7 @@ abilityData:
         question: boolean_check
   abilityMeta:
     pageType: pick_and_record
-    phaseTiming: each_night_star
+    phaseTiming: each_night
     eventTiming: null
     usagePattern: once_per_night
     activationMode: active
@@ -88,6 +88,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: later
           seatFilter:
             - notSelf
         - key: seat2
@@ -99,6 +100,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: later
           seatFilter:
             - notSelf
     result:
@@ -115,6 +117,7 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          nightScope: first
         - key: role2
           type: role
           label: 得知角色2
@@ -125,6 +128,7 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          nightScope: first
         - key: answer
           type: boolean
           label: 有你得知过的角色
@@ -137,6 +141,7 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          nightScope: later
   deduction:
     status: candidate
     source: inferred

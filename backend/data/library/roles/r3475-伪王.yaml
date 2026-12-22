@@ -71,7 +71,7 @@ abilityData:
     phaseTiming: each_night
     eventTiming: null
     usagePattern: once_per_night
-    activationMode: conditional
+    activationMode: passive
     drivenBy: system
     recordable: true
   interactionSchema:

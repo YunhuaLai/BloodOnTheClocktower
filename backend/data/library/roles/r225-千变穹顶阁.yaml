@@ -52,14 +52,14 @@ abilityData:
     - minion
     - demon
     - fabled
-  abilityPattern: execution_trigger
+  abilityPattern: choose_player_effect
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: auto
     confidence: 0.75
     timing:
       phase: each_night_star
-      event: on_execution
+      event: null
       frequency: once_per_game
     actor:
       drivenBy: player
@@ -70,12 +70,10 @@ abilityData:
       - kind: choose_role
         source: target
       - kind: death_or_execution_effect
-      - kind: event_trigger
-        eventTiming: on_execution
   abilityMeta:
     pageType: pick_and_record
     phaseTiming: each_night_star
-    eventTiming: on_execution
+    eventTiming: null
     usagePattern: once_per_game
     activationMode: active
     drivenBy: player
@@ -104,7 +102,9 @@ abilityData:
           max: null
           placeholder: null
           roleTypes:
-            - demon
+            - townsfolk
+            - outsider
+            - minion
     result:
       repeatMode: none
       defaultRows: 0

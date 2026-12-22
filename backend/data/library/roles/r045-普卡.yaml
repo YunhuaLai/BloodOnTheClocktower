@@ -104,3 +104,8 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: ''
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_night
+        lasts: until_next_night
+        victimDies: next_night

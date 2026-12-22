@@ -54,3 +54,57 @@ test("nightly role records grow once per night and remain stable through the fol
     assert.deepEqual(values, ["0", "1", "2"], "existing information must survive the automatic row count");
   }
 });
+
+test("a role that comes in later has its first-night fields on its own first night", async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-role-entry-"));
+  const previousDocument = global.document;
+  global.document = { querySelector: () => null };
+  t.after(() => {
+    global.document = previousDocument;
+    const resolved = path.resolve(directory);
+    assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
+    fs.rmSync(resolved, { recursive: true, force: true });
+  });
+  fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
+  fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
+  const { buildRoleInfoForm, buildAcquiredRecordForm } = await import(pathToFileURL(path.join(directory, "notes/notes-role-info-form.js")).href);
+  // 勒西弗: learns the gamblers on his first night, kills on the others.
+  const abilityData = {
+    abilityMeta: { phaseTiming: "each_night", usagePattern: "once_per_night", recordable: true },
+    interactionSchema: {
+      target: { repeatMode: "sequence", defaultRows: 3, fields: [{ key: "seat", type: "seat", required: true, nightScope: "later" }] },
+      result: { repeatMode: "sequence", defaultRows: 3, fields: [
+        { key: "gambler", type: "seat", told: true, required: true, nightScope: "first" },
+        { key: "count", type: "number", told: true, required: true, nightScope: "later" },
+      ] },
+    },
+  };
+  const rows = (player, phase, scope = "all", records = []) => Object.fromEntries(
+    buildRoleInfoForm({ abilityData, roleInfo: { records }, player: { status: "alive", ...player }, game: phase, scope })
+      .rows.map((row) => [row.phaseNumber, row.cells.map(({ field }) => field.key + (field.required ? "!" : "") + (field.told ? "+" : ""))]));
+  const night = (phaseNumber) => ({ phaseType: "night", phaseNumber });
+  const entry = ["seat", "gambler!+", "count"];
+  const later = ["seat!", "count!+"];
+
+  assert.deepEqual(rows({}, night(3)), { 1: ["gambler!+"], 2: later, 3: later });
+  for (const scope of ["current", "all"]) {
+    assert.deepEqual(rows({ newRoleFirstNight: true, newRoleNight: 3 }, night(3), scope)[3], entry, scope);
+    assert.deepEqual(rows({ newRoleFirstNight: true }, night(3), scope)[3], entry, "a save from before newRoleNight: " + scope);
+  }
+  // The mark is cleared at dawn; what was left blank can still be filled in, and later nights are ordinary ones.
+  assert.deepEqual(rows({ newRoleFirstNight: false, newRoleNight: 3 }, night(4)), { 1: ["gambler!+"], 2: later, 3: entry, 4: later });
+  assert.deepEqual(rows({ newRoleFirstNight: true, newRoleNight: 4 }, { phaseType: "day", phaseNumber: 3 })[3], later, "changed by day: the coming night");
+  // The record of the public claim is not the true role's.
+  assert.deepEqual(rows({ claim: "共情者", trueRole: "勒西弗", newRoleNight: 3 }, night(3))[3], later);
+  // Recorded, then the role changed again: the answer stays in its night.
+  const recorded = [{ ...night(3), targetEntries: [], resultEntries: [{ gambler: "5" }] }];
+  assert.deepEqual(rows({ newRoleNight: 5 }, night(5), "all", recorded)[3], ["seat!", "gambler!+", "count!+"]);
+
+  // A role with one first night only, and an ability gained later.
+  const once = structuredClone(abilityData);
+  Object.assign(once.abilityMeta, { phaseTiming: "first_night", usagePattern: "once" });
+  const sheet = buildRoleInfoForm({ abilityData: once, roleInfo: { records: [] }, player: { status: "alive", newRoleNight: 3 }, game: { phaseType: "day", phaseNumber: 3 } });
+  assert.ok(sheet.rows.some((row) => row.phaseNumber === 3 && row.cells.some(({ field }) => field.key === "gambler")));
+  const acquired = buildAcquiredRecordForm({ abilityData, record: { ...night(3), roleInfo: { targetEntries: [], resultEntries: [] } }, game: night(3) });
+  assert.deepEqual(acquired.rows[0].cells.map(({ field }) => field.key), ["seat", "gambler", "count"]);
+});

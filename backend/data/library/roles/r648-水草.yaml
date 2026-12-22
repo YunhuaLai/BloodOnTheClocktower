@@ -39,28 +39,32 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
     - 首夜
     - 每晚
+    - 主动选择
     - 信息型
   termIds:
     - night
     - first-night
     - information
     - townsfolk
-  abilityPattern: role_info
+  abilityPattern: record_result_only
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第一批审核（按中文原文核对）
     timing:
       phase: each_night
       event: null
       frequency: once_per_night
     actor:
-      drivenBy: storyteller
+      drivenBy: player
     operations:
       - kind: learn_role
         roleType: null
@@ -70,8 +74,8 @@ abilityData:
     phaseTiming: each_night
     eventTiming: null
     usagePattern: once_per_night
-    activationMode: passive
-    drivenBy: storyteller
+    activationMode: active
+    drivenBy: player
     recordable: true
   interactionSchema:
     target:
@@ -84,24 +88,35 @@ abilityData:
       fields:
         - key: character_type
           type: character_type
-          label: 角色类型
+          label: 选择的角色类型
+          told: false
           required: true
           optionsSource: character_types
           options: null
           min: null
           max: null
           placeholder: null
+        - key: riddle
+          type: text
+          label: 谜语
+          told: true
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: null
         - key: role
           type: role
-          label: 得知角色
-          required: true
+          label: 谜底
+          told: false
+          required: false
           optionsSource: current_script_roles
           options: null
           min: null
           max: null
           placeholder: null
   deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：身份信息
-    templates: []
+    status: manual
+    source: manual
+    label: 信息型角色，但需要人工语义归类

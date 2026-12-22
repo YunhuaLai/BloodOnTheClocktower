@@ -1,5 +1,5 @@
-import { poisonDescriptor } from "./explain-problem.js";
-import { hasEvil, initialMinionSeats, viewAt } from "./worlds.js";
+import { malfunctionsBy } from "./malfunction-sources.js";
+import { hasEvil, initialMinionSeats } from "./worlds.js";
 
 export function permits(world, rule) {
   const { kind, seats, value, forbid } = rule;
@@ -40,12 +40,10 @@ export function constrain(problem, world, context, constraints) {
   for (const rule of context.rules || []) {
     const seat = rule.seats[0];
     if (!["drunk","poison"].includes(rule.kind)) continue;
-    const night = rule.value;
-    const afterSuccession = Boolean(world.succession) &&
-      viewAt(world,{type:"night",number:night}).demonSeat === world.succession.toSeat;
+    // The poisonings that would spoil information this seat learnt that night.
+    const learnt = { sourceSeat:seat, phase:{ type:"night", number:Number(rule.value) } };
     const descriptors = rule.kind === "drunk" ? [{ id:"drunk:" + seat, seat, kind:"drunk" }] :
-      context.effects.malfunctionSources.map(({ role }) => poisonDescriptor(role, seat,
-        {key:"n" + night, label:"第" + night + "夜"}, afterSuccession));
+      context.effects.malfunctionSources.flatMap(source => malfunctionsBy(source, learnt, world, context));
     if (rule.forbid) {
       descriptors.forEach(({ id }) => problem.blocked.add(id));
       continue;

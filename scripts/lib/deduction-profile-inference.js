@@ -287,6 +287,12 @@ function hasField(abilityData, section, key, type = "") {
   );
 }
 
+/** Whether a target and a result field are asked for on the same nights (首夜得知角色 + 之后每晚杀人 are not one fact). */
+function onSameNights(abilityData, targetKey, resultKey) {
+  const scope = (section, key) => getFields(abilityData, section).find((field) => field.key === key)?.nightScope || null;
+  return scope("target", targetKey) === scope("result", resultKey);
+}
+
 function hasAnyField(abilityData, type) {
   return allFields(abilityData).some((field) => field.type === type);
 }
@@ -428,7 +434,11 @@ function inferBySchema(abilityData, roleData = {}) {
     );
   }
 
-  if (hasField(abilityData, "target", "seat", "seat") && hasField(abilityData, "result", "role", "role")) {
+  if (
+    hasField(abilityData, "target", "seat", "seat") &&
+    hasField(abilityData, "result", "role", "role") &&
+    onSameNights(abilityData, "seat", "role")
+  ) {
     return candidate("可模板化：目标身份信息", [
       {
         type: "role_at_seat",
@@ -532,7 +542,7 @@ const ALL_BUT_ONE_POISONED = /只有一(?:人|名[^，,。；;]{0,6})不(?:会)?
 // Parts of an ability text that mention poisoning or false information without causing it:
 // - concessions (即使你醉酒…) to the end of the sentence, since they often list states with commas
 //   (即使你醉酒，中毒或已死亡);
-// - "whether or not" / "except" asides;
+// - "whether or not" / "except" asides, and information about it (你会得知他是否中毒或醉酒);
 // - a sentence whose condition is a poisoned state (如果你因此中毒…, 直到你中毒或者醉酒, 如果醉酒或中毒玩家的
 //   角色能力会给他提供信息，说书人可能会给出错误信息): it says what poisoning does, not who causes it. Not a
 //   condition that already holds the consequence (如果他是鹅会一直醉酒);
@@ -558,6 +568,7 @@ const NON_CAUSING_PARTS = [
   new RegExp(`即使${CLAUSE}*(?:[，,、](?:或者?|你|已)*(?:中毒|醉酒|死亡|失去能力)(?:(?:或者?|、|和)(?:已)?(?:中毒|醉酒|死亡|失去能力))*)*`, "g"),
   /[（(][^）)]*(?:是否|无论|除外)[^）)]*[）)]/g,
   /(?:无论|不论)[^，,。；;：:！!？?]*/g,
+  new RegExp(`(?:得知|知道)${CLAUSE}*?是否${CLAUSE}*`, "g"),
   /[“"「](?:中毒|醉酒)[”"」]/g,
   new RegExp(`证明${CLAUSE}*`, "g"),
   new RegExp(`(?:如果|假如|若|直到)[^，,。；;：:！!？?会则就]*?(?:醉酒|中毒)[^。；;！!？?]*`, "g"),

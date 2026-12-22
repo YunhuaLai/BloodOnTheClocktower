@@ -43,8 +43,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
     - 每晚
     - 设置
@@ -56,13 +54,18 @@ abilityData:
     - good
     - minion
     - demon
-  abilityPattern: target_role_info
+  abilityPattern: choose_player_death
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第一批审核（按中文原文核对）
     timing:
-      phase: each_night_star
+      phase: each_night
       event: null
       frequency: once_per_night
     actor:
@@ -78,7 +81,7 @@ abilityData:
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: pick_and_record
-    phaseTiming: each_night_star
+    phaseTiming: each_night
     eventTiming: null
     usagePattern: once_per_night
     activationMode: active
@@ -98,36 +101,24 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: later
     result:
-      repeatMode: sequence
+      repeatMode: variable
       defaultRows: 3
       fields:
         - key: role
           type: role
-          label: 得知角色
+          label: 不自知的爪牙角色
           told: true
-          required: true
+          required: false
           optionsSource: current_script_roles
           options: null
           min: null
           max: null
           placeholder: null
+          roleTypes:
+            - minion
   deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：目标身份信息
-    templates:
-      - type: role_at_seat
-        seat:
-          source: target
-          keys:
-            - seat
-            - player
-            - target
-            - target_seat
-        role:
-          source: result
-          keys:
-            - role
-            - character
-            - claim
+    status: record_only
+    source: manual
+    label: 只记录行动，不作为信息校验

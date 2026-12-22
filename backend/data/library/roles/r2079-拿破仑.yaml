@@ -63,9 +63,9 @@ abilityData:
     reviewStatus: needs_review
     confidence: 0.45
     timing:
-      phase: each_night_star
+      phase: each_night
       event: null
-      frequency: once_per_game
+      frequency: once_per_night
     actor:
       drivenBy: player
     operations:
@@ -77,33 +77,34 @@ abilityData:
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: pick_and_record
-    phaseTiming: each_night_star
+    phaseTiming: each_night
     eventTiming: null
-    usagePattern: once_per_game
+    usagePattern: once_per_night
     activationMode: active
     drivenBy: player
     recordable: true
   interactionSchema:
     target:
-      repeatMode: once
-      defaultRows: 1
+      repeatMode: sequence
+      defaultRows: 3
       fields:
         - key: seat
           type: seat
-          label: 选择对象
-          required: true
+          label: 选择对象（每局一次）
+          required: false
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          nightScope: later
           seatFilter:
             - alive
           aliases:
             - seat1
     result:
-      repeatMode: once
-      defaultRows: 1
+      repeatMode: sequence
+      defaultRows: 3
       fields:
         - key: seat1
           type: seat
@@ -115,6 +116,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: first
         - key: seat2
           type: seat
           label: 候选2
@@ -125,6 +127,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: first
         - key: seat3
           type: seat
           label: 候选3
@@ -135,6 +138,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: first
   deduction:
     status: world_effect
     source: inferred

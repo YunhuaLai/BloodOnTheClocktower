@@ -39,11 +39,8 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
     - 首夜
-    - 每晚
     - 信息型
   termIds:
     - night
@@ -54,12 +51,17 @@ abilityData:
   abilityPattern: number_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第一批审核（按中文原文核对）
     timing:
-      phase: each_night
+      phase: first_night
       event: null
-      frequency: once_per_night
+      frequency: once
     actor:
       drivenBy: storyteller
     operations:
@@ -67,9 +69,9 @@ abilityData:
         numberKind: evil_count
   abilityMeta:
     pageType: record_result_only
-    phaseTiming: each_night
+    phaseTiming: first_night
     eventTiming: null
-    usagePattern: once_per_night
+    usagePattern: once
     activationMode: passive
     drivenBy: storyteller
     recordable: true
@@ -79,18 +81,18 @@ abilityData:
       defaultRows: 0
       fields: []
     result:
-      repeatMode: sequence
-      defaultRows: 3
+      repeatMode: once
+      defaultRows: 1
       fields:
         - key: count
           type: number
-          label: 数量
+          label: 今晚醒来的其他玩家数
           told: true
           required: true
           optionsSource: null
           options: null
           min: 0
-          max: 15
+          max: $players
           placeholder: null
   deduction:
     status: candidate

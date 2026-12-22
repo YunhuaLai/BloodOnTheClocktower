@@ -102,7 +102,9 @@ abilityData:
           max: null
           placeholder: null
           roleTypes:
-            - demon
+            - townsfolk
+            - outsider
+            - minion
     result:
       repeatMode: none
       defaultRows: 0

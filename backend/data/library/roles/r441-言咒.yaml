@@ -54,27 +54,25 @@ abilityData:
     - good
     - minion
     - fabled
-  abilityPattern: death_trigger
+  abilityPattern: record_result_only
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: needs_review
     confidence: 0.45
     timing:
       phase: first_night
-      event: on_death
-      frequency: once_per_game
+      event: null
+      frequency: once
     actor:
       drivenBy: storyteller
     operations:
       - kind: death_or_execution_effect
-      - kind: event_trigger
-        eventTiming: on_death
   abilityMeta:
     pageType: record_result_only
     phaseTiming: first_night
-    eventTiming: on_death
-    usagePattern: once_per_game
-    activationMode: conditional
+    eventTiming: null
+    usagePattern: once
+    activationMode: passive
     drivenBy: storyteller
     recordable: true
   interactionSchema:

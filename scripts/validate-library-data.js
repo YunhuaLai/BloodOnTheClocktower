@@ -519,6 +519,19 @@ function validateReviewedAbility(ability, role, reviewedDrift) {
       if (field?.told !== undefined && (typeof field.told !== "boolean" || section !== "result")) {
         addError(`${where} told must be true/false on a result field (omit it when undecided)`);
       }
+      if (field?.nightScope !== undefined && field.nightScope !== null) {
+        // Shown on one night only: the phase plan needs that night, or the field never appears.
+        const timing = ability.abilityMeta?.phaseTiming;
+        const hidden = field.nightScope === "first" ? ["each_night_star", "night", "day", "each_day"] : ["first_night", "setup", "first_day"];
+        if (!["first", "later"].includes(field.nightScope)) {
+          addError(`${where} nightScope must be first or later`);
+        } else if (hidden.includes(timing)) {
+          addError(`${where} nightScope "${field.nightScope}" is never shown with phaseTiming ${timing}`);
+        }
+      }
+      if (field?.legacyOnly !== undefined && field.legacyOnly !== null && typeof field.legacyOnly !== "boolean") {
+        addError(`${where} legacyOnly must be true/false`);
+      }
       if (field?.aliases !== undefined && field.aliases !== null) {
         const sectionKeys = new Set(fields.map((item) => item?.key));
         if (

@@ -570,8 +570,20 @@ function buildTemplateObservations(template, source, role, rows, players, game, 
   }
 
   return rows
-    .map((row) => buildRowObservation(template, source, role, row, players, game, catalog))
+    .map((row) => {
+      const observation = buildRowObservation(template, source, role, row, players, game, catalog);
+      const chosenSeats = observation ? chosenSeatsOf(row, role, game.playerCount) : [];
+      return chosenSeats.length ? { ...observation, chosenSeats } : observation;
+    })
     .filter(Boolean);
+}
+
+// The seats the source picked with its own ability, as opposed to the ones it was told about: a role that
+// strikes whoever picks it (莽夫) needs to know.
+function chosenSeatsOf(row, role, playerCount) {
+  const fields = role?.abilityData?.interactionSchema?.target?.fields || [];
+  const keys = fields.filter((field) => field.type === "seat").map((field) => field.key);
+  return seatsFrom(row, { source: "target", keys }, playerCount);
 }
 
 function unsupportedEntry(source, role, row, review) {

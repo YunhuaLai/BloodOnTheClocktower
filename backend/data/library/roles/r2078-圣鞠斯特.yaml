@@ -98,6 +98,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: later
           aliases:
             - seat1
     result:
@@ -114,6 +115,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: first
         - key: seat2
           type: seat
           label: 候选2
@@ -124,6 +126,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: first
         - key: team
           type: team
           label: 阵营
@@ -134,6 +137,7 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          nightScope: later
   deduction:
     status: candidate
     source: inferred

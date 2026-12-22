@@ -5,7 +5,8 @@
 //   has the matching world effect (effects.js):
 //     marked        the user marked the source drunk/poisoned
 //     drunk         the source is the drunk (self_malfunction; takes an outsider slot)
-//     poison        a malfunction_source poisoned the source that night (one target per night)
+//     poison        a malfunction_source made the source drunk or poisoned (malfunction-sources.js: who,
+//                   when and for how long; e.g. one target per night, or both neighbours at once)
 //     malfunction   generic "may malfunction": a poison_drunk role without worldEffects is in the
 //                   pool, or the notes hint at it
 //     herring       a good target always registers as the demon to the source (red_herring)
@@ -20,6 +21,9 @@
 // - minionRole: a minion-type role used by a hypothesis (poisoner, spy, baron, scarlet woman) takes
 //   one minion seat; each role takes at most one seat, each seat at most one role. One minion
 //   cannot both poison and be the Baron.
+// - demonRole: likewise the demon is one character: not a No Dashii and a Vortox at once.
+// - goodRole: a good source is one good player, and nobody is two of them (holders.js): who claims it, or
+//   else who has no known claim, or else, for an extra charge, somebody who hides it behind another claim.
 // - Setup modifiers (Baron) are tried as alternatives: the cheapest feasible one wins.
 //
 // Seat-level hypotheses are charged once however many failures they cover; poisoning the same
@@ -28,15 +32,16 @@
 // the greedy one) is kept and flagged.
 //
 // The work is split across files: explain-seats.js (per-seat facts), explain-problem.js (the
-// hypothesis model and its costs), explain-candidates.js (building a world's problem),
-// explain-solver.js (the search) and explain-describe.js (the texts). This file picks the setup
-// and assembles the result.
+// hypothesis model and its costs), malfunction-sources.js (what each drunk/poison source can do),
+// explain-candidates.js (building a world's problem), explain-solver.js (the search) and
+// explain-describe.js (the texts). This file picks the setup and assembles the result.
 import { bindingFitsSetup, bindings } from "./scenario.js";
 import { COSTS } from "./costs.js";
 import { buildProblem, setupCandidates } from "./explain-candidates.js";
 import { describeHypotheses, explainSeatLies, requirementReason, seatText } from "./explain-describe.js";
 import { buildSeatInfo } from "./explain-seats.js";
 import { solveCover } from "./explain-solver.js";
+import { Malfunctions } from "./malfunction-sources.js";
 import { hasEvil } from "./worlds.js";
 
 function solveSetup(world, problem, constraints, options) {
@@ -80,9 +85,10 @@ function buildSetups({ world, failures, held, context }) {
   const fromGood = (observation) => !hasEvil(world, observation.sourceSeat);
   const goodFailures = failures.filter(fromGood);
   const goodHeld = held.filter(fromGood);
+  const malfunctions = new Malfunctions(world, context);
   const toProblem = (constraints) => ({
     constraints,
-    problem: buildProblem(world, goodFailures, goodHeld, constraints, context),
+    problem: buildProblem(world, goodFailures, goodHeld, constraints, context, malfunctions),
   });
 
   const setups = setupCandidates(world, context).flatMap((setup) =>
@@ -210,14 +216,14 @@ function explainWorld(world, failures, context, options = {}) {
   const cutoff = options.cutoff === undefined ? Infinity : options.cutoff - lieCost;
 
   let chosen = null;
-  let nodes = 0;
-  let bound = Infinity;
+  const attempts = [];
   const cache = options.cache || {};
   cache.setups ??= buildSetups(input);
   cache.setups.forEach(({ constraints, problem }, setupIndex) => {
-    const attempt = { ...solveSetup(world, problem, constraints, { ...options, cutoff }), setupIndex };
-    nodes += attempt.solution.nodes;
-    bound = Math.min(bound, attempt.solution.bound);
+    // Costs are whole numbers, and a later setup only wins by being cheaper than a feasible one.
+    const limit = chosen && !chosen.violations.length ? Math.min(cutoff, chosen.solution.cost - 1) : cutoff;
+    const attempt = { ...solveSetup(world, problem, constraints, { ...options, cutoff: limit }), setupIndex };
+    attempts.push(attempt);
     // Feasible beats infeasible; then the cheaper one; ties keep the standard setup.
     const rank = (item) => [item.violations.length ? 1 : 0, item.solution.cost];
     const [infeasible, cost] = rank(attempt);
@@ -227,15 +233,20 @@ function explainWorld(world, failures, context, options = {}) {
   });
 
   const { problem, solution, setupIndex, violations } = chosen;
+  // Whether searching a setup to the end could still change the choice.
+  const isOpen = ({ solution: { approximate, bound }, constraints, setupIndex: index }) =>
+    approximate &&
+    (violations.length > 0 ||
+      (!constraints.violations.length && (bound < solution.cost || (bound === solution.cost && index < setupIndex))));
   const contradicted = contradictedItems(problem, solution.indexes);
   return new Explanation(input, { setupIndex, indexes: solution.indexes }, {
     cost: lieCost + solution.cost,
     contradicted: contradicted.length ? new Set(contradicted.map((item) => item.observation.id)) : NONE,
     violations,
     fallback: solution.fallback,
-    approximate: solution.approximate,
-    nodes,
-    bound: lieCost + bound,
+    approximate: attempts.some(isOpen),
+    nodes: attempts.reduce((sum, attempt) => sum + attempt.solution.nodes, 0),
+    bound: lieCost + Math.min(...attempts.map((attempt) => attempt.solution.bound)),
   });
 }
 

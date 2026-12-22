@@ -10,7 +10,7 @@ const yaml = require("js-yaml");
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
-const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053"].map((id) =>
+const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r506", "r608"].map((id) =>
   yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8")));
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
@@ -172,6 +172,20 @@ test("a step shows the ability's own fields, and what is tapped goes into the pl
   assert.deepEqual(page.nights()[2].steps[stepOf(page, 3, "r006")], { status: "done" }, "the words of the record are not kept as rewritten");
 });
 
+test("a placeholder reminder (1, 。, Text, 无) shows the ability text, a real one stays", async (t) => {
+  const page = await loadGuide(t);
+  const empath = page.state.roles.find((role) => role.name === "共情者");
+  for (const placeholder of ["1", "。", "Text", "无"]) {
+    empath.otherNightReminder = placeholder;
+    page.render();
+    page.goTo("共情者");
+    assert.ok(page.step().includes(`<p class="story-guide-reminder">${empath.ability}</p>`), placeholder);
+  }
+  empath.otherNightReminder = "给他看手势。";
+  page.render();
+  assert.match(page.step(), /<p class="story-guide-reminder">给他看手势。<\/p>/);
+});
+
 test("实际告知: rewritten by hand it stays, and can go back to what the record says", async (t) => {
   const page = await loadGuide(t);
   page.goTo("共情者");
@@ -276,6 +290,131 @@ test("应给 fills the first seat and opens the next empty one", async (t) => {
   assert.deepEqual([seat1, seat2], ["7", "3"]);
 });
 
+/** Writes the names into 真实身份 one after the other, as one edit of the seat. */
+async function roleChanger(page) {
+  const players = await page.load("notes/notes-player-actions.js");
+  return (seat, names, field = "trueRole") => {
+    const { id } = page.player(seat);
+    players.beginPlayerEdit(id);
+    for (const name of [names].flat()) {
+      players.updatePlayerField(id, field, name);
+      players.persistPlayerDraft(id);
+    }
+    players.finishPlayerEdit();
+    page.render();
+  };
+}
+
+test("a role that comes in on a later night is asked for its first night, before and after dawn", async (t) => {
+  const page = await loadGuide(t, SEATS, { phaseType: "night", phaseNumber: 3 });
+  const change = await roleChanger(page);
+  change(1, "勒西弗");
+  assert.deepEqual([page.player(1).newRoleFirstNight, page.player(1).newRoleNight], [true, 3]);
+  page.goTo("勒西弗");
+  assert.match(page.step(), /赌徒1/);
+  assert.match(page.step(), /攻击对象/);
+
+  ["4", "5", "6"].forEach((seat) => page.tap("pick-seat", seat));
+  const [record] = page.player(1).roleInfo.records;
+  assert.deepEqual([record.phaseNumber, record.resultEntries[0]], [3, { seat1: "4", seat2: "5", seat3: "6" }], "the gamblers are asked for first, not the attack");
+  assert.equal(page.message(), "4号、5号、6号", "the attack that was left out holds nothing back");
+  page.tap("guide-done");
+  assert.doesNotMatch(page.app.innerHTML, /勒西弗[^<]*没有记录目标/);
+
+  // Saved and read again after dawn, the night is still known; a role that leaves takes it along.
+  page.player(1).newRoleFirstNight = false;
+  const saved = page.notes.normalizeGame ? page.notes.normalizeGame(structuredClone(page.current())) : page.current();
+  assert.equal(saved.players.find((player) => player.seat === 1).newRoleNight, 3);
+  change(1, "");
+  assert.ok(!page.player(1).newRoleNight);
+  assert.ok(!("newRoleNight" in page.notes.createDefaultPlayer(9)), "nothing new in a player who never changed");
+
+  // By day it is the coming night. On day 1 only a role that replaces another one is new: the seats may still be filled in.
+  Object.assign(page.current(), { phaseType: "day", phaseNumber: 1 });
+  change(1, ["共情者", "勒西弗"]);
+  assert.ok(!page.player(1).newRoleFirstNight);
+  // Typed letter by letter, the old name is gone before the new one is a role.
+  change(2, ["", "勒", "勒西", "勒西弗"]);
+  assert.deepEqual([page.player(2).newRoleFirstNight, page.player(2).newRoleNight], [true, 2]);
+});
+
+test("新入场: put back to the role it was, dealt or cleared again, a seat is as before; a traveller has a first night", async (t) => {
+  const page = await loadGuide(t, SEATS, { phaseType: "night", phaseNumber: 3 });
+  const change = await roleChanger(page);
+  const mark = (seat) => [page.player(seat).newRoleFirstNight, page.player(seat).newRoleNight];
+  const before = page.current().timeline.length;
+  for (const names of [["勒西弗", "洗衣妇"], ["", "洗", "洗衣妇"]]) {
+    change(6, names);
+    assert.deepEqual(mark(6), [false, undefined]);
+  }
+  assert.equal(page.current().timeline.length, before, "changed and changed back is not an update");
+  // In two edits, and with another seat changed in between; a role that is new itself stays new.
+  change(6, "勒西弗");
+  change(7, "共情者");
+  assert.deepEqual([mark(6), mark(7)], [[true, 3], [true, 3]]);
+  change(6, "洗衣妇");
+  assert.deepEqual([mark(6), mark(7)], [[false, undefined], [true, 3]]);
+  page.current().phaseType = "day";
+  change(7, ["勒西弗", "共情者"]);
+  assert.deepEqual(mark(7), [true, 3]);
+
+  const storyteller = await page.load("notes/notes-storyteller-actions.js");
+  storyteller.assignRandomStorytellerRoles();
+  page.current().players.forEach((player) => assert.ok(player.trueRole && !player.newRoleFirstNight && !player.newRoleNight));
+  const dealt = page.player(1).trueRole;
+  change(1, dealt === "勒西弗" ? "共情者" : "勒西弗");
+  assert.deepEqual(mark(1), [true, 4]);
+  storyteller.clearStorytellerAssignments();
+  assert.ok(!page.player(1).newRoleNight);
+  change(1, dealt);
+  assert.deepEqual(mark(1), [true, 4], "cleared since, so it is not the role that was there");
+
+  page.state.roles.push({ id: "r-thief", name: "测试窃贼", type: "traveller" });
+  const { addTravellerToGame } = await page.load("notes/notes-game-actions.js");
+  assert.equal(addTravellerToGame("测试窃贼"), true);
+  assert.deepEqual(mark(8), [true, 4], "by day: the coming night");
+});
+
+test("a true role filled in by hand leaves a game that reads back the same, so cloud sync sees no change", async (t) => {
+  const cases = {
+    "filled in on the first night": [1, (change) => change(1, "勒西弗")],
+    "changed on a later night": [3, (change) => change(1, "勒西弗")],
+    "cleared": [3, (change) => { change(1, "勒西弗"); change(1, ""); }],
+    "the mark taken off": [3, (change) => { change(1, "勒西弗"); change(1, false, "newRoleFirstNight"); }],
+  };
+  for (const [name, [phaseNumber, edit]] of Object.entries(cases)) {
+    // One page per test: loadGuide puts the globals back when its test ends.
+    await t.test(name, async (t) => {
+      const page = await loadGuide(t, SEATS, { phaseType: "night", phaseNumber });
+      const { getGameDigest } = await page.load("notes/notes-cloud-merge.js");
+      const read = () => page.notes.normalizeGame(JSON.parse(JSON.stringify(page.current())), 0);
+      Object.assign(page.current(), read());
+      edit(await roleChanger(page));
+      const expected = getGameDigest(read());
+      assert.equal(getGameDigest(page.current()), expected);
+      // Written as null for a while.
+      const [player] = page.current().players;
+      if (!player.newRoleNight) {
+        player.newRoleNight = null;
+        assert.equal(getGameDigest(read()), expected);
+      }
+    });
+  }
+});
+
+test("枯木教徒: after the third night a blank choice is not pointed out", async (t) => {
+  const page = await loadGuide(t, { 1: "枯木教徒", 2: "占卜师" }, { phaseType: "night", phaseNumber: 4 });
+  page.goTo("枯木教徒");
+  assert.match(page.step(), /选择对象/);
+  assert.doesNotMatch(page.step(), /得知角色/);
+  page.tap("guide-done");
+  page.goTo("占卜师");
+  page.tap("guide-done");
+  const review = page.html();
+  assert.match(review, /占卜师[^<]*没有记录目标/);
+  assert.doesNotMatch(review, /枯木教徒[^<]*没有记录目标/);
+});
+
 test("或者没有: the one switch is a whole answer", async (t) => {
   const page = await loadGuide(t, { ...SEATS, 6: "图书管理员" }, { phaseType: "night", phaseNumber: 1 });
   page.goTo("图书管理员");
@@ -365,6 +504,14 @@ test("formatToldMessage: seats, roles, answers and the 没有 option as the play
   assert.equal(tell(cell("number", "0", { label: "邪恶数" })), "0");
   assert.equal(tell(cell("team", "evil")), "邪恶");
   assert.equal(tell({ ...cell("seat", "3"), section: "target" }), "", "what the player chose is not told");
+});
+
+test("an optional answer next to a required one can wait; half of a required answer cannot", async (t) => {
+  const { guide } = await loadGuide(t);
+  const row = (...cells) => ({ rows: [{ cells: cells.map(([key, type, required, value]) => ({ section: "result", field: { key, type, required, told: true, label: key }, value })) }] });
+  assert.equal(guide.formatToldMessage(row(["seat", "seat", true, "3"], ["类型", "character_type", false, ""])), "3号");
+  assert.equal(guide.formatToldMessage(row(["seat", "seat", true, ""], ["类型", "character_type", false, "minion"])), "");
+  assert.equal(guide.formatToldMessage(row(["seat1", "seat", false, "3"], ["role", "role", false, ""])), "");
 });
 
 test("skip, back and the list of steps; the guide ends on what still needs a look", async (t) => {

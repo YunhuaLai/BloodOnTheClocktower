@@ -52,7 +52,7 @@ abilityData:
     - execution
     - townsfolk
     - demon
-  abilityPattern: manual_record
+  abilityPattern: player_info
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: needs_review
@@ -69,6 +69,8 @@ abilityData:
         source: target
       - kind: choose_role
         source: target
+      - kind: learn_player
+        count: 1
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: pick_and_record
@@ -123,15 +125,15 @@ abilityData:
       repeatMode: sequence
       defaultRows: 3
       fields:
-        - key: note
-          type: text
-          label: 记录
-          required: false
+        - key: seat
+          type: seat
+          label: 得知玩家
+          required: true
           optionsSource: null
           options: null
-          min: null
-          max: null
-          placeholder: 导入初稿，请按角色能力调整结构化字段。
+          min: 1
+          max: 15
+          placeholder: null
   deduction:
     status: candidate
     source: inferred

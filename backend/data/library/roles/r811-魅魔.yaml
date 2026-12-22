@@ -69,7 +69,7 @@ abilityData:
       drivenBy: player
     operations:
       - kind: choose_player
-        count: 2
+        count: 3
         source: target
   abilityMeta:
     pageType: pick_and_record
@@ -93,8 +93,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
-          aliases:
-            - seat
+          nightScope: first
         - key: seat2
           type: seat
           label: 选择2
@@ -104,6 +103,17 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: first
+        - key: seat
+          type: seat
+          label: 选择对象
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          nightScope: later
     result:
       repeatMode: none
       defaultRows: 0

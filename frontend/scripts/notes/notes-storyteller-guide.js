@@ -34,12 +34,13 @@ const isSeatField = (field) => ["seat", "player"].includes(field?.type);
 export function buildNightRecord(item, game) {
   const draft = getDraftOrPlayer(item.player);
   const abilityData = item.role.abilityData || null;
-  const roleInfo = ensureRoleInfoMatchesClaim({ ...draft, claim: draft.trueRole }, game);
+  const subject = { ...draft, claim: draft.trueRole };
+  const roleInfo = ensureRoleInfoMatchesClaim(subject, game);
   return {
     draft,
     abilityData,
     roleInfo,
-    form: buildRoleInfoForm({ abilityData, roleInfo, player: draft, game, scope: "current" }),
+    form: buildRoleInfoForm({ abilityData, roleInfo, player: subject, game, scope: "current" }),
   };
 }
 
@@ -118,11 +119,13 @@ export function formatToldMessage(form) {
     if (!learnt.some(isFilled)) {
       continue;
     }
-    if (!learnt.every(isFilled)) {
+    // Next to a required answer an optional one can wait (值夜者: who died every night, how he died once per game).
+    const required = learnt.filter((cell) => cell.field.required);
+    if (!(required.length ? required : learnt).every(isFilled)) {
       return "";
     }
 
-    const pick = (test) => learnt.filter((cell) => test(cell.field));
+    const pick = (test) => learnt.filter((cell) => isFilled(cell) && test(cell.field));
     const seats = pick(isSeatField).map((cell) => String(cell.value).trim())
       .sort((left, right) => Number(left) - Number(right)).map((seat) => `${seat}号`).join("、");
     const roles = pick((field) => field.type === "role").map((cell) => String(cell.value).trim())
@@ -193,8 +196,10 @@ function openFirstEmptySeat(stepId, form, playerId) {
   openedStep = stepId;
   for (const row of form.rows) {
     const disabled = getExclusiveDisabledKeys(row.cells);
+    // A role that comes in tonight: the reminder is about its first night, so that part goes first.
+    const isEntry = row.cells.some(({ field }) => field.nightScope === "first");
     const cell = row.cells.find(({ section, field, value }) =>
-      isSeatField(field) && isBlank(value) && !disabled.has(`${section}:${field.key}`));
+      isSeatField(field) && isBlank(value) && !(isEntry && field.nightScope === "later") && !disabled.has(`${section}:${field.key}`));
     if (cell) {
       setOpenSeatPickerKey(getSeatPickerKey(playerId, cell.section, row.entryIndex, cell.field.key, row));
       return;
@@ -324,7 +329,7 @@ function reviewNight(items, keys, steps = {}, game) {
     if (!item.player || item.dormantReason) return item;
     const step = steps[keys[index]] || {};
     const { form } = buildNightRecord(item, game);
-    const targets = form.rows.flatMap((row) => row.cells).filter((cell) => cell.section === "target");
+    const targets = form.rows.flatMap((row) => row.cells).filter((cell) => cell.section === "target" && cell.field.required !== false);
     const gap = getResultGap(form);
     return {
       ...item,

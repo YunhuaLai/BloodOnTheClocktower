@@ -64,6 +64,24 @@ function aliveAt(player, phase) {
   return phase.type === "day" && (death.cause === "execution" || death.cause === "exile");
 }
 
+/**
+ * Whether the player was alive when `phase` began, whatever happened to them during it: true / false,
+ * or null when a dead player's death has no recorded phase. For abilities that act before the night's
+ * deaths (Sailor, Innkeeper, Courtier): someone killed on night N still acted that night.
+ */
+function aliveEntering(player, phase) {
+  if (player?.status === "alive") {
+    return true;
+  }
+
+  const death = normalizeDeath(player?.death, player?.status);
+  if (!death) {
+    return false;
+  }
+
+  return death.phaseType ? phaseIndex(death.phaseType, death.phaseNumber) >= phaseIndex(phase.type, phase.number) : null;
+}
+
 /** A day number 1-99: missing, 0 or not a number is day 1, past 99 is day 99, fractions round down. */
 function normalizeDayNumber(value) {
   return Math.min(Math.max(Math.trunc(Number(value)) || 1, 1), 99);
@@ -152,6 +170,7 @@ function demonAt(world, phase) {
 
 export {
   aliveAt,
+  aliveEntering,
   aliveAtOrNow,
   deadSeatsAt,
   demonAt,

@@ -11,6 +11,37 @@ import { SUMMARY_TEMPERATURE } from "./costs.js";
 const SIGNAL_LIMIT = 4;
 // Observations that hold in (almost) every or (almost) no weighted world do not split anything.
 const SIGNAL_MIN_SHARE = 0.01;
+// Shares are shown in whole percent: a smaller change than this is not visible beyond rounding.
+const VISIBLE_SHARE = 0.005;
+
+const weightOf = (cost, best) => Math.exp(-(cost - best) / SUMMARY_TEMPERATURE);
+
+/**
+ * Whether the exact costs of the approximate worlds could change what is shown: the first `shownCount`
+ * worlds, or a share by VISIBLE_SHARE. The exact cost lies between skipBound and cost, so this is a limit
+ * on the change and not a guess.
+ * @param evaluated - every world, best first: { cost, feasible, approximate, skipBound }
+ */
+function approximationMatters(evaluated, shownCount) {
+  const inexact = evaluated.filter((result) => result.approximate);
+  if (!inexact.length) {
+    return false;
+  }
+
+  // With room for more feasible worlds, worlds in conflict are shown too, and an exact cost may end one.
+  const feasible = evaluated.filter((result) => result.feasible);
+  if (feasible.length < shownCount || inexact.some((result) => result.skipBound <= feasible[shownCount - 1].cost)) {
+    return true;
+  }
+
+  const best = feasible[0].cost;
+  const total = feasible.reduce((sum, result) => sum + weightOf(result.cost, best), 0);
+  const missing = inexact.reduce(
+    (sum, result) => sum + weightOf(result.skipBound, best) - (result.feasible ? weightOf(result.cost, best) : 0),
+    0,
+  );
+  return missing / total >= VISIBLE_SHARE;
+}
 
 /**
  * @param evaluated - every evaluated world: { world, cost, feasible, trueObservations }
@@ -39,7 +70,7 @@ function summarizeWorlds(evaluated, players, observations) {
   let totalWeight = 0;
 
   feasible.forEach((result) => {
-    const weight = Math.exp(-(result.cost - best) / SUMMARY_TEMPERATURE);
+    const weight = weightOf(result.cost, best);
     totalWeight += weight;
     result.world.evilSeats.forEach((seat) => {
       evilWeight.set(Number(seat), (evilWeight.get(Number(seat)) || 0) + weight);
@@ -80,5 +111,6 @@ function summarizeWorlds(evaluated, players, observations) {
 }
 
 export {
+  approximationMatters,
   summarizeWorlds,
 };

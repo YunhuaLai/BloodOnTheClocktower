@@ -2,12 +2,10 @@
 // (indexed hypotheses and the items they cover) and what each kind of hypothesis costs.
 import { COSTS } from "./costs.js";
 
-// Hypotheses that cover every failure of their seat at once.
+// Hypotheses that may cover failures of their seat on several nights at once.
 const seatWideKinds = new Set(["marked", "drunk", "malfunction"]);
-// Whether a candidate of `item` may cover failures of other seats too (a global rule, the drunk
-// among an observation's targets): the solver's per-seat lower bound cannot count it for one seat.
-function isCrossSeat(hypothesis, item) {
-  return hypothesis.kind === "rule" || (hypothesis.kind === "drunk" && hypothesis.seat !== item.seat);
+function isSeatWide(hypothesis) {
+  return seatWideKinds.has(hypothesis.kind) || Boolean(hypothesis.wide);
 }
 
 const fixedCosts = {
@@ -23,15 +21,30 @@ const fixedCosts = {
 
 /**
  * Hypothesis catalogue for one world. Hypotheses are indexed; items list candidate indexes.
- * Hypothesis: { id, kind, seat, slot?, source?, minionRole?: { roleId, pin }, items: [itemIndex],
- * exposes: [itemIndex] }.
+ * Hypothesis: { id, kind, seat, minionRole?: { roleId, pin }, demonRole?: roleId }; a poison hypothesis
+ * also has the fields of malfunction-sources.js. Never changed once made: worlds share them.
+ * demonRole: the hypothesis takes that role for the demon's character, and there is only one.
  * An item with `when` (hypothesis indexes) only needs covering once all of those are chosen: it is
  * something they contradict (a townsfolk's true information under a Vortox).
  * fixed: hypotheses always included (a setup modifier being tried).
+ * goodSeats, claimedSeats: who is good in the world, and who claims something, as bits (holders.js). They
+ * say who may hold the goodRole of a poisoning. hiddenOutsiders: how many outsiders seem to claim something
+ * else, whatever is chosen.
+ * malfunctions: the poisonings that could spoil an observation (malfunction-sources.js).
  */
 class Problem {
-  constructor({ world = null, maxDrunks, minionCapacity, successorSeat = null }) {
+  constructor({
+    world = null,
+    maxDrunks,
+    minionCapacity,
+    goodSeats = 0,
+    claimedSeats = 0,
+    hiddenOutsiders = 0,
+    successorSeat = null,
+    malfunctions = null,
+  }) {
     this.world = world;
+    this.malfunctions = malfunctions;
     this.successorSeat = successorSeat;
     this.hypotheses = [];
     this.indexById = new Map();
@@ -39,6 +52,9 @@ class Problem {
     this.fixed = [];
     this.maxDrunks = maxDrunks;
     this.minionCapacity = minionCapacity;
+    this.goodSeats = goodSeats;
+    this.claimedSeats = claimedSeats;
+    this.hiddenOutsiders = hiddenOutsiders;
     // Observation -> whether it can be false in the world (explain-candidates.js).
     this.deniable = new Map();
   }
@@ -47,6 +63,7 @@ class Problem {
   seal() {
     this.indexById = null;
     this.deniable = null;
+    this.malfunctions = null;
     return this;
   }
 
@@ -54,7 +71,7 @@ class Problem {
     let index = this.indexById.get(descriptor.id);
     if (index === undefined) {
       index = this.hypotheses.length;
-      this.hypotheses.push({ ...descriptor, items: [], exposes: [] });
+      this.hypotheses.push(descriptor);
       this.indexById.set(descriptor.id, index);
     }
     return index;
@@ -63,16 +80,18 @@ class Problem {
   addItem(item) {
     const index = this.items.length;
     this.items.push(item);
-    item.candidates.forEach((candidate) => this.hypotheses[candidate].items.push(index));
-    item.when?.forEach((condition) => this.hypotheses[condition].exposes.push(index));
     return index;
   }
 }
 
 // A misregistration costs per affected observation: little when the target claims the
 // misregistering role (a Recluse claim announces it), as much as a poisoning when it needs a hidden
-// minion to hold that role (a Spy).
+// minion to hold that role (a Spy). A poisoning has its own price (malfunction-sources.js).
 function hypothesisCost(hypothesis) {
+  if (hypothesis.kind === "poison") {
+    return hypothesis.price;
+  }
+
   if (hypothesis.kind === "misregister") {
     return hypothesis.minionRole ? COSTS.misregisterHidden : COSTS.misregisterClaimed;
   }
@@ -80,18 +99,4 @@ function hypothesisCost(hypothesis) {
   return fixedCosts[hypothesis.kind];
 }
 
-// poisoned(seat, night) by one malfunction_source role. restricted: the poisoning happens after a
-// succession, so the successor (the demon by then) cannot be the minion doing it.
-function poisonDescriptor(role, seat, slot, restricted) {
-  return {
-    id: `poison:${role.id}:${seat}:${slot.key}`,
-    kind: "poison",
-    seat,
-    slot,
-    source: role.id,
-    sourceName: role.name,
-    minionRole: role.type === "minion" ? { roleId: role.id, pin: null, restricted } : null,
-  };
-}
-
-export { Problem, hypothesisCost, isCrossSeat, poisonDescriptor, seatWideKinds };
+export { Problem, hypothesisCost, isSeatWide };

@@ -36,12 +36,76 @@ function splitClauses(sentence) {
     .filter(Boolean);
 }
 
+/** Most seats or roles one row asks for one by one. */
+const MAX_GROUP = 5;
 const COUNT_WORDS = { 一: 1, 1: 1, 二: 2, 两: 2, 2: 2, 三: 3, 3: 3, 四: 4, 4: 4, 五: 5, 5: 5 };
 
 /** Number in 「两名」「三个」「一位」 at the start of `text` (before the noun), 1 when none is given. */
 function readCount(text) {
   const match = String(text || "").match(/([一二两三四五1-5])(?:名|个|位)/);
   return match ? COUNT_WORDS[match[1]] : 1;
+}
+
+/** 「一名或三名」「一到两名」「3-5名」「至多三名」: the largest number, and whether fewer is fine too. */
+function readRange(text) {
+  const words = [...String(text || "").matchAll(/([一二两三四五1-5])(?=(?:名|个|位)?(?:或|到|至|[-~～—]|名|个|位))/g)].map((match) => COUNT_WORDS[match[1]]);
+  const isRange = /[一二两三四五1-5](?:名|个|位)?(?:或|到|至|[-~～—])[一二两三四五1-5](?:名|个|位)/.test(text);
+  return { count: isRange ? Math.max(...words) : readCount(text), upTo: isRange || /至多|最多/.test(text) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// When each clause applies
+
+const FIRST_NIGHT_CLAUSE = /(?<!除|从)首个夜晚|首夜/;
+const LATER_NIGHTS_CLAUSE = /(?:之后|随后|此后|以后|其后)的?每个?(?:夜晚|晚上?)|(?:夜晚|晚上?|夜晚时|晚上时)[*＊]|其(?:他|余)的?夜晚/;
+const EACH_NIGHT_CLAUSE = /每个?(?:夜晚|晚上?)|每夜|前[二两三四五\d]个?(?:夜晚|晚上?)|(?:^|，)在?(?:夜晚|晚上)时?$/;
+// 「如果他死亡」「在当晚你会得知」「在第3个夜晚」: after a first-night clause these speak of another moment. Only
+// 当晚 in front of the verb is a time; 「得知当晚有多少名玩家…」 is still learnt on the first night.
+const TRIGGER_CLAUSE =
+  /^(?:每?当|在?(?:当晚|当夜))|(?:在|于)当晚|当晚(?:你|会|要|可以|得知|选择)|(?:如果|若)[^，]*(?:死亡|死于|死去|处决)|第[二三四五六七八九十\d]+(?:个|天)?(?:夜晚|晚|夜)|(?:你|他)死亡时|(?:你|他)在(?:夜晚|晚上)时?(?:死亡|死去)|的当[晚夜]$/;
+const DAY_CLAUSE = /白天|白昼|黄昏|次日|明天/;
+
+/**
+ * When every clause of a sentence applies: "first" (首个夜晚), "later" (每个夜晚*, 之后的每个夜晚), "each" (每个夜晚),
+ * "day" (白天…), "triggered" (如果他死亡… / 当晚…) or null (no time named). A time phrase holds until the end of the
+ * sentence; 每个夜晚*，如果他在白天… stays a night.
+ */
+function readClauseTimes(clauses) {
+  let time = null;
+  return clauses.map((clause) => {
+    if (FIRST_NIGHT_CLAUSE.test(clause)) time = "first";
+    else if (LATER_NIGHTS_CLAUSE.test(clause)) time = "later";
+    else if (EACH_NIGHT_CLAUSE.test(clause)) time = "each";
+    else if (time === "each" || time === "later") return time;
+    else if (DAY_CLAUSE.test(clause)) time = "day";
+    else if (TRIGGER_CLAUSE.test(clause)) time = "triggered";
+    return time;
+  });
+}
+
+const LIMITED_TO_NIGHT = /每个?(?:夜晚|晚上?)[*＊]?限一次/;
+const LIMITED_TO_DAY = /每个?(?:白天|天)限一次/;
+
+/** 「前三个夜晚，你要选择…」「第三天夜晚结束时，…你得知…」: only on some nights, so a blank on another night is complete. */
+const SOME_NIGHTS = /[前第][二两三四五六七八九十\d]+(?:个|天)?(?:夜晚|晚上?)/;
+
+function isOnSomeNights(clauses, clauseIndex) {
+  return clauses.slice(0, clauseIndex + 1).some((clause) => SOME_NIGHTS.test(clause) && !/以后|之后|每个/.test(clause));
+}
+
+/**
+ * Per clause: is it limited to once per game? 「每个夜晚*，你会得知…，每局游戏限一次，你可以选择…」 only limits what
+ * follows; a limit at the end or the start of the sentence covers all of it.
+ */
+function readLimits(sentence, clauses) {
+  if (!isOncePerGameSentence(sentence)) return clauses.map(() => false);
+  const at = clauses.findIndex((clause) => isOncePerGameSentence(clause));
+  return clauses.map((clause, index) => at <= 0 || at === clauses.length - 1 || index >= at);
+}
+
+/** 「每局游戏限一次，…」: this sentence, not the whole ability, is limited to once per game. */
+function isOncePerGameSentence(sentence) {
+  return /限一次|每局(?:游戏)?(?:只能|仅)?一次/.test(sentence.replace(LIMITED_TO_NIGHT, "").replace(LIMITED_TO_DAY, ""));
 }
 
 const OWN_MODAL = /你们?(?:都|也|还|再|可能|就)?(?:要|可以|能|会|需要|必须|将)/;
@@ -52,6 +116,8 @@ const OTHER_ACTOR = /玩家|恶魔|爪牙|镇民|外来者|旅行者|他|她|它
 
 /** The words before a verb make it the role's own action (你要选择 / 选择… with no other subject). */
 function isOwnAction(prefix) {
+  // 「你不会死亡并会再次得知」: what does not happen ends at 并.
+  prefix = prefix.replace(/不(?:会|能|可以)[^，并]*并且?/g, "");
   // 「被你选择的玩家」 is passive; 「你会被唤醒得知」 is still the role's own information.
   if (/被(?:你|他|她|他们)?$/.test(prefix) || /不(?:会|能|可以)|不$/.test(prefix)) return false;
   if (OWN_ACTOR_END.test(prefix) || OWN_WITH_OTHERS.test(prefix)) return true;
@@ -59,7 +125,9 @@ function isOwnAction(prefix) {
   // Objects of your own earlier verbs (拜访说书人以…, 选择一名玩家并…) are not subjects.
   const tail = prefix
     .slice(Math.max(prefix.lastIndexOf("你"), 0))
-    .replace(/(?:拜访|询问|问|找|选择|欺骗|唤醒|告诉)[^并以且然来]*?(?:并且?|以|且|然后|来)/g, "");
+    .replace(/(?:拜访|询问|问|找|选择|欺骗|唤醒|告诉)[^并以且然来]*?(?:并且?|以|且|然后|来)/g, "")
+    // 「你会从他的顺时针方向得知…」: where the information comes from is not a subject either.
+    .replace(/从[^，。]*$/, "");
   if (OWN_MODAL.test(tail) && !OTHER_ACTOR.test(tail.replace(/^你们?/, ""))) return true;
   // 「落难少女会得知」: a modal verb right after someone other than 你.
   if (/(?:^|[^你])(?:都|也|就|则)?(?:会|要|可以|能|需要|必须)$/.test(prefix) && prefix.length > 1) return false;
@@ -67,7 +135,8 @@ function isOwnAction(prefix) {
 }
 
 // A person: 玩家 / 旅行者, or 「一名…爪牙」 (名 counts people, so 一名存活的爪牙 is a player).
-const PERSON = /玩家|旅行者|[一二两三四五1-5]名[^，。]*?(?:爪牙|恶魔|镇民|外来者)/;
+// 「选择他们之一」 picks one of the players named before (其中之一 can be a role as well).
+const PERSON = /玩家|旅行者|[他她]们(?:之一|之?中的?一[名位])|其中一[名位]|[一二两三四五1-5]名[^，。]*?(?:爪牙|恶魔|镇民|外来者)(?!的?角色)/;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Field builders
@@ -125,11 +194,15 @@ const GENERATED_FIELD_TYPES = {
   seat1: "seat",
   seat2: "seat",
   seat3: "seat",
+  seat4: "seat",
+  seat5: "seat",
   guess_seat: "seat",
   role: "role",
   role1: "role",
   role2: "role",
   role3: "role",
+  role4: "role",
+  role5: "role",
   guess_role: "role",
   number: "number",
   guess: "number",
@@ -139,6 +212,7 @@ const GENERATED_FIELD_TYPES = {
   team: "team",
   character_type: "character_type",
   direction: "choice",
+  comparison: "choice",
   note: "text",
 };
 
@@ -186,7 +260,11 @@ function carryToldMarks(before, after) {
   const result = after?.interactionSchema?.result;
   if (result?.fields) {
     result.fields = result.fields.map((field) => {
-      const old = oldFields.find((item) => item.key === field.key && item.type === field.type);
+      const findOld = (key) => oldFields.find((item) => item.key === key && item.type === field.type);
+      // A new last member of a numbered group (role4 after role1-3) is told like the others: leaving it out would
+      // tell the player only part of the group.
+      const numbered = field.key.match(/^([a-z_]+)[2-9]$/);
+      const old = findOld(field.key) || (numbered && findOld(`${numbered[1]}1`) && findOld(`${numbered[1]}2`));
       if (typeof old?.told !== "boolean") return field;
       const { key, type, label, ...rest } = field;
       return { key, type, label, told: old.told, ...rest };
@@ -199,8 +277,8 @@ function carryToldMarks(before, after) {
 const GENERATED_FIELD_LABELS = new Set([
   "目标号码", "号码", "死亡玩家号码", "记录", "身份", "目标身份", "选择身份", "选择角色", "猜测角色", "声明角色",
   "是否", "数量", "距离", "阵营", "方向", "角色类型", "得知玩家", "得知角色", "选择数字", "选择阵营",
-  "猜测数字", "猜测距离", "猜测对象", "选择对象", "查验对象", "下毒对象", "攻击对象", "保护对象", "醉酒对象",
-  ...[1, 2, 3].flatMap((index) => [`号码${index}`, `目标号码${index}`, `查验${index}`, `选择${index}`, `候选${index}`, `得知角色${index}`]),
+  "比较结果", "猜测数字", "猜测距离", "猜测对象", "选择对象", "查验对象", "下毒对象", "攻击对象", "保护对象", "醉酒对象",
+  ...[1, 2, 3, 4, 5].flatMap((index) => [`号码${index}`, `目标号码${index}`, `查验${index}`, `选择${index}`, `候选${index}`, `得知角色${index}`]),
 ]);
 
 /**
@@ -211,8 +289,9 @@ function hasOnlyGeneratedFields(abilityData, ability = "") {
   return ["target", "result"].every((section) => {
     const fields = abilityData?.interactionSchema?.[section]?.fields || [];
     return fields.every((field) => {
-      if (GENERATED_FIELD_TYPES[field?.key] !== field?.type) return false;
-      const label = String(field?.label || "");
+      // first_seat / once_seat and （首夜） / （每局一次） come from buildFieldsByNight.
+      if (GENERATED_FIELD_TYPES[String(field?.key || "").replace(/^(?:first|once)_/, "")] !== field?.type) return false;
+      const label = String(field?.label || "").replace(/（(?:首夜|每局一次)）$/, "");
       return GENERATED_FIELD_LABELS.has(label) || (field.type === "boolean" && Boolean(label) && String(ability).includes(label));
     });
   });
@@ -221,14 +300,23 @@ function hasOnlyGeneratedFields(abilityData, ability = "") {
 // ---------------------------------------------------------------------------------------------------------------
 // Target: what the player chooses
 
-/** [{ kind: "player"|"role"|"number"|"team"|"guess_role"|"guess_number"|"guess_player", count, context }] */
+/**
+ * [{ kind: "player"|"role"|"number"|"team"|"direction"|"guess_role"|"guess_number"|"guess_player", count, context, time, limited }]
+ * (time: see readClauseTimes; limited: in a 每局游戏限一次 sentence)
+ */
 function findChoices(ability) {
-  const choices = [];
+  const found = [];
 
   splitSentences(ability).forEach((sentence) => {
     const clauses = splitClauses(sentence);
+    const times = readClauseTimes(clauses);
+    const limits = readLimits(sentence, clauses);
     clauses.forEach((clause, clauseIndex) => {
-      const context = clauses.slice(clauseIndex).join("，");
+      const moment = { time: times[clauseIndex], limited: limits[clauseIndex], someNights: isOnSomeNights(clauses, clauseIndex) };
+      const choices = { push: (choice) => found.push({ ...choice, ...moment }) };
+      // What the choice does ends where the sentence turns to another night (首个夜晚…他中毒，每个夜晚*…他死亡).
+      const turn = clauses.findIndex((item, index) => index > clauseIndex && times[index] !== times[clauseIndex] && [times[index], times[clauseIndex]].includes("first") && /首个夜晚|首夜|每个?(?:夜晚|晚)|夜晚[*＊]/.test(item));
+      const context = clauses.slice(clauseIndex, turn < 0 ? undefined : turn).join("，");
       const verbPattern = /选择|猜测|声明/g;
       let match;
 
@@ -240,6 +328,8 @@ function findChoices(ability) {
         // 「选择你」「选择了你」「选择你的善良玩家」 are someone choosing you; 「选择你的阵营」 is your own choice of
         // something of yours.
         if (!isOwnAction(prefix) || /^了你|^你(?!们?的|自己的)|^你们?的[^，。]*?(?:玩家|恶魔|爪牙|镇民|外来者|旅行者|人)/.test(rest)) continue;
+        // 「如果你选择了一名爪牙，当晚你可以再次行动」「你选择过的玩家」「如果你没有选择任何玩家」 refer back to the choice.
+        if ((/^了/.test(rest) && /(?:如果|若|当)你们?$/.test(prefix)) || /^过/.test(rest) || /(?:没有?|未)$/.test(prefix)) continue;
         // 「得知选择你的角色」: the choice is part of what you learn.
         if (/(?:得知|知道|获知)$/.test(prefix)) continue;
         // 「被你选择的玩家」 refers back to an earlier choice.
@@ -257,16 +347,30 @@ function findChoices(ability) {
           continue;
         }
 
+        if (/^是[或/]否/.test(rest)) {
+          choices.push({ kind: "yes_no", count: 1, context });
+          continue;
+        }
         const person = rest.match(PERSON);
         const playerAt = person ? person.index : -1;
         const roleAt = rest.search(/角色/);
         if (playerAt >= 0 && (roleAt < 0 || playerAt < roleAt)) {
-          const count = readCount(rest.slice(0, playerAt + person[0].length));
-          choices.push({ kind: "player", count, context, vague: /任意|至多|至少|若干/.test(rest) });
+          const who = rest.slice(0, playerAt + person[0].length);
+          // 「选择杀死该玩家」「选择让恶魔的能力对被你选择的玩家无效」 name someone chosen before.
+          if (/(?:该|这名|那名|被你选择的[^，。]*)玩家$/.test(who)) continue;
+          choices.push({
+            kind: "player",
+            ...readRange(who),
+            context,
+            vague: /任意|至多|最多|至少|若干/.test(rest),
+            anyNumber: /任意(?:名|位|个|数量|多)|若干/.test(who),
+          });
           // 「选择一名玩家并猜测他的角色」 is handled by the 猜测 match; 「选择两名玩家和一个角色」 adds the role here.
           if (roleAt > playerAt && /和|及|与/.test(rest.slice(playerAt, roleAt))) choices.push({ kind: "role", count: 1, context });
         } else if (roleAt >= 0) {
           choices.push({ kind: "role", count: 1, context });
+        } else if (/顺时针|逆时针|方向/.test(rest)) {
+          choices.push({ kind: "direction", count: 1, context });
         } else if (/数字|数量/.test(rest)) {
           choices.push({ kind: "number", count: 1, context });
         } else if (/阵营/.test(rest)) {
@@ -276,15 +380,15 @@ function findChoices(ability) {
     });
   });
 
-  return choices;
+  return found;
 }
 
 function learnsInContext(context) {
   return /你(?:会|也会|将)?(?:得知|知道)|得知他|得知其|告诉你|告知你/.test(context);
 }
 
-function inferTargetFields(ability) {
-  const choices = findChoices(ability);
+/** Target fields of a list of choices. */
+function buildTargetFields(choices) {
   const fields = [];
   const add = (field) => {
     if (!fields.some((item) => item.key === field.key)) fields.push(field);
@@ -292,14 +396,18 @@ function inferTargetFields(ability) {
 
   const players = choices.filter((choice) => choice.kind === "player");
   if (players.length) {
-    // Several choose-player clauses (首夜一次、每晚一次) share one row: use the largest count.
+    // Several choose-player clauses for the same nights share one row: use the largest count.
     const widest = players.reduce((best, choice) => (choice.count > best.count ? choice : best), players[0]);
-    const count = Math.min(widest.count, 3);
+    const count = Math.min(widest.count, MAX_GROUP);
     if (count === 1) {
       add(seatField("seat", describeTargetSeat(widest.context)));
     } else {
       const prefix = learnsInContext(widest.context) ? "查验" : "选择";
-      for (let index = 1; index <= count; index += 1) add(seatField(`seat${index}`, `${prefix}${index}`));
+      for (let index = 1; index <= count; index += 1) {
+        const seat = seatField(`seat${index}`, `${prefix}${index}`);
+        // 「至多三名玩家」: fewer is a complete choice too.
+        add(widest.upTo ? { ...seat, required: false } : seat);
+      }
     }
   }
 
@@ -310,24 +418,42 @@ function inferTargetFields(ability) {
     if (choice.kind === "guess_number") add(numberField("guess", /距离/.test(choice.context) ? "猜测距离" : "猜测数字"));
     if (choice.kind === "number") add(numberField("number", "选择数字"));
     if (choice.kind === "team") add(teamField("team", "选择阵营"));
+    if (choice.kind === "yes_no") add(booleanField("answer", choice.context.match(/是[或/]否/)[0]));
+    if (choice.kind === "direction") add(choiceField("direction", "方向", ["clockwise", "counterclockwise"]));
   });
 
-  return { fields, vague: players.some((choice) => choice.vague) };
+  return fields;
+}
+
+function inferTargetFields(ability, laterReminder) {
+  const choices = findChoices(ability);
+  return {
+    fields: buildFieldsByNight(choices, buildTargetFields, readNights(ability, laterReminder)),
+    vague: choices.some((choice) => choice.kind === "player" && choice.vague),
+    // 「任意名玩家」 and nothing else: one row per player, as many as needed.
+    anyNumber: choices.length > 0 && choices.every((choice) => choice.anyNumber),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Result: what the player learns
 
-const LEARN_VERB = /得知|获知|知晓|知道|查看(?!魔典)|告诉你|告知你|被告知/g;
+// 「当晚你获得一条信息」 is information too; 获得能力 / 获得错误信息 are not.
+const LEARN_VERB = /获得(?=[一两三1-3](?:条|个|则)[^，。错误虚假]*信息)|得知|获知|知晓|知道|查看(?!魔典)|告诉你|告知你|被告知/g;
 // 「说书人会告诉你」 is information for you whoever speaks; 被告知 keeps the subject check (他被告知 is not yours).
 const INHERENTLY_OWN = new Set(["告诉你", "告知你"]);
 
-/** The objects of the role's own learn verbs: 「两名玩家和一个镇民角色」「他们之中是否有恶魔」… */
+/**
+ * The objects of the role's own learn verbs: 「两名玩家和一个镇民角色」「他们之中是否有恶魔」… as
+ * [{ words: [object, ...following clauses], time, limited }] (time and limited as in findChoices).
+ */
 function findLearnObjects(ability) {
   const objects = [];
 
   splitSentences(ability).forEach((sentence) => {
     const clauses = splitClauses(sentence);
+    const times = readClauseTimes(clauses);
+    const limits = readLimits(sentence, clauses);
     clauses.forEach((clause, clauseIndex) => {
       let match;
       LEARN_VERB.lastIndex = 0;
@@ -338,6 +464,7 @@ function findLearnObjects(ability) {
 
         if (!INHERENTLY_OWN.has(verb) && !isOwnAction(prefix)) continue;
         // 「如果你因此得知了否」「你得知的爪牙」 refer back to the information; 「当你得知你死亡时」 is a trigger.
+        if (/选择|之前/.test(prefix) && /^过/.test(object)) continue;
         if (/^(?:了|的|此事|你(?:已)?死亡|自己(?:已)?死亡)/.test(object) || /时$/.test(object)) continue;
         if (!object && clauses[clauseIndex + 1]) object = clauses[clauseIndex + 1];
         // 「你得知在顺时针方向上，你与该玩家之间有多少名邪恶玩家」: the object can run past a comma, but not
@@ -347,7 +474,7 @@ function findLearnObjects(ability) {
           if (/^(?:你(?!与|和)|如果|若|当|然后|并且|且|但|他|她|所有|每|随后|之后)/.test(next)) break;
           following.push(next);
         }
-        if (object) objects.push([object, ...following]);
+        if (object) objects.push({ words: [object, ...following], time: times[clauseIndex], limited: limits[clauseIndex], someNights: isOnSomeNights(clauses, clauseIndex) });
         break;
       }
     });
@@ -366,8 +493,15 @@ function booleanLabel(object) {
 function seatsFor(count) {
   if (count < 2) return [seatField("seat", "得知玩家")];
   const seats = [];
-  for (let index = 1; index <= Math.min(count, 3); index += 1) seats.push(seatField(`seat${index}`, `候选${index}`));
+  for (let index = 1; index <= Math.min(count, MAX_GROUP); index += 1) seats.push(seatField(`seat${index}`, `候选${index}`));
   return seats;
+}
+
+/** The answers a text lists for a comparison (更少/相同/更多), in its order, or null. */
+function readComparison(text) {
+  const words = text.match(/更[多少高低大小]|相[同等]|一样/g) || [];
+  const options = [...new Set(words)];
+  return options.length >= 3 && options.filter((word) => word.startsWith("更")).length === 2 ? options : null;
 }
 
 /** Fields for one learn object, most specific shape first. */
@@ -381,7 +515,7 @@ function classifyLearnObject(object) {
     const count = COUNT_WORDS[groupWithRole[1]];
     if (count >= 2) {
       const seats = [];
-      for (let index = 1; index <= Math.min(count, 3); index += 1) seats.push(seatField(`seat${index}`, `候选${index}`));
+      for (let index = 1; index <= Math.min(count, MAX_GROUP); index += 1) seats.push(seatField(`seat${index}`, `候选${index}`));
       return [...seats, roleField("role", "得知角色")];
     }
     return [seatField("seat", "得知玩家"), roleField("role", "得知角色")];
@@ -390,10 +524,13 @@ function classifyLearnObject(object) {
   // 「数量是否相同」「是否是恶魔」 ask yes/no even when they mention a number or a distance.
   if (/是否|有没有|是不是/.test(text)) return [booleanField("answer", booleanLabel(text))];
   if (/距离(?:是)?(?:多少|几)?$/.test(text)) return [numberField("distance", "距离")];
+  // 「更少/相同/更多」「更多、更少或相等」: a comparison, not the number itself.
+  const comparison = readComparison(text);
+  if (comparison) return [choiceField("comparison", "比较结果", comparison)];
   if (/多少|几(?:名|个|对|位|人|次|票)?|数量|人数|数字|之和|总和|总数|次数/.test(text)) return [numberField("count", "数量")];
 
   // 「他是谁」「哪些玩家是外来者」 name a player.
-  if (/是谁|了谁|谁$|哪(?:一)?(?:名|位|些)[^，。]{0,6}?玩家/.test(text)) return [seatField("seat", "得知玩家")];
+  if (/^谁是|是谁|了谁|谁$|哪(?:一)?(?:名|位|些)[^，。]{0,6}?玩家/.test(text)) return [seatField("seat", "得知玩家")];
 
   // The head noun is 玩家: 「一名与上个夜晚得知的玩家角色类型不同的玩家」「两名阵营不同的玩家」.
   const people = text.match(/([一二两三四五1-5])(?:名|个|位)[^，。]*?玩家$/);
@@ -412,18 +549,20 @@ function classifyLearnObject(object) {
   if (/[一1](?:名|个|位)[^，。]*?玩家(?:的|及他的|和他的)(?:角色|身份)/.test(text)) {
     return [seatField("seat", "得知玩家"), roleField("role", "得知角色")];
   }
-  if (/阵营/.test(text)) return [teamField("team", "阵营")];
+  // 「一个与之前不同阵营的在场角色」 asks for the role; the alignment only describes it.
+  if (/阵营/.test(text) && !/阵营的[^，。]*?角色$/.test(text)) return [teamField("team", "阵营")];
 
   // 名 counts people; 「一个…玩家」 is a player only when 玩家 is the head noun (not 「一个和该玩家有关的标记」).
   const players = text.match(/([一二两三四五1-5])(?:名[^，。]*?(?:玩家|旅行者|爪牙|恶魔|镇民|外来者)|(?:个|位)[^，。]*?玩家(?=$|[和及与]))/);
   if (players && !/角色|身份/.test(text.slice(0, players.index))) return seatsFor(COUNT_WORDS[players[1]]);
   if (/玩家$/.test(text)) return [seatField("seat", "得知玩家")];
 
-  if (/角色|身份/.test(text)) {
-    const count = readCount(text.slice(0, text.search(/角色|身份/)));
+  // 「恶魔的伪装」 is a role that is not in play.
+  if (/角色|身份|伪装$/.test(text)) {
+    const count = readCount(text.slice(0, text.search(/角色|身份|伪装$/)));
     if (count >= 2) {
       const roles = [];
-      for (let index = 1; index <= Math.min(count, 3); index += 1) roles.push(roleField(`role${index}`, `得知角色${index}`));
+      for (let index = 1; index <= Math.min(count, MAX_GROUP); index += 1) roles.push(roleField(`role${index}`, `得知角色${index}`));
       return roles;
     }
     return [roleField("role", "得知角色")];
@@ -432,27 +571,149 @@ function classifyLearnObject(object) {
   return [];
 }
 
-function inferResultFields(ability) {
-  const objects = findLearnObjects(ability);
-  const fields = [];
-  let shapes = 0;
-
-  objects.forEach(([object, ...following]) => {
-    let found = classifyLearnObject(object);
-    for (let index = 0; !found.length && index < following.length; index += 1) {
-      found = classifyLearnObject([object, ...following.slice(0, index + 1)].join("，"));
-    }
-    if (found.length) shapes += 1;
-    found.forEach((field) => {
-      if (!fields.some((item) => item.key === field.key)) fields.push(field);
-    });
-  });
-
-  if (objects.length && !fields.length) {
-    fields.push(textField("note", "记录", "导入初稿，请按角色能力调整结构化字段。"));
+/** The fields of one learn object: as few of its words as name an answer. */
+function classifyLearnWords(words) {
+  for (let count = 1; count <= words.length; count += 1) {
+    const found = classifyLearnObject(words.slice(0, count).join("，"));
+    if (found.length) return found;
   }
+  return [];
+}
+
+/**
+ * The result fields of the objects learnt at one moment. A free-text note when something is learnt at a named time
+ * but its shape is not clear (得知一段短语); 「你会得知错误的信息」 is no information of its own.
+ */
+function buildResultFields(objects) {
+  const fields = [];
+  objects.flatMap(({ words }) => classifyLearnWords(words)).forEach((field) => {
+    if (!fields.some((item) => item.key === field.key)) fields.push(field);
+  });
+  if (!fields.length && objects.some(({ words, time }) => time && !/^(?:错误|虚假)/.test(words[0]))) fields.push(noteField());
+  return fields;
+}
+
+function noteField() {
+  return textField("note", "记录", "导入初稿，请按角色能力调整结构化字段。");
+}
+
+function inferResultFields(ability, laterReminder) {
+  const objects = findLearnObjects(ability);
+  const shapes = objects.filter(({ words }) => classifyLearnWords(words).length).length;
+  const fields = buildFieldsByNight(objects, buildResultFields, readNights(ability, laterReminder));
+
+  if (objects.length && !fields.length) fields.push(noteField());
 
   return { fields, uncertain: objects.length > 0 && (shapes === 0 || shapes < objects.length) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// One schema for several moments
+
+/**
+ * On which nights the role's own choices and information happen, over the whole text, or null when the text ties
+ * none of them to a night (the caller then falls back to the wording and the night order).
+ * - first / later / each: some choice or information belongs to 首个夜晚 / 每个夜晚* / 每个夜晚
+ * - triggered: some of it follows an event of a later moment (如果他死亡，当晚你会得知…)
+ * - unread: only the first night was read, but the text goes on to an action of the role itself at another moment
+ *   (你可以选择杀死该玩家 / 你可以支付…) that gave no field: the role must keep its rows on the other nights
+ * - again: the role may do its first-night action once more later (你重获能力 / 被唤醒再次进行选择)
+ * - repeats: some of it is outside the 每局游戏限一次 sentence, so the whole ability is not once per game
+ */
+function readNights(ability, laterReminder = "") {
+  // A quoted ability (获得能力：“每个夜晚*，…”) and choices made by day keep the plain reading, and so does a limit
+  // on the whole ability (该能力每局游戏限一次 / （每局游戏限一次）).
+  const text = stripBrackets(ability);
+  if (/[“「"][^”」"]*(?:夜晚|每晚)[^”」"]*[”」"]/.test(text) || hasEachDayTiming(text)) return null;
+  if (/（[^）]*限一次[^）]*）/.test(text) || splitSentences(text).some((sentence) => /限一次$/.test(sentence) && isOncePerGameSentence(sentence))) {
+    return null;
+  }
+  const items = [...findChoices(ability), ...findLearnObjects(ability)];
+  const has = (time) => items.some((item) => item.time === time);
+  if (has("day")) return null;
+  const nights = { first: has("first"), later: has("later"), each: has("each"), triggered: has("triggered") };
+  if (!nights.first && !nights.later && !nights.each) return null;
+  nights.unread = nights.first && !nights.later && !nights.each && !nights.triggered && (hasUnreadLaterAction(ability) || /唤醒|告知|告诉/.test(laterReminder));
+  nights.again = nights.first && mayComeAgain(ability);
+  nights.limited = items.some((item) => item.limited);
+  nights.repeats = items.some((item) => !item.limited && item.time && item.time !== "triggered");
+  return nights;
+}
+
+const AGAIN = /再次(?:进行)?(?:选择|使用|得知)|重获(?:此|该|这个)?能力|重新获得(?:此|该|这个)?能力/g;
+
+function mayComeAgain(ability) {
+  return splitSentences(ability).some((sentence) =>
+    splitClauses(sentence).some((clause) => [...clause.matchAll(AGAIN)].some((match) => /你/.test(clause.slice(0, match.index)) && isOwnAction(clause.slice(0, match.index)))),
+  );
+}
+
+const LATER_ACTION = /选择|决定|指定|支付|使用|猜测|询问|得知|知道|获知/g;
+
+/** An action or information of the role itself (你可以选择…) in a clause about another night than the first. */
+function hasUnreadLaterAction(ability) {
+  return splitSentences(ability).some((sentence) => {
+    const clauses = splitClauses(sentence);
+    const times = readClauseTimes(clauses);
+    return clauses.some(
+      (clause, index) =>
+        ["later", "each", "triggered"].includes(times[index]) &&
+        [...clause.matchAll(LATER_ACTION)].some((match) => {
+          const prefix = clause.slice(0, match.index);
+          return /你/.test(prefix) && isOwnAction(prefix) && !/^(?:[了过的]|自己)/.test(clause.slice(match.index + match[0].length));
+        }),
+    );
+  });
+}
+
+/** Phase of a role whose own choices and information are tied to nights. */
+function phaseOfNights(nights) {
+  // A sentence without any time (如果该爪牙与你邻座，你会得知他的角色) belongs to the first night it follows.
+  if (nights.first) return nights.later || nights.each || nights.triggered || nights.unread || nights.again ? "each_night" : "first_night";
+  return nights.each ? "each_night" : "each_night_star";
+}
+
+/**
+ * Build the fields of one section. What the role does on the first night, on the other nights and once per game
+ * are different questions, so their fields stay apart instead of being merged into one row:
+ * - a first-night field gets nightScope "first" and the later ones "later"; the same question asked on the first
+ *   and on the later nights is one field without a scope;
+ * - when both use one key for different things (首夜下毒，之后每晚杀人), or both happen on the first night (首夜选一名，
+ *   每个夜晚再选一名), the first-night one is named first_<key>;
+ * - a first-night field that may come up again (你重获能力) is optional and stays open on the other nights;
+ * - with an unread later action the first-night fields stay open on every night: hiding them would leave no input;
+ * - a 每局游戏限一次 field beside a repeated one is optional, labelled （每局一次）, and named once_<key> on a clash.
+ */
+function buildFieldsByNight(items, build, nights) {
+  if (!nights || !items.length) return build(items);
+  const extra = nights.repeats ? items.filter((item) => item.limited) : [];
+  const own = items.filter((item) => !extra.includes(item));
+  const scoped = nights.first && !nights.unread && phaseOfNights(nights) === "each_night";
+  const firstItems = scoped ? own.filter((item) => item.time === "first") : [];
+  const otherItems = own.filter((item) => !firstItems.includes(item));
+  // After a first-night action, 「如果他死亡，当晚你会得知…」 is for a later night; beside a nightly one it may come up on any.
+  const isLater = (item) => item.time === "later" || (item.time === "triggered" && nights.first);
+  const scopeOf = (group) => (phaseOfNights(nights) === "each_night" && group.length && group.every(isLater) ? { nightScope: "later" } : {});
+
+  const someNights = otherItems.length > 0 && otherItems.every((item) => item.someNights);
+  const others = build(otherItems).map((field) => ({ ...field, ...(someNights ? { required: false } : {}), ...scopeOf(otherItems) }));
+  const fields = [];
+  build(firstItems).forEach((field) => {
+    const other = others.find((item) => item.key === field.key);
+    if (other?.label === field.label && other.nightScope === "later") {
+      delete other.nightScope;
+      other.required = other.required || field.required;
+      return;
+    }
+    const label = other?.label === field.label ? `${field.label}（首夜）` : field.label;
+    fields.push({ ...field, key: other ? `first_${field.key}` : field.key, label, ...(nights.again ? { required: false } : { nightScope: "first" }) });
+  });
+  fields.push(...others);
+  build(extra).forEach((field) => {
+    const key = fields.some((item) => item.key === field.key) ? `once_${field.key}` : field.key;
+    fields.push({ ...field, key, label: `${field.label}（每局一次）`, required: false, ...scopeOf(extra) });
+  });
+  return fields;
 }
 
 function makeSchemaNode(fields, isOnce) {
@@ -468,9 +729,6 @@ function makeSchemaNode(fields, isOnce) {
 
 // ---------------------------------------------------------------------------------------------------------------
 // Timing
-
-const LIMITED_TO_NIGHT = /每个?(?:夜晚|晚上?)[*＊]?限一次/;
-const LIMITED_TO_DAY = /每个?(?:白天|天)限一次/;
 
 function hasOncePerGameTiming(ability) {
   if (/每局(?:游戏)?(?:限|只能|仅)?一次/.test(ability)) return true;
@@ -696,6 +954,19 @@ function refreshDerivedAbilityData(abilityData, roleData, officialRole, needsRev
 }
 
 /**
+ * The sentences of the other-night reminder about the role itself (唤醒峨眉再告知其一条信息). Empty when the reminder
+ * only repeats the ability text.
+ */
+function readLaterReminder(roleData, ability) {
+  const plain = (text) => String(text || "").replace(/\s+/g, "");
+  const reminder = plain(roleData.otherNightReminder);
+  // 「再告知其一条信息」「让他选择」: he is told or asked something, not just woken.
+  if (!reminder || !roleData.name || plain(ability).includes(reminder) || reminder.includes(plain(ability))) return "";
+  const name = plain(roleData.name).replace(/[※★▲*]/g, "");
+  return reminder.split(/[。；]/).filter((sentence) => /告知|告诉|选择|指向|展示/.test(sentence) && new RegExp(`(?<!不)(?:唤醒|告知|告诉)${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(sentence)).join("。");
+}
+
+/**
  * Build role abilityData from the role text.
  * officialRole: { id, ability, firstNight, otherNight, setup } (official JSON role object, or the same shape
  * derived from the library: firstNight/otherNight > 0 when the role has a place in a night order).
@@ -705,18 +976,25 @@ function makeRoleAbilityData(roleData, officialRole = {}) {
   const role = { ...roleData, ability };
   const hasFirstNight = Number(officialRole.firstNight) > 0;
   const hasOtherNight = Number(officialRole.otherNight) > 0;
-  const usagePattern = inferUsagePattern(ability, hasFirstNight, hasOtherNight);
+  // What the text ties to a night decides; the night order only fills in when it names none.
+  const laterReminder = readLaterReminder(roleData, ability);
+  const nights = readNights(ability, laterReminder);
+  const nightPhase = nights ? phaseOfNights(nights) : null;
+  const isLimited = hasOncePerGameTiming(ability) && !nights?.repeats;
+  const usagePattern =
+    !nights || isLimited ? inferUsagePattern(ability, hasFirstNight, hasOtherNight) : nightPhase === "first_night" ? "once" : "once_per_night";
   const isOnceRecord = usagePattern === "once" || usagePattern === "once_per_game";
-  const targetInfo = inferTargetFields(ability);
-  const resultInfo = inferResultFields(ability);
+  const targetInfo = inferTargetFields(ability, laterReminder);
+  const resultInfo = inferResultFields(ability, laterReminder);
   const target = makeSchemaNode(targetInfo.fields, isOnceRecord);
+  if (targetInfo.anyNumber && target.repeatMode === "sequence") target.repeatMode = "variable";
   const result = makeSchemaNode(resultInfo.fields, isOnceRecord);
   const chooses = target.fields.length > 0;
   const learnsInfo = result.fields.length > 0;
-  const isEvent = isEventTriggeredAbility(ability, hasFirstNight, hasOtherNight);
+  const isEvent = !nights && isEventTriggeredAbility(ability, hasFirstNight, hasOtherNight);
   const isSetupOnly = Boolean(officialRole.setup ?? roleData.setup) && !hasFirstNight && !hasOtherNight;
   const needsReview = needsAbilityReview(ability, { vagueTarget: targetInfo.vague, uncertainResult: resultInfo.uncertain });
-  const phaseTiming = inferPhaseTiming(ability, hasFirstNight, hasOtherNight, isSetupOnly, isEvent);
+  const phaseTiming = nightPhase || inferPhaseTiming(ability, hasFirstNight, hasOtherNight, isSetupOnly, isEvent);
   const eventTiming = isEvent ? inferEventTiming(ability) : null;
   const pageType = chooses
     ? "pick_and_record"

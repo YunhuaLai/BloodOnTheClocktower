@@ -70,7 +70,7 @@ abilityData:
       - kind: learn_number
         numberKind: count
       - kind: learn_player
-        count: 3
+        count: 4
   abilityMeta:
     pageType: record_result_only
     phaseTiming: each_night
@@ -111,6 +111,16 @@ abilityData:
         - key: seat3
           type: seat
           label: 候选3
+          told: true
+          required: true
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+        - key: seat4
+          type: seat
+          label: 候选4
           told: true
           required: true
           optionsSource: null

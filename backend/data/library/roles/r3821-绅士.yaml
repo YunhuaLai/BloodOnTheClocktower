@@ -62,7 +62,7 @@ abilityData:
     timing:
       phase: first_night
       event: null
-      frequency: once_per_game
+      frequency: once
     actor:
       drivenBy: storyteller
     operations:
@@ -73,7 +73,7 @@ abilityData:
     pageType: record_result_only
     phaseTiming: first_night
     eventTiming: null
-    usagePattern: once_per_game
+    usagePattern: once
     activationMode: passive
     drivenBy: storyteller
     recordable: true
