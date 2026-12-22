@@ -212,9 +212,27 @@ test("笔记里的醉毒标记改变推理结果：标了中毒的占卜师，�
   assert.equal(truth(poisoned).cost,poisoned.results[0].cost);
   // One poisoning on three nights becomes the mark.
   assert.equal(truth(plain).cost - truth(poisoned).cost,COSTS.poisonFirstNight + 2*COSTS.poisonRepeatNight - COSTS.markedMalfunction);
-  // Marked sober, seat 4 can be neither poisoned nor the drunk in any world.
-  const impaired = analysis => analysis.results.flatMap(result => result.hypotheses)
-    .filter(item => item.seat === 4 && ["poisoned","drunk"].includes(item.type)).length;
-  assert.ok(impaired(plain) > 0);
-  assert.equal(impaired(sober),0);
+  // Marked sober only after three nights of wrong answers: a little dearer, still explained.
+  assert.equal(truth(sober).cost - truth(plain).cost,COSTS.markedSober);
+  assert.deepEqual(types(truth(sober)),types(truth(plain)));
+  assert.ok(sober.results.flatMap(types).every(type => type !== "unexplained"));
+});
+
+test("一份旧快照的输入：按当时引擎有的字段比较",async () => {
+  const {buildDeductionInput,inputForEngine} = await replay;
+  const traveller = {id:"t",seat:3,claim:"",status:"alive",isTraveller:true,joinedDay:2,joinedPhase:day(2)};
+  const game = {...day(3),mode:"player",playerCount:2,players:[{id:"a",seat:1,status:"alive",condition:"poisoned"},{id:"b",seat:2,status:"alive"},traveller],
+    departures:[{id:"gone",joinedPhase:day(1),leftPhase:day(2),seats:[{at:day(1),seat:4}]}],seatHistory:[]};
+  const input = buildDeductionInput(game);
+  const has = engine => {
+    const json = JSON.stringify(inputForEngine(input,engine));
+    return ["departures","joinedPhase","condition"].filter(key => json.includes('"' + key + '"'));
+  };
+  assert.deepEqual(has("3.8"),["departures","joinedPhase","condition"]);
+  assert.deepEqual(has("3.10"),["departures","joinedPhase","condition"]);
+  assert.deepEqual(has("3.7"),["departures","joinedPhase"]);
+  assert.deepEqual(has("3.6"),[]);
+  assert.equal(JSON.stringify(inputForEngine(input,"3.8")),JSON.stringify(input));
+  // Exactly what the page sent before 3.7: the same fields in the same order.
+  assert.equal(JSON.stringify(inputForEngine(input,"3.6").players[2]),'{"seat":3,"isTraveller":true,"joinedDay":2,"status":"alive","claim":""}');
 });

@@ -163,6 +163,16 @@ function departuresBefore(game, source, view) {
   });
 }
 
+// The fields buildDeductionInput gained later, by the minor version of the first engine (3.x) that reads them.
+const GAINED = [[7,["joinedPhase","departures"]],[8,["condition"]]];
+// The input as the notes page built it for an earlier engine: the same records without those fields.
+export function inputForEngine(input, engine) {
+  const minor = Number(/^3\.(\d+)/.exec(engine)?.[1] ?? 0);
+  const later = new Set(GAINED.filter(([since]) => since > minor).flatMap(([,fields]) => fields));
+  const known = value => Object.fromEntries(Object.entries(value).filter(([key]) => !later.has(key)));
+  return { ...known(input), players:input.players.map(known) };
+}
+
 export function buildDeductionInput(game, options = {}) {
   const source = restorePhase(game,{...options,deduction:true});
   const departures = departuresBefore(game,source,options.view);

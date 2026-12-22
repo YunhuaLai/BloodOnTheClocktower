@@ -88,6 +88,7 @@ async function loadModules(t, response) {
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
   const modules = {
+    load,
     app,
     panels,
     render: await load("notes/notes-worldline-summary-render.js"),
@@ -238,6 +239,29 @@ test("the notices: every world conflicting, and information judged on the curren
   assert.match(current, /3号共情者报2号、4号中有1红/);
   assert.doesNotMatch(current, /其他/);
   assert.equal(render.renderCurrentStateNotice(analysis()), "");
+});
+
+test("the marks used say that they count for the whole game", async (t) => {
+  const marked = analysis({ players: [{ seat: 1, condition: "sober" }, { seat: 2, condition: "poisoned" }, { seat: 3, condition: "drunk" }, { seat: 4, condition: "unknown" }] });
+  const { modules, html } = await renderPanel(t, marked);
+  const { renderMarkNotice } = modules.render;
+  assert.match(html, /已标记2号、3号「醉\/毒」，1号「清」：对该玩家整局的信息都生效，不只是当前阶段；标「清」仍可能醉\/毒/);
+  assert.doesNotMatch(renderMarkNotice(analysis({ players: [{ seat: 2, condition: "poisoned" }] })), /「清」/);
+  assert.equal(renderMarkNotice(analysis()), "");
+  assert.equal(renderMarkNotice({}), "");
+});
+
+test("a recorded summary tells an engine that reads more from records that changed", async (t) => {
+  const { load } = await loadModules(t, analysis());
+  const { digest, inputChange } = await load("notes/notes-phase-summary.js");
+  const input = { playerCount: 2, players: [{ seat: 1, status: "alive", condition: "sober" }, { seat: 2, isTraveller: true, joinedPhase: { phaseType: "day", phaseNumber: 1 } }] };
+  const before = { playerCount: 2, players: [{ seat: 1, status: "alive" }, { seat: 2, isTraveller: true }] };
+  assert.equal(inputChange({ engine: "3.8", input: digest(input) }, input), "");
+  assert.equal(inputChange({ engine: "3.6", input: digest(before) }, input), "engine");
+  assert.equal(inputChange({ engine: "3.8", input: digest(before) }, input), "records");
+  assert.equal(inputChange({ engine: "3.6", input: digest({ ...before, playerCount: 3 }) }, input), "records");
+  // Nothing of the new fields in the game: the digest never changed.
+  assert.equal(inputChange({ engine: "3.6", input: digest(before) }, before), "");
 });
 
 test("the 推理 panel shows the summary above the world list, and older responses still render", async (t) => {

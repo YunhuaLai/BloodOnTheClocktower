@@ -1,6 +1,7 @@
 // The hypothesis model shared by explain.js's candidate builder, solver and texts: the Problem
 // (indexed hypotheses and the items they cover) and what each kind of hypothesis costs.
 import { COSTS } from "./costs.js";
+import { seatMask } from "./holders.js";
 
 // Hypotheses that may cover failures of their seat on several nights at once.
 const seatWideKinds = new Set(["marked", "drunk", "malfunction"]);
@@ -31,6 +32,7 @@ const fixedCosts = {
  * say who may hold the goodRole of a poisoning. hiddenOutsiders: how many outsiders seem to claim something
  * else, whatever is chosen.
  * outsiderRoom: how many good players may be outsiders without saying so, drunks included.
+ * soberSeats: the good players marked sober, as bits (doubtedSeats).
  * malfunctions: the poisonings that could spoil an observation (malfunction-sources.js).
  */
 class Problem {
@@ -42,6 +44,7 @@ class Problem {
     goodSeats = 0,
     claimedSeats = 0,
     hiddenOutsiders = 0,
+    soberSeats = 0,
     successorSeat = null,
     malfunctions = null,
   }) {
@@ -58,6 +61,7 @@ class Problem {
     this.goodSeats = goodSeats;
     this.claimedSeats = claimedSeats;
     this.hiddenOutsiders = hiddenOutsiders;
+    this.soberSeats = soberSeats;
     // Observation -> whether it can be false in the world (explain-candidates.js).
     this.deniable = new Map();
   }
@@ -102,4 +106,21 @@ function hypothesisCost(hypothesis) {
   return fixedCosts[hypothesis.kind];
 }
 
-export { Problem, hypothesisCost, isSeatWide };
+const impairments = new Set(["drunk", "malfunction", "poison"]);
+
+/**
+ * The seats marked sober that hypothesis `index` says were drunk or poisoned, as bits. Each costs
+ * COSTS.markedSober once, however many of the chosen hypotheses say so. One that hits several players
+ * (`shared`) says it of those whose information it may explain.
+ */
+function doubtedSeats(problem, index) {
+  const { kind, seat, shared } = problem.hypotheses[index];
+  if (!problem.soberSeats || !impairments.has(kind)) {
+    return 0;
+  }
+
+  const hit = shared ? problem.items.filter((item) => item.candidates.includes(index)).map((item) => item.seat) : [seat];
+  return seatMask(hit.filter((victim) => victim !== null)) & problem.soberSeats;
+}
+
+export { Problem, doubtedSeats, hypothesisCost, isSeatWide };

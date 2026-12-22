@@ -387,16 +387,17 @@ test("唯一的恶魔是涡流时，猎手射中与射空仍按字面约束恶�
 });
 
 test("争议信息不把被红鲱鱼推翻的回答算作成立", () => {
-  // 清醒的占卜师对 2 号连报四次“是”，再对 2、3 号报“否”：2 号是红鲱鱼时，最后这条不能成立。
+  // 假设不是酒鬼的占卜师对 2 号连报四次“是”，再对 2、3 号报“否”：2 号是红鲱鱼时，最后这条不能成立。
   const night = (phaseNumber, seat2, has_demon) =>
     ({phaseType:"night",phaseNumber,targetEntries:[{seat1:"2",seat2}],resultEntries:[{has_demon}]});
   const records = [night(1,"3","yes"),night(2,"4","yes"),night(3,"5","yes"),night(4,"6","yes"),night(5,"3","no")];
   const players = Array.from({length:8},(_,index) => ({id:`p${index+1}`,seat:index+1,status:"alive",claim:"",condition:"unknown",alignment:"unknown"}));
-  Object.assign(players[0],{claim:"占卜师",condition:"sober",roleInfo:{version:3,records}});
-  const game = {...games[0].game,playerCount:8,players,timeline:[],dayRecords:[]};
+  Object.assign(players[0],{claim:"占卜师",roleInfo:{version:3,records}});
+  const game = {...games[0].game,scriptMode:"script",scriptId:"s001",playerCount:8,players,timeline:[],dayRecords:[]};
+  const rules = [{kind:"drunk",seats:[1],forbid:true}];
 
-  const all = analyzeAllWorlds(game,catalog).filter(item => item.feasible);
-  const analysis = analyzeWorlds(game,catalog,{sensitivity:true});
+  const all = analyzeAllWorlds(game,catalog,{rules}).filter(item => item.feasible);
+  const analysis = analyzeWorlds(game,catalog,{rules,sensitivity:true});
   const denial = analysis.observations.at(-1);
   assert.equal(denial.value,false);
   const holds = all.filter(item => item.trueObservations.some(({id}) => id === denial.id)).length;

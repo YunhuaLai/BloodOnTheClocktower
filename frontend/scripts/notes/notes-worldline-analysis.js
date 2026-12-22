@@ -14,6 +14,7 @@ import {
   renderConflictNotice,
   renderCurrentStateNotice,
   renderHypotheses,
+  renderMarkNotice,
   renderSeatSummary,
   renderWorldTeam,
 } from "./notes-worldline-summary-render.js";
@@ -254,6 +255,7 @@ function renderAnalysisPanel(game, analysis, excluded, gameId) {
       <section class="notes-analysis-signals">
         <h4>证据覆盖 ${coverage}%</h4>
         ${analysis.approximateCount ? `<p>近似求解 · ${analysis.approximateCount} 个局势使用估算成本，排序和占比可能变化。</p>` : ""}
+        ${renderMarkNotice(analysis)}
         ${renderCoverage(analysis, excluded)}
         <p>匹配分只用于比较本次候选局势，不代表真实概率。</p>
         <ul>

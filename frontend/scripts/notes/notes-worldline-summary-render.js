@@ -114,6 +114,22 @@ export function renderCurrentStateNotice(analysis) {
   `;
 }
 
+/** What the 「醉/毒」「清」 marks do here: the buttons do not say that they count for the whole game. */
+export function renderMarkNotice(analysis) {
+  const marked = (...conditions) =>
+    (analysis.players || []).filter((player) => conditions.includes(player.condition)).map((player) => `${player.seat}号`).join("、");
+  const impaired = marked("poisoned", "drunk");
+  const sober = marked("sober");
+  if (!impaired && !sober) {
+    return "";
+  }
+
+  const marks = [impaired && `${impaired}「醉/毒」`, sober && `${sober}「清」`].filter(Boolean).join("，");
+  return `<p class="notes-mark-notice">${escapeHtml(
+    `已标记${marks}：对该玩家整局的信息都生效，不只是当前阶段${sober ? "；标「清」仍可能醉/毒，只是成本更高" : ""}。`,
+  )}</p>`;
+}
+
 function successionText(world) {
   const succession = world?.succession;
   if (!succession) {

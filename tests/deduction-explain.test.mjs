@@ -115,7 +115,7 @@ test("at most one drunk per drunk-type role and free outsider slot", () => {
   assert.deepEqual(blocked.hypotheses.map((item) => item.type), ["unexplained"]);
 });
 
-test("manual marks: drunk/poisoned is cheapest, sober forbids malfunction", () => {
+test("manual marks: drunk/poisoned is cheapest, sober makes every malfunction dearer, once", () => {
   const marked = context(seats(8, { 1: { condition: "poisoned" } }), { 1: roles.fortuneTeller });
   const markedResult = explainWorld(world(7, [8]), [failure(1, 1), failure(1, 2)], marked);
   assert.equal(markedResult.cost, COSTS.markedMalfunction);
@@ -123,7 +123,37 @@ test("manual marks: drunk/poisoned is cheapest, sober forbids malfunction", () =
 
   const sober = context(seats(8, { 1: { condition: "sober" } }), { 1: roles.fortuneTeller });
   const soberResult = explainWorld(world(7, [8]), [failure(1, 1)], sober);
-  assert.deepEqual(soberResult.hypotheses.map((item) => item.type), ["unexplained"]);
+  assert.deepEqual(soberResult.hypotheses.map((item) => item.type), ["drunk"]);
+  assert.equal(soberResult.cost, COSTS.drunk + COSTS.markedSober);
+  assert.equal(soberResult.hypotheses[0].cost, soberResult.cost);
+  assert.match(soberResult.hypotheses[0].text, /（1号标了「清」，成本更高）$/);
+
+  // Poisoned on two nights and marked sober since: one charge. The mark of another player costs nothing.
+  const recovered = context(seats(8, { 2: { condition: "sober" }, 3: { condition: "sober" } }), { 2: roles.butler });
+  const twice = explainWorld(world(7, [8]), [failure(2, 1), failure(2, 2)], recovered);
+  assert.equal(twice.cost, COSTS.poisonFirstNight + COSTS.poisonRepeatNight + COSTS.markedSober);
+  assert.deepEqual(twice.hypotheses.map(({ text }) => text), ["假设2号在第1夜、第2夜被投毒者下毒（2号标了「清」，成本更高）"]);
+  // The duplicate claim makes one of them the drunk: the one not marked, at the usual price.
+  const twins = context(seats(8, { 1: { condition: "sober" } }), { 1: roles.chef, 2: roles.chef });
+  const twin = explainWorld(world(7, [8]), [], twins);
+  assert.deepEqual(twin.hypotheses.map((item) => [item.type, item.seat, item.cost]), [["drunk", 2, COSTS.drunk]]);
+});
+
+test("what the user supposes goes before the sober mark", () => {
+  const supposed = (rule) => {
+    const ctx = context(seats(8, { 1: { condition: "sober" } }), { 1: roles.fortuneTeller });
+    ctx.rules = [{ seats: [1], ...rule }];
+    return explainWorld(world(7, [8]), [failure(1, 1)], ctx);
+  };
+  const drunk = supposed({ kind: "drunk" });
+  assert.deepEqual(drunk.violations, []);
+  assert.equal(drunk.cost, COSTS.drunk);
+  const poisoned = supposed({ kind: "poison", value: 1 });
+  assert.deepEqual(poisoned.violations, []);
+  assert.equal(poisoned.cost, COSTS.poisonFirstNight);
+  assert.doesNotMatch(poisoned.hypotheses[0].text, /「清」/);
+  // Ruling one explanation out is not to suppose the other.
+  assert.equal(supposed({ kind: "drunk", forbid: true }).cost, COSTS.poisonFirstNight + COSTS.markedSober);
 });
 
 test("notes hinting at poison allow a per-seat malfunction but not a drunk", () => {
@@ -232,7 +262,7 @@ test("a claimed Recluse may register as evil for a small per-observation cost", 
 });
 
 test("a hidden Spy takes the only minion seat, so it cannot also poison", () => {
-  // 1 is marked sober, so only a misregistration can explain 1's answer.
+  // 1 is marked sober, so a misregistration explains 1's answer for less than a poisoning.
   const ctx = context(seats(8, { 1: { condition: "sober" } }), { 1: roles.chef, 2: roles.butler }, {
     pool: [roles.spy, roles.poisoner],
   });
@@ -359,8 +389,8 @@ test("one good seat may be the red herring of a source, charged once", () => {
   assert.equal(result.cost, COSTS.redHerring);
   assert.match(result.hypotheses[0].text, /1号占卜师的红鲱鱼是2号/);
 
-  // No single good seat is in both pairs of a sober source: only one of them can be the red herring.
-  const sober = context(seats(8, { 1: { condition: "sober" } }), { 1: seer }, { pool: [roles.poisoner] });
+  // No single good seat is in both pairs of a source nobody can poison: only one can be the red herring.
+  const sober = eight({ 1: seer }, { pool: [] });
   const apart = explainWorld(world(7, [8]), [reading(1, [2, 3], true), reading(2, [4, 5], true)], sober);
   assert.deepEqual(typesOf(apart), ["red_herring", "unexplained"]);
   // Evil players are never the red herring, and other roles have none.
@@ -398,15 +428,17 @@ test("a wrong guess about a claimed character may mean its claimant is the drunk
   assert.equal(result.cost, COSTS.drunk);
 });
 
-// 7 the demon, 8 the minion, the drunk in the pool: 1 and 3 are sober, 2 claims the 厨师.
+// 7 the demon, 8 the minion, the drunk in the pool: 1 and 3 are supposed not to be the drunk, 2 claims the 厨师.
 const washerwoman = role("washerwoman", "洗衣妇", "townsfolk");
 const gambler = role("gambler", "赌徒", "townsfolk");
 function character(id, source, kind, fields) {
   return { id, sourceSeat: source, rowIndex: 1, phase: { type: "night", number: 1 }, kind, ...fields };
 }
+function notDrunk(ctx, ...others) {
+  return { ...ctx, rules: others.map((seat) => ({ kind: "drunk", seats: [seat], forbid: true })) };
+}
 function soberSources(pool) {
-  const players = seats(9, { 1: { condition: "sober" }, 3: { condition: "sober" } });
-  return context(players, { 1: gambler, 2: roles.chef, 3: washerwoman }, { pool });
+  return notDrunk(context(seats(9), { 1: gambler, 2: roles.chef, 3: washerwoman }, { pool }), 1, 3);
 }
 
 test("a target cannot be the drunk while other information shows the character they claim", () => {
@@ -428,8 +460,7 @@ test("a target cannot be the drunk while other information shows the character t
 
 test("a drunk needed for the claim counts contradicts what shows their character too", () => {
   // Two 厨师 claims: one of them is the drunk. 3 learnt that 2 or 7 is the 厨师, so it is 4.
-  const players = seats(9, { 3: { condition: "sober" } });
-  const ctx = context(players, { 2: roles.chef, 3: washerwoman, 4: roles.chef }, { pool: [roles.drunk] });
+  const ctx = notDrunk(context(seats(9), { 2: roles.chef, 3: washerwoman, 4: roles.chef }, { pool: [roles.drunk] }), 3);
   const shown = character("w", 3, "role_in_group", { targets: [2, 7], role: roles.chef });
   const result = explainWorld(world(7, [8]), [], ctx, { held: [shown] });
   assert.deepEqual(result.hypotheses.map((item) => [item.type, item.seat]), [["drunk", 4]]);
@@ -449,7 +480,7 @@ test("under a Vortox a drunk target must not make other information true", () =>
   // The Vortox is the only demon, so what the sober 1 learnt is false. 5 and 6 share a claim: one of
   // them is the drunk.
   const claims = { 1: gambler, 5: roles.fortuneTeller, 6: roles.fortuneTeller };
-  const ctx = context(seats(9, { 1: { condition: "sober" } }), claims, { pool: [roles.vortox, roles.drunk] });
+  const ctx = notDrunk(context(seats(9), claims, { pool: [roles.vortox, roles.drunk] }), 1);
   const about = (seat) => character("g", 1, "role_guess", { targetSeat: seat, role: claims[seat], value: false });
   const drunkOf = (result) => result.hypotheses.find((item) => item.type === "drunk")?.seat;
 
