@@ -1,4 +1,6 @@
 id: r742
+notesRules:
+  afterDeath: true
 englishName: heckler
 name: 刁民
 type: traveller
@@ -40,8 +42,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 每晚
   termIds:
@@ -50,40 +50,59 @@ abilityData:
     - drunk
     - death
     - traveler
-  abilityPattern: no_input
+  abilityPattern: status_effect
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: each_night
+      phase: each_night_star
       event: null
       frequency: once_per_night
     actor:
       drivenBy: storyteller
     operations:
+      - kind: learn_player
+        count: 1
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
       - kind: death_or_execution_effect
   abilityMeta:
-    pageType: no_input
-    phaseTiming: each_night
+    pageType: record_result_only
+    phaseTiming: each_night_star
     eventTiming: null
     usagePattern: once_per_night
-    activationMode: passive
+    activationMode: conditional
     drivenBy: storyteller
-    recordable: false
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 3
+      fields:
+        - key: seat
+          type: seat
+          label: 当晚醉酒的玩家
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          seatFilter:
+            - notSelf
   deduction:
     status: world_effect
-    source: inferred
+    source: manual
     effectType: poison_drunk
-    note: ''
+    note: 白天粗暴打断过他发言的一名玩家当晚醉酒。

@@ -22,7 +22,7 @@ reminders:
   - 信息颠倒
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 如果降临的是忧：与恶魔邻近的镇民玩家，信息颠倒。陌客可能被当作恶魔。
 ability: 与恶魔临近的镇民玩家信息颠倒。（受陌客影响）
 abilityData:
   schemaVersion: 2
@@ -31,7 +31,7 @@ abilityData:
     source: role-file
     roleId: r753
     officialId: qiongqi
-    sourceHash: 8bbba59c14c700b67128607bec72f7027994dce5
+    sourceHash: b07bcf59f998935154dd6cdf22f1f629d4e8c8ec
     sourceHashFields:
       - ability
       - type
@@ -40,8 +40,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 每晚
   termIds:
@@ -53,10 +51,15 @@ abilityData:
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: each_night
+      phase: each_night_star
       event: null
       frequency: once_per_night
     actor:
@@ -65,7 +68,7 @@ abilityData:
       - kind: passive_rule
   abilityMeta:
     pageType: no_input
-    phaseTiming: each_night
+    phaseTiming: each_night_star
     eventTiming: null
     usagePattern: once_per_night
     activationMode: passive
@@ -80,3 +83,8 @@ abilityData:
       repeatMode: none
       defaultRows: 0
       fields: []
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: poison_drunk
+    note: 忧降临时，与恶魔邻近的镇民信息颠倒。

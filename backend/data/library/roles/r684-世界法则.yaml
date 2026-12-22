@@ -39,8 +39,10 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
+  needsReview: true
+  reviewReason: >-
+    原文「5，黎明时，镜子消失，世界恢复正常。」只是第 5
+    条。板子里登记了五次世界法则，导入时五条共用一个编号，只留下了最后一条，前四条丢失。作者公开的剧本介绍说的是：夜晚有一面位置固定的镜子把座位分成两半，恶魔在镜内；镜外玩家的能力（选角色的除外）会被反射。它和这里的版本不完全相同，请维护者提供原剧本或确认能不能照这个补。
   tags:
     - 被动
   termIds:
@@ -48,8 +50,8 @@ abilityData:
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: needs_review
+    confidence: 0.45
     timing:
       phase: passive
       event: null

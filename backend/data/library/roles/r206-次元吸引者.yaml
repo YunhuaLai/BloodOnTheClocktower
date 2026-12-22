@@ -45,8 +45,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 每晚
   termIds:
@@ -57,10 +55,15 @@ abilityData:
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: each_night
+      phase: each_night_star
       event: null
       frequency: once_per_night
     actor:
@@ -69,10 +72,10 @@ abilityData:
       - kind: passive_rule
   abilityMeta:
     pageType: no_input
-    phaseTiming: each_night
+    phaseTiming: each_night_star
     eventTiming: null
     usagePattern: once_per_night
-    activationMode: passive
+    activationMode: conditional
     drivenBy: storyteller
     recordable: false
   interactionSchema:
@@ -84,3 +87,8 @@ abilityData:
       repeatMode: none
       defaultRows: 0
       fields: []
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: alignment_role_change
+    note: 世界线变动时，恶魔变为另一种恶魔。

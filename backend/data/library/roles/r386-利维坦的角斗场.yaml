@@ -21,7 +21,7 @@ setupMeta:
 reminders: []
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 如果今天有决斗分出胜负，输掉决斗的玩家之一死亡（只在前两个白天之后）。
 ability: 在游戏的前两个白天，提名阶段改为决斗阶段。玩家可以向另一名玩家发起决斗，输掉决斗的玩家之一会在当晚死亡。如果出现平局，他们重新决斗。
 abilityData:
   schemaVersion: 2
@@ -30,7 +30,7 @@ abilityData:
     source: role-file
     roleId: r386
     officialId: bt
-    sourceHash: 9d038f56cb5786266bdc7ea396b7afeac6017c05
+    sourceHash: 2e119bedf1f6839909d73dd50dd0b5a6e2f0a6b1
     sourceHashFields:
       - ability
       - type
@@ -39,10 +39,8 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 事件触发
+    - 白天
   termIds:
     - day
     - nomination
@@ -51,23 +49,26 @@ abilityData:
   abilityPattern: rule_modifier
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: null
-      event: on_nomination
-      frequency: passive
+      phase: day
+      event: null
+      frequency: variable
     actor:
-      drivenBy: system
+      drivenBy: storyteller
     operations:
       - kind: death_or_execution_effect
-      - kind: event_trigger
-        eventTiming: on_nomination
   abilityMeta:
     pageType: rule_modifier
-    phaseTiming: null
-    eventTiming: on_nomination
-    usagePattern: passive
+    phaseTiming: day
+    eventTiming: null
+    usagePattern: variable
     activationMode: conditional
     drivenBy: storyteller
     recordable: false

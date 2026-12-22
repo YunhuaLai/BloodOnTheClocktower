@@ -23,7 +23,7 @@ remindersGlobal:
   - 死亡
   - 免死
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 如果今天召唤了玄武：中毒或醉酒的玩家不会死亡，直到明天黎明。如果穷奇在场，改为善良玩家不会死亡，直到明天黎明，并且今晚有一名中毒或醉酒的玩家死亡，即使有其他原因让他不会死亡。
 ability: 中毒醉酒的玩家不会死亡，直到明天黎明。如果穷奇在场，改为善良玩家不会死亡，直到明天黎明，且当晚会有一名中毒醉酒的玩家死亡，即使有任何其他原因使他不会死亡。
 abilityData:
   schemaVersion: 2
@@ -32,7 +32,7 @@ abilityData:
     source: role-file
     roleId: r697
     officialId: xuanwu
-    sourceHash: 4c997e4eadc3767426780fd6c699a0c6d7b35f94
+    sourceHash: 6a6fbc144380d9565b85383e1275aa595ec49203
     sourceHashFields:
       - ability
       - type
@@ -41,8 +41,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 每晚
   termIds:
@@ -55,12 +53,17 @@ abilityData:
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: each_night
+      phase: night
       event: null
-      frequency: once_per_night
+      frequency: once
     actor:
       drivenBy: storyteller
     operations:
@@ -70,10 +73,10 @@ abilityData:
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: no_input
-    phaseTiming: each_night
+    phaseTiming: night
     eventTiming: null
-    usagePattern: once_per_night
-    activationMode: passive
+    usagePattern: once
+    activationMode: conditional
     drivenBy: storyteller
     recordable: false
   interactionSchema:

@@ -22,7 +22,7 @@ reminders:
   - 提名
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 如果红衣主教今天被提名，他变为提名者的对立阵营。如果他的阵营发生了变化，将他唤醒并告知他现在的阵营。
 ability: 如果你被提名，当晚，你变为提名你的玩家的对立阵营。
 abilityData:
   schemaVersion: 2
@@ -31,7 +31,7 @@ abilityData:
     source: role-file
     roleId: r731
     officialId: hongyijiaozhu
-    sourceHash: e5d3868a7149e4ef6fba20872c34970efa3c474a
+    sourceHash: 4fb6899dbca0b188bd72841020aeda6f30e77050
     sourceHashFields:
       - ability
       - type
@@ -40,8 +40,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 每晚
   termIds:
@@ -49,33 +47,54 @@ abilityData:
     - nomination
     - alignment
     - outsider
-  abilityPattern: no_input
+  abilityPattern: team_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: each_night
+      phase: each_night_star
       event: null
       frequency: once_per_night
     actor:
       drivenBy: storyteller
     operations:
-      - kind: passive_rule
+      - kind: learn_team
   abilityMeta:
-    pageType: no_input
-    phaseTiming: each_night
+    pageType: record_result_only
+    phaseTiming: each_night_star
     eventTiming: null
     usagePattern: once_per_night
-    activationMode: passive
+    activationMode: conditional
     drivenBy: storyteller
-    recordable: false
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 3
+      fields:
+        - key: team
+          type: team
+          label: 变为的阵营
+          told: true
+          required: false
+          optionsSource: teams
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          toldAs: 你现在的阵营
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: action_history
+    note: 被提名的当晚，变为提名者的对立阵营。
