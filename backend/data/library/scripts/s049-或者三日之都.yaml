@@ -67,6 +67,7 @@ nightOrder:
     - r509
     - r092
   other:
+    - r520
     - r028
     - r511
     - r113
