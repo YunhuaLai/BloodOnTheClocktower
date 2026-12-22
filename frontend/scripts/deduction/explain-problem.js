@@ -30,7 +30,7 @@ const fixedCosts = {
  * goodSeats, claimedSeats: who is good in the world, and who claims something, as bits (holders.js). They
  * say who may hold the goodRole of a poisoning. hiddenOutsiders: how many outsiders seem to claim something
  * else, whatever is chosen.
- * outsiderRoom: how many good players may be outsiders without saying so.
+ * outsiderRoom: how many good players may be outsiders without saying so, drunks included.
  * malfunctions: the poisonings that could spoil an observation (malfunction-sources.js).
  */
 class Problem {

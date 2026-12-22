@@ -2,7 +2,7 @@
 // rules, a greedy cover, and branch and bound with a per-seat lower bound and a node budget.
 import { COSTS, SOLVER_NODE_LIMIT } from "./costs.js";
 import { hypothesisCost, isSeatWide } from "./explain-problem.js";
-import { assignHolders, countSeats } from "./holders.js";
+import { assignHolders, countSeats, seatMask } from "./holders.js";
 
 // How a hypothesis counts in the lower bound. CROSS (a global rule, a poisoning of several players) may
 // cover failures of any seat; DRUNK is seat-wide for its own seat and may cover others' failures too.
@@ -73,6 +73,9 @@ class ProblemIndex {
     this.holders = new Int32Array(count);
     this.holding = new Int32Array(count);
     this.target = new Int32Array(count);
+    // The good players it says are outsiders behind a townsfolk claim, as bits: the drunk, or the liars
+    // next to a demon that poisons the nearest townsfolk.
+    this.concealed = new Int32Array(count);
     hypotheses.forEach((hypothesis, index) => {
       this.group[index] = groupOf(hypothesis);
       this.seat[index] = seats.find(hypothesis.seat);
@@ -83,6 +86,7 @@ class ProblemIndex {
       this.holders[index] = hypothesis.holders & problem.goodSeats;
       this.holding[index] = holdings.numberOf(hypothesis.goodRole ? `${hypothesis.goodRole}|${this.holders[index]}` : null);
       this.target[index] = targets.numberOf(hypothesis.repeats ? `${hypothesis.source}|${hypothesis.seat}` : null);
+      this.concealed[index] = seatMask(hypothesis.kind === "drunk" ? [hypothesis.seat] : hypothesis.liars || []);
     });
     // By good source: the seats that would be lying about it, and whether it is an outsider.
     this.liars = new Int32Array(sources.count());
@@ -125,7 +129,8 @@ function hasPin(minionRole) {
 /**
  * Incremental solver state: chosen hypotheses, running cost, and the rules that make a set
  * invalid (one poison target per source per night, game or trigger, one red herring per source, the
- * drunk cap, minion-role exclusivity, one demon role, a different good player for each good source).
+ * drunk cap, the outsider slots left for drunks and liars together, minion-role exclusivity, one demon role,
+ * a different good player for each good source).
  * Every rule only ever forbids more as hypotheses are added, which keeps pruning valid.
  */
 class State {
@@ -137,6 +142,9 @@ class State {
     this.covered = new Int32Array(problem.items.length);
     this.cost = 0;
     this.drunks = 0;
+    // The players the chosen hypotheses say are concealed outsiders, as bits, and what remove() puts back.
+    this.outsiders = 0;
+    this.outsidersBefore = [];
     // How many chosen hypotheses use each limit, poison target and demon role.
     this.limits = new Int32Array(counts.limits);
     this.targets = new Int32Array(counts.targets);
@@ -278,11 +286,12 @@ class State {
       return 0;
     }
 
-    const { price, group, limit, demon, source, target } = this.index;
+    const { price, group, limit, demon, source, target, concealed } = this.index;
     if (
       price[index] === Infinity ||
       (limit[index] >= 0 && this.limits[limit[index]] > 0) ||
       (group[index] === DRUNK && this.drunks >= this.problem.maxDrunks) ||
+      (concealed[index] && countSeats(this.outsiders | concealed[index]) > this.problem.outsiderRoom) ||
       (demon[index] >= 0 && this.demonCount > 0 && !this.demons[demon[index]]) ||
       (source[index] >= 0 && this.liesWith(index) === Infinity)
     ) {
@@ -353,6 +362,8 @@ class State {
     this.chosen[index] = 1;
     this.cost += marginal;
     this.occupy(index, 1);
+    this.outsidersBefore.push(this.outsiders);
+    this.outsiders |= this.index.concealed[index];
     if (kind === "herring") {
       this.herringSources.add(seat);
     }
@@ -378,6 +389,8 @@ class State {
     this.chosen[index] = 0;
     this.cost -= marginal;
     this.occupy(index, -1);
+    // Hypotheses are removed in the reverse order.
+    this.outsiders = this.outsidersBefore.pop();
     if (kind === "herring") {
       this.herringSources.delete(seat);
     }

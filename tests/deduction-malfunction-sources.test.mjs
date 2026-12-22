@@ -160,6 +160,21 @@ test("诺-达鲺：自称镇民的外来者可以跳过，每跳过一人加收�
   assert.equal(explain([4], { claims: { 9: outsider } })[0], COSTS.demonHitsNeighbours + lie);
 });
 
+test("酒鬼和被跳过的邻座共用外来者名额，同一个人只占一个", () => {
+  const inWorld = world(6, [2]);
+  const explain = (seats, options) => explainWorld(inWorld, seats.map((seat) => learnt(seat, night(1))), context([NO_DASHII, DRUNK], options));
+  const skipOne = COSTS.demonHitsNeighbours + COSTS.concealedNeighbour;
+  // Eight players have one outsider: 1 the drunk and 5 no townsfolk would be two.
+  const eight = { count: 8, claims: { 8: null } };
+  const one = explain([1, 4], eight);
+  assert.equal(one.cost, COSTS.drunk + COSTS.unexplained);
+  assert.deepEqual(kinds(one).sort(), ["drunk", "unexplained"]);
+  // 5 the drunk is the liar between the demon and 4, who claims nothing and so is no drunk.
+  assert.equal(explain([4, 5], { count: 8, claims: { 4: null, 8: null } }).cost, skipOne + COSTS.drunk);
+  // Nine players have two: 3 the drunk and 7 the liar before 1.
+  assert.equal(explain([1, 3], { claims: { 8: null, 9: null } }).cost, skipOne + COSTS.drunk);
+});
+
 test("恶魔只有一个角色：诺-达鲺不能同时是涡流，也不能是传位的小恶魔", () => {
   const ctx = context([NO_DASHII, VORTOX]);
   // 5 is next to the demon, 3 is not: the Vortox explains both, never one each.
@@ -566,6 +581,7 @@ function cheapestByHand(problem) {
       new Set(limits).size < limits.length ||
       !problem.fixed.every(has) ||
       chosen.filter(({ kind }) => kind === "drunk").length > problem.maxDrunks ||
+      new Set(chosen.flatMap(({ kind, seat, liars }) => (kind === "drunk" ? [seat] : liars || []))).size > problem.outsiderRoom ||
       !problem.items.every(
         ({ candidates, when, need }) => (when && !when.every(has)) || candidates.filter(has).length >= need,
       )
@@ -600,14 +616,17 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
     const seats = () => (random(64) | random(64)) << 1;
     const goodSeats = seats();
     const claimedSeats = random(4) ? goodSeats : goodSeats & seats();
-    const problem = new Problem({ maxDrunks: random(3), minionCapacity: 1, goodSeats, claimedSeats, hiddenOutsiders: random(2) });
+    const outsiderRoom = random(3) ? random(4) : Infinity;
+    const problem = new Problem({ maxDrunks: Math.min(random(3), outsiderRoom), outsiderRoom, minionCapacity: 1, goodSeats, claimedSeats, hiddenOutsiders: random(2) });
     const source = (goodRole, hidden, outsider) => ({ goodRole, hidden, outsider, holders: seats() });
     const claimed = random(4) === 0;
     const seatCount = 2 + random(3);
     const density = 1 + random(4);
     // Hypotheses that reach several seats: two demon roles, a good role, the drunk among the targets.
     const shared = [
-      poison({ id: "nd", seat: null, shared: true, wide: true, demonRole: "nd" }),
+      poison({ id: "nd", seat: null, shared: true, wide: true, demonRole: "nd", limit: "nd|" }),
+      // The same past one or two who only claim to be townsfolk.
+      poison({ id: "nd:liars", seat: null, shared: true, wide: true, demonRole: "nd", limit: "nd|", price: 12, liars: [...new Set([1 + random(6), 1 + random(6)])] }),
       { id: "rule", kind: "rule", seat: null, demonRole: "vortox" },
       poison({ id: "minstrel", seat: null, shared: true, wide: true, price: 2 + random(8), ...source("minstrel", !claimed) }),
     ];
