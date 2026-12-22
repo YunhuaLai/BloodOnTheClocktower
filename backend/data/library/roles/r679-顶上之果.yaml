@@ -21,7 +21,7 @@ setupMeta:
 reminders: []
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 如果顶上之果今天私信的四名玩家和角色全部正确，一名与他阵营相同的玩家疯狂生长，即使受到诅咒，并且顶上之果醉酒。
 ability: 每个白天你可以私信说书人四名玩家及其对应的角色，如果全部正确则当晚一名与你阵营相同的玩家无视诅咒疯狂生长，且你醉酒。
 abilityData:
   schemaVersion: 2
@@ -30,7 +30,7 @@ abilityData:
     source: role-file
     roleId: r679
     officialId: 36_guiyihuayuan
-    sourceHash: 310c3049a66aef958a0c7258af6bd7d2660433a4
+    sourceHash: 457877814122953b2cd391f45c60370a0e985d7a
     sourceHashFields:
       - ability
       - type
@@ -40,9 +40,11 @@ abilityData:
       - firstNightReminder
       - otherNightReminder
   tags:
+    - 每晚
     - 主动选择
   termIds:
     - day
+    - night
     - drunk
     - alignment
     - storyteller
@@ -59,9 +61,9 @@ abilityData:
       reviewedAt: '2026-12-22'
       scope: 已上架自制角色第二批审核（按中文原文核对）
     timing:
-      phase: each_day
+      phase: special
       event: null
-      frequency: once_per_day
+      frequency: variable
     actor:
       drivenBy: player
     operations:
@@ -78,9 +80,9 @@ abilityData:
         effect: poison_drunk_or_malfunction
   abilityMeta:
     pageType: pick_and_record
-    phaseTiming: each_day
+    phaseTiming: special
     eventTiming: null
-    usagePattern: once_per_day
+    usagePattern: variable
     activationMode: active
     drivenBy: player
     recordable: true

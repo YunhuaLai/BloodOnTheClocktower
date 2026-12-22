@@ -1,4 +1,6 @@
 id: r430
+notesRules:
+  afterDeath: true
 englishName: yaohu
 name: 妖狐
 type: minion
@@ -22,8 +24,8 @@ reminders:
   - 转变
 remindersGlobal:
   - 妖狐
-firstNightReminder: ''
-otherNightReminder: ''
+firstNightReminder: 唤醒妖狐，对他指向两名善良玩家。
+otherNightReminder: 如果妖狐和他得知的两名善良玩家里，今天首次有人死于处决：两名善良玩家之一转变为邪恶阵营，唤醒他并告知；唤醒另一名善良玩家，告知他妖狐在场。
 ability: 首个夜晚，你会得知两名善良玩家。你们三人首次有玩家死于处决时，当晚其中一名善良玩家转变为邪恶阵营，另一名善良玩家得知妖狐在场。
 abilityData:
   schemaVersion: 2
@@ -32,7 +34,7 @@ abilityData:
     source: role-file
     roleId: r430
     officialId: yaohu
-    sourceHash: 6f0138f079eefe835ace62ed57f521dc57a76cca
+    sourceHash: 721fb648cef6b2ca43addb051235489506c5a4f3
     sourceHashFields:
       - ability
       - type
@@ -43,6 +45,7 @@ abilityData:
       - otherNightReminder
   tags:
     - 首夜
+    - 每晚
     - 信息型
   termIds:
     - night
@@ -64,20 +67,20 @@ abilityData:
       reviewedAt: '2026-12-22'
       scope: 已上架自制角色第一批审核（按中文原文核对）
     timing:
-      phase: first_night
+      phase: each_night
       event: null
-      frequency: once
+      frequency: variable
     actor:
       drivenBy: storyteller
     operations:
       - kind: learn_player
-        count: 2
+        count: 3
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: record_result_only
-    phaseTiming: first_night
+    phaseTiming: each_night
     eventTiming: null
-    usagePattern: once
+    usagePattern: variable
     activationMode: passive
     drivenBy: storyteller
     recordable: true
@@ -87,7 +90,7 @@ abilityData:
       defaultRows: 0
       fields: []
     result:
-      repeatMode: once
+      repeatMode: sequence
       defaultRows: 1
       fields:
         - key: seat1
@@ -100,6 +103,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: first
         - key: seat2
           type: seat
           label: 善良玩家2
@@ -110,6 +114,18 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: first
+        - key: turned_seat
+          type: seat
+          label: 转变为邪恶的玩家（有人首次死于处决的当晚）
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          nightScope: later
   deduction:
     status: manual
     source: manual

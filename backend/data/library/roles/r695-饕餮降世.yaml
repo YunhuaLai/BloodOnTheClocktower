@@ -22,7 +22,7 @@ reminders: []
 remindersGlobal:
   - 饕餮降临
   - 发动能力
-firstNightReminder: ''
+firstNightReminder: 如果降临的是饕餮，让恶魔或召唤师得知一个秘密短语。
 otherNightReminder: ''
 ability: 在首个夜晚，恶魔或召唤师得知一个秘密短语。当邪恶玩家首次说出这个短语时，当天被处决的善良玩家死亡但被当做存活，邪恶玩家不会死于处决。
 abilityData:
@@ -32,7 +32,7 @@ abilityData:
     source: role-file
     roleId: r695
     officialId: taowu
-    sourceHash: ca2ee8ffbbdfeb3cd938fa39aaefd823743c6468
+    sourceHash: 369d67de0cede8e1bb3ec6743d7ea9e4d6a6a41a
     sourceHashFields:
       - ability
       - type

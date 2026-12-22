@@ -175,4 +175,7 @@ test("role data: what is settled once is asked once, the nightly part keeps its 
   assert.deepEqual(rows("r722", [], "night", 2), [["night 1", "seat1=", "seat2="], ["night 2", "attack1=", "attack2="]]);
   assert.deepEqual(rows("r718", [], "night", 2), [["night 1", "seat=", "role="], ["night 2", "second_seat="]]);
   assert.deepEqual(rows("r599", [], "night", 2).map((row) => row.includes("seat=")), [false, true]);
+  // 妖狐 and 梅花 learn something on the first night; what a death sets off later is written on the night it happens.
+  assert.deepEqual(rows("r430", [], "night", 2), [["night 1", "seat1=", "seat2="], ["night 2", "turned_seat="]]);
+  assert.deepEqual(rows("r646", [], "night", 2), [["night 1", "role="], ["night 2", "grown_seat="]]);
 });
