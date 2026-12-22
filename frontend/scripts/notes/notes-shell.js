@@ -5,12 +5,12 @@ import { renderRoster, renderSwap } from "./notes-roster.js";
 import { getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
 import { renderHistory } from "./notes-history.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getClaimRoleOptions, getCustomRoleOptionsFromIds, getFabledRoleOptions, getRoomFabledRoleOptions, getRoomRoleOptions, getRoomTokenRoleOptions, getGameScript, getSetupFabledRoleOptions, isBaseRole, isCustomRoleGame, isFreeRoleGame, isFabledRole, renderAllRoleNameDatalist, renderFabledRoleNameDatalist, renderRoleNameDatalist, renderScriptNameDatalist, renderTravellerRoleNameDatalist } from "../notes-claims.js";
-import { createDefaultSetupDraft, ensureNotesState, getActiveGame, getDefaultTravellerJoinedDay, getDraftOrPlayer, resolveScriptQuery } from "../notes-state.js";
+import { createDefaultSetupDraft, ensureNotesState, getActiveGame, getDefaultTravellerJoinedDay, getDraftOrPlayer, getNotesImportOptions, resolveScriptQuery } from "../notes-state.js";
 import { getJinxesForRoleIds, getJinxRoleLabel, isJinxObservedForRoleIds } from "../catalog-helpers.js";
 import { app, CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, noteModeOptions, noteTabOptions, roleTypeOrder, scriptModeOptions, state, typeLabels } from "../state.js";
 import { renderThemeToggle } from "../theme.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
-import { formatPhaseLabel, getAliveCount, getStandardSetup, getTotalPlayerCount, getTravellerPlayers } from "./notes-core.js";
+import { formatPhaseLabel, getAliveCount, getStandardSetup, getTotalPlayerCount, getTravellerPlayers, isStoryShielded } from "./notes-core.js";
 import { renderPlayersTab } from "./notes-players-tab-render.js";
 import { getClaimedRole } from "./notes-role-info.js";
 import { renderRoleInfoRoleDatalists } from "./notes-role-info-fields.js";
@@ -425,6 +425,18 @@ function renderGameMetaActions(game) {
   `;
 }
 
+// 这三个窗口会显示真实身份或私人笔记：隐私遮罩开着时不给入口。
+function renderReviewButtons(game) {
+  if (isStoryShielded(game)) {
+    return `<p>隐私遮罩开着，${game.endedAt ? "复盘报告、历史回放和赛后结算" : "历史回放"}已隐藏。</p>`;
+  }
+  return `
+    ${game.endedAt ? '<button type="button" class="secondary-link" data-notes-action="post-report">复盘报告</button>' : ""}
+    <button type="button" class="secondary-link" data-notes-action="phase-replay">历史回放</button>
+    ${game.endedAt ? '<button type="button" class="secondary-link" data-notes-action="settlement">赛后结算</button>' : ""}
+  `;
+}
+
 function renderGameMeta(game) {
   const config = getStandardSetup(game.playerCount);
   const script = getGameScript(game);
@@ -463,9 +475,7 @@ function renderGameMeta(game) {
             <button type="button" class="secondary-link" data-notes-action="game-end">${game.endedAt ? "继续对局" : "结束对局"}</button>
             <button type="button" class="secondary-link" data-notes-action="game-archive">${game.archived ? "取消归档" : game.endedAt ? "归档" : "结束并归档"}</button>
           </div>
-          ${game.endedAt ? '<button type="button" class="secondary-link" data-notes-action="post-report">复盘报告</button>' : ""}
-          <button type="button" class="secondary-link" data-notes-action="phase-replay">历史回放</button>
-          ${game.endedAt ? '<button type="button" class="secondary-link" data-notes-action="settlement">赛后结算</button>' : ""}
+          ${renderReviewButtons(game)}
           ${game.phaseSnapshots?.[phaseIndex(game)] ? '<button type="button" class="secondary-link" data-notes-action="correct-history">用当前判断修正历史判断</button>' :
             phaseIndex(game) < phaseIndex(actualPhase(game)) ? '<p>该阶段没有快照，无法还原当时的判断。</p>' : ""}
           ${renderSwap(game)}
@@ -1184,6 +1194,14 @@ function renderSavedGameCard(game, selectedGameIds) {
   `;
 }
 
+// Games of the v1 / v2 app wait on 「我的」 until they are claimed. The list says so: without it a returning user
+// sees an empty list and takes the games for lost.
+function renderPendingNotice(pending) {
+  return pending
+    ? `<p class="unread-games">有 ${pending} 局对局来自旧版应用，还没有放进这个列表。<a class="notes-pending-link" href="/profile#account" data-link>去「我的」页认领 ›</a></p>`
+    : "";
+}
+
 function renderNotesHome(notes) {
   const selectedGameIds = state.notes.ui.selectedSavedGameIds || [];
   const savedGames = [...notes.games].sort((a, b) => {
@@ -1197,6 +1215,7 @@ function renderNotesHome(notes) {
     );
   });
   const selectedCount = selectedGameIds.length;
+  const { pending } = getNotesImportOptions();
 
   document.title = "对局房间";
   app.innerHTML = `
@@ -1230,6 +1249,7 @@ function renderNotesHome(notes) {
                   <button type="button" class="secondary-link danger" data-notes-action="delete-selected-games" ${selectedCount ? `aria-label="删除已选择的 ${selectedCount} 个对局"` : "disabled"}>删除${selectedCount ? ` ${selectedCount}` : ""}</button>
                 </div>
               </div>
+              ${renderPendingNotice(pending)}
               ${renderUnreadNotice()}
               <div class="notes-saved-list">
                 ${savedGames.filter(game => !game.archived).map(game => renderSavedGameCard(game, selectedGameIds)).join("")}
@@ -1243,7 +1263,8 @@ function renderNotesHome(notes) {
           `
           : `
             <section class="notes-home-empty">
-              ${renderUnreadNotice({ empty: "暂无保存对局。" })}
+              ${renderPendingNotice(pending)}
+              ${renderUnreadNotice({ empty: pending ? "" : "暂无保存对局。" })}
             </section>
           `
       }
@@ -1390,7 +1411,7 @@ function renderGamePage(notes, game) {
         ${renderHistory()}
       </div>
       <div class="notes-folds">
-        ${fieldKit(game)}
+        ${isStoryShielded(game) ? "" : fieldKit(game)}
         ${renderTimers(getNotesSpaceId(), game.id)}
       </div>
 
@@ -1439,6 +1460,18 @@ splitLayoutMedia?.addEventListener?.("change", () => {
   }
 });
 
+let drawnScreen = "";
+
+// The room list, the setup form and each game share one address, so the router does not notice going from one to
+// another: a new screen starts at its top instead of where the last one was scrolled to.
+function startScreenAtTop(notes, game) {
+  const screen = notes.ui.screen === "game" && game ? `game:${game.id}` : notes.ui.screen === "setup" ? "setup" : "home";
+  if (drawnScreen && drawnScreen !== screen) {
+    window.scrollTo?.(0, 0);
+  }
+  drawnScreen = screen;
+}
+
 export function renderNotesPage() {
   detachTimers();
   const notes = ensureNotesState();
@@ -1461,6 +1494,7 @@ export function renderNotesPage() {
     } else renderGamePage(notes, game);
     attachTimers();
   }
+  startScreenAtTop(notes, game);
   // Lock or release the page behind a bottom sheet, whichever way this render went.
   syncNotesSheet();
 }

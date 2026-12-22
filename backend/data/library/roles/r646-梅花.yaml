@@ -28,8 +28,10 @@ reminders:
   - 疯狂生长
 remindersGlobal: []
 firstNightReminder: 你的首个夜晚，你得知一个不在场的外来者。
-otherNightReminder: ''
+otherNightReminder: 如果梅花在今晚死亡，一名在场的外来者疯狂生长，即使他受到诅咒。梅花生长后，改为所有在场的外来者。
 ability: 你的首个夜晚，你得知一个不在场的外来者。当你在夜晚死亡时，一名在场的外来者无视诅咒疯狂生长。生长：你获得，当你在夜晚死亡时，在场的外来者无视诅咒疯狂生长。[+1/-1外来者]
+notesRules:
+  afterDeath: true
 abilityData:
   schemaVersion: 2
   generatedFromOfficial: true
@@ -37,7 +39,7 @@ abilityData:
     source: role-file
     roleId: r646
     officialId: 12_guiyihuayuan
-    sourceHash: e537aeb7d17f04accdc434ee93c49250a6f03a5d
+    sourceHash: 05119f0fed426e98fd3c9738895beeeb12e9b00e
     sourceHashFields:
       - ability
       - type
@@ -48,6 +50,7 @@ abilityData:
       - otherNightReminder
   tags:
     - 首夜
+    - 每晚
     - 设置
     - 信息型
   termIds:
@@ -70,9 +73,9 @@ abilityData:
       reviewedAt: '2026-12-22'
       scope: 已上架自制角色第二批审核（按中文原文核对）
     timing:
-      phase: first_night
+      phase: each_night
       event: null
-      frequency: once
+      frequency: variable
     actor:
       drivenBy: storyteller
     operations:
@@ -88,9 +91,9 @@ abilityData:
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: record_result_only
-    phaseTiming: first_night
+    phaseTiming: each_night
     eventTiming: null
-    usagePattern: once
+    usagePattern: variable
     activationMode: passive
     drivenBy: storyteller
     recordable: true
@@ -100,7 +103,7 @@ abilityData:
       defaultRows: 0
       fields: []
     result:
-      repeatMode: once
+      repeatMode: sequence
       defaultRows: 1
       fields:
         - key: role
@@ -115,6 +118,7 @@ abilityData:
           placeholder: null
           roleTypes:
             - outsider
+          nightScope: first
         - key: note
           type: text
           label: 记录
@@ -125,6 +129,18 @@ abilityData:
           max: null
           placeholder: null
           legacyOnly: true
+          nightScope: first
+        - key: grown_seat
+          type: seat
+          label: 疯狂生长的外来者（梅花在夜晚死亡时）
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          nightScope: later
   deduction:
     status: manual
     source: manual

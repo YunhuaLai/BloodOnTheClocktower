@@ -297,6 +297,139 @@ test("without a night order: on the first night a death sets off what it does; b
   assert.equal(names(await tonight(page, { phaseType: "day" })), "守鸦人 造谣者 共情者", "造谣者 speaks on the first day");
 });
 
+// Roles whose text tells of something that happens after a death, an execution, a nomination, or on a later night only.
+const laterRoles = ["r237", "r338", "r363", "r394", "r662", "r688", "r233"].map(readRole);
+
+test("without a night order: a role set off by a death, an execution or a nomination waits for it", async (t) => {
+  const page = await openGuide(t, {
+    roles: [...withNightOrderRoles, ...laterRoles], phase: { phaseType: "night", phaseNumber: 1 }, setup: { scriptMode: "free", playerCount: 9 },
+    seats: { 1: "共情者", ...Object.fromEntries(laterRoles.map((role, index) => [index + 2, role.name])) },
+  });
+  assert.equal(names(await tonight(page)), "共情者");
+  assert.doesNotMatch(page.app.innerHTML, /如果煞星死亡|如果恶魔杀死了报丧女妖/);
+  const second = await tonight(page, { phaseNumber: 2 });
+  assert.equal(names(second), "共情者 养蛊人 磁感实验员 煞星 邮差 落叶 清洁工 报丧女妖");
+  assert.deepEqual(second.filter((item) => item.dormantReason).map((item) => `${item.role.name}${item.dormantReason}`),
+    ["磁感实验员", "煞星", "报丧女妖"].map((name) => `${name}死亡当晚才唤醒`));
+
+  // 磁感实验员 acts on the very night after the execution, 养蛊人 / 邮差 / 落叶 「即使你已死亡」.
+  for (const seat of [2, 3, 5, 6]) page.player(seat).status = "executed";
+  Object.assign(page.player(4), { status: "night-dead" });
+  Object.assign(page.player(8), { status: "night-dead" });
+  assert.deepEqual((await tonight(page)).filter((item) => item.dormantReason), []);
+  page.render();
+  page.goTo("报丧女妖");
+  assert.match(page.step(), /报丧女妖觉醒了/, "the reminder is one of the other nights");
+
+  // A death on the first night already sets it off.
+  for (const seat of [2, 3, 5, 6, 8]) page.player(seat).status = "alive";
+  assert.equal(names(await tonight(page, { phaseNumber: 1 })), "共情者 煞星");
+});
+
+test("梅花, 妖狐, 无常…: the night their own death sets something off, the step is not greyed as 已死亡", async (t) => {
+  const setOffByDeath = ["r646", "r430", "r634", "r235", "r066"].map(readRole);
+  const page = await openGuide(t, {
+    roles: [...roles, ...setOffByDeath],
+    seats: { ...Object.fromEntries(setOffByDeath.map((role, index) => [index + 1, { trueRole: role.name, status: index ? "executed" : "night-dead" }])), 6: { trueRole: "共情者", status: "night-dead" }, 7: "小恶魔" },
+  });
+  const steps = await tonight(page);
+  assert.deepEqual(steps.filter((item) => item.dormantReason).map((item) => `${item.role.name}${item.dormantReason}`), ["共情者已死亡"]);
+  for (const { name, otherNightReminder } of setOffByDeath) {
+    page.goTo(name);
+    assert.ok(page.step().includes(otherNightReminder), name);
+    assert.doesNotMatch(page.step(), /story-night-dormant">已死亡/, name);
+    page.tap("guide-done");
+  }
+  page.goTo("共情者");
+  page.tap("guide-done");
+  assert.deepEqual([...new Set(page.app.innerHTML.match(/[^>]*已行动，请核对已死亡/g))].map((text) => text.trim().split(" ")[1]), ["共情者"]);
+});
+
+test("异教徒: who knows of him on the first night, the side he joins on a later one, and he is told", async (t) => {
+  const heretic = readRole("r715");
+  const page = await openGuide(t, { roles: [...roles, heretic], phase: { phaseType: "night", phaseNumber: 1 }, seats: { 1: "异教徒", 2: "小恶魔", 3: "投毒者" } });
+  page.goTo("异教徒");
+  assert.match(page.step(), /得知他是异教徒的邪恶玩家/);
+  assert.doesNotMatch(page.step(), /加入的阵营/);
+  page.current().phaseNumber = 2;
+  page.render();
+  page.goTo("异教徒");
+  assert.doesNotMatch(page.step(), /得知他是异教徒的邪恶玩家/);
+  page.tap("set-roleinfo-field", "坏");
+  assert.deepEqual(entry(page.player(1), "result"), { team: "evil" });
+  assert.match(page.message(), /你现在的阵营：邪恶/);
+});
+
+test("煞星, 磁感实验员 and 养蛊人: who dies of it goes into the record, and an empty night is not missing", async (t) => {
+  const page = await openGuide(t, {
+    roles: [...roles, ...laterRoles],
+    seats: { 1: { trueRole: "煞星", status: "executed" }, 2: { trueRole: "磁感实验员", status: "executed" }, 3: { trueRole: "养蛊人", status: "executed" }, 4: "小恶魔" },
+  });
+  for (const [seat, name] of [[1, "煞星"], [2, "磁感实验员"], [3, "养蛊人"]]) {
+    page.goTo(name);
+    page.tap("guide-done");
+    assert.doesNotMatch(page.app.innerHTML, new RegExp(`${name}[^<]*没有记录`));
+    page.goTo(name);
+    if (!/data-notes-action="pick-seat"/.test(page.step())) page.tap("toggle-seat-picker");
+    page.tap("pick-seat", "5");
+    assert.deepEqual(entry(page.player(seat), "result"), { seat: "5" }, name);
+    assert.equal(page.message(), "", "the player is not told");
+  }
+});
+
+test("邮差 is asked for from the first day on; what was noted in a phase that has no place for it now stays in sight", async (t) => {
+  const page = await openGuide(t, {
+    roles: [...roles, ...laterRoles], phase: { phaseType: "day", phaseNumber: 1 }, seats: { 1: "邮差", 2: "落叶" },
+  });
+  const { buildRoleInfoForm } = await page.load("notes/notes-role-info-form.js");
+  const { getRoleInfoSummary } = await page.load("notes/notes-role-info.js");
+  const rows = (name, records, phase) => buildRoleInfoForm({
+    abilityData: laterRoles.find((role) => role.name === name).abilityData, roleInfo: { records }, player: { status: "alive" }, game: phase,
+  }).rows.map((row) => `${row.phaseType}${row.phaseNumber} ${row.cells.map((cell) => cell.value).filter(Boolean).join()}`.trim());
+  const day = (phaseNumber) => ({ phaseType: "day", phaseNumber });
+  assert.deepEqual(rows("邮差", [], day(1)), ["day1"]);
+  assert.deepEqual(rows("落叶", [], day(1)), [], "grown on the fourth night at the earliest");
+  assert.deepEqual(rows("落叶", [], day(2)), ["night2"]);
+
+  // Saved when both were listed on every night.
+  const night1 = (targetEntry) => [{ phaseType: "night", phaseNumber: 1, targetEntries: [targetEntry], resultEntries: [{}] }];
+  assert.deepEqual(rows("邮差", night1({ seat: "3", request: "谁是恶魔" }), day(3)), ["night1 3,谁是恶魔", "day3"]);
+  assert.deepEqual(rows("落叶", night1({ growth: "yes" }), day(3)), ["night1 yes"]);
+  Object.assign(page.player(1), { claim: "邮差", roleInfo: { version: 3, roleId: "r394", records: night1({ seat: "3", request: "谁是恶魔" }) } });
+  assert.match(getRoleInfoSummary(page.player(1), page.current()), /N1 3,谁是恶魔/);
+});
+
+test("a demon with something of its own on the first night is not asked for its attack then", async (t) => {
+  const demonIds = { 卡扎力: "r095", 堤丰之首: "r683", 孺蚀公: "r839", 丧尸: "r3326" };
+  const demons = Object.values(demonIds).map(readRole);
+  const page = await openGuide(t, {
+    roles: [...roles.filter(({ id }) => !Object.values(demonIds).includes(id)), ...demons, readRole("r2729")], phase: { phaseType: "night", phaseNumber: 1 },
+    seats: { ...Object.fromEntries(Object.keys(demonIds).map((name, index) => [index + 1, name])), 5: "顺直大帝" },
+  });
+  const reminders = { 卡扎力: /变成邪恶爪牙/, 堤丰之首: /变成邪恶的爪牙/, 孺蚀公: /可以选择一种状态/, 丧尸: /展示两个伪装/ };
+  for (const name of Object.keys(demonIds)) {
+    page.goTo(name);
+    assert.match(page.step(), reminders[name]);
+    assert.doesNotMatch(page.step(), /攻击对象|选择对象|data-notes-action="pick-seat"/, name);
+    page.tap("guide-done");
+    assert.doesNotMatch(page.app.innerHTML, new RegExp(`${name}[^<]*没有记录目标`));
+  }
+  page.goTo("顺直大帝");
+  assert.match(page.step(), /所有外来者玩家/);
+
+  page.current().phaseNumber = 2;
+  page.render();
+  page.goTo("卡扎力");
+  assert.match(page.step(), /攻击对象[\s\S]*data-notes-action="pick-seat"/, "from the second night on as before");
+
+  // An attack noted on the first night of an older game stays.
+  page.player(1).roleInfo = { version: 3, roleId: "r095", records: [{ phaseType: "night", phaseNumber: 1, targetEntries: [{ seat: "6" }], resultEntries: [{}] }] };
+  page.current().phaseNumber = 1;
+  page.render();
+  page.goTo("卡扎力");
+  assert.match(page.step(), /攻击对象[\s\S]*6/);
+});
+
 test("the first night without assigned roles: a night order decides, else the roles that act in it", async (t) => {
   const id = (name) => withNightOrderRoles.find((role) => role.name === name).id;
   const roleIds = ["小恶魔", "僧侣", "投毒者", "守鸦人"].map(id);

@@ -23,7 +23,7 @@ reminders:
   - 失去能力二
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 如果降临的是恐：唤醒恶魔，让他选择两名玩家。他们失去能力直到下个黄昏，分别唤醒他们并告知这件事。今晚由恶魔造成的死亡由说书人决定。
 ability: 恶魔要选择两名玩家，他们失去能力直到下个黄昏，并得知此事。下个白天，他们不能发言，否则会被处决。当晚由恶魔造成的死亡由说书人决定。
 abilityData:
   schemaVersion: 2
@@ -32,7 +32,7 @@ abilityData:
     source: role-file
     roleId: r756
     officialId: xuanwu
-    sourceHash: c125b75d293f2cf676d55cb7b8be475487722ef2
+    sourceHash: bb8117bb88c88cfc44c271ed3e765279d2683f67
     sourceHashFields:
       - ability
       - type

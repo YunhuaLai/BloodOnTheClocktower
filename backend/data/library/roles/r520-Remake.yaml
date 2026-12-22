@@ -21,7 +21,7 @@ setupMeta:
 reminders: []
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 如果第三个白天刚结束，回到为首个夜晚做准备之前重新开始。已经死亡的玩家仍会在对应的时间死亡。
 ability: 在第三个白天结束后，游戏回到为首个夜晚做准备前，但是已经死亡的玩家依旧会在对应的时间死亡。（绣刃领袖 佞舌不会参与邪恶方互认，自杀的半巫妖会被当作杀死自己）
 abilityData:
   schemaVersion: 2
@@ -30,7 +30,7 @@ abilityData:
     source: role-file
     roleId: r520
     officialId: fangguiiiiii1111111111
-    sourceHash: 7317e70ce4bccfd380c9ffd8dc41a5ee49f4d862
+    sourceHash: 3c565a6b1164b1dec4238147dba61d2116b8abfc
     sourceHashFields:
       - ability
       - type
@@ -39,10 +39,8 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 事件触发
+    - 特殊机制
   termIds:
     - day
     - night
@@ -53,22 +51,25 @@ abilityData:
   abilityPattern: rule_modifier
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: first_night
-      event: on_death
+      phase: special
+      event: null
       frequency: once
     actor:
-      drivenBy: system
+      drivenBy: storyteller
     operations:
       - kind: death_or_execution_effect
-      - kind: event_trigger
-        eventTiming: on_death
   abilityMeta:
     pageType: rule_modifier
-    phaseTiming: first_night
-    eventTiming: on_death
+    phaseTiming: special
+    eventTiming: null
     usagePattern: once
     activationMode: conditional
     drivenBy: storyteller

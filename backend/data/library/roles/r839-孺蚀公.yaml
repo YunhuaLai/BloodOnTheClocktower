@@ -27,7 +27,7 @@ reminders:
   - '[中毒]'
   - '[疯狂]'
 remindersGlobal: []
-firstNightReminder: ''
+firstNightReminder: 唤醒孺蚀公，他可以选择一种状态（角色、阵营、生死、醉酒、中毒或疯狂）。天亮时让所有玩家得知是什么话题。今晚他不攻击。
 otherNightReminder: ''
 ability: 每个夜晚*，你要选择一名玩家：他死亡。每个夜晚，你可以选择一种状态（与之前不同）：下个白天所有玩家不可讨论与此状态相关的话题，违反的玩家可能会死亡。所有玩家会得知是什么话题。
 abilityData:
@@ -37,7 +37,7 @@ abilityData:
     source: role-file
     roleId: r839
     officialId: rushigong
-    sourceHash: 79376af52ac3962c88617555b9b23eaf1f831e9c
+    sourceHash: d5fd4fa3c1ca2b579cde32d7daae2149d930dcc2
     sourceHashFields:
       - ability
       - type
@@ -47,7 +47,7 @@ abilityData:
       - firstNightReminder
       - otherNightReminder
   needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
+  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。首夜的两种读法：选择状态写的是「每个夜晚」（没有星号），按首夜也选补了首夜提醒；但收录它的板子夜序里首夜没有它，也可能是从第二夜开始选。
   tags:
     - 每晚
     - 主动选择
@@ -94,6 +94,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: later
     result:
       repeatMode: none
       defaultRows: 0

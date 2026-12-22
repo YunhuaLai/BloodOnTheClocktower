@@ -42,8 +42,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 设置
@@ -54,11 +52,16 @@ abilityData:
     - minion
     - demon
     - storyteller
-  abilityPattern: no_input
+  abilityPattern: player_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
       phase: first_night
       event: null
@@ -68,20 +71,44 @@ abilityData:
     operations:
       - kind: setup_modifier
         adjustments: []
+      - kind: learn_player
+        count: 1
   abilityMeta:
-    pageType: no_input
+    pageType: record_result_only
     phaseTiming: first_night
     eventTiming: null
     usagePattern: once
-    activationMode: passive
+    activationMode: conditional
     drivenBy: storyteller
-    recordable: false
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: seat
+          type: seat
+          label: 告知他的“恶魔”
+          told: true
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          toldAs: 恶魔
+        - key: minions
+          type: text
+          label: 告知他的其他“爪牙”
+          told: true
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          toldAs: 爪牙

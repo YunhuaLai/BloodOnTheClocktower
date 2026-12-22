@@ -1213,6 +1213,23 @@ a.keyword-chip:hover {
   background: var(--surface-3);
 }
 
+/* No picture, or one that could not be loaded (scripts/script-image.js): the script's initial, at the picture's size. */
+.script-image-missing {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--teal);
+  background: rgba(var(--teal-rgb), 0.16);
+  font-size: 56px;
+  font-weight: 900;
+  line-height: 1;
+  user-select: none;
+}
+
+.script-image-missing.detail-image {
+  font-size: 96px;
+}
+
 /* Role index: every card sits under its type heading, so the type chip in the card only repeats it.
    The star then has the corner to itself, drawn as a bare icon inside its 44px target. */
 .role-folder .role-card header small {
@@ -1268,8 +1285,9 @@ a.keyword-chip:hover {
     white-space: nowrap;
   }
 
+  /* The browser keeps room for its own arrow; four characters have to fit beside it at 320px. */
   .catalog-section .script-tools .select-box select {
-    padding: 10px 22px 10px 10px;
+    padding: 10px 2px 10px 8px;
     font-size: 14px;
   }
 

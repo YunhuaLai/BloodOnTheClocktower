@@ -216,6 +216,8 @@
   transform: translateX(-50%);
   animation: achievement-toast-in 0.25s ease-out;
 }
+/* 对局页顶部钉着换阶段和「防窥」的按钮，提示改放在底部标签栏上方；放进结算弹窗里的仍在顶部。 */
+body.notes-route > .achievement-toast { top: auto; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 .achievement-toast:empty { display: none; }
 .achievement-toast-text { display: grid; flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
 .achievement-toast-text strong { color: var(--gold-ink); font-size: 12px; letter-spacing: 0.08em; }

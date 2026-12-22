@@ -56,6 +56,7 @@ npm run validate:data
 - `frontend/scripts/notes/notes-analysis-client.js` / `notes-analysis-worker.js`：分析的 Worker 客户端（缓存、取消过期分析、回退到 API）
 - `docs/deduction-redesign.md`：推理模块的设计与实施记录
 - `frontend/scripts/`：`router.js`（前端路由）、`state.js`（全局状态与常量）、`catalog-*.js`（百科页面）；`routes/notes.js` 是 `/notes` 按需加载的入口
+- `frontend/scripts/script-image.js`：板子配图。配图都是外部图床的链接，常失效；要显示配图时用 `renderScriptImage`，没有图或打不开时换成写着板名首字的色块
 - `frontend/scripts/notes/`：对局笔记页，按 `*-render.js`（渲染）/ `*-actions.js`（交互）拆分；说书人相关在 `notes-storyteller-*.js`；夜间向导是 `notes-storyteller-guide.js`（一步一屏，字段写进同一份技能记录，`storyteller.nights` 只存步骤状态、手改的告知和手写目标），夜序在 `notes-storyteller-night-order.js`，一键入夜 / 天亮条在 `notes-storyteller-phase-bar.js`
 - `frontend/scripts/achievements/`：成就系统。`catalog.js` 是成就定义和纯计算（胜负口径与 `statistics/summary.js` 一致），`store.js` 读写成长档案（localStorage 键 `player-profile:v1:<空间>:club`，含每日推理、角色图鉴、解锁日期 `unlocked`、已看过 `seen`），`render.js` 是「我的」页的成就墙，`notify.js` 在新建 / 结束对局、保存结算后重算并弹出解锁提示。解锁永久保留，新增成就只需在 `ACHIEVEMENTS` 里加一条
 - `frontend/scripts/notes-state.js`：笔记数据的读写入口（决定保存什么）。空间键 `botc-game-notes-v3:<空间>` 只是索引；旧键 `botc-game-notes-v1` / `v2` 只作只读迁移来源，见 `docs/notes-version-rollout.md`
@@ -72,6 +73,7 @@ npm run validate:data
 - 文件名 `id-中文名.yaml` 只为方便人工阅读，程序只依赖文件内的 `id`
 - 原英文标识保存在 `englishName`
 - 修改 YAML 后：`npm run validate:data` → `npm run build`
+- 传奇角色在夜间向导里有自己的步骤（没有玩家、只有提醒，夜序里相邻的合成一屏）：排进板子的 `nightOrder`、写好夜间提醒，还要在 `fabledIds` 里，否则分配角色后不显示
 - 改了角色能力结构后，考虑跑 `ability-terms:check`、`ability-semantics:check`、`deduction:check`
 - 角色对推理的影响（投毒、酒鬼、开局修饰、错误登记、传位、全局信息规则、红鲱鱼）写在角色 YAML 的 `abilityData.deduction.worldEffects`，不要在推理代码里按角色名或 id 写特例
 

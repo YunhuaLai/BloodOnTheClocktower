@@ -21,7 +21,7 @@ setupMeta:
 reminders: []
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 首夜算第 0 夜。第三个夜晚（对局页的第 4 夜）存活的镇民和邪恶玩家疯狂生长，第四个夜晚（对局页的第 5 夜）存活的外来者疯狂生长：他们的能力改为“生长”后的能力。标明“你不会生长”的角色和被诅咒的玩家不会生长。
 ability: 游戏的第三个夜晚（首夜为0），存活的村民和邪恶阵营会疯狂生长，玩家的技能会发生改变。游戏的第四个夜晚，存活的外来者会疯狂生长，玩家的技能会发生改变。
 abilityData:
   schemaVersion: 2
@@ -30,7 +30,7 @@ abilityData:
     source: role-file
     roleId: r644
     officialId: _guiyihuayuan
-    sourceHash: fa338e269be70b868ef60aae127d293b0ec41cb5
+    sourceHash: 4f500f6ead74e4b61ba6d5c85a99f8617f11131c
     sourceHashFields:
       - ability
       - type
@@ -39,10 +39,9 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
-    - 被动
+    - 每晚
+    - 特殊机制
   termIds:
     - night
     - first-night
@@ -55,22 +54,27 @@ abilityData:
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对；原剧本公开文件里是诡异花园的第一个传奇角色，补回板子）
     timing:
-      phase: passive
+      phase: special
       event: null
-      frequency: passive
+      frequency: variable
     actor:
       drivenBy: storyteller
     operations:
       - kind: passive_rule
   abilityMeta:
     pageType: no_input
-    phaseTiming: passive
+    phaseTiming: special
     eventTiming: null
-    usagePattern: passive
-    activationMode: passive
+    usagePattern: variable
+    activationMode: conditional
     drivenBy: storyteller
     recordable: false
   interactionSchema:

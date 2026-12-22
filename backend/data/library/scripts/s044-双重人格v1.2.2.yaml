@@ -60,6 +60,7 @@ fabledIds:
   - r435
 nightOrder:
   first:
+    - r414
     - r426
     - r417
     - r429
@@ -74,6 +75,8 @@ nightOrder:
     - r422
     - r227
   other:
+    - r414
+    - r430
     - r417
     - r426
     - r429

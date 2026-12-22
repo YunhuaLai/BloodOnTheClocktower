@@ -20,7 +20,7 @@ setupMeta:
   setupNotes: []
 reminders: []
 remindersGlobal: []
-firstNightReminder: ''
+firstNightReminder: 唤醒恶魔，让他从混沌、穷奇、饕餮里选择一个秘密降临人间。没有恶魔时，由召唤师选择。
 otherNightReminder: ''
 ability: 在首个夜晚，恶魔可以在三个凶兽之间选择一个秘密降临人间（没有恶魔则由召唤师选择）。每局游戏限一次，在白天时，所有玩家可以选择一名存活玩家，他需要选择一个神兽庇护人间。
 abilityData:
@@ -30,7 +30,7 @@ abilityData:
     source: role-file
     roleId: r692
     officialId: '20003_107'
-    sourceHash: cb1bd218e3621798701df2cd0f85e38e02b8b125
+    sourceHash: 7cb38cb6f37ed43eac089027950b57a5b94458ab
     sourceHashFields:
       - ability
       - type

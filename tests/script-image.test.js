@@ -1,0 +1,75 @@
+// 板子配图：打不开的和没有的都换成写着首字的色块，不留裂图图标。
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+async function loadModule(t) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-script-image-"));
+  for (const name of ["script-image.js", "utils.js"]) {
+    fs.copyFileSync(path.resolve(__dirname, "../frontend/scripts", name), path.join(directory, name));
+  }
+  fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
+  const previous = global.document;
+  t.after(() => {
+    global.document = previous;
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+  return import(pathToFileURL(path.join(directory, "script-image.js")).href);
+}
+
+test("a script without a picture gets a block with the first character of its name", async (t) => {
+  const { renderScriptImage } = await loadModule(t);
+  assert.equal(renderScriptImage({ name: "暗流涌动", image: "" }), '<span class="script-image-missing" aria-hidden="true">暗</span>');
+  assert.equal(
+    renderScriptImage({ name: "《众星捧月》" }, { className: "detail-image" }),
+    '<span class="script-image-missing detail-image" aria-hidden="true">众</span>',
+  );
+  assert.match(renderScriptImage({ name: "" }), />\?<\/span>$/);
+});
+
+test("a picture carries what its replacement needs, escaped", async (t) => {
+  const { renderScriptImage } = await loadModule(t);
+  const html = renderScriptImage({ name: '"><b>甲', image: 'https://x.test/a.png?"><i>' }, { lazy: true });
+  assert.match(html, /^<img src="https:\/\/x\.test\/a\.png\?&quot;&gt;&lt;i&gt;" alt="&quot;&gt;&lt;b&gt;甲氛围图"/);
+  assert.match(html, /data-initial="b" loading="lazy"/);
+  assert.doesNotMatch(renderScriptImage({ name: "甲", image: "/a.png" }), /loading=/);
+  assert.doesNotMatch(html, /style=|onerror/, "the CSP forbids both");
+});
+
+test("a failed picture is replaced: when it fails, and when it had failed before the script ran", async (t) => {
+  const { watchScriptImages } = await loadModule(t);
+  const image = (fields = {}) => ({
+    className: "detail-image", dataset: { initial: "暗" }, complete: true, naturalWidth: 0, replacedBy: null,
+    matches: (selector) => selector === "img[data-initial]",
+    replaceWith(node) { this.replacedBy = node; },
+    ...fields,
+  });
+  const early = image();
+  const loaded = image({ naturalWidth: 800 });
+  const loading = image({ complete: false });
+  let onError;
+  let selector = "";
+  global.document = {
+    addEventListener: (type, listener, capture) => { if (type === "error" && capture === true) onError = listener; },
+    querySelectorAll: (query) => { selector = query; return [early, loaded, loading]; },
+    createElement: () => ({ attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } }),
+  };
+  watchScriptImages();
+
+  assert.match(selector, /:not\(\[loading="lazy"\]\)/, "a lazy picture not asked for yet has not failed");
+  assert.equal(early.replacedBy.className, "script-image-missing detail-image");
+  assert.equal(early.replacedBy.textContent, "暗");
+  assert.equal(early.replacedBy.attributes["aria-hidden"], "true");
+  assert.equal(loaded.replacedBy, null);
+  assert.equal(loading.replacedBy, null);
+
+  onError({ target: loading });
+  assert.equal(loading.replacedBy.textContent, "暗");
+  const other = image({ matches: () => false });
+  onError({ target: other });
+  onError({ target: {} }); // window or a text node
+  assert.equal(other.replacedBy, null, "other failing elements are left alone");
+});

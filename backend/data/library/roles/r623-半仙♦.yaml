@@ -39,41 +39,62 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 被动
+    - 每晚
   termIds:
     - night
     - evil
     - outsider
-  abilityPattern: no_input
+  abilityPattern: record_result_only
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: passive
+      phase: special
       event: null
-      frequency: passive
+      frequency: variable
     actor:
       drivenBy: storyteller
     operations:
-      - kind: passive_rule
+      - kind: learn_player
+        count: 1
   abilityMeta:
-    pageType: no_input
-    phaseTiming: passive
+    pageType: record_result_only
+    phaseTiming: special
     eventTiming: null
-    usagePattern: passive
-    activationMode: passive
+    usagePattern: variable
+    activationMode: conditional
     drivenBy: storyteller
-    recordable: false
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: variable
+      defaultRows: 3
+      fields:
+        - key: seat
+          type: seat
+          label: 改为选中的邪恶玩家
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          seatFilter:
+            - notSelf
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: poison_drunk
+    note: 在夜晚选择半仙的玩家会改为选中另一名邪恶玩家：记录的目标不一定是实际目标，信息可能对不上。

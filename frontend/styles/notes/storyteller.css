@@ -54,7 +54,8 @@
 /* Buttons on the cover: it is dark in both palettes, so they cannot take --ink (dark in the light palette,
    which left 返回房间 as dark text on the dark cover). The outline button takes the cover's own white; the
    main one is white with dark text, like the featured card's action. Hover keeps the usual red. */
-.story-privacy-bar.is-active .secondary-link:not(:hover) {
+.story-privacy-bar.is-active .secondary-link:not(:hover),
+.story-privacy-shield .secondary-link:not(:hover) {
   color: inherit;
   border-color: currentColor;
 }
@@ -70,6 +71,11 @@
   align-content: center;
   justify-items: center;
   text-align: center;
+}
+
+/* On 时间线 it stands above the day's nominations, which stay in reach. */
+.notes-timeline-panel > .story-privacy-shield {
+  min-height: 0;
 }
 
 .player-page {
@@ -724,6 +730,15 @@
   font-size: 14px;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+/* Nothing comes under the reminders of fabled roles, so they are shown in full. */
+.story-guide-reminder--fabled {
+  max-height: none;
+}
+
+.story-guide-reminder--fabled strong {
+  display: block;
 }
 
 /* 装样子 / 真实行动 of a 「是X」 player: read before the reminder. */

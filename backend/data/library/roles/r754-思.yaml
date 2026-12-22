@@ -22,7 +22,7 @@ reminders:
   - 获得能力
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 如果降临的是思：秘密投票得票最高的玩家选择一个角色，获得其能力直到下个黄昏。善良玩家只能选择善良角色，邪恶玩家只能选择非恶魔角色。
 ability: 所有玩家要在白天进行一次秘密投票，得票最高的玩家可以选择一个角色，获得其能力直到下个黄昏，善良玩家可以选择获得善良角色能力，邪恶玩家可以选择非恶魔角色能力。如果该玩家在白天死亡，则该能力不发动。
 abilityData:
   schemaVersion: 2
@@ -31,7 +31,7 @@ abilityData:
     source: role-file
     roleId: r754
     officialId: taowu
-    sourceHash: 654473714bb20a0008fd5ce27ebec2a2b871a0b0
+    sourceHash: 8259523cb9cb836d3b6139d1e456efce83da8199
     sourceHashFields:
       - ability
       - type

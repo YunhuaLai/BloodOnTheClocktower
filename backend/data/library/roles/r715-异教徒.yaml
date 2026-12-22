@@ -23,7 +23,7 @@ reminders:
   - 教主
 remindersGlobal: []
 firstNightReminder: 唤醒一名邪恶玩家，对他指向异教徒玩家，并展示异教徒角色标记。
-otherNightReminder: ''
+otherNightReminder: 如果得知异教徒身份的那名邪恶玩家死于处决，异教徒加入邪恶阵营。唤醒他，告知他的新阵营。
 ability: 一名邪恶玩家知道你是异教徒，如果他死于处决，你加入邪恶阵营。
 abilityData:
   schemaVersion: 2
@@ -32,7 +32,7 @@ abilityData:
     source: role-file
     roleId: r715
     officialId: sgadhsfjgdk
-    sourceHash: 3bc04983cbef502617f3efa4472e10670c37a94b
+    sourceHash: f63e543ba4d246d405d7393859ccbb767e118edc
     sourceHashFields:
       - ability
       - type
@@ -41,8 +41,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 每晚
@@ -53,33 +51,71 @@ abilityData:
     - alignment
     - evil
     - outsider
-  abilityPattern: no_input
+  abilityPattern: record_result_only
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
       phase: each_night
       event: null
-      frequency: once_per_night
+      frequency: variable
     actor:
       drivenBy: storyteller
     operations:
+      - kind: learn_team
+      - kind: learn_player
+        count: 1
       - kind: death_or_execution_effect
   abilityMeta:
-    pageType: no_input
+    pageType: record_result_only
     phaseTiming: each_night
     eventTiming: null
-    usagePattern: once_per_night
-    activationMode: passive
+    usagePattern: variable
+    activationMode: conditional
     drivenBy: storyteller
-    recordable: false
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 1
+      fields:
+        - key: seat
+          type: seat
+          label: 得知他是异教徒的邪恶玩家
+          told: false
+          required: true
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          nightScope: first
+          seatFilter:
+            - notSelf
+        - key: team
+          type: team
+          label: 加入的阵营（知情者死于处决的当晚）
+          told: true
+          required: false
+          optionsSource: teams
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          nightScope: later
+          toldAs: 你现在的阵营
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: action_history
+    note: 得知他身份的邪恶玩家死于处决时，加入邪恶阵营。

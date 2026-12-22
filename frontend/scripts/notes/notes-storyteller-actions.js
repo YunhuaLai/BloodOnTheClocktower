@@ -4,8 +4,9 @@ import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, state, typeLabels } fro
 import { createId } from "../utils.js";
 import { formatPhaseLabel, getResidentPlayers, getStandardSetup, isTravellerPlayer } from "./notes-core.js";
 import { normalizeRoleName } from "./notes-role-info.js";
+import { trimRoleInfoRecords } from "./notes-role-info-records.js";
 import {
-  castSetup, describeCover, getRoleSetupAdjustments, isCoveringRole, isIdentityOverlayRole, isRandomAssignableRole,
+  castSetup, COVER_NOTE_PATTERN, describeCover, getRoleSetupAdjustments, isCoveringRole, isIdentityOverlayRole, isRandomAssignableRole,
   setupCandidates, shuffleItems,
 } from "./notes-setup-planner.js";
 import { renderNotesPage } from "./notes-shell.js";
@@ -130,6 +131,19 @@ function buildRandomSetupNoteLines(game, selectedRoles, cover) {
   return lines;
 }
 
+// 开局备注 without the reminders an earlier deal wrote there: they are about characters that may be gone (「男爵：外来者
+// 数量 +2」 in a game without a 男爵). What the storyteller typed, or changed in a reminder, stays.
+function withoutDealtNotes(notes, game) {
+  const pool = getClaimRoleOptions(game);
+  const dealt = new Set([
+    ...buildRandomSetupNoteLines(game, pool, []),
+    ...pool.filter(isCoveringRole).flatMap((role) => getRoleSetupNotes(role).map((note) => `${role.name}：${note}`)),
+  ]);
+  return String(notes || "").split("\n")
+    .filter((line) => !dealt.has(line) && !COVER_NOTE_PATTERN.test(line))
+    .join("\n").trim();
+}
+
 export function applySetupPlan(button, action) {
   const game = getActiveGame();
   const root = button.closest("[data-planner]");
@@ -164,6 +178,15 @@ export function applySetupPlan(button, action) {
   renderNotesPage();
 }
 
+// Whether dealing would throw away more than the characters themselves: the game is past its first night, or
+// something has been noted about a player. Dealing again before that (to get a better mix) needs no question.
+function hasStoryProgress(game) {
+  const isNoted = (roleInfo) => trimRoleInfoRecords(roleInfo?.records).length > 0;
+  return game.phaseType !== "night" || Number(game.phaseNumber) > 1 || getResidentPlayers(game).some((player) =>
+    player.status !== "alive" || ["poisoned", "drunk"].includes(player.condition) || Boolean(player.claim || player.storytellerNotes) ||
+    isNoted(player.roleInfo) || isNoted(player.overlayRoleInfo));
+}
+
 export function assignRandomStorytellerRoles() {
   const game = getActiveGame();
   if (!game) {
@@ -182,6 +205,11 @@ export function assignRandomStorytellerRoles() {
   if (missingType) {
     const sourceName = isCustom ? game.scriptName || (isFreeRoleGame(game) ? FREE_ROLE_SOURCE_NAME : CUSTOM_ROLE_SOURCE_NAME) : `《${script.name}》`;
     window.alert(`${sourceName}的${typeLabels[missingType]}数量不足，无法按 ${game.playerCount} 人配置随机。`);
+    return;
+  }
+
+  if (hasStoryProgress(game) &&
+      !window.confirm("这局已经开始记录。重新随机分配会换掉所有常驻玩家的身份，并清掉他们的死亡、醉毒、标记、声明和技能记录。确定重新分配？")) {
     return;
   }
 
@@ -228,13 +256,12 @@ function dealRoles(game, selectedRoles, recommended, cover) {
     ...(game.storyteller || {}),
     bluffs: bluffRoles.map((role) => role.name),
   };
+  // The steps ticked off so far were the old characters'.
+  delete game.storyteller.nights;
   const setupNoteLines = buildRandomSetupNoteLines(game, selectedRoles, cover);
-  if (setupNoteLines.length) {
-    const existingNotes = String(game.storyteller.setupNotes || "").trim();
-    game.storyteller.setupNotes = [existingNotes, ...setupNoteLines]
-      .filter(Boolean)
-      .join("\n");
-  }
+  game.storyteller.setupNotes = [withoutDealtNotes(game.storyteller.setupNotes, game), ...setupNoteLines]
+    .filter(Boolean)
+    .join("\n");
   game.timeline.unshift({
     id: createId("note"),
     type: "info",

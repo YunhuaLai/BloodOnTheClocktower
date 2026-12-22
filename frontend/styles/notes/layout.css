@@ -847,12 +847,14 @@
   color: var(--muted);
 }
 
+/* A full-size target in a small chip: the margins let it reach over the chip's own padding. */
 .notes-room-role-chip button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 44px;
+  height: 44px;
+  margin: -4px -8px -4px -6px;
   padding: 0;
   color: var(--red);
   background: transparent;
@@ -1656,4 +1658,28 @@ html.notes-sheet-locked {
 .notes-swap button {
   min-height: 44px;
   margin: 0;
+}
+
+/* Panels and dialogs whose controls have no class of their own (假设与方案, 房间, 复盘 / 历史 / 结算, 换座位, 计时): the
+   look of the page's other fields and buttons instead of the browser's. :where() keeps any class rule stronger. */
+:where(.notes-analysis-signals, .notes-room, .notes-replay, .notes-swap, #notesTimers)
+  :where(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])) {
+  min-height: 44px;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+:where(.notes-analysis-signals, .notes-room, .notes-replay, #notesTimers) :where(button:not([class])) {
+  min-height: 44px;
+  margin-block: 3px;
+  padding: 8px 14px;
+  color: var(--ink);
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-weight: 700;
 }

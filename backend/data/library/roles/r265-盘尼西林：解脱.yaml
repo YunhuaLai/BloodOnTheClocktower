@@ -25,7 +25,7 @@ reminders:
   - 耐药
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 今天喝了盘尼西林的玩家：今晚他不会死亡，也不会因自身能力被唤醒；但如果他醉酒，他死亡，即使任何原因让他不会死亡。从下个黎明起，他不再能避免死亡。
 ability: 下个黎明前：你不会死亡或因自身能力唤醒，但如果你醉酒，你会死亡，即使任何原因让你不会死亡。在此之后，你不再能避免死亡。
 abilityData:
   schemaVersion: 2
@@ -34,7 +34,7 @@ abilityData:
     source: role-file
     roleId: r265
     officialId: nzltjm1111141111j
-    sourceHash: 145645e2547e85addde405aaed16d3582570d9fc
+    sourceHash: c84304be9a60bd3dbdd4f043568d4833b597fd1e
     sourceHashFields:
       - ability
       - type
@@ -43,12 +43,9 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 每晚
+    - 事件触发
   termIds:
-    - night
     - drunk
     - death
     - protected
@@ -56,12 +53,17 @@ abilityData:
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: each_night
+      phase: night
       event: null
-      frequency: once_per_night
+      frequency: once
     actor:
       drivenBy: storyteller
     operations:
@@ -71,9 +73,9 @@ abilityData:
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: no_input
-    phaseTiming: each_night
+    phaseTiming: night
     eventTiming: null
-    usagePattern: once_per_night
+    usagePattern: once
     activationMode: passive
     drivenBy: storyteller
     recordable: false

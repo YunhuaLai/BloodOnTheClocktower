@@ -37,6 +37,7 @@ async function loadRouter(t, { withRoute = true } = {}) {
   const storage = new Map();
   const idle = [];
   const app = { innerHTML: "" };
+  const listeners = {};
   globalThis.__notesRoute = { loads: 0, renders: [], releases: 0, gate: Promise.resolve() };
 
   global.window = {
@@ -54,7 +55,7 @@ async function loadRouter(t, { withRoute = true } = {}) {
   };
   global.document = {
     title: "",
-    addEventListener: () => {},
+    addEventListener: (type, listener) => { listeners[type] = listener; },
     body: { classList: { toggle: () => {} } },
     querySelector: (selector) => (selector === "#app" ? app : null),
     querySelectorAll: () => [],
@@ -90,7 +91,7 @@ async function loadRouter(t, { withRoute = true } = {}) {
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
     fs.rmSync(resolved, { recursive: true, force: true });
   });
-  return { app, idle, routeFile, router, state, calls: globalThis.__notesRoute };
+  return { app, idle, listeners, routeFile, router, state, calls: globalThis.__notesRoute };
 }
 
 test("router.js no longer imports the notes page statically", () => {
@@ -252,4 +253,19 @@ test("a module failure after the user left /notes does not replace the page they
   await pending;
   assert.equal(app.innerHTML, notFoundPage);
   assert.doesNotMatch(document.title, /对局页面加载失败/);
+});
+
+test("what is typed into the role search is still there after another page", async (t) => {
+  const { app, listeners, router, state } = await loadRouter(t);
+  state.catalog.bootstrapLoaded = true;
+  const open = (pathname) => { window.location.pathname = pathname; return router.renderRoute(); };
+  await open("/roles");
+  assert.match(app.innerHTML, /id="searchInput" type="search" value=""/);
+
+  window.setTimeout = () => 0; // the list itself is drawn a moment later, which is not what this is about
+  listeners.input({ target: { id: "searchInput", value: "占卜师", closest: () => null } });
+  await open("/nowhere");
+  assert.doesNotMatch(app.innerHTML, /searchInput/);
+  await open("/roles");
+  assert.match(app.innerHTML, /id="searchInput" type="search" value="占卜师"/);
 });

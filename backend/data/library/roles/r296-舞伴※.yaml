@@ -39,19 +39,25 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
+    - 每晚
     - 主动选择
+    - 信息型
   termIds:
     - night
+    - information
     - death
     - fabled
   abilityPattern: target_role_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
       phase: each_night_star
       event: null
@@ -93,7 +99,7 @@ abilityData:
       fields:
         - key: role
           type: role
-          label: 得知角色
+          label: 得知的假面角色
           told: true
           required: true
           optionsSource: current_script_roles
@@ -102,21 +108,6 @@ abilityData:
           max: null
           placeholder: null
   deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：目标身份信息
-    templates:
-      - type: role_at_seat
-        seat:
-          source: target
-          keys:
-            - seat
-            - player
-            - target
-            - target_seat
-        role:
-          source: result
-          keys:
-            - role
-            - character
-            - claim
+    status: manual
+    source: manual
+    label: 信息型角色，但需要人工语义归类

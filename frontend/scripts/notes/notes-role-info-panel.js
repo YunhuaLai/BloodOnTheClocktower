@@ -72,7 +72,7 @@ export function renderRoleInfoInputs(player, game) {
   const roleInfo = ensureRoleInfoMatchesClaim(player, game);
   const maxSeat = clampNumber(getMaxSeatNumber(game) || 15, 1, 25);
   const oncePhase = getOncePhaseChoice(player.id, roleInfo.roleId);
-  const form = buildRoleInfoForm({ abilityData, roleInfo, player, game, oncePhase });
+  const form = buildRoleInfoForm({ abilityData, roleInfo, player, game, oncePhase, afterDeath: Boolean(role.notesRules?.afterDeath) });
   const formHtml = abilityData?.abilityMeta?.recordable
     ? renderRoleInfoForm(form, {
         game,

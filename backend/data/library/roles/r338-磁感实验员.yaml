@@ -1,4 +1,6 @@
 id: r338
+notesRules:
+  afterDeath: true
 englishName: magnetist
 name: 磁感实验员
 type: minion
@@ -41,16 +43,16 @@ abilityData:
       - firstNightReminder
       - otherNightReminder
   tags:
-    - 每晚
+    - 死亡触发
+    - 中毒型
   termIds:
-    - night
     - poisoned
     - execution
     - death
     - alive
     - good
     - minion
-  abilityPattern: no_input
+  abilityPattern: death_trigger
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: reviewed
@@ -58,35 +60,52 @@ abilityData:
     review:
       reviewer: claude-opus-5-6
       reviewerKind: ai
-      reviewedAt: '2026-12-22'
-      scope: 已上架未核对角色第二批（按中文原文核对）
+      reviewedAt: '2026-12-23'
+      scope: 时机误标为每晚的角色复核（按中文原文核对）
+      note: 夜里只处理「你死于处决时」的那一段，记录当晚死亡的中毒玩家；存活时让人中毒是随时发生的，用中毒标记。
     timing:
-      phase: each_night
-      event: null
-      frequency: once_per_night
+      phase: null
+      event: on_death
+      frequency: once
     actor:
       drivenBy: storyteller
     operations:
+      - kind: learn_player
+        count: 1
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
       - kind: death_or_execution_effect
+      - kind: event_trigger
+        eventTiming: on_death
   abilityMeta:
-    pageType: no_input
-    phaseTiming: each_night
-    eventTiming: null
-    usagePattern: once_per_night
+    pageType: event_triggered
+    phaseTiming: null
+    eventTiming: on_death
+    usagePattern: once
     activationMode: conditional
     drivenBy: storyteller
-    recordable: false
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: seat
+          type: seat
+          label: 当晚死亡的中毒玩家
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          seatFilter:
+            - alive
   deduction:
     status: world_effect
     source: manual

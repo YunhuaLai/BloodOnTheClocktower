@@ -42,8 +42,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 设置
@@ -53,11 +51,16 @@ abilityData:
     - good
     - townsfolk
     - outsider
-  abilityPattern: no_input
+  abilityPattern: record_result_only
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
       phase: first_night
       event: null
@@ -67,25 +70,42 @@ abilityData:
     operations:
       - kind: setup_modifier
         adjustments: []
+      - kind: learn_player
+        count: 1
   abilityMeta:
-    pageType: no_input
+    pageType: record_result_only
     phaseTiming: first_night
     eventTiming: null
     usagePattern: once
-    activationMode: passive
+    activationMode: conditional
     drivenBy: storyteller
-    recordable: false
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: seat
+          type: seat
+          label: 得知梦游者在场的善良玩家
+          told: false
+          required: true
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          seatFilter:
+            - notSelf
   deduction:
     status: world_effect
-    source: inferred
+    source: manual
     effectType: poison_drunk
-    note: ''
+    note: 以为自己是镇民，但能力的效果和那个镇民不同，按那个镇民得到的信息全程不可靠，并占用一个外来者名额。
+    worldEffects:
+      - type: self_malfunction
+        believesRoleType: townsfolk

@@ -22,7 +22,7 @@ reminders:
   - 当晚死亡
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 如果昏君今天提名了一名善良玩家，且那名玩家被处决，昏君死亡。
 ability: 如果你提名了一名善良玩家且他被处决，当晚你会死亡。
 abilityData:
   schemaVersion: 2
@@ -31,7 +31,7 @@ abilityData:
     source: role-file
     roleId: r730
     officialId: hunjun
-    sourceHash: 6d746f0518b03a78376d45d599a61e15f6fb64c6
+    sourceHash: 1ecabf66a33391bbb932442a1cefce8e5fd0c949
     sourceHashFields:
       - ability
       - type
@@ -40,14 +40,10 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 首夜
     - 每晚
   termIds:
     - night
-    - first-night
     - nomination
     - execution
     - death
@@ -56,22 +52,27 @@ abilityData:
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: each_night
+      phase: each_night_star
       event: null
-      frequency: once_per_night
+      frequency: once
     actor:
       drivenBy: storyteller
     operations:
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: no_input
-    phaseTiming: each_night
+    phaseTiming: each_night_star
     eventTiming: null
-    usagePattern: once_per_night
-    activationMode: passive
+    usagePattern: once
+    activationMode: conditional
     drivenBy: storyteller
     recordable: false
   interactionSchema:
