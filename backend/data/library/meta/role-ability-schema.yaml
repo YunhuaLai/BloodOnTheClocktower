@@ -383,7 +383,8 @@ usageRules:
     seatFilter is an optional list on seat fields: alive, dead and/or notSelf (alive and dead exclude each
     other), from wording such as 选择一名存活的玩家 / 死亡的玩家 / 除你以外. The notes page seat grid dims
     seats outside the filter but keeps them tappable, because the status shown now may differ from the
-    status at the recorded phase.
+    status at the recorded phase. On the result seat of a good_player template, alive also keeps
+    the dead out of the suggested answers (守秘人: 另一个存活善良玩家).
   - >-
     Number min / max may be a game-dependent token instead of a number: $players (non-traveller players),
     $alive, $dead or $evil (minions + demon of the standard setup). The notes page resolves it for the

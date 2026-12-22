@@ -294,6 +294,21 @@ test("storyteller-picked results give legal options, not one answer", async (t) 
   const grandmother = compute(truth, game, 1, "祖母");
   assert.ok(grandmother.suggestions.every((item) => !["4", "5", "1"].includes(item.fill.seat)));
 
+  // 守秘人: 「另一个存活善良玩家」. The dead are only left out where the seat field asks for the living.
+  const seatsFor = (seatFilter, phaseNumber) => {
+    const role = structuredClone(roleByName("祖母"));
+    role.abilityData.interactionSchema.result.fields[0].seatFilter = seatFilter;
+    const players = game.players.map((player) => ({ ...player, ...(player.seat === 2 && { status: "night-dead", death: { phaseType: "night", phaseNumber: 2, cause: "night" } }) }));
+    const answer = truth.computeRoleInfoTruth({
+      abilityData: role.abilityData, sourceRole: role, source: players[0], players, game: { ...game, players },
+      row: { phaseType: "night", phaseNumber, target: {}, result: {} }, resolveRole,
+    });
+    return [answer.suggestions.map((item) => item.fill.seat).join(), answer.hint];
+  };
+  assert.deepEqual(seatsFor(null, 2), ["2,3,6,7", "任选一名善良玩家"]);
+  assert.deepEqual(seatsFor(["alive"], 2), ["3,6,7", "任选一名存活的善良玩家"]);
+  assert.deepEqual(seatsFor(["alive"], 1)[0], "2,3,6,7", "still alive on the night that is recorded afterwards");
+
   const savant = compute(truth, game, 1, "贤者");
   assert.deepEqual(savant.suggestions.map((item) => item.fill), [{ seat1: "4" }]);
 
