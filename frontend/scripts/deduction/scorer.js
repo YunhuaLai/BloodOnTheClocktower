@@ -243,13 +243,14 @@ function addRelativeMatchScores(results, evaluated = results) {
   });
 }
 
-function buildContext(game, catalog, players, observations) {
+function buildContext(game, catalog, { players, seating }, observations) {
   // getPlayerRole resolves a claim against the same role pool (script, custom list or catalogue).
   const seatInfo = buildSeatInfo(players, (player) => getPlayerRole(player, game, catalog));
   return {
     catalog,
     game,
     players,
+    seating,
     observations,
     seatInfo,
     claimGroups: findClaimGroups(seatInfo),
@@ -338,7 +339,7 @@ function evaluateGame(rawGame, catalog, options) {
   const { players, unsupported } = extraction;
   const ignored = new Set(rules.filter(r => r.kind === "ignore").map(r => r.value));
   const observations = extraction.observations.filter(item => !ignored.has(item.id));
-  const context = buildContext(game, catalog, players, observations);
+  const context = buildContext(game, catalog, extraction, observations);
   context.rules = rules;
   const { worlds: all, setup } = generateWorlds(game, players, context.effects);
   const worlds = rules.length ? all.filter(world => rules.every(r => r.soft || permits(world,r))

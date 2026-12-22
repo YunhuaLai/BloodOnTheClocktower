@@ -100,3 +100,44 @@ test("真相按玩家 ID 比对，缺失时不下结论，局势冲突保留原�
   assert.equal(matchTruth(game,actual,roles,audit),null);
   assert.equal(turningPoints([{count:3},{count:0}])[0].conflict,"出现冲突");
 });
+
+test("推理输入带上旅行者的加入阶段，以及已离场旅行者当时的座位和状态", async () => {
+  const {buildDeductionInput,rememberSeats,advance} = await replay;
+  const player = (id,seat) => ({id,seat,status:"alive",claim:"",alignment:"unknown"});
+  const traveller = (id,seat,joinedDay,joinedPhase,extra) => ({...player(id,seat),isTraveller:true,seatType:"traveller",joinedDay,joinedPhase,...extra});
+  const game = {...night(1),furthestPhase:night(1),playerCount:2,dayRecords:[],players:[player("a",1),player("b",2)]};
+  assert.equal("departures" in buildDeductionInput(game),false);
+  assert.equal("joinedPhase" in buildDeductionInput(game).players[0],false);
+
+  game.players.push(traveller("A",3,1,night(1),{alignment:"evil",name:"SECRET"}),traveller("B",4,1,day(1)),traveller("C",5,1,night(1)));
+  const leave = id => {
+    const gone = game.players.find(p => p.id === id);
+    rememberSeats(game,gone);
+    game.players = game.players.filter(p => p !== gone);
+    game.players.filter(p => p.isTraveller).forEach((p,index) => { p.seat = index + 3; });
+  };
+  advance(game,day(1));
+  advance(game,night(2));
+  Object.assign(game.players.find(p => p.id === "B"),{status:"night-dead",death:{...day(1),cause:"exile"}});
+  leave("B");
+  advance(game,day(2));
+  leave("A");
+  game.players.push(traveller("D",4,2,day(2)));
+
+  const input = buildDeductionInput(game);
+  assert.deepEqual(input.players.slice(2).map(p => [p.seat,p.joinedPhase]),[[3,night(1)],[4,day(2)]]);
+  assert.deepEqual(input.departures,[
+    {before:0,joinedDay:1,joinedPhase:night(1),leftPhase:day(2),status:"alive",alignment:"evil"},
+    {before:0,joinedDay:1,joinedPhase:day(1),leftPhase:night(2),status:"night-dead",death:{...day(1),cause:"exile"},alignment:"unknown"},
+  ]);
+  const shared = buildDeductionInput(game,{view:"public"});
+  assert.doesNotMatch(JSON.stringify(shared),/evil|SECRET/);
+  assert.equal(shared.departures.length,2);
+  // Replaying day 1: nobody had left yet, and their joined phases come from where they are kept now.
+  const early = buildDeductionInput(game,{at:day(1)});
+  assert.equal("departures" in early,false);
+  assert.deepEqual(early.players.slice(2).map(p => [p.seat,p.joinedPhase]),[[3,night(1)],[4,day(1)],[5,night(1)]]);
+  const {MAX_DEPARTURES} = await import("../frontend/scripts/deduction/validation.js");
+  game.departures = Array.from({length:MAX_DEPARTURES + 5},(_,index) => ({...game.departures[0],id:`x${index}`}));
+  assert.equal(buildDeductionInput(game).departures.length,MAX_DEPARTURES);
+});

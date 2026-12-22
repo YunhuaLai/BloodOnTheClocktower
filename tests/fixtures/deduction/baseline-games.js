@@ -600,8 +600,6 @@ module.exports = [
     truth: { demonSeat: 5, minionSeats: [3], roles: { 3: "投毒者", 5: "小恶魔" }, travellers: { 9: "evil" } },
     // Skipping the traveller makes 8 the neighbour, and the empath's 1 an accusation of 8 or 2.
     expect: { maxRank: 1, unique: true, noHypotheses: ["poisoned", "drunk"] },
-    todo: "推理去掉了旅行者，把 8 号当成共情者的邻座",
-    current: "第 5（代价 19，最优 16）；靠投毒者给共情者下毒两夜解释",
     game: game(8, [
       player(1, "共情者", { roleInfo: info(night(1, {}, { count: "1" }), night(2, {}, { count: "1" })) }),
       player(2, "洗衣妇", { roleInfo: info(night(1, {}, { seat1: "1", seat2: "6", role: "共情者" })) }),
@@ -626,8 +624,6 @@ module.exports = [
     truth: { demonSeat: 7, minionSeats: [4], roles: { 4: "投毒者", 7: "小恶魔" }, travellers: { 8: "evil", 9: "good" } },
     // 7 and 8 are the pair. The traveller marked good keeps 7 and 1 apart.
     expect: { maxRank: 1, unique: true, noHypotheses: ["poisoned", "drunk"] },
-    todo: "推理去掉了旅行者，厨师的 1 只能是两名常驻玩家相邻",
-    current: "第 1，与 2 个世界并列（代价 16）；靠投毒者给厨师下毒解释",
     game: game(7, [
       player(1, "厨师", { roleInfo: info(night(1, {}, { count: "1" })) }),
       player(2, "占卜师", {
@@ -652,8 +648,6 @@ module.exports = [
     truth: { demonSeat: 9, minionSeats: [2], roles: { 2: "女巫", 9: "方古" }, travellers: { 10: "evil", 11: "unknown" } },
     // From 9 to 2: 10, 11, 1, 2 is four steps, two without the travellers. 10 was exiled on day 1.
     expect: { maxRank: 1, unique: false, noHypotheses: ["poisoned", "possible_poison", "global_info_rule"] },
-    todo: "推理去掉了旅行者，距离少算两个座位，死去的旅行者也不算",
-    current: "第 44，与 9 个世界并列（代价 46，最优 16）；有一条信息无法解释",
     game: game(
       9,
       [
@@ -683,8 +677,6 @@ module.exports = [
     truth: { demonSeat: 7, minionSeats: [4], roles: { 4: "投毒者", 7: "小恶魔" }, travellers: { 8: "good" } },
     // Neighbours of 1: 7 and 2 on nights 1 and 2, the traveller and 2 on night 3, 7 and 2 again on night 4.
     expect: { maxRank: 1, unique: true, noHypotheses: ["poisoned", "drunk"] },
-    todo: "推理去掉了旅行者，第 3 夜的 0 与第 1、2、4 夜的 1 矛盾",
-    current: "第 1，与 2 个世界并列（代价 16）；靠投毒者给共情者下毒解释",
     game: game(7, [
       player(1, "共情者", {
         roleInfo: info(
