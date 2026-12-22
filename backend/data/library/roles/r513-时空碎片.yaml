@@ -1,4 +1,6 @@
 id: r513
+notesRules:
+  afterDeath: true
 englishName: time-shard
 name: 时空碎片
 type: townsfolk
@@ -40,9 +42,8 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
+    - 主动选择
     - 信息型
   termIds:
     - day
@@ -53,23 +54,28 @@ abilityData:
   abilityPattern: record_result_only
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第二批审核（按中文原文核对）
     timing:
-      phase: passive
+      phase: special
       event: null
-      frequency: passive
+      frequency: variable
     actor:
-      drivenBy: storyteller
+      drivenBy: player
     operations:
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: record_result_only
-    phaseTiming: passive
+    phaseTiming: special
     eventTiming: null
-    usagePattern: passive
-    activationMode: passive
-    drivenBy: storyteller
+    usagePattern: variable
+    activationMode: active
+    drivenBy: player
     recordable: true
   interactionSchema:
     target:
@@ -82,13 +88,14 @@ abilityData:
       fields:
         - key: note
           type: text
-          label: 记录
+          label: 得知自己的能力
           required: false
           optionsSource: null
           options: null
           min: null
           max: null
           placeholder: 导入初稿，请按角色能力调整结构化字段。
+          told: true
   deduction:
     status: manual
     source: inferred

@@ -10,7 +10,7 @@ const yaml = require("js-yaml");
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
-const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r506", "r608"].map((id) =>
+const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r506", "r608", "r656"].map((id) =>
   yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8")));
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
@@ -413,6 +413,21 @@ test("枯木教徒: after the third night a blank choice is not pointed out", as
   const review = page.html();
   assert.match(review, /占卜师[^<]*没有记录目标/);
   assert.doesNotMatch(review, /枯木教徒[^<]*没有记录目标/);
+});
+
+test("三叶草: more than three deaths can be guessed in one night, each player once", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 6: "三叶草" });
+  page.goTo("三叶草");
+  ["1", "2", "3"].forEach((seat) => page.tap("pick-seat", seat));
+  page.tap("add-roleinfo-row");
+  page.tap("toggle-seat-picker", "—");
+  ["4", "5"].forEach((seat) => page.tap("pick-seat", seat));
+  const record = page.player(6).roleInfo.records.find((item) => item.phaseNumber === 2);
+  assert.deepEqual(record.targetEntries.flatMap((item) => Object.values(item)).filter(Boolean), ["1", "2", "3", "4", "5"]);
+  const open = page.step().slice(page.step().indexOf('data-notes-action="pick-seat"') - 200);
+  const option = (seat) => open.match(new RegExp(`<button[^>]*data-notes-action="pick-seat"[^>]*value="${seat}"[^>]*>`))[0];
+  assert.match(option(1), /\bdisabled\b/, "a player guessed on the first row cannot be guessed again on the second");
+  assert.doesNotMatch(option(7), /\bdisabled\b/);
 });
 
 test("或者没有: the one switch is a whole answer", async (t) => {

@@ -20,8 +20,8 @@ setupMeta:
   setupNotes: []
 reminders: []
 remindersGlobal: []
-firstNightReminder: 唤醒筑梦师，让他选择一名除自己以外的非旅行者玩家。对他展示一善一恶两个角色标记。
-otherNightReminder: 唤醒筑梦师，让他选择一名除自己以外的非旅行者玩家。对他展示一善一恶两个角色标记。
+firstNightReminder: 唤醒情报官，让他选择一名玩家。告诉他在与该玩家的私聊中应当提及的一个话题。
+otherNightReminder: 唤醒情报官，让他选择一名玩家。告诉他在与该玩家的私聊中应当提及的一个话题。
 ability: 每个夜晚，你要选择一名玩家：你得知在与他的私聊中应当提及的一个话题。
 abilityData:
   schemaVersion: 2
@@ -30,7 +30,7 @@ abilityData:
     source: role-file
     roleId: r510
     officialId: qingbaoguan111
-    sourceHash: 424aa371c99dcc28dc3f3471246688a147d7ffb9
+    sourceHash: 702b1bb4da3e4250a260aff9a244a3f7fbba23de
     sourceHashFields:
       - ability
       - type
@@ -39,21 +39,26 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
     - 首夜
     - 每晚
     - 主动选择
+    - 信息型
   termIds:
     - night
     - first-night
+    - information
     - townsfolk
-  abilityPattern: manual_record
+  abilityPattern: record_result_only
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第二批审核（按中文原文核对）
     timing:
       phase: each_night
       event: null
@@ -79,7 +84,7 @@ abilityData:
       fields:
         - key: seat
           type: seat
-          label: 选择对象
+          label: 私聊对象
           required: true
           optionsSource: null
           options: null
@@ -92,10 +97,15 @@ abilityData:
       fields:
         - key: note
           type: text
-          label: 记录
-          required: false
+          label: 应当提及的话题
+          required: true
           optionsSource: null
           options: null
           min: null
           max: null
           placeholder: 导入初稿，请按角色能力调整结构化字段。
+          told: true
+  deduction:
+    status: manual
+    source: manual
+    label: 信息型角色，但需要人工语义归类
