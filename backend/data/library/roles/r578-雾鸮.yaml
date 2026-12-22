@@ -41,8 +41,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
     - 被动
   termIds:
@@ -51,11 +49,16 @@ abilityData:
     - drunk
     - townsfolk
     - madness
-  abilityPattern: no_input
+  abilityPattern: rule_modifier
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第二批审核（按中文原文核对）
     timing:
       phase: passive
       event: null
@@ -66,11 +69,11 @@ abilityData:
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
   abilityMeta:
-    pageType: no_input
+    pageType: rule_modifier
     phaseTiming: passive
     eventTiming: null
     usagePattern: passive
-    activationMode: passive
+    activationMode: conditional
     drivenBy: storyteller
     recordable: false
   interactionSchema:
@@ -84,6 +87,6 @@ abilityData:
       fields: []
   deduction:
     status: world_effect
-    source: inferred
+    source: manual
     effectType: poison_drunk
-    note: ''
+    note: 他白天疯狂证明自己是雾鸮后，下个夜晚首个选择他的玩家醉酒到下个黄昏。

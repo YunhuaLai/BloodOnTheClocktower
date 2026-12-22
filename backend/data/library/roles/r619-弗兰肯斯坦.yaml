@@ -41,26 +41,31 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
     - 首夜
     - 主动选择
+    - 信息型
   termIds:
     - day
     - night
     - first-night
+    - information
     - townsfolk
     - storyteller
   abilityPattern: manual_record
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第二批审核（按中文原文核对）
     timing:
-      phase: each_day
+      phase: special
       event: null
-      frequency: once_per_day
+      frequency: variable
     actor:
       drivenBy: player
     operations:
@@ -69,9 +74,9 @@ abilityData:
         source: target
   abilityMeta:
     pageType: pick_and_record
-    phaseTiming: each_day
+    phaseTiming: special
     eventTiming: null
-    usagePattern: once_per_day
+    usagePattern: variable
     activationMode: active
     drivenBy: player
     recordable: true
@@ -82,37 +87,80 @@ abilityData:
       fields:
         - key: seat1
           type: seat
-          label: 选择1
+          label: 首夜选择1
           required: true
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          distinctGroup: check
+          seatFilter:
+            - notSelf
           aliases:
             - seat
         - key: seat2
           type: seat
-          label: 选择2
+          label: 首夜选择2
           required: true
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          distinctGroup: check
+          seatFilter:
+            - notSelf
         - key: seat3
           type: seat
-          label: 选择3
+          label: 首夜选择3
           required: true
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          distinctGroup: check
+          seatFilter:
+            - notSelf
     result:
       repeatMode: sequence
       defaultRows: 3
       fields:
+        - key: ability
+          type: text
+          label: 组合成的能力（玩家不知道）
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: null
+        - key: guess
+          type: text
+          label: 白天的猜测
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: null
+        - key: feedback
+          type: choice
+          label: 准确度
+          told: true
+          required: false
+          optionsSource: custom
+          options:
+            - 冷
+            - 温
+            - 热
+            - 猜中
+          min: null
+          max: null
+          placeholder: null
         - key: note
           type: text
           label: 记录
@@ -121,4 +169,9 @@ abilityData:
           options: null
           min: null
           max: null
-          placeholder: 导入初稿，请按角色能力调整结构化字段。
+          placeholder: null
+          legacyOnly: true
+  deduction:
+    status: manual
+    source: manual
+    label: 信息型角色，但需要人工语义归类

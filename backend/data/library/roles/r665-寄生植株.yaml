@@ -41,22 +41,27 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
     - 首夜
     - 每晚
     - 主动选择
+    - 信息型
   termIds:
     - night
     - first-night
+    - information
     - death
     - minion
-  abilityPattern: choose_player_death
+  abilityPattern: choose_player_effect
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第二批审核（按中文原文核对）
     timing:
       phase: each_night
       event: null
@@ -83,14 +88,55 @@ abilityData:
       fields:
         - key: seat
           type: seat
-          label: 选择对象
+          label: 寄生对象
           required: true
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          nightScope: first
+          seatFilter:
+            - notSelf
+        - key: kill
+          type: boolean
+          label: 杀死宿主（生长后）
+          required: false
+          optionsSource: custom
+          options:
+            - 'yes'
+            - 'no'
+          min: null
+          max: null
+          placeholder: null
+          nightScope: later
+          tone: neutral
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 3
+      fields:
+        - key: note
+          type: text
+          label: 代替宿主发动技能的结果
+          told: true
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: null
+        - key: altered
+          type: text
+          label: 改给宿主的结果
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: null
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: poison_drunk
+    note: 宿主得知的结果可能被寄生植株改过。

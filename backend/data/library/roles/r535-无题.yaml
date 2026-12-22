@@ -40,11 +40,10 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
     - 首夜
     - 每晚
+    - 主动选择
   termIds:
     - night
     - first-night
@@ -53,33 +52,62 @@ abilityData:
     - evil
     - minion
     - grimoire
-  abilityPattern: no_input
+  abilityPattern: choose_player_effect
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第二批审核（按中文原文核对）
     timing:
       phase: each_night
       event: null
       frequency: once_per_game
     actor:
-      drivenBy: storyteller
+      drivenBy: player
     operations:
-      - kind: passive_rule
+      - kind: manual_record
   abilityMeta:
-    pageType: no_input
+    pageType: pick_and_record
     phaseTiming: each_night
     eventTiming: null
     usagePattern: once_per_game
-    activationMode: passive
-    drivenBy: storyteller
-    recordable: false
+    activationMode: active
+    drivenBy: player
+    recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: count
+          type: number
+          label: 小镇做题家的下一次信息
+          required: false
+          optionsSource: null
+          options: null
+          min: 0
+          max: $players
+          placeholder: null
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: grimoire_note
+          type: text
+          label: 魔典记录
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: null
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: poison_drunk
+    note: 小镇做题家的下一次信息可能由无题决定，不一定属实。

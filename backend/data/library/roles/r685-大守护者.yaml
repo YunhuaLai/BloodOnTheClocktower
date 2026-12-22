@@ -23,7 +23,7 @@ reminders:
   - 免受死亡
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: 唤醒巡察，让他选择两个善良角色（镇民或外来者）（和上个夜晚不同），如果他们都在场并存活（华白注：应该是需要在场的），他们两个今晚不会死亡。
+otherNightReminder: 唤醒大守护者，让他选择两名其他玩家。他们之中当晚首个将要死亡的玩家免于这次死亡，然后告诉大守护者一条关于死亡能力来源的信息。
 ability: 每个夜晚*，你选择两名其他玩家，在当晚，当首次有被你选择的玩家死亡时，他免受本次死亡，然后你得知一条关于死亡能力来源的信息
 abilityData:
   schemaVersion: 2
@@ -32,7 +32,7 @@ abilityData:
     source: role-file
     roleId: r685
     officialId: xunchashaoihwronaklsndfkasnd
-    sourceHash: 9e81911cd12bbbff7cd5e01d686956b247ed1510
+    sourceHash: fea0b8859af7155dfd70a187e1f5fe99d5e1626d
     sourceHashFields:
       - ability
       - type
@@ -41,21 +41,25 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
     - 每晚
     - 主动选择
+    - 信息型
   termIds:
     - night
     - information
     - death
     - townsfolk
-  abilityPattern: manual_record
+  abilityPattern: choose_player_protection
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第二批审核（按中文原文核对）
     timing:
       phase: each_night_star
       event: null
@@ -66,6 +70,8 @@ abilityData:
       - kind: choose_player
         count: 2
         source: target
+      - kind: learn_player
+        count: 1
       - kind: protect_player
       - kind: death_or_execution_effect
   abilityMeta:
@@ -83,34 +89,51 @@ abilityData:
       fields:
         - key: seat1
           type: seat
-          label: 查验1
+          label: 保护1
           required: true
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          distinctGroup: check
+          seatFilter:
+            - notSelf
           aliases:
             - seat
         - key: seat2
           type: seat
-          label: 查验2
+          label: 保护2
           required: true
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          distinctGroup: check
+          seatFilter:
+            - notSelf
     result:
       repeatMode: sequence
       defaultRows: 3
       fields:
+        - key: saved_seat
+          type: seat
+          label: 免于死亡的玩家
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
         - key: note
           type: text
-          label: 记录
+          label: 死亡能力来源的信息
+          told: true
           required: false
           optionsSource: null
           options: null
           min: null
           max: null
-          placeholder: 导入初稿，请按角色能力调整结构化字段。
+          placeholder: null
