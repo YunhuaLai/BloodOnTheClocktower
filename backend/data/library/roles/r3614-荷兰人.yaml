@@ -52,14 +52,14 @@ abilityData:
     - death
     - alignment
     - traveler
-  abilityPattern: death_trigger
+  abilityPattern: player_info
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: needs_review
     confidence: 0.45
     timing:
       phase: first_night
-      event: on_death
+      event: null
       frequency: once
     actor:
       drivenBy: storyteller
@@ -67,14 +67,12 @@ abilityData:
       - kind: learn_player
         count: 1
       - kind: death_or_execution_effect
-      - kind: event_trigger
-        eventTiming: on_death
   abilityMeta:
     pageType: record_result_only
     phaseTiming: first_night
-    eventTiming: on_death
+    eventTiming: null
     usagePattern: once
-    activationMode: conditional
+    activationMode: passive
     drivenBy: storyteller
     recordable: true
   interactionSchema:

@@ -59,9 +59,9 @@ abilityData:
     reviewStatus: auto
     confidence: 0.75
     timing:
-      phase: each_night_star
+      phase: first_night
       event: null
-      frequency: once_per_game
+      frequency: once
     actor:
       drivenBy: player
     operations:
@@ -72,9 +72,9 @@ abilityData:
         effect: poison_drunk_or_malfunction
   abilityMeta:
     pageType: pick_and_record
-    phaseTiming: each_night_star
+    phaseTiming: first_night
     eventTiming: null
-    usagePattern: once_per_game
+    usagePattern: once
     activationMode: active
     drivenBy: player
     recordable: true

@@ -48,14 +48,14 @@ abilityData:
     - information
     - death
     - fabled
-  abilityPattern: death_trigger
+  abilityPattern: boolean_info
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: auto
     confidence: 0.75
     timing:
       phase: each_night
-      event: on_death
+      event: null
       frequency: once_per_night
     actor:
       drivenBy: storyteller
@@ -65,14 +65,12 @@ abilityData:
       - kind: learn_boolean
         question: boolean_check
       - kind: death_or_execution_effect
-      - kind: event_trigger
-        eventTiming: on_death
   abilityMeta:
     pageType: record_result_only
     phaseTiming: each_night
-    eventTiming: on_death
+    eventTiming: null
     usagePattern: once_per_night
-    activationMode: conditional
+    activationMode: passive
     drivenBy: storyteller
     recordable: true
   interactionSchema:

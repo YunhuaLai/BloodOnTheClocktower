@@ -65,7 +65,7 @@ abilityData:
     reviewStatus: auto
     confidence: 0.75
     timing:
-      phase: each_night_star
+      phase: each_night
       event: null
       frequency: once_per_night
     actor:
@@ -74,14 +74,14 @@ abilityData:
       - kind: setup_modifier
         adjustments: []
       - kind: choose_player
-        count: 1
+        count: 2
         source: target
       - kind: learn_player
         count: 1
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: pick_and_record
-    phaseTiming: each_night_star
+    phaseTiming: each_night
     eventTiming: null
     usagePattern: once_per_night
     activationMode: active
@@ -92,6 +92,16 @@ abilityData:
       repeatMode: sequence
       defaultRows: 3
       fields:
+        - key: first_seat
+          type: seat
+          label: 选择对象
+          required: true
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          nightScope: first
         - key: seat
           type: seat
           label: 攻击对象
@@ -101,6 +111,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: later
     result:
       repeatMode: sequence
       defaultRows: 3
@@ -114,3 +125,4 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: first

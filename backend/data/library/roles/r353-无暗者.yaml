@@ -51,14 +51,14 @@ abilityData:
     - death
     - townsfolk
     - minion
-  abilityPattern: death_trigger
+  abilityPattern: choose_player_death
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: auto
     confidence: 0.75
     timing:
       phase: each_night_star
-      event: on_death
+      event: null
       frequency: once_per_night
     actor:
       drivenBy: player
@@ -69,12 +69,10 @@ abilityData:
         count: 1
         source: target
       - kind: death_or_execution_effect
-      - kind: event_trigger
-        eventTiming: on_death
   abilityMeta:
     pageType: pick_and_record
     phaseTiming: each_night_star
-    eventTiming: on_death
+    eventTiming: null
     usagePattern: once_per_night
     activationMode: active
     drivenBy: player

@@ -60,9 +60,9 @@ abilityData:
     reviewStatus: needs_review
     confidence: 0.45
     timing:
-      phase: first_night
+      phase: each_night
       event: null
-      frequency: once
+      frequency: once_per_night
     actor:
       drivenBy: player
     operations:
@@ -73,44 +73,17 @@ abilityData:
         targetSource: target
   abilityMeta:
     pageType: pick_and_record
-    phaseTiming: first_night
+    phaseTiming: each_night
     eventTiming: null
-    usagePattern: once
+    usagePattern: once_per_night
     activationMode: active
     drivenBy: player
     recordable: true
   interactionSchema:
     target:
-      repeatMode: once
-      defaultRows: 1
+      repeatMode: sequence
+      defaultRows: 3
       fields:
-        - key: seat1
-          type: seat
-          label: 查验1
-          required: true
-          optionsSource: null
-          options: null
-          min: 1
-          max: 15
-          placeholder: null
-        - key: seat2
-          type: seat
-          label: 查验2
-          required: true
-          optionsSource: null
-          options: null
-          min: 1
-          max: 15
-          placeholder: null
-        - key: seat3
-          type: seat
-          label: 查验3
-          required: true
-          optionsSource: null
-          options: null
-          min: 1
-          max: 15
-          placeholder: null
         - key: number
           type: number
           label: 选择数字
@@ -120,9 +93,40 @@ abilityData:
           min: 0
           max: 15
           placeholder: null
+          nightScope: first
+        - key: seat1
+          type: seat
+          label: 查验1
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          nightScope: later
+        - key: seat2
+          type: seat
+          label: 查验2
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          nightScope: later
+        - key: seat3
+          type: seat
+          label: 查验3
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          nightScope: later
     result:
-      repeatMode: once
-      defaultRows: 1
+      repeatMode: sequence
+      defaultRows: 3
       fields:
         - key: seat
           type: seat

@@ -45,8 +45,8 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
+  needsReview: true
+  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
     - 主动选择
   termIds:
@@ -57,8 +57,8 @@ abilityData:
   abilityPattern: death_trigger
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: needs_review
+    confidence: 0.45
     timing:
       phase: each_day
       event: on_death
@@ -89,7 +89,7 @@ abilityData:
         - key: seat1
           type: seat
           label: 选择1
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
@@ -100,7 +100,7 @@ abilityData:
         - key: seat2
           type: seat
           label: 选择2
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
@@ -111,7 +111,7 @@ abilityData:
         - key: seat3
           type: seat
           label: 选择3
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1

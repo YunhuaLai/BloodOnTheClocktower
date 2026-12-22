@@ -81,7 +81,7 @@ abilityData:
             source: '[-1外来者]'
             note: 配置调整：外来者数量 -1。
       - kind: choose_player
-        count: 1
+        count: 2
         source: target
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
@@ -99,6 +99,16 @@ abilityData:
       repeatMode: sequence
       defaultRows: 3
       fields:
+        - key: first_seat
+          type: seat
+          label: 醉酒对象
+          required: true
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          nightScope: first
         - key: seat
           type: seat
           label: 攻击对象

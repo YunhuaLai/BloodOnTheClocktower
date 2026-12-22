@@ -100,6 +100,7 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          nightScope: first
         - key: team
           type: team
           label: 阵营
@@ -109,6 +110,7 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          nightScope: later
   deduction:
     status: supported
     source: inferred

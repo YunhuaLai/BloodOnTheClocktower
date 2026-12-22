@@ -111,7 +111,9 @@ abilityData:
           max: null
           placeholder: null
           roleTypes:
-            - demon
+            - townsfolk
+            - outsider
+            - minion
     result:
       repeatMode: sequence
       defaultRows: 3

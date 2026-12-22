@@ -53,29 +53,27 @@ abilityData:
     - good
     - evil
     - fabled
-  abilityPattern: execution_trigger
+  abilityPattern: player_info
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: auto
     confidence: 0.75
     timing:
-      phase: null
-      event: on_execution
-      frequency: passive
+      phase: first_night
+      event: null
+      frequency: once
     actor:
       drivenBy: storyteller
     operations:
       - kind: learn_player
         count: 2
       - kind: death_or_execution_effect
-      - kind: event_trigger
-        eventTiming: on_execution
   abilityMeta:
     pageType: record_result_only
-    phaseTiming: null
-    eventTiming: on_execution
-    usagePattern: passive
-    activationMode: conditional
+    phaseTiming: first_night
+    eventTiming: null
+    usagePattern: once
+    activationMode: passive
     drivenBy: storyteller
     recordable: true
   interactionSchema:
@@ -84,8 +82,8 @@ abilityData:
       defaultRows: 0
       fields: []
     result:
-      repeatMode: sequence
-      defaultRows: 3
+      repeatMode: once
+      defaultRows: 1
       fields:
         - key: seat1
           type: seat

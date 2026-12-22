@@ -60,7 +60,7 @@ abilityData:
     reviewStatus: auto
     confidence: 0.75
     timing:
-      phase: each_night_star
+      phase: each_night
       event: null
       frequency: once_per_night
     actor:
@@ -71,7 +71,7 @@ abilityData:
         count: 1
   abilityMeta:
     pageType: record_result_only
-    phaseTiming: each_night_star
+    phaseTiming: each_night
     eventTiming: null
     usagePattern: once_per_night
     activationMode: passive
@@ -96,6 +96,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: first
         - key: team
           type: team
           label: 阵营
@@ -106,6 +107,7 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          nightScope: later
   deduction:
     status: candidate
     source: inferred

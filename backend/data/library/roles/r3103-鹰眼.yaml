@@ -90,6 +90,10 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          roleTypes:
+            - townsfolk
+            - outsider
+            - minion
     result:
       repeatMode: none
       defaultRows: 0
