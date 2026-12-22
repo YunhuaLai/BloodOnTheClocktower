@@ -211,6 +211,33 @@ test("a role that comes in on a later night is asked for its first night, before
   assert.deepEqual([page.player(2).newRoleFirstNight, page.player(2).newRoleNight], [true, 2]);
 });
 
+test("a role that comes in on a later night stands where the other nights have it", async (t) => {
+  const id = (name) => roles.find((role) => role.name === name).id;
+  const script = {
+    id: "s900", name: "夜序测试", roleIds: roles.map((role) => role.id),
+    nightOrder: {
+      first: ["勒西弗", "投毒者", "洗衣妇", "占卜师"].map(id),
+      other: ["投毒者", "小恶魔", "勒西弗", "送葬者", "占卜师"].map(id),
+    },
+  };
+  const page = await openGuide(t, {
+    roles, scripts: [script], setup: { scriptMode: "script", scriptId: "s900", playerCount: 7 },
+    seats: { 1: "占卜师", 2: "投毒者", 3: "送葬者", 4: "小恶魔" },
+  });
+  const { getNightOrderRoles } = await page.load("notes/notes-storyteller-night-order.js");
+  const order = (phaseNumber, comesIn = "") => {
+    Object.assign(page.current(), { phaseNumber });
+    Object.assign(page.player(6), { trueRole: comesIn, newRoleFirstNight: Boolean(comesIn) });
+    return getNightOrderRoles(page.current()).map((item) => item.role.name + (item.useFirstNightAction ? "（首夜）" : "")).join(" ");
+  };
+  assert.equal(order(3), "投毒者 小恶魔 送葬者 占卜师");
+  assert.equal(order(3, "勒西弗"), "投毒者 小恶魔 勒西弗（首夜） 送葬者 占卜师", "does its first night, in its usual place");
+  assert.equal(order(3, "洗衣妇"), "洗衣妇（首夜） 投毒者 小恶魔 送葬者 占卜师", "only the first night has a place for it");
+  assert.equal(order(3, "小恶魔"), "投毒者 小恶魔 小恶魔 送葬者 占卜师", "「每个夜晚*」");
+  assert.equal(order(3, "共情者"), "投毒者 小恶魔 送葬者 占卜师", "in neither order");
+  assert.equal(order(1, "勒西弗"), "勒西弗（首夜） 投毒者（首夜） 占卜师（首夜）", "the first night has its own order");
+});
+
 test("新入场: put back to the role it was, dealt or cleared again, a seat is as before; a traveller has a first night", async (t) => {
   const page = await loadGuide(t, SEATS, { phaseType: "night", phaseNumber: 3 });
   const change = await roleChanger(page);
