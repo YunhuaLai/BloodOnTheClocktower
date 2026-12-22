@@ -1285,8 +1285,9 @@ a.keyword-chip:hover {
     white-space: nowrap;
   }
 
+  /* The browser keeps room for its own arrow; four characters have to fit beside it at 320px. */
   .catalog-section .script-tools .select-box select {
-    padding: 10px 22px 10px 10px;
+    padding: 10px 2px 10px 8px;
     font-size: 14px;
   }
 

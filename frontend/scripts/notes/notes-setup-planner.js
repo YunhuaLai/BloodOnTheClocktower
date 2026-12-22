@@ -57,6 +57,23 @@ function allowedCounts(roles, type, standard) {
   return new Set(counts);
 }
 
+/**
+ * How many of each type a game of `count` seats may have with these roles in play: `{ type: [numbers, ascending] }`.
+ * `counts` are the numbers there are now; once the others fit, townsfolk are exactly the seats left.
+ */
+export function getAllowedSetup(roles, count, counts) {
+  const base = getStandardSetup(count);
+  const ranges = COUNTED_TYPES.map((type) => [type, [...allowedCounts(roles, type, base[type])].sort((a, b) => a - b)]);
+  const fewest = ranges.reduce((sum, [, numbers]) => sum + numbers[0], 0);
+  const allowed = Object.fromEntries(ranges.map(([type, numbers]) =>
+    [type, numbers.filter((number) => number + fewest - numbers[0] <= count)]));
+  const settled = COUNTED_TYPES.every((type) => allowed[type].includes(counts[type]));
+  const others = COUNTED_TYPES.map((type) => (settled ? [counts[type]] : allowed[type]))
+    .reduce((sums, numbers) => sums.flatMap((sum) => numbers.map((number) => sum + number)), [0]);
+  const townsfolk = [...new Set(others.map((number) => count - number))].filter((number) => number >= 0).sort((a, b) => a - b);
+  return { ...allowed, townsfolk };
+}
+
 const ofType = (roles, type) => roles.filter((role) => role.type === type);
 const groupByType = (roles) => Object.fromEntries([...COUNTED_TYPES, "townsfolk"].map((type) => [type, ofType(roles, type)]));
 
