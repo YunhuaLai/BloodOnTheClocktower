@@ -9,7 +9,7 @@ const { openGuide } = require("./fixtures/guide-page");
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
 const readRole = (id) => yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8"));
-const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r139", "r182", "r188", "r248", "r254", "r258", "r212", "r370", "r374", "r396", "r425", "r477", "r506", "r509", "r524", "r533", "r536", "r579", "r608", "r645", "r656", "r700", "r1965"].map(readRole);
+const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r139", "r182", "r188", "r248", "r254", "r258", "r212", "r319", "r370", "r374", "r396", "r425", "r477", "r506", "r509", "r524", "r533", "r536", "r579", "r608", "r645", "r656", "r700", "r1965"].map(readRole);
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
 
@@ -867,6 +867,42 @@ test("an ability set off by death is asked for on the night it works, not on the
   const tell = (name, role) => { page.goTo(name); return page.type("data-roleinfo-field", role); };
   assert.deepEqual([tell("巴隆-撒麦迪", "共情者"), tell("亡语师", "投毒者")], ["你获得的能力：共情者", "你获得的能力：投毒者"]);
   assert.deepEqual(lacking(3, "night-dead"), [3], "nothing was ever recorded for the 守鸦人");
+});
+
+test("变脸师 is told which ability he gained; a night without one tells nothing and asks for nothing", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 1: "变脸师", 2: "共情者" });
+  const field = (key) => `data-roleinfo-field="${key}"`;
+  const tonight = () => entry(page.player(1), "result");
+  const lacking = () => { page.tap("guide-done"); return /1号 [^<]*(?:没有记录|没有填齐)/.test(page.app.innerHTML); };
+
+  page.goTo("变脸师");
+  assert.match(page.step(), /获得时，唤醒变脸师，对他展示是哪个角色的能力/);
+  assert.doesNotMatch(page.step(), /当晚获得了那个能力/, "the yes / no of older games is not asked for");
+  assert.equal(lacking(), false, "nothing written at all");
+
+  page.goTo("变脸师");
+  assert.equal(page.type(field("role"), "共情者"), "", "who he was mad about is not told");
+  page.render();
+  assert.equal(page.message(), "");
+  assert.equal(lacking(), false, "mad about a role, but he did not gain it");
+
+  page.goTo("变脸师");
+  assert.equal(page.type(field("gained_role"), "共情者"), "你获得的能力：共情者");
+  assert.deepEqual([tonight().role, tonight().gained_role], ["共情者", "共情者"]);
+  page.render();
+  page.tap("guide-show");
+  assert.equal(page.dialogs.shown[0].children[0].textContent, "你获得的能力：共情者");
+  assert.equal(lacking(), false);
+
+  // A game from before: the yes stays on the page and in the record, and does not reach the player as 「是」.
+  delete tonight().gained_role;
+  tonight().gained = "yes";
+  page.goTo("变脸师");
+  page.render();
+  assert.match(page.step(), /当晚获得了那个能力/);
+  assert.equal(page.message(), "");
+  assert.deepEqual([tonight().role, tonight().gained], ["共情者", "yes"]);
+  assert.equal(lacking(), false);
 });
 
 test("天亮: asks once with what is left, then moves to the day through the usual phase step", async (t) => {
