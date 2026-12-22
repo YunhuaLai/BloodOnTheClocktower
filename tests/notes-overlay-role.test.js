@@ -280,7 +280,7 @@ test("a game from before: 绮月 stored as 好 counts and shows as 坏, and is s
   const { openSettlement } = await page.load("replay/settlement.js");
   const sections = [];
   const element = () => {
-    const self = { children: [], setAttribute() {}, append() {}, remove() {}, showModal() {}, querySelector: () => ({}), innerHTML: "" };
+    const self = { children: [], setAttribute() {}, append() {}, remove() {}, showModal() {}, querySelector: () => ({ value: "", querySelector: () => ({}) }), querySelectorAll: () => [], innerHTML: "" };
     sections.push(self);
     return self;
   };

@@ -75,6 +75,20 @@ test("the first night has its own fabled roles, and a role between them keeps th
   assert.deepEqual(listed(page), ["春风", "恶魔信息", "夏雨、冬雪", "1号 共情者"]);
 });
 
+test("a number written twice in the night order counts where it stands first", async (t) => {
+  const page = await openBoard(t);
+  page.state.scripts[0].nightOrder.other = ids("春风 投毒者 夏雨 春风 秋霜 投毒者 夏雨 小恶魔");
+  page.render();
+  assert.deepEqual(listed(page), ["春风", "5号 投毒者", "夏雨、秋霜", "4号 小恶魔"]);
+  assert.match(page.html(), /已确认 0\/4/);
+});
+
+// One place in the night order is one role, so a player could only share it by being the fabled role themselves.
+test("nobody shares the place of a fabled step: its name is no character of a player", async (t) => {
+  const page = await openBoard(t, { seats: { ...SEATS, 1: "春风", 2: "冬雪" } });
+  assert.deepEqual(listed(page), ["春风", "5号 投毒者", "7号 僧侣", "夏雨、秋霜、冬雪", "4号 小恶魔", "3号 占卜师"]);
+});
+
 test("a fabled step is confirmed or skipped, and is never one without a record", async (t) => {
   const page = await openBoard(t);
   page.tap("guide-done");
@@ -99,6 +113,17 @@ test("a fabled step is confirmed or skipped, and is never one without a record",
   assert.equal(counted(page), "7/7");
   page.tap("guide-jump", "上一步");
   assert.equal(page.title(), "第 7 步 · 3号 占卜师");
+});
+
+test("roles dealt again: a confirmed fabled step has to be done again with the new characters", async (t) => {
+  const page = await openBoard(t, { phase: { phaseType: "night", phaseNumber: 1 } });
+  page.tap("guide-done");
+  assert.match(page.title(), /^第 2 步/);
+  page.tap("random-assign-roles");
+  assert.equal(page.dialogs.confirm.length, 1);
+  assert.equal(page.title(), "第 1 步 · 春风");
+  assert.match(reviewed(page), />春风 · 尚未确认</);
+  assert.match(counted(page), /^0\//);
 });
 
 test("nobody looked at a fabled step: it is named before dawn, and the ended night stays ended", async (t) => {

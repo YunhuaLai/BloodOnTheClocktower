@@ -446,3 +446,15 @@ test("a new deal forgets the marks", async (t) => {
   assert.equal(page.current().storyteller.marks, undefined);
   assert.ok(page.current().players.every((player) => player.condition === "sober"));
 });
+
+test("a traveller stays as they were when the others are dealt again: the poison still wears off", async (t) => {
+  const page = await open(t, SEATS, { setup: { scriptMode: "free", playerCount: 8 } });
+  Object.assign(page.player(8), { isTraveller: true, seatType: "traveller", condition: "sober" });
+  page.render();
+  page.choose("投毒者", 8);
+  page.mark(8, "中毒");
+  page.tap("random-assign-roles");
+  assert.equal(page.condition(8), "poisoned");
+  await toNight(page, 3);
+  assert.equal(page.condition(8), "sober");
+});
