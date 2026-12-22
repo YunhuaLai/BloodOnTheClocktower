@@ -13,7 +13,7 @@ setupMeta:
   identityOverlay:
     enabled: false
     shownToken: self
-    actualRoleType: minion
+    actualRoleType: townsfolk
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []

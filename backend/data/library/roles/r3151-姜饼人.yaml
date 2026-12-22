@@ -14,7 +14,7 @@ setupMeta:
   identityOverlay:
     enabled: false
     shownToken: self
-    actualRoleType: traveller
+    actualRoleType: townsfolk
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []
