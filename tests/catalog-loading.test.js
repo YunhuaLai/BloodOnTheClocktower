@@ -31,7 +31,7 @@ test.after(() => {
   if (copy) fs.rmSync(copy, { recursive: true, force: true });
 });
 
-// respond(pathname) returns the JSON body, a promise of it, or throws like a dropped connection.
+// respond(pathname, init) returns the JSON body, a promise of it, or throws like a dropped connection.
 async function loadFrontend(t, respond) {
   const directory = freshCopy();
   const previous = { document: global.document, window: global.window, fetch: global.fetch, error: console.error };
@@ -54,9 +54,9 @@ async function loadFrontend(t, respond) {
     querySelectorAll: () => [],
     getElementById: () => null,
   };
-  global.fetch = async (pathname) => {
+  global.fetch = async (pathname, init) => {
     requests.push(pathname);
-    const body = await respond(pathname);
+    const body = await respond(pathname, init);
     return { ok: true, status: 200, json: async () => structuredClone(body) };
   };
   console.error = () => {};
@@ -188,6 +188,71 @@ test("half of the current catalog is not enough: without details the older full 
   await ensureFullCatalog();
   assert.equal(state.catalog.fullLoaded, true);
   assert.equal(state.roles[0].detail, "完整说明");
+});
+
+// The library after an update: r3 and t2 are new, r1 has a new text.
+const updatedLibrary = {
+  ...library,
+  roles: [
+    { ...library.roles[0], detail: { ...library.roles[0].detail, overview: "更新后的说明" } },
+    library.roles[1],
+    { id: "r3", name: "新角色", type: "minion", ability: "新能力。", scriptIds: [], detail: { overview: "新说明" }, abilityData: {} },
+  ],
+  terms: [...library.terms, { id: "t2", name: "新术语", category: "状态", detail: { overview: "新术语说明" } }],
+};
+
+test("a catalog and details of different library versions are loaded again, past the HTTP cache", async (t) => {
+  let deployed = false;
+  const modes = [];
+  const { load, requests } = await loadFrontend(t, (pathname, init) => {
+    modes.push(init?.cache);
+    if (pathname === "/api/catalog") return buildCatalogData(deployed ? updatedLibrary : library);
+    return pathname === "/api/details" ? buildDetailsData(updatedLibrary) : offline();
+  });
+  const { ensureFullCatalog, loadBootstrapCatalog } = await load("catalog-data.js");
+  const { state } = await load("state.js");
+  await loadBootstrapCatalog();
+  deployed = true; // between the role index and the notes page
+
+  await ensureFullCatalog();
+  assert.deepEqual(requests, ["/api/catalog", "/api/details", "/api/catalog", "/api/details"]);
+  assert.deepEqual(modes, [undefined, undefined, "no-cache", "no-cache"]);
+  assert.deepEqual(state.roles.map((role) => role.detail?.overview), ["更新后的说明", "恶魔", "新说明"]);
+
+  await ensureFullCatalog();
+  assert.equal(requests.length, 4, "a matching pair is final");
+});
+
+test("offline with details older than the catalog: the app opens, and the next visit online completes it", async (t) => {
+  let online = false;
+  const { app, load, requests } = await loadFrontend(t, (pathname) => {
+    if (pathname === "/api/catalog") return buildCatalogData(updatedLibrary);
+    if (pathname === "/api/details") return buildDetailsData(online ? updatedLibrary : library);
+    return offline();
+  });
+  const { ensureFullCatalog } = await load("catalog-data.js");
+  const router = await load("router.js");
+  const { state } = await load("state.js");
+
+  await ensureFullCatalog();
+  assert.equal(state.catalog.fullLoaded, true, "the deduction needs this offline");
+  assert.deepEqual(state.roles[0].abilityData, { abilityMeta: {} });
+  assert.ok(!requests.includes("/api/encyclopedia"), "that request could hang");
+
+  // Only what is new has no details: its page shows what the catalog has.
+  for (const [pathname, texts] of [["/roles/r3", ["新角色", "新能力。"]], ["/terms/t2", ["新术语"]], ["/roles/r1", ["完整说明"]]]) {
+    window.location.pathname = pathname;
+    await router.renderRoute();
+    texts.forEach((text) => assert.ok(app.innerHTML.includes(text), `${pathname}: ${text}`));
+    assert.ok(!app.innerHTML.includes("undefined"), pathname);
+  }
+
+  online = true;
+  await ensureFullCatalog();
+  assert.deepEqual(state.roles.map((role) => role.detail?.overview), ["更新后的说明", "恶魔", "新说明"]);
+  const count = requests.length;
+  await ensureFullCatalog();
+  assert.equal(requests.length, count);
 });
 
 test("a detail answer without related names waits for the catalog", async (t) => {

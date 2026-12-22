@@ -83,6 +83,7 @@ npm run validate:data
 - `/api/catalog`：全部角色、剧本、术语、相克规则在列表、搜索、「组队」和「我的」里要用的字段；`/api/details`：其余字段（推理要用的 `abilityData`、夜间提醒、详情页正文）。两份在浏览器里由 `catalog-format.js` 按 id 合并，等于全量数据减去没有页面读取的字段。数组按列存放并对重复值去重，格式说明在 `backend/data/catalog-payloads.js` 开头
 - 哪个页面加载什么（`catalog-data.js`）：首页只要 `/api/home`；目录页、「组队」、「我的」用 `loadBootstrapCatalog`（只有 catalog）；对局页用 `ensureFullCatalog`（catalog + details）；从链接打开的详情页只请求 `/api/<类别>/<id>`，相关名称在返回的 `related` 里。这种部分资料**不能放进 `state`**：读取存档时会按 `state.roles` 删掉不认识的自定义角色。详情页用 `getDetailCatalog` 取得查找范围
 - 角色不再带板子名称，要用 `getRoleScriptNames` / `getScriptsForRole` 从 `state.scripts` 查
+- 两份是分开请求、分开缓存的，可能来自不同的数据版本：catalog 带 `revision`（自身内容的哈希），details 带它所配的 `catalogRevision`。对不上时 `ensureFullCatalog` 重取两份；断网取不到就先用不一致的这一对（新增条目可能没有 `detail`，页面要能容忍），下次再补
 - 新增 YAML 字段会自动进入 `/api/details`。前端要用 `UNSENT_ABILITY_FIELDS` 里的字段时，先把它从该列表移除（`tests/catalog-payloads.test.js` 会检查）
 - 打开着的旧页面和 Service Worker 里的旧缓存会遇到新版本的服务端：**旧代码读不懂的格式改动必须换新地址**，不能改现有地址的格式。`/api/bootstrap`、`/api/encyclopedia` 就是为此保留的旧格式，也是新页面的回退
 - 新增整表接口要同时改 `encyclopedia-cache.js` 的 `PAYLOAD_BUILDERS`、`scripts/build-library-data.js`、`build-vercel.js`、`stage-vercel.js` 和 `vercel.json`（线上由 Vercel 直接下发静态 JSON）

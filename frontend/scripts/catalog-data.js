@@ -29,6 +29,11 @@ const detailCatalogs = {
   terms: new Map(),
 };
 
+// `revision` of the /api/catalog data in state; null when it came from one of the older endpoints.
+let catalogRevision = null;
+// The full catalog in state was put together from a catalog and details of different library versions.
+let mixedRevisions = false;
+
 let bootstrapRequest = null;
 let fullCatalogRequest = null;
 let homeRequest = null;
@@ -47,8 +52,9 @@ function replaceById(items, nextItem) {
   return items[index];
 }
 
-async function fetchJson(pathname, { notFoundNull = false } = {}) {
-  const response = await fetch(pathname);
+// refresh: past the browser's HTTP cache (unchanged data is still only a 304).
+async function fetchJson(pathname, { notFoundNull = false, refresh = false } = {}) {
+  const response = await fetch(pathname, refresh ? { cache: "no-cache" } : undefined);
   if (notFoundNull && response.status === 404) {
     return null;
   }
@@ -60,7 +66,7 @@ async function fetchJson(pathname, { notFoundNull = false } = {}) {
   const copy = CATALOG_URLS.includes(pathname) ? response.clone?.() : null;
   const data = await response.json();
   if (copy) {
-    void keepForOffline(pathname, copy);
+    void keepForOffline(pathname, copy, { replace: refresh });
   }
   return data;
 }
@@ -137,6 +143,7 @@ export async function loadBootstrapCatalog() {
       .then((data) => {
         if (!state.catalog.fullLoaded) {
           applyCatalogData(readCollections(data));
+          catalogRevision = data.revision ?? null;
         }
       })
       .catch((error) => {
@@ -148,21 +155,57 @@ export async function loadBootstrapCatalog() {
   return bootstrapRequest;
 }
 
+// Both halves again, for when the ones at hand do not belong together. null if that gives no matching pair.
+async function reloadMatchingPair() {
+  try {
+    const [catalog, details] = await Promise.all(CATALOG_URLS.map((url) => fetchJson(url, { refresh: true })));
+    return catalog.revision === details.catalogRevision ? addDetails(readCollections(catalog), details) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function loadCatalogWithDetails() {
+  const [details] = await Promise.all([fetchJson("/api/details"), loadBootstrapCatalog()]);
+  if (details.catalogRevision === catalogRevision) {
+    return { collections: addDetails(state, details) };
+  }
+
+  // The library changed between the two requests, or one of them was answered from an older offline copy.
+  const collections = await reloadMatchingPair();
+  if (collections) {
+    return { collections };
+  }
+  // Offline with such a pair stored. Nearly everything matches, only what was added or changed since may
+  // lack its details, so play on with it; the next ensureFullCatalog tries again. Not /api/encyclopedia:
+  // where it is not stored either, a network that hangs would keep the notes page from opening at all.
+  return { collections: addDetails(state, details), mixed: true };
+}
+
+// state holds a mixed catalog: replace it if a matching pair can be had, otherwise it stays as it is.
+async function repairMixedCatalog() {
+  const collections = await reloadMatchingPair();
+  return collections ? { collections } : { collections: state, mixed: true };
+}
+
 export async function ensureFullCatalog() {
-  if (state.catalog.fullLoaded) {
+  if (state.catalog.fullLoaded && !mixedRevisions) {
     return;
   }
 
   if (!fullCatalogRequest) {
-    fullCatalogRequest = withFallback(
-      async () => {
-        const [details] = await Promise.all([fetchJson("/api/details"), loadBootstrapCatalog()]);
-        return addDetails(state, details);
-      },
-      async () => readCollections(await fetchJson("/api/encyclopedia")),
+    fullCatalogRequest = (mixedRevisions
+      ? repairMixedCatalog()
+      : withFallback(loadCatalogWithDetails, async () => ({
+          collections: readCollections(await fetchJson("/api/encyclopedia")),
+        }))
     )
-      .then((collections) => {
+      .then(({ collections, mixed = false }) => {
         applyCatalogData(collections, { full: true });
+        mixedRevisions = mixed;
+        if (mixed) {
+          fullCatalogRequest = null;
+        }
         Object.values(detailRequests).forEach((requests) => requests.clear());
         Object.values(detailCatalogs).forEach((catalogs) => catalogs.clear());
       })

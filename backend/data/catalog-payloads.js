@@ -9,10 +9,16 @@
 // small both on the wire and to parse on a phone. A column named "abilityData.tags" is that key inside the
 // row's abilityData object.
 //
+// The two are requested and cached separately, so a page can end up with a catalog and details of different
+// library versions. `revision` identifies the contents of a catalog, and details carry the `catalogRevision`
+// they belong to: when those differ the page loads both again (frontend/scripts/catalog-data.js). An edit
+// that only touches details leaves the catalog, and the browser's copy of it, as it was.
+//
 // The page keeps older copies of these in the Service Worker's cache, and an open page may be one version
 // behind the server. So a change old code cannot read needs a new URL, never a new shape at the old one:
 // that is also why /api/bootstrap and /api/encyclopedia still exist, unchanged.
 
+const { createHash } = require("node:crypto");
 const { makeRoleOverview } = require("./catalog");
 const { summarizeJinx, summarizeRole, summarizeScript, summarizeTerm } = require("./catalog-summaries");
 
@@ -145,17 +151,20 @@ function detailTerm(term) {
 }
 
 function buildCatalogData(data) {
-  return {
+  const collections = {
     rules: data.rules || [],
     scripts: packTable((data.scripts || []).map(summarizeScript)),
     roles: packTable((data.roles || []).map(catalogRole), ["abilityData"]),
     jinxes: packTable((data.jinxes || []).map(catalogJinx)),
     terms: packTable((data.terms || []).map(summarizeTerm)),
   };
+  const revision = createHash("sha256").update(JSON.stringify(collections)).digest("hex").slice(0, 16);
+  return { revision, ...collections };
 }
 
 function buildDetailsData(data) {
   return {
+    catalogRevision: buildCatalogData(data).revision,
     scripts: packTable((data.scripts || []).map(detailScript)),
     roles: packTable((data.roles || []).map(detailRole), ["abilityData", "detail"]),
     terms: packTable((data.terms || []).map(detailTerm)),

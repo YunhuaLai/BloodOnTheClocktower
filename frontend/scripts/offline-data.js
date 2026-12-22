@@ -25,14 +25,14 @@ function openDataCache() {
 
 /**
  * Stores the response to one of CATALOG_URLS for offline use (it is used up: pass a clone). Never throws;
- * the page works the same without the copy.
+ * the page works the same without the copy. `replace`: the page found the stored copy to be out of date.
  */
-export async function keepForOffline(url, response) {
+export async function keepForOffline(url, response, { replace = false } = {}) {
   try {
     keptUrls.add(url);
     const cache = await openDataCache();
     // Already there: the Service Worker keeps it up to date from here on.
-    if (!cache || response.headers.get(APP_HEADER) !== "1" || (await cache.match(url))) {
+    if (!cache || response.headers.get(APP_HEADER) !== "1" || (!replace && (await cache.match(url)))) {
       await response.body?.cancel();
       return;
     }

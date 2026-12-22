@@ -362,9 +362,11 @@ export function renderRoleDetail(id, catalog = state) {
     return;
   }
 
+  // Missing offline when the role was added after this browser last stored the details (catalog-data.js).
+  const detail = role.detail || {};
   const scripts = getScriptsForRole(role, catalog);
   const scriptSummary = getRoleScriptSummary(role, catalog);
-  const relatedRoles = (role.detail.relatedRoleIds || [])
+  const relatedRoles = (detail.relatedRoleIds || [])
     .map((roleId) => getRoleById(roleId, catalog))
     .filter(Boolean);
 
@@ -376,7 +378,7 @@ export function renderRoleDetail(id, catalog = state) {
         <div>
           <p class="eyebrow">${escapeHtml(scriptSummary)} · ${escapeHtml(typeLabels[role.type] || role.type)}</p>
           <h1>${escapeHtml(role.name)}</h1>
-          <p class="lead">${escapeHtml(role.detail.overview || getRoleOverview(role, catalog))}</p>
+          <p class="lead">${escapeHtml(detail.overview || getRoleOverview(role, catalog))}</p>
           <div class="script-meta detail-tags">
             <span class="tag">${escapeHtml(typeLabels[role.type] || role.type)}</span>
             <span class="tag">${escapeHtml(typeDescriptions[role.type] || "角色资料")}</span>
@@ -392,9 +394,9 @@ export function renderRoleDetail(id, catalog = state) {
     <section class="detail-layout">
       <article class="detail-main">
         ${abilityBlock(role, catalog.terms)}
-        ${detailBlock("玩家玩法提示", role.detail.playTips)}
-        ${detailBlock("说书人注意", role.detail.storytellerTips)}
-        ${detailBlock("常见误区", role.detail.commonMistakes)}
+        ${detailBlock("玩家玩法提示", detail.playTips)}
+        ${detailBlock("说书人注意", detail.storytellerTips)}
+        ${detailBlock("常见误区", detail.commonMistakes)}
       </article>
 
       <aside class="detail-side">
@@ -427,6 +429,7 @@ export function renderTermDetail(id, catalog = state) {
     return;
   }
 
+  const detail = term.detail || {};
   const relatedTerms = (term.relatedTermIds || []).map((termId) => getTermById(termId, catalog)).filter(Boolean);
   const relatedRoles = (term.relatedRoleIds || []).map((roleId) => getRoleById(roleId, catalog)).filter(Boolean);
 
@@ -438,7 +441,7 @@ export function renderTermDetail(id, catalog = state) {
         <div>
           <p class="eyebrow">${escapeHtml(term.category)}</p>
           <h1>${escapeHtml(term.name)}</h1>
-          <p class="lead">${escapeHtml(term.detail.overview)}</p>
+          <p class="lead">${escapeHtml(detail.overview || "")}</p>
           ${
             (term.aliases || []).length
               ? `<div class="script-meta detail-tags">${term.aliases.map((alias) => `<span class="tag">${escapeHtml(alias)}</span>`).join("")}</div>`
@@ -454,9 +457,9 @@ export function renderTermDetail(id, catalog = state) {
 
     <section class="detail-layout">
       <article class="detail-main">
-        ${detailBlock("怎么理解", term.detail.howItWorks)}
-        ${detailBlock("常见误区", term.detail.commonMistakes)}
-        ${detailBlock("实战提示", term.detail.examples)}
+        ${detailBlock("怎么理解", detail.howItWorks)}
+        ${detailBlock("常见误区", detail.commonMistakes)}
+        ${detailBlock("实战提示", detail.examples)}
       </article>
 
       <aside class="detail-side">

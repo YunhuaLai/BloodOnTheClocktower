@@ -394,7 +394,7 @@ export function abilityBlock(role, terms = state.terms) {
   return `
     <section class="ability-block">
       <p class="eyebrow">角色能力</p>
-      <p class="ability-text">${renderRichText(role.ability || role.detail.abilitySummary, terms)}</p>
+      <p class="ability-text">${renderRichText(role.ability || role.detail?.abilitySummary, terms)}</p>
       ${renderAbilityMetaTags(role.abilityData)}
     </section>
   `;

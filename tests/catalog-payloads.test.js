@@ -116,6 +116,19 @@ test("catalog + details is the full data except for the fields that are left out
   );
 });
 
+test("details name the catalog they belong to; editing only details leaves the catalog as it was", () => {
+  assert.equal(JSON.parse(detailsJson).catalogRevision, JSON.parse(catalogJson).revision);
+
+  const withFirstRole = (changes) => ({ ...full, roles: [{ ...full.roles[0], ...changes }, ...full.roles.slice(1)] });
+  const editedDetails = withFirstRole({ detail: { ...full.roles[0].detail, playTips: ["改过的提示"] } });
+  assert.equal(JSON.stringify(buildCatalogData(editedDetails)), catalogJson);
+  assert.notEqual(JSON.stringify(buildDetailsData(editedDetails)), detailsJson);
+
+  const editedCatalog = withFirstRole({ ability: "改过的能力" });
+  assert.notEqual(buildCatalogData(editedCatalog).revision, JSON.parse(catalogJson).revision);
+  assert.equal(buildDetailsData(editedCatalog).catalogRevision, buildCatalogData(editedCatalog).revision);
+});
+
 test("frontend code does not read an ability field that is not sent", () => {
   const sources = fs
     .readdirSync(scriptsDir, { recursive: true })

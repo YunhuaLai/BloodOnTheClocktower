@@ -84,6 +84,14 @@ test("a copy that is already stored is left to the Service Worker", async (t) =>
   assert.equal(cached.get("/api/catalog"), "stored");
 });
 
+test("a copy the page found to be out of date is replaced, but only by the app server's answer", async (t) => {
+  const { cached, keepForOffline } = await loadOfflineData(t, { stored: { "/api/catalog": "old" } });
+  await keepForOffline("/api/catalog", appResponse("login page", { marker: "" }), { replace: true });
+  assert.equal(cached.get("/api/catalog"), "old");
+  await keepForOffline("/api/catalog", appResponse("new"), { replace: true });
+  assert.equal(cached.get("/api/catalog"), "new");
+});
+
 test("an answer that is not the app server's is never stored", async (t) => {
   const { cached, keepForOffline, saveCatalogForOffline } = await loadOfflineData(t, {
     respond: () => appResponse("<title>Wi-Fi 登录</title>", { marker: "" }),
