@@ -72,6 +72,7 @@ npm run validate:data
 - 文件名 `id-中文名.yaml` 只为方便人工阅读，程序只依赖文件内的 `id`
 - 原英文标识保存在 `englishName`
 - 修改 YAML 后：`npm run validate:data` → `npm run build`
+- 传奇角色在夜间向导里有自己的步骤（没有玩家、只有提醒，夜序里相邻的合成一屏）：排进板子的 `nightOrder`、写好夜间提醒，还要在 `fabledIds` 里，否则分配角色后不显示
 - 改了角色能力结构后，考虑跑 `ability-terms:check`、`ability-semantics:check`、`deduction:check`
 - 角色对推理的影响（投毒、酒鬼、开局修饰、错误登记、传位、全局信息规则、红鲱鱼）写在角色 YAML 的 `abilityData.deduction.worldEffects`，不要在推理代码里按角色名或 id 写特例
 

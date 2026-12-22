@@ -27,6 +27,7 @@ import { createTruthRowRenderer } from "./notes-storyteller-truth-render.js";
 // far the night has got: { steps: { [key]: { status, message, target } }, cursor, finished }.
 // - message: 实际告知 as rewritten by hand; blank means "as recorded" (see formatToldMessage).
 // - target: a target in words, for abilities without fields and in games from before the two were joined.
+// The key of a step is [player id, role id]; the fabled roles in play have no player ([null, role id]) and only a status.
 
 const isBlank = (value) => !String(value ?? "").trim();
 const isSeatField = (field) => ["seat", "player"].includes(field?.type);
@@ -66,10 +67,19 @@ export function getStepHint({ role, realRole, isReal, believedRole }) {
     : `他其实是${realRole.name}，但也有这个能力，照常处理。`;
 }
 
+/** The role of a step; of a step for several fabled roles, all of them (the first few, if a game has a great many). */
+function getStepName({ role, fabled = [] }) {
+  const names = fabled.map((item) => item.role.name);
+  return names.length > 5 ? `${names.slice(0, 4).join("、")}等 ${names.length} 个` : names.join("、") || role.name;
+}
+
 const getStepLabel = (item) => {
   const note = getStepNote(item);
-  return `${item.player.seat}号 ${item.role.name}${note ? `（${note}）` : ""}`;
+  return `${item.player ? `${item.player.seat}号 ` : ""}${getStepName(item)}${note ? `（${note}）` : ""}`;
 };
+
+const getStepReminder = ({ role, useFirstNightAction, firstReminder, otherReminder }) =>
+  (useFirstNightAction && firstReminder) || otherReminder || role.ability || "按角色能力处理。";
 
 export function renderNightRecord(item, game, { draft, abilityData, roleInfo, form } = buildNightRecord(item, game)) {
   if (!form.rows.length) {
@@ -231,8 +241,26 @@ function getToldMessage(item, game) {
   return item?.player ? formatToldMessage(buildNightRecord(item, game).form) : "";
 }
 
+const getStepKey = ({ player, role }) => JSON.stringify([player?.id, role.id]);
+
+/**
+ * Tonight's roles as the steps of the guide: fabled roles that stand together are one step (`fabled`), kept under the
+ * first of them. A night that ended before the guide had steps for them stays as it was, ended.
+ */
+function getGuideSteps(game, items) {
+  const { finished, steps = {} } = game.storyteller?.nights?.[game.phaseNumber] || {};
+  const result = [];
+  for (const item of items) {
+    const last = result[result.length - 1];
+    if (item.fabledGroup === undefined) result.push(item);
+    else if (last?.fabledGroup === item.fabledGroup) last.fabled.push(item);
+    else result.push({ ...item, fabled: [item] });
+  }
+  return result.filter((item) => !item.fabled || !finished || steps[getStepKey(item)]);
+}
+
 export function nightProgress(items, saved = {}) {
-  const keys = items.map(({ player, role }) => JSON.stringify([player?.id, role.id]));
+  const keys = items.map(getStepKey);
   const pending = keys.filter((key) => saved.steps?.[key]?.status !== "done");
   const current = keys.includes(saved.cursor) ? saved.cursor : pending[0];
   return { keys, pending, current, index: keys.indexOf(current) };
@@ -339,7 +367,29 @@ function renderToldMessage(item, form, message, told) {
       </details>`;
 }
 
+// Several fabled roles on one screen are mostly either-or, and none of them may apply: 跳过 is an answer too.
+function renderFabledStep(item, step, index) {
+  const { fabled } = item;
+  const isGroup = fabled.length > 1;
+  const status = { done: "已确认", skip: "已跳过" }[step.status];
+  return `
+    <div class="story-guide-title">
+      <h3>第 ${index + 1} 步 · ${escapeHtml(getStepName(item))}</h3>
+      <span>传奇角色</span>
+      ${status ? `<em class="story-night-dormant">${status}</em>` : ""}
+    </div>
+    ${isGroup ? `<p class="story-step-hint">只处理今晚用得上的，都用不上就跳过。</p>` : ""}
+    ${fabled
+      .map((entry) => `<p class="story-guide-reminder story-guide-reminder--fabled">${isGroup ? `<strong>${escapeHtml(entry.role.name)}</strong>` : ""}${escapeHtml(getStepReminder(entry))}</p>`)
+      .join("")}
+  `;
+}
+
 function renderStep(item, game, step, index) {
+  if (item.fabled) {
+    openedStep = "";
+    return renderFabledStep(item, step, index);
+  }
   const record = buildNightRecord(item, game);
   const { form } = record;
   const { player, role } = item;
@@ -353,7 +403,6 @@ function renderStep(item, game, step, index) {
   form.rows.forEach((row) => {
     if (row.label === nightLabel) row.label = "";
   });
-  const reminder = (item.useFirstNightAction && item.firstReminder) || item.otherReminder || role.ability || "按角色能力处理。";
   const badges = [
     item.dormantReason,
     { poisoned: "中毒", drunk: "醉酒" }[player.condition],
@@ -368,7 +417,7 @@ function renderStep(item, game, step, index) {
       ${badges.map((badge) => `<em class="story-night-dormant">${escapeHtml(badge)}</em>`).join("")}
     </div>
     ${getStepHint(item) ? `<p class="story-step-hint">${escapeHtml(getStepHint(item))}</p>` : ""}
-    <p class="story-guide-reminder">${escapeHtml(reminder)}</p>
+    <p class="story-guide-reminder">${escapeHtml(getStepReminder(item))}</p>
     ${renderNightRecord(item, game, record)}
     ${!form.rows.length || !isBlank(step.target) ? renderWrittenTarget(item, game, step.target || "", form.rows.length > 0) : ""}
     ${renderToldMessage(item, form, step.message, formatToldMessage(form))}
@@ -383,6 +432,7 @@ function renderWalked(saved) {
 }
 
 function formatStepRecord(item, game, step) {
+  if (!item.player) return "传奇角色";
   const { form, abilityData, roleInfo } = buildNightRecord(item, game);
   const record = findRoleInfoRecord(roleInfo, game.phaseType, Number(game.phaseNumber));
   const texts = form.rows.map((row) => {
@@ -398,7 +448,7 @@ function formatStepRecord(item, game, step) {
 function reviewNight(items, keys, steps = {}, game) {
   const checked = items.map((item, index) => {
     const note = getStepNote(item);
-    if (!item.player || item.dormantReason) return { ...item, note };
+    if (!item.player || item.dormantReason) return { ...item, note, name: getStepName(item) };
     const step = steps[keys[index]] || {};
     const { form, roleInfo } = buildNightRecord(item, game);
     if (isDeathAbilityOver(item, game, roleInfo)) return { ...item, note };
@@ -414,8 +464,9 @@ function reviewNight(items, keys, steps = {}, game) {
   return nightReview(checked, keys, steps);
 }
 
-export function renderGuide(game, items) {
-  if (game.phaseType !== "night" || !items.some((item) => item.player)) return "";
+export function renderGuide(game, nightRoles) {
+  const items = getGuideSteps(game, nightRoles);
+  if (game.phaseType !== "night" || !items.some((item) => item.player || item.fabled)) return "";
   const saved = game.storyteller?.nights?.[game.phaseNumber] || {};
   const { keys, pending, current, index } = nightProgress(items, saved);
   const walked = isNightWalked(keys, saved);
@@ -448,7 +499,7 @@ export function renderGuide(game, items) {
         .join("")}
     </div>
   `;
-  return `<div class="story-night-detail story-guide" data-guide data-step="${escapeHtml(item ? current : "")}" data-player-id="${escapeHtml(item?.player.id || "")}" data-role-id="${escapeHtml(item?.role.id || "")}">
+  return `<div class="story-night-detail story-guide" data-guide data-step="${escapeHtml(item ? current : "")}" data-player-id="${escapeHtml(item?.player?.id || "")}" data-role-id="${escapeHtml(item?.role.id || "")}">
     <div class="story-guide-head">
       <strong>夜间向导 · 已确认 ${keys.length - pending.length}/${keys.length}${saved.finished && walked ? " · 已结束" : ""}</strong>
       <span>醉毒：${escapeHtml(affected.join("、") || "无")}</span>
@@ -565,7 +616,7 @@ export function runNightGuide(game, action, button) {
     return "";
   }
 
-  const items = getNightOrderRoles(game);
+  const items = getGuideSteps(game, getNightOrderRoles(game));
   const saved = game.storyteller.nights?.[game.phaseNumber] || {};
   const steps = saved.steps || {};
   const { keys, pending } = nightProgress(items, saved);

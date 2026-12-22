@@ -1,5 +1,5 @@
 import { getRoleById } from "../catalog-helpers.js";
-import { getClaimRoleOptions, getGameScript } from "../notes-claims.js";
+import { getClaimRoleOptions, getGameScript, getRoomFabledRoleOptions } from "../notes-claims.js";
 import { findOverlayRole } from "./notes-overlay-role.js";
 import { getRoleByLooseName } from "./notes-storyteller-actions.js";
 
@@ -7,6 +7,8 @@ import { getRoleByLooseName } from "./notes-storyteller-actions.js";
 //
 // A player with a 「是X」 marker has two steps, each at its own place in the night order: the role they believe they
 // are (item.realRole says who they really are), acted out for them, and X, the real action (item.isReal).
+//
+// A fabled role in play (罂粟园, 情动) belongs to nobody: its step has no player, only a reminder, and a `fabledGroup`.
 
 function getScriptNightOrders(game) {
   const script = getGameScript(game);
@@ -19,6 +21,39 @@ function getScriptNightOrders(game) {
 function hasScriptNightOrder(game) {
   const orders = getScriptNightOrders(game);
   return Boolean(orders.first.length || orders.other.length);
+}
+
+/**
+ * The steps of the fabled roles in play, once roles are assigned. Those next to each other in the night order have the
+ * same `fabledGroup`: mostly only one of them applies on a night (忧、思、恐、惊), so the guide has one screen for them.
+ *
+ * Without a night order, whoever has a reminder for tonight comes first: a rule of the night (「不要让爪牙和恶魔互相认识」)
+ * read too late has been missed.
+ */
+function getFabledSteps(game, orders) {
+  const isFirstNight = game.phaseNumber <= 1;
+  const inPlay = getRoomFabledRoleOptions(game);
+  const toStep = (role, order, fabledGroup) =>
+    ({ player: null, role, order, fallbackOrder: 0, fabledGroup, useFirstNightAction: isFirstNight });
+
+  if (!orders.first.length && !orders.other.length) {
+    return inPlay
+      .filter((role) => hasReminderText(isFirstNight ? role.firstNightReminder : role.otherNightReminder))
+      .map((role) => toStep(role, 0, 0));
+  }
+
+  const order = isFirstNight ? orders.first : orders.other;
+  let fabledGroup = 0;
+  return order.flatMap((roleId, index) => {
+    const role = inPlay.find((item) => item.id === roleId);
+    if (!role) {
+      fabledGroup = index + 1;
+      return [];
+    }
+    return order.indexOf(roleId) === index
+      ? [toStep(role, (isFirstNight ? 0 : orders.first.length) + index, fabledGroup)]
+      : [];
+  });
 }
 
 function getNightOrderForGame(game, assignedRoles) {
@@ -48,7 +83,7 @@ function getNightOrderForGame(game, assignedRoles) {
     return [];
   }
 
-  return assignedRoles
+  const steps = assignedRoles
     .map((item, fallbackIndex) => {
       if (!item.role?.id) {
         return null;
@@ -72,7 +107,8 @@ function getNightOrderForGame(game, assignedRoles) {
         useFirstNightAction,
       };
     })
-    .filter(Boolean)
+    .filter(Boolean);
+  return [...getFabledSteps(game, orders), ...steps]
     .sort((left, right) => left.order - right.order || left.fallbackOrder - right.fallbackOrder);
 }
 
@@ -95,7 +131,7 @@ export function getNightOrderRoles(game) {
     : hasAssignments
       ? hasScriptNightOrder(game)
         ? []
-        : assignedRoles
+        : [...getFabledSteps(game, getScriptNightOrders(game)), ...assignedRoles]
       : getClaimRoleOptions(game)
           .filter((role) => role.type !== "fabled")
           .map((role) => ({ player: null, role }));
@@ -111,6 +147,7 @@ export function getNightOrderRoles(game) {
         item.useFirstNightAction ?? Boolean(game.phaseNumber <= 1 || (item.newRoleFirstNight && hasOwnFirstNight));
       const hasNightAction =
         item.fromNightOrder ||
+        item.fabledGroup !== undefined ||
         (useFirstNightAction && hasOwnFirstNight) ||
         (game.phaseNumber <= 1
           ? Boolean(otherReminder) && isUsedBeforeSecondNight(item, game, timing)
@@ -138,8 +175,7 @@ const laterNightTimings = ["each_night_star", "night"];
  * reminder here: 「0」 stands for no place in the first night, and the text of a 「每个夜晚*」 role says the same.
  */
 function hasFirstNightAction(role, timing) {
-  const reminder = String(role.firstNightReminder || "").trim();
-  return ["setup", "first_night", "each_night"].includes(timing) || Boolean(reminder && !isPlaceholder(reminder));
+  return ["setup", "first_night", "each_night"].includes(timing) || hasReminderText(role.firstNightReminder);
 }
 
 /**
@@ -160,6 +196,11 @@ function isUsedBeforeSecondNight(item, game, timing) {
 function readReminder(value, role) {
   const text = String(value || "").trim();
   return text && isPlaceholder(text) ? role.ability || text : text;
+}
+
+function hasReminderText(value) {
+  const text = String(value || "").trim();
+  return Boolean(text && !isPlaceholder(text));
 }
 
 function isPlaceholder(text) {
