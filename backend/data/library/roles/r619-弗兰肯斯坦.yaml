@@ -82,8 +82,8 @@ abilityData:
     recordable: true
   interactionSchema:
     target:
-      repeatMode: sequence
-      defaultRows: 3
+      repeatMode: once
+      defaultRows: 1
       fields:
         - key: seat1
           type: seat
@@ -148,16 +148,12 @@ abilityData:
           max: null
           placeholder: null
         - key: feedback
-          type: choice
-          label: 准确度
+          type: text
+          label: 得知猜测有多准确
           told: true
           required: false
-          optionsSource: custom
-          options:
-            - 冷
-            - 温
-            - 热
-            - 猜中
+          optionsSource: null
+          options: null
           min: null
           max: null
           placeholder: null
