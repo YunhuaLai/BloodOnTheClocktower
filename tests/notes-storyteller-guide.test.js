@@ -8,8 +8,8 @@ const { openGuide } = require("./fixtures/guide-page");
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
-const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r139", "r182", "r188", "r248", "r254", "r258", "r212", "r370", "r374", "r396", "r425", "r477", "r506", "r509", "r524", "r533", "r536", "r579", "r608", "r645", "r656", "r700", "r1965"].map((id) =>
-  yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8")));
+const readRole = (id) => yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8"));
+const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r139", "r182", "r188", "r248", "r254", "r258", "r212", "r370", "r374", "r396", "r425", "r477", "r506", "r509", "r524", "r533", "r536", "r579", "r608", "r645", "r656", "r700", "r1965"].map(readRole);
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
 
@@ -236,6 +236,81 @@ test("a role that comes in on a later night stands where the other nights have i
   assert.equal(order(3, "小恶魔"), "投毒者 小恶魔 小恶魔 送葬者 占卜师", "「每个夜晚*」");
   assert.equal(order(3, "共情者"), "投毒者 小恶魔 送葬者 占卜师", "in neither order");
   assert.equal(order(1, "勒西弗"), "勒西弗（首夜） 投毒者（首夜） 占卜师（首夜）", "the first night has its own order");
+});
+
+// 自选角色、自由模式 and boards without 夜序 have only the roles themselves to go by.
+const withNightOrderRoles = [...roles, ...["r008", "r029", "r042", "r095", "r114", "r150", "r569"].map(readRole).filter((role) => !roles.some(({ id }) => id === role.id))];
+const tonight = async (page, change = {}) => {
+  const { getNightOrderRoles } = await page.load("notes/notes-storyteller-night-order.js");
+  Object.assign(page.current(), change);
+  return getNightOrderRoles(page.current());
+};
+const names = (items) => items.map((item) => item.role.name).join(" ");
+
+test("without a night order: who does not act on the first night has no step in it", async (t) => {
+  const page = await openGuide(t, {
+    roles: withNightOrderRoles, phase: { phaseType: "night", phaseNumber: 1 }, setup: { scriptMode: "free", playerCount: 9 },
+    seats: { 1: "小恶魔", 2: "僧侣", 3: "刺客", 4: "混沌", 5: "半兽人", 6: "守鸦人", 7: "共情者", 8: "洗衣妇", 9: "投毒者" },
+  });
+  // 混沌 has 「0」 for a first-night reminder, 半兽人 「1」: neither says that a 「每个夜晚*」 role acts.
+  assert.equal(names(await tonight(page)), "共情者 洗衣妇 投毒者");
+  assert.doesNotMatch(page.app.innerHTML, /攻击一名玩家|选择除自己以外的一名玩家/);
+  assert.equal(names(await tonight(page, { phaseNumber: 2 })), "小恶魔 僧侣 刺客 混沌 半兽人 守鸦人 共情者 投毒者", "the other nights are as before");
+});
+
+test("without a night order: a 「每个夜晚*」 role with something of its own on the first night has a step for it", async (t) => {
+  const page = await openGuide(t, {
+    roles: withNightOrderRoles, phase: { phaseType: "night", phaseNumber: 1 },
+    seats: { 1: "卡扎力", 2: "桑芙寂", 3: "小恶魔" },
+  });
+  assert.equal(names(await tonight(page)), "卡扎力 桑芙寂");
+  page.goTo("卡扎力");
+  assert.match(page.step(), /让他选择玩家变成邪恶爪牙/);
+  page.goTo("桑芙寂");
+  assert.match(page.step(), /今晚他不攻击/);
+  assert.doesNotMatch(page.step(), /让他攻击一名玩家/);
+});
+
+test("without a night order: a role that comes in later acts as on any other night, or has its first night", async (t) => {
+  const page = await openGuide(t, {
+    roles: withNightOrderRoles, phase: { phaseType: "night", phaseNumber: 3 },
+    seats: Object.fromEntries(["小恶魔", "混沌", "刺客", "守鸦人", "洗衣妇", "卡扎力", "共情者"].map((trueRole, index) => [index + 1, { trueRole, newRoleFirstNight: true }])),
+  });
+  assert.equal((await tonight(page)).map((item) => item.role.name + (item.useFirstNightAction ? "（首夜）" : "")).join(" "),
+    "小恶魔 混沌 刺客 守鸦人 洗衣妇（首夜） 卡扎力（首夜） 共情者（首夜）");
+  page.goTo("小恶魔");
+  assert.match(page.step(), /攻击一名玩家/);
+  page.goTo("混沌");
+  assert.ok(page.step().includes(withNightOrderRoles.find((role) => role.name === "混沌").otherNightReminder.slice(0, 12)), "not the text that stands in for 「0」");
+});
+
+test("without a night order: on the first night a death sets off what it does; by day abilities in use stay listed", async (t) => {
+  const page = await openGuide(t, {
+    roles: withNightOrderRoles, phase: { phaseType: "night", phaseNumber: 1 },
+    seats: { 1: "守鸦人", 2: "造谣者", 3: "小恶魔", 4: "共情者" },
+  });
+  assert.equal(names(await tonight(page)), "共情者");
+  page.player(1).status = "night-dead";
+  const [raven] = await tonight(page);
+  assert.deepEqual([raven.role.name, raven.dormantReason], ["守鸦人", ""]);
+  page.player(1).status = "alive";
+  assert.equal(names(await tonight(page, { phaseType: "day" })), "守鸦人 造谣者 共情者", "造谣者 speaks on the first day");
+});
+
+test("the first night without assigned roles: a night order decides, else the roles that act in it", async (t) => {
+  const id = (name) => withNightOrderRoles.find((role) => role.name === name).id;
+  const roleIds = ["小恶魔", "僧侣", "投毒者", "守鸦人"].map(id);
+  const script = { id: "s900", name: "没有夜序", roleIds };
+  const ordered = { id: "s901", name: "有夜序", roleIds, nightOrder: { first: ["小恶魔", "投毒者"].map(id), other: ["投毒者", "僧侣", "小恶魔"].map(id) } };
+  const page = await openGuide(t, {
+    roles: withNightOrderRoles, scripts: [script, ordered], phase: { phaseType: "night", phaseNumber: 1 }, seats: {},
+    setup: { scriptMode: "script", scriptId: "s900", playerCount: 7 },
+  });
+  assert.equal(names(await tonight(page)), "投毒者");
+  assert.equal(names(await tonight(page, { scriptId: "s901" })), "小恶魔 投毒者");
+  Object.assign(page.player(1), { trueRole: "小恶魔" });
+  Object.assign(page.player(2), { trueRole: "僧侣" });
+  assert.equal(names(await tonight(page)), "小恶魔", "whoever the board puts in its first night stays there");
 });
 
 test("新入场: put back to the role it was, dealt or cleared again, a seat is as before; a traveller has a first night", async (t) => {

@@ -105,17 +105,16 @@ export function getNightOrderRoles(game) {
       const timing = item.role.abilityData?.abilityMeta?.phaseTiming || "";
       const firstReminder = readReminder(item.role.firstNightReminder, item.role);
       const otherReminder = readReminder(item.role.otherNightReminder, item.role);
+      const hasOwnFirstNight = hasFirstNightAction(item.role, timing);
+      // As with a night order: a role that comes in later and has no first night of its own does what it always does.
       const useFirstNightAction =
-        item.useFirstNightAction ?? Boolean(game.phaseNumber <= 1 || item.newRoleFirstNight);
-      const reminder = useFirstNightAction
-        ? firstReminder || otherReminder
-        : otherReminder;
+        item.useFirstNightAction ?? Boolean(game.phaseNumber <= 1 || (item.newRoleFirstNight && hasOwnFirstNight));
       const hasNightAction =
         item.fromNightOrder ||
-        Boolean(reminder) ||
-        (useFirstNightAction
-          ? ["setup", "first_night", "each_night", "each_night_star", "night"].includes(timing)
-          : ["each_night", "each_night_star", "night"].includes(timing));
+        (useFirstNightAction && hasOwnFirstNight) ||
+        (game.phaseNumber <= 1
+          ? Boolean(otherReminder) && isUsedBeforeSecondNight(item, game, timing)
+          : Boolean(otherReminder) || ["each_night", ...laterNightTimings].includes(timing));
 
       return {
         ...item,
@@ -131,14 +130,40 @@ export function getNightOrderRoles(game) {
     .filter((item) => item.hasNightAction);
 }
 
+// 「每个夜晚*」 and 「在夜晚时*」: never the first night.
+const laterNightTimings = ["each_night_star", "night"];
+
+/**
+ * Whether the role does something on its first night, for a game without a night order to say so. A placeholder is no
+ * reminder here: 「0」 stands for no place in the first night, and the text of a 「每个夜晚*」 role says the same.
+ */
+function hasFirstNightAction(role, timing) {
+  const reminder = String(role.firstNightReminder || "").trim();
+  return ["setup", "first_night", "each_night"].includes(timing) || Boolean(reminder && !isPlaceholder(reminder));
+}
+
+/**
+ * A role with a reminder for the other nights only waits for them, but for two cases: by day its ability may be in use
+ * (造谣者 speaks on the first day), and whoever dies on the first night already sets off what their death does.
+ */
+function isUsedBeforeSecondNight(item, game, timing) {
+  if (game.phaseType === "day") {
+    return !laterNightTimings.includes(timing);
+  }
+  return item.role.abilityData?.abilityMeta?.eventTiming === "on_death" && nightDeadStatuses.includes(item.player?.status);
+}
+
 /**
  * Imported scripts fill a reminder with 「1」「。」「Text」「无」 only to give the role a place in the night order. The
  * place counts, but the ability text says more than the placeholder.
  */
 function readReminder(value, role) {
   const text = String(value || "").trim();
-  const isPlaceholder = !/\p{L}/u.test(text) || /^(?:text|none|无)$/i.test(text);
-  return text && isPlaceholder ? role.ability || text : text;
+  return text && isPlaceholder(text) ? role.ability || text : text;
+}
+
+function isPlaceholder(text) {
+  return !/\p{L}/u.test(text) || /^(?:text|none|无)$/i.test(text);
 }
 
 const nightDeadStatuses = ["night-dead", "executed"];

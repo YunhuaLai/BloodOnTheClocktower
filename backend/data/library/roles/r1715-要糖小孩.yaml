@@ -23,7 +23,7 @@ reminders:
   - 中毒
   - 敲门
 remindersGlobal: []
-firstNightReminder: ''
+firstNightReminder: 唤醒要糖小孩，告知他一个镇民角色和一个邪恶角色。他会被当作这个邪恶角色。
 otherNightReminder: ''
 ability: >-
   在游戏开始时，你会得知一个镇民角色和一个邪恶角色。你会被当作这个邪恶角色，即使你已死亡每个夜晚*，你要选择一名存活玩家敲门。如果开门的玩家是镇民，你会获得初始得知的镇民角色的能力到下个黄昏;如果开门的玩家不是镇民，你可能会中毒；如果他拒绝开门，恶魔会在当晚获得你初始得知的邪恶角色的能力。
@@ -34,7 +34,7 @@ abilityData:
     source: role-file
     roleId: r1715
     officialId: nenglihaochang
-    sourceHash: dbd8abf731a0bbf5fe385c38e312487c5e8cb82b
+    sourceHash: ea1a4ca8fdb00e81be58e1142672f0f0056d1487
     sourceHashFields:
       - ability
       - type

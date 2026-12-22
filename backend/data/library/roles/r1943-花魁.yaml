@@ -22,7 +22,7 @@ reminders:
   - 查看魔典
   - 醉酒
 remindersGlobal: []
-firstNightReminder: ''
+firstNightReminder: 唤醒恶魔时，告知他四个不在场角色。
 otherNightReminder: ''
 ability: 恶魔会在其首个夜晚得知四个不在场角色。当你死亡，恶魔可以在当晚查看魔典。每个夜晚*，某个善良的异性玩家可能会醉酒直到下个黄昏。
 abilityData:
@@ -32,7 +32,7 @@ abilityData:
     source: role-file
     roleId: r1943
     officialId: huakui
-    sourceHash: 126eaebb7fa1a11c4be3bcfd88e9f7b0023abbe1
+    sourceHash: 37a03a28a114bb6980708d8a88173fb3ae5eb422
     sourceHashFields:
       - ability
       - type
