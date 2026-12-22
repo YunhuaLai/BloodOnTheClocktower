@@ -318,15 +318,16 @@ test("空中飞人 is told which player is of which type; a type nobody has is l
   const page = await loadGuide(t, { ...SEATS, 6: "空中飞人" });
   page.goTo("空中飞人");
   assert.equal(page.message(), "");
-  page.tap("toggle-seat-picker", "—");
+  if (!page.buttons().some((button) => button.dataset.notesAction === "pick-seat")) page.tap("toggle-seat-picker", "—");
   ["7", "1", "5"].forEach((seat) => page.tap("pick-seat", seat));
-  assert.equal(page.message(), "镇民：7号\n外来者：1号\n爪牙：5号", "by type, not by seat");
+  assert.equal(page.message(), "", "not before the demon is filled in too");
   page.tap("pick-seat", "4");
-  assert.equal(page.message(), "镇民：7号\n外来者：1号\n爪牙：5号\n恶魔：4号");
+  assert.equal(page.message(), "镇民：7号\n外来者：1号\n爪牙：5号\n恶魔：4号", "by type, not by seat");
 
   const { fields } = roles.find((role) => role.id === "r370").abilityData.interactionSchema.result;
   const told = (values) => page.guide.formatToldMessage({ rows: [{ cells: fields.map((field) => ({ field, section: "result", value: values[field.key] || "" })) }] });
   assert.equal(told({ townsfolk: "7", minion: "5", demon: "4" }), "镇民：7号\n爪牙：5号\n恶魔：4号");
+  assert.equal(told({ townsfolk: "7", outsider: "1", demon: "4" }), "", "a minion is always in play");
   assert.equal(told({}), "");
 });
 

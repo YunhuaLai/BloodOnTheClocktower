@@ -134,8 +134,8 @@ const getExclusiveOn = (cells) => cells.find((cell) => isExclusiveField(cell.fie
  * answer is named once there is more than one of them.
  *
  * A field with `toldAs` (空中飞人: one player of each type) is told together with what it is, on a line of its
- * own: 「镇民：3号」. Such an answer is whole by itself, and there may be none (no outsider in play), so an empty one
- * is left out instead of holding back the others.
+ * own: 「镇民：3号」. An empty one that is not required (no outsider may be in play) is left out and does not hold
+ * back the others.
  */
 export function formatToldMessage(form) {
   const texts = [];

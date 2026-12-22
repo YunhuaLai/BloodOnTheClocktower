@@ -50,7 +50,7 @@
   - `told: true`：能力文字明写玩家会得知，而且字段记的就是得知的内容（共情者的数字、洗衣妇的两个座位和角色）
   - `told: false`：说书人自己的记录，玩家不会得知（驱魔人是否选中恶魔、水手谁醉酒、心上人让谁醉酒），或玩家自己说的、选的内容（艺术家的问题）
   - 不写：拿不准，或字段是笼统的「记录」。向导不会自动带出，由说书人手写。新增角色、导入后重新生成的字段默认就是这样，不会误展示
-  - `toldAs`（可选，只能和 `told: true` 一起写）：告知时连同这个值是什么一起说，单独成行，例如空中飞人的四个座位写 `toldAs: 镇民` 等，向导带出「镇民：3号」。玩家不该知道哪个是哪个时（洗衣妇的两个候选）不要写。留空的不会显示，因为可能没有这一类玩家
+  - `toldAs`（可选，只能和 `told: true` 一起写）：告知时连同这个值是什么一起说，单独成行，例如空中飞人的四个座位写 `toldAs: 镇民` 等，向导带出「镇民：3号」。玩家不该知道哪个是哪个时（洗衣妇的两个候选）不要写。不必填的留空时不显示，因为可能没有这一类玩家在场
   - 和 `information: false` 的区别：`information` 写在推理模板上，决定涡流能不能让这条记录为假；`told` 写在字段上，只决定夜间向导展示什么，推理不读它。`information: false` 引用的结果字段不能是 `told: true`（`npm run validate:data` 会检查）；反过来，`told: false` 不代表要写 `information: false`
 - `abilityData.deduction.worldEffects`（可选，手写）告诉推理模块这个角色在场时世界可以怎样变化。可以写在任何 `status` 下；没有 `deduction` 的角色先补 `status: world_effect` 和 `effectType`。每项一个 `type`，各类型的字段如下（以 `frontend/scripts/deduction/effects.js` 的 `WORLD_EFFECT_SPEC` 为准，`npm run validate:data` 会校验）：
 

@@ -96,7 +96,7 @@ abilityData:
           label: 镇民玩家
           told: true
           toldAs: 镇民
-          required: false
+          required: true
         - key: outsider
           type: seat
           label: 外来者玩家
@@ -108,13 +108,13 @@ abilityData:
           label: 爪牙玩家
           told: true
           toldAs: 爪牙
-          required: false
+          required: true
         - key: demon
           type: seat
           label: 恶魔玩家
           told: true
           toldAs: 恶魔
-          required: false
+          required: true
         - key: note
           type: text
           label: 说书人提供的玩家信息（补充）

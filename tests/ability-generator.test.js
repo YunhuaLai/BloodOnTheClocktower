@@ -263,6 +263,9 @@ test("told marks survive a regeneration that keeps the field, and never move to 
   const typed = carryToldMarks(schema([{ key: "demon", type: "seat", label: "恶魔玩家", told: true, toldAs: "恶魔" }]),
     schema([{ key: "demon", type: "seat", label: "恶魔玩家", required: false }]));
   assert.deepEqual(typed.interactionSchema.result.fields[0], { key: "demon", type: "seat", label: "恶魔玩家", told: true, toldAs: "恶魔", required: false });
+  // A new member of a numbered group is told like the first two, but what those are called is theirs.
+  const group = (count, mark) => schema(Array.from({ length: count }, (_, index) => ({ key: `seat${index + 1}`, type: "seat", label: "玩家", ...mark })));
+  assert.deepEqual(carryToldMarks(group(2, { told: true, toldAs: "镇民" }), group(3)).interactionSchema.result.fields.map((field) => field.toldAs), ["镇民", "镇民", undefined]);
 });
 
 test("a longer numbered group is told as a whole", () => {
