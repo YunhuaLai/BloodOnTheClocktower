@@ -7,7 +7,7 @@ image: https://oss.gstonegames.com/data_file/clocktower/web/icons/assassin.png
 flavor: ''
 setup: false
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
   setupAlertLevel: danger
   identityOverlay:
@@ -20,9 +20,10 @@ setupMeta:
     - type: outsider_count
       min: 2
       max: 2
-      source: '[无佞舌在场，+2外来者]'
+      source: '[+2外来者]'
       note: 配置调整：外来者数量 +2。
   setupNotes:
+    - 初始配置不在场：不要将该角色加入初始随机直发池。
     - 配置调整：外来者数量 +2。
 reminders: []
 remindersGlobal: []
@@ -77,7 +78,7 @@ abilityData:
           - type: outsider_count
             min: 2
             max: 2
-            source: '[无佞舌在场，+2外来者]'
+            source: '[+2外来者]'
             note: 配置调整：外来者数量 +2。
   abilityMeta:
     pageType: no_input

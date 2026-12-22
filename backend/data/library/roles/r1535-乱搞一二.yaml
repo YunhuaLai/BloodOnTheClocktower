@@ -7,17 +7,19 @@ image: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/7/7c/anp8mof6ola8v9fg
 flavor: ''
 setup: false
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
-    enabled: false
-    shownToken: self
+    enabled: true
+    shownToken: other_role
     actualRoleType: outsider
-    shownRoleTypes: []
-    note: ''
+    shownRoleTypes:
+      - townsfolk
+    note: 身份覆盖：不要把乱搞一二标记直接加入随机直发池；玩家应拿到一个不在场的镇民标记，乱搞一二本体由说书人记录。
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 身份覆盖：不要把乱搞一二标记直接加入随机直发池；玩家应拿到一个不在场的镇民标记，乱搞一二本体由说书人记录。
 reminders: []
 remindersGlobal:
   - 是乱搞一二

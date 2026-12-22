@@ -17,13 +17,20 @@ setupMeta:
     shownRoleTypes: []
     note: ''
   configurationAdjustments:
-    - type: outsider_count
+    - type: minion_count
       min: 1
       max: 1
-      source: '[邪恶玩家全部邻座，你靠近正中，+1爪牙，-或+任意数量外来者]'
-      note: 配置调整：外来者数量 +1。
+      source: '[+1爪牙]'
+      note: 配置调整：爪牙数量 +1。
+    - type: outsider_count
+      min: -15
+      max: 15
+      source: '[-或+任意数量外来者]'
+      note: 配置调整：外来者数量任意。
   setupNotes:
-    - 配置调整：外来者数量 +1。
+    - 开局配置：爪牙标记不放进袋子，换成善良角色标记；首个夜晚再指定谁是什么爪牙。
+    - 配置调整：爪牙数量 +1。
+    - 配置调整：外来者数量任意。
 reminders:
   - 死亡
 remindersGlobal: []
@@ -74,11 +81,16 @@ abilityData:
     operations:
       - kind: setup_modifier
         adjustments:
-          - type: outsider_count
+          - type: minion_count
             min: 1
             max: 1
-            source: '[邪恶玩家全部邻座，你靠近正中，+1爪牙，-或+任意数量外来者]'
-            note: 配置调整：外来者数量 +1。
+            source: '[+1爪牙]'
+            note: 配置调整：爪牙数量 +1。
+          - type: outsider_count
+            min: -15
+            max: 15
+            source: '[-或+任意数量外来者]'
+            note: 配置调整：外来者数量任意。
       - kind: choose_player
         count: 1
         source: target

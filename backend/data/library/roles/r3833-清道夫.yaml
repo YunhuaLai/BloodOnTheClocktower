@@ -13,7 +13,7 @@ setupMeta:
   identityOverlay:
     enabled: false
     shownToken: self
-    actualRoleType: fabled
+    actualRoleType: townsfolk
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []

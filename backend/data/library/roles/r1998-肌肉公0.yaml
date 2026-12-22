@@ -20,7 +20,7 @@ setupMeta:
     - type: outsider_count
       min: 1
       max: 1
-      source: '[初始属性为0,+1外来者]'
+      source: '[+1外来者]'
       note: 配置调整：外来者数量 +1。
   setupNotes:
     - 配置调整：外来者数量 +1。
@@ -79,7 +79,7 @@ abilityData:
           - type: outsider_count
             min: 1
             max: 1
-            source: '[初始属性为0,+1外来者]'
+            source: '[+1外来者]'
             note: 配置调整：外来者数量 +1。
       - kind: choose_player
         count: 1

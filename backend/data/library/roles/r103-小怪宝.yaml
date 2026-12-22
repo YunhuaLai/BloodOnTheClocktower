@@ -10,7 +10,7 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
@@ -18,7 +18,8 @@ setupMeta:
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 配置调整：小怪宝不发给玩家，把它的标记换成一名爪牙（+1爪牙）。
 reminders: []
 remindersGlobal:
   - 是恶魔

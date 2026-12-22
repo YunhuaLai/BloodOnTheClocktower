@@ -20,9 +20,13 @@ setupMeta:
     - type: outsider_count
       min: 1
       max: 1
-      source: '[所有爪牙都是反法同盟，+1外来者]'
+      source: '[+1外来者]'
       note: 配置调整：外来者数量 +1。
+  typeFilledBy:
+    type: minion
+    roleName: 反法同盟
   setupNotes:
+    - 开局配置：爪牙都是反法同盟，请核对标记。
     - 配置调整：外来者数量 +1。
 reminders:
   - 死亡
@@ -80,7 +84,7 @@ abilityData:
           - type: outsider_count
             min: 1
             max: 1
-            source: '[所有爪牙都是反法同盟，+1外来者]'
+            source: '[+1外来者]'
             note: 配置调整：外来者数量 +1。
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction

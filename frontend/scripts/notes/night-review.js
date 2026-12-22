@@ -1,5 +1,5 @@
 export function nightReview(items,keys,steps={}) {
-  return items.flatMap(({role,player,dormantReason,missingTarget,missingResult},i)=>{
+  return items.flatMap(({role,player,note,dormantReason,missingTarget,missingResult},i)=>{
     const key=keys[i], step=steps[key] || {};
     const reasons=[];
     if(step.status!=="done") reasons.push(step.status==="skip"?"已跳过":"尚未确认");
@@ -9,6 +9,6 @@ export function nightReview(items,keys,steps={}) {
     if(player?.condition==="drunk") reasons.push("醉酒，核对实际告知");
     if(player?.condition==="poisoned") reasons.push("中毒，核对技能是否生效");
     if(step.target && /^\d+$/.test(step.target.trim()) && Number(step.target)===0) reasons.push("座位号无效");
-    return reasons.length ? [{key,label:(player?player.seat+"号 ":"")+role.name+" · "+reasons.join("、")}] : [];
+    return reasons.length ? [{key,label:(player?player.seat+"号 ":"")+role.name+(note?"（"+note+"）":"")+" · "+reasons.join("、")}] : [];
   });
 }

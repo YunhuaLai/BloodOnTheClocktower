@@ -7,17 +7,30 @@ image: https://www.bloodstar.xyz/p/spdm/SpaceBound/18_spacebound.png
 flavor: I'm a space bound rocket ship.
 setup: true
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: minion
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: minion_total
+      min: 0
+      max: 1
+      source: '[无其他爪牙角色在场]'
+      note: 配置要求：无其他爪牙在场。
+    - type: outsider_count
+      min: 0
+      max: 15
+      source: '[+任意数量外来者]'
+      note: 配置调整：外来者数量可增加任意名。
+  setupNotes:
+    - 初始配置不在场：不要将该角色加入初始随机直发池。
+    - 配置要求：无其他爪牙在场。
+    - 配置调整：外来者数量可增加任意名。
 reminders:
   - 被诅咒
   - 控制
@@ -69,7 +82,17 @@ abilityData:
       drivenBy: storyteller
     operations:
       - kind: setup_modifier
-        adjustments: []
+        adjustments:
+          - type: minion_total
+            min: 0
+            max: 1
+            source: '[无其他爪牙角色在场]'
+            note: 配置要求：无其他爪牙在场。
+          - type: outsider_count
+            min: 0
+            max: 15
+            source: '[+任意数量外来者]'
+            note: 配置调整：外来者数量可增加任意名。
   abilityMeta:
     pageType: no_input
     phaseTiming: each_night

@@ -9,15 +9,21 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: townsfolk
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: minion_total
+      min: 0
+      max: 0
+      source: '[无爪牙在场]'
+      note: 配置要求：无爪牙在场。
+  setupNotes:
+    - 配置要求：无爪牙在场。
 reminders:
   - 朗朗乾坤
   - 道殒命消
@@ -71,7 +77,12 @@ abilityData:
       drivenBy: storyteller
     operations:
       - kind: setup_modifier
-        adjustments: []
+        adjustments:
+          - type: minion_total
+            min: 0
+            max: 0
+            source: '[无爪牙在场]'
+            note: 配置要求：无爪牙在场。
       - kind: learn_role
         roleType: minion
       - kind: death_or_execution_effect

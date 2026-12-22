@@ -14,7 +14,7 @@ setupMeta:
   identityOverlay:
     enabled: false
     shownToken: self
-    actualRoleType: townsfolk
+    actualRoleType: demon
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []

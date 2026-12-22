@@ -14,7 +14,7 @@ setupMeta:
   identityOverlay:
     enabled: false
     shownToken: self
-    actualRoleType: outsider
+    actualRoleType: minion
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []

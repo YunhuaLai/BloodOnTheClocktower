@@ -9,15 +9,19 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
-    actualRoleType: townsfolk
+    actualRoleType: demon
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []
-  setupNotes: []
+  typeFilledBy:
+    type: minion
+    roleName: 雅各宾派
+  setupNotes:
+    - 开局配置：爪牙都是雅各宾派，请核对标记。
 reminders:
   - 死亡
 remindersGlobal: []

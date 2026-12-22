@@ -13,7 +13,7 @@ setupMeta:
   identityOverlay:
     enabled: false
     shownToken: self
-    actualRoleType: demon
+    actualRoleType: outsider
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []

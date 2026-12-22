@@ -10,6 +10,7 @@ import { formatPhaseLabel, getAliveCount, getSeatLabel, getTotalPlayerCount, isT
 import { getClaimedRole } from "./notes-role-info.js";
 import { renderRoleInfoInputs } from "./notes-role-info-panel.js";
 import { renderAcquiredAbilities } from "./notes-acquired-render.js";
+import { getShownAlignment } from "./notes-overlay-role.js";
 import { getDeathBadge, isGhostVoteUsed } from "./notes-death.js";
 import { renderDeathEditor } from "./notes-death-render.js";
 
@@ -65,7 +66,7 @@ function renderStorytellerFields(player, game) {
             data-player-id="${escapeHtml(player.id)}"
             data-field="trueAlignment"
           >
-            ${renderSelectOptions(noteAlignmentOptions, player.trueAlignment)}
+            ${renderSelectOptions(noteAlignmentOptions, getShownAlignment(player, getClaimedRole))}
           </select>
         </label>
         <label class="note-field note-field--wide">

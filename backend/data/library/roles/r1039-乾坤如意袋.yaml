@@ -9,15 +9,27 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: fabled
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: outsider_count
+      min: 1
+      max: 1
+      source: '[+1外来者]'
+      note: 配置调整：外来者数量 +1。
+    - type: minion_count
+      min: 1
+      max: 1
+      source: '[+1爪牙]'
+      note: 配置调整：爪牙数量 +1。
+  setupNotes:
+    - 配置调整：外来者数量 +1。
+    - 配置调整：爪牙数量 +1。
 reminders: []
 remindersGlobal: []
 firstNightReminder: ''
@@ -70,7 +82,17 @@ abilityData:
       drivenBy: system
     operations:
       - kind: setup_modifier
-        adjustments: []
+        adjustments:
+          - type: outsider_count
+            min: 1
+            max: 1
+            source: '[+1外来者]'
+            note: 配置调整：外来者数量 +1。
+          - type: minion_count
+            min: 1
+            max: 1
+            source: '[+1爪牙]'
+            note: 配置调整：爪牙数量 +1。
       - kind: death_or_execution_effect
       - kind: event_trigger
         eventTiming: on_execution

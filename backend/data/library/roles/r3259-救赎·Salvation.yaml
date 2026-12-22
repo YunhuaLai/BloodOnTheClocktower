@@ -9,15 +9,21 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: demon
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: minion_count
+      min: 1
+      max: 1
+      source: '[+1爪牙]'
+      note: 配置调整：爪牙数量 +1。
+  setupNotes:
+    - 配置调整：爪牙数量 +1。
 reminders:
   - 戴罪
 remindersGlobal: []
@@ -65,7 +71,12 @@ abilityData:
       drivenBy: storyteller
     operations:
       - kind: setup_modifier
-        adjustments: []
+        adjustments:
+          - type: minion_count
+            min: 1
+            max: 1
+            source: '[+1爪牙]'
+            note: 配置调整：爪牙数量 +1。
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: no_input

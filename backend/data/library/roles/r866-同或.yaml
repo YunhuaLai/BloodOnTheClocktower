@@ -9,7 +9,7 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
@@ -17,7 +17,8 @@ setupMeta:
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 开局配置：-1爪牙，+1恶魔/同或，请手动调整。
 reminders:
   - 被选择
   - 死亡

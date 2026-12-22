@@ -7,20 +7,23 @@ image: https://i.postimg.cc/59FyJxNZ/snakebite.png
 flavor: ''
 setup: true
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
-    enabled: false
-    shownToken: self
+    enabled: true
+    shownToken: other_role
     actualRoleType: townsfolk
-    shownRoleTypes: []
-    note: ''
+    shownRoleTypes:
+      - townsfolk
+    keepsAbility: true
+    note: 身份覆盖：不要把毒蛇♦标记直接加入随机直发池；玩家应拿到一个镇民标记，毒蛇♦本体由说书人记录。
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 身份覆盖：不要把毒蛇♦标记直接加入随机直发池；玩家应拿到一个镇民标记，毒蛇♦本体由说书人记录。
 reminders: []
 remindersGlobal:
-  - 是毒蛇
+  - 是毒蛇♦
   - 死亡
   - 被选择
 firstNightReminder: ''
@@ -33,7 +36,7 @@ abilityData:
     source: role-file
     roleId: r615
     officialId: snakebite
-    sourceHash: 027771c1b193e440756ac277573a0aa55ceb1fde
+    sourceHash: 9d1b9172784eb95306baca332de2dbdc1e4ad62d
     sourceHashFields:
       - ability
       - type

@@ -17,10 +17,14 @@ setupMeta:
     shownRoleTypes:
       - townsfolk
       - outsider
-    note: 身份覆盖：不要把提线木偶标记直接加入随机直发池；玩家应拿到一个善良角色标记，提线木偶本体由说书人记录。
+    note: 身份覆盖：不要把欢梦标记直接加入随机直发池；玩家应拿到一个其他角色标记，欢梦本体由说书人记录。
   configurationAdjustments: []
+  typeFilledBy:
+    type: outsider
+    roleName: 欢梦
   setupNotes:
-    - 身份覆盖：不要把提线木偶标记直接加入随机直发池；玩家应拿到一个善良角色标记，提线木偶本体由说书人记录。
+    - 身份覆盖：不要把欢梦标记直接加入随机直发池；玩家应拿到一个其他角色标记，欢梦本体由说书人记录。
+    - 开局配置：外来者都是欢梦，请核对标记。
 reminders: []
 remindersGlobal:
   - 是欢梦

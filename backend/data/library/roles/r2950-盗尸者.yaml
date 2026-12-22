@@ -16,11 +16,16 @@ setupMeta:
     actualRoleType: outsider
     shownRoleTypes:
       - townsfolk
-      - outsider
-    note: 身份覆盖：不要把提线木偶标记直接加入随机直发池；玩家应拿到一个善良角色标记，提线木偶本体由说书人记录。
-  configurationAdjustments: []
+    note: 身份覆盖：不要把盗尸者标记直接加入随机直发池；玩家应拿到一个善良的镇民标记，盗尸者本体由说书人记录。
+  configurationAdjustments:
+    - type: minion_count
+      min: -1
+      max: 0
+      source: '[-1爪牙]'
+      note: 配置调整：爪牙数量 -1 到 0。
   setupNotes:
-    - 身份覆盖：不要把提线木偶标记直接加入随机直发池；玩家应拿到一个善良角色标记，提线木偶本体由说书人记录。
+    - 身份覆盖：不要把盗尸者标记直接加入随机直发池；玩家应拿到一个善良的镇民标记，盗尸者本体由说书人记录。
+    - 配置调整：爪牙数量 -1 到 0。
 reminders: []
 remindersGlobal:
   - 是盗尸者
@@ -71,6 +76,13 @@ abilityData:
     actor:
       drivenBy: storyteller
     operations:
+      - kind: setup_modifier
+        adjustments:
+          - type: minion_count
+            min: -1
+            max: 0
+            source: '[-1爪牙]'
+            note: 配置调整：爪牙数量 -1 到 0。
       - kind: learn_team
       - kind: death_or_execution_effect
   abilityMeta:

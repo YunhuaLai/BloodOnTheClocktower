@@ -9,15 +9,22 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: demon
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: minion_total
+      min: 0
+      max: 0
+      source: '[无爪牙在场]'
+      note: 配置要求：无爪牙在场。
+  setupNotes:
+    - 配置要求：无爪牙在场。
+    - 开局配置：会有 2–4 名妄想乐园在场，所有善良玩家都是乐园游民，请手动调整。
 reminders:
   - 死亡
   - 恶魔01
@@ -83,7 +90,12 @@ abilityData:
       drivenBy: player
     operations:
       - kind: setup_modifier
-        adjustments: []
+        adjustments:
+          - type: minion_total
+            min: 0
+            max: 0
+            source: '[无爪牙在场]'
+            note: 配置要求：无爪牙在场。
       - kind: choose_player
         count: 1
         source: target

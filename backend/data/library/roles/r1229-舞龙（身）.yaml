@@ -7,9 +7,9 @@ image: https://www.helloimg.com/i/2024/12/27/676da8ca12493.png
 flavor: ''
 setup: false
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
@@ -17,7 +17,8 @@ setupMeta:
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 初始配置不在场：不要将该角色加入初始随机直发池。
 reminders: []
 remindersGlobal: []
 firstNightReminder: ''

@@ -17,13 +17,19 @@ setupMeta:
     shownRoleTypes: []
     note: ''
   configurationAdjustments:
-    - type: outsider_count
+    - type: minion_count
       min: -1
-      max: -1
-      source: '[你可以选择-1爪牙，+0-1外来者]'
-      note: 配置调整：外来者数量 -1。
+      max: 0
+      source: '[你可以选择-1爪牙]'
+      note: 配置调整：爪牙数量 -1 到 0。
+    - type: outsider_count
+      min: 0
+      max: 1
+      source: '[+0-1外来者]'
+      note: 配置调整：外来者数量 0 到 +1。
   setupNotes:
-    - 配置调整：外来者数量 -1。
+    - 配置调整：爪牙数量 -1 到 0。
+    - 配置调整：外来者数量 0 到 +1。
 reminders:
   - 死亡
   - 延迟一天
@@ -78,11 +84,16 @@ abilityData:
     operations:
       - kind: setup_modifier
         adjustments:
-          - type: outsider_count
+          - type: minion_count
             min: -1
-            max: -1
-            source: '[你可以选择-1爪牙，+0-1外来者]'
-            note: 配置调整：外来者数量 -1。
+            max: 0
+            source: '[你可以选择-1爪牙]'
+            note: 配置调整：爪牙数量 -1 到 0。
+          - type: outsider_count
+            min: 0
+            max: 1
+            source: '[+0-1外来者]'
+            note: 配置调整：外来者数量 0 到 +1。
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: no_input

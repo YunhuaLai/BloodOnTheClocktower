@@ -7,17 +7,19 @@ image: https://www.bloodstar.xyz/p/westwind/xiudao111/5_xiudao111.png
 flavor: ''
 setup: true
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
-    enabled: false
-    shownToken: self
+    enabled: true
+    shownToken: other_role
     actualRoleType: minion
-    shownRoleTypes: []
-    note: ''
+    shownRoleTypes:
+      - townsfolk
+    note: 身份覆盖：不要把魅影人标记直接加入随机直发池；玩家应拿到一个镇民标记，魅影人本体由说书人记录。
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 身份覆盖：不要把魅影人标记直接加入随机直发池；玩家应拿到一个镇民标记，魅影人本体由说书人记录。
 reminders: []
 remindersGlobal:
   - 魅影人

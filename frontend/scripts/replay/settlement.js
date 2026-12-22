@@ -4,6 +4,8 @@ import { escapeHtml as esc } from "../utils.js";
 import { state } from "../state.js";
 import { downloadJson } from "../notes/notes-game-actions.js";
 import { buildDeductionInput, actualPhase } from "../notes/notes-replay.js";
+import { findOverlayRole, getShownAlignment } from "../notes/notes-overlay-role.js";
+import { getRoleByLooseName } from "../notes/notes-storyteller-actions.js";
 import { announceAchievements } from "../achievements/notify.js";
 
 const details = {reason:"胜负原因", bluffs:"恶魔伪装", storyteller:"说书人备注", reflection:"个人总结"};
@@ -41,8 +43,11 @@ export function openSettlement(game) {
   const root = replayDialog(game,"赛后结算");
   if (!root) return;
   const saved = game.settlement || {};
-  const roster = game.players.map(p => saved.players?.find?.(r => r.id === p.id) ||
-    {finalRole:p.trueRole,finalAlignment:p.trueAlignment});
+  const resolveRole = name => getRoleByLooseName(name,game);
+  // 有「是X」标记的玩家，真实身份栏写的是他以为的角色：默认填 X 和 X 的阵营。
+  const actual = p => ({finalRole:findOverlayRole(p,resolveRole)?.name || p.trueRole,
+    finalAlignment:getShownAlignment(p,resolveRole)});
+  const roster = game.players.map(p => saved.players?.find?.(r => r.id === p.id) || actual(p));
   root.innerHTML = `<p>未知可留空。仅完整备份与私人同步保留结算。基准文件包含真实身份、私人推理输入及醉毒记录，请妥善保管。</p>
     ${input("winner","胜方",saved.winner)}
     ${controls(details,{bluffs:game.storyteller?.bluffs?.join("、"),...saved})}

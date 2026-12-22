@@ -7,17 +7,19 @@ image: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/d/d0/9ufezm807qjycmww
 flavor: ''
 setup: true
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
-    enabled: false
-    shownToken: self
+    enabled: true
+    shownToken: other_role
     actualRoleType: outsider
-    shownRoleTypes: []
-    note: ''
+    shownRoleTypes:
+      - townsfolk
+    note: 身份覆盖：不要把渡鸦信使标记直接加入随机直发池；玩家应拿到一个镇民标记，渡鸦信使本体由说书人记录。
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 身份覆盖：不要把渡鸦信使标记直接加入随机直发池；玩家应拿到一个镇民标记，渡鸦信使本体由说书人记录。
 reminders: []
 remindersGlobal: []
 firstNightReminder: ''

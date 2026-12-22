@@ -9,15 +9,33 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: demon
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: outsider_count
+      min: -15
+      max: 15
+      source: '[外来者数量任意]'
+      note: 配置调整：外来者数量任意。
+    - type: minion_total
+      min: 0
+      max: 0
+      source: '[无恶魔爪牙在场]'
+      note: 配置要求：无爪牙在场。
+    - type: demon_total
+      min: 0
+      max: 0
+      source: '[无恶魔爪牙在场]'
+      note: 配置要求：无恶魔在场。
+  setupNotes:
+    - 配置调整：外来者数量任意。
+    - 配置要求：无爪牙在场。
+    - 配置要求：无恶魔在场。
 reminders: []
 remindersGlobal:
   - 天意侵蚀
@@ -77,7 +95,22 @@ abilityData:
       drivenBy: storyteller
     operations:
       - kind: setup_modifier
-        adjustments: []
+        adjustments:
+          - type: outsider_count
+            min: -15
+            max: 15
+            source: '[外来者数量任意]'
+            note: 配置调整：外来者数量任意。
+          - type: minion_total
+            min: 0
+            max: 0
+            source: '[无恶魔爪牙在场]'
+            note: 配置要求：无爪牙在场。
+          - type: demon_total
+            min: 0
+            max: 0
+            source: '[无恶魔爪牙在场]'
+            note: 配置要求：无恶魔在场。
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: no_input

@@ -9,15 +9,21 @@ setup: false
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: demon
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: demon_count
+      min: -1
+      max: -1
+      source: '[-1恶魔]'
+      note: 配置调整：恶魔数量 -1。
+  setupNotes:
+    - 配置调整：恶魔数量 -1。
 reminders: []
 remindersGlobal:
   - 附身
@@ -60,6 +66,13 @@ abilityData:
     actor:
       drivenBy: storyteller
     operations:
+      - kind: setup_modifier
+        adjustments:
+          - type: demon_count
+            min: -1
+            max: -1
+            source: '[-1恶魔]'
+            note: 配置调整：恶魔数量 -1。
       - kind: passive_rule
   abilityMeta:
     pageType: no_input

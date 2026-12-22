@@ -11,8 +11,10 @@ import { getAcquiredAbilitySummary } from "./notes-acquired-abilities.js";
 import { getDeathBadge, isGhostVoteUsed } from "./notes-death.js";
 import { renderDeathEditor } from "./notes-death-render.js";
 import { ensureRoleInfoMatchesClaim, formatRoleInfoPairText, formatRoleInfoRowTexts, getRoleInfoNode, getRoleInfoRows } from "./notes-role-info.js";
-import { getAssignedSetupAlertRoles, getRoleByLooseName, getRoleGlobalMarkers, getRoleSetupNotes, getScriptIdentityOverlayRoles } from "./notes-storyteller-actions.js";
-import { renderGuide, renderNightRecord } from "./notes-storyteller-guide.js";
+import { getAssignedSetupAlertRoles, getRoleByLooseName, getCoverNotes, getOverlayMarkers, getRoleSetupNotes, getScriptIdentityOverlayRoles } from "./notes-storyteller-actions.js";
+import { asOverlayRole, findOverlayRole, getShownAlignment, splitMarkers } from "./notes-overlay-role.js";
+import { isCoveringRole, isRandomAssignableRole } from "./notes-setup-planner.js";
+import { getStepHint, getStepNote, renderGuide, renderNightRecord } from "./notes-storyteller-guide.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
 import { renderDaybreakBar, renderNightfallBar } from "./notes-storyteller-phase-bar.js";
 
@@ -49,6 +51,8 @@ function getStorytellerState(game) {
 function getStorytellerRole(player, game) {
   return getRoleByLooseName(player?.trueRole, game);
 }
+
+const getAlignment = (player, game) => getShownAlignment(player, (name) => getRoleByLooseName(name, game));
 
 function getRoleBadgeClass(role) {
   return `story-role-badge story-role-badge--${escapeHtml(role?.type || "unknown")}`;
@@ -153,21 +157,11 @@ function renderStorytellerPrivacyBar(storyteller) {
 
 function getStorytellerMarkerOptions(game) {
   const markers = getScriptIdentityOverlayRoles(game)
-    .flatMap((role) => {
-      const globalMarkers = getRoleGlobalMarkers(role);
-      return globalMarkers.length ? globalMarkers : [`是${role.name}`];
-    })
+    .flatMap(getOverlayMarkers)
     .map((marker) => String(marker || "").trim())
     .filter(Boolean);
 
   return [...new Set(markers)];
-}
-
-function getStorytellerNoteTokens(value) {
-  return String(value || "")
-    .split(/[，,、；;\n]/)
-    .map((item) => item.trim())
-    .filter(Boolean);
 }
 
 function renderStorytellerMarkerButtons(player, game) {
@@ -176,7 +170,7 @@ function renderStorytellerMarkerButtons(player, game) {
     return "";
   }
 
-  const activeMarkers = new Set(getStorytellerNoteTokens(player.storytellerNotes));
+  const activeMarkers = new Set(splitMarkers(player.storytellerNotes));
   return `
     <div class="note-tags story-marker-options" aria-label="真实标记">
       ${markers
@@ -229,7 +223,8 @@ function renderStorytellerNightRecord(item, game, reminder) {
   }
 
   return `
-    <div class="story-night-detail" data-player-id="${escapeHtml(item.player.id)}">
+    <div class="story-night-detail" data-player-id="${escapeHtml(item.player.id)}" data-role-id="${escapeHtml(item.role.id)}">
+      ${getStepHint(item) ? `<p class="story-step-hint">${escapeHtml(getStepHint(item))}</p>` : ""}
       <p class="story-night-detail-hint">${escapeHtml(getPlayerChoicePrompt(item.role, item.role.abilityData || null))}</p>
       <p class="story-night-detail-reminder">${escapeHtml(reminder || item.role.ability || "按角色能力处理。")}</p>
       ${renderNightRecord(item, game)}
@@ -240,11 +235,16 @@ function renderStorytellerNightRecord(item, game, reminder) {
 function getStorytellerInfoRecords(game) {
   return game.players.flatMap((player) => {
     const role = getStorytellerRole(player, game);
+    const overlayRole = findOverlayRole(player, (name) => getRoleByLooseName(name, game));
+    return [
+      { player, role, subject: getStorytellerRoleInfoSubject(player) },
+      ...(overlayRole ? [{ player, role: overlayRole, subject: asOverlayRole(player, overlayRole) }] : []),
+    ];
+  }).flatMap(({ player, role, subject }) => {
     if (!role?.abilityData?.abilityMeta?.recordable) {
       return [];
     }
 
-    const subject = getStorytellerRoleInfoSubject(player);
     const roleInfo = ensureRoleInfoMatchesClaim(subject, game);
     const records = [];
 
@@ -280,16 +280,11 @@ function renderStorytellerSetupAlerts(game) {
     <div class="story-setup-alerts">
       ${overlayRoles
         .map((role) => {
-          const markers = getRoleGlobalMarkers(role);
           const notes = getRoleSetupNotes(role);
           return `
             <article class="story-setup-alert">
               <strong>${escapeHtml(role.name)} 标记需手动放置</strong>
-              <p>${escapeHtml(
-                markers.length
-                  ? `标记：${markers.join("、")}。需手动处理。`
-                  : "需手动记录覆盖关系。",
-              )}</p>
+              <p>${escapeHtml(`标记：${getOverlayMarkers(role).join("、")}。需手动处理。`)}</p>
               ${notes.length ? `<small>${escapeHtml(notes.join("；"))}</small>` : ""}
             </article>
           `;
@@ -340,10 +335,7 @@ function getStorytellerMarkerTokens(player, game) {
     tokens.push("新入场首夜");
   }
 
-  String(player.storytellerNotes || "")
-    .split(/[，,、；;\n]/)
-    .map((item) => item.trim())
-    .filter(Boolean)
+  splitMarkers(player.storytellerNotes)
     .slice(0, 3)
     .forEach((item) => tokens.push(item));
 
@@ -379,7 +371,7 @@ function renderGrimoireSeat(player, game, index, selectedPlayer) {
       <span class="story-seat-number">${player.seat}</span>
       <span class="story-seat-name">${escapeHtml(player.name || (isTraveller ? "旅行者" : "未命名"))}</span>
       <strong>${escapeHtml(draft.trueRole || "未设置身份")}</strong>
-      <span class="story-seat-alignment">${escapeHtml(getOptionLabel(noteAlignmentOptions, draft.trueAlignment))}</span>
+      <span class="story-seat-alignment">${escapeHtml(getOptionLabel(noteAlignmentOptions, getAlignment(draft, game)))}</span>
       <span class="story-seat-markers">
         ${
           markerTokens.length
@@ -400,6 +392,7 @@ function renderGrimoireInspector(player, game) {
 
   const draft = getDraftOrPlayer(player);
   const role = getStorytellerRole(draft, game);
+  const alignment = getAlignment(draft, game);
 
   return `
     <aside class="story-grimoire-inspector" data-player-id="${escapeHtml(player.id)}">
@@ -427,7 +420,7 @@ function renderGrimoireInspector(player, game) {
         <label class="note-field">
           <span>真实阵营</span>
           <select data-player-id="${escapeHtml(player.id)}" data-field="trueAlignment">
-            ${renderSelectOptions(storytellerAlignmentOptions, ["good", "evil"].includes(draft.trueAlignment) ? draft.trueAlignment : "good")}
+            ${renderSelectOptions(storytellerAlignmentOptions, ["good", "evil"].includes(alignment) ? alignment : "good")}
           </select>
         </label>
       </div>
@@ -636,7 +629,7 @@ function renderStorytellerManualRows(game) {
           <label class="note-field">
             <span>真实阵营</span>
             <select data-player-id="${escapeHtml(player.id)}" data-field="trueAlignment">
-              ${renderSelectOptions(noteAlignmentOptions, draft.trueAlignment)}
+              ${renderSelectOptions(noteAlignmentOptions, getAlignment(draft, game))}
             </select>
           </label>
           <div class="story-row-cycles">
@@ -726,7 +719,7 @@ function renderNightOrderPanel(game) {
                       <summary>
                         <div>
                           <strong>${escapeHtml(roleTitle)}</strong>
-                          <span>${escapeHtml(playerLabel)}${item.newRoleFirstNight ? " · 新入场" : ""}${
+                          <span>${escapeHtml(playerLabel)}${getStepNote(item) ? ` · ${escapeHtml(getStepNote(item))}` : ""}${item.newRoleFirstNight ? " · 新入场" : ""}${
                             item.dormantReason ? ` <em class="story-night-dormant">${escapeHtml(item.dormantReason)}</em>` : ""
                           }</span>
                         </div>
@@ -788,14 +781,14 @@ function renderPublicBoardPanel(game) {
 
 function renderPlanner(game) {
   const plan = game.storyteller?.plan || {};
-  const pool = getClaimRoleOptions(game).filter(r =>
-    ["townsfolk", "outsider", "minion", "demon"].includes(r.type) && r.setupMeta?.randomAssignable !== false);
+  const roles = getClaimRoleOptions(game).filter(r => ["townsfolk", "outsider", "minion", "demon"].includes(r.type));
+  const pool = roles.filter(isRandomAssignableRole);
   const names = ids => pool.filter(r => ids.includes(r.id)).map(r => r.name).join("、");
-  const options = ids => pool.map(r =>
+  const options = (ids, choices = pool) => choices.map(r =>
     `<option value="${escapeHtml(r.id)}" ${ids?.includes(r.id) ? "selected" : ""}>${escapeHtml(typeLabels[r.type] + " · " + r.name)}</option>`).join("");
-  function card({ ids, bluffs }, index) {
+  function card({ ids, bluffs, cover }, index) {
     const warnings = getJinxesForRoleIds(ids).map(j => j.name + "：" + j.rule);
-    const notes = pool.filter(r => ids.includes(r.id)).flatMap(getRoleSetupNotes);
+    const notes = [...getCoverNotes(cover, game), ...pool.filter(r => ids.includes(r.id)).flatMap(getRoleSetupNotes)];
     return `<article class="story-night-detail">
       <strong>${index === "saved" ? "已保存" : "方案 " + (index + 1)} · ${escapeHtml(names(ids))}</strong>
       <p>推荐伪装：${escapeHtml(names(bluffs) || "暂无")}</p>
@@ -807,10 +800,10 @@ function renderPlanner(game) {
   }
   return `<details class="story-console-panel" data-details-key="story-planner" data-planner>
     <summary>智能身份配置 · ${game.players.filter(p => !isTravellerPlayer(p)).length} 名常驻玩家</summary>
-    <p>支持 5–15 人。按标准人数和已收录的外来者增减筛选。身份覆盖、相克及其他特殊组合请人工复核。</p>
+    <p>支持 5–15 人。按标准人数和已收录的人数增减（外来者、爪牙、恶魔）筛选。身份覆盖、相克及其他特殊组合请人工复核。</p>
     <div class="story-night-record-grid">
       <label>指定（多选）<select multiple data-required>${options(plan.required)}</select></label>
-      <label>排除（多选）<select multiple data-excluded>${options(plan.excluded)}</select></label>
+      <label>排除（多选）<select multiple data-excluded>${options(plan.excluded, roles.filter(r => isRandomAssignableRole(r) || isCoveringRole(r)))}</select></label>
     </div>
     <button type="button" class="primary-link" data-notes-action="plan-generate">生成候选</button>
     ${plan.saved ? card(plan.saved, "saved") : ""}

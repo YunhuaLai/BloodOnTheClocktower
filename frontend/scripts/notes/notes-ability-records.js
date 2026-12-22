@@ -1,5 +1,6 @@
 import { getGameScript } from "../notes-claims.js";
 import { getDayRecord } from "./notes-day-records.js";
+import { asOverlayRole, findOverlayRole } from "./notes-overlay-role.js";
 import { acquiredCertaintyLabels, findAcquiredRole, getAcquiredAbilities } from "./notes-acquired-abilities.js";
 import {
   ensureRoleInfoMatchesClaim,
@@ -62,13 +63,12 @@ function getRoleActionOrder(game, player, role, source) {
 
 // One timeline item per filled row, attached to the phase the row belongs to.
 // Rows with an unknown phase (migrated legacy data) are not placed on the timeline.
-function buildAbilityRecordsForPlayer(game, player, source, role) {
+function buildAbilityRecordsForPlayer(game, player, source, role, subject = getRoleInfoSubject(player, source)) {
   const abilityData = role?.abilityData || null;
   if (!role || !abilityData?.abilityMeta?.recordable) {
     return [];
   }
 
-  const subject = getRoleInfoSubject(player, source);
   const roleInfo = ensureRoleInfoMatchesClaim(subject, game);
 
   return getRoleInfoRows(roleInfo)
@@ -116,6 +116,12 @@ export function syncAbilityRecordsForPlayer(game, player, source = "player") {
   const phaseNumber = Number(game.phaseNumber) || 1;
   const role = getRoleForRecord(player, game, normalizedSource);
   const nextRecords = buildAbilityRecordsForPlayer(game, player, normalizedSource, role);
+  // A 「是X」 player has a second record in the storyteller's game: that of the real character.
+  const overlayRole = normalizedSource === "storyteller" ? findOverlayRole(player, (name) => getClaimedRole(name, game)) : null;
+  if (overlayRole) {
+    nextRecords.push(...buildAbilityRecordsForPlayer(game, player, normalizedSource, overlayRole, asOverlayRole(player, overlayRole)));
+  }
+  const ownRoleIds = [role?.id, overlayRole?.id].filter(Boolean);
 
   // Rebuild this player's main-ability items from the phased records. Items of the current role are
   // replaced everywhere (this also removes copies an older version duplicated into later days);
@@ -126,7 +132,7 @@ export function syncAbilityRecordsForPlayer(game, player, source = "player") {
         item.acquiredAbilityId ||
         item.playerId !== player.id ||
         item.source !== normalizedSource ||
-        (!(role && item.roleId === role.id) &&
+        (!ownRoleIds.includes(item.roleId) &&
           !(item.phaseType === phaseType && Number(day.dayNumber) === phaseNumber)),
     );
   }

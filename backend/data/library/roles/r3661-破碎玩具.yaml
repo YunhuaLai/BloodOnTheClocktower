@@ -8,17 +8,19 @@ image:
 flavor: Beep-Booooooooop *bang*
 setup: true
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
-    enabled: false
-    shownToken: self
+    enabled: true
+    shownToken: other_role
     actualRoleType: outsider
-    shownRoleTypes: []
-    note: ''
+    shownRoleTypes:
+      - outsider
+    note: 身份覆盖：不要把破碎玩具标记直接加入随机直发池；玩家应拿到一个其他外来者标记，破碎玩具本体由说书人记录。
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 身份覆盖：不要把破碎玩具标记直接加入随机直发池；玩家应拿到一个其他外来者标记，破碎玩具本体由说书人记录。
 reminders: []
 remindersGlobal:
   - 是破碎玩家

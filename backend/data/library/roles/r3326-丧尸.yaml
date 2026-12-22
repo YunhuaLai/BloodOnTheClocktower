@@ -9,15 +9,19 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
-    actualRoleType: minion
+    actualRoleType: demon
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []
-  setupNotes: []
+  typeFilledBy:
+    type: minion
+    roleName: 丧尸
+  setupNotes:
+    - 开局配置：爪牙都是丧尸，请核对标记。
 reminders:
   - 咬
 remindersGlobal: []

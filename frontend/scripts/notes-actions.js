@@ -47,6 +47,7 @@ import { handleStorytellerAction, handleStorytellerFieldChange, openNextGuideSea
 import { isRepeatedTap } from "./notes/notes-storyteller-tap-guard.js";
 import { handleTimelineAction, openDayRecordEditor } from "./notes/notes-timeline-actions.js";
 import { applyAcquiredSuggestion, handleAcquiredAction, handleAcquiredFieldChange } from "./notes/notes-acquired-actions.js";
+import { changesOverlayMarker } from "./notes/notes-overlay-role.js";
 import { decodeTruthFill, encodeTruthBasis } from "./notes/notes-storyteller-truth-render.js";
 import { getSteppedNumberValue, parsePhaseChoiceValue } from "./notes/notes-role-info-fields.js";
 import { setOpenSeatPickerKey } from "./notes/notes-role-info-seat-picker.js";
@@ -255,7 +256,8 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
       playerId,
       playerField.dataset.field,
       target.type === "checkbox" ? target.checked : target.value,
-    );
+      // Typed in by hand, a 「是X」 marker adds a step to the night and moves the alignment, as its button does.
+    ) || (playerField.dataset.field === "storytellerNotes" && changesOverlayMarker(target.defaultValue, target.value));
     persistPlayerDraft(playerId);
     if (shouldRerender && refreshInterface) {
       renderNotesPage();
@@ -294,6 +296,7 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
       roleInfoField.dataset.roleinfoField,
       target.value,
       readRoleInfoPhase(roleInfoField.dataset, "roleinfoPhase"),
+      playerCard.dataset.roleId,
     );
     persistPlayerDraft(playerId);
     if (refreshInterface) {
@@ -326,20 +329,20 @@ function applyRoleInfoSuggestion(button) {
     return;
   }
 
-  const playerId = button.closest(".story-night-detail")?.dataset.playerId;
+  const { playerId, roleId } = button.closest(".story-night-detail")?.dataset || {};
   if (!playerId) {
     return;
   }
 
   const phase = readRoleInfoPhase(button.dataset, "roleinfoPhase");
   const index = Number(button.dataset.roleinfoRow) || 0;
-  const target = getPlayerDraftRoleInfoEntry(playerId, "target", index, phase);
+  const target = getPlayerDraftRoleInfoEntry(playerId, "target", index, phase, roleId);
   if (encodeTruthBasis(target) !== (button.dataset.truthBasis || "")) {
     renderNotesPage(); // the target changed since the chip was drawn: show the fresh suggestion instead
     return;
   }
   Object.entries(fill).forEach(([key, value]) => {
-    updatePlayerDraftRoleInfo(playerId, "result", index, key, value, phase);
+    updatePlayerDraftRoleInfo(playerId, "result", index, key, value, phase, roleId);
   });
   persistPlayerDraft(playerId);
   if (button.closest("[data-guide]")) openNextGuideSeat();

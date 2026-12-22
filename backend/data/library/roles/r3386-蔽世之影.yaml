@@ -9,15 +9,21 @@ setup: false
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: demon
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: minion_total
+      min: 0
+      max: 0
+      source: '[无爪牙在场]'
+      note: 配置要求：无爪牙在场。
+  setupNotes:
+    - 配置要求：无爪牙在场。
 reminders:
   - 施法优先
   - 死亡
@@ -69,6 +75,13 @@ abilityData:
     actor:
       drivenBy: storyteller
     operations:
+      - kind: setup_modifier
+        adjustments:
+          - type: minion_total
+            min: 0
+            max: 0
+            source: '[无爪牙在场]'
+            note: 配置要求：无爪牙在场。
       - kind: protect_player
       - kind: death_or_execution_effect
   abilityMeta:

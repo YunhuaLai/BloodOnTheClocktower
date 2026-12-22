@@ -9,15 +9,21 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: demon
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: minion_count
+      min: -1
+      max: -1
+      source: '[-1爪牙]'
+      note: 配置调整：爪牙数量 -1。
+  setupNotes:
+    - 配置调整：爪牙数量 -1。
 reminders:
   - 死亡
   - 转变
@@ -69,7 +75,12 @@ abilityData:
       drivenBy: player
     operations:
       - kind: setup_modifier
-        adjustments: []
+        adjustments:
+          - type: minion_count
+            min: -1
+            max: -1
+            source: '[-1爪牙]'
+            note: 配置调整：爪牙数量 -1。
       - kind: choose_player
         count: 1
         source: target

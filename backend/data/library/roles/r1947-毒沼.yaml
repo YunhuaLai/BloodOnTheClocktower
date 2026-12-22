@@ -9,15 +9,21 @@ setup: false
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: minion
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: demon_total
+      min: 0
+      max: 0
+      source: '[无恶魔在场]'
+      note: 配置要求：无恶魔在场。
+  setupNotes:
+    - 配置要求：无恶魔在场。
 reminders:
   - 第一个夜晚
   - 第二个夜晚
@@ -69,6 +75,13 @@ abilityData:
     actor:
       drivenBy: storyteller
     operations:
+      - kind: setup_modifier
+        adjustments:
+          - type: demon_total
+            min: 0
+            max: 0
+            source: '[无恶魔在场]'
+            note: 配置要求：无恶魔在场。
       - kind: learn_role
         roleType: minion
       - kind: death_or_execution_effect

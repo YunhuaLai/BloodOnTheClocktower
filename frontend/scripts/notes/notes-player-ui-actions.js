@@ -20,6 +20,9 @@ function getButtonPhase(button) {
   return { phaseType: phaseType || "", phaseNumber: Number(phaseNumber) || 0 };
 }
 
+// Whose record the button's form shows: a 「是X」 player has two steps in the storyteller's night.
+const getButtonRoleId = (button) => button.closest?.(".story-night-detail")?.dataset.roleId;
+
 export function handlePlayerUiAction(action, button, notes) {
   // The list rows and the roundtable seats open the same sheet. Every edit in it is saved straight away.
   if (action === "open-player") {
@@ -73,6 +76,7 @@ export function handlePlayerUiAction(action, button, notes) {
       Number(button.dataset.row || 0),
       button.dataset.field || "",
       getButtonPhase(button),
+      getButtonRoleId(button),
     );
     if (playerId) {
       persistPlayerDraft(playerId);
@@ -105,6 +109,7 @@ export function handlePlayerUiAction(action, button, notes) {
       button.dataset.section || "target",
       action === "add-roleinfo-row" ? 1 : -1,
       getButtonPhase(button),
+      getButtonRoleId(button),
     );
     persistPlayerDraft(button.dataset.playerId);
     renderNotesPage();
