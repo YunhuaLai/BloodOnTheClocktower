@@ -3,7 +3,7 @@ import { conversationEntries } from "./notes-conversations.js";
 import { countAliveForDay, countPlayersOnDay, findDeadVoteConflict, getDayAliveCount, getDayRecord, getDeadVoteConflicts, getExileThreshold, getNominationVoteStatuses, hasDayPublicSummary, isExileNomination, isNominationComplete, normalizeAliveCount, normalizeVoteSeats, resolveAutomaticDayExecution, resolveDayExecution, resolveDayExiles } from "./notes-day-records.js";
 import { newTimelineTypeOptions, state, timelineTypeOptions } from "../state.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
-import { formatPhaseLabel, getMaxSeatNumber, getPlayerLabel, isTravellerPlayer } from "./notes-core.js";
+import { formatPhaseLabel, getMaxSeatNumber, getPlayerLabel, isStoryShielded, isTravellerPlayer } from "./notes-core.js";
 import { renderNightfallBar } from "./notes-storyteller-phase-bar.js";
 import { cloneSuspectedRoles, onNotesSpaceChange } from "../notes-state.js";
 import { history } from "./notes-history.js";
@@ -701,6 +701,17 @@ function renderComposeEntry(game) {
   `;
 }
 
+// 隐私遮罩开着时，时间线只剩公开的提名、投票和处决；这里说明其余的去了哪里。
+function renderShieldedNotice() {
+  return `
+    <section class="story-privacy-shield">
+      <strong>私密记录已隐藏</strong>
+      <p>技能记录、私人笔记和「记一条」在关闭遮罩后恢复，公开的提名和处决照常记录。</p>
+      <button type="button" class="secondary-link" data-notes-action="toggle-story-privacy">显示私密信息</button>
+    </section>
+  `;
+}
+
 // The top of the tab follows the game's phase (set in the page header): during the day the
 // nomination / vote / execution panel, at night a prominent way to note what was learned.
 // A past day's panel replaces either while it is being filled in.
@@ -712,7 +723,7 @@ function renderPhaseMainAction(game) {
     main = renderDayRecordPanel(game, editingDay, true);
   } else if (game.phaseType === "day") {
     main = renderDayRecordPanel(game, Number(game.phaseNumber) || 1, false) + renderNightfallBar(game);
-  } else {
+  } else if (!isStoryShielded(game)) {
     main = renderComposeEntry(game);
   }
 
@@ -904,9 +915,24 @@ function renderFreeEntry(entry, showPhase) {
   `;
 }
 
+// Under the shield a group keeps only its public summary: abilities, conversations and free entries are the storyteller's.
+function getShownTimelineGroups(game) {
+  const groups = buildTimelineGroups(game);
+  if (!isStoryShielded(game)) {
+    return groups;
+  }
+  return groups.map((group) => {
+    const structured = group.structured.filter((item) => item.isPublic);
+    return { ...group, structured, entries: [], count: structured.length };
+  });
+}
+
 function renderTimelineGroups(game) {
-  const groups = buildTimelineGroups(game).filter((group) => group.count);
+  const groups = getShownTimelineGroups(game).filter((group) => group.count);
   if (!groups.length) {
+    if (isStoryShielded(game)) {
+      return "";
+    }
     return `<div class="empty-state notes-timeline-empty">还没有记录。夜里点「+ 记一条」记下信息，白天在上方记提名和投票。</div>`;
   }
 
@@ -980,6 +1006,16 @@ function renderComposeSheet(game) {
 }
 
 export function renderTimelineTab(game) {
+  if (isStoryShielded(game)) {
+    return `
+      <section class="notes-panel notes-timeline-panel">
+        ${renderShieldedNotice()}
+        ${renderPhaseMainAction(game)}
+        ${renderTimelineGroups(game)}
+      </section>
+    `;
+  }
+
   return `
     <section class="notes-panel notes-timeline-panel">
       ${renderPhaseMainAction(game)}

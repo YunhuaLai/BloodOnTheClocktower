@@ -1,6 +1,7 @@
 import { getActiveGame, onNotesSpaceChange } from "../notes-state.js";
 
-export function replayDialog(game, title) {
+// `canClose` is asked before 关闭 or Esc closes the window; switching to another account closes it regardless.
+export function replayDialog(game, title, canClose = () => true) {
   if (getActiveGame() !== game) return null;
   const dialog = document.createElement("dialog");
   dialog.className = "notes-replay";
@@ -8,7 +9,8 @@ export function replayDialog(game, title) {
   const close = document.createElement("button");
   close.type = "button";
   close.textContent = "关闭";
-  close.onclick = () => dialog.close();
+  close.onclick = () => { if (canClose()) dialog.close(); };
+  dialog.oncancel = event => { if (!canClose()) event.preventDefault(); };
   const heading = document.createElement("h2");
   heading.textContent = title;
   const main = document.createElement("section");
