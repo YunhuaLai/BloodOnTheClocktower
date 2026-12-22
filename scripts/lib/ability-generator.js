@@ -179,7 +179,7 @@ function carryFieldAliases(before, after) {
 
 /**
  * Keep the hand-set `told` of the result fields that come out the same again, right after the label, where
- * the role files have it. Mutates and returns `after`. For the same ability text only: a new text decides anew.
+ * the role files have it. Mutates and returns `after`. The ability text is not compared: look at the marks again after changing it.
  */
 function carryToldMarks(before, after) {
   const oldFields = before?.interactionSchema?.result?.fields || [];
