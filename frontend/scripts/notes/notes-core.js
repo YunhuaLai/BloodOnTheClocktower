@@ -39,6 +39,11 @@ export function getTotalPlayerCount(game) {
   return (game?.players || []).length || Number(game?.playerCount) || 0;
 }
 
+// 说书人开着「隐私遮罩」：手机可能正给别人看，各个页面都只留公开的内容。
+export function isStoryShielded(game) {
+  return game?.mode === "storyteller" && Boolean(game.storyteller?.privacyShield);
+}
+
 export function getMaxSeatNumber(game) {
   const maxSeat = (game?.players || []).reduce(
     (max, player) => Math.max(max, Number(player.seat) || 0),

@@ -10,7 +10,7 @@ import { getJinxesForRoleIds, getJinxRoleLabel, isJinxObservedForRoleIds } from 
 import { app, CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, noteModeOptions, noteTabOptions, roleTypeOrder, scriptModeOptions, state, typeLabels } from "../state.js";
 import { renderThemeToggle } from "../theme.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
-import { formatPhaseLabel, getAliveCount, getStandardSetup, getTotalPlayerCount, getTravellerPlayers } from "./notes-core.js";
+import { formatPhaseLabel, getAliveCount, getStandardSetup, getTotalPlayerCount, getTravellerPlayers, isStoryShielded } from "./notes-core.js";
 import { renderPlayersTab } from "./notes-players-tab-render.js";
 import { getClaimedRole } from "./notes-role-info.js";
 import { renderRoleInfoRoleDatalists } from "./notes-role-info-fields.js";
@@ -425,6 +425,18 @@ function renderGameMetaActions(game) {
   `;
 }
 
+// 这三个窗口会显示真实身份或私人笔记：隐私遮罩开着时不给入口。
+function renderReviewButtons(game) {
+  if (isStoryShielded(game)) {
+    return `<p>隐私遮罩开着，${game.endedAt ? "复盘报告、历史回放和赛后结算" : "历史回放"}已隐藏。</p>`;
+  }
+  return `
+    ${game.endedAt ? '<button type="button" class="secondary-link" data-notes-action="post-report">复盘报告</button>' : ""}
+    <button type="button" class="secondary-link" data-notes-action="phase-replay">历史回放</button>
+    ${game.endedAt ? '<button type="button" class="secondary-link" data-notes-action="settlement">赛后结算</button>' : ""}
+  `;
+}
+
 function renderGameMeta(game) {
   const config = getStandardSetup(game.playerCount);
   const script = getGameScript(game);
@@ -463,9 +475,7 @@ function renderGameMeta(game) {
             <button type="button" class="secondary-link" data-notes-action="game-end">${game.endedAt ? "继续对局" : "结束对局"}</button>
             <button type="button" class="secondary-link" data-notes-action="game-archive">${game.archived ? "取消归档" : game.endedAt ? "归档" : "结束并归档"}</button>
           </div>
-          ${game.endedAt ? '<button type="button" class="secondary-link" data-notes-action="post-report">复盘报告</button>' : ""}
-          <button type="button" class="secondary-link" data-notes-action="phase-replay">历史回放</button>
-          ${game.endedAt ? '<button type="button" class="secondary-link" data-notes-action="settlement">赛后结算</button>' : ""}
+          ${renderReviewButtons(game)}
           ${game.phaseSnapshots?.[phaseIndex(game)] ? '<button type="button" class="secondary-link" data-notes-action="correct-history">用当前判断修正历史判断</button>' :
             phaseIndex(game) < phaseIndex(actualPhase(game)) ? '<p>该阶段没有快照，无法还原当时的判断。</p>' : ""}
           ${renderSwap(game)}
@@ -1390,7 +1400,7 @@ function renderGamePage(notes, game) {
         ${renderHistory()}
       </div>
       <div class="notes-folds">
-        ${fieldKit(game)}
+        ${isStoryShielded(game) ? "" : fieldKit(game)}
         ${renderTimers(getNotesSpaceId(), game.id)}
       </div>
 

@@ -139,7 +139,7 @@ function renderStorytellerPrivacyBar(storyteller) {
     <section class="story-privacy-bar${hidden ? " is-active" : ""}">
       <div>
         <strong>${hidden ? "私密信息已遮挡" : "私密信息可见"}</strong>
-        <span>${hidden ? "身份、伪装、标记和夜间流程均已隐藏。" : "递手机或共享屏幕前建议开启遮罩。"}</span>
+        <span>${hidden ? "身份、伪装、标记、夜间流程和时间线里的私密记录均已隐藏。" : "递手机或共享屏幕前建议开启遮罩。"}</span>
       </div>
       <div class="story-privacy-actions">
         <button

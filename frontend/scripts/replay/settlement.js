@@ -40,7 +40,10 @@ export function benchmark(game, settlement, roles) {
 }
 
 export function openSettlement(game) {
-  const root = replayDialog(game,"赛后结算");
+  // 填好没保存就关闭（按钮或 Esc、手机返回键）会丢掉整张表，先问一句。
+  let unsaved = false;
+  const root = replayDialog(game,"赛后结算",() => !unsaved ||
+    window.confirm("结算有修改还没保存。确定放弃这些修改并关闭？"));
   if (!root) return;
   const saved = game.settlement || {};
   const resolveRole = name => getRoleByLooseName(name,game);
@@ -59,6 +62,7 @@ export function openSettlement(game) {
     return {...read(root,{winner:1,...details}),players:Array.from(root.querySelectorAll("details"),(el,i) =>
       ({id:game.players[i].id,seat:game.players[i].seat,...read(el,fields)}))};
   }
+  root.oninput = () => { unsaved = true; };
   root.querySelector("[data-save]").onclick = () => {
     if (getActiveGame() !== game) return;
     game.settlement = collect();
@@ -67,6 +71,7 @@ export function openSettlement(game) {
       status.textContent = "保存失败，请保留页面并检查存储空间。";
       return;
     }
+    unsaved = false;
     // 胜负类成就看结算：新解锁的写在状态里，同时弹出提示。
     const fresh = announceAchievements();
     status.textContent = fresh.length ? "结算已保存。解锁成就：" + fresh.map(item => item.title).join("、") : "结算已保存";
