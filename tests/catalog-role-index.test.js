@@ -157,3 +157,10 @@ test("a search that only matches draft-script roles explains why the list is emp
   assert.match(elements.get("#roleGrid").innerHTML, /已上架板子里没有匹配的角色/);
   assert.match(elements.get("#roleScopeToggle").textContent, /另有 1 个/);
 });
+
+test("the role search is still there after coming back from a role's page", async (t) => {
+  const { indexes, elements, state } = await loadCatalog(t);
+  state.roleQuery = '占卜"';
+  indexes.renderRoleIndex();
+  assert.match(elements.get("#app").innerHTML, /id="searchInput" type="search" value="占卜&quot;"/);
+});

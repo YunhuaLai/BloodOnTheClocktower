@@ -5,7 +5,7 @@ import { createId } from "../utils.js";
 import { formatPhaseLabel, getResidentPlayers, getStandardSetup, isTravellerPlayer } from "./notes-core.js";
 import { normalizeRoleName } from "./notes-role-info.js";
 import {
-  castSetup, describeCover, getRoleSetupAdjustments, isCoveringRole, isIdentityOverlayRole, isRandomAssignableRole,
+  castSetup, COVER_NOTE_PATTERN, describeCover, getRoleSetupAdjustments, isCoveringRole, isIdentityOverlayRole, isRandomAssignableRole,
   setupCandidates, shuffleItems,
 } from "./notes-setup-planner.js";
 import { renderNotesPage } from "./notes-shell.js";
@@ -130,6 +130,19 @@ function buildRandomSetupNoteLines(game, selectedRoles, cover) {
   return lines;
 }
 
+// 开局备注 without the reminders an earlier deal wrote there: they are about characters that may be gone (「男爵：外来者
+// 数量 +2」 in a game without a 男爵). What the storyteller typed, or changed in a reminder, stays.
+function withoutDealtNotes(notes, game) {
+  const pool = getClaimRoleOptions(game);
+  const dealt = new Set([
+    ...buildRandomSetupNoteLines(game, pool, []),
+    ...pool.filter(isCoveringRole).flatMap((role) => getRoleSetupNotes(role).map((note) => `${role.name}：${note}`)),
+  ]);
+  return String(notes || "").split("\n")
+    .filter((line) => !dealt.has(line) && !COVER_NOTE_PATTERN.test(line))
+    .join("\n").trim();
+}
+
 export function applySetupPlan(button, action) {
   const game = getActiveGame();
   const root = button.closest("[data-planner]");
@@ -229,12 +242,9 @@ function dealRoles(game, selectedRoles, recommended, cover) {
     bluffs: bluffRoles.map((role) => role.name),
   };
   const setupNoteLines = buildRandomSetupNoteLines(game, selectedRoles, cover);
-  if (setupNoteLines.length) {
-    const existingNotes = String(game.storyteller.setupNotes || "").trim();
-    game.storyteller.setupNotes = [existingNotes, ...setupNoteLines]
-      .filter(Boolean)
-      .join("\n");
-  }
+  game.storyteller.setupNotes = [withoutDealtNotes(game.storyteller.setupNotes, game), ...setupNoteLines]
+    .filter(Boolean)
+    .join("\n");
   game.timeline.unshift({
     id: createId("note"),
     type: "info",

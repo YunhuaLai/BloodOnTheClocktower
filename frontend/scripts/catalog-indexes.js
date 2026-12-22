@@ -1,4 +1,5 @@
 import { getRoleScriptLabel, getRoleScriptNames, sortCatalogRoles } from "./catalog-helpers.js";
+import { renderScriptImage } from "./script-image.js";
 import { app, roleTypeOrder, state, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
@@ -132,7 +133,7 @@ export function renderRoleIndex() {
       <div class="catalog-toolbar">
         <label class="search-box">
           <span class="visually-hidden">搜索角色</span>
-          <input id="searchInput" type="search" placeholder="搜索角色、能力关键词或板子" />
+          <input id="searchInput" type="search" value="${escapeHtml(state.roleQuery)}" placeholder="搜索角色、能力关键词或板子" />
         </label>
 
         <div class="filters" aria-label="角色筛选">
@@ -381,7 +382,7 @@ export function renderScripts() {
         return `
         <div class="star-card">${favoriteButton("script",script)}
         <a class="script-card" href="/scripts/${escapeHtml(script.id)}" data-link>
-          <img src="${escapeHtml(script.image)}" alt="${escapeHtml(script.name)}氛围图" loading="lazy" decoding="async" />
+          ${renderScriptImage(script, { lazy: true })}
           <div class="script-body">
             <p class="eyebrow">${escapeHtml(script.en || script.englishName || "未命名")} · ${escapeHtml(script.level || "未分级")}</p>
             <div class="script-card-title">

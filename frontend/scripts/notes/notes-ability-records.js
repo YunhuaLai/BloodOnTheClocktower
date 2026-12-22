@@ -102,6 +102,20 @@ function buildAbilityRecordsForPlayer(game, player, source, role, subject = getR
     .filter(Boolean);
 }
 
+// An item that comes out of a rebuild as it was keeps its time. With a new one the game would differ from the
+// last saved step in nothing the user can see, and 「撤销」 would need an extra press for it.
+function keepRecordTimes(game, previous) {
+  const content = ({ updatedAt, ...item }) => JSON.stringify(item);
+  for (const day of game.dayRecords || []) {
+    for (const item of day.abilityRecords || []) {
+      const before = previous.get(item.id);
+      if (before && before !== item && content(before) === content(item)) {
+        item.updatedAt = before.updatedAt;
+      }
+    }
+  }
+}
+
 function sortAbilityRecords(day) {
   day.abilityRecords.sort((left, right) => left.order - right.order || Number(left.seat) - Number(right.seat));
 }
@@ -122,6 +136,7 @@ export function syncAbilityRecordsForPlayer(game, player, source = "player") {
     nextRecords.push(...buildAbilityRecordsForPlayer(game, player, normalizedSource, overlayRole, asOverlayRole(player, overlayRole)));
   }
   const ownRoleIds = [role?.id, overlayRole?.id].filter(Boolean);
+  const previous = new Map((game.dayRecords || []).flatMap((day) => day.abilityRecords || []).map((item) => [item.id, item]));
 
   // Rebuild this player's main-ability items from the phased records. Items of the current role are
   // replaced everywhere (this also removes copies an older version duplicated into later days);
@@ -140,6 +155,7 @@ export function syncAbilityRecordsForPlayer(game, player, source = "player") {
     getDayRecord(game, dayNumber, true).abilityRecords.push(item);
   });
   syncAcquiredAbilityRecords(game, player, normalizedSource);
+  keepRecordTimes(game, previous);
 }
 
 function syncAcquiredAbilityRecords(game, player, source) {

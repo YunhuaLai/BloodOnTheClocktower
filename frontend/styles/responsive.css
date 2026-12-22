@@ -348,6 +348,13 @@
   display: none;
 }
 
+.notes-pending-link {
+  display: inline-block;
+  padding-block: 10px;
+  color: var(--red);
+  font-weight: 700;
+}
+
 .home-recent-list {
   display: grid;
   gap: 8px;

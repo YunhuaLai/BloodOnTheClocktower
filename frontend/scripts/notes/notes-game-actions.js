@@ -1094,7 +1094,9 @@ export async function importNotesBackupFile(file, onImported = renderNotesPage) 
   } catch (error) {
     if (spaceToken !== getNotesSpaceToken()) return false;
     console.warn("Failed to import game notes", error);
-    window.alert(error instanceof Error ? error.message : "备份导入失败。");
+    window.alert(error instanceof SyntaxError
+      ? "这个文件不是有效的对局备份，可能没有下载完整。没有导入任何对局。"
+      : error instanceof Error ? error.message : "备份导入失败。");
     return false;
   }
 }

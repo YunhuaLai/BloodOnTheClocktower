@@ -661,6 +661,29 @@
   .notes-saved-bulk-actions .secondary-link {
     min-height: 44px;
   }
+
+  /* 伪装: the label gets a row of its own, so that a three-character name fits its field. */
+  .story-grimoire-bluffs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .story-grimoire-bluffs span {
+    grid-column: 1 / -1;
+  }
+
+  .story-grimoire-bluffs input {
+    min-height: 44px;
+    padding: 7px 6px;
+  }
+}
+
+/* 320–359px: the fixed columns give way, or the claim would show a single character. */
+@media (max-width: 359px) {
+  .notes-overview-head,
+  .notes-overview-row {
+    grid-template-columns: 26px 40px minmax(0, 1fr) 84px;
+  }
 }
 
 /* Way out to the encyclopedia: the site top bar is hidden on the notes pages. */

@@ -28,7 +28,7 @@ function session(id) {
   return JSON.stringify({ session: id ? { user: { id }, access_token: "test", refresh_token: "test" } : null });
 }
 
-async function loadFrontend(t, entries = []) {
+async function loadFrontend(t, entries = [], app = null) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-notes-spaces-"));
   fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
@@ -38,7 +38,7 @@ async function loadFrontend(t, entries = []) {
   const originalWindow = global.window;
   const originalDocument = global.document;
   const originalWarn = console.warn;
-  global.document = { querySelector: () => null };
+  global.document = { title: "", querySelector: (selector) => (selector === "#app" ? app : null) };
   global.window = {
     setTimeout,
     clearTimeout,
@@ -250,4 +250,28 @@ test("an in-flight manual backup read cannot add games to the next account", asy
   finishRead(record([game("private-a")]));
   assert.equal(await pending, false);
   assert.deepEqual(notes.ensureNotesState().games, []);
+});
+
+test("the room list says that games of the old app wait to be claimed instead of looking empty", async (t) => {
+  const app = { innerHTML: "" };
+  const { notes, load } = await loadFrontend(t, [[LEGACY_KEY, record([game("old-1"), game("old-2")])]], app);
+  const { renderNotesPage } = await load("notes/notes-shell.js");
+  renderNotesPage();
+  assert.match(app.innerHTML, /有 2 局对局来自旧版应用[^<]*<a class="notes-pending-link" href="\/profile#account" data-link>/);
+  assert.doesNotMatch(app.innerHTML, /暂无保存对局/);
+
+  assert.equal(notes.resolveNotesImport("pending", true), true);
+  renderNotesPage();
+  assert.doesNotMatch(app.innerHTML, /来自旧版应用/);
+  assert.match(app.innerHTML, /old-1/);
+});
+
+test("a file that is no backup is refused in plain words, not with the parser's", async (t) => {
+  const { load } = await loadFrontend(t);
+  const alerts = [];
+  global.window.alert = (text) => alerts.push(text);
+  const { importNotesBackupFile } = await load("notes/notes-game-actions.js");
+  assert.equal(await importNotesBackupFile({ size: 50, text: async () => '{"type":"botc-notes-backup","games":[{' }), false);
+  assert.match(alerts[0], /不是有效的对局备份/);
+  assert.doesNotMatch(alerts[0], /JSON|position/);
 });

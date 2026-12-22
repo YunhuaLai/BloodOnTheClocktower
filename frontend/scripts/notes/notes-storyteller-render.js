@@ -62,7 +62,8 @@ function getStorytellerSetupSummary(game) {
   const config = getStandardSetup(game.playerCount);
   const counts = game.players.filter((player) => !isTravellerPlayer(player)).reduce(
     (result, player) => {
-      const role = getStorytellerRole(player, game);
+      // A 是X marker (酒鬼 ...) takes X's place in the setup, not that of the role the player believes in.
+      const role = findOverlayRole(player, (name) => getRoleByLooseName(name, game)) || getStorytellerRole(player, game);
       if (role?.type && result[role.type] !== undefined) {
         result[role.type] += 1;
       }

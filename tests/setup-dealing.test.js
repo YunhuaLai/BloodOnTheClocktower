@@ -306,3 +306,21 @@ test("卡扎力 and 堤丰之首: the storyteller is told that the minions are n
     assert.match(app.innerHTML, /<p>开局配置：爪牙标记不放进袋子/, "and on the plan");
   }
 });
+
+test("dealing again replaces the reminders of the last deal and keeps what the storyteller typed", async (t) => {
+  const { actions, startGame } = await loadNotes(t);
+  const game = startGame("s001", 8); // 暗流涌动: the 男爵 and the 酒鬼 both leave reminders
+  game().storyteller.setupNotes = "小明第一次玩";
+  let withBaron = 0;
+  for (let deal = 0; deal < 60; deal += 1) {
+    actions.assignRandomStorytellerRoles();
+    const lines = game().storyteller.setupNotes.split("\n");
+    const hasBaron = game().players.some((player) => player.trueRole === "男爵");
+    withBaron += hasBaron;
+    assert.equal(lines[0], "小明第一次玩");
+    assert.equal(new Set(lines).size, lines.length, lines.join("\n"));
+    assert.equal(lines.some((line) => line.startsWith("男爵：")), hasBaron, lines.join("\n"));
+    assert.ok(lines.filter((line) => /拿的是镇民标记/.test(line)).length <= 1);
+  }
+  assert.ok(withBaron > 0 && withBaron < 60, "both kinds of deal were seen");
+});

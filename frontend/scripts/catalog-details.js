@@ -3,6 +3,7 @@ import { getRoleScriptSummary, isPublishedScript, isRoleInPublishedScript } from
 import { setPageMeta } from "./page-head.js";
 import { NOT_FOUND_META, createItemMeta, getLoadErrorMeta } from "./page-meta.js";
 import { detailPath, matchRoute } from "./page-routes.js";
+import { renderScriptImage } from "./script-image.js";
 import { app, roleTypeOrder, state, typeDescriptions, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
@@ -316,7 +317,6 @@ function buildScriptPage(id, catalog, detailsMissing) {
     cleanText(script.mood),
     ...((script.tags || []).map(cleanText).filter(Boolean)),
   ].filter(Boolean);
-  const scriptImage = cleanText(script.image) || "/assets/clock-tower-night.jpg";
   const meta = createItemMeta({
     name: script.name,
     description: overview,
@@ -337,7 +337,7 @@ function buildScriptPage(id, catalog, detailsMissing) {
               : ""
           }
         </div>
-        <img class="detail-image" src="${escapeHtml(scriptImage)}" alt="${escapeHtml(script.name)}氛围图" />
+        ${renderScriptImage({ name: script.name, image: cleanText(script.image) }, { className: "detail-image" })}
       </div>
     </section>
 
