@@ -39,9 +39,10 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
+  needsReview: true
+  reviewReason: 原文「得知一名玩家做错的事」有两种读法：① 说书人说出是谁、做错了什么；② 只说做错的事，不说是谁。现在两格都能记，「做错事的玩家」没有定是否告知。
   tags:
+    - 主动选择
     - 信息型
   termIds:
     - day
@@ -51,14 +52,14 @@ abilityData:
   abilityPattern: player_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: needs_review
+    confidence: 0.45
     timing:
       phase: each_day
       event: null
       frequency: once_per_day
     actor:
-      drivenBy: storyteller
+      drivenBy: player
     operations:
       - kind: learn_player
         count: 1
@@ -67,8 +68,8 @@ abilityData:
     phaseTiming: each_day
     eventTiming: null
     usagePattern: once_per_day
-    activationMode: passive
-    drivenBy: storyteller
+    activationMode: active
+    drivenBy: player
     recordable: true
   interactionSchema:
     target:
@@ -81,12 +82,22 @@ abilityData:
       fields:
         - key: seat
           type: seat
-          label: 得知玩家
-          required: true
+          label: 做错事的玩家
+          required: false
           optionsSource: null
           options: null
           min: 1
           max: 15
+          placeholder: null
+        - key: note
+          type: text
+          label: 他做错的事
+          told: true
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
           placeholder: null
   deduction:
     status: manual

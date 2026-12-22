@@ -42,64 +42,85 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 每晚
-    - 主动选择
+    - 死亡触发
   termIds:
     - night
     - death
     - outsider
     - demon
-  abilityPattern: choose_player_death
+  abilityPattern: death_trigger
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第一批（按中文原文核对）
     timing:
-      phase: each_night_star
-      event: null
-      frequency: once_per_night
+      phase: null
+      event: on_death
+      frequency: once
     actor:
-      drivenBy: player
+      drivenBy: storyteller
     operations:
       - kind: choose_player
         count: 2
         source: target
+      - kind: learn_boolean
+        question: demon_check
       - kind: death_or_execution_effect
+      - kind: event_trigger
+        eventTiming: on_death
   abilityMeta:
-    pageType: pick_and_record
-    phaseTiming: each_night_star
-    eventTiming: null
-    usagePattern: once_per_night
-    activationMode: active
-    drivenBy: player
+    pageType: event_triggered
+    phaseTiming: null
+    eventTiming: on_death
+    usagePattern: once
+    activationMode: conditional
+    drivenBy: storyteller
     recordable: true
   interactionSchema:
     target:
-      repeatMode: sequence
-      defaultRows: 3
+      repeatMode: once
+      defaultRows: 1
       fields:
         - key: seat1
           type: seat
           label: 选择1
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          legacyOnly: true
         - key: seat2
           type: seat
           label: 选择2
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          legacyOnly: true
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: changed
+          type: boolean
+          label: 恶魔改变了能力
+          told: false
+          required: false
+          optionsSource: custom
+          options:
+            - 'yes'
+            - 'no'
+          min: null
+          max: null
+          placeholder: null
+          tone: neutral

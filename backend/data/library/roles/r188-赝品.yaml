@@ -40,8 +40,8 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
+  needsReview: true
+  reviewReason: 原文「你拥有一个在场爪牙的能力」没有写赝品是否知道自己拥有哪个爪牙的能力：① 首夜由说书人告知；② 不告知，只有没有其他爪牙、由他自己选择时才知道。现在「拥有的爪牙能力」没有定是否告知。
   tags:
     - 首夜
     - 主动选择
@@ -49,11 +49,11 @@ abilityData:
     - night
     - first-night
     - minion
-  abilityPattern: choose_player_effect
+  abilityPattern: target_role_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: needs_review
+    confidence: 0.45
     timing:
       phase: first_night
       event: null
@@ -64,6 +64,10 @@ abilityData:
       - kind: choose_player
         count: 1
         source: target
+      - kind: choose_role
+        source: target
+      - kind: learn_role_at_target
+        targetSource: target
   abilityMeta:
     pageType: pick_and_record
     phaseTiming: first_night
@@ -77,16 +81,43 @@ abilityData:
       repeatMode: once
       defaultRows: 1
       fields:
+        - key: role
+          type: role
+          label: 选择的爪牙（无其他爪牙时）
+          required: false
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          roleTypes:
+            - minion
         - key: seat
           type: seat
           label: 选择对象
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          legacyOnly: true
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: ability_role
+          type: role
+          label: 拥有的爪牙能力
+          required: false
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          roleTypes:
+            - minion
+  deduction:
+    status: record_only
+    source: manual
+    label: 只记录行动，不作为信息校验

@@ -1,4 +1,6 @@
 id: r608
+notesRules:
+  afterDeath: true
 englishName: kumujiaotu
 name: 枯木教徒
 type: minion
@@ -49,27 +51,32 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 每晚
     - 设置
     - 主动选择
+    - 信息型
   termIds:
     - night
     - setup
     - first-night
     - poisoned
+    - information
     - death
     - evil
     - minion
     - demon
-  abilityPattern: target_role_info
+  abilityPattern: choose_player_effect
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第一批（按中文原文核对）
     timing:
       phase: each_night
       event: null
@@ -107,7 +114,7 @@ abilityData:
       fields:
         - key: seat
           type: seat
-          label: 选择对象
+          label: 祭品（前三夜）
           required: false
           optionsSource: null
           options: null
@@ -120,7 +127,8 @@ abilityData:
       fields:
         - key: role1
           type: role
-          label: 得知角色1
+          label: 伪装1
+          told: true
           required: true
           optionsSource: current_script_roles
           options: null
@@ -128,9 +136,12 @@ abilityData:
           max: null
           placeholder: null
           nightScope: first
+          roleTypes:
+            - good
         - key: role2
           type: role
-          label: 得知角色2
+          label: 伪装2
+          told: true
           required: true
           optionsSource: current_script_roles
           options: null
@@ -138,9 +149,12 @@ abilityData:
           max: null
           placeholder: null
           nightScope: first
+          roleTypes:
+            - good
         - key: role3
           type: role
-          label: 得知角色3
+          label: 伪装3
+          told: true
           required: true
           optionsSource: current_script_roles
           options: null
@@ -148,9 +162,12 @@ abilityData:
           max: null
           placeholder: null
           nightScope: first
+          roleTypes:
+            - good
         - key: seat
           type: seat
-          label: 得知玩家
+          label: 谁是枯木（第三夜结束时）
+          told: true
           required: false
           optionsSource: null
           options: null
@@ -159,8 +176,7 @@ abilityData:
           placeholder: null
           nightScope: later
   deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：身份信息
-    templates: []
+    status: world_effect
+    source: manual
     effectType: poison_drunk
+    note: 第三个夜晚结束时，一名祭品变成邪恶的枯木，其余祭品中毒。

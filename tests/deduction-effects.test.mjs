@@ -113,6 +113,13 @@ test("the Trouble Brewing roles carry their world effects in YAML", () => {
   assert.equal(redHerringOf(loadRole("r005")), null);
 });
 
+// 石像鬼 is the 酒鬼 under another name ("你不知道你是酒鬼。你以为你是一个镇民角色，但其实你不是。").
+test("a homebrew role that is the 酒鬼 in all but name counts as one", () => {
+  const effects = collectEffects(["r004", "r763"].map(loadRole));
+  assert.deepEqual(effects.selfMalfunction.map(({ role }) => role.name), ["石像鬼"]);
+  assert.equal(effects.genericMalfunction, false);
+});
+
 function players(count, extra = {}) {
   return Array.from({ length: count }, (_, index) => ({
     id: `p${index + 1}`,

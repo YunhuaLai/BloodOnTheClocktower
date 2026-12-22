@@ -46,18 +46,16 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 首夜
     - 每晚
     - 设置
     - 主动选择
+    - 信息型
   termIds:
     - day
     - night
     - setup
-    - first-night
+    - information
     - vote
     - execution
     - alive
@@ -66,8 +64,13 @@ abilityData:
   abilityPattern: target_boolean_check
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第一批（按中文原文核对）
     timing:
       phase: each_night_star
       event: null
@@ -93,7 +96,7 @@ abilityData:
     phaseTiming: each_night_star
     eventTiming: null
     usagePattern: once_per_night
-    activationMode: active
+    activationMode: conditional
     drivenBy: player
     recordable: true
   interactionSchema:
@@ -104,7 +107,7 @@ abilityData:
         - key: seat
           type: seat
           label: 查验对象
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
@@ -118,9 +121,9 @@ abilityData:
       fields:
         - key: answer
           type: boolean
-          label: 是否
+          label: 角色类型相同
           told: true
-          required: true
+          required: false
           optionsSource: custom
           options:
             - 'yes'
@@ -129,7 +132,6 @@ abilityData:
           max: null
           placeholder: null
   deduction:
-    status: world_effect
-    source: inferred
-    effectType: action_history
-    note: ''
+    status: manual
+    source: manual
+    label: 信息型角色，但需要人工语义归类

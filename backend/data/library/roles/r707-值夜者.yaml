@@ -39,20 +39,25 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 每晚
     - 主动选择
+    - 信息型
   termIds:
     - night
+    - information
     - death
     - townsfolk
   abilityPattern: player_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第一批（按中文原文核对）
     timing:
       phase: each_night_star
       event: null
@@ -64,8 +69,10 @@ abilityData:
         count: 1
         source: target
       - kind: learn_character_type
+      - kind: learn_boolean
+        question: boolean_check
       - kind: learn_player
-        count: 1
+        count: 3
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: pick_and_record
@@ -82,7 +89,7 @@ abilityData:
       fields:
         - key: seat
           type: seat
-          label: 查验对象（每局一次）
+          label: 想问死因的玩家（每局一次）
           required: false
           optionsSource: null
           options: null
@@ -95,7 +102,7 @@ abilityData:
       fields:
         - key: seat
           type: seat
-          label: 得知玩家
+          label: 当晚死亡1
           told: true
           required: true
           optionsSource: null
@@ -103,9 +110,32 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          distinctGroup: check
+        - key: seat2
+          type: seat
+          label: 当晚死亡2
+          told: true
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          distinctGroup: check
+        - key: seat3
+          type: seat
+          label: 当晚死亡3
+          told: true
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          distinctGroup: check
         - key: character_type
           type: character_type
-          label: 角色类型（每局一次）
+          label: 死于哪种角色
           told: true
           required: false
           optionsSource: character_types
@@ -113,3 +143,19 @@ abilityData:
           min: null
           max: null
           placeholder: null
+        - key: no_death
+          type: boolean
+          label: 当晚无人死亡
+          told: true
+          required: false
+          optionsSource: custom
+          options:
+            - 'yes'
+            - 'no'
+          min: null
+          max: null
+          placeholder: null
+  deduction:
+    status: manual
+    source: manual
+    label: 信息型角色，但需要人工语义归类

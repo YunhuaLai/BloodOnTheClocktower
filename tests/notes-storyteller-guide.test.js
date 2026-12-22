@@ -278,8 +278,8 @@ test("a true role filled in by hand leaves a game that reads back the same, so c
 test("枯木教徒: after the third night a blank choice is not pointed out", async (t) => {
   const page = await loadGuide(t, { 1: "枯木教徒", 2: "占卜师" }, { phaseType: "night", phaseNumber: 4 });
   page.goTo("枯木教徒");
-  assert.match(page.step(), /选择对象/);
-  assert.doesNotMatch(page.step(), /得知角色/);
+  assert.match(page.step(), /祭品（前三夜）/);
+  assert.doesNotMatch(page.step(), /伪装/);
   page.tap("guide-done");
   page.goTo("占卜师");
   page.tap("guide-done");

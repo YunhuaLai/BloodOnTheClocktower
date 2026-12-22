@@ -40,8 +40,8 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
+  needsReview: true
+  reviewReason: 原文「你会得知他的角色」没有写中毒玩家更换后是否再得知一次：① 只在首夜得知（首夜提醒有占位，其他夜晚没有，夜序也只排了首夜）；② 每次换人中毒，当晚都得知新中毒玩家的角色。现在每晚都能记，但只有首夜会提示说书人。
   tags:
     - 首夜
     - 每晚
@@ -57,12 +57,12 @@ abilityData:
   abilityPattern: role_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: needs_review
+    confidence: 0.45
     timing:
       phase: each_night
       event: null
-      frequency: once_per_night
+      frequency: variable
     actor:
       drivenBy: storyteller
     operations:
@@ -74,7 +74,7 @@ abilityData:
     pageType: record_result_only
     phaseTiming: each_night
     eventTiming: null
-    usagePattern: once_per_night
+    usagePattern: variable
     activationMode: passive
     drivenBy: storyteller
     recordable: true
@@ -89,17 +89,26 @@ abilityData:
       fields:
         - key: role
           type: role
-          label: 得知角色
+          label: 中毒玩家的角色
           told: true
-          required: true
+          required: false
           optionsSource: current_script_roles
           options: null
           min: null
           max: null
           placeholder: null
+        - key: seat
+          type: seat
+          label: 中毒的玩家
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
   deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：身份信息
-    templates: []
+    status: world_effect
+    source: manual
     effectType: poison_drunk
+    note: 说书人让一名存活玩家中毒；他被镇民选择后，改为那个镇民中毒。

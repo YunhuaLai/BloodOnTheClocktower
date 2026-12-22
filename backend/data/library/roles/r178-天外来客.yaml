@@ -40,8 +40,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 每晚
@@ -50,11 +48,16 @@ abilityData:
     - first-night
     - information
     - townsfolk
-  abilityPattern: no_input
+  abilityPattern: status_effect
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第一批（按中文原文核对）
     timing:
       phase: each_night
       event: null
@@ -62,21 +65,37 @@ abilityData:
     actor:
       drivenBy: storyteller
     operations:
-      - kind: passive_rule
+      - kind: learn_player
+        count: 1
   abilityMeta:
-    pageType: no_input
+    pageType: record_result_only
     phaseTiming: each_night
     eventTiming: null
     usagePattern: once_per_night
     activationMode: passive
     drivenBy: storyteller
-    recordable: false
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 3
+      fields:
+        - key: seat
+          type: seat
+          label: 信息无意义的玩家
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: poison_drunk
+    note: 每个夜晚由说书人选一名玩家，他当晚的信息毫无意义。
