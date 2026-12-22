@@ -30,6 +30,8 @@ remindersGlobal: []
 firstNightReminder: 你的首个夜晚，你得知一个不在场的外来者。
 otherNightReminder: 如果梅花在今晚死亡，一名在场的外来者疯狂生长，即使他受到诅咒。梅花生长后，改为所有在场的外来者。
 ability: 你的首个夜晚，你得知一个不在场的外来者。当你在夜晚死亡时，一名在场的外来者无视诅咒疯狂生长。生长：你获得，当你在夜晚死亡时，在场的外来者无视诅咒疯狂生长。[+1/-1外来者]
+notesRules:
+  afterDeath: true
 abilityData:
   schemaVersion: 2
   generatedFromOfficial: true
