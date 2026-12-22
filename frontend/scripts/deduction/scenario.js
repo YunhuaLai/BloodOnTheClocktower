@@ -49,7 +49,7 @@ export function constrain(problem, world, context, constraints) {
       continue;
     }
     const info = context.seatInfo.get(seat);
-    const valid = rule.kind === "drunk" ? info?.canBeDrunk && !hasEvil(world,seat) : info && !info.sober;
+    const valid = rule.kind === "drunk" ? info?.canBeDrunk && !hasEvil(world,seat) : Boolean(info);
     problem.addItem({ scenario:true, seat:null, need:1,
       candidates:valid ? descriptors.map(item => problem.hypothesis(item)) : [] });
   }

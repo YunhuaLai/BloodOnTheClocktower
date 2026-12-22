@@ -4,6 +4,9 @@
 const COSTS = {
   // Hypotheses (explain.js). Seat-level ones are charged once, however many failures they explain.
   markedMalfunction: 1, // the user marked this seat drunk/poisoned
+  // Added once for a seat the user marked sober (清), when some hypothesis says it was drunk or poisoned after
+  // all. Not ruled out: the mark may only say how the player is now, set after they recovered.
+  markedSober: 2,
   drunk: 8, // drunk(seat): unreliable all game; takes an outsider slot (doc start value 6)
   poisonFirstNight: 8, // poisoned(seat, night): first night a source poisons this target
   poisonRepeatNight: 3, // each further night the same source poisons the same target

@@ -141,3 +141,98 @@ test("推理输入带上旅行者的加入阶段，以及已离场旅行者当�
   game.departures = Array.from({length:MAX_DEPARTURES + 5},(_,index) => ({...game.departures[0],id:`x${index}`}));
   assert.equal(buildDeductionInput(game).departures.length,MAX_DEPARTURES);
 });
+
+const seatOf = (condition,extra) => ({id:"a",seat:1,status:"alive",claim:"",alignment:"unknown",...(condition ? {condition} : {}),...extra});
+const markedGame = (condition,extra) => ({...night(1),furthestPhase:night(1),mode:"player",playerCount:1,dayRecords:[],players:[seatOf(condition)],...extra});
+
+test("醉、毒、清醒的标记传给推理，没有标记的输入不多出字段", async () => {
+  const {buildDeductionInput} = await replay;
+  const plain = JSON.stringify(buildDeductionInput(markedGame()));
+  assert.doesNotMatch(plain,/condition/);
+  assert.equal(JSON.stringify(buildDeductionInput(markedGame("unknown"))),plain);
+  for (const condition of ["poisoned","drunk","sober"]) {
+    assert.equal(buildDeductionInput(markedGame(condition)).players[0].condition,condition);
+  }
+});
+
+test("公开视角不带醉毒标记，说书人局的真实醉毒两种视角都不带", async () => {
+  const {buildDeductionInput,restorePhase,publicPhase,advance} = await replay;
+  for (const condition of ["poisoned","drunk","sober"]) {
+    for (const mode of ["player","storyteller"]) {
+      const game = markedGame(condition,{mode});
+      advance(game,day(1));
+      for (const at of [night(1),day(1)]) { // the snapshot and the live game
+        const views = mode === "player" ? ["public"] : ["public","player"];
+        for (const view of views) {
+          assert.doesNotMatch(JSON.stringify(buildDeductionInput(game,{at,view})),/condition|poisoned|drunk|sober/);
+          assert.doesNotMatch(JSON.stringify(restorePhase(game,{at,view})),/condition|poisoned|drunk|sober/);
+        }
+        assert.doesNotMatch(JSON.stringify(publicPhase(game,roles,at)),/condition|poisoned|drunk|sober/);
+      }
+    }
+  }
+});
+
+test("回看历史阶段用当时的醉毒标记，补改当时的判断才会变", async () => {
+  const {buildDeductionInput,savePhase,advance} = await replay;
+  const game = markedGame("unknown");
+  const conditionAt = at => buildDeductionInput(game,{at}).players[0].condition;
+  advance(game,day(1));
+  game.players[0].condition = "poisoned";
+  advance(game,night(2));
+  game.players[0].condition = "sober";
+  assert.deepEqual([night(1),day(1),night(2)].map(conditionAt),[undefined,"poisoned","sober"]);
+  // Back on day 1: still that day's mark until the user corrects it.
+  advance(game,day(1));
+  assert.equal(conditionAt(day(1)),"poisoned");
+  savePhase(game,null,true);
+  assert.deepEqual([night(1),day(1),night(2)].map(conditionAt),[undefined,"sober","sober"]);
+});
+
+test("笔记里的醉毒标记改变推理结果：标了中毒的占卜师，三条错误信息只收一次最低代价", async () => {
+  const {buildDeductionInput} = await replay;
+  const {analyzeWorlds} = await import("../frontend/scripts/deduction/scorer.js");
+  const {COSTS} = await import("../frontend/scripts/deduction/costs.js");
+  const yaml = require("js-yaml");
+  const directory = "backend/data/library/roles";
+  const catalog = {scripts:[],roles:fs.readdirSync(directory).filter(name => /^r0(0[1-9]|1\d|2[0-2])-/.test(name))
+    .map(name => yaml.load(fs.readFileSync(directory + "/" + name,"utf8")))};
+  const fixture = require("./fixtures/deduction/baseline-games.js").find(item => item.id === "poisoned-repeat");
+  const analyze = condition => {
+    const game = {...structuredClone(fixture.game),...night(3),furthestPhase:night(3)};
+    game.players.forEach(p => { if (p.roleInfo) p.roleInfo.roleId = catalog.roles.find(role => role.name === p.claim).id; });
+    game.players.find(p => p.seat === 4).condition = condition;
+    return analyzeWorlds(buildDeductionInput(game,{roles:catalog.roles}),catalog);
+  };
+  const truth = ({results}) => results.find(({world}) => world.demonSeat === 6 && String(world.minionSeats) === "3");
+  const plain = analyze("unknown"), poisoned = analyze("poisoned"), sober = analyze("sober");
+  const types = result => result.hypotheses.map(item => item.type);
+  assert.ok(!types(truth(plain)).includes("marked_poison"));
+  assert.ok(types(truth(poisoned)).includes("marked_poison"));
+  assert.equal(truth(poisoned).cost,poisoned.results[0].cost);
+  // One poisoning on three nights becomes the mark.
+  assert.equal(truth(plain).cost - truth(poisoned).cost,COSTS.poisonFirstNight + 2*COSTS.poisonRepeatNight - COSTS.markedMalfunction);
+  // Marked sober only after three nights of wrong answers: a little dearer, still explained.
+  assert.equal(truth(sober).cost - truth(plain).cost,COSTS.markedSober);
+  assert.deepEqual(types(truth(sober)),types(truth(plain)));
+  assert.ok(sober.results.flatMap(types).every(type => type !== "unexplained"));
+});
+
+test("一份旧快照的输入：按当时引擎有的字段比较",async () => {
+  const {buildDeductionInput,inputForEngine} = await replay;
+  const traveller = {id:"t",seat:3,claim:"",status:"alive",isTraveller:true,joinedDay:2,joinedPhase:day(2)};
+  const game = {...day(3),mode:"player",playerCount:2,players:[{id:"a",seat:1,status:"alive",condition:"poisoned"},{id:"b",seat:2,status:"alive"},traveller],
+    departures:[{id:"gone",joinedPhase:day(1),leftPhase:day(2),seats:[{at:day(1),seat:4}]}],seatHistory:[]};
+  const input = buildDeductionInput(game);
+  const has = engine => {
+    const json = JSON.stringify(inputForEngine(input,engine));
+    return ["departures","joinedPhase","condition"].filter(key => json.includes('"' + key + '"'));
+  };
+  assert.deepEqual(has("3.8"),["departures","joinedPhase","condition"]);
+  assert.deepEqual(has("3.10"),["departures","joinedPhase","condition"]);
+  assert.deepEqual(has("3.7"),["departures","joinedPhase"]);
+  assert.deepEqual(has("3.6"),[]);
+  assert.equal(JSON.stringify(inputForEngine(input,"3.8")),JSON.stringify(input));
+  // Exactly what the page sent before 3.7: the same fields in the same order.
+  assert.equal(JSON.stringify(inputForEngine(input,"3.6").players[2]),'{"seat":3,"isTraveller":true,"joinedDay":2,"status":"alive","claim":""}');
+});

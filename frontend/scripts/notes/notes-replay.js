@@ -106,6 +106,8 @@ export function restorePhase(game, { at = phase(game), view = "player", deductio
     const current = game.players.find(q => q.id === p.id) || p;
     const player = pick(p,"id seat isTraveller seatType joinedDay status");
     if (view !== "public") Object.assign(player,pick(p,judgement));
+    // In a storyteller's game the drunk/poisoned mark is the real state, not a judgement.
+    if (game.mode === "storyteller" && view === "player") delete player.condition;
     if (p.death && by(p.death,at)) player.death = pick(p.death,view === "public" ? "phaseType phaseNumber" : "phaseType phaseNumber cause");
     const claims = list(current.claimHistory).filter(c => (visible(c,at,view) ||
       (live && view === "player" && !c.occurredPhase && c.visibility !== "storyteller")) && !by(c.withdrawnPhase,at));
@@ -161,12 +163,24 @@ function departuresBefore(game, source, view) {
   });
 }
 
+// The fields buildDeductionInput gained later, by the minor version of the first engine (3.x) that reads them.
+const GAINED = [[7,["joinedPhase","departures"]],[8,["condition"]]];
+// The input as the notes page built it for an earlier engine: the same records without those fields.
+export function inputForEngine(input, engine) {
+  const minor = Number(/^3\.(\d+)/.exec(engine)?.[1] ?? 0);
+  const later = new Set(GAINED.filter(([since]) => since > minor).flatMap(([,fields]) => fields));
+  const known = value => Object.fromEntries(Object.entries(value).filter(([key]) => !later.has(key)));
+  return { ...known(input), players:input.players.map(known) };
+}
+
 export function buildDeductionInput(game, options = {}) {
   const source = restorePhase(game,{...options,deduction:true});
   const departures = departuresBefore(game,source,options.view);
   // Whether a traveller was there the night before the day they joined. Snapshots do not have it.
   const joined = p => p.isTraveller ? pick([...game.players,...list(game.departures)].find(q => q.id === p.id),"joinedPhase") : {};
+  // Left out when the user marked nothing: the input of such a game, and the digest history.js compares, stay the same.
+  const marked = p => ["poisoned","drunk","sober"].includes(p.condition) ? pick(p,"condition") : {};
   return { ...pick(source,"scriptMode scriptId customRoleIds playerCount phaseType phaseNumber dayRecords"),
-    players:source.players.map(p => ({ ...pick(p,"seat isTraveller seatType joinedDay status death alignment tags claim roleInfo"), ...joined(p) })),
+    players:source.players.map(p => ({ ...pick(p,"seat isTraveller seatType joinedDay status death alignment tags claim roleInfo"), ...marked(p), ...joined(p) })),
     ...(departures.length ? { departures } : {}) };
 }

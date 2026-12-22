@@ -1,7 +1,7 @@
 import { state, noteStatusOptions, noteAlignmentOptions } from "../state.js";
 import { escapeHtml as esc, getOptionLabel } from "../utils.js";
 import { actualPhase, buildDeductionInput, phaseIndex, restorePhase } from "../notes/notes-replay.js";
-import { digest, summarizePhase } from "../notes/notes-phase-summary.js";
+import { inputChange, summarizePhase } from "../notes/notes-phase-summary.js";
 import { loadWorldlineAnalysis } from "../notes/notes-analysis-client.js";
 import { renderConflictNotice, renderSeatSummary } from "../notes/notes-worldline-summary-render.js";
 import { replayDialog } from "./dialog.js";
@@ -40,6 +40,10 @@ function seats(game,restored,view,hasSnapshot) {
   }).join("");
 }
 
+const changes = {
+  engine:"<p>记录没有改动。新版引擎会多用旅行者进出的阶段和「醉/毒」「清」标记，结果可能不同。</p>",
+  records:"<p>输入已变化，可能有补录或修正。</p>",
+};
 function summary(data,players) {
   if (!data) return "<p>未记录</p>";
   return `<p>引擎 ${esc(data.engine)} · 规则 ${esc(data.rules)} · 输入 ${esc(data.input)}</p>
@@ -72,7 +76,7 @@ export function openHistory(game) {
     const input = buildDeductionInput(game,options);
     area.innerHTML = circle(restored.players,at) + "<ul>" + seats(game,restored,view,Boolean(snapshot)) + "</ul>" +
       "<h3>当时分析</h3>" + summary(old,restored.players) +
-      (old && old.input !== digest(input) ? "<p>输入已变化，可能有补录或修正。</p>" : "") +
+      (old && changes[inputChange(old,input)] || "") +
       "<h3>新版重算</h3><section>计算中…</section>";
     try {
       const result = await loadWorldlineAnalysis(input,null,[],view);

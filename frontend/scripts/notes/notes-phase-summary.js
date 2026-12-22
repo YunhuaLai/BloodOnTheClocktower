@@ -1,4 +1,4 @@
-import { actualPhase, buildDeductionInput } from "./notes-replay.js";
+import { actualPhase, buildDeductionInput, inputForEngine } from "./notes-replay.js";
 import { getCachedWorldlineAnalysis } from "./notes-analysis-client.js";
 import { selectDeductionCatalog } from "../deduction/catalog-subset.js";
 import { state } from "../state.js";
@@ -9,6 +9,13 @@ export function digest(value) {
   let hash = 2166136261;
   for (let i = 0; i < json.length; i++) hash = Math.imul(hash ^ json.charCodeAt(i),16777619);
   return json.length + "-" + (hash >>> 0).toString(16);
+}
+
+// Whether the input of a recorded summary is still the same: "" when it is, "engine" when only the engine
+// has come to read more of the same records, "records" when those were changed or added to.
+export function inputChange(recorded, input) {
+  if (recorded.input === digest(input)) return "";
+  return recorded.input === digest(inputForEngine(input,recorded.engine)) ? "engine" : "records";
 }
 
 export function summarizePhase(input, analysis, view) {

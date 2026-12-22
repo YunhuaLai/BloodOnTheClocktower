@@ -41,7 +41,7 @@ function getAnalysisSignature(game, rules, analysisMode) {
     lastScripts = state.scripts;
     rulesRevision++;
   }
-  return JSON.stringify(["3.7", rulesRevision, game, rules, analysisMode]);
+  return JSON.stringify(["3.8", rulesRevision, game, rules, analysisMode]);
 }
 
 function staleError() {

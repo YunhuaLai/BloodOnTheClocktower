@@ -1,7 +1,7 @@
 // User-facing texts for explain.js: the entries shown for a chosen set of hypotheses, and the
 // per-source evil lies.
 import { COSTS } from "./costs.js";
-import { hypothesisCost } from "./explain-problem.js";
+import { doubtedSeats, hypothesisCost } from "./explain-problem.js";
 import { assignHolders, countSeats, lowestSeat } from "./holders.js";
 
 function seatText(seats) {
@@ -183,6 +183,19 @@ function describeHypotheses(problem, indexes, requirements, context) {
       cost: hypothesisCost(hypothesis) + extra,
       covers: [],
     });
+  });
+
+  // The first entry to doubt a sober mark has the charge for it.
+  let doubts = 0;
+  indexes.forEach((index) => {
+    const doubted = doubtedSeats(problem, index) & ~doubts;
+    if (doubted) {
+      doubts |= doubted;
+      const seats = [...context.seatInfo.keys()].filter((seat) => doubted & (1 << seat));
+      const entry = entries.get(entryOf.get(index));
+      entry.cost += COSTS.markedSober * seats.length;
+      entry.text += `（${seatText(seats)}标了「清」，成本更高）`;
+    }
   });
 
   return { entries, entryOf };
