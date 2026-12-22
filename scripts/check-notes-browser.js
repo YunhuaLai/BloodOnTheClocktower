@@ -16,7 +16,22 @@ async function exercise(browser, url, root, width, mode) {
   page.on("dialog", dialog => dialog.accept());
   page.setDefaultTimeout(15000);
   const action = name => page.locator('[data-notes-action="' + name + '"]');
-  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("botc-game-notes-v3:guest"))?.games || []);
+  // 用页面自己的模块读本机存着的对局：索引里只有 id 和版本，正文在各自的键或 IndexedDB 里。
+  const saved = () => page.evaluate(async () => {
+    const main = document.querySelector('script[type="module"][src*="/v/"]').src;
+    const { hydrateNotesStorage, readSpace } = await import(main.replace("main.js", "notes/notes-storage.js"));
+    await hydrateNotesStorage();
+    const key = "botc-game-notes-v3:guest";
+    return (readSpace(localStorage, key, localStorage.getItem(key))?.slots || []).map(({ game, missing }) =>
+      missing ? { title: "missing" } : { title: game.title, mode: game.mode, phaseType: game.phaseType });
+  });
+  const waitForSaved = async (done, what) => {
+    const deadline = Date.now() + 15000;
+    while (!done(await saved())) {
+      if (Date.now() > deadline) throw Error("Not saved in time: " + what);
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+  };
   const version = () => page.locator('script[type="module"][src*="/v/"]').first().getAttribute("src");
   try {
     await page.goto(url, { waitUntil: "domcontentloaded" });
@@ -24,7 +39,7 @@ async function exercise(browser, url, root, width, mode) {
     await page.waitForFunction(() => navigator.serviceWorker.controller, null, {timeout: 60000});
     const before = await version();
     await page.locator("[data-notes-import]").setInputFiles("tests/fixtures/notes-backup-legacy-v2.json");
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem("botc-game-notes-v3:guest"))?.games?.length === 2);
+    await waitForSaved(games => games.length === 2, "imported games");
     await page.goto(url, { waitUntil: "domcontentloaded" });
     await action("new-game").click();
     await action("set-setup-mode").and(page.locator('[data-mode="' + mode + '"]')).click();
@@ -37,9 +52,7 @@ async function exercise(browser, url, root, width, mode) {
     await next.waitFor();
     await context.setOffline(true);
     await next.click();
-    const waitForDay = () => page.waitForFunction(title =>
-      JSON.parse(localStorage.getItem("botc-game-notes-v3:guest"))?.games.some(g => g.title === title && g.phaseType === "day"), title);
-    await waitForDay();
+    await waitForSaved(games => games.some(g => g.title === title && g.phaseType === "day"), "first day");
     async function reopen() {
       await page.reload({ waitUntil: "domcontentloaded" });
       const card = action("open-game").filter({ hasText: title });

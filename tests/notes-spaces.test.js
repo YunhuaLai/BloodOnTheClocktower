@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { readStoredNotes } = require("./fixtures/stored-notes.js");
 
 const GUEST_KEY = "botc-game-notes-v3:guest";
 const PENDING_KEY = "botc-game-notes-v3:pending";
@@ -126,7 +127,7 @@ test("guest games require each account's explicit decision and stay available in
   assert.equal(notes.getNotesImportOptions().guest, 1);
   assert.equal(notes.resolveNotesImport("guest", true), true);
   assert.equal(notes.resolveNotesImport("guest", true), false);
-  assert.deepEqual(JSON.parse(storage.get(accountKey("b"))).games.map(({ id }) => id), ["guest"]);
+  assert.deepEqual(readStoredNotes(storage, accountKey("b")).games.map(({ id }) => id), ["guest"]);
   notes.switchNotesSpace("a");
   assert.equal(notes.getNotesImportOptions().guest, 0);
   notes.switchNotesSpace();
@@ -232,7 +233,7 @@ test("cloud data and base commit together, while only local saves record new del
   blocked.delete(accountKey("a"));
   assert.equal(notes.commitNotesCloudChanges(commit), true);
   assert.equal(notes.ensureNotesState().games[0].title, "updated remotely");
-  assert.deepEqual(JSON.parse(storage.get(accountKey("a"))).sync, sync);
+  assert.deepEqual(readStoredNotes(storage, accountKey("a")).sync, sync);
   notes.ensureNotesState().games.pop();
   assert.equal(notes.saveNotesState({ immediate: true, touch: false }), true);
   assert.deepEqual([...notes.getNotesDeletedGameIds()], ["local"]);

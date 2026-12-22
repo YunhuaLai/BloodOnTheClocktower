@@ -57,7 +57,8 @@ npm run validate:data
 - `frontend/scripts/`：`router.js`（前端路由）、`state.js`（全局状态与常量）、`catalog-*.js`（百科页面）；`routes/notes.js` 是 `/notes` 按需加载的入口
 - `frontend/scripts/notes/`：对局笔记页，按 `*-render.js`（渲染）/ `*-actions.js`（交互）拆分；说书人相关在 `notes-storyteller-*.js`
 - `frontend/scripts/achievements/`：成就系统。`catalog.js` 是成就定义和纯计算（胜负口径与 `statistics/summary.js` 一致），`store.js` 读写成长档案（localStorage 键 `player-profile:v1:<空间>:club`，含每日推理、角色图鉴、解锁日期 `unlocked`、已看过 `seen`），`render.js` 是「我的」页的成就墙，`notify.js` 在新建 / 结束对局、保存结算后重算并弹出解锁提示。解锁永久保留，新增成就只需在 `ACHIEVEMENTS` 里加一条
-- `frontend/scripts/notes-state.js`：笔记数据与 localStorage 持久化（key：`botc-game-notes-v2`；旧键 `botc-game-notes-v1` 只作只读迁移来源，见 `docs/notes-version-rollout.md`）
+- `frontend/scripts/notes-state.js`：笔记数据的读写入口（决定保存什么）。空间键 `botc-game-notes-v3:<空间>` 只是索引；旧键 `botc-game-notes-v1` / `v2` 只作只读迁移来源，见 `docs/notes-version-rollout.md`
+- `frontend/scripts/notes/notes-storage.js`：对局在本机放在哪里（外层格式 4）。每局正文单独一个键、写下后不再改，先写正文再写索引，不在玩的对局搬进 IndexedDB（`notes-cold-store.js`）；`notes-pack.js` 无损去重阶段快照；`notes-storage-usage.js` 是「我的」页的用量卡片和持久存储申请。不要绕过它直接读写空间键；测试里读存着的对局用 `tests/fixtures/stored-notes.js`
 - `frontend/styles/`：按页面拆分的 CSS；`theme.css` 是全部颜色变量（浅色和深色两套配色）
 - `frontend/scripts/theme-boot.js`、`frontend/scripts/theme.js`：浅色 / 深色外观（首帧前应用已保存的选择、切换按钮）
 - `scripts/`：数据维护脚本；共享逻辑放 `scripts/lib/`
@@ -93,7 +94,7 @@ npm run validate:data
 
 ## 注意事项
 
-- 笔记存储格式变更要兼容旧数据（已有用户的 localStorage 备份和导入/导出功能）
+- 笔记存储格式变更要兼容旧数据（已有用户的 localStorage / IndexedDB 数据、旧备份文件和导入/导出功能）；本机放法的版本（`NOTES_STORAGE_FORMAT`）和对局格式的版本（`NOTES_SCHEMA_VERSION`）是两回事
 - 保持手机端可用：新 UI 需要在窄屏下检查，触控目标不要太小
 - 浅色 / 深色：所有颜色都是 `frontend/styles/theme.css` 里的变量（浅色一套，深色两份相同的副本：跟随系统 + 手动选择）。其他 CSS 里不要写颜色字面量（`tests/theme.test.js` 会检查，命名颜色和 `rgb()` / `hsl()` 等也算），新颜色先在 theme.css 加变量并给出深色值。例外只有在两套配色下都固定为深色的几处（首页的深色卡片、说书人隐私遮罩、已投的死人票、一个下拉箭头），按「文件 + 选择器 + 声明」登记在该测试的 `SANCTIONED_LITERALS` 里；这些深色底上的文字和按钮不要用 `--ink` / `--on-fill`（它们随配色反转）。实心色块上的文字用 `--on-fill`（金色块用 `--on-gold`），不要用 `#fff` 或 `--surface`。外观选择存在 localStorage 的 `botc-theme`，由 `<head>` 里的普通（非 module）脚本 `scripts/theme-boot.js` 在首帧前应用，切换按钮在 `scripts/theme.js`
 - 开发环境在 Windows（OneDrive 目录），路径和脚本要兼顾 Windows

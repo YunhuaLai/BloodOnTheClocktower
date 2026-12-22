@@ -460,7 +460,14 @@ function loadServiceWorker({
     return event;
   }
 
-  return { calls, dispatchFetch, lifecycle, storage };
+  // What a page gets back for a message sent with a MessagePort (undefined: no answer).
+  function ask(data) {
+    let reply;
+    listeners.message({ data, ports: [{ postMessage: (value) => { reply = value; } }] });
+    return reply && { ...reply };
+  }
+
+  return { ask, calls, dispatchFetch, lifecycle, storage };
 }
 
 // What this app's server sends (with its marker header), and what something in between sends instead:
@@ -793,4 +800,13 @@ test("a failed re-install leaves the existing copy of that version alone", async
   await assert.rejects(sw.lifecycle("install"));
   const kept = await sw.storage.caches.get(`botc-shell-${SW_MANIFEST.version}`).match(SW_MANIFEST.shell);
   assert.equal(await kept.text(), "shell");
+});
+
+test("a page can ask which notes storage format this version reads, and the answer matches the app", () => {
+  const { ask } = loadServiceWorker({ network: async () => ok("") });
+  const source = fs.readFileSync(path.join(FRONTEND_DIR, "scripts/notes/notes-storage.js"), "utf8");
+  const format = Number(/export const NOTES_STORAGE_FORMAT = (\d+);/.exec(source)[1]);
+  assert.deepEqual(ask({ type: "botc-offline-version" }), { version: SW_MANIFEST.version, notesStorageFormat: format });
+  assert.equal(ask({ type: "something else" }), undefined);
+  assert.equal(ask(null), undefined);
 });

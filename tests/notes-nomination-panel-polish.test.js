@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { readStoredNotes } = require("./fixtures/stored-notes.js");
 
 // The nomination / execution panel of the notes page: which card of a twice-nominated player is the
 // one that put them on the block, what a hand-set execution says it changed, the fold arrow and the
@@ -293,7 +294,7 @@ test("cards opened or folded by hand stay with their game", async (t) => {
 
   // The choices are page-session state only: never saved.
   modules.notes.flushNotesState();
-  const saved = global.window.localStorage.getItem("botc-game-notes-v3:guest");
+  const saved = JSON.stringify(readStoredNotes(global.window.localStorage));
   assert.ok(saved && !saved.includes("nominationExpanded"));
 });
 

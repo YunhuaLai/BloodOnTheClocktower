@@ -20,6 +20,7 @@ import { isIncomingShareActive } from "./notes-share.js";
 import { renderShareReceivePage, renderSharePanel } from "./notes-share-render.js";
 import { renderNotesSheet, syncNotesSheet } from "./notes-sheet.js";
 import { renderStorytellerTab } from "./notes-storyteller-render.js";
+import { renderUnreadNotice } from "./notes-unread-notice.js";
 import { parseTimelinePhase, rememberTimelineGroupState, renderInferenceTab, renderTimelineTab } from "./notes-timeline-render.js";
 
 onNotesSpaceChange(clearTimerSpace);
@@ -1229,6 +1230,7 @@ function renderNotesHome(notes) {
                   <button type="button" class="secondary-link danger" data-notes-action="delete-selected-games" ${selectedCount ? `aria-label="删除已选择的 ${selectedCount} 个对局"` : "disabled"}>删除${selectedCount ? ` ${selectedCount}` : ""}</button>
                 </div>
               </div>
+              ${renderUnreadNotice()}
               <div class="notes-saved-list">
                 ${savedGames.filter(game => !game.archived).map(game => renderSavedGameCard(game, selectedGameIds)).join("")}
                 ${savedGames.some(game => game.archived) ? `
@@ -1241,7 +1243,7 @@ function renderNotesHome(notes) {
           `
           : `
             <section class="notes-home-empty">
-              <p>暂无保存对局。</p>
+              ${renderUnreadNotice({ empty: "暂无保存对局。" })}
             </section>
           `
       }

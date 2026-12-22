@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { readStoredNotes } = require("./fixtures/stored-notes.js");
 
 async function loadFrontend(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-timeline-tab-"));
@@ -784,7 +785,7 @@ test("the nomination being filled in stays open across re-renders until folded o
 
   // The open/folded state is page-session only: the saved game has no trace of it.
   modules.notes.flushNotesState();
-  const saved = modules.storage.get(modules.stateModule.notesStorageKey);
+  const saved = JSON.stringify(readStoredNotes(modules.storage, modules.stateModule.notesStorageKey));
   assert.ok(!saved.includes("nominationExpanded"));
   assert.ok(!Object.keys(dayOneNominations(game)[0]).some((key) => /expand|open/i.test(key)));
 });
