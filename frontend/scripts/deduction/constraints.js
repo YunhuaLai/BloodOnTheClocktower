@@ -35,7 +35,9 @@ function seatText(seats) {
  * - drunks take outsider slots, and there are only as many as the pool has drunk-type roles.
  * Only an excess is checked: unclaimed seats never make a world infeasible. The counts are skipped
  * when the pool has roles that change them without a world effect (effects.countsReliable).
- * Returns { requirements, violations, maxDrunks, outsiderSlots, townsfolkSlots, missingOutsiders }.
+ * Returns { requirements, violations, maxDrunks, outsiderRoom, outsiderSlots, townsfolkSlots, missingOutsiders }.
+ * outsiderRoom: how many outsiders may still hide among the good players who claim something else;
+ * Infinity where the counts are not reliable.
  * missingOutsiders: how many outsider slots are left when everybody who claims an outsider or nothing at
  * all, good or evil, takes one. Evidence that as many outsiders claim something else, though no proof
  * where the counts are not reliable. The same in every world: calling a claimant evil makes no evidence.

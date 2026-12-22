@@ -22,7 +22,7 @@ test.before(async () => {
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const ROLE_IDS = [
   "r001", "r002", "r003", "r004", "r005", "r006", "r007", "r009", "r015", "r016", "r017", "r018", "r021",
-  "r023", "r028", "r048", "r049", "r051", "r054", "r055", "r056", "r058", "r062", "r063", "r085", "r100", "r121", "r197", "r4130",
+  "r023", "r028", "r048", "r049", "r051", "r054", "r055", "r056", "r058", "r062", "r063", "r085", "r100", "r121", "r129", "r197", "r4130",
 ];
 const roleFiles = fs.readdirSync(ROLE_DIR);
 const roles = ROLE_IDS.map((id) => {
@@ -126,6 +126,7 @@ function backendAccepts(game, sourceSeat, roleName, row) {
   const players = game.players.map((player) => ({
     ...player,
     claim: player.seat === sourceSeat ? role.name : "",
+    ...(player.isTraveller ? { alignment: player.trueAlignment } : {}),
     roleInfo:
       player.seat === sourceSeat
         ? { version: 3, roleId: role.id, records: [{ phaseType: row.phaseType || "night", phaseNumber: row.phaseNumber || 2, targetEntries: [row.target || {}], resultEntries: [row.result || {}] }] }
@@ -134,7 +135,8 @@ function backendAccepts(game, sourceSeat, roleName, row) {
   const backendGame = { ...game, scriptMode: "free", players };
   const { observations } = extractObservations(backendGame, { roles });
   assert.ok(observations.length, `backend built an observation for ${roleName}`);
-  const evil = game.players.filter((player) => player.trueAlignment === "evil").map((player) => player.seat);
+  // A traveller is never part of a world: their alignment is what the user marked.
+  const evil = game.players.filter((player) => player.trueAlignment === "evil" && !player.isTraveller).map((player) => player.seat);
   const demonSeat = game.players.find((player) => roleByName(player.trueRole)?.type === "demon")?.seat;
   const minionSeats = evil.filter((seat) => seat !== demonSeat);
   const world = { demonSeat, minionSeats, evilSeats: evil, evilSeatSet: new Set(evil), minionSeatSet: new Set(minionSeats) };
@@ -201,6 +203,41 @@ test("exact answers for every supported template agree with the backend checker"
         `${label}: backend rejects a different value`,
       );
     }
+  }
+});
+
+test("answers that count travellers agree with the backend checker", async (t) => {
+  const { truth } = await loadTruth(t);
+  const seated = (seatRoles, travellers, extra) => {
+    const game = makeGame(seatRoles, extra);
+    travellers.forEach(([seat, trueAlignment, more]) =>
+      game.players.push({ id: `p${seat}`, seat, status: "alive", trueRole: "替罪羊", trueAlignment, isTraveller: true, storytellerNotes: "", ...more }),
+    );
+    return game;
+  };
+  const evilThenGood = [[8, "evil"], [9, "good"]];
+  const exiled = { status: "night-dead", death: { phaseType: "day", phaseNumber: 1, cause: "exile" } };
+  const cases = [
+    // [label, seats, travellers, source seat, role, row, expected fill, without travellers]
+    ["empath next to a traveller", BASE, evilThenGood, 7, "共情者", {}, { count: "1" }, "0"],
+    ["empath skips an exiled traveller", BASE, [[8, "good", exiled], [9, "evil"]], 7, "共情者", {}, { count: "1" }, "0"],
+    ["chef: two evil travellers are a pair", BASE, [[8, "evil"], [9, "evil"]], 2, "厨师", {}, { count: "2" }, "1"],
+    ["clockmaker walks past travellers", { ...BASE, 1: "小恶魔", 4: "共情者", 5: "女裁缝", 6: "投毒者" }, evilThenGood, 2, "钟表匠", {}, { distance: "4" }, "2"],
+    ["oracle: a dead evil traveller", BASE, [[8, "evil", exiled]], 1, "神谕者", {}, { count: "1" }, "0"],
+    ["shugenja: the nearest evil is a traveller", BASE, evilThenGood, 7, "修行者", {}, { direction: "clockwise" }, "counterclockwise"],
+    ["neighbours of 7", BASE, evilThenGood, 2, "植物学家★", { target: { seat: "7" } }, { count: "1" }, "0"],
+    ["clockwise from 7 to 1", BASE, evilThenGood, 7, "提夫林", { target: { seat: "2" } }, { count: "1" }, "0"],
+  ];
+
+  for (const [label, seatRoles, travellers, seat, roleName, row, expected, without] of cases) {
+    const game = seated(seatRoles, travellers);
+    const recorded = { phaseType: "night", phaseNumber: 2, target: row.target || {} };
+    assert.deepEqual(onlyFill(compute(truth, game, seat, roleName, row)), expected, label);
+    assert.equal(backendAccepts(game, seat, roleName, { ...recorded, result: expected }), true, `${label}: accepts the truth`);
+    // The answer for the same table without the travellers.
+    const [key] = Object.keys(expected);
+    assert.deepEqual(onlyFill(compute(truth, seated(seatRoles, []), seat, roleName, row)), { [key]: without }, label);
+    assert.equal(backendAccepts(game, seat, roleName, { ...recorded, result: { [key]: without } }), false, `${label}: rejects it`);
   }
 });
 

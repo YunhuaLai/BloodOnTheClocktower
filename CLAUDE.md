@@ -51,7 +51,7 @@ npm run validate:data
 - `frontend/index.html`：单页入口（服务端改写成版本化地址后下发，见下文「离线 / Service Worker」）
 - `backend/offline-manifest.js`、`frontend/sw.js`、`frontend/scripts/sw-register.js`：离线支持（预缓存清单与版本号、Service Worker、注册）
 - `backend/module-graph.js`：从前端源码解析静态 `import` / `export … from` 和 CSS `@import`，算出页面壳的预加载列表
-- `frontend/scripts/deduction/`：世界线推理核心（observations、timeline、worlds、effects、malfunction-sources、constraints、checkers、explain、costs、summary、scorer）；入口是 `scorer.js` 的 `analyzeWorlds(game, catalog)`，所有代价数值集中在 `costs.js`
+- `frontend/scripts/deduction/`：世界线推理核心（observations、seating、timeline、worlds、effects、malfunction-sources、constraints、checkers、explain、costs、summary、scorer）；入口是 `scorer.js` 的 `analyzeWorlds(game, catalog)`，所有代价数值集中在 `costs.js`
 - `frontend/scripts/notes/notes-analysis-client.js` / `notes-analysis-worker.js`：分析的 Worker 客户端（缓存、取消过期分析、回退到 API）
 - `docs/deduction-redesign.md`：推理模块的设计与实施记录
 - `frontend/scripts/`：`router.js`（前端路由）、`state.js`（全局状态与常量）、`catalog-*.js`（百科页面）；`routes/notes.js` 是 `/notes` 按需加载的入口
