@@ -8,6 +8,7 @@ import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBa
 import { createDefaultSetupDraft, ensureNotesState, getActiveGame, getDefaultTravellerJoinedDay, getDraftOrPlayer, getNotesImportOptions, resolveScriptQuery } from "../notes-state.js";
 import { getJinxesForRoleIds, getJinxRoleLabel, isJinxObservedForRoleIds } from "../catalog-helpers.js";
 import { app, CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, noteModeOptions, noteTabOptions, roleTypeOrder, scriptModeOptions, state, typeLabels } from "../state.js";
+import { getSettlementLabel } from "../replay/settlement-draft.js";
 import { renderThemeToggle } from "../theme.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
 import { formatPhaseLabel, getAliveCount, getStandardSetup, getTotalPlayerCount, getTravellerPlayers, isStoryShielded } from "./notes-core.js";
@@ -433,7 +434,7 @@ function renderReviewButtons(game) {
   return `
     ${game.endedAt ? '<button type="button" class="secondary-link" data-notes-action="post-report">复盘报告</button>' : ""}
     <button type="button" class="secondary-link" data-notes-action="phase-replay">历史回放</button>
-    ${game.endedAt ? '<button type="button" class="secondary-link" data-notes-action="settlement">赛后结算</button>' : ""}
+    ${game.endedAt ? `<button type="button" class="secondary-link" data-notes-action="settlement">${getSettlementLabel(game)}</button>` : ""}
   `;
 }
 
