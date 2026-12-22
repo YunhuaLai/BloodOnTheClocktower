@@ -1739,6 +1739,7 @@ export function resolveNotesImport(source, importGames) {
         const digest = getGameDigest(game);
         if (seen.get(game.id) === digest) continue;
         if (!isUsableGameId(game.id) || usedIds.has(game.id)) game.id = newUnusedGameId(usedIds);
+        if (sourceGame.storyteller?.privacyShield === true) takeOverStoryShield(game.id);
         imported.push(game);
         usedIds.add(game.id);
         seen.set(game.id, digest);

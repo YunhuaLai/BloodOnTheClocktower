@@ -43,16 +43,11 @@ test("the shield is no part of the game: nothing to upload, to share or to back 
   assert.equal(await refresh(), false);
 });
 
-test("the shield belongs to one game of one account, and stays when the sync replaces that game", async (t) => {
+test("the shield belongs to one game, and stays when the sync replaces that game", async (t) => {
   const { page, isStoryShielded, toggleStoryShield } = await openShield(t);
   const game = page.current();
-  page.notes.saveNotesState();
   toggleStoryShield(game);
   assert.equal(isStoryShielded({ ...game, id: "another" }), false);
-  page.notes.switchNotesSpace("a");
-  assert.equal(isStoryShielded(game), false);
-  page.notes.switchNotesSpace("");
-
   for (const isOn of [true, false]) {
     const remote = { ...structuredClone(page.current()), title: `平板改过 ${isOn}`, storyteller: { ...game.storyteller, privacyShield: !isOn } };
     assert.equal(page.notes.commitNotesCloudChanges({ spaceToken: page.notes.getNotesSpaceToken(), games: [remote] }), true);
@@ -61,6 +56,25 @@ test("the shield belongs to one game of one account, and stays when the sync rep
     assert.equal(page.current().storyteller.privacyShield, false);
     toggleStoryShield(page.current());
   }
+});
+
+test("a guest who signs in and takes the game along stays shielded", async (t) => {
+  const { page, isStoryShielded, toggleStoryShield } = await openShield(t);
+  const { notes } = page;
+  const old = { ...structuredClone(notes.normalizeGame(page.current(), 0)), id: "from-the-old-version" };
+  old.storyteller.privacyShield = true;
+  toggleStoryShield(page.current());
+  notes.saveNotesState();
+  notes.switchNotesSpace("a");
+  assert.equal(notes.resolveNotesImport("guest", true), true);
+  assert.deepEqual(notes.ensureNotesState().games.map(isStoryShielded), [true]);
+
+  // 另一位账号：访客空间里是旧版本存下的、开着遮罩的对局，还没有读取过。
+  global.window.localStorage.setItem("botc-game-notes-v3:guest", JSON.stringify({ schemaVersion: 3, games: [old] }));
+  notes.switchNotesSpace("b");
+  assert.equal(notes.resolveNotesImport("guest", true), true);
+  assert.deepEqual(notes.ensureNotesState().games.map((game) => [game.id, isStoryShielded(game)]), [["from-the-old-version", true]]);
+  notes.switchNotesSpace("");
 });
 
 test("a full storage: the shield still works in this page", async (t) => {
