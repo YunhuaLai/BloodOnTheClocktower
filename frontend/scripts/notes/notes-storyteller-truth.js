@@ -9,7 +9,8 @@ import { getDayExecutionDeathSeat, getDayNominatorSeats, getDayVotingSeats, hasD
 // "is this recorded info consistent with a world", this asks "what does the real world say". The two must
 // agree; tests/notes-storyteller-truth.test.js feeds each suggestion back through the backend checker.
 // Intended differences (the backend's abstract worlds cannot express them): the Fortune Teller's red
-// herring counts as the demon here, and travellers sit in the seat circle here (the backend drops them).
+// herring counts as the demon here, and a traveller whose alignment is not marked is known here, while the
+// backend accepts every answer that some alignment makes right.
 //
 // Result:
 // {

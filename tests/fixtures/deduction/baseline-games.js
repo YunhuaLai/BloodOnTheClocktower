@@ -50,6 +50,12 @@ function game(playerCount, players, extra = {}) {
   return { mode: "player", playerCount, timeline: [], dayRecords: [], players, ...extra };
 }
 
+// Travellers sit after the residents. Their character is public and their alignment is not, unless the
+// user marked it. truth.travellers says what they were.
+function traveller(seat, claim, extra = {}) {
+  return player(seat, claim, { isTraveller: true, seatType: "traveller", ...extra });
+}
+
 const nightDeath = (phaseNumber) => ({
   status: "night-dead",
   death: { phaseType: "night", phaseNumber, cause: "night" },
@@ -585,6 +591,150 @@ module.exports = [
         scriptMode: "custom",
         customRoleIds: PUKKA_SCRIPT,
         dayRecords: [{ dayNumber: 1, nominations: [], executionOverride: "8" }],
+      },
+    ),
+  },
+  {
+    id: "traveller-empath",
+    title: "8 人加 1 名旅行者：9 号邪恶旅行者坐在共情者旁边，共情者报 1",
+    truth: { demonSeat: 5, minionSeats: [3], roles: { 3: "投毒者", 5: "小恶魔" }, travellers: { 9: "evil" } },
+    // Skipping the traveller makes 8 the neighbour, and the empath's 1 an accusation of 8 or 2.
+    expect: { maxRank: 1, unique: true, noHypotheses: ["poisoned", "drunk"] },
+    game: game(8, [
+      player(1, "共情者", { roleInfo: info(night(1, {}, { count: "1" }), night(2, {}, { count: "1" })) }),
+      player(2, "洗衣妇", { roleInfo: info(night(1, {}, { seat1: "1", seat2: "6", role: "共情者" })) }),
+      player(3, "僧侣"),
+      player(4, "厨师", { roleInfo: info(night(1, {}, { count: "0" })) }),
+      player(5, "士兵"),
+      player(6, "占卜师", {
+        roleInfo: info(
+          night(1, { seat1: "5", seat2: "7" }, { has_demon: "yes" }),
+          night(2, { seat1: "8", seat2: "2" }, { has_demon: "no" }),
+          night(3, { seat1: "7", seat2: "1" }, { has_demon: "no" }),
+        ),
+      }),
+      player(7, "调查员", { roleInfo: info(night(1, {}, { seat1: "3", seat2: "6", role: "投毒者" })) }),
+      player(8, "管家"),
+      traveller(9, "替罪羊"),
+    ]),
+  },
+  {
+    id: "traveller-marked-evil",
+    title: "7 人加 2 名旅行者：已标为邪恶的 8 号旅行者紧挨着恶魔，厨师报 1",
+    truth: { demonSeat: 7, minionSeats: [4], roles: { 4: "投毒者", 7: "小恶魔" }, travellers: { 8: "evil", 9: "good" } },
+    // 7 and 8 are the pair. The traveller marked good keeps 7 and 1 apart.
+    expect: { maxRank: 1, unique: true, noHypotheses: ["poisoned", "drunk"] },
+    game: game(7, [
+      player(1, "厨师", { roleInfo: info(night(1, {}, { count: "1" })) }),
+      player(2, "占卜师", {
+        roleInfo: info(
+          night(1, { seat1: "7", seat2: "5" }, { has_demon: "yes" }),
+          night(2, { seat1: "3", seat2: "6" }, { has_demon: "no" }),
+          night(3, { seat1: "5", seat2: "6" }, { has_demon: "no" }),
+        ),
+      }),
+      player(3, "共情者", { roleInfo: info(night(1, {}, { count: "1" }), night(2, {}, { count: "1" })) }),
+      player(4, "士兵"),
+      player(5, "镇长"),
+      player(6, "调查员", { roleInfo: info(night(1, {}, { seat1: "4", seat2: "1", role: "投毒者" })) }),
+      player(7, "僧侣"),
+      traveller(8, "窃贼", { alignment: "evil" }),
+      traveller(9, "乞丐", { alignment: "good" }),
+    ]),
+  },
+  {
+    id: "traveller-seats-count",
+    title: "梦殒春宵 9 人加 2 名旅行者：钟表匠的距离数座位，死去的邪恶旅行者算进神谕者的数字",
+    truth: { demonSeat: 9, minionSeats: [2], roles: { 2: "女巫", 9: "方古" }, travellers: { 10: "evil", 11: "unknown" } },
+    // From 9 to 2: 10, 11, 1, 2 is four steps, two without the travellers. 10 was exiled on day 1.
+    expect: { maxRank: 1, unique: false, noHypotheses: ["poisoned", "possible_poison", "global_info_rule"] },
+    game: game(
+      9,
+      [
+        player(1, "女裁缝", { roleInfo: info(night(1, { seat1: "9", seat2: "4" }, { same_team: "no" })) }),
+        player(2, "艺术家"),
+        player(3, "钟表匠", { roleInfo: info(night(1, {}, { distance: "4" })) }),
+        player(4, "神谕者", { roleInfo: info(night(2, {}, { count: "1" }), night(3, {}, { count: "1" })) }),
+        player(5, "筑梦师", {
+          roleInfo: info(
+            night(1, { seat: "2" }, { good_role: "艺术家", evil_role: "女巫" }),
+            night(2, { seat: "9" }, { good_role: "数学家", evil_role: "方古" }),
+          ),
+        }),
+        player(6, "呆瓜", nightDeath(2)),
+        player(7, "贤者"),
+        player(8, "心上人"),
+        player(9, "博学者"),
+        traveller(10, "怪人", { status: "night-dead", death: { phaseType: "day", phaseNumber: 1, cause: "exile" } }),
+        traveller(11, "集骨者"),
+      ],
+      { scriptId: "s003", scriptMode: "script" },
+    ),
+  },
+  {
+    id: "traveller-comes-and-goes",
+    title: "7 人加 1 名中途加入的旅行者：第 2 天加入，第 3 天被流放，共情者的邻座跟着变",
+    truth: { demonSeat: 7, minionSeats: [4], roles: { 4: "投毒者", 7: "小恶魔" }, travellers: { 8: "good" } },
+    // Neighbours of 1: 7 and 2 on nights 1 and 2, the traveller and 2 on night 3, 7 and 2 again on night 4.
+    expect: { maxRank: 1, unique: true, noHypotheses: ["poisoned", "drunk"] },
+    game: game(7, [
+      player(1, "共情者", {
+        roleInfo: info(
+          night(1, {}, { count: "1" }),
+          night(2, {}, { count: "1" }),
+          night(3, {}, { count: "0" }),
+          night(4, {}, { count: "1" }),
+        ),
+      }),
+      player(2, "镇长"),
+      player(3, "厨师", { ...nightDeath(2), roleInfo: info(night(1, {}, { count: "0" })) }),
+      player(4, "士兵"),
+      player(5, "守鸦人", { ...nightDeath(3), roleInfo: info(night(3, { seat: "4" }, { role: "投毒者" })) }),
+      player(6, "洗衣妇", { roleInfo: info(night(1, {}, { seat1: "2", seat2: "7", role: "镇长" })) }),
+      player(7, "僧侣"),
+      traveller(8, "枪手", {
+        alignment: "good",
+        joinedDay: 2,
+        status: "night-dead",
+        death: { phaseType: "day", phaseNumber: 3, cause: "exile" },
+      }),
+    ]),
+  },
+  {
+    id: "no-dashii-hidden-outsider",
+    title: "自定义板子 9 人：诺-达鲺旁边的 1 号理发师自称艺术家，中毒的是再往外的 2 号",
+    truth: { demonSeat: 8, minionSeats: [4], roles: { 1: "理发师", 4: "女巫", 8: "诺-达鲺" }, poisoned: [2, 7] },
+    // 1 is an outsider, so the nearest townsfolk past the demon at 8 is 2, not the 艺术家 that 1 claims to be.
+    // No other role here makes anyone drunk or poisoned.
+    // 3 as the demon needs no assumption at all: their own answers are the lie.
+    expect: { maxRank: 3, unique: true, hypotheses: ["poisoned"], noHypotheses: ["unexplained"] },
+    game: game(
+      9,
+      [
+        player(1, "艺术家"),
+        // 2 and 7 are poisoned: from 8 to 4 is four steps, and 4 is evil while 3 is not.
+        player(2, "钟表匠", { roleInfo: info(night(1, {}, { distance: "1" })) }),
+        player(3, "神谕者", { roleInfo: info(night(2, {}, { count: "1" }), night(3, {}, { count: "1" })) }),
+        player(4, "数学家", { status: "executed", death: { phaseType: "day", phaseNumber: 1, cause: "execution" } }),
+        player(5, "筑梦师", {
+          roleInfo: info(
+            night(1, { seat: "4" }, { good_role: "数学家", evil_role: "女巫" }),
+            night(2, { seat: "8" }, { good_role: "博学者", evil_role: "诺-达鲺" }),
+            night(3, { seat: "3" }, { good_role: "神谕者", evil_role: "方古" }),
+          ),
+        }),
+        player(6, "贤者", { ...nightDeath(3), roleInfo: info(night(3, {}, { seat1: "8", seat2: "3" })) }),
+        player(7, "女裁缝", { roleInfo: info(night(1, { seat1: "4", seat2: "3" }, { same_team: "yes" })) }),
+        player(8, "博学者"),
+        player(9, "呆瓜"),
+      ],
+      {
+        scriptMode: "custom",
+        // 钟表匠 筑梦师 数学家 神谕者 博学者 女裁缝 艺术家 贤者 / 理发师 呆瓜 / 女巫 / 方古 诺-达鲺.
+        customRoleIds: [
+          "r048", "r051", "r053", "r056", "r057", "r058", "r060", "r063",
+          "r070", "r072", "r074", "r079", "r082",
+        ],
       },
     ),
   },

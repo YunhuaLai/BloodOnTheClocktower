@@ -1,8 +1,40 @@
+import { seatingOf } from "./seating.js";
 import { deadSeatsAt } from "./timeline.js";
 import { hasEvil, hasMinion, isDemon, viewAt } from "./worlds.js";
 
 function countMatching(items, predicate) {
   return items.reduce((count, item) => count + (predicate(item) ? 1 : 0), 0);
+}
+
+// What a statement can be in a world: what is known settles it, or leaves it open.
+const settled = (holds) => ({ canBeTrue: holds, canBeFalse: !holds });
+const open = { canBeTrue: true, canBeFalse: true };
+const negated = ({ canBeTrue, canBeFalse }) => ({ canBeTrue: canBeFalse, canBeFalse: canBeTrue });
+// "At least one of these holds", from yes/no/maybe answers.
+const anyOf = (answers) => ({
+  canBeTrue: answers.some((answer) => answer !== "no"),
+  canBeFalse: answers.every((answer) => answer !== "yes"),
+});
+// The statement as judged in each of the ways the unknowns may be.
+const either = (judgements) => ({
+  canBeTrue: judgements.some(({ canBeTrue }) => canBeTrue),
+  canBeFalse: judgements.some(({ canBeFalse }) => canBeFalse),
+});
+
+// Sets of possible counts are bits: bit n stands for n (a circle has at most 30 seats).
+const bitOf = (count) => (Number.isInteger(count) && count >= 0 && count <= 30 ? 1 << count : 0);
+const isCount = (counts, value) => ({
+  canBeTrue: (counts & bitOf(value)) !== 0,
+  canBeFalse: counts !== bitOf(value),
+});
+const evilCounts = { no: bitOf(0), yes: bitOf(1), maybe: bitOf(0) | bitOf(1) };
+const sumOf = (items) =>
+  items.reduce((sum, counts) => (counts & 1 ? sum : 0) | (counts & 2 ? sum << 1 : 0), bitOf(0));
+
+// Whether `seat` is evil. A traveller's team is open unless the user marked it (seating.js); in a view
+// (worlds.js registrationView) anybody may register as evil.
+function isEvil(seat, world, seating) {
+  return hasEvil(world, seat) ? "yes" : seating.traveller(seat)?.evil || "no";
 }
 
 function circularDistance(seatA, seatB, playerCount) {
@@ -26,38 +58,52 @@ function clockwiseDistance(fromSeat, toSeat, playerCount) {
   return ((to - from + playerCount) % playerCount) || playerCount;
 }
 
-function adjacentEvilPairCount(world, playerCount) {
+// How many neighbours are both evil, for every way the travellers between the last seat and the first
+// (seating.js arcsAt) may be.
+function adjacentEvilPairCounts(world, playerCount, arcs) {
   let count = 0;
-  for (let seat = 1; seat <= playerCount; seat += 1) {
-    const nextSeat = seat === playerCount ? 1 : seat + 1;
-    if (hasEvil(world, seat) && hasEvil(world, nextSeat)) {
+  for (let seat = 1; seat < playerCount; seat += 1) {
+    if (hasEvil(world, seat) && hasEvil(world, seat + 1)) {
       count += 1;
     }
   }
-  return count;
+
+  const first = hasEvil(world, 1);
+  const last = hasEvil(world, playerCount);
+  return arcs.reduce(
+    (counts, arc) =>
+      counts | bitOf(count + (arc.size ? arc.pairs + (last && arc.first ? 1 : 0) + (arc.last && first ? 1 : 0) : last && first ? 1 : 0)),
+    0,
+  );
 }
 
-function nearestDemonMinionDistance(world, playerCount) {
+// seatCount: everybody in the circle, travellers included.
+function nearestDemonMinionDistance(world, seatCount) {
   if (!world.minionSeats.length) {
     return null;
   }
 
   return Math.min(
-    ...world.minionSeats.map((seat) => circularDistance(world.demonSeat, seat, playerCount)),
+    ...world.minionSeats.map((seat) => circularDistance(world.demonSeat, seat, seatCount)),
   );
 }
 
-function nearestEvilDirection(world, sourceSeat, playerCount) {
+// arc: the travellers, who sit after the last resident; only their first and last evil one can be nearest.
+function nearestEvilDirection(world, sourceSeat, playerCount, arc) {
+  const seatCount = playerCount + arc.size;
   const evilSeats = world.evilSeats.filter((seat) => Number(seat) !== Number(sourceSeat));
+  if (arc.first) {
+    evilSeats.push(playerCount + arc.first, playerCount + arc.last);
+  }
   if (!evilSeats.length) {
     return "";
   }
 
   const clockwise = Math.min(
-    ...evilSeats.map((seat) => clockwiseDistance(sourceSeat, seat, playerCount) ?? playerCount),
+    ...evilSeats.map((seat) => clockwiseDistance(sourceSeat, seat, seatCount) ?? seatCount),
   );
   const counterclockwise = Math.min(
-    ...evilSeats.map((seat) => clockwiseDistance(seat, sourceSeat, playerCount) ?? playerCount),
+    ...evilSeats.map((seat) => clockwiseDistance(seat, sourceSeat, seatCount) ?? seatCount),
   );
 
   if (clockwise === counterclockwise) {
@@ -73,6 +119,7 @@ function nearestEvilDirection(world, sourceSeat, playerCount) {
 // - a good seat that claims the character (good players' claims are believed, as their information
 //   is), unless the view takes it for the drunk (worlds.js drunkView);
 // - a minion/demon seat when the role pool has no other role of that type.
+// A traveller holds the traveller character they claim, and no other.
 function seatHasRole(role, seat, world, context) {
   const onlyRole = (roles) => roles?.length === 1 && roles[0].id === role.id;
   if (role?.type === "demon" || role?.type === "minion") {
@@ -81,6 +128,14 @@ function seatHasRole(role, seat, world, context) {
       return "no";
     }
     return onlyRole(context.effects?.evilRoles?.[role.type]) ? "yes" : "maybe";
+  }
+
+  const traveller = seatingOf(context).traveller(seat);
+  if (traveller) {
+    if (!role || role.type === "townsfolk" || role.type === "outsider") {
+      return "no";
+    }
+    return traveller.role ? (traveller.role.id === role.id ? "yes" : "no") : "maybe";
   }
 
   if ((role?.type !== "townsfolk" && role?.type !== "outsider") || hasEvil(world, seat)) {
@@ -101,7 +156,7 @@ function seatHasRoleType(type, seat, world, context) {
     return (type === "demon" ? isDemon(world, seat) : hasMinion(world, seat)) ? "yes" : "no";
   }
 
-  if (hasEvil(world, seat)) {
+  if (hasEvil(world, seat) || seatingOf(context).traveller(seat)) {
     return "no";
   }
 
@@ -112,49 +167,58 @@ function seatHasRoleType(type, seat, world, context) {
   return context.seatInfo?.get(Number(seat))?.role?.type === type ? "yes" : "maybe";
 }
 
-const settled = (holds) => ({ canBeTrue: holds, canBeFalse: !holds });
-const negated = ({ canBeTrue, canBeFalse }) => ({ canBeTrue: canBeFalse, canBeFalse: canBeTrue });
-// "At least one of these holds", from yes/no/maybe answers.
-const anyOf = (answers) => ({
-  canBeTrue: answers.some((answer) => answer !== "no"),
-  canBeFalse: answers.every((answer) => answer !== "yes"),
-});
-
 /**
  * Judges an observation in a world, as the world stood when the information was learnt
  * (worlds.js viewAt: who was the demon before/after a succession). A view is used as is.
  * A world leaves most characters open, so an observation about characters can be both possible and
- * deniable: { canBeTrue, canBeFalse }. Statements about teams and the demon are always one of them.
+ * deniable: { canBeTrue, canBeFalse }. Statements about teams and the demon are always one of them,
+ * unless they turn on a traveller whose team, or whose presence at the time, is not known. Each
+ * observation is judged by itself: two that need different teams for one traveller may both be possible.
  */
 function assessObservation(observation, worldOrView, context) {
   const world = viewAt(worldOrView, observation.phase);
+  const seating = seatingOf(context);
+  const { phase } = observation;
+  const { playerCount } = context.game || {};
+  const evilAt = (seat) => isEvil(seat, world, seating);
   const hasRole = (role, seat) => (role ? seatHasRole(role, seat, world, context) : "no");
   switch (observation.kind) {
     case "adjacent_evil_pair_count":
-      return settled(adjacentEvilPairCount(world, context.game.playerCount) === observation.value);
+      return isCount(adjacentEvilPairCounts(world, playerCount, seating.arcsAt(phase).pairs), observation.value);
 
     case "evil_count_group":
     case "clockwise_evil_count": {
-      const count = countMatching(observation.targets, (seat) => hasEvil(world, seat));
-      if (observation.wrongIfTargetEvil && hasEvil(world, observation.targetSeat)) {
-        // The answer is wrong by the ability's own rule: the same number is what a Vortox allows.
-        const wrong = count !== observation.value;
-        return { canBeTrue: wrong, canBeFalse: wrong };
+      // A traveller on the way who may not have been there yet counts for nothing then. (A neighbour is one
+      // who was there: targetOptions already has a group for each case.)
+      const passed = (seat) =>
+        observation.kind === "clockwise_evil_count" && seating.presence(seat, phase) === "maybe" ? bitOf(0) : 0;
+      const countsOf = (group) => sumOf(group.map((seat) => evilCounts[evilAt(seat)] | passed(seat)));
+      const counts = (observation.targetOptions || [observation.targets]).reduce((all, group) => all | countsOf(group), 0);
+      const answer = isCount(counts, observation.value);
+      if (!observation.wrongIfTargetEvil && !observation.targetMustBeGood) {
+        return answer;
       }
-      const targetIsAllowed =
-        !observation.targetMustBeGood || !hasEvil(world, observation.targetSeat);
-      return settled(count === observation.value && targetIsAllowed);
+
+      // The answer is wrong by the ability's own rule: the same number is what a Vortox allows.
+      const wrong = { canBeTrue: answer.canBeFalse, canBeFalse: answer.canBeFalse };
+      const target = evilAt(observation.targetSeat);
+      return either([
+        ...(target === "yes" ? [] : [answer]),
+        ...(target === "no" ? [] : [observation.wrongIfTargetEvil ? wrong : settled(false)]),
+      ]);
     }
 
     case "good_player": {
-      if (hasEvil(world, observation.targetSeat)) {
+      const target = observation.targetSeat;
+      if (evilAt(target) === "yes") {
         return settled(false);
       }
-      const answer = observation.role ? hasRole(observation.role, observation.targetSeat) : "yes";
+      const answer = observation.role ? hasRole(observation.role, target) : "yes";
       return {
-        // The recorded character is not questioned, unless the view takes the seat for the drunk.
-        canBeTrue: answer !== "no" || world.drunkSeat !== Number(observation.targetSeat),
-        canBeFalse: answer !== "yes",
+        // The recorded character is not questioned, unless the view takes the seat for the drunk or it is a
+        // traveller's: theirs is public.
+        canBeTrue: answer !== "no" || (world.drunkSeat !== Number(target) && !seating.traveller(target)),
+        canBeFalse: answer !== "yes" || evilAt(target) === "maybe",
       };
     }
 
@@ -169,8 +233,8 @@ function assessObservation(observation, worldOrView, context) {
       return settled(observation.targets.every((seat) => !isDemon(world, seat)));
 
     case "team_relation": {
-      const [firstSeat, secondSeat] = observation.targets;
-      return settled((hasEvil(world, firstSeat) === hasEvil(world, secondSeat)) === observation.value);
+      const teams = observation.targets.map(evilAt);
+      return teams.includes("maybe") ? open : settled((teams[0] === teams[1]) === observation.value);
     }
 
     case "role_in_group":
@@ -201,15 +265,23 @@ function assessObservation(observation, worldOrView, context) {
         observation.nominatorSeats.some((seat) => hasMinion(world, seat)) === observation.value,
       );
 
-    case "evil_dead_count":
+    case "evil_dead_count": {
       // Dead as of the phase the information was learnt in (current status when unknown).
-      return settled(
-        deadSeatsAt(context.players, observation.phase).seats.filter((seat) => hasEvil(world, seat))
-          .length === observation.value,
-      );
+      const counts = [
+        ...deadSeatsAt(seating.residents, phase).seats.map((seat) => evilCounts[hasEvil(world, seat) ? "yes" : "no"]),
+        ...seating.deadTravellers(phase).travellers.map(
+          ({ seat }) => evilCounts[evilAt(seat)] | (seating.presence(seat, phase) === "maybe" ? bitOf(0) : 0),
+        ),
+      ];
+      return isCount(sumOf(counts), observation.value);
+    }
 
     case "demon_minion_distance":
-      return settled(nearestDemonMinionDistance(world, context.game.playerCount) === observation.value);
+      return either(
+        seating
+          .arcsAt(phase)
+          .sizes.map((size) => settled(nearestDemonMinionDistance(world, playerCount + size) === observation.value)),
+      );
 
     case "role_guess": {
       // A wrong guess only says the seat is not that character, whatever its team.
@@ -228,12 +300,15 @@ function assessObservation(observation, worldOrView, context) {
     }
 
     case "nearest_evil_direction": {
-      const direction = nearestEvilDirection(world, observation.sourceSeat, context.game.playerCount);
-      // Equidistant: the storyteller may answer either direction, so neither answer is true or false.
-      if (observation.value === "storyteller_choice" || direction === "storyteller_choice") {
-        return { canBeTrue: true, canBeFalse: true };
-      }
-      return settled(direction === observation.value);
+      return either(
+        seating.arcsAt(phase).ends.map((arc) => {
+          const direction = nearestEvilDirection(world, observation.sourceSeat, playerCount, arc);
+          // Equidistant: the storyteller may answer either direction, so neither answer is true or false.
+          return observation.value === "storyteller_choice" || direction === "storyteller_choice"
+            ? open
+            : settled(direction === observation.value);
+        }),
+      );
     }
 
     default:

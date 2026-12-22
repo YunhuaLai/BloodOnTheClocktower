@@ -33,7 +33,7 @@ export function rememberSeats(game, leaving) {
   (game.seatHistory ||= []).push({ at, ...references(game) });
   if (leaving) {
     (game.departures ||= []).push({
-      ...pick(leaving,"id name joinedPhase joinedDay"), leftPhase: at,
+      ...pick(leaving,"id name joinedPhase joinedDay alignment"), leftPhase: at,
       seats: game.seatHistory.flatMap(h => h.players.filter(p => p.id === leaving.id).map(p => ({ at:h.at, seat:p.seat }))),
     });
   }
@@ -139,8 +139,34 @@ export function publicPhase(game, roles, at = actualPhase(game)) {
   return restorePhase(game,{at,view:"public",roles});
 }
 
+// The travellers who left by the phase of `source`, in circle order, for the deduction (seating.js):
+// `before` is how many of the travellers at the table sit before them. Later travellers moved up when one
+// left, so the seats are put back from the last departure to the first.
+const MAX_DEPARTURES = 10; // what deduction/validation.js accepts; this module imports nothing
+function departuresBefore(game, source, view) {
+  const residents = source.players.filter(p => !p.isTraveller).length;
+  const circle = source.players.filter(p => p.isTraveller).sort((a,b) => a.seat - b.seat);
+  const seated = new Set(circle);
+  list(game.departures).filter(d => by(d.leftPhase,source) && !source.players.some(p => p.id === d.id)).slice(-MAX_DEPARTURES)
+    .reverse().forEach(d => {
+      const seat = Number(list(d.seats).at(-1)?.seat);
+      if (seat > residents) circle.splice(seat - residents - 1,0,d);
+    });
+  return circle.filter(d => !seated.has(d)).map(d => {
+    // Their state when they left: rememberSeats writes it down with everybody else's.
+    const last = list(game.seatHistory).flatMap(h => list(h.players)).filter(p => p.id === d.id).at(-1);
+    return { before:circle.slice(0,circle.indexOf(d)).filter(p => seated.has(p)).length,
+      ...pick(d,"joinedDay joinedPhase leftPhase"), ...pick(last,"status death"),
+      ...(view === "public" ? {} : pick(d,"alignment")) };
+  });
+}
+
 export function buildDeductionInput(game, options = {}) {
   const source = restorePhase(game,{...options,deduction:true});
+  const departures = departuresBefore(game,source,options.view);
+  // Whether a traveller was there the night before the day they joined. Snapshots do not have it.
+  const joined = p => p.isTraveller ? pick([...game.players,...list(game.departures)].find(q => q.id === p.id),"joinedPhase") : {};
   return { ...pick(source,"scriptMode scriptId customRoleIds playerCount phaseType phaseNumber dayRecords"),
-    players:source.players.map(p => pick(p,"seat isTraveller seatType joinedDay status death alignment tags claim roleInfo")) };
+    players:source.players.map(p => ({ ...pick(p,"seat isTraveller seatType joinedDay status death alignment tags claim roleInfo"), ...joined(p) })),
+    ...(departures.length ? { departures } : {}) };
 }

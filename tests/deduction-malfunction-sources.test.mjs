@@ -38,6 +38,7 @@ const NO_DASHII = role("r082");
 const VORTOX = role("r083");
 const IMP = role("r021");
 const BARON = role("r019");
+const DRUNK = role("r015");
 
 const townsfolk = { id: "t", name: "镇民", type: "townsfolk" };
 const outsider = { id: "o", name: "外来者", type: "outsider" };
@@ -71,9 +72,9 @@ function learnt(seat, phase, extra = {}) {
   return { id: `${seat}:${phase?.type}${phase?.number}`, sourceSeat: seat, rowIndex: 0, phase, ...extra };
 }
 
-// Whether the pool's only source can spoil what `seat` learnt in `phase`.
+// Whether the pool's only source can spoil what `seat` learnt in `phase`, everybody good being who they claim.
 function spoils(ctx, inWorld, seat, phase, extra) {
-  return malfunctionsBy(ctx.effects.malfunctionSources[0], learnt(seat, phase, extra), inWorld, ctx).length > 0;
+  return malfunctionsBy(ctx.effects.malfunctionSources[0], learnt(seat, phase, extra), inWorld, ctx).some(({ liars }) => !liars.length);
 }
 
 const spoiltSeats = (ctx, inWorld, phase) =>
@@ -129,11 +130,34 @@ test("诺-达鲺：两名邻座合计只算一次，恶魔死后不再中毒", (
   assert.deepEqual(both.hypotheses.map(({ type, text }) => [type, text]), [
     ["poisoned", "假设恶魔是诺-达鲺，6号两侧最近的镇民都中毒"],
   ]);
-  assert.equal(explainWorld(world(6, [2]), [learnt(4, night(1))], ctx).cost, COSTS.unexplained);
+  assert.equal(spoils(ctx, world(6, [2]), 4, night(1)), false);
 
   const dead = context([NO_DASHII], { dead: { 6: executed(2) } });
   assert.equal(spoils(dead, world(6, [2]), 5, day(2)), true);
   assert.equal(spoils(dead, world(6, [2]), 5, night(3)), false);
+});
+
+test("诺-达鲺：自称镇民的外来者可以跳过，每跳过一人加收一次，左右各算各的", () => {
+  const inWorld = world(6, [2]);
+  const explain = (seats, options) => {
+    const ctx = context([NO_DASHII], options);
+    const { cost, hypotheses } = explainWorld(inWorld, seats.map((seat) => learnt(seat, night(1))), { ...ctx, observations: seats.map((seat) => learnt(seat, night(1))) });
+    return [cost, ...hypotheses.map(({ text }) => text)];
+  };
+  const lie = COSTS.concealedNeighbour;
+  assert.deepEqual(explain([4]), [COSTS.demonHitsNeighbours + lie, "假设5号其实不是镇民；恶魔是诺-达鲺，6号两侧最近的镇民都中毒"]);
+  assert.deepEqual(explain([3]), [COSTS.demonHitsNeighbours + 2 * lie, "假设5号、4号其实不是镇民；恶魔是诺-达鲺，6号两侧最近的镇民都中毒"]);
+  // One truth about each side: 7 next to the demon and 4 behind a liar, or a liar on both sides.
+  assert.deepEqual(explain([4, 7])[0], COSTS.demonHitsNeighbours + lie);
+  assert.deepEqual(explain([4, 8]), [COSTS.demonHitsNeighbours + 2 * lie, "假设7号、5号其实不是镇民；恶魔是诺-达鲺，6号两侧最近的镇民都中毒"]);
+  // 5 cannot be both poisoned as the nearest townsfolk and no townsfolk; nor 3 and 4 both the nearest.
+  assert.equal(explain([4, 5])[0], COSTS.demonHitsNeighbours + COSTS.unexplained);
+  assert.equal(explain([3, 4])[0], COSTS.demonHitsNeighbours + lie + COSTS.unexplained);
+  // Three liars are too many, and so is one when both outsiders have come forward.
+  assert.equal(explain([9], { claims: { 3: null } })[0], COSTS.demonHitsNeighbours + 2 * lie, "7 和 8");
+  assert.equal(explain([1])[0], COSTS.unexplained);
+  assert.equal(explain([4], { claims: { 1: outsider, 9: outsider } })[0], COSTS.unexplained);
+  assert.equal(explain([4], { claims: { 9: outsider } })[0], COSTS.demonHitsNeighbours + lie);
 });
 
 test("恶魔只有一个角色：诺-达鲺不能同时是涡流，也不能是传位的小恶魔", () => {
@@ -193,6 +217,13 @@ test("亡骨魔：每名夜里死去的爪牙让一侧的镇民邻座中毒", ()
   const dead = context([VIGORMORTIS], { dead: { 4: killed(2), 1: executed(3) } });
   assert.equal(spoils(dead, world(1, [4]), 3, day(3)), true);
   assert.equal(spoils(dead, world(1, [4]), 3, night(4)), false);
+});
+
+test("亡骨魔：受害者前面隔着自称镇民的人时，按撒谎人数少的一侧加收", () => {
+  const ctx = context([VIGORMORTIS], { dead: { 4: killed(2) } });
+  const { cost, hypotheses } = explainWorld(world(1, [4]), [learnt(6, night(2)), learnt(6, night(3))], ctx);
+  assert.equal(cost, COSTS.poisonFirstNight + COSTS.concealedNeighbour);
+  assert.deepEqual(hypotheses.map(({ text }) => text), ["假设5号其实不是镇民；4号爪牙死亡后，亡骨魔让6号中毒"]);
 });
 
 test("水手和旅店老板：每夜一人醉酒，旅店老板首夜不行动，死后不再生效", () => {
@@ -435,6 +466,15 @@ test("自称外来者的人不够时，隐瞒身份的外来者不再加收", ()
   // 4 is the only one who died, so it was them.
   const { hypotheses } = explainWorld(world(6, [2]), failures, context([SWEETHEART], { claims: missing, dead }));
   assert.deepEqual(hypotheses.map(({ text }) => text), ["假设4号隐瞒了自己是心上人；心上人死后，5号一直醉酒"]);
+});
+
+test("剧本里有酒鬼时，少报的外来者当作酒鬼，隐瞒身份的外来者照样加收", () => {
+  // 5 is the only one who claims an outsider: one is missing. As an outsider 5 cannot be the drunk.
+  const cost = (pool) =>
+    explainWorld(world(6, [2]), [learnt(5, night(3))], context(pool, { claims: { 5: outsider }, dead: { 4: executed(2) } })).cost;
+  assert.equal(cost([SWEETHEART]), COSTS.poisonFirstNight);
+  // Six good players say they are one of five townsfolk, so one of them is the drunk: the missing outsider.
+  assert.equal(cost([SWEETHEART, DRUNK]), COSTS.drunk + COSTS.poisonFirstNight + COSTS.concealedSource);
 });
 
 test("一名玩家不能同时隐瞒成几个来源，一个来源也不能换人", () => {
