@@ -36,8 +36,8 @@ const fixedCosts = {
  * also has the fields of malfunction-sources.js. Never changed once made: worlds share them.
  * demonRole: the hypothesis takes that role for the demon's character, and there is only one.
  * covers[index] / exposes[index]: the items hypothesis `index` covers / contradicts.
- * An item with `when` (a hypothesis index) only needs covering once that hypothesis is chosen: it is
- * something the hypothesis contradicts (a townsfolk's true information under a Vortox).
+ * An item with `when` (hypothesis indexes) only needs covering once all of those are chosen: it is
+ * something they contradict (a townsfolk's true information under a Vortox).
  * fixed: hypotheses always included (a setup modifier being tried).
  * hiddenCapacity: good players with an unknown claim, who may hold the hiddenRole of a poisoning.
  * malfunctions: observation -> the poisonings that could spoil it (malfunction-sources.js).
@@ -73,9 +73,7 @@ class Problem {
     const index = this.items.length;
     this.items.push(item);
     item.candidates.forEach((candidate) => this.covers[candidate].push(index));
-    if (item.when !== undefined) {
-      this.exposes[item.when].push(index);
-    }
+    item.when?.forEach((condition) => this.exposes[condition].push(index));
     return index;
   }
 }

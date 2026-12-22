@@ -369,3 +369,28 @@ test("并列数按全部可行局势计算，不只看展示的 20 个", () => {
   assert.equal(top.tiedCount,tied-1);
   assert.equal(analyzeWorlds(games[0].game,catalog).results[0].tiedCount,0);
 });
+
+test("争议信息不把被红鲱鱼推翻的回答算作成立", () => {
+  // 清醒的占卜师对 2 号连报四次“是”，再对 2、3 号报“否”：2 号是红鲱鱼时，最后这条不能成立。
+  const night = (phaseNumber, seat2, has_demon) =>
+    ({phaseType:"night",phaseNumber,targetEntries:[{seat1:"2",seat2}],resultEntries:[{has_demon}]});
+  const records = [night(1,"3","yes"),night(2,"4","yes"),night(3,"5","yes"),night(4,"6","yes"),night(5,"3","no")];
+  const players = Array.from({length:8},(_,index) => ({id:`p${index+1}`,seat:index+1,status:"alive",claim:"",condition:"unknown",alignment:"unknown"}));
+  Object.assign(players[0],{claim:"占卜师",condition:"sober",roleInfo:{version:3,records}});
+  const game = {...games[0].game,playerCount:8,players,timeline:[],dayRecords:[]};
+
+  const all = analyzeAllWorlds(game,catalog).filter(item => item.feasible);
+  const analysis = analyzeWorlds(game,catalog,{sensitivity:true});
+  const denial = analysis.observations.at(-1);
+  assert.equal(denial.value,false);
+  const holds = all.filter(item => item.trueObservations.some(({id}) => id === denial.id)).length;
+  const contradicted = all.filter(item => !item.world.evilSeats.includes(1) &&
+    item.hypotheses.some(entry => entry.type === "red_herring" && entry.seat === 2));
+  assert.ok(contradicted.length > 0);
+  for (const item of contradicted) {
+    assert.ok(item.falseObservations.some(({observation}) => observation.id === denial.id));
+  }
+  const signal = analysis.signals.find(({observation}) => observation.id === denial.id);
+  assert.equal(signal.trueCount,holds);
+  assert.equal(signal.falseCount,all.length-holds);
+});

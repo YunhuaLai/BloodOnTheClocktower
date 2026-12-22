@@ -28,7 +28,7 @@ export function sensitivity(context, evaluated, before, evaluate, options) {
       }
       if (used >= budget) break outer;
       const checked = { baseline:result.baseline,
-        trueObservations:result.trueObservations.filter(item => item !== removed),
+        held:result.held.filter(item => item !== removed),
         failures:result.failures.filter(item => item !== removed) };
       const updated = evaluate(result.world,context,{nodeLimit:Math.min(SOLVER_NODE_LIMIT,budget-used)},
         {checked,explain:{}});

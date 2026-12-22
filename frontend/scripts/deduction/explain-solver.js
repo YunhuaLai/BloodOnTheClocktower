@@ -246,15 +246,15 @@ class State {
     }
   }
 
-  // An item with `when` binds only once that hypothesis is chosen.
+  // An item with `when` binds only once all of those hypotheses are chosen.
   isCovered(itemIndex) {
     const { need, when } = this.problem.items[itemIndex];
-    return this.covered[itemIndex] >= need || (when !== undefined && !this.chosen[when]);
+    return this.covered[itemIndex] >= need || (when !== undefined && !when.every((index) => this.chosen[index]));
   }
 
   // Lower bound, by seat, on covering what choosing hypothesis `index` would newly contradict: the
-  // dearest of the seat's items, each covered as cheaply as possible.
-  exposures(index) {
+  // dearest of the seat's items, each covered as cheaply as possible. Hypotheses in `paid` are free.
+  exposures(index, paid = new Map()) {
     const seats = new Map();
     if (this.chosen[index]) {
       return seats;
@@ -262,14 +262,15 @@ class State {
 
     this.problem.exposes[index].forEach((itemIndex) => {
       const item = this.problem.items[itemIndex];
-      if (this.covered[itemIndex] >= item.need) {
+      const binds = item.when.every((condition) => condition === index || this.chosen[condition]);
+      if (!binds || this.covered[itemIndex] >= item.need) {
         return;
       }
 
       let cheapest = Infinity;
       item.candidates.forEach((candidate) => {
-        const cost = isCrossSeat(this.problem.hypotheses[candidate], item) ? 0 : this.marginal(candidate);
-        cheapest = Math.min(cheapest, cost);
+        const free = paid.has(candidate) || isCrossSeat(this.problem.hypotheses[candidate], item);
+        cheapest = Math.min(cheapest, free ? 0 : this.marginal(candidate));
       });
       seats.set(item.seat, Math.max(seats.get(item.seat) || 0, cheapest));
     });
@@ -360,6 +361,20 @@ class State {
   // reaches, for its own cost and that of what it contradicts. Only one demon role is in play, and
   // only so many drunks. reach: hypothesis -> the seats it may help.
   crossSeatSaving(reach, bounds) {
+    const drunksLeft = this.problem.maxDrunks - this.drunks;
+    const exposures = new Map();
+    const exposers = new Map();
+    reach.forEach((touched, index) => {
+      const exposed = this.exposures(index, reach);
+      exposures.set(index, exposed);
+      const side = this.problem.hypotheses[index].demonRole ? "demon" : "drunk";
+      exposed.forEach((cost, seat) => {
+        const counts = exposers.get(seat) || { demon: 0, drunk: 0 };
+        counts[side] = side === "demon" ? 1 : Math.min(counts.drunk + 1, drunksLeft);
+        exposers.set(seat, counts);
+      });
+    });
+
     let saving = 0;
     const byDemon = new Map();
     const byDrunk = [];
@@ -368,8 +383,12 @@ class State {
       touched.forEach((seat) => {
         saved += bounds.get(seat) || 0;
       });
-      this.exposures(index).forEach((cost, seat) => {
-        saved -= touched.has(seat) ? cost : Math.max(0, cost - (bounds.get(seat) || 0));
+      exposures.get(index).forEach((cost, seat) => {
+        // One hypothesis may answer everything contradicted at a seat: those that may contradict it
+        // together share its cost.
+        const { demon, drunk } = exposers.get(seat);
+        const share = cost / (demon + drunk);
+        saved -= touched.has(seat) ? share : Math.max(0, share - (bounds.get(seat) || 0));
       });
       if (saved <= 0) {
         return;
@@ -386,7 +405,7 @@ class State {
     });
     byDrunk
       .sort((left, right) => right - left)
-      .slice(0, this.problem.maxDrunks - this.drunks)
+      .slice(0, drunksLeft)
       .forEach((saved) => {
         saving += saved;
       });

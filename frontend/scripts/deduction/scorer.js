@@ -90,20 +90,20 @@ function baselineCosts(world, context) {
 // memo: kept between the greedy and the exact pass over the same world (evaluateAll).
 function evaluateWorld(world, context, options = {}, memo = {}) {
   if (!memo.checked) {
-    const trueObservations = [];
+    const held = [];
     const failures = [];
     context.observations.forEach((observation) => {
-      (checkObservation(observation, world, context) ? trueObservations : failures).push(observation);
+      (checkObservation(observation, world, context) ? held : failures).push(observation);
     });
-    memo.checked = { trueObservations, failures, baseline: baselineCosts(world, context) };
+    memo.checked = { held, failures, baseline: baselineCosts(world, context) };
     memo.explain = {};
   }
 
-  const { trueObservations, failures, baseline } = memo.checked;
+  const { held, failures, baseline } = memo.checked;
   const baselineCost = baseline.reduce((sum, item) => sum + item.cost, 0);
   const explained = explainWorld(world, failures, context, {
     ...options,
-    held: trueObservations,
+    held,
     cache: memo.explain,
     cutoff: options.cutoff === undefined ? undefined : options.cutoff - baselineCost,
   });
@@ -116,7 +116,11 @@ function evaluateWorld(world, context, options = {}, memo = {}) {
     feasible: violations.length === 0,
     violations,
     baseline,
-    trueObservations,
+    // Information that would hold but contradicts a chosen hypothesis (a red herring) does not.
+    trueObservations: explained.contradicted.size
+      ? held.filter((observation) => !explained.contradicted.has(observation.id))
+      : held,
+    held,
     failures,
     explained,
     solverFallback: explained.fallback,
@@ -129,14 +133,12 @@ function evaluateWorld(world, context, options = {}, memo = {}) {
 
 // Adds the texts of a shown world: which hypothesis explains each failure.
 function describeResult(result) {
-  const { failures, explained, ...rest } = result;
+  const { held, failures, explained, ...rest } = result;
   const { hypotheses, explanations } = explained;
-  // Information that would hold, but contradicts a chosen hypothesis (a red herring), needs an
-  // explanation like a failure does.
-  const contradicted = result.trueObservations.filter((observation) => explanations.has(observation.id));
+  // Contradicted information needs an explanation like a failure does.
+  const contradicted = held.filter((observation) => explained.contradicted.has(observation.id));
   return {
     ...rest,
-    trueObservations: result.trueObservations.filter((observation) => !explanations.has(observation.id)),
     falseObservations: [...failures, ...contradicted].map((observation) => ({
       observation,
       explanation: explanations.get(observation.id),

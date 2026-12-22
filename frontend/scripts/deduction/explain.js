@@ -13,8 +13,9 @@
 //     misregister   a target registered as another alignment/type (misregistration)
 //     rule          a global_info_rule demon makes townsfolk information false
 //     unexplained   nothing applies
-// - rule and herring also contradict information that holds: a Vortox world has no true townsfolk
-//   information, and a red herring registers every night. Choosing one means explaining those too.
+// - rule, herring and drunk also contradict information that holds: a Vortox world has no true
+//   townsfolk information, a red herring registers every night, and the drunk is not the character
+//   they claim. Choosing one means explaining those too.
 // - Requirements from constraints.js (too many townsfolk claims, duplicate claims) are met with
 //   drunk hypotheses; a succession variant (worlds.js) needs one demon_succession mechanism.
 // - minionRole: a minion-type role used by a hypothesis (poisoner, spy, baron, scarlet woman) takes
@@ -82,17 +83,19 @@ function solveSetup(world, problem, constraints, options) {
  * @param failures - observations checkers.js judged false in this world
  * @param context - analysis context: game, seatInfo, claimGroups, effects
  * @param options - { held, cutoff, nodeLimit, cache }. held: the observations judged true in this
- *   world, which a global rule or a red herring may contradict. cutoff: when even the lower bound on the
+ *   world, which a chosen hypothesis may contradict. cutoff: when even the lower bound on the
  *   explanation cost exceeds it, the greedy cover is returned without searching (approximate).
  *   cache: an object kept between calls for the same world and failures.
- * @returns {{ cost, hypotheses, explanations: Map, contradictable: Set, violations, fallback, approximate, nodes }}
+ * @returns {{ cost, hypotheses, explanations: Map, contradicted: Set, contradictable: Set, violations, fallback, approximate, nodes }}
  *   hypotheses and explanations are built on first access.
  *   hypotheses: [{ id, type, cost, text, covers: [observationId], seat?, nights? }]
  *   explanations: observation id -> { type, cost, text, hypothesisId }; a hypothesis's cost is
  *   attributed to the first failure it covers, the others show 0. Besides the failures it has the
- *   held observations that a chosen hypothesis contradicts.
- *   contradictable: ids of the held observations some hypothesis could contradict; the other held
- *   ones do not affect the cost.
+ *   contradicted observations.
+ *   contradicted: ids of the observations that the chosen hypotheses contradict. A held one among
+ *   them does not hold after all.
+ *   contradictable: ids of those that some hypothesis could contradict; the other held ones do not
+ *   affect the cost.
  *   violations: hard constraints the world breaks (empty when feasible).
  */
 function explainWorld(world, failures, context, options = {}) {
@@ -143,6 +146,8 @@ function explainWorld(world, failures, context, options = {}) {
   });
 
   const { problem, solution } = chosen;
+  const selected = new Set(solution.indexes);
+  const binds = (item) => item.when === undefined || item.when.every((index) => selected.has(index));
   let described = null;
   // Building the texts costs more than the search for most worlds; only shown worlds need them.
   const describe = () => {
@@ -150,12 +155,14 @@ function explainWorld(world, failures, context, options = {}) {
       return described;
     }
 
-    const selected = new Set(solution.indexes);
     const { entries, entryOf } = describeHypotheses(problem, solution.indexes, chosen.constraints.requirements, context);
     problem.items.forEach((item) => {
-      if (item.observation && (item.when === undefined || selected.has(item.when))) {
+      if (item.observation && binds(item)) {
         const covering = item.candidates.find((candidate) => selected.has(candidate));
-        entries.get(entryOf.get(covering)).covers.push(item.observation.id);
+        const { covers } = entries.get(entryOf.get(covering));
+        if (!covers.includes(item.observation.id)) {
+          covers.push(item.observation.id);
+        }
       }
     });
 
@@ -183,6 +190,9 @@ function explainWorld(world, failures, context, options = {}) {
     get explanations() {
       return describe().explanations;
     },
+    contradicted: new Set(
+      problem.items.filter((item) => item.when !== undefined && binds(item)).map((item) => item.observation.id),
+    ),
     get contradictable() {
       return new Set(
         prepared.setups.flatMap((setup) =>

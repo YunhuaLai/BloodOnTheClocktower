@@ -369,7 +369,7 @@ function cheapestByHand(problem) {
       new Set(limits).size < limits.length ||
       chosen.filter(({ kind }) => kind === "drunk").length > problem.maxDrunks ||
       !problem.items.every(
-        ({ candidates, when, need }) => (when !== undefined && !has(when)) || candidates.filter(has).length >= need,
+        ({ candidates, when, need }) => (when && !when.every(has)) || candidates.filter(has).length >= need,
       )
     ) {
       continue;
@@ -395,7 +395,7 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
   };
   const poison = (fields) => ({ kind: "poison", slot: {}, price: COSTS.poisonFirstNight, limit: null, ...fields });
 
-  for (let round = 0; round < 250; round += 1) {
+  for (let round = 0; round < 1500; round += 1) {
     const problem = new Problem({ maxDrunks: random(3), minionCapacity: 1, hiddenCapacity: random(3) });
     const seatCount = 2 + random(3);
     // Hypotheses that reach several seats: two demon roles, a hidden good role, the drunk among the targets.
@@ -421,22 +421,23 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
         problem.addItem({ observation: {}, seat, need: 1, candidates: [...new Set(candidates)] });
       }
     }
-    // What the global rule contradicts.
-    const rule = problem.indexById.get("rule");
-    if (rule !== undefined && random(2)) {
+    // What the global rule, a drunk, or both together contradict.
+    const conditions = [...problem.indexById].filter(([id]) => /^(rule|drunk)/.test(id)).map(([, index]) => index);
+    for (let count = random(4); count > 0 && conditions.length; count -= 1) {
       const seat = 1 + random(seatCount);
+      const when = new Set([conditions[random(conditions.length)], conditions[random(random(2) ? conditions.length : 1)]]);
       problem.addItem({
         observation: {},
         seat,
         need: 1,
-        when: rule,
+        when: [...when],
         candidates: [
           problem.hypothesis({ id: `drunk:${seat}`, kind: "drunk", seat }),
-          problem.hypothesis({ id: "unexplained:held", kind: "unexplained", seat }),
+          problem.hypothesis({ id: `unexplained:held${count}`, kind: "unexplained", seat }),
         ],
       });
     }
-    if (problem.hypotheses.length > 17) {
+    if (problem.hypotheses.length > 15) {
       continue;
     }
 
@@ -457,8 +458,23 @@ test("下界：全局规则与某座位自己的失败可以共用同一个酒�
     problem.addItem({ observation: {}, seat, need: 1, candidates: [rule, unexplained(seat, seat)] }),
   );
   problem.addItem({ observation: {}, seat: 4, need: 1, candidates: [drunk, unexplained(4, 4)] });
-  problem.addItem({ observation: {}, seat: 4, need: 1, when: rule, candidates: [drunk, unexplained(4, "held")] });
+  problem.addItem({ observation: {}, seat: 4, need: 1, when: [rule], candidates: [drunk, unexplained(4, "held")] });
   const solution = solveCover(problem);
   assert.equal(solution.cost, COSTS.globalInfoRule + COSTS.drunk);
   assert.ok(problem.greedy.rootCost <= solution.cost);
+});
+
+test("下界：两名酒鬼推翻同一座位的信息时，一个假设可以同时解释", () => {
+  const problem = new Problem({ maxDrunks: 2, minionCapacity: 1 });
+  const drunks = [1, 2].map((seat) => problem.hypothesis({ id: `drunk:${seat}`, kind: "drunk", seat }));
+  const marked = problem.hypothesis({ id: "malfunction:7", kind: "malfunction", seat: 7 });
+  const add = (seat, name, candidate, when) => {
+    const unexplained = problem.hypothesis({ id: `unexplained:${name}`, kind: "unexplained", seat });
+    problem.addItem({ observation: {}, seat, need: 1, candidates: [candidate, unexplained], ...(when ? { when } : {}) });
+  };
+  [[3, 0], [4, 0], [5, 1], [6, 1]].forEach(([seat, drunk]) => add(seat, seat, drunks[drunk]));
+  drunks.forEach((drunk, index) => add(7, `held${index}`, marked, [drunk]));
+  const solution = solveCover(problem);
+  assert.equal(solution.cost, 2 * COSTS.drunk + COSTS.genericMalfunction);
+  assert.ok(problem.greedy.rootCost <= solution.cost, `${problem.greedy.rootCost}`);
 });
