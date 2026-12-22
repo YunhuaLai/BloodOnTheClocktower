@@ -15,7 +15,9 @@ import {
   protectedGameIds, resolveNotesImport, stageCloudGames, switchNotesSpace,
 } from "../notes-state.js";
 import { createId } from "../utils.js";
+import { contentDigest, hasGameDigest, localGameDigest, refreshGameDigest } from "./notes-cloud-digest.js";
 import { getGameDigest, getGameVersion, isNewerFormatRow, planCloudGame, toTime } from "./notes-cloud-merge.js";
+import { createPace } from "./notes-pace.js";
 import { legacyNotesAuthStorageKey, notesSpaceKey, readStoredNotesSession } from "./notes-spaces.js";
 
 export const cloudStorageKey = notesAuthStorageKey;
@@ -31,6 +33,9 @@ const PULL_CHUNK_SIZE = 20;
 const LIST_PAGE_SIZE = 500;
 const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_SYNC_ATTEMPTS = 3;
+// A game edited while its digest was being worked out: wait for a pause in the editing and go again, this many times.
+const DIGEST_ATTEMPTS = 5;
+const DIGEST_RETRY_MS = 300;
 // Every row this client writes to needs its server revision; one without (or with a format this client does
 // not know) is left alone.
 function compatibleRow(row) {
@@ -162,9 +167,10 @@ function requireCurrent(context) {
   if (!isCurrent(context)) throw new CloudError("账号已切换。", { code: "account_changed" });
 }
 
+// The lists are copies, to be changed and committed. The entries in them are shared: replace them, never change them.
 function getSync() {
   const sync = getNotesSyncMetadata();
-  return { bases: { ...sync?.bases }, conflicts: { ...sync?.conflicts } };
+  return { bases: { ...sync.bases }, conflicts: { ...sync.conflicts } };
 }
 
 function lastSyncKey(accountId) {
@@ -241,7 +247,8 @@ function setMessage(tone, text) {
 // ---------------------------------------------------------------------------------------------------
 // HTTP（对局分享 notes-share.js 也用这两个：cloudRequest 只带 apikey，authedCloudRequest 带登录令牌并会刷新）
 
-// maxBytes: a response longer than this (characters of its text) is refused with code "too_large".
+// body: a value, or its JSON text. maxBytes: a response longer than this (characters of its text) is refused with
+// code "too_large".
 async function request(path, { method = "GET", body, token = "", headers = {}, maxBytes = 0 } = {}) {
   const controller = typeof AbortController === "function" ? new AbortController() : null;
   const timer = controller ? window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
@@ -255,7 +262,7 @@ async function request(path, { method = "GET", body, token = "", headers = {}, m
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
         ...headers,
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined || typeof body === "string" ? body : JSON.stringify(body),
       signal: controller?.signal,
       cache: "no-store",
     });
@@ -595,26 +602,25 @@ async function fetchRemoteDetails(context, ids) {
   return details;
 }
 
+// The game keeps parts of row.data: read a row only once.
 function readRemoteGame(row) {
   if (!compatibleRow(row) || !supportsNotesVersion(row.data) || !Array.isArray(row.data?.players)) return null;
   try {
-    return normalizeGame({ ...row.data, id: row.game_id, updatedAt: row.client_updated_at }, 0);
+    return normalizeGame({ ...row.data, id: row.game_id, updatedAt: row.client_updated_at }, 0, { share: true });
   } catch {
     return null;
   }
 }
 
 async function writeRemoteGame(context, id, expected, game) {
-  const data = game ? { ...structuredClone(game), schemaVersion: NOTES_SCHEMA_VERSION } : null;
-  const revision = await authedRequest("/rest/v1/rpc/write_notes_game", {
-    method: "POST",
-    body: {
-      p_user_id: context.userId, p_game_id: id,
-      p_schema_version: NOTES_SCHEMA_VERSION, p_expected_revision: expected,
-      p_deleted: !game, p_client_updated_at: game ? getGameVersion(game) : new Date().toISOString(),
-      p_data: data,
-    },
-  }, context);
+  // Written out before the first wait: the game shares parts with the one the user goes on editing.
+  const body = JSON.stringify({
+    p_user_id: context.userId, p_game_id: id,
+    p_schema_version: NOTES_SCHEMA_VERSION, p_expected_revision: expected,
+    p_deleted: !game, p_client_updated_at: game ? getGameVersion(game) : new Date().toISOString(),
+    p_data: game ? { ...game, schemaVersion: NOTES_SCHEMA_VERSION } : null,
+  });
+  const revision = await authedRequest("/rest/v1/rpc/write_notes_game", { method: "POST", body }, context);
   if (revision !== (expected ?? 0) + 1) throw new CloudError("云端版本返回异常，请刷新。");
   return revision;
 }
@@ -661,11 +667,19 @@ function putBase(sync, id, revision, digest) {
   Object.defineProperty(sync.bases, id, { value: { revision, digest }, enumerable: true, configurable: true, writable: true });
 }
 
-function makeConflict(local, remote, revision, previous) {
-  if (previous && previous.revision === revision && getGameDigest(previous.local) === getGameDigest(local)) {
-    return previous;
-  }
-  return { local: local ? structuredClone(local) : null, remote, revision, copy: previous?.copy };
+// The digest of a conflict's local copy. A conflict does not change once it is recorded.
+const conflictDigests = new WeakMap();
+
+function conflictDigest(conflict) {
+  if (!conflictDigests.has(conflict)) conflictDigests.set(conflict, getGameDigest(conflict.local));
+  return conflictDigests.get(conflict);
+}
+
+function makeConflict(local, localDigest, remote, revision, previous) {
+  if (previous && previous.revision === revision && conflictDigest(previous) === localDigest) return previous;
+  const conflict = { local: local ? structuredClone(storedVersion(local)) : null, remote, revision, copy: previous?.copy };
+  conflictDigests.set(conflict, localDigest);
+  return conflict;
 }
 
 function localGameState() {
@@ -679,23 +693,57 @@ function localGameState() {
 // The game as it reads back from storage here, and from the cloud on another device. In memory it can have the same
 // content in another shape (without a key that only normalizeGame fills in, or with an empty value that it leaves
 // out). Compared like that, a game nobody touched would look edited once the page is opened again: uploaded for
-// nothing, or in conflict with what the other device changed. So every digest here is made from this version.
+// nothing, or in conflict with what the other device changed. So every digest here is made from this version
+// (notes-cloud-digest.js does the same). It shares parts with the game: use it up before the next wait.
 function storedVersion(game) {
-  return normalizeGame(game, 0);
+  return normalizeGame(game, 0, { share: true });
 }
 
-function localVersions(state) {
-  return new Map(state.notes.games.map((game) => [game.id, storedVersion(game)]));
+function localGame(state, id) {
+  return state.notes.games.find((game) => game.id === id) || null;
 }
 
 function localVersion(state, id) {
-  const game = state.notes.games.find((item) => item.id === id);
-  return game ? storedVersion(game) : null;
+  const game = localGame(state, id);
+  return game && storedVersion(game);
 }
 
-function decideGame(id, local, state, sync, row, remote) {
-  const localDigest = getGameDigest(local);
-  const remoteDigest = remote ? getGameDigest(remote) : undefined;
+/**
+ * Works out the digests of the local games (all, or the one with this id) in short steps, so that the decisions
+ * after it, which must not be interrupted, find them ready. They check them against the games again and work out
+ * what is missing on the spot: nothing here has to succeed for a sync to be right. Edits made meanwhile are not on
+ * disk yet: before anything is decided for good, check the account and flushLocal() again.
+ */
+async function prepareLocalDigests(context, id) {
+  const pause = createPace(() => requireCurrent(context));
+  for (let attempt = 1; ; attempt += 1) {
+    const { games, activeGameId } = ensureNotesState();
+    for (const game of games) if (id === undefined || game.id === id) await refreshGameDigest(game, pause);
+    requireCurrent(context);
+    // Only the game being played changes while this runs.
+    const active = id === undefined || id === activeGameId ? games.find((game) => game.id === activeGameId) : null;
+    if (attempt === DIGEST_ATTEMPTS || hasGameDigest(active)) return;
+    await new Promise((resolve) => window.setTimeout(resolve, DIGEST_RETRY_MS));
+    requireCurrent(context);
+  }
+}
+
+/** The downloaded rows as { row, game, digest }: `game` is null when this version cannot read it. */
+async function readDetails(context, rows, needed) {
+  const pause = createPace(() => requireCurrent(context));
+  const details = new Map();
+  const pulled = [];
+  for (const [id, row] of rows) {
+    const game = row.data != null ? readRemoteGame(row) : null;
+    await pause();
+    details.set(id, { row, game, digest: game && !row.deleted ? await contentDigest(game, pause) : null });
+    if (game && !row.deleted && needed.get(id) === "pull") pulled.push(game);
+  }
+  await stageCloudGames(pulled, pause);
+  return details;
+}
+
+function decideGame(id, localDigest, state, sync, row, remoteDigest) {
   const conflict = entry(sync.conflicts, id);
   if (conflict && row && row.revision >= conflict.revision) {
     // A pending choice remains pending until the two copies converge or the user chooses a side.
@@ -709,14 +757,21 @@ function decideGame(id, local, state, sync, row, remote) {
   });
 }
 
+/** The rows whose body has to be downloaded: id → why ("pull", "read", "conflict", or "recover" for a deleted game). */
 function neededDetails(rows, state, sync) {
-  const local = localVersions(state);
-  return rows.filter((row) => {
-    if (state.blocked.has(row.game_id) || !compatibleRow(row)) return false;
-    if (row.deleted) return recoveryDeadline(row) > Date.now();
-    const decision = decideGame(row.game_id, local.get(row.game_id), state, sync, row);
-    return decision === "read" || decision === "pull" || decision === "conflict";
-  }).map((row) => row.game_id);
+  const local = new Map(state.notes.games.map((game) => [game.id, game]));
+  const needed = new Map();
+  for (const row of rows) {
+    const id = row.game_id;
+    if (state.blocked.has(id) || !compatibleRow(row)) continue;
+    if (row.deleted) {
+      if (recoveryDeadline(row) > Date.now()) needed.set(id, "recover");
+      continue;
+    }
+    const decision = decideGame(id, localGameDigest(local.get(id)), state, sync, row);
+    if (["read", "pull", "conflict"].includes(decision)) needed.set(id, decision);
+  }
+  return needed;
 }
 
 function recoveryDeadline(row) {
@@ -737,24 +792,23 @@ function openGameId(state) {
 function prepareChanges(rows, details, state, sync) {
   const blocked = state.blocked;
   const remote = new Map();
-  const bodies = new Map();
+  const bodies = new Map(); // id → { game, digest }
   const recoverable = [];
   for (const listed of rows) {
     const id = listed.game_id;
     const detail = details.get(id);
-    const row = detail && detail.revision >= listed.revision ? detail : listed;
+    const row = detail && detail.row.revision >= listed.revision ? detail.row : listed;
     remote.set(id, row);
-    if (!compatibleRow(row) || (detail && !compatibleRow(detail))) blocked.add(id);
-    if (row === detail && row.data != null) {
-      const game = readRemoteGame(row);
-      if (game) bodies.set(id, game);
+    if (!compatibleRow(row) || (detail && !compatibleRow(detail.row))) blocked.add(id);
+    if (row === detail?.row && row.data != null) {
+      if (detail.game) bodies.set(id, detail);
       else blocked.add(id);
     }
-    const recovery = recoveryEntry(row, bodies.get(id));
+    const recovery = recoveryEntry(row, bodies.get(id)?.game);
     if (recovery && !blocked.has(id)) recoverable.push(recovery);
   }
 
-  const localById = localVersions(state);
+  const localById = new Map(state.notes.games.map((game) => [game.id, game]));
   const ids = new Set([...remote.keys(), ...localById.keys()]);
   const changes = { games: [], removeIds: [], clearDeletedIds: [] };
   const writes = [];
@@ -766,7 +820,10 @@ function prepareChanges(rows, details, state, sync) {
     const row = remote.get(id);
     const local = localById.get(id);
     const body = row?.deleted ? null : bodies.get(id);
-    const decision = decideGame(id, local, state, sync, row, body);
+    // A game that the cloud's version may replace, and the one being played, are compared down to the last detail.
+    const full = id === state.notes.activeGameId || entry(sync.bases, id)?.revision !== row?.revision;
+    const localDigest = localGameDigest(local, { full });
+    const decision = decideGame(id, localDigest, state, sync, row, body?.digest);
     if (decision === "push" || decision === "delete") {
       writes.push({ id, row });
       continue;
@@ -781,7 +838,7 @@ function prepareChanges(rows, details, state, sync) {
     }
     if (decision === "conflict") {
       const previous = entry(sync.conflicts, id);
-      const next = makeConflict(local, body, row.revision, previous);
+      const next = makeConflict(local, localDigest, body?.game ?? null, row.revision, previous);
       if (next !== previous) {
         sync.conflicts = { ...sync.conflicts, [id]: next };
         persistChanges = true;
@@ -791,10 +848,10 @@ function prepareChanges(rows, details, state, sync) {
 
     if (decision === "none") continue;
     if (id === protectedId && (decision === "pull" || decision === "remove")) continue;
-    if (decision === "pull") changes.games.push(body);
+    if (decision === "pull") changes.games.push(body.game);
     if (decision === "remove") changes.removeIds.push(id);
     if (state.deleted.has(id)) changes.clearDeletedIds.push(id);
-    const digest = row.deleted ? null : getGameDigest(decision === "pull" ? body : local);
+    const digest = row.deleted ? null : decision === "pull" ? body.digest : localDigest;
     const base = entry(sync.bases, id);
     if (base?.revision !== row.revision || base.digest !== digest) {
       putBase(sync, id, row.revision, digest);
@@ -812,9 +869,11 @@ async function runSync(context) {
   flushLocal();
   const rows = await fetchRemoteRows(context);
   flushLocal();
-  const details = await fetchRemoteDetails(context, neededDetails(rows, localGameState(), getSync()));
+  await prepareLocalDigests(context);
   requireCurrent(context);
-  await stageCloudGames([...details.values()].filter((row) => !row.deleted).map(readRemoteGame).filter(Boolean));
+  const needed = neededDetails(rows, localGameState(), getSync());
+  const details = await readDetails(context, await fetchRemoteDetails(context, [...needed.keys()]), needed);
+  if (needed.size) await prepareLocalDigests(context);
   // Local edits and deletes may have happened during either request. Only this plan can be applied.
   requireCurrent(context);
   flushLocal();
@@ -828,18 +887,20 @@ async function runSync(context) {
   const justDeleted = [];
   for (const { id, row } of plan.writes) {
     requireCurrent(context);
+    await prepareLocalDigests(context, id);
+    requireCurrent(context);
     flushLocal();
     const state = localGameState();
     if (state.blocked.has(id)) continue;
     const before = getSync();
-    const local = localVersion(state, id);
-    const decision = decideGame(id, local, state, before, row);
+    const local = localGame(state, id);
+    const digest = localGameDigest(local, { full: true });
+    const decision = decideGame(id, digest, state, before, row);
     if (decision !== "push" && decision !== "delete") continue;
 
+    const outgoing = decision === "push" ? storedVersion(local) : null;
     // Confirm the exact outgoing data is on disk before sending an independently committed write.
     persist(context, before);
-    const outgoing = decision === "push" ? local : null;
-    const digest = getGameDigest(outgoing);
     const revision = await writeRemoteGame(context, id, row?.revision ?? null, outgoing);
     requireCurrent(context);
     flushLocal();

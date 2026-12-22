@@ -124,7 +124,8 @@ function createFakeSupabase() {
   return { rows, otherRows, calls, control, fetch, issueSession };
 }
 
-async function loadFrontend(t, { storage = new Map(), signedIn = false } = {}) {
+// interruptible: the sync gives way to the page after every small step, not only once it has taken some milliseconds.
+async function loadFrontend(t, { storage = new Map(), signedIn = false, interruptible = false } = {}) {
   const pages = [];
   const previous = { window: global.window, document: global.document, fetch: global.fetch };
   const supabase = createFakeSupabase();
@@ -172,6 +173,13 @@ async function loadFrontend(t, { storage = new Map(), signedIn = false } = {}) {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-cloud-sync-"));
     fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
     fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
+    if (interruptible) {
+      const file = path.join(directory, "notes/notes-pace.js");
+      const source = fs.readFileSync(file, "utf8");
+      const patched = source.replace("const SLICE_MS = 8;", "const SLICE_MS = -1;");
+      assert.notEqual(patched, source);
+      fs.writeFileSync(file, patched);
+    }
     const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
     const modules = {
       directory,
@@ -183,6 +191,8 @@ async function loadFrontend(t, { storage = new Map(), signedIn = false } = {}) {
       cloud: await load("notes/notes-cloud.js"),
       render: await load("notes/notes-cloud-render.js"),
       players: await load("notes/notes-player-actions.js"),
+      replay: await load("notes/notes-replay.js"),
+      digest: (await load("notes/notes-cloud-merge.js")).getGameDigest,
       dispatch(type, event) { for (const listener of events.get(type) || []) listener(event); },
       /** The page opened again: fresh modules that read the same storage and talk to the same server. */
       reload() {
@@ -776,4 +786,330 @@ test("list pagination works with a server row cap smaller than the requested pag
   assert.equal(Object.keys(modules.notes.getNotesSyncMetadata().bases).length, 5);
   const queries = modules.supabase.calls.map((call) => new URLSearchParams(call.search).get("game_id"));
   assert.deepEqual(queries, [null, "gt.expired-1", "gt.expired-3", "gt.expired-4"]);
+});
+
+// ---- 摘要缓存和分段计算：不论中途发生什么，都不能把改过的当成没改 ----
+
+// A game with a few phases behind it: its snapshots are only looked at closely where it matters.
+function addPlayedGame(modules, title) {
+  const game = addGame(modules, title);
+  modules.replay.advance(game, { phaseType: "day", phaseNumber: 1 }, null);
+  modules.replay.advance(game, { phaseType: "night", phaseNumber: 2 }, null);
+  modules.replay.rememberSeats(game, null);
+  storeGames(modules);
+  return game;
+}
+
+const editSnapshot = (game, text) => { Object.values(game.phaseSnapshots)[0].players[0].notes = text; };
+const writes = (modules) => modules.supabase.calls.filter((call) => call.path.endsWith("/write_notes_game"));
+
+// What was recorded as synced is what the cloud holds.
+function assertBaselinesMatchCloud(modules) {
+  const { bases } = modules.notes.getNotesSyncMetadata();
+  for (const row of modules.supabase.rows.values()) {
+    if (row.deleted) continue;
+    assert.equal(bases[row.game_id].revision, row.revision);
+    assert.equal(bases[row.game_id].digest, modules.digest(modules.notes.normalizeGame(row.data, 0)), row.data.title);
+  }
+}
+
+test("a past phase changed in place, in a game that is not being played and without a save, is still uploaded", async (t) => {
+  const modules = await loadFrontend(t, { signedIn: true });
+  const game = addPlayedGame(modules, "上一局");
+  addPlayedGame(modules, "这一局");
+  await modules.cloud.syncNow();
+  await modules.cloud.syncNow();
+  assert.equal(writes(modules).length, 2);
+  editSnapshot(game, "事后改的");
+  await modules.cloud.syncNow();
+  assert.equal(writes(modules).length, 3);
+  assert.equal(Object.values(modules.supabase.rows.get(game.id).data.phaseSnapshots)[0].players[0].notes, "事后改的");
+  assertBaselinesMatchCloud(modules);
+});
+
+test("a past phase changed in place while the other device's version downloads is a conflict, not overwritten", async (t) => {
+  const modules = await loadFrontend(t, { signedIn: true });
+  const game = addPlayedGame(modules, "上一局");
+  addPlayedGame(modules, "这一局");
+  await modules.cloud.syncNow();
+  remoteEdit(modules, game.id, (data) => { data.title = "设备二"; });
+  modules.supabase.control.beforeRequest = (call) => {
+    if (!isDetail(call)) return;
+    delete modules.supabase.control.beforeRequest;
+    editSnapshot(game, "下载期间改的");
+  };
+  await modules.cloud.syncNow();
+  assert.equal(modules.cloud.getCloudState().conflicts.length, 1);
+  assert.equal(Object.values(localGame(modules, game.id).phaseSnapshots)[0].players[0].notes, "下载期间改的");
+  assert.equal(await modules.cloud.resolveCloudConflict(game.id, "local"), true);
+  await modules.cloud.syncNow();
+  assert.equal(Object.values(modules.supabase.rows.get(game.id).data.phaseSnapshots)[0].players[0].notes, "下载期间改的");
+});
+
+test("a past phase changed in place while another game uploads goes up with its own digest", async (t) => {
+  const modules = await loadFrontend(t, { signedIn: true });
+  const games = ["一", "二"].map((title) => addPlayedGame(modules, title));
+  addPlayedGame(modules, "在玩的");
+  await modules.cloud.syncNow();
+  for (const game of games) game.title += "·改过";
+  storeGames(modules);
+  let changed = null;
+  modules.supabase.control.beforeRequest = (call) => {
+    if (!call.path.endsWith("write_notes_game")) return;
+    delete modules.supabase.control.beforeRequest;
+    changed = games.find((game) => game.id !== call.body.p_game_id);
+    editSnapshot(changed, "别的对局上传期间改的");
+  };
+  await modules.cloud.syncNow();
+  assert.ok(changed);
+  assert.equal(Object.values(modules.supabase.rows.get(changed.id).data.phaseSnapshots)[0].players[0].notes, "别的对局上传期间改的");
+  assertBaselinesMatchCloud(modules);
+  const before = writes(modules).length;
+  await modules.cloud.syncNow();
+  assert.equal(writes(modules).length, before);
+});
+
+test("undoing back to what was uploaded uploads nothing more, and redoing does", async (t) => {
+  const modules = await loadFrontend(t, { signedIn: true });
+  const game = addPlayedGame(modules, "原标题");
+  const { history } = await import(pathToFileURL(path.join(modules.directory, "notes/notes-history.js")).href);
+  await modules.cloud.syncNow();
+  history.open(game);
+  game.title = "改过";
+  editSnapshot(game, "改过");
+  modules.notes.saveNotesState({ immediate: true });
+  history.move(game, "undo");
+  storeGames(modules);
+  await modules.cloud.syncNow();
+  assert.equal(writes(modules).length, 1);
+  history.move(game, "redo");
+  storeGames(modules);
+  await modules.cloud.syncNow();
+  assert.equal(writes(modules).length, 2);
+  assert.equal(modules.supabase.rows.get(game.id).data.title, "改过");
+  assertBaselinesMatchCloud(modules);
+});
+
+test("a reloaded catalog that no longer knows a role is taken into account, as it was before", async (t) => {
+  const modules = await loadFrontend(t, { signedIn: true });
+  const roles = [{ id: "r1", name: "洗衣妇", type: "townsfolk" }, { id: "r2", name: "共情者", type: "townsfolk" }];
+  modules.state.roles = roles;
+  const game = addPlayedGame(modules, "自定义板子");
+  game.customRoleIds = ["r1", "r2"];
+  storeGames(modules);
+  await modules.cloud.syncNow();
+  modules.state.roles = roles.slice(0, 1);
+  await modules.cloud.syncNow();
+  assert.deepEqual(modules.supabase.rows.get(game.id).data.customRoleIds, ["r1"]);
+  assertBaselinesMatchCloud(modules);
+});
+
+test("a game pulled from the cloud, edited and pulled again is stored with its latest content each time", async (t) => {
+  let page = await loadFrontend(t, { signedIn: true });
+  const game = addPlayedGame(page, "初始");
+  await page.cloud.syncNow();
+  page.state.notes.ui.screen = "list";
+  remoteEdit(page, game.id, (data) => { data.title = "设备二"; });
+  await page.cloud.syncNow();
+  const pulled = localGame(page, game.id);
+  assert.equal(pulled.title, "设备二");
+  // The edit goes into the pulled game itself, whose stored text was prepared before it arrived in the list.
+  editSnapshot(pulled, "拉下来以后改的");
+  pulled.players[0].notes = "拉下来以后改的";
+  storeGames(page);
+  page = await page.reload();
+  assert.equal(localGame(page, game.id).players[0].notes, "拉下来以后改的");
+  assert.equal(Object.values(localGame(page, game.id).phaseSnapshots)[0].players[0].notes, "拉下来以后改的");
+  await page.cloud.syncNow();
+  assert.equal(page.supabase.rows.get(game.id).data.players[0].notes, "拉下来以后改的");
+  assert.deepEqual(page.cloud.getCloudState().conflicts, []);
+  assertBaselinesMatchCloud(page);
+});
+
+test("a pending conflict keeps up with later edits, in memory, on disk and after reopening", async (t) => {
+  let page = await loadFrontend(t, { signedIn: true });
+  const game = addPlayedGame(page, "初始");
+  const other = addPlayedGame(page, "另一局");
+  await page.cloud.syncNow();
+  remoteEdit(page, game.id, (data) => { data.title = "设备二"; });
+  const stored = () => readStoredNotes(page.storage, accountKey()).sync.conflicts?.[game.id];
+  const edit = async (title) => {
+    localGame(page, game.id).title = title;
+    storeGames(page);
+    await page.cloud.syncNow();
+  };
+  await edit("本机一");
+  assert.equal(stored().local.title, "本机一");
+  // An edit elsewhere writes the same conflict again.
+  localGame(page, other.id).title = "另一局改过";
+  storeGames(page);
+  assert.equal(stored().local.title, "本机一");
+  await edit("本机二");
+  assert.equal(stored().local.title, "本机二");
+  assert.equal(stored().remote.title, "设备二");
+  page = await page.reload();
+  await edit("本机三");
+  assert.equal(stored().local.title, "本机三");
+  assert.equal(await page.cloud.resolveCloudConflict(game.id, "both"), true);
+  assert.equal(stored(), undefined);
+  assert.deepEqual(page.notes.ensureNotesState().games.map(({ title }) => title).sort(), ["另一局改过", "本机三（冲突副本）", "设备二"].sort());
+});
+
+test("what is uploaded is the game as it was compared, not what it becomes while the login is being renewed", async (t) => {
+  const modules = await loadFrontend(t, { signedIn: true });
+  const game = addPlayedGame(modules, "上传的内容");
+  // The login runs out between the comparison and the upload.
+  let renewals = 0;
+  modules.supabase.control.beforeRequest = (call) => {
+    if (call.path === "/auth/v1/token") {
+      renewals += 1;
+      editSnapshot(game, "续期时改的");
+      game.storyteller.nights = { 1: { note: "续期时改的" } };
+      return;
+    }
+    if (call.path !== "/rest/v1/notes_games" || renewals) return;
+    const record = JSON.parse(modules.storage.get(CLOUD_KEY));
+    record.session.expires_at = 1;
+    modules.storage.set(CLOUD_KEY, JSON.stringify(record));
+  };
+  await modules.cloud.syncNow();
+  assert.equal(renewals, 1);
+  delete modules.supabase.control.beforeRequest;
+  assertBaselinesMatchCloud(modules);
+  await modules.cloud.syncNow();
+  assert.equal(modules.supabase.rows.get(game.id).data.storyteller.nights[1].note, "续期时改的");
+  assertBaselinesMatchCloud(modules);
+});
+
+// Runs `act(count)` every time the sync gives way to the page.
+function onEveryPause(t, act) {
+  let count = 0;
+  globalThis.scheduler = { yield: async () => {
+    count += 1;
+    await act(count);
+  } };
+  t.after(() => { delete globalThis.scheduler; });
+  return () => count;
+}
+
+test("typing while the sync prepares loses nothing, and the last edit reaches the cloud", async (t) => {
+  const modules = await loadFrontend(t, { signedIn: true, interruptible: true });
+  const games = ["一", "二", "三"].map((title) => addPlayedGame(modules, title));
+  await modules.cloud.syncNow();
+  const played = games.at(-1);
+  let typed = "";
+  const pauses = onEveryPause(t, (count) => {
+    if (count > 40 || count % 2) return;
+    typed += count % 10;
+    played.players[0].notes = typed;
+    if (count % 6 === 0) editSnapshot(played, typed);
+    modules.notes.saveNotesState();
+  });
+  remoteEdit(modules, games[0].id, (data) => { data.title = "设备二"; });
+  await modules.cloud.syncNow();
+  assert.ok(pauses() > 40, `the edits were made during the sync (${pauses()})`);
+  await modules.cloud.syncNow();
+  assert.equal(modules.cloud.getCloudState().status, "idle");
+  assert.deepEqual(modules.cloud.getCloudState().conflicts, []);
+  assert.equal(localGame(modules, played.id), played);
+  assert.equal(played.players[0].notes, typed);
+  assert.equal(modules.supabase.rows.get(played.id).data.players[0].notes, typed);
+  assert.equal(localGame(modules, games[0].id).title, "设备二");
+  assertBaselinesMatchCloud(modules);
+});
+
+test("a game edited or deleted while the sync prepares to replace it is not replaced", async (t) => {
+  for (const pause of [1, 2, 4, 7, 11, 16, 22, 30]) {
+    await t.test(`at pause ${pause}`, async (t) => {
+      const modules = await loadFrontend(t, { signedIn: true, interruptible: true });
+      const [edited, removed] = [addPlayedGame(modules, "要改的"), addPlayedGame(modules, "要删的")];
+      const played = addPlayedGame(modules, "在玩的");
+      await modules.cloud.syncNow();
+      for (const game of [edited, removed]) remoteEdit(modules, game.id, (data) => { data.title += "·设备二"; });
+      let done = false;
+      onEveryPause(t, (count) => {
+        if (count !== pause) return;
+        done = true;
+        // Whatever is in the list at that moment: the other device's version may have arrived already.
+        localGame(modules, edited.id).players[1].notes = "分段期间改的";
+        modules.state.notes.games = modules.state.notes.games.filter((game) => game.id !== removed.id);
+        modules.notes.saveNotesState({ immediate: true, touch: false });
+      });
+      await modules.cloud.syncNow();
+      assert.ok(done);
+      const kept = [localGame(modules, edited.id), ...modules.cloud.getCloudState().conflicts];
+      assert.equal(kept[0].players[1].notes, "分段期间改的");
+      assert.equal(localGame(modules, removed.id), undefined);
+      assert.equal(localGame(modules, played.id), played);
+      await modules.cloud.syncNow();
+      assert.equal(modules.cloud.getCloudState().status, "idle");
+      assert.equal(localGame(modules, edited.id).players[1].notes, "分段期间改的");
+    });
+  }
+});
+
+test("a past phase changed in place, without a save, while the sync prepares to replace the game survives", async (t) => {
+  for (let pause = 1; pause <= 19; pause += 3) {
+    await t.test(`at pause ${pause}`, async (t) => {
+      const modules = await loadFrontend(t, { signedIn: true, interruptible: true });
+      const game = addPlayedGame(modules, "上一局");
+      addPlayedGame(modules, "在玩的");
+      await modules.cloud.syncNow();
+      remoteEdit(modules, game.id, (data) => { data.title = "设备二"; });
+      let done = false;
+      onEveryPause(t, (count) => {
+        if (count !== pause) return;
+        done = true;
+        editSnapshot(localGame(modules, game.id), "分段期间就地改的");
+      });
+      await modules.cloud.syncNow();
+      assert.ok(done);
+      await modules.cloud.syncNow();
+      assert.equal(Object.values(localGame(modules, game.id).phaseSnapshots)[0].players[0].notes, "分段期间就地改的");
+    });
+  }
+});
+
+test("signing out or changing accounts while the sync prepares stops it, whatever step it was at", async (t) => {
+  for (const pause of [1, 3, 8, 15, 24]) {
+    await t.test(`at pause ${pause}`, async (t) => {
+      const modules = await loadFrontend(t, { signedIn: true, interruptible: true });
+      const mine = addPlayedGame(modules, "A 专用");
+      addPlayedGame(modules, "A 专用二");
+      await modules.cloud.syncNow();
+      remoteEdit(modules, mine.id, (data) => { data.title = "设备二"; });
+      seedRemote(modules, { ...structuredClone(mine), id: "only-in-cloud", title: "只在云端" });
+      const before = writes(modules).length;
+      let switched = null;
+      onEveryPause(t, async (count) => {
+        if (count !== pause) return;
+        await modules.cloud.signOut();
+        switched = signIn(modules, "other@example.com");
+      });
+      await modules.cloud.syncNow();
+      assert.ok(switched);
+      await switched;
+      await modules.cloud.syncNow();
+      assert.equal(modules.cloud.getCloudState().accountEmail, "other@example.com");
+      assert.deepEqual(modules.state.notes.games, []);
+      assert.equal(modules.supabase.otherRows.size, 0);
+      assert.equal(writes(modules).length, before);
+      assert.equal(readStoredNotes(modules.storage, accountKey()).games.length, 2);
+    });
+  }
+});
+
+test("the number of guest games to import follows what another tab adds", async (t) => {
+  const modules = await loadFrontend(t);
+  addGame(modules, "游客一");
+  storeGames(modules);
+  const guest = modules.storage.get(GUEST_KEY);
+  const record = JSON.parse(guest);
+  await signIn(modules);
+  assert.equal(modules.cloud.getCloudState().guestImport, 1);
+  assert.equal(modules.cloud.getCloudState().guestImport, 1);
+  modules.storage.set(GUEST_KEY, JSON.stringify({ ...record, games: [record.games[0], { ...record.games[0], id: "second" }] }));
+  assert.equal(modules.cloud.getCloudState().guestImport, 2);
+  modules.storage.delete(GUEST_KEY);
+  assert.equal(modules.cloud.getCloudState().guestImport, 0);
 });

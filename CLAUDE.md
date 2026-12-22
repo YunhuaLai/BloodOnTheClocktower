@@ -60,6 +60,7 @@ npm run validate:data
 - `frontend/scripts/achievements/`：成就系统。`catalog.js` 是成就定义和纯计算（胜负口径与 `statistics/summary.js` 一致），`store.js` 读写成长档案（localStorage 键 `player-profile:v1:<空间>:club`，含每日推理、角色图鉴、解锁日期 `unlocked`、已看过 `seen`），`render.js` 是「我的」页的成就墙，`notify.js` 在新建 / 结束对局、保存结算后重算并弹出解锁提示。解锁永久保留，新增成就只需在 `ACHIEVEMENTS` 里加一条
 - `frontend/scripts/notes-state.js`：笔记数据的读写入口（决定保存什么）。空间键 `botc-game-notes-v3:<空间>` 只是索引；旧键 `botc-game-notes-v1` / `v2` 只作只读迁移来源，见 `docs/notes-version-rollout.md`
 - `frontend/scripts/notes/notes-storage.js`：对局在本机放在哪里（外层格式 4）。每局正文单独一个键、写下后不再改，先写正文再写索引，不在玩的对局搬进 IndexedDB（`notes-cold-store.js`）；`notes-pack.js` 无损去重阶段快照；`notes-storage-usage.js` 是「我的」页的用量卡片和持久存储申请。不要绕过它直接读写空间键；测试里读存着的对局用 `tests/fixtures/stored-notes.js`
+- `frontend/scripts/notes/notes-cloud-digest.js`：云同步比较对局用的摘要，按内容缓存。对局在内存里是就地改的，所以缓存每次取用都和现在的内容核对，不靠「改了要通知」；拿摘要去决定覆盖或上传时用 `{ full: true }`（连快照内容一起核对）。摘要的算法在 `notes-cloud-merge.js` 的 `gameContentChunks`，**算出来的值不能变**：云端和各设备的基线都是用它算的，变了每一局都会显得改过。耗时的部分用 `notes-pace.js` 分段、段间让出主线程；分段之后到写入之前的判断必须一口气做完（中间不能 `await`），并重新核对账号和内容。改这里后用 `scripts/measure-notes-sync.js` 量前后耗时
 - `frontend/styles/`：按页面拆分的 CSS；`theme.css` 是全部颜色变量（浅色和深色两套配色）
 - `frontend/scripts/theme-boot.js`、`frontend/scripts/theme.js`：浅色 / 深色外观（首帧前应用已保存的选择、切换按钮）
 - `scripts/`：数据维护脚本；共享逻辑放 `scripts/lib/`

@@ -11,7 +11,7 @@ import { getMaxSeatNumber, isTravellerPlayer } from "./notes/notes-core.js";
 import { remapGameSeats } from "./notes/notes-seat-remap.js";
 import { cloneRoleInfoRecords, createEmptyPhasedRoleInfo, isPhasedRoleInfo } from "./notes/notes-role-info-records.js";
 import { acknowledgeLegacyNotes, changedLegacyGames, changedLegacyNotes, claimPendingNotes, clearLegacyNotes, isLegacyNotesKey, legacyNotesCopies, notesSpaceKey, pendingNotesBelongHere, readNotesRecord, readPendingNotes, readStoredNotesSession } from "./notes/notes-spaces.js";
-import { commitSpace, hydrateNotesStorage, NOTES_STORAGE_FORMAT, notesWriteFormat, readSlot, readSpace, settleNotesStorage, slotFor, spaceNeedsHydration, stageBodies, trackSlot } from "./notes/notes-storage.js";
+import { commitSpace, hydrateNotesStorage, isStagedGame, NOTES_STORAGE_FORMAT, notesWriteFormat, readSlot, readSpace, settleNotesStorage, slotFor, spaceNeedsHydration, stageBodies, trackSlot } from "./notes/notes-storage.js";
 import { hasColdStore } from "./notes/notes-cold-store.js";
 import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, LEGACY_CUSTOM_ROLE_SOURCE_NAME, noteAlignmentOptions, noteConditionOptions, noteModeOptions, notePlayerViewOptions, noteStatusOptions, noteTagOptions, notesAuthStorageKey, notesStorageKey, notesUiPrefsStorageKey, phaseTypeOptions, scriptModeOptions, state, timelineTypeOptions } from "./state.js";
 import { createId, getOptionLabel } from "./utils.js";
@@ -977,8 +977,11 @@ function remapLoadedSeats(game, players, normalizedPlayers) {
   return target;
 }
 
-export function normalizeGame(game, index) {
+// `share`: the result keeps the phase snapshots and seat records of `game` instead of copying them, which is most of
+// the work for a long game. Only for a result that is read and dropped, or when nothing else uses `game`.
+export function normalizeGame(game, index, { share = false } = {}) {
   if (!supportsNotesVersion(game)) throw unsupportedVersionError("请升级后再打开此对局。");
+  const own = share ? (value) => value : structuredClone;
   const id = game?.id || createId("game");
   const fallbackSetup = createDefaultSetupDraft();
   const fallbackPhase = parseLegacyPhase(game);
@@ -1067,8 +1070,8 @@ export function normalizeGame(game, index) {
       c && typeof c.playerId === "string" && typeof c.sourceId === "string" && phase(c.occurredPhase))) } : {}),
     ...(phase(game?.furthestPhase) ? { furthestPhase: phase(game.furthestPhase) } : {}),
     ...(Array.isArray(game?.settlement?.players) ? { settlement:structuredClone(game.settlement) } : {}),
-    ...(game?.phaseSnapshots && typeof game.phaseSnapshots === "object" ? { phaseSnapshots: structuredClone(game.phaseSnapshots) } : {}),
-    ...(Array.isArray(game?.seatHistory) ? { seatHistory: structuredClone(game.seatHistory) } : {}),
+    ...(game?.phaseSnapshots && typeof game.phaseSnapshots === "object" ? { phaseSnapshots: own(game.phaseSnapshots) } : {}),
+    ...(Array.isArray(game?.seatHistory) ? { seatHistory: own(game.seatHistory) } : {}),
     ...(Array.isArray(game?.departures) ? { departures: structuredClone(game.departures) } : {}),
     id,
     title: game?.title || `第 ${index + 1} 局`,
@@ -1390,9 +1393,12 @@ export function dropMissingGames() {
   return false;
 }
 
-/** Puts downloaded games into IndexedDB ahead of the commit that saves them (see stageBodies). */
-export async function stageCloudGames(games) {
-  if (notesWriteFormat(loadedRaw) === 4) await stageBodies(notesSpaceKey(getNotesSpaceId()), games, NOTES_SCHEMA_VERSION);
+/**
+ * Packs downloaded games and puts them into IndexedDB ahead of the commit that saves them (see stageBodies). They come
+ * from normalizeGame, and commitNotesCloudChanges takes over the same objects: nothing may change them in between.
+ */
+export async function stageCloudGames(games, pause = async () => {}) {
+  if (notesWriteFormat(loadedRaw) === 4) await stageBodies(notesSpaceKey(getNotesSpaceId()), games, NOTES_SCHEMA_VERSION, pause);
 }
 
 /** What this space takes up on this device: its game count and stored size in characters. */
@@ -1462,8 +1468,12 @@ function getDeletedGameIds(notes) {
   return deleted;
 }
 
+/**
+ * The space's sync records: { bases, conflicts }, by game id. Read-only: to change them, hand commitNotesCloudChanges
+ * new lists with new entries in the place of the old ones. A conflict holds two whole games, so nothing is copied here.
+ */
 export function getNotesSyncMetadata() {
-  return JSON.parse(JSON.stringify(ensureNotesState().sync || {}));
+  return { ...ensureNotesState().sync };
 }
 
 // Never throws: the notes in memory stay as they are whether or not they reach localStorage.
@@ -1579,7 +1589,7 @@ export function commitNotesCloudChanges({
       if (protectedIds.has(id)) return false;
     }
     for (const game of games) {
-      const normalized = normalizeGame(game, next.games.length + added.length);
+      const normalized = isStagedGame(game) ? game : normalizeGame(game, next.games.length + added.length);
       if (protectedIds.has(normalized.id)) return false;
       const existingIndex = next.games.findIndex((item) => item.id === normalized.id);
       if (existingIndex >= 0) next.games[existingIndex] = normalized;
@@ -1683,13 +1693,22 @@ function readSpaceImportSource(source) {
   return { games: [] };
 }
 
+// How many guest games there are, and the stored index that was counted. A stored game never changes under the same
+// index entry, so the count holds for as long as the index does.
+let guestGames = { raw: null, count: 0 };
+
+function countGuestGames() {
+  const raw = window.localStorage.getItem(notesStorageKey);
+  if (raw !== guestGames.raw) guestGames = { raw, count: readSpaceImportSource("guest").games.length };
+  return guestGames.count;
+}
+
 export function getNotesImportOptions() {
   const notes = ensureNotesState();
   const counts = { guest: 0, pending: 0 };
   try {
-    for (const source of Object.keys(counts)) {
-      if (!notes.imports?.[source]) counts[source] = readSpaceImportSource(source).games.length;
-    }
+    if (!notes.imports?.guest && getNotesSpaceId()) counts.guest = countGuestGames();
+    if (!notes.imports?.pending) counts.pending = readSpaceImportSource("pending").games.length;
   } catch (error) {
     console.warn("Could not read games from another notes space", error);
   }

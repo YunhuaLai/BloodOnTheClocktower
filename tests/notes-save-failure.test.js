@@ -104,8 +104,8 @@ async function loadFrontend(t, { stored = null, patchNormalizeGame = false } = {
     const file = path.join(directory, "notes-state.js");
     const source = fs.readFileSync(file, "utf8");
     const patched = source.replace(
-      "function normalizeGame(game, index) {",
-      'function normalizeGame(game, index) {\n  if (game?.__simulateLoadBug) throw new Error("simulated load bug");',
+      "function normalizeGame(game, index, { share = false } = {}) {",
+      'function normalizeGame(game, index, { share = false } = {}) {\n  if (game?.__simulateLoadBug) throw new Error("simulated load bug");',
     );
     assert.notEqual(patched, source);
     fs.writeFileSync(file, patched);
