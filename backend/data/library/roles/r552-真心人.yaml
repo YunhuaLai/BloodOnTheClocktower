@@ -40,41 +40,74 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 被动
+    - 白天
+    - 主动选择
+    - 信息型
   termIds:
     - day
+    - information
     - townsfolk
     - storyteller
-  abilityPattern: no_input
+  abilityPattern: boolean_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: passive
+      phase: first_day
       event: null
-      frequency: once_per_game
+      frequency: once
     actor:
-      drivenBy: storyteller
+      drivenBy: player
     operations:
-      - kind: passive_rule
+      - kind: learn_boolean
+        question: boolean_check
   abilityMeta:
-    pageType: no_input
-    phaseTiming: passive
+    pageType: record_result_only
+    phaseTiming: first_day
     eventTiming: null
-    usagePattern: once_per_game
-    activationMode: passive
-    drivenBy: storyteller
-    recordable: false
+    usagePattern: once
+    activationMode: active
+    drivenBy: player
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: visit
+          type: text
+          label: 询问的那次拜访（来了谁、各自说的角色）
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: null
+        - key: someone_lied
+          type: boolean
+          label: 有人说谎
+          told: true
+          required: false
+          optionsSource: custom
+          options:
+            - 'yes'
+            - 'no'
+          min: null
+          max: null
+          placeholder: null
+  deduction:
+    status: manual
+    source: manual
+    label: 信息型角色，但需要人工语义归类

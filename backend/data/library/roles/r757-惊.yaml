@@ -22,7 +22,7 @@ reminders: []
 remindersGlobal:
   - 重获能力
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 如果降临的是惊：唤醒一名已死亡的邪恶玩家，他可以选择重获能力，直到下个黄昏。如果他这么做了，告知一名存活的善良玩家这件事。
 ability: 一名已死亡的邪恶玩家可以选择是否重获能力，直到下个黄昏。如果他这么做了，一名存活的善良玩家会得知这件事。
 abilityData:
   schemaVersion: 2
@@ -31,7 +31,7 @@ abilityData:
     source: role-file
     roleId: r757
     officialId: zhuque
-    sourceHash: c4cefd48ff7eb620a77e00e16a470bfb7d606b31
+    sourceHash: 76dd5493c1cbb5b41f801a16499f2dc30f90b955
     sourceHashFields:
       - ability
       - type
@@ -40,8 +40,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 每晚
   termIds:
@@ -54,10 +52,15 @@ abilityData:
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: each_night
+      phase: each_night_star
       event: null
       frequency: once_per_night
     actor:
@@ -66,7 +69,7 @@ abilityData:
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: no_input
-    phaseTiming: each_night
+    phaseTiming: each_night_star
     eventTiming: null
     usagePattern: once_per_night
     activationMode: passive

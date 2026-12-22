@@ -22,7 +22,7 @@ reminders: []
 remindersGlobal:
   - 是变脸师
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 如果变脸师今天“疯狂”地证明自己是一个善良角色（与之前不同），他可能获得那个角色的能力，直到下个黄昏。
 ability: 每个白天，如果你“疯狂”地证明自己是一个善良角色（与之前不同），你可能会在当晚获得那个角色的能力，直到下个黄昏。
 abilityData:
   schemaVersion: 2
@@ -31,7 +31,7 @@ abilityData:
     source: role-file
     roleId: r319
     officialId: 10_xindalu
-    sourceHash: 91dbd5406384b8f0e36e7040df043f436d65eab4
+    sourceHash: 6a74d44bc469e6493f32822c4a4b0e375a0b7a78
     sourceHashFields:
       - ability
       - type
@@ -41,9 +41,11 @@ abilityData:
       - firstNightReminder
       - otherNightReminder
   tags:
-    - 事件触发
+    - 每晚
+    - 疯狂机制
   termIds:
     - day
+    - night
     - good
     - townsfolk
     - madness
@@ -52,25 +54,27 @@ abilityData:
     schemaVersion: 1
     reviewStatus: reviewed
     confidence: 0.9
-    timing:
-      phase: each_day
-      event: null
-      frequency: once_per_day
-    actor:
-      drivenBy: storyteller
-    operations:
-      - kind: event_trigger
-        eventTiming: null
     review:
       reviewer: claude-opus-5-5
       reviewerKind: ai
       reviewedAt: '2026-11-23'
       scope: 常用角色第二批审核（被 ≥30 个剧本收录）
+    timing:
+      phase: special
+      event: null
+      frequency: variable
+    actor:
+      drivenBy: storyteller
+    operations:
+      - kind: learn_role
+        roleType: null
+      - kind: learn_boolean
+        question: boolean_check
   abilityMeta:
     pageType: record_result_only
-    phaseTiming: each_day
+    phaseTiming: special
     eventTiming: null
-    usagePattern: once_per_day
+    usagePattern: variable
     activationMode: conditional
     drivenBy: storyteller
     recordable: true
@@ -90,6 +94,18 @@ abilityData:
           required: false
           optionsSource: current_script_roles
           options: null
+          min: null
+          max: null
+          placeholder: null
+        - key: gained
+          type: boolean
+          label: 当晚获得了那个能力
+          told: false
+          required: false
+          optionsSource: custom
+          options:
+            - 'yes'
+            - 'no'
           min: null
           max: null
           placeholder: null

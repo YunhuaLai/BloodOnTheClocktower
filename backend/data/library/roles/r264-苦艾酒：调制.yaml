@@ -24,7 +24,7 @@ reminders:
   - 共饮
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 唤醒今天喝了苦艾酒的玩家，告知他今天有多少名除他以外的玩家喝到了酒。如果没有其他玩家喝到酒，改为他死亡。
 ability: 你会在当晚得知今天有多少名除你以外的玩家喝到了酒，如果今天没有其它玩家喝到酒：改为你死亡。
 abilityData:
   schemaVersion: 2
@@ -33,7 +33,7 @@ abilityData:
     source: role-file
     roleId: r264
     officialId: nzltjm11111411511j
-    sourceHash: 739c1665846cf1c1f263eee76c78f32269d80d8f
+    sourceHash: 0931a05ee68cccb8155afa1d80b74712bc3f5e30
     sourceHashFields:
       - ability
       - type
@@ -42,59 +42,43 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 每晚
-    - 信息型
+    - 事件触发
   termIds:
-    - night
-    - information
     - death
     - fabled
-  abilityPattern: number_info
+  abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: each_night
+      phase: night
       event: null
-      frequency: once_per_night
+      frequency: once
     actor:
       drivenBy: storyteller
     operations:
-      - kind: learn_number
-        numberKind: death_count
+      - kind: death_or_execution_effect
   abilityMeta:
-    pageType: record_result_only
-    phaseTiming: each_night
+    pageType: no_input
+    phaseTiming: night
     eventTiming: null
-    usagePattern: once_per_night
+    usagePattern: once
     activationMode: passive
     drivenBy: storyteller
-    recordable: true
+    recordable: false
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: sequence
-      defaultRows: 3
-      fields:
-        - key: count
-          type: number
-          label: 数量
-          told: true
-          required: true
-          optionsSource: null
-          options: null
-          min: 0
-          max: 15
-          placeholder: null
-  deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：数字信息
-    templates: []
+      repeatMode: none
+      defaultRows: 0
+      fields: []

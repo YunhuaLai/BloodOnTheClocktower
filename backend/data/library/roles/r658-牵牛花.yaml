@@ -41,42 +41,84 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 被动
+    - 白天
+    - 主动选择
+    - 信息型
   termIds:
     - day
     - information
     - townsfolk
     - storyteller
-  abilityPattern: no_input
+  abilityPattern: record_result_only
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
       phase: each_day
       event: null
       frequency: once_per_day
     actor:
-      drivenBy: storyteller
+      drivenBy: player
     operations:
-      - kind: passive_rule
+      - kind: learn_boolean
+        question: boolean_check
   abilityMeta:
-    pageType: no_input
+    pageType: record_result_only
     phaseTiming: each_day
     eventTiming: null
     usagePattern: once_per_day
-    activationMode: passive
-    drivenBy: storyteller
-    recordable: false
+    activationMode: active
+    drivenBy: player
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 3
+      fields:
+        - key: done_well
+          type: boolean
+          label: 把绕口令念好了
+          told: false
+          required: false
+          optionsSource: custom
+          options:
+            - 'yes'
+            - 'no'
+          min: null
+          max: null
+          placeholder: null
+        - key: info
+          type: text
+          label: 得到的信息
+          told: true
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: null
+        - key: advice
+          type: text
+          label: 说书人的建议（生长后）
+          told: true
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: null
+  deduction:
+    status: manual
+    source: manual
+    label: 信息型角色，但需要人工语义归类

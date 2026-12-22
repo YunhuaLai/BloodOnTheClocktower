@@ -23,7 +23,7 @@ remindersGlobal:
   - 死亡
   - 重获能力
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 如果今天召唤了朱雀：唤醒召唤神兽的玩家，他可以选择一名死亡玩家，让他重新获得能力直到明天黄昏。今晚一名存活的善良玩家死亡；如果梼杌降世，改为一名存活的邪恶玩家死亡。
 ability: 召唤神兽的玩家可以秘密选择一名死亡玩家：他重新获得能力直到明天黄昏。当晚会有一名存活的善良玩家死亡，如果梼杌降世:改为一名存活的邪恶玩家会在当晚死亡。
 abilityData:
   schemaVersion: 2
@@ -32,7 +32,7 @@ abilityData:
     source: role-file
     roleId: r698
     officialId: zhuque
-    sourceHash: 5a13f21b3186fda6110dd5848fb3dd74988f1b6b
+    sourceHash: 744ccdc205603930990977ed549cfb5459371350
     sourceHashFields:
       - ability
       - type

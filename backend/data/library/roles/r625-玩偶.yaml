@@ -26,7 +26,7 @@ remindersGlobal:
   - 初始玩偶
   - 新玩偶
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 如果玩偶被恶魔杀死，唤醒恶魔，让他选择一名玩家：他变成玩偶。标记“新玩偶”，他不知道自己是玩偶。
 ability: 你以为你是一个善良角色，但其实你不是。如果你被恶魔杀死，恶魔要选择一名玩家：他变成玩偶。[玩偶会与恶魔邻座]
 abilityData:
   schemaVersion: 2
@@ -35,7 +35,7 @@ abilityData:
     source: role-file
     roleId: r625
     officialId: 29_baobao
-    sourceHash: cb26399d0b03854d15131985a5ab861c2309da86
+    sourceHash: 247de85b8751a504300c09cd4ffbc46866796322
     sourceHashFields:
       - ability
       - type
@@ -45,15 +45,15 @@ abilityData:
       - firstNightReminder
       - otherNightReminder
   tags:
-    - 每晚
+    - 死亡触发
     - 设置
   termIds:
-    - night
     - setup
+    - death
     - good
     - minion
     - demon
-  abilityPattern: no_input
+  abilityPattern: death_trigger
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: reviewed
@@ -64,31 +64,47 @@ abilityData:
       reviewedAt: '2026-12-22'
       scope: 已上架自制角色第三批审核（按中文原文核对）
     timing:
-      phase: each_night_star
-      event: null
-      frequency: once_per_night
+      phase: null
+      event: on_death
+      frequency: once
     actor:
       drivenBy: storyteller
     operations:
       - kind: setup_modifier
         adjustments: []
+      - kind: learn_player
+        count: 1
+      - kind: event_trigger
+        eventTiming: on_death
   abilityMeta:
-    pageType: no_input
-    phaseTiming: each_night_star
-    eventTiming: null
-    usagePattern: once_per_night
+    pageType: event_triggered
+    phaseTiming: null
+    eventTiming: on_death
+    usagePattern: once
     activationMode: conditional
     drivenBy: storyteller
-    recordable: false
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: seat
+          type: seat
+          label: 变成玩偶的玩家
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          seatFilter:
+            - notSelf
   deduction:
     status: world_effect
     source: manual

@@ -22,7 +22,7 @@ reminders: []
 remindersGlobal:
   - 不受影响
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 如果今天召唤了白虎：唤醒召唤神兽的玩家，告知他一条错误信息。如果降临的是混沌，改为告知一条正确信息，并且今晚所有玩家不会受到邪恶的负面能力影响。
 ability: 召唤神兽的玩家得知一条错误信息。如果混沌降临人间，改为得知一条正确信息，当晚所有玩家不会收到邪恶的负面能力影响。
 abilityData:
   schemaVersion: 2
@@ -31,7 +31,7 @@ abilityData:
     source: role-file
     roleId: r696
     officialId: baihu
-    sourceHash: 25ab12ed271f4f772d95fa436d06b2fa883dc8db
+    sourceHash: 494053f844cdd6d188fa4197d96426f22de7db6e
     sourceHashFields:
       - ability
       - type

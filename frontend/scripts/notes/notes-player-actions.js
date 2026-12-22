@@ -6,7 +6,7 @@ import { createId, getOptionLabel } from "../utils.js";
 import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
 import { syncAutoGhostVotes } from "./notes-day-records.js";
 import { formatPhaseLabel, getPlayerLabel } from "./notes-core.js";
-import { confirmRoleChoice, ensureRoleInfoMatchesClaim, getClaimedRole, getRoleAbilityData, getRoleInfoNode, getRoleInfoSummary, isExclusiveField, isExclusiveValueOn } from "./notes-role-info.js";
+import { confirmRoleChoice, ensureRoleInfoMatchesClaim, getClaimedRole, getRoleInfoNode, getRoleInfoSummary, isExclusiveField, isExclusiveValueOn } from "./notes-role-info.js";
 import { buildRoleInfoForm } from "./notes-role-info-form.js";
 import { asOverlayRole, findOverlayRole, getRoleBasedAlignment, getTrueAlignment, splitMarkers } from "./notes-overlay-role.js";
 import { getOncePhaseChoice, setOncePhaseChoice } from "./notes-role-info-once-phase.js";
@@ -262,17 +262,18 @@ function prepareRoleInfoDraft(playerId, roleId = "") {
     }
     const subject = asOverlayRole(draft, overlayRole);
     draft.overlayRoleInfo = ensureRoleInfoMatchesClaim(subject, game);
-    return { draft, game, subject, abilityData: overlayRole.abilityData, roleInfo: draft.overlayRoleInfo };
+    return { draft, game, subject, role: overlayRole, abilityData: overlayRole.abilityData, roleInfo: draft.overlayRoleInfo };
   }
 
   const subject = getRoleInfoSubject(draft, game);
   draft.roleInfo = matchRoleInfo(subject, game);
-  const abilityData = getRoleAbilityData(subject, game);
+  const role = getClaimedRole(subject, game);
+  const abilityData = role?.abilityData;
   if (!abilityData?.abilityMeta?.recordable) {
     return null;
   }
 
-  return { draft, game, subject, abilityData, roleInfo: draft.roleInfo };
+  return { draft, game, subject, role, abilityData, roleInfo: draft.roleInfo };
 }
 
 // Current stored entry of one role-info row (read-only; {} when absent).
@@ -404,10 +405,10 @@ export function adjustPlayerDraftRoleInfoRows(playerId, section, step, phase = n
     return false;
   }
 
-  const { game, subject, abilityData, roleInfo } = context;
+  const { game, subject, role, abilityData, roleInfo } = context;
   const resolvedPhase = resolveRoleInfoPhase(phase, game);
   const scope = game.mode === "storyteller" && state.notes.ui.activeTab === "storyteller" ? "current" : "all";
-  const form = buildRoleInfoForm({ abilityData, roleInfo, player: subject, game, scope });
+  const form = buildRoleInfoForm({ abilityData, roleInfo, player: subject, game, scope, afterDeath: Boolean(role.notesRules?.afterDeath) });
   const actions = form.actions;
   if (
     !actions ||

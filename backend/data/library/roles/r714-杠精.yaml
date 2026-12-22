@@ -42,9 +42,8 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
+    - 被动
     - 设置
   termIds:
     - setup
@@ -53,10 +52,15 @@ abilityData:
   abilityPattern: rule_modifier
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: setup
+      phase: passive
       event: null
       frequency: passive
     actor:
@@ -66,7 +70,7 @@ abilityData:
         adjustments: []
   abilityMeta:
     pageType: rule_modifier
-    phaseTiming: setup
+    phaseTiming: passive
     eventTiming: null
     usagePattern: passive
     activationMode: passive
@@ -83,6 +87,9 @@ abilityData:
       fields: []
   deduction:
     status: world_effect
-    source: inferred
+    source: manual
     effectType: poison_drunk
-    note: ''
+    note: 和酒鬼一样：以为自己是一个在场的镇民，信息全程不可靠，并占用一个外来者名额；行动排在那个镇民之后。
+    worldEffects:
+      - type: self_malfunction
+        believesRoleType: townsfolk

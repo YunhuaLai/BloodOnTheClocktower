@@ -41,10 +41,8 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 被动
+    - 事件触发
   termIds:
     - poisoned
     - drunk
@@ -54,12 +52,17 @@ abilityData:
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: passive
+      phase: day
       event: null
-      frequency: passive
+      frequency: once
     actor:
       drivenBy: storyteller
     operations:
@@ -67,9 +70,9 @@ abilityData:
         effect: poison_drunk_or_malfunction
   abilityMeta:
     pageType: no_input
-    phaseTiming: passive
+    phaseTiming: day
     eventTiming: null
-    usagePattern: passive
+    usagePattern: once
     activationMode: passive
     drivenBy: storyteller
     recordable: false

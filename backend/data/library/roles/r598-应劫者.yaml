@@ -22,7 +22,7 @@ reminders:
   - 渡劫
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: 如果你死亡，恶魔改为选择2个天气事件，这两个天气事件必定生效。
+otherNightReminder: 如果应劫者已死亡，恶魔今晚改为选择两个天气事件，这两个天气事件必定生效。
 ability: 如果你死亡，恶魔改为选择2个天气事件，这两个天气事件必定生效。。
 abilityData:
   schemaVersion: 2
@@ -31,7 +31,7 @@ abilityData:
     source: role-file
     roleId: r598
     officialId: doombound
-    sourceHash: 56006f15363dbefb6fae9a5906cf81a3b0bbe17d
+    sourceHash: c5e634189cd4640be4a667c040d5cfaa84fec4c1
     sourceHashFields:
       - ability
       - type
@@ -40,34 +40,38 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 每晚
+    - 死亡触发
   termIds:
-    - night
     - death
     - outsider
     - demon
-  abilityPattern: no_input
+  abilityPattern: rule_modifier
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: each_night
-      event: null
-      frequency: once_per_night
+      phase: null
+      event: on_death
+      frequency: passive
     actor:
       drivenBy: storyteller
     operations:
       - kind: death_or_execution_effect
+      - kind: event_trigger
+        eventTiming: on_death
   abilityMeta:
-    pageType: no_input
-    phaseTiming: each_night
-    eventTiming: null
-    usagePattern: once_per_night
-    activationMode: passive
+    pageType: rule_modifier
+    phaseTiming: null
+    eventTiming: on_death
+    usagePattern: passive
+    activationMode: conditional
     drivenBy: storyteller
     recordable: false
   interactionSchema:

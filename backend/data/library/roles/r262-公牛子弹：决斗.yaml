@@ -24,7 +24,7 @@ reminders:
   - 公牛子弹
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: ''
+otherNightReminder: 如果今天有玩家喝了公牛子弹：从黄昏到下个黎明，让他中毒或醉酒的玩家死亡。如果那名玩家是恶魔，改为喝下公牛子弹的玩家死亡。
 ability: 从这个黄昏开始，直到下个黎明，让你中毒或醉酒的玩家会在当晚死亡，如果他是恶魔，则你代替他死亡。
 abilityData:
   schemaVersion: 2
@@ -33,7 +33,7 @@ abilityData:
     source: role-file
     roleId: r262
     officialId: nzltjm1111112111j
-    sourceHash: bb9b6dbd3fe06f8987635ad7be3b015911f00fcd
+    sourceHash: 918c6b7877ff5f8b8afb28aedd36aa11da43e5b8
     sourceHashFields:
       - ability
       - type

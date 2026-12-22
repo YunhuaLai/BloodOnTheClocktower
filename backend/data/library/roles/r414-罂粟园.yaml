@@ -20,8 +20,8 @@ setupMeta:
   setupNotes: []
 reminders: []
 remindersGlobal: []
-firstNightReminder: ''
-otherNightReminder: ''
+firstNightReminder: 不要让爪牙和恶魔互相认识，也不要告知恶魔他的恶魔信息。
+otherNightReminder: 如果游戏进行到第三天，或存活玩家不大于半数，今晚唤醒爪牙和恶魔，让他们互相认识。
 ability: 爪牙和恶魔互相不认识。恶魔不得知恶魔信息。若游戏进行至第三天或存活玩家不大于半数，当夜他们互认。
 abilityData:
   schemaVersion: 2
@@ -30,7 +30,7 @@ abilityData:
     source: role-file
     roleId: r414
     officialId: yingsuyuan
-    sourceHash: d077b95505f081dfdabcd94a22d04c3f18524640
+    sourceHash: 60ced437faa685c49391158ba88f388b5cab7d4f
     sourceHashFields:
       - ability
       - type
@@ -39,11 +39,12 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 被动
+    - 首夜
+    - 每晚
   termIds:
+    - night
+    - first-night
     - information
     - alive
     - minion
@@ -52,21 +53,26 @@ abilityData:
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
-      phase: passive
+      phase: each_night
       event: null
-      frequency: passive
+      frequency: once_per_night
     actor:
       drivenBy: storyteller
     operations:
       - kind: passive_rule
   abilityMeta:
     pageType: no_input
-    phaseTiming: passive
+    phaseTiming: each_night
     eventTiming: null
-    usagePattern: passive
+    usagePattern: once_per_night
     activationMode: passive
     drivenBy: storyteller
     recordable: false

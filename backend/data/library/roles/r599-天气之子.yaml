@@ -120,7 +120,7 @@ abilityData:
         - key: weather3
           type: choice
           label: 选择的天气3
-          required: true
+          required: false
           optionsSource: custom
           options:
             - 暴雨

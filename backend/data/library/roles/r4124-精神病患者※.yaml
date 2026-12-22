@@ -39,9 +39,8 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
+    - 白天
     - 主动选择
   termIds:
     - day
@@ -49,14 +48,19 @@ abilityData:
     - execution
     - death
     - fabled
-  abilityPattern: execution_trigger
+  abilityPattern: manual_record
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
       phase: each_day
-      event: on_execution
+      event: null
       frequency: once_per_day
     actor:
       drivenBy: player
@@ -65,12 +69,10 @@ abilityData:
         count: 1
         source: target
       - kind: death_or_execution_effect
-      - kind: event_trigger
-        eventTiming: on_execution
   abilityMeta:
     pageType: pick_and_record
     phaseTiming: each_day
-    eventTiming: on_execution
+    eventTiming: null
     usagePattern: once_per_day
     activationMode: active
     drivenBy: player
@@ -82,7 +84,7 @@ abilityData:
       fields:
         - key: seat
           type: seat
-          label: 攻击对象
+          label: 白天击杀
           required: true
           optionsSource: null
           options: null
@@ -95,6 +97,6 @@ abilityData:
       fields: []
   deduction:
     status: world_effect
-    source: inferred
+    source: manual
     effectType: action_history
     note: ''

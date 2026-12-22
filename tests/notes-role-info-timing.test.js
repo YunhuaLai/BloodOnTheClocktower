@@ -64,6 +64,12 @@ test("nightly role records grow once per night and remain stable through the fol
   assert.deepEqual(dead(split), ["1 seat count"]);
   assert.deepEqual(dead(split, recorded), ["1 seat count", "2 count", "3 count"]);
   assert.deepEqual(dead(ability("each_night")), []);
+  const goesOn = buildRoleInfoForm({
+    abilityData: ability("each_night_star"), roleInfo: { records: [] }, player: { status: "night-dead" },
+    game: { phaseType: "night", phaseNumber: 3 }, afterDeath: true,
+  });
+  assert.deepEqual(goesOn.rows.map((row) => row.phaseNumber), [2, 3], "即使你已死亡");
+  assert.equal(goesOn.emptyReason, "");
   split.interactionSchema.result.fields[0].legacyOnly = true;
   assert.deepEqual(dead(split), []);
 });
@@ -133,8 +139,8 @@ test("role data: what is settled once is asked once, the nightly part keeps its 
   const yaml = require("js-yaml");
   const roleDir = path.resolve(__dirname, "../backend/data/library/roles");
   const files = fs.readdirSync(roleDir);
-  const abilityOf = (id) =>
-    yaml.load(fs.readFileSync(path.join(roleDir, files.find((name) => name.startsWith(`${id}-`))), "utf8")).abilityData;
+  const roleOf = (id) => yaml.load(fs.readFileSync(path.join(roleDir, files.find((name) => name.startsWith(`${id}-`))), "utf8"));
+  const abilityOf = (id) => roleOf(id).abilityData;
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-role-once-"));
   const previousDocument = global.document;
   global.document = { querySelector: () => null };
@@ -175,4 +181,13 @@ test("role data: what is settled once is asked once, the nightly part keeps its 
   assert.deepEqual(rows("r722", [], "night", 2), [["night 1", "seat1=", "seat2="], ["night 2", "attack1=", "attack2="]]);
   assert.deepEqual(rows("r718", [], "night", 2), [["night 1", "seat=", "role="], ["night 2", "second_seat="]]);
   assert.deepEqual(rows("r599", [], "night", 2).map((row) => row.includes("seat=")), [false, true]);
+  // 妖狐 and 梅花 learn something on the first night; what a death sets off later is written on the night it happens.
+  assert.deepEqual(rows("r430", [], "night", 2), [["night 1", "seat1=", "seat2="], ["night 2", "turned_seat="]]);
+  assert.deepEqual(rows("r646", [], "night", 2), [["night 1", "role="], ["night 2", "grown_seat="]]);
+  // What their own death sets off can be written down once they are dead.
+  for (const id of ["r364", "r430", "r646"]) {
+    const { abilityData, notesRules } = roleOf(id);
+    const sheet = buildRoleInfoForm({ abilityData, roleInfo: { records: [] }, player: { status: "night-dead" }, game: { phaseType: "day", phaseNumber: 3 }, afterDeath: notesRules?.afterDeath });
+    assert.ok(sheet.rows.some((row) => row.phaseNumber === 3 && row.cells.some(({ field }) => /^(new|turned|grown)_seat$/.test(field.key))), id);
+  }
 });

@@ -1,4 +1,6 @@
 id: r624
+notesRules:
+  afterDeath: true
 englishName: visitor-from-beyond-diamond
 name: 天外来客♦
 type: outsider
@@ -21,8 +23,8 @@ setupMeta:
 reminders:
   - 虚无
 remindersGlobal: []
-firstNightReminder: ''
-otherNightReminder: ''
+firstNightReminder: 选择一名玩家：今晚他的信息毫无意义。
+otherNightReminder: 选择一名玩家：今晚他的信息毫无意义，即使天外来客已死亡。
 ability: 每个夜晚，一名玩家的信息会变得毫无意义，即使你已死亡。
 abilityData:
   schemaVersion: 2
@@ -31,7 +33,7 @@ abilityData:
     source: role-file
     roleId: r624
     officialId: youke
-    sourceHash: b264f7a31cbb71766b3f96e05761a190ad78c2ca
+    sourceHash: 2c6715d9eff0702c0d12e07907ac62edcf531e81
     sourceHashFields:
       - ability
       - type
@@ -40,8 +42,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 每晚
@@ -51,11 +51,16 @@ abilityData:
     - information
     - death
     - outsider
-  abilityPattern: no_input
+  abilityPattern: status_effect
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对）
     timing:
       phase: each_night
       event: null
@@ -63,21 +68,38 @@ abilityData:
     actor:
       drivenBy: storyteller
     operations:
+      - kind: learn_player
+        count: 1
       - kind: death_or_execution_effect
   abilityMeta:
-    pageType: no_input
+    pageType: record_result_only
     phaseTiming: each_night
     eventTiming: null
     usagePattern: once_per_night
     activationMode: passive
     drivenBy: storyteller
-    recordable: false
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 3
+      fields:
+        - key: seat
+          type: seat
+          label: 信息无意义的玩家
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: poison_drunk
+    note: 每个夜晚由说书人选一名玩家，他当晚的信息毫无意义。
