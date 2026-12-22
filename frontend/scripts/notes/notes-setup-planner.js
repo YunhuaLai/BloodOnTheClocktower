@@ -125,6 +125,9 @@ export function describeCover(cover, typeLabels) {
     : "";
 }
 
+/** Recognises a line of describeCover, whatever characters and numbers it names. */
+export const COVER_NOTE_PATTERN = /拿的是镇民标记，已多发 \d+ 个镇民：请选好玩家，放上他们真实身份的标记。$/;
+
 /**
  * Up to three setups of `count` seats; `cover` lists the ids of the characters that extra townsfolk tokens stand for.
  * With `exact`, whether the `required` tokens with `requiredCover` are a whole one (an empty list if not).
