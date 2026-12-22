@@ -113,6 +113,7 @@ abilityData:
         - key: same_team
           type: boolean
           label: 同阵营
+          told: true
           required: true
           optionsSource: custom
           options:

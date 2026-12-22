@@ -76,6 +76,7 @@ abilityData:
         - key: minion_role
           type: role
           label: 说书人获得的爪牙能力
+          told: false
           required: true
           optionsSource: current_script_roles
           options: null

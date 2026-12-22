@@ -101,6 +101,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 同为“通讯录”
+          told: true
           required: true
           optionsSource: custom
           options:

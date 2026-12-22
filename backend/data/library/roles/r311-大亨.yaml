@@ -91,6 +91,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 今天白天与邪恶玩家握过手吗？
+          told: true
           required: true
           optionsSource: custom
           options:

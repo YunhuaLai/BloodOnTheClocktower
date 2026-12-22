@@ -120,6 +120,7 @@ abilityData:
         - key: bluff1
           type: role
           label: 伪装1
+          told: true
           required: false
           optionsSource: current_script_roles
           options: null
@@ -131,6 +132,7 @@ abilityData:
         - key: bluff2
           type: role
           label: 伪装2
+          told: true
           required: false
           optionsSource: current_script_roles
           options: null
@@ -142,6 +144,7 @@ abilityData:
         - key: bluff3
           type: role
           label: 伪装3
+          told: true
           required: false
           optionsSource: current_script_roles
           options: null

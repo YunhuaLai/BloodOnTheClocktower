@@ -88,6 +88,7 @@ abilityData:
         - key: advice
           type: text
           label: 建议
+          told: true
           required: true
           optionsSource: null
           options: null

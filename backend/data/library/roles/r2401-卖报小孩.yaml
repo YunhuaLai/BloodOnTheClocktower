@@ -110,6 +110,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 多于善良玩家
+          told: true
           required: true
           optionsSource: custom
           options:

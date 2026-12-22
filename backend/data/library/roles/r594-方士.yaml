@@ -99,6 +99,7 @@ abilityData:
         - key: roles
           type: text
           label: 得知的角色
+          told: true
           required: false
           optionsSource: null
           options: null

@@ -100,6 +100,7 @@ abilityData:
         - key: effect
           type: choice
           label: 效果
+          told: false
           required: false
           optionsSource: custom
           options:

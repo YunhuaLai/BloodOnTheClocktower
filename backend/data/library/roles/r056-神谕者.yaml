@@ -89,6 +89,7 @@ abilityData:
         - key: count
           type: number
           label: 死亡邪恶数
+          told: true
           required: true
           optionsSource: null
           options: null

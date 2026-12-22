@@ -109,6 +109,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 存在邪恶阵营
+          told: true
           required: true
           optionsSource: custom
           options:

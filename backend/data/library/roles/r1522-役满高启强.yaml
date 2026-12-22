@@ -88,6 +88,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 同一阵营
+          told: true
           required: true
           optionsSource: custom
           options:

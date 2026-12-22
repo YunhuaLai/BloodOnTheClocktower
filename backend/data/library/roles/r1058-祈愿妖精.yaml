@@ -87,6 +87,7 @@ abilityData:
         - key: note
           type: text
           label: 如果……（说书人给出的条件）
+          told: true
           required: false
           optionsSource: null
           options: null

@@ -105,6 +105,7 @@ abilityData:
         - key: team
           type: team
           label: 查验所得阵营
+          told: true
           required: true
           optionsSource: teams
           options: null

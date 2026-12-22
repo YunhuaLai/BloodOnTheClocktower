@@ -90,6 +90,7 @@ abilityData:
         - key: role
           type: role
           label: 得知存活角色
+          told: true
           required: false
           optionsSource: current_script_roles
           options: null

@@ -129,6 +129,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 有这些角色
+          told: true
           required: true
           optionsSource: custom
           options:

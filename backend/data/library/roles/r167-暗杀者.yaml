@@ -99,6 +99,7 @@ abilityData:
         - key: hit
           type: boolean
           label: 是否击中并处决
+          told: false
           required: true
           optionsSource: custom
           options:

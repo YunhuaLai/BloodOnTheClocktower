@@ -104,6 +104,7 @@ abilityData:
         - key: found_damsel
           type: boolean
           label: 命中落难少女
+          told: false
           required: true
           optionsSource: custom
           options:

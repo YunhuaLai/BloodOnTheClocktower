@@ -177,6 +177,24 @@ function carryFieldAliases(before, after) {
   return after;
 }
 
+/**
+ * Keep the hand-set `told` of the result fields that come out the same again, right after the label, where
+ * the role files have it. Mutates and returns `after`. The ability text is not compared: look at the marks again after changing it.
+ */
+function carryToldMarks(before, after) {
+  const oldFields = before?.interactionSchema?.result?.fields || [];
+  const result = after?.interactionSchema?.result;
+  if (result?.fields) {
+    result.fields = result.fields.map((field) => {
+      const old = oldFields.find((item) => item.key === field.key && item.type === field.type);
+      if (typeof old?.told !== "boolean") return field;
+      const { key, type, label, ...rest } = field;
+      return { key, type, label, told: old.told, ...rest };
+    });
+  }
+  return after;
+}
+
 /** Labels written by this generator, the regex importer before it and the clean-up rules. */
 const GENERATED_FIELD_LABELS = new Set([
   "目标号码", "号码", "死亡玩家号码", "记录", "身份", "目标身份", "选择身份", "选择角色", "猜测角色", "声明角色",
@@ -748,6 +766,7 @@ function makeRoleAbilityData(roleData, officialRole = {}) {
 module.exports = {
   GENERATED_FIELD_TYPES,
   carryFieldAliases,
+  carryToldMarks,
   classifyLearnObject,
   findChoices,
   findLearnObjects,

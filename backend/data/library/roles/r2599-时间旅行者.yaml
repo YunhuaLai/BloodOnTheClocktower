@@ -102,6 +102,7 @@ abilityData:
         - key: seat
           type: seat
           label: 得知玩家
+          told: true
           required: true
           optionsSource: null
           options: null

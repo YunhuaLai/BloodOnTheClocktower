@@ -114,6 +114,7 @@ abilityData:
         - key: count
           type: number
           label: 醒来人数
+          told: true
           required: true
           optionsSource: null
           options: null

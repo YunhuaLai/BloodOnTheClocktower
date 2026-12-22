@@ -96,6 +96,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 存在该类型的角色
+          told: true
           required: true
           optionsSource: custom
           options:

@@ -92,6 +92,7 @@ abilityData:
         - key: nominated
           type: boolean
           label: 爪牙提名
+          told: true
           required: true
           optionsSource: custom
           options:

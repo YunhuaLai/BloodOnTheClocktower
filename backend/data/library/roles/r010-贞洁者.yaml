@@ -99,6 +99,7 @@ abilityData:
         - key: triggered
           type: boolean
           label: 触发处决
+          told: false
           required: true
           optionsSource: custom
           options:

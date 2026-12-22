@@ -100,12 +100,14 @@ abilityData:
         - key: answer
           type: boolean
           label: 我的回答
+          told: false
           options:
             - 'yes'
             - 'no'
         - key: reward
           type: text
           label: 旧记录·奖励
+          told: false
           required: false
           optionsSource: null
           options: null

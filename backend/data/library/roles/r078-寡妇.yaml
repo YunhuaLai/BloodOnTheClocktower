@@ -105,6 +105,7 @@ abilityData:
         - key: widow_call_seat
           type: seat
           label: 得知寡妇在场的善良玩家
+          told: false
           required: false
           optionsSource: null
           options: null

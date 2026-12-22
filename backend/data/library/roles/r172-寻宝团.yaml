@@ -93,6 +93,7 @@ abilityData:
         - key: finder_seat
           type: seat
           label: 找到者
+          told: false
           required: false
           optionsSource: null
           options: null

@@ -103,6 +103,7 @@ abilityData:
         - key: role
           type: role
           label: 得知角色
+          told: true
           required: true
           optionsSource: current_script_roles
           options: null
@@ -114,6 +115,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 正指向外来者
+          told: true
           required: true
           optionsSource: custom
           options:

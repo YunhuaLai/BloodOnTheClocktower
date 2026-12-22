@@ -103,6 +103,7 @@ abilityData:
         - key: team
           type: team
           label: 阵营
+          told: true
           required: true
           optionsSource: teams
           options: null

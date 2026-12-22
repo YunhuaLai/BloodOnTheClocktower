@@ -92,6 +92,7 @@ abilityData:
         - key: voted
           type: boolean
           label: 恶魔投票
+          told: true
           required: true
           optionsSource: custom
           options:

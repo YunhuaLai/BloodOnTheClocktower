@@ -88,6 +88,7 @@ abilityData:
         - key: note
           type: text
           label: 与主题有关的事实
+          told: true
           required: false
           optionsSource: null
           options: null

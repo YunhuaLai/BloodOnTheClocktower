@@ -85,6 +85,7 @@ abilityData:
         - key: note
           type: text
           label: 说书人提供的信息
+          told: true
           required: false
           optionsSource: null
           options: null

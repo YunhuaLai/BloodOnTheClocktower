@@ -88,10 +88,12 @@ abilityData:
         - key: advice
           type: text
           label: 说书人的建议
+          told: true
           required: false
         - key: team
           type: team
           label: 推测优势阵营（可选）
+          told: false
           required: false
           optionsSource: teams
           options: null

@@ -658,6 +658,306 @@
   gap: 8px;
 }
 
+/* 夜间向导: one step fills the phone screen between the stage bar (about 76px) and the tab bar (65px). Its
+   buttons stay just above the tab bar, whatever the step holds; every control is at least 44px. */
+.story-guide-panel {
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.story-guide {
+  gap: 8px;
+  padding-top: 0;
+  border-top: 0;
+  scroll-margin-top: 84px;
+}
+
+.story-guide p {
+  margin: 0;
+}
+
+.story-guide-body {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+/* On a phone the buttons sit in the same place on every step: what is above (stage bar, heading) and below
+   (buttons, tab bar) the body adds up to 258px. */
+@media (max-width: 720px) {
+  .story-guide-body {
+    min-height: calc(100vh - 258px - env(safe-area-inset-bottom, 0px));
+    min-height: calc(100dvh - 258px - env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.story-guide-head,
+.story-guide-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+}
+
+.story-guide-head {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.story-guide-title h3 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.story-guide-title span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* Long rule texts scroll on their own, so the fields under them stay on the screen. */
+.story-guide-reminder {
+  max-height: 6em;
+  overflow-y: auto;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.story-guide .story-night-record-section {
+  gap: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.story-guide .notes-roleinfo-section-header {
+  display: none;
+}
+
+.story-guide .notes-roleinfo-form .notes-roleinfo-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+/* The phase of the row is the night the guide is on: a small line instead of a column. */
+.story-guide .notes-roleinfo-index--phase {
+  justify-self: start;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  white-space: normal;
+}
+
+.story-guide .notes-roleinfo-index--phase:empty {
+  display: none;
+}
+
+/* Tapping the picked seat again clears it, tapping the field closes the seats: no room for buttons of their own. */
+.story-guide .notes-seat-picker-action {
+  display: none;
+}
+
+.story-guide .notes-seat-picker-grid {
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+}
+
+.story-guide :is(.notes-seat-field, .note-icon-button, .story-truth-chip, .notes-roleinfo-segment, .notes-roleinfo-step),
+.story-guide .notes-roleinfo-field :is(input, select) {
+  min-height: 44px;
+}
+
+.story-guide .notes-roleinfo-field :is(input, select) {
+  font-size: 1rem;
+}
+
+.story-guide .notes-roleinfo-step {
+  min-width: 44px;
+}
+
+.story-guide-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.story-guide-field span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.story-guide-field label {
+  display: grid;
+  gap: 4px;
+}
+
+.story-guide-field > input,
+.story-guide-field label input,
+.story-guide-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.story-guide-field textarea {
+  display: block;
+  resize: vertical;
+}
+
+.story-guide-message {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
+  align-items: end;
+}
+
+.story-guide-message [data-notes-action="guide-auto"] {
+  grid-column: 1 / -1;
+}
+
+.story-guide-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.story-guide-jumps span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.story-guide :is(.primary-link, .secondary-link),
+.story-phase-bar .primary-link {
+  justify-content: center;
+  min-height: 44px;
+  margin: 0;
+}
+
+.story-guide-actions {
+  position: sticky;
+  bottom: calc(65px + env(safe-area-inset-bottom, 0px));
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+  padding: 8px 0;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.story-guide-actions .primary-link {
+  flex: 1;
+  min-height: 48px;
+}
+
+.story-guide-actions .secondary-link {
+  min-height: 48px;
+}
+
+.story-guide-fold {
+  border-top: 1px solid var(--line);
+}
+
+.story-guide-fold > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.story-guide-fold > summary::before {
+  content: "▸";
+  margin-right: 6px;
+}
+
+.story-guide-fold[open] > summary::before {
+  content: "▾";
+}
+
+.story-guide-fold > p {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.story-guide-fold > .secondary-link {
+  margin: 8px 0;
+}
+
+.story-guide-steps {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+
+.story-guide-step {
+  display: grid;
+  grid-template-columns: 20px auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 10px;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-align: left;
+}
+
+.story-guide-step.is-current {
+  border-color: var(--teal);
+}
+
+.story-guide-step.is-dormant {
+  border-style: dashed;
+}
+
+.story-guide-step :is(b, small, span) {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.story-guide-step span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 天亮 / 入夜 in one tap. */
+.story-phase-bar {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  scroll-margin-top: 84px;
+}
+
+.story-phase-bar p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.story-phase-bar span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .story-public-board {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -798,7 +1098,9 @@
   color: var(--ink);
 }
 .story-message::backdrop { background: var(--surface); }
-.story-message button { font-size: 1rem; }
+.story-message p { margin: 0; text-align: center; }
+.story-message div { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; }
+.story-message button { min-height: 48px; margin: 0; font-size: 1rem; }
 
 .public-board {
   position: fixed;

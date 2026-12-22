@@ -97,6 +97,7 @@ abilityData:
         - key: ruling
           type: choice
           label: 裁决
+          told: false
           required: false
           optionsSource: custom
           options:
