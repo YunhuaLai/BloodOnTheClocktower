@@ -43,7 +43,7 @@ import { handleShareAction } from "./notes/notes-share-actions.js";
 import { handleSavedGameAction } from "./notes/notes-saved-actions.js";
 import { handleSetupAction } from "./notes/notes-setup-actions.js";
 import { refreshSetupScriptSelection, renderNotesPage } from "./notes/notes-shell.js";
-import { handleStorytellerAction, handleStorytellerFieldChange } from "./notes/notes-storyteller-ui-actions.js";
+import { handleStorytellerAction, handleStorytellerFieldChange, openNextGuideSeat, refreshNightGuide } from "./notes/notes-storyteller-ui-actions.js";
 import { handleTimelineAction, openDayRecordEditor } from "./notes/notes-timeline-actions.js";
 import { applyAcquiredSuggestion, handleAcquiredAction, handleAcquiredFieldChange } from "./notes/notes-acquired-actions.js";
 import { decodeTruthFill, encodeTruthBasis } from "./notes/notes-storyteller-truth-render.js";
@@ -297,6 +297,8 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
     persistPlayerDraft(playerId);
     if (refreshInterface) {
       renderNotesPage();
+    } else {
+      refreshNightGuide(target);
     }
   }
 }
@@ -339,6 +341,7 @@ function applyRoleInfoSuggestion(button) {
     updatePlayerDraftRoleInfo(playerId, "result", index, key, value, phase);
   });
   persistPlayerDraft(playerId);
+  if (button.closest("[data-guide]")) openNextGuideSeat();
   renderNotesPage();
 }
 
