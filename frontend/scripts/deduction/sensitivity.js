@@ -10,8 +10,9 @@ export function distributionChange(before, after) {
   return {distance:distance < 1e-12 ? 0 : distance};
 }
 
-// Passing observations impose no cover requirements. Failed ones can share
-// hypotheses, so rebuild the complete cover of that world from cached checks.
+// Passing observations impose no cover requirements, unless a hypothesis could contradict them
+// (explain.js contradictable). Failed ones can share hypotheses, so rebuild the complete cover of
+// that world from cached checks.
 export function sensitivity(context, evaluated, before, evaluate, options) {
   const budget = options.sensitivityBudget ?? SOLVER_TOTAL_NODE_LIMIT;
   let used = 0;
@@ -21,15 +22,16 @@ export function sensitivity(context, evaluated, before, evaluate, options) {
     const next = [];
     let affected = 0;
     for (const result of evaluated) {
-      if (!result.failures.includes(removed)) {
+      if (!result.failures.includes(removed) && !result.explained.contradictable.has(removed.id)) {
         next.push(result);
         continue;
       }
       if (used >= budget) break outer;
-      const checked = { baseline:result.baseline, trueObservations:result.trueObservations,
+      const checked = { baseline:result.baseline,
+        held:result.held.filter(item => item !== removed),
         failures:result.failures.filter(item => item !== removed) };
       const updated = evaluate(result.world,context,{nodeLimit:Math.min(SOLVER_NODE_LIMIT,budget-used)},
-        {checked,explain:{}});
+        checked);
       const charge = Math.max(1,updated.solverNodes);
       if (used + charge > budget) {
         used = budget;

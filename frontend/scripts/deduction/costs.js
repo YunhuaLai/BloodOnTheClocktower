@@ -15,6 +15,10 @@ const COSTS = {
   // worldEffects, or the seat's notes mention drunk/poison. Dearer than a known source.
   genericMalfunction: 10,
   globalInfoRule: 8, // a global_info_rule demon (Vortox) makes townsfolk information false: once
+  // red_herring(source, seat): this good seat is the source's red herring, once per source. One always
+  // exists, so it is cheaper than a poisoning; not by more, as which seat it is remains a guess: at 6 or
+  // less it ties or undercuts the three-night poisoning in poisoned-repeat.
+  redHerring: 7,
   setupModifier: 0, // a setup_modifier role (Baron) in play; it still takes a minion seat
   succession: 4, // a demon_succession (Imp star-pass, Scarlet Woman) after the demon died
   unexplained: 30, // per failure no hypothesis can explain
@@ -47,12 +51,16 @@ const SOLVER_EXACT_MARGIN = 30;
 
 // Search nodes for a whole analysis, spent on the most promising worlds first (scorer.js).
 const SOLVER_TOTAL_NODE_LIMIT = 100000;
+// How many worlds, the most promising ones, keep their problems between the two passes (about 25 KB
+// each). The others build them again: slower, same result.
+const SOLVER_CACHED_WORLDS = 4000;
 
 // Summary weights (summary.js): a world weighs exp(-(cost - best) / SUMMARY_TEMPERATURE).
 const SUMMARY_TEMPERATURE = 6;
 
 export {
   COSTS,
+  SOLVER_CACHED_WORLDS,
   SOLVER_EXACT_MARGIN,
   SOLVER_NODE_LIMIT,
   SOLVER_TOTAL_NODE_LIMIT,

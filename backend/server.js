@@ -343,6 +343,7 @@ function readJsonBody(request, response, onBody) {
 const DEDUCTION_FAILURES = {
   busy: [503, "推理服务繁忙，请稍后再试。", { "Retry-After": 10 }],
   timeout: [504, "推理超时：这局记录的信息较多，服务器没能算完。"],
+  memory: [503, "这局记录的信息太多，服务器内存不足，没能算完。"],
 };
 
 async function handleDeduction(request, response, payload) {
@@ -395,7 +396,7 @@ async function handleDeduction(request, response, payload) {
       return;
     }
     const [status, message, headers] = DEDUCTION_FAILURES[error.code] || [500, "Failed to analyze deduction state"];
-    if (status === 500) {
+    if (status === 500 || error.code === "memory") {
       console.error(error);
     }
     sendJson(request, response, status, { error: message }, headers);

@@ -262,6 +262,13 @@ test("the 推理 panel shows the summary above the world list, and older respons
   assert.doesNotMatch(legacyHtml, /其中 .* 个可行/);
 });
 
+test("a card says how many other worlds share its cost", async (t) => {
+  const { html } = await renderPanel(t, analysis({ results: [result({ tiedCount: 62 }), result({ tiedCount: 0 })] }));
+  assert.equal(html.match(/匹配 96\/100/g).length, 2);
+  assert.equal(html.match(/与另外 62 个局势并列/g).length, 1);
+  assert.equal(html.match(/个局势并列/g).length, 1, "a unique cost needs no note");
+});
+
 test("when every world conflicts the panel says so before the list", async (t) => {
   const response = analysis({
     feasibleCount: 0,

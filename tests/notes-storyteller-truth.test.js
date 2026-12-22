@@ -7,11 +7,15 @@ const { pathToFileURL } = require("node:url");
 const yaml = require("js-yaml");
 let extractObservations;
 let checkObservation;
+let collectEffects;
+let buildSeatInfo;
 
 // The deduction core is ESM (frontend/scripts/deduction); load it once before the tests.
 test.before(async () => {
   ({ extractObservations } = await import("../frontend/scripts/deduction/observations.js"));
   ({ checkObservation } = await import("../frontend/scripts/deduction/checkers.js"));
+  ({ collectEffects } = await import("../frontend/scripts/deduction/effects.js"));
+  ({ buildSeatInfo } = await import("../frontend/scripts/deduction/explain.js"));
 });
 
 // Real role data (deduction templates and form fields) for the roles exercised below.
@@ -134,7 +138,14 @@ function backendAccepts(game, sourceSeat, roleName, row) {
   const demonSeat = game.players.find((player) => roleByName(player.trueRole)?.type === "demon")?.seat;
   const minionSeats = evil.filter((seat) => seat !== demonSeat);
   const world = { demonSeat, minionSeats, evilSeats: evil, evilSeatSet: new Set(evil), minionSeatSet: new Set(minionSeats) };
-  return observations.every((observation) => checkObservation(observation, world, { game: backendGame, players }));
+  // The context an analysis has: the claims, and a role pool whose only demon is the 小恶魔.
+  const context = {
+    game: backendGame,
+    players,
+    seatInfo: buildSeatInfo(players, (player) => roleByName(player.claim) || null),
+    effects: collectEffects(roles),
+  };
+  return observations.every((observation) => checkObservation(observation, world, context));
 }
 
 function onlyFill(result) {

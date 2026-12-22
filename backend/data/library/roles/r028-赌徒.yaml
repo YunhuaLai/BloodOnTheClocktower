@@ -144,3 +144,4 @@ abilityData:
             - correct
             - answer
             - value
+        information: false
