@@ -185,13 +185,38 @@ test("the deduction gives the same answer on the merged data, and does not write
 });
 
 test("the static deployment serves every whole-table endpoint the server has", () => {
-  const { OFFLINE_CATALOG_URLS, OFFLINE_DATA_URLS } = require("../backend/offline-manifest.js");
-  const vercel = fs.readFileSync(path.join(repoRoot, "vercel.json"), "utf8");
-  const build = fs.readFileSync(path.join(repoRoot, "scripts", "build-vercel.js"), "utf8");
+  const {
+    APP_RESPONSE_HEADER,
+    OFFLINE_CATALOG_URLS,
+    OFFLINE_DATA_URLS,
+  } = require("../backend/offline-manifest.js");
+  const vercel = require("../vercel.json");
+  const readScript = (name) => fs.readFileSync(path.join(repoRoot, "scripts", name), "utf8");
+  const build = readScript("build-library-data.js");
+  // ":name(a|b)" is a named group, ":name" one path segment.
+  const applies = ({ source }, url) =>
+    new RegExp(`^${source.replace(/\/:\w+\(/g, "/(").replace(/\/:\w+/g, "/[^/]+")}$`).test(url);
+  // The lists of data files that a deployment script copies.
+  const copiedBy = (name) => {
+    const lists = [...readScript(name).matchAll(/\[[^[\]]*"encyclopedia"[^[\]]*\]/g)].map(([list]) => JSON.parse(list));
+    assert.equal(lists.length, 1, name);
+    return lists[0];
+  };
+
   const urls = [...OFFLINE_DATA_URLS, ...OFFLINE_CATALOG_URLS.flatMap(({ url, replaces }) => [url, replaces])];
   urls.forEach((url) => {
     const kind = url.replace("/api/", "");
-    assert.match(vercel, new RegExp(`\\b${kind}\\b`), `vercel.json: ${kind}`);
-    assert.match(build, new RegExp(`\\b${kind}\\b`), `build-vercel.js: ${kind}`);
+    assert.ok(build.includes(`writeJson("${kind}.json"`), `build-library-data.js: ${kind}`);
+    for (const name of ["build-vercel.js", "stage-vercel.js"]) {
+      assert.ok(copiedBy(name).includes(kind), `${name}: ${kind}`);
+    }
+
+    assert.equal(vercel.rewrites.find((rule) => applies(rule, url)).destination, "/:name.json", `rewrites: ${url}`);
+    // Without the marker header the Service Worker takes the answer for some Wi-Fi's login page.
+    const headers = Object.fromEntries(
+      vercel.headers.filter((rule) => applies(rule, url)).flatMap((rule) => rule.headers).map(({ key, value }) => [key, value]),
+    );
+    assert.equal(headers[APP_RESPONSE_HEADER], "1", `headers: ${url}`);
+    assert.match(headers["Cache-Control"] || "", /max-age=60\b/, `headers: ${url}`);
   });
 });

@@ -16,14 +16,16 @@ export function getTermById(id, catalog = state) {
   return catalog.terms.find((term) => term.id === id);
 }
 
-let scriptIndex = { scripts: null, byId: new Map() };
+// By the array they were made from, and gone with it: a detail page may be drawn from a copy of the catalog that
+// is dropped again (catalog-data.js).
+const scriptIndexes = new WeakMap();
 
 // A base-set role is in hundreds of scripts and the role index asks for all their names on every search.
 function getScriptIndex(scripts) {
-  if (scriptIndex.scripts !== scripts) {
-    scriptIndex = { scripts, byId: new Map(scripts.map((script) => [script.id, script])) };
+  if (!scriptIndexes.has(scripts)) {
+    scriptIndexes.set(scripts, new Map(scripts.map((script) => [script.id, script])));
   }
-  return scriptIndex.byId;
+  return scriptIndexes.get(scripts);
 }
 
 export function getScriptsForRole(role, catalog = state) {
