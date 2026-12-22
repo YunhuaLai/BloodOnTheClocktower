@@ -36,6 +36,7 @@ const SWEETHEART = role("r068");
 const VIGORMORTIS = role("r080");
 const NO_DASHII = role("r082");
 const VORTOX = role("r083");
+const POISONER = role("r017");
 const IMP = role("r021");
 const BARON = role("r019");
 const DRUNK = role("r015");
@@ -294,6 +295,41 @@ test("侍臣：整局一次，让一名玩家醉三天三夜", () => {
   assert.deepEqual(after({ status: "night-dead" }), [true, true, true, true, true]);
 });
 
+test("来源死亡后，他造成的醉毒立刻结束：当夜死亡的来源不再影响次日白天", () => {
+  const phases = [night(1), day(1), night(2), day(2), night(3)];
+  const spoilt = (ctx, inWorld, seat = 5) => phases.map((phase) => spoils(ctx, inWorld, seat, phase));
+
+  // What was learnt in the night of the death may have come first; by day it is over.
+  const sailor = (death) => context([SAILOR], { claims: { 4: SAILOR }, dead: { 4: death } });
+  assert.deepEqual(spoilt(sailor(killed(2)), world(6, [2])), [true, true, true, false, false]);
+  assert.deepEqual(spoilt(sailor(executed(2)), world(6, [2])), [true, true, true, true, false]);
+  assert.deepEqual(spoilt(sailor({ status: "night-dead" }), world(6, [2])), [true, true, true, true, true]);
+
+  const poisoner = (pool) => context(pool, { claims: { 2: null }, dead: { 2: killed(2) } });
+  assert.deepEqual(spoilt(poisoner([POISONER]), world(6, [2])), [true, true, true, false, false]);
+  // 亡骨魔 leaves the minions it kills their ability.
+  assert.deepEqual(spoilt(poisoner([POISONER, VIGORMORTIS]), world(6, [2])).slice(0, 4), [true, true, true, true]);
+  const byDay = context([POISONER, VIGORMORTIS], { claims: { 2: null }, dead: { 2: executed(1) } });
+  assert.deepEqual(spoilt(byDay, world(6, [2])), [true, true, false, false, false]);
+
+  // One minion left alive is enough: nobody knows which of them it is.
+  assert.deepEqual(spoilt(poisoner([POISONER]), world(6, [2, 3])), [true, true, true, true, true]);
+  // The only minion has become the demon, or is dead: nobody is left to poison.
+  const passed = world(2, [], {
+    initialDemonSeat: 6, initialMinionSeats: [2], evilSeats: [2, 6], evilSeatSet: new Set([2, 6]),
+    succession: { fromSeat: 6, toSeat: 2, fromPlayer: { seat: 6, ...killed(2) }, phase: night(2), usesCurrentState: false, mechanisms: [] },
+  });
+  assert.equal(spoils(context([POISONER], { dead: { 6: killed(2) } }), passed, 5, night(3)), false);
+
+  const minstrel = context([MINSTREL], { claims: { 4: MINSTREL }, dead: { 2: executed(1), 4: killed(2) } });
+  assert.deepEqual(spoilt(minstrel, world(6, [2])), [false, false, true, false, false]);
+});
+
+test("来源的死亡写了阶段、信息没写阶段时按当前状态判断，不会出错", () => {
+  const courtier = context([COURTIER], { claims: { 4: COURTIER }, dead: { 4: killed(2) } });
+  assert.doesNotThrow(() => explainWorld(world(6, [2]), [learnt(5, undefined)], courtier));
+});
+
 test("哲学家生前、心上人死后才能让一名玩家醉酒", () => {
   const inWorld = world(6, [2]);
   const philosopher = context([PHILOSOPHER], { claims: { 4: PHILOSOPHER }, dead: { 4: executed(2) } });
@@ -357,11 +393,12 @@ test("同一次分析里先算过的世界不影响后面的世界", () => {
     JSON.stringify(
       malfunctionsBy(ctx.effects.malfunctionSources[0], observation, inWorld, ctx).map(({ effect, ...item }) => item),
     );
-  const starpassed = world(5, [], {
-    evilSeats: [5, 6],
-    evilSeatSet: new Set([5, 6]),
+  // 7, a minion still alive, may be the poisoner in both of the worlds below.
+  const starpassed = world(5, [7], {
+    evilSeats: [5, 6, 7],
+    evilSeatSet: new Set([5, 6, 7]),
     initialDemonSeat: 6,
-    initialMinionSeats: [5],
+    initialMinionSeats: [5, 7],
     succession: { fromSeat: 6, toSeat: 5, fromPlayer: { seat: 6, ...killed(2) }, phase: night(2), usesCurrentState: false, mechanisms: [] },
   });
   const cases = {
@@ -380,7 +417,10 @@ test("同一次分析里先算过的世界不影响后面的世界", () => {
       () => context([PUKKA], { dead: { 6: executed(1) } }), learnt(5, night(3)), world(6, [2]), world(7, [2]),
     ],
     "传位后毒是不是由另一名爪牙下的": [
-      () => context([role("r017")], { dead: { 6: killed(2) } }), learnt(4, night(3)), starpassed, world(5, [6]),
+      () => context([POISONER], { dead: { 6: killed(2) } }), learnt(4, night(3)), starpassed, world(5, [6, 7]),
+    ],
+    "还有没有爪牙活着": [
+      () => context([POISONER], { dead: { 2: executed(1) } }), learnt(5, night(3)), world(6, [2]), world(6, [3]),
     ],
     "两侧最近的镇民": [
       () => context([NO_DASHII], { claims: { 5: outsider } }), learnt(4, night(1)), world(6, [2]), world(8, [2]),
