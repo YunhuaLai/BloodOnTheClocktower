@@ -76,16 +76,20 @@ export const hasUnknownMalfunction = (role) =>
 export const isProtector = (role) => !/处决/.test(role?.ability || "") &&
   (role?.abilityData?.interactionSchema?.target?.fields || []).some((field) => isSeatField(field) && /保护|守护/.test(field.label));
 
+/** Whether a minion the role kills keeps the ability (亡骨魔), and so whatever it is doing to others. */
+export const keepsMinionAbility = (role) => /爪牙[^。]{0,8}保留[^。]{0,3}能力/.test(clean(role?.ability));
+
 export const actsWhenDead = (role) => /即使你?已(?:经)?死亡/.test(clean(role?.ability));
 
 // How many nights after its own an effect of a chosen night still lasts. The others go by their source (until_next_night:
-// by its next choice, or by the night after at the latest).
+// by its next choice, or by the end of the night after at the latest: it does not reach into that day).
 const NIGHTS_AFTER = { until_dusk: 0, until_next_night: 1, until_tomorrow_dusk: 1, three_nights: 2 };
 
-/** Whether an effect that began on night `from` has worn off by night / day `phaseNumber`. */
-export function hasWornOff(effect, from, phaseNumber) {
+/** Whether an effect that began on night `from` has worn off once the game has got to `phase`: { type, number }. */
+export function hasWornOff(effect, from, phase) {
   const nights = NIGHTS_AFTER[effect?.lasts || "until_dusk"];
-  return nights !== undefined && phaseNumber > from + nights;
+  const isOverByDay = effect?.lasts === "until_next_night" && phase.type === "day";
+  return nights !== undefined && phase.number > from + nights - (isOverByDay ? 1 : 0);
 }
 
 /** Whether the effect ends with its source: whoever dies loses the ability, and what it was doing with it. */

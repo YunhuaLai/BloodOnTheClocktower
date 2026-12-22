@@ -454,7 +454,7 @@ function renderWalked(saved, game, items, keys, markRows) {
   return `
     <div class="story-guide-title"><h3>${saved.finished ? "本夜已结束" : "本夜步骤都处理完了"}</h3></div>
     ${open.length ? `<p class="story-step-hint">这些和魔典对不上：</p>${renderMarkRows(open)}` : ""}
-    ${ending ? `<p class="story-step-hint">来源已死亡，天亮时恢复：${escapeHtml(ending)}</p>` : ""}
+    ${ending ? `<p class="story-step-hint">天亮时恢复：${escapeHtml(ending)}</p>` : ""}
     <p class="story-guide-reminder">天亮前核对状态到期和特殊规则，手动更新标记。</p>
   `;
 }

@@ -254,7 +254,7 @@ test("侍臣 dies: whoever he made drunk is sober at once", async (t) => {
   assert.equal(page.condition(3), "drunk");
   page.player(6).status = "executed";
   confirmAll(page);
-  assert.match(page.html(), /来源已死亡，天亮时恢复：3号 醉酒（侍臣）/);
+  assert.match(page.html(), /天亮时恢复：3号 醉酒（侍臣）/);
   await toDay(page);
   assert.equal(page.condition(3), "sober");
 });
@@ -301,12 +301,68 @@ test("普卡: the last one poisoned dies and recovers when the next is chosen", 
   assert.equal(page.condition(1), "poisoned", "undecided again");
 });
 
+test("普卡's poison is over the next morning, even when its victim was executed before he could die of it", async (t) => {
+  const page = await open(t, { ...SEATS, 4: "普卡", 5: "士兵" });
+  page.choose("普卡", 1);
+  page.mark(1, "中毒");
+  await toDay(page);
+  page.player(1).status = "executed";
+  await toNight(page, 3);
+  page.goTo("普卡");
+  assert.deepEqual(page.rows(), [], "dead already");
+  skipAll(page);
+  assert.match(page.html(), /天亮时恢复：1号 中毒（普卡）/);
+  await toDay(page);
+  assert.equal(page.condition(1), "sober");
+});
+
+test("a condition changed by hand after its source died is not touched when the death is taken back", async (t) => {
+  const page = await open(t);
+  page.choose("投毒者", 1);
+  page.mark(1, "中毒");
+  page.choose("小恶魔", 5);
+  page.mark(5, "夜里死亡");
+  assert.equal(page.condition(1), "sober");
+  page.player(1).condition = "drunk";
+  page.render();
+  page.mark(5, "夜里死亡");
+  assert.deepEqual([page.status(5), page.condition(1)], ["alive", "drunk"]);
+});
+
 test("亡骨魔: a minion killed poisons one of the townsfolk next to him", async (t) => {
   const page = await open(t, { ...SEATS, 4: "亡骨魔" });
   page.choose("亡骨魔", 5);
   assert.deepEqual(page.rows(), ["5号 投毒者: 夜里死亡 没有死亡"]);
   page.mark(5, "夜里死亡");
   assert.deepEqual(page.rows(), ["5号 投毒者: 夜里死亡* 没有死亡", "6号 洗衣妇: 中毒", "3号 占卜师: 中毒"]);
+});
+
+test("亡骨魔: the minion he kills keeps the ability, so whom it poisoned stays poisoned until dusk", async (t) => {
+  const page = await open(t, { ...SEATS, 4: "亡骨魔" });
+  page.choose("投毒者", 1);
+  page.mark(1, "中毒");
+  page.choose("亡骨魔", 5);
+  assert.doesNotMatch(page.step(), /同时恢复/);
+  page.mark(5, "夜里死亡");
+  assert.equal(page.condition(1), "poisoned");
+  await toDay(page);
+  assert.equal(page.condition(1), "poisoned");
+  await toNight(page, 3);
+  assert.equal(page.condition(1), "sober");
+});
+
+test("莽夫: whoever chose somebody else after all can be sobered, and the next to choose him gets drunk", async (t) => {
+  const page = await open(t, { ...SEATS, 6: "莽夫" });
+  page.choose("投毒者", 6);
+  page.mark(5, "醉酒");
+  page.tap("toggle-seat-picker");
+  page.tap("pick-seat", "1");
+  assert.deepEqual(page.rows(), ["1号 共情者: 中毒 没有中毒", "自己 5号 投毒者: 恢复清醒"]);
+  assert.match(page.step(), /标了醉酒，但没有选中 6号 莽夫/);
+  page.mark(5, "恢复清醒");
+  assert.equal(page.condition(5), "sober");
+  page.choose("小恶魔", 6);
+  assert.deepEqual(page.rows().filter((row) => /自己/.test(row)), ["自己 4号 小恶魔: 醉酒 没有醉酒"]);
 });
 
 test("诺-达鲺 poisons the nearest townsfolk, 莽夫 whoever chose him first", async (t) => {

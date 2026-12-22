@@ -60,20 +60,24 @@ test("who dies tonight, read from the ability text", async () => {
 });
 
 test("who dies of their own choice, and who protects", async () => {
-  const { mayDieOfChoice, isProtector, actsWhenDead, role } = await setUp();
+  const { mayDieOfChoice, isProtector, actsWhenDead, keepsMinionAbility, role } = await setUp();
   const names = (ids) => ids.map((id) => role(id).name);
   assert.deepEqual(["r028", "r132", "r109", "r021", "r024", "r546"].filter((id) => mayDieOfChoice(role(id))).map((id) => role(id).name), names(["r028", "r132", "r109"]));
   assert.deepEqual(["r008", "r027", "r041", "r021", "r009"].filter((id) => isProtector(role(id))).map((id) => role(id).name), names(["r008", "r027"]));
   assert.equal(actsWhenDead(role("r205")), true);
   assert.equal(actsWhenDead(role("r017")), false);
+  assert.deepEqual(["r080", "r021", "r037"].map((id) => keepsMinionAbility(role(id))), [true, false, false]);
 });
 
 test("how long a poisoning lasts, and whether it ends with its source", async () => {
   const { getMalfunctions, hasUnknownMalfunction, hasWornOff, endsWithSource, role } = await setUp();
   const effect = (id) => getMalfunctions(role(id))[0];
-  const last = (id) => [2, 3, 4, 5, 6, 60].filter((number) => !hasWornOff(effect(id), 2, number)).at(-1);
+  const last = (id) => [2, 3, 4, 5, 6, 60].filter((number) => !hasWornOff(effect(id), 2, { type: "night", number })).at(-1);
   assert.deepEqual(["r017", "r045", "r032", "r030", "r059", "r082", "r068"].map(last), [2, 3, 3, 4, 60, 60, 60]);
   assert.deepEqual(["r017", "r030", "r082", "r068"].map((id) => endsWithSource(role(id), effect(id))), [true, true, true, false]);
+  // 普卡: the poison of night 2 is over when night 3 is, that of 吟游诗人 a day later.
+  assert.deepEqual([2, 3].map((number) => hasWornOff(effect("r045"), 2, { type: "day", number })), [false, true]);
+  assert.deepEqual([2, 3, 4].map((number) => hasWornOff(effect("r032"), 2, { type: "day", number })), [false, false, true]);
   assert.equal(hasUnknownMalfunction(role("r017")), false);
   assert.equal(hasUnknownMalfunction(role("r114")), true, "混沌: no malfunction_source in its data");
   assert.equal(hasUnknownMalfunction(role("r021")), false);

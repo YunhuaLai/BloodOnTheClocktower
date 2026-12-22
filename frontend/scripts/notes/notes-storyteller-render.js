@@ -835,7 +835,7 @@ export function renderStorytellerTab(game) {
   return `
     <div class="story-console">
       ${renderStorytellerPrivacyBar(storyteller)}
-      ${isNight ? renderNightOrderPanel(game) : renderNightfallBar(game, describeEndingMarks(game, Number(game.phaseNumber) + 1))}
+      ${isNight ? renderNightOrderPanel(game) : renderNightfallBar(game, describeEndingMarks(game))}
       ${renderStorytellerGrimoire(game)}
       ${renderPlanner(game)}
       ${isNight ? "" : renderNightOrderPanel(game)}
