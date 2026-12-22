@@ -1,0 +1,184 @@
+// /api/catalog + /api/details against the real library: what the browser puts together from them
+// (frontend/scripts/catalog-format.js) is the full encyclopedia minus the fields nobody reads.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+const repoRoot = path.resolve(__dirname, "..");
+const scriptsDir = path.join(repoRoot, "frontend", "scripts");
+const { getEncyclopediaData } = require("../backend/data/encyclopedia-cache.js");
+const {
+  UNSENT_ABILITY_FIELDS,
+  buildCatalogData,
+  buildDetailsData,
+  packTable,
+} = require("../backend/data/catalog-payloads.js");
+
+const full = getEncyclopediaData();
+// Through JSON, like the browser gets them.
+const catalogJson = JSON.stringify(buildCatalogData(full));
+const detailsJson = JSON.stringify(buildDetailsData(full));
+
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-catalog-payloads-"));
+fs.cpSync(scriptsDir, directory, { recursive: true });
+fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
+const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
+
+test.before(() => {
+  global.window = { localStorage: { getItem: () => null, setItem: () => {} }, location: { pathname: "/", search: "" } };
+  global.document = { querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} };
+});
+
+test.after(() => {
+  delete global.window;
+  delete global.document;
+  assert.ok(path.resolve(directory).startsWith(path.resolve(os.tmpdir()) + path.sep));
+  fs.rmSync(directory, { recursive: true, force: true });
+});
+
+async function loadMerged() {
+  const { addDetails, readCollections } = await load("catalog-format.js");
+  return addDetails(readCollections(JSON.parse(catalogJson)), JSON.parse(detailsJson));
+}
+
+// The names of the keys that differ between two rows, "abilityData.tags" for nested ones.
+function differingKeys(expected, actual, nested = [], prefix = "") {
+  return [...new Set([...Object.keys(expected || {}), ...Object.keys(actual || {})])].flatMap((key) => {
+    if (JSON.stringify(expected?.[key]) === JSON.stringify(actual?.[key])) {
+      return [];
+    }
+    return nested.includes(key)
+      ? differingKeys(expected[key], actual?.[key], ["abilitySemantics"], `${prefix}${key}.`)
+      : [`${prefix}${key}`];
+  });
+}
+
+function allDifferences(expected, actual, nested) {
+  assert.deepEqual(actual.map((row) => row.id), expected.map((row) => row.id), "same rows in the same order");
+  return [...new Set(expected.flatMap((row, index) => differingKeys(row, actual[index], nested)))].sort();
+}
+
+test("a table reads back as the rows it was made from, absent and falsy values included", async () => {
+  const { readCollections } = await load("catalog-format.js");
+  const rows = [
+    { id: "a", type: "demon", scriptIds: [], order: 0, tags: ["x"], data: { flag: false, list: [1] } },
+    { id: "b", type: "demon", scriptIds: [], note: null, tags: ["x"] },
+    { id: "c", type: "demon", scriptIds: [], order: 0, data: { list: [1], deep: { more: "" } } },
+    { id: "d", type: "minion", scriptIds: [], order: "" },
+  ];
+  const table = JSON.parse(JSON.stringify(packTable(rows, ["data"])));
+  assert.deepEqual(table.columns.id, ["a", "b", "c", "d"], "distinct values: a plain list");
+  assert.deepEqual(table.columns.type, { values: ["demon", "minion"], rows: [0, 0, 0, 1] });
+  assert.deepEqual(table.columns.order, { values: [0, ""], rows: [0, -1, 0, 1] });
+  assert.deepEqual(readCollections({ roles: table }).roles.map((row) => ({ ...row })), rows);
+  assert.deepEqual(readCollections({ roles: packTable([]) }).roles, []);
+});
+
+test("arrays, the format of /api/bootstrap and /api/encyclopedia, are taken as they are", async () => {
+  const { readCollections } = await load("catalog-format.js");
+  const data = {
+    rules: [{ id: "x" }],
+    scripts: [{ id: "s1", name: "甲板", roleIds: ["r1"] }],
+    roles: [{ id: "r1", scriptId: "s1", scriptIds: ["s1"], scriptNames: ["甲板"] }],
+    jinxes: [],
+    terms: [],
+  };
+  assert.deepEqual(readCollections(structuredClone(data)), data);
+  assert.deepEqual(readCollections({}), { rules: [], scripts: [], roles: [], jinxes: [], terms: [] });
+});
+
+test("catalog + details is the full data except for the fields that are left out on purpose", async () => {
+  const merged = await loadMerged();
+  assert.deepEqual(merged.rules, full.rules);
+  assert.deepEqual(allDifferences(full.terms, merged.terms, []), []);
+  assert.deepEqual(allDifferences(full.jinxes, merged.jinxes, []), ["source"]);
+  assert.deepEqual(allDifferences(full.scripts, merged.scripts, []).filter((key) => key !== "imageCached"), [
+    "logo",
+    "sourceImageUrl",
+    "sourceUrl",
+    "townsfolkName",
+  ]);
+
+  const allowed = new Set([
+    "edition", "flavor", "image", "imageCached", "sourceImageUrl", "scriptNames", "script",
+    "detail.overview", "detail.abilitySummary",
+    ...UNSENT_ABILITY_FIELDS.map((field) => `abilityData.${field}`),
+  ]);
+  const unexpected = allDifferences(full.roles, merged.roles, ["abilityData", "detail"])
+    .filter((key) => !allowed.has(key) && !key.startsWith("abilityData.abilitySemantics."));
+  assert.deepEqual(unexpected, []);
+  assert.deepEqual(
+    merged.roles.map((role) => role.abilityData?.abilitySemantics?.reviewStatus),
+    full.roles.map((role) => role.abilityData?.abilitySemantics?.reviewStatus),
+  );
+});
+
+test("frontend code does not read an ability field that is not sent", () => {
+  const sources = fs
+    .readdirSync(scriptsDir, { recursive: true })
+    .filter((name) => name.endsWith(".js"))
+    .map((name) => [name, fs.readFileSync(path.join(scriptsDir, name), "utf8")]);
+  const mentions = UNSENT_ABILITY_FIELDS.flatMap((field) =>
+    sources.filter(([, text]) => new RegExp(`\\b${field}\\b`).test(text)).map(([name]) => `${field} in ${name}`));
+  assert.deepEqual(mentions, [], "take the field off UNSENT_ABILITY_FIELDS in backend/data/catalog-payloads.js");
+});
+
+test("the browser writes the same sentences and script names the server used to send", async () => {
+  const merged = await loadMerged();
+  const { getRoleOverview, getRoleScriptNames } = await load("catalog-helpers.js");
+  const wrong = merged.roles.filter((role, index) => {
+    const before = full.roles[index];
+    return (role.detail.overview || getRoleOverview(role, merged)) !== before.detail.overview ||
+      (role.ability || role.detail.abilitySummary) !== (before.ability || before.detail.abilitySummary) ||
+      JSON.stringify(getRoleScriptNames(role, merged)) !== JSON.stringify(before.scriptNames);
+  });
+  assert.deepEqual(wrong.map((role) => role.id), []);
+});
+
+// Loading a saved game may renumber its seats, on 组队 and 我的 too: they must know every seat field.
+test("the catalog alone says which role-info fields hold a seat", async () => {
+  const { readCollections } = await load("catalog-format.js");
+  const { roles } = readCollections(JSON.parse(catalogJson));
+  assert.deepEqual(
+    roles.map((role) => role.abilityData?.interactionSchema),
+    full.roles.map((role) => role.abilityData?.interactionSchema),
+  );
+});
+
+test("the deduction gives the same answer on the merged data, and does not write to it", async () => {
+  const { analyzeWorlds } = await import("../frontend/scripts/deduction/scorer.js");
+  const { selectDeductionCatalog } = await import("../frontend/scripts/deduction/catalog-subset.js");
+  const { default: games } = await import("./fixtures/deduction/baseline-games.js");
+  const merged = await loadMerged();
+  const freeze = (value) => {
+    if (value && typeof value === "object" && !Object.isFrozen(value)) {
+      Object.freeze(value);
+      Object.values(value).forEach(freeze);
+    }
+  };
+  freeze(merged); // rows share values, so a write would change other roles
+
+  games.filter((fixture) => fixture.game.players.length <= 8).forEach((fixture) => {
+    const game = { ...fixture.game, scriptId: "s001" };
+    assert.deepEqual(
+      analyzeWorlds(game, selectDeductionCatalog(game, merged)),
+      analyzeWorlds(game, selectDeductionCatalog(game, full)),
+      fixture.id,
+    );
+  });
+});
+
+test("the static deployment serves every whole-table endpoint the server has", () => {
+  const { OFFLINE_CATALOG_URLS, OFFLINE_DATA_URLS } = require("../backend/offline-manifest.js");
+  const vercel = fs.readFileSync(path.join(repoRoot, "vercel.json"), "utf8");
+  const build = fs.readFileSync(path.join(repoRoot, "scripts", "build-vercel.js"), "utf8");
+  const urls = [...OFFLINE_DATA_URLS, ...OFFLINE_CATALOG_URLS.flatMap(({ url, replaces }) => [url, replaces])];
+  urls.forEach((url) => {
+    const kind = url.replace("/api/", "");
+    assert.match(vercel, new RegExp(`\\b${kind}\\b`), `vercel.json: ${kind}`);
+    assert.match(build, new RegExp(`\\b${kind}\\b`), `build-vercel.js: ${kind}`);
+  });
+});

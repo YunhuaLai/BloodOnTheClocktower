@@ -1,6 +1,28 @@
+// Loads the encyclopedia into state, no more of it than the page needs:
+// - loadBootstrapCatalog: /api/catalog, every role / script / jinx / term with what lists and search show;
+// - ensureFullCatalog: that plus /api/details, for the notes page and the deduction;
+// - ensureCatalogDetail: one item, for its detail page, without waiting for either.
+//
+// /api/bootstrap and /api/encyclopedia hold the same data in the format older versions used. They are the
+// fallback when the current ones do not answer: offline right after an update, this browser may only have
+// the old ones cached (frontend/sw.js), and a server that was rolled back only knows those.
+
+import { addDetails, readCollections } from "./catalog-format.js";
+import { CATALOG_URLS, keepForOffline } from "./offline-data.js";
 import { state } from "./state.js";
 
 const detailRequests = {
+  roles: new Map(),
+  scripts: new Map(),
+  jinxes: new Map(),
+  terms: new Map(),
+};
+
+// The items a detail page needs when the catalog is not loaded, by kind and id: the item itself and the
+// names it links to, shaped like state ({ roles, scripts, jinxes, terms }). They must not go into state:
+// reading a saved game drops the custom roles that state.roles does not know (normalizeGame in
+// notes-state.js), which is right for the whole catalog and would destroy data with a part of it.
+const detailCatalogs = {
   roles: new Map(),
   scripts: new Map(),
   jinxes: new Map(),
@@ -35,15 +57,33 @@ async function fetchJson(pathname, { notFoundNull = false } = {}) {
     throw new Error(`${pathname} returned ${response.status}`);
   }
 
-  return response.json();
+  const copy = CATALOG_URLS.includes(pathname) ? response.clone?.() : null;
+  const data = await response.json();
+  if (copy) {
+    void keepForOffline(pathname, copy);
+  }
+  return data;
 }
 
-function applyCatalogData(data, { full = false } = {}) {
-  state.rules = data.rules || [];
-  state.scripts = data.scripts || [];
-  state.roles = data.roles || [];
-  state.jinxes = data.jinxes || [];
-  state.terms = data.terms || [];
+// For an endpoint with an older counterpart. If neither answers, the first failure is the one to report.
+async function withFallback(load, loadFallback) {
+  try {
+    return await load();
+  } catch (error) {
+    try {
+      return await loadFallback();
+    } catch {
+      throw error;
+    }
+  }
+}
+
+function applyCatalogData(collections, { full = false } = {}) {
+  state.rules = collections.rules;
+  state.scripts = collections.scripts;
+  state.roles = collections.roles;
+  state.jinxes = collections.jinxes;
+  state.terms = collections.terms;
   state.catalog.bootstrapLoaded = true;
   state.catalog.fullLoaded = Boolean(full);
   state.catalog.homeLoaded = true;
@@ -90,10 +130,13 @@ export async function loadBootstrapCatalog() {
   }
 
   if (!bootstrapRequest) {
-    bootstrapRequest = fetchJson("/api/bootstrap")
+    bootstrapRequest = withFallback(
+      () => fetchJson("/api/catalog"),
+      () => fetchJson("/api/bootstrap"),
+    )
       .then((data) => {
         if (!state.catalog.fullLoaded) {
-          applyCatalogData(data);
+          applyCatalogData(readCollections(data));
         }
       })
       .catch((error) => {
@@ -111,12 +154,17 @@ export async function ensureFullCatalog() {
   }
 
   if (!fullCatalogRequest) {
-    fullCatalogRequest = fetchJson("/api/encyclopedia")
-      .then((data) => {
-        applyCatalogData(data, { full: true });
-        detailRequests.roles.clear();
-        detailRequests.scripts.clear();
-        detailRequests.terms.clear();
+    fullCatalogRequest = withFallback(
+      async () => {
+        const [details] = await Promise.all([fetchJson("/api/details"), loadBootstrapCatalog()]);
+        return addDetails(state, details);
+      },
+      async () => readCollections(await fetchJson("/api/encyclopedia")),
+    )
+      .then((collections) => {
+        applyCatalogData(collections, { full: true });
+        Object.values(detailRequests).forEach((requests) => requests.clear());
+        Object.values(detailCatalogs).forEach((catalogs) => catalogs.clear());
       })
       .catch((error) => {
         fullCatalogRequest = null;
@@ -163,27 +211,25 @@ function hasFullDetail(kind, item) {
   return Boolean(item.detail);
 }
 
-export async function ensureCatalogDetail(kind, id) {
-  await loadBootstrapCatalog();
+function findItem(kind, id) {
+  return getCollection(kind).find((item) => item.id === id) || null;
+}
 
-  const collection = getCollection(kind);
-  const existing = collection.find((item) => item.id === id);
+/** The item with everything its detail page shows, or null when there is no such item. */
+export async function ensureCatalogDetail(kind, id) {
+  const existing = findItem(kind, id);
   if (hasFullDetail(kind, existing)) {
     return existing;
   }
 
   const requests = detailRequests[kind];
   if (!requests.has(id)) {
-    requests.set(
-      id,
-      fetchJson(`/api/${kind}/${encodeURIComponent(id)}`, { notFoundNull: true }).then((item) =>
-        item ? replaceById(collection, item) : null,
-      ),
-    );
+    requests.set(id, fetchJson(`/api/${kind}/${encodeURIComponent(id)}`, { notFoundNull: true }));
   }
 
+  let answer;
   try {
-    return await requests.get(id);
+    answer = await requests.get(id);
   } catch (error) {
     requests.delete(id); // a failed request is not the answer: the next visit asks again
     // Detail requests are not cached for offline use, the full catalog is (frontend/sw.js).
@@ -192,6 +238,25 @@ export async function ensureCatalogDetail(kind, id) {
     } catch {
       throw error;
     }
-    return getCollection(kind).find((item) => item.id === id) || null;
+    return findItem(kind, id);
   }
+
+  if (!answer) {
+    return null;
+  }
+
+  const { related, ...item } = answer;
+  if (related && !state.catalog.bootstrapLoaded) {
+    const catalog = { roles: [], scripts: [], jinxes: [], terms: [], ...related };
+    detailCatalogs[kind].set(id, { ...catalog, [kind]: [item, ...catalog[kind].filter((other) => other.id !== id)] });
+    return item;
+  }
+
+  await loadBootstrapCatalog(); // a server from before `related`: the names have to come from the catalog
+  return replaceById(getCollection(kind), item);
+}
+
+/** Where the detail page of an item looks things up: state, or the part of the catalog that came with it. */
+export function getDetailCatalog(kind, id) {
+  return hasFullDetail(kind, findItem(kind, id)) ? state : detailCatalogs[kind].get(id) || state;
 }

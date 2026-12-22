@@ -8,7 +8,7 @@ const manifest = createOfflineManifestSource(frontend).getManifest();
 
 // Keep large JSON responses and the worker's parallel module downloads off Functions.
 fs.mkdirSync(output, { recursive: true });
-for (const name of ["home", "bootstrap", "encyclopedia"]) {
+for (const name of ["home", "catalog", "details", "bootstrap", "encyclopedia"]) {
   fs.copyFileSync(path.join(output, "../data", name + ".json"), path.join(output, name + ".json"));
 }
 for (const file of manifest.files) {

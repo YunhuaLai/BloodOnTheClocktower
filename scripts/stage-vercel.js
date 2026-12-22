@@ -15,7 +15,7 @@ for (const dir of ["backend", "backend/data"]) {
     if (file.endsWith(".js")) copy(path.join(dir, file));
   }
 }
-for (const name of ["home", "bootstrap", "encyclopedia", "manifest"]) {
+for (const name of ["home", "catalog", "details", "bootstrap", "encyclopedia", "manifest"]) {
   copy(`dist/data/${name}.json`, `catalog/${name}.json`);
 }
 fs.cpSync(path.join(root, "frontend"), path.join(stage, "frontend"), {

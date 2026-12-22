@@ -1,4 +1,4 @@
-// /api/home, /api/bootstrap and /api/encyclopedia: what the browser gets (no roleAbilities /
+// The whole-table endpoints (/api/home, /api/catalog, /api/roles …) and single items: what the browser gets (no roleAbilities /
 // roleAbilitySchema, roles keep abilityData), gzip worked out once per data version, ETag + 304, and
 // a data rebuild changing both. The server runs on a tiny YAML library in a temp dir, then on
 // compiled dist-style files written there, the same two modes as npm start without / with npm run build.
@@ -160,7 +160,8 @@ test("gzip is computed once per data version and reused", async () => {
 });
 
 test("a matching If-None-Match gets a body-less 304 with the security and caching headers", async () => {
-  for (const pathname of ["/api/home", "/api/bootstrap", "/api/encyclopedia"]) {
+  const tables = ["home", "catalog", "details", "bootstrap", "encyclopedia", "scripts", "roles", "jinxes", "terms"];
+  for (const pathname of tables.map((name) => `/api/${name}`)) {
     const fresh = await get(pathname, { "Accept-Encoding": "gzip" });
     assert.equal(fresh.status, 200, pathname);
     assert.match(fresh.headers.etag, /^W\/"[A-Za-z0-9_-]+"$/, pathname);
@@ -187,6 +188,43 @@ test("a matching If-None-Match gets a body-less 304 with the security and cachin
     assert.equal((await get("/api/encyclopedia", { "If-None-Match": ifNoneMatch })).status, 304, ifNoneMatch);
   }
   assert.equal((await get("/api/encyclopedia", { "If-None-Match": 'W/"stale"' })).status, 200);
+});
+
+test("/api/catalog and /api/details carry the same roles as the full payload, as columns", async () => {
+  const { json: catalog } = await getJson("/api/catalog", { "Accept-Encoding": "gzip" });
+  const { json: details } = await getJson("/api/details", { "Accept-Encoding": "gzip" });
+  assert.equal(catalog.roles.count, 2);
+  assert.deepEqual(catalog.roles.columns.name, ["甲", "乙"]);
+  assert.deepEqual(catalog.scripts.columns.roleIds, [["r001", "r002"]]);
+  assert.equal("scriptNames" in catalog.roles.columns, false, "names are looked up from the scripts");
+  assert.deepEqual(details.roles.columns.id, ["r001", "r002"]);
+  assert.deepEqual(details.roles.columns["abilityData.timing"], ["eachNight", "eachNightExceptFirst"]);
+});
+
+test("the whole-table endpoints are compressed once and keep answering with plain arrays", async () => {
+  const first = await getJson("/api/roles", { "Accept-Encoding": "gzip" });
+  assert.deepEqual(first.json.map((role) => role.id), ["r001", "r002"]);
+  const callsBefore = gzipCalls;
+  const second = await get("/api/roles", { "Accept-Encoding": "gzip" });
+  assert.equal(gzipCalls, callsBefore);
+  assert.deepEqual(second.raw, first.raw);
+});
+
+test("a single item comes with the names its detail page shows", async () => {
+  const { json: role } = await getJson("/api/roles/r001");
+  assert.equal(role.name, "甲");
+  assert.equal(role.abilityData.timing, "eachNight");
+  assert.deepEqual(role.related.scripts.map((script) => [script.id, script.name]), [["s001", "测试剧本"]]);
+
+  const { json: script } = await getJson("/api/scripts/s001");
+  assert.deepEqual(script.related.roles.map((item) => [item.id, item.name, item.type]), [
+    ["r001", "甲", "townsfolk"],
+    ["r002", "乙", "demon"],
+  ]);
+  assert.equal(script.related.roles.some((item) => "abilityData" in item), false, "names and texts only");
+
+  const missing = await getJson("/api/roles/r999");
+  assert.equal(missing.status, 404);
 });
 
 test("a library edit changes the ETag and the content", async () => {
@@ -246,4 +284,11 @@ test("npm run build output is served, and a rebuild replaces it (no stale body o
   const bootstrap2 = await getJson("/api/bootstrap", { "Accept-Encoding": "gzip" });
   assert.equal(bootstrap2.json.marker, "build-2-rebuilt");
   assert.equal(gzipCalls, callsBefore + 2, "encyclopedia and bootstrap compressed once each (home was asked for without gzip)");
+
+  // This build has no catalog.json / details.json, like one from before they existed.
+  const { json: catalog } = await getJson("/api/catalog");
+  assert.deepEqual(catalog.roles.columns.name, ["甲"]);
+  assert.equal(catalog.rules[0].title, "build-2-rebuilt");
+  const { json: details } = await getJson("/api/details");
+  assert.deepEqual(details.roles.columns["abilityData.timing"], ["eachNight"]);
 });

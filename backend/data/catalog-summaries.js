@@ -68,6 +68,8 @@ function summarizeTerm(term) {
   };
 }
 
+// /api/bootstrap, for pages of an older frontend version that are still open (or cached). Current pages load
+// /api/catalog instead (catalog-payloads.js); this one keeps its shape.
 function buildBootstrapData(data) {
   return {
     rules: data.rules || [],
@@ -93,4 +95,8 @@ function buildHomeData(data) {
 module.exports = {
   buildBootstrapData,
   buildHomeData,
+  summarizeJinx,
+  summarizeRole,
+  summarizeScript,
+  summarizeTerm,
 };

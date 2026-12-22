@@ -56,9 +56,18 @@ const AUDIO_EXTENSIONS = new Set([".m4a", ".mp3", ".ogg", ".wav"]);
 // worker caching itself would only keep an update from being noticed).
 const SERVICE_WORKER_FILE = "sw.js";
 
-// The catalog endpoints the app loads at startup (frontend/scripts/catalog-data.js). The Service Worker
-// stores them next to the shell so /notes, /roles, /scripts and /terms open without the server.
-const OFFLINE_DATA_URLS = ["/api/home", "/api/bootstrap", "/api/encyclopedia"];
+// The data the home page shows: small, and stored with the page files when the Service Worker installs.
+const OFFLINE_DATA_URLS = ["/api/home"];
+
+// The catalog (frontend/scripts/catalog-data.js), which /notes, /roles, /scripts and /terms need offline.
+// Hundreds of KB, so installing neither downloads nor waits for them: the worker stores them when a page
+// loads them, and pages fetch the rest while idle (frontend/scripts/offline-data.js). `replaces` is the
+// endpoint older versions loaded for the same purpose. The worker still answers those, for pages opened
+// before an update, and keeps their stored copies until the new ones are there.
+const OFFLINE_CATALOG_URLS = [
+  { url: "/api/catalog", replaces: "/api/bootstrap" },
+  { url: "/api/details", replaces: "/api/encyclopedia" },
+];
 
 // Marks a response as written by this server (backend/server.js puts it on every response, 304s
 // included). The Service Worker gets the name through the manifest and treats an unmarked response, such
@@ -380,6 +389,7 @@ function renderServiceWorkerScript(manifest) {
     files: manifest.files.map((relativePath) => versionedUrl(manifest.version, relativePath)),
     shell: versionedUrl(manifest.version, "index.html"),
     data: OFFLINE_DATA_URLS,
+    catalog: OFFLINE_CATALOG_URLS,
     assets: (manifest.assets || []).map((asset) => ({ url: `/${asset.path}`, hash: asset.hash })),
     appHeader: { name: APP_RESPONSE_HEADER, value: APP_RESPONSE_HEADER_VALUE },
   };
@@ -389,6 +399,7 @@ function renderServiceWorkerScript(manifest) {
 module.exports = {
   APP_RESPONSE_HEADER,
   APP_RESPONSE_HEADER_VALUE,
+  OFFLINE_CATALOG_URLS,
   OFFLINE_DATA_URLS,
   SERVICE_WORKER_FILE,
   createOfflineManifestSource,

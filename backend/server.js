@@ -6,6 +6,7 @@ const {
   getEncyclopediaData,
   getJinxById,
   getJsonPayload,
+  getRelated,
   getRoleById,
   getScriptById,
   getTermById,
@@ -169,7 +170,7 @@ function sendRawJson(request, response, statusCode, payload) {
   }, body);
 }
 
-// /api/home, /api/bootstrap and /api/encyclopedia. Within max-age the browser reuses its copy outright;
+// The whole-collection endpoints (PAYLOAD_ERRORS). Within max-age the browser reuses its copy outright;
 // after that it revalidates with If-None-Match and gets a body-less 304 while the data is unchanged.
 const CATALOG_CACHE_CONTROL = "public, max-age=60, stale-while-revalidate=300";
 
@@ -402,6 +403,42 @@ async function handleDeduction(request, response, payload) {
   }
 }
 
+// GET /api/<kind>: prepared once per data version, with an ETag (sendCatalogPayload). Pages load home, catalog
+// and details; bootstrap and encyclopedia are what older pages load, and the fallback of current ones.
+const PAYLOAD_ERRORS = {
+  home: "Failed to read home data",
+  catalog: "Failed to read catalog data",
+  details: "Failed to read detail data",
+  bootstrap: "Failed to read bootstrap data",
+  encyclopedia: "Failed to read encyclopedia data",
+  scripts: "Failed to read script data",
+  roles: "Failed to read role data",
+  jinxes: "Failed to read jinx data",
+  terms: "Failed to read term data",
+};
+
+const SINGLE_ITEMS = {
+  scripts: { find: getScriptById, missing: "Script not found" },
+  roles: { find: getRoleById, missing: "Role not found" },
+  jinxes: { find: getJinxById, missing: "Jinx not found" },
+  terms: { find: getTermById, missing: "Term not found" },
+};
+
+// GET /api/<kind>/<id>: the item, plus `related`, the names its detail page shows of other items.
+function sendSingleItem(request, response, kind, id) {
+  if (!readData(request, response, PAYLOAD_ERRORS[kind])) {
+    return;
+  }
+
+  const item = SINGLE_ITEMS[kind].find(id);
+  if (!item) {
+    sendJson(request, response, 404, { error: SINGLE_ITEMS[kind].missing });
+    return;
+  }
+
+  sendRawJson(request, response, 200, { ...item, related: getRelated(kind, item) });
+}
+
 function handleApi(request, response) {
   const requestUrl = new URL(request.url, "http://localhost");
   const segments = requestUrl.pathname.split("/").filter(Boolean);
@@ -432,117 +469,19 @@ function handleApi(request, response) {
     return;
   }
 
-  if (requestUrl.pathname === "/api/home") {
+  const [, kind, id] = segments;
+  if (segments.length === 2 && Object.hasOwn(PAYLOAD_ERRORS, kind)) {
     try {
-      sendCatalogPayload(request, response, getJsonPayload("home"));
+      sendCatalogPayload(request, response, getJsonPayload(kind));
     } catch (error) {
       console.error(error);
-      sendJson(request, response, 500, { error: "Failed to read home data" });
+      sendJson(request, response, 500, { error: PAYLOAD_ERRORS[kind] });
     }
     return;
   }
 
-  if (requestUrl.pathname === "/api/bootstrap") {
-    try {
-      sendCatalogPayload(request, response, getJsonPayload("bootstrap"));
-    } catch (error) {
-      console.error(error);
-      sendJson(request, response, 500, { error: "Failed to read bootstrap data" });
-    }
-    return;
-  }
-
-  if (requestUrl.pathname === "/api/encyclopedia") {
-    try {
-      sendCatalogPayload(request, response, getJsonPayload("encyclopedia"));
-    } catch (error) {
-      console.error(error);
-      sendJson(request, response, 500, { error: "Failed to read encyclopedia data" });
-    }
-    return;
-  }
-
-  if (segments[0] === "api" && segments[1] === "scripts") {
-    const data = readData(request, response, "Failed to read script data");
-    if (!data) {
-      return;
-    }
-
-    if (!segments[2]) {
-      sendRawJson(request, response, 200, data.scripts || []);
-      return;
-    }
-
-    const script = getScriptById(segments[2]);
-    if (!script) {
-      sendJson(request, response, 404, { error: "Script not found" });
-      return;
-    }
-
-    sendRawJson(request, response, 200, script);
-    return;
-  }
-
-  if (segments[0] === "api" && segments[1] === "roles") {
-    const data = readData(request, response, "Failed to read role data");
-    if (!data) {
-      return;
-    }
-
-    if (!segments[2]) {
-      sendRawJson(request, response, 200, data.roles || []);
-      return;
-    }
-
-    const role = getRoleById(segments[2]);
-    if (!role) {
-      sendJson(request, response, 404, { error: "Role not found" });
-      return;
-    }
-
-    sendRawJson(request, response, 200, role);
-    return;
-  }
-
-  if (segments[0] === "api" && segments[1] === "jinxes") {
-    const data = readData(request, response, "Failed to read jinx data");
-    if (!data) {
-      return;
-    }
-
-    if (!segments[2]) {
-      sendRawJson(request, response, 200, data.jinxes || []);
-      return;
-    }
-
-    const jinx = getJinxById(segments[2]);
-    if (!jinx) {
-      sendJson(request, response, 404, { error: "Jinx not found" });
-      return;
-    }
-
-    sendRawJson(request, response, 200, jinx);
-    return;
-  }
-
-  if (segments[0] === "api" && segments[1] === "terms") {
-    const data = readData(request, response, "Failed to read term data");
-    if (!data) {
-      return;
-    }
-
-    if (!segments[2]) {
-      sendRawJson(request, response, 200, data.terms || []);
-      return;
-    }
-
-    const term = getTermById(segments[2]);
-    if (!term) {
-      sendJson(request, response, 404, { error: "Term not found" });
-      return;
-    }
-
-    sendRawJson(request, response, 200, term);
+  if (id && Object.hasOwn(SINGLE_ITEMS, kind)) {
+    sendSingleItem(request, response, kind, id);
     return;
   }
 

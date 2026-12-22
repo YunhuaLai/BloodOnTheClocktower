@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { augmentEncyclopedia } = require("../backend/data/catalog");
+const { buildCatalogData, buildDetailsData } = require("../backend/data/catalog-payloads");
 const { buildBootstrapData, buildHomeData } = require("../backend/data/catalog-summaries");
 const { loadLibraryDataAsync } = require("../backend/data/library");
 
@@ -27,6 +28,8 @@ async function main() {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
   const outputs = [
     writeJson("home.json", home),
+    writeJson("catalog.json", buildCatalogData(data)),
+    writeJson("details.json", buildDetailsData(data)),
     writeJson("bootstrap.json", bootstrap),
     writeJson("encyclopedia.json", data),
   ];

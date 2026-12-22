@@ -1,4 +1,4 @@
-import { abilityBlock, compactListLinks, detailBlock, getJinxesForScript, getJinxRoleLabel, getRoleById, getScriptById, getScriptsForRole, getTermById, renderKeywordLinks, sortScriptRoles } from "./catalog-helpers.js";
+import { abilityBlock, compactListLinks, detailBlock, getJinxesForScript, getJinxRoleLabel, getRoleById, getRoleOverview, getScriptById, getScriptRoleIds, getScriptsForRole, getTermById, renderKeywordLinks, sortScriptRoles } from "./catalog-helpers.js";
 import { getRoleScriptSummary, isPublishedScript } from "./catalog-indexes.js";
 import { app, roleTypeOrder, state, typeDescriptions, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
@@ -46,12 +46,9 @@ function asTextList(value) {
   return text ? [text] : [];
 }
 
-function getScriptRoles(script) {
-  const roles = state.roles.filter((role) =>
-    (role.scriptIds || [role.scriptId]).includes(script.id),
-  );
-
-  return sortScriptRoles(script, roles);
+function getScriptRoles(script, catalog) {
+  const roleIds = new Set(getScriptRoleIds(script));
+  return sortScriptRoles(script, catalog.roles.filter((role) => roleIds.has(role.id)));
 }
 
 function getTypeCountText(roles) {
@@ -149,12 +146,12 @@ function renderMaybeDetailBlock(title, content) {
   return detailBlock(title, items.length === 1 ? items[0] : items);
 }
 
-function getNightOrderRoles(orderIds = []) {
-  return (Array.isArray(orderIds) ? orderIds : []).map(getRoleById).filter(Boolean);
+function getNightOrderRoles(orderIds, catalog) {
+  return (Array.isArray(orderIds) ? orderIds : []).map((id) => getRoleById(id, catalog)).filter(Boolean);
 }
 
-function renderNightOrderColumn(title, emptyText, orderIds = []) {
-  const roles = getNightOrderRoles(orderIds);
+function renderNightOrderColumn(title, emptyText, orderIds, catalog) {
+  const roles = getNightOrderRoles(orderIds, catalog);
 
   return `
     <section class="script-night-column">
@@ -280,16 +277,17 @@ function renderScriptJinxRules(jinxes) {
   `;
 }
 
-export function renderScriptDetail(id) {
-  const script = getScriptById(id);
+// The detail pages: `catalog` is where the item and the names it links to are looked up (getDetailCatalog).
+export function renderScriptDetail(id, catalog = state) {
+  const script = getScriptById(id, catalog);
 
   if (!script) {
     renderNotFound("剧本不存在。");
     return;
   }
 
-  const roles = getScriptRoles(script);
-  const jinxes = getJinxesForScript(script);
+  const roles = getScriptRoles(script, catalog);
+  const jinxes = getJinxesForScript(script, catalog);
   const overview = getScriptOverview(script, roles);
   const heroTags = [
     cleanText(script.mood),
@@ -319,9 +317,9 @@ export function renderScriptDetail(id) {
       <article class="detail-main">
         ${script.nightOrderEstimated ? '<p class="script-jinx-note">夜序为推算结果，请在开局前核对原剧本。</p>' : ""}
         <div class="script-sheet-layout">
-          ${renderNightOrderColumn("首夜顺序", "无固定首夜行动。", script.nightOrder?.first)}
+          ${renderNightOrderColumn("首夜顺序", "无固定首夜行动。", script.nightOrder?.first, catalog)}
           ${renderScriptRoleSheet(roles)}
-          ${renderNightOrderColumn("其他夜晚", "无固定其他夜晚行动。", script.nightOrder?.other)}
+          ${renderNightOrderColumn("其他夜晚", "无固定其他夜晚行动。", script.nightOrder?.other, catalog)}
         </div>
         ${renderScriptJinxRules(jinxes)}
       </article>
@@ -356,17 +354,18 @@ function renderRoleScriptLinks(scripts) {
   `;
 }
 
-export function renderRoleDetail(id) {
-  const role = getRoleById(id);
+export function renderRoleDetail(id, catalog = state) {
+  const role = getRoleById(id, catalog);
 
   if (!role) {
     renderNotFound("角色不存在。");
     return;
   }
 
-  const scripts = getScriptsForRole(role);
+  const scripts = getScriptsForRole(role, catalog);
+  const scriptSummary = getRoleScriptSummary(role, catalog);
   const relatedRoles = (role.detail.relatedRoleIds || [])
-    .map(getRoleById)
+    .map((roleId) => getRoleById(roleId, catalog))
     .filter(Boolean);
 
   document.title = `${role.name} · 血染钟楼百科`;
@@ -375,9 +374,9 @@ export function renderRoleDetail(id) {
       <a class="back-link" href="/roles" data-link>返回角色目录</a>
       <div class="detail-hero-grid">
         <div>
-          <p class="eyebrow">${escapeHtml(getRoleScriptSummary(role))} · ${escapeHtml(typeLabels[role.type] || role.type)}</p>
+          <p class="eyebrow">${escapeHtml(scriptSummary)} · ${escapeHtml(typeLabels[role.type] || role.type)}</p>
           <h1>${escapeHtml(role.name)}</h1>
-          <p class="lead">${escapeHtml(role.detail.overview)}</p>
+          <p class="lead">${escapeHtml(role.detail.overview || getRoleOverview(role, catalog))}</p>
           <div class="script-meta detail-tags">
             <span class="tag">${escapeHtml(typeLabels[role.type] || role.type)}</span>
             <span class="tag">${escapeHtml(typeDescriptions[role.type] || "角色资料")}</span>
@@ -392,7 +391,7 @@ export function renderRoleDetail(id) {
 
     <section class="detail-layout">
       <article class="detail-main">
-        ${abilityBlock(role)}
+        ${abilityBlock(role, catalog.terms)}
         ${detailBlock("玩家玩法提示", role.detail.playTips)}
         ${detailBlock("说书人注意", role.detail.storytellerTips)}
         ${detailBlock("常见误区", role.detail.commonMistakes)}
@@ -404,12 +403,12 @@ export function renderRoleDetail(id) {
           ${
             scripts.length
               ? renderRoleScriptLinks(scripts)
-              : `<h2>${escapeHtml(getRoleScriptSummary(role))}</h2>`
+              : `<h2>${escapeHtml(scriptSummary)}</h2>`
           }
         </section>
         <section class="side-panel">
           <p class="eyebrow">关键词</p>
-          ${renderKeywordLinks(role.keywords)}
+          ${renderKeywordLinks(role.keywords, catalog.terms)}
         </section>
         <section class="side-panel">
           <p class="eyebrow">关联角色</p>
@@ -420,16 +419,16 @@ export function renderRoleDetail(id) {
   `;
 }
 
-export function renderTermDetail(id) {
-  const term = getTermById(id);
+export function renderTermDetail(id, catalog = state) {
+  const term = getTermById(id, catalog);
 
   if (!term) {
     renderNotFound("术语不存在。");
     return;
   }
 
-  const relatedTerms = (term.relatedTermIds || []).map(getTermById).filter(Boolean);
-  const relatedRoles = (term.relatedRoleIds || []).map(getRoleById).filter(Boolean);
+  const relatedTerms = (term.relatedTermIds || []).map((termId) => getTermById(termId, catalog)).filter(Boolean);
+  const relatedRoles = (term.relatedRoleIds || []).map((roleId) => getRoleById(roleId, catalog)).filter(Boolean);
 
   document.title = `${term.name} · 血染钟楼百科`;
   app.innerHTML = `
