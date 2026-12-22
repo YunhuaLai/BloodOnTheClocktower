@@ -14,6 +14,7 @@ import { newTimelineTypeOptions, phaseTypeOptions, scriptModeOptions, state } fr
 import { createId } from "../utils.js";
 import { formatPhaseLabel, getMaxSeatNumber, isTravellerPlayer } from "./notes-core.js";
 import { getShiftedPhase } from "./notes-phase.js";
+import { getUpcomingNight } from "./notes-role-info-records.js";
 import { renderNotesPage } from "./notes-shell.js";
 import { describeDeletedNomination, getNominationExpandedOverrides, getNominationUndo, revealTimelineGroup, setNominationExpanded } from "./notes-timeline-render.js";
 import { history } from "./notes-history.js";
@@ -800,6 +801,7 @@ export function addTravellerToGame(value, joinedDay = null) {
     joinedDay: normalizeJoinedDay(joinedDay) || getDefaultTravellerJoinedDay(game),
   });
   traveller.joinedPhase = actualPhase(game);
+  traveller.newRoleNight = getUpcomingNight(game);
   game.players.push(traveller);
   game.travellerRoleIds = [...new Set([...(game.travellerRoleIds || []), role.id])];
   // One more player raises the support an exile needs (half of everyone): the exiles follow.

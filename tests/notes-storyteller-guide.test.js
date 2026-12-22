@@ -10,7 +10,7 @@ const yaml = require("js-yaml");
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
-const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053"].map((id) =>
+const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r506", "r608"].map((id) =>
   yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8")));
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
@@ -290,6 +290,52 @@ test("应给 fills the first seat and opens the next empty one", async (t) => {
   assert.deepEqual([seat1, seat2], ["7", "3"]);
 });
 
+test("a role that comes in on a later night is asked for its first night, before and after dawn", async (t) => {
+  const page = await loadGuide(t, SEATS, { phaseType: "night", phaseNumber: 3 });
+  const players = await page.load("notes/notes-player-actions.js");
+  const change = (seat, name) => {
+    const { id } = page.player(seat);
+    players.beginPlayerEdit(id);
+    players.updatePlayerField(id, "trueRole", name);
+    players.persistPlayerDraft(id);
+    players.finishPlayerEdit();
+    page.render();
+  };
+  change(1, "勒西弗");
+  assert.deepEqual([page.player(1).newRoleFirstNight, page.player(1).newRoleNight], [true, 3]);
+  page.goTo("勒西弗");
+  assert.match(page.step(), /赌徒1/);
+  assert.match(page.step(), /攻击对象/);
+
+  ["4", "5", "6"].forEach((seat) => page.tap("pick-seat", seat));
+  const [record] = page.player(1).roleInfo.records;
+  assert.deepEqual([record.phaseNumber, record.resultEntries[0]], [3, { seat1: "4", seat2: "5", seat3: "6" }], "the gamblers are asked for first, not the attack");
+  assert.equal(page.message(), "4号、5号、6号", "the attack that was left out holds nothing back");
+  page.tap("guide-done");
+  assert.doesNotMatch(page.app.innerHTML, /勒西弗[^<]*没有记录目标/);
+
+  // Saved and read again after dawn, the night is still known; a role that leaves takes it along.
+  page.player(1).newRoleFirstNight = false;
+  const saved = page.notes.normalizeGame ? page.notes.normalizeGame(structuredClone(page.current())) : page.current();
+  assert.equal(saved.players.find((player) => player.seat === 1).newRoleNight, 3);
+  change(1, "");
+  assert.ok(!page.player(1).newRoleNight);
+  assert.ok(!("newRoleNight" in page.notes.createDefaultPlayer(9)), "nothing new in a player who never changed");
+});
+
+test("枯木教徒: after the third night a blank choice is not pointed out", async (t) => {
+  const page = await loadGuide(t, { 1: "枯木教徒", 2: "占卜师" }, { phaseType: "night", phaseNumber: 4 });
+  page.goTo("枯木教徒");
+  assert.match(page.step(), /选择对象/);
+  assert.doesNotMatch(page.step(), /得知角色/);
+  page.tap("guide-done");
+  page.goTo("占卜师");
+  page.tap("guide-done");
+  const review = page.html();
+  assert.match(review, /占卜师[^<]*没有记录目标/);
+  assert.doesNotMatch(review, /枯木教徒[^<]*没有记录目标/);
+});
+
 test("或者没有: the one switch is a whole answer", async (t) => {
   const page = await loadGuide(t, { ...SEATS, 6: "图书管理员" }, { phaseType: "night", phaseNumber: 1 });
   page.goTo("图书管理员");
@@ -379,6 +425,14 @@ test("formatToldMessage: seats, roles, answers and the 没有 option as the play
   assert.equal(tell(cell("number", "0", { label: "邪恶数" })), "0");
   assert.equal(tell(cell("team", "evil")), "邪恶");
   assert.equal(tell({ ...cell("seat", "3"), section: "target" }), "", "what the player chose is not told");
+});
+
+test("an optional answer next to a required one can wait; half of a required answer cannot", async (t) => {
+  const { guide } = await loadGuide(t);
+  const row = (...cells) => ({ rows: [{ cells: cells.map(([key, type, required, value]) => ({ section: "result", field: { key, type, required, told: true, label: key }, value })) }] });
+  assert.equal(guide.formatToldMessage(row(["seat", "seat", true, "3"], ["类型", "character_type", false, ""])), "3号");
+  assert.equal(guide.formatToldMessage(row(["seat", "seat", true, ""], ["类型", "character_type", false, "minion"])), "");
+  assert.equal(guide.formatToldMessage(row(["seat1", "seat", false, "3"], ["role", "role", false, ""])), "");
 });
 
 test("skip, back and the list of steps; the guide ends on what still needs a look", async (t) => {

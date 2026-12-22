@@ -9,7 +9,7 @@ import { formatPhaseLabel, getPlayerLabel } from "./notes-core.js";
 import { confirmRoleChoice, ensureRoleInfoMatchesClaim, getClaimedRole, getRoleAbilityData, getRoleInfoNode, getRoleInfoSummary, isExclusiveField, isExclusiveValueOn } from "./notes-role-info.js";
 import { buildRoleInfoForm } from "./notes-role-info-form.js";
 import { getOncePhaseChoice, setOncePhaseChoice } from "./notes-role-info-once-phase.js";
-import { ensureRoleInfoRecord, findRoleInfoRecord, getGamePhase, isPhased, isPhasedRoleInfo, isRoleInfoEntryFilled, normalizeRecordPhase, phaseOrderIndex, sortRoleInfoRecords, trimRoleInfoRecords } from "./notes-role-info-records.js";
+import { ensureRoleInfoRecord, findRoleInfoRecord, getGamePhase, getUpcomingNight, isPhased, isPhasedRoleInfo, isRoleInfoEntryFilled, normalizeRecordPhase, phaseOrderIndex, sortRoleInfoRecords, trimRoleInfoRecords } from "./notes-role-info-records.js";
 import { getRoleAlignmentValue, getRoleByLooseName } from "./notes-storyteller-actions.js";
 import { applyDeathCause, applyDeathPhase, applyStatusChange, getDeathBadge, isDeadStatus } from "./notes-death.js";
 
@@ -117,14 +117,15 @@ function updatePlayerDraftField(playerId, field, value) {
     if (role) {
       draft.trueAlignment = getRoleAlignmentValue(role);
     }
-    if (!role) {
-      draft.newRoleFirstNight = false;
-    }
-    if ((getActiveGame()?.phaseNumber || 1) > 1 && role?.id !== previousRole?.id) {
-      draft.newRoleFirstNight = Boolean(role);
+    const game = getActiveGame();
+    const isChanged = role?.id !== previousRole?.id;
+    // After night 1; on day 1 only a role that replaces another one (the seats may still be filled in).
+    const isMidGame = (game?.phaseNumber || 1) > 1 || (game?.phaseType === "day" && Boolean(previousRole));
+    if (!role || isChanged) {
+      markNewRole(draft, Boolean(role) && isMidGame, game);
     }
   } else if (field === "newRoleFirstNight") {
-    draft.newRoleFirstNight = Boolean(value);
+    markNewRole(draft, Boolean(value), getActiveGame());
   } else {
     draft[field] = value;
   }
@@ -144,6 +145,12 @@ function updatePlayerDraftField(playerId, field, value) {
     "trueAlignment",
     "newRoleFirstNight",
   ].includes(field);
+}
+
+/** 新入场首夜: the mark goes at dawn, newRoleNight stays so that the ability record still knows which night it was. */
+function markNewRole(draft, isNew, game) {
+  draft.newRoleFirstNight = isNew;
+  draft.newRoleNight = isNew ? getUpcomingNight(game) : null;
 }
 
 function getRoleInfoSectionKey(section) {

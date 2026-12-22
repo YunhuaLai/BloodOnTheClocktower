@@ -59,6 +59,12 @@ export function getGamePhase(game) {
   };
 }
 
+/** The night a role that comes into play now has its 首个夜晚: tonight, or during a day the coming night. */
+export function getUpcomingNight(game) {
+  const { phaseType, phaseNumber } = getGamePhase(game);
+  return phaseType === "day" ? phaseNumber + 1 : phaseNumber;
+}
+
 export function isRoleInfoEntryFilled(entry) {
   return Object.values(entry || {}).some((value) => String(value ?? "").trim());
 }
