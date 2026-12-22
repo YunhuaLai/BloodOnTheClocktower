@@ -8,7 +8,7 @@
   },
   "headers": [
     {
-      "source": "/api/:name(home|bootstrap|encyclopedia)",
+      "source": "/api/:name(home|catalog|details|bootstrap|encyclopedia)",
       "headers": [
         { "key": "X-Botc-App", "value": "1" },
         { "key": "Cache-Control", "value": "public, max-age=60, stale-while-revalidate=300" }
@@ -23,7 +23,7 @@
     }
   ],
   "rewrites": [
-    { "source": "/api/:name(home|bootstrap|encyclopedia)", "destination": "/:name.json" },
+    { "source": "/api/:name(home|catalog|details|bootstrap|encyclopedia)", "destination": "/:name.json" },
     { "source": "/(.*)", "destination": "/api/index" }
   ]
 }

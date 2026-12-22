@@ -10,9 +10,30 @@ const role = { id: "r1", name: "占卜师", type: "townsfolk", ability: "选择�
 const bootstrap = { rules: [], scripts: [], roles: [role], jinxes: [], terms: [] };
 const detail = { ...role, detail: "完整说明", abilityData: { abilityMeta: {} } };
 
-// respond(pathname) returns the JSON body, a promise of it, or throws like a dropped connection.
+// Every test needs its own instance of the modules (they keep state), and that takes a path of its own. Copying
+// the frontend is the slow part, so there is one copy, renamed for each test.
+let copy = "";
+let copies = 0;
+
+function freshCopy() {
+  const previous = copy;
+  copy = path.join(os.tmpdir(), `botc-catalog-loading-${process.pid}-${(copies += 1)}`);
+  if (previous) {
+    fs.renameSync(previous, copy);
+  } else {
+    fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), copy, { recursive: true });
+    fs.writeFileSync(path.join(copy, "package.json"), '{"type":"module"}');
+  }
+  return copy;
+}
+
+test.after(() => {
+  if (copy) fs.rmSync(copy, { recursive: true, force: true });
+});
+
+// respond(pathname, init) returns the JSON body, a promise of it, or throws like a dropped connection.
 async function loadFrontend(t, respond) {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-catalog-loading-"));
+  const directory = freshCopy();
   const previous = { document: global.document, window: global.window, fetch: global.fetch, error: console.error };
   const app = { innerHTML: "" };
   const requests = [];
@@ -33,21 +54,16 @@ async function loadFrontend(t, respond) {
     querySelectorAll: () => [],
     getElementById: () => null,
   };
-  global.fetch = async (pathname) => {
+  global.fetch = async (pathname, init) => {
     requests.push(pathname);
-    const body = await respond(pathname);
+    const body = await respond(pathname, init);
     return { ok: true, status: 200, json: async () => structuredClone(body) };
   };
   console.error = () => {};
-  fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
-  fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
   t.after(() => {
     Object.assign(global, { document: previous.document, window: previous.window, fetch: previous.fetch });
     console.error = previous.error;
-    const resolved = path.resolve(directory);
-    assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
   });
   return { app, requests, load };
 }
@@ -79,6 +95,185 @@ test("offline, a detail page is read from the cached full catalog", async (t) =>
 
   assert.equal((await ensureCatalogDetail("roles", "r1")).detail, "完整说明");
   assert.equal(await ensureCatalogDetail("roles", "missing"), null, "an unknown id is not found, not an error");
+});
+
+// What the server sends since the slimming: tables as columns, and single items with `related`.
+const { buildCatalogData, buildDetailsData } = require("../backend/data/catalog-payloads.js");
+
+const library = {
+  rules: [],
+  scripts: [
+    { id: "s1", name: "甲板", status: "published", roleIds: ["r1", "r2"], detail: { roles: "" } },
+    { id: "s2", name: "乙板", status: "draft", roleIds: ["r1"], detail: { roles: "" } },
+  ],
+  roles: [
+    {
+      id: "r1", name: "占卜师", type: "townsfolk", ability: "选择两名玩家。", keywords: "中毒", scriptIds: ["s1", "s2"],
+      detail: { overview: "完整说明", relatedRoleIds: ["r2"] }, abilityData: { abilityMeta: {} },
+    },
+    { id: "r2", name: "小恶魔", type: "demon", ability: "杀人。", scriptIds: ["s1"], detail: { overview: "恶魔" }, abilityData: {} },
+  ],
+  jinxes: [],
+  terms: [{ id: "t1", name: "中毒", category: "状态", detail: {} }],
+};
+const current = (pathname) => {
+  if (pathname === "/api/catalog") return buildCatalogData(library);
+  if (pathname === "/api/details") return buildDetailsData(library);
+  return null;
+};
+const roleWithRelated = {
+  ...library.roles[0],
+  related: {
+    scripts: [{ id: "s1", name: "甲板", status: "published" }, { id: "s2", name: "乙板", status: "draft" }],
+    roles: [{ id: "r2", name: "小恶魔", type: "demon" }],
+    terms: [{ id: "t1", name: "中毒", category: "状态" }],
+  },
+};
+
+test("a detail page opened from a link asks for that item only, and shows the names that came with it", async (t) => {
+  const { app, load, requests } = await loadFrontend(t, (pathname) =>
+    pathname === "/api/roles/r1" ? roleWithRelated : offline());
+  const router = await load("router.js");
+  const { state } = await load("state.js");
+  window.location.pathname = "/roles/r1";
+  await router.renderRoute();
+
+  assert.deepEqual(requests, ["/api/roles/r1"]);
+  for (const text of ["占卜师", "完整说明", 'href="/roles/r2"', "小恶魔", 'href="/scripts/s1"', "甲板", 'href="/terms/t1"']) {
+    assert.ok(app.innerHTML.includes(text), text);
+  }
+  // Part of the catalog in state would make the next read of a saved game drop its other custom roles.
+  assert.deepEqual([state.roles, state.scripts, state.terms], [[], [], []]);
+  assert.equal(state.catalog.bootstrapLoaded, false);
+});
+
+test("the full catalog comes from the two current endpoints, with details added to the catalog's rows", async (t) => {
+  const { load, requests } = await loadFrontend(t, (pathname) => current(pathname) || offline());
+  const { ensureFullCatalog, loadBootstrapCatalog } = await load("catalog-data.js");
+  const { state } = await load("state.js");
+
+  await loadBootstrapCatalog();
+  assert.deepEqual(requests, ["/api/catalog"]);
+  assert.equal(state.catalog.fullLoaded, false);
+  assert.deepEqual(state.roles.map((role) => role.scriptIds), [["s1", "s2"], ["s1"]]);
+
+  await ensureFullCatalog();
+  assert.deepEqual(requests, ["/api/catalog", "/api/details"], "the catalog is not loaded twice");
+  assert.equal(state.catalog.fullLoaded, true);
+  assert.equal(state.roles[0].detail.overview, "完整说明");
+  assert.deepEqual(state.roles[0].abilityData, { abilityMeta: {} });
+});
+
+test("when the current endpoints fail, the older ones are used", async (t) => {
+  const old = { rules: [], scripts: [], roles: [detail], jinxes: [], terms: [] };
+  const { load } = await loadFrontend(t, (pathname) =>
+    ["/api/bootstrap", "/api/encyclopedia"].includes(pathname) ? old : offline());
+  const { ensureFullCatalog, loadBootstrapCatalog } = await load("catalog-data.js");
+  const { state } = await load("state.js");
+  await loadBootstrapCatalog();
+  assert.equal(state.roles[0].name, "占卜师");
+  await ensureFullCatalog();
+  assert.equal(state.catalog.fullLoaded, true);
+  assert.equal(state.roles[0].detail, "完整说明");
+});
+
+test("half of the current catalog is not enough: without details the older full one is used", async (t) => {
+  const old = { rules: [], scripts: [], roles: [detail], jinxes: [], terms: [] };
+  const { load } = await loadFrontend(t, (pathname) => {
+    if (pathname === "/api/catalog") return current(pathname);
+    return pathname === "/api/encyclopedia" ? old : offline();
+  });
+  const { ensureFullCatalog } = await load("catalog-data.js");
+  const { state } = await load("state.js");
+  await ensureFullCatalog();
+  assert.equal(state.catalog.fullLoaded, true);
+  assert.equal(state.roles[0].detail, "完整说明");
+});
+
+// The library after an update: r3 and t2 are new, r1 has a new text.
+const updatedLibrary = {
+  ...library,
+  roles: [
+    { ...library.roles[0], detail: { ...library.roles[0].detail, overview: "更新后的说明" } },
+    library.roles[1],
+    { id: "r3", name: "新角色", type: "minion", ability: "新能力。", scriptIds: [], detail: { overview: "新说明" }, abilityData: {} },
+  ],
+  terms: [...library.terms, { id: "t2", name: "新术语", category: "状态", detail: { overview: "新术语说明" } }],
+};
+
+test("a catalog and details of different library versions are loaded again, past the HTTP cache", async (t) => {
+  let deployed = false;
+  const modes = [];
+  const { load, requests } = await loadFrontend(t, (pathname, init) => {
+    modes.push(init?.cache);
+    if (pathname === "/api/catalog") return buildCatalogData(deployed ? updatedLibrary : library);
+    return pathname === "/api/details" ? buildDetailsData(updatedLibrary) : offline();
+  });
+  const { ensureFullCatalog, loadBootstrapCatalog } = await load("catalog-data.js");
+  const { state } = await load("state.js");
+  await loadBootstrapCatalog();
+  deployed = true; // between the role index and the notes page
+
+  await ensureFullCatalog();
+  assert.deepEqual(requests, ["/api/catalog", "/api/details", "/api/catalog", "/api/details"]);
+  assert.deepEqual(modes, [undefined, undefined, "no-cache", "no-cache"]);
+  assert.deepEqual(state.roles.map((role) => role.detail?.overview), ["更新后的说明", "恶魔", "新说明"]);
+
+  await ensureFullCatalog();
+  assert.equal(requests.length, 4, "a matching pair is final");
+});
+
+test("offline with details older than the catalog: the app opens, and the next visit online completes it", async (t) => {
+  let online = false;
+  const { app, load, requests } = await loadFrontend(t, (pathname) => {
+    if (pathname === "/api/catalog") return buildCatalogData(updatedLibrary);
+    if (pathname === "/api/details") return buildDetailsData(online ? updatedLibrary : library);
+    return offline();
+  });
+  const { ensureFullCatalog } = await load("catalog-data.js");
+  const router = await load("router.js");
+  const { state } = await load("state.js");
+
+  await ensureFullCatalog();
+  assert.equal(state.catalog.fullLoaded, true, "the deduction needs this offline");
+  assert.deepEqual(state.roles[0].abilityData, { abilityMeta: {} });
+  assert.ok(!requests.includes("/api/encyclopedia"), "that request could hang");
+
+  // Only what is new has no details: its page shows what the catalog has.
+  for (const [pathname, texts] of [["/roles/r3", ["新角色", "新能力。"]], ["/terms/t2", ["新术语"]], ["/roles/r1", ["完整说明"]]]) {
+    window.location.pathname = pathname;
+    await router.renderRoute();
+    texts.forEach((text) => assert.ok(app.innerHTML.includes(text), `${pathname}: ${text}`));
+    assert.ok(!app.innerHTML.includes("undefined"), pathname);
+  }
+
+  online = true;
+  await ensureFullCatalog();
+  assert.deepEqual(state.roles.map((role) => role.detail?.overview), ["更新后的说明", "恶魔", "新说明"]);
+  const count = requests.length;
+  await ensureFullCatalog();
+  assert.equal(requests.length, count);
+});
+
+test("a detail answer without related names waits for the catalog", async (t) => {
+  const { app, load, requests } = await loadFrontend(t, (pathname) =>
+    pathname === "/api/roles/r1" ? library.roles[0] : current(pathname) || offline());
+  const router = await load("router.js");
+  window.location.pathname = "/roles/r1";
+  await router.renderRoute();
+  assert.deepEqual(requests, ["/api/roles/r1", "/api/catalog"]);
+  assert.ok(app.innerHTML.includes("甲板") && app.innerHTML.includes("小恶魔"));
+});
+
+test("/teams and /profile open without downloading the ability data", async (t) => {
+  const { load, requests } = await loadFrontend(t, (pathname) => current(pathname) || offline());
+  const router = await load("router.js");
+  for (const page of ["/teams", "/profile"]) {
+    window.location.pathname = page;
+    await router.renderRoute().catch(() => {}); // drawing needs more of a browser than this test has
+  }
+  assert.ok(requests.includes("/api/catalog"));
+  assert.deepEqual(requests.filter((pathname) => ["/api/details", "/api/encyclopedia"].includes(pathname)), []);
 });
 
 // Opens /roles/r1, leaves for a page that needs no data, then settles the detail request.

@@ -135,6 +135,21 @@ test("role cards show the ability and a short script line with published scripts
   assert.equal(toggle.attributes["aria-pressed"], "false");
 });
 
+test("roles without script names, as /api/catalog sends them, look the names up in the scripts", async (t) => {
+  const { state, indexes, elements } = await loadCatalog(t);
+  state.roles = roles.map(({ scriptNames, ...role }) => role);
+
+  assert.equal(indexes.getRoleScriptSummary(state.roles[0]), "暗流涌动、自制板子甲 等 3 个板子");
+  assert.equal(indexes.getRoleScriptSummary(state.roles[3]), "黯月初升");
+  assert.equal(indexes.getRoleScriptSummary(state.roles[4]), "未归属板子");
+  // Searching by script name, published or not.
+  assert.deepEqual(names(indexes.getRoleMatches("暗流涌动").visible), ["占卜师", "投毒者"]);
+  state.roleScope = "all";
+  assert.deepEqual(names(indexes.getRoleMatches("自制板子甲").visible), ["占卜师", "自制毒师"]);
+  indexes.renderRoles();
+  assert.ok(elements.get("#roleGrid").innerHTML.includes("暗流涌动、自制板子甲 等 3 个板子"));
+});
+
 test("a search that only matches draft-script roles explains why the list is empty", async (t) => {
   const { indexes, elements } = await loadCatalog(t);
   elements.get("#searchInput").value = "自制毒师";

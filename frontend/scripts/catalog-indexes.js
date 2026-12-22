@@ -1,4 +1,4 @@
-import { getRoleScriptLabel, sortCatalogRoles } from "./catalog-helpers.js";
+import { getRoleScriptLabel, getRoleScriptNames, sortCatalogRoles } from "./catalog-helpers.js";
 import { app, roleTypeOrder, state, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
@@ -221,6 +221,10 @@ export function renderRules() {
     .join("");
 }
 
+export function isPublishedScript(script) {
+  return getScriptStatus(script) === "published";
+}
+
 function getScriptStatus(script) {
   return script.status || "published";
 }
@@ -430,11 +434,11 @@ export function getRoleAbilityText(role) {
 
 let publishedScriptCache = { scripts: null, ids: new Set(), names: new Set() };
 
-function getPublishedScripts() {
-  if (publishedScriptCache.scripts !== state.scripts) {
-    const published = state.scripts.filter((script) => getScriptStatus(script) === "published");
+function getPublishedScripts(scripts = state.scripts) {
+  if (publishedScriptCache.scripts !== scripts) {
+    const published = scripts.filter((script) => getScriptStatus(script) === "published");
     publishedScriptCache = {
-      scripts: state.scripts,
+      scripts,
       ids: new Set(published.map((script) => script.id)),
       names: new Set(published.map((script) => script.name)),
     };
@@ -443,23 +447,19 @@ function getPublishedScripts() {
   return publishedScriptCache;
 }
 
-export function isPublishedScript(script) {
-  return getPublishedScripts().ids.has(script.id);
-}
-
 export function isRoleInPublishedScript(role) {
   const { ids } = getPublishedScripts();
   return (role.scriptIds || [role.scriptId]).some((id) => ids.has(id));
 }
 
 // "暗流涌动、黯月初升 等 87 个板子": published scripts first, the rest as a count.
-export function getRoleScriptSummary(role) {
-  const names = (role.scriptNames || []).length ? role.scriptNames : [role.script].filter(Boolean);
+export function getRoleScriptSummary(role, catalog = state) {
+  const names = getRoleScriptNames(role, catalog);
   if (!names.length) {
     return "未归属板子";
   }
 
-  const published = getPublishedScripts().names;
+  const published = getPublishedScripts(catalog.scripts).names;
   const ordered = [...names.filter((name) => published.has(name)), ...names.filter((name) => !published.has(name))];
   const shown = ordered.slice(0, 2).join("、");
   return ordered.length > 2 ? `${shown} 等 ${ordered.length} 个板子` : shown;

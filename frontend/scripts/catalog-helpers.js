@@ -2,29 +2,67 @@ import { importantAbilityPhrases, oneInOneOutRoleOrder, roleTypeOrder, state, ty
 import { getAbilityMetaTags } from "./ability-meta.js";
 import { escapeHtml } from "./utils.js";
 
-export function getScriptById(id) {
-  return state.scripts.find((script) => script.id === id);
+// Lookups take the catalog to look in, normally all of it (state). A detail page opened from a link only has
+// the part that came with its item (getDetailCatalog in catalog-data.js).
+export function getScriptById(id, catalog = state) {
+  return catalog.scripts.find((script) => script.id === id);
 }
 
-export function getRoleById(id) {
-  return state.roles.find((role) => role.id === id);
+export function getRoleById(id, catalog = state) {
+  return catalog.roles.find((role) => role.id === id);
 }
 
-export function getTermById(id) {
-  return state.terms.find((term) => term.id === id);
+export function getTermById(id, catalog = state) {
+  return catalog.terms.find((term) => term.id === id);
 }
 
-export function getScriptsForRole(role) {
-  const scriptIds = role.scriptIds || [role.scriptId];
-  return scriptIds.map(getScriptById).filter(Boolean);
+let scriptIndex = { scripts: null, byId: new Map() };
+
+// A base-set role is in hundreds of scripts and the role index asks for all their names on every search.
+function getScriptIndex(scripts) {
+  if (scriptIndex.scripts !== scripts) {
+    scriptIndex = { scripts, byId: new Map(scripts.map((script) => [script.id, script])) };
+  }
+  return scriptIndex.byId;
+}
+
+export function getScriptsForRole(role, catalog = state) {
+  const scripts = getScriptIndex(catalog.scripts);
+  return (role.scriptIds || [role.scriptId]).map((id) => scripts.get(id)).filter(Boolean);
+}
+
+// Names are only sent with the scripts. Catalog data in the older format, which may still come from this
+// browser's cache, repeats them on every role.
+export function getRoleScriptNames(role, catalog = state) {
+  if (role.scriptNames?.length) {
+    return role.scriptNames;
+  }
+  const names = getScriptsForRole(role, catalog).map((script) => script.name).filter(Boolean);
+  return names.length ? names : [role.script].filter(Boolean);
 }
 
 export function getRoleScriptLabel(role) {
-  return (role.scriptNames || []).join(" / ") || role.script || "未归属";
+  return getRoleScriptNames(role).join(" / ") || "未归属";
 }
 
-function getTermForKeyword(keyword) {
-  return state.terms.find((term) => {
+/**
+ * "占卜师是《暗流涌动》《抢凳游戏》等 326 个板子中的镇民。": the sentence the server puts in detail.overview of a
+ * role whose YAML has none (makeRoleOverview in backend/data/catalog.js). /api/details leaves it out.
+ */
+export function getRoleOverview(role, catalog = state) {
+  const typeLabel = typeLabels[role.type] || "角色";
+  const names = getRoleScriptNames(role, catalog);
+  if (!names.length) {
+    return `${role.name}是${typeLabel}。`;
+  }
+
+  const shown = names.slice(0, 2).map((name) => `《${name}》`).join("");
+  const more = names.length > 2 ? `等 ${names.length} 个板子` : "";
+  return `${role.name}是${shown}${more}中的${typeLabel}。`;
+}
+
+function getTermForKeyword(keyword, terms) {
+  return terms.find((term) => {
     const names = [term.name, ...(term.aliases || [])];
     return names.some((name) => name === keyword);
   });
@@ -202,11 +240,11 @@ export function isJinxObservedForRoleIds(jinx, roleIds) {
   );
 }
 
-export function getJinxesForRoleIds(roleIds, { sourceScriptId = "" } = {}) {
+export function getJinxesForRoleIds(roleIds, { sourceScriptId = "", jinxes = state.jinxes } = {}) {
   const roleIdSet = new Set((Array.isArray(roleIds) ? roleIds : []).filter(Boolean));
   const scriptId = String(sourceScriptId || "").trim();
 
-  return (state.jinxes || []).filter((jinx) => {
+  return (jinxes || []).filter((jinx) => {
     const jinxRoleIds = getJinxRequiredRoleIds(jinx);
     const hasResolvedMatch =
       jinxRoleIds.length >= 2 && jinxRoleIds.every((roleId) => roleIdSet.has(roleId));
@@ -221,9 +259,10 @@ export function getJinxesForRoleIds(roleIds, { sourceScriptId = "" } = {}) {
   });
 }
 
-export function getJinxesForScript(script) {
+export function getJinxesForScript(script, catalog = state) {
   return getJinxesForRoleIds(getScriptRoleIds(script), {
     sourceScriptId: script?.id || "",
+    jinxes: catalog.jinxes,
   });
 }
 
@@ -253,7 +292,7 @@ export function sortCatalogRoles(roles) {
     .map(({ role }) => role);
 }
 
-export function renderKeywordLinks(keywords) {
+export function renderKeywordLinks(keywords, terms = state.terms) {
   const tokens = splitKeywords(keywords);
   if (!tokens.length) {
     return `<p class="muted">无关键词。</p>`;
@@ -263,7 +302,7 @@ export function renderKeywordLinks(keywords) {
     <div class="keyword-list">
       ${tokens
         .map((keyword) => {
-          const term = getTermForKeyword(keyword);
+          const term = getTermForKeyword(keyword, terms);
           if (!term) {
             return `<span class="keyword-chip">${escapeHtml(keyword)}</span>`;
           }
@@ -275,8 +314,8 @@ export function renderKeywordLinks(keywords) {
   `;
 }
 
-function getInlineTermMatches() {
-  return state.terms.flatMap((term) => {
+function getInlineTermMatches(terms) {
+  return terms.flatMap((term) => {
     const names = [term.name, ...(term.aliases || [])];
     return names.map((name) => ({
       text: name,
@@ -286,10 +325,10 @@ function getInlineTermMatches() {
   });
 }
 
-function renderRichText(value) {
+function renderRichText(value, terms) {
   const source = String(value || "");
   const candidates = [
-    ...getInlineTermMatches(),
+    ...getInlineTermMatches(terms),
     ...importantAbilityPhrases.map((text) => ({ text, type: "strong" })),
   ]
     .filter((item) => item.text)
@@ -351,11 +390,11 @@ export function renderAbilityMetaTags(abilityData) {
   `;
 }
 
-export function abilityBlock(role) {
+export function abilityBlock(role, terms = state.terms) {
   return `
     <section class="ability-block">
       <p class="eyebrow">角色能力</p>
-      <p class="ability-text">${renderRichText(role.ability || role.detail.abilitySummary)}</p>
+      <p class="ability-text">${renderRichText(role.ability || role.detail?.abilitySummary, terms)}</p>
       ${renderAbilityMetaTags(role.abilityData)}
     </section>
   `;

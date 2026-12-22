@@ -1,5 +1,5 @@
 import { renderLoadError, renderNotFound, renderRoleDetail, renderScriptDetail, renderTermDetail } from "./catalog-details.js";
-import { ensureCatalogDetail, ensureFullCatalog, loadBootstrapCatalog, loadHomeCatalog } from "./catalog-data.js";
+import { ensureCatalogDetail, ensureFullCatalog, getDetailCatalog, loadBootstrapCatalog, loadHomeCatalog } from "./catalog-data.js";
 import { renderHome } from "./catalog-home.js";
 import {
   renderRoleIndex,
@@ -14,6 +14,7 @@ import {
   syncFilterButtons,
 } from "./catalog-indexes.js";
 import { ensureNotesState, flushNotesState } from "./notes-state.js";
+import { saveCatalogForOffline } from "./offline-data.js";
 import { app, state } from "./state.js";
 import { holdKeyboard, releaseKeyboard } from "./keyboard-proxy.js";
 
@@ -143,8 +144,10 @@ async function drawRoute(isCurrentRender) {
     notesRoute?.releaseNotesSheet();
   }
 
+  // 组队 and 我的 only need names and types of roles and scripts, and which role-info fields are seats (reading
+  // saved games): the catalog has those. The ability data is loaded when a game is opened on /notes.
   if (segments.length === 1 && segments[0] === "teams") {
-    const [route, teams] = await Promise.all([loadNotesRoute(), import("./routes/teams.js"), ensureFullCatalog()]);
+    const [route, teams] = await Promise.all([loadNotesRoute(), import("./routes/teams.js"), loadBootstrapCatalog()]);
     if (!isCurrentRender()) return;
     window.scrollTo(0, 0);
     ensureNotesState();
@@ -153,7 +156,7 @@ async function drawRoute(isCurrentRender) {
     return;
   }
   if (segments.length === 1 && segments[0] === "profile") {
-    const [route, profile] = await Promise.all([loadNotesRoute(), import("./routes/profile.js"), ensureFullCatalog()]);
+    const [route, profile] = await Promise.all([loadNotesRoute(), import("./routes/profile.js"), loadBootstrapCatalog()]);
     if (!isCurrentRender()) return;
     window.scrollTo(0, 0);
     ensureNotesState();
@@ -222,21 +225,21 @@ async function drawRoute(isCurrentRender) {
   if (segments.length === 2 && segments[0] === "scripts") {
     await ensureCatalogDetail("scripts", segments[1]);
     if (!isCurrentRender()) return;
-    renderScriptDetail(segments[1]);
+    renderScriptDetail(segments[1], getDetailCatalog("scripts", segments[1]));
     return;
   }
 
   if (segments.length === 2 && segments[0] === "roles") {
     await ensureCatalogDetail("roles", segments[1]);
     if (!isCurrentRender()) return;
-    renderRoleDetail(segments[1]);
+    renderRoleDetail(segments[1], getDetailCatalog("roles", segments[1]));
     return;
   }
 
   if (segments.length === 2 && segments[0] === "terms") {
     await ensureCatalogDetail("terms", segments[1]);
     if (!isCurrentRender()) return;
-    renderTermDetail(segments[1]);
+    renderTermDetail(segments[1], getDetailCatalog("terms", segments[1]));
     return;
   }
 
@@ -269,6 +272,7 @@ async function loadInitialCatalog() {
   if (!isNotesPath(window.location.pathname)) {
     prefetchNotesRoute();
   }
+  void saveCatalogForOffline();
 }
 
 document.addEventListener("click", (event) => {
