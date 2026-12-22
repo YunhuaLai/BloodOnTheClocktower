@@ -370,6 +370,11 @@ usageRules:
     deduction template, which says a record is an effect a Vortox cannot falsify: a result field such a
     template reads must not be told: true, while told: false says nothing about the template.
   - >-
+    toldAs is an optional text on result fields with told: true: what the player is told the value is. The
+    night guide then writes 「镇民：3号」 on a line of its own instead of listing the bare seat among the others
+    (空中飞人 learns one player of each type). Leave it out where the player must not learn which is which
+    (洗衣妇 候选1 / 候选2). An empty field with toldAs is skipped, because there may be none to tell.
+  - >-
     seatFilter is an optional list on seat fields: alive, dead and/or notSelf (alive and dead exclude each
     other), from wording such as 选择一名存活的玩家 / 死亡的玩家 / 除你以外. The notes page seat grid dims
     seats outside the filter but keeps them tappable, because the status shown now may differ from the

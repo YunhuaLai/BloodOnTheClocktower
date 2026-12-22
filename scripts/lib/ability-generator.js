@@ -264,10 +264,11 @@ function carryToldMarks(before, after) {
       // A new last member of a numbered group (role4 after role1-3) is told like the others: leaving it out would
       // tell the player only part of the group.
       const numbered = field.key.match(/^([a-z_]+)[2-9]$/);
-      const old = findOld(field.key) || (numbered && findOld(`${numbered[1]}1`) && findOld(`${numbered[1]}2`));
+      const same = findOld(field.key);
+      const old = same || (numbered && findOld(`${numbered[1]}1`) && findOld(`${numbered[1]}2`));
       if (typeof old?.told !== "boolean") return field;
       const { key, type, label, ...rest } = field;
-      return { key, type, label, told: old.told, ...rest };
+      return { key, type, label, told: old.told, ...(same?.toldAs ? { toldAs: same.toldAs } : {}), ...rest };
     });
   }
   return after;

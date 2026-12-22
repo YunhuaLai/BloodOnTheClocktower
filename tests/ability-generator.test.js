@@ -259,6 +259,10 @@ test("told marks survive a regeneration that keeps the field, and never move to 
   ]));
   assert.equal(JSON.stringify(after.interactionSchema.result.fields[0]), '{"key":"hit","type":"boolean","label":"是否","told":false,"required":true}');
   assert.deepEqual(after.interactionSchema.result.fields.slice(1).map((field) => "told" in field), [false, false]);
+
+  const typed = carryToldMarks(schema([{ key: "demon", type: "seat", label: "恶魔玩家", told: true, toldAs: "恶魔" }]),
+    schema([{ key: "demon", type: "seat", label: "恶魔玩家", required: false }]));
+  assert.deepEqual(typed.interactionSchema.result.fields[0], { key: "demon", type: "seat", label: "恶魔玩家", told: true, toldAs: "恶魔", required: false });
 });
 
 test("a longer numbered group is told as a whole", () => {
