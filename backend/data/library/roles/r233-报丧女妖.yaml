@@ -23,8 +23,8 @@ setupMeta:
 reminders:
   - 具有能力
 remindersGlobal: []
-firstNightReminder: 如果恶魔杀死了报丧女妖，宣布“报丧女妖觉醒了”，并使用“具有能力”标记报丧女妖。
-otherNightReminder: ''
+firstNightReminder: ''
+otherNightReminder: 如果恶魔杀死了报丧女妖，宣布“报丧女妖觉醒了”，并使用“具有能力”标记报丧女妖。
 ability: 如果恶魔杀死了你，所有玩家都会得知此事。从现在开始，你每天可以发起两次提名，每次投票时可以投两票。
 abilityData:
   schemaVersion: 2
@@ -33,7 +33,7 @@ abilityData:
     source: role-file
     roleId: r233
     officialId: wofuhuolawoshijiangbu111
-    sourceHash: 26f6e974a5b3c3fa39fee3d226c219f7b8c4112d
+    sourceHash: cdd3aee53a465569393d463a4d07d0a960302fad
     sourceHashFields:
       - ability
       - type
@@ -43,41 +43,41 @@ abilityData:
       - firstNightReminder
       - otherNightReminder
   tags:
-    - 每晚
-    - 信息型
+    - 死亡触发
   termIds:
-    - night
-    - information
     - nomination
     - vote
     - death
     - townsfolk
     - demon
-  abilityPattern: record_result_only
+  abilityPattern: rule_modifier
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: reviewed
     confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 时机误标为每晚的角色复核（按中文原文核对）
+      note: 被恶魔杀死后的规则变化，无可记录信息；提醒原来误放在首夜，移到其他夜晚。
     timing:
-      phase: each_night
-      event: null
-      frequency: once_per_night
+      phase: null
+      event: on_death
+      frequency: passive
     actor:
       drivenBy: storyteller
     operations:
-      - kind: manual_record
-    review:
-      reviewer: claude-opus-5-5
-      reviewerKind: ai
-      reviewedAt: '2026-11-23'
-      scope: 常用角色第二批审核（被 ≥30 个剧本收录）
-      note: 被恶魔杀死后的规则变化，无可记录信息
+      - kind: death_or_execution_effect
+      - kind: event_trigger
+        eventTiming: on_death
+      - kind: passive_rule
   abilityMeta:
     pageType: rule_modifier
-    phaseTiming: each_night
-    eventTiming: null
-    usagePattern: once_per_night
-    activationMode: passive
+    phaseTiming: null
+    eventTiming: on_death
+    usagePattern: passive
+    activationMode: conditional
     drivenBy: storyteller
     recordable: false
   interactionSchema:

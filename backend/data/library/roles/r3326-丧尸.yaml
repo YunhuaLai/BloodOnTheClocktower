@@ -25,7 +25,7 @@ setupMeta:
 reminders:
   - 咬
 remindersGlobal: []
-firstNightReminder: ''
+firstNightReminder: 分别唤醒每个丧尸，对他展示两个伪装，不要让他得知队友是谁。今晚他不选择玩家。
 otherNightReminder: 丧尸单独被唤醒选择一名玩家, 如果超过半数的丧尸选择了相同的一名玩家且多数玩家是善良玩家，他会变成邪恶的丧尸。否则，所有被选择的玩家转变为恐慌状态。
 ability: 你不知道你的队友是谁，每个丧尸会得到两个伪装。每个夜晚*，所有丧尸会被单独唤醒并且要选择一名玩家：如果超过半数的丧尸选择了相同的一名玩家且多数玩家是善良玩家，他会变成邪恶的丧尸，否则，所有被选择的玩家转变为恐慌状态。[所有爪牙都是丧尸]
 abilityData:
@@ -35,7 +35,7 @@ abilityData:
     source: role-file
     roleId: r3326
     officialId: zombie_halloween
-    sourceHash: a65eed670cb2d044b11cf764cadf3c0d8f66700c
+    sourceHash: f5517ec2e8429efecaa2e436d0a638ce8b4e9eb9
     sourceHashFields:
       - ability
       - type
@@ -45,7 +45,7 @@ abilityData:
       - firstNightReminder
       - otherNightReminder
   needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
+  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。伪装的两种读法：每个丧尸各自得到两个，还是所有丧尸得到同样的两个，原文没有写明，首夜提醒按原话写。
   tags:
     - 每晚
     - 设置
@@ -96,6 +96,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: later
     result:
       repeatMode: none
       defaultRows: 0

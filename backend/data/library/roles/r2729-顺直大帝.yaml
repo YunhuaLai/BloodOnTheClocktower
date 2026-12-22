@@ -29,7 +29,7 @@ reminders:
   - 死亡
   - 限一次
 remindersGlobal: []
-firstNightReminder: ''
+firstNightReminder: 唤醒顺直大帝，对他指向所有外来者玩家，并展示他们的角色标记。与他左右邻近的存活“通讯录”沉沦或死亡。
 otherNightReminder: ''
 ability: 每个夜晚，与你左右邻近的存活“通讯录”沉沦或死亡。你知道外来者玩家和他们的角色。每局游戏限一次：在夜晚*时，你可以与一名爪牙交换角色。［+任意数量外来者］
 abilityData:
@@ -39,7 +39,7 @@ abilityData:
     source: role-file
     roleId: r2729
     officialId: xdnjb_42
-    sourceHash: 79ff6328dd327473549342fefd3c1b92a24ef572
+    sourceHash: 7676447fc37d75f55fc4889862bdb44a13a82930
     sourceHashFields:
       - ability
       - type
@@ -49,7 +49,7 @@ abilityData:
       - firstNightReminder
       - otherNightReminder
   needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
+  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。首夜的两种读法：「沉沦或死亡」写的是「每个夜晚」（没有星号，后半句的「在夜晚*时」有），按首夜也发生补了首夜提醒；但收录它的板子夜序里首夜没有它，也可能是从第二夜开始。
   tags:
     - 每晚
     - 设置
