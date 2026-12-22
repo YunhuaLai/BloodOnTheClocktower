@@ -10,6 +10,11 @@ async function check(browser, origin, width) {
   });
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
+  // The context also reports the console of the print window.
+  page.context().on("console", message => {
+    if (/inline style/i.test(message.text())) errors.push(message.text());
+  });
+  await page.context().addInitScript(() => { window.print = () => {}; });
   page.setDefaultTimeout(15000);
   try {
     await page.goto(origin + "/scripts", { waitUntil: "domcontentloaded" });
@@ -36,6 +41,12 @@ async function check(browser, origin, width) {
     await studio.locator("select").selectOption("0");
     assert.deepEqual(await rows.allTextContents(), initial);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.ok(await studio.locator(".studio-results").evaluate(list => list.clientHeight < 200 && list.scrollHeight > 200));
+    const [sheet] = await Promise.all([page.waitForEvent("popup"), studio.locator("[data-print]").click()]);
+    assert.equal(await sheet.locator("p[data-role]").count(), 2);
+    assert.equal(await sheet.locator("button").count(), 0);
+    assert.equal(await sheet.locator("p").first().evaluate(row => getComputedStyle(row).breakInside), "avoid");
+    await sheet.close();
     assert.deepEqual(errors, []);
     console.log(width, "studio OK");
   } finally { await page.close(); }

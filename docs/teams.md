@@ -29,14 +29,54 @@
 
 数据库每个变更事务最多向公开频道 `team-lobby-v1` 发送一次空的 `changed` 事件。客户端只把事件当作重新查询的提示，所有内容由现有 RPC 根据当前账号权限返回。无需将任何私有表加入 Realtime 发布列表。页面不显示时暂停订阅，恢复可见时重新查询。正常连接下每 45 秒补查，断线时每 4.5 秒补查并退避重连。离开大厅后关闭连接。不发送系统通知。
 
+## 限频限量
+
+由 `supabase/migrations/20261222000000_social_limits.sql` 在数据库里执行，前端直接显示返回的中文提示。只有成功的操作才计数，数值集中在该文件 `team_private.team_lobby` 的开头。
+
+| 操作 | 每账号 | 同一小队 |
+| --- | --- | --- |
+| 招募中的小队（未取消、未开始、未开局） | 最多 20 个 | |
+| 新建小队（周期活动按期数算） | 24 小时 30 个 | |
+| 报名 | 每小时 20 次 | 每小时 3 次 |
+| 退出或撤回 | 每小时 20 次 | 每小时 4 次 |
+| 更新公告 | 每小时 20 次 | 每小时 5 次 |
+| 修改小队 | 每小时 40 次 | 每小时 20 次 |
+| 转让房主（对方招募中的小队满 20 个时拒绝） | 每小时 10 次 | 每小时 5 次 |
+| 组建车队 | 每小时 10 次 | 每小时 10 次 |
+| 发布复盘 | 每小时 30 次 | 每小时 20 次 |
+
+- 同一小队发给同一人的同样内容，未读时只留最新一条。消息保留 60 天，在该账号收到新消息时清理。
+- 匿名会话（扫码认领座位的玩家）不能使用好友功能，会提示改用邮箱账号登录。
+- 已超过上限的账号不受影响，只是在降到上限以下之前不能再新建。
+
+回滚：前端不用动，执行下面的语句即可恢复旧接口。会丢掉操作计数，小队、消息和好友数据都保留（已被去重或到期清理的消息不会恢复）。
+
+<!-- rollback:social_limits -->
+```sql
+begin;
+drop trigger tidy_messages on team_private.messages;
+drop function team_private.tidy_messages();
+drop function team_private.team_lobby(text,uuid,jsonb);
+alter function team_private.lobby_v3(text,uuid,jsonb) rename to team_lobby;
+grant execute on function team_private.team_lobby(text,uuid,jsonb) to anon,authenticated;
+drop function team_private.open_teams(uuid);
+drop table team_private.actions;
+drop index team_private.teams_owner;
+drop function player_private.social(text,text,text,text);
+alter function player_private.social_v1(text,text,text,text) rename to social;
+grant execute on function player_private.social(text,text,text,text) to authenticated;
+commit;
+```
+
 ## 上线
 
 1. 在测试 Supabase 项目执行一次 `supabase/migrations/20261219135815_teams.sql`。迁移创建独立的 team_private 架构和 public.team_lobby 函数。不要把私有架构添加到公开 API。复用现有账号登录，无需启用匿名登录。
 2. 在已有好友和小队迁移基础上执行一次 `supabase/migrations/20261219222500_team_management.sql`。已有小队默认直接加入。第二阶段回退时先恢复前端，保留新增数据。
 3. 在已有多人房间和第二阶段迁移基础上应用 `supabase/migrations/20261219224731_team_sessions.sql`，保留原有组队接口和房间有效期。
 4. 应用 `supabase/migrations/20261220082246_team_live.sql`，确保项目支持 Supabase Realtime 公共广播，站点允许连接该项目的 WSS 地址。若需回退前端，旧版客户端可继续使用原有 RPC。
-5. 验证下方流程后，在生产项目应用相同迁移，再发布前端。若接口尚未创建，大厅会提示服务尚未启用。
-6. 如需关闭整个大厅，先恢复前端，再执行 `revoke execute on function public.team_lobby(text,uuid,jsonb) from anon, authenticated;`。保留小队数据。
+5. 应用 `supabase/migrations/20261222000000_social_limits.sql`（依赖上面全部迁移），见「限频限量」。数据库和前端先后上线都可以，旧前端也会显示返回的提示。
+6. 验证下方流程后，在生产项目应用相同迁移，再发布前端。若接口尚未创建，大厅会提示服务尚未启用。
+7. 如需关闭整个大厅，先恢复前端，再执行 `revoke execute on function public.team_lobby(text,uuid,jsonb) from anon, authenticated;`。保留小队数据。
 
 ## 验收
 

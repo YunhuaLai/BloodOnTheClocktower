@@ -71,7 +71,13 @@ async function fetchWorldlineAnalysis(game) {
   });
 
   if (!response.ok) {
-    throw new Error(`Analysis API returned ${response.status}`);
+    const error = new Error(`Analysis API returned ${response.status}`);
+    // Too many requests, queue full, timed out: the server says so in Chinese, for the panel to show.
+    if ([429, 503, 504].includes(response.status)) {
+      const text = (await response.json().catch(() => null))?.error;
+      error.userMessage = /[\u4e00-\u9fff]/.test(text || "") ? text : "推理服务繁忙，请稍后再试。";
+    }
+    throw error;
   }
 
   return response.json();

@@ -4,7 +4,7 @@
   "buildCommand": "npm run build && node scripts/build-vercel.js",
   "outputDirectory": "dist/vercel",
   "functions": {
-    "api/index.js": { "includeFiles": "{frontend/**,dist/data/**}" }
+    "api/index.js": { "includeFiles": "{frontend/**,dist/data/**,backend/deduction-worker.js}" }
   },
   "headers": [
     {
