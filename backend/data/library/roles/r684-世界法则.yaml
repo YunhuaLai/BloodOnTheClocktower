@@ -20,9 +20,14 @@ setupMeta:
   setupNotes: []
 reminders: []
 remindersGlobal: []
-firstNightReminder: ''
+firstNightReminder: 定下镜子的位置，整局不变，不要告诉玩家：一半玩家在镜中，一定包括恶魔；另一半在镜外。
 otherNightReminder: ''
-ability: 5，黎明时，镜子消失，世界恢复正常。
+ability: |-
+  1，黄昏时，广场中心会出现一面巨大的单向镜子，将世界一分为二。一整局游戏，镜子位置固定不变，但玩家并不知道具体位置。
+  2，有一半数量的玩家（一定包括恶魔）处于镜中世界，另一半数量的玩家处于镜外世界。
+  3，镜中的玩家可以看到其他镜中的玩家以及镜外的玩家。
+  4，镜外的玩家只能看到其他镜外玩家以及所有镜外玩家在镜中的像。
+  5，黎明时，镜子消失，世界恢复正常。
 abilityData:
   schemaVersion: 2
   generatedFromOfficial: true
@@ -30,7 +35,7 @@ abilityData:
     source: role-file
     roleId: r684
     officialId: 64_clock
-    sourceHash: 78c2c7da073778dec937235d8e87940c90a6b13e
+    sourceHash: 1e1d57d71ca3fb796bb42fc00c38a1b1b3385013
     sourceHashFields:
       - ability
       - type
@@ -39,21 +44,26 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: >-
-    原文「5，黎明时，镜子消失，世界恢复正常。」只是第 5
-    条。板子里登记了五次世界法则，导入时五条共用一个编号，只留下了最后一条，前四条丢失。作者公开的剧本介绍说的是：夜晚有一面位置固定的镜子把座位分成两半，恶魔在镜内；镜外玩家的能力（选角色的除外）会被反射。它和这里的版本不完全相同，请维护者提供原剧本或确认能不能照这个补。
   tags:
-    - 被动
+    - 设置
+    - 首夜
   termIds:
+    - setup
+    - first-night
+    - demon
     - fabled
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第三批（按中文原文核对；原文由维护者提供：导入时丢掉的第 1 到 4 条补全，五条合在一个角色里）
     timing:
-      phase: passive
+      phase: setup
       event: null
       frequency: passive
     actor:
@@ -62,7 +72,7 @@ abilityData:
       - kind: passive_rule
   abilityMeta:
     pageType: no_input
-    phaseTiming: passive
+    phaseTiming: setup
     eventTiming: null
     usagePattern: passive
     activationMode: passive
@@ -77,3 +87,8 @@ abilityData:
       repeatMode: none
       defaultRows: 0
       fields: []
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: poison_drunk
+    note: 夜晚镜外的玩家看不到镜中的玩家，只看到镜外玩家的像：镜外玩家得到的信息，座位可能对不上。

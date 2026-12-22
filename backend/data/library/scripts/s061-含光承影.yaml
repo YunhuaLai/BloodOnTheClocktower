@@ -51,6 +51,7 @@ fabledIds:
   - r684
 nightOrder:
   first:
+    - r684
     - r683
     - r059
     - r302
