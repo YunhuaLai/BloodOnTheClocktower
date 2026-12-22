@@ -726,6 +726,15 @@
   overflow-wrap: anywhere;
 }
 
+/* Nothing comes under the reminders of fabled roles, so they are shown in full. */
+.story-guide-reminder--fabled {
+  max-height: none;
+}
+
+.story-guide-reminder--fabled strong {
+  display: block;
+}
+
 /* 装样子 / 真实行动 of a 「是X」 player: read before the reminder. */
 .story-step-hint {
   margin: 0;
