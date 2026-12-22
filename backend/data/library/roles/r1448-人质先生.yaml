@@ -22,7 +22,7 @@ reminders: []
 remindersGlobal:
   - 是恶魔
   - 死亡
-firstNightReminder: ''
+firstNightReminder: 唤醒所有爪牙，让他们秘密决定一名善良玩家作为“人质先生”。他转变为邪恶阵营，在他旁边放置“是恶魔”标记。
 otherNightReminder: ''
 ability: 首个夜晚，所有爪牙要秘密决定一名善良玩家作为“人质先生”：他转变为邪恶阵营并且“是恶魔”。每个夜晚*，人质先生要选择一名玩家：他死亡。[+1镇民]
 abilityData:
@@ -32,7 +32,7 @@ abilityData:
     source: role-file
     roleId: r1448
     officialId: lil_monsta_ccb
-    sourceHash: bfb9fde528c8ab657bfafccff0b171f41e7838c6
+    sourceHash: 085da1202a531b37e367942871c3d4c2920e6a8c
     sourceHashFields:
       - ability
       - type

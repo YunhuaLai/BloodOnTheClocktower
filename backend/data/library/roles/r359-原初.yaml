@@ -27,7 +27,7 @@ setupMeta:
 reminders: []
 remindersGlobal:
   - 是原初
-firstNightReminder: ''
+firstNightReminder: 唤醒爪牙时，告知他们恶魔的伪装。恶魔不会得知伪装。
 otherNightReminder: ' '
 ability: '恶魔的伪装改为在第一个夜晚由所有爪牙得知。在第二个夜晚，一名存活的善良玩家变成邪恶的原初，并仍保留原能力。 每个夜晚*，你要选择一名玩家：他死亡 。 [-1恶魔] '
 abilityData:
@@ -37,7 +37,7 @@ abilityData:
     source: role-file
     roleId: r359
     officialId: 23_recovery
-    sourceHash: 38f5c1f46b8badbb43c5950b3119c3835712263d
+    sourceHash: 152958a48e3d4be5a843910177777fae321c2aec
     sourceHashFields:
       - ability
       - type
