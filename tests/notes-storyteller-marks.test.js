@@ -351,6 +351,31 @@ test("亡骨魔: the minion he kills keeps the ability, so whom it poisoned stay
   assert.equal(page.condition(1), "sober");
 });
 
+test("亡骨魔 dies himself: the minion he killed no longer keeps the ability", async (t) => {
+  const page = await open(t, { ...SEATS, 4: "亡骨魔", 7: "赌徒" });
+  page.choose("投毒者", 1);
+  page.mark(1, "中毒");
+  page.choose("亡骨魔", 5);
+  page.mark(5, "夜里死亡");
+  page.player(4).status = "executed";
+  confirmAll(page);
+  assert.match(page.html(), /天亮时恢复：1号 中毒（投毒者）/);
+  await toDay(page);
+  assert.equal(page.condition(1), "sober");
+});
+
+test("a death corrected in the grimoire is no longer the guide's to take back", async (t) => {
+  const page = await open(t);
+  page.choose("小恶魔", 3);
+  page.mark(3, "夜里死亡");
+  Object.assign(page.player(3), { status: "executed", death: { phaseType: "day", phaseNumber: 1, cause: "execution" } });
+  page.tap("toggle-seat-picker");
+  page.tap("pick-seat", "1");
+  assert.deepEqual(page.rows(), ["1号 共情者: 夜里死亡 没有死亡"]);
+  page.mark(1, "夜里死亡");
+  assert.deepEqual([page.status(3), page.player(3).death.cause], ["executed", "execution"]);
+});
+
 test("莽夫: whoever chose somebody else after all can be sobered, and the next to choose him gets drunk", async (t) => {
   const page = await open(t, { ...SEATS, 6: "莽夫" });
   page.choose("投毒者", 6);

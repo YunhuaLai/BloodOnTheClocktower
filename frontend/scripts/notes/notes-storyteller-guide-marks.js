@@ -46,6 +46,10 @@ function getRealRole(player, game) {
 const playerById = (game, id) => game.players.find((player) => player.id === id);
 const nameOf = (player, game) => [`${player.seat}号`, getRealRole(player, game)?.name].filter(Boolean).join(" ");
 
+/** Whether the player's death is still the one the guide wrote down: not since corrected to an execution or another night. */
+const isMarkedDeath = ({ status, death }, mark) => status === "night-dead" &&
+  (!death || (death.cause === "night" && death.phaseType === "night" && Number(death.phaseNumber) === mark.night));
+
 /** The marks that still say what the grimoire shows. A status changed by hand is the storyteller's: its mark is void. */
 function getMarks(game) {
   const { marks = [] } = normalizeMarks(game.storyteller?.marks);
@@ -53,7 +57,7 @@ function getMarks(game) {
   const shown = (mark) => marks.some((other) =>
     other.playerId === mark.playerId && !other.off && other.kind === playerOf(mark).condition);
   return marks.filter((mark) => playerOf(mark) &&
-    (mark.off || (mark.kind === "dead" ? isDead(playerOf(mark)) : !isImpairment(mark.kind) || shown(mark))));
+    (mark.off || (mark.kind === "dead" ? isMarkedDeath(playerOf(mark), mark) : !isImpairment(mark.kind) || shown(mark))));
 }
 
 function storeMarks(game, marks) {
@@ -75,10 +79,18 @@ function settleCondition(game, marks, mark) {
   changePlayer(playerById(game, mark.playerId), (item) => { item.condition = condition; });
 }
 
-/** A minion killed by 亡骨魔 keeps the ability: what it does to others does not end with the death. */
+/** A minion killed by 亡骨魔 keeps the ability, as long as 亡骨魔 lives: what it does to others goes on until then. */
 const keepsAbility = (player, killer, game) => keepsMinionAbility(killer) && getRealRole(player, game)?.type === "minion";
 const isKeptDeath = (mark, game) =>
   mark.kind === "dead" && keepsAbility(playerById(game, mark.playerId), readKey(mark.by).role, game);
+/** The id of the killer who lets `playerId` keep the ability after death, if there is one. */
+const getKeeperId = (playerId, marks, game) =>
+  readKey(marks.find((mark) => mark.playerId === playerId && isKeptDeath(mark, game))?.by).playerId;
+/** Whether what `mark` says goes on only while `playerId` lives: the source, or who lets a dead source keep the ability. */
+const isKeptUpBy = (playerId, mark, marks, game) => {
+  const { playerId: sourceId, role } = readKey(mark.by);
+  return endsWithSource(role, effectOf(mark)) && (sourceId === playerId || getKeeperId(sourceId, marks, game) === playerId);
+};
 
 /** Presses the button `kind` of a row, or takes it back when it was pressed. The caller saves, so it is one step to undo. */
 export function applyMark(game, { playerId, by, night }, kind) {
@@ -91,9 +103,8 @@ export function applyMark(game, { playerId, by, night }, kind) {
   // What the death ends: the effects of whoever dies, and the poison 普卡's victim dies of. The latter is over, too,
   // when the victim is kept alive.
   const dueTo = (death) => (mark) => {
-    const { playerId: sourceId, role } = readKey(mark.by);
     return isImpairment(mark.kind) && (
-      (death && sourceId === playerId && endsWithSource(role, effectOf(mark)) && !keepsAbility(player, readKey(by).role, game)) ||
+      (death && isKeptUpBy(playerId, mark, marks, game) && !keepsAbility(player, readKey(by).role, game)) ||
       (mark.playerId === playerId && mark.by === by && mark.night < now && Boolean(effectOf(mark)?.victimDies)));
   };
   const end = (test) => marks.filter((mark) => !mark.off && test(mark)).forEach((mark) => {
@@ -144,7 +155,8 @@ function getEndingMarks(game, phase, marks = getMarks(game)) {
     if (!isImpairment(mark.kind) || mark.off) return false;
     const { playerId, role } = readKey(mark.by);
     const source = playerById(game, playerId);
-    const isKept = marks.some((other) => other.playerId === playerId && isKeptDeath(other, game));
+    const keeper = playerById(game, getKeeperId(playerId, marks, game));
+    const isKept = Boolean(keeper) && !isDead(keeper);
     return hasWornOff(effectOf(mark), mark.night, phase) ||
       ((!source || isDead(source)) && !isKept && endsWithSource(role, effectOf(mark)));
   });
@@ -225,8 +237,7 @@ export function getMarkRows(items, keys, forms, game) {
   const isChosenBy = (target, playerId) => items.some((item, index) => isActing(item) && item.player.id === playerId &&
     targetsOf(index).some((cell) => seatPlayers(cell.value, game).includes(target)));
   const endsWith = (player) => {
-    const ended = marks.filter((mark) => isImpairment(mark.kind) && !mark.off && readKey(mark.by).playerId === player.id &&
-      endsWithSource(readKey(mark.by).role, effectOf(mark)));
+    const ended = marks.filter((mark) => isImpairment(mark.kind) && !mark.off && isKeptUpBy(player.id, mark, marks, game));
     const seats = ended.map((mark) => `${playerById(game, mark.playerId).seat}号`);
     return seats.length ? [`他死亡时，${seats.join("、")}同时恢复`] : [];
   };
