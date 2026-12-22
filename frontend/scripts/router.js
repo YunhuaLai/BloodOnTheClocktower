@@ -27,6 +27,7 @@ import { setPageMeta } from "./page-head.js";
 import { getPageMeta } from "./page-meta.js";
 import { matchRoute } from "./page-routes.js";
 import { redrawInPlace } from "./redraw-in-place.js";
+import { watchScriptImages } from "./script-image.js";
 import { app, state } from "./state.js";
 import { holdKeyboard, releaseKeyboard } from "./keyboard-proxy.js";
 
@@ -418,6 +419,7 @@ document.addEventListener("input", (event) => {
   }
 
   if (event.target.id === "searchInput") {
+    state.roleQuery = event.target.value;
     resetRoleRenderLimit();
     window.clearTimeout(roleSearchTimer);
     roleSearchTimer = window.setTimeout(renderRoles, 180);
@@ -577,5 +579,6 @@ function redirectAuthLinkToNotes() {
 
 export function startApp() {
   redirectAuthLinkToNotes();
+  watchScriptImages();
   loadInitialCatalog();
 }

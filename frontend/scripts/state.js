@@ -155,6 +155,7 @@ export const state = {
   currentPath: "",
   scriptLevelFilter: "all",
   scriptQuery: "",
+  roleQuery: "",
   scriptSort: "default",
   scriptStatusFilter: "published",
   notes: {

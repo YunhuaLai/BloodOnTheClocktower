@@ -199,7 +199,7 @@ function truthPreview(game, local) {
   try { mergeTruth(local,game); compatible = true; } catch { /* preview only */ }
   const s = game.settlement;
   const align = v => v === "good" ? "善良" : v === "evil" ? "邪恶" : "未知";
-  return `<h2>说书人结算 · ${escapeHtml(local?.title || game.id)}</h2>
+  return `<h2>说书人结算${local?.title ? ` · ${escapeHtml(local.title)}` : ""}</h2>
     <p>胜方 ${align(s.winner)} · ${escapeHtml(s.reason)} · 伪装 ${escapeHtml(s.bluffs || "未填")}</p>
     ${local ? comparison(local,game,true) : ""}
     <ul>${s.players.map(p => `<li>${p.seat} 号 · ${escapeHtml(p.initialRole)}（${align(p.initialAlignment)}）→
