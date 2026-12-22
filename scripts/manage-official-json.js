@@ -517,7 +517,7 @@ function inferConfigurationAdjustments(ability) {
       return;
     }
 
-    const rangeMatch = normalized.match(/([+-]?\d+)[~或]([+-]?\d+)/);
+    const rangeMatch = normalized.match(/([+-]?\d+)[~或/]([+-]?\d+)/);
     const singleMatch = normalized.match(/([+-]\d+)/);
     let min = null;
     let max = null;

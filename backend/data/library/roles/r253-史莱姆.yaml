@@ -7,23 +7,19 @@ image: https://www.bloodstar.xyz/p/qazwsxedc/aCup/27_acup.png
 flavor: 史莱姆虽然很弱小，但史莱姆从来没有被战胜过。
 setup: true
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
   setupAlertLevel: danger
   identityOverlay:
-    enabled: false
-    shownToken: self
-    actualRoleType: minion
-    shownRoleTypes: []
-    note: ''
-  configurationAdjustments:
-    - type: outsider_count
-      min: -1
-      max: -1
-      source: '[-1外来者]'
-      note: 配置调整：外来者数量 -1。
+    enabled: true
+    shownToken: other_role
+    actualRoleType: outsider
+    shownRoleTypes:
+      - outsider
+    note: 身份覆盖：不要把史莱姆标记直接加入随机直发池；玩家应拿到一个史莱姆以外的外来者标记，史莱姆本体由说书人记录。
+  configurationAdjustments: []
   setupNotes:
-    - 配置调整：外来者数量 -1。
+    - 身份覆盖：不要把史莱姆标记直接加入随机直发池；玩家应拿到一个史莱姆以外的外来者标记，史莱姆本体由说书人记录。
 reminders: []
 remindersGlobal:
   - 是史莱姆
@@ -47,49 +43,46 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
-    - 首夜
-    - 每晚
     - 设置
+    - 死亡触发
   termIds:
-    - night
     - setup
-    - first-night
     - drunk
     - death
     - good
     - townsfolk
     - outsider
-  abilityPattern: no_input
+  abilityPattern: rule_modifier
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第三批审核（按中文原文核对）
     timing:
-      phase: each_night
-      event: null
-      frequency: once_per_night
+      phase: null
+      event: on_death
+      frequency: passive
     actor:
       drivenBy: storyteller
     operations:
       - kind: setup_modifier
-        adjustments:
-          - type: outsider_count
-            min: -1
-            max: -1
-            source: '[-1外来者]'
-            note: 配置调整：外来者数量 -1。
+        adjustments: []
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
       - kind: death_or_execution_effect
+      - kind: event_trigger
+        eventTiming: on_death
   abilityMeta:
-    pageType: no_input
-    phaseTiming: each_night
-    eventTiming: null
-    usagePattern: once_per_night
-    activationMode: passive
+    pageType: rule_modifier
+    phaseTiming: null
+    eventTiming: on_death
+    usagePattern: passive
+    activationMode: conditional
     drivenBy: storyteller
     recordable: false
   interactionSchema:
@@ -103,6 +96,6 @@ abilityData:
       fields: []
   deduction:
     status: world_effect
-    source: inferred
+    source: manual
     effectType: poison_drunk
-    note: ''
+    note: 死亡时，与他邻近的两名善良镇民之一醉酒。

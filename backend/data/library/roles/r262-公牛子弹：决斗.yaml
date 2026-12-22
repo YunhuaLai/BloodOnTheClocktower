@@ -42,12 +42,9 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
-    - 每晚
+    - 事件触发
   termIds:
-    - night
     - poisoned
     - drunk
     - death
@@ -56,12 +53,17 @@ abilityData:
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第三批审核（按中文原文核对）
     timing:
-      phase: each_night
+      phase: night
       event: null
-      frequency: once_per_night
+      frequency: once
     actor:
       drivenBy: storyteller
     operations:
@@ -70,9 +72,9 @@ abilityData:
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: no_input
-    phaseTiming: each_night
+    phaseTiming: night
     eventTiming: null
-    usagePattern: once_per_night
+    usagePattern: once
     activationMode: passive
     drivenBy: storyteller
     recordable: false

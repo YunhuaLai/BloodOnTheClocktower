@@ -108,3 +108,46 @@ test("a role that comes in later has its first-night fields on its own first nig
   const acquired = buildAcquiredRecordForm({ abilityData, record: { ...night(3), roleInfo: { targetEntries: [], resultEntries: [] } }, game: night(3) });
   assert.deepEqual(acquired.rows[0].cells.map(({ field }) => field.key), ["seat", "gambler", "count"]);
 });
+
+test("role data: what is settled once is asked once, the nightly part keeps its own row every phase", async (t) => {
+  const yaml = require("js-yaml");
+  const roleDir = path.resolve(__dirname, "../backend/data/library/roles");
+  const files = fs.readdirSync(roleDir);
+  const abilityOf = (id) =>
+    yaml.load(fs.readFileSync(path.join(roleDir, files.find((name) => name.startsWith(`${id}-`))), "utf8")).abilityData;
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-role-once-"));
+  const previousDocument = global.document;
+  global.document = { querySelector: () => null };
+  t.after(() => {
+    global.document = previousDocument;
+    const resolved = path.resolve(directory);
+    assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
+    fs.rmSync(resolved, { recursive: true, force: true });
+  });
+  fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
+  fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
+  const { buildRoleInfoForm } = await import(pathToFileURL(path.join(directory, "notes/notes-role-info-form.js")).href);
+  const rows = (id, records, phaseType, phaseNumber) =>
+    buildRoleInfoForm({ abilityData: abilityOf(id), roleInfo: { records }, player: { status: "alive" }, game: { phaseType, phaseNumber }, scope: "all" })
+      .rows.map((row) => [`${row.phaseType} ${row.phaseNumber}`, ...row.cells.filter(({ field }) => !field.legacyOnly).map(({ field, value }) => `${field.key}=${value}`)]);
+  const record = (phaseType, phaseNumber, targetEntries, resultEntries = [{}]) => ({ phaseType, phaseNumber, targetEntries, resultEntries });
+
+  // 侏儒: the player announced on joining is not asked for again after every later nomination.
+  assert.deepEqual(rows("r741", [record("night", 1, [{}], [{ seat: "4" }])], "day", 2),
+    [["night 1", "kill_seat=", "seat=4"], ["day 2", "kill_seat="]]);
+  // 弗兰肯斯坦: three players on the first night, a guess every day.
+  assert.deepEqual(rows("r619", [record("night", 1, [{ seat1: "1", seat2: "2", seat3: "3" }])], "day", 2),
+    [["night 1", "seat1=1", "seat2=2", "seat3=3", "ability=", "guess=", "feedback="], ["day 2", "ability=", "guess=", "feedback="]]);
+  // 方士: the number chosen on the first night, what is learnt on the night it names.
+  assert.deepEqual(rows("r594", [record("night", 1, [{ number: "3" }])], "night", 3),
+    [["night 1", "number=3", "roles="], ["night 3", "roles="]]);
+  // 半巫妖: several deaths and the one swap of that night share a row; saves from before had one row per death.
+  const lich = (...entries) => rows("r519", [record("night", 2, entries, [])], "night", 2);
+  assert.deepEqual(lich({ seat1: "1", seat2: "2", swap1: "5", swap2: "6" }),
+    [["night 2", "seat1=1", "seat2=2", "seat3=", "seat4=", "swap1=5", "swap2=6"]]);
+  assert.deepEqual(lich({ seat: "1", swap1: "5", swap2: "6" }, { seat: "2" }).map((row) => row.slice(1, 2).concat(row.slice(5))),
+    [["seat1=1", "swap1=5", "swap2=6"], ["seat1=2", "swap1=", "swap2="]]);
+  // 点指兵兵: any number of players each night; how many must be chosen is known from the second night on.
+  assert.deepEqual(rows("r524", [record("night", 1, [{ seat: "2" }, { seat: "3" }], [])], "night", 2).map((row) => [row[0], row[1], row.at(-1)]),
+    [["night 1", "seat1=2", "seat5="], ["night 1", "seat1=3", "seat5="], ["night 2", "seat1=", "count="]]);
+});

@@ -19,11 +19,11 @@ setupMeta:
   configurationAdjustments:
     - type: outsider_count
       min: 0
-      max: 0
+      max: 1
       source: '[+0/1外来者，爪牙们决定你是谁]'
-      note: 配置调整：外来者数量 0。
+      note: 配置调整：外来者数量 0 到 +1。
   setupNotes:
-    - 配置调整：外来者数量 0。
+    - 配置调整：外来者数量 0 到 +1。
 reminders:
   - 加冕
   - 死亡
@@ -81,9 +81,9 @@ abilityData:
         adjustments:
           - type: outsider_count
             min: 0
-            max: 0
+            max: 1
             source: '[+0/1外来者，爪牙们决定你是谁]'
-            note: 配置调整：外来者数量 0。
+            note: 配置调整：外来者数量 0 到 +1。
       - kind: choose_player
         count: 1
         source: target

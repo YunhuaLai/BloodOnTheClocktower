@@ -86,7 +86,7 @@ abilityData:
         - key: seat
           type: seat
           label: 选择对象（第三夜起）
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
