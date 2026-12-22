@@ -38,6 +38,10 @@ function night(phaseNumber, target, result) {
   return { phaseType: "night", phaseNumber, targetEntries: [target], resultEntries: [result] };
 }
 
+function day(phaseNumber, target, result) {
+  return { phaseType: "day", phaseNumber, targetEntries: [target], resultEntries: [result] };
+}
+
 function info(...records) {
   return { version: 3, records };
 }
@@ -414,6 +418,26 @@ module.exports = [
         player(9, "心上人", nightDeath(2)),
       ],
       { scriptId: "s003", scriptMode: "script" },
+    ),
+  },
+  {
+    id: "vortox-ability-effects",
+    title: "自制剧本 7 人：恶魔是涡流，猎手和赌徒的结果是能力效果，不必为假",
+    truth: { demonSeat: 6, minionSeats: [7], roles: { 6: "涡流", 7: "投毒者" } },
+    // No information here is true, so a few worlds without a Vortox are cheaper than the truth.
+    expect: { maxRank: 5, unique: false, overall: true, hypotheses: ["global_info_rule"], noHypotheses: ["unexplained", "poisoned"] },
+    game: game(
+      7,
+      [
+        player(1, "猎手", { roleInfo: info(day(1, { seat: "4" }, { hit_demon: "no" })) }), // 4 is good: no death
+        player(2, "厨师", { roleInfo: info(night(1, {}, { count: "0" })) }), // 1
+        player(3, "女裁缝", { roleInfo: info(night(1, { seat1: "1", seat2: "4" }, { same_team: "no" })) }), // both good
+        player(4, "赌徒", { roleInfo: info(night(2, { seat: "3", role: "女裁缝" }, { correct: "yes" })) }), // right: survived
+        player(5, "共情者", { roleInfo: info(night(1, {}, { count: "0" })) }), // 1
+        player(6, "祖母"),
+        player(7, "士兵"),
+      ],
+      { scriptId: "s194", scriptMode: "script" },
     ),
   },
   {

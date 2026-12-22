@@ -365,6 +365,21 @@ test("并列数按全部可行局势计算，不只看展示的 20 个", () => {
   assert.equal(analyzeWorlds(games[0].game,catalog).results[0].tiedCount,0);
 });
 
+test("唯一的恶魔是涡流时，猎手射中与射空仍按字面约束恶魔座位", () => {
+  const claims = ["猎手","钟表匠","共情者","筑梦师","侍臣","镇长",""];
+  const demonShare = (hit_demon) => {
+    const players = claims.map((claim,index) => ({id:`p${index+1}`,seat:index+1,status:"alive",claim,condition:"unknown",alignment:"unknown"}));
+    players[0].roleInfo = {version:3,records:[{phaseType:"day",phaseNumber:1,targetEntries:[{seat:"5"}],resultEntries:[{hit_demon}]}]};
+    const fixture = {game:{...games[0].game,playerCount:7,players,scriptId:"s026",scriptMode:"script"}};
+    const {seatSummary} = analyzeWorlds(fixture.game,catalogOf(fixture));
+    return [seatSummary[5].demonShare,seatSummary[4].demonShare];
+  };
+  const [hit,otherWhenHit] = demonShare("yes");
+  const [missed,otherWhenMissed] = demonShare("no");
+  assert.ok(hit > otherWhenHit,`射中的 5 号恶魔占比 ${hit} 应高于 4 号 ${otherWhenHit}`);
+  assert.ok(missed < otherWhenMissed,`没射死的 5 号恶魔占比 ${missed} 应低于 4 号 ${otherWhenMissed}`);
+});
+
 test("争议信息不把被红鲱鱼推翻的回答算作成立", () => {
   // 清醒的占卜师对 2 号连报四次“是”，再对 2、3 号报“否”：2 号是红鲱鱼时，最后这条不能成立。
   const night = (phaseNumber, seat2, has_demon) =>

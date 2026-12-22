@@ -303,9 +303,10 @@ class State {
   }
 }
 
-function greedyCover(problem, order, wantBound) {
+function greedyCover(problem, order) {
   const state = new State(problem);
-  const rootBound = wantBound ? state.lowerBound() : 0;
+  // Every item is still open: what any cover has to pay at least.
+  const rootCost = state.cost + state.lowerBound();
   const stuck = new Set();
   const nextOpen = () => order.find((index) => !stuck.has(index) && !state.isCovered(index));
   // A chosen hypothesis can open items it contradicts, so look for open items from the start again.
@@ -333,17 +334,12 @@ function greedyCover(problem, order, wantBound) {
     indexes: state.chosenIndexes(),
     cost: state.cost,
     complete: order.every((index) => state.isCovered(index)),
-    rootCost: rootBound + new State(problem).cost,
+    rootCost,
   };
 }
 
-/**
- * Cheapest set of hypotheses covering every item (fixed hypotheses always included).
- * Returns { indexes, cost, complete, fallback, approximate, nodes }. complete is false when some
- * requirement cannot be met; fallback when the node budget ran out; approximate when the cost may
- * be above the minimum (fallback, or the cutoff skipped the search).
- */
-function solveCover(problem, { nodeLimit = SOLVER_NODE_LIMIT, cutoff = Infinity } = {}) {
+// The order in which items are covered, and the greedy cover.
+function startCover(problem) {
   // Requirements first (so the greedy start does not spend the only drunk on a failure a costlier
   // hypothesis could explain and then miss a duplicate claim), then the most constrained items.
   const order = problem.items
@@ -353,10 +349,24 @@ function solveCover(problem, { nodeLimit = SOLVER_NODE_LIMIT, cutoff = Infinity 
         (problem.items[left].seat === null ? 0 : 1) - (problem.items[right].seat === null ? 0 : 1) ||
         problem.items[left].candidates.length - problem.items[right].candidates.length,
     );
-  const greedy = greedyCover(problem, order, cutoff !== Infinity);
+  return { order, greedy: greedyCover(problem, order) };
+}
+
+/**
+ * Cheapest set of hypotheses covering every item (fixed hypotheses always included).
+ * Returns { indexes, cost, complete, fallback, approximate, nodes, bound }. complete is false when
+ * some requirement cannot be met; fallback when the node budget ran out; approximate when the cost may
+ * be above the minimum (fallback, or the cutoff skipped the search). bound: a cutoff below it would
+ * skip the search and return the greedy cover; -Infinity when no cutoff can.
+ */
+function solveCover(problem, { nodeLimit = SOLVER_NODE_LIMIT, cutoff = Infinity } = {}) {
+  // Kept with the problem: the two passes over a world start from the same greedy cover.
+  problem.start ??= startCover(problem);
+  const { order, greedy } = problem.start;
+  const bound = greedy.complete ? greedy.rootCost : -Infinity;
 
   // No cover can cost less than the root bound: past the cutoff, the greedy cover is good enough.
-  if (greedy.complete && greedy.rootCost > cutoff) {
+  if (bound > cutoff) {
     return {
       indexes: greedy.indexes,
       cost: greedy.cost,
@@ -364,6 +374,7 @@ function solveCover(problem, { nodeLimit = SOLVER_NODE_LIMIT, cutoff = Infinity 
       fallback: false,
       approximate: true,
       nodes: 0,
+      bound,
     };
   }
 
@@ -421,6 +432,7 @@ function solveCover(problem, { nodeLimit = SOLVER_NODE_LIMIT, cutoff = Infinity 
     fallback: aborted,
     approximate: aborted,
     nodes,
+    bound,
   };
 }
 

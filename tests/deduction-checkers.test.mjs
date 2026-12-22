@@ -117,6 +117,34 @@ test("a shown pair or character can be denied unless a seat is known to hold it"
   assert.deepEqual(verdict({ kind: "good_player", targetSeat: 6, role: grandmother }), [false, true]);
 });
 
+test("修行者: with evil players at the same distance the storyteller picks, so either answer may be false", () => {
+  const direction = (sourceSeat, value) => verdict({ kind: "nearest_evil_direction", sourceSeat, value });
+  // 3 is three steps from both 6 and 7.
+  assert.deepEqual(direction(3, "clockwise"), [true, true]);
+  assert.deepEqual(direction(3, "counterclockwise"), [true, true]);
+  // 2 is nearest to 7, counterclockwise.
+  assert.deepEqual(direction(2, "counterclockwise"), [true, false]);
+  assert.deepEqual(direction(2, "clockwise"), [false, true]);
+});
+
+test("提夫林: a number about an evil target is wrong by the ability itself", () => {
+  const count = (targetSeat, value) =>
+    verdict({ kind: "clockwise_evil_count", targets: [2, 3, 4, 5, 6], targetSeat, value, wrongIfTargetEvil: true });
+  // 6 is evil and in between. Evil target: only a wrong number fits, with or without a Vortox.
+  assert.deepEqual(count(7, 2), [true, true]);
+  assert.deepEqual(count(7, 1), [false, false]);
+  // Good target: the number is ordinary information.
+  assert.deepEqual(count(5, 1), [true, false]);
+  assert.deepEqual(count(5, 2), [false, true]);
+});
+
+test("records of what an ability did are marked in the role data", () => {
+  const marks = (id) => loadRole(id).abilityData.deduction.templates.map((template) => template.information);
+  // 猎手, 赌徒, 魔像, 道士: whether someone died. 占卜师 and 杂耍艺人 are told an answer.
+  ["r022", "r028", "r069", "r109"].forEach((id) => assert.deepEqual(marks(id), [false], id));
+  ["r006", "r062"].forEach((id) => assert.deepEqual(marks(id), [undefined], id));
+});
+
 test("牧师 records exclude a character type and take part in the analysis", () => {
   const priest = loadRole("r198");
   const observe = (type) => {

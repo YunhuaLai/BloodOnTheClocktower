@@ -74,84 +74,71 @@ function solveSetup(world, problem, constraints, options) {
   return { problem, solution, constraints, violations };
 }
 
-/**
- * Explains a world's failed observations under the cheapest feasible setup.
- * @param world - a world from worlds.js
- * @param failures - observations checkers.js judged false in this world
- * @param context - analysis context: game, seatInfo, claimGroups, effects
- * @param options - { held, cutoff, nodeLimit, cache }. held: the observations judged true in this
- *   world, which a chosen hypothesis may contradict. cutoff: when even the lower bound on the
- *   explanation cost exceeds it, the greedy cover is returned without searching (approximate).
- *   cache: an object kept between calls for the same world and failures.
- * @returns {{ cost, hypotheses, explanations: Map, contradicted: Set, contradictable: Set, violations, fallback, approximate, nodes }}
- *   hypotheses and explanations are built on first access.
- *   hypotheses: [{ id, type, cost, text, covers: [observationId], seat?, nights? }]
- *   explanations: observation id -> { type, cost, text, hypothesisId }; a hypothesis's cost is
- *   attributed to the first failure it covers, the others show 0. Besides the failures it has the
- *   contradicted observations.
- *   contradicted: ids of the observations that the chosen hypotheses contradict. A held one among
- *   them does not hold after all.
- *   contradictable: ids of those that some hypothesis could contradict; the other held ones do not
- *   affect the cost.
- *   violations: hard constraints the world breaks (empty when feasible).
- */
-function explainWorld(world, failures, context, options = {}) {
-  // The problems depend only on the world and its failures: a caller that explains the same world
-  // twice (scorer.js: greedy pass, then exact pass) passes the same options.cache to build them once.
-  let prepared = options.cache?.prepared;
-  if (!prepared) {
-    const fromGood = (observation) => !hasEvil(world, observation.sourceSeat);
-    const goodFailures = failures.filter(fromGood);
-    const held = (options.held || []).filter(fromGood);
-    prepared = {
-      lies: failures.filter((observation) => hasEvil(world, observation.sourceSeat)),
-      setups: setupCandidates(world, context).flatMap(setup =>
-        bindings(world, context)
-          .filter(binding => bindingFitsSetup(binding, setup.setupOption, context.effects))
-          .map(binding => ({ ...setup, binding }))).map((constraints) => ({
-        constraints,
-        problem: buildProblem(world, goodFailures, held, constraints, context),
-      })),
-    };
-    if (!prepared.setups.length) {
-      const constraints = setupCandidates(world, context)[0];
-      constraints.violations.push({type:"scenario", seats:[], text:"爪牙假设与开局配置冲突"});
-      prepared.setups.push({constraints, problem:buildProblem(world, goodFailures, held, constraints, context)});
-    }
-    if (options.cache) {
-      options.cache.prepared = prepared;
-    }
-  }
-
-  const lies = explainSeatLies(prepared.lies);
-  const cutoff = options.cutoff === undefined ? Infinity : options.cutoff - lies.length * COSTS.evilFalseInfo;
-
-  let chosen = null;
-  let nodes = 0;
-  prepared.setups.forEach(({ constraints, problem }) => {
-    const attempt = solveSetup(world, problem, constraints, { ...options, cutoff });
-    nodes += attempt.solution.nodes;
-    // Feasible beats infeasible; then the cheaper one; ties keep the standard setup.
-    const rank = (item) => [item.violations.length ? 1 : 0, item.solution.cost];
-    const [infeasible, cost] = rank(attempt);
-    if (!chosen || infeasible < rank(chosen)[0] || (infeasible === rank(chosen)[0] && cost < rank(chosen)[1])) {
-      chosen = attempt;
-    }
+// One problem per setup worth trying. Depends only on its arguments: the same call gives the same
+// setups, hypotheses and indexes again.
+function buildSetups({ world, failures, held, context }) {
+  const fromGood = (observation) => !hasEvil(world, observation.sourceSeat);
+  const goodFailures = failures.filter(fromGood);
+  const goodHeld = held.filter(fromGood);
+  const toProblem = (constraints) => ({
+    constraints,
+    problem: buildProblem(world, goodFailures, goodHeld, constraints, context),
   });
 
-  const { problem, solution } = chosen;
-  const selected = new Set(solution.indexes);
-  const binds = (item) => item.when === undefined || item.when.every((index) => selected.has(index));
-  let described = null;
-  // Building the texts costs more than the search for most worlds; only shown worlds need them.
-  const describe = () => {
-    if (described) {
-      return described;
+  const setups = setupCandidates(world, context).flatMap((setup) =>
+    bindings(world, context)
+      .filter((binding) => bindingFitsSetup(binding, setup.setupOption, context.effects))
+      .map((binding) => toProblem({ ...setup, binding })),
+  );
+  if (setups.length) {
+    return setups;
+  }
+
+  const constraints = setupCandidates(world, context)[0];
+  constraints.violations.push({ type: "scenario", seats: [], text: "爪牙假设与开局配置冲突" });
+  return [toProblem(constraints)];
+}
+
+const isLie = (world) => (observation) => hasEvil(world, observation.sourceSeat);
+
+// The observations of `problem` that the hypotheses `indexes` contradict.
+function contradictedItems(problem, indexes) {
+  const selected = new Set(indexes);
+  return problem.items.filter((item) => item.when?.every((index) => selected.has(index)));
+}
+
+const NONE = new Set();
+
+/**
+ * The result of explainWorld. An analysis keeps one for every world, thousands of them, so it holds
+ * the choice made and not the problems: those are built again when the texts are asked for, which
+ * happens for the shown worlds only.
+ */
+class Explanation {
+  #input;
+  #choice;
+  #described = null;
+  #contradictable = null;
+
+  constructor(input, choice, fields) {
+    this.#input = input;
+    this.#choice = choice;
+    Object.assign(this, fields);
+  }
+
+  #describe() {
+    if (this.#described) {
+      return this.#described;
     }
 
-    const { entries, entryOf } = describeHypotheses(problem, solution.indexes, chosen.constraints.requirements, context);
+    const { world, failures, context } = this.#input;
+    const { setupIndex, indexes } = this.#choice;
+    const { constraints, problem } = buildSetups(this.#input)[setupIndex];
+    const selected = new Set(indexes);
+    const { entries, entryOf } = describeHypotheses(problem, indexes, constraints.requirements, context);
+    const contradicted = new Set(contradictedItems(problem, indexes));
     problem.items.forEach((item) => {
-      if (item.observation && binds(item)) {
+      if (item.observation && (item.when === undefined || contradicted.has(item))) {
         const covering = item.candidates.find((candidate) => selected.has(candidate));
         const { covers } = entries.get(entryOf.get(covering));
         if (!covers.includes(item.observation.id)) {
@@ -160,7 +147,7 @@ function explainWorld(world, failures, context, options = {}) {
       }
     });
 
-    const hypotheses = [...lies, ...entries.values()];
+    const hypotheses = [...explainSeatLies(failures.filter(isLie(world))), ...entries.values()];
     const explanations = new Map();
     hypotheses.forEach((hypothesis) => {
       hypothesis.covers.forEach((observationId, index) => {
@@ -172,33 +159,84 @@ function explainWorld(world, failures, context, options = {}) {
         });
       });
     });
-    described = { hypotheses, explanations };
-    return described;
-  };
+    this.#described = { hypotheses, explanations };
+    return this.#described;
+  }
 
-  return {
-    cost: lies.length * COSTS.evilFalseInfo + solution.cost,
-    get hypotheses() {
-      return describe().hypotheses;
-    },
-    get explanations() {
-      return describe().explanations;
-    },
-    contradicted: new Set(
-      problem.items.filter((item) => item.when !== undefined && binds(item)).map((item) => item.observation.id),
-    ),
-    get contradictable() {
-      return new Set(
-        prepared.setups.flatMap((setup) =>
-          setup.problem.items.filter((item) => item.when !== undefined).map((item) => item.observation.id),
-        ),
-      );
-    },
-    violations: chosen.violations,
+  get hypotheses() {
+    return this.#describe().hypotheses;
+  }
+
+  get explanations() {
+    return this.#describe().explanations;
+  }
+
+  get contradictable() {
+    this.#contradictable ??= new Set(
+      buildSetups(this.#input).flatMap(({ problem }) =>
+        problem.items.filter((item) => item.when !== undefined).map((item) => item.observation.id),
+      ),
+    );
+    return this.#contradictable;
+  }
+}
+
+/**
+ * Explains a world's failed observations under the cheapest feasible setup.
+ * @param world - a world from worlds.js
+ * @param failures - observations checkers.js judged false in this world
+ * @param context - analysis context: game, seatInfo, claimGroups, effects
+ * @param options - { held, cutoff, nodeLimit, cache }. held: the observations judged true in
+ *   this world, which a chosen hypothesis may contradict. cutoff: when even the lower bound on the
+ *   explanation cost exceeds it, the greedy cover is returned without searching (approximate).
+ *   cache: an object the caller keeps between calls for the same world and failures; it holds the
+ *   problems, tens of kilobytes each.
+ * @returns {{ cost, hypotheses, explanations: Map, contradicted: Set, contradictable: Set, violations, fallback, approximate, nodes, bound }}
+ *   hypotheses and explanations are built on first access.
+ *   hypotheses: [{ id, type, cost, text, covers: [observationId], seat?, nights? }]
+ *   explanations: observation id -> { type, cost, text, hypothesisId }; a hypothesis's cost is
+ *   attributed to the first failure it covers, the others show 0. Besides the failures it has the
+ *   contradicted observations.
+ *   contradicted: ids of the observations that the chosen hypotheses contradict. A held one among
+ *   them does not hold after all.
+ *   contradictable: ids of those that some hypothesis could contradict; the other held ones do not
+ *   affect the cost.
+ *   violations: hard constraints the world breaks (empty when feasible).
+ *   bound: any cutoff below it returns the greedy cover (solveCover).
+ */
+function explainWorld(world, failures, context, options = {}) {
+  const input = { world, failures, held: options.held || [], context };
+  const lieCost = new Set(failures.filter(isLie(world)).map((item) => Number(item.sourceSeat))).size * COSTS.evilFalseInfo;
+  const cutoff = options.cutoff === undefined ? Infinity : options.cutoff - lieCost;
+
+  let chosen = null;
+  let nodes = 0;
+  let bound = Infinity;
+  const cache = options.cache || {};
+  cache.setups ??= buildSetups(input);
+  cache.setups.forEach(({ constraints, problem }, setupIndex) => {
+    const attempt = { ...solveSetup(world, problem, constraints, { ...options, cutoff }), setupIndex };
+    nodes += attempt.solution.nodes;
+    bound = Math.min(bound, attempt.solution.bound);
+    // Feasible beats infeasible; then the cheaper one; ties keep the standard setup.
+    const rank = (item) => [item.violations.length ? 1 : 0, item.solution.cost];
+    const [infeasible, cost] = rank(attempt);
+    if (!chosen || infeasible < rank(chosen)[0] || (infeasible === rank(chosen)[0] && cost < rank(chosen)[1])) {
+      chosen = attempt;
+    }
+  });
+
+  const { problem, solution, setupIndex, violations } = chosen;
+  const contradicted = contradictedItems(problem, solution.indexes);
+  return new Explanation(input, { setupIndex, indexes: solution.indexes }, {
+    cost: lieCost + solution.cost,
+    contradicted: contradicted.length ? new Set(contradicted.map((item) => item.observation.id)) : NONE,
+    violations,
     fallback: solution.fallback,
     approximate: solution.approximate,
     nodes,
-  };
+    bound: lieCost + bound,
+  });
 }
 
 export {

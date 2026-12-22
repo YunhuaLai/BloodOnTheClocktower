@@ -187,14 +187,35 @@ function herringCandidates(problem, observation, world, context, accepts) {
     );
 }
 
-function ruleCandidates(problem, observation, context) {
-  if (context.seatInfo.get(Number(observation.sourceSeat))?.role?.type !== "townsfolk") {
+// Information a global rule is about: what a townsfolk was told, not what their ability did.
+function isTownsfolkInformation(observation, context) {
+  return (
+    observation.information !== false &&
+    context.seatInfo.get(Number(observation.sourceSeat))?.role?.type === "townsfolk"
+  );
+}
+
+// canBeFalse in the problem's own world, asked several times about the same observations.
+function mayBeFalse(problem, observation, context) {
+  let answer = problem.deniable.get(observation);
+  if (answer === undefined) {
+    answer = canBeFalse(observation, problem.world, context);
+    problem.deniable.set(observation, answer);
+  }
+  return answer;
+}
+
+// view: the world as the source's ability sees it. The rule explains only what is false in it.
+function ruleCandidates(problem, observation, context, view = problem.world) {
+  const rules = (context.effects?.globalInfoRules || []).filter(
+    ({ role, rule }) => rule === "townsfolk_info_false" && role.type === "demon",
+  );
+  if (!rules.length || !isTownsfolkInformation(observation, context)) {
     return [];
   }
 
-  return (context.effects?.globalInfoRules || [])
-    .filter(({ role, rule }) => rule === "townsfolk_info_false" && role.type === "demon")
-    .map(({ role }) => problem.hypothesis(ruleDescriptor(role)));
+  const deniable = view === problem.world ? mayBeFalse(problem, observation, context) : canBeFalse(observation, view, context);
+  return deniable ? rules.map(({ role }) => problem.hypothesis(ruleDescriptor(role))) : [];
 }
 
 function drunkCandidates(problem, observation, context) {
@@ -241,7 +262,8 @@ function failureCandidates(problem, observation, world, context) {
  * Some hypotheses contradict information. Each such observation becomes an item that only binds with
  * the hypothesis (`when`):
  * - under a Vortox every townsfolk's information is false, drunk or poisoned or not. What cannot be
- *   false needs a source who is no townsfolk (the drunk) or a target that reads differently;
+ *   false needs a source who is no townsfolk (the drunk) or a target that reads differently. What an
+ *   ability did (`information: false`: whether the Slayer's target died) is not information;
  * - a red herring registers every night, so an answer that denies it needs a malfunction that night;
  * - the drunk is not the character they claim, whoever else learnt about it. Under a Vortox that may
  *   in turn make another townsfolk's information true, which takes both hypotheses to go wrong.
@@ -249,15 +271,13 @@ function failureCandidates(problem, observation, world, context) {
  */
 function addContradictions(problem, goodFailures, held, world, context) {
   const all = [...goodFailures, ...held];
-  const fromTownsfolk = (observation) =>
-    context.seatInfo.get(Number(observation.sourceSeat))?.role?.type === "townsfolk";
+  const underRule = all.filter((observation) => isTownsfolkInformation(observation, context));
 
   // The rule and the drunk together: information that could be false, were `drunk` who they claim.
   const addDrunkUnderRule = (rule, drunk) => {
     const seat = problem.hypotheses[drunk].seat;
-    aboutCharacterOf(all, seat)
-      .filter(fromTownsfolk)
-      .filter((observation) => canBeFalse(observation, world, context))
+    aboutCharacterOf(underRule, seat)
+      .filter((observation) => mayBeFalse(problem, observation, context))
       .filter((observation) => !canBeFalse(observation, drunkView(viewAt(world, observation.phase), seat), context))
       .forEach((observation) => {
         problem.addItem({
@@ -282,9 +302,8 @@ function addContradictions(problem, goodFailures, held, world, context) {
       problem.hypotheses.slice(0, index).flatMap((item, position) => (item.kind === other ? [position] : []));
     if (kind === "rule") {
       earlier("drunk").forEach((drunk) => addDrunkUnderRule(index, drunk));
-      held
-        .filter(fromTownsfolk)
-        .filter((observation) => !canBeFalse(observation, world, context))
+      underRule
+        .filter((observation) => !mayBeFalse(problem, observation, context))
         .forEach((observation) => {
           const source = Number(observation.sourceSeat);
           const info = context.seatInfo.get(source);
@@ -309,8 +328,9 @@ function addContradictions(problem, goodFailures, held, world, context) {
       const info = context.seatInfo.get(seat);
       held
         .filter((observation) => Number(observation.sourceSeat) === seat)
-        .filter((observation) => !checkObservation(observation, herringView(world, observation, info, target), context))
-        .forEach((observation) => {
+        .map((observation) => ({ observation, view: herringView(world, observation, info, target) }))
+        .filter(({ observation, view }) => !checkObservation(observation, view, context))
+        .forEach(({ observation, view }) => {
           problem.addItem({
             observation,
             seat,
@@ -318,7 +338,7 @@ function addContradictions(problem, goodFailures, held, world, context) {
             when: [index],
             candidates: [
               ...malfunctionCandidates(problem, observation, world, context),
-              ...ruleCandidates(problem, observation, context),
+              ...ruleCandidates(problem, observation, context, view),
               unexplained(problem, observation),
             ],
           });
@@ -337,7 +357,7 @@ function addContradictions(problem, goodFailures, held, world, context) {
             candidates: [
               ...malfunctionCandidates(problem, observation, world, context),
               ...targetCandidates(problem, observation, world, context, (view) => accepts(observation, view)),
-              ...ruleCandidates(problem, observation, context),
+              ...ruleCandidates(problem, observation, context, drunkView(viewAt(world, observation.phase), seat)),
               unexplained(problem, observation),
             ],
           });
@@ -369,6 +389,7 @@ function successionCandidates(problem, world) {
 // goodFailures / held: the observations from good sources that are false / true in this world.
 function buildProblem(world, goodFailures, held, constraints, context) {
   const problem = new Problem({
+    world,
     maxDrunks: constraints.maxDrunks,
     minionCapacity: initialMinionSeats(world).length,
     successorSeat: world.succession ? world.succession.toSeat : null,
@@ -419,7 +440,7 @@ function buildProblem(world, goodFailures, held, constraints, context) {
   if (context.rules?.length) constrain(problem, world, context, constraints);
   // Last: every hypothesis above may contradict something.
   addContradictions(problem, goodFailures, held, world, context);
-  return problem;
+  return problem.seal();
 }
 
 /**

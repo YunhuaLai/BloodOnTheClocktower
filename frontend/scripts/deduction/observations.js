@@ -234,6 +234,8 @@ function baseObservation(source, role, row, template, label, extra = {}) {
     templateType: template.type,
     templateLabel: templateLabels[template.type] || template.type,
     label,
+    // What the ability did (a shot that killed), not what the storyteller said: never "false information".
+    ...(template.information === false ? { information: false } : {}),
     ...extra,
   };
 }

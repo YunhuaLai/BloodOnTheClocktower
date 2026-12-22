@@ -30,7 +30,8 @@ const fixedCosts = {
  * fixed: hypotheses always included (a setup modifier being tried).
  */
 class Problem {
-  constructor({ maxDrunks, minionCapacity, successorSeat = null }) {
+  constructor({ world = null, maxDrunks, minionCapacity, successorSeat = null }) {
+    this.world = world;
     this.successorSeat = successorSeat;
     this.hypotheses = [];
     this.indexById = new Map();
@@ -38,6 +39,15 @@ class Problem {
     this.fixed = [];
     this.maxDrunks = maxDrunks;
     this.minionCapacity = minionCapacity;
+    // Observation -> whether it can be false in the world (explain-candidates.js).
+    this.deniable = new Map();
+  }
+
+  // Complete: drops what only building it needs, as thousands of problems are kept at a time.
+  seal() {
+    this.indexById = null;
+    this.deniable = null;
+    return this;
   }
 
   hypothesis(descriptor) {

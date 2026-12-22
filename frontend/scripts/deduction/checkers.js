@@ -137,7 +137,9 @@ function assessObservation(observation, worldOrView, context) {
     case "clockwise_evil_count": {
       const count = countMatching(observation.targets, (seat) => hasEvil(world, seat));
       if (observation.wrongIfTargetEvil && hasEvil(world, observation.targetSeat)) {
-        return settled(count !== observation.value);
+        // The answer is wrong by the ability's own rule: the same number is what a Vortox allows.
+        const wrong = count !== observation.value;
+        return { canBeTrue: wrong, canBeFalse: wrong };
       }
       const targetIsAllowed =
         !observation.targetMustBeGood || !hasEvil(world, observation.targetSeat);
@@ -227,8 +229,11 @@ function assessObservation(observation, worldOrView, context) {
 
     case "nearest_evil_direction": {
       const direction = nearestEvilDirection(world, observation.sourceSeat, context.game.playerCount);
-      // Equidistant: the storyteller may answer either direction.
-      return settled(observation.value === "storyteller_choice" || direction === "storyteller_choice" || direction === observation.value);
+      // Equidistant: the storyteller may answer either direction, so neither answer is true or false.
+      if (observation.value === "storyteller_choice" || direction === "storyteller_choice") {
+        return { canBeTrue: true, canBeFalse: true };
+      }
+      return settled(direction === observation.value);
     }
 
     default:

@@ -642,6 +642,11 @@ function validateDeductionProfile(ability) {
           `role.abilityData ${label(ability)} deduction.templates[${index}] has unknown type "${template?.type || ""}"`,
         );
       }
+      if (template?.information !== undefined && template.information !== false) {
+        addError(
+          `role.abilityData ${label(ability)} deduction.templates[${index}].information may only be false (omit it for information)`,
+        );
+      }
     });
   }
 

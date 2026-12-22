@@ -5,7 +5,7 @@ import { roleCoverage } from "./catalog-subset.js";
 import { checkObservation } from "./checkers.js";
 import { getClaimRoleOptions } from "./claims.js";
 import { findClaimGroups } from "./constraints.js";
-import { COSTS, SOLVER_EXACT_MARGIN, SOLVER_NODE_LIMIT, SOLVER_TOTAL_NODE_LIMIT } from "./costs.js";
+import { COSTS, SOLVER_CACHED_WORLDS, SOLVER_EXACT_MARGIN, SOLVER_NODE_LIMIT, SOLVER_TOTAL_NODE_LIMIT } from "./costs.js";
 import { normalizeGameRecords } from "./day-records.js";
 import { collectEffects } from "./effects.js";
 import { buildSeatInfo, explainWorld } from "./explain.js";
@@ -87,24 +87,23 @@ function baselineCosts(world, context) {
   return costs;
 }
 
-// memo: kept between the greedy and the exact pass over the same world (evaluateAll).
-function evaluateWorld(world, context, options = {}, memo = {}) {
-  if (!memo.checked) {
-    const held = [];
-    const failures = [];
-    context.observations.forEach((observation) => {
-      (checkObservation(observation, world, context) ? held : failures).push(observation);
-    });
-    memo.checked = { held, failures, baseline: baselineCosts(world, context) };
-    memo.explain = {};
-  }
+// What does not depend on the solver: which observations hold in the world, and its own costs.
+function checkWorld(world, context) {
+  const held = [];
+  const failures = [];
+  context.observations.forEach((observation) => {
+    (checkObservation(observation, world, context) ? held : failures).push(observation);
+  });
+  return { held, failures, baseline: baselineCosts(world, context) };
+}
 
-  const { held, failures, baseline } = memo.checked;
+// checked: an earlier result for the same world, or its held / failures / baseline.
+function evaluateWorld(world, context, options = {}, checked = checkWorld(world, context)) {
+  const { held, failures, baseline } = checked;
   const baselineCost = baseline.reduce((sum, item) => sum + item.cost, 0);
   const explained = explainWorld(world, failures, context, {
     ...options,
     held,
-    cache: memo.explain,
     cutoff: options.cutoff === undefined ? undefined : options.cutoff - baselineCost,
   });
   const { violations } = explained;
@@ -128,12 +127,14 @@ function evaluateWorld(world, context, options = {}, memo = {}) {
     // the best one to be worth an exact search.
     approximate: explained.approximate,
     solverNodes: explained.nodes,
+    // An exact pass with a cutoff below this would return this same result.
+    skipBound: baselineCost + explained.bound,
   };
 }
 
 // Adds the texts of a shown world: which hypothesis explains each failure.
 function describeResult(result) {
-  const { held, failures, explained, ...rest } = result;
+  const { held, failures, explained, skipBound, ...rest } = result;
   const { hypotheses, explanations } = explained;
   // Contradicted information needs an explanation like a failure does.
   const contradicted = held.filter((observation) => explained.contradicted.has(observation.id));
@@ -253,6 +254,26 @@ function buildContext(game, catalog, players, observations) {
   };
 }
 
+// The problems of the most promising worlds, which the exact pass would otherwise build again.
+class ProblemCaches {
+  #entries = [];
+
+  add(index, cost, cache) {
+    this.#entries.push({ index, cost, cache });
+    if (this.#entries.length >= SOLVER_CACHED_WORLDS * 1.25) {
+      this.#entries.sort((left, right) => left.cost - right.cost || left.index - right.index);
+      this.#entries.length = SOLVER_CACHED_WORLDS;
+    }
+  }
+
+  // index -> cache. The entries are handed over: deleting one from the map frees it.
+  take() {
+    const caches = new Map(this.#entries.map(({ index, cache }) => [index, cache]));
+    this.#entries = [];
+    return caches;
+  }
+}
+
 /**
  * Two passes. A greedy pass gives every world an upper-bound cost. Then worlds are searched exactly
  * in order of that cost, cheapest first, while the analysis-wide node budget lasts, and only when
@@ -260,12 +281,24 @@ function buildContext(game, catalog, players, observations) {
  * greedy cost (flagged approximate): too far behind, or past the budget, to change the top results.
  */
 function evaluateAll(worlds, context, { totalNodeLimit = SOLVER_TOTAL_NODE_LIMIT, onProgress } = {}) {
-  const memos = worlds.map(() => ({}));
-  const greedy = worlds.map((world, index) => evaluateWorld(world, context, { nodeLimit: 0 }, memos[index]));
-  const best = greedy.reduce((min, result) => (result.feasible ? Math.min(min, result.cost) : min), Infinity);
+  const kept = new ProblemCaches();
+  let best = Infinity;
+  const results = worlds.map((world, index) => {
+    const cache = {};
+    const result = evaluateWorld(world, context, { nodeLimit: 0, cache });
+    if (result.feasible) {
+      best = Math.min(best, result.cost);
+    }
+    // The best cost only falls: a world too far behind it now will not be searched.
+    if (result.skipBound <= best + SOLVER_EXACT_MARGIN) {
+      kept.add(index, result.cost, cache);
+    }
+    return result;
+  });
+  const caches = kept.take();
   const cutoff = best === Infinity ? undefined : best + SOLVER_EXACT_MARGIN;
-  const order = greedy.map((result, index) => index).sort((left, right) => greedy[left].cost - greedy[right].cost);
-  const results = [...greedy];
+  const greedyCost = results.map((result) => result.cost);
+  const order = results.map((result, index) => index).sort((left, right) => greedyCost[left] - greedyCost[right]);
   let budget = totalNodeLimit;
 
   let checked = 0;
@@ -275,12 +308,16 @@ function evaluateAll(worlds, context, { totalNodeLimit = SOLVER_TOTAL_NODE_LIMIT
       break;
     }
 
-    const result = evaluateWorld(
-      worlds[index],
-      context,
-      { cutoff, nodeLimit: Math.min(SOLVER_NODE_LIMIT, budget) },
-      memos[index],
-    );
+    const greedy = results[index];
+    if (greedy.skipBound > cutoff) {
+      // Too far behind to search: the greedy cost stays, and no node was spent on it.
+      Object.assign(greedy, { approximate: true, solverFallback: false, solverNodes: 0 });
+      continue;
+    }
+
+    const limits = { cutoff, nodeLimit: Math.min(SOLVER_NODE_LIMIT, budget), cache: caches.get(index) };
+    caches.delete(index);
+    const result = evaluateWorld(worlds[index], context, limits, greedy);
     budget -= result.solverNodes;
     results[index] = result;
   }

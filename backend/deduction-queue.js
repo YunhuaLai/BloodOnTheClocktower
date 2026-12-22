@@ -15,14 +15,14 @@ const DEFAULTS = {
   maxQueueWaitMs: 30_000,
   // A large game takes 1-3 s of a full core, so tens of seconds there.
   runTimeoutMs: 45_000,
-  // After a large game the thread holds on to some 300 MB; starting a new one is cheap.
+  // After a large game the thread holds on to a few hundred MB; starting a new one is cheap.
   idleTimeoutMs: 60_000,
-  // The largest games (15 players + 5 travellers) need just under this much; the instance has 512 MB for
-  // this and the main thread's catalogue.
+  // The instance has 512 MB for this and the main thread's catalogue. The largest games known (15 players
+  // + 5 travellers) need about 170 MB.
   maxOldGenerationSizeMb: 320,
 };
 
-/** code: "busy" (queue full, or waited too long) | "timeout" | "aborted" | "failed". */
+/** code: "busy" (queue full, or waited too long) | "timeout" | "memory" | "aborted" | "failed". */
 class DeductionQueueError extends Error {
   constructor(code, message) {
     super(message);
@@ -94,7 +94,8 @@ function createDeductionQueue(options = {}) {
       }
       worker = null;
       if (running) {
-        finish("reject", new DeductionQueueError("failed", `Deduction worker stopped: ${reason?.stack || reason}`));
+        const code = reason?.code === "ERR_WORKER_OUT_OF_MEMORY" ? "memory" : "failed";
+        finish("reject", new DeductionQueueError(code, `Deduction worker stopped: ${reason?.stack || reason}`));
       }
     };
     created.on("error", onGone);
