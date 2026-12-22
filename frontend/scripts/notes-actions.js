@@ -8,7 +8,7 @@ import { savePhase } from "./notes/notes-replay.js";
 import { timerAction, timerSetting } from "./notes/notes-timers.js";
 import { kitAction } from "./notes/field-kit.js";
 import { arrangeSeats, editRoster } from "./notes/notes-roster.js";
-import { flushNotesState, getNotesSaveProblem, getNotesSpaceId } from "./notes-state.js";
+import { dropMissingGames, flushNotesState, getMissingGames, getNotesSaveProblem, getNotesSpaceId } from "./notes-state.js";
 import { saveNotesState, ensureNotesState, getActiveGame, getNotesSpaceToken, markNotesSetupDraftEdited } from "./notes-state.js";
 import {
   moveHistory,
@@ -404,6 +404,15 @@ export function handleNotesAction(button) {
     if (!flushNotesState() && getNotesSaveProblem() === "write-failed") {
       window.alert("仍无法保存到本机，请先导出备份。");
     }
+    return;
+  }
+  if (action === "drop-missing-games") {
+    if (window.confirm(`放弃本机读不出来的 ${getMissingGames().count} 局的记录？\n\n` +
+      "「导出备份」里没有这几局，放弃前导出也留不住它们。登录过云同步的话，云端还有的对局会在下次同步时取回；" +
+      "只存在这台设备上的就找不回来了。建议先刷新页面再试一次。") && !dropMissingGames()) {
+      window.alert("没有完成，请先处理页面上的存储提示。");
+    }
+    renderNotesPage();
     return;
   }
   const notes = ensureNotesState();

@@ -47,6 +47,12 @@ const NETWORK_TIMEOUT_MS = 3000;
 // After a timeout or a network error, data requests skip the wait for this long.
 const UNREACHABLE_GRACE_MS = 30000;
 
+// The newest notes storage format that the pages of this version can read (NOTES_STORAGE_FORMAT in
+// scripts/notes/notes-storage.js, checked by tests/offline-service-worker.test.js). A page asks the active
+// worker for it before it moves the stored notes to a newer format: as long as an older worker answers offline
+// navigations with an older page, that page could not open them (see scripts/notes/notes-offline-gate.js).
+const NOTES_STORAGE_FORMAT = 4;
+
 let unreachableUntil = 0;
 
 // Written by this app's server, not by something between it and the browser.
@@ -204,6 +210,12 @@ self.addEventListener("activate", (event) => {
       await self.clients.claim();
     })(),
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "botc-offline-version") {
+    event.ports[0]?.postMessage({ version: OFFLINE.version, notesStorageFormat: NOTES_STORAGE_FORMAT });
+  }
 });
 
 async function handleNavigation(event) {

@@ -70,6 +70,15 @@ async function fakeSupabase(context, origin) {
       const accountRows = rows.get(userId);
       assert.ok(accountRows, "authenticated requests use the expected account");
       if (url.pathname === "/rest/v1/rpc/list_notes_shares") return respond(200, []);
+      // 两个账号都没填过好友资料，也没有好友和房间邀请；页面只该读取，不该有别的操作。
+      if (url.pathname === "/rest/v1/rpc/player_social") {
+        assert.equal(body.op, "load");
+        return respond(200, { profile: null, links: [] });
+      }
+      if (url.pathname === "/rest/v1/rpc/player_room_social") {
+        assert.equal(body.op, "pulse");
+        return respond(200, { friends: [], invites: [] });
+      }
       if (url.pathname === "/rest/v1/notes_games" && request.method() === "GET") {
         const filter = url.searchParams.get("game_id");
         let list = [...accountRows.values()];
@@ -149,7 +158,8 @@ async function exercise(browser, base, theme, width) {
     page.setDefaultTimeout(12000);
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
-    page.on("dialog", (dialog) => dialog.accept());
+    const dialogs = [];
+    page.on("dialog", (dialog) => { dialogs.push(dialog.message()); return dialog.accept(); });
     await page.goto(`${base}/notes`, { waitUntil: "domcontentloaded" });
     const panel = page.locator("[data-cloud-panel]");
     await panel.waitFor();
@@ -164,8 +174,11 @@ async function exercise(browser, base, theme, width) {
     const download = page.waitForEvent("download");
     await page.locator('[data-notes-action="export-all-games"]').click();
     const backup = await (await download).path();
+    const restored = page.waitForEvent("dialog");
     await page.locator("[data-notes-import]").setInputFiles(backup);
-    await page.locator(".profile-game").nth(1).waitFor();
+    await restored;
+    assert.match(dialogs.at(-1), /没有新的对局需要恢复：1 局和本机相同，已跳过/);
+    assert.equal(await page.locator(".profile-game").count(), 1, "restoring the same backup adds nothing");
     assert.equal(new URL(page.url()).pathname, "/profile");
     await login(page, "a@example.test");
     const conflict = panel.locator("[data-notes-cloud-conflicts]");
@@ -178,6 +191,13 @@ async function exercise(browser, base, theme, width) {
     await guestImport.getByRole("button", { name: "仅留在游客空间" }).click();
     await guestImport.waitFor({ state: "detached" });
     assert.equal(fixture.writes.some((write) => write.gameId === "game-guest"), false);
+
+    // 登录是从 /notes 进来的，选完游客对局会自动回到 /notes；那里只有摘要卡片，完整卡片要再打开「我的档案」。
+    await page.waitForURL(`${base}/notes`);
+    await page.locator(".notes-cloud-summary").getByRole("link", { name: "我的档案" }).click();
+    await page.waitForURL(`${base}/profile`);
+    await panel.locator(".notes-cloud-status").getByText(/已同步/).waitFor();
+    assert.equal(await conflict.getByRole("button", { name: "保留两份" }).isEnabled(), true);
 
     await context.setOffline(true);
     await panel.locator(".notes-cloud-status").getByText(/离线/).waitFor();

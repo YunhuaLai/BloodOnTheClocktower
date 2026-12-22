@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { readStoredNotes } = require("./fixtures/stored-notes.js");
 
 const emptyAnalysis = {
   setup: { minion: 1, demon: 1 },
@@ -188,7 +189,7 @@ test("suspected roles added and edited on the 推理 tab are saved", async (t) =
   modules.actions.handleNotesAction(fakeButton("remove-suspected-role"));
   modules.notes.flushNotesState();
 
-  const saved = JSON.parse(modules.storage.get(modules.stateModule.notesStorageKey));
+  const saved = readStoredNotes(modules.storage, modules.stateModule.notesStorageKey);
   const savedGame = saved.games.find((item) => item.id === game.id);
   assert.deepEqual(savedGame.suspectedRoles, [{ role: "投毒者", note: "3号说的" }]);
   assert.match(modules.app.innerHTML, /value="投毒者"/);
@@ -279,6 +280,6 @@ test("保存 in 详情 writes autosaved player edits out at once", async (t) => 
   modules.actions.handleNotesAction(fakeButton("save-game"));
 
   assert.equal(player.extraInfo, "说自己是厨师");
-  const saved = JSON.parse(modules.storage.get(modules.stateModule.notesStorageKey));
+  const saved = readStoredNotes(modules.storage, modules.stateModule.notesStorageKey);
   assert.equal(saved.games[0].players[3].extraInfo, "说自己是厨师");
 });

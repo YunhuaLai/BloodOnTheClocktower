@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { readStoredNotes } = require("./fixtures/stored-notes.js");
 
 // The quick tags are 恶魔? / 爪牙? / 外来? / 冲突 / 改口. The retired 可信 / 可疑 / 信息位 / 已确认死亡 tags
 // are migrated by normalizePlayer, which both localStorage saves and imported backups go through.
@@ -138,7 +139,7 @@ test("an old localStorage save is migrated on load, and the migration is idempot
 
   // Saving and loading again, or re-importing the migrated game, changes nothing.
   first.notes.saveNotesState({ immediate: true, touch: false });
-  assert.doesNotMatch(storage.get(NOTES_KEY), /"(trusted|suspicious|info|confirmed-dead)"/);
+  assert.doesNotMatch(JSON.stringify(readStoredNotes(storage, NOTES_KEY)), /"(trusted|suspicious|info|confirmed-dead)"/);
   first.state.notes.loaded = false;
   first.notes.ensureNotesState();
   const reloaded = first.state.notes.games[0];

@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { readStoredNotes } = require("./fixtures/stored-notes.js");
 
 // Deleting a nomination can be undone: 撤销 puts it back as it was (id, place, seats, votes, createdAt)
 // and the day's execution, statuses and ghost votes follow. Only the latest deletion is kept, in the
@@ -481,7 +482,7 @@ test("a later day's votes are a step of their own, and 撤销 walks back through
 
   // What is saved agrees too.
   m.notes.flushNotesState();
-  const saved = JSON.parse(m.storage.get("botc-game-notes-v3:guest"));
+  const saved = readStoredNotes(m.storage);
   const savedFive = saved.games.find((item) => item.id === game.id).players.find((item) => item.seat === 5);
   assert.equal(savedFive.ghostVoteUsed, true);
   assert.equal(savedFive.ghostVoteSource, "auto");

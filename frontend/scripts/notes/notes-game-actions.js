@@ -3,7 +3,7 @@ import { captureSummaries } from "./notes-phase-summary.js";
 import { applyRoster } from "./notes-roster.js";
 import { announceAchievements } from "../achievements/notify.js";
 import { getNotesSpaceId } from "../notes-state.js";
-import { acknowledgeLegacyNotesChange, clampNumber, clearLegacyNotesCopies, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, createLegacyCopiesBackup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getLegacyNotesCleanup, getDefaultTravellerJoinedDay, getNotesSpaceToken, importNotesBackup, markNotesSetupDraftEdited, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
+import { acknowledgeLegacyNotesChange, clampNumber, clearLegacyNotesCopies, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, createLegacyCopiesBackup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getLegacyNotesCleanup, getDefaultTravellerJoinedDay, getNotesSpaceToken, getUnreadGames, importNotesBackup, previewNotesImport, markNotesSetupDraftEdited, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getGameScript, getSetupFabledRoleOptions, isFabledRole, isTravellerRole } from "../notes-claims.js";
 import { remapGameSeats } from "./notes-seat-remap.js";
 import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
@@ -20,6 +20,7 @@ import { history } from "./notes-history.js";
 import { finishPlayerEdit } from "./notes-player-actions.js";
 import { formatUnknownScriptRole, importScriptJson, SCRIPT_IMPORT_MAX_BYTES } from "./notes-script-import.js";
 import { createGameBackupEnvelope } from "./notes-backup.js";
+import { describeUnreadGames } from "./notes-unread-notice.js";
 
 export function getSelectedPlayerIdForGame(game) {
   return (
@@ -979,9 +980,17 @@ export function downloadJson(data, filename) {
 }
 
 export function exportAllGames() {
+  const unread = getUnreadGames();
+  const reasons = describeUnreadGames();
   const backup = createAllGamesBackup();
   if (!backup.games.length) {
-    window.alert("暂无可备份的对局。");
+    window.alert(reasons ? `现在没有能备份的对局。${reasons}` : "暂无可备份的对局。");
+    return;
+  }
+  // 缺了几局的备份看起来和完整的一样，用户会以为有了它就能放心删记录、清浏览器。
+  if (reasons && !window.confirm(
+    `这份备份${unread.total ? `会缺 ${unread.total} 局` : "不完整"}，只包含现在读得到的 ${backup.games.length} 局。\n\n${reasons}\n\n仍要导出这份不完整的备份吗？`,
+  )) {
     return;
   }
 
@@ -1047,6 +1056,15 @@ export function dismissLegacyNotesWarning() {
   return acknowledgeLegacyNotesChange();
 }
 
+function describeImport(added, same, declined) {
+  const skipped = [
+    same ? `${same} 局和本机相同，已跳过` : "",
+    declined ? `${declined} 局保留了本机现在的版本` : "",
+  ].filter(Boolean).join("；");
+  if (!added) return `没有新的对局需要恢复：${skipped}。`;
+  return `已恢复 ${added} 个对局。${skipped ? `${skipped}。` : ""}原有对局未被覆盖。`;
+}
+
 export async function importNotesBackupFile(file, onImported = renderNotesPage) {
   if (!file) {
     return false;
@@ -1062,9 +1080,14 @@ export async function importNotesBackupFile(file, onImported = renderNotesPage) 
     const text = await file.text();
     if (spaceToken !== getNotesSpaceToken()) return false;
     const payload = JSON.parse(text);
-    const importedCount = importNotesBackup(payload);
+    const { changed, same } = previewNotesImport(payload);
+    const keepBoth = changed > 0 && window.confirm(
+      `备份里有 ${changed} 局和本机的同一局内容不同。\n\n` +
+      "点「确定」保留两份：备份里的版本作为新对局加入。\n点「取消」只保留本机现在的版本。",
+    );
+    const importedCount = importNotesBackup(payload, { keepBoth });
     onImported();
-    window.alert(`已恢复 ${importedCount} 个对局。原有对局未被覆盖。`);
+    window.alert(describeImport(importedCount, same, keepBoth ? 0 : changed));
     return true;
   } catch (error) {
     if (spaceToken !== getNotesSpaceToken()) return false;

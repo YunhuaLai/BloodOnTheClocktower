@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { readStoredNotes } = require("./fixtures/stored-notes.js");
 
 // Saving the notes to localStorage can fail (quota, private mode, storage disabled). The page must say
 // so once, keep working from memory, and clear the warning when a save works again. Loading notes
@@ -114,6 +115,7 @@ async function loadFrontend(t, { stored = null, patchNormalizeGame = false } = {
 
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
   const modules = {
+    load,
     app: appStub,
     slots,
     storage,
@@ -148,7 +150,7 @@ function createGame(modules, title = "测试对局") {
 }
 
 function storedGames(modules) {
-  return JSON.parse(modules.storage.get(NOTES_KEY)).games;
+  return readStoredNotes(modules.storage, NOTES_KEY).games;
 }
 
 test("leaving flushes pending edits and requests confirmation only while a write fails", async (t) => {
@@ -311,16 +313,30 @@ test("retry saves retained edits without touching timestamps or replaying reject
   assert.deepEqual(storedGames(modules), []);
 });
 
-test("importing while storage is full keeps the imported games in memory and warns", async (t) => {
+test("restoring a backup while storage is full fails out loud and changes nothing", async (t) => {
   const modules = await loadFrontend(t);
-  createGame(modules, "原有对局");
+  const original = createGame(modules, "原有对局");
   modules.notes.saveNotesState({ immediate: true });
-  const backup = modules.notes.createAllGamesBackup();
+  const backup = JSON.parse(JSON.stringify(modules.notes.createAllGamesBackup()));
+  backup.games[0].title = "备份里的版本";
+  const stored = modules.storage.get(NOTES_KEY);
+  const alerts = [];
+  global.window.alert = (message) => alerts.push(message);
+  const { importNotesBackupFile } = await modules.load("notes/notes-game-actions.js");
+  const restore = () => importNotesBackupFile({ size: 50, text: async () => JSON.stringify(backup) }, () => {});
 
   modules.control.failWrites = true;
-  assert.doesNotThrow(() => modules.notes.importNotesBackup(backup));
-  assert.equal(modules.state.notes.games.length, 2);
-  assert.equal(modules.notes.getNotesSaveProblem(), "write-failed");
+  assert.equal(await restore(), false);
+  assert.match(alerts.pop(), /备份没有恢复/);
+  assert.deepEqual(modules.state.notes.games.map((game) => game.title), ["原有对局"]);
+  assert.equal(modules.state.notes.activeGameId, original.id);
+  assert.equal(modules.storage.get(NOTES_KEY), stored);
+  assert.equal(modules.notes.getNotesSaveProblem(), "apply-failed");
+
+  modules.control.failWrites = false;
+  assert.equal(await restore(), true);
+  assert.match(alerts.pop(), /已恢复 1 个对局/);
+  assert.deepEqual(storedGames(modules).map((game) => game.title), ["备份里的版本", "原有对局"]);
 });
 
 test("unreadable stored notes are copied aside before anything is saved over them", async (t) => {
@@ -415,18 +431,26 @@ test("a stored game that fails to load is kept as stored and written back with t
   assert.deepEqual(games[1], broken);
 });
 
-test("v4 preserves v3 before writing and blocks migration when the copy cannot fit", async t => {
+test("an old single-key space is split on the first save, and its exact source is kept when it fits", async t => {
   const stored = JSON.stringify({ schemaVersion: 3, games: [{ id: "old", schemaVersion: 3, playerCount: 5 }] });
   const m = await loadFrontend(t, { stored });
-  const backupKey = NOTES_KEY + ":before-game-v4";
-  m.control.failKeys = key => key === backupKey;
-  assert.equal(m.notes.saveNotesState({ immediate: true }), false);
-  assert.equal(window.localStorage.getItem(NOTES_KEY), stored);
-  m.control.failKeys = null;
+  const backupKey = NOTES_KEY + ":before-storage-v4";
   assert.ok(m.notes.saveNotesState({ immediate: true }));
   assert.equal(window.localStorage.getItem(backupKey), stored);
+  assert.equal(JSON.parse(window.localStorage.getItem(NOTES_KEY)).schemaVersion, 4);
   assert.equal(storedGames(m)[0].schemaVersion, 9);
   assert.ok(!storedGames(m)[0].archived);
+});
+
+test("a backup copy that cannot be written does not block saving the games", async t => {
+  const stored = JSON.stringify({ schemaVersion: 3, games: [{ id: "old", schemaVersion: 3, playerCount: 5 }] });
+  const m = await loadFrontend(t, { stored });
+  m.control.failKeys = key => key.includes(":before-");
+  m.state.notes.games[0].title = "改过的标题";
+  assert.equal(m.notes.saveNotesState({ immediate: true }), true);
+  assert.equal(m.notes.getNotesSaveProblem(), "");
+  assert.equal(storedGames(m)[0].title, "改过的标题");
+  assert.ok(![...m.storage.keys()].some(key => key.includes(":before-")));
 });
 
 test("v9 settlement survives normalization and preserves the exact v8 source", async t => {
@@ -436,6 +460,6 @@ test("v9 settlement survives normalization and preserves the exact v8 source", a
   const game = m.state.notes.games[0];
   game.settlement = {winner:"good",players:[{seat:1,initialRole:"厨师"}]};
   assert.ok(m.notes.saveNotesState({immediate:true}));
-  assert.equal(window.localStorage.getItem(NOTES_KEY + ":before-game-v9"),stored);
+  assert.equal(window.localStorage.getItem(NOTES_KEY + ":before-storage-v4"),stored);
   assert.deepEqual(m.notes.normalizeGame(storedGames(m)[0],0).settlement,game.settlement);
 });
