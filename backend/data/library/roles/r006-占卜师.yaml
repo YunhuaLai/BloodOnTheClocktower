@@ -137,3 +137,6 @@ abilityData:
             - has_demon
             - answer
             - value
+    worldEffects:
+      - type: red_herring
+        registersAs: demon

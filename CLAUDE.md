@@ -70,7 +70,7 @@ npm run validate:data
 - 原英文标识保存在 `englishName`
 - 修改 YAML 后：`npm run validate:data` → `npm run build`
 - 改了角色能力结构后，考虑跑 `ability-terms:check`、`ability-semantics:check`、`deduction:check`
-- 角色对推理的影响（投毒、酒鬼、开局修饰、错误登记、传位、全局信息规则）写在角色 YAML 的 `abilityData.deduction.worldEffects`，不要在推理代码里按角色名或 id 写特例
+- 角色对推理的影响（投毒、酒鬼、开局修饰、错误登记、传位、全局信息规则、红鲱鱼）写在角色 YAML 的 `abilityData.deduction.worldEffects`，不要在推理代码里按角色名或 id 写特例
 
 ## 测试约定
 

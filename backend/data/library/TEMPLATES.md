@@ -42,6 +42,7 @@
   - `reviewStatus: auto` 表示自动生成未人工确认；`needs_review` 表示复杂技能需复核；`reviewed` 表示人工确认；`source_changed` 表示官方源文本变化后需要重新确认
   - `reviewed` 的角色带 `abilitySemantics.review`（审核者、`reviewerKind: ai|human`、日期、范围）；`ai` 表示 AI 审核、尚未经维护者抽查。`sync-*` 脚本不会改写已审核角色的 `abilityPattern` 和 `deduction`
   - 用 `npm run ability-review:audit -- --script=s001` 按剧本收录数查看审核进度，报告写到 `tmp/`
+- `abilityData.deduction.templates` 里的一条模板可以加 `information: false`：玩家记录的是能力的效果，不是说书人给的信息（猎手的目标死没死、赌徒猜完死没死、道士选中恶魔后死没死）。涡流只让镇民**得到的信息**为假，这类记录照常约束世界，但既不能用涡流解释，也不与涡流矛盾。得知的内容一律不写这个字段
 - `abilityData.deduction.worldEffects`（可选，手写）告诉推理模块这个角色在场时世界可以怎样变化。可以写在任何 `status` 下；没有 `deduction` 的角色先补 `status: world_effect` 和 `effectType`。每项一个 `type`，各类型的字段如下（以 `frontend/scripts/deduction/effects.js` 的 `WORLD_EFFECT_SPEC` 为准，`npm run validate:data` 会校验）：
 
   | `type` | 含义 | 字段 | 例子 |
@@ -51,7 +52,8 @@
   | `setup_modifier` | 修改外来者数量 | `outsiderDelta: [2]`（可写多个可选值，如 `[-1, 1]`） | 男爵 |
   | `misregistration` | 可能被登记成别的阵营/类型 | `registersAs`：`good`/`evil`/`townsfolk`/`outsider`/`minion`/`demon` 的列表 | 间谍、陌客 |
   | `demon_succession` | 恶魔死后由爪牙继任 | `trigger: self_kill_at_night`（夜里自杀）或 `demon_death`（恶魔任何方式死亡）；`successor: any_minion` 或 `self`；可选 `minAlive` | 小恶魔、红唇女郎 |
-  | `global_info_rule` | 恶魔的全局信息规则 | `rule: townsfolk_info_false` | 涡流 |
+  | `global_info_rule` | 恶魔的全局信息规则：这个恶魔在场时，镇民信息必须全错，有一条不可能为假就构成冲突 | `rule: townsfolk_info_false` | 涡流 |
+  | `red_herring` | 有一名善良玩家始终被本角色的能力当作别的身份（整局固定一人） | `registersAs`：`evil`、`minion` 或 `demon` | 占卜师 |
 
   只标了 `effectType: poison_drunk`、没有写 `worldEffects` 的角色在场时，推理只能用代价更高的通用"可能失能"假设。`effectType` 不限于 `status: world_effect`：既能被记录信息、又会让人中毒的角色可以是 `status: candidate`（或 `manual`、`supported`）加 `effectType: poison_drunk`。`sync-deduction-profiles.js` 重新推断推理画像时会保留手写的 `worldEffects`。
 

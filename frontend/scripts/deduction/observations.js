@@ -111,6 +111,14 @@ function roleFrom(row, spec, catalog) {
   return getRoleByName(valueFrom(row, spec), catalog);
 }
 
+const roleTypeLabels = { townsfolk: "镇民", outsider: "外来者", minion: "爪牙", demon: "恶魔" };
+
+// A recorded character type ("都不是镇民"), or "" when the row has none.
+function roleTypeFrom(row, spec) {
+  const type = normalizeMatchText(valueFrom(row, spec));
+  return Object.hasOwn(roleTypeLabels, type) ? type : "";
+}
+
 function uniqueSeats(values, playerCount) {
   return [...new Set(values.map((value) => normalizeSeat(value, playerCount)).filter(Boolean))];
 }
@@ -226,6 +234,8 @@ function baseObservation(source, role, row, template, label, extra = {}) {
     templateType: template.type,
     templateLabel: templateLabels[template.type] || template.type,
     label,
+    // What the ability did (a shot that killed), not what the storyteller said: never "false information".
+    ...(template.information === false ? { information: false } : {}),
     ...extra,
   };
 }
@@ -367,18 +377,20 @@ function buildRowObservation(template, source, role, row, players, game, catalog
   if (template.type === "role_in_group" || template.type === "not_role_type_group") {
     const targets = seatsFrom(row, template.seats, playerCount);
     const targetRole = roleFrom(row, template.role, catalog);
-    if (!targets.length || !targetRole) {
+    // Only an exclusion can be about a whole character type (牧师).
+    const roleType = template.type === "not_role_type_group" ? roleTypeFrom(row, template.roleType) : "";
+    if (!targets.length || (!targetRole && !roleType)) {
       return null;
     }
 
     const relationText =
       template.type === "role_in_group"
         ? `${describeSeats(targets)}里有${targetRole.name}`
-        : `${describeSeats(targets)}都不是${targetRole.name}`;
+        : `${describeSeats(targets)}都不是${roleType ? roleTypeLabels[roleType] : targetRole.name}`;
 
     return baseObservation(source, role, row, template, `${sourceText}报${relationText}`, {
       targets,
-      role: compactRole(targetRole),
+      ...(roleType ? { roleType } : { role: compactRole(targetRole) }),
     });
   }
 

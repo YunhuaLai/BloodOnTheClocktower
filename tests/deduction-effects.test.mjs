@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
 import { checkObservation } from "../frontend/scripts/deduction/checkers.js";
 import { extractObservations } from "../frontend/scripts/deduction/observations.js";
-import { collectEffects, validateWorldEffect, worldEffectsOf } from "../frontend/scripts/deduction/effects.js";
+import { collectEffects, redHerringOf, validateWorldEffect, worldEffectsOf } from "../frontend/scripts/deduction/effects.js";
 import { demonAt } from "../frontend/scripts/deduction/timeline.js";
 import { generateWorlds, makeWorld, registrationView, viewAt } from "../frontend/scripts/deduction/worlds.js";
 
@@ -54,6 +54,9 @@ test("world effect entries are validated field by field", () => {
     validateWorldEffect({ type: "demon_succession", trigger: "demon_death", successor: "self", minAlive: 4.5 }).join(),
     /minAlive must be an integer/,
   );
+  assert.deepEqual(validateWorldEffect({ type: "red_herring", registersAs: "demon" }), []);
+  assert.match(validateWorldEffect({ type: "red_herring" }).join(), /requires registersAs/);
+  assert.match(validateWorldEffect({ type: "red_herring", registersAs: "good" }).join(), /registersAs must be one of/);
   // Invalid entries are ignored by the engine.
   assert.deepEqual(worldEffectsOf({ abilityData: { deduction: { worldEffects: [{ type: "setup_modifier" }] } } }), []);
 });
@@ -80,6 +83,10 @@ test("the Trouble Brewing roles carry their world effects in YAML", () => {
   );
   assert.deepEqual(effects.globalInfoRules.map(({ role, rule }) => [role.name, rule]), [["涡流", "townsfolk_info_false"]]);
   assert.equal(effects.genericMalfunction, false);
+  assert.deepEqual(effects.evilRoles.minion.map(({ name }) => name), ["投毒者", "间谍", "男爵", "红唇女郎"]);
+  assert.deepEqual(effects.evilRoles.demon.map(({ name }) => name), ["小恶魔", "涡流"]);
+  assert.equal(redHerringOf(loadRole("r006")), "demon");
+  assert.equal(redHerringOf(loadRole("r005")), null);
 });
 
 function players(count, extra = {}) {

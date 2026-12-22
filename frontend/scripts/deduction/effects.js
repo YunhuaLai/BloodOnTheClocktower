@@ -15,6 +15,8 @@
 //       minAlive: 5
 //     - type: global_info_rule       # a demon rule over all information
 //       rule: townsfolk_info_false
+//     - type: red_herring            # one good player always registers as this to the holder's ability
+//       registersAs: demon
 //
 // Fallback: a role with the coarse effectType poison_drunk but no worldEffects allows a generic,
 // dearer "may malfunction" hypothesis, so custom scripts are no worse off than before.
@@ -42,6 +44,9 @@ const WORLD_EFFECT_SPEC = {
   },
   global_info_rule: {
     rule: { enum: ["townsfolk_info_false"], required: true },
+  },
+  red_herring: {
+    registersAs: { enum: ["evil", "minion", "demon"], required: true },
   },
 };
 
@@ -152,8 +157,10 @@ function registrationModes(registersAs) {
  *   malfunctionSources: [{ role }], selfMalfunction: [{ role }],
  *   setupModifiers: [{ role, outsiderDelta }], misregistration: [{ role, modes }],
  *   succession: [{ role, trigger, successor, minAlive }], globalInfoRules: [{ role, rule }],
+ *   evilRoles: { minion: [role], demon: [role] },
  *   genericMalfunction: boolean, countsReliable: boolean
  * }
+ * A red_herring only matters to a seat that claims its role: see redHerringOf.
  */
 function collectEffects(rolePool) {
   const effects = {
@@ -163,6 +170,7 @@ function collectEffects(rolePool) {
     misregistration: [],
     succession: [],
     globalInfoRules: [],
+    evilRoles: { minion: [], demon: [] },
     genericMalfunction: false,
     countsReliable: true,
   };
@@ -176,6 +184,7 @@ function collectEffects(rolePool) {
       effects.countsReliable = false;
     }
 
+    effects.evilRoles[role?.type]?.push(role);
     worldEffectsOf(role).forEach((effect) => {
       if (effect.type === "malfunction_source") {
         effects.malfunctionSources.push({ role });
@@ -207,6 +216,11 @@ function misregistrationOf(role) {
   return effect ? { role, modes: registrationModes(effect.registersAs) } : null;
 }
 
+/** What a role's red herring registers as to its ability (a registrationView mode), or null. */
+function redHerringOf(role) {
+  return worldEffectsOf(role).find((item) => item.type === "red_herring")?.registersAs || null;
+}
+
 export {
   WORLD_EFFECT_SPEC,
   WORLD_EFFECT_TYPES,
@@ -214,6 +228,7 @@ export {
   collectEffects,
   isDegradedMalfunctionRole,
   misregistrationOf,
+  redHerringOf,
   validateWorldEffect,
   worldEffectsOf,
 };

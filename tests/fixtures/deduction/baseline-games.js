@@ -1,4 +1,6 @@
-// Hand-built benchmark games for the deduction core (frontend/scripts/deduction) (暗流涌动 roles only).
+// Hand-built benchmark games for the deduction core (frontend/scripts/deduction).
+// Games without a scriptId use 暗流涌动 roles; the others name their script (s001/s002/s003), whose
+// roles are then the role pool.
 // Each game is rule-consistent from the storyteller's grimoire: `truth` is what the
 // storyteller knows, `game` is only what the players recorded on the notes page.
 //
@@ -10,6 +12,11 @@
 //   so the truth world should charge that seat's failures as a single assumption.
 // expect.duplicateClaimPenalty: worlds where every claimant of the same role is good
 //   should carry an explicit assumption about the duplicate claim.
+// expect.overall: rank the truth over every world instead of the 20 shown ones. For games with so
+//   little information that dozens of worlds tie for the best cost.
+// expect.lessEvil: [seat, otherSeat] pairs: the first seat's evil share must not exceed the second's.
+// expect.moreDemon: [seat, otherSeat] pairs: the first seat's demon share must exceed the second's.
+// expect.hypotheses / expect.noHypotheses: hypothesis types the truth world must / must not use.
 // todo: set when the current engine cannot meet `expect`; the reason says why, and
 //   `current` records what the engine did when the fixture was written.
 // floor: a weaker guard the current engine already meets for a todo game, so a rewrite
@@ -29,6 +36,10 @@ function player(seat, claim, extra = {}) {
 
 function night(phaseNumber, target, result) {
   return { phaseType: "night", phaseNumber, targetEntries: [target], resultEntries: [result] };
+}
+
+function day(phaseNumber, target, result) {
+  return { phaseType: "day", phaseNumber, targetEntries: [target], resultEntries: [result] };
 }
 
 function info(...records) {
@@ -270,5 +281,194 @@ module.exports = [
       }),
       player(7, "调查员", { roleInfo: info(night(1, {}, { seat1: "5", seat2: "1", role: "红唇女郎" })) }),
     ]),
+  },
+  {
+    id: "bmr-gambler-wrong-guess",
+    title: "黯月初升 7 人：赌徒猜错 3 号的身份，3 号其实是善良水手",
+    truth: { demonSeat: 6, minionSeats: [7], roles: { 1: "赌徒", 3: "水手", 6: "珀", 7: "刺客" } },
+    // The only record: "3 is not the 祖母". It says nothing about 3's team, so the truth ties for
+    // first and 3 looks no more evil than 4, about whom nothing was learnt.
+    expect: { maxRank: 1, unique: false, overall: true, lessEvil: [[3, 4]], noHypotheses: ["possible_poison"] },
+    game: game(
+      7,
+      [
+        player(1, "赌徒", {
+          ...nightDeath(2),
+          roleInfo: info(night(2, { seat: "3", role: "祖母" }, { correct: "no" })),
+        }),
+        player(2, "祖母"),
+        player(3, "水手"),
+        player(4, "侍臣"),
+        player(5, "旅店老板"),
+        player(6, "驱魔人"),
+        player(7, "教授"),
+      ],
+      { scriptId: "s002", scriptMode: "script" },
+    ),
+  },
+  {
+    id: "bmr-gambler-12",
+    title: "黯月初升 12 人：赌徒两次猜对、一次猜错，祖母验出善良玩家",
+    truth: {
+      demonSeat: 9,
+      minionSeats: [4, 11],
+      roles: { 1: "赌徒", 2: "祖母", 4: "魔鬼代言人", 6: "弄臣", 7: "茶艺师", 9: "沙巴洛斯", 11: "刺客" },
+    },
+    expect: { maxRank: 1, unique: false, overall: true, lessEvil: [[6, 5], [7, 5], [8, 4]], noHypotheses: ["possible_poison"] },
+    game: game(
+      12,
+      [
+        player(1, "赌徒", {
+          ...nightDeath(4),
+          roleInfo: info(
+            night(2, { seat: "7", role: "茶艺师" }, { correct: "yes" }),
+            night(3, { seat: "2", role: "祖母" }, { correct: "yes" }),
+            // Wrong: 6 is the 弄臣. The gambler dies for it.
+            night(4, { seat: "6", role: "和平主义者" }, { correct: "no" }),
+          ),
+        }),
+        player(2, "祖母", { roleInfo: info(night(1, {}, { seat: "8", role: "水手" })) }),
+        player(3, "修补匠"),
+        player(4, "造谣者"),
+        player(5, "旅店老板"),
+        player(6, "弄臣"),
+        player(7, "茶艺师"),
+        player(8, "水手"),
+        player(9, "驱魔人"),
+        player(10, "月之子"),
+        player(11, "教授"),
+        player(12, "吟游诗人"),
+      ],
+      { scriptId: "s002", scriptMode: "script" },
+    ),
+  },
+  {
+    id: "snv-juggler",
+    title: "梦殒春宵 7 人：杂耍艺人猜两人中一人，猜错的 3 号是善良女裁缝",
+    truth: { demonSeat: 6, minionSeats: [7], roles: { 1: "杂耍艺人", 2: "钟表匠", 3: "女裁缝", 6: "诺-达鲺", 7: "女巫" } },
+    expect: { maxRank: 1, unique: false, overall: true, noHypotheses: ["global_info_rule", "possible_poison"] },
+    game: game(
+      7,
+      [
+        player(1, "杂耍艺人", {
+          roleInfo: info({
+            phaseType: "night",
+            phaseNumber: 2,
+            targetEntries: [
+              { seat: "2", role: "钟表匠" },
+              { seat: "3", role: "卖花女孩" },
+            ],
+            resultEntries: [{ correct_count: "1" }],
+          }),
+        }),
+        player(2, "钟表匠"),
+        player(3, "女裁缝"),
+        player(4, "贤者"),
+        player(5, "神谕者"),
+        player(6, "筑梦师"),
+        player(7, "城镇公告员"),
+      ],
+      { scriptId: "s003", scriptMode: "script" },
+    ),
+  },
+  {
+    id: "snv-one-poisoned-source",
+    title: "梦殒春宵 9 人：诺-达鲺让神谕者中毒，其他镇民信息都是真的",
+    truth: { demonSeat: 6, minionSeats: [3], roles: { 3: "女巫", 6: "诺-达鲺", 7: "神谕者" }, poisoned: [5, 7] },
+    // Three townsfolk learnt true things, so the demon cannot be the 涡流: 7 alone was wrong.
+    expect: { maxRank: 3, unique: false, hypotheses: ["possible_poison"], noHypotheses: ["global_info_rule"] },
+    game: game(
+      9,
+      [
+        player(1, "钟表匠", { roleInfo: info(night(1, {}, { distance: "3" })) }),
+        player(2, "女裁缝", { roleInfo: info(night(1, { seat1: "6", seat2: "8" }, { same_team: "no" })) }),
+        player(3, "艺术家"),
+        player(4, "呆瓜", nightDeath(2)),
+        player(5, "舞蛇人"),
+        player(6, "博学者"),
+        // Poisoned by its neighbour, the demon at 6: the dead 4 is good.
+        player(7, "神谕者", { roleInfo: info(night(2, {}, { count: "1" })) }),
+        player(8, "筑梦师", {
+          roleInfo: info(
+            night(1, { seat: "3" }, { good_role: "艺术家", evil_role: "女巫" }),
+            night(2, { seat: "1" }, { good_role: "钟表匠", evil_role: "方古" }),
+          ),
+        }),
+        player(9, "心上人"),
+      ],
+      { scriptId: "s003", scriptMode: "script" },
+    ),
+  },
+  {
+    id: "snv-vortox",
+    title: "梦殒春宵 9 人：恶魔就是涡流，四名镇民的信息全错",
+    truth: { demonSeat: 6, minionSeats: [7], roles: { 6: "涡流", 7: "洗脑师" } },
+    expect: { maxRank: 3, unique: false, hypotheses: ["global_info_rule"] },
+    game: game(
+      9,
+      [
+        player(1, "钟表匠", { roleInfo: info(night(1, {}, { distance: "3" })) }), // 1
+        player(2, "女裁缝", { roleInfo: info(night(1, { seat1: "1", seat2: "8" }, { same_team: "no" })) }), // both good
+        player(3, "贤者"),
+        player(4, "神谕者", { roleInfo: info(night(2, {}, { count: "1" })) }), // 9 is good
+        player(5, "筑梦师", { roleInfo: info(night(2, { seat: "6" }, { good_role: "博学者", evil_role: "女巫" })) }), // 6 is the 涡流
+        player(6, "博学者"),
+        player(7, "艺术家"),
+        player(8, "呆瓜"),
+        player(9, "心上人", nightDeath(2)),
+      ],
+      { scriptId: "s003", scriptMode: "script" },
+    ),
+  },
+  {
+    id: "vortox-ability-effects",
+    title: "自制剧本 7 人：恶魔是涡流，猎手和赌徒的结果是能力效果，不必为假",
+    truth: { demonSeat: 6, minionSeats: [7], roles: { 6: "涡流", 7: "投毒者" } },
+    // No information here is true, so a few worlds without a Vortox are cheaper than the truth.
+    expect: { maxRank: 5, unique: false, overall: true, hypotheses: ["global_info_rule"], noHypotheses: ["unexplained", "poisoned"] },
+    game: game(
+      7,
+      [
+        player(1, "猎手", { roleInfo: info(day(1, { seat: "4" }, { hit_demon: "no" })) }), // 4 is good: no death
+        player(2, "厨师", { roleInfo: info(night(1, {}, { count: "0" })) }), // 1
+        player(3, "女裁缝", { roleInfo: info(night(1, { seat1: "1", seat2: "4" }, { same_team: "no" })) }), // both good
+        player(4, "赌徒", { roleInfo: info(night(2, { seat: "3", role: "女裁缝" }, { correct: "yes" })) }), // right: survived
+        player(5, "共情者", { roleInfo: info(night(1, {}, { count: "0" })) }), // 1
+        player(6, "祖母"),
+        player(7, "士兵"),
+      ],
+      { scriptId: "s194", scriptMode: "script" },
+    ),
+  },
+  {
+    id: "red-herring-10",
+    title: "暗流涌动 10 人：2 号是占卜师的红鲱鱼，连续三夜报「是」",
+    truth: { demonSeat: 9, minionSeats: [5, 7], roles: { 1: "占卜师", 2: "厨师（红鲱鱼）", 5: "投毒者", 7: "红唇女郎", 9: "小恶魔" } },
+    // From the fortune teller alone "2 is the demon, 9 the red herring" fits just as well; the
+    // empath next to 9 tells them apart.
+    expect: { maxRank: 1, unique: false, overall: true, moreDemon: [[9, 2]], hypotheses: ["red_herring"], noHypotheses: ["poisoned"] },
+    game: game(
+      10,
+      [
+        player(1, "占卜师", {
+          roleInfo: info(
+            night(1, { seat1: "2", seat2: "3" }, { has_demon: "yes" }),
+            night(2, { seat1: "2", seat2: "4" }, { has_demon: "yes" }),
+            night(3, { seat1: "2", seat2: "6" }, { has_demon: "yes" }),
+            night(4, { seat1: "9", seat2: "8" }, { has_demon: "yes" }),
+          ),
+        }),
+        player(2, "厨师"),
+        player(3, "洗衣妇"),
+        player(4, "调查员"),
+        player(5, "僧侣"),
+        player(6, "士兵"),
+        player(7, "镇长"),
+        player(8, "守鸦人"),
+        player(9, "送葬者"),
+        player(10, "共情者", { roleInfo: info(night(1, {}, { count: "1" })) }),
+      ],
+      { scriptId: "s001", scriptMode: "script" },
+    ),
   },
 ];

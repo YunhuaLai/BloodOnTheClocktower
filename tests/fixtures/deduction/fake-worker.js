@@ -10,6 +10,9 @@ parentPort?.on("message", ({ id, game, catalog, totalNodeLimit }) => {
   if (game.act === "crash") {
     process.exit(3);
   }
+  if (game.act === "fill") {
+    for (const kept = []; ; kept.push(new Array(1000).fill({}))); // Until the thread is out of memory.
+  }
   if (game.act === "throw") {
     parentPort.postMessage({ id, error: "boom" });
     return;

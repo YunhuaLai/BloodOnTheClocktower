@@ -5,7 +5,7 @@ import { roleCoverage } from "./catalog-subset.js";
 import { checkObservation } from "./checkers.js";
 import { getClaimRoleOptions } from "./claims.js";
 import { findClaimGroups } from "./constraints.js";
-import { COSTS, SOLVER_EXACT_MARGIN, SOLVER_NODE_LIMIT, SOLVER_TOTAL_NODE_LIMIT } from "./costs.js";
+import { COSTS, SOLVER_CACHED_WORLDS, SOLVER_EXACT_MARGIN, SOLVER_NODE_LIMIT, SOLVER_TOTAL_NODE_LIMIT } from "./costs.js";
 import { normalizeGameRecords } from "./day-records.js";
 import { collectEffects } from "./effects.js";
 import { buildSeatInfo, explainWorld } from "./explain.js";
@@ -87,23 +87,23 @@ function baselineCosts(world, context) {
   return costs;
 }
 
-// memo: kept between the greedy and the exact pass over the same world (evaluateAll).
-function evaluateWorld(world, context, options = {}, memo = {}) {
-  if (!memo.checked) {
-    const trueObservations = [];
-    const failures = [];
-    context.observations.forEach((observation) => {
-      (checkObservation(observation, world, context) ? trueObservations : failures).push(observation);
-    });
-    memo.checked = { trueObservations, failures, baseline: baselineCosts(world, context) };
-    memo.explain = {};
-  }
+// What does not depend on the solver: which observations hold in the world, and its own costs.
+function checkWorld(world, context) {
+  const held = [];
+  const failures = [];
+  context.observations.forEach((observation) => {
+    (checkObservation(observation, world, context) ? held : failures).push(observation);
+  });
+  return { held, failures, baseline: baselineCosts(world, context) };
+}
 
-  const { trueObservations, failures, baseline } = memo.checked;
+// checked: an earlier result for the same world, or its held / failures / baseline.
+function evaluateWorld(world, context, options = {}, checked = checkWorld(world, context)) {
+  const { held, failures, baseline } = checked;
   const baselineCost = baseline.reduce((sum, item) => sum + item.cost, 0);
   const explained = explainWorld(world, failures, context, {
     ...options,
-    cache: memo.explain,
+    held,
     cutoff: options.cutoff === undefined ? undefined : options.cutoff - baselineCost,
   });
   const { violations } = explained;
@@ -115,7 +115,11 @@ function evaluateWorld(world, context, options = {}, memo = {}) {
     feasible: violations.length === 0,
     violations,
     baseline,
-    trueObservations,
+    // Information that would hold but contradicts a chosen hypothesis (a red herring) does not.
+    trueObservations: explained.contradicted.size
+      ? held.filter((observation) => !explained.contradicted.has(observation.id))
+      : held,
+    held,
     failures,
     explained,
     solverFallback: explained.fallback,
@@ -123,18 +127,22 @@ function evaluateWorld(world, context, options = {}, memo = {}) {
     // the best one to be worth an exact search.
     approximate: explained.approximate,
     solverNodes: explained.nodes,
+    // An exact pass with a cutoff below this would return this same result.
+    skipBound: baselineCost + explained.bound,
   };
 }
 
 // Adds the texts of a shown world: which hypothesis explains each failure.
 function describeResult(result) {
-  const { failures, explained, ...rest } = result;
-  const hypotheses = explained.hypotheses;
+  const { held, failures, explained, skipBound, ...rest } = result;
+  const { hypotheses, explanations } = explained;
+  // Contradicted information needs an explanation like a failure does.
+  const contradicted = held.filter((observation) => explained.contradicted.has(observation.id));
   return {
     ...rest,
-    falseObservations: failures.map((observation) => ({
+    falseObservations: [...failures, ...contradicted].map((observation) => ({
       observation,
-      explanation: explained.explanations.get(observation.id),
+      explanation: explanations.get(observation.id),
     })),
     hypotheses,
     // Kept for older clients: the hypotheses and lies behind the failures.
@@ -163,7 +171,9 @@ function classifyWorld(result) {
     return "conspiracy";
   }
 
-  if (result.cost >= 28 || result.falseObservations.length >= 3) {
+  // Red herrings are part of every fortune teller's game: their answers do not make a world fragile.
+  const strained = result.falseObservations.filter(({ explanation }) => explanation?.type !== "red_herring");
+  if (result.cost >= 28 || strained.length >= 3) {
     return "fragile";
   }
 
@@ -198,11 +208,19 @@ function serializeWorld(world) {
 
 // matchScore compares worlds with the best feasible one; it is not a probability.
 // An infeasible world always scores 1: it breaks a hard constraint, however cheap it is.
-function addRelativeMatchScores(results) {
+// tiedCount: how many other feasible worlds of `evaluated` (every world, not only the shown
+// `results`) cost the same. A top score shared with dozens of worlds says little.
+function addRelativeMatchScores(results, evaluated = results) {
   if (!results.length) {
     return [];
   }
 
+  const sameCost = new Map();
+  evaluated.forEach((result) => {
+    if (result.feasible) {
+      sameCost.set(result.cost, (sameCost.get(result.cost) || 0) + 1);
+    }
+  });
   const feasible = results.filter((result) => result.feasible);
   const best = Math.min(...(feasible.length ? feasible : results).map((result) => result.cost));
   return results.map(describeResult).map((result) => {
@@ -213,6 +231,7 @@ function addRelativeMatchScores(results) {
       ...result,
       world: serializeWorld(result.world),
       matchScore,
+      tiedCount: result.feasible ? sameCost.get(result.cost) - 1 : 0,
       classification,
       classificationLabel: classificationLabels[classification],
       evilText: formatSeatList(result.world.evilSeats),
@@ -235,6 +254,26 @@ function buildContext(game, catalog, players, observations) {
   };
 }
 
+// The problems of the most promising worlds, which the exact pass would otherwise build again.
+class ProblemCaches {
+  #entries = [];
+
+  add(index, cost, cache) {
+    this.#entries.push({ index, cost, cache });
+    if (this.#entries.length >= SOLVER_CACHED_WORLDS * 1.25) {
+      this.#entries.sort((left, right) => left.cost - right.cost || left.index - right.index);
+      this.#entries.length = SOLVER_CACHED_WORLDS;
+    }
+  }
+
+  // index -> cache. The entries are handed over: deleting one from the map frees it.
+  take() {
+    const caches = new Map(this.#entries.map(({ index, cache }) => [index, cache]));
+    this.#entries = [];
+    return caches;
+  }
+}
+
 /**
  * Two passes. A greedy pass gives every world an upper-bound cost. Then worlds are searched exactly
  * in order of that cost, cheapest first, while the analysis-wide node budget lasts, and only when
@@ -242,12 +281,24 @@ function buildContext(game, catalog, players, observations) {
  * greedy cost (flagged approximate): too far behind, or past the budget, to change the top results.
  */
 function evaluateAll(worlds, context, { totalNodeLimit = SOLVER_TOTAL_NODE_LIMIT, onProgress } = {}) {
-  const memos = worlds.map(() => ({}));
-  const greedy = worlds.map((world, index) => evaluateWorld(world, context, { nodeLimit: 0 }, memos[index]));
-  const best = greedy.reduce((min, result) => (result.feasible ? Math.min(min, result.cost) : min), Infinity);
+  const kept = new ProblemCaches();
+  let best = Infinity;
+  const results = worlds.map((world, index) => {
+    const cache = {};
+    const result = evaluateWorld(world, context, { nodeLimit: 0, cache });
+    if (result.feasible) {
+      best = Math.min(best, result.cost);
+    }
+    // The best cost only falls: a world too far behind it now will not be searched.
+    if (result.skipBound <= best + SOLVER_EXACT_MARGIN) {
+      kept.add(index, result.cost, cache);
+    }
+    return result;
+  });
+  const caches = kept.take();
   const cutoff = best === Infinity ? undefined : best + SOLVER_EXACT_MARGIN;
-  const order = greedy.map((result, index) => index).sort((left, right) => greedy[left].cost - greedy[right].cost);
-  const results = [...greedy];
+  const greedyCost = results.map((result) => result.cost);
+  const order = results.map((result, index) => index).sort((left, right) => greedyCost[left] - greedyCost[right]);
   let budget = totalNodeLimit;
 
   let checked = 0;
@@ -257,12 +308,16 @@ function evaluateAll(worlds, context, { totalNodeLimit = SOLVER_TOTAL_NODE_LIMIT
       break;
     }
 
-    const result = evaluateWorld(
-      worlds[index],
-      context,
-      { cutoff, nodeLimit: Math.min(SOLVER_NODE_LIMIT, budget) },
-      memos[index],
-    );
+    const greedy = results[index];
+    if (greedy.skipBound > cutoff) {
+      // Too far behind to search: the greedy cost stays, and no node was spent on it.
+      Object.assign(greedy, { approximate: true, solverFallback: false, solverNodes: 0 });
+      continue;
+    }
+
+    const limits = { cutoff, nodeLimit: Math.min(SOLVER_NODE_LIMIT, budget), cache: caches.get(index) };
+    caches.delete(index);
+    const result = evaluateWorld(worlds[index], context, limits, greedy);
     budget -= result.solverNodes;
     results[index] = result;
   }
@@ -284,7 +339,7 @@ function evaluateGame(rawGame, catalog, options) {
   context.rules = rules;
   const { worlds: all, setup } = generateWorlds(game, players, context.effects);
   const worlds = rules.length ? all.filter(world => rules.every(r => r.soft || permits(world,r))
-    && bindings(world,rules).length) : all;
+    && bindings(world,context).length) : all;
   const evaluated = evaluateAll(worlds, context, options).sort(compareResults);
   // The caller's own player objects, in the same order: the normalized copies (deaths filled in)
   // are for the analysis only, so the output keeps the shape the caller sent.
@@ -318,14 +373,14 @@ function describeCoverage(game, catalog, evaluated) {
     }
   }
   return {
-    engine: "3.4", feasible, counts,
+    engine: "3.5", feasible, counts,
     ...(catalog?.coverage ?? roleCoverage(roles)),
   };
 }
 
 function analyzeWorlds(game, catalog, options = {}) {
   const { context, setup, players, outputPlayers, observations, unsupported, worlds, evaluated } = evaluateGame(game, catalog, options);
-  const results = addRelativeMatchScores(evaluated.slice(0, 20));
+  const results = addRelativeMatchScores(evaluated.slice(0, 20), evaluated);
   const summary = summarizeWorlds(evaluated, players, observations);
 
   return {

@@ -204,6 +204,14 @@ function registrationView(view, seat, mode) {
   };
 }
 
+/**
+ * A view where the good `seat` is taken for the drunk: its townsfolk claim is wrong
+ * (checkers.js seatHasRole). Teams do not change.
+ */
+function drunkView(view, seat) {
+  return { ...view, isView: true, drunkSeat: Number(seat) };
+}
+
 function hasEvil(world, seat) {
   return world.evilSeatSet.has(Number(seat));
 }
@@ -221,6 +229,7 @@ function formatSeatList(seats) {
 }
 
 export {
+  drunkView,
   formatSeatList,
   generateWorlds,
   hasEvil,

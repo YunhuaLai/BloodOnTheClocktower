@@ -67,11 +67,25 @@ test("answers with exactly what the core returns for the full catalogue", async 
   assert.equal((await send(URL_PATH)).status, 405);
 });
 
-test("the largest game fits in the worker's memory and time limits", async (t) => {
-  const send = await startServer(t);
-  const response = await send(URL_PATH, { game: largeGame() });
-  assert.equal(response.status, 200);
-  assert.ok(response.body.worldsChecked > 10_000);
+// Well below the real limit (320 MB): a change that needs much more memory shows here first.
+[["暗流涌动", largeGame], ["a script with many kinds of information", largeGame.mixed]].forEach(([name, create]) => {
+  test(`the largest game of ${name} fits in the worker's memory and time limits`, async (t) => {
+    const send = await startServer(t, { maxOldGenerationSizeMb: 240 });
+    const response = await send(URL_PATH, { game: create() });
+    assert.equal(response.status, 200, JSON.stringify(response.body).slice(0, 200));
+    assert.ok(response.body.worldsChecked > 10_000);
+  });
+});
+
+test("a game too large for the worker's memory gets an answer in Chinese", async (t) => {
+  const send = await startServer(t, { workerPath, maxOldGenerationSizeMb: 16 });
+  const logged = t.mock.method(console, "error", () => {});
+  const response = await send(URL_PATH, { game: game({ act: "fill" }) });
+  assert.equal(response.status, 503);
+  assert.match(response.body.error, /内存不足/);
+  assert.equal(response.headers["retry-after"], undefined, "asking again does not help");
+  assert.equal(logged.mock.callCount(), 1);
+  assert.equal((await send(URL_PATH, { game: game({ name: "next" }) })).body.name, "next");
 });
 
 test("a full queue is 503, a run past the timeout is 504, and other requests are served meanwhile", async (t) => {
