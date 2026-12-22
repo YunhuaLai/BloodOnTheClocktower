@@ -24,7 +24,7 @@ reminders: []
 remindersGlobal:
   - 是亡语师
 firstNightReminder: ''
-otherNightReminder: 如果亡语师死亡，标记他获得的能力：一个死亡角色的能力（恶魔除外）。
+otherNightReminder: 如果亡语师死亡，标记他获得的能力：一个死亡角色的能力（恶魔除外）。唤醒亡语师，对他展示是哪个角色的能力。
 ability: 当你死亡时，你获得一个除恶魔外的死亡角色能力且在本局游戏中不会失效。
 abilityData:
   schemaVersion: 2
@@ -33,7 +33,7 @@ abilityData:
     source: role-file
     roleId: r374
     officialId: f12d8a97-e554-4e79-802f-8065cba11fa1
-    sourceHash: 3fce1761f38be77c2668abc4f1201cbe24c77da2
+    sourceHash: 38ab4fb809826b2134f0fa0f6a7c0b72dccc148c
     sourceHashFields:
       - ability
       - type
@@ -42,8 +42,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 原文「你获得一个除恶魔外的死亡角色能力」没有写他知不知道是哪个能力。两种读法：① 告诉他获得了哪个角色的能力；② 不告诉他，只由说书人记录。现在能记是哪个能力，没有定是否告知。
   tags:
     - 死亡触发
   termIds:
@@ -53,8 +51,13 @@ abilityData:
   abilityPattern: death_trigger
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第二批（按中文原文核对；他得知获得了哪个能力，由维护者确认）
     timing:
       phase: null
       event: on_death
@@ -87,12 +90,14 @@ abilityData:
         - key: role
           type: role
           label: 获得能力的死亡角色
-          required: false
+          told: true
+          required: true
           optionsSource: current_script_roles
           options: null
           min: null
           max: null
           placeholder: null
+          toldAs: 你获得的能力
           roleTypes:
             - townsfolk
             - outsider

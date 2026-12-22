@@ -24,7 +24,7 @@ reminders: []
 remindersGlobal:
   - 是巴隆
 firstNightReminder: ''
-otherNightReminder: '当你首次被恶魔杀死时，你仍存活但会被当作死亡，且会获得一个不在场的镇民能力。 '
+otherNightReminder: 如果巴隆-撒麦迪首次被恶魔杀死，他仍存活但会被当作死亡。标记他获得的能力：一个不在场镇民的能力。唤醒巴隆-撒麦迪，对他展示是哪个角色的能力。
 ability: 当你首次被恶魔杀死时，你仍存活但会被当作死亡，且会获得一个不在场的镇民能力。如果只有三名玩家存活，你死亡。
 abilityData:
   schemaVersion: 2
@@ -33,7 +33,7 @@ abilityData:
     source: role-file
     roleId: r212
     officialId: 6_jinhulun
-    sourceHash: 6e5d77362d2f02818b2a585d850570c4774fcdf2
+    sourceHash: c431e0c60f584aae43fa640255a4899d29173698
     sourceHashFields:
       - ability
       - type
@@ -42,8 +42,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 原文「且会获得一个不在场的镇民能力」没有写他知不知道是哪个能力。两种读法：① 告诉他获得了哪个镇民的能力；② 不告诉他，只由说书人记录。现在能记是哪个能力，没有定是否告知。
   tags:
     - 死亡触发
   termIds:
@@ -54,8 +52,13 @@ abilityData:
   abilityPattern: death_trigger
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 已上架未核对角色第二批（按中文原文核对；他得知获得了哪个能力，由维护者确认）
     timing:
       phase: null
       event: on_death
@@ -88,12 +91,14 @@ abilityData:
         - key: role
           type: role
           label: 获得的镇民能力
-          required: false
+          told: true
+          required: true
           optionsSource: current_script_roles
           options: null
           min: null
           max: null
           placeholder: null
+          toldAs: 你获得的能力
           roleTypes:
             - townsfolk
   deduction:
