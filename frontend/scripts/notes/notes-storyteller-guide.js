@@ -18,6 +18,7 @@ import { findRoleInfoRecord, getGamePhase } from "./notes-role-info-records.js";
 import { asOverlayRole, isPretendAbility } from "./notes-overlay-role.js";
 import { getOpenSeatPickerKey, getSeatPickerKey, renderSeatPicker, setOpenSeatPickerKey } from "./notes-role-info-seat-picker.js";
 import { getRoleByLooseName } from "./notes-storyteller-actions.js";
+import { getStepKey } from "./notes-storyteller-guide-steps.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
 import { isScreenSettling, markScreenChange } from "./notes-storyteller-tap-guard.js";
 import { createTruthRowRenderer } from "./notes-storyteller-truth-render.js";
@@ -240,8 +241,6 @@ function getResultGap(item, game, form) {
 function getToldMessage(item, game) {
   return item?.player ? formatToldMessage(buildNightRecord(item, game).form) : "";
 }
-
-const getStepKey = ({ player, role }) => JSON.stringify([player?.id, role.id]);
 
 /**
  * Tonight's roles as the steps of the guide: fabled roles that stand together are one step (`fabled`), kept under the
