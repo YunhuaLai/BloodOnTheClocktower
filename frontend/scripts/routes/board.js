@@ -30,7 +30,6 @@ export function renderBoard(board, now = Date.now()) {
 }
 
 export function mountBoard(app) {
-  document.title = "公共屏幕";
   const waiting = () => { app.textContent = "等待连接，请保持同设备的说书人页面开启。"; };
   waiting();
   const key = location.hash.slice(1);

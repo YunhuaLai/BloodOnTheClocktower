@@ -53,6 +53,12 @@ abilityData:
     schemaVersion: 1
     reviewStatus: reviewed
     confidence: 0.9
+    review:
+      reviewer: claude-opus-5-5
+      reviewerKind: ai
+      reviewedAt: '2026-11-23'
+      scope: 常用角色第二批审核（被 ≥30 个剧本收录）
+      note: 首夜选数字，在对应夜晚得知角色
     timing:
       phase: special
       event: null
@@ -60,16 +66,7 @@ abilityData:
     actor:
       drivenBy: player
     operations:
-      - kind: choose_role
-        source: target
-      - kind: learn_number
-        numberKind: count
-    review:
-      reviewer: claude-opus-5-5
-      reviewerKind: ai
-      reviewedAt: '2026-11-23'
-      scope: 常用角色第二批审核（被 ≥30 个剧本收录）
-      note: 首夜选数字，在对应夜晚得知角色
+      - kind: manual_record
   abilityMeta:
     pageType: pick_and_record
     phaseTiming: special
@@ -93,7 +90,7 @@ abilityData:
           max: $players
           placeholder: null
     result:
-      repeatMode: once
+      repeatMode: sequence
       defaultRows: 1
       fields:
         - key: roles

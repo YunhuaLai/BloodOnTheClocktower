@@ -49,6 +49,7 @@ npm run validate:data
   - `jinxes/`、`meta/`（含 `role-ability-schema.yaml`）、`rules.yaml`、`terms.yaml`
   - `TEMPLATES.md`：YAML 模板说明，新增/修改数据前先读
 - `frontend/index.html`：单页入口（服务端改写成版本化地址后下发，见下文「离线 / Service Worker」）
+- `backend/pages.js`：按网址生成页面头部、详情页直出、404、`sitemap.xml` / `robots.txt`；`backend/site-origin.js`：站点自己的域名；`backend/data/page-catalog.js`：直出用的资料。见下文「页面头部与直出」
 - `backend/offline-manifest.js`、`frontend/sw.js`、`frontend/scripts/sw-register.js`：离线支持（预缓存清单与版本号、Service Worker、注册）
 - `backend/module-graph.js`：从前端源码解析静态 `import` / `export … from` 和 CSS `@import`，算出页面壳的预加载列表
 - `frontend/scripts/deduction/`：世界线推理核心（observations、seating、timeline、worlds、effects、malfunction-sources、constraints、checkers、explain、costs、summary、scorer）；入口是 `scorer.js` 的 `analyzeWorlds(game, catalog)`，所有代价数值集中在 `costs.js`
@@ -89,9 +90,20 @@ npm run validate:data
 - 打开着的旧页面和 Service Worker 里的旧缓存会遇到新版本的服务端：**旧代码读不懂的格式改动必须换新地址**，不能改现有地址的格式。`/api/bootstrap`、`/api/encyclopedia` 就是为此保留的旧格式，也是新页面的回退
 - 新增整表接口要同时改 `encyclopedia-cache.js` 的 `PAYLOAD_BUILDERS`、`scripts/build-library-data.js`、`build-vercel.js`、`stage-vercel.js` 和 `vercel.json`（线上由 Vercel 直接下发静态 JSON）
 
+## 页面头部与直出
+
+- 服务端和浏览器用同一份前端模块（Node 端用 `import()` 加载），改一处两边都变：`frontend/scripts/page-routes.js` 是**唯一的路由表**（`router.js` 按它画页面，服务端对表里没有的地址返回 404）；`page-meta.js` 是标题、简介、`canonical`、`noindex`；`catalog-details.js` 的 `buildDetailPage` 返回详情页的 `{ html, meta }`。这三个文件和它们引用的模块**在导入时和生成页面时不能碰 DOM 或 `state`**
+- 新增页面：在 `PAGE_ROUTES` 加一条、在 `page-meta.js` 的 `PAGES` 写标题和简介、在 `router.js` 的 `drawRoute` 画出来。不要在页面里直接写 `document.title`（对局页除外，它的标题随屏幕变），否则切换页面后头部对不上
+- 角色、板子、术语的详情页和「未找到」页由服务端带着完整内容下发，`#app` 上的 `data-server-page` 写明是哪一页；浏览器核对地址后原样保留，首屏不等任何请求、不重画（`router.js` 的 `keepServerPage`）；页面空闲后在后台补取这一条资料（`catalog-data.js` 的 `prefetchCatalogDetail`），从别的页面返回时直接用，失败不提示，404 页不取。目录页、首页和对局等页面仍由浏览器画。相克规则没有自己的页面
+- 直出只读 `dist/data/catalog.json` 和 `details.json`（不读 YAML，也不解析 6 倍大的 `encyclopedia.json`）。没构建过时详情页下发空壳，由浏览器照常加载
+- 草稿板子、只有草稿用到的角色、对局 / 组队 / 我的 / 公共屏幕和 404 页带 `noindex`；站点地图就是其余的百科页面。`robots.txt` 不屏蔽带 `noindex` 的页面，爬虫要能打开才看得到
+- **网址里的查询参数不能写进页面或日志**：分享、组队链接带令牌，这些页面没有 `canonical` 和 `og:url`
+- 域名依次取环境变量 `SITE_ORIGIN`、Vercel 的 `VERCEL_PROJECT_PRODUCTION_URL`、Render 的 `RENDER_EXTERNAL_URL`；都没有时才用请求的 Host，这时响应一律 `no-store`（Host 可以伪造）。两处部署都对外时，给次要的那处设 `SITE_ORIGIN` 指向正式域名
+- 页面一律 `no-store`，所以发布新版本后没有要清的缓存
+
 ## 离线 / Service Worker
 
-- 所有 `.js` / `.css` / `.html` 都以 `/v/<版本>/<路径>` 下发，版本是这些文件内容的哈希（`backend/offline-manifest.js` 从 `frontend/` 扫出来，没有手写清单）。页面壳 `index.html` 由服务端把 `/styles.css`、`/scripts/main.js` 改写成当前版本地址，`no-store`；`/v/` 下的文件 `immutable`，版本不对或内容对不上清单一律 404
+- 所有 `.js` / `.css` / `.html` 都以 `/v/<版本>/<路径>` 下发，版本是这些文件内容的哈希（`backend/offline-manifest.js` 从 `frontend/` 扫出来，没有手写清单）。页面壳 `index.html` 由服务端把 `/styles.css`、`/scripts/main.js` 改写成当前版本地址，`no-store`；SW 缓存的那份（`/v/<版本>/index.html`）要给所有地址用，不带任何页面的头部和内容，联网时打开的页面从不进缓存；`/v/` 下的文件 `immutable`，版本不对或内容对不上清单一律 404
 - `/sw.js` = 清单 + `frontend/sw.js`，`no-cache`。每个版本整体预缓存到自己的缓存里，`/v/<版本>/` 只从该版本的缓存取，所以新 SW 可以立刻接管，旧页面后加载的模块（推理 Worker）仍是旧版本。导航和整表数据接口是网络优先、3 秒超时回退缓存；`POST /api/deduction/analyze`、单条详情接口、跨域图片不经缓存
 - 安装 SW 只存页面文件和 `/api/home`，**不下载资料库**。`/api/catalog`、`/api/details` 有两条路进缓存（`frontend/scripts/offline-data.js`）：页面自己加载到的立刻存一份（打开过一次对局页就能离线开局、查角色、推理）；其余的等页面空闲后低优先级补下，省流量模式（`navigator.connection.saveData`）不补，失败只等下次。已有缓存时 SW 带 `If-None-Match` 去问，没变就是 304（Vercel 的 304 不带 `X-Botc-App`，SW 只对自己发起的条件请求放行）
 - 新增前端模块不需要改任何清单。**前端代码里引用自己的文件要用相对路径**（`./x.js`、`new URL("./x.js", import.meta.url)`），写成 `/scripts/...` 这样的绝对路径会跳出版本前缀，造成新旧混用

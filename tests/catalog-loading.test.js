@@ -553,6 +553,57 @@ test("a request that fails does not end the wait for the one sent after it", asy
   assert.ok(app.innerHTML.includes("完整说明"));
 });
 
+test("fetching the item of a page that is already complete: one quiet request, whatever becomes of it", async (t) => {
+  const pathnames = ["/api/roles/r1"];
+  const quiet = (t) => ["log", "warn", "error"].map((level) => t.mock.method(console, level, () => {}));
+  const assertQuiet = (methods) => methods.forEach((method) => assert.equal(method.mock.callCount(), 0));
+
+  await t.test("answered: the next visit has it, and it is asked for once", async (t) => {
+    const { load, requests } = await loadFrontend(t, () => ({ ...detail, related: {} }));
+    const { ensureCatalogDetail, prefetchCatalogDetail } = await load("catalog-data.js");
+    prefetchCatalogDetail("roles", "r1");
+    prefetchCatalogDetail("roles", "r1");
+    await settle();
+    prefetchCatalogDetail("roles", "r1");
+    assert.equal((await ensureCatalogDetail("roles", "r1")).detail, "完整说明");
+    assert.deepEqual(requests, pathnames);
+  });
+
+  await t.test("failed: nothing is said, no big download starts, and the next visit asks again", async (t) => {
+    let respond = offline;
+    const { expire, load, reads, requests } = await loadFrontend(t, (pathname) => respond(pathname));
+    const logs = quiet(t);
+    const { ensureCatalogDetail, prefetchCatalogDetail } = await load("catalog-data.js");
+    const { state } = await load("state.js");
+    prefetchCatalogDetail("roles", "r1");
+    await settle();
+    expire();
+    await settle();
+    assert.deepEqual([requests, reads], [pathnames, []]);
+    assert.equal(state.catalog.bootstrapLoaded, false);
+    assertQuiet(logs);
+    respond = () => ({ ...detail, related: {} });
+    assert.equal((await ensureCatalogDetail("roles", "r1")).detail, "完整说明");
+    assert.deepEqual(requests, [...pathnames, ...pathnames]);
+  });
+
+  await t.test("hanging: a later visit sends its own instead of waiting for it", async (t) => {
+    const { answer } = hangingRequest();
+    const { expire, load, reads, requests } = await loadFrontend(t, () =>
+      requests.length === 1 ? answer : { ...detail, related: {} });
+    const logs = quiet(t);
+    const { ensureCatalogDetail, prefetchCatalogDetail } = await load("catalog-data.js");
+    prefetchCatalogDetail("roles", "r1");
+    await settle();
+    expire();
+    await settle();
+    assert.deepEqual([requests, reads], [pathnames, []]);
+    assertQuiet(logs);
+    assert.equal((await ensureCatalogDetail("roles", "r1")).detail, "完整说明");
+    assert.equal(requests.length, 2);
+  });
+});
+
 test("an answer that has the item counts, whichever request it belongs to and whether \"no such item\" came before", async (t) => {
   for (const [name, order] of [["404 for the second request", [1, 0]], ["404 for the first request", [0, 1]]]) {
     await t.test(name, async (t) => {

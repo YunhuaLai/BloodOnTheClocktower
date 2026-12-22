@@ -384,6 +384,21 @@ export async function ensureCatalogDetail(kind, id, { onPartial } = {}) {
   return loading;
 }
 
+/**
+ * Asks for an item that the page already shows (the server sent it complete), so that coming back to it needs no
+ * network. Only this one request: if it fails, nothing is said and nothing else is loaded, the next visit asks
+ * again. The page is not touched.
+ */
+export function prefetchCatalogDetail(kind, id) {
+  if (detailRequests[kind].has(id) || hasFullDetail(kind, getShownItem(kind, id))) {
+    return;
+  }
+  const loading = loadDetail(kind, id, () => false);
+  loading.catch(() => {});
+  const request = detailRequests[kind].get(id);
+  void takesLongerThan(loading, DETAIL_TIMEOUT_MS).then((slow) => slow && slowRequests.add(request));
+}
+
 // One item from the server, or from the full catalog when the server's answer cannot be had and the page is
 // still waiting for it.
 async function loadDetail(kind, id, isWaiting) {

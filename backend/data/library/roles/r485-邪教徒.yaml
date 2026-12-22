@@ -39,46 +39,81 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
     - 事件触发
+    - 信息型
+    - 阵营转变
   termIds:
     - night
+    - information
     - death
     - alignment
     - evil
     - outsider
     - demon
-  abilityPattern: rule_modifier
+  abilityPattern: player_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第三批审核（按中文原文核对）
     timing:
-      phase: null
-      event: on_death
-      frequency: passive
+      phase: each_night_star
+      event: null
+      frequency: once_per_game
     actor:
-      drivenBy: system
+      drivenBy: mixed
     operations:
+      - kind: learn_player
+        count: 1
       - kind: death_or_execution_effect
       - kind: event_trigger
-        eventTiming: on_death
+        eventTiming: null
   abilityMeta:
-    pageType: rule_modifier
-    phaseTiming: null
-    eventTiming: on_death
-    usagePattern: passive
+    pageType: event_triggered
+    phaseTiming: each_night_star
+    eventTiming: null
+    usagePattern: once_per_game
     activationMode: conditional
-    drivenBy: storyteller
-    recordable: false
+    drivenBy: mixed
+    recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: swap
+          type: boolean
+          label: 与恶魔交换角色
+          required: false
+          optionsSource: custom
+          options:
+            - 'yes'
+            - 'no'
+          min: null
+          max: null
+          placeholder: null
+          tone: neutral
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: seat
+          type: seat
+          label: 相识的恶魔
+          told: true
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: alignment_role_change
+    note: 夜晚首次将要被恶魔杀死时转为邪恶，并可以与恶魔交换角色。

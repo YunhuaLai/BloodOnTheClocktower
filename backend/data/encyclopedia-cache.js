@@ -252,6 +252,8 @@ function getRelated(kind, item) {
 }
 
 module.exports = {
+  CACHE_CHECK_INTERVAL_MS,
+  COMPILED_DATA_DIR,
   getBootstrapData,
   getBootstrapJson,
   getEncyclopediaData,

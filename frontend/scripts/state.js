@@ -1,4 +1,5 @@
-export const app = document.querySelector("#app");
+// null in Node: the server draws detail pages with the same modules (backend/pages.js).
+export const app = globalThis.document ? document.querySelector("#app") : null;
 
 export const typeLabels = {
   townsfolk: "镇民",
