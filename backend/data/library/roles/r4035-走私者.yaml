@@ -26,6 +26,7 @@ setupMeta:
     type: minion
     roleName: 走私者
   setupNotes:
+    - 开局配置：爪牙都是走私者，请核对标记。
     - 配置调整：爪牙数量 +1。
 reminders: []
 remindersGlobal: []

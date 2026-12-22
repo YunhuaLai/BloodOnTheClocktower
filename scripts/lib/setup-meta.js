@@ -15,6 +15,10 @@ const ANY_NUMBER = /^(?:初始)?((?:[+-]或[+-])|[±+-])?任意(?:数量)?的?(�
 const FIXED_NUMBER = new RegExp(`^(?:场上)?(固定|有且仅有|只有|至少有?)(\\d+)[个名]?${TYPE}$`);
 const NONE_IN_PLAY = /^(?:初始)?无(其他)?(外来者|恶魔爪牙|爪牙|恶魔|邪恶)(?:角色|玩家)?(?:在场)?$/;
 const TYPE_FILLED_BY = /^(?:所有|你的)(外来者|爪牙)(?:都|均)是(.+)$/;
+// "且拥有该角色的能力": the player really has the ability of the role they believe in.
+const KEEPS_ABILITY = /(?<!可能)拥有(?:该|那个|这个|此|他|其|认知)[^，。,；;]{0,8}能力/;
+// 卡扎力, 堤丰之首: the minions are made on the first night out of players who drew a good token.
+const MINIONS_NOT_DEALT = /玩家变成邪恶的?爪牙/;
 const CONDITION = /^如果|时$|^你可以选择/;
 
 function inferSetupMeta(role, type) {
@@ -22,10 +26,14 @@ function inferSetupMeta(role, type) {
   const identityOverlay = inferIdentityOverlay(role, type);
   const absent = isAbsentAtSetup(ability, role.name);
   const { adjustments, notes } = inferConfiguration(ability);
-  const typeFilledBy = inferTypeFilledBy(ability);
+  const typeFilledBy = inferTypeFilledBy(ability, role.name);
+  const minionsMadeAtNight = MINIONS_NOT_DEALT.test(role.firstNightReminder || "") &&
+    !adjustments.some(({ type: rule }) => rule === "minion_total");
   const setupNotes = [
     ...(identityOverlay.enabled ? [identityOverlay.note] : []),
     ...(absent ? ["初始配置不在场：不要将该角色加入初始随机直发池。"] : []),
+    ...(typeFilledBy ? [`开局配置：${LABEL_BY_TYPE[typeFilledBy.type]}都是${typeFilledBy.roleName}，请核对标记。`] : []),
+    ...(minionsMadeAtNight ? ["开局配置：爪牙标记不放进袋子，换成善良角色标记；首个夜晚再指定谁是什么爪牙。"] : []),
     ...adjustments.map((adjustment) => adjustment.note),
     ...notes,
   ];
@@ -81,6 +89,7 @@ function inferIdentityOverlay(role, type) {
     actualRoleType: type,
     // A character named outright, or just "善良": anything a good player may hold.
     shownRoleTypes: types.length ? [...new Set(types)] : ["townsfolk", "outsider"],
+    ...(KEEPS_ABILITY.test(role.ability) && !/错误(?:的)?信息/.test(role.ability) && { keepsAbility: true }),
     note: `身份覆盖：不要把${role.name}标记直接加入随机直发池；玩家应拿到${counted ? "一个" : ""}${token}标记，${role.name}本体由说书人记录。`,
   };
 }
@@ -96,9 +105,11 @@ function bracketClauses(ability) {
 }
 
 /** "[你的爪牙都是凶星]": while this role is in play, everyone of that type is that one character. */
-function inferTypeFilledBy(ability) {
+function inferTypeFilledBy(ability, ownName) {
   const [, label, roleName] = bracketClauses(ability).flat().map(({ raw }) => raw.match(TYPE_FILLED_BY)).find(Boolean) || [];
-  return label && { type: TYPE_BY_LABEL[label], roleName };
+  // A source's own sign after a name ("合并 ¶") is left out in the text.
+  const isSelf = String(ownName || "").replace(/\s*¶$/, "") === roleName;
+  return label && { type: TYPE_BY_LABEL[label], roleName: isSelf ? ownName : roleName };
 }
 
 function normalizeClause(raw) {

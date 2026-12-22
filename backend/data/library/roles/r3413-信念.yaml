@@ -24,6 +24,7 @@ setupMeta:
     roleName: 信念
   setupNotes:
     - 身份覆盖：不要把信念标记直接加入随机直发池；玩家应拿到一个不在场的善良角色标记，信念本体由说书人记录。
+    - 开局配置：爪牙都是信念，请核对标记。
 reminders: []
 remindersGlobal:
   - 是信念

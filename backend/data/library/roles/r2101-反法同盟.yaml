@@ -26,6 +26,7 @@ setupMeta:
     type: minion
     roleName: 反法同盟
   setupNotes:
+    - 开局配置：爪牙都是反法同盟，请核对标记。
     - 配置调整：外来者数量 +1。
 reminders:
   - 死亡

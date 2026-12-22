@@ -16,6 +16,7 @@ setupMeta:
     actualRoleType: outsider
     shownRoleTypes:
       - townsfolk
+    keepsAbility: true
     note: 身份覆盖：不要把双生子标记直接加入随机直发池；玩家应拿到一个在场的镇民标记，双生子本体由说书人记录。
   configurationAdjustments: []
   setupNotes:

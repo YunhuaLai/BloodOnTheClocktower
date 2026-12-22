@@ -25,8 +25,9 @@ setupMeta:
       note: 配置调整：外来者数量 -1 到 +1。
   typeFilledBy:
     type: outsider
-    roleName: 合并
+    roleName: 合并 ¶
   setupNotes:
+    - 开局配置：外来者都是合并 ¶，请核对标记。
     - 配置调整：外来者数量 -1 到 +1。
 reminders: []
 remindersGlobal:

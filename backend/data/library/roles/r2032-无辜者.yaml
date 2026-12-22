@@ -16,6 +16,7 @@ setupMeta:
     actualRoleType: outsider
     shownRoleTypes:
       - townsfolk
+    keepsAbility: true
     note: 身份覆盖：不要把无辜者标记直接加入随机直发池；玩家应拿到一个镇民标记，无辜者本体由说书人记录。
   configurationAdjustments: []
   setupNotes:

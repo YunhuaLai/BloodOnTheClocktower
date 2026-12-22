@@ -256,3 +256,53 @@ test("every covered character of a published script has a marker that is read as
     assert.deepEqual(own, [role.id], role.name);
   }
 });
+
+test("no character is in a plan twice, whatever was asked for, but for the ones a text makes several of", async (t) => {
+  const { planner: { setupCandidates } } = await loadNotes(t);
+  for (const id of ["s001", "s022", "s041", "s047", "s051"]) {
+    const pool = scriptPool(scripts.find((script) => script.id === id));
+    const dealable = pool.filter(({ setupMeta }) => setupMeta.randomAssignable);
+    for (const count of [7, 10, 13]) {
+      for (const role of dealable) {
+        for (const { ids, cover = [] } of setupCandidates(pool, count, [role.id], [])) {
+          assert.ok(ids.includes(role.id));
+          assert.equal(new Set(ids).size, count, `${id} ${count} 人 ${role.name}`);
+          assert.ok(cover.every((other) => !ids.includes(other)));
+          assert.equal(new Set(cover.filter((other) => other !== "r365")).size, cover.filter((other) => other !== "r365").length);
+        }
+      }
+    }
+  }
+});
+
+test("applying a plan brings the reminder about the covered characters along, saved or straight away", async (t) => {
+  const { actions, alerts, app, startGame } = await loadNotes(t);
+  const root = { querySelector: () => ({ selectedOptions: [] }) };
+  const tap = (action, index) => actions.applySetupPlan({ closest: () => root, dataset: { index } }, action);
+  const reminder = /^1 名恶魔（绮月）、1 名爪牙（凶星）拿的是镇民标记，已多发 2 个镇民：请选好玩家，放上他们真实身份的标记。\n绮月：开局配置：爪牙都是凶星/;
+  for (const saved of [false, true]) {
+    const game = startGame("s041", 8);
+    tap("plan-generate");
+    if (saved) tap("plan-save", "0");
+    assert.match(app.innerHTML, /<p>1 名恶魔（绮月）、1 名爪牙（凶星）拿的是镇民标记/, "on the card, before it is applied");
+    assert.ok(!game().storyteller.setupNotes);
+    tap("plan-apply", saved ? "saved" : "0");
+    assert.match(game().storyteller.setupNotes, reminder);
+    assert.ok(game().players.every(({ trueRole }) => trueRole));
+    assert.equal(new Set(game().players.map(({ trueRole }) => trueRole)).size, 8);
+  }
+  assert.deepEqual(alerts, []);
+});
+
+test("卡扎力 and 堤丰之首: the storyteller is told that the minions are not in the bag", async (t) => {
+  const { actions, app, startGame } = await loadNotes(t);
+  for (const name of ["卡扎力", "堤丰之首"]) {
+    const role = named(name);
+    const game = startGame(scriptOf(role.id).id, 9);
+    game().players[0].trueRole = name;
+    const root = { querySelector: (query) => ({ selectedOptions: query.includes("required") ? [{ value: role.id }] : [] }) };
+    actions.applySetupPlan({ closest: () => root, dataset: {} }, "plan-generate");
+    assert.match(app.innerHTML, new RegExp(`${name} 会影响开局配置</strong>\\s*<p>开局配置：爪牙标记不放进袋子，换成善良角色标记`), "of the role in play");
+    assert.match(app.innerHTML, /<p>开局配置：爪牙标记不放进袋子/, "and on the plan");
+  }
+});

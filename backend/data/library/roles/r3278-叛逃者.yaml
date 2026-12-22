@@ -19,6 +19,7 @@ setupMeta:
     shownRoleTypes:
       - townsfolk
       - outsider
+    keepsAbility: true
     note: 身份覆盖：不要把叛逃者标记直接加入随机直发池；玩家应拿到善良阵营玩家标记，叛逃者本体由说书人记录。
   configurationAdjustments: []
   setupNotes:

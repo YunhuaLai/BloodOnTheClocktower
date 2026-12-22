@@ -9,7 +9,7 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
@@ -20,7 +20,8 @@ setupMeta:
   typeFilledBy:
     type: minion
     roleName: 雅各宾派
-  setupNotes: []
+  setupNotes:
+    - 开局配置：爪牙都是雅各宾派，请核对标记。
 reminders:
   - 死亡
 remindersGlobal: []

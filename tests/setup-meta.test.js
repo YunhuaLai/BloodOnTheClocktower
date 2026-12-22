@@ -58,7 +58,7 @@ test("a minion or demon number is not taken for the outsiders' in the same brack
 
 test("brackets that say nothing about numbers, and an ability that mentions them, change nothing", () => {
   for (const text of [
-    "[提线木偶会与恶魔邻座]", "[3名赌徒在场]", "[+0~2村夫，复数村夫中有一人醉酒]", "[你的爪牙都是凶星]", "[Wandering]",
+    "[提线木偶会与恶魔邻座]", "[3名赌徒在场]", "[+0~2村夫，复数村夫中有一人醉酒]", "[Wandering]",
     "你会得知两名玩家和一个外来者角色（或者你会得知没有外来者在场）。", "如果没有其他爪牙在场，你选择一名爪牙。",
     "【如果你抱起黑猫，你可以秘密猜测谁是恶魔，如果你猜测正确，你和他交换角色。】",
   ]) {
@@ -103,6 +103,24 @@ test("a text that makes everyone of a type the same character is read", () => {
   assert.equal("typeFilledBy" in infer("…[外来者都是同一种角色，+1或+2外来者]"), false);
   assert.equal("typeFilledBy" in infer("…[爪牙可能都是蛹]"), false);
   assert.deepEqual(roles.get("r364").setupMeta.typeFilledBy, { type: "minion", roleName: roles.get("r365").name });
+  // Said in words too: an ordinary character (白骨军团) is not dealt more than once.
+  assert.deepEqual(infer("…[+1爪牙，所有爪牙都是走私者]").setupNotes, ["开局配置：爪牙都是走私者，请核对标记。", "配置调整：爪牙数量 +1。"]);
+  assert.equal(roles.get("r4069").setupMeta.typeFilledBy.roleName, roles.get("r4069").name, "the text leaves out the ¶ of the name");
+});
+
+test("minions that are made on the first night: the storyteller is told to keep their tokens out of the bag", () => {
+  const told = [...roles.values()].filter((role) => role.setupMeta?.setupNotes.some((note) => note.includes("爪牙标记不放进袋子")));
+  assert.deepEqual(told.map((role) => role.name), ["卡扎力", "堤丰之首"]);
+});
+
+test("a covered player who does have the ability they believe in", () => {
+  const keeps = (ability) => infer(ability).identityOverlay.keepsAbility;
+  assert.equal(keeps("你以为你是一个镇民角色且拥有该角色能力。"), true);
+  assert.equal(keeps("你以为你是一个在场的镇民角色。你拥有他的能力。"), true);
+  for (const text of [
+    "你以为你是一个镇民角色，但其实你不是。", "你以为你是狩猎并拥有他的能力。你拥有的狩猎能力会产生错误信息。",
+    "你以为你是一个剧本外的善良角色并可能拥有该角色的能力。", "你以为你是一个镇民，但你不是。当你死亡时，恶魔会获得一个不在场恶魔能力。",
+  ]) assert.equal(keeps(text), undefined, text);
 });
 
 // Written by hand: the text gives a number, but the token itself goes to nobody, or it says more than numbers.
