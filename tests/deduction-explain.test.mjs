@@ -300,6 +300,32 @@ test("information that may as well be false does not contradict a Vortox", () =>
   assert.deepEqual(typesOf(explainWorld(world(7, [8]), [wrong], ctx, { held: [shown(3)] })), ["unexplained"]);
 });
 
+test("what an ability did is no information: a Vortox neither explains nor contradicts it", () => {
+  const ctx = eight({ 1: roles.fortuneTeller, 2: role("slayer", "猎手", "townsfolk") }, { pool: vortoxOrPo });
+  const wrong = sameTeam("wrong", 1, [3, 7], true);
+  const shot = (seat, value) => ({ ...sameTeam("shot", 2, [seat], value), kind: "demon_in_group", information: false });
+  // "3 did not die" holds and cannot be false. As information it would rule the Vortox out.
+  const held = explainWorld(world(7, [8]), [wrong], ctx, { held: [shot(3, false)] });
+  assert.deepEqual(typesOf(held), ["global_info_rule"]);
+  assert.equal(held.contradictable.size, 0);
+  const told = explainWorld(world(7, [8]), [wrong], ctx, { held: [{ ...shot(3, false), information: undefined }] });
+  assert.deepEqual(typesOf(told), ["unexplained"]);
+  // "3 died" is false in this world, and a Vortox does not kill for the Slayer.
+  assert.deepEqual(typesOf(explainWorld(world(7, [8]), [shot(3, true)], ctx)), ["unexplained"]);
+});
+
+test("a Vortox does not explain an answer that is true in spite of the ability's own error", () => {
+  const ctx = eight({ 1: role("tiefling", "提夫林", "townsfolk") }, { pool: vortoxOrPo });
+  // 1 chose the evil 8: the ability gives a wrong number. 7 is the one evil player in between.
+  const count = (value) => ({
+    ...sameTeam("count", 1, [2, 3, 4, 5, 6, 7], value), kind: "clockwise_evil_count", targetSeat: 8, wrongIfTargetEvil: true,
+  });
+  const wrong = sameTeam("wrong", 2, [3, 7], true);
+  assert.deepEqual(typesOf(explainWorld(world(7, [8]), [count(1)], ctx)), ["unexplained"]);
+  const both = eight({ 1: role("tiefling", "提夫林", "townsfolk"), 2: roles.chef }, { pool: vortoxOrPo });
+  assert.deepEqual(typesOf(explainWorld(world(7, [8]), [wrong], both, { held: [count(2)] })), ["global_info_rule"]);
+});
+
 test("the drunk is no townsfolk: their information may hold under a Vortox", () => {
   const claims = { 1: roles.fortuneTeller, 2: roles.chef, 4: role("monk", "僧侣", "townsfolk") };
   const ctx = eight(claims, { pool: [...vortoxOrPo, roles.drunk] });

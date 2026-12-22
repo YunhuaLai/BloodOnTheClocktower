@@ -59,12 +59,16 @@ const SOLVER_EXACT_MARGIN = 30;
 
 // Search nodes for a whole analysis, spent on the most promising worlds first (scorer.js).
 const SOLVER_TOTAL_NODE_LIMIT = 100000;
+// How many worlds, the most promising ones, keep their problems between the two passes (about 25 KB
+// each). The others build them again: slower, same result.
+const SOLVER_CACHED_WORLDS = 4000;
 
 // Summary weights (summary.js): a world weighs exp(-(cost - best) / SUMMARY_TEMPERATURE).
 const SUMMARY_TEMPERATURE = 6;
 
 export {
   COSTS,
+  SOLVER_CACHED_WORLDS,
   SOLVER_EXACT_MARGIN,
   SOLVER_NODE_LIMIT,
   SOLVER_TOTAL_NODE_LIMIT,

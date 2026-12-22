@@ -309,7 +309,7 @@ class State {
         return;
       }
 
-      const seat = seats.get(item.seat) || { seatWide: Infinity, separate: 0, dearest: 0, slots: new Set() };
+      const seat = seats.get(item.seat) || { seatWide: Infinity, separate: 0, dearest: 0, slots: new Set(), each: new Map() };
       let single = Infinity;
       let cheapestEach = Infinity;
       const poisonSlots = [];
@@ -341,7 +341,12 @@ class State {
         }
       });
       poisonSlots.forEach((slot) => seat.slots.add(slot));
-      seat.separate += cheapestEach;
+      // A failure that a rule also contradicts is two items, and one hypothesis may cover both.
+      const counted = seat.each.get(item.observation) || 0;
+      if (cheapestEach > counted) {
+        seat.each.set(item.observation, cheapestEach);
+        seat.separate += cheapestEach - counted;
+      }
       seat.dearest = Math.max(seat.dearest, single);
       seats.set(item.seat, seat);
     });
@@ -468,9 +473,10 @@ function greedyCover(problem) {
 
 /**
  * Cheapest set of hypotheses covering every item (fixed hypotheses always included).
- * Returns { indexes, cost, complete, fallback, approximate, nodes }. complete is false when some
- * requirement cannot be met; fallback when the node budget ran out; approximate when the cost may
- * be above the minimum (fallback, or the cutoff skipped the search).
+ * Returns { indexes, cost, complete, fallback, approximate, nodes, bound }. complete is false when
+ * some requirement cannot be met; fallback when the node budget ran out; approximate when the cost may
+ * be above the minimum (fallback, or the cutoff skipped the search). bound: a cutoff below it would
+ * skip the search and return the greedy cover; -Infinity when no cutoff can.
  */
 function solveCover(problem, options = {}) {
   const solution = searchCover(problem, options);
@@ -479,13 +485,18 @@ function solveCover(problem, options = {}) {
 }
 
 function searchCover(problem, { nodeLimit = SOLVER_NODE_LIMIT, cutoff = Infinity }) {
+  // Kept with the problem: the two passes over a world start from the same greedy cover.
   problem.greedy ||= greedyCover(problem);
   const { order, rootCost, ...greedy } = problem.greedy;
+  const bound = greedy.complete ? rootCost : -Infinity;
 
   // The greedy cover is good enough when it costs no more than any cover must, or when even the
   // cheapest cover would be past the cutoff.
-  if (greedy.complete && (greedy.cost <= rootCost || rootCost > cutoff)) {
-    return { ...greedy, fallback: false, approximate: greedy.cost > rootCost, nodes: 0 };
+  if (greedy.cost <= bound || bound > cutoff) {
+    return { ...greedy, fallback: false, approximate: greedy.cost > bound, nodes: 0, bound };
+  }
+  if (nodeLimit <= 0) {
+    return { ...greedy, fallback: true, approximate: true, nodes: 0, bound };
   }
 
   problem.link();
@@ -541,6 +552,7 @@ function searchCover(problem, { nodeLimit = SOLVER_NODE_LIMIT, cutoff = Infinity
     fallback: aborted,
     approximate: aborted,
     nodes,
+    bound,
   };
 }
 

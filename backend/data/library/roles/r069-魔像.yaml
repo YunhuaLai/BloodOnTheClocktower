@@ -126,3 +126,4 @@ abilityData:
             - hit_demon
             - answer
             - value
+        information: false

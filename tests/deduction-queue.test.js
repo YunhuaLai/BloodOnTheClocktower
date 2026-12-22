@@ -103,6 +103,14 @@ test("an error, a crash or unusable input fails only that job", async () => {
   assert.equal(JSON.parse(await fine).name, "fine");
 });
 
+test("a run out of memory says so, and the next job gets a new thread", async () => {
+  const queue = createQueue({ maxOldGenerationSizeMb: 16 });
+  const filling = queue.analyze(job({ act: "fill" }));
+  const next = queue.analyze(job({ name: "next" }));
+  await assert.rejects(filling, code("memory"));
+  assert.equal(JSON.parse(await next).name, "next");
+});
+
 test("the limiter counts per key and starts over after the window", () => {
   let time = 0;
   const limiter = createRateLimiter({ limit: 2, windowMs: 60_000, now: () => time });

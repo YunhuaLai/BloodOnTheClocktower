@@ -37,6 +37,7 @@ const VIGORMORTIS = role("r080");
 const NO_DASHII = role("r082");
 const VORTOX = role("r083");
 const IMP = role("r021");
+const BARON = role("r019");
 
 const townsfolk = { id: "t", name: "镇民", type: "townsfolk" };
 const outsider = { id: "o", name: "外来者", type: "outsider" };
@@ -367,6 +368,7 @@ function cheapestByHand(problem) {
       distinct("demonRole") > 1 ||
       distinct("hiddenRole") > problem.hiddenCapacity ||
       new Set(limits).size < limits.length ||
+      !problem.fixed.every(has) ||
       chosen.filter(({ kind }) => kind === "drunk").length > problem.maxDrunks ||
       !problem.items.every(
         ({ candidates, when, need }) => (when && !when.every(has)) || candidates.filter(has).length >= need,
@@ -395,9 +397,11 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
   };
   const poison = (fields) => ({ kind: "poison", slot: {}, price: COSTS.poisonFirstNight, limit: null, ...fields });
 
-  for (let round = 0; round < 1500; round += 1) {
+  let checked = 0;
+  for (let round = 0; round < 6000; round += 1) {
     const problem = new Problem({ maxDrunks: random(3), minionCapacity: 1, hiddenCapacity: random(3) });
     const seatCount = 2 + random(3);
+    const density = 1 + random(4);
     // Hypotheses that reach several seats: two demon roles, a hidden good role, the drunk among the targets.
     const shared = [
       poison({ id: "nd", seat: null, shared: true, wide: true, demonRole: "nd" }),
@@ -412,8 +416,9 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
           poison({ id: `sweetheart:${seat}`, seat, source: "s", wide: true, limit: "s|", hiddenRole: "s" }),
           { id: `drunk:${seat}`, kind: "drunk", seat },
           { id: `drunk:${1 + random(seatCount)}`, kind: "drunk" },
+          { id: `misregister:${seat}:${number}`, kind: "misregister", seat },
           ...shared,
-        ].filter(() => random(3) > 0);
+        ].filter(() => random(5) < density);
         const candidates = pool.map((item) =>
           problem.hypothesis(item.kind === "drunk" ? { ...item, seat: Number(item.id.split(":")[1]) } : item),
         );
@@ -423,23 +428,27 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
     }
     // What the global rule, a drunk, or both together contradict.
     const conditions = [...problem.indexById].filter(([id]) => /^(rule|drunk)/.test(id)).map(([, index]) => index);
-    for (let count = random(4); count > 0 && conditions.length; count -= 1) {
-      const seat = 1 + random(seatCount);
-      const when = new Set([conditions[random(conditions.length)], conditions[random(random(2) ? conditions.length : 1)]]);
-      problem.addItem({
-        observation: {},
-        seat,
-        need: 1,
-        when: [...when],
-        candidates: [
-          problem.hypothesis({ id: `drunk:${seat}`, kind: "drunk", seat }),
-          problem.hypothesis({ id: `unexplained:held${count}`, kind: "unexplained", seat }),
-        ],
-      });
+    const failures = [...problem.items];
+    if (problem.indexById.has("rule") && random(3) === 0) {
+      problem.fixed.push(problem.indexById.get("rule"));
     }
-    if (problem.hypotheses.length > 15) {
+    for (let count = random(4); count > 0 && conditions.length; count -= 1) {
+      // Something that held, or a failure that is contradicted as well.
+      const failure = random(2) ? failures[random(failures.length)] : null;
+      const seat = failure ? failure.seat : 1 + random(seatCount);
+      const when = new Set([conditions[random(conditions.length)], conditions[random(random(2) ? conditions.length : 1)]]);
+      const candidates = failure
+        ? failure.candidates.filter((index) => problem.hypotheses[index].kind !== "rule")
+        : [
+            problem.hypothesis({ id: `drunk:${seat}`, kind: "drunk", seat }),
+            problem.hypothesis({ id: `unexplained:held${count}`, kind: "unexplained", seat }),
+          ];
+      problem.addItem({ observation: failure?.observation || {}, seat, need: 1, when: [...when], candidates });
+    }
+    if (problem.hypotheses.length > 13) {
       continue;
     }
+    checked += 1;
 
     const solution = solveCover(problem);
     const cheapest = cheapestByHand(problem);
@@ -447,6 +456,7 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
     assert.equal(solution.cost, cheapest, `round ${round}`);
     assert.ok(problem.greedy.rootCost <= cheapest, `round ${round}: bound ${problem.greedy.rootCost}, cost ${cheapest}`);
   }
+  assert.ok(checked > 2000, `${checked} problems small enough to check`);
 });
 
 test("下界：全局规则与某座位自己的失败可以共用同一个酒鬼假设", () => {
@@ -479,21 +489,41 @@ test("下界：两名酒鬼推翻同一座位的信息时，一个假设可以�
   assert.ok(problem.greedy.rootCost <= solution.cost, `${problem.greedy.rootCost}`);
 });
 
-test("两遍搜索之间只保留还可能胜出的开局方案，不保留只在建立和求解时用的索引", () => {
-  // Baron in the pool: with two outsider claims beyond the slots his setup wins, otherwise the standard one.
-  const BARON = role("r019");
-  const kept = (claims) => {
-    const cache = {};
-    const ctx = context([BARON, SAILOR], { claims, count: 8 });
-    const explained = explainWorld(world(7, [8]), [], ctx, { cache, held: [] });
-    return { explained, setups: cache.prepared.setups };
-  };
-  const plain = kept({ 1: outsider, 2: null });
-  assert.deepEqual(plain.setups.map(({ constraints }) => constraints.setupOption), [null]);
-  const baron = kept({ 1: outsider, 2: { ...outsider, id: "o2" }, 3: { ...outsider, id: "o3" } });
-  assert.deepEqual(baron.explained.violations, []);
-  assert.deepEqual(baron.setups.map(({ constraints }) => constraints.setupOption?.role.name), ["男爵"]);
-  [...plain.setups, ...baron.setups].forEach(({ problem }) => {
-    assert.deepEqual([problem.covers, problem.exposes, problem.indexById, problem.malfunctions], [null, null, null, null]);
+test("下界：同一条信息占两个条目时，一个假设可以同时解释", () => {
+  // Under a Vortox (fixed here) a failure that cannot be false is also contradicted information.
+  const problem = new Problem({ maxDrunks: 0, minionCapacity: 1 });
+  const rule = problem.hypothesis({ id: "rule", kind: "rule", seat: null, demonRole: "vortox" });
+  problem.fixed.push(rule);
+  const observation = {};
+  const spy = problem.hypothesis({ id: "misregister:2:a", kind: "misregister", seat: 1, minionRole: { roleId: "spy", pin: 2 } });
+  const unexplained = problem.hypothesis({ id: "unexplained:a", kind: "unexplained", seat: 1 });
+  problem.addItem({ observation, seat: 1, need: 1, candidates: [spy, unexplained] });
+  problem.addItem({ observation, seat: 1, need: 1, candidates: [spy, unexplained], when: [rule] });
+  assert.equal(solveCover(problem).cost, COSTS.globalInfoRule + COSTS.misregisterHidden);
+  assert.equal(problem.greedy.rootCost, COSTS.globalInfoRule + COSTS.misregisterHidden);
+});
+
+test("建好的问题不带只在建立时用的索引", () => {
+  const cache = {};
+  const claims = { 1: outsider, 2: { ...outsider, id: "o2" }, 3: { ...outsider, id: "o3" } };
+  const ctx = context([BARON, SAILOR], { claims, count: 8 });
+  explainWorld(world(7, [8]), [], ctx, { cache, held: [] });
+  assert.equal(cache.setups.length, 2);
+  cache.setups.forEach(({ problem }) => {
+    const { indexById, malfunctions, deniable } = problem;
+    assert.deepEqual([indexById, malfunctions, deniable], [null, null, null]);
   });
+});
+
+test("后面的开局方案可能更便宜却没搜完时，结果标为近似", () => {
+  // Two outsider claims beyond the slots: only the Baron's setup, the second one, is feasible.
+  const claims = { 1: outsider, 2: { ...outsider, id: "o2" }, 3: { ...outsider, id: "o3" } };
+  const ctx = context([BARON, SAILOR], { claims, count: 8 });
+  const cache = {};
+  const explain = (options) => explainWorld(world(7, [8]), [], ctx, { cache, held: [], ...options });
+  assert.deepEqual([explain({}).violations, explain({}).approximate], [[], false]);
+  // The same choice, with a cheaper first setup the budget did not reach.
+  cache.setups[0].constraints = { ...cache.setups[0].constraints, violations: [] };
+  cache.setups[0].problem.greedy = { ...cache.setups[0].problem.greedy, cost: 5, rootCost: -1 };
+  assert.equal(explain({ nodeLimit: 0 }).approximate, true);
 });

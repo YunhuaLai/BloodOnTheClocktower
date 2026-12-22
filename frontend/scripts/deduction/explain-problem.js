@@ -43,7 +43,15 @@ const fixedCosts = {
  * malfunctions: observation -> the poisonings that could spoil it (malfunction-sources.js).
  */
 class Problem {
-  constructor({ maxDrunks, minionCapacity, hiddenCapacity = 0, successorSeat = null, malfunctions = new Map() }) {
+  constructor({
+    world = null,
+    maxDrunks,
+    minionCapacity,
+    hiddenCapacity = 0,
+    successorSeat = null,
+    malfunctions = new Map(),
+  }) {
+    this.world = world;
     this.malfunctions = malfunctions;
     this.successorSeat = successorSeat;
     this.hypotheses = [];
@@ -55,6 +63,16 @@ class Problem {
     this.maxDrunks = maxDrunks;
     this.minionCapacity = minionCapacity;
     this.hiddenCapacity = hiddenCapacity;
+    // Observation -> whether it can be false in the world (explain-candidates.js).
+    this.deniable = new Map();
+  }
+
+  // Complete: drops what only building it needs, as thousands of problems are kept at a time.
+  seal() {
+    this.indexById = null;
+    this.deniable = null;
+    this.malfunctions = null;
+    return this;
   }
 
   hypothesis(descriptor) {
@@ -73,13 +91,7 @@ class Problem {
     return index;
   }
 
-  // Thousands of worlds keep their problems between two passes (scorer.js), so what only building or
-  // only solving needs is freed: finish() after building, link() / unlink() around a search.
-  finish() {
-    this.indexById = null;
-    this.malfunctions = null;
-  }
-
+  // covers and exposes are larger than all the rest, so they exist only while solving.
   link() {
     if (this.covers) {
       return;

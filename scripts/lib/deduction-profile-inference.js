@@ -90,6 +90,7 @@ const explicitSupportedProfiles = {
         type: "demon_in_group",
         seats: { source: "target", keys: ["seat"] },
         value: { source: "result", keys: ["hit_demon", "answer", "value"] },
+        information: false,
       },
     ],
   },
@@ -109,6 +110,7 @@ const explicitSupportedProfiles = {
         seat: targetSeat,
         role: { source: "target", keys: ["role", "character", "claim"] },
         value: { source: "result", keys: ["correct", "answer", "value"] },
+        information: false,
       },
     ],
   },
@@ -442,6 +444,7 @@ function inferBySchema(abilityData, roleData = {}) {
         type: "demon_in_group",
         seats: { source: "target", keys: ["seat"] },
         value: { source: "result", keys: ["hit_demon", "answer", "value"] },
+        information: false,
       },
     ]);
   }
