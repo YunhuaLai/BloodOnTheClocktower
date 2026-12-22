@@ -9,6 +9,7 @@ import {
   hasWornOff,
   isProtector,
   isSeatField,
+  keepsMinionAbility,
   mayDieOfChoice,
 } from "./night-effects.js";
 import { IMPAIRMENTS, normalizeMarks } from "./night-marks.js";
@@ -66,11 +67,18 @@ function changePlayer(player, change) {
 }
 
 /** The condition that the marks in force leave the player of `mark` with. */
+const getSettled = (marks, mark) =>
+  marks.filter((item) => item.playerId === mark.playerId && !item.off && isImpairment(item.kind)).pop()?.kind || mark.before;
+
 function settleCondition(game, marks, mark) {
-  const player = playerById(game, mark.playerId);
-  const left = marks.filter((item) => item.playerId === mark.playerId && !item.off && isImpairment(item.kind)).pop();
-  changePlayer(player, (item) => { item.condition = left?.kind || mark.before; });
+  const condition = getSettled(marks, mark);
+  changePlayer(playerById(game, mark.playerId), (item) => { item.condition = condition; });
 }
+
+/** A minion killed by 亡骨魔 keeps the ability: what it does to others does not end with the death. */
+const keepsAbility = (player, killer, game) => keepsMinionAbility(killer) && getRealRole(player, game)?.type === "minion";
+const isKeptDeath = (mark, game) =>
+  mark.kind === "dead" && keepsAbility(playerById(game, mark.playerId), readKey(mark.by).role, game);
 
 /** Presses the button `kind` of a row, or takes it back when it was pressed. The caller saves, so it is one step to undo. */
 export function applyMark(game, { playerId, by, night }, kind) {
@@ -85,7 +93,7 @@ export function applyMark(game, { playerId, by, night }, kind) {
   const dueTo = (death) => (mark) => {
     const { playerId: sourceId, role } = readKey(mark.by);
     return isImpairment(mark.kind) && (
-      (death && sourceId === playerId && endsWithSource(role, effectOf(mark))) ||
+      (death && sourceId === playerId && endsWithSource(role, effectOf(mark)) && !keepsAbility(player, readKey(by).role, game)) ||
       (mark.playerId === playerId && mark.by === by && mark.night < now && Boolean(effectOf(mark)?.victimDies)));
   };
   const end = (test) => marks.filter((mark) => !mark.off && test(mark)).forEach((mark) => {
@@ -93,6 +101,8 @@ export function applyMark(game, { playerId, by, night }, kind) {
     settleCondition(game, marks, mark);
   });
   const resume = (test) => marks.filter((mark) => mark.off === now && test(mark)).forEach((mark) => {
+    // The storyteller has changed the condition since: it stays as they set it.
+    if (playerById(game, mark.playerId).condition !== getSettled(marks, mark)) return;
     delete mark.off;
     settleCondition(game, marks, mark);
   });
@@ -128,20 +138,22 @@ export function applyMark(game, { playerId, by, night }, kind) {
   syncAutoGhostVotes(game);
 }
 
-/** The poisonings that are over once the game has got to `phaseNumber`: worn off, or their source has died. */
-function getEndingMarks(game, phaseNumber, marks = getMarks(game)) {
+/** The poisonings that are over once the game has got to `phase`: worn off, or their source has died. */
+function getEndingMarks(game, phase, marks = getMarks(game)) {
   return marks.filter((mark) => {
     if (!isImpairment(mark.kind) || mark.off) return false;
     const { playerId, role } = readKey(mark.by);
     const source = playerById(game, playerId);
-    return hasWornOff(effectOf(mark), mark.night, phaseNumber) ||
-      ((!source || isDead(source)) && endsWithSource(role, effectOf(mark)));
+    const isKept = marks.some((other) => other.playerId === playerId && isKeptDeath(other, game));
+    return hasWornOff(effectOf(mark), mark.night, phase) ||
+      ((!source || isDead(source)) && !isKept && endsWithSource(role, effectOf(mark)));
   });
 }
 
-/** 「3号 中毒（投毒者）」 for each of them, to say beforehand what going on to that phase will change. */
-export function describeEndingMarks(game, phaseNumber = Number(game.phaseNumber)) {
-  return getEndingMarks(game, phaseNumber).map((mark) => {
+/** 「3号 中毒（投毒者）」 for each of them, to say beforehand what going on to the next phase will change. */
+export function describeEndingMarks(game) {
+  const now = Number(game.phaseNumber);
+  return getEndingMarks(game, game.phaseType === "night" ? { type: "day", number: now } : { type: "night", number: now + 1 }).map((mark) => {
     return `${playerById(game, mark.playerId).seat}号 ${mark.kind === "drunk" ? "醉酒" : "中毒"}（${readKey(mark.by).role?.name || "来源"}）`;
   }).join("、");
 }
@@ -151,9 +163,9 @@ export function endMarks(game) {
   if (!game.storyteller?.marks) return;
   const now = Number(game.phaseNumber);
   const marks = getMarks(game);
-  const ending = getEndingMarks(game, now, marks);
-  const left = marks.filter((mark) =>
-    !ending.includes(mark) && (mark.off ? mark.off === now : isImpairment(mark.kind) || mark.night === now));
+  const ending = getEndingMarks(game, { type: game.phaseType, number: now }, marks);
+  const left = marks.filter((mark) => !ending.includes(mark) &&
+    (mark.off ? mark.off === now : isImpairment(mark.kind) || mark.night === now || isKeptDeath(mark, game)));
   ending.forEach((mark) => settleCondition(game, left, mark));
   storeMarks(game, left);
 }
@@ -209,6 +221,9 @@ export function getMarkRows(items, keys, forms, game) {
       targetsOf(index).some((cell) => seatPlayers(cell.value, game).includes(player))
       ? [`${item.player.seat}号 ${item.role.name}${isImpaired(item.player) ? "（醉毒中）" : ""}今晚也选了他`]
       : []);
+  // The seats of a step that chose `target` tonight; 莽夫 asks for it of whoever chose him.
+  const isChosenBy = (target, playerId) => items.some((item, index) => isActing(item) && item.player.id === playerId &&
+    targetsOf(index).some((cell) => seatPlayers(cell.value, game).includes(target)));
   const endsWith = (player) => {
     const ended = marks.filter((mark) => isImpairment(mark.kind) && !mark.off && readKey(mark.by).playerId === player.id &&
       endsWithSource(readKey(mark.by).role, effectOf(mark)));
@@ -247,7 +262,7 @@ export function getMarkRows(items, keys, forms, game) {
       rows.push(rowOf(target, ["dead", "spared"], {
         isOpen: !on && sure === "tonight" && isAble,
         asks: "死亡",
-        note: [doomed.includes(target) ? "上次中毒，标完就恢复健康" : "", ...(on ? [] : [...protectors(target, index), ...endsWith(target)])].filter(Boolean).join("；"),
+        note: [doomed.includes(target) ? "上次中毒，标完就恢复健康" : "", ...(on ? [] : [...protectors(target, index), ...(keepsAbility(target, role, game) ? [] : endsWith(target))])].filter(Boolean).join("；"),
       }));
     });
 
@@ -276,11 +291,22 @@ export function getMarkRows(items, keys, forms, game) {
       const effect = getMalfunctions(targetRole).find((entry) => entry.victims === "choosers_of_source");
       if (!effect || target === player || isDead(target) || isImpaired(target)) return;
       const source = keyOf(target, targetRole);
-      if (marks.some((mark) => mark.by === source && mark.night === night && mark.playerId !== player.id)) return;
+      if (marks.some((mark) => mark.by === source && mark.night === night && mark.playerId !== player.id && isChosenBy(target, mark.playerId))) return;
       const state = effect.state || "poisoned";
       const on = markOf(player, [state, "well"], source);
       rows.push(rowOf(player, [state, "well"], {
         by: source, isOpen: !on && !item.dormantReason, asks: state === "drunk" ? "醉酒" : "中毒", state, note: `选中了 ${nameOf(target, game)}`,
+      }));
+    });
+
+    // Marked for choosing 莽夫, and then he was not chosen after all.
+    const isFirstStep = items.findIndex((other) => other.player === player && isActing(other)) === index;
+    marks.filter((mark) => isFirstStep && mark.playerId === player.id && mark.night === night && !mark.off && isImpairment(mark.kind) &&
+      effectOf(mark)?.victims === "choosers_of_source").forEach((mark) => {
+      const goon = playerById(game, readKey(mark.by).playerId);
+      if (goon && isChosenBy(goon, player.id)) return;
+      rows.push(rowOf(player, [mark.kind], {
+        by: mark.by, isOpen: true, isStale: true, asks: "", state: mark.kind, note: `标了${LABELS[mark.kind]}，但没有选中${goon ? ` ${nameOf(goon, game)}` : "他"}`,
       }));
     });
 
