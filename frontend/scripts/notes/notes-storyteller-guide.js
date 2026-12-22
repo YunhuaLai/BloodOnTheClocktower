@@ -1,7 +1,7 @@
 import { getDraftOrPlayer, clampNumber, onNotesSpaceChange } from "../notes-state.js";
 import { typeLabels } from "../state.js";
 import { escapeHtml } from "../utils.js";
-import { hasUnknownMalfunction } from "./night-effects.js";
+import { hasUnknownMalfunction, isHiddenDeath } from "./night-effects.js";
 import { nightReview } from "./night-review.js";
 import { formatPhaseLabel, getMaxSeatNumber } from "./notes-core.js";
 import {
@@ -399,10 +399,15 @@ function renderFabledStep(item, step, index) {
 
 const getNightForms = (items, game) => items.map((item) => (item.player ? buildNightRecord(item, game).form : null));
 
-// A role that poisons or intoxicates, but whose data does not say whom and how long: nothing to press, so say so.
-const renderMarkHint = ({ role, realRole }) => hasUnknownMalfunction(role) && !(realRole && isPretendAbility(realRole))
-  ? `<p class="story-guide-note">他的能力会让人中毒或醉酒：谁、多久，请在魔典里手动标记，到期也要手动恢复。</p>`
-  : "";
+// What there is no button for. A role that poisons or intoxicates, but whose data does not say whom and how long; and
+// a death that nobody is to know of: marked, the public screen would show it.
+function renderMarkHint({ role, realRole }) {
+  if (realRole && isPretendAbility(realRole)) return "";
+  return [
+    hasUnknownMalfunction(role) ? "他的能力会让人中毒或醉酒：谁、多久，请在魔典里手动标记，到期也要手动恢复。" : "",
+    isHiddenDeath(role) ? "死者会被当作存活：不要在魔典标死亡，公共屏幕会显示出来，请自己记下。" : "",
+  ].filter(Boolean).map((text) => `<p class="story-guide-note">${text}</p>`).join("");
+}
 
 function renderStep(item, game, step, index, markRows) {
   if (item.fabled) {

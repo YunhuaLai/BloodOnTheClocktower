@@ -54,8 +54,8 @@
   - 和 `information: false` 的区别：`information` 写在推理模板上，决定涡流能不能让这条记录为假；`told` 写在字段上，只决定夜间向导展示什么，推理不读它。`information: false` 引用的结果字段不能是 `told: true`（`npm run validate:data` 会检查）；反过来，`told: false` 不代表要写 `information: false`
 - `abilityData.interactionSchema.target.fields` 里的座位字段可以加 `dies`：选中的人当晚会不会死。夜间向导平时自己读能力文字（「选择一名玩家：他死亡」），在这一步给出「夜里死亡 / 没有死亡」；只有读错的角色才需要写
   - `dies: tonight`：会死。确认后没标的，天亮前核对会提醒（食人花生长后的第二名）
-  - `dies: maybe`：看情况。有按钮，但不提醒（浪劫的第二名、画皮）
-  - `dies: never`：不会因此在当晚死，不给按钮
+  - `dies: maybe`：看情况。有按钮，但不提醒（浪劫的第二名、军医、狂戮）
+  - `dies: never`：不会因此在当晚死，或死了也不能让人看出来（画皮），不给按钮
   - 推理不读它。谁会中毒、醉酒，持续多久，不写在这里，写在下面的 `malfunction_source`；向导按它给出「中毒」「醉酒」按钮并在到期时恢复，没写的角色只提示说书人手动标记
 - `abilityData.deduction.worldEffects`（可选，手写）告诉推理模块这个角色在场时世界可以怎样变化。可以写在任何 `status` 下；没有 `deduction` 的角色先补 `status: world_effect` 和 `effectType`。每项一个 `type`，各类型的字段如下（以 `frontend/scripts/deduction/effects.js` 的 `WORLD_EFFECT_SPEC` 为准，`npm run validate:data` 会校验）：
 

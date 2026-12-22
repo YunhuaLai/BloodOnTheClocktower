@@ -15,12 +15,15 @@ const VICTIM = new RegExp(
   `${THEM}(?:会|将|都|全部|立刻|立即|便|则|当晚|今晚|在当晚)*(?:死亡|死去)|将${THEM}杀[害死]|(?:其中|他们中)一名玩家死亡|则都死亡|你们两个可能同时死亡`);
 const ACTOR = /你(?:会|将|也|立刻|当晚)*死亡|你们两个可能同时死亡/;
 
-const clean = (text) => String(text || "")
-  .replace(/[[【［][^\]】］]*[\]】］]/g, "")
+const flatten = (text) => String(text || "")
   .replace(/\s+/g, "")
   .replace(/:/g, "：")
   .replace(/,/g, "，")
-  .replace(/;/g, "；");
+  .replace(/;/g, "；")
+  .replace(/\(/g, "（")
+  .replace(/\)/g, "）");
+/** Without what it says of the setup: 「[+1外来者]」. */
+const clean = (text) => flatten(text).replace(/[[【［][^\]】］]*[\]】］]/g, "");
 
 /** Whether whoever `pattern` stands for dies of the choice: "tonight", "maybe" (the text gives a condition) or "". */
 function readDeath(ability, pattern) {
@@ -63,14 +66,43 @@ export function getDeathFields(role) {
 /** Whether whoever acts may die of the choice (赌徒, 流莺). */
 export const mayDieOfChoice = (role) => Boolean(readDeath(role?.ability, ACTOR));
 
+/** Whether the ability kills without anybody noticing (画皮): 「他死亡但会被当作存活」. */
+export const isHiddenDeath = (role) => /死亡，?但会?被当作(?:仍然)?存活/.test(clean(role?.ability));
+
+/**
+ * Whether somebody of this type (外来者…) does not simply die of the ability: 「被该能力杀死的外来者变成邪恶的方古且你代替他死亡」.
+ */
+export const diesByProxy = (role, typeLabel) => Boolean(typeLabel) &&
+  new RegExp(`杀死的${typeLabel}[^。]*代替他死亡`).test(clean(role?.ability));
+
 /** The role's poisonings, as its data has them (../deduction/effects.js: WORLD_EFFECT_SPEC). */
 export function getMalfunctions(role) {
   return (role?.abilityData?.deduction?.worldEffects || []).filter((effect) => effect?.type === "malfunction_source");
 }
 
+// Where the text only speaks of the poisoned and the drunk: 「即使你已醉酒或中毒」「如果他醉酒或中毒」「不会中毒」「醉酒玩家」.
+const NOT_CAUSED = [
+  /(?:即使|如果|若|当(?![晚天夜日])|不受|免受|不会)[^，。：；]*(?:中毒|醉酒)/g,
+  /(?:中毒|醉酒)(?:[或和、](?:中毒|醉酒))?的?玩家/g,
+  /（[^）]*）/g,
+];
+
 /** Whether the role poisons or intoxicates somebody without its data saying whom and for how long. */
-export const hasUnknownMalfunction = (role) =>
-  role?.abilityData?.deduction?.effectType === "poison_drunk" && !getMalfunctions(role).length;
+export const hasUnknownMalfunction = (role) => !getMalfunctions(role).length &&
+  /中毒|醉酒/.test(NOT_CAUSED.reduce((text, pattern) => text.replace(pattern, ""), flatten(role?.ability)));
+
+/**
+ * The seats and roles such an ability may have hit, out of the cells of its record: those named for it (「中毒的镇民」),
+ * else whom it chose without killing. Null when nothing is recorded of that: it may be anybody.
+ */
+export function getUnknownVictimCells(role, cells) {
+  const deaths = getDeathFields(role);
+  const chosen = cells.filter(({ field, section }) =>
+    isSeatField(field) ? !deaths[field.key] : section === "target" && field.type === "role");
+  const named = chosen.filter(({ field }) => /毒|醉/.test(field.label));
+  const targets = chosen.filter(({ section }) => section === "target");
+  return [named, targets].find((found) => found.length) || null;
+}
 
 /** Whether whom the role chooses is kept safe for the night, not from an execution: worth knowing before they are marked. */
 export const isProtector = (role) => !/处决/.test(role?.ability || "") &&

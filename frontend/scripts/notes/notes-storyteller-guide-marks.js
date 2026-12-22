@@ -1,11 +1,15 @@
 import { getRoleById } from "../catalog-helpers.js";
 import { isDeadStatus } from "../deduction/deaths.js";
 import { getPlayerDraft } from "../notes-state.js";
+import { typeLabels } from "../state.js";
 import { escapeHtml } from "../utils.js";
 import {
   actsWhenDead,
+  diesByProxy,
   getDeathFields,
   getMalfunctions,
+  getUnknownVictimCells,
+  hasUnknownMalfunction,
   endsWithSource,
   hasWornOff,
   isProtector,
@@ -43,6 +47,8 @@ function readKey(by) {
 }
 
 const effectOf = (mark) => getMalfunctions(readKey(mark.by).role)[0];
+/** Whether nothing but the storyteller ends it. */
+const isEndless = (mark) => Boolean(mark.kept) || effectOf(mark)?.lasts === "rest_of_game";
 
 /** Who the player really is: the role of a 「是X」 marker before 真实身份. */
 function getRealRole(player, game) {
@@ -133,7 +139,7 @@ function getLoss(player, role, marks, game, except) {
 /** Whether the source of `mark` has lost the ability that it comes from. */
 function isLost(mark, marks, game) {
   const { playerId, role } = readKey(mark.by);
-  return endsWithSource(effectOf(mark)) && getLoss(playerById(game, playerId), role, marks, game) !== "";
+  return !mark.kept && endsWithSource(effectOf(mark)) && getLoss(playerById(game, playerId), role, marks, game) !== "";
 }
 
 /** Whether `mark` is over before its time: lost, or 普卡's victim has died of it, or been kept alive. */
@@ -154,12 +160,13 @@ function endOver(game, marks, values = {}) {
   }
 }
 
+/** Brings back a mark that was over, unless the storyteller has changed the condition since: it stays as they set it. */
 function resume(game, marks, mark) {
-  // The storyteller has changed the condition since: it stays as they set it.
-  if (playerById(game, mark.playerId).condition !== getSettled(marks, mark)) return;
+  if (playerById(game, mark.playerId).condition !== getSettled(marks, mark)) return false;
   delete mark.off;
   delete mark.lost;
   settleCondition(game, marks, mark);
+  return true;
 }
 
 /** Presses the button `kind` of a row, or takes it back when it was pressed. The caller saves, so it is one step to undo. */
@@ -167,7 +174,8 @@ export function applyMark(game, { playerId, by, night }, kind) {
   const player = playerById(game, playerId);
   let marks = getMarks(game);
   const isOwn = (mark) => mark.by === by && mark.night === night && !mark.off;
-  const wasOn = marks.some((mark) => isOwn(mark) && mark.playerId === playerId && mark.kind === kind);
+  const isKind = (mark) => (kind === "kept" ? Boolean(mark.kept) : mark.kind === kind);
+  const wasOn = marks.some((mark) => isOwn(mark) && mark.playerId === playerId && isKind(mark));
   // What a mark has ended goes on when that mark is taken back.
   const ended = marks.filter((mark) => mark.off === Number(game.phaseNumber) && !mark.lost && isOver(mark, marks, game));
   const remove = (test) => {
@@ -186,6 +194,10 @@ export function applyMark(game, { playerId, by, night }, kind) {
       if (kind === "dead") changePlayer(player, (item) => applyStatusChange(item, "night-dead", game));
       add();
     }
+  } else if (kind === "kept") {
+    remove((mark) => isOwn(mark) && mark.playerId === playerId && mark.kept);
+    const { before } = marks.find((mark) => mark.playerId === playerId && isInForce(mark)) || {};
+    if (!wasOn) add({ kind: player.condition, before, kept: true });
   } else {
     // One victim a night: the next one picked takes the place of the last.
     const isSingle = getMalfunctions(readKey(by).role)[0]?.scope !== "every_victim";
@@ -206,28 +218,32 @@ export function applyMark(game, { playerId, by, night }, kind) {
 
 /**
  * The grimoire was changed outside the guide, by hand or by a vote: what has lost its source is over. Changed back in the
- * same phase (a slip, a name typed letter by letter, a vote corrected), it goes on.
+ * same phase (a slip, a name typed letter by letter, a vote corrected), it goes on. A mark whose player was changed by
+ * hand goes for good: kept, it would take the same condition, set by hand for another reason, for its own.
  */
 export function settleMarks(game) {
   if (!game?.storyteller?.marks) return;
-  const marks = getMarks(game);
-  const before = JSON.stringify(marks);
+  let marks = getMarks(game);
   marks.filter((mark) => mark.off === Number(game.phaseNumber) && mark.lost === game.phaseType && !isOver(mark, marks, game))
-    .forEach((mark) => resume(game, marks, mark));
+    .forEach((mark) => { if (!resume(game, marks, mark)) marks = marks.filter((item) => item !== mark); });
   endOver(game, marks, { lost: game.phaseType });
-  if (JSON.stringify(marks) !== before) storeMarks(game, marks);
+  if (JSON.stringify(marks) !== JSON.stringify(normalizeMarks(game.storyteller.marks).marks)) storeMarks(game, marks);
 }
+
+const sourceOf = (mark) => readKey(mark.by).role?.name || "来源";
 
 /** The poisonings that are over once the game has got to `phase`: worn off, or their source has lost the ability. */
 const getEndingMarks = (game, phase, marks = getMarks(game)) => marks.filter((mark) =>
-  isInForce(mark) && (hasWornOff(effectOf(mark), mark.night, phase) || isLost(mark, marks, game)));
+  isInForce(mark) && !mark.kept && (hasWornOff(effectOf(mark), mark.night, phase) || isLost(mark, marks, game)));
 
 /** 「3号 中毒（投毒者）」 for each of them, to say beforehand what going on to the next phase will change. */
 export function describeEndingMarks(game) {
   const now = Number(game.phaseNumber);
-  return getEndingMarks(game, game.phaseType === "night" ? { type: "day", number: now } : { type: "night", number: now + 1 }).map((mark) => {
-    return `${playerById(game, mark.playerId).seat}号 ${LABELS[mark.kind]}（${readKey(mark.by).role?.name || "来源"}）`;
-  }).join("、");
+  const marks = getMarks(game);
+  const ending = getEndingMarks(game, game.phaseType === "night" ? { type: "day", number: now } : { type: "night", number: now + 1 }, marks);
+  const left = marks.filter((mark) => !ending.includes(mark));
+  return ending.filter((mark) => getSettled(left, mark) !== mark.kind)
+    .map((mark) => `${playerById(game, mark.playerId).seat}号 ${LABELS[mark.kind]}（${sourceOf(mark)}）`).join("、");
 }
 
 /** The game has gone on to a later phase: whoever is no longer poisoned recovers, and last night's marks are done with. */
@@ -308,11 +324,14 @@ export function getMarkRows(items, keys, forms, game) {
     targetsOf(index).some((cell) => seatPlayers(cell.value, game).includes(target)));
   // What ends with the ability of `player`: their own effects, and those of whom 亡骨魔 lets keep the ability.
   const endsWith = (player, what, own) => {
-    const seats = marks.filter((mark) => {
+    const gone = marks.filter((mark) => {
       const { playerId, role } = readKey(mark.by);
-      return isInForce(mark) && mark.by !== own && endsWithSource(effectOf(mark)) && !(what === "死亡" && actsWhenDead(role)) &&
+      return isInForce(mark) && !mark.kept && mark.by !== own && endsWithSource(effectOf(mark)) && !(what === "死亡" && actsWhenDead(role)) &&
         [playerId, isDead(playerById(game, playerId)) && getKeeper(playerId, marks, game).playerId].includes(player.id);
-    }).map((mark) => `${playerById(game, mark.playerId).seat}号`);
+    });
+    // Whoever somebody else has poisoned as well does not recover.
+    const seats = gone.filter((mark) => !isImpairment(getSettled(marks.filter((item) => !gone.includes(item)), mark)))
+      .map((mark) => `${playerById(game, mark.playerId).seat}号`);
     return seats.length ? `他${what}时，${[...new Set(seats)].join("、")}同时恢复` : "";
   };
 
@@ -347,10 +366,12 @@ export function getMarkRows(items, keys, forms, game) {
     dying.forEach((sure, target) => {
       const on = markOf(target, ["dead", "spared"]);
       if (isDead(target) && !on) return;
+      const type = typeLabels[getRealRole(target, game)?.type];
+      const isProxied = diesByProxy(role, type);
       rows.push(rowOf(target, ["dead", "spared"], {
-        isOpen: !on && sure === "tonight" && isAble,
+        isOpen: !on && sure === "tonight" && !isProxied && isAble,
         asks: "死亡",
-        note: [doomed.includes(target) ? "上次中毒，标完就恢复健康" : "", ...(on ? [] : [...protectors(target, index), keepsAbility(target, role, game) ? "" : endsWith(target, "死亡")])].filter(Boolean).join("；"),
+        note: [isProxied && !on ? `他是${type}：成功时由别人代替他死亡，请按能力手动标` : "", doomed.includes(target) ? "上次中毒，标完就恢复健康" : "", ...(on ? [] : [...protectors(target, index), keepsAbility(target, role, game) ? "" : endsWith(target, "死亡")])].filter(Boolean).join("；"),
       }));
     });
 
@@ -364,10 +385,12 @@ export function getMarkRows(items, keys, forms, game) {
       const isSettled = (target) => Boolean(isSingle ? victims.some((other) => markOf(other, [state, "well"])) : markOf(target, [state, "well"]));
       victims.forEach((target) => {
         hits.add(target.id);
-        const isMarked = marks.some((mark) => mark.playerId === target.id && !mark.off && isImpairment(mark.kind));
+        // Poisoned by hand, or for good: another poison of the same kind would change nothing.
+        const causes = marks.filter((mark) => mark.playerId === target.id && isInForce(mark));
+        const isHeld = target.condition === state && (!causes.length || causes.some((mark) => isEndless(mark) && mark.kind === state));
         const isLasting = own.some((mark) => mark.playerId === target.id && mark.night < night && isImpairment(mark.kind)) && !effect.victimDies;
         const on = markOf(target, [state, "well"]);
-        if (!on && (isDead(target) || isLasting || (target.condition === state && !isMarked))) return;
+        if (!on && (isDead(target) || isLasting || isHeld)) return;
         if (!on && loss && endsWithSource(effect)) {
           isVoid = true;
           return;
@@ -380,6 +403,25 @@ export function getMarkRows(items, keys, forms, game) {
       // No button that would do nothing: a line instead that says why.
       if (isVoid) rows.push(rowOf(player, [], { label: nameOf(player, game), note: `${loss}，这次不会让人${LABELS[state]}` }));
     });
+
+    // It may poison somebody who is poisoned already, by a step that will heal them (寡妇 and 投毒者 on the same player):
+    // there is nothing left to set by hand in the grimoire, so the storyteller can say here that it stays.
+    if (hasUnknownMalfunction(role)) {
+      const cells = getUnknownVictimCells(role, cellsOf(index));
+      const isNamed = (target) => cells.some(({ field, value }) => (isSeatField(field)
+        ? seatPlayers(value, game).includes(target)
+        : Boolean(value) && getRoleByLooseName(value, game)?.id === getRealRole(target, game)?.id));
+      game.players.filter((target) => !cells || isNamed(target)).forEach((target) => {
+        hits.add(target.id);
+        const others = marks.filter((mark) => mark.playerId === target.id && isInForce(mark) && mark.by !== by);
+        const isKept = own.some((mark) => mark.kept && mark.night === night && mark.playerId === target.id);
+        if (!isKept && (loss || isDead(target) || !others.length || others.some(isEndless))) return;
+        rows.push(rowOf(target, ["kept"], {
+          on: isKept ? "kept" : "", isOpen: false, asks: "",
+          note: isKept ? "要恢复时，请在魔典里手动改" : `${LABELS[target.condition]}会随${[...new Set(others.map(sourceOf))].join("、")}恢复`,
+        }));
+      });
+    }
 
     // 莽夫: whoever is the first to choose him gets drunk, on their own step.
     targets.flatMap((cell) => seatPlayers(cell.value, game)).forEach((target) => {
@@ -413,7 +455,10 @@ export function getMarkRows(items, keys, forms, game) {
       .forEach((mark) => {
         const target = playerById(game, mark.playerId);
         if (mark.kind === "dead" ? dying.has(target) : hits.has(target.id)) return;
-        rows.push({ ...rowOf(target, [mark.kind], { night: mark.night, isOpen: true, isStale: true, asks: "", state: mark.kind }), on: mark.kind, note: `标了${LABELS[mark.kind]}，但不再是这一步的目标` });
+        const kind = mark.kept ? "kept" : mark.kind;
+        rows.push(rowOf(target, [kind], {
+          night: mark.night, on: kind, isOpen: true, isStale: true, asks: "", state: mark.kind, note: `标了${mark.kept ? "保留" : LABELS[kind]}，但不再是这一步的目标`,
+        }));
       });
     return rows;
   });
@@ -437,9 +482,9 @@ export function describeOpenMarks(rows, game) {
   ].join("、");
 }
 
-const BACK = { dead: "恢复存活", poisoned: "恢复健康", drunk: "恢复清醒" };
+const BACK = { dead: "恢复存活", poisoned: "恢复健康", drunk: "恢复清醒", kept: "取消保留" };
 const labelOf = (row, kind) => (row.isStale ? BACK[kind] : kind === "well" ? `没有${LABELS[row.state]}` : LABELS[kind]);
-const LABELS = { dead: "夜里死亡", spared: "没有死亡", poisoned: "中毒", drunk: "醉酒" };
+const LABELS = { dead: "夜里死亡", spared: "没有死亡", poisoned: "中毒", drunk: "醉酒", kept: "保留，不自动恢复" };
 
 export function renderMarkRows(rows) {
   if (!rows.length) return "";
