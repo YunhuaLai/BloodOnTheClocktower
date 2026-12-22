@@ -7,6 +7,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
+const { structuredClone } = global; // one test takes it away from the page
 const role = { id: "r1", name: "占卜师", type: "townsfolk", ability: "选择两名玩家。", scriptIds: [], scriptNames: [] };
 const bootstrap = { rules: [], scripts: [], roles: [role], jinxes: [], terms: [] };
 const detail = { ...role, detail: "完整说明", abilityData: { abilityMeta: {} } };
@@ -33,7 +34,8 @@ test.after(() => {
 });
 
 // respond(pathname, init) returns the JSON body (null: 404), a promise of it, or throws like a dropped connection.
-// stored: the Service Worker's data cache on this device, by URL, also as promises. expire() ends the 3-second waits.
+// stored: the Service Worker's data cache on this device, by URL, also as promises; reads: the URLs read from it.
+// expire() ends the 3-second waits, forget() the half minute that the stored copy is kept.
 async function loadFrontend(t, respond, { stored = {} } = {}) {
   const directory = freshCopy();
   const previous = {
@@ -43,11 +45,13 @@ async function loadFrontend(t, respond, { stored = {} } = {}) {
     setTimeout: global.setTimeout,
     error: console.error,
   };
+  const reads = [];
   const browser = {
     navigator: { serviceWorker: {} },
     caches: {
       open: async () => ({
         match: async (url) => {
+          reads.push(url);
           const body = await stored[url];
           return body && { json: async () => structuredClone(body) };
         },
@@ -59,10 +63,11 @@ async function loadFrontend(t, respond, { stored = {} } = {}) {
     Object.defineProperty(global, key, { value, configurable: true, writable: true }));
   const app = { innerHTML: "", querySelectorAll: () => [] };
   const requests = [];
-  const waits = [];
+  const timers = { 3000: [], 30000: [] };
   global.setTimeout = (callback, ms, ...args) =>
-    ms === 3000 ? waits.push(callback) && {} : previous.setTimeout(callback, ms, ...args);
-  const expire = () => waits.splice(0).forEach((callback) => callback());
+    timers[ms] ? timers[ms].push(callback) && {} : previous.setTimeout(callback, ms, ...args);
+  const expire = () => timers[3000].splice(0).forEach((callback) => callback());
+  const forget = () => timers[30000].splice(0).forEach((callback) => callback());
   global.window = {
     clearTimeout,
     setTimeout,
@@ -94,7 +99,7 @@ async function loadFrontend(t, respond, { stored = {} } = {}) {
     previousBrowser.forEach(([key, descriptor]) =>
       descriptor ? Object.defineProperty(global, key, descriptor) : delete global[key]);
   });
-  return { app, expire, requests, load };
+  return { app, expire, forget, reads, requests, load };
 }
 
 // Lets everything that does not wait for the network or a timer finish.
@@ -408,7 +413,8 @@ test("script and term pages use the stored catalog too, also the copy an older v
 
 test("a detail request that hangs with nothing stored is waited for, without downloading the catalog", async (t) => {
   const { answer, release } = hangingRequest();
-  const { app, expire, load, requests } = await loadFrontend(t, () => answer);
+  const { app, expire, load, requests } = await loadFrontend(t, (pathname) => current(pathname) || answer);
+  const { loadBootstrapCatalog } = await load("catalog-data.js");
   const router = await load("router.js");
   const { state } = await load("state.js");
   window.location.pathname = "/roles/r1";
@@ -423,7 +429,9 @@ test("a detail request that hangs with nothing stored is waited for, without dow
   assert.ok(app.innerHTML.includes("完整说明"));
   assert.deepEqual(state.roles, [], "a part of the catalog stays out of state");
   await router.renderRoute();
-  assert.deepEqual(requests, ["/api/roles/r1"], "a late answer is an answer");
+  await loadBootstrapCatalog(); // the role index
+  await router.renderRoute();
+  assert.deepEqual(requests, ["/api/roles/r1", "/api/catalog"], "a late answer is an answer");
 });
 
 test("after a request that got no answer the next visit sends another, past the HTTP cache", async (t) => {
@@ -468,53 +476,156 @@ test("the page is completed by whichever request is answered first", async (t) =
 });
 
 test("for half a minute other pages use the stored copy at once, then the server is asked again", async (t) => {
-  const { app, expire, load, requests } = await loadFrontend(
+  const { app, expire, forget, load, requests } = await loadFrontend(
     t,
     () => (requests.length === 1 ? new Promise(() => {}) : { ...library.scripts[0], name: "服务器上的新名", related: {} }),
     { stored: storedPair() },
   );
-  const { now } = Date;
-  t.after(() => {
-    Date.now = now;
-  });
-  let time = 1_000_000;
-  Date.now = () => time;
   const router = await load("router.js");
   window.location.pathname = "/roles/r1";
   const rendering = router.renderRoute();
   expire();
   await rendering;
 
-  time += 29_000;
   window.location.pathname = "/scripts/s1";
   await router.renderRoute();
   assert.ok(app.innerHTML.includes("甲板"));
   assert.deepEqual(requests, ["/api/roles/r1"]);
-  time += 2_000;
+  forget();
   await router.renderRoute();
   assert.ok(app.innerHTML.includes("服务器上的新名"));
   assert.deepEqual(requests, ["/api/roles/r1", "/api/scripts/s1"]);
 });
 
 test("a request that fails after the stored copy was shown does not start a big download", async (t) => {
-  let fail;
-  const { app, expire, load, requests } = await loadFrontend(
-    t,
-    () => new Promise((resolve, reject) => {
-      fail = reject;
-    }),
-    { stored: storedPair() },
-  );
+  const { answer, release } = hangingRequest();
+  const { app, expire, forget, load, requests } = await loadFrontend(t, () => answer, { stored: storedPair() });
   const router = await load("router.js");
   window.location.pathname = "/roles/r1";
   const rendering = router.renderRoute();
   expire();
   await rendering;
-  fail(new TypeError("Failed to fetch"));
+  assert.ok(app.innerHTML.includes("完整说明"));
+  forget(); // it may take minutes to fail
+  release(Promise.reject(new TypeError("Failed to fetch")));
   await settle();
   assert.deepEqual(requests, ["/api/roles/r1"]);
-  await router.renderRoute();
+});
+
+test("while the stored copy is at hand, a page whose request fails shows it instead of downloading", async (t) => {
+  const { answer, release } = hangingRequest();
+  const { app, expire, load, requests } = await loadFrontend(
+    t,
+    (pathname) => (pathname === "/api/scripts/s1" ? answer : new Promise(() => {})),
+    { stored: storedPair() },
+  );
+  const router = await load("router.js");
+  window.location.pathname = "/roles/r1";
+  const first = router.renderRoute();
+  expire();
+  window.location.pathname = "/scripts/s1"; // before the copy has been read
+  const second = router.renderRoute();
+  await first;
+  release(Promise.reject(new TypeError("Failed to fetch")));
+  await second;
+  assert.ok(app.innerHTML.includes("甲板"));
+  assert.deepEqual(requests, ["/api/roles/r1", "/api/scripts/s1"]);
+});
+
+test("a request that fails does not end the wait for the one sent after it", async (t) => {
+  const first = hangingRequest();
+  const second = hangingRequest();
+  const { app, expire, load, requests } = await loadFrontend(t, (pathname) => {
+    if (pathname !== "/api/roles/r1") return offline();
+    return requests.length === 1 ? first.answer : second.answer;
+  });
+  const router = await load("router.js");
+  window.location.pathname = "/roles/r1";
+  router.renderRoute().catch(() => {});
+  expire();
+  await settle();
+  const rendering = router.renderRoute();
+  await settle();
+  first.release(Promise.reject(new TypeError("Failed to fetch")));
+  await settle();
+  second.release(roleWithRelated);
+  await rendering;
   assert.ok(app.innerHTML.includes("完整说明"));
+});
+
+test("an answer that has the item counts, whichever request it belongs to and whether \"no such item\" came before", async (t) => {
+  for (const [name, order] of [["404 for the second request", [1, 0]], ["404 for the first request", [0, 1]]]) {
+    await t.test(name, async (t) => {
+      const sent = [];
+      const { app, expire, load } = await loadFrontend(t, () => {
+        sent.push(sent.length < 2 ? hangingRequest() : { answer: roleWithRelated });
+        return sent.at(-1).answer;
+      });
+      const router = await load("router.js");
+      window.location.pathname = "/roles/r1";
+      void router.renderRoute();
+      expire();
+      await settle();
+      const rendering = router.renderRoute();
+      await settle();
+      sent[order[0]].release(null);
+      await rendering;
+      assert.ok(app.innerHTML.includes("404"));
+
+      sent[order[1]].release(roleWithRelated);
+      await settle();
+      await router.renderRoute();
+      assert.ok(app.innerHTML.includes("完整说明"));
+    });
+  }
+  await t.test("404 for the first request, after the second has found it", async (t) => {
+    const sent = [];
+    const { app, expire, load, requests } = await loadFrontend(t, () => {
+      sent.push(hangingRequest());
+      return sent.at(-1).answer;
+    });
+    const router = await load("router.js");
+    window.location.pathname = "/roles/r1";
+    void router.renderRoute();
+    expire();
+    await settle();
+    const rendering = router.renderRoute();
+    await settle();
+    sent[1].release(roleWithRelated);
+    await rendering;
+    sent[0].release(null);
+    await settle();
+    await router.renderRoute();
+    assert.ok(app.innerHTML.includes("完整说明"));
+    assert.equal(requests.length, 2);
+  });
+});
+
+test("an item in the loaded catalog that the server does not know shows what the catalog says", async (t) => {
+  const { app, load } = await loadFrontend(t, (pathname) => current(pathname)); // null for the item: 404
+  const { loadBootstrapCatalog } = await load("catalog-data.js");
+  await loadBootstrapCatalog();
+  const router = await load("router.js");
+  window.location.pathname = "/roles/r1";
+  await router.renderRoute();
+  assert.ok(app.innerHTML.includes("选择两名玩家。"));
+});
+
+test("pages that wait at the same time read the stored copy once", async (t) => {
+  const { app, expire, load, reads } = await loadFrontend(t, () => new Promise(() => {}), { stored: storedPair() });
+  const router = await load("router.js");
+  const open = (pathname) => {
+    window.location.pathname = pathname;
+    return router.renderRoute();
+  };
+  const together = [open("/roles/r1"), open("/terms/t1")];
+  expire();
+  const later = open("/scripts/s1"); // its time is up when the copy is there
+  await Promise.all(together);
+  expire();
+  await later;
+  assert.ok(app.innerHTML.includes("甲板"));
+  assert.deepEqual(reads, ["/api/catalog", "/api/details"]);
 });
 
 test("an item that the stored catalog does not know is waited for, not reported as missing", async (t) => {
@@ -559,18 +670,25 @@ test("after one slow request the lists and the notes page still get the server's
 });
 
 test("the stored copy adds details to a loaded catalog, and changes nothing the catalog says", async (t) => {
+  // Of the ability data the catalog only has interactionSchema, the tags on the page come with the details.
+  const abilityData = { interactionSchema: { version: 1 }, tags: ["得知信息"] };
+  const older = { ...library, roles: [{ ...library.roles[0], abilityData }, library.roles[1]] };
   const newer = {
     ...updatedLibrary,
     scripts: [{ ...library.scripts[0], name: "甲板新名" }, library.scripts[1]],
-    roles: [{ ...updatedLibrary.roles[0], ability: "新的技能文字。" }, updatedLibrary.roles[2]], // r2 is gone
+    roles: [{ ...updatedLibrary.roles[0], abilityData, ability: "新的技能文字。" }, updatedLibrary.roles[2]], // r2 is gone
   };
+  const { answer, release } = hangingRequest();
   const { app, expire, load, requests } = await loadFrontend(
     t,
-    (pathname) => (pathname === "/api/catalog" ? buildCatalogData(newer) : new Promise(() => {})),
-    { stored: storedPair() },
+    (pathname) => {
+      if (pathname === "/api/catalog") return buildCatalogData(newer);
+      return pathname === "/api/roles/r1" ? answer : new Promise(() => {});
+    },
+    { stored: { "/api/catalog": buildCatalogData(older), "/api/details": buildDetailsData(older) } },
   );
   const router = await load("router.js");
-  const { loadBootstrapCatalog } = await load("catalog-data.js");
+  const { getDetailCatalog, loadBootstrapCatalog } = await load("catalog-data.js");
   const { state } = await load("state.js");
   await loadBootstrapCatalog();
   const before = structuredClone(state.roles);
@@ -579,7 +697,7 @@ test("the stored copy adds details to a loaded catalog, and changes nothing the 
   const rendering = router.renderRoute();
   expire();
   await rendering;
-  for (const text of ["新的技能文字。", "完整说明", "甲板新名"]) {
+  for (const text of ["新的技能文字。", "完整说明", "甲板新名", "得知信息"]) {
     assert.ok(app.innerHTML.includes(text), text);
   }
   assert.ok(!app.innerHTML.includes("选择两名玩家。"));
@@ -600,6 +718,10 @@ test("the stored copy adds details to a loaded catalog, and changes nothing the 
   await settle();
   assert.equal(app.innerHTML, shown);
   assert.equal(requests.length, 4);
+  // With the server's answer it is not needed any more.
+  release({ ...newer.roles[0], related: {} });
+  await settle();
+  assert.equal(getDetailCatalog("roles", "r1"), state);
 });
 
 test("a hanging request with only the catalog stored: what it has is shown, and completed by the answer", async (t) => {
@@ -651,6 +773,58 @@ test("a page that showed its stored part says so when the details fail after all
   await rendering;
   assert.ok(app.innerHTML.includes("新的技能文字。") && app.innerHTML.includes(FAILED_NOTE));
   assert.ok(!app.innerHTML.includes(LOADING_NOTE));
+});
+
+test("the completion keeps the lists open that the reader has opened", async (t) => {
+  const { answer, release } = hangingRequest();
+  const stored = { "/api/catalog": buildCatalogData(library) };
+  const { app, expire, load } = await loadFrontend(t, () => answer, { stored });
+  const lists = [];
+  app.querySelectorAll = (selector) => {
+    if (selector !== "details") return [];
+    lists.push({ open: !lists.length }); // opened by the reader; drawn again it is a new element, closed
+    return [lists.at(-1)];
+  };
+  const router = await load("router.js");
+  window.location.pathname = "/roles/r1";
+  const rendering = router.renderRoute();
+  expire();
+  await settle();
+  assert.equal(lists.length, 0, "the first time there is nothing to keep");
+  release(roleWithRelated);
+  await rendering;
+  assert.deepEqual(lists, [{ open: true }, { open: true }]);
+});
+
+test("a page that showed its stored part keeps it when nothing can be loaded any more", async (t) => {
+  const { answer, release } = hangingRequest();
+  const { app, expire, forget, load } = await loadFrontend(
+    t,
+    (pathname) => (pathname === "/api/roles/r1" ? answer : offline()),
+    { stored: { "/api/catalog": buildCatalogData(library) } },
+  );
+  const router = await load("router.js");
+  window.location.pathname = "/roles/r1";
+  const rendering = router.renderRoute();
+  expire();
+  await settle();
+  forget();
+  release(Promise.reject(new TypeError("Failed to fetch")));
+  await rendering;
+  assert.ok(app.innerHTML.includes("选择两名玩家。") && app.innerHTML.includes(FAILED_NOTE));
+});
+
+test("detail pages need no method that Safari got as late as 15.4", async (t) => {
+  const { app, load } = await loadFrontend(t, () => roleWithRelated);
+  const router = await load("router.js");
+  for (const [owner, name] of [[Object, "hasOwn"], [Array.prototype, "at"], [Array.prototype, "findLast"], [global, "structuredClone"]]) {
+    const descriptor = Object.getOwnPropertyDescriptor(owner, name);
+    delete owner[name];
+    t.after(() => Object.defineProperty(owner, name, descriptor));
+  }
+  window.location.pathname = "/roles/r1";
+  await router.renderRoute();
+  assert.ok(app.innerHTML.includes("完整说明"));
 });
 
 test("neither the part that is shown first nor its completion draws over a page opened after it", async (t) => {

@@ -253,7 +253,8 @@ async function drawRoute(isCurrentRender) {
     return;
   }
 
-  if (segments.length === 2 && Object.hasOwn(detailRenderers, segments[0])) {
+  // Not Object.hasOwn: Safari before 15.4 does not have it.
+  if (segments.length === 2 && Object.prototype.hasOwnProperty.call(detailRenderers, segments[0])) {
     await drawDetailRoute(segments[0], segments[1], isCurrentRender);
     return;
   }
