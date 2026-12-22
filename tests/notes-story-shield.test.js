@@ -15,7 +15,8 @@ const SECRET = /真技能|小恶魔|投毒者|占卜师|机密/;
 
 const open = (t, phase) => openGuide(t, { roles, seats: SEATS, phase });
 
-// A game on day 2: 占卜师's check on night 2, a free entry, a reminder to check, and a nomination in public.
+// A game on day 2: 占卜师's check on night 2, a free entry for the night and one for the day, a reminder to check, and a
+// nomination in public on that same day.
 async function openDay(t) {
   const page = await open(t);
   page.goTo("占卜师");
@@ -25,6 +26,7 @@ async function openDay(t) {
   const game = page.current();
   game.phaseType = "day";
   game.timeline.unshift({ id: "free", type: "info", phaseType: "night", phaseNumber: 2, phase: "夜晚 2", text: "机密笔记", createdAt: "2026-12-23T00:00:00.000Z" });
+  game.timeline.unshift({ id: "free-day", type: "info", phaseType: "day", phaseNumber: 2, phase: "白天 2", text: "白天的机密", createdAt: "2026-12-23T00:10:00.000Z" });
   game.checklist = [{ text: "机密待办", playerId: "", done: false }];
   const { getDayRecord } = await page.load("notes/notes-day-records.js");
   getDayRecord(game, 2, true).nominations.push({ id: "n1", nominatorSeat: "1", nomineeSeat: "2", voterSeats: ["1", "3", "5", "6"] });
@@ -38,6 +40,7 @@ test("the shield hides the storyteller's records in 时间线 and keeps the publ
   page.render();
   assert.match(page.app.innerHTML, /真技能/);
   assert.match(page.app.innerHTML, /机密笔记/);
+  assert.match(page.app.innerHTML, /白天的机密/);
   assert.match(page.app.innerHTML, /data-notes-action="open-timeline-compose"/);
   assert.match(page.app.innerHTML, /data-notes-action="phase-replay"/);
 
@@ -57,6 +60,22 @@ test("the shield hides the storyteller's records in 时间线 and keeps the publ
   assert.match(page.app.innerHTML, /机密笔记/, "nothing was removed");
 });
 
+test("a player's own game is never shielded, whatever its storyteller part says", async (t) => {
+  const page = await openDay(t);
+  const game = page.current();
+  Object.assign(game, { mode: "player", endedAt: "2026-12-23T01:00:00.000Z" });
+  page.state.notes.ui.activeTab = "timeline";
+  const shown = () => {
+    page.render();
+    return page.app.innerHTML;
+  };
+  const before = shown();
+  assert.match(before, /白天的机密/);
+  assert.match(before, /data-notes-action="settlement"/);
+  game.storyteller.privacyShield = true;
+  assert.equal(shown(), before);
+});
+
 test("after the game the shield also hides the ways to the settlement and the report", async (t) => {
   const page = await openDay(t);
   const game = page.current();
@@ -74,18 +93,23 @@ test("dealing again asks once the game is under way, and only then", async (t) =
   const page = await open(t, { phaseType: "night", phaseNumber: 1 });
   const { assignRandomStorytellerRoles } = await page.load("notes/notes-storyteller-actions.js");
   assignRandomStorytellerRoles();
+  page.dialogs.confirm.length = 0;
+  assignRandomStorytellerRoles();
   assignRandomStorytellerRoles();
   assert.equal(page.dialogs.confirm.length, 0, "rolling the setup again on the first night");
 
   const game = page.current();
+  const record = { phaseType: "night", phaseNumber: 1, targetEntries: [{ seat1: "4" }], resultEntries: [{}] };
   const under = {
     "a later phase": () => { game.phaseType = "day"; },
+    "a later night": () => { game.phaseNumber = 2; },
     "a death": () => { game.players[2].status = "night-dead"; },
     "a poisoned player": () => { game.players[2].condition = "poisoned"; },
     "a marker": () => { game.players[2].storytellerNotes = "是酒鬼"; },
-    "an ability record": () => {
-      game.players[2].roleInfo = { version: 3, roleId: "r006", records: [{ phaseType: "night", phaseNumber: 1, targetEntries: [{ seat1: "4" }], resultEntries: [{}] }] };
-    },
+    "a claim": () => { game.players[2].claim = "圣徒"; },
+    "a claim taken back": () => { game.players[2].claimHistory = [{ id: "c1", role: "圣徒", primary: true, withdrawnPhase: { phaseType: "night", phaseNumber: 1 } }]; },
+    "an ability record": () => { game.players[2].roleInfo = { version: 3, roleId: "r006", records: [record] }; },
+    "a record of the character behind 是X": () => { game.players[2].overlayRoleInfo = { version: 3, roleId: "r006", records: [record] }; },
   };
   for (const [name, change] of Object.entries(under)) {
     change();
@@ -96,11 +120,12 @@ test("dealing again asks once the game is under way, and only then", async (t) =
     assert.equal(page.dialogs.confirm.length, 1, name);
     assert.equal(JSON.stringify(game.players), before, `${name}: 取消 changes nothing`);
     page.dialogs.answer = true;
-    game.storyteller.nights = { 1: { steps: { x: { status: "done" } } } };
+    game.storyteller.nights = { 1: { steps: { [JSON.stringify([game.players[0].id, "r005"])]: { status: "done" } } } };
     assignRandomStorytellerRoles();
     assert.ok(game.players.every((player) => player.status === "alive" && player.condition === "sober"), name);
     assert.equal(game.storyteller.nights, undefined, "the old characters' steps are not ticked off for the new ones");
-    game.phaseType = "night";
+    assert.ok(game.players.every((player) => !player.claim && !player.claimHistory && !player.overlayRoleInfo), name);
+    Object.assign(game, { phaseType: "night", phaseNumber: 1 });
   }
 });
 

@@ -10,6 +10,7 @@ import {
   setupCandidates, shuffleItems,
 } from "./notes-setup-planner.js";
 import { renderNotesPage } from "./notes-shell.js";
+import { clearDealtSteps, hasDealtSteps } from "./notes-storyteller-guide-steps.js";
 
 export { setupCandidates };
 
@@ -179,12 +180,35 @@ export function applySetupPlan(button, action) {
 }
 
 // Whether dealing would throw away more than the characters themselves: the game is past its first night, or
-// something has been noted about a player. Dealing again before that (to get a better mix) needs no question.
+// something has been noted about a player or in the steps of the guide.
 function hasStoryProgress(game) {
   const isNoted = (roleInfo) => trimRoleInfoRecords(roleInfo?.records).length > 0;
-  return game.phaseType !== "night" || Number(game.phaseNumber) > 1 || getResidentPlayers(game).some((player) =>
-    player.status !== "alive" || ["poisoned", "drunk"].includes(player.condition) || Boolean(player.claim || player.storytellerNotes) ||
+  return game.phaseType !== "night" || Number(game.phaseNumber) > 1 || hasDealtSteps(game) || getResidentPlayers(game).some((player) =>
+    player.status !== "alive" || ["poisoned", "drunk"].includes(player.condition) ||
+    Boolean(player.claim || player.claimHistory?.length || player.storytellerNotes) ||
     isNoted(player.roleInfo) || isNoted(player.overlayRoleInfo));
+}
+
+// What 随机分配 dealt last, for each open game: rolling again for a better mix asks nothing until somebody has changed it
+// by hand or taken a plan of 智能身份配置. Only in memory, so after a reload a setup counts as chosen by hand.
+const dealtSetups = new WeakMap();
+
+const describeSetup = (game) => JSON.stringify([
+  getResidentPlayers(game).map((player) => [player.id, player.trueRole, player.trueAlignment]), game.storyteller?.bluffs,
+]);
+
+function isSetByHand(game) {
+  const isSet = getResidentPlayers(game).some((player) => player.trueRole || ["good", "evil"].includes(player.trueAlignment)) ||
+    (game.storyteller?.bluffs || []).some((bluff) => String(bluff || "").trim());
+  return isSet && dealtSetups.get(game) !== describeSetup(game);
+}
+
+function confirmDealing(game) {
+  if (hasStoryProgress(game)) {
+    return window.confirm("这局已经开始记录。重新随机分配会换掉所有常驻玩家的身份和恶魔伪装，并清掉他们的死亡、醉毒、标记、声明、技能记录和向导里的步骤。确定重新分配？");
+  }
+  return !isSetByHand(game) ||
+    window.confirm("已经选好的身份和恶魔伪装会全部换掉。确定随机分配？");
 }
 
 export function assignRandomStorytellerRoles() {
@@ -208,12 +232,12 @@ export function assignRandomStorytellerRoles() {
     return;
   }
 
-  if (hasStoryProgress(game) &&
-      !window.confirm("这局已经开始记录。重新随机分配会换掉所有常驻玩家的身份，并清掉他们的死亡、醉毒、标记、声明和技能记录。确定重新分配？")) {
+  if (!confirmDealing(game)) {
     return;
   }
 
   dealRoles(game, dealt, null, cover.map((role) => role.id));
+  dealtSetups.set(game, describeSetup(game));
 }
 
 function dealRoles(game, selectedRoles, recommended, cover) {
@@ -256,8 +280,7 @@ function dealRoles(game, selectedRoles, recommended, cover) {
     ...(game.storyteller || {}),
     bluffs: bluffRoles.map((role) => role.name),
   };
-  // The steps ticked off so far were the old characters'.
-  delete game.storyteller.nights;
+  clearDealtSteps(game);
   const setupNoteLines = buildRandomSetupNoteLines(game, selectedRoles, cover);
   game.storyteller.setupNotes = [withoutDealtNotes(game.storyteller.setupNotes, game), ...setupNoteLines]
     .filter(Boolean)
