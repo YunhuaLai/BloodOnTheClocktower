@@ -2,18 +2,11 @@ import { getClaimedRole, normalizeMatchText } from "./claims.js";
 import { getDayExecutionDeathSeat, getDayNominatorSeats, getDayVotingSeats, hasDayActionHistory } from "./day-records.js";
 import { getRoleDeductionProfile, getRoleDeductionReview, templateLabels } from "./profiles.js";
 import { describeRowPhase, getRoleInfoRows } from "./role-info-rows.js";
-import { aliveAt, aliveAtOrNow, deadSeatsAt, phaseOfRow } from "./timeline.js";
+import { createSeating } from "./seating.js";
+import { aliveAt, deadSeatsAt, phaseOfRow } from "./timeline.js";
 
 const yesValues = new Set(["yes", "true", "1", "是", "有", "命中"]);
 const noValues = new Set(["no", "false", "0", "否", "无", "没有", "未命中"]);
-
-function getAnalysisPlayers(game) {
-  return Array.isArray(game?.players)
-    ? game.players.filter(
-        (player) => !(player?.isTraveller || player?.seatType === "traveller"),
-      )
-    : [];
-}
 
 function getRoleByName(name, catalog) {
   const query = normalizeMatchText(name);
@@ -34,21 +27,9 @@ function getPlayerRole(player, game, catalog) {
   return getClaimedRole(player, game, catalog) || getRoleByName(player?.claim, catalog);
 }
 
-function getPlayerBySeat(players, seat) {
-  return players.find((player) => Number(player.seat) === Number(seat)) || null;
-}
-
-function normalizeSeat(value, playerCount) {
-  const seat = Number.parseInt(value, 10);
-  if (!Number.isFinite(seat) || seat < 1 || seat > playerCount) {
-    return 0;
-  }
-
-  return seat;
-}
-
 function describeSeats(seats) {
-  return seats.map((seat) => `${seat}号`).join("、");
+  const seated = seats.filter((seat) => seat > 0).map((seat) => `${seat}号`);
+  return [...seated, ...(seated.length < seats.length ? ["已离场的旅行者"] : [])].join("、");
 }
 
 function getRows(player, abilityData = null) {
@@ -119,72 +100,14 @@ function roleTypeFrom(row, spec) {
   return Object.hasOwn(roleTypeLabels, type) ? type : "";
 }
 
-function uniqueSeats(values, playerCount) {
-  return [...new Set(values.map((value) => normalizeSeat(value, playerCount)).filter(Boolean))];
+// Every seat a record names: residents, and the travellers at the table (seating.js seatOf).
+function seatsFrom(row, spec, seating) {
+  const values = (spec?.keys || []).map((key) => entryFor(row, spec.source || "result")?.[key]);
+  return [...new Set(values.map((value) => seating.seatOf(value)).filter(Boolean))];
 }
 
-function seatsFrom(row, spec, playerCount) {
-  return uniqueSeats((spec?.keys || []).map((key) => entryFor(row, spec.source || "result")?.[key]), playerCount);
-}
-
-function seatFrom(row, spec, playerCount) {
-  return normalizeSeat(valueFrom(row, spec), playerCount);
-}
-
-// Alive neighbours of `seat` during `phase` (the phase the information was learnt in).
-// The centre seat is where the search starts, so its own life or death never matters (a dead
-// source, e.g. a Ravenkeeper, still has neighbours). A player whose death phase is unknown, or
-// every player when the row has no phase (v2), falls back to the current status;
-// usesCurrentState is set when such a player was passed over or picked on the way to a neighbour.
-function aliveNeighborSeats(players, seat, playerCount, phase) {
-  const currentSeat = normalizeSeat(seat, playerCount);
-  if (!currentSeat) {
-    return { seats: [], usesCurrentState: false };
-  }
-
-  const states = new Map(
-    players
-      .filter((player) => Number(player.seat) !== currentSeat)
-      .map((player) => [Number(player.seat), aliveAtOrNow(player, phase)]),
-  );
-  let usesCurrentState = false;
-  const result = [];
-  const walk = (step) => {
-    for (let offset = 1; offset < playerCount; offset += 1) {
-      const next = ((currentSeat - 1 + step * offset + playerCount * offset) % playerCount) + 1;
-      const state = states.get(next);
-      if (!state) {
-        continue;
-      }
-
-      usesCurrentState = usesCurrentState || state.usesCurrentState;
-      if (state.alive) {
-        result.push(next);
-        return;
-      }
-    }
-  };
-
-  walk(-1);
-  walk(1);
-  return { seats: [...new Set(result)], usesCurrentState };
-}
-
-function clockwiseSeatsBetween(startSeat, endSeat, playerCount) {
-  const start = normalizeSeat(startSeat, playerCount);
-  const end = normalizeSeat(endSeat, playerCount);
-  if (!start || !end || start === end) {
-    return [];
-  }
-
-  const seats = [];
-  let seat = start === playerCount ? 1 : start + 1;
-  while (seat !== end) {
-    seats.push(seat);
-    seat = seat === playerCount ? 1 : seat + 1;
-  }
-
-  return seats;
+function seatFrom(row, spec, seating) {
+  return seating.seatOf(valueFrom(row, spec));
 }
 
 function roleLabel(role) {
@@ -244,46 +167,46 @@ function sourceLabel(source, role) {
   return `${source.seat}号${role?.name || source.claim || "信息位"}`;
 }
 
-function groupFromTemplate(template, source, row, players, game) {
-  const playerCount = game.playerCount;
+// The living neighbours of `seat`. targetOptions: the groups they may have been, when that is not known
+// (a traveller who may not have joined yet); targets then lists everybody in them.
+function neighbourGroup(seating, seat, phase) {
+  const { options, usesCurrentState } = seating.aliveNeighbours(seat, phase);
+  return {
+    targets: [...new Set(options.flat())],
+    ...(options.length > 1 ? { targetOptions: options } : {}),
+    usesCurrentState,
+  };
+}
 
+function groupFromTemplate(template, source, row, seating) {
   const phase = phaseOfRow(row);
 
   if (template.group === "source_alive_neighbors") {
-    const neighbors = aliveNeighborSeats(players, source.seat, playerCount, phase);
-    return {
-      targets: neighbors.seats,
-      usesCurrentState: neighbors.usesCurrentState,
-    };
+    return neighbourGroup(seating, seating.seatOf(source.seat), phase);
   }
 
   if (template.group === "target_alive_neighbors") {
-    const targetSeat = seatFrom(row, template.seat, playerCount);
-    const neighbors = aliveNeighborSeats(players, targetSeat, playerCount, phase);
-    return {
-      targets: neighbors.seats,
-      targetSeat,
-      usesCurrentState: neighbors.usesCurrentState,
-    };
+    const targetSeat = seatFrom(row, template.seat, seating);
+    return { ...neighbourGroup(seating, targetSeat, phase), targetSeat };
   }
 
   if (template.group === "clockwise_between_source_and_target") {
-    const targetSeat = seatFrom(row, template.seat, playerCount);
-    const targets = clockwiseSeatsBetween(source.seat, targetSeat, playerCount);
+    const sourceSeat = seating.seatOf(source.seat);
+    const targetSeat = seatFrom(row, template.seat, seating);
     // The long clockwise arc to a counterclockwise neighbour is still distance one.
     if (template.wrongIfTargetEvil) {
-      const target = getPlayerBySeat(players, targetSeat);
-      if (targets.length >= playerCount - 2 || !target ||
+      const target = seating.playerAt(targetSeat);
+      if (!seating.clockwiseBetween(targetSeat, sourceSeat, phase).length || !target ||
           (target.status && aliveAt(target, phase) === false)) return { targets: [] };
     }
     return {
-      targets,
+      targets: seating.clockwiseBetween(sourceSeat, targetSeat, phase),
       targetSeat,
     };
   }
 
   return {
-    targets: seatsFrom(row, template.seats, playerCount),
+    targets: seatsFrom(row, template.seats, seating),
   };
 }
 
@@ -326,9 +249,8 @@ function dayNumberFromRow(row, template) {
   return row.index + 1;
 }
 
-function buildRowObservation(template, source, role, row, players, game, catalog) {
+function buildRowObservation(template, source, role, row, seating, game, catalog) {
   const sourceText = sourceLabel(source, role);
-  const playerCount = game.playerCount;
 
   if (template.type === "adjacent_evil_pair_count") {
     const value = numericValue(row, template);
@@ -338,7 +260,7 @@ function buildRowObservation(template, source, role, row, players, game, catalog
   }
 
   if (template.type === "evil_count_group" || template.type === "clockwise_evil_count") {
-    const { targets, targetSeat, usesCurrentState } = groupFromTemplate(template, source, row, players, game);
+    const { targets, targetOptions, targetSeat, usesCurrentState } = groupFromTemplate(template, source, row, seating);
     const value = numericValue(row, template);
     if (value === null || !targets.length) {
       return null;
@@ -347,10 +269,11 @@ function buildRowObservation(template, source, role, row, players, game, catalog
     const label =
       template.type === "clockwise_evil_count"
         ? `${sourceText}报到${targetSeat}号之间有${value}红`
-        : `${sourceText}报${describeSeats(targets)}中有${value}红`;
+        : `${sourceText}报${targetOptions ? "存活邻座（可能是" : ""}${describeSeats(targets)}${targetOptions ? "）" : ""}中有${value}红`;
 
     return baseObservation(source, role, row, template, label, {
       targets,
+      ...(targetOptions ? { targetOptions } : {}),
       targetSeat,
       targetMustBeGood: Boolean(template.targetMustBeGood),
       wrongIfTargetEvil: Boolean(template.wrongIfTargetEvil),
@@ -360,7 +283,7 @@ function buildRowObservation(template, source, role, row, players, game, catalog
   }
 
   if (template.type === "good_player") {
-    const targetSeat = seatFrom(row, template.seat, playerCount);
+    const targetSeat = seatFrom(row, template.seat, seating);
     const targetRole = roleFrom(row, template.role, catalog);
     return targetSeat
       ? baseObservation(
@@ -375,7 +298,7 @@ function buildRowObservation(template, source, role, row, players, game, catalog
   }
 
   if (template.type === "role_in_group" || template.type === "not_role_type_group") {
-    const targets = seatsFrom(row, template.seats, playerCount);
+    const targets = seatsFrom(row, template.seats, seating);
     const targetRole = roleFrom(row, template.role, catalog);
     // Only an exclusion can be about a whole character type (牧师).
     const roleType = template.type === "not_role_type_group" ? roleTypeFrom(row, template.roleType) : "";
@@ -395,7 +318,7 @@ function buildRowObservation(template, source, role, row, players, game, catalog
   }
 
   if (template.type === "role_at_seat") {
-    const targetSeat = seatFrom(row, template.seat, playerCount);
+    const targetSeat = seatFrom(row, template.seat, seating);
     const targetRole = roleFrom(row, template.role, catalog);
     return targetSeat && targetRole
       ? baseObservation(source, role, row, template, `${sourceText}报${targetSeat}号是${targetRole.name}`, {
@@ -422,7 +345,7 @@ function buildRowObservation(template, source, role, row, players, game, catalog
   }
 
   if (template.type === "demon_in_group") {
-    const targets = seatsFrom(row, template.seats, playerCount);
+    const targets = seatsFrom(row, template.seats, seating);
     const value = booleanValue(row, template);
     return targets.length && value !== null
       ? baseObservation(source, role, row, template, `${sourceText}查${describeSeats(targets)}含恶魔：${boolLabel(value)}`, {
@@ -433,14 +356,14 @@ function buildRowObservation(template, source, role, row, players, game, catalog
   }
 
   if (template.type === "not_demon_group") {
-    const targets = seatsFrom(row, template.seats, playerCount);
+    const targets = seatsFrom(row, template.seats, seating);
     return targets.length
       ? baseObservation(source, role, row, template, `${sourceText}报${describeSeats(targets)}都不是恶魔`, { targets })
       : null;
   }
 
   if (template.type === "team_relation") {
-    const targets = seatsFrom(row, template.seats, playerCount);
+    const targets = seatsFrom(row, template.seats, seating);
     const value = booleanValue(row, template);
     return targets.length === 2 && value !== null
       ? baseObservation(source, role, row, template, `${sourceText}报${describeSeats(targets)}同阵营：${boolLabel(value)}`, {
@@ -451,7 +374,8 @@ function buildRowObservation(template, source, role, row, players, game, catalog
   }
 
   if (template.type === "either_role") {
-    const targetSeat = seatFrom(row, template.seat, playerCount);
+    // The Dreamer may not choose a traveller: such a row says nothing.
+    const targetSeat = seating.residentSeatOf(valueFrom(row, template.seat));
     const goodRole = roleFrom(row, template.goodRole, catalog);
     const evilRole = roleFrom(row, template.evilRole, catalog);
     return targetSeat && (goodRole || evilRole)
@@ -502,7 +426,9 @@ function buildRowObservation(template, source, role, row, players, game, catalog
   if (template.type === "evil_dead_count") {
     const value = numericValue(row, template);
     // checkers.js recounts the dead with the same rule; the flag is for the UI.
-    const { usesCurrentState } = deadSeatsAt(players, phaseOfRow(row));
+    const phase = phaseOfRow(row);
+    const usesCurrentState =
+      deadSeatsAt(seating.residents, phase).usesCurrentState || seating.deadTravellers(phase).usesCurrentState;
     return value === null
       ? null
       : baseObservation(source, role, row, template, `${sourceText}报死亡邪恶数为${value}`, {
@@ -519,7 +445,7 @@ function buildRowObservation(template, source, role, row, players, game, catalog
   }
 
   if (template.type === "role_guess") {
-    const targetSeat = seatFrom(row, template.seat, playerCount);
+    const targetSeat = seatFrom(row, template.seat, seating);
     const targetRole = roleFrom(row, template.role, catalog);
     const value = booleanValue(row, template);
     return targetSeat && targetRole && value !== null
@@ -541,15 +467,14 @@ function buildRowObservation(template, source, role, row, players, game, catalog
   return null;
 }
 
-function buildAllTargetsObservation(template, source, role, rows, game, catalog) {
+function buildAllTargetsObservation(template, source, role, rows, seating, catalog) {
   if (template.type !== "role_guess_count") {
     return null;
   }
 
-  const playerCount = game.playerCount;
   const guesses = rows
     .map((row) => ({
-      seat: seatFrom(row, template.guesses.seat, playerCount),
+      seat: seatFrom(row, template.guesses.seat, seating),
       role: compactRole(roleFrom(row, template.guesses.role, catalog)),
     }))
     .filter((guess) => guess.seat && guess.role);
@@ -564,15 +489,15 @@ function buildAllTargetsObservation(template, source, role, rows, game, catalog)
     : null;
 }
 
-function buildTemplateObservations(template, source, role, rows, players, game, catalog) {
+function buildTemplateObservations(template, source, role, rows, seating, game, catalog) {
   if (template.rowMode === "all_targets") {
-    return [buildAllTargetsObservation(template, source, role, rows, game, catalog)].filter(Boolean);
+    return [buildAllTargetsObservation(template, source, role, rows, seating, catalog)].filter(Boolean);
   }
 
   return rows
     .map((row) => {
-      const observation = buildRowObservation(template, source, role, row, players, game, catalog);
-      const chosenSeats = observation ? chosenSeatsOf(row, role, game.playerCount) : [];
+      const observation = buildRowObservation(template, source, role, row, seating, game, catalog);
+      const chosenSeats = observation ? chosenSeatsOf(row, role, seating) : [];
       return chosenSeats.length ? { ...observation, chosenSeats } : observation;
     })
     .filter(Boolean);
@@ -580,10 +505,10 @@ function buildTemplateObservations(template, source, role, rows, players, game, 
 
 // The seats the source picked with its own ability, as opposed to the ones it was told about: a role that
 // strikes whoever picks it (莽夫) needs to know.
-function chosenSeatsOf(row, role, playerCount) {
+function chosenSeatsOf(row, role, seating) {
   const fields = role?.abilityData?.interactionSchema?.target?.fields || [];
   const keys = fields.filter((field) => field.type === "seat").map((field) => field.key);
-  return seatsFrom(row, { source: "target", keys }, playerCount);
+  return seatsFrom(row, { source: "target", keys }, seating);
 }
 
 function unsupportedEntry(source, role, row, review) {
@@ -597,7 +522,9 @@ function unsupportedEntry(source, role, row, review) {
 }
 
 function extractObservations(game, catalog) {
-  const players = getAnalysisPlayers(game);
+  const seating = createSeating(game, (player) => getPlayerRole(player, game, catalog));
+  // Worlds, and whose information is read: the residents. Travellers are only ever part of what was learnt.
+  const players = seating.residents;
   const observations = [];
   const unsupported = [];
 
@@ -621,7 +548,7 @@ function extractObservations(game, catalog) {
 
     const matched = new Set();
     profile.templates.forEach((template) => {
-      const nextObservations = buildTemplateObservations(template, source, role, rows, players, game, catalog);
+      const nextObservations = buildTemplateObservations(template, source, role, rows, seating, game, catalog);
       if (template.rowMode === "all_targets" && nextObservations.length) {
         rows.forEach(row => matched.add(row.index));
       } else {
@@ -636,11 +563,10 @@ function extractObservations(game, catalog) {
     }
   });
 
-  return { players, observations, unsupported };
+  return { players, seating, observations, unsupported };
 }
 
 export {
   extractObservations,
-  getPlayerBySeat,
   getPlayerRole,
 };

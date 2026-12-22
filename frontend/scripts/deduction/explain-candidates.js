@@ -7,6 +7,7 @@ import { checkHardConstraints } from "./constraints.js";
 import { Problem } from "./explain-problem.js";
 import { seatMask } from "./holders.js";
 import { Malfunctions } from "./malfunction-sources.js";
+import { seatingOf } from "./seating.js";
 import { drunkView, hasEvil, initialMinionSeats, registrationView, viewAt } from "./worlds.js";
 
 function phaseLabel(phase) {
@@ -91,8 +92,8 @@ function malfunctionCandidates(problem, observation, world, context) {
   }
 
   problem.malfunctions.of(observation).forEach((descriptor) => {
-    const { minionRole } = descriptor;
-    if (!minionRole || problem.minionCapacity > (minionRole.restricted ? 1 : 0)) {
+    const { minionRole, liars } = descriptor;
+    if (liars.length <= problem.outsiderRoom && (!minionRole || problem.minionCapacity > (minionRole.restricted ? 1 : 0))) {
       candidates.push(problem.hypothesis(descriptor));
     }
   });
@@ -149,7 +150,8 @@ function herringView(world, observation, info, target) {
   return registrationView(viewAt(world, observation.phase), target, info.redHerring);
 }
 
-// Good targets who may be the source's red herring, so that `accepts(target)` holds.
+// Good targets who may be the source's red herring, so that `accepts(target)` holds. A traveller may be
+// one, unless the user marked them evil.
 function herringCandidates(problem, observation, world, context, accepts) {
   const seat = Number(observation.sourceSeat);
   const info = context.seatInfo.get(seat);
@@ -158,7 +160,7 @@ function herringCandidates(problem, observation, world, context, accepts) {
   }
 
   return [...(involvedSeats(observation) || [])]
-    .filter((target) => !hasEvil(world, target) && accepts(target))
+    .filter((target) => !hasEvil(world, target) && seatingOf(context).traveller(target)?.evil !== "yes" && accepts(target))
     .map((target) =>
       problem.hypothesis({
         id: `herring:${seat}:${target}`,
@@ -381,6 +383,7 @@ function buildProblem(world, goodFailures, held, constraints, context, malfuncti
     world,
     malfunctions,
     maxDrunks: constraints.maxDrunks,
+    outsiderRoom: constraints.outsiderRoom,
     minionCapacity: initialMinionSeats(world).length,
     goodSeats: seatMask(goodPlayers.map((info) => info.seat)),
     claimedSeats: seatMask(goodPlayers.filter((info) => info.role).map((info) => info.seat)),

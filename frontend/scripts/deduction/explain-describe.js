@@ -9,7 +9,13 @@ function seatText(seats) {
 }
 
 /** What a poison hypothesis (malfunction-sources.js) says. nights: the nights the entry covers so far. */
-function poisonText({ seat, center, effect, sourceName }, nights) {
+function poisonText(hypothesis, nights) {
+  const text = effectText(hypothesis, nights);
+  const { liars } = hypothesis;
+  return liars?.length ? text.replace("假设", `假设${seatText(liars)}其实不是镇民；`) : text;
+}
+
+function effectText({ seat, center, effect, sourceName }, nights) {
   const drunk = effect.state === "drunk";
   const state = drunk ? "醉酒" : "中毒";
   if (effect.scope === "every_victim") {

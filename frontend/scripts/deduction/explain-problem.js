@@ -30,12 +30,14 @@ const fixedCosts = {
  * goodSeats, claimedSeats: who is good in the world, and who claims something, as bits (holders.js). They
  * say who may hold the goodRole of a poisoning. hiddenOutsiders: how many outsiders seem to claim something
  * else, whatever is chosen.
+ * outsiderRoom: how many good players may be outsiders without saying so.
  * malfunctions: the poisonings that could spoil an observation (malfunction-sources.js).
  */
 class Problem {
   constructor({
     world = null,
     maxDrunks,
+    outsiderRoom = Infinity,
     minionCapacity,
     goodSeats = 0,
     claimedSeats = 0,
@@ -51,6 +53,7 @@ class Problem {
     this.items = [];
     this.fixed = [];
     this.maxDrunks = maxDrunks;
+    this.outsiderRoom = outsiderRoom;
     this.minionCapacity = minionCapacity;
     this.goodSeats = goodSeats;
     this.claimedSeats = claimedSeats;

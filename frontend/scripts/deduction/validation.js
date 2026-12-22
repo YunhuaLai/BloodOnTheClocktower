@@ -3,6 +3,7 @@ import { countRoleInfoRows } from "./role-info-rows.js";
 const MIN_PLAYER_COUNT = 5;
 const MAX_PLAYER_COUNT = 15;
 const MAX_TRAVELLER_COUNT = 5;
+const MAX_DEPARTURES = 10; // travellers who left; seating.js counts at most 30 seats
 const MAX_TIMELINE_ENTRIES = 500;
 const MAX_DAY_RECORDS = 50;
 const MAX_ROLE_INFO_ROWS = 30;
@@ -60,6 +61,10 @@ function validateDeductionGame(game) {
     }
   }
 
+  if (game?.departures !== undefined && (!Array.isArray(game.departures) || game.departures.length > MAX_DEPARTURES)) {
+    errors.push(`departures must be an array with at most ${MAX_DEPARTURES} entries`);
+  }
+
   if (Array.isArray(game?.timeline) && game.timeline.length > MAX_TIMELINE_ENTRIES) {
     errors.push(`timeline cannot contain more than ${MAX_TIMELINE_ENTRIES} entries`);
   }
@@ -83,6 +88,7 @@ function validateDeductionGame(game) {
 }
 
 export {
+  MAX_DEPARTURES,
   MAX_PLAYER_COUNT,
   MAX_TRAVELLER_COUNT,
   MIN_PLAYER_COUNT,
