@@ -132,6 +132,10 @@ const getExclusiveOn = (cells) => cells.find((cell) => isExclusiveField(cell.fie
  * gives away the other half (one seat with its role). Seats and roles are put in an order of their own, or
  * the first one, usually the true one, would stand out. Seats and roles speak for themselves; any other
  * answer is named once there is more than one of them.
+ *
+ * A field with `toldAs` (空中飞人: one player of each type) is told together with what it is, on a line of its
+ * own: 「镇民：3号」. An empty one that is not required (no outsider may be in play) is left out and does not hold
+ * back the others.
  */
 export function formatToldMessage(form) {
   const texts = [];
@@ -149,11 +153,12 @@ export function formatToldMessage(form) {
     }
     // Next to a required answer an optional one can wait (值夜者: who died every night, how he died once per game).
     const required = learnt.filter((cell) => cell.field.required);
-    if (!(required.length ? required : learnt).every(isFilled)) {
+    if (!(required.length ? required : learnt.filter((cell) => !cell.field.toldAs)).every(isFilled)) {
       return "";
     }
 
-    const pick = (test) => learnt.filter((cell) => isFilled(cell) && test(cell.field));
+    const labelled = learnt.filter((cell) => isFilled(cell) && cell.field.toldAs);
+    const pick = (test) => learnt.filter((cell) => isFilled(cell) && !cell.field.toldAs && test(cell.field));
     const seats = pick(isSeatField).map((cell) => String(cell.value).trim())
       .sort((left, right) => Number(left) - Number(right)).map((seat) => `${seat}号`).join("、");
     const roles = pick((field) => field.type === "role").map((cell) => String(cell.value).trim())
@@ -161,6 +166,8 @@ export function formatToldMessage(form) {
     const answers = pick((field) => !isSeatField(field) && field.type !== "role");
     const named = answers.length > 1 || (answers.length && roles);
     texts.push([
+      ...labelled.map(({ field, value }) =>
+        `${field.toldAs}：${isSeatField(field) ? `${String(value).trim()}号` : formatToldValue(field, value)}`),
       seats,
       roles,
       ...answers.map(({ field, value }) => `${named ? `${field.label}：` : ""}${formatToldValue(field, value)}`),

@@ -8,7 +8,7 @@ const { openGuide } = require("./fixtures/guide-page");
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
-const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r506", "r524", "r608", "r656"].map((id) =>
+const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r370", "r506", "r524", "r608", "r656"].map((id) =>
   yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8")));
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
@@ -312,6 +312,23 @@ test("三叶草: more than three deaths can be guessed in one night, each player
   const option = (seat) => open.match(new RegExp(`<button[^>]*data-notes-action="pick-seat"[^>]*value="${seat}"[^>]*>`))[0];
   assert.match(option(1), /\bdisabled\b/, "a player guessed on the first row cannot be guessed again on the second");
   assert.doesNotMatch(option(7), /\bdisabled\b/);
+});
+
+test("空中飞人 is told which player is of which type; a type nobody has is left out", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 6: "空中飞人" });
+  page.goTo("空中飞人");
+  assert.equal(page.message(), "");
+  if (!page.buttons().some((button) => button.dataset.notesAction === "pick-seat")) page.tap("toggle-seat-picker", "—");
+  ["7", "1", "5"].forEach((seat) => page.tap("pick-seat", seat));
+  assert.equal(page.message(), "", "not before the demon is filled in too");
+  page.tap("pick-seat", "4");
+  assert.equal(page.message(), "镇民：7号\n外来者：1号\n爪牙：5号\n恶魔：4号", "by type, not by seat");
+
+  const { fields } = roles.find((role) => role.id === "r370").abilityData.interactionSchema.result;
+  const told = (values) => page.guide.formatToldMessage({ rows: [{ cells: fields.map((field) => ({ field, section: "result", value: values[field.key] || "" })) }] });
+  assert.equal(told({ townsfolk: "7", minion: "5", demon: "4" }), "镇民：7号\n爪牙：5号\n恶魔：4号");
+  assert.equal(told({ townsfolk: "7", outsider: "1", demon: "4" }), "", "a minion is always in play");
+  assert.equal(told({}), "");
 });
 
 test("或者没有: the one switch is a whole answer", async (t) => {

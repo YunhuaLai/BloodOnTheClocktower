@@ -519,6 +519,9 @@ function validateReviewedAbility(ability, role, reviewedDrift) {
       if (field?.told !== undefined && (typeof field.told !== "boolean" || section !== "result")) {
         addError(`${where} told must be true/false on a result field (omit it when undecided)`);
       }
+      if (field?.toldAs !== undefined && (typeof field.toldAs !== "string" || !field.toldAs.trim() || field.told !== true)) {
+        addError(`${where} toldAs must be a text on a result field with told: true`);
+      }
       if (field?.nightScope !== undefined && field.nightScope !== null) {
         // Shown on one night only: the phase plan needs that night, or the field never appears.
         const timing = ability.abilityMeta?.phaseTiming;

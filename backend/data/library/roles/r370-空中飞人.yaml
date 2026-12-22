@@ -41,8 +41,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 原文没说会不会告诉他每名玩家对应哪种角色类型；记录里分了类型，自动告知的文字只列座位。需要确认说书人实际怎么告知。
   tags:
     - 每晚
     - 信息型
@@ -57,8 +55,13 @@ abilityData:
   abilityPattern: death_trigger
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色审核（按中文原文核对；会告诉他每名玩家对应哪种角色类型，由维护者确认）
     timing:
       phase: special
       event: on_death
@@ -92,22 +95,26 @@ abilityData:
           type: seat
           label: 镇民玩家
           told: true
-          required: false
+          toldAs: 镇民
+          required: true
         - key: outsider
           type: seat
           label: 外来者玩家
           told: true
+          toldAs: 外来者
           required: false
         - key: minion
           type: seat
           label: 爪牙玩家
           told: true
-          required: false
+          toldAs: 爪牙
+          required: true
         - key: demon
           type: seat
           label: 恶魔玩家
           told: true
-          required: false
+          toldAs: 恶魔
+          required: true
         - key: note
           type: text
           label: 说书人提供的玩家信息（补充）
@@ -116,7 +123,7 @@ abilityData:
           options: null
           min: null
           max: null
-          placeholder: 导入初稿，请按角色能力调整结构化字段。
+          placeholder: null
   deduction:
     status: manual
     source: inferred
