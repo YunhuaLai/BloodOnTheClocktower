@@ -39,26 +39,30 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
+    - 主动选择
     - 信息型
   termIds:
     - day
     - information
     - townsfolk
     - storyteller
-  abilityPattern: player_info
+  abilityPattern: record_result_only
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第一批（按中文原文核对；说书人会说出是谁、做错了什么，由维护者确认）
     timing:
       phase: each_day
       event: null
       frequency: once_per_day
     actor:
-      drivenBy: storyteller
+      drivenBy: player
     operations:
       - kind: learn_player
         count: 1
@@ -67,8 +71,8 @@ abilityData:
     phaseTiming: each_day
     eventTiming: null
     usagePattern: once_per_day
-    activationMode: passive
-    drivenBy: storyteller
+    activationMode: active
+    drivenBy: player
     recordable: true
   interactionSchema:
     target:
@@ -81,12 +85,23 @@ abilityData:
       fields:
         - key: seat
           type: seat
-          label: 得知玩家
-          required: true
+          label: 做错事的玩家
+          told: true
+          required: false
           optionsSource: null
           options: null
           min: 1
           max: 15
+          placeholder: null
+        - key: note
+          type: text
+          label: 做错的事
+          told: true
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
           placeholder: null
   deduction:
     status: manual

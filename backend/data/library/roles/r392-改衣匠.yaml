@@ -40,21 +40,26 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 每晚
     - 主动选择
+    - 信息型
   termIds:
     - night
     - first-night
+    - information
     - townsfolk
   abilityPattern: player_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第一批（按中文原文核对）
     timing:
       phase: each_night
       event: null
@@ -81,8 +86,8 @@ abilityData:
       fields:
         - key: role
           type: role
-          label: 选择角色
-          required: true
+          label: 选择的角色
+          required: false
           optionsSource: current_script_roles
           options: null
           min: null
@@ -96,24 +101,25 @@ abilityData:
           type: seat
           label: 候选1
           told: true
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          distinctGroup: check
         - key: seat2
           type: seat
           label: 候选2
           told: true
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          distinctGroup: check
   deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：身份信息
-    templates: []
+    status: manual
+    source: manual
+    label: 信息型角色，但需要人工语义归类

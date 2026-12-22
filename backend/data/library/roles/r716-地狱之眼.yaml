@@ -40,22 +40,27 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 每晚
     - 主动选择
+    - 信息型
   termIds:
     - night
     - first-night
+    - information
     - death
     - minion
   abilityPattern: target_role_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第一批（按中文原文核对）
     timing:
       phase: each_night
       event: null
@@ -84,29 +89,31 @@ abilityData:
       fields:
         - key: seat1
           type: seat
-          label: 查验1
+          label: 第一名玩家
           required: true
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          distinctGroup: check
         - key: seat2
           type: seat
-          label: 查验2
+          label: 第二名玩家
           required: true
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          distinctGroup: check
     result:
       repeatMode: sequence
       defaultRows: 3
       fields:
-        - key: role
+        - key: role1
           type: role
-          label: 得知角色
+          label: 第一名的角色
           told: true
           required: true
           optionsSource: current_script_roles
@@ -114,8 +121,21 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          toldAs: 第一名
+          aliases:
+            - role
+        - key: role2
+          type: role
+          label: 第二名的角色
+          told: true
+          required: true
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          toldAs: 第二名
   deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：身份信息
-    templates: []
+    status: manual
+    source: manual
+    label: 信息型角色，但需要人工语义归类

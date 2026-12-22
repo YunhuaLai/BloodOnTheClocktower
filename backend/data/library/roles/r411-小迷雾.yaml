@@ -47,17 +47,17 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 设置
     - 主动选择
+    - 信息型
   termIds:
     - night
     - setup
     - first-night
     - poisoned
+    - information
     - good
     - evil
     - outsider
@@ -65,8 +65,13 @@ abilityData:
   abilityPattern: choose_role_status_effect
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第一批（按中文原文核对）
     timing:
       phase: first_night
       event: null
@@ -102,30 +107,31 @@ abilityData:
       fields:
         - key: role
           type: role
-          label: 选择角色
+          label: 被当作的善良角色
           required: true
           optionsSource: current_script_roles
           options: null
           min: null
           max: null
           placeholder: null
+          roleTypes:
+            - good
     result:
       repeatMode: once
       defaultRows: 1
       fields:
         - key: seat
           type: seat
-          label: 得知玩家
+          label: 该角色的玩家（在场时）
           told: true
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
   deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：身份信息
-    templates: []
+    status: world_effect
+    source: manual
     effectType: poison_drunk
+    note: 所选善良角色在场时，那名玩家中毒，并被善良角色的能力当作邪恶的小迷雾；小迷雾自己会被善良玩家的能力当作善良的该角色。

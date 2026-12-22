@@ -39,8 +39,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 信息型
@@ -49,11 +47,16 @@ abilityData:
     - first-night
     - information
     - townsfolk
-  abilityPattern: role_info
+  abilityPattern: record_result_only
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第一批（按中文原文核对）
     timing:
       phase: first_night
       event: null
@@ -80,18 +83,34 @@ abilityData:
       repeatMode: once
       defaultRows: 1
       fields:
+        - key: shape
+          type: choice
+          label: 俄罗斯方块类型
+          told: true
+          required: true
+          optionsSource: custom
+          options:
+            - I
+            - O
+            - T
+            - S
+            - Z
+            - J
+            - L
+          min: null
+          max: null
+          placeholder: null
         - key: role
           type: role
           label: 得知角色
-          told: true
-          required: true
+          required: false
           optionsSource: current_script_roles
           options: null
           min: null
           max: null
           placeholder: null
+          legacyOnly: true
   deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：身份信息
-    templates: []
+    status: manual
+    source: manual
+    label: 信息型角色，但需要人工语义归类

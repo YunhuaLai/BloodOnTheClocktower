@@ -176,16 +176,34 @@ export function formatToldMessage(form) {
   return texts.join("\n");
 }
 
+/**
+ * Whether the ability of a confirmed step may have told nothing tonight: one used once per game, or one that after
+ * its first night only acts now and then (conditional, or `variable`: 赏金猎人 when his player died). A target says
+ * that it was used, except for a `variable` one, whose target may be a guess that was wrong (画家).
+ */
+function mayTellNothing({ role, newRoleFirstNight }, game, cells) {
+  const { usagePattern, activationMode, phaseTiming, eventTiming } = role.abilityData?.abilityMeta || {};
+  const isFirstNight = (Number(game.phaseNumber) <= 1 || newRoleFirstNight) && phaseTiming !== "each_night_star";
+  const isVariable = usagePattern === "variable";
+  const isOccasional = !isFirstNight && eventTiming !== "on_death" && (isVariable || activationMode === "conditional");
+  return (usagePattern === "once_per_game" || isOccasional) &&
+    !cells.some((cell) => isFilled(cell) && (cell.section === "result" || !isVariable));
+}
+
 /** What the record of a confirmed step still lacks in its result: "none", "part" or "". */
-function getResultGap(form) {
+function getResultGap(item, game, form) {
+  if (mayTellNothing(item, game, form.rows.flatMap((row) => row.cells))) {
+    return "";
+  }
   const rows = form.rows.filter((row) => getResultCells(row).length);
   const started = rows.filter((row) => row.cells.some(isFilled));
   const isShort = (row) => {
     const cells = getResultCells(row);
-    // "Or there is none" stands for the other fields, so they are only optional in the schema.
-    const either = cells.some((cell) => isExclusiveField(cell.field));
-    return !getExclusiveOn(cells)
-      && cells.some((cell) => !isFilled(cell) && !isExclusiveField(cell.field) && (cell.field.required || either));
+    const others = cells.filter((cell) => !isExclusiveField(cell.field));
+    // "Or there is none" stands for the other fields, so they are only optional in the schema. Where one of them
+    // is required all the same (巫师学徒: one to four character types), the optional ones can stay empty.
+    const either = others.length < cells.length && !others.some((cell) => cell.field.required);
+    return !getExclusiveOn(cells) && others.some((cell) => !isFilled(cell) && (cell.field.required || either));
   };
   if (!(started.length ? started : rows.slice(0, 1)).some(isShort)) {
     return "";
@@ -368,7 +386,7 @@ function reviewNight(items, keys, steps = {}, game) {
     const step = steps[keys[index]] || {};
     const { form } = buildNightRecord(item, game);
     const targets = form.rows.flatMap((row) => row.cells).filter((cell) => cell.section === "target" && cell.field.required !== false);
-    const gap = getResultGap(form);
+    const gap = getResultGap(item, game, form);
     return {
       ...item,
       note,

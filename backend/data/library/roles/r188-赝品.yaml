@@ -21,7 +21,7 @@ setupMeta:
 reminders: []
 remindersGlobal:
   - 是赝品
-firstNightReminder: ''
+firstNightReminder: 如果有其他爪牙在场，唤醒赝品，对他展示他拥有的是哪个爪牙的能力。如果没有其他爪牙在场，唤醒赝品，让他选择一名爪牙，他获得那名爪牙的能力。
 otherNightReminder: ''
 ability: 你拥有一个在场爪牙的能力。如果没有其他爪牙在场，在你的首个夜晚，你选择一名爪牙：你获得他的能力。
 abilityData:
@@ -31,7 +31,7 @@ abilityData:
     source: role-file
     roleId: r188
     officialId: yanpin
-    sourceHash: 22300ece0aca8a379ddb88d4bd57042c894360b1
+    sourceHash: 9a4c3c1bbbafdf46b6f26b8a827dc8ec050ad368
     sourceHashFields:
       - ability
       - type
@@ -40,20 +40,25 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 主动选择
+    - 信息型
   termIds:
     - night
     - first-night
+    - information
     - minion
-  abilityPattern: choose_player_effect
+  abilityPattern: role_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第一批（按中文原文核对；有其他爪牙在场时，他首夜得知自己拥有哪个爪牙的能力，由维护者确认）
     timing:
       phase: first_night
       event: null
@@ -64,6 +69,10 @@ abilityData:
       - kind: choose_player
         count: 1
         source: target
+      - kind: choose_role
+        source: target
+      - kind: learn_role_at_target
+        targetSource: target
   abilityMeta:
     pageType: pick_and_record
     phaseTiming: first_night
@@ -77,16 +86,44 @@ abilityData:
       repeatMode: once
       defaultRows: 1
       fields:
+        - key: role
+          type: role
+          label: 选择的爪牙（无其他爪牙时）
+          required: false
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          roleTypes:
+            - minion
         - key: seat
           type: seat
           label: 选择对象
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          legacyOnly: true
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: ability_role
+          type: role
+          label: 得知的能力（有其他爪牙时）
+          told: true
+          required: false
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          roleTypes:
+            - minion
+  deduction:
+    status: manual
+    source: manual
+    label: 信息型角色，但需要人工语义归类

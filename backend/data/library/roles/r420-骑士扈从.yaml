@@ -40,8 +40,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 每晚
     - 信息型
@@ -55,8 +53,13 @@ abilityData:
   abilityPattern: boolean_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第一批（按中文原文核对）
     timing:
       phase: each_night_star
       event: null
@@ -72,7 +75,7 @@ abilityData:
     phaseTiming: each_night_star
     eventTiming: null
     usagePattern: once_per_night
-    activationMode: passive
+    activationMode: conditional
     drivenBy: storyteller
     recordable: true
   interactionSchema:
@@ -86,9 +89,9 @@ abilityData:
       fields:
         - key: answer
           type: boolean
-          label: 镇民
+          label: 是镇民／皆为镇民
           told: true
-          required: true
+          required: false
           optionsSource: custom
           options:
             - 'yes'

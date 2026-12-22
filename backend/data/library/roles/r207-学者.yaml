@@ -41,11 +41,8 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
-    - 每晚
     - 信息型
   termIds:
     - night
@@ -56,8 +53,13 @@ abilityData:
   abilityPattern: role_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第一批（按中文原文核对）
     timing:
       phase: first_night
       event: null
@@ -84,9 +86,9 @@ abilityData:
       repeatMode: once
       defaultRows: 1
       fields:
-        - key: role
+        - key: role1
           type: role
-          label: 得知角色
+          label: 在场的邪恶角色1
           told: true
           required: true
           optionsSource: current_script_roles
@@ -94,8 +96,47 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          roleTypes:
+            - evil
+          aliases:
+            - role
+        - key: role2
+          type: role
+          label: 在场的邪恶角色2
+          told: true
+          required: false
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          roleTypes:
+            - evil
+        - key: role3
+          type: role
+          label: 在场的邪恶角色3
+          told: true
+          required: false
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          roleTypes:
+            - evil
+        - key: role4
+          type: role
+          label: 在场的邪恶角色4
+          told: true
+          required: false
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          roleTypes:
+            - evil
   deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：身份信息
-    templates: []
+    status: manual
+    source: manual
+    label: 信息型角色，但需要人工语义归类

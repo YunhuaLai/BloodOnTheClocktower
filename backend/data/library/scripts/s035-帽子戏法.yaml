@@ -61,7 +61,6 @@ nightOrder:
     - r018
     - r307
     - r025
-    - r255
   other:
     - r314
     - r082
@@ -81,6 +80,5 @@ nightOrder:
     - r317
     - r246
     - r309
-    - r255
     - r311
 status: published

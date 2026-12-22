@@ -40,8 +40,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 每晚
@@ -57,12 +55,17 @@ abilityData:
   abilityPattern: role_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第一批（按中文原文核对）
     timing:
       phase: each_night
       event: null
-      frequency: once_per_night
+      frequency: variable
     actor:
       drivenBy: storyteller
     operations:
@@ -73,7 +76,7 @@ abilityData:
     pageType: record_result_only
     phaseTiming: each_night
     eventTiming: null
-    usagePattern: once_per_night
+    usagePattern: variable
     activationMode: passive
     drivenBy: storyteller
     recordable: true
@@ -86,9 +89,9 @@ abilityData:
       repeatMode: sequence
       defaultRows: 3
       fields:
-        - key: role
+        - key: good_role
           type: role
-          label: 得知角色
+          label: 善良角色
           told: true
           required: true
           optionsSource: current_script_roles
@@ -96,8 +99,31 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          roleTypes:
+            - good
+        - key: evil_role
+          type: role
+          label: 邪恶角色
+          told: true
+          required: true
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          roleTypes:
+            - evil
+        - key: role
+          type: role
+          label: 得知角色
+          required: false
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          legacyOnly: true
   deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：身份信息
-    templates: []
+    status: manual
+    source: manual
+    label: 信息型角色，但需要人工语义归类

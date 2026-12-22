@@ -8,7 +8,7 @@ const { openGuide } = require("./fixtures/guide-page");
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
-const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r370", "r506", "r524", "r608", "r656"].map((id) =>
+const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r139", "r182", "r188", "r248", "r254", "r258", "r370", "r396", "r477", "r506", "r509", "r524", "r533", "r536", "r579", "r608", "r645", "r656", "r700", "r1965"].map((id) =>
   yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8")));
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
@@ -278,8 +278,8 @@ test("a true role filled in by hand leaves a game that reads back the same, so c
 test("枯木教徒: after the third night a blank choice is not pointed out", async (t) => {
   const page = await loadGuide(t, { 1: "枯木教徒", 2: "占卜师" }, { phaseType: "night", phaseNumber: 4 });
   page.goTo("枯木教徒");
-  assert.match(page.step(), /选择对象/);
-  assert.doesNotMatch(page.step(), /得知角色/);
+  assert.match(page.step(), /祭品（前三夜）/);
+  assert.doesNotMatch(page.step(), /伪装/);
   page.tap("guide-done");
   page.goTo("占卜师");
   page.tap("guide-done");
@@ -329,6 +329,144 @@ test("空中飞人 is told which player is of which type; a type nobody has is l
   assert.equal(told({ townsfolk: "7", minion: "5", demon: "4" }), "镇民：7号\n爪牙：5号\n恶魔：4号");
   assert.equal(told({ townsfolk: "7", outsider: "1", demon: "4" }), "", "a minion is always in play");
   assert.equal(told({}), "");
+});
+
+test("巫师学徒: any of the four character types, or none of them", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 6: "巫师学徒" });
+  page.goTo("巫师学徒");
+  const types = page.buttons().filter((button) => button.dataset.roleinfoField === "character_type");
+  assert.deepEqual(types.map((button) => button.value), ["townsfolk", "outsider", "minion", "demon"], "标记 is no character type");
+  assert.equal(page.step().match(/notes-roleinfo-field--wide/g).length, 4, "the names do not fit in half a row");
+
+  page.tap("set-roleinfo-field", "爪牙");
+  assert.equal(page.message(), "爪牙", "one type is enough");
+  page.tap("guide-done");
+  assert.doesNotMatch(page.html(), /巫师学徒[^<]*没有填齐/, "nor is the rest pointed out at dawn");
+  page.goTo("巫师学徒");
+  page.tap("set-roleinfo-field", "都没有");
+  assert.equal(page.message(), "都没有");
+  page.tap("set-roleinfo-field", "都没有");
+  assert.equal(page.message(), "");
+  page.tap("guide-done");
+  assert.match(page.html(), /巫师学徒[^<]*没有记录结果/, "no answer at all is");
+});
+
+test("毒舞者: told the role each time somebody else is poisoned, never the seat; a night without a change is fine", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 5: "毒舞者" });
+  page.goTo("毒舞者");
+  assert.match(page.step(), /没有换人，不用唤醒他/);
+  page.tap("guide-done");
+  skipAll(page);
+  assert.doesNotMatch(page.html(), /毒舞者[^<]*没有/);
+
+  const record = { phaseType: "night", phaseNumber: 2, targetEntries: [], resultEntries: [{ role: "厨师", seat: "2" }, { role: "占卜师", seat: "3" }] };
+  page.player(5).roleInfo.records = [record];
+  page.goTo("毒舞者");
+  assert.equal(page.message(), "厨师\n占卜师", "two changes in one night, in their order");
+});
+
+test("赝品: told whose ability it has, or chooses a minion when there is no other", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 5: "赝品" }, { phaseType: "night", phaseNumber: 1 });
+  const records = (target, result) => {
+    page.player(5).roleInfo.records = [{ phaseType: "night", phaseNumber: 1, targetEntries: [target], resultEntries: [result] }];
+    page.render();
+    page.goTo("赝品");
+    const message = page.message();
+    page.tap("guide-done");
+    return message;
+  };
+  page.goTo("赝品");
+  assert.match(page.step(), /如果没有其他爪牙在场/);
+  assert.equal(records({}, { ability_role: "投毒者" }), "投毒者");
+  assert.doesNotMatch(page.html(), /赝品[^<]*没有/);
+  assert.equal(records({ role: "男爵" }, {}), "", "its own choice is not news");
+  assert.doesNotMatch(page.html(), /赝品[^<]*没有/);
+});
+
+test("讲师: who it was and what they did wrong are told together", async (t) => {
+  const page = await loadGuide(t);
+  const { fields } = roles.find((role) => role.id === "r182").abilityData.interactionSchema.result;
+  const told = (values) => page.guide.formatToldMessage({ rows: [{ cells: fields.map((field) => ({ field, section: "result", value: values[field.key] || "" })) }] });
+  assert.equal(told({ seat: "3", note: "投错了票" }), "3号\n投错了票");
+  assert.equal(told({ seat: "3" }), "");
+  assert.equal(told({ note: "投错了票" }), "");
+});
+
+test("雏菊: the first player chosen in a game from before the form was checked is still there", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 6: {
+    trueRole: "雏菊",
+    roleInfo: { version: 3, roleId: "r645", records: [{ phaseType: "night", phaseNumber: 1, targetEntries: [{ seat: "4", seat2: "2", seat3: "3" }], resultEntries: [{ role: "厨师" }] }] },
+  } }, { phaseType: "night", phaseNumber: 1 });
+  page.goTo("雏菊");
+  const first = page.buttons().find((button) => button.dataset.notesAction === "toggle-seat-picker");
+  assert.match(first.textContent, /^4/);
+  assert.match(page.step(), /<option value="厨师" selected>/);
+});
+
+test("an ability that need not have told anything tonight is not pointed out at dawn", async (t) => {
+  const page = await loadGuide(t);
+  const review = (roleName, phaseNumber, result = {}, target = {}) => {
+    const roleId = page.state.roles.find((role) => role.name === roleName).id;
+    const records = [{ phaseType: "night", phaseNumber, targetEntries: [target], resultEntries: [result] }];
+    Object.assign(page.current(), { phaseNumber, storyteller: {} });
+    Object.assign(page.player(6), { trueRole: roleName, roleInfo: { version: 3, roleId, records } });
+    page.render();
+    page.goTo(roleName);
+    page.tap("guide-done");
+    skipAll(page);
+    return page.html().match(new RegExp(`${roleName} · ([^<]*)<`))?.[1] || "";
+  };
+  // 赏金猎人 always learns somebody on his first night, afterwards only when that player died.
+  assert.equal(review("赏金猎人", 1), "没有记录结果");
+  assert.equal(review("赏金猎人", 2), "");
+  page.player(6).newRoleFirstNight = true;
+  assert.equal(review("赏金猎人", 2), "没有记录结果", "on the night he comes in");
+  page.player(6).newRoleFirstNight = false;
+  // 植物学家, once per game: whoever was chosen says that it was used.
+  assert.doesNotMatch(review("植物学家", 2), /结果/);
+  assert.equal(review("植物学家", 2, {}, { seat: "3" }), "没有记录结果");
+  assert.equal(review("共情者", 2), "没有记录结果", "one that acts every night is");
+  for (const [roleName, half] of [["守秘人", { seat: "2" }], ["护火贞女", { good_role: "厨师" }], ["画家"]]) {
+    assert.equal(review(roleName, 1), "没有记录结果", roleName);
+    assert.equal(review(roleName, 2), "", roleName);
+    if (half) assert.equal(review(roleName, 2, half), "结果没有填齐", roleName);
+  }
+  assert.equal(review("画家", 2, {}, { seat: "3" }), "", "a guess that was wrong");
+  for (const roleName of ["船长", "大主教", "幽灵猎人"]) assert.equal(review(roleName, 2), "", roleName);
+  assert.equal(review("船长", 2, {}, { seat: "3" }), "没有记录结果");
+});
+
+test("画家: his guesses begin on the first day, so the first night asks for no seat", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 6: "画家" }, { phaseType: "night", phaseNumber: 1 });
+  page.goTo("画家");
+  assert.doesNotMatch(page.step(), /白天猜测的玩家|data-notes-action="pick-seat"/);
+  page.current().phaseNumber = 2;
+  page.render();
+  page.goTo("画家");
+  assert.match(page.step(), /白天猜测的玩家/);
+});
+
+test("忏悔者: both players the changed demon chooses are written down on every night after the death", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 6: { trueRole: "忏悔者", status: "night-dead", death: { phaseType: "night", phaseNumber: 2 } } }, { phaseType: "night", phaseNumber: 3 });
+  page.goTo("忏悔者");
+  page.tap("pick-seat", "1");
+  page.tap("pick-seat", "2");
+  assert.deepEqual(page.player(6).roleInfo.records.map((record) => [record.phaseNumber, record.targetEntries]), [[3, [{ seat1: "1", seat2: "2" }]]]);
+  page.tap("guide-done");
+  skipAll(page);
+  assert.doesNotMatch(page.html(), /忏悔者 · /);
+});
+
+test("the player page after a death: 雏菊 still has the first night, 魔女 the night at hand", async (t) => {
+  const page = await loadGuide(t);
+  const { buildRoleInfoForm } = await page.load("notes/notes-role-info-form.js");
+  const rows = (id, status) => {
+    const { abilityData } = roles.find((role) => role.id === id);
+    return buildRoleInfoForm({ abilityData, roleInfo: { records: [] }, player: { status }, game: { phaseType: "night", phaseNumber: 3 } }).rows.map((row) => row.label);
+  };
+  assert.deepEqual(rows("r645", "night-dead"), ["第 1 夜"]);
+  assert.deepEqual(rows("r645", "alive"), ["第 1 夜"]);
+  assert.deepEqual(rows("r258", "executed"), ["第 3 夜"]);
 });
 
 test("或者没有: the one switch is a whole answer", async (t) => {

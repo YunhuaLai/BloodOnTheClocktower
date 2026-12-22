@@ -375,10 +375,16 @@ usageRules:
     (空中飞人 learns one player of each type). Leave it out where the player must not learn which is which
     (洗衣妇 候选1 / 候选2). An empty one is skipped when it is not required, because there may be none to tell.
   - >-
+    required on a result field is what the night guide asks for at dawn when a step was confirmed without it.
+    It does not ask while the ability need not have told anything: once_per_game and not used; and after the
+    first night, usagePattern variable (赏金猎人: only when his player died) or activationMode conditional. So a
+    result that is certain on the first night only stays required: true, with usagePattern variable.
+  - >-
     seatFilter is an optional list on seat fields: alive, dead and/or notSelf (alive and dead exclude each
     other), from wording such as 选择一名存活的玩家 / 死亡的玩家 / 除你以外. The notes page seat grid dims
     seats outside the filter but keeps them tappable, because the status shown now may differ from the
-    status at the recorded phase.
+    status at the recorded phase. On the result seat of a good_player template, alive also keeps
+    the dead out of the suggested answers (守秘人: 另一个存活善良玩家).
   - >-
     Number min / max may be a game-dependent token instead of a number: $players (non-traveller players),
     $alive, $dead or $evil (minions + demon of the standard setup). The notes page resolves it for the

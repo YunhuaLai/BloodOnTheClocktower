@@ -22,8 +22,8 @@ reminders:
   - 得知
   - 猜测正确
 remindersGlobal: []
-firstNightReminder: （在进入首个夜晚时立即通知赏金猎人转变的那个镇民他的阵营发生了变化）唤醒赏金猎人，对他指向一名邪恶玩家。
-otherNightReminder: 如果赏金猎人之前得知的玩家死亡，唤醒赏金猎人，对他指向一名新的邪恶玩家。
+firstNightReminder: 唤醒画家，对他展示一个在场角色的标记。
+otherNightReminder: 如果画家今天白天猜对了谁是他最近得知的角色，唤醒画家，对他展示另一个在场角色的标记。
 ability: 在你的首个夜晚，你会得知一个在场角色。每个白天你可以进行一次猜测，每当你猜对谁是你最近得知的角色，当晚你会得知另一个在场角色。
 abilityData:
   schemaVersion: 2
@@ -32,7 +32,7 @@ abilityData:
     source: role-file
     roleId: r509
     officialId: huajia111
-    sourceHash: ef9798abd5f195a762e890ee8a3a1fea19c2c9f8
+    sourceHash: 7fe6ee8fff67d08f609e6125331082dbb8ccddcf
     sourceHashFields:
       - ability
       - type
@@ -41,56 +41,71 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 每晚
-    - 设置
+    - 主动选择
     - 信息型
   termIds:
     - day
     - night
-    - setup
     - first-night
     - information
     - townsfolk
   abilityPattern: role_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第一批（按中文原文核对）
     timing:
-      phase: each_day
+      phase: special
       event: null
-      frequency: once_per_day
+      frequency: variable
     actor:
-      drivenBy: storyteller
+      drivenBy: player
     operations:
       - kind: setup_modifier
         adjustments: []
-      - kind: learn_role
-        roleType: null
+      - kind: choose_player
+        count: 1
+        source: target
+      - kind: learn_role_at_target
+        targetSource: target
   abilityMeta:
     pageType: record_result_only
-    phaseTiming: each_day
+    phaseTiming: special
     eventTiming: null
-    usagePattern: once_per_day
-    activationMode: passive
-    drivenBy: storyteller
+    usagePattern: variable
+    activationMode: active
+    drivenBy: player
     recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 3
+      fields:
+        - key: seat
+          type: seat
+          label: 白天猜测的玩家
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          nightScope: later
     result:
       repeatMode: sequence
       defaultRows: 3
       fields:
         - key: role
           type: role
-          label: 得知角色
+          label: 得知的在场角色
           told: true
           required: true
           optionsSource: current_script_roles
@@ -99,7 +114,6 @@ abilityData:
           max: null
           placeholder: null
   deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：身份信息
-    templates: []
+    status: manual
+    source: manual
+    label: 信息型角色，但需要人工语义归类

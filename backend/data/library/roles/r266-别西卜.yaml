@@ -28,7 +28,7 @@ reminders:
   - 死亡
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: 唤醒亢龙，他要攻击两名玩家，如果他选择了的玩家不是镇民，他中毒，直到所有爪牙已经失去能力。
+otherNightReminder: 唤醒别西卜，让他选择两名玩家。如果他们都是镇民，或都不是镇民，标记他们死亡。
 ability: 每个夜晚*，你选择两名玩家，如果他们都是或都不是镇民：他们死亡。[+1外来者]
 abilityData:
   schemaVersion: 2
@@ -37,7 +37,7 @@ abilityData:
     source: role-file
     roleId: r266
     officialId: opppppklppppp1111
-    sourceHash: cd1c3ecb09c286be8a0cb47567a9c11fc43bfc1b
+    sourceHash: 51457ee3a750adb0acac2fa3abd1cfe0a6341acc
     sourceHashFields:
       - ability
       - type
@@ -46,17 +46,13 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 首夜
     - 每晚
     - 设置
     - 主动选择
   termIds:
     - night
     - setup
-    - first-night
     - death
     - townsfolk
     - outsider
@@ -64,8 +60,13 @@ abilityData:
   abilityPattern: choose_player_death
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第一批（按中文原文核对）
     timing:
       phase: each_night_star
       event: null
@@ -106,6 +107,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          distinctGroup: check
         - key: seat2
           type: seat
           label: 选择2
@@ -115,6 +117,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          distinctGroup: check
     result:
       repeatMode: none
       defaultRows: 0

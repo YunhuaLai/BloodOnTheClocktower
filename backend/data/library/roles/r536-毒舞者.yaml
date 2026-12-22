@@ -21,8 +21,8 @@ setupMeta:
 reminders:
   - 中毒
 remindersGlobal: []
-firstNightReminder: '1'
-otherNightReminder: ''
+firstNightReminder: 标记一名存活的玩家中毒。唤醒毒舞者，对他展示中毒玩家的角色标记。如果今晚有镇民选择了中毒的玩家，改为标记那个镇民中毒，在镇民行动之后再次唤醒毒舞者，对他展示新中毒玩家的角色标记。
+otherNightReminder: 如果今晚有镇民选择了中毒的玩家，改为标记那个镇民中毒。中毒的玩家换了人时，唤醒毒舞者，对他展示新中毒玩家的角色标记。如果没有换人，不用唤醒他。
 ability: 会有一名存活的玩家中毒。你会得知他的角色。 如果该玩家被镇民选择，改为那个镇民中毒。
 abilityData:
   schemaVersion: 2
@@ -31,7 +31,7 @@ abilityData:
     source: role-file
     roleId: r536
     officialId: 21_jtxx
-    sourceHash: b932f7a7ee286e3cfd967f43f644f6e53246ec99
+    sourceHash: a1f347a41dfd072e2a8ea45dfe07875d43c31ec7
     sourceHashFields:
       - ability
       - type
@@ -40,8 +40,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 首夜
     - 每晚
@@ -54,15 +52,20 @@ abilityData:
     - alive
     - townsfolk
     - minion
-  abilityPattern: role_info
+  abilityPattern: status_effect
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第一批（按中文原文核对；每次中毒的玩家换人，都再得知新中毒玩家的角色，由维护者确认）
     timing:
       phase: each_night
       event: null
-      frequency: once_per_night
+      frequency: variable
     actor:
       drivenBy: storyteller
     operations:
@@ -74,7 +77,7 @@ abilityData:
     pageType: record_result_only
     phaseTiming: each_night
     eventTiming: null
-    usagePattern: once_per_night
+    usagePattern: variable
     activationMode: passive
     drivenBy: storyteller
     recordable: true
@@ -84,22 +87,31 @@ abilityData:
       defaultRows: 0
       fields: []
     result:
-      repeatMode: sequence
+      repeatMode: variable
       defaultRows: 3
       fields:
         - key: role
           type: role
-          label: 得知角色
+          label: 中毒玩家的角色
           told: true
-          required: true
+          required: false
           optionsSource: current_script_roles
           options: null
           min: null
           max: null
           placeholder: null
+        - key: seat
+          type: seat
+          label: 中毒的玩家
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
   deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：身份信息
-    templates: []
+    status: world_effect
+    source: manual
     effectType: poison_drunk
+    note: 说书人让一名存活玩家中毒；他被镇民选择后，改为那个镇民中毒。

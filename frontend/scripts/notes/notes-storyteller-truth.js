@@ -299,17 +299,23 @@ const handlers = {
   },
 
   good_player(template, ctx) {
-    const { truth, abilityData, source, resolveRole } = ctx;
+    const { truth, row, abilityData, source, game, resolveRole } = ctx;
     const seatRef = specField(template.seat, abilityData);
     const roleRef = specField(template.role, abilityData);
     if (!seatRef) return null;
-    const good = truth.circle.filter((player) => player.seat !== source.seat && player.alignment === "good" && !player.traveller);
+    // 「另一个存活善良玩家」 (seatFilter alive): alive when the row was recorded, or now where that is not known.
+    const needsAlive = Boolean(seatRef.field?.seatFilter?.includes("alive"));
+    const isAlive = (player) =>
+      aliveAt(game?.players?.find((item) => Number(item.seat) === player.seat), phaseOfRow(row)) ?? player.alive;
+    const good = truth.circle.filter((player) =>
+      player.seat !== source.seat && player.alignment === "good" && !player.traveller && (!needsAlive || isAlive(player)));
     const suggestions = good.map((player) => ({
       label: roleRef && player.role ? `${seatLabel(player.seat)} · ${player.role.name}` : seatLabel(player.seat),
       fill: { [seatRef.key]: String(player.seat), ...(roleRef && player.role ? { [roleRef.key]: player.role.name } : {}) },
     }));
     const unknown = truth.circle.filter((player) => player.seat !== source.seat && !player.alignment && !player.traveller);
-    return optionResult(suggestions, unknown.length ? `任选一名善良玩家（${requireAlignment(unknown)}）` : "任选一名善良玩家", truth.circle, (current) => {
+    const hint = `任选一名${needsAlive ? "存活的" : ""}善良玩家`;
+    return optionResult(suggestions, unknown.length ? `${hint}（${requireAlignment(unknown)}）` : hint, truth.circle, (current) => {
       const seat = normalizeSeat(entryValue(current, seatRef), truth);
       if (!seat) return true;
       const player = truth.bySeat.get(seat);
