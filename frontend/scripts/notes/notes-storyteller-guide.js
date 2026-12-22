@@ -18,6 +18,7 @@ import { findRoleInfoRecord, getGamePhase } from "./notes-role-info-records.js";
 import { getOpenSeatPickerKey, getSeatPickerKey, renderSeatPicker, setOpenSeatPickerKey } from "./notes-role-info-seat-picker.js";
 import { getRoleByLooseName } from "./notes-storyteller-actions.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
+import { isScreenSettling, markScreenChange } from "./notes-storyteller-tap-guard.js";
 import { createTruthRowRenderer } from "./notes-storyteller-truth-render.js";
 
 // 夜间向导: one step per screen. What is filled in goes into the player's ability record, the same record
@@ -91,34 +92,67 @@ function formatToldValue(field, value) {
   return ["boolean", "choice", "status"].includes(field.type) ? getChoiceLabel(text) : text;
 }
 
+const isFilled = (cell) => !isBlank(cell.value);
+const getResultCells = (row) => row.cells.filter((cell) => cell.section === "result");
+const getExclusiveOn = (cells) => cells.find((cell) => isExclusiveField(cell.field) && isExclusiveValueOn(cell.value));
+
 /**
- * What the recorded result says, as it is held up to the player: "2号、8号 / 共情者", "1", "是". Seats and
- * roles speak for themselves; any other answer is named once there is more than one of them.
+ * What the player is told of the recorded result, as it is held up to them: "2号、8号 / 共情者", "1", "是".
+ * Only fields the role data marks `told: true`: the storyteller also records what the player never learns
+ * (驱魔人: whether the demon was chosen). Nothing until every one of them is filled, because half an answer
+ * gives away the other half (one seat with its role). Seats and roles are put in an order of their own, or
+ * the first one, usually the true one, would stand out. Seats and roles speak for themselves; any other
+ * answer is named once there is more than one of them.
  */
 export function formatToldMessage(form) {
-  return form.rows
-    .map((row) => {
-      const cells = row.cells.filter((cell) => cell.section === "result" && !isBlank(cell.value));
-      const none = cells.find((cell) => isExclusiveField(cell.field) && isExclusiveValueOn(cell.value));
-      if (none) {
-        return none.field.label;
-      }
+  const texts = [];
+  for (const row of form.rows) {
+    const cells = getResultCells(row).filter((cell) => cell.field.told === true);
+    const none = getExclusiveOn(cells);
+    if (none) {
+      texts.push(none.field.label);
+      continue;
+    }
 
-      const pick = (test) => cells.filter((cell) => !isExclusiveField(cell.field) && test(cell.field));
-      const seats = pick(isSeatField).map((cell) => `${String(cell.value).trim()}号`).join("、");
-      const roles = pick((field) => field.type === "role").map((cell) => String(cell.value).trim()).join("、");
-      const answers = pick((field) => !isSeatField(field) && field.type !== "role");
-      const named = answers.length > 1 || (answers.length && roles);
-      return [
-        seats,
-        roles,
-        ...answers.map(({ field, value }) => `${named ? `${field.label}：` : ""}${formatToldValue(field, value)}`),
-      ]
-        .filter(Boolean)
-        .join("\n");
-    })
-    .filter(Boolean)
-    .join("\n");
+    const learnt = cells.filter((cell) => !isExclusiveField(cell.field));
+    if (!learnt.some(isFilled)) {
+      continue;
+    }
+    if (!learnt.every(isFilled)) {
+      return "";
+    }
+
+    const pick = (test) => learnt.filter((cell) => test(cell.field));
+    const seats = pick(isSeatField).map((cell) => String(cell.value).trim())
+      .sort((left, right) => Number(left) - Number(right)).map((seat) => `${seat}号`).join("、");
+    const roles = pick((field) => field.type === "role").map((cell) => String(cell.value).trim())
+      .sort((left, right) => left.localeCompare(right, "zh-Hans-CN")).join("、");
+    const answers = pick((field) => !isSeatField(field) && field.type !== "role");
+    const named = answers.length > 1 || (answers.length && roles);
+    texts.push([
+      seats,
+      roles,
+      ...answers.map(({ field, value }) => `${named ? `${field.label}：` : ""}${formatToldValue(field, value)}`),
+    ].filter(Boolean).join("\n"));
+  }
+  return texts.join("\n");
+}
+
+/** What the record of a confirmed step still lacks in its result: "none", "part" or "". */
+function getResultGap(form) {
+  const rows = form.rows.filter((row) => getResultCells(row).length);
+  const started = rows.filter((row) => row.cells.some(isFilled));
+  const isShort = (row) => {
+    const cells = getResultCells(row);
+    // "Or there is none" stands for the other fields, so they are only optional in the schema.
+    const either = cells.some((cell) => isExclusiveField(cell.field));
+    return !getExclusiveOn(cells)
+      && cells.some((cell) => !isFilled(cell) && !isExclusiveField(cell.field) && (cell.field.required || either));
+  };
+  if (!(started.length ? started : rows.slice(0, 1)).some(isShort)) {
+    return "";
+  }
+  return rows.some((row) => getResultCells(row).some(isFilled)) ? "part" : "none";
 }
 
 function getToldMessage(item, game) {
@@ -210,19 +244,20 @@ function renderToldMessage(item, form, message, told) {
   const differs = rewritten && !isBlank(told) && message !== told;
   const text = rewritten ? message : told;
   const rows = Math.min(text.split("\n").length, 4);
+  const results = form.sections.filter((section) => section.key === "result").flatMap((section) => section.fields);
   const body = `
     <div class="story-guide-message">
       <label class="story-guide-field">
         <span>实际告知（大字展示这段文字）${differs ? " · 已手改" : ""}</span>
-        <textarea rows="${rows}" placeholder="${form.rows.length ? "按上面的记录自动带出" : "写下要给玩家看的话"}" data-message-text>${escapeHtml(text)}</textarea>
+        <textarea rows="${rows}" placeholder="${results.some((field) => field.told === true) ? "上面填齐后自动带出" : "写下要给玩家看的话"}" data-message-text>${escapeHtml(text)}</textarea>
       </label>
       ${guideButton("show", "大字展示")}
       ${differs ? guideButton("auto", `改回按记录：${told.replace(/\n/g, " ")}`) : ""}
     </div>
   `;
-  // Nothing to tell for an ability that only picks a target: folded away unless something was written.
-  const learns = !form.rows.length || form.sections.some((section) => section.key === "result");
-  return learns
+  // Nothing to tell for an ability that only picks a target, or whose result the player never learns:
+  // folded away unless something was written. Undecided fields leave it open, for the storyteller to write.
+  return !form.rows.length || results.some((field) => field.told !== false)
     ? body
     : `<details class="story-guide-fold" data-details-key="${escapeHtml(`story-night:message:${item.player.id}:${item.role.id}`)}"${rewritten ? " open" : ""}>
         <summary>告知玩家（可选）</summary>
@@ -282,12 +317,20 @@ function formatStepRecord(item, game, step) {
   return texts.filter(Boolean).join("；") || [step.target, step.message].filter((text) => !isBlank(text)).join("→");
 }
 
-// 天亮前核对. Confirming a step takes one tap, so one confirmed without the target it asks for is pointed out.
+// 天亮前核对. Confirming a step takes one tap, so one confirmed without the target or the result it asks for
+// is pointed out. What was only written in words (in games from before the two were joined) counts too.
 function reviewNight(items, keys, steps = {}, game) {
   const checked = items.map((item, index) => {
-    if (!item.player || item.dormantReason || !isBlank(steps[keys[index]]?.target)) return item;
-    const targets = buildNightRecord(item, game).form.rows.flatMap((row) => row.cells).filter((cell) => cell.section === "target");
-    return { ...item, missingTarget: targets.length > 0 && targets.every((cell) => isBlank(cell.value)) };
+    if (!item.player || item.dormantReason) return item;
+    const step = steps[keys[index]] || {};
+    const { form } = buildNightRecord(item, game);
+    const targets = form.rows.flatMap((row) => row.cells).filter((cell) => cell.section === "target");
+    const gap = getResultGap(form);
+    return {
+      ...item,
+      missingTarget: isBlank(step.target) && targets.length > 0 && !targets.some(isFilled),
+      missingResult: gap === "none" && !isBlank(step.message) ? "" : gap,
+    };
   });
   return nightReview(checked, keys, steps);
 }
@@ -406,23 +449,27 @@ function showToldMessage(message) {
     button.type = "button";
     button.className = className;
     button.textContent = label;
-    button.onclick = onclick;
+    // The second tap of a double tap on 大字展示 must not answer for the player.
+    button.onclick = () => { if (!isScreenSettling()) onclick(); };
     actions.append(button);
   };
   // Taken out at once: `close` comes a moment later, when the next step may already show its own screen.
   const leave = () => {
     screen.close();
     screen.remove();
+    markScreenChange();
   };
   addButton("返回说书人", "secondary-link", leave);
   addButton("已告知，下一步", "primary-link", () => {
-    leave();
+    screen.close();
+    screen.remove();
     document.querySelector('[data-guide] [data-notes-action="guide-done"]')?.click();
   });
   screen.append(text, actions);
   screen.onclose = () => screen.remove();
   document.body.append(screen);
   screen.showModal();
+  markScreenChange();
 }
 
 /**

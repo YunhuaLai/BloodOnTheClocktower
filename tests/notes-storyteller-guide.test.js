@@ -10,7 +10,7 @@ const yaml = require("js-yaml");
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
-const roles = ["r001", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r036"].map((id) =>
+const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053"].map((id) =>
   yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8")));
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
@@ -40,6 +40,9 @@ async function loadGuide(t, seats = SEATS, phase = { phaseType: "night", phaseNu
     alert: (text) => dialogs.alert.push(text),
     localStorage: { getItem: (key) => storage.get(key) || null, setItem: (key, value) => storage.set(key, value) },
   };
+  // Taps come a second apart unless a test says otherwise: a quicker one is taken for a double tap.
+  let clock = 1000;
+  t.mock.method(performance, "now", () => clock);
   const app = { innerHTML: "" };
   // Only what the large-text screen needs.
   const createElement = (tagName) => ({
@@ -65,7 +68,7 @@ async function loadGuide(t, seats = SEATS, phase = { phaseType: "night", phaseNu
     fs.rmSync(resolved, { recursive: true, force: true });
   });
 
-  state.roles = roles;
+  state.roles = structuredClone(roles);
   notes.ensureNotesState();
   const game = Object.assign(
     notes.createGameFromSetup({ scriptMode: "free", playerCount: 7, mode: "storyteller" }), { mode: "storyteller" }, phase);
@@ -89,24 +92,33 @@ async function loadGuide(t, seats = SEATS, phase = { phaseType: "night", phaseNu
   const title = () => html().match(/<h3>([^<]*)<\/h3>/)?.[1] || "";
   const message = () => unescape(html().match(/data-message-text>([^<]*)</)?.[1] ?? "");
 
-  const element = (tag, text = "") => {
+  // The 实际告知 field as it stands on the page: what is written into it is there to read afterwards.
+  let toldField = null;
+  const element = (tag, text = "", inActions = false) => {
     const { attributes, dataset } = readTag(tag);
     const root = html() ? readTag(html().match(/^<div[^>]*>/)[0]) : null;
     const self = {
       dataset, textContent: text, value: attributes.value || "",
-      matches: (query) => [...query.matchAll(/\[([a-z-]+)\]/g)].every(([, name]) => name in attributes) && !/[.#]/.test(query),
+      matches: (query) => query.startsWith(".story-guide-actions ") ? inActions && self.matches(query.split(" ")[1]) : [...query.matchAll(/\[([a-z-]+)[\]=]/g)].every(([, name]) => name in attributes) && [...query.matchAll(/="([^"]*)"/g)].every(([, value]) => Object.values(attributes).includes(value)) && !/[.#]/.test(query),
       closest: (query) => {
         if (/^\[data-(target-seat|message-text|roleinfo)/.test(query)) return self.matches(query) ? self : null;
+        if (/\.story-phase-bar/.test(query) && !root && /^begin-/.test(dataset.notesAction)) return self;
         return root && /\[data-guide\]|\.story-night-detail/.test(query)
-          ? { dataset: root.dataset, querySelector: (inner) => (inner === "[data-message-text]" && /data-message-text/.test(html()) ? { value: message() } : null) }
+          ? { dataset: root.dataset, querySelector: (inner) => (inner === "[data-message-text]" && /data-message-text/.test(html()) ? toldField : null) }
           : null;
       },
     };
+    toldField = { value: message() };
     return self;
   };
-  const buttons = () => [...app.innerHTML.matchAll(/(<button\b[^>]*>)([\s\S]*?)<\/button>/g)]
-    .map(([, tag, body]) => element(tag, unescape(body.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim())));
-  const tap = (action, text = "") => {
+  const buttons = () => {
+    const start = app.innerHTML.indexOf('<div class="story-guide-actions">');
+    const end = app.innerHTML.indexOf("</div>", start);
+    return [...app.innerHTML.matchAll(/(<button\b[^>]*>)([\s\S]*?)<\/button>/g)].map((match) =>
+      element(match[1], unescape(match[2].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()), match.index > start && match.index < end));
+  };
+  const tap = (action, text = "", after = 1000) => {
+    clock += after;
     const button = buttons().find((item) => item.dataset.notesAction === action && item.textContent.startsWith(text));
     assert.ok(button, `button ${action} ${text} is on the page`);
     actions.handleNotesAction(button);
@@ -117,17 +129,21 @@ async function loadGuide(t, seats = SEATS, phase = { phaseType: "night", phaseNu
     const field = element(tag[0]);
     field.value = value;
     actions.handleNotesFieldChange(field, false);
+    return toldField.value;
   };
   const goTo = (roleName) => {
+    clock += 1000;
     const target = buttons().find((item) => item.dataset.notesAction === "guide-jump" && item.textContent.includes(roleName));
     assert.ok(target, `step of ${roleName}`);
     actions.handleNotesAction(target);
   };
   const nights = () => current().storyteller?.nights || {};
-  return { state, notes, actions, guide, load, render: renderNotesPage, app, dialogs, current, player, html, step, title, message, buttons, tap, type, goTo, nights };
+  const wait = (ms) => { clock += ms; };
+  return { state, notes, actions, wait, guide, load, render: renderNotesPage, app, dialogs, current, player, html, step, title, message, buttons, tap, type, goTo, nights };
 }
 
 const entry = (player, section) => player.roleInfo.records.find((record) => record.phaseNumber === 2)[`${section}Entries`][0];
+const stepOf = (page, seat, roleId) => JSON.stringify([page.player(seat).id, roleId]);
 const skipAll = (page) => { while (!/都处理完了/.test(page.title())) page.tap("guide-skip"); };
 
 test("a step shows the ability's own fields, and what is tapped goes into the player's ability record", async (t) => {
@@ -145,14 +161,15 @@ test("a step shows the ability's own fields, and what is tapped goes into the pl
   page.tap("apply-roleinfo-suggestion", "是");
   assert.equal(entry(page.player(3), "result").has_demon, "yes");
   assert.equal(page.message(), "是", "实际告知 follows the record");
-  assert.deepEqual(page.nights()[2]?.steps?.[JSON.stringify([page.player(3).id, "r006"])]?.message, undefined);
+  assert.deepEqual(page.nights()[2]?.steps?.[stepOf(page, 3, "r006")]?.message, undefined);
 
   page.tap("guide-show");
   assert.equal(page.dialogs.shown[0].children[0].textContent, "是");
+  page.wait(1000);
   page.tap("guide-done");
   assert.notEqual(page.title(), "");
   assert.ok(!page.title().includes("占卜师"));
-  assert.equal(page.nights()[2].steps[JSON.stringify([page.player(3).id, "r006"])].status, "done");
+  assert.deepEqual(page.nights()[2].steps[stepOf(page, 3, "r006")], { status: "done" }, "the words of the record are not kept as rewritten");
 });
 
 test("实际告知: rewritten by hand it stays, and can go back to what the record says", async (t) => {
@@ -175,29 +192,176 @@ test("实际告知: rewritten by hand it stays, and can go back to what the reco
   assert.equal(entry(page.player(1), "result").count, "0", "the record itself was never changed");
 });
 
-test("typing in an ability field is not redrawn: 实际告知 follows along, unless rewritten by hand", async (t) => {
-  const page = await loadGuide(t, { ...SEATS, 5: "间谍" });
-  page.goTo("间谍");
-  page.type("data-roleinfo-field", "4号是小恶魔");
-  const stepId = JSON.stringify([page.player(5).id, "r018"]);
-  const told = { value: "" };
-  const target = { closest: () => ({ dataset: { step: stepId }, querySelector: () => told }) };
-  page.guide.refreshToldMessage(page.current(), target);
-  assert.equal(told.value, "4号是小恶魔");
-  assert.ok(page.title().includes("间谍"));
+test("typed back to what the record says, the words count as the record's own; skipping keeps what was written", async (t) => {
+  const page = await loadGuide(t);
+  page.goTo("共情者");
+  page.tap("apply-roleinfo-suggestion", "0");
+  page.type("data-message-text", "0");
+  page.tap("guide-done");
+  assert.deepEqual(page.nights()[2].steps[stepOf(page, 1, "r005")], { status: "done" });
 
-  page.type("data-message-text", "看完了");
-  told.value = "看完了";
-  page.type("data-roleinfo-field", "4号是小恶魔，6号是洗衣妇");
-  page.guide.refreshToldMessage(page.current(), target);
-  assert.equal(told.value, "看完了");
+  page.goTo("占卜师");
+  page.type("data-message-text", "再选一次");
+  page.tap("guide-skip");
+  assert.deepEqual(page.nights()[2].steps[stepOf(page, 3, "r006")], { status: "skip", message: "再选一次" });
+  page.goTo("占卜师");
+  assert.equal(page.message(), "再选一次");
+});
+
+test("typing in an ability field is not redrawn: 实际告知 follows along, unless rewritten by hand", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 2: "数学家" });
+  page.goTo("数学家");
+  assert.equal(page.type("data-roleinfo-field", "2"), "2", "the field on the page has it at once");
+  assert.equal(entry(page.player(2), "result").count, "2");
+  page.type("data-message-text", "看手势");
+  page.render();
+  assert.equal(page.type("data-roleinfo-field", "3"), "看手势");
+});
+
+test("what the player never learns is recorded, not told", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 6: "驱魔人", 7: "水手" });
+  page.goTo("驱魔人");
+  page.tap("pick-seat", "4");
+  page.tap("set-roleinfo-field", "是");
+  assert.equal(entry(page.player(6), "result").hit_demon, "yes");
+  assert.equal(page.message(), "");
+  assert.match(page.step(), /<summary>告知玩家（可选）<\/summary>/);
+  page.tap("guide-show");
+  assert.equal(page.dialogs.shown.length, 0);
+  assert.equal(page.dialogs.alert.length, 1);
+  page.goTo("水手");
+  page.tap("pick-seat", "4");
+  page.tap("set-roleinfo-field", "自己");
+  assert.equal(page.message(), "");
+
+  // Nobody has decided about this field: it is not brought in either, but the place to write is open.
+  delete page.state.roles.find((role) => role.name === "共情者").abilityData.interactionSchema.result.fields[0].told;
+  page.goTo("共情者");
+  page.tap("apply-roleinfo-suggestion", "0");
+  assert.equal(page.message(), "");
+  assert.doesNotMatch(page.step(), /告知玩家（可选）/);
+  assert.match(page.step(), /写下要给玩家看的话/);
+});
+
+test("half an answer is not told, and an unfinished record is pointed out before dawn", async (t) => {
+  const page = await loadGuide(t, SEATS, { phaseType: "night", phaseNumber: 1 });
+  page.goTo("洗衣妇");
+  page.tap("apply-roleinfo-suggestion", "7号");
+  assert.equal(page.message(), "", "one seat with its role says who it is");
+  page.tap("guide-done");
+  page.goTo("共情者");
+  page.tap("guide-done");
+  page.goTo("厨师");
+  page.type("data-message-text", "1");
+  page.tap("guide-done");
+  skipAll(page);
+  assert.match(page.html(), /6号 洗衣妇 · 结果没有填齐/);
+  assert.match(page.html(), /1号 共情者 · 没有记录结果/);
+  assert.doesNotMatch(page.html(), /2号 厨师 · /, "told in words, as games from before did");
+
+  page.goTo("洗衣妇");
+  page.tap("toggle-seat-picker", "—");
+  page.tap("pick-seat", "3");
+  assert.equal(page.message(), "3号、7号\n送葬者", "by seat number, not the true one first");
+  page.tap("guide-done");
+  assert.doesNotMatch(page.html(), /洗衣妇 · /);
+});
+
+test("应给 fills the first seat and opens the next empty one", async (t) => {
+  const page = await loadGuide(t, SEATS, { phaseType: "night", phaseNumber: 1 });
+  page.goTo("洗衣妇");
+  page.tap("apply-roleinfo-suggestion", "7号");
+  page.tap("pick-seat", "3");
+  const { seat1, seat2 } = page.player(6).roleInfo.records[0].resultEntries[0];
+  assert.deepEqual([seat1, seat2], ["7", "3"]);
+});
+
+test("或者没有: the one switch is a whole answer", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 6: "图书管理员" }, { phaseType: "night", phaseNumber: 1 });
+  page.goTo("图书管理员");
+  page.tap("apply-roleinfo-suggestion");
+  assert.equal(page.message(), "无外来者");
+  page.tap("guide-done");
+  skipAll(page);
+  assert.doesNotMatch(page.html(), /图书管理员 · /);
+});
+
+test("the second tap of a double tap does nothing on the screen the first one has opened", async (t) => {
+  const page = await loadGuide(t);
+  const done = () => Object.values(page.nights()[2]?.steps || {}).filter((step) => step.status).length;
+  for (const gap of [60, 150, 300]) {
+    const before = done();
+    page.tap("guide-done");
+    const title = page.title();
+    page.tap("guide-done", "", gap);
+    assert.equal(done(), before + 1, `${gap} ms`);
+    assert.equal(page.title(), title);
+  }
+  const before = done();
+  page.tap("guide-skip", "", 400);
+  page.tap("guide-skip", "", 400);
+  assert.equal(done(), before + 2, "a tap meant for the new step counts");
+
+  // 上一步 can be tapped as fast as one likes.
+  page.tap("guide-jump", "上一步");
+  const title = page.title();
+  page.tap("guide-jump", "上一步", 100);
+  assert.notEqual(page.title(), title);
+
+  // Within a step nothing is held back.
+  page.goTo("占卜师");
+  page.tap("toggle-seat-picker", "—");
+  page.tap("pick-seat", "4", 80);
+  page.tap("pick-seat", "6", 80);
+  assert.deepEqual(entry(page.player(3), "target"), { seat1: "4", seat2: "6" });
+});
+
+test("大字展示: a double tap does not answer for the player", async (t) => {
+  const page = await loadGuide(t);
+  page.goTo("共情者");
+  page.tap("apply-roleinfo-suggestion", "0");
+  page.tap("guide-show");
+  const [, answers] = page.dialogs.shown[0].children;
+  let closed = 0;
+  page.dialogs.shown[0].close = () => { closed += 1; };
+  page.wait(100);
+  answers.children.forEach((button) => button.onclick());
+  assert.equal(closed, 0);
+  page.wait(400);
+  answers.children[0].onclick();
+  assert.equal(closed, 1);
+});
+
+test("a double tap on 入夜 stays in the night, with roles and without", async (t) => {
+  const day = { phaseType: "day", phaseNumber: 2 };
+  const bare = await loadGuide(t, {}, day);
+  bare.tap("begin-night");
+  assert.match(bare.app.innerHTML, /data-notes-action="begin-day"/, "天亮 has taken the place of 入夜");
+  bare.tap("begin-day", "", 150);
+  assert.deepEqual([bare.current().phaseType, bare.current().phaseNumber], ["night", 3]);
+  bare.tap("begin-day", "", 1000);
+  assert.deepEqual([bare.current().phaseType, bare.current().phaseNumber], ["day", 3]);
+});
+
+test("a double tap on 入夜 picks no seat in the guide", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 1: "投毒者", 5: "共情者" }, { phaseType: "day", phaseNumber: 1 });
+  page.tap("begin-night");
+  assert.ok(page.title().includes("投毒者"));
+  page.tap("pick-seat", "3", 150);
+  assert.equal(page.player(1).roleInfo?.records?.length || 0, 0);
+  page.tap("pick-seat", "3");
+  assert.equal(entry(page.player(1), "target").seat, "3");
 });
 
 test("formatToldMessage: seats, roles, answers and the 没有 option as the player reads them", async (t) => {
   const { guide: { formatToldMessage } } = await loadGuide(t);
-  const cell = (type, value, extra = {}) => ({ section: "result", value, field: { key: type + value, type, label: extra.label || "", ...extra } });
+  const cell = (type, value, extra = {}) => ({ section: "result", value, field: { key: type + value, type, told: true, label: extra.label || "", ...extra } });
   const tell = (...cells) => formatToldMessage({ rows: [{ cells }] });
   assert.equal(tell(cell("seat", "2"), cell("seat", "8"), cell("role", "共情者")), "2号、8号\n共情者");
+  assert.equal(tell(cell("seat", "11"), cell("seat", "3"), cell("role", "送葬者")), "3号、11号\n送葬者");
+  assert.equal(tell(cell("role", "厨师"), cell("role", "共情者")), tell(cell("role", "共情者"), cell("role", "厨师")));
+  assert.equal(tell(cell("seat", "2"), cell("seat", ""), cell("role", "共情者")), "", "not before it is complete");
+  assert.equal(tell(cell("role", "祈求者"), cell("team", "", { told: false })), "祈求者", "a note of the storyteller's own does not hold it back");
   assert.equal(tell(cell("number", "0", { label: "邪恶数" })), "0");
   assert.equal(tell(cell("team", "evil")), "邪恶");
   assert.equal(tell({ ...cell("seat", "3"), section: "target" }), "", "what the player chose is not told");
@@ -310,6 +474,10 @@ test("a role without fields: seats are tapped into the written target, several o
   assert.match(page.step(), /data-target-seat value="3、5"/);
   page.tap("pick-seat", "3");
   assert.equal(saved(), "5", "tapping a chosen seat takes it out");
+  page.type("data-target-seat", "3号，5");
+  page.render();
+  page.tap("pick-seat", "3");
+  assert.equal(saved(), "5", "3号 written by hand is the same seat");
 });
 
 test("nights written by the older guide still show their target, words and skipped steps", async (t) => {
@@ -363,4 +531,46 @@ test("privacy: nothing of the guide under the shield, and nothing of it in a sha
   page.tap("begin-night");
   assert.equal(page.current().phaseType, "night");
   assert.equal(page.html(), "", "入夜 does not lift the shield");
+});
+
+test("tapping a button of the guide does not take the focus from a field first (router)", async (t) => {
+  const page = await loadGuide(t);
+  const listeners = {};
+  Object.assign(global.document, {
+    addEventListener: (type, listener) => (listeners[type] ||= []).push(listener),
+    querySelectorAll: () => [], body: { ...global.document.body, classList: { toggle: () => {} } },
+  });
+  Object.assign(global.window, {
+    addEventListener: () => {}, scrollTo: () => {}, requestIdleCallback: () => {},
+    history: { replaceState: () => {}, pushState: () => {} }, location: { pathname: "/", search: "", hash: "" },
+  });
+  await page.load("router.js");
+  const press = (inside) => {
+    let kept = false;
+    const target = { closest: (query) => query.split(",").map((part) => part.trim()).includes(inside) };
+    listeners.mousedown.forEach((listener) => listener({ target, preventDefault: () => { kept = true; } }));
+    return kept;
+  };
+  assert.equal(press("[data-guide] button"), true);
+  assert.equal(press("[data-guide] input"), false);
+});
+
+test("role data: every result of the three official scripts is decided, and an effect is never told", () => {
+  const library = path.resolve(__dirname, "../backend/data/library");
+  const load = (folder, id) => {
+    const file = fs.readdirSync(path.join(library, folder)).find((name) => name.startsWith(`${id}-`));
+    return yaml.load(fs.readFileSync(path.join(library, folder, file), "utf8"));
+  };
+  const results = (role) => role.abilityData?.interactionSchema?.result?.fields || [];
+  for (const id of ["s001", "s002", "s003"]) {
+    for (const role of load("scripts", id).roleIds.map((roleId) => load("roles", roleId))) {
+      results(role).forEach((field) => assert.equal(typeof field.told, "boolean", `${role.name} ${field.label}`));
+    }
+  }
+  // 驱魔人 水手 赌徒 教授 月之子 理发师 心上人 舞蛇人 猎手 魔像 道士
+  for (const id of ["r026", "r024", "r028", "r031", "r037", "r070", "r068", "r052", "r022", "r069", "r109"]) {
+    const role = load("roles", id);
+    results(role).forEach((field) => assert.equal(field.told, false, role.name));
+  }
+  assert.deepEqual(results(load("roles", "r040")).map((field) => field.told), [true], "教父 learns the outsiders");
 });

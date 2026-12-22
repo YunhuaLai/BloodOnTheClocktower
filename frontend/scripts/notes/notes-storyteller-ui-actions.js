@@ -12,6 +12,7 @@ import { createDefaultStorytellerState, getActiveGame, saveNotesState } from "..
 
 import { openBoard } from "./notes-board.js";
 import { getGuideField, refreshToldMessage, runNightGuide, updateNightGuideDraft } from "./notes-storyteller-guide.js";
+import { markScreenChange } from "./notes-storyteller-tap-guard.js";
 import { handleTimelineAction } from "./notes-timeline-actions.js";
 
 export { openNextGuideSeat } from "./notes-storyteller-guide.js";
@@ -61,8 +62,10 @@ export function handleStorytellerAction(action, button, notes) {
     } else if (next) {
       saveNotesState();
       renderNotesPage();
-      if (action !== "guide-auto") showOnScreen("[data-guide]");
+      if (action === "guide-auto") return true;
+      showOnScreen("[data-guide]");
     }
+    if (next) markScreenChange(button);
     return true;
   }
   if (action === "begin-night" || action === "begin-day") {
@@ -70,6 +73,7 @@ export function handleStorytellerAction(action, button, notes) {
     if (game?.phaseType === (action === "begin-night" ? "day" : "night")) {
       advancePhase(notes);
       showOnScreen(action === "begin-night" ? "[data-guide]" : "[data-story-day]");
+      markScreenChange(button);
     }
     return true;
   }
