@@ -307,3 +307,49 @@ test("the deduction profile is inferred from the cleaned-up data, as the deducti
     assert.deepEqual(inferDeductionData(data, { name: "测试", ability: text }) || undefined, data.deduction, text);
   }
 });
+
+const shape = (data) => {
+  const list = (section) =>
+    data.interactionSchema[section].fields.map((field) => field.key + (field.nightScope ? "@" + field.nightScope : ""));
+  return [`${data.abilityMeta.phaseTiming}/${data.abilityMeta.usagePattern}`, list("target"), list("result")];
+};
+
+test("information that comes again after a later trigger keeps its rows on the other nights", () => {
+  // 友军: the trigger is 「且你在夜晚死亡」, and 「不会死亡并会再次得知」 is not a negated 得知.
+  assert.deepEqual(
+    shape(generate("在你的首个夜晚，你得知一名与你同阵营的玩家，如果他存活，且你在夜晚死亡，你不会死亡并会再次得知一名玩家。")),
+    ["each_night/once_per_night", [], ["seat"]],
+  );
+  // 甲板水手: 「不同阵营的在场角色」 is a role, so both nights ask the same question.
+  const sailor = generate("在你的首个夜晚，你会得知一个在场角色。如果你得知的角色死于处决，当晚你会得知一个与之前不同阵营的在场角色。");
+  assert.deepEqual(shape(sailor), ["each_night/once_per_night", [], ["role"]]);
+  assert.deepEqual(fields(generate("每个夜晚，你会得知一名玩家的阵营。"), "result"), ["team:team:阵营"]);
+  // 观察员, 梅林
+  assert.deepEqual(shape(generate("在你的首个夜晚，你要选择一名玩家。他们之中有人被同化的当晚，你会得知这一消息。")), [
+    "each_night/once_per_night", ["seat@first"], ["note@later"],
+  ]);
+  assert.equal(shape(generate("在你的首个夜晚，你得知一条信息。你的剧幕被宣布的当晚你获得一条信息。"))[0], "each_night/once_per_night");
+});
+
+test("an own later action that gives no field does not shrink the role to its first night", () => {
+  const piper = generate("在你的首个夜晚，你要选择一名玩家：他中毒。每局游戏限一次，在夜晚时*，你可以选择杀死该玩家，或使中毒目标改变。");
+  assert.deepEqual(shape(piper), ["each_night/once_per_night", ["seat"], []]);
+  // By day, by someone else, or about yourself: nothing to record on a later night.
+  for (const text of [
+    "在你的首个夜晚，你会得知两个镇民角色。每局游戏限一次，你可以在黄昏时公开猜测该镇民是谁。",
+    "首个夜晚，你与兔弟分别得知一名不同爪牙，如果你得知的爪牙死亡，你加入邪恶阵营，并且兔弟得知此事。",
+    "在你的首个夜晚，你要选择一名玩家成为你的恋人。如果他被处决，你可以主动选择自己被流放。",
+  ]) {
+    assert.equal(shape(generate(text))[0], "first_night/once", text);
+  }
+});
+
+test("choices without a plain 玩家 or 角色 after the verb", () => {
+  assert.deepEqual(shape(generate("在你的首个夜晚，你会得知一个在场的镇民角色。每个夜晚*，选择是或否：如果你选择了是，你死亡。")), [
+    "each_night/once_per_night", ["answer@later"], ["role@first"],
+  ]);
+  assert.deepEqual(shape(generate("在你的首个夜晚，你会得知两名善良玩家。如果恶魔在夜晚死亡，你要选择他们之一变成恶魔。"))[1], ["seat@later"]);
+  // 其中之一 can be a role.
+  assert.deepEqual(shape(generate("每个夜晚*，你会得知当晚被恶魔杀死的角色，你可以选择其中之一。"))[1], []);
+  assert.deepEqual(fields(generate("在你的首个夜晚，你会得知三个伪装。", "first"), "result").length, 3);
+});

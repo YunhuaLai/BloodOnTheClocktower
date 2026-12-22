@@ -57,7 +57,7 @@ abilityData:
     - execution
     - alignment
     - townsfolk
-  abilityPattern: team_info
+  abilityPattern: role_info
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: auto
@@ -71,7 +71,6 @@ abilityData:
     operations:
       - kind: learn_role
         roleType: null
-      - kind: learn_team
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: record_result_only
@@ -100,17 +99,6 @@ abilityData:
           min: null
           max: null
           placeholder: null
-          nightScope: first
-        - key: team
-          type: team
-          label: 阵营
-          required: true
-          optionsSource: teams
-          options: null
-          min: null
-          max: null
-          placeholder: null
-          nightScope: later
   deduction:
     status: supported
     source: inferred

@@ -58,11 +58,11 @@ function readRange(text) {
 
 const FIRST_NIGHT_CLAUSE = /(?<!除|从)首个夜晚|首夜/;
 const LATER_NIGHTS_CLAUSE = /(?:之后|随后|此后|以后|其后)的?每个?(?:夜晚|晚上?)|(?:夜晚|晚上?|夜晚时|晚上时)[*＊]|其(?:他|余)的?夜晚/;
-const EACH_NIGHT_CLAUSE = /每个?(?:夜晚|晚上?)|每夜|(?:^|，)在?(?:夜晚|晚上)时?$/;
+const EACH_NIGHT_CLAUSE = /每个?(?:夜晚|晚上?)|每夜|前[二两三四五\d]个?(?:夜晚|晚上?)|(?:^|，)在?(?:夜晚|晚上)时?$/;
 // 「如果他死亡」「在当晚你会得知」「在第3个夜晚」: after a first-night clause these speak of another moment. Only
 // 当晚 in front of the verb is a time; 「得知当晚有多少名玩家…」 is still learnt on the first night.
 const TRIGGER_CLAUSE =
-  /^(?:每?当|在?(?:当晚|当夜))|(?:在|于)当晚|当晚(?:你|会|要|可以|得知|选择)|(?:如果|若)[^，]*(?:死亡|死于|死去|处决)|第[二三四五六七八九十\d]+个?(?:夜晚|晚|夜)|(?:你|他)死亡时/;
+  /^(?:每?当|在?(?:当晚|当夜))|(?:在|于)当晚|当晚(?:你|会|要|可以|得知|选择)|(?:如果|若)[^，]*(?:死亡|死于|死去|处决)|第[二三四五六七八九十\d]+个?(?:夜晚|晚|夜)|(?:你|他)死亡时|(?:你|他)在(?:夜晚|晚上)时?(?:死亡|死去)|的当[晚夜]$/;
 const DAY_CLAUSE = /白天|白昼|黄昏|次日|明天/;
 
 /**
@@ -99,6 +99,8 @@ const OTHER_ACTOR = /玩家|恶魔|爪牙|镇民|外来者|旅行者|他|她|它
 
 /** The words before a verb make it the role's own action (你要选择 / 选择… with no other subject). */
 function isOwnAction(prefix) {
+  // 「你不会死亡并会再次得知」: what does not happen ends at 并.
+  prefix = prefix.replace(/不(?:会|能|可以)[^，并]*并且?/g, "");
   // 「被你选择的玩家」 is passive; 「你会被唤醒得知」 is still the role's own information.
   if (/被(?:你|他|她|他们)?$/.test(prefix) || /不(?:会|能|可以)|不$/.test(prefix)) return false;
   if (OWN_ACTOR_END.test(prefix) || OWN_WITH_OTHERS.test(prefix)) return true;
@@ -116,7 +118,8 @@ function isOwnAction(prefix) {
 }
 
 // A person: 玩家 / 旅行者, or 「一名…爪牙」 (名 counts people, so 一名存活的爪牙 is a player).
-const PERSON = /玩家|旅行者|[一二两三四五1-5]名[^，。]*?(?:爪牙|恶魔|镇民|外来者)(?!的?角色)/;
+// 「选择他们之一」 picks one of the players named before (其中之一 can be a role as well).
+const PERSON = /玩家|旅行者|[他她]们(?:之一|中的?一[名位])|其中一[名位]|[一二两三四五1-5]名[^，。]*?(?:爪牙|恶魔|镇民|外来者)(?!的?角色)/;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Field builders
@@ -324,6 +327,10 @@ function findChoices(ability) {
           continue;
         }
 
+        if (/^是[或/]否/.test(rest)) {
+          choices.push({ kind: "yes_no", count: 1, context });
+          continue;
+        }
         const person = rest.match(PERSON);
         const playerAt = person ? person.index : -1;
         const roleAt = rest.search(/角色/);
@@ -391,6 +398,7 @@ function buildTargetFields(choices) {
     if (choice.kind === "guess_number") add(numberField("guess", /距离/.test(choice.context) ? "猜测距离" : "猜测数字"));
     if (choice.kind === "number") add(numberField("number", "选择数字"));
     if (choice.kind === "team") add(teamField("team", "选择阵营"));
+    if (choice.kind === "yes_no") add(booleanField("answer", choice.context.match(/是[或/]否/)[0]));
     if (choice.kind === "direction") add(choiceField("direction", "方向", ["clockwise", "counterclockwise"]));
   });
 
@@ -410,7 +418,8 @@ function inferTargetFields(ability) {
 // ---------------------------------------------------------------------------------------------------------------
 // Result: what the player learns
 
-const LEARN_VERB = /得知|获知|知晓|知道|查看(?!魔典)|告诉你|告知你|被告知/g;
+// 「当晚你获得一条信息」 is information too; 获得能力 / 获得错误信息 are not.
+const LEARN_VERB = /获得(?=[一两三1-3](?:条|个|则)[^，。错误虚假]*信息)|得知|获知|知晓|知道|查看(?!魔典)|告诉你|告知你|被告知/g;
 // 「说书人会告诉你」 is information for you whoever speaks; 被告知 keeps the subject check (他被告知 is not yours).
 const INHERENTLY_OWN = new Set(["告诉你", "告知你"]);
 
@@ -519,15 +528,17 @@ function classifyLearnObject(object) {
   if (/[一1](?:名|个|位)[^，。]*?玩家(?:的|及他的|和他的)(?:角色|身份)/.test(text)) {
     return [seatField("seat", "得知玩家"), roleField("role", "得知角色")];
   }
-  if (/阵营/.test(text)) return [teamField("team", "阵营")];
+  // 「一个与之前不同阵营的在场角色」 asks for the role; the alignment only describes it.
+  if (/阵营/.test(text) && !/阵营的[^，。]*?角色$/.test(text)) return [teamField("team", "阵营")];
 
   // 名 counts people; 「一个…玩家」 is a player only when 玩家 is the head noun (not 「一个和该玩家有关的标记」).
   const players = text.match(/([一二两三四五1-5])(?:名[^，。]*?(?:玩家|旅行者|爪牙|恶魔|镇民|外来者)|(?:个|位)[^，。]*?玩家(?=$|[和及与]))/);
   if (players && !/角色|身份/.test(text.slice(0, players.index))) return seatsFor(COUNT_WORDS[players[1]]);
   if (/玩家$/.test(text)) return [seatField("seat", "得知玩家")];
 
-  if (/角色|身份/.test(text)) {
-    const count = readCount(text.slice(0, text.search(/角色|身份/)));
+  // 「恶魔的伪装」 is a role that is not in play.
+  if (/角色|身份|伪装$/.test(text)) {
+    const count = readCount(text.slice(0, text.search(/角色|身份|伪装$/)));
     if (count >= 2) {
       const roles = [];
       for (let index = 1; index <= Math.min(count, MAX_GROUP); index += 1) roles.push(roleField(`role${index}`, `得知角色${index}`));
@@ -548,12 +559,21 @@ function classifyLearnWords(words) {
   return [];
 }
 
+/**
+ * The result fields of the objects learnt at one moment. A free-text note when something is learnt at a named time
+ * but its shape is not clear (得知一段短语); 「你会得知错误的信息」 is no information of its own.
+ */
 function buildResultFields(objects) {
   const fields = [];
   objects.flatMap(({ words }) => classifyLearnWords(words)).forEach((field) => {
     if (!fields.some((item) => item.key === field.key)) fields.push(field);
   });
+  if (!fields.length && objects.some(({ words, time }) => time && !/^(?:错误|虚假)/.test(words[0]))) fields.push(noteField());
   return fields;
+}
+
+function noteField() {
+  return textField("note", "记录", "导入初稿，请按角色能力调整结构化字段。");
 }
 
 function inferResultFields(ability) {
@@ -561,9 +581,7 @@ function inferResultFields(ability) {
   const shapes = objects.filter(({ words }) => classifyLearnWords(words).length).length;
   const fields = buildFieldsByNight(objects, buildResultFields, readNights(ability));
 
-  if (objects.length && !fields.length) {
-    fields.push(textField("note", "记录", "导入初稿，请按角色能力调整结构化字段。"));
-  }
+  if (objects.length && !fields.length) fields.push(noteField());
 
   return { fields, uncertain: objects.length > 0 && (shapes === 0 || shapes < objects.length) };
 }
@@ -576,6 +594,8 @@ function inferResultFields(ability) {
  * none of them to a night (the caller then falls back to the wording and the night order).
  * - first / later / each: some choice or information belongs to 首个夜晚 / 每个夜晚* / 每个夜晚
  * - triggered: some of it follows an event of a later moment (如果他死亡，当晚你会得知…)
+ * - unread: only the first night was read, but the text goes on to an action of the role itself at another moment
+ *   (你可以选择杀死该玩家 / 你可以支付…) that gave no field: the role must keep its rows on the other nights
  * - repeats: some of it is outside the 每局游戏限一次 sentence, so the whole ability is not once per game
  */
 function readNights(ability) {
@@ -591,15 +611,34 @@ function readNights(ability) {
   if (has("day")) return null;
   const nights = { first: has("first"), later: has("later"), each: has("each"), triggered: has("triggered") };
   if (!nights.first && !nights.later && !nights.each) return null;
+  nights.unread = nights.first && !nights.later && !nights.each && !nights.triggered && hasUnreadLaterAction(ability);
   nights.limited = items.some((item) => item.limited);
   nights.repeats = items.some((item) => !item.limited && item.time && item.time !== "triggered");
   return nights;
 }
 
+const LATER_ACTION = /选择|决定|指定|支付|使用|猜测|询问|得知|知道|获知/g;
+
+/** An action or information of the role itself (你可以选择…) in a clause about another night than the first. */
+function hasUnreadLaterAction(ability) {
+  return splitSentences(ability).some((sentence) => {
+    const clauses = splitClauses(sentence);
+    const times = readClauseTimes(clauses);
+    return clauses.some(
+      (clause, index) =>
+        ["later", "each", "triggered"].includes(times[index]) &&
+        [...clause.matchAll(LATER_ACTION)].some((match) => {
+          const prefix = clause.slice(0, match.index);
+          return /你/.test(prefix) && isOwnAction(prefix) && !/^(?:[了过的]|自己)/.test(clause.slice(match.index + match[0].length));
+        }),
+    );
+  });
+}
+
 /** Phase of a role whose own choices and information are tied to nights. */
 function phaseOfNights(nights) {
   // A sentence without any time (如果该爪牙与你邻座，你会得知他的角色) belongs to the first night it follows.
-  if (nights.first) return nights.later || nights.each || nights.triggered ? "each_night" : "first_night";
+  if (nights.first) return nights.later || nights.each || nights.triggered || nights.unread ? "each_night" : "first_night";
   return nights.each ? "each_night" : "each_night_star";
 }
 
@@ -610,13 +649,14 @@ function phaseOfNights(nights) {
  *   and on the later nights is one field without a scope;
  * - when both use one key for different things (首夜下毒，之后每晚杀人), or both happen on the first night (首夜选一名，
  *   每个夜晚再选一名), the first-night one is named first_<key>;
+ * - with an unread later action the first-night fields stay open on every night: hiding them would leave no input;
  * - a 每局游戏限一次 field beside a repeated one is optional, labelled （每局一次）, and named once_<key> on a clash.
  */
 function buildFieldsByNight(items, build, nights) {
   if (!nights || !items.length) return build(items);
   const extra = nights.repeats ? items.filter((item) => item.limited) : [];
   const own = items.filter((item) => !extra.includes(item));
-  const scoped = nights.first && phaseOfNights(nights) === "each_night";
+  const scoped = nights.first && !nights.unread && phaseOfNights(nights) === "each_night";
   const firstItems = scoped ? own.filter((item) => item.time === "first") : [];
   const otherItems = own.filter((item) => !firstItems.includes(item));
   // After a first-night action, 「如果他死亡，当晚你会得知…」 is for a later night; beside a nightly one it may come up on any.

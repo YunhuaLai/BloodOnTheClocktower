@@ -101,7 +101,7 @@ abilityData:
       fields:
         - key: note
           type: text
-          label: 记录
+          label: 记录（每局一次）
           required: false
           optionsSource: null
           options: null

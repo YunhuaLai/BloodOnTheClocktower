@@ -125,3 +125,4 @@ abilityData:
           min: null
           max: null
           placeholder: 导入初稿，请按角色能力调整结构化字段。
+          nightScope: first

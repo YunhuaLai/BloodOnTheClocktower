@@ -100,6 +100,16 @@ abilityData:
           max: 15
           placeholder: null
           nightScope: first
+        - key: note
+          type: text
+          label: 记录
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: 导入初稿，请按角色能力调整结构化字段。
+          nightScope: later
   deduction:
     status: manual
     source: inferred
