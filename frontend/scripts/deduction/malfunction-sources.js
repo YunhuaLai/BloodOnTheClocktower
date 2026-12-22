@@ -61,8 +61,9 @@ function isTownsfolkNeighbour(seat, center, world, context) {
   return !blocked[0] || !blocked[1];
 }
 
-// Minions whose death set the source off, in time to spoil the observation: [{ seat, slot, known }].
-// known: when it happened is recorded, not assumed.
+// Minions whose death set the source off, in time to spoil the observation: [{ seat, slot, known, once }].
+// known: when it happened is recorded, not assumed. once: the death that dated alternatives share, since
+// it happened on only one of them.
 function minionDeaths(source, observation, world, context) {
   const { phase } = observation;
   return initialMinionSeats(world).flatMap((seat) => {
@@ -83,7 +84,8 @@ function minionDeaths(source, observation, world, context) {
 
     const day = death.phaseType ? death.phaseNumber : null;
     if (!day || !phase) {
-      return [{ seat, slot: { key: `@${seat}:${nightSlot(observation).key}` }, known: false }];
+      const slot = { key: `@${seat}:${nightSlot(observation).key}` };
+      return [{ seat, slot, known: false, once: phase ? `@${seat}` : null }];
     }
     // The day itself is over by the execution: what it spoils is learnt from the next night on.
     const spoilt = phase.number > day && (!(source.lasts in nightsBack) || phase.number - day <= nightsBack[source.lasts]);
@@ -172,9 +174,17 @@ function priceOf(source, hidden, occasion, player) {
   return diedOfIt(source, occasion, player) ? COSTS.poisonVictimDied : COSTS.poisonFirstNight;
 }
 
+// What a hypothesis uses up: the occasion's one victim, or the one date of an undated death.
+function limitOf({ role, scope }, { slot, once }) {
+  if (scope === "every_victim") {
+    return once ? `${role.id}|${once}` : null;
+  }
+  return `${role.id}|${scope === "one_player_per_game" ? "" : slot.key}`;
+}
+
 /**
  * The hypotheses by which `source`, held by `holder`, spoils `observation`. Fields the solver reads:
- *   limit      hypotheses with the same limit exclude each other (one victim per night, game or death);
+ *   limit      hypotheses with the same limit exclude each other (limitOf);
  *   shared     covers several players' information;   wide     may cover several nights;
  *   repeats    poisoning the same target again is cheaper (COSTS.poisonRepeatNight);
  *   minionRole, demonRole, hiddenRole   what the source takes: a minion seat, the demon's character, a
@@ -200,7 +210,7 @@ function malfunctionsOf(source, holder, { hidden, restricted }, observation, wor
         source: role.id,
         sourceName: role.name,
         effect: source,
-        limit: shared ? null : `${role.id}|${scope === "one_player_per_game" ? "" : slot.key}`,
+        limit: limitOf(source, occasion),
         shared,
         wide: source.lasts !== "until_dusk",
         repeats: scope === "one_player_per_night" && source.lasts === "until_dusk",
@@ -232,9 +242,11 @@ function malfunctionsBy(source, observation, world, context) {
   const found = new Map();
   holders.forEach((holder) => {
     const compute = () => malfunctionsOf(source, holder, { hidden, restricted }, observation, world, context);
+    // Whether the holder's claim is unknown, and which minions may hold it, are part of the hypothesis.
+    const held = `${hidden}|${restricted}`;
     const descriptors = dependsOnWorld
-      ? compute().map((descriptor) => remember(context, source, `${descriptor.id}|${descriptor.price}`, () => descriptor))
-      : remember(context, observation, `${source.role.id}|${holder?.seat}|${hidden}|${restricted}`, compute);
+      ? compute().map((item) => remember(context, source, `${item.id}|${item.price}|${held}`, () => item))
+      : remember(context, observation, `${source.role.id}|${holder?.seat}|${held}`, compute);
     descriptors.forEach((descriptor) => found.set(descriptor.id, descriptor));
   });
   return [...found.values()];

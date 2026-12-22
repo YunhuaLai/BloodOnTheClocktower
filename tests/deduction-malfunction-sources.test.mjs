@@ -257,6 +257,32 @@ test("吟游诗人：爪牙被处决后其他人醉到次日黄昏，只算一�
   assert.equal(spoils(context([MINSTREL], { claims: { 4: MINSTREL }, dead: { 2: killed(2) } }), inWorld, 5, night(3)), false);
 });
 
+test("吟游诗人：处决日期没有记录时，同一次处决只能算在一天", () => {
+  const inWorld = world(6, [2]);
+  const undated = context([MINSTREL], { claims: { 4: MINSTREL }, dead: { 2: { status: "executed" } } });
+  const cost = (...failures) => explainWorld(inWorld, failures, undated).cost;
+  // Night 2 and the day after it are one occasion, for everybody.
+  assert.equal(cost(learnt(5, night(2)), learnt(5, day(2)), learnt(7, night(2))), COSTS.poisonFirstNight);
+  assert.equal(cost(learnt(5, night(2)), learnt(5, night(5))), COSTS.poisonFirstNight + COSTS.unexplained);
+  assert.equal(cost(learnt(5, night(2)), learnt(7, night(5))), COSTS.poisonFirstNight + COSTS.unexplained);
+
+  // Two executed minions are two occasions.
+  const two = context([MINSTREL], { claims: { 4: MINSTREL }, dead: { 2: { status: "executed" }, 3: { status: "executed" } } });
+  const both = explainWorld(world(6, [2, 3]), [learnt(5, night(2)), learnt(5, night(5))], two);
+  assert.equal(both.cost, 2 * COSTS.poisonFirstNight);
+});
+
+test("同一次分析里先算过的世界不影响后面的世界：来源由谁持有各算各的", () => {
+  const undated = () => context([MINSTREL], { claims: { 4: MINSTREL, 8: null }, dead: { 2: { status: "executed" } } });
+  const hiddenIn = (ctx, inWorld) =>
+    malfunctionsBy(ctx.effects.malfunctionSources[0], learnt(5, night(3)), inWorld, ctx).map(({ hiddenRole }) => hiddenRole);
+  const claimed = world(6, [2]);
+  const bluffed = world(4, [2]);
+  const [forwards, backwards] = [undated(), undated()];
+  assert.deepEqual([hiddenIn(forwards, claimed), hiddenIn(forwards, bluffed)], [[null], ["r032"]]);
+  assert.deepEqual([hiddenIn(backwards, bluffed), hiddenIn(backwards, claimed)], [["r032"], [null]]);
+});
+
 test("莽夫：只有当夜选择了莽夫的玩家醉酒", () => {
   const ctx = context([GOON], { claims: { 4: GOON } });
   const inWorld = world(6, [2]);
