@@ -51,7 +51,6 @@ export function readReturnPath(search, origin) {
 }
 
 export function mountProfile(app) {
-  document.title = "我的档案 · 血染钟楼对局房间";
   const wantsAccount = window.location.hash === "#account";
   const wantsAchievements = window.location.hash === "#achievements";
   let returnTo = getCloudState().signedIn ? "" : readReturnPath(window.location.search, window.location.origin);

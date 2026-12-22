@@ -90,7 +90,7 @@ test("estimated order warnings survive bootstrap and appear at all three decisio
   assert.ok(summary.scripts.every(s => s.nightOrderEstimated));
   const script = { ...scripts[0], roleIds: ["r001"], nightOrder: { first: ["r001"], other: ["r001"] } };
   state.scripts = [script];
-  catalog.renderScriptDetail(script.id);
+  catalog.renderDetail("scripts", script.id);
   assert.match(app.innerHTML, /夜序为推算结果/);
   state.notes.ui.creatingGame = true;
   state.notes.ui.screen = "setup";

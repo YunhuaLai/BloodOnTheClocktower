@@ -14,7 +14,9 @@
 // - Navigations are network-first with a short timeout, falling back to this version's cached shell. A
 //   reachable server therefore always decides the version (deploys and local edits show up on the next
 //   refresh, with nothing to clear by hand), while a dead network, a stopped server or a sleeping Render
-//   instance that would hold the request for tens of seconds still opens the app in a few seconds.
+//   instance that would hold the request for tens of seconds still opens the app in a few seconds. The
+//   pages the server sends differ by address (backend/pages.js) and are never stored; the cached shell is
+//   the plain one, which fits every address. A 404 page is an answer like any other.
 // - /api/home and the catalog (OFFLINE.catalog) are network-first with the same timeout and the last good
 //   copy is kept for offline use. While there is a copy, the server is asked with its ETag, so unchanged
 //   data costs a 304 even after the browser dropped it from its HTTP cache. After a request has timed out

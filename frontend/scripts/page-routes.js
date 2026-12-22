@@ -1,0 +1,47 @@
+// Which addresses are pages, and which page each one is. This is the only list: the router (router.js) draws
+// what matchRoute says, and the server (backend/pages.js, which loads this same file) answers 404 for what
+// it does not know. Pure module: no DOM, no state.
+
+export const PAGE_ROUTES = [
+  { page: "home", path: "/" },
+  { page: "notes", path: "/notes" },
+  { page: "teams", path: "/teams" },
+  { page: "profile", path: "/profile" },
+  { page: "board", path: "/board" },
+  { page: "roles", path: "/roles" },
+  { page: "scripts", path: "/scripts" },
+  { page: "terms", path: "/terms" },
+];
+
+/** /<kind>/<id> is the detail page of one item. Jinxes have none: they are shown on the script pages. */
+export const DETAIL_KINDS = ["roles", "scripts", "terms"];
+
+const NOT_FOUND = { page: "not-found", path: "" };
+
+export function detailPath(kind, id) {
+  return `/${kind}/${encodeURIComponent(id)}`;
+}
+
+/**
+ * The page at a URL's pathname: { page, path } and, for page "detail", also { kind, id }. path is the one
+ * address the page goes by, whatever extra slashes or escapes the pathname has ("/notes/" is "/notes"), and
+ * empty for an address that is no page.
+ */
+export function matchRoute(pathname) {
+  let segments;
+  try {
+    segments = String(pathname || "").split("/").filter(Boolean).map(decodeURIComponent);
+  } catch {
+    return NOT_FOUND; // a malformed escape such as /roles/%E0
+  }
+
+  if (segments.length === 2 && DETAIL_KINDS.includes(segments[0])) {
+    const [kind, id] = segments;
+    return { page: "detail", kind, id, path: detailPath(kind, id) };
+  }
+  if (segments.length > 1) {
+    return NOT_FOUND;
+  }
+  const path = `/${segments[0] || ""}`;
+  return PAGE_ROUTES.find((route) => route.path === (path === "/index.html" ? "/" : path)) || NOT_FOUND;
+}
