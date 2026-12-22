@@ -42,8 +42,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 事件触发
   termIds:
@@ -55,14 +53,19 @@ abilityData:
   abilityPattern: rule_modifier
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
       phase: null
       event: on_nomination
       frequency: passive
     actor:
-      drivenBy: system
+      drivenBy: storyteller
     operations:
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
@@ -88,6 +91,6 @@ abilityData:
       fields: []
   deduction:
     status: world_effect
-    source: inferred
+    source: manual
     effectType: poison_drunk
-    note: ''
+    note: 他提名的第一名玩家，和他死亡后投票给的第一名玩家中毒。

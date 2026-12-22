@@ -29,7 +29,7 @@ reminders:
   - 行动两次
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: 唤醒蛟龙，让他攻击一名玩家。如果与他临近的存活镇民当天死于处决
+otherNightReminder: 唤醒蛟龙，让他攻击一名玩家。如果与他临近的存活镇民当天死于处决，让他再攻击一名玩家。
 ability: 每个夜晚*，你要选择一名玩家：他死亡。如果与你临近的存活镇民当天被处决，当晚你行动两次。[-1外来者]
 abilityData:
   schemaVersion: 2
@@ -38,7 +38,7 @@ abilityData:
     source: role-file
     roleId: r691
     officialId: jiaolong
-    sourceHash: 250dcb2010d1e83480fc09ff5843edea6274541e
+    sourceHash: 50893a2c681f245cf05deeedd8f33c9ad2d88597
     sourceHashFields:
       - ability
       - type
@@ -47,8 +47,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 每晚
     - 设置
@@ -65,8 +63,13 @@ abilityData:
   abilityPattern: choose_player_death
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
       phase: each_night_star
       event: null
@@ -82,7 +85,7 @@ abilityData:
             source: '[-1外来者]'
             note: 配置调整：外来者数量 -1。
       - kind: choose_player
-        count: 1
+        count: 2
         source: target
       - kind: death_or_execution_effect
   abilityMeta:
@@ -102,6 +105,15 @@ abilityData:
           type: seat
           label: 攻击对象
           required: true
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+        - key: second_seat
+          type: seat
+          label: 第二次攻击（邻近镇民被处决时）
+          required: false
           optionsSource: null
           options: null
           min: 1

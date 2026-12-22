@@ -42,10 +42,9 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 每晚
+    - 主动选择
   termIds:
     - night
     - poisoned
@@ -53,40 +52,68 @@ abilityData:
     - alive
     - townsfolk
     - minion
-  abilityPattern: no_input
+  abilityPattern: choose_player_status_effect
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
       phase: each_night_star
       event: null
-      frequency: once_per_game
+      frequency: once_per_night
     actor:
-      drivenBy: storyteller
+      drivenBy: player
     operations:
+      - kind: learn_player
+        count: 1
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
       - kind: death_or_execution_effect
   abilityMeta:
-    pageType: no_input
+    pageType: pick_and_record
     phaseTiming: each_night_star
     eventTiming: null
-    usagePattern: once_per_game
-    activationMode: passive
-    drivenBy: storyteller
-    recordable: false
+    usagePattern: once_per_night
+    activationMode: active
+    drivenBy: player
+    recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 3
+      fields:
+        - key: recall
+          type: boolean
+          label: 收回头颅（每局一次）
+          required: false
+          optionsSource: custom
+          options:
+            - 'yes'
+            - 'no'
+          min: null
+          max: null
+          placeholder: null
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 3
+      fields:
+        - key: seat
+          type: seat
+          label: 头颅所在的玩家
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
   deduction:
     status: world_effect
-    source: inferred
+    source: manual
     effectType: poison_drunk
-    note: ''
+    note: 他左侧下一名存活的镇民中毒。

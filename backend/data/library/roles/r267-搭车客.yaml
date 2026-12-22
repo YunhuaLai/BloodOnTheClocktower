@@ -42,10 +42,9 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 事件触发
+    - 白天
+    - 主动选择
   termIds:
     - day
     - poisoned
@@ -53,43 +52,73 @@ abilityData:
     - alive
     - alignment
     - traveler
-  abilityPattern: rule_modifier
+  abilityPattern: choose_player_status_effect
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
       phase: each_day
-      event: on_death
+      event: null
       frequency: once_per_day
     actor:
-      drivenBy: system
+      drivenBy: player
     operations:
+      - kind: choose_player
+        count: 2
+        source: target
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
       - kind: protect_player
       - kind: death_or_execution_effect
-      - kind: event_trigger
-        eventTiming: on_death
   abilityMeta:
-    pageType: rule_modifier
+    pageType: pick_and_record
     phaseTiming: each_day
-    eventTiming: on_death
+    eventTiming: null
     usagePattern: once_per_day
-    activationMode: conditional
-    drivenBy: storyteller
-    recordable: false
+    activationMode: active
+    drivenBy: player
+    recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 3
+      fields:
+        - key: seat1
+          type: seat
+          label: 落座后的邻座1
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          distinctGroup: check
+          seatFilter:
+            - notSelf
+        - key: seat2
+          type: seat
+          label: 落座后的邻座2
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          distinctGroup: check
+          seatFilter:
+            - notSelf
     result:
       repeatMode: none
       defaultRows: 0
       fields: []
   deduction:
     status: world_effect
-    source: inferred
+    source: manual
     effectType: poison_drunk
-    note: ''
+    note: 落座后，相邻的两名存活玩家阵营不同时，他们中毒。

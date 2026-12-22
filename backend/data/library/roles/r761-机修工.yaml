@@ -40,45 +40,64 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 每晚
+    - 白天
+    - 设置
+    - 主动选择
   termIds:
     - day
-    - night
+    - setup
     - poisoned
     - drunk
     - townsfolk
     - storyteller
-  abilityPattern: no_input
+  abilityPattern: record_result_only
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
-      phase: each_night
+      phase: first_day
       event: null
-      frequency: once_per_night
+      frequency: once
     actor:
-      drivenBy: storyteller
+      drivenBy: player
     operations:
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
   abilityMeta:
-    pageType: no_input
-    phaseTiming: each_night
+    pageType: record_result_only
+    phaseTiming: first_day
     eventTiming: null
-    usagePattern: once_per_night
-    activationMode: passive
-    drivenBy: storyteller
-    recordable: false
+    usagePattern: once
+    activationMode: active
+    drivenBy: player
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: ability
+          type: text
+          label: 获得能力的剧本外角色
+          told: true
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: null
+  deduction:
+    status: record_only
+    source: manual
+    label: 记录获得的能力

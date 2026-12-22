@@ -1,4 +1,6 @@
 id: r424
+notesRules:
+  afterDeath: true
 englishName: antique-plague-doctor
 name: 瘟疫医生（古董）
 type: outsider
@@ -22,8 +24,8 @@ reminders:
   - 能力影响
 remindersGlobal:
   - 瘟疫医生
-firstNightReminder: '0'
-otherNightReminder: '0'
+firstNightReminder: '-'
+otherNightReminder: 如果瘟疫医生死亡，说书人获得一个不在场爪牙的能力。
 ability: 当你死亡时，说书人会获得一个不在场爪牙的能力。
 abilityData:
   schemaVersion: 2
@@ -32,7 +34,7 @@ abilityData:
     source: role-file
     roleId: r424
     officialId: dc0250a7-5d8c-4394-9291-21f1676dc6fW
-    sourceHash: 5d56baa4f07f82f265343649cedbc310fb6c7bb7
+    sourceHash: 5bc4df9afd6370ced9a3ee8924820c9d726ad370
     sourceHashFields:
       - ability
       - type
@@ -41,45 +43,61 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
-    - 首夜
-    - 每晚
+    - 死亡触发
   termIds:
-    - night
-    - first-night
     - death
     - outsider
     - minion
     - storyteller
-  abilityPattern: no_input
+  abilityPattern: death_trigger
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
-      phase: each_night
-      event: null
-      frequency: once_per_night
+      phase: null
+      event: on_death
+      frequency: once
     actor:
       drivenBy: storyteller
     operations:
+      - kind: learn_role
+        roleType: minion
       - kind: death_or_execution_effect
+      - kind: event_trigger
+        eventTiming: on_death
   abilityMeta:
-    pageType: no_input
-    phaseTiming: each_night
-    eventTiming: null
-    usagePattern: once_per_night
-    activationMode: passive
+    pageType: event_triggered
+    phaseTiming: null
+    eventTiming: on_death
+    usagePattern: once
+    activationMode: conditional
     drivenBy: storyteller
-    recordable: false
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: role
+          type: role
+          label: 说书人获得的爪牙能力
+          told: false
+          required: false
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          roleTypes:
+            - minion

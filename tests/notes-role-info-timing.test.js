@@ -157,4 +157,9 @@ test("role data: what is settled once is asked once, the nightly part keeps its 
   // 点指兵兵: any number of players each night; how many must be chosen is known from the second night on.
   assert.deepEqual(rows("r524", [record("night", 1, [{ seat: "2" }, { seat: "3" }], [])], "night", 2).map((row) => [row[0], row[1], row.at(-1)]),
     [["night 1", "seat1=2", "seat5="], ["night 1", "seat1=3", "seat5="], ["night 2", "seat1=", "count="]]);
+  // Two parts, one of the first night and one of the nights after it: 盟主 picks two players who then attack, 影子侍从
+  // learns an ability and may poison again, 天气之子 chooses the weather every night but attacks from the second on.
+  assert.deepEqual(rows("r722", [], "night", 2), [["night 1", "seat1=", "seat2="], ["night 2", "attack1=", "attack2="]]);
+  assert.deepEqual(rows("r718", [], "night", 2), [["night 1", "seat=", "role="], ["night 2", "second_seat="]]);
+  assert.deepEqual(rows("r599", [], "night", 2).map((row) => row.includes("seat=")), [false, true]);
 });

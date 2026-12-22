@@ -22,7 +22,7 @@ reminders:
   - 死亡
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: ：唤醒媒婆，他要么摇头，要么指向两名其他的存活玩家。如果他们属于不同阵营，其中一名玩家死亡。
+otherNightReminder: 唤醒媒婆，他要么摇头，要么指向两名其他的存活玩家。如果他们属于不同阵营，其中一名玩家死亡。
 ability: 每个夜晚*，你可以选择两名除你以外的存活的玩家：如果他们属于不同阵营，其中一名玩家死亡。
 abilityData:
   schemaVersion: 2
@@ -31,7 +31,7 @@ abilityData:
     source: role-file
     roleId: r498
     officialId: matchmaker
-    sourceHash: e13b75f5129dd863c2f87910f75b16b1758d50cc
+    sourceHash: 9b59a8f57dbea58a44d1d85d49e7b5f05b15985f
     sourceHashFields:
       - ability
       - type
@@ -40,8 +40,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: false
-  reviewReason: ''
   tags:
     - 每晚
     - 主动选择
@@ -54,8 +52,13 @@ abilityData:
   abilityPattern: choose_player_death
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: auto
-    confidence: 0.75
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
       phase: each_night_star
       event: null
@@ -66,6 +69,8 @@ abilityData:
       - kind: choose_player
         count: 2
         source: target
+      - kind: learn_player
+        count: 1
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: pick_and_record
@@ -83,7 +88,7 @@ abilityData:
         - key: seat1
           type: seat
           label: 选择1
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
@@ -94,10 +99,11 @@ abilityData:
             - notSelf
           aliases:
             - seat
+          distinctGroup: check
         - key: seat2
           type: seat
           label: 选择2
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
@@ -106,7 +112,18 @@ abilityData:
           seatFilter:
             - alive
             - notSelf
+          distinctGroup: check
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: sequence
+      defaultRows: 3
+      fields:
+        - key: death_seat
+          type: seat
+          label: 其中死亡的玩家
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
