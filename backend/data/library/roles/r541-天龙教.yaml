@@ -124,13 +124,12 @@ abilityData:
           type: seat
           label: 在场外来者
           told: true
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
-          nightScope: first
   deduction:
     status: world_effect
     source: manual

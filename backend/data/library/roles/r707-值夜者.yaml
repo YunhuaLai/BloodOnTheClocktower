@@ -56,7 +56,7 @@ abilityData:
     timing:
       phase: each_night_star
       event: null
-      frequency: once_per_game
+      frequency: once_per_night
     actor:
       drivenBy: player
     operations:
@@ -71,27 +71,27 @@ abilityData:
     pageType: pick_and_record
     phaseTiming: each_night_star
     eventTiming: null
-    usagePattern: once_per_game
+    usagePattern: once_per_night
     activationMode: active
     drivenBy: player
     recordable: true
   interactionSchema:
     target:
-      repeatMode: once
-      defaultRows: 1
+      repeatMode: sequence
+      defaultRows: 3
       fields:
         - key: seat
           type: seat
-          label: 查验对象
-          required: true
+          label: 查验对象（每局一次）
+          required: false
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
     result:
-      repeatMode: once
-      defaultRows: 1
+      repeatMode: sequence
+      defaultRows: 3
       fields:
         - key: seat
           type: seat
@@ -105,9 +105,9 @@ abilityData:
           placeholder: null
         - key: character_type
           type: character_type
-          label: 角色类型
+          label: 角色类型（每局一次）
           told: true
-          required: true
+          required: false
           optionsSource: character_types
           options: null
           min: null

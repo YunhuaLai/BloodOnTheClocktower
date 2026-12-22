@@ -353,3 +353,42 @@ test("choices without a plain 玩家 or 角色 after the verb", () => {
   assert.deepEqual(shape(generate("每个夜晚*，你会得知当晚被恶魔杀死的角色，你可以选择其中之一。"))[1], []);
   assert.deepEqual(fields(generate("在你的首个夜晚，你会得知三个伪装。", "first"), "result").length, 3);
 });
+
+test("what is done on some nights, or can come again, may stay blank on the others", () => {
+  const optional = (data, section) =>
+    data.interactionSchema[section].fields.filter((field) => !field.required).map((field) => field.key);
+  // 枯木教徒: three nights of choices are not a first night, and only the third one names a player.
+  const cultist = generate("在你的首个夜晚，你得知三个伪装。前三个夜晚，你要选择一名玩家：他成为祭品。第三天夜晚结束时，祭品之一成为邪恶的枯木，你得知谁是枯木。");
+  assert.deepEqual(shape(cultist), ["each_night/once_per_night", ["seat"], ["role1@first", "role2@first", "role3@first", "seat@later"]]);
+  assert.deepEqual([optional(cultist, "target"), optional(cultist, "result")], [["seat"], ["seat"]]);
+  assert.equal(shape(generate("前三个夜晚，你要选择一名玩家：他成为祭品。"))[0], "each_night/once_per_night");
+  // 无名, 沙魇
+  const again = generate("每个夜晚*，选择一名玩家：他死亡。在你的首个夜晚，你要选择一名玩家和一个善良角色，如果该角色不在场，他会拥有该角色的能力，否则你会在下个夜晚被唤醒再次进行选择。");
+  assert.deepEqual(shape(again), ["each_night/once_per_night", ["first_seat", "role", "seat@later"], []]);
+  assert.deepEqual(optional(again, "target"), ["first_seat", "role"]);
+  const regained = generate("在你的首个夜晚，你要选择一名玩家：他中毒。当因你中毒的玩家死亡，你重获能力。");
+  assert.deepEqual([shape(regained)[0], optional(regained, "target")], ["each_night/once_per_night", ["seat"]]);
+});
+
+test("a reminder that tells the role itself something on a later night keeps a row there", () => {
+  const ability = "在你的首个夜晚，你得知一个残缺的秘密。每个夜晚*，如果你在白天提名并处决了存活善良玩家，这个秘密就会愈发完整。";
+  const make = (otherNightReminder) => shape(makeRoleAbilityData(
+    { id: "rx", name: "峨眉", type: "townsfolk", ability, otherNightReminder }, { ability, firstNight: 1, otherNight: 1 }))[0];
+  assert.equal(make("唤醒峨眉再告知其一条信息。"), "each_night/once_per_night");
+  assert.equal(make("唤醒恶魔，告知他一条信息。"), "first_night/once");
+});
+
+test("choices among players already named, and limits in the middle of a sentence", () => {
+  // 戈尔贡
+  const gorgon = generate("每个夜晚*，你会得知从今天黎明开始选择过你的玩家。你可以选择他们之中的一名：他死亡。");
+  assert.deepEqual(shape(gorgon), ["each_night_star/once_per_night", ["seat"], ["seat"]]);
+  // 荆棘: 「得知过的玩家」 describes who may be chosen.
+  assert.deepEqual(shape(generate("每个夜晚*，你要选择一名之前你得知过的玩家：他死亡。"))[2], []);
+  // 残念: poisoned on the first night, killed on the others.
+  const remnant = generate("在你的首个夜晚，你要选择一名玩家，他中毒且“是恶魔”，每个夜晚*，你要选择一名玩家，他死亡。");
+  assert.deepEqual(fields(remnant, "target"), ["first_seat:seat:下毒对象", "seat:seat:攻击对象"]);
+  // 值夜者: only what follows 每局游戏限一次 is limited.
+  const watchman = generate("每个夜晚*，你会得知当晚死亡的玩家，每局游戏限一次，你可以选择其中一名，你得知他死于哪个角色类型。");
+  assert.equal(shape(watchman)[0], "each_night_star/once_per_night");
+  assert.deepEqual(watchman.interactionSchema.result.fields.map((field) => [field.type, field.required]), [["seat", true], ["character_type", false]]);
+});
