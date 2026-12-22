@@ -146,11 +146,14 @@ function keepsAbility(source, holder, context) {
     (context.effects?.malfunctionSources || []).some(({ trigger }) => trigger === "minion_killed_at_night");
 }
 
+// Whether the player is known to have died before `phase`. A status of 「?」 says nothing: they may be alive.
+const isGoneBy = (player, phase) => isDeadStatus(player.status) && aliveEntering(player, phase) === false;
+
 // Whoever dies loses the ability, and what it did to others ends: whether that was before `phase`. What was learnt in
 // the very phase of the death may have come before it.
 function isOver(source, holder, phase, context) {
   return Boolean(phase) && source.trigger !== "source_death" && source.lasts !== "rest_of_game" &&
-    aliveEntering(holder, phase) === false && !keepsAbility(source, holder, context);
+    isGoneBy(holder, phase) && !keepsAbility(source, holder, context);
 }
 
 // The occasions on which `holder` (null: an unknown minion) could have spoilt the observation.
@@ -164,7 +167,7 @@ function occasionsOf(source, holder, observation, world, context) {
     return holder?.status !== "alive" && aliveAt(holder, phase) !== true ? [{ slot: { key: "game" } }] : [];
   }
 
-  if (source.lasts === "while_source_alive" && holder && aliveAt(holder, phase) === false) {
+  if (source.lasts === "while_source_alive" && holder && isDeadStatus(holder.status) && aliveAt(holder, phase) === false) {
     return [];
   }
 
@@ -174,7 +177,7 @@ function occasionsOf(source, holder, observation, world, context) {
 
   if (source.trigger) {
     return minionDeaths(source, observation, world, context).filter(
-      ({ day }) => !holder || !day || aliveAt(holder, { type: "day", number: day }) !== false,
+      ({ day }) => !holder || !day || !isDeadStatus(holder.status) || aliveAt(holder, { type: "day", number: day }) !== false,
     );
   }
 
@@ -190,7 +193,7 @@ function occasionsOf(source, holder, observation, world, context) {
   const back = source.lasts === "until_next_night" && phase.type === "day" ? 0 : nightsBack[source.lasts];
   const occasions = [];
   for (let number = phase.number; number >= Math.max(source.fromNight, phase.number - back); number -= 1) {
-    if (!holder || aliveEntering(holder, night(number)) !== false) {
+    if (!holder || !isGoneBy(holder, night(number))) {
       occasions.push({ slot: nightSlot(observation, number), night: number });
     }
   }

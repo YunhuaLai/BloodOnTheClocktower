@@ -325,6 +325,19 @@ test("来源死亡后，他造成的醉毒立刻结束：当夜死亡的来源�
   assert.deepEqual(spoilt(minstrel, world(6, [2])), [false, false, true, false, false]);
 });
 
+test("状态标成「?」的来源可能还活着，照样能让人中毒或醉酒", () => {
+  const unclear = { status: "unclear" };
+  const inWorld = world(6, [2]);
+  const at = (ctx) => [night(1), day(1), night(2), day(2)].map((phase) => spoils(ctx, inWorld, 5, phase));
+  const always = [true, true, true, true];
+  assert.deepEqual(at(context([POISONER], { claims: { 2: null }, dead: { 2: unclear } })), always);
+  [SAILOR, COURTIER, PHILOSOPHER].forEach((source) => {
+    assert.deepEqual(at(context([source], { claims: { 4: source }, dead: { 4: unclear } })), always, source.name);
+  });
+  const minstrel = context([MINSTREL], { claims: { 4: MINSTREL }, dead: { 2: executed(1), 4: unclear } });
+  assert.deepEqual(at(minstrel), [false, false, true, true]);
+});
+
 test("来源的死亡写了阶段、信息没写阶段时按当前状态判断，不会出错", () => {
   const courtier = context([COURTIER], { claims: { 4: COURTIER }, dead: { 4: killed(2) } });
   assert.doesNotThrow(() => explainWorld(world(6, [2]), [learnt(5, undefined)], courtier));
