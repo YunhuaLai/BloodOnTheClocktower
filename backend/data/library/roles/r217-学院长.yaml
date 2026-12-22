@@ -40,10 +40,10 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
+    - 白天
     - 设置
+    - 主动选择
   termIds:
     - day
     - setup
@@ -51,33 +51,47 @@ abilityData:
     - good
     - minion
     - storyteller
-  abilityPattern: rule_modifier
+  abilityPattern: manual_record
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第三批审核（按中文原文核对）
     timing:
-      phase: setup
+      phase: first_day
       event: null
-      frequency: passive
+      frequency: once
     actor:
-      drivenBy: system
+      drivenBy: player
     operations:
       - kind: setup_modifier
         adjustments: []
   abilityMeta:
-    pageType: rule_modifier
-    phaseTiming: setup
+    pageType: pick_and_record
+    phaseTiming: first_day
     eventTiming: null
-    usagePattern: passive
-    activationMode: passive
-    drivenBy: system
-    recordable: false
+    usagePattern: once
+    activationMode: active
+    drivenBy: player
+    recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: task
+          type: text
+          label: 告知说书人的新任务
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: null
     result:
       repeatMode: none
       defaultRows: 0

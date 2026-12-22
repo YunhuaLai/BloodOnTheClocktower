@@ -22,8 +22,8 @@ reminders: []
 remindersGlobal:
   - 混沌降临
   - 信息错误
-firstNightReminder: 所有善良玩家信息错误
-otherNightReminder: 所有善良玩家信息错误
+firstNightReminder: 如果初始外来者的数量等于 1，所有善良玩家的信息必定错误，直到下个黄昏。
+otherNightReminder: 如果初始外来者的数量等于当前的夜晚数，所有善良玩家的信息必定错误，直到下个黄昏。
 ability: 在等同于初始外来者数量的当晚，所有善良玩家的信息必定错误，直到下个黄昏。
 abilityData:
   schemaVersion: 2
@@ -32,7 +32,7 @@ abilityData:
     source: role-file
     roleId: r693
     officialId: hundun
-    sourceHash: ac9cc4b20432f6704e716675b32c1f9741007785
+    sourceHash: 934c2cae15f476c3418be664e09ee2f66c672bfc
     sourceHashFields:
       - ability
       - type
@@ -41,8 +41,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
     - 首夜
     - 每晚
@@ -56,8 +54,13 @@ abilityData:
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第三批审核（按中文原文核对）
     timing:
       phase: each_night
       event: null
@@ -85,6 +88,6 @@ abilityData:
       fields: []
   deduction:
     status: world_effect
-    source: inferred
+    source: manual
     effectType: poison_drunk
-    note: ''
+    note: 第 X 夜所有善良玩家的信息必定错误，直到下个黄昏；X 等于初始外来者数量。

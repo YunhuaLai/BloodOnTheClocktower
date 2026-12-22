@@ -43,38 +43,40 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
-    - 首夜
+    - 设置
   termIds:
     - setup
-    - first-night
     - death
     - good
     - minion
     - demon
     - fabled
-  abilityPattern: no_input
+  abilityPattern: rule_modifier
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第三批审核（按中文原文核对）
     timing:
-      phase: first_night
+      phase: setup
       event: null
-      frequency: once
+      frequency: passive
     actor:
-      drivenBy: storyteller
+      drivenBy: system
     operations:
       - kind: death_or_execution_effect
   abilityMeta:
-    pageType: no_input
-    phaseTiming: first_night
+    pageType: rule_modifier
+    phaseTiming: setup
     eventTiming: null
-    usagePattern: once
+    usagePattern: passive
     activationMode: passive
-    drivenBy: storyteller
+    drivenBy: system
     recordable: false
   interactionSchema:
     target:
@@ -85,3 +87,8 @@ abilityData:
       repeatMode: none
       defaultRows: 0
       fields: []
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: alignment_role_change
+    note: 善良玩家死亡后变为主角色并复活。

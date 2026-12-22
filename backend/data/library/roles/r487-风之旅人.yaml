@@ -39,44 +39,72 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
-    - 事件触发
+    - 死亡触发
+    - 主动选择
   termIds:
     - death
     - alignment
     - outsider
     - traveler
-  abilityPattern: rule_modifier
+  abilityPattern: death_trigger
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第三批审核（按中文原文核对）
     timing:
-      phase: null
-      event: on_death
-      frequency: passive
+      phase: special
+      event: null
+      frequency: once
     actor:
-      drivenBy: system
+      drivenBy: mixed
     operations:
       - kind: death_or_execution_effect
       - kind: event_trigger
-        eventTiming: on_death
+        eventTiming: null
   abilityMeta:
-    pageType: rule_modifier
-    phaseTiming: null
-    eventTiming: on_death
-    usagePattern: passive
+    pageType: event_triggered
+    phaseTiming: special
+    eventTiming: null
+    usagePattern: once
     activationMode: conditional
-    drivenBy: storyteller
-    recordable: false
+    drivenBy: mixed
+    recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: team
+          type: team
+          label: 选择的阵营
+          required: false
+          optionsSource: teams
+          options: null
+          min: null
+          max: null
+          placeholder: null
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: traveller
+          type: text
+          label: 变成的旅行者角色
+          told: true
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: null
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: alignment_role_change
+    note: 死亡时以旅行者角色复活，并自己选择阵营。

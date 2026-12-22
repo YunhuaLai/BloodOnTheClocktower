@@ -24,3 +24,11 @@ test("roles that write the two amounts with a slash carry both", () => {
     assert.deepEqual(role.setupMeta.configurationAdjustments.map((item) => [item.min, item.max]), [[min, max]], id);
   }
 });
+
+test("史莱姆 is handed out as another outsider and does not change the outsider count", () => {
+  const role = readYamlCollection(ROLES_DIR).map(({ data }) => data).find(({ id }) => id === "r253");
+  assert.equal(role.setupMeta.randomAssignable, false);
+  assert.equal(role.setupMeta.identityOverlay.enabled, true);
+  assert.deepEqual(role.setupMeta.identityOverlay.shownRoleTypes, ["outsider"]);
+  assert.deepEqual(role.setupMeta.configurationAdjustments, []);
+});
