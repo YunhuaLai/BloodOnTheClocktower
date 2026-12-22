@@ -91,7 +91,6 @@ abilityData:
         - key: seat
           type: seat
           label: 得知玩家
-          told: true
           required: true
           optionsSource: null
           options: null
@@ -101,7 +100,6 @@ abilityData:
         - key: role
           type: role
           label: 得知角色
-          told: true
           required: true
           optionsSource: current_script_roles
           options: null
