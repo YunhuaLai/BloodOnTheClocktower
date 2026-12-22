@@ -566,6 +566,10 @@ test("what is typed in the night guide is kept when something else redraws the p
   assert.match(page.innerHTML, /data-message-text>你得知 &lt;2&gt;</);
   assert.equal(drawnStep(), step);
 
+  // Removing a focused field makes the browser fire `change` for it: that must not write anything.
+  actions.handleNotesFieldChange({ value: "旧内容", dataset: {}, matches: (query) => query === "[data-target-seat]",
+    closest: (query) => (query === "[data-guide]" ? { dataset: { step } } : null) }, true);
+
   // Kept, but not confirmed: the step is still waiting.
   const { steps } = live.storyteller.nights[2];
   assert.deepEqual(steps[step], { target: "5", message: "你得知 <2>" });

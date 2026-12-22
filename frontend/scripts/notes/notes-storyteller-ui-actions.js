@@ -13,9 +13,10 @@ import { createDefaultStorytellerState, getActiveGame, saveNotesState } from "..
 import { openBoard } from "./notes-board.js";
 import { runNightGuide, updateNightGuideDraft } from "./notes-storyteller-render.js";
 
-export function handleStorytellerFieldChange(target) {
+export function handleStorytellerFieldChange(target, committed) {
   if (!target.closest?.("[data-guide]")) return false;
-  const key = updateNightGuideDraft(getActiveGame(), target);
+  // `input` has saved it already; a `change` fired by a redraw would write the previous step back.
+  const key = !committed && updateNightGuideDraft(getActiveGame(), target);
   if (key) saveNotesState({ historyGroup: "guide:" + key });
   return true;
 }

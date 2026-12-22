@@ -83,7 +83,7 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
     return;
   }
   if (handleCloudFieldChange(target)) return;
-  if (handleStorytellerFieldChange(target)) return;
+  if (handleStorytellerFieldChange(target, refreshInterface)) return;
   if (handleAcquiredFieldChange(target, refreshInterface)) return;
   const setupField = target.closest("[data-setup-field]");
   if (setupField) {
