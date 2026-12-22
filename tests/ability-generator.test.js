@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { abilityCausesMalfunction } = require("../scripts/lib/deduction-profile-inference");
 const {
   carryFieldAliases,
   carryToldMarks,
@@ -49,7 +50,7 @@ test("the learned object decides the field, not an earlier word of the text", ()
   // 阎罗: 查看魔典 is not information to record.
   const yama = generate("在你的首个夜晚，你能查看魔典并选择一名玩家：他在第三个夜晚死亡，即使因为任何原因让他不会死亡。每个夜晚，你要选择一名玩家：上个夜晚被你选择的玩家死亡。");
   assert.deepEqual(fields(yama, "result"), []);
-  assert.deepEqual(fields(yama, "target"), ["seat:seat:攻击对象"]);
+  assert.deepEqual(fields(yama, "target"), ["first_seat:seat:攻击对象（首夜）", "seat:seat:攻击对象"]);
 
   // 是否 beats the number / distance words around it.
   assert.deepEqual(fields(generate("每个夜晚，你得知你和武曲星邻近存活玩家中的邪恶数量是否相同。"), "result"), ["answer:boolean:相同"]);
@@ -128,6 +129,95 @@ test("target labels follow the clause of the choice", () => {
   assert.deepEqual(fields(generate("每个夜晚*，你要选择除你以外的一名玩家：当晚恶魔的负面能力对他无效。"), "target"), ["seat:seat:保护对象"]);
 });
 
+const shown = (data, section) =>
+  data.interactionSchema[section].fields.map((field) => `${field.key}${field.required ? "" : "?"}${field.nightScope ? `@${field.nightScope}` : ""}`);
+const timing = (data) => `${data.abilityMeta.phaseTiming}/${data.abilityMeta.usagePattern}`;
+
+test("what happens on the first night and on the later nights stays apart", () => {
+  // 勒西弗-like: information on night 1, a kill afterwards. The order of the two sentences does not matter.
+  const demon = generate("每个夜晚*，你要选择一名玩家：他死亡。在你的首个夜晚，你会得知一名爪牙玩家。");
+  assert.equal(timing(demon), "each_night/once_per_night");
+  assert.deepEqual(shown(demon, "target"), ["seat@later"]);
+  assert.deepEqual(shown(demon, "result"), ["seat@first"]);
+
+  // Two different choices under one key: the first-night one gets its own key and label.
+  const poisoner = generate("每个夜晚*，你要选择一名玩家：他死亡。在你的首个夜晚，你要选择一名玩家：他中毒。");
+  assert.deepEqual(shown(poisoner, "target"), ["first_seat@first", "seat@later"]);
+  assert.deepEqual(fields(poisoner, "target"), ["first_seat:seat:下毒对象", "seat:seat:攻击对象"]);
+  assert.equal(hasOnlyGeneratedFields(poisoner, "x"), true);
+
+  // The same question on the first and on the later nights is one field.
+  const geomancer = generate("在你的首个夜晚，你会得知一名玩家的角色类型。每个夜晚*，你会从他的顺时针方向得知下一名非旅行者玩家的角色类型。");
+  assert.equal(timing(geomancer), "each_night/once_per_night");
+  assert.deepEqual(shown(geomancer, "result"), ["seat", "character_type"]);
+
+  // An event after the first night: 如果他死亡…当晚. Nothing to record later -> a first-night record.
+  const follower = generate("在你的首个夜晚，你会得知一个在场的爪牙角色。如果你在夜晚死亡，你会得知一名爪牙玩家。");
+  assert.deepEqual(shown(follower, "result"), ["role@first", "seat@later"]);
+  assert.equal(timing(generate("在你的首个夜晚，你会得知两名善良玩家。如果你死亡，他们会在当晚死亡。")), "first_night/once");
+  assert.equal(timing(generate("在你的首个夜晚，你会得知一条关于恶魔的信息。每个夜晚*，如果这条信息是正确的，你死亡。")), "first_night/once");
+  // 当晚 after the verb is what is learnt (黑猫); a sentence without a time follows the first night (糖画人).
+  assert.equal(timing(generate("在你的首个夜晚，你会得知当晚有多少名除你以外的玩家因自身能力而被唤醒。")), "first_night/once");
+  const candy = generate("在你的首个夜晚，你会得知三名玩家：只有一名是爪牙。如果该爪牙与你邻座，你会得知他的角色。", "first");
+  assert.equal(timing(candy), "first_night/once");
+  assert.deepEqual(shown(candy, "result"), ["seat1", "seat2", "seat3", "role"]);
+
+  // Learnt on the first night, chosen by day or quoted from another ability: the plain reading.
+  assert.deepEqual(shown(generate("首个夜晚，你要选择两名玩家，他们获得能力：“每个夜晚*，选择一名玩家，他死亡”。"), "target"), ["seat1", "seat2"]);
+});
+
+test("a once-per-game extra does not squeeze a nightly ability into one row", () => {
+  const demon = generate("每个夜晚*，你要选择一名玩家：他死亡。每局游戏限一次，你可以选择杀死所有爪牙。");
+  assert.equal(timing(demon), "each_night_star/once_per_night");
+  assert.equal(demon.interactionSchema.target.repeatMode, "sequence");
+  assert.deepEqual(shown(demon, "target"), ["seat"]);
+
+  const mammon = generate("每个夜晚*，你要选择一名玩家：他死亡。每局游戏限一次，在夜晚时*，你可以选择一名玩家：他变成邪恶阵营。");
+  assert.deepEqual(fields(mammon, "target"), ["seat:seat:攻击对象", "once_seat:seat:选择对象（每局一次）"]);
+  assert.deepEqual(shown(mammon, "target"), ["seat", "once_seat?"]);
+  assert.equal(hasOnlyGeneratedFields(mammon, "x"), true);
+
+  // The whole ability is limited.
+  for (const text of [
+    "每局游戏限一次，在夜晚时，你可以选择一名玩家：你会得知他的角色。",
+    "每个夜晚*，你可以选择一名玩家：他死亡。该能力每局游戏限一次。",
+    "每个夜晚*，你可以选择一名玩家：他死亡。（每局游戏限一次）",
+  ]) {
+    assert.equal(generate(text).abilityMeta.usagePattern, "once_per_game", text);
+  }
+});
+
+test("group sizes: 至多, ranges, more than three, any number", () => {
+  assert.deepEqual(shown(generate("每个夜晚，你可以选择至多四名玩家：你会得知他们有几种角色类型。"), "target"), ["seat1?", "seat2?", "seat3?", "seat4?"]);
+  assert.deepEqual(shown(generate("每个夜晚*，你可以选择一名或三名玩家：他们死亡。"), "target"), ["seat1?", "seat2?", "seat3?"]);
+  assert.deepEqual(shown(generate("在你的首个夜晚，你得知五个不在场角色。", "first"), "result"), ["role1", "role2", "role3", "role4", "role5"]);
+  assert.equal(generate("每个夜晚，你可以选择任意名玩家：他们醉酒。").interactionSchema.target.repeatMode, "variable");
+  // 「选择一名…镇民角色」 is a role, 「选择过的玩家」 and 「该玩家」 are not new choices.
+  assert.deepEqual(shown(generate("每局游戏限一次，在夜晚时*，你可以选择一名镇民角色：如果他在场，你获得他的能力。"), "target"), ["role"]);
+  assert.deepEqual(shown(generate("每个夜晚，你要选择两名玩家：当你累计选择过四个不同的镇民玩家后，你变成恶魔。"), "target"), ["seat1", "seat2"]);
+});
+
+test("asking whether someone is poisoned poisons nobody", () => {
+  const asks = "每个夜晚*，你要选择一名玩家：你会得知他是否中毒或醉酒。";
+  assert.equal(abilityCausesMalfunction({ ability: asks }), false);
+  assert.equal(generate(asks).deduction?.effectType, undefined);
+  assert.equal(abilityCausesMalfunction({ ability: `${asks}如果你得知否，他中毒。` }), true);
+  assert.equal(abilityCausesMalfunction({ ability: "每个夜晚，你要选择自己是否醉酒直到下个黄昏。" }), true);
+});
+
+test("a role learnt on the first night is not the role of a player chosen later", () => {
+  const demon = generate("每个夜晚*，你要选择一名玩家：他死亡。在你的首个夜晚，你会得知一个在场的镇民角色。");
+  assert.equal(demon.deduction.status, "candidate");
+  assert.deepEqual(demon.deduction.templates, []);
+});
+
+test("comparisons and directions are choices", () => {
+  const xieting = generate("每个夜晚，你要选择其他两名玩家：你会得知他们角色名的字数之和相较于上一晚更少/相同/更多。");
+  assert.deepEqual(fields(xieting, "result"), ["comparison:choice:比较结果"]);
+  assert.deepEqual(xieting.interactionSchema.result.fields[0].options, ["更少", "相同", "更多"]);
+  assert.deepEqual(fields(generate("每个夜晚，你要选择顺时针或逆时针：在该方向上离你最近的镇民会得知正确信息。"), "target"), ["direction:choice:方向"]);
+});
+
 test("timing: per-night and per-day limits are not once per game", () => {
   assert.equal(inferUsagePattern("每个夜晚*，你要选择一名玩家：他死亡。每个夜晚限一次，如果你以这种方式杀死了一名外来者，当晚你可以再次行动。", false, true), "once_per_night");
   assert.equal(inferUsagePattern("每个白天限一次，你可以杀死与你邻近的两名存活的玩家中的一名。", false, false), "once_per_day");
@@ -169,6 +259,14 @@ test("told marks survive a regeneration that keeps the field, and never move to 
   ]));
   assert.equal(JSON.stringify(after.interactionSchema.result.fields[0]), '{"key":"hit","type":"boolean","label":"是否","told":false,"required":true}');
   assert.deepEqual(after.interactionSchema.result.fields.slice(1).map((field) => "told" in field), [false, false]);
+});
+
+test("a longer numbered group is told as a whole", () => {
+  const schema = (count, told) => ({
+    interactionSchema: { target: { fields: [] }, result: { fields: Array.from({ length: count }, (_, index) => ({ key: `role${index + 1}`, type: "role", label: `得知角色${index + 1}`, ...told })) } },
+  });
+  const after = carryToldMarks(schema(3, { told: true }), schema(5));
+  assert.deepEqual(after.interactionSchema.result.fields.map((field) => field.told), [true, true, true, true, true]);
 });
 
 test("only untouched generator output counts as generated", () => {

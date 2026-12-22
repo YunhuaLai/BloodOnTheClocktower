@@ -45,6 +45,14 @@ test("first-night-only and night-star timing are fixed only when the text has no
   assert.equal(rules(role("每个夜晚*，你要选择一名玩家：他死亡。在你的首个夜晚，你要选择一名存活的玩家：他中毒。", { target: [seat("seat", "x")] })).includes("nightStar"), false);
 });
 
+test("「非恶魔角色」 allows every other character type", () => {
+  const pick = (ability) => applyAll(role(ability, { target: [{ key: "role", type: "role", label: "选择角色" }] })).interactionSchema.target.fields[0].roleTypes;
+  assert.deepEqual(pick("每局游戏限一次，你可以选择一个非恶魔角色：他死亡。"), ["townsfolk", "outsider", "minion"]);
+  assert.deepEqual(pick("你要选择一个非恶魔的角色：他死亡。"), ["townsfolk", "outsider", "minion"]);
+  assert.deepEqual(pick("你要选择一个恶魔角色：他死亡。"), ["demon"]);
+  assert.equal(pick("你要选择一个非恶魔角色或一个爪牙角色。"), undefined);
+});
+
 test("generic labels are replaced by what the field holds", () => {
   assert.equal(describeTargetSeat("每个夜晚，你要选择一名玩家：你会得知他的阵营。"), "查验对象");
   assert.equal(describeTargetSeat("每个夜晚，你要选择一名玩家：他在当晚和明天白天中毒。"), "下毒对象");

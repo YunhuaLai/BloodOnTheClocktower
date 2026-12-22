@@ -172,6 +172,20 @@ test("a step shows the ability's own fields, and what is tapped goes into the pl
   assert.deepEqual(page.nights()[2].steps[stepOf(page, 3, "r006")], { status: "done" }, "the words of the record are not kept as rewritten");
 });
 
+test("a placeholder reminder (1, 。, Text, 无) shows the ability text, a real one stays", async (t) => {
+  const page = await loadGuide(t);
+  const empath = page.state.roles.find((role) => role.name === "共情者");
+  for (const placeholder of ["1", "。", "Text", "无"]) {
+    empath.otherNightReminder = placeholder;
+    page.render();
+    page.goTo("共情者");
+    assert.ok(page.step().includes(`<p class="story-guide-reminder">${empath.ability}</p>`), placeholder);
+  }
+  empath.otherNightReminder = "给他看手势。";
+  page.render();
+  assert.match(page.step(), /<p class="story-guide-reminder">给他看手势。<\/p>/);
+});
+
 test("实际告知: rewritten by hand it stays, and can go back to what the record says", async (t) => {
   const page = await loadGuide(t);
   page.goTo("共情者");
