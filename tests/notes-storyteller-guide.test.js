@@ -10,7 +10,7 @@ const yaml = require("js-yaml");
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
-const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r506", "r608", "r656"].map((id) =>
+const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r506", "r524", "r608", "r656"].map((id) =>
   yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8")));
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
@@ -413,6 +413,17 @@ test("枯木教徒: after the third night a blank choice is not pointed out", as
   const review = page.html();
   assert.match(review, /占卜师[^<]*没有记录目标/);
   assert.doesNotMatch(review, /枯木教徒[^<]*没有记录目标/);
+});
+
+test("点指兵兵: choosing nobody, as it may, is not pointed out", async (t) => {
+  const page = await loadGuide(t, { 1: "点指兵兵", 2: "占卜师" }, { phaseType: "night", phaseNumber: 3 });
+  page.player(1).roleInfo.records = [{ phaseType: "night", phaseNumber: 3, targetEntries: [], resultEntries: [{ count: "0" }] }];
+  for (const name of ["点指兵兵", "占卜师"]) {
+    page.goTo(name);
+    page.tap("guide-done");
+  }
+  assert.match(page.html(), /占卜师[^<]*没有记录目标/);
+  assert.doesNotMatch(page.html(), /点指兵兵[^<]*没有/);
 });
 
 test("三叶草: more than three deaths can be guessed in one night, each player once", async (t) => {

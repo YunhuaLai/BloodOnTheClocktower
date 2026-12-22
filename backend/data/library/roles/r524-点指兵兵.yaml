@@ -88,7 +88,7 @@ abilityData:
         - key: seat1
           type: seat
           label: 选择1
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
