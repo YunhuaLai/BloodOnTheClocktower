@@ -347,6 +347,24 @@ test("without Worker support, the API is used", async (t) => {
   assert.equal(noWorker.fetchCalls.length, 1);
 });
 
+test("a busy or rate-limited API gives the panel its Chinese message, and the next try asks again", async (t) => {
+  const { client } = await loadClient(t, { worker: false });
+  let calls = 0;
+  let body = { error: "推理请求太频繁，请稍后再试。" };
+  let status = 429;
+  global.fetch = async () => {
+    calls += 1;
+    return { ok: false, status, json: async () => body };
+  };
+  await assert.rejects(client.loadWorldlineAnalysis(gameA), { userMessage: "推理请求太频繁，请稍后再试。" });
+  status = 503;
+  body = { error: "Service Unavailable" };
+  await assert.rejects(client.loadWorldlineAnalysis(gameA), { userMessage: "推理服务繁忙，请稍后再试。" });
+  status = 500;
+  await assert.rejects(client.loadWorldlineAnalysis(gameA), (error) => error.userMessage === undefined);
+  assert.equal(calls, 3);
+});
+
 test("before the full catalogue is loaded, the API is used", async (t) => {
   const { client, fetchCalls, workers } = await loadClient(t, { catalogLoaded: false });
   await client.loadWorldlineAnalysis(gameA);

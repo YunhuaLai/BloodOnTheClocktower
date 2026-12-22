@@ -32,6 +32,7 @@ try {
       create function realtime.send(jsonb,text,text,boolean) returns void language sql as
       $$insert into realtime.signals values($1,$2,$3,$4)$$;`);
   await db.exec(fs.readFileSync("supabase/migrations/20261220082246_team_live.sql","utf8"));
+  await db.exec(fs.readFileSync("supabase/migrations/20261222000000_social_limits.sql","utf8"));
 
   // Relay only signals emitted by the migration, never infer changes from RPC names.
   const channels=new Set();

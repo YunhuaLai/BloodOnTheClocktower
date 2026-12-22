@@ -24,7 +24,7 @@ export function mountStudio(root,state){
  root.innerHTML=`<div class="studio-tools">
  <label>剧本名 <input maxlength="60" value="我的剧本"></label>
  <label>搜索 <input type="search" placeholder="角色名或英文名"></label>
- <div style="max-height:10rem;overflow:auto"></div>
+ <div class="studio-results"></div>
  <p>点击添加，拖动已选角色可调整同类顺序。版本保存在本浏览器，所有账号共用。</p>
  <button data-save>保存版本</button><select aria-label="恢复版本"></select>
  <label>导入 JSON<input type="file" accept=".json"></label>
@@ -34,7 +34,7 @@ export function mountStudio(root,state){
  const out=root.querySelector("article"), status=root.querySelector("[role=status]");
  const find=s=>root.querySelector(s);
  function search(){
-  find(".studio-tools div").innerHTML=roles.filter(r=>!selected.includes(r.id)&&(r.name+r.englishName).toLowerCase().includes(q.value.trim().toLowerCase()))
+  find(".studio-results").innerHTML=roles.filter(r=>!selected.includes(r.id)&&(r.name+r.englishName).toLowerCase().includes(q.value.trim().toLowerCase()))
    .map(r=>`<button data-add="${h(r.id)}">＋ ${h(r.name)}</button>`).join("");
  }
  function render(){
@@ -89,7 +89,13 @@ export function mountStudio(root,state){
  };
  find("[data-print]").onclick=()=>{
   const w=window.open("","_blank");if(!w){status.textContent="请允许打印窗口";return}
-  w.document.title=name.value;w.document.body.innerHTML="<style>button{display:none}p{break-inside:avoid;margin:4px}body{font:12pt sans-serif}</style>"+out.innerHTML;w.print();
+  const {body}=w.document;
+  w.document.title=name.value;body.innerHTML=out.innerHTML;
+  // The blank window inherits this page's CSP, which blocks a <style> element, so the print styles go through the CSSOM.
+  body.style.font="12pt sans-serif";
+  body.querySelectorAll("button").forEach(b=>b.remove());
+  body.querySelectorAll("p").forEach(p=>{p.style.breakInside="avoid";p.style.margin="4px"});
+  w.print();
  };
  render();
  if(location.hash.startsWith("#studio=")){

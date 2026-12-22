@@ -21,6 +21,11 @@ await db.exec(`
 `);
 await db.exec(fs.readFileSync("supabase/migrations/20261219125916_player_social.sql", "utf8"));
 await db.exec(fs.readFileSync("supabase/migrations/20261219131346_friend_room_invites.sql", "utf8"));
+// social_limits wraps both the friend and the team functions, so it needs the team migrations first.
+for (const file of ["20261219135815_teams", "20261219222500_team_management", "20261219224731_team_sessions",
+  "20261222000000_social_limits"]) {
+  await db.exec(fs.readFileSync(`supabase/migrations/${file}.sql`, "utf8"));
+}
 const room = (await db.query("insert into public.notes_rooms values(gen_random_uuid(),md5('1')::uuid,now()+interval '1 hour') returning code")).rows[0].code;
 await db.exec("set role authenticated");
 
@@ -94,6 +99,11 @@ await assert.rejects(db.query("select * from player_private.players"), { code: "
 await assert.rejects(db.query("select * from player_private.room_invites"), { code: "42501" });
 await db.exec("set test.guest='true'");
 await assert.rejects(social(1), /account required/);
+// Anonymous sessions (players who claimed a seat) have a user id, but no friends: not even their own row.
+for (const op of ["load", "save", "send"]) {
+  assert.deepEqual(await call(3, op, alice), { error: "请用邮箱账号登录后再使用好友功能" });
+}
+await assert.rejects(db.query("select player_private.social_v1('load','','','')"), { code: "42501" });
 await db.exec("set role anon");
 await assert.rejects(call(1), { code: "42501" });
 await assert.rejects(social(1), { code: "42501" });
