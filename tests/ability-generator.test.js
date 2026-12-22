@@ -368,6 +368,11 @@ test("what is done on some nights, or can come again, may stay blank on the othe
   assert.deepEqual(optional(again, "target"), ["first_seat", "role"]);
   const regained = generate("在你的首个夜晚，你要选择一名玩家：他中毒。当因你中毒的玩家死亡，你重获能力。");
   assert.deepEqual([shape(regained)[0], optional(regained, "target")], ["each_night/once_per_night", ["seat"]]);
+  // Someone else's ability that comes back is no second choice.
+  for (const text of ["如果你死亡，他重获能力。", "如果你被处决，一名玩家重获他的能力。"]) {
+    const other = generate("在你的首个夜晚，你要选择一名玩家：他中毒。" + text);
+    assert.deepEqual([shape(other), optional(other, "target")], [["first_night/once", ["seat"], []], []], text);
+  }
 });
 
 test("a reminder that tells the role itself something on a later night keeps a row there", () => {

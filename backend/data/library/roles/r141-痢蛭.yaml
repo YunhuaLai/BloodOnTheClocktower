@@ -92,7 +92,7 @@ abilityData:
         - key: seat
           type: seat
           label: 攻击对象
-          required: false
+          required: true
           optionsSource: null
           options: null
           min: 1
@@ -102,7 +102,7 @@ abilityData:
         - key: host
           type: seat
           label: 宿主（首夜）
-          required: false
+          required: true
           optionsSource: null
           options: null
           min: 1

@@ -290,17 +290,24 @@ test("应给 fills the first seat and opens the next empty one", async (t) => {
   assert.deepEqual([seat1, seat2], ["7", "3"]);
 });
 
-test("a role that comes in on a later night is asked for its first night, before and after dawn", async (t) => {
-  const page = await loadGuide(t, SEATS, { phaseType: "night", phaseNumber: 3 });
+/** Writes the names into 真实身份 one after the other, as one edit of the seat. */
+async function roleChanger(page) {
   const players = await page.load("notes/notes-player-actions.js");
-  const change = (seat, name) => {
+  return (seat, names, field = "trueRole") => {
     const { id } = page.player(seat);
     players.beginPlayerEdit(id);
-    players.updatePlayerField(id, "trueRole", name);
-    players.persistPlayerDraft(id);
+    for (const name of [names].flat()) {
+      players.updatePlayerField(id, field, name);
+      players.persistPlayerDraft(id);
+    }
     players.finishPlayerEdit();
     page.render();
   };
+}
+
+test("a role that comes in on a later night is asked for its first night, before and after dawn", async (t) => {
+  const page = await loadGuide(t, SEATS, { phaseType: "night", phaseNumber: 3 });
+  const change = await roleChanger(page);
   change(1, "勒西弗");
   assert.deepEqual([page.player(1).newRoleFirstNight, page.player(1).newRoleNight], [true, 3]);
   page.goTo("勒西弗");
@@ -324,10 +331,72 @@ test("a role that comes in on a later night is asked for its first night, before
 
   // By day it is the coming night. On day 1 only a role that replaces another one is new: the seats may still be filled in.
   Object.assign(page.current(), { phaseType: "day", phaseNumber: 1 });
-  change(1, "共情者");
+  change(1, ["共情者", "勒西弗"]);
   assert.ok(!page.player(1).newRoleFirstNight);
-  change(1, "勒西弗");
-  assert.deepEqual([page.player(1).newRoleFirstNight, page.player(1).newRoleNight], [true, 2]);
+  // Typed letter by letter, the old name is gone before the new one is a role.
+  change(2, ["", "勒", "勒西", "勒西弗"]);
+  assert.deepEqual([page.player(2).newRoleFirstNight, page.player(2).newRoleNight], [true, 2]);
+});
+
+test("新入场: put back to the role it was, dealt or cleared again, a seat is as before; a traveller has a first night", async (t) => {
+  const page = await loadGuide(t, SEATS, { phaseType: "night", phaseNumber: 3 });
+  const change = await roleChanger(page);
+  const mark = (seat) => [page.player(seat).newRoleFirstNight, page.player(seat).newRoleNight];
+  const before = page.current().timeline.length;
+  for (const names of [["勒西弗", "洗衣妇"], ["", "洗", "洗衣妇"]]) {
+    change(6, names);
+    assert.deepEqual(mark(6), [false, undefined]);
+  }
+  assert.equal(page.current().timeline.length, before, "changed and changed back is not an update");
+  // In two edits, and with another seat changed in between; a role that is new itself stays new.
+  change(6, "勒西弗");
+  change(7, "共情者");
+  assert.deepEqual([mark(6), mark(7)], [[true, 3], [true, 3]]);
+  change(6, "洗衣妇");
+  assert.deepEqual([mark(6), mark(7)], [[false, undefined], [true, 3]]);
+  page.current().phaseType = "day";
+  change(7, ["勒西弗", "共情者"]);
+  assert.deepEqual(mark(7), [true, 3]);
+
+  const storyteller = await page.load("notes/notes-storyteller-actions.js");
+  storyteller.assignRandomStorytellerRoles();
+  page.current().players.forEach((player) => assert.ok(player.trueRole && !player.newRoleFirstNight && !player.newRoleNight));
+  const dealt = page.player(1).trueRole;
+  change(1, dealt === "勒西弗" ? "共情者" : "勒西弗");
+  assert.deepEqual(mark(1), [true, 4]);
+  storyteller.clearStorytellerAssignments();
+  assert.ok(!page.player(1).newRoleNight);
+  change(1, dealt);
+  assert.deepEqual(mark(1), [true, 4], "cleared since, so it is not the role that was there");
+
+  page.state.roles.push({ id: "r-thief", name: "测试窃贼", type: "traveller" });
+  const { addTravellerToGame } = await page.load("notes/notes-game-actions.js");
+  assert.equal(addTravellerToGame("测试窃贼"), true);
+  assert.deepEqual(mark(8), [true, 4], "by day: the coming night");
+});
+
+test("a true role filled in by hand leaves a game that reads back the same, so cloud sync sees no change", async (t) => {
+  const { getGameDigest } = await (await loadGuide(t)).load("notes/notes-cloud-merge.js");
+  const cases = {
+    "filled in on the first night": [1, (change) => change(1, "勒西弗")],
+    "changed on a later night": [3, (change) => change(1, "勒西弗")],
+    "cleared": [3, (change) => { change(1, "勒西弗"); change(1, ""); }],
+    "the mark taken off": [3, (change) => { change(1, "勒西弗"); change(1, false, "newRoleFirstNight"); }],
+  };
+  for (const [name, [phaseNumber, edit]] of Object.entries(cases)) {
+    const page = await loadGuide(t, SEATS, { phaseType: "night", phaseNumber });
+    const read = () => page.notes.normalizeGame(JSON.parse(JSON.stringify(page.current())), 0);
+    Object.assign(page.current(), read());
+    edit(await roleChanger(page));
+    assert.equal(getGameDigest(page.current()), getGameDigest(read()), name);
+    // Written as null for a while.
+    const [player] = page.current().players;
+    if (!player.newRoleNight) {
+      const expected = getGameDigest(read());
+      player.newRoleNight = null;
+      assert.equal(getGameDigest(read()), expected, name);
+    }
+  }
 });
 
 test("枯木教徒: after the third night a blank choice is not pointed out", async (t) => {

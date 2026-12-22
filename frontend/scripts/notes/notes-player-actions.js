@@ -111,20 +111,25 @@ function updatePlayerDraftField(playerId, field, value) {
       ? value
       : "unknown";
   } else if (field === "trueRole") {
-    const previousRole = getRoleByLooseName(draft.trueRole, getActiveGame());
+    const game = getActiveGame();
+    const previousRole = getRoleByLooseName(draft.trueRole, game);
+    const origin = getRoleOrigin(draft, previousRole, game);
     draft.trueRole = value;
-    const role = getRoleByLooseName(value, getActiveGame());
+    origin.value = value;
+    const role = getRoleByLooseName(value, game);
     if (role) {
       draft.trueAlignment = getRoleAlignmentValue(role);
     }
-    const game = getActiveGame();
-    const isChanged = role?.id !== previousRole?.id;
     // After night 1; on day 1 only a role that replaces another one (the seats may still be filled in).
-    const isMidGame = (game?.phaseNumber || 1) > 1 || (game?.phaseType === "day" && Boolean(previousRole));
-    if (!role || isChanged) {
+    const isMidGame = (game?.phaseNumber || 1) > 1 || (game?.phaseType === "day" && Boolean(origin.roleId));
+    if (role && role.id === origin.roleId) {
+      draft.newRoleFirstNight = origin.isNew;
+      draft.newRoleNight = origin.night;
+    } else if (!role || role.id !== previousRole?.id) {
       markNewRole(draft, Boolean(role) && isMidGame, game);
     }
   } else if (field === "newRoleFirstNight") {
+    roleOrigins.delete(draft.id);
     markNewRole(draft, Boolean(value), getActiveGame());
   } else {
     draft[field] = value;
@@ -150,7 +155,24 @@ function updatePlayerDraftField(playerId, field, value) {
 /** 新入场首夜: the mark goes at dawn, newRoleNight stays so that the ability record still knows which night it was. */
 function markNewRole(draft, isNew, game) {
   draft.newRoleFirstNight = isNew;
-  draft.newRoleNight = isNew ? getUpcomingNight(game) : null;
+  // undefined, not null: it is not saved, so the game reads back as it was written (cloud sync compares the two).
+  draft.newRoleNight = isNew ? getUpcomingNight(game) : undefined;
+}
+
+// Per seat, the true role it had before it was changed in this phase. A name typed letter by letter passes through
+// text that is no role, and a slip is put back: neither is judged by the step before it.
+const roleOrigins = new Map();
+
+function getRoleOrigin(draft, role, game) {
+  const phase = `${game?.phaseType}:${game?.phaseNumber}`;
+  const known = roleOrigins.get(draft.id);
+  // Another value than the last one written here: dealt, undone or cleared elsewhere since.
+  if (known?.phase === phase && known.value === draft.trueRole) {
+    return known;
+  }
+  const origin = { phase, roleId: role?.id, isNew: draft.newRoleFirstNight, night: draft.newRoleNight };
+  roleOrigins.set(draft.id, origin);
+  return origin;
 }
 
 function getRoleInfoSectionKey(section) {
