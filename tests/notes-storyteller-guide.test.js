@@ -376,7 +376,6 @@ test("新入场: put back to the role it was, dealt or cleared again, a seat is 
 });
 
 test("a true role filled in by hand leaves a game that reads back the same, so cloud sync sees no change", async (t) => {
-  const { getGameDigest } = await (await loadGuide(t)).load("notes/notes-cloud-merge.js");
   const cases = {
     "filled in on the first night": [1, (change) => change(1, "勒西弗")],
     "changed on a later night": [3, (change) => change(1, "勒西弗")],
@@ -384,18 +383,22 @@ test("a true role filled in by hand leaves a game that reads back the same, so c
     "the mark taken off": [3, (change) => { change(1, "勒西弗"); change(1, false, "newRoleFirstNight"); }],
   };
   for (const [name, [phaseNumber, edit]] of Object.entries(cases)) {
-    const page = await loadGuide(t, SEATS, { phaseType: "night", phaseNumber });
-    const read = () => page.notes.normalizeGame(JSON.parse(JSON.stringify(page.current())), 0);
-    Object.assign(page.current(), read());
-    edit(await roleChanger(page));
-    assert.equal(getGameDigest(page.current()), getGameDigest(read()), name);
-    // Written as null for a while.
-    const [player] = page.current().players;
-    if (!player.newRoleNight) {
+    // One page per test: loadGuide puts the globals back when its test ends.
+    await t.test(name, async (t) => {
+      const page = await loadGuide(t, SEATS, { phaseType: "night", phaseNumber });
+      const { getGameDigest } = await page.load("notes/notes-cloud-merge.js");
+      const read = () => page.notes.normalizeGame(JSON.parse(JSON.stringify(page.current())), 0);
+      Object.assign(page.current(), read());
+      edit(await roleChanger(page));
       const expected = getGameDigest(read());
-      player.newRoleNight = null;
-      assert.equal(getGameDigest(read()), expected, name);
-    }
+      assert.equal(getGameDigest(page.current()), expected);
+      // Written as null for a while.
+      const [player] = page.current().players;
+      if (!player.newRoleNight) {
+        player.newRoleNight = null;
+        assert.equal(getGameDigest(read()), expected);
+      }
+    });
   }
 });
 
