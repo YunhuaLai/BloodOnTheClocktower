@@ -10,7 +10,7 @@ import {
   setupCandidates, shuffleItems,
 } from "./notes-setup-planner.js";
 import { renderNotesPage } from "./notes-shell.js";
-import { clearResidentSteps, hasResidentSteps } from "./notes-storyteller-guide-steps.js";
+import { clearDealtSteps, hasDealtSteps } from "./notes-storyteller-guide-steps.js";
 
 export { setupCandidates };
 
@@ -180,17 +180,17 @@ export function applySetupPlan(button, action) {
 }
 
 // Whether dealing would throw away more than the characters themselves: the game is past its first night, or
-// something has been noted about a player or in their steps of the guide.
+// something has been noted about a player or in the steps of the guide.
 function hasStoryProgress(game) {
   const isNoted = (roleInfo) => trimRoleInfoRecords(roleInfo?.records).length > 0;
-  return game.phaseType !== "night" || Number(game.phaseNumber) > 1 || hasResidentSteps(game) || getResidentPlayers(game).some((player) =>
+  return game.phaseType !== "night" || Number(game.phaseNumber) > 1 || hasDealtSteps(game) || getResidentPlayers(game).some((player) =>
     player.status !== "alive" || ["poisoned", "drunk"].includes(player.condition) ||
     Boolean(player.claim || player.claimHistory?.length || player.storytellerNotes) ||
     isNoted(player.roleInfo) || isNoted(player.overlayRoleInfo));
 }
 
-// What was dealt last, for each open game: rolling again for a better mix asks nothing until somebody has changed it by
-// hand. Only in memory, so after a reload a setup counts as chosen by hand.
+// What 随机分配 dealt last, for each open game: rolling again for a better mix asks nothing until somebody has changed it
+// by hand or taken a plan of 智能身份配置. Only in memory, so after a reload a setup counts as chosen by hand.
 const dealtSetups = new WeakMap();
 
 const describeSetup = (game) => JSON.stringify([
@@ -237,6 +237,7 @@ export function assignRandomStorytellerRoles() {
   }
 
   dealRoles(game, dealt, null, cover.map((role) => role.id));
+  dealtSetups.set(game, describeSetup(game));
 }
 
 function dealRoles(game, selectedRoles, recommended, cover) {
@@ -279,7 +280,7 @@ function dealRoles(game, selectedRoles, recommended, cover) {
     ...(game.storyteller || {}),
     bluffs: bluffRoles.map((role) => role.name),
   };
-  clearResidentSteps(game);
+  clearDealtSteps(game);
   const setupNoteLines = buildRandomSetupNoteLines(game, selectedRoles, cover);
   game.storyteller.setupNotes = [withoutDealtNotes(game.storyteller.setupNotes, game), ...setupNoteLines]
     .filter(Boolean)
@@ -294,7 +295,6 @@ function dealRoles(game, selectedRoles, recommended, cover) {
       : `说书人随机分配了 ${game.playerCount} 个身份。`,
     createdAt: new Date().toISOString(),
   });
-  dealtSetups.set(game, describeSetup(game));
   saveNotesState();
   renderNotesPage();
 }

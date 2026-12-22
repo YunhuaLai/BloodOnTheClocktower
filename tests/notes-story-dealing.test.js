@@ -1,4 +1,4 @@
-// 点「随机分配」之前：手工分好的内容先问一句，刚随机抽的不问；换掉的只是常驻玩家的步骤。
+// 点「随机分配」之前：手工分好的内容先问一句，刚随机抽的不问；只有旅行者的步骤留下。
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -86,7 +86,22 @@ test("what was done in the guide counts, looking through it does not", async (t)
   assert.equal(deal().asked, true, "a confirmed step");
 });
 
-test("dealing again forgets the steps of the residents only", async (t) => {
+test("a plan taken from 智能身份配置 was picked by hand: dealing at random asks first", async (t) => {
+  const { page, deal } = await openFirstNight(t);
+  deal();
+  const { applySetupPlan } = await page.load("notes/notes-storyteller-actions.js");
+  const root = { querySelector: () => ({ selectedOptions: [] }) };
+  const tap = (action) => applySetupPlan({ closest: () => root, dataset: { index: "0" } }, action);
+  tap("plan-generate");
+  assert.equal(deal().asked, false, "only looked at the plans");
+  tap("plan-apply");
+  assert.deepEqual(deal(false), { asked: true, dealt: false });
+  assert.match(page.dialogs.confirm[0], /已经选好的身份/);
+  assert.equal(deal().asked, true);
+  assert.equal(deal().asked, false);
+});
+
+test("dealing again forgets every step but the travellers'", async (t) => {
   const { page, deal } = await openFirstNight(t);
   deal();
   const game = page.current();
@@ -96,19 +111,32 @@ test("dealing again forgets the steps of the residents only", async (t) => {
   const theirs = JSON.stringify([traveller.id, "r100"]);
   const fabled = JSON.stringify([null, "r9001"]);
   const done = { status: "done" };
-  game.storyteller.nights = { 1: { steps: { [theirs]: { ...done, message: "旅行者的告知" }, [fabled]: done }, cursor: theirs } };
-  assert.equal(deal().asked, false, "nothing of the residents'");
-  assert.deepEqual(game.storyteller.nights[1].steps, { [theirs]: { ...done, message: "旅行者的告知" }, [fabled]: done });
+  const told = { ...done, message: "旅行者的告知" };
+  game.storyteller.nights = { 1: { steps: { [theirs]: told, [own]: {}, [fabled]: { status: "", message: "  " } }, cursor: theirs } };
+  assert.equal(deal().asked, false, "the traveller's is kept, and the others are empty");
+  assert.deepEqual(game.storyteller.nights, { 1: { steps: { [theirs]: told } } });
+
+  game.storyteller.nights = { 1: { steps: { [theirs]: told, [fabled]: done }, cursor: "" } };
+  assert.equal(deal().asked, true, "the new demon has not been woken for the fabled role");
+  assert.deepEqual(game.storyteller.nights, { 1: { steps: { [theirs]: told } } });
 
   game.storyteller.nights = {
-    1: { steps: { [own]: done, [theirs]: { ...done, message: "旅行者的告知" }, [fabled]: done }, cursor: own, finished: true },
+    1: { steps: { [own]: done, [theirs]: told, [fabled]: done }, cursor: own, finished: true },
     2: { steps: { [own]: { status: "skip" } }, cursor: "", finished: true },
   };
   assert.equal(deal().asked, true);
-  assert.deepEqual(game.storyteller.nights, { 1: { steps: { [theirs]: { ...done, message: "旅行者的告知" }, [fabled]: done } } },
-    "a night with new steps has not ended");
+  assert.deepEqual(game.storyteller.nights, { 1: { steps: { [theirs]: told } } }, "a night with new steps has not ended");
 
   game.storyteller.nights = { 1: { steps: { [own]: done } } };
   deal();
   assert.equal(game.storyteller.nights, undefined);
+});
+
+test("without a place to stand the guide opens the first step nobody has looked at, not a skipped one", async (t) => {
+  const { page } = await openFirstNight(t);
+  const items = ["旅行者", "恶魔", "爪牙"].map((name, index) => ({ player: { id: name }, role: { id: `r${index}` } }));
+  const { keys } = page.guide.nightProgress(items);
+  const at = (steps) => page.guide.nightProgress(items, { steps }).index;
+  assert.equal(at({ [keys[0]]: { status: "skip" } }), 1);
+  assert.equal(at({ [keys[0]]: { status: "skip" }, [keys[1]]: { status: "done" }, [keys[2]]: { status: "done" } }), 0);
 });

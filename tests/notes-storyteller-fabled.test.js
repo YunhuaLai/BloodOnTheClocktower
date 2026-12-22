@@ -115,12 +115,15 @@ test("a fabled step is confirmed or skipped, and is never one without a record",
   assert.equal(page.title(), "第 7 步 · 3号 占卜师");
 });
 
-test("roles dealt again: a skipped fabled step stays skipped, and the guide opens the first step that waits", async (t) => {
+test("roles dealt again: a confirmed fabled step has to be done again with the new characters", async (t) => {
   const page = await openBoard(t, { phase: { phaseType: "night", phaseNumber: 1 } });
-  page.tap("guide-skip");
+  page.tap("guide-done");
+  assert.match(page.title(), /^第 2 步/);
   page.tap("random-assign-roles");
-  assert.deepEqual(page.nights()[1].steps, { [keyOf("春风")]: { status: "skip" } });
-  assert.match(page.title(), /^第 2 步 · \d号 投毒者$/);
+  assert.equal(page.dialogs.confirm.length, 1);
+  assert.equal(page.title(), "第 1 步 · 春风");
+  assert.match(reviewed(page), />春风 · 尚未确认</);
+  assert.match(counted(page), /^0\//);
 });
 
 test("nobody looked at a fabled step: it is named before dawn, and the ended night stays ended", async (t) => {
