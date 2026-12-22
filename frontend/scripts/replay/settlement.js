@@ -7,6 +7,7 @@ import { buildDeductionInput, actualPhase } from "../notes/notes-replay.js";
 import { findOverlayRole, getShownAlignment } from "../notes/notes-overlay-role.js";
 import { getRoleByLooseName } from "../notes/notes-storyteller-actions.js";
 import { announceAchievements } from "../achievements/notify.js";
+import { getSettlementDraft, getSettlementLabel } from "./settlement-draft.js";
 
 const details = {reason:"胜负原因", bluffs:"恶魔伪装", storyteller:"说书人备注", reflection:"个人总结"};
 const fields = {initialRole:"初始身份",initialAlignment:"初始阵营",finalRole:"最终身份",finalAlignment:"最终阵营",
@@ -40,20 +41,24 @@ export function benchmark(game, settlement, roles) {
 }
 
 export function openSettlement(game) {
-  // 填好没保存就关闭（按钮或 Esc、手机返回键）会丢掉整张表，先问一句。
-  let unsaved = false;
-  const root = replayDialog(game,"赛后结算",() => !unsaved ||
-    window.confirm("结算有修改还没保存。确定放弃这些修改并关闭？"));
-  if (!root) return;
-  const saved = game.settlement || {};
+  const root = replayDialog(game,"赛后结算");
+  if (root) drawSettlement(root,game);
+}
+
+function drawSettlement(root, game) {
+  const draft = getSettlementDraft(game);
+  const restored = draft.read();
+  const shown = restored || game.settlement || {};
   const resolveRole = name => getRoleByLooseName(name,game);
   // 有「是X」标记的玩家，真实身份栏写的是他以为的角色：默认填 X 和 X 的阵营。
   const actual = p => ({finalRole:findOverlayRole(p,resolveRole)?.name || p.trueRole,
     finalAlignment:getShownAlignment(p,resolveRole)});
-  const roster = game.players.map(p => saved.players?.find?.(r => r.id === p.id) || actual(p));
-  root.innerHTML = `<p>未知可留空。仅完整备份与私人同步保留结算。基准文件包含真实身份、私人推理输入及醉毒记录，请妥善保管。</p>
-    ${input("winner","胜方",saved.winner)}
-    ${controls(details,{bluffs:game.storyteller?.bluffs?.join("、"),...saved})}
+  const roster = game.players.map(p => shown.players?.find?.(r => r.id === p.id) || actual(p));
+  root.innerHTML = `${restored ? `<div data-restored><p>上次填了没保存的内容已经放回来，点「保存结算」才会写进对局。</p>
+      <button type="button" data-discard>放弃未保存的内容</button></div>` : ""}
+    <p>未知可留空。仅完整备份与私人同步保留结算。基准文件包含真实身份、私人推理输入及醉毒记录，请妥善保管。</p>
+    ${input("winner","胜方",shown.winner)}
+    ${controls(details,{bluffs:game.storyteller?.bluffs?.join("、"),...shown})}
     ${game.players.map((p,i) => `<details><summary>${esc(p.seat)}号 ${esc(p.name)}</summary>
       ${controls(fields,roster[i])}</details>`).join("")}
     <button type="button" data-save>保存结算</button>
@@ -62,16 +67,34 @@ export function openSettlement(game) {
     return {...read(root,{winner:1,...details}),players:Array.from(root.querySelectorAll("details"),(el,i) =>
       ({id:game.players[i].id,seat:game.players[i].seat,...read(el,fields)}))};
   }
-  root.oninput = () => { unsaved = true; };
+  const showLabel = () => {
+    const button = document.querySelector('[data-notes-action="settlement"]');
+    if (button) button.textContent = getSettlementLabel(game);
+  };
+  root.oninput = () => {
+    draft.keep(collect());
+    showLabel();
+  };
+  if (restored) root.querySelector("[data-discard]").onclick = () => {
+    if (!window.confirm("放弃没保存的内容，回到上次保存的结算？")) return;
+    draft.drop();
+    showLabel();
+    drawSettlement(root,game);
+  };
   root.querySelector("[data-save]").onclick = () => {
-    if (getActiveGame() !== game) return;
-    game.settlement = collect();
     const status = root.querySelector("[role=status]");
+    if (getActiveGame() !== game) {
+      status.textContent = "没有保存：这局刚在别处更新过。请关闭窗口再打开一次，填的内容会留着。";
+      return;
+    }
+    game.settlement = collect();
     if (!saveNotesState({immediate:true})) {
       status.textContent = "保存失败，请保留页面并检查存储空间。";
       return;
     }
-    unsaved = false;
+    draft.drop();
+    showLabel();
+    root.querySelector("[data-restored]")?.remove();
     // 胜负类成就看结算：新解锁的写在状态里，同时弹出提示。
     const fresh = announceAchievements();
     status.textContent = fresh.length ? "结算已保存。解锁成就：" + fresh.map(item => item.title).join("、") : "结算已保存";

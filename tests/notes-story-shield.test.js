@@ -1,4 +1,4 @@
-// 隐私遮罩要盖住整局页面，不只是「说书人」一页；会清掉记录的操作（重新分配、关掉没保存的结算）先问一句。
+// 隐私遮罩要盖住整局页面，不只是「说书人」一页，撤销也不能撤掉它；重新分配身份先问一句；没保存的结算关掉窗口也还在。
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -104,38 +104,159 @@ test("dealing again asks once the game is under way, and only then", async (t) =
   }
 });
 
-test("closing the settlement with unsaved changes asks first; saved or untouched it closes", async (t) => {
+test("撤销 never lifts the shield, whatever tab it is tapped on, and turning the shield on is no step of its own", async (t) => {
+  const page = await openDay(t);
+  const shielded = () => page.current().storyteller.privacyShield;
+  page.notes.saveNotesState();
+  page.current().storyteller.setupNotes = "机密备注";
+  page.notes.saveNotesState();
+  page.tap("toggle-story-privacy");
+  assert.equal(shielded(), true);
+
+  for (const activeTab of ["storyteller", "timeline"]) {
+    page.state.notes.ui.activeTab = activeTab;
+    page.render();
+    page.tap("undo");
+    assert.equal(shielded(), true, activeTab);
+    assert.doesNotMatch(page.app.innerHTML.replace(/<datalist[\s\S]*?<\/datalist>/g, ""), SECRET, activeTab);
+    if (activeTab === "storyteller") assert.equal(page.current().storyteller.setupNotes, "", "it undoes the edit before the shield");
+    page.tap("redo");
+    assert.equal(shielded(), true, activeTab);
+    assert.equal(page.current().storyteller.setupNotes, "机密备注");
+  }
+
+  // The other way round: a step from under the shield does not bring it back either.
+  page.current().storyteller.setupNotes = "改过";
+  page.notes.saveNotesState();
+  page.tap("toggle-story-privacy");
+  page.tap("undo");
+  assert.equal(shielded(), false);
+  assert.equal(page.current().storyteller.setupNotes, "机密备注");
+  page.tap("undo");
+  page.notes.flushNotesState();
+  assert.equal(shielded(), false);
+  assert.deepEqual(page.dialogs.alert, []);
+});
+
+// The settlement window without a browser: its fields are read from the HTML it writes.
+function fakeForm(html) {
+  const fields = {};
+  for (const [, tag, name, body] of html.matchAll(/<(select|textarea) name="(\w+)"[^>]*>([\s\S]*?)<\/\1>/g)) {
+    fields[name] ||= { value: tag === "select" ? body.match(/value="(\w*)" selected/)?.[1] || "" : body };
+  }
+  const players = [...html.matchAll(/<details>([\s\S]*?)<\/details>/g)].map(([, part]) => fakeForm(part));
+  const nodes = {};
+  return {
+    fields, players,
+    querySelector(selector) {
+      const name = selector.match(/^\[name="(\w+)"\]$/)?.[1];
+      if (name) return fields[name] || null;
+      const attribute = selector.match(/^\[(data-\w+)\]$/)?.[1];
+      if (attribute && !html.includes(attribute)) return null;
+      return (nodes[selector] ||= { textContent: "", removed: false, remove() { this.removed = true; }, append() {} });
+    },
+  };
+}
+
+async function openSettlementPage(t) {
   const page = await open(t);
   const { openSettlement } = await page.load("replay/settlement.js");
-  const made = [];
+  page.current().endedAt = "2026-12-23T01:00:00.000Z";
+  page.render();
+  global.window.setTimeout = () => 0; // the achievement toast would close itself long after the test
+  const label = { textContent: "" };
+  const find = global.document.querySelector;
+  global.document.querySelector = (selector) => (selector === '[data-notes-action="settlement"]' ? label : find(selector));
+  let made = [];
   global.document.createElement = (tagName) => {
-    const nodes = {};
+    let html = "", form = fakeForm("");
     const self = {
-      tagName, open: false, closed: 0, children: [], setAttribute() {}, append(...items) { self.children.push(...items); }, remove() {}, addEventListener() {},
-      showModal() { self.open = true; }, close() { self.open = false; self.closed += 1; },
-      querySelector: (selector) => (nodes[selector] ||= { value: "", addEventListener() {} }), querySelectorAll: () => [], innerHTML: "",
+      tagName, children: [], closed: false, setAttribute() {}, append(...items) { self.children.push(...items); }, remove() {}, showModal() {}, addEventListener() {},
+      close() { self.closed = true; },
+      get innerHTML() { return html; },
+      set innerHTML(value) { html = value; form = fakeForm(value); },
+      get form() { return form; },
+      querySelector: (selector) => form.querySelector(selector),
+      querySelectorAll: () => form.players,
     };
     made.push(self);
     return self;
   };
-  global.document.body = { append() {} };
-  global.window.setTimeout = () => 0; // the achievement toast would close itself long after the test
-  openSettlement(page.current());
-  const [dialog] = made;
-  const [close, , main] = dialog.children;
-  const escape = () => { let stopped = false; dialog.oncancel({ preventDefault() { stopped = true; } }); return stopped; };
-  assert.equal(escape(), false);
-  assert.equal(page.dialogs.confirm.length, 0, "nothing was changed");
+  global.document.body = { append() {}, querySelector: () => null };
+  const openWindow = () => {
+    made = [];
+    openSettlement(page.current());
+    const [dialog] = made;
+    const [close, , main] = dialog.children;
+    const press = (name) => main.querySelector(`[data-${name}]`).onclick();
+    const type = (field, value, player) => {
+      (player === undefined ? main.form : main.form.players[player]).fields[field].value = value;
+      main.oninput();
+    };
+    const read = () => [main.form.fields.winner.value, main.form.fields.reason.value, main.form.players[2].fields.changes.value];
+    return { dialog, close, main, press, type, read };
+  };
+  return { page, label, openWindow };
+}
 
-  main.oninput();
+test("what was typed into the settlement is there again however its window was closed", async (t) => {
+  const { page, label, openWindow } = await openSettlementPage(t);
+  let view = openWindow();
+  assert.doesNotMatch(view.main.innerHTML, /data-discard/);
+  view.type("winner", "good");
+  view.type("reason", "处决恶魔");
+  view.type("changes", "第 2 夜变邪恶", 2);
+  assert.equal(label.textContent, "赛后结算（未保存）");
+  // Chrome closes a dialog on the second Esc whatever the page says: nothing may depend on being asked.
+  assert.equal(view.dialog.oncancel, undefined);
+  view.close.onclick();
+  assert.equal(view.dialog.closed, true);
+  assert.equal(page.dialogs.confirm.length, 0);
+  assert.equal(page.current().settlement, undefined, "kept in the page only");
+  page.render();
+  assert.match(page.app.innerHTML, /data-notes-action="settlement">赛后结算（未保存）</);
+
+  view = openWindow();
+  assert.deepEqual(view.read(), ["good", "处决恶魔", "第 2 夜变邪恶"]);
+  assert.match(view.main.innerHTML, /没保存的内容已经放回来/);
+  view.press("save");
+  const saved = page.current().settlement;
+  assert.deepEqual([saved.winner, saved.reason, saved.players[2].changes], ["good", "处决恶魔", "第 2 夜变邪恶"]);
+  assert.equal(view.main.querySelector("[data-restored]").removed, true);
+  assert.equal(label.textContent, "赛后结算");
+
+  view = openWindow();
+  assert.deepEqual(view.read(), ["good", "处决恶魔", "第 2 夜变邪恶"]);
+  assert.doesNotMatch(view.main.innerHTML, /data-discard/, "nothing unsaved");
+  view.type("reason", "写错了");
+  view = openWindow();
   page.dialogs.answer = false;
-  close.onclick();
-  assert.equal(dialog.closed, 0);
-  assert.equal(escape(), true, "Esc and the phone's back button ask as well");
-  assert.equal(page.dialogs.confirm.length, 2);
+  view.press("discard");
+  assert.equal(view.read()[1], "写错了");
+  page.dialogs.answer = true;
+  view.press("discard");
+  assert.equal(view.read()[1], "处决恶魔", "back to the saved one");
+  assert.equal(label.textContent, "赛后结算");
+  assert.equal(page.current().settlement.reason, "处决恶魔");
+});
 
-  main.querySelector("[data-save]").onclick();
-  close.onclick();
-  assert.equal(dialog.closed, 1);
-  assert.equal(page.dialogs.confirm.length, 2, "saved: no question");
+test("an unsaved settlement outlives a game replaced by the sync, and stays with its account", async (t) => {
+  const { page, openWindow } = await openSettlementPage(t);
+  const { getSettlementLabel } = await page.load("replay/settlement-draft.js");
+  let view = openWindow();
+  view.type("reason", "处决恶魔");
+  page.state.notes.games[0] = structuredClone(page.current());
+  view.press("save");
+  assert.match(view.main.querySelector("[role=status]").textContent, /没有保存/);
+  assert.equal(page.current().settlement, undefined);
+  view = openWindow();
+  assert.equal(view.read()[1], "处决恶魔");
+
+  const game = page.current();
+  page.notes.switchNotesSpace("other");
+  assert.equal(getSettlementLabel(game), "赛后结算");
+  view.type("reason", "窗口关得慢");
+  assert.equal(getSettlementLabel(game), "赛后结算", "typed as the account changed: still the first one's");
+  page.notes.switchNotesSpace("");
+  assert.equal(getSettlementLabel(game), "赛后结算（未保存）");
 });
