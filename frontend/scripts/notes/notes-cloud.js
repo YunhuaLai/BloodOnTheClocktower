@@ -676,8 +676,21 @@ function localGameState() {
   };
 }
 
+// The game as it reads back from storage here, and from the cloud on another device. In memory it can have the same
+// content in another shape (without a key that only normalizeGame fills in, or with an empty value that it leaves
+// out). Compared like that, a game nobody touched would look edited once the page is opened again: uploaded for
+// nothing, or in conflict with what the other device changed. So every digest here is made from this version.
+function storedVersion(game) {
+  return normalizeGame(game, 0);
+}
+
+function localVersions(state) {
+  return new Map(state.notes.games.map((game) => [game.id, storedVersion(game)]));
+}
+
 function localVersion(state, id) {
-  return state.notes.games.find((game) => game.id === id) || null;
+  const game = state.notes.games.find((item) => item.id === id);
+  return game ? storedVersion(game) : null;
 }
 
 function decideGame(id, local, state, sync, row, remote) {
@@ -697,7 +710,7 @@ function decideGame(id, local, state, sync, row, remote) {
 }
 
 function neededDetails(rows, state, sync) {
-  const local = new Map(state.notes.games.map((game) => [game.id, game]));
+  const local = localVersions(state);
   return rows.filter((row) => {
     if (state.blocked.has(row.game_id) || !compatibleRow(row)) return false;
     if (row.deleted) return recoveryDeadline(row) > Date.now();
@@ -741,7 +754,7 @@ function prepareChanges(rows, details, state, sync) {
     if (recovery && !blocked.has(id)) recoverable.push(recovery);
   }
 
-  const localById = new Map(state.notes.games.map((game) => [game.id, game]));
+  const localById = localVersions(state);
   const ids = new Set([...remote.keys(), ...localById.keys()]);
   const changes = { games: [], removeIds: [], clearDeletedIds: [] };
   const writes = [];
