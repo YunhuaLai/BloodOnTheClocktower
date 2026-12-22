@@ -67,7 +67,9 @@ export function renderTruthSuggestion(truth, row, result = {}, target = {}) {
     })
     .join("");
   const notes = [
-    truth.misinfo ? "行动者中毒/醉酒：可给假信息，以上为真实值" : "",
+    truth.pretendOf
+      ? `他其实是${truth.pretendOf}，没有这个能力：可给假信息，以上为真实值`
+      : truth.misinfo ? "行动者中毒/醉酒：可给假信息，以上为真实值" : "",
     truth.mismatch ? "已填结果与真实情况不同" : "",
     truth.hint,
     truth.detail,
@@ -76,7 +78,7 @@ export function renderTruthSuggestion(truth, row, result = {}, target = {}) {
 
   return `
     <div class="${classes.join(" ")}" role="group" aria-label="按真实身份应给的结果">
-      <span class="story-truth-label">${truth.exact ? "应给" : "可给"}</span>
+      <span class="story-truth-label">${truth.pretendOf ? "真实值" : truth.exact ? "应给" : "可给"}</span>
       ${chips ? `<span class="story-truth-chips">${chips}</span>` : ""}
       ${notes.map((note) => `<small class="story-truth-hint">${escapeHtml(note)}</small>`).join("")}
     </div>

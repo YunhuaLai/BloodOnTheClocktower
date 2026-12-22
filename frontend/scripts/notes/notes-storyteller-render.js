@@ -12,8 +12,9 @@ import { getDeathBadge, isGhostVoteUsed } from "./notes-death.js";
 import { renderDeathEditor } from "./notes-death-render.js";
 import { ensureRoleInfoMatchesClaim, formatRoleInfoPairText, formatRoleInfoRowTexts, getRoleInfoNode, getRoleInfoRows } from "./notes-role-info.js";
 import { getAssignedSetupAlertRoles, getRoleByLooseName, getCoverNotes, getOverlayMarkers, getRoleSetupNotes, getScriptIdentityOverlayRoles } from "./notes-storyteller-actions.js";
+import { asOverlayRole, findOverlayRole, getShownAlignment, splitMarkers } from "./notes-overlay-role.js";
 import { isCoveringRole, isRandomAssignableRole } from "./notes-setup-planner.js";
-import { renderGuide, renderNightRecord } from "./notes-storyteller-guide.js";
+import { getStepHint, getStepNote, renderGuide, renderNightRecord } from "./notes-storyteller-guide.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
 import { renderDaybreakBar, renderNightfallBar } from "./notes-storyteller-phase-bar.js";
 
@@ -50,6 +51,8 @@ function getStorytellerState(game) {
 function getStorytellerRole(player, game) {
   return getRoleByLooseName(player?.trueRole, game);
 }
+
+const getAlignment = (player, game) => getShownAlignment(player, (name) => getRoleByLooseName(name, game));
 
 function getRoleBadgeClass(role) {
   return `story-role-badge story-role-badge--${escapeHtml(role?.type || "unknown")}`;
@@ -161,20 +164,13 @@ function getStorytellerMarkerOptions(game) {
   return [...new Set(markers)];
 }
 
-function getStorytellerNoteTokens(value) {
-  return String(value || "")
-    .split(/[，,、；;\n]/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
 function renderStorytellerMarkerButtons(player, game) {
   const markers = getStorytellerMarkerOptions(game);
   if (!markers.length) {
     return "";
   }
 
-  const activeMarkers = new Set(getStorytellerNoteTokens(player.storytellerNotes));
+  const activeMarkers = new Set(splitMarkers(player.storytellerNotes));
   return `
     <div class="note-tags story-marker-options" aria-label="真实标记">
       ${markers
@@ -227,7 +223,8 @@ function renderStorytellerNightRecord(item, game, reminder) {
   }
 
   return `
-    <div class="story-night-detail" data-player-id="${escapeHtml(item.player.id)}">
+    <div class="story-night-detail" data-player-id="${escapeHtml(item.player.id)}" data-role-id="${escapeHtml(item.role.id)}">
+      ${getStepHint(item) ? `<p class="story-step-hint">${escapeHtml(getStepHint(item))}</p>` : ""}
       <p class="story-night-detail-hint">${escapeHtml(getPlayerChoicePrompt(item.role, item.role.abilityData || null))}</p>
       <p class="story-night-detail-reminder">${escapeHtml(reminder || item.role.ability || "按角色能力处理。")}</p>
       ${renderNightRecord(item, game)}
@@ -238,11 +235,16 @@ function renderStorytellerNightRecord(item, game, reminder) {
 function getStorytellerInfoRecords(game) {
   return game.players.flatMap((player) => {
     const role = getStorytellerRole(player, game);
+    const overlayRole = findOverlayRole(player, (name) => getRoleByLooseName(name, game));
+    return [
+      { player, role, subject: getStorytellerRoleInfoSubject(player) },
+      ...(overlayRole ? [{ player, role: overlayRole, subject: asOverlayRole(player, overlayRole) }] : []),
+    ];
+  }).flatMap(({ player, role, subject }) => {
     if (!role?.abilityData?.abilityMeta?.recordable) {
       return [];
     }
 
-    const subject = getStorytellerRoleInfoSubject(player);
     const roleInfo = ensureRoleInfoMatchesClaim(subject, game);
     const records = [];
 
@@ -333,10 +335,7 @@ function getStorytellerMarkerTokens(player, game) {
     tokens.push("新入场首夜");
   }
 
-  String(player.storytellerNotes || "")
-    .split(/[，,、；;\n]/)
-    .map((item) => item.trim())
-    .filter(Boolean)
+  splitMarkers(player.storytellerNotes)
     .slice(0, 3)
     .forEach((item) => tokens.push(item));
 
@@ -372,7 +371,7 @@ function renderGrimoireSeat(player, game, index, selectedPlayer) {
       <span class="story-seat-number">${player.seat}</span>
       <span class="story-seat-name">${escapeHtml(player.name || (isTraveller ? "旅行者" : "未命名"))}</span>
       <strong>${escapeHtml(draft.trueRole || "未设置身份")}</strong>
-      <span class="story-seat-alignment">${escapeHtml(getOptionLabel(noteAlignmentOptions, draft.trueAlignment))}</span>
+      <span class="story-seat-alignment">${escapeHtml(getOptionLabel(noteAlignmentOptions, getAlignment(draft, game)))}</span>
       <span class="story-seat-markers">
         ${
           markerTokens.length
@@ -393,6 +392,7 @@ function renderGrimoireInspector(player, game) {
 
   const draft = getDraftOrPlayer(player);
   const role = getStorytellerRole(draft, game);
+  const alignment = getAlignment(draft, game);
 
   return `
     <aside class="story-grimoire-inspector" data-player-id="${escapeHtml(player.id)}">
@@ -420,7 +420,7 @@ function renderGrimoireInspector(player, game) {
         <label class="note-field">
           <span>真实阵营</span>
           <select data-player-id="${escapeHtml(player.id)}" data-field="trueAlignment">
-            ${renderSelectOptions(storytellerAlignmentOptions, ["good", "evil"].includes(draft.trueAlignment) ? draft.trueAlignment : "good")}
+            ${renderSelectOptions(storytellerAlignmentOptions, ["good", "evil"].includes(alignment) ? alignment : "good")}
           </select>
         </label>
       </div>
@@ -629,7 +629,7 @@ function renderStorytellerManualRows(game) {
           <label class="note-field">
             <span>真实阵营</span>
             <select data-player-id="${escapeHtml(player.id)}" data-field="trueAlignment">
-              ${renderSelectOptions(noteAlignmentOptions, draft.trueAlignment)}
+              ${renderSelectOptions(noteAlignmentOptions, getAlignment(draft, game))}
             </select>
           </label>
           <div class="story-row-cycles">
@@ -719,7 +719,7 @@ function renderNightOrderPanel(game) {
                       <summary>
                         <div>
                           <strong>${escapeHtml(roleTitle)}</strong>
-                          <span>${escapeHtml(playerLabel)}${item.newRoleFirstNight ? " · 新入场" : ""}${
+                          <span>${escapeHtml(playerLabel)}${getStepNote(item) ? ` · ${escapeHtml(getStepNote(item))}` : ""}${item.newRoleFirstNight ? " · 新入场" : ""}${
                             item.dormantReason ? ` <em class="story-night-dormant">${escapeHtml(item.dormantReason)}</em>` : ""
                           }</span>
                         </div>

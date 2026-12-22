@@ -616,6 +616,7 @@ export function clonePlayerForDraft(player) {
     death: player.death ? { ...player.death } : null,
     tags: [...(player.tags || [])],
     roleInfo: cloneRoleInfo(player.roleInfo),
+    ...(player.overlayRoleInfo ? { overlayRoleInfo: cloneRoleInfo(player.overlayRoleInfo) } : {}),
     acquiredAbilities: cloneAcquiredAbilities(player.acquiredAbilities),
   };
 }
@@ -893,6 +894,10 @@ function normalizePlayer(player, index, options = {}) {
     acquiredAbilities: cloneAcquiredAbilities(player?.acquiredAbilities, `${options.id}-acquired`),
     trueRole: player?.trueRole || "",
     trueAlignment,
+    // Set by hand to something else than the characters say (missing otherwise, and in older saves).
+    ...(player?.trueAlignmentManual === true ? { trueAlignmentManual: true } : {}),
+    // What was recorded for the real character of a 「是X」 player (notes-overlay-role.js); missing until then.
+    ...(player?.overlayRoleInfo?.records?.length ? { overlayRoleInfo: cloneRoleInfo(player.overlayRoleInfo) } : {}),
     storytellerNotes: player?.storytellerNotes || "",
     newRoleFirstNight: Boolean(player?.newRoleFirstNight),
     // The night a role that came in later had its 首个夜晚 (missing in older saves).

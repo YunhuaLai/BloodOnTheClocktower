@@ -15,6 +15,7 @@ import {
 import { getExclusiveDisabledKeys, renderRoleInfoForm } from "./notes-role-info-fields.js";
 import { buildRoleInfoForm, getRoleInfoPhaseRowLabel } from "./notes-role-info-form.js";
 import { findRoleInfoRecord, getGamePhase } from "./notes-role-info-records.js";
+import { asOverlayRole, isPretendAbility } from "./notes-overlay-role.js";
 import { getOpenSeatPickerKey, getSeatPickerKey, renderSeatPicker, setOpenSeatPickerKey } from "./notes-role-info-seat-picker.js";
 import { getRoleByLooseName } from "./notes-storyteller-actions.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
@@ -34,7 +35,7 @@ const isSeatField = (field) => ["seat", "player"].includes(field?.type);
 export function buildNightRecord(item, game) {
   const draft = getDraftOrPlayer(item.player);
   const abilityData = item.role.abilityData || null;
-  const subject = { ...draft, claim: draft.trueRole };
+  const subject = item.isReal ? asOverlayRole(draft, item.role) : { ...draft, claim: draft.trueRole };
   const roleInfo = ensureRoleInfoMatchesClaim(subject, game);
   return {
     draft,
@@ -43,6 +44,32 @@ export function buildNightRecord(item, game) {
     form: buildRoleInfoForm({ abilityData, roleInfo, player: subject, game, scope: "current" }),
   };
 }
+
+// The seat fields of a player's two steps (the believed and the real one) open on their own.
+const getPickerScope = ({ player, role, isReal }) => (isReal ? `${player.id}:${role.id}` : player.id);
+
+/** Which of a covered player's two steps this is, for the one-line lists. */
+export function getStepNote({ realRole, isReal }) {
+  return isReal ? "真实行动" : isPretendAbility(realRole) ? "装样子" : "";
+}
+
+/** What the storyteller has to keep apart on a covered player's step, "" for anybody else. */
+export function getStepHint({ role, realRole, isReal, believedRole }) {
+  if (isReal) {
+    return believedRole
+      ? `真实行动：他以为自己是${believedRole.name}。除非能力写明他会得知，别让他看到「${role.name}」。`
+      : "";
+  }
+  if (!realRole) return "";
+  return isPretendAbility(realRole)
+    ? `装样子：他其实是${realRole.name}，没有这个能力。照常叫醒他，告知的内容可以是假的。`
+    : `他其实是${realRole.name}，但也有这个能力，照常处理。`;
+}
+
+const getStepLabel = (item) => {
+  const note = getStepNote(item);
+  return `${item.player.seat}号 ${item.role.name}${note ? `（${note}）` : ""}`;
+};
 
 export function renderNightRecord(item, game, { draft, abilityData, roleInfo, form } = buildNightRecord(item, game)) {
   if (!form.rows.length) {
@@ -71,6 +98,7 @@ export function renderNightRecord(item, game, { draft, abilityData, roleInfo, fo
         maxSeat: getGameSeatCount(game),
         hint: "玩家选择 / 给出的信息",
         playerId: item.player.id,
+        pickerScope: getPickerScope(item),
         className: "story-night-record-section",
         renderRowExtra,
       })}
@@ -189,7 +217,7 @@ export function openNextGuideSeat() {
   openedStep = "";
 }
 
-function openFirstEmptySeat(stepId, form, playerId) {
+function openFirstEmptySeat(stepId, form, scope) {
   if (openedStep === stepId) {
     return;
   }
@@ -201,7 +229,7 @@ function openFirstEmptySeat(stepId, form, playerId) {
     const cell = row.cells.find(({ section, field, value }) =>
       isSeatField(field) && isBlank(value) && !(isEntry && field.nightScope === "later") && !disabled.has(`${section}:${field.key}`));
     if (cell) {
-      setOpenSeatPickerKey(getSeatPickerKey(playerId, cell.section, row.entryIndex, cell.field.key, row));
+      setOpenSeatPickerKey(getSeatPickerKey(scope, cell.section, row.entryIndex, cell.field.key, row));
       return;
     }
   }
@@ -219,7 +247,7 @@ function renderWrittenTarget(item, game, target, hasForm) {
   }
 
   const field = { key: "target", type: "seat", label: "行动目标" };
-  const key = getSeatPickerKey(item.player.id, "guide", 0, field.key, getGamePhase(game));
+  const key = getSeatPickerKey(getPickerScope(item), "guide", 0, field.key, getGamePhase(game));
   const isOpen = key === getOpenSeatPickerKey();
   return `
     <div class="story-guide-field">
@@ -277,7 +305,7 @@ function renderStep(item, game, step, index) {
   if (step.status || item.dormantReason) {
     openedStep = "";
   } else {
-    openFirstEmptySeat(JSON.stringify([game.id, game.phaseNumber, player.id, role.id]), form, player.id);
+    openFirstEmptySeat(JSON.stringify([game.id, game.phaseNumber, player.id, role.id]), form, getPickerScope(item));
   }
   // The form's rows are all of this night: only a label that says more (a second entry, a rule) is worth a line.
   const nightLabel = getRoleInfoPhaseRowLabel(game.phaseType, Number(game.phaseNumber), 0, record.abilityData);
@@ -288,6 +316,7 @@ function renderStep(item, game, step, index) {
   const badges = [
     item.dormantReason,
     { poisoned: "中毒", drunk: "醉酒" }[player.condition],
+    getStepNote(item),
     item.newRoleFirstNight ? "新入场" : "",
     { done: "已确认", skip: "已跳过" }[step.status],
   ].filter(Boolean);
@@ -297,6 +326,7 @@ function renderStep(item, game, step, index) {
       ${player.name ? `<span>${escapeHtml(player.name)}</span>` : ""}
       ${badges.map((badge) => `<em class="story-night-dormant">${escapeHtml(badge)}</em>`).join("")}
     </div>
+    ${getStepHint(item) ? `<p class="story-step-hint">${escapeHtml(getStepHint(item))}</p>` : ""}
     <p class="story-guide-reminder">${escapeHtml(reminder)}</p>
     ${renderNightRecord(item, game, record)}
     ${!form.rows.length || !isBlank(step.target) ? renderWrittenTarget(item, game, step.target || "", form.rows.length > 0) : ""}
@@ -326,13 +356,15 @@ function formatStepRecord(item, game, step) {
 // is pointed out. What was only written in words (in games from before the two were joined) counts too.
 function reviewNight(items, keys, steps = {}, game) {
   const checked = items.map((item, index) => {
-    if (!item.player || item.dormantReason) return item;
+    const note = getStepNote(item);
+    if (!item.player || item.dormantReason) return { ...item, note };
     const step = steps[keys[index]] || {};
     const { form } = buildNightRecord(item, game);
     const targets = form.rows.flatMap((row) => row.cells).filter((cell) => cell.section === "target" && cell.field.required !== false);
     const gap = getResultGap(form);
     return {
       ...item,
+      note,
       missingTarget: isBlank(step.target) && targets.length > 0 && !targets.some(isFilled),
       missingResult: gap === "none" && !isBlank(step.message) ? "" : gap,
     };
@@ -362,11 +394,11 @@ export function renderGuide(game, items) {
       ${keys
         .map((key, position) => {
           const step = saved.steps?.[key] || {};
-          const { player, role, dormantReason } = items[position];
+          const { dormantReason } = items[position];
           const label = { done: "✓", skip: "已跳过" }[step.status] || "待办";
           return `<button type="button" class="story-guide-step${dormantReason ? " is-dormant" : ""}${item && key === current ? " is-current" : ""}" data-notes-action="guide-jump" data-step="${escapeHtml(key)}">
             <b>${position + 1}</b>
-            <strong>${escapeHtml(`${player.seat}号 ${role.name}`)}</strong>
+            <strong>${escapeHtml(getStepLabel(items[position]))}</strong>
             <span>${escapeHtml(formatStepRecord(items[position], game, step) || dormantReason)}</span>
             <small>${escapeHtml(label)}</small>
           </button>`;
@@ -374,7 +406,7 @@ export function renderGuide(game, items) {
         .join("")}
     </div>
   `;
-  return `<div class="story-night-detail story-guide" data-guide data-step="${escapeHtml(item ? current : "")}" data-player-id="${escapeHtml(item?.player.id || "")}">
+  return `<div class="story-night-detail story-guide" data-guide data-step="${escapeHtml(item ? current : "")}" data-player-id="${escapeHtml(item?.player.id || "")}" data-role-id="${escapeHtml(item?.role.id || "")}">
     <div class="story-guide-head">
       <strong>夜间向导 · 已确认 ${keys.length - pending.length}/${keys.length}${saved.finished && walked ? " · 已结束" : ""}</strong>
       <span>醉毒：${escapeHtml(affected.join("、") || "无")}</span>

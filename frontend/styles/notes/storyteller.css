@@ -726,6 +726,15 @@
   overflow-wrap: anywhere;
 }
 
+/* 装样子 / 真实行动 of a 「是X」 player: read before the reminder. */
+.story-step-hint {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
 .story-guide .story-night-record-section {
   gap: 0;
   padding: 0;

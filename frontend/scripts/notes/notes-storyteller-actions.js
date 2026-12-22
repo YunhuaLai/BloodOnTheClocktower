@@ -196,6 +196,7 @@ function dealRoles(game, selectedRoles, recommended, cover) {
     clearPlayerDraft(player.id);
     player.trueRole = role?.name || "";
     player.trueAlignment = getRoleAlignmentValue(role);
+    delete player.trueAlignmentManual;
     player.status = "alive";
     player.death = null;
     player.ghostVoteUsed = false;
@@ -206,6 +207,7 @@ function dealRoles(game, selectedRoles, recommended, cover) {
     player.alignment = "unknown";
     player.storytellerNotes = "";
     player.roleInfo = createEmptyRoleInfo();
+    delete player.overlayRoleInfo;
     player.newRoleFirstNight = false;
     delete player.newRoleNight;
   });
@@ -257,6 +259,7 @@ export function clearStorytellerAssignments() {
     clearPlayerDraft(player.id);
     player.trueRole = "";
     player.trueAlignment = "unknown";
+    delete player.trueAlignmentManual;
     player.storytellerNotes = "";
     player.newRoleFirstNight = false;
     delete player.newRoleNight;

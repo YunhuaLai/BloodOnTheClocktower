@@ -1,8 +1,12 @@
 import { getRoleById } from "../catalog-helpers.js";
 import { getClaimRoleOptions, getGameScript } from "../notes-claims.js";
+import { findOverlayRole } from "./notes-overlay-role.js";
 import { getRoleByLooseName } from "./notes-storyteller-actions.js";
 
 // Who acts tonight, in what order: the steps of the night guide and of the 每晚助手 list.
+//
+// A player with a 「是X」 marker has two steps, each at its own place in the night order: the role they believe they
+// are (item.realRole says who they really are), acted out for them, and X, the real action (item.isReal).
 
 function getScriptNightOrders(game) {
   const script = getGameScript(game);
@@ -50,7 +54,8 @@ function getNightOrderForGame(game, assignedRoles) {
         return null;
       }
 
-      const useFirstNightAction = isFirstNight || Boolean(item.newRoleFirstNight);
+      // A role that comes in on a later night and has no place in the first night (「每个夜晚*」) keeps its usual one.
+      const useFirstNightAction = isFirstNight || (Boolean(item.newRoleFirstNight) && orders.first.includes(item.role.id));
       const nightOrder = useFirstNightAction ? orders.first : orders.other;
       const orderIndex = nightOrder.indexOf(item.role.id);
       if (orderIndex === -1) {
@@ -71,11 +76,15 @@ function getNightOrderForGame(game, assignedRoles) {
 
 export function getNightOrderRoles(game) {
   const assignedRoles = game.players
-    .map((player) => ({
-      player,
-      role: getRoleByLooseName(player?.trueRole, game),
-      newRoleFirstNight: Boolean(player.newRoleFirstNight),
-    }))
+    .flatMap((player) => {
+      const role = getRoleByLooseName(player?.trueRole, game);
+      const realRole = findOverlayRole(player, (name) => getRoleByLooseName(name, game));
+      const newRoleFirstNight = Boolean(player.newRoleFirstNight);
+      return [
+        { player, role, newRoleFirstNight, ...(realRole && { realRole }) },
+        ...(realRole ? [{ player, role: realRole, newRoleFirstNight, isReal: true, believedRole: role }] : []),
+      ];
+    })
     .filter((item) => item.role);
   const hasAssignments = assignedRoles.length > 0;
   const orderedRoles = getNightOrderForGame(game, assignedRoles);
@@ -141,11 +150,16 @@ export function getNightDormantReason(item) {
     return "";
   }
   const dead = nightDeadStatuses.includes(item.player.status);
+  const ability = String(item.role.ability || "");
+  // 凶星: 「所有死亡的凶星共同被唤醒」, so only the dead ones act.
+  if (ability.split(/[，。；]/).some((clause) => clause.includes(`死亡的${item.role.name}`) && clause.includes("唤醒"))) {
+    return dead ? "" : "死亡后才唤醒";
+  }
   const meta = item.role.abilityData?.abilityMeta || {};
   if (meta.eventTiming === "on_death") {
     return dead ? "" : "死亡当晚才唤醒";
   }
-  if (dead && !/即使你已死亡|即使已死亡|死亡后/.test(String(item.role.ability || ""))) {
+  if (dead && !/即使你已死亡|即使已死亡|死亡后/.test(ability)) {
     return "已死亡";
   }
   return "";

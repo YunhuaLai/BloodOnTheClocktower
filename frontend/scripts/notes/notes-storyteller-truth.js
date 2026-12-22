@@ -1,5 +1,6 @@
 import { aliveAt, phaseOfRow } from "../deduction/timeline.js";
 import { getDayExecutionDeathSeat, getDayNominatorSeats, getDayVotingSeats, hasDayActionHistory } from "./notes-day-records.js";
+import { findOverlayRole, getTrueAlignment, isPretendAbility, splitMarkers } from "./notes-overlay-role.js";
 
 // Storyteller-only "what should this ability tell" calculator.
 //
@@ -21,6 +22,7 @@ import { getDayExecutionDeathSeat, getDayNominatorSeats, getDayVotingSeats, hasD
 //   hint,                       // short text shown with option-style suggestions
 //   mismatch,                   // true when filled result values contradict the truth (never an error)
 //   misinfo,                    // the acting player is poisoned / drunk: false info is allowed
+//   pretendOf,                  // who the player really is when they only believe they have this ability ("酒鬼"), or ""
 //   notes: [string],            // misregistration reminders (red herring, recluse, spy, ...)
 // }
 
@@ -42,7 +44,7 @@ const choiceLabels = {
 };
 
 function unavailable(reason) {
-  return { status: "unavailable", reason, exact: false, suggestions: [], hint: "", mismatch: false, misinfo: false, notes: [] };
+  return { status: "unavailable", reason, exact: false, suggestions: [], hint: "", mismatch: false, misinfo: false, pretendOf: "", notes: [] };
 }
 
 function unsupported(reason) {
@@ -53,21 +55,8 @@ function text(value) {
   return String(value ?? "").trim();
 }
 
-function splitMarkers(value) {
-  return text(value)
-    .split(/[，,、；;\n]/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
 function roleKey(role) {
   return text(role?.englishName || role?.en).toLowerCase().replace(/[\s_-]/g, "");
-}
-
-function roleAlignment(role) {
-  if (["townsfolk", "outsider"].includes(role?.type)) return "good";
-  if (["minion", "demon"].includes(role?.type)) return "evil";
-  return "";
 }
 
 function isTraveller(player) {
@@ -83,17 +72,10 @@ export function buildTruthPlayers(players, resolveRole) {
     .map((player) => {
       const markers = splitMarkers(player?.storytellerNotes);
       const shownRole = resolveRole(player?.trueRole) || null;
-      const overlayRole =
-        markers
-          .filter((marker) => marker.startsWith("是") && marker.length > 1)
-          .map((marker) => resolveRole(marker.slice(1)))
-          .find((role) => role?.setupMeta?.identityOverlay?.enabled || ["drunk", "lunatic", "marionette"].includes(roleKey(role))) ||
-        null;
+      const overlayRole = findOverlayRole(player, resolveRole);
       const role = overlayRole || shownRole;
-      const explicitAlignment = ["good", "evil"].includes(player?.trueAlignment) ? player.trueAlignment : "";
       // An unset traveller alignment is shown (and treated) as 好 by the storyteller inspector.
-      const fallbackAlignment = roleAlignment(role) || (isTraveller(player) && player?.trueRole ? "good" : "");
-      const alignment = overlayRole ? roleAlignment(overlayRole) || explicitAlignment : explicitAlignment || fallbackAlignment;
+      const alignment = getTrueAlignment(player, resolveRole) || (isTraveller(player) && player?.trueRole ? "good" : "");
       return {
         seat: Number(player?.seat) || 0,
         role,
@@ -662,10 +644,13 @@ export function computeRoleInfoTruth({ abilityData, sourceRole = null, source, p
     return reason ? unavailable(reason) : unsupported("结果由说书人决定，暂不支持自动计算");
   }
 
+  // 酒鬼 / 提线木偶 ... only believe they have this ability; that of their real character is their own.
+  const { overlayRole } = sourcePlayer;
+  const pretendOf = isPretendAbility(overlayRole) && sourceRole?.id !== overlayRole.id ? overlayRole.name : "";
   const misinfo =
     POISONED_CONDITIONS.has(sourcePlayer.condition) ||
     sourcePlayer.markers.some((marker) => POISON_MARKERS.has(marker)) ||
-    Boolean(sourcePlayer.overlayRole); // 酒鬼 / 提线木偶 ... only believe they have this ability
+    Boolean(pretendOf);
   const notes = [...(outcome.extraNotes || []), ...truthNotes(outcome.involved || [])];
   return {
     status: "ok",
@@ -676,6 +661,7 @@ export function computeRoleInfoTruth({ abilityData, sourceRole = null, source, p
     detail: outcome.detail || "",
     mismatch: outcome.validate ? outcome.validate(safeRow) === false : false,
     misinfo,
+    pretendOf,
     notes,
   };
 }

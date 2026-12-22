@@ -8,6 +8,7 @@ import { syncAutoGhostVotes } from "./notes-day-records.js";
 import { formatPhaseLabel, getPlayerLabel } from "./notes-core.js";
 import { confirmRoleChoice, ensureRoleInfoMatchesClaim, getClaimedRole, getRoleAbilityData, getRoleInfoNode, getRoleInfoSummary, isExclusiveField, isExclusiveValueOn } from "./notes-role-info.js";
 import { buildRoleInfoForm } from "./notes-role-info-form.js";
+import { asOverlayRole, findOverlayRole, getRoleBasedAlignment, getTrueAlignment, splitMarkers } from "./notes-overlay-role.js";
 import { getOncePhaseChoice, setOncePhaseChoice } from "./notes-role-info-once-phase.js";
 import { ensureRoleInfoRecord, findRoleInfoRecord, getGamePhase, getUpcomingNight, isPhased, isPhasedRoleInfo, isRoleInfoEntryFilled, normalizeRecordPhase, phaseOrderIndex, sortRoleInfoRecords, trimRoleInfoRecords } from "./notes-role-info-records.js";
 import { getRoleAlignmentValue, getRoleByLooseName } from "./notes-storyteller-actions.js";
@@ -110,6 +111,11 @@ function updatePlayerDraftField(playerId, field, value) {
     draft[field] = noteAlignmentOptions.some((option) => option.value === value)
       ? value
       : "unknown";
+    if (field === "trueAlignment") {
+      const byRole = getRoleBasedAlignment(draft, resolveRoleName);
+      // undefined, not false: only a choice that differs from the characters is saved.
+      draft.trueAlignmentManual = (["good", "evil"].includes(value) && Boolean(byRole) && value !== byRole) || undefined;
+    }
   } else if (field === "trueRole") {
     const game = getActiveGame();
     const previousRole = getRoleByLooseName(draft.trueRole, game);
@@ -117,8 +123,12 @@ function updatePlayerDraftField(playerId, field, value) {
     draft.trueRole = value;
     origin.value = value;
     const role = getRoleByLooseName(value, game);
-    if (role) {
+    if (role && findOverlayRole(draft, resolveRoleName)) {
+      // Only the role they believe they are has changed.
+      followRoleAlignment(draft);
+    } else if (role) {
       draft.trueAlignment = getRoleAlignmentValue(role);
+      draft.trueAlignmentManual = undefined;
     }
     // After night 1; on day 1 only a role that replaces another one (the seats may still be filled in).
     const isMidGame = (game?.phaseNumber || 1) > 1 || (game?.phaseType === "day" && Boolean(origin.roleId));
@@ -131,6 +141,8 @@ function updatePlayerDraftField(playerId, field, value) {
   } else if (field === "newRoleFirstNight") {
     roleOrigins.delete(draft.id);
     markNewRole(draft, Boolean(value), getActiveGame());
+  } else if (field === "storytellerNotes") {
+    setStorytellerNotes(draft, value);
   } else {
     draft[field] = value;
   }
@@ -150,6 +162,32 @@ function updatePlayerDraftField(playerId, field, value) {
     "trueAlignment",
     "newRoleFirstNight",
   ].includes(field);
+}
+
+const resolveRoleName = (name) => getRoleByLooseName(name, getActiveGame());
+
+/** 真实阵营 as the characters say, unless the storyteller has chosen another one. */
+function followRoleAlignment(draft) {
+  const byRole = getRoleBasedAlignment(draft, resolveRoleName);
+  if (byRole && !draft.trueAlignmentManual) {
+    draft.trueAlignment = byRole;
+  }
+}
+
+/** Writes the markers; a 「是X」 put on or taken off says who the player really is, so 真实阵营 goes along. */
+function setStorytellerNotes(draft, value) {
+  const byRole = getRoleBasedAlignment(draft, resolveRoleName);
+  const chosen = getTrueAlignment(draft, resolveRoleName);
+  const overlayId = findOverlayRole(draft, resolveRoleName)?.id;
+  draft.storytellerNotes = value;
+  if (findOverlayRole(draft, resolveRoleName)?.id === overlayId) {
+    return;
+  }
+  // A game from before the flag: an alignment other than that of the characters was chosen.
+  if (byRole && chosen !== byRole) {
+    draft.trueAlignmentManual = true;
+  }
+  followRoleAlignment(draft);
 }
 
 /** 新入场首夜: the mark goes at dawn, newRoleNight stays so that the ability record still knows which night it was. */
@@ -206,11 +244,25 @@ function getWritableRoleInfoRecord(roleInfo, phase, game) {
   return ensureRoleInfoRecord(roleInfo, phase.phaseType, phase.phaseNumber);
 }
 
-function prepareRoleInfoDraft(playerId) {
+/**
+ * roleId: whose record the form on the page shows. A 「是X」 player has two in the storyteller's night (the role they
+ * believe they are, and X); without it, the player's own. A form of a role the player no longer has writes nothing.
+ */
+function prepareRoleInfoDraft(playerId, roleId = "") {
   const draft = ensurePlayerDraftForId(playerId);
   const game = getActiveGame();
   if (!draft || !game) {
     return null;
+  }
+
+  if (roleId && roleId !== resolveRoleName(draft.trueRole)?.id) {
+    const overlayRole = findOverlayRole(draft, resolveRoleName);
+    if (overlayRole?.id !== roleId || !overlayRole.abilityData?.abilityMeta?.recordable) {
+      return null;
+    }
+    const subject = asOverlayRole(draft, overlayRole);
+    draft.overlayRoleInfo = ensureRoleInfoMatchesClaim(subject, game);
+    return { draft, game, subject, abilityData: overlayRole.abilityData, roleInfo: draft.overlayRoleInfo };
   }
 
   const subject = getRoleInfoSubject(draft, game);
@@ -220,30 +272,30 @@ function prepareRoleInfoDraft(playerId) {
     return null;
   }
 
-  return { draft, game, subject, abilityData };
+  return { draft, game, subject, abilityData, roleInfo: draft.roleInfo };
 }
 
 // Current stored entry of one role-info row (read-only; {} when absent).
-export function getPlayerDraftRoleInfoEntry(playerId, section, index, phase = null) {
-  const context = prepareRoleInfoDraft(playerId);
+export function getPlayerDraftRoleInfoEntry(playerId, section, index, phase = null, roleId = "") {
+  const context = prepareRoleInfoDraft(playerId, roleId);
   if (!context || !["target", "result"].includes(section)) {
     return {};
   }
 
   const resolvedPhase = resolveRoleInfoPhase(phase, context.game);
-  const record = findRoleInfoRecord(context.draft.roleInfo, resolvedPhase.phaseType, resolvedPhase.phaseNumber);
+  const record = findRoleInfoRecord(context.roleInfo, resolvedPhase.phaseType, resolvedPhase.phaseNumber);
   return record?.[getRoleInfoSectionKey(section)]?.[Number(index) || 0] || {};
 }
 
-export function updatePlayerDraftRoleInfo(playerId, section, index, field, value, phase = null) {
-  const context = prepareRoleInfoDraft(playerId);
+export function updatePlayerDraftRoleInfo(playerId, section, index, field, value, phase = null, roleId = "") {
+  const context = prepareRoleInfoDraft(playerId, roleId);
   if (!context || !["target", "result"].includes(section) || !field) {
     return false;
   }
 
-  const { draft, game } = context;
+  const { draft, game, roleInfo } = context;
   const safeIndex = Math.min(Math.max(Number(index) || 0, 0), 98);
-  const record = getWritableRoleInfoRecord(draft.roleInfo, resolveRoleInfoPhase(phase, game), game);
+  const record = getWritableRoleInfoRecord(roleInfo, resolveRoleInfoPhase(phase, game), game);
   if (!record) {
     return false;
   }
@@ -324,13 +376,13 @@ function getRoleInfoFieldCycleValues(field) {
   return [];
 }
 
-export function cyclePlayerDraftRoleInfoField(playerId, section, index, fieldKey, phase = null) {
-  const context = prepareRoleInfoDraft(playerId);
+export function cyclePlayerDraftRoleInfoField(playerId, section, index, fieldKey, phase = null, roleId = "") {
+  const context = prepareRoleInfoDraft(playerId, roleId);
   if (!context) {
     return false;
   }
 
-  const { draft, game, abilityData } = context;
+  const { game, abilityData, roleInfo } = context;
   const node = getRoleInfoNode(abilityData, section);
   const field = node.fields.find((item) => item.key === fieldKey);
   const values = getRoleInfoFieldCycleValues(field);
@@ -339,23 +391,23 @@ export function cyclePlayerDraftRoleInfoField(playerId, section, index, fieldKey
   }
 
   const resolvedPhase = resolveRoleInfoPhase(phase, game);
-  const record = findRoleInfoRecord(draft.roleInfo, resolvedPhase.phaseType, resolvedPhase.phaseNumber);
+  const record = findRoleInfoRecord(roleInfo, resolvedPhase.phaseType, resolvedPhase.phaseNumber);
   const currentValue = String(record?.[getRoleInfoSectionKey(section)]?.[Number(index) || 0]?.[fieldKey] ?? "");
   const currentIndex = values.indexOf(currentValue);
   const nextValue = values[(currentIndex + 1 + values.length) % values.length];
-  return updatePlayerDraftRoleInfo(playerId, section, index, fieldKey, nextValue, resolvedPhase);
+  return updatePlayerDraftRoleInfo(playerId, section, index, fieldKey, nextValue, resolvedPhase, roleId);
 }
 
-export function adjustPlayerDraftRoleInfoRows(playerId, section, step, phase = null) {
-  const context = prepareRoleInfoDraft(playerId);
+export function adjustPlayerDraftRoleInfoRows(playerId, section, step, phase = null, roleId = "") {
+  const context = prepareRoleInfoDraft(playerId, roleId);
   if (!context || !step) {
     return false;
   }
 
-  const { draft, game, subject, abilityData } = context;
+  const { game, subject, abilityData, roleInfo } = context;
   const resolvedPhase = resolveRoleInfoPhase(phase, game);
   const scope = game.mode === "storyteller" && state.notes.ui.activeTab === "storyteller" ? "current" : "all";
-  const form = buildRoleInfoForm({ abilityData, roleInfo: draft.roleInfo, player: subject, game, scope });
+  const form = buildRoleInfoForm({ abilityData, roleInfo, player: subject, game, scope });
   const actions = form.actions;
   if (
     !actions ||
@@ -367,7 +419,7 @@ export function adjustPlayerDraftRoleInfoRows(playerId, section, step, phase = n
     return false;
   }
 
-  const record = getWritableRoleInfoRecord(draft.roleInfo, resolvedPhase, game);
+  const record = getWritableRoleInfoRecord(roleInfo, resolvedPhase, game);
   if (!record) {
     return false;
   }
@@ -513,6 +565,9 @@ export function persistPlayerDraft(playerId, historyGroup) {
 
   const savedDraft = clonePlayerForDraft(draft);
   savedDraft.roleInfo = matchRoleInfo(getRoleInfoSubject(savedDraft, game), game);
+  if (savedDraft.overlayRoleInfo && !savedDraft.overlayRoleInfo.records.length) {
+    savedDraft.overlayRoleInfo = undefined;
+  }
   Object.assign(player, savedDraft);
   syncAbilityRecordsForPlayer(game, player, getAbilityRecordSource(game));
   // A changed death decides whether the player's votes were dead votes.
@@ -534,15 +589,12 @@ export function togglePlayerStoryMarker(playerId, marker) {
     return false;
   }
 
-  const markers = String(draft.storytellerNotes || "")
-    .split(/[，,、；;\n]/)
-    .map((item) => item.trim())
-    .filter(Boolean);
+  const markers = splitMarkers(draft.storytellerNotes);
   const nextMarkers = markers.includes(token)
     ? markers.filter((item) => item !== token)
     : [...markers, token];
 
-  draft.storytellerNotes = nextMarkers.join("、");
+  setStorytellerNotes(draft, nextMarkers.join("、"));
   return true;
 }
 
