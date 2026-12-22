@@ -52,7 +52,9 @@ test("who dies tonight, read from the ability text", async () => {
     // Said by the field itself (dies).
     r192: { seat1: "tonight" }, // 铠甲骑士
     r316: { seat: "tonight", second_seat: "maybe" }, // 浪劫
-    r610: { seat: "maybe" }, // 画皮
+    r610: {}, // 画皮: dead, but nobody is to see it
+    r511: { seat: "maybe" }, // 军医: the other way round for whoever was to die
+    r518: { guess_seat: "maybe" }, // 狂戮: only when every guess is right
   };
   Object.entries(expected).forEach(([id, fields]) => assert.deepEqual(getDeathFields(role(id)), fields, `${id} ${role(id).name}`));
   assert.deepEqual(getDeathFields(null), {});
@@ -67,6 +69,31 @@ test("who dies of their own choice, and who protects", async () => {
   assert.equal(actsWhenDead(role("r205")), true);
   assert.equal(actsWhenDead(role("r017")), false);
   assert.deepEqual(["r080", "r021", "r037"].map((id) => keepsMinionAbility(role(id))), [true, false, false]);
+});
+
+test("a death that nobody sees, and one that somebody else dies instead", async () => {
+  const { isHiddenDeath, diesByProxy, roles, role } = await setUp();
+  assert.deepEqual(["r610", "r021", "r079"].map((id) => isHiddenDeath(role(id))), [true, false, false]);
+  assert.deepEqual([["r079", "外来者"], ["r079", "镇民"], ["r557", "爪牙"], ["r557", "外来者"], ["r021", "外来者"], ["r079", undefined]]
+    .map(([id, type]) => diesByProxy(role(id), type)), [true, false, true, false, false, false]);
+  assert.ok(roles.length > 0);
+});
+
+test("who poisons or intoxicates without the data saying how long, read from the ability text", async () => {
+  const { hasUnknownMalfunction, getUnknownVictimCells, role } = await setUp();
+  const found = (ids) => ids.filter((id) => hasUnknownMalfunction(role(id)));
+  const causing = ["r052", "r109", "r329", "r078", "r087", "r114", "r250", "r259", "r606", "r653"];
+  assert.deepEqual(found(causing), causing);
+  // Nothing of the kind in the text (灵言师, 塞壬, 敲诈犯, 指点江山, 酒鬼), or only what happens to those who are already
+  // (杂技演员, 修女, 食人魔, 雅典娜, 常青树).
+  assert.deepEqual(found(["r107", "r559", "r502", "r538", "r015", "r214", "r543", "r092", "r389", "r655"]), []);
+
+  const cell = (section, type, label, key = "seat") => ({ section, field: { type, label, key }, value: "1" });
+  const labels = (id, cells) => getUnknownVictimCells(role(id), cells)?.map(({ field }) => field.label) ?? null;
+  assert.deepEqual(labels("r078", [cell("target", "seat", "下毒对象"), cell("result", "seat", "得知寡妇在场的善良玩家", "widow_call_seat")]), ["下毒对象"]);
+  assert.deepEqual(labels("r259", [cell("target", "seat", "攻击对象"), cell("result", "seat", "中毒的镇民", "poison_seat")]), ["中毒的镇民"]);
+  assert.deepEqual(labels("r606", [cell("target", "role", "选择镇民", "role")]), ["选择镇民"]);
+  assert.equal(labels("r114", [cell("target", "seat", "攻击对象")]), null, "混沌: any of the good players");
 });
 
 test("how long a poisoning lasts, and whether it ends with its source", async () => {

@@ -90,6 +90,7 @@ abilityData:
         - key: seat
           type: seat
           label: 选择对象（每局两次）
+          dies: maybe
           required: false
           optionsSource: null
           options: null
