@@ -261,7 +261,8 @@ function getGuideSteps(game, items) {
 export function nightProgress(items, saved = {}) {
   const keys = items.map(getStepKey);
   const pending = keys.filter((key) => saved.steps?.[key]?.status !== "done");
-  const current = keys.includes(saved.cursor) ? saved.cursor : pending[0];
+  // Without a place to stand it opens the first step nobody has looked at, before one that was skipped.
+  const current = keys.includes(saved.cursor) ? saved.cursor : getNextStep(keys, saved.steps || {}, -1) || pending[0];
   return { keys, pending, current, index: keys.indexOf(current) };
 }
 
