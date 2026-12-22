@@ -17,14 +17,9 @@ setupMeta:
     actualRoleType: demon
     shownRoleTypes: []
     note: ''
-  configurationAdjustments:
-    - type: minion_count
-      min: 1
-      max: 1
-      source: '[+1爪牙]'
-      note: 配置调整：爪牙数量 +1。
+  configurationAdjustments: []
   setupNotes:
-    - 配置调整：爪牙数量 +1。
+    - 配置调整：小怪宝不发给玩家，把它的标记换成一名爪牙（+1爪牙）。
 reminders: []
 remindersGlobal:
   - 是恶魔
@@ -69,12 +64,7 @@ abilityData:
       drivenBy: mixed
     operations:
       - kind: setup_modifier
-        adjustments:
-          - type: minion_count
-            min: 1
-            max: 1
-            source: '[+1爪牙]'
-            note: 配置调整：爪牙数量 +1。
+        adjustments: []
       - kind: choose_player
         count: 1
         source: target

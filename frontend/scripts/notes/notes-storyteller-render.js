@@ -11,7 +11,7 @@ import { getAcquiredAbilitySummary } from "./notes-acquired-abilities.js";
 import { getDeathBadge, isGhostVoteUsed } from "./notes-death.js";
 import { renderDeathEditor } from "./notes-death-render.js";
 import { ensureRoleInfoMatchesClaim, formatRoleInfoPairText, formatRoleInfoRowTexts, getRoleInfoNode, getRoleInfoRows } from "./notes-role-info.js";
-import { getAssignedSetupAlertRoles, getRoleByLooseName, getRoleGlobalMarkers, getRoleSetupNotes, getScriptIdentityOverlayRoles } from "./notes-storyteller-actions.js";
+import { getAssignedSetupAlertRoles, getRoleByLooseName, getCoverNote, getOverlayMarkers, getRoleSetupNotes, getScriptIdentityOverlayRoles } from "./notes-storyteller-actions.js";
 import { renderGuide, renderNightRecord } from "./notes-storyteller-guide.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
 import { renderDaybreakBar, renderNightfallBar } from "./notes-storyteller-phase-bar.js";
@@ -153,10 +153,7 @@ function renderStorytellerPrivacyBar(storyteller) {
 
 function getStorytellerMarkerOptions(game) {
   const markers = getScriptIdentityOverlayRoles(game)
-    .flatMap((role) => {
-      const globalMarkers = getRoleGlobalMarkers(role);
-      return globalMarkers.length ? globalMarkers : [`是${role.name}`];
-    })
+    .flatMap(getOverlayMarkers)
     .map((marker) => String(marker || "").trim())
     .filter(Boolean);
 
@@ -280,16 +277,11 @@ function renderStorytellerSetupAlerts(game) {
     <div class="story-setup-alerts">
       ${overlayRoles
         .map((role) => {
-          const markers = getRoleGlobalMarkers(role);
           const notes = getRoleSetupNotes(role);
           return `
             <article class="story-setup-alert">
               <strong>${escapeHtml(role.name)} 标记需手动放置</strong>
-              <p>${escapeHtml(
-                markers.length
-                  ? `标记：${markers.join("、")}。需手动处理。`
-                  : "需手动记录覆盖关系。",
-              )}</p>
+              <p>${escapeHtml(`标记：${getOverlayMarkers(role).join("、")}。需手动处理。`)}</p>
               ${notes.length ? `<small>${escapeHtml(notes.join("；"))}</small>` : ""}
             </article>
           `;
@@ -793,9 +785,9 @@ function renderPlanner(game) {
   const names = ids => pool.filter(r => ids.includes(r.id)).map(r => r.name).join("、");
   const options = ids => pool.map(r =>
     `<option value="${escapeHtml(r.id)}" ${ids?.includes(r.id) ? "selected" : ""}>${escapeHtml(typeLabels[r.type] + " · " + r.name)}</option>`).join("");
-  function card({ ids, bluffs }, index) {
+  function card({ ids, bluffs, cover }, index) {
     const warnings = getJinxesForRoleIds(ids).map(j => j.name + "：" + j.rule);
-    const notes = pool.filter(r => ids.includes(r.id)).flatMap(getRoleSetupNotes);
+    const notes = [getCoverNote(cover, game), ...pool.filter(r => ids.includes(r.id)).flatMap(getRoleSetupNotes)].filter(Boolean);
     return `<article class="story-night-detail">
       <strong>${index === "saved" ? "已保存" : "方案 " + (index + 1)} · ${escapeHtml(names(ids))}</strong>
       <p>推荐伪装：${escapeHtml(names(bluffs) || "暂无")}</p>
@@ -807,7 +799,7 @@ function renderPlanner(game) {
   }
   return `<details class="story-console-panel" data-details-key="story-planner" data-planner>
     <summary>智能身份配置 · ${game.players.filter(p => !isTravellerPlayer(p)).length} 名常驻玩家</summary>
-    <p>支持 5–15 人。按标准人数和已收录的外来者增减筛选。身份覆盖、相克及其他特殊组合请人工复核。</p>
+    <p>支持 5–15 人。按标准人数和已收录的人数增减（外来者、爪牙、恶魔）筛选。身份覆盖、相克及其他特殊组合请人工复核。</p>
     <div class="story-night-record-grid">
       <label>指定（多选）<select multiple data-required>${options(plan.required)}</select></label>
       <label>排除（多选）<select multiple data-excluded>${options(plan.excluded)}</select></label>

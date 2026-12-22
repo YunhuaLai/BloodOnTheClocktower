@@ -97,11 +97,21 @@ test("a role that starts out of play is never dealt", () => {
   assert.equal(dealt("如果该角色不在场，他变成该角色。", "麻脸巫婆"), true);
 });
 
+// Written by hand: the text gives a number, but the token itself goes to nobody, or it says more than numbers.
+// `npm run setup-meta:refresh` overwrites these; put them back after it.
+const HAND_WRITTEN = { r103: "小怪宝", r379: "心魔", r547: "妄想乐园" };
+
 test("every role's setupMeta says what its ability text says", () => {
   const different = [...roles.values()]
     .filter((role) => JSON.stringify(role.setupMeta) !== JSON.stringify(inferSetupMeta(role, role.type || "")))
     .map((role) => role.id);
-  assert.deepEqual(different, []);
+  assert.deepEqual(different.sort(), Object.keys(HAND_WRITTEN).sort());
+  for (const [id, name] of Object.entries(HAND_WRITTEN)) {
+    assert.equal(roles.get(id).name, name);
+    assert.equal(roles.get(id).setupMeta.setupAlertLevel, "danger");
+  }
+  // Counting one more minion would leave 小怪宝's own seat in the game too.
+  assert.deepEqual(roles.get("r103").setupMeta.configurationAdjustments, []);
 });
 
 test("the ability's own copy of the adjustments is the same", () => {

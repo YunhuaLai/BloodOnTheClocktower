@@ -26,7 +26,7 @@ setupMeta:
 reminders:
   - “死亡”
 remindersGlobal:
-  - “是凶星”
+  - 是凶星
 firstNightReminder: 在初始设置时，移除所有邪恶角色的标记，改为放入等量的善良角色标记。说书人指定若干不邻座的角色标记旁放置“是凶星”提示标记。
 otherNightReminder: 唤醒所有死亡的凶星，让他们共同选择一名玩家，在其角色标记旁放置“死亡”提示标记。
 ability: 你以为你是一个善良角色。 你会在死亡的当晚得知恶魔。每个夜晚*，所有死亡的凶星共同被唤醒，选择一名玩家：他死亡。[邪恶玩家均不邻座]
@@ -37,7 +37,7 @@ abilityData:
     source: role-file
     roleId: r365
     officialId: 1_zxpy
-    sourceHash: f55db6abc9cc64d458f37023674efc4fd7f9274a
+    sourceHash: 86b8c12e26c7fb08242f9e17a72be5ab21e9b9a2
     sourceHashFields:
       - ability
       - type
