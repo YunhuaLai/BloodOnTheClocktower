@@ -34,10 +34,17 @@ function getRequestOrigin(request) {
   return toOrigin(`${forwarded === "https" ? "https" : "http"}://${host}`);
 }
 
+/** Says so, once at startup, when SITE_ORIGIN is set to something that cannot be used (say, without https://). */
+function warnAboutSiteOrigin(env = process.env) {
+  if (env.SITE_ORIGIN && !toOrigin(env.SITE_ORIGIN)) {
+    console.warn(`SITE_ORIGIN is ignored: ${JSON.stringify(env.SITE_ORIGIN)} is not an address like https://example.com`);
+  }
+}
+
 /** { origin, fixed }; origin is empty when nothing usable is known. */
 function getSiteOrigin(request, env = process.env) {
   const configured = getConfiguredOrigin(env);
   return configured ? { origin: configured, fixed: true } : { origin: getRequestOrigin(request), fixed: false };
 }
 
-module.exports = { getSiteOrigin };
+module.exports = { getSiteOrigin, warnAboutSiteOrigin };

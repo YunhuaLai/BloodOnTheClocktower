@@ -1,5 +1,13 @@
 import { renderDetail, renderLoadError, renderNotFound } from "./catalog-details.js";
-import { ensureCatalogDetail, ensureFullCatalog, getDetailCatalog, hasCatalogItem, loadBootstrapCatalog, loadHomeCatalog } from "./catalog-data.js";
+import {
+  ensureCatalogDetail,
+  ensureFullCatalog,
+  getDetailCatalog,
+  hasCatalogItem,
+  loadBootstrapCatalog,
+  loadHomeCatalog,
+  prefetchCatalogDetail,
+} from "./catalog-data.js";
 import { renderHome } from "./catalog-home.js";
 import {
   renderRoleIndex,
@@ -58,20 +66,23 @@ function loadNotesRoute() {
   return notesRoutePromise;
 }
 
+function whenIdle(load) {
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(load, { timeout: 5000 });
+  } else {
+    window.setTimeout(load, 2000);
+  }
+}
+
 // After a page other than /notes is shown: fetch the notes page while the browser is idle, so opening
 // it later is instant and still works if the connection drops in between. Skipped in data-saver mode.
 function prefetchNotesRoute() {
   if (notesRoute || navigator.connection?.saveData) {
     return;
   }
-  const load = () => {
+  whenIdle(() => {
     loadNotesRoute().catch(() => {});
-  };
-  if (typeof window.requestIdleCallback === "function") {
-    window.requestIdleCallback(load, { timeout: 5000 });
-  } else {
-    window.setTimeout(load, 2000);
-  }
+  });
 }
 
 // The notes page could not be loaded (offline before it was ever cached, or a deploy removed this
@@ -289,9 +300,10 @@ function navigateTo(url) {
 }
 
 // The server sends detail pages and not-found pages complete (backend/pages.js): #app then names the page it
-// holds. It was drawn by the same functions as here from the same data, so it stays as it is: nothing to load,
-// nothing to draw again. The copy of the shell that the Service Worker opens offline has no page in it, and after
-// a login link was sent on to /notes the page is not the one to show.
+// holds. It was drawn by the same functions as here from the same data, so it stays as it is: nothing to wait for,
+// nothing to draw again. Its item is fetched once the browser is idle, for when the reader comes back to it from
+// another page; a few KB, so in data-saver mode too. The copy of the shell that the Service Worker opens offline
+// has no page in it, and after a login link was sent on to /notes the page is not the one to show.
 function keepServerPage() {
   const path = app.dataset?.serverPage;
   if (path === undefined) {
@@ -304,6 +316,9 @@ function keepServerPage() {
   }
   state.currentPath = window.location.pathname;
   syncNavCurrent(getNavSection(route));
+  if (route.page === "detail" && !app.querySelector(".not-found")) {
+    whenIdle(() => prefetchCatalogDetail(route.kind, route.id));
+  }
   return true;
 }
 

@@ -23,7 +23,7 @@ const {
 const { createDeductionQueue } = require("./deduction-queue");
 const { buildPage, buildRobots, buildSitemap, loadPageModules, renderPage } = require("./pages");
 const { createRateLimiter, getClientKey } = require("./rate-limit");
-const { getSiteOrigin } = require("./site-origin");
+const { getSiteOrigin, warnAboutSiteOrigin } = require("./site-origin");
 
 // The deduction core is browser ESM shared with the notes page's Web Worker
 // (frontend/scripts/deduction, which has its own {"type":"module"} package.json). Node 18 cannot
@@ -714,6 +714,7 @@ function listen(port, attemptsLeft = MAX_PORT_ATTEMPTS) {
   });
 }
 
+warnAboutSiteOrigin(); // also where the server is only loaded, as a function on Vercel
 if (require.main === module) {
   listen(DEFAULT_PORT);
   loadDeductionInput().catch((error) => console.error(error));

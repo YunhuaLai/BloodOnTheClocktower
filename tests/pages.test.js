@@ -4,6 +4,7 @@
 // The server runs on a small library, built into a temp dir the way npm run build does.
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
 const os = require("node:os");
@@ -20,7 +21,7 @@ process.env.DATA_CACHE_CHECK_INTERVAL_MS = "0";
 
 const { augmentEncyclopedia } = require("../backend/data/catalog.js");
 const { buildCatalogData, buildDetailsData } = require("../backend/data/catalog-payloads.js");
-const { getSiteOrigin } = require("../backend/site-origin.js");
+const { getSiteOrigin, warnAboutSiteOrigin } = require("../backend/site-origin.js");
 const { server } = require("../backend/server.js");
 
 // $& is special in replacement strings, the rest in HTML.
@@ -61,7 +62,7 @@ test.before(async () => {
 });
 test.after(async () => {
   await new Promise((resolve) => server.close(resolve));
-  fs.rmSync(tempRoot, { recursive: true, force: true });
+  fs.rmSync(tempRoot, { recursive: true, force: true, maxRetries: 5 });
 });
 
 // http.request rather than fetch: it sends the Host header and the "//" of a path as given.
@@ -180,6 +181,18 @@ test("names and texts from the library are escaped everywhere", async () => {
   assert.ok(!(await get("/%3Cb%3Ehello%22")).text.includes("hello"));
 });
 
+test("the address the page is marked with is escaped", async () => {
+  // Of what can break out of an attribute, encodeURIComponent leaves only the apostrophe as it is.
+  const { status, text } = await get("/roles/%22%3E%3Cb%3Eit's");
+  assert.equal(status, 404);
+  assert.ok(readApp(text).startsWith('<main id="app" data-server-page="/roles/%22%3E%3Cb%3Eit&#039;s">'));
+
+  // And whatever the route table may let through one day.
+  const { renderPage } = require("../backend/pages.js");
+  const page = await renderPage('<main id="app"></main>', { meta: { title: "" }, html: "HTML", path: `/"><b>&'$&` }, "");
+  assert.equal(page, '<main id="app" data-server-page="/&quot;&gt;&lt;b&gt;&amp;&#039;$&amp;">HTML</main>');
+});
+
 test("a long ability is cut for the description, not on the page", async () => {
   const { text } = await get("/roles/r003");
   const { description } = readHead(text);
@@ -282,6 +295,8 @@ test("the sitemap lists exactly the pages without noindex, robots.txt points to 
 test("an address from the Host header never gets into a cache; a configured one does not depend on it", async (t) => {
   for (const address of ["/sitemap.xml", "/robots.txt", "/roles/r001"]) {
     assert.equal((await get(address, { Host: "evil.example" })).headers["cache-control"], "no-store", address);
+    const { text } = await get(address, { "X-Forwarded-Host": "evil.example" });
+    assert.ok(text.includes("http://site.example/") && !text.includes("evil.example"), `${address}: X-Forwarded-Host is not asked`);
   }
   t.after(() => delete process.env.SITE_ORIGIN);
   process.env.SITE_ORIGIN = "https://botc.example/";
@@ -302,10 +317,31 @@ test("where the site's address comes from", () => {
   assert.deepEqual(origin(request, { RENDER_EXTERNAL_URL: "https://botc.onrender.com" }), { origin: "https://botc.onrender.com", fixed: true });
   assert.deepEqual(origin(request, { SITE_ORIGIN: "not an address" }), { origin: "https://from-request.example", fixed: false });
   assert.equal(origin({ host: "localhost:3000" }).origin, "http://localhost:3000");
+  assert.equal(origin({ host: "a.example", "x-forwarded-host": "b.example", forwarded: "host=b.example" }).origin, "http://a.example");
+  assert.equal(origin({ "x-forwarded-host": "b.example" }).origin, "");
   assert.equal(origin({ host: "a.example", "x-forwarded-proto": "javascript" }).origin, "http://a.example");
   for (const host of [undefined, "", "a b", "a.example/x", "user@a.example", 'a.example"><script>', "a.example\\@b", "-a.example", `${"a".repeat(300)}`]) {
     assert.equal(origin({ host }).origin, "", String(host));
   }
+});
+
+test("a SITE_ORIGIN that cannot be used is reported at startup, also where the server is only loaded", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  for (const value of [undefined, "", "https://botc.example", "http://localhost:3000/"]) {
+    warnAboutSiteOrigin({ SITE_ORIGIN: value });
+  }
+  assert.equal(warn.mock.callCount(), 0);
+  for (const value of ["botc.example", "localhost:3000", "ftp://botc.example", "https://"]) {
+    warnAboutSiteOrigin({ SITE_ORIGIN: value });
+    assert.ok(String(warn.mock.calls.at(-1).arguments).includes(JSON.stringify(value)), value);
+  }
+
+  const server = path.resolve(__dirname, "..", "backend", "server.js");
+  const { status, stderr } = spawnSync(process.execPath, ["-e", "require(process.argv[1]); process.exit()", server], {
+    encoding: "utf8", env: { ...process.env, SITE_ORIGIN: "botc.example" },
+  });
+  assert.equal(status, 0);
+  assert.equal(stderr.match(/SITE_ORIGIN is ignored: "botc\.example"/g)?.length, 1, stderr);
 });
 
 test("without a usable address, pages go without absolute links and there is no sitemap", async () => {
@@ -355,6 +391,7 @@ function fakeElement(tag, attributes = {}) {
     attributes,
     get content() { return this.attributes.content; },
     setAttribute(name, value) { this.attributes[name] = value; },
+    removeAttribute(name) { delete this.attributes[name]; },
     remove() { this.parent.elements = this.parent.elements.filter((element) => element !== this); },
   };
 }
@@ -378,12 +415,39 @@ function fakeHead() {
 
 // The router in a browser that has just received a page. The pages that need a real DOM are replaced by stubs
 // that say which one was drawn.
+// Every test needs its own instance of the modules (they keep state), and that takes a path of its own. Copying
+// the frontend is the slow part, so there is one copy, renamed for each test (as in catalog-loading.test.js).
+let copy = "";
+let copies = 0;
+function freshCopy() {
+  const previous = copy;
+  copy = path.join(tempRoot, `browser-${(copies += 1)}`);
+  if (previous) {
+    fs.renameSync(previous, copy);
+    return copy;
+  }
+  fs.cpSync(path.join(FRONTEND_DIR, "scripts"), copy, { recursive: true });
+  fs.writeFileSync(path.join(copy, "package.json"), '{"type":"module"}');
+  const stub = (name, exported) => fs.writeFileSync(path.join(copy, "routes", `${name}.js`),
+    `import { app } from "../state.js";\nexport function ${exported}() { app.innerHTML = "page:${name}"; }\nexport function startCloudSync() {}\nexport function releaseNotesSheet() {}\n`);
+  stub("notes", "renderNotesRoute");
+  stub("teams", "mountTeams");
+  stub("profile", "mountProfile");
+  stub("board", "mountBoard");
+  return copy;
+}
+
 async function openBrowser(t, { pathname, search = "", hash = "", serverPage, html = "", respond = () => null }) {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-pages-browser-"));
+  const directory = freshCopy();
   const previous = { document: global.document, window: global.window, fetch: global.fetch, error: console.error };
   const previousNavigator = Object.getOwnPropertyDescriptor(global, "navigator");
   Object.defineProperty(global, "navigator", { value: {}, configurable: true, writable: true });
-  const app = { innerHTML: html, dataset: serverPage === undefined ? {} : { serverPage }, querySelectorAll: () => [] };
+  const app = {
+    innerHTML: html,
+    dataset: serverPage === undefined ? {} : { serverPage },
+    querySelector: (selector) => (app.innerHTML.includes(`class="${selector.slice(1)}"`) ? {} : null),
+    querySelectorAll: () => [],
+  };
   const location = { origin: "https://opened.example", pathname, search, hash };
   const go = (_state, _title, url) => {
     const next = new URL(url, location.origin);
@@ -392,12 +456,19 @@ async function openBrowser(t, { pathname, search = "", hash = "", serverPage, ht
   const head = fakeHead();
   const requests = [];
   const listeners = {};
+  const idle = [];
+  // One of the callbacks loads the notes page: wait for that, its file cannot be removed while it is being read.
+  const runIdle = async () => {
+    idle.splice(0).forEach((callback) => callback());
+    await load("routes/notes.js");
+    await settle();
+  };
   global.window = {
     clearTimeout,
     setTimeout,
     addEventListener: () => {},
     scrollTo: () => {},
-    requestIdleCallback: () => {},
+    requestIdleCallback: (callback) => idle.push(callback),
     history: { replaceState: go, pushState: go },
     location,
     localStorage: { getItem: () => null, setItem: () => {} },
@@ -418,14 +489,6 @@ async function openBrowser(t, { pathname, search = "", hash = "", serverPage, ht
     return body ? { ok: true, status: 200, json: async () => structuredClone(body) } : { ok: false, status: 404 };
   };
   console.error = () => {};
-  fs.cpSync(path.join(FRONTEND_DIR, "scripts"), directory, { recursive: true });
-  fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
-  const stub = (name, exported) => fs.writeFileSync(path.join(directory, "routes", `${name}.js`),
-    `import { app } from "../state.js";\nexport function ${exported}() { app.innerHTML = "page:${name}"; }\nexport function startCloudSync() {}\nexport function releaseNotesSheet() {}\n`);
-  stub("notes", "renderNotesRoute");
-  stub("teams", "mountTeams");
-  stub("profile", "mountProfile");
-  stub("board", "mountBoard");
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
   t.after(() => {
     const { error, ...globals } = previous;
@@ -433,11 +496,10 @@ async function openBrowser(t, { pathname, search = "", hash = "", serverPage, ht
     console.error = error;
     if (previousNavigator) Object.defineProperty(global, "navigator", previousNavigator);
     else delete global.navigator;
-    fs.rmSync(directory, { recursive: true, force: true, maxRetries: 5 });
   });
   const router = await load("router.js");
   const { state } = await load("state.js");
-  return { app, head, listeners, load, location, requests, router, state };
+  return { app, head, listeners, load, location, requests, router, runIdle, state };
 }
 
 async function settle() {
@@ -468,15 +530,16 @@ test("server and router agree on every address", async (t) => {
   const pages = [...PAGE_ROUTES.map((route) => route.path), "/index.html", "/notes/", "/roles/r001", "/scripts/s001", "/terms/day"];
   assert.deepEqual(DETAIL_KINDS.map((kind) => pages.some((page) => page.startsWith(`/${kind}/`))), [true, true, true]);
   const notPages = ["/no-such-page", "/notes/x", "/roles/r001/x", "/jinxes", "/club", "/Notes"];
+  const malformed = ["/roles/%E0", "/%"]; // no valid UTF-8, no valid escape: the server answers 400 before it looks for a page
 
-  for (const pathname of [...pages, ...notPages]) {
+  for (const pathname of [...pages, ...notPages, ...malformed]) {
     app.innerHTML = "";
     location.pathname = pathname;
     await router.renderRoute();
     const { status } = await get(pathname);
     assert.notEqual(app.innerHTML, "", pathname);
-    assert.equal(/页面不存在/.test(app.innerHTML), notPages.includes(pathname), `router: ${pathname}`);
-    assert.equal(status, notPages.includes(pathname) ? 404 : 200, `server: ${pathname}`);
+    assert.equal(/页面不存在/.test(app.innerHTML), !pages.includes(pathname), `router: ${pathname}`);
+    assert.equal(status, pages.includes(pathname) ? 200 : malformed.includes(pathname) ? 400 : 404, `server: ${pathname}`);
   }
 });
 
@@ -505,24 +568,66 @@ test("titles the notes page sets itself are the ones the server sends", async ()
   assert.ok(fs.readFileSync(path.join(FRONTEND_DIR, "index.html"), "utf8").includes(`content="${SITE_DESCRIPTION}"`));
 });
 
-test("the page the server sent stays as it is: nothing is requested, nothing drawn again", async (t) => {
-  const { app, requests, router, state } = await openBrowser(t, {
-    pathname: "/roles/r001/", serverPage: "/roles/r001", html: "SERVER PAGE",
+const fortuneTeller = {
+  id: "r001", name: "占卜师", type: "townsfolk", ability: "选择两名玩家。", scriptIds: [], detail: {}, abilityData: {},
+  related: { scripts: [], roles: [], terms: [] },
+};
+
+test("the page the server sent stays as it is: it waits for nothing and is not drawn again", async (t) => {
+  let respond = (url) => url === "/api/roles/r001" && fortuneTeller;
+  const { app, location, requests, router, runIdle, state } = await openBrowser(t, {
+    pathname: "/roles/r001/", serverPage: "/roles/r001", html: "SERVER PAGE", respond: (url) => respond(url),
   });
+  document.title = "SERVER TITLE";
+  const nav = ["scripts", "roles", "terms"].map((name) => ({ ...fakeElement("a"), dataset: { nav: name } }));
+  document.querySelectorAll = (selector) => (selector === ".nav a[data-nav]" ? nav : []);
   router.startApp();
   assert.equal(app.innerHTML, "SERVER PAGE", "not replaced by 正在加载资料…");
+  assert.deepEqual(nav.map((link) => link.attributes["aria-current"]), [undefined, "page", undefined]);
   await settle();
   assert.equal(app.innerHTML, "SERVER PAGE");
   assert.equal(state.currentPath, "/roles/r001/");
-  assert.ok(!requests.includes("/api/roles/r001"));
+  assert.deepEqual(requests, [], "nothing before the browser is idle");
   assert.equal("serverPage" in app.dataset, false, "only for the first page");
+
+  // Then its item is fetched, for coming back to the page: that needs no network any more.
+  await runIdle();
+  assert.deepEqual(requests, ["/api/roles/r001"]);
+  assert.deepEqual([app.innerHTML, document.title], ["SERVER PAGE", "SERVER TITLE"]);
+  respond = (url) => url === "/api/catalog" && { ...emptyCatalog, roles: [{ id: "r001", name: "占卜师", type: "townsfolk", scriptIds: [] }] };
+  location.pathname = "/roles";
+  await router.renderRoute();
+  assert.deepEqual(requests, ["/api/roles/r001", "/api/catalog"]);
+  location.pathname = "/roles/r001";
+  await router.renderRoute();
+  assert.match(app.innerHTML, /<h1>占卜师<\/h1>[\s\S]*选择两名玩家。/);
+  assert.doesNotMatch(app.innerHTML, /详细资料暂时没取到/);
+  assert.equal(requests.length, 2);
 });
 
-test("a not-found page of the server stays too", async (t) => {
-  const { app, router } = await openBrowser(t, { pathname: "/no-such-page", serverPage: "", html: "SERVER 404" });
+test("data-saver mode: the item is fetched, the notes page is not", async (t) => {
+  const { requests, router, runIdle } = await openBrowser(t, { pathname: "/roles/r001", serverPage: "/roles/r001", html: "SERVER PAGE" });
+  navigator.connection = { saveData: true };
+  let idle = 0;
+  const { requestIdleCallback } = window;
+  window.requestIdleCallback = (callback) => { idle += 1; requestIdleCallback(callback); };
   router.startApp();
-  await settle();
-  assert.equal(app.innerHTML, "SERVER 404");
+  await runIdle();
+  assert.equal(idle, 1);
+  assert.deepEqual(requests, ["/api/roles/r001"]);
+});
+
+test("a not-found page of the server stays too, and what does not exist is not asked for", async (t) => {
+  for (const [pathname, serverPage] of [["/no-such-page", ""], ["/roles/r99999", "/roles/r99999"]]) {
+    await t.test(pathname, async (t) => {
+      const html = '<section class="not-found">SERVER 404</section>';
+      const { app, requests, router, runIdle } = await openBrowser(t, { pathname, serverPage, html });
+      router.startApp();
+      await runIdle();
+      assert.equal(app.innerHTML, html);
+      assert.deepEqual(requests, []);
+    });
+  }
 });
 
 test("the offline copy of the shell, and a page meant for another address, are drawn as before", async (t) => {
