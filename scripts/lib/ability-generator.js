@@ -595,7 +595,7 @@ function buildResultFields(objects) {
 }
 
 function noteField() {
-  return textField("note", "记录", "导入初稿，请按角色能力调整结构化字段。");
+  return textField("note", "记录", null);
 }
 
 function inferResultFields(ability, laterReminder) {
