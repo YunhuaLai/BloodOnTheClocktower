@@ -6,6 +6,7 @@ const path = require("node:path");
 const { after, test } = require("node:test");
 const { pathToFileURL } = require("node:url");
 const { playLargeGame } = require("./fixtures/large-game.js");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 let directory;
 const saved = { window: global.window, document: global.document };
@@ -27,9 +28,9 @@ const frontend = (async () => {
   };
 })();
 
-after(() => {
+after(async () => {
   Object.assign(global, saved);
-  fs.rmSync(directory, { force: true, recursive: true });
+  await removeTempDirectory(directory);
 });
 
 // 换成分块计算之前的写法，照原样留在这里当标准。
@@ -93,6 +94,37 @@ test("the digest keeps its value: the baselines in the cloud and on every device
   for (let round = 0; round < 4000; round += 1) {
     const game = { title: "局", phaseSnapshots: value(2), seatHistory: value(2), other: value(1) };
     assert.equal(getGameDigest(game), referenceDigest(game), JSON.stringify(game));
+  }
+});
+
+test("the fingerprint of a snapshot tells texts apart that differ in one place, in length or in order", async () => {
+  const { textFingerprint } = (await frontend).cache;
+  const seen = new Map();
+  const add = (text) => {
+    const print = textFingerprint(text);
+    if (seen.has(print)) assert.equal(seen.get(print), text, "two texts share a fingerprint");
+    seen.set(print, text);
+    assert.equal(textFingerprint(text), print);
+  };
+  // 每个长度、每个位置、每一种改法：换一个字、少一个字、和下一个字对调。补在末尾的 0 也不能和真的 \0 混淆。
+  for (let length = 0; length <= 40; length += 1) {
+    const text = "{\"备注\":\"查验了 3 号和 5 号，说自己是共情者，数字是 1\"}🌓🌓".slice(0, length);
+    add(text);
+    for (const tail of ["\0", "\0\0", " "]) add(text + tail);
+    for (let at = 0; at < length; at += 1) {
+      for (const swap of ["0", "1", "一", "\0", "\uffff"]) add(text.slice(0, at) + swap + text.slice(at + 1));
+      add(text.slice(0, at) + text.slice(at + 1));
+      add(text.slice(0, at) + (text[at + 1] ?? "") + text[at] + text.slice(at + 2));
+    }
+  }
+  const pick = randomSource(7);
+  const words = ["一", "二", "{}", "[1,2]", "null", "\"a\"", "0", "00", ","];
+  for (let round = 0; round < 20000; round += 1) add(Array.from({ length: pick(12) }, () => words[pick(words.length)]).join(""));
+  assert.ok(seen.size > 15000, `enough different texts (${seen.size})`);
+  // 四段各自都有区分度：只看其中一段，也几乎没有重复。
+  for (let part = 0; part < 4; part += 1) {
+    const values = new Set([...seen.keys()].map((print) => print.split(",")[part]));
+    assert.ok(values.size > seen.size - 5, `part ${part}: ${seen.size - values.size} repeats`);
   }
 });
 

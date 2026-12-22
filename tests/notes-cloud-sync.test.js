@@ -8,6 +8,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const yaml = require("js-yaml");
 const { readStoredNotes } = require("./fixtures/stored-notes.js");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const CLOUD_KEY = "botc-notes-cloud-session-v3";
 const LEGACY_AUTH_KEY = "botc-notes-cloud-v1";
@@ -124,18 +125,74 @@ function createFakeSupabase() {
   return { rows, otherRows, calls, control, fetch, issueSession };
 }
 
+// A clock that stands still until it is moved, and runs the page's timers when it is. Everything that happens
+// without moving it happens in the same millisecond.
+function createClock() {
+  const RealDate = Date;
+  let now = RealDate.parse("2026-12-20T10:00:00.000Z");
+  let timers = [];
+  const clock = {
+    onWait: null, // called whenever the page has nothing to do until its next timer
+    Date: class extends RealDate {
+      constructor(...args) { super(...(args.length ? args : [now])); }
+      static now() { return now; }
+    },
+    setTimeout(run, delay = 0) {
+      const timer = { run, at: now + delay };
+      timers.push(timer);
+      return timer;
+    },
+    clearTimeout(timer) { timers = timers.filter((item) => item !== timer); },
+    advance(milliseconds) {
+      const until = now + milliseconds;
+      for (;;) {
+        const next = timers.filter(({ at }) => at <= until).sort((a, b) => a.at - b.at)[0];
+        if (!next) break;
+        clock.clearTimeout(next);
+        now = Math.max(now, next.at);
+        next.run();
+      }
+      now = until;
+    },
+    /** Lets what has begun run on, and moves to the next timer whenever everything waits for one, until `done()`. */
+    async runUntil(done) {
+      for (let turn = 0; ; turn += 1) {
+        await new Promise((resolve) => setImmediate(resolve));
+        if (done(timers.length)) return;
+        assert.ok(timers.length && turn < 1000, "the page waits for something that never comes");
+        clock.onWait?.();
+        if (timers.length) clock.advance(Math.min(...timers.map(({ at }) => at)) - now);
+      }
+    },
+    async finish(promise) {
+      let over = false;
+      const end = () => { over = true; };
+      promise.then(end, end);
+      await clock.runUntil(() => over);
+      return promise;
+    },
+  };
+  return clock;
+}
+
 // interruptible: the sync gives way to the page after every small step, not only once it has taken some milliseconds.
-async function loadFrontend(t, { storage = new Map(), signedIn = false, interruptible = false } = {}) {
+// clock: the page's timers and dates follow this one (see createClock), and giving way takes no time.
+async function loadFrontend(t, { storage = new Map(), signedIn = false, interruptible = false, clock = null } = {}) {
   const pages = [];
-  const previous = { window: global.window, document: global.document, fetch: global.fetch };
+  const previous = { window: global.window, document: global.document, fetch: global.fetch, Date };
+  if (clock) {
+    global.Date = clock.Date;
+    globalThis.scheduler = { yield: async () => {} };
+    t.after(() => { delete globalThis.scheduler; });
+  }
   const supabase = createFakeSupabase();
   if (signedIn) storage.set(CLOUD_KEY, JSON.stringify({ session: supabase.issueSession() }));
   const panel = { innerHTML: "", querySelector: () => null };
   const events = new Map();
 
   global.window = {
-    clearTimeout,
-    setTimeout,
+    clearTimeout: clock?.clearTimeout ?? clearTimeout,
+    setTimeout: clock?.setTimeout ?? setTimeout,
     confirm: () => true,
     alert: () => {},
     addEventListener(type, listener) {
@@ -208,15 +265,13 @@ async function loadFrontend(t, { storage = new Map(), signedIn = false, interrup
     return modules;
   };
 
-  t.after(() => {
+  t.after(async () => {
     leave(pages.at(-1));
-    global.window = previous.window;
-    global.document = previous.document;
-    global.fetch = previous.fetch;
+    Object.assign(global, previous);
     for (const { directory } of pages) {
       const resolved = path.resolve(directory);
       assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-      fs.rmSync(resolved, { recursive: true, force: true });
+      await removeTempDirectory(resolved);
     }
   });
   return openPage([]);
@@ -993,9 +1048,10 @@ function onEveryPause(t, act) {
 }
 
 test("typing while the sync prepares loses nothing, and the last edit reaches the cloud", async (t) => {
-  const modules = await loadFrontend(t, { signedIn: true, interruptible: true });
+  const clock = createClock();
+  const modules = await loadFrontend(t, { signedIn: true, interruptible: true, clock });
   const games = ["一", "二", "三"].map((title) => addPlayedGame(modules, title));
-  await modules.cloud.syncNow();
+  await clock.finish(modules.cloud.syncNow());
   const played = games.at(-1);
   let typed = "";
   const pauses = onEveryPause(t, (count) => {
@@ -1006,9 +1062,10 @@ test("typing while the sync prepares loses nothing, and the last edit reaches th
     modules.notes.saveNotesState();
   });
   remoteEdit(modules, games[0].id, (data) => { data.title = "设备二"; });
-  await modules.cloud.syncNow();
+  await clock.finish(modules.cloud.syncNow());
   assert.ok(pauses() > 40, `the edits were made during the sync (${pauses()})`);
-  await modules.cloud.syncNow();
+  assert.equal(modules.cloud.getCloudState().error, "");
+  await clock.finish(modules.cloud.syncNow());
   assert.equal(modules.cloud.getCloudState().status, "idle");
   assert.deepEqual(modules.cloud.getCloudState().conflicts, []);
   assert.equal(localGame(modules, played.id), played);
@@ -1017,6 +1074,93 @@ test("typing while the sync prepares loses nothing, and the last edit reaches th
   assert.equal(localGame(modules, games[0].id).title, "设备二");
   assertBaselinesMatchCloud(modules);
 });
+
+// Every moment at which something else can run during a sync: each step it takes, each request, each wait for a timer.
+// The page's own timers (the delayed save, the delayed upload) come due exactly where the test says, and the clock
+// stands still otherwise, so every edit of a run has the same timestamp.
+const DURING_A_SYNC = {
+  "an edit, not saved until later": [({ type }) => type()],
+  "an edit, saved at once": [({ type, clock }) => { type(); clock.advance(250); }],
+  "an edit, saved one moment later": [({ type }) => type(), ({ clock }) => clock.advance(250)],
+  "an edit, saved three moments later": [({ type }) => type(), null, null, ({ clock }) => clock.advance(250)],
+  "an edit at each of three moments": [({ type }) => type(), ({ type }) => type(), ({ type }) => type()],
+  "a past phase corrected twice": [({ type }) => type("phase"), ({ type }) => type("phase")],
+  "an edit, and the delayed upload comes due": [({ type, clock }) => { type(); clock.advance(4250); }],
+  "an edit, and the delayed upload comes due one moment later": [({ type, clock }) => { type(); clock.advance(250); }, ({ clock }) => clock.advance(4000)],
+  "an edit between two more syncs that are asked for": [({ sync }) => sync(), ({ type, sync }) => { type(); sync(); }],
+};
+
+for (const position of ["first", "last"]) {
+  test(`whatever comes at any moment of a sync, the sync succeeds and the edit gets there (the game played is ${position})`, async (t) => {
+    const clock = createClock();
+    const modules = await loadFrontend(t, { signedIn: true, interruptible: true, clock });
+    const games = ["一", "二", "三", "四"].map((title) => addPlayedGame(modules, title)).reverse();
+    const played = position === "first" ? games[0] : games.at(-1);
+    const [pulled, pushed] = games.filter((game) => game !== played).map(({ id }) => id);
+    modules.state.notes.activeGameId = played.id;
+    storeGames(modules);
+    modules.cloud.initCloudSync();
+    const settled = () => clock.runUntil((timers) => !timers && modules.cloud.getCloudState().status !== "syncing");
+    await settled();
+
+    let moment = null;
+    onEveryPause(t, () => moment?.());
+    modules.supabase.control.beforeRequest = () => moment?.();
+    clock.onWait = () => moment?.();
+    let round = 0;
+    let typed = "";
+    const type = (phase) => {
+      typed += "字";
+      played.players[0].notes = typed;
+      if (phase) editSnapshot(played, typed);
+      modules.notes.saveNotesState();
+    };
+    for (const [name, actions] of Object.entries(DURING_A_SYNC)) {
+      for (let from = 1, reached = from; reached >= from; from += 1) {
+        // Something to download and something to upload, besides what is typed.
+        round += 1;
+        typed = `第 ${round} 轮`;
+        remoteEdit(modules, pulled, (data) => { data.title = `设备二 ${round}`; });
+        localGame(modules, pushed).title = `本机 ${round}`;
+        storeGames(modules);
+        const what = `${name}, at moment ${from}`;
+        assert.ok(from < 300, "a sync takes about the same number of moments every time");
+        const syncs = [];
+        let asked = "";
+        const sync = () => {
+          if (syncs.length) asked = played.players[0].notes;
+          syncs.push(modules.cloud.syncNow());
+        };
+        reached = 0;
+        moment = () => {
+          reached += 1;
+          actions[reached - from]?.({ type, clock, sync });
+        };
+        sync();
+        await clock.finish(syncs[0]);
+        moment = null;
+        assert.equal(modules.cloud.getCloudState().error, "", what);
+        for (const other of syncs) await clock.finish(other);
+        // A sync that was asked for during another one brings what was there when it was asked for.
+        if (asked) assert.equal(modules.supabase.rows.get(played.id).data.players[0].notes, asked, what);
+        // From here on only the page's own timers: nobody asks for another sync.
+        await settled();
+        const cloud = modules.cloud.getCloudState();
+        assert.deepEqual([cloud.status, cloud.error, cloud.conflicts], ["idle", "", []], what);
+        assert.equal(localGame(modules, played.id), played, what);
+        const copies = [modules.supabase.rows.get(played.id).data, readStoredNotes(modules.storage, accountKey()).games.find(({ id }) => id === played.id)];
+        for (const copy of copies) {
+          assert.equal(copy.players[0].notes, played.players[0].notes, what);
+          assert.deepEqual(copy.phaseSnapshots, JSON.parse(JSON.stringify(played.phaseSnapshots)), what);
+        }
+        assert.equal(localGame(modules, pulled).title, `设备二 ${round}`, what);
+        assert.equal(modules.supabase.rows.get(pushed).data.title, `本机 ${round}`, what);
+        assertBaselinesMatchCloud(modules);
+      }
+    }
+    assert.ok(round > 100, `every moment was tried (${round})`);
+  });
+}
 
 test("a game edited or deleted while the sync prepares to replace it is not replaced", async (t) => {
   for (const pause of [1, 2, 4, 7, 11, 16, 22, 30]) {
@@ -1068,6 +1212,87 @@ test("a past phase changed in place, without a save, while the sync prepares to 
       assert.equal(Object.values(localGame(modules, game.id).phaseSnapshots)[0].players[0].notes, "分段期间就地改的");
     });
   }
+});
+
+test("a past phase changed in place, without a save, at any moment of an upload: the baseline is what was uploaded", async (t) => {
+  const clock = createClock();
+  const modules = await loadFrontend(t, { signedIn: true, interruptible: true, clock });
+  const games = ["一", "二"].map((title) => addPlayedGame(modules, title));
+  addPlayedGame(modules, "在玩的");
+  await clock.finish(modules.cloud.syncNow());
+  let moment = null;
+  onEveryPause(t, () => moment?.());
+  modules.supabase.control.beforeRequest = () => moment?.();
+  for (const [index, changed] of games.entries()) {
+    for (let at = 1, reached = at; reached >= at; at += 1) {
+      const text = `第 ${index} 局第 ${at} 步`;
+      assert.ok(at < 300, "a sync takes about the same number of moments every time");
+      for (const game of games) game.title = text;
+      storeGames(modules);
+      reached = 0;
+      moment = () => {
+        reached += 1;
+        if (reached === at) editSnapshot(changed, text);
+      };
+      await clock.finish(modules.cloud.syncNow());
+      moment = null;
+      assert.equal(modules.cloud.getCloudState().error, "", text);
+      assertBaselinesMatchCloud(modules);
+      if (reached < at) break;
+      await clock.finish(modules.cloud.syncNow());
+      assert.equal(Object.values(modules.supabase.rows.get(changed.id).data.phaseSnapshots)[0].players[0].notes, text);
+      assertBaselinesMatchCloud(modules);
+    }
+  }
+});
+
+test("a catalog that arrives at any moment of a download is the one the downloaded games are read with", async (t) => {
+  const clock = createClock();
+  const modules = await loadFrontend(t, { signedIn: true, interruptible: true, clock });
+  const roles = [{ id: "r1", name: "洗衣妇", type: "townsfolk" }, { id: "r2", name: "共情者", type: "townsfolk" }];
+  modules.state.roles = roles;
+  const known = addPlayedGame(modules, "两边都改");
+  known.customRoleIds = ["r1", "r2"];
+  storeGames(modules);
+  addPlayedGame(modules, "在玩的");
+  await clock.finish(modules.cloud.syncNow());
+  const synced = structuredClone(modules.supabase.rows.get(known.id).data);
+  let moment = null;
+  onEveryPause(t, () => moment?.());
+  modules.supabase.control.beforeRequest = () => moment?.();
+  let tried = 0;
+  for (let at = 1, reached = at; reached >= at; at += 1) {
+    // One game to download, and one that changed on both devices. This page does not know the second role yet.
+    const id = `只在云端-${at}`;
+    assert.ok(at < 300, "a sync takes about the same number of moments every time");
+    seedRemote(modules, { ...structuredClone(synced), id, title: id });
+    localGame(modules, known.id).title = `本机 ${at}`;
+    storeGames(modules);
+    remoteEdit(modules, known.id, (data) => { data.title = `设备二 ${at}`; });
+    modules.state.roles = roles.slice(0, 1);
+    reached = 0;
+    moment = () => {
+      reached += 1;
+      if (reached === at) modules.state.roles = [...roles];
+    };
+    await clock.finish(modules.cloud.syncNow());
+    moment = null;
+    if (reached < at) break;
+    tried += 1;
+    assert.equal(modules.cloud.getCloudState().error, "");
+    assert.deepEqual(localGame(modules, id).customRoleIds, ["r1", "r2"], `downloaded, moment ${at}`);
+    const { conflicts } = modules.notes.getNotesSyncMetadata();
+    assert.deepEqual(conflicts[known.id].remote.customRoleIds, ["r1", "r2"], `in conflict, moment ${at}`);
+    assert.equal(conflicts[known.id].remote.title, `设备二 ${at}`);
+    await clock.finish(modules.cloud.syncNow());
+    assert.deepEqual(modules.supabase.rows.get(id).data.customRoleIds, ["r1", "r2"]);
+    assert.equal(modules.supabase.rows.get(id).revision, 1);
+    // Gone again on both sides, so that every round takes the same number of moments.
+    modules.state.notes.games = modules.state.notes.games.filter((game) => game.id !== id);
+    storeGames(modules);
+    modules.supabase.rows.delete(id);
+  }
+  assert.ok(tried > 10, `every moment was tried (${tried})`);
 });
 
 test("signing out or changing accounts while the sync prepares stops it, whatever step it was at", async (t) => {

@@ -7,7 +7,7 @@
 // 登录令牌使用独立存储。对局、删除标记、同步基线和待处理冲突保存在当前账号的笔记空间内。
 
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "../cloud-config.js";
-import { notesAuthStorageKey } from "../state.js";
+import { notesAuthStorageKey, state as app } from "../state.js";
 import { NOTES_SCHEMA_VERSION, supportsNotesVersion } from "./notes-backup.js";
 import {
   commitNotesCloudChanges, ensureNotesState, flushNotesState, getLegacyNotesCleanup, getNotesDeletedGameIds,
@@ -602,7 +602,7 @@ async function fetchRemoteDetails(context, ids) {
   return details;
 }
 
-// The game keeps parts of row.data: read a row only once.
+// The game keeps parts of row.data. A row can be read again, but then the game made from it before must be let go.
 function readRemoteGame(row) {
   if (!compatibleRow(row) || !supportsNotesVersion(row.data) || !Array.isArray(row.data?.players)) return null;
   try {
@@ -868,12 +868,21 @@ function prepareChanges(rows, details, state, sync) {
 async function runSync(context) {
   flushLocal();
   const rows = await fetchRemoteRows(context);
-  flushLocal();
   await prepareLocalDigests(context);
+  // An edit made during the request or between the steps may still wait for its delayed save.
   requireCurrent(context);
+  flushLocal();
   const needed = neededDetails(rows, localGameState(), getSync());
-  const details = await readDetails(context, await fetchRemoteDetails(context, [...needed.keys()]), needed);
-  if (needed.size) await prepareLocalDigests(context);
+  const bodies = await fetchRemoteDetails(context, [...needed.keys()]);
+  let details;
+  let roles;
+  do {
+    // Reading a game drops the roles that the catalog does not know. With a catalog that was replaced meanwhile,
+    // read the rows again: a role that only the new one knows would be gone here, and with the next upload everywhere.
+    roles = app.roles;
+    details = await readDetails(context, bodies, needed);
+    if (needed.size) await prepareLocalDigests(context);
+  } while (roles !== app.roles);
   // Local edits and deletes may have happened during either request. Only this plan can be applied.
   requireCurrent(context);
   flushLocal();

@@ -6,6 +6,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { createFakeIndexedDB } = require("./fake-indexeddb.js");
 const { playLargeGame } = require("./large-game.js");
+const { removeTempDirectory } = require("./temp-directory.js");
 
 const KEY = "botc-game-notes-v3:guest";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -125,17 +126,7 @@ function createDevice(t, { indexedDB = true, quota = Infinity } = {}) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
       else delete globalThis[name];
     }
-    // 系统忙时，Windows 可能还占着刚读过的文件，要重试。不用 rmSync 的 maxRetries：Node 20 在 Windows 上会为每个
-    // 非空目录都等一遍，一次清理要几十秒。
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        fs.rmSync(directory, { recursive: true, force: true });
-        return;
-      } catch (error) {
-        if (attempt === 5) throw error;
-        await new Promise((resolve) => setTimeout(resolve, 200));
-      }
-    }
+    await removeTempDirectory(directory);
   });
   return device;
 }

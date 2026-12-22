@@ -180,6 +180,19 @@ test("downloaded games go straight to IndexedDB, so a long history fits on a new
   assert.deepEqual(next.notes.getNotesSyncMetadata(), { ...sync });
 });
 
+test("a downloaded game that changed after it was packed is stored as it is when it is saved", async (t) => {
+  const device = createDevice(t);
+  const games = await largeGames(device, 2);
+  const page = await device.open();
+  page.games();
+  const pulled = games.map((game, index) => page.notes.normalizeGame(game, index));
+  await page.notes.stageCloudGames(pulled);
+  pulled[1].title = "打包之后改的";
+  assert.equal(page.notes.commitNotesCloudChanges({ spaceToken: page.notes.getNotesSpaceToken(), games: pulled, sync: {} }), true);
+  const next = await device.open();
+  assert.deepEqual(next.games().map((game) => game.title), [games[0].title, "打包之后改的"]);
+});
+
 test("copies from before an upgrade move out of localStorage, are listed per space, and expire after 30 days", async (t) => {
   const device = createDevice(t);
   device.storage.set(`${KEY}:before-game-v4`, "旧的原文");
