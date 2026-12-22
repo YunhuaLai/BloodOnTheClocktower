@@ -43,7 +43,7 @@ import { handleShareAction } from "./notes/notes-share-actions.js";
 import { handleSavedGameAction } from "./notes/notes-saved-actions.js";
 import { handleSetupAction } from "./notes/notes-setup-actions.js";
 import { refreshSetupScriptSelection, renderNotesPage } from "./notes/notes-shell.js";
-import { handleStorytellerAction } from "./notes/notes-storyteller-ui-actions.js";
+import { handleStorytellerAction, handleStorytellerFieldChange } from "./notes/notes-storyteller-ui-actions.js";
 import { handleTimelineAction, openDayRecordEditor } from "./notes/notes-timeline-actions.js";
 import { applyAcquiredSuggestion, handleAcquiredAction, handleAcquiredFieldChange } from "./notes/notes-acquired-actions.js";
 import { decodeTruthFill, encodeTruthBasis } from "./notes/notes-storyteller-truth-render.js";
@@ -83,6 +83,7 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
     return;
   }
   if (handleCloudFieldChange(target)) return;
+  if (handleStorytellerFieldChange(target, refreshInterface)) return;
   if (handleAcquiredFieldChange(target, refreshInterface)) return;
   const setupField = target.closest("[data-setup-field]");
   if (setupField) {

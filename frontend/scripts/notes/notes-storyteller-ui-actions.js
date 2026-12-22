@@ -11,7 +11,16 @@ import {
 import { createDefaultStorytellerState, getActiveGame, saveNotesState } from "../notes-state.js";
 
 import { openBoard } from "./notes-board.js";
-import { runNightGuide } from "./notes-storyteller-render.js";
+import { runNightGuide, updateNightGuideDraft } from "./notes-storyteller-render.js";
+
+export function handleStorytellerFieldChange(target, committed) {
+  if (!target.closest?.("[data-guide]")) return false;
+  // `input` has saved it already; a `change` fired by a redraw would write the previous step back.
+  const key = !committed && updateNightGuideDraft(getActiveGame(), target);
+  if (key) saveNotesState({ historyGroup: "guide:" + key });
+  return true;
+}
+
 export function handleStorytellerAction(action, button, notes) {
   if (action === "host-room") {
     import("../rooms/host.js").then(m => m.hostRoom()).catch(() => alert("加载失败，请刷新重试。"));

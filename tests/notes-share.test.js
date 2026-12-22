@@ -241,6 +241,16 @@ function button(dataset) {
   return { dataset, type: "button" };
 }
 
+test("/notes?create=1 (home page, 我的 page, app shortcut) opens the setup form, not the list of games", async t => {
+  const m = await loadFrontend(t);
+  addGame(m, "已有对局");
+  global.window.location.search = "?create=1";
+  m.route.renderNotesRoute("/");
+  assert.equal(m.state.notes.ui.screen, "setup");
+  assert.match(m.app.innerHTML, /notesSetupForm/);
+  assert.equal(m.replaced.at(-1), "/notes");
+});
+
 test("truth preview matches IDs, filters private fields and imports only settlement", async t => {
   const m = await loadFrontend(t);
   const game = addGame(m,"对照");
