@@ -8,7 +8,7 @@ const { openGuide } = require("./fixtures/guide-page");
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
-const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r248", "r370", "r506", "r524", "r608", "r656"].map((id) =>
+const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r182", "r188", "r248", "r370", "r506", "r524", "r536", "r608", "r656"].map((id) =>
   yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8")));
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
@@ -342,6 +342,47 @@ test("巫师学徒: any of the four character types, or none of them", async (t)
   assert.equal(page.message(), "爪牙", "one type is enough");
   page.tap("set-roleinfo-field", "都没有");
   assert.equal(page.message(), "都没有");
+});
+
+test("毒舞者: told the role each time somebody else is poisoned, never the seat; a night without a change is fine", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 5: "毒舞者" });
+  page.goTo("毒舞者");
+  assert.match(page.step(), /没有换人，不用唤醒他/);
+  page.tap("guide-done");
+  skipAll(page);
+  assert.doesNotMatch(page.html(), /毒舞者[^<]*没有/);
+
+  const record = { phaseType: "night", phaseNumber: 2, targetEntries: [], resultEntries: [{ role: "厨师", seat: "2" }, { role: "占卜师", seat: "3" }] };
+  page.player(5).roleInfo.records = [record];
+  page.goTo("毒舞者");
+  assert.equal(page.message(), "厨师\n占卜师", "two changes in one night, in their order");
+});
+
+test("赝品: told whose ability it has, or chooses a minion when there is no other", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 5: "赝品" }, { phaseType: "night", phaseNumber: 1 });
+  const records = (target, result) => {
+    page.player(5).roleInfo.records = [{ phaseType: "night", phaseNumber: 1, targetEntries: [target], resultEntries: [result] }];
+    page.render();
+    page.goTo("赝品");
+    const message = page.message();
+    page.tap("guide-done");
+    return message;
+  };
+  page.goTo("赝品");
+  assert.match(page.step(), /如果没有其他爪牙在场/);
+  assert.equal(records({}, { ability_role: "投毒者" }), "投毒者");
+  assert.doesNotMatch(page.html(), /赝品[^<]*没有/);
+  assert.equal(records({ role: "男爵" }, {}), "", "its own choice is not news");
+  assert.doesNotMatch(page.html(), /赝品[^<]*没有/);
+});
+
+test("讲师: who it was and what they did wrong are told together", async (t) => {
+  const page = await loadGuide(t);
+  const { fields } = roles.find((role) => role.id === "r182").abilityData.interactionSchema.result;
+  const told = (values) => page.guide.formatToldMessage({ rows: [{ cells: fields.map((field) => ({ field, section: "result", value: values[field.key] || "" })) }] });
+  assert.equal(told({ seat: "3", note: "投错了票" }), "3号\n投错了票");
+  assert.equal(told({ seat: "3" }), "");
+  assert.equal(told({ note: "投错了票" }), "");
 });
 
 test("或者没有: the one switch is a whole answer", async (t) => {
