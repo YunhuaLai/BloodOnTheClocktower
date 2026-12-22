@@ -244,6 +244,20 @@ test("form rows follow phases, deaths and timing instead of row numbers", async 
   assert.deepEqual(shownNights("死后测试", "executed"), ["1", "2", "3"]);
   assert.deepEqual(shownNights("共情者", "alive"), ["1", "2", "3"]);
   assert.deepEqual(shownNights("共情者", "executed"), []);
+  // The 加一行 / 减一行 buttons work on those nights as well.
+  const manyRows = abilityRole("r909", "多行测试", { phaseTiming: "each_night", usagePattern: "once_per_night", targetMode: "variable" }, [seatField("seat")], []);
+  modules.state.roles.push(manyRows, { ...manyRows, id: "r910", name: "死后多行测试", notesRules: { afterDeath: true } });
+  const night3 = { phaseType: "night", phaseNumber: 3 };
+  const adjustRows = (claim, ...steps) => {
+    const dead = haunting.players[0];
+    Object.assign(dead, { claim, status: "executed", roleInfo: { version: 3, roleId: "", records: [] } });
+    modules.playerActions.beginPlayerEdit(dead.id);
+    const done = steps.map((step) => modules.playerActions.adjustPlayerDraftRoleInfoRows(dead.id, "target", step, night3));
+    modules.playerActions.finishPlayerEdit();
+    return done;
+  };
+  assert.deepEqual(adjustRows("死后多行测试", 1, 1, -1, -1, -1), [true, true, true, true, false], "the last row stays");
+  assert.deepEqual(adjustRows("多行测试", 1), [false]);
 
   // Renderers use the phase labels and address inputs by phase.
   const game = createGame(modules, "night", 2);

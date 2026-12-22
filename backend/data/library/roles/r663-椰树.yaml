@@ -23,7 +23,7 @@ reminders:
   - 失去技能
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: 每个夜晚*，选择一名其他玩家，如果该玩家为爪牙，他死亡且你失去技能。
+otherNightReminder: 如果椰树死亡时场上的存活玩家大于四，当晚爪牙可以行动两次。椰树生长后，改为每个夜晚*，让他选择一名其他玩家，如果该玩家为爪牙，那名玩家死亡且椰树失去技能。
 ability: 如果你死亡时，场上的存活玩家大于四，当晚爪牙可以行动两次。你可能被视为邪恶阵营。生长：你的技能改为，每个夜晚*，选择一名其他玩家，如果该玩家为爪牙，他死亡且你失去技能。
 abilityData:
   schemaVersion: 2
@@ -32,7 +32,7 @@ abilityData:
     source: role-file
     roleId: r663
     officialId: 19_guiyihuayuan
-    sourceHash: 131db582f1a8dbe5f784c2789cd808340588a2ee
+    sourceHash: 25b64b9e96e06742dbb7aec35c347605f2745ae4
     sourceHashFields:
       - ability
       - type

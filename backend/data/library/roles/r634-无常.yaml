@@ -1,4 +1,6 @@
 id: r634
+notesRules:
+  afterDeath: true
 englishName: wuchang
 name: 无常
 type: minion
