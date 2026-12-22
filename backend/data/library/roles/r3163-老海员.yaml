@@ -113,6 +113,26 @@ abilityData:
           min: null
           max: null
           placeholder: null
+        - key: role4
+          type: role
+          label: 得知角色4
+          told: true
+          required: true
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+        - key: role5
+          type: role
+          label: 得知角色5
+          told: true
+          required: true
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
   deduction:
     status: candidate
     source: inferred

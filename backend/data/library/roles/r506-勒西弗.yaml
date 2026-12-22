@@ -40,8 +40,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
     - 首夜
     - 每晚
@@ -56,13 +54,18 @@ abilityData:
     - alignment
     - evil
     - demon
-  abilityPattern: player_info
+  abilityPattern: choose_player_death
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第一批审核（按中文原文核对）
     timing:
-      phase: each_night_star
+      phase: each_night
       event: null
       frequency: once_per_night
     actor:
@@ -74,11 +77,11 @@ abilityData:
         count: 1
         source: target
       - kind: learn_player
-        count: 1
+        count: 3
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: pick_and_record
-    phaseTiming: each_night_star
+    phaseTiming: each_night
     eventTiming: null
     usagePattern: once_per_night
     activationMode: active
@@ -98,13 +101,14 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: later
     result:
       repeatMode: sequence
       defaultRows: 3
       fields:
-        - key: seat
+        - key: seat1
           type: seat
-          label: 得知玩家
+          label: 赌徒1
           told: true
           required: true
           optionsSource: null
@@ -112,3 +116,35 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: first
+          distinctGroup: check
+          aliases:
+            - seat
+        - key: seat2
+          type: seat
+          label: 赌徒2
+          told: true
+          required: true
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          nightScope: first
+          distinctGroup: check
+        - key: seat3
+          type: seat
+          label: 赌徒3
+          told: true
+          required: true
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          nightScope: first
+          distinctGroup: check
+  deduction:
+    status: record_only
+    source: manual
+    label: 只记录行动，不作为信息校验

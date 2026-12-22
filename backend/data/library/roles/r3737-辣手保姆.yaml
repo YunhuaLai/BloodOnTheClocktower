@@ -63,12 +63,12 @@ abilityData:
     timing:
       phase: each_night
       event: null
-      frequency: once_per_game
+      frequency: once_per_night
     actor:
       drivenBy: player
     operations:
       - kind: choose_player
-        count: 1
+        count: 2
         source: target
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
@@ -78,19 +78,29 @@ abilityData:
     pageType: pick_and_record
     phaseTiming: each_night
     eventTiming: null
-    usagePattern: once_per_game
+    usagePattern: once_per_night
     activationMode: active
     drivenBy: player
     recordable: true
   interactionSchema:
     target:
-      repeatMode: once
-      defaultRows: 1
+      repeatMode: sequence
+      defaultRows: 3
       fields:
         - key: seat
           type: seat
           label: 保护对象
           required: true
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          nightScope: first
+        - key: once_seat
+          type: seat
+          label: 保护对象（每局一次）
+          required: false
           optionsSource: null
           options: null
           min: 1

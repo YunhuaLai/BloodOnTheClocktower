@@ -92,8 +92,8 @@ export function getNightOrderRoles(game) {
   return source
     .map((item, index) => {
       const timing = item.role.abilityData?.abilityMeta?.phaseTiming || "";
-      const firstReminder = item.role.firstNightReminder || "";
-      const otherReminder = item.role.otherNightReminder || "";
+      const firstReminder = readReminder(item.role.firstNightReminder, item.role);
+      const otherReminder = readReminder(item.role.otherNightReminder, item.role);
       const useFirstNightAction =
         item.useFirstNightAction ?? Boolean(game.phaseNumber <= 1 || item.newRoleFirstNight);
       const reminder = useFirstNightAction
@@ -118,6 +118,16 @@ export function getNightOrderRoles(game) {
       };
     })
     .filter((item) => item.hasNightAction);
+}
+
+/**
+ * Imported scripts fill a reminder with 「1」「。」「Text」「无」 only to give the role a place in the night order. The
+ * place counts, but the ability text says more than the placeholder.
+ */
+function readReminder(value, role) {
+  const text = String(value || "").trim();
+  const isPlaceholder = !/\p{L}/u.test(text) || /^(?:text|none|无)$/i.test(text);
+  return text && isPlaceholder ? role.ability || text : text;
 }
 
 const nightDeadStatuses = ["night-dead", "executed"];

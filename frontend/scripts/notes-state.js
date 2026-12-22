@@ -895,6 +895,8 @@ function normalizePlayer(player, index, options = {}) {
     trueAlignment,
     storytellerNotes: player?.storytellerNotes || "",
     newRoleFirstNight: Boolean(player?.newRoleFirstNight),
+    // The night a role that came in later had its 首个夜晚 (missing in older saves).
+    ...(Number(player?.newRoleNight) > 0 ? { newRoleNight: clampNumber(Math.trunc(Number(player.newRoleNight)), 1, 99) } : {}),
     joinedDay: isTraveller ? normalizeJoinedDay(player?.joinedDay) : null,
   };
 }

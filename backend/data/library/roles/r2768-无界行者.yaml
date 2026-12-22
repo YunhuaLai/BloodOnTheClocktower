@@ -85,7 +85,7 @@ abilityData:
         - key: seat1
           type: seat
           label: 查验1
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
@@ -96,7 +96,7 @@ abilityData:
         - key: seat2
           type: seat
           label: 查验2
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
@@ -107,7 +107,7 @@ abilityData:
         - key: seat3
           type: seat
           label: 查验3
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1

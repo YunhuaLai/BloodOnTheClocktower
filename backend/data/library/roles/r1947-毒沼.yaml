@@ -57,7 +57,7 @@ abilityData:
     - minion
     - demon
     - storyteller
-  abilityPattern: record_result_only
+  abilityPattern: role_info
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: needs_review
@@ -69,6 +69,8 @@ abilityData:
     actor:
       drivenBy: storyteller
     operations:
+      - kind: learn_role
+        roleType: minion
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: record_result_only
@@ -87,16 +89,35 @@ abilityData:
       repeatMode: once
       defaultRows: 1
       fields:
-        - key: note
-          type: text
-          label: 记录
-          required: false
-          optionsSource: null
+        - key: role1
+          type: role
+          label: 得知角色1
+          required: true
+          optionsSource: current_script_roles
           options: null
           min: null
           max: null
-          placeholder: 导入初稿，请按角色能力调整结构化字段。
+          placeholder: null
+        - key: role2
+          type: role
+          label: 得知角色2
+          required: true
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+        - key: role3
+          type: role
+          label: 得知角色3
+          required: true
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
   deduction:
-    status: manual
+    status: candidate
     source: inferred
-    label: 信息型角色，但需要人工语义归类
+    label: 可模板化：身份信息
+    templates: []

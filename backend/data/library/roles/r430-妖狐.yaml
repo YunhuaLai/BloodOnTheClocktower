@@ -41,8 +41,6 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
     - 首夜
     - 信息型
@@ -58,8 +56,13 @@ abilityData:
   abilityPattern: player_info
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第一批审核（按中文原文核对）
     timing:
       phase: first_night
       event: null
@@ -89,7 +92,7 @@ abilityData:
       fields:
         - key: seat1
           type: seat
-          label: 候选1
+          label: 善良玩家1
           told: true
           required: true
           optionsSource: null
@@ -99,7 +102,7 @@ abilityData:
           placeholder: null
         - key: seat2
           type: seat
-          label: 候选2
+          label: 善良玩家2
           told: true
           required: true
           optionsSource: null
@@ -109,5 +112,6 @@ abilityData:
           placeholder: null
   deduction:
     status: manual
-    source: inferred
+    source: manual
     label: 信息型角色，但需要人工语义归类
+    effectType: alignment_role_change

@@ -46,6 +46,7 @@ abilityData:
   tags:
     - 首夜
     - 每晚
+    - 主动选择
   termIds:
     - night
     - first-night
@@ -54,7 +55,7 @@ abilityData:
     - information
     - alive
     - townsfolk
-  abilityPattern: no_input
+  abilityPattern: status_effect
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: auto
@@ -64,7 +65,7 @@ abilityData:
       event: null
       frequency: once_per_night
     actor:
-      drivenBy: storyteller
+      drivenBy: player
     operations:
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
@@ -80,15 +81,19 @@ abilityData:
   interactionSchema:
     target:
       repeatMode: sequence
-      defaultRows: 1
+      defaultRows: 3
       fields:
         - key: direction
           type: choice
           label: 方向
-          options:
-            - 顺时针方向
-            - 逆时针方向
           required: true
+          optionsSource: custom
+          options:
+            - clockwise
+            - counterclockwise
+          min: null
+          max: null
+          placeholder: null
     result:
       repeatMode: none
       defaultRows: 0

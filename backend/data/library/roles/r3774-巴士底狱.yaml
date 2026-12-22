@@ -50,14 +50,14 @@ abilityData:
     - execution
     - madness
     - traveler
-  abilityPattern: execution_trigger
+  abilityPattern: manual_record
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: needs_review
     confidence: 0.45
     timing:
       phase: each_night
-      event: on_execution
+      event: null
       frequency: once_per_night
     actor:
       drivenBy: player
@@ -66,12 +66,10 @@ abilityData:
         count: 1
         source: target
       - kind: death_or_execution_effect
-      - kind: event_trigger
-        eventTiming: on_execution
   abilityMeta:
     pageType: pick_and_record
     phaseTiming: each_night
-    eventTiming: on_execution
+    eventTiming: null
     usagePattern: once_per_night
     activationMode: active
     drivenBy: player

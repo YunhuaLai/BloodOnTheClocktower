@@ -21,8 +21,8 @@ setupMeta:
 reminders:
   - 死亡
 remindersGlobal: []
-firstNightReminder: 唤醒卡扎力，让他选择玩家变成邪恶爪牙。
-otherNightReminder: 唤醒卡扎力，让他攻击一名玩家。
+firstNightReminder: ''
+otherNightReminder: 唤醒狂戮，让他猜测任意名玩家分别是哪些善良角色：如果全部猜对，他们死亡。如果他不猜测，会有一名玩家死亡。
 ability: 每个夜晚*，你可以猜测任意名玩家，并猜测他们是哪些善良角色：如果你都没猜错，他们死亡。如果你不做选择，会有一名玩家死亡。
 abilityData:
   schemaVersion: 2
@@ -31,7 +31,7 @@ abilityData:
     source: role-file
     roleId: r518
     officialId: kakakakkakakakakakaakakak111
-    sourceHash: 6c8f249e144bf87c7b6cb4dca3982a94275b88aa
+    sourceHash: bb6cca71a5e12f888496186ec75bc10986af72b4
     sourceHashFields:
       - ability
       - type
@@ -40,23 +40,24 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
-    - 首夜
     - 每晚
     - 主动选择
   termIds:
     - night
-    - first-night
     - death
     - good
     - demon
   abilityPattern: choose_player_death
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第一批审核（按中文原文核对）
     timing:
       phase: each_night_star
       event: null
@@ -80,13 +81,13 @@ abilityData:
     recordable: true
   interactionSchema:
     target:
-      repeatMode: sequence
+      repeatMode: variable
       defaultRows: 3
       fields:
         - key: guess_seat
           type: seat
           label: 猜测对象
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
@@ -96,19 +97,20 @@ abilityData:
             - seat
         - key: role
           type: role
-          label: 猜测角色
-          required: true
+          label: 猜测的善良角色
+          required: false
           optionsSource: current_script_roles
           options: null
           min: null
           max: null
           placeholder: null
+          roleTypes:
+            - good
     result:
       repeatMode: none
       defaultRows: 0
       fields: []
   deduction:
-    status: candidate
-    source: inferred
-    label: 可模板化：身份信息
-    templates: []
+    status: record_only
+    source: manual
+    label: 只记录行动，不作为信息校验

@@ -87,6 +87,7 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          nightScope: later
     result:
       repeatMode: sequence
       defaultRows: 3
@@ -101,6 +102,7 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          nightScope: first
         - key: role2
           type: role
           label: 得知角色2
@@ -111,6 +113,7 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          nightScope: first
         - key: role3
           type: role
           label: 得知角色3
@@ -121,6 +124,18 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          nightScope: first
+        - key: role4
+          type: role
+          label: 得知角色4
+          told: true
+          required: true
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          nightScope: first
   deduction:
     status: candidate
     source: inferred

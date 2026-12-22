@@ -112,3 +112,4 @@ abilityData:
           min: 0
           max: 15
           placeholder: null
+          nightScope: first

@@ -113,6 +113,7 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          nightScope: first
           roleTypes:
             - outsider
         - key: count
@@ -125,6 +126,7 @@ abilityData:
           min: 0
           max: 15
           placeholder: null
+          nightScope: later
   deduction:
     status: candidate
     source: inferred

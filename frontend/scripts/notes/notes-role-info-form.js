@@ -3,6 +3,7 @@ import {
   formatRoleInfoPhaseLabel,
   getAbilityPhasePlan,
   getGamePhase,
+  getUpcomingNight,
   isPhased,
   isRoleInfoEntryFilled,
   listPlanPhases,
@@ -51,10 +52,20 @@ function getDeathPhase(player, game) {
 }
 
 /**
+ * The 首个夜晚 of a true role that came into play after the first night, 0 for any other. newRoleNight stays on the
+ * player when newRoleFirstNight is cleared at dawn; games saved before it have only the mark.
+ */
+function getEntryNight(player, game) {
+  if (player?.claim && player.trueRole && player.claim !== player.trueRole) return 0;
+  return Number(player?.newRoleNight) || (player?.newRoleFirstNight ? getUpcomingNight(game) : 0);
+}
+
+/**
  * Build rows from a list of phases and their records.
  * options.minEntries(phase) -> minimum entries rendered for that phase.
+ * options.entryNight -> a later night that is the role's own first one (see getEntryNight).
  */
-function buildRows({ abilityData, sections, phases, records, game, minEntries }) {
+function buildRows({ abilityData, sections, phases, records, game, minEntries, entryNight = 0 }) {
   const current = getGamePhase(game);
   const hasRepeatable = sections.some((section) => repeatableModes.includes(section.repeatMode));
   // A single-row ("once") section next to a repeatable one is shown on one row only (shared result).
@@ -71,6 +82,7 @@ function buildRows({ abilityData, sections, phases, records, game, minEntries })
   const controller = sections.find((section) => section.key === "result")?.fields.find((field) => field.controlsRole);
   const skip = sections.find((section) => section.key === "target")?.fields.find((field) => field.phaseExclusive);
   phases.forEach((phase) => {
+    const isEntryNight = phase.phaseType === "night" && phase.phaseNumber > 1 && phase.phaseNumber === entryNight;
     const record = findRoleInfoRecord({ records }, phase.phaseType, phase.phaseNumber);
     const choice = controller && record?.resultEntries?.[0]?.[controller.key];
     const previous = skip && phase.phaseNumber > 1 && findRoleInfoRecord({ records }, phase.phaseType, phase.phaseNumber - 1);
@@ -91,9 +103,14 @@ function buildRows({ abilityData, sections, phases, records, game, minEntries })
         const entry = migrateEntryAliases(record?.[`${section.key}Entries`]?.[entryIndex], section.fields);
         section.fields.forEach((field) => {
           const filled = String(entry[field.key] ?? "").trim();
-          if (!filled && (field.legacyOnly || (field.nightScope === "first" && phase.phaseNumber > 1) ||
+          if (!filled && (field.legacyOnly || (field.nightScope === "first" && phase.phaseNumber > 1 && !isEntryNight) ||
               (field.nightScope === "later" && phase.phaseNumber === 1) ||
               (field.phaseExclusive && (entryIndex > 0 || entryCount > 1)))) return;
+          // 「每个夜晚*」 only leaves out the first night of the game, so a role may do both on the night it comes in.
+          // Left blank, that part is not missing and does not hold back what the player is told.
+          if (isEntryNight && !filled && field.nightScope === "later") {
+            field = { ...field, required: false, told: undefined };
+          }
           if (field.roleTypesByChoice?.[choice]) {
             field = { ...field, roleTypes: field.roleTypesByChoice[choice] };
           }
@@ -194,7 +211,7 @@ function buildActions(sections, rows, target, perPhaseMax, minimum) {
  * @param {object} params
  * @param {object} params.abilityData role abilityData
  * @param {object} params.roleInfo v3 roleInfo ({ records })
- * @param {object} params.player player (status is used for death-dependent rows)
+ * @param {object} params.player player (status is used for death-dependent rows, newRoleNight for a role that came in later)
  * @param {object} params.game { phaseType, phaseNumber }
  * @param {"all"|"current"} [params.scope] "current" only shows the current phase (storyteller night)
  * @param {object} [params.oncePhase] phase picked for an unused once-per-game ability ({ phaseType, phaseNumber })
@@ -204,6 +221,7 @@ export function buildRoleInfoForm({ abilityData, roleInfo, player, game, scope =
   const plan = getAbilityPhasePlan(abilityData?.abilityMeta);
   const current = getGamePhase(game);
   const records = sortRoleInfoRecords(Array.isArray(roleInfo?.records) ? roleInfo.records : []);
+  const entryNight = getEntryNight(player, game);
   const alive = !deadStatuses.includes(player?.status);
   const anyFilled = records.some(recordHasData);
   const perPhaseMax = plan.kind === "untimed" || sections.some((section) => section.repeatMode === "variable") ? 99 : 1;
@@ -232,6 +250,10 @@ export function buildRoleInfoForm({ abilityData, roleInfo, player, game, scope =
       phases.push(...listPlanPhases(plan, game));
     } else if (plan.kind === "fixed") {
       phases.push(...listPlanPhases(plan, game));
+      const entry = { phaseType: "night", phaseNumber: entryNight };
+      if (plan.phaseType === "night" && entryNight > 1 && phaseOrderIndex("night", entryNight) <= phaseOrderIndex(current.phaseType, current.phaseNumber)) {
+        phases.push(entry);
+      }
     } else if (plan.kind === "death" && !alive && !anyFilled) {
       phases.push(getDeathPhase(player, game));
     } else if (plan.kind === "untimed") {
@@ -247,6 +269,7 @@ export function buildRoleInfoForm({ abilityData, roleInfo, player, game, scope =
     records,
     game,
     minEntries: () => 1,
+    entryNight,
   });
 
   // A picker is only useful with somewhere to move to (or to give a migrated record of unknown phase a phase).
@@ -286,7 +309,7 @@ export function buildRoleInfoForm({ abilityData, roleInfo, player, game, scope =
 }
 
 /**
- * One acquired-ability record (a single phase). record = { phaseType, phaseNumber, roleInfo: { targetEntries, resultEntries } }.
+ * One acquired-ability record (a single phase). Any night can be the first one with the ability. record = { phaseType, phaseNumber, roleInfo: { targetEntries, resultEntries } }.
  */
 export function buildAcquiredRecordForm({ abilityData, record, game }) {
   const sections = getVisibleSections(abilityData);
@@ -303,7 +326,7 @@ export function buildAcquiredRecordForm({ abilityData, record, game }) {
     ),
   );
   const rows = sections.length
-    ? buildRows({ abilityData, sections, phases: [phase], records: [phaseRecord], game, minEntries: () => minimum })
+    ? buildRows({ abilityData, sections, phases: [phase], records: [phaseRecord], game, minEntries: () => minimum, entryNight: phase.phaseNumber })
     : [];
   return {
     plan: getAbilityPhasePlan(abilityData?.abilityMeta),

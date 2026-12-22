@@ -278,6 +278,7 @@ function dealRoles(game, selectedRoles, recommended) {
     player.storytellerNotes = "";
     player.roleInfo = createEmptyRoleInfo();
     player.newRoleFirstNight = false;
+    delete player.newRoleNight;
   });
 
   const selectedRoleIds = new Set(selectedRoles.map((role) => role.id));
@@ -329,6 +330,7 @@ export function clearStorytellerAssignments() {
     player.trueAlignment = "unknown";
     player.storytellerNotes = "";
     player.newRoleFirstNight = false;
+    delete player.newRoleNight;
   });
   game.storyteller = {
     ...createDefaultStorytellerState(),

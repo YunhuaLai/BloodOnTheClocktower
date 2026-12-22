@@ -52,7 +52,7 @@ abilityData:
     - night
     - death
     - townsfolk
-  abilityPattern: choose_player_death
+  abilityPattern: manual_record
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: auto
@@ -64,8 +64,7 @@ abilityData:
     actor:
       drivenBy: player
     operations:
-      - kind: choose_player
-        count: 1
+      - kind: choose_role
         source: target
       - kind: death_or_execution_effect
   abilityMeta:
@@ -81,16 +80,23 @@ abilityData:
       repeatMode: once
       defaultRows: 1
       fields:
-        - key: seat
-          type: seat
-          label: 攻击对象
+        - key: role
+          type: role
+          label: 选择角色
           required: true
-          optionsSource: null
+          optionsSource: current_script_roles
           options: null
-          min: 1
-          max: 15
+          min: null
+          max: null
           placeholder: null
+          roleTypes:
+            - townsfolk
     result:
       repeatMode: none
       defaultRows: 0
       fields: []
+  deduction:
+    status: candidate
+    source: inferred
+    label: 可模板化：身份信息
+    templates: []
