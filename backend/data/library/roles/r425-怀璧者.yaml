@@ -93,6 +93,7 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          roleTypes: []
     result:
       repeatMode: none
       defaultRows: 0
