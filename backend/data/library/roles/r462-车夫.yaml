@@ -40,9 +40,8 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
+    - 主动选择
     - 信息型
   termIds:
     - day
@@ -54,14 +53,19 @@ abilityData:
   abilityPattern: record_result_only
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第一批审核（按中文原文核对）
     timing:
       phase: each_day
       event: null
       frequency: once_per_day
     actor:
-      drivenBy: storyteller
+      drivenBy: player
     operations:
       - kind: manual_record
   abilityMeta:
@@ -69,8 +73,8 @@ abilityData:
     phaseTiming: each_day
     eventTiming: null
     usagePattern: once_per_day
-    activationMode: passive
-    drivenBy: storyteller
+    activationMode: active
+    drivenBy: player
     recordable: true
   interactionSchema:
     target:
@@ -97,5 +101,5 @@ abilityData:
           placeholder: 导入初稿，请按角色能力调整结构化字段。
   deduction:
     status: manual
-    source: inferred
+    source: manual
     label: 信息型角色，但需要人工语义归类

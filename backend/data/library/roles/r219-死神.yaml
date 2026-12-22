@@ -25,7 +25,7 @@ reminders:
   - 失去能力
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: 如果刺客未曾使用能力，唤醒刺客，他可以摇头不使用能力，或选择攻击一名玩家。
+otherNightReminder: 如果死神未曾使用能力，唤醒死神，他可以摇头不使用能力，或选择攻击一名玩家。
 ability: 每局游戏限一次，在夜晚时*，你可以选择一名玩家：他死亡。如果你以此方式杀死了恶魔，你与他交换角色。
 abilityData:
   schemaVersion: 2
@@ -34,7 +34,7 @@ abilityData:
     source: role-file
     roleId: r219
     officialId: sishen111
-    sourceHash: 326bddf3c74a0ce81a59d8b97e7779b585bef734
+    sourceHash: 6e4d182b53f018a1007286f004c09850b9140083
     sourceHashFields:
       - ability
       - type
@@ -43,23 +43,24 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
-    - 首夜
     - 每晚
     - 主动选择
   termIds:
     - night
-    - first-night
     - death
     - minion
     - demon
   abilityPattern: choose_player_death
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色第一批审核（按中文原文核对）
     timing:
       phase: each_night_star
       event: null
@@ -87,7 +88,7 @@ abilityData:
         - key: seat
           type: seat
           label: 攻击对象
-          required: true
+          required: false
           optionsSource: null
           options: null
           min: 1
@@ -97,3 +98,8 @@ abilityData:
       repeatMode: none
       defaultRows: 0
       fields: []
+  deduction:
+    status: world_effect
+    source: manual
+    effectType: alignment_role_change
+    note: 杀死恶魔时与他交换角色。
