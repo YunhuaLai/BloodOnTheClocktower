@@ -52,7 +52,7 @@ async function loadNotes(t) {
     return () => notes.getActiveGame();
   };
   return {
-    alerts, app, load, startGame,
+    alerts, app, load, notes, startGame, state,
     actions: await load("notes/notes-storyteller-actions.js"),
     planner: await load("notes/notes-setup-planner.js"),
     core: await load("notes/notes-core.js"),
@@ -323,4 +323,74 @@ test("dealing again replaces the reminders of the last deal and keeps what the s
     assert.ok(lines.filter((line) => /拿的是镇民标记/.test(line)).length <= 1);
   }
   assert.ok(withBaron > 0 && withBaron < 60, "both kinds of deal were seen");
+});
+
+test("dealing again replaces the lines about covered characters as well, whatever numbers they name", async (t) => {
+  const { actions, startGame } = await loadNotes(t);
+  const game = startGame("s041", 8); // 众星捧月: 绮月 and 凶星 are both covered
+  game().storyteller.setupNotes = [
+    "拿的是镇民标记的人坐 3 号", // typed by hand
+    "2 名爪牙（凶星）拿的是镇民标记，已多发 2 个镇民：请选好玩家，放上他们真实身份的标记。",
+  ].join("\n");
+  for (let deal = 0; deal < 3; deal += 1) {
+    actions.assignRandomStorytellerRoles();
+    const lines = game().storyteller.setupNotes.split("\n");
+    assert.equal(lines[0], "拿的是镇民标记的人坐 3 号");
+    assert.deepEqual(lines.filter((line) => /已多发/.test(line)).map((line) => line.split("拿的")[0]), ["1 名恶魔（绮月）、1 名爪牙（凶星）"]);
+    assert.equal(lines.filter((line) => line.startsWith("绮月：")).length, 1, lines.join("\n"));
+  }
+});
+
+test("开局检查 allows the numbers that the characters in play ask for", async (t) => {
+  const { app, load, notes, state } = await loadNotes(t);
+  const { renderNotesPage } = await load("notes/notes-shell.js");
+  const plainRoles = (type) => roles.filter((role) => role.type === type && role.setupMeta.setupAlertLevel === "none").map(({ name }) => name);
+  /** A free game with these many townsfolk and outsiders and the named others; what the check says of it. */
+  const check = (townsfolk, outsider, others, { fabledRoleIds = [], marks = {} } = {}) => {
+    const names = [...plainRoles("townsfolk").slice(0, townsfolk), ...plainRoles("outsider").slice(0, outsider), ...others];
+    const game = notes.createGameFromSetup({ scriptMode: "free", playerCount: names.length, mode: "storyteller", fabledRoleIds });
+    names.forEach((name, index) => { game.players[index].trueRole = name; });
+    Object.entries(marks).forEach(([name, mark]) => { game.players[names.indexOf(name)].storytellerNotes = mark; });
+    Object.assign(state.notes, { games: [game], activeGameId: game.id });
+    Object.assign(state.notes.ui, { screen: "game", activeTab: "storyteller" });
+    renderNotesPage();
+    const text = app.innerHTML.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+    return [text.match(/镇民 (\S+) 外来者 (\S+) 爪牙 (\S+) 恶魔 (\S+)/).slice(1).join(" "), text.match(/类型人数\S+/)[0]];
+  };
+  const adjusted = "类型人数符合配置（含角色增减）";
+  const wrong = "类型人数需要复核";
+
+  assert.deepEqual(check(5, 1, ["投毒者", "小恶魔"]), ["5/5 1/1 1/1 1/1", "类型人数符合标准配置"]);
+  // 男爵 [+2 外来者]
+  assert.deepEqual(check(3, 3, ["男爵", "小恶魔"]), ["3/3 3/3 1/1 1/1", adjusted]);
+  assert.deepEqual(check(5, 1, ["男爵", "小恶魔"]), ["5/3 1/3 1/1 1/1", wrong]);
+  // 教父 [-1或+1外来者]: either, not the number in between.
+  assert.deepEqual(check(6, 1, ["教父", "小恶魔"]), ["6/6 1/1或3 1/1 1/1", adjusted]);
+  assert.deepEqual(check(4, 3, ["教父", "小恶魔"]), ["4/4 3/1或3 1/1 1/1", adjusted]);
+  assert.deepEqual(check(5, 2, ["教父", "小恶魔"]), ["5/4或6 2/1或3 1/1 1/1", wrong]);
+  // The minions and the demon are held to their numbers as before.
+  assert.deepEqual(check(4, 1, ["男爵", "投毒者", "小恶魔"]), ["4/3 1/3 2/1 1/1", wrong]);
+  // 气球驾驶员 [+0~1外来者], unless the one who holds the token is the 酒鬼.
+  assert.deepEqual(check(4, 1, ["气球驾驶员", "投毒者", "小恶魔"]), ["5/5 1/1或2 1/1 1/1", "类型人数符合标准配置"]);
+  assert.deepEqual(check(5, 0, ["气球驾驶员", "投毒者", "小恶魔"], { marks: { 气球驾驶员: "是酒鬼" } }), ["5/5 1/1 1/1 1/1", "类型人数符合标准配置"]);
+  // 哨兵, a fabled one, is in no seat.
+  state.roles.push(readYamlFile(path.join(ROLES_DIR, "r127-哨兵.yaml")));
+  assert.deepEqual(check(4, 2, ["投毒者", "小恶魔"]), ["4/5 2/1 1/1 1/1", wrong]);
+  assert.deepEqual(check(4, 2, ["投毒者", "小恶魔"], { fabledRoleIds: ["r127"] }), ["4/4 2/0~2 1/1 1/1", adjusted]);
+});
+
+test("published scripts: every planned setup passes 开局检查", async (t) => {
+  const { planner: { getAllowedSetup, setupCandidates } } = await loadNotes(t);
+  for (const script of scripts) {
+    for (const count of [6, 9, 13]) {
+      for (const { ids, cover = [] } of setupCandidates(scriptPool(script), count, [], [])) {
+        const counts = countTypes([...ids, ...cover]);
+        counts.townsfolk -= cover.length;
+        const allowed = getAllowedSetup([...ids, ...cover].map((id) => roleById.get(id)), count, counts);
+        for (const [type, number] of Object.entries(counts)) {
+          assert.ok(allowed[type].includes(number), `${script.name} ${count} 人 ${type}: ${number} / ${allowed[type]}`);
+        }
+      }
+    }
+  }
 });

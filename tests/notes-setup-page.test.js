@@ -325,3 +325,24 @@ test("a chosen script never becomes the 自选角色 name, and a typed name surv
   assert.equal(notes.createSetupDraftFromGames([named]).scriptName, "周五自制本");
   assert.equal(notes.createSetupDraftFromGames([state.notes.games[0]]).scriptName, "");
 });
+
+test("adding a role by name asks for a name when the box is empty, and says so only when no role has it", async (t) => {
+  const { state, actions } = await loadFrontend(t);
+  const alerts = [];
+  global.window.alert = (text) => alerts.push(text);
+  actions.updateSetupDraftField("scriptMode", "custom");
+  for (const [add, field, empty, unknown, name] of [
+    [actions.addSetupCustomRole, "customRole", "请先输入角色名。", "基础角色不存在。", "镇民甲"],
+    [actions.addSetupFabledRole, "fabledRole", "请先输入传奇角色名。", "传奇角色不存在。", "传奇甲"],
+  ]) {
+    alerts.length = 0;
+    assert.equal(add(""), false);
+    assert.equal(add("  "), false);
+    assert.equal(add("查无此人"), false);
+    assert.deepEqual(alerts, [empty, empty, unknown]);
+    // What was typed counts as well when the box itself is not on the page.
+    actions.updateSetupDraftField(`${field}Query`, name);
+    assert.equal(add(""), true);
+    assert.equal(state.notes.ui.setupDraft[`${field}Ids`].length, 1);
+  }
+});

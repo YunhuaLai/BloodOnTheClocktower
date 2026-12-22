@@ -111,7 +111,13 @@ export function selectSetupScript(scriptId) {
 
 export function addSetupCustomRole(value) {
   const draft = state.notes.ui.setupDraft || createDefaultSetupDraft();
-  const role = findCatalogRole(value || draft.customRoleQuery, getBaseRoleOptions());
+  const query = String(value || draft.customRoleQuery || "").trim();
+  if (!query) {
+    window.alert("请先输入角色名。");
+    return false;
+  }
+
+  const role = findCatalogRole(query, getBaseRoleOptions());
 
   if (!role) {
     window.alert("基础角色不存在。");
@@ -250,10 +256,14 @@ export function copySetupRolesFromScript() {
 
 export function addSetupFabledRole(value) {
   const draft = state.notes.ui.setupDraft || createDefaultSetupDraft();
+  const query = String(value || draft.fabledRoleQuery || "").trim();
+  if (!query) {
+    window.alert("请先输入传奇角色名。");
+    return false;
+  }
+
   const candidates = getSetupFabledRoleOptions(draft);
-  const role = candidates.length
-    ? findCatalogRole(value || draft.fabledRoleQuery, candidates)
-    : null;
+  const role = candidates.length ? findCatalogRole(query, candidates) : null;
 
   if (!role || !isFabledRole(role)) {
     window.alert("传奇角色不存在。");

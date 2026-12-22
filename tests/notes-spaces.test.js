@@ -266,6 +266,13 @@ test("the room list says that games of the old app wait to be claimed instead of
   assert.match(app.innerHTML, /old-1/);
 });
 
+test("games of the old app are announced above the games that are already there, too", async (t) => {
+  const app = { innerHTML: "" };
+  const { load } = await loadFrontend(t, [[LEGACY_KEY, record([game("old-1")])], [GUEST_KEY, record([game("mine")])]], app);
+  (await load("notes/notes-shell.js")).renderNotesPage();
+  assert.match(app.innerHTML, /有 1 局对局来自旧版应用[^<]*<a class="notes-pending-link"[\s\S]*mine/);
+});
+
 test("a file that is no backup is refused in plain words, not with the parser's", async (t) => {
   const { load } = await loadFrontend(t);
   const alerts = [];

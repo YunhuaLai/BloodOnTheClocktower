@@ -38,7 +38,7 @@ async function loadCatalog(t) {
   fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
-  const modules = { state: (await load("state.js")).state, indexes: await load("catalog-indexes.js"), elements };
+  const modules = { state: (await load("state.js")).state, indexes: await load("catalog-indexes.js"), elements, load };
   t.after(() => {
     global.document = previousDocument;
     global.window = previousWindow;
@@ -163,4 +163,19 @@ test("the role search is still there after coming back from a role's page", asyn
   state.roleQuery = '占卜"';
   indexes.renderRoleIndex();
   assert.match(elements.get("#app").innerHTML, /id="searchInput" type="search" value="占卜&quot;"/);
+});
+
+test("the script list and a script's own page use the picture that gives way to a block when it fails", async (t) => {
+  const { indexes, elements, state, load } = await loadCatalog(t);
+  const grid = { innerHTML: "" };
+  elements.set("#scriptGrid", grid);
+  state.scripts = [{ ...scripts[0], image: "https://x.test/a.png" }, { ...scripts[1], image: "" }];
+  indexes.renderScripts();
+  assert.match(grid.innerHTML, /<img src="https:\/\/x\.test\/a\.png"[^>]* data-initial="暗" loading="lazy"/);
+  assert.match(grid.innerHTML, /<span class="script-image-missing" aria-hidden="true">黯<\/span>/);
+
+  const { buildDetailPage } = await load("catalog-details.js");
+  const page = (id) => buildDetailPage("scripts", id, { scripts: state.scripts, roles: [], terms: [], jinxes: [] }).html;
+  assert.match(page("s1"), /<img class="detail-image" src="https:\/\/x\.test\/a\.png"[^>]* data-initial="暗"/);
+  assert.match(page("s2"), /<span class="script-image-missing detail-image" aria-hidden="true">黯<\/span>/);
 });
