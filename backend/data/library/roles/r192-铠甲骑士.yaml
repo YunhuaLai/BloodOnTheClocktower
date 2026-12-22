@@ -86,6 +86,7 @@ abilityData:
         - key: seat1
           type: seat
           label: 第一名（死亡）
+          dies: tonight
           required: true
           optionsSource: null
           options: null

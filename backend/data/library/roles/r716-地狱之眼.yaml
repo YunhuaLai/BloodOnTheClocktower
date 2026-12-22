@@ -90,6 +90,7 @@ abilityData:
         - key: seat1
           type: seat
           label: 第一名玩家
+          dies: maybe
           required: true
           optionsSource: null
           options: null
@@ -100,6 +101,7 @@ abilityData:
         - key: seat2
           type: seat
           label: 第二名玩家
+          dies: maybe
           required: true
           optionsSource: null
           options: null

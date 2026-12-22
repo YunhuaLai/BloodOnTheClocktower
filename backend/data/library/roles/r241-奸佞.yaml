@@ -96,6 +96,7 @@ abilityData:
         - key: second_seat
           type: seat
           label: 第二次行动（白天没投票时）
+          dies: tonight
           required: false
           optionsSource: null
           options: null

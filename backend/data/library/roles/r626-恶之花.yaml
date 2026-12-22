@@ -90,6 +90,7 @@ abilityData:
         - key: seat
           type: seat
           label: 选中的善良玩家
+          dies: maybe
           required: true
           optionsSource: null
           options: null

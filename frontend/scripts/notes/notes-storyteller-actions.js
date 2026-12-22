@@ -258,6 +258,7 @@ function dealRoles(game, selectedRoles, recommended, cover) {
   };
   // The steps ticked off so far were the old characters'.
   delete game.storyteller.nights;
+  delete game.storyteller.marks;
   const setupNoteLines = buildRandomSetupNoteLines(game, selectedRoles, cover);
   game.storyteller.setupNotes = [withoutDealtNotes(game.storyteller.setupNotes, game), ...setupNoteLines]
     .filter(Boolean)

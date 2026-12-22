@@ -52,6 +52,11 @@
   - 不写：拿不准，或字段是笼统的「记录」。向导不会自动带出，由说书人手写。新增角色、导入后重新生成的字段默认就是这样，不会误展示
   - `toldAs`（可选，只能和 `told: true` 一起写）：告知时连同这个值是什么一起说，单独成行，例如空中飞人的四个座位写 `toldAs: 镇民` 等，向导带出「镇民：3号」。玩家不该知道哪个是哪个时（洗衣妇的两个候选）不要写。不必填的留空时不显示，因为可能没有这一类玩家在场
   - 和 `information: false` 的区别：`information` 写在推理模板上，决定涡流能不能让这条记录为假；`told` 写在字段上，只决定夜间向导展示什么，推理不读它。`information: false` 引用的结果字段不能是 `told: true`（`npm run validate:data` 会检查）；反过来，`told: false` 不代表要写 `information: false`
+- `abilityData.interactionSchema.target.fields` 里的座位字段可以加 `dies`：选中的人当晚会不会死。夜间向导平时自己读能力文字（「选择一名玩家：他死亡」），在这一步给出「夜里死亡 / 没有死亡」；只有读错的角色才需要写
+  - `dies: tonight`：会死。确认后没标的，天亮前核对会提醒（食人花生长后的第二名）
+  - `dies: maybe`：看情况。有按钮，但不提醒（浪劫的第二名、画皮）
+  - `dies: never`：不会因此在当晚死，不给按钮
+  - 推理不读它。谁会中毒、醉酒，持续多久，不写在这里，写在下面的 `malfunction_source`；向导按它给出「中毒」「醉酒」按钮并在到期时恢复，没写的角色只提示说书人手动标记
 - `abilityData.deduction.worldEffects`（可选，手写）告诉推理模块这个角色在场时世界可以怎样变化。可以写在任何 `status` 下；没有 `deduction` 的角色先补 `status: world_effect` 和 `effectType`。每项一个 `type`，各类型的字段如下（以 `frontend/scripts/deduction/effects.js` 的 `WORLD_EFFECT_SPEC` 为准，`npm run validate:data` 会校验）：
 
   | `type` | 含义 | 字段 | 例子 |

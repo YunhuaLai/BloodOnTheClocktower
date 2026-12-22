@@ -15,6 +15,7 @@ import { getAssignedSetupAlertRoles, getRoleByLooseName, getCoverNotes, getOverl
 import { asOverlayRole, findOverlayRole, getShownAlignment, splitMarkers } from "./notes-overlay-role.js";
 import { isCoveringRole, isRandomAssignableRole } from "./notes-setup-planner.js";
 import { getStepHint, getStepNote, renderGuide, renderNightRecord } from "./notes-storyteller-guide.js";
+import { describeEndingMarks } from "./notes-storyteller-guide-marks.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
 import { renderDaybreakBar, renderNightfallBar } from "./notes-storyteller-phase-bar.js";
 
@@ -840,7 +841,7 @@ export function renderStorytellerTab(game) {
   return `
     <div class="story-console">
       ${renderStorytellerPrivacyBar(storyteller)}
-      ${isNight ? renderNightOrderPanel(game) : renderNightfallBar(game)}
+      ${isNight ? renderNightOrderPanel(game) : renderNightfallBar(game, describeEndingMarks(game, Number(game.phaseNumber) + 1))}
       ${renderStorytellerGrimoire(game)}
       ${renderPlanner(game)}
       ${isNight ? "" : renderNightOrderPanel(game)}

@@ -1,0 +1,392 @@
+// 夜间向导把死亡和醉毒落到魔典（notes-storyteller-guide-marks.js）：按钮在渲染出来的页面上点（fixtures/guide-page.js）。
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const yaml = require("js-yaml");
+const { openGuide } = require("./fixtures/guide-page");
+
+const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
+const roleFiles = fs.readdirSync(ROLE_DIR);
+const readRole = (id) => yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8"));
+const roles = ["r001", "r004", "r005", "r006", "r007", "r008", "r009", "r011", "r015", "r017", "r021", "r024", "r027", "r028", "r030", "r037", "r038", "r039", "r045", "r059", "r068", "r074", "r080", "r082", "r316"].map(readRole);
+
+const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
+
+// A board, for the steps to come in the order of the night.
+const SCRIPT = {
+  scripts: [{ id: "s001", name: "暗流涌动", roleIds: roles.map((role) => role.id), nightOrder: { first: ["r017", "r005"], other: ["r017", "r021", "r009", "r005", "r006", "r007"] } }],
+  setup: { scriptMode: "script", scriptId: "s001", playerCount: 7 },
+};
+
+/** The guide with buttons of the marks by seat: page.mark(3, "夜里死亡"), page.rows() -> ["3号 占卜师: 夜里死亡*"] (* pressed). */
+async function open(t, seats = SEATS, game = {}) {
+  const page = await openGuide(t, {
+    roles,
+    ...game,
+    seats: Object.fromEntries(Object.entries(seats).map(([seat, value]) =>
+      [seat, { condition: "sober", ...(typeof value === "string" ? { trueRole: value } : value) }])),
+  });
+  const markButtons = () => page.buttons().filter((button) => button.dataset.notesAction === "guide-mark");
+  const seatOf = (button) => page.current().players.find((player) => player.id === button.dataset.markPlayer).seat;
+  page.mark = (seat, text, after = 1000) => {
+    page.wait(after);
+    const button = markButtons().find((item) => seatOf(item) === seat && item.textContent === text);
+    assert.ok(button, `${seat}号 ${text} is on the page`);
+    page.actions.handleNotesAction(button);
+  };
+  page.rows = () => page.html().split('<div class="story-guide-mark"').slice(1).map((row) => {
+    const label = row.match(/<strong>([^<]*)/)[1];
+    return `${label}: ${[...row.matchAll(/<button[^>]*data-mark="[^>]*>([^<]*)/g)].map(([tag, text]) => text + (tag.includes('aria-pressed="true"') ? "*" : "")).join(" ")}`;
+  });
+  page.choose = (role, ...chosen) => {
+    page.goTo(role);
+    chosen.forEach((seat) => page.tap("pick-seat", String(seat)));
+  };
+  page.condition = (seat) => page.player(seat).condition;
+  page.status = (seat) => page.player(seat).status;
+  return page;
+}
+const toDay = (page) => page.load("notes/notes-game-actions.js").then(({ setGamePhase }) =>
+  setGamePhase(page.current(), "day", page.current().phaseNumber));
+const toNight = async (page, number) => {
+  const { setGamePhase } = await page.load("notes/notes-game-actions.js");
+  setGamePhase(page.current(), "night", number);
+  page.render();
+};
+const skipAll = (page) => { while (!/都处理完了/.test(page.title())) page.tap("guide-skip"); };
+const confirmAll = (page) => { while (!/都处理完了/.test(page.title())) page.tap("guide-done"); };
+
+test("the demon's choice: one tap marks the death, the answers for the living follow, one undo takes it back", async (t) => {
+  const page = await open(t, { ...SEATS, 2: "投毒者", 5: "厨师" });
+  page.goTo("小恶魔");
+  assert.deepEqual(page.rows(), [], "nobody chosen, nothing to mark");
+  page.choose("小恶魔", 2);
+  assert.deepEqual(page.rows(), ["2号 投毒者: 夜里死亡 没有死亡"]);
+  assert.equal(page.status(2), "alive", "choosing alone changes nobody");
+
+  page.mark(2, "夜里死亡");
+  assert.equal(page.status(2), "night-dead");
+  assert.deepEqual(page.player(2).death, { phaseType: "night", phaseNumber: 2, cause: "night" });
+  assert.deepEqual(page.rows(), ["2号 投毒者: 夜里死亡* 没有死亡"]);
+  assert.match(page.title(), /小恶魔/, "still the same step");
+
+  page.tap("undo");
+  assert.equal(page.status(2), "alive");
+  assert.equal(page.player(2).death ?? null, null);
+  assert.equal(page.current().storyteller.marks, undefined);
+
+  const answers = () => page.buttons().filter((item) => item.dataset.notesAction === "apply-roleinfo-suggestion").map((item) => item.textContent);
+  page.goTo("共情者");
+  assert.deepEqual(answers(), ["1"]);
+  page.goTo("小恶魔");
+  page.mark(2, "夜里死亡");
+  page.goTo("共情者");
+  assert.deepEqual(answers(), ["0"], "投毒者 on seat 2 is dead: the living neighbours are 7 and 3");
+});
+
+test("pressing again, or 没有死亡, brings the player back", async (t) => {
+  const page = await open(t);
+  page.choose("小恶魔", 3);
+  page.mark(3, "夜里死亡");
+  page.mark(3, "夜里死亡", 100);
+  assert.equal(page.status(3), "night-dead", "the second tap of a double tap does not count");
+  page.mark(3, "夜里死亡");
+  assert.equal(page.status(3), "alive");
+  assert.equal(page.current().storyteller.marks, undefined, "nothing marked, nothing stored");
+
+  page.mark(3, "夜里死亡");
+  page.mark(3, "没有死亡");
+  assert.equal(page.status(3), "alive");
+  assert.deepEqual(page.rows(), ["3号 占卜师: 夜里死亡 没有死亡*"]);
+});
+
+test("a target changed after the mark: the first one is pointed out until it is put right", async (t) => {
+  const page = await open(t);
+  page.choose("小恶魔", 3);
+  page.mark(3, "夜里死亡");
+  page.tap("toggle-seat-picker");
+  page.tap("pick-seat", "6");
+  assert.deepEqual(page.rows(), ["6号 洗衣妇: 夜里死亡 没有死亡", "3号 占卜师: 恢复存活"]);
+  assert.match(page.step(), /标了夜里死亡，但不再是这一步的目标/);
+  page.mark(3, "恢复存活");
+  page.mark(6, "夜里死亡");
+  assert.deepEqual([page.status(3), page.status(6)], ["alive", "night-dead"]);
+  assert.deepEqual(page.rows(), ["6号 洗衣妇: 夜里死亡* 没有死亡"]);
+});
+
+test("天亮前核对 asks for the death that was not marked, with the buttons there, and 没有死亡 is an answer", async (t) => {
+  const page = await open(t);
+  page.choose("小恶魔", 3);
+  page.tap("guide-done");
+  assert.match(page.html(), /4号 小恶魔 · 3号还没标记死亡/, "in the folded review while the night goes on");
+  skipAll(page);
+  assert.deepEqual(page.rows(), ["3号 占卜师: 夜里死亡 没有死亡"]);
+  assert.match(page.html(), /这些和魔典对不上/);
+  page.dialogs.answer = false;
+  page.tap("guide-finish");
+  assert.match(page.dialogs.confirm.at(-1), /3号还没标记死亡/);
+  assert.equal(page.current().phaseType, "night");
+
+  page.mark(3, "没有死亡");
+  assert.deepEqual(page.rows(), []);
+  assert.match(page.title(), /都处理完了/, "still at the end of the night");
+  page.tap("guide-finish");
+  assert.doesNotMatch(page.dialogs.confirm.at(-1), /标记/);
+});
+
+test("a skipped step, a poisoned demon and a death that depends are not asked about", async (t) => {
+  const page = await open(t, { ...SEATS, 4: { trueRole: "小恶魔", condition: "poisoned" }, 7: "赌徒" });
+  page.choose("小恶魔", 3);
+  assert.deepEqual(page.rows(), ["3号 占卜师: 夜里死亡 没有死亡"], "the storyteller may know better");
+  page.choose("赌徒", 1);
+  assert.deepEqual(page.rows(), ["自己 7号 赌徒: 夜里死亡 没有死亡"], "whoever guesses wrong dies");
+  confirmAll(page);
+  assert.deepEqual(page.rows(), []);
+  assert.doesNotMatch(page.html(), /还没标记/);
+});
+
+test("whoever acted before being killed is not asked about again, and 守鸦人 gets the step of the night", async (t) => {
+  const page = await open(t, { ...SEATS, 6: "守鸦人" }, SCRIPT);
+  page.goTo("投毒者");
+  page.tap("pick-seat", "1");
+  page.mark(1, "中毒");
+  page.tap("guide-done");
+  page.choose("小恶魔", 5);
+  assert.match(page.step(), /他死亡时，1号同时恢复/, "what the death will end is said beforehand");
+  page.mark(5, "夜里死亡");
+  assert.equal(page.condition(1), "sober", "a dead 投毒者 poisons nobody");
+  assert.doesNotMatch(page.html(), /已行动，请核对已死亡/);
+  page.mark(5, "夜里死亡");
+  assert.equal(page.condition(1), "poisoned", "the death taken back, so is the recovery");
+
+  page.mark(5, "没有死亡");
+  assert.equal(page.condition(1), "poisoned");
+  page.tap("toggle-seat-picker");
+  page.tap("pick-seat", "6");
+  page.mark(6, "夜里死亡");
+  assert.match(page.title(), /小恶魔/, "the guide stays where it is");
+  page.tap("guide-done");
+  assert.match(page.title(), /守鸦人/);
+  assert.doesNotMatch(page.step(), /死亡当晚才唤醒/);
+});
+
+test("投毒者: one tap, the next target frees the last, and 入夜 heals", async (t) => {
+  const page = await open(t);
+  page.choose("投毒者", 1);
+  assert.deepEqual(page.rows(), ["1号 共情者: 中毒 没有中毒"]);
+  page.mark(1, "中毒");
+  assert.equal(page.condition(1), "poisoned");
+  page.goTo("共情者");
+  assert.match(page.step(), /中毒/);
+
+  page.goTo("投毒者");
+  page.tap("toggle-seat-picker");
+  page.tap("pick-seat", "3");
+  assert.deepEqual(page.rows(), ["3号 占卜师: 中毒 没有中毒", "1号 共情者: 恢复健康"]);
+  page.mark(3, "中毒");
+  assert.deepEqual([page.condition(1), page.condition(3)], ["sober", "poisoned"]);
+
+  confirmAll(page);
+  page.tap("guide-finish");
+  assert.equal(page.condition(3), "poisoned", "all of the next day");
+  assert.match(page.app.innerHTML, /入夜时恢复：3号 中毒（投毒者）/);
+  page.tap("begin-night");
+  assert.equal(page.current().phaseNumber, 3);
+  assert.equal(page.condition(3), "sober");
+  assert.equal(page.current().storyteller.marks, undefined);
+  page.tap("undo");
+  assert.deepEqual([page.current().phaseType, page.condition(3)], ["day", "poisoned"], "one undo takes back both");
+});
+
+test("a condition set by hand is left alone", async (t) => {
+  const page = await open(t, { ...SEATS, 3: { trueRole: "占卜师", condition: "drunk" } });
+  page.choose("投毒者", 3);
+  page.mark(3, "中毒");
+  page.mark(3, "中毒");
+  assert.equal(page.condition(3), "drunk", "back to what it was");
+  page.mark(3, "中毒");
+  page.player(3).condition = "drunk";
+  await toDay(page);
+  await toNight(page, 3);
+  assert.equal(page.condition(3), "drunk", "changed since by the storyteller");
+  assert.equal(page.current().storyteller.marks, undefined);
+
+  // Whoever is poisoned already has nothing to be marked.
+  page.player(1).condition = "poisoned";
+  page.choose("投毒者", 1);
+  assert.deepEqual(page.rows(), []);
+});
+
+test("两种醉毒叠在一个人身上，先到期的不带走另一个", async (t) => {
+  const page = await open(t, { ...SEATS, 6: "侍臣", 7: "旅店老板" });
+  page.goTo("侍臣");
+  page.type('data-roleinfo-field="role"', "共情者");
+  page.render();
+  assert.deepEqual(page.rows(), ["1号 共情者: 醉酒 没有醉酒"]);
+  page.mark(1, "醉酒");
+  page.choose("投毒者", 1);
+  page.mark(1, "中毒");
+  assert.equal(page.condition(1), "poisoned");
+  await toDay(page);
+  await toNight(page, 3);
+  assert.equal(page.condition(1), "drunk", "three nights and days");
+  await toDay(page);
+  await toNight(page, 4);
+  assert.equal(page.condition(1), "drunk");
+  await toDay(page);
+  await toNight(page, 5);
+  assert.equal(page.condition(1), "sober");
+});
+
+test("侍臣 dies: whoever he made drunk is sober at once", async (t) => {
+  const page = await open(t, { ...SEATS, 6: "侍臣" });
+  page.goTo("侍臣");
+  page.type('data-roleinfo-field="role"', "占卜师");
+  page.render();
+  page.mark(3, "醉酒");
+  page.choose("小恶魔", 6);
+  page.mark(6, "夜里死亡");
+  assert.equal(page.condition(3), "sober");
+
+  // Marked in the grimoire instead: said at the end of the night, done with 天亮.
+  page.mark(6, "夜里死亡");
+  assert.equal(page.condition(3), "drunk");
+  page.player(6).status = "executed";
+  confirmAll(page);
+  assert.match(page.html(), /来源已死亡，天亮时恢复：3号 醉酒（侍臣）/);
+  await toDay(page);
+  assert.equal(page.condition(3), "sober");
+});
+
+test("水手 and 旅店老板: either of two, whichever is tapped last", async (t) => {
+  const page = await open(t, { ...SEATS, 6: "水手", 7: "旅店老板" });
+  page.choose("水手", 2);
+  assert.deepEqual(page.rows(), ["2号 厨师: 醉酒", "自己 6号 水手: 醉酒"]);
+  page.mark(2, "醉酒");
+  page.mark(6, "醉酒");
+  assert.deepEqual([page.condition(2), page.condition(6)], ["sober", "drunk"]);
+
+  page.choose("旅店老板", 1, 3);
+  assert.deepEqual(page.rows(), ["1号 共情者: 醉酒", "3号 占卜师: 醉酒"]);
+  page.tap("guide-done");
+  assert.match(page.html(), /旅店老板 · 1号、3号还没标记醉酒/);
+  page.goTo("旅店老板");
+  page.mark(3, "醉酒");
+  assert.doesNotMatch(page.html(), /还没标记醉酒/);
+
+  page.choose("小恶魔", 1);
+  assert.match(page.step(), /7号 旅店老板今晚也选了他/);
+});
+
+test("普卡: the last one poisoned dies and recovers when the next is chosen", async (t) => {
+  const page = await open(t, { ...SEATS, 4: "普卡", 5: "投毒者" });
+  page.choose("普卡", 1);
+  assert.deepEqual(page.rows(), ["1号 共情者: 中毒 没有中毒"], "nobody dies of it tonight");
+  page.mark(1, "中毒");
+  await toDay(page);
+  page.render();
+  assert.doesNotMatch(page.app.innerHTML, /入夜时恢复/);
+  await toNight(page, 3);
+  assert.equal(page.condition(1), "poisoned", "until 普卡 acts again");
+
+  page.choose("普卡", 2);
+  assert.deepEqual(page.rows(), ["1号 共情者: 夜里死亡 没有死亡", "2号 厨师: 中毒 没有中毒"]);
+  page.mark(2, "中毒");
+  page.mark(1, "夜里死亡");
+  assert.deepEqual([page.status(1), page.condition(1), page.condition(2)], ["night-dead", "sober", "poisoned"]);
+  page.mark(1, "没有死亡");
+  assert.deepEqual([page.status(1), page.condition(1)], ["alive", "sober"], "kept alive, he recovers all the same");
+  page.mark(1, "没有死亡");
+  assert.equal(page.condition(1), "poisoned", "undecided again");
+});
+
+test("亡骨魔: a minion killed poisons one of the townsfolk next to him", async (t) => {
+  const page = await open(t, { ...SEATS, 4: "亡骨魔" });
+  page.choose("亡骨魔", 5);
+  assert.deepEqual(page.rows(), ["5号 投毒者: 夜里死亡 没有死亡"]);
+  page.mark(5, "夜里死亡");
+  assert.deepEqual(page.rows(), ["5号 投毒者: 夜里死亡* 没有死亡", "6号 洗衣妇: 中毒", "3号 占卜师: 中毒"]);
+});
+
+test("诺-达鲺 poisons the nearest townsfolk, 莽夫 whoever chose him first", async (t) => {
+  const page = await open(t, { 1: "共情者", 2: "投毒者", 3: "占卜师", 4: "诺-达鲺", 5: "莽夫", 6: "洗衣妇", 7: "送葬者" });
+  page.choose("诺-达鲺");
+  assert.deepEqual(page.rows(), ["6号 洗衣妇: 中毒 没有中毒", "3号 占卜师: 中毒 没有中毒"]);
+  page.mark(3, "中毒");
+  page.mark(6, "中毒");
+  page.choose("占卜师", 5, 1);
+  assert.deepEqual(page.rows(), ["自己 3号 占卜师: 醉酒 没有醉酒"]);
+  page.mark(3, "醉酒");
+  assert.equal(page.condition(3), "drunk");
+  await toDay(page);
+  await toNight(page, 3);
+  assert.deepEqual([page.condition(3), page.condition(6)], ["poisoned", "poisoned"], "the poison lasts as long as the demon");
+  page.goTo("诺-达鲺");
+  assert.deepEqual(page.rows(), [], "nothing new to mark");
+
+});
+
+test("whoever only acts out an ability marks nobody", async (t) => {
+  const page = await open(t, { ...SEATS, 7: { trueRole: "小恶魔", storytellerNotes: "是疯子" } });
+  page.goTo("7号 小恶魔");
+  page.tap("pick-seat", "3");
+  assert.deepEqual(page.rows(), []);
+});
+
+test("behind the shield nothing is said and nothing is marked", async (t) => {
+  const page = await open(t);
+  page.choose("投毒者", 1);
+  page.mark(1, "中毒");
+  const button = page.buttons().find((item) => item.dataset.notesAction === "guide-mark");
+  await toDay(page);
+  page.current().storyteller.privacyShield = true;
+  page.render();
+  assert.doesNotMatch(page.app.innerHTML, /入夜时恢复|guide-mark/);
+  // 时间线 is looked at with the players: its 入夜 bar never says who was poisoned.
+  page.current().storyteller.privacyShield = false;
+  page.state.notes.ui.activeTab = "timeline";
+  page.render();
+  assert.match(page.app.innerHTML, /begin-night/);
+  assert.doesNotMatch(page.app.innerHTML, /入夜时恢复/);
+  await toNight(page, 3);
+  page.current().storyteller.privacyShield = true;
+  page.wait(1000);
+  page.actions.handleNotesAction(button);
+  assert.equal(page.condition(1), "sober");
+});
+
+test("the marks are stored when there are some, cleaned when read, and never published", async (t) => {
+  const page = await open(t);
+  const { normalizeGame } = page.notes;
+  assert.equal("marks" in normalizeGame(structuredClone(page.current()), 0).storyteller, false);
+  page.choose("小恶魔", 3);
+  page.mark(3, "夜里死亡");
+  page.choose("投毒者", 1);
+  page.mark(1, "中毒");
+  const stored = structuredClone(page.current());
+  const [dead, poisoned] = stored.storyteller.marks;
+  assert.deepEqual(dead, { kind: "dead", playerId: page.player(3).id, by: JSON.stringify([page.player(4).id, "r021"]), night: 2 });
+  assert.deepEqual(poisoned, { kind: "poisoned", playerId: page.player(1).id, by: JSON.stringify([page.player(5).id, "r017"]), night: 2, before: "sober" });
+  assert.deepEqual(normalizeGame(stored, 0).storyteller.marks, [dead, poisoned]);
+
+  stored.storyteller.marks = [null, { kind: "gone" }, { ...poisoned, before: "?", extra: 1 }, { ...dead, night: "2" }, dead];
+  assert.deepEqual(normalizeGame(stored, 0).storyteller.marks, [poisoned, dead].map((mark) => ({ ...mark })));
+  assert.equal("marks" in normalizeGame({ ...stored, storyteller: { marks: "x" } }, 0).storyteller, false);
+  assert.doesNotThrow(() => normalizeGame({ ...stored, storyteller: null }, 0));
+
+  const { createSharePayload } = await page.load("notes/notes-share.js");
+  const { projectBoard } = await page.load("notes/notes-board.js");
+  for (const text of [JSON.stringify(createSharePayload(page.current())), JSON.stringify(projectBoard(page.current()))]) {
+    assert.doesNotMatch(text, /"marks"|poisoned|r017|小恶魔/);
+  }
+});
+
+test("a new deal forgets the marks", async (t) => {
+  const page = await open(t);
+  page.choose("投毒者", 1);
+  page.mark(1, "中毒");
+  page.tap("random-assign-roles");
+  assert.equal(page.current().storyteller.marks, undefined);
+  assert.ok(page.current().players.every((player) => player.condition === "sober"));
+});

@@ -1,0 +1,93 @@
+// 夜里的能力会让谁死、让谁中毒或醉酒：读角色数据得出，供夜间向导把结果落到魔典。这里只读角色，不碰对局。
+//
+// Deaths are read from the ability text, for no data says more than "somebody dies". Where the text reads wrong the
+// target field says it itself: `dies: tonight | maybe | never` (backend/data/library/TEMPLATES.md).
+// Poisonings come from the `malfunction_source` world effect alone, which also says how long they last.
+
+export const isSeatField = (field) => ["seat", "player"].includes(field?.type);
+
+// A death that is not tonight's: 「如果他明天白天发起提名，他死亡」「他在下个夜晚死亡」.
+const LATER = /明天|白天|下个|下次|下一|第三|处决|提名|直到/;
+// One that depends: 「如果他是爪牙，他死亡」「其中一名玩家死亡」.
+const DOUBTFUL = /如果|若|否则|可能|其中|他们中|之一|秘密|首个/;
+const THEM = "(?:他们|她们|他|她|该玩家|这些玩家)";
+const VICTIM = new RegExp(
+  `${THEM}(?:会|将|都|全部|立刻|立即|便|则|当晚|今晚|在当晚)*(?:死亡|死去)|将${THEM}杀[害死]|(?:其中|他们中)一名玩家死亡|则都死亡|你们两个可能同时死亡`);
+const ACTOR = /你(?:会|将|也|立刻|当晚)*死亡|你们两个可能同时死亡/;
+
+const clean = (text) => String(text || "")
+  .replace(/[[【［][^\]】］]*[\]】］]/g, "")
+  .replace(/\s+/g, "")
+  .replace(/:/g, "：")
+  .replace(/,/g, "，")
+  .replace(/;/g, "；");
+
+/** Whether whoever `pattern` stands for dies of the choice: "tonight", "maybe" (the text gives a condition) or "". */
+function readDeath(ability, pattern) {
+  const sentences = clean(ability).split(/[。；]/);
+  const found = sentences.flatMap((sentence, index) => {
+    const choice = sentence.match(/选择[^：，。]*玩家/);
+    if (!choice) return [];
+    // 月之子: 「…选择一名存活的玩家。如果他是善良的，在当晚他会死亡」: the condition may be a sentence of its own.
+    return [sentence.slice(choice.index + choice[0].length), sentences[index + 1] || ""].flatMap((text, isNext) => {
+      const death = text.match(pattern);
+      const before = death ? text.slice(0, death.index) : "";
+      // 「如果他今晚死亡，…」 is what something else depends on.
+      if (!death || /(?:如果|若|当)$/.test(before) || LATER.test(before + death[0])) return [];
+      const depends = DOUBTFUL.test(before + death[0]);
+      return isNext && !depends ? [] : [depends ? "maybe" : "tonight"];
+    });
+  });
+  return found.includes("tonight") ? "tonight" : found[0] || "";
+}
+
+const KILLS = /攻击|击杀|刺杀|杀|死亡/;
+const KILLS_NOT = /下毒|中毒|醉酒|宿主|疯狂|交换|查验|保护|守护|加入|选中|得知|能力|复活/;
+
+/**
+ * The target fields whose player dies tonight: { [field key]: "tonight" | "maybe" }. For "maybe" there is a button,
+ * but leaving it alone is an answer too.
+ */
+export function getDeathFields(role) {
+  const seats = (role?.abilityData?.interactionSchema?.target?.fields || []).filter(isSeatField);
+  const read = readDeath(role?.ability, VICTIM);
+  const isNamed = seats.some((field) => KILLS.test(field.label));
+  return Object.fromEntries(seats.flatMap((field) => {
+    const isHit = isNamed ? KILLS.test(field.label) : !KILLS_NOT.test(field.label);
+    // 军团: the storyteller, not the ability, picks who dies, and writes them down under that very name.
+    const dies = field.dies || (field.label === "当晚死亡" ? "tonight" : isHit ? read : "");
+    return dies && dies !== "never" ? [[field.key, dies]] : [];
+  }));
+}
+
+/** Whether whoever acts may die of the choice (赌徒, 流莺). */
+export const mayDieOfChoice = (role) => Boolean(readDeath(role?.ability, ACTOR));
+
+/** The role's poisonings, as its data has them (../deduction/effects.js: WORLD_EFFECT_SPEC). */
+export function getMalfunctions(role) {
+  return (role?.abilityData?.deduction?.worldEffects || []).filter((effect) => effect?.type === "malfunction_source");
+}
+
+/** Whether the role poisons or intoxicates somebody without its data saying whom and for how long. */
+export const hasUnknownMalfunction = (role) =>
+  role?.abilityData?.deduction?.effectType === "poison_drunk" && !getMalfunctions(role).length;
+
+/** Whether whom the role chooses is kept safe for the night, not from an execution: worth knowing before they are marked. */
+export const isProtector = (role) => !/处决/.test(role?.ability || "") &&
+  (role?.abilityData?.interactionSchema?.target?.fields || []).some((field) => isSeatField(field) && /保护|守护/.test(field.label));
+
+export const actsWhenDead = (role) => /即使你?已(?:经)?死亡/.test(clean(role?.ability));
+
+// How many nights after its own an effect of a chosen night still lasts. The others go by their source (until_next_night:
+// by its next choice, or by the night after at the latest).
+const NIGHTS_AFTER = { until_dusk: 0, until_next_night: 1, until_tomorrow_dusk: 1, three_nights: 2 };
+
+/** Whether an effect that began on night `from` has worn off by night / day `phaseNumber`. */
+export function hasWornOff(effect, from, phaseNumber) {
+  const nights = NIGHTS_AFTER[effect?.lasts || "until_dusk"];
+  return nights !== undefined && phaseNumber > from + nights;
+}
+
+/** Whether the effect ends with its source: whoever dies loses the ability, and what it was doing with it. */
+export const endsWithSource = (role, effect) =>
+  effect?.lasts !== "rest_of_game" && effect?.trigger !== "source_death" && !actsWhenDead(role);

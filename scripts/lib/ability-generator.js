@@ -274,6 +274,21 @@ function carryToldMarks(before, after) {
   return after;
 }
 
+/** Keep the hand-set `dies` of the target seats that come out the same again, like `told`. Mutates and returns `after`. */
+function carryDeathMarks(before, after) {
+  const oldFields = before?.interactionSchema?.target?.fields || [];
+  const target = after?.interactionSchema?.target;
+  if (target?.fields) {
+    target.fields = target.fields.map((field) => {
+      const old = oldFields.find((item) => item.key === field.key && item.type === field.type);
+      if (!old?.dies) return field;
+      const { key, type, label, ...rest } = field;
+      return { key, type, label, dies: old.dies, ...rest };
+    });
+  }
+  return after;
+}
+
 /** Labels written by this generator, the regex importer before it and the clean-up rules. */
 const GENERATED_FIELD_LABELS = new Set([
   "目标号码", "号码", "死亡玩家号码", "记录", "身份", "目标身份", "选择身份", "选择角色", "猜测角色", "声明角色",
@@ -1045,6 +1060,7 @@ function makeRoleAbilityData(roleData, officialRole = {}) {
 module.exports = {
   GENERATED_FIELD_TYPES,
   carryFieldAliases,
+  carryDeathMarks,
   carryToldMarks,
   classifyLearnObject,
   findChoices,

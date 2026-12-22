@@ -6,6 +6,7 @@ import { getNotesSpaceId } from "../notes-state.js";
 import { acknowledgeLegacyNotesChange, clampNumber, clearLegacyNotesCopies, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, createLegacyCopiesBackup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getLegacyNotesCleanup, getDefaultTravellerJoinedDay, getNotesSpaceToken, getUnreadGames, importNotesBackup, previewNotesImport, markNotesSetupDraftEdited, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getGameScript, getSetupFabledRoleOptions, isFabledRole, isTravellerRole } from "../notes-claims.js";
 import { remapGameSeats } from "./notes-seat-remap.js";
+import { endMarks } from "./notes-storyteller-guide-marks.js";
 import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
 import { findAcquiredRole } from "./notes-acquired-abilities.js";
 import { createNominationRecord, getDayRecord, normalizeAliveCount, normalizeSeatValue, syncAutoExecutionStatuses, touchDayPublicRecord } from "./notes-day-records.js";
@@ -1127,6 +1128,7 @@ export function setGamePhase(game, phaseType, phaseNumber) {
   if (toIndex > fromIndex && (game.phaseType === "day" || toIndex - fromIndex > 1)) {
     game.players.forEach(player => { player.newRoleFirstNight = false; });
   }
+  if (toIndex > fromIndex) endMarks(game);
   return true;
 }
 
