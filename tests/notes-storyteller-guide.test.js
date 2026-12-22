@@ -8,7 +8,7 @@ const { openGuide } = require("./fixtures/guide-page");
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
-const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r370", "r506", "r524", "r608", "r656"].map((id) =>
+const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r248", "r370", "r506", "r524", "r608", "r656"].map((id) =>
   yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8")));
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
@@ -329,6 +329,19 @@ test("空中飞人 is told which player is of which type; a type nobody has is l
   assert.equal(told({ townsfolk: "7", minion: "5", demon: "4" }), "镇民：7号\n爪牙：5号\n恶魔：4号");
   assert.equal(told({ townsfolk: "7", outsider: "1", demon: "4" }), "", "a minion is always in play");
   assert.equal(told({}), "");
+});
+
+test("巫师学徒: any of the four character types, or none of them", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 6: "巫师学徒" });
+  page.goTo("巫师学徒");
+  const types = page.buttons().filter((button) => button.dataset.roleinfoField === "character_type");
+  assert.deepEqual(types.map((button) => button.value), ["townsfolk", "outsider", "minion", "demon"], "标记 is no character type");
+  assert.equal(page.step().match(/notes-roleinfo-field--wide/g).length, 4, "the names do not fit in half a row");
+
+  page.tap("set-roleinfo-field", "爪牙");
+  assert.equal(page.message(), "爪牙", "one type is enough");
+  page.tap("set-roleinfo-field", "都没有");
+  assert.equal(page.message(), "都没有");
 });
 
 test("或者没有: the one switch is a whole answer", async (t) => {

@@ -216,7 +216,7 @@ function getRoleInfoFieldOptions(field, game) {
 
   if (field.type === "character_type") {
     return roleTypeOrder
-      .filter((type) => type !== "fabled" && type !== "traveller" && type !== "traveler")
+      .filter((type) => !["fabled", "traveller", "traveler", "token"].includes(type))
       .map((type) => ({
         value: type,
         label: typeLabels[type] || type,
@@ -532,12 +532,17 @@ function getFieldWrapperTag(field) {
   return usesButtonControl(field) ? "div" : "label";
 }
 
+// 镇民 / 外来者 / 爪牙 / 恶魔 are cut short in half a phone-width row, so these buttons get a row of their own.
+function getFieldWidthClass(field) {
+  return field?.type === "character_type" ? " notes-roleinfo-field--wide" : "";
+}
+
 export function renderRoleInfoFieldControl(sectionKey, rowIndex, field, value, game, maxSeat, phase = null, disabled = false) {
   const tag = getFieldWrapperTag(field);
   // An exclusive switch carries its own label on the button; the caption reads "或" (… or there is none).
   const caption = isExclusiveField(field) ? "或" : field.label;
   return `
-    <${tag} class="notes-roleinfo-field${disabled ? " is-disabled" : ""}">
+    <${tag} class="notes-roleinfo-field${getFieldWidthClass(field)}${disabled ? " is-disabled" : ""}">
       <span>${escapeHtml(caption)}</span>
       ${renderRoleInfoFieldElement(sectionKey, rowIndex, field, value, game, maxSeat, phase, disabled)}
     </${tag}>
@@ -708,7 +713,7 @@ function renderCompactRows(rows, game, maxSeat) {
                 const cell = row.cells[0];
                 const phase = { phaseType: row.phaseType, phaseNumber: row.phaseNumber };
                 return `
-                  <${tag} class="notes-roleinfo-field notes-roleinfo-field--stacked${row.isCurrent ? " notes-roleinfo-field--current" : ""}">
+                  <${tag} class="notes-roleinfo-field notes-roleinfo-field--stacked${getFieldWidthClass(cell.field)}${row.isCurrent ? " notes-roleinfo-field--current" : ""}">
                     <span>${escapeHtml(row.label)}</span>
                     ${renderRoleInfoFieldElement(cell.section, row.entryIndex, cell.field, cell.value, game, maxSeat, phase)}
                   </${tag}>

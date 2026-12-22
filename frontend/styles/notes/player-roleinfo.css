@@ -452,6 +452,11 @@
   font-weight: 800;
 }
 
+/* A field that needs the whole row, whatever the number of columns. */
+.notes-roleinfo-field--wide {
+  grid-column: 1 / -1;
+}
+
 .notes-roleinfo-field span {
   line-height: 1.1;
 }
