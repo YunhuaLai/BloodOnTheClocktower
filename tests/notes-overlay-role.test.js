@@ -55,6 +55,17 @@ test("published scripts: a first-night step never falls back to what the role do
   assert.deepEqual(wrong, []);
 });
 
+test("published scripts: every character is listed once, and once in each night", () => {
+  // 含光承影 had the same 世界法则 five times, 阴尸镇 its 回光返照 both as a traveller and as a fabled.
+  const twice = (ids) => ids.filter((id, index) => ids.indexOf(id) !== index);
+  const wrong = scripts.flatMap(({ id, roleIds, travellerIds, fabledIds, nightOrder }) => [
+    ...twice([roleIds, travellerIds, fabledIds].flatMap((ids) => ids || [])),
+    ...twice(nightOrder?.first || []),
+    ...twice(nightOrder?.other || []),
+  ].map((roleId) => `${id} ${roleId}`));
+  assert.deepEqual(wrong, []);
+});
+
 test("众星捧月: 绮月 and 凶星 have their own steps from the second night, next to the ones that are acted out", async (t) => {
   const page = await openScript(t, "s041", 8, ECLIPSE);
   assert.deepEqual([...steps(page, 1), ...steps(page, 3)], ["1号 共情者（装样子）", "3号 占卜师（装样子）"]);

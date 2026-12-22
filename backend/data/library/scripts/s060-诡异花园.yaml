@@ -52,6 +52,7 @@ travellerIds:
   - r678
   - r679
 fabledIds:
+  - r644
   - r671
   - r672
   - r673
@@ -59,7 +60,6 @@ fabledIds:
   - r675
   - r676
   - r677
-  - r3262
 nightOrder:
   first:
     - r665
@@ -70,6 +70,7 @@ nightOrder:
     - r649
     - r648
   other:
+    - r644
     - r655
     - r661
     - r662
