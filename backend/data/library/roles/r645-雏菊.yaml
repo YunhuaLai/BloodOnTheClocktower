@@ -59,9 +59,9 @@ abilityData:
       reviewedAt: '2026-12-22'
       scope: 已上架未核对角色第一批（按中文原文核对）
     timing:
-      phase: each_night
+      phase: first_night
       event: null
-      frequency: variable
+      frequency: once
     actor:
       drivenBy: player
     operations:
@@ -72,9 +72,9 @@ abilityData:
         targetSource: target
   abilityMeta:
     pageType: pick_and_record
-    phaseTiming: each_night
+    phaseTiming: first_night
     eventTiming: null
-    usagePattern: variable
+    usagePattern: once
     activationMode: active
     drivenBy: player
     recordable: true
@@ -206,7 +206,7 @@ abilityData:
           min: null
           max: null
           placeholder: null
-          nightScope: later
+          toldAs: 正确的身份
         - key: right2
           type: role
           label: 正确身份2（生长后）
@@ -217,7 +217,7 @@ abilityData:
           min: null
           max: null
           placeholder: null
-          nightScope: later
+          toldAs: 正确的身份
         - key: right3
           type: role
           label: 正确身份3（生长后）
@@ -228,7 +228,7 @@ abilityData:
           min: null
           max: null
           placeholder: null
-          nightScope: later
+          toldAs: 正确的身份
   deduction:
     status: manual
     source: manual

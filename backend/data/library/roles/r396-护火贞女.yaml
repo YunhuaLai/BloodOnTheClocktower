@@ -93,7 +93,7 @@ abilityData:
           type: role
           label: 善良角色
           told: true
-          required: false
+          required: true
           optionsSource: current_script_roles
           options: null
           min: null
@@ -105,7 +105,7 @@ abilityData:
           type: role
           label: 邪恶角色
           told: true
-          required: false
+          required: true
           optionsSource: current_script_roles
           options: null
           min: null

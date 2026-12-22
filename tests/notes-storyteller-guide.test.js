@@ -8,7 +8,7 @@ const { openGuide } = require("./fixtures/guide-page");
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
-const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r139", "r182", "r188", "r248", "r370", "r506", "r524", "r536", "r608", "r645", "r656", "r1965"].map((id) =>
+const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r139", "r182", "r188", "r248", "r254", "r258", "r370", "r396", "r477", "r506", "r509", "r524", "r533", "r536", "r579", "r608", "r645", "r656", "r700", "r1965"].map((id) =>
   yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8")));
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
@@ -426,6 +426,47 @@ test("an ability that need not have told anything tonight is not pointed out at 
   assert.doesNotMatch(review("植物学家", 2), /结果/);
   assert.equal(review("植物学家", 2, {}, { seat: "3" }), "没有记录结果");
   assert.equal(review("共情者", 2), "没有记录结果", "one that acts every night is");
+  for (const [roleName, half] of [["守秘人", { seat: "2" }], ["护火贞女", { good_role: "厨师" }], ["画家"]]) {
+    assert.equal(review(roleName, 1), "没有记录结果", roleName);
+    assert.equal(review(roleName, 2), "", roleName);
+    if (half) assert.equal(review(roleName, 2, half), "结果没有填齐", roleName);
+  }
+  assert.equal(review("画家", 2, {}, { seat: "3" }), "", "a guess that was wrong");
+  for (const roleName of ["船长", "大主教", "幽灵猎人"]) assert.equal(review(roleName, 2), "", roleName);
+  assert.equal(review("船长", 2, {}, { seat: "3" }), "没有记录结果");
+});
+
+test("画家: his guesses begin on the first day, so the first night asks for no seat", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 6: "画家" }, { phaseType: "night", phaseNumber: 1 });
+  page.goTo("画家");
+  assert.doesNotMatch(page.step(), /白天猜测的玩家|data-notes-action="pick-seat"/);
+  page.current().phaseNumber = 2;
+  page.render();
+  page.goTo("画家");
+  assert.match(page.step(), /白天猜测的玩家/);
+});
+
+test("忏悔者: both players the changed demon chooses are written down on every night after the death", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 6: { trueRole: "忏悔者", status: "night-dead", death: { phaseType: "night", phaseNumber: 2 } } }, { phaseType: "night", phaseNumber: 3 });
+  page.goTo("忏悔者");
+  page.tap("pick-seat", "1");
+  page.tap("pick-seat", "2");
+  assert.deepEqual(page.player(6).roleInfo.records.map((record) => [record.phaseNumber, record.targetEntries]), [[3, [{ seat1: "1", seat2: "2" }]]]);
+  page.tap("guide-done");
+  skipAll(page);
+  assert.doesNotMatch(page.html(), /忏悔者 · /);
+});
+
+test("the player page after a death: 雏菊 still has the first night, 魔女 the night at hand", async (t) => {
+  const page = await loadGuide(t);
+  const { buildRoleInfoForm } = await page.load("notes/notes-role-info-form.js");
+  const rows = (id, status) => {
+    const { abilityData } = roles.find((role) => role.id === id);
+    return buildRoleInfoForm({ abilityData, roleInfo: { records: [] }, player: { status }, game: { phaseType: "night", phaseNumber: 3 } }).rows.map((row) => row.label);
+  };
+  assert.deepEqual(rows("r645", "night-dead"), ["第 1 夜"]);
+  assert.deepEqual(rows("r645", "alive"), ["第 1 夜"]);
+  assert.deepEqual(rows("r258", "executed"), ["第 3 夜"]);
 });
 
 test("或者没有: the one switch is a whole answer", async (t) => {

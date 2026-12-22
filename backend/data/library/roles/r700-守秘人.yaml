@@ -93,17 +93,19 @@ abilityData:
           type: seat
           label: 善良玩家
           told: true
-          required: false
+          required: true
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
+          seatFilter:
+            - alive
         - key: role
           type: role
           label: 他的角色
           told: true
-          required: false
+          required: true
           optionsSource: current_script_roles
           options: null
           min: null
