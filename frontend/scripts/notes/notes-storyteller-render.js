@@ -1,9 +1,9 @@
 import { getJinxesForRoleIds } from "../catalog-helpers.js";
-import { getClaimRoleOptions, getGameScript } from "../notes-claims.js";
+import { getClaimRoleOptions, getGameScript, getRoomFabledRoleOptions } from "../notes-claims.js";
 import { createDefaultStorytellerState, getDraftOrPlayer } from "../notes-state.js";
 import { noteAlignmentOptions, noteConditionOptions, noteStatusOptions, state, typeLabels } from "../state.js";
 import { escapeHtml, getOptionLabel, renderSelectOptions } from "../utils.js";
-import { formatPhaseLabel, getAliveCount, getPlayerLabel, getStandardSetup, getTotalPlayerCount, getTravellerPlayers, isTravellerPlayer } from "./notes-core.js";
+import { formatPhaseLabel, getAliveCount, getPlayerLabel, getResidentPlayers, getStandardSetup, getTotalPlayerCount, getTravellerPlayers, isTravellerPlayer } from "./notes-core.js";
 import { renderPlayerCycleField } from "./notes-player-render.js";
 import { getRoleInfoPhaseRowLabel } from "./notes-role-info-form.js";
 import { renderAcquiredAbilities } from "./notes-acquired-render.js";
@@ -13,7 +13,7 @@ import { renderDeathEditor } from "./notes-death-render.js";
 import { ensureRoleInfoMatchesClaim, formatRoleInfoPairText, formatRoleInfoRowTexts, getRoleInfoNode, getRoleInfoRows } from "./notes-role-info.js";
 import { getAssignedSetupAlertRoles, getRoleByLooseName, getCoverNotes, getOverlayMarkers, getRoleSetupNotes, getScriptIdentityOverlayRoles } from "./notes-storyteller-actions.js";
 import { asOverlayRole, findOverlayRole, getShownAlignment, splitMarkers } from "./notes-overlay-role.js";
-import { isCoveringRole, isRandomAssignableRole } from "./notes-setup-planner.js";
+import { getAllowedSetup, isCoveringRole, isRandomAssignableRole } from "./notes-setup-planner.js";
 import { getStepHint, getStepNote, renderGuide, renderNightRecord } from "./notes-storyteller-guide.js";
 import { describeEndingMarks } from "./notes-storyteller-guide-marks.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
@@ -60,29 +60,44 @@ function getRoleBadgeClass(role) {
 }
 
 function getStorytellerSetupSummary(game) {
-  const config = getStandardSetup(game.playerCount);
-  const counts = game.players.filter((player) => !isTravellerPlayer(player)).reduce(
-    (result, player) => {
-      // A 是X marker (酒鬼 ...) takes X's place in the setup, not that of the role the player believes in.
-      const role = findOverlayRole(player, (name) => getRoleByLooseName(name, game)) || getStorytellerRole(player, game);
-      if (role?.type && result[role.type] !== undefined) {
-        result[role.type] += 1;
-      }
-      return result;
-    },
-    { townsfolk: 0, outsider: 0, minion: 0, demon: 0 },
-  );
+  const standard = getStandardSetup(game.playerCount);
+  // A 是X marker (酒鬼 ...) takes X's place in the setup, not that of the role the player believes in.
+  const inPlay = getResidentPlayers(game)
+    .map((player) => findOverlayRole(player, (name) => getRoleByLooseName(name, game)) || getStorytellerRole(player, game))
+    .filter(Boolean);
+  const counts = Object.fromEntries(Object.keys(standard).map((type) => [type, inPlay.filter((role) => role.type === type).length]));
+  // 男爵, 教父 or a fabled 哨兵 change how many there may be.
+  const allowed = getAllowedSetup([...inPlay, ...getRoomFabledRoleOptions(game)], game.playerCount, counts);
 
-  const setupRows = ["townsfolk", "outsider", "minion", "demon"].map((type) => ({
+  const setupRows = Object.keys(standard).map((type) => ({
     type,
     label: typeLabels[type],
-    expected: config[type],
+    expected: formatAllowedNumbers(allowed[type]),
     actual: counts[type],
+    ok: allowed[type].includes(counts[type]),
+    isStandard: counts[type] === standard[type],
   }));
   const travellerCount = getTravellerPlayers(game).length;
   return travellerCount
-    ? [...setupRows, { type: "traveller", label: typeLabels.traveller, expected: travellerCount, actual: travellerCount }]
+    ? [...setupRows, { type: "traveller", label: typeLabels.traveller, expected: travellerCount, actual: travellerCount, ok: true, isStandard: true }]
     : setupRows;
+}
+
+/** 「2」, 「0或2」, 「0~6」. */
+function formatAllowedNumbers(numbers) {
+  const [first] = numbers;
+  const isRange = numbers.length > 2 && numbers.every((number, index) => number === first + index);
+  return isRange ? `${first}~${numbers.at(-1)}` : numbers.join("或");
+}
+
+function renderSetupCounts(setup) {
+  return `
+    <div class="story-setup-counts">
+      ${setup.map((item) => `
+        <span class="story-count${item.ok ? " is-ok" : " is-warn"}">
+          ${escapeHtml(item.label)} ${item.actual}/${item.expected}
+        </span>`).join("")}
+    </div>`;
 }
 
 function renderStorytellerSetupChecklist(game, storyteller, setup) {
@@ -90,9 +105,8 @@ function renderStorytellerSetupChecklist(game, storyteller, setup) {
   const assignedCount = residents.filter((player) =>
     Boolean(String(player.trueRole || "").trim()),
   ).length;
-  const countsMatch = setup
-    .filter((item) => item.type !== "traveller")
-    .every((item) => item.actual === item.expected);
+  const countsMatch = setup.every((item) => item.ok);
+  const matchText = setup.every((item) => item.isStandard) ? "类型人数符合标准配置" : "类型人数符合配置（含角色增减）";
   const bluffCount = (storyteller.bluffs || []).filter((value) =>
     Boolean(String(value || "").trim()),
   ).length;
@@ -105,7 +119,7 @@ function renderStorytellerSetupChecklist(game, storyteller, setup) {
     },
     {
       ok: countsMatch,
-      text: countsMatch ? "类型人数符合标准配置" : "类型人数需要复核",
+      text: countsMatch ? matchText : "类型人数需要复核",
     },
     {
       ok: bluffCount === 3,
@@ -491,17 +505,7 @@ function renderStorytellerGrimoire(game) {
       </div>
 
       <div class="story-grimoire-meta">
-        <div class="story-setup-counts">
-          ${setup
-            .map(
-              (item) => `
-                <span class="story-count${item.actual === item.expected ? " is-ok" : " is-warn"}">
-                  ${escapeHtml(item.label)} ${item.actual}/${item.expected}
-                </span>
-              `,
-            )
-            .join("")}
-        </div>
+        ${renderSetupCounts(setup)}
         ${renderStorytellerSetupChecklist(game, storyteller, setup)}
         ${renderStorytellerSetupAlerts(game)}
         <div class="story-grimoire-bluffs">
@@ -564,17 +568,7 @@ function renderStorytellerSetupTools(game) {
           <button type="button" class="secondary-link" data-notes-action="clear-assignments">清空</button>
         </div>
       </div>
-      <div class="story-setup-counts">
-        ${setup
-          .map(
-            (item) => `
-              <span class="story-count${item.actual === item.expected ? " is-ok" : " is-warn"}">
-                ${escapeHtml(item.label)} ${item.actual}/${item.expected}
-              </span>
-            `,
-          )
-          .join("")}
-      </div>
+      ${renderSetupCounts(setup)}
       ${renderStorytellerSetupAlerts(game)}
       <div class="story-bluffs-grid">
         ${Array.from({ length: 3 }, (_, index) => `

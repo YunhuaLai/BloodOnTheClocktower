@@ -275,6 +275,7 @@ test("truth preview matches IDs, filters private fields and imports only settlem
   m.render.renderShareReceivePage();
   assert.match(m.app.innerHTML,/我的判断 \/ 真实身份/);
   assert.match(m.app.innerHTML,/&lt;unsafe&gt;/);
+  assert.match(m.app.innerHTML,/<h2>说书人结算 · 对照<\/h2>/);
   assert.match(m.app.innerHTML,/导入结算/);
   window.confirm = () => false;
   m.actions.handleNotesAction(button({notesAction:"share-import"}));
@@ -725,4 +726,17 @@ test("取消 leaves the games alone and takes ?share= out of the address", async
   assert.equal(modules.share.isIncomingShareActive(), false);
   assert.deepEqual(modules.replaced.slice(-1), ["/notes"]);
   assert.match(modules.app.innerHTML, /对局房间/);
+});
+
+test("a settlement without its game here says nothing of the internal id", async t => {
+  const m = await loadFrontend(t);
+  const game = addGame(m,"对照",{mode:"storyteller",id:"game-1a2b3c"});
+  game.endedAt = new Date().toISOString();
+  game.settlement = { winner:"good",reason:"处决恶魔",players:game.players.map(p => ({ id:p.id,seat:p.seat,finalRole:"士兵" })) };
+  storeShare(m,m.share.createSharePayload(game,"truth"));
+  m.state.notes.games = [];
+  await m.share.loadIncomingShare(TOKEN);
+  m.render.renderShareReceivePage();
+  assert.match(m.app.innerHTML,/<h2>说书人结算<\/h2>/);
+  assert.doesNotMatch(m.app.innerHTML,/game-1a2b3c/);
 });
