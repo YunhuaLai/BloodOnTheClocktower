@@ -54,7 +54,7 @@ abilityData:
       reviewer: claude-opus-5-6
       reviewerKind: ai
       reviewedAt: '2026-12-22'
-      scope: 已上架未核对角色第二批（按中文原文核对；不是角色牌，只占一个夜间结算顺位）
+      scope: 已上架未核对角色第二批（按中文原文核对；不是角色牌，只占一个夜间结算顺位，由维护者确认）
     timing:
       phase: each_night_star
       event: null

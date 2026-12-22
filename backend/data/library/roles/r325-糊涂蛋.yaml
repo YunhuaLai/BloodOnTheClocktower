@@ -25,7 +25,7 @@ reminders:
   - 糊里糊涂
 remindersGlobal:
   - 是糊涂蛋
-firstNightReminder: 唤醒恶魔，让他二选一：每个夜晚得知糊涂蛋选择的玩家和那名玩家的主/副角色，或者拥有一个不在场爪牙角色的能力。
+firstNightReminder: 唤醒恶魔，让他二选一：每个夜晚得知糊涂蛋选择的玩家和那名玩家的主/副角色，或者让糊涂蛋拥有一个不在场爪牙角色的能力。如果他选了第二项，不要告诉糊涂蛋。
 otherNightReminder: 如果恶魔在首个夜晚选了第一项，唤醒恶魔，告知他糊涂蛋今晚选择的玩家和那名玩家的主/副角色。
 ability: 你以为你是机灵鬼，但其实你不是。你和恶魔互相不认识。在你的首个夜晚，由恶魔二选一：1）每个夜晚，得知你选择的玩家和他的主/副角色；2）拥有一个不在场爪牙角色的能力。[-机灵鬼]
 abilityData:
@@ -35,7 +35,7 @@ abilityData:
     source: role-file
     roleId: r325
     officialId: hutudan
-    sourceHash: e0b93391ba11fdf6fd424b6b13cdeb98de3ec298
+    sourceHash: 8b6d634b8971ea94cf22483e0567bd40005e8f6f
     sourceHashFields:
       - ability
       - type
@@ -63,7 +63,7 @@ abilityData:
       reviewer: claude-opus-5-6
       reviewerKind: ai
       reviewedAt: '2026-12-22'
-      scope: 已上架未核对角色第二批（按中文原文核对；二选一的是恶魔，得知结果和拥有能力的也是恶魔，糊涂蛋自己什么都不得知）
+      scope: 已上架未核对角色第二批（按中文原文核对；二选一和得知结果的是恶魔；第二项由糊涂蛋拥有那个爪牙的能力，但他不知道，由维护者确认）
     timing:
       phase: each_night
       event: null
@@ -107,7 +107,7 @@ abilityData:
           nightScope: first
         - key: role
           type: role
-          label: 恶魔拥有的爪牙能力
+          label: 糊涂蛋拥有的爪牙能力
           told: false
           required: false
           optionsSource: current_script_roles
@@ -132,4 +132,4 @@ abilityData:
     status: world_effect
     source: manual
     effectType: poison_drunk
-    note: 以为自己是机灵鬼，他的选择不会产生机灵鬼的效果。
+    note: 以为自己是机灵鬼，他的选择不会产生机灵鬼的效果。恶魔可以让他拥有一个不在场爪牙的能力，他自己不知道。
