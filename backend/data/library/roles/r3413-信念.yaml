@@ -19,6 +19,9 @@ setupMeta:
       - outsider
     note: 身份覆盖：不要把信念标记直接加入随机直发池；玩家应拿到一个不在场的善良角色标记，信念本体由说书人记录。
   configurationAdjustments: []
+  typeFilledBy:
+    type: minion
+    roleName: 信念
   setupNotes:
     - 身份覆盖：不要把信念标记直接加入随机直发池；玩家应拿到一个不在场的善良角色标记，信念本体由说书人记录。
 reminders: []

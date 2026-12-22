@@ -17,6 +17,9 @@ setupMeta:
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []
+  typeFilledBy:
+    type: minion
+    roleName: 丧尸
   setupNotes: []
 reminders:
   - 咬

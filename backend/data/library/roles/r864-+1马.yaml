@@ -22,6 +22,9 @@ setupMeta:
       max: 1
       source: '[+1爪牙]'
       note: 配置调整：爪牙数量 +1。
+  typeFilledBy:
+    type: minion
+    roleName: +1马
   setupNotes:
     - 配置调整：爪牙数量 +1。
 reminders: []

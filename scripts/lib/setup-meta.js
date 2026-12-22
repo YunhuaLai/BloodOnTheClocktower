@@ -14,6 +14,7 @@ const DELTA = new RegExp(`^(?:你可以选择)?([+±-])(\\d+)(?:(或者?|[~/-])(
 const ANY_NUMBER = /^(?:初始)?((?:[+-]或[+-])|[±+-])?任意(?:数量)?的?(外来者?|爪牙)(?:在场)?$/;
 const FIXED_NUMBER = new RegExp(`^(?:场上)?(固定|有且仅有|只有|至少有?)(\\d+)[个名]?${TYPE}$`);
 const NONE_IN_PLAY = /^(?:初始)?无(其他)?(外来者|恶魔爪牙|爪牙|恶魔|邪恶)(?:角色|玩家)?(?:在场)?$/;
+const TYPE_FILLED_BY = /^(?:所有|你的)(外来者|爪牙)(?:都|均)是(.+)$/;
 const CONDITION = /^如果|时$|^你可以选择/;
 
 function inferSetupMeta(role, type) {
@@ -21,6 +22,7 @@ function inferSetupMeta(role, type) {
   const identityOverlay = inferIdentityOverlay(role, type);
   const absent = isAbsentAtSetup(ability, role.name);
   const { adjustments, notes } = inferConfiguration(ability);
+  const typeFilledBy = inferTypeFilledBy(ability);
   const setupNotes = [
     ...(identityOverlay.enabled ? [identityOverlay.note] : []),
     ...(absent ? ["初始配置不在场：不要将该角色加入初始随机直发池。"] : []),
@@ -34,6 +36,7 @@ function inferSetupMeta(role, type) {
     setupAlertLevel: setupNotes.length ? "danger" : "none",
     identityOverlay,
     configurationAdjustments: adjustments,
+    ...(typeFilledBy && { typeFilledBy }),
     setupNotes,
   };
 }
@@ -90,6 +93,12 @@ function bracketClauses(ability) {
       .map((raw) => ({ raw: raw.trim(), text: normalizeClause(raw) }))
       .filter(({ text }) => text),
   );
+}
+
+/** "[你的爪牙都是凶星]": while this role is in play, everyone of that type is that one character. */
+function inferTypeFilledBy(ability) {
+  const [, label, roleName] = bracketClauses(ability).flat().map(({ raw }) => raw.match(TYPE_FILLED_BY)).find(Boolean) || [];
+  return label && { type: TYPE_BY_LABEL[label], roleName };
 }
 
 function normalizeClause(raw) {

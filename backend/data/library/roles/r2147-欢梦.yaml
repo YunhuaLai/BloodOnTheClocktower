@@ -19,6 +19,9 @@ setupMeta:
       - outsider
     note: 身份覆盖：不要把欢梦标记直接加入随机直发池；玩家应拿到一个其他角色标记，欢梦本体由说书人记录。
   configurationAdjustments: []
+  typeFilledBy:
+    type: outsider
+    roleName: 欢梦
   setupNotes:
     - 身份覆盖：不要把欢梦标记直接加入随机直发池；玩家应拿到一个其他角色标记，欢梦本体由说书人记录。
 reminders: []

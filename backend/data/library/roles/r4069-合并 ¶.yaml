@@ -23,6 +23,9 @@ setupMeta:
       max: 1
       source: '[-1~+1外来者]'
       note: 配置调整：外来者数量 -1 到 +1。
+  typeFilledBy:
+    type: outsider
+    roleName: 合并
   setupNotes:
     - 配置调整：外来者数量 -1 到 +1。
 reminders: []

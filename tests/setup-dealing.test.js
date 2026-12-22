@@ -66,7 +66,7 @@ const countTypes = (ids) => {
 };
 
 test("published scripts: nobody is planned who does not start in play as themselves", async (t) => {
-  const { planner: { planTokens, setupCandidates }, core: { getStandardSetup } } = await loadNotes(t);
+  const { planner: { castSetup, setupCandidates }, core: { getStandardSetup } } = await loadNotes(t);
   for (const script of scripts) {
     const pool = scriptPool(script);
     for (const count of PLAYER_COUNTS) {
@@ -74,15 +74,13 @@ test("published scripts: nobody is planned who does not start in play as themsel
       const where = `${script.id} ${script.name} ${count} 人`;
       if (!plans.length) {
         // Only where the script has too few characters for that many players.
-        const { tokens } = planTokens(getStandardSetup(count), pool);
-        assert.ok(Object.entries(tokens).some(([type, number]) =>
-          pool.filter((role) => role.type === type && role.setupMeta.randomAssignable).length < number), where);
+        assert.ok(castSetup(getStandardSetup(count), pool).missing, where);
         continue;
       }
-      for (const { ids } of plans) {
+      for (const { ids, cover } of plans) {
         assert.equal(new Set(ids).size, count, where);
         assert.deepEqual(ids.filter((id) => !roleById.get(id).setupMeta.randomAssignable), [], where);
-        assert.equal(setupCandidates(pool, count, ids, [], true).length, 1, `${where}: can be applied`);
+        assert.equal(setupCandidates(pool, count, ids, [], true, cover).length, 1, `${where}: can be applied`);
       }
     }
   }
@@ -173,7 +171,7 @@ test("众星捧月: the evil players all hold a good token, and the storyteller 
     assert.match(game().storyteller.setupNotes,
       new RegExp(`^1 名恶魔（绮月）、${minions} 名爪牙（凶星）拿的是镇民标记，已多发 ${minions + 1} 个镇民`));
     const [plan] = planner.setupCandidates(scriptPool(scriptOf("r364")), count, [], []);
-    assert.deepEqual(plan.cover, { demon: 1, minion: minions });
+    assert.deepEqual(plan.cover, ["r364", ...Array(minions).fill("r365")]);
   }
   const game = startGame("s041", 7);
   actions.assignRandomStorytellerRoles();
@@ -183,17 +181,68 @@ test("众星捧月: the evil players all hold a good token, and the storyteller 
   assert.deepEqual([seat.role.name, seat.shownRole.type, seat.alignment], ["绮月", "townsfolk", "evil"]);
 });
 
-test("a covered character makes up for a missing token, one of each at most", async (t) => {
-  const { planner: { planTokens } } = await loadNotes(t);
-  const covered = { setupMeta: { randomAssignable: false, identityOverlay: { enabled: true, shownRoleTypes: ["townsfolk"] } } };
-  const pool = [{ type: "minion", id: "a" }, { type: "minion", id: "提线木偶", ...covered }];
-  const sizes = { townsfolk: 7, outsider: 0, minion: 2, demon: 0 };
-  assert.deepEqual(planTokens(sizes, pool), { tokens: { ...sizes, townsfolk: 8, minion: 1 }, cover: { minion: 1 } });
-  assert.deepEqual(planTokens({ ...sizes, minion: 1 }, pool).cover, {});
-  assert.deepEqual(planTokens({ ...sizes, minion: 3 }, pool), { tokens: { ...sizes, minion: 3 }, cover: {} });
+const named = (name) => roles.find((role) => role.name === name);
+const plain = (type, number) => Array.from({ length: number }, (_, index) => ({ id: `${type}${index}`, name: `${type}${index}`, type }));
+const plansOf = (setupCandidates, pool, count, required = [], excluded = []) =>
+  Array.from({ length: 12 }, () => setupCandidates(pool, count, required, excluded)).flat();
+
+test("a covered character makes up for a missing token, once unless a text says there are more", async (t) => {
+  const { planner: { setupCandidates } } = await loadNotes(t);
+  // 9 players: 5 townsfolk, 2 outsiders, 1 minion, 1 demon.
+  const pool = [...plain("townsfolk", 9), ...plain("minion", 2), ...plain("demon", 1), named("酒鬼")];
+  assert.deepEqual(setupCandidates(pool, 9, [], []), [], "酒鬼 is not two players");
+  const plans = plansOf(setupCandidates, [...pool, ...plain("outsider", 1)], 9);
+  assert.ok(plans.length);
+  assert.ok(plans.every(({ ids, cover }) => ids.length === 9 && cover.join() === "r015"));
+  assert.ok(plansOf(setupCandidates, [...pool, ...plain("outsider", 2)], 9).every(({ cover }) => !cover), "nothing is missing");
   // 疯子 holds a demon token, so an extra townsfolk does not stand for it.
-  const lunatic = { type: "outsider", id: "疯子", setupMeta: { randomAssignable: false, identityOverlay: { enabled: true, shownRoleTypes: ["demon"] } } };
-  assert.deepEqual(planTokens({ ...sizes, outsider: 1, minion: 1 }, [...pool, lunatic]).cover, {});
+  assert.deepEqual(setupCandidates([...pool, named("疯子")], 9, [], []), []);
+  // 凶星 may be several because 绮月 says so, and then every minion is one.
+  const minions = [...plain("townsfolk", 12), ...plain("outsider", 2), named("凶星")];
+  assert.deepEqual(setupCandidates([...minions, ...plain("demon", 1)], 10, [], []), []);
+  const eclipse = plansOf(setupCandidates, [...minions, named("绮月"), ...plain("minion", 3)], 10);
+  assert.ok(eclipse.length);
+  assert.ok(eclipse.every(({ cover }) => cover.join() === "r364,r365,r365"));
+});
+
+test("an excluded character is not brought back as a covered one", async (t) => {
+  const { actions, app, planner: { setupCandidates }, startGame } = await loadNotes(t);
+  const pool = scriptPool(scripts.find(({ id }) => id === "s022"));
+  const plans = plansOf(setupCandidates, pool, 6);
+  assert.ok(plans.length && plans.every(({ cover }) => cover.join() === "r015"));
+  assert.deepEqual(plansOf(setupCandidates, pool, 6, [], ["r015"]), []);
+  startGame("s022", 6);
+  actions.assignRandomStorytellerRoles();
+  const [, required, excluded] = app.innerHTML.match(/<select multiple data-required>(.*?)<\/select>.*?<select multiple data-excluded>(.*?)<\/select>/s);
+  assert.deepEqual([required, excluded].map((options) => options.includes('value="r015"')), [false, true]);
+});
+
+test("what a covered character asks of the setup counts too, and the storyteller is told", async (t) => {
+  const { actions, planner: { setupCandidates }, startGame } = await loadNotes(t);
+  // 超新星 [±1外来者] at 6 players, where the standard is one outsider.
+  const pool = [...plain("townsfolk", 8), ...plain("outsider", 3), ...plain("minion", 2), named("超新星")];
+  const plans = plansOf(setupCandidates, pool, 6);
+  const outsiders = plans.map(({ ids }) => ids.filter((id) => id.startsWith("outsider")).length);
+  assert.deepEqual([...new Set(outsiders)].sort(), [0, 2]);
+  for (const { ids, cover } of plans) {
+    assert.deepEqual(cover, ["r491"]);
+    assert.equal(setupCandidates(pool, 6, ids, [], true, cover).length, 1);
+    assert.equal(setupCandidates(pool, 6, ids, [], true).length, 0, "the demon is missing");
+  }
+  const notes = actions.getCoverNotes(["r491"], startGame("s047", 10)());
+  assert.match(notes[0], /^1 名恶魔（超新星）拿的是镇民标记，已多发 1 个镇民/);
+  assert.deepEqual(notes.slice(1), ["超新星：配置调整：外来者数量 -1 到 +1。"]);
+});
+
+test("two chosen roles that both add a minion are planned with both", async (t) => {
+  const { planner: { setupCandidates } } = await loadNotes(t);
+  const adding = plain("townsfolk", 2).map((role) => ({
+    ...role, id: `+${role.id}`, setupMeta: { configurationAdjustments: [{ type: "minion_count", min: 1, max: 1, source: "[+1爪牙]" }] },
+  }));
+  const pool = [...adding, ...plain("townsfolk", 9), ...plain("outsider", 3), ...plain("minion", 5), ...plain("demon", 2)];
+  const plans = plansOf(setupCandidates, pool, 11, adding.map(({ id }) => id));
+  assert.ok(plans.length);
+  assert.ok(plans.every(({ ids }) => ids.filter((id) => id.startsWith("minion")).length === 4));
 });
 
 test("every covered character of a published script has a marker that is read as that character", async (t) => {

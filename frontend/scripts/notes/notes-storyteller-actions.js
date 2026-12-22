@@ -1,12 +1,12 @@
 import { getClaimRoleOptions, getGameScript, isCustomRoleGame, isFreeRoleGame, isFabledRole, isTravellerRole } from "../notes-claims.js";
 import { clearPlayerDraft, createDefaultStorytellerState, createEmptyRoleInfo, getActiveGame, saveNotesState } from "../notes-state.js";
-import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, roleTypeOrder, state, typeLabels } from "../state.js";
+import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, state, typeLabels } from "../state.js";
 import { createId } from "../utils.js";
 import { formatPhaseLabel, getResidentPlayers, getStandardSetup, isTravellerPlayer } from "./notes-core.js";
 import { normalizeRoleName } from "./notes-role-info.js";
 import {
-  describeCover, getRoleSetupAdjustments, isIdentityOverlayRole, isRandomAssignableRole, planTokens, setupCandidates, shuffleItems,
-  takeRandomRoles,
+  castSetup, describeCover, getRoleSetupAdjustments, isCoveringRole, isIdentityOverlayRole, isRandomAssignableRole,
+  setupCandidates, shuffleItems,
 } from "./notes-setup-planner.js";
 import { renderNotesPage } from "./notes-shell.js";
 
@@ -73,16 +73,6 @@ export function getOverlayMarkers(role) {
   return markers.some((marker) => normalizeRoleName(marker) === normalizeRoleName(own)) ? markers : [own, ...markers];
 }
 
-function getScriptRolesByType(game) {
-  const roles = getClaimRoleOptions(game).filter(
-    (role) => role.type !== "fabled" && isRandomAssignableRole(role),
-  );
-  return roleTypeOrder.reduce((result, type) => {
-    result[type] = roles.filter((role) => role.type === type);
-    return result;
-  }, {});
-}
-
 export function getScriptIdentityOverlayRoles(game) {
   return getClaimRoleOptions(game).filter(
     (role) => role.type !== "fabled" && isIdentityOverlayRole(role),
@@ -102,8 +92,13 @@ export function getAssignedSetupAlertRoles(game) {
     );
 }
 
-export function getCoverNote(cover, game) {
-  return describeCover(cover, getClaimRoleOptions(game), typeLabels);
+/** The covered characters of a dealt or planned setup: how many to mark, and what each asks of the setup. */
+export function getCoverNotes(coverIds, game) {
+  const covering = getClaimRoleOptions(game).filter(isCoveringRole);
+  const cover = (Array.isArray(coverIds) ? coverIds : []).map((id) => covering.find((role) => role.id === id)).filter(Boolean);
+  const asks = [...new Set(cover)].flatMap((role) =>
+    getRoleSetupNotes(role).filter((note) => note !== role.setupMeta.identityOverlay.note).map((note) => `${role.name}：${note}`));
+  return [describeCover(cover, typeLabels), ...asks].filter(Boolean);
 }
 
 function buildRandomSetupNoteLines(game, selectedRoles, cover) {
@@ -113,8 +108,7 @@ function buildRandomSetupNoteLines(game, selectedRoles, cover) {
       getRoleSetupAdjustments(role).length ||
       role.setupMeta?.setupAlertLevel === "danger",
   );
-  const coverNote = getCoverNote(cover, game);
-  const lines = coverNote ? [coverNote] : [];
+  const lines = getCoverNotes(cover, game);
 
   if (overlayRoles.length) {
     lines.push(
@@ -152,7 +146,7 @@ export function applySetupPlan(button, action) {
   } else {
     const candidate = button.dataset.index === "saved" ? plan.saved : plan.candidates?.[Number(button.dataset.index)];
     if (!Array.isArray(candidate?.ids) || !Array.isArray(candidate.bluffs) ||
-        !setupCandidates(pool, count, candidate.ids, [], true).length) {
+        !setupCandidates(pool, count, candidate.ids, [], true, Array.isArray(candidate.cover) ? candidate.cover : []).length) {
       return window.alert("人数或剧本已变化，请重新生成。");
     }
     if (action === "plan-apply") {
@@ -183,11 +177,7 @@ export function assignRandomStorytellerRoles() {
     return;
   }
 
-  const rolesByType = getScriptRolesByType(game);
-  const { tokens: config, cover } = planTokens(getStandardSetup(game.playerCount), getClaimRoleOptions(game));
-  const missingType = ["townsfolk", "outsider", "minion", "demon"].find(
-    (type) => rolesByType[type].length < config[type],
-  );
+  const { dealt, cover, missing: missingType } = castSetup(getStandardSetup(game.playerCount), getClaimRoleOptions(game));
 
   if (missingType) {
     const sourceName = isCustom ? game.scriptName || (isFreeRoleGame(game) ? FREE_ROLE_SOURCE_NAME : CUSTOM_ROLE_SOURCE_NAME) : `《${script.name}》`;
@@ -195,13 +185,7 @@ export function assignRandomStorytellerRoles() {
     return;
   }
 
-  const selectedRoles = [
-    ...takeRandomRoles(rolesByType.townsfolk, config.townsfolk),
-    ...takeRandomRoles(rolesByType.outsider, config.outsider),
-    ...takeRandomRoles(rolesByType.minion, config.minion),
-    ...takeRandomRoles(rolesByType.demon, config.demon),
-  ];
-  dealRoles(game, selectedRoles, null, cover);
+  dealRoles(game, dealt, null, cover.map((role) => role.id));
 }
 
 function dealRoles(game, selectedRoles, recommended, cover) {

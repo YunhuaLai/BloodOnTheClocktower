@@ -31,6 +31,7 @@
 - `setupMeta.randomAssignable: false` 表示不能直接随机分配该角色标记，例如酒鬼、提线木偶
 - `setupMeta.identityOverlay` 用于身份覆盖类角色：实际身份由说书人记录，玩家拿到另一个角色标记
 - `setupMeta.configurationAdjustments` 用于配置调整类角色，每项写明 `type`、`min`、`max`：`outsider_count` / `minion_count` / `demon_count` 是在标准人数上加减（`[-1或+1外来者]`、`【-2爪牙】`，“任意”写作 ±15）；`outsider_total` / `minion_total` / `demon_total` 是总数必须落在的范围（`[固定2名外来者]`、`[无恶魔在场]`）。`setupAlertLevel: danger` 可在说书人模式中标红提示
+- `setupMeta.typeFilledBy`（可选）：该角色在场时，某个类型的玩家全是同一个角色，如绮月 `[你的爪牙都是凶星]` 写作 `{ type: minion, roleName: 凶星 }`。智能身份配置只在写了它时才让同一个身份覆盖角色出现多次
 - `setupMeta` 由 `scripts/lib/setup-meta.js` 按能力原文推断；改了能力文字后跑 `npm run setup-meta:check`，再用 `setup-meta:refresh` 重算。少数原文表达不清、手写的角色登记在 `tests/setup-meta.test.js`，重算后要还原
 - 导出官方 JSON 时，角色对象的 `id` 可以直接使用本站角色 id；不需要单独维护官方 `sourceId`
 - 官方 JSON 中的旅行者会导入到 `travellerIds`，传奇角色会导入到 `fabledIds`，`team: token` 会导入到 `tokenIds`

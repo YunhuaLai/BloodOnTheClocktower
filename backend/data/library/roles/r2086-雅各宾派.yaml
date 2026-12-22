@@ -17,6 +17,9 @@ setupMeta:
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []
+  typeFilledBy:
+    type: minion
+    roleName: 雅各宾派
   setupNotes: []
 reminders:
   - 死亡

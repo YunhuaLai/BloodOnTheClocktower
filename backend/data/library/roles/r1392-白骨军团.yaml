@@ -17,6 +17,9 @@ setupMeta:
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []
+  typeFilledBy:
+    type: minion
+    roleName: 白骨军团
   setupNotes: []
 reminders:
   - 袭杀

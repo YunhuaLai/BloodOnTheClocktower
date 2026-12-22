@@ -14,7 +14,13 @@ export function shuffleItems(items) {
 }
 
 export function takeRandomRoles(roles, count) {
-  return shuffleItems(roles).slice(0, count);
+  const drawn = [...roles];
+  const size = Math.min(count, drawn.length);
+  for (let index = 0; index < size; index += 1) {
+    const swapIndex = index + Math.floor(Math.random() * (drawn.length - index));
+    [drawn[index], drawn[swapIndex]] = [drawn[swapIndex], drawn[index]];
+  }
+  return drawn.slice(0, size);
 }
 
 export function isRandomAssignableRole(role) {
@@ -51,103 +57,117 @@ function allowedCounts(roles, type, standard) {
   return new Set(counts);
 }
 
-const coveringRoles = (roles, type) =>
-  roles.filter((role) => role.type === type && isIdentityOverlayRole(role) &&
-    role.setupMeta.identityOverlay.shownRoleTypes?.includes("townsfolk"));
+const ofType = (roles, type) => roles.filter((role) => role.type === type);
+const groupByType = (roles) => Object.fromEntries([...COUNTED_TYPES, "townsfolk"].map((type) => [type, ofType(roles, type)]));
 
-/**
- * How many seats of each type the script can fill with a character that is handed out as a townsfolk (提线木偶, 酒鬼):
- * one each, or any number where the script has no other of that type (众星捧月: every minion is a 凶星).
- */
-function coverableSeats(roles) {
-  return Object.fromEntries(COUNTED_TYPES.map((type) => {
-    const covering = coveringRoles(roles, type).length;
-    const others = roles.some((role) => role.type === type && isRandomAssignableRole(role));
-    return [type, covering && !others ? MAX_SEATS : covering];
-  }));
+/** Characters handed out as a townsfolk (提线木偶, 酒鬼): an extra townsfolk token can stand for one of them. */
+export function isCoveringRole(role) {
+  return COUNTED_TYPES.includes(role?.type) && isIdentityOverlayRole(role) &&
+    Boolean(role.setupMeta.identityOverlay.shownRoleTypes?.includes("townsfolk"));
 }
 
-const countType = (roles, type) => roles.filter((role) => role.type === type).length;
-const countTypes = (roles) => Object.fromEntries(COUNTED_TYPES.map((type) => [type, countType(roles, type)]));
+/** The covered character that everyone of `type` has to be, by the text of a role in play (绮月: [你的爪牙都是凶星]). */
+function onlyRoleOfType(inPlay, type, covering) {
+  const names = inPlay.map((role) => role.setupMeta?.typeFilledBy).filter((rule) => rule?.type === type).map((rule) => rule.roleName);
+  return covering.find((role) => role.type === type && names.includes(role.name));
+}
 
-function coverShortage(sizes, available, coverable) {
-  const tokens = { ...sizes };
-  const cover = {};
-  for (const type of COUNTED_TYPES) {
-    const short = sizes[type] - available[type];
-    if (short > 0 && short <= coverable[type]) {
-      tokens[type] -= short;
-      tokens.townsfolk += short;
-      cover[type] = short;
+/** Draws characters for these numbers of each type out of the script's `roles`; see `drawSetup`. */
+export function castSetup(sizes, roles) {
+  return drawSetup(sizes, groupByType(roles.filter(isRandomAssignableRole)), roles.filter(isCoveringRole), []);
+}
+
+/**
+ * `dealt` are the tokens to hand out, `pinned` ones first and the rest from `available`. Where a type falls short, or a
+ * role in play says who fills it, `cover` holds the covered characters that make it up: a townsfolk token more is dealt
+ * for each, and the storyteller marks who it is. `missing` is a type that cannot be filled.
+ */
+function drawSetup(sizes, available, covering, pinned) {
+  const dealt = [];
+  const cover = [];
+  for (const type of [...COUNTED_TYPES, "townsfolk"]) {
+    const fixed = ofType(pinned, type);
+    const seats = sizes[type] + (type === "townsfolk" ? cover.length : 0) - fixed.length;
+    if (seats < 0) return { missing: type };
+    const only = onlyRoleOfType([...dealt, ...cover], type, covering);
+    if (only) {
+      if (fixed.length) return { missing: type };
+      cover.push(...Array(seats).fill(only));
+      continue;
     }
+    const drawn = takeRandomRoles(available[type], seats);
+    const hidden = takeRandomRoles(ofType(covering, type), seats - drawn.length);
+    if (drawn.length + hidden.length < seats) return { missing: type };
+    dealt.push(...fixed, ...drawn);
+    cover.push(...hidden);
   }
-  return { tokens, cover };
+  return { dealt, cover };
 }
 
-/**
- * The tokens to deal for these numbers of characters. Where the script is short of a type that a covered character can
- * make up, a townsfolk token is dealt instead, and `cover` says how many of that type the storyteller has to mark.
- */
-export function planTokens(sizes, roles) {
-  return coverShortage(sizes, countTypes(roles.filter(isRandomAssignableRole)), coverableSeats(roles));
+/** Whether these characters may start together: the numbers their texts ask for, and nobody twice unless a text says so. */
+function isAllowedSetup(dealt, cover, base, covering) {
+  const inPlay = [...dealt, ...cover];
+  return COUNTED_TYPES.every((type) => {
+    const members = ofType(inPlay, type);
+    if (!allowedCounts(inPlay, type, base[type]).has(members.length)) return false;
+    const only = onlyRoleOfType(inPlay, type, covering);
+    return only ? members.every((role) => role === only) : new Set(members).size === members.length;
+  });
 }
 
-/** What to tell the storyteller about seats that `planTokens` covered; empty when there are none. */
-export function describeCover(cover, roles, typeLabels) {
-  const parts = COUNTED_TYPES.filter((type) => cover?.[type] > 0).map((type) => ({
-    count: Number(cover[type]),
-    text: `${Number(cover[type])} 名${typeLabels[type]}（${coveringRoles(roles, type).map((role) => role.name).join("或")}）`,
-  }));
+/** What to tell the storyteller about the characters that extra townsfolk tokens stand for; empty when there are none. */
+export function describeCover(cover, typeLabels) {
+  const parts = COUNTED_TYPES.map((type) => ({ type, members: ofType(cover, type) })).filter(({ members }) => members.length)
+    .map(({ type, members }) =>
+      `${members.length} 名${typeLabels[type]}（${[...new Set(members.map((role) => role.name))].join("、")}）`);
   return parts.length
-    ? `${parts.map(({ text }) => text).join("、")}拿的是镇民标记，已多发 ${parts.reduce((sum, { count }) => sum + count, 0)} 个镇民：请选好玩家，放上他们真实身份的标记。`
+    ? `${parts.join("、")}拿的是镇民标记，已多发 ${cover.length} 个镇民：请选好玩家，放上他们真实身份的标记。`
     : "";
 }
 
-/** Up to three setups of `count` seats; with `exact`, whether `required` is a whole one (an empty list if not). */
-export function setupCandidates(pool, count, required, excluded, exact = false) {
+/**
+ * Up to three setups of `count` seats; `cover` lists the ids of the characters that extra townsfolk tokens stand for.
+ * With `exact`, whether the `required` tokens with `requiredCover` are a whole one (an empty list if not).
+ */
+export function setupCandidates(pool, count, required, excluded, exact = false, requiredCover = []) {
   if (!Number.isInteger(count) || count < 5 || count > MAX_SEATS) return [];
   const base = getStandardSetup(count);
-  const types = Object.keys(base);
-  const available = pool.filter((role) => types.includes(role.type) && isRandomAssignableRole(role) && !excluded.includes(role.id));
+  const allCovering = pool.filter(isCoveringRole);
+  const covering = allCovering.filter((role) => !excluded.includes(role.id));
+  const available = pool.filter((role) =>
+    role.type in base && isRandomAssignableRole(role) && !excluded.includes(role.id));
   const pinned = available.filter((role) => required.includes(role.id));
   if (pinned.length !== required.length) return [];
-  const coverable = coverableSeats(pool);
 
   if (exact) {
-    const fits = COUNTED_TYPES.every((type) => {
-      const dealt = countType(pinned, type);
-      return [...allowedCounts(pinned, type, base[type])].some((wanted) => wanted >= dealt && wanted - dealt <= coverable[type]);
-    });
-    return pinned.length === count && fits ? [{ ids: pinned.map((role) => role.id), bluffs: [] }] : [];
+    const cover = requiredCover.map((id) => allCovering.find((role) => role.id === id));
+    const whole = pinned.length === count && cover.every(Boolean) && isAllowedSetup(pinned, cover, base, allCovering);
+    return whole ? [{ ids: pinned.map((role) => role.id), bluffs: [], ...(cover.length && { cover: requiredCover }) }] : [];
   }
 
-  const groups = types.map((type) => ({
-    type,
-    fixed: pinned.filter((role) => role.type === type),
-    rest: available.filter((role) => role.type === type && !required.includes(role.id)),
-  }));
-  // Every number of minions and demons that some role in the pool allows, besides the standard one.
-  const numbers = (type) => [...new Set([base[type], ...available.flatMap((role) => [...allowedCounts([role], type, base[type])])])];
+  // Every number of minions and demons that the pinned roles allow together, alone or with one more role.
+  const changing = [...available, ...covering].filter((role) => getRoleSetupAdjustments(role).length && !pinned.includes(role));
+  const numbers = (type) =>
+    [...new Set([pinned, ...changing.map((role) => [...pinned, role])].flatMap((roles) => [...allowedCounts(roles, type, base[type])]))];
   const evilTeams = numbers("minion").flatMap((minion) => numbers("demon").map((demon) => ({ minion, demon })))
     .filter(({ minion, demon }) => minion + demon <= count);
-  const tokensAvailable = countTypes(available);
+  const rest = groupByType(available.filter((role) => !pinned.includes(role)));
   const seen = new Set();
   const results = [];
   for (let i = 0; i < 300 * evilTeams.length && results.length < 3; i += 1) {
     const { minion, demon } = evilTeams[i % evilTeams.length];
     const good = count - minion - demon;
     const outsider = Math.floor(i / evilTeams.length) % (good + 1);
-    const sizes = { townsfolk: good - outsider, outsider, minion, demon };
-    const { tokens, cover } = coverShortage(sizes, tokensAvailable, coverable);
-    if (groups.some(({ type, fixed, rest }) => fixed.length > tokens[type] || fixed.length + rest.length < tokens[type])) continue;
-    const dealt = groups.flatMap(({ type, fixed, rest }) => fixed.concat(takeRandomRoles(rest, tokens[type] - fixed.length)));
+    const { dealt, cover } = drawSetup({ townsfolk: good - outsider, outsider, minion, demon }, rest, covering, pinned);
+    if (!dealt || !isAllowedSetup(dealt, cover, base, allCovering)) continue;
     const ids = dealt.map((role) => role.id);
-    const key = JSON.stringify([...ids].sort());
-    if (seen.has(key) || COUNTED_TYPES.some((type) => !allowedCounts(dealt, type, base[type]).has(sizes[type]))) continue;
+    const coverIds = cover.map((role) => role.id);
+    const key = JSON.stringify([[...ids].sort(), [...coverIds].sort()]);
+    if (seen.has(key)) continue;
     seen.add(key);
     const bluffs = takeRandomRoles(
       available.filter((role) => ["townsfolk", "outsider"].includes(role.type) && !ids.includes(role.id)), 3);
-    results.push({ ids, bluffs: bluffs.map((role) => role.id), ...(Object.keys(cover).length && { cover }) });
+    results.push({ ids, bluffs: bluffs.map((role) => role.id), ...(coverIds.length && { cover: coverIds }) });
   }
   return results;
 }

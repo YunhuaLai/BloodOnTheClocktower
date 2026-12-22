@@ -11,7 +11,8 @@ import { getAcquiredAbilitySummary } from "./notes-acquired-abilities.js";
 import { getDeathBadge, isGhostVoteUsed } from "./notes-death.js";
 import { renderDeathEditor } from "./notes-death-render.js";
 import { ensureRoleInfoMatchesClaim, formatRoleInfoPairText, formatRoleInfoRowTexts, getRoleInfoNode, getRoleInfoRows } from "./notes-role-info.js";
-import { getAssignedSetupAlertRoles, getRoleByLooseName, getCoverNote, getOverlayMarkers, getRoleSetupNotes, getScriptIdentityOverlayRoles } from "./notes-storyteller-actions.js";
+import { getAssignedSetupAlertRoles, getRoleByLooseName, getCoverNotes, getOverlayMarkers, getRoleSetupNotes, getScriptIdentityOverlayRoles } from "./notes-storyteller-actions.js";
+import { isCoveringRole, isRandomAssignableRole } from "./notes-setup-planner.js";
 import { renderGuide, renderNightRecord } from "./notes-storyteller-guide.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
 import { renderDaybreakBar, renderNightfallBar } from "./notes-storyteller-phase-bar.js";
@@ -780,14 +781,14 @@ function renderPublicBoardPanel(game) {
 
 function renderPlanner(game) {
   const plan = game.storyteller?.plan || {};
-  const pool = getClaimRoleOptions(game).filter(r =>
-    ["townsfolk", "outsider", "minion", "demon"].includes(r.type) && r.setupMeta?.randomAssignable !== false);
+  const roles = getClaimRoleOptions(game).filter(r => ["townsfolk", "outsider", "minion", "demon"].includes(r.type));
+  const pool = roles.filter(isRandomAssignableRole);
   const names = ids => pool.filter(r => ids.includes(r.id)).map(r => r.name).join("、");
-  const options = ids => pool.map(r =>
+  const options = (ids, choices = pool) => choices.map(r =>
     `<option value="${escapeHtml(r.id)}" ${ids?.includes(r.id) ? "selected" : ""}>${escapeHtml(typeLabels[r.type] + " · " + r.name)}</option>`).join("");
   function card({ ids, bluffs, cover }, index) {
     const warnings = getJinxesForRoleIds(ids).map(j => j.name + "：" + j.rule);
-    const notes = [getCoverNote(cover, game), ...pool.filter(r => ids.includes(r.id)).flatMap(getRoleSetupNotes)].filter(Boolean);
+    const notes = [...getCoverNotes(cover, game), ...pool.filter(r => ids.includes(r.id)).flatMap(getRoleSetupNotes)];
     return `<article class="story-night-detail">
       <strong>${index === "saved" ? "已保存" : "方案 " + (index + 1)} · ${escapeHtml(names(ids))}</strong>
       <p>推荐伪装：${escapeHtml(names(bluffs) || "暂无")}</p>
@@ -802,7 +803,7 @@ function renderPlanner(game) {
     <p>支持 5–15 人。按标准人数和已收录的人数增减（外来者、爪牙、恶魔）筛选。身份覆盖、相克及其他特殊组合请人工复核。</p>
     <div class="story-night-record-grid">
       <label>指定（多选）<select multiple data-required>${options(plan.required)}</select></label>
-      <label>排除（多选）<select multiple data-excluded>${options(plan.excluded)}</select></label>
+      <label>排除（多选）<select multiple data-excluded>${options(plan.excluded, roles.filter(r => isRandomAssignableRole(r) || isCoveringRole(r)))}</select></label>
     </div>
     <button type="button" class="primary-link" data-notes-action="plan-generate">生成候选</button>
     ${plan.saved ? card(plan.saved, "saved") : ""}

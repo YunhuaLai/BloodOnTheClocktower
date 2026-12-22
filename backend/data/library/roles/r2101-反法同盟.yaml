@@ -22,6 +22,9 @@ setupMeta:
       max: 1
       source: '[+1外来者]'
       note: 配置调整：外来者数量 +1。
+  typeFilledBy:
+    type: minion
+    roleName: 反法同盟
   setupNotes:
     - 配置调整：外来者数量 +1。
 reminders:

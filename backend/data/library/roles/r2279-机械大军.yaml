@@ -17,6 +17,9 @@ setupMeta:
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []
+  typeFilledBy:
+    type: minion
+    roleName: 机械大军
   setupNotes: []
 reminders:
   - 死亡

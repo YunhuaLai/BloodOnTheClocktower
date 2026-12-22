@@ -97,6 +97,14 @@ test("a role that starts out of play is never dealt", () => {
   assert.equal(dealt("如果该角色不在场，他变成该角色。", "麻脸巫婆"), true);
 });
 
+test("a text that makes everyone of a type the same character is read", () => {
+  assert.deepEqual(infer("…[你的爪牙都是凶星]").typeFilledBy, { type: "minion", roleName: "凶星" });
+  assert.deepEqual(infer("…［所有外来者都是欢梦]").typeFilledBy, { type: "outsider", roleName: "欢梦" });
+  assert.equal("typeFilledBy" in infer("…[外来者都是同一种角色，+1或+2外来者]"), false);
+  assert.equal("typeFilledBy" in infer("…[爪牙可能都是蛹]"), false);
+  assert.deepEqual(roles.get("r364").setupMeta.typeFilledBy, { type: "minion", roleName: roles.get("r365").name });
+});
+
 // Written by hand: the text gives a number, but the token itself goes to nobody, or it says more than numbers.
 // `npm run setup-meta:refresh` overwrites these; put them back after it.
 const HAND_WRITTEN = { r103: "小怪宝", r379: "心魔", r547: "妄想乐园" };
