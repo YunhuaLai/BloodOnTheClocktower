@@ -220,8 +220,9 @@ function buildActions(sections, rows, target, perPhaseMax, minimum) {
  * @param {object} params.game { phaseType, phaseNumber }
  * @param {"all"|"current"} [params.scope] "current" only shows the current phase (storyteller night)
  * @param {object} [params.oncePhase] phase picked for an unused once-per-game ability ({ phaseType, phaseNumber })
+ * @param {boolean} [params.afterDeath] the ability goes on after death (role.notesRules.afterDeath): the later nights are listed too
  */
-export function buildRoleInfoForm({ abilityData, roleInfo, player, game, scope = "all", oncePhase = null }) {
+export function buildRoleInfoForm({ abilityData, roleInfo, player, game, scope = "all", oncePhase = null, afterDeath = false }) {
   const sections = getVisibleSections(abilityData);
   const plan = getAbilityPhasePlan(abilityData?.abilityMeta);
   const current = getGamePhase(game);
@@ -251,7 +252,7 @@ export function buildRoleInfoForm({ abilityData, roleInfo, player, game, scope =
     }
   } else {
     phases = records.map((record) => ({ phaseType: record.phaseType, phaseNumber: record.phaseNumber }));
-    if (plan.kind === "recurring" && alive) {
+    if (plan.kind === "recurring" && (alive || afterDeath)) {
       phases.push(...listPlanPhases(plan, game));
     } else if (plan.kind === "fixed" || (plan.kind === "recurring" && hasFirstNightPart(sections))) {
       phases.push(...listPlanPhases({ ...plan, kind: "fixed" }, game));
@@ -290,12 +291,12 @@ export function buildRoleInfoForm({ abilityData, roleInfo, player, game, scope =
   if (!model.rows.length) {
     if (plan.kind === "death") {
       model.emptyReason = "死亡后可录入。";
-    } else if (plan.kind === "recurring" && !alive) {
+    } else if (plan.kind === "recurring" && !alive && !afterDeath) {
       model.emptyReason = "已死亡，不再自动新增。";
     } else {
       model.emptyReason = "未到记录时机。";
     }
-    model.pending = getPendingRow(plan, alive, game);
+    model.pending = getPendingRow(plan, alive || afterDeath, game);
   }
 
   const lastPhased = [...model.rows].reverse().find((row) => isPhased(row.phaseType));

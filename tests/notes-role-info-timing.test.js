@@ -64,6 +64,12 @@ test("nightly role records grow once per night and remain stable through the fol
   assert.deepEqual(dead(split), ["1 seat count"]);
   assert.deepEqual(dead(split, recorded), ["1 seat count", "2 count", "3 count"]);
   assert.deepEqual(dead(ability("each_night")), []);
+  const goesOn = buildRoleInfoForm({
+    abilityData: ability("each_night_star"), roleInfo: { records: [] }, player: { status: "night-dead" },
+    game: { phaseType: "night", phaseNumber: 3 }, afterDeath: true,
+  });
+  assert.deepEqual(goesOn.rows.map((row) => row.phaseNumber), [2, 3], "即使你已死亡");
+  assert.equal(goesOn.emptyReason, "");
   split.interactionSchema.result.fields[0].legacyOnly = true;
   assert.deepEqual(dead(split), []);
 });
