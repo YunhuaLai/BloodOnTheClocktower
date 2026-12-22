@@ -101,6 +101,7 @@ abilityData:
       reviewerKind: ai
       reviewedAt: '2026-11-23'
       scope: 常用角色第二批审核（被 ≥30 个剧本收录）
+      note: 2026-12-23 补：「每个夜晚*」，攻击对象首夜不显示
   abilityMeta:
     pageType: pick_and_record
     phaseTiming: each_night_star
@@ -123,6 +124,7 @@ abilityData:
           min: 1
           max: 15
           placeholder: null
+          nightScope: later
     result:
       repeatMode: none
       defaultRows: 0

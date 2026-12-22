@@ -334,10 +334,10 @@ test("dealing again clears the record and the choice; a role that comes in later
   page.goTo("凶星");
   pick(page, 5);
   edit(3, "trueAlignment", "good");
-  // 煞星 is not in the first night's order: 「每个夜晚*」.
-  edit(4, "trueRole", "煞星");
+  // 神谕者 is not in the first night's order: 「每个夜晚*」.
+  edit(4, "trueRole", "神谕者");
   assert.equal(page.player(4).newRoleFirstNight, true);
-  assert.deepEqual(steps(page, 4), ["4号 煞星"]);
+  assert.deepEqual(steps(page, 4), ["4号 神谕者"]);
 
   const { assignRandomStorytellerRoles } = await page.load("notes/notes-storyteller-actions.js");
   assignRandomStorytellerRoles();

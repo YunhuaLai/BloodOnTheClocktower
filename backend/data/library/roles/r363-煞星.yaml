@@ -1,4 +1,6 @@
 id: r363
+notesRules:
+  afterDeath: true
 englishName: bane-star
 name: 煞星
 type: outsider
@@ -41,45 +43,60 @@ abilityData:
       - firstNightReminder
       - otherNightReminder
   tags:
-    - 每晚
+    - 死亡触发
   termIds:
-    - night
     - death
     - alive
     - outsider
-  abilityPattern: no_input
+  abilityPattern: death_trigger
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: reviewed
     confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-23'
+      scope: 时机误标为每晚的角色复核（按中文原文核对）
+      note: 死亡的当晚由说书人决定，可能没有人死亡；记录死亡的邻近玩家。
     timing:
-      phase: each_night
-      event: null
-      frequency: once_per_night
+      phase: null
+      event: on_death
+      frequency: once
     actor:
       drivenBy: storyteller
     operations:
+      - kind: learn_player
+        count: 1
       - kind: death_or_execution_effect
-    review:
-      reviewer: claude-opus-5-5
-      reviewerKind: ai
-      reviewedAt: '2026-11-23'
-      scope: 常用角色第二批审核（被 ≥30 个剧本收录）
-      note: 现有结构合理，未改动
+      - kind: event_trigger
+        eventTiming: on_death
   abilityMeta:
-    pageType: no_input
-    phaseTiming: each_night
-    eventTiming: null
-    usagePattern: once_per_night
-    activationMode: passive
+    pageType: event_triggered
+    phaseTiming: null
+    eventTiming: on_death
+    usagePattern: once
+    activationMode: conditional
     drivenBy: storyteller
-    recordable: false
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: seat
+          type: seat
+          label: 当晚死亡的邻近玩家
+          told: false
+          required: false
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+          seatFilter:
+            - alive
