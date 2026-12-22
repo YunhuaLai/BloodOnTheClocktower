@@ -1,13 +1,13 @@
 // Which poisonings or drunkennesses a malfunction_source role (effects.js) could have caused, as
 // "poison" hypotheses for explain-problem.js. Everything about a role comes from its world effect:
 //
-// - who holds it: a minion role any minion seat; a demon role the demon, and then no other demon role is
+// - who holds it: a minion role any minion seat still alive; a demon role the demon, and then no other demon role is
 //   in play; a good role a good player who claims it, or else one whose claim is unknown. One nobody at
 //   all claims may also be hidden behind another claim (COSTS.concealedSource). A good role that only evil
 //   players claim, in a world where every good claim is known, is a bluff and does nothing.
 // - occasion: the night it acts, or the death that triggers it. One occasion has one victim, except
 //   for scope every_victim, where one hypothesis covers everybody it hits.
-// - lasts: which later information the occasion still spoils.
+// - lasts: which later information the occasion still spoils, as long as the source lives.
 //
 // Information without a phase (v2) is judged by the current state, like the rest of the timeline.
 import { COSTS } from "./costs.js";
@@ -139,6 +139,23 @@ function minionDeaths(source, observation, world, context) {
   });
 }
 
+// A minion who died at night may have kept the ability, when the pool has a demon that leaves it to them (亡骨魔).
+function keepsAbility(source, holder, context) {
+  const { phaseType, cause } = normalizeDeath(holder.death, holder.status) || {};
+  return source.role.type === "minion" && phaseType !== "day" && ["night", "unknown"].includes(cause) &&
+    (context.effects?.malfunctionSources || []).some(({ trigger }) => trigger === "minion_killed_at_night");
+}
+
+// Whether the player is known to have died before `phase`. A status of 「?」 says nothing: they may be alive.
+const isGoneBy = (player, phase) => isDeadStatus(player.status) && aliveEntering(player, phase) === false;
+
+// Whoever dies loses the ability, and what it did to others ends: whether that was before `phase`. What was learnt in
+// the very phase of the death may have come before it.
+function isOver(source, holder, phase, context) {
+  return Boolean(phase) && source.trigger !== "source_death" && source.lasts !== "rest_of_game" &&
+    isGoneBy(holder, phase) && !keepsAbility(source, holder, context);
+}
+
 // The occasions on which `holder` (null: an unknown minion) could have spoilt the observation.
 function occasionsOf(source, holder, observation, world, context) {
   const { phase } = observation;
@@ -150,19 +167,17 @@ function occasionsOf(source, holder, observation, world, context) {
     return holder?.status !== "alive" && aliveAt(holder, phase) !== true ? [{ slot: { key: "game" } }] : [];
   }
 
-  if (source.lasts === "while_source_alive" && holder && aliveAt(holder, phase) === false) {
+  if (source.lasts === "while_source_alive" && holder && isDeadStatus(holder.status) && aliveAt(holder, phase) === false) {
     return [];
   }
 
-  // Three nights, unless the source dies first. What was learnt in the very night of its death may have
-  // come before it.
-  if (source.lasts === "three_nights" && holder && aliveEntering(holder, phase) === false) {
+  if (holder && isOver(source, holder, phase, context)) {
     return [];
   }
 
   if (source.trigger) {
     return minionDeaths(source, observation, world, context).filter(
-      ({ day }) => !holder || !day || aliveAt(holder, { type: "day", number: day }) !== false,
+      ({ day }) => !holder || !day || !isDeadStatus(holder.status) || aliveAt(holder, { type: "day", number: day }) !== false,
     );
   }
 
@@ -178,7 +193,7 @@ function occasionsOf(source, holder, observation, world, context) {
   const back = source.lasts === "until_next_night" && phase.type === "day" ? 0 : nightsBack[source.lasts];
   const occasions = [];
   for (let number = phase.number; number >= Math.max(source.fromNight, phase.number - back); number -= 1) {
-    if (!holder || aliveEntering(holder, night(number)) !== false) {
+    if (!holder || !isGoneBy(holder, night(number))) {
       occasions.push({ slot: nightSlot(observation, number), night: number });
     }
   }
@@ -345,6 +360,10 @@ class Malfunctions {
     const demonSeat = viewAt(world, observation.phase).demonSeat;
     // After a succession the successor is the demon: a minion source acting then is another minion.
     const restricted = type === "minion" && Boolean(world.succession) && demonSeat === world.succession.toSeat;
+    if (type === "minion" && !(this.#minions & ~this.#gone(source, observation.phase) & ~(restricted ? 1 << demonSeat : 0))) {
+      return [];
+    }
+
     const holder =
       type === "demon" ? context.seatInfo.get(demonSeat)?.player || { seat: demonSeat, status: "alive" } : null;
     return this.#shared(source, observation, `${type === "demon" ? demonSeat : ""}|${restricted}`, () =>
@@ -399,6 +418,13 @@ class Malfunctions {
       answers.set(full, compute());
     }
     return answers.get(full);
+  }
+
+  // Bits: the seats that could no longer hold a minion source by `phase`, whichever minion it is.
+  #gone(source, phase) {
+    return remember(this.#context, source, `gone:${phase?.type}${phase?.number}`, () =>
+      seatMask([...this.#context.seatInfo.values()]
+        .filter(({ player }) => isOver(source, player, phase, this.#context)).map(({ seat }) => seat)));
   }
 
   // Bits: who claims the source, claims nothing, or claims something else; and who is dead.

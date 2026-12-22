@@ -436,3 +436,10 @@ test("只冻结输入匹配的独立视角摘要，补录与新版结果不回�
   assert.equal(game.phaseSnapshots[2].summary.player.seatSummary[1].evilShare,.5);
   assert.equal(restorePhase(game,{view:"public",roles}).summary,undefined);
 });
+
+test("the cached analyses are of the engine in use: both files name the same version", () => {
+  const read = (file) => fs.readFileSync(path.join(__dirname, "../frontend/scripts", file), "utf8");
+  const [, engine] = read("deduction/scorer.js").match(/engine: "([\d.]+)"/);
+  const [, cached] = read("notes/notes-analysis-client.js").match(/JSON\.stringify\(\["([\d.]+)"/);
+  assert.equal(cached, engine);
+});
