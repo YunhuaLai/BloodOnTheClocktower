@@ -111,13 +111,25 @@ export function syncNavCurrent(section) {
 
 let closeRoute;
 export async function renderRoute() {
+  const renderNumber = ++routeRenderCount;
+  const isCurrentRender = () => renderNumber === routeRenderCount;
+  try {
+    await drawRoute(isCurrentRender);
+  } catch (error) {
+    // A page the user has already left failed to load: its error must not replace the page shown now.
+    if (isCurrentRender()) {
+      throw error;
+    }
+    console.error(error);
+  }
+}
+
+async function drawRoute(isCurrentRender) {
   closeRoute?.();
   closeRoute = null;
   const previousPath = state.currentPath;
   const segments = window.location.pathname.split("/").filter(Boolean);
   const isNotesRoute = isNotesPath(window.location.pathname);
-  const renderNumber = ++routeRenderCount;
-  const isCurrentRender = () => renderNumber === routeRenderCount;
   state.currentPath = window.location.pathname;
 
   document.body.classList.toggle("notes-route", isNotesRoute);
@@ -157,6 +169,7 @@ export async function renderRoute() {
   }
   if (!segments.length) {
     await loadHomeCatalog();
+    if (!isCurrentRender()) return;
     renderHome();
     return;
   }
@@ -165,18 +178,21 @@ export async function renderRoute() {
 
   if (segments.length === 1 && segments[0] === "scripts") {
     await loadBootstrapCatalog();
+    if (!isCurrentRender()) return;
     renderScriptIndex();
     return;
   }
 
   if (segments.length === 1 && segments[0] === "roles") {
     await loadBootstrapCatalog();
+    if (!isCurrentRender()) return;
     renderRoleIndex();
     return;
   }
 
   if (segments.length === 1 && segments[0] === "terms") {
     await loadBootstrapCatalog();
+    if (!isCurrentRender()) return;
     renderTermIndex();
     return;
   }
@@ -205,18 +221,21 @@ export async function renderRoute() {
 
   if (segments.length === 2 && segments[0] === "scripts") {
     await ensureCatalogDetail("scripts", segments[1]);
+    if (!isCurrentRender()) return;
     renderScriptDetail(segments[1]);
     return;
   }
 
   if (segments.length === 2 && segments[0] === "roles") {
     await ensureCatalogDetail("roles", segments[1]);
+    if (!isCurrentRender()) return;
     renderRoleDetail(segments[1]);
     return;
   }
 
   if (segments.length === 2 && segments[0] === "terms") {
     await ensureCatalogDetail("terms", segments[1]);
+    if (!isCurrentRender()) return;
     renderTermDetail(segments[1]);
     return;
   }

@@ -540,6 +540,43 @@ test("night guide resumes skipped steps and tracks changed roles independently",
   assert.equal(nightProgress(items, saved).pending.length, 2);
 });
 
+test("what is typed in the night guide is kept when something else redraws the page", async t => {
+  const { state, notes, actions, storyRender } = await loadTruth(t);
+  state.roles = roles;
+  notes.ensureNotesState();
+  const live = Object.assign(notes.createGameFromSetup({ scriptMode: "free", playerCount: 7 }),
+    { mode: "storyteller", phaseType: "night", phaseNumber: 2 });
+  Object.entries(BASE).forEach(([seat, roleName]) => { live.players[Number(seat) - 1].trueRole = roleName; });
+  Object.assign(state.notes, { games: [live], activeGameId: live.id });
+  Object.assign(state.notes.ui, { screen: "game", activeTab: "storyteller" });
+  const page = document.querySelector("#app");
+  const redraw = () => actions.handleNotesAction({ dataset: { notesAction: "select-story-player", playerId: live.players[0].id }, closest: () => null });
+  redraw();
+
+  const drawnStep = () => page.innerHTML.match(/data-guide data-step="([^"]+)"/)[1].replaceAll("&quot;", '"').replaceAll("&amp;", "&");
+  const step = drawnStep();
+  const type = (selector, value) => actions.handleNotesFieldChange({
+    value, dataset: {}, matches: (query) => query === selector,
+    closest: (query) => (query === "[data-guide]" ? { dataset: { step } } : null),
+  });
+  type("[data-target-seat]", "5");
+  type("[data-message-text]", "你得知 <2>");
+  redraw();
+  assert.match(page.innerHTML, /data-target-seat value="5"/);
+  assert.match(page.innerHTML, /data-message-text>你得知 &lt;2&gt;</);
+  assert.equal(drawnStep(), step);
+
+  // Removing a focused field makes the browser fire `change` for it: that must not write anything.
+  actions.handleNotesFieldChange({ value: "旧内容", dataset: {}, matches: (query) => query === "[data-target-seat]",
+    closest: (query) => (query === "[data-guide]" ? { dataset: { step } } : null) }, true);
+
+  // Kept, but not confirmed: the step is still waiting.
+  const { steps } = live.storyteller.nights[2];
+  assert.deepEqual(steps[step], { target: "5", message: "你得知 <2>" });
+  assert.match(page.innerHTML, /已确认 0\//);
+  assert.equal(storyRender.updateNightGuideDraft({ ...live, phaseType: "day" }, { matches: () => true, closest: () => ({ dataset: { step } }) }), "");
+});
+
 test("planner respects counts, pins, exclusions, bluffs and outsider modifiers", async t => {
   const { storyActions: { setupCandidates } } = await loadTruth(t);
   const pool = ["minion", "demon", "outsider", "outsider", ...Array(6).fill("townsfolk")]

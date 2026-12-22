@@ -146,6 +146,9 @@ export function renderNotesRoute(previousPath) {
   }
 
   if (shouldCreate) {
+    // Same as the 创建对局 button on the page (notes-setup-actions.js, new-game).
+    notes.ui.creatingGame = true;
+    notes.ui.screen = "setup";
     prepareNotesSetup(notes);
     window.history.replaceState({}, "", "/notes");
   } else if (previousPath === "/profile" || previousPath === "/profile/") {
