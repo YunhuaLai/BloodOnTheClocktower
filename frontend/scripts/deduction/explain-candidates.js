@@ -1,5 +1,5 @@
 // Builds a world's Problem (explain-problem.js): which hypotheses could explain each failed
-// observation, the observations a global rule or a red herring would contradict, the drunks the
+// observation, the observations a chosen hypothesis would contradict, the drunks the
 // hard constraints require, the succession mechanism a variant needs, and the setups worth trying.
 import { constrain } from "./scenario.js";
 import { canBeFalse, checkObservation } from "./checkers.js";
@@ -97,10 +97,7 @@ function malfunctionCandidates(problem, observation, world, context) {
     return candidates;
   }
 
-  if (info?.canBeDrunk && problem.maxDrunks > 0) {
-    candidates.push(problem.hypothesis({ id: `drunk:${seat}`, kind: "drunk", seat }));
-  }
-
+  candidates.push(...drunkCandidates(problem, observation, context));
   if (info?.hinted || effects.genericMalfunction) {
     candidates.push(problem.hypothesis({ id: `malfunction:${seat}`, kind: "malfunction", seat }));
   }
@@ -200,6 +197,23 @@ function ruleCandidates(problem, observation, context) {
     .map(({ role }) => problem.hypothesis(ruleDescriptor(role)));
 }
 
+function drunkCandidates(problem, observation, context) {
+  const seat = Number(observation.sourceSeat);
+  return context.seatInfo.get(seat)?.canBeDrunk && problem.maxDrunks > 0
+    ? [problem.hypothesis({ id: `drunk:${seat}`, kind: "drunk", seat })]
+    : [];
+}
+
+// What others learnt about the character of `seat`.
+function aboutCharacterOf(observations, seat) {
+  return observations.filter(
+    (observation) =>
+      Number(observation.sourceSeat) !== seat &&
+      (observation.role || observation.roleType || observation.goodRole || observation.guesses) &&
+      involvedSeats(observation)?.has(seat),
+  );
+}
+
 function ruleDescriptor(role) {
   return { id: `rule:${role.id}`, kind: "rule", seat: null, roleName: role.name };
 }
@@ -224,33 +238,64 @@ function failureCandidates(problem, observation, world, context) {
 }
 
 /**
- * A global rule and a red herring contradict some information that holds in this world. Each such
- * observation becomes an item that only binds with the hypothesis (`when`):
+ * Some hypotheses contradict information. Each such observation becomes an item that only binds with
+ * the hypothesis (`when`):
  * - under a Vortox every townsfolk's information is false, drunk or poisoned or not. What cannot be
  *   false needs a source who is no townsfolk (the drunk) or a target that reads differently;
- * - a red herring registers every night, so an answer that denies it needs a malfunction that night.
+ * - a red herring registers every night, so an answer that denies it needs a malfunction that night;
+ * - the drunk is not the character they claim, whoever else learnt about it. Under a Vortox that may
+ *   in turn make another townsfolk's information true, which takes both hypotheses to go wrong.
  * New hypotheses may contradict more, so the catalogue is walked while it grows.
  */
 function addContradictions(problem, goodFailures, held, world, context) {
+  const all = [...goodFailures, ...held];
+  const fromTownsfolk = (observation) =>
+    context.seatInfo.get(Number(observation.sourceSeat))?.role?.type === "townsfolk";
+
+  // The rule and the drunk together: information that could be false, were `drunk` who they claim.
+  const addDrunkUnderRule = (rule, drunk) => {
+    const seat = problem.hypotheses[drunk].seat;
+    aboutCharacterOf(all, seat)
+      .filter(fromTownsfolk)
+      .filter((observation) => canBeFalse(observation, world, context))
+      .filter((observation) => !canBeFalse(observation, drunkView(viewAt(world, observation.phase), seat), context))
+      .forEach((observation) => {
+        problem.addItem({
+          observation,
+          seat: Number(observation.sourceSeat),
+          need: 1,
+          when: [rule, drunk],
+          candidates: [
+            ...drunkCandidates(problem, observation, context),
+            ...targetCandidates(problem, observation, world, context, (view) =>
+              canBeFalse(observation, drunkView(view, seat), context),
+            ),
+            unexplained(problem, observation),
+          ],
+        });
+      });
+  };
+
   for (let index = 0; index < problem.hypotheses.length; index += 1) {
     const { kind, seat, target } = problem.hypotheses[index];
+    const earlier = (other) =>
+      problem.hypotheses.slice(0, index).flatMap((item, position) => (item.kind === other ? [position] : []));
     if (kind === "rule") {
+      earlier("drunk").forEach((drunk) => addDrunkUnderRule(index, drunk));
       held
-        .filter((observation) => context.seatInfo.get(Number(observation.sourceSeat))?.role?.type === "townsfolk")
+        .filter(fromTownsfolk)
         .filter((observation) => !canBeFalse(observation, world, context))
         .forEach((observation) => {
           const source = Number(observation.sourceSeat);
           const info = context.seatInfo.get(source);
-          const own = [...goodFailures, ...held].filter((item) => Number(item.sourceSeat) === source);
+          const own = all.filter((item) => Number(item.sourceSeat) === source);
           problem.addItem({
             observation,
             seat: source,
             need: 1,
-            when: index,
+            when: [index],
             candidates: [
-              ...(info.canBeDrunk && problem.maxDrunks > 0
-                ? [problem.hypothesis({ id: `drunk:${source}`, kind: "drunk", seat: source })]
-                : []),
+              ...drunkCandidates(problem, observation, context),
               // The rule holds for all of the source's answers: a red herring must not make one true.
               ...herringCandidates(problem, observation, world, context, (candidate) =>
                 own.every((item) => canBeFalse(item, herringView(world, item, info, candidate), context)),
@@ -270,9 +315,28 @@ function addContradictions(problem, goodFailures, held, world, context) {
             observation,
             seat,
             need: 1,
-            when: index,
+            when: [index],
             candidates: [
               ...malfunctionCandidates(problem, observation, world, context),
+              ...ruleCandidates(problem, observation, context),
+              unexplained(problem, observation),
+            ],
+          });
+        });
+    } else if (kind === "drunk") {
+      earlier("rule").forEach((rule) => addDrunkUnderRule(rule, index));
+      const accepts = (observation, view) => checkObservation(observation, drunkView(view, seat), context);
+      aboutCharacterOf(held, seat)
+        .filter((observation) => !accepts(observation, viewAt(world, observation.phase)))
+        .forEach((observation) => {
+          problem.addItem({
+            observation,
+            seat: Number(observation.sourceSeat),
+            need: 1,
+            when: [index],
+            candidates: [
+              ...malfunctionCandidates(problem, observation, world, context),
+              ...targetCandidates(problem, observation, world, context, (view) => accepts(observation, view)),
               ...ruleCandidates(problem, observation, context),
               unexplained(problem, observation),
             ],
@@ -324,7 +388,6 @@ function buildProblem(world, goodFailures, held, constraints, context) {
   if (!otherDemon && context.effects?.globalInfoRules.some(({ role }) => role === onlyDemon)) {
     problem.fixed.push(problem.hypothesis(ruleDescriptor(onlyDemon)));
   }
-  addContradictions(problem, goodFailures, held, world, context);
 
   constraints.requirements.forEach((requirement) => {
     problem.addItem({
@@ -354,6 +417,8 @@ function buildProblem(world, goodFailures, held, constraints, context) {
   }
 
   if (context.rules?.length) constrain(problem, world, context, constraints);
+  // Last: every hypothesis above may contradict something.
+  addContradictions(problem, goodFailures, held, world, context);
   return problem;
 }
 

@@ -25,8 +25,8 @@ const fixedCosts = {
  * Hypothesis catalogue for one world. Hypotheses are indexed; items list candidate indexes.
  * Hypothesis: { id, kind, seat, slot?, source?, minionRole?: { roleId, pin }, items: [itemIndex],
  * exposes: [itemIndex] }.
- * An item with `when` (a hypothesis index) only needs covering once that hypothesis is chosen: it is
- * something the hypothesis contradicts (a townsfolk's true information under a Vortox).
+ * An item with `when` (hypothesis indexes) only needs covering once all of those are chosen: it is
+ * something they contradict (a townsfolk's true information under a Vortox).
  * fixed: hypotheses always included (a setup modifier being tried).
  */
 class Problem {
@@ -54,9 +54,7 @@ class Problem {
     const index = this.items.length;
     this.items.push(item);
     item.candidates.forEach((candidate) => this.hypotheses[candidate].items.push(index));
-    if (item.when !== undefined) {
-      this.hypotheses[item.when].exposes.push(index);
-    }
+    item.when?.forEach((condition) => this.hypotheses[condition].exposes.push(index));
     return index;
   }
 }

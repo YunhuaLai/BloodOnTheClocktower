@@ -202,10 +202,10 @@ class State {
     }
   }
 
-  // An item with `when` binds only once that hypothesis is chosen.
+  // An item with `when` binds only once all of those hypotheses are chosen.
   isCovered(itemIndex) {
     const { need, when } = this.problem.items[itemIndex];
-    return this.covered[itemIndex] >= need || (when !== undefined && !this.chosen[when]);
+    return this.covered[itemIndex] >= need || (when !== undefined && !when.every((index) => this.chosen[index]));
   }
 
   // Lower bound on covering what choosing hypothesis `index` would newly contradict: for each seat,
@@ -214,7 +214,8 @@ class State {
     const seats = new Map();
     this.problem.hypotheses[index].exposes.forEach((itemIndex) => {
       const item = this.problem.items[itemIndex];
-      if (this.chosen[index] || this.covered[itemIndex] >= item.need) {
+      const binds = item.when.every((condition) => condition === index || this.chosen[condition]);
+      if (this.chosen[index] || !binds || this.covered[itemIndex] >= item.need) {
         return;
       }
 

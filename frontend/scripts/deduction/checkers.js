@@ -144,13 +144,17 @@ function assessObservation(observation, worldOrView, context) {
       return settled(count === observation.value && targetIsAllowed);
     }
 
-    case "good_player":
-      return hasEvil(world, observation.targetSeat)
-        ? settled(false)
-        : {
-            canBeTrue: true,
-            canBeFalse: Boolean(observation.role) && hasRole(observation.role, observation.targetSeat) !== "yes",
-          };
+    case "good_player": {
+      if (hasEvil(world, observation.targetSeat)) {
+        return settled(false);
+      }
+      const answer = observation.role ? hasRole(observation.role, observation.targetSeat) : "yes";
+      return {
+        // The recorded character is not questioned, unless the view takes the seat for the drunk.
+        canBeTrue: answer !== "no" || world.drunkSeat !== Number(observation.targetSeat),
+        canBeFalse: answer !== "yes",
+      };
+    }
 
     case "role_at_seat":
     case "role_at_day_execution":
