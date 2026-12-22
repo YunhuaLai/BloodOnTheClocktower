@@ -277,19 +277,26 @@ function renderScriptJinxRules(jinxes) {
   `;
 }
 
+const detailsMissingTexts = {
+  loading: { title: "详细资料还在获取", text: "网络较慢，先显示本机已有的内容，取到后会自动补全。" },
+  failed: { title: "详细资料暂时没取到", text: "先显示本机已有的内容。联网后刷新，就能看到完整资料。" },
+};
+
 // In place of the texts that come with the details: "暂无资料" there would say that nobody has written them.
-function renderDetailsMissing() {
+function renderDetailsMissing(detailsMissing) {
+  const { title, text } = detailsMissingTexts[detailsMissing];
   return `
     <section class="detail-block" role="status">
-      <h2>详细资料暂时没取到</h2>
-      <p>网络不稳定，先显示本机已有的内容。联网后刷新，就能看到完整资料。</p>
+      <h2>${title}</h2>
+      <p>${text}</p>
     </section>
   `;
 }
 
 // The detail pages: `catalog` is where the item and the names it links to are looked up (getDetailCatalog).
-// detailsMissing: it only has what /api/catalog says about the item (drawDetailRoute in router.js).
-export function renderScriptDetail(id, catalog = state, { detailsMissing = false } = {}) {
+// detailsMissing: it only has what /api/catalog says about the item; the rest is still "loading" or has "failed"
+// to load (drawDetailRoute in router.js).
+export function renderScriptDetail(id, catalog = state, { detailsMissing = "" } = {}) {
   const script = getScriptById(id, catalog);
 
   if (!script) {
@@ -326,7 +333,7 @@ export function renderScriptDetail(id, catalog = state, { detailsMissing = false
 
     <section class="detail-layout script-detail-layout">
       <article class="detail-main">
-        ${detailsMissing ? renderDetailsMissing() : ""}
+        ${detailsMissing ? renderDetailsMissing(detailsMissing) : ""}
         ${script.nightOrderEstimated ? '<p class="script-jinx-note">夜序为推算结果，请在开局前核对原剧本。</p>' : ""}
         <div class="script-sheet-layout">
           ${renderNightOrderColumn("首夜顺序", "无固定首夜行动。", script.nightOrder?.first, catalog)}
@@ -366,7 +373,7 @@ function renderRoleScriptLinks(scripts) {
   `;
 }
 
-export function renderRoleDetail(id, catalog = state, { detailsMissing = false } = {}) {
+export function renderRoleDetail(id, catalog = state, { detailsMissing = "" } = {}) {
   const role = getRoleById(id, catalog);
 
   if (!role) {
@@ -407,7 +414,7 @@ export function renderRoleDetail(id, catalog = state, { detailsMissing = false }
         ${abilityBlock(role, catalog.terms)}
         ${
           detailsMissing
-            ? renderDetailsMissing()
+            ? renderDetailsMissing(detailsMissing)
             : `${detailBlock("玩家玩法提示", detail.playTips)}
                ${detailBlock("说书人注意", detail.storytellerTips)}
                ${detailBlock("常见误区", detail.commonMistakes)}`
@@ -440,7 +447,7 @@ export function renderRoleDetail(id, catalog = state, { detailsMissing = false }
   `;
 }
 
-export function renderTermDetail(id, catalog = state, { detailsMissing = false } = {}) {
+export function renderTermDetail(id, catalog = state, { detailsMissing = "" } = {}) {
   const term = getTermById(id, catalog);
 
   if (!term) {
@@ -478,7 +485,7 @@ export function renderTermDetail(id, catalog = state, { detailsMissing = false }
       <article class="detail-main">
         ${
           detailsMissing
-            ? renderDetailsMissing()
+            ? renderDetailsMissing(detailsMissing)
             : `${detailBlock("怎么理解", detail.howItWorks)}
                ${detailBlock("常见误区", detail.commonMistakes)}
                ${detailBlock("实战提示", detail.examples)}`

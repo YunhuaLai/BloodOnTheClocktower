@@ -823,11 +823,21 @@ test("the previous version's catalog is not removed before the new one is stored
   await sw.lifecycle("activate");
   assert.deepEqual(stored(), ["/api/bootstrap", "/api/encyclopedia", "/api/home"], "still the only offline copy");
 
-  await load(sw, "/api/catalog");
-  await load(sw, "/api/details");
-  const next = loadServiceWorker({ network, storage, version: "bbbbbbbbbbbbbbbb" });
-  await next.lifecycle("install");
-  await next.lifecycle("activate");
+  // Nobody opened a page that loads the catalog before the next update, or only one half of it was stored.
+  const update = async (version) => {
+    const next = loadServiceWorker({ network, storage, version });
+    await next.lifecycle("install");
+    await next.lifecycle("activate");
+    return next;
+  };
+  const second = await update("bbbbbbbbbbbbbbbb");
+  assert.deepEqual(stored(), ["/api/bootstrap", "/api/encyclopedia", "/api/home"], "nor by later updates");
+  await load(second, "/api/catalog");
+  const third = await update("cccccccccccccccc");
+  assert.deepEqual(stored(), ["/api/bootstrap", "/api/catalog", "/api/encyclopedia", "/api/home"]);
+
+  await load(third, "/api/details");
+  await update("dddddddddddddddd");
   assert.deepEqual(stored(), ["/api/catalog", "/api/details", "/api/home"]);
 });
 

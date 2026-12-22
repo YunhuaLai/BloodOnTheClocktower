@@ -15,6 +15,7 @@ import {
 } from "./catalog-indexes.js";
 import { ensureNotesState, flushNotesState } from "./notes-state.js";
 import { saveCatalogForOffline } from "./offline-data.js";
+import { redrawInPlace } from "./redraw-in-place.js";
 import { app, state } from "./state.js";
 import { holdKeyboard, releaseKeyboard } from "./keyboard-proxy.js";
 
@@ -130,20 +131,26 @@ const detailRenderers = { scripts: renderScriptDetail, roles: renderRoleDetail, 
 // The page of one script, role or term. When the details do not come but the catalog has the item, the page
 // shows that much and says so; it is drawn again if the details arrive while it is still open.
 async function drawDetailRoute(kind, id, isCurrentRender) {
-  const draw = (options) => {
-    if (isCurrentRender()) {
-      detailRenderers[kind](id, getDetailCatalog(kind, id), options);
+  let drawn = false;
+  const draw = (detailsMissing = "") => {
+    if (!isCurrentRender()) return;
+    const render = () => detailRenderers[kind](id, getDetailCatalog(kind, id), { detailsMissing });
+    if (drawn) {
+      redrawInPlace(app, render);
+    } else {
+      render();
     }
+    drawn = true;
   };
 
   try {
-    await ensureCatalogDetail(kind, id, { onPartial: () => draw({ detailsMissing: true }) });
+    await ensureCatalogDetail(kind, id, { onPartial: () => draw("loading") });
   } catch (error) {
     if (!hasCatalogItem(kind, id)) {
       throw error;
     }
     console.error(error);
-    draw({ detailsMissing: true });
+    draw("failed");
     return;
   }
   draw();
