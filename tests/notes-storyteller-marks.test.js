@@ -9,7 +9,7 @@ const { openGuide } = require("./fixtures/guide-page");
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
 const readRole = (id) => yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8"));
-const roles = ["r001", "r004", "r005", "r006", "r007", "r008", "r009", "r011", "r015", "r017", "r021", "r024", "r027", "r028", "r030", "r037", "r038", "r039", "r045", "r059", "r068", "r074", "r080", "r082", "r316"].map(readRole);
+const roles = ["r001", "r004", "r005", "r006", "r007", "r008", "r009", "r011", "r015", "r017", "r019", "r021", "r024", "r027", "r028", "r030", "r037", "r038", "r039", "r045", "r059", "r068", "r074", "r080", "r082", "r316"].map(readRole);
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
 
@@ -46,6 +46,13 @@ async function open(t, seats = SEATS, game = {}) {
   page.condition = (seat) => page.player(seat).condition;
   page.status = (seat) => page.player(seat).status;
   return page;
+}
+/** A change in the grimoire itself, saved like one made in the player's sheet. */
+async function byHand(page, seat, field, value) {
+  const { updatePlayerField, persistPlayerDraft } = await page.load("notes/notes-player-actions.js");
+  updatePlayerField(page.player(seat).id, field, value);
+  persistPlayerDraft(page.player(seat).id);
+  page.render();
 }
 const toDay = (page) => page.load("notes/notes-game-actions.js").then(({ setGamePhase }) =>
   setGamePhase(page.current(), "day", page.current().phaseNumber));
@@ -259,6 +266,195 @@ test("侍臣 dies: whoever he made drunk is sober at once", async (t) => {
   assert.equal(page.condition(3), "sober");
 });
 
+test("a source poisoned itself poisons nobody any more, and taking that back brings the poison back", async (t) => {
+  const page = await open(t, { ...SEATS, 6: "侍臣", 7: "旅店老板" });
+  page.goTo("侍臣");
+  page.type('data-roleinfo-field="role"', "共情者");
+  page.render();
+  page.mark(1, "醉酒");
+  page.choose("投毒者", 6);
+  assert.match(page.step(), /他中毒时，1号同时恢复/);
+  page.mark(6, "中毒");
+  assert.deepEqual([page.condition(1), page.condition(6)], ["sober", "poisoned"]);
+
+  page.mark(6, "中毒");
+  assert.deepEqual([page.condition(1), page.condition(6)], ["drunk", "sober"], "a slip");
+  page.mark(6, "中毒");
+
+  // The one after it: 投毒者 gets drunk, 侍臣 recovers, but what 侍臣 had done is not started again.
+  page.choose("旅店老板", 5, 2);
+  page.mark(5, "醉酒");
+  assert.deepEqual([1, 5, 6].map(page.condition), ["sober", "drunk", "sober"]);
+  page.goTo("投毒者");
+  assert.deepEqual(page.rows(), ["5号 投毒者: "], "no button that would do nothing");
+  assert.match(page.step(), /已醉酒，这次不会让人中毒/);
+  page.goTo("侍臣");
+  assert.deepEqual(page.rows(), ["1号 共情者: 醉酒 没有醉酒"], "the storyteller can mark him again");
+
+  // Taking the first of the chain back brings back what it had ended, and that ends nothing of its own.
+  page.goTo("旅店老板");
+  page.mark(5, "醉酒");
+  assert.deepEqual([1, 5, 6].map(page.condition), ["sober", "sober", "poisoned"]);
+  page.tap("undo");
+  assert.deepEqual([1, 5, 6].map(page.condition), ["sober", "drunk", "sober"], "one undo");
+});
+
+test("chosen anew after the ability came back: only the new choice is brought back with it", async (t) => {
+  const page = await open(t, { ...SEATS, 6: "侍臣", 7: "旅店老板" });
+  const pickRole = (name) => {
+    page.goTo("侍臣");
+    page.type('data-roleinfo-field="role"', name);
+    page.render();
+  };
+  pickRole("共情者");
+  page.mark(1, "醉酒");
+  page.choose("投毒者", 6);
+  page.mark(6, "中毒");
+  page.choose("旅店老板", 5, 3);
+  page.mark(5, "醉酒");
+  pickRole("厨师");
+  page.mark(2, "醉酒");
+  assert.deepEqual([1, 2, 5, 6].map(page.condition), ["sober", "drunk", "drunk", "sober"]);
+
+  page.goTo("旅店老板");
+  page.mark(5, "醉酒");
+  assert.deepEqual([1, 2, 5, 6].map(page.condition), ["sober", "sober", "sober", "poisoned"]);
+  page.goTo("投毒者");
+  page.mark(6, "中毒");
+  assert.deepEqual([1, 2, 5, 6].map(page.condition), ["sober", "drunk", "sober", "sober"]);
+});
+
+test("two who poison each other come to rest: the later one stays", async (t) => {
+  const page = await open(t, { ...SEATS, 6: "莽夫" });
+  page.choose("投毒者", 6);
+  page.mark(6, "中毒");
+  assert.deepEqual(page.rows(), ["6号 莽夫: 中毒* 没有中毒", "自己 5号 投毒者: 醉酒 没有醉酒"]);
+  page.mark(5, "醉酒");
+  assert.deepEqual([page.condition(5), page.condition(6)], ["drunk", "sober"]);
+
+  // Stored from both sides at once, as no tap would leave it.
+  const id = (seat) => page.player(seat).id;
+  Object.assign(page.player(5), { condition: "drunk" });
+  Object.assign(page.player(6), { condition: "poisoned" });
+  page.current().storyteller.marks = [
+    { kind: "poisoned", playerId: id(6), by: JSON.stringify([id(5), "r017"]), night: 2, before: "sober" },
+    { kind: "drunk", playerId: id(5), by: JSON.stringify([id(6), "r038"]), night: 2, before: "sober" },
+  ];
+  await byHand(page, 1, "extraInfo", "x");
+  assert.deepEqual([page.condition(5), page.condition(6)], ["drunk", "sober"]);
+});
+
+test("水手 drunk of his own choice still has done it, until somebody else gets at him", async (t) => {
+  const page = await open(t, { ...SEATS, 6: "水手" });
+  page.choose("水手", 2);
+  page.mark(6, "醉酒");
+  assert.equal(page.condition(6), "drunk");
+  page.choose("投毒者", 6);
+  page.mark(6, "中毒");
+  assert.equal(page.condition(6), "poisoned");
+  await toDay(page);
+  await toNight(page, 3);
+  assert.equal(page.condition(6), "sober", "of either");
+});
+
+for (const [field, value, back] of [
+  ["condition", "poisoned", "sober"], ["condition", "drunk", "sober"], ["status", "executed", "alive"],
+  ["trueRole", "男爵", "投毒者"], ["storytellerNotes", "失去能力", ""],
+]) {
+  test(`投毒者's ${field} changed by hand counts at once; put back in the same phase, it was a slip`, async (t) => {
+    const page = await open(t);
+    page.choose("投毒者", 1);
+    page.mark(1, "中毒");
+    await byHand(page, 5, field, value);
+    assert.equal(page.condition(1), "sober");
+    await byHand(page, 5, field, back);
+    assert.equal(page.condition(1), "poisoned");
+
+    await byHand(page, 5, field, value);
+    await toDay(page);
+    await byHand(page, 5, field, back);
+    assert.equal(page.condition(1), "sober", "back the next day: not poisoned again");
+  });
+}
+
+test("a condition marked by hand has no source: nothing ends it", async (t) => {
+  const page = await open(t);
+  await byHand(page, 1, "condition", "poisoned");
+  page.choose("投毒者", 2);
+  page.mark(2, "中毒");
+  await byHand(page, 5, "condition", "drunk");
+  assert.deepEqual([page.condition(1), page.condition(2), page.condition(5)], ["poisoned", "sober", "drunk"]);
+  await toDay(page);
+  await toNight(page, 3);
+  assert.deepEqual([page.condition(1), page.condition(5)], ["poisoned", "drunk"]);
+});
+
+test("one of two sources loses the ability: the other's stays in force", async (t) => {
+  const page = await open(t, { ...SEATS, 6: "侍臣" });
+  page.goTo("侍臣");
+  page.type('data-roleinfo-field="role"', "共情者");
+  page.render();
+  page.mark(1, "醉酒");
+  page.choose("投毒者", 1);
+  page.mark(1, "中毒");
+  await byHand(page, 5, "condition", "drunk");
+  assert.equal(page.condition(1), "drunk", "of 侍臣");
+  await byHand(page, 6, "status", "executed");
+  assert.equal(page.condition(1), "sober");
+});
+
+test("失去能力 next to 侍臣 says that his one use is gone, 心上人's effect outlives everything", async (t) => {
+  const page = await open(t, { ...SEATS, 6: "侍臣", 7: "心上人" });
+  page.goTo("侍臣");
+  page.type('data-roleinfo-field="role"', "共情者");
+  page.render();
+  page.mark(1, "醉酒");
+  await byHand(page, 6, "storytellerNotes", "失去能力");
+  assert.equal(page.condition(1), "drunk");
+
+  page.current().storyteller.marks.push({ kind: "drunk", playerId: page.player(2).id, by: JSON.stringify([page.player(7).id, "r068"]), night: 2, before: "sober" });
+  page.player(2).condition = "drunk";
+  await byHand(page, 7, "status", "executed");
+  await byHand(page, 7, "condition", "poisoned");
+  assert.equal(page.condition(2), "drunk");
+});
+
+test("心上人 is dead when somebody gets drunk of it: asked for all the same", async (t) => {
+  const page = await open(t, { ...SEATS, 7: "心上人" });
+  page.choose("小恶魔", 7);
+  page.mark(7, "夜里死亡");
+  page.choose("心上人", 2);
+  assert.deepEqual(page.rows(), ["2号 厨师: 醉酒 没有醉酒"]);
+  page.tap("guide-done");
+  assert.match(page.html(), /2号还没标记醉酒/);
+});
+
+test("the ability gained (获得能力) of the character one no longer is still counts", async (t) => {
+  const page = await open(t);
+  page.choose("投毒者", 1);
+  page.mark(1, "中毒");
+  page.player(5).acquiredAbilities = [{ id: "a", source: "storyteller", ownerRole: "男爵", role: "投毒者", kind: "continuous", status: "active", certainty: "known", startPhaseType: "night", startPhaseNumber: 1, endPhaseType: "night", endPhaseNumber: null, sourceSeat: "", note: "", records: [] }];
+  await byHand(page, 5, "trueRole", "男爵");
+  assert.equal(page.condition(1), "poisoned");
+});
+
+test("votes that execute 投毒者 heal whom he poisoned; corrected, they poison him again", async (t) => {
+  const page = await open(t);
+  page.choose("投毒者", 1);
+  page.mark(1, "中毒");
+  await toDay(page);
+  const { settleMarks } = await page.load("notes/notes-storyteller-guide-marks.js");
+  const { syncAutoExecutionStatuses, getDayRecord, createNominationRecord } = await page.load("notes/notes-day-records.js");
+  getDayRecord(page.current(), 2, true).nominations.push({ ...createNominationRecord(), nominatorSeat: "1", nomineeSeat: "5", voterSeats: ["1", "2", "3", "4"] });
+  syncAutoExecutionStatuses(page.current());
+  settleMarks(page.current());
+  assert.deepEqual([page.status(5), page.condition(1)], ["executed", "sober"]);
+  getDayRecord(page.current(), 2).nominations.pop();
+  syncAutoExecutionStatuses(page.current());
+  settleMarks(page.current());
+  assert.deepEqual([page.status(5), page.condition(1)], ["alive", "poisoned"]);
+});
+
 test("水手 and 旅店老板: either of two, whichever is tapped last", async (t) => {
   const page = await open(t, { ...SEATS, 6: "水手", 7: "旅店老板" });
   page.choose("水手", 2);
@@ -364,6 +560,35 @@ test("亡骨魔 dies himself: the minion he killed no longer keeps the ability",
   assert.equal(page.condition(1), "sober");
 });
 
+test("亡骨魔 poisoned: the minion he killed has no ability either, and neither do the neighbours stay poisoned", async (t) => {
+  const page = await open(t, { ...SEATS, 4: "亡骨魔", 7: "旅店老板" });
+  page.choose("投毒者", 1);
+  page.mark(1, "中毒");
+  page.choose("亡骨魔", 5);
+  page.mark(5, "夜里死亡");
+  page.mark(6, "中毒");
+  assert.deepEqual([page.condition(1), page.condition(6)], ["poisoned", "poisoned"]);
+  page.choose("旅店老板", 4, 2);
+  assert.match(page.step(), /他醉酒时，1号、6号同时恢复/);
+  page.mark(4, "醉酒");
+  assert.deepEqual([page.condition(1), page.condition(6), page.status(5)], ["sober", "sober", "night-dead"]);
+  page.mark(4, "醉酒");
+  assert.deepEqual([page.condition(1), page.condition(6)], ["poisoned", "poisoned"]);
+});
+
+test("普卡 poisoned after his choice: his last victim recovers and has nothing to die of", async (t) => {
+  const page = await open(t, { ...SEATS, 4: "普卡" });
+  page.choose("普卡", 1);
+  page.mark(1, "中毒");
+  await toDay(page);
+  await toNight(page, 3);
+  page.choose("投毒者", 4);
+  page.mark(4, "中毒");
+  assert.equal(page.condition(1), "sober");
+  page.goTo("普卡");
+  assert.deepEqual(page.rows(), []);
+});
+
 test("a death corrected in the grimoire is no longer the guide's to take back", async (t) => {
   const page = await open(t);
   page.choose("小恶魔", 3);
@@ -382,10 +607,11 @@ test("莽夫: whoever chose somebody else after all can be sobered, and the next
   page.mark(5, "醉酒");
   page.tap("toggle-seat-picker");
   page.tap("pick-seat", "1");
-  assert.deepEqual(page.rows(), ["1号 共情者: 中毒 没有中毒", "自己 5号 投毒者: 恢复清醒"]);
+  assert.deepEqual(page.rows(), ["5号 投毒者: ", "自己 5号 投毒者: 恢复清醒"]);
   assert.match(page.step(), /标了醉酒，但没有选中 6号 莽夫/);
   page.mark(5, "恢复清醒");
   assert.equal(page.condition(5), "sober");
+  assert.deepEqual(page.rows(), ["1号 共情者: 中毒 没有中毒"]);
   page.choose("小恶魔", 6);
   assert.deepEqual(page.rows().filter((row) => /自己/.test(row)), ["自己 4号 小恶魔: 醉酒 没有醉酒"]);
 });
@@ -472,14 +698,13 @@ test("a new deal forgets the marks", async (t) => {
   assert.ok(page.current().players.every((player) => player.condition === "sober"));
 });
 
-test("a traveller stays as they were when the others are dealt again: the poison still wears off", async (t) => {
+test("the others are dealt again: whom the old 投毒者 had poisoned among the travellers recovers", async (t) => {
   const page = await open(t, SEATS, { setup: { scriptMode: "free", playerCount: 8 } });
   Object.assign(page.player(8), { isTraveller: true, seatType: "traveller", condition: "sober" });
   page.render();
   page.choose("投毒者", 8);
   page.mark(8, "中毒");
   page.tap("random-assign-roles");
-  assert.equal(page.condition(8), "poisoned");
-  await toNight(page, 3);
   assert.equal(page.condition(8), "sober");
+  assert.equal(page.current().storyteller.marks, undefined);
 });

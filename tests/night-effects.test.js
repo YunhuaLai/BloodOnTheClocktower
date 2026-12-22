@@ -70,11 +70,12 @@ test("who dies of their own choice, and who protects", async () => {
 });
 
 test("how long a poisoning lasts, and whether it ends with its source", async () => {
-  const { getMalfunctions, hasUnknownMalfunction, hasWornOff, endsWithSource, role } = await setUp();
+  const { getMalfunctions, hasUnknownMalfunction, hasWornOff, endsWithSource, isUsedOnce, role } = await setUp();
   const effect = (id) => getMalfunctions(role(id))[0];
   const last = (id) => [2, 3, 4, 5, 6, 60].filter((number) => !hasWornOff(effect(id), 2, { type: "night", number })).at(-1);
   assert.deepEqual(["r017", "r045", "r032", "r030", "r059", "r082", "r068"].map(last), [2, 3, 3, 4, 60, 60, 60]);
-  assert.deepEqual(["r017", "r030", "r082", "r068"].map((id) => endsWithSource(role(id), effect(id))), [true, true, true, false]);
+  assert.deepEqual(["r017", "r030", "r082", "r068"].map((id) => endsWithSource(effect(id))), [true, true, true, false]);
+  assert.deepEqual(["r017", "r030", "r059"].map((id) => isUsedOnce(role(id))), [false, true, true]);
   // 普卡: the poison of night 2 is over when night 3 is, that of 吟游诗人 a day later.
   assert.deepEqual([2, 3].map((number) => hasWornOff(effect("r045"), 2, { type: "day", number })), [false, true]);
   assert.deepEqual([2, 3, 4].map((number) => hasWornOff(effect("r032"), 2, { type: "day", number })), [false, false, true]);

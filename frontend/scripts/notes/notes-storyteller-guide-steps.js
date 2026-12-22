@@ -1,4 +1,3 @@
-import { normalizeMarks } from "./night-marks.js";
 import { getTravellerPlayers } from "./notes-core.js";
 
 // What the night guide keeps in game.storyteller.nights (described in notes-storyteller-guide.js), for the code that
@@ -22,10 +21,7 @@ export function hasDealtSteps(game) {
       !isTravellerKey(key) && [step?.status, step?.message, step?.target].some((value) => String(value ?? "").trim())));
 }
 
-/**
- * Forgets the steps that belong to the characters dealt before: all but the travellers'. A traveller stays as they were,
- * poisoned or dead, so what was marked on them (night-marks.js) stays too, or the poison would never wear off.
- */
+/** Forgets the steps that belong to the characters dealt before: all but the travellers'. */
 export function clearDealtSteps(game) {
   const isTravellerKey = createTravellerKeyTest(game);
   const nights = Object.entries(game.storyteller?.nights || {}).flatMap(([number, night]) => {
@@ -35,9 +31,4 @@ export function clearDealtSteps(game) {
   });
   if (nights.length) game.storyteller.nights = Object.fromEntries(nights);
   else delete game.storyteller?.nights;
-
-  const { marks = [] } = normalizeMarks(game.storyteller?.marks);
-  const left = normalizeMarks(marks.filter((mark) => getTravellerPlayers(game).some((player) => player.id === mark.playerId)));
-  if (left.marks) game.storyteller.marks = left.marks;
-  else delete game.storyteller?.marks;
 }

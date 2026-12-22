@@ -12,6 +12,7 @@ import { asOverlayRole, findOverlayRole, getRoleBasedAlignment, getTrueAlignment
 import { getOncePhaseChoice, setOncePhaseChoice } from "./notes-role-info-once-phase.js";
 import { ensureRoleInfoRecord, findRoleInfoRecord, getGamePhase, getUpcomingNight, isPhased, isPhasedRoleInfo, isRoleInfoEntryFilled, normalizeRecordPhase, phaseOrderIndex, sortRoleInfoRecords, trimRoleInfoRecords } from "./notes-role-info-records.js";
 import { getRoleAlignmentValue, getRoleByLooseName } from "./notes-storyteller-actions.js";
+import { settleMarks } from "./notes-storyteller-guide-marks.js";
 import { applyDeathCause, applyDeathPhase, applyStatusChange, getDeathBadge, isDeadStatus } from "./notes-death.js";
 
 function getRoleInfoSubject(player, game = getActiveGame()) {
@@ -573,6 +574,7 @@ export function persistPlayerDraft(playerId, historyGroup) {
   syncAbilityRecordsForPlayer(game, player, getAbilityRecordSource(game));
   // A changed death decides whether the player's votes were dead votes.
   syncAutoGhostVotes(game);
+  settleMarks(game);
   // Saved, so the draft is done: a draft left behind would later write stale values (seat, status set from
   // the timeline) back over the player.
   clearPlayerDraft(playerId);
