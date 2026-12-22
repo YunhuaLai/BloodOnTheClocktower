@@ -163,6 +163,11 @@ function getPendingRow(plan, alive, game) {
   return { phaseType: "", phaseNumber: 0, label: "未到", text: "未到记录时机" };
 }
 
+/** An every-night ability with something of its own on the first night (笔仙): that part can be filled in after death too. */
+function hasFirstNightPart(sections) {
+  return sections.some((section) => section.fields.some((field) => field.nightScope === "first" && !field.legacyOnly));
+}
+
 function samePhase(left, right) {
   return Boolean(left && right) && left.phaseType === right.phaseType && Number(left.phaseNumber) === Number(right.phaseNumber);
 }
@@ -248,8 +253,8 @@ export function buildRoleInfoForm({ abilityData, roleInfo, player, game, scope =
     phases = records.map((record) => ({ phaseType: record.phaseType, phaseNumber: record.phaseNumber }));
     if (plan.kind === "recurring" && alive) {
       phases.push(...listPlanPhases(plan, game));
-    } else if (plan.kind === "fixed") {
-      phases.push(...listPlanPhases(plan, game));
+    } else if (plan.kind === "fixed" || (plan.kind === "recurring" && hasFirstNightPart(sections))) {
+      phases.push(...listPlanPhases({ ...plan, kind: "fixed" }, game));
       const entry = { phaseType: "night", phaseNumber: entryNight };
       if (plan.phaseType === "night" && entryNight > 1 && phaseOrderIndex("night", entryNight) <= phaseOrderIndex(current.phaseType, current.phaseNumber)) {
         phases.push(entry);
