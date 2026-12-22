@@ -92,8 +92,8 @@ function malfunctionCandidates(problem, observation, world, context) {
   }
 
   problem.malfunctions.of(observation).forEach((descriptor) => {
-    const { minionRole } = descriptor;
-    if (!minionRole || problem.minionCapacity > (minionRole.restricted ? 1 : 0)) {
+    const { minionRole, liars } = descriptor;
+    if (liars.length <= problem.outsiderRoom && (!minionRole || problem.minionCapacity > (minionRole.restricted ? 1 : 0))) {
       candidates.push(problem.hypothesis(descriptor));
     }
   });
@@ -383,6 +383,7 @@ function buildProblem(world, goodFailures, held, constraints, context, malfuncti
     world,
     malfunctions,
     maxDrunks: constraints.maxDrunks,
+    outsiderRoom: constraints.outsiderRoom,
     minionCapacity: initialMinionSeats(world).length,
     goodSeats: seatMask(goodPlayers.map((info) => info.seat)),
     claimedSeats: seatMask(goodPlayers.filter((info) => info.role).map((info) => info.seat)),

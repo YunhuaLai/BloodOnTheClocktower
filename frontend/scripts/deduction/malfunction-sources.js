@@ -33,26 +33,70 @@ function nightSlot(observation, number = Number(observation.phase?.number)) {
   };
 }
 
+// How many players who say they are townsfolk one hypothesis may take for something else: as many as a
+// standard game has outsiders.
+const MAX_LIARS = 2;
+
 /**
- * Whether `seat` (a good player) is the nearest townsfolk on either side of `center`, dead or alive,
- * skipping everybody else. A good player's claim is believed; one whose claim is unknown may be a
- * townsfolk or not, so both they and the next one count.
+ * The good players who say they are townsfolk between `center` and each other seat: seat -> [clockwise,
+ * counterclockwise], each from the centre outwards. An effect on the nearest townsfolk, dead or alive,
+ * stops at the first of them unless he lies: an outsider may pass for a townsfolk (COSTS.concealedNeighbour).
+ * Evil players and outsiders are passed over, and so are travellers, who have no seat in seatInfo. One whose
+ * claim is unknown may be a townsfolk or not, so both they and the next one count. No entry for the centre
+ * and for outsiders: they are nobody's victims.
  */
-function isTownsfolkNeighbour(seat, center, world, context) {
-  const typeOf = (item) => (hasEvil(world, item) ? "evil" : context.seatInfo.get(item)?.role?.type);
-  const blocked = [false, false];
-  if (seat === center || typeOf(seat) === "outsider") {
-    return false;
+function townsfolkOnTheWay(center, world, context) {
+  const typeOf = (seat) => (hasEvil(world, seat) ? "evil" : context.seatInfo.get(seat)?.role?.type);
+  const others = [...context.seatInfo.keys()].filter((seat) => seat !== center).sort((left, right) => left - right);
+  const clockwise = [...others.filter((seat) => seat > center), ...others.filter((seat) => seat < center)];
+  const found = new Map(clockwise.filter((seat) => typeOf(seat) !== "outsider").map((seat) => [seat, [[], []]]));
+  [clockwise, [...clockwise].reverse()].forEach((order, side) => {
+    const passed = [];
+    order.forEach((seat) => {
+      if (found.has(seat)) {
+        found.get(seat)[side] = [...passed];
+      }
+      if (typeOf(seat) === "townsfolk") {
+        passed.push(seat);
+      }
+    });
+  });
+  return found;
+}
+
+/**
+ * The cases in which `seat` is a nearest townsfolk: lists of who must be lying about being one, the empty
+ * list when nobody has to. `onTheWay`: townsfolkOnTheWay for the centre. For an effect that hits both
+ * neighbours (`both`) a case settles the two sides at once, so that it means the same for everybody it
+ * hits: how many lie clockwise, and how many the other way as far as somebody with information (`sources`)
+ * sits right behind them.
+ */
+function neighbourCases(seat, onTheWay, both, sources) {
+  const own = onTheWay.get(seat);
+  if (!own) {
+    return [];
   }
 
-  // A sure townsfolk between the two blocks that way round.
-  const [low, high] = seat < center ? [seat, center] : [center, seat];
-  context.seatInfo.forEach((info, item) => {
-    if (item !== seat && item !== center && typeOf(item) === "townsfolk") {
-      blocked[item > low && item < high ? 0 : 1] = true;
-    }
-  });
-  return !blocked[0] || !blocked[1];
+  const sides = own.map((liars) => liars.length);
+  if (!both) {
+    const nearest = own[sides[0] <= sides[1] ? 0 : 1];
+    return nearest.length <= MAX_LIARS ? [{ key: nearest.map((liar) => `:${liar}`).join(""), liars: nearest }] : [];
+  }
+
+  // Everybody's lists are prefixes of the longest one, that side round.
+  const orders = [0, 1].map((side) => [...onTheWay.values()].map((lists) => lists[side]).reduce((a, b) => (b.length > a.length ? b : a)));
+  const lengths = [0, 1].map((side) => [
+    ...new Set([0, sides[side], ...sources.map((source) => onTheWay.get(source)?.[side].length ?? 0)]),
+  ]);
+  return lengths[0].flatMap((first) =>
+    lengths[1]
+      .filter((second) => first + second <= MAX_LIARS && (first === sides[0] || second === sides[1]))
+      .map((second) => ({
+        key: first + second ? `:${first}-${second}` : "",
+        liars: [...new Set([...orders[0].slice(0, first), ...orders[1].slice(0, second)])],
+      }))
+      .filter(({ liars }) => !liars.includes(seat)),
+  );
 }
 
 // Minions whose death set the source off, in time to spoil the observation: [{ seat, slot, known, once }].
@@ -133,23 +177,27 @@ function occasionsOf(source, holder, observation, world, context) {
   return occasions;
 }
 
-function isVictim(source, holder, center, observation, world, context) {
+// The cases (neighbourCases) in which the source hits whoever learnt the observation; none when it cannot.
+function victimCases(source, holder, center, observation, onTheWay, context) {
   const seat = Number(observation.sourceSeat);
   // Someone who makes one player drunk a night may pick themself; the other effects are for others.
   if (holder && Number(holder.seat) === seat && source.scope !== "one_player_per_night") {
-    return false;
+    return [];
   }
 
   if (source.victims === "townsfolk_neighbours") {
     // An unknown minion has no known neighbours.
-    return center !== undefined && isTownsfolkNeighbour(seat, Number(center), world, context);
+    const sources = (context.observations || [observation]).map((item) => Number(item.sourceSeat));
+    return center === undefined ? [] : neighbourCases(seat, onTheWay(Number(center)), source.scope === "every_victim", sources);
   }
 
+  const anyone = [{ key: "", liars: [] }];
   if (source.victims === "choosers_of_source") {
-    return observation.phase?.type !== "day" && (observation.chosenSeats || []).includes(Number(holder?.seat));
+    const chose = observation.phase?.type !== "day" && (observation.chosenSeats || []).includes(Number(holder?.seat));
+    return chose ? anyone : [];
   }
 
-  return true;
+  return anyone;
 }
 
 // Poisoned on night N, dead on night N + 1.
@@ -174,10 +222,11 @@ function priceOf(source, hidden, occasion, player) {
   return diedOfIt(source, occasion, player) ? COSTS.poisonVictimDied : COSTS.poisonFirstNight;
 }
 
-// What a hypothesis uses up: the occasion's one victim, or the one date of an undated death.
-function limitOf({ role, scope }, { slot, once }) {
+// What a hypothesis uses up: the occasion's one victim, the one date of an undated death, or the one truth
+// about who really are the neighbours.
+function limitOf({ role, scope, victims }, { slot, once, center }) {
   if (scope === "every_victim") {
-    return once ? `${role.id}|${once}` : null;
+    return once ? `${role.id}|${once}` : victims === "townsfolk_neighbours" ? `${role.id}|@${center}` : null;
   }
   return `${role.id}|${scope === "one_player_per_game" ? "" : slot.key}`;
 }
@@ -185,25 +234,28 @@ function limitOf({ role, scope }, { slot, once }) {
 /**
  * The hypotheses by which `source`, held by `holder`, spoils `observation`. Fields the solver reads:
  *   limit      hypotheses with the same limit exclude each other (limitOf);
+ *   liars      the seats it takes for no townsfolk, whatever they claim: the price has a charge for each;
  *   shared     covers several players' information;   wide     may cover several nights;
  *   repeats    poisoning the same target again is cheaper (COSTS.poisonRepeatNight);
  *   minionRole, demonRole, goodRole   what the source takes: a minion seat, the demon's character, a good
  *              player. For a good source: holders, the seats who could have done it if they are good, as
  *              bits; hidden, nobody good claims it, so a holder who claims something lies; outsider.
  */
-function malfunctionsOf(source, holder, { hidden, restricted }, observation, world, context) {
+function malfunctionsOf(source, holder, { hidden, restricted }, observation, world, context, onTheWay) {
   const { role, scope } = source;
   const seat = Number(observation.sourceSeat);
   const player = context.seatInfo.get(seat)?.player;
   const shared = scope === "every_victim";
   return occasionsOf(source, holder, observation, world, context)
     .map((occasion) => ({ ...occasion, center: occasion.seat ?? holder?.seat }))
-    .filter(({ center }) => isVictim(source, holder, center, observation, world, context))
-    .map((occasion) => {
+    .flatMap((occasion) =>
+      victimCases(source, holder, occasion.center, observation, onTheWay, context).map((item) => ({ occasion, ...item })),
+    )
+    .map(({ occasion, key, liars }) => {
       const { slot, center } = occasion;
       const place = shared && !source.trigger ? `@${center}` : slot.key;
       return {
-        id: `poison:${role.id}:${shared ? "all" : seat}:${place}`,
+        id: `poison:${role.id}:${shared ? "all" : seat}:${place}${key}`,
         kind: "poison",
         seat: shared ? null : seat,
         slot,
@@ -215,7 +267,8 @@ function malfunctionsOf(source, holder, { hidden, restricted }, observation, wor
         shared,
         wide: source.lasts !== "until_dusk",
         repeats: scope === "one_player_per_night" && source.lasts === "until_dusk",
-        price: priceOf(source, hidden, occasion, player),
+        price: priceOf(source, hidden, occasion, player) + COSTS.concealedNeighbour * liars.length,
+        liars,
         minionRole: role.type === "minion" ? { roleId: role.id, pin: null, restricted } : null,
         demonRole: role.type === "demon" ? role.id : null,
         goodRole: isGoodRole(role) ? role.id : null,
@@ -245,6 +298,7 @@ class Malfunctions {
   #evil;
   #minions;
   #found = new Map();
+  #ways = new Map();
 
   constructor(world, context) {
     this.#world = world;
@@ -265,6 +319,14 @@ class Malfunctions {
     return this.#found.get(observation);
   }
 
+  // townsfolkOnTheWay, asked again for every piece of information.
+  #onTheWay = (center) => {
+    if (!this.#ways.has(center)) {
+      this.#ways.set(center, townsfolkOnTheWay(center, this.#world, this.#context));
+    }
+    return this.#ways.get(center);
+  };
+
   by(source, observation) {
     if (isGoodRole(source.role)) {
       return this.#byGood(source, observation);
@@ -279,7 +341,7 @@ class Malfunctions {
     const holder =
       type === "demon" ? context.seatInfo.get(demonSeat)?.player || { seat: demonSeat, status: "alive" } : null;
     return this.#shared(source, observation, `${type === "demon" ? demonSeat : ""}|${restricted}`, () =>
-      malfunctionsOf(source, holder, { hidden: false, restricted }, observation, world, context),
+      malfunctionsOf(source, holder, { hidden: false, restricted }, observation, world, context, this.#onTheWay),
     );
   }
 
@@ -302,7 +364,7 @@ class Malfunctions {
       const found = new Map();
       context.seatInfo.forEach(({ player, seat }) => {
         if (seats & (1 << seat)) {
-          malfunctionsOf(source, player, { hidden }, observation, this.#world, context).forEach((item) => {
+          malfunctionsOf(source, player, { hidden }, observation, this.#world, context, this.#onTheWay).forEach((item) => {
             const holders = (found.get(item.id)?.holders || 0) | (1 << seat);
             found.set(item.id, { ...item, holders });
           });
@@ -319,7 +381,7 @@ class Malfunctions {
     if (source.victims === "townsfolk_neighbours") {
       // Who the neighbours are differs from world to world, what each hypothesis says does not.
       return compute().map((item) =>
-        remember(context, source, `${item.id}|${item.price}|${item.holders}|${key}`, () => item),
+        remember(context, source, `${item.id}|${item.price}|${item.holders}|${item.liars}|${key}`, () => item),
       );
     }
 
@@ -361,4 +423,4 @@ function remember(context, owner, key, compute) {
   return values.get(key);
 }
 
-export { Malfunctions, isTownsfolkNeighbour, malfunctionsBy };
+export { Malfunctions, malfunctionsBy };

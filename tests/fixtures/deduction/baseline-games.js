@@ -706,28 +706,26 @@ module.exports = [
     truth: { demonSeat: 8, minionSeats: [4], roles: { 1: "理发师", 4: "女巫", 8: "诺-达鲺" }, poisoned: [2, 7] },
     // 1 is an outsider, so the nearest townsfolk past the demon at 8 is 2, not the 艺术家 that 1 claims to be.
     // No other role here makes anyone drunk or poisoned.
-    // 2 or 6 as the demon needs no assumption at all: that player's own answers are the lie.
+    // 3 as the demon needs no assumption at all: their own answers are the lie.
     expect: { maxRank: 3, unique: true, hypotheses: ["poisoned"], noHypotheses: ["unexplained"] },
-    todo: "推理完全相信善良玩家的声明，把 1 号当成镇民",
-    current: "第 17，与 10 个世界并列（代价 38，最优 8）；2 号的信息无法解释",
     game: game(
       9,
       [
         player(1, "艺术家"),
-        // Poisoned: from 8 to 4 is four steps.
-        player(2, "钟表匠", { roleInfo: info(night(1, {}, { distance: "2" })) }),
-        player(3, "神谕者", { roleInfo: info(night(2, {}, { count: "0" }), night(3, {}, { count: "1" })) }),
-        player(4, "数学家", { status: "executed", death: { phaseType: "day", phaseNumber: 2, cause: "execution" } }),
-        player(5, "博学者", nightDeath(2)),
-        player(6, "筑梦师", {
+        // 2 and 7 are poisoned: from 8 to 4 is four steps, and 4 is evil while 3 is not.
+        player(2, "钟表匠", { roleInfo: info(night(1, {}, { distance: "1" })) }),
+        player(3, "神谕者", { roleInfo: info(night(2, {}, { count: "1" }), night(3, {}, { count: "1" })) }),
+        player(4, "数学家", { status: "executed", death: { phaseType: "day", phaseNumber: 1, cause: "execution" } }),
+        player(5, "筑梦师", {
           roleInfo: info(
             night(1, { seat: "4" }, { good_role: "数学家", evil_role: "女巫" }),
-            night(2, { seat: "8" }, { good_role: "贤者", evil_role: "诺-达鲺" }),
+            night(2, { seat: "8" }, { good_role: "博学者", evil_role: "诺-达鲺" }),
             night(3, { seat: "3" }, { good_role: "神谕者", evil_role: "方古" }),
           ),
         }),
-        player(7, "女裁缝"),
-        player(8, "贤者"),
+        player(6, "贤者", { ...nightDeath(3), roleInfo: info(night(3, {}, { seat1: "8", seat2: "3" })) }),
+        player(7, "女裁缝", { roleInfo: info(night(1, { seat1: "4", seat2: "3" }, { same_team: "yes" })) }),
+        player(8, "博学者"),
         player(9, "呆瓜"),
       ],
       {

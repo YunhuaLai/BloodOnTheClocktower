@@ -20,6 +20,10 @@ const COSTS = {
   // Not charged for an outsider when too few players say they are one: somebody seems to hide it anyway
   // (missingOutsiders in constraints.js).
   concealedSource: 4,
+  // Added for each good player who says they are a townsfolk and whom an effect on the nearest townsfolk (No
+  // Dashii) must pass over: an outsider who hides it. Charged even when an outsider seems to be missing:
+  // that one hides somewhere does not say it is this player.
+  concealedNeighbour: 4,
   // misregister, per affected piece of information: the target claims a misregistering role
   // (Recluse), or a hidden minion holds one (Spy).
   misregisterClaimed: 2,

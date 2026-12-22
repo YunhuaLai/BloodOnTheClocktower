@@ -87,9 +87,8 @@ function checkHardConstraints(world, context, setupOption = null) {
   }
 
   const drunkRoles = context.effects?.selfMalfunction?.length || 0;
-  const maxDrunks = countsReliable
-    ? Math.max(0, Math.min(drunkRoles, outsiderSlots - outsiderClaims.length))
-    : drunkRoles;
+  const outsiderRoom = countsReliable ? Math.max(0, outsiderSlots - outsiderClaims.length) : Infinity;
+  const maxDrunks = Math.min(drunkRoles, outsiderRoom);
   const canBeDrunk = (seat) => drunkRoles > 0 && Boolean(context.seatInfo.get(seat)?.canBeDrunk);
 
   const excess = countsReliable ? townsfolkClaims.length - townsfolkSlots : 0;
@@ -143,7 +142,7 @@ function checkHardConstraints(world, context, setupOption = null) {
 
   const possibleOutsiders = [...context.seatInfo.values()].filter(({ role }) => !role || role.type === "outsider");
   const missingOutsiders = Math.max(0, outsiderSlots - possibleOutsiders.length);
-  return { requirements, violations, maxDrunks, outsiderSlots, townsfolkSlots, missingOutsiders };
+  return { requirements, violations, maxDrunks, outsiderRoom, outsiderSlots, townsfolkSlots, missingOutsiders };
 }
 
 export {
