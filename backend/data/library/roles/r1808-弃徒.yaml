@@ -7,17 +7,19 @@ image: https://oss.gstonegames.com/data_file/clocktower/upload/1722264629_197011
 flavor: “我失去的我一定要自己亲手拿回来，哪怕深入魔道也在所不惜！”
 setup: true
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
-    enabled: false
-    shownToken: self
+    enabled: true
+    shownToken: other_role
     actualRoleType: outsider
-    shownRoleTypes: []
-    note: ''
+    shownRoleTypes:
+      - townsfolk
+    note: 身份覆盖：不要把弃徒标记直接加入随机直发池；玩家应拿到一个在场的镇民标记，弃徒本体由说书人记录。
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 身份覆盖：不要把弃徒标记直接加入随机直发池；玩家应拿到一个在场的镇民标记，弃徒本体由说书人记录。
 reminders: []
 remindersGlobal:
   - 是弃徒

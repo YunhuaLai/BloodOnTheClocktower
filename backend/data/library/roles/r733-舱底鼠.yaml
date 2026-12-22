@@ -9,15 +9,21 @@ setup: false
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: minion
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: outsider_total
+      min: 3
+      max: 3
+      source: '[有且仅有3名外来者]'
+      note: 配置要求：外来者固定 3 名。
+  setupNotes:
+    - 配置要求：外来者固定 3 名。
 reminders:
   - 中毒
 remindersGlobal: []
@@ -62,6 +68,13 @@ abilityData:
     actor:
       drivenBy: system
     operations:
+      - kind: setup_modifier
+        adjustments:
+          - type: outsider_total
+            min: 3
+            max: 3
+            source: '[有且仅有3名外来者]'
+            note: 配置要求：外来者固定 3 名。
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
       - kind: event_trigger

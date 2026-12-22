@@ -9,15 +9,21 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: demon
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: outsider_total
+      min: 2
+      max: 2
+      source: '[固定2名外来者]'
+      note: 配置要求：外来者固定 2 名。
+  setupNotes:
+    - 配置要求：外来者固定 2 名。
 reminders:
   - 死亡
   - 对调胜负结果
@@ -66,7 +72,12 @@ abilityData:
       drivenBy: player
     operations:
       - kind: setup_modifier
-        adjustments: []
+        adjustments:
+          - type: outsider_total
+            min: 2
+            max: 2
+            source: '[固定2名外来者]'
+            note: 配置要求：外来者固定 2 名。
       - kind: choose_player
         count: 1
         source: target

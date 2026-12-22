@@ -7,19 +7,17 @@ image: https://i.postimg.cc/Y26gYSQz/扫把星.png
 flavor: ''
 setup: false
 setupMeta:
-  randomAssignable: false
+  randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: danger
+  setupAlertLevel: none
   identityOverlay:
-    enabled: true
-    shownToken: other_role
-    actualRoleType: demon
-    shownRoleTypes:
-      - townsfolk
-    note: 身份覆盖：不要把酒鬼标记直接加入随机直发池；玩家应拿到一个镇民标记，酒鬼本体由说书人记录。
+    enabled: false
+    shownToken: self
+    actualRoleType: outsider
+    shownRoleTypes: []
+    note: ''
   configurationAdjustments: []
-  setupNotes:
-    - 身份覆盖：不要把酒鬼标记直接加入随机直发池；玩家应拿到一个镇民标记，酒鬼本体由说书人记录。
+  setupNotes: []
 reminders:
   - 被处决
 remindersGlobal: []

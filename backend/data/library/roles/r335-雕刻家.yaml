@@ -7,17 +7,20 @@ image: https://www.bloodstar.xyz/p/Guiltier/seve/18_seve.png
 flavor: ''
 setup: false
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
-    enabled: false
-    shownToken: self
+    enabled: true
+    shownToken: other_role
     actualRoleType: minion
-    shownRoleTypes: []
-    note: ''
+    shownRoleTypes:
+      - townsfolk
+      - outsider
+    note: 身份覆盖：不要把雕刻家标记直接加入随机直发池；玩家应拿到一个善良角色标记，雕刻家本体由说书人记录。
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 身份覆盖：不要把雕刻家标记直接加入随机直发池；玩家应拿到一个善良角色标记，雕刻家本体由说书人记录。
 reminders:
   - 提名者
   - 醉酒

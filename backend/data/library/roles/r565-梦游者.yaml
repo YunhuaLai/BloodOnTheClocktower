@@ -7,17 +7,19 @@ image: https://img.picui.cn/free/2025/06/17/68514345aac56.png
 flavor: ''
 setup: true
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
-    enabled: false
-    shownToken: self
+    enabled: true
+    shownToken: other_role
     actualRoleType: outsider
-    shownRoleTypes: []
-    note: ''
+    shownRoleTypes:
+      - townsfolk
+    note: 身份覆盖：不要把梦游者标记直接加入随机直发池；玩家应拿到一个镇民标记，梦游者本体由说书人记录。
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 身份覆盖：不要把梦游者标记直接加入随机直发池；玩家应拿到一个镇民标记，梦游者本体由说书人记录。
 reminders:
   - 梦游者
 remindersGlobal: []

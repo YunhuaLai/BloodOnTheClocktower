@@ -20,10 +20,16 @@ setupMeta:
     - type: outsider_count
       min: 1
       max: 1
-      source: '[+1外来者，至少一名外来者在场]'
+      source: '[+1外来者]'
       note: 配置调整：外来者数量 +1。
+    - type: outsider_total
+      min: 1
+      max: 15
+      source: '[至少一名外来者在场]'
+      note: 配置要求：外来者至少 1 名。
   setupNotes:
     - 配置调整：外来者数量 +1。
+    - 配置要求：外来者至少 1 名。
 reminders:
   - 死于今日
 remindersGlobal: []
@@ -75,8 +81,13 @@ abilityData:
           - type: outsider_count
             min: 1
             max: 1
-            source: '[+1外来者，至少一名外来者在场]'
+            source: '[+1外来者]'
             note: 配置调整：外来者数量 +1。
+          - type: outsider_total
+            min: 1
+            max: 15
+            source: '[至少一名外来者在场]'
+            note: 配置要求：外来者至少 1 名。
       - kind: death_or_execution_effect
   abilityMeta:
     pageType: no_input

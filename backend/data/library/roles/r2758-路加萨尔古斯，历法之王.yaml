@@ -10,7 +10,7 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
@@ -18,7 +18,8 @@ setupMeta:
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 开局配置：+哈兰杜汗，大地之鞭，-1爪牙，请手动调整。
 reminders:
   - 全场中毒
   - 死亡

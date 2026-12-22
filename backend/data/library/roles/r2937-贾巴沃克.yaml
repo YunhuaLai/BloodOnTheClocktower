@@ -9,15 +9,21 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: demon
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: outsider_count
+      min: 1
+      max: 1
+      source: '[+1外来者]'
+      note: 配置调整：外来者数量 +1。
+  setupNotes:
+    - 配置调整：外来者数量 +1。
 reminders:
   - 死亡
   - 全体善良中毒
@@ -68,7 +74,12 @@ abilityData:
       drivenBy: player
     operations:
       - kind: setup_modifier
-        adjustments: []
+        adjustments:
+          - type: outsider_count
+            min: 1
+            max: 1
+            source: '[+1外来者]'
+            note: 配置调整：外来者数量 +1。
       - kind: choose_player
         count: 1
         source: target

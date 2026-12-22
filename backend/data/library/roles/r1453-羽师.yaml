@@ -7,17 +7,19 @@ image: https://pic1.imgdb.cn/item/693d8f9425ec9c13612c03e0.webp
 flavor: ''
 setup: true
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
-    enabled: false
-    shownToken: self
+    enabled: true
+    shownToken: other_role
     actualRoleType: outsider
-    shownRoleTypes: []
-    note: ''
+    shownRoleTypes:
+      - townsfolk
+    note: 身份覆盖：不要把羽师标记直接加入随机直发池；玩家应拿到一个镇民标记，羽师本体由说书人记录。
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 身份覆盖：不要把羽师标记直接加入随机直发池；玩家应拿到一个镇民标记，羽师本体由说书人记录。
 reminders: []
 remindersGlobal:
   - 是羽师

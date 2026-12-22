@@ -15,12 +15,11 @@ setupMeta:
     shownToken: other_role
     actualRoleType: outsider
     shownRoleTypes:
-      - townsfolk
-      - outsider
-    note: 身份覆盖：不要把提线木偶标记直接加入随机直发池；玩家应拿到一个善良角色标记，提线木偶本体由说书人记录。
+      - minion
+    note: 身份覆盖：不要把失望标记直接加入随机直发池；玩家应拿到一个爪牙标记，失望本体由说书人记录。
   configurationAdjustments: []
   setupNotes:
-    - 身份覆盖：不要把提线木偶标记直接加入随机直发池；玩家应拿到一个善良角色标记，提线木偶本体由说书人记录。
+    - 身份覆盖：不要把失望标记直接加入随机直发池；玩家应拿到一个爪牙标记，失望本体由说书人记录。
 reminders: []
 remindersGlobal:
   - 是失望

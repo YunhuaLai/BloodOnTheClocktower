@@ -19,11 +19,12 @@ setupMeta:
   configurationAdjustments:
     - type: outsider_count
       min: -1
-      max: -1
-      source: '[-1爪牙,-0-1外来者,+1薛定谔猫]'
-      note: 配置调整：外来者数量 -1。
+      max: 0
+      source: '[-0-1外来者]'
+      note: 配置调整：外来者数量 -1 到 0。
   setupNotes:
-    - 配置调整：外来者数量 -1。
+    - 配置调整：外来者数量 -1 到 0。
+    - 开局配置：-1爪牙，-0-1外来者，+1薛定谔猫，请手动调整。
 reminders: []
 remindersGlobal: []
 firstNightReminder: ''
@@ -74,9 +75,9 @@ abilityData:
         adjustments:
           - type: outsider_count
             min: -1
-            max: -1
-            source: '[-1爪牙,-0-1外来者,+1薛定谔猫]'
-            note: 配置调整：外来者数量 -1。
+            max: 0
+            source: '[-0-1外来者]'
+            note: 配置调整：外来者数量 -1 到 0。
   abilityMeta:
     pageType: no_input
     phaseTiming: each_night

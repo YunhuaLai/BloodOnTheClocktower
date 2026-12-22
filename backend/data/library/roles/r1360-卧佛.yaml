@@ -18,12 +18,12 @@ setupMeta:
     note: ''
   configurationAdjustments:
     - type: outsider_count
-      min: 2
-      max: 2
-      source: '[+2相邻空座位，+0-1外来者]'
-      note: 配置调整：外来者数量 +2。
+      min: 0
+      max: 1
+      source: '[+0-1外来者]'
+      note: 配置调整：外来者数量 0 到 +1。
   setupNotes:
-    - 配置调整：外来者数量 +2。
+    - 配置调整：外来者数量 0 到 +1。
 reminders:
   - 头
   - 脚
@@ -71,10 +71,10 @@ abilityData:
       - kind: setup_modifier
         adjustments:
           - type: outsider_count
-            min: 2
-            max: 2
-            source: '[+2相邻空座位，+0-1外来者]'
-            note: 配置调整：外来者数量 +2。
+            min: 0
+            max: 1
+            source: '[+0-1外来者]'
+            note: 配置调整：外来者数量 0 到 +1。
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
   abilityMeta:

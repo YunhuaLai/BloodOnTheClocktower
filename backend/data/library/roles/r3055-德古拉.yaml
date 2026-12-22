@@ -9,15 +9,21 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: demon
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: minion_total
+      min: 0
+      max: 0
+      source: '[初始无爪牙]'
+      note: 配置要求：无爪牙在场。
+  setupNotes:
+    - 配置要求：无爪牙在场。
 reminders:
   - 死亡
   - 中毒
@@ -71,7 +77,12 @@ abilityData:
       drivenBy: player
     operations:
       - kind: setup_modifier
-        adjustments: []
+        adjustments:
+          - type: minion_total
+            min: 0
+            max: 0
+            source: '[初始无爪牙]'
+            note: 配置要求：无爪牙在场。
       - kind: choose_player
         count: 1
         source: target

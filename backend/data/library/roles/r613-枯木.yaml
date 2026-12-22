@@ -7,7 +7,7 @@ image: https://www.bloodstar.xyz/p/kuikuisama/guiyihuayuan/25_guiyihuayuan.png
 flavor: ''
 setup: true
 setupMeta:
-  randomAssignable: false
+  randomAssignable: true
   tokenRequired: true
   setupAlertLevel: danger
   identityOverlay:
@@ -16,9 +16,14 @@ setupMeta:
     actualRoleType: demon
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
+  configurationAdjustments:
+    - type: outsider_count
+      min: -1
+      max: -1
+      source: '[-1外来者]'
+      note: 配置调整：外来者数量 -1。
   setupNotes:
-    - 初始配置不在场：不要将该角色加入初始随机直发池。
+    - 配置调整：外来者数量 -1。
 reminders:
   - 杀害
   - 保留
@@ -73,7 +78,12 @@ abilityData:
       drivenBy: player
     operations:
       - kind: setup_modifier
-        adjustments: []
+        adjustments:
+          - type: outsider_count
+            min: -1
+            max: -1
+            source: '[-1外来者]'
+            note: 配置调整：外来者数量 -1。
       - kind: choose_player
         count: 1
         source: target

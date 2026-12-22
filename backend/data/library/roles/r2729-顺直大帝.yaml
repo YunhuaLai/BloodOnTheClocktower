@@ -9,15 +9,21 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: demon
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: outsider_count
+      min: 0
+      max: 15
+      source: '[+任意数量外来者]'
+      note: 配置调整：外来者数量可增加任意名。
+  setupNotes:
+    - 配置调整：外来者数量可增加任意名。
 reminders:
   - 沉沦
   - 死亡
@@ -70,7 +76,12 @@ abilityData:
       drivenBy: storyteller
     operations:
       - kind: setup_modifier
-        adjustments: []
+        adjustments:
+          - type: outsider_count
+            min: 0
+            max: 15
+            source: '[+任意数量外来者]'
+            note: 配置调整：外来者数量可增加任意名。
       - kind: learn_role
         roleType: outsider
       - kind: death_or_execution_effect

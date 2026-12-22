@@ -10,15 +10,21 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: demon
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: outsider_count
+      min: -15
+      max: 15
+      source: '[-或+任意数量外来者]'
+      note: 配置调整：外来者数量任意。
+  setupNotes:
+    - 配置调整：外来者数量任意。
 reminders:
   - 死亡
 remindersGlobal: []
@@ -65,7 +71,12 @@ abilityData:
       drivenBy: player
     operations:
       - kind: setup_modifier
-        adjustments: []
+        adjustments:
+          - type: outsider_count
+            min: -15
+            max: 15
+            source: '[-或+任意数量外来者]'
+            note: 配置调整：外来者数量任意。
       - kind: choose_player
         count: 1
         source: target

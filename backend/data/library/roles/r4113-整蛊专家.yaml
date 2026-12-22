@@ -9,15 +9,21 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: minion
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: outsider_count
+      min: -15
+      max: 15
+      source: '[任意数量外来者]'
+      note: 配置调整：外来者数量任意。
+  setupNotes:
+    - 配置调整：外来者数量任意。
 reminders:
   - 被欺骗
 remindersGlobal: []
@@ -68,7 +74,12 @@ abilityData:
       drivenBy: storyteller
     operations:
       - kind: setup_modifier
-        adjustments: []
+        adjustments:
+          - type: outsider_count
+            min: -15
+            max: 15
+            source: '[任意数量外来者]'
+            note: 配置调整：外来者数量任意。
       - kind: learn_player
         count: 1
   abilityMeta:

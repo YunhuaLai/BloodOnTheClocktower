@@ -7,17 +7,19 @@ image: /assets/clock-tower-night.jpg
 flavor: ''
 setup: true
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
-    enabled: false
-    shownToken: self
+    enabled: true
+    shownToken: other_role
     actualRoleType: outsider
-    shownRoleTypes: []
-    note: ''
+    shownRoleTypes:
+      - townsfolk
+    note: 身份覆盖：不要把贡品标记直接加入随机直发池；玩家应拿到一个镇民标记，贡品本体由说书人记录。
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 身份覆盖：不要把贡品标记直接加入随机直发池；玩家应拿到一个镇民标记，贡品本体由说书人记录。
 reminders:
   - 以为镇民
   - 恶魔额外能力

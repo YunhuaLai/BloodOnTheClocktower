@@ -7,17 +7,19 @@ image: https://www.bloodstar.xyz/p/westwind/BBB/11_bbb.png
 flavor: ''
 setup: true
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
-    enabled: false
-    shownToken: self
+    enabled: true
+    shownToken: other_role
     actualRoleType: townsfolk
-    shownRoleTypes: []
-    note: ''
+    shownRoleTypes:
+      - outsider
+    note: 身份覆盖：不要把小王子标记直接加入随机直发池；玩家应拿到一个外来者标记，小王子本体由说书人记录。
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 身份覆盖：不要把小王子标记直接加入随机直发池；玩家应拿到一个外来者标记，小王子本体由说书人记录。
 reminders: []
 remindersGlobal:
   - 小王子

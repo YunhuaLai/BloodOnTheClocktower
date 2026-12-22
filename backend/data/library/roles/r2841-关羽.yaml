@@ -7,17 +7,19 @@ image: https://free.picui.cn/free/2025/11/26/69266070127e0.png
 flavor: ''
 setup: true
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
-    enabled: false
-    shownToken: self
+    enabled: true
+    shownToken: other_role
     actualRoleType: outsider
-    shownRoleTypes: []
-    note: ''
+    shownRoleTypes:
+      - townsfolk
+    note: 身份覆盖：不要把关羽标记直接加入随机直发池；玩家应拿到一个在场的镇民标记，关羽本体由说书人记录。
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 身份覆盖：不要把关羽标记直接加入随机直发池；玩家应拿到一个在场的镇民标记，关羽本体由说书人记录。
 reminders: []
 remindersGlobal:
   - 是关羽

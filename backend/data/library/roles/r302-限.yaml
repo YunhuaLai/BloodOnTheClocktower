@@ -18,12 +18,12 @@ setupMeta:
     note: ''
   configurationAdjustments:
     - type: outsider_count
-      min: 0
+      min: -15
       max: 15
       source: '[外来者数量任意]'
-      note: 配置调整：外来者数量任意；X 等于初始外来者数量。
+      note: 配置调整：外来者数量任意。
   setupNotes:
-    - 配置调整：外来者数量任意；X 等于初始外来者数量。
+    - 配置调整：外来者数量任意。
 reminders:
   - 第一晚
   - 第二晚
@@ -79,10 +79,10 @@ abilityData:
       - kind: setup_modifier
         adjustments:
           - type: outsider_count
-            min: 0
+            min: -15
             max: 15
             source: '[外来者数量任意]'
-            note: 配置调整：外来者数量任意；X 等于初始外来者数量。
+            note: 配置调整：外来者数量任意。
       - kind: apply_status_effect
         effect: poison_drunk_or_malfunction
     review:

@@ -16,8 +16,7 @@ setupMeta:
     actualRoleType: minion
     shownRoleTypes:
       - townsfolk
-      - outsider
-    note: 身份覆盖：不要把提线木偶标记直接加入随机直发池；玩家应拿到一个善良角色标记，提线木偶本体由说书人记录。
+    note: 身份覆盖：不要把伪人标记直接加入随机直发池；玩家应拿到一个善良镇民标记，伪人本体由说书人记录。
   configurationAdjustments:
     - type: outsider_count
       min: 1
@@ -25,7 +24,7 @@ setupMeta:
       source: '[+1或-1外来者]'
       note: 配置调整：外来者数量 +1 到 -1。
   setupNotes:
-    - 身份覆盖：不要把提线木偶标记直接加入随机直发池；玩家应拿到一个善良角色标记，提线木偶本体由说书人记录。
+    - 身份覆盖：不要把伪人标记直接加入随机直发池；玩家应拿到一个善良镇民标记，伪人本体由说书人记录。
     - 配置调整：外来者数量 +1 到 -1。
 reminders:
   - 伪人

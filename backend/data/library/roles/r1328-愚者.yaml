@@ -7,17 +7,19 @@ image: https://www.bloodstar.xyz/p/westwind/BBB/18_bbb.png
 flavor: ''
 setup: true
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
-    enabled: false
-    shownToken: self
-    actualRoleType: townsfolk
-    shownRoleTypes: []
-    note: ''
+    enabled: true
+    shownToken: other_role
+    actualRoleType: outsider
+    shownRoleTypes:
+      - townsfolk
+    note: 身份覆盖：不要把愚者标记直接加入随机直发池；玩家应拿到一个具有假面的镇民标记，愚者本体由说书人记录。
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 身份覆盖：不要把愚者标记直接加入随机直发池；玩家应拿到一个具有假面的镇民标记，愚者本体由说书人记录。
 reminders: []
 remindersGlobal:
   - 愚者

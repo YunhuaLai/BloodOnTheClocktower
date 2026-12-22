@@ -18,10 +18,10 @@ setupMeta:
     actualRoleType: token
     shownRoleTypes:
       - townsfolk
-    note: 身份覆盖：不要把酒鬼标记直接加入随机直发池；玩家应拿到一个镇民标记，酒鬼本体由说书人记录。
+    note: 身份覆盖：不要把无忧鬼-醉酒标记直接加入随机直发池；玩家应拿到一个镇民标记，无忧鬼-醉酒本体由说书人记录。
   configurationAdjustments: []
   setupNotes:
-    - 身份覆盖：不要把酒鬼标记直接加入随机直发池；玩家应拿到一个镇民标记，酒鬼本体由说书人记录。
+    - 身份覆盖：不要把无忧鬼-醉酒标记直接加入随机直发池；玩家应拿到一个镇民标记，无忧鬼-醉酒本体由说书人记录。
 reminders: []
 remindersGlobal: []
 firstNightReminder: ''

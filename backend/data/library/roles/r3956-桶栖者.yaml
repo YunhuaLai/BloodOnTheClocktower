@@ -9,15 +9,21 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: minion
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: outsider_count
+      min: -15
+      max: 15
+      source: '[外来者数量任意]'
+      note: 配置调整：外来者数量任意。
+  setupNotes:
+    - 配置调整：外来者数量任意。
 reminders: []
 remindersGlobal: []
 firstNightReminder: 唤醒召唤师，让桶栖者指向角色列表上的一个外来者。让奥赫重新入睡。随后唤醒所有外来者告知他们转变为该角色。
@@ -64,7 +70,12 @@ abilityData:
       drivenBy: player
     operations:
       - kind: setup_modifier
-        adjustments: []
+        adjustments:
+          - type: outsider_count
+            min: -15
+            max: 15
+            source: '[外来者数量任意]'
+            note: 配置调整：外来者数量任意。
       - kind: choose_role
         source: target
   abilityMeta:

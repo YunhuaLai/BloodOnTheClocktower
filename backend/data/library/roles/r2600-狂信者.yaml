@@ -7,17 +7,21 @@ image: https://www.bloodstar.xyz/p/westwind/xiudao111/22_xiudao111.png
 flavor: ''
 setup: true
 setupMeta:
-  randomAssignable: true
+  randomAssignable: false
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
-    enabled: false
-    shownToken: self
+    enabled: true
+    shownToken: other_role
     actualRoleType: outsider
-    shownRoleTypes: []
-    note: ''
+    shownRoleTypes:
+      - townsfolk
+      - minion
+      - demon
+    note: 身份覆盖：不要把狂信者标记直接加入随机直发池；玩家应拿到一个镇民、爪牙或者恶魔标记，狂信者本体由说书人记录。
   configurationAdjustments: []
-  setupNotes: []
+  setupNotes:
+    - 身份覆盖：不要把狂信者标记直接加入随机直发池；玩家应拿到一个镇民、爪牙或者恶魔标记，狂信者本体由说书人记录。
 reminders: []
 remindersGlobal:
   - 狂信者

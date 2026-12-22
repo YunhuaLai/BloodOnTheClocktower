@@ -18,12 +18,12 @@ setupMeta:
     note: ''
   configurationAdjustments:
     - type: outsider_count
-      min: 1
+      min: 0
       max: 1
-      source: '[如果游戏初始设置无外来者，+1外来者]'
-      note: 配置调整：外来者数量 +1。
+      source: '[+1外来者]'
+      note: 配置调整：外来者数量 0 到 +1。
   setupNotes:
-    - 配置调整：外来者数量 +1。
+    - 配置调整：外来者数量 0 到 +1。
 reminders:
   - 得知
 remindersGlobal: []
@@ -76,10 +76,10 @@ abilityData:
       - kind: setup_modifier
         adjustments:
           - type: outsider_count
-            min: 1
+            min: 0
             max: 1
-            source: '[如果游戏初始设置无外来者，+1外来者]'
-            note: 配置调整：外来者数量 +1。
+            source: '[+1外来者]'
+            note: 配置调整：外来者数量 0 到 +1。
       - kind: learn_player
         count: 1
       - kind: death_or_execution_effect

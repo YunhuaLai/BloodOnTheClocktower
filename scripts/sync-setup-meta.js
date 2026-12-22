@@ -1,4 +1,4 @@
-const { inferSetupMeta } = require("./manage-official-json");
+const { inferSetupMeta } = require("./lib/setup-meta");
 const {
   ROLES_DIR,
   readYamlCollection,
@@ -41,7 +41,8 @@ function insertSetupMeta(role, setupMeta) {
 }
 
 function collectSetupMetaReport({ write = false, refresh = false } = {}) {
-  const entries = readRoleEntries();
+  // A quarantined role has no name or ability to read anything from: its hand-written setupMeta stays.
+  const entries = readRoleEntries().filter(({ data }) => !data.quarantined);
   const missing = [];
   const different = [];
   const overlay = [];

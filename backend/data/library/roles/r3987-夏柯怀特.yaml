@@ -9,21 +9,15 @@ setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: danger
+  setupAlertLevel: none
   identityOverlay:
     enabled: false
     shownToken: self
     actualRoleType: demon
     shownRoleTypes: []
     note: ''
-  configurationAdjustments:
-    - type: outsider_count
-      min: -1
-      max: 1
-      source: '[-1或+1外来者]'
-      note: 配置调整：外来者数量 -1 到 +1。
-  setupNotes:
-    - 配置调整：外来者数量 -1 到 +1。
+  configurationAdjustments: []
+  setupNotes: []
 reminders:
   - 蚂蚱
   - 死亡
@@ -77,12 +71,7 @@ abilityData:
       drivenBy: player
     operations:
       - kind: setup_modifier
-        adjustments:
-          - type: outsider_count
-            min: -1
-            max: 1
-            source: '[-1或+1外来者]'
-            note: 配置调整：外来者数量 -1 到 +1。
+        adjustments: []
       - kind: choose_player
         count: 1
         source: target
