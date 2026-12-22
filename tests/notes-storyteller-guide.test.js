@@ -321,6 +321,13 @@ test("a role that comes in on a later night is asked for its first night, before
   change(1, "");
   assert.ok(!page.player(1).newRoleNight);
   assert.ok(!("newRoleNight" in page.notes.createDefaultPlayer(9)), "nothing new in a player who never changed");
+
+  // By day it is the coming night. On day 1 only a role that replaces another one is new: the seats may still be filled in.
+  Object.assign(page.current(), { phaseType: "day", phaseNumber: 1 });
+  change(1, "共情者");
+  assert.ok(!page.player(1).newRoleFirstNight);
+  change(1, "勒西弗");
+  assert.deepEqual([page.player(1).newRoleFirstNight, page.player(1).newRoleNight], [true, 2]);
 });
 
 test("枯木教徒: after the third night a blank choice is not pointed out", async (t) => {
