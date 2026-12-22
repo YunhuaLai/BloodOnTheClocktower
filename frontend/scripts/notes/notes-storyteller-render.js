@@ -1,5 +1,5 @@
 import { getJinxesForRoleIds } from "../catalog-helpers.js";
-import { getClaimRoleOptions, getGameScript, getRoomFabledRoleOptions } from "../notes-claims.js";
+import { getClaimRoleOptions, getGameScript, getRoomFabledRoleOptions, isCustomRoleGame } from "../notes-claims.js";
 import { createDefaultStorytellerState, getDraftOrPlayer } from "../notes-state.js";
 import { noteAlignmentOptions, noteConditionOptions, noteStatusOptions, state, typeLabels } from "../state.js";
 import { escapeHtml, getOptionLabel, renderSelectOptions } from "../utils.js";
@@ -67,8 +67,8 @@ function getStorytellerSetupSummary(game) {
     .filter(Boolean);
   const counts = Object.fromEntries(Object.keys(standard).map((type) => [type, inPlay.filter((role) => role.type === type).length]));
   // 男爵, 教父 or a fabled 哨兵 change how many there may be.
-  // With every character to choose from, one that changes the tokens by hand is no reason to expect its numbers.
-  const onScript = game.scriptMode === "free" ? [] : getClaimRoleOptions(game);
+  // Without a script to go by (or one that is not here) every character can be chosen: that says nothing about this game.
+  const onScript = isCustomRoleGame(game) || getGameScript(game) ? getClaimRoleOptions(game) : [];
   const allowed = getAllowedSetup([...inPlay, ...getRoomFabledRoleOptions(game)], game.playerCount, counts, onScript);
 
   const setupRows = Object.keys(standard).map((type) => ({

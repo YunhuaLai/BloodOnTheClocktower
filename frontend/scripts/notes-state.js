@@ -8,7 +8,7 @@ import { normalizeDeath, normalizeGhostVoteSource } from "./notes/notes-death.js
 import { createGameBackupEnvelope, createNotesBackupEnvelope, getImportableGames, supportsNotesVersion, unsupportedVersionError, NOTES_SCHEMA_VERSION } from "./notes/notes-backup.js";
 import { getGameDigest } from "./notes/notes-cloud-merge.js";
 import { getMaxSeatNumber, isTravellerPlayer } from "./notes/notes-core.js";
-import { takeOverStoryShield } from "./notes/notes-story-shield.js";
+import { copyStoryShield, takeOverStoryShield } from "./notes/notes-story-shield.js";
 import { remapGameSeats } from "./notes/notes-seat-remap.js";
 import { cloneRoleInfoRecords, createEmptyPhasedRoleInfo, isPhasedRoleInfo } from "./notes/notes-role-info-records.js";
 import { acknowledgeLegacyNotes, changedLegacyGames, changedLegacyNotes, claimPendingNotes, clearLegacyNotes, isLegacyNotesKey, legacyNotesCopies, notesSpaceKey, pendingNotesBelongHere, readNotesRecord, readPendingNotes, readStoredNotesSession } from "./notes/notes-spaces.js";
@@ -1740,6 +1740,7 @@ export function resolveNotesImport(source, importGames) {
         if (seen.get(game.id) === digest) continue;
         if (!isUsableGameId(game.id) || usedIds.has(game.id)) game.id = newUnusedGameId(usedIds);
         if (sourceGame.storyteller?.privacyShield === true) takeOverStoryShield(game.id);
+        copyStoryShield(sourceGame.id, game.id);
         imported.push(game);
         usedIds.add(game.id);
         seen.set(game.id, digest);

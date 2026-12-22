@@ -77,6 +77,25 @@ test("a guest who signs in and takes the game along stays shielded", async (t) =
   notes.switchNotesSpace("");
 });
 
+test("a guest's game that has to come in under a new id brings its shield along", async (t) => {
+  const { page, isStoryShielded, toggleStoryShield } = await openShield(t);
+  const { notes, state } = page;
+  const guest = page.current();
+  notes.saveNotesState({ immediate: true });
+  for (const [account, isOn] of [["a", false], ["b", true]]) {
+    if (isOn) toggleStoryShield(guest);
+    notes.switchNotesSpace(account);
+    state.notes.games = [{ ...structuredClone(guest), title: "账号里 id 相同的另一局" }];
+    notes.saveNotesState({ immediate: true });
+    assert.equal(notes.resolveNotesImport("guest", true), true);
+    const { games } = notes.ensureNotesState();
+    assert.deepEqual(games.map(({ title }) => title), [guest.title, "账号里 id 相同的另一局"]);
+    assert.notEqual(games[0].id, guest.id);
+    assert.deepEqual(games.map(isStoryShielded), [isOn, isOn]);
+    notes.switchNotesSpace("");
+  }
+});
+
 test("a full storage: the shield still works in this page", async (t) => {
   const { page, isStoryShielded, toggleStoryShield } = await openShield(t);
   t.mock.method(console, "warn", () => {});
@@ -88,8 +107,64 @@ test("a full storage: the shield still works in this page", async (t) => {
   assert.equal(isStoryShielded(page.current()), false);
   global.window.localStorage.setItem = setItem;
   toggleStoryShield(page.current());
+  assert.equal(isStoryShielded(page.current()), true);
   setItem(KEY, "{}");
   assert.equal(isStoryShielded(page.current()), false, "once stored, what is stored counts: another tab may have changed it");
+});
+
+test("a shield that could not be stored says so, until the next save that works stores it", async (t) => {
+  const { page, refresh } = await openShield(t);
+  const { notes, app } = page;
+  t.mock.method(console, "warn", () => {});
+  const warning = /隐私遮罩没有保存到本机/;
+  notes.saveNotesState({ immediate: true });
+  const { setItem } = global.window.localStorage;
+  global.window.localStorage.setItem = () => { throw new Error("QuotaExceededError"); };
+  page.tap("toggle-story-privacy");
+  assert.match(app.innerHTML, warning);
+  assert.match(app.innerHTML, /data-notes-action="go-home">去删除旧对局/);
+  assert.equal(await refresh(), false, "what the warning is about");
+  page.state.notes.ui.activeTab = "timeline";
+  page.render();
+  assert.match(app.innerHTML, warning, "on every tab");
+  page.tap("toggle-story-privacy");
+  assert.doesNotMatch(app.innerHTML, warning, "nothing to lose with the shield off");
+  page.state.notes.ui.activeTab = "storyteller";
+  page.render();
+  page.tap("toggle-story-privacy");
+  assert.match(app.innerHTML, warning);
+
+  const slot = { dataset: { notesSaveAlert: "game" }, innerHTML: "shown", hidden: false };
+  app.querySelectorAll = (query) => (query === "[data-notes-save-alert]" ? [slot] : []);
+  global.window.localStorage.setItem = setItem;
+  page.current().title = "腾出空间以后";
+  assert.equal(notes.saveNotesState({ immediate: true }), true);
+  assert.equal(slot.hidden, true, "gone without rendering the page again");
+  assert.equal(await refresh(), true);
+  page.render();
+  assert.doesNotMatch(app.innerHTML, warning);
+});
+
+test("that warning comes before one that loses nothing, and gives way to one about edits", async (t) => {
+  const { page } = await openShield(t);
+  const { notes, app } = page;
+  t.mock.method(console, "warn", () => {});
+  const game = structuredClone(notes.normalizeGame(page.current(), 0));
+  const { setItem } = global.window.localStorage;
+  setItem("botc-game-notes-v3:account:a", JSON.stringify({ schemaVersion: 3, activeGameId: game.id, games: [game, { ...game, id: "newer", schemaVersion: 99 }] }));
+  notes.switchNotesSpace("a");
+  Object.assign(notes.ensureNotesState().ui, { screen: "game", activeTab: "storyteller" });
+  page.render();
+  assert.match(app.innerHTML, /部分笔记需要更新应用/);
+  global.window.localStorage.setItem = () => { throw new Error("QuotaExceededError"); };
+  page.tap("toggle-story-privacy");
+  assert.match(app.innerHTML, /隐私遮罩没有保存到本机/);
+  page.current().title = "没存上的修改";
+  assert.equal(notes.saveNotesState({ immediate: true }), false);
+  page.render();
+  assert.match(app.innerHTML, /最近的修改没有保存到本机/);
+  global.window.localStorage.setItem = setItem;
+  notes.switchNotesSpace("");
 });
 
 test("a button left over from before the shield does nothing under it", async (t) => {

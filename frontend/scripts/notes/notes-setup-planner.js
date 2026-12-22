@@ -61,18 +61,26 @@ function allowedCounts(roles, type, standard) {
  * How many of each type a game of `count` seats may have with these roles in play: `{ type: [numbers, ascending] }`.
  * `counts` are the numbers there are now; once the others fit, townsfolk are exactly the seats left.
  *
- * Some characters of the script (`onScript`) have the storyteller change the dealt tokens by hand (小怪宝: nobody holds it,
- * a minion has its place). Nobody may show that such a one is in play, so of the numbers before and after that change
- * these are the ones that `counts` fits best.
+ * Some characters have the storyteller change the dealt tokens by hand. The numbers after that change count only once every
+ * type fits them: until then, a game with no demon yet is one that still needs its demon.
+ * Where nobody holds the character's own token afterwards (小怪宝: a minion has its place), no player shows that it is in
+ * play, so being on the script (`onScript`) is enough; any other (妄想乐园) has to be among `roles`.
  */
 export function getAllowedSetup(roles, count, counts, onScript = []) {
-  const changed = onScript.filter((role) => role.setupMeta?.manualAdjustments).map((role) => [
-    ...roles.filter(({ id }) => id !== role.id),
-    { setupMeta: { configurationAdjustments: [...getRoleSetupAdjustments(role), ...role.setupMeta.manualAdjustments] } },
-  ]);
-  const fit = (allowed) => Object.keys(allowed).filter((type) => allowed[type].includes(counts[type])).length;
-  return [roles, ...changed].map((inPlay) => getSetupNumbers(inPlay, count, counts))
-    .reduce((best, allowed) => (fit(allowed) > fit(best) ? allowed : best));
+  const changed = [...onScript.filter(leavesNoToken), ...roles.filter((role) => !leavesNoToken(role))]
+    .filter((role) => role.setupMeta?.manualAdjustments)
+    .map((role) => getSetupNumbers([
+      ...roles.filter(({ id }) => id !== role.id),
+      { setupMeta: { configurationAdjustments: [...getRoleSetupAdjustments(role), ...role.setupMeta.manualAdjustments] } },
+    ], count, counts));
+  const dealt = getSetupNumbers(roles, count, counts);
+  const fits = (allowed) => Object.keys(allowed).every((type) => allowed[type].includes(counts[type]));
+  return [dealt, ...changed].find(fits) || dealt;
+}
+
+/** By its `manualAdjustments` there is one less of its own type in the end. */
+function leavesNoToken(role) {
+  return Boolean(role.setupMeta?.manualAdjustments?.some(({ type, max }) => type === `${role.type}_count` && max < 0));
 }
 
 function getSetupNumbers(roles, count, counts) {
