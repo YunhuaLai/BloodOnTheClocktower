@@ -6,6 +6,7 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const yaml = require("js-yaml");
 const { readStoredNotes } = require("./fixtures/stored-notes.js");
 
 const CLOUD_KEY = "botc-notes-cloud-session-v3";
@@ -124,7 +125,7 @@ function createFakeSupabase() {
 }
 
 async function loadFrontend(t, { storage = new Map(), signedIn = false } = {}) {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-cloud-sync-"));
+  const pages = [];
   const previous = { window: global.window, document: global.document, fetch: global.fetch };
   const supabase = createFakeSupabase();
   if (signedIn) storage.set(CLOUD_KEY, JSON.stringify({ session: supabase.issueSession() }));
@@ -163,34 +164,52 @@ async function loadFrontend(t, { storage = new Map(), signedIn = false } = {}) {
   };
   global.fetch = supabase.fetch;
 
-  fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
-  fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
-  const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
-  const modules = {
-    storage,
-    supabase,
-    panel,
-    state: (await load("state.js")).state,
-    notes: await load("notes-state.js"),
-    cloud: await load("notes/notes-cloud.js"),
-    render: await load("notes/notes-cloud-render.js"),
-    dispatch(type, event) { for (const listener of events.get(type) || []) listener(event); },
+  const leave = ({ cloud, notes }) => {
+    cloud.resetCloudSyncForTests();
+    notes.flushNotesState();
   };
-  modules.state.roles = [];
-  modules.state.scripts = [];
-  modules.notes.ensureNotesState();
+  const openPage = async (roles) => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-cloud-sync-"));
+    fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
+    fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
+    const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
+    const modules = {
+      directory,
+      storage,
+      supabase,
+      panel,
+      state: (await load("state.js")).state,
+      notes: await load("notes-state.js"),
+      cloud: await load("notes/notes-cloud.js"),
+      render: await load("notes/notes-cloud-render.js"),
+      players: await load("notes/notes-player-actions.js"),
+      dispatch(type, event) { for (const listener of events.get(type) || []) listener(event); },
+      /** The page opened again: fresh modules that read the same storage and talk to the same server. */
+      reload() {
+        leave(modules);
+        events.clear();
+        return openPage(modules.state.roles);
+      },
+    };
+    pages.push(modules);
+    modules.state.roles = roles;
+    modules.state.scripts = [];
+    modules.notes.ensureNotesState();
+    return modules;
+  };
 
   t.after(() => {
-    modules.cloud.resetCloudSyncForTests();
-    modules.notes.flushNotesState();
+    leave(pages.at(-1));
     global.window = previous.window;
     global.document = previous.document;
     global.fetch = previous.fetch;
-    const resolved = path.resolve(directory);
-    assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    for (const { directory } of pages) {
+      const resolved = path.resolve(directory);
+      assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
+      fs.rmSync(resolved, { recursive: true, force: true });
+    }
   });
-  return modules;
+  return openPage([]);
 }
 
 function addGame(modules, title, updatedAt) {
@@ -691,6 +710,60 @@ test("a no-op sync updates its time without rewriting the account's notes envelo
   assert.deepEqual(keys, [accountKey() + ":last-sync"]);
   assert.ok(modules.cloud.getCloudState().lastSyncedAt);
 });
+
+const roleDirectory = path.resolve(__dirname, "../backend/data/library/roles");
+const readRole = (id) => yaml.load(fs.readFileSync(
+  path.join(roleDirectory, fs.readdirSync(roleDirectory).find((name) => name.startsWith(`${id}-`))), "utf8"));
+
+// The page writes records without every key that reading them back fills in (an ability record's acquiredAbilityId).
+for (const mode of ["player", "storyteller"]) {
+  test(`a game with a night result, untouched since the last sync, takes the other device's change (${mode})`, async (t) => {
+    let page = await loadFrontend(t, { signedIn: true });
+    const empath = readRole("r005");
+    page.state.roles = [empath];
+    const game = addGame(page, "原标题");
+    Object.assign(game, { mode, customRoleIds: [empath.id], phaseType: "night", phaseNumber: 2 });
+    Object.assign(game.players[0], mode === "player" ? { claim: empath.name } : { trueRole: empath.name, trueAlignment: "good" });
+    storeGames(page);
+    page = await page.reload();
+    const record = (value) => {
+      page.state.notes.ui.activeTab = mode === "player" ? "players" : "storyteller";
+      const { id } = localGame(page, game.id).players[0];
+      const field = empath.abilityData.interactionSchema.result.fields[0].key;
+      page.players.beginPlayerEdit(id);
+      page.players.updatePlayerDraftRoleInfo(id, "result", 0, field, value, { phaseType: "night", phaseNumber: 2 });
+      page.players.persistPlayerDraft(id);
+      page.players.finishPlayerEdit();
+      assert.deepEqual(localGame(page, game.id).dayRecords.flatMap((day) => day.abilityRecords).map((item) => item.playerId), [id]);
+    };
+    record("1");
+    await page.cloud.syncNow();
+
+    page = await page.reload();
+    remoteEdit(page, game.id, (data) => { data.title = "另一台设备改的标题"; });
+    page.state.notes.ui.screen = "list";
+    await page.cloud.syncNow();
+    assert.deepEqual(page.cloud.getCloudState().conflicts, []);
+    assert.equal(localGame(page, game.id).title, "另一台设备改的标题");
+
+    // Another result, and the page opened again without a change: nothing to upload.
+    record("2");
+    await page.cloud.syncNow();
+    assert.equal(page.supabase.rows.get(game.id).revision, 3);
+    page = await page.reload();
+    await page.cloud.syncNow();
+    assert.equal(page.supabase.rows.get(game.id).revision, 3);
+
+    // The same with the page left open: the game in memory is still the one the result was written into.
+    record("0");
+    page.state.notes.ui.screen = "list";
+    await page.cloud.syncNow();
+    remoteEdit(page, game.id, (data) => { data.title = "又改了一次"; });
+    await page.cloud.syncNow();
+    assert.deepEqual(page.cloud.getCloudState().conflicts, []);
+    assert.equal(localGame(page, game.id).title, "又改了一次");
+  });
+}
 
 test("list pagination works with a server row cap smaller than the requested page size", async (t) => {
   const modules = await loadFrontend(t, { signedIn: true });

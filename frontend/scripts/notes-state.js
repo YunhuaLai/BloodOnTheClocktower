@@ -166,7 +166,7 @@ export function getLegacyNotesBackup() {
     const storage = window.localStorage;
     const pending = readPendingNotes(storage);
     if (!pendingNotesBelongHere(pending, getNotesSpaceId())) return null;
-    const here = new Map(state.notes.games.map((game) => [game.id, game]));
+    const here = new Map(state.notes.games.map((game) => [game.id, normalizeGame(game, 0)]));
     const games = changedLegacyGames(storage, pending).filter((game) => {
       // An old page that syncs also pulls in what this page changed: those are already here.
       const mine = here.get(game?.id);
@@ -1713,7 +1713,7 @@ export function resolveNotesImport(source, importGames) {
     if (!games.length) return false;
     const imported = [];
     if (importGames) {
-      const seen = new Map(notes.games.map((game) => [game.id, getGameDigest(game)]));
+      const seen = new Map(notes.games.map((game, index) => [game.id, getGameDigest(normalizeGame(game, index))]));
       const usedIds = new Set([...seen.keys(), ...protectedGameIds(), ...getNotesDeletedGameIds()]);
       for (const sourceGame of games) {
         const game = normalizeGame(sourceGame, notes.games.length + imported.length);
