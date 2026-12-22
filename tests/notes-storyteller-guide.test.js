@@ -8,7 +8,7 @@ const { openGuide } = require("./fixtures/guide-page");
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
-const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r182", "r188", "r248", "r370", "r506", "r524", "r536", "r608", "r656"].map((id) =>
+const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r182", "r188", "r248", "r370", "r506", "r524", "r536", "r608", "r645", "r656"].map((id) =>
   yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8")));
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
@@ -340,8 +340,15 @@ test("巫师学徒: any of the four character types, or none of them", async (t)
 
   page.tap("set-roleinfo-field", "爪牙");
   assert.equal(page.message(), "爪牙", "one type is enough");
+  page.tap("guide-done");
+  assert.doesNotMatch(page.html(), /巫师学徒[^<]*没有填齐/, "nor is the rest pointed out at dawn");
+  page.goTo("巫师学徒");
   page.tap("set-roleinfo-field", "都没有");
   assert.equal(page.message(), "都没有");
+  page.tap("set-roleinfo-field", "都没有");
+  assert.equal(page.message(), "");
+  page.tap("guide-done");
+  assert.match(page.html(), /巫师学徒[^<]*没有记录结果/, "no answer at all is");
 });
 
 test("毒舞者: told the role each time somebody else is poisoned, never the seat; a night without a change is fine", async (t) => {
@@ -383,6 +390,17 @@ test("讲师: who it was and what they did wrong are told together", async (t) =
   assert.equal(told({ seat: "3", note: "投错了票" }), "3号\n投错了票");
   assert.equal(told({ seat: "3" }), "");
   assert.equal(told({ note: "投错了票" }), "");
+});
+
+test("雏菊: the first player chosen in a game from before the form was checked is still there", async (t) => {
+  const page = await loadGuide(t, { ...SEATS, 6: {
+    trueRole: "雏菊",
+    roleInfo: { version: 3, roleId: "r645", records: [{ phaseType: "night", phaseNumber: 1, targetEntries: [{ seat: "4", seat2: "2", seat3: "3" }], resultEntries: [{ role: "厨师" }] }] },
+  } }, { phaseType: "night", phaseNumber: 1 });
+  page.goTo("雏菊");
+  const first = page.buttons().find((button) => button.dataset.notesAction === "toggle-seat-picker");
+  assert.match(first.textContent, /^4/);
+  assert.match(page.step(), /<option value="厨师" selected>/);
 });
 
 test("或者没有: the one switch is a whole answer", async (t) => {

@@ -96,6 +96,8 @@ abilityData:
           seatFilter:
             - notSelf
           nightScope: first
+          aliases:
+            - seat
         - key: seat2
           type: seat
           label: 查验2

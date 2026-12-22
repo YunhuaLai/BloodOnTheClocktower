@@ -182,10 +182,11 @@ function getResultGap(form) {
   const started = rows.filter((row) => row.cells.some(isFilled));
   const isShort = (row) => {
     const cells = getResultCells(row);
-    // "Or there is none" stands for the other fields, so they are only optional in the schema.
-    const either = cells.some((cell) => isExclusiveField(cell.field));
-    return !getExclusiveOn(cells)
-      && cells.some((cell) => !isFilled(cell) && !isExclusiveField(cell.field) && (cell.field.required || either));
+    const others = cells.filter((cell) => !isExclusiveField(cell.field));
+    // "Or there is none" stands for the other fields, so they are only optional in the schema. Where one of them
+    // is required all the same (巫师学徒: one to four character types), the optional ones can stay empty.
+    const either = others.length < cells.length && !others.some((cell) => cell.field.required);
+    return !getExclusiveOn(cells) && others.some((cell) => !isFilled(cell) && (cell.field.required || either));
   };
   if (!(started.length ? started : rows.slice(0, 1)).some(isShort)) {
     return "";
