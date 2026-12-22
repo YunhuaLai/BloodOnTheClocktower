@@ -97,6 +97,7 @@ abilityData:
         - key: note
           type: text
           label: 询问所得信息
+          told: true
           required: false
           optionsSource: null
           options: null

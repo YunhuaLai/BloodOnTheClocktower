@@ -124,6 +124,7 @@ abilityData:
         - key: character_type
           type: character_type
           label: 角色类型
+          told: false
           required: true
           optionsSource: character_types
           options: null

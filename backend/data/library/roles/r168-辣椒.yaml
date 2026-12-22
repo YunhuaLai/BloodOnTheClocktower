@@ -96,6 +96,7 @@ abilityData:
         - key: poisoned_seat
           type: seat
           label: 中毒玩家
+          told: false
           required: false
           optionsSource: null
           options: null

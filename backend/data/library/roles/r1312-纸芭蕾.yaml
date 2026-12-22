@@ -91,6 +91,7 @@ abilityData:
         - key: seat1
           type: seat
           label: 候选1
+          told: true
           required: true
           optionsSource: null
           options: null
@@ -100,6 +101,7 @@ abilityData:
         - key: seat2
           type: seat
           label: 候选2
+          told: true
           required: true
           optionsSource: null
           options: null
@@ -109,6 +111,7 @@ abilityData:
         - key: seat
           type: seat
           label: 得知玩家
+          told: true
           required: true
           optionsSource: null
           options: null

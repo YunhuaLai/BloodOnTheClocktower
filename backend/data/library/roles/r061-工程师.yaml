@@ -106,6 +106,7 @@ abilityData:
         - key: change_type
           type: choice
           label: 变更类型
+          told: false
           required: true
           optionsSource: custom
           options:

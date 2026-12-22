@@ -116,6 +116,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 有邪恶
+          told: true
           required: true
           optionsSource: custom
           options:

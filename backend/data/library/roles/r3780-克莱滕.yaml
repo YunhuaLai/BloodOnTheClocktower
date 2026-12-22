@@ -88,6 +88,7 @@ abilityData:
         - key: direction
           type: choice
           label: 方向
+          told: true
           required: true
           optionsSource: custom
           options:

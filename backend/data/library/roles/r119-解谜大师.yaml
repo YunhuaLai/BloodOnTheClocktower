@@ -99,6 +99,7 @@ abilityData:
         - key: demon
           type: seat
           label: 得知的恶魔
+          told: true
           required: true
           optionsSource: null
           options: null

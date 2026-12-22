@@ -93,6 +93,7 @@ abilityData:
         - key: seat1
           type: seat
           label: 善良1
+          told: true
           required: true
           optionsSource: null
           options: null
@@ -102,6 +103,7 @@ abilityData:
         - key: seat2
           type: seat
           label: 善良2
+          told: true
           required: true
           optionsSource: null
           options: null

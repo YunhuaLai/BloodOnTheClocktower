@@ -87,6 +87,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 有邪恶玩家被提名
+          told: true
           required: true
           optionsSource: custom
           options:

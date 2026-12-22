@@ -84,6 +84,7 @@ abilityData:
         - key: role
           type: role
           label: 得知角色
+          told: true
           required: true
           optionsSource: current_script_roles
           options: null
@@ -93,6 +94,7 @@ abilityData:
         - key: role1
           type: role
           label: 得知角色1
+          told: true
           required: true
           optionsSource: current_script_roles
           options: null
@@ -102,6 +104,7 @@ abilityData:
         - key: role2
           type: role
           label: 得知角色2
+          told: true
           required: true
           optionsSource: current_script_roles
           options: null

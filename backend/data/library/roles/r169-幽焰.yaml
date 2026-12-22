@@ -98,6 +98,7 @@ abilityData:
         - key: died
           type: boolean
           label: 是否死亡
+          told: false
           required: true
           optionsSource: custom
           options:

@@ -99,6 +99,7 @@ abilityData:
         - key: demon_death_blocked
           type: boolean
           label: 确认阻止恶魔造成死亡（可选）
+          told: false
           required: false
           optionsSource: custom
           options:

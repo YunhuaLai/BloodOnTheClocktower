@@ -90,6 +90,7 @@ abilityData:
         - key: count
           type: number
           label: 邻座邪恶数
+          told: true
           required: true
           optionsSource: null
           options: null

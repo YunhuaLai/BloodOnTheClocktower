@@ -79,6 +79,7 @@ abilityData:
         - key: role
           type: role
           label: 得知的角色
+          told: true
           required: true
           optionsSource: current_script_roles
           options: null
@@ -88,6 +89,7 @@ abilityData:
         - key: helped_team
           type: team
           label: 推测受益阵营（可选）
+          told: false
           required: false
           optionsSource: teams
           options: null

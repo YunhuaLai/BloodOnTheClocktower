@@ -95,6 +95,7 @@ abilityData:
         - key: notified
           type: boolean
           label: 已告知
+          told: false
           required: false
           optionsSource: custom
           options:

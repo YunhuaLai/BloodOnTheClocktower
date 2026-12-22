@@ -99,6 +99,7 @@ abilityData:
         - key: hit_demon
           type: boolean
           label: 选中恶魔
+          told: false
           required: false
           optionsSource: custom
           options:

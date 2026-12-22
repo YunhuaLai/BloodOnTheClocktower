@@ -103,6 +103,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 同一角色类型
+          told: true
           required: true
           optionsSource: custom
           options:

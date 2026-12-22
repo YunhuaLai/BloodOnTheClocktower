@@ -88,6 +88,7 @@ abilityData:
         - key: statement
           type: text
           label: 公开声明
+          told: false
           required: false
           optionsSource: null
           options: null

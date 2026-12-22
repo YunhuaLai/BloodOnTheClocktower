@@ -86,6 +86,7 @@ abilityData:
         - key: triggered
           type: boolean
           label: 能力触发了吗？
+          told: true
           required: false
         - key: note
           type: text

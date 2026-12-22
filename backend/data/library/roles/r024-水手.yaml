@@ -105,6 +105,7 @@ abilityData:
         - key: drunk_side
           type: choice
           label: 醉酒方
+          told: false
           required: false
           optionsSource: custom
           options:

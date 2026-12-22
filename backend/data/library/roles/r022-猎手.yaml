@@ -102,6 +102,7 @@ abilityData:
         - key: hit_demon
           type: boolean
           label: 目标死亡
+          told: false
           required: true
           optionsSource: custom
           options:

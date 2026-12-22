@@ -87,18 +87,22 @@ abilityData:
         - key: townsfolk
           type: seat
           label: 镇民玩家
+          told: true
           required: false
         - key: outsider
           type: seat
           label: 外来者玩家
+          told: true
           required: false
         - key: minion
           type: seat
           label: 爪牙玩家
+          told: true
           required: false
         - key: demon
           type: seat
           label: 恶魔玩家
+          told: true
           required: false
         - key: note
           type: text

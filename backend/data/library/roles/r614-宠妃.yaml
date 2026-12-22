@@ -86,6 +86,7 @@ abilityData:
         - key: note
           type: text
           label: 说书人为你打破了什么规则？
+          told: true
           required: false
           optionsSource: null
           options: null

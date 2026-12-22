@@ -95,6 +95,7 @@ abilityData:
         - key: seat
           type: seat
           label: 对立双子
+          told: true
           required: true
           optionsSource: null
           options: null
@@ -104,6 +105,7 @@ abilityData:
         - key: role
           type: role
           label: 双子角色
+          told: true
           required: true
           optionsSource: current_script_roles
           options: null

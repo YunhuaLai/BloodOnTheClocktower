@@ -86,6 +86,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 采纳了你的建议
+          told: true
           required: true
           optionsSource: custom
           options:

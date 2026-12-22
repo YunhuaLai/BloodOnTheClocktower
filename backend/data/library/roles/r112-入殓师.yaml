@@ -111,6 +111,7 @@ abilityData:
         - key: became_demon
           type: boolean
           label: 转为恶魔
+          told: false
           required: true
           optionsSource: custom
           options:

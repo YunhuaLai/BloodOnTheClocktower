@@ -119,6 +119,7 @@ abilityData:
         - key: count
           type: number
           label: 数量
+          told: true
           required: true
           optionsSource: null
           options: null

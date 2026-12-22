@@ -108,6 +108,7 @@ abilityData:
         - key: poisoned_good
           type: boolean
           label: 触发全体中毒
+          told: false
           required: false
           optionsSource: custom
           options:

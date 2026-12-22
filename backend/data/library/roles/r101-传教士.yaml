@@ -102,6 +102,7 @@ abilityData:
         - key: hit_minion
           type: boolean
           label: 命中爪牙
+          told: false
           required: true
           optionsSource: custom
           options:

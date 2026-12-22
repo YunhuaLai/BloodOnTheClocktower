@@ -86,6 +86,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 有变化
+          told: true
           required: true
           optionsSource: custom
           options:
@@ -97,6 +98,7 @@ abilityData:
         - key: count
           type: number
           label: 数量
+          told: true
           required: true
           optionsSource: null
           options: null

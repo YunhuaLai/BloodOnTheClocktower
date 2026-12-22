@@ -91,6 +91,7 @@ abilityData:
         - key: affected_minion
           type: seat
           label: 失去能力的爪牙
+          told: false
           required: false
           optionsSource: null
           options: null

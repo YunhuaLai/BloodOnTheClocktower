@@ -97,6 +97,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 中毒或醉酒
+          told: true
           required: true
           optionsSource: custom
           options:

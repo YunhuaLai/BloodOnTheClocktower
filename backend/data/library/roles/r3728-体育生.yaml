@@ -85,6 +85,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 邪恶的
+          told: true
           required: true
           optionsSource: custom
           options:

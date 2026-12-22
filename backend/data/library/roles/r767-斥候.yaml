@@ -113,6 +113,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 有非镇民玩家
+          told: true
           required: true
           optionsSource: custom
           options:

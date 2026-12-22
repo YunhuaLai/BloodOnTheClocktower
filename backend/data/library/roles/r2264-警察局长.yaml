@@ -116,6 +116,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 均属于邪恶阵营
+          told: true
           required: true
           optionsSource: custom
           options:

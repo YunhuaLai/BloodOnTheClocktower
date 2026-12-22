@@ -92,6 +92,7 @@ abilityData:
         - key: seat
           type: seat
           label: 新农夫
+          told: false
           required: true
           optionsSource: null
           options: null

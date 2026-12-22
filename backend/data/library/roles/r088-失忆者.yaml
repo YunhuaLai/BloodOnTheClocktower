@@ -86,6 +86,7 @@ abilityData:
         - key: guess
           type: text
           label: 能力猜测
+          told: false
           required: false
           optionsSource: null
           options: null
@@ -95,6 +96,7 @@ abilityData:
         - key: feedback
           type: choice
           label: 准确度
+          told: true
           required: false
           optionsSource: custom
           options:

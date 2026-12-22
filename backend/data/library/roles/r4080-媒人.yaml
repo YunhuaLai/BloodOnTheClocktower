@@ -92,6 +92,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 有人与正常发动的能力有关吗？
+          told: true
           required: true
           optionsSource: custom
           options:

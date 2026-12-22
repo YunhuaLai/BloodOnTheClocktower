@@ -102,6 +102,7 @@ abilityData:
         - key: role
           type: role
           label: 得知角色
+          told: true
           required: true
           optionsSource: current_script_roles
           options: null
@@ -113,6 +114,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 有那个爪牙角色
+          told: true
           required: true
           optionsSource: custom
           options:

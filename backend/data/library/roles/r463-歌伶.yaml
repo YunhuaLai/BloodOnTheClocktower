@@ -95,6 +95,7 @@ abilityData:
         - key: audience
           type: boolean
           label: 选为观众？
+          told: false
           options:
             - 'yes'
             - 'no'

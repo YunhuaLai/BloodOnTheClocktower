@@ -96,6 +96,7 @@ abilityData:
         - key: new_role
           type: text
           label: 转变为
+          told: false
           required: false
           optionsSource: null
           options: null

@@ -109,6 +109,7 @@ abilityData:
         - key: correct_count
           type: number
           label: 猜中数
+          told: true
           required: true
           optionsSource: null
           options: null

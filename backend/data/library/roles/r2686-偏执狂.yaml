@@ -85,6 +85,7 @@ abilityData:
         - key: answer
           type: boolean
           label: 有吸血鬼
+          told: true
           required: true
           optionsSource: custom
           options:
