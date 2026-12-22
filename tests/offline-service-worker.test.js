@@ -10,6 +10,7 @@ const vm = require("node:vm");
 
 const {
   APP_RESPONSE_HEADER,
+  OFFLINE_CATALOG_URLS,
   OFFLINE_DATA_URLS,
   createOfflineManifestSource,
   parseVersionedPath,
@@ -230,8 +231,13 @@ test.describe("server", () => {
     assert.equal(manifest.version, current.version);
     assert.equal(manifest.shell, `/v/${current.version}/index.html`);
     assert.deepEqual(manifest.files, current.files.map((file) => `/v/${current.version}/${file}`));
-    assert.deepEqual(manifest.data, ["/api/home", "/api/bootstrap", "/api/encyclopedia"]);
+    assert.deepEqual(manifest.data, ["/api/home"], "installing downloads no catalog");
     assert.deepEqual(manifest.data, OFFLINE_DATA_URLS);
+    assert.deepEqual(manifest.catalog, [
+      { url: "/api/catalog", replaces: "/api/bootstrap" },
+      { url: "/api/details", replaces: "/api/encyclopedia" },
+    ]);
+    assert.deepEqual(manifest.catalog, OFFLINE_CATALOG_URLS);
     const listed = JSON.stringify(manifest);
     assert.ok(!listed.includes("/api/deduction"), "the analysis API is never cached");
     assert.ok(!listed.includes("sw.js") && !listed.includes("package.json"));
@@ -306,7 +312,8 @@ test.describe("server", () => {
     for (const url of ["/", "/notes", "/sw.js", manifest.shell, `/v/${manifest.version}/scripts/main.js`, "/api/missing"]) {
       await marked(url);
     }
-    for (const url of OFFLINE_DATA_URLS) {
+    const catalogUrls = OFFLINE_CATALOG_URLS.flatMap(({ url, replaces }) => [url, replaces]);
+    for (const url of [...OFFLINE_DATA_URLS, ...catalogUrls]) {
       const first = await marked(url);
       assert.equal(first.status, 200);
       // The browser turns a 304 into the cached 200 for the worker; the 304 must keep the marker too.
@@ -349,6 +356,10 @@ class FakeCache {
       throw new Error(`QuotaExceededError: ${key}`);
     }
     this.entries.set(key, response);
+  }
+
+  async delete(request) {
+    return this.entries.delete(this.key(request));
   }
 }
 
@@ -402,7 +413,7 @@ function loadServiceWorker({
     const url = new URL(typeof input === "string" ? input : input.url, ORIGIN);
     calls.fetched.push(url.pathname);
     calls.cacheModes[url.pathname] = init.cache || "default";
-    return network(url);
+    return network(url, init);
   };
   const sandbox = {
     URL,
@@ -460,7 +471,14 @@ function loadServiceWorker({
     return event;
   }
 
-  return { calls, dispatchFetch, lifecycle, storage };
+  // What a page gets back for a message sent with a MessagePort (undefined: no answer).
+  function ask(data) {
+    let reply;
+    listeners.message({ data, ports: [{ postMessage: (value) => { reply = value; } }] });
+    return reply && { ...reply };
+  }
+
+  return { ask, calls, dispatchFetch, lifecycle, storage };
 }
 
 // What this app's server sends (with its marker header), and what something in between sends instead:
@@ -470,14 +488,15 @@ const ok = (body, init = {}) =>
 const foreign = (body, status = 200) =>
   new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
 
-test("install precaches the version and the catalog data, then takes over", async () => {
+test("install precaches the version and the home page's data, not the catalog, then takes over", async () => {
   const sw = loadServiceWorker({ network: (url) => ok(`body of ${url.pathname}`) });
   await sw.lifecycle("install");
 
   const shellCache = sw.storage.caches.get(`botc-shell-${SW_MANIFEST.version}`);
   assert.deepEqual([...shellCache.entries.keys()], SW_MANIFEST.files.map((file) => `${ORIGIN}${file}`));
   const dataCache = sw.storage.caches.get("botc-data-v1");
-  assert.deepEqual([...dataCache.entries.keys()], OFFLINE_DATA_URLS.map((url) => `${ORIGIN}${url}`));
+  assert.deepEqual([...dataCache.entries.keys()], [`${ORIGIN}/api/home`]);
+  assert.ok(!sw.calls.fetched.some((url) => ["/api/catalog", "/api/details", "/api/bootstrap", "/api/encyclopedia"].includes(url)));
   assert.equal(sw.calls.skipWaiting, 1);
 });
 
@@ -525,7 +544,7 @@ test("an icon the server does not answer for fails the install like any other pr
 
 test("a failed install leaves no half-filled version cache behind", async () => {
   const sw = loadServiceWorker({
-    network: (url) => (url.pathname === "/api/encyclopedia" ? new Response("", { status: 500 }) : ok("x")),
+    network: (url) => (url.pathname === "/api/home" ? new Response("", { status: 500 }) : ok("x")),
   });
   await assert.rejects(sw.lifecycle("install"));
   assert.ok(!sw.storage.caches.has(`botc-shell-${SW_MANIFEST.version}`));
@@ -555,7 +574,7 @@ test("requests that must not be cached are left to the browser", async () => {
     sw.dispatchFetch("/api/deduction/analyze", { method: "POST" }),
     sw.dispatchFetch("https://images.example.net/roles/washerwoman.png"),
     sw.dispatchFetch("/api/roles/r001"),
-    sw.dispatchFetch("/api/encyclopedia?x=1"),
+    sw.dispatchFetch("/api/details?x=1"),
     sw.dispatchFetch("/scripts/main.js"),
     sw.dispatchFetch("/api/health", { mode: "navigate" }),
   ];
@@ -618,6 +637,137 @@ test("navigations are network-first and fall back to the cached shell when the s
   assert.equal(pending.length, 1, "the request to the sleeping server was still made");
 });
 
+// A page asks for a URL; resolves with the body once the worker has also finished storing it.
+async function load(sw, url) {
+  const event = sw.dispatchFetch(url);
+  const body = await (await event.responded).text();
+  await Promise.all(event.waiting);
+  return body;
+}
+
+test("the catalog a page has loaded opens offline from then on", async () => {
+  let online = true;
+  const sw = loadServiceWorker({
+    network: (url) => {
+      if (!online) {
+        throw new TypeError("offline");
+      }
+      return ok(`body of ${url.pathname}`);
+    },
+  });
+  await sw.lifecycle("install");
+  await load(sw, "/api/catalog");
+  await load(sw, "/api/details");
+
+  online = false;
+  assert.equal(await load(sw, "/api/catalog"), "body of /api/catalog");
+  assert.equal(await load(sw, "/api/details"), "body of /api/details");
+});
+
+test("a stored catalog is revalidated by its ETag; a 304 answers with the copy and keeps the server reachable", async () => {
+  let etag = '"v1"';
+  const asked = [];
+  const sw = loadServiceWorker({
+    network: (url, init) => {
+      const ifNoneMatch = init.headers?.["If-None-Match"] || null;
+      asked.push([url.pathname, ifNoneMatch]);
+      // Vercel leaves the marker header off its 304s.
+      return ifNoneMatch === etag
+        ? new Response(null, { status: 304, headers: { ETag: etag } })
+        : ok(`catalog ${etag}`, { headers: { ETag: etag } });
+    },
+  });
+  await sw.lifecycle("install");
+  asked.length = 0;
+
+  assert.equal(await load(sw, "/api/catalog"), 'catalog "v1"');
+  assert.equal(await load(sw, "/api/catalog"), 'catalog "v1"', "the copy, for a 304");
+  etag = '"v2"';
+  assert.equal(await load(sw, "/api/catalog"), 'catalog "v2"', "not the copy: the 304 did not count as an outage");
+  assert.equal(await load(sw, "/api/catalog"), 'catalog "v2"', "and the new version replaced it");
+  assert.deepEqual(asked, [
+    ["/api/catalog", null],
+    ["/api/catalog", '"v1"'],
+    ["/api/catalog", '"v1"'],
+    ["/api/catalog", '"v2"'],
+  ]);
+});
+
+test("a slow 304 after the page was answered from the copy is still handled", async () => {
+  let answer = null;
+  const sw = loadServiceWorker({
+    network: (url, init) => {
+      if (init.headers?.["If-None-Match"]) {
+        return new Promise((resolve) => {
+          answer = () => resolve(new Response(null, { status: 304 }));
+        });
+      }
+      return ok("catalog", { headers: { ETag: '"v1"' } });
+    },
+    timers: { setTimeout: (callback) => setTimeout(callback, 0), clearTimeout },
+  });
+  await load(sw, "/api/catalog");
+
+  const event = sw.dispatchFetch("/api/catalog");
+  assert.equal(await (await event.responded).text(), "catalog", "timed out: the copy");
+  answer();
+  const [late] = await Promise.all(event.waiting);
+  assert.equal(await late.text(), "catalog");
+});
+
+test("pages of the previous version keep their endpoints, online and offline", async () => {
+  let online = true;
+  const sw = loadServiceWorker({
+    network: (url) => {
+      if (!online) {
+        throw new TypeError("offline");
+      }
+      return ok(`body of ${url.pathname}`);
+    },
+  });
+  await sw.lifecycle("install");
+  await load(sw, "/api/encyclopedia");
+  online = false;
+  assert.equal(await load(sw, "/api/encyclopedia"), "body of /api/encyclopedia");
+});
+
+test("with only the previous version's catalog stored, a hanging server fails the new request at once", async () => {
+  // Right after an update the page asks for /api/catalog; the error makes it ask for /api/bootstrap instead.
+  const storage = new FakeCacheStorage();
+  await (await storage.open("botc-data-v1")).put("/api/bootstrap", ok("old catalog"));
+  const sw = loadServiceWorker({
+    storage,
+    network: () => new Promise(() => {}),
+    timers: { setTimeout: (callback) => setTimeout(callback, 0), clearTimeout },
+  });
+
+  const failed = await sw.dispatchFetch("/api/catalog").responded;
+  assert.equal(failed.type, "error");
+  const old = await sw.dispatchFetch("/api/bootstrap").responded;
+  assert.equal(await old.text(), "old catalog");
+});
+
+test("the previous version's catalog is removed at the first activation after the new one is stored", async () => {
+  const storage = new FakeCacheStorage();
+  const data = await storage.open("botc-data-v1");
+  await data.put("/api/bootstrap", ok("old catalog"));
+  await data.put("/api/encyclopedia", ok("old full catalog"));
+  const network = (url) => ok(`body of ${url.pathname}`);
+  const stored = () => [...data.entries.keys()].map((url) => url.slice(ORIGIN.length)).sort();
+
+  const sw = loadServiceWorker({ network, storage });
+  await sw.lifecycle("install");
+  await sw.lifecycle("activate");
+  assert.deepEqual(stored(), ["/api/bootstrap", "/api/encyclopedia", "/api/home"], "still the only offline copy");
+
+  await load(sw, "/api/catalog");
+  await load(sw, "/api/details");
+  const next = loadServiceWorker({ network, storage, version: "bbbbbbbbbbbbbbbb" });
+  await next.lifecycle("install");
+  await next.lifecycle("activate");
+  assert.deepEqual(stored(), ["/api/catalog", "/api/details", "/api/home"]);
+});
+
 test("catalog data is network-first, refreshes the cache, and is served from it when offline", async () => {
   let mode = "online";
   let revision = 1;
@@ -630,15 +780,13 @@ test("catalog data is network-first, refreshes the cache, and is served from it 
     },
   });
   await sw.lifecycle("install");
+  await load(sw, "/api/details");
 
   revision = 2;
-  const event = sw.dispatchFetch("/api/encyclopedia");
-  assert.equal(await (await event.responded).text(), "/api/encyclopedia r2", "fresh data while online");
-  await Promise.all(event.waiting);
+  assert.equal(await load(sw, "/api/details"), "/api/details r2", "fresh data while online");
 
   mode = "offline";
-  const offline = await sw.dispatchFetch("/api/encyclopedia").responded;
-  assert.equal(await offline.text(), "/api/encyclopedia r2", "the refreshed copy, not the install-time one");
+  assert.equal(await load(sw, "/api/details"), "/api/details r2", "the refreshed copy, not the first one");
 });
 
 test("same-origin images are cached as they are used, cross-origin ones never", async () => {
@@ -691,9 +839,9 @@ test("with nothing cached, an unmarked response is passed through unchanged", as
   const sw = loadServiceWorker({ network: () => foreign("<html>Wi-Fi login</html>") });
   const page = await sw.dispatchFetch("/notes", { mode: "navigate" }).responded;
   assert.equal(await page.text(), "<html>Wi-Fi login</html>");
-  const data = await sw.dispatchFetch("/api/encyclopedia").responded;
+  const data = await sw.dispatchFetch("/api/details").responded;
   assert.equal(await data.text(), "<html>Wi-Fi login</html>");
-  assert.ok(!sw.storage.caches.has("botc-data-v1") || !(await sw.storage.caches.get("botc-data-v1").match("/api/encyclopedia")));
+  assert.ok(!sw.storage.caches.has("botc-data-v1") || !(await sw.storage.caches.get("botc-data-v1").match("/api/details")));
 });
 
 test("catalog data from something other than the app server is neither used nor stored", async () => {
@@ -703,21 +851,18 @@ test("catalog data from something other than the app server is neither used nor 
     network: (url) => (mode === "captive" ? foreign("<html>Log in to Wi-Fi</html>") : ok(`${url.pathname} r${revision}`)),
   });
   await sw.lifecycle("install");
+  await load(sw, "/api/details");
 
   mode = "captive";
-  const event = sw.dispatchFetch("/api/encyclopedia");
-  assert.equal(await (await event.responded).text(), "/api/encyclopedia r1", "the cached data, not the login page");
-  await Promise.all(event.waiting);
-  const stored = await sw.storage.caches.get("botc-data-v1").match("/api/encyclopedia");
-  assert.equal(await stored.text(), "/api/encyclopedia r1", "the cache was not overwritten");
+  assert.equal(await load(sw, "/api/details"), "/api/details r1", "the cached data, not the login page");
+  const stored = await sw.storage.caches.get("botc-data-v1").match("/api/details");
+  assert.equal(await stored.text(), "/api/details r1", "the cache was not overwritten");
 
   mode = "online";
   revision = 2;
-  const fresh = sw.dispatchFetch("/api/encyclopedia");
-  assert.equal(await (await fresh.responded).text(), "/api/encyclopedia r2", "the app's own answer goes through");
-  await Promise.all(fresh.waiting);
-  const updated = await sw.storage.caches.get("botc-data-v1").match("/api/encyclopedia");
-  assert.equal(await updated.text(), "/api/encyclopedia r2", "and updates the cache");
+  assert.equal(await load(sw, "/api/details"), "/api/details r2", "the app's own answer goes through");
+  const updated = await sw.storage.caches.get("botc-data-v1").match("/api/details");
+  assert.equal(await updated.text(), "/api/details r2", "and updates the cache");
 });
 
 test("install refuses files the app server did not write", async () => {
@@ -793,4 +938,13 @@ test("a failed re-install leaves the existing copy of that version alone", async
   await assert.rejects(sw.lifecycle("install"));
   const kept = await sw.storage.caches.get(`botc-shell-${SW_MANIFEST.version}`).match(SW_MANIFEST.shell);
   assert.equal(await kept.text(), "shell");
+});
+
+test("a page can ask which notes storage format this version reads, and the answer matches the app", () => {
+  const { ask } = loadServiceWorker({ network: async () => ok("") });
+  const source = fs.readFileSync(path.join(FRONTEND_DIR, "scripts/notes/notes-storage.js"), "utf8");
+  const format = Number(/export const NOTES_STORAGE_FORMAT = (\d+);/.exec(source)[1]);
+  assert.deepEqual(ask({ type: "botc-offline-version" }), { version: SW_MANIFEST.version, notesStorageFormat: format });
+  assert.equal(ask({ type: "something else" }), undefined);
+  assert.equal(ask(null), undefined);
 });

@@ -336,6 +336,18 @@
   line-height: 1.4;
 }
 
+/* 有对局存着但读不到（notes-unread-notice.js）：对局列表、首页和「我的」页共用。 */
+.unread-games {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.unread-games[hidden] {
+  display: none;
+}
+
 .home-recent-list {
   display: grid;
   gap: 8px;

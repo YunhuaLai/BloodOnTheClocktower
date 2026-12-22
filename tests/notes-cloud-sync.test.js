@@ -6,6 +6,7 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { readStoredNotes } = require("./fixtures/stored-notes.js");
 
 const CLOUD_KEY = "botc-notes-cloud-session-v3";
 const LEGACY_AUTH_KEY = "botc-notes-cloud-v1";
@@ -346,7 +347,7 @@ test("guest games remain local by default, with a durable decline per account an
   await modules.cloud.syncNow();
   assert.equal(modules.supabase.otherRows.get(guest.id).data.title, "游客记录");
   assert.equal(modules.supabase.rows.size, 0);
-  assert.equal(JSON.parse(modules.storage.get(GUEST_KEY)).games[0].title, "游客记录");
+  assert.equal(readStoredNotes(modules.storage, GUEST_KEY).games[0].title, "游客记录");
 });
 
 test("an active game stays in place until the user leaves it", async (t) => {
@@ -470,7 +471,7 @@ test("local delete concurrent with a remote edit makes a durable conflict and ac
   remoteEdit(modules, game.id, (data) => { data.title = "另一个设备的新版"; });
   await modules.cloud.syncNow();
   assert.equal(modules.cloud.getCloudState().conflicts[0].localDeleted, true);
-  assert.equal(JSON.parse(modules.storage.get(accountKey())).sync.conflicts[game.id].remote.title, "另一个设备的新版");
+  assert.equal(readStoredNotes(modules.storage, accountKey()).sync.conflicts[game.id].remote.title, "另一个设备的新版");
   await modules.cloud.signOut();
   await signIn(modules);
   assert.equal(modules.cloud.getCloudState().conflicts[0].remoteTitle, "另一个设备的新版");
@@ -579,7 +580,7 @@ test("an account switch fences an in-flight manifest and never uploads the previ
   await pending;
   assert.deepEqual(modules.state.notes.games.map(({ title }) => title), ["B 专用"]);
   assert.deepEqual([...modules.supabase.otherRows.keys()], [b.id]);
-  assert.equal(JSON.parse(modules.storage.get(accountKey())).games[0].title, "A 专用");
+  assert.equal(readStoredNotes(modules.storage, accountKey()).games[0].title, "A 专用");
   assert.equal(modules.cloud.getCloudState().accountEmail, "other@example.com");
 });
 

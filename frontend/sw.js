@@ -1,5 +1,5 @@
 // Offline Service Worker. Served at /sw.js by backend/server.js with the manifest of the current frontend
-// version prepended (self.__BOTC_OFFLINE__ = { version, files, shell, data, assets }; see
+// version prepended (self.__BOTC_OFFLINE__ = { version, files, shell, data, catalog, assets }; see
 // backend/offline-manifest.js). A classic script on purpose: module Service Workers are not supported by
 // every mobile browser this app is used on.
 //
@@ -15,10 +15,15 @@
 //   reachable server therefore always decides the version (deploys and local edits show up on the next
 //   refresh, with nothing to clear by hand), while a dead network, a stopped server or a sleeping Render
 //   instance that would hold the request for tens of seconds still opens the app in a few seconds.
-// - /api/home, /api/bootstrap and /api/encyclopedia are network-first with the same timeout (an ETag
-//   revalidation is cheap) and the last good copy is kept for offline use. After a request has timed out
+// - /api/home and the catalog (OFFLINE.catalog) are network-first with the same timeout and the last good
+//   copy is kept for offline use. While there is a copy, the server is asked with its ETag, so unchanged
+//   data costs a 304 even after the browser dropped it from its HTTP cache. After a request has timed out
 //   or failed, data requests answer from the cache at once for a short while, refreshing it in the
 //   background.
+// - Installing stores what is needed to open a page: the files, /api/home, the icons and sounds. The
+//   catalog is not part of it. It is stored when a page loads it, or when an idle page fetches it for
+//   later (frontend/scripts/offline-data.js), so a slow connection or data-saver mode only leaves the
+//   catalog out instead of failing the installation.
 // - Only responses that carry the server's marker header (OFFLINE.appHeader, set on every response by
 //   backend/server.js) count as an answer from the app. Anything else that comes back from "the
 //   network" (Render's page shown while a sleeping instance starts, a hotel Wi-Fi login, a proxy's
@@ -40,12 +45,22 @@ const SHELL_CACHE_PREFIX = "botc-shell-";
 const SHELL_CACHE = `${SHELL_CACHE_PREFIX}${OFFLINE.version}`;
 const DATA_CACHE = "botc-data-v1";
 const ASSET_CACHE = "botc-assets-v1";
+const DATA_PATHS = new Set([
+  ...OFFLINE.data,
+  ...OFFLINE.catalog.flatMap(({ url, replaces }) => [url, replaces]),
+]);
 const VERSIONED_PATH = /^\/v\/([0-9a-f]{16})\//;
 // Long enough for a page shell or a 304 over a slow mobile connection, short enough that a server that
 // will not answer (Render waking up takes 30 s or more) does not leave the player looking at a blank tab.
 const NETWORK_TIMEOUT_MS = 3000;
 // After a timeout or a network error, data requests skip the wait for this long.
 const UNREACHABLE_GRACE_MS = 30000;
+
+// The newest notes storage format that the pages of this version can read (NOTES_STORAGE_FORMAT in
+// scripts/notes/notes-storage.js, checked by tests/offline-service-worker.test.js). A page asks the active
+// worker for it before it moves the stored notes to a newer format: as long as an older worker answers offline
+// navigations with an older page, that page could not open them (see scripts/notes/notes-offline-gate.js).
+const NOTES_STORAGE_FORMAT = 4;
 
 let unreachableUntil = 0;
 
@@ -198,12 +213,19 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       await removeOldShellCaches();
+      await removeReplacedData().catch(() => {});
       if (self.registration.navigationPreload) {
         await self.registration.navigationPreload.enable();
       }
       await self.clients.claim();
     })(),
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "botc-offline-version") {
+    event.ports[0]?.postMessage({ version: OFFLINE.version, notesStorageFormat: NOTES_STORAGE_FORMAT });
+  }
 });
 
 async function handleNavigation(event) {
@@ -232,8 +254,26 @@ async function handleVersioned(request, version) {
   return cached || fetch(request);
 }
 
+function matchData(url) {
+  return caches.match(url, { cacheName: DATA_CACHE, ignoreVary: true });
+}
+
+// Past the HTTP cache when there is a copy to compare with: then a 304 comes back as such.
+function fetchData(request, cached) {
+  const etag = cached && cached.headers.get("etag");
+  return etag
+    ? fetch(request.url, { cache: "no-store", headers: { "If-None-Match": etag } })
+    : fetch(request);
+}
+
 async function handleData(event, cacheKey) {
-  const network = fetch(event.request).then((response) => {
+  const cached = await matchData(cacheKey);
+  const network = fetchData(event.request, cached).then(async (response) => {
+    // The copy is current. (Vercel leaves the marker header off a 304, but only a server that knows the
+    // ETag sends one.) Read again: the page may have been given `cached` in the meantime.
+    if (response.status === 304) {
+      return (await matchData(cacheKey)) || response;
+    }
     if (cacheable(response)) {
       const copy = response.clone();
       event.waitUntil(caches.open(DATA_CACHE).then((cache) => cache.put(cacheKey, copy)));
@@ -248,9 +288,27 @@ async function handleData(event, cacheKey) {
   if (usable(response)) {
     return response;
   }
+  if (cached) {
+    return cached;
+  }
 
-  const cached = await caches.match(cacheKey, { cacheName: DATA_CACHE, ignoreVary: true });
-  return cached || response || network;
+  // The server does not answer and only an older version's copy is stored: say so at once, and the page
+  // asks for that one (catalog-data.js) instead of waiting for this request to give up.
+  const entry = OFFLINE.catalog.find(({ url }) => url === cacheKey);
+  if (!response && entry && (await matchData(entry.replaces))) {
+    return Response.error();
+  }
+  return response || network;
+}
+
+// The older versions' copies go once the current ones are stored. On activation, so at the first update
+// after that: a page of the older version may still be open until then.
+async function removeReplacedData() {
+  const cache = await caches.open(DATA_CACHE);
+  const current = await Promise.all(OFFLINE.catalog.map(({ url }) => cache.match(url)));
+  if (current.every(Boolean)) {
+    await Promise.all(OFFLINE.catalog.map(({ replaces }) => cache.delete(replaces)));
+  }
 }
 
 async function handleAsset(event) {
@@ -303,7 +361,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (!url.search && OFFLINE.data.includes(url.pathname)) {
+  if (!url.search && DATA_PATHS.has(url.pathname)) {
     event.respondWith(handleData(event, url.pathname));
     return;
   }

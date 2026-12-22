@@ -42,7 +42,7 @@ npm run validate:data
 
 - `backend/server.js`：HTTP 服务、静态文件、API 路由、gzip、安全头
 - `backend/deduction-queue.js` / `deduction-worker.js`：推理接口的排队、超时和工作线程（节点预算比浏览器小；队列满 503，超时 504）；`backend/rate-limit.js`：按 IP 限流（429）
-- `backend/data/`：数据加载与缓存（`library.js`、`catalog.js`、`encyclopedia-cache.js`）
+- `backend/data/`：数据加载与缓存（`library.js`、`catalog.js`、`encyclopedia-cache.js`）；`catalog-payloads.js` 生成浏览器用的 `/api/catalog`、`/api/details` 和单条接口的 `related`，见下文「数据接口」
 - `backend/data/library/`：**唯一主数据源**（YAML）
   - `scripts/*.yaml`：剧本，id 形如 `s001`
   - `roles/*.yaml`：角色，id 形如 `r001`，技能结构化数据在 `abilityData`
@@ -57,7 +57,8 @@ npm run validate:data
 - `frontend/scripts/`：`router.js`（前端路由）、`state.js`（全局状态与常量）、`catalog-*.js`（百科页面）；`routes/notes.js` 是 `/notes` 按需加载的入口
 - `frontend/scripts/notes/`：对局笔记页，按 `*-render.js`（渲染）/ `*-actions.js`（交互）拆分；说书人相关在 `notes-storyteller-*.js`
 - `frontend/scripts/achievements/`：成就系统。`catalog.js` 是成就定义和纯计算（胜负口径与 `statistics/summary.js` 一致），`store.js` 读写成长档案（localStorage 键 `player-profile:v1:<空间>:club`，含每日推理、角色图鉴、解锁日期 `unlocked`、已看过 `seen`），`render.js` 是「我的」页的成就墙，`notify.js` 在新建 / 结束对局、保存结算后重算并弹出解锁提示。解锁永久保留，新增成就只需在 `ACHIEVEMENTS` 里加一条
-- `frontend/scripts/notes-state.js`：笔记数据与 localStorage 持久化（key：`botc-game-notes-v2`；旧键 `botc-game-notes-v1` 只作只读迁移来源，见 `docs/notes-version-rollout.md`）
+- `frontend/scripts/notes-state.js`：笔记数据的读写入口（决定保存什么）。空间键 `botc-game-notes-v3:<空间>` 只是索引；旧键 `botc-game-notes-v1` / `v2` 只作只读迁移来源，见 `docs/notes-version-rollout.md`
+- `frontend/scripts/notes/notes-storage.js`：对局在本机放在哪里（外层格式 4）。每局正文单独一个键、写下后不再改，先写正文再写索引，不在玩的对局搬进 IndexedDB（`notes-cold-store.js`）；`notes-pack.js` 无损去重阶段快照；`notes-storage-usage.js` 是「我的」页的用量卡片和持久存储申请。不要绕过它直接读写空间键；测试里读存着的对局用 `tests/fixtures/stored-notes.js`
 - `frontend/styles/`：按页面拆分的 CSS；`theme.css` 是全部颜色变量（浅色和深色两套配色）
 - `frontend/scripts/theme-boot.js`、`frontend/scripts/theme.js`：浅色 / 深色外观（首帧前应用已保存的选择、切换按钮）
 - `scripts/`：数据维护脚本；共享逻辑放 `scripts/lib/`
@@ -78,10 +79,21 @@ npm run validate:data
 - 修 bug 或改笔记页逻辑时，补充对应测试
 - 推理核心的测试是 `tests/deduction-*.test.mjs`。`tests/deduction-baseline.test.mjs` 是基准对局（夹具在 `tests/fixtures/deduction/baseline-games.js`），断言真相世界的排名：改推理逻辑或 `costs.js` 的数值后必须全部通过，不要为了通过而放宽夹具的 `expect`
 
+## 数据接口
+
+- `/api/catalog`：全部角色、剧本、术语、相克规则在列表、搜索、「组队」和「我的」里要用的字段；`/api/details`：其余字段（推理要用的 `abilityData`、夜间提醒、详情页正文）。两份在浏览器里由 `catalog-format.js` 按 id 合并，等于全量数据减去没有页面读取的字段。数组按列存放并对重复值去重，格式说明在 `backend/data/catalog-payloads.js` 开头
+- 哪个页面加载什么（`catalog-data.js`）：首页只要 `/api/home`；目录页、「组队」、「我的」用 `loadBootstrapCatalog`（只有 catalog）；对局页用 `ensureFullCatalog`（catalog + details）；从链接打开的详情页只请求 `/api/<类别>/<id>`，相关名称在返回的 `related` 里。这种部分资料**不能放进 `state`**：读取存档时会按 `state.roles` 删掉不认识的自定义角色。详情页用 `getDetailCatalog` 取得查找范围
+- 角色不再带板子名称，要用 `getRoleScriptNames` / `getScriptsForRole` 从 `state.scripts` 查
+- 两份是分开请求、分开缓存的，可能来自不同的数据版本：catalog 带 `revision`（自身内容的哈希），details 带它所配的 `catalogRevision`。对不上时 `ensureFullCatalog` 重取两份；断网取不到就先用不一致的这一对（新增条目可能没有 `detail`，页面要能容忍），下次再补
+- 新增 YAML 字段会自动进入 `/api/details`。前端要用 `UNSENT_ABILITY_FIELDS` 里的字段时，先把它从该列表移除（`tests/catalog-payloads.test.js` 会检查）
+- 打开着的旧页面和 Service Worker 里的旧缓存会遇到新版本的服务端：**旧代码读不懂的格式改动必须换新地址**，不能改现有地址的格式。`/api/bootstrap`、`/api/encyclopedia` 就是为此保留的旧格式，也是新页面的回退
+- 新增整表接口要同时改 `encyclopedia-cache.js` 的 `PAYLOAD_BUILDERS`、`scripts/build-library-data.js`、`build-vercel.js`、`stage-vercel.js` 和 `vercel.json`（线上由 Vercel 直接下发静态 JSON）
+
 ## 离线 / Service Worker
 
 - 所有 `.js` / `.css` / `.html` 都以 `/v/<版本>/<路径>` 下发，版本是这些文件内容的哈希（`backend/offline-manifest.js` 从 `frontend/` 扫出来，没有手写清单）。页面壳 `index.html` 由服务端把 `/styles.css`、`/scripts/main.js` 改写成当前版本地址，`no-store`；`/v/` 下的文件 `immutable`，版本不对或内容对不上清单一律 404
-- `/sw.js` = 清单 + `frontend/sw.js`，`no-cache`。每个版本整体预缓存到自己的缓存里，`/v/<版本>/` 只从该版本的缓存取，所以新 SW 可以立刻接管，旧页面后加载的模块（推理 Worker）仍是旧版本。导航和三个目录接口是网络优先、3 秒超时回退缓存；`POST /api/deduction/analyze`、单条详情接口、跨域图片不经缓存
+- `/sw.js` = 清单 + `frontend/sw.js`，`no-cache`。每个版本整体预缓存到自己的缓存里，`/v/<版本>/` 只从该版本的缓存取，所以新 SW 可以立刻接管，旧页面后加载的模块（推理 Worker）仍是旧版本。导航和整表数据接口是网络优先、3 秒超时回退缓存；`POST /api/deduction/analyze`、单条详情接口、跨域图片不经缓存
+- 安装 SW 只存页面文件和 `/api/home`，**不下载资料库**。`/api/catalog`、`/api/details` 有两条路进缓存（`frontend/scripts/offline-data.js`）：页面自己加载到的立刻存一份（打开过一次对局页就能离线开局、查角色、推理）；其余的等页面空闲后低优先级补下，省流量模式（`navigator.connection.saveData`）不补，失败只等下次。已有缓存时 SW 带 `If-None-Match` 去问，没变就是 304（Vercel 的 304 不带 `X-Botc-App`，SW 只对自己发起的条件请求放行）
 - 新增前端模块不需要改任何清单。**前端代码里引用自己的文件要用相对路径**（`./x.js`、`new URL("./x.js", import.meta.url)`），写成 `/scripts/...` 这样的绝对路径会跳出版本前缀，造成新旧混用
 - 预加载：服务端下发页面壳时自动注入 `<link rel="modulepreload">`（入口 `scripts/main.js` 静态可达的全部模块）和 `<link rel="preload" as="style">`（`styles.css` 各层 `@import` 的样式），都指向当前版本，冷加载一轮请求就能全部发出。依赖图每次随文件变化从源码重新算（`backend/module-graph.js`），没有手写列表；只看静态 import，Worker（`new URL(..., import.meta.url)`）和 `import()` 加载的模块不算。样式仍靠 `styles.css` 的 `@import` 决定层叠顺序，预加载只是提前下载
 - 按路由懒加载：路由 `/<name>` 按需加载的模块放在 `frontend/scripts/routes/<name>.js`，`router.js` 用 `import("./routes/<name>.js")`（**相对路径、字符串字面量**）加载；服务端只在 `/<name>` 的页面壳里额外预加载它的静态依赖，其他页面在空闲时预取。加载失败要给出简体中文提示（见 `router.js` 的 `renderNotesLoadError`），不能白屏。目前只有 `/notes` 这样做：首页和百科页不加载笔记页模块
@@ -93,7 +105,7 @@ npm run validate:data
 
 ## 注意事项
 
-- 笔记存储格式变更要兼容旧数据（已有用户的 localStorage 备份和导入/导出功能）
+- 笔记存储格式变更要兼容旧数据（已有用户的 localStorage / IndexedDB 数据、旧备份文件和导入/导出功能）；本机放法的版本（`NOTES_STORAGE_FORMAT`）和对局格式的版本（`NOTES_SCHEMA_VERSION`）是两回事
 - 保持手机端可用：新 UI 需要在窄屏下检查，触控目标不要太小
 - 浅色 / 深色：所有颜色都是 `frontend/styles/theme.css` 里的变量（浅色一套，深色两份相同的副本：跟随系统 + 手动选择）。其他 CSS 里不要写颜色字面量（`tests/theme.test.js` 会检查，命名颜色和 `rgb()` / `hsl()` 等也算），新颜色先在 theme.css 加变量并给出深色值。例外只有在两套配色下都固定为深色的几处（首页的深色卡片、说书人隐私遮罩、已投的死人票、一个下拉箭头），按「文件 + 选择器 + 声明」登记在该测试的 `SANCTIONED_LITERALS` 里；这些深色底上的文字和按钮不要用 `--ink` / `--on-fill`（它们随配色反转）。实心色块上的文字用 `--on-fill`（金色块用 `--on-gold`），不要用 `#fff` 或 `--surface`。外观选择存在 localStorage 的 `botc-theme`，由 `<head>` 里的普通（非 module）脚本 `scripts/theme-boot.js` 在首帧前应用，切换按钮在 `scripts/theme.js`
 - 开发环境在 Windows（OneDrive 目录），路径和脚本要兼顾 Windows

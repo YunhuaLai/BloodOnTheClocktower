@@ -55,9 +55,15 @@ function mapRoleReference(roleReference, roleIdByEnglishName, roleIds) {
   return roleIds.has(roleReference) ? roleReference : roleIdByEnglishName.get(roleReference) || roleReference;
 }
 
+function getTypeLabel(roleData) {
+  return ROLE_TYPES[roleData.type] || "角色";
+}
+
 // "占卜师是《暗流涌动》《抢凳游戏》等 326 个板子中的镇民。": a role in hundreds of scripts names two of them,
 // not all. The ability text has its own block on the page, so it is not repeated here.
-function makeRoleOverview(roleData, typeLabel) {
+// getRoleOverview in frontend/scripts/catalog-helpers.js writes the same sentence.
+function makeRoleOverview(roleData) {
+  const typeLabel = getTypeLabel(roleData);
   const scriptNames = (roleData.scriptNames || []).filter(Boolean);
   if (!scriptNames.length) {
     return `${roleData.name}是${typeLabel}。`;
@@ -69,7 +75,6 @@ function makeRoleOverview(roleData, typeLabel) {
 }
 
 function makeDetail(roleData) {
-  const typeLabel = ROLE_TYPES[roleData.type] || "角色";
   const abilityText = roleData.ability || roleData.summary;
   const typeTips = {
     townsfolk: [
@@ -148,7 +153,7 @@ function makeDetail(roleData) {
   };
 
   return {
-    overview: makeRoleOverview(roleData, typeLabel),
+    overview: makeRoleOverview(roleData),
     abilitySummary: abilityText,
     playTips: typeTips[roleData.type] || typeTips.townsfolk,
     storytellerTips: storytellerTips[roleData.type] || storytellerTips.townsfolk,
@@ -330,4 +335,5 @@ function augmentEncyclopedia(data) {
 
 module.exports = {
   augmentEncyclopedia,
+  makeRoleOverview,
 };

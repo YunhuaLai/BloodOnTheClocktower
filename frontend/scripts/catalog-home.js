@@ -1,4 +1,5 @@
-import { ensureNotesState, onNotesSpaceChange } from "./notes-state.js";
+import { ensureNotesState, onNotesSpaceChange, onNotesUnreadChange } from "./notes-state.js";
+import { describeUnreadGames, renderUnreadNotice } from "./notes/notes-unread-notice.js";
 import { formatPhaseLabel, getAliveCount, getTotalPlayerCount } from "./notes/notes-core.js";
 import { scrollToHash } from "./router.js";
 import { app, roleTypeOrder, state, typeLabels } from "./state.js";
@@ -122,13 +123,14 @@ export function getRecentGames(games, limit = HOME_RECENT_GAME_LIMIT) {
 }
 
 export function renderHomeRecentGames(games) {
-  if (!games.length) {
+  if (!games.length && !describeUnreadGames()) {
     return "";
   }
 
   return `
     <aside class="home-recent" aria-labelledby="homeRecentTitle">
       <h2 class="eyebrow" id="homeRecentTitle">继续对局</h2>
+      ${renderUnreadNotice()}
       <div class="home-recent-list">
         ${getRecentGames(games)
           .map(
@@ -161,8 +163,9 @@ export function renderHomeRecentGames(games) {
 export function renderHome() {
   document.title = "血染钟楼对局房间";
   const savedGames = ensureNotesState().games;
+  const recentGames = renderHomeRecentGames(savedGames);
   app.innerHTML = `
-    <section class="workspace${savedGames.length ? "" : " workspace--single"}" id="overview">
+    <section class="workspace${recentGames ? "" : " workspace--single"}" id="overview">
       <div class="intro-panel">
         <h1>
           <span class="home-title-line">今晚的局，</span>
@@ -177,7 +180,7 @@ export function renderHome() {
         </div>
       </div>
 
-      ${renderHomeRecentGames(savedGames)}
+      ${recentGames}
     </section>
 
     <section class="section directory-section" aria-labelledby="directoryTitle">
@@ -208,4 +211,7 @@ export function renderHome() {
 
 onNotesSpaceChange(() => {
   if (state.currentPath === "/") renderHome();
+});
+onNotesUnreadChange(({ added }) => {
+  if (added && state.currentPath === "/") renderHome();
 });

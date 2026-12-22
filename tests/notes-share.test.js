@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { readStoredNotes } = require("./fixtures/stored-notes.js");
 
 const USER_ID = "00000000-0000-4000-8000-000000000001";
 const OTHER_USER_ID = "00000000-0000-4000-8000-000000000002";
@@ -636,7 +637,7 @@ test("/notes?share=: preview, then 保存到本机并打开 imports it as a new 
   assert.deepEqual(modules.replaced.slice(-1), ["/notes"], "?share= is taken out of the address");
   assert.equal(modules.share.isIncomingShareActive(), false);
   modules.notes.flushNotesState();
-  assert.equal(JSON.parse(modules.storage.get(modules.notesStorageKey)).games[0].id, source.id);
+  assert.equal(readStoredNotes(modules.storage, modules.notesStorageKey).games[0].id, source.id);
 
   // Reloading /notes (no ?share= any more) imports nothing again.
   modules.route.renderNotesRoute("");

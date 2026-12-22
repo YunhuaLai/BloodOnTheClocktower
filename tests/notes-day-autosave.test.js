@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { readStoredNotes } = require("./fixtures/stored-notes.js");
 
 // The day panel (提名、投票与处决) saves on every edit: no 保存到白天末尾 step.
 
@@ -320,7 +321,7 @@ test("a past day edited from 补记 saves straight away too", async (t) => {
   assert.equal(status(game, 3), "executed");
   assert.ok(dayGroup(modules.app.innerHTML, 1).includes("处决结果：3号（4 票）"));
   modules.notes.flushNotesState();
-  const stored = JSON.parse(modules.storage.get("botc-game-notes-v3:guest"));
+  const stored = readStoredNotes(modules.storage);
   const storedDay = stored.games[0].dayRecords.find((record) => record.dayNumber === 1);
   assert.equal(storedDay.nominations[0].nomineeSeat, "3");
   assert.ok(storedDay.publicRecordSavedAt);

@@ -55,11 +55,13 @@ npm run setup-meta:refresh
 ## API
 
 - `GET /api/health`：服务健康检查
-- `GET /api/encyclopedia`：返回百科总数据
+- `GET /api/catalog`：全部条目的列表字段（按列压缩，格式见 `backend/data/catalog-payloads.js`）
+- `GET /api/details`：其余字段，和上一个按 id 合并
+- `GET /api/encyclopedia`：返回百科总数据（旧格式，保留给更新前打开的页面和回退）
 - `GET /api/scripts`：返回剧本列表
 - `GET /api/scripts/:id`：返回指定剧本详情
 - `GET /api/roles`：返回角色列表
-- `GET /api/roles/:id`：返回指定角色详情
+- `GET /api/roles/:id`：返回指定角色详情，`related` 里是详情页要显示的相关名称（剧本、术语同样）
 - `GET /api/terms`：返回术语列表
 - `GET /api/terms/:id`：返回指定术语详情
 
