@@ -10,6 +10,7 @@ import {
   setupCandidates, shuffleItems,
 } from "./notes-setup-planner.js";
 import { renderNotesPage } from "./notes-shell.js";
+import { endDealtMarks, settleMarks } from "./notes-storyteller-guide-marks.js";
 import { clearDealtSteps, hasDealtSteps } from "./notes-storyteller-guide-steps.js";
 
 export { setupCandidates };
@@ -281,6 +282,7 @@ function dealRoles(game, selectedRoles, recommended, cover) {
     bluffs: bluffRoles.map((role) => role.name),
   };
   clearDealtSteps(game);
+  endDealtMarks(game);
   const setupNoteLines = buildRandomSetupNoteLines(game, selectedRoles, cover);
   game.storyteller.setupNotes = [withoutDealtNotes(game.storyteller.setupNotes, game), ...setupNoteLines]
     .filter(Boolean)
@@ -319,6 +321,7 @@ export function clearStorytellerAssignments() {
     ...(game.storyteller || {}),
     bluffs: [],
   };
+  settleMarks(game);
   saveNotesState();
   renderNotesPage();
 }

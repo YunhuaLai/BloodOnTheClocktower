@@ -92,6 +92,8 @@ export function hasWornOff(effect, from, phase) {
   return nights !== undefined && phase.number > from + nights - (isOverByDay ? 1 : 0);
 }
 
-/** Whether the effect ends with its source: whoever dies loses the ability, and what it was doing with it. */
-export const endsWithSource = (role, effect) =>
-  effect?.lasts !== "rest_of_game" && effect?.trigger !== "source_death" && !actsWhenDead(role);
+/** Whether the effect ends with its source's ability: with their death, or once they are poisoned or somebody else. */
+export const endsWithSource = (effect) => effect?.lasts !== "rest_of_game" && effect?.trigger !== "source_death";
+
+/** Whether the ability is used once a game: 「失去能力」 next to such a role says that it has been, not that it is gone. */
+export const isUsedOnce = (role) => /限[一1]次/.test(clean(role?.ability));
