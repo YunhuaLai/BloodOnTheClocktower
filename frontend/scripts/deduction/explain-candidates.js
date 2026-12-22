@@ -5,7 +5,7 @@ import { constrain } from "./scenario.js";
 import { canBeFalse, checkObservation } from "./checkers.js";
 import { checkHardConstraints } from "./constraints.js";
 import { Problem } from "./explain-problem.js";
-import { malfunctionsBy } from "./malfunction-sources.js";
+import { Malfunctions } from "./malfunction-sources.js";
 import { drunkView, hasEvil, initialMinionSeats, registrationView, viewAt } from "./worlds.js";
 
 function phaseLabel(phase) {
@@ -89,18 +89,12 @@ function malfunctionCandidates(problem, observation, world, context) {
     candidates.push(problem.hypothesis({ id: `malfunction:${seat}`, kind: "malfunction", seat }));
   }
 
-  // Which source could have done it does not depend on the setup being tried.
-  if (!problem.malfunctions.has(observation)) {
-    const sources = effects.malfunctionSources || [];
-    problem.malfunctions.set(
-      observation,
-      sources.flatMap((source) => malfunctionsBy(source, observation, world, context)),
-    );
-  }
-  problem.malfunctions
-    .get(observation)
-    .filter(({ minionRole }) => !minionRole || problem.minionCapacity > (minionRole.restricted ? 1 : 0))
-    .forEach((descriptor) => candidates.push(problem.hypothesis(descriptor)));
+  problem.malfunctions.of(observation).forEach((descriptor) => {
+    const { minionRole } = descriptor;
+    if (!minionRole || problem.minionCapacity > (minionRole.restricted ? 1 : 0)) {
+      candidates.push(problem.hypothesis(descriptor));
+    }
+  });
   return candidates;
 }
 
@@ -285,12 +279,13 @@ function addContradictions(problem, goodFailures, held, world, context) {
       });
   };
 
+  const rules = [];
+  const drunks = [];
   for (let index = 0; index < problem.hypotheses.length; index += 1) {
     const { kind, seat, target } = problem.hypotheses[index];
-    const earlier = (other) =>
-      problem.hypotheses.slice(0, index).flatMap((item, position) => (item.kind === other ? [position] : []));
     if (kind === "rule") {
-      earlier("drunk").forEach((drunk) => addDrunkUnderRule(index, drunk));
+      rules.push(index);
+      drunks.forEach((drunk) => addDrunkUnderRule(index, drunk));
       underRule
         .filter((observation) => !mayBeFalse(problem, observation, context))
         .forEach((observation) => {
@@ -333,7 +328,8 @@ function addContradictions(problem, goodFailures, held, world, context) {
           });
         });
     } else if (kind === "drunk") {
-      earlier("rule").forEach((rule) => addDrunkUnderRule(rule, index));
+      drunks.push(index);
+      rules.forEach((rule) => addDrunkUnderRule(rule, index));
       const accepts = (observation, view) => checkObservation(observation, drunkView(view, seat), context);
       aboutCharacterOf(held, seat)
         .filter((observation) => !accepts(observation, viewAt(world, observation.phase)))
@@ -377,8 +373,8 @@ function successionCandidates(problem, world) {
 }
 
 // goodFailures / held: the observations from good sources that are false / true in this world.
-// malfunctions: a map shared by the problems of one world, filled on the way.
-function buildProblem(world, goodFailures, held, constraints, context, malfunctions = new Map()) {
+// malfunctions: shared by the problems of one world, as it does not depend on the setup being tried.
+function buildProblem(world, goodFailures, held, constraints, context, malfunctions = new Malfunctions(world, context)) {
   const problem = new Problem({
     world,
     malfunctions,

@@ -222,34 +222,104 @@ function malfunctionsOf(source, holder, { hidden, restricted }, observation, wor
     });
 }
 
+const seatMask = (seats) => seats.reduce((mask, seat) => mask | (1 << Number(seat)), 0);
+
 /** Every hypothesis by which `source` spoils `observation` in this world, whoever holds it. */
 function malfunctionsBy(source, observation, world, context) {
-  const { type } = source.role;
-  const demonSeat = viewAt(world, observation.phase).demonSeat;
-  let holders = [null];
-  let hidden = false;
-  if (type === "townsfolk" || type === "outsider") {
-    ({ players: holders, hidden } = goodHolders(source.role, world, context));
-  } else if (type === "demon") {
-    holders = [context.seatInfo.get(demonSeat)?.player || { seat: demonSeat, status: "alive" }];
-  }
-  // After a succession the successor is the demon: a minion source acting then is another minion.
-  const restricted = type === "minion" && Boolean(world.succession) && demonSeat === world.succession.toSeat;
+  return new Malfunctions(world, context).by(source, observation);
+}
 
-  // Who the minions and the evil neighbours are differs from world to world. Everything else only
-  // depends on the holder: an analysis has thousands of worlds, so those answers are kept and shared.
-  const dependsOnWorld = source.victims === "townsfolk_neighbours" || Boolean(source.trigger?.startsWith("minion_"));
-  const found = new Map();
-  holders.forEach((holder) => {
-    const compute = () => malfunctionsOf(source, holder, { hidden, restricted }, observation, world, context);
-    // Whether the holder's claim is unknown, and which minions may hold it, are part of the hypothesis.
-    const held = `${hidden}|${restricted}`;
-    const descriptors = dependsOnWorld
-      ? compute().map((item) => remember(context, source, `${item.id}|${item.price}|${held}`, () => item))
-      : remember(context, observation, `${source.role.id}|${holder?.seat}|${held}`, compute);
-    descriptors.forEach((descriptor) => found.set(descriptor.id, descriptor));
-  });
-  return [...found.values()];
+/**
+ * The poisonings of one world. An analysis asks thousands of worlds about the same sources and
+ * observations, and the answer only depends on who may hold the source (and, for some, on which
+ * minions died), so it is kept in the context for all of them, as shared and never changed objects.
+ */
+class Malfunctions {
+  #world;
+  #context;
+  #evil;
+  #minions;
+  #found = new Map();
+
+  constructor(world, context) {
+    this.#world = world;
+    this.#context = context;
+    this.#evil = seatMask([...world.evilSeatSet]);
+    this.#minions = seatMask(initialMinionSeats(world));
+  }
+
+  /** Those of every source in the pool that spoil `observation`. */
+  of(observation) {
+    if (!this.#found.has(observation)) {
+      const sources = this.#context.effects?.malfunctionSources || [];
+      this.#found.set(
+        observation,
+        sources.flatMap((source) => this.by(source, observation)),
+      );
+    }
+    return this.#found.get(observation);
+  }
+
+  by(source, observation) {
+    const world = this.#world;
+    const context = this.#context;
+    const { type } = source.role;
+    const demonSeat = viewAt(world, observation.phase).demonSeat;
+    // After a succession the successor is the demon: a minion source acting then is another minion.
+    const restricted = type === "minion" && Boolean(world.succession) && demonSeat === world.succession.toSeat;
+    const compute = () => this.#compute(source, observation, demonSeat, restricted);
+    if (source.victims === "townsfolk_neighbours") {
+      // Who the neighbours are differs from world to world, what each hypothesis says does not.
+      return compute().map((item) =>
+        remember(context, source, `${item.id}|${item.price}|${item.hiddenRole}|${restricted}`, () => item),
+      );
+    }
+
+    const { holders, dead } = remember(context, source, "seats", () => seatsOf(source, context));
+    let key = Number(restricted);
+    if (type === "townsfolk" || type === "outsider") {
+      key = this.#evil & holders;
+    } else if (type === "demon") {
+      key = demonSeat;
+    }
+    if (source.trigger?.startsWith("minion_")) {
+      key = `${key}|${this.#minions & dead}`;
+    }
+    const answers = remember(context, observation, source, () => new Map());
+    if (!answers.has(key)) {
+      answers.set(key, compute());
+    }
+    return answers.get(key);
+  }
+
+  #compute(source, observation, demonSeat, restricted) {
+    const { type } = source.role;
+    let holders = [null];
+    let hidden = false;
+    if (type === "townsfolk" || type === "outsider") {
+      ({ players: holders, hidden } = goodHolders(source.role, this.#world, this.#context));
+    } else if (type === "demon") {
+      holders = [this.#context.seatInfo.get(demonSeat)?.player || { seat: demonSeat, status: "alive" }];
+    }
+
+    const found = new Map();
+    holders.forEach((holder) => {
+      malfunctionsOf(source, holder, { hidden, restricted }, observation, this.#world, this.#context).forEach((item) =>
+        found.set(item.id, item),
+      );
+    });
+    return [...found.values()];
+  }
+}
+
+// The seats on whose alignment a source depends, as bits. holders: who claims a good source, or has no
+// known claim. dead: whose death may set a source off.
+function seatsOf({ role }, context) {
+  const infos = [...context.seatInfo.values()];
+  return {
+    holders: seatMask(infos.filter((info) => !info.role || info.role.id === role.id).map((info) => info.seat)),
+    dead: seatMask(infos.filter((info) => isDeadStatus(info.player?.status)).map((info) => info.seat)),
+  };
 }
 
 // Values computed once per analysis, by an object of it (an observation, a source) and a key.
@@ -266,4 +336,4 @@ function remember(context, owner, key, compute) {
   return values.get(key);
 }
 
-export { isTownsfolkNeighbour, malfunctionsBy };
+export { Malfunctions, isTownsfolkNeighbour, malfunctionsBy };

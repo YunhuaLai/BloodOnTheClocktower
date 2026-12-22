@@ -40,6 +40,7 @@ import { buildProblem, setupCandidates } from "./explain-candidates.js";
 import { describeHypotheses, explainSeatLies, requirementReason, seatText } from "./explain-describe.js";
 import { buildSeatInfo } from "./explain-seats.js";
 import { solveCover } from "./explain-solver.js";
+import { Malfunctions } from "./malfunction-sources.js";
 import { hasEvil } from "./worlds.js";
 
 function solveSetup(world, problem, constraints, options) {
@@ -83,7 +84,7 @@ function buildSetups({ world, failures, held, context }) {
   const fromGood = (observation) => !hasEvil(world, observation.sourceSeat);
   const goodFailures = failures.filter(fromGood);
   const goodHeld = held.filter(fromGood);
-  const malfunctions = new Map();
+  const malfunctions = new Malfunctions(world, context);
   const toProblem = (constraints) => ({
     constraints,
     problem: buildProblem(world, goodFailures, goodHeld, constraints, context, malfunctions),

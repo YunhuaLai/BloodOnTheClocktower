@@ -1,30 +1,104 @@
 // Cheapest cover of a Problem (explain-problem.js): the incremental solver State with its validity
 // rules, a greedy cover, and branch and bound with a per-seat lower bound and a node budget.
 import { COSTS, SOLVER_NODE_LIMIT } from "./costs.js";
-import { hypothesisCost, isCrossSeat, isSeatWide } from "./explain-problem.js";
+import { hypothesisCost, isSeatWide } from "./explain-problem.js";
 
-// How many chosen hypotheses use each key.
-class Uses {
-  constructor() {
-    this.counts = new Map();
+// How a hypothesis counts in the lower bound. CROSS (a global rule, a poisoning of several players) may
+// cover failures of any seat; DRUNK is seat-wide for its own seat and may cover others' failures too.
+const [SINGLE, HERRING, WIDE, NIGHT, CROSS, DRUNK] = [0, 1, 2, 3, 4, 5];
+
+function groupOf(hypothesis) {
+  if (hypothesis.kind === "drunk") {
+    return DRUNK;
   }
-
-  get size() {
-    return this.counts.size;
+  if (hypothesis.kind === "rule" || hypothesis.shared) {
+    return CROSS;
   }
-
-  has(key) {
-    return this.counts.has(key);
+  if (hypothesis.kind === "herring") {
+    return HERRING;
   }
+  if (isSeatWide(hypothesis)) {
+    return WIDE;
+  }
+  return hypothesis.kind === "poison" ? NIGHT : SINGLE;
+}
 
-  count(key, step) {
-    const count = (this.counts.get(key) || 0) + step;
-    if (count) {
-      this.counts.set(key, count);
-    } else {
-      this.counts.delete(key);
+// Gives each distinct key a number, from 0; -1 for no key.
+function numbering() {
+  const numbers = new Map();
+  const numberOf = (key) => {
+    if (key === null || key === undefined) {
+      return -1;
     }
+    if (!numbers.has(key)) {
+      numbers.set(key, numbers.size);
+    }
+    return numbers.get(key);
+  };
+  return { numberOf, find: (key) => numbers.get(key) ?? -1, count: () => numbers.size };
+}
+
+/**
+ * The problem as numbers. A search asks for the price and the group of candidates millions of times.
+ * Larger than the problem itself, so it only exists while solving (solveCover).
+ */
+class ProblemIndex {
+  constructor(problem) {
+    const { hypotheses, items } = problem;
+    const count = hypotheses.length;
+    const [seats, observations, limits, demons, hiddens, targets] = Array.from({ length: 6 }, numbering);
+
+    // Items each hypothesis covers / contradicts.
+    this.covers = hypotheses.map(() => []);
+    this.exposes = hypotheses.map(() => []);
+    this.itemSeat = new Int32Array(items.length);
+    this.itemObservation = new Int32Array(items.length);
+    items.forEach((item, index) => {
+      item.candidates.forEach((candidate) => this.covers[candidate].push(index));
+      item.when?.forEach((condition) => this.exposes[condition].push(index));
+      this.itemSeat[index] = seats.numberOf(item.seat);
+      this.itemObservation[index] = observations.numberOf(item.observation);
+    });
+
+    this.group = new Uint8Array(count);
+    this.seat = new Int32Array(count);
+    this.price = new Float64Array(count);
+    // What a hypothesis uses up or takes, see State.
+    this.limit = new Int32Array(count);
+    this.demon = new Int32Array(count);
+    this.hidden = new Int32Array(count);
+    this.target = new Int32Array(count);
+    hypotheses.forEach((hypothesis, index) => {
+      this.group[index] = groupOf(hypothesis);
+      this.seat[index] = seats.find(hypothesis.seat);
+      this.price[index] = isRuledOut(hypothesis, problem) ? Infinity : hypothesisCost(hypothesis);
+      this.limit[index] = limits.numberOf(hypothesis.limit);
+      this.demon[index] = demons.numberOf(hypothesis.demonRole);
+      this.hidden[index] = hiddens.numberOf(hypothesis.hiddenRole);
+      this.target[index] = targets.numberOf(hypothesis.repeats ? `${hypothesis.source}|${hypothesis.seat}` : null);
+    });
+    this.counts = {
+      seats: seats.count(),
+      observations: observations.count(),
+      limits: limits.count(),
+      demons: demons.count(),
+      hiddens: hiddens.count(),
+      targets: targets.count(),
+    };
   }
+}
+
+// Whether a scenario being tried (scenario.js) excludes the hypothesis from the start.
+function isRuledOut({ id, minionRole }, { blocked, binding, successorSeat }) {
+  if (blocked?.has(id)) {
+    return true;
+  }
+  if (!binding || !minionRole) {
+    return false;
+  }
+
+  const seat = binding[minionRole.roleId];
+  return !seat || (hasPin(minionRole) && seat !== minionRole.pin) || Boolean(minionRole.restricted && seat === successorSeat);
 }
 
 function hasPin(minionRole) {
@@ -38,24 +112,41 @@ function hasPin(minionRole) {
  * Every rule only ever forbids more as hypotheses are added, which keeps pruning valid.
  */
 class State {
-  constructor(problem) {
+  constructor(problem, index) {
+    const { counts } = index;
     this.problem = problem;
+    this.index = index;
     this.chosen = new Uint8Array(problem.hypotheses.length);
     this.covered = new Int32Array(problem.items.length);
     this.cost = 0;
     this.drunks = 0;
-    this.limits = new Uses();
-    this.targets = new Uses();
-    this.demonRoles = new Uses();
-    this.hiddenRoles = new Uses();
-    this.herringBySource = new Map();
+    // How many chosen hypotheses use each limit, poison target, demon role and hidden good role.
+    this.limits = new Int32Array(counts.limits);
+    this.targets = new Int32Array(counts.targets);
+    this.demons = new Int32Array(counts.demons);
+    this.hiddens = new Int32Array(counts.hiddens);
+    this.demonCount = 0;
+    this.hiddenCount = 0;
+    this.herringSources = new Set();
     this.roleRefs = new Map();
     this.rolePin = new Map();
     this.pinRefs = new Map();
     this.seatPin = new Map();
     this.restrictedRefs = new Map();
-    problem.fixed.forEach((index) => {
-      this.add(index, this.marginal(index));
+    // Scratch space of lowerBound, by seat, hypothesis and observation. An entry is current when its
+    // stamp is the running number of the call.
+    this.stamp = 0;
+    this.bounds = new Float64Array(counts.seats);
+    this.seatWide = new Float64Array(counts.seats);
+    this.separate = new Float64Array(counts.seats);
+    this.dearest = new Float64Array(counts.seats);
+    this.nightStamp = new Int32Array(problem.hypotheses.length);
+    this.reachStamp = new Int32Array(problem.hypotheses.length);
+    this.reachSeats = new Int32Array(problem.hypotheses.length);
+    this.observationStamp = new Int32Array(counts.observations);
+    this.observationCost = new Float64Array(counts.observations);
+    problem.fixed.forEach((fixed) => {
+      this.add(fixed, this.marginal(fixed));
     });
   }
 
@@ -119,76 +210,62 @@ class State {
       return 0;
     }
 
-    const hypothesis = this.problem.hypotheses[index];
-    if (this.problem.blocked?.has(hypothesis.id)) return Infinity;
-    const { binding, successorSeat } = this.problem;
-    const role = hypothesis.minionRole;
-    if (binding && role && (!binding[role.roleId] || (hasPin(role) && binding[role.roleId] !== role.pin)
-        || (role.restricted && binding[role.roleId] === successorSeat))) return Infinity;
-    if (hypothesis.kind === "drunk" && this.drunks >= this.problem.maxDrunks) {
-      return Infinity;
-    }
-
-    if (hypothesis.minionRole && !this.minionRoleAllowed(hypothesis.minionRole)) {
-      return Infinity;
-    }
-
-    if (hypothesis.kind === "herring" && this.herringBySource.has(hypothesis.seat)) {
-      return Infinity;
-    }
-
-    if (hypothesis.demonRole && this.demonRoles.size && !this.demonRoles.has(hypothesis.demonRole)) {
-      return Infinity;
-    }
-
+    const { price, group, limit, demon, hidden, target } = this.index;
     if (
-      hypothesis.hiddenRole &&
-      !this.hiddenRoles.has(hypothesis.hiddenRole) &&
-      this.hiddenRoles.size >= this.problem.hiddenCapacity
+      price[index] === Infinity ||
+      (limit[index] >= 0 && this.limits[limit[index]] > 0) ||
+      (group[index] === DRUNK && this.drunks >= this.problem.maxDrunks) ||
+      (demon[index] >= 0 && this.demonCount > 0 && !this.demons[demon[index]]) ||
+      (hidden[index] >= 0 && !this.hiddens[hidden[index]] && this.hiddenCount >= this.problem.hiddenCapacity)
     ) {
       return Infinity;
     }
 
-    if (hypothesis.limit && this.limits.has(hypothesis.limit)) {
+    const { minionRole, seat } = this.problem.hypotheses[index];
+    if (minionRole && !this.minionRoleAllowed(minionRole)) {
       return Infinity;
     }
-
-    return hypothesis.repeats && this.targets.has(`${hypothesis.source}|${hypothesis.seat}`)
-      ? COSTS.poisonRepeatNight
-      : hypothesisCost(hypothesis);
+    if (group[index] === HERRING && this.herringSources.has(seat)) {
+      return Infinity;
+    }
+    return target[index] >= 0 && this.targets[target[index]] > 0 ? COSTS.poisonRepeatNight : price[index];
   }
 
-  // Counts (step 1) or uncounts (step -1) what a chosen hypothesis occupies.
-  occupy({ demonRole, hiddenRole, limit, repeats, source, seat }, step) {
-    if (demonRole) {
-      this.demonRoles.count(demonRole, step);
+  // Counts (step 1) or uncounts (step -1) what a chosen hypothesis uses up or takes.
+  occupy(index, step) {
+    const { group, limit, demon, hidden, target, covers } = this.index;
+    covers[index].forEach((item) => {
+      this.covered[item] += step;
+    });
+    if (group[index] === DRUNK) {
+      this.drunks += step;
     }
-    if (hiddenRole) {
-      this.hiddenRoles.count(hiddenRole, step);
+    if (limit[index] >= 0) {
+      this.limits[limit[index]] += step;
     }
-    if (limit) {
-      this.limits.count(limit, step);
+    if (target[index] >= 0) {
+      this.targets[target[index]] += step;
     }
-    if (repeats) {
-      this.targets.count(`${source}|${seat}`, step);
+    // The first use of a role takes it, the last one frees it.
+    if (demon[index] >= 0) {
+      const uses = (this.demons[demon[index]] += step);
+      this.demonCount += uses === (step > 0 ? 1 : 0) ? step : 0;
+    }
+    if (hidden[index] >= 0) {
+      const uses = (this.hiddens[hidden[index]] += step);
+      this.hiddenCount += uses === (step > 0 ? 1 : 0) ? step : 0;
     }
   }
 
   add(index, marginal) {
-    const hypothesis = this.problem.hypotheses[index];
+    const { minionRole, kind, seat } = this.problem.hypotheses[index];
     this.chosen[index] = 1;
     this.cost += marginal;
-    this.problem.covers[index].forEach((item) => {
-      this.covered[item] += 1;
-    });
-    if (hypothesis.kind === "drunk") {
-      this.drunks += 1;
-    } else if (hypothesis.kind === "herring") {
-      this.herringBySource.set(hypothesis.seat, hypothesis.target);
+    this.occupy(index, 1);
+    if (kind === "herring") {
+      this.herringSources.add(seat);
     }
-    this.occupy(hypothesis, 1);
 
-    const minionRole = hypothesis.minionRole;
     if (minionRole) {
       this.roleRefs.set(minionRole.roleId, (this.roleRefs.get(minionRole.roleId) || 0) + 1);
       if (minionRole.restricted) {
@@ -203,20 +280,14 @@ class State {
   }
 
   remove(index, marginal) {
-    const hypothesis = this.problem.hypotheses[index];
+    const { minionRole, kind, seat } = this.problem.hypotheses[index];
     this.chosen[index] = 0;
     this.cost -= marginal;
-    this.problem.covers[index].forEach((item) => {
-      this.covered[item] -= 1;
-    });
-    if (hypothesis.kind === "drunk") {
-      this.drunks -= 1;
-    } else if (hypothesis.kind === "herring") {
-      this.herringBySource.delete(hypothesis.seat);
+    this.occupy(index, -1);
+    if (kind === "herring") {
+      this.herringSources.delete(seat);
     }
-    this.occupy(hypothesis, -1);
 
-    const minionRole = hypothesis.minionRole;
     if (minionRole) {
       const refs = this.roleRefs.get(minionRole.roleId) - 1;
       if (refs) {
@@ -252,27 +323,36 @@ class State {
     return this.covered[itemIndex] >= need || (when !== undefined && !when.every((index) => this.chosen[index]));
   }
 
+  // Whether `candidate` may cover the failure of a seat (its number) on behalf of several seats: the
+  // per-seat bounds cannot count it for one of them.
+  isCrossSeat(candidate, itemSeat) {
+    const { group, seat } = this.index;
+    return group[candidate] === CROSS || (group[candidate] === DRUNK && seat[candidate] !== itemSeat);
+  }
+
   // Lower bound, by seat, on covering what choosing hypothesis `index` would newly contradict: the
-  // dearest of the seat's items, each covered as cheaply as possible. Hypotheses in `paid` are free.
-  exposures(index, paid = new Map()) {
+  // dearest of the seat's items, each covered as cheaply as possible. paid: the lowerBound call whose
+  // reached hypotheses are free.
+  exposures(index, paid = -1) {
     const seats = new Map();
     if (this.chosen[index]) {
       return seats;
     }
 
-    this.problem.exposes[index].forEach((itemIndex) => {
-      const item = this.problem.items[itemIndex];
-      const binds = item.when.every((condition) => condition === index || this.chosen[condition]);
-      if (!binds || this.covered[itemIndex] >= item.need) {
+    this.index.exposes[index].forEach((itemIndex) => {
+      const { when, need, candidates } = this.problem.items[itemIndex];
+      const binds = when.every((condition) => condition === index || this.chosen[condition]);
+      if (!binds || this.covered[itemIndex] >= need) {
         return;
       }
 
+      const seat = this.index.itemSeat[itemIndex];
       let cheapest = Infinity;
-      item.candidates.forEach((candidate) => {
-        const free = paid.has(candidate) || isCrossSeat(this.problem.hypotheses[candidate], item);
+      candidates.forEach((candidate) => {
+        const free = this.reachStamp[candidate] === paid || this.isCrossSeat(candidate, seat);
         cheapest = Math.min(cheapest, free ? 0 : this.marginal(candidate));
       });
-      seats.set(item.seat, Math.max(seats.get(item.seat) || 0, cheapest));
+      seats.set(seat, Math.max(seats.get(seat) || 0, cheapest));
     });
     return seats;
   }
@@ -302,78 +382,98 @@ class State {
   // per-failure hypothesis; `unexplained` is always one, so the bound is finite. Requirements add nothing.
   // What cross-seat hypotheses may save is then taken off (crossSeatSaving).
   lowerBound() {
-    const seats = new Map();
-    const reach = new Map();
-    this.problem.items.forEach((item, itemIndex) => {
-      if (item.seat === null || this.isCovered(itemIndex)) {
-        return;
+    const { problem, index, bounds, seatWide, separate, dearest } = this;
+    this.stamp += 1;
+    const { stamp } = this;
+    const reach = [];
+    seatWide.fill(Infinity);
+    separate.fill(0);
+    dearest.fill(0);
+    for (let itemIndex = 0; itemIndex < problem.items.length; itemIndex += 1) {
+      const seat = index.itemSeat[itemIndex];
+      if (seat < 0 || this.isCovered(itemIndex)) {
+        continue;
       }
 
-      const seat = seats.get(item.seat) || { seatWide: Infinity, separate: 0, dearest: 0, slots: new Set(), each: new Map() };
+      const { candidates } = problem.items[itemIndex];
       let single = Infinity;
       let cheapestEach = Infinity;
-      const poisonSlots = [];
-      item.candidates.forEach((candidate) => {
+      let nights = false;
+      for (const candidate of candidates) {
         const marginal = this.marginal(candidate);
         if (marginal === Infinity) {
-          return;
+          continue;
         }
 
-        const hypothesis = this.problem.hypotheses[candidate];
-        if (isCrossSeat(hypothesis, item)) {
-          if (!reach.has(candidate)) {
-            reach.set(candidate, new Set(hypothesis.kind === "drunk" ? [hypothesis.seat] : []));
-          }
-          reach.get(candidate).add(item.seat);
-        } else if (hypothesis.kind === "herring") {
-          single = Math.min(single, marginal);
-          cheapestEach = 0;
-        } else if (isSeatWide(hypothesis)) {
-          seat.seatWide = Math.min(seat.seatWide, marginal);
-        } else if (hypothesis.kind === "poison") {
-          // Failures of one seat on one night share a poisoning: count the night once.
-          single = Math.min(single, marginal);
-          cheapestEach = Math.min(cheapestEach, seat.slots.has(hypothesis.limit) ? 0 : COSTS.poisonRepeatNight);
-          poisonSlots.push(hypothesis.limit);
+        const group = index.group[candidate];
+        if (this.isCrossSeat(candidate, seat)) {
+          this.reachSeat(candidate, seat, reach);
+        } else if (group === WIDE || group === DRUNK) {
+          seatWide[seat] = Math.min(seatWide[seat], marginal);
         } else {
           single = Math.min(single, marginal);
-          cheapestEach = Math.min(cheapestEach, marginal);
+          if (group === HERRING) {
+            cheapestEach = 0;
+          } else if (group === NIGHT) {
+            // Failures of one seat on one night share a poisoning: count the night once.
+            cheapestEach = Math.min(cheapestEach, this.nightStamp[candidate] === stamp ? 0 : COSTS.poisonRepeatNight);
+            nights = true;
+          } else {
+            cheapestEach = Math.min(cheapestEach, marginal);
+          }
         }
-      });
-      poisonSlots.forEach((slot) => seat.slots.add(slot));
-      // A failure that a rule also contradicts is two items, and one hypothesis may cover both.
-      const counted = seat.each.get(item.observation) || 0;
-      if (cheapestEach > counted) {
-        seat.each.set(item.observation, cheapestEach);
-        seat.separate += cheapestEach - counted;
       }
-      seat.dearest = Math.max(seat.dearest, single);
-      seats.set(item.seat, seat);
-    });
+      if (nights) {
+        candidates.forEach((candidate) => {
+          this.nightStamp[candidate] = stamp;
+        });
+      }
 
-    const bounds = new Map();
+      // A failure that a rule also contradicts is two items, and one hypothesis may cover both.
+      const observation = index.itemObservation[itemIndex];
+      const counted = this.observationStamp[observation] === stamp ? this.observationCost[observation] : 0;
+      if (cheapestEach > counted) {
+        this.observationStamp[observation] = stamp;
+        this.observationCost[observation] = cheapestEach;
+        separate[seat] += cheapestEach - counted;
+      }
+      dearest[seat] = Math.max(dearest[seat], single);
+    }
+
     let total = 0;
-    seats.forEach((seat, number) => {
-      const bound = Math.min(seat.seatWide, Math.max(seat.separate, seat.dearest));
-      bounds.set(number, bound);
-      total += bound;
-    });
-    return total - this.crossSeatSaving(reach, bounds);
+    for (let seat = 0; seat < bounds.length; seat += 1) {
+      bounds[seat] = Math.min(seatWide[seat], Math.max(separate[seat], dearest[seat]));
+      total += bounds[seat];
+    }
+    // Every price is a whole number, and so is what remains to be paid.
+    return reach.length ? Math.ceil(total - this.crossSeatSaving(reach) - 1e-9) : total;
+  }
+
+  // Notes for lowerBound that the cross-seat hypothesis `candidate` may cover a failure of `seat`.
+  reachSeat(candidate, seat, reach) {
+    if (this.reachStamp[candidate] !== this.stamp) {
+      const own = this.index.group[candidate] === DRUNK ? this.index.seat[candidate] : -1;
+      this.reachStamp[candidate] = this.stamp;
+      this.reachSeats[candidate] = own >= 0 ? 1 << own : 0;
+      reach.push(candidate);
+    }
+    this.reachSeats[candidate] |= 1 << seat;
   }
 
   // The most that cross-seat hypotheses (a global rule, a poisoning of several players, the drunk among
   // an observation's targets) can take off the sum of the seats' bounds: each may cover every seat it
   // reaches, for its own cost and that of what it contradicts. Only one demon role is in play, and
-  // only so many drunks. reach: hypothesis -> the seats it may help.
-  crossSeatSaving(reach, bounds) {
+  // only so many drunks. reach: the hypotheses; reachSeats has the seats each may help, as bits.
+  crossSeatSaving(reach) {
+    const { bounds, index } = this;
     const drunksLeft = this.problem.maxDrunks - this.drunks;
-    const exposures = new Map();
+    const exposed = reach.map((candidate) =>
+      index.exposes[candidate].length ? this.exposures(candidate, this.stamp) : null,
+    );
     const exposers = new Map();
-    reach.forEach((touched, index) => {
-      const exposed = this.exposures(index, reach);
-      exposures.set(index, exposed);
-      const side = this.problem.hypotheses[index].demonRole ? "demon" : "drunk";
-      exposed.forEach((cost, seat) => {
+    exposed.forEach((seats, position) => {
+      const side = index.demon[reach[position]] >= 0 ? "demon" : "drunk";
+      seats?.forEach((cost, seat) => {
         const counts = exposers.get(seat) || { demon: 0, drunk: 0 };
         counts[side] = side === "demon" ? 1 : Math.min(counts.drunk + 1, drunksLeft);
         exposers.set(seat, counts);
@@ -383,26 +483,28 @@ class State {
     let saving = 0;
     const byDemon = new Map();
     const byDrunk = [];
-    reach.forEach((touched, index) => {
-      let saved = -this.marginal(index);
-      touched.forEach((seat) => {
-        saved += bounds.get(seat) || 0;
-      });
-      exposures.get(index).forEach((cost, seat) => {
+    reach.forEach((candidate, position) => {
+      const touched = this.reachSeats[candidate];
+      let saved = -this.marginal(candidate);
+      for (let seat = 0; seat < bounds.length; seat += 1) {
+        if (touched & (1 << seat)) {
+          saved += bounds[seat];
+        }
+      }
+      exposed[position]?.forEach((cost, seat) => {
         // One hypothesis may answer everything contradicted at a seat: those that may contradict it
         // together share its cost.
         const { demon, drunk } = exposers.get(seat);
         const share = cost / (demon + drunk);
-        saved -= touched.has(seat) ? share : Math.max(0, share - (bounds.get(seat) || 0));
+        saved -= touched & (1 << seat) ? share : Math.max(0, share - bounds[seat]);
       });
       if (saved <= 0) {
         return;
       }
 
-      const { kind, demonRole } = this.problem.hypotheses[index];
-      if (demonRole) {
-        byDemon.set(demonRole, (byDemon.get(demonRole) || 0) + saved);
-      } else if (kind === "drunk") {
+      if (index.demon[candidate] >= 0) {
+        byDemon.set(index.demon[candidate], (byDemon.get(index.demon[candidate]) || 0) + saved);
+      } else if (index.group[candidate] === DRUNK) {
         byDrunk.push(saved);
       } else {
         saving += saved;
@@ -419,21 +521,20 @@ class State {
 }
 
 // A first cover, and a bound below which no cover can cost. Computed once per problem.
-function greedyCover(problem) {
-  problem.link();
+function greedyCover(problem, index) {
   // Requirements first (so the greedy start does not spend the only drunk on a failure a costlier
   // hypothesis could explain and then miss a duplicate claim), then the most constrained items.
   const order = problem.items
-    .map((item, index) => index)
+    .map((item, position) => position)
     .sort(
       (left, right) =>
         (problem.items[left].seat === null ? 0 : 1) - (problem.items[right].seat === null ? 0 : 1) ||
         problem.items[left].candidates.length - problem.items[right].candidates.length,
     );
-  const state = new State(problem);
+  const state = new State(problem, index);
   const rootCost = state.cost + state.lowerBound();
   const stuck = new Set();
-  const nextOpen = () => order.find((index) => !stuck.has(index) && !state.isCovered(index));
+  const nextOpen = () => order.find((item) => !stuck.has(item) && !state.isCovered(item));
   // A chosen hypothesis can open items it contradicts, so look for open items from the start again.
   for (let itemIndex = nextOpen(); itemIndex !== undefined; itemIndex = nextOpen()) {
     let best = -1;
@@ -447,7 +548,7 @@ function greedyCover(problem) {
 
       // Among equally cheap hypotheses, the one that covers the most open items.
       const cost = marginal + state.exposureBound(candidate);
-      const reach = problem.covers[candidate].filter((index) => !state.isCovered(index)).length;
+      const reach = index.covers[candidate].filter((item) => !state.isCovered(item)).length;
       if (cost < bestCost || (cost === bestCost && reach > bestReach)) {
         best = candidate;
         bestCost = cost;
@@ -466,7 +567,7 @@ function greedyCover(problem) {
     order,
     indexes: state.chosenIndexes(),
     cost: state.cost,
-    complete: order.every((index) => state.isCovered(index)),
+    complete: order.every((item) => state.isCovered(item)),
     rootCost,
   };
 }
@@ -478,15 +579,11 @@ function greedyCover(problem) {
  * be above the minimum (fallback, or the cutoff skipped the search). bound: a cutoff below it would
  * skip the search and return the greedy cover; -Infinity when no cutoff can.
  */
-function solveCover(problem, options = {}) {
-  const solution = searchCover(problem, options);
-  problem.unlink();
-  return solution;
-}
-
-function searchCover(problem, { nodeLimit = SOLVER_NODE_LIMIT, cutoff = Infinity }) {
+function solveCover(problem, { nodeLimit = SOLVER_NODE_LIMIT, cutoff = Infinity } = {}) {
+  let index = null;
+  const indexed = () => (index ||= new ProblemIndex(problem));
   // Kept with the problem: the two passes over a world start from the same greedy cover.
-  problem.greedy ||= greedyCover(problem);
+  problem.greedy ||= greedyCover(problem, indexed());
   const { order, rootCost, ...greedy } = problem.greedy;
   const bound = greedy.complete ? rootCost : -Infinity;
 
@@ -499,11 +596,10 @@ function searchCover(problem, { nodeLimit = SOLVER_NODE_LIMIT, cutoff = Infinity
     return { ...greedy, fallback: true, approximate: true, nodes: 0, bound };
   }
 
-  problem.link();
   let best = greedy.complete ? { indexes: greedy.indexes, cost: greedy.cost } : null;
   let nodes = 0;
   let aborted = false;
-  const state = new State(problem);
+  const state = new State(problem, indexed());
 
   // bound: no cover found below this node can cost less.
   const visit = (bound) => {

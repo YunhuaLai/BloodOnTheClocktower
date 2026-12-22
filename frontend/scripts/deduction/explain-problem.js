@@ -8,17 +8,6 @@ function isSeatWide(hypothesis) {
   return seatWideKinds.has(hypothesis.kind) || Boolean(hypothesis.wide);
 }
 
-// Whether a candidate of `item` may cover failures of other seats too (a global rule, the drunk
-// among an observation's targets, a poisoning of several players): the solver's per-seat lower bound
-// cannot count it for one seat.
-function isCrossSeat(hypothesis, item) {
-  return (
-    hypothesis.kind === "rule" ||
-    Boolean(hypothesis.shared) ||
-    (hypothesis.kind === "drunk" && hypothesis.seat !== item.seat)
-  );
-}
-
 const fixedCosts = {
   marked: COSTS.markedMalfunction,
   drunk: COSTS.drunk,
@@ -35,12 +24,11 @@ const fixedCosts = {
  * Hypothesis: { id, kind, seat, minionRole?: { roleId, pin }, demonRole?: roleId }; a poison hypothesis
  * also has the fields of malfunction-sources.js. Never changed once made: worlds share them.
  * demonRole: the hypothesis takes that role for the demon's character, and there is only one.
- * covers[index] / exposes[index]: the items hypothesis `index` covers / contradicts, while solving (link).
  * An item with `when` (hypothesis indexes) only needs covering once all of those are chosen: it is
  * something they contradict (a townsfolk's true information under a Vortox).
  * fixed: hypotheses always included (a setup modifier being tried).
  * hiddenCapacity: good players with an unknown claim, who may hold the hiddenRole of a poisoning.
- * malfunctions: observation -> the poisonings that could spoil it (malfunction-sources.js).
+ * malfunctions: the poisonings that could spoil an observation (malfunction-sources.js).
  */
 class Problem {
   constructor({
@@ -49,14 +37,12 @@ class Problem {
     minionCapacity,
     hiddenCapacity = 0,
     successorSeat = null,
-    malfunctions = new Map(),
+    malfunctions = null,
   }) {
     this.world = world;
     this.malfunctions = malfunctions;
     this.successorSeat = successorSeat;
     this.hypotheses = [];
-    this.covers = null;
-    this.exposes = null;
     this.indexById = new Map();
     this.items = [];
     this.fixed = [];
@@ -90,25 +76,6 @@ class Problem {
     this.items.push(item);
     return index;
   }
-
-  // covers and exposes are larger than all the rest, so they exist only while solving.
-  link() {
-    if (this.covers) {
-      return;
-    }
-
-    this.covers = this.hypotheses.map(() => []);
-    this.exposes = this.hypotheses.map(() => []);
-    this.items.forEach((item, index) => {
-      item.candidates.forEach((candidate) => this.covers[candidate].push(index));
-      item.when?.forEach((condition) => this.exposes[condition].push(index));
-    });
-  }
-
-  unlink() {
-    this.covers = null;
-    this.exposes = null;
-  }
 }
 
 // A misregistration costs per affected observation: little when the target claims the
@@ -126,4 +93,4 @@ function hypothesisCost(hypothesis) {
   return fixedCosts[hypothesis.kind];
 }
 
-export { Problem, hypothesisCost, isCrossSeat, isSeatWide };
+export { Problem, hypothesisCost, isSeatWide };
