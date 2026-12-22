@@ -729,17 +729,18 @@ async function prepareLocalDigests(context, id) {
 }
 
 /** The downloaded rows as { row, game, digest }: `game` is null when this version cannot read it. */
-async function readDetails(context, rows, needed) {
+async function readDetails(context, rows) {
   const pause = createPace(() => requireCurrent(context));
   const details = new Map();
-  const pulled = [];
+  const readable = [];
   for (const [id, row] of rows) {
     const game = row.data != null ? readRemoteGame(row) : null;
     await pause();
     details.set(id, { row, game, digest: game && !row.deleted ? await contentDigest(game, pause) : null });
-    if (game && !row.deleted && needed.get(id) === "pull") pulled.push(game);
+    if (game && !row.deleted) readable.push(game);
   }
-  await stageCloudGames(pulled, pause);
+  // Those in conflict too: the cloud version may be chosen soon, and is in IndexedDB then.
+  await stageCloudGames(readable, pause);
   return details;
 }
 
@@ -757,21 +758,15 @@ function decideGame(id, localDigest, state, sync, row, remoteDigest) {
   });
 }
 
-/** The rows whose body has to be downloaded: id → why ("pull", "read", "conflict", or "recover" for a deleted game). */
+/** The ids of the rows whose body has to be downloaded. */
 function neededDetails(rows, state, sync) {
   const local = new Map(state.notes.games.map((game) => [game.id, game]));
-  const needed = new Map();
-  for (const row of rows) {
-    const id = row.game_id;
-    if (state.blocked.has(id) || !compatibleRow(row)) continue;
-    if (row.deleted) {
-      if (recoveryDeadline(row) > Date.now()) needed.set(id, "recover");
-      continue;
-    }
-    const decision = decideGame(id, localGameDigest(local.get(id)), state, sync, row);
-    if (["read", "pull", "conflict"].includes(decision)) needed.set(id, decision);
-  }
-  return needed;
+  return rows.filter((row) => {
+    if (state.blocked.has(row.game_id) || !compatibleRow(row)) return false;
+    if (row.deleted) return recoveryDeadline(row) > Date.now();
+    const decision = decideGame(row.game_id, localGameDigest(local.get(row.game_id)), state, sync, row);
+    return decision === "read" || decision === "pull" || decision === "conflict";
+  }).map((row) => row.game_id);
 }
 
 function recoveryDeadline(row) {
@@ -873,15 +868,15 @@ async function runSync(context) {
   requireCurrent(context);
   flushLocal();
   const needed = neededDetails(rows, localGameState(), getSync());
-  const bodies = await fetchRemoteDetails(context, [...needed.keys()]);
+  const bodies = await fetchRemoteDetails(context, needed);
   let details;
   let roles;
   do {
     // Reading a game drops the roles that the catalog does not know. With a catalog that was replaced meanwhile,
     // read the rows again: a role that only the new one knows would be gone here, and with the next upload everywhere.
     roles = app.roles;
-    details = await readDetails(context, bodies, needed);
-    if (needed.size) await prepareLocalDigests(context);
+    details = await readDetails(context, bodies);
+    if (needed.length) await prepareLocalDigests(context);
   } while (roles !== app.roles);
   // Local edits and deletes may have happened during either request. Only this plan can be applied.
   requireCurrent(context);

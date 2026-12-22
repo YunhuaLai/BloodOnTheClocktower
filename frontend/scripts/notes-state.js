@@ -11,7 +11,7 @@ import { getMaxSeatNumber, isTravellerPlayer } from "./notes/notes-core.js";
 import { remapGameSeats } from "./notes/notes-seat-remap.js";
 import { cloneRoleInfoRecords, createEmptyPhasedRoleInfo, isPhasedRoleInfo } from "./notes/notes-role-info-records.js";
 import { acknowledgeLegacyNotes, changedLegacyGames, changedLegacyNotes, claimPendingNotes, clearLegacyNotes, isLegacyNotesKey, legacyNotesCopies, notesSpaceKey, pendingNotesBelongHere, readNotesRecord, readPendingNotes, readStoredNotesSession } from "./notes/notes-spaces.js";
-import { commitSpace, hydrateNotesStorage, isStagedGame, NOTES_STORAGE_FORMAT, notesWriteFormat, readSlot, readSpace, settleNotesStorage, slotFor, spaceNeedsHydration, stageBodies, trackSlot } from "./notes/notes-storage.js";
+import { commitSpace, hasSlotBody, hydrateNotesStorage, isStagedGame, NOTES_STORAGE_FORMAT, notesWriteFormat, readSlot, readSpace, settleNotesStorage, slotFor, spaceNeedsHydration, stageBodies, trackSlot } from "./notes/notes-storage.js";
 import { hasColdStore } from "./notes/notes-cold-store.js";
 import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, LEGACY_CUSTOM_ROLE_SOURCE_NAME, noteAlignmentOptions, noteConditionOptions, noteModeOptions, notePlayerViewOptions, noteStatusOptions, noteTagOptions, notesAuthStorageKey, notesStorageKey, notesUiPrefsStorageKey, phaseTypeOptions, scriptModeOptions, state, timelineTypeOptions } from "./state.js";
 import { createId, getOptionLabel } from "./utils.js";
@@ -1682,7 +1682,7 @@ function readSpaceImportSource(source) {
       if (hasColdStore()) hydrateNotesStorage().catch(() => {});
       throw new Error("Some guest games could not be read yet");
     }
-    return { games: getSpaceImportGames({ ...space.record, games: space.slots.map((slot) => slot.game) }) };
+    return { games: getSpaceImportGames({ ...space.record, games: space.slots.map((slot) => slot.game) }), slots: space.slots };
   }
   if (source === "pending") {
     const pending = readPendingNotes(storage);
@@ -1693,13 +1693,19 @@ function readSpaceImportSource(source) {
   return { games: [] };
 }
 
-// How many guest games there are, and the stored index that was counted. A stored game never changes under the same
-// index entry, so the count holds for as long as the index does.
-let guestGames = { raw: null, count: 0 };
+// How many guest games there are, the stored index that was counted, and where its games were. A stored game never
+// changes under the same index entry, so the count holds for as long as the index does and the games are at hand.
+// When they are not (another tab moved them to IndexedDB), reading them again here is what gets them back in time
+// for the import.
+let guestGames = { raw: null, count: 0, slots: [] };
 
 function countGuestGames() {
-  const raw = window.localStorage.getItem(notesStorageKey);
-  if (raw !== guestGames.raw) guestGames = { raw, count: readSpaceImportSource("guest").games.length };
+  const storage = window.localStorage;
+  const raw = storage.getItem(notesStorageKey);
+  if (raw !== guestGames.raw || !guestGames.slots.every((slot) => hasSlotBody(storage, notesStorageKey, slot))) {
+    const { games, slots = [] } = readSpaceImportSource("guest");
+    guestGames = { raw, count: games.length, slots: slots.map(({ rev, inline }) => ({ rev, inline })) };
+  }
   return guestGames.count;
 }
 

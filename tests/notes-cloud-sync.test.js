@@ -7,6 +7,8 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const yaml = require("js-yaml");
+const { createFakeIndexedDB } = require("./fixtures/fake-indexeddb.js");
+const { playLargeGame } = require("./fixtures/large-game.js");
 const { readStoredNotes } = require("./fixtures/stored-notes.js");
 const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
@@ -564,6 +566,35 @@ test("local delete concurrent with a remote edit makes a durable conflict and ac
   assert.equal(localGame(modules, game.id).title, "另一个设备的新版");
   assert.equal(modules.notes.getNotesDeletedGameIds().has(game.id), false);
   assert.equal(modules.supabase.rows.get(game.id).deleted, false);
+});
+
+test("choosing the cloud version right after a sync writes no body to localStorage, and works with it full", async (t) => {
+  globalThis.indexedDB = createFakeIndexedDB().factory;
+  t.after(() => { delete globalThis.indexedDB; });
+  const modules = await loadFrontend(t, { signedIn: true });
+  const game = playLargeGame(modules, { title: "原局", rounds: 2 });
+  modules.state.notes.games.unshift(game);
+  modules.state.notes.activeGameId = game.id;
+  storeGames(modules);
+  await modules.cloud.syncNow();
+  game.title = "这台设备的新版";
+  storeGames(modules);
+  remoteEdit(modules, game.id, (data) => { data.title = "另一个设备的新版"; });
+  await modules.cloud.syncNow();
+  assert.equal(modules.cloud.getCloudState().conflicts.length, 1);
+
+  // Every value may be replaced by one that is no longer, and nothing else fits.
+  const { setItem } = window.localStorage;
+  window.localStorage.setItem = (key, value) => {
+    if (value.length > (modules.storage.get(key)?.length || 0)) throw Object.assign(new Error("full"), { name: "QuotaExceededError" });
+    setItem(key, value);
+  };
+  assert.equal(await modules.cloud.resolveCloudConflict(game.id, "cloud"), true, modules.cloud.getCloudState().message?.text);
+  assert.equal(localGame(modules, game.id).title, "另一个设备的新版");
+  assert.equal(modules.notes.getNotesSaveProblem(), "");
+  const [entry] = JSON.parse(modules.storage.get(accountKey())).games;
+  assert.equal("body" in entry, false);
+  assert.equal(modules.storage.has(`${accountKey()}:game:${entry.rev}`), false);
 });
 
 test("retrying a conflicted deletion reuses the copy saved before the remote write", async (t) => {

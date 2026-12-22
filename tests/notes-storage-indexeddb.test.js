@@ -193,6 +193,26 @@ test("a downloaded game that changed after it was packed is stored as it is when
   assert.deepEqual(next.games().map((game) => game.title), [games[0].title, "打包之后改的"]);
 });
 
+test("guest games that another tab moved to IndexedDB can be imported at the first try", async (t) => {
+  const device = createDevice(t);
+  const page = await device.open();
+  for (const title of ["甲", "乙", "丙"]) page.games().push(playLargeGame(page, { title, rounds: 2 }));
+  page.state.notes.activeGameId = page.games()[0].id;
+  page.save();
+  page.notes.switchNotesSpace("account-a");
+  assert.equal(page.notes.getNotesImportOptions().guest, 3);
+  const inLocalStorage = bodyKeys(device.storage).length;
+  await device.open();
+  await device.settle();
+  assert.ok(bodyKeys(device.storage).length < inLocalStorage, "the other tab moved them");
+  // The login card is drawn, and a moment later the player presses the button.
+  page.notes.getNotesImportOptions();
+  await device.settle(0);
+  assert.equal(page.notes.getNotesImportOptions().guest, 3);
+  assert.equal(page.notes.resolveNotesImport("guest", true), true);
+  assert.equal(page.games().length, 3);
+});
+
 test("copies from before an upgrade move out of localStorage, are listed per space, and expire after 30 days", async (t) => {
   const device = createDevice(t);
   device.storage.set(`${KEY}:before-game-v4`, "旧的原文");
