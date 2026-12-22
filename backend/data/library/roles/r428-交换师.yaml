@@ -40,41 +40,43 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 原文同时写了「每局游戏限一次」和「第三晚及以后的每个夜晚」，分不清「每局限一次」修饰的是处决免死还是交换角色。记录按每晚都能填处理，需要确认原意。
   tags:
     - 每晚
     - 主动选择
+    - 换身份
   termIds:
     - night
     - execution
     - death
     - minion
     - demon
-  abilityPattern: choose_player_death
+  abilityPattern: choose_player_effect
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-22'
+      scope: 已上架自制角色审核（按中文原文核对；「每局限一次」指处决免死，第三晚起每晚都能互换，由维护者确认）
     timing:
       phase: each_night_star
       event: null
-      frequency: variable
+      frequency: once_per_night
     actor:
       drivenBy: player
     operations:
       - kind: choose_player
         count: 1
         source: target
-      - kind: apply_status_effect
-        effect: poison_drunk_or_malfunction
       - kind: protect_player
-      - kind: death_or_execution_effect
+      - kind: passive_rule
   abilityMeta:
     pageType: pick_and_record
     phaseTiming: each_night_star
     eventTiming: null
-    usagePattern: variable
+    usagePattern: once_per_night
     activationMode: active
     drivenBy: player
     recordable: true
@@ -100,4 +102,4 @@ abilityData:
     status: world_effect
     source: manual
     effectType: alignment_role_change
-    note: 所选玩家没有收到恶魔角色时，他的真假角色秘密互换。
+    note: 第三晚起每晚都能选一名玩家；他没有收到恶魔角色时，真假角色秘密互换。
