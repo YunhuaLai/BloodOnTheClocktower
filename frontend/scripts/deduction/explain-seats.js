@@ -18,8 +18,9 @@ function hasPoisonHint(player) {
 /**
  * Per-seat facts the solver needs, computed once per analysis:
  * Map seat -> { seat, player, role, marked, sober, canBeDrunk, hinted, misregistration, redHerring }.
- * canBeDrunk: claims a townsfolk (a drunk believes they are one) and is not marked sober; the pool
- * must still have a drunk-type role. hinted: the notes mention drunkenness/poison.
+ * sober: marked so by the user, which makes it dearer to suppose they were drunk or poisoned
+ * (COSTS.markedSober) but rules nothing out. canBeDrunk: claims a townsfolk (a drunk believes they are
+ * one); the pool must still have a drunk-type role. hinted: the notes mention drunkenness/poison.
  * misregistration: the claimed good role's misregistration effect (e.g. a Recluse claim).
  * redHerring: what one good player always registers as to the claimed role's ability (Fortune Teller).
  */
@@ -28,15 +29,14 @@ function buildSeatInfo(players, roleOf) {
   players.forEach((player) => {
     const seat = Number(player.seat);
     const role = roleOf(player);
-    const sober = player?.condition === "sober";
     seatInfo.set(seat, {
       seat,
       player,
       role,
       marked: isMarkedMalfunction(player),
-      sober,
-      canBeDrunk: !sober && role?.type === "townsfolk",
-      hinted: !sober && hasPoisonHint(player),
+      sober: player?.condition === "sober",
+      canBeDrunk: role?.type === "townsfolk",
+      hinted: hasPoisonHint(player),
       misregistration: role && role.type !== "minion" && role.type !== "demon" ? misregistrationOf(role) : null,
       redHerring: role ? redHerringOf(role) : null,
     });

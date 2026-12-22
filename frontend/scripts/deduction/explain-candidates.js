@@ -82,10 +82,6 @@ function malfunctionCandidates(problem, observation, world, context) {
     candidates.push(problem.hypothesis({ id: `marked:${seat}`, kind: "marked", seat }));
   }
 
-  if (info?.sober) {
-    return candidates;
-  }
-
   candidates.push(...drunkCandidates(problem, observation, context));
   if (info?.hinted || effects.genericMalfunction) {
     candidates.push(problem.hypothesis({ id: `malfunction:${seat}`, kind: "malfunction", seat }));
@@ -379,11 +375,18 @@ function successionCandidates(problem, world) {
 // malfunctions: shared by the problems of one world, as it does not depend on the setup being tried.
 function buildProblem(world, goodFailures, held, constraints, context, malfunctions = new Malfunctions(world, context)) {
   const goodPlayers = [...context.seatInfo.values()].filter((info) => !hasEvil(world, info.seat));
+  // Whom the user supposes drunk or poisoned for this analysis (scenario.js): that goes before their mark.
+  const assumed = new Set(
+    (context.rules || [])
+      .filter((rule) => ["drunk", "poison"].includes(rule.kind) && !rule.forbid)
+      .map((rule) => Number(rule.seats[0])),
+  );
   const problem = new Problem({
     world,
     malfunctions,
     maxDrunks: constraints.maxDrunks,
     outsiderRoom: constraints.outsiderRoom,
+    soberSeats: seatMask(goodPlayers.filter((info) => info.sober && !assumed.has(info.seat)).map((info) => info.seat)),
     minionCapacity: initialMinionSeats(world).length,
     goodSeats: seatMask(goodPlayers.map((info) => info.seat)),
     claimedSeats: seatMask(goodPlayers.filter((info) => info.role).map((info) => info.seat)),

@@ -136,6 +136,20 @@ test("距离、方向、死亡人数都算上旅行者", () => {
   assert.deepEqual(oracle({}, night(3)), ["真假", "真假"]);
 });
 
+test("人数写成文字时按数字算", () => {
+  const cases = [
+    ["钟表匠", learnt(night(1), { distance: "3" }), []],
+    ["钟表匠", learnt(night(1), { distance: "3" }), [traveller(8, { joinedDay: 1, joinedPhase: night(1) })]],
+    ["共情者", learnt(night(1), { count: "1" }), []],
+  ];
+  cases.forEach(([claim, roleInfo, travellers]) => {
+    const game = gameOf(claim, roleInfo, travellers);
+    const text = { ...game, playerCount: String(game.playerCount) };
+    assert.deepEqual(validateDeductionGame(text), []);
+    assert.deepEqual(analyzeWorlds(text, catalog), analyzeWorlds(game, catalog), claim);
+  });
+});
+
 test("以旅行者为目标的信息", () => {
   const about = (claim, results, extra, target) => answers(claim, results, [traveller(8, extra)], night(2), target);
   // Same team as 2, who is good.

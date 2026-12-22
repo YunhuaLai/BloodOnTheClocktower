@@ -332,7 +332,8 @@ function evaluateAll(worlds, context, { totalNodeLimit = SOLVER_TOTAL_NODE_LIMIT
 function evaluateGame(rawGame, catalog, options) {
   // Day records and deaths in the notes page's normal form (a copy): the API fallback gets games the
   // notes page never normalized, and must read them as the notes page does.
-  const game = normalizeGameRecords(rawGame);
+  // validation.js also accepts a player count sent as text, which would be joined to numbers, not added.
+  const game = { ...normalizeGameRecords(rawGame), playerCount: Number(rawGame.playerCount) };
   const extraction = extractObservations(game, catalog);
   const rules = game.scriptId === "s001" && game.scriptMode === "script"
     ? (options?.rules || []).filter(rule => rule.enabled !== false) : [];
@@ -377,7 +378,7 @@ function describeCoverage(game, catalog, evaluated) {
     }
   }
   return {
-    engine: "3.7", feasible, counts,
+    engine: "3.8", feasible, counts,
     ...(catalog?.coverage ?? roleCoverage(roles)),
   };
 }

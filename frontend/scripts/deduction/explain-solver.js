@@ -1,8 +1,8 @@
 // Cheapest cover of a Problem (explain-problem.js): the incremental solver State with its validity
 // rules, a greedy cover, and branch and bound with a per-seat lower bound and a node budget.
 import { COSTS, SOLVER_NODE_LIMIT } from "./costs.js";
-import { hypothesisCost, isSeatWide } from "./explain-problem.js";
-import { assignHolders, countSeats } from "./holders.js";
+import { doubtedSeats, hypothesisCost, isSeatWide } from "./explain-problem.js";
+import { assignHolders, countSeats, seatMask } from "./holders.js";
 
 // How a hypothesis counts in the lower bound. CROSS (a global rule, a poisoning of several players) may
 // cover failures of any seat; DRUNK is seat-wide for its own seat and may cover others' failures too.
@@ -73,6 +73,11 @@ class ProblemIndex {
     this.holders = new Int32Array(count);
     this.holding = new Int32Array(count);
     this.target = new Int32Array(count);
+    // The good players it says are outsiders behind a townsfolk claim, as bits: the drunk, or the liars
+    // next to a demon that poisons the nearest townsfolk.
+    this.concealed = new Int32Array(count);
+    // The players marked sober that it says were not, as bits.
+    this.doubted = new Int32Array(count);
     hypotheses.forEach((hypothesis, index) => {
       this.group[index] = groupOf(hypothesis);
       this.seat[index] = seats.find(hypothesis.seat);
@@ -83,6 +88,8 @@ class ProblemIndex {
       this.holders[index] = hypothesis.holders & problem.goodSeats;
       this.holding[index] = holdings.numberOf(hypothesis.goodRole ? `${hypothesis.goodRole}|${this.holders[index]}` : null);
       this.target[index] = targets.numberOf(hypothesis.repeats ? `${hypothesis.source}|${hypothesis.seat}` : null);
+      this.doubted[index] = doubtedSeats(problem, index);
+      this.concealed[index] = seatMask(hypothesis.kind === "drunk" ? [hypothesis.seat] : hypothesis.liars || []);
     });
     // By good source: the seats that would be lying about it, and whether it is an outsider.
     this.liars = new Int32Array(sources.count());
@@ -125,7 +132,8 @@ function hasPin(minionRole) {
 /**
  * Incremental solver state: chosen hypotheses, running cost, and the rules that make a set
  * invalid (one poison target per source per night, game or trigger, one red herring per source, the
- * drunk cap, minion-role exclusivity, one demon role, a different good player for each good source).
+ * drunk cap, the outsider slots left for drunks and liars together, minion-role exclusivity, one demon role,
+ * a different good player for each good source).
  * Every rule only ever forbids more as hypotheses are added, which keeps pruning valid.
  */
 class State {
@@ -137,6 +145,12 @@ class State {
     this.covered = new Int32Array(problem.items.length);
     this.cost = 0;
     this.drunks = 0;
+    // The players the chosen hypotheses say are concealed outsiders, as bits, and what remove() puts back.
+    this.outsiders = 0;
+    this.outsidersBefore = [];
+    // Likewise the players marked sober that they say were not: the charge for each is paid once.
+    this.doubts = 0;
+    this.doubtsBefore = [];
     // How many chosen hypotheses use each limit, poison target and demon role.
     this.limits = new Int32Array(counts.limits);
     this.targets = new Int32Array(counts.targets);
@@ -266,23 +280,32 @@ class State {
   // Extra cost of adding hypothesis `index`; Infinity when it breaks a rule.
   marginal(index) {
     const least = this.leastCost(index);
-    return this.index.source[index] < 0 || this.chosen[index] || least === Infinity
-      ? least
-      : least + COSTS.concealedSource * (this.liesWith(index) - this.lies);
+    if (this.chosen[index] || least === Infinity) {
+      return least;
+    }
+    const lies = this.index.source[index] < 0 ? 0 : this.liesWith(index) - this.lies;
+    return least + COSTS.concealedSource * lies + this.doubtCost(index);
   }
 
-  // The same without the charge for a lie. A lie is paid for once, by whichever hypothesis comes first, so
-  // the lower bounds cannot count it for each of them.
+  // What choosing hypothesis `index` adds for sober marks that nothing chosen doubts yet.
+  doubtCost(index) {
+    const doubted = this.index.doubted[index] & ~this.doubts;
+    return doubted ? COSTS.markedSober * countSeats(doubted) : 0;
+  }
+
+  // The same without the charges for a lie and for a doubted mark. Each is paid for once, by whichever
+  // hypothesis comes first, so the lower bounds cannot count it for each of them.
   leastCost(index) {
     if (this.chosen[index]) {
       return 0;
     }
 
-    const { price, group, limit, demon, source, target } = this.index;
+    const { price, group, limit, demon, source, target, concealed } = this.index;
     if (
       price[index] === Infinity ||
       (limit[index] >= 0 && this.limits[limit[index]] > 0) ||
       (group[index] === DRUNK && this.drunks >= this.problem.maxDrunks) ||
+      (concealed[index] && countSeats(this.outsiders | concealed[index]) > this.problem.outsiderRoom) ||
       (demon[index] >= 0 && this.demonCount > 0 && !this.demons[demon[index]]) ||
       (source[index] >= 0 && this.liesWith(index) === Infinity)
     ) {
@@ -353,6 +376,10 @@ class State {
     this.chosen[index] = 1;
     this.cost += marginal;
     this.occupy(index, 1);
+    this.outsidersBefore.push(this.outsiders);
+    this.outsiders |= this.index.concealed[index];
+    this.doubtsBefore.push(this.doubts);
+    this.doubts |= this.index.doubted[index];
     if (kind === "herring") {
       this.herringSources.add(seat);
     }
@@ -378,6 +405,9 @@ class State {
     this.chosen[index] = 0;
     this.cost -= marginal;
     this.occupy(index, -1);
+    // Hypotheses are removed in the reverse order.
+    this.outsiders = this.outsidersBefore.pop();
+    this.doubts = this.doubtsBefore.pop();
     if (kind === "herring") {
       this.herringSources.delete(seat);
     }
@@ -474,7 +504,8 @@ class State {
   // malfunction, a lasting poison) is used, or each failure is covered on its own, by one night's poison
   // (at least COSTS.poisonRepeatNight a night), a red herring (free after its dearest failure) or a
   // per-failure hypothesis; `unexplained` is always one, so the bound is finite. Requirements add nothing.
-  // What cross-seat hypotheses may save is then taken off (crossSeatSaving).
+  // Seat-tied ones doubt no other seat's sober mark, so the charge for that belongs to the seat too: once,
+  // not per failure. What cross-seat hypotheses may save is then taken off (crossSeatSaving).
   lowerBound() {
     const { problem, index, bounds, seatWide, separate, dearest } = this;
     this.stamp += 1;
@@ -503,9 +534,9 @@ class State {
         if (this.isCrossSeat(candidate, seat)) {
           this.reachSeat(candidate, seat, reach);
         } else if (group === WIDE || group === DRUNK) {
-          seatWide[seat] = Math.min(seatWide[seat], marginal);
+          seatWide[seat] = Math.min(seatWide[seat], marginal + this.doubtCost(candidate));
         } else {
-          single = Math.min(single, marginal);
+          single = Math.min(single, marginal + this.doubtCost(candidate));
           if (group === HERRING) {
             cheapestEach = 0;
           } else if (group === NIGHT) {
