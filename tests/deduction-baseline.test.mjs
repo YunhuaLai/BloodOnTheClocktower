@@ -28,18 +28,23 @@ function loadYaml(directory, accepts) {
 // Real role data for 暗流涌动 (r001-r022): deduction templates and form fields.
 const catalog = { roles: loadYaml("roles", (name) => /^r0(0[1-9]|1\d|2[0-2])-/.test(name)), scripts: [] };
 
-// The catalogue of a game that names its script: that script and its roles.
+const rolesOf = (ids) => loadYaml("roles", (name) => ids.includes(name.split("-")[0]));
+
+// The catalogue of a game that names its script or lists its roles: that script and those roles.
 const scriptCatalogs = new Map();
 function catalogOf({ game }) {
   const { scriptId } = game;
+  if (game.scriptMode === "custom") {
+    return { roles: rolesOf(game.customRoleIds), scripts: [] };
+  }
+
   if (!scriptId) {
     return catalog;
   }
 
   if (!scriptCatalogs.has(scriptId)) {
     const scripts = loadYaml("scripts", (name) => name.startsWith(`${scriptId}-`));
-    const roleIds = new Set(scripts[0].roleIds);
-    scriptCatalogs.set(scriptId, { roles: loadYaml("roles", (name) => roleIds.has(name.split("-")[0])), scripts });
+    scriptCatalogs.set(scriptId, { roles: rolesOf(scripts[0].roleIds), scripts });
   }
   return scriptCatalogs.get(scriptId);
 }
@@ -295,11 +300,12 @@ test("增量移除与完整重算一致，含共享中毒、登记和恶魔继�
     assert.equal(result.sensitivity.checked,result.observations.length);
     for (const row of result.sensitivity.rows) {
       const rules = [{kind:"ignore",seats:[],value:row.id}];
-      const full = analyzeAllWorlds(game,catalog,{rules}).filter(r => r.feasible);
+      const all = analyzeAllWorlds(game,catalog,{rules});
+      const full = all.filter(r => r.feasible);
       assert.deepEqual(sets.get(row.id),keys(full));
       assert.equal(row.minimum,full[0]?.cost ?? null);
       const reference = analyzeWorlds(game,catalog,{rules});
-      if (!reference.approximateCount && !row.approximate) {
+      if (!all.some(r => r.approximate) && !row.approximate) {
         for (const seat in reference.seatSummary) {
           for (const key of ["evilShare","demonShare"]) {
             assert.ok(Math.abs(reference.seatSummary[seat][key]-row.seatSummary[seat][key]) < 1e-10);
@@ -403,4 +409,41 @@ test("争议信息不把被红鲱鱼推翻的回答算作成立", () => {
   const signal = analysis.signals.find(({observation}) => observation.id === denial.id);
   assert.equal(signal.trueCount,holds);
   assert.equal(signal.falseCount,all.length-holds);
+});
+
+test("search bound: one hypothesis may explain an answer that failed and that a Vortox contradicts too", () => {
+  // The deviant chose 8, who is evil here, and heard the true number 2: wrong by the ability's own rule,
+  // and too true for a Vortox. One Spy registering as good answers both; the search used to count it twice.
+  const night = (phaseNumber, target, result) => ({ phaseType: "night", phaseNumber, targetEntries: [target], resultEntries: [result] });
+  const records = {
+    1: ["提夫林", [night(2, { seat: "7" }, { count: "0" }), night(4, { seat: "8" }, { count: "2" })]],
+    10: ["筑梦师", [night(1, { seat: "6" }, { good_role: "筑梦师", evil_role: "洗脑师" })]],
+  };
+  const game = {
+    mode: "player",
+    scriptMode: "custom",
+    scriptId: "",
+    customRoleIds: ["r017", "r018", "r083", "r021"], // 投毒者 间谍 涡流 小恶魔
+    playerCount: 10,
+    timeline: [],
+    dayRecords: [],
+    players: Array.from({ length: 10 }, (_, index) => {
+      const [claim, rows] = records[index + 1] || ["", null];
+      return {
+        id: `p${index + 1}`,
+        seat: index + 1,
+        claim,
+        status: "alive",
+        alignment: "unknown",
+        condition: "unknown",
+        ...(rows ? { roleInfo: { version: 3, records: rows } } : {}),
+      };
+    }),
+  };
+  const roles = rolesOf([...game.customRoleIds, "r051", "r197"]); // 筑梦师 提夫林
+  const results = analyzeAllWorlds(game, { roles, scripts: [] });
+  [2, 3, 4, 5].forEach((spy) => {
+    const found = results.find(({ world }) => worldKey(world) === worldKey({ demonSeat: 6, minionSeats: [spy, 8] }));
+    assert.deepEqual([found.cost, found.approximate], [16, false], `spy ${spy}`);
+  });
 });

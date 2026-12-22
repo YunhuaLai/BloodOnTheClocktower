@@ -1,6 +1,6 @@
 // Hand-built benchmark games for the deduction core (frontend/scripts/deduction).
-// Games without a scriptId use 暗流涌动 roles; the others name their script (s001/s002/s003), whose
-// roles are then the role pool.
+// Games without a scriptId use 暗流涌动 roles; the others name their script (s001/s002/s003) or list
+// customRoleIds, and those roles are the role pool.
 // Each game is rule-consistent from the storyteller's grimoire: `truth` is what the
 // storyteller knows, `game` is only what the players recorded on the notes page.
 //
@@ -54,6 +54,15 @@ const nightDeath = (phaseNumber) => ({
   status: "night-dead",
   death: { phaseType: "night", phaseNumber, cause: "night" },
 });
+
+// A custom script with the 普卡 as its only source of poison. 士兵 厨师 共情者 送葬者 钟表匠 神谕者 贤者 /
+// 管家 圣徒 / 魔鬼代言人 刺客 / 普卡 沙巴洛斯 珀.
+const PUKKA_SCRIPT = [
+  "r011", "r004", "r005", "r007", "r048", "r056", "r063",
+  "r013", "r014",
+  "r041", "r042",
+  "r045", "r046", "r047",
+];
 
 module.exports = [
   {
@@ -376,7 +385,7 @@ module.exports = [
     title: "梦殒春宵 9 人：诺-达鲺让神谕者中毒，其他镇民信息都是真的",
     truth: { demonSeat: 6, minionSeats: [3], roles: { 3: "女巫", 6: "诺-达鲺", 7: "神谕者" }, poisoned: [5, 7] },
     // Three townsfolk learnt true things, so the demon cannot be the 涡流: 7 alone was wrong.
-    expect: { maxRank: 3, unique: false, hypotheses: ["possible_poison"], noHypotheses: ["global_info_rule"] },
+    expect: { maxRank: 1, unique: false, hypotheses: ["poisoned"], noHypotheses: ["possible_poison", "global_info_rule"] },
     game: game(
       9,
       [
@@ -469,6 +478,114 @@ module.exports = [
         player(10, "共情者", { roleInfo: info(night(1, {}, { count: "1" })) }),
       ],
       { scriptId: "s001", scriptMode: "script" },
+    ),
+  },
+  {
+    id: "snv-no-dashii-neighbours",
+    title: "梦殒春宵 9 人：诺-达鲺让左右最近的两名镇民都中毒（中间隔着一名外来者）",
+    truth: { demonSeat: 6, minionSeats: [2], roles: { 2: "洗脑师", 6: "诺-达鲺" }, poisoned: [4, 7] },
+    // 5 is an outsider, so the nearest townsfolk of the demon at 6 are 4 and 7: both were wrong, for one
+    // reason. With demon 2 and minion 7 only 4 was wrong, but 4 is not next to that demon.
+    expect: { maxRank: 1, unique: false, hypotheses: ["poisoned"], noHypotheses: ["possible_poison", "global_info_rule"] },
+    game: game(
+      9,
+      [
+        player(1, "卖花女孩", { roleInfo: info(night(2, {}, { voted: "yes" })) }),
+        player(2, "艺术家"),
+        player(3, "钟表匠", { roleInfo: info(night(1, {}, { distance: "4" })) }),
+        // Poisoned: the executed 5 is good.
+        player(4, "神谕者", { roleInfo: info(night(2, {}, { count: "1" })) }),
+        player(5, "呆瓜", { status: "executed", death: { phaseType: "day", phaseNumber: 1, cause: "execution" } }),
+        player(6, "博学者"),
+        // Poisoned: 6 is the demon, not a minion; 2 is a minion, not a demon.
+        player(7, "筑梦师", {
+          roleInfo: info(
+            night(1, { seat: "6" }, { good_role: "博学者", evil_role: "女巫" }),
+            night(2, { seat: "2" }, { good_role: "艺术家", evil_role: "方古" }),
+          ),
+        }),
+        player(8, "心上人"),
+        player(9, "城镇公告员", { roleInfo: info(night(2, {}, { nominated: "yes" })) }),
+      ],
+      {
+        scriptId: "s003",
+        scriptMode: "script",
+        dayRecords: [
+          {
+            dayNumber: 1,
+            nominations: [
+              { id: "d1a", nominatorSeat: "2", nomineeSeat: "7", voterSeats: ["2", "6"] },
+              { id: "d1b", nominatorSeat: "7", nomineeSeat: "2", voterSeats: ["3", "9"] },
+              { id: "d1c", nominatorSeat: "3", nomineeSeat: "5", voterSeats: ["2", "3", "6", "7", "9"] },
+            ],
+          },
+        ],
+      },
+    ),
+  },
+  {
+    id: "snv-concealed-sweetheart",
+    title: "梦殒春宵 9 人：2 号心上人自称数学家，被处决后神谕者一直醉酒",
+    truth: { demonSeat: 6, minionSeats: [3], roles: { 2: "心上人", 3: "女巫", 6: "诺-达鲺" }, drunk: [4], poisoned: [5, 7] },
+    // Nobody claims the Sweetheart and nobody left their claim open, but only one of the two outsiders says
+    // they are one. The demon's neighbours recorded nothing.
+    expect: { maxRank: 3, unique: false, hypotheses: ["poisoned"], noHypotheses: ["possible_poison", "unexplained"] },
+    game: game(
+      9,
+      [
+        player(1, "钟表匠", { ...nightDeath(3), roleInfo: info(night(1, {}, { distance: "3" })) }),
+        player(2, "数学家", { status: "executed", death: { phaseType: "day", phaseNumber: 1, cause: "execution" } }),
+        player(3, "女裁缝"),
+        // Drunk since day 1: everybody dead so far is good.
+        player(4, "神谕者", { roleInfo: info(night(2, {}, { count: "1" }), night(3, {}, { count: "1" })) }),
+        player(5, "艺术家", nightDeath(2)),
+        player(6, "贤者"),
+        player(7, "博学者"),
+        player(8, "呆瓜"),
+        player(9, "筑梦师", {
+          roleInfo: info(
+            night(1, { seat: "3" }, { good_role: "女裁缝", evil_role: "女巫" }),
+            night(2, { seat: "1" }, { good_role: "钟表匠", evil_role: "涡流" }),
+            night(3, { seat: "6" }, { good_role: "贤者", evil_role: "诺-达鲺" }),
+          ),
+        }),
+      ],
+      { scriptId: "s003", scriptMode: "script", dayRecords: [{ dayNumber: 1, nominations: [], executionOverride: "2" }] },
+    ),
+  },
+  {
+    id: "pukka-chain",
+    title: "自定义剧本 9 人：普卡每夜毒一人，中毒者次夜死亡",
+    truth: { demonSeat: 4, minionSeats: [8], roles: { 4: "普卡", 8: "刺客" }, poisoned: [1, 6] },
+    // 1 was poisoned on night 1 and died on night 2, 6 on night 2 and died on night 3. A long-lived
+    // player who was wrong night after night is no Pukka victim.
+    expect: { maxRank: 1, unique: true, hypotheses: ["poisoned"], noHypotheses: ["possible_poison"] },
+    game: game(
+      9,
+      [
+        // Poisoned on night 1: 4 and 8 are not adjacent.
+        player(1, "厨师", { ...nightDeath(2), roleInfo: info(night(1, {}, { count: "1" })) }),
+        player(2, "管家"),
+        player(3, "共情者", {
+          roleInfo: info(
+            night(1, {}, { count: "1" }),
+            night(2, {}, { count: "1" }),
+            night(3, {}, { count: "1" }),
+          ),
+        }),
+        player(4, "贤者"),
+        player(5, "神谕者", { roleInfo: info(night(2, {}, { count: "1" }), night(3, {}, { count: "1" })) }),
+        // Poisoned on night 2: 8 was the 刺客.
+        player(6, "送葬者", { ...nightDeath(3), roleInfo: info(night(2, {}, { role: "士兵" })) }),
+        player(7, "圣徒"),
+        player(8, "士兵", { status: "executed", death: { phaseType: "day", phaseNumber: 1, cause: "execution" } }),
+        player(9, "钟表匠", { roleInfo: info(night(1, {}, { distance: "4" })) }),
+      ],
+      {
+        scriptMode: "custom",
+        customRoleIds: PUKKA_SCRIPT,
+        dayRecords: [{ dayNumber: 1, nominations: [], executionOverride: "8" }],
+      },
     ),
   },
 ];

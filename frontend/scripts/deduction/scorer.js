@@ -11,9 +11,12 @@ import { collectEffects } from "./effects.js";
 import { buildSeatInfo, explainWorld } from "./explain.js";
 import { candidateCounts } from "./partitions.js";
 import { sensitivity } from "./sensitivity.js";
-import { summarizeWorlds } from "./summary.js";
+import { approximationMatters, summarizeWorlds } from "./summary.js";
 import { extractObservations, getPlayerRole } from "./observations.js";
 import { formatSeatList, generateWorlds, hasEvil, isDemon } from "./worlds.js";
+
+// How many worlds a result shows.
+const SHOWN_WORLDS = 20;
 
 function roleShapeCost(role, seat, world) {
   if (!role) {
@@ -290,7 +293,7 @@ function evaluateAll(worlds, context, { totalNodeLimit = SOLVER_TOTAL_NODE_LIMIT
       best = Math.min(best, result.cost);
     }
     // The best cost only falls: a world too far behind it now will not be searched.
-    if (result.skipBound <= best + SOLVER_EXACT_MARGIN) {
+    if (result.approximate && result.skipBound <= best + SOLVER_EXACT_MARGIN) {
       kept.add(index, result.cost, cache);
     }
     return result;
@@ -309,9 +312,9 @@ function evaluateAll(worlds, context, { totalNodeLimit = SOLVER_TOTAL_NODE_LIMIT
     }
 
     const greedy = results[index];
-    if (greedy.skipBound > cutoff) {
-      // Too far behind to search: the greedy cost stays, and no node was spent on it.
-      Object.assign(greedy, { approximate: true, solverFallback: false, solverNodes: 0 });
+    if (!greedy.approximate || greedy.skipBound > cutoff) {
+      // The greedy cost is the minimum, or too far behind to search. No node was spent on it.
+      Object.assign(greedy, { solverFallback: false, solverNodes: 0 });
       continue;
     }
 
@@ -373,14 +376,14 @@ function describeCoverage(game, catalog, evaluated) {
     }
   }
   return {
-    engine: "3.5", feasible, counts,
+    engine: "3.6", feasible, counts,
     ...(catalog?.coverage ?? roleCoverage(roles)),
   };
 }
 
 function analyzeWorlds(game, catalog, options = {}) {
   const { context, setup, players, outputPlayers, observations, unsupported, worlds, evaluated } = evaluateGame(game, catalog, options);
-  const results = addRelativeMatchScores(evaluated.slice(0, 20), evaluated);
+  const results = addRelativeMatchScores(evaluated.slice(0, SHOWN_WORLDS), evaluated);
   const summary = summarizeWorlds(evaluated, players, observations);
 
   return {
@@ -389,7 +392,9 @@ function analyzeWorlds(game, catalog, options = {}) {
     observations,
     unsupported,
     worldsChecked: worlds.length,
-    approximateCount: evaluated.filter(item => item.approximate).length,
+    // Only when it matters: most games have worlds too far behind to be worth an exact cost.
+    approximateCount: approximationMatters(evaluated, SHOWN_WORLDS)
+      ? evaluated.filter(item => item.approximate).length : 0,
     // Local replay matches these keys after analysis. No revealed roles enter the engine.
     ...(options.report ? { audit:evaluated.map(({world,feasible,violations,failures}) => ({
       evil:world.evilSeats, demon:world.demonSeat, initial:world.initialDemonSeat ?? world.demonSeat,

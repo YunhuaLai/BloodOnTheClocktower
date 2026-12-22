@@ -105,3 +105,8 @@ abilityData:
     source: manual
     label: 记录获得的能力
     effectType: poison_drunk
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_game
+        lasts: while_source_alive
+        state: drunk
