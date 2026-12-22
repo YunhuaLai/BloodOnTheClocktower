@@ -819,8 +819,14 @@
   gap: 4px;
 }
 
+.story-guide-bluffs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
 .story-guide-field > input,
 .story-guide-field label input,
+.story-guide-bluffs input,
 .story-guide-field textarea {
   box-sizing: border-box;
   width: 100%;
@@ -868,6 +874,10 @@
   color: var(--muted);
   font-size: 13px;
   line-height: 1.4;
+}
+
+.story-guide-note:empty {
+  display: none;
 }
 
 .story-guide .story-guide-mark .secondary-link {

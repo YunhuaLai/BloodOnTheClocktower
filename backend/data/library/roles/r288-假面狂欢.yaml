@@ -1,4 +1,8 @@
 id: r288
+notesRules:
+  evilInfo:
+    rule: strangers
+    note: 改为让他们得知同一个接头暗号。
 englishName: masquerade
 name: 假面狂欢
 type: fabled

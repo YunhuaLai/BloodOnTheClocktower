@@ -65,14 +65,14 @@ test("fabled roles in play stand in the night order, neighbours on one screen, o
 
 test("the first night has its own fabled roles, and a role between them keeps their screens apart", async (t) => {
   const page = await openBoard(t, { phase: { phaseType: "night", phaseNumber: 1 } });
-  assert.deepEqual(listed(page), ["春风", "5号 投毒者", "6号 洗衣妇", "1号 共情者", "3号 占卜师"]);
+  assert.deepEqual(listed(page), ["春风", "爪牙信息", "恶魔信息", "5号 投毒者", "6号 洗衣妇", "1号 共情者", "3号 占卜师"]);
   assert.match(page.step(), /不要让爪牙和恶魔互相认识。/);
 
   // Which screens there are depends on the board, not on who is in play: the key of a step stays the same.
   page.state.scripts[0].nightOrder.first = ids("春风 投毒者 夏雨 冬雪 共情者");
   page.player(5).trueRole = "";
   page.render();
-  assert.deepEqual(listed(page), ["春风", "夏雨、冬雪", "1号 共情者"]);
+  assert.deepEqual(listed(page), ["春风", "恶魔信息", "夏雨、冬雪", "1号 共情者"]);
 });
 
 test("a fabled step is confirmed or skipped, and is never one without a record", async (t) => {
@@ -162,7 +162,7 @@ test("without a night order the chosen fabled roles that have a reminder for ton
     roles, seats: { 1: "共情者", 4: "小恶魔", 7: "僧侣" }, phase: { phaseType: "night", phaseNumber: 1 },
     setup: { scriptMode: "custom", customRoleIds: people.map((role) => role.id), fabledRoleIds: ids("春风 冬雪 不在夜里"), playerCount: 7 },
   });
-  assert.deepEqual(listed(page), ["春风", "1号 共情者"], "「1」 is not a reminder");
+  assert.deepEqual(listed(page), ["春风", "恶魔信息", "1号 共情者"], "「1」 is not a reminder");
   Object.assign(page.current(), { phaseNumber: 2 });
   page.render();
   assert.deepEqual(listed(page).length, 4);

@@ -97,7 +97,7 @@ async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "
       dataset, textContent: text, value: attributes.value || "",
       matches: (query) => query.startsWith(".story-guide-actions ") ? inActions && self.matches(query.split(" ")[1]) : [...query.matchAll(/\[([a-z-]+)[\]=]/g)].every(([, name]) => name in attributes) && [...query.matchAll(/="([^"]*)"/g)].every(([, value]) => Object.values(attributes).includes(value)) && !/[.#]/.test(query),
       closest: (query) => {
-        if (/^\[data-(target-seat|message-text|roleinfo)/.test(query)) return self.matches(query) ? self : null;
+        if (/^\[data-(target-seat|message-text|roleinfo|storyteller-bluff)/.test(query)) return self.matches(query) ? self : null;
         if (/\.story-phase-bar/.test(query) && !root && /^begin-/.test(dataset.notesAction)) return self;
         return root && /\[data-guide\]|\.story-night-detail/.test(query)
           ? { dataset: root.dataset, querySelector: (inner) => (inner === "[data-message-text]" && /data-message-text/.test(html()) ? toldField : null) }

@@ -1,4 +1,7 @@
 id: r103
+notesRules:
+  evilInfo:
+    rule: none
 name: 小怪宝
 type: demon
 englishName: lil-monsta

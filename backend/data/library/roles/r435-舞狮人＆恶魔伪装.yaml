@@ -1,4 +1,7 @@
 id: r435
+notesRules:
+  evilInfo:
+    note: 恶魔的伪装改为他收到的另一个身份，手写要给他看的话。
 englishName: wushirens
 name: 舞狮人＆恶魔伪装
 type: fabled

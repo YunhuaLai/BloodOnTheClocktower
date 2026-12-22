@@ -1,4 +1,7 @@
 id: r414
+notesRules:
+  evilInfo:
+    rule: none
 englishName: yingsuyuan
 name: 罂粟园
 type: fabled

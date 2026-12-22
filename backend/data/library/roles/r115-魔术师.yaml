@@ -1,4 +1,7 @@
 id: r115
+notesRules:
+  evilInfo:
+    rule: decoy
 englishName: magician
 name: 魔术师
 type: townsfolk

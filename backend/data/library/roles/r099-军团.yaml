@@ -1,4 +1,7 @@
 id: r099
+notesRules:
+  evilInfo:
+    note: 军团彼此认识；伪装给几个由你决定，不给满三个时手写要给他们看的话。
 name: 军团
 type: demon
 englishName: legion
