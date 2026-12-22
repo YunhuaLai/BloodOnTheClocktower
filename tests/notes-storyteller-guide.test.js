@@ -987,7 +987,7 @@ test("privacy: nothing of the guide under the shield, and nothing of it in a sha
   const shared = JSON.stringify(createSharePayload(structuredClone(page.current())));
   assert.doesNotMatch(shared, /只给共情者看的话|"nights"|r017|投毒者|targetEntries":\[\{/);
 
-  page.current().storyteller.privacyShield = true;
+  (await page.load("notes/notes-story-shield.js")).toggleStoryShield(page.current());
   page.render();
   assert.equal(page.html(), "");
   assert.doesNotMatch(page.app.innerHTML, /只给共情者看的话|data-guide/);

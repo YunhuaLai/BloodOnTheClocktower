@@ -60,8 +60,22 @@ function allowedCounts(roles, type, standard) {
 /**
  * How many of each type a game of `count` seats may have with these roles in play: `{ type: [numbers, ascending] }`.
  * `counts` are the numbers there are now; once the others fit, townsfolk are exactly the seats left.
+ *
+ * Some characters of the script (`onScript`) have the storyteller change the dealt tokens by hand (小怪宝: nobody holds it,
+ * a minion has its place). Nobody may show that such a one is in play, so of the numbers before and after that change
+ * these are the ones that `counts` fits best.
  */
-export function getAllowedSetup(roles, count, counts) {
+export function getAllowedSetup(roles, count, counts, onScript = []) {
+  const changed = onScript.filter((role) => role.setupMeta?.manualAdjustments).map((role) => [
+    ...roles.filter(({ id }) => id !== role.id),
+    { setupMeta: { configurationAdjustments: [...getRoleSetupAdjustments(role), ...role.setupMeta.manualAdjustments] } },
+  ]);
+  const fit = (allowed) => Object.keys(allowed).filter((type) => allowed[type].includes(counts[type])).length;
+  return [roles, ...changed].map((inPlay) => getSetupNumbers(inPlay, count, counts))
+    .reduce((best, allowed) => (fit(allowed) > fit(best) ? allowed : best));
+}
+
+function getSetupNumbers(roles, count, counts) {
   const base = getStandardSetup(count);
   const ranges = COUNTED_TYPES.map((type) => [type, [...allowedCounts(roles, type, base[type])].sort((a, b) => a - b)]);
   const fewest = ranges.reduce((sum, [, numbers]) => sum + numbers[0], 0);

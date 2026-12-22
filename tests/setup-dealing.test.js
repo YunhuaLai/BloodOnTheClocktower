@@ -341,6 +341,15 @@ test("dealing again replaces the lines about covered characters as well, whateve
   }
 });
 
+const COUNT = String.raw`(\d+(?:/\d+|（[^）]*）))`;
+const COUNTS = new RegExp(`镇民 ${COUNT} 外来者 ${COUNT} 爪牙 ${COUNT} 恶魔 ${COUNT}`);
+
+/** What 开局检查 says on the page: the numbers of each type, and whether they are right. */
+function readCheck(app) {
+  const text = app.innerHTML.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+  return [text.match(COUNTS).slice(1).join(" "), text.match(/类型人数\S+/)[0]];
+}
+
 test("开局检查 allows the numbers that the characters in play ask for", async (t) => {
   const { app, load, notes, state } = await loadNotes(t);
   const { renderNotesPage } = await load("notes/notes-shell.js");
@@ -354,8 +363,7 @@ test("开局检查 allows the numbers that the characters in play ask for", asyn
     Object.assign(state.notes, { games: [game], activeGameId: game.id });
     Object.assign(state.notes.ui, { screen: "game", activeTab: "storyteller" });
     renderNotesPage();
-    const text = app.innerHTML.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
-    return [text.match(/镇民 (\S+) 外来者 (\S+) 爪牙 (\S+) 恶魔 (\S+)/).slice(1).join(" "), text.match(/类型人数\S+/)[0]];
+    return readCheck(app);
   };
   const adjusted = "类型人数符合配置（含角色增减）";
   const wrong = "类型人数需要复核";
@@ -365,18 +373,115 @@ test("开局检查 allows the numbers that the characters in play ask for", asyn
   assert.deepEqual(check(3, 3, ["男爵", "小恶魔"]), ["3/3 3/3 1/1 1/1", adjusted]);
   assert.deepEqual(check(5, 1, ["男爵", "小恶魔"]), ["5/3 1/3 1/1 1/1", wrong]);
   // 教父 [-1或+1外来者]: either, not the number in between.
-  assert.deepEqual(check(6, 1, ["教父", "小恶魔"]), ["6/6 1/1或3 1/1 1/1", adjusted]);
-  assert.deepEqual(check(4, 3, ["教父", "小恶魔"]), ["4/4 3/1或3 1/1 1/1", adjusted]);
-  assert.deepEqual(check(5, 2, ["教父", "小恶魔"]), ["5/4或6 2/1或3 1/1 1/1", wrong]);
+  assert.deepEqual(check(6, 1, ["教父", "小恶魔"]), ["6/6 1（应为 1 或 3） 1/1 1/1", adjusted]);
+  assert.deepEqual(check(4, 3, ["教父", "小恶魔"]), ["4/4 3（应为 1 或 3） 1/1 1/1", adjusted]);
+  assert.deepEqual(check(5, 2, ["教父", "小恶魔"]), ["5（应为 4 或 6） 2（应为 1 或 3） 1/1 1/1", wrong]);
   // The minions and the demon are held to their numbers as before.
   assert.deepEqual(check(4, 1, ["男爵", "投毒者", "小恶魔"]), ["4/3 1/3 2/1 1/1", wrong]);
   // 气球驾驶员 [+0~1外来者], unless the one who holds the token is the 酒鬼.
-  assert.deepEqual(check(4, 1, ["气球驾驶员", "投毒者", "小恶魔"]), ["5/5 1/1或2 1/1 1/1", "类型人数符合标准配置"]);
+  assert.deepEqual(check(4, 1, ["气球驾驶员", "投毒者", "小恶魔"]), ["5/5 1（应为 1 或 2） 1/1 1/1", "类型人数符合标准配置"]);
   assert.deepEqual(check(5, 0, ["气球驾驶员", "投毒者", "小恶魔"], { marks: { 气球驾驶员: "是酒鬼" } }), ["5/5 1/1 1/1 1/1", "类型人数符合标准配置"]);
   // 哨兵, a fabled one, is in no seat.
   state.roles.push(readYamlFile(path.join(ROLES_DIR, "r127-哨兵.yaml")));
   assert.deepEqual(check(4, 2, ["投毒者", "小恶魔"]), ["4/5 2/1 1/1 1/1", wrong]);
-  assert.deepEqual(check(4, 2, ["投毒者", "小恶魔"], { fabledRoleIds: ["r127"] }), ["4/4 2/0~2 1/1 1/1", adjusted]);
+  assert.deepEqual(check(4, 2, ["投毒者", "小恶魔"], { fabledRoleIds: ["r127"] }), ["4/4 2（应为 0~2） 1/1 1/1", adjusted]);
+});
+
+test("开局检查 leaves out the numbers there are no seats for", async (t) => {
+  const { planner: { getAllowedSetup } } = await loadNotes(t);
+  const changes = (...configurationAdjustments) => [{ id: "x", setupMeta: { configurationAdjustments } }];
+  const counts = { townsfolk: 5, outsider: 0, minion: 1, demon: 1 };
+  const any = { type: "outsider_count", min: -15, max: 15, source: "[外来者数量任意]" };
+  // 5 standard seats of 7 are neither minion nor demon.
+  assert.deepEqual(getAllowedSetup(changes(any), 7, counts), { demon: [1], minion: [1], outsider: [0, 1, 2, 3, 4, 5], townsfolk: [5] });
+  assert.deepEqual(getAllowedSetup(changes(any), 7, { ...counts, demon: 0 }).townsfolk, [0, 1, 2, 3, 4, 5], "never less than none");
+  assert.deepEqual(getAllowedSetup(changes({ type: "minion_count", min: 1, max: 2, source: "[+1~2爪牙]" }, any), 5, { ...counts, townsfolk: 0, minion: 3 }),
+    { demon: [1], minion: [2, 3], outsider: [0, 1, 2], townsfolk: [1] });
+  assert.deepEqual(getAllowedSetup(changes({ type: "minion_count", min: 1, max: 2, source: "[+1~2爪牙]" }, any), 5, { ...counts, demon: 0 }).townsfolk,
+    [0, 1, 2], "three minions and two outsiders would leave less than none");
+  const tooMany = { type: "outsider_count", min: 9, max: 9, source: "[+9外来者]" };
+  assert.deepEqual(getAllowedSetup(changes(tooMany), 7, counts), { demon: [], minion: [], outsider: [], townsfolk: [] });
+});
+
+test("开局检查 counts the residents only: a traveller is in no number but their own", async (t) => {
+  const { app, core, load, startGame } = await loadNotes(t);
+  const { renderNotesPage } = await load("notes/notes-shell.js");
+  const game = startGame(scriptOf("r019").id, 7)();
+  const names = (type) => roles.filter((role) => role.type === type && role.setupMeta.setupAlertLevel === "none").map(({ name }) => name);
+  [...names("townsfolk").slice(0, 5), "投毒者", "小恶魔"].forEach((name, index) => { game.players[index].trueRole = name; });
+  renderNotesPage();
+  assert.deepEqual(readCheck(app), ["5/5 0/0 1/1 1/1", "类型人数符合标准配置"]);
+
+  game.players.push({ ...structuredClone(game.players[0]), id: "traveller", seat: 8, isTraveller: true, trueRole: names("townsfolk")[5] });
+  assert.equal(core.getTravellerPlayers(game).length, 1);
+  renderNotesPage();
+  assert.deepEqual(readCheck(app), ["5/5 0/0 1/1 1/1", "类型人数符合标准配置"]);
+  assert.match(app.innerHTML.replace(/\s+/g, " "), /旅行者 1\/1/);
+});
+
+test("开局检查 knows how a game looks after the tokens were changed by hand: 小怪宝, 心魔, 妄想乐园", async (t) => {
+  const { app, load, startGame } = await loadNotes(t);
+  const { renderNotesPage } = await load("notes/notes-shell.js");
+  const adjusted = "类型人数符合配置（含角色增减）";
+  const wrong = "类型人数需要复核";
+  /** The `named` ones and plain roles, of the script first: `numbers` are the townsfolk, outsiders, minions and demons. */
+  const check = (script, numbers, named = [], mark = "") => {
+    const plain = [...new Set([...scriptPool(script), ...roles])].filter((role) => role.setupMeta.setupAlertLevel === "none");
+    const dealt = ["townsfolk", "outsider", "minion", "demon"].flatMap((type, index) =>
+      plain.filter((role) => role.type === type).slice(0, numbers[index]).map(({ name }) => name));
+    const names = [...named, ...dealt];
+    const game = startGame(script.id, names.length)();
+    names.forEach((name, index) => {
+      game.players[index].trueRole = name;
+      if (mark && index >= named.length) game.players[index].storytellerNotes = mark;
+    });
+    renderNotesPage();
+    return readCheck(app);
+  };
+  const on = (roleId) => scripts.filter(({ roleIds }) => roleIds?.includes(roleId));
+
+  // 小怪宝 [+1爪牙]: nobody holds it. Eight players: five townsfolk, one of each other type.
+  assert.equal(on("r103").length, 4);
+  for (const script of on("r103")) {
+    assert.deepEqual(check(script, [5, 1, 1, 0], ["小怪宝"]), ["5/5 1/1 1/1 1/1", "类型人数符合标准配置"], "as it is dealt");
+    assert.deepEqual(check(script, [5, 1, 2, 0]), ["5/5 1/1 2/2 0/0", adjusted], script.name);
+    assert.deepEqual(check(script, [5, 1, 1, 1]), ["5/5 1/1 1/1 1/1", "类型人数符合标准配置"]);
+    assert.deepEqual(check(script, [6, 1, 1, 0]), ["6/5 1/1 1/1 0/1", wrong], "no demon, and no minion for it: asks for the demon");
+    assert.deepEqual(check(script, [4, 1, 2, 1])[1], wrong);
+  }
+
+  // 心魔 [+1镇民]: a townsfolk more in its place.
+  const [possessed] = on("r379");
+  assert.deepEqual(check(possessed, [6, 0, 1, 1]), ["6/6 0/0 1/1 1/1", adjusted]);
+  assert.deepEqual(check(possessed, [5, 0, 1, 1], ["心魔"])[1], "类型人数符合标准配置");
+  assert.deepEqual(check(possessed, [7, 0, 0, 1])[1], wrong);
+
+  // 妄想乐园: two to four of them, no minion, and every good player a 乐园游民 with a minion's token.
+  const [paradise] = on("r547");
+  for (const demons of [2, 3, 4]) {
+    const [counts, says] = check(paradise, [0, 0, 6, 0], Array(demons).fill("妄想乐园"), "是乐园游民");
+    assert.match(counts, new RegExp(`^0/0 6（应为 0~\\d+） 0/0 ${demons}（应为 2~4）$`));
+    assert.equal(says, adjusted);
+  }
+  assert.equal(check(paradise, [0, 0, 6, 0], Array(2).fill("妄想乐园"))[1], wrong, "real minions");
+  assert.equal(check(paradise, [0, 0, 6, 0], Array(5).fill("妄想乐园"), "是乐园游民")[1], wrong);
+});
+
+test("开局检查 with every character to choose from does not take a missing demon for 小怪宝", async (t) => {
+  const { app, load, notes, state } = await loadNotes(t);
+  const { renderNotesPage } = await load("notes/notes-shell.js");
+  const names = ["townsfolk", "outsider", "minion"].flatMap((type, index) => roles
+    .filter((role) => role.type === type && role.setupMeta.setupAlertLevel === "none").slice(0, [5, 1, 2][index]).map(({ name }) => name));
+  const game = notes.createGameFromSetup({ scriptMode: "free", playerCount: 8, mode: "storyteller" });
+  names.forEach((name, index) => { game.players[index].trueRole = name; });
+  Object.assign(state.notes, { games: [game], activeGameId: game.id });
+  Object.assign(state.notes.ui, { screen: "game", activeTab: "storyteller" });
+  renderNotesPage();
+  assert.deepEqual(readCheck(app), ["5/5 1/1 2/1 0/1", "类型人数需要复核"]);
+  const chosen = roles.filter(({ name }) => names.includes(name)).map(({ id }) => id);
+  Object.assign(game, { scriptMode: "custom", customRoleIds: [...chosen, "r103"] });
+  renderNotesPage();
+  assert.equal(readCheck(app)[1], "类型人数符合配置（含角色增减）", "a list of one's own with 小怪宝 on it");
 });
 
 test("published scripts: every planned setup passes 开局检查", async (t) => {
