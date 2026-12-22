@@ -182,5 +182,16 @@ export async function ensureCatalogDetail(kind, id) {
     );
   }
 
-  return requests.get(id);
+  try {
+    return await requests.get(id);
+  } catch (error) {
+    requests.delete(id); // a failed request is not the answer: the next visit asks again
+    // Detail requests are not cached for offline use, the full catalog is (frontend/sw.js).
+    try {
+      await ensureFullCatalog();
+    } catch {
+      throw error;
+    }
+    return getCollection(kind).find((item) => item.id === id) || null;
+  }
 }

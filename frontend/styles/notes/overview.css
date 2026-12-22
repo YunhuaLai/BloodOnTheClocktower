@@ -671,6 +671,11 @@
 
 .evidence-map-figure { margin: 0; }
 .evidence-map-graph { display: block; max-width: 380px; margin-inline: auto; }
+.evidence-map-link { stroke: var(--blue); stroke-width: 2; }
+.evidence-map-link.is-warning { stroke: var(--red); stroke-dasharray: 5 3; }
+.evidence-map-seat { fill: var(--blue); }
+.evidence-map-seat.is-selected { fill: var(--red); }
+.evidence-map-seat-label { fill: var(--on-fill); font-size: 14px; text-anchor: middle; }
 .evidence-map-diff {
   display: grid;
   /* minmax(0, …): a long unbroken word must wrap inside its column instead of widening it on phones. */
