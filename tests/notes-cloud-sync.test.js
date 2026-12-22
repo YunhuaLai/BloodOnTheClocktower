@@ -753,6 +753,15 @@ for (const mode of ["player", "storyteller"]) {
     page = await page.reload();
     await page.cloud.syncNow();
     assert.equal(page.supabase.rows.get(game.id).revision, 3);
+
+    // The same with the page left open: the game in memory is still the one the result was written into.
+    record("0");
+    page.state.notes.ui.screen = "list";
+    await page.cloud.syncNow();
+    remoteEdit(page, game.id, (data) => { data.title = "又改了一次"; });
+    await page.cloud.syncNow();
+    assert.deepEqual(page.cloud.getCloudState().conflicts, []);
+    assert.equal(localGame(page, game.id).title, "又改了一次");
   });
 }
 
