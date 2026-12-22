@@ -1,10 +1,11 @@
 import {club} from "./club.js";
-import { ensureNotesState, getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
+import { ensureNotesState, getNotesSpaceId, onNotesSpaceChange, onNotesUnreadChange } from "../notes-state.js";
 import { getCloudState, onCloudChange } from "../notes/notes-cloud.js";
 import { mountSocial } from "./profile-social.js";
 import { renderCloudPanel } from "../notes/notes-cloud-render.js";
 import { handleNotesImportFile } from "../notes-actions.js";
 import { mountStorageUsage } from "../notes/notes-storage-usage.js";
+import { describeUnreadGames, renderUnreadNotice } from "../notes/notes-unread-notice.js";
 import { escapeHtml as html } from "../utils.js";
 import { releaseKeyboard } from "../keyboard-proxy.js";
 
@@ -115,6 +116,7 @@ export function mountProfile(app) {
           ${!signedIn && configured ? '<button class="primary-link" data-login-jump>登录并添加好友</button>' : ""}
         </section>
         <section class="profile-card"><div class="profile-row"><h2>最近编辑</h2><a href="/notes" data-link>全部对局 ›</a></div>
+          <div data-unread-slot></div>
           <div class="profile-list"></div>
         </section>
         <section class="profile-card">
@@ -176,7 +178,8 @@ export function mountProfile(app) {
     }
     app.querySelector(".profile-stats").innerHTML = `
       <span><b>${games.length}</b>对局笔记</span><span><b>${games.length - hosted}</b>玩家场次</span><span><b>${hosted}</b>说书场次</span>`;
-    app.querySelector(".profile-list").innerHTML = recent.length ? recent.map(recentGame).join("") :
+    app.querySelector("[data-unread-slot]").innerHTML = renderUnreadNotice();
+    app.querySelector(".profile-list").innerHTML = recent.length ? recent.map(recentGame).join("") : describeUnreadGames() ? "" :
       '<div class="profile-empty"><p>还没有对局笔记</p><a class="primary-link" href="/notes?create=1" data-link>新建对局</a></div>';
     app.querySelector('[data-notes-action="export-all-games"]').disabled = !games.length;
     const account = app.querySelector(".profile-account");
@@ -194,5 +197,6 @@ export function mountProfile(app) {
   else if (wantsAchievements) clubView?.reveal();
   const stopCloud = onCloudChange(draw);
   const stopSpace = onNotesSpaceChange(draw);
-  return () => { stopCloud(); stopSpace(); };
+  const stopUnread = onNotesUnreadChange(draw);
+  return () => { stopCloud(); stopSpace(); stopUnread(); };
 }

@@ -5,7 +5,7 @@
 // everything in one round.
 
 import { handleNotesAction, handleNotesFieldChange, handleSetupScriptImportFile } from "../notes-actions.js";
-import { ensureNotesState, onNotesSaved, onNotesSpaceChange, prepareNotesSetup } from "../notes-state.js";
+import { ensureNotesState, onNotesSaved, onNotesSpaceChange, onNotesUnreadChange, prepareNotesSetup } from "../notes-state.js";
 import { initCloudSync, onCloudChange, takeCloudDataChange } from "../notes/notes-cloud.js";
 import { handleCloudFormSubmit } from "../notes/notes-cloud-actions.js";
 import { refreshCloudPanel } from "../notes/notes-cloud-render.js";
@@ -58,6 +58,10 @@ export function startCloudSync() {
   });
   initCloudSync();
   onNotesSaved(keepNotesStorage);
+  // Games that turned up in IndexedDB after the page was drawn: only the saved-games list is redrawn.
+  onNotesUnreadChange(({ added }) => {
+    if (added && isNotesPageShown() && ensureNotesState().ui.screen === "home") renderNotesPage();
+  });
   onNotesSpaceChange(() => {
     releaseNotesSheet();
     if (!isNotesPageShown()) return;

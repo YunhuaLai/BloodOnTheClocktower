@@ -7,8 +7,10 @@
 const DATABASE = "botc-game-notes";
 const STORES = ["bodies", "backups"];
 
-// 有的浏览器偶尔会一直不回应打开请求；等太久就当作打不开。
+// 有的浏览器偶尔会一直不回应打开请求或某个事务；等太久就当作失败，下次读写重新连接。
 const OPEN_TIMEOUT_MS = 15000;
+const TRANSACTION_TIMEOUT_MS = 10000;
+class ColdStoreTimeout extends Error {}
 
 let opening = null;
 
@@ -23,15 +25,23 @@ export function hasColdStore() {
 function open() {
   return new Promise((resolve, reject) => {
     const request = globalThis.indexedDB.open(DATABASE, 1);
-    const timer = setTimeout(() => reject(new Error("IndexedDB did not answer")), OPEN_TIMEOUT_MS);
+    let late = false;
+    const timer = window.setTimeout(() => {
+      late = true;
+      reject(new ColdStoreTimeout("IndexedDB did not answer"));
+    }, OPEN_TIMEOUT_MS);
     request.onupgradeneeded = () => {
       for (const name of STORES) {
         if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name);
       }
     };
     request.onsuccess = () => {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       const database = request.result;
+      if (late) {
+        database.close();
+        return;
+      }
       // 以后的版本要升级数据库时，这个页面让路；下一次读写会重新打开。
       database.onversionchange = () => {
         database.close();
@@ -43,20 +53,34 @@ function open() {
       resolve(database);
     };
     request.onerror = () => {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       reject(request.error || new Error("IndexedDB could not be opened"));
     };
   });
 }
 
-// work(store) 发出请求并返回它们。等整个事务落盘才算完成。
+// work(store) 发出请求并返回它们。等整个事务落盘才算完成。超时后会要求中止，但它仍可能迟到完成，所以调用方只能当作
+// 「不知道写没写进去」：写入失败就不删原来那份，多写进去的正文由整理时当孤儿收走。
 function transact(database, name, mode, work) {
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(name, mode, mode === "readwrite" ? { durability: "strict" } : undefined);
+    const timer = window.setTimeout(() => {
+      reject(new ColdStoreTimeout("IndexedDB did not finish in time"));
+      try {
+        transaction.abort();
+      } catch {
+        // 已经结束了。
+      }
+    }, TRANSACTION_TIMEOUT_MS);
     const requests = work(transaction.objectStore(name));
-    transaction.oncomplete = () => resolve(requests.map((request) => request.result));
-    transaction.onabort = transaction.onerror = () =>
+    transaction.oncomplete = () => {
+      window.clearTimeout(timer);
+      resolve(requests.map((request) => request.result));
+    };
+    transaction.onabort = transaction.onerror = () => {
+      window.clearTimeout(timer);
       reject(transaction.error || new Error("IndexedDB transaction failed"));
+    };
   });
 }
 
@@ -67,9 +91,12 @@ async function run(name, mode, work) {
     try {
       return await transact(await current, name, mode, work);
     } catch (error) {
-      // 手机浏览器会在后台断开连接：重新打开再试一次。
+      // 手机浏览器会在后台断开连接：重新打开再试一次。超时的不当场重试，免得调用方等上两倍时间。
       if (opening === current) opening = null;
-      if (attempt === 2) throw error;
+      if (attempt === 2 || error instanceof ColdStoreTimeout) {
+        current.then((database) => database.close(), () => {});
+        throw error;
+      }
     }
   }
 }

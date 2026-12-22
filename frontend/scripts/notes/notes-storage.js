@@ -2,18 +2,22 @@
 //
 // - 空间键（botc-game-notes-v3:<空间>）存一份小索引：每局只有 { id, rev }，加上当前对局、删除记录、同步基线、草稿。
 // - 每局的正文单独存，键是 <空间键>:game:<rev>，内容不可变；改动就换一个新的 rev。
-// - 写入总是同步写进 localStorage：先写新正文，再写索引，最后删旧正文。索引那一次写入就是提交，之前失败
-//   等于什么都没发生。关闭页面时 IndexedDB 的写入不保证完成，所以它不能当第一落点。
+// - 写入总是同步写进 localStorage：先写新正文，再写索引。索引那一次写入就是提交，之前失败等于什么都没发生。
+//   关闭页面时 IndexedDB 的写入不保证完成，所以它不能当第一落点。
+// - 换下的旧正文过几秒、确认索引没有引用才删：两个标签页几乎同时保存时，后写的索引可能还指着它。
+//   整理时再核对一遍，索引引用的正文要是不见了，就用内存里的那份补回去。
 // - 提交之后，不在玩的对局由 settleNotesStorage 搬进 IndexedDB，localStorage 里只留索引和当前这局。
 // - 没有 IndexedDB 时正文都留在 localStorage。放不下单独一份时（迁移一个快满的旧存储），正文内嵌在索引里：
 //   只有一次写入，而且比原来的小。
 //
-// 旧页面读到外层格式 4 会整页只读，不会覆盖（见 docs/notes-version-rollout.md）。
+// 旧页面读到外层格式 4 会整页只读，不会覆盖（见 docs/notes-version-rollout.md）。所以还是格式 3 的空间，要等离线时
+// 打开的也是能读格式 4 的版本之后才改写（notes-offline-gate.js），在那之前照旧写单键的格式 3。
 
 import {
   deleteBackups, deleteColdBodies, hasColdStore, listBackups, listColdBodies, putBackup, putColdBodies,
   readBackup, readColdBodies,
 } from "./notes-cold-store.js";
+import { offlineCopyReads } from "./notes-offline-gate.js";
 import { packJson, unpackJson } from "./notes-pack.js";
 import { readNotesRecord } from "./notes-spaces.js";
 
@@ -27,15 +31,21 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** 正文发现没人引用之后再留这么久才删。另一个标签页可能刚写完正文、还没写索引；浏览器崩溃时 localStorage 也可能
  * 退回几秒前的索引，那时还要用到 IndexedDB 里的旧正文。 */
 export const NOTES_ORPHAN_MS = 60 * 1000;
+/** 这个页面自己换下的正文在 localStorage 里再留这么久。比上面短：正在玩的那局每改一次就换下一份，留久了会占满。 */
+export const NOTES_REPLACED_MS = 5 * 1000;
+/** 预先放进 IndexedDB 的正文过了这么久还没被引用，就不再拿来用：别的标签页可能已经当孤儿删了（见 NOTES_ORPHAN_MS）。 */
+const STAGED_MS = NOTES_ORPHAN_MS / 2;
 const SPACE_KEY = /^botc-game-notes-v3:(?:guest|account:[^:]+)$/;
 const BODY_KEY = /^(botc-game-notes-v3:(?:guest|account:[^:]+)):game:([^:]+)$/;
 const LOCAL_BACKUP_KEY = /^botc-game-notes-v3:(?:guest|account:[^:]+):before-(?:game-v\d+|storage-v\d+)$/;
 const backupTimesKey = "botc-notes-backup-times";
 
-// 已知在 IndexedDB 里的正文。内容不可变，所以只会多出没用的，不会过时。
+// 已知在 IndexedDB 里的正文。内容不可变，但别的标签页可能把没人引用的删掉，所以每次整理都按实际的键校正。
 const coldTexts = new Map();
-// stageBodies 已经放进 IndexedDB、等着被保存引用的正文：文本 → rev。
+// stageBodies 已经放进 IndexedDB、等着被保存引用的正文：文本 → { rev, at }。
 const staged = new Map();
+// 这个页面换下、还没删的正文：键 → 换下的时间。
+const replacedAt = new Map();
 // 等着写进 IndexedDB 的迁移前原文。
 let waitingBackups = [];
 // 没人引用的正文 → 第一次发现的时间。
@@ -50,6 +60,20 @@ function removeKey(storage, key) {
   } catch (error) {
     console.warn("Could not remove an old copy of the game notes", error);
   }
+}
+
+/** 空间不足。名字和代码各浏览器不同；其他写入错误（没有权限、存储损坏）腾空间也没用。 */
+function isQuotaError(error) {
+  return ["QuotaExceededError", "NS_ERROR_DOM_QUOTA_REACHED", "QUOTA_EXCEEDED_ERR"].includes(error?.name) ||
+    error?.code === 22 || error?.code === 1014;
+}
+
+const isSplit = (raw) => Boolean(raw?.startsWith('{"schemaVersion":4,'));
+
+/** 保存这个空间时要写的外层格式。 */
+export function notesWriteFormat(loadedRaw) {
+  if (NOTES_WRITE_FORMAT === 3) return 3;
+  return isSplit(loadedRaw) || offlineCopyReads(NOTES_STORAGE_FORMAT) ? 4 : 3;
 }
 
 function storedKeys(storage) {
@@ -109,12 +133,12 @@ export function trackSlot(slot, game, schemaVersion) {
 }
 
 /** 一局要存的 slot：没改动时原样返回 known，否则是一份等着提交的新 slot（rev 为 null）。 */
-export function slotFor(game, known, { touched = false, schemaVersion } = {}) {
+export function slotFor(game, known, { touched = false, schemaVersion, format = 4 } = {}) {
   const now = outline(game);
   const same = known?.rev && known.outline && sameOutline(known.outline, now);
   if (same && !touched) return known;
   const next = { id: game.id, rev: null, text: null, inline: false, game, schemaVersion, outline: now };
-  if (NOTES_WRITE_FORMAT === 3) return next;
+  if (format === 3) return next;
   // 从旧布局搬过来的对局核对一遍再存。
   next.text = packJson(fullGame(next), { verify: !known?.rev });
   return same && next.text === known.text ? known : next;
@@ -135,10 +159,10 @@ function indexText({ sync, ...meta }, slots) {
   return `{"schemaVersion":4,"games":[${entries.join(",")}],${packed}${JSON.stringify({ ...meta, sync: rest }).slice(1)}`;
 }
 
-function writeSingle(storage, spaceKey, meta, slots) {
-  if (slots.some((slot) => slot.missing)) throw new Error("The old format needs every game, and some could not be read");
-  const raw = JSON.stringify({ schemaVersion: 3, ...meta, games: slots.map(fullGame) });
-  storage.setItem(spaceKey, raw);
+// 字段顺序和旧版一样，没有改动时写出来的就是原来那份。
+function writeSingle(storage, spaceKey, { activeGameId, ...meta }, slots, loadedRaw) {
+  const raw = JSON.stringify({ schemaVersion: 3, activeGameId, games: slots.map(fullGame), ...meta });
+  if (raw !== loadedRaw) storage.setItem(spaceKey, raw);
   return { raw, slots: slots.map((slot) => ({ ...slot, rev: null, text: null, inline: false })) };
 }
 
@@ -149,16 +173,16 @@ function writeSplit(storage, spaceKey, meta, slots) {
     const placed = slots.map((slot) => {
       if (slot.missing || (slot.rev && !slot.inline)) return slot;
       const text = slot.text ?? packJson(fullGame(slot), { verify: true });
-      const next = { ...slot, text, rev: slot.rev || staged.get(text) || newRev(), inline: false };
+      const next = { ...slot, text, rev: slot.rev || stagedRev(text) || newRev(), inline: false };
       const key = bodyKey(spaceKey, next.rev);
-      staged.delete(text);
       if (coldTexts.has(key)) return next;
       try {
         if (full) return { ...next, inline: true };
         storage.setItem(key, text);
         written.push(key);
         return next;
-      } catch {
+      } catch (error) {
+        if (!isQuotaError(error)) throw error;
         full = true;
         return { ...next, inline: true };
       }
@@ -172,39 +196,87 @@ function writeSplit(storage, spaceKey, meta, slots) {
   }
 }
 
-function writeSpace(storage, spaceKey, meta, slots) {
-  if (NOTES_WRITE_FORMAT === 3) {
+function stagedRev(text) {
+  const entry = staged.get(text);
+  return entry && Date.now() - entry.at < STAGED_MS ? entry.rev : null;
+}
+
+// 写不下时依次腾地方再写：先是换下的旧正文，再是迁移前的旧副本。
+function makingRoom(storage, write) {
+  const steps = [() => dropReplaced(storage, { all: true }), () => dropLocalBackups(storage)];
+  for (;;) {
     try {
-      return writeSingle(storage, spaceKey, meta, slots);
+      return write();
     } catch (error) {
-      console.warn("The game notes do not fit the old format; keeping them split", error);
+      if (!isQuotaError(error)) throw error;
+      let freed = false;
+      while (steps.length && !freed) freed = steps.shift()();
+      if (!freed) throw error;
     }
   }
-  return writeSplit(storage, spaceKey, meta, slots);
+}
+
+function writeSpace(storage, spaceKey, meta, slots, loadedRaw, format) {
+  // 单键格式要有全部正文；放不下时也改写成新布局，它小得多，总比存不进去好。
+  if (format === 3 && !slots.some((slot) => slot.missing)) {
+    try {
+      return makingRoom(storage, () => writeSingle(storage, spaceKey, meta, slots, loadedRaw));
+    } catch (error) {
+      if (!isQuotaError(error)) throw error;
+      console.warn("The game notes do not fit the old format; splitting them", error);
+    }
+  }
+  return makingRoom(storage, () => writeSplit(storage, spaceKey, meta, slots));
 }
 
 /**
  * 保存一个空间。成功返回 { raw, slots }（slots 与传入的一一对应，rev 都已填好）；失败抛错，存储保持原样。
- * previous 是上一次读出或写出的 slots，用来收走不再引用的正文。
+ * previous 是上一次读出或写出的 slots，用来收走不再引用的正文。originalAs：仍写单键格式、但会改写更早格式的对局时，
+ * 原文留作这个名字的副本。
  */
-export function commitSpace({ storage, spaceKey, loadedRaw, meta, slots, previous }) {
-  if (NOTES_WRITE_FORMAT === 4 && slots.every((slot) => slot.rev) && indexText(meta, slots) === loadedRaw) {
+export function commitSpace({ storage, spaceKey, loadedRaw, meta, slots, previous, format, originalAs = "" }) {
+  if (format === 4 && slots.every((slot) => slot.rev) && indexText(meta, slots) === loadedRaw) {
     return { raw: loadedRaw, slots };
   }
-  let result;
-  try {
-    result = writeSpace(storage, spaceKey, meta, slots);
-  } catch (error) {
-    // 写不下时，迁移前的旧副本让位给现在的对局。
-    if (!dropLocalBackups(storage)) throw error;
-    result = writeSpace(storage, spaceKey, meta, slots);
-  }
+  const result = writeSpace(storage, spaceKey, meta, slots, loadedRaw, format);
+  const now = Date.now();
   const used = new Set(result.slots.filter((slot) => !slot.inline).map((slot) => slot.rev));
-  for (const { rev } of previous) if (rev && !used.has(rev)) removeKey(storage, bodyKey(spaceKey, rev));
-  if (NOTES_WRITE_FORMAT === 4 && previous.some((slot) => !slot.rev)) {
-    keepBackup(storage, `${spaceKey}:before-storage-v4`, loadedRaw);
+  for (const { rev } of previous) if (rev && !used.has(rev)) replacedAt.set(bodyKey(spaceKey, rev), now);
+  dropReplaced(storage);
+  if (loadedRaw && !isSplit(loadedRaw) && result.raw !== loadedRaw) {
+    if (isSplit(result.raw)) keepBackup(storage, `${spaceKey}:before-storage-v4`, loadedRaw);
+    else if (originalAs) keepBackup(storage, `${spaceKey}:${originalAs}`, loadedRaw);
   }
   return result;
+}
+
+// 某个空间的索引现在引用着哪些正文；索引读不出来（或格式更新）时为 null，这时一份都不能删。
+function referencedRevs(storage) {
+  const known = new Map();
+  return (spaceKey) => {
+    if (!known.has(spaceKey)) {
+      const index = readIndex(storage, spaceKey);
+      known.set(spaceKey, index && new Set(index.games.map((entry) => entry.rev)));
+    }
+    return known.get(spaceKey);
+  };
+}
+
+function dropReplaced(storage, { all = false } = {}) {
+  const now = Date.now();
+  const revsOf = referencedRevs(storage);
+  let freed = false;
+  for (const [key, at] of replacedAt) {
+    if (!all && now - at < NOTES_REPLACED_MS) continue;
+    const [, spaceKey, rev] = BODY_KEY.exec(key);
+    const used = revsOf(spaceKey);
+    replacedAt.delete(key);
+    // 还有索引指着它，说明另一个页面用旧索引盖过了这边：留着。索引读不出来也留着，以后由孤儿清理来管。
+    if (!used || used.has(rev) || storage.getItem(key) === null) continue;
+    removeKey(storage, key);
+    freed = true;
+  }
+  return freed;
 }
 
 // ---- 迁移前的原文：留 30 天，只用于回滚 ----
@@ -223,35 +295,29 @@ function localBackups(storage) {
 
 function dropLocalBackups(storage) {
   const keys = localBackups(storage);
-  for (const key of keys) removeKey(storage, key);
+  for (const key of keys) {
+    if (hasColdStore()) waitingBackups.push({ name: key, raw: storage.getItem(key) });
+    removeKey(storage, key);
+  }
   return keys.length > 0;
 }
 
-function keepLocalBackup(storage, name, raw) {
+// 先留在 localStorage，这样整理之前就刷新页面也还在；整理时搬进 IndexedDB。放不下就在内存里等着搬。只是回滚用的
+// 副本，都不行就不留；对局已经完整保存。
+function keepBackup(storage, name, raw) {
   try {
     if (storage.getItem(name) === null) storage.setItem(name, raw);
   } catch {
-    // 只是回滚用的副本，放不下就不留；对局已经完整写进新布局。
+    if (hasColdStore()) waitingBackups.push({ name, raw });
   }
-}
-
-function keepBackup(storage, name, raw) {
-  if (hasColdStore()) waitingBackups.push({ name, raw });
-  else keepLocalBackup(storage, name, raw);
 }
 
 async function settleBackups(storage) {
   const now = Date.now();
-  const waiting = waitingBackups;
-  waitingBackups = [];
-  try {
-    while (waiting.length) {
-      await putBackup(waiting[0].name, waiting[0].raw, now);
-      waiting.shift();
-    }
-  } catch (error) {
-    for (const { name, raw } of waiting) keepLocalBackup(storage, name, raw);
-    throw error;
+  while (waitingBackups.length) {
+    const [waiting] = waitingBackups;
+    await putBackup(waiting.name, waiting.raw, now);
+    waitingBackups = waitingBackups.filter((item) => item !== waiting);
   }
   for (const key of localBackups(storage)) {
     await putBackup(key, storage.getItem(key), now);
@@ -319,16 +385,12 @@ function readIndex(storage, spaceKey) {
 // 哪些正文可以删：索引读得出来、没有引用它，而且上次整理时就已经是这样。读不出索引（或格式更新）的空间一律不删，
 // 正文可能是仅存的一份。
 function expiredOrphans(storage, keys) {
-  const revs = new Map();
   const now = Date.now();
+  const revsOf = referencedRevs(storage);
   return keys.filter((key) => {
     const [, spaceKey, rev] = BODY_KEY.exec(key) || [];
-    if (!spaceKey) return false;
-    if (!revs.has(spaceKey)) {
-      const index = readIndex(storage, spaceKey);
-      revs.set(spaceKey, index && new Set(index.games.map((entry) => entry.rev)));
-    }
-    const used = revs.get(spaceKey);
+    if (!spaceKey || replacedAt.has(key)) return false;
+    const used = revsOf(spaceKey);
     if (!used || used.has(rev)) {
       orphanSince.delete(key);
       return false;
@@ -352,43 +414,117 @@ function movableBodies(storage) {
   return entries;
 }
 
-async function settleBodies(storage) {
-  if (NOTES_WRITE_FORMAT === 4) {
-    const entries = movableBodies(storage);
-    if (entries.length) await putColdBodies(entries);
-    for (const [key, text] of entries) {
-      coldTexts.set(key, text);
-      removeKey(storage, key);
+// 索引引用着、但两边都没有的正文：内存里还有就补写回去。会走到这里的情况：别的标签页用旧索引盖过了这边、把它当成
+// 换下的删了，或者浏览器丢了 IndexedDB 里的数据。返回补写了几份。
+async function restoreLostBodies(storage, { spaceKey, slots }, cold) {
+  const index = readIndex(storage, spaceKey);
+  const used = new Set(index?.games.filter((entry) => !entry.body).map((entry) => entry.rev));
+  const lost = slots.filter(({ rev, text }) => {
+    const key = bodyKey(spaceKey, rev);
+    return rev && text && used.has(rev) && !cold.has(key) && storage.getItem(key) === null;
+  }).map(({ rev, text }) => [bodyKey(spaceKey, rev), text]);
+  const crowded = lost.filter(([key, text]) => {
+    try {
+      storage.setItem(key, text);
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  if (crowded.length) {
+    if (!hasColdStore()) throw new Error("Some game notes went missing and could not be written back");
+    await putColdBodies(crowded);
+    for (const [key, text] of crowded) coldTexts.set(key, text);
+  }
+  return lost.length;
+}
+
+function forgetOrphans(keys) {
+  for (const key of orphanSince.keys()) if (!keys.has(key)) orphanSince.delete(key);
+}
+
+async function settleBodies(storage, current) {
+  let cold = new Set();
+  let problem = null;
+  if (hasColdStore()) {
+    try {
+      cold = new Set(await listColdBodies());
+      for (const key of coldTexts.keys()) if (!cold.has(key)) coldTexts.delete(key);
+    } catch (error) {
+      // 读不到实际有哪些，就按已知的算；localStorage 这边照样整理。
+      problem = error;
+      cold = new Set(coldTexts.keys());
     }
   }
-  const cold = await listColdBodies();
-  const keys = new Set([...storedKeys(storage), ...cold]);
-  for (const key of orphanSince.keys()) if (!keys.has(key)) orphanSince.delete(key);
-  const unused = expiredOrphans(storage, [...keys]);
+  const restored = await restoreLostBodies(storage, current(), cold);
+  // IndexedDB 里可能还有同一份，所以先不清 orphanSince 的记录，下面一起删。
+  for (const key of expiredOrphans(storage, storedKeys(storage))) removeKey(storage, key);
+  if (problem) throw problem;
+  if (!hasColdStore()) {
+    forgetOrphans(new Set(storedKeys(storage)));
+    return restored;
+  }
+
+  const entries = NOTES_WRITE_FORMAT === 4 ? movableBodies(storage) : [];
+  if (entries.length) await putColdBodies(entries);
+  for (const [key, text] of entries) {
+    cold.add(key);
+    coldTexts.set(key, text);
+    removeKey(storage, key);
+  }
+  forgetOrphans(new Set([...storedKeys(storage), ...cold]));
+  const unused = expiredOrphans(storage, [...cold]);
   for (const key of unused) {
-    if (storage.getItem(key) !== null) removeKey(storage, key);
     // 先忘掉再删：删除途中有人保存同样的正文时，会照常写进 localStorage。
     coldTexts.delete(key);
     orphanSince.delete(key);
   }
   if (unused.length) await deleteColdBodies(unused);
+  return restored;
+}
+
+async function settleOnce(storage, current) {
+  dropReplaced(storage);
+  const results = await Promise.allSettled([
+    settleBodies(storage, current),
+    hasColdStore() ? settleBackups(storage) : null,
+  ]);
+  for (const { reason } of results) if (reason) console.warn("Could not tidy up the stored game notes", reason);
+  // 搬不进 IndexedDB 的旧副本留在 localStorage，一样只留 30 天。
+  expireLocalBackups(storage);
+  // 刚补写回 localStorage 的，下一轮再搬。
+  if (replacedAt.size || results[0].value) return NOTES_REPLACED_MS;
+  // 失败的过一会儿再试：可能只是手机睡眠之后误判成超时。
+  const failed = results.some(({ status }) => status === "rejected");
+  return failed || orphanSince.size || waitingBackups.length ? NOTES_ORPHAN_MS : 0;
 }
 
 let settling = null;
+let settleAgain = false;
 
 /**
- * 提交之后的整理：不在玩的对局搬进 IndexedDB，删掉没有索引引用的正文，迁移前原文搬走并清理过期的。每一步都先确认
- * IndexedDB 已落盘再删 localStorage 里的那份，失败时对局仍在原处。返回 true 表示还有正文等着到期再删。
+ * 提交之后的整理：不在玩的对局搬进 IndexedDB，删掉没有索引引用的正文，补回不见了的，迁移前原文搬走并清理过期的。
+ * 每一步都先确认 IndexedDB 已落盘再删 localStorage 里的那份，失败时对局仍在原处。整理途中又要求整理，就在结束后再来
+ * 一轮：前一轮可能已经错过新的内容。current() 返回这个页面打开的空间 { spaceKey, slots }。返回多少毫秒后应该再整理
+ * 一次，0 表示不用。
  */
-export function settleNotesStorage(storage) {
-  settling ||= (async () => {
-    if (!hasColdStore()) return false;
-    const results = await Promise.allSettled([settleBodies(storage), settleBackups(storage)]);
-    for (const { reason } of results) if (reason) console.warn("Could not tidy up the stored game notes", reason);
-    return orphanSince.size > 0;
-  })().finally(() => {
-    settling = null;
-  });
+export function settleNotesStorage(storage, current = () => ({ spaceKey: "", slots: [] })) {
+  if (settling) {
+    settleAgain = true;
+    return settling;
+  }
+  settling = (async () => {
+    try {
+      let next;
+      do {
+        settleAgain = false;
+        next = await settleOnce(storage, current);
+      } while (settleAgain);
+      return next;
+    } finally {
+      settling = null;
+    }
+  })();
   return settling;
 }
 
@@ -398,7 +534,8 @@ export function settleNotesStorage(storage) {
  */
 export async function stageBodies(spaceKey, games, schemaVersion) {
   staged.clear();
-  if (NOTES_WRITE_FORMAT !== 4 || !hasColdStore() || !games.length) return;
+  if (!hasColdStore() || !games.length) return;
+  const at = Date.now();
   const entries = games.map((game) => [newRev(), packJson({ ...game, schemaVersion })]);
   try {
     await putColdBodies(entries.map(([rev, text]) => [bodyKey(spaceKey, rev), text]));
@@ -408,6 +545,6 @@ export async function stageBodies(spaceKey, games, schemaVersion) {
   }
   for (const [rev, text] of entries) {
     coldTexts.set(bodyKey(spaceKey, rev), text);
-    staged.set(text, rev);
+    staged.set(text, { rev, at });
   }
 }

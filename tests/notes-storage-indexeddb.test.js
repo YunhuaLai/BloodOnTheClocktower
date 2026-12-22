@@ -38,6 +38,7 @@ test("a body leaves localStorage only once IndexedDB has it", async (t) => {
   page.games()[0].title = "甲（改）";
   page.save();
   await device.settle();
+  await device.settle(6000);
   assert.equal(bodyKeys(device.storage).length, 1);
   assert.deepEqual((await device.open()).games().map((game) => game.title), ["甲（改）", "乙"]);
 });
@@ -117,7 +118,8 @@ test("games whose bodies cannot be read yet are neither lost, nor deleted, nor s
   assert.ok((await listColdBodies()).length >= 2);
   const late = await device.open({ start: false });
   const redraws = [];
-  late.notes.onNotesSpaceChange(() => redraws.push(late.games().length));
+  late.notes.onNotesSpaceChange(() => assert.fail("the space did not change"));
+  late.notes.onNotesUnreadChange(({ added }) => added && redraws.push(late.games().length));
   assert.equal(late.games().length, 1);
   await device.settle(10);
   assert.equal(late.games().length, 3);
@@ -191,7 +193,8 @@ test("copies from before an upgrade move out of localStorage, are listed per spa
   assert.equal(mine.expiresAt - mine.savedAt, 30 * DAY_MS);
   await mine.remove();
   assert.equal(device.cold.backups().length, 1);
-  await (await device.open()).notes.startNotesStorage();
+  await device.open();
+  await device.settle(10);
   await device.settle(31 * DAY_MS);
   assert.equal(device.cold.backups().length, 0);
 });

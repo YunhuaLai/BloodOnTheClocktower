@@ -11,7 +11,7 @@ import { getMaxSeatNumber, isTravellerPlayer } from "./notes/notes-core.js";
 import { remapGameSeats } from "./notes/notes-seat-remap.js";
 import { cloneRoleInfoRecords, createEmptyPhasedRoleInfo, isPhasedRoleInfo } from "./notes/notes-role-info-records.js";
 import { acknowledgeLegacyNotes, changedLegacyGames, changedLegacyNotes, claimPendingNotes, clearLegacyNotes, isLegacyNotesKey, legacyNotesCopies, notesSpaceKey, pendingNotesBelongHere, readNotesRecord, readPendingNotes, readStoredNotesSession } from "./notes/notes-spaces.js";
-import { commitSpace, expireLocalBackups, hydrateNotesStorage, NOTES_ORPHAN_MS, NOTES_STORAGE_FORMAT, readSlot, readSpace, settleNotesStorage, slotFor, spaceNeedsHydration, stageBodies, trackSlot } from "./notes/notes-storage.js";
+import { commitSpace, hydrateNotesStorage, NOTES_STORAGE_FORMAT, notesWriteFormat, readSlot, readSpace, settleNotesStorage, slotFor, spaceNeedsHydration, stageBodies, trackSlot } from "./notes/notes-storage.js";
 import { hasColdStore } from "./notes/notes-cold-store.js";
 import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, LEGACY_CUSTOM_ROLE_SOURCE_NAME, noteAlignmentOptions, noteConditionOptions, noteModeOptions, notePlayerViewOptions, noteStatusOptions, noteTagOptions, notesAuthStorageKey, notesStorageKey, notesUiPrefsStorageKey, phaseTypeOptions, scriptModeOptions, state, timelineTypeOptions } from "./state.js";
 import { createId, getOptionLabel } from "./utils.js";
@@ -56,6 +56,10 @@ const touchedGameIds = new Set();
 let missingIsFinal = false;
 // Whether IndexedDB has answered since the notes were loaded: only then is a missing body really gone.
 let coldAnswered = false;
+// A game stored in an earlier game format is about to be rewritten: the first write keeps the original record.
+let upgradesGames = false;
+// The space as a whole was saved by a newer version of the app: how many games it lists.
+let newerSpaceGames = 0;
 let loadedRaw;
 let storageWarning = "";
 let notesSpaceId;
@@ -1122,6 +1126,8 @@ function loadNotesState() {
   touchedGameIds.clear();
   missingIsFinal = false;
   coldAnswered = false;
+  upgradesGames = false;
+  newerSpaceGames = 0;
   savedGameIds = new Set();
   notesWritesBlocked = false;
   setNotesDirty(false);
@@ -1152,6 +1158,7 @@ function loadNotesState() {
   const parsed = space.record;
   if (!supportsNotesVersion(parsed) || parsed.schemaVersion > NOTES_STORAGE_FORMAT) {
     notesWritesBlocked = true;
+    newerSpaceGames = Array.isArray(parsed.games) ? parsed.games.length : 0;
     setNotesSaveProblem("upgrade");
     return fallback;
   }
@@ -1164,6 +1171,7 @@ function loadNotesState() {
     }
     try {
       const game = normalizeGame(slot.game, index);
+      upgradesGames ||= (slot.game.schemaVersion ?? 3) < NOTES_SCHEMA_VERSION;
       slotOfGame.set(game, trackSlot(slot, game, NOTES_SCHEMA_VERSION));
       games.push(game);
     } catch (error) {
@@ -1210,15 +1218,16 @@ function wait(milliseconds) {
 
 /**
  * Reads the games that are kept in IndexedDB before the first page is drawn, so that everything after it can
- * read the notes synchronously. Waits only when this space has games there, and never for long: games that
- * turn up later are added to the page then (see recoverMissingGames).
+ * read the notes synchronously. Waits only when this space has games there, and not for long: until they turn up
+ * the pages say that they are being read (notes-unread-notice.js), and then they are added (recoverMissingGames).
  */
-export async function startNotesStorage({ timeout = 3000 } = {}) {
+export async function startNotesStorage({ timeout = 800 } = {}) {
+  storageStarted = true;
+  scheduleSettle();
   try {
-    if (!hasColdStore()) {
-      expireLocalBackups(window.localStorage);
-      return;
-    }
+    // Asks the service worker early, so that the answer is usually there by the first save.
+    notesWriteFormat(window.localStorage.getItem(notesSpaceKey(getNotesSpaceId())));
+    if (!hasColdStore()) return;
     const reading = hydrateNotesStorage();
     reading.catch((error) => console.warn("Could not read the game notes from IndexedDB", error));
     if (spaceNeedsHydration(window.localStorage, notesSpaceKey(getNotesSpaceId()))) {
@@ -1227,16 +1236,16 @@ export async function startNotesStorage({ timeout = 3000 } = {}) {
   } catch (error) {
     console.warn("Could not prepare the stored game notes", error);
   }
-  scheduleSettle();
 }
 
 // Tidying up after a write (moving games to IndexedDB, dropping replaced ones) waits for a quiet moment.
 const SETTLE_DELAY_MS = 1000;
 let settleTimer = null;
 let settleAt = 0;
+let storageStarted = false;
 
 function scheduleSettle(delay = SETTLE_DELAY_MS) {
-  if (!hasColdStore()) return;
+  if (!storageStarted) return;
   const at = Date.now() + delay;
   if (settleTimer !== null) {
     if (settleAt <= at) return;
@@ -1245,7 +1254,10 @@ function scheduleSettle(delay = SETTLE_DELAY_MS) {
   settleAt = at;
   settleTimer = window.setTimeout(async () => {
     settleTimer = null;
-    if (await settleNotesStorage(window.localStorage).catch(() => false)) scheduleSettle(NOTES_ORPHAN_MS);
+    const again = await settleNotesStorage(window.localStorage, () => ({
+      spaceKey: notesSpaceKey(getNotesSpaceId()), slots: storedSlots,
+    })).catch(() => 0);
+    if (again) scheduleSettle(again);
   }, delay);
 }
 
@@ -1264,6 +1276,7 @@ async function recoverMissingGames() {
   if (!current()) return;
   missingIsFinal = true;
   updateStorageWarning();
+  notifyUnreadListeners();
 }
 
 function updateStorageWarning() {
@@ -1298,8 +1311,50 @@ function addRecoveredGames() {
   }).filter(Boolean);
   if (!added) return;
   updateStorageWarning();
-  // Whoever is in a game keeps their screen; the lists redraw.
-  if (state.notes.ui.screen !== "game") notifyNotesSpaceListeners();
+  notifyUnreadListeners({ added });
+}
+
+/**
+ * How many games of this space are stored here but not in the list: still being `reading` from IndexedDB, `missing`
+ * (their content could not be read), saved by a `newer` version of the app, or `broken`. `blocked`: the notes as a
+ * whole could not be read, so there is no telling how many. Nobody should take these for deleted.
+ */
+export function getUnreadGames() {
+  ensureNotesState();
+  const missing = keptSlots.filter((slot) => slot.missing).length;
+  const newer = keptSlots.filter((slot) => !slot.missing && !supportsNotesVersion(slot.game)).length;
+  const counts = {
+    reading: missingIsFinal ? 0 : missing,
+    missing: missingIsFinal ? missing : 0,
+    newer: newer + newerSpaceGames,
+    broken: keptSlots.length - missing - newer,
+  };
+  return {
+    ...counts,
+    total: counts.reading + counts.missing + counts.newer + counts.broken,
+    blocked: notesWritesBlocked && !newerSpaceGames,
+  };
+}
+
+const unreadListeners = new Set();
+
+/**
+ * Called with { added } when the unread games changed: `added` of them turned up and are in the list now (redraw it),
+ * or, with 0, it is settled that they will not. Not a change of space: open dialogs and links stay as they are.
+ */
+export function onNotesUnreadChange(listener) {
+  unreadListeners.add(listener);
+  return () => unreadListeners.delete(listener);
+}
+
+function notifyUnreadListeners({ added = 0 } = {}) {
+  for (const listener of unreadListeners) {
+    try {
+      listener({ added });
+    } catch (error) {
+      console.warn("Unread games listener failed", error);
+    }
+  }
 }
 
 /** The games of this space whose bodies could not be read, and whether they can be let go (see dropMissingGames). */
@@ -1320,14 +1375,17 @@ export function dropMissingGames() {
   if (!getMissingGames().droppable || !flushNotesState()) return false;
   const kept = keptSlots;
   keptSlots = kept.filter((slot) => !slot.missing);
-  if (writeNotesState()) return true;
+  if (writeNotesState()) {
+    notifyUnreadListeners();
+    return true;
+  }
   keptSlots = kept;
   return false;
 }
 
 /** Puts downloaded games into IndexedDB ahead of the commit that saves them (see stageBodies). */
 export async function stageCloudGames(games) {
-  await stageBodies(notesSpaceKey(getNotesSpaceId()), games, NOTES_SCHEMA_VERSION);
+  if (notesWriteFormat(loadedRaw) === 4) await stageBodies(notesSpaceKey(getNotesSpaceId()), games, NOTES_SCHEMA_VERSION);
 }
 
 /** What this space takes up on this device: its game count and stored size in characters. */
@@ -1421,14 +1479,16 @@ function writeNotesState(next = state.notes, { trackDeletes = true } = {}) {
       return false;
     }
     const deletedGameIds = trackDeletes ? [...getDeletedGameIds(state.notes)] : next.deletedGameIds;
+    const format = notesWriteFormat(loadedRaw);
     const slots = [
       ...next.games.map((game) => slotFor(game, slotOfGame.get(game), {
-        touched: touchedGameIds.has(game.id), schemaVersion: NOTES_SCHEMA_VERSION,
+        touched: touchedGameIds.has(game.id), schemaVersion: NOTES_SCHEMA_VERSION, format,
       })),
       ...keptSlots,
     ];
     const result = commitSpace({
-      storage, spaceKey: key, loadedRaw, slots, previous: storedSlots,
+      storage, spaceKey: key, loadedRaw, slots, previous: storedSlots, format,
+      originalAs: upgradesGames ? `before-game-v${NOTES_SCHEMA_VERSION}` : "",
       meta: {
         activeGameId: next.activeGameId,
         deletedGameIds,
@@ -1453,6 +1513,7 @@ function writeNotesState(next = state.notes, { trackDeletes = true } = {}) {
       return true;
     }
     loadedRaw = result.raw;
+    upgradesGames = false;
     savedGameIds = new Set(next.games.map((game) => game.id));
     Object.assign(state.notes, next, { deletedGameIds });
     history.prune(next.games);

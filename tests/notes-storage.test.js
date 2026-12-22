@@ -77,12 +77,13 @@ test("a single-key space moves over whole: games, drafts, deletions, sync state,
 
   const index = JSON.parse(device.storage.get(KEY));
   assert.equal(index.schemaVersion, 4, "pages from before this version treat the space as read-only");
-  assert.ok(size(device.storage) < raw.length / 4);
   const stored = readStoredNotes(device.storage);
   assert.deepEqual(stored.games[2], future);
   assert.deepEqual(stored.sync, clone(sync));
 
+  assert.equal(device.storage.get(`${KEY}:before-storage-v4`), raw, "a refresh right now would still find the original");
   await device.settle();
+  assert.ok(size(device.storage) < raw.length / 4);
   const next = await device.open();
   assert.deepEqual(next.games().map((game) => game.title), ["第 1 场", "改过的标题"]);
   assert.equal(next.digest(next.games()[0]), digests[0], "an untouched game is not re-uploaded");
@@ -147,6 +148,7 @@ test("a write that fails halfway leaves the stored notes exactly as they were", 
   device.failKeys = null;
   assert.equal(page.notes.flushNotesState(), true);
   assert.deepEqual(readStoredNotes(device.storage).games.map((game) => game.title), ["甲（改）", "乙（改）"]);
+  await device.settle(6000);
   assert.equal(bodyKeys(device.storage).length, 2, "replaced bodies are gone");
 });
 
@@ -178,11 +180,14 @@ test("without IndexedDB the old copies stay where they are for 30 days from when
   const device = createDevice(t, { indexedDB: false });
   device.storage.set(`${KEY}:before-game-v4`, "旧的原文");
   await device.open();
+  await device.settle();
   device.clock += 29 * DAY_MS;
   await device.open();
+  await device.settle();
   assert.ok(device.storage.has(`${KEY}:before-game-v4`));
   device.clock += 2 * DAY_MS;
   await device.open();
+  await device.settle();
   assert.ok(!device.storage.has(`${KEY}:before-game-v4`));
 });
 
