@@ -94,6 +94,13 @@ test("a role that comes in later has its first-night fields on its own first nig
   // The mark is cleared at dawn; what was left blank can still be filled in, and later nights are ordinary ones.
   assert.deepEqual(rows({ newRoleFirstNight: false, newRoleNight: 3 }, night(4)), { 1: ["gambler!+"], 2: later, 3: entry, 4: later });
   assert.deepEqual(rows({ newRoleFirstNight: true, newRoleNight: 4 }, { phaseType: "day", phaseNumber: 3 })[3], later, "changed by day: the coming night");
+  // 画家 is asked by day too: the first day is no first night.
+  const cross = structuredClone(abilityData);
+  Object.assign(cross.abilityMeta, { phaseTiming: "special", usagePattern: "variable" });
+  const asked = (phase) => buildRoleInfoForm({ abilityData: cross, roleInfo: { records: [] }, player: { status: "alive" }, game: phase }).rows
+    .flatMap((row) => row.cells.map(({ field }) => field.key));
+  assert.ok(asked({ phaseType: "day", phaseNumber: 1 }).includes("seat"));
+  assert.ok(!asked(night(1)).includes("seat"));
   // The record of the public claim is not the true role's.
   assert.deepEqual(rows({ claim: "共情者", trueRole: "勒西弗", newRoleNight: 3 }, night(3))[3], later);
   // Recorded, then the role changed again: the answer stays in its night.

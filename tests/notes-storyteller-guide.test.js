@@ -8,7 +8,7 @@ const { openGuide } = require("./fixtures/guide-page");
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
-const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r182", "r188", "r248", "r370", "r506", "r524", "r536", "r608", "r645", "r656"].map((id) =>
+const roles = ["r001", "r002", "r004", "r005", "r006", "r007", "r009", "r017", "r018", "r021", "r024", "r026", "r036", "r053", "r139", "r182", "r188", "r248", "r370", "r506", "r524", "r536", "r608", "r645", "r656", "r1965"].map((id) =>
   yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8")));
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
@@ -401,6 +401,31 @@ test("雏菊: the first player chosen in a game from before the form was checked
   const first = page.buttons().find((button) => button.dataset.notesAction === "toggle-seat-picker");
   assert.match(first.textContent, /^4/);
   assert.match(page.step(), /<option value="厨师" selected>/);
+});
+
+test("an ability that need not have told anything tonight is not pointed out at dawn", async (t) => {
+  const page = await loadGuide(t);
+  const review = (roleName, phaseNumber, result = {}, target = {}) => {
+    const roleId = page.state.roles.find((role) => role.name === roleName).id;
+    const records = [{ phaseType: "night", phaseNumber, targetEntries: [target], resultEntries: [result] }];
+    Object.assign(page.current(), { phaseNumber, storyteller: {} });
+    Object.assign(page.player(6), { trueRole: roleName, roleInfo: { version: 3, roleId, records } });
+    page.render();
+    page.goTo(roleName);
+    page.tap("guide-done");
+    skipAll(page);
+    return page.html().match(new RegExp(`${roleName} · ([^<]*)<`))?.[1] || "";
+  };
+  // 赏金猎人 always learns somebody on his first night, afterwards only when that player died.
+  assert.equal(review("赏金猎人", 1), "没有记录结果");
+  assert.equal(review("赏金猎人", 2), "");
+  page.player(6).newRoleFirstNight = true;
+  assert.equal(review("赏金猎人", 2), "没有记录结果", "on the night he comes in");
+  page.player(6).newRoleFirstNight = false;
+  // 植物学家, once per game: whoever was chosen says that it was used.
+  assert.doesNotMatch(review("植物学家", 2), /结果/);
+  assert.equal(review("植物学家", 2, {}, { seat: "3" }), "没有记录结果");
+  assert.equal(review("共情者", 2), "没有记录结果", "one that acts every night is");
 });
 
 test("或者没有: the one switch is a whole answer", async (t) => {

@@ -104,7 +104,7 @@ function buildRows({ abilityData, sections, phases, records, game, minEntries, e
         section.fields.forEach((field) => {
           const filled = String(entry[field.key] ?? "").trim();
           if (!filled && (field.legacyOnly || (field.nightScope === "first" && phase.phaseNumber > 1 && !isEntryNight) ||
-              (field.nightScope === "later" && phase.phaseNumber === 1) ||
+              (field.nightScope === "later" && phase.phaseType === "night" && phase.phaseNumber === 1) ||
               (field.phaseExclusive && (entryIndex > 0 || entryCount > 1)))) return;
           // 「每个夜晚*」 only leaves out the first night of the game, so a role may do both on the night it comes in.
           // Left blank, that part is not missing and does not hold back what the player is told.
