@@ -4,18 +4,18 @@ name: 决战利维坦
 en: 决战利维坦
 author: 张顺风
 logo: https://oss.gstonegames.com/data_file/clocktower/web/icons/leviathan.png
-description: 测试
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 官方剧本
 mood: ''
-text: 测试
+text: ''
 image: https://oss.gstonegames.com/data_file/clocktower/web/icons/leviathan.png
 tags:
   - 官方剧本
 sourceUrl: ''
 detail:
-  overview: 测试
+  overview: ''
   bestFor: []
   playStyle: []
   storytellerNotes: []
