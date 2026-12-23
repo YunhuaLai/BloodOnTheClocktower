@@ -132,6 +132,7 @@ const KNOWN_ROLE_FIELD_TYPES = new Set(["townsfolk", "outsider", "minion", "demo
 // Game-dependent number bounds resolved by the notes page (resolveNumberBound in notes-role-info-fields.js).
 const NUMBER_BOUND_TOKENS = new Set(["$players", "$alive", "$dead", "$evil"]);
 const SEAT_FILTERS = new Set(["alive", "dead", "notSelf"]);
+const EVIL_INFO_RULES = new Set(["strangers", "none", "decoy", "minions_get_bluffs"]);
 
 const ARCHIVED_ORPHAN_ROLE_TYPES = new Set([
   "fabled",
@@ -276,7 +277,27 @@ function validateRoles(roles) {
     }
 
     requireString(role, "ability", "role");
+    validateEvilInfo(role);
   });
+}
+
+// How the role changes what the evil players learn on the first night (notes-storyteller-evil-info.js).
+function validateEvilInfo(role) {
+  const info = role.notesRules?.evilInfo;
+  if (info === undefined) return;
+  const { rule, note, gainsAbility, ...rest } = info || {};
+  if (Object.keys(rest).length || (rule === undefined && note === undefined && gainsAbility === undefined)) {
+    addError(`role ${label(role)} notesRules.evilInfo needs a rule, a note or gainsAbility, and nothing else`);
+  }
+  if (rule !== undefined && !EVIL_INFO_RULES.has(rule)) {
+    addError(`role ${label(role)} notesRules.evilInfo.rule must be one of ${[...EVIL_INFO_RULES].join(", ")}`);
+  }
+  if (note !== undefined && !String(note || "").trim()) {
+    addError(`role ${label(role)} notesRules.evilInfo.note is empty`);
+  }
+  if (gainsAbility !== undefined && gainsAbility !== true) {
+    addError(`role ${label(role)} notesRules.evilInfo.gainsAbility must be true or left out`);
+  }
 }
 
 function validateTerms(terms) {

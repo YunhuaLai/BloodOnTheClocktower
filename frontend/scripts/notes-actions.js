@@ -224,6 +224,7 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
       Number(storytellerBluff.dataset.storytellerBluff || 0),
       target.value,
     );
+    refreshNightGuide(target);
     return;
   }
 

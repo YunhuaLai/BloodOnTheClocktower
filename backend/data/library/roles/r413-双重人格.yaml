@@ -1,4 +1,7 @@
 id: r413
+notesRules:
+  evilInfo:
+    note: 每人收到两个角色，只有一个是真的，请核对名单。
 englishName: split-personality
 name: 双重人格
 type: fabled

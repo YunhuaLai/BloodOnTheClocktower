@@ -15,7 +15,8 @@ const fabled = (id, name, firstNightReminder, otherNightReminder) =>
 // 共情者、厨师、占卜师、小恶魔、投毒者、洗衣妇、僧侣
 const people = ["r005", "r004", "r006", "r021", "r017", "r001", "r008"].map(readRole);
 const rules = [
-  fabled("r9001", "春风", "不要让爪牙和恶魔互相认识。", "今晚决定降临哪一种。"),
+  // With data for it, so 爪牙信息 and 恶魔信息 come after its step.
+  { ...fabled("r9001", "春风", "不要让爪牙和恶魔互相认识。", "今晚决定降临哪一种。"), notesRules: { evilInfo: { note: "按春风处理。" } } },
   fabled("r9002", "夏雨", "", "如果降临的是夏雨：<死>一人。"),
   fabled("r9003", "秋霜", "", "如果降临的是秋霜：唤醒恶魔。"),
   fabled("r9004", "冬雪", "1", "宣布天气。"),
@@ -65,14 +66,14 @@ test("fabled roles in play stand in the night order, neighbours on one screen, o
 
 test("the first night has its own fabled roles, and a role between them keeps their screens apart", async (t) => {
   const page = await openBoard(t, { phase: { phaseType: "night", phaseNumber: 1 } });
-  assert.deepEqual(listed(page), ["春风", "5号 投毒者", "6号 洗衣妇", "1号 共情者", "3号 占卜师"]);
+  assert.deepEqual(listed(page), ["春风", "爪牙信息", "恶魔信息", "5号 投毒者", "6号 洗衣妇", "1号 共情者", "3号 占卜师"]);
   assert.match(page.step(), /不要让爪牙和恶魔互相认识。/);
 
   // Which screens there are depends on the board, not on who is in play: the key of a step stays the same.
   page.state.scripts[0].nightOrder.first = ids("春风 投毒者 夏雨 冬雪 共情者");
   page.player(5).trueRole = "";
   page.render();
-  assert.deepEqual(listed(page), ["春风", "夏雨、冬雪", "1号 共情者"]);
+  assert.deepEqual(listed(page), ["春风", "恶魔信息", "夏雨、冬雪", "1号 共情者"]);
 });
 
 test("a number written twice in the night order counts where it stands first", async (t) => {
@@ -187,7 +188,7 @@ test("without a night order the chosen fabled roles that have a reminder for ton
     roles, seats: { 1: "共情者", 4: "小恶魔", 7: "僧侣" }, phase: { phaseType: "night", phaseNumber: 1 },
     setup: { scriptMode: "custom", customRoleIds: people.map((role) => role.id), fabledRoleIds: ids("春风 冬雪 不在夜里"), playerCount: 7 },
   });
-  assert.deepEqual(listed(page), ["春风", "1号 共情者"], "「1」 is not a reminder");
+  assert.deepEqual(listed(page), ["春风", "恶魔信息", "1号 共情者"], "「1」 is not a reminder");
   Object.assign(page.current(), { phaseNumber: 2 });
   page.render();
   assert.deepEqual(listed(page).length, 4);

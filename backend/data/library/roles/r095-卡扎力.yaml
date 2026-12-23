@@ -1,4 +1,7 @@
 id: r095
+notesRules:
+  evilInfo:
+    note: 先按他选的玩家改好魔典里的爪牙，再做这一步。
 name: 卡扎力
 type: demon
 englishName: kazali

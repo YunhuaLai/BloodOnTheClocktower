@@ -1,4 +1,7 @@
 id: r416
+notesRules:
+  evilInfo:
+    rule: none
 englishName: rengejieti
 name: 人格解体（可选）
 type: fabled

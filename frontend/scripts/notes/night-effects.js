@@ -91,45 +91,46 @@ const NOT_CAUSED = [
 export const hasUnknownMalfunction = (role) => !getMalfunctions(role).length &&
   /中毒|醉酒/.test(NOT_CAUSED.reduce((text, pattern) => text.replace(pattern, ""), flatten(role?.ability)));
 
-// 「然后你醉酒」「你每隔一晚醉酒一天」, not 「被你醉酒」.
-const POISONS_SELF = /(?:^|[^被因])你(?:会|将|可能|也|便|则|就|立刻|当晚)*(?:每[^，]*)?(?:中毒|醉酒)/;
+// 「然后你醉酒」「你每隔一晚醉酒一天」「你死亡并醉酒」「选择自己是否醉酒」, not 「被你醉酒」.
+const POISONS_SELF = /(?:^|[^被因])你(?:会|将|可能|也|便|则|就|立刻|当晚|死亡[并且])*(?:每[^，]*)?(?:中毒|醉酒)|选择自己是否(?:中毒|醉酒)/;
 // 「他顺时针方向上最近的镇民中毒」「他两侧的镇民醉酒」「恶魔醉酒」; as a sentence of its own, 「一名玩家醉酒」.
 const POISONS_OTHERS = /(?:最近|邻近|相邻|两侧)的[^，]*(?:中毒|醉酒)|^(?:则|改为)?恶魔(?:会|也会)?(?:中毒|醉酒)/;
 const POISONS_ANYBODY = /^一名玩家(?:中毒|醉酒)/;
 // 「得知他是否中毒」「你免疫中毒」「解除醉酒状态」.
 const POISONS_NOBODY = /(?:是否|无法|免疫|解除)[^，]*(?:中毒|醉酒)/;
 
-/** Whom the text poisons: some of "self", "others" (whoever was chosen shows the way to them at most) and "chosen". */
+/**
+ * Whom the text poisons: some of "self", "others" (whoever was chosen shows the way to them at most), "somebody" (from the
+ * start on, whoever is chosen later) and "chosen".
+ */
 function readUnknownVictims(role) {
   const sentences = NOT_CAUSED.reduce((text, pattern) => text.replace(pattern, ""), clean(role?.ability)).split(/[。；]/);
   return new Set(sentences.flatMap((sentence) => sentence.split(/[，：]/).flatMap((clause, index) => {
-    if (!/中毒|醉酒/.test(clause) || POISONS_NOBODY.test(clause)) return [];
+    if (!/中毒|醉酒/.test(clause)) return [];
     if (POISONS_SELF.test(clause)) return ["self"];
-    return [POISONS_OTHERS.test(clause) || (index === 0 && POISONS_ANYBODY.test(clause)) ? "others" : "chosen"];
+    if (POISONS_NOBODY.test(clause)) return [];
+    if (POISONS_OTHERS.test(clause)) return ["others"];
+    return [index === 0 && POISONS_ANYBODY.test(clause) ? "somebody" : "chosen"];
   })));
 }
 
 /**
  * The seats and roles such an ability may have hit, out of the cells of its record: those named for it (「中毒的镇民」),
- * else whom it chose without killing, unless the text poisons somebody else (狸猫: himself). Null when nothing is
- * recorded of that: it may be anybody.
+ * else whom it chose without killing; none when the text poisons nobody it chooses (狸猫: himself). Null when it may be
+ * anybody: nothing is recorded of whom (天龙教: a neighbour of the chosen).
  */
 export function getUnknownVictimCells(role, cells) {
   const deaths = getDeathFields(role);
-  const isChosen = ({ field, section }) =>
-    isSeatField(field) ? !deaths[field.key] : section === "target" && field.type === "role";
-  const chosen = cells.filter(isChosen);
+  const chosen = cells.filter(({ field, section }) =>
+    isSeatField(field) ? !deaths[field.key] : section === "target" && field.type === "role");
   // 解谜大师 guesses who it is: 「猜测醉酒者」.
   const named = chosen.filter(({ field }) => /毒|醉/.test(field.label) && !/猜/.test(field.label));
   if (named.length) return named;
   const targets = chosen.filter(({ section }) => section === "target");
   const victims = readUnknownVictims(role);
-  if (!victims.has("chosen")) {
-    // By its fields, not by tonight's: 天龙教 only chooses that player on the first night.
-    const fields = role?.abilityData?.interactionSchema?.target?.fields || [];
-    if (fields.some((field) => isChosen({ field, section: "target" })) || (victims.has("self") && victims.size === 1)) return [];
-  }
-  return targets.length ? targets : null;
+  if (victims.has("chosen")) return targets.length ? targets : null;
+  if (victims.has("others")) return null;
+  return targets.length || (victims.has("self") && victims.size === 1) ? [] : null;
 }
 
 /** Whether whom the role chooses is kept safe for the night, not from an execution: worth knowing before they are marked. */

@@ -1,4 +1,7 @@
 id: r491
+notesRules:
+  evilInfo:
+    rule: minions_get_bluffs
 englishName: supernova
 name: 超新星
 type: demon

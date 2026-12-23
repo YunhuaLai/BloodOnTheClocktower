@@ -15,6 +15,7 @@ import { cloneRoleInfoRecords, createEmptyPhasedRoleInfo, isPhasedRoleInfo } fro
 import { acknowledgeLegacyNotes, changedLegacyGames, changedLegacyNotes, claimPendingNotes, clearLegacyNotes, isLegacyNotesKey, legacyNotesCopies, notesSpaceKey, pendingNotesBelongHere, readNotesRecord, readPendingNotes, readStoredNotesSession } from "./notes/notes-spaces.js";
 import { commitSpace, hasSlotBody, hydrateNotesStorage, isStagedGame, NOTES_STORAGE_FORMAT, notesWriteFormat, readSlot, readSpace, settleNotesStorage, slotFor, spaceNeedsHydration, stageBodies, trackSlot } from "./notes/notes-storage.js";
 import { hasColdStore } from "./notes/notes-cold-store.js";
+import { normalizeNights } from "./notes/notes-storyteller-guide-steps.js";
 import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, LEGACY_CUSTOM_ROLE_SOURCE_NAME, noteAlignmentOptions, noteConditionOptions, noteModeOptions, notePlayerViewOptions, noteStatusOptions, noteTagOptions, notesAuthStorageKey, notesStorageKey, notesUiPrefsStorageKey, phaseTypeOptions, scriptModeOptions, state, timelineTypeOptions } from "./state.js";
 import { createId, getOptionLabel } from "./utils.js";
 
@@ -941,6 +942,7 @@ function normalizeStorytellerState(storyteller) {
     ...createDefaultStorytellerState(),
     ...rest,
     ...normalizeMarks(marks),
+    ...normalizeNights(rest.nights),
     bluffs: Array.isArray(storyteller?.bluffs)
       ? storyteller.bluffs.slice(0, 3).map((value) => String(value || ""))
       : [],

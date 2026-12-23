@@ -1,4 +1,7 @@
 id: r059
+notesRules:
+  evilInfo:
+    gainsAbility: true
 name: 哲学家
 type: townsfolk
 englishName: philosopher

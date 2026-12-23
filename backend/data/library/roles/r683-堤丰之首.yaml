@@ -1,4 +1,7 @@
 id: r683
+notesRules:
+  evilInfo:
+    note: 先把他两侧的玩家改成爪牙，再做这一步。
 englishName: lord-of-typhon
 name: 堤丰之首
 type: demon

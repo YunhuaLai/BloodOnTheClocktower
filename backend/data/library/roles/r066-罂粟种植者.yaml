@@ -1,5 +1,7 @@
 id: r066
 notesRules:
+  evilInfo:
+    rule: strangers
   afterDeath: true
 name: 罂粟种植者
 type: townsfolk

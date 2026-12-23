@@ -819,8 +819,14 @@
   gap: 4px;
 }
 
+.story-guide-bluffs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
 .story-guide-field > input,
 .story-guide-field label input,
+.story-guide-bluffs input,
 .story-guide-field textarea {
   box-sizing: border-box;
   width: 100%;
@@ -832,6 +838,10 @@
   border-radius: 8px;
   font-size: 16px;
   line-height: 1.35;
+}
+/* Three in a row on a phone: every pixel goes to the name. */
+.story-guide-bluffs input {
+  padding-inline: 5px;
 }
 
 .story-guide-field textarea {
@@ -868,6 +878,10 @@
   color: var(--muted);
   font-size: 13px;
   line-height: 1.4;
+}
+
+.story-guide-note:empty {
+  display: none;
 }
 
 .story-guide .story-guide-mark .secondary-link {

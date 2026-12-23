@@ -1,4 +1,7 @@
 id: r1874
+notesRules:
+  evilInfo:
+    rule: decoy
 englishName: 1magician-c
 name: ▲魔术师
 type: townsfolk
