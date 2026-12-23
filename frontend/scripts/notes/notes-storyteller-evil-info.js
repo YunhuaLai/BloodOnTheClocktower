@@ -17,6 +17,7 @@ import { DEMON_INFO, getStepKey, MINION_INFO } from "./notes-storyteller-guide-s
 //                    罂粟种植者之后才中毒，不会让爪牙和恶魔补互认
 //
 // 会改变互认的角色在资料里写明 notesRules.evilInfo（说明见 TEMPLATES.md）；没写、但能力提到互认的，显示原文让说书人裁定。
+// 爪牙和恶魔互不相识时，「你也会被当作是爪牙」的恶魔（军团）彼此也不认识：逐个叫醒，只看伪装。别的恶魔不止一名时由说书人裁定。
 //
 // A step is an item without a player: { player: null, role: { id, name }, info: { reminder, notes, message, ... } }.
 
@@ -32,6 +33,7 @@ const nameList = (seats) => [...new Set(seats.map(({ role }) => role))]
   .map((role) => `${seatList(seats.filter((seat) => seat.role === role))} ${role.name}`).join("、");
 const bySeat = (left, right) => Number(left.player.seat) - Number(right.player.seat);
 const infoOf = (role) => role?.notesRules?.evilInfo;
+const isMinionToo = ({ role }) => /你也会被当作是?爪牙/.test(text(role.ability));
 const readRole = (role) => [role?.ability, role?.firstNightReminder].map(text).join("。");
 
 /** Everybody with a role: who they really are, and whether they know that they are evil. */
@@ -148,7 +150,8 @@ function getEvilInfoSteps(game, items) {
   const abilities = readAbilities(game, seats);
   const active = (rule) => abilities.filter(({ role, lost }) => !lost && infoOf(role)?.rule === rule);
   if (active("none").length) return [];
-  const areStrangers = active("strangers").length > 0;
+  const strangers = active("strangers");
+  const areStrangers = strangers.length > 0;
   const decoys = active("decoy").filter(({ player }) => player);
   const bluffsGoToMinions = active("minions_get_bluffs").length > 0;
 
@@ -210,8 +213,12 @@ function getEvilInfoSteps(game, items) {
   const awakeDemons = aware(demons);
   if (awakeDemons.length) {
     const shownMinions = withDecoys(aware(minions));
+    // 军团: each of them is a minion to the others, and does not know them either. So it is when 哲学家 has gained that
+    // ability: what they are shown is left blank, but woken together they would see each other.
+    const partedBy = [...strangers, ...gainers.filter(({ gained }) => gained.some((role) => infoOf(role)?.rule === "strangers"))];
+    const areApart = partedBy.length > 0 && awakeDemons.length > 1 && awakeDemons.every(isMinionToo);
     const lines = [
-      awakeDemons.length > 1 ? `恶魔：${seatList(awakeDemons)}` : "",
+      awakeDemons.length > 1 && !areApart ? `恶魔：${seatList(awakeDemons)}` : "",
       !areStrangers && shownMinions.length ? `你的爪牙：${seatList(shownMinions)}` : "",
     ];
     // 疯子, 提线木偶: 「恶魔(会)知道你是…」. They have a step of their own for it, if the script gives them one.
@@ -219,23 +226,25 @@ function getEvilInfoSteps(game, items) {
     const hasStep = (seat) => items.some((item) => item.player?.id === seat.player.id && item.role === seat.role);
     const ruled = unaware(minions).filter((seat) => areStrangers || !isKnown(seat));
     const known = seats.filter((seat) => isKnown(seat) && !ruled.includes(seat));
-    // 军团 are taken for minions as well: whether they know each other when minions and demon do not, no text says. And
-    // with nobody but 魔术师 to be shown as a minion, the line would point him out.
-    const openNote = awakeDemons.length < 2 ? ""
+    // Several demons who are not minions as well: whether they know each other when minions and demon do not, no text says.
+    // And with nobody but 魔术师 to be shown as a minion, the line would point him out.
+    const openNote = awakeDemons.length < 2 || (areStrangers && areApart) ? ""
       : areStrangers ? `爪牙和恶魔互不相识，场上却有 ${awakeDemons.length} 名恶魔：他们能不能互相认识，由你裁定。`
         : decoys.length && !aware(minions).length ? `${nameList(decoys)}会被恶魔当成爪牙，但场上没有别的爪牙，写出座位就等于点出他。` : "";
     const isUndecided = Boolean(gainedNote || openNote);
+    const wake = areApart ? `逐个单独叫醒${nameList(awakeDemons)}，不要让他们知道彼此。` : `叫醒${nameList(awakeDemons)}。`;
     steps.push(step(DEMON_INFO, "恶魔信息", {
       areStrangers,
       isUndecided,
       reminder: isUndecided
-        ? `叫醒${nameList(awakeDemons)}。给他们看什么由你裁定，写在下面。`
-        : `叫醒${nameList(awakeDemons)}。${!areStrangers && shownMinions.length ? "指出爪牙是谁，不说角色；再" : ""}给他看三个不在场的善良角色。`,
+        ? `${wake}给他们看什么由你裁定，写在下面。`
+        : `${wake}${!areStrangers && shownMinions.length ? "指出爪牙是谁，不说角色；再" : ""}给${areApart ? "每个人" : "他"}看三个不在场的善良角色。`,
       hasBluffs: !bluffsGoToMinions,
       message: isUndecided ? "" : join(lines, !bluffsGoToMinions),
       notes: [
         openNote,
-        awakeDemons.length > 1 && !isUndecided ? `场上有 ${awakeDemons.length} 名恶魔，这段话会让他们互相认识。` : "",
+        areApart ? `${[...new Set(awakeDemons.map(({ role }) => role.name))].join("、")}也会被当作是爪牙：因为${partedBy.map(({ label }) => label).join("、")}，他们彼此也不认识。` : "",
+        awakeDemons.length > 1 && !isUndecided && !areApart ? `场上有 ${awakeDemons.length} 名恶魔，这段话会让他们互相认识。` : "",
         areStrangers || minions.length ? "" : "场上没有爪牙。",
         !areStrangers && decoys.length && !openNote ? `${nameList(decoys)}会被恶魔当成爪牙${isUndecided ? "" : "，已写进爪牙里"}。` : "",
         ...known.map((seat) => (hasStep(seat)
@@ -280,7 +289,11 @@ export const getInfoMessage = ({ info }, step = {}) => (step.status === "done" &
 export const formatInfoRecord = ({ info }, step = {}) =>
   String(text(step.message) ? step.message : step.status === "done" ? step.told ?? info.message : info.message).replace(/\n/g, "；");
 
-const isChanged = ({ info }, step) => step.status === "done" && step.told !== undefined && step.told !== info.message;
+// Not when they have been shown, by hand, just what would be shown now. An emptied box is nothing that has been shown.
+const isChanged = ({ info }, step) => step.status === "done" && step.told !== undefined && step.told !== info.message
+  && !(text(step.message) && step.message === info.message);
+// There was nothing to show at the time but what the storyteller wrote.
+const isOnlyByHand = (step) => !text(step.told) && Boolean(text(step.message));
 // 爪牙信息 that is only still to come (恶魔信息 was done first) is nothing new: the list has it.
 const lacksMinionInfo = (item, step) => item.info.missing === "hidden" || (item.info.missing === "open" && isChanged(item, step));
 
@@ -289,7 +302,8 @@ export function describeInfoChange(item, step = {}) {
   const { info } = item;
   const lines = [];
   if (isChanged(item, step)) {
-    lines.push(!text(step.message) && !text(step.told) ? "确认时还没有内容，现在有了：给他们看过以后再确认一次。"
+    lines.push(isOnlyByHand(step) ? `确认时没有自动带出的内容，是你手写的。现在算出来是「${info.message.replace(/\n/g, "；")}」。下面仍是你写的、给他们看过的内容。`
+      : !text(step.told) ? "确认时还没有内容，现在有了：给他们看过以后再确认一次。"
       : `和确认时不同：魔典改过，${info.message
         ? `现在算出来是「${info.message.replace(/\n/g, "；")}」`
         : "现在算不出要给他们看什么"}。下面仍是给他们看过的内容。`);
@@ -302,7 +316,7 @@ export function describeInfoChange(item, step = {}) {
 
 /** The same for 天亮前核对. */
 export const getInfoProblems = (item, step = {}) => [
-  ...(isChanged(item, step) ? ["和确认时不同"] : []),
+  ...(isChanged(item, step) ? [isOnlyByHand(step) ? "和你手写的不同" : "和确认时不同"] : []),
   ...(lacksMinionInfo(item, step) ? ["还多出一步爪牙信息，没做过"] : []),
 ];
 

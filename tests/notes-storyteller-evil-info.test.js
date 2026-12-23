@@ -7,6 +7,7 @@ const yaml = require("js-yaml");
 const { openGuide } = require("./fixtures/guide-page");
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
+const SCRIPT_DIR = path.resolve(__dirname, "../backend/data/library/scripts");
 const roleFiles = fs.readdirSync(ROLE_DIR);
 const readRole = (id) => yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8"));
 const people = ["r001", "r004", "r005", "r006", "r007", "r011", "r015", "r017", "r020", "r021", "r039", "r059", "r065", "r066", "r095", "r099", "r103", "r113", "r115", "r121", "r325", "r335", "r364", "r365", "r491"].map(readRole);
@@ -472,17 +473,133 @@ test("清空身份 starts the two steps again, and leaves the other steps", asyn
   assert.deepEqual(hints(page), []);
 });
 
-test("军团 when minions and demon do not know each other, or with nobody but 魔术师 to be shown: left to the storyteller", async (t) => {
-  const legion = { ...NINE, 4: "军团", 5: "军团", 6: "军团", 7: "军团", 8: "军团", 9: "军团" };
+const LEGION = { ...NINE, 4: "军团", 5: "军团", 6: "军团", 7: "军团", 8: "军团", 9: "军团" };
+
+/** The real script, with the characters it has. */
+async function openScript(t, id, seats, bluffs) {
+  const file = fs.readdirSync(SCRIPT_DIR).find((name) => name.startsWith(`${id}-`));
+  const script = yaml.load(fs.readFileSync(path.join(SCRIPT_DIR, file), "utf8"));
+  const page = await openGuide(t, {
+    roles: [...script.roleIds, ...(script.travellerIds || []), ...(script.fabledIds || [])].map(readRole),
+    scripts: [script],
+    seats: Object.fromEntries(Object.entries(seats).map(([seat, trueRole]) => [seat, { trueRole, condition: "sober" }])),
+    phase: { phaseType: "night", phaseNumber: 1 },
+    setup: { scriptMode: "script", scriptId: id, playerCount: 9 },
+  });
+  page.current().storyteller.bluffs = [...bluffs];
+  page.render();
+  return page;
+}
+
+test("军团 when minions and demon do not know each other: woken one by one, with the bluffs alone", async (t) => {
+  const legion = { 4: "军团", 5: "军团", 6: "军团", 7: "军团", 8: "军团", 9: "军团" };
+  for (const [id, seats, bluffs, cause] of [
+    ["s034", { 1: "村夫", 2: "调查员", 3: "渔夫", ...legion }, ["车夫", "茶艺师", "造谣者"], "假面狂欢"],
+    ["s023", { 1: "罂粟种植者", 2: "舞蛇人", 3: "渔夫", ...legion }, ["数学家", "博学者", "厨师"], "1号 罂粟种植者"],
+  ]) {
+    const page = await openScript(t, id, seats, bluffs);
+    assert.deepEqual(has(page), ["恶魔信息"], id);
+    assert.equal(read(page, "恶魔信息"), `不在场：${bluffs.join("、")}`);
+    assert.match(page.step(), /逐个单独叫醒4号、5号、6号、7号、8号、9号 军团，不要让他们知道彼此。给每个人看三个不在场的善良角色。/);
+    assert.ok(hints(page).includes(`军团也会被当作是爪牙：因为${cause}，他们彼此也不认识。`), hints(page).join("|"));
+    assert.doesNotMatch(page.step(), /由你裁定|互相认识/);
+    assert.doesNotMatch(page.step(), /data-bluff-note>[^<]/);
+    page.tap("guide-show");
+    assert.deepEqual(page.dialogs.shown.map((shown) => /\d+号|军团/.test(JSON.stringify(shown))), [false]);
+    page.tap("guide-done");
+    assert.equal(line(page, "恶魔信息"), `不在场：${bluffs.join("、")} ✓`);
+
+    // Nothing is shown before all three are there; a character in play is pointed out.
+    const short = await openScript(t, id, seats, ["渔夫"]);
+    assert.equal(read(short, "恶魔信息"), "");
+    assert.match(short.step(), /placeholder="填齐三个伪装后自动带出"/);
+    assert.match(short.step(), /data-bluff-note>渔夫在场（3号）；还差 2 个伪装</);
+  }
+});
+
+test("军团 know each other when 罂粟种植者 is poisoned from the start, and are left to the storyteller when 哲学家 has gained his ability", async (t) => {
+  const poisoned = await open(t, { ...LEGION, 1: { trueRole: "罂粟种植者", condition: "poisoned" } });
+  assert.match(read(poisoned, "恶魔信息"), /^恶魔：4号、5号、6号、7号、8号、9号\n不在场/);
+  assert.match(poisoned.step(), /<p class="story-guide-reminder">叫醒4号/);
+
+  // Left blank either way, but woken one by one when it is that ability which he has gained.
+  for (const [role, wake, notes] of [
+    ["罂粟种植者", "逐个单独叫醒4号、5号、6号、7号、8号、9号 军团，不要让他们知道彼此。", ["军团也会被当作是爪牙：因为1号 哲学家，他们彼此也不认识。"]],
+    ["魔术师", "叫醒4号、5号、6号、7号、8号、9号 军团。", []],
+  ]) {
+    const gained = await open(t, { ...LEGION, 1: "哲学家" });
+    gained.goTo("哲学家");
+    gained.type('data-roleinfo-field="role"', role);
+    gained.render();
+    assert.equal(read(gained, "恶魔信息"), "", role);
+    assert.ok(gained.step().includes(`<p class="story-guide-reminder">${wake}给他们看什么由你裁定，写在下面。</p>`), gained.step());
+    assert.deepEqual(hints(gained).filter((hint) => /彼此/.test(hint)), notes);
+  }
+
+  // The others are woken as before.
+  const usual = await open(t, { ...NINE, 1: "哲学家", 8: "小恶魔" });
+  usual.goTo("哲学家");
+  usual.type('data-roleinfo-field="role"', "罂粟种植者");
+  usual.render();
+  assert.equal(read(usual, "恶魔信息"), "");
+  assert.match(usual.step(), /<p class="story-guide-reminder">叫醒4号、8号 小恶魔。给他们看什么由你裁定/);
+});
+
+test("the bluffs taken away after 恶魔信息 was confirmed: said also when the box has been emptied", async (t) => {
+  const page = await open(t, { ...NINE, 1: "罂粟种植者" });
+  page.goTo("恶魔信息");
+  page.tap("guide-done");
+  page.current().storyteller.bluffs = ["", "", ""];
+  page.render();
+  for (const empty of [false, true]) {
+    page.goTo("恶魔信息");
+    if (empty) page.type("data-message-text", "");
+    page.render();
+    assert.equal(page.message(), "不在场：士兵、送葬者、洗衣妇");
+    assert.match(hints(page)[0], /^和确认时不同：魔典改过，现在算不出要给他们看什么。/);
+    assert.ok(page.buttons().some((button) => button.dataset.notesAction === "guide-auto"));
+    assert.ok(reviewed(page).some((entry) => /^恶魔信息 · .*和确认时不同/.test(entry)), reviewed(page).join("|"));
+  }
+});
+
+test("a night with 军团 confirmed when it was still left to the storyteller: what they wrote stays", async (t) => {
+  const openOld = async (step) => {
+    const page = await open(t, { ...LEGION, 1: "罂粟种植者" });
+    page.current().storyteller.nights = { 1: { steps: { [keyOf("demon")]: { status: "done", told: "", alone: true, ...step } }, cursor: "", evilInfo: { impaired: {} } } };
+    page.render();
+    return page;
+  };
+  const written = "恶魔：4号、5号、6号、7号、8号、9号\n不在场：士兵";
+  const page = await openOld({ message: written });
+  assert.equal(read(page, "恶魔信息"), written);
+  assert.equal(hints(page)[0], "确认时没有自动带出的内容，是你手写的。现在算出来是「不在场：士兵、送葬者、洗衣妇」。下面仍是你写的、给他们看过的内容。");
+  assert.deepEqual(reviewed(page), ["恶魔信息 · 和你手写的不同"]);
+  page.tap("guide-done");
+  assert.equal(page.nights()[1].steps[keyOf("demon")].message, written);
+  assert.deepEqual(reviewed(page), []);
+  assert.equal(read(page, "恶魔信息"), written);
+
+  // The very same by hand: nothing to look at again.
+  const same = await openOld({ message: "不在场：士兵、送葬者、洗衣妇" });
+  read(same, "恶魔信息");
+  assert.doesNotMatch(same.html(), /确认时|手写的不同|重新告知/);
+  assert.deepEqual(reviewed(same), []);
+
+  const empty = await openOld({});
+  read(empty, "恶魔信息");
+  assert.equal(hints(empty)[0], "确认时还没有内容，现在有了：给他们看过以后再确认一次。");
+});
+
+test("several demons who are not minions as well when they are strangers, or 军团 with nobody but 魔术师 to be shown: left to the storyteller", async (t) => {
   for (const [seats, options, note] of [
-    [legion, { fabled: ["r288"] }, /^爪牙和恶魔互不相识，场上却有 6 名恶魔：他们能不能互相认识，由你裁定。$/],
-    [{ ...legion, 1: "罂粟种植者" }, {}, /^爪牙和恶魔互不相识，场上却有 6 名恶魔：他们能不能互相认识，由你裁定。$/],
-    [{ ...legion, 1: "魔术师" }, {}, /^1号 魔术师会被恶魔当成爪牙，但场上没有别的爪牙，写出座位就等于点出他。$/],
+    [{ ...NINE, 8: "小恶魔" }, { fabled: ["r288"] }, /^爪牙和恶魔互不相识，场上却有 2 名恶魔：他们能不能互相认识，由你裁定。$/],
+    [{ ...NINE, 1: "罂粟种植者", 8: "军团" }, {}, /^爪牙和恶魔互不相识，场上却有 2 名恶魔：他们能不能互相认识，由你裁定。$/],
+    [{ ...LEGION, 1: "魔术师" }, {}, /^1号 魔术师会被恶魔当成爪牙，但场上没有别的爪牙，写出座位就等于点出他。$/],
   ]) {
     const page = await open(t, seats, options);
     assert.deepEqual(has(page), ["恶魔信息"]);
     assert.equal(read(page, "恶魔信息"), "");
-    assert.match(page.step(), /叫醒4号、5号、6号、7号、8号、9号 军团。给他们看什么由你裁定，写在下面。/);
+    assert.match(page.step(), /<p class="story-guide-reminder">叫醒[^。]*。给他们看什么由你裁定，写在下面。/);
     assert.ok(hints(page).some((hint) => note.test(hint)), hints(page).join("|"));
     assert.doesNotMatch(page.step(), /让他们互相认识|已写进|placeholder="填齐/);
     page.tap("guide-show");
