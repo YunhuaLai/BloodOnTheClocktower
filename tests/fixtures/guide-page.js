@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { setTimeout: delay } = require("node:timers/promises");
 const { pathToFileURL } = require("node:url");
 
 const unescape = (text) => text
@@ -19,13 +20,27 @@ function readTag(tag) {
   return { attributes, dataset };
 }
 
+const original = { document: global.document, window: global.window };
+
+// Windows may still hold a file that was just read: wait a little and try again. A folder left in the temp directory is no
+// reason for a test to fail. (maxRetries of rmSync waits at every folder in it, 12 s in all.)
+async function removeFolder(folder) {
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    try {
+      return fs.rmSync(folder, { recursive: true, force: true });
+    } catch (error) {
+      if (!["EPERM", "EBUSY", "ENOTEMPTY"].includes(error.code)) throw error;
+      await delay(100 * attempt);
+    }
+  }
+}
+
 /**
  * Opens a storyteller's game on the night guide. `seats`: { [seat]: 真实身份, or the player's fields };
  * without `setup` the game is one of seven players with every role to choose from.
  */
 async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "night", phaseNumber: 2 }, setup = { scriptMode: "free", playerCount: 7 } }) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-guide-"));
-  const previous = { document: global.document, window: global.window };
   const storage = new Map();
   const dialogs = { confirm: [], alert: [], answer: true, shown: [] };
   global.window = {
@@ -55,12 +70,15 @@ async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "
   const actions = await load("notes-actions.js");
   const guide = await load("notes/notes-storyteller-guide.js");
   const { renderNotesPage } = await load("notes/notes-shell.js");
-  t.after(() => {
+  const own = { document: global.document, window: global.window };
+  t.after(async () => {
+    // A test may open several games: what one of them has still to save is saved with its own window.
+    Object.assign(global, own);
     notes.flushNotesState();
-    Object.assign(global, previous);
+    Object.assign(global, original);
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeFolder(resolved);
   });
 
   state.roles = structuredClone(roles);
