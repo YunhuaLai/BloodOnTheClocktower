@@ -140,6 +140,25 @@ test("games whose bodies cannot be read yet are neither lost, nor deleted, nor s
   assert.equal(typeof putColdBodies, "function");
 });
 
+test("a storyteller's shield stored with a game is taken over when that game is read late, too", async (t) => {
+  const device = createDevice(t);
+  const page = await device.open();
+  for (const title of ["甲", "乙"]) page.games().push(playLargeGame(page, { title, rounds: 2 }));
+  const shielded = Object.assign(page.games()[0], { mode: "storyteller" });
+  shielded.storyteller = { ...shielded.storyteller, privacyShield: true };
+  page.state.notes.activeGameId = page.games()[1].id;
+  page.save();
+  await device.settle();
+
+  const late = await device.open({ start: false });
+  const { isStoryShielded } = await late.load("notes/notes-story-shield.js");
+  assert.deepEqual(late.games().map((game) => game.title), ["乙"]);
+  await device.settle(10);
+  const found = late.games().find((game) => game.title === "甲");
+  assert.equal(isStoryShielded(found), true);
+  assert.equal(found.storyteller.privacyShield, false);
+});
+
 test("an old copy of a game whose body is gone is kept, and restores it", async (t) => {
   const device = createDevice(t);
   const old = await largeGames(device, 2);

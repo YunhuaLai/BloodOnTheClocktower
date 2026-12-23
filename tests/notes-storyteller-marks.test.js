@@ -791,22 +791,27 @@ test("behind the shield nothing is said and nothing is marked", async (t) => {
   const page = await open(t);
   page.choose("投毒者", 1);
   page.mark(1, "中毒");
-  const button = page.buttons().find((item) => item.dataset.notesAction === "guide-mark");
-  await toDay(page);
-  page.current().storyteller.privacyShield = true;
+  const button = page.buttons().find((item) => item.dataset.notesAction === "guide-mark" && item.textContent === "中毒");
+  const { toggleStoryShield } = await page.load("notes/notes-story-shield.js");
+  toggleStoryShield(page.current());
+  // A button still on the screen when the shield came down: it would take the poison back.
+  page.wait(1000);
+  page.actions.handleNotesAction(button);
+  assert.equal(page.condition(1), "poisoned");
   page.render();
-  assert.doesNotMatch(page.app.innerHTML, /入夜时恢复|guide-mark/);
+  assert.doesNotMatch(page.app.innerHTML, /guide-mark/);
+  await toDay(page);
+  page.render();
+  // Every role is among the suggestions of a field, whoever is in play.
+  assert.doesNotMatch(page.app.innerHTML.replace(/<option[^>]*>/g, ""), /入夜时恢复|guide-mark|共情者|投毒者/);
+  toggleStoryShield(page.current());
+  page.render();
+  assert.match(page.app.innerHTML, /入夜时恢复/);
   // 时间线 is looked at with the players: its 入夜 bar never says who was poisoned.
-  page.current().storyteller.privacyShield = false;
   page.state.notes.ui.activeTab = "timeline";
   page.render();
   assert.match(page.app.innerHTML, /begin-night/);
   assert.doesNotMatch(page.app.innerHTML, /入夜时恢复/);
-  await toNight(page, 3);
-  page.current().storyteller.privacyShield = true;
-  page.wait(1000);
-  page.actions.handleNotesAction(button);
-  assert.equal(page.condition(1), "sober");
 });
 
 test("the marks are stored when there are some, cleaned when read, and never published", async (t) => {

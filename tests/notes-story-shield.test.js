@@ -15,6 +15,13 @@ const SECRET = /真技能|小恶魔|投毒者|占卜师|机密/;
 
 const open = (t, phase) => openGuide(t, { roles, seats: SEATS, phase });
 
+/** Turns the shield on, as its button does, and returns the question whether it is. */
+async function shield(page) {
+  const { isStoryShielded, toggleStoryShield } = await page.load("notes/notes-story-shield.js");
+  toggleStoryShield(page.current());
+  return () => isStoryShielded(page.current());
+}
+
 // A game on day 2: 占卜师's check on night 2, a free entry for the night and one for the day, a reminder to check, and a
 // nomination in public on that same day.
 async function openDay(t) {
@@ -44,7 +51,7 @@ test("the shield hides the storyteller's records in 时间线 and keeps the publ
   assert.match(page.app.innerHTML, /data-notes-action="open-timeline-compose"/);
   assert.match(page.app.innerHTML, /data-notes-action="phase-replay"/);
 
-  game.storyteller.privacyShield = true;
+  const shielded = await shield(page);
   for (const phaseType of ["day", "night"]) {
     game.phaseType = phaseType;
     page.render();
@@ -56,13 +63,16 @@ test("the shield hides the storyteller's records in 时间线 and keeps the publ
   }
 
   page.tap("toggle-story-privacy");
-  assert.equal(game.storyteller.privacyShield, false);
+  assert.equal(shielded(), false);
   assert.match(page.app.innerHTML, /机密笔记/, "nothing was removed");
 });
 
-test("a player's own game is never shielded, whatever its storyteller part says", async (t) => {
+test("a player's own game is never shielded, though it was as a storyteller's", async (t) => {
   const page = await openDay(t);
   const game = page.current();
+  const shielded = await shield(page);
+  assert.equal(shielded(), true);
+  await shield(page);
   Object.assign(game, { mode: "player", endedAt: "2026-12-23T01:00:00.000Z" });
   page.state.notes.ui.activeTab = "timeline";
   const shown = () => {
@@ -72,7 +82,10 @@ test("a player's own game is never shielded, whatever its storyteller part says"
   const before = shown();
   assert.match(before, /白天的机密/);
   assert.match(before, /data-notes-action="settlement"/);
-  game.storyteller.privacyShield = true;
+  game.mode = "storyteller";
+  await shield(page);
+  game.mode = "player";
+  assert.equal(shielded(), false);
   assert.equal(shown(), before);
 });
 
@@ -84,7 +97,7 @@ test("after the game the shield also hides the ways to the settlement and the re
   for (const action of ["post-report", "phase-replay", "settlement"]) {
     assert.ok(page.app.innerHTML.includes(`data-notes-action="${action}"`), action);
   }
-  game.storyteller.privacyShield = true;
+  await shield(page);
   page.render();
   assert.doesNotMatch(page.app.innerHTML, /data-notes-action="(?:post-report|phase-replay|settlement)"/);
 });
@@ -131,7 +144,8 @@ test("dealing again asks once the game is under way, and only then", async (t) =
 
 test("撤销 never lifts the shield, whatever tab it is tapped on, and turning the shield on is no step of its own", async (t) => {
   const page = await openDay(t);
-  const shielded = () => page.current().storyteller.privacyShield;
+  const { isStoryShielded } = await page.load("notes/notes-story-shield.js");
+  const shielded = () => isStoryShielded(page.current());
   page.notes.saveNotesState();
   page.current().storyteller.setupNotes = "机密备注";
   page.notes.saveNotesState();

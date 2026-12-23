@@ -22,6 +22,13 @@ setupMeta:
       max: 0
       source: '[无爪牙在场]'
       note: 配置要求：无爪牙在场。
+  manualAdjustments:
+    - type: demon_count
+      min: 1
+      max: 3
+    - type: outsider_count
+      min: -15
+      max: 15
   setupNotes:
     - 配置要求：无爪牙在场。
     - 开局配置：会有 2–4 名妄想乐园在场，所有善良玩家都是乐园游民，请手动调整。
