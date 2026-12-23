@@ -180,7 +180,8 @@ export function getVictimCells(role, effect, cells) {
   return open.filter((cell) => !isSeatField(cell.field) || cell.section === (isChosen ? "target" : "result"));
 }
 
-const getRegistrations = (role) => (role?.abilityData?.deduction?.worldEffects || [])
+/** What somebody with this role may be taken for (陌客), as alignments and types. */
+export const getRegistrations = (role) => (role?.abilityData?.deduction?.worldEffects || [])
   .flatMap((effect) => (effect?.type === "misregistration" ? effect.registersAs || [] : []));
 
 /**

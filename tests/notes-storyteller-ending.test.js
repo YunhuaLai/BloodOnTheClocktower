@@ -408,6 +408,24 @@ test("a player's game: neither the winner nor who anybody was is filled in", asy
   assert.deepEqual(form.final(4), ["小恶魔", "evil"], "as before");
 });
 
+test("who may be taken for the type the demon hands himself on to counts as one of them: 陌客 as 爪牙, 间谍 as 外来者", async (t) => {
+  const page = await openGuide(t, { roles: withRoles("方古", "陌客", "间谍", "代理人"), seats: SEATS, phase: DAY_2 });
+  const { getSettlementPrefill } = await page.load("replay/settlement-prefill.js");
+  // The demon, and who else is there in the place of 投毒者; nobody else is a minion or an outsider.
+  for (const [demon, other, isOpen] of [
+    ["小恶魔", "投毒者", true], ["小恶魔", "陌客", true], ["小恶魔", "士兵", false],
+    ["方古", "陌客", true], ["方古", "间谍", true], ["方古", "投毒者", false], ["方古", "代理人", false],
+  ]) {
+    Object.assign(page.player(4), { trueRole: demon });
+    Object.assign(page.player(5), { trueRole: other, status: "alive", death: null });
+    die(page, 4);
+    assert.match(hint(page), isOpen ? new RegExp(`${demon}死亡时可能传位`) : /如果有人接任恶魔/, `${demon}, ${other}`);
+    assert.equal(getSettlementPrefill(page.current()).winner, isOpen ? "" : "good", `${demon}, ${other}`);
+    die(page, 5);
+    assert.match(hint(page), /如果有人接任恶魔/, `${other} is dead`);
+  }
+});
+
 test("somebody who changed characters began as the one the first night was recorded with, or it stays open", async (t) => {
   const page = await openMarks(t, { roles: withRoles("红唇女郎"), seats: { ...SEATS, 6: "红唇女郎" }, phase: NIGHT_1 });
   page.tap("guide-finish", "提前天亮");

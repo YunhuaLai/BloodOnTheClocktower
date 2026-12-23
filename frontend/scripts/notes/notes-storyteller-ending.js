@@ -2,7 +2,7 @@ import { isDeadStatus } from "../deduction/deaths.js";
 import { getRoomFabledRoleOptions } from "../notes-claims.js";
 import { getHandover, isMistakenDeath, mayChangeEnding } from "./night-effects.js";
 import { getResidentPlayers } from "./notes-core.js";
-import { getHeldRoles, getRealRole } from "./notes-storyteller-guide-marks.js";
+import { getHeldRoles, getRealRole, judgeSuccessor } from "./notes-storyteller-guide-marks.js";
 import { getFormerRoles } from "./notes-storyteller-identity.js";
 
 const diedAt = ({ player: { death } }) => (Number(death?.phaseNumber) || 0) * 2 + Number(death?.phaseType === "day");
@@ -11,13 +11,13 @@ const diedAt = ({ player: { death } }) => (Number(death?.phaseNumber) || 0) * 2 
  * The demon last to die, if his own death may have made somebody else the demon and the grimoire does not say whom:
  * 方古 dies in the night and there is no other 方古 yet. Once it does say so, that one is alive, or was the last to die.
  */
-function findHandover(demons, living) {
+function findHandover(demons, living, game) {
   const last = Math.max(...demons.map(diedAt));
   return demons.filter((demon) => diedAt(demon) === last).map(({ player, role }) => {
     const handover = getHandover(role);
     const isOpen = handover?.status === player.status &&
       !(handover.isOnce && demons.filter((other) => other.role.id === role.id).length > 1) &&
-      (!handover.type || living.some((other) => other.role?.type === handover.type));
+      (!handover.type || living.some((other) => judgeSuccessor(other.player, handover.type, game)));
     return isOpen ? role.name : "";
   }).find(Boolean) || "";
 }
@@ -66,5 +66,5 @@ export function getLikelyEnding(game) {
   // Somebody alive whose character is not a known one may be the demon.
   if (living.some(({ role }) => !role)) return null;
   const hadDemon = demons.length || getFormerRoles(game).some((role) => role.type === "demon");
-  return hadDemon ? describe("good", demons, "没有恶魔存活：善良阵营可能获胜", findHandover(demons, living)) : null;
+  return hadDemon ? describe("good", demons, "没有恶魔存活：善良阵营可能获胜", findHandover(demons, living, game)) : null;
 }

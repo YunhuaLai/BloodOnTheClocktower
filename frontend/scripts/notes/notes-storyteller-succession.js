@@ -2,17 +2,18 @@ import { isDeadStatus, normalizeDeath } from "../deduction/deaths.js";
 import { escapeHtml } from "../utils.js";
 import { isSeatField } from "./night-effects.js";
 import { getResidentPlayers } from "./notes-core.js";
-import { findOverlayRole, isPretendAbility } from "./notes-overlay-role.js";
+import { findOverlayRole, getTrueAlignment, isPretendAbility } from "./notes-overlay-role.js";
 import { changeCharacter, copyCharacter, putBackCharacter } from "./notes-player-actions.js";
 import { findRoleInfoRecord, phaseOrderIndex } from "./notes-role-info-records.js";
 import { getRoleByLooseName } from "./notes-storyteller-actions.js";
-import { describeDoubt, getRealRole, isKilledByStep } from "./notes-storyteller-guide-marks.js";
+import { describeDoubt, getRealRole, isKilledByStep, judgeSuccessor } from "./notes-storyteller-guide-marks.js";
 import { getStepKey } from "./notes-storyteller-guide-steps.js";
 import { forgetFirstRole, noteFirstRole } from "./notes-storyteller-identity.js";
 
 // 恶魔死后由谁接任：读角色数据的 demon_succession（../deduction/effects.js），不按角色名判断。
 //
-//   self_kill_at_night + any_minion   小恶魔夜里选自己并死亡：在他那一步列出存活的爪牙，点一下就把那人的真实身份改过去
+//   self_kill_at_night + any_minion   小恶魔夜里选自己并死亡：在他那一步列出存活的爪牙，点一下就把那人的真实身份改过去；
+//                                     可能被当作爪牙的人（陌客，数据里的 misregistration）也列出来，但不算非选不可
 //   demon_death + self                红唇女郎：恶魔死亡时存活人数够，「没有恶魔存活」的提示里给一个按钮
 //
 // 「没有恶魔存活」的提示和赛后结算另按能力文字判断恶魔会不会传位（night-effects.js 的 getHandover），也管没有这项数据的
@@ -22,7 +23,10 @@ import { forgetFirstRole, noteFirstRole } from "./notes-storyteller-identity.js"
 // 撤回要还原换角色前的真实身份、阵营和技能记录，这份底稿只留在内存里、只在同一阶段有效，不进存档；刷新以后不能撤回，
 // 请说书人去魔典里改。
 
-/** What became of whoever a tap here turned into the demon: Map of player id to { gameId, phase, roleId, by, former, before, firstKey }. */
+/**
+ * What became of whoever a tap here turned into the demon: Map of player id to { gameId, phase, roleId, by, former, isTaken,
+ * before, firstKey }. isTaken: he was only taken for a minion.
+ */
 const successions = new Map();
 
 const getPhaseId = (game) => `${game.phaseType}:${Number(game.phaseNumber)}`;
@@ -38,12 +42,12 @@ function getUndo(player, game) {
   return saved && saved.gameId === game.id && saved.phase === getPhaseId(game) && getRealRole(player, game)?.id === saved.roleId ? saved : null;
 }
 
-function succeed(game, player, role, by) {
+function succeed(game, player, role, by, isTaken = false) {
   const former = getRealRole(player, game);
   const firstKey = noteFirstRole(game, player);
   const before = copyCharacter(player);
   changeCharacter(player.id, role.name);
-  successions.set(player.id, { gameId: game.id, phase: getPhaseId(game), roleId: role.id, by, former, before, firstKey });
+  successions.set(player.id, { gameId: game.id, phase: getPhaseId(game), roleId: role.id, by, former, isTaken, before, firstKey });
 }
 
 function takeBack(game, player, saved) {
@@ -92,9 +96,10 @@ function getHeirs(game, demon) {
 
 /**
  * The succession in the step of a demon who may kill himself (小恶魔), null when there is nothing to say of it:
- * { by, role, successor, undo, candidates, covered, note, isOpen, isStale }. `successor` has taken over tonight, whoever
- * changed him; `undo` when it was done here. isOpen: somebody has to, and nobody has. isStale: somebody has, and the demon
- * did not kill himself after all.
+ * { by, role, successor, undo, minions, taken, covered, heirs, isOpen, isStale }. `successor` has taken over tonight, whoever
+ * changed him; `undo` when it was done here. `minions` and `taken` (陌客, who only may be taken for one) can be tapped,
+ * `covered` are changed in the grimoire. isOpen: somebody has to take over, and nobody has; not when it is only `taken`,
+ * whom the storyteller may pass over. isStale: somebody has, and the demon did not kill himself after all.
  */
 function readSelfKill({ player, role, realRole }, game) {
   if (game.phaseType !== "night" || !player || !getSuccession(role, "self_kill_at_night", "any_minion") || isPretendAbility(realRole)) return null;
@@ -106,14 +111,16 @@ function readSelfKill({ player, role, realRole }, game) {
     (isTriggered || getUndo(item, game)?.by === by));
   if (!isTriggered && !successor) return null;
   const undo = successor && getUndo(successor, game);
-  const minions = others.filter((item) => isLiving(item) && getRealRole(item, game)?.type === "minion");
+  const able = others.filter(isLiving).map((item) => ({ player: item, judged: judgeSuccessor(item, "minion", game) })).filter(({ judged }) => judged);
   const isCovered = (item) => Boolean(findOverlayRole(item, (name) => getRoleByLooseName(name, game)));
-  const candidates = isTriggered && (!successor || undo) ? minions.filter((item) => !isCovered(item)) : [];
-  const covered = isTriggered && !successor ? minions.filter(isCovered) : [];
+  const open = isTriggered && (!successor || undo) ? able.filter((item) => !isCovered(item.player)) : [];
+  const covered = isTriggered && !successor ? able.map((item) => item.player).filter(isCovered) : [];
   return {
-    by, role, successor, undo, candidates, covered,
+    by, role, successor, undo, covered,
+    minions: open.filter(({ judged }) => !judged.by).map((item) => item.player),
+    taken: open.filter(({ judged }) => judged.by).map((item) => ({ player: item.player, by: item.judged.by })),
     heirs: isTriggered && !successor ? getHeirs(game, player) : [],
-    isOpen: isTriggered && !successor && minions.length > 0 && !others.some((item) => isLiving(item) && isDemonNow(item)),
+    isOpen: isTriggered && !successor && able.some(({ judged }) => !judged.by) && !others.some((item) => isLiving(item) && isDemonNow(item)),
     isStale: !isTriggered,
   };
 }
@@ -134,20 +141,36 @@ export function describeOpenSuccession(item, game) {
 const renderSheetButton = (player, label) =>
   `<button type="button" class="secondary-link" data-notes-action="select-story-player" data-player-id="${escapeHtml(player.id)}">${escapeHtml(label)}</button>`;
 
+/** Somebody who only may be taken for a minion, with the ability it is by when that is not their character's own. */
+const describeTaken = ({ player, by }, game) => {
+  const own = getRealRole(player, game);
+  return `${player.seat}号 ${own.name}${by.id === own.id ? "" : `（有${by.name}的能力）`}：可能被当作爪牙，由你决定${describeDoubt(player, by)}`;
+};
+
 /** The row in the step of the demon: who takes his place. `isOpenOnly`: only while there is something to put right. */
 export function renderSelfKill(item, game, { isOpenOnly = false } = {}) {
   const self = readSelfKill(item, game);
   if (!self || (isOpenOnly && !self.isOpen && !self.isStale)) return "";
-  const { by, role, successor, undo, candidates, covered, heirs, isStale } = self;
-  const choices = [successor, ...candidates].filter((player) => player && (player !== successor || undo)).sort((left, right) => left.seat - right.seat);
-  const title = successor ? `${successor.seat}号 接任${role.name}` : `谁接任${role.name}？`;
+  const { by, role, successor, undo, minions, taken, covered, heirs, isStale } = self;
+  const bySeat = (...players) => players.filter(Boolean).sort((left, right) => left.seat - right.seat);
+  // The minions first, then those who only may be taken for one.
+  const choices = [
+    ...bySeat(...minions, undo && !undo.isTaken && successor),
+    ...bySeat(...taken.map((item) => item.player), undo?.isTaken && successor),
+  ];
+  const isOptional = !minions.length && !covered.length && taken.length > 0;
+  const title = successor ? `${successor.seat}号 接任${role.name}` : isOptional ? `有人接任${role.name}吗？` : `谁接任${role.name}？`;
+  const isGood = successor && getTrueAlignment(successor, (name) => getRoleByLooseName(name, game)) === "good";
   const notes = successor
     ? [
       isStale ? `${role.name}现在不是死于自己：请撤回接任` : "真实身份已改好，今晚不再行动，记得告诉他",
+      isGood ? "他的阵营仍是善良，请在魔典核对" : "",
       undo ? "再点一次撤回" : "要撤回时，去魔典改他的真实身份",
     ]
     : [
-      choices.length ? "点一名爪牙，他的真实身份就改过去，阵营不变" : covered.length ? "" : "没有存活的爪牙可以接任",
+      minions.length ? "点一名爪牙，他的真实身份就改过去，阵营不变" : covered.length ? "" : "没有存活的爪牙可以接任",
+      ...taken.map((entry) => describeTaken(entry, game)),
+      isOptional ? "点他就改真实身份，阵营不变" : "",
       ...heirs.map(({ note }) => note),
       covered.length ? `${covered.map((player) => `${player.seat}号 ${getRealRole(player, game).name}`).join("、")}的真实身份要在魔典里改` : "",
     ];
@@ -167,9 +190,10 @@ export function chooseSuccessor(game, items, { dataset }) {
   const item = items.find((entry) => entry.player && getStepKey(entry) === dataset.successionBy);
   const self = item && readSelfKill(item, game);
   const player = byId(game, dataset.successor);
-  if (!self || !player || !(player === self.successor ? self.undo : self.candidates.includes(player))) return false;
+  const isTaken = self?.taken.some((entry) => entry.player === player);
+  if (!self || !player || !(player === self.successor ? self.undo : isTaken || self.minions.includes(player))) return false;
   if (self.successor) takeBack(game, self.successor, self.undo);
-  if (player !== self.successor) succeed(game, player, self.role, self.by);
+  if (player !== self.successor) succeed(game, player, self.role, self.by, isTaken);
   return true;
 }
 

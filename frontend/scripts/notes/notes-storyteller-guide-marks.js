@@ -9,6 +9,7 @@ import {
   getDeathFields,
   getDefences,
   getMalfunctions,
+  getRegistrations,
   getUnknownVictimCells,
   getVictimCells,
   hasUnknownMalfunction,
@@ -147,6 +148,18 @@ export function getHeldRoles(player, game) {
     .filter(Boolean);
 }
 const holdsRole = (player, role, game) => getHeldRoles(player, game).some((item) => item.id === role.id);
+
+/**
+ * Whether the player may become the demon where the ability asks for somebody of this type (小恶魔: 爪牙): null for no,
+ * { by: null } for one of them, { by: role } for somebody the storyteller may take for one by that ability (陌客). It counts
+ * though they are drunk or poisoned: say so with describeDoubt.
+ */
+export function judgeSuccessor(player, type, game) {
+  const own = getRealRole(player, game)?.type;
+  if (own === type) return { by: null };
+  const by = own && own !== "demon" && getHeldRoles(player, game).find((role) => getRegistrations(role).includes(type));
+  return by ? { by } : null;
+}
 
 const isMarkedWithout = (player, role) => !isUsedOnce(role) &&
   splitMarkers(player.storytellerNotes).some((marker) => /^(?:失去|没有|无)(?:能力|技能)$/.test(marker));

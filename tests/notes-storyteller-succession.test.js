@@ -163,6 +163,58 @@ test("the hint that the game may be over goes as somebody takes over, and is bac
   assert.equal(hint(page), "");
 });
 
+test("only 陌客 may be taken for a minion: a button, taken back by the same tap, and nobody has to take over", async (t) => {
+  const page = await open(t, { ...SEATS, 5: "占卜师", 8: "占卜师", 9: "陌客" });
+  const { getSettlementPrefill } = await page.load("replay/settlement-prefill.js");
+  const getWinner = () => getSettlementPrefill(page.current()).winner;
+  selfKill(page);
+  assert.match(row(page), /^有人接任小恶魔吗？ 没有存活的爪牙可以接任；9号 陌客：可能被当作爪牙，由你决定；点他就改真实身份，阵营不变$/);
+  assert.deepEqual(heirs(page), ["9号 陌客"]);
+  assert.match(hint(page), HANDED_ON);
+  assert.equal(getWinner(), "", "not certain that it is over");
+  page.tap("guide-done");
+  assert.doesNotMatch(review(page), /小恶魔/, "not a step left out");
+  page.goTo("4号 小恶魔");
+  const before = saved(page);
+  const nights = structuredClone(page.nights());
+
+  page.tap("guide-succeed", "9号");
+  assert.deepEqual([page.player(9).trueRole, page.player(9).trueAlignment, page.player(9).newRoleNight], ["小恶魔", "good", 2]);
+  assert.match(row(page), /^9号 接任小恶魔 .*他的阵营仍是善良，请在魔典核对；再点一次撤回$/);
+  assert.deepEqual(heirs(page), ["9号 陌客*"]);
+  assert.equal(hint(page), "");
+  assert.equal(getWinner(), "");
+  assert.deepEqual(await identity(page, 9), { role: "陌客", alignment: "good" });
+  assert.ok(list(page).some((item) => /^9号 小恶魔 不用处理 今晚刚接任，下一晚才行动$/.test(item)), list(page).join("\n"));
+
+  page.tap("guide-succeed", "9号");
+  assert.deepEqual(saved(page), before);
+  assert.deepEqual(page.nights(), nights);
+  assert.match(hint(page), HANDED_ON);
+
+  // By day as well, and not once he is dead: then nobody is left to take over.
+  await toDay(page);
+  assert.match(hint(page), HANDED_ON);
+  assert.equal(getWinner(), "");
+  await byHand(page, 9, "status", "executed");
+  assert.match(hint(page), /没有恶魔存活.*如果有人接任恶魔/);
+  assert.equal(getWinner(), "good");
+});
+
+test("minions and 陌客: both stand there, the minions first, and somebody has to take over", async (t) => {
+  const page = await open(t, { ...SEATS, 1: { trueRole: "陌客", condition: "drunk" }, 8: "占卜师" });
+  selfKill(page);
+  assert.match(row(page), /^谁接任小恶魔？ 点一名爪牙，他的真实身份就改过去，阵营不变；1号 陌客：可能被当作爪牙，由你决定，但他已醉酒，能力可能无效$/);
+  assert.deepEqual(heirs(page), ["5号 投毒者", "1号 陌客"]);
+  assert.match(review(page), /还没选谁接任小恶魔/);
+  page.tap("guide-succeed", "1号");
+  assert.deepEqual(heirs(page), ["5号 投毒者", "1号 陌客*"], "in the same places");
+  page.tap("guide-succeed", "5号");
+  assert.deepEqual([page.player(1).trueRole, page.player(1).trueAlignment, page.player(5).trueRole], ["陌客", "good", "小恶魔"]);
+  assert.deepEqual(heirs(page), ["5号 投毒者*", "1号 陌客"]);
+  assert.doesNotMatch(row(page), /请在魔典核对/, "evil as before");
+});
+
 test("who took over began as nobody knows whom, when the first night does not say", async (t) => {
   const page = await open(t);
   // Changed on night 2 already, with nothing recorded of the first night.
@@ -218,7 +270,8 @@ test("who cannot be changed here: 是X, nobody alive, and whoever took over befo
   page = await open(t, { ...SEATS, 5: "占卜师", 8: "占卜师" });
   selfKill(page);
   assert.match(row(page), /没有存活的爪牙可以接任/);
-  assert.match(hint(page), /没有恶魔存活/, "now it may be over");
+  assert.match(hint(page), /没有恶魔存活.*如果有人接任恶魔/, "now it may be over");
+  assert.equal((await page.load("replay/settlement-prefill.js")).getSettlementPrefill(page.current()).winner, "good");
   page.tap("guide-done");
   assert.doesNotMatch(review(page), /接任/);
 
