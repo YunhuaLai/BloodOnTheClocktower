@@ -27,6 +27,7 @@ import {
   formatInfoRecord,
   getBluffProblems,
   getInfoMessage,
+  getInfoProblems,
   reopenInfo,
   settleEvilInfo,
   withEvilInfo,
@@ -542,7 +543,7 @@ function reviewNight(items, keys, steps = {}, game, markRows) {
         ...item,
         missingResult: isBlank(formatInfoRecord(item, step)) ? "part" : "",
         problems: [
-          ...(describeInfoChange(item, step) ? ["和确认时不同"] : []),
+          ...getInfoProblems(item, step),
           ...(item.info.hasBluffs ? getBluffProblems(game) : []),
         ],
       };
@@ -747,7 +748,7 @@ export function runNightGuide(game, action, button) {
   if (drawn >= 0 && (status || action === "guide-auto")) {
     const step = steps[keys[drawn]] ||= {};
     if (items[drawn].info) {
-      if (status === "done") confirmInfo(items[drawn], step, items);
+      if (status === "done") confirmInfo(items[drawn], step);
       else reopenInfo(step, action === "guide-auto");
     } else if (action === "guide-auto" || isBlank(step.message) || step.message === getToldMessage(items[drawn], game)) {
       delete step.message;

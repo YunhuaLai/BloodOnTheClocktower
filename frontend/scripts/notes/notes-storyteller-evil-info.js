@@ -11,7 +11,8 @@ import { DEMON_INFO, getStepKey, MINION_INFO } from "./notes-storyteller-guide-s
 //
 // 确认以后，给人看过的内容不能再跟着魔典变，存在 storyteller.nights[1] 里：
 //   steps[…].told    确认时算出来的内容。之后算出来不一样，就提示「和确认时不同」，不自动替换
-//   steps[…].alone   恶魔信息确认时没有爪牙信息（互不相识），之后也不再补出来
+//   steps[…].alone   恶魔信息确认时爪牙和恶魔互不相识，所以没有爪牙信息。之后魔典改了也不自己冒出来，只在恶魔信息里提示
+//                    「还多出一步」；再确认一次（或重新告知）才补出来
 //   evilInfo         { impaired: { 玩家 id: "poisoned" | "drunk" } } 轮到这两步时谁醉毒，场上有会改变互认的能力才存。
 //                    罂粟种植者之后才中毒，不会让爪牙和恶魔补互认
 //
@@ -225,6 +226,7 @@ function getEvilInfoSteps(game, items) {
         : decoys.length && !aware(minions).length ? `${nameList(decoys)}会被恶魔当成爪牙，但场上没有别的爪牙，写出座位就等于点出他。` : "";
     const isUndecided = Boolean(gainedNote || openNote);
     steps.push(step(DEMON_INFO, "恶魔信息", {
+      areStrangers,
       isUndecided,
       reminder: isUndecided
         ? `叫醒${nameList(awakeDemons)}。给他们看什么由你裁定，写在下面。`
@@ -250,10 +252,15 @@ function getEvilInfoSteps(game, items) {
     steps[0].info.notes.push(`${seatList(travellers.map((player) => ({ player })))}是邪恶的旅行者：另外单独告诉${them}谁是恶魔，不告诉${them}爪牙是谁。`);
   }
 
-  // 恶魔信息 was done while there was no 爪牙信息: it does not turn up afterwards.
-  const { steps: done = {} } = getNight(game);
+  // 恶魔信息 was done, 爪牙信息 was not. When there was none then, or the night has ended, it does not turn up by itself:
+  // 恶魔信息 says that it is missing.
+  const { steps: done = {}, finished } = getNight(game);
   const [minionStep, demonStep] = [MINION_INFO, DEMON_INFO].map((id) => done[getStepKey({ role: { id } })] || {});
-  return steps.filter(({ role }) => role.id !== MINION_INFO || minionStep.status || !(demonStep.status === "done" && demonStep.alone));
+  if (minionStep.status || demonStep.status !== "done") return steps;
+  const isHidden = Boolean(demonStep.alone || finished);
+  const isMissing = steps.some(({ role }) => role.id === MINION_INFO);
+  return steps.filter(({ role }) => role.id !== MINION_INFO || !isHidden).map((item) => (isMissing && item.role.id === DEMON_INFO
+    ? { ...item, info: { ...item.info, missing: isHidden ? "hidden" : "open" } } : item));
 }
 
 /** A step that has been done stays, whatever the grimoire says since: somebody has been shown it. */
@@ -273,23 +280,40 @@ export const getInfoMessage = ({ info }, step = {}) => (step.status === "done" &
 export const formatInfoRecord = ({ info }, step = {}) =>
   String(text(step.message) ? step.message : step.status === "done" ? step.told ?? info.message : info.message).replace(/\n/g, "；");
 
+const isChanged = ({ info }, step) => step.status === "done" && step.told !== undefined && step.told !== info.message;
+// 爪牙信息 that is only still to come (恶魔信息 was done first) is nothing new: the list has it.
+const lacksMinionInfo = (item, step) => item.info.missing === "hidden" || (item.info.missing === "open" && isChanged(item, step));
+
 /** Why a confirmed step is to be looked at again: the grimoire says something else now. "" when it does not. */
-export function describeInfoChange({ info }, step = {}) {
-  if (step.status !== "done" || step.told === undefined || step.told === info.message) return "";
-  if (!text(step.message) && !text(step.told)) return "确认时还没有内容，现在有了：给他们看过以后再确认一次。";
-  return `和确认时不同：魔典改过，${info.message
-    ? `现在算出来是「${info.message.replace(/\n/g, "；")}」`
-    : "现在算不出要给他们看什么"}。下面仍是给他们看过的内容。`;
+export function describeInfoChange(item, step = {}) {
+  const { info } = item;
+  const lines = [];
+  if (isChanged(item, step)) {
+    lines.push(!text(step.message) && !text(step.told) ? "确认时还没有内容，现在有了：给他们看过以后再确认一次。"
+      : `和确认时不同：魔典改过，${info.message
+        ? `现在算出来是「${info.message.replace(/\n/g, "；")}」`
+        : "现在算不出要给他们看什么"}。下面仍是给他们看过的内容。`);
+  }
+  if (lacksMinionInfo(item, step)) {
+    lines.push(`现在还多出一步爪牙信息，没做过${info.missing === "hidden" ? "：再确认一次这一步，它就会出现" : ""}。`);
+  }
+  return lines.join("");
 }
 
+/** The same for 天亮前核对. */
+export const getInfoProblems = (item, step = {}) => [
+  ...(isChanged(item, step) ? ["和确认时不同"] : []),
+  ...(lacksMinionInfo(item, step) ? ["还多出一步爪牙信息，没做过"] : []),
+];
+
 /** Keeps what the step has shown with it, before it gets its status. Confirmed again after a change, that is kept as well. */
-export function confirmInfo(item, step, items) {
+export function confirmInfo(item, step) {
   const shown = text(step.message) ? step.message : getInfoMessage(item, step);
   step.told = item.info.message;
   if (shown === step.told || !text(shown)) delete step.message;
   else step.message = shown;
   delete step.alone;
-  if (item.role.id === DEMON_INFO && !items.some(({ role }) => role.id === MINION_INFO)) step.alone = true;
+  if (item.info.areStrangers) step.alone = true;
 }
 
 /** The step is no longer one that has been shown: skipped, or (`again`) to be done anew from what the grimoire says now. */

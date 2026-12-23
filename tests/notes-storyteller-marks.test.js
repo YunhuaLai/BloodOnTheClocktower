@@ -9,7 +9,7 @@ const { openGuide } = require("./fixtures/guide-page");
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
 const readRole = (id) => yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8"));
-const roles = ["r001", "r004", "r005", "r006", "r007", "r008", "r009", "r011", "r015", "r017", "r019", "r021", "r024", "r027", "r028", "r030", "r037", "r038", "r039", "r045", "r052", "r059", "r068", "r074", "r078", "r079", "r080", "r082", "r087", "r114", "r192", "r316", "r329", "r541", "r610", "r616"].map(readRole);
+const roles = ["r001", "r004", "r005", "r006", "r007", "r008", "r009", "r011", "r015", "r017", "r019", "r021", "r024", "r027", "r028", "r030", "r037", "r038", "r039", "r045", "r052", "r059", "r068", "r074", "r078", "r079", "r080", "r082", "r087", "r114", "r192", "r316", "r329", "r337", "r541", "r610", "r616"].map(readRole);
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
 
@@ -317,8 +317,8 @@ test("寡妇 keeps somebody drunk: kept as drunk", async (t) => {
 });
 
 test("保留 is only offered for whom the ability itself poisons", async (t) => {
-  // 狸猫, 忍者: himself. 天龙教: a neighbour of the one he chose. 村夫: one of them, at the setup.
-  for (const role of ["狸猫", "忍者", "天龙教", "村夫"]) {
+  // 狸猫, 忍者, 街头风琴手: himself. 村夫: one of them, at the setup.
+  for (const role of ["狸猫", "忍者", "街头风琴手", "村夫"]) {
     const page = await open(t, { ...SEATS, 6: role });
     page.choose("投毒者", 1);
     page.mark(1, "中毒");
@@ -327,6 +327,12 @@ test("保留 is only offered for whom the ability itself poisons", async (t) => 
     assert.doesNotMatch(page.rows().join(), /保留/, role);
     assert.match(page.step(), /请在魔典里手动标记/, role);
   }
+  // 天龙教: a neighbour of the one he chose, whoever that is.
+  const page = await open(t, { ...SEATS, 6: "天龙教" });
+  page.choose("投毒者", 1);
+  page.mark(1, "中毒");
+  page.goTo("天龙教");
+  assert.match(page.rows().join(), /1号 共情者: 保留，不自动恢复/);
 });
 
 test("寡妇 and 投毒者 on the same player: 保留 keeps the poison when 投毒者's is over", async (t) => {
@@ -706,6 +712,15 @@ test("普卡: the last one poisoned dies and recovers when the next is chosen", 
   assert.deepEqual([page.status(1), page.condition(1)], ["alive", "sober"], "kept alive, he recovers all the same");
   page.mark(1, "没有死亡");
   assert.equal(page.condition(1), "poisoned", "undecided again");
+
+  // The answer stays on the step, to be taken back, even when his condition is the storyteller's own by then.
+  page.mark(1, "没有死亡");
+  await byHand(page, 1, "condition", "drunk");
+  page.goTo("普卡");
+  assert.equal(page.rows()[0], "1号 共情者: 夜里死亡 没有死亡*");
+  page.mark(1, "没有死亡");
+  assert.deepEqual([page.status(1), page.condition(1)], ["alive", "drunk"]);
+  assert.equal(page.current().storyteller.marks.some((mark) => mark.playerId === page.player(1).id), false);
 });
 
 test("普卡's poison is over the next morning, even when its victim was executed before he could die of it", async (t) => {

@@ -257,6 +257,11 @@ test("罂粟种植者 poisoned after the demon has been shown the bluffs: nobody
   assert.equal(page.player(1).condition, "poisoned");
   assert.deepEqual(has(page), ["恶魔信息"]);
   assert.deepEqual(page.nights()[1].evilInfo, { impaired: {} });
+  // Not even when 恶魔信息 is confirmed once more.
+  page.goTo("恶魔信息");
+  page.tap("guide-done");
+  assert.deepEqual(has(page), ["恶魔信息"]);
+  assert.doesNotMatch(page.html(), /还多出一步/);
   toReview(page);
   assert.equal(line(page, "恶魔信息"), "不在场：士兵、送葬者、洗衣妇 ✓");
   assert.doesNotMatch(page.html(), /爪牙信息|(?:恶魔信息) · /);
@@ -358,6 +363,92 @@ test("a step that has been done neither goes nor comes when the characters chang
   assert.match(hints(other)[0], /^和确认时不同/);
   other.tap("guide-auto", "按现在的魔典重新告知");
   assert.deepEqual(has(other), ["爪牙信息", "恶魔信息"]);
+});
+
+// 天亮前核对, of the two steps.
+const reviewed = (page) => [...page.html().matchAll(/((?:爪牙|恶魔)信息 · [^<]*)</g)].map((match) => match[1]);
+const MISSING = "现在还多出一步爪牙信息，没做过";
+
+test("the minions filled in after 恶魔信息 was confirmed, and that confirmed once more: 爪牙信息 is still to be done", async (t) => {
+  const { 5: poisoner, 9: scarlet, ...others } = NINE;
+  const page = await open(t, others);
+  assert.deepEqual(has(page), ["恶魔信息"]);
+  page.goTo("恶魔信息");
+  page.tap("guide-done");
+  assert.equal("alone" in page.nights()[1].steps[keyOf("demon")], false, "there is no ability that keeps them apart");
+  page.player(5).trueRole = poisoner;
+  page.player(9).trueRole = scarlet;
+  page.render();
+  assert.deepEqual(has(page), ["爪牙信息", "恶魔信息"]);
+  page.goTo("恶魔信息");
+  assert.match(hints(page)[0], new RegExp(`^和确认时不同：.*${MISSING}。$`));
+  assert.deepEqual(reviewed(page), ["爪牙信息 · 尚未确认", "恶魔信息 · 和确认时不同、还多出一步爪牙信息，没做过"]);
+  page.tap("guide-done");
+  assert.deepEqual(reviewed(page), ["爪牙信息 · 尚未确认"]);
+  while (page.title() !== "第 1 步 · 爪牙信息") {
+    assert.doesNotMatch(page.title(), /都处理完了/);
+    page.tap("guide-skip");
+  }
+  assert.equal(page.message(), "恶魔：4号\n爪牙：5号、9号");
+  page.tap("guide-done");
+  assert.match(page.title(), /都处理完了/);
+  assert.deepEqual(reviewed(page), []);
+});
+
+test("罂粟种植者 by mistake, put right after 恶魔信息 was confirmed: it says that 爪牙信息 is missing, and brings it back", async (t) => {
+  // Without all three bluffs there is nothing in the message to differ.
+  for (const bluffs of [BLUFFS, ["士兵"]]) {
+    const page = await open(t, { ...NINE, 1: "罂粟种植者" }, { bluffs });
+    page.goTo("恶魔信息");
+    page.tap("guide-done");
+    page.player(1).trueRole = "共情者";
+    page.render();
+    assert.deepEqual(has(page), ["恶魔信息"], "not by itself");
+    toReview(page);
+    assert.match(reviewed(page).join(), /^恶魔信息 · .*还多出一步爪牙信息，没做过$/);
+    page.goTo("恶魔信息");
+    assert.match(hints(page)[0], new RegExp(`${MISSING}：再确认一次这一步，它就会出现。$`));
+    page.tap("guide-done");
+    assert.equal(page.title(), "第 1 步 · 爪牙信息");
+    assert.equal(page.message(), "恶魔：4号\n爪牙：5号、9号");
+    assert.ok(reviewed(page).includes("爪牙信息 · 尚未确认"));
+    page.tap("guide-done");
+    assert.match(page.title(), /都处理完了/);
+  }
+});
+
+test("the same once the night has ended: a look back says so, and the step can still be done", async (t) => {
+  // A minion without a step of his own, which would wait as well.
+  const { 9: scarlet, ...others } = NINE;
+  // Without all three bluffs there is nothing in the message to differ.
+  for (const [bluffs, reason] of [[BLUFFS, "和确认时不同"], [["士兵"], "结果没有填齐"]]) {
+    const page = await open(t, { ...others, 5: "厨师" }, { bluffs });
+    page.goTo("恶魔信息");
+    while (!/都处理完了/.test(page.title())) page.tap("guide-done");
+    page.tap("guide-finish");
+    Object.assign(page.current(), { phaseType: "night", phaseNumber: 1 });
+    page.render();
+    assert.doesNotMatch(page.html(), /还多出一步/);
+    page.player(9).trueRole = scarlet;
+    page.render();
+    assert.match(page.title(), /已结束/);
+    assert.deepEqual(has(page), ["恶魔信息"]);
+    assert.deepEqual(reviewed(page), [`恶魔信息 · ${reason}、还多出一步爪牙信息，没做过`]);
+    // Looked at again, the night is open again, with everything in it that is still to be done.
+    page.goTo("恶魔信息");
+    assert.deepEqual(has(page), ["爪牙信息", "恶魔信息"]);
+    page.tap("guide-done");
+    assert.equal(page.title(), "第 1 步 · 爪牙信息");
+  }
+});
+
+test("恶魔信息 done before 爪牙信息, by jumping there: nothing is said to be new", async (t) => {
+  const page = await open(t);
+  page.goTo("恶魔信息");
+  page.tap("guide-done");
+  page.goTo("恶魔信息");
+  assert.deepEqual(hints(page), []);
+  assert.deepEqual(reviewed(page), ["爪牙信息 · 尚未确认"]);
 });
 
 test("清空身份 starts the two steps again, and leaves the other steps", async (t) => {
