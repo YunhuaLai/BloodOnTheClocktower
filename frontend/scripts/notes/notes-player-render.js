@@ -6,7 +6,7 @@ import { getClaimPickerHint, getGameScript, isCustomRoleGame, isFreeRoleGame } f
 import { getDraftOrPlayer } from "../notes-state.js";
 import { noteAlignmentOptions, noteConditionOptions, noteStatusOptions, noteTagOptions, typeLabels } from "../state.js";
 import { escapeHtml, getOptionLabel, renderSelectOptions } from "../utils.js";
-import { formatPhaseLabel, getAliveCount, getSeatLabel, getTotalPlayerCount, isTravellerPlayer } from "./notes-core.js";
+import { formatPhaseLabel, getAliveCount, getSeatLabel, getTotalPlayerCount, isOwnSeat, isTravellerPlayer } from "./notes-core.js";
 import { getClaimedRole } from "./notes-role-info.js";
 import { renderRoleInfoInputs } from "./notes-role-info-panel.js";
 import { renderAcquiredAbilities } from "./notes-acquired-render.js";
@@ -230,7 +230,7 @@ function renderPlayerRoundtableSeat(player, game, index, selectedPlayer) {
   const role = getClaimedRole(draft, game);
   const angle = (360 / Math.max(game.players.length, 1)) * index - 90;
   const isSelected = player.id === selectedPlayer?.id;
-  const isSelf = player.seat === game.selfSeat;
+  const isSelf = isOwnSeat(player, game);
   const isTraveller = isTravellerPlayer(player);
   const isDead = draft.status !== "alive";
   const markerTokens = getPlayerTableMarkerTokens(draft, game);
@@ -367,7 +367,7 @@ function renderPlayerDetail(player, game) {
           ${renderSeatNameEditor(draft)}
         </div>
         <div class="notes-player-detail-side">
-          ${player.seat === game.selfSeat ? `<span class="notes-self-badge">自己</span>` : ""}
+          ${isOwnSeat(player, game) ? `<span class="notes-self-badge">自己</span>` : ""}
           ${isTravellerPlayer(player) ? `<span class="notes-self-badge notes-traveller-badge">旅行者</span>` : ""}
           <span class="notes-autosave-hint">自动保存</span>
           <button

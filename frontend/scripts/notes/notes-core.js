@@ -51,6 +51,11 @@ export function getAliveCount(game) {
   return game.players.filter((player) => player.status === "alive").length;
 }
 
+/** Whether the seat is the user's own. A storyteller sits at none, though such a game has selfSeat 1 all the same. */
+export function isOwnSeat(player, game) {
+  return game.mode !== "storyteller" && player.seat === game.selfSeat;
+}
+
 export function getPlayerLabel(player, game) {
   const name = String(player.name || "").trim();
   const seatLabel = isTravellerPlayer(player)
@@ -60,7 +65,7 @@ export function getPlayerLabel(player, game) {
     return `${seatLabel} ${name}`;
   }
 
-  if (player.seat === game.selfSeat) {
+  if (isOwnSeat(player, game)) {
     return `${seatLabel} 我`;
   }
 
