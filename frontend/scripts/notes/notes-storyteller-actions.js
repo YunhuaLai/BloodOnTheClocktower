@@ -12,7 +12,7 @@ import {
 import { renderNotesPage } from "./notes-shell.js";
 import { isStoryShielded } from "./notes-story-shield.js";
 import { endDealtMarks, settleMarks } from "./notes-storyteller-guide-marks.js";
-import { clearDealtSteps, hasDealtSteps } from "./notes-storyteller-guide-steps.js";
+import { clearDealtSteps, clearInfoSteps, hasDealtSteps } from "./notes-storyteller-guide-steps.js";
 
 export { setupCandidates };
 
@@ -322,6 +322,7 @@ export function clearStorytellerAssignments() {
     ...(game.storyteller || {}),
     bluffs: [],
   };
+  clearInfoSteps(game);
   settleMarks(game);
   saveNotesState();
   renderNotesPage();

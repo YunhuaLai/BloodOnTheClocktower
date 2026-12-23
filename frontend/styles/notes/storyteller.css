@@ -839,6 +839,10 @@
   font-size: 16px;
   line-height: 1.35;
 }
+/* Three in a row on a phone: every pixel goes to the name. */
+.story-guide-bluffs input {
+  padding-inline: 5px;
+}
 
 .story-guide-field textarea {
   display: block;

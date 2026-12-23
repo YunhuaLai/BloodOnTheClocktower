@@ -20,7 +20,17 @@ import { asOverlayRole, isPretendAbility } from "./notes-overlay-role.js";
 import { getOpenSeatPickerKey, getSeatPickerKey, renderSeatPicker, setOpenSeatPickerKey } from "./notes-role-info-seat-picker.js";
 import { isStoryShielded } from "./notes-story-shield.js";
 import { getRoleByLooseName } from "./notes-storyteller-actions.js";
-import { describeBluffs, withEvilInfo } from "./notes-storyteller-evil-info.js";
+import {
+  confirmInfo,
+  describeBluffs,
+  describeInfoChange,
+  formatInfoRecord,
+  getBluffProblems,
+  getInfoMessage,
+  reopenInfo,
+  settleEvilInfo,
+  withEvilInfo,
+} from "./notes-storyteller-evil-info.js";
 import {
   applyMark,
   describeEndingMarks,
@@ -41,7 +51,7 @@ import { createTruthRowRenderer } from "./notes-storyteller-truth-render.js";
 // - message: 实际告知 as rewritten by hand; blank means "as recorded" (see formatToldMessage).
 // - target: a target in words, for abilities without fields and in games from before the two were joined.
 // The key of a step is [player id, role id]; the fabled roles in play have no player ([null, role id]) and only a status,
-// 爪牙信息 and 恶魔信息 on the first night none either (notes-storyteller-evil-info.js).
+// 爪牙信息 and 恶魔信息 on the first night none either, and they keep what has been shown (notes-storyteller-evil-info.js).
 // Whom a step killed or poisoned is marked on the players themselves; game.storyteller.marks says which step did it
 // (night-marks.js).
 
@@ -253,8 +263,8 @@ function getResultGap(item, game, form) {
   return rows.some((row) => getResultCells(row).some(isFilled)) ? "part" : "none";
 }
 
-function getToldMessage(item, game) {
-  if (item?.info) return item.info.message;
+function getToldMessage(item, game, step) {
+  if (item?.info) return getInfoMessage(item, step);
   return item?.player ? formatToldMessage(buildNightRecord(item, game).form) : "";
 }
 
@@ -360,10 +370,10 @@ function renderWrittenTarget(item, game, target, hasForm) {
 // On a phone a line of the field holds about twelve characters.
 const getMessageRows = (text) => Math.min(text.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 12)), 0), 4);
 
-function renderMessageBox(message, told, placeholder) {
+function renderMessageBox(message, told, placeholder, shown = told) {
   const rewritten = !isBlank(message);
   const differs = rewritten && !isBlank(told) && message !== told;
-  const text = rewritten ? message : told;
+  const text = rewritten ? message : shown;
   return `
     <div class="story-guide-message">
       <label class="story-guide-field">
@@ -392,12 +402,18 @@ function renderToldMessage(item, form, message, told) {
 // 爪牙信息, 恶魔信息. The bluffs are the storyteller's own three (恶魔伪装 in the grimoire), to be filled in here as well.
 function renderInfoStep({ role, info }, game, step, index) {
   const status = { done: "已确认", skip: "已跳过" }[step.status];
+  const change = describeInfoChange({ info }, step);
+  const shown = getInfoMessage({ info }, step);
+  const canRedo = change && !info.isGone && (isBlank(step.message) ? shown : step.message) !== info.message;
+  const placeholder = info.hasBluffs && !info.isUndecided ? "填齐三个伪装后自动带出" : "写下要给玩家看的话";
   return `
     <div class="story-guide-title">
       <h3>第 ${index + 1} 步 · ${escapeHtml(role.name)}</h3>
       ${status ? `<em class="story-night-dormant">${status}</em>` : ""}
     </div>
     <p class="story-guide-reminder">${escapeHtml(info.reminder)}</p>
+    ${change ? `<p class="story-step-hint">${escapeHtml(change)}</p>` : ""}
+    ${canRedo ? guideButton("auto", "按现在的魔典重新告知") : ""}
     ${info.notes.map((note) => `<p class="story-step-hint">${escapeHtml(note)}</p>`).join("")}
     ${info.hasBluffs
       ? `<div class="story-guide-field">
@@ -408,7 +424,7 @@ function renderInfoStep({ role, info }, game, step, index) {
           <p class="story-guide-note" data-bluff-note>${escapeHtml(describeBluffs(game))}</p>
         </div>`
       : ""}
-    ${renderMessageBox(step.message, info.message, info.hasBluffs ? "填齐三个伪装后自动带出" : "写下要给玩家看的话")}
+    ${renderMessageBox(step.message, change ? "" : info.message, placeholder, shown)}
   `;
 }
 
@@ -502,7 +518,7 @@ function renderWalked(saved, game, items, keys, markRows) {
 }
 
 function formatStepRecord(item, game, step) {
-  if (item.info) return (step.message || item.info.message).replace(/\n/g, "；");
+  if (item.info) return formatInfoRecord(item, step);
   if (!item.player) return "传奇角色";
   const { form, abilityData, roleInfo } = buildNightRecord(item, game);
   const record = findRoleInfoRecord(roleInfo, game.phaseType, Number(game.phaseNumber));
@@ -521,7 +537,16 @@ function reviewNight(items, keys, steps = {}, game, markRows) {
     const item = entry.player && entry.dormantReason && diedAfterwards(entry, index, keys, game) ? { ...entry, dormantReason: "" } : entry;
     const note = getStepNote(item);
     const step = steps[keys[index]] || {};
-    if (item.info) return { ...item, missingResult: isBlank(step.message) && isBlank(item.info.message) ? "part" : "" };
+    if (item.info) {
+      return {
+        ...item,
+        missingResult: isBlank(formatInfoRecord(item, step)) ? "part" : "",
+        problems: [
+          ...(describeInfoChange(item, step) ? ["和确认时不同"] : []),
+          ...(item.info.hasBluffs ? getBluffProblems(game) : []),
+        ],
+      };
+    }
     if (!item.player || item.dormantReason) return { ...item, note, name: getStepName(item) };
     const { form, roleInfo } = buildNightRecord(item, game);
     if (isDeathAbilityOver(item, game, roleInfo)) return { ...item, note };
@@ -640,8 +665,9 @@ export function refreshToldMessage(game, target) {
   const item = items[nightProgress(items).keys.indexOf(root?.dataset.step)];
   const bluffNote = root?.querySelector?.("[data-bluff-note]");
   if (bluffNote) bluffNote.textContent = describeBluffs(game);
-  if (item && isBlank(game.storyteller?.nights?.[game.phaseNumber]?.steps?.[root.dataset.step]?.message)) {
-    field.value = getToldMessage(item, game);
+  const step = game?.storyteller?.nights?.[game.phaseNumber]?.steps?.[root?.dataset.step];
+  if (item && isBlank(step?.message)) {
+    field.value = getToldMessage(item, game, step);
     field.rows = getMessageRows(field.value);
   }
 }
@@ -703,6 +729,7 @@ export function runNightGuide(game, action, button) {
   if (action === "guide-mark") {
     const row = findMarkRow(markRows.flat(), button);
     if (!row) return "";
+    settleEvilInfo(game, items, saved, keys.indexOf(root.dataset.step));
     applyMark(game, row, button.dataset.mark);
     // Someone's death may bring in a step before this one (守鸦人): the guide stays where it is.
     if (root.dataset.step) (game.storyteller.nights ||= {})[game.phaseNumber] = { ...saved, steps, cursor: root.dataset.step };
@@ -719,7 +746,10 @@ export function runNightGuide(game, action, button) {
   const status = { "guide-done": "done", "guide-skip": "skip" }[action];
   if (drawn >= 0 && (status || action === "guide-auto")) {
     const step = steps[keys[drawn]] ||= {};
-    if (action === "guide-auto" || isBlank(step.message) || step.message === getToldMessage(items[drawn], game)) {
+    if (items[drawn].info) {
+      if (status === "done") confirmInfo(items[drawn], step, items);
+      else reopenInfo(step, action === "guide-auto");
+    } else if (action === "guide-auto" || isBlank(step.message) || step.message === getToldMessage(items[drawn], game)) {
       delete step.message;
     }
     if (status) step.status = status;
@@ -728,6 +758,7 @@ export function runNightGuide(game, action, button) {
     for (const key of pending) (steps[key] ||= {}).status = "skip";
   }
   saved.steps = steps;
+  settleEvilInfo(game, items, saved, status ? drawn : -1);
   saved.finished = action === "guide-finish";
   saved.cursor = status
     ? getNextStep(keys, steps, drawn)
