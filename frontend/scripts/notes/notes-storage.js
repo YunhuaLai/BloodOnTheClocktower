@@ -18,7 +18,8 @@ import {
   readBackup, readColdBodies,
 } from "./notes-cold-store.js";
 import { offlineCopyReads } from "./notes-offline-gate.js";
-import { packJson, packJsonPaced, unpackJson } from "./notes-pack.js";
+import { createPackMemory, packJson, packJsonPaced, unpackJson } from "./notes-pack.js";
+import { readOnce } from "./notes-snapshot-texts.js";
 import { readNotesRecord } from "./notes-spaces.js";
 
 /** 这一版能读的最高外层格式。 */
@@ -124,8 +125,12 @@ export function hasSlotBody(storage, spaceKey, { rev, inline }) {
 }
 
 // 除了阶段快照和换座记录，其余内容很小，每次都比较；那两样占九成体积，只比较是不是同一批对象。
-// 就地改快照的只有「修正历史判断」，它改的是当前对局，由 touched 走完整比较。
-export function outline({ phaseSnapshots, seatHistory, ...rest }) {
+// 快照只会整份换掉、不就地改（notes-replay.js）；当前对局仍由 touched 走完整比较。
+export function outline(game) {
+  return readOnce("outline", game, readOutline);
+}
+
+function readOutline({ phaseSnapshots, seatHistory, ...rest }) {
   return {
     text: JSON.stringify([rest, phaseSnapshots && Object.keys(phaseSnapshots), Boolean(seatHistory)]),
     parts: [...Object.values(phaseSnapshots || {}), ...(seatHistory || [])],
@@ -149,8 +154,16 @@ export function slotFor(game, known, { touched = false, schemaVersion, format = 
   const next = { id: game.id, rev: null, text: null, inline: false, game, schemaVersion, outline: now };
   if (format === 3) return next;
   // 从旧布局搬过来的对局核对一遍再存。
-  next.text = takePacked(next) ?? packJson(fullGame(next), { verify: !known?.rev });
+  next.text = takePacked(next) ?? packJson(fullGame(next), known?.rev ? { memory: packMemoryOf(game) } : { verify: true });
   return same && next.text === known.text ? known : next;
+}
+
+// 最近改的那一局上次打包时认出的子树。只留一局的。
+let packMemory = new WeakMap();
+
+function packMemoryOf(game) {
+  if (!packMemory.has(game)) packMemory = new WeakMap([[game, createPackMemory()]]);
+  return packMemory.get(game);
 }
 
 function takePacked({ game, outline: now }) {

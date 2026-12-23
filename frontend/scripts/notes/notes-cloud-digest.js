@@ -8,11 +8,14 @@
 
 import { normalizeGame } from "../notes-state.js";
 import { state } from "../state.js";
-import { createContentHash, gameContentChunks } from "./notes-cloud-merge.js";
+import { createContentHash, gameContentChunks, gameContentPieces, partContent } from "./notes-cloud-merge.js";
+import { checkSnapshot, readOnce } from "./notes-snapshot-texts.js";
 import { outline, sameOutline } from "./notes-storage.js";
 
-// 对局对象 → { roles, snapshots, seats, outline, prints, digest }。prints：每份快照 → 算摘要时它的指纹。不留 JSON 原文：
-// 几十局的快照加起来有十几 MB，会一直占着内存。
+// 对局对象 → { roles, snapshots, seats, outline, prints, steps, digest }。prints：每份快照 → 算摘要时它的指纹。不留 JSON
+// 原文：几十局的快照加起来有十几 MB，会一直占着内存。steps：每份快照算完时 { before, print, state }，即它前面那段文字和
+// 它自己的指纹、摘要算到哪里。摘要是从头到尾一路算下去的，前面都没变就能从那里接着算：改玩家的备注（排在快照后面）
+// 不用再把全部快照算一遍。
 const cache = new WeakMap();
 
 const rotate = (value, bits) => (value << bits) | (value >>> (32 - bits));
@@ -52,6 +55,15 @@ export function textFingerprint(text) {
   return `${a},${b},${c},${d}`;
 }
 
+/**
+ * 和从本机存储、从云端另一台设备读回来的一样的那份对局。内存里的可能内容相同而写法不同：少了只有 normalizeGame 才补上的键，
+ * 或者多了它会去掉的空值。直接拿来比，没人动过的局重新打开页面后就会显得改过：白白上传一次，或者和另一台设备的改动冲突。
+ * 所以摘要和上传都用这一份。它和原来的对局共用快照等部分，下一次 await 之前要用完。
+ */
+export function storedVersion(game) {
+  return readOnce("stored", game, () => normalizeGame(game, 0, { share: true }));
+}
+
 function lookup(game) {
   const known = cache.get(game);
   // normalizeGame 会按资料库筛掉不认识的角色，资料库重新加载过就不能再用。
@@ -61,7 +73,11 @@ function lookup(game) {
 }
 
 // 快照不会是 undefined；真有的话 String 让这里不报错，那一局每次都重算。
-const partPrint = (part) => textFingerprint(String(JSON.stringify(part)));
+function partPrint(part) {
+  const kept = checkSnapshot(part);
+  if (kept) return (kept.print ??= textFingerprint(kept.text));
+  return textFingerprint(String(JSON.stringify(part)));
+}
 const samePart = (known, part) => known.prints.get(part) === partPrint(part);
 
 // 每一步只处理一份快照，步与步之间可以让出主线程。快照的指纹和它进入摘要的内容在同一步里读，所以摘要总是和 prints
@@ -80,13 +96,28 @@ function* digestSteps(game) {
 
   const entry = {
     roles: state.roles, snapshots: game.phaseSnapshots, seats: game.seatHistory,
-    outline: outline(game), prints: new Map(), digest: "",
+    outline: outline(game), prints: new Map(), steps: [], digest: "",
   };
-  const hash = createContentHash();
-  // 和存储里读回来的一样，见 notes-cloud.js 的 storedVersion。
-  for (const { text, part } of gameContentChunks(normalizeGame(game, 0, { share: true }))) {
-    if (part !== undefined) entry.prints.set(part, partPrint(part));
-    hash.update(text);
+  let earlier = cache.get(game)?.steps || [];
+  let hash = createContentHash();
+  for (const { before, part } of gameContentPieces(storedVersion(game))) {
+    if (part === undefined) {
+      hash.update(before);
+      yield;
+      break;
+    }
+    const step = { before: textFingerprint(before), print: partPrint(part), state: null };
+    const known = earlier[entry.steps.length];
+    if (known?.before === step.before && known.print === step.print) {
+      step.state = known.state;
+      hash = createContentHash(known.state);
+    } else {
+      earlier = [];
+      hash.update(before + partContent(part));
+      step.state = hash.state();
+    }
+    entry.prints.set(part, step.print);
+    entry.steps.push(step);
     yield;
   }
   entry.digest = hash.digest();
@@ -118,7 +149,7 @@ export async function refreshGameDigest(game, pause) {
 /** 已经规整过、不会再变的对局（云端下载的正文）的摘要，分步算。 */
 export async function contentDigest(game, pause) {
   const hash = createContentHash();
-  for (const { text } of gameContentChunks(game)) {
+  for (const text of gameContentChunks(game)) {
     hash.update(text);
     await pause();
   }

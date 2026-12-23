@@ -3,8 +3,11 @@
 // 一段的长度：一帧是 16 毫秒，留一半给页面自己。
 const SLICE_MS = 8;
 
-function yieldToPage() {
-  if (globalThis.scheduler?.yield) return globalThis.scheduler.yield();
+export function yieldToPage() {
+  const { scheduler, document } = globalThis;
+  // 页面开着时排在画面更新后面：scheduler.yield 会抢在它前面，打的字要等好几段做完才显示出来。
+  if (scheduler?.postTask && document?.visibilityState === "visible") return scheduler.postTask(() => {}, { priority: "background" });
+  if (scheduler?.yield) return scheduler.yield();
   // 不用 setTimeout：切到后台的页面里它一秒（甚至一分钟）才跑一次，同步会拖很久。
   return new Promise((resolve) => {
     const { port1, port2 } = new MessageChannel();

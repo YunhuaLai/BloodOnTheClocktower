@@ -117,6 +117,15 @@ test("the fingerprint of a snapshot tells texts apart that differ in one place, 
       add(text.slice(0, at) + (text[at + 1] ?? "") + text[at] + text.slice(at + 2));
     }
   }
+  // 一份快照有几万字，正在打的字多半在最末尾：离开头再远，换一个字也要看得出来。
+  const long = JSON.stringify({ players: Array.from({ length: 900 }, (_, seat) => ({ seat, notes: "第一天说自己是外来者，后来改口，投票很谨慎" })) });
+  assert.ok(long.length > 40000);
+  for (let tail = 0; tail < 9; tail += 1) {
+    const text = long + "x".repeat(tail);
+    add(text);
+    for (const at of [0, 1, 20001, text.length - 9, text.length - 2, text.length - 1]) add(`${text.slice(0, at)}改${text.slice(at + 1)}`);
+    add(text.slice(0, -1) + "}}");
+  }
   const pick = randomSource(7);
   const words = ["一", "二", "{}", "[1,2]", "null", "\"a\"", "0", "00", ","];
   for (let round = 0; round < 20000; round += 1) add(Array.from({ length: pick(12) }, () => words[pick(words.length)]).join(""));
@@ -263,7 +272,7 @@ test("a long run of random edits in place always gives the digest of the current
   history.open(game);
   for (let step = 0; step < 600; step += 1) {
     const snapshots = Object.values(game.phaseSnapshots);
-    const kind = pick(9);
+    const kind = pick(11);
     if (kind === 0) game.title = `标题${pick(3)}`;
     else if (kind === 1) game.players[pick(5)].notes = `笔记${pick(3)}`;
     else if (kind === 2) snapshots[pick(snapshots.length)].players[0].notes = `就地${pick(3)}`;
@@ -272,6 +281,8 @@ test("a long run of random edits in place always gives the digest of the current
     else if (kind === 5) history.record(game, null);
     else if (kind === 6) history.move(game, pick(3) ? "undo" : "redo");
     else if (kind === 7) state.roles = pick(4) ? full : short;
+    else if (kind === 8) game.dayRecords[0].nominations[0].note = `提名${pick(3)}`; // 在摘要里排在快照前面
+    else if (kind === 9) game.phaseSnapshots = structuredClone(game.phaseSnapshots);
     if (pick(4) === 0) await cache.refreshGameDigest(game, async () => {});
     hits += cache.hasGameDigest(game) ? 1 : 0;
     assert.equal(cache.localGameDigest(game, { full: true }), expected(), `step ${step}, kind ${kind}`);

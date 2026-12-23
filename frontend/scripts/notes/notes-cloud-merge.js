@@ -46,12 +46,10 @@ function contentKeys(object) {
 }
 
 /**
- * The canonical JSON of a normalized game in pieces: { text, part }. Joined together they are what is digested.
- * `part` is the phase snapshot or seat record the piece was made from. Everything else, and which parts there are,
- * is read before the first piece is returned; a part is read when its own piece is asked for. So a game that is
- * edited between two pieces gives, for each part, exactly what was in it at that moment.
+ * The canonical JSON of a normalized game as [{ before, part }]: `part` is a phase snapshot or seat record (its JSON
+ * comes from partContent), `before` the text between it and the part before. The last one has the rest and no part.
  */
-export function* gameContentChunks(game) {
+export function gameContentPieces(game) {
   const pieces = []; // texts, and the parts between them as { part }
   let open = "{";
   for (const field of contentKeys(game)) {
@@ -78,17 +76,25 @@ export function* gameContentChunks(game) {
   }
   pieces.push(open === "{" ? "{}" : "}");
 
-  let text = "";
+  const joined = [{ before: "" }];
   for (const piece of pieces) {
-    if (typeof piece === "string") {
-      text += piece;
-      continue;
+    if (typeof piece === "string") joined.at(-1).before += piece;
+    else {
+      joined.at(-1).part = piece.part;
+      joined.push({ before: "" });
     }
-    text += JSON.stringify(canonical(piece.part));
-    yield { text, part: piece.part };
-    text = "";
   }
-  yield { text };
+  return joined;
+}
+
+export const partContent = (part) => JSON.stringify(canonical(part));
+
+/**
+ * The canonical JSON of a normalized game in chunks. Joined together they are what is digested. All but the parts is
+ * read before the first chunk is returned; a part is read when its own chunk is asked for.
+ */
+export function* gameContentChunks(game) {
+  for (const { before, part } of gameContentPieces(game)) yield part === undefined ? before : before + partContent(part);
 }
 
 // A compact FNV-1a 128-bit digest keeps the baseline small. It serves content comparison, not authentication.
@@ -100,10 +106,12 @@ const LIMB_MASK = 0x3fffff;
 const TOP_MASK = 0x3ffff;
 const PRIME_LOW = 315;
 
-export function createContentHash() {
+// state() is where the hash stands. A new one that starts from it goes on as if it had read the same text.
+export function createContentHash(from) {
   // 0x6c62272e07bb014262b821756295c58d
-  let limbs = [0x15c58d, 0x5d58a, 0x262b82, 0x2ec050, 0x272e07, 0x1b188];
+  let limbs = from || [0x15c58d, 0x5d58a, 0x262b82, 0x2ec050, 0x272e07, 0x1b188];
   return {
+    state: () => limbs,
     update(text) {
       const bytes = utf8.encode(text);
       let [a, b, c, d, e, f] = limbs;
@@ -136,7 +144,7 @@ export function createContentHash() {
 export function getGameDigest(game) {
   if (!game) return null;
   const hash = createContentHash();
-  for (const { text } of gameContentChunks(game)) hash.update(text);
+  for (const text of gameContentChunks(game)) hash.update(text);
   return hash.digest();
 }
 

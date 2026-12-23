@@ -44,12 +44,13 @@ export function savePhase(game, summary = null, correct = false) {
   const key = phaseIndex(end);
   const snapshots = game.phaseSnapshots ||= {};
   if (Boolean(snapshots[key]) !== correct) return false;
-  const snapshot = snapshots[key] ||= { ...references(game), at:end, summary:copy(summary) };
+  // Always a new object: whoever remembers a snapshot (undo, saving, sync) can tell by that whether it changed.
+  const snapshot = copy(snapshots[key]) || { ...references(game), at:end, summary:copy(summary) };
   for (const p of snapshot.players) {
     const current = game.players.find(item => item.id === p.id);
     if (current) Object.assign(p, copy(pick(current, judgement)));
   }
-  Object.assign(snapshot, copy(pick(game,"suspectedRoles inference")));
+  snapshots[key] = Object.assign(snapshot, copy(pick(game,"suspectedRoles inference")));
   return true;
 }
 export function advance(game, target, summary) {

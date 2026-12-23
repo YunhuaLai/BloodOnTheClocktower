@@ -140,3 +140,61 @@ test("without a place to stand the guide opens the first step nobody has looked 
   assert.equal(at({ [keys[0]]: { status: "skip" } }), 1);
   assert.equal(at({ [keys[0]]: { status: "skip" }, [keys[1]]: { status: "done" }, [keys[2]]: { status: "done" } }), 0);
 });
+
+// 大改动紧跟在打字后面：撤销一步正好回到打完字的样子，再撤销一步才轮到打的字。
+test("a deal, a planned setup, a mark, nightfall and dawn, right after typing, are each one step to undo", async (t) => {
+  const { page } = await openFirstNight(t, SEATS);
+  const { history } = await page.load("notes/notes-history.js");
+  const { applySetupPlan } = await page.load("notes/notes-storyteller-actions.js");
+  const text = () => JSON.stringify({ ...page.current(), updatedAt: "" });
+  const root = { querySelector: () => ({ selectedOptions: [] }) };
+  const plan = (action) => applySetupPlan({ closest: () => root, dataset: { index: "0" } }, action);
+  const field = { dataset: { notesField: "notes" }, matches: () => true };
+  const type = (letters) => {
+    document.activeElement = field;
+    for (const letter of letters) {
+      page.current().players[0].notes += letter;
+      page.notes.saveNotesState();
+    }
+  };
+  const steps = {
+    random: () => page.tap("random-assign-roles"),
+    plan: () => plan("plan-apply"),
+    mark: () => page.tap("guide-mark", "中毒"),
+    dawn: () => page.tap("guide-finish"),
+    nightfall: () => page.tap("begin-night"),
+  };
+  page.state.notes.ui.playerEditSession = null;
+  history.open(page.current());
+  const run = (name) => {
+    const untyped = text();
+    type("先记一笔");
+    const typed = text();
+    const count = history.changes();
+    // 焦点还留在输入框里：一次点按不能并进打的字。
+    document.activeElement = null;
+    steps[name]();
+    const done = text();
+    assert.notEqual(done, typed, name);
+    assert.equal(history.changes(), count + 1, name);
+    page.tap("undo");
+    assert.equal(text(), typed, name);
+    page.tap("undo");
+    assert.equal(text(), untyped, name);
+    page.tap("redo");
+    page.tap("redo");
+    assert.equal(text(), done, name);
+  };
+  plan("plan-generate");
+  run("plan");
+  run("random");
+  Object.entries(SEATS).forEach(([seat, role]) => { page.player(Number(seat)).trueRole = role; });
+  page.notes.saveNotesState();
+  page.render();
+  page.goTo("投毒者");
+  page.tap("pick-seat", "3");
+  run("mark");
+  while (page.buttons().some((item) => item.dataset.notesAction === "guide-skip")) page.tap("guide-skip");
+  run("dawn");
+  run("nightfall");
+});
