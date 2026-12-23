@@ -220,9 +220,13 @@ test("红唇女郎: the demon executed with enough alive, she takes over from th
   assert.match(hint(page), /没有恶魔存活.* 8号 红唇女郎：恶魔死亡时有 9 名玩家存活，由他接任。/);
   assert.doesNotMatch(hint(page), /如果有人接任恶魔/);
   assert.deepEqual(heirButton(page).map((button) => button.textContent), ["8号 接任小恶魔"]);
+  const { getSettlementPrefill } = await page.load("replay/settlement-prefill.js");
+  const getWinner = () => getSettlementPrefill(page.current()).winner;
+  assert.equal(getWinner(), "", "not certain while she should have taken over");
   const before = saved(page);
   const nights = structuredClone(page.nights());
   page.tap("heir-succeed", "8号");
+  assert.equal(getWinner(), "");
   assert.deepEqual([page.player(8).trueRole, page.player(8).newRoleNight], ["小恶魔", 3]);
   assert.equal(hint(page), "");
   assert.match(heirBar(page), /^8号 红唇女郎接任小恶魔/);
