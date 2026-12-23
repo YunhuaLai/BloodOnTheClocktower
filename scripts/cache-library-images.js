@@ -51,11 +51,16 @@ function parseArgs(argv) {
         return { ...options, id: value };
       }
 
+      if (key === "--host") {
+        return { ...options, host: value };
+      }
+
       return options;
     },
     {
       dryRun: false,
       force: false,
+      host: "",
       id: "",
       kind: "roles",
       limit: 0,
@@ -109,7 +114,8 @@ function buildJobs(data, options) {
     const items = config
       .getItems(data)
       .filter((item) => item?.id && isRemoteImage(item.image))
-      .filter((item) => !options.id || item.id === options.id);
+      .filter((item) => !options.id || item.id === options.id)
+      .filter((item) => !options.host || new URL(String(item.image).trim()).hostname === options.host);
 
     return items.map((item) => ({
       id: item.id,
@@ -127,7 +133,7 @@ async function fetchWithTimeout(url) {
   try {
     return await fetch(url, {
       headers: {
-        "User-Agent": "botc-encyclopedia-image-cache/0.1",
+        "User-Agent": "Mozilla/5.0 (compatible; image-cache/0.1)",
       },
       signal: controller.signal,
     });

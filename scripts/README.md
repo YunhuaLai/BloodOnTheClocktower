@@ -119,6 +119,9 @@ npm run ability-review:audit -- --script=s001,s002,s003
 - `--kind=roles|scripts|all`：选择缓存角色、剧本或全部图片，默认是 `roles`。
 - `--limit=<数量>`：限制本次处理数量。
 - `--id=<id>`：只处理指定角色或剧本。
+- `--host=<域名>`：只处理放在这个网站上的图片。
+
+存下来的图放在 `frontend/assets/scripts/`（或 `roles/`），文件名是 `<id>.<扩展名>`。有这个文件时页面用它，YAML 的 `image` 仍写原网址作出处，文件删掉就退回原网址。图片会公开下发，只存许可允许的：目前是 Unsplash 上免费可用的照片（Unsplash License），用 `--kind=scripts --host=images.unsplash.com` 下载，网址里写 `w=900&h=675&q=75`（页面上最窄的比例是 4:3）。角色图片没有页面显示，不用存。换图要先改 YAML 再加 `--force` 重新下载。
 
 ## 内部模块
 
