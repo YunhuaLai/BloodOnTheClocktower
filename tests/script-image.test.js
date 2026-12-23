@@ -30,6 +30,15 @@ test("a script without a picture gets a block with the first character of its na
   assert.match(renderScriptImage({ name: "" }), />\?<\/span>$/);
 });
 
+test("a logo stored here is marked, so that it is shown whole; photos and other sites' pictures are not", async (t) => {
+  const { renderScriptImage } = await loadModule(t);
+  const classes = (image, className) => renderScriptImage({ name: "甲", image }, { className }).match(/^<img(?: class="([^"]*)")?/)[1];
+  assert.equal(classes("/assets/scripts/s012.webp"), "script-image-logo");
+  assert.equal(classes("/assets/scripts/s012.webp", "detail-image"), "detail-image script-image-logo");
+  assert.equal(classes("/assets/scripts/s001.jpg", "detail-image"), "detail-image");
+  assert.equal(classes("https://x.test/assets/scripts/s012.webp"), undefined);
+});
+
 test("a picture carries what its replacement needs, escaped", async (t) => {
   const { renderScriptImage } = await loadModule(t);
   const html = renderScriptImage({ name: '"><b>甲', image: 'https://x.test/a.png?"><i>' }, { lazy: true });

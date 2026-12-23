@@ -1,4 +1,4 @@
-// 板子配图有些存在本站（frontend/assets/scripts/），多数是外部图床的链接，常常失效（证书过期、图被删、图床下线）。
+// 已上架板子的配图存在本站（frontend/assets/scripts/），草稿板子的多数是外部图床的链接，常常失效（证书过期、图被删、图床下线）。
 // 打不开的，以及没有配图的板子，统一换成一块写着板名首字的色块，大小和图片一样，不留浏览器的裂图图标。
 // renderScriptImage 只拼 HTML（服务端直出详情页也用它）；在浏览器里换图的是 watchScriptImages。
 import { escapeHtml } from "./utils.js";
@@ -7,6 +7,9 @@ import { escapeHtml } from "./utils.js";
 function getInitial(name) {
   return [...String(name || "")].find((char) => /[\p{L}\p{N}]/u.test(char)) || "?";
 }
+
+// 存在本站的配图里，标志存成 .webp（透明底），要完整显示；照片存成 .jpg，铺满裁切。
+const LOGO = /^\/assets\/scripts\/[^/]+\.webp$/;
 
 function placeholderClass(className) {
   return ["script-image-missing", className].filter(Boolean).join(" ");
@@ -18,7 +21,8 @@ export function renderScriptImage(script, { className = "", lazy = false } = {})
   if (!image) {
     return `<span class="${escapeHtml(placeholderClass(className))}" aria-hidden="true">${initial}</span>`;
   }
-  return `<img${className ? ` class="${escapeHtml(className)}"` : ""} src="${escapeHtml(image)}" alt="${escapeHtml(script.name)}氛围图"
+  const classes = [className, LOGO.test(image) ? "script-image-logo" : ""].filter(Boolean).join(" ");
+  return `<img${classes ? ` class="${escapeHtml(classes)}"` : ""} src="${escapeHtml(image)}" alt="${escapeHtml(script.name)}氛围图"
     data-initial="${initial}"${lazy ? ' loading="lazy"' : ""} decoding="async" />`;
 }
 
