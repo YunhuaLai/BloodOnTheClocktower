@@ -17,7 +17,7 @@ import { toggleStoryShield } from "./notes-story-shield.js";
 import { getGuideField, refreshToldMessage, runNightGuide, updateNightGuideDraft } from "./notes-storyteller-guide.js";
 import { markScreenChange } from "./notes-storyteller-tap-guard.js";
 import { finishSettingUp, isSeatEditorBeside, isSettingUp } from "./notes-storyteller-view.js";
-import { handleTimelineAction } from "./notes-timeline-actions.js";
+import { movePhase } from "./notes-timeline-actions.js";
 
 export { openNextGuideSeat } from "./notes-storyteller-guide.js";
 
@@ -42,10 +42,10 @@ function showOnScreen(selector) {
   (document.querySelector(ENDING) || document.querySelector(selector))?.scrollIntoView?.({ block: "start", behavior: "instant" });
 }
 
-// The same step as the + in the header, snapshot of the ended phase included.
+// The same step as the + in the header, but for the questions it asks at the end of a night: the guide has asked them.
 function advancePhase(notes) {
   notes.ui.activeTab = "storyteller";
-  handleTimelineAction("advance-phase", { dataset: { step: "1" } }, getActiveGame());
+  movePhase(getActiveGame(), 1);
 }
 
 /**
