@@ -1,6 +1,7 @@
 import { escapeHtml } from "../utils.js";
 import { formatPhaseLabel } from "./notes-core.js";
 import { getDayRecord, hasDayPublicSummary, resolveDayExecution } from "./notes-day-records.js";
+import { getNightDeathSeats } from "./notes-death.js";
 
 // One tap from the day into the night (and back, for a night without a guide): the same step as the + in
 // the header (advance-phase), placed where the storyteller's thumb is when the phase ends.
@@ -14,25 +15,39 @@ function describeDay(game) {
   return seat ? `今天处决 ${seat}号` : tied ? "今天平票，无人处决" : "今天无人处决";
 }
 
-/** `ended`, `begun`: who recovers and who is poisoned again at dusk (notes-storyteller-guide-marks.js), for the storyteller's page only. */
-export function renderNightfallBar(game, { ended = "", begun = "" } = {}) {
+/** What the storyteller announces in the morning: who is marked as having died in the night before. */
+function describeLastNight(game) {
+  const seats = getNightDeathSeats(game, Number(game.phaseNumber) || 1);
+  return seats.length ? `昨夜死亡：${seats.map((seat) => `${seat}号`).join("、")}` : "昨夜无人死亡";
+}
+
+/**
+ * The day in a few lines. For the storyteller's own page (`isOwnPage`) also who died last night, the way to the
+ * nominations, and who recovers or is poisoned again at dusk (`ended`, `begun`: notes-storyteller-guide-marks.js); the
+ * bar on 时间线 stands under the nominations, and that page is looked at with the players.
+ */
+export function renderNightfallBar(game, { isOwnPage = false, ended = "", begun = "" } = {}) {
   if (game.mode !== "storyteller" || game.phaseType !== "day") {
     return "";
   }
   const night = formatPhaseLabel("night", Number(game.phaseNumber) + 1);
   return `
     <section class="story-phase-bar" data-story-day>
-      <p><strong>${escapeHtml(describeDay(game))}</strong><span>入夜前核对处决、死亡和状态到期。</span>${ended ? `<span>入夜时恢复：${escapeHtml(ended)}</span>` : ""}${begun ? `<span>入夜时重新生效：${escapeHtml(begun)}</span>` : ""}</p>
-      <button type="button" class="primary-link" data-notes-action="begin-night">入夜 · 进入${escapeHtml(night)}</button>
+      <p>${isOwnPage ? `<strong>${escapeHtml(describeLastNight(game))}</strong>` : ""}<strong>${escapeHtml(describeDay(game))}</strong><span>入夜前核对处决、死亡和状态到期。</span>${ended ? `<span>入夜时恢复：${escapeHtml(ended)}</span>` : ""}${begun ? `<span>入夜时重新生效：${escapeHtml(begun)}</span>` : ""}</p>
+      <div class="story-phase-actions">
+        ${isOwnPage ? '<button type="button" class="secondary-link" data-notes-action="switch-tab" data-tab="timeline" data-show="nominations">去记提名</button>' : ""}
+        <button type="button" class="primary-link" data-notes-action="begin-night">入夜 · 进入${escapeHtml(night)}</button>
+      </div>
     </section>
   `;
 }
 
-export function renderDaybreakBar(game) {
+/** `isQuiet`: the characters are still being chosen, so the day is not what comes next. */
+export function renderDaybreakBar(game, { isQuiet = false } = {}) {
   return `
     <section class="story-phase-bar">
       <p><span>天亮前核对死亡和状态到期。</span></p>
-      <button type="button" class="primary-link" data-notes-action="begin-day">天亮 · 进入${escapeHtml(formatPhaseLabel("day", game.phaseNumber))}</button>
+      <button type="button" class="${isQuiet ? "secondary-link" : "primary-link"}" data-notes-action="begin-day">天亮 · 进入${escapeHtml(formatPhaseLabel("day", game.phaseNumber))}</button>
     </section>
   `;
 }

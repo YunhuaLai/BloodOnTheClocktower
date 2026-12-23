@@ -66,7 +66,8 @@ function getNightOrderForGame(game, assignedRoles) {
     return previewOrder
       .map((roleId, index) => {
         const role = getRoleById(roleId);
-        return role
+        // Nobody has a character yet, so no traveller is in play either.
+        return role && role.type !== "traveller"
           ? {
               player: null,
               role,

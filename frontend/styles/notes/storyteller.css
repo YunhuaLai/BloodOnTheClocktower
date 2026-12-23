@@ -15,9 +15,19 @@
   border-radius: 8px;
 }
 
-.story-privacy-bar > div {
-  display: grid;
-  gap: 3px;
+/* One line of text and one row of buttons: it stands above everything on the storyteller's page. */
+.story-privacy-bar {
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.story-privacy-bar p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+  margin: 0;
+  font-size: 14px;
 }
 
 .story-privacy-bar span,
@@ -35,7 +45,10 @@
 
 .story-privacy-actions .primary-link,
 .story-privacy-actions .secondary-link {
+  flex: 1 1 auto;
+  min-height: 44px;
   margin: 0;
+  padding-inline: 10px;
   justify-content: center;
 }
 
@@ -116,7 +129,101 @@
 
 .story-toolbar-actions .primary-link,
 .story-toolbar-actions .secondary-link {
+  min-height: 44px;
   margin: 0;
+}
+
+.story-toolbar-actions .story-setup-start {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.story-setup-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* 开局配置 once the game is under way: one line above the seats, with what is still wrong about it. */
+.story-setup-fold {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.story-setup-fold > summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  color: var(--muted);
+  font-size: 13px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.story-setup-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.story-setup-fold > summary strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.story-setup-fold > summary strong::before {
+  content: "▸";
+  margin-right: 6px;
+}
+
+.story-setup-fold[open] > summary strong::before {
+  content: "▾";
+}
+
+.story-setup-fold > summary:focus-visible {
+  outline: 3px solid rgba(var(--red-rgb), 0.24);
+  outline-offset: 2px;
+}
+
+.story-setup-fold-body {
+  display: grid;
+  gap: 12px;
+  padding: 4px 12px 12px;
+}
+
+.story-planner {
+  border-top: 1px solid var(--line);
+}
+
+.story-planner > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 800;
+  list-style: none;
+  cursor: pointer;
+}
+
+.story-planner > summary::-webkit-details-marker {
+  display: none;
+}
+
+.story-planner > summary::before {
+  content: "▸";
+  margin-right: 6px;
+}
+
+.story-planner[open] > summary::before {
+  content: "▾";
+}
+
+.story-planner > p {
+  margin-top: 0;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .story-grimoire-meta {
@@ -453,6 +560,49 @@
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 8px;
+}
+
+/* The same fields in a sheet: its heading stays in sight, and two fields share a row even on a phone. */
+.story-player-sheet .notes-sheet-panel {
+  padding-top: 0;
+}
+
+.story-player-sheet .notes-sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -16px;
+  padding: 10px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.story-player-sheet .story-grimoire-inspector {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.story-player-sheet .story-inspector-title {
+  align-items: center;
+}
+
+.story-player-sheet .story-inspector-title .secondary-link {
+  min-height: 44px;
+  margin: 0;
+}
+
+.story-player-sheet .story-inspector-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Under 16px a phone zooms the page in when the field is tapped. */
+.story-player-sheet .note-field :is(input, select) {
+  font-size: 1rem;
+}
+
+.story-player-sheet :is(.note-checkbox, .note-tag, .note-icon-button) {
+  min-height: 44px;
 }
 
 .story-inspector-title {
@@ -918,7 +1068,7 @@
 }
 
 .story-guide :is(.primary-link, .secondary-link),
-.story-phase-bar .primary-link {
+.story-phase-bar :is(.primary-link, .secondary-link) {
   justify-content: center;
   min-height: 44px;
   margin: 0;
@@ -1036,6 +1186,16 @@
 .story-phase-bar span {
   color: var(--muted);
   font-size: 13px;
+}
+
+.story-phase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.story-phase-actions .primary-link {
+  flex: 1 1 auto;
 }
 
 .story-public-board {

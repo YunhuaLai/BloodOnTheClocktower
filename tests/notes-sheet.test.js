@@ -50,8 +50,8 @@ function createDom() {
   };
   global.window = {
     scrollY: 0,
-    scrollTo: (x, y) => {
-      dom.scrolledTo = y;
+    scrollTo: ({ top }) => {
+      dom.scrolledTo = top;
     },
   };
   global.document = {
@@ -146,6 +146,48 @@ test("closing onto another page (no trigger left) unlocks without moving scroll;
   sheet.syncNotesSheet();
   sheet.releaseNotesSheet();
   assert.equal(dom.locked(), false);
+});
+
+test("what was tapped is back in its place on the screen, even if the page above it has grown", async (t) => {
+  const dom = createDom();
+  const sheet = await loadSheet(t);
+  const at = (top) => Object.assign(dom.trigger("story-player"), { getBoundingClientRect: () => ({ top }) });
+  const seat = at(300);
+  dom.triggers = [seat];
+  window.scrollY = 900;
+  sheet.noteSheetTrigger("story-player", seat);
+  dom.sheet = dom.makeSheet("story-player");
+  sheet.syncNotesSheet();
+
+  dom.triggers = [at(340)];
+  dom.sheet = null;
+  sheet.syncNotesSheet();
+  assert.equal(dom.scrolledTo, 940);
+});
+
+test("a sheet hidden together with its page (防窥) still returns to where it was opened", async (t) => {
+  const dom = createDom();
+  const sheet = await loadSheet(t);
+  const seats = [dom.trigger("story-player"), dom.trigger("story-player")];
+  dom.triggers = seats;
+  window.scrollY = 900;
+  sheet.noteSheetTrigger("story-player", seats[1]);
+  dom.sheet = dom.makeSheet("story-player");
+  sheet.syncNotesSheet();
+
+  // The page is hidden, too short to be scrolled, and shown again with the sheet still open.
+  Object.assign(dom, { sheet: null, triggers: [] });
+  window.scrollY = 0;
+  sheet.syncNotesSheet();
+  assert.equal(dom.locked(), false);
+  Object.assign(dom, { sheet: dom.makeSheet("story-player"), triggers: seats });
+  sheet.syncNotesSheet();
+  assert.equal(dom.locked(), true);
+
+  dom.sheet = null;
+  sheet.syncNotesSheet();
+  assert.equal(dom.scrolledTo, 900);
+  assert.equal(dom.activeElement, seats[1]);
 });
 
 test("Esc closes the open sheet, but not while an input method is composing; Tab wraps inside", async (t) => {

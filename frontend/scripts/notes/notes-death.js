@@ -136,6 +136,20 @@ export function formatDeathPhaseLabel(phaseType, phaseNumber) {
   return `第 ${phaseNumber} ${phaseType === "night" ? "夜" : "天"}`;
 }
 
+/**
+ * Seats of the players marked as having died on night `nightNumber`, in seat order. A death nobody is to know of
+ * (night-effects.js isHiddenDeath) is not marked, so it is not among them.
+ */
+export function getNightDeathSeats(game, nightNumber) {
+  return (game?.players || [])
+    .filter((player) => {
+      const death = normalizeDeath(player.death, player.status);
+      return death?.phaseType === "night" && death.phaseNumber === Number(nightNumber) && ["night", "unknown"].includes(death.cause);
+    })
+    .map((player) => Number(player.seat))
+    .sort((left, right) => left - right);
+}
+
 // Selectable death phases: night 1 up to the game's current phase.
 export function getDeathPhaseChoices(game, death = null) {
   const currentNumber = normalizePhaseNumber(game?.phaseNumber) || 1;

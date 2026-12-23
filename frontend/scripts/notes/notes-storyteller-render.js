@@ -14,11 +14,14 @@ import { ensureRoleInfoMatchesClaim, formatRoleInfoPairText, formatRoleInfoRowTe
 import { getAssignedSetupAlertRoles, getRoleByLooseName, getCoverNotes, getOverlayMarkers, getRoleSetupNotes, getScriptIdentityOverlayRoles } from "./notes-storyteller-actions.js";
 import { asOverlayRole, findOverlayRole, getShownAlignment, splitMarkers } from "./notes-overlay-role.js";
 import { getAllowedSetup, isCoveringRole, isRandomAssignableRole } from "./notes-setup-planner.js";
+import { renderNotesSheet } from "./notes-sheet.js";
 import { isStoryShielded } from "./notes-story-shield.js";
+import { isInfoNight } from "./notes-storyteller-evil-info.js";
 import { getStepHint, getStepNote, renderGuide, renderNightRecord } from "./notes-storyteller-guide.js";
 import { describePhaseMarks } from "./notes-storyteller-guide-marks.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
 import { renderDaybreakBar, renderNightfallBar } from "./notes-storyteller-phase-bar.js";
+import { countAssigned, isSeatEditorBeside, isSettingUp } from "./notes-storyteller-view.js";
 
 export { nightProgress, runNightGuide, updateNightGuideDraft } from "./notes-storyteller-guide.js";
 export { getNightDormantReason } from "./notes-storyteller-night-order.js";
@@ -105,16 +108,14 @@ function renderSetupCounts(setup) {
     </div>`;
 }
 
+const countBluffs = (storyteller) => storyteller.bluffs.filter((value) => String(value || "").trim()).length;
+
 function renderStorytellerSetupChecklist(game, storyteller, setup) {
-  const residents = game.players.filter((player) => !isTravellerPlayer(player));
-  const assignedCount = residents.filter((player) =>
-    Boolean(String(player.trueRole || "").trim()),
-  ).length;
+  const residents = getResidentPlayers(game);
+  const assignedCount = countAssigned(game);
   const countsMatch = setup.every((item) => item.ok);
   const matchText = setup.every((item) => item.isStandard) ? "类型人数符合标准配置" : "类型人数符合配置（含角色增减）";
-  const bluffCount = (storyteller.bluffs || []).filter((value) =>
-    Boolean(String(value || "").trim()),
-  ).length;
+  const bluffCount = countBluffs(storyteller);
   const specialCount =
     getScriptIdentityOverlayRoles(game).length + getAssignedSetupAlertRoles(game).length;
   const items = [
@@ -158,10 +159,10 @@ function renderStorytellerPrivacyBar(game) {
   const hidden = isStoryShielded(game);
   return `
     <section class="story-privacy-bar${hidden ? " is-active" : ""}">
-      <div>
+      <p>
         <strong>${hidden ? "私密信息已遮挡" : "私密信息可见"}</strong>
         <span>${hidden ? "身份、伪装、标记、夜间流程和时间线里的私密记录均已隐藏。" : "递手机或共享屏幕前建议开启遮罩。"}</span>
-      </div>
+      </p>
       <div class="story-privacy-actions">
         <button
           type="button"
@@ -330,12 +331,12 @@ function renderStorytellerSetupAlerts(game) {
   `;
 }
 
+// Beside the seats somebody's fields are always shown; the sheet belongs to the seat that was tapped.
 function getStorytellerSelectedPlayer(game) {
-  return (
-    game.players.find((player) => player.id === state.notes.ui.selectedPlayerId) ||
-    game.players[0] ||
-    null
-  );
+  const { selectedPlayerId, playerSheetOpen } = state.notes.ui;
+  const selected = game.players.find((player) => player.id === selectedPlayerId) || null;
+  if (isSeatEditorBeside()) return selected || game.players[0] || null;
+  return playerSheetOpen ? selected : null;
 }
 
 function getStorytellerMarkerTokens(player, game) {
@@ -387,7 +388,7 @@ function renderGrimoireSeat(player, game, index, selectedPlayer) {
       data-seat-angle="${angle}"
       data-notes-action="select-story-player"
       data-player-id="${escapeHtml(player.id)}"
-      aria-pressed="${isSelected ? "true" : "false"}"
+      ${isSeatEditorBeside() ? `aria-pressed="${isSelected ? "true" : "false"}"` : 'data-sheet-trigger="story-player" aria-haspopup="dialog"'}
     >
       <span class="story-seat-number">${player.seat}</span>
       <span class="story-seat-name">${escapeHtml(player.name || (isTraveller ? "旅行者" : "未命名"))}</span>
@@ -411,10 +412,6 @@ function renderGrimoireInspector(player, game) {
     return "";
   }
 
-  const draft = getDraftOrPlayer(player);
-  const role = getStorytellerRole(draft, game);
-  const alignment = getAlignment(draft, game);
-
   return `
     <aside class="story-grimoire-inspector" data-player-id="${escapeHtml(player.id)}">
       <div class="story-inspector-title">
@@ -422,14 +419,50 @@ function renderGrimoireInspector(player, game) {
           <p class="eyebrow">座位 ${player.seat}</p>
           <h3>${escapeHtml(player.name || `${player.seat}号位`)}</h3>
         </div>
-        ${renderStoryRoleToken(draft, game)}
+        ${renderStoryRoleToken(getDraftOrPlayer(player), game)}
       </div>
+      ${renderInspectorFields(player, game)}
+    </aside>
+  `;
+}
+
+// The same fields where the page has no room beside the seats: a sheet over it, opened by the seat. It covers the
+// page's 防窥, so it has its own.
+function renderStoryPlayerSheet(player, game) {
+  return renderNotesSheet({
+    id: "story-player",
+    label: `${player.seat}号位`,
+    title: `${player.seat}号位${player.name ? ` · ${escapeHtml(player.name)}` : ""}`,
+    closeAction: "close-story-player",
+    className: "story-player-sheet",
+    scrollKey: `story-player:${player.id}`,
+    body: `
+      <div class="story-grimoire-inspector" data-player-id="${escapeHtml(player.id)}">
+        <div class="story-inspector-title">
+          ${renderStoryRoleToken(getDraftOrPlayer(player), game)}
+          <button type="button" class="secondary-link" data-notes-action="privacy">防窥</button>
+        </div>
+        ${renderInspectorFields(player, game)}
+      </div>
+    `,
+  });
+}
+
+function renderInspectorFields(player, game) {
+  const draft = getDraftOrPlayer(player);
+  const role = getStorytellerRole(draft, game);
+  const alignment = getAlignment(draft, game);
+  // Most changes draw the page again: the control that was used keeps the focus (renderGamePage in notes-shell.js).
+  const focusKey = (field) => `data-focus-key="${escapeHtml(`story-player:${player.id}:${field}`)}"`;
+
+  return `
       <div class="story-inspector-grid">
         <label class="note-field">
           <span>真实身份</span>
           <input
             data-player-id="${escapeHtml(player.id)}"
             data-field="trueRole"
+            ${focusKey("trueRole")}
             list="roleNameList"
             value="${escapeHtml(draft.trueRole)}"
             placeholder="输入或搜索身份"
@@ -440,7 +473,7 @@ function renderGrimoireInspector(player, game) {
         </label>
         <label class="note-field">
           <span>真实阵营</span>
-          <select data-player-id="${escapeHtml(player.id)}" data-field="trueAlignment">
+          <select data-player-id="${escapeHtml(player.id)}" data-field="trueAlignment" ${focusKey("trueAlignment")}>
             ${renderSelectOptions(storytellerAlignmentOptions, ["good", "evil"].includes(alignment) ? alignment : "good")}
           </select>
         </label>
@@ -448,13 +481,13 @@ function renderGrimoireInspector(player, game) {
       <div class="story-inspector-grid">
         <label class="note-field">
           <span>真实状态</span>
-          <select data-player-id="${escapeHtml(player.id)}" data-field="status">
+          <select data-player-id="${escapeHtml(player.id)}" data-field="status" ${focusKey("status")}>
             ${renderSelectOptions(storytellerStatusOptions, ["alive", "night-dead", "executed"].includes(draft.status) ? draft.status : "alive")}
           </select>
         </label>
         <label class="note-field">
           <span>真实醉毒</span>
-          <select data-player-id="${escapeHtml(player.id)}" data-field="condition">
+          <select data-player-id="${escapeHtml(player.id)}" data-field="condition" ${focusKey("condition")}>
             ${renderSelectOptions(storytellerConditionOptions, ["sober", "poisoned", "drunk"].includes(draft.condition) ? draft.condition : "sober")}
           </select>
         </label>
@@ -467,6 +500,7 @@ function renderGrimoireInspector(player, game) {
           type="checkbox"
           data-player-id="${escapeHtml(player.id)}"
           data-field="newRoleFirstNight"
+          ${focusKey("newRoleFirstNight")}
           ${draft.newRoleFirstNight ? "checked" : ""}
         />
         <span>新入场首夜</span>
@@ -485,13 +519,92 @@ function renderGrimoireInspector(player, game) {
         <small class="notes-acquired-summary">${escapeHtml(getAcquiredAbilitySummary(draft, game, "storyteller"))}</small>
         <p>${escapeHtml(role?.ability || "选择身份后显示能力。")}</p>
       </div>
-    </aside>
   `;
 }
 
-function renderStorytellerGrimoire(game) {
-  const selectedPlayer = getStorytellerSelectedPlayer(game);
+// 随机分配, what to check and to place by hand, 伪装 and 智能身份配置: everything about the setup but the seats themselves.
+function renderSetupControls(game, setup, { canStart = false } = {}) {
+  const storyteller = getStorytellerState(game);
+  const assigned = countAssigned(game);
+  const isComplete = assigned === getResidentPlayers(game).length;
+  // 随机分配 stays the first button whatever has been dealt: tapped again and again, it must not turn into 开始首夜.
+  return `
+    <div class="story-toolbar-actions">
+      <button type="button" class="${isComplete ? "secondary-link" : "primary-link"}" data-notes-action="random-assign-roles">随机分配</button>
+      <button type="button" class="secondary-link" data-notes-action="clear-assignments">清空</button>
+      ${canStart && assigned ? `<button type="button" class="${isComplete ? "primary-link" : "secondary-link"} story-setup-start" data-notes-action="start-first-night">开始首夜</button>` : ""}
+    </div>
+    <div class="story-grimoire-meta">
+      ${renderSetupCounts(setup)}
+      ${renderStorytellerSetupChecklist(game, storyteller, setup)}
+      <div class="story-grimoire-bluffs">
+        <span>恶魔伪装</span>
+        ${Array.from({ length: 3 }, (_, index) => `
+          <input
+            list="roleNameList"
+            data-storyteller-bluff="${index}"
+            value="${escapeHtml(storyteller.bluffs[index] || "")}"
+            placeholder="伪装 ${index + 1}"
+            aria-label="恶魔伪装 ${index + 1}"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+          />
+        `).join("")}
+      </div>
+      ${renderStorytellerSetupAlerts(game)}
+    </div>
+    ${renderPlanner(game)}
+  `;
+}
+
+function renderSetupPanel(game) {
+  return `
+    <section class="story-console-panel story-setup-panel">
+      <div class="story-panel-header">
+        <div>
+          <p class="eyebrow">开局</p>
+          <h2>分配身份</h2>
+        </div>
+      </div>
+      <p class="story-setup-hint">随机分配，或点下面的座位逐个选身份。</p>
+      ${renderSetupControls(game, getStorytellerSetupSummary(game), { canStart: true })}
+    </section>
+  `;
+}
+
+// What still has to be put right, for the line that stays on the page when the setup is folded away. 特殊配置 is not in
+// it: a script with 酒鬼 always has such a reminder, and one that asks for something shows in the counts as well.
+function getSetupProblems(game, setup) {
+  const missing = getResidentPlayers(game).length - countAssigned(game);
+  if (missing) return [`${missing} 人还没有身份`];
+  const bluffs = countBluffs(getStorytellerState(game));
+  return [
+    ...setup.filter((item) => !item.ok).map((item) => `${item.label} ${formatCount(item)}`),
+    ...(isInfoNight(game) && bluffs < 3 ? [`恶魔伪装 ${bluffs}/3`] : []),
+  ];
+}
+
+// The setup once the game is under way.
+function renderSetupFold(game) {
   const setup = getStorytellerSetupSummary(game);
+  const problems = getSetupProblems(game, setup);
+  return `
+    <details class="story-setup-fold" data-details-key="story-setup">
+      <summary>
+        <strong>开局配置</strong>
+        ${problems.length
+          ? problems.map((text) => `<span class="story-count is-warn">! ${escapeHtml(text)}</span>`).join("")
+          : `<span>${escapeHtml(setup.map((item) => `${item.label} ${item.actual}`).join(" · "))}</span>`}
+      </summary>
+      <div class="story-setup-fold-body">${renderSetupControls(game, setup)}</div>
+    </details>
+  `;
+}
+
+function renderStorytellerGrimoire(game, settingUp) {
+  const selectedPlayer = getStorytellerSelectedPlayer(game);
+  const isBeside = isSeatEditorBeside();
   const storyteller = getStorytellerState(game);
 
   return `
@@ -503,31 +616,11 @@ function renderStorytellerGrimoire(game) {
         </div>
         <div class="story-toolbar-actions">
           <button type="button" class="secondary-link" data-notes-action="host-room">多人房间</button>
-      <button type="button" class="secondary-link" data-notes-action="open-board">打开同设备公共屏幕</button>
-          <button type="button" class="primary-link" data-notes-action="random-assign-roles">随机分配</button>
-          <button type="button" class="secondary-link" data-notes-action="clear-assignments">清空</button>
+          <button type="button" class="secondary-link" data-notes-action="open-board">打开同设备公共屏幕</button>
         </div>
       </div>
 
-      <div class="story-grimoire-meta">
-        ${renderSetupCounts(setup)}
-        ${renderStorytellerSetupChecklist(game, storyteller, setup)}
-        ${renderStorytellerSetupAlerts(game)}
-        <div class="story-grimoire-bluffs">
-          <span>伪装</span>
-          ${Array.from({ length: 3 }, (_, index) => `
-            <input
-              list="roleNameList"
-              data-storyteller-bluff="${index}"
-              value="${escapeHtml(storyteller.bluffs[index] || "")}"
-              placeholder="伪装 ${index + 1}"
-              autocomplete="off"
-              autocapitalize="off"
-              spellcheck="false"
-            />
-          `).join("")}
-        </div>
-      </div>
+      ${settingUp ? "" : renderSetupFold(game)}
 
       <div class="story-grimoire-layout">
         <div class="story-grimoire-board" aria-label="说书人魔典座位盘">
@@ -542,8 +635,9 @@ function renderStorytellerGrimoire(game) {
             )
             .join("")}
         </div>
-        ${renderGrimoireInspector(selectedPlayer, game)}
+        ${isBeside ? renderGrimoireInspector(selectedPlayer, game) : ""}
       </div>
+      ${!isBeside && selectedPlayer ? renderStoryPlayerSheet(selectedPlayer, game) : ""}
 
       <label class="note-field note-field--wide">
         <span>开局备注</span>
@@ -678,7 +772,7 @@ function renderStorytellerManualPanel(game) {
   `;
 }
 
-function renderNightOrderPanel(game) {
+function renderNightOrderPanel(game, settingUp = false) {
   const nightRoles = getNightOrderRoles(game);
   const estimated = getGameScript(game)?.nightOrderEstimated
     ? '<p class="notes-setup-script-status notes-setup-script-status--warn">夜序为推算结果，请按原剧本核对后唤醒玩家。</p>'
@@ -690,8 +784,9 @@ function renderNightOrderPanel(game) {
     return `<section class="story-console-panel story-guide-panel">${estimated}${guide}</section>`;
   }
 
+  const daybreakBar = game.phaseType === "night" ? renderDaybreakBar(game, { isQuiet: settingUp }) : "";
   return `
-    ${game.phaseType === "night" ? renderDaybreakBar(game) : ""}
+    ${settingUp ? "" : daybreakBar}
     <section class="story-console-panel">
       <div class="story-panel-header">
         <div>
@@ -735,6 +830,7 @@ function renderNightOrderPanel(game) {
           : `<div class="empty-state">暂无夜晚提醒。</div>`
       }
     </section>
+    ${settingUp ? daybreakBar : ""}
   `;
 }
 
@@ -799,7 +895,7 @@ function renderPlanner(game) {
       <button type="button" class="secondary-link" data-notes-action="plan-apply" data-index="${index}">复核后随机分配</button>
     </article>`;
   }
-  return `<details class="story-console-panel" data-details-key="story-planner" data-planner>
+  return `<details class="story-planner" data-details-key="story-planner" data-planner>
     <summary>智能身份配置 · ${game.players.filter(p => !isTravellerPlayer(p)).length} 名常驻玩家</summary>
     <p>支持 5–15 人。按标准人数和已收录的人数增减（外来者、爪牙、恶魔）筛选。身份覆盖、相克及其他特殊组合请人工复核。</p>
     <div class="story-night-record-grid">
@@ -835,15 +931,21 @@ export function renderStorytellerTab(game) {
     `;
   }
 
-  // The night's steps come first while it is night; by day the grimoire does, under the way into the night.
-  const isNight = game.phaseType === "night";
+  // First what comes next: giving out the characters, then the night's steps while it is night; by day the grimoire,
+  // under the way into the night.
+  const settingUp = isSettingUp(game);
+  const isNightFirst = game.phaseType === "night" && !settingUp;
+  const first = settingUp
+    ? renderSetupPanel(game)
+    : isNightFirst
+      ? renderNightOrderPanel(game)
+      : renderNightfallBar(game, { isOwnPage: true, ...describePhaseMarks(game) });
   return `
     <div class="story-console">
       ${renderStorytellerPrivacyBar(game)}
-      ${isNight ? renderNightOrderPanel(game) : renderNightfallBar(game, describePhaseMarks(game))}
-      ${renderStorytellerGrimoire(game)}
-      ${renderPlanner(game)}
-      ${isNight ? "" : renderNightOrderPanel(game)}
+      ${first}
+      ${renderStorytellerGrimoire(game, settingUp)}
+      ${isNightFirst ? "" : renderNightOrderPanel(game, settingUp)}
       ${renderPublicBoardPanel(game)}
     </div>
   `;

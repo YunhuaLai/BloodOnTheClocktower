@@ -937,6 +937,8 @@
 
 .notes-tab-content {
   margin-top: 12px;
+  /* Room for the sticky stage bar when a tab is shown from its start (notes-room-actions.js). */
+  scroll-margin-top: 84px;
 }
 
 .notes-panel,

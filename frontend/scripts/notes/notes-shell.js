@@ -22,6 +22,7 @@ import { renderShareReceivePage, renderSharePanel } from "./notes-share-render.j
 import { renderNotesSheet, syncNotesSheet } from "./notes-sheet.js";
 import { isStoryShielded } from "./notes-story-shield.js";
 import { renderStorytellerTab } from "./notes-storyteller-render.js";
+import { onSeatEditorMove } from "./notes-storyteller-view.js";
 import { renderUnreadNotice } from "./notes-unread-notice.js";
 import { parseTimelinePhase, rememberTimelineGroupState, renderInferenceTab, renderTimelineTab } from "./notes-timeline-render.js";
 
@@ -1458,6 +1459,13 @@ export function applySeatAngles(root) {
 // Crossing the two-column width redraws an open game in the other layout.
 splitLayoutMedia?.addEventListener?.("change", () => {
   if (app?.querySelector?.(".notes-shell:not(.notes-private)")) {
+    renderNotesPage();
+  }
+});
+
+// The storyteller's seats: the fields of a seat move between the page and a sheet.
+onSeatEditorMove(() => {
+  if (getActiveGame()?.mode === "storyteller" && app?.querySelector?.(".notes-shell:not(.notes-private)")) {
     renderNotesPage();
   }
 });
