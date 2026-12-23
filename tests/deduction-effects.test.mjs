@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
 import { checkObservation } from "../frontend/scripts/deduction/checkers.js";
 import { extractObservations } from "../frontend/scripts/deduction/observations.js";
-import { collectEffects, redHerringOf, validateWorldEffect, worldEffectsOf } from "../frontend/scripts/deduction/effects.js";
+import { collectEffects, redHerringOf, validateWorldEffect, validateWorldEffects, worldEffectsOf } from "../frontend/scripts/deduction/effects.js";
 import { demonAt } from "../frontend/scripts/deduction/timeline.js";
 import { generateWorlds, makeWorld, registrationView, viewAt } from "../frontend/scripts/deduction/worlds.js";
 
@@ -77,6 +77,23 @@ test("world effect entries are validated field by field", () => {
   assert.match(
     validateWorldEffect({ type: "malfunction_source", victims: "recorded", trigger: "source_death" }).join(),
     /recorded/,
+  );
+  // Whom he has to choose for it, and for good: only what the night guide alone works with.
+  const forGuide = { type: "malfunction_source", when: "chosen_demon", lasts: "permanent" };
+  assert.deepEqual(["recorded", "source"].flatMap((victims) => validateWorldEffect({ ...forGuide, victims })), []);
+  // Whoever poisons himself does so by whom he chose, or he would do it every time he acts (忍者).
+  assert.match(validateWorldEffect({ type: "malfunction_source", victims: "source" }).join(), /source requires when/);
+  assert.match(validateWorldEffect({ type: "malfunction_source", victims: "source", when: "all_in_play" }).join(), /source requires when/);
+  // One poisoning of others and one of himself (堇菜): the guide could not tell two of a kind apart.
+  const [others, himself] = [{ type: "malfunction_source" }, { type: "malfunction_source", victims: "source", when: "chosen_evil" }];
+  assert.deepEqual([[others], [himself], [others, himself, { type: "red_herring" }]].flatMap(validateWorldEffects), []);
+  assert.deepEqual([[others, others], [himself, himself, others]].map((list) => validateWorldEffects(list).length), [1, 1]);
+  assert.match(validateWorldEffect(forGuide).join(), /when requires victims recorded or source/);
+  assert.match(validateWorldEffect({ ...forGuide, when: undefined }).join(), /lasts permanent requires victims recorded or source/);
+  assert.match(validateWorldEffect({ ...forGuide, victims: "source", when: "chosen_minion" }).join(), /when/);
+  assert.match(
+    validateWorldEffect({ type: "malfunction_source", victims: "source", trigger: "source_death" }).join(),
+    /source cannot have a trigger/,
   );
   assert.match(validateWorldEffect({ type: "malfunction_source", fromNight: 1.5 }).join(), /fromNight must be an integer/);
   assert.match(

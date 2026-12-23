@@ -119,4 +119,11 @@ abilityData:
     status: world_effect
     source: manual
     effectType: alignment_role_change
-    note: 选中恶魔会交换角色与阵营。
+    note: 选中恶魔会交换角色与阵营，原恶魔整局中毒，不受舞蛇人之后的死活和醉毒影响。
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_night
+        victims: recorded
+        when: chosen_demon
+        lasts: permanent
+        state: poisoned

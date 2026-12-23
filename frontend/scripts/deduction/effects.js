@@ -5,11 +5,15 @@
 //       scope: one_player_per_night  # value of every field is its default
 //         | one_player_per_game | one_player_per_trigger | every_victim
 //       victims: anyone | townsfolk_neighbours | choosers_of_source
-//         | recorded               # whoever the step's record names, by a rule nothing here models: for the
-//                                  # night guide alone, inference keeps to the fallback below
+//         | recorded | source      # whoever the step's record names, by a rule nothing here models, or the
+//                                  # source himself: for the night guide alone, inference keeps to the
+//                                  # fallback below
+//       when: chosen_demon | chosen_evil | chosen_not_townsfolk | all_in_play   # what the choice has to be
+//                                  # for it to happen; only with those two. source needs one of the first three
 //       trigger: source_death | minion_executed | minion_killed_at_night   # none: at will
 //       lasts: until_dusk | until_next_night | until_changed | until_tomorrow_dusk | three_nights
 //         | while_source_alive | rest_of_game     # all but rest_of_game end when the source dies
+//         | permanent              # whatever becomes of the source; only with recorded or source
 //       fromNight: 2                 # it cannot act before this night
 //       victimDies: next_night       # the victim dies of it, unless something saves them
 //       state: poisoned | drunk      # wording only
@@ -28,7 +32,7 @@
 //     - type: red_herring            # one good player always registers as this to the holder's ability
 //       registersAs: demon
 //
-// Fallback: a role with the coarse effectType poison_drunk but no worldEffects (or only `recorded` ones)
+// Fallback: a role with the coarse effectType poison_drunk but no worldEffects (or only guide-only ones)
 // allows a generic, dearer "may malfunction" hypothesis, so custom scripts are no worse off than before.
 // scripts/validate-library-data.js checks the YAML against WORLD_EFFECT_SPEC.
 
@@ -37,10 +41,11 @@ const REGISTRATIONS = ["good", "evil", "townsfolk", "outsider", "minion", "demon
 const WORLD_EFFECT_SPEC = {
   malfunction_source: {
     scope: { enum: ["one_player_per_night", "one_player_per_game", "one_player_per_trigger", "every_victim"] },
-    victims: { enum: ["anyone", "townsfolk_neighbours", "choosers_of_source", "recorded"] },
+    victims: { enum: ["anyone", "townsfolk_neighbours", "choosers_of_source", "recorded", "source"] },
+    when: { enum: ["chosen_demon", "chosen_evil", "chosen_not_townsfolk", "all_in_play"] },
     trigger: { enum: ["source_death", "minion_executed", "minion_killed_at_night"] },
     lasts: {
-      enum: ["until_dusk", "until_next_night", "until_changed", "until_tomorrow_dusk", "three_nights", "while_source_alive", "rest_of_game"],
+      enum: ["until_dusk", "until_next_night", "until_changed", "until_tomorrow_dusk", "three_nights", "while_source_alive", "rest_of_game", "permanent"],
     },
     fromNight: { integer: true },
     victimDies: { enum: ["next_night"] },
@@ -69,6 +74,9 @@ const WORLD_EFFECT_SPEC = {
 };
 
 const WORLD_EFFECT_TYPES = Object.keys(WORLD_EFFECT_SPEC);
+
+/** Whether only the night guide can do anything with the poisoning: inference has no way to tell whom it hits, or when. */
+const isGuideOnly = ({ victims }) => ["recorded", "source"].includes(victims);
 
 /** Problems with one worldEffects entry, as strings (empty when valid). */
 function validateWorldEffect(effect) {
@@ -128,11 +136,31 @@ function validateWorldEffect(effect) {
     errors.push("(malfunction_source) lasts until_changed requires scope one_player_per_night");
   }
 
-  if (effect.type === "malfunction_source" && effect.victims === "recorded" && effect.trigger) {
-    errors.push("(malfunction_source) victims recorded cannot have a trigger");
+  if (effect.type === "malfunction_source" && isGuideOnly(effect) && effect.trigger) {
+    errors.push(`(malfunction_source) victims ${effect.victims} cannot have a trigger`);
+  }
+
+  if (effect.type === "malfunction_source" && !isGuideOnly(effect) && (effect.when || effect.lasts === "permanent")) {
+    errors.push(`(malfunction_source) ${effect.when ? "when" : "lasts permanent"} requires victims recorded or source`);
+  }
+
+  if (effect.type === "malfunction_source" && effect.victims === "source" && !String(effect.when).startsWith("chosen_")) {
+    errors.push("(malfunction_source) victims source requires when: chosen_demon, chosen_evil or chosen_not_townsfolk");
   }
 
   return errors;
+}
+
+/**
+ * Problems between the worldEffects entries of one role. The night guide tells its poisonings apart by whom they hit, so
+ * there is one of others at most, and one of the source himself (堇菜 has both).
+ */
+function validateWorldEffects(effects) {
+  const sources = effects.filter((effect) => effect?.type === "malfunction_source");
+  const own = sources.filter((effect) => effect.victims === "source").length;
+  return own > 1 || sources.length - own > 1
+    ? ["may have only one malfunction_source with victims source, and one without"]
+    : [];
 }
 
 function worldEffectsOf(role) {
@@ -142,9 +170,9 @@ function worldEffectsOf(role) {
     : [];
 }
 
-/** The world effects that inference can reason with: not a poisoning whose victim only the night's record names. */
+/** The world effects that inference can reason with. */
 function modelledEffectsOf(role) {
-  return worldEffectsOf(role).filter((effect) => effect.victims !== "recorded");
+  return worldEffectsOf(role).filter((effect) => !isGuideOnly(effect));
 }
 
 function isDegradedMalfunctionRole(role) {
@@ -281,5 +309,6 @@ export {
   modelledEffectsOf,
   redHerringOf,
   validateWorldEffect,
+  validateWorldEffects,
   worldEffectsOf,
 };

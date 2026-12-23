@@ -25,7 +25,7 @@
 - 旅行者维护在 `travellerIds` 中；传奇角色维护在 `fabledIds` 中；只属于特定剧本的标记或信息片维护在 `tokenIds` 中
 - 后端会从 `roleIds` 反向派生普通角色的 `scriptIds`、`scriptNames`、`script` 和 `scriptId`
 - `scripts` 中的 `author`、`logo`、`description`、`townsfolkName`、`additional` 对应官方 JSON 的 `_meta`
-- `scripts.nightOrder.first` 和 `scripts.nightOrder.other` 使用角色 id 的有序数组；导出官方 JSON 时由它们生成角色的 `firstNight` / `otherNight` 数字
+- `scripts.nightOrder.first` 和 `scripts.nightOrder.other` 使用角色 id 的有序数组；导出官方 JSON 时由它们生成角色的 `firstNight` / `otherNight` 数字。已上架的板子写了夜序时，原文写了「每个夜晚*」的恶魔必须在里面（写「每个夜晚，」的首夜也要有），否则夜间向导没有他的步骤（`validate:data` 会报错）
 - `roles` 中的 `edition`、`image`、`flavor`、`setup`、`reminders`、`remindersGlobal`、`firstNightReminder`、`otherNightReminder` 对应官方角色对象字段
 - `roles.setupMeta` 是本站说书人/随机分配用字段，不导出到官方 JSON
 - `setupMeta.randomAssignable: false` 表示不能直接随机分配该角色标记，例如酒鬼、提线木偶
@@ -80,20 +80,21 @@
   | 字段 | 可选值 | 例子 |
   | --- | --- | --- |
   | `scope` 一次影响几个人 | `one_player_per_night` 每夜一人；`one_player_per_game` 整局一人；`one_player_per_trigger` 每次触发一人（必须写 `trigger`）；`every_victim` 符合条件的所有人 | 水手；侍臣；亡骨魔；诺-达鲺 |
-  | `victims` 谁会受影响 | `anyone` 任何人；`townsfolk_neighbours` 来源（有爪牙触发时是那名爪牙）两侧最近的镇民；`choosers_of_source` 当夜用自己的能力选择了来源的玩家；`recorded` 按这一步记录的玩家或角色，只供夜间向导使用（见下），不能写 `trigger` | 普卡；诺-达鲺、亡骨魔；莽夫；蚀疫魔、蛊雕 |
+  | `victims` 谁会受影响 | `anyone` 任何人；`townsfolk_neighbours` 来源（有爪牙触发时是那名爪牙）两侧最近的镇民；`choosers_of_source` 当夜用自己的能力选择了来源的玩家；`recorded` 按这一步记录的玩家或角色；`source` 来源自己。后两个只供夜间向导使用（见下），不能写 `trigger` | 普卡；诺-达鲺、亡骨魔；莽夫；蚀疫魔、蛊雕；忍者 |
+  | `when` 选中的人要满足什么才发生（不写就是总会发生） | 只能和 `recorded`、`source` 一起写：`chosen_demon` 选中恶魔；`chosen_evil` 选中邪恶玩家；`chosen_not_townsfolk` 选中的不是镇民；`all_in_play` 选的角色都在场 | 舞蛇人；堇菜；忍者；地外生命★ |
   | `trigger` 由什么触发 | `source_death` 来源死亡；`minion_executed` 爪牙被处决；`minion_killed_at_night` 爪牙夜里死亡 | 心上人；吟游诗人；亡骨魔 |
-  | `lasts` 持续到什么时候 | `until_dusk` 次日黄昏；`until_next_night` 下一夜（夜间向导：那一夜轮到来源时他醉毒，就顺延到他能行动的下一夜）；`until_changed` 来源换目标为止（`scope` 只能是 `one_player_per_night`）；`until_tomorrow_dusk` 触发后下一个白天的黄昏；`three_nights` 三夜三天；`while_source_alive` 来源活着期间；`rest_of_game` 整局。除 `rest_of_game` 和来源死亡才触发的以外，来源一死就提前结束，不用另写；原文写明「即使你已死亡」的写 `rest_of_game`。来源自己醉酒、中毒或失去能力时，夜间向导让受影响的玩家恢复，写了 `rest_of_game` 也一样，只有原文写明「即使你失去能力」的除外（向导读原文，不用另写） | 投毒者；普卡；麻醉师；吟游诗人；侍臣；哲学家、诺-达鲺；心上人 |
+  | `lasts` 持续到什么时候 | `until_dusk` 次日黄昏；`until_next_night` 下一夜（夜间向导：那一夜轮到来源时他醉毒，就顺延到他能行动的下一夜）；`until_changed` 来源换目标为止（`scope` 只能是 `one_player_per_night`）；`until_tomorrow_dusk` 触发后下一个白天的黄昏；`three_nights` 三夜三天；`while_source_alive` 来源活着期间；`rest_of_game` 整局；`permanent` 整局，而且来源之后死亡、醉毒、换了角色都不恢复（只能和 `recorded`、`source` 一起写）。除 `rest_of_game`、`permanent` 和来源死亡才触发的以外，来源一死就提前结束，不用另写；原文写明「即使你已死亡」的写 `rest_of_game`。来源自己醉酒、中毒或失去能力时，夜间向导让受影响的玩家恢复，写了 `rest_of_game` 也一样，只有原文写明「即使你失去能力」的除外（向导读原文，不用另写） | 投毒者；普卡；麻醉师；吟游诗人；侍臣；哲学家、诺-达鲺；心上人；舞蛇人 |
   | `fromNight` 第几夜起才能行动 | 正整数 | 旅店老板写 `2` |
   | `victimDies` 受影响的人会死 | `next_night` 下一夜死亡 | 普卡 |
   | `state` 醉酒还是中毒（只影响文案） | `poisoned`、`drunk` | 水手写 `drunk` |
 
   来源由谁持有看角色类型：爪牙占一个爪牙座位；恶魔必须是当时的恶魔，且全局只能有一个恶魔身份；善良角色由自称它的善良玩家持有，没有就由身份未知的善良玩家持有；谁都没有自称时，也可能是某名善良玩家隐瞒了身份（代价更高）。
 
-  受害者由规则决定、上面的字段表达不了（左侧下一名镇民、被杀者的邻座等），但这一步的记录里写着是谁时，写 `victims: recorded`：夜间向导照样给出按钮并按 `lasts` 恢复，推理仍当作没有数据。记录里也看不出是谁的不要写。
+  受害者由规则决定、上面的字段表达不了（左侧下一名镇民、被杀者的邻座等），但这一步的记录里写着是谁时，写 `victims: recorded`：夜间向导照样给出按钮并按 `lasts` 恢复，推理仍当作没有数据。记录里也看不出是谁的不要写。来源自己中毒或醉酒的写 `victims: source`，必须同时写 `when`（`all_in_play` 除外），按钮标在来源自己身上，自己造成的中毒不会反过来取消这次效果。写了 `when` 的，选的人不满足条件时没有按钮，只写明这次不会发生；可能被当作别的类型或阵营的（陌客、间谍，读 `misregistration`）仍有按钮，由说书人决定。一个角色可以有两条效果，一条影响别人、一条影响自己（堇菜），每种最多一条：来源自己中了自己的毒，就失去能力，影响别人的那条随即结束。
 
   夜间向导从这一步的记录里找受影响的玩家：先看「目标」里的座位（当晚会死的除外），没有可选的座位时看「结果」里的座位；选的是角色时，找扮演该角色的玩家。`recorded` 优先看名称里带「毒」「醉」的字段。标签带「猜」的不算（解谜大师的「猜测醉酒者」），这样的角色仍提示说书人手动标记。
 
-  只标了 `effectType: poison_drunk`、没有写 `worldEffects`（或只写了 `victims: recorded`）的角色在场时，推理只能用代价更高的通用"可能失能"假设。`effectType` 不限于 `status: world_effect`：既能被记录信息、又会让人中毒的角色可以是 `status: candidate`（或 `manual`、`supported`）加 `effectType: poison_drunk`。`sync-deduction-profiles.js` 重新推断推理画像时会保留手写的 `worldEffects`。
+  只标了 `effectType: poison_drunk`、没有写 `worldEffects`（或只写了 `victims: recorded`、`source`）的角色在场时，推理只能用代价更高的通用"可能失能"假设。`effectType` 不限于 `status: world_effect`：既能被记录信息、又会让人中毒的角色可以是 `status: candidate`（或 `manual`、`supported`）加 `effectType: poison_drunk`。`sync-deduction-profiles.js` 重新推断推理画像时会保留手写的 `worldEffects`。
 
 注意：
 

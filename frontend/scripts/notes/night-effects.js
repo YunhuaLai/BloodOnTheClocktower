@@ -115,6 +115,30 @@ export function getVictimCells(role, effect, cells) {
   return open.filter((cell) => !isSeatField(cell.field) || cell.section === (isChosen ? "target" : "result"));
 }
 
+const getRegistrations = (role) => (role?.abilityData?.deduction?.worldEffects || [])
+  .flatMap((effect) => (effect?.type === "misregistration" ? effect.registersAs || [] : []));
+
+/**
+ * Whether the choice of somebody with this character and alignment is what `when` of an effect asks for: "yes", "no", or
+ * "maybe" for one who may be taken for something else (陌客, 间谍) or whose character is not known.
+ */
+export function judgeChoice(when, role, alignment) {
+  const registers = getRegistrations(role);
+  const judge = (is, others) => (registers.some((item) => others.includes(item)) ? "maybe" : is ? "yes" : "no");
+  if (when === "chosen_evil") {
+    return ["good", "evil"].includes(alignment) ? judge(alignment === "evil", [alignment === "evil" ? "good" : "evil"]) : "maybe";
+  }
+  if (!role) return "maybe";
+  if (when === "chosen_demon") return role.type === "demon" ? "yes" : judge(false, ["demon"]);
+  if (when === "chosen_not_townsfolk") {
+    return role.type === "townsfolk" ? judge(false, ["outsider", "minion", "demon"]) : judge(true, ["townsfolk"]);
+  }
+  return "yes";
+}
+
+/** Whether whoever acts and whoever they choose change characters: 「你和他交换角色和阵营」. */
+export const swapsCharacters = (role) => /你和他交换角色/.test(clean(role?.ability));
+
 /** Whether the storyteller has to mark by hand whom the role poisons: no data, or no field that says who it is (解谜大师). */
 export const isMarkedByHand = (role) => hasUnknownMalfunction(role) || getMalfunctions(role).some((effect) =>
   !effect.trigger && ["anyone", "recorded"].includes(effect.victims || "anyone") &&
@@ -178,6 +202,9 @@ const NIGHTS_AFTER = { until_dusk: 0, until_next_night: 1, until_tomorrow_dusk: 
 
 /** Whether the effect has a time of its own to end, whatever becomes of its source and of whom that chooses next. */
 export const hasEnd = (effect) => effect?.lasts !== "until_next_night" && (effect?.lasts || "until_dusk") in NIGHTS_AFTER;
+
+/** Whether the effect goes on whatever becomes of its source (舞蛇人, who is somebody else by then). */
+export const isPermanent = (effect) => effect?.lasts === "permanent";
 
 /** Whether an effect that began on night `from` has worn off once the game has got to `phase`: { type, number }. */
 export function hasWornOff(effect, from, phase) {
