@@ -64,7 +64,7 @@ export function handleStorytellerAction(action, button, notes) {
       saveNotesState();
       renderNotesPage();
       if (action === "guide-auto") return true;
-      showOnScreen("[data-guide]");
+      if (action !== "guide-mark") showOnScreen("[data-guide]");
     }
     if (next) markScreenChange(button);
     return true;

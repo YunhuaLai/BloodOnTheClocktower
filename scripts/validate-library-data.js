@@ -519,6 +519,9 @@ function validateReviewedAbility(ability, role, reviewedDrift) {
       if (field?.told !== undefined && (typeof field.told !== "boolean" || section !== "result")) {
         addError(`${where} told must be true/false on a result field (omit it when undecided)`);
       }
+      if (field?.dies !== undefined && (section !== "target" || !["seat", "player"].includes(field.type) || !["tonight", "maybe", "never"].includes(field.dies))) {
+        addError(`${where} dies must be tonight, maybe or never on a target seat field (omit it when the ability text says so itself)`);
+      }
       if (field?.toldAs !== undefined && (typeof field.toldAs !== "string" || !field.toldAs.trim() || field.told !== true)) {
         addError(`${where} toldAs must be a text on a result field with told: true`);
       }

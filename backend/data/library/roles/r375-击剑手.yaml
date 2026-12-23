@@ -87,6 +87,7 @@ abilityData:
         - key: seat
           type: seat
           label: 选择对象
+          dies: maybe
           required: true
           optionsSource: null
           options: null

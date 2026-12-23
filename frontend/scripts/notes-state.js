@@ -4,6 +4,7 @@ import { profiles, saveProfiles } from "./notes/notes-roster.js";
 import { history } from "./notes/notes-history.js";
 import { getGameScript, isBaseRole, isFabledRole, isTravellerRole, normalizeMatchText } from "./notes-claims.js";
 import { normalizeAutoExecutionApplied, normalizeAutoExileApplied, normalizeDayRecords, syncAutoExecutionStatuses } from "./notes/notes-day-records.js";
+import { normalizeMarks } from "./notes/night-marks.js";
 import { normalizeDeath, normalizeGhostVoteSource } from "./notes/notes-death.js";
 import { createGameBackupEnvelope, createNotesBackupEnvelope, getImportableGames, supportsNotesVersion, unsupportedVersionError, NOTES_SCHEMA_VERSION } from "./notes/notes-backup.js";
 import { getGameDigest } from "./notes/notes-cloud-merge.js";
@@ -935,9 +936,11 @@ function normalizeInference(inference) {
 }
 
 function normalizeStorytellerState(storyteller) {
+  const { marks, ...rest } = storyteller || {};
   return {
     ...createDefaultStorytellerState(),
-    ...(storyteller || {}),
+    ...rest,
+    ...normalizeMarks(marks),
     bluffs: Array.isArray(storyteller?.bluffs)
       ? storyteller.bluffs.slice(0, 3).map((value) => String(value || ""))
       : [],
