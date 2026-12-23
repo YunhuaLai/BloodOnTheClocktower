@@ -18,6 +18,7 @@ import { buildRoleInfoForm, getRoleInfoPhaseRowLabel, recordHasData } from "./no
 import { findRoleInfoRecord, getGamePhase } from "./notes-role-info-records.js";
 import { asOverlayRole, isPretendAbility } from "./notes-overlay-role.js";
 import { getOpenSeatPickerKey, getSeatPickerKey, renderSeatPicker, setOpenSeatPickerKey } from "./notes-role-info-seat-picker.js";
+import { isStoryShielded } from "./notes-story-shield.js";
 import { getRoleByLooseName } from "./notes-storyteller-actions.js";
 import { describeBluffs, withEvilInfo } from "./notes-storyteller-evil-info.js";
 import {
@@ -686,7 +687,7 @@ function showToldMessage(message) {
  */
 export function runNightGuide(game, action, button) {
   const root = button.closest("[data-guide]");
-  if (!root || game?.phaseType !== "night" || !game.storyteller || game.storyteller.privacyShield) return "";
+  if (!root || game?.phaseType !== "night" || !game.storyteller || isStoryShielded(game)) return "";
   if (action === "guide-show") {
     const message = root.querySelector("[data-message-text]")?.value || "";
     if (isBlank(message)) window.alert("请先填写实际告知内容。");

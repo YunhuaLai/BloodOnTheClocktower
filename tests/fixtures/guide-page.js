@@ -49,7 +49,7 @@ async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "
   };
   fs.cpSync(path.resolve(__dirname, "../../frontend/scripts"), directory, { recursive: true });
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
-  const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
+  const load = (name) => import(new URL(name, pathToFileURL(directory + path.sep)).href);
   const { state } = await load("state.js");
   const notes = await load("notes-state.js");
   const actions = await load("notes-actions.js");
