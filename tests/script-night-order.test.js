@@ -19,8 +19,12 @@ test("a demon who chooses every night and is missing from the order is found", (
   assert.deepEqual(find(["r081"], [], ["r017"]), ["哈迪寂亚 other"], "「你可以选择」");
   assert.deepEqual(find(["r045"], [], ["r045"]), ["普卡 first"], "「每个夜晚，」 is every one");
   assert.deepEqual(find(["r021"], [], ["r021"]), []);
-  // Not demons, demons who choose nobody at night (假面特工), and a board without an order.
-  assert.deepEqual(find(["r017", "r038", "r464"], ["r021"], ["r021"]), []);
+  // However it is put: 「选择一名玩家」 (幽焰, 盟主's in quotes), 「你会被唤醒」 (僵怖), 「可能有一名玩家死亡」 (军团, 小怪宝).
+  assert.deepEqual(find(["r169", "r613", "r722", "r044", "r099"], [], ["r017"]),
+    ["幽焰 other", "枯木 other", "盟主 other", "僵怖 other", "军团 other"]);
+  assert.deepEqual(find(["r103"], [], ["r103"]), ["小怪宝 first"], "「每个夜晚，」 as well as 「每个夜晚*，」");
+  // Not demons, demons without a night of their own (假面特工, 利维坦), and a board without an order.
+  assert.deepEqual(find(["r017", "r038", "r464", "r384"], ["r021"], ["r021"]), []);
   assert.deepEqual(find(["r021"], [], []), []);
 });
 
@@ -45,4 +49,24 @@ test("厄里斯的种子: each of its demons has a step, with the buttons for wh
   hadesia.mark(1, "夜里死亡");
   await toDay(hadesia);
   assert.equal(hadesia.status(1), "night-dead");
+});
+
+test("群星弑元的盲眼骑士首夜就有步骤；皇家赌场的醉面客被恶魔杀死后有提醒", async (t) => {
+  const open = async (id, seats, night) => {
+    const script = readScript(id);
+    const roles = [...new Set([...script.roleIds, ...script.nightOrder.first, ...script.nightOrder.other])].map(readRole);
+    return openMarks(t, { roles, scripts: [script], setup: { scriptMode: "script", scriptId: id, playerCount: 7 }, seats, phase: { phaseType: "night", phaseNumber: night } });
+  };
+  const knight = await open("s027", { 1: "盲眼骑士", 2: "共情者", 3: "占卜师", 4: "小恶魔", 5: "女巫", 6: "公主", 7: "瘸子" }, 1);
+  knight.goTo("盲眼骑士");
+  assert.match(knight.step(), /盲眼骑士选择一个距离/);
+
+  const guest = await open("s048", { 1: "赌徒", 2: "司机", 3: "媒婆", 4: "碾骨魔", 5: "醉面客", 6: "监管者", 7: "侍女" }, 2);
+  guest.goTo("醉面客");
+  assert.match(guest.step(), /将“狂欢”标记放在魔典正中间/);
+  assert.match(guest.step(), /死亡当晚才唤醒/);
+  guest.choose("碾骨魔", 5);
+  guest.mark(5, "夜里死亡");
+  guest.goTo("醉面客");
+  assert.doesNotMatch(guest.step(), /死亡当晚才唤醒/);
 });
