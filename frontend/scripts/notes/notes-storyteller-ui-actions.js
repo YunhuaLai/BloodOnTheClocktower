@@ -8,9 +8,10 @@ import {
   applySetupPlan,
   clearStorytellerAssignments,
 } from "./notes-storyteller-actions.js";
-import { createDefaultStorytellerState, getActiveGame, saveNotesState } from "../notes-state.js";
+import { getActiveGame, saveNotesState } from "../notes-state.js";
 
 import { openBoard } from "./notes-board.js";
+import { toggleStoryShield } from "./notes-story-shield.js";
 import { getGuideField, refreshToldMessage, runNightGuide, updateNightGuideDraft } from "./notes-storyteller-guide.js";
 import { markScreenChange } from "./notes-storyteller-tap-guard.js";
 import { handleTimelineAction } from "./notes-timeline-actions.js";
@@ -80,12 +81,7 @@ export function handleStorytellerAction(action, button, notes) {
   if (action === "toggle-story-privacy") {
     const game = getActiveGame();
     if (game) {
-      game.storyteller = {
-        ...createDefaultStorytellerState(),
-        ...(game.storyteller || {}),
-        privacyShield: !game.storyteller?.privacyShield,
-      };
-      saveNotesState();
+      toggleStoryShield(game);
       renderNotesPage();
     }
     return true;

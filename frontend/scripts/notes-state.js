@@ -8,6 +8,7 @@ import { normalizeDeath, normalizeGhostVoteSource } from "./notes/notes-death.js
 import { createGameBackupEnvelope, createNotesBackupEnvelope, getImportableGames, supportsNotesVersion, unsupportedVersionError, NOTES_SCHEMA_VERSION } from "./notes/notes-backup.js";
 import { getGameDigest } from "./notes/notes-cloud-merge.js";
 import { getMaxSeatNumber, isTravellerPlayer } from "./notes/notes-core.js";
+import { copyStoryShield, takeOverStoryShield } from "./notes/notes-story-shield.js";
 import { remapGameSeats } from "./notes/notes-seat-remap.js";
 import { cloneRoleInfoRecords, createEmptyPhasedRoleInfo, isPhasedRoleInfo } from "./notes/notes-role-info-records.js";
 import { acknowledgeLegacyNotes, changedLegacyGames, changedLegacyNotes, claimPendingNotes, clearLegacyNotes, isLegacyNotesKey, legacyNotesCopies, notesSpaceKey, pendingNotesBelongHere, readNotesRecord, readPendingNotes, readStoredNotesSession } from "./notes/notes-spaces.js";
@@ -512,6 +513,8 @@ export function createDefaultStorytellerState() {
     bluffs: [],
     setupNotes: "",
     publicNotes: "",
+    // Kept on the device since (notes-story-shield.js). It stays false in every game, as the sync compares digests
+    // with those of games that have it.
     privacyShield: false,
   };
 }
@@ -938,6 +941,7 @@ function normalizeStorytellerState(storyteller) {
     bluffs: Array.isArray(storyteller?.bluffs)
       ? storyteller.bluffs.slice(0, 3).map((value) => String(value || ""))
       : [],
+    privacyShield: false,
   };
 }
 
@@ -1117,6 +1121,20 @@ export function normalizeGame(game, index) {
   return normalizedGame;
 }
 
+// A game stored on this device while its shield was still part of it: the shield goes on here, and what the sync remembers
+// of the game goes on without it, or it would look edited.
+function readStoredGame(stored, index, sync) {
+  const game = normalizeGame(stored, index);
+  if (stored?.storyteller?.privacyShield === true) {
+    takeOverStoryShield(game.id);
+    const base = sync.bases?.[game.id];
+    if (base?.digest && base.digest === getGameDigest({ ...game, storyteller: { ...game.storyteller, privacyShield: true } })) {
+      sync.bases = { ...sync.bases, [game.id]: { ...base, digest: getGameDigest(game) } };
+    }
+  }
+  return game;
+}
+
 function loadNotesState() {
   const fallback = {
     activeGameId: "",
@@ -1170,6 +1188,7 @@ function loadNotesState() {
     return fallback;
   }
   const games = [];
+  const sync = objectRecord(parsed.sync);
   storedSlots = space.slots;
   storedSlots.forEach((slot, index) => {
     if (slot.missing) {
@@ -1177,7 +1196,7 @@ function loadNotesState() {
       return;
     }
     try {
-      const game = normalizeGame(slot.game, index);
+      const game = readStoredGame(slot.game, index, sync);
       upgradesGames ||= (slot.game.schemaVersion ?? 3) < NOTES_SCHEMA_VERSION;
       slotOfGame.set(game, trackSlot(slot, game, NOTES_SCHEMA_VERSION));
       games.push(game);
@@ -1202,7 +1221,7 @@ function loadNotesState() {
     games,
     deletedGameIds: Array.isArray(parsed.deletedGameIds) ? parsed.deletedGameIds.filter(isUsableGameId) : [],
     imports: objectRecord(parsed.imports),
-    sync: objectRecord(parsed.sync),
+    sync,
     ui: {
       ...fallback.ui,
       setupDraft: { ...fallback.ui.setupDraft, ...objectRecord(parsed.drafts?.setupDraft) },
@@ -1304,7 +1323,7 @@ function addRecoveredGames() {
     if (found.missing) return found;
     try {
       const at = position.get(slot.rev);
-      const game = normalizeGame(found.game, at);
+      const game = readStoredGame(found.game, at, state.notes.sync);
       slotOfGame.set(game, trackSlot(found, game, NOTES_SCHEMA_VERSION));
       const before = state.notes.games.findIndex((item) => positionOf(item) > at);
       state.notes.games.splice(before < 0 ? state.notes.games.length : before, 0, game);
@@ -1720,6 +1739,8 @@ export function resolveNotesImport(source, importGames) {
         const digest = getGameDigest(game);
         if (seen.get(game.id) === digest) continue;
         if (!isUsableGameId(game.id) || usedIds.has(game.id)) game.id = newUnusedGameId(usedIds);
+        if (sourceGame.storyteller?.privacyShield === true) takeOverStoryShield(game.id);
+        copyStoryShield(sourceGame.id, game.id);
         imported.push(game);
         usedIds.add(game.id);
         seen.set(game.id, digest);

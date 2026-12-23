@@ -1,5 +1,5 @@
 import { getJinxesForRoleIds } from "../catalog-helpers.js";
-import { getClaimRoleOptions, getGameScript, getRoomFabledRoleOptions } from "../notes-claims.js";
+import { getClaimRoleOptions, getGameScript, getRoomFabledRoleOptions, isCustomRoleGame } from "../notes-claims.js";
 import { createDefaultStorytellerState, getDraftOrPlayer } from "../notes-state.js";
 import { noteAlignmentOptions, noteConditionOptions, noteStatusOptions, state, typeLabels } from "../state.js";
 import { escapeHtml, getOptionLabel, renderSelectOptions } from "../utils.js";
@@ -14,6 +14,7 @@ import { ensureRoleInfoMatchesClaim, formatRoleInfoPairText, formatRoleInfoRowTe
 import { getAssignedSetupAlertRoles, getRoleByLooseName, getCoverNotes, getOverlayMarkers, getRoleSetupNotes, getScriptIdentityOverlayRoles } from "./notes-storyteller-actions.js";
 import { asOverlayRole, findOverlayRole, getShownAlignment, splitMarkers } from "./notes-overlay-role.js";
 import { getAllowedSetup, isCoveringRole, isRandomAssignableRole } from "./notes-setup-planner.js";
+import { isStoryShielded } from "./notes-story-shield.js";
 import { getStepHint, getStepNote, renderGuide, renderNightRecord } from "./notes-storyteller-guide.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
 import { renderDaybreakBar, renderNightfallBar } from "./notes-storyteller-phase-bar.js";
@@ -66,27 +67,31 @@ function getStorytellerSetupSummary(game) {
     .filter(Boolean);
   const counts = Object.fromEntries(Object.keys(standard).map((type) => [type, inPlay.filter((role) => role.type === type).length]));
   // 男爵, 教父 or a fabled 哨兵 change how many there may be.
-  const allowed = getAllowedSetup([...inPlay, ...getRoomFabledRoleOptions(game)], game.playerCount, counts);
+  // Without a script to go by (or one that is not here) every character can be chosen: that says nothing about this game.
+  const onScript = isCustomRoleGame(game) || getGameScript(game) ? getClaimRoleOptions(game) : [];
+  const allowed = getAllowedSetup([...inPlay, ...getRoomFabledRoleOptions(game)], game.playerCount, counts, onScript);
 
   const setupRows = Object.keys(standard).map((type) => ({
     type,
     label: typeLabels[type],
-    expected: formatAllowedNumbers(allowed[type]),
+    expected: allowed[type],
     actual: counts[type],
     ok: allowed[type].includes(counts[type]),
     isStandard: counts[type] === standard[type],
   }));
   const travellerCount = getTravellerPlayers(game).length;
   return travellerCount
-    ? [...setupRows, { type: "traveller", label: typeLabels.traveller, expected: travellerCount, actual: travellerCount, ok: true, isStandard: true }]
+    ? [...setupRows, { type: "traveller", label: typeLabels.traveller, expected: [travellerCount], actual: travellerCount, ok: true, isStandard: true }]
     : setupRows;
 }
 
-/** 「2」, 「0或2」, 「0~6」. */
-function formatAllowedNumbers(numbers) {
-  const [first] = numbers;
-  const isRange = numbers.length > 2 && numbers.every((number, index) => number === first + index);
-  return isRange ? `${first}~${numbers.at(-1)}` : numbers.join("或");
+/** The number there is with what it may be: 「2/2」, 「1（应为 0 或 2）」, 「1（应为 0~6）」. */
+function formatCount({ actual, expected }) {
+  if (!expected.length) return `${actual}（人数不够）`;
+  if (expected.length === 1) return `${actual}/${expected[0]}`;
+  const [first] = expected;
+  const isRange = expected.length > 2 && expected.every((number, index) => number === first + index);
+  return `${actual}（应为 ${isRange ? `${first}~${expected.at(-1)}` : expected.join(" 或 ")}）`;
 }
 
 function renderSetupCounts(setup) {
@@ -94,7 +99,7 @@ function renderSetupCounts(setup) {
     <div class="story-setup-counts">
       ${setup.map((item) => `
         <span class="story-count${item.ok ? " is-ok" : " is-warn"}">
-          ${escapeHtml(item.label)} ${item.actual}/${item.expected}
+          ${escapeHtml(item.label)} ${formatCount(item)}
         </span>`).join("")}
     </div>`;
 }
@@ -148,8 +153,8 @@ function renderStorytellerSetupChecklist(game, storyteller, setup) {
   `;
 }
 
-function renderStorytellerPrivacyBar(storyteller) {
-  const hidden = Boolean(storyteller.privacyShield);
+function renderStorytellerPrivacyBar(game) {
+  const hidden = isStoryShielded(game);
   return `
     <section class="story-privacy-bar${hidden ? " is-active" : ""}">
       <div>
@@ -817,10 +822,10 @@ export function renderStorytellerTab(game) {
   }
 
   const storyteller = getStorytellerState(game);
-  if (storyteller.privacyShield) {
+  if (isStoryShielded(game)) {
     return `
       <div class="story-console">
-        ${renderStorytellerPrivacyBar(storyteller)}
+        ${renderStorytellerPrivacyBar(game)}
         <section class="story-privacy-shield">
           <strong>说书人私密内容已隐藏</strong>
           <p>关闭遮罩后恢复魔典、伪装、开局备注和夜间行动。</p>
@@ -833,7 +838,7 @@ export function renderStorytellerTab(game) {
   const isNight = game.phaseType === "night";
   return `
     <div class="story-console">
-      ${renderStorytellerPrivacyBar(storyteller)}
+      ${renderStorytellerPrivacyBar(game)}
       ${isNight ? renderNightOrderPanel(game) : renderNightfallBar(game)}
       ${renderStorytellerGrimoire(game)}
       ${renderPlanner(game)}

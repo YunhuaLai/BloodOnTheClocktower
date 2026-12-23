@@ -11,7 +11,7 @@ import { app, CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, noteModeOptions, n
 import { getSettlementLabel } from "../replay/settlement-draft.js";
 import { renderThemeToggle } from "../theme.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
-import { formatPhaseLabel, getAliveCount, getStandardSetup, getTotalPlayerCount, getTravellerPlayers, isStoryShielded } from "./notes-core.js";
+import { formatPhaseLabel, getAliveCount, getStandardSetup, getTotalPlayerCount, getTravellerPlayers } from "./notes-core.js";
 import { renderPlayersTab } from "./notes-players-tab-render.js";
 import { getClaimedRole } from "./notes-role-info.js";
 import { renderRoleInfoRoleDatalists } from "./notes-role-info-fields.js";
@@ -20,6 +20,7 @@ import { renderCloudSummary } from "./notes-cloud-render.js";
 import { isIncomingShareActive } from "./notes-share.js";
 import { renderShareReceivePage, renderSharePanel } from "./notes-share-render.js";
 import { renderNotesSheet, syncNotesSheet } from "./notes-sheet.js";
+import { isStoryShielded } from "./notes-story-shield.js";
 import { renderStorytellerTab } from "./notes-storyteller-render.js";
 import { renderUnreadNotice } from "./notes-unread-notice.js";
 import { parseTimelinePhase, rememberTimelineGroupState, renderInferenceTab, renderTimelineTab } from "./notes-timeline-render.js";
