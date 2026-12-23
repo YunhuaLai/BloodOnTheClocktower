@@ -334,3 +334,159 @@ test("店小二先中了毒：这次不会让人醉酒，也不来问；投毒�
   later.mark(6, "中毒");
   assert.equal(later.condition(1), "sober");
 });
+
+// 来源只是一时没有能力（醉毒、失去能力）：恢复后，没到期的继续（wiki: States, Widow, Courtier）。
+const WIDOW = { 5: "投毒者", 7: "旅店老板" };
+const openWidow = async (t, seats = {}) => {
+  const page = await openMarks(t, {
+    roles: [...BASE, ...["r027", "r030", "r078", "r426"].map(readRole)], seats: { ...SEATS, ...WIDOW, 6: "寡妇", ...seats },
+    phase: { phaseType: "night", phaseNumber: 1 },
+  });
+  return page;
+};
+
+test("寡妇醉酒：共情者恢复；到黄昏寡妇清醒，共情者重新中毒，入夜前写明（官方的例子）", async (t) => {
+  const page = await openWidow(t);
+  const { describePhaseMarks } = await page.load("notes/notes-storyteller-guide-marks.js");
+  page.choose("寡妇", 1);
+  page.mark(1, "中毒");
+  await toDay(page);
+  await toNight(page, 2);
+  page.choose("旅店老板", 6, 2);
+  assert.match(page.step(), /他醉酒时，1号同时恢复/);
+  page.mark(6, "醉酒");
+  assert.deepEqual(conditions(page, [1, 6]), { 1: "sober", 6: "drunk" });
+  assert.deepEqual(describePhaseMarks(page.current()), { ended: "", begun: "" });
+  await toDay(page);
+  assert.deepEqual(conditions(page, [1, 6]), { 1: "sober", 6: "drunk" });
+  assert.deepEqual(describePhaseMarks(page.current()), { ended: "6号 醉酒（旅店老板）", begun: "1号 中毒（寡妇）" });
+  const { renderNightfallBar } = await page.load("notes/notes-storyteller-phase-bar.js");
+  assert.match(renderNightfallBar(page.current(), describePhaseMarks(page.current())), /入夜时恢复：6号 醉酒（旅店老板）.*入夜时重新生效：1号 中毒（寡妇）/);
+  assert.deepEqual(conditions(page, [1, 6]), { 1: "sober", 6: "drunk" }, "only said, not done");
+  await toNight(page, 3);
+  assert.deepEqual(conditions(page, [1, 6]), { 1: "poisoned", 6: "sober" });
+
+  // The innkeeper dies the night he does it: at once.
+  page.choose("旅店老板", 6, 2);
+  page.mark(6, "醉酒");
+  assert.equal(page.condition(1), "sober");
+  page.choose("小恶魔", 7);
+  assert.match(page.step(), /他死亡时，6号同时恢复，1号重新中毒/);
+  page.mark(7, "夜里死亡");
+  assert.deepEqual(conditions(page, [1, 6]), { 1: "poisoned", 6: "sober" });
+  page.mark(7, "夜里死亡");
+  assert.deepEqual(conditions(page, [1, 6]), { 1: "sober", 6: "drunk" });
+});
+
+test("侍臣醉毒后恢复：三夜三天从选择那夜算起，过了就不再继续", async (t) => {
+  const start = async () => {
+    const page = await openWidow(t, { 6: "侍臣" });
+    page.goTo("侍臣");
+    page.type('data-roleinfo-field="role"', "共情者");
+    page.render();
+    page.mark(1, "醉酒");
+    await toDay(page);
+    await byHand(page, 6, "condition", "poisoned");
+    assert.equal(page.condition(1), "sober");
+    await toNight(page, 2);
+    await toDay(page);
+    await toNight(page, 3);
+    return page;
+  };
+  const early = await start();
+  await byHand(early, 6, "condition", "sober");
+  assert.equal(early.condition(1), "drunk");
+  await toDay(early);
+  assert.equal(early.condition(1), "drunk");
+  await toNight(early, 4);
+  assert.equal(early.condition(1), "sober");
+
+  const late = await start();
+  await toDay(late);
+  await toNight(late, 4);
+  await byHand(late, 6, "condition", "sober");
+  assert.equal(late.condition(1), "sober");
+  assert.equal(late.current().storyteller.marks, undefined);
+});
+
+test("来源醉毒期间死亡或换了角色：就算以后复活、变回来也不再继续；同一夜里改回去的继续", async (t) => {
+  for (const [field, value, back] of [["status", "executed", "alive"], ["trueRole", "投毒者", "寡妇"]]) {
+    const page = await openWidow(t);
+    page.choose("寡妇", 1);
+    page.mark(1, "中毒");
+    await byHand(page, 6, "condition", "poisoned");
+    await toDay(page);
+    await byHand(page, 6, field, value);
+    await byHand(page, 6, field, back);
+    await byHand(page, 6, "condition", "sober");
+    assert.equal(page.condition(1), "poisoned", `${field}: a slip`);
+
+    await byHand(page, 6, "condition", "poisoned");
+    await byHand(page, 6, field, value);
+    await toNight(page, 2);
+    await byHand(page, 6, field, back);
+    await byHand(page, 6, "condition", "sober");
+    assert.equal(page.condition(1), "sober", field);
+  }
+});
+
+test("店小二死后中毒，恢复后继续醉酒；醉酒的人被手动改过，就不再动他", async (t) => {
+  const page = await openWith(t, readRole("r227"));
+  page.choose("店小二", 1, 2);
+  page.mark(1, "醉酒");
+  await toDay(page);
+  await byHand(page, 6, "status", "executed");
+  await byHand(page, 6, "condition", "poisoned");
+  assert.equal(page.condition(1), "sober");
+  await toNight(page, 2);
+  await byHand(page, 6, "condition", "sober");
+  assert.equal(page.condition(1), "drunk");
+
+  await byHand(page, 6, "condition", "poisoned");
+  await toDay(page);
+  await byHand(page, 1, "condition", "poisoned");
+  await byHand(page, 1, "condition", "sober");
+  await byHand(page, 6, "condition", "sober");
+  assert.equal(page.condition(1), "sober");
+});
+
+test("麻醉师醉酒后恢复：继续中毒的是最后选的那个，换掉的不再回来", async (t) => {
+  const page = await openWidow(t, { 6: "麻醉师" });
+  page.choose("麻醉师", 1);
+  page.mark(1, "中毒");
+  await toDay(page);
+  await toNight(page, 2);
+  page.choose("麻醉师", 2);
+  page.mark(2, "中毒");
+  page.choose("旅店老板", 6, 3);
+  page.mark(6, "醉酒");
+  assert.deepEqual(conditions(page, [1, 2]), { 1: "sober", 2: "sober" });
+  await toDay(page);
+  await toNight(page, 3);
+  assert.deepEqual(conditions(page, [1, 2]), { 1: "sober", 2: "poisoned" });
+  page.choose("麻醉师", 3);
+  assert.match(page.step(), /换了目标，标完后2号恢复/);
+
+  // Set sober by hand while he waits: nobody else comes back in his place.
+  await byHand(page, 6, "condition", "drunk");
+  await byHand(page, 2, "condition", "poisoned");
+  await byHand(page, 2, "condition", "sober");
+  await byHand(page, 6, "condition", "sober");
+  assert.deepEqual(conditions(page, [1, 2, 3]), { 1: "sober", 2: "sober", 3: "sober" });
+});
+
+test("三个来源连成一圈：能停下来，再存一次结果不变；断开后照常", async (t) => {
+  const page = await openWidow(t, { 7: "侍臣" });
+  const id = (seat) => page.player(seat).id;
+  // 投毒者 -> 寡妇 -> 侍臣 -> 投毒者
+  page.current().storyteller.marks = [[5, "r017", 6, "poisoned"], [6, "r078", 7, "poisoned"], [7, "r030", 5, "drunk"]].map(([from, role, to, kind]) => {
+    page.player(to).condition = kind;
+    return { kind, playerId: id(to), by: JSON.stringify([id(from), role]), night: 1, before: "sober" };
+  });
+  await byHand(page, 1, "extraInfo", "x");
+  const rest = conditions(page, [5, 6, 7]);
+  await byHand(page, 1, "extraInfo", "y");
+  assert.deepEqual(conditions(page, [5, 6, 7]), rest);
+  await byHand(page, 7, "status", "executed");
+  assert.deepEqual(conditions(page, [5, 6, 7]), { 5: "sober", 6: "poisoned", 7: "sober" });
+});

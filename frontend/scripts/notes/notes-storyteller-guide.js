@@ -34,7 +34,7 @@ import {
 } from "./notes-storyteller-evil-info.js";
 import {
   applyMark,
-  describeEndingMarks,
+  describePhaseMarks,
   describeOpenMarks,
   diedAfterwards,
   findMarkRow,
@@ -511,11 +511,12 @@ function renderWalked(saved, game, items, keys, markRows) {
   const open = markRows.flatMap((rows, index) => saved.steps?.[keys[index]]?.status !== "done" ? [] : rows
     .filter((row) => row.isOpen)
     .map((row) => ({ ...row, note: [getStepLabel(items[index]), row.note].filter(Boolean).join("：") })));
-  const ending = describeEndingMarks(game);
+  const { ended, begun } = describePhaseMarks(game);
   return `
     <div class="story-guide-title"><h3>${saved.finished ? "本夜已结束" : "本夜步骤都处理完了"}</h3></div>
     ${open.length ? `<p class="story-step-hint">这些和魔典对不上：</p>${renderMarkRows(open)}` : ""}
-    ${ending ? `<p class="story-step-hint">天亮时恢复：${escapeHtml(ending)}</p>` : ""}
+    ${ended ? `<p class="story-step-hint">天亮时恢复：${escapeHtml(ended)}</p>` : ""}
+    ${begun ? `<p class="story-step-hint">天亮时重新生效：${escapeHtml(begun)}</p>` : ""}
     <p class="story-guide-reminder">天亮前核对状态到期和特殊规则，手动更新标记。</p>
   `;
 }
