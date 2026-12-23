@@ -116,3 +116,9 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: 被他杀死的玩家顺时针邻近的一名镇民中毒。
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_night
+        victims: recorded
+        lasts: while_source_alive
+        fromNight: 2

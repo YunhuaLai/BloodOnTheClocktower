@@ -118,3 +118,7 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: 所选玩家中毒，并会被善良玩家的能力当作邪恶的笔仙；每局一次可以更换，原来那名玩家死亡。
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_night
+        lasts: until_changed

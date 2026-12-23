@@ -99,3 +99,10 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: 死亡时，与他邻近的两名善良镇民之一醉酒。
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_game
+        victims: townsfolk_neighbours
+        trigger: source_death
+        lasts: rest_of_game
+        state: drunk

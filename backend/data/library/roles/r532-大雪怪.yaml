@@ -118,3 +118,7 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: 选中的玩家可能醉酒。
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_night
+        state: drunk

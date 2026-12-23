@@ -82,7 +82,7 @@ test("a death that nobody sees, and one that somebody else dies instead", async 
 test("who poisons or intoxicates without the data saying how long, read from the ability text", async () => {
   const { hasUnknownMalfunction, getUnknownVictimCells, role } = await setUp();
   const found = (ids) => ids.filter((id) => hasUnknownMalfunction(role(id)));
-  const causing = ["r052", "r109", "r329", "r078", "r087", "r114", "r250", "r259", "r606", "r653"];
+  const causing = ["r052", "r109", "r329", "r087", "r114", "r250", "r653"];
   assert.deepEqual(found(causing), causing);
   // Nothing of the kind in the text (灵言师, 塞壬, 敲诈犯, 指点江山, 酒鬼), or only what happens to those who are already
   // (杂技演员, 修女, 食人魔, 雅典娜, 常青树).
@@ -90,9 +90,10 @@ test("who poisons or intoxicates without the data saying how long, read from the
 
   const cell = (section, type, label, key = "seat") => ({ section, field: { type, label, key }, value: "1" });
   const labels = (id, cells) => getUnknownVictimCells(role(id), cells)?.map(({ field }) => field.label) ?? null;
-  assert.deepEqual(labels("r078", [cell("target", "seat", "下毒对象"), cell("result", "seat", "得知寡妇在场的善良玩家", "widow_call_seat")]), ["下毒对象"]);
-  assert.deepEqual(labels("r259", [cell("target", "seat", "攻击对象"), cell("result", "seat", "中毒的镇民", "poison_seat")]), ["中毒的镇民"]);
-  assert.deepEqual(labels("r606", [cell("target", "role", "选择镇民", "role")]), ["选择镇民"]);
+  // Named for it, the field wins over whom he chose; a chosen character counts as well.
+  assert.deepEqual(labels("r052", [cell("target", "seat", "下毒对象"), cell("result", "seat", "得知的玩家", "told_seat")]), ["下毒对象"]);
+  assert.deepEqual(labels("r052", [cell("target", "seat", "选择对象"), cell("result", "seat", "中毒的镇民", "poison_seat")]), ["中毒的镇民"]);
+  assert.deepEqual(labels("r052", [cell("target", "role", "选择镇民", "role")]), ["选择镇民"]);
   assert.equal(labels("r114", [cell("target", "seat", "攻击对象")]), null, "混沌: any of the good players");
   // Not whom he chose, but himself (狸猫, 忍者, 天才, 树翁, 顶上之果, 英雄), one of the 村夫, whoever it is that 解谜大师 has to
   // guess; 温实初 only learns of it.
@@ -110,11 +111,17 @@ test("who poisons or intoxicates without the data saying how long, read from the
 });
 
 test("how long a poisoning lasts, and whether it ends with its source", async () => {
-  const { getMalfunctions, hasUnknownMalfunction, hasWornOff, endsWithSource, isUsedOnce, role } = await setUp();
+  const { getMalfunctions, hasUnknownMalfunction, hasWornOff, outlivesSource, outlastsAbility, isUsedOnce, role } = await setUp();
   const effect = (id) => getMalfunctions(role(id))[0];
   const last = (id) => [2, 3, 4, 5, 6, 60].filter((number) => !hasWornOff(effect(id), 2, { type: "night", number })).at(-1);
   assert.deepEqual(["r017", "r045", "r032", "r030", "r059", "r082", "r068"].map(last), [2, 3, 3, 4, 60, 60, 60]);
-  assert.deepEqual(["r017", "r030", "r082", "r068"].map((id) => endsWithSource(effect(id))), [true, true, true, false]);
+  assert.deepEqual(["r017", "r030", "r082", "r068"].map((id) => outlivesSource(effect(id))), [false, false, false, true]);
+  // 寡妇, 痢蛭, 麻醉师 (until he picks somebody else), 飞头蛮, 妖猫, 毒涎虫, 店小二, 戏子（改）
+  assert.deepEqual(["r078", "r141", "r426", "r381", "r451", "r503", "r227", "r544"].map(last), [60, 60, 60, 60, 2, 2, 60, 60]);
+  assert.deepEqual(["r078", "r141", "r426", "r381", "r451", "r503", "r227", "r544"].map((id) => outlivesSource(effect(id))),
+    [false, false, false, false, false, false, true, true]);
+  // Without the ability only 戏子（改）'s goes on, 「即使你失去能力」: not 心上人's, 店小二's, 解谜大师's, 史莱姆's.
+  assert.deepEqual(["r068", "r227", "r119", "r253", "r544"].map((id) => outlastsAbility(role(id))), [false, false, false, false, true]);
   assert.deepEqual(["r017", "r030", "r059"].map((id) => isUsedOnce(role(id))), [false, true, true]);
   // 普卡: the poison of night 2 is over when night 3 is, that of 吟游诗人 a day later.
   assert.deepEqual([2, 3].map((number) => hasWornOff(effect("r045"), 2, { type: "day", number })), [false, true]);
@@ -122,6 +129,27 @@ test("how long a poisoning lasts, and whether it ends with its source", async ()
   assert.equal(hasUnknownMalfunction(role("r017")), false);
   assert.equal(hasUnknownMalfunction(role("r114")), true, "混沌: no malfunction_source in its data");
   assert.equal(hasUnknownMalfunction(role("r021")), false);
+});
+
+test("whom an effect in the data hits: by the fields of the step, and by hand where none says who", async () => {
+  const { getMalfunctions, getVictimCells, isMarkedByHand, roles, role } = await setUp();
+  const cellsOf = (item) => ["target", "result"].flatMap((section) =>
+    (item.abilityData?.interactionSchema?.[section]?.fields || []).map((field) => ({ section, field, value: "1" })));
+  const labels = (id) => getVictimCells(role(id), getMalfunctions(role(id))[0], cellsOf(role(id))).map(({ field }) => field.label);
+  assert.deepEqual(labels("r017"), ["下毒对象"]);
+  assert.deepEqual(labels("r141"), ["宿主（首夜）"], "痢蛭: not whom he attacks");
+  assert.deepEqual(labels("r736"), ["醉酒对象"], "六六六");
+  assert.deepEqual(labels("r227"), ["善良1", "善良2"], "店小二: nobody chosen, so whom he learns");
+  assert.deepEqual(labels("r411"), ["被当作的善良角色", "该角色的玩家（在场时）"], "小迷雾: the same player twice");
+  assert.deepEqual(labels("r119"), [], "解谜大师: a guess and the demon he is told, neither of them the drunk one");
+  // recorded: the field named for it, whoever was attacked.
+  assert.deepEqual(["r259", "r403", "r503"].map(labels), [["中毒的镇民"], ["中毒的镇民（杀死外来者时）"], ["中毒的善良邻座"]]);
+  assert.deepEqual(["r609", "r381", "r606"].map(labels), [["得知角色"], ["头颅所在的玩家"], ["选择镇民"]]);
+  assert.deepEqual(labels("r667"), ["下毒对象", "也中毒的善良玩家（生长后）"], "玫瑰");
+
+  const known = roles.filter((item) => getMalfunctions(item).length);
+  assert.deepEqual(known.filter(isMarkedByHand).map(({ id }) => id), ["r119"], "every other role with data can be marked in the guide");
+  assert.deepEqual(["r052", "r017", "r021"].map((id) => isMarkedByHand(role(id))), [true, false, false]);
 });
 
 test("the browser gets everything this reads", async () => {

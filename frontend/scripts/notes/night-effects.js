@@ -91,6 +91,36 @@ const NOT_CAUSED = [
 export const hasUnknownMalfunction = (role) => !getMalfunctions(role).length &&
   /中毒|醉酒/.test(NOT_CAUSED.reduce((text, pattern) => text.replace(pattern, ""), flatten(role?.ability)));
 
+// A field named for the poisoned (「中毒的镇民」), not a guess at who it is (解谜大师: 「猜测醉酒者」).
+const isGuess = ({ field }) => /猜/.test(field.label);
+const isNamedVictim = (cell) => /毒|醉/.test(cell.field.label) && !isGuess(cell);
+
+/**
+ * The cells of a step's record, { section, field, value }, that say whom `effect` of the role's data hits: the players
+ * chosen, but for those who die of it (痢蛭: the host, not whom he attacks) and those only guessed at (解谜大师), or, where
+ * there is no player to choose, whoever is written down as what came of it; and a chosen character. For `recorded` whoever
+ * the fields named for it say, or any field of the step that says who.
+ */
+export function getVictimCells(role, effect, cells) {
+  const deaths = getDeathFields(role);
+  const isRecorded = effect.victims === "recorded";
+  const open = cells.filter((cell) => !isGuess(cell) && (isSeatField(cell.field)
+    ? cell.section === "result" || !deaths[cell.field.key]
+    : cell.field.type === "role" && (isRecorded || cell.section === "target")));
+  if (isRecorded) {
+    const named = open.filter(isNamedVictim);
+    return named.length ? named : open;
+  }
+  const isChosen = (role.abilityData?.interactionSchema?.target?.fields || []).some(isSeatField);
+  return open.filter((cell) => !isSeatField(cell.field) || cell.section === (isChosen ? "target" : "result"));
+}
+
+/** Whether the storyteller has to mark by hand whom the role poisons: no data, or no field that says who it is (解谜大师). */
+export const isMarkedByHand = (role) => hasUnknownMalfunction(role) || getMalfunctions(role).some((effect) =>
+  !effect.trigger && ["anyone", "recorded"].includes(effect.victims || "anyone") &&
+  !getVictimCells(role, effect, ["target", "result"].flatMap((section) =>
+    (role.abilityData.interactionSchema?.[section]?.fields || []).map((field) => ({ section, field })))).length);
+
 // 「然后你醉酒」「你每隔一晚醉酒一天」「你死亡并醉酒」「选择自己是否醉酒」, not 「被你醉酒」.
 const POISONS_SELF = /(?:^|[^被因])你(?:会|将|可能|也|便|则|就|立刻|当晚|死亡[并且])*(?:每[^，]*)?(?:中毒|醉酒)|选择自己是否(?:中毒|醉酒)/;
 // 「他顺时针方向上最近的镇民中毒」「他两侧的镇民醉酒」「恶魔醉酒」; as a sentence of its own, 「一名玩家醉酒」.
@@ -123,8 +153,7 @@ export function getUnknownVictimCells(role, cells) {
   const deaths = getDeathFields(role);
   const chosen = cells.filter(({ field, section }) =>
     isSeatField(field) ? !deaths[field.key] : section === "target" && field.type === "role");
-  // 解谜大师 guesses who it is: 「猜测醉酒者」.
-  const named = chosen.filter(({ field }) => /毒|醉/.test(field.label) && !/猜/.test(field.label));
+  const named = chosen.filter(isNamedVictim);
   if (named.length) return named;
   const targets = chosen.filter(({ section }) => section === "target");
   const victims = readUnknownVictims(role);
@@ -143,7 +172,8 @@ export const keepsMinionAbility = (role) => /爪牙[^。]{0,8}保留[^。]{0,3}�
 export const actsWhenDead = (role) => /即使你?已(?:经)?死亡/.test(clean(role?.ability));
 
 // How many nights after its own an effect of a chosen night still lasts. The others go by their source (until_next_night:
-// by its next choice, or by the end of the night after at the latest: it does not reach into that day).
+// by its next choice, or by the end of the night after at the latest: it does not reach into that day; until_changed: by
+// the next one it picks, whenever that is).
 const NIGHTS_AFTER = { until_dusk: 0, until_next_night: 1, until_tomorrow_dusk: 1, three_nights: 2 };
 
 /** Whether an effect that began on night `from` has worn off once the game has got to `phase`: { type, number }. */
@@ -153,8 +183,11 @@ export function hasWornOff(effect, from, phase) {
   return nights !== undefined && phase.number > from + nights - (isOverByDay ? 1 : 0);
 }
 
-/** Whether the effect ends with its source's ability: with their death, or once they are poisoned or somebody else. */
-export const endsWithSource = (effect) => effect?.lasts !== "rest_of_game" && effect?.trigger !== "source_death";
+/** Whether the effect goes on after its source has died: 店小二 「即使你已死亡」, and 心上人, whose effect begins there. */
+export const outlivesSource = (effect) => effect?.lasts === "rest_of_game" || effect?.trigger === "source_death";
+
+/** Whether what the role does goes on even without the ability (戏子（改）). All the others need it, dead or alive. */
+export const outlastsAbility = (role) => /即使你?(?:已经?)?失去能力/.test(clean(role?.ability));
 
 /** Whether the ability is used once a game: 「失去能力」 next to such a role says that it has been, not that it is gone. */
 export const isUsedOnce = (role) => /限[一1]次/.test(clean(role?.ability));

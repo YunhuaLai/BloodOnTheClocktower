@@ -125,3 +125,8 @@ abilityData:
           keys:
             - seat2
     effectType: poison_drunk
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_game
+        lasts: rest_of_game
+        state: drunk

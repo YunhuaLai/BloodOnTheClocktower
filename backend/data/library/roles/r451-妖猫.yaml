@@ -122,3 +122,6 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: 所选玩家中毒到下个黄昏（恶魔除外）。
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_night

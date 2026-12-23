@@ -115,3 +115,7 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: 说书人让一名存活玩家中毒；他被镇民选择后，改为那个镇民中毒。
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_night
+        lasts: until_changed

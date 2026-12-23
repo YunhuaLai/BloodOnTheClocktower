@@ -117,3 +117,7 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: ''
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_game
+        lasts: while_source_alive

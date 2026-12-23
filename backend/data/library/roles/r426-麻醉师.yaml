@@ -104,3 +104,7 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: 所选玩家中毒，直到麻醉师更换目标；更换时，原目标若存活会得知麻醉师在场。
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_night
+        lasts: until_changed

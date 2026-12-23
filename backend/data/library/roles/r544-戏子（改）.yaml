@@ -159,3 +159,8 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: 除旅行者外的其他善良玩家都醉酒。
+    worldEffects:
+      - type: malfunction_source
+        scope: every_victim
+        lasts: rest_of_game
+        state: drunk

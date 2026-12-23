@@ -7,7 +7,8 @@
 //   players claim, in a world where every good claim is known, is a bluff and does nothing.
 // - occasion: the night it acts, or the death that triggers it. One occasion has one victim, except
 //   for scope every_victim, where one hypothesis covers everybody it hits.
-// - lasts: which later information the occasion still spoils, as long as the source lives.
+// - lasts: which later information the occasion still spoils, as long as the source lives. One that goes on until
+//   the source picks somebody else (until_changed) is taken night by night: the same target again is a repeat.
 //
 // Information without a phase (v2) is judged by the current state, like the rest of the timeline.
 import { COSTS } from "./costs.js";
@@ -17,7 +18,9 @@ import { aliveAt, aliveEntering } from "./timeline.js";
 import { hasEvil, initialMinionSeats, sidesOf, viewAt } from "./worlds.js";
 
 // How many nights before the information a chosen night may lie, for effects that wear off.
-const nightsBack = { until_dusk: 0, until_next_night: 1, until_tomorrow_dusk: 1, three_nights: 2 };
+const nightsBack = { until_dusk: 0, until_next_night: 1, until_changed: 1, until_tomorrow_dusk: 1, three_nights: 2 };
+// The next choice, made in the night, ends these: they do not reach into the day after it.
+const endsInTheNight = ["until_next_night", "until_changed"];
 const night = (number) => ({ type: "night", number });
 
 // Poisoning lasts from night N to day N; information from day N or night N shares night N.
@@ -189,8 +192,7 @@ function occasionsOf(source, holder, observation, world, context) {
     return [{ slot: nightSlot(observation) }];
   }
 
-  // A night's poison that ends at the next one does not reach into that day.
-  const back = source.lasts === "until_next_night" && phase.type === "day" ? 0 : nightsBack[source.lasts];
+  const back = endsInTheNight.includes(source.lasts) && phase.type === "day" ? 0 : nightsBack[source.lasts];
   const occasions = [];
   for (let number = phase.number; number >= Math.max(source.fromNight, phase.number - back); number -= 1) {
     if (!holder || !isGoneBy(holder, night(number))) {
@@ -288,7 +290,7 @@ function malfunctionsOf(source, holder, { hidden, restricted }, observation, wor
         limit: limitOf(source, occasion),
         shared,
         wide: source.lasts !== "until_dusk",
-        repeats: scope === "one_player_per_night" && source.lasts === "until_dusk",
+        repeats: scope === "one_player_per_night" && ["until_dusk", "until_changed"].includes(source.lasts),
         price: priceOf(source, hidden, occasion, player) + COSTS.concealedNeighbour * liars.length,
         liars,
         minionRole: role.type === "minion" ? { roleId: role.id, pin: null, restricted } : null,

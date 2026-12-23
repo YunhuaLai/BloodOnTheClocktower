@@ -132,3 +132,8 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: 首夜所选玩家醉酒。
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_game
+        lasts: while_source_alive
+        state: drunk
