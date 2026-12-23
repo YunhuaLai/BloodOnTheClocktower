@@ -9,7 +9,7 @@ const { openGuide } = require("./fixtures/guide-page");
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
 const readRole = (id) => yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8"));
-const roles = ["r001", "r004", "r005", "r006", "r007", "r008", "r009", "r011", "r015", "r017", "r019", "r021", "r024", "r027", "r028", "r030", "r037", "r038", "r039", "r045", "r052", "r059", "r068", "r074", "r078", "r079", "r080", "r082", "r114", "r192", "r316", "r610"].map(readRole);
+const roles = ["r001", "r004", "r005", "r006", "r007", "r008", "r009", "r011", "r015", "r017", "r019", "r021", "r024", "r027", "r028", "r030", "r037", "r038", "r039", "r045", "r052", "r059", "r068", "r074", "r078", "r079", "r080", "r082", "r087", "r114", "r192", "r316", "r329", "r541", "r610", "r616"].map(readRole);
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
 
@@ -259,6 +259,76 @@ test("a mark that ended does not come back over what was set by hand since", asy
   assert.equal(page.current().storyteller.marks, undefined);
 });
 
+test("set sober by hand: neither the other source, lost before, nor a death taken back later brings the poison back", async (t) => {
+  // Two sources of one player, one of them lost: voiding the other's mark takes both.
+  const page = await open(t, { ...SEATS, 7: "旅店老板" });
+  page.choose("投毒者", 1);
+  page.mark(1, "中毒");
+  page.choose("旅店老板", 1, 2);
+  page.mark(1, "醉酒");
+  await byHand(page, 5, "condition", "drunk");
+  assert.equal(page.condition(1), "drunk", "of 旅店老板");
+  await byHand(page, 1, "condition", "sober");
+  assert.equal(page.current().storyteller.marks, undefined);
+  await byHand(page, 5, "condition", "sober");
+  assert.equal(page.condition(1), "sober");
+
+  // Changed while the source was dead, and set sober before the death is taken back once more.
+  const other = await open(t);
+  other.choose("投毒者", 1);
+  other.mark(1, "中毒");
+  other.choose("小恶魔", 5);
+  other.mark(5, "夜里死亡");
+  await byHand(other, 1, "condition", "drunk");
+  other.goTo("小恶魔");
+  other.mark(5, "夜里死亡");
+  assert.equal(other.condition(1), "drunk");
+  await byHand(other, 1, "condition", "sober");
+  other.goTo("小恶魔");
+  other.mark(5, "夜里死亡");
+  other.mark(5, "夜里死亡");
+  assert.deepEqual([other.status(5), other.condition(1)], ["alive", "sober"]);
+});
+
+test("a player whose sheet is still being edited: saving it does not write the state from before the mark back", async (t) => {
+  const page = await open(t);
+  const { updatePlayerField, persistPlayerDraft } = await page.load("notes/notes-player-actions.js");
+  const { getPlayerDraft } = page.notes;
+  page.choose("投毒者", 1);
+  updatePlayerField(page.player(1).id, "extraInfo", "写到一半");
+  assert.ok(getPlayerDraft(page.player(1).id), "not saved yet");
+  page.mark(1, "中毒");
+  persistPlayerDraft(page.player(1).id);
+  assert.deepEqual([page.condition(1), page.player(1).extraInfo], ["poisoned", "写到一半"]);
+});
+
+test("寡妇 keeps somebody drunk: kept as drunk", async (t) => {
+  const page = await open(t, { ...SEATS, 6: "寡妇", 7: "水手" }, { phase: { phaseType: "night", phaseNumber: 1 } });
+  page.choose("水手", 1);
+  page.mark(1, "醉酒");
+  page.choose("寡妇", 1);
+  assert.match(page.step(), /醉酒会随水手恢复/);
+  page.mark(1, "保留，不自动恢复");
+  assert.equal(page.current().storyteller.marks.at(-1).kind, "drunk");
+  await toDay(page);
+  await toNight(page, 2);
+  assert.equal(page.condition(1), "drunk");
+  assert.equal(page.current().storyteller.marks.length, 1);
+});
+
+test("保留 is only offered for whom the ability itself poisons", async (t) => {
+  // 狸猫, 忍者: himself. 天龙教: a neighbour of the one he chose. 村夫: one of them, at the setup.
+  for (const role of ["狸猫", "忍者", "天龙教", "村夫"]) {
+    const page = await open(t, { ...SEATS, 6: role });
+    page.choose("投毒者", 1);
+    page.mark(1, "中毒");
+    page.goTo(role);
+    if (page.buttons().some((button) => button.dataset.notesAction === "pick-seat")) page.tap("pick-seat", "1");
+    assert.doesNotMatch(page.rows().join(), /保留/, role);
+    assert.match(page.step(), /请在魔典里手动标记/, role);
+  }
+});
+
 test("寡妇 and 投毒者 on the same player: 保留 keeps the poison when 投毒者's is over", async (t) => {
   const page = await open(t, { ...SEATS, 6: "寡妇" }, { phase: { phaseType: "night", phaseNumber: 1 } });
   page.choose("寡妇", 1);
@@ -331,6 +401,39 @@ test("保留: where the step does not say whom it poisons, everybody poisoned by
   await byHand(page, 4, "condition", "drunk");
   page.goTo("混沌");
   assert.deepEqual(page.rows(), ["2号 厨师: 夜里死亡 没有死亡"], "a drunk 混沌 poisons nobody");
+});
+
+test("入夜时恢复 says what will be seen: not a drunkenness under a poison that goes on", async (t) => {
+  const page = await open(t, { 1: "共情者", 2: "投毒者", 3: "占卜师", 4: "诺-达鲺", 5: "水手", 6: "洗衣妇", 7: "送葬者" });
+  const { describeEndingMarks } = await page.load("notes/notes-storyteller-guide-marks.js");
+  page.choose("水手", 3);
+  page.mark(3, "醉酒");
+  page.goTo("诺-达鲺");
+  page.mark(3, "中毒");
+  page.choose("投毒者", 1);
+  page.mark(1, "中毒");
+  await toDay(page);
+  assert.equal(describeEndingMarks(page.current()), "1号 中毒（投毒者）");
+  await toNight(page, 3);
+  assert.deepEqual([page.condition(1), page.condition(3)], ["sober", "poisoned"]);
+});
+
+test("the button for a death does not promise to heal whom somebody else holds as well", async (t) => {
+  const page = await open(t, { ...SEATS, 6: "侍臣" });
+  page.goTo("侍臣");
+  page.type('data-roleinfo-field="role"', "共情者");
+  page.render();
+  page.mark(1, "醉酒");
+  page.choose("投毒者", 1);
+  page.mark(1, "中毒");
+  page.choose("小恶魔", 5);
+  assert.doesNotMatch(page.step(), /同时恢复/, "侍臣 has made 1号 drunk");
+  page.mark(5, "夜里死亡");
+  assert.equal(page.condition(1), "drunk");
+  page.mark(5, "夜里死亡");
+  await byHand(page, 6, "status", "executed");
+  page.goTo("小恶魔");
+  assert.match(page.step(), /他死亡时，1号同时恢复/);
 });
 
 test("两种醉毒叠在一个人身上，先到期的不带走另一个", async (t) => {
@@ -771,6 +874,22 @@ test("turning back to an earlier phase neither heals nor poisons again", async (
   assert.equal(page.condition(1), "sober", "for the storyteller to set by hand");
 });
 
+test("a look back and forth leaves tonight's marks where they were", async (t) => {
+  const page = await open(t);
+  await toDay(page);
+  await toNight(page, 3);
+  page.choose("小恶魔", 3);
+  page.mark(3, "夜里死亡");
+  const { setGamePhase } = await page.load("notes/notes-game-actions.js");
+  setGamePhase(page.current(), "day", 2);
+  assert.equal(page.current().storyteller.marks.length, 1, "turning back ends nothing");
+  await toNight(page, 3);
+  page.goTo("小恶魔");
+  assert.deepEqual(page.rows(), ["3号 占卜师: 夜里死亡* 没有死亡"]);
+  page.mark(3, "夜里死亡");
+  assert.equal(page.status(3), "alive");
+});
+
 test("a death corrected in the grimoire is no longer the guide's to take back", async (t) => {
   const page = await open(t);
   page.choose("小恶魔", 3);
@@ -872,7 +991,8 @@ test("the marks are stored when there are some, cleaned when read, and never pub
   const { createSharePayload } = await page.load("notes/notes-share.js");
   const { projectBoard } = await page.load("notes/notes-board.js");
   for (const text of [JSON.stringify(createSharePayload(page.current())), JSON.stringify(projectBoard(page.current()))]) {
-    assert.doesNotMatch(text, /"marks"|poisoned|r017|小恶魔/);
+    // As a word: the ids are random, and one may have these letters in it.
+    assert.doesNotMatch(text, /"marks"|poisoned|\br017\b|小恶魔/);
   }
 });
 

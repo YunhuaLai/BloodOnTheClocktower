@@ -94,6 +94,16 @@ test("who poisons or intoxicates without the data saying how long, read from the
   assert.deepEqual(labels("r259", [cell("target", "seat", "攻击对象"), cell("result", "seat", "中毒的镇民", "poison_seat")]), ["中毒的镇民"]);
   assert.deepEqual(labels("r606", [cell("target", "role", "选择镇民", "role")]), ["选择镇民"]);
   assert.equal(labels("r114", [cell("target", "seat", "攻击对象")]), null, "混沌: any of the good players");
+  // Not whom he chose, but himself (狸猫, 忍者, 天才, 树翁, 顶上之果, 英雄), a neighbour of theirs (天龙教, 九尾),
+  // one of the 村夫, the demon (管理员), whoever it is that 解谜大师 has to guess; 温实初 only learns of it.
+  for (const id of ["r329", "r616", "r333", "r659", "r679", "r2209", "r541", "r1308", "r087", "r163", "r119", "r2561"]) {
+    assert.deepEqual(labels(id, [cell("target", "seat", id === "r119" ? "猜测醉酒者" : "选择对象")]), [], id);
+  }
+  assert.deepEqual(labels("r091", []), [], "食人族: nobody but himself");
+  // 舞蛇人, 米·戈, 堇菜 and 曹丕 (him, then possibly himself), 爱丽丝 (「被你选择的玩家醉酒」).
+  for (const id of ["r052", "r1132", "r653", "r2848", "r2428"]) {
+    assert.deepEqual(labels(id, [cell("target", "seat", "选择对象")]), ["选择对象"], id);
+  }
 });
 
 test("how long a poisoning lasts, and whether it ends with its source", async () => {

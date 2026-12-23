@@ -12,6 +12,7 @@
 //
 // 状态被手动改掉以后，对应的标记就不算数了，不会再动这名玩家（notes-storyteller-guide-marks.js 的 getMarks），
 // 保存那次改动时就从存档里删掉（settleMarks）：留着的话，以后又手动改成同一种状态时会被当成它。
+// 这名玩家已经结束（off）的标记也一起删，不然来源恢复时又会盖掉手动改的状态。
 
 export const IMPAIRMENTS = ["poisoned", "drunk"];
 const KINDS = ["dead", "spared", "well", ...IMPAIRMENTS];
