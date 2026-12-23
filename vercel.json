@@ -20,6 +20,13 @@
         { "key": "X-Botc-App", "value": "1" },
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
+    },
+    {
+      "source": "/assets/scripts/:file",
+      "headers": [
+        { "key": "X-Botc-App", "value": "1" },
+        { "key": "Cache-Control", "value": "public, max-age=86400" }
+      ]
     }
   ],
   "rewrites": [
