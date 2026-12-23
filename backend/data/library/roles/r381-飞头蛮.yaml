@@ -117,3 +117,9 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: 他左侧下一名存活的镇民中毒。
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_night
+        victims: recorded
+        lasts: until_changed
+        fromNight: 2

@@ -130,3 +130,9 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: 杀死外来者后，与其相邻的一名镇民中毒。
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_night
+        victims: recorded
+        lasts: while_source_alive
+        fromNight: 2

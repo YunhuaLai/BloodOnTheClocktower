@@ -69,6 +69,15 @@ test("world effect entries are validated field by field", () => {
       new RegExp(`${field} must be one of`),
     );
   });
+  assert.deepEqual(validateWorldEffect({ type: "malfunction_source", victims: "recorded", lasts: "until_changed" }), []);
+  assert.match(
+    validateWorldEffect({ type: "malfunction_source", scope: "one_player_per_game", lasts: "until_changed" }).join(),
+    /until_changed/,
+  );
+  assert.match(
+    validateWorldEffect({ type: "malfunction_source", victims: "recorded", trigger: "source_death" }).join(),
+    /recorded/,
+  );
   assert.match(validateWorldEffect({ type: "malfunction_source", fromNight: 1.5 }).join(), /fromNight must be an integer/);
   assert.match(
     validateWorldEffect({ type: "malfunction_source", scope: "one_player_per_trigger" }).join(),

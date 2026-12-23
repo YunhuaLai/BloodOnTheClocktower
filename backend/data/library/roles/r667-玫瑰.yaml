@@ -117,3 +117,7 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: 所选玩家中毒到下个黄昏；生长后，当晚第一个以玫瑰为目标的善良玩家也中毒。
+    worldEffects:
+      - type: malfunction_source
+        scope: every_victim
+        victims: recorded

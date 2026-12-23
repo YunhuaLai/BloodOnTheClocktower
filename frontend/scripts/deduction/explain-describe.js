@@ -33,8 +33,11 @@ function effectText({ seat, center, effect, sourceName }, nights) {
     return `假设${center}号爪牙死亡后，${sourceName}让${seat}号${state}`;
   }
 
-  const lasting = { three_nights: "起三天三夜", while_source_alive: "某夜起", rest_of_game: "某夜起" }[effect.lasts] || "";
-  const when = effect.lasts === "three_nights" ? `从${nights.join("、")}${lasting}` : lasting ? `从${lasting}` : `在${nights.join("、")}`;
+  const when = {
+    three_nights: `从${nights.join("、")}起三天三夜`,
+    while_source_alive: "从某夜起",
+    rest_of_game: "整局",
+  }[effect.lasts] || `在${nights.join("、")}`;
   return drunk ? `假设${seat}号${when}因${sourceName}醉酒` : `假设${seat}号${when}被${sourceName}下毒`;
 }
 

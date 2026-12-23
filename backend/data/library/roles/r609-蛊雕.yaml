@@ -123,3 +123,7 @@ abilityData:
     label: 可模板化：身份信息
     templates: []
     effectType: poison_drunk
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_night
+        victims: recorded

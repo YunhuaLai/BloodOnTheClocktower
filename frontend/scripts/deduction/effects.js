@@ -5,8 +5,10 @@
 //       scope: one_player_per_night  # value of every field is its default
 //         | one_player_per_game | one_player_per_trigger | every_victim
 //       victims: anyone | townsfolk_neighbours | choosers_of_source
+//         | recorded               # whoever the step's record names, by a rule nothing here models: for the
+//                                  # night guide alone, inference keeps to the fallback below
 //       trigger: source_death | minion_executed | minion_killed_at_night   # none: at will
-//       lasts: until_dusk | until_next_night | until_tomorrow_dusk | three_nights
+//       lasts: until_dusk | until_next_night | until_changed | until_tomorrow_dusk | three_nights
 //         | while_source_alive | rest_of_game     # all but rest_of_game end when the source dies
 //       fromNight: 2                 # it cannot act before this night
 //       victimDies: next_night       # the victim dies of it, unless something saves them
@@ -26,8 +28,8 @@
 //     - type: red_herring            # one good player always registers as this to the holder's ability
 //       registersAs: demon
 //
-// Fallback: a role with the coarse effectType poison_drunk but no worldEffects allows a generic,
-// dearer "may malfunction" hypothesis, so custom scripts are no worse off than before.
+// Fallback: a role with the coarse effectType poison_drunk but no worldEffects (or only `recorded` ones)
+// allows a generic, dearer "may malfunction" hypothesis, so custom scripts are no worse off than before.
 // scripts/validate-library-data.js checks the YAML against WORLD_EFFECT_SPEC.
 
 const REGISTRATIONS = ["good", "evil", "townsfolk", "outsider", "minion", "demon"];
@@ -35,10 +37,10 @@ const REGISTRATIONS = ["good", "evil", "townsfolk", "outsider", "minion", "demon
 const WORLD_EFFECT_SPEC = {
   malfunction_source: {
     scope: { enum: ["one_player_per_night", "one_player_per_game", "one_player_per_trigger", "every_victim"] },
-    victims: { enum: ["anyone", "townsfolk_neighbours", "choosers_of_source"] },
+    victims: { enum: ["anyone", "townsfolk_neighbours", "choosers_of_source", "recorded"] },
     trigger: { enum: ["source_death", "minion_executed", "minion_killed_at_night"] },
     lasts: {
-      enum: ["until_dusk", "until_next_night", "until_tomorrow_dusk", "three_nights", "while_source_alive", "rest_of_game"],
+      enum: ["until_dusk", "until_next_night", "until_changed", "until_tomorrow_dusk", "three_nights", "while_source_alive", "rest_of_game"],
     },
     fromNight: { integer: true },
     victimDies: { enum: ["next_night"] },
@@ -122,6 +124,14 @@ function validateWorldEffect(effect) {
     errors.push("(malfunction_source) scope one_player_per_trigger requires trigger");
   }
 
+  if (effect.type === "malfunction_source" && effect.lasts === "until_changed" && (effect.scope || "one_player_per_night") !== "one_player_per_night") {
+    errors.push("(malfunction_source) lasts until_changed requires scope one_player_per_night");
+  }
+
+  if (effect.type === "malfunction_source" && effect.victims === "recorded" && effect.trigger) {
+    errors.push("(malfunction_source) victims recorded cannot have a trigger");
+  }
+
   return errors;
 }
 
@@ -132,8 +142,13 @@ function worldEffectsOf(role) {
     : [];
 }
 
+/** The world effects that inference can reason with: not a poisoning whose victim only the night's record names. */
+function modelledEffectsOf(role) {
+  return worldEffectsOf(role).filter((effect) => effect.victims !== "recorded");
+}
+
 function isDegradedMalfunctionRole(role) {
-  return role?.abilityData?.deduction?.effectType === "poison_drunk" && !worldEffectsOf(role).length;
+  return role?.abilityData?.deduction?.effectType === "poison_drunk" && !modelledEffectsOf(role).length;
 }
 
 /**
@@ -144,7 +159,7 @@ function isDegradedMalfunctionRole(role) {
  * claim counts prove nothing, so constraints.js skips the count rules.
  */
 function changesCountsUnmodelled(role) {
-  const effects = worldEffectsOf(role);
+  const effects = modelledEffectsOf(role);
   const setupRole = role?.setup === true || (role?.setupMeta?.configurationAdjustments || []).length > 0;
   if (setupRole && !effects.some((effect) => effect.type === "setup_modifier" || effect.type === "self_malfunction")) {
     return true;
@@ -220,7 +235,7 @@ function collectEffects(rolePool) {
     }
 
     effects.evilRoles[role?.type]?.push(role);
-    worldEffectsOf(role).forEach((effect) => {
+    modelledEffectsOf(role).forEach((effect) => {
       if (effect.type === "malfunction_source") {
         effects.malfunctionSources.push(malfunctionSource(role, effect));
       } else if (effect.type === "self_malfunction") {
@@ -263,6 +278,7 @@ export {
   collectEffects,
   isDegradedMalfunctionRole,
   misregistrationOf,
+  modelledEffectsOf,
   redHerringOf,
   validateWorldEffect,
   worldEffectsOf,

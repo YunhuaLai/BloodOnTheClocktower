@@ -111,3 +111,8 @@ abilityData:
     source: inferred
     label: 信息型角色，但需要人工语义归类
     effectType: poison_drunk
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_game
+        lasts: rest_of_game
+        state: drunk

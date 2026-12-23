@@ -116,3 +116,8 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: 每次攻击后，与被攻击者相邻的一名善良玩家中毒到下个黄昏。
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_night
+        victims: recorded
+        fromNight: 2

@@ -473,6 +473,99 @@ test("莽夫：只有当夜选择了莽夫的玩家醉酒", () => {
   assert.equal(spoils(ctx, inWorld, 5, day(2), { chosenSeats: [4] }), false);
 });
 
+test("补上数据的来源：一局一人、直到换目标、当晚到黄昏，和原文一致", () => {
+  const ids = ["r078", "r141", "r411", "r736", "r726", "r119", "r227", "r544", "r253", "r426", "r514", "r536", "r718", "r451", "r532"];
+  assert.deepEqual(
+    collectEffects(ids.map(role)).malfunctionSources.map((item) => [item.role.name, item.scope, item.victims, item.trigger, item.lasts, item.fromNight, item.state]),
+    [
+      ["寡妇", "one_player_per_game", "anyone", null, "while_source_alive", 1, "poisoned"],
+      ["痢蛭", "one_player_per_game", "anyone", null, "while_source_alive", 1, "poisoned"],
+      ["小迷雾", "one_player_per_game", "anyone", null, "while_source_alive", 1, "poisoned"],
+      ["六六六", "one_player_per_game", "anyone", null, "while_source_alive", 1, "drunk"],
+      ["面包师", "one_player_per_game", "anyone", null, "while_source_alive", 2, "drunk"],
+      ["解谜大师", "one_player_per_game", "anyone", null, "rest_of_game", 1, "drunk"],
+      ["店小二", "one_player_per_game", "anyone", null, "rest_of_game", 1, "drunk"],
+      ["戏子（改）", "every_victim", "anyone", null, "rest_of_game", 1, "drunk"],
+      ["史莱姆", "one_player_per_game", "townsfolk_neighbours", "source_death", "rest_of_game", 1, "drunk"],
+      ["麻醉师", "one_player_per_night", "anyone", null, "until_changed", 1, "poisoned"],
+      ["笔仙", "one_player_per_night", "anyone", null, "until_changed", 1, "poisoned"],
+      ["毒舞者", "one_player_per_night", "anyone", null, "until_changed", 1, "poisoned"],
+      ["影子侍从", "one_player_per_night", "anyone", null, "until_changed", 1, "poisoned"],
+      ["妖猫", "one_player_per_night", "anyone", null, "until_dusk", 1, "poisoned"],
+      ["大雪怪", "one_player_per_night", "anyone", null, "until_dusk", 1, "drunk"],
+    ],
+  );
+  // 宿脑谜团, 乐园诡逝录: every source on the board has its data now.
+  ["s022", "s051"].forEach((id) => {
+    const script = load("scripts", id);
+    assert.equal(collectEffects(script.roleIds.map(role)).genericMalfunction, false, script.name);
+  });
+});
+
+test("寡妇：整局只毒一名玩家，她活着期间一直中毒，死后结束", () => {
+  const WIDOW = role("r078");
+  const ctx = context([WIDOW]);
+  const inWorld = world(6, [2]);
+  const all = [learnt(5, night(1)), learnt(5, day(2)), learnt(5, night(4))];
+  assert.equal(explainWorld(inWorld, all, ctx).cost, COSTS.poisonFirstNight);
+  assert.deepEqual(kinds(explainWorld(inWorld, [...all, learnt(7, night(3))], ctx)).sort(), ["poisoned", "unexplained"]);
+  const dead = context([WIDOW], { dead: { 2: executed(2) } });
+  assert.deepEqual([night(1), day(2), night(3)].map((phase) => spoils(dead, inWorld, 5, phase)), [true, true, false]);
+});
+
+test("麻醉师：一直中毒到换目标为止，逐夜计算，再选同一人只加收重复的代价", () => {
+  const ANAESTHETIST = role("r426");
+  const ctx = context([ANAESTHETIST]);
+  const inWorld = world(6, [2]);
+  const cost = (...observations) => explainWorld(inWorld, observations, ctx).cost;
+  // What is learnt on night 2 may come before he chooses anew: one choice covers both nights, but not the day after.
+  assert.equal(cost(learnt(5, night(1)), learnt(5, day(1)), learnt(5, night(2))), COSTS.poisonFirstNight);
+  assert.equal(cost(learnt(5, night(1)), learnt(5, day(2))), COSTS.poisonFirstNight + COSTS.poisonRepeatNight);
+  // Somebody else each night, never two on one day.
+  assert.equal(cost(learnt(5, day(1)), learnt(7, day(2))), 2 * COSTS.poisonFirstNight);
+  assert.equal(cost(learnt(5, day(2)), learnt(7, day(2))), COSTS.poisonFirstNight + COSTS.unexplained);
+  // The last victim of night 1 and the new one, both on night 2.
+  assert.equal(cost(learnt(5, night(2)), learnt(7, night(2))), 2 * COSTS.poisonFirstNight);
+  const dead = context([ANAESTHETIST], { dead: { 2: executed(2) } });
+  assert.deepEqual([day(1), day(2), night(3)].map((phase) => spoils(dead, inWorld, 5, phase)), [true, true, false]);
+});
+
+test("店小二和解谜大师：写明「即使你已死亡」，死后仍然醉酒", () => {
+  ["r227", "r119"].forEach((id) => {
+    const source = role(id);
+    const ctx = context([source], { claims: { 4: source }, dead: { 4: killed(2) } });
+    const inWorld = world(6, [2]);
+    assert.equal(explainWorld(inWorld, [learnt(5, night(1)), learnt(5, night(4))], ctx).cost, COSTS.poisonFirstNight, source.name);
+    assert.equal(spoils(ctx, inWorld, 4, night(1)), false, "not himself");
+    assert.match(explainWorld(inWorld, [learnt(5, night(1))], ctx).hypotheses[0].text, new RegExp(`5号整局因${source.name}醉酒`));
+  });
+});
+
+test("戏子（改）：其他善良玩家整局都醉酒", () => {
+  const ACTOR = role("r544");
+  const ctx = context([ACTOR], { claims: { 4: ACTOR } });
+  const explained = explainWorld(world(6, [2]), [learnt(5, night(1)), learnt(7, night(1)), learnt(1, night(3))], ctx);
+  assert.deepEqual(kinds(explained), ["poisoned"]);
+  assert.equal(explained.cost, COSTS.claimedHitsEveryone);
+});
+
+test("史莱姆：死后邻近的一名镇民醉酒", () => {
+  const SLIME = role("r253");
+  const alive = context([SLIME], { claims: { 4: SLIME } });
+  assert.deepEqual(spoiltSeats(alive, world(1, [8]), night(3)), []);
+  const dead = context([SLIME], { claims: { 4: SLIME, 5: outsider }, dead: { 4: executed(1) } });
+  assert.deepEqual(spoiltSeats(dead, world(1, [8]), night(2)), [3, 6]);
+  assert.deepEqual(kinds(explainWorld(world(1, [8]), [learnt(3, night(2)), learnt(6, night(2))], dead)).sort(), ["poisoned", "unexplained"]);
+});
+
+test("受害者按记录为准（recorded）的来源只给夜间向导用，推理照旧用通用的可能失能", () => {
+  ["r609", "r381", "r503", "r259", "r403", "r667", "r606"].forEach((id) => {
+    const effects = collectEffects([POISONER, role(id)]);
+    assert.equal(effects.genericMalfunction, true, role(id).name);
+    assert.deepEqual(effects.malfunctionSources.map((item) => item.role.name), ["投毒者"]);
+  });
+});
+
 test("观察只带上来源自己选择的座位", () => {
   const roles = [role("r028"), role("r029"), SAILOR];
   const player = (seat, claim, row) => ({
@@ -688,7 +781,7 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
   const poison = (fields) => ({ kind: "poison", slot: {}, price: COSTS.poisonFirstNight, limit: null, ...fields });
 
   let checked = 0;
-  for (let round = 0; round < 9500; round += 1) {
+  for (let round = 0; round < 10500; round += 1) {
     // Bits 1 to 6: who is good, who claims something, who may hold a source.
     const seats = () => (random(64) | random(64)) << 1;
     const goodSeats = seats();
@@ -714,6 +807,9 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
           poison({ id: `poisoner:${seat}:${number}`, seat, source: "p", repeats: true, limit: `p|n${number}` }),
           poison({ id: `sweetheart:${seat}`, seat, source: "s", wide: true, limit: "s|", ...source("s", true, true) }),
           poison({ id: `sailor:${seat}:${number}`, seat, source: "w", repeats: true, limit: `w|n${number}`, ...source("w", true) }),
+          // One choice that lasts until the next one: it may spoil what was learnt on two nights.
+          ...[number, 1].slice(0, random(4) ? 0 : 2).map((chosen) =>
+            poison({ id: `changer:${seat}:${chosen}`, seat, source: "c", wide: true, repeats: true, limit: `c|n${chosen}` })),
           { id: `drunk:${seat}`, kind: "drunk", seat },
           { id: `drunk:${1 + random(seatCount)}`, kind: "drunk" },
           { id: `misregister:${seat}:${number}`, kind: "misregister", seat },

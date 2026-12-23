@@ -14,7 +14,7 @@
 // equals some string recorded in the game. Roles keep their catalogue order, so "first match" lookups agree.
 
 import { getClaimRoleOptions, getGameScript, normalizeMatchText } from "./claims.js";
-import { changesCountsUnmodelled, isDegradedMalfunctionRole, worldEffectsOf } from "./effects.js";
+import { changesCountsUnmodelled, isDegradedMalfunctionRole, modelledEffectsOf } from "./effects.js";
 
 function collectGameStrings(value, strings, depth = 0) {
   if (depth > 12 || value === null || value === undefined) {
@@ -53,7 +53,7 @@ function effectRolesOf(roles) {
       evil[role.type] += 1;
       picked.add(role);
     }
-    if (worldEffectsOf(role).length) {
+    if (modelledEffectsOf(role).length) {
       picked.add(role);
     } else if (!degraded && isDegradedMalfunctionRole(role)) {
       degraded = true;
@@ -93,7 +93,7 @@ export function roleCoverage(roles) {
   return {
     roles: roles.length,
     supported: roles.filter(role => role.abilityData?.deduction?.status === "supported").length,
-    effects: roles.filter(role => role.abilityData?.deduction?.worldEffects?.length).map(role => role.name),
+    effects: roles.filter(role => modelledEffectsOf(role).length).map(role => role.name),
   };
 }
 

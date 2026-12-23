@@ -135,3 +135,7 @@ abilityData:
     source: manual
     effectType: poison_drunk
     note: 所选善良角色在场时，那名玩家中毒，并被善良角色的能力当作邪恶的小迷雾；小迷雾自己会被善良玩家的能力当作善良的该角色。
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_game
+        lasts: while_source_alive
