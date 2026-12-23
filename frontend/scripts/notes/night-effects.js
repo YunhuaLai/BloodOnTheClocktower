@@ -172,9 +172,12 @@ export const keepsMinionAbility = (role) => /爪牙[^。]{0,8}保留[^。]{0,3}�
 export const actsWhenDead = (role) => /即使你?已(?:经)?死亡/.test(clean(role?.ability));
 
 // How many nights after its own an effect of a chosen night still lasts. The others go by their source (until_next_night:
-// by its next choice, or by the end of the night after at the latest: it does not reach into that day; until_changed: by
-// the next one it picks, whenever that is).
+// by its next choice, or by the end of the night after at the latest: it does not reach into that day, unless the source
+// could do nothing that night; until_changed: by the next one it picks, whenever that is).
 const NIGHTS_AFTER = { until_dusk: 0, until_next_night: 1, until_tomorrow_dusk: 1, three_nights: 2 };
+
+/** Whether the effect has a time of its own to end, whatever becomes of its source and of whom that chooses next. */
+export const hasEnd = (effect) => effect?.lasts !== "until_next_night" && (effect?.lasts || "until_dusk") in NIGHTS_AFTER;
 
 /** Whether an effect that began on night `from` has worn off once the game has got to `phase`: { type, number }. */
 export function hasWornOff(effect, from, phase) {

@@ -325,10 +325,10 @@ test("保留: 入夜 is not announced to heal, and another choice of 投毒者 l
   page.choose("投毒者", 1);
   page.mark(1, "中毒");
   page.choose("舞蛇人", 1);
-  const { describeEndingMarks } = await page.load("notes/notes-storyteller-guide-marks.js");
+  const { describePhaseMarks } = await page.load("notes/notes-storyteller-guide-marks.js");
   const atDusk = async () => {
     await toDay(page);
-    const text = describeEndingMarks(page.current());
+    const text = describePhaseMarks(page.current()).ended;
     page.current().phaseType = "night";
     page.render();
     return text;
@@ -364,7 +364,7 @@ test("保留: where the step does not say whom it poisons, everybody poisoned by
 
 test("入夜时恢复 says what will be seen: not a drunkenness under a poison that goes on", async (t) => {
   const page = await open(t, { 1: "共情者", 2: "投毒者", 3: "占卜师", 4: "诺-达鲺", 5: "水手", 6: "洗衣妇", 7: "送葬者" });
-  const { describeEndingMarks } = await page.load("notes/notes-storyteller-guide-marks.js");
+  const { describePhaseMarks } = await page.load("notes/notes-storyteller-guide-marks.js");
   page.choose("水手", 3);
   page.mark(3, "醉酒");
   page.goTo("诺-达鲺");
@@ -372,7 +372,7 @@ test("入夜时恢复 says what will be seen: not a drunkenness under a poison t
   page.choose("投毒者", 1);
   page.mark(1, "中毒");
   await toDay(page);
-  assert.equal(describeEndingMarks(page.current()), "1号 中毒（投毒者）");
+  assert.equal(describePhaseMarks(page.current()).ended, "1号 中毒（投毒者）");
   await toNight(page, 3);
   assert.deepEqual([page.condition(1), page.condition(3)], ["sober", "poisoned"]);
 });
@@ -451,22 +451,24 @@ test("a source poisoned itself poisons nobody any more, and taking that back bri
   assert.deepEqual([page.condition(1), page.condition(6)], ["drunk", "sober"], "a slip");
   page.mark(6, "中毒");
 
-  // The one after it: 投毒者 gets drunk, 侍臣 recovers, but what 侍臣 had done is not started again.
+  // The one after it: 投毒者 gets drunk, 侍臣 recovers, and what 侍臣 had done goes on.
   page.choose("旅店老板", 5, 2);
+  assert.match(page.step(), /他醉酒时，6号同时恢复，1号重新醉酒/);
   page.mark(5, "醉酒");
-  assert.deepEqual([1, 5, 6].map(page.condition), ["sober", "drunk", "sober"]);
+  assert.deepEqual([1, 5, 6].map(page.condition), ["drunk", "drunk", "sober"]);
   page.goTo("投毒者");
-  assert.deepEqual(page.rows(), ["5号 投毒者: "], "no button that would do nothing");
-  assert.match(page.step(), /已醉酒，这次不会让人中毒/);
+  assert.deepEqual(page.rows(), ["6号 侍臣: 中毒* 没有中毒"], "still his choice, to be taken back or changed");
+  assert.match(page.step(), /投毒者已醉酒：他已恢复/);
+  assert.doesNotMatch(page.step(), /重新中毒/, "both are over at dusk");
   page.goTo("侍臣");
-  assert.deepEqual(page.rows(), ["1号 共情者: 醉酒 没有醉酒"], "the storyteller can mark him again");
+  assert.deepEqual(page.rows(), ["1号 共情者: 醉酒* 没有醉酒"]);
 
   // Taking the first of the chain back brings back what it had ended, and that ends nothing of its own.
   page.goTo("旅店老板");
   page.mark(5, "醉酒");
   assert.deepEqual([1, 5, 6].map(page.condition), ["sober", "sober", "poisoned"]);
   page.tap("undo");
-  assert.deepEqual([1, 5, 6].map(page.condition), ["sober", "drunk", "sober"], "one undo");
+  assert.deepEqual([1, 5, 6].map(page.condition), ["drunk", "drunk", "sober"], "one undo");
 });
 
 test("chosen anew after the ability came back: only the new choice is brought back with it", async (t) => {
@@ -527,11 +529,12 @@ test("水手 drunk of his own choice still has done it, until somebody else gets
   assert.equal(page.condition(6), "sober", "of either");
 });
 
-for (const [field, value, back] of [
-  ["condition", "poisoned", "sober"], ["condition", "drunk", "sober"], ["status", "executed", "alive"],
-  ["trueRole", "男爵", "投毒者"], ["storytellerNotes", "失去能力", ""],
+// The last: whether the ability is only gone for a while, and comes back at any time.
+for (const [field, value, back, passes] of [
+  ["condition", "poisoned", "sober", true], ["condition", "drunk", "sober", true], ["status", "executed", "alive", false],
+  ["trueRole", "男爵", "投毒者", false], ["storytellerNotes", "失去能力", "", true],
 ]) {
-  test(`投毒者's ${field} changed by hand counts at once; put back in the same phase, it was a slip`, async (t) => {
+  test(`投毒者's ${field} (${value}) changed by hand counts at once; put back in the same phase, it was a slip`, async (t) => {
     const page = await open(t);
     page.choose("投毒者", 1);
     page.mark(1, "中毒");
@@ -543,7 +546,9 @@ for (const [field, value, back] of [
     await byHand(page, 5, field, value);
     await toDay(page);
     await byHand(page, 5, field, back);
-    assert.equal(page.condition(1), "sober", "back the next day: not poisoned again");
+    assert.equal(page.condition(1), passes ? "poisoned" : "sober", "back the next day");
+    await toNight(page, 3);
+    assert.equal(page.condition(1), "sober", "worn off");
   });
 }
 
@@ -754,6 +759,13 @@ test("亡骨魔 poisoned: the minion he killed has no ability either, and neithe
   assert.deepEqual([page.condition(1), page.condition(6), page.status(5)], ["sober", "sober", "night-dead"]);
   page.mark(4, "醉酒");
   assert.deepEqual([page.condition(1), page.condition(6)], ["poisoned", "poisoned"]);
+
+  // Drunk until dusk: 投毒者's poison of the night has worn off by then, 亡骨魔's own goes on.
+  page.mark(4, "醉酒");
+  await toDay(page);
+  assert.deepEqual([page.condition(1), page.condition(6)], ["sober", "sober"]);
+  await toNight(page, 3);
+  assert.deepEqual([page.condition(1), page.condition(6), page.condition(4)], ["sober", "poisoned", "sober"]);
 });
 
 test("普卡 poisoned after his choice: his last victim recovers and has nothing to die of", async (t) => {
@@ -766,7 +778,8 @@ test("普卡 poisoned after his choice: his last victim recovers and has nothing
   page.mark(4, "中毒");
   assert.equal(page.condition(1), "sober");
   page.goTo("普卡");
-  assert.deepEqual(page.rows(), []);
+  assert.deepEqual(page.rows(), ["4号 普卡: "]);
+  assert.match(page.step(), /已中毒：1号暂时恢复，等他好了会重新中毒/);
 });
 
 test("方古 on an outsider: 方古 dies instead, so nobody is asked to mark the outsider", async (t) => {
@@ -955,6 +968,9 @@ test("the marks are stored when there are some, cleaned when read, and never pub
   stored.storyteller.marks = [null, { kind: "gone" }, { ...poisoned, before: "?", extra: 1 }, { ...dead, night: "2" }, dead];
   assert.deepEqual(normalizeGame(stored, 0).storyteller.marks, [poisoned, dead].map((mark) => ({ ...mark })));
   assert.equal("marks" in normalizeGame({ ...stored, storyteller: { marks: "x" } }, 0).storyteller, false);
+  // Waiting for its source to recover: only what has ended, and only a poisoning, can.
+  stored.storyteller.marks = [{ ...poisoned, off: 2, paused: true }, { ...poisoned, paused: true }, { ...poisoned, off: 2, paused: 1 }, { ...dead, off: 2, paused: true }];
+  assert.deepEqual(normalizeGame(stored, 0).storyteller.marks, [{ ...poisoned, off: 2, paused: true }, poisoned, { ...poisoned, off: 2 }, { ...dead, off: 2 }]);
   assert.doesNotThrow(() => normalizeGame({ ...stored, storyteller: null }, 0));
 
   const { createSharePayload } = await page.load("notes/notes-share.js");
