@@ -833,10 +833,13 @@ export function getMarkRows(items, keys, forms, game) {
   });
 }
 
-/** Whether whoever acts in this step was killed by a later one: having acted before that, they are not to be looked at again. */
-export function diedAfterwards({ player }, index, keys, game) {
+/**
+ * Whether whoever acts in this step was killed by a later one (`orByIt`: or by this very step): having acted before that,
+ * they are not to be looked at again.
+ */
+export function diedAfterwards({ player }, index, keys, game, { orByIt = false } = {}) {
   return getMarks(game).some((mark) => mark.kind === "dead" && mark.playerId === player.id &&
-    mark.night === Number(game.phaseNumber) && keys.indexOf(mark.by) > index);
+    mark.night === Number(game.phaseNumber) && keys.indexOf(mark.by) >= (orByIt ? index : index + 1));
 }
 
 /** What the marks of a confirmed step still lack, for 天亮前核对. */

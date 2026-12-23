@@ -1,5 +1,6 @@
 export function nightReview(items,keys,steps={}) {
-  return items.flatMap(({role,player,name=role.name,note,dormantReason,missingTarget,missingResult,missingMark,problems=[]},i)=>{
+  return items.flatMap(({role,player,name=role.name,note,dormantReason,missingTarget,missingResult,missingMark,problems=[],isResting},i)=>{
+    if(isResting) return [];
     const key=keys[i], step=steps[key] || {};
     const reasons=[];
     if(step.status!=="done") reasons.push(step.status==="skip"?"已跳过":"尚未确认");
