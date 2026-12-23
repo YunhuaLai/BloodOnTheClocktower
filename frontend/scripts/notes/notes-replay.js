@@ -14,6 +14,10 @@ export function parsePhase(text) {
 }
 export const actualPhase = game => phase(game.furthestPhase) || phase(game);
 export const phaseIndex = p => phase(p) ? p.phaseNumber * 2 + Number(p.phaseType === "day") : -1;
+// Whether `at` is still being played: the furthest phase, until the game ends and its ending takes the snapshot of it.
+// A game that was continued goes on in that phase, so the snapshot of the ending no longer stands for it.
+export const isLivePhase = (game, at) => phaseIndex(at) === phaseIndex(actualPhase(game)) &&
+  (!game.endedAt || !game.phaseSnapshots?.[phaseIndex(at)]);
 const by = (p, end) => phaseIndex(p) >= 0 && phaseIndex(p) <= phaseIndex(end);
 export function visible(record, end, view) {
   if (!by(record.occurredPhase || record, end)) return false;
@@ -43,9 +47,13 @@ export function savePhase(game, summary = null, correct = false) {
   if (!end) return false;
   const key = phaseIndex(end);
   const snapshots = game.phaseSnapshots ||= {};
-  if (Boolean(snapshots[key]) !== correct) return false;
+  const last = snapshots[key];
+  if (correct ? !last : !isLivePhase(game,end)) return false;
   // Always a new object: whoever remembers a snapshot (undo, saving, sync) can tell by that whether it changed.
-  const snapshot = copy(snapshots[key]) || { ...references(game), at:end, summary:copy(summary) };
+  // One left by an ending is taken again, but its analysis is kept where there is no newer one: it cannot be had
+  // back, and the replay says so when the records have changed since.
+  const snapshot = correct ? copy(last)
+    : { ...references(game), at:end, summary:copy(last?.summary ? { ...last.summary, ...summary } : summary) };
   for (const p of snapshot.players) {
     const current = game.players.find(item => item.id === p.id);
     if (current) Object.assign(p, copy(pick(current, judgement)));
@@ -88,7 +96,7 @@ function days(source,end,view) {
   }));
 }
 export function restorePhase(game, { at = phase(game), view = "player", deduction = false, roles = [] } = {}) {
-  const live = phaseIndex(at) === phaseIndex(actualPhase(game)) && (!game.endedAt || !game.phaseSnapshots?.[phaseIndex(at)]);
+  const live = isLivePhase(game,at);
   const snapshot = game.phaseSnapshots?.[phaseIndex(at)];
   const source = live ? game : snapshot;
   const result = { ...pick(game,"id title scriptMode scriptId scriptName customRoleIds fabledRoleIds playerCount createdAt updatedAt"),

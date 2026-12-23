@@ -138,15 +138,14 @@ const isKeptDeath = (mark, game) =>
 const getKeeper = (playerId, marks, game) =>
   readKey(marks.find((mark) => mark.playerId === playerId && isKeptDeath(mark, game))?.by);
 
-/** The roles whose abilities the player really has: by their character, or gained (获得能力). */
-function getHeldRoles(player, game) {
+/** The roles whose ability the player really has: by their character, or gained (获得能力). */
+export function getHeldRoles(player, game) {
   const resolve = (name) => getRoleByLooseName(name, game);
   const cover = findOverlayRole(player, resolve);
   const gained = getCurrentAcquiredAbilities(player, game, "storyteller").filter(({ status }) => status !== "pending");
   return [cover, isPretendAbility(cover) ? null : resolve(player.trueRole), ...gained.map((item) => findAcquiredRole(item.role))]
     .filter(Boolean);
 }
-
 const holdsRole = (player, role, game) => getHeldRoles(player, game).some((item) => item.id === role.id);
 
 const isMarkedWithout = (player, role) => !isUsedOnce(role) &&

@@ -45,13 +45,17 @@ export function renderNightfallBar(game, { isOwnPage = false, ended = "", begun 
 
 /**
  * The game may be over (`ending`: notes-storyteller-ending.js). Nothing is ended by itself, and the bar below stays.
- * `succession`: who takes the demon's place by an ability of their own (notes-storyteller-succession.js).
+ * `heirs`: who takes the demon's place by an ability of their own, as `role` (notes-storyteller-succession.js).
  */
 export function renderEndingHint(ending, { role = null, heirs = [] } = {}) {
-  const takeOver = heirs.length ? "" : "如果有人接任恶魔，先在下面改他的真实身份。";
+  const demon = ending.successorOf;
+  const successor = ending.winner !== "good" ? "" : demon
+    ? `${demon}死亡时可能传位：有人接任就先在下面把他的真实身份改成${demon}。`
+    : heirs.length ? "" : "如果有人接任恶魔，先在下面改他的真实身份。";
+  const notes = [ending.note, ...heirs.map(({ note }) => `${note}。`)].filter(Boolean);
   return `
     <section class="story-phase-bar story-ending-hint" data-story-ending>
-      <p><strong>${escapeHtml(ending.title)}</strong>${[ending.note, ...heirs.map(({ note }) => `${note}。`)].filter(Boolean).map((note) => `<span>${escapeHtml(note)}</span>`).join("")}<span>${ending.winner === "good" ? takeOver : ""}有能力会改变胜负时，可以忽略。</span></p>
+      <p><strong>${escapeHtml(ending.title)}</strong>${notes.map((note) => `<span>${escapeHtml(note)}</span>`).join("")}<span>${escapeHtml(successor)}有能力会改变胜负时，可以忽略。</span></p>
       <div class="story-phase-actions">
         <button type="button" class="secondary-link" data-notes-action="ignore-ending" data-ending="${escapeHtml(ending.key)}">忽略</button>
         ${heirs.map(({ player }) => `<button type="button" class="secondary-link" data-notes-action="heir-succeed" data-player-id="${escapeHtml(player.id)}">${escapeHtml(`${player.seat}号 接任${role.name}`)}</button>`).join("")}

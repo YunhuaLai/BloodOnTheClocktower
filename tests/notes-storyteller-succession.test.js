@@ -247,7 +247,7 @@ test("红唇女郎: too few alive, drunk, or not certain how many", async (t) =>
   });
   const early = dead("night", 1);
   let page = await open(t, seats(early, early, early, early, early), { phase: { phaseType: "day", phaseNumber: 2 } });
-  assert.match(hint(page), /没有恶魔存活.*如果有人接任恶魔/);
+  assert.match(hint(page), /没有恶魔存活.*小恶魔死亡时可能传位/);
   assert.equal(heirButton(page).length, 0, "four were alive");
 
   page = await open(t, seats(early, early, early, early, dead("night", 2)), { phase: { phaseType: "day", phaseNumber: 2 } });

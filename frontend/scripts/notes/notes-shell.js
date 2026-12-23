@@ -1,4 +1,4 @@
-import { phaseIndex, actualPhase } from "./notes-replay.js";
+import { phaseIndex, actualPhase, isLivePhase } from "./notes-replay.js";
 import { attachTimers, clearTimerSpace, detachTimers, renderTimers } from "./notes-timers.js";
 import { fieldKit } from "./field-kit.js";
 import { renderRoster, renderSwap } from "./notes-roster.js";
@@ -479,7 +479,7 @@ function renderGameMeta(game) {
             <button type="button" class="secondary-link" data-notes-action="game-archive">${game.archived ? "取消归档" : game.endedAt ? "归档" : "结束并归档"}</button>
           </div>
           ${renderReviewButtons(game)}
-          ${game.phaseSnapshots?.[phaseIndex(game)] ? '<button type="button" class="secondary-link" data-notes-action="correct-history">用当前判断修正历史判断</button>' :
+          ${game.phaseSnapshots?.[phaseIndex(game)] && !isLivePhase(game, game) ? '<button type="button" class="secondary-link" data-notes-action="correct-history">用当前判断修正历史判断</button>' :
             phaseIndex(game) < phaseIndex(actualPhase(game)) ? '<p>该阶段没有快照，无法还原当时的判断。</p>' : ""}
           ${renderSwap(game)}
           ${renderGameMetaActions(game)}
