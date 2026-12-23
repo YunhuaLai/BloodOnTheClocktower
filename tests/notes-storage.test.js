@@ -44,7 +44,9 @@ test("later rounds add little: storage no longer grows with the square of the ph
 });
 
 test("packing is lossless for odd values, and data that uses the reference key is stored plainly", async (t) => {
-  const { packJson, unpackJson } = await (await createDevice(t).open({ start: false })).load("notes/notes-pack.js");
+  const page = await createDevice(t).open({ start: false });
+  const { packJson, unpackJson } = await page.load("notes/notes-pack.js");
+  const { stringifyGame } = await page.load("notes/notes-snapshot-texts.js");
   const shared = { text: "这一段内容重复出现，足够长", list: [1, null, "{\"$\":0}", { deep: ["a", "a"] }] };
   for (const value of [
     { a: shared, b: [shared, shared], c: { shared } }, { $: 0, rows: [shared, shared] }, { rows: [{ $: 1 }, shared, shared] },
@@ -52,10 +54,67 @@ test("packing is lossless for odd values, and data that uses the reference key i
     JSON.parse('{"__proto__":{"text":"这一段内容重复出现，足够长"},"b":{"text":"这一段内容重复出现，足够长"}}'),
   ]) {
     assert.equal(JSON.stringify(unpackJson(packJson(value))), JSON.stringify(value));
+    for (const game of [{ phaseSnapshots: value, seatHistory: value }, { phaseSnapshots: { 2: value, 3: undefined }, a: undefined, seatHistory: [value, undefined] }]) {
+      assert.equal(stringifyGame(game), JSON.stringify(game));
+    }
   }
   const restored = unpackJson(packJson({ a: shared, b: shared }));
   restored.a.list.push("只改这一份");
   assert.equal(restored.b.list.length, 4);
+});
+
+test("saving the game being played again and again writes the same text as packing it from scratch", async (t) => {
+  const page = await createDevice(t, { indexedDB: false }).open();
+  const { createPackMemory, packJson } = await page.load("notes/notes-pack.js");
+  const { history } = await page.load("notes/notes-history.js");
+  const { stringifyGame } = await page.load("notes/notes-snapshot-texts.js");
+  const game = playLargeGame(page, { players: 6, rounds: 3 });
+  history.open(game);
+  const memory = createPackMemory();
+  const snapshots = () => Object.values(game.phaseSnapshots);
+  const edits = [
+    () => { game.players[2].notes += "字"; },
+    () => { game.players[2].notes = game.players[3].notes; },
+    () => { game.title = "标题"; },
+    () => { page.replay.advance(game, { phaseType: "night", phaseNumber: 4 }, null); },
+    () => { Object.assign(game, { phaseType: "day", phaseNumber: 2 }); game.players[0].alignment = "evil"; page.replay.savePhase(game, null, true); },
+    () => { snapshots()[1].players[0].notes = "没经过保存流程、就地改的"; }, // 应用自己不会这样改，改了也要看得出来
+    () => { page.replay.rememberSeats(game, null); },
+    () => { delete game.phaseSnapshots[Object.keys(game.phaseSnapshots)[0]]; },
+    () => { game.phaseSnapshots = structuredClone(game.phaseSnapshots); }, // 撤销、云端下载之后就是这样
+    () => { game.extra = { $: 1 }; }, // 不能共用，原样存
+    () => { delete game.extra; },
+    () => { game.seatHistory = []; },
+  ];
+  const seen = new Set();
+  let most = 0;
+  for (let round = 0; round < 4; round += 1) {
+    for (const edit of edits) {
+      for (let again = 0; again < 6; again += 1) {
+        edit();
+        const text = packJson(game, { memory });
+        assert.equal(text, packJson(game));
+        assert.equal(packJson(game, { memory }), text, "and once more without a change");
+        assert.equal(stringifyGame(game), JSON.stringify(game), "what is uploaded");
+        seen.add(text);
+        most = Math.max(most, memory.nodes.length);
+        if (again === 0) history.record(game, null);
+        if (edit === edits[7]) break;
+      }
+    }
+  }
+  assert.ok(seen.size > 30, `the game kept changing (${seen.size})`);
+  // 每次改动留下的几个旧子树不会越攒越多。
+  for (let count = 0; count < 3000; count += 1) {
+    game.players[1].notes = `第 ${count} 次改动，每次都不一样`;
+    game.storyteller = { nights: { 1: { note: `又一处 ${count}，也每次都不一样` } } };
+    if (count % 100 === 0) assert.equal(packJson(game, { memory }), packJson(game));
+    else packJson(game, { memory });
+    most = Math.max(most, memory.nodes.length);
+  }
+  const fresh = createPackMemory();
+  packJson(game, { memory: fresh });
+  assert.ok(most < fresh.nodes.length * 4, `${most} against ${fresh.nodes.length}`);
 });
 
 test("a single-key space moves over whole: games, drafts, deletions, sync state, and games this version cannot read", async (t) => {
