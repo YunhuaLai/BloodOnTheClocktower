@@ -78,6 +78,16 @@ test("world effect entries are validated field by field", () => {
     validateWorldEffect({ type: "malfunction_source", victims: "recorded", trigger: "source_death" }).join(),
     /recorded/,
   );
+  // Whom he has to choose for it, and for good: only what the night guide alone works with.
+  const forGuide = { type: "malfunction_source", when: "chosen_demon", lasts: "permanent" };
+  assert.deepEqual(["recorded", "source"].flatMap((victims) => validateWorldEffect({ ...forGuide, victims })), []);
+  assert.match(validateWorldEffect(forGuide).join(), /when requires victims recorded or source/);
+  assert.match(validateWorldEffect({ ...forGuide, when: undefined }).join(), /lasts permanent requires victims recorded or source/);
+  assert.match(validateWorldEffect({ ...forGuide, victims: "source", when: "chosen_minion" }).join(), /when/);
+  assert.match(
+    validateWorldEffect({ type: "malfunction_source", victims: "source", trigger: "source_death" }).join(),
+    /source cannot have a trigger/,
+  );
   assert.match(validateWorldEffect({ type: "malfunction_source", fromNight: 1.5 }).join(), /fromNight must be an integer/);
   assert.match(
     validateWorldEffect({ type: "malfunction_source", scope: "one_player_per_trigger" }).join(),

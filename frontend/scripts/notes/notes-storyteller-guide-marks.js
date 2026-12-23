@@ -13,20 +13,23 @@ import {
   hasUnknownMalfunction,
   hasEnd,
   hasWornOff,
+  isPermanent,
   isProtector,
   isSeatField,
   isUsedOnce,
+  judgeChoice,
   keepsMinionAbility,
   mayDieOfChoice,
   outlastsAbility,
   outlivesSource,
+  swapsCharacters,
 } from "./night-effects.js";
 import { IMPAIRMENTS, normalizeMarks } from "./night-marks.js";
 import { findAcquiredRole, getCurrentAcquiredAbilities } from "./notes-acquired-abilities.js";
 import { getTravellerPlayers } from "./notes-core.js";
 import { syncAutoGhostVotes } from "./notes-day-records.js";
 import { applyStatusChange } from "./notes-death.js";
-import { findOverlayRole, isPretendAbility, splitMarkers } from "./notes-overlay-role.js";
+import { findOverlayRole, getTrueAlignment, isPretendAbility, splitMarkers } from "./notes-overlay-role.js";
 import { getRoleByLooseName } from "./notes-storyteller-actions.js";
 import { getStepKey } from "./notes-storyteller-guide-steps.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
@@ -36,7 +39,7 @@ import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
 // 只有一件事是自动的：来源死亡、离开或失去能力（自己醉毒、换了角色、标了「失去能力」），他造成的中毒、醉酒立刻结束。
 // 「即使你已死亡」的（店小二）和死后才开始的（心上人）不因死亡结束，但同样不能没有能力。
 // 来源只是一时没有能力（醉毒、「失去能力」）时，等他恢复，还没到期的自动继续（paused）；死亡或换了角色则不再继续，
-// 除非造成它的那次改动在同一阶段里被收回。
+// 除非造成它的那次改动在同一阶段里被收回。整局有效、和来源再也无关的（permanent：舞蛇人，中毒后两人就换了角色）除外。
 // 轮到来源行动时他已经醉毒的，那次选择是浪费的，不算暂停，以后也不补。这按夜序看，不按点按钮的先后（replayNight）。
 
 const isImpairment = (kind) => IMPAIRMENTS.includes(kind);
@@ -58,9 +61,19 @@ function readKey(by) {
   }
 }
 
-const effectOf = (mark) => getMalfunctions(readKey(mark.by).role)[0];
+/** What a role does to others, or to whoever acts: 堇菜 may do both on one night. */
+function pickEffect(role, isSelf) {
+  const effects = getMalfunctions(role);
+  return effects.find(({ victims }) => (victims === "source") === isSelf) || effects[0];
+}
+
+function effectOf(mark) {
+  const { playerId, role } = readKey(mark.by);
+  return pickEffect(role, mark.playerId === playerId);
+}
+
 /** Whether nothing but the storyteller ends it. */
-const isEndless = (mark) => Boolean(mark.kept) || outlastsAbility(readKey(mark.by).role);
+const isEndless = (mark) => Boolean(mark.kept) || isPermanent(effectOf(mark)) || outlastsAbility(readKey(mark.by).role);
 
 /** Who the player really is: the role of a 「是X」 marker before 真实身份. */
 function getRealRole(player, game) {
@@ -177,7 +190,7 @@ function getEffectLoss(player, role, marks, game) {
 /** Whether the source of `mark` has lost the ability that it comes from. */
 function isLost(mark, marks, game) {
   const { playerId, role } = readKey(mark.by);
-  return !mark.kept && getEffectLoss(playerById(game, playerId), role, marks, game) !== "";
+  return !isEndless(mark) && getEffectLoss(playerById(game, playerId), role, marks, game) !== "";
 }
 
 /** Whether `mark`, over or not, would go on once its source had the ability again. */
@@ -295,8 +308,16 @@ function replayNight(game, marks) {
   // 莽夫 gets at whoever chose him before the choice does anything.
   const isOfChooser = (mark) => effectOf(mark)?.victims === "choosers_of_source";
   const seen = new Set();
-  getStepOrder(then).forEach((key) => {
-    const { playerId } = readKey(key);
+  const order = getStepOrder(then);
+  // Whoever has another character since (舞蛇人, who swapped) has no such step any more: it came where the role has its
+  // place, before whoever has it now is asked.
+  const isMoved = (mark) => !order.includes(mark.by) && !isOfChooser(mark);
+  const movedTo = (roleId) => tonight.filter((mark) => isMoved(mark) && readKey(mark.by).role?.id === roleId);
+  const places = new Set();
+  order.forEach((key) => {
+    const { playerId, role } = readKey(key);
+    if (!places.has(role?.id)) bring(movedTo(role?.id));
+    places.add(role?.id);
     if (!seen.has(playerId)) bring(tonight.filter((mark) => isOfChooser(mark) && mark.playerId === playerId));
     seen.add(playerId);
     losses.set(key, lossOf(key));
@@ -354,11 +375,13 @@ function pressMark(game, { playerId, by, night }, kind) {
     if (!wasOn) add({ kind: player.condition, before, kept: true });
   } else {
     // One victim a night: the next one picked takes the place of the last.
-    const isSingle = getMalfunctions(readKey(by).role)[0]?.scope !== "every_victim";
-    remove((mark) => isOwn(mark) && (isSingle || mark.playerId === playerId) && (isImpairment(mark.kind) || mark.kind === "well"));
+    const effect = effectOf({ by, playerId });
+    const isSingle = effect?.scope !== "every_victim";
+    const isReplacing = (mark) => mark.playerId === playerId || (isSingle && effectOf(mark) === effect);
+    remove((mark) => isOwn(mark) && isReplacing(mark) && (isImpairment(mark.kind) || mark.kind === "well"));
     if (!wasOn) {
       // Chosen anew after the source had lost the ability and got it back: the choice from before is no longer to come back.
-      marks = marks.filter((mark) => !(mark.off && mark.by === by && mark.night === night && (isSingle || mark.playerId === playerId)));
+      marks = marks.filter((mark) => !(mark.off && mark.by === by && mark.night === night && isReplacing(mark)));
       const inForce = marks.find((mark) => mark.playerId === playerId && isInForce(mark));
       add(isImpairment(kind) ? { before: inForce?.before ?? player.condition } : {});
       if (isImpairment(kind)) settleCondition(game, marks, marks[marks.length - 1]);
@@ -495,6 +518,7 @@ function getVictims(effect, { player, role }, cells, game, killed) {
   }
   if (effect.trigger ? effect.trigger !== "source_death" || !isDead(player) : effect.victims === "choosers_of_source") return [];
   if (effect.victims === "townsfolk_neighbours") return getTownsfolkNeighbours(player, game);
+  if (effect.victims === "source") return [player];
 
   const found = getVictimCells(role, effect, cells);
   const chosen = found.filter((cell) => isSeatField(cell.field)).flatMap((cell) => seatPlayers(cell.value, game));
@@ -504,6 +528,39 @@ function getVictims(effect, { player, role }, cells, game, killed) {
 
   const roles = found.filter((cell) => cell.field.type === "role").map((cell) => getRoleByLooseName(cell.value, game));
   return [...chosen, ...game.players.filter((item) => roles.some((role) => role && role.id === getRealRole(item, game)?.id))];
+}
+
+// What `when` of an effect asks for, in words: said of those chosen who are it, who are not, and who may be taken for it.
+const CHOICES = {
+  chosen_demon: { yes: "是恶魔", no: "不是恶魔", maybe: "可能被当作恶魔，那样才标" },
+  chosen_evil: { yes: "是邪恶玩家", no: "不是邪恶玩家", maybe: "可能被当作邪恶玩家，那样才标" },
+  chosen_not_townsfolk: { yes: "不是镇民", no: "是镇民", maybe: "可能被当作镇民，那样就不标" },
+};
+
+/**
+ * Whether the choice of a step is one that `effect` does anything for, `when` it asks for something: { sure, note } for
+ * `target`, or for whoever was chosen when it is whoever acts that is hit. sure: "yes", "maybe", "no", or "" while nobody
+ * has been chosen.
+ */
+function judgeStep(effect, { role }, cells, target, game) {
+  const { when, victims } = effect;
+  if (!when) return { sure: "yes", note: "" };
+  if (when === "all_in_play") {
+    const chosen = getVictimCells(role, effect, cells).filter((cell) => cell.field.type === "role");
+    const roles = chosen.map((cell) => getRoleByLooseName(cell.value, game));
+    if (!roles.length || !roles.every(Boolean)) return { sure: "", note: "" };
+    const missing = roles.filter((item) => !game.players.some((player) => getRealRole(player, game)?.id === item.id));
+    return missing.length ? { sure: "no", note: `${missing.map(({ name }) => name).join("、")}不在场` } : { sure: "yes", note: "" };
+  }
+
+  const isSelf = victims === "source";
+  const chosen = isSelf
+    ? cells.filter((cell) => cell.section === "target" && isSeatField(cell.field)).flatMap((cell) => seatPlayers(cell.value, game))
+    : [target];
+  const resolve = (name) => getRoleByLooseName(name, game);
+  const judged = chosen.map((player) => [player, judgeChoice(when, getRealRole(player, game), getTrueAlignment(player, resolve))]);
+  const [player, sure = ""] = ["yes", "maybe", "no"].map((value) => judged.find((item) => item[1] === value)).find(Boolean) || [];
+  return { sure, note: sure ? `${isSelf || sure === "no" ? nameOf(player, game) : "他"}${CHOICES[when][sure]}` : "" };
 }
 
 /**
@@ -548,6 +605,12 @@ export function getMarkRows(items, keys, forms, game) {
       changes ? `他${kind === "dead" ? "死亡" : LABELS[kind]}时，${changes}` : "",
     ].filter(Boolean).join("；");
   };
+
+  // What is not put right by itself later on, and what else has to be changed by hand (舞蛇人).
+  const describeForGood = (effect, role, state) => [
+    isPermanent(effect) ? `整局${LABELS[state]}，不会自动恢复` : "",
+    swapsCharacters(role) ? "先标好，再到魔典里手动交换两人的角色和阵营" : "",
+  ].filter(Boolean).join("；");
 
   // `role` has lost the ability since the step. For whoever is marked: whether he will be poisoned again.
   const describeWait = (mark, role, loss) => {
@@ -615,18 +678,28 @@ export function getMarkRows(items, keys, forms, game) {
 
     const killed = own.filter((mark) => mark.kind === "dead" && mark.night === night).map((mark) => playerById(game, mark.playerId));
     const hits = new Set();
-    getMalfunctions(role).slice(0, 1).forEach((effect) => {
+    // What there is no button for, said in a line of its own.
+    const voided = [];
+    const waiting = [];
+    const missed = [];
+    getMalfunctions(role).forEach((effect) => {
       const state = effect.state || "poisoned";
       const isSingle = effect.scope !== "every_victim";
-      const earlier = marks.filter((mark) => mark.by === by && mark.night < night && isImpairment(mark.kind) && isPressed(mark));
+      const earlier = marks.filter((mark) => mark.by === by && mark.night < night && isImpairment(mark.kind) && isPressed(mark) && effectOf(mark) === effect);
       // One victim a game, and the step comes every night: 面包师, and 史莱姆 with his neighbours. Once he is
       // set sober by hand, his mark is gone and another can be marked. 心上人, who may die twice, is not held to it.
       const isSpent = effect.scope === "one_player_per_game" && earlier.length > 0 &&
         (!effect.trigger || effect.victims === "townsfolk_neighbours");
       const victims = isSpent ? [] : [...new Set(getVictims(effect, item, cellsOf(index), game, killed))];
-      let isVoid = false;
       const isSettled = (target) => Boolean(isSingle ? victims.some((other) => markOf(other, [state, "well"])) : markOf(target, [state, "well"]));
       victims.forEach((target) => {
+        const { sure, note: reason } = judgeStep(effect, item, cellsOf(index), target, game);
+        const isUnfit = sure === "" || sure === "no";
+        // Marked, he is no demon any more once the two have swapped: what was chosen has not changed.
+        if (isUnfit && (effect.victims === "source" || effect.when === "all_in_play" || !markOf(target, [state, "well"]))) {
+          if (sure === "no" && !missed.some((entry) => entry.reason === reason)) missed.push({ reason, state, effect });
+          return;
+        }
         hits.add(target.id);
         // Poisoned by hand, or for good: another poison of the same kind would change nothing.
         const causes = marks.filter((mark) => mark.playerId === target.id && isInForce(mark));
@@ -641,26 +714,36 @@ export function getMarkRows(items, keys, forms, game) {
         if (!on && (isLasting || (!isChange && (!isReached || isHeld)))) return;
         const late = !on && isLate ? describeLate(target, state, by, role, loss) : null;
         if (!on && loss && !late) {
-          isVoid = true;
+          if (!voided.includes(LABELS[state])) voided.push(LABELS[state]);
           return;
         }
         rows.push(rowOf(target, victims.length === 1 || !isSingle ? [state, "well"] : [state], {
-          isOpen: !isSettled(target) && (late ? late.isOpen && !item.dormantReason : isAble), asks: LABELS[state], state,
-          note: on ? describeWait(on, role, now) : late?.note ?? describeOutcome(target, state, by),
-        }));
-      });
-      // No button that would do nothing: a line instead that says why.
-      const waiting = now === "" ? [] : earlier.filter((mark) => mark.paused && getReturn(mark, game));
-      if (isVoid || waiting.length) {
-        rows.push(rowOf(player, [], {
-          label: nameOf(player, game),
+          isOpen: !isSettled(target) && sure === "yes" && (late ? late.isOpen && !item.dormantReason : isAble), asks: LABELS[state], state,
           note: [
-            isVoid ? `${loss}，这次不会让人${LABELS[state]}` : "",
-            waiting.length ? `${isVoid ? "" : `${now}：`}${waiting.map((mark) => `${playerById(game, mark.playerId).seat}号`).join("、")}暂时恢复，${getReturn(waiting[0], game)}他好了会重新${LABELS[state]}` : "",
+            reason,
+            on?.kind === "well" ? "" : describeForGood(effect, role, state),
+            on ? describeWait(on, role, now) : late?.note ?? describeOutcome(target, state, by),
           ].filter(Boolean).join("；"),
         }));
-      }
+      });
+      if (now !== "") waiting.push(...earlier.filter((mark) => mark.paused && getReturn(mark, game)));
     });
+    // No button that would do nothing: a line instead that says why.
+    if (voided.length || waiting.length) {
+      rows.push(rowOf(player, [], {
+        label: nameOf(player, game),
+        note: [
+          voided.length ? `${loss}，这次不会让人${voided.join("、")}` : "",
+          waiting.length ? `${voided.length ? "" : `${now}：`}${waiting.map((mark) => `${playerById(game, mark.playerId).seat}号`).join("、")}暂时恢复，${getReturn(waiting[0], game)}他好了会重新${LABELS[waiting[0].kind]}` : "",
+        ].filter(Boolean).join("；"),
+      }));
+    } else if (missed.length && !rows.length) {
+      const [{ state, effect }] = missed;
+      rows.push(rowOf(player, [], {
+        label: nameOf(player, game),
+        note: `${missed.map(({ reason }) => reason).join("，")}，${effect.victims === "source" ? "他自己不会" : "这次不会让人"}${LABELS[state]}`,
+      }));
+    }
 
     // It may poison somebody who is poisoned already, by a step that will heal them (寡妇 and 投毒者 on the same player):
     // there is nothing left to set by hand in the grimoire, so the storyteller can say here that it stays.
@@ -717,7 +800,8 @@ export function getMarkRows(items, keys, forms, game) {
         if (mark.kind === "dead" ? dying.has(target) : hits.has(target.id)) return;
         const kind = mark.kept ? "kept" : mark.kind;
         rows.push(rowOf(target, [kind], {
-          night: mark.night, on: kind, isOpen: true, isStale: true, asks: "", state: mark.kind, note: `标了${mark.kept ? "保留" : LABELS[kind]}，但不再是这一步的目标`,
+          night: mark.night, on: kind, isOpen: true, isStale: true, asks: "", state: mark.kind,
+          note: `标了${mark.kept ? "保留" : LABELS[kind]}，但${effectOf(mark)?.victims === "source" ? "现在选的人不会让他这样" : "不再是这一步的目标"}`,
         }));
       });
     return rows;

@@ -101,4 +101,12 @@ abilityData:
     status: world_effect
     source: manual
     effectType: poison_drunk
-    note: 选中的玩家不是镇民时，忍者自己中毒。
+    note: 选中的玩家不是镇民时，忍者自己中毒到下个黄昏（维护者确认）。
+    worldEffects:
+      - type: malfunction_source
+        scope: one_player_per_night
+        victims: source
+        when: chosen_not_townsfolk
+        lasts: until_dusk
+        fromNight: 2
+        state: poisoned
