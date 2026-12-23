@@ -168,7 +168,7 @@ function sourceLabel(source, role) {
 }
 
 // The living neighbours of `seat`. targetOptions: the groups they may have been, when that is not known
-// (a traveller who may not have joined yet); targets then lists everybody in them.
+// (a traveller who may not have joined yet, a player whose status is 「?」); targets then lists everybody in them.
 function neighbourGroup(seating, seat, phase) {
   const { options, usesCurrentState } = seating.aliveNeighbours(seat, phase);
   return {
@@ -197,7 +197,7 @@ function groupFromTemplate(template, source, row, seating) {
     if (template.wrongIfTargetEvil) {
       const target = seating.playerAt(targetSeat);
       if (!seating.clockwiseBetween(targetSeat, sourceSeat, phase).length || !target ||
-          (target.status && aliveAt(target, phase) === false)) return { targets: [] };
+          aliveAt(target, phase) === false) return { targets: [] };
     }
     return {
       targets: seating.clockwiseBetween(sourceSeat, targetSeat, phase),

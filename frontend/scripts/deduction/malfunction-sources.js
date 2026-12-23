@@ -147,7 +147,7 @@ function keepsAbility(source, holder, context) {
 }
 
 // Whether the player is known to have died before `phase`. A status of 「?」 says nothing: they may be alive.
-const isGoneBy = (player, phase) => isDeadStatus(player.status) && aliveEntering(player, phase) === false;
+const isGoneBy = (player, phase) => aliveEntering(player, phase) === false;
 
 // Whoever dies loses the ability, and what it did to others ends: whether that was before `phase`. What was learnt in
 // the very phase of the death may have come before it.
@@ -167,7 +167,7 @@ function occasionsOf(source, holder, observation, world, context) {
     return holder?.status !== "alive" && aliveAt(holder, phase) !== true ? [{ slot: { key: "game" } }] : [];
   }
 
-  if (source.lasts === "while_source_alive" && holder && isDeadStatus(holder.status) && aliveAt(holder, phase) === false) {
+  if (source.lasts === "while_source_alive" && holder && aliveAt(holder, phase) === false) {
     return [];
   }
 
@@ -177,7 +177,7 @@ function occasionsOf(source, holder, observation, world, context) {
 
   if (source.trigger) {
     return minionDeaths(source, observation, world, context).filter(
-      ({ day }) => !holder || !day || !isDeadStatus(holder.status) || aliveAt(holder, { type: "day", number: day }) !== false,
+      ({ day }) => !holder || !day || aliveAt(holder, { type: "day", number: day }) !== false,
     );
   }
 

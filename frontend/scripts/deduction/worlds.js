@@ -2,12 +2,12 @@
 //
 // A base world is a set of evil seats plus the initial demon seat. When the initial demon is dead
 // and the role pool has a demon_succession role (Imp star-pass, Scarlet Woman), the base world also
-// expands into one variant per minion alive at that death: the minion becomes the demon. A variant
-// is described as its current state (demonSeat = the successor, minionSeats = the other evil seats,
-// including the dead former demon) and carries `succession`. Checks read a world through
+// expands into one variant per minion who may have been alive at that death: the minion becomes the
+// demon. A variant is described as its current state (demonSeat = the successor, minionSeats = the other
+// evil seats, including the dead former demon) and carries `succession`. Checks read a world through
 // viewAt(world, phase), which gives who was demon/minion when the information was learnt.
 import { getStandardSetup } from "./setup.js";
-import { normalizeDeath } from "./deaths.js";
+import { isDeadStatus, normalizeDeath } from "./deaths.js";
 import { aliveAtOrNow, demonAt } from "./timeline.js";
 
 function combinations(items, size) {
@@ -53,13 +53,14 @@ function deathPhaseOf(player) {
   return death?.phaseType ? { type: death.phaseType, number: death.phaseNumber } : null;
 }
 
-function aliveDuring(player, phase) {
-  return phase ? aliveAtOrNow(player, phase).alive : player?.status === "alive";
+// A player whose status does not say (「?」) may have been alive.
+function mayBeAlive(player, phase) {
+  return aliveAtOrNow(player, phase).alive !== false;
 }
 
 /**
- * Succession variants of a base world whose initial demon is dead: one per minion alive when the
- * demon died, kept only when some demon_succession effect can produce it.
+ * Succession variants of a base world whose initial demon is dead, or may be (「?」): one per minion who
+ * may have been alive when the demon died, kept only when some demon_succession effect can produce it.
  * - self_kill_at_night (Imp): the demon died at night; any minion may succeed.
  * - demon_death (Scarlet Woman): any death with at least minAlive players alive; the successor must
  *   hold that role (explain.js pins it to the successor seat).
@@ -77,7 +78,7 @@ function successionVariants(base, players, effects) {
   const phase = deathPhaseOf(demonPlayer);
   const cause = normalizeDeath(demonPlayer.death, demonPlayer.status)?.cause || "";
   const diedAtNight = phase ? phase.type === "night" : !["execution", "exile"].includes(cause);
-  const aliveCount = players.filter((player) => player === demonPlayer || aliveDuring(player, phase)).length;
+  const aliveCount = players.filter((player) => player === demonPlayer || mayBeAlive(player, phase)).length;
   // Without a recorded death phase the alive count would be today's: do not hold it against minAlive.
   const mechanisms = effects.succession.filter(
     (effect) =>
@@ -89,7 +90,7 @@ function successionVariants(base, players, effects) {
   }
 
   return base.minionSeats
-    .filter((seat) => aliveDuring(seatPlayer(players, seat), phase))
+    .filter((seat) => mayBeAlive(seatPlayer(players, seat), phase))
     .map((toSeat) =>
       makeWorld(
         toSeat,
@@ -106,6 +107,8 @@ function successionVariants(base, players, effects) {
             mechanisms,
             // When the death phase is unknown, every phase sees the successor (current state).
             usesCurrentState: !phase,
+            // 「?」: not even that they are dead is recorded, so any phase may have come first (eitherSideAt).
+            anyTime: !isDeadStatus(demonPlayer.status),
           },
         },
       ),
@@ -152,12 +155,25 @@ function viewAt(world, phase) {
     return world;
   }
 
-  const { fromSeat, toSeat } = world.succession;
-  if (demonAt(world, phase).seat === fromSeat) {
-    world.beforeView ||= makeWorld(fromSeat, world.initialMinionSeats, world.evilSeats, { isView: true });
-    return world.beforeView;
-  }
+  return demonAt(world, phase).seat === world.succession.fromSeat ? beforeSuccession(world) : afterSuccession(world);
+}
 
+/**
+ * The world before and after its succession, when nobody can tell which it was during `phase`: the
+ * former demon's status is 「?」. Null when viewAt answers. What was learnt may then fit either
+ * (checkers.js); what could explain it otherwise is still looked for on viewAt's side, after it.
+ */
+function eitherSideAt(world, phase) {
+  return phase && world.succession?.anyTime ? [beforeSuccession(world), afterSuccession(world)] : null;
+}
+
+function beforeSuccession(world) {
+  world.beforeView ||= makeWorld(world.succession.fromSeat, world.initialMinionSeats, world.evilSeats, { isView: true });
+  return world.beforeView;
+}
+
+function afterSuccession(world) {
+  const { fromSeat, toSeat } = world.succession;
   if (!world.afterView) {
     world.afterView = makeWorld(
       toSeat,
@@ -230,6 +246,7 @@ function formatSeatList(seats) {
 
 export {
   drunkView,
+  eitherSideAt,
   formatSeatList,
   generateWorlds,
   hasEvil,
