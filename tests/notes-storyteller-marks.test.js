@@ -457,8 +457,9 @@ test("a source poisoned itself poisons nobody any more, and taking that back bri
   page.mark(5, "醉酒");
   assert.deepEqual([1, 5, 6].map(page.condition), ["drunk", "drunk", "sober"]);
   page.goTo("投毒者");
-  assert.deepEqual(page.rows(), ["5号 投毒者: "], "no button that would do nothing");
-  assert.match(page.step(), /已醉酒：6号暂时恢复，他好了会重新中毒/);
+  assert.deepEqual(page.rows(), ["6号 侍臣: 中毒* 没有中毒"], "still his choice, to be taken back or changed");
+  assert.match(page.step(), /投毒者已醉酒：他已恢复/);
+  assert.doesNotMatch(page.step(), /重新中毒/, "both are over at dusk");
   page.goTo("侍臣");
   assert.deepEqual(page.rows(), ["1号 共情者: 醉酒* 没有醉酒"]);
 
@@ -777,7 +778,8 @@ test("普卡 poisoned after his choice: his last victim recovers and has nothing
   page.mark(4, "中毒");
   assert.equal(page.condition(1), "sober");
   page.goTo("普卡");
-  assert.deepEqual(page.rows(), []);
+  assert.deepEqual(page.rows(), ["4号 普卡: "]);
+  assert.match(page.step(), /已中毒：1号暂时恢复，等他好了会重新中毒/);
 });
 
 test("方古 on an outsider: 方古 dies instead, so nobody is asked to mark the outsider", async (t) => {
