@@ -2,11 +2,13 @@
 // 不需要额外依赖；先 npm run build。
 //
 //   node scripts/measure-notes-sync.js [--games 30] [--large 5] [--cpu 1,4,6] [--reps 3] [--repo <目录>]
-//   node scripts/measure-notes-sync.js --typing [--gap 180] [--seconds 12] …
+//   node scripts/measure-notes-sync.js --typing [--gap 180] [--seconds 12] [--input keys,ime,backspace] [--guest] [--profile] …
 //
 // 默认：每种场景的主线程总耗时和最长一次阻塞（50 毫秒以下记 0）。--large 是其中约 1.2 MB 的大局有几局。
-// --typing：打开一局，用真实按键每 --gap 毫秒打一个字，同时反复同步、另一台设备也在改别的对局；核对没有丢字，
-// 并报告按键等了多久才被处理。
+// --typing：打开一局，在玩家的备注里每 --gap 毫秒输入一次，同时反复同步、另一台设备也在改别的对局；核对没有丢字，
+// 并报告每次输入从按下到页面处理完、到画面更新各要多久。--guest：不登录，没有同步。
+// --input：keys 逐个按键；ime 中文输入法，三次组字之后一次提交四个字；backspace 按住退格。
+// --profile：再列出每次输入在主线程上各部分花多少时间。采样本身也要时间，只看比例。
 // --repo：测另一份代码（例如改动前的检出，也要先构建）。前后对比时两份同时跑，机器忙闲的影响才一样。
 // BOTC_BROWSER：Chromium 可执行文件的路径。
 const { spawn } = require("node:child_process");
@@ -23,6 +25,7 @@ const { values: options } = parseArgs({ options: {
   repo: { type: "string", default: path.resolve(__dirname, "..") },
   typing: { type: "boolean", default: false },
   gap: { type: "string", default: "180" }, seconds: { type: "string", default: "12" },
+  input: { type: "string", default: "keys" }, guest: { type: "boolean", default: false }, profile: { type: "boolean", default: false },
 } });
 const repo = path.resolve(options.repo);
 const [games, large, reps] = [options.games, options.large, options.reps].map(Number);
@@ -138,10 +141,7 @@ async function openPage(browser, url, cloud) {
     }
     if (method === "Page.javascriptDialogOpening") await send("Page.handleJavaScriptDialog", { accept: true });
     if (method !== "Fetch.requestPaused") return;
-    const { requestId, networkId, request } = params;
-    if (request.hasPostData && request.postData === undefined) {
-      request.postData = (await send("Network.getRequestPostData", { requestId: networkId })).postData;
-    }
+    const { requestId, request } = params;
     const [responseCode, json] = cloud.answer(request);
     if (cloud.delay) await sleep(cloud.delay);
     await send("Fetch.fulfillRequest", {
@@ -155,7 +155,7 @@ async function openPage(browser, url, cloud) {
   };
   browser.listeners.add(listener);
   for (const domain of ["Page", "Runtime", "Performance"]) await send(`${domain}.enable`);
-  await send("Network.enable", { maxPostDataSize: 50e6 });
+  // 不开 Network：它在页面的主线程里另外复制一份上传的正文，1.2 MB 的局会多出约 40 毫秒（4 倍降速）。
   await send("Fetch.enable", { patterns: [{ urlPattern: "https://*.supabase.co/*" }] });
   await send("Emulation.setDeviceMetricsOverride", { width: 375, height: 812, deviceScaleFactor: 2, mobile: true });
 
@@ -308,86 +308,165 @@ async function measureScenarios(browser, url) {
   console.table(results);
 }
 
+// 每种输入方式的一步步操作：[发给浏览器的命令, …]；after 是全部做完以后，这一栏原来的内容应该变成什么。
+const key = (name, extra = {}) => [
+  ["Input.dispatchKeyEvent", { type: "keyDown", key: name, ...extra }], ["Input.dispatchKeyEvent", { type: "keyUp", key: name, ...extra }],
+];
+const inputs = {
+  keys(count) {
+    const text = Array.from({ length: count }, (_, i) => (i % 2 ? String(i % 10) : String.fromCharCode(97 + i / 2 % 26)));
+    return { steps: text.map((char) => key(char, { text: char, unmodifiedText: char })), after: (before) => before + text.join("") };
+  },
+  ime(count) {
+    const words = ["他说自己", "第一夜被", "怀疑下毒", "投票很晚"];
+    const steps = Array.from({ length: Math.floor(count / 4) * 4 }, (_, i) => {
+      const text = "tashuo".slice(0, (i % 4 + 1) * 2);
+      return i % 4 < 3 ? [["Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length }]]
+        : [["Input.insertText", { text: words[(i >> 2) % words.length] }]];
+    });
+    return { steps, after: (before) => before + steps.map((_, i) => (i % 4 === 3 ? words[(i >> 2) % words.length] : "")).join("") };
+  },
+  backspace(count) {
+    const code = { code: "Backspace", windowsVirtualKeyCode: 8 };
+    const steps = Array.from({ length: count }, (_, i) => [["Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", ...code, autoRepeat: i > 0 }]]);
+    return { steps, prefill: "一二三四五六七八九十".repeat(Math.ceil(count / 10)), after: (before) => before.slice(0, -count) };
+  },
+};
+
+// 按离当前位置最近的一个归类。文件名或函数名变了只会归到「其余脚本」里，不影响总数。
+const profileParts = [
+  ["撤销记录", ({ url }) => url.endsWith("/notes-history.js")],
+  ["存到本机", ({ functionName }) => functionName === "writeNotesState"],
+  ["云同步", ({ url }) => /\/notes-(cloud[^/]*|pace)\.js$/.test(url)],
+  ["重画", ({ functionName }) => /^render|^refresh/.test(functionName)],
+  ["处理输入", ({ functionName }) => functionName === "handleNotesFieldChange"],
+  ["垃圾回收", ({ functionName }) => functionName === "(garbage collector)"],
+  ["浏览器", ({ functionName }) => functionName === "(program)"],
+  ["空闲", ({ functionName }) => functionName === "(idle)"],
+];
+
+function summarizeProfile({ nodes, samples, timeDeltas }, count) {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  for (const node of nodes) for (const id of node.children || []) byId.get(id).parent = node;
+  const totals = Object.fromEntries([...profileParts.map(([name]) => [name, 0]), ["其余脚本", 0]]);
+  samples.forEach((id, index) => {
+    let part;
+    for (let node = byId.get(id); node && !part; node = node.parent) part = profileParts.find(([, matches]) => matches(node.callFrame))?.[0];
+    totals[part || "其余脚本"] += timeDeltas[index] / 1000;
+  });
+  return Object.fromEntries(Object.entries(totals).map(([name, total]) => [name, Number((total / count).toFixed(1))]));
+}
+
+async function typeInto(page, cloud, { kind, cpu, input }) {
+  await page.evaluate(addGames);
+  if (!options.guest) await signInAndUpload(page, cloud);
+  const gameId = await page.evaluate(openGame(kind));
+  await sleep(1500);
+  await page.evaluate(`document.querySelector('[data-notes-action="open-player"]').click()`);
+  await sleep(700);
+  const field = `document.querySelector('input[data-field="extraInfo"]')`;
+  const gap = Number(options.gap);
+  const { steps, prefill = "", after } = inputs[input](Math.round(Number(options.seconds) * 1000 / gap));
+  await page.evaluate(`${field}.focus()`);
+  if (prefill) await page.send("Input.insertText", { text: prefill });
+  await sleep(1500);
+  const { playerId, before } = await page.evaluate(`(() => {
+    const input = ${field};
+    input.setSelectionRange(input.value.length, input.value.length);
+    window.handled = [];
+    window.painted = [];
+    // 页面自己的监听器在 document 上，所以这里最后才轮到。下一帧画完之后的第一个任务，就是字已经显示出来的时候。
+    addEventListener("input", () => {
+      const index = handled.push(Date.now()) - 1;
+      requestAnimationFrame(() => setTimeout(() => { painted[index] = Date.now(); }));
+    });
+    longTasks.length = 0;
+    return { playerId: input.dataset.playerId, before: input.value };
+  })()`);
+
+  cloud.delay = 60;
+  await page.throttle(cpu);
+  if (options.profile) {
+    await page.send("Profiler.enable");
+    await page.send("Profiler.setSamplingInterval", { interval: 500 });
+    await page.send("Profiler.start");
+  }
+  let typing = true;
+  let syncs = 0;
+  let failed = 0;
+  const syncing = (async () => {
+    for (; typing && !options.guest; syncs += 1) {
+      if (await page.evaluate("app.cloud.syncNow().then(() => app.cloud.getCloudState().error)")) failed += 1;
+      await sleep(700);
+    }
+  })();
+  const otherDevice = (async () => {
+    const ids = [...cloud.rows.keys()].filter((id) => id !== gameId);
+    for (let i = 0; ids.length; i += 1) {
+      await sleep(2500);
+      if (!typing) return;
+      const row = cloud.rows.get(ids[i * 7 % ids.length]);
+      cloud.rows.set(row.game_id, {
+        ...row, revision: row.revision + 1, data: { ...row.data, title: `另一台设备 ${i}` }, updated_at: new Date().toISOString(),
+      });
+    }
+  })();
+  const start = Date.now();
+  const sentAt = [];
+  const commands = [];
+  for (let i = 0; i < steps.length; i += 1) {
+    await sleep(Math.max(0, start + i * gap - Date.now()));
+    sentAt.push(Date.now()); // 不等页面处理完：人打字也不会等
+    for (const [method, params] of steps[i]) commands.push(page.send(method, params));
+  }
+  await Promise.all(commands);
+  typing = false;
+  const profile = options.profile && (await page.send("Profiler.stop")).profile;
+  await Promise.all([syncing, otherDevice]);
+  await sleep(400);
+  await page.throttle(1);
+  const { handled, painted, longest } = await page.evaluate("({ handled, painted, longest: Math.max(0, ...longTasks) })");
+  if (handled.length !== steps.length) throw new Error(`输入了 ${steps.length} 次，页面收到 ${handled.length} 次`);
+  if (!options.guest) await page.evaluate(sync);
+  const typed = await page.evaluate(`({
+    input: ${field}.value, focused: document.activeElement === ${field},
+    memory: app.state.notes.games.find(({ id }) => id === "${gameId}").players.find(({ id }) => id === "${playerId}").extraInfo,
+  })`);
+  const uploaded = options.guest ? typed.memory : cloud.rows.get(gameId).data.players.find(({ id }) => id === playerId).extraInfo;
+  const kept = typed.focused && [typed.input, typed.memory, uploaded].every((value) => value === after(before));
+  const waits = (times) => times.map((at, i) => at - sentAt[i]).sort((a, b) => a - b);
+  const [done, shown] = [waits(handled), waits(painted)];
+  return {
+    kept,
+    row: {
+      对局: kind, 输入: input, CPU: `${cpu}x 降速`, 次数: steps.length, 同步次数: syncs, 失败的同步: failed,
+      处理完中位: median(done), 处理完最长: done.at(-1), 显示出来中位: median(shown), 显示出来最长: shown.at(-1), 最长阻塞: longest, 没有丢字: kept,
+    },
+    parts: profile && { 对局: kind, 输入: input, CPU: `${cpu}x 降速`, ...summarizeProfile(profile, steps.length) },
+  };
+}
+
 async function measureTyping(browser, url) {
   const results = [];
   for (const cpu of speeds) {
     for (const kind of [...(games > large ? ["小局"] : []), ...(large ? ["大局"] : [])]) {
-      const cloud = createCloud();
-      const page = await openPage(browser, url, cloud);
-      await page.evaluate(addGames);
-      await signInAndUpload(page, cloud);
-      const gameId = await page.evaluate(openGame(kind));
-      await sleep(1500);
-      await page.evaluate(`document.querySelector('[data-notes-action="open-player"]').click()`);
-      await sleep(700);
-      const field = `document.querySelector('input[data-field="extraInfo"]')`;
-      const { playerId, before } = await page.evaluate(`(() => {
-        const input = ${field};
-        input.focus();
-        input.setSelectionRange(input.value.length, input.value.length);
-        window.waits = [];
-        addEventListener("keydown", (event) => waits.push(performance.now() - event.timeStamp), true);
-        longTasks.length = 0;
-        return { playerId: input.dataset.playerId, before: input.value };
-      })()`);
-
-      cloud.delay = 60;
-      await page.throttle(cpu);
-      const gap = Number(options.gap);
-      const text = Array.from({ length: Math.round(Number(options.seconds) * 1000 / gap) },
-        (_, i) => (i % 2 ? String(i % 10) : String.fromCharCode(97 + i / 2 % 26))).join("");
-      let typing = true;
-      let syncs = 0;
-      let failed = 0;
-      const syncing = (async () => {
-        for (; typing; syncs += 1) {
-          if (await page.evaluate("app.cloud.syncNow().then(() => app.cloud.getCloudState().error)")) failed += 1;
-          await sleep(700);
-        }
-      })();
-      const otherDevice = (async () => {
-        const ids = [...cloud.rows.keys()].filter((id) => id !== gameId);
-        for (let i = 0; ids.length; i += 1) {
-          await sleep(2500);
-          if (!typing) return;
-          const row = cloud.rows.get(ids[i * 7 % ids.length]);
-          cloud.rows.set(row.game_id, {
-            ...row, revision: row.revision + 1, data: { ...row.data, title: `另一台设备 ${i}` }, updated_at: new Date().toISOString(),
-          });
-        }
-      })();
-      const start = Date.now();
-      const keys = [];
-      for (let i = 0; i < text.length; i += 1) {
-        await sleep(Math.max(0, start + i * gap - Date.now()));
-        const key = text[i]; // 不等页面处理完：人打字也不会等
-        keys.push(page.send("Input.dispatchKeyEvent", { type: "keyDown", key, text: key, unmodifiedText: key }));
-        keys.push(page.send("Input.dispatchKeyEvent", { type: "keyUp", key }));
+      for (const input of options.input.split(",")) {
+        const cloud = createCloud();
+        const page = await openPage(browser, url, cloud);
+        const result = await typeInto(page, cloud, { kind, cpu, input });
+        results.push(result);
+        if (!result.kept || page.errors.length) process.exitCode = 1;
+        for (const error of page.errors) console.error(error);
+        await page.close();
       }
-      await Promise.all(keys);
-      typing = false;
-      await Promise.all([syncing, otherDevice]);
-      await sleep(400);
-      await page.throttle(1);
-      const { waits, longest } = await page.evaluate("({ waits, longest: Math.max(0, ...longTasks) })");
-      await page.evaluate(sync);
-      const typed = await page.evaluate(`({
-        input: ${field}.value, focused: document.activeElement === ${field},
-        memory: app.state.notes.games.find(({ id }) => id === "${gameId}").players.find(({ id }) => id === "${playerId}").extraInfo,
-      })`);
-      const uploaded = cloud.rows.get(gameId).data.players.find(({ id }) => id === playerId).extraInfo;
-      const kept = typed.focused && [typed.input, typed.memory, uploaded].every((value) => value === before + text);
-      waits.sort((a, b) => a - b);
-      results.push({
-        对局: kind, CPU: `${cpu}x 降速`, 按键: text.length, 同步次数: syncs, 失败的同步: failed,
-        按键等待中位毫秒: Math.round(median(waits)), 按键等待最长毫秒: Math.round(waits.at(-1)), 最长阻塞毫秒: longest, 没有丢字: kept,
-      });
-      if (!kept || page.errors.length) process.exitCode = 1;
-      for (const error of page.errors) console.error(error);
-      await page.close();
     }
   }
-  console.table(results);
+  console.log("从按下起的毫秒数");
+  console.table(results.map(({ row }) => row));
+  if (options.profile) {
+    console.log("每次输入在主线程上的毫秒数");
+    console.table(results.map(({ parts }) => parts));
+  }
 }
 
 async function main() {

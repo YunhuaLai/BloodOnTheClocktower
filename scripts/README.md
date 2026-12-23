@@ -46,7 +46,7 @@
 | 检查重复角色能力 | `npm run roles:dedupe:check` | `node scripts/dedupe-role-abilities.js` |
 | 合并重复角色引用 | `npm run roles:dedupe` | `node scripts/dedupe-role-abilities.js --write` |
 | 检查英文标识 | `npm run roles:english-names:check` | `node scripts/clean-role-english-names.js` |
-| 测量对局笔记保存和云同步占用主线程多久（先构建；`--typing` 测边打字边同步） | — | `node scripts/measure-notes-sync.js [--games 30] [--cpu 1,4,6] [--repo <另一份代码>]` |
+| 测量对局笔记保存和云同步占用主线程多久（先构建；`--typing` 测打字时每次输入要等多久，可选输入法、按住退格、不登录和分项耗时，见脚本开头） | — | `node scripts/measure-notes-sync.js [--games 30] [--cpu 1,4,6] [--repo <另一份代码>]` |
 | 清理英文标识 | `npm run roles:english-names:clean` | `node scripts/clean-role-english-names.js --write` |
 
 ## 示例
