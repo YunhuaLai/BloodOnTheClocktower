@@ -111,9 +111,52 @@ function onlyRoleOfType(inPlay, type, covering) {
   return covering.find((role) => role.type === type && names.includes(role.name));
 }
 
-/** Draws characters for these numbers of each type out of the script's `roles`; see `drawSetup`. */
-export function castSetup(sizes, roles) {
-  return drawSetup(sizes, groupByType(roles.filter(isRandomAssignableRole)), roles.filter(isCoveringRole), []);
+/**
+ * Draws characters for a game with the `base` numbers of each type out of the script's `roles`, in the numbers that their
+ * texts and those of `fabled` ask for; see `drawSetup`. Where no such setup turns up, the `base` numbers are dealt as they
+ * are, for the storyteller to look over.
+ */
+export function castSetup(base, roles, fabled = []) {
+  const available = groupByType(roles.filter(isRandomAssignableRole));
+  const covering = roles.filter(isCoveringRole);
+  for (let i = 0; i < 200; i += 1) {
+    const queues = Object.fromEntries(Object.entries(available).map(([type, members]) => [type, shuffleItems(members)]));
+    const setup = settleSetup(base, queues, shuffleItems(covering), fabled);
+    if (setup) return setup;
+  }
+  return drawSetup(base, available, covering, []);
+}
+
+/**
+ * Deals from the front of the shuffled `queues`: the `base` numbers first, then the numbers that those characters allow, until
+ * the characters dealt are ones that allow their own numbers. So a character comes into play by its place in the queue, as
+ * often as any other of its type, and brings its numbers along (男爵: two outsiders, for the last two townsfolk).
+ * Nothing if they never agree: when the townsfolk that asks for one outsider more is the one who makes way for it.
+ */
+function settleSetup(base, queues, covering, fabled) {
+  const count = Object.values(base).reduce((sum, number) => sum + number, 0);
+  const takeFirst = (roles, number) => roles.slice(0, number);
+  let sizes = base;
+  let inPlay = null;
+  for (let round = 0; round < 12; round += 1) {
+    const { dealt, cover } = drawSetup(sizes, queues, covering, [], takeFirst);
+    if (dealt) {
+      // The first round only asks: "+0~1" allows the standard number, and should not always leave it at that.
+      if (round && isAllowedSetup([...dealt, ...fabled], cover, base, covering)) return { dealt, cover };
+      inPlay = [...dealt, ...cover, ...fabled];
+    }
+    if (!inPlay) return null;
+    sizes = {};
+    let left = count;
+    for (const type of COUNTED_TYPES) {
+      const [number] = takeRandomRoles([...allowedCounts(inPlay, type, base[type])].filter((size) => size <= left), 1);
+      if (number === undefined) return null;
+      sizes[type] = number;
+      left -= number;
+    }
+    sizes.townsfolk = left;
+  }
+  return null;
 }
 
 /**
@@ -121,7 +164,7 @@ export function castSetup(sizes, roles) {
  * role in play says who fills it, `cover` holds the covered characters that make it up: a townsfolk token more is dealt
  * for each, and the storyteller marks who it is. `missing` is a type that cannot be filled.
  */
-function drawSetup(sizes, available, covering, pinned) {
+function drawSetup(sizes, available, covering, pinned, take = takeRandomRoles) {
   const dealt = [];
   const cover = [];
   for (const type of [...COUNTED_TYPES, "townsfolk"]) {
@@ -134,8 +177,8 @@ function drawSetup(sizes, available, covering, pinned) {
       cover.push(...Array(seats).fill(only));
       continue;
     }
-    const drawn = takeRandomRoles(available[type], seats);
-    const hidden = takeRandomRoles(ofType(covering, type), seats - drawn.length);
+    const drawn = take(available[type], seats);
+    const hidden = take(ofType(covering, type), seats - drawn.length);
     if (drawn.length + hidden.length < seats) return { missing: type };
     dealt.push(...fixed, ...drawn);
     cover.push(...hidden);

@@ -10,7 +10,8 @@ const { ROLES_DIR, SCRIPTS_DIR, readYamlCollection, readYamlFile } = require("..
 
 const scripts = readYamlCollection(SCRIPTS_DIR).map(({ data }) => data).filter(({ status }) => status === "published");
 const usedRoleIds = new Set(scripts.flatMap(({ roleIds }) => roleIds || []));
-const roles = fs.readdirSync(ROLES_DIR)
+const roleFiles = new Map(fs.readdirSync(ROLES_DIR).map((name) => [name.split("-")[0], name]));
+const roles = [...roleFiles.values()]
   .filter((name) => usedRoleIds.has(name.split("-")[0]))
   .map((name) => readYamlFile(path.join(ROLES_DIR, name)));
 const roleById = new Map(roles.map((role) => [role.id, role]));
@@ -87,7 +88,7 @@ test("published scripts: nobody is planned who does not start in play as themsel
 });
 
 test("published scripts: a role that changes the setup is planned with the numbers its text asks for", async (t) => {
-  const { planner: { setupCandidates }, core: { getStandardSetup } } = await loadNotes(t);
+  const { planner: { castSetup, setupCandidates }, core: { getStandardSetup } } = await loadNotes(t);
   // At 11 players the standard is 7 townsfolk, 1 outsider, 2 minions and 1 demon.
   const expected = {
     r608: ["枯木教徒 [无恶魔在场]", ({ demon }) => demon === 0],
@@ -113,6 +114,11 @@ test("published scripts: a role that changes the setup is planned with the numbe
         assert.ok(ids.includes(id));
         assert.ok(holds(countTypes(ids)), `${name}: ${JSON.stringify(countTypes(ids))}`);
       }
+      // 随机分配 is not asked for it, and has to come across it.
+      const dealt = Array.from({ length: 150 }, () => castSetup(getStandardSetup(11), scriptPool(script)).dealt.map((role) => role.id))
+        .filter((ids) => ids.includes(id));
+      assert.ok(dealt.length, `${name}: ${script.name} deals it`);
+      for (const ids of dealt) assert.ok(holds(countTypes(ids)), `${name}, dealt: ${JSON.stringify(countTypes(ids))}`);
     }
   }
   // "Any number" is any number, below the standard one as well (9 players: 2 outsiders).
@@ -417,6 +423,123 @@ test("开局检查 counts the residents only: a traveller is in no number but th
   renderNotesPage();
   assert.deepEqual(readCheck(app), ["5/5 0/0 1/1 1/1", "类型人数符合标准配置"]);
   assert.match(app.innerHTML.replace(/\s+/g, " "), /旅行者 1\/1/);
+});
+
+test("随机分配 deals the outsiders that a 男爵 brings, and 开局检查 agrees", async (t) => {
+  const { actions, alerts, app, startGame } = await loadNotes(t);
+  const game = startGame("s001", 10);
+  const seen = new Set();
+  for (let deal = 0; deal < 40; deal += 1) {
+    actions.assignRandomStorytellerRoles();
+    const dealt = game().players.map(({ trueRole }) => trueRole);
+    const hasBaron = dealt.includes("男爵");
+    seen.add(hasBaron);
+    assert.equal(new Set([...dealt, ...game().storyteller.bluffs]).size, 13, "nobody twice, and three bluffs that are not in play");
+    assert.deepEqual(readCheck(app), hasBaron
+      ? ["5/5 2/2 2/2 1/1", "类型人数符合配置（含角色增减）"]
+      : ["7/7 0/0 2/2 1/1", "类型人数符合标准配置"]);
+    assert.equal(/^男爵：/m.test(game().storyteller.setupNotes), hasBaron);
+  }
+  assert.equal(seen.size, 2);
+  assert.deepEqual(alerts, []);
+});
+
+/** How often each number of outsiders is dealt together with the first character of `pool`, and how often that one is dealt. */
+function dealOutsiders({ castSetup }, base, pool, deals = 300) {
+  const numbers = {};
+  let times = 0;
+  for (let deal = 0; deal < deals; deal += 1) {
+    const { dealt } = castSetup(base, pool);
+    if (!dealt.includes(pool[0])) continue;
+    times += 1;
+    const outsiders = dealt.filter(({ type }) => type === "outsider").length;
+    numbers[outsiders] = (numbers[outsiders] || 0) + 1;
+  }
+  return { numbers, times };
+}
+
+test("随机分配 takes outsiders away, and picks among the numbers a text leaves open", async (t) => {
+  const { planner, core: { getStandardSetup } } = await loadNotes(t);
+  const others = [...plain("townsfolk", 13), ...plain("outsider", 4), ...plain("minion", 4), ...plain("demon", 3)];
+  const outsiders = (name, count) => Object.keys(dealOutsiders(planner, getStandardSetup(count), [named(name), ...others]).numbers).map(Number);
+  assert.deepEqual(outsiders("亡骨魔", 12), [1], "[-1外来者], where two are the standard");
+  assert.deepEqual(outsiders("亡骨魔", 10), [0], "none to take away");
+  assert.deepEqual(outsiders("教父", 11), [0, 2], "[-1或+1外来者]");
+  assert.deepEqual(outsiders("教父", 10), [1]);
+  assert.deepEqual(outsiders("限", 10), [0, 1, 2, 3, 4], "[外来者数量任意], as far as there are any");
+  assert.deepEqual(outsiders("气球驾驶员", 10), [0, 1], "[+0~1外来者]");
+  assert.deepEqual(outsiders("铁匠", 10), [1], "a townsfolk that makes room for an outsider");
+  assert.deepEqual(outsiders("无神论者", 11), [1], "without any evil character, townsfolk fill the seats");
+});
+
+test("a character that changes the numbers is dealt about as often as any other of its type", async (t) => {
+  const { planner, core: { getStandardSetup } } = await loadNotes(t);
+  const deals = 3000;
+  const often = (name, count) => {
+    const { type } = named(name);
+    const number = { townsfolk: 13, outsider: 4, minion: 4, demon: 4 };
+    number[type] -= 1;
+    const pool = [named(name), ...Object.entries(number).flatMap(([other, size]) => plain(other, size))];
+    return dealOutsiders(planner, getStandardSetup(count), pool, deals).times / deals;
+  };
+  // Seats of the type by the number of its characters; 3000 deals are within 0.03 of that but for one time in a thousand.
+  const near = (name, count, share) => {
+    const measured = often(name, count);
+    assert.ok(Math.abs(measured - share) < 0.06, `${name} ${count} 人: ${measured}, not ${share}`);
+  };
+  for (const minion of ["男爵", "教父", "限", "召唤师", "敲诈犯"]) near(minion, 10, 2 / 4);
+  for (const demon of ["方古", "亡骨魔", "盟主", "堤丰之首"]) near(demon, 12, 1 / 4);
+  near("气球驾驶员", 10, 7 / 13);
+  near("无神论者", 10, 7 / 13);
+});
+
+test("published scripts: 随机分配 deals numbers that pass 开局检查, or says which type is too few", async (t) => {
+  const { planner: { castSetup, getAllowedSetup, isCoveringRole }, core: { getStandardSetup } } = await loadNotes(t);
+  for (const script of scripts) {
+    const pool = scriptPool(script);
+    const fabled = (script.fabledIds || []).map((id) => readYamlFile(path.join(ROLES_DIR, roleFiles.get(id)))).filter(({ type }) => type === "fabled");
+    for (const count of PLAYER_COUNTS) {
+      const where = `${script.id} ${script.name} ${count} 人`;
+      const base = getStandardSetup(count);
+      for (let deal = 0; deal < 25; deal += 1) {
+        const { dealt, cover, missing } = castSetup(base, pool, fabled);
+        if (missing) {
+          // As before: the script has fewer of them than the standard numbers ask for.
+          const covering = pool.filter(isCoveringRole);
+          const some = pool.filter((role) => role.type === missing && (role.setupMeta.randomAssignable || covering.includes(role)));
+          assert.ok(some.length < base[missing] + (missing === "townsfolk" ? covering.length : 0), `${where}: ${missing}`);
+          break;
+        }
+        assert.equal(new Set(dealt).size, count, where);
+        const counts = countTypes([...dealt, ...cover].map(({ id }) => id));
+        counts.townsfolk -= cover.length;
+        const allowed = getAllowedSetup([...dealt, ...cover, ...fabled], count, counts, pool);
+        for (const [type, number] of Object.entries(counts)) {
+          assert.ok(allowed[type].includes(number), `${where} ${type}: ${number} / ${allowed[type]}`);
+        }
+      }
+    }
+  }
+});
+
+test("where no setup fits the texts, 随机分配 still deals the standard numbers and 开局检查 asks to look again", async (t) => {
+  const { actions, alerts, app, load, notes, state } = await loadNotes(t);
+  state.roles.push(readYamlFile(path.join(ROLES_DIR, roleFiles.get("r1039"))));
+  const deal = (customRoleIds, playerCount, fabledRoleIds = []) => {
+    const game = notes.createGameFromSetup({ scriptMode: "custom", customRoleIds, playerCount, mode: "storyteller", fabledRoleIds });
+    Object.assign(state.notes, { games: [game], activeGameId: game.id });
+    Object.assign(state.notes.ui, { screen: "game", activeTab: "storyteller" });
+    actions.assignRandomStorytellerRoles();
+    return readCheck(app);
+  };
+  await load("notes/notes-shell.js");
+  const some = (type, number) => roles.filter((role) => role.type === type && role.setupMeta.setupAlertLevel === "none").slice(0, number).map(({ id }) => id);
+  // A 男爵 as the only minion, and no outsider to go with it.
+  assert.deepEqual(deal([...some("townsfolk", 9), "r019", ...some("demon", 1)], 7), ["5/3 0/2 1/1 1/1", "类型人数需要复核"]);
+  // 乾坤如意袋 [+1外来者] [+1爪牙], a fabled one, is in no seat and counts as well.
+  assert.deepEqual(deal([...some("townsfolk", 9), ...some("outsider", 3), ...some("minion", 4), ...some("demon", 1)], 10, ["r1039"]),
+    ["5/5 1/1 3/3 1/1", "类型人数符合配置（含角色增减）"]);
+  assert.deepEqual(alerts, []);
 });
 
 const adjusted = "类型人数符合配置（含角色增减）";
