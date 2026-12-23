@@ -1,10 +1,11 @@
 import { escapeHtml } from "../utils.js";
 
 /**
- * Bottom sheets of the game page ("+ 记一条" on 时间线, the phase picker in the header). Both render
- * through renderNotesSheet and are kept in step with the page by syncNotesSheet, which runs after every
- * notes render: while a sheet is in the page the page behind it does not scroll, Esc closes it and Tab
- * stays inside it; once it is gone the scroll position comes back and focus returns to what opened it.
+ * Bottom sheets of the game page ("+ 记一条" on 时间线, the phase picker in the header, a seat on the
+ * storyteller's page on a phone). They render through renderNotesSheet and are kept in step with the page
+ * by syncNotesSheet, which runs after every notes render: while a sheet is in the page the page behind it
+ * does not scroll, Esc closes it and Tab stays inside it; once it is gone the scroll position comes back
+ * and focus returns to what opened it.
  */
 
 const LOCK_CLASS = "notes-sheet-locked";
@@ -13,19 +14,23 @@ const FOCUSABLE =
 
 // The sheet now shown, or null; set by syncNotesSheet.
 let openSheet = null;
-// Which trigger opened which sheet: { id, index } among the page's [data-sheet-trigger="id"] elements.
+// A sheet that went with the page behind it (防窥 while it was open); it comes back when the page does.
+let hiddenSheet = null;
+// Which trigger opened which sheet: { id, index } among the page's [data-sheet-trigger="id"] elements, and
+// the `top` it had on the screen.
 let pendingTrigger = null;
 let listenersInstalled = false;
 
 /**
  * Markup of a bottom sheet. `closeAction` is the data-notes-action that closes it (backdrop, 收起 button
- * and Esc all use it); `autofocus` content should carry data-sheet-autofocus.
+ * and Esc all use it); `autofocus` content should carry data-sheet-autofocus. With a `scrollKey` the sheet
+ * stays scrolled where it is when the page is drawn again (renderGamePage in notes-shell.js).
  */
-export function renderNotesSheet({ id, label, title, closeAction, body, className = "" }) {
+export function renderNotesSheet({ id, label, title, closeAction, body, className = "", scrollKey = "" }) {
   return `
     <div class="notes-sheet${className ? ` ${className}` : ""}" data-notes-sheet="${escapeHtml(id)}" role="dialog" aria-modal="true" aria-label="${escapeHtml(label)}">
       <button type="button" class="notes-sheet-backdrop" data-notes-action="${escapeHtml(closeAction)}" tabindex="-1" aria-hidden="true"></button>
-      <div class="notes-sheet-panel">
+      <div class="notes-sheet-panel"${scrollKey ? ` data-scroll-key="${escapeHtml(scrollKey)}"` : ""}>
         <div class="notes-sheet-head">
           <strong>${title}</strong>
           <button type="button" class="secondary-link" data-notes-action="${escapeHtml(closeAction)}" data-sheet-close>收起</button>
@@ -39,7 +44,7 @@ export function renderNotesSheet({ id, label, title, closeAction, body, classNam
 /** Remember the button that opens a sheet, so focus can return to it (call before the re-render). */
 export function noteSheetTrigger(id, button) {
   const triggers = [...(document.querySelectorAll?.(`[data-sheet-trigger="${id}"]`) || [])];
-  pendingTrigger = { id, index: Math.max(triggers.indexOf(button), 0) };
+  pendingTrigger = { id, index: Math.max(triggers.indexOf(button), 0), top: button?.getBoundingClientRect?.().top };
 }
 
 function getSheetElement() {
@@ -134,14 +139,16 @@ export function syncNotesSheet() {
 
   if (sheet) {
     if (!openSheet || openSheet.id !== id) {
+      const returning = !openSheet && !pendingTrigger && hiddenSheet?.id === id ? hiddenSheet : null;
       const trigger = pendingTrigger?.id === id ? pendingTrigger : { id, index: -1 };
-      openSheet = {
+      openSheet = returning || {
         id,
         trigger,
         // Kept from the first sheet when one sheet replaces another.
         scrollY: openSheet ? openSheet.scrollY : Number(window.scrollY) || 0,
       };
       pendingTrigger = null;
+      hiddenSheet = null;
       lockPage();
       focusInside(sheet);
     } else if (!sheet.contains(document.activeElement)) {
@@ -161,16 +168,22 @@ export function syncNotesSheet() {
   unlockPage();
   const triggers = [...(document.querySelectorAll?.(`[data-sheet-trigger="${closed.id}"]`) || [])];
   const trigger = triggers[closed.trigger.index] || triggers[0];
-  // Still on the page the sheet was opened from: put the reader back where they were.
+  // Still on the page the sheet was opened from: put the reader back where they were, with what they tapped in
+  // the same place on the screen, even if the sheet has added or removed something above it.
   if (trigger) {
-    window.scrollTo?.(0, closed.scrollY);
+    window.scrollTo?.({ top: closed.scrollY, behavior: "instant" });
+    const moved = trigger.getBoundingClientRect?.().top - closed.trigger.top;
+    if (moved) window.scrollTo?.({ top: closed.scrollY + moved, behavior: "instant" });
     trigger.focus?.({ preventScroll: true });
+  } else {
+    hiddenSheet = closed;
   }
 }
 
 /** Leaving /notes for another route: whatever sheet was open is gone, so is the lock. */
 export function releaseNotesSheet() {
   openSheet = null;
+  hiddenSheet = null;
   pendingTrigger = null;
   unlockPage();
 }

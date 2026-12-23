@@ -139,7 +139,8 @@ export function describeBluffs(game) {
   return [...getBluffProblems(game), ...(missing ? [`还差 ${missing} 个伪装`] : [])].join("；");
 }
 
-const isInfoNight = (game) =>
+/** The night on which 爪牙信息 and 恶魔信息 are given, with enough players for them. */
+export const isInfoNight = (game) =>
   game.phaseType === "night" && Number(game.phaseNumber) <= 1 && getResidentPlayers(game).length >= RESIDENTS_NEEDED;
 
 function getEvilInfoSteps(game, items) {

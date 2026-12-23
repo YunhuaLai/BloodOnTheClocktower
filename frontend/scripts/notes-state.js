@@ -467,6 +467,9 @@ function createNotesUiState() {
     // The header's phase picker sheet, and how many rounds it lists beyond the usual (更多轮次).
     phasePickerOpen: false,
     phasePickerExtraRounds: 0,
+    // { gameId, open }: whether the storyteller's page of that game still puts 分配身份 first
+    // (notes-storyteller-view.js). Not saved.
+    storySetup: null,
   };
 }
 
