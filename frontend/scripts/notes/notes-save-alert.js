@@ -1,5 +1,6 @@
-import { getMissingGames, getNotesSaveProblem, onNotesSaveProblemChange } from "../notes-state.js";
+import { getMissingGames, getNotesSaveProblem, onNotesSaved, onNotesSaveProblemChange } from "../notes-state.js";
 import { app } from "../state.js";
+import { hasUnsavedStoryShield, storeStoryShields } from "./notes-story-shield.js";
 
 // The banner that says the notes are not reaching localStorage. Every notes screen renders one slot
 // (game page: inside the sticky stage bar; list and setup pages: at the top). It goes away by itself
@@ -41,7 +42,20 @@ const SAVE_ALERT_COPY = {
     title: "本机原有的笔记读不出来，修改暂不保存",
     text: "为了不覆盖原有笔记，关闭或刷新页面会丢失这些修改：请先导出备份。腾出存储空间后刷新可再试。",
   },
+  "shield-unsaved": {
+    title: "隐私遮罩没有保存到本机",
+    text: "遮罩现在开着，但关闭或刷新页面后就没有了。请先检查浏览器存储空间和权限，再把手机给别人看。",
+  },
 };
+
+// These say already that what was done in this page goes with it.
+const PAGE_ONLY_PROBLEMS = ["write-failed", "other-tab", "load-blocked"];
+
+// The storyteller's shield is stored apart from the notes: the next save that works stores it too.
+function getSaveProblem() {
+  const problem = getNotesSaveProblem();
+  return hasUnsavedStoryShield() && !PAGE_ONLY_PROBLEMS.includes(problem) ? "shield-unsaved" : problem;
+}
 
 // The second button: a way to the saved games list, where old games can be deleted.
 const SAVE_ALERT_CLEANUP_ACTION = {
@@ -56,7 +70,7 @@ function renderSaveAlertBody(problem, context) {
     return "";
   }
 
-  const cleanup = problem === "write-failed" ? SAVE_ALERT_CLEANUP_ACTION[context] : null;
+  const cleanup = ["write-failed", "shield-unsaved"].includes(problem) ? SAVE_ALERT_CLEANUP_ACTION[context] : null;
   return `
     <p class="notes-save-alert-title"><strong>${copy.title}</strong></p>
     <p class="notes-save-alert-text">${copy.text}</p>
@@ -87,7 +101,7 @@ function renderSaveAlertBody(problem, context) {
 
 /** The banner slot for one notes screen ("home", "setup" or "game"); empty and hidden while saving works. */
 export function renderNotesSaveAlert(context) {
-  const problem = getNotesSaveProblem();
+  const problem = getSaveProblem();
   return `
     <div
       class="notes-save-alert notes-save-alert--${context}"
@@ -100,7 +114,7 @@ export function renderNotesSaveAlert(context) {
 
 /** Bring every rendered slot in line with the current save status. */
 export function syncNotesSaveAlerts(root = app) {
-  const problem = getNotesSaveProblem();
+  const problem = getSaveProblem();
   root?.querySelectorAll?.("[data-notes-save-alert]").forEach((slot) => {
     slot.innerHTML = renderSaveAlertBody(problem, slot.dataset.notesSaveAlert);
     slot.hidden = !problem;
@@ -108,3 +122,8 @@ export function syncNotesSaveAlerts(root = app) {
 }
 
 onNotesSaveProblemChange(() => syncNotesSaveAlerts());
+onNotesSaved(() => {
+  if (!hasUnsavedStoryShield()) return;
+  storeStoryShields();
+  syncNotesSaveAlerts();
+});

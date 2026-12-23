@@ -136,6 +136,8 @@ test("every role's setupMeta says what its ability text says", () => {
   for (const [id, name] of Object.entries(HAND_WRITTEN)) {
     assert.equal(roles.get(id).name, name);
     assert.equal(roles.get(id).setupMeta.setupAlertLevel, "danger");
+    // What 开局检查 expects once the storyteller has changed the tokens.
+    assert.ok(roles.get(id).setupMeta.manualAdjustments.every(({ type }) => /^(outsider|minion|demon)_count$/.test(type)), name);
   }
   // Counting one more minion would leave 小怪宝's own seat in the game too.
   assert.deepEqual(roles.get("r103").setupMeta.configurationAdjustments, []);

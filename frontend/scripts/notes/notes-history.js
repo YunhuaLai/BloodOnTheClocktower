@@ -6,9 +6,7 @@ export function createHistory(limit = 16 * 1024 * 1024) {
   // Every change to the live game this history has seen: an edit it recorded, an undo, a redo. Code
   // that offered to undo one particular edit compares it to tell whether that edit is still the newest.
   let changes = 0;
-  // 隐私遮罩 is no edit of the game: were it a step, an 撤销 while the phone is in other hands would lift it.
-  const snapshot = ({ updatedAt, favorite, storyteller, ...game }) =>
-    JSON.stringify({ ...game, storyteller: storyteller && { ...storyteller, privacyShield: undefined } });
+  const snapshot = ({ updatedAt, favorite, ...game }) => JSON.stringify(game);
 
   function open(game) {
     if (current !== game) {
@@ -68,7 +66,6 @@ export function createHistory(limit = 16 * 1024 * 1024) {
     baseline = value;
     group = null;
     const restored = JSON.parse(value);
-    if (game.storyteller) (restored.storyteller ||= {}).privacyShield = Boolean(game.storyteller.privacyShield);
     for (const key of Object.keys(game)) {
       if (key !== "updatedAt" && key !== "favorite" && !(key in restored)) delete game[key];
     }

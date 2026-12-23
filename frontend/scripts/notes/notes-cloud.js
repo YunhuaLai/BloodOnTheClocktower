@@ -19,6 +19,7 @@ import { contentDigest, hasGameDigest, localGameDigest, refreshGameDigest } from
 import { getGameDigest, getGameVersion, isNewerFormatRow, planCloudGame, toTime } from "./notes-cloud-merge.js";
 import { createPace } from "./notes-pace.js";
 import { legacyNotesAuthStorageKey, notesSpaceKey, readStoredNotesSession } from "./notes-spaces.js";
+import { copyStoryShield } from "./notes-story-shield.js";
 
 export const cloudStorageKey = notesAuthStorageKey;
 const TABLE_PATH = "/rest/v1/notes_games";
@@ -1112,6 +1113,7 @@ export function resolveCloudConflict(id, choice) {
       const digest = getGameDigest(archived);
       if (latest.copy?.digest !== digest || !localVersion(state, latest.copy.id)) {
         copy = { ...archived, id: createId("game"), title: archived.title + "（冲突副本）" };
+        copyStoryShield(id, copy.id);
         sync.conflicts = { ...sync.conflicts, [id]: { ...latest, copy: { id: copy.id, digest } } };
       }
     }

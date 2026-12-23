@@ -487,6 +487,24 @@ test("both devices edit while offline and a simultaneous write is reread; both c
   assert.equal(modules.supabase.rows.get(copy.id).data.players[0].name, "本机座位");
 });
 
+test("both copies of a conflict are under the shield that the game has on this device", async (t) => {
+  const modules = await loadFrontend(t, { signedIn: true });
+  const { isStoryShielded, toggleStoryShield } = await import(pathToFileURL(path.join(modules.directory, "notes/notes-story-shield.js")).href);
+  for (const isOn of [true, false]) {
+    const game = Object.assign(addGame(modules, `遮罩 ${isOn}`), { mode: "storyteller" });
+    storeGames(modules);
+    await modules.cloud.syncNow();
+    if (isOn) toggleStoryShield(game);
+    localGame(modules, game.id).players[0].name = "本机座位";
+    storeGames(modules);
+    remoteEdit(modules, game.id, (data) => { data.players[1].name = "云端座位"; });
+    await modules.cloud.syncNow();
+    assert.equal(await modules.cloud.resolveCloudConflict(game.id, "both"), true);
+    const copy = modules.state.notes.games.find(({ title }) => title === `遮罩 ${isOn}（冲突副本）`);
+    assert.deepEqual([localGame(modules, game.id), copy].map(isStoryShielded), [isOn, isOn]);
+  }
+});
+
 test("editing again during details download creates a conflict even with an older device clock", async (t) => {
   const modules = await loadFrontend(t, { signedIn: true });
   const game = addGame(modules, "初始");

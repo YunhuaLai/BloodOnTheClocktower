@@ -31,6 +31,7 @@
 - `setupMeta.randomAssignable: false` 表示不能直接随机分配该角色标记，例如酒鬼、提线木偶
 - `setupMeta.identityOverlay` 用于身份覆盖类角色：实际身份由说书人记录，玩家拿到另一个角色标记
 - `setupMeta.configurationAdjustments` 用于配置调整类角色，每项写明 `type`、`min`、`max`：`outsider_count` / `minion_count` / `demon_count` 是在标准人数上加减（`[-1或+1外来者]`、`【-2爪牙】`，“任意”写作 ±15）；`outsider_total` / `minion_total` / `demon_total` 是总数必须落在的范围（`[固定2名外来者]`、`[无恶魔在场]`）。`setupAlertLevel: danger` 可在说书人模式中标红提示
+- `setupMeta.manualAdjustments`（可选，手写）：发完标记后还要说书人动手换的角色，换好之后的人数，写法同上，镇民是剩下的座位，不用写。小怪宝、心魔的标记不发给任何玩家，位置换成一名爪牙或镇民；妄想乐园最后有 2–4 名，好人都是乐园游民。只给开局检查用：四类人数全都符合换好的样子才算对，否则按发完的样子提示。换好后自己的标记没人拿的（自己这一类写成减，如小怪宝、心魔），板子上有就算；留在玩家手里的（妄想乐园）要真的在场。随机分配仍按 `configurationAdjustments`，要怎么换写在 `setupNotes`
 - `setupMeta.typeFilledBy`（可选）：该角色在场时，某个类型的玩家全是同一个角色，如绮月 `[你的爪牙都是凶星]` 写作 `{ type: minion, roleName: 凶星 }`。智能身份配置只在写了它时才让同一个身份覆盖角色出现多次；写的是普通角色（`[所有爪牙都是白骨军团]`）时不会自动照发，只在开局提醒里写明
 - `setupMeta.identityOverlay.keepsAbility: true`（可选）：玩家以为自己是的那个角色，能力他确实有（毒蛇♦“且拥有该角色能力”）。夜间向导不把那一步标成“装样子”，应给也不提示给假信息
 - `setupMeta` 由 `scripts/lib/setup-meta.js` 按能力原文推断；改了能力文字后跑 `npm run setup-meta:check`，再用 `setup-meta:refresh` 重算。少数原文表达不清、手写的角色登记在 `tests/setup-meta.test.js`，重算后要还原
@@ -71,7 +72,7 @@
   | `scope` 一次影响几个人 | `one_player_per_night` 每夜一人；`one_player_per_game` 整局一人；`one_player_per_trigger` 每次触发一人（必须写 `trigger`）；`every_victim` 符合条件的所有人 | 水手；侍臣；亡骨魔；诺-达鲺 |
   | `victims` 谁会受影响 | `anyone` 任何人；`townsfolk_neighbours` 来源（有爪牙触发时是那名爪牙）两侧最近的镇民；`choosers_of_source` 当夜用自己的能力选择了来源的玩家 | 普卡；诺-达鲺、亡骨魔；莽夫 |
   | `trigger` 由什么触发 | `source_death` 来源死亡；`minion_executed` 爪牙被处决；`minion_killed_at_night` 爪牙夜里死亡 | 心上人；吟游诗人；亡骨魔 |
-  | `lasts` 持续到什么时候 | `until_dusk` 次日黄昏；`until_next_night` 下一夜；`until_tomorrow_dusk` 触发后下一个白天的黄昏；`three_nights` 三夜三天，来源死亡时提前结束；`while_source_alive` 来源活着期间；`rest_of_game` 整局 | 投毒者；普卡；吟游诗人；侍臣；哲学家、诺-达鲺；心上人 |
+  | `lasts` 持续到什么时候 | `until_dusk` 次日黄昏；`until_next_night` 下一夜；`until_tomorrow_dusk` 触发后下一个白天的黄昏；`three_nights` 三夜三天；`while_source_alive` 来源活着期间；`rest_of_game` 整局。除 `rest_of_game` 和来源死亡才触发的以外，来源一死就提前结束，不用另写 | 投毒者；普卡；吟游诗人；侍臣；哲学家、诺-达鲺；心上人 |
   | `fromNight` 第几夜起才能行动 | 正整数 | 旅店老板写 `2` |
   | `victimDies` 受影响的人会死 | `next_night` 下一夜死亡 | 普卡 |
   | `state` 醉酒还是中毒（只影响文案） | `poisoned`、`drunk` | 水手写 `drunk` |

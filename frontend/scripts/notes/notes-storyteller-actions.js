@@ -10,6 +10,7 @@ import {
   setupCandidates, shuffleItems,
 } from "./notes-setup-planner.js";
 import { renderNotesPage } from "./notes-shell.js";
+import { isStoryShielded } from "./notes-story-shield.js";
 import { clearDealtSteps, hasDealtSteps } from "./notes-storyteller-guide-steps.js";
 
 export { setupCandidates };
@@ -148,7 +149,7 @@ function withoutDealtNotes(notes, game) {
 export function applySetupPlan(button, action) {
   const game = getActiveGame();
   const root = button.closest("[data-planner]");
-  if (!root || !game || game.storyteller.privacyShield) return;
+  if (!root || !game || isStoryShielded(game)) return;
   const pool = getClaimRoleOptions(game);
   const count = getResidentPlayers(game).length;
   const plan = game.storyteller.plan || {};

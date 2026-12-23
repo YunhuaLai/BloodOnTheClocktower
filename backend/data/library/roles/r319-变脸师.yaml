@@ -22,7 +22,7 @@ reminders: []
 remindersGlobal:
   - 是变脸师
 firstNightReminder: ''
-otherNightReminder: 如果变脸师今天“疯狂”地证明自己是一个善良角色（与之前不同），他可能获得那个角色的能力，直到下个黄昏。
+otherNightReminder: 如果变脸师今天“疯狂”地证明自己是一个善良角色（与之前不同），他可能获得那个角色的能力，直到下个黄昏。获得时，唤醒变脸师，对他展示是哪个角色的能力；没有获得就不用唤醒。
 ability: 每个白天，如果你“疯狂”地证明自己是一个善良角色（与之前不同），你可能会在当晚获得那个角色的能力，直到下个黄昏。
 abilityData:
   schemaVersion: 2
@@ -31,7 +31,7 @@ abilityData:
     source: role-file
     roleId: r319
     officialId: 10_xindalu
-    sourceHash: 6a74d44bc469e6493f32822c4a4b0e375a0b7a78
+    sourceHash: bf2c8289b8fadc0b2110cc87f2ba9c3df08245af
     sourceHashFields:
       - ability
       - type
@@ -58,7 +58,7 @@ abilityData:
       reviewer: claude-opus-5-5
       reviewerKind: ai
       reviewedAt: '2026-11-23'
-      scope: 常用角色第二批审核（被 ≥30 个剧本收录）
+      scope: 常用角色第二批审核（被 ≥30 个剧本收录）；当晚获得能力时要告诉他是哪个角色的能力，由维护者确认（2026-12-23）
     timing:
       phase: special
       event: null
@@ -97,6 +97,20 @@ abilityData:
           min: null
           max: null
           placeholder: null
+        - key: gained_role
+          type: role
+          label: 获得的能力（没有就留空）
+          told: true
+          required: false
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          toldAs: 你获得的能力
+          roleTypes:
+            - townsfolk
+            - outsider
         - key: gained
           type: boolean
           label: 当晚获得了那个能力
@@ -109,3 +123,4 @@ abilityData:
           min: null
           max: null
           placeholder: null
+          legacyOnly: true
