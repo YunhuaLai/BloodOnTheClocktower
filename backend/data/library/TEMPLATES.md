@@ -25,7 +25,7 @@
 - 旅行者维护在 `travellerIds` 中；传奇角色维护在 `fabledIds` 中；只属于特定剧本的标记或信息片维护在 `tokenIds` 中
 - 后端会从 `roleIds` 反向派生普通角色的 `scriptIds`、`scriptNames`、`script` 和 `scriptId`
 - `scripts` 中的 `author`、`logo`、`description`、`townsfolkName`、`additional` 对应官方 JSON 的 `_meta`
-- `scripts.nightOrder.first` 和 `scripts.nightOrder.other` 使用角色 id 的有序数组；导出官方 JSON 时由它们生成角色的 `firstNight` / `otherNight` 数字
+- `scripts.nightOrder.first` 和 `scripts.nightOrder.other` 使用角色 id 的有序数组；导出官方 JSON 时由它们生成角色的 `firstNight` / `otherNight` 数字。已上架的板子写了夜序时，「每个夜晚*，你要选择……」的恶魔必须在里面，否则夜间向导没有他的步骤（`validate:data` 会报错）
 - `roles` 中的 `edition`、`image`、`flavor`、`setup`、`reminders`、`remindersGlobal`、`firstNightReminder`、`otherNightReminder` 对应官方角色对象字段
 - `roles.setupMeta` 是本站说书人/随机分配用字段，不导出到官方 JSON
 - `setupMeta.randomAssignable: false` 表示不能直接随机分配该角色标记，例如酒鬼、提线木偶

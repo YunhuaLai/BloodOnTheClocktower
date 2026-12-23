@@ -4,6 +4,7 @@ const { loadLibraryData } = require("../backend/data/library");
 let validateWorldEffect;
 const { makeJinxConflictKey } = require("./lib/jinx-utils");
 const { hasReviewedSourceDrift, isReviewedAbilityData } = require("./lib/ability-review");
+const { findDemonsWithoutStep } = require("./lib/night-order");
 
 const KNOWN_SCRIPT_STATUSES = new Set(["draft", "review", "published", "archived"]);
 
@@ -214,7 +215,7 @@ function recommendString(item, field, collectionName) {
   }
 }
 
-function validateScripts(scripts, roleIds) {
+function validateScripts(scripts, roleIds, roleById) {
   scripts.forEach((script) => {
     requireString(script, "id", "script");
     requireString(script, "name", "script");
@@ -262,6 +263,13 @@ function validateScripts(scripts, roleIds) {
         }
       });
     });
+
+    // A script without a status is shown as published (frontend/scripts/catalog-indexes.js: isPublishedScript).
+    if ((script.status || "published") === "published") {
+      findDemonsWithoutStep(script, roleById).forEach(({ role, night }) => {
+        addError(`script ${label(script)} nightOrder.${night} lacks ${label(role)}, who chooses somebody every night`);
+      });
+    }
   });
 }
 
@@ -779,7 +787,7 @@ function main() {
   warnDuplicateValues(rawData.roles, "englishName", "roles");
   warnDuplicateValues(rawData.roleAbilities, "englishName", "role abilityData");
 
-  validateScripts(rawData.scripts, roleIds);
+  validateScripts(rawData.scripts, roleIds, new Map(rawData.roles.map((role) => [role.id, role])));
   validateRoles(rawData.roles);
   validateJinxes(rawData.jinxes, roleIds, scriptIds);
   validateTerms(rawData.terms);
