@@ -624,8 +624,11 @@ export function getMarkRows(items, keys, forms, game) {
 
   // `role` has lost the ability since the step. For whoever is marked: whether he will be poisoned again.
   const describeWait = (mark, role, loss) => {
-    const when = mark.paused ? getReturn(mark, game) : "";
     if (!mark.paused) return "";
+    const when = getReturn(mark, game);
+    // Somebody else has got at him as well.
+    const { condition } = playerById(game, mark.playerId);
+    if (isImpairment(condition)) return `${role.name}${loss}：这次的${LABELS[mark.kind]}${when ? "暂时" : "已"}结束，但他仍${LABELS[condition]}`;
     return `${role.name}${loss}：${when ? `他暂时恢复，${when}${role.name}好了会重新${LABELS[mark.kind]}` : "他已恢复"}`;
   };
   // And for whoever was forgotten: what marking him now still comes to. It may even be what gives the ability back, when
@@ -702,13 +705,21 @@ export function getMarkRows(items, keys, forms, game) {
       const isSpent = effect.scope === "one_player_per_game" && earlier.length > 0 &&
         (!effect.trigger || effect.victims === "townsfolk_neighbours");
       const victims = isSpent ? [] : [...new Set(getVictims(effect, item, cellsOf(index), game, killed))];
+      const addMissed = (reason) => {
+        if (!missed.some((entry) => entry.reason === reason)) missed.push({ reason, state, effect });
+      };
+      // 地外生命★: neither of the two is in play.
+      if (!victims.length && effect.when === "all_in_play") {
+        const { sure, note: reason } = judgeStep(effect, item, cellsOf(index), null, game);
+        if (sure === "no") addMissed(reason);
+      }
       const isSettled = (target) => Boolean(isSingle ? victims.some((other) => markOf(other, [state, "well"])) : markOf(target, [state, "well"]));
       victims.forEach((target) => {
         const { sure, note: reason } = judgeStep(effect, item, cellsOf(index), target, game);
         const isUnfit = sure === "" || sure === "no";
         // Marked, he is no demon any more once the two have swapped: what was chosen has not changed.
         if (isUnfit && (effect.victims === "source" || effect.when === "all_in_play" || !markOf(target, [state, "well"]))) {
-          if (sure === "no" && !missed.some((entry) => entry.reason === reason)) missed.push({ reason, state, effect });
+          if (sure === "no") addMissed(reason);
           return;
         }
         hits.add(target.id);

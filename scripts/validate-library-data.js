@@ -1,7 +1,7 @@
 const { augmentEncyclopedia } = require("../backend/data/catalog");
 const { loadLibraryData } = require("../backend/data/library");
 // Set in the entry point below: the deduction core is ESM (frontend/scripts/deduction).
-let validateWorldEffect;
+let validateWorldEffect, validateWorldEffects;
 const { makeJinxConflictKey } = require("./lib/jinx-utils");
 const { hasReviewedSourceDrift, isReviewedAbilityData } = require("./lib/ability-review");
 const { findDemonsWithoutStep } = require("./lib/night-order");
@@ -267,7 +267,7 @@ function validateScripts(scripts, roleIds, roleById) {
     // A script without a status is shown as published (frontend/scripts/catalog-indexes.js: isPublishedScript).
     if ((script.status || "published") === "published") {
       findDemonsWithoutStep(script, roleById).forEach(({ role, night }) => {
-        addError(`script ${label(script)} nightOrder.${night} lacks ${label(role)}, who chooses somebody every night`);
+        addError(`script ${label(script)} nightOrder.${night} lacks ${label(role)}, who acts every night`);
       });
     }
   });
@@ -726,6 +726,11 @@ function validateDeductionProfile(ability) {
     addError(`role.abilityData ${label(ability)} deduction.status=supported requires templates`);
   }
 
+  // The analysis shows it to the players (profiles.js): who confirmed it belongs in abilitySemantics.review.scope.
+  if (/维护者/.test(deduction.note || "")) {
+    addError(`role.abilityData ${label(ability)} deduction.note is shown to the players and must not mention 维护者`);
+  }
+
   if (deduction.worldEffects !== undefined) {
     if (!Array.isArray(deduction.worldEffects)) {
       addError(`role.abilityData ${label(ability)} deduction.worldEffects must be a list`);
@@ -734,6 +739,9 @@ function validateDeductionProfile(ability) {
         validateWorldEffect(effect).forEach((problem) => {
           addError(`role.abilityData ${label(ability)} deduction.worldEffects[${index}] ${problem}`);
         });
+      });
+      validateWorldEffects(deduction.worldEffects).forEach((problem) => {
+        addError(`role.abilityData ${label(ability)} deduction.worldEffects ${problem}`);
       });
     }
   }
@@ -810,7 +818,7 @@ function main() {
 
 import("../frontend/scripts/deduction/effects.js")
   .then((effects) => {
-    validateWorldEffect = effects.validateWorldEffect;
+    ({ validateWorldEffect, validateWorldEffects } = effects);
     main();
   })
   .catch((error) => {

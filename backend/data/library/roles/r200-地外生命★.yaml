@@ -118,7 +118,7 @@ abilityData:
     status: world_effect
     source: manual
     effectType: poison_drunk
-    note: 所选的善良角色和爪牙角色都在场时，两人醉酒到地外生命死亡（维护者确认），那名爪牙得知地外生命在场。
+    note: 所选的善良角色和爪牙角色都在场时，两人醉酒到地外生命死亡，那名爪牙得知地外生命在场。
     worldEffects:
       - type: malfunction_source
         scope: every_victim

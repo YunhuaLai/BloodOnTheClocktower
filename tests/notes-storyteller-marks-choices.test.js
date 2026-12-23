@@ -285,6 +285,23 @@ test("堇菜选中的来源：她自己中毒后，他今晚毒的人照旧；�
   assert.deepEqual(conditions(page, [1, 2, 5, 6]), { 1: "sober", 2: "drunk", 5: "sober", 6: "poisoned" });
 });
 
+test("堇菜自己中毒，她选的人又被别人毒了：不写他已恢复", async (t) => {
+  const page = await openBoard(t, { 1: "堇菜", 5: "普卡", 4: "投毒者" });
+  page.choose("堇菜", 5);
+  page.mark(5, "醉酒");
+  page.choose("投毒者", 5);
+  page.mark(5, "中毒");
+  page.goTo("堇菜");
+  page.mark(1, "中毒");
+  assert.deepEqual(conditions(page, [1, 5]), { 1: "poisoned", 5: "poisoned" });
+  assert.match(page.step(), /堇菜已中毒：这次的醉酒已结束，但他仍中毒/);
+  assert.doesNotMatch(page.step(), /他已恢复/);
+  page.goTo("投毒者");
+  page.mark(5, "中毒");
+  page.goTo("堇菜");
+  assert.match(page.step(), /堇菜已中毒：他已恢复/);
+});
+
 test("堇菜：按真实阵营判断；自己先醉毒了两样都没有；之后被别人弄醉，按通用规则", async (t) => {
   const turned = await openBoard(t, { 1: "堇菜" });
   await byHand(turned, 2, "trueAlignment", "evil");
@@ -323,6 +340,12 @@ test("地外生命★：两个角色都在场才醉酒，到地外生命死亡�
   writeRoles(page, "厨师", "间谍");
   assert.deepEqual(page.rows(), ["1号 地外生命★: "]);
   assert.match(page.step(), /间谍不在场，这次不会让人醉酒/);
+
+  writeRoles(page, "共鸣者", "间谍");
+  assert.deepEqual(page.rows(), [], "a character nobody knows");
+  writeRoles(page, "洗衣妇", "间谍");
+  assert.deepEqual(page.rows(), ["1号 地外生命★: "]);
+  assert.match(page.step(), /洗衣妇、间谍不在场，这次不会让人醉酒/);
 
   writeRoles(page, "厨师", "投毒者");
   assert.deepEqual(page.rows(), ["2号 厨师: 醉酒 没有醉酒", "5号 投毒者: 醉酒 没有醉酒"]);

@@ -113,7 +113,7 @@ abilityData:
     status: world_effect
     source: manual
     effectType: poison_drunk
-    note: 他每次触发免死，就多一名镇民醉酒，到上帝信徒死亡为止（维护者确认）。
+    note: 他每次触发免死，就多一名镇民醉酒，到上帝信徒死亡为止。
     worldEffects:
       - type: malfunction_source
         scope: every_victim

@@ -9,7 +9,7 @@
 //                                  # source himself: for the night guide alone, inference keeps to the
 //                                  # fallback below
 //       when: chosen_demon | chosen_evil | chosen_not_townsfolk | all_in_play   # what the choice has to be
-//                                  # for it to happen; only with those two
+//                                  # for it to happen; only with those two. source needs one of the first three
 //       trigger: source_death | minion_executed | minion_killed_at_night   # none: at will
 //       lasts: until_dusk | until_next_night | until_changed | until_tomorrow_dusk | three_nights
 //         | while_source_alive | rest_of_game     # all but rest_of_game end when the source dies
@@ -144,7 +144,23 @@ function validateWorldEffect(effect) {
     errors.push(`(malfunction_source) ${effect.when ? "when" : "lasts permanent"} requires victims recorded or source`);
   }
 
+  if (effect.type === "malfunction_source" && effect.victims === "source" && !String(effect.when).startsWith("chosen_")) {
+    errors.push("(malfunction_source) victims source requires when: chosen_demon, chosen_evil or chosen_not_townsfolk");
+  }
+
   return errors;
+}
+
+/**
+ * Problems between the worldEffects entries of one role. The night guide tells its poisonings apart by whom they hit, so
+ * there is one of others at most, and one of the source himself (堇菜 has both).
+ */
+function validateWorldEffects(effects) {
+  const sources = effects.filter((effect) => effect?.type === "malfunction_source");
+  const own = sources.filter((effect) => effect.victims === "source").length;
+  return own > 1 || sources.length - own > 1
+    ? ["may have only one malfunction_source with victims source, and one without"]
+    : [];
 }
 
 function worldEffectsOf(role) {
@@ -293,5 +309,6 @@ export {
   modelledEffectsOf,
   redHerringOf,
   validateWorldEffect,
+  validateWorldEffects,
   worldEffectsOf,
 };
