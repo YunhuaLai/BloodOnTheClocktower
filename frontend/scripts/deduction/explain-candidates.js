@@ -8,7 +8,7 @@ import { Problem } from "./explain-problem.js";
 import { seatMask } from "./holders.js";
 import { Malfunctions } from "./malfunction-sources.js";
 import { seatingOf } from "./seating.js";
-import { drunkView, hasEvil, initialMinionSeats, registrationView, viewAt } from "./worlds.js";
+import { drunkView, hasEvil, initialMinionSeats, registrationView, sidesOf, viewAt } from "./worlds.js";
 
 function phaseLabel(phase) {
   return phase ? `第${phase.number}${phase.type === "night" ? "夜" : "天"}` : "";
@@ -34,7 +34,7 @@ function misregistrationSeats(world, view, context) {
     .filter((effect) => effect.role.type === "minion")
     .forEach((effect) => {
       initialMinionSeats(world)
-        .filter((seat) => view.minionSeatSet.has(seat))
+        .filter((seat) => sidesOf(view).some((side) => side.minionSeatSet.has(seat)))
         .forEach((seat) => {
           seats.push({
             seat,

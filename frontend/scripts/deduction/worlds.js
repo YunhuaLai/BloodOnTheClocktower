@@ -107,7 +107,7 @@ function successionVariants(base, players, effects) {
             mechanisms,
             // When the death phase is unknown, every phase sees the successor (current state).
             usesCurrentState: !phase,
-            // 「?」: not even that they are dead is recorded, so any phase may have come first (eitherSideAt).
+            // 「?」: not even that they are dead is recorded, so any phase may have come first (viewAt).
             anyTime: !isDeadStatus(demonPlayer.status),
           },
         },
@@ -149,22 +149,29 @@ function initialMinionSeats(world) {
  * The world as it stood during `phase`. Before a succession: the initial demon and minions. After:
  * the successor is the demon and no longer a minion; the dead former demon still holds a demon
  * character, so demon checks see both.
+ * When nobody can tell which it was (the former demon's status is 「?」), the view has both `sides`: what
+ * was learnt, and what explains it, may fit either (checkers.js). Read its seats through sidesOf.
  */
 function viewAt(world, phase) {
   if (world.isView || !world.succession) {
     return world;
   }
 
+  if (phase && world.succession.anyTime) {
+    world.openView ||= { isView: true, sides: [beforeSuccession(world), afterSuccession(world)] };
+    return world.openView;
+  }
   return demonAt(world, phase).seat === world.succession.fromSeat ? beforeSuccession(world) : afterSuccession(world);
 }
 
-/**
- * The world before and after its succession, when nobody can tell which it was during `phase`: the
- * former demon's status is 「?」. Null when viewAt answers. What was learnt may then fit either
- * (checkers.js); what could explain it otherwise is still looked for on viewAt's side, after it.
- */
-function eitherSideAt(world, phase) {
-  return phase && world.succession?.anyTime ? [beforeSuccession(world), afterSuccession(world)] : null;
+/** The ways the world of a view may have stood: one, or before and after a succession (viewAt). */
+function sidesOf(view) {
+  return view.sides || [view];
+}
+
+// A change to how the world reads, made to every side of the view.
+function eachSide(view, change) {
+  return { isView: true, sides: view.sides.map(change) };
 }
 
 function beforeSuccession(world) {
@@ -191,6 +198,10 @@ function afterSuccession(world) {
  * mode "good" (registers as good: not evil, minion or demon), "evil", "minion" or "demon".
  */
 function registrationView(view, seat, mode) {
+  if (view.sides) {
+    return eachSide(view, (side) => registrationView(side, seat, mode));
+  }
+
   const evil = new Set(view.evilSeatSet);
   const minion = new Set(view.minionSeatSet);
   const demon = new Set(view.demonSeatSet);
@@ -225,7 +236,9 @@ function registrationView(view, seat, mode) {
  * (checkers.js seatHasRole). Teams do not change.
  */
 function drunkView(view, seat) {
-  return { ...view, isView: true, drunkSeat: Number(seat) };
+  return view.sides
+    ? eachSide(view, (side) => drunkView(side, seat))
+    : { ...view, isView: true, drunkSeat: Number(seat) };
 }
 
 function hasEvil(world, seat) {
@@ -246,7 +259,6 @@ function formatSeatList(seats) {
 
 export {
   drunkView,
-  eitherSideAt,
   formatSeatList,
   generateWorlds,
   hasEvil,
@@ -255,5 +267,6 @@ export {
   isDemon,
   makeWorld,
   registrationView,
+  sidesOf,
   viewAt,
 };

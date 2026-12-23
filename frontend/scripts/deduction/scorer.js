@@ -204,6 +204,8 @@ function serializeWorld(world) {
       toSeat: world.succession.toSeat,
       phase: world.succession.phase,
       usesCurrentState: world.succession.usesCurrentState,
+      // Only when set: whether the former demon is dead, let alone when, is not known (「?」).
+      ...(world.succession.anyTime ? { anyTime: true } : {}),
     };
   }
   return serialized;
@@ -378,7 +380,7 @@ function describeCoverage(game, catalog, evaluated) {
     }
   }
   return {
-    engine: "3.10", feasible, counts,
+    engine: "3.11", feasible, counts,
     ...(catalog?.coverage ?? roleCoverage(roles)),
   };
 }

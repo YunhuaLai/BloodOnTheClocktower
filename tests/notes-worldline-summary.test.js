@@ -187,6 +187,12 @@ test("a succession is spelled out instead of listing the dead demon as a minion"
     result({ world: world(6, [3], { succession: { fromSeat: 3, toSeat: 6, phase: null, usesCurrentState: true } }) }),
   );
   assert.match(unknown, /死亡阶段未记录，按当前状态/);
+  // The former demon's status is 「?」: not judged by the current state, but by both sides of the succession.
+  const anyTime = render.renderWorldTeam(
+    result({ world: world(6, [3], { succession: { fromSeat: 3, toSeat: 6, phase: null, usesCurrentState: true, anyTime: true } }) }),
+  );
+  assert.match(anyTime, /3号原为恶魔，后由6号继任（3号死活不明，传位前后都算）/);
+  assert.doesNotMatch(anyTime, /按当前状态/);
 });
 
 test("a base world and its succession variant with the same seats are told apart", async (t) => {
