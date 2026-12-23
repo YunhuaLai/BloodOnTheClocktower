@@ -11,13 +11,14 @@ import {
   getUnknownVictimCells,
   getVictimCells,
   hasUnknownMalfunction,
-  endsWithSource,
   hasWornOff,
   isProtector,
   isSeatField,
   isUsedOnce,
   keepsMinionAbility,
   mayDieOfChoice,
+  outlastsAbility,
+  outlivesSource,
 } from "./night-effects.js";
 import { IMPAIRMENTS, normalizeMarks } from "./night-marks.js";
 import { findAcquiredRole, getCurrentAcquiredAbilities } from "./notes-acquired-abilities.js";
@@ -30,6 +31,7 @@ import { getRoleByLooseName } from "./notes-storyteller-actions.js";
 // 夜间向导的一步选了谁之后，用一次点按把结果落到魔典：「夜里死亡 / 没有死亡」「中毒」「醉酒」。
 // 不会自己标人：保护、替死、免死都由说书人判断，这里只列出这一步可能影响到谁。存档的格式见 night-marks.js。
 // 只有一件事是自动的：来源死亡、离开或失去能力（自己醉毒、换了角色、标了「失去能力」），他造成的中毒、醉酒立刻结束。
+// 「即使你已死亡」的（店小二）和死后才开始的（心上人）不因死亡结束，但同样不能没有能力。
 // 来源后来又恢复时不会自动标回去；只有造成它的那次改动被收回时才还原。
 
 const isImpairment = (kind) => IMPAIRMENTS.includes(kind);
@@ -49,7 +51,7 @@ function readKey(by) {
 
 const effectOf = (mark) => getMalfunctions(readKey(mark.by).role)[0];
 /** Whether nothing but the storyteller ends it. */
-const isEndless = (mark) => Boolean(mark.kept) || effectOf(mark)?.lasts === "rest_of_game";
+const isEndless = (mark) => Boolean(mark.kept) || outlastsAbility(readKey(mark.by).role);
 
 /** Who the player really is: the role of a 「是X」 marker before 真实身份. */
 function getRealRole(player, game) {
@@ -143,10 +145,16 @@ function getLoss(player, role, marks, game, except) {
   return killer && !isDead(killer) && !getLoss(killer, keeper.role, marks, game) ? "" : "已死亡";
 }
 
+/** Why whoever the ability of `role` poisons is not poisoned now, "" when they are. */
+function getEffectLoss(player, role, marks, game) {
+  if (outlastsAbility(role)) return "";
+  return (outlivesSource(getMalfunctions(role)[0]) ? getHindrance : getLoss)(player, role, marks, game);
+}
+
 /** Whether the source of `mark` has lost the ability that it comes from. */
 function isLost(mark, marks, game) {
   const { playerId, role } = readKey(mark.by);
-  return !mark.kept && endsWithSource(effectOf(mark)) && getLoss(playerById(game, playerId), role, marks, game) !== "";
+  return !mark.kept && getEffectLoss(playerById(game, playerId), role, marks, game) !== "";
 }
 
 /** Whether `mark` is over before its time: lost, or 普卡's victim has died of it, or been kept alive, or 麻醉师 has changed his. */
@@ -333,7 +341,8 @@ export function getMarkRows(items, keys, forms, game) {
   const endsWith = (player, what, own) => {
     const gone = marks.filter((mark) => {
       const { playerId, role } = readKey(mark.by);
-      return isInForce(mark) && !mark.kept && mark.by !== own && endsWithSource(effectOf(mark)) && !(what === "死亡" && actsWhenDead(role)) &&
+      return isInForce(mark) && !isEndless(mark) && mark.by !== own &&
+        !(what === "死亡" && (actsWhenDead(role) || outlivesSource(effectOf(mark)))) &&
         [playerId, isDead(playerById(game, playerId)) && getKeeper(playerId, marks, game).playerId].includes(player.id);
     });
     const seats = seatsHealed(gone);
@@ -347,7 +356,7 @@ export function getMarkRows(items, keys, forms, game) {
     if (!isActing(item)) return [];
     const { player, role } = item;
     const by = keys[index];
-    const loss = getLoss(player, role, marks, game);
+    const loss = getEffectLoss(player, role, marks, game);
     // 心上人 acts once dead: whether the step is still to be done is for dormantReason to say.
     const isAble = !getHindrance(player, role, marks, game) && !item.dormantReason;
     const targets = targetsOf(index);
@@ -406,7 +415,7 @@ export function getMarkRows(items, keys, forms, game) {
         // 麻醉师 picks somebody else: that ends the last one's, even if there is nothing to change for this one.
         const isChange = effect.lasts === "until_changed" && !isLasting && earlier.some(isInForce);
         if (!on && (isLasting || (!isChange && (isDead(target) || isHeld)))) return;
-        if (!on && loss && endsWithSource(effect)) {
+        if (!on && loss) {
           isVoid = true;
           return;
         }

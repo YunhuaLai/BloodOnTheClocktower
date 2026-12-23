@@ -573,7 +573,7 @@ test("one of two sources loses the ability: the other's stays in force", async (
   assert.equal(page.condition(1), "sober");
 });
 
-test("失去能力 next to 侍臣 says that his one use is gone, 心上人's effect outlives everything", async (t) => {
+test("失去能力 next to 侍臣 says that his one use is gone, 心上人's effect outlives him, not his ability", async (t) => {
   const page = await open(t, { ...SEATS, 6: "侍臣", 7: "心上人" });
   page.goTo("侍臣");
   page.type('data-roleinfo-field="role"', "共情者");
@@ -585,8 +585,9 @@ test("失去能力 next to 侍臣 says that his one use is gone, 心上人's eff
   page.current().storyteller.marks.push({ kind: "drunk", playerId: page.player(2).id, by: JSON.stringify([page.player(7).id, "r068"]), night: 2, before: "sober" });
   page.player(2).condition = "drunk";
   await byHand(page, 7, "status", "executed");
-  await byHand(page, 7, "condition", "poisoned");
   assert.equal(page.condition(2), "drunk");
+  await byHand(page, 7, "condition", "poisoned");
+  assert.equal(page.condition(2), "sober");
 });
 
 test("心上人 is dead when somebody gets drunk of it: asked for all the same", async (t) => {

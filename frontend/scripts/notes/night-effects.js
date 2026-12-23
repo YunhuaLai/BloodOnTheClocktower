@@ -183,8 +183,11 @@ export function hasWornOff(effect, from, phase) {
   return nights !== undefined && phase.number > from + nights - (isOverByDay ? 1 : 0);
 }
 
-/** Whether the effect ends with its source's ability: with their death, or once they are poisoned or somebody else. */
-export const endsWithSource = (effect) => effect?.lasts !== "rest_of_game" && effect?.trigger !== "source_death";
+/** Whether the effect goes on after its source has died: 店小二 「即使你已死亡」, and 心上人, whose effect begins there. */
+export const outlivesSource = (effect) => effect?.lasts === "rest_of_game" || effect?.trigger === "source_death";
+
+/** Whether what the role does goes on even without the ability (戏子（改）). All the others need it, dead or alive. */
+export const outlastsAbility = (role) => /即使你?(?:已经?)?失去能力/.test(clean(role?.ability));
 
 /** Whether the ability is used once a game: 「失去能力」 next to such a role says that it has been, not that it is gone. */
 export const isUsedOnce = (role) => /限[一1]次/.test(clean(role?.ability));

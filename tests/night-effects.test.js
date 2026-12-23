@@ -111,15 +111,17 @@ test("who poisons or intoxicates without the data saying how long, read from the
 });
 
 test("how long a poisoning lasts, and whether it ends with its source", async () => {
-  const { getMalfunctions, hasUnknownMalfunction, hasWornOff, endsWithSource, isUsedOnce, role } = await setUp();
+  const { getMalfunctions, hasUnknownMalfunction, hasWornOff, outlivesSource, outlastsAbility, isUsedOnce, role } = await setUp();
   const effect = (id) => getMalfunctions(role(id))[0];
   const last = (id) => [2, 3, 4, 5, 6, 60].filter((number) => !hasWornOff(effect(id), 2, { type: "night", number })).at(-1);
   assert.deepEqual(["r017", "r045", "r032", "r030", "r059", "r082", "r068"].map(last), [2, 3, 3, 4, 60, 60, 60]);
-  assert.deepEqual(["r017", "r030", "r082", "r068"].map((id) => endsWithSource(effect(id))), [true, true, true, false]);
+  assert.deepEqual(["r017", "r030", "r082", "r068"].map((id) => outlivesSource(effect(id))), [false, false, false, true]);
   // 寡妇, 痢蛭, 麻醉师 (until he picks somebody else), 飞头蛮, 妖猫, 毒涎虫, 店小二, 戏子（改）
   assert.deepEqual(["r078", "r141", "r426", "r381", "r451", "r503", "r227", "r544"].map(last), [60, 60, 60, 60, 2, 2, 60, 60]);
-  assert.deepEqual(["r078", "r141", "r426", "r381", "r451", "r503", "r227", "r544"].map((id) => endsWithSource(effect(id))),
-    [true, true, true, true, true, true, false, false]);
+  assert.deepEqual(["r078", "r141", "r426", "r381", "r451", "r503", "r227", "r544"].map((id) => outlivesSource(effect(id))),
+    [false, false, false, false, false, false, true, true]);
+  // Without the ability only 戏子（改）'s goes on, 「即使你失去能力」: not 心上人's, 店小二's, 解谜大师's, 史莱姆's.
+  assert.deepEqual(["r068", "r227", "r119", "r253", "r544"].map((id) => outlastsAbility(role(id))), [false, false, false, false, true]);
   assert.deepEqual(["r017", "r030", "r059"].map((id) => isUsedOnce(role(id))), [false, true, true]);
   // 普卡: the poison of night 2 is over when night 3 is, that of 吟游诗人 a day later.
   assert.deepEqual([2, 3].map((number) => hasWornOff(effect("r045"), 2, { type: "day", number })), [false, true]);

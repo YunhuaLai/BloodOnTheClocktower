@@ -266,6 +266,7 @@ test("解谜大师：谁醉酒没有地方记，仍然提示在魔典里手动�
   const page = await openWith(t, readRole("r119"), { order: true });
   page.goTo("解谜大师");
   assert.match(page.step(), /请在魔典里手动标记/);
+  assert.match(page.step(), /他自己醉酒或中毒时，受影响的玩家暂时恢复/);
   // 「得知的恶魔」 is what he is told, not who is drunk.
   page.choose("解谜大师", 1, 4);
   assert.deepEqual(page.rows(), []);
@@ -294,16 +295,42 @@ test("史莱姆死亡：邻近的两名镇民之一醉酒，只标一次，一�
   }
 });
 
-test("来源自己中毒：寡妇的中毒停止，店小二的醉酒按原文保持", async (t) => {
-  const widow = await openWith(t, readRole("r078"));
-  widow.choose("寡妇", 1);
-  widow.mark(1, "中毒");
-  await byHand(widow, 6, "condition", "poisoned");
-  assert.equal(widow.condition(1), "sober");
+test("来源自己中毒：寡妇、店小二和死后的史莱姆都不再影响别人，戏子（改）「即使你失去能力」照旧", async (t) => {
+  for (const [id, state, isStill, night, ...pick] of [
+    ["r078", "poisoned", false, 1, 1], ["r227", "drunk", false, 1, 1, 2], ["r544", "drunk", true, 1, 1, 2], ["r253", "drunk", false, 2],
+  ]) {
+    const role = readRole(id);
+    const page = await openWith(t, role, { night, order: true });
+    if (id === "r253") await byHand(page, 6, "status", "night-dead");
+    page.goTo(role.name);
+    if (pick.length) page.choose(role.name, ...pick);
+    const victim = pick[0] || 3;
+    page.mark(victim, state === "drunk" ? "醉酒" : "中毒");
+    assert.equal(page.condition(victim), state, role.name);
+    await byHand(page, 6, "condition", "poisoned");
+    assert.equal(page.condition(victim), isStill ? state : "sober", role.name);
+    await byHand(page, 6, "condition", "sober");
+    assert.equal(page.condition(victim), state, `${role.name}: a slip`);
+  }
+});
 
-  const inn = await openWith(t, readRole("r227"));
-  inn.choose("店小二", 1, 2);
-  inn.mark(1, "醉酒");
-  await byHand(inn, 6, "condition", "poisoned");
-  assert.equal(inn.condition(1), "drunk");
+test("店小二先中了毒：这次不会让人醉酒，也不来问；投毒者选他时说明谁会恢复", async (t) => {
+  const page = await openWith(t, readRole("r227"));
+  page.choose("投毒者", 6);
+  page.mark(6, "中毒");
+  page.choose("店小二", 1, 2);
+  assert.deepEqual(page.rows(), ["6号 店小二: "]);
+  assert.match(page.step(), /已中毒，这次不会让人醉酒/);
+
+  const later = await openWith(t, readRole("r227"));
+  later.choose("店小二", 1, 2);
+  later.mark(1, "醉酒");
+  await toDay(later);
+  await toNight(later, 2);
+  later.choose("小恶魔", 6);
+  assert.doesNotMatch(later.step(), /他死亡时/);
+  later.choose("投毒者", 6);
+  assert.match(later.step(), /他中毒时，1号同时恢复/);
+  later.mark(6, "中毒");
+  assert.equal(later.condition(1), "sober");
 });
