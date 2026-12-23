@@ -10,12 +10,23 @@ const MIN_SHARED_LENGTH = 24;
 
 /** 值 → 紧凑 JSON 文本。verify：写完再还原一遍核对，不一致就原样存（迁移旧数据时用）。 */
 export function packJson(value, { verify = false } = {}) {
-  const plain = () => `{"value":${JSON.stringify(value)}}`;
   const packed = packShared(value);
-  if (packed === null) return plain();
-  if (verify && JSON.stringify(unpackJson(packed)) !== JSON.stringify(value)) return plain();
+  if (packed === null) return plainJson(value);
+  if (verify && JSON.stringify(unpackJson(packed)) !== JSON.stringify(value)) return plainJson(value);
   return packed;
 }
+
+/** 同 packJson 的 verify 写法，只是打包和核对之间会等一次 pause()。value 在这期间不能再改。 */
+export async function packJsonPaced(value, pause) {
+  const packed = packShared(value);
+  if (packed === null) return plainJson(value);
+  await pause();
+  const restored = JSON.stringify(unpackJson(packed));
+  await pause();
+  return restored === JSON.stringify(value) ? packed : plainJson(value);
+}
+
+const plainJson = (value) => `{"value":${JSON.stringify(value)}}`;
 
 export function unpackJson(text) {
   const { pool, value } = JSON.parse(text);

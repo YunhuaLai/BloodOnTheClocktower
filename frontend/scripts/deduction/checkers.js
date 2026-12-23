@@ -1,6 +1,6 @@
 import { seatingOf } from "./seating.js";
 import { deadSeatsAt } from "./timeline.js";
-import { hasEvil, hasMinion, isDemon, viewAt } from "./worlds.js";
+import { eitherSideAt, hasEvil, hasMinion, isDemon, viewAt } from "./worlds.js";
 
 function countMatching(items, predicate) {
   return items.reduce((count, item) => count + (predicate(item) ? 1 : 0), 0);
@@ -169,13 +169,20 @@ function seatHasRoleType(type, seat, world, context) {
 
 /**
  * Judges an observation in a world, as the world stood when the information was learnt
- * (worlds.js viewAt: who was the demon before/after a succession). A view is used as is.
+ * (worlds.js viewAt: who was the demon before/after a succession; eitherSideAt: when that is not known,
+ * both). A view is used as is.
  * A world leaves most characters open, so an observation about characters can be both possible and
  * deniable: { canBeTrue, canBeFalse }. Statements about teams and the demon are always one of them,
- * unless they turn on a traveller whose team, or whose presence at the time, is not known. Each
- * observation is judged by itself: two that need different teams for one traveller may both be possible.
+ * unless they turn on a traveller whose team, or whose presence at the time, is not known, or on whether
+ * a player with a status of 「?」 was alive. Each observation is judged by itself: two that need different
+ * teams for one traveller, or the same 「?」 both alive and dead, may both be possible.
  */
 function assessObservation(observation, worldOrView, context) {
+  const sides = eitherSideAt(worldOrView, observation.phase);
+  if (sides) {
+    return either(sides.map((view) => assessObservation(observation, view, context)));
+  }
+
   const world = viewAt(worldOrView, observation.phase);
   const seating = seatingOf(context);
   const { phase } = observation;
@@ -266,13 +273,14 @@ function assessObservation(observation, worldOrView, context) {
       );
 
     case "evil_dead_count": {
-      // Dead as of the phase the information was learnt in (current status when unknown).
-      const counts = [
-        ...deadSeatsAt(seating.residents, phase).seats.map((seat) => evilCounts[hasEvil(world, seat) ? "yes" : "no"]),
-        ...seating.deadTravellers(phase).travellers.map(
-          ({ seat }) => evilCounts[evilAt(seat)] | (seating.presence(seat, phase) === "maybe" ? bitOf(0) : 0),
-        ),
-      ];
+      // Dead as of the phase the information was learnt in (current status when unknown). Somebody who
+      // may not have been dead may count for nothing.
+      const counts = [deadSeatsAt(seating.residents, phase), seating.deadTravellers(phase)].flatMap(
+        ({ seats, maybeSeats }) => [
+          ...seats.map((seat) => evilCounts[evilAt(seat)]),
+          ...maybeSeats.map((seat) => evilCounts[evilAt(seat)] | bitOf(0)),
+        ],
+      );
       return isCount(sumOf(counts), observation.value);
     }
 

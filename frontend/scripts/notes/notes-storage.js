@@ -18,7 +18,7 @@ import {
   readBackup, readColdBodies,
 } from "./notes-cold-store.js";
 import { offlineCopyReads } from "./notes-offline-gate.js";
-import { packJson, unpackJson } from "./notes-pack.js";
+import { packJson, packJsonPaced, unpackJson } from "./notes-pack.js";
 import { readNotesRecord } from "./notes-spaces.js";
 
 /** 这一版能读的最高外层格式。 */
@@ -44,6 +44,8 @@ const backupTimesKey = "botc-notes-backup-times";
 const coldTexts = new Map();
 // stageBodies 已经放进 IndexedDB、等着被保存引用的正文：文本 → { rev, at }。
 const staged = new Map();
+// stageBodies 已经打包并核对过的对局：对局对象 → { text, outline }。随后第一次保存它时用，只用一次。
+const packedGames = new WeakMap();
 // 这个页面换下、还没删的正文：键 → 换下的时间。
 const replacedAt = new Map();
 // 等着写进 IndexedDB 的迁移前原文。
@@ -114,16 +116,23 @@ export function readSlot(storage, spaceKey, slot) {
   }
 }
 
+/** readSpace 读出过的这一份，正文现在是不是还读得到。别的标签页会把正文挪进 IndexedDB，这个页面要重新读过才有。 */
+export function hasSlotBody(storage, spaceKey, { rev, inline }) {
+  if (rev === null || inline) return true;
+  const key = bodyKey(spaceKey, rev);
+  return coldTexts.has(key) || storage.getItem(key) !== null;
+}
+
 // 除了阶段快照和换座记录，其余内容很小，每次都比较；那两样占九成体积，只比较是不是同一批对象。
 // 就地改快照的只有「修正历史判断」，它改的是当前对局，由 touched 走完整比较。
-function outline({ phaseSnapshots, seatHistory, ...rest }) {
+export function outline({ phaseSnapshots, seatHistory, ...rest }) {
   return {
     text: JSON.stringify([rest, phaseSnapshots && Object.keys(phaseSnapshots), Boolean(seatHistory)]),
     parts: [...Object.values(phaseSnapshots || {}), ...(seatHistory || [])],
   };
 }
 
-function sameOutline(a, b) {
+export function sameOutline(a, b) {
   return a.text === b.text && a.parts.length === b.parts.length && a.parts.every((part, index) => part === b.parts[index]);
 }
 
@@ -140,13 +149,38 @@ export function slotFor(game, known, { touched = false, schemaVersion, format = 
   const next = { id: game.id, rev: null, text: null, inline: false, game, schemaVersion, outline: now };
   if (format === 3) return next;
   // 从旧布局搬过来的对局核对一遍再存。
-  next.text = packJson(fullGame(next), { verify: !known?.rev });
+  next.text = takePacked(next) ?? packJson(fullGame(next), { verify: !known?.rev });
   return same && next.text === known.text ? known : next;
+}
+
+function takePacked({ game, outline: now }) {
+  const packed = packedGames.get(game);
+  packedGames.delete(game);
+  return packed && sameOutline(packed.outline, now) ? packed.text : null;
+}
+
+/** 这一局是不是刚由 stageBodies 打包好、还没保存过。 */
+export function isStagedGame(game) {
+  return packedGames.has(game);
 }
 
 // 要写出的完整对局。读不出来而原样留着的（没有 outline）不加也不改版本号。
 function fullGame({ game, outline: tracked, schemaVersion }) {
   return tracked && schemaVersion ? { ...game, schemaVersion } : game;
+}
+
+// 上一次打包的同步冲突。每次保存都要写进索引，而里面是整局的两个版本，打包比一般的保存还慢。冲突条目写下后不再改，
+// 要改就换一个新的（见 notes-state.js 的 getNotesSyncMetadata），所以还是同一批条目时内容也一样。
+let packedConflicts = { entries: [], text: "" };
+
+function packConflicts(conflicts) {
+  const entries = Object.entries(conflicts);
+  const same = entries.length === packedConflicts.entries.length && entries.every(([id, conflict], index) => {
+    const [knownId, known] = packedConflicts.entries[index];
+    return id === knownId && conflict === known;
+  });
+  if (!same) packedConflicts = { entries, text: packJson(conflicts) };
+  return packedConflicts.text;
 }
 
 // games 留在外层：旧页面看到的仍是带 schemaVersion 和 games 的记录，只是版本更高。同步冲突里存着整局的两个版本，
@@ -155,7 +189,7 @@ function indexText({ sync, ...meta }, slots) {
   const entries = slots.map(({ id, rev, inline, text }) =>
     `{"id":${JSON.stringify(id ?? null)},"rev":${JSON.stringify(rev)}${inline ? `,"body":${text}` : ""}}`);
   const { conflicts, ...rest } = sync || {};
-  const packed = conflicts && Object.keys(conflicts).length ? `"conflicts":${packJson(conflicts)},` : "";
+  const packed = conflicts && Object.keys(conflicts).length ? `"conflicts":${packConflicts(conflicts)},` : "";
   return `{"schemaVersion":4,"games":[${entries.join(",")}],${packed}${JSON.stringify({ ...meta, sync: rest }).slice(1)}`;
 }
 
@@ -531,12 +565,19 @@ export function settleNotesStorage(storage, current = () => ({ spaceKey: "", slo
 /**
  * 先把一批正文直接放进 IndexedDB，随后保存同样内容的对局时只写索引。新设备第一次同步要拉下整个历史，
  * 全部先写 localStorage 可能放不下。放不进去也没关系，保存时照常写 localStorage。
+ * 打包一局大的要不少时间，所以一局一局来，中间等 pause()；随后保存这些对局对象时不用再打包。它们在保存之前不能再改。
  */
-export async function stageBodies(spaceKey, games, schemaVersion) {
+export async function stageBodies(spaceKey, games, schemaVersion, pause) {
   staged.clear();
-  if (!hasColdStore() || !games.length) return;
+  const entries = [];
+  for (const game of games) {
+    const text = await packJsonPaced({ ...game, schemaVersion }, pause);
+    packedGames.set(game, { text, outline: outline(game) });
+    entries.push([newRev(), text]);
+    await pause();
+  }
+  if (!hasColdStore() || !entries.length) return;
   const at = Date.now();
-  const entries = games.map((game) => [newRev(), packJson({ ...game, schemaVersion })]);
   try {
     await putColdBodies(entries.map(([rev, text]) => [bodyKey(spaceKey, rev), text]));
   } catch (error) {

@@ -8,7 +8,7 @@
 //
 // The travellers form one arc of the circle, and nothing about it depends on the world being checked.
 // What the checks need of it (arcsAt) is worked out once per phase, for every way the unknowns may be.
-import { aliveAtOrNow, getJoinedDay, phaseIndex } from "./timeline.js";
+import { aliveAtOrNow, deadSeatsAt, getJoinedDay, phaseIndex } from "./timeline.js";
 
 const evilByMark = { good: "no", evil: "yes" };
 
@@ -141,8 +141,8 @@ class Seating {
 
   /**
    * The living neighbours of `seat` during `phase` (the phase the information was learnt in):
-   * { options, usesCurrentState }. options: every group of seats they may have been, one unless a
-   * traveller on the way may or may not have been there.
+   * { options, usesCurrentState }. options: every group of seats they may have been, one unless somebody
+   * on the way may or may not have been there (a traveller) or alive (a status of 「?」).
    *
    * The centre seat is where the search starts, so its own life or death never matters (a dead source,
    * e.g. a Ravenkeeper, still has neighbours). A player whose death phase is unknown, or every player
@@ -169,9 +169,9 @@ class Seating {
 
         const state = aliveAtOrNow(member.player, phase);
         usesCurrentState = usesCurrentState || state.usesCurrentState;
-        if (state.alive) {
+        if (state.alive !== false) {
           found.push(member.seat);
-          if (present === "yes") {
+          if (present === "yes" && state.alive) {
             return found;
           }
         }
@@ -179,10 +179,12 @@ class Seating {
       return [...found, 0];
     };
 
+    // Every pair is a possible one: if the two contradict each other (each passed over the other), the
+    // same two seats the other way round do not.
     const before = walk(-1);
     const after = walk(1);
     const groups = before.flatMap((left) => after.map((right) => [...new Set([left, right])].filter(Boolean)));
-    return { options: uniqueBy(groups, String), usesCurrentState };
+    return { options: uniqueBy(groups, (group) => String([...group].sort((left, right) => left - right))), usesCurrentState };
   }
 
   /** The seats passed going clockwise from `start` to `end`, with those of travellers who may have been there. */
@@ -199,19 +201,19 @@ class Seating {
       .map((member) => member.seat);
   }
 
-  /** The travellers dead at the table during `phase`: { travellers, usesCurrentState }. */
+  /**
+   * The travellers dead at the table during `phase`: { seats, maybeSeats, usesCurrentState }, like
+   * timeline.js deadSeatsAt. maybeSeats: those who may not have been there, or not dead (「?」).
+   */
   deadTravellers(phase) {
-    let usesCurrentState = false;
-    const travellers = this.#travellers.filter((member) => {
-      if (presenceOf(member, phase) === "no") {
-        return false;
-      }
-
-      const state = aliveAtOrNow(member.player, phase);
-      usesCurrentState = usesCurrentState || state.usesCurrentState;
-      return !state.alive;
-    });
-    return { travellers, usesCurrentState };
+    const presence = new Map(this.#travellers.map((member) => [member.seat, presenceOf(member, phase)]));
+    const present = this.#travellers.filter(({ seat }) => presence.get(seat) !== "no");
+    const dead = deadSeatsAt(present.map(({ seat, player }) => ({ ...player, seat })), phase);
+    return {
+      ...dead,
+      seats: dead.seats.filter((seat) => presence.get(seat) === "yes"),
+      maybeSeats: [...dead.maybeSeats, ...dead.seats.filter((seat) => presence.get(seat) === "maybe")],
+    };
   }
 
   /**

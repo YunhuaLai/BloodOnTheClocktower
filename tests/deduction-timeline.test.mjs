@@ -4,7 +4,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
-import { aliveAt, aliveAtOrNow, deadSeatsAt, phaseIndex, phaseOfRow } from "../frontend/scripts/deduction/timeline.js";
+import {
+  aliveAt,
+  aliveAtOrNow,
+  aliveEntering,
+  deadSeatsAt,
+  isAliveDuringDay,
+  phaseIndex,
+  phaseOfRow,
+} from "../frontend/scripts/deduction/timeline.js";
 import { extractObservations } from "../frontend/scripts/deduction/observations.js";
 import { checkObservation } from "../frontend/scripts/deduction/checkers.js";
 import { countAliveForDay } from "../frontend/scripts/deduction/day-records.js";
@@ -76,11 +84,24 @@ test("aliveAt: an unrecorded death phase or a missing phase gives null", () => {
   assert.equal(aliveAt({ status: "night-dead" }, night(1)), null);
   assert.equal(aliveAt({ status: "executed", death: { phaseType: "", phaseNumber: "" } }, day(1)), null);
   assert.equal(aliveAt(diedAt("night", 2, "night"), null), null);
-  assert.equal(aliveAt({ status: "unclear" }, night(1)), false, "unknown statuses are not alive, as before");
 
   assert.deepEqual(aliveAtOrNow({ status: "night-dead" }, night(1)), { alive: false, usesCurrentState: true });
   assert.deepEqual(aliveAtOrNow(alive, null), { alive: true, usesCurrentState: true });
   assert.deepEqual(aliveAtOrNow(diedAt("night", 3, "night"), night(1)), { alive: true, usesCurrentState: false });
+});
+
+test("a status of 「?」 is neither alive nor dead, except to the vote threshold", () => {
+  const unclear = { seat: 2, status: "unclear" };
+  assert.equal(aliveAt(unclear, night(1)), null);
+  assert.equal(aliveEntering(unclear, night(1)), null);
+  // With a phase nothing was read from the current state; without one everybody's is.
+  assert.deepEqual(aliveAtOrNow(unclear, night(1)), { alive: null, usesCurrentState: false });
+  assert.deepEqual(aliveAtOrNow(unclear, null), { alive: null, usesCurrentState: true });
+  assert.deepEqual(deadSeatsAt([{ seat: 1, ...alive }, unclear], day(1)), { seats: [], maybeSeats: [2], usesCurrentState: false });
+
+  assert.equal(isAliveDuringDay(unclear, 1), false);
+  assert.equal(isAliveDuringDay(null, 1), false);
+  assert.equal(countAliveForDay({ playerCount: 5, players: [{ seat: 1, ...alive }, unclear] }, 1), 1);
 });
 
 test("day-records keeps its vote-threshold rule on top of aliveAt", () => {
@@ -160,7 +181,7 @@ test("evil_dead_count counts the dead as of the information's phase", () => {
   const context = { game: { playerCount: 5 }, players };
   const check = (phase, value) => checkObservation({ kind: "evil_dead_count", phase, value }, world, context);
 
-  assert.deepEqual(deadSeatsAt(players, night(2)), { seats: [2, 5], usesCurrentState: true });
+  assert.deepEqual(deadSeatsAt(players, night(2)), { seats: [2, 5], maybeSeats: [], usesCurrentState: true });
   assert.equal(check(night(1), 0), true);
   assert.equal(check(night(2), 1), true, "2 died that night; 3 is still alive");
   assert.equal(check(night(3), 2), true);
