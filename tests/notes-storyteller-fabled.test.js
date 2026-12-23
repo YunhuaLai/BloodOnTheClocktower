@@ -15,7 +15,8 @@ const fabled = (id, name, firstNightReminder, otherNightReminder) =>
 // 共情者、厨师、占卜师、小恶魔、投毒者、洗衣妇、僧侣
 const people = ["r005", "r004", "r006", "r021", "r017", "r001", "r008"].map(readRole);
 const rules = [
-  fabled("r9001", "春风", "不要让爪牙和恶魔互相认识。", "今晚决定降临哪一种。"),
+  // With data for it, so 爪牙信息 and 恶魔信息 come after its step.
+  { ...fabled("r9001", "春风", "不要让爪牙和恶魔互相认识。", "今晚决定降临哪一种。"), notesRules: { evilInfo: { note: "按春风处理。" } } },
   fabled("r9002", "夏雨", "", "如果降临的是夏雨：<死>一人。"),
   fabled("r9003", "秋霜", "", "如果降临的是秋霜：唤醒恶魔。"),
   fabled("r9004", "冬雪", "1", "宣布天气。"),
