@@ -1,4 +1,4 @@
-import { getClaimRoleOptions, getGameScript, isCustomRoleGame, isFreeRoleGame, isFabledRole, isTravellerRole } from "../notes-claims.js";
+import { getClaimRoleOptions, getGameScript, getRoomFabledRoleOptions, isCustomRoleGame, isFreeRoleGame, isFabledRole, isTravellerRole } from "../notes-claims.js";
 import { clearPlayerDraft, createDefaultStorytellerState, createEmptyRoleInfo, getActiveGame, saveNotesState } from "../notes-state.js";
 import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, state, typeLabels } from "../state.js";
 import { createId } from "../utils.js";
@@ -226,7 +226,8 @@ export function assignRandomStorytellerRoles() {
     return;
   }
 
-  const { dealt, cover, missing: missingType } = castSetup(getStandardSetup(game.playerCount), getClaimRoleOptions(game));
+  const { dealt, cover, missing: missingType } =
+    castSetup(getStandardSetup(game.playerCount), getClaimRoleOptions(game), getRoomFabledRoleOptions(game));
 
   if (missingType) {
     const sourceName = isCustom ? game.scriptName || (isFreeRoleGame(game) ? FREE_ROLE_SOURCE_NAME : CUSTOM_ROLE_SOURCE_NAME) : `《${script.name}》`;
