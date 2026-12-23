@@ -190,6 +190,23 @@ test("what no data covers is quoted for the storyteller to decide; 哲学家 may
   ]);
 });
 
+test("behind the shield neither step is on the page, and a button left on the screen shows nothing", async (t) => {
+  const page = await open(t);
+  page.goTo("恶魔信息");
+  const button = page.buttons().find((item) => item.dataset.notesAction === "guide-show");
+  assert.ok(button);
+  (await page.load("notes/notes-story-shield.js")).toggleStoryShield(page.current());
+  page.wait(1000);
+  page.actions.handleNotesAction(button);
+  assert.deepEqual(page.dialogs.shown, []);
+  for (const tab of ["storyteller", "timeline"]) {
+    page.state.notes.ui.activeTab = tab;
+    page.render();
+    // Every role is among the suggestions of a field, whoever is in play.
+    assert.doesNotMatch(page.app.innerHTML.replace(/<option[^>]*>/g, ""), /爪牙信息|恶魔信息|恶魔伪装 1|恶魔：4号|红唇女郎|士兵|data-guide/, tab);
+  }
+});
+
 test("a night that has ended without these steps stays ended", async (t) => {
   const page = await open(t);
   const steps = {};
