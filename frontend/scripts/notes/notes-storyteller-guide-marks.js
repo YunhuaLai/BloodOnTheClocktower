@@ -63,14 +63,20 @@ const nameOf = (player, game) => [`${player.seat}号`, getRealRole(player, game)
 const isMarkedDeath = ({ status, death }, mark) => status === "night-dead" &&
   (!death || (death.cause === "night" && death.phaseType === "night" && Number(death.phaseNumber) === mark.night));
 
-/** The marks that still say what the grimoire shows. A status changed by hand is the storyteller's: its mark is void. */
+/**
+ * The marks that still say what the grimoire shows. A status changed by hand is the storyteller's: its mark is void, and
+ * so are those of the same player that are over, or they would come back over what was set by hand.
+ */
 function getMarks(game) {
   const { marks = [] } = normalizeMarks(game.storyteller?.marks);
   const playerOf = (mark) => playerById(game, mark.playerId);
   const shown = (mark) => marks.some((other) =>
     other.playerId === mark.playerId && !other.off && other.kind === playerOf(mark).condition);
-  return marks.filter((mark) => playerOf(mark) &&
-    (mark.off || (mark.kind === "dead" ? isMarkedDeath(playerOf(mark), mark) : !isImpairment(mark.kind) || shown(mark))));
+  return marks.filter((mark) => {
+    if (!playerOf(mark)) return false;
+    if (mark.off) return playerOf(mark).condition === getSettled(marks, mark);
+    return mark.kind === "dead" ? isMarkedDeath(playerOf(mark), mark) : !isImpairment(mark.kind) || shown(mark);
+  });
 }
 
 function storeMarks(game, marks) {
@@ -160,13 +166,11 @@ function endOver(game, marks, values = {}) {
   }
 }
 
-/** Brings back a mark that was over, unless the storyteller has changed the condition since: it stays as they set it. */
+/** Brings back a mark that was over. Those of whoever has been changed by hand since are no longer among `marks`. */
 function resume(game, marks, mark) {
-  if (playerById(game, mark.playerId).condition !== getSettled(marks, mark)) return false;
   delete mark.off;
   delete mark.lost;
   settleCondition(game, marks, mark);
-  return true;
 }
 
 /** Presses the button `kind` of a row, or takes it back when it was pressed. The caller saves, so it is one step to undo. */
@@ -223,9 +227,9 @@ export function applyMark(game, { playerId, by, night }, kind) {
  */
 export function settleMarks(game) {
   if (!game?.storyteller?.marks) return;
-  let marks = getMarks(game);
+  const marks = getMarks(game);
   marks.filter((mark) => mark.off === Number(game.phaseNumber) && mark.lost === game.phaseType && !isOver(mark, marks, game))
-    .forEach((mark) => { if (!resume(game, marks, mark)) marks = marks.filter((item) => item !== mark); });
+    .forEach((mark) => resume(game, marks, mark));
   endOver(game, marks, { lost: game.phaseType });
   if (JSON.stringify(marks) !== JSON.stringify(normalizeMarks(game.storyteller.marks).marks)) storeMarks(game, marks);
 }
@@ -242,7 +246,9 @@ export function describeEndingMarks(game) {
   const marks = getMarks(game);
   const ending = getEndingMarks(game, game.phaseType === "night" ? { type: "day", number: now } : { type: "night", number: now + 1 }, marks);
   const left = marks.filter((mark) => !ending.includes(mark));
-  return ending.filter((mark) => getSettled(left, mark) !== mark.kind)
+  // As the player is shown now: somebody drunk and poisoned since shows the poison, and goes on showing it.
+  const shown = (mark) => playerById(game, mark.playerId).condition;
+  return ending.filter((mark) => mark.kind === shown(mark) && getSettled(left, mark) !== shown(mark))
     .map((mark) => `${playerById(game, mark.playerId).seat}号 ${LABELS[mark.kind]}（${sourceOf(mark)}）`).join("、");
 }
 
@@ -359,8 +365,8 @@ export function getMarkRows(items, keys, forms, game) {
       if (dying.get(target) !== "tonight") dying.set(target, dies[cell.field.key]);
     }));
     if (mayDieOfChoice(role) && targets.some((cell) => seatPlayers(cell.value, game).length) && !dying.has(player)) dying.set(player, "maybe");
-    const doomed = marks.filter((mark) => mark.by === by && mark.night < night && effectOf(mark)?.victimDies &&
-      (!mark.off || isAnswered(mark, marks, game)))
+    const doomed = own.filter((mark) => effectOf(mark)?.victimDies &&
+      (isImpairment(mark.kind) ? mark.night < night : mark.night === night && mark.kind !== "well"))
       .map((mark) => playerById(game, mark.playerId));
     doomed.forEach((target) => dying.set(target, "tonight"));
     dying.forEach((sure, target) => {
