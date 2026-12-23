@@ -9,7 +9,7 @@ const { openGuide } = require("./fixtures/guide-page");
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roleFiles = fs.readdirSync(ROLE_DIR);
 const readRole = (id) => yaml.load(fs.readFileSync(path.join(ROLE_DIR, roleFiles.find((name) => name.startsWith(`${id}-`))), "utf8"));
-const roles = ["r001", "r004", "r005", "r006", "r007", "r008", "r009", "r011", "r015", "r017", "r019", "r021", "r024", "r027", "r028", "r030", "r037", "r038", "r039", "r045", "r052", "r059", "r068", "r074", "r078", "r079", "r080", "r082", "r114", "r316", "r610"].map(readRole);
+const roles = ["r001", "r004", "r005", "r006", "r007", "r008", "r009", "r011", "r015", "r017", "r019", "r021", "r024", "r027", "r028", "r030", "r037", "r038", "r039", "r045", "r052", "r059", "r068", "r074", "r078", "r079", "r080", "r082", "r114", "r192", "r316", "r610"].map(readRole);
 
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
 
@@ -711,6 +711,42 @@ test("方古 on an outsider: 方古 dies instead, so nobody is asked to mark the
   assert.doesNotMatch(page.step(), /代替他死亡，请/);
   page.tap("guide-done");
   assert.match(page.html(), /3号还没标记死亡/);
+});
+
+test("铠甲骑士: the first player dies, the minion next to the second may, the second does not", async (t) => {
+  const page = await open(t, { ...SEATS, 4: "铠甲骑士" });
+  const field = page.state.roles.find((role) => role.id === "r192").abilityData.interactionSchema.target.fields;
+  const record = () => page.player(4).roleInfo.records[0].targetEntries;
+  // As recorded before there was a place for the minion.
+  const [added] = field.splice(2);
+  assert.deepEqual([added.key, added.required], ["minion_seat", false]);
+  page.choose("铠甲骑士", 1, 6);
+  page.tap("guide-done");
+  const before = structuredClone(record());
+  assert.deepEqual([before[0].seat1, before[0].seat2], ["1", "6"]);
+  field.push(added);
+  page.render();
+  assert.deepEqual(page.notes.normalizeGame(structuredClone(page.current()), 0).players[3].roleInfo.records[0].targetEntries, before);
+
+  assert.match(page.html(), /4号 铠甲骑士 · 1号还没标记死亡/);
+  page.goTo("铠甲骑士");
+  assert.deepEqual(page.rows(), ["1号 共情者: 夜里死亡 没有死亡"]);
+  page.mark(1, "夜里死亡");
+  page.tap("guide-done");
+  assert.doesNotMatch(page.html(), /4号 铠甲骑士 · /, "no minion next to him: 天亮前核对 misses nothing");
+  assert.deepEqual(record().map(({ seat1, seat2, minion_seat = "" }) => [seat1, seat2, minion_seat])[0], ["1", "6", ""]);
+
+  // 投毒者 sits next to 6号.
+  page.goTo("铠甲骑士");
+  page.tap("toggle-seat-picker", "—");
+  page.tap("pick-seat", "5");
+  assert.deepEqual(record().map(({ seat1, seat2, minion_seat }) => [seat1, seat2, minion_seat])[0], ["1", "6", "5"]);
+  assert.deepEqual(page.rows(), ["1号 共情者: 夜里死亡* 没有死亡", "5号 投毒者: 夜里死亡 没有死亡"]);
+  page.tap("guide-done");
+  assert.match(page.html(), /铠甲骑士 · 5号还没标记死亡/);
+  page.goTo("铠甲骑士");
+  page.mark(5, "夜里死亡");
+  assert.deepEqual([1, 5, 6].map(page.status), ["night-dead", "night-dead", "alive"]);
 });
 
 test("画皮: no button for a death that nobody is to see", async (t) => {

@@ -50,7 +50,7 @@ test("who dies tonight, read from the ability text", async () => {
     r331: {}, // 拉普拉斯: one after the other
     r475: {}, // 窥私者: 「如果他今晚死亡」 is only a condition
     // Said by the field itself (dies).
-    r192: { seat1: "tonight" }, // 铠甲骑士
+    r192: { seat1: "tonight", minion_seat: "tonight" }, // 铠甲骑士: 「他死亡」 is the minion next to the second player
     r316: { seat: "tonight", second_seat: "maybe" }, // 浪劫
     r610: {}, // 画皮: dead, but nobody is to see it
     r511: { seat: "maybe" }, // 军医: the other way round for whoever was to die
