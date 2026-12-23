@@ -3,6 +3,7 @@
 //
 // Some constraints can be met with drunk hypotheses; those come back as requirements for
 // explain.js: { id, type, seats, need, eligible, reason }.
+import { isDeadStatus } from "./deaths.js";
 import { getStandardSetup } from "./setup.js";
 import { hasEvil } from "./worlds.js";
 
@@ -28,7 +29,8 @@ function seatText(seats) {
 /**
  * Hard constraints of a world under a setup option (null, or { role, delta } from a setup_modifier
  * such as the Baron's +2 outsiders):
- * - the current demon must be alive (a dead demon needs a succession variant, worlds.js);
+ * - the current demon must not be dead (a dead demon needs a succession variant, worlds.js); one whose
+ *   status is 「?」 may be alive;
  * - good players claiming outsiders cannot outnumber the outsider slots;
  * - good players claiming townsfolk beyond the townsfolk slots must include drunks (a drunk
  *   believes they are a townsfolk), and so must two good players claiming the same role;
@@ -47,7 +49,7 @@ function checkHardConstraints(world, context, setupOption = null) {
   const violations = [];
 
   const demon = context.seatInfo.get(Number(world.demonSeat));
-  if (demon && demon.player?.status !== "alive") {
+  if (isDeadStatus(demon?.player?.status)) {
     violations.push({
       type: "dead_demon",
       seats: [Number(world.demonSeat)],

@@ -19,7 +19,8 @@ function phaseOfRow(row) {
 
 /**
  * Whether the player was alive during `phase`: true / false, or null when it cannot be told
- * (the player is dead but the death has no recorded phase, or `phase` is missing).
+ * (the player is dead but the death has no recorded phase, `phase` is missing, or the status does
+ * not say: 「?」, "unclear"). Null is never "dead": aliveAtOrNow tells the cases apart.
  *
  * Boundaries:
  * - Day N: someone executed (or exiled, as a traveller) on day N still counts as alive during day N
@@ -33,8 +34,6 @@ function phaseOfRow(row) {
  *   for every night-1 answer (baseline `empath-neighbor-dies-later`).
  * - The information source itself (e.g. a Ravenkeeper woken by their own death) is the caller's
  *   concern: this only answers whether the player was alive.
- * - Statuses other than alive / night-dead / executed (e.g. "unclear") count as not alive, like the
- *   current-state rule.
  */
 function aliveAt(player, phase) {
   if (player?.status === "alive") {
@@ -42,7 +41,7 @@ function aliveAt(player, phase) {
   }
 
   if (!isDeadStatus(player?.status)) {
-    return false;
+    return null;
   }
 
   // The death as the notes page stores it (deaths.js): a phase outside 1-99 is no phase, an unknown
@@ -66,8 +65,9 @@ function aliveAt(player, phase) {
 
 /**
  * Whether the player was alive when `phase` began, whatever happened to them during it: true / false,
- * or null when a dead player's death has no recorded phase. For abilities that act before the night's
- * deaths (Sailor, Innkeeper, Courtier): someone killed on night N still acted that night.
+ * or null when a dead player's death has no recorded phase, or the status does not say (「?」). For
+ * abilities that act before the night's deaths (Sailor, Innkeeper, Courtier): someone killed on night N
+ * still acted that night.
  */
 function aliveEntering(player, phase) {
   if (player?.status === "alive") {
@@ -75,11 +75,7 @@ function aliveEntering(player, phase) {
   }
 
   const death = normalizeDeath(player?.death, player?.status);
-  if (!death) {
-    return false;
-  }
-
-  return death.phaseType ? phaseIndex(death.phaseType, death.phaseNumber) >= phaseIndex(phase.type, phase.number) : null;
+  return death?.phaseType ? phaseIndex(death.phaseType, death.phaseNumber) >= phaseIndex(phase.type, phase.number) : null;
 }
 
 /** A day number 1-99: missing, 0 or not a number is day 1, past 99 is day 99, fractions round down. */
@@ -91,9 +87,12 @@ function normalizeDayNumber(value) {
  * Whether the player was alive while day `dayNumber`'s votes were cast: aliveAt for that day, with
  * the day number read like a day record's (normalizeDayNumber). true / false, or null when a dead
  * player's death has no recorded phase. The notes page uses this same function (notes-death.js).
+ * Unlike aliveAt, a player whose status does not say (「?」) counts as not alive: a vote threshold
+ * needs a number, and the user can type the day's alive count where this one is wrong.
  */
 function isAliveDuringDay(player, dayNumber) {
-  return aliveAt(player, { type: "day", number: normalizeDayNumber(dayNumber) });
+  const known = player?.status === "alive" || isDeadStatus(player?.status);
+  return known && aliveAt(player, { type: "day", number: normalizeDayNumber(dayNumber) });
 }
 
 /**
@@ -119,32 +118,43 @@ function isPresentOnDay(player, dayNumber) {
   return getJoinedDay(player) <= normalizeDayNumber(dayNumber);
 }
 
-/** Fallback used when the timeline cannot answer: the player's current status. */
+/** Fallback used when the timeline cannot answer: the player's current status, null when it does not say (「?」). */
 function aliveNow(player) {
-  return player?.status === "alive";
+  return player?.status === "alive" || (isDeadStatus(player?.status) ? false : null);
 }
 
 /**
  * aliveAt with the current-state fallback: { alive, usesCurrentState }.
+ * alive: true / false, or null for a player whose status does not say (「?」): they may have been either,
+ * so a check must allow both (what is true may not be called false because of them).
  * usesCurrentState is true when the phase is missing or the death phase was not recorded.
  */
 function aliveAtOrNow(player, phase) {
   const alive = phase ? aliveAt(player, phase) : null;
-  return alive === null ? { alive: aliveNow(player), usesCurrentState: true } : { alive, usesCurrentState: false };
+  if (alive !== null) {
+    return { alive, usesCurrentState: false };
+  }
+
+  const now = aliveNow(player);
+  return { alive: now, usesCurrentState: !phase || now !== null };
 }
 
-/** Seats dead during `phase` (current status where the timeline cannot tell): { seats, usesCurrentState }. */
+/**
+ * Seats dead during `phase` (current status where the timeline cannot tell):
+ * { seats, maybeSeats, usesCurrentState }. maybeSeats: those who may have been (「?」).
+ */
 function deadSeatsAt(players, phase) {
   let usesCurrentState = false;
   const seats = [];
+  const maybeSeats = [];
   (players || []).forEach((player) => {
     const state = aliveAtOrNow(player, phase);
     usesCurrentState = usesCurrentState || state.usesCurrentState;
     if (!state.alive) {
-      seats.push(Number(player.seat));
+      (state.alive === null ? maybeSeats : seats).push(Number(player.seat));
     }
   });
-  return { seats, usesCurrentState };
+  return { seats, maybeSeats, usesCurrentState };
 }
 
 /**
