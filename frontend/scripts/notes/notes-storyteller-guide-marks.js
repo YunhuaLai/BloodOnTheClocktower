@@ -187,10 +187,20 @@ function getEffectLoss(player, role, marks, game) {
   return (outlivesSource(getMalfunctions(role)[0]) ? getHindrance : getLoss)(player, role, marks, game);
 }
 
+/**
+ * 堇菜, poisoned by whom she chose: what else her choice did is over, though the poison itself goes on (忍者). Why whoever
+ * `mark` is on is not hit by it, "" when that is not so.
+ */
+function getOwnLoss(mark, marks) {
+  if (effectOf(mark)?.victims === "source") return "";
+  const own = marks.find((other) => other.by === mark.by && isInForce(other) && effectOf(other)?.victims === "source");
+  return own ? `已${LABELS[own.kind]}` : "";
+}
+
 /** Whether the source of `mark` has lost the ability that it comes from. */
 function isLost(mark, marks, game) {
   const { playerId, role } = readKey(mark.by);
-  return !isEndless(mark) && getEffectLoss(playerById(game, playerId), role, marks, game) !== "";
+  return !isEndless(mark) && (getEffectLoss(playerById(game, playerId), role, marks, game) || getOwnLoss(mark, marks)) !== "";
 }
 
 /** Whether `mark`, over or not, would go on once its source had the ability again. */
@@ -587,7 +597,8 @@ export function getMarkRows(items, keys, forms, game) {
   // What else comes of marking `target` with `kind`: 「他死亡时，1号、6号同时恢复，3号重新中毒」. Not that whoever this step was
   // marked for tonight goes free.
   const describeOutcome = (target, kind, by) => {
-    const isMoved = (mark) => kind !== "dead" && mark.by === by && mark.night === night;
+    const isSameChoice = (mark) => kind !== "dead" && mark.by === by && effectOf(mark) === effectOf({ by, playerId: target.id });
+    const isMoved = (mark) => isSameChoice(mark) && mark.night === night;
     if (!marks.some((mark) => isImpairment(mark.kind) && !isMoved(mark))) return "";
     const then = sketch(game, { stepOrder });
     pressMark(then, { playerId: target.id, by, night }, kind);
@@ -595,9 +606,8 @@ export function getMarkRows(items, keys, forms, game) {
     const seatsOf = (list) => [...new Set(list.filter((mark) => mark.playerId !== target.id).map((mark) => `${playerById(game, mark.playerId).seat}号`))].join("、");
     const healed = ended.filter((mark) => !isMoved(mark) && !isImpaired(playerById(then, mark.playerId)));
     // 麻醉师 has picked somebody else.
-    const isChanged = (mark) => kind !== "dead" && mark.by === by;
-    const freed = seatsOf(healed.filter(isChanged));
-    const others = seatsOf(healed.filter((mark) => !isChanged(mark)));
+    const freed = seatsOf(healed.filter(isSameChoice));
+    const others = seatsOf(healed.filter((mark) => !isSameChoice(mark)));
     const again = IMPAIRMENTS.map((state) => [seatsOf(begun.filter((mark) => mark.kind === state)), LABELS[state]]).filter(([seats]) => seats);
     const changes = [others ? `${others}同时恢复` : "", ...again.map(([seats, label]) => `${seats}重新${label}`)].filter(Boolean).join("，");
     return [
@@ -680,6 +690,7 @@ export function getMarkRows(items, keys, forms, game) {
     const hits = new Set();
     // What there is no button for, said in a line of its own.
     const voided = [];
+    let voidedBy = loss;
     const waiting = [];
     const missed = [];
     getMalfunctions(role).forEach((effect) => {
@@ -712,9 +723,11 @@ export function getMarkRows(items, keys, forms, game) {
         const isReached = !isDead(target) || (marks.some((mark) => mark.kind === "dead" && mark.playerId === target.id &&
           mark.night === night && keys.indexOf(mark.by) > index) && describeOutcome(target, state, by) !== "");
         if (!on && (isLasting || (!isChange && (!isReached || isHeld)))) return;
+        const ownLoss = getOwnLoss({ by, playerId: target.id }, marks);
         const late = !on && isLate ? describeLate(target, state, by, role, loss) : null;
-        if (!on && loss && !late) {
+        if (!on && ((loss && !late) || ownLoss)) {
           if (!voided.includes(LABELS[state])) voided.push(LABELS[state]);
+          voidedBy = loss || ownLoss;
           return;
         }
         rows.push(rowOf(target, victims.length === 1 || !isSingle ? [state, "well"] : [state], {
@@ -722,7 +735,7 @@ export function getMarkRows(items, keys, forms, game) {
           note: [
             reason,
             on?.kind === "well" ? "" : describeForGood(effect, role, state),
-            on ? describeWait(on, role, now) : late?.note ?? describeOutcome(target, state, by),
+            on ? describeWait(on, role, now || ownLoss) : late?.note ?? describeOutcome(target, state, by),
           ].filter(Boolean).join("；"),
         }));
       });
@@ -733,7 +746,7 @@ export function getMarkRows(items, keys, forms, game) {
       rows.push(rowOf(player, [], {
         label: nameOf(player, game),
         note: [
-          voided.length ? `${loss}，这次不会让人${voided.join("、")}` : "",
+          voided.length ? `${voidedBy}，这次不会让人${voided.join("、")}` : "",
           waiting.length ? `${voided.length ? "" : `${now}：`}${waiting.map((mark) => `${playerById(game, mark.playerId).seat}号`).join("、")}暂时恢复，${getReturn(waiting[0], game)}他好了会重新${LABELS[waiting[0].kind]}` : "",
         ].filter(Boolean).join("；"),
       }));

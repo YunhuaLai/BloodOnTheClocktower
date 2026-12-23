@@ -106,7 +106,7 @@ abilityData:
     status: world_effect
     source: manual
     effectType: poison_drunk
-    note: 所选玩家醉酒到下个黄昏（维护者确认；生长后不再醉酒）；选中邪恶玩家时，堇菜自己中毒到下个黄昏。
+    note: 所选玩家醉酒到下个黄昏（维护者确认；生长后不再醉酒）；选中邪恶玩家时，堇菜自己中毒到下个黄昏，那名玩家的醉酒随即结束（维护者确认）。
     worldEffects:
       - type: malfunction_source
         scope: one_player_per_night

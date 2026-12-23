@@ -191,33 +191,101 @@ test("忍者：首夜没有按钮；行动前已经醉毒的不算；选中间�
   assert.equal(dead.condition(1), "sober");
 });
 
-test("堇菜：选中的人醉酒到下个黄昏；选中邪恶玩家时自己也中毒，两样各标各的，互不取消", async (t) => {
+test("堇菜：选中善良玩家，他醉酒到下个黄昏；改选了人，上一个恢复", async (t) => {
   const page = await openBoard(t, { 1: "堇菜" });
-  page.choose("堇菜", 2);
-  assert.deepEqual(page.rows(), ["2号 厨师: 醉酒 没有醉酒"]);
+  page.choose("堇菜", 6);
+  assert.deepEqual(page.rows(), ["6号 共情者: 醉酒 没有醉酒"]);
+  page.mark(6, "醉酒");
+  change(page, "堇菜", 2);
+  assert.deepEqual(page.rows(), ["2号 厨师: 醉酒 没有醉酒", "6号 共情者: 恢复清醒"]);
   page.mark(2, "醉酒");
-  assert.deepEqual(conditions(page, [1, 2]), { 1: "sober", 2: "drunk" });
-
-  change(page, "堇菜", 4);
-  assert.deepEqual(page.rows(), ["4号 小恶魔: 醉酒 没有醉酒", "自己 1号 堇菜: 中毒 没有中毒", "2号 厨师: 恢复清醒"]);
-  assert.match(page.step(), /4号 小恶魔是邪恶玩家/);
-  page.mark(4, "醉酒");
-  page.mark(1, "中毒");
-  assert.deepEqual(conditions(page, [1, 2, 4]), { 1: "poisoned", 2: "sober", 4: "drunk" });
-  assert.deepEqual(page.rows(), ["4号 小恶魔: 醉酒* 没有醉酒", "自己 1号 堇菜: 中毒* 没有中毒"]);
-  page.mark(4, "没有醉酒");
-  assert.deepEqual(conditions(page, [1, 4]), { 1: "poisoned", 4: "sober" }, "grown: nobody gets drunk");
-  page.mark(1, "没有中毒");
-  assert.deepEqual(page.rows(), ["4号 小恶魔: 醉酒 没有醉酒*", "自己 1号 堇菜: 中毒 没有中毒*"]);
-  page.mark(4, "醉酒");
-  page.mark(1, "中毒");
+  assert.deepEqual(conditions(page, [1, 2, 6]), { 1: "sober", 2: "drunk", 6: "sober" });
   await toDay(page);
-  assert.deepEqual(conditions(page, [1, 4]), { 1: "poisoned", 4: "drunk" });
+  assert.equal(page.condition(2), "drunk");
   await toNight(page, 3);
-  assert.deepEqual(conditions(page, [1, 4]), { 1: "sober", 4: "sober" });
+  assert.equal(page.condition(2), "sober");
+
+  // Grown: nobody gets drunk.
+  page.choose("堇菜", 6);
+  page.mark(6, "没有醉酒");
+  assert.deepEqual(page.rows(), ["6号 共情者: 醉酒 没有醉酒*"]);
+  assert.equal(page.condition(6), "sober");
 });
 
-test("堇菜：按真实阵营判断；自己先醉毒了两样都没有；之后被投毒，醉酒的人恢复", async (t) => {
+test("堇菜选中邪恶玩家：自己中毒，他的醉酒随即结束；先标哪个都一样，收回自己的中毒他就重新醉酒", async (t) => {
+  const page = await openBoard(t, { 1: "堇菜" });
+  page.choose("堇菜", 5);
+  assert.deepEqual(page.rows(), ["5号 投毒者: 醉酒 没有醉酒", "自己 1号 堇菜: 中毒 没有中毒"]);
+  assert.match(page.step(), /5号 投毒者是邪恶玩家/);
+  page.mark(5, "醉酒");
+  assert.deepEqual(conditions(page, [1, 5]), { 1: "sober", 5: "drunk" });
+  assert.match(page.step(), /他中毒时，5号同时恢复/);
+  page.mark(1, "中毒");
+  assert.deepEqual(conditions(page, [1, 5]), { 1: "poisoned", 5: "sober" });
+  assert.deepEqual(page.rows(), ["5号 投毒者: 醉酒* 没有醉酒", "自己 1号 堇菜: 中毒* 没有中毒"]);
+  assert.match(page.step(), /堇菜已中毒：他已恢复/);
+  page.tap("guide-done");
+  assert.doesNotMatch(page.html(), /还没标记/);
+
+  page.goTo("堇菜");
+  page.mark(1, "中毒");
+  assert.deepEqual(conditions(page, [1, 5]), { 1: "sober", 5: "drunk" });
+  page.mark(1, "中毒");
+  page.mark(1, "没有中毒");
+  assert.deepEqual(conditions(page, [1, 5]), { 1: "sober", 5: "drunk" });
+  page.mark(1, "中毒");
+
+  // Her own poison first.
+  const other = await openBoard(t, { 1: "堇菜" });
+  other.choose("堇菜", 5);
+  other.mark(1, "中毒");
+  assert.deepEqual(other.rows(), ["自己 1号 堇菜: 中毒* 没有中毒", "1号 堇菜: "]);
+  assert.match(other.step(), /已中毒，这次不会让人醉酒/);
+  other.tap("guide-done");
+  assert.doesNotMatch(other.html(), /还没标记/);
+  other.goTo("堇菜");
+  other.mark(1, "中毒");
+  assert.deepEqual(other.rows(), ["5号 投毒者: 醉酒 没有醉酒", "自己 1号 堇菜: 中毒 没有中毒"]);
+  other.mark(1, "中毒");
+
+  for (const item of [page, other]) {
+    assert.deepEqual(conditions(item, [1, 5]), { 1: "poisoned", 5: "sober" });
+    await toDay(item);
+    assert.deepEqual(conditions(item, [1, 5]), { 1: "poisoned", 5: "sober" });
+    await toNight(item, 3);
+    assert.deepEqual(conditions(item, [1, 5]), { 1: "sober", 5: "sober" });
+    assert.equal(item.current().storyteller.marks, undefined, "nothing left to go on");
+  }
+
+  // Healed by hand on the day after: as if she had never been poisoned.
+  const healed = await openBoard(t, { 1: "堇菜" });
+  healed.choose("堇菜", 5);
+  healed.mark(5, "醉酒");
+  healed.mark(1, "中毒");
+  await toDay(healed);
+  await byHand(healed, 1, "condition", "sober");
+  assert.equal(healed.condition(5), "drunk");
+});
+
+test("堇菜选中的来源：她自己中毒后，他今晚毒的人照旧；选错了邪恶玩家再改选善良玩家", async (t) => {
+  const page = await openBoard(t, { 1: "堇菜" });
+  page.choose("投毒者", 6);
+  page.mark(6, "中毒");
+  page.choose("堇菜", 5);
+  page.mark(5, "醉酒");
+  assert.equal(page.condition(6), "sober", "投毒者 is drunk");
+  assert.match(page.step(), /他中毒时，5号同时恢复，6号重新中毒/);
+  page.mark(1, "中毒");
+  assert.deepEqual(conditions(page, [1, 5, 6]), { 1: "poisoned", 5: "sober", 6: "poisoned" });
+
+  change(page, "堇菜", 2);
+  assert.deepEqual(page.rows(), ["1号 堇菜: ", "5号 投毒者: 恢复清醒", "自己 1号 堇菜: 恢复健康"]);
+  page.mark(1, "恢复健康");
+  page.mark(2, "醉酒");
+  assert.deepEqual(conditions(page, [1, 2, 5, 6]), { 1: "sober", 2: "drunk", 5: "sober", 6: "poisoned" });
+});
+
+test("堇菜：按真实阵营判断；自己先醉毒了两样都没有；之后被别人弄醉，按通用规则", async (t) => {
   const turned = await openBoard(t, { 1: "堇菜" });
   await byHand(turned, 2, "trueAlignment", "evil");
   turned.choose("堇菜", 2);
@@ -231,13 +299,14 @@ test("堇菜：按真实阵营判断；自己先醉毒了两样都没有；之�
   assert.match(poisoned.step(), /已中毒，这次不会让人醉酒、中毒/);
 
   const after = await openBoard(t, { 1: "堇菜" });
-  after.choose("堇菜", 4);
-  after.mark(4, "醉酒");
-  after.mark(1, "中毒");
+  after.choose("堇菜", 2);
+  after.mark(2, "醉酒");
   after.choose("旅店老板", 1);
-  assert.match(after.step(), /他醉酒时，4号同时恢复/);
+  assert.match(after.step(), /他醉酒时，2号同时恢复/);
   after.mark(1, "醉酒");
-  assert.equal(after.condition(4), "sober");
+  assert.equal(after.condition(2), "sober");
+  after.mark(1, "醉酒");
+  assert.equal(after.condition(2), "drunk");
 });
 
 const writeRoles = (page, good, minion) => {
