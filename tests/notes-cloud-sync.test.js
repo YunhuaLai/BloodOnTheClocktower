@@ -1133,6 +1133,8 @@ const DURING_A_SYNC = {
   "an edit, saved one moment later": [({ type }) => type(), ({ clock }) => clock.advance(250)],
   "an edit, saved three moments later": [({ type }) => type(), null, null, ({ clock }) => clock.advance(250)],
   "an edit at each of three moments": [({ type }) => type(), ({ type }) => type(), ({ type }) => type()],
+  "a letter, deleted one moment later": [({ type }) => type(), ({ erase }) => erase()],
+  "a letter, deleted two moments later, saved in between": [({ type }) => type(), ({ clock }) => clock.advance(250), ({ erase }) => erase()],
   "a past phase corrected twice": [({ type }) => type("phase"), ({ type }) => type("phase")],
   "an edit, and the delayed upload comes due": [({ type, clock }) => { type(); clock.advance(4250); }],
   "an edit, and the delayed upload comes due one moment later": [({ type, clock }) => { type(); clock.advance(250); }, ({ clock }) => clock.advance(4000)],
@@ -1164,6 +1166,11 @@ for (const position of ["first", "last"]) {
       if (phase) editSnapshot(played, typed);
       modules.notes.saveNotesState();
     };
+    const erase = () => {
+      typed = typed.slice(0, -1);
+      played.players[0].notes = typed;
+      modules.notes.saveNotesState();
+    };
     for (const [name, actions] of Object.entries(DURING_A_SYNC)) {
       for (let from = 1, reached = from; reached >= from; from += 1) {
         // Something to download and something to upload, besides what is typed.
@@ -1183,7 +1190,7 @@ for (const position of ["first", "last"]) {
         reached = 0;
         moment = () => {
           reached += 1;
-          actions[reached - from]?.({ type, clock, sync });
+          actions[reached - from]?.({ type, erase, clock, sync });
         };
         sync();
         await clock.finish(syncs[0]);
@@ -1210,6 +1217,35 @@ for (const position of ["first", "last"]) {
     assert.ok(round > 100, `every moment was tried (${round})`);
   });
 }
+
+test("a game with changes to upload goes up in this sync, whenever something more is typed into it", async (t) => {
+  const modules = await loadFrontend(t, { signedIn: true, interruptible: true });
+  const games = ["一", "二"].map((title) => addPlayedGame(modules, title));
+  const played = games.at(-1);
+  modules.state.notes.activeGameId = played.id;
+  await modules.cloud.syncNow();
+  let moment = null;
+  onEveryPause(t, () => moment?.());
+  modules.supabase.control.beforeRequest = () => moment?.();
+  for (let from = 1, reached = from; reached >= from; from += 1) {
+    assert.ok(from < 200, "a sync takes about the same number of moments every time");
+    played.title = `改动 ${from}`;
+    storeGames(modules);
+    reached = 0;
+    moment = () => {
+      reached += 1;
+      if (reached !== from) return;
+      played.players[0].notes = `途中打的 ${from}`;
+      modules.notes.saveNotesState({ immediate: true });
+    };
+    await modules.cloud.syncNow();
+    moment = null;
+    assert.equal(modules.supabase.rows.get(played.id).data.title, `改动 ${from}`, `moment ${from}`);
+    await modules.cloud.syncNow();
+    assert.equal(modules.supabase.rows.get(played.id).data.players[0].notes, played.players[0].notes, `moment ${from}`);
+    assertBaselinesMatchCloud(modules);
+  }
+});
 
 test("a game edited or deleted while the sync prepares to replace it is not replaced", async (t) => {
   for (const pause of [1, 2, 4, 7, 11, 16, 22, 30]) {
