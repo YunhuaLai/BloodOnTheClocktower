@@ -17,12 +17,11 @@ import { generateWorlds, makeWorld } from "../frontend/scripts/deduction/worlds.
 const ROLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../backend/data/library/roles");
 // 共情者 占卜师 士兵 镇长 管家 投毒者 红唇女郎 小恶魔 神谕者 提夫林 植物学家
 const ids = ["r005", "r006", "r011", "r012", "r013", "r017", "r020", "r021", "r056", "r197", "r1965"];
-const roles = [
-  ...fs.readdirSync(ROLES).filter((name) => ids.includes(name.split("-")[0]))
-    .map((name) => yaml.load(fs.readFileSync(path.join(ROLES, name), "utf8"))),
-  { id: "t1", name: "替罪羊", type: "traveller" },
-];
-const catalog = { roles, scripts: [] };
+const load = (wanted) => fs.readdirSync(ROLES).filter((name) => wanted.includes(name.split("-")[0]))
+  .map((name) => yaml.load(fs.readFileSync(path.join(ROLES, name), "utf8")));
+const roles = [...load(ids), { id: "t1", name: "替罪羊", type: "traveller" }];
+// 间谍 诺-达鲺: only for the games that name them.
+const catalog = { roles: [...roles, ...load(["r018", "r082"])], scripts: [] };
 
 const night = (phaseNumber) => ({ phaseType: "night", phaseNumber });
 const killed = (number) => ({ status: "night-dead", death: { ...night(number), cause: "night" } });
@@ -150,6 +149,43 @@ test("原恶魔标「?」又传了位：不知道何时传的，之前和之后�
   // Recorded deaths keep their answer: before it 6 was a minion, from it on the demon.
   assert.deepEqual([variant(killed(3), "no"), variant(killed(2), "no")], [[true, false], [false, true]]);
   assert.deepEqual(variant({ status: "night-dead", death: null }, "no"), [false, true], "no recorded phase: the current state");
+});
+
+// Demon 3, dead on night or day 3, and the minion who took over. Every wrong answer has its cause in the
+// time before, when the successor was still a minion.
+test("原恶魔标「?」又传了位：传位之前的错误信息照样能解释，代价和死亡有记录时一样", () => {
+  const roleId = (name) => catalog.roles.find((role) => role.name === name).id;
+  const asked = (number, seat1, seat2, has_demon) => learnt(number, { has_demon }, { seat1, seat2 });
+  const executed = { status: "executed", death: { phaseType: "day", phaseNumber: 3, cause: "execution" } };
+  const cases = [
+    ["继任者原来是投毒者", "poisoned", ["共情者", "士兵", "投毒者", "小恶魔"], 6, killed(3), {
+      1: { claim: "共情者", records: [learnt(1, { count: "1" })] },
+    }],
+    ["继任者原来是间谍", "misregister", ["共情者", "士兵", "间谍", "小恶魔"], 2, killed(3), {
+      1: { claim: "共情者", records: [learnt(1, { count: "0" })] },
+    }],
+    ["恶魔自己让人中毒", "poisoned", ["共情者", "占卜师", "镇长", "士兵", "红唇女郎", "诺-达鲺"], 6, executed, {
+      2: { claim: "共情者", records: [learnt(1, { count: "2" })] }, 4: { claim: "占卜师" }, 5: { claim: "镇长" }, 7: { claim: "士兵" },
+    }],
+    ["红鲱鱼不牵连传位之前查过继任者的那一夜", "red_herring", ["占卜师", "士兵", "投毒者", "小恶魔"], 6, killed(3), {
+      1: { claim: "占卜师", records: [asked(1, "6", "7", "no"), asked(2, "4", "5", "yes")] },
+    }],
+  ];
+  cases.forEach(([name, type, pool, successor, death, about]) => {
+    const variant = (status) => {
+      const game = { ...gameOf({ ...about, 3: status }), customRoleIds: pool.map(roleId) };
+      return analyzeAllWorlds(game, catalog)
+        .find(({ world }) => world.demonSeat === successor && world.initialDemonSeat === 3 && world.evilSeats.length === 2);
+    };
+    const [dated, open] = [variant(death), variant(unclear)];
+    [dated, open].forEach((result) => {
+      assert.equal(result.unexplainedCount, 0, name);
+      assert.ok(result.hypotheses.some((item) => item.type === type), `${name}：${result.hypotheses.map((item) => item.type)}`);
+    });
+    assert.equal(open.cost, dated.cost, name);
+    // The page says that both sides of the succession count; the output of other games has no such field.
+    assert.deepEqual([open.world.succession.anyTime, "anyTime" in dated.world.succession], [true, false]);
+  });
 });
 
 test("整局分析：给几名玩家标「?」，真相仍然可行，好人的真信息一条都不判假", () => {

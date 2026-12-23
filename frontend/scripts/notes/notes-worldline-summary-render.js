@@ -136,6 +136,11 @@ function successionText(world) {
     return "";
   }
 
+  // The former demon's status is 「?」. An analysis by engine 3.10 or earlier does not say so.
+  if (succession.anyTime) {
+    return `${succession.fromSeat}号原为恶魔，后由${succession.toSeat}号继任（${succession.fromSeat}号死活不明，传位前后都算）`;
+  }
+
   const phase = succession.phase
     ? `第${succession.phase.number}${succession.phase.type === "night" ? "夜" : "天"}`
     : "（死亡阶段未记录，按当前状态）";

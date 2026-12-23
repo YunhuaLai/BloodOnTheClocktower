@@ -1,6 +1,6 @@
 import { seatingOf } from "./seating.js";
 import { deadSeatsAt } from "./timeline.js";
-import { eitherSideAt, hasEvil, hasMinion, isDemon, viewAt } from "./worlds.js";
+import { hasEvil, hasMinion, isDemon, viewAt } from "./worlds.js";
 
 function countMatching(items, predicate) {
   return items.reduce((count, item) => count + (predicate(item) ? 1 : 0), 0);
@@ -169,8 +169,8 @@ function seatHasRoleType(type, seat, world, context) {
 
 /**
  * Judges an observation in a world, as the world stood when the information was learnt
- * (worlds.js viewAt: who was the demon before/after a succession; eitherSideAt: when that is not known,
- * both). A view is used as is.
+ * (worlds.js viewAt: who was the demon before/after a succession, or both sides of it when that is not
+ * known). A view is used as is.
  * A world leaves most characters open, so an observation about characters can be both possible and
  * deniable: { canBeTrue, canBeFalse }. Statements about teams and the demon are always one of them,
  * unless they turn on a traveller whose team, or whose presence at the time, is not known, or on whether
@@ -178,12 +178,11 @@ function seatHasRoleType(type, seat, world, context) {
  * teams for one traveller, or the same 「?」 both alive and dead, may both be possible.
  */
 function assessObservation(observation, worldOrView, context) {
-  const sides = eitherSideAt(worldOrView, observation.phase);
-  if (sides) {
-    return either(sides.map((view) => assessObservation(observation, view, context)));
+  const world = viewAt(worldOrView, observation.phase);
+  if (world.sides) {
+    return either(world.sides.map((side) => assessObservation(observation, side, context)));
   }
 
-  const world = viewAt(worldOrView, observation.phase);
   const seating = seatingOf(context);
   const { phase } = observation;
   const { playerCount } = context.game || {};

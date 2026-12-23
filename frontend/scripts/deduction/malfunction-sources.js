@@ -14,7 +14,7 @@ import { COSTS } from "./costs.js";
 import { isDeadStatus, normalizeDeath } from "./deaths.js";
 import { seatMask } from "./holders.js";
 import { aliveAt, aliveEntering } from "./timeline.js";
-import { hasEvil, initialMinionSeats, viewAt } from "./worlds.js";
+import { hasEvil, initialMinionSeats, sidesOf, viewAt } from "./worlds.js";
 
 // How many nights before the information a chosen night may lie, for effects that wear off.
 const nightsBack = { until_dusk: 0, until_next_night: 1, until_tomorrow_dusk: 1, three_nights: 2 };
@@ -356,19 +356,28 @@ class Malfunctions {
 
     const world = this.#world;
     const context = this.#context;
-    const { type } = source.role;
-    const demonSeat = viewAt(world, observation.phase).demonSeat;
-    // After a succession the successor is the demon: a minion source acting then is another minion.
-    const restricted = type === "minion" && Boolean(world.succession) && demonSeat === world.succession.toSeat;
-    if (type === "minion" && !(this.#minions & ~this.#gone(source, observation.phase) & ~(restricted ? 1 << demonSeat : 0))) {
-      return [];
+    // One, unless nobody knows whether the information or a succession came first.
+    const demonSeats = sidesOf(viewAt(world, observation.phase)).map((side) => side.demonSeat);
+    if (source.role.type === "minion") {
+      // After a succession the successor is the demon: a minion source acting then is another minion.
+      const successor = world.succession?.toSeat;
+      const restricted = demonSeats.every((seat) => seat === successor);
+      if (!(this.#minions & ~this.#gone(source, observation.phase) & ~(restricted ? 1 << successor : 0))) {
+        return [];
+      }
+      return this.#shared(source, observation, `|${restricted}`, () =>
+        malfunctionsOf(source, null, { hidden: false, restricted }, observation, world, context, this.#around),
+      );
     }
 
-    const holder =
-      type === "demon" ? context.seatInfo.get(demonSeat)?.player || { seat: demonSeat, status: "alive" } : null;
-    return this.#shared(source, observation, `${type === "demon" ? demonSeat : ""}|${restricted}`, () =>
-      malfunctionsOf(source, holder, { hidden: false, restricted }, observation, world, context, this.#around),
+    const found = demonSeats.map((seat) =>
+      this.#shared(source, observation, `${seat}|`, () => {
+        const holder = context.seatInfo.get(seat)?.player || { seat, status: "alive" };
+        return malfunctionsOf(source, holder, { hidden: false, restricted: false }, observation, world, context, this.#around);
+      }),
     );
+    // Either demon doing the same thing is one hypothesis.
+    return found.length > 1 ? [...new Map(found.flat().map((item) => [item.id, item])).values()] : found[0];
   }
 
   // The seats that could hold it, good or not, go with the shared answer: this world picks from them.
