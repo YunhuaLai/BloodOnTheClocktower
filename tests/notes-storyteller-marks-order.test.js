@@ -190,6 +190,28 @@ test("普卡行动时醉酒，之后旅店老板才死：当晚不问上一个�
   assert.deepEqual(page.rows(), ["1号 共情者: 夜里死亡 没有死亡"]);
 });
 
+test("普卡先标了「夜里死亡」，才标投毒者毒了他：死亡不自动撤回，取消以后中毒照样顺延", async (t) => {
+  const page = await openBoard(t, { 4: "普卡" });
+  page.choose("普卡", 1);
+  page.mark(1, "中毒");
+  await toDay(page);
+  await toNight(page, 2);
+  page.goTo("普卡");
+  page.mark(1, "夜里死亡");
+  page.choose("投毒者", 4);
+  page.mark(4, "中毒");
+  page.goTo("普卡");
+  assert.deepEqual(page.rows(), ["1号 共情者: 夜里死亡* 没有死亡"]);
+  assert.notEqual(page.player(1).status, "alive");
+
+  page.mark(1, "夜里死亡");
+  assert.equal(page.player(1).status, "alive");
+  assert.match(page.step(), /已中毒：1号暂时恢复，等他好了会重新中毒/);
+  await toDay(page);
+  await toNight(page, 3);
+  assert.deepEqual(conditions(page, [1, 4]), { 1: "poisoned", 4: "sober" });
+});
+
 test("标了「没有死亡」「没有中毒」才发现来源早就醉了：这个回答不算，之前的等他好了继续", async (t) => {
   for (const [role, seat, answer] of [["普卡", 4, "没有死亡"], ["麻醉师", 6, "没有中毒"]]) {
     const page = await openBoard(t, { [seat]: role });
