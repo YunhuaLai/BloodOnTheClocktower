@@ -389,8 +389,10 @@ export function getMarkRows(items, keys, forms, game) {
       const state = effect.state || "poisoned";
       const isSingle = effect.scope !== "every_victim";
       const earlier = own.filter((mark) => mark.night < night && isImpairment(mark.kind));
-      // 史莱姆: one of his neighbours, once. The step stays every night, and so do the neighbours.
-      const isSpent = effect.scope === "one_player_per_game" && effect.victims === "townsfolk_neighbours" && earlier.length > 0;
+      // One victim a game, and the step comes every night: 面包师, and 史莱姆 with his neighbours. Once he is
+      // set sober by hand, his mark is gone and another can be marked. 心上人, who may die twice, is not held to it.
+      const isSpent = effect.scope === "one_player_per_game" && earlier.length > 0 &&
+        (!effect.trigger || effect.victims === "townsfolk_neighbours");
       const victims = isSpent ? [] : [...new Set(getVictims(effect, item, cellsOf(index), game, killed))];
       let isVoid = false;
       const isSettled = (target) => Boolean(isSingle ? victims.some((other) => markOf(other, [state, "well"])) : markOf(target, [state, "well"]));
@@ -401,12 +403,13 @@ export function getMarkRows(items, keys, forms, game) {
         const isHeld = target.condition === state && (!causes.length || causes.some((mark) => isEndless(mark) && mark.kind === state));
         const isLasting = earlier.some((mark) => mark.playerId === target.id) && !effect.victimDies;
         const on = markOf(target, [state, "well"]);
-        if (!on && (isDead(target) || isLasting || isHeld)) return;
+        // 麻醉师 picks somebody else: that ends the last one's, even if there is nothing to change for this one.
+        const isChange = effect.lasts === "until_changed" && !isLasting && earlier.some(isInForce);
+        if (!on && (isLasting || (!isChange && (isDead(target) || isHeld)))) return;
         if (!on && loss && endsWithSource(effect)) {
           isVoid = true;
           return;
         }
-        // 麻醉师 picks somebody else: the last one recovers, whether or not this one is poisoned.
         const healed = effect.lasts === "until_changed" ? seatsHealed(earlier) : "";
         rows.push(rowOf(target, victims.length === 1 || !isSingle ? [state, "well"] : [state], {
           isOpen: !isSettled(target) && isAble, asks: LABELS[state], state,

@@ -183,6 +183,60 @@ test("麻醉师换目标：上一个还被别人毒着时，不说他会恢复�
   assert.deepEqual(conditions(page, [1, 2]), { 1: "poisoned", 2: "poisoned" });
 });
 
+test("麻醉师换到已经中毒或已经死亡的人：照样能标，上一个恢复", async (t) => {
+  const changeTo = async (field, value) => {
+    const page = await openWith(t, readRole("r426"));
+    page.choose("麻醉师", 1);
+    page.mark(1, "中毒");
+    await byHand(page, 2, field, value);
+    await toDay(page);
+    await toNight(page, 2);
+    page.choose("麻醉师", 2);
+    assert.deepEqual(page.rows(), ["2号 厨师: 中毒 没有中毒"]);
+    return page;
+  };
+  const poisoned = await changeTo("condition", "poisoned");
+  poisoned.mark(2, "中毒");
+  assert.deepEqual(conditions(poisoned, [1, 2]), { 1: "sober", 2: "poisoned" });
+  await byHand(poisoned, 6, "status", "executed");
+  assert.equal(poisoned.condition(2), "poisoned", "still, by hand");
+
+  const dead = await changeTo("status", "executed");
+  dead.mark(2, "没有中毒");
+  assert.deepEqual(conditions(dead, [1, 2]), { 1: "sober", 2: "sober" });
+});
+
+test("麻醉师换目标：上一个还被别人毒着，新目标本来就中毒，也要能标，否则上一个以后不会恢复", async (t) => {
+  const page = await openWith(t, readRole("r426"));
+  page.choose("麻醉师", 1);
+  page.mark(1, "中毒");
+  await byHand(page, 2, "condition", "poisoned");
+  await toDay(page);
+  await toNight(page, 2);
+  page.choose("投毒者", 1);
+  page.mark(1, "中毒");
+  page.choose("麻醉师", 2);
+  page.mark(2, "中毒");
+  await toDay(page);
+  await toNight(page, 3);
+  assert.deepEqual(conditions(page, [1, 2]), { 1: "sober", 2: "poisoned" });
+});
+
+test("面包师：整局只有一人醉酒，之后写了别人也不会再标第二个；先在魔典里改回清醒，就能改标", async (t) => {
+  const page = await openWith(t, readRole("r726"), { night: 2 });
+  page.choose("面包师", 1);
+  page.mark(1, "醉酒");
+  await toDay(page);
+  await toNight(page, 3);
+  page.choose("面包师", 2);
+  assert.deepEqual(page.rows(), []);
+  assert.deepEqual(conditions(page, [1, 2]), { 1: "drunk", 2: "sober" });
+  await byHand(page, 1, "condition", "sober");
+  page.goTo("面包师");
+  page.mark(2, "醉酒");
+  assert.deepEqual(conditions(page, [1, 2]), { 1: "sober", 2: "drunk" });
+});
+
 test("飞头蛮：头颅换了身体，上一个恢复", async (t) => {
   const page = await openWith(t, readRole("r381"), { night: 2 });
   page.choose("飞头蛮", 7);
