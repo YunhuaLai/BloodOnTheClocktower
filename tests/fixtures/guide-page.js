@@ -61,6 +61,7 @@ async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "
   global.document = {
     title: "", createElement, body: createElement("body"), getElementById: () => null,
     querySelector: (selector) => (selector === "#app" ? app : null),
+    querySelectorAll: () => [],
   };
   fs.cpSync(path.resolve(__dirname, "../../frontend/scripts"), directory, { recursive: true });
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
@@ -108,15 +109,15 @@ async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "
 
   // The 实际告知 field as it stands on the page: what is written into it is there to read afterwards.
   let toldField = null;
-  const element = (tag, text = "", inActions = false) => {
+  const element = (tag, text = "", inActions = false, inBar = false) => {
     const { attributes, dataset } = readTag(tag);
     const root = html() ? readTag(html().match(/^<div[^>]*>/)[0]) : null;
     const self = {
-      dataset, textContent: text, value: attributes.value || "",
+      dataset, inBar, textContent: text, value: attributes.value || "",
       matches: (query) => query.startsWith(".story-guide-actions ") ? inActions && self.matches(query.split(" ")[1]) : [...query.matchAll(/\[([a-z-]+)[\]=]/g)].every(([, name]) => name in attributes) && [...query.matchAll(/="([^"]*)"/g)].every(([, value]) => Object.values(attributes).includes(value)) && !/[.#]/.test(query),
       closest: (query) => {
         if (/^\[data-(target-seat|message-text|roleinfo|storyteller-bluff)/.test(query)) return self.matches(query) ? self : null;
-        if (/\.story-phase-bar/.test(query) && !root && /^begin-/.test(dataset.notesAction)) return self;
+        if (/\.story-phase-bar/.test(query) && inBar) return self;
         return root && /\[data-guide\]|\.story-night-detail/.test(query)
           ? { dataset: root.dataset, querySelector: (inner) => (inner === "[data-message-text]" && /data-message-text/.test(html()) ? toldField : null) }
           : null;
@@ -128,8 +129,9 @@ async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "
   const buttons = () => {
     const start = app.innerHTML.indexOf('<div class="story-guide-actions">');
     const end = app.innerHTML.indexOf("</div>", start);
+    const isInBar = (index) => app.innerHTML.lastIndexOf('<section class="story-phase-bar', index) > app.innerHTML.lastIndexOf("</section>", index);
     return [...app.innerHTML.matchAll(/(<button\b[^>]*>)([\s\S]*?)<\/button>/g)].map((match) =>
-      element(match[1], unescape(match[2].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()), match.index > start && match.index < end));
+      element(match[1], unescape(match[2].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()), match.index > start && match.index < end, isInBar(match.index)));
   };
   const tap = (action, text = "", after = 1000) => {
     clock += after;

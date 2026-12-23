@@ -70,6 +70,71 @@ export const mayDieOfChoice = (role) => Boolean(readDeath(role?.ability, ACTOR))
 export const isHiddenDeath = (role) => /死亡，?但会?被当作(?:仍然)?存活/.test(clean(role?.ability));
 
 /**
+ * Whether with this role in play somebody may be alive who is marked as dead, or the other way round (画皮), or count so
+ * for who has won: 「你仍存活，但会被当作死亡」「统计胜利条件时被当作死亡」.
+ */
+export const isMistakenDeath = (role) => /(?:当[作做]|视[为作])(?:仍然?|已经?)?(?:死亡|存活)/.test(clean(role?.ability));
+
+// What is taken from 「没有恶魔存活，善良获胜」 or 「恶魔存活、只剩两名玩家，邪恶获胜」. Not a further way to win or lose that
+// leaves the two as they are (镇长, 圣徒, 落难少女, 涡流), nor what is won by one player alone (政客).
+const ENDING_CHANGES = [
+  // 异端分子: 「对调胜负结果」.
+  /(?:对调|反转|调转)[^。；]{0,8}胜负|胜负[^。；]{0,8}(?:对调|反转|调转)/,
+  // 镜像双子: 「善良阵营无法获胜」.
+  /(?:无法|不能|不会)(?:获胜|胜利|落败)/,
+  // 乩童: 「所有邪恶玩家死亡善良阵营才能获胜」.
+  /才(?:能|会|可以?)(?:获得)?(?:获胜|胜利)|(?:当且仅当|有且仅有|只能通过|(?:^|[，：。；])只有)[^。；]*(?:获胜|胜利|落败)/,
+  // 绝密档案: 「不计入邪恶阵营获胜条件」; 大将: 「邪恶的获胜条件便+1存活玩家」; 云顶之役: 「原双方获胜条件删除」.
+  /不计入[^。；]*(?:获胜|胜利|胜负)|(?:获胜|胜利)条件[^。；]{0,6}(?:改|删|增|减|提前|从|为|\+|-)/,
+  // 主谋: 「因此导致游戏结束时，再额外进行一个夜晚和一个白天」.
+  /导致游戏[^。；]{0,4}结束|游戏(?:就|并)?不会[^。；]{0,4}结束|游戏(?:仍然?|会)?继续|再[^。；]{0,4}进行一个(?:夜晚|白天)/,
+  // 谜题魔: 「邪恶阵营落败时，所有玩家要同时猜测…」.
+  /阵营(?:首次)?即将(?:获胜|落败)|阵营(?:获胜|落败)[时時]|游戏(?:在夜晚)?(?:即将)?结束[时時][^。；]*阵营(?:获胜|落败)/,
+  // 殉道者: 「下一个死亡的玩家是恶魔，你的阵营落败」; 醉面客: 「下一名被处决的玩家还是邪恶的，你的阵营获胜」.
+  /(?:死亡|处决)的(?:玩家)?还?是(?:恶魔|邪恶)[^。；]*(?:获胜|落败)/,
+  // 竖琴手: 「存活玩家不多于三名，善良阵营获胜」; 不可思议: 「死亡的邪恶玩家数量等于初始配置时，善良阵营获胜」. Not with 「没有人被处决」.
+  /(?:存活|死亡)(?:(?!处决)[^。；])*(?:善良阵营获胜|邪恶阵营落败)/,
+  // 蠹金客: whether it holds is only known once the game is over.
+  /最后一个白天[^。；]*阵营获胜/,
+];
+const DEMON_ENDING_CHANGES = [
+  // 恶之花: 「如果你以这种方式死亡，邪恶阵营获胜」.
+  /你(?:因此|以[这此]种?方式)?(?:死亡|死于处决|被处决|自杀)[^。；]*(?:(?:邪恶|你的)阵营获胜|他的阵营落败)/,
+  // 妄想乐园, one of several: 「任何一名妄想乐园死于处决，邪恶阵营落败」.
+  /(?:死于处决|被处决|死亡时?)，(?:邪恶阵营落败|有存活[^。；]*阵营获胜)/,
+];
+
+/**
+ * Whether with this role in play the side that seems to have won by the demon's death, or with two players left, may not
+ * have. Read from the text, brackets included (乩童). Whether the ability works (drunk, dead) is not judged here.
+ */
+export function mayChangeEnding(role) {
+  const text = flatten(role?.ability);
+  return ENDING_CHANGES.some((pattern) => pattern.test(text)) ||
+    (role?.type === "demon" && DEMON_ENDING_CHANGES.some((pattern) => pattern.test(text))) ||
+    // 幸存少女: 「如果你是唯一且存活的善良玩家，你的阵营获胜」. The demon's own (树妖) is a further way to win.
+    (["townsfolk", "outsider"].includes(role?.type) && /存活(?:(?!处决)[^。；])*你的阵营获胜/.test(text));
+}
+
+/**
+ * How a demon who dies hands himself on: 「外来者变成邪恶的方古且你代替他死亡」「如果你以这种方式自杀，一名爪牙会变成小恶魔」, as
+ * { status: the death it takes (海德拉 is executed), type: who takes over ("" for no certain type), isOnce }, or null.
+ */
+export function getHandover(role) {
+  if (role?.type !== "demon" || !role.name) return null;
+  const text = clean(role.ability);
+  const sentence = text.split(/[。；]/).find((item) =>
+    item.split(role.name).slice(0, -1).some((before) => /(?:变成|变为|成为)(?:新的)?(?:邪恶的?)?[“”"「]?$/.test(before)));
+  // 哈米吉多顿 comes in when another demon dies: 「若你不在场」.
+  if (!sentence || !/死|杀/.test(sentence) || /你不在场/.test(sentence)) return null;
+  return {
+    status: /处决/.test(sentence) ? "executed" : "night-dead",
+    type: { 爪牙: "minion", 外来者: "outsider" }[sentence.match(/(?:^|[^非])(爪牙|外来者)[^，]{0,4}(?:变成|变为|成为)/)?.[1]] || "",
+    isOnce: /仅能成功转化一次/.test(text),
+  };
+}
+
+/**
  * Whether somebody of this type (外来者…) does not simply die of the ability: 「被该能力杀死的外来者变成邪恶的方古且你代替他死亡」.
  */
 export const diesByProxy = (role, typeLabel) => Boolean(typeLabel) &&

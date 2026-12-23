@@ -470,6 +470,9 @@ function createNotesUiState() {
     // { gameId, open }: whether the storyteller's page of that game still puts 分配身份 first
     // (notes-storyteller-view.js). Not saved.
     storySetup: null,
+    // The 「可能获胜」 hint of the storyteller's page that was put away: its `key` (notes-storyteller-ending.js).
+    // Another state of the grimoire has another key and is hinted at again. Not saved.
+    ignoredEnding: "",
   };
 }
 

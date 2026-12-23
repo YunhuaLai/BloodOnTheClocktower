@@ -52,7 +52,8 @@ const isInForce = (mark) => isImpairment(mark.kind) && !mark.off;
 const isPressed = (mark) => !mark.off || Boolean(mark.paused);
 const keyOf = (player, role) => JSON.stringify([player.id, role.id]);
 
-function readKey(by) {
+/** Whose step a key stands for, and for which role: { playerId, role }. */
+export function readKey(by) {
   try {
     const [playerId, roleId] = JSON.parse(by);
     return { playerId, role: getRoleById(roleId) };
@@ -76,7 +77,7 @@ function effectOf(mark) {
 const isEndless = (mark) => Boolean(mark.kept) || isPermanent(effectOf(mark)) || outlastsAbility(readKey(mark.by).role);
 
 /** Who the player really is: the role of a 「是X」 marker before 真实身份. */
-function getRealRole(player, game) {
+export function getRealRole(player, game) {
   const resolve = (name) => getRoleByLooseName(name, game);
   return findOverlayRole(player, resolve) || resolve(player?.trueRole);
 }
@@ -136,14 +137,15 @@ const isKeptDeath = (mark, game) =>
 const getKeeper = (playerId, marks, game) =>
   readKey(marks.find((mark) => mark.playerId === playerId && isKeptDeath(mark, game))?.by);
 
-/** Whether the player really has the ability of `role`: by their character, or gained (获得能力). */
-function holdsRole(player, role, game) {
+/** The roles whose ability the player really has: by their character, or gained (获得能力). */
+export function getHeldRoles(player, game) {
   const resolve = (name) => getRoleByLooseName(name, game);
   const cover = findOverlayRole(player, resolve);
   const gained = getCurrentAcquiredAbilities(player, game, "storyteller").filter(({ status }) => status !== "pending");
   return [cover, isPretendAbility(cover) ? null : resolve(player.trueRole), ...gained.map((item) => findAcquiredRole(item.role))]
-    .some((item) => item?.id === role.id);
+    .filter(Boolean);
 }
+const holdsRole = (player, role, game) => getHeldRoles(player, game).some((item) => item.id === role.id);
 
 const isMarkedWithout = (player, role) => !isUsedOnce(role) &&
   splitMarkers(player.storytellerNotes).some((marker) => /^(?:失去|没有|无)(?:能力|技能)$/.test(marker));

@@ -1,3 +1,4 @@
+import { getSettlementLabel } from "../replay/settlement-draft.js";
 import { escapeHtml } from "../utils.js";
 import { formatPhaseLabel } from "./notes-core.js";
 import { getDayRecord, hasDayPublicSummary, resolveDayExecution } from "./notes-day-records.js";
@@ -27,7 +28,7 @@ function describeLastNight(game) {
  * bar on 时间线 stands under the nominations, and that page is looked at with the players.
  */
 export function renderNightfallBar(game, { isOwnPage = false, ended = "", begun = "" } = {}) {
-  if (game.mode !== "storyteller" || game.phaseType !== "day") {
+  if (game.mode !== "storyteller" || game.phaseType !== "day" || game.endedAt) {
     return "";
   }
   const night = formatPhaseLabel("night", Number(game.phaseNumber) + 1);
@@ -37,6 +38,36 @@ export function renderNightfallBar(game, { isOwnPage = false, ended = "", begun 
       <div class="story-phase-actions">
         ${isOwnPage ? '<button type="button" class="secondary-link" data-notes-action="switch-tab" data-tab="timeline" data-show="nominations">去记提名</button>' : ""}
         <button type="button" class="primary-link" data-notes-action="begin-night">入夜 · 进入${escapeHtml(night)}</button>
+      </div>
+    </section>
+  `;
+}
+
+/** The game may be over (`ending`: notes-storyteller-ending.js). Nothing is ended by itself, and the bar below stays. */
+export function renderEndingHint(ending) {
+  const demon = ending.successorOf;
+  const successor = ending.winner !== "good" ? "" : demon
+    ? `${demon}死亡时可能传位：有人接任就先在下面把他的真实身份改成${demon}。`
+    : "如果有人接任恶魔，先在下面改他的真实身份。";
+  return `
+    <section class="story-phase-bar story-ending-hint" data-story-ending>
+      <p><strong>${escapeHtml(ending.title)}</strong>${ending.note ? `<span>${escapeHtml(ending.note)}</span>` : ""}<span>${escapeHtml(successor)}有能力会改变胜负时，可以忽略。</span></p>
+      <div class="story-phase-actions">
+        <button type="button" class="secondary-link" data-notes-action="ignore-ending" data-ending="${escapeHtml(ending.key)}">忽略</button>
+        <button type="button" class="primary-link" data-notes-action="game-end">结束对局</button>
+      </div>
+    </section>
+  `;
+}
+
+/** What comes next once the game is over, in the place of 入夜 and 天亮. */
+export function renderEndedBar(game) {
+  return `
+    <section class="story-phase-bar" data-story-ended>
+      <p><strong>对局已结束</strong><span>在赛后结算里核对胜方和每个人的身份，保存后才计入统计。</span></p>
+      <div class="story-phase-actions">
+        <button type="button" class="secondary-link" data-notes-action="game-end">继续对局</button>
+        <button type="button" class="primary-link" data-notes-action="settlement">${getSettlementLabel(game)}</button>
       </div>
     </section>
   `;
