@@ -57,7 +57,7 @@ function drawSettlement(root, game) {
     finalAlignment:getShownAlignment(p,resolveRole)});
   const roster = game.players.map(p => saved.players?.find?.(r => r.id === p.id) || actual(p));
   root.innerHTML = `<div data-restored hidden><p></p><button type="button" data-discard>放弃未保存的内容</button></div>
-    ${game.mode === "storyteller" && !game.settlement ? "<p>魔典上能确定的胜方和身份已经填好，请核对。说不准的留空，比如中途换过身份、又查不到首夜记录的玩家。</p>" : ""}
+    ${game.mode === "storyteller" && !game.settlement ? "<p>魔典上能确定的胜方和身份已经填好，请核对。说不准的留空，比如有能力可能改变胜负时的胜方，和中途换过身份、又查不到首夜记录的玩家。</p>" : ""}
     <p>未知可留空。仅完整备份与私人同步保留结算。基准文件包含真实身份、私人推理输入及醉毒记录，请妥善保管。</p>
     ${input("winner","胜方",saved.winner)}
     ${controls(details,{bluffs:game.storyteller?.bluffs?.join("、"),...saved})}

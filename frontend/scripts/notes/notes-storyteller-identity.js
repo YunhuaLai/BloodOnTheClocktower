@@ -35,16 +35,15 @@ function readRecordedRoles(game) {
   return recorded;
 }
 
-/** The ids of the characters each player has now: who they really are and, with a 是X marker, who they believe they are. */
-const getOwnRoleIds = (player, game) =>
-  [getRealRole(player, game)?.id, getRoleByLooseName(player.trueRole, game)?.id].filter(Boolean);
-
+/** By player id: who they really are now (`real`), and the characters recorded on night 1 and no longer theirs, as ids. */
 function readRoles(game) {
   const recorded = readRecordedRoles(game);
   return new Map(game.players.map((player) => {
-    const own = getOwnRoleIds(player, game);
+    const real = getRealRole(player, game)?.id;
+    // With a 是X marker, who they believe they are is recorded too.
+    const own = [real, getRoleByLooseName(player.trueRole, game)?.id];
     const { all, first } = recorded[player.id];
-    return [player.id, { own, first: [...first], former: [...all].filter((id) => !own.includes(id)) }];
+    return [player.id, { real, first: [...first], former: [...all].filter((id) => !own.includes(id)) }];
   }));
 }
 
@@ -64,18 +63,22 @@ function hasNewRole(player) {
  * Who everybody was when the game began: Map of player id to { role, alignment }, as names and good / evil, "" for what
  * cannot be told. The present character unless there is a sign that it is not the first one; then the one the first night
  * was recorded with. A change during the first night itself (舞蛇人 may swap then) leaves nothing to go by.
+ *
+ * A 是X marker is no exception: 共情者 may have become 疯子 on night 2. X it was from the start when the first night has a
+ * step of X, and only who they believe they are has changed since.
  */
 export function getInitialIdentities(game) {
   const resolve = (name) => getRoleByLooseName(name, game);
   const roles = readRoles(game);
   const others = (player) => [...roles].filter(([id]) => id !== player.id).map(([, item]) => item);
   return new Map(game.players.map((player) => {
-    const { own, first, former } = roles.get(player.id);
+    const { real, first, former } = roles.get(player.id);
     const overlayRole = findOverlayRole(player, resolve);
     const isNew = hasNewRole(player);
     // Taken over from somebody who no longer has it.
-    const isTaken = others(player).some((item) => item.former.some((id) => own.includes(id)));
-    if (overlayRole || !(isNew || former.length || isTaken)) {
+    const isTaken = others(player).some((item) => item.former.includes(real));
+    const wasCovered = Boolean(overlayRole) && isNew && first.length === 2 && first.includes(real);
+    if (wasCovered || !(isNew || former.length || isTaken)) {
       const byRole = roleAlignment(overlayRole || resolve(player.trueRole));
       const alignment = getTrueAlignment(player, resolve);
       // Set apart from the character by hand, and nothing says since when.

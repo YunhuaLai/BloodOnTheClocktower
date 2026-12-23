@@ -45,9 +45,13 @@ export function renderNightfallBar(game, { isOwnPage = false, ended = "", begun 
 
 /** The game may be over (`ending`: notes-storyteller-ending.js). Nothing is ended by itself, and the bar below stays. */
 export function renderEndingHint(ending) {
+  const demon = ending.successorOf;
+  const successor = ending.winner !== "good" ? "" : demon
+    ? `${demon}死亡时可能传位：有人接任就先在下面把他的真实身份改成${demon}。`
+    : "如果有人接任恶魔，先在下面改他的真实身份。";
   return `
     <section class="story-phase-bar story-ending-hint" data-story-ending>
-      <p><strong>${escapeHtml(ending.title)}</strong>${ending.note ? `<span>${escapeHtml(ending.note)}</span>` : ""}<span>${ending.winner === "good" ? "如果有人接任恶魔，先在下面改他的真实身份。" : ""}有能力会改变胜负时，可以忽略。</span></p>
+      <p><strong>${escapeHtml(ending.title)}</strong>${ending.note ? `<span>${escapeHtml(ending.note)}</span>` : ""}<span>${escapeHtml(successor)}有能力会改变胜负时，可以忽略。</span></p>
       <div class="story-phase-actions">
         <button type="button" class="secondary-link" data-notes-action="ignore-ending" data-ending="${escapeHtml(ending.key)}">忽略</button>
         <button type="button" class="primary-link" data-notes-action="game-end">结束对局</button>

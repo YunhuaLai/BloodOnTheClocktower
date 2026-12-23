@@ -71,6 +71,46 @@ test("who dies of their own choice, and who protects", async () => {
   assert.deepEqual(["r080", "r021", "r037"].map((id) => keepsMinionAbility(role(id))), [true, false, false]);
 });
 
+// Every role of a published script whose ability speaks of winning, losing or the end of the game, read one by one.
+test("which abilities may turn who has won, once the demon is dead or two are left", async () => {
+  const { mayChangeEnding, role } = await setUp();
+  const names = (ids, test) => ids.map(role).filter(test).map(({ name }) => name);
+  const changing = ["r043", "r073", "r116", "r169", "r174", "r189", "r201", "r281", "r312", "r343", "r390", "r404", "r501", "r544", "r547", "r560", "r626", "r627", "r687", "r688"];
+  assert.deepEqual(names(changing, (item) => !mayChangeEnding(item)), []);
+  // 戏子, 乩童 and others of scripts still in draft.
+  const drafts = ["r1191", "r1222", "r1357", "r1507", "r1900", "r2277", "r2539", "r2690", "r2776", "r2779", "r3932", "r3954"];
+  assert.deepEqual(names(drafts, (item) => !mayChangeEnding(item)), []);
+
+  // Another way to win or lose, what one player alone wins, and advice.
+  const others = ["r012", "r014", "r065", "r071", "r072", "r083", "r089", "r117", "r135", "r142", "r185", "r190", "r226", "r236", "r318", "r331", "r334", "r366", "r382", "r384", "r409", "r410", "r466", "r506", "r516", "r522", "r582", "r583", "r641", "r670"];
+  assert.deepEqual(names(others, mayChangeEnding), []);
+  // 暗流涌动.
+  assert.deepEqual(names(Array.from({ length: 22 }, (_, index) => `r${String(index + 1).padStart(3, "0")}`), mayChangeEnding), []);
+  assert.equal(mayChangeEnding(null), false);
+});
+
+test("which demons make somebody else the demon when they die, and by what death", async () => {
+  const { getHandover, role, roles } = await setUp();
+  const read = (id) => Object.values(getHandover(role(id)) || {});
+  assert.deepEqual(["r021", "r079", "r364", "r431", "r505", "r669"].map(read), [
+    ["night-dead", "minion", false], // 小恶魔
+    ["night-dead", "outsider", true], // 方古
+    ["night-dead", "", true], // 绮月
+    ["executed", "", false], // 海德拉
+    ["night-dead", "minion", false], // 碾骨魔
+    ["night-dead", "", false], // 荆棘
+  ]);
+  // 红唇女郎 is no demon; 亚瑟王 and 窃皮者 do not die of it; 哈米吉多顿 comes in for another demon.
+  assert.deepEqual(["r020", "r557", "r170", "r735", "r044", "r080", "r083"].map(read), Array(7).fill([]));
+  assert.ok(roles.every((item) => !getHandover(item) || item.type === "demon"));
+});
+
+test("with whom in play the grimoire may be wrong about who is alive", async () => {
+  const { isMistakenDeath, role } = await setUp();
+  const mistaken = ["r044", "r212", "r519", "r610", "r633", "r634", "r636", "r638", "r690", "r695"];
+  assert.deepEqual([...mistaken, "r021", "r035", "r116", "r080", "r720"].filter((id) => isMistakenDeath(role(id))), mistaken);
+});
+
 test("a death that nobody sees, and one that somebody else dies instead", async () => {
   const { isHiddenDeath, diesByProxy, roles, role } = await setUp();
   assert.deepEqual(["r610", "r021", "r079"].map((id) => isHiddenDeath(role(id))), [true, false, false]);
