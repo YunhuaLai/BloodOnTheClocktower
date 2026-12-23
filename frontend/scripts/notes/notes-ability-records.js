@@ -138,9 +138,12 @@ export function syncAbilityRecordsForPlayer(game, player, source = "player") {
   const ownRoleIds = [role?.id, overlayRole?.id].filter(Boolean);
   const previous = new Map((game.dayRecords || []).flatMap((day) => day.abilityRecords || []).map((item) => [item.id, item]));
 
+  // Whoever becomes the demon tonight (接任) has done tonight what is recorded for the character they were.
+  const isPromoted = normalizedSource === "storyteller" && phaseType === "night" && role?.type === "demon" && Number(player.newRoleNight) === phaseNumber;
+
   // Rebuild this player's main-ability items from the phased records. Items of the current role are
   // replaced everywhere (this also removes copies an older version duplicated into later days);
-  // items of a previously claimed role are kept as history, except in the current phase.
+  // items of a previously claimed role are kept as history, except in the current phase, where the change is taken for a slip.
   for (const day of game.dayRecords || []) {
     day.abilityRecords = (day.abilityRecords || []).filter(
       (item) =>
@@ -148,7 +151,7 @@ export function syncAbilityRecordsForPlayer(game, player, source = "player") {
         item.playerId !== player.id ||
         item.source !== normalizedSource ||
         (!ownRoleIds.includes(item.roleId) &&
-          !(item.phaseType === phaseType && Number(day.dayNumber) === phaseNumber)),
+          (isPromoted || !(item.phaseType === phaseType && Number(day.dayNumber) === phaseNumber))),
     );
   }
   nextRecords.forEach(({ dayNumber, item }) => {

@@ -71,7 +71,7 @@
   | `self_malfunction` | 好人可能不知情地拿到它，信息全程不可靠，占一个外来者名额 | `believesRoleType: townsfolk` | 酒鬼 |
   | `setup_modifier` | 修改外来者数量 | `outsiderDelta: [2]`（可写多个可选值，如 `[-1, 1]`） | 男爵 |
   | `misregistration` | 可能被登记成别的阵营/类型 | `registersAs`：`good`/`evil`/`townsfolk`/`outsider`/`minion`/`demon` 的列表 | 间谍、陌客 |
-  | `demon_succession` | 恶魔死后由爪牙继任 | `trigger: self_kill_at_night`（夜里自杀）或 `demon_death`（恶魔任何方式死亡）；`successor: any_minion` 或 `self`；可选 `minAlive` | 小恶魔、红唇女郎 |
+  | `demon_succession` | 恶魔死后由爪牙继任；说书人页的接任按钮也读它 | `trigger: self_kill_at_night`（夜里自杀）或 `demon_death`（恶魔任何方式死亡）；`successor: any_minion` 或 `self`；可选 `minAlive` | 小恶魔、红唇女郎 |
   | `global_info_rule` | 恶魔的全局信息规则：这个恶魔在场时，镇民信息必须全错，有一条不可能为假就构成冲突 | `rule: townsfolk_info_false` | 涡流 |
   | `red_herring` | 有一名善良玩家始终被本角色的能力当作别的身份（整局固定一人） | `registersAs`：`evil`、`minion` 或 `demon` | 占卜师 |
 

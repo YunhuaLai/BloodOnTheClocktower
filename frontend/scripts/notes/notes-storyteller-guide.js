@@ -43,6 +43,7 @@ import {
 } from "./notes-storyteller-guide-marks.js";
 import { getStepKey } from "./notes-storyteller-guide-steps.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
+import { chooseSuccessor, describeOpenSuccession, renderSelfKill } from "./notes-storyteller-succession.js";
 import { isScreenSettling, markScreenChange } from "./notes-storyteller-tap-guard.js";
 import { createTruthRowRenderer } from "./notes-storyteller-truth-render.js";
 
@@ -543,6 +544,7 @@ function renderStep(item, game, step, index, markRows, restingReason) {
     ${renderNightRecord(item, game, record)}
     ${!form.rows.length || !isBlank(step.target) ? renderWrittenTarget(item, game, step.target || "", form.rows.length > 0) : ""}
     ${renderMarkRows(markRows)}
+    ${renderSelfKill(item, game)}
     ${renderMarkHint(item)}
     ${renderToldMessage(item, form, step.message, formatToldMessage(form))}
   `;
@@ -553,10 +555,12 @@ function renderWalked(saved, game, items, keys, markRows) {
   const open = markRows.flatMap((rows, index) => saved.steps?.[keys[index]]?.status !== "done" ? [] : rows
     .filter((row) => row.isOpen)
     .map((row) => ({ ...row, note: [getStepLabel(items[index]), row.note].filter(Boolean).join("：") })));
+  const succession = items.map((item) => (item.player ? renderSelfKill(item, game, { isOpenOnly: true }) : "")).join("");
   const { ended, begun } = describePhaseMarks(game);
   return `
     <div class="story-guide-title"><h3>${saved.finished ? "本夜已结束" : "本夜步骤都处理完了"}</h3></div>
     ${open.length ? `<p class="story-step-hint">这些和魔典对不上：</p>${renderMarkRows(open)}` : ""}
+    ${succession}
     ${ended ? `<p class="story-step-hint">天亮时恢复：${escapeHtml(ended)}</p>` : ""}
     ${begun ? `<p class="story-step-hint">天亮时重新生效：${escapeHtml(begun)}</p>` : ""}
     <p class="story-guide-reminder">天亮前核对状态到期和特殊规则，手动更新标记。</p>
@@ -581,7 +585,7 @@ function formatStepRecord(item, game, step) {
 function reviewNight(items, keys, steps = {}, game, markRows, resting) {
   const checked = items.map((entry, index) => {
     if (resting.has(keys[index])) return { ...entry, isResting: true };
-    const item = entry.player && entry.dormantReason && diedAfterwards(entry, index, keys, game) ? { ...entry, dormantReason: "" } : entry;
+    const item = entry.player && entry.dormantReason && diedAfterwards(entry, index, keys, game, { orByIt: true }) ? { ...entry, dormantReason: "" } : entry;
     const note = getStepNote(item);
     const step = steps[keys[index]] || {};
     if (item.info) {
@@ -605,6 +609,7 @@ function reviewNight(items, keys, steps = {}, game, markRows, resting) {
       missingTarget: isBlank(step.target) && targets.length > 0 && !targets.some(isFilled),
       missingResult: gap === "none" && !isBlank(step.message) ? "" : gap,
       missingMark: describeOpenMarks(markRows[index], game),
+      problems: [describeOpenSuccession(item, game)].filter(Boolean),
     };
   });
   return nightReview(checked, keys, steps);
@@ -806,6 +811,12 @@ export function runNightGuide(game, action, button) {
     settleEvilInfo(game, items, saved, keys.indexOf(root.dataset.step));
     applyMark(game, row, button.dataset.mark);
     // Someone's death may bring in a step before this one (守鸦人): the guide stays where it is.
+    if (root.dataset.step) (game.storyteller.nights ||= {})[game.phaseNumber] = { ...saved, steps, cursor: root.dataset.step };
+    return "step";
+  }
+  if (action === "guide-succeed") {
+    settleEvilInfo(game, items, saved, keys.indexOf(root.dataset.step));
+    if (!chooseSuccessor(game, items, button)) return "";
     if (root.dataset.step) (game.storyteller.nights ||= {})[game.phaseNumber] = { ...saved, steps, cursor: root.dataset.step };
     return "step";
   }

@@ -3,10 +3,13 @@ import { getTrueAlignment, findOverlayRole, roleAlignment } from "./notes-overla
 import { getRoleByLooseName } from "./notes-storyteller-actions.js";
 import { getRealRole, readKey } from "./notes-storyteller-guide-marks.js";
 import { isTravellerPlayer } from "./notes-core.js";
+import { getUpcomingNight } from "./notes-role-info-records.js";
+import { getStepKey } from "./notes-storyteller-guide-steps.js";
 
 // 说书人局里每名玩家以前是什么角色。存档只有现在的真实身份，阶段快照（notes-replay.js）也不带真实身份，能查到的只有：
 //
-//   storyteller.nights[夜].steps   向导里每一步的键，写着那一夜这名玩家是什么角色（「是X」的玩家两个角色都有）
+//   storyteller.nights[夜].steps   向导里每一步的键，写着那一夜这名玩家是什么角色（「是X」的玩家两个角色都有）；
+//                                  接任恶魔的人首夜没有步骤时，换角色前补一个空的（noteFirstRole）
 //   dayRecords[].abilityRecords    说书人记下的技能，换了角色后旧角色的留作历史
 //   players[].newRoleNight         第一夜以后换上现在这个角色时，写着换上后的第一个夜晚（notes-player-actions.js 的 markNewRole）
 //
@@ -33,6 +36,32 @@ function readRecordedRoles(game) {
     }
   }
   return recorded;
+}
+
+/**
+ * Before the player becomes somebody else (接任恶魔): writes down who they were on the first night, as an empty step of it,
+ * when that is known and nothing recorded then says so (红唇女郎 has no step on the first night). getInitialIdentities finds
+ * it there. Returns the key for forgetFirstRole, "" when nothing was written.
+ */
+export function noteFirstRole(game, player) {
+  const role = getRoleByLooseName(getInitialIdentities(game).get(player.id)?.role, game);
+  // A change on the first night itself leaves two characters for it, and says nothing.
+  if (!role || getUpcomingNight(game) <= 1 || readRecordedRoles(game)[player.id].first.has(role.id)) return "";
+  const key = getStepKey({ player, role });
+  const nights = (game.storyteller ||= {}).nights ||= {};
+  ((nights[1] ||= {}).steps ||= {})[key] = {};
+  return key;
+}
+
+/** Takes back what noteFirstRole has written, unless something has been recorded there since. */
+export function forgetFirstRole(game, key) {
+  const nights = game.storyteller?.nights;
+  const steps = nights?.[1]?.steps;
+  if (!key || !steps?.[key] || Object.keys(steps[key]).length) return;
+  delete steps[key];
+  if (!Object.keys(steps).length) delete nights[1].steps;
+  if (!Object.keys(nights[1]).length) delete nights[1];
+  if (!Object.keys(nights).length) delete game.storyteller.nights;
 }
 
 /** The ids of the characters each player has now: who they really are and, with a 是X marker, who they believe they are. */

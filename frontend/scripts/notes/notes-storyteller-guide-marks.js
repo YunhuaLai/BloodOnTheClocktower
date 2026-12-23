@@ -167,17 +167,19 @@ function getHindrance(player, role, marks, game, except = "") {
   return "";
 }
 
+/** What makes it doubtful that the player's ability of `role` works now, to follow what it would do; "" for nothing. */
+export const describeDoubt = (player, role) => (isImpaired(player)
+  ? `，但他已${LABELS[player.condition]}，能力可能无效` : isMarkedWithout(player, role) ? "，但标了失去能力，可能无效" : "");
+
 /**
  * What in the target's own abilities speaks against what `actor` does to them (士兵, 水手, 镇长), as lines to read before
  * they are marked. Nothing is decided here: the ability may not work now, or its condition not be met.
  */
 function describeDefences(target, actor, game, isDeath) {
-  return [...new Map(getHeldRoles(target, game).map((role) => [role.id, role])).values()].flatMap((role) => {
-    const unsure = isImpaired(target) ? `，但他已${LABELS[target.condition]}，能力可能无效` : isMarkedWithout(target, role) ? "，但标了失去能力，可能无效" : "";
-    // Said of 他, unless the sentence speaks of somebody else by that word: then it is quoted.
-    return getDefences(role, actor, isDeath).map((sentence) =>
-      `${role.name}：${sentence.replaceAll("其他", "").includes("他") ? `「${sentence}」` : sentence.replaceAll("你", "他")}${unsure}`);
-  });
+  const roles = [...new Map(getHeldRoles(target, game).map((role) => [role.id, role])).values()];
+  // Said of 他, unless the sentence speaks of somebody else by that word: then it is quoted.
+  return roles.flatMap((role) => getDefences(role, actor, isDeath).map((sentence) =>
+    `${role.name}：${sentence.replaceAll("其他", "").includes("他") ? `「${sentence}」` : sentence.replaceAll("你", "他")}${describeDoubt(target, role)}`));
 }
 
 /** Why the player does not have the ability of `role` now, "" when they do. */
@@ -859,6 +861,10 @@ export function diedAfterwards({ player }, index, keys, game, { orByIt = false }
   return getMarks(game).some((mark) => mark.kind === "dead" && mark.playerId === player.id &&
     mark.night === Number(game.phaseNumber) && keys.indexOf(mark.by) >= (orByIt ? index : index + 1));
 }
+
+/** Whether the step `by` has killed the player tonight. */
+export const isKilledByStep = (playerId, by, game) => getMarks(game).some((mark) =>
+  mark.kind === "dead" && mark.playerId === playerId && mark.by === by && mark.night === Number(game.phaseNumber));
 
 /** What the marks of a confirmed step still lack, for 天亮前核对. */
 export function describeOpenMarks(rows, game) {

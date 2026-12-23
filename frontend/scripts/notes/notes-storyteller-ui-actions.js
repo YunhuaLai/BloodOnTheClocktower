@@ -13,8 +13,9 @@ import { getActiveGame, saveNotesState } from "../notes-state.js";
 
 import { openBoard } from "./notes-board.js";
 import { noteSheetTrigger } from "./notes-sheet.js";
-import { toggleStoryShield } from "./notes-story-shield.js";
+import { isStoryShielded, toggleStoryShield } from "./notes-story-shield.js";
 import { getGuideField, refreshToldMessage, runNightGuide, updateNightGuideDraft } from "./notes-storyteller-guide.js";
+import { toggleHeir } from "./notes-storyteller-succession.js";
 import { markScreenChange } from "./notes-storyteller-tap-guard.js";
 import { finishSettingUp, isSeatEditorBeside, isSettingUp } from "./notes-storyteller-view.js";
 import { movePhase } from "./notes-timeline-actions.js";
@@ -102,7 +103,7 @@ export function handleStorytellerAction(action, button, notes) {
       saveNotesState();
       renderNotesPage();
       const isNewHint = !hadHint && Boolean(document.querySelector(ENDING));
-      if (wasSettingUp || isNewHint || !["guide-auto", "guide-mark"].includes(action)) showOnScreen("[data-guide]");
+      if (wasSettingUp || isNewHint || !["guide-auto", "guide-mark", "guide-succeed"].includes(action)) showOnScreen("[data-guide]");
       if (action === "guide-auto") return true;
     }
     if (next) markScreenChange(button);
@@ -115,6 +116,13 @@ export function handleStorytellerAction(action, button, notes) {
       showOnScreen(action === "begin-night" ? "[data-guide]" : "[data-story-day]");
       markScreenChange(button);
     }
+    return true;
+  }
+  if (action === "heir-succeed") {
+    const game = getActiveGame();
+    if (game && !isStoryShielded(game) && toggleHeir(game, button.dataset.playerId)) saveNotesState();
+    renderNotesPage();
+    markScreenChange(button);
     return true;
   }
   if (action === "ignore-ending") {

@@ -63,8 +63,8 @@ test("the demon executed: a hint above the day, which stays as it was", async (t
 
 test("the demon dies at night and somebody takes over: no hint once the new demon is in the grimoire", async (t) => {
   const page = await openMarks(t, { roles, seats: SEATS, phase: { phaseType: "night", phaseNumber: 2 } });
-  page.choose("小恶魔", 4);
-  page.mark(4, "夜里死亡");
+  // Not by his own hand: then the guide asks who takes over instead (notes-storyteller-succession.test.js).
+  await byHand(page, 4, "status", "night-dead");
   assert.match(hint(page), /没有恶魔存活/);
   await byHand(page, 5, "trueRole", "小恶魔");
   assert.equal(hint(page), "");

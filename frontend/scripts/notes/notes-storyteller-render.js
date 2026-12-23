@@ -21,7 +21,8 @@ import { isInfoNight } from "./notes-storyteller-evil-info.js";
 import { getStepHint, getStepNote, renderGuide, renderNightRecord } from "./notes-storyteller-guide.js";
 import { describePhaseMarks } from "./notes-storyteller-guide-marks.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
-import { renderDaybreakBar, renderEndedBar, renderEndingHint, renderNightfallBar } from "./notes-storyteller-phase-bar.js";
+import { renderDaybreakBar, renderEndedBar, renderEndingHint, renderHeirBar, renderNightfallBar } from "./notes-storyteller-phase-bar.js";
+import { getDemonHeirs, getHeirInPlace, isSuccessionOpen } from "./notes-storyteller-succession.js";
 import { countAssigned, isSeatEditorBeside, isSettingUp } from "./notes-storyteller-view.js";
 
 export { nightProgress, runNightGuide, updateNightGuideDraft } from "./notes-storyteller-guide.js";
@@ -941,12 +942,16 @@ export function renderStorytellerTab(game) {
     : isNightFirst
       ? renderNightOrderPanel(game)
       : renderNightfallBar(game, { isOwnPage: true, ...describePhaseMarks(game) });
-  const ending = settingUp || game.endedAt ? null : getLikelyEnding(game);
+  const isUnderWay = !settingUp && !game.endedAt;
+  // While the demon who killed himself tonight has no successor, the guide asks for one: it is not over yet.
+  const ending = isUnderWay && !isSuccessionOpen(game) ? getLikelyEnding(game) : null;
+  const heir = isUnderWay ? getHeirInPlace(game) : null;
   return `
     <div class="story-console">
       ${renderStorytellerPrivacyBar(game)}
       ${game.endedAt ? renderEndedBar(game) : ""}
-      ${ending && ending.key !== state.notes.ui.ignoredEnding ? renderEndingHint(ending) : ""}
+      ${ending && ending.key !== state.notes.ui.ignoredEnding ? renderEndingHint(ending, ending.winner === "good" ? getDemonHeirs(game) : {}) : ""}
+      ${heir ? renderHeirBar(heir) : ""}
       ${first}
       ${renderStorytellerGrimoire(game, settingUp)}
       ${isNightFirst ? "" : renderNightOrderPanel(game, settingUp)}
