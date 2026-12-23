@@ -11,6 +11,7 @@
 - `manage-*`：带子命令的导入/导出工具。
 - `clean-*` / `dedupe-*` / `cache-*`：执行具体维护动作，通常支持 dry-run 或过滤参数。
 - `generate-*`：生成要提交的文件；默认 dry-run，加 `--write` 才写入。
+- `measure-*`：在本机 Chrome 里测耗时，不写入文件，不连外网。
 
 ## 常用命令
 
@@ -45,6 +46,7 @@
 | 检查重复角色能力 | `npm run roles:dedupe:check` | `node scripts/dedupe-role-abilities.js` |
 | 合并重复角色引用 | `npm run roles:dedupe` | `node scripts/dedupe-role-abilities.js --write` |
 | 检查英文标识 | `npm run roles:english-names:check` | `node scripts/clean-role-english-names.js` |
+| 测量对局笔记保存和云同步占用主线程多久（先构建；`--typing` 测边打字边同步） | — | `node scripts/measure-notes-sync.js [--games 30] [--cpu 1,4,6] [--repo <另一份代码>]` |
 | 清理英文标识 | `npm run roles:english-names:clean` | `node scripts/clean-role-english-names.js --write` |
 
 ## 示例

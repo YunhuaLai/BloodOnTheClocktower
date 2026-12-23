@@ -3,9 +3,8 @@
 const GAME_METADATA = new Set(["id", "schemaVersion", "schema_version", "revision", "deleted",
   "game_id", "user_id", "client_updated_at", "updated_at"]);
 const DISPLAY_TIMESTAMPS = new Set(["createdAt", "updatedAt", "publicRecordSavedAt"]);
-const FNV_128_OFFSET = [0x6c62272e, 0x07bb0142, 0x62b82175, 0x6295c58d];
-const FNV_128_PRIME_LOW = 0x13b;
-const WORD_BASE = 0x100000000;
+// These hold most of a game's volume: their entries are canonicalized one at a time.
+const LARGE_FIELDS = new Set(["phaseSnapshots", "seatHistory"]);
 const utf8 = new TextEncoder();
 
 export function toTime(value) {
@@ -26,36 +25,119 @@ export function getGameVersion(game) {
   return time ? new Date(time).toISOString() : new Date(0).toISOString();
 }
 
-// The caller passes a normalized game. Sort object keys so a database JSON round-trip doesn't
-// change the digest. Arrays retain their order, and recorded game phases retain their values.
+// Sort object keys so a database JSON round-trip doesn't change the digest. Arrays retain their order, and
+// recorded game phases retain their values. JSON.stringify writes integer keys first whatever order they were
+// added in, so contentKeys lists them the same way.
+function canonical(value) {
+  if (!value || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(canonical);
+  const sorted = {};
+  for (const key of Object.keys(value).sort()) {
+    if (DISPLAY_TIMESTAMPS.has(key)) continue;
+    if (key === "__proto__") Object.defineProperty(sorted, key, { value: canonical(value[key]), enumerable: true });
+    else sorted[key] = canonical(value[key]);
+  }
+  return sorted;
+}
+
+function contentKeys(object) {
+  const keys = Object.keys(object).filter((key) => !DISPLAY_TIMESTAMPS.has(key)).sort();
+  return Object.keys(Object.fromEntries(keys.map((key) => [key, true])));
+}
+
+/**
+ * The canonical JSON of a normalized game in pieces: { text, part }. Joined together they are what is digested.
+ * `part` is the phase snapshot or seat record the piece was made from. Everything else, and which parts there are,
+ * is read before the first piece is returned; a part is read when its own piece is asked for. So a game that is
+ * edited between two pieces gives, for each part, exactly what was in it at that moment.
+ */
+export function* gameContentChunks(game) {
+  const pieces = []; // texts, and the parts between them as { part }
+  let open = "{";
+  for (const field of contentKeys(game)) {
+    if (GAME_METADATA.has(field)) continue;
+    const value = game[field];
+    const name = `${open}${JSON.stringify(field)}:`;
+    if (!LARGE_FIELDS.has(field) || !value || typeof value !== "object") {
+      const text = JSON.stringify(canonical(value));
+      if (text === undefined) continue;
+      pieces.push(name + text);
+    } else {
+      const isArray = Array.isArray(value);
+      let before = name + (isArray ? "[" : "{");
+      for (const key of isArray ? value.keys() : contentKeys(value)) {
+        const part = value[key];
+        const hasText = !["undefined", "function", "symbol"].includes(typeof part);
+        if (!hasText && !isArray) continue;
+        pieces.push(isArray ? before : `${before}${JSON.stringify(key)}:`, hasText ? { part } : "null");
+        before = ",";
+      }
+      pieces.push((before === "," ? "" : before) + (isArray ? "]" : "}"));
+    }
+    open = ",";
+  }
+  pieces.push(open === "{" ? "{}" : "}");
+
+  let text = "";
+  for (const piece of pieces) {
+    if (typeof piece === "string") {
+      text += piece;
+      continue;
+    }
+    text += JSON.stringify(canonical(piece.part));
+    yield { text, part: piece.part };
+    text = "";
+  }
+  yield { text };
+}
+
+// A compact FNV-1a 128-bit digest keeps the baseline small. It serves content comparison, not authentication.
+// The hash is kept in six limbs of 22 bits (the last one 18): the FNV-128 prime is 2^88 + 315, so multiplying adds
+// the first two limbs to the last two (88 = 4 × 22), and every product fits a 32-bit integer. Carries move up one
+// limb per byte; the low byte that the next XOR changes is always exact.
+const LIMB_BITS = 22;
+const LIMB_MASK = 0x3fffff;
+const TOP_MASK = 0x3ffff;
+const PRIME_LOW = 315;
+
+export function createContentHash() {
+  // 0x6c62272e07bb014262b821756295c58d
+  let limbs = [0x15c58d, 0x5d58a, 0x262b82, 0x2ec050, 0x272e07, 0x1b188];
+  return {
+    update(text) {
+      const bytes = utf8.encode(text);
+      let [a, b, c, d, e, f] = limbs;
+      for (let index = 0; index < bytes.length; index += 1) {
+        a ^= bytes[index];
+        const pa = Math.imul(a, PRIME_LOW);
+        const pb = Math.imul(b, PRIME_LOW);
+        const pc = Math.imul(c, PRIME_LOW);
+        const pd = Math.imul(d, PRIME_LOW);
+        const pe = (Math.imul(e, PRIME_LOW) + a) | 0;
+        const pf = (Math.imul(f, PRIME_LOW) + b) | 0;
+        a = pa & LIMB_MASK;
+        b = (pb & LIMB_MASK) + (pa >>> LIMB_BITS);
+        c = (pc & LIMB_MASK) + (pb >>> LIMB_BITS);
+        d = (pd & LIMB_MASK) + (pc >>> LIMB_BITS);
+        e = (pe & LIMB_MASK) + (pd >>> LIMB_BITS);
+        f = (pf & TOP_MASK) + (pe >>> LIMB_BITS);
+      }
+      limbs = [a, b, c, d, e, f];
+    },
+    digest() {
+      const total = limbs.reduceRight((sum, limb) => (sum << BigInt(LIMB_BITS)) + BigInt(limb), 0n);
+      return BigInt.asUintN(128, total).toString(16).padStart(32, "0");
+    },
+  };
+}
+
+// The caller passes a normalized game. The value is stored in every baseline, here and on other devices: changing
+// it would make every synced game look edited.
 export function getGameDigest(game) {
   if (!game) return null;
-  const canonical = JSON.stringify(game, (key, value) => {
-    if (DISPLAY_TIMESTAMPS.has(key)) return undefined;
-    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-    const keys = Object.keys(value).filter((field) => value !== game || !GAME_METADATA.has(field)).sort();
-    return Object.fromEntries(keys.map((field) => [field, value[field]]));
-  });
-  // A compact synchronous FNV-1a 128-bit digest keeps the baseline small and allows comparison
-  // and application without yielding to local edits. It serves content comparison, not authentication.
-  let [high, upper, lower, low] = FNV_128_OFFSET;
-  const bytes = utf8.encode(canonical);
-  for (let index = 0; index < bytes.length; index += 1) {
-    const start = (low ^ bytes[index]) >>> 0;
-    // The FNV-128 prime is 2^88 + 0x13b. The shift contributes only to the upper
-    // two 32-bit words. Multiplication by 0x13b and its carries are exact in a Number.
-    const shiftUpper = (start << 24) >>> 0;
-    const shiftHigh = ((lower << 24) | (start >>> 8)) >>> 0;
-    let product = start * FNV_128_PRIME_LOW;
-    low = product >>> 0;
-    product = lower * FNV_128_PRIME_LOW + Math.floor(product / WORD_BASE);
-    lower = product >>> 0;
-    product = upper * FNV_128_PRIME_LOW + shiftUpper + Math.floor(product / WORD_BASE);
-    upper = product >>> 0;
-    product = high * FNV_128_PRIME_LOW + shiftHigh + Math.floor(product / WORD_BASE);
-    high = product >>> 0;
-  }
-  return [high, upper, lower, low].map((word) => word.toString(16).padStart(8, "0")).join("");
+  const hash = createContentHash();
+  for (const { text } of gameContentChunks(game)) hash.update(text);
+  return hash.digest();
 }
 
 /**
