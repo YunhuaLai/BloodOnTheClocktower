@@ -522,12 +522,44 @@ test("军团 know each other when 罂粟种植者 is poisoned from the start, an
   assert.match(read(poisoned, "恶魔信息"), /^恶魔：4号、5号、6号、7号、8号、9号\n不在场/);
   assert.match(poisoned.step(), /<p class="story-guide-reminder">叫醒4号/);
 
-  const gained = await open(t, { ...LEGION, 1: "哲学家" });
-  gained.goTo("哲学家");
-  gained.type('data-roleinfo-field="role"', "罂粟种植者");
-  gained.render();
-  assert.equal(read(gained, "恶魔信息"), "");
-  assert.match(gained.step(), /<p class="story-guide-reminder">叫醒4号、5号、6号、7号、8号、9号 军团。给他们看什么由你裁定，写在下面。/);
+  // Left blank either way, but woken one by one when it is that ability which he has gained.
+  for (const [role, wake, notes] of [
+    ["罂粟种植者", "逐个单独叫醒4号、5号、6号、7号、8号、9号 军团，不要让他们知道彼此。", ["军团也会被当作是爪牙：因为1号 哲学家，他们彼此也不认识。"]],
+    ["魔术师", "叫醒4号、5号、6号、7号、8号、9号 军团。", []],
+  ]) {
+    const gained = await open(t, { ...LEGION, 1: "哲学家" });
+    gained.goTo("哲学家");
+    gained.type('data-roleinfo-field="role"', role);
+    gained.render();
+    assert.equal(read(gained, "恶魔信息"), "", role);
+    assert.ok(gained.step().includes(`<p class="story-guide-reminder">${wake}给他们看什么由你裁定，写在下面。</p>`), gained.step());
+    assert.deepEqual(hints(gained).filter((hint) => /彼此/.test(hint)), notes);
+  }
+
+  // The others are woken as before.
+  const usual = await open(t, { ...NINE, 1: "哲学家", 8: "小恶魔" });
+  usual.goTo("哲学家");
+  usual.type('data-roleinfo-field="role"', "罂粟种植者");
+  usual.render();
+  assert.equal(read(usual, "恶魔信息"), "");
+  assert.match(usual.step(), /<p class="story-guide-reminder">叫醒4号、8号 小恶魔。给他们看什么由你裁定/);
+});
+
+test("the bluffs taken away after 恶魔信息 was confirmed: said also when the box has been emptied", async (t) => {
+  const page = await open(t, { ...NINE, 1: "罂粟种植者" });
+  page.goTo("恶魔信息");
+  page.tap("guide-done");
+  page.current().storyteller.bluffs = ["", "", ""];
+  page.render();
+  for (const empty of [false, true]) {
+    page.goTo("恶魔信息");
+    if (empty) page.type("data-message-text", "");
+    page.render();
+    assert.equal(page.message(), "不在场：士兵、送葬者、洗衣妇");
+    assert.match(hints(page)[0], /^和确认时不同：魔典改过，现在算不出要给他们看什么。/);
+    assert.ok(page.buttons().some((button) => button.dataset.notesAction === "guide-auto"));
+    assert.ok(reviewed(page).some((entry) => /^恶魔信息 · .*和确认时不同/.test(entry)), reviewed(page).join("|"));
+  }
 });
 
 test("a night with 军团 confirmed when it was still left to the storyteller: what they wrote stays", async (t) => {

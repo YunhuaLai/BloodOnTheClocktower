@@ -213,8 +213,10 @@ function getEvilInfoSteps(game, items) {
   const awakeDemons = aware(demons);
   if (awakeDemons.length) {
     const shownMinions = withDecoys(aware(minions));
-    // 军团: each of them is a minion to the others, and does not know them either.
-    const areApart = areStrangers && awakeDemons.length > 1 && awakeDemons.every(isMinionToo);
+    // 军团: each of them is a minion to the others, and does not know them either. So it is when 哲学家 has gained that
+    // ability: what they are shown is left blank, but woken together they would see each other.
+    const partedBy = [...strangers, ...gainers.filter(({ gained }) => gained.some((role) => infoOf(role)?.rule === "strangers"))];
+    const areApart = partedBy.length > 0 && awakeDemons.length > 1 && awakeDemons.every(isMinionToo);
     const lines = [
       awakeDemons.length > 1 && !areApart ? `恶魔：${seatList(awakeDemons)}` : "",
       !areStrangers && shownMinions.length ? `你的爪牙：${seatList(shownMinions)}` : "",
@@ -226,7 +228,7 @@ function getEvilInfoSteps(game, items) {
     const known = seats.filter((seat) => isKnown(seat) && !ruled.includes(seat));
     // Several demons who are not minions as well: whether they know each other when minions and demon do not, no text says.
     // And with nobody but 魔术师 to be shown as a minion, the line would point him out.
-    const openNote = awakeDemons.length < 2 || areApart ? ""
+    const openNote = awakeDemons.length < 2 || (areStrangers && areApart) ? ""
       : areStrangers ? `爪牙和恶魔互不相识，场上却有 ${awakeDemons.length} 名恶魔：他们能不能互相认识，由你裁定。`
         : decoys.length && !aware(minions).length ? `${nameList(decoys)}会被恶魔当成爪牙，但场上没有别的爪牙，写出座位就等于点出他。` : "";
     const isUndecided = Boolean(gainedNote || openNote);
@@ -241,7 +243,7 @@ function getEvilInfoSteps(game, items) {
       message: isUndecided ? "" : join(lines, !bluffsGoToMinions),
       notes: [
         openNote,
-        areApart ? `${[...new Set(awakeDemons.map(({ role }) => role.name))].join("、")}也会被当作是爪牙：因为${strangers.map(({ label }) => label).join("、")}，他们彼此也不认识。` : "",
+        areApart ? `${[...new Set(awakeDemons.map(({ role }) => role.name))].join("、")}也会被当作是爪牙：因为${partedBy.map(({ label }) => label).join("、")}，他们彼此也不认识。` : "",
         awakeDemons.length > 1 && !isUndecided && !areApart ? `场上有 ${awakeDemons.length} 名恶魔，这段话会让他们互相认识。` : "",
         areStrangers || minions.length ? "" : "场上没有爪牙。",
         !areStrangers && decoys.length && !openNote ? `${nameList(decoys)}会被恶魔当成爪牙${isUndecided ? "" : "，已写进爪牙里"}。` : "",
@@ -287,9 +289,9 @@ export const getInfoMessage = ({ info }, step = {}) => (step.status === "done" &
 export const formatInfoRecord = ({ info }, step = {}) =>
   String(text(step.message) ? step.message : step.status === "done" ? step.told ?? info.message : info.message).replace(/\n/g, "；");
 
-// Not when they have been shown, by hand, just what would be shown now.
-const isChanged = ({ info }, step) =>
-  step.status === "done" && step.told !== undefined && ![step.told, step.message].includes(info.message);
+// Not when they have been shown, by hand, just what would be shown now. An emptied box is nothing that has been shown.
+const isChanged = ({ info }, step) => step.status === "done" && step.told !== undefined && step.told !== info.message
+  && !(text(step.message) && step.message === info.message);
 // There was nothing to show at the time but what the storyteller wrote.
 const isOnlyByHand = (step) => !text(step.told) && Boolean(text(step.message));
 // 爪牙信息 that is only still to come (恶魔信息 was done first) is nothing new: the list has it.
