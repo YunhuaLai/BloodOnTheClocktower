@@ -58,7 +58,7 @@ abilityData:
       reviewer: claude-opus-5-6
       reviewerKind: ai
       reviewedAt: '2026-12-22'
-      scope: 已上架未核对角色第一批（按中文原文核对）
+      scope: 已上架未核对角色第一批（按中文原文核对）；最后一句「他死亡」指那名存活的爪牙，第二名玩家不会死，由维护者确认（2026-12-23）
     timing:
       phase: each_night_star
       event: null
@@ -97,6 +97,16 @@ abilityData:
           type: seat
           label: 第二名（查邻座爪牙）
           required: true
+          optionsSource: null
+          options: null
+          min: 1
+          max: 15
+          placeholder: null
+        - key: minion_seat
+          type: seat
+          label: 死亡的爪牙（没有就留空）
+          dies: tonight
+          required: false
           optionsSource: null
           options: null
           min: 1
