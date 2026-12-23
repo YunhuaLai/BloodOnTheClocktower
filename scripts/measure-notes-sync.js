@@ -338,9 +338,10 @@ async function measureTyping(browser, url) {
         (_, i) => (i % 2 ? String(i % 10) : String.fromCharCode(97 + i / 2 % 26))).join("");
       let typing = true;
       let syncs = 0;
+      let failed = 0;
       const syncing = (async () => {
         for (; typing; syncs += 1) {
-          await page.evaluate("app.cloud.syncNow().then(() => {})");
+          if (await page.evaluate("app.cloud.syncNow().then(() => app.cloud.getCloudState().error)")) failed += 1;
           await sleep(700);
         }
       })();
@@ -378,8 +379,8 @@ async function measureTyping(browser, url) {
       const kept = typed.focused && [typed.input, typed.memory, uploaded].every((value) => value === before + text);
       waits.sort((a, b) => a - b);
       results.push({
-        对局: kind, CPU: `${cpu}x 降速`, 按键: text.length, 同步次数: syncs, 按键等待中位毫秒: Math.round(median(waits)),
-        按键等待最长毫秒: Math.round(waits.at(-1)), 最长阻塞毫秒: longest, 没有丢字: kept,
+        对局: kind, CPU: `${cpu}x 降速`, 按键: text.length, 同步次数: syncs, 失败的同步: failed,
+        按键等待中位毫秒: Math.round(median(waits)), 按键等待最长毫秒: Math.round(waits.at(-1)), 最长阻塞毫秒: longest, 没有丢字: kept,
       });
       if (!kept || page.errors.length) process.exitCode = 1;
       for (const error of page.errors) console.error(error);
