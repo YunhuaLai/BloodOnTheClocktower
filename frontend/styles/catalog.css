@@ -1220,6 +1220,11 @@ a.keyword-chip:hover {
   object-fit: contain;
 }
 
+/* Clear of the favourite star in the corner (44px wide, 4px from the edge). */
+.script-card img.script-image-logo {
+  padding-inline: 50px;
+}
+
 /* No picture, or one that could not be loaded (scripts/script-image.js): the script's initial, at the picture's size. */
 .script-image-missing {
   display: grid;

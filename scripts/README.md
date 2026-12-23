@@ -123,7 +123,7 @@ npm run ability-review:audit -- --script=s001,s002,s003
 
 存下来的图放在 `frontend/assets/scripts/`（或 `roles/`），文件名是 `<id>.<扩展名>`。有这个文件时页面用它，YAML 的 `image` 仍写原网址作出处，文件删掉就退回原网址。角色图片没有页面显示，不用存。换图要先改 YAML 再加 `--force` 重新下载，忘了加会一直用旧图。
 
-已上架板子的配图都存在本站，分两种：
+已上架板子的配图都存在本站。有 25 个用 `frontend/assets/` 下的公用照片（YAML 直接写 `/assets/…`），其余每个一张，分两种：
 
 - **照片**（`.jpg`，铺满裁切）：Unsplash 上免费可用的照片（Unsplash License），用 `--kind=scripts --host=images.unsplash.com` 下载，网址里写 `w=900&h=675&q=75`（页面上最窄的比例是 4:3；主体靠上时加 `crop=top`）。`s060` 的插画来源不明，也按照片放。
 - **剧本标志**（`.webp`，完整显示）：版权属于剧本作者或出版方，由维护者决定存放。从 YAML 的原网址下载后裁掉四周的透明边，缩到 900×600 以内，转成 WebP，没有改动图案。作者要求撤下时，删掉文件并把 YAML 的 `image` 换掉。
