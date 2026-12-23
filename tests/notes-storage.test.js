@@ -117,6 +117,60 @@ test("saving the game being played again and again writes the same text as packi
   assert.ok(most < fresh.nodes.length * 4, `${most} against ${fresh.nodes.length}`);
 });
 
+test("after a step that reads each game once fails, the next change is still seen, saved and compared", async (t) => {
+  const device = createDevice(t, { indexedDB: false });
+  const page = await device.open();
+  const { history } = await page.load("notes/notes-history.js");
+  const { readGamesOnce, stringifyGame } = await page.load("notes/notes-snapshot-texts.js");
+  const { localGameDigest, storedVersion } = await page.load("notes/notes-cloud-digest.js");
+  const { outline } = await page.load("notes/notes-storage.js");
+  const game = playLargeGame(page, { players: 6, rounds: 3 });
+  page.games().unshift(game);
+  page.state.notes.activeGameId = game.id;
+  assert.equal(page.save(), true);
+  history.open(game);
+  const before = localGameDigest(game, { full: true });
+
+  assert.throws(() => readGamesOnce(() => {
+    outline(game);
+    storedVersion(game);
+    stringifyGame(game);
+    localGameDigest(game, { full: true });
+    throw new Error("这一段中途失败");
+  }), /这一段中途失败/);
+
+  const snapshot = Object.values(game.phaseSnapshots)[1];
+  for (const edit of [() => { game.players[0].notes = "失败之后写的"; }, () => { snapshot.players[0].notes = "失败之后，快照里写的"; }]) {
+    edit();
+    assert.equal(stringifyGame(game), JSON.stringify(game));
+    assert.equal(outline(game).text.includes("失败之后写的"), true);
+    assert.equal(storedVersion(game).players[0].notes, "失败之后写的");
+    const digest = localGameDigest(game, { full: true });
+    assert.notEqual(digest, before);
+    assert.equal(digest, page.digest(page.notes.normalizeGame(clone(game), 0)));
+    assert.equal(page.save(), true);
+    const stored = readStoredNotes(device.storage).games.find(({ id }) => id === game.id);
+    assert.deepEqual(clone(stored.players), clone(game.players));
+    assert.deepEqual(clone(stored.phaseSnapshots), clone(game.phaseSnapshots));
+  }
+});
+
+test("what is uploaded is the game as it is now, even when a snapshot was changed in place and not saved yet", async (t) => {
+  const page = await createDevice(t, { indexedDB: false }).open();
+  const { history } = await page.load("notes/notes-history.js");
+  const { readGamesOnce, stringifyGame } = await page.load("notes/notes-snapshot-texts.js");
+  const game = playLargeGame(page, { players: 6, rounds: 3 });
+  history.open(game); // 从这里起留着每份快照的原文
+  assert.equal(stringifyGame(game), JSON.stringify(game));
+  const parts = [...Object.values(game.phaseSnapshots), ...(game.seatHistory || [])];
+  for (const [index, part] of parts.entries()) {
+    part.note = `就地写的第 ${index} 处`; // 应用自己不会这样改，改了也不能传出旧内容
+    const text = index % 2 ? stringifyGame(game) : readGamesOnce(() => stringifyGame(game));
+    assert.ok(text.includes(part.note));
+    assert.equal(text, JSON.stringify(game));
+  }
+});
+
 test("a single-key space moves over whole: games, drafts, deletions, sync state, and games this version cannot read", async (t) => {
   const device = createDevice(t);
   const [first, second] = await largeGames(device, 2);
