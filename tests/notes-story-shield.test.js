@@ -203,8 +203,7 @@ async function openSettlementPage(t) {
   page.render();
   global.window.setTimeout = () => 0; // the achievement toast would close itself long after the test
   const label = { textContent: "" };
-  const find = global.document.querySelector;
-  global.document.querySelector = (selector) => (selector === '[data-notes-action="settlement"]' ? label : find(selector));
+  global.document.querySelectorAll = (selector) => (selector === '[data-notes-action="settlement"]' ? [label] : []);
   let made = [];
   global.document.createElement = (tagName) => {
     let html = "", form = fakeForm("");

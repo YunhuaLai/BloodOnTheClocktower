@@ -70,6 +70,13 @@ export const mayDieOfChoice = (role) => Boolean(readDeath(role?.ability, ACTOR))
 export const isHiddenDeath = (role) => /死亡，?但会?被当作(?:仍然)?存活/.test(clean(role?.ability));
 
 /**
+ * Whether with this role in play somebody may be alive who is marked as dead, or the other way round (画皮), or count so
+ * for who has won: 「你仍存活，但会被当作死亡」「统计胜利条件时被当作死亡」.
+ */
+export const isMistakenDeath = (role) => isHiddenDeath(role) ||
+  /存活，?但(?:仍然?)?会?被(?:当作|视为)死亡|胜利条件时[^。；]{0,3}被(?:当作|视为)(?:死亡|存活)/.test(clean(role?.ability));
+
+/**
  * Whether somebody of this type (外来者…) does not simply die of the ability: 「被该能力杀死的外来者变成邪恶的方古且你代替他死亡」.
  */
 export const diesByProxy = (role, typeLabel) => Boolean(typeLabel) &&

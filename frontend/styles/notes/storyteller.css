@@ -1177,6 +1177,11 @@
   scroll-margin-top: 84px;
 }
 
+.story-ending-hint {
+  background: var(--gold-bg-faint);
+  border-color: var(--gold);
+}
+
 .story-phase-bar p {
   display: grid;
   gap: 2px;

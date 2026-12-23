@@ -16,11 +16,12 @@ import { asOverlayRole, findOverlayRole, getShownAlignment, splitMarkers } from 
 import { getAllowedSetup, isCoveringRole, isRandomAssignableRole } from "./notes-setup-planner.js";
 import { renderNotesSheet } from "./notes-sheet.js";
 import { isStoryShielded } from "./notes-story-shield.js";
+import { getLikelyEnding } from "./notes-storyteller-ending.js";
 import { isInfoNight } from "./notes-storyteller-evil-info.js";
 import { getStepHint, getStepNote, renderGuide, renderNightRecord } from "./notes-storyteller-guide.js";
 import { describePhaseMarks } from "./notes-storyteller-guide-marks.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
-import { renderDaybreakBar, renderNightfallBar } from "./notes-storyteller-phase-bar.js";
+import { renderDaybreakBar, renderEndedBar, renderEndingHint, renderNightfallBar } from "./notes-storyteller-phase-bar.js";
 import { countAssigned, isSeatEditorBeside, isSettingUp } from "./notes-storyteller-view.js";
 
 export { nightProgress, runNightGuide, updateNightGuideDraft } from "./notes-storyteller-guide.js";
@@ -778,13 +779,13 @@ function renderNightOrderPanel(game, settingUp = false) {
     ? '<p class="notes-setup-script-status notes-setup-script-status--warn">夜序为推算结果，请按原剧本核对后唤醒玩家。</p>'
     : "";
   // At night the guide is the one place to record: it walks the same roles as the list below, which stays for
-  // the day (abilities used by day, tonight's order) and for a game without assigned roles.
-  const guide = renderGuide(game, nightRoles);
+  // the day (abilities used by day, tonight's order), for a game without assigned roles and for one that is over.
+  const guide = game.endedAt ? "" : renderGuide(game, nightRoles);
   if (guide) {
     return `<section class="story-console-panel story-guide-panel">${estimated}${guide}</section>`;
   }
 
-  const daybreakBar = game.phaseType === "night" ? renderDaybreakBar(game, { isQuiet: settingUp }) : "";
+  const daybreakBar = game.phaseType === "night" && !game.endedAt ? renderDaybreakBar(game, { isQuiet: settingUp }) : "";
   return `
     ${settingUp ? "" : daybreakBar}
     <section class="story-console-panel">
@@ -932,17 +933,20 @@ export function renderStorytellerTab(game) {
   }
 
   // First what comes next: giving out the characters, then the night's steps while it is night; by day the grimoire,
-  // under the way into the night.
-  const settingUp = isSettingUp(game);
-  const isNightFirst = game.phaseType === "night" && !settingUp;
+  // under the way into the night. Once the game is over, the way to the settlement instead.
+  const settingUp = !game.endedAt && isSettingUp(game);
+  const isNightFirst = game.phaseType === "night" && !settingUp && !game.endedAt;
   const first = settingUp
     ? renderSetupPanel(game)
     : isNightFirst
       ? renderNightOrderPanel(game)
       : renderNightfallBar(game, { isOwnPage: true, ...describePhaseMarks(game) });
+  const ending = settingUp || game.endedAt ? null : getLikelyEnding(game);
   return `
     <div class="story-console">
       ${renderStorytellerPrivacyBar(game)}
+      ${game.endedAt ? renderEndedBar(game) : ""}
+      ${ending && ending.key !== state.notes.ui.ignoredEnding ? renderEndingHint(ending) : ""}
       ${first}
       ${renderStorytellerGrimoire(game, settingUp)}
       ${isNightFirst ? "" : renderNightOrderPanel(game, settingUp)}

@@ -1,4 +1,5 @@
 import {
+  finishPlayerEdit,
   persistPlayerDraft,
   togglePlayerStoryMarker,
 } from "./notes-player-actions.js";
@@ -33,15 +34,35 @@ export function refreshNightGuide(target) {
   refreshToldMessage(getActiveGame(), target);
 }
 
-// Each step starts at the top of the screen, wherever the page was scrolled to; at once, not gliding there.
+const ENDING = "[data-story-ending]";
+
+// Each step starts at the top of the screen, wherever the page was scrolled to; at once, not gliding there. The hint that
+// the game may be over stands above all of them, so the page starts there while it is shown.
 function showOnScreen(selector) {
-  document.querySelector(selector)?.scrollIntoView?.({ block: "start", behavior: "instant" });
+  (document.querySelector(ENDING) || document.querySelector(selector))?.scrollIntoView?.({ block: "start", behavior: "instant" });
 }
 
 // The same step as the + in the header, snapshot of the ended phase included.
 function advancePhase(notes) {
   notes.ui.activeTab = "storyteller";
   handleTimelineAction("advance-phase", { dataset: { step: "1" } }, getActiveGame());
+}
+
+/**
+ * 结束对局 / 继续对局, from the hint or from 详情: the page is drawn again, and once the game is over it is the
+ * storyteller's own page, from the way to the settlement on.
+ */
+export function showGameEnd(game, button, notes) {
+  if (game.endedAt) {
+    finishPlayerEdit();
+    Object.assign(notes.ui, { activeTab: "storyteller", timelineComposeOpen: false, phasePickerOpen: false });
+  }
+  const isInBar = Boolean(button.closest?.(".story-phase-bar"));
+  renderNotesPage();
+  if (game.endedAt) showOnScreen("[data-story-ended]");
+  else if (isInBar) showOnScreen("[data-guide], .story-phase-bar");
+  // 继续对局 stands where 结束对局 was: the second tap of a double tap must not take the first one back.
+  markScreenChange(button);
 }
 
 export function handleStorytellerAction(action, button, notes) {
@@ -70,6 +91,7 @@ export function handleStorytellerAction(action, button, notes) {
   if (action.startsWith("guide-")) {
     const game = getActiveGame();
     const wasSettingUp = isSettingUp(game);
+    const hadHint = Boolean(document.querySelector(ENDING));
     const next = runNightGuide(game, action, button);
     // The guide stands under the setup until it is used; from then on it comes first.
     if (next) finishSettingUp(game);
@@ -79,7 +101,8 @@ export function handleStorytellerAction(action, button, notes) {
     } else if (next) {
       saveNotesState();
       renderNotesPage();
-      if (wasSettingUp || !["guide-auto", "guide-mark"].includes(action)) showOnScreen("[data-guide]");
+      const isNewHint = !hadHint && Boolean(document.querySelector(ENDING));
+      if (wasSettingUp || isNewHint || !["guide-auto", "guide-mark"].includes(action)) showOnScreen("[data-guide]");
       if (action === "guide-auto") return true;
     }
     if (next) markScreenChange(button);
@@ -92,6 +115,12 @@ export function handleStorytellerAction(action, button, notes) {
       showOnScreen(action === "begin-night" ? "[data-guide]" : "[data-story-day]");
       markScreenChange(button);
     }
+    return true;
+  }
+  if (action === "ignore-ending") {
+    notes.ui.ignoredEnding = button.dataset.ending || "";
+    renderNotesPage();
+    markScreenChange(button);
     return true;
   }
   if (action === "toggle-story-privacy") {

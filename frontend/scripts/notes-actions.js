@@ -43,7 +43,7 @@ import { handleShareAction } from "./notes/notes-share-actions.js";
 import { handleSavedGameAction } from "./notes/notes-saved-actions.js";
 import { handleSetupAction } from "./notes/notes-setup-actions.js";
 import { refreshSetupScriptSelection, renderNotesPage } from "./notes/notes-shell.js";
-import { handleStorytellerAction, handleStorytellerFieldChange, openNextGuideSeat, refreshNightGuide } from "./notes/notes-storyteller-ui-actions.js";
+import { handleStorytellerAction, handleStorytellerFieldChange, openNextGuideSeat, refreshNightGuide, showGameEnd } from "./notes/notes-storyteller-ui-actions.js";
 import { isRepeatedTap } from "./notes/notes-storyteller-tap-guard.js";
 import { handleTimelineAction, openDayRecordEditor } from "./notes/notes-timeline-actions.js";
 import { applyAcquiredSuggestion, handleAcquiredAction, handleAcquiredFieldChange } from "./notes/notes-acquired-actions.js";
@@ -494,7 +494,8 @@ export function handleNotesAction(button) {
       delete game.archived;
     } else game.endedAt = new Date().toISOString();
     const saved = saveNotesState({ immediate: true });
-    renderNotesPage();
+    if (game.mode === "storyteller" && action === "game-end") showGameEnd(game, button, notes);
+    else renderNotesPage();
     if (saved && game.endedAt) announceAchievements();
     return;
   }

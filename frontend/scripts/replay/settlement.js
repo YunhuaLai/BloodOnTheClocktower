@@ -8,6 +8,7 @@ import { findOverlayRole, getShownAlignment } from "../notes/notes-overlay-role.
 import { getRoleByLooseName } from "../notes/notes-storyteller-actions.js";
 import { announceAchievements } from "../achievements/notify.js";
 import { getSettlementDraft, getSettlementLabel } from "./settlement-draft.js";
+import { getSettlementPrefill } from "./settlement-prefill.js";
 
 const details = {reason:"胜负原因", bluffs:"恶魔伪装", storyteller:"说书人备注", reflection:"个人总结"};
 const fields = {initialRole:"初始身份",initialAlignment:"初始阵营",finalRole:"最终身份",finalAlignment:"最终阵营",
@@ -47,13 +48,16 @@ export function openSettlement(game) {
 
 function drawSettlement(root, game) {
   const draft = getSettlementDraft(game);
-  const saved = game.settlement || {};
+  // 保存过的以保存的为准，「未知」也是；预填的随表单一起画出来，所以算在基线（cell.base）里，不是没保存的修改。
+  const prefill = getSettlementPrefill(game);
+  const saved = game.settlement || { winner:prefill.winner };
   const resolveRole = name => getRoleByLooseName(name,game);
   // 有「是X」标记的玩家，真实身份栏写的是他以为的角色：默认填 X 和 X 的阵营。
-  const actual = p => ({finalRole:findOverlayRole(p,resolveRole)?.name || p.trueRole,
+  const actual = p => ({...prefill.initial.get(p.id),finalRole:findOverlayRole(p,resolveRole)?.name || p.trueRole,
     finalAlignment:getShownAlignment(p,resolveRole)});
   const roster = game.players.map(p => saved.players?.find?.(r => r.id === p.id) || actual(p));
   root.innerHTML = `<div data-restored hidden><p></p><button type="button" data-discard>放弃未保存的内容</button></div>
+    ${game.mode === "storyteller" && !game.settlement ? "<p>魔典上能确定的胜方和身份已经填好，请核对。说不准的留空，比如中途换过身份、又查不到首夜记录的玩家。</p>" : ""}
     <p>未知可留空。仅完整备份与私人同步保留结算。基准文件包含真实身份、私人推理输入及醉毒记录，请妥善保管。</p>
     ${input("winner","胜方",saved.winner)}
     ${controls(details,{bluffs:game.storyteller?.bluffs?.join("、"),...saved})}
@@ -93,8 +97,7 @@ function drawSettlement(root, game) {
     else draft.drop();
     for (const cell of restored) cell.mark.hidden = !changed.includes(cell);
     banner.hidden = !restored.some(cell => changed.includes(cell));
-    const button = document.querySelector('[data-notes-action="settlement"]');
-    if (button) button.textContent = getSettlementLabel(game);
+    for (const button of document.querySelectorAll('[data-notes-action="settlement"]')) button.textContent = getSettlementLabel(game);
   }
   keepChanges();
 
