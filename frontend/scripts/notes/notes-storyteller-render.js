@@ -943,14 +943,15 @@ export function renderStorytellerTab(game) {
       ? renderNightOrderPanel(game)
       : renderNightfallBar(game, { isOwnPage: true, ...describePhaseMarks(game) });
   const isUnderWay = !settingUp && !game.endedAt;
-  // While the demon who killed himself tonight has no successor, the guide asks for one: it is not over yet.
-  const ending = isUnderWay && !isSuccessionOpen(game) ? getLikelyEnding(game) : null;
+  const ending = isUnderWay ? getLikelyEnding(game) : null;
+  // While the guide asks who takes over from the demon who killed himself tonight, 红唇女郎 is among its buttons.
+  const heirs = ending?.winner === "good" && !isSuccessionOpen(game) ? getDemonHeirs(game) : {};
   const heir = isUnderWay ? getHeirInPlace(game) : null;
   return `
     <div class="story-console">
       ${renderStorytellerPrivacyBar(game)}
       ${game.endedAt ? renderEndedBar(game) : ""}
-      ${ending && ending.key !== state.notes.ui.ignoredEnding ? renderEndingHint(ending, ending.winner === "good" ? getDemonHeirs(game) : {}) : ""}
+      ${ending && ending.key !== state.notes.ui.ignoredEnding ? renderEndingHint(ending, heirs) : ""}
       ${heir ? renderHeirBar(heir) : ""}
       ${first}
       ${renderStorytellerGrimoire(game, settingUp)}

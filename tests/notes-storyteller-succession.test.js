@@ -28,6 +28,8 @@ const review = (page) => text(page.html().match(/<div class="story-guide-jumps">
 /** The game as it is saved, without the times at which its records were written. */
 const saved = (page) => JSON.parse(JSON.stringify(page.current(), (key, value) => (["updatedAt", "nights"].includes(key) || (key === "acquiredAbilityId" && !value) ? undefined : value)));
 const identity = async (page, seat) => (await page.load("notes/notes-storyteller-identity.js")).getInitialIdentities(page.current()).get(page.player(seat).id);
+/** The hint while the demon may have handed himself on. */
+const HANDED_ON = /没有恶魔存活.*小恶魔死亡时可能传位：有人接任就先在下面把他的真实身份改成小恶魔。/;
 const selfKill = (page, seat = 4) => {
   page.choose("小恶魔", seat);
   page.mark(seat, "夜里死亡");
@@ -43,7 +45,7 @@ test("小恶魔 kills himself: the living minions stand in his step, one tap mak
   page.mark(4, "夜里死亡");
   assert.match(row(page), /^谁接任小恶魔？ 点一名爪牙/);
   assert.deepEqual(heirs(page), ["5号 投毒者", "9号 男爵"], "not the dead one");
-  assert.equal(hint(page), "", "the game is not over: somebody takes over");
+  assert.match(hint(page), HANDED_ON);
 
   page.tap("guide-succeed", "9号");
   assert.deepEqual([page.player(9).trueRole, page.player(9).trueAlignment, page.player(9).newRoleNight, page.player(9).newRoleFirstNight], ["小恶魔", "evil", 2, true]);
@@ -98,9 +100,10 @@ test("the rest of the night: the new demon does not act until the next one, the 
   selfKill(page);
   page.tap("guide-done");
   assert.match(review(page), /4号 小恶魔 · 还没选谁接任小恶魔/);
-  assert.equal(hint(page), "");
+  assert.match(hint(page), HANDED_ON);
   page.goTo("4号 小恶魔");
   page.tap("guide-succeed", "5号");
+  assert.equal(hint(page), "");
   assert.doesNotMatch(review(page), /小恶魔/);
   assert.ok(list(page).some((item) => /^5号 小恶魔 不用处理 今晚刚接任，下一晚才行动$/.test(item)), list(page).join("\n"));
   assert.ok(list(page).some((item) => /^4号 小恶魔 ✓/.test(item)));
@@ -139,6 +142,53 @@ test("the settlement still knows who the new demon was at the start, with or wit
   const again = page.notes.normalizeGame(JSON.parse(JSON.stringify(page.current())), 0);
   const { getInitialIdentities } = await page.load("notes/notes-storyteller-identity.js");
   assert.equal(getInitialIdentities(again).get(page.player(9).id).role, "红唇女郎");
+});
+
+test("the hint that the game may be over goes as somebody takes over, and is back when that is taken back", async (t) => {
+  const page = await open(t, { ...SEATS, 8: "红唇女郎" });
+  selfKill(page);
+  for (const seat of [5, 8, 5]) {
+    const before = hint(page);
+    assert.match(before, HANDED_ON);
+    assert.equal(heirButton(page).length, 0, "红唇女郎 stands in the step, not here as well");
+    page.tap("guide-succeed", `${seat}号`);
+    assert.equal(hint(page), "");
+    page.tap("guide-succeed", `${seat}号`);
+    assert.equal(hint(page), before);
+  }
+  // Nor by day, when it is changed in the grimoire.
+  await toDay(page);
+  assert.match(hint(page), HANDED_ON);
+  await byHand(page, 5, "trueRole", "小恶魔");
+  assert.equal(hint(page), "");
+});
+
+test("who took over began as nobody knows whom, when the first night does not say", async (t) => {
+  const page = await open(t);
+  // Changed on night 2 already, with nothing recorded of the first night.
+  await byHand(page, 5, "trueRole", "男爵");
+  assert.equal((await identity(page, 5)).role, "");
+  selfKill(page);
+  const nights = structuredClone(page.nights());
+  page.tap("guide-succeed", "5号");
+  assert.equal(page.player(5).trueRole, "小恶魔");
+  assert.deepEqual(await identity(page, 5), { role: "", alignment: "" });
+  assert.deepEqual(page.nights(), nights, "and nothing is made up");
+});
+
+test("demon_succession and what the hint reads from the ability say the same", async (t) => {
+  const page = await open(t);
+  const { getHandover } = await page.load("notes/night-effects.js");
+  const found = fs.readdirSync(path.join(LIBRARY, "roles")).filter((name) => fs.readFileSync(path.join(LIBRARY, "roles", name), "utf8").includes("demon_succession"))
+    .map((name) => readRole(name.split("-")[0]))
+    .flatMap((role) => role.abilityData.deduction.worldEffects.filter(({ type }) => type === "demon_succession").map((effect) => ({ role, effect })));
+  assert.ok(found.some(({ role }) => role.name === "小恶魔"));
+  for (const { role, effect } of found) {
+    const expected = { "self_kill_at_night any_minion": { status: "night-dead", type: "minion", isOnce: false }, "demon_death self": null };
+    const kind = `${effect.trigger} ${effect.successor}`;
+    assert.ok(kind in expected, `${role.name}: ${kind} has no buttons yet`);
+    assert.deepEqual(getHandover(role), expected[kind], role.name);
+  }
 });
 
 test("the death or the choice taken back after somebody took over: pointed out until he is changed back", async (t) => {

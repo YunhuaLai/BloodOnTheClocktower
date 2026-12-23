@@ -15,6 +15,9 @@ import { forgetFirstRole, noteFirstRole } from "./notes-storyteller-identity.js"
 //   self_kill_at_night + any_minion   小恶魔夜里选自己并死亡：在他那一步列出存活的爪牙，点一下就把那人的真实身份改过去
 //   demon_death + self                红唇女郎：恶魔死亡时存活人数够，「没有恶魔存活」的提示里给一个按钮
 //
+// 「没有恶魔存活」的提示和赛后结算另按能力文字判断恶魔会不会传位（night-effects.js 的 getHandover），也管没有这项数据的
+// 方古、海德拉等；两边对同一角色说的要一致，由测试检查。
+//
 // 只给按钮，点不点由说书人决定。谁接任了从魔典看出来：和恶魔同一个角色、今晚才换上（newRoleNight）。
 // 撤回要还原换角色前的真实身份、阵营和技能记录，这份底稿只留在内存里、只在同一阶段有效，不进存档；刷新以后不能撤回，
 // 请说书人去魔典里改。
@@ -115,7 +118,7 @@ function readSelfKill({ player, role, realRole }, game) {
   };
 }
 
-/** Whether tonight's demon has killed himself and nobody has taken his place yet: the game is not over for want of one. */
+/** Whether tonight's demon has killed himself and nobody has taken his place yet: the guide asks for a successor. */
 export const isSuccessionOpen = (game) => game.phaseType === "night" && game.players.some((player) => {
   const role = getRealRole(player, game);
   return role && readSelfKill({ player, role }, game)?.isOpen;
