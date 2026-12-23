@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { abilityCausesMalfunction } = require("../scripts/lib/deduction-profile-inference");
 const {
   carryFieldAliases,
+  carryDeathMarks,
   carryToldMarks,
   hasOnlyGeneratedFields,
   inferUsagePattern,
@@ -266,6 +267,16 @@ test("told marks survive a regeneration that keeps the field, and never move to 
   // A new member of a numbered group is told like the first two, but what those are called is theirs.
   const group = (count, mark) => schema(Array.from({ length: count }, (_, index) => ({ key: `seat${index + 1}`, type: "seat", label: "玩家", ...mark })));
   assert.deepEqual(carryToldMarks(group(2, { told: true, toldAs: "镇民" }), group(3)).interactionSchema.result.fields.map((field) => field.toldAs), ["镇民", "镇民", undefined]);
+});
+
+test("who dies of the choice stays marked on a target seat that comes out the same", () => {
+  const schema = (...fields) => ({ interactionSchema: { target: { fields }, result: { fields: [] } } });
+  const after = carryDeathMarks(
+    schema({ key: "seat", type: "seat", label: "选择对象", dies: "maybe" }, { key: "role", type: "role", label: "选择角色" }),
+    schema({ key: "seat", type: "seat", label: "选择对象", required: true }, { key: "seat2", type: "seat", label: "选择2" }));
+  assert.deepEqual(after.interactionSchema.target.fields, [
+    { key: "seat", type: "seat", label: "选择对象", dies: "maybe", required: true }, { key: "seat2", type: "seat", label: "选择2" },
+  ]);
 });
 
 test("a longer numbered group is told as a whole", () => {

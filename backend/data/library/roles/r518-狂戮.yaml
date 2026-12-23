@@ -87,6 +87,7 @@ abilityData:
         - key: guess_seat
           type: seat
           label: 猜测对象
+          dies: maybe
           required: false
           optionsSource: null
           options: null

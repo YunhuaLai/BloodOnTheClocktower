@@ -14,7 +14,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { ROLES_DIR, SCRIPTS_DIR, readYamlCollection, writeYamlFile } = require("./lib/library-io");
 const { hasHandReviewedAbilityData } = require("./lib/ability-review");
-const { carryFieldAliases, carryToldMarks, hasOnlyGeneratedFields, makeRoleAbilityData } = require("./lib/ability-generator");
+const { carryDeathMarks, carryFieldAliases, carryToldMarks, hasOnlyGeneratedFields, makeRoleAbilityData } = require("./lib/ability-generator");
 const { isHandWrittenProfile, keepWorldEffects } = require("./lib/deduction-profile-inference");
 
 const REPORT_FILE = path.join(__dirname, "..", "tmp", "generated-ability-data.md");
@@ -47,7 +47,7 @@ function regenerateRole(role, nightOrders) {
   };
   const { id, englishName, name, ...abilityData } = makeRoleAbilityData(role, officialRole);
   // Saved notes use the old keys: renamed fields keep them as aliases.
-  const regenerated = carryToldMarks(role.abilityData, carryFieldAliases(role.abilityData, abilityData));
+  const regenerated = carryDeathMarks(role.abilityData, carryToldMarks(role.abilityData, carryFieldAliases(role.abilityData, abilityData)));
   // A hand-written profile is kept as written, as sync-deduction-profiles.js keeps it.
   const previous = role.abilityData?.deduction;
   const deduction = isHandWrittenProfile(previous, { ...role.abilityData, id: role.id })

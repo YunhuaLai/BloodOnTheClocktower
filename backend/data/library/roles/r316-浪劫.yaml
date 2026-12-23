@@ -97,6 +97,7 @@ abilityData:
         - key: second_seat
           type: seat
           label: 第二名（白天被邪恶提名才死）
+          dies: maybe
           required: false
           optionsSource: null
           options: null

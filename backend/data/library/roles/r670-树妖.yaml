@@ -87,6 +87,7 @@ abilityData:
         - key: seat1
           type: seat
           label: 选择1
+          dies: maybe
           required: true
           optionsSource: null
           options: null
@@ -99,6 +100,7 @@ abilityData:
         - key: seat2
           type: seat
           label: 选择2
+          dies: maybe
           required: true
           optionsSource: null
           options: null

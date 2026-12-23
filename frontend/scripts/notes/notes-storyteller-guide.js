@@ -1,6 +1,7 @@
 import { getDraftOrPlayer, clampNumber, onNotesSpaceChange } from "../notes-state.js";
 import { typeLabels } from "../state.js";
 import { escapeHtml } from "../utils.js";
+import { hasUnknownMalfunction, isHiddenDeath } from "./night-effects.js";
 import { nightReview } from "./night-review.js";
 import { formatPhaseLabel, getMaxSeatNumber } from "./notes-core.js";
 import {
@@ -19,6 +20,15 @@ import { asOverlayRole, isPretendAbility } from "./notes-overlay-role.js";
 import { getOpenSeatPickerKey, getSeatPickerKey, renderSeatPicker, setOpenSeatPickerKey } from "./notes-role-info-seat-picker.js";
 import { isStoryShielded } from "./notes-story-shield.js";
 import { getRoleByLooseName } from "./notes-storyteller-actions.js";
+import {
+  applyMark,
+  describeEndingMarks,
+  describeOpenMarks,
+  diedAfterwards,
+  findMarkRow,
+  getMarkRows,
+  renderMarkRows,
+} from "./notes-storyteller-guide-marks.js";
 import { getStepKey } from "./notes-storyteller-guide-steps.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
 import { isScreenSettling, markScreenChange } from "./notes-storyteller-tap-guard.js";
@@ -30,6 +40,8 @@ import { createTruthRowRenderer } from "./notes-storyteller-truth-render.js";
 // - message: 实际告知 as rewritten by hand; blank means "as recorded" (see formatToldMessage).
 // - target: a target in words, for abilities without fields and in games from before the two were joined.
 // The key of a step is [player id, role id]; the fabled roles in play have no player ([null, role id]) and only a status.
+// Whom a step killed or poisoned is marked on the players themselves; game.storyteller.marks says which step did it
+// (night-marks.js).
 
 const isBlank = (value) => !String(value ?? "").trim();
 const isSeatField = (field) => ["seat", "player"].includes(field?.type);
@@ -386,7 +398,19 @@ function renderFabledStep(item, step, index) {
   `;
 }
 
-function renderStep(item, game, step, index) {
+const getNightForms = (items, game) => items.map((item) => (item.player ? buildNightRecord(item, game).form : null));
+
+// What there is no button for. A role that poisons or intoxicates, but whose data does not say whom and how long; and
+// a death that nobody is to know of: marked, the public screen would show it.
+function renderMarkHint({ role, realRole }) {
+  if (realRole && isPretendAbility(realRole)) return "";
+  return [
+    hasUnknownMalfunction(role) ? "他的能力会让人中毒或醉酒：谁、多久，请在魔典里手动标记，到期也要手动恢复。" : "",
+    isHiddenDeath(role) ? "死者会被当作存活：不要在魔典标死亡，公共屏幕会显示出来，请自己记下。" : "",
+  ].filter(Boolean).map((text) => `<p class="story-guide-note">${text}</p>`).join("");
+}
+
+function renderStep(item, game, step, index, markRows) {
   if (item.fabled) {
     openedStep = "";
     return renderFabledStep(item, step, index);
@@ -421,13 +445,22 @@ function renderStep(item, game, step, index) {
     <p class="story-guide-reminder">${escapeHtml(getStepReminder(item))}</p>
     ${renderNightRecord(item, game, record)}
     ${!form.rows.length || !isBlank(step.target) ? renderWrittenTarget(item, game, step.target || "", form.rows.length > 0) : ""}
+    ${renderMarkRows(markRows)}
+    ${renderMarkHint(item)}
     ${renderToldMessage(item, form, step.message, formatToldMessage(form))}
   `;
 }
 
-function renderWalked(saved) {
+// What a confirmed step chose and nobody has marked yet can be marked here, without going back to the step.
+function renderWalked(saved, game, items, keys, markRows) {
+  const open = markRows.flatMap((rows, index) => saved.steps?.[keys[index]]?.status !== "done" ? [] : rows
+    .filter((row) => row.isOpen)
+    .map((row) => ({ ...row, note: [getStepLabel(items[index]), row.note].filter(Boolean).join("：") })));
+  const ending = describeEndingMarks(game);
   return `
     <div class="story-guide-title"><h3>${saved.finished ? "本夜已结束" : "本夜步骤都处理完了"}</h3></div>
+    ${open.length ? `<p class="story-step-hint">这些和魔典对不上：</p>${renderMarkRows(open)}` : ""}
+    ${ending ? `<p class="story-step-hint">天亮时恢复：${escapeHtml(ending)}</p>` : ""}
     <p class="story-guide-reminder">天亮前核对状态到期和特殊规则，手动更新标记。</p>
   `;
 }
@@ -446,8 +479,9 @@ function formatStepRecord(item, game, step) {
 
 // 天亮前核对. Confirming a step takes one tap, so one confirmed without the target or the result it asks for
 // is pointed out. What was only written in words (in games from before the two were joined) counts too.
-function reviewNight(items, keys, steps = {}, game) {
-  const checked = items.map((item, index) => {
+function reviewNight(items, keys, steps = {}, game, markRows) {
+  const checked = items.map((entry, index) => {
+    const item = entry.player && entry.dormantReason && diedAfterwards(entry, index, keys, game) ? { ...entry, dormantReason: "" } : entry;
     const note = getStepNote(item);
     if (!item.player || item.dormantReason) return { ...item, note, name: getStepName(item) };
     const step = steps[keys[index]] || {};
@@ -460,6 +494,7 @@ function reviewNight(items, keys, steps = {}, game) {
       note,
       missingTarget: isBlank(step.target) && targets.length > 0 && !targets.some(isFilled),
       missingResult: gap === "none" && !isBlank(step.message) ? "" : gap,
+      missingMark: describeOpenMarks(markRows[index], game),
     };
   });
   return nightReview(checked, keys, steps);
@@ -475,7 +510,9 @@ export function renderGuide(game, nightRoles) {
   const affected = game.players
     .filter((player) => ["drunk", "poisoned"].includes(player.condition))
     .map((player) => `${player.seat}号${player.condition === "drunk" ? "醉酒" : "中毒"}`);
-  const review = reviewNight(items, keys, saved.steps, game);
+  const markRows = getMarkRows(items, keys, getNightForms(items, game), game);
+  // Once every step is done, what is not marked is asked above the review, with its buttons.
+  const review = reviewNight(items, keys, saved.steps, game, walked ? keys.map(() => []) : markRows);
   const dayLabel = formatPhaseLabel("day", game.phaseNumber);
   const previous = walked ? keys[keys.length - 1] : keys[index - 1];
   const reviewButtons = `
@@ -506,7 +543,7 @@ export function renderGuide(game, nightRoles) {
       <span>醉毒：${escapeHtml(affected.join("、") || "无")}</span>
     </div>
     <div class="story-guide-body">
-      ${item ? renderStep(item, game, saved.steps?.[current] || {}, index) : renderWalked(saved)}
+      ${item ? renderStep(item, game, saved.steps?.[current] || {}, index, markRows[index]) : renderWalked(saved, game, items, keys, markRows)}
       ${walked ? reviewButtons + steps : ""}
     </div>
     <div class="story-guide-actions">
@@ -621,8 +658,17 @@ export function runNightGuide(game, action, button) {
   const saved = game.storyteller.nights?.[game.phaseNumber] || {};
   const steps = saved.steps || {};
   const { keys, pending } = nightProgress(items, saved);
+  const markRows = getMarkRows(items, keys, getNightForms(items, game), game);
+  if (action === "guide-mark") {
+    const row = findMarkRow(markRows.flat(), button);
+    if (!row) return "";
+    applyMark(game, row, button.dataset.mark);
+    // Someone's death may bring in a step before this one (守鸦人): the guide stays where it is.
+    if (root.dataset.step) (game.storyteller.nights ||= {})[game.phaseNumber] = { ...saved, steps, cursor: root.dataset.step };
+    return "step";
+  }
   if (action === "guide-finish") {
-    const review = reviewNight(items, keys, steps, game).map((entry) => entry.label);
+    const review = reviewNight(items, keys, steps, game, markRows).map((entry) => entry.label);
     const question = `已核对状态到期，结束本夜并进入${formatPhaseLabel("day", game.phaseNumber)}？`;
     if (!window.confirm([...review, question].join("\n"))) return "";
   }

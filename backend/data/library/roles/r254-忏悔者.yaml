@@ -90,6 +90,7 @@ abilityData:
         - key: seat1
           type: seat
           label: 恶魔选择1（改变能力后）
+          dies: tonight
           required: false
           optionsSource: null
           options: null
@@ -100,6 +101,7 @@ abilityData:
         - key: seat2
           type: seat
           label: 恶魔选择2（改变能力后）
+          dies: tonight
           required: false
           optionsSource: null
           options: null

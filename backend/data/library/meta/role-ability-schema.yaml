@@ -375,6 +375,12 @@ usageRules:
     (空中飞人 learns one player of each type). Leave it out where the player must not learn which is which
     (洗衣妇 候选1 / 候选2). An empty one is skipped when it is not required, because there may be none to tell.
   - >-
+    dies is an optional, hand-set attribute on target seat fields: does the player chosen here die tonight? The
+    night guide reads that from the ability text and offers 夜里死亡 / 没有死亡 for them; dies is only for the roles
+    whose text it reads wrong (浪劫 second_seat, 画皮). tonight: they do, and the guide asks at dawn when neither
+    was pressed. maybe: it depends, so the buttons are there but nothing is asked. never: no buttons. The
+    deduction does not read it.
+  - >-
     required on a result field is what the night guide asks for at dawn when a step was confirmed without it.
     It does not ask while the ability need not have told anything: once_per_game and not used; and after the
     first night, usagePattern variable (赏金猎人: only when his player died) or activationMode conditional. So a

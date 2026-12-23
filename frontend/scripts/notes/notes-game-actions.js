@@ -6,6 +6,7 @@ import { getNotesSpaceId } from "../notes-state.js";
 import { acknowledgeLegacyNotesChange, clampNumber, clearLegacyNotesCopies, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, createLegacyCopiesBackup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getLegacyNotesCleanup, getDefaultTravellerJoinedDay, getNotesSpaceToken, getUnreadGames, importNotesBackup, previewNotesImport, markNotesSetupDraftEdited, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getGameScript, getSetupFabledRoleOptions, isFabledRole, isTravellerRole } from "../notes-claims.js";
 import { remapGameSeats } from "./notes-seat-remap.js";
+import { endMarks, settleMarks } from "./notes-storyteller-guide-marks.js";
 import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
 import { findAcquiredRole } from "./notes-acquired-abilities.js";
 import { createNominationRecord, getDayRecord, normalizeAliveCount, normalizeSeatValue, syncAutoExecutionStatuses, touchDayPublicRecord } from "./notes-day-records.js";
@@ -578,6 +579,7 @@ export function addTimelineEntry() {
 function commitDayRecordEdit(game, record) {
   touchDayPublicRecord(record);
   syncAutoExecutionStatuses(game);
+  settleMarks(game);
   saveNotesState();
   renderNotesPage();
 }
@@ -642,6 +644,7 @@ export function deleteNominationRecord(dayNumber, nominationId) {
   const [removed] = record.nominations.splice(index, 1);
   touchDayPublicRecord(record);
   syncAutoExecutionStatuses(game);
+  settleMarks(game);
   // Recorded first: the offer carries the history's count from after the deletion, so that anything
   // else changing afterwards takes it away.
   saveNotesState();
@@ -816,6 +819,7 @@ export function addTravellerToGame(value, joinedDay = null) {
   game.travellerRoleIds = [...new Set([...(game.travellerRoleIds || []), role.id])];
   // One more player raises the support an exile needs (half of everyone): the exiles follow.
   syncAutoExecutionStatuses(game);
+  settleMarks(game);
   state.notes.ui.selectedPlayerId = traveller.id;
   state.notes.ui.activeTab = game.mode === "storyteller" ? "storyteller" : "players";
   game.timeline.unshift({
@@ -934,6 +938,7 @@ export function removeTravellerFromGame(playerId) {
   }
 
   applyTravellerRemoval(game, player);
+  settleMarks(game);
   if (state.notes.ui.selectedPlayerId === playerId) {
     state.notes.ui.selectedPlayerId = getSelectedPlayerIdForGame(game);
   }
@@ -1137,6 +1142,7 @@ export function setGamePhase(game, phaseType, phaseNumber) {
   if (toIndex > fromIndex && (game.phaseType === "day" || toIndex - fromIndex > 1)) {
     game.players.forEach(player => { player.newRoleFirstNight = false; });
   }
+  if (toIndex > fromIndex) endMarks(game);
   return true;
 }
 

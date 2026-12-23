@@ -839,6 +839,48 @@
   resize: vertical;
 }
 
+/* Whom the step killed or poisoned: a name and its buttons on one line, what to look out for under the name. */
+.story-guide-marks {
+  display: grid;
+  gap: 6px;
+}
+
+.story-guide-mark {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.story-guide-mark p {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.story-guide-mark strong {
+  font-size: 14px;
+}
+
+.story-guide-mark span,
+.story-guide-note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.story-guide .story-guide-mark .secondary-link {
+  flex: none;
+  padding-inline: 10px;
+}
+
+.story-guide .story-guide-mark .secondary-link[aria-pressed="true"] {
+  color: var(--on-fill);
+  background: var(--teal);
+  border-color: var(--teal);
+}
+
 .story-guide-message {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
