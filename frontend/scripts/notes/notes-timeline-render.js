@@ -702,12 +702,12 @@ function renderComposeEntry(game) {
   `;
 }
 
-// 隐私遮罩开着时，时间线只剩公开的提名、投票和处决；这里说明其余的去了哪里。
+// 私密信息隐藏时，时间线只剩公开的提名、投票和处决；这里说明其余的去了哪里。
 function renderShieldedNotice() {
   return `
     <section class="story-privacy-shield">
       <strong>私密记录已隐藏</strong>
-      <p>技能记录、私人笔记和「记一条」在关闭遮罩后恢复，公开的提名和处决照常记录。</p>
+      <p>技能记录、私人笔记和「记一条」在显示私密信息后恢复，公开的提名和处决照常记录。</p>
       <button type="button" class="secondary-link" data-notes-action="toggle-story-privacy">显示私密信息</button>
     </section>
   `;

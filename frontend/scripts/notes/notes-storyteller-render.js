@@ -162,7 +162,7 @@ function renderStorytellerPrivacyBar(game) {
     <section class="story-privacy-bar${hidden ? " is-active" : ""}">
       <p>
         <strong>${hidden ? "私密信息已遮挡" : "私密信息可见"}</strong>
-        <span>${hidden ? "身份、伪装、标记、夜间流程和时间线里的私密记录均已隐藏。" : "递手机或共享屏幕前建议开启遮罩。"}</span>
+        <span>${hidden ? "身份、伪装、标记、夜间流程和时间线里的私密记录均已隐藏。" : "要遮住整页，用右上角的防窥。"}</span>
       </p>
       <div class="story-privacy-actions">
         <button
@@ -170,7 +170,7 @@ function renderStorytellerPrivacyBar(game) {
           class="${hidden ? "primary-link" : "secondary-link"}"
           data-notes-action="toggle-story-privacy"
           aria-pressed="${hidden ? "true" : "false"}"
-        >${hidden ? "显示私密信息" : "开启隐私遮罩"}</button>
+        >${hidden ? "显示私密信息" : "隐藏私密信息"}</button>
         <button type="button" class="secondary-link" data-notes-action="share-game" data-sheet-trigger="share">分享</button>
         <button type="button" class="secondary-link" data-notes-action="go-home">返回房间</button>
       </div>
@@ -926,7 +926,7 @@ export function renderStorytellerTab(game) {
         ${renderStorytellerPrivacyBar(game)}
         <section class="story-privacy-shield">
           <strong>说书人私密内容已隐藏</strong>
-          <p>关闭遮罩后恢复魔典、伪装、开局备注和夜间行动。</p>
+          <p>点「显示私密信息」后恢复魔典、伪装、开局备注和夜间行动。</p>
         </section>
       </div>
     `;

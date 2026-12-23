@@ -1,4 +1,4 @@
-// 隐私遮罩要盖住整局页面，不只是「说书人」一页，撤销也不能撤掉它；重新分配身份先问一句；没保存的结算关掉窗口也还在。
+// 「隐藏私密信息」要盖住整局页面，不只是「说书人」一页，撤销也不能撤掉它；重新分配身份先问一句；没保存的结算关掉窗口也还在。
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -65,6 +65,24 @@ test("the shield hides the storyteller's records in 时间线 and keeps the publ
   page.tap("toggle-story-privacy");
   assert.equal(shielded(), false);
   assert.match(page.app.innerHTML, /机密笔记/, "nothing was removed");
+});
+
+test("the card names its button for what it does, and says where to cover the whole page", async (t) => {
+  const page = await open(t);
+  const card = () => page.app.innerHTML.match(/<section class="story-privacy-bar[\s\S]*?<\/section>/)[0];
+  const button = () => page.buttons().find((item) => item.dataset.notesAction === "toggle-story-privacy").textContent;
+  assert.match(card(), /要遮住整页，用右上角的防窥。/);
+  assert.ok(page.buttons().some((item) => item.dataset.notesAction === "privacy" && item.textContent === "防窥"), "which is there");
+  assert.equal(button(), "隐藏私密信息");
+  page.tap("toggle-story-privacy");
+  assert.equal(button(), "显示私密信息");
+
+  // The old name is gone from everything that is shown; comments may still say 遮罩.
+  const scripts = path.resolve(__dirname, "../frontend/scripts");
+  const shown = fs.readdirSync(scripts, { recursive: true }).filter((name) => name.endsWith(".js"))
+    .flatMap((name) => fs.readFileSync(path.join(scripts, name), "utf8").split(/\r?\n/)
+      .filter((line) => /遮罩/.test(line) && !/^\s*(?:\/\/|\/?\*)/.test(line)).map((line) => `${name}: ${line.trim()}`));
+  assert.deepEqual(shown, []);
 });
 
 test("a player's own game is never shielded, though it was as a storyteller's", async (t) => {

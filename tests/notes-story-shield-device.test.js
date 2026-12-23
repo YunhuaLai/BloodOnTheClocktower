@@ -1,4 +1,4 @@
-// 隐私遮罩的开关只留在这台设备上：不进对局、云同步、分享和备份；刷新后还在；旧存档里开着的接过来一次。
+// 「隐藏私密信息」的开关只留在这台设备上：不进对局、云同步、分享和备份；刷新后还在；旧存档里开着的接过来一次。
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -116,7 +116,7 @@ test("a shield that could not be stored says so, until the next save that works 
   const { page, refresh } = await openShield(t);
   const { notes, app } = page;
   t.mock.method(console, "warn", () => {});
-  const warning = /隐私遮罩没有保存到本机/;
+  const warning = /「隐藏私密信息」没有保存到本机/;
   notes.saveNotesState({ immediate: true });
   const { setItem } = global.window.localStorage;
   global.window.localStorage.setItem = () => { throw new Error("QuotaExceededError"); };
@@ -158,7 +158,7 @@ test("that warning comes before one that loses nothing, and gives way to one abo
   assert.match(app.innerHTML, /部分笔记需要更新应用/);
   global.window.localStorage.setItem = () => { throw new Error("QuotaExceededError"); };
   page.tap("toggle-story-privacy");
-  assert.match(app.innerHTML, /隐私遮罩没有保存到本机/);
+  assert.match(app.innerHTML, /「隐藏私密信息」没有保存到本机/);
   page.current().title = "没存上的修改";
   assert.equal(notes.saveNotesState({ immediate: true }), false);
   page.render();
