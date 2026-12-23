@@ -7,6 +7,7 @@ import {
   actsWhenDead,
   diesByProxy,
   getDeathFields,
+  getDefences,
   getMalfunctions,
   getUnknownVictimCells,
   getVictimCells,
@@ -137,14 +138,16 @@ const isKeptDeath = (mark, game) =>
 const getKeeper = (playerId, marks, game) =>
   readKey(marks.find((mark) => mark.playerId === playerId && isKeptDeath(mark, game))?.by);
 
-/** Whether the player really has the ability of `role`: by their character, or gained (获得能力). */
-function holdsRole(player, role, game) {
+/** The roles whose abilities the player really has: by their character, or gained (获得能力). */
+function getHeldRoles(player, game) {
   const resolve = (name) => getRoleByLooseName(name, game);
   const cover = findOverlayRole(player, resolve);
   const gained = getCurrentAcquiredAbilities(player, game, "storyteller").filter(({ status }) => status !== "pending");
   return [cover, isPretendAbility(cover) ? null : resolve(player.trueRole), ...gained.map((item) => findAcquiredRole(item.role))]
-    .some((item) => item?.id === role.id);
+    .filter(Boolean);
 }
+
+const holdsRole = (player, role, game) => getHeldRoles(player, game).some((item) => item.id === role.id);
 
 const isMarkedWithout = (player, role) => !isUsedOnce(role) &&
   splitMarkers(player.storytellerNotes).some((marker) => /^(?:失去|没有|无)(?:能力|技能)$/.test(marker));
@@ -162,6 +165,19 @@ function getHindrance(player, role, marks, game, except = "") {
     return `已${LABELS[player.condition]}`;
   }
   return "";
+}
+
+/**
+ * What in the target's own abilities speaks against what `actor` does to them (士兵, 水手, 镇长), as lines to read before
+ * they are marked. Nothing is decided here: the ability may not work now, or its condition not be met.
+ */
+function describeDefences(target, actor, game, isDeath) {
+  return [...new Map(getHeldRoles(target, game).map((role) => [role.id, role])).values()].flatMap((role) => {
+    const unsure = isImpaired(target) ? `，但他已${LABELS[target.condition]}，能力可能无效` : isMarkedWithout(target, role) ? "，但标了失去能力，可能无效" : "";
+    // Said of 他, unless the sentence speaks of somebody else by that word: then it is quoted.
+    return getDefences(role, actor, isDeath).map((sentence) =>
+      `${role.name}：${sentence.replaceAll("其他", "").includes("他") ? `「${sentence}」` : sentence.replaceAll("你", "他")}${unsure}`);
+  });
 }
 
 /** Why the player does not have the ability of `role` now, "" when they do. */
@@ -665,6 +681,7 @@ export function getMarkRows(items, keys, forms, game) {
       playerId: target.id, by, night, kinds, on: markOf(target, kinds, values.by)?.kind || "",
       label: target === player ? `自己 ${nameOf(target, game)}` : nameOf(target, game), ...values,
     });
+    const defences = (target, isDeath) => (target === player ? [] : describeDefences(target, role, game, isDeath));
     const rows = [];
 
     // Who dies: the chosen, whoever chose (赌徒), and those an earlier choice of this step has doomed (普卡).
@@ -686,7 +703,7 @@ export function getMarkRows(items, keys, forms, game) {
       rows.push(rowOf(target, ["dead", "spared"], {
         isOpen: !on && sure === "tonight" && !isProxied && isAble,
         asks: "死亡",
-        note: [isProxied && !on ? `他是${type}：成功时由别人代替他死亡，请按能力手动标` : "", doomed.includes(target) ? "上次中毒，标完就恢复健康" : "", ...(on ? [] : [...protectors(target, index), describeOutcome(target, "dead", by)])].filter(Boolean).join("；"),
+        note: [isProxied && !on ? `他是${type}：成功时由别人代替他死亡，请按能力手动标` : "", doomed.includes(target) ? "上次中毒，标完就恢复健康" : "", ...(on ? [] : [...defences(target, true), ...protectors(target, index), describeOutcome(target, "dead", by)])].filter(Boolean).join("；"),
       }));
     });
 
@@ -746,6 +763,7 @@ export function getMarkRows(items, keys, forms, game) {
           isOpen: !isSettled(target) && sure === "yes" && (late ? late.isOpen && !item.dormantReason : isAble), asks: LABELS[state], state,
           note: [
             reason,
+            ...(on ? [] : defences(target, false)),
             on?.kind === "well" ? "" : describeForGood(effect, role, state),
             on ? describeWait(on, role, now || ownLoss) : late?.note ?? describeOutcome(target, state, by),
           ].filter(Boolean).join("；"),

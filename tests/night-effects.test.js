@@ -79,6 +79,45 @@ test("a death that nobody sees, and one that somebody else dies instead", async 
   assert.ok(roles.length > 0);
 });
 
+test("what a player's own ability has against being killed or poisoned, read from the ability text", async () => {
+  const { getDefences, role } = await setUp();
+  const imp = role("r021");
+  const [demonOnly, always] = [{ demon: true, death: false }, { demon: true, death: true }];
+  const expected = {
+    r011: demonOnly, // 士兵
+    r659: demonOnly, // 树翁: 「不会受到恶魔技能效果的影响」
+    r485: demonOnly, // 邪教徒: 「将要被恶魔杀死时…让他代替你死亡」
+    r012: always, // 镇长
+    r512: always, // 银匠
+    r500: always, // 大小姐
+    r024: always, // 水手
+    r035: always, // 弄臣
+    r251: always, // 马车邮差: 「不会因除自身能力以外的原因而死亡」
+    r499: always, // 司机
+    r604: always, // 上帝信徒
+    r640: always, // 复仇者
+    r649: always, // 竹子
+  };
+  const minion = { type: "minion", ability: "每个夜晚*，你要选择一名玩家：他死亡。" };
+  Object.entries(expected).forEach(([id, { demon, death }]) => {
+    const name = `${id} ${role(id).name}`;
+    assert.equal(getDefences(role(id), imp, true).length, Number(demon), `${name}, killed by a demon`);
+    assert.equal(getDefences(role(id), minion, true).length, Number(death), `${name}, killed by a minion`);
+    // Poisoned: only an ability against demons as such says anything of that.
+    assert.equal(getDefences(role(id), imp, false).length, Number(["r011", "r659"].includes(id)), `${name}, poisoned by a demon`);
+    assert.deepEqual(getDefences(role(id), minion, false), [], `${name}, poisoned by a minion`);
+    // 「他死亡，即使因为任何原因让他不会死亡」.
+    ["r042", "r4123", "r560", "r615"].forEach((killer) => assert.deepEqual(getDefences(role(id), role(killer), true), [], `${name}, killed by ${killer}`));
+  });
+  assert.deepEqual(getDefences(role("r011"), imp, true), ["恶魔的负面能力对你无效"]);
+  assert.deepEqual(getDefences(role("r499"), imp, true), ["每个夜晚*，你要选择除你以外的一名存活玩家：如果他是镇民，今晚你不会死亡"]);
+  assert.equal(getDefences(role("r011"), role("r642"), true).length, 1, "阎罗 kills whatever protects him, but on the third night, not whom he chooses tonight");
+  // Only an execution, only somebody else, only a poison; dead and taken for alive; and none at all.
+  ["r428", "r655", "r030", "r130", "r212", "r044", "r377", "r005", "r021"].forEach((id) =>
+    assert.deepEqual(getDefences(role(id), imp, true), [], `${id} ${role(id).name}`));
+  assert.deepEqual([getDefences(null, imp, true), getDefences(role("r011"), null, true)], [[], []]);
+});
+
 test("who poisons or intoxicates without the data saying how long, read from the ability text", async () => {
   const { hasUnknownMalfunction, getUnknownVictimCells, role } = await setUp();
   const found = (ids) => ids.filter((id) => hasUnknownMalfunction(role(id)));

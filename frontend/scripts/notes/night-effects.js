@@ -197,6 +197,32 @@ export function getUnknownVictimCells(role, cells) {
 export const isProtector = (role) => !/处决/.test(role?.ability || "") &&
   (role?.abilityData?.interactionSchema?.target?.fields || []).some((field) => isSeatField(field) && /保护|守护/.test(field.label));
 
+// What a player's own ability may have against being killed at night, or against what a demon does to them.
+const DEFENCES = {
+  // 士兵 「恶魔的负面能力对你无效」, 树翁 「你不会受到恶魔技能效果的影响」. A demon is an evil character as well (咒狐).
+  demon: /(?:恶魔|邪恶(?:角色|玩家)|(?:所有|其他)角色)的(?:负面)?(?:能力|技能)[^，]*对你无效|你(?:不会受到?恶魔|不会被恶魔|免疫恶魔)/,
+  // 水手 「你不会死亡」, 司机 「今晚你不会死亡」, 马车邮差 「你不会因除自身能力以外的原因而死亡」; not 「他不会死亡」 of somebody else.
+  death: /(?:^|[，：）])(?:本局游戏|今晚|当晚|从此)?你(?:今晚|当晚|在?夜晚)?不会(?:在夜晚)?(?:因[^，]*以外的原因而?)?死亡/,
+  // 镇长 「可能会有一名其他玩家代替你死亡」.
+  proxy: /代替你死亡/,
+};
+// 刺客: 「他死亡，即使因为任何原因让他不会死亡」, of this very night's death (not 阎罗: 「如果他明天白天…」).
+const spares = (role) => !clean(role?.ability).split(/[。；]/).some((sentence) =>
+  /即使[^，]*不会死亡/.test(sentence) && !LATER.test(sentence));
+
+/**
+ * The sentences of `role`, held by whoever is chosen, that may keep them from what `actor` does to them tonight: from
+ * dying (`isDeath`) or from being poisoned, which only an ability against demons does. Only the text is read: whether its
+ * condition is met is for the storyteller to judge.
+ */
+export function getDefences(role, actor, isDeath) {
+  if (isDeath && !spares(actor)) return [];
+  const patterns = [...(actor?.type === "demon" ? [DEFENCES.demon] : []), ...(isDeath ? [DEFENCES.death, DEFENCES.proxy] : [])];
+  return clean(role?.ability).replace(/（[^）]*）/g, "").split(/[。；]/)
+    // 邪教徒 「将要被恶魔杀死时」: not by anybody else.
+    .filter((sentence) => !/处决|白天/.test(sentence) && (actor?.type === "demon" || !/被恶魔/.test(sentence)) && patterns.some((pattern) => pattern.test(sentence)));
+}
+
 /** Whether a minion the role kills keeps the ability (亡骨魔), and so whatever it is doing to others. */
 export const keepsMinionAbility = (role) => /爪牙[^。]{0,8}保留[^。]{0,3}能力/.test(clean(role?.ability));
 
