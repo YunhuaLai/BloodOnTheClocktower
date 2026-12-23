@@ -80,6 +80,14 @@ function getKinds(kind) {
   return [kind];
 }
 
+function getHost(url) {
+  try {
+    return new URL(String(url).trim()).hostname;
+  } catch {
+    return "";
+  }
+}
+
 function getUrlExtension(url) {
   try {
     const extension = path.extname(new URL(url).pathname).toLowerCase();
@@ -115,7 +123,7 @@ function buildJobs(data, options) {
       .getItems(data)
       .filter((item) => item?.id && isRemoteImage(item.image))
       .filter((item) => !options.id || item.id === options.id)
-      .filter((item) => !options.host || new URL(String(item.image).trim()).hostname === options.host);
+      .filter((item) => !options.host || getHost(item.image) === options.host.toLowerCase());
 
     return items.map((item) => ({
       id: item.id,

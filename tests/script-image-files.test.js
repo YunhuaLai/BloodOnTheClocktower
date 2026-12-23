@@ -19,9 +19,10 @@ test("every stored picture belongs to one script, which shows it", () => {
     const { name: id, ext } = path.parse(file);
     assert.match(sources.get(id) || "", /^https:\/\//, `${file}: the YAML keeps the address it came from`);
     assert.equal(shown.get(id), `/assets/scripts/${file}`);
-    assert.equal(ext, ".jpg", file);
     const content = fs.readFileSync(path.join(directory, file));
-    assert.equal(content.readUInt16BE(0), 0xffd8, `${file} is not a JPEG`);
+    // A photo is a .jpg and fills its box; a logo is a .webp and is shown whole (frontend/scripts/script-image.js).
+    const type = content.readUInt16BE(0) === 0xffd8 ? ".jpg" : content.toString("latin1", 8, 12) === "WEBP" ? ".webp" : "neither";
+    assert.equal(ext, type, file);
     assert.ok(content.length < 300 * 1024, `${file} is ${Math.round(content.length / 1024)} KB`);
   }
 });

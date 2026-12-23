@@ -1213,6 +1213,13 @@ a.keyword-chip:hover {
   background: var(--surface-3);
 }
 
+/* A script's logo, stored without a background: the whole of it, not a cut-out of its middle. */
+.script-card img.script-image-logo,
+.detail-image.script-image-logo {
+  padding: 16px;
+  object-fit: contain;
+}
+
 /* No picture, or one that could not be loaded (scripts/script-image.js): the script's initial, at the picture's size. */
 .script-image-missing {
   display: grid;
