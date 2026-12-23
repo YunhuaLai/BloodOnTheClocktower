@@ -557,12 +557,13 @@ export function finishPlayerEdit() {
   return true;
 }
 
-export function persistPlayerDraft(playerId, historyGroup) {
+/** Puts the draft of the player into the game, without saving the game. Returns whether there was one. */
+function commitPlayerDraft(playerId) {
   const game = getActiveGame();
   const player = game?.players.find((item) => item.id === playerId);
   const draft = getPlayerDraft(playerId);
   if (!player || !draft) {
-    return;
+    return false;
   }
 
   const savedDraft = clonePlayerForDraft(draft);
@@ -578,7 +579,40 @@ export function persistPlayerDraft(playerId, historyGroup) {
   // Saved, so the draft is done: a draft left behind would later write stale values (seat, status set from
   // the timeline) back over the player.
   clearPlayerDraft(playerId);
-  saveNotesState({ historyGroup });
+  return true;
+}
+
+export function persistPlayerDraft(playerId, historyGroup) {
+  if (commitPlayerDraft(playerId)) saveNotesState({ historyGroup });
+}
+
+// What changing 真实身份 changes along with it.
+const CHARACTER_FIELDS = ["trueRole", "trueAlignment", "trueAlignmentManual", "newRoleFirstNight", "newRoleNight", "roleInfo"];
+
+/** The player's character as it is now, to put it back later. */
+export const copyCharacter = (player) => structuredClone(Object.fromEntries(CHARACTER_FIELDS.map((field) => [field, player[field]])));
+
+/**
+ * Another character in the course of the game (接任恶魔), as if chosen in the player's sheet, but that the alignment does
+ * not change with it. The caller saves the game.
+ */
+export function changeCharacter(playerId, roleName) {
+  const draft = ensurePlayerDraftForId(playerId);
+  if (!draft) return;
+  const alignment = getTrueAlignment(draft, resolveRoleName);
+  updatePlayerDraftField(playerId, "trueRole", roleName);
+  if (alignment && alignment !== draft.trueAlignment) updatePlayerDraftField(playerId, "trueAlignment", alignment);
+  commitPlayerDraft(playerId);
+}
+
+/** Puts back a character copied by copyCharacter. The caller saves the game. */
+export function putBackCharacter(playerId, character) {
+  const draft = ensurePlayerDraftForId(playerId);
+  if (!draft) return;
+  Object.assign(draft, structuredClone(character));
+  commitPlayerDraft(playerId);
+  // As it was to the letter: writing it into the game fills in what an empty ability record had left out.
+  Object.assign(getActiveGame().players.find((player) => player.id === playerId), structuredClone(character));
 }
 
 export function updatePlayerField(playerId, field, value) {

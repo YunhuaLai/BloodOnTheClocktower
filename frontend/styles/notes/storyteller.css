@@ -1034,6 +1034,15 @@
   display: none;
 }
 
+/* Who takes the demon's place: as many buttons as there are minions, under the text. */
+.story-guide-succession {
+  flex-wrap: wrap;
+}
+
+.story-guide-succession p {
+  flex: 1 1 100%;
+}
+
 .story-guide .story-guide-mark .secondary-link {
   flex: none;
   padding-inline: 10px;

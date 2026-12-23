@@ -43,6 +43,7 @@ import {
 } from "./notes-storyteller-guide-marks.js";
 import { getStepKey } from "./notes-storyteller-guide-steps.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
+import { chooseSuccessor, describeOpenSuccession, renderSelfKill } from "./notes-storyteller-succession.js";
 import { isScreenSettling, markScreenChange } from "./notes-storyteller-tap-guard.js";
 import { createTruthRowRenderer } from "./notes-storyteller-truth-render.js";
 
@@ -230,7 +231,8 @@ function mayTellNothing({ role, newRoleFirstNight }, game, cells) {
 /**
  * Whether an ability set off by the player's own death (守鸦人) has nothing to record tonight. A dead player keeps the
  * step, but the ability works once: it was recorded on an earlier night, or the player was executed and only a death
- * at night counts (贤者: 「如果恶魔杀死了你」; not 秉笔, who also learns something after a death by day).
+ * at night counts (贤者: 「如果恶魔杀死了你」; not 秉笔, who also learns something after a death by day). Not so for
+ * somebody who came back to life and has died again tonight.
  */
 function isDeathAbilityOver({ player, role }, game, roleInfo) {
   const { eventTiming, usagePattern } = role.abilityData?.abilityMeta || {};
@@ -239,6 +241,8 @@ function isDeathAbilityOver({ player, role }, game, roleInfo) {
   }
   const ability = String(role.ability || "");
   const isNightOnly = /你(?:首次)?(?:在夜晚死亡|被恶魔杀死)|恶魔杀死了你/.test(ability) && !/在白天死亡/.test(ability);
+  const { phaseType, phaseNumber } = player.death || {};
+  if (player.status !== "executed" && phaseType === "night" && Number(phaseNumber) === Number(game.phaseNumber)) return false;
   return (player.status === "executed" && isNightOnly) || (roleInfo?.records || []).some((record) =>
     recordHasData(record) && record.phaseNumber && Number(record.phaseNumber) < Number(game.phaseNumber));
 }
@@ -285,28 +289,66 @@ function getGuideSteps(game, items) {
   return withEvilInfo(game, result).filter((item) => !(item.fabled || item.info) || !finished || steps[getStepKey(item)]);
 }
 
-export function nightProgress(items, saved = {}) {
-  const keys = items.map(getStepKey);
-  const pending = keys.filter((key) => saved.steps?.[key]?.status !== "done");
-  // Without a place to stand it opens the first step nobody has looked at, before one that was skipped.
-  const current = keys.includes(saved.cursor) ? saved.cursor : getNextStep(keys, saved.steps || {}, -1) || pending[0];
-  return { keys, pending, current, index: keys.indexOf(current) };
+/**
+ * The steps of tonight that ask for nothing, as a Map of step key to the reason: whoever they belong to does not act
+ * (dormantReason), or only once and that is over. They stay in the list, but the guide does not stop at them and they do
+ * not count as left. One with something recorded on it, or confirmed, is not among them: it is to be looked at again. Nor
+ * is that of somebody killed tonight by their own step or a later one, who had yet to act. Worked out anew each time, so
+ * it follows the grimoire: 守鸦人 killed tonight has his step again.
+ */
+function getRestingSteps(items, keys, steps = {}, game) {
+  return new Map(items.flatMap((item, index) => {
+    const step = steps[keys[index]] || {};
+    if (!item.player || step.status === "done" || !isBlank(step.message) || !isBlank(step.target)) return [];
+    const { roleInfo } = buildNightRecord(item, game);
+    const reason = item.dormantReason || (isDeathAbilityOver(item, game, roleInfo) ? "已死亡" : "");
+    if (!reason || recordHasData(findRoleInfoRecord(roleInfo, game.phaseType, Number(game.phaseNumber)))) return [];
+    return diedAfterwards(item, index, keys, game, { orByIt: true }) ? [] : [[keys[index], reason]];
+  }));
 }
 
-// Every step confirmed or skipped, and none opened again since: the guide shows the way to the day.
-function isNightWalked(keys, saved) {
-  return keys.every((key) => saved.steps?.[key]?.status) && Boolean(saved.finished || !keys.includes(saved.cursor));
+// A step that asks for nothing and was opened from the list all the same: it stays open. Not kept with the game: the
+// place in the night that older games have on such a step was given to it by the guide.
+let openedRest = "";
+const getRestId = (game, key) => JSON.stringify([game.id, game.phaseNumber, key]);
+
+/**
+ * How far the night has got. `walked`: every step is confirmed or skipped, and none opened again since, so the guide shows
+ * the way to the day. `resting`: the steps that ask for nothing (getRestingSteps), `opened` the one of them to show anyway.
+ */
+export function nightProgress(items, saved = {}, { resting = new Map(), opened = "" } = {}) {
+  const keys = items.map(getStepKey);
+  const steps = saved.steps || {};
+  const active = keys.filter((key) => !resting.has(key));
+  const pending = active.filter((key) => steps[key]?.status !== "done");
+  const isPlaced = keys.includes(saved.cursor) && (!resting.has(saved.cursor) || saved.cursor === opened);
+  const walked = active.every((key) => steps[key]?.status) && Boolean(saved.finished || !isPlaced);
+  // Without a place to stand it opens the first step nobody has looked at, before one that was skipped.
+  const current = isPlaced ? saved.cursor : getNextStep(keys, steps, -1, resting) || pending[0];
+  return { keys, active, pending, current, index: keys.indexOf(current), walked };
 }
+
+/** Tonight as the guide goes through it: its steps with what is kept of them, and how far it has got. */
+function readNight(game, nightRoles = getNightOrderRoles(game)) {
+  const items = getGuideSteps(game, nightRoles);
+  const saved = game.storyteller?.nights?.[game.phaseNumber] || {};
+  const resting = getRestingSteps(items, items.map(getStepKey), saved.steps, game);
+  const opened = [...resting.keys()].find((key) => getRestId(game, key) === openedRest) || "";
+  return { items, saved, resting, ...nightProgress(items, saved, { resting, opened }) };
+}
+
+/** Whether there is anything for the guide to walk through: roles have been given out. */
+const hasGuide = (items) => items.some((item) => item.player || item.fabled || item.info);
 
 // The step after a confirmed or skipped one: the next that still waits, wherever it is.
-function getNextStep(keys, steps, index) {
-  const waits = (key) => !steps[key]?.status;
+function getNextStep(keys, steps, index, resting) {
+  const waits = (key) => !steps[key]?.status && !resting.has(key);
   return keys.find((key, position) => position > index && waits(key)) || keys.find(waits) || "";
 }
 
 // The step whose first empty seat has been opened, so closing the seats by hand keeps them closed.
 let openedStep = "";
-onNotesSpaceChange(() => { openedStep = ""; });
+onNotesSpaceChange(() => { openedStep = openedRest = ""; });
 
 /** Opens the seats of the first empty seat field on the next render (a suggestion has filled some of them). */
 export function openNextGuideSeat() {
@@ -461,7 +503,7 @@ function renderMarkHint({ role, realRole }) {
   ].filter(Boolean).map((text) => `<p class="story-guide-note">${text}</p>`).join("");
 }
 
-function renderStep(item, game, step, index, markRows) {
+function renderStep(item, game, step, index, markRows, restingReason) {
   if (item.fabled) {
     openedStep = "";
     return renderFabledStep(item, step, index);
@@ -473,7 +515,8 @@ function renderStep(item, game, step, index, markRows) {
   const record = buildNightRecord(item, game);
   const { form } = record;
   const { player, role } = item;
-  if (step.status || item.dormantReason) {
+  const dormantReason = item.dormantReason || restingReason;
+  if (step.status || dormantReason) {
     openedStep = "";
   } else {
     openFirstEmptySeat(JSON.stringify([game.id, game.phaseNumber, player.id, role.id]), form, getPickerScope(item));
@@ -484,7 +527,7 @@ function renderStep(item, game, step, index, markRows) {
     if (row.label === nightLabel) row.label = "";
   });
   const badges = [
-    item.dormantReason,
+    dormantReason,
     { poisoned: "中毒", drunk: "醉酒" }[player.condition],
     getStepNote(item),
     item.newRoleFirstNight ? "新入场" : "",
@@ -501,6 +544,7 @@ function renderStep(item, game, step, index, markRows) {
     ${renderNightRecord(item, game, record)}
     ${!form.rows.length || !isBlank(step.target) ? renderWrittenTarget(item, game, step.target || "", form.rows.length > 0) : ""}
     ${renderMarkRows(markRows)}
+    ${renderSelfKill(item, game)}
     ${renderMarkHint(item)}
     ${renderToldMessage(item, form, step.message, formatToldMessage(form))}
   `;
@@ -511,10 +555,12 @@ function renderWalked(saved, game, items, keys, markRows) {
   const open = markRows.flatMap((rows, index) => saved.steps?.[keys[index]]?.status !== "done" ? [] : rows
     .filter((row) => row.isOpen)
     .map((row) => ({ ...row, note: [getStepLabel(items[index]), row.note].filter(Boolean).join("：") })));
+  const succession = items.map((item) => (item.player ? renderSelfKill(item, game, { isOpenOnly: true }) : "")).join("");
   const { ended, begun } = describePhaseMarks(game);
   return `
     <div class="story-guide-title"><h3>${saved.finished ? "本夜已结束" : "本夜步骤都处理完了"}</h3></div>
     ${open.length ? `<p class="story-step-hint">这些和魔典对不上：</p>${renderMarkRows(open)}` : ""}
+    ${succession}
     ${ended ? `<p class="story-step-hint">天亮时恢复：${escapeHtml(ended)}</p>` : ""}
     ${begun ? `<p class="story-step-hint">天亮时重新生效：${escapeHtml(begun)}</p>` : ""}
     <p class="story-guide-reminder">天亮前核对状态到期和特殊规则，手动更新标记。</p>
@@ -536,9 +582,10 @@ function formatStepRecord(item, game, step) {
 
 // 天亮前核对. Confirming a step takes one tap, so one confirmed without the target or the result it asks for
 // is pointed out. What was only written in words (in games from before the two were joined) counts too.
-function reviewNight(items, keys, steps = {}, game, markRows) {
+function reviewNight(items, keys, steps = {}, game, markRows, resting) {
   const checked = items.map((entry, index) => {
-    const item = entry.player && entry.dormantReason && diedAfterwards(entry, index, keys, game) ? { ...entry, dormantReason: "" } : entry;
+    if (resting.has(keys[index])) return { ...entry, isResting: true };
+    const item = entry.player && entry.dormantReason && diedAfterwards(entry, index, keys, game, { orByIt: true }) ? { ...entry, dormantReason: "" } : entry;
     const note = getStepNote(item);
     const step = steps[keys[index]] || {};
     if (item.info) {
@@ -562,26 +609,25 @@ function reviewNight(items, keys, steps = {}, game, markRows) {
       missingTarget: isBlank(step.target) && targets.length > 0 && !targets.some(isFilled),
       missingResult: gap === "none" && !isBlank(step.message) ? "" : gap,
       missingMark: describeOpenMarks(markRows[index], game),
+      problems: [describeOpenSuccession(item, game)].filter(Boolean),
     };
   });
   return nightReview(checked, keys, steps);
 }
 
 export function renderGuide(game, nightRoles) {
-  const items = getGuideSteps(game, nightRoles);
-  if (game.phaseType !== "night" || !items.some((item) => item.player || item.fabled || item.info)) return "";
-  const saved = game.storyteller?.nights?.[game.phaseNumber] || {};
-  const { keys, pending, current, index } = nightProgress(items, saved);
-  const walked = isNightWalked(keys, saved);
+  if (game.phaseType !== "night") return "";
+  const { items, saved, resting, keys, active, pending, current, index, walked } = readNight(game, nightRoles);
+  if (!hasGuide(items)) return "";
   const item = walked ? null : items[index];
   const affected = game.players
     .filter((player) => ["drunk", "poisoned"].includes(player.condition))
     .map((player) => `${player.seat}号${player.condition === "drunk" ? "醉酒" : "中毒"}`);
   const markRows = getMarkRows(items, keys, getNightForms(items, game), game);
   // Once every step is done, what is not marked is asked above the review, with its buttons.
-  const review = reviewNight(items, keys, saved.steps, game, walked ? keys.map(() => []) : markRows);
+  const review = reviewNight(items, keys, saved.steps, game, walked ? keys.map(() => []) : markRows, resting);
   const dayLabel = formatPhaseLabel("day", game.phaseNumber);
-  const previous = walked ? keys[keys.length - 1] : keys[index - 1];
+  const previous = active.filter((key) => walked || keys.indexOf(key) < index).pop();
   const reviewButtons = `
     <div class="story-guide-jumps">
       ${review.map((entry) => guideButton("jump", entry.label, { key: entry.key })).join("") || "<span>未发现待核对项</span>"}
@@ -592,8 +638,8 @@ export function renderGuide(game, nightRoles) {
       ${keys
         .map((key, position) => {
           const step = saved.steps?.[key] || {};
-          const { dormantReason } = items[position];
-          const label = { done: "✓", skip: "已跳过" }[step.status] || "待办";
+          const dormantReason = items[position].dormantReason || resting.get(key);
+          const label = { done: "✓", skip: "已跳过" }[step.status] || (resting.has(key) ? "不用处理" : "待办");
           return `<button type="button" class="story-guide-step${dormantReason ? " is-dormant" : ""}${item && key === current ? " is-current" : ""}" data-notes-action="guide-jump" data-step="${escapeHtml(key)}">
             <b>${position + 1}</b>
             <strong>${escapeHtml(getStepLabel(items[position]))}</strong>
@@ -606,11 +652,11 @@ export function renderGuide(game, nightRoles) {
   `;
   return `<div class="story-night-detail story-guide" data-guide data-step="${escapeHtml(item ? current : "")}" data-player-id="${escapeHtml(item?.player?.id || "")}" data-role-id="${escapeHtml(item?.role.id || "")}">
     <div class="story-guide-head">
-      <strong>夜间向导 · 已确认 ${keys.length - pending.length}/${keys.length}${saved.finished && walked ? " · 已结束" : ""}</strong>
+      <strong>夜间向导 · 已确认 ${active.length - pending.length}/${active.length}${saved.finished && walked ? " · 已结束" : ""}</strong>
       <span>醉毒：${escapeHtml(affected.join("、") || "无")}</span>
     </div>
     <div class="story-guide-body">
-      ${item ? renderStep(item, game, saved.steps?.[current] || {}, index, markRows[index]) : renderWalked(saved, game, items, keys, markRows)}
+      ${item ? renderStep(item, game, saved.steps?.[current] || {}, index, markRows[index], resting.get(current)) : renderWalked(saved, game, items, keys, markRows)}
       ${walked ? reviewButtons + steps : ""}
     </div>
     <div class="story-guide-actions">
@@ -625,7 +671,7 @@ export function renderGuide(game, nightRoles) {
       walked
         ? ""
         : `<details class="story-guide-fold" data-details-key="story-night:steps">
-            <summary>全部步骤 · 共 ${keys.length} 步</summary>
+            <summary>全部步骤 · 共 ${keys.length} 步${resting.size ? `，${resting.size} 步今晚不用处理` : ""}</summary>
             ${steps}
           </details>`
     }
@@ -712,6 +758,34 @@ function showToldMessage(message) {
 }
 
 /**
+ * The end of the night, for 天亮 and 提前天亮 of the guide and the + of the header: lists what is left to look at and asks,
+ * then marks what was left as skipped. Returns whether the game may go on to the day; the caller takes it there. The guide
+ * always asks (`alwaysAsks`), as state that runs out is to be checked by hand; the + only when something is left. Under the
+ * shield nothing of the grimoire is said, only how much is left.
+ */
+export function finishNight(game, { alwaysAsks = false } = {}) {
+  if (game?.mode !== "storyteller" || game.phaseType !== "night" || game.endedAt || !game.storyteller) return true;
+  const { items, saved, resting, keys, pending } = readNight(game);
+  if (!hasGuide(items)) return true;
+  const steps = saved.steps || {};
+  const review = reviewNight(items, keys, steps, game, getMarkRows(items, keys, getNightForms(items, game), game), resting);
+  if (alwaysAsks || review.length) {
+    const next = `结束本夜并进入${formatPhaseLabel("day", game.phaseNumber)}？`;
+    const question = isStoryShielded(game)
+      ? `夜间向导还有 ${review.length} 步没处理或没核对。${next}`
+      : [...review.map((entry) => entry.label), `已核对状态到期，${next}`].join("\n");
+    if (!window.confirm(question)) return false;
+  }
+  for (const key of pending) (steps[key] ||= {}).status = "skip";
+  saved.steps = steps;
+  settleEvilInfo(game, items, saved, -1);
+  saved.finished = true;
+  saved.cursor = "";
+  (game.storyteller.nights ||= {})[game.phaseNumber] = saved;
+  return true;
+}
+
+/**
  * A button of the guide. Returns "step" when the guide has to be drawn again, "dawn" when the night is over
  * and the game goes on to the day, "" when nothing changed.
  */
@@ -725,13 +799,14 @@ export function runNightGuide(game, action, button) {
     return "";
   }
 
-  const items = getGuideSteps(game, getNightOrderRoles(game));
-  const saved = game.storyteller.nights?.[game.phaseNumber] || {};
+  if (action === "guide-finish") return finishNight(game, { alwaysAsks: true }) ? "dawn" : "";
+
+  const { items, saved, resting, keys } = readNight(game);
   const steps = saved.steps || {};
-  const { keys, pending } = nightProgress(items, saved);
-  const markRows = getMarkRows(items, keys, getNightForms(items, game), game);
+  // Whatever is done to a step, or opened from the list, stays on the screen; the way on goes past those that rest.
+  openedRest = getRestId(game, action === "guide-jump" ? button.dataset.step : root.dataset.step);
   if (action === "guide-mark") {
-    const row = findMarkRow(markRows.flat(), button);
+    const row = findMarkRow(getMarkRows(items, keys, getNightForms(items, game), game).flat(), button);
     if (!row) return "";
     settleEvilInfo(game, items, saved, keys.indexOf(root.dataset.step));
     applyMark(game, row, button.dataset.mark);
@@ -739,16 +814,18 @@ export function runNightGuide(game, action, button) {
     if (root.dataset.step) (game.storyteller.nights ||= {})[game.phaseNumber] = { ...saved, steps, cursor: root.dataset.step };
     return "step";
   }
-  if (action === "guide-finish") {
-    const review = reviewNight(items, keys, steps, game, markRows).map((entry) => entry.label);
-    const question = `已核对状态到期，结束本夜并进入${formatPhaseLabel("day", game.phaseNumber)}？`;
-    if (!window.confirm([...review, question].join("\n"))) return "";
+  if (action === "guide-succeed") {
+    settleEvilInfo(game, items, saved, keys.indexOf(root.dataset.step));
+    if (!chooseSuccessor(game, items, button)) return "";
+    if (root.dataset.step) (game.storyteller.nights ||= {})[game.phaseNumber] = { ...saved, steps, cursor: root.dataset.step };
+    return "step";
   }
 
   // The step the buttons were drawn for; the typed fields have been saved as they were typed.
   const drawn = keys.indexOf(root.dataset.step);
   const status = { "guide-done": "done", "guide-skip": "skip" }[action];
-  if (drawn >= 0 && (status || action === "guide-auto")) {
+  // 跳过 on a step that asks for nothing says nothing of it: should 守鸦人 die later tonight, it still has to be done.
+  if (drawn >= 0 && (status || action === "guide-auto") && !(status === "skip" && resting.has(keys[drawn]))) {
     const step = steps[keys[drawn]] ||= {};
     if (items[drawn].info) {
       if (status === "done") confirmInfo(items[drawn], step);
@@ -758,15 +835,12 @@ export function runNightGuide(game, action, button) {
     }
     if (status) step.status = status;
   }
-  if (action === "guide-finish") {
-    for (const key of pending) (steps[key] ||= {}).status = "skip";
-  }
   saved.steps = steps;
   settleEvilInfo(game, items, saved, status ? drawn : -1);
-  saved.finished = action === "guide-finish";
+  saved.finished = false;
   saved.cursor = status
-    ? getNextStep(keys, steps, drawn)
+    ? getNextStep(keys, steps, drawn, resting)
     : action === "guide-jump" ? button.dataset.step : action === "guide-auto" ? root.dataset.step : "";
   (game.storyteller.nights ||= {})[game.phaseNumber] = saved;
-  return action === "guide-finish" ? "dawn" : "step";
+  return "step";
 }

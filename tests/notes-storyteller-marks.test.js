@@ -1000,3 +1000,53 @@ test("the others are dealt again: whom the old 投毒者 had poisoned among the 
   assert.equal(page.condition(8), "sober");
   assert.equal(page.current().storyteller.marks, undefined);
 });
+
+/** What the row of a seat says beside its buttons. */
+const noteOf = (page, seat) => page.html().split('<div class="story-guide-mark"').slice(1)
+  .find((row) => row.includes(`<strong>${seat}号`))?.match(/<\/strong><span>([^<]*)/)?.[1] || "";
+
+test("恶魔选中的人自己的能力可能让他不死：写在按钮旁边，不替说书人决定", async (t) => {
+  const page = await open(t, { ...SEATS, 1: "士兵", 2: "镇长", 3: "水手" }, { roles: [...roles, readRole("r012")] });
+  page.choose("小恶魔", 1);
+  assert.equal(noteOf(page, 1), "士兵：恶魔的负面能力对他无效");
+  assert.deepEqual(page.rows(), ["1号 士兵: 夜里死亡 没有死亡"], "both buttons are there, neither is pressed");
+  page.tap("guide-done");
+  assert.match(page.html(), /1号还没标记死亡/, "and it is still asked for");
+  page.goTo("小恶魔");
+  page.mark(1, "夜里死亡");
+  assert.equal(page.status(1), "night-dead");
+  assert.equal(noteOf(page, 1), "", "decided: nothing more to say");
+  page.mark(1, "没有死亡");
+
+  page.tap("toggle-seat-picker");
+  page.tap("pick-seat", "2");
+  assert.equal(noteOf(page, 2), "镇长：如果他在夜晚即将死亡，可能会有一名其他玩家代替他死亡");
+  await byHand(page, 3, "condition", "drunk");
+  page.tap("toggle-seat-picker");
+  page.tap("pick-seat", "3");
+  assert.equal(noteOf(page, 3), "水手：他不会死亡，但他已醉酒，能力可能无效");
+  await byHand(page, 3, "condition", "sober");
+  await byHand(page, 3, "storytellerNotes", "失去能力");
+  assert.equal(noteOf(page, 3), "水手：他不会死亡，但标了失去能力，可能无效");
+  page.tap("toggle-seat-picker");
+  page.tap("pick-seat", "7");
+  assert.equal(noteOf(page, 7), "", "送葬者 has nothing of the kind");
+});
+
+test("只对恶魔有效的，别人选他时不提；只是以为自己是士兵的也不提；恶魔下毒时提", async (t) => {
+  const page = await open(t, { 1: "士兵", 2: { trueRole: "士兵", storytellerNotes: "是酒鬼" }, 3: "占卜师", 4: "普卡", 5: "投毒者", 6: "刺客", 7: "水手" },
+    { roles: [...roles, ...["r015", "r042"].map(readRole)] });
+  page.choose("普卡", 1);
+  assert.deepEqual(page.rows(), ["1号 士兵: 中毒 没有中毒"]);
+  assert.equal(noteOf(page, 1), "士兵：恶魔的负面能力对他无效");
+  page.tap("toggle-seat-picker");
+  page.tap("pick-seat", "2");
+  assert.equal(noteOf(page, 2), "");
+  page.tap("toggle-seat-picker");
+  page.tap("pick-seat", "7");
+  assert.equal(noteOf(page, 7), "", "水手 can be poisoned");
+  page.choose("投毒者", 1);
+  assert.equal(noteOf(page, 1), "");
+  page.choose("刺客", 7);
+  assert.equal(noteOf(page, 7), "", "dies whatever keeps him from dying");
+});

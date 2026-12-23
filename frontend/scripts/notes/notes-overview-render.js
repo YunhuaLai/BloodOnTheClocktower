@@ -1,7 +1,7 @@
 import { getGameScript, isCustomRoleGame, isFreeRoleGame } from "../notes-claims.js";
 import { getDraftOrPlayer } from "../notes-state.js";
 import { escapeHtml } from "../utils.js";
-import { getOverviewSecondaryText, isTravellerPlayer } from "./notes-core.js";
+import { getOverviewSecondaryText, isOwnSeat, isTravellerPlayer } from "./notes-core.js";
 import { renderPlayerCycleField } from "./notes-player-render.js";
 import { getRoleInfoSummary, getRoleInfoSummaryData } from "./notes-role-info.js";
 import { getAcquiredAbilitySummary } from "./notes-acquired-abilities.js";
@@ -65,7 +65,7 @@ function renderOverviewRows(game, selectedPlayerId) {
   return game.players
     .map((player) => {
       const draft = getDraftOrPlayer(player);
-      const isSelf = player.seat === game.selfSeat;
+      const isSelf = isOwnSeat(player, game);
       const isTraveller = isTravellerPlayer(player);
       const summaryText = getRoleInfoSummary(draft, game);
       const summaryHtml = renderOverviewSummary(draft, game);

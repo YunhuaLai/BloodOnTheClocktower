@@ -7,7 +7,9 @@ import {
   actsWhenDead,
   diesByProxy,
   getDeathFields,
+  getDefences,
   getMalfunctions,
+  getRegistrations,
   getUnknownVictimCells,
   getVictimCells,
   hasUnknownMalfunction,
@@ -147,6 +149,18 @@ export function getHeldRoles(player, game) {
 }
 const holdsRole = (player, role, game) => getHeldRoles(player, game).some((item) => item.id === role.id);
 
+/**
+ * Whether the player may become the demon where the ability asks for somebody of this type (小恶魔: 爪牙): null for no,
+ * { by: null } for one of them, { by: role } for somebody the storyteller may take for one by that ability (陌客). It counts
+ * though they are drunk or poisoned: say so with describeDoubt.
+ */
+export function judgeSuccessor(player, type, game) {
+  const own = getRealRole(player, game)?.type;
+  if (own === type) return { by: null };
+  const by = own && own !== "demon" && getHeldRoles(player, game).find((role) => getRegistrations(role).includes(type));
+  return by ? { by } : null;
+}
+
 const isMarkedWithout = (player, role) => !isUsedOnce(role) &&
   splitMarkers(player.storytellerNotes).some((marker) => /^(?:失去|没有|无)(?:能力|技能)$/.test(marker));
 
@@ -163,6 +177,21 @@ function getHindrance(player, role, marks, game, except = "") {
     return `已${LABELS[player.condition]}`;
   }
   return "";
+}
+
+/** What makes it doubtful that the player's ability of `role` works now, to follow what it would do; "" for nothing. */
+export const describeDoubt = (player, role) => (isImpaired(player)
+  ? `，但他已${LABELS[player.condition]}，能力可能无效` : isMarkedWithout(player, role) ? "，但标了失去能力，可能无效" : "");
+
+/**
+ * What in the target's own abilities speaks against what `actor` does to them (士兵, 水手, 镇长), as lines to read before
+ * they are marked. Nothing is decided here: the ability may not work now, or its condition not be met.
+ */
+function describeDefences(target, actor, game, isDeath) {
+  const roles = [...new Map(getHeldRoles(target, game).map((role) => [role.id, role])).values()];
+  // Said of 他, unless the sentence speaks of somebody else by that word: then it is quoted.
+  return roles.flatMap((role) => getDefences(role, actor, isDeath).map((sentence) =>
+    `${role.name}：${sentence.replaceAll("其他", "").includes("他") ? `「${sentence}」` : sentence.replaceAll("你", "他")}${describeDoubt(target, role)}`));
 }
 
 /** Why the player does not have the ability of `role` now, "" when they do. */
@@ -666,6 +695,7 @@ export function getMarkRows(items, keys, forms, game) {
       playerId: target.id, by, night, kinds, on: markOf(target, kinds, values.by)?.kind || "",
       label: target === player ? `自己 ${nameOf(target, game)}` : nameOf(target, game), ...values,
     });
+    const defences = (target, isDeath) => (target === player ? [] : describeDefences(target, role, game, isDeath));
     const rows = [];
 
     // Who dies: the chosen, whoever chose (赌徒), and those an earlier choice of this step has doomed (普卡).
@@ -687,7 +717,7 @@ export function getMarkRows(items, keys, forms, game) {
       rows.push(rowOf(target, ["dead", "spared"], {
         isOpen: !on && sure === "tonight" && !isProxied && isAble,
         asks: "死亡",
-        note: [isProxied && !on ? `他是${type}：成功时由别人代替他死亡，请按能力手动标` : "", doomed.includes(target) ? "上次中毒，标完就恢复健康" : "", ...(on ? [] : [...protectors(target, index), describeOutcome(target, "dead", by)])].filter(Boolean).join("；"),
+        note: [isProxied && !on ? `他是${type}：成功时由别人代替他死亡，请按能力手动标` : "", doomed.includes(target) ? "上次中毒，标完就恢复健康" : "", ...(on ? [] : [...defences(target, true), ...protectors(target, index), describeOutcome(target, "dead", by)])].filter(Boolean).join("；"),
       }));
     });
 
@@ -747,6 +777,7 @@ export function getMarkRows(items, keys, forms, game) {
           isOpen: !isSettled(target) && sure === "yes" && (late ? late.isOpen && !item.dormantReason : isAble), asks: LABELS[state], state,
           note: [
             reason,
+            ...(on ? [] : defences(target, false)),
             on?.kind === "well" ? "" : describeForGood(effect, role, state),
             on ? describeWait(on, role, now || ownLoss) : late?.note ?? describeOutcome(target, state, by),
           ].filter(Boolean).join("；"),
@@ -834,11 +865,18 @@ export function getMarkRows(items, keys, forms, game) {
   });
 }
 
-/** Whether whoever acts in this step was killed by a later one: having acted before that, they are not to be looked at again. */
-export function diedAfterwards({ player }, index, keys, game) {
+/**
+ * Whether whoever acts in this step was killed by a later one (`orByIt`: or by this very step): having acted before that,
+ * they are not to be looked at again.
+ */
+export function diedAfterwards({ player }, index, keys, game, { orByIt = false } = {}) {
   return getMarks(game).some((mark) => mark.kind === "dead" && mark.playerId === player.id &&
-    mark.night === Number(game.phaseNumber) && keys.indexOf(mark.by) > index);
+    mark.night === Number(game.phaseNumber) && keys.indexOf(mark.by) >= (orByIt ? index : index + 1));
 }
+
+/** Whether the step `by` has killed the player tonight. */
+export const isKilledByStep = (playerId, by, game) => getMarks(game).some((mark) =>
+  mark.kind === "dead" && mark.playerId === playerId && mark.by === by && mark.night === Number(game.phaseNumber));
 
 /** What the marks of a confirmed step still lack, for 天亮前核对. */
 export function describeOpenMarks(rows, game) {

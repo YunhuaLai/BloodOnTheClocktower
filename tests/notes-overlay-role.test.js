@@ -171,15 +171,16 @@ test("both records are in the day's ability list and among 已告知记录, and 
 });
 
 test("天亮前核对 looks at both steps, and names them", async (t) => {
-  const page = await openScript(t, "s041", 8, { ...ECLIPSE, 3: { ...ECLIPSE[3], condition: "poisoned" } }, 2);
-  assert.match(page.html(), /3号 占卜师（装样子） · 尚未确认、中毒/);
-  assert.match(page.html(), /3号 凶星（真实行动） · 尚未确认、中毒/);
+  const page = await openScript(t, "s041", 8, { ...ECLIPSE, 1: { ...ECLIPSE[1], condition: "poisoned" } }, 2);
+  assert.match(page.html(), /1号 共情者（装样子） · 尚未确认、中毒/);
+  assert.match(page.html(), /1号 绮月（真实行动） · 尚未确认、中毒/);
+  assert.doesNotMatch(page.html(), /凶星（真实行动） · /, "alive, he does not wake: nothing to look at");
   page.goTo("占卜师");
   page.tap("guide-done");
   assert.match(page.html(), /3号 占卜师（装样子） · 没有记录目标/);
   page.goTo("绮月");
   page.tap("guide-done");
-  assert.doesNotMatch(page.html(), /绮月（真实行动） · /);
+  assert.doesNotMatch(page.html(), /绮月（真实行动） · 尚未确认/);
   assert.match(page.html(), /1号 共情者（装样子） · 尚未确认/, "one step confirmed is not the other");
 });
 

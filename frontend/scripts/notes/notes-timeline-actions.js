@@ -10,6 +10,7 @@ import {
 } from "./notes-game-actions.js";
 import { noteSheetTrigger } from "./notes-sheet.js";
 import { renderNotesPage } from "./notes-shell.js";
+import { finishNight } from "./notes-storyteller-guide.js";
 import { isNominationExpanded, setNominationExpanded } from "./notes-timeline-render.js";
 import { state } from "../state.js";
 
@@ -31,6 +32,14 @@ function focusByKey(key) {
   );
   target?.focus?.({ preventScroll: true });
   return Boolean(target);
+}
+
+/** Goes on (or back) by `step` phases, with the snapshot of the one that has ended, and shows it. */
+export function movePhase(game, step) {
+  shiftGamePhase(game, step);
+  state.notes.ui.timelineEditDay = 0;
+  saveNotesState();
+  renderNotesPage();
 }
 
 export function handleTimelineAction(action, button, game) {
@@ -118,10 +127,9 @@ export function handleTimelineAction(action, button, game) {
   }
 
   if (action === "advance-phase") {
-    shiftGamePhase(game, Number(button.dataset.step) || 1);
-    state.notes.ui.timelineEditDay = 0;
-    saveNotesState();
-    renderNotesPage();
+    const step = Number(button.dataset.step) || 1;
+    // A storyteller's night ends as with 提前天亮 of the guide.
+    if (step < 0 || finishNight(game)) movePhase(game, step);
     return true;
   }
 

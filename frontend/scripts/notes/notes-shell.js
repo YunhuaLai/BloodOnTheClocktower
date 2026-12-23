@@ -428,10 +428,10 @@ function renderGameMetaActions(game) {
   `;
 }
 
-// 这三个窗口会显示真实身份或私人笔记：隐私遮罩开着时不给入口。
+// 这三个窗口会显示真实身份或私人笔记：私密信息隐藏时不给入口。
 function renderReviewButtons(game) {
   if (isStoryShielded(game)) {
-    return `<p>隐私遮罩开着，${game.endedAt ? "复盘报告、历史回放和赛后结算" : "历史回放"}已隐藏。</p>`;
+    return `<p>私密信息隐藏时，${game.endedAt ? "复盘报告、历史回放和赛后结算" : "历史回放"}也不显示。</p>`;
   }
   return `
     ${game.endedAt ? '<button type="button" class="secondary-link" data-notes-action="post-report">复盘报告</button>' : ""}

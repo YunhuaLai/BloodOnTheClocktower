@@ -1,5 +1,6 @@
 import { getLikelyEnding } from "../notes/notes-storyteller-ending.js";
 import { getInitialIdentities } from "../notes/notes-storyteller-identity.js";
+import { getDemonHeirs } from "../notes/notes-storyteller-succession.js";
 
 // 赛后结算里可以从魔典算出来的部分：胜方、每个人开局时的身份和阵营。只读对局，不写任何东西；算不准的留空。
 // 玩家模式不填：玩家不知道真相。
@@ -10,7 +11,8 @@ export function getSettlementPrefill(game) {
   const ending = getLikelyEnding(game);
   const identities = [...getInitialIdentities(game)];
   return {
-    winner: ending?.isSure ? ending.winner : "",
+    // Not while 红唇女郎 should have taken over and has not.
+    winner: ending?.isSure && !getDemonHeirs(game).heirs.length ? ending.winner : "",
     initial: new Map(identities.map(([id, { role, alignment }]) => [id, { initialRole: role, initialAlignment: alignment }])),
   };
 }

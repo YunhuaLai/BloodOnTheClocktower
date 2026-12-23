@@ -2,6 +2,7 @@ import { getRoleById } from "../catalog-helpers.js";
 import { getClaimRoleOptions, getGameScript, getRoomFabledRoleOptions } from "../notes-claims.js";
 import { findOverlayRole } from "./notes-overlay-role.js";
 import { getRoleByLooseName } from "./notes-storyteller-actions.js";
+import { getSuccessorReason } from "./notes-storyteller-succession.js";
 
 // Who acts tonight, in what order: the steps of the night guide and of the 每晚助手 list.
 //
@@ -162,7 +163,7 @@ export function getNightOrderRoles(game) {
         otherReminder,
         useFirstNightAction,
         hasNightAction,
-        dormantReason: getNightDormantReason(item),
+        dormantReason: getNightDormantReason(item) || getSuccessorReason(item, game),
       };
     })
     .filter((item) => item.hasNightAction);
