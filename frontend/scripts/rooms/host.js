@@ -9,7 +9,7 @@ import { roomKey, setRoomStatus } from "./status.js";
 import qr from "./qr.js";
 import { bindInvite, refreshFriends } from "./friends.js";
 import { isStoryShielded } from "../notes/notes-story-shield.js";
-import { claimedBy, leftOut, letterState, openLetters, planLetters, readRole, seatName, whyLeftOut } from "./host-letters.js";
+import { claimedBy, leftOut, letterState, openLetters, planLetters, readRole, seatName, standing, whyLeftOut } from "./host-letters.js";
 
 const call = (name, body) => authedCloudRequest("/rest/v1/rpc/notes_" + name, { method: "POST", body });
 let active; // 正在同步的那一局，同时只有一局
@@ -133,7 +133,7 @@ function startRoom({ quiet = false } = {}) {
   let leaving = false; // 页面正在关掉（或进了后退缓存）
   let delay = 2000;
   let issued = 0, applied = 0;
-  let letters = null; // 每次认领的发身份情况：claim → { sure, sent }。读到过一次才显示发身份的入口
+  let letters = null; // 每次认领的发身份情况：claim → { sure, sent, known }（见 letterState）。读到过一次才显示发身份的入口
   let lettersAsked = 0, lettersIssued = 0, lettersApplied = 0, lettersWait = LIST_MS;
   let closeLetters = null; // 核对框开着时，关掉它的函数
   let outcome = null; // 上次发完写在面板上的话：{ full, short }。full 写着几号为什么没发，笔记遮着时换成 short
@@ -192,6 +192,8 @@ function startRoom({ quiet = false } = {}) {
 
   function setKind(next) {
     kind = next;
+    // 别的页面可能已经处理过、重发过，这里记的不算数了。
+    if (kind === "elsewhere") letters?.forEach((letter) => { letter.known = undefined; });
     if (active === room) {
       const seats = list?.seats || [];
       setRoomStatus({ gameId: id, kind, claimed: seats.filter((item) => item.claim).length, total: seats.length });
@@ -235,7 +237,9 @@ function startRoom({ quiet = false } = {}) {
       if (room === active && result.claims && ticket > lettersApplied) {
         lettersApplied = ticket;
         lettersWait = LIST_MS;
-        letters = new Map(result.claims.map(({ claim, sure, role }) => [claim, { sure, sent: role }]));
+        const before = letters;
+        letters = new Map(result.claims.map(({ claim, sure, role }) =>
+          [claim, { sure, sent: role, known: role ? before?.get(claim)?.known : undefined }]));
       }
       return result;
     } catch (error) {
@@ -276,9 +280,10 @@ function startRoom({ quiet = false } = {}) {
 
   function letterOf(seat) {
     if (!seat.claim) return null;
-    const { sent } = letters.get(seat.claim) || {};
+    const letter = letters.get(seat.claim);
+    const { sent } = letter || {};
     const player = getActiveGame().players.find((item) => item.id === seat.player);
-    return { ...letterState(sent, readRole(player, getActiveGame())), sent: Boolean(sent), waiting: Boolean(sent && !sent.got) };
+    return { ...letterState(letter, readRole(player, getActiveGame())), sent: Boolean(sent), waiting: Boolean(sent && !sent.got) };
   }
 
   async function publish(snapshot) {
@@ -502,6 +507,11 @@ function startRoom({ quiet = false } = {}) {
       // 用核对时的号码和名字：那次认领可能已经不在现在的名单上了。
       const refused = plan.items.filter(({ seat }) => answer.refused.includes(seat.claim)).map(({ seat }) => seatName(seat));
       const sent = items.length - refused.length;
+      // 说书人核对时看到的真实阵营。怎么告诉他是说书人定的，所以这样就算处理完了。
+      for (const item of plan.items) {
+        const letter = item.chosen && letters?.get(item.seat.claim);
+        if (letter) letter.known = standing(item);
+      }
       // 核对的时候才认领的：不能还说他没认领。
       const isLate = (seat) => list.seats.some((item) => item.claim && item.player === seat.player);
       const left = [...leftOut(plan), ...plan.unclaimed.filter(isLate).map((seat) => ({ seat, why: "核对的时候还没认领" }))];

@@ -41,6 +41,8 @@ async function openPanel(t, seats, { unclaimed = [], ...options } = {}) {
       }
       return box(page.dialogs.at(-1));
     },
+    /** 名单上某一座写的发送情况。 */
+    letter: (seat) => page.row(seat).match(/<span class="is-.*?<\/span>/)[0],
     sent: () => page.server.sends.filter(({ action }) => action === "send").map(({ payload }) => payload),
   };
 }
@@ -51,6 +53,11 @@ const box = (dialog) => ({
   problem: () => dialog.querySelector("[data-letters-result]").textContent,
   /** 按钮旁边写的：还有几个不会发。 */
   left: () => dialog.querySelector("[data-letters-left]").textContent,
+  /** 几号在能选的里面排第几，不在就是 -1。 */
+  index(seat) {
+    const item = dialog.innerHTML.split("<li>").find((part) => part.includes(`<b>${seat} 号`))?.match(/data-letter-item="(\d+)"/);
+    return item ? Number(item[1]) : -1;
+  },
   /** 第几行：true / false 是勾不勾，文字是选哪一项。 */
   choose(index, value) {
     assert.ok(dialog.innerHTML.includes(`data-letter-item="${index}"`));
@@ -106,6 +113,134 @@ test("真实身份直接填成这类角色、没填、认不出、不是玩家�
   assert.equal(page.sent().length, 0);
 });
 
+test("面板和加入的二维码在一起，旁人看得到：没发的原因不说出他是哪类人", async (t) => {
+  // 直接填成酒鬼的、没填的、认不出的、不是玩家用的：说法一样；阵营改过的、旅行者：说法也一样，和说书人自己取消的一样（见下一条）
+  const page = await openPanel(t, { 1: { trueRole: "酒鬼" }, 2: {}, 3: { trueRole: "酒鬼（厨师）" }, 4: { trueRole: "红鲱鱼" },
+    5: { trueRole: "厨师", trueAlignment: "evil", trueAlignmentManual: true }, 6: { trueRole: "乞丐", isTraveller: true, seatType: "traveller" }, 7: { trueRole: "厨师" } });
+  const check = await page.check();
+  assert.match(check.html, /1 号[\s\S]*玩家不该知道自己是这个角色[\s\S]*5 号[\s\S]*魔典里他的阵营是邪恶/, "核对框里照样说清楚");
+  await check.confirm();
+  assert.equal(page.said(), "已发给 1 个座位。已认领但没有发：1 号 · 玩家1、2 号 · 玩家2、3 号 · 玩家3、4 号 · 玩家4（魔典里要先处理）；" +
+    "5 号 · 玩家5、6 号 · 玩家6（还没选）。");
+  await page.look();
+  assert.equal(new Set([1, 2, 3, 4, 5, 6].map(page.letter)).size, 1, "名单上也一样");
+});
+
+test("说书人选过「按角色」就算处理完：不催重发，也不算没发；真实阵营又变了、以为的角色改了才提醒", async (t) => {
+  const evil = { trueAlignment: "evil", trueAlignmentManual: true };
+  const seats = { 1: { trueRole: "厨师", ...evil }, 2: { trueRole: "厨师" }, 3: { trueRole: "乞丐", trueAlignment: "evil", isTraveller: true, seatType: "traveller" } };
+  let page = await openPanel(t, seats);
+  const CHANGED = "身份改过，还没重发";
+  const settled = async (states) => {
+    await page.look();
+    assert.deepEqual([1, 2, 3].map((seat) => page.letter(seat).includes(CHANGED)), states);
+    const check = await page.check();
+    assert.equal(check.left(), states.includes(true) ? `还有 ${states.filter(Boolean).length} 个已认领的座位不会发。` : "");
+    for (const seat of [1, 2, 3]) assert.equal(check.index(seat) === -1, !states[seat - 1], seat + " 号");
+    return check;
+  };
+  let check = await page.check();
+  check.choose(check.index(1), "role");
+  check.choose(check.index(3), "good");
+  await check.confirm();
+  assert.match(page.said(), /^已发给 3 个座位。还没认领/);
+  const plainly = async () => {
+    check = await settled([false, false, false]);
+    assert.match(check.html, /没有要发的座位[\s\S]*已经发过，没有改动<\/h3><p>1 号 · 玩家1、2 号 · 玩家2、3 号 · 玩家3</);
+    assert.equal(new Set([1, 2, 3].map(page.letter)).size, 1, "名单上看不出谁不一样");
+    check.dialog.querySelector("[data-letters-cancel]").onclick();
+  };
+  await plainly();
+  for (const claim of ["claim-1", "claim-2", "claim-3"]) Object.assign(page.server.sent[claim], { got: true, seen: true });
+  await plainly();
+
+  // 刷新以后忘了是怎么选的：也不能再算成没有发
+  const { sent } = page.server;
+  page = await openPanel(t, seats);
+  page.server.sent = sent;
+  await page.look();
+  await plainly();
+
+  // 真实阵营变回去，和发出去的一样了：不用提醒；再变才提醒，说法和别的改动一样
+  const [one, two, three] = page.current().players;
+  one.trueAlignment = three.trueAlignment = "good";
+  await plainly();
+  three.trueAlignment = ""; // 只是清空了，不是变了
+  await plainly();
+  three.trueAlignment = "good";
+  one.trueAlignment = "evil";
+  Object.assign(two, evil);
+  check = await settled([true, true, false]);
+  assert.equal(page.letter(1), page.letter(2));
+  check.choose(check.index(1), "role");
+  check.choose(check.index(2), "role");
+  await check.confirm();
+  assert.match(page.said(), /^已发给 2 个座位。还没认领/);
+  for (const claim of ["claim-1", "claim-2"]) Object.assign(page.server.sent[claim], { got: true, seen: true });
+  await plainly();
+  three.trueAlignment = "evil";
+  check = await settled([false, false, true]);
+  check.choose(check.index(3), "none"); // 不说阵营：以后魔典里怎么改都不用提醒
+  await check.confirm();
+  three.trueAlignment = "good";
+  await page.look();
+  assert.match(page.letter(3), /没说阵营/);
+  assert.doesNotMatch(page.letter(3), /改过/);
+  // 以为的角色改了
+  one.trueRole = "小恶魔";
+  await page.look();
+  assert.match(page.letter(1), /身份改过，还没重发/);
+  one.trueRole = "厨师";
+
+  // 核对框开着时又改了阵营：说书人没看到，所以要提醒
+  await page.look();
+  check = await page.check("claim-1");
+  check.choose(0, "real");
+  await check.confirm();
+  check = await page.check("claim-1");
+  check.choose(0, "real");
+  one.trueAlignment = "good";
+  await check.confirm();
+  await page.look();
+  assert.match(page.letter(1), /身份改过，还没重发/);
+
+  // 撤回以后从头来：之前怎么选的不算数
+  one.trueAlignment = "evil";
+  await page.pressRow("recall", "claim-1");
+  await page.look();
+  assert.match(page.letter(1), /身份还没发/);
+  check = await page.check();
+  assert.equal(check.index(1) >= 0, true);
+  check.dialog.querySelector("[data-letters-cancel]").onclick();
+  one.trueAlignment = "good";
+  await (await page.check("claim-1")).confirm();
+  one.trueAlignment = "evil";
+  await page.look();
+  assert.match(page.letter(1), /改过/);
+  await page.pressRow("recall", "claim-1");
+  page.server.sent["claim-1"] = { name: "厨师", alignment: "good", got: false, seen: false }; // 又按角色发了，回答在路上丢了，其实发到了
+  await page.look();
+  assert.match(page.letter(1), /身份已发，手机还没收到/);
+});
+
+test("同步换到别处又回来：别处可能已经处理过，不拿以前记的来催", async (t) => {
+  const page = await openPanel(t, { 1: { trueRole: "厨师" } });
+  await (await page.check()).confirm();
+  Object.assign(page.current().players[0], { trueAlignment: "evil", trueAlignmentManual: true });
+  await page.look();
+  assert.match(page.letter(1), /身份改过，还没重发/);
+  page.server.answers.publish = page.server.answers.open = { body: { superseded: true } };
+  page.current().players[0].name = "改名"; // 有改动才会去发，才知道换走了
+  await page.look();
+  assert.equal(page.dialogs[0].querySelector("[data-take-over]").hidden, false);
+  delete page.server.answers.publish;
+  delete page.server.answers.open;
+  page.dialogs[0].querySelector("[data-take-over]").onclick();
+  await settle();
+  await page.look();
+  assert.doesNotMatch(page.letter(1), /改过/);
+});
+
 test("已认领却没发的：排在核对框最前面，按钮旁写明还有几个，发完写明几号和原因", async (t) => {
   const page = await openPanel(t, {
     1: { trueRole: "厨师" }, 2: { trueRole: "厨师", storytellerNotes: "是绮月" }, 3: { trueRole: "小恶魔" }, 4: { trueRole: "厨师" },
@@ -123,8 +258,8 @@ test("已认领却没发的：排在核对框最前面，按钮旁写明还有�
   check.choose(0, false);
   await check.confirm();
   assert.deepEqual(page.sent()[0].items.map(({ claim }) => claim), ["claim-1", "claim-2"]);
-  const said = "已发给 2 个座位。已认领但没有发：3 号 · 玩家3（没有勾选）；4 号 · 玩家4（要先当面核对他的手机）；" +
-    "5 号 · 玩家5（还没选怎么说阵营）；6 号 · 玩家6（「真实身份」要先改）。还没认领的请当面给他们看：7 号 · 玩家7。";
+  const said = "已发给 2 个座位。已认领但没有发：3 号 · 玩家3、5 号 · 玩家5（还没选）；4 号 · 玩家4（要先当面核对他的手机）；" +
+    "6 号 · 玩家6（魔典里要先处理）。还没认领的请当面给他们看：7 号 · 玩家7。";
   assert.equal(page.said(), said);
   assert.deepEqual(mute(page.said()), []);
   // 遮住笔记以后，几号、为什么都不留在面板上
@@ -151,7 +286,7 @@ test("已认领却没发的：排在核对框最前面，按钮旁写明还有�
   const many = await page.check();
   many.choose(0, true);
   await many.confirm();
-  assert.match(page.said(), /没有发：2 号 · 玩家2、3 号 · 玩家3、4 号 · 玩家4、7 号 · 玩家7（要先当面核对他的手机）；5 号 · 玩家5（还没选怎么说阵营）；6 号/);
+  assert.match(page.said(), /没有发：2 号 · 玩家2、3 号 · 玩家3、4 号 · 玩家4、7 号 · 玩家7（要先当面核对他的手机）；5 号 · 玩家5（还没选）；6 号/);
 });
 
 test("只执行了座位的迁移时断网：释放、停止认领说的是网络，不是功能用不了", async (t) => {
@@ -262,8 +397,7 @@ test("旅行者和改过阵营的由说书人决定：先不发，选了才发�
   check.choose(0, "role");
   await check.confirm();
   await page.look();
-  assert.match(page.row(1), /阵营和魔典不同/);
-  assert.match(page.row(2), /阵营和魔典不同/);
+  assert.doesNotMatch(page.row(1) + page.row(2), /阵营|改过/);
 });
 
 test("认领时对不上是谁的特别标出，不替说书人选上；没认领的列出来，请当面给看", async (t) => {
@@ -279,7 +413,7 @@ test("认领时对不上是谁的特别标出，不替说书人选上；没认�
   check.choose(1, false);
   await check.confirm();
   assert.deepEqual(page.sent()[0].items.map(({ claim }) => claim), ["claim-1"]);
-  assert.match(page.said(), /^已发给 1 个座位。已认领但没有发：2 号 · 玩家2（没有勾选）。还没认领的请当面给他们看：3 号 · 玩家3、/);
+  assert.match(page.said(), /^已发给 1 个座位。已认领但没有发：2 号 · 玩家2（还没选）。还没认领的请当面给他们看：3 号 · 玩家3、/);
   assert.deepEqual([check.dialog.open, check.dialog.removed, check.dialog.innerHTML], [false, true, ""], "身份不留在页面里");
 });
 

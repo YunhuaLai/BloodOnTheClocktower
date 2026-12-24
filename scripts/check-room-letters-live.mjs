@@ -65,7 +65,7 @@ await live(MIGRATION, async (origin) => {
   await newGame(st, origin, "发身份", ["甲", "乙", "丙", "丁", "戊", "己"], 5); // 最后一位是旅行者
   const names = { 1: "厨师", 2: "共情者", 3: "士兵", 4: "酒鬼", 5: "占卜师", 6: "乞丐" };
   await edit(st, Object.fromEntries(Object.entries(names).map(([seat, trueRole]) => [seat, { trueRole }])));
-  await edit(st, { 2: { storytellerNotes: "是酒鬼" }, 5: { storytellerNotes: "是绮月", trueAlignment: "evil" } });
+  await edit(st, { 1: { trueAlignment: "evil", trueAlignmentManual: true }, 2: { storytellerNotes: "是酒鬼" }, 5: { storytellerNotes: "是绮月", trueAlignment: "evil" } });
   await hostButton(st).click();
   const url = await link(st);
   const phoneA = await open(await device({ width: 375 }));
@@ -119,7 +119,7 @@ await live(MIGRATION, async (origin) => {
   }
   await st.emulateMedia({ colorScheme: "light" });
   const text = await confirmBox(st).innerText();
-  assert.match(text, /先看这些[\s\S]*4 号 · 丁\s*玩家不该知道自己是这个角色[\s\S]*1 号 · 甲[\s\S]*厨师[\s\S]*镇民 · 善良[\s\S]*对不上是哪位玩家[\s\S]*6 号 · 己[\s\S]*会发给这些座位\s*2 号 · 乙[\s\S]*5 号 · 戊/);
+  assert.match(text, /先看这些[\s\S]*4 号 · 丁\s*玩家不该知道自己是这个角色[\s\S]*1 号 · 甲[\s\S]*厨师 镇民\s*认领的时候对不上是哪位玩家[\s\S]*魔典里他的阵营是邪恶[\s\S]*6 号 · 己[\s\S]*会发给这些座位\s*2 号 · 乙[\s\S]*5 号 · 戊/);
   assert.match(await row(st, "5 号 · 戊").innerText(), /^5 号 · 戊 匿名认领\s*占卜师 镇民 · 善良$/, "绮月和普通镇民看不出区别");
   await confirmBox(st).evaluate((element) => { element.scrollTop = 0; });
   for (const shown of [row(st, "4 号 · 丁"), confirmBox(st).getByText("还有 3 个已认领的座位不会发。"), button(st, "确认，发给 2 个座位")]) {
@@ -128,14 +128,16 @@ await live(MIGRATION, async (origin) => {
   }
   assert.match(text, /请当面给他们看\s*3 号 · 丙/);
   assert.equal(/酒鬼|绮月/.test(text), false, "核对框里也不写真正的角色");
-  assert.equal(await row(st, "1 号 · 甲").getByRole("checkbox").isChecked(), false);
+  assert.equal(await row(st, "1 号 · 甲").locator("select").inputValue(), "");
   assert.equal(await row(st, "2 号 · 乙").getByRole("checkbox").isChecked(), true);
-  await row(st, "1 号 · 甲").getByRole("checkbox").check();
+  await row(st, "1 号 · 甲").locator("select").selectOption("role");
   await row(st, "6 号 · 己").locator("select").selectOption("evil");
   await button(st, "确认，发给 4 个座位").click();
-  await inSight(st, "已发给 4 个座位。已认领但没有发：4 号 · 丁（「真实身份」要先改）。还没认领的请当面给他们看：3 号 · 丙。");
+  await inSight(st, "已发给 4 个座位。已认领但没有发：4 号 · 丁（魔典里要先处理）。还没认领的请当面给他们看：3 号 · 丙。");
   assert.equal(await confirmBox(st).count(), 0);
   await shoot(st, "desk-360-light-result", false);
+  const states = await st.locator(".room-seat-letter span").allInnerTexts();
+  assert.deepEqual([states.length, new Set(states.filter((state) => state !== "身份还没发")).size], [5, 1], "阵营改过的和别的座位写得一样：" + states);
   // 4 号改成以为的角色，加上标记，再发到旧手机
   await edit(st, { 4: { trueRole: "僧侣", storytellerNotes: "是酒鬼" } });
   await seatRow(st, "4 号 · 丁").getByRole("button", { name: "发身份" }).click();

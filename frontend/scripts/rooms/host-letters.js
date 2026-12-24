@@ -16,19 +16,19 @@ export const seatName = ({ seat, name }) => seat + " 号" + (name ? " · " + nam
 export const claimedBy = (seat) => (seat.team ? "小队成员本人" : "匿名认领");
 
 /**
- * 这名玩家能收到什么：{ problem } 是发不了的原因，why 是发完写在面板上的短说法；否则 { content, alignment } 可以直接发，
+ * 这名玩家能收到什么：{ problem } 是发不了的原因；否则 { content, alignment } 可以直接发，
  * 带 choices（[{ value, label, alignment }]）的要说书人先选阵营，note 说明为什么。
  */
 export function readRole(player, game) {
   const resolve = (name) => getRoleByLooseName(name, game);
-  if (!String(player?.trueRole || "").trim()) return { problem: "还没有分配身份。", why: "还没有分配身份" };
+  if (!String(player?.trueRole || "").trim()) return { problem: "还没有分配身份。" };
   const role = resolve(player.trueRole);
-  if (!role) return { problem: "魔典里填的身份认不出是哪个角色，请从角色列表里选一个。", why: "魔典里的身份认不出" };
+  if (!role) return { problem: "魔典里填的身份认不出是哪个角色，请从角色列表里选一个。" };
   if (isOverlayRole(role)) {
-    return { problem: "玩家不该知道自己是这个角色。请把「真实身份」改成他以为的角色，再给他加上「是X」标记。", why: "「真实身份」要先改" };
+    return { problem: "玩家不该知道自己是这个角色。请把「真实身份」改成他以为的角色，再给他加上「是X」标记。" };
   }
   const isTraveller = isTravellerRole(role);
-  if (!isTraveller && !PLAYER_TYPES.includes(role.type)) return { problem: "魔典里填的不是玩家用的角色。", why: "魔典里填的不是玩家用的角色" };
+  if (!isTraveller && !PLAYER_TYPES.includes(role.type)) return { problem: "魔典里填的不是玩家用的角色。" };
 
   // 名字和服务器一样去空格、限长：对得上，才看得出后来有没有改过。
   const content = { name: Array.from(role.name.trim()).slice(0, 80).join(""), type: isTraveller ? "traveller" : role.type, ability: String(role.ability || "") };
@@ -51,20 +51,30 @@ export function readRole(player, game) {
       { value: "real", label: "告诉他真实阵营：" + ALIGNMENTS[real], alignment: real }] };
 }
 
-/** 名单上写的发送情况：{ text, kind, resend }。sent 是服务器记着的 { name, alignment, got, seen }，没发过是空的。 */
-export function letterState(sent, reading) {
+/** 说书人要不要告诉他，看的是这个阵营。只是「是X」标记带来的不同不算。 */
+export const standing = ({ real, alignment }) => real || alignment || "";
+
+/**
+ * 名单上写的发送情况：{ text, kind, resend }。旁边的人可能看到，所以阵营改过的和别的座位说法一样。
+ *
+ * letter.sent 是服务器记着的 { name, alignment, got, seen }，没发过是空的。letter.known 是说书人发的时候他的真实阵营：
+ * 那时选了「按角色」就算处理完，之后又变了才提醒重发。它只记在页面里，刷新后以第一次看到的为准。
+ */
+export function letterState(letter, reading) {
+  const { sent } = letter || {};
   if (!sent) return { text: "身份还没发", kind: "none" };
   const { content, choices, alignment } = reading;
   const sentAlignment = sent.alignment || undefined;
   const isSame = content?.name === sent.name && (choices || [{ alignment }]).some((choice) => choice.alignment === sentAlignment);
-  if (!isSame) return { text: "身份改过，还没重发", kind: "changed", resend: true };
+  const now = standing(reading);
+  if (isSame && (letter.known === undefined || now === sentAlignment)) letter.known = now;
+  // 没告诉他阵营的（旅行者），阵营怎么改都不用再发。
+  if (!isSame || (sentAlignment && now && now !== sentAlignment && now !== letter.known)) {
+    return { text: "身份改过，还没重发", kind: "changed", resend: true };
+  }
   const text = sent.seen ? "身份已看" : sent.got ? "身份已发，还没看" : "身份已发，手机还没收到";
   const kind = sent.seen ? "seen" : "sent";
-  if (choices?.some((choice) => choice.value === "none") && !sentAlignment) return { text: text + "（没说阵营）", kind };
-  if (reading.real && sentAlignment !== reading.real) {
-    return { text: text + "（阵营和魔典不同）", kind: "changed", resend: true };
-  }
-  return { text, kind };
+  return { text: text + (sentAlignment ? "" : "（没说阵营）"), kind };
 }
 
 /**
@@ -80,10 +90,11 @@ export function planLetters(seats, letters, game, only = "") {
       continue;
     }
     const player = game.players.find((item) => item.id === seat.player);
-    const reading = player ? readRole(player, game) : { problem: "这名玩家已经不在对局里了。", why: "已经不在对局里" };
-    const { sent, sure } = letters.get(seat.claim) || {};
+    const reading = player ? readRole(player, game) : { problem: "这名玩家已经不在对局里了。" };
+    const letter = letters.get(seat.claim);
+    const { sent, sure } = letter || {};
     if (reading.problem) plan.blocked.push({ seat, ...reading });
-    else if (!only && sent && !letterState(sent, reading).resend) plan.done.push(seat);
+    else if (!only && sent && !letterState(letter, reading).resend) plan.done.push(seat);
     else plan.items.push({ seat, ...reading, isUnsure: sure !== true, again: Boolean(sent),
       // 选好了才发：对得上人、阵营也没有疑问的，先替说书人选上。
       chosen: reading.choices || sure !== true ? "" : "yes" });
@@ -92,14 +103,17 @@ export function planLetters(seats, letters, game, only = "") {
   return plan;
 }
 
-/** 已经认领、这次却不会发（没有发）的座位：[{ seat, why }]，按几号排。 */
+/**
+ * 已经认领、这次却不会发（没有发）的座位：[{ seat, why }]，按几号排。why 要写在面板上，那里还有给玩家扫的二维码：
+ * 不能看出他是酒鬼一类的角色，或者阵营改过。具体原因只写在核对框里。
+ */
 export function leftOut({ items, blocked }) {
-  return [...blocked, ...items.filter((item) => !item.chosen).map(({ seat, isUnsure, choices }) =>
-    ({ seat, why: isUnsure ? "要先当面核对他的手机" : choices ? "还没选怎么说阵营" : "没有勾选" }))]
+  return [...blocked.map(({ seat }) => ({ seat, why: "魔典里要先处理" })), ...items.filter((item) => !item.chosen).map(({ seat, isUnsure }) =>
+    ({ seat, why: isUnsure ? "要先当面核对他的手机" : "还没选" }))]
     .sort((one, other) => one.seat.seat - other.seat.seat);
 }
 
-/** 几号、为什么没发，同样的原因写在一起。旁边的人可能看到面板，所以只用短说法，不写角色。 */
+/** 几号、为什么没发，同样的原因写在一起。 */
 export function whyLeftOut(left) {
   const reasons = new Map();
   for (const { seat, why } of left) reasons.set(why, [...(reasons.get(why) || []), seatName(seat)]);
