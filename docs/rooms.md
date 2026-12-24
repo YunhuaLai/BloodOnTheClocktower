@@ -136,12 +136,13 @@ commit;
 
 ### 回滚
 
-在 SQL Editor 里执行下面整段即可，前端不用回退，刷新后入口自己收起来。发过的身份会删除，房间、认领和笔记保留。要连「座位」一起回滚时，直接执行「座位」那一段，它把这里的也一起去掉。
+在没人开局时，到 SQL Editor 里执行下面整段即可，前端不用回退，刷新后入口自己收起来。它是一个事务，报 `deadlock detected` 或等锁超时（`lock timeout`）就过一会儿重跑，不会留下一半。发过的身份会删除，房间、认领和笔记保留。要连「座位」一起回滚时，直接执行「座位」那一段，它把这里的也一起去掉。
 
 <!-- rollback:room_letters -->
 ```sql
 begin;
 set local lock_timeout = '5s';
+lock table public.notes_rooms, public.notes_seats in access exclusive mode;
 drop function if exists public.notes_room_send(text,uuid,jsonb);
 drop function if exists public.notes_room_phone(text,uuid,jsonb);
 drop trigger if exists claim_checked on public.notes_seats;

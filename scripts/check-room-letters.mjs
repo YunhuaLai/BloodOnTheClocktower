@@ -25,6 +25,19 @@ async function login(n) {
 const value = async (sql, args = []) => (await db.query(`select ${sql} as value`, args.map((arg) =>
   arg && typeof arg === "object" ? JSON.stringify(arg) : arg))).rows[0].value;
 const admin = async (sql, args) => { await db.exec("reset role"); return (await db.query(sql, args)).rows; };
+/**
+ * 运行中的函数都是先锁房间、后锁座位。迁移和回滚的顺序要一样，否则房间开着时执行会互相等死。这里只有一个连接，演不出来，
+ * 所以只执行到第一次改表之前，看这时两张表的锁是不是已经拿到，再全部退回。
+ */
+async function locksFirst(sql, name) {
+  await db.exec("reset role");
+  await db.exec(sql.slice(0, sql.search(/^(alter table|update|create table|create trigger|drop trigger|drop table) /m)));
+  const held = await db.query(`select c.relname from pg_locks l join pg_class c on c.oid = l.relation
+    where l.granted and l.mode = 'AccessExclusiveLock' and c.relname in ('notes_rooms','notes_seats') order by 1`);
+  await db.exec("rollback");
+  assert.deepEqual(held.rows.map(({ relname }) => relname), ["notes_rooms", "notes_seats"], name + "：改表之前先锁好两张表");
+  assert.match(sql, /^lock table public\.notes_rooms, public\.notes_seats /m, name + "：先房间、后座位");
+}
 const run = async (sql) => { await db.exec("reset role"); await db.exec(sql); };
 const old = async (n, action, room, { snapshot = null, chosen = null, message = null } = {}) => {
   await login(n);
@@ -442,6 +455,8 @@ const checks = {
     const st = await openRoom(1);
     await phone(GUEST[0], "save", st.room, { memo: "回滚也在" });
     await st.send(await st.item(1));
+    await locksFirst(migration, "迁移");
+    await locksFirst(rollbackOf("room_letters"), "回滚");
     await run(rollbackOf("room_letters"));
     for (const n of [ANON, GUEST[0]]) await rejects(phone(n, "state", st.room), { code: "42883" });
     await rejects(send(HOST, "list", st.room), { code: "42883" });
@@ -478,6 +493,9 @@ async function setup() {
     grant usage on schema auth to anon, authenticated;
     create schema realtime;
     create function realtime.send(jsonb,text,text,boolean) returns void language sql as $$ select $$;`);
+  // 一张表都没有的数据库：也是这句中文，不是表不存在的英文报错。
+  await rejects(db.exec(migration), /请先执行 20261224000000_room_seats\.sql/);
+  await db.exec("rollback");
   for (const file of fs.readdirSync("supabase/migrations").sort()) {
     if (!file.includes("purge") && file < SEATS) await db.exec(read(file));
   }
