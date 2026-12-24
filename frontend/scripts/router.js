@@ -179,7 +179,7 @@ async function drawRoute(isCurrentRender) {
   const route = matchRoute(window.location.pathname);
   const isNotesRoute = route.page === "notes";
   // Once the page is about to be drawn: until then the previous one is still on screen.
-  const showMeta = () => setPageMeta(getPageMeta(route, window.location.search));
+  const showMeta = () => setPageMeta(getPageMeta(route, window.location.search, window.location.hash));
   state.currentPath = window.location.pathname;
 
   document.body.classList.toggle("notes-route", isNotesRoute);

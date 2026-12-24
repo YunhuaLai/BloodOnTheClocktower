@@ -24,6 +24,7 @@ import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
 import { renderDaybreakBar, renderEndedBar, renderEndingHint, renderHeirBar, renderNightfallBar } from "./notes-storyteller-phase-bar.js";
 import { getDemonHeirs, getHeirInPlace, isSuccessionOpen } from "./notes-storyteller-succession.js";
 import { countAssigned, isSeatEditorBeside, isSettingUp } from "./notes-storyteller-view.js";
+import { roomLabel } from "../rooms/status.js";
 
 export { nightProgress, runNightGuide, updateNightGuideDraft } from "./notes-storyteller-guide.js";
 export { getNightDormantReason } from "./notes-storyteller-night-order.js";
@@ -172,7 +173,7 @@ function renderStorytellerPrivacyBar(game) {
           data-notes-action="toggle-story-privacy"
           aria-pressed="${hidden ? "true" : "false"}"
         >${hidden ? "显示私密信息" : "隐藏私密信息"}</button>
-        <button type="button" class="secondary-link" data-notes-action="host-room">多人房间</button>
+        <button type="button" class="secondary-link" data-notes-action="host-room" data-game-id="${escapeHtml(game.id)}">${escapeHtml(roomLabel(game.id))}</button>
         <button type="button" class="secondary-link" data-notes-action="share-game" data-sheet-trigger="share">分享</button>
         <button type="button" class="secondary-link" data-notes-action="go-home">返回列表</button>
       </div>

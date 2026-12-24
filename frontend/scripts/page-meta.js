@@ -50,11 +50,14 @@ const PAGES = {
     noindex: true,
   },
   board: {
-    title: "公共屏幕",
+    title: `加入房间 · ${APP_TITLE}`,
     description: "血染钟楼公共圆桌：用邀请码加入房间，查看座位、提名和计时。",
     noindex: true,
   },
 };
+
+// What follows # never reaches the server, which always sends the page for joining a room.
+const BOARD_TITLE = "公共屏幕";
 
 const SHARED_GAME = {
   title: "收到的对局 · 对局房间",
@@ -70,14 +73,17 @@ export const NOT_FOUND_META = {
 
 /**
  * The meta of a route from page-routes.js, from the address alone: what a single item's page says about the item is
- * in its own meta (createItemMeta).
+ * in its own meta (createItemMeta). hash is known to the browser only.
  */
-export function getPageMeta(route, search = "") {
+export function getPageMeta(route, search = "", hash = "") {
   if (route.page === "detail") {
     return { title: APP_TITLE, description: SITE_DESCRIPTION, path: route.path };
   }
   if (route.page === "notes" && new URLSearchParams(search).has("share")) {
     return SHARED_GAME;
+  }
+  if (route.page === "board" && hash.length > 1) {
+    return { ...PAGES.board, title: BOARD_TITLE };
   }
   return PAGES[route.page] || NOT_FOUND_META;
 }

@@ -1,10 +1,84 @@
 # 多人房间上线与回滚
 
 1. 保留数据库备份。先在测试项目应用 20261213 的 notes_rooms 迁移，再启用 Supabase Auth 的 Anonymous Sign-Ins。检查该项目其他授予 authenticated 的表和函数，确认不会向匿名用户授权。匿名玩家也受 IP 注册速率限制，按同一网络实际人数配置限流和监控。当前客户端未集成 CAPTCHA，开启强制验证会阻止认领。按项目策略清理不再使用的匿名账号。
-2. 邮箱用户在说书人页顶部点「多人房间」开房（未登录时先去登录，登录后回到这一局）。玩家扫码，或从首页、对局页的「加入房间」（/board）粘贴房间链接或邀请码。每个浏览器按房间单独保存匿名凭证，清除站点数据会失去私人笔记访问权。同设备共用浏览器的玩家应使用独立配置。公开链接按持有者授权，勿在公开场合转发。两名玩家分别认领，验证抢座失败、断网后恢复、说书人不能读私人笔记、关闭后链接不可用。房间 24 小时过期，下一次建房清除过期数据。云同步面板可手动合并档案，同名冲突由用户选择。
+2. 邮箱用户在说书人页顶部点「多人房间」开房（未登录时先去登录，登录后回到这一局）。玩家扫码，或从首页、对局页的「加入房间」（/board）粘贴房间链接或邀请码。每个浏览器按房间单独保存匿名凭证，清除站点数据会失去私人笔记访问权。同设备共用浏览器的玩家应使用独立配置。公开链接按持有者授权，勿在公开场合转发。两名玩家分别认领，验证抢座失败、断网后恢复、说书人不能读私人笔记、关闭后链接不可用。房间 24 小时过期，过期数据由每小时一次的定时任务清除（见下文「座位」；没有 pg_cron 时在下一次建房时清除）。云同步面板可手动合并档案，同名冲突由用户选择。
 3. 本地临时 PostgreSQL 验证用 NODE_PATH 指向含 @electric-sql/pglite 的 node_modules，运行 node scripts/check-notes-rooms.js。生产环境按相同顺序上线。回滚时关闭房间、禁用匿名注册、回退前端并撤销 notes_room 和 notes_profiles_sync 执行权限。保留数据、RLS 和匿名写入限制，已签发令牌仍可能有效。
 
 通信使用现有 CSP 允许的项目 HTTPS 地址。官方 supabase-js 2.120.0 浏览器包实测 minify 232348 字节，gzip 61664 字节。房间只需最新快照，采用两秒轮询，未变化时说书人每约 16 秒发心跳。超时后重试，后台标签页可能被节流。二维码随版本缓存，离线可生成，加入和同步需要网络。首版估算 4–6 人日，含权限和断线测试。
+
+## 座位
+
+迁移 `supabase/migrations/20261224000000_room_seats.sql` 让认领跟着玩家走，并给说书人名单、释放和停止认领。
+
+### 上线
+
+1. 先确认前面的迁移都执行过（至少到 `20261222000000_social_limits.sql`，本迁移用到房间表和小队对局表）。
+2. 在 Supabase SQL Editor 里执行整份 `20261224000000_room_seats.sql`。它是一个事务，失败不会留下一半，可以重复执行。开着的房间、认领和私人笔记都保留。请在没人开局时执行：它要短暂锁住房间表，等 5 秒锁不到（`lock timeout`）或遇到死锁（`deadlock detected`）就整份不生效，过一会儿重跑即可。
+3. 确认生效：
+
+   ```sql
+   select to_regprocedure('public.notes_room_host(text,uuid,jsonb)') is not null as host_ready,
+          to_regprocedure('public.notes_room_guest(text,uuid,jsonb)') is not null as guest_ready,
+          exists (select 1 from pg_extension where extname = 'pg_cron') as has_cron;
+   -- has_cron 为 true 时再看定时任务，应有一行、每小时第 23 分执行：
+   select jobname, schedule, active from cron.job where jobname = 'notes-rooms-purge-expired';
+   ```
+
+   前两列应为 true。然后**说书人的页面和已经打开着房间的每台手机都要刷新**：执行之前就开着的页面已经记住「没有新函数」，会一直用原来的接口；手机不刷新就仍按座位号对人，说书人换座后它显示的号码和名字不会变。刷新后点「多人房间」，面板里出现座位名单就是生效了。`has_cron` 为 false 时，在 Database → Extensions 启用 pg_cron 后把迁移再执行一遍，或不时手动执行 `select public.purge_notes_rooms();`。
+
+前端和 SQL 谁先上线都可以。SQL 没执行时，页面第一次调用新函数得到 404，就改用原来的 `notes_room`，和以前一样能开房、认领、存笔记，只是没有名单、释放、退出、换座、自动续上和小队自动入座；每个页面只试一次，执行后要逐个刷新（见上面第 3 步）才用得上。
+
+### 行为
+
+- 座位表带着每名玩家在对局里的标识（`players[].id`）发给服务器，只存在 `room_private` 里，任何公开读取的结果都没有它。换座、轮换、移除玩家时，认领按标识跟着走。玩家被移除时认领失效，笔记留给他自己，重新认领后带回。
+- 玩家认领时带上他看到的号码、名字和座位表版本；那个座位在他打开页面之后换过人，就请他重新选。
+- 释放、退出、移除后，那台手机读不到这个座位之后的任何内容。每次认领有自己的标识 `claim`，以后按座位发的内容应绑在它上面。
+- 「停止认领」后不能新认领或换座，已认领的不受影响。
+- 一局同一时间只有一个页面在同步：同一个浏览器里后打开的接手，先前的停下并在按钮上写明。后打开的关掉约 5 秒后，先前的自动接回来；它是崩溃的，约 35 秒后接回来。不想等就点「改由本页同步」。
+- 换到另一台设备时，先前的页面还在发就不会自动接手，要点「改由本页同步」；另一台设备接手之后，先前的页面也不会自动抢回来，因为那边的笔记可能更新。页面上的笔记比另一个标签页旧时不能接手，要先刷新。
+- 刷新后回到刚才那一局并接着同步；去百科再回来也一样。按钮上写着是否在同步、几个座位已认领。
+- 小队正式成员登录着打开这一局的房间，自动坐到自己的座位，以开局时的名单为准，之前换过座也对得上。座位已被别人认领时不抢，说书人释放后自动入座。自己退出或被释放后不会自动坐回，要自己点。账号退出登录（或换成别的账号）后座位还在，手机上会写明并给出「去登录」，用原来的账号登录后自动回来。名单上只写「小队成员本人」，账号不给任何人看。
+- 手机上没保存的私人笔记先存在本机，被移出、退出、断网、关房都还在框里，可以复制。同一账号的另一台设备存过别的内容时会提醒「现在保存会盖掉那边的内容」，刷新后也一样。加入页提供「回到上次的房间」，24 小时后或房间关闭后不再提供。
+
+### 新旧页面混用
+
+开着的旧页面和离线缓存里的旧版本继续用 `notes_room`，它的签名和行为没变，由触发器对上新的座位：
+
+- 旧手机的认领也跟着玩家走，但它不会自己更新号码，要刷新才看到。为避免按旧画面认到别人头上，刚换过人、刚加上的座位在 45 秒内不接受旧手机认领，提示认领失败，稍后再试即可。
+- 旧的说书人页面不带玩家标识，只能按名字对：名字对得上的跟着走；没填名字或重名的座位互换时看不出来，认领留在原来的号码；说不清是谁的，认领失效并请玩家重新认领。说书人刷新成新页面、第一次带上标识时更严：座位表和之前不一样的话，没填名字、重名的座位一律请玩家重新认领。新页面正在同步时，旧页面发来的旧座位表不会生效。
+- 旧页面开的小队对局没有可对应的标识，成员不会自动入座，照旧手动认领。
+
+### 检查
+
+`npm run db:check` 包含 `scripts/check-room-seats.mjs`（内存数据库，覆盖上面的规则、旧接口、清理和下面的回滚）。`node scripts/check-room-live.mjs [截图目录]` 用 Edge 打开一个说书人页面和几台手机宽度的页面，从未执行迁移走到执行之后的整套流程，含两个标签页、队员退出登录和 20 个座位的面板，约一分钟，依赖同 `docs/teams.md` 的四窗口测试。
+
+### 回滚
+
+在 SQL Editor 里执行下面整段即可，前端不用回退，刷新后自动改用原来的接口。房间、认领和已认领座位的笔记保留；已被释放、移除或退出的玩家留在服务器上的笔记会删除。
+
+<!-- rollback:room_seats -->
+```sql
+begin;
+set local lock_timeout = '5s';
+drop trigger if exists board_published on public.notes_rooms;
+drop trigger if exists seat_claimed on public.notes_seats;
+drop trigger if exists remember_round on team_private.rounds;
+drop function if exists public.notes_room_host(text,uuid,jsonb);
+drop function if exists public.notes_room_guest(text,uuid,jsonb);
+drop schema if exists room_private cascade;
+alter table public.notes_seats drop column if exists player, drop column if exists claim, drop column if exists team;
+alter table public.notes_rooms drop column if exists claims_open, drop column if exists layout, drop column if exists reseated, drop column if exists page,
+  drop column if exists turn, drop column if exists beats, drop column if exists beat_at;
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.unschedule(jobid) from cron.job where jobname = 'notes-rooms-purge-expired';
+  end if;
+end $$;
+drop function if exists public.purge_notes_rooms();
+notify pgrst, 'reload schema';
+commit;
+```
 
 ## 分享管理
 

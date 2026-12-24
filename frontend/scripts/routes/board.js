@@ -1,4 +1,5 @@
 // This route accepts only the public projection. It never opens the notes store.
+import { lastRoom, forgetRoom, tidyRooms } from "../rooms/guest-store.js";
 import { escapeHtml } from "../utils.js";
 
 export function renderBoard(board, now = Date.now()) {
@@ -40,8 +41,18 @@ export function mountBoard(app) {
   waiting();
   const key = location.hash.slice(1);
   if (!key) {
+    tidyRooms();
+    const last = lastRoom();
+    let left = false;
+    // Only the part after # differs, so the page has to load again.
+    const enter = code => {
+      location.replace("/board#room-" + code);
+      location.reload();
+    };
     app.innerHTML = `<form class="notes-room notes-room-join" novalidate>
       <h1>加入房间</h1>
+      ${last ? `<section class="room-last" data-last-room><p>上次的房间${last.seat ? `，你是<b>${escapeHtml(last.seat)}</b>` : ""}</p>
+        <button type="button" class="primary-link">回到上次的房间</button></section>` : ""}
       <p>扫说书人的二维码可以直接进入，也可以在这里粘贴收到的房间链接或邀请码。不用登录。</p>
       <label>房间链接或邀请码<input autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></label>
       <p class="notes-room-error" role="alert"></p>
@@ -53,16 +64,22 @@ export function mountBoard(app) {
     app.querySelector("form").onsubmit = e => {
       e.preventDefault();
       const code = readInvitation(input.value);
-      if (code) {
-        location.replace("/board#room-" + code);
-        location.reload();
-        return;
-      }
+      if (code) return enter(code);
       error.textContent = input.value.trim()
         ? "没有认出邀请码，请粘贴说书人发来的整条房间链接。" : "请先粘贴房间链接或邀请码。";
       input.focus();
     };
-    return;
+    if (last) {
+      const card = app.querySelector("[data-last-room]");
+      card.querySelector("button").onclick = () => enter(last.code);
+      // Closed or expired since: say so instead of leading there.
+      import("../rooms/guest.js").then(({ isRoomGone }) => isRoomGone(last.code)).then(gone => {
+        if (!gone || left) return;
+        forgetRoom(last.code);
+        card.textContent = "上次的房间已经关闭或过期。";
+      }).catch(() => {});
+    }
+    return () => { left = true; };
   }
   if (/^room-[a-f0-9-]{36}$/.test(key)) {
     let closed = false, cleanup;

@@ -5,7 +5,7 @@
 // everything in one round.
 
 import { handleNotesAction, handleNotesFieldChange, handleSetupScriptImportFile } from "../notes-actions.js";
-import { ensureNotesState, onNotesSaved, onNotesSpaceChange, onNotesUnreadChange, prepareNotesSetup } from "../notes-state.js";
+import { ensureNotesState, findGuestCopy, getGuestGame, getNotesSpaceId, importGuestGame, onNotesSaved, onNotesSpaceChange, onNotesUnreadChange, prepareNotesSetup } from "../notes-state.js";
 import { initCloudSync, onCloudChange, takeCloudDataChange } from "../notes/notes-cloud.js";
 import { handleCloudFormSubmit } from "../notes/notes-cloud-actions.js";
 import { refreshCloudPanel } from "../notes/notes-cloud-render.js";
@@ -15,6 +15,7 @@ import { releaseNotesSheet, syncNotesSheet } from "../notes/notes-sheet.js";
 import { keepNotesStorage } from "../notes/notes-storage-usage.js";
 import { deleteSavedGames, openGameById, toggleGameFavorite } from "../notes/notes-game-actions.js";
 import { renderNotesPage } from "../notes/notes-shell.js";
+import { enterNotes, roomToReopen } from "../rooms/status.js";
 import { state } from "../state.js";
 
 export {
@@ -96,13 +97,32 @@ function startShareUpdates() {
   });
 }
 
+// 从「多人房间」去登录再回来（?room=1），而这一局还留在游客空间：问一下，只把这一局导入账号。以前回答过「导入游客
+// 对局？」的账号不会再看到那个问题，不问就会落到对局列表，也不知道为什么。已经导入过、只是换了 id 的（账号里删过同一个
+// id 的对局），直接用那一份，不再导入第二份。返回它在账号里的 id。
+function offerGuestGame(id) {
+  if (!getNotesSpaceId()) return "";
+  const game = getGuestGame(id);
+  if (!game) {
+    window.alert("当前账号里没有刚才那一局，也没能在这台设备的游客空间里找到它。可以退出登录后回到游客空间查看。");
+    return "";
+  }
+  const copy = findGuestCopy(id);
+  if (copy) return copy;
+  if (!window.confirm(`「${game.title || "未命名对局"}」还在游客空间，当前账号里没有。把这一局导入账号并打开吗？\n选「取消」会留在游客空间，退出登录后能看到。`)) return "";
+  const imported = importGuestGame(id);
+  if (!imported) window.alert("导入没有成功，这一局仍在游客空间。请检查本机存储后重试。");
+  return imported;
+}
+
 export function renderNotesRoute(previousPath) {
+  enterNotes();
   startCloudSync();
   startShareUpdates();
   const notes = ensureNotesState();
   const params = new URLSearchParams(window.location.search);
   const shouldCreate = params.get("create") === "1";
-  const requestedGameId = params.get("game") || "";
+  let requestedGameId = params.get("game") || "";
   const launch = state.pendingTeamGame;
   delete state.pendingTeamGame;
   const shareToken = params.get("share");
@@ -123,12 +143,23 @@ export function renderNotesRoute(previousPath) {
   // 刚从分享面板出发的那一局；标记无论这局在不在都用掉。
   const reopenShare = params.get("panel") === "share" && takeShareReturn(requestedGameId);
 
+  const forRoom = params.get("room") === "1";
+  if (forRoom && requestedGameId && !shouldCreate && !notes.games.some((game) => game.id === requestedGameId)) {
+    window.history.replaceState({}, "", "/notes");
+    requestedGameId = offerGuestGame(requestedGameId) || requestedGameId;
+  }
+
   // /notes?game=<id>: the home page's "continue" links open that saved game directly.
   if (!shouldCreate && notes.games.some((game) => game.id === requestedGameId)) {
     window.history.replaceState({}, "", "/notes");
     openGameById(requestedGameId);
     const game = notes.games.find(g=>g.id===requestedGameId);
     if (game && reopenShare && openSharePanel(game.id)) {
+      renderNotesPage();
+      return;
+    }
+    if (game && forRoom && game.mode === "storyteller") {
+      notes.ui.activeTab = "storyteller";
       renderNotesPage();
       return;
     }
@@ -161,9 +192,16 @@ export function renderNotesRoute(previousPath) {
     notes.ui.screen = "home";
   } else if (String(previousPath || "").replace(/\/+$/, "") !== "/notes") {
     // Coming back from an encyclopedia page mid-game (the 百科 link in the stage bar) resumes that game;
-    // a fresh page load still starts on the saved-games list.
+    // a fresh page load still starts on the saved-games list, unless the game that was open has a 多人房间 to keep up.
     const resumeGame = Boolean(previousPath) && notes.ui.screen === "game";
     if (notes.ui.screen !== "setup" && !resumeGame) {
+      const room = roomToReopen();
+      if (room && notes.games.some((game) => game.id === room.id && game.mode === "storyteller")) {
+        notes.ui.activeTab = "storyteller";
+        notes.ui.hiddenGame = room.hidden ? room.id : "";
+        openGameById(room.id);
+        return;
+      }
       notes.ui.screen = "home";
     }
   }

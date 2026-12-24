@@ -73,7 +73,35 @@ test("without a login 多人房间 offers the login page, which leads back to th
   assert.deepEqual(events, ["popstate"]);
   const url = new URL(opened[0], "https://example.org");
   assert.equal(url.pathname + url.hash, "/profile#account");
-  assert.equal(url.searchParams.get("return"), `/notes?game=${page.current().id}`);
+  assert.equal(url.searchParams.get("return"), `/notes?game=${page.current().id}&room=1`);
+});
+
+test("a game started from a team names its players by their place in the roster, so that members find their seats", async (t) => {
+  const page = await open(t);
+  const previous = global.localStorage;
+  t.after(() => { global.localStorage = previous; });
+  global.localStorage = global.window.localStorage;
+  const { launchTeamGame } = await page.load("routes/team-sessions.js");
+  const round = "3b1f8a52-6c1d-4a7e-9a55-0c5d1c1f7e10";
+  const member = (name, kind = "player") => ({ name, kind });
+  const team = { title: "周五局", rounds: [], members: [member("说书人", "host"), member("甲"), member("候补", "waiting"), member("乙"), member("丙"), member("丁"), member("戊")] };
+  const went = [];
+  launchTeamGame(team, { round, room: CODE }, (url) => went.push(url), true);
+  const game = page.state.notes.games.find(({ id }) => id === "team-" + round);
+  // room_private.round_seats（迁移 room_seats）按同样的格式把账号对到玩家。
+  assert.deepEqual(game.players.map(({ id, seat, name }) => [id, seat, name]),
+    ["甲", "乙", "丙", "丁", "戊"].map((name, index) => [`player-${round}-${index + 1}`, index + 1, name]));
+  assert.deepEqual(went, [`/notes?game=team-${round}`]);
+  // 存下来再读回来，标识不变。
+  assert.deepEqual(page.notes.normalizeGame(structuredClone(game), 0).players.map(({ id }) => id), game.players.map(({ id }) => id));
+  const sql = fs.readFileSync(path.resolve(__dirname, "../supabase/migrations/20261224000000_room_seats.sql"), "utf8");
+  assert.match(sql, /'player-'\|\|q\.round\|\|'-'\|\|q\.pos/);
+});
+
+test("the page for joining is titled 加入房间, the shared screen 公共屏幕", async (t) => {
+  const { getPageMeta } = await (await open(t)).load("page-meta.js");
+  assert.match(getPageMeta({ page: "board" }).title, /^加入房间 · /);
+  assert.match(getPageMeta({ page: "board" }, "", "#1-2-3-4").title, /^公共屏幕/);
 });
 
 test("the invitation is read from a code, a link, or a message with the link in it", async (t) => {
