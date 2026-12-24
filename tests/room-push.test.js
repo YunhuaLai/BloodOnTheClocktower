@@ -254,7 +254,9 @@ test("说书人：一响就看名单和收没收到；平时半分钟核对一�
   assert.deepEqual(page.realtime.topics(), [HOST_LINE]);
   assert.match(page.about(), /实时更新已连上/);
   await page.pass(1000);
+  const quiet = page.server.sends.length;
   assert.equal(await page.during(() => page.pass(60000)), 0, "心跳的回答里就有名单");
+  assert.ok(page.server.sends.length - quiet <= 3, "收没收到也是半分钟核对一次");
   assert.ok(page.calls().filter((call) => call.endsWith(":publish")).length >= 3, "心跳照旧");
 
   page.server.seats[1].claim = "claim-2";
@@ -374,6 +376,20 @@ test("连接：全都加入了才算连上；换频道不断线，离开的那�
   assert.equal(channel.isOnline(), true);
   channel.stop();
   assert.deepEqual(server.topics(), []);
+});
+
+test("连接：不让加入（连接数满了）时马上断开重来，不占着连接干等", async (t) => {
+  const { server, seen, channel, pass } = await openWire(t, ["a", "b"]);
+  server.refuse = true;
+  server.cut();
+  await pass(1600);
+  assert.deepEqual([server.sockets.length, server.open().length, channel.isOnline()], [2, 0, false], "回答不行就断开，不等超时");
+  await pass(60000);
+  assert.ok(server.sockets.length <= 8, String(server.sockets.length));
+  server.refuse = false;
+  await pass(32000);
+  assert.deepEqual([server.topics(), channel.isOnline(), seen.at(-1)], [["a", "b"], true, true]);
+  channel.stop();
 });
 
 test("连接：没有回音、一连上就断，重连都越等越久", async (t) => {

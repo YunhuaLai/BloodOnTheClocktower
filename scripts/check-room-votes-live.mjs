@@ -720,7 +720,7 @@ await live(SEATS, async (origin) => {
   assert.deepEqual(states, [{ state: "cancelled", n: 5 }, { state: "done", n: 8 }]);
   step("举手时导入备份、删掉再从云端恢复：不丢、不重、不记到别的地方");
 }, VOTES);
-const wire = JSON.stringify(requests.filter(({ name }) => /floor|play/.test(name)));
+const wire = JSON.stringify(requests.filter(({ name }) => /floor|play|visit/.test(name)));
 assert.ok(wire.includes('"nominate"') && wire.includes('"hand"'));
 assert.equal(/管家|窃贼|投毒|storytellerNotes|trueRole/.test(wire), false, "来回的请求里没有角色");
 console.log("Room votes live check passed");
