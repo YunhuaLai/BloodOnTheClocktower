@@ -25,6 +25,7 @@ const say = (node, text) => { if (node.textContent !== text) node.textContent = 
 export function createVotes(find, ask) {
   const [section, title, hand, pick, select, send, withdraw, note] = ["votes", "votes-title", "votes-hand", "votes-pick", "votes-select", "votes-send", "votes-withdraw", "votes-note"].map(find);
   let me = null, floor = null, board = null, layout = 0;
+  let isPublic = false;  // 大家都看得到谁举了手，说书人开的
   let want = null;       // 按下去、服务器还没说收到的：{ ballot, up }
   let sending = false, asking = false, failures = 0, timer;
   let unheard = null;    // 送出去、没等到回答的那一次改的是哪一版：{ ballot, version }。它可能已经生效了
@@ -52,6 +53,7 @@ export function createVotes(find, ask) {
     const before = floor?.ballot;
     me = mine;
     ({ board, layout } = seen);
+    isPublic = Boolean(seen.hands);
     floor = mine ? seen.floor || null : null;
     const ballot = floor?.ballot;
     if (ballot && ballot.id !== before?.id) {
@@ -174,7 +176,8 @@ export function createVotes(find, ask) {
     if (want && failures > 1) return isUp ? "举手还没有送到，正在重试。请当面举手。" : "放下还没有送到，正在重试。请当面告诉说书人。";
     if (want) return `${isUp ? "举手" : "放下"}正在送出…`;
     const ghost = !dead || exile ? "" : vote ? "你已死亡，举手会用掉死人票。" : "你的死人票已经用过了，先问说书人。";
-    return (isUp ? "你举着手，锁定之前可以放下。" : "你没有举手。") + ghost;
+    // 每个座位都写，举之前就看得到。
+    return (isUp ? "你举着手，锁定之前可以放下。" : "你没有举手。") + (isPublic ? "大家都看得到谁举了手。" : "只有说书人看得到谁举了手。") + ghost;
   }
 
   function describeCall(call, marks) {

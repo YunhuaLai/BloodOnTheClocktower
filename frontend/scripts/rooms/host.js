@@ -199,6 +199,9 @@ function startRoom({ quiet = false } = {}) {
     isOutdated: isNotesOutdated,
     isPushed: () => live.isPushed(),
     unheard: () => live.unheard(),
+    hands: () => live.hands(),
+    showHands: (isOpen) => live.showHands(isOpen),
+    say: (text) => votes.say(text),
     lost(error) {
       if (error.message !== "unavailable" && !isLoginLost(error)) return false;
       if (isLoginLost(error)) signedOut();
@@ -211,7 +214,11 @@ function startRoom({ quiet = false } = {}) {
   // 白天的手机提名和举手。
   const votes = createVotes(tools, id);
   // 手机上一有变化就通知。通知里没有说是什么，所以几样都看一眼，没开着、用不到的不会真的去问。
-  const live = createLive(tools, { moved: () => { if (room === active) paint(); }, look() {
+  const live = createLive(tools, { moved() {
+    if (room !== active) return;
+    paint();
+    votes.refresh();
+  }, look() {
     if (room !== active) return;
     listed = lettersAsked = 0;
     tells.look();

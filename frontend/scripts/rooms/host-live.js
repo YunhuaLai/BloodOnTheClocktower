@@ -1,4 +1,4 @@
-// 说书人端和迁移 room_live 有关的部分：有变化时的通知，和临时局开局前的等候室。同步圆桌、面板和收到通知以后看什么，在 host.js。
+// 说书人端和迁移 room_live 有关的部分：有变化时的通知，临时局开局前的等候室，和让不让大家看到谁用手机举了手。同步圆桌、面板和收到通知以后看什么，在 host.js。
 import { actualPhase } from "../notes/notes-replay.js";
 import { createPush } from "./push.js";
 
@@ -15,12 +15,12 @@ const isFirstNight = (game) => {
 export const isUntouched = (game) => isFirstNight(game) && !Object.keys(game.storyteller?.nights?.[1]?.steps || {}).length;
 
 /**
- * room 由 host.js 给，和 createTells 用的是同一个。look()：手机上有变化了，去看一眼。moved()：面板上写的可能变了。
+ * room 由 host.js 给，和 createTells 用的是同一个，另有 say(文字)：写在「时间线」的手机举手那里。look()：手机上有变化了，去看一眼。moved()：面板上写的可能变了。
  */
 export function createLive(room, { look, moved }) {
   let missing = false; // 迁移还没执行：照旧隔几秒看一次，没有等候室。刷新页面再重新试
-  let known = null;    // 服务器上次说的：{ line, waiting }
-  // 说书人要的、服务器还没说收到的：wait → 开着等候室还是开始。没等到回答就一直试，再说一遍也一样。
+  let known = null;    // 服务器上次说的：{ line, waiting, hands }
+  // 说书人要的、服务器还没说收到的：wait → 开着等候室还是开始，hands → 大家看不看得到谁举了手。没等到回答就一直试，再说一遍也一样。
   const wants = new Map();
   let nextAt = 0, wait = RETRY_MS, failures = 0, busy = false;
   const push = createPush({ look, moved });
@@ -42,6 +42,7 @@ export function createLive(room, { look, moved }) {
         }
         if (wants.get(action) === on) wants.delete(action);
         known = answer;
+        if (answer.refused === "voting") room.say("正在举手，这一次结束以后才能改大家看不看得到。");
         if (room.isActive() && room.live()) push.listen(known.line ? [known.line] : []);
         if (!wants.size) nextAt = Date.now() + LOOK_MS;
       }
@@ -93,6 +94,10 @@ export function createLive(room, { look, moved }) {
         text: starting ? failures ? "连不上服务器，正在重试。" : "正在开始…"
           : "手机上现在写着「等说书人开始」，点了才换成公共圆桌。没到齐也能开始；忘了点，天亮时会自己开始。" };
     },
+    showHands(isOpen) { want("hands", isOpen); },
+    /** 现在大家看不看得到谁用手机举了手：{ isOpen, isSending, isFailing }，没有这个功能、还不知道时是 null。 */
+    hands: () => (missing || !known ? null
+      : { isOpen: known.hands, isSending: wants.has("hands"), isFailing: wants.has("hands") && failures > 0 }),
     stop: push.stop,
   };
 }

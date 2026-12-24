@@ -1385,6 +1385,7 @@
 .public-board svg { width: min(100vw, 100dvh); text-anchor: middle; fill: currentColor; }
 .public-board circle.alive { fill: var(--surface-2); stroke: var(--teal); stroke-width: 4; }
 .public-board circle.dead { fill: var(--surface-3); stroke: var(--red); stroke-dasharray: 8 5; }
+.public-board circle.is-up { stroke: var(--blue); stroke-width: 14; }
 
 .notes-room { width: min(92vw, 28rem); margin: auto; padding: 1rem; color: inherit; overflow-wrap: anywhere; }
 dialog.notes-room { scroll-padding-bottom: 5.5rem; background: var(--surface); color: var(--ink); border-radius: 1rem; }

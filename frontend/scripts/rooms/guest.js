@@ -316,7 +316,7 @@ export function join(app, invitation) {
   }
 
   /** 每一样变了都会有通知的。没响就变了，说明通知没有真的送到。离线、笔记不会响，不算。 */
-  const outline = ({ board, taken, open, layout, lobby, floor, letters: sent, mine: own }) => JSON.stringify([board, taken, open, layout, lobby,
+  const outline = ({ board, taken, open, layout, lobby, hands, floor, letters: sent, mine: own }) => JSON.stringify([board, taken, open, layout, lobby, hands,
     floor && [floor.open, floor.marks, floor.call, floor.ballot?.id, floor.ballot?.state], sent?.map(({ id }) => id), own?.claim, own?.seat]);
 
   function apply(seen) {
@@ -561,7 +561,7 @@ export function join(app, invitation) {
     delay = POLL_MS;
     refresh();
   }
-  const drawBoard = (seen) => { board.innerHTML = seen.lobby ? renderLobby(seen, seen.mine) : renderBoard(seen.board, Date.now(), seen.floor?.ballot); };
+  const drawBoard = (seen) => { board.innerHTML = seen.lobby ? renderLobby(seen, seen.mine) : renderBoard(seen.board, Date.now(), seen.floor?.ballot, seen.hands); };
   function paintStatus() {
     if (data && !gone && delay === POLL_MS) say(status, !data.online ? "说书人暂时离线，显示上次状态" : push.isOn() ? "已连接，实时更新" : "已连接");
   }

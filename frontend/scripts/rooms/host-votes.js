@@ -127,6 +127,7 @@ function recall(invitation) {
 /**
  * 一间房的手机提名和举手。room 由 host.js 给，和 createTells 用的是同一个：
  *   page（这个页面的编号）、call、isMissing、write、invitation、isActive、live、seats、isOutdated、lost 见那里；另有 isHere()：打开着的还是这一局；isOpen()：而且没换成别的画面；
+ *   hands()、showHands(isOpen)：大家看不看得到谁用手机举了手，见 host-live.js；
  *   isPushed()：有变化会有通知，通知来了叫 look()；unheard()：看到了一个该有通知的变化；
  *   sync()：现在就发布一次圆桌。
  */
@@ -392,6 +393,9 @@ export function createVotes(room, gameId) {
       mayBeOpen = true;
     },
     close() { want = 0; },
+    /** 投票中途不能改：已经举了的不能变成大家都看见。 */
+    public() { if (!vote) room.showHands(true); },
+    private() { if (!vote) room.showHands(false); },
     take({ call: id }) {
       const call = pendingCalls().find((item) => item.id === id);
       if (!call) return;
@@ -460,6 +464,16 @@ export function createVotes(room, gameId) {
   // -------------------------------------------------------------------------------------------------
   // 画
 
+  /** 每桌都写同一句提醒，不看魔典里有没有这样的角色。 */
+  function renderHands() {
+    const hands = room.hands();
+    if (!hands) return "";
+    const { isOpen, isSending, isFailing } = hands;
+    return `<div class="room-votes-row"><p>手机举手：${isOpen ? "大家都看得到" : "只有你看得到"}${isFailing ? "。连不上服务器，正在重试" : isSending ? "，正在改…" : ""}</p>
+      ${vote ? "" : button(isOpen ? "private" : "public", isOpen ? "改为只有我看得到" : "让大家都看得到", { disabled: isSending })}</div>
+      ${vote ? "" : "<p>有闭眼投票、票数保密的角色时不要打开，例如街头风琴手。举手的中途不能改。</p>"}`;
+  }
+
   function renderCalls() {
     const rows = pendingCalls().map(({ id, player, target }) => {
       const [from, to] = [playerOf(player), playerOf(target)];
@@ -526,7 +540,7 @@ export function createVotes(room, gameId) {
     const isOpening = want && !floor.open;
     return `<div class="room-votes-row"><p>手机提名：${want ? isOpening ? "正在开放…" : "已开放" : "没有开放"}</p>
       ${want ? button("close", "停止") : button("open", "开放手机提名")}</div>
-      ${renderCalls()}${vote ? renderVote() : ""}
+      ${renderHands()}${renderCalls()}${vote ? renderVote() : ""}
       <p role="status" class="room-votes-said">${html([failures > 1 ? "连不上服务器，正在重试。" : "", notice].join(""))}</p>`;
   }
 
@@ -565,6 +579,11 @@ export function createVotes(room, gameId) {
     stop() {
       clearTimeout(timer);
       setVoteTool(null, tool);
+    },
+    /** 说书人要看到的一句。 */
+    say(text) {
+      notice = text;
+      refresh();
     },
     /** 有变化了，马上看一眼。 */
     look() {

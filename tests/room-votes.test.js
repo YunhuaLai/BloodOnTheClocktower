@@ -8,6 +8,9 @@ const phone = require("./fixtures/room-guest");
 const plain = (id, name, type) => ({ id, name, type, ability: "", abilityData: {} });
 const roles = [plain("r004", "厨师", "townsfolk"), plain("r011", "投毒者", "minion"), plain("r021", "小恶魔", "demon"), plain("r050", "管家", "outsider"), plain("r060", "窃贼", "traveller")];
 const NAMES = ["甲", "乙", "丙", "丁", "戊", "己", "庚"];
+// 手机上举手那一块写的。
+const DOWN = "你没有举手。只有说书人看得到谁举了手。";
+const UP = "你举着手，锁定之前可以放下。只有说书人看得到谁举了手。";
 
 /** 第一天白天，停在「时间线」上，七个人里 claimed 几号有手机。 */
 async function openDay(t, { claimed = [1, 2, 3], seats = {}, ...options } = {}) {
@@ -106,7 +109,7 @@ async function otherPage(page, { fresh = false } = {}) {
   const again = createVotes({
     page: "p", call: ask, write: (name, action, payload) => ask(name, { action, payload: { page: "p", turn: server.floorTurn + 1, ...payload } }),
     isMissing: () => false, invitation: () => "0f8fad5b-d9cb-469f-a165-70867728950e", isActive: () => true, live: () => true, isHere: () => true, isOpen: () => true,
-    seats: () => server.seats, isOutdated: () => false, isPushed: () => false, unheard() {}, lost: () => false, sync() {},
+    seats: () => server.seats, isOutdated: () => false, isPushed: () => false, unheard() {}, hands: () => null, lost: () => false, sync() {},
   }, page.current().id);
   again.reopened(page.storage.getItem(page.pageKey)); // 和 host.js 接手时一样：告诉它之前是哪个页面，再记成自己
   page.storage.setItem(page.pageKey, "p");
@@ -995,13 +998,13 @@ function raiseHand(ballot, { up, version }) {
   else if (ballot.version !== version + 1 || ballot.up !== up) return "stale";
 }
 
-async function openPhone(t, number = 2, floor = { open: false }) {
+async function openPhone(t, number = 2, floor = { open: false }, live = null) {
   const mine = { claim: "claim-" + number, seat: number, name: players[number - 1].name, team: false, mark: "m", memo: "" };
   const say = (more = {}) => () => ({ board: table, mine, ...more });
   let ahead = 0; // 每次按之前都隔了一会儿
   const now = performance.now.bind(performance);
   t.mock.method(performance, "now", () => now() + ahead);
-  const page = await phone.openRoom(t, { stored: phone.saved, letters: true, setup: { ready: false }, votes: floor });
+  const page = await phone.openRoom(t, { stored: phone.saved, letters: true, setup: { ready: false }, votes: floor, live });
   const { room } = page;
   const press = (name, wait = 1000) => {
     ahead += wait;
@@ -1028,7 +1031,7 @@ async function openPhone(t, number = 2, floor = { open: false }) {
       seen.call.state = "withdrawn";
     }),
   });
-  await page.tick();
+  await (live ? page.pass(1000) : page.tick());
   const text = (name) => (page.data("votes-" + name).hidden ? "" : page.data("votes-" + name).textContent);
   return {
     ...page, say, press,
@@ -1162,7 +1165,7 @@ test("举手卡在路上，改按放下，刷新时看着已经是放下的：�
     assert.equal(late().floor.refused, "stale");
     await page.tick();
     assert.deepEqual([page.room.floor.ballot.up, page.hand(), page.note()],
-      [raised, raised ? "放下手" : "举手", raised ? "你举着手，锁定之前可以放下。" : "你没有举手。"]);
+      [raised, raised ? "放下手" : "举手", raised ? UP : DOWN]);
   }
 });
 
@@ -1175,7 +1178,7 @@ test("没等到回答、其实已经送到了：刷新时看到就好，不多�
   };
   await page.raise();
   await page.tick();
-  assert.equal(page.note(), "你举着手，锁定之前可以放下。");
+  assert.equal(page.note(), UP);
   await page.tick(); // 重试
   assert.equal(page.sent("hand").length, 1);
 
@@ -1192,7 +1195,7 @@ test("没等到回答、其实已经送到了：刷新时看到就好，不多�
   await next.settle();
   await next.tick();
   await next.tick();
-  assert.deepEqual([next.sent("hand").length, next.hand(), next.note()], [1, "举手", "你没有举手。"]);
+  assert.deepEqual([next.sent("hand").length, next.hand(), next.note()], [1, "举手", DOWN]);
 });
 
 // 很差的网络：来回都可能慢到二十秒，或者干脆丢了；手机十二秒没等到就算失败，那次却可能还在路上。时间是假的，种子固定。
@@ -1285,7 +1288,7 @@ test("很差的网络下随便按几下：最后总是他最后按的那样，�
 
 test("举手：按下去马上显示，送到了再写明；放下；锁定后写明算的是什么；正在举手时看得勤", async (t) => {
   const page = await openPhone(t, 2, { ...OPEN, ballot: { ...BALLOT, up: false, version: 0 } });
-  assert.deepEqual([page.title(), page.hand(), page.note(), page.canNominate()], ["1 号 甲 提名 5 号 戊", "举手", "你没有举手。", false]);
+  assert.deepEqual([page.title(), page.hand(), page.note(), page.canNominate()], ["1 号 甲 提名 5 号 戊", "举手", DOWN, false]);
   assert.ok(page.delays().includes(1000));
   let free;
   const answer = page.room.answers.hand;
@@ -1294,7 +1297,7 @@ test("举手：按下去马上显示，送到了再写明；放下；锁定后�
   assert.deepEqual([page.hand(), page.note()], ["放下手", "举手正在送出…"]);
   free();
   await page.settle();
-  assert.deepEqual([page.room.floor.ballot.up, page.note()], [true, "你举着手，锁定之前可以放下。"]);
+  assert.deepEqual([page.room.floor.ballot.up, page.note()], [true, UP]);
   page.room.answers.hand = answer;
   await page.raise();
   assert.deepEqual([page.room.floor.ballot.up, page.hand()], [false, "举手"]);
@@ -1330,7 +1333,7 @@ test("连按几下只算最后的样子；断网时一直试；没赶上锁定�
     await page.settle();
   };
   await flush();
-  assert.deepEqual([page.room.floor.ballot.up, page.hand(), page.note()], [false, "举手", "你没有举手。"]);
+  assert.deepEqual([page.room.floor.ballot.up, page.hand(), page.note()], [false, "举手", DOWN]);
 
   page.room.online = false;
   await page.raise();
@@ -1347,7 +1350,7 @@ test("回答丢了再送一次不算两次；另一个标签页刚改过时以�
   // 收到了，但回答没回来
   Object.assign(page.room.floor.ballot, { up: true, version: 1 });
   await page.raise();
-  assert.deepEqual([page.room.floor.ballot.version, page.hand(), page.note()], [1, "放下手", "你举着手，锁定之前可以放下。"]);
+  assert.deepEqual([page.room.floor.ballot.version, page.hand(), page.note()], [1, "放下手", UP]);
   // 另一个标签页放下又举起
   Object.assign(page.room.floor.ballot, { up: true, version: 3 });
   await page.raise();
@@ -1368,9 +1371,9 @@ test("回答丢了再送一次不算两次；另一个标签页刚改过时以�
 
 test("死人：写明会用掉死人票，已经用过的提醒先问，都不拦；流放不提死人票", async (t) => {
   const note = async (number, ballot) => (await openPhone(t, number, { open: false, ballot: { ...BALLOT, ...ballot, up: false, version: 0 } })).note();
-  assert.equal(await note(3), "你没有举手。你已死亡，举手会用掉死人票。");
-  assert.equal(await note(4), "你没有举手。你的死人票已经用过了，先问说书人。");
-  assert.equal(await note(4, { exile: true }), "你没有举手。");
+  assert.equal(await note(3), DOWN + "你已死亡，举手会用掉死人票。");
+  assert.equal(await note(4), DOWN + "你的死人票已经用过了，先问说书人。");
+  assert.equal(await note(4, { exile: true }), DOWN);
   const exile = await openPhone(t, 2, { open: false, ballot: { ...BALLOT, exile: true, up: false, version: 0 } });
   assert.deepEqual([exile.title(), exile.hand()], ["流放 5 号 戊（1 号 甲 发起）", "举手支持流放"]);
 });
@@ -1384,7 +1387,7 @@ test("当天刚上处决台、被流放的人，这一天还照活人算：不�
   assert.equal(page.note(), "");
   page.room.floor = { ...OPEN, ballot: { ...BALLOT, up: false, version: 0 } };
   await page.tick();
-  assert.equal(page.note(), "你没有举手。");
+  assert.equal(page.note(), DOWN);
 });
 
 test("手其实送到了、只是回答丢了，说书人很快记入：不说没算进去，请他当面核对", async (t) => {
@@ -1405,11 +1408,11 @@ test("手其实送到了、只是回答丢了，说书人很快记入：不说�
   await next.tick();
   assert.match(next.note(), /没有确认送到/);
   await next.raise();
-  assert.equal(next.note(), "你举着手，锁定之前可以放下。");
+  assert.equal(next.note(), UP);
   // 再下一次举手开始时，以前的话就不留了
   next.room.floor = { open: false, ballot: { ...BALLOT, id: "b3", up: true, version: 1 } };
   await next.tick();
-  assert.equal(next.note(), "你举着手，锁定之前可以放下。");
+  assert.equal(next.note(), UP);
 });
 
 test("举手的回答丢了、马上又按放下：那是他自己举的，直接放下，不说是别的页面改的", async (t) => {
@@ -1429,7 +1432,7 @@ test("举手的回答丢了、马上又按放下：那是他自己举的，直�
     callback();
   }
   await page.settle();
-  assert.deepEqual([page.room.floor.ballot.up, page.hand(), page.note()], [false, "举手", "你没有举手。"]);
+  assert.deepEqual([page.room.floor.ballot.up, page.hand(), page.note()], [false, "举手", DOWN]);
 
   // 举着手，按放下还在路上，又按了举手：再送一次「举手」，路上那次晚到了就不算
   const again = await openPhone(t, 2, { open: false, ballot: { ...BALLOT, up: true, version: 1 } });
@@ -1447,7 +1450,7 @@ test("举手的回答丢了、马上又按放下：那是他自己举的，直�
   assert.deepEqual([again.room.floor.ballot.up, again.room.floor.ballot.version], [true, 2]);
   assert.equal(late().floor.refused, "stale");
   await again.tick();
-  assert.deepEqual([again.hand(), again.note()], ["放下手", "你举着手，锁定之前可以放下。"]);
+  assert.deepEqual([again.hand(), again.note()], ["放下手", UP]);
   // 这次「举手」的回答也丢了，再按放下：还是他自己改的，不说是别的页面
   again.room.answers.hand = (body) => {
     hear(body);
@@ -1465,7 +1468,7 @@ test("举手的回答丢了、马上又按放下：那是他自己举的，直�
     }
     await again.settle();
   }
-  assert.deepEqual([again.room.floor.ballot.up, again.hand(), again.note()], [false, "举手", "你没有举手。"]);
+  assert.deepEqual([again.room.floor.ballot.up, again.hand(), again.note()], [false, "举手", DOWN]);
 
   // 回答丢了以后，另一个标签页又改过：那就不是他自己刚才那一下了，照旧写明，以看到的为准
   const other = await openPhone(t, 2, { open: false, ballot: { ...BALLOT, up: false, version: 0 } });
@@ -1523,7 +1526,7 @@ test("换了座位或退出：上一个座位的手和提名不留下；说书�
   page.room.online = true;
   page.room.answers.state = () => ({ board: table, mine: { claim: "claim-3", seat: 5, name: "戊", mark: "m", memo: "" } });
   await page.tick();
-  assert.deepEqual([page.hand(), page.note()], ["举手", "你没有举手。"]);
+  assert.deepEqual([page.hand(), page.note()], ["举手", DOWN]);
   page.room.gone = true;
   await page.tick(); // 上一个座位没送到的那次，已经不用送了
   await page.tick();
@@ -1536,4 +1539,78 @@ test("每个活着的座位看到的一样：手机不知道谁的角色会影�
   for (const number of [1, 2, 5]) screens.push((await openPhone(t, number, structuredClone(floor))).screen());
   assert.equal(new Set(screens).size, 1);
   assert.doesNotMatch(screens[0], /管家|主人|中毒|醉酒|票数/);
+});
+
+// ---------------------------------------------------------------------------------------------------
+// 公开举手：默认关，说书人打开以后大家都看得到谁用手机举了手
+
+test("说书人：默认只有他看得到；打开、关上都写明，提醒每桌同一句，不看魔典里有没有街头风琴手", async (t) => {
+  const texts = [];
+  for (const name of ["厨师", "街头风琴手"]) {
+    const page = await openDay(t, { live: true, roles: [...roles, plain("r700", "街头风琴手", "minion")], seats: { 4: { trueRole: name } } });
+    assert.equal(page.server.live.hands, false);
+    const { panel } = page;
+    texts.push(panel());
+    assert.match(panel(), /手机举手：只有你看得到<[\s\S]*让大家都看得到<[\s\S]*有闭眼投票、票数保密的角色时不要打开，例如街头风琴手。/);
+    await page.tap("public");
+    assert.deepEqual([page.server.live.hands, /手机举手：大家都看得到</.test(panel())], [true, true]);
+    texts.push(panel());
+    await page.tap("private");
+    assert.deepEqual([page.server.live.hands, /手机举手：只有你看得到</.test(panel())], [false, true]);
+  }
+  assert.deepEqual(texts.slice(0, 2), texts.slice(2));
+});
+
+test("说书人：举手的中途不能改，旧画面上按的也不算；服务器说正在举手就照实写", async (t) => {
+  const page = await openDay(t, { live: true });
+  await page.nominate(1, 5);
+  await page.tap("start");
+  assert.ok(page.floor.ballot);
+  assert.doesNotMatch(page.panel(), /让大家都看得到</);
+  assert.match(page.panel(), /手机举手：只有你看得到</, "举手的时候也写着现在是哪一种");
+  await page.force("public");
+  assert.deepEqual([page.server.live.hands, page.server.lives.filter(({ action }) => action === "hands")], [false, []]);
+  await page.tap("cancel");
+  // 另一个页面刚开始的一次举手，这边还不知道
+  page.floor.ballot = { id: "other", day: 1, nomination: "n", target: "p", state: "open", hands: [] };
+  await page.tap("public");
+  assert.equal(page.server.live.hands, false);
+  assert.match(page.said(), /正在举手，这一次结束以后才能改/);
+  assert.match(page.panel(), /手机举手：只有你看得到</);
+});
+
+test("说书人：改的时候断网就写明，一直试到服务器收到；数据库没有这个功能时没有这一项", async (t) => {
+  const page = await openDay(t, { live: true });
+  page.server.live = "offline";
+  await page.tap("public");
+  assert.match(page.panel(), /手机举手：只有你看得到。连不上服务器，正在重试</);
+  page.server.live = { waiting: false, hands: false, turn: 0 };
+  await page.pass(10000);
+  assert.deepEqual([page.server.live.hands, /手机举手：大家都看得到</.test(page.panel())], [true, true]);
+  const old = await openDay(t);
+  assert.match(old.panel(), /手机提名：没有开放/);
+  assert.doesNotMatch(old.panel(), /看得到/);
+});
+
+test("手机：举手之前就写明谁看得到；打开时圆桌上标出举着手的座位，关着时没有，别人举手也不变", async (t) => {
+  const ballot = { ...BALLOT, up: false, version: 0 };
+  const hidden = await openPhone(t, 2, { open: false, ballot }, {});
+  assert.equal(hidden.note(), DOWN);
+  assert.match(hidden.table.innerHTML, /1 → 5 号 · 举手中</);
+  assert.doesNotMatch(hidden.table.innerHTML, /is-up|>举手</);
+
+  const page = await openPhone(t, 2, { open: false, ballot }, { hands: [] });
+  assert.equal(page.note(), "你没有举手。大家都看得到谁举了手。");
+  assert.match(page.table.innerHTML, /1 → 5 号 · 举手中 · 手机举手 0 人</);
+  page.room.live.hands = [1, 4];
+  page.realtime.ring(phone.LINE);
+  await page.pass(1000);
+  assert.match(page.table.innerHTML, /举手中 · 手机举手 2 人</);
+  assert.equal(page.table.innerHTML.match(/ is-up"/g).length, 2);
+  assert.equal(page.table.innerHTML.match(/>举手</g).length, 2);
+  delete page.room.floor.ballot;
+  delete page.room.live.hands;
+  page.realtime.ring(phone.LINE);
+  await page.pass(1000);
+  assert.doesNotMatch(page.table.innerHTML, /is-up|举手/);
 });
