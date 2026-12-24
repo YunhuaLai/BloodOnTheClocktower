@@ -809,14 +809,14 @@ export function runNightGuide(game, action, button) {
     return "";
   }
 
-  if (action === "guide-phone" || action === "guide-phone-recall") {
+  if (action.startsWith("guide-phone")) {
     const { items, keys, saved } = readNight(game);
     const item = items[keys.indexOf(root.dataset.step)];
     const step = saved.steps?.[root.dataset.step] || {};
     const message = root.querySelector("[data-message-text]")?.value || "";
     if (!item) return "";
     if (action === "guide-phone" && isBlank(message)) window.alert("请先填写实际告知内容。");
-    else usePhone(game, action === "guide-phone" ? "send" : "recall", describeForPhone(item, step, getToldMessage(item, game, step), message));
+    else usePhone(game, { "guide-phone-recall": "recall", "guide-phone-drop": "drop" }[action] || "send", describeForPhone(item, step, getToldMessage(item, game, step), message));
     return "";
   }
 

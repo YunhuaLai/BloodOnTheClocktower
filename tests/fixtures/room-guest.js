@@ -128,7 +128,7 @@ async function openRoom(t, { old = false, letters = false, setup = null, stored 
       const value = typeof answer === "function" ? await answer({ payload, as, ...rest }) : answer;
       if (value instanceof Error) return reply(value.status || 400, { code: value.code, message: value.message });
       if (name === "notes_room") return reply(200, value === undefined ? (action === "read" ? { board, taken: [], online: true } : null) : value);
-      return reply(200, seen(value));
+      return reply(200, { ...(name === "notes_room_phone" && room.setup ? { tells: true } : {}), ...seen(value) });
     },
   });
   // The page looks these up only when it has to know about an account; on a busy machine loading them outlasts settle().

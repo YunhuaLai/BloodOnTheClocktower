@@ -66,7 +66,7 @@ export function refreshPhoneLine() {
   if (held) node.querySelector(`[data-notes-action="${held}"]`)?.focus();
 }
 
-/** 向导里的按钮：send 或 recall。 */
+/** 向导里的按钮：send、recall，或只撤回一部分的 drop。 */
 export function usePhone(game, action, step) {
   if (phone?.gameId === game.id) phone.act(action, step);
 }

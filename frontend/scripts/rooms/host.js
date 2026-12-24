@@ -200,10 +200,10 @@ function startRoom({ quiet = false } = {}) {
   window.addEventListener("pagehide", hidePage);
   window.addEventListener("pageshow", showPage);
 
-  function finish() {
+  function finish(isSilent = false) {
     clearTimeout(timer);
     closeLetters?.();
-    tells.stop();
+    tells.stop(isSilent);
     dialog?.remove();
     window.removeEventListener("pagehide", hidePage);
     window.removeEventListener("pageshow", showPage);
@@ -229,14 +229,14 @@ function startRoom({ quiet = false } = {}) {
   function end() {
     forgetRoom();
     const shown = dialog?.open;
-    finish();
+    finish(true);
     if (shown || !quiet) return alert("房间已失效，请重新创建。");
     setRoomStatus({ gameId: id, kind: "ended" });
   }
 
   // 这一局是那个账号的，面板跟着收起；写在面板里就看不到了，所以弹出来说。房间还在，登录回来会自动续上。
   function signedOut() {
-    finish();
+    finish(true);
     alert("登录已经退出、过期或换了账号，刚才的操作没有确认成功。请重新登录，再打开这一局。");
   }
 

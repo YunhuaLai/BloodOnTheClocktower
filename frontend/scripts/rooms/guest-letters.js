@@ -125,7 +125,7 @@ export function createLetters(find, onSeen) {
   }
 
   function paint() {
-    tellCover.section.hidden = !claim || !(hasTells || tells.length);
+    tellCover.section.hidden = !claim || !hasTells; // 不看有没有内容：先出现的那一台就是收到过的
     roleCover.section.hidden = !role && !recalled;
     if (roleCover.isShown()) return; // 看的时候说明不变，不会突然挪动或念出来
     const text = recalled ? "说书人撤回了发给你的身份，请以他当面说的为准。"
@@ -168,11 +168,12 @@ export function createLetters(find, onSeen) {
 
   function takeTells(next, known) {
     const before = new Map(tells.map((letter) => [letter.id, letter]));
+    const wasFresh = isFresh;
     tells = next.map(({ id, seen, content }) => ({ id, seen: seen || unsaved.has(id),
       content: document.hidden ? null : content || before.get(id)?.content || null }));
     isFresh = known && tells.every(({ content }) => content);
-    // 正看着的时候多了、少了几条：就地换，不遮也不提示。
-    if (tellCover.isShown() && isFresh && (tells.length !== before.size || tells.some(({ id }) => !before.has(id)))) tellCover.redraw();
+    // 正看着的时候多了、少了几条，或者刚重新连上：就地换，不遮也不提示。换好了才算看过。
+    if (tellCover.isShown() && isFresh && (!wasFresh || tells.length !== before.size || tells.some(({ id }) => !before.has(id)))) tellCover.redraw();
     if (tellCover.isShown()) seeTells();
   }
 
@@ -203,7 +204,8 @@ export function createLetters(find, onSeen) {
     },
     /** 数据库里有夜间信息这个功能：每台坐下的手机都显示那一块。 */
     offerTells(exists) {
-      hasTells = exists;
+      if (!exists || hasTells) return;
+      hasTells = true;
       paint();
     },
     /** 这次认领的身份，已经看过才有：{ name, type, alignment, ability }。waiting：发来了，还没看。 */

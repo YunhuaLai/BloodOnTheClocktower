@@ -52,14 +52,17 @@ export function writeDraft(code, text, base) {
 
 const ownKey = (code) => "board-own:" + code;
 
-/** 用这间房的座位表建的、我自己的那一局：{ id, space, layout, role }，没有时是 null。layout 是建或更新时的座位表，role：问过要不要填身份。 */
+/**
+ * 用这间房的座位表建的、我自己的那一局：{ id, space, layout, role, kept }，没有时是 null。layout 是建或更新时的座位表；role：问过要不要填
+ * 身份的是哪一位玩家（他的 key），没问过是空的；kept：看过不一样的地方，选了不改。
+ */
 export function readOwnGame(code) {
   const own = read(ownKey(code));
   return typeof own?.id === "string" ? own : null;
 }
 
-export function rememberOwnGame(code, { id, space, layout, role }) {
-  write(ownKey(code), { id, space, layout, role: Boolean(role), at: Date.now() });
+export function rememberOwnGame(code, { id, space, layout, role = "", kept = false }) {
+  write(ownKey(code), { id, space, layout, role, kept: Boolean(kept), at: Date.now() });
 }
 
 /** 这一局是用上次的房间建的，而且房间应该还在：它的邀请码，否则是空的。 */

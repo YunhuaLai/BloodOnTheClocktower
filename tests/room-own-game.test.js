@@ -22,8 +22,8 @@ const CHEF = { name: "厨师", type: "townsfolk", alignment: "good", ability: "�
 const IMP = { name: "小恶魔", type: "demon", alignment: "evil", ability: "小恶魔的能力。" };
 
 /** 对局页，里面还没有对局。核对框里的勾选框按画出来的内容给。 */
-async function openNotes(t) {
-  const page = await openGuide(t, { roles, scripts, seats: {} });
+async function openNotes(t, options = {}) {
+  const page = await openGuide(t, { roles, scripts, seats: {}, ...options });
   const storage = global.window.localStorage;
   storage.removeItem = ((write) => (name) => write(name, ""))(storage.setItem);
   const previous = global.localStorage;
@@ -110,11 +110,14 @@ test("邪恶的身份不写进自称身份，也不算作猜中了恶魔", async
   const page = await openNotes(t);
   await page.arrive(setupOf(), { role: IMP });
   const me = page.game().players[2];
-  assert.deepEqual([me.claim, me.guessedRole, me.alignment, me.extraInfo], ["", undefined, "evil", "我的身份：小恶魔（邪恶）"]);
+  assert.deepEqual([me.claim, me.guessedRole, me.alignment, me.extraInfo], ["", undefined, "unknown", "我的身份：小恶魔（邪恶）"], "nor is the seat marked 坏 on the table");
   assert.equal(me.claimHistory, undefined);
   // 被告知变成邪恶的镇民也一样
   const { game } = page.own.buildOwnGame({ setup: setupOf(), role: { ...CHEF, alignment: "evil" } });
   assert.deepEqual([game.players[2].claim, game.players[2].extraInfo], ["", "我的身份：厨师（邪恶）"]);
+  const seated = setupOf({ mine: key(6), players: [...people(), traveller(6, 6)] });
+  const [beggar] = page.own.buildOwnGame({ setup: seated, role: { name: "乞丐", type: "traveller", alignment: "evil" } }).game.players.slice(5);
+  assert.deepEqual([beggar.claim, beggar.alignment, beggar.extraInfo], ["乞丐", "unknown", "我的身份：乞丐（邪恶）"]);
   const none = page.own.buildOwnGame({ setup: setupOf(), role: null }).game;
   assert.ok(none.players.every((player) => !player.claim && !player.extraInfo && player.alignment === "unknown"), "nothing received, nothing written");
 });
@@ -132,6 +135,10 @@ test("自定义名单和传奇角色带过去；带不过去的说清楚", async
   const unknown = build({ mode: "script", id: "s999", name: "新板子" });
   assert.deepEqual([unknown.game.scriptMode, unknown.game.scriptId, unknown.game.scriptName], ["script", "", "新板子"]);
   assert.match(unknown.missed.join(""), /没有「新板子」/);
+  // 只有名字相近的另一个板子：不能悄悄换成它
+  const alike = build({ mode: "script", id: "s999", name: "暗流" });
+  assert.deepEqual([alike.game.scriptId, alike.game.scriptName], ["", "暗流"]);
+  assert.match(alike.missed.join(""), /没有「暗流」/);
   assert.equal(build({ mode: "script", id: "s001", name: "改过名字" }).game.scriptName, "暗流涌动", "the id decides");
 });
 
@@ -142,7 +149,7 @@ test("旅行者带着公开的角色坐在后面；自己是旅行者也可以",
   const game = page.game();
   assert.deepEqual([game.playerCount, game.selfSeat, game.travellerRoleIds], [5, 6, ["r130"]]);
   assert.deepEqual(game.players.slice(5).map(({ id, seat, isTraveller, claim, name, alignment }) => [id, seat, isTraveller, claim, name, alignment]),
-    [[key(6), 6, true, "乞丐", "旅6", "evil"], [key(7), 7, true, "", "旅7", "unknown"]]);
+    [[key(6), 6, true, "乞丐", "旅6", "unknown"], [key(7), 7, true, "", "旅7", "unknown"]]);
 });
 
 test("换座、改名、自己换了位置：自己点了才改，记过的跟着人走，一次撤销全部退回", async (t) => {
@@ -200,6 +207,7 @@ test("旅行者来了、走了、自己先加过：不重复加，也不替玩�
   assert.match(page.box().innerHTML, /新来的旅行者<\/h3><ul><li>6 号 · 旅6 · 乞丐<\/li><\/ul>/);
   page.box().node("[data-own-update]").onclick();
   assert.deepEqual(page.current().players.slice(5).map(({ seat, claim, notes, isTraveller }) => [seat, claim, notes, isTraveller]), [[6, "乞丐", "", true], [7, "枪手", "自己加的", true]]);
+  assert.equal(page.current().timeline[0].text, "旅行者加入：6号 乞丐");
   // 乞丐离场，枪手坐到 6 号：都留着，提醒一句
   const left = setupOf({ players: [...people(), traveller(7, 6, "r131")] });
   await page.arrive(left);
@@ -207,6 +215,59 @@ test("旅行者来了、走了、自己先加过：不重复加，也不替玩�
   page.box().node("[data-own-update]").onclick();
   assert.deepEqual(page.current().players.slice(5).map(({ seat, claim }) => [seat, claim]), [[6, "枪手"], [7, "乞丐"]]);
   assert.equal(page.current().players.length, 7);
+
+  // 最后一位离场：没有能替玩家改的，也要说一声，说过一次就好
+  const alone = await openNotes(t);
+  await alone.arrive(setupOf({ players: [...people(), traveller(6, 6)] }));
+  await alone.arrive();
+  assert.match(alone.box().innerHTML, /6 号 · 旅6已经不在房间里了/);
+  assert.doesNotMatch(alone.box().innerHTML, /data-own-update/);
+  alone.box().node("[data-own-cancel]").onclick();
+  assert.equal(alone.store.readOwnGame(CODE).layout, alone.layoutOf(setupOf()));
+  await alone.arrive();
+  assert.equal(alone.box(), undefined);
+  assert.equal(alone.current().players.length, 6);
+});
+
+test("有意记得和房间里不一样：看过一次选了不改，就不再每次都问；房间里又变了才再问", async (t) => {
+  const page = await openNotes(t);
+  await page.arrive();
+  const { moveSeats } = await page.load("notes/notes-game-actions.js");
+  moveSeats(page.current(), new Map([[key(1), 2], [key(2), 1]]));
+  page.notes.saveNotesState();
+  await page.arrive();
+  page.box().node("[data-own-cancel]").onclick();
+  await page.arrive();
+  assert.equal(page.box(), undefined);
+  await page.arrive(setupOf(), { role: CHEF });
+  assert.match(page.box().innerHTML, /填上说书人发给我的身份/, "but what came since is still offered");
+  page.box().node("[data-own-cancel]").onclick();
+  await page.arrive(setupOf({ players: people([1, 2, 3, 5, 4]) }));
+  assert.match(page.box().innerHTML, /<h3>座位<\/h3>/);
+});
+
+test("另一个标签页改过、本机存不下：不更新，也不记成已经更新", async (t) => {
+  const page = await openNotes(t);
+  await page.arrive();
+  const setup = setupOf({ players: people([5, 2, 3, 4, 1]) });
+  await page.arrive(setup);
+  const index = "botc-game-notes-v3:guest";
+  const stored = page.storage.getItem(index);
+  assert.ok(stored);
+  page.storage.setItem(index, stored + " ");
+  page.box().node("[data-own-update]").onclick();
+  assert.match(page.dialogs.alert.at(-1), /在别的页面里改过/);
+  assert.equal(page.seats(), "1甲 2乙 3丙 4丁 5戊");
+  assert.notEqual(page.store.readOwnGame(CODE).layout, page.layoutOf(setup));
+
+  page.storage.setItem(index, stored);
+  await page.arrive(setup);
+  const write = page.storage.setItem;
+  page.storage.setItem = (name, value) => { if (!name.startsWith("board-")) throw new Error("QuotaExceededError"); write(name, value); };
+  page.box().node("[data-own-update]").onclick();
+  page.storage.setItem = write;
+  assert.match(page.dialogs.alert.at(-1), /更新没有存下来/);
+  assert.notEqual(page.store.readOwnGame(CODE).layout, page.layoutOf(setup));
 });
 
 test("先建对局、后收到身份：打开时问一次；说了不填就不再问，填过的不会被盖掉", async (t) => {
@@ -228,6 +289,16 @@ test("先建对局、后收到身份：打开时问一次；说了不填就不�
   await other.arrive(setupOf(), { role: CHEF });
   assert.equal(other.box(), undefined);
   assert.equal(other.player(3).claim, "");
+
+  // 先认错了座位，换过来以后收到的是另一个身份：重新问，也提醒原来那个座位上还写着
+  const moved = await openNotes(t);
+  await moved.arrive(setupOf(), { role: IMP });
+  await moved.arrive(setupOf({ mine: key(2) }), { role: CHEF });
+  assert.match(moved.box().innerHTML, /填上说书人发给我的身份/);
+  assert.match(moved.box().innerHTML, /原来的座位（3 号 · 丙）的补充信息里还写着「我的身份」/);
+  moved.box().node("[data-own-update]").onclick();
+  assert.deepEqual([moved.player(2).claim, moved.current().selfSeat], ["厨师", 2]);
+  assert.match(moved.player(3).extraInfo, /我的身份/, "what was written stays until the player deletes it");
 });
 
 test("对不上人就什么也不改；座位表不完整就不建", async (t) => {
@@ -261,6 +332,18 @@ test("删掉之后再建是新的一局；换了账号、本机没存好、读�
   assert.deepEqual(page.games().map(({ id }) => id), [`seat-${GAME}-2`], "a deleted id is not used again: the cloud would delete it once more");
   await page.arrive();
   assert.equal(page.games().length, 1);
+
+  // 删除已经同步过：本机的删除记录清掉了，只有云端的那一份记着。另一台没有建过的设备也一样。
+  const synced = await openNotes(t);
+  synced.state.notes.sync = { bases: { ["seat-" + GAME]: { revision: 2, digest: null } }, conflicts: { [`seat-${GAME}-2`]: {} } };
+  synced.dialogs.answer = false;
+  await synced.arrive();
+  assert.match(synced.dialogs.confirm.at(-1), /可能已经删除/);
+  assert.deepEqual(synced.games(), []);
+  synced.dialogs.answer = true;
+  await synced.arrive(setupOf(), { role: CHEF });
+  assert.deepEqual(synced.games().map(({ id }) => id), [`seat-${GAME}-3`]);
+  assert.equal(synced.player(3).claim, "厨师", "agreed to on the phone a moment ago");
 
   const full = await openNotes(t);
   const write = full.storage.setItem;
@@ -296,6 +379,77 @@ test("存下、读回、导出、导入之后还是同一局；摘要不变，�
   await other.arrive(setup);
   assert.equal(other.games().length, 2, "the imported one is opened");
   assert.equal(other.state.notes.activeGameId, "seat-" + GAME);
+});
+
+test("账号里的对局没同步完也照常建，说一声可能有两局；正开着的那一局，编辑框里的先收好", async (t) => {
+  const ACCOUNT = "c0ffee00-0000-4000-8000-000000000001";
+  const session = JSON.stringify({ session: { access_token: "a", refresh_token: "r", expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: ACCOUNT, email: "a@example.org" } } });
+  const page = await openNotes(t, { stored: { "botc-notes-cloud-session-v3": session } });
+  global.window.navigator = { onLine: false };
+  const other = Object.assign(page.notes.createGameFromSetup({ scriptMode: "free", playerCount: 5, mode: "player" }), { id: "game-other" });
+  page.state.notes.games.push(other);
+  page.state.notes.activeGameId = other.id;
+  const { beginPlayerEdit } = await page.load("notes/notes-player-actions.js");
+  beginPlayerEdit(other.players[1].id);
+  other.players[1].claim = "共情者";
+  await page.arrive(setupOf(), { space: page.notes.getNotesSpaceId() });
+  assert.equal(page.notes.getNotesSpaceId(), ACCOUNT);
+  assert.equal(page.games().length, 2);
+  assert.match(page.dialogs.alert.at(-1), /还没同步完。要是在另一台设备上已经建过，之后会看到两局/);
+  assert.match(page.games().find(({ id }) => id === other.id).timeline[0].text, /2号/);
+  assert.equal(page.game().timeline.length, 0);
+});
+
+test("重建的那一局读不出来：不再另建一份，也不说成是删掉了", async (t) => {
+  const page = await openNotes(t);
+  page.state.notes.sync = { bases: { ["seat-" + GAME]: { revision: 2, digest: null } }, conflicts: {} };
+  await page.arrive();
+  assert.equal(page.game().id, `seat-${GAME}-2`);
+  page.notes.flushNotesState();
+  const index = "botc-game-notes-v3:guest";
+  const { rev } = JSON.parse(page.storage.getItem(index)).games[0];
+  page.storage.removeItem(`${index}:game:${rev}`);
+  page.state.notes = { ...page.state.notes, loaded: false, games: [], activeGameId: "" };
+  page.notes.ensureNotesState();
+  const asked = page.dialogs.confirm.length;
+  await page.arrive();
+  assert.match(page.dialogs.alert.at(-1), /现在读不出来。没有另建/);
+  assert.deepEqual([page.games().length, page.dialogs.confirm.length], [0, asked]);
+});
+
+test("同一间房里别人的那一局：分享过来是另一局，盖不掉自己的；从文件导入的，打开前先问是不是自己的", async (t) => {
+  const page = await openNotes(t);
+  await page.arrive(setupOf({ mine: key(1) }), { role: IMP });
+  const theirs = JSON.parse(JSON.stringify(page.notes.createAllGamesBackup()));
+  page.state.notes.games = [];
+  page.storage.removeItem("board-own:" + CODE);
+
+  const mine = await openNotes(t);
+  await mine.arrive();
+  const id = mine.game().id;
+  mine.game().players[0].notes = "我记的";
+  const shared = mine.notes.readSharedGame(theirs);
+  assert.notEqual(shared.id, id, "the preview finds no local game to replace");
+  mine.notes.importSharedGame(theirs, { mode: "replace" });
+  assert.equal(mine.games().length, 2);
+  assert.equal(mine.games().find((game) => game.id === id).players[0].notes, "我记的");
+  // 说书人的那一局不受影响：再收到一次还是更新同一局
+  const hosted = mine.notes.createGameFromSetup({ scriptMode: "free", playerCount: 5, mode: "storyteller" });
+  assert.equal(mine.notes.readSharedGame({ ...theirs, games: [{ ...hosted, id: "team-1" }], game: { ...hosted, id: "team-1" } }).id, "team-1");
+
+  const file = await openNotes(t);
+  file.notes.importNotesBackup(theirs);
+  file.dialogs.answer = false;
+  await file.arrive();
+  assert.match(file.dialogs.confirm.at(-1), /自己是「1 号 · 甲」，不是你现在的座位/);
+  assert.deepEqual(file.games().map((game) => game.id).sort(), [id, id + "-2"]);
+  assert.deepEqual([file.current().id, file.current().selfSeat], [id + "-2", 3]);
+  assert.ok(file.current().players.every((player) => !player.extraInfo));
+  file.storage.removeItem("board-own:" + CODE);
+  file.state.notes.games.sort((a, b) => (a.id < b.id ? -1 : 1));
+  const asked = file.dialogs.confirm.length;
+  await file.arrive();
+  assert.deepEqual([file.dialogs.confirm.length, file.current().id], [asked, id + "-2"], "the one where I sit is mine");
 });
 
 test("同一个账号既主持又当玩家：先问，两份各是各的；小队对局带着场次，成就只算一局", async (t) => {

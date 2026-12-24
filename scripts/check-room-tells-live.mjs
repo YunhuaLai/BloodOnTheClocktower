@@ -35,6 +35,7 @@ const inGame = (page, run, arg = null) => page.evaluate(`(async () => {
 async function goTo(page, name, text) {
   if (await page.getByRole("tab", { name: "说书人" }).count()) await page.getByRole("tab", { name: "说书人" }).first().click();
   await guide(page).waitFor();
+  await page.waitForTimeout(600); // 刚关掉核对框，连点也不算
   await guide(page).evaluate((root, name) => {
     [...root.querySelectorAll('[data-notes-action="guide-jump"][data-step]')].find((item) => item.textContent.includes(name) && item.classList.contains("story-guide-step")).click();
   }, name);
@@ -156,6 +157,14 @@ await live(SEATS, async (origin) => {
     await shoot(st, `desk-360-${dark ? "dark" : "light"}-check`, false);
   }
   await st.emulateMedia({ colorScheme: "light" });
+  // 要给别人看的，在收着的「发给别人」里，不先选
+  await box(st).locator("summary").click();
+  assert.match(await box(st).locator("details").innerText(), /2 号 · 乙/);
+  assert.equal(await box(st).locator("details input:checked").count(), 0);
+  assert.ok((await box(st).locator("summary").boundingBox()).height >= 44);
+  await fits(st, ".room-tell");
+  await shoot(st, "desk-360-light-others", false);
+  await box(st).locator("summary").click();
   await st.waitForTimeout(600);
   await button(st, "确认，发给 1 个座位").click();
   await says(line(st), "已收到，还没看");
@@ -188,7 +197,7 @@ await live(SEATS, async (origin) => {
 
   // 改了再发：换掉那一条；看着的时候撤回，马上消失
   await goTo(st, "1号 共情者", "你的邻座里有 0 名邪恶玩家");
-  await says(line(st), "发出后改过，还没重发");
+  await says(line(st), "发出后改过，还没重发：1 号。");
   await send(st, "确认，发给 1 个座位");
   await phoneA.waitForTimeout(2500);
   await phoneA.locator("[data-tells-tap]").click();

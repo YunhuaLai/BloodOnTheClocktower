@@ -813,7 +813,7 @@ export function addTravellerToGame(value, joinedDay = null) {
 
 // Puts a traveller on the next free seat, with a note in the timeline. role may be null: joined, character not known.
 // The caller saves.
-export function seatTraveller(game, role, { id, name = "", joinedDay = null } = {}) {
+export function seatTraveller(game, role, { id, name = "", joinedDay = null, seat = 0 } = {}) {
   const nextSeat = getMaxSeatNumber(game) + 1;
   const traveller = createDefaultPlayer(nextSeat, {
     id,
@@ -837,7 +837,7 @@ export function seatTraveller(game, role, { id, name = "", joinedDay = null } = 
     type: "info",
     phaseType: game.phaseType, phaseNumber: game.phaseNumber,
     phase: formatPhaseLabel(game.phaseType, game.phaseNumber),
-    text: `旅行者加入：${nextSeat}号 ${role?.name || name}`.trim(),
+    text: `旅行者加入：${seat || nextSeat}号 ${role?.name || name}`.trim(),
     createdAt: new Date().toISOString(),
   });
   return traveller;

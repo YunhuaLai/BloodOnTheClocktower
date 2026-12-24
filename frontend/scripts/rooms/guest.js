@@ -326,6 +326,7 @@ export function join(app, invitation) {
       if (before || wasAway || seen.was) notice = ENDED[seen.was?.reason] || "这个座位已经不是你的了，请重新认领。";
     }
     settled = true;
+    letters.offerTells(seen.tells);
     letters.take(mine ? seen.letters : undefined, mine?.claim);
     if (!oldServer) own.take(mine, data);
     if (!away) rememberRoom(invitation, mine ? seatName(mine) : "", heldBy);

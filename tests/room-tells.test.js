@@ -56,7 +56,7 @@ const box = (dialog) => ({
   secret: dialog.querySelector("[data-tell-secret]"),
   problem: () => dialog.querySelector("[data-letters-result]").textContent,
   /** 能选的：[几号, 选没选]。 */
-  rows: () => [...dialog.innerHTML.matchAll(/data-tell-item="\d+"( checked)?>\s*<span><b>(\d+) 号/g)].map(([, on, seat]) => [Number(seat), Boolean(on)]),
+  rows: () => [...dialog.innerHTML.split("<details>")[0].matchAll(/data-tell-item="\d+"( checked)?>\s*<span><b>(\d+) 号/g)].map(([, on, seat]) => [Number(seat), Boolean(on)]),
   choose(seat, checked = true) {
     const item = dialog.innerHTML.split("<li>").find((part) => part.includes(`<b>${seat} 号`)).match(/data-tell-item="(\d+)"/)[1];
     dialog.onchange({ target: { dataset: { tellItem: item }, checked } });
@@ -216,7 +216,7 @@ test("对不上是哪位玩家的先当面核对；没选的、没发成的、�
   assert.deepEqual(check.rows(), [[1, false], [2, true]]);
   assert.match(check.html, /请先当面看他的手机/);
   await check.confirm();
-  assert.match(page.said(), /1 号已认领但没有发，你没有选。/);
+  assert.match(page.said(), /已发给 2 号（手机还没收到）。1 号已认领，还没发。/);
 
   page.goTo("共情者");
   page.write("共情者");
@@ -348,12 +348,12 @@ test("座位表：旅行者的角色公开，别人的都不发；自选的角�
   assert.doesNotMatch(JSON.stringify(page.server.setups), /共情者|小恶魔|疯子|r005|r021|r039/);
   await page.look(20000);
   assert.equal(page.server.setups.length, 1);
-  Object.assign(page.current(), { scriptMode: "custom", scriptName: "自选", customRoleIds: roles.slice(0, 10).map(({ id }) => id) });
+  Object.assign(page.current(), { scriptMode: "custom", scriptName: "自选", customRoleIds: roles.slice(0, 12).map(({ id }) => id) });
   await page.look();
   assert.deepEqual(setup().script, { mode: "custom", id: "", name: "自选", short: true, roles: [], fabled: [] });
-  page.current().customRoleIds = roles.slice(0, 11).map(({ id }) => id);
+  page.current().customRoleIds = roles.slice(0, 13).map(({ id }) => id);
   await page.look();
-  assert.equal(setup().script.roles.length, 11);
+  assert.equal(setup().script.roles.length, 13);
   assert.equal(setup().script.short, undefined);
   // 没写成不影响同步，过一会儿再试，越来越慢。
   page.server.answers["setup:write"] = { status: 500, body: { message: "boom" } };
@@ -367,6 +367,222 @@ test("座位表：旅行者的角色公开，别人的都不发；自选的角�
   for (let index = 0; index < 10; index += 1) await page.look(2000);
   assert.ok(page.server.setups.length - refused <= 3);
   assert.equal(page.button.textContent, "多人房间 · 同步中 7/7");
+});
+
+test("网很慢：等的时候走到了别的步骤，或者正举着「大字展示」给别人看，核对框不会这时弹出来", async (t) => {
+  const page = await openNight(t, { 1: "共情者", 2: "占卜师" });
+  page.write("占卜师", "给 2 号的话");
+  page.write("共情者");
+  let go;
+  page.server.slow = () => new Promise((resolve) => { go = resolve; });
+  const boxes = () => page.dialogs.filter(({ innerHTML }) => innerHTML.includes("核对要发的内容")).length;
+  await page.tap("guide-phone");
+  page.goTo("占卜师");
+  go();
+  await settle();
+  assert.equal(boxes(), 0);
+  page.goTo("共情者");
+  assert.match(page.said(), /刚才没有打开核对框，请再点一次/);
+  await page.tap("guide-phone");
+  await page.tap("guide-show");
+  go();
+  await settle();
+  assert.equal(boxes(), 0, "大字展示还举着");
+});
+
+test("话是给别人看的几种写法都认得出：唤醒某人的目标、唤醒他和对方、通知那名玩家；只叫醒他自己的不多问", async (t) => {
+  const page = await openNight(t, { 1: "共情者" });
+  const { isForOthers } = await page.load("rooms/host-tells.js");
+  const ask = (name, reminder) => isForOthers({ role: { name, ability: "" } }, reminder);
+  for (const [name, reminder] of [["洗脑师", "让洗脑师重新入睡。唤醒洗脑师的目标。"], ["镜像双子", "分别独自唤醒镜像双子和对立双子，告知他们。"],
+    ["鹰身女妖", "唤醒鹰身女妖，让她选择两名玩家。在鹰身女妖入睡后通知第一名玩家。"], ["麻脸巫婆", "唤醒麻脸巫婆。在麻脸巫婆入睡后通知该玩家角色变化。"],
+    ["守夜人", "唤醒守夜人。在守夜人入睡后通知那名玩家谁是守夜人。"], ["驱魔人", "唤醒驱魔人。在驱魔人入睡后通知该恶魔谁是驱魔人。"], ["狐媚娘", "唤醒她选择的玩家并通知他阵营变化。"]]) {
+    assert.equal(ask(name, reminder), true, name);
+  }
+  for (const [name, reminder] of [["共情者", "唤醒共情者，用手势告知他数字。"], ["占卜师", "唤醒占卜师，让他选择两名玩家。告知他其中有没有恶魔。"],
+    ["送葬者", "唤醒送葬者，对他展示角色标记。"], ["异教领袖", "将他唤醒并通知他最新阵营。"], ["守鸦人", "如果守鸦人今晚死亡，唤醒他。"]]) {
+    assert.equal(ask(name, reminder), false, name);
+  }
+});
+
+test("发给别人：每个步骤都有，收着，不先选；特意发给别人的不会说他不该收到", async (t) => {
+  const page = await openNight(t, { 1: "共情者", 2: "占卜师" });
+  page.write("共情者");
+  const check = await page.check();
+  assert.match(check.html, /<details><summary>发给别人<\/summary>[\s\S]*2 号 · 玩家2/);
+  assert.doesNotMatch(check.html.split("<details>")[1], / checked/);
+  check.choose(1, false);
+  check.choose(2);
+  await check.confirm();
+  assert.deepEqual(page.sent()[0].to.map(({ claim }) => claim), ["claim-2"]);
+  assert.equal(page.said(), "已发给 2 号（手机还没收到）。1 号已认领，还没发。");
+});
+
+test("那一行说的都从现状推出来：刷新后先不说不在了；换了认领重发就不再提旧的；后来才认领的写明还没发", async (t) => {
+  const seats = { 1: "投毒者", 2: "男爵", 3: "小恶魔", 4: "共情者", 5: "厨师", 6: "士兵", 7: "占卜师" };
+  const page = await openNight(t, seats, { unclaimed: [2], phase: { phaseType: "night", phaseNumber: 1 } });
+  page.goTo("爪牙信息");
+  await (await page.check()).confirm();
+  page.server.seats[1].claim = "claim-2";
+  await page.look();
+  assert.equal(page.said(), "已发给 1 号（手机还没收到）。2 号已认领，还没发。");
+
+  page.server.seats[0].claim = "claim-again";
+  await page.look();
+  assert.match(page.said(), /1 号发过，但已经不在他手机上了/);
+  await (await page.check()).confirm();
+  assert.equal(page.said(), "已发给 1 号（手机还没收到）、2 号（手机还没收到）。");
+
+  // 旧的那次认领不再提：整座撤回之后也不会冒出来
+  await page.press();
+  page.dialogs[0].querySelector("[data-tells-all]").onclick();
+  await settle();
+  const list = page.dialogs.at(-1);
+  await list.querySelector("ul").onclick({ target: { closest: () => ({ dataset: { tellsRecall: "claim-again" } }) } });
+  list.querySelector("[data-letters-cancel]").onclick();
+  page.dialogs[0].close();
+  page.render();
+  assert.equal(page.said(), "已发给 2 号（手机还没收到）。1 号已认领，还没发。");
+  await (await page.check()).confirm();
+
+  // 刷新：读到名单之前不下结论。
+  page.server.answers["tell:list"] = { status: 500, body: { message: "boom" } };
+  const { resumeRoom } = await page.load("rooms/host.js");
+  page.state.notes.ui.screen = "home";
+  await page.look(2000);
+  page.state.notes.ui.screen = "game";
+  await resumeRoom();
+  await settle();
+  assert.equal(page.said(), "正在看手机收到没有…");
+  delete page.server.answers["tell:list"];
+  await page.look(60000);
+  assert.match(page.said(), /^已发给 1 号/);
+});
+
+test("魔典改了，现在不该看到这一步的人：写明是几号，可以只撤回他们的", async (t) => {
+  const seats = { 1: "投毒者", 2: "男爵", 3: "小恶魔", 4: "共情者", 5: "厨师", 6: "士兵", 7: "占卜师" };
+  const page = await openNight(t, seats, { phase: { phaseType: "night", phaseNumber: 1 } });
+  page.goTo("爪牙信息");
+  await (await page.check()).confirm();
+  Object.assign(page.player(1), { trueRole: "厨师", trueAlignment: "good" });
+  Object.assign(page.player(5), { trueRole: "投毒者", trueAlignment: "evil" });
+  page.render();
+  assert.equal(page.said(), "已发给 1 号（手机还没收到）、2 号（手机还没收到）。发出后改过，还没重发：2 号。1 号现在不在这一步里，手机上还是之前发的。5 号已认领，还没发。");
+  await page.tap("guide-phone-drop", "只撤回 1 号");
+  assert.deepEqual([1, 2].map((seat) => Object.keys(page.server.told["claim-" + seat]).length), [0, 1]);
+  assert.doesNotMatch(page.line(), /guide-phone-drop/);
+  assert.match(page.popups.confirm.at(-1), /撤回发给 1 号的内容/);
+});
+
+test("回答丢了：不确定手机上是哪一版，就这么写，也不当成「同样的内容」", async (t) => {
+  const page = await openNight(t, { 1: "共情者" });
+  page.write("共情者", "1");
+  await (await page.check()).confirm();
+  page.write("共情者", "2");
+  const check = await page.check();
+  page.server.lost = "send";
+  await check.confirm();
+  assert.match(check.problem(), /没有确认发成/);
+  check.dialog.querySelector("[data-letters-cancel]").onclick();
+  page.server.lost = "";
+  page.write("共情者", "1");
+  await page.look();
+  assert.match(page.said(), /不确定是哪一版/);
+  const again = await page.check();
+  assert.match(again.html, /上次没有确认发成，会换成现在这段/);
+  assert.deepEqual(again.rows(), [[1, true]]);
+  // 肯定没写进去的，还是原来的样子
+  page.server.answers["tell:send"] = { body: { stale: true } };
+  page.server.told["claim-1"][page.sent()[0].slot].text = "1";
+  await again.confirm();
+  assert.match(again.problem(), /没有写入/);
+});
+
+test("服务器说没有写入、那个人已经不在：本机记的还是原来的样子", async (t) => {
+  const page = await openNight(t, { 1: "共情者" });
+  page.write("共情者", "1");
+  await (await page.check()).confirm();
+  page.write("共情者", "2");
+  let check = await page.check();
+  page.server.answers["tell:send"] = { body: { stale: true } };
+  await check.confirm();
+  check.dialog.querySelector("[data-letters-cancel]").onclick();
+  delete page.server.answers["tell:send"];
+  await page.look();
+  assert.match(page.said(), /手机还没收到）。发出后改过，还没重发：1 号。/);
+
+  check = await page.check();
+  page.server.seats[0].claim = "claim-new"; // 核对的时候他换了手机
+  await check.confirm();
+  await page.look();
+  assert.match(page.said(), /1 号发过，但已经不在他手机上了/);
+  assert.match(page.said(), /1 号没有发成：刚才那个人已经不在这个座位上了/);
+});
+
+test("正在发的时候不顺带看名单：回来的回答才是最新的", async (t) => {
+  const page = await openNight(t, { 1: "共情者" });
+  page.write("共情者");
+  const check = await page.check();
+  let go;
+  page.server.slow = () => new Promise((resolve) => { go = resolve; });
+  void check.dialog.querySelector("[data-letters-send]").onclick();
+  await settle();
+  const asked = page.server.phones.length;
+  await page.look(60000);
+  assert.equal(page.server.phones.length, asked);
+  page.server.slow = null;
+  go();
+  await settle();
+  assert.equal(page.said(), "已发给 1 号（手机还没收到）。");
+});
+
+test("前一步还在路上，后一步发成了：后一步的记录还在，不会重复发", async (t) => {
+  const page = await openNight(t, { 1: "共情者", 2: "占卜师" });
+  page.write("共情者");
+  const first = await page.check();
+  let go;
+  page.server.slow = (action, payload) => action === "send" && payload.text === TOLD && new Promise((resolve) => { go = resolve; });
+  void first.dialog.querySelector("[data-letters-send]").onclick();
+  await settle();
+  first.dialog.onclose(); // 连按两次 Esc
+  page.write("占卜师", "没有恶魔");
+  const second = await page.check();
+  await second.confirm();
+  go();
+  await settle();
+  assert.match(page.said(), /已发给 2 号/);
+  page.goTo("共情者");
+  assert.match(page.said() + page.popups.alert.join(), /没有发|没有确认|没发成/);
+  assert.equal(Object.keys(page.server.told["claim-2"]).length, 1);
+});
+
+test("连点两下「取消」不会落到「确认继续」上；正在发时房间没了，只说房间的事", async (t) => {
+  const page = await openNight(t, { 1: "共情者", 2: "占卜师" });
+  page.write("共情者");
+  let check = await page.check();
+  check.dialog.querySelector("[data-letters-cancel]").onclick();
+  const title = page.title();
+  page.tap("guide-done", "", 100);
+  assert.equal(page.title(), title);
+
+  page.wait(1000);
+  check = await page.check();
+  page.server.answers["tell:send"] = { status: 400, body: { code: "P0001", message: "unavailable" } };
+  const alerts = page.popups.alert.length;
+  await check.confirm();
+  assert.deepEqual(page.popups.alert.slice(alerts), ["房间已失效，请重新创建。"]);
+});
+
+test("旅行者的「真实身份」换成了别的角色：座位表里还是他公开的那个，不把爪牙写出去", async (t) => {
+  const apprentice = plain("r148", "学徒", "traveller");
+  const seats = { 7: { trueRole: "投毒者", claim: "学徒", isTraveller: true, seatType: "traveller" } };
+  const page = await openNight(t, seats, { roles: [...roles, apprentice] });
+  const { travellers } = page.server.setups.at(-1).payload;
+  assert.deepEqual(travellers, { [page.player(7).id]: "r148" });
+  page.player(7).claim = "";
+  await page.look();
+  assert.deepEqual(page.server.setups.at(-1).payload.travellers, { [page.player(7).id]: "" });
+  assert.doesNotMatch(JSON.stringify(page.server.setups), /r011/);
 });
 
 test("数据库只执行了一部分：没有夜间信息的入口，只问一次，别的照常", async (t) => {
@@ -417,6 +633,33 @@ test("谁收到了夜间信息看不出来：没收到、收到、看过的手�
   assert.deepEqual(shownOn(page), empty);
   assert.ok(page.room.calls.some(({ payload }) => payload.seen?.includes("a")));
   assert.equal([...page.storage.values()].join("").includes(TOLD), false, "不存到本机");
+});
+
+test("手机上的那一块不看有没有内容：座位表还没读到、读不到时，收到过的和没收到过的一样", async (t) => {
+  for (const [setup, known] of [[() => new Promise(() => {}), true], [() => { throw new TypeError("Failed to fetch"); }, true], [() => new Promise(() => {}), false]]) {
+    const hidden = [];
+    for (const letters of [[], [tell("a", TOLD)]]) {
+      const page = await phone.openRoom(t, { letters: true, setup, stored: phone.saved, answers: { state: { mine: phone.seat(1), letters, tells: known } } });
+      hidden.push(page.data("tells").hidden);
+    }
+    assert.deepEqual(hidden, [!known, !known]);
+  }
+});
+
+test("刚切回来就按住：连上以后换成内容，之后才算看过", async (t) => {
+  const page = await openPhone(t, () => [tell("a", TOLD)]);
+  await page.show(true);
+  let go;
+  page.room.answers.state = async () => {
+    await new Promise((resolve) => { go = resolve; });
+    return { mine: phone.seat(1), letters: [tell("a", TOLD)] };
+  };
+  await page.show(false);
+  hold(page);
+  assert.match(page.data("tells-card").innerHTML, /正在重新连接/);
+  go();
+  await page.settle();
+  assert.match(page.data("tells-card").innerHTML, new RegExp(TOLD));
 });
 
 test("看着的时候：新的就地加上，撤回的就地消失；最新的在上；切到后台遮住并忘掉", async (t) => {

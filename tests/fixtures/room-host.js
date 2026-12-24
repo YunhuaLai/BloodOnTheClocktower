@@ -75,7 +75,7 @@ async function openHost(t, { old = false, letters = false, tells = false, roles 
   });
 
   // What the page draws on: the button in the notes and the panel.
-  const element = () => ({ textContent: "", innerHTML: "", value: "", hidden: false, disabled: false, dataset: {}, focus() {}, select() {}, add() {}, replaceChildren() {} });
+  const element = () => ({ textContent: "", innerHTML: "", value: "", hidden: false, disabled: false, dataset: {}, focus() {}, select() {}, add() {}, append() {}, replaceChildren() {} });
   const dialogs = [];
   global.document.createElement = () => {
     const nodes = new Map();
@@ -129,11 +129,16 @@ async function openHost(t, { old = false, letters = false, tells = false, roles 
       if (name === "notes_room_setup" || name === "notes_room_tell") {
         const isSetup = name === "notes_room_setup";
         server[isSetup ? "setups" : "phones"].push({ action, payload, invitation: rest.invitation });
+        // slow：这一次先不处理。lost：处理了，回答丢了。
+        const slow = !isSetup && server.slow;
+        if (slow) await slow(action, payload);
         if (server.offline || server.tells === "offline") throw new TypeError("Failed to fetch");
         if (!server.tells) return reply(404, { code: "PGRST202", message: "Could not find the function" });
         const answer = server.answers[(isSetup ? "setup:" : "tell:") + action];
         if (answer) return reply(answer.status || 200, answer.body);
-        return reply(200, isSetup ? { saved: true } : tellPhones(server, action, payload));
+        const told = isSetup ? { saved: true } : tellPhones(server, action, payload);
+        if (server.lost === action) throw new TypeError("Failed to fetch");
+        return reply(200, told);
       }
       server.calls.push({ name, action, payload, ...rest });
       if (server.offline) throw new TypeError("Failed to fetch");
@@ -153,8 +158,11 @@ async function openHost(t, { old = false, letters = false, tells = false, roles 
     querySelector: () => null,
   };
   const find = global.document.querySelector;
-  global.document.querySelector = (selector) =>
-    (selector === "[data-guide-phone]" ? (PHONE.test(page.app.innerHTML) ? phoneLine : null) : find(selector));
+  global.document.querySelector = (selector) => {
+    if (selector === "dialog[open]") return dialogs.find((dialog) => dialog.open) || null;
+    if (selector === "[data-guide-phone]") return PHONE.test(page.app.innerHTML) ? phoneLine : null;
+    return find(selector);
+  };
   global.document.querySelectorAll = (selector) => (selector.includes("host-room") ? [button] : []);
   server.seats = page.current().players.map(({ id, seat, name }) => ({ player: id, seat, name }));
   await page.load("rooms/host.js");

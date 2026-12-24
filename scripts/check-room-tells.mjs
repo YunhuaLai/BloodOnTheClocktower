@@ -223,6 +223,8 @@ const checks = {
     assert.equal((await st.list()).find((item) => item.claim === claim).known, true);
     const { claims } = await send(HOST, "list", st.room);
     assert.deepEqual(claims.map((item) => item.role?.name ?? null), [null, null, "厨师"], "what phase 2 answers has not changed");
+    // 手机按这一项决定显不显示「夜间信息」：坐下的都一样，看不出谁收到过。
+    assert.deepEqual([(await phone(GUEST[2], "state", st.room)).tells, (await st.sit(GUEST[3], 4)).tells], [true, true]);
   },
 
   async "nobody else learns anything"() {
@@ -393,6 +395,7 @@ const checks = {
     for (const call of [setup, tell]) await rejects(call(HOST, "list", st.room), { code: "42883" });
     const seen = await phone(GUEST[0], "state", st.room);
     assert.deepEqual([seen.mine.memo, seen.letters.map(({ content }) => content.name)], ["回滚也在", ["厨师"]]);
+    assert.equal(seen.tells, false, "手机不再显示「夜间信息」");
     assert.deepEqual((await admin("select kind from room_private.sendings order by kind")).map(({ kind }) => kind), ["", "role"]);
     assert.deepEqual(await admin("select p.oid::regprocedure::text name from pg_proc p where p.proname in ('role_ids','setup_content','tell_letter')"), []);
     assert.equal((await send(HOST, "send", st.room, { page: "tab-1", turn: st.next(), items: [{ ...await st.at(1), content: role("僧侣") }] })).refused.length, 0);

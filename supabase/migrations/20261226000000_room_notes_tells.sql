@@ -187,7 +187,8 @@ begin
       from public.notes_seats s where s.room = invitation and s.player is not null),'[]'));
 end $$;
 
--- 和 20261225000000_room_letters.sql 里的一样用、一样回答，只多一步加锁。一次认领现在有好几条内容：手机记「收到」「已看」要改其中
+-- 和 20261225000000_room_letters.sql 里的一样用，多一步加锁，回答里多一项 tells：有没有夜间信息这个功能。坐下的人都一样，手机按它
+-- 决定显不显示那一块，看不出谁收到过。一次认领现在有好几条内容：手机记「收到」「已看」要改其中
 -- 几条，说书人撤回、释放、玩家换座要删掉同样的几条，先后不同就会互相等死。所以要动同一次认领的多条内容时，都先锁住
 -- notes_seats 里的那一行（删座位、换认领本来就先锁它），再动内容。
 create or replace function public.notes_room_phone(action text, invitation uuid, payload jsonb default '{}')
@@ -206,7 +207,7 @@ begin
       where l.claim = own and ((l.got is null and payload->'letters' ? l.id::text)
         or (l.seen is null and payload->'seen' ? l.id::text));
   end if;
-  return result || jsonb_build_object('letters', coalesce((
+  return result || jsonb_build_object('tells', to_regprocedure('public.notes_room_tell(text,uuid,jsonb)') is not null, 'letters', coalesce((
     select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', l.id, 'kind', l.kind, 'slot', l.slot, 'again', l.again,
       'seen', l.seen is not null, 'content', case when payload->'letters' ? l.id::text then null else l.content end))
       order by l.sent, l.id)
