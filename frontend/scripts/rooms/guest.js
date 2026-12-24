@@ -484,15 +484,14 @@ export function join(app, invitation) {
     }, "认领失败，请检查网络后重试。");
   };
   // 笔记变了没有通知，可能很久没看过了：存之前先看一眼。另一台设备存过别的就先提醒，再按一次才盖掉。
-  async function isMemoOld(isWarned) {
-    if (!push.isOn() || isWarned) return false;
+  async function isMemoOld() {
+    if (!push.isOn()) return false;
     apply(await look());
     return notice === CHANGED;
   }
   find("save").onclick = () => {
-    const isWarned = notice === CHANGED;
     return act(async () => {
-      if (await isMemoOld(isWarned)) return "还没有保存。";
+      if (await isMemoOld()) return "还没有保存。";
       const message = memo.value;
       const seen = await asMe("save", { memo: message });
       if (!seen.error) {
@@ -507,9 +506,8 @@ export function join(app, invitation) {
   };
   find("leave").onclick = () => {
     if (!mine || !confirm(`退出「${seatName(mine)}」？座位会空出来，别人可以认领。你的笔记会留着，在这台手机上重新认领后会带回来。`)) return;
-    const isWarned = notice === CHANGED;
     return act(async () => {
-      if (await isMemoOld(isWarned)) return "还没有退出。";
+      if (await isMemoOld()) return "还没有退出。";
       const message = memo.value;
       const seen = await asMe("leave", { memo: message });
       dirty = memo.value !== message;
@@ -626,6 +624,7 @@ export function join(app, invitation) {
     const now = readLogin();
     if (now === login) return;
     login = now;
+    shown = ""; // 座位跟着账号来去，不是漏了通知
     if (push.isOn()) refresh();
   }, 1000);
   paint();

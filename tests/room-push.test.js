@@ -61,7 +61,7 @@ test("手机：笔记变了不会响，所以存之前先看一眼；另一台�
 
 test("手机：在另一个标签页退出登录，不用等到下一次核对就写明", async (t) => {
   const page = await openRoom(t, { live: {}, stored: session, letters: true, answers: { state: ({ as }) => (as === "account" ? { mine: seat(1, { team: true }) } : {}) } });
-  await page.pass(5000);
+  await page.pass(15000); // 刚连上的几秒里不判断通知灵不灵
   const before = page.count("state");
   await page.second();
   await page.pass(1000);
@@ -72,8 +72,8 @@ test("手机：在另一个标签页退出登录，不用等到下一次核对�
   assert.match(page.data("notice").textContent, /账号已退出登录/);
   const after = page.count("state");
   await page.second();
-  await page.pass(1000);
-  assert.equal(page.count("state"), after);
+  await page.pass(10000);
+  assert.deepEqual([page.count("state"), page.status.textContent], [after, "已连接，实时更新"], "这不是通知没送到");
 });
 
 test("手机：匿名坐着的时候，在另一个标签页登录了账号：只多看一次，不会一直问", async (t) => {
