@@ -151,6 +151,16 @@ function getSession() {
   return session;
 }
 
+/**
+ * Takes over the login as another tab left it, and returns whose it is ("" when signed out). For a page that uses the
+ * account without syncing the notes (rooms/guest.js); /notes hears of it by itself (handleAuthStorage).
+ */
+export function adoptStoredSession() {
+  const stored = readSession();
+  if (userId(stored) !== userId(getSession())) adoptSession(stored);
+  return userId(stored);
+}
+
 function setSession(next) {
   window.localStorage.setItem(cloudStorageKey, JSON.stringify({ session: next }));
   adoptSession(next);

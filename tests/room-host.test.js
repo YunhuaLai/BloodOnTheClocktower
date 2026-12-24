@@ -49,7 +49,12 @@ async function openHost(t, { old = false } = {}) {
   let timerId = 0;
   const server = { old, calls: [], answers: {}, seats: [], open: true };
   const reply = (status, body) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) });
-  Object.assign(global.window, { addEventListener() {}, location: { pathname: "/notes", search: "", hash: "", origin: "https://example.org" } });
+  const listeners = new Map();
+  Object.assign(global.window, {
+    addEventListener: (type, listener) => listeners.set(type, listener),
+    removeEventListener: (type, listener) => listeners.get(type) === listener && listeners.delete(type),
+    location: { pathname: "/notes", search: "", hash: "", origin: "https://example.org" },
+  });
   Object.assign(global, {
     localStorage: storage,
     location: global.window.location,
@@ -83,9 +88,22 @@ async function openHost(t, { old = false } = {}) {
   status.enterNotes(); // as if the page had just been opened
 
   const key = `notes-room:${ACCOUNT}:${page.current().id}`;
+  const pageKey = "notes-room-page:" + CODE;
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
   return {
-    ...page, server, storage, polls, button, dialogs, key, status,
-    pageKey: "notes-room-page:" + CODE,
+    ...page, server, storage, polls, button, dialogs, key, status, pageKey, listeners,
+    later: (ms) => { now += ms; },
+    // 这个浏览器的另一个标签页，用同样的两条记录说明自己在发，还是已经关掉了。
+    otherTab: (name = "page-b") => ({
+      hold() {
+        storage.setItem(`${pageKey}:${name}`, now + 35000);
+        storage.setItem(pageKey, name);
+      },
+      leave: () => storage.setItem(`${pageKey}:${name}`, now + 5000),
+    }),
+    // 一个标签页说自己还会发多久，毫秒。
+    liveFor: (name) => Number(storage.getItem(`${pageKey}:${name}`)) - now,
     panel: () => dialogs.at(-1),
     calls: () => server.calls.map((call) => call.name + ":" + call.action),
     async press() {
@@ -228,8 +246,14 @@ test("另一个页面接手后，这个页面停下来，不会抢回去；要�
   page.server.answers.open = { body: { superseded: true } };
   await page.draw();
   assert.equal(page.button.textContent, "多人房间 · 在另一个页面同步");
-  assert.equal(page.polls.size, 0);
   assert.equal(page.storage.getItem(page.pageKey), null, "没接手就不能记成自己在发");
+  // 换到了别的设备上：那里的笔记可能更新，等多久、重画多少次都不抢回来。
+  for (let index = 0; index < 5; index += 1) {
+    page.later(60000);
+    await page.tick();
+    await page.draw();
+  }
+  assert.equal(page.server.calls.length, 1);
 
   await page.press();
   let panel = page.panel();
@@ -247,7 +271,7 @@ test("另一个页面接手后，这个页面停下来，不会抢回去；要�
   await page.tick();
   assert.equal(page.server.calls.at(-1).payload.force, false);
   assert.equal(page.button.textContent, "多人房间 · 在另一个页面同步");
-  assert.equal(page.polls.size, 0);
+  assert.equal(page.storage.getItem(page.pageKey), null);
 
   // 同一个浏览器的标签页接手时，不用问服务器就知道。
   delete page.server.answers.publish;
@@ -256,10 +280,193 @@ test("另一个页面接手后，这个页面停下来，不会抢回去；要�
   await settle();
   assert.equal(page.button.textContent, "多人房间 · 同步中 0/7");
   const sent = page.server.calls.length;
-  page.storage.setItem(page.pageKey, "page-of-another-tab");
+  page.otherTab().hold();
   await page.tick();
   assert.equal(page.server.calls.length, sent);
   assert.equal(page.button.textContent, "多人房间 · 在另一个页面同步");
+  assert.match(panel.querySelector("p").textContent, /那个标签页关掉后，本页会自动接着同步/);
+});
+
+test("后打开的标签页关掉之后，停下的这个自己接回来；中间重画页面不会抢", async (t) => {
+  const page = await openHost(t);
+  await page.draw(); // 打开这一局时还没有房间
+  await page.press();
+  page.panel().close();
+  const other = page.otherTab();
+  other.hold();
+  await page.tick();
+  assert.equal(page.button.textContent, "多人房间 · 在另一个页面同步");
+  const { players } = page.current();
+  players[0].name = "改名";
+  for (let index = 0; index < 5; index += 1) {
+    page.later(20000);
+    other.hold();
+    await page.tick();
+    await page.draw();
+  }
+  assert.equal(page.server.calls.length, 1, "另一个标签页还在发");
+
+  // 刷新也是先关再开：先等一会儿，不和刷新出来的页面抢。
+  other.leave();
+  page.later(3000);
+  await page.tick();
+  assert.equal(page.server.calls.length, 1);
+  page.later(3000);
+  await page.tick();
+  const { action, payload } = page.server.calls.at(-1);
+  assert.deepEqual([page.server.calls.length, action, payload.last, payload.force], [2, "open", "page-b", false]);
+  assert.equal(payload.board.players[0].name, "改名", "停下时改的一起发出去");
+  assert.equal(page.button.textContent, "多人房间 · 同步中 0/7");
+  assert.equal(page.storage.getItem(page.pageKey), payload.page);
+  assert.equal(page.storage.getItem(page.pageKey + ":page-b"), null, "不留下旧页面的记录");
+  players[0].name = "再改";
+  await page.tick();
+  assert.equal(page.calls().at(-1), "notes_room_host:publish");
+});
+
+test("另一个标签页崩溃了，没机会留话：过一会儿也接回来", async (t) => {
+  const page = await openHost(t);
+  await page.press();
+  page.panel().close();
+  page.otherTab().hold();
+  await page.tick();
+  page.later(34000);
+  await page.tick();
+  assert.equal(page.server.calls.length, 1);
+  page.later(2000);
+  await page.tick();
+  assert.equal(page.server.calls.at(-1).payload.last, "page-b");
+  assert.equal(page.button.textContent, "多人房间 · 同步中 0/7");
+});
+
+test("接回来时没连上，而那边又打开了：不去抢", async (t) => {
+  const page = await openHost(t);
+  await page.press();
+  page.panel().close();
+  const other = page.otherTab();
+  other.hold();
+  await page.tick();
+  page.later(40000);
+  page.server.offline = true;
+  await page.tick();
+  assert.equal(page.button.textContent, "多人房间 · 连接中断");
+  other.hold();
+  page.server.offline = false;
+  const sent = page.server.calls.length;
+  await page.tick();
+  assert.equal(page.server.calls.length, sent);
+  assert.equal(page.button.textContent, "多人房间 · 在另一个页面同步");
+});
+
+test("另一个标签页存过更新的笔记：这个页面不再发，那边关掉了也不接回来", async (t) => {
+  const page = await openHost(t);
+  await page.press();
+  page.panel().close();
+  // 收不到浏览器的通知也要看得出来（页面睡着时就没有通知）。
+  page.storage.setItem("botc-game-notes-v3:account:" + ACCOUNT, "saved by the other tab");
+  page.current().players[0].name = "旧内容";
+  await page.tick();
+  assert.equal(page.server.calls.length, 1, "旧内容不能发出去");
+  assert.equal(page.button.textContent, "多人房间 · 未同步，请刷新");
+  assert.ok(page.liveFor(page.storage.getItem(page.pageKey)) <= 5000, "让内容新的那个标签页接手");
+
+  const late = await openHost(t);
+  await late.press();
+  late.panel().close();
+  late.otherTab().hold();
+  await late.tick();
+  late.storage.setItem("botc-game-notes-v3:account:" + ACCOUNT, "saved by the other tab");
+  late.later(60000);
+  await late.tick();
+  assert.equal(late.server.calls.length, 1);
+  assert.equal(late.button.textContent, "多人房间 · 未同步，请刷新");
+});
+
+test("这个页面关掉或离开这一局时留话，别的标签页很快能接手", async (t) => {
+  const page = await openHost(t);
+  await page.press();
+  page.panel().close();
+  const me = page.storage.getItem(page.pageKey);
+  page.later(20000);
+  await page.tick();
+  assert.equal(page.liveFor(me), 35000, "在发的时候一直续着");
+  page.listeners.get("pagehide")();
+  assert.equal(page.liveFor(me), 5000);
+  // 真正关掉之前还会再跑几毫秒：到点的轮询、刚到的回答都不能又写成「还在发」。
+  assert.equal(page.polls.size, 0);
+  // 从后退缓存里回来：还是这个页面在发。
+  page.later(1000);
+  page.listeners.get("pageshow")();
+  await settle();
+  assert.equal(page.liveFor(me), 35000);
+  assert.equal(page.polls.size, 1);
+  page.current().players[0].name = "改名";
+  const sent = page.tick();
+  page.listeners.get("pagehide")();
+  await sent;
+  assert.equal(page.server.calls.at(-1).payload.board.players[0].name, "改名");
+  assert.equal(page.liveFor(me), 5000);
+  assert.equal(page.polls.size, 0);
+  page.listeners.get("pageshow")();
+  await settle();
+  // 正在接回来的时候关掉也一样。
+  const other = page.otherTab();
+  other.hold();
+  await page.tick();
+  other.leave();
+  page.later(6000);
+  const taking = page.tick();
+  page.listeners.get("pagehide")();
+  await taking;
+  assert.equal(page.storage.getItem(page.pageKey), me);
+  assert.equal(page.liveFor(me), 5000);
+  page.listeners.get("pageshow")();
+  await settle();
+
+  global.window.location.pathname = "/roles";
+  await page.tick();
+  assert.equal(page.liveFor(me), 5000);
+  assert.equal(page.listeners.has("pagehide") || page.listeners.has("pageshow"), false);
+  // 已经让给别人的页面，关掉时不能再占着。
+  global.window.location.pathname = "/notes";
+  page.status.enterNotes();
+  await page.draw();
+  page.otherTab().hold();
+  await page.tick();
+  page.listeners.get("pagehide")();
+  assert.equal(page.storage.getItem(page.pageKey), "page-b");
+  assert.equal(page.liveFor("page-b"), 35000);
+});
+
+test("换了账号就停发，哪怕新账号里有同一局", async (t) => {
+  const page = await openHost(t);
+  await page.press();
+  page.panel().close();
+  const game = page.current();
+  page.notes.switchNotesSpace("22222222-2222-4222-8222-222222222222");
+  Object.assign(page.state.notes, { games: [game], activeGameId: game.id });
+  Object.assign(page.state.notes.ui, { screen: "game", activeTab: "storyteller" });
+  assert.equal(page.current().id, game.id);
+  game.players[0].name = "改名";
+  await page.tick();
+  assert.equal(page.server.calls.length, 1);
+  assert.equal(page.polls.size, 0);
+  assert.equal(page.button.textContent, "多人房间");
+});
+
+test("状态没变就不重写，读屏软件不会每两秒念一遍；「收起」单独放在面板最后", async (t) => {
+  const page = await openHost(t);
+  await page.press();
+  const status = page.panel().querySelector("p");
+  let text = status.textContent, writes = 0;
+  Object.defineProperty(status, "textContent", { get: () => text, set: (value) => { text = value; writes += 1; } });
+  for (let index = 0; index < 5; index += 1) await page.tick();
+  assert.equal(writes, 0);
+  page.server.offline = true;
+  page.current().players[0].name = "改名";
+  await page.tick();
+  assert.deepEqual([writes, text], [1, "同步失败，正在重试。请检查网络和云端配置。"]);
+  assert.match(page.panel().innerHTML, /<div class="room-panel-end"><button type="button" data-hide-room>收起<\/button><\/div>$/);
 });
 
 test("刷新后回到有房间的那一局：正开着的才算，遮着的笔记还是遮着", async (t) => {

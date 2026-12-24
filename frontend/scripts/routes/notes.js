@@ -5,7 +5,7 @@
 // everything in one round.
 
 import { handleNotesAction, handleNotesFieldChange, handleSetupScriptImportFile } from "../notes-actions.js";
-import { ensureNotesState, getGuestGame, getNotesSpaceId, importGuestGame, onNotesSaved, onNotesSpaceChange, onNotesUnreadChange, prepareNotesSetup } from "../notes-state.js";
+import { ensureNotesState, findGuestCopy, getGuestGame, getNotesSpaceId, importGuestGame, onNotesSaved, onNotesSpaceChange, onNotesUnreadChange, prepareNotesSetup } from "../notes-state.js";
 import { initCloudSync, onCloudChange, takeCloudDataChange } from "../notes/notes-cloud.js";
 import { handleCloudFormSubmit } from "../notes/notes-cloud-actions.js";
 import { refreshCloudPanel } from "../notes/notes-cloud-render.js";
@@ -98,7 +98,8 @@ function startShareUpdates() {
 }
 
 // 从「多人房间」去登录再回来（?room=1），而这一局还留在游客空间：问一下，只把这一局导入账号。以前回答过「导入游客
-// 对局？」的账号不会再看到那个问题，不问就会落到对局列表，也不知道为什么。返回导入后的 id。
+// 对局？」的账号不会再看到那个问题，不问就会落到对局列表，也不知道为什么。已经导入过、只是换了 id 的（账号里删过同一个
+// id 的对局），直接用那一份，不再导入第二份。返回它在账号里的 id。
 function offerGuestGame(id) {
   if (!getNotesSpaceId()) return "";
   const game = getGuestGame(id);
@@ -106,6 +107,8 @@ function offerGuestGame(id) {
     window.alert("当前账号里没有刚才那一局，也没能在这台设备的游客空间里找到它。可以退出登录后回到游客空间查看。");
     return "";
   }
+  const copy = findGuestCopy(id);
+  if (copy) return copy;
   if (!window.confirm(`「${game.title || "未命名对局"}」还在游客空间，当前账号里没有。把这一局导入账号并打开吗？\n选「取消」会留在游客空间，退出登录后能看到。`)) return "";
   const imported = importGuestGame(id);
   if (!imported) window.alert("导入没有成功，这一局仍在游客空间。请检查本机存储后重试。");

@@ -1,4 +1,4 @@
-import { getActiveGame, getNotesSaveProblem, getNotesSpaceId, getNotesSpaceToken } from "../notes-state.js";
+import { getActiveGame, getNotesSpaceId, getNotesSpaceToken, isNotesOutdated } from "../notes-state.js";
 import { authedCloudRequest, getCloudState } from "../notes/notes-cloud.js";
 import { profiles, saveProfiles } from "../notes/notes-roster.js";
 import { projectBoard } from "../notes/notes-board.js";
@@ -42,6 +42,8 @@ const isMissing = (error) => error.code === "PGRST202" || error.status === 404;
 const HEARTBEAT_MS = 15000;
 const LIST_MS = 4000; // 面板开着时，隔这么久看一次谁认领了
 const RETRY_MAX_MS = 16000;
+const LIVE_MS = 35000; // 这么久没有动静，就当那个页面不在了；数据库里也是这个时间
+const HANDOVER_MS = 5000; // 页面关掉后先等一会儿再接手：刷新也是先关再开
 // 这个页面。服务器只收最后接手的那个页面发的圆桌，见迁移 room_seats。
 const PAGE = createId("page");
 let turn = 0;
@@ -79,12 +81,18 @@ const PANEL = `<h2>多人房间</h2><p role="status">连接中…</p>
     <p role="status" data-seats-result></p>
   </section>
   <p data-about></p>
-  <button type="button" data-hide-room>收起</button> <button type="button" data-close-room disabled>关闭房间</button>
+  <button type="button" data-close-room disabled>关闭房间</button>
   <section hidden data-invite-panel><h3>邀请好友</h3>
     <select data-invite-friend aria-label="选择好友"></select>
     <button type="button" data-send-invite disabled>发送邀请</button>
     <p role="status" data-invite-status>好友可在「我的」查看邀请，10 分钟内有效。</p>
-  </section>`;
+  </section>
+  <div class="room-panel-end"><button type="button" data-hide-room>收起</button></div>`;
+
+// 读屏软件会把重写的文字再念一遍，哪怕一个字也没变。
+function say(node, text) {
+  if (node.textContent !== text) node.textContent = text;
+}
 
 const STATUS = {
   connecting: "连接中…",
@@ -104,24 +112,63 @@ function startRoom({ quiet = false } = {}) {
   let invitation = localStorage.getItem(key);
   let kind = "connecting";
   let list = null; // { open, seats }
-  let opened = false; // 这个页面已经接手了同步
+  let opened = false; // 这个页面开过这间房，邀请链接是有效的
+  let holding = false; // 现在由这个页面在发
+  let waiting = false; // 让给了另一个页面
   let force = false;
   let last, sent = 0, listed = 0, timer, dialog;
   let running = false;
+  let leaving = false; // 页面正在关掉（或进了后退缓存）
   let delay = 2000;
   let issued = 0, applied = 0;
+
+  // 同一个浏览器的标签页靠本机的两条记录互相知道：最后接手的是哪个页面，以及那个页面自己写的「到这个时间为止都算我在发」。
+  // 每个页面只续自己的时间，不会互相盖掉。
   const pageKey = () => "notes-room-page:" + invitation;
+  const liveKey = (page) => pageKey() + ":" + page;
+  const holder = () => localStorage.getItem(pageKey());
+  const holdOn = () => localStorage.setItem(liveKey(PAGE), String(Date.now() + (leaving ? HANDOVER_MS : LIVE_MS)));
+  const isLive = (page) => {
+    const left = Number(localStorage.getItem(liveKey(page))) - Date.now();
+    return left > 0 && left <= LIVE_MS; // 更久的是改过系统时间
+  };
+  // 这个页面不再发了（关掉、离开这一局、内容旧了）：很快就能由别的标签页接手。
+  function letGo() {
+    if (holding && holder() === PAGE) localStorage.setItem(liveKey(PAGE), String(Date.now() + HANDOVER_MS));
+  }
+  // 关掉之前还会再跑几毫秒，到点的轮询不能又写成「还在发」。
+  function hidePage() {
+    leaving = true;
+    clearTimeout(timer);
+    letGo();
+  }
+  function showPage() {
+    if (!leaving) return;
+    leaving = false;
+    void tick();
+  }
+  function forgetRoom() {
+    localStorage.removeItem(liveKey(PAGE));
+    localStorage.removeItem(pageKey());
+    localStorage.removeItem(key);
+  }
+
   const room = {
     current, finish, show,
     invitation: () => invitation,
     kind: () => kind,
   };
   active = room;
+  window.addEventListener("pagehide", hidePage);
+  window.addEventListener("pageshow", showPage);
 
   function finish() {
     clearTimeout(timer);
     dialog?.remove();
+    window.removeEventListener("pagehide", hidePage);
+    window.removeEventListener("pageshow", showPage);
     if (active !== room) return;
+    letGo();
     active = null;
     setRoomStatus(null);
   }
@@ -137,8 +184,7 @@ function startRoom({ quiet = false } = {}) {
 
   // 房间没了（过期、在别处关掉）。
   function end() {
-    localStorage.removeItem(pageKey());
-    localStorage.removeItem(key);
+    forgetRoom();
     const shown = dialog?.open;
     finish();
     if (shown || !quiet) return alert("房间已失效，请重新创建。");
@@ -162,13 +208,25 @@ function startRoom({ quiet = false } = {}) {
     if (!oldServer) {
       const { players } = getActiveGame();
       const board = { ...snapshot, players: snapshot.players.map((player, index) => ({ ...player, id: players[index].id })) };
+      const before = invitation ? holder() : null;
       try {
-        const result = await ask(!invitation ? "create" : opened ? "publish" : "open",
-          { page: PAGE, turn: ++turn, board, force, last: invitation ? localStorage.getItem(pageKey()) : null });
-        if (result.superseded) return false;
-        opened = true;
-        force = false;
-        return result.room;
+        const result = await ask(!invitation ? "create" : holding ? "publish" : "open",
+          { page: PAGE, turn: ++turn, board, force, last: before });
+        if (result.superseded) {
+          // 本机记着的那个页面，服务器已经不认了：同步换到了别的设备上。那里的笔记可能更新，不能自动抢回来。
+          if (holder() === before) localStorage.removeItem(pageKey());
+          return false;
+        }
+        if (room !== active) return false;
+        invitation = result.room;
+        if (!holding) {
+          if (before && before !== PAGE) localStorage.removeItem(liveKey(before));
+          holdOn();
+          localStorage.setItem(pageKey(), PAGE);
+        }
+        opened = holding = true;
+        waiting = force = false;
+        return invitation;
       } catch (error) {
         if (!isMissing(error)) throw error;
         oldServer = true;
@@ -184,29 +242,53 @@ function startRoom({ quiet = false } = {}) {
 
   async function tick() {
     clearTimeout(timer);
-    if (running) return; // 正在发的那一次会接着排下一次
+    if (running || leaving) return; // 正在发的那一次会接着排下一次
     running = true;
     const more = await step();
     running = false;
-    if (more) timer = setTimeout(tick, delay);
+    if (more && !leaving) timer = setTimeout(tick, delay);
   }
 
   /** 发一次（或看一次名单）。返回 false 就不再继续。 */
   async function step() {
     if (room !== active || !current()) return finish();
-    if (!oldServer && getNotesSaveProblem() === "other-tab") return setKind("stale");
-    // 同一个浏览器的另一个标签页接手了：不用等服务器来说。
-    if (opened && ![null, PAGE].includes(localStorage.getItem(pageKey()))) return setKind("elsewhere");
+    if (!oldServer && isNotesOutdated()) {
+      letGo();
+      holding = false;
+      return setKind("stale");
+    }
+    const page = holder();
+    if (!oldServer && (waiting || (holding && page && page !== PAGE))) {
+      // 让给了另一个页面，不用等服务器来说。它是这个浏览器的标签页，而且已经不发了，才接回来；换到了别的设备上（没有记录），
+      // 就等说书人自己点。
+      waiting = true;
+      holding = false;
+      if (!page || page === PAGE || isLive(page)) {
+        delay = 2000;
+        setKind("elsewhere");
+        return true;
+      }
+      last = null;
+    }
     try {
+      if (holding) {
+        holdOn();
+        if (!page) localStorage.setItem(pageKey(), PAGE);
+      }
       const snapshot = projectBoard(getActiveGame(), publicDayTimer());
       const json = JSON.stringify([snapshot, getActiveGame().players.map((player) => player.id)]);
       if (json !== last || Date.now() - sent > HEARTBEAT_MS) {
         const code = await publish(snapshot);
         if (room !== active || !current()) return finish();
-        if (!code) return setKind("elsewhere");
+        if (!code) {
+          waiting = true;
+          holding = false;
+          delay = 2000;
+          setKind("elsewhere");
+          return true;
+        }
         invitation = code;
         localStorage.setItem(key, code);
-        if (!oldServer) localStorage.setItem(pageKey(), PAGE);
         last = json;
         sent = Date.now();
       } else if (!oldServer && dialog?.open && Date.now() - listed > LIST_MS) {
@@ -247,7 +329,7 @@ function startRoom({ quiet = false } = {}) {
     dialog.querySelector("[data-take-over]").onclick = () => {
       if (!current()) return;
       force = true;
-      opened = false;
+      waiting = holding = false;
       last = null;
       setKind("connecting");
       void tick();
@@ -258,8 +340,7 @@ function startRoom({ quiet = false } = {}) {
       close.disabled = true;
       try {
         await call("room", { action: "close", invitation });
-        localStorage.removeItem(pageKey());
-        localStorage.removeItem(key);
+        forgetRoom();
         finish();
       } catch {
         dialog.querySelector("p").textContent = "关闭失败，请重试。";
@@ -298,7 +379,8 @@ function startRoom({ quiet = false } = {}) {
 
   function paint() {
     if (!dialog) return;
-    dialog.querySelector("p").textContent = STATUS[kind];
+    say(dialog.querySelector("p"), STATUS[kind] +
+      (kind === "elsewhere" && holder() ? "那个标签页关掉后，本页会自动接着同步。" : ""));
     dialog.querySelector("[data-take-over]").hidden = kind !== "elsewhere";
     dialog.querySelector("[data-about]").textContent = "链接 24 小时有效，拿到链接的人可以看公共圆桌、认领座位。" + (oldServer
       ? "保持此局开启。" : "同步时请让这一局开着；刷新，或去查百科再回来，会自动接着同步。") + "关闭房间会删除所有房间笔记。";

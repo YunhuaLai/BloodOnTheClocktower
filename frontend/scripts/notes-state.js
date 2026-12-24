@@ -304,6 +304,20 @@ export function onNotesSaveProblemChange(listener) {
   return () => notesSaveListeners.delete(listener);
 }
 
+/**
+ * Whether another page of this browser has saved these notes since this page last read or wrote them: what this page
+ * shows is then not the latest. Read from the storage itself, a page that was asleep has not heard of it.
+ */
+export function isNotesOutdated() {
+  if (notesSaveProblem === "other-tab") return true;
+  if (!state.notes.loaded || notesWritesBlocked) return false;
+  try {
+    return window.localStorage.getItem(notesSpaceKey(getNotesSpaceId())) !== loadedRaw;
+  } catch {
+    return false;
+  }
+}
+
 function setNotesSaveProblem(problem) {
   if (problem === notesSaveProblem) {
     return;
@@ -1777,6 +1791,15 @@ export function getGuestGame(id) {
     console.warn("Could not read the guest game", error);
     return null;
   }
+}
+
+/** The game here that is a copy of this guest game under another id (see adoptGame), or "". */
+export function findGuestCopy(id) {
+  const source = getGuestGame(id);
+  if (!source) return "";
+  const digest = getGameDigest(normalizeGame(source, 0));
+  return ensureNotesState().games.find((game) => game.title === source.title && game.players.length === source.players.length &&
+    getGameDigest(normalizeGame(game, 0)) === digest)?.id || "";
 }
 
 /**

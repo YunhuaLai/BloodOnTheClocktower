@@ -154,7 +154,8 @@ async function openRoom(t, { old = false, stored = {}, answers = {} } = {}) {
 const failure = (message, code, status = 400) => Object.assign(Error(message), { code, status });
 // An identity saved on an earlier visit.
 const saved = { ["board-guest:" + CODE]: { access_token: "token", refresh_token: "refresh", expires_at: Date.now() / 1000 + 3600, id: "guest" } };
-const session = { "botc-notes-cloud-session-v3": { session: { access_token: "account", refresh_token: "refresh-account", expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: ACCOUNT, email: "a@example.org" } } } };
+const LOGIN = "botc-notes-cloud-session-v3";
+const session = { [LOGIN]: { session: { access_token: "account", refresh_token: "refresh-account", expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: ACCOUNT, email: "a@example.org" } } } };
 
 for (const old of [false, true]) {
   const which = old ? "旧数据库" : "新数据库";
@@ -352,10 +353,11 @@ test("自己退出时把没保存的内容一起交上去；重新打开时从�
 });
 
 test("刷新前没保存的笔记会回到框里，不会被服务器上的旧内容盖掉", async (t) => {
-  const stored = { ...saved, ["board-draft:" + CODE]: { text: "草稿", at: Date.now() } };
+  const stored = { ...saved, ["board-draft:" + CODE]: { text: "草稿", base: "旧内容", at: Date.now() } };
   const page = await openRoom(t, { stored, answers: { state: { mine: seat(1, { memo: "旧内容" }) } } });
   assert.equal(page.memo.value, "草稿");
   assert.equal(page.data("feedback").textContent, "有未保存的更改");
+  assert.equal(page.data("notice").hidden, true, "服务器上的没变过，不用提醒");
   page.room.answers.save = { mine: seat(1, { memo: "草稿" }) };
   page.room.answers.state = { mine: seat(1, { memo: undefined }) };
   await page.press("save");
@@ -364,6 +366,168 @@ test("刷新前没保存的笔记会回到框里，不会被服务器上的旧�
   assert.equal(page.storage.has("board-draft:" + CODE), false);
   await page.tick();
   assert.equal(page.data("notice").hidden, true);
+});
+
+const reload = (page) => {
+  page.leave();
+  return Object.fromEntries([...page.storage].map(([key, value]) => [key, JSON.parse(value)]));
+};
+
+for (const old of [false, true]) {
+  test(`${old ? "旧数据库" : "新数据库"}：有没保存的草稿时另一台设备改过，刷新后仍然提醒，保存之后才不再提醒`, async (t) => {
+    const answer = (memo) => (old ? { mine: { seat: 1, memo } } : { state: { mine: seat(1, { memo, mark: memo }) } });
+    const page = await openRoom(t, { old, stored: saved, answers: answer("开头") });
+    page.write("开头，这台设备接着写");
+    const again = await openRoom(t, { old, stored: reload(page), answers: answer("开头") });
+    assert.equal(again.data("notice").hidden, true, "那边没改过就不提醒");
+
+    let next = again;
+    for (let index = 0; index < 2; index += 1) {
+      next = await openRoom(t, { old, stored: reload(next), answers: answer("开头，另一台设备写的") });
+      assert.equal(next.memo.value, "开头，这台设备接着写");
+      assert.match(next.data("notice").textContent, /另一台设备上也改过，现在保存会盖掉/);
+      assert.equal(next.data("notice").hidden, false);
+      next.write("开头，这台设备接着写"); // 接着打字不会把提醒的依据改掉
+    }
+    next.room.answers.save = old ? undefined : { mine: seat(1, { memo: "开头，这台设备接着写", mark: "saved" }) };
+    await next.press("save");
+    assert.equal(next.data("feedback").textContent, "已保存");
+    next.write("保存之后又写");
+    const last = await openRoom(t, { old, stored: reload(next), answers: answer("开头，这台设备接着写") });
+    assert.equal(last.memo.value, "保存之后又写");
+    assert.equal(last.data("notice").hidden, true);
+  });
+}
+
+test("保存途中接着打字：自己刚存的那份不算另一台设备改的", async (t) => {
+  const page = await openRoom(t, { stored: saved, answers: { state: { mine: seat(1, { memo: "开头", mark: "a" }) } } });
+  page.write("第一段");
+  page.room.answers.save = () => {
+    page.write("第一段，第二段");
+    return { mine: seat(1, { memo: "第一段", mark: "b" }) };
+  };
+  await page.press("save");
+  assert.equal(page.memo.value, "第一段，第二段");
+  assert.equal(page.data("feedback").textContent, "仍有未保存的更改");
+  assert.equal(page.data("notice").hidden, true);
+  const again = await openRoom(t, { stored: reload(page), answers: { state: { mine: seat(1, { memo: "第一段", mark: "b" }) } } });
+  assert.equal(again.memo.value, "第一段，第二段");
+  assert.equal(again.data("notice").hidden, true);
+});
+
+test("服务器不认这台手机的令牌了：换一个新的，座位还在", async (t) => {
+  let valid = false;
+  const page = await openRoom(t, { stored: saved, answers: { state: ({ as }) => {
+    if (as === "guest" && !valid) return failure("JWT expired", "PGRST301", 401);
+    return as === "guest" ? { mine: seat(1) } : {};
+  } } });
+  assert.match(page.status.textContent, /连接中断/);
+  assert.equal(page.badge(), "");
+  assert.equal(page.data("notice").hidden, true);
+  valid = true;
+  await page.tick();
+  assert.equal(page.room.calls.filter((call) => call.name === "token").length, 1, "用刷新令牌换，不重新注册");
+  assert.equal(page.room.calls.some((call) => call.name === "signup"), false);
+  assert.equal(page.badge(), "1 号 甲");
+});
+
+const MEMBER = { state: ({ as }) => (as === "account" ? { mine: seat(2, { team: true, memo: "账号里的笔记" }) } : { taken: [2] }) };
+const signedOut = (page) => {
+  assert.equal(page.badge(), "");
+  assert.match(page.data("notice").textContent, /账号已退出登录.*座位还在/);
+  assert.doesNotMatch(page.data("notice").textContent, /请重新认领|不是你的/);
+  assert.equal(page.data("pick").hidden, true, "不引导他去认领");
+  assert.equal(page.data("login").hidden, false);
+  assert.equal(JSON.parse(page.storage.get("board-last")).seat, "2 号 · 乙", "加入页还写着他的座位");
+};
+
+test("小队成员在另一个标签页退出登录：说明座位还在，登录回来就恢复；刷新后也一样", async (t) => {
+  const page = await openRoom(t, { stored: session, answers: MEMBER });
+  assert.equal(page.badge(), "2 号 乙 · 小队座位");
+  assert.equal(page.data("login").hidden, true);
+  page.write("还没保存的");
+  page.storage.set(LOGIN, JSON.stringify({ session: null }));
+  await page.tick();
+  signedOut(page);
+  await page.tick();
+  signedOut(page);
+  assert.equal(page.memo.value, "还没保存的");
+
+  page.storage.set(LOGIN, JSON.stringify(session[LOGIN]));
+  await page.tick();
+  assert.equal(page.badge(), "2 号 乙 · 小队座位");
+  assert.equal(page.data("notice").hidden, true);
+  assert.equal(page.data("login").hidden, true);
+  assert.equal(page.memo.value, "还没保存的");
+
+  // 退出登录后刷新；这台设备换了人用，仍可以自己选座位。
+  page.storage.set(LOGIN, JSON.stringify({ session: null }));
+  const again = await openRoom(t, { stored: reload(page), answers: { ...MEMBER, claim: { mine: seat(1), taken: [1, 2] } } });
+  signedOut(again);
+  await again.press("manual");
+  assert.equal(again.data("pick").hidden, false);
+  const { claim } = again.room.answers;
+  again.room.answers.claim = { error: "taken", taken: [1, 2] };
+  await again.claim(1);
+  assert.match(again.data("feedback").textContent, /刚被别人认领/);
+  assert.match(again.data("notice").textContent, /座位还在/, "没选上别的座位，不等于原来的没了");
+  assert.doesNotMatch(again.data("notice").textContent, /请重新认领/);
+  again.room.answers.claim = claim;
+  await again.claim(1);
+  assert.equal(again.badge(), "1 号 甲");
+  assert.equal(again.data("login").hidden, true);
+  again.room.answers.state = ({ as }) => (as === "guest" ? { mine: seat(1, { memo: undefined }) } : {});
+  await again.tick();
+  assert.equal(again.badge(), "1 号 甲");
+});
+
+test("小队成员的刷新令牌被拒：同样说明，别的标签页重新登录后自动恢复", async (t) => {
+  const page = await openRoom(t, { stored: session, answers: MEMBER });
+  const { session: login } = session[LOGIN];
+  page.storage.set(LOGIN, JSON.stringify({ session: { ...login, expires_at: 0 } }));
+  const refusal = { error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" };
+  page.room.auth = async () => ({ ok: false, status: 400, json: async () => refusal, text: async () => JSON.stringify(refusal) });
+  await page.tick();
+  signedOut(page);
+  assert.match(page.status.textContent, /已连接/, "圆桌照常看");
+  page.storage.set(LOGIN, JSON.stringify(session[LOGIN]));
+  await page.tick();
+  assert.equal(page.badge(), "2 号 乙 · 小队座位");
+});
+
+test("换成了另一个账号：说明座位在原来的账号里；没来得及刷新的保存不会写进别人的座位", async (t) => {
+  const page = await openRoom(t, { stored: session, answers: MEMBER });
+  page.write("原来账号的");
+  const other = { access_token: "another", refresh_token: "r", expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: "22222222-2222-4222-8222-222222222222" } };
+  page.storage.set(LOGIN, JSON.stringify({ session: other }));
+  await page.press("save");
+  assert.equal(page.count("save"), 0);
+  assert.match(page.data("feedback").textContent, /重新登录后座位还在/);
+  assert.equal(page.memo.value, "原来账号的");
+  await page.tick();
+  assert.match(page.data("notice").textContent, /另一个账号.*座位还在原来的账号里/);
+  assert.equal(page.data("pick").hidden, true);
+
+  // 换回来时座位已经被说书人释放：这时才说座位没了。
+  page.storage.set(LOGIN, JSON.stringify(session[LOGIN]));
+  page.room.answers.state = { was: { reason: "released", memo: "" } };
+  await page.tick();
+  assert.match(page.data("notice").textContent, /说书人已把你移出座位/);
+  assert.equal(page.data("login").hidden, true);
+  assert.equal(page.data("pick").hidden, false);
+});
+
+test("状态没变就不重写，读屏软件不会每两秒念一遍", async (t) => {
+  const page = await openRoom(t, { stored: saved, answers: { state: { mine: seat(1) } } });
+  let writes = 0;
+  for (const node of [page.status, page.data("notice"), page.data("feedback")]) {
+    let text = node.textContent;
+    Object.defineProperty(node, "textContent", { get: () => text, set: (value) => { text = value; writes += 1; } });
+  }
+  for (let index = 0; index < 3; index += 1) await page.tick();
+  assert.equal(writes, 0);
+  for (const text of ["写", "写字", "写字时"]) page.write(text);
+  assert.equal(writes, 1, "「有未保存的更改」只说一次");
 });
 
 test("没连上时不会误报「被移出」；身份确实失效时才说明并可重新认领", async (t) => {

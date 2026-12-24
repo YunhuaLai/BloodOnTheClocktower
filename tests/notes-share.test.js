@@ -180,6 +180,7 @@ async function loadFrontend(t, { search = "" } = {}) {
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
   const modules = {
+    load,
     storage,
     supabase,
     app: appStub,
@@ -293,6 +294,63 @@ test("从多人房间去登录再回来：以前回答过导入问题的账号�
   global.window.location.search = "?game=game-elsewhere&room=1";
   m.route.renderNotesRoute("/profile");
   assert.match(m.alerts[0], /当前账号里没有刚才那一局/);
+});
+
+test("从多人房间去登录，在登录页就选了「导入并同步」：回来直接打开那一份，不会导入两份", async t => {
+  const m = await loadFrontend(t);
+  const game = addGame(m, "今晚这局", { mode: "storyteller" });
+  m.notes.saveNotesState({ immediate: true });
+  await signIn(m);
+  // 账号里删过同一个 id 的对局，导入的就换了新 id。
+  m.state.notes.deletedGameIds = [game.id];
+  assert.equal(m.notes.resolveNotesImport("guest", true), true);
+  const [copy] = m.state.notes.games;
+  assert.notEqual(copy.id, game.id);
+
+  const asked = [];
+  global.window.confirm = text => { asked.push(text); return true; };
+  for (let index = 0; index < 2; index += 1) {
+    m.state.notes.ui.screen = "home";
+    global.window.location.search = `?game=${game.id}&room=1`;
+    m.route.renderNotesRoute("/profile");
+    assert.deepEqual(asked, []);
+    assert.deepEqual(m.state.notes.games.map(({ id }) => id), [copy.id]);
+    assert.equal(m.state.notes.activeGameId, copy.id);
+    assert.equal(m.state.notes.ui.screen, "game");
+  }
+  assert.deepEqual(m.alerts, []);
+});
+
+test("刷新后回到有房间的那一局，遮着的笔记仍然遮着；没有房间的从列表开始", async t => {
+  const m = await loadFrontend(t);
+  addGame(m, "没有房间的一局", { mode: "storyteller" });
+  const game = addGame(m, "有房间的一局", { mode: "storyteller" });
+  addGame(m, "后来又开的一局", { mode: "storyteller" });
+  m.notes.saveNotesState({ immediate: true });
+  const status = await m.load("rooms/status.js");
+  const refresh = open => {
+    global.window.sessionStorage.setItem("notes-room-open", JSON.stringify(open));
+    Object.assign(m.state.notes.ui, { screen: "home", activeTab: "players", hiddenGame: "" });
+    m.app.innerHTML = "";
+    global.window.location.search = "";
+    m.route.renderNotesRoute("");
+  };
+  refresh([game.id, false]);
+  assert.equal(m.state.notes.ui.screen, "home", "没有房间");
+
+  global.window.localStorage.setItem(status.roomKey(game.id), "0f8fad5b-d9cb-469f-a165-70867728950e");
+  refresh([game.id, false]);
+  assert.deepEqual([m.state.notes.ui.screen, m.state.notes.ui.activeTab, m.state.notes.activeGameId], ["game", "storyteller", game.id]);
+  assert.match(m.app.innerHTML, /data-notes-action="host-room"/);
+
+  refresh([game.id, true]);
+  assert.equal(m.state.notes.ui.screen, "game");
+  assert.equal(global.document.title, "笔记已遮挡");
+  assert.match(m.app.innerHTML, /显示笔记/);
+  assert.doesNotMatch(m.app.innerHTML, /data-notes-action="host-room"/, "遮着的内容一眼都不能露");
+  // status.js 会自己去加载它；等加载完再收尾，不然删临时目录时文件还开着。
+  await m.load("rooms/host.js");
+  await new Promise(resolve => setTimeout(resolve, 0));
 });
 
 test("truth preview matches IDs, filters private fields and imports only settlement", async t => {

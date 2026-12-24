@@ -21,18 +21,18 @@ function write(key, value) {
 export const identityKey = (code) => "board-guest:" + code;
 const draftKey = (code) => "board-draft:" + code;
 
-/** seat：「3 号 · 甲」，还没有座位时是空的。 */
-export function rememberRoom(code, seat = "") {
+/** seat：「3 号 · 甲」，还没有座位时是空的。account：用哪个登录账号坐下的，匿名认领是空的。 */
+export function rememberRoom(code, seat = "", account = "") {
   const last = read(LAST_KEY);
-  if (last?.code === code && last.seat === seat) return;
-  write(LAST_KEY, { code, seat, at: last?.code === code ? last.at : Date.now() });
+  if (last?.code === code && last.seat === seat && last.account === account) return;
+  write(LAST_KEY, { code, seat, account, at: last?.code === code ? last.at : Date.now() });
 }
 
-/** 上次的房间 { code, seat }；没有，或者肯定已经过期时是 null。 */
+/** 上次的房间 { code, seat, account }；没有，或者肯定已经过期时是 null。 */
 export function lastRoom() {
   const last = read(LAST_KEY);
   if (!/^[a-f0-9-]{36}$/.test(last?.code) || !(Date.now() - last.at < DAY_MS)) return null;
-  return { code: last.code, seat: String(last.seat || "") };
+  return { code: last.code, seat: String(last.seat || ""), account: String(last.account || "") };
 }
 
 export function forgetRoom(code) {
@@ -40,13 +40,14 @@ export function forgetRoom(code) {
   write(identityKey(code), null);
 }
 
+/** { text, base }；base 是开始改的时候服务器上的那一份，不知道时没有。没有草稿时是 null。 */
 export function readDraft(code) {
-  const text = read(draftKey(code))?.text;
-  return typeof text === "string" ? text : null;
+  const draft = read(draftKey(code));
+  return typeof draft?.text === "string" ? draft : null;
 }
 
-export function writeDraft(code, text) {
-  write(draftKey(code), text === null ? null : { text, at: Date.now() });
+export function writeDraft(code, text, base) {
+  write(draftKey(code), text === null ? null : { text, base, at: Date.now() });
 }
 
 /** 清掉早已过期的房间留下的身份和草稿。 */

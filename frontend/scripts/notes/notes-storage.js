@@ -155,7 +155,23 @@ export function slotFor(game, known, { touched = false, schemaVersion, format = 
   if (format === 3) return next;
   // 从旧布局搬过来的对局核对一遍再存。
   next.text = takePacked(next) ?? packJson(fullGame(next), known?.rev ? { memory: packMemoryOf(game) } : { verify: true });
-  return same && next.text === known.text ? known : next;
+  if (same && known.text && (next.text === known.text || next.text === known.reordered)) return known;
+  // 对局里后来才有的字段，在内存里排在最后，读回来却排在别处。只有顺序不同就不重写：另一个标签页只是打开这一局，不该让
+  // 原来的标签页变成「笔记已在其他页面修改」。
+  if (same && known.text && sameContent(unpackJson(known.text), fullGame(next))) {
+    known.reordered = next.text; // 下次不用再拆开比
+    return known;
+  }
+  return next;
+}
+
+/** 存成 JSON 后内容是不是一样，不管字段的先后。 */
+function sameContent(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keysOf = (value) => Object.keys(value).filter((key) => value[key] !== undefined);
+  const keys = keysOf(a);
+  return keys.length === keysOf(b).length && keys.every((key) => Object.hasOwn(b, key) && sameContent(a[key], b[key]));
 }
 
 // 最近改的那一局上次打包时认出的子树。只留一局的。

@@ -124,7 +124,8 @@ async function newGame(page, origin, title, names) {
     const base = document.querySelector('script[src*="main.js"]').src;
     const notes = await import(new URL("./notes-state.js", base).href);
     const { state } = await import(new URL("./state.js", base).href);
-    const game = notes.createGameFromSetup({ title, scriptMode: "free", mode: "storyteller", playerCount: names.length });
+    const game = notes.createGameFromSetup({ title, scriptMode: "free", mode: "storyteller", playerCount: Math.min(names.length, 15) });
+    while (game.players.length < names.length) game.players.push(notes.createDefaultPlayer(game.players.length + 1, { isTraveller: true }));
     game.players.forEach((player, index) => { player.name = names[index]; });
     state.notes.games.unshift(game);
     notes.saveNotesState({ immediate: true });
@@ -285,7 +286,20 @@ try {
   await says(hostButton(st), "同步中 2/5");
   step("看完百科回来，自动续上");
 
-  // 同一局两个标签页：后打开的接手，先前的停下，它的旧内容盖不掉新的
+  // 同一局两个标签页：后打开的接手，关掉它，先前的自己接回来，之后的换座照样发出去
+  const visitor = await open(desk);
+  await openGame(visitor, origin, gameId);
+  await says(hostButton(visitor), "同步中 2/5");
+  await says(hostButton(st), "在另一个页面同步");
+  await visitor.close();
+  await says(hostButton(st), "同步中 2/5");
+  await swap(st, 2, 3);
+  await badge(phoneA, /3 号.*甲/);
+  await swap(st, 2, 3);
+  await badge(phoneA, /2 号.*甲/);
+  step("后打开的标签页关掉：先前的接回来");
+
+  // 后打开的改过笔记：先前的旧内容盖不掉新的
   const second = await open(desk);
   await openGame(second, origin, gameId);
   await says(hostButton(second), "同步中 2/5");
@@ -340,6 +354,25 @@ try {
   assert.equal(await member.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith("board-guest:"))), false);
   step("小队成员自动入座；被占的释放后自动坐回");
 
+  // 队员在另一个标签页退出登录：座位还在，登录回来就恢复
+  const login = await member.evaluate(() => localStorage.getItem("botc-notes-cloud-session-v3"));
+  await member.evaluate(() => localStorage.setItem("botc-notes-cloud-session-v3", '{"session":null}'));
+  await member.getByText("账号已退出登录").waitFor();
+  assert.equal(await member.locator("[data-pick]").isVisible(), false);
+  await member.getByRole("link", { name: "去登录" }).waitFor();
+  await fits(member);
+  await shoot(member, "phone-375-dark-signed-out");
+  await member.reload();
+  await member.getByText("账号已退出登录").waitFor();
+  await member.getByRole("link", { name: "去登录" }).click();
+  await member.waitForURL("**/profile");
+  await member.evaluate((session) => localStorage.setItem("botc-notes-cloud-session-v3", session), login);
+  await member.goto(origin + "/board");
+  await member.locator("[data-last-room]").getByText(/2 号.*队员11/).waitFor();
+  await button(member, "回到上次的房间").click();
+  await badge(member, /2 号.*队员11/);
+  step("队员退出登录又登录回来：座位还在");
+
   // ------------------------------------------------------------------ 关房
   await button(st, "关闭房间").click();
   await member.getByText("房间不存在或已关闭").waitFor();
@@ -348,8 +381,30 @@ try {
   await member.getByRole("link", { name: "重新输入邀请码" }).click();
   await member.getByRole("heading", { name: "加入房间" }).waitFor();
   assert.equal(await member.locator("[data-last-room]").count(), 0);
+
+  // ------------------------------------------------------------------ 20 个座位的面板
+  await newGame(st, origin, "大局", Array.from({ length: 20 }, (_, index) => "玩家" + (index + 1)));
+  await st.setViewportSize({ width: 360, height: 640 });
+  await hostButton(st).click();
+  await seatRow(st, "20 号 · 玩家20").waitFor();
+  for (const [name, part] of [["top", 0], ["middle", 0.5], ["end", 1]]) {
+    const { bar, panel, hit, below } = await st.evaluate((part) => {
+      const dialog = document.querySelector("dialog.notes-room");
+      dialog.scrollTop = part * (dialog.scrollHeight - dialog.clientHeight);
+      const [bar, panel] = [dialog.querySelector("[data-hide-room]"), dialog].map((element) => element.getBoundingClientRect().toJSON());
+      const at = (y) => document.elementFromPoint(bar.x + bar.width / 2, y)?.textContent;
+      return { bar, panel, hit: at(bar.y + bar.height / 2), below: at(panel.bottom - 8) };
+    }, part);
+    assert.ok(bar.top >= panel.top && bar.bottom <= panel.bottom && bar.height >= 44 && hit === "收起" && below === "收起",
+      `收起 at the ${name}: ${JSON.stringify({ bar, panel, hit, below })}`);
+    await shoot(st, `desk-360-light-20-${name}`, false);
+  }
+  await st.emulateMedia({ colorScheme: "dark" });
+  await shoot(st, "desk-360-dark-20", false);
+  await button(st, "收起").click();
+  step("20 个座位：「收起」一直够得着");
   assert.deepEqual(errors, []);
-  step("关房；没有页面报错");
+  step("没有页面报错");
   console.log("Room live check passed");
 } catch (error) {
   if (SHOTS) for (const [index, page] of (browser?.contexts() || []).flatMap((context) => context.pages()).entries()) {

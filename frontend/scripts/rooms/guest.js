@@ -1,6 +1,6 @@
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../cloud-config.js";
 import { renderBoard } from "../routes/board.js";
-import { forgetRoom, identityKey, readDraft, rememberRoom, writeDraft } from "./guest-store.js";
+import { forgetRoom, identityKey, lastRoom, readDraft, rememberRoom, writeDraft } from "./guest-store.js";
 
 async function post(path, body, token) {
   const controller = new AbortController();
@@ -68,16 +68,15 @@ function expireIdentity(key, token) {
 }
 
 // The email account, if this browser is signed in to one: only its token is used, to find the seat of a member of the
-// team. It is read and refreshed by notes-cloud.js; nothing here starts the sync or writes the login.
-async function signedInRequest() {
+// team. It is read and refreshed by notes-cloud.js; nothing here starts the sync or writes the login. Another tab may
+// sign out, or in to another account, at any time: { id, request } is the account of this moment, or null.
+async function signedInAccount() {
   // Most phones have no login: they need not load the notes at all.
   const { readStoredNotesSession } = await import("../notes/notes-spaces.js");
   if (!readStoredNotesSession(localStorage)) return null;
-  const { getNotesSpaceId } = await import("../notes-state.js");
-  if (!getNotesSpaceId()) return null;
-  const { authedCloudRequest, getCloudState } = await import("../notes/notes-cloud.js");
-  if (!getCloudState().signedIn) return null;
-  return (body) => authedCloudRequest(RPC + "notes_room_guest", { method: "POST", body });
+  const { adoptStoredSession, authedCloudRequest } = await import("../notes/notes-cloud.js");
+  const id = adoptStoredSession();
+  return id ? { id, request: (body) => authedCloudRequest(RPC + "notes_room_guest", { method: "POST", body }) } : null;
 }
 
 /** 房间是不是确实没了（关闭或过期）。连不上时不下结论。 */
@@ -101,10 +100,18 @@ const ENDED = {
   dead: "这台手机的匿名身份已失效，座位也跟着失效了，请重新认领。",
 };
 
+// 座位是用账号坐下的，而这个浏览器现在没有登录那个账号：座位还在，不能让人以为要重新认领。
+const AWAY = {
+  out: "账号已退出登录，这里暂时看不到你的座位。座位还在，重新登录后会自动回来，不用重新认领。",
+  other: "现在登录的是另一个账号。你的座位还在原来的账号里，换回去就会自动回来，不用重新认领。",
+};
+const CHANGED = "这份笔记在另一台设备上也改过，现在保存会盖掉那边的内容。";
+
 const PAGE = `<div class="notes-room room-guest"><p role="status">正在连接…</p>
   <p class="room-seat" data-seat hidden><b></b><span></span></p>
   <p class="room-notice" data-notice aria-live="polite" hidden></p>
-  <div data-team hidden><button type="button" data-sit hidden>坐回我的座位</button>
+  <div data-team hidden><a class="secondary-link" href="/profile?return=%2Fboard#account" data-link data-login hidden></a>
+    <button type="button" data-sit hidden>坐回我的座位</button>
     <button type="button" data-manual hidden>自己选座位</button></div>
   <div class="room-pick" data-pick hidden><select aria-label="座位"></select>
     <button type="button" data-claim disabled>匿名认领座位</button>
@@ -116,6 +123,11 @@ const PAGE = `<div class="notes-room room-guest"><p role="status">正在连接�
   <div data-manage hidden><button type="button" data-switch>换座位</button>
     <button type="button" data-leave>退出座位</button></div>
   <small>笔记只有你能看到<span data-scope>，仅限当前浏览器</span>。共用设备请使用独立浏览器配置。房间关闭或过期后无法找回笔记。</small></div><div></div>`;
+
+// 读屏软件会把重写的文字再念一遍，哪怕一个字也没变。
+function say(node, text) {
+  if (node.textContent !== text) node.textContent = text;
+}
 
 export function join(app, invitation) {
   const key = identityKey(invitation);
@@ -134,11 +146,15 @@ export function join(app, invitation) {
   let data = null;    // 最近一次看到的房间
   let mine = null;    // { claim, seat, name, team }
   let team = null;    // 小队成员还没坐下的原因
-  let who = "guest";  // 用哪个身份看：这台手机的匿名身份，或者登录着的账号（"account"）
+  const last = lastRoom();
+  let heldBy = last?.code === invitation ? last.account : ""; // 座位是用哪个账号坐下的；匿名认领、没有座位时是空的
+  let who = heldBy ? "account" : "guest"; // 用哪个身份看：这台手机的匿名身份，或者登录着的账号
+  let away = "";      // 有座位，但现在没登录那个账号：AWAY 里的哪一种
   let settled = false;   // 已经知道自己有没有座位
   let notice = "", trouble = "";
   let switching = false, manual = false, notesOpen = false;
-  let mark, base;        // 服务器上那份笔记：摘要和内容
+  let mark;              // 服务器上那份笔记的摘要
+  let base;              // 框里的内容是在哪一份上改的
   let dirty = false;
   let stopped = false, gone = false, busy = false, polling = false;
   let timer, ticker, shownSeats;
@@ -146,8 +162,9 @@ export function join(app, invitation) {
   let delay = POLL_MS;
 
   const draft = readDraft(invitation);
-  if (draft !== null) {
-    memo.value = draft;
+  if (draft) {
+    memo.value = draft.text;
+    base = draft.base;
     dirty = true;
   }
 
@@ -194,7 +211,7 @@ export function join(app, invitation) {
   // 看一眼房间和自己的座位：先看这台手机认领过没有，没有再看账号在小队里的座位。
   async function look(again = false) {
     let seen = null, was;
-    if (who === "guest") {
+    if (who === "guest" || oldServer) {
       let token;
       try { token = await identity(key, false); }
       catch (error) {
@@ -207,20 +224,33 @@ export function join(app, invitation) {
       was ||= seen?.was;
     }
     // 有账号就用账号看，之后不再每次问两遍。
-    const request = oldServer ? null : await signedInRequest();
-    if (!request) return { ...(seen || await call("state")), was, who: "guest" };
-    const own = await call("state", { sit: true, again }, null, request);
-    return { ...own, was: own.was || was, who: "account" };
+    const account = oldServer ? null : await signedInAccount();
+    let own = null;
+    if (account) {
+      try { own = await call("state", { sit: true, again }, null, account.request); }
+      catch (error) { if (!error.signedOut) throw error; }
+    }
+    if (!own) {
+      const plain = seen || await call("state");
+      return heldBy && !oldServer ? { ...plain, away: "out" } : { ...plain, was, who: "guest" };
+    }
+    if (heldBy && account.id !== heldBy && !own.mine) return { ...own, was: undefined, away: "other" };
+    return { ...own, was: own.was || was, who: "account", account: account.id };
   }
 
   // -------------------------------------------------------------------------------------------------
   // 把回答用到页面上
 
   function takeMemo(text, isNew) {
-    if (dirty && text !== memo.value) return;
-    dirty = isNew && !text && Boolean(memo.value); // 上一个座位留下的内容，还没存进这一次认领
-    if (!dirty) memo.value = text;
-    writeDraft(invitation, dirty ? memo.value : null);
+    const before = [dirty, base];
+    if (!dirty || text === memo.value) {
+      dirty = isNew && !text && Boolean(memo.value); // 上一个座位留下的内容，还没存进这一次认领
+      if (!dirty) memo.value = text;
+    }
+    // 草稿和它的底稿存在一起，刷新后也比得出来；保存之前底稿不变，每次刷新都会提醒。
+    if (dirty && text !== base && (text || !isNew)) notice = CHANGED;
+    if (!dirty || !text) base = text;
+    if (dirty !== before[0] || base !== before[1]) writeDraft(invitation, dirty ? memo.value : null, base);
   }
 
   function apply(seen) {
@@ -229,9 +259,12 @@ export function join(app, invitation) {
     if (seen.unsure) return paint();
     who = seen.who || who;
     const before = mine;
+    const wasAway = away;
     team = seen.team || null;
     mine = seen.mine || null;
+    away = seen.away || (seen.error ? wasAway : ""); // 想另选座位没选上，原来的座位还是在的
     if (mine) {
+      heldBy = who === "account" ? seen.account : "";
       const isNew = before?.claim !== mine.claim;
       if (isNew) {
         notice = "";
@@ -239,22 +272,23 @@ export function join(app, invitation) {
       } else if (seatName(before) !== seatName(mine)) {
         notice = `座位有调整：你现在是「${seatName(mine)}」。请和说书人当面核对。`;
       }
-      if (mine.memo !== undefined) {
-        takeMemo(mine.memo, isNew);
-        if (!isNew && dirty && mine.memo !== base) notice = "这份笔记在另一台设备上也改过，现在保存会盖掉那边的内容。";
-        base = mine.memo;
-      }
+      if (mine.memo !== undefined) takeMemo(mine.memo, isNew);
       mark = mine.mark;
-      if (!settled && dirty) feedback.textContent = "有未保存的更改";
-    } else if (before || !settled) {
+      if (!settled && dirty) say(feedback, "有未保存的更改");
+    } else if (away) {
+      mark = undefined; // 回来时重新要一份笔记
+      switching = false;
+      notice = AWAY[away];
+    } else if (before || !settled || wasAway) {
+      heldBy = "";
       mark = undefined;
       switching = false;
       // 自己写的笔记还在：刚被移出时就在框里，重新打开页面时从服务器取回来。
       memo.value ||= seen.was?.memo || "";
-      if (before || seen.was) notice = ENDED[seen.was?.reason] || "这个座位已经不是你的了，请重新认领。";
+      if (before || wasAway || seen.was) notice = ENDED[seen.was?.reason] || "这个座位已经不是你的了，请重新认领。";
     }
     settled = true;
-    rememberRoom(invitation, mine ? seatName(mine) : "");
+    if (!away) rememberRoom(invitation, mine ? seatName(mine) : "", heldBy);
     paint();
   }
 
@@ -291,22 +325,24 @@ export function join(app, invitation) {
       number.textContent = mine.seat + " 号";
       name.textContent = (mine.name || "（还没填名字）") + (mine.team ? " · 小队座位" : "");
     }
-    const waiting = !mine && ["waiting", "taken", "closed"].includes(team?.status);
-    const reasons = [trouble, notice, !mine && team ? describeTeam() : "", !mine && closed && !team && settled && !gone
+    const waiting = !mine && (Boolean(away) || ["waiting", "taken", "closed"].includes(team?.status));
+    const reasons = [trouble, notice, !mine && team ? describeTeam() : "", !mine && closed && !team && !away && settled && !gone
       ? "说书人已停止认领座位，需要的话请当面找说书人。" : ""].filter(Boolean);
     const text = reasons.join("");
-    if (find("notice").textContent !== text) find("notice").textContent = text;
+    say(find("notice"), text);
     find("notice").hidden = !text;
 
     const canSit = !mine && team?.status === "left" && !closed;
     if (canSit) find("sit").textContent = `坐回「${seatName(team)}」`;
     find("sit").hidden = !canSit;
     find("manual").hidden = !waiting || closed || manual;
-    find("team").hidden = find("sit").hidden && find("manual").hidden;
+    find("login").textContent = away === "other" ? "去换账号" : "去登录";
+    find("login").hidden = !away;
+    find("team").hidden = ["login", "sit", "manual"].every((name) => find(name).hidden);
     find("pick").hidden = !data || gone || closed || !settled || (mine ? !switching : waiting && !manual);
     find("claim").textContent = mine ? "换到这个座位" : "匿名认领座位";
     find("cancel").hidden = !mine;
-    find("scope").textContent = mine && who === "account" ? "，登录同一账号的设备都能打开" : "，仅限当前浏览器";
+    find("scope").textContent = away || (mine && who === "account") ? "，登录同一账号的设备都能打开" : "，仅限当前浏览器";
     if (data) paintSeats();
 
     notesOpen ||= Boolean(memo.value); // 框里写过东西，座位没了也留着
@@ -332,6 +368,7 @@ export function join(app, invitation) {
       feedback.textContent = await run() || "";
     } catch (error) {
       if (error.message === "unavailable") close();
+      else if (error.signedOut) feedback.textContent = "没有成功：账号已退出登录。重新登录后座位还在。";
       else feedback.textContent = error.status === 429 ? "这个网络下认领的人太多，请过一会儿再试。" : failure;
     } finally {
       busy = false;
@@ -346,9 +383,10 @@ export function join(app, invitation) {
   };
   const asMe = async (action, payload, create = false) => {
     if (mine && who === "account") {
-      const request = await signedInRequest();
-      if (!request) throw Error("signed out");
-      return call(action, payload, null, request);
+      const account = await signedInAccount();
+      // 换了账号也不行：那个账号在这间房里可能有它自己的座位。
+      if (account?.id !== heldBy) throw Object.assign(Error("signed out"), { signedOut: true });
+      return { ...await call(action, payload, null, account.request), account: account.id };
     }
     const token = await identity(key, create);
     if (!token) throw Error("identity");
@@ -372,8 +410,8 @@ export function join(app, invitation) {
       const seen = await asMe("save", { memo: message });
       if (!seen.error) {
         dirty = memo.value !== message;
-        if (!dirty) writeDraft(invitation, null);
         base = message;
+        writeDraft(invitation, dirty ? memo.value : null, base);
       }
       apply(seen);
       if (seen.error) return "没有保存：你已经不在这个座位上。内容还在上面，可以复制。";
@@ -407,8 +445,8 @@ export function join(app, invitation) {
   select.onchange = () => { find("claim").disabled = busy || !select.value; };
   memo.oninput = () => {
     dirty = true;
-    writeDraft(invitation, memo.value);
-    feedback.textContent = mine ? "有未保存的更改" : "";
+    writeDraft(invitation, memo.value, base);
+    say(feedback, mine ? "有未保存的更改" : "");
   };
 
   // -------------------------------------------------------------------------------------------------
@@ -428,6 +466,7 @@ export function join(app, invitation) {
     notice = memo.value ? "这台手机上还留着你的笔记，需要的话请复制走。" : "";
     feedback.textContent = "";
     mine = team = null;
+    away = "";
     // 云端的已经删了：留一份在本机，刷新后还能复制。
     if (memo.value) writeDraft(invitation, memo.value);
     forgetRoom(invitation);
@@ -452,14 +491,14 @@ export function join(app, invitation) {
         const seen = await look();
         if (stopped) return;
         delay = POLL_MS;
-        status.textContent = seen.online ? "已连接" : "说书人暂时离线，显示上次状态";
+        say(status, seen.online ? "已连接" : "说书人暂时离线，显示上次状态");
         board.innerHTML = renderBoard(seen.board);
         if (asked === round) apply(seen);
       }
     } catch (error) {
       if (stopped) return;
       if (error.message === "unavailable") return close();
-      status.textContent = "连接中断，自动重试中";
+      say(status, "连接中断，自动重试中");
       delay = Math.min(delay * 2, POLL_MAX_MS);
     } finally { polling = false; }
     if (!stopped && !document.hidden) timer = setTimeout(refresh, delay);

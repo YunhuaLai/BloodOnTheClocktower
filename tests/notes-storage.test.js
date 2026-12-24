@@ -289,6 +289,29 @@ test("only games that changed are written again", async (t) => {
   assert.equal(device.storage.get(KEY), raw, "saving again without changes leaves other tabs alone");
 });
 
+test("opening a game in a second tab does not write it again, whatever order its fields were added in", async (t) => {
+  const device = createDevice(t, { indexedDB: false });
+  const first = await device.open();
+  first.games().push(playLargeGame(first, { rounds: 2 }));
+  first.state.notes.activeGameId = first.games()[0].id;
+  first.save();
+  const raw = device.storage.get(KEY);
+  const at = Object.keys(first.games()[0]).indexOf("phaseSnapshots");
+
+  const second = await device.open();
+  assert.notEqual(Object.keys(second.games()[0]).indexOf("phaseSnapshots"), at, "read back, its fields come in another order");
+  second.save({ touch: false });
+  second.save({ touch: false });
+  assert.equal(device.storage.get(KEY), raw);
+  assert.equal(first.notes.isNotesOutdated(), false);
+
+  // 就地改的快照仍然要存，那时第一个标签页才是旧的。
+  second.games()[0].phaseSnapshots[3].players[0].notes = "第二个标签页改的";
+  second.save({ touch: false });
+  assert.equal(readStoredNotes(device.storage).games[0].phaseSnapshots[3].players[0].notes, "第二个标签页改的");
+  assert.equal(first.notes.isNotesOutdated(), true);
+});
+
 test("without IndexedDB the old copies stay where they are for 30 days from when they are first seen", async (t) => {
   const device = createDevice(t, { indexedDB: false });
   device.storage.set(`${KEY}:before-game-v4`, "旧的原文");
