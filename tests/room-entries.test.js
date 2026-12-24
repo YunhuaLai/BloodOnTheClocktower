@@ -1,0 +1,113 @@
+// 房间的入口：首页和对局页的「加入房间」、说书人页的「多人房间」、没登录时去登录再回到这一局，以及 /board 的邀请码表单。
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const yaml = require("js-yaml");
+const { openGuide } = require("./fixtures/guide-page");
+
+const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
+const roles = fs.readdirSync(ROLE_DIR).filter((name) => /^r0(0\d|1\d|2[0-2])-/.test(name)).map((name) => yaml.load(fs.readFileSync(path.join(ROLE_DIR, name), "utf8")));
+const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
+const CODE = "0f8fad5b-d9cb-469f-a165-70867728950e";
+const JOIN_LINK = /<a class="secondary-link" href="\/board" data-link>加入房间<\/a>/;
+
+const open = (t) => openGuide(t, { roles, seats: SEATS });
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+test("the home page and the list of games lead to the page for joining a room", async (t) => {
+  const page = await open(t);
+  page.state.notes.ui.screen = "home";
+  page.render();
+  assert.match(page.app.innerHTML, JOIN_LINK);
+
+  // router.js, which the home page uses, registers its listeners on import; they are never fired here.
+  global.document.addEventListener = () => {};
+  global.window.addEventListener = () => {};
+  global.window.scrollTo = () => {};
+  global.window.location = { pathname: "/", search: "", hash: "" };
+  const home = await page.load("catalog-home.js");
+  home.renderHome();
+  assert.match(page.app.innerHTML, /今晚的局/);
+  assert.match(page.app.innerHTML, JOIN_LINK);
+});
+
+test("多人房间 stands at the top of the storyteller's page, also while the private parts are hidden", async (t) => {
+  const page = await open(t);
+  const places = () => [...page.app.innerHTML.matchAll(/data-notes-action="host-room"/g)].map((match) => match.index);
+  const bar = () => {
+    const start = page.app.innerHTML.indexOf('class="story-privacy-actions"');
+    return [start, page.app.innerHTML.indexOf("</section>", start)];
+  };
+  for (const shielded of [false, true]) {
+    if (shielded) page.tap("toggle-story-privacy");
+    assert.equal(page.app.innerHTML.includes('class="story-privacy-shield"'), shielded);
+    const [start, end] = bar();
+    const [place, ...others] = places();
+    assert.deepEqual(others, []);
+    assert.ok(place > start && place < end);
+  }
+});
+
+test("without a login 多人房间 offers the login page, which leads back to this game", async (t) => {
+  const page = await open(t);
+  const opened = [];
+  const events = [];
+  global.window.history = { pushState: (_state, _title, url) => opened.push(url) };
+  global.window.dispatchEvent = (event) => events.push(event.type);
+
+  page.dialogs.answer = false;
+  page.tap("host-room");
+  await settle();
+  assert.equal(page.dialogs.confirm.length, 1);
+  assert.match(page.dialogs.confirm[0], /要先登录/);
+  assert.deepEqual(opened, [], "取消 stays in the game");
+
+  page.dialogs.answer = true;
+  page.tap("host-room");
+  await settle();
+  assert.equal(opened.length, 1);
+  assert.deepEqual(events, ["popstate"]);
+  const url = new URL(opened[0], "https://example.org");
+  assert.equal(url.pathname + url.hash, "/profile#account");
+  assert.equal(url.searchParams.get("return"), `/notes?game=${page.current().id}`);
+});
+
+test("the invitation is read from a code, a link, or a message with the link in it", async (t) => {
+  const { readInvitation } = await (await open(t)).load("routes/board.js");
+  const link = `https://example.org/board#room-${CODE}`;
+  for (const text of [CODE, ` ${CODE}\n`, CODE.toUpperCase(), link, `今晚八点，点这里进房间 ${link} 别迟到`]) {
+    assert.equal(readInvitation(text), CODE, text);
+  }
+  // The id of a team is no invitation, and neither is a code with something cut off or added.
+  for (const text of ["", "123456", `https://example.org/teams?id=${CODE}`, CODE.slice(1), `${CODE}0`, link.slice(0, -1)]) {
+    assert.equal(readInvitation(text), "", text);
+  }
+});
+
+test("the join form opens the room, and says what is wrong with anything else", async (t) => {
+  const board = await (await open(t)).load("routes/board.js");
+  const previous = global.location;
+  t.after(() => { global.location = previous; });
+  const went = [];
+  global.location = { hash: "", replace: (url) => went.push(url), reload: () => went.push("reload") };
+  const nodes = { form: {}, input: { value: "", focus() {} }, "[role=alert]": { textContent: "" } };
+  const app = { innerHTML: "", querySelector: (selector) => nodes[selector] };
+  board.mountBoard(app);
+  assert.match(app.innerHTML, /<h1>加入房间<\/h1>/);
+  assert.match(app.innerHTML, /href="\/" data-link>返回首页/);
+
+  const submit = (value) => {
+    nodes.input.value = value;
+    nodes.form.onsubmit({ preventDefault() {} });
+    return nodes["[role=alert]"].textContent;
+  };
+  assert.match(submit("  "), /请先粘贴/);
+  assert.match(submit("abc"), /没有认出邀请码/);
+  assert.deepEqual(went, []);
+  nodes.input.oninput();
+  assert.equal(nodes["[role=alert]"].textContent, "", "typing takes the message away");
+
+  submit(`https://example.org/board#room-${CODE}`);
+  assert.deepEqual(went, [`/board#room-${CODE}`, "reload"]);
+});

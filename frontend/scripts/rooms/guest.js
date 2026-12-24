@@ -123,7 +123,8 @@ export function join(app, invitation) {
       if (error.message === "unavailable") {
         stop();
         status.textContent = "房间不存在或已关闭";
-        board.replaceChildren();
+        // A plain link: only the part after # differs, so the page has to load again to show the form.
+        board.innerHTML = '<p class="notes-room"><a class="secondary-link" href="/board">重新输入邀请码</a></p>';
         claim.disabled = save.disabled = true;
         return;
       }

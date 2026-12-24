@@ -55,15 +55,17 @@ async function openRoom(t) {
       if (String(url).includes("/auth/")) {
         return { ok: true, json: async () => ({ user: { id: "guest", is_anonymous: true }, access_token: "token", refresh_token: "refresh", expires_at: Date.now() / 1000 + 3600 }) };
       }
+      if (room.gone) return { ok: false, json: async () => ({ code: "P0001", message: "unavailable" }) };
       if (action === "claim") return { ok: false, json: async () => room.claimError };
       return { ok: true, json: async () => ({ board, taken: [], online: true }) };
     },
   });
   const settle = () => new Promise((resolve) => setImmediate(resolve));
-  const leave = join({ children: [controls, element()] }, "invitation");
+  const table = element();
+  const leave = join({ children: [controls, table] }, "invitation");
   await settle();
   return {
-    room, nodes, listeners, polls, leave, settle,
+    room, nodes, table, listeners, polls, leave, settle,
     delays: () => [...polls.values()].map(({ ms }) => ms),
     async tick() {
       const [[id, { callback }]] = polls;
@@ -128,4 +130,15 @@ test("a seat someone else just took is named as the reason", async (t) => {
   page.room.claimError = { code: "P0001", message: "identity required" };
   await claim.onclick({ currentTarget: claim });
   assert.equal(page.nodes.p[1].textContent, "认领失败，请检查网络后重试。");
+});
+
+test("a room that is gone stops the polling and leads back to the join form", async (t) => {
+  const page = await openRoom(t);
+  assert.doesNotMatch(page.table.innerHTML, /href="\/board"/);
+  page.room.gone = true;
+  await page.tick();
+  assert.equal(page.nodes.p[0].textContent, "房间不存在或已关闭");
+  assert.match(page.table.innerHTML, /<a class="secondary-link" href="\/board">重新输入邀请码<\/a>/);
+  assert.deepEqual(page.delays(), []);
+  assert.equal(page.listeners.size, 0);
 });

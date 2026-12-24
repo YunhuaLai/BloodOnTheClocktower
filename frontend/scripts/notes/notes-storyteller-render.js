@@ -172,8 +172,9 @@ function renderStorytellerPrivacyBar(game) {
           data-notes-action="toggle-story-privacy"
           aria-pressed="${hidden ? "true" : "false"}"
         >${hidden ? "显示私密信息" : "隐藏私密信息"}</button>
+        <button type="button" class="secondary-link" data-notes-action="host-room">多人房间</button>
         <button type="button" class="secondary-link" data-notes-action="share-game" data-sheet-trigger="share">分享</button>
-        <button type="button" class="secondary-link" data-notes-action="go-home">返回房间</button>
+        <button type="button" class="secondary-link" data-notes-action="go-home">返回列表</button>
       </div>
     </section>
   `;
@@ -617,7 +618,6 @@ function renderStorytellerGrimoire(game, settingUp) {
           <h2>桌面局势</h2>
         </div>
         <div class="story-toolbar-actions">
-          <button type="button" class="secondary-link" data-notes-action="host-room">多人房间</button>
           <button type="button" class="secondary-link" data-notes-action="open-board">打开同设备公共屏幕</button>
         </div>
       </div>
