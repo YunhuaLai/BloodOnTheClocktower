@@ -659,4 +659,31 @@ test("clock uses absolute time, persists independently and only rings once after
   assert.equal(rings, 1);
   timers.detachTimers();
   assert.doesNotMatch(timers.renderTimers("other", g.id), /白天讨论 结束/);
+  timers.detachTimers();
+
+  // 同一局的两个标签页：到点的那个页面先看存着的，不盖掉另一个标签页改过的计时。
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  let tick;
+  window.setInterval = (callback) => { tick = callback; return 1; };
+  window.clearInterval = () => {};
+  const inOtherTab = (timer) => {
+    m.storage.set(key, JSON.stringify({ day: { duration: 60, end: now + 60000, left: 0 } }));
+    timers.renderTimers("", g.id);
+    timers.attachTimers();
+    rings = 0;
+    now += 30000;
+    m.storage.set(key, JSON.stringify({ day: timer(now) }));
+    now += 31000;
+    tick();
+    const { day } = JSON.parse(m.storage.get(key));
+    assert.deepEqual(timers.publicDayTimer(), { end: day.end, left: day.left });
+    timers.detachTimers();
+    return { rings, day };
+  };
+  const restarted = inOtherTab((at) => ({ duration: 300, end: at + 300000, left: 0 }));
+  assert.deepEqual([restarted.rings, restarted.day.end > now], [0, true], "started again over there");
+  assert.deepEqual(inOtherTab(() => ({ end: 0, left: 0 })), { rings: 0, day: { end: 0, left: 0 } }, "cleared over there");
+  assert.equal(inOtherTab(() => ({ duration: 60, end: 0, left: 0 })).rings, 1, "the other tab was the first to see it run out");
+  assert.equal(inOtherTab((at) => ({ duration: 60, end: at + 30000, left: 0 })).rings, 1, "nothing changed");
 });

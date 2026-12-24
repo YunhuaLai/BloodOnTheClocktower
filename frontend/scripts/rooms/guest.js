@@ -284,7 +284,7 @@ export function join(app, invitation) {
       mark = undefined;
       switching = false;
       // 自己写的笔记还在：刚被移出时就在框里，重新打开页面时从服务器取回来。
-      memo.value ||= seen.was?.memo || "";
+      if (!memo.value && seen.was?.memo) memo.value = base = seen.was.memo;
       if (before || wasAway || seen.was) notice = ENDED[seen.was?.reason] || "这个座位已经不是你的了，请重新认领。";
     }
     settled = true;
@@ -424,7 +424,8 @@ export function join(app, invitation) {
       const message = memo.value;
       const seen = await asMe("leave", { memo: message });
       dirty = memo.value !== message;
-      if (!dirty) writeDraft(invitation, null);
+      base = message; // 和保存一样，服务器上现在是这一份
+      writeDraft(invitation, dirty ? memo.value : null, base);
       apply(seen);
     }, "没有退出成功，请检查网络后重试。");
   };

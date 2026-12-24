@@ -352,6 +352,31 @@ test("自己退出时把没保存的内容一起交上去；重新打开时从�
   assert.equal(again.data("notes").hidden, false);
 });
 
+test("只有一台手机：退出时交上去的笔记，重新认领带回来，不算另一台设备改的", async (t) => {
+  const page = await openRoom(t, { answers: { claim: { mine: seat(1, { memo: "开头", mark: "a" }) }, leave: { was: { reason: "left", memo: "开头，后来写的" } } } });
+  await page.claim(1);
+  page.write("开头，后来写的");
+  await page.press("leave");
+  page.room.answers.state = { was: { reason: "left", memo: "开头，后来写的" } };
+  page.write("开头，后来写的，退出后又写");
+  assert.equal(JSON.parse(page.storage.get("board-draft:" + CODE)).base, "开头，后来写的");
+  const back = { mine: seat(2, { memo: "开头，后来写的", mark: "b" }) };
+  page.room.answers.claim = back;
+  await page.claim(2);
+  assert.equal(page.memo.value, "开头，后来写的，退出后又写");
+  assert.equal(page.data("notice").hidden, true);
+
+  // 退出后刷新过，笔记是从服务器取回来的，也一样。
+  const again = await openRoom(t, { stored: saved, answers: { state: { was: { reason: "left", memo: "开头，后来写的" } }, claim: back } });
+  again.write("开头，后来写的，刷新后又写");
+  await again.claim(2);
+  assert.equal(again.data("notice").hidden, true);
+  // 真的在另一台设备上改过，还是要提醒。
+  again.room.answers.state = { mine: seat(2, { memo: "另一台设备写的", mark: "c" }) };
+  await again.tick();
+  assert.match(again.data("notice").textContent, /另一台设备上也改过/);
+});
+
 test("刷新前没保存的笔记会回到框里，不会被服务器上的旧内容盖掉", async (t) => {
   const stored = { ...saved, ["board-draft:" + CODE]: { text: "草稿", base: "旧内容", at: Date.now() } };
   const page = await openRoom(t, { stored, answers: { state: { mine: seat(1, { memo: "旧内容" }) } } });

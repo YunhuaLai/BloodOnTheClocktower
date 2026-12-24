@@ -2,7 +2,7 @@ import { getActiveGame, getNotesSpaceId, getNotesSpaceToken, isNotesOutdated } f
 import { authedCloudRequest, getCloudState } from "../notes/notes-cloud.js";
 import { profiles, saveProfiles } from "../notes/notes-roster.js";
 import { projectBoard } from "../notes/notes-board.js";
-import { publicDayTimer } from "../notes/notes-timers.js";
+import { publicDayTimer, rereadTimers } from "../notes/notes-timers.js";
 import { state } from "../state.js";
 import { createId, escapeHtml as html } from "../utils.js";
 import { roomKey, setRoomStatus } from "./status.js";
@@ -43,6 +43,7 @@ const HEARTBEAT_MS = 15000;
 const LIST_MS = 4000; // 面板开着时，隔这么久看一次谁认领了
 const RETRY_MAX_MS = 16000;
 const LIVE_MS = 35000; // 这么久没有动静，就当那个页面不在了；数据库里也是这个时间
+const HIDDEN_LIVE_MS = 75000; // 在后台久了，浏览器大约一分钟才让页面跑一次：两个标签页都在后台时不能来回接手
 const HANDOVER_MS = 5000; // 页面关掉后先等一会儿再接手：刷新也是先关再开
 // 这个页面。服务器只收最后接手的那个页面发的圆桌，见迁移 room_seats。
 const PAGE = createId("page");
@@ -127,10 +128,10 @@ function startRoom({ quiet = false } = {}) {
   const pageKey = () => "notes-room-page:" + invitation;
   const liveKey = (page) => pageKey() + ":" + page;
   const holder = () => localStorage.getItem(pageKey());
-  const holdOn = () => localStorage.setItem(liveKey(PAGE), String(Date.now() + (leaving ? HANDOVER_MS : LIVE_MS)));
+  const holdOn = () => localStorage.setItem(liveKey(PAGE), String(Date.now() + (leaving ? HANDOVER_MS : document.hidden ? HIDDEN_LIVE_MS : LIVE_MS)));
   const isLive = (page) => {
     const left = Number(localStorage.getItem(liveKey(page))) - Date.now();
-    return left > 0 && left <= LIVE_MS; // 更久的是改过系统时间
+    return left > 0 && left <= HIDDEN_LIVE_MS; // 更久的是改过系统时间
   };
   // 这个页面不再发了（关掉、离开这一局、内容旧了）：很快就能由别的标签页接手。
   function letGo() {
@@ -275,6 +276,7 @@ function startRoom({ quiet = false } = {}) {
         holdOn();
         if (!page) localStorage.setItem(pageKey(), PAGE);
       }
+      if (!holding) rereadTimers(); // 接手之前，计时可能是在另一个标签页里改的
       const snapshot = projectBoard(getActiveGame(), publicDayTimer());
       const json = JSON.stringify([snapshot, getActiveGame().players.map((player) => player.id)]);
       if (json !== last || Date.now() - sent > HEARTBEAT_MS) {

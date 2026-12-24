@@ -324,6 +324,46 @@ test("后打开的标签页关掉之后，停下的这个自己接回来；中�
   assert.equal(page.calls().at(-1), "notes_room_host:publish");
 });
 
+test("在另一个标签页里开始或清零的倒计时，接回来之后照着发，不发回这个页面记得的旧计时", async (t) => {
+  const page = await openHost(t);
+  Object.assign(page.current(), { phaseType: "day", phaseNumber: 2 });
+  await page.draw();
+  await page.press();
+  page.panel().close();
+  const key = `botc-game-notes-v3:account:${ACCOUNT}:timers:${page.current().id}`;
+  const other = page.otherTab();
+  for (const day of [{ duration: 300, end: Date.now() + 300000, left: 0 }, { end: 0, left: 0 }]) {
+    other.hold();
+    await page.tick();
+    page.storage.setItem(key, JSON.stringify({ day }));
+    other.leave();
+    page.later(6000);
+    await page.tick();
+    const { action, payload } = page.server.calls.at(-1);
+    assert.deepEqual([action, payload.board.end, payload.board.left], ["open", day.end, day.left]);
+  }
+});
+
+test("两个标签页都在后台，浏览器一分钟才让它们跑一次：不会来回接手", async (t) => {
+  const page = await openHost(t);
+  await page.press();
+  page.panel().close();
+  global.document.hidden = true;
+  await page.tick();
+  const me = page.storage.getItem(page.pageKey);
+  assert.equal(page.liveFor(me), 75000, "下一次跑要等一分钟，这之前都算在发");
+  // 轮到自己等着的时候也一样：另一个标签页一分钟前续过，还算在发；真的不在了才接手。
+  page.storage.setItem(page.pageKey + ":page-b", Date.now() + 75000);
+  page.storage.setItem(page.pageKey, "page-b");
+  const sent = page.server.calls.length;
+  page.later(60000);
+  await page.tick();
+  assert.equal(page.server.calls.length, sent);
+  page.later(60000);
+  await page.tick();
+  assert.equal(page.calls().at(-1), "notes_room_host:open");
+});
+
 test("另一个标签页崩溃了，没机会留话：过一会儿也接回来", async (t) => {
   const page = await openHost(t);
   await page.press();
