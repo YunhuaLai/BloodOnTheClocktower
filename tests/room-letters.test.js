@@ -193,9 +193,52 @@ test("撤回：说清楚看过的收不回，取消就不撤", async (t) => {
   answer = true;
   await page.pressRow("recall", "claim-1");
   assert.match(asked[1], /他已经看过，记住的收不回来/);
-  assert.deepEqual(page.server.sends.at(-1), { action: "recall", payload: { claim: "claim-1" }, invitation: CODE });
+  const { action, payload, invitation } = page.server.sends.at(-1);
+  assert.deepEqual([action, payload.claim, payload.page, invitation], ["recall", "claim-1", page.sent()[0].page, CODE]);
+  assert.ok(payload.turn > page.sent()[0].turn, "撤回之前耽搁在路上的发送，晚到了也不算");
   assert.match(page.said(), /已撤回[\s\S]*撤回之前他已经看过了/);
   assert.match(page.row(1), /身份还没发/);
+
+  // 没有写进去：说清楚，马上再看一眼名单
+  await (await page.check()).confirm();
+  for (const [body, reason] of [[{ stale: true }, /没有撤回：在这之后已经发过或撤回过别的/], [{ superseded: true }, /没有撤回：这个房间已经由另一个页面同步/]]) {
+    page.server.answers["letters:recall"] = { body };
+    await page.pressRow("recall", "claim-1");
+    assert.match(page.said(), reason);
+    assert.match(page.row(1), /手机还没收到/);
+    const asked = page.server.sends.length;
+    await page.tick();
+    assert.equal(page.server.sends.length, asked + 1);
+  }
+});
+
+test("每次发送、撤回都带更大的序号：没等到回答的那次晚到也不算，没写进去时说书人看得出来", async (t) => {
+  const page = await openPanel(t, { 1: { trueRole: "厨师" } });
+  const first = await page.check();
+  page.server.letters = "offline";
+  await first.confirm();
+  page.server.letters = true;
+  await first.confirm();
+  assert.match(page.said(), /已发给 1 个座位/);
+  await page.pressRow("recall", "claim-1");
+  await (await page.check()).confirm();
+  const turns = page.server.sends.filter(({ action }) => action !== "list").map(({ payload }) => payload.turn);
+  assert.equal(turns.length, 4);
+  assert.deepEqual(turns, [...new Set(turns)].sort((a, b) => a - b));
+  assert.ok(turns[0] > page.server.calls[0].payload.turn, "和同步圆桌用同一个计数");
+  page.current().players[0].name = "改名";
+  await page.tick();
+  assert.ok(page.server.calls.at(-1).payload.turn > turns[3]);
+
+  const check = await page.check("claim-1");
+  page.server.answers["letters:send"] = { body: { stale: true } };
+  await check.confirm();
+  assert.match(check.problem(), /没有发：在这之后已经发过或撤回过别的。请看名单上现在的情况/);
+  assert.equal(check.dialog.open, true);
+  assert.doesNotMatch(page.said(), /已发给/);
+  delete page.server.answers["letters:send"];
+  await check.confirm();
+  assert.match(page.said(), /已发给 1 个座位/);
 });
 
 test("核对之后人换了、同步换到别的页面、断网：说明没发成，不会当成已发", async (t) => {
@@ -461,6 +504,12 @@ test("重发提示有更新；撤回、退出、换座、被释放、关房后�
   page.answer([letter({ id: "letter-3" })]);
   await page.tick();
   assert.match(page.note.textContent, /身份已送到/);
+  // 说书人还不知道这台手机收到了就又改发：手机自己知道换过
+  for (const next of [{ id: "letter-3b" }, { id: "letter-3b" }, { id: "letter-3" }]) {
+    page.answer([letter(next)]);
+    await page.tick();
+    assert.match(page.note.textContent, /身份有更新/);
+  }
   for (const next of [seated([], { mine: phone.seat(2) }), { was: { reason: "released" } }, { was: { reason: "left" } }]) {
     page.answer([letter({ id: "letter-3" })]);
     await page.tick();

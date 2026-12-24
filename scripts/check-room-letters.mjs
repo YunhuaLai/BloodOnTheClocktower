@@ -70,7 +70,10 @@ async function openRoom(phones = 0) {
       const { claim, player } = seats.find((seat) => seat.player === "secret-" + who);
       return { claim, player, content };
     },
-    send: (...items) => send(HOST, "send", room, { page: "tab-1", items }),
+    /** 说书人页的下一个序号：同步、发送、撤回共用一个计数。 */
+    next: () => { turn += 1; return turn; },
+    send: (...items) => send(HOST, "send", room, { page: "tab-1", turn: st.next(), items }),
+    recall: (claim) => send(HOST, "recall", room, { page: "tab-1", turn: st.next(), claim }),
     list: async () => (await send(HOST, "list", room)).claims,
     async sentTo(who) {
       const { claim } = await st.item(who);
@@ -134,19 +137,20 @@ const checks = {
     // 发、撤回、看发送情况只给房主
     const item = await st.item(1);
     for (const [n, reason] of [[OTHER, /^error: unavailable$/i], [GUEST[0], /account required/], [ANON, /permission denied/]]) {
-      for (const [action, payload] of [["list"], ["send", { page: "tab-1", items: [item] }], ["recall", { claim }], ["peek"], [null]]) {
+      for (const [action, payload] of [["list"], ["send", { page: "tab-1", turn: 99, items: [item] }], ["recall", { page: "tab-1", turn: 99, claim }], ["peek"], [null]]) {
         await rejects(send(n, action, st.room, payload), reason);
       }
     }
     const theirs = await host(OTHER, "create", null, { page: "tab-x", turn: 1, board: board() });
-    assert.deepEqual((await send(OTHER, "send", theirs.room, { page: "tab-x", items: [item] })).refused, [claim], "a claim of another room");
-    assert.equal((await send(OTHER, "recall", theirs.room, { claim })).recalled, undefined);
+    assert.deepEqual((await send(OTHER, "send", theirs.room, { page: "tab-x", turn: 2, items: [item] })).refused, [claim], "a claim of another room");
+    assert.equal((await send(OTHER, "recall", theirs.room, { page: "tab-x", turn: 3, claim })).recalled, undefined);
     assert.equal(await shown(GUEST[0], st.room), "只有甲知道");
     // 表和内部函数不开放
     for (const n of [ANON, GUEST[0], OTHER, HOST]) {
       await login(n);
       await rejects(db.query("select * from room_private.letters"), { code: "42501" });
       await rejects(db.query("delete from room_private.letters"), { code: "42501" });
+      await rejects(db.query("select * from room_private.sendings"), { code: "42501" });
       await rejects(db.query("select room_private.role_letter('{}')"), { code: "42501" });
       await rejects(db.query("select sure from public.notes_seats"), { code: "42501" });
     }
@@ -214,13 +218,14 @@ const checks = {
     // 同步换到别的页面（那边的魔典可能更新）：先前的页面不能再发
     await st.publish(people([3, 2, 1, 4, 5]), "tab-2", "open", { force: true });
     for (const page of ["tab-1", null, undefined]) {
-      assert.deepEqual(await send(HOST, "send", st.room, { page, items: [await st.item(3, role("旧的"))] }), { superseded: true });
+      assert.deepEqual(await send(HOST, "send", st.room, { page, turn: 99, items: [await st.item(3, role("旧的"))] }), { superseded: true });
+      assert.deepEqual(await send(HOST, "recall", st.room, { page, turn: 99, claim: (await st.item(3)).claim }), { superseded: true });
     }
     assert.equal(await shown(GUEST[2], st.room), "占卜师");
     // 房间还没有新页面同步过：不知道谁是谁，什么都不发
     const plain = await old(HOST, "create", null, { snapshot: withoutIds(board()) });
     await old(GUEST[4], "claim", plain, { chosen: 1 });
-    for (const page of ["tab-1", null, undefined]) assert.deepEqual(await send(HOST, "send", plain, { page, items: [item] }), { superseded: true });
+    for (const page of ["tab-1", null, undefined]) assert.deepEqual(await send(HOST, "send", plain, { page, turn: 1, items: [item] }), { superseded: true });
     assert.deepEqual((await send(HOST, "list", plain)).claims, []);
   },
 
@@ -239,15 +244,90 @@ const checks = {
     await phone(GUEST[0], "state", st.room, { seen: [next.id] });
     // 撤回：立刻看不到，说书人知道他看没看过；再撤一次、撤没发过的都没有事
     const { claim } = await st.item(1);
-    const taken = await send(HOST, "recall", st.room, { claim });
+    const taken = await st.recall(claim);
     assert.deepEqual([taken.recalled, taken.claims[0].role, taken.claims[1].role.name], [true, null, "厨师2"]);
     assert.deepEqual((await phone(GUEST[0], "state", st.room, { letters: [next.id], seen: [next.id] })).letters, []);
-    assert.equal((await send(HOST, "recall", st.room, { claim })).recalled, undefined);
-    assert.equal((await send(HOST, "recall", st.room, { claim: (await st.item(2)).claim })).recalled, false);
-    for (const payload of [{}, { claim: null }, { claim: "x" }]) assert.equal((await send(HOST, "recall", st.room, payload)).recalled, undefined);
+    assert.equal((await st.recall(claim)).recalled, undefined);
+    assert.equal((await st.recall((await st.item(2)).claim)).recalled, false);
+    for (const wrong of [undefined, null, "x"]) assert.equal((await st.recall(wrong)).recalled, undefined);
     assert.equal(await letters(), 0);
     await st.send(await st.item(1));
     assert.equal((await phone(GUEST[0], "state", st.room)).letters[0].again, false);
+  },
+
+  async "only a phone that already had one is told that it changed"() {
+    const st = await openRoom(1);
+    const again = async (payload) => (await phone(GUEST[0], "state", st.room, payload)).letters[0].again;
+    await st.send(await st.item(1));
+    await st.send(await st.item(1, role("共情者")));
+    assert.equal(await again(), false, "the first one never arrived");
+    // 同一批里同一次认领出现两次：只留后一份，也不算重发
+    await st.send(await st.item(1, role("占卜师")), await st.item(1, role("士兵")));
+    assert.equal(await shown(GUEST[0], st.room), "士兵");
+    assert.equal(await again(), false);
+    const [{ id }] = (await phone(GUEST[0], "state", st.room)).letters;
+    await phone(GUEST[0], "state", st.room, { letters: [id] });
+    await st.send(await st.item(1, role("僧侣")));
+    assert.equal(await again(), true);
+    // 收到过第一份，中间那份没收到：对他来说还是有更新
+    await st.send(await st.item(1, role("镇长")));
+    assert.equal(await again(), true);
+  },
+
+  async "a late request changes nothing"() {
+    const st = await openRoom(2);
+    const { claim } = await st.item(1);
+    const request = async (action, extra) => {
+      const payload = { page: "tab-1", turn: st.next(), ...extra };
+      return () => send(HOST, action, st.room, payload);
+    };
+    // 先发 A，A 在路上耽搁了，改发 B
+    const a = await request("send", { items: [await st.item(1, role("甲方案"))] });
+    const b = await request("send", { items: [await st.item(1, role("乙方案"))] });
+    assert.deepEqual((await b()).refused, []);
+    const [{ id }] = (await phone(GUEST[0], "state", st.room)).letters;
+    assert.deepEqual(await a(), { stale: true });
+    assert.deepEqual(await b(), { stale: true }, "the same request twice counts once");
+    assert.equal((await phone(GUEST[0], "state", st.room)).letters[0].id, id);
+    // 撤回之后才到的发送：不会又出现
+    const c = await request("send", { items: [await st.item(1, role("丙方案"))] });
+    assert.equal((await st.recall(claim)).recalled, false);
+    for (const late of [a, b, c]) assert.deepEqual(await late(), { stale: true });
+    assert.equal(await letters(), 0);
+    // 晚到的撤回：收不走后来发的
+    const recall = await request("recall", { claim });
+    await st.send(await st.item(1, role("丁方案")));
+    assert.deepEqual(await recall(), { stale: true });
+    assert.equal(await shown(GUEST[0], st.room), "丁方案");
+    // 同步圆桌用同一个计数，但先到后到不影响发送
+    const between = await request("send", { items: [await st.item(1, role("戊方案"))] });
+    await st.publish(people([2, 1, 3, 4, 5]));
+    assert.deepEqual((await between()).refused, []);
+
+    // 同步换到别的页面又换回来：换走之前耽搁的那次也不算
+    const before = await request("send", { items: [await st.item(1, role("换走之前"))] });
+    const undo = await request("recall", { claim });
+    await host(HOST, "open", st.room, { page: "tab-2", turn: 1, board: board(), force: true });
+    assert.deepEqual((await send(HOST, "send", st.room, { page: "tab-2", turn: 2, items: [await st.item(1, role("另一页"))] })).refused, []);
+    for (const late of [before, undo]) assert.deepEqual(await late(), { superseded: true });
+    await st.publish(people(), "tab-1", "open", { force: true });
+    for (const late of [before, undo]) assert.deepEqual(await late(), { stale: true });
+    assert.equal(await shown(GUEST[0], st.room), "另一页");
+    assert.deepEqual((await st.send(await st.item(1))).refused, []);
+    assert.equal((await st.recall(claim)).recalled, false);
+
+    // 没带序号的不收；看名单不用带
+    for (const turn of [undefined, null, 0, -1, "5"]) {
+      for (const action of ["send", "recall"]) {
+        await rejects(send(HOST, action, st.room, { page: "tab-1", turn, claim, items: [await st.item(1)] }), /invalid turn|cannot cast jsonb/);
+      }
+    }
+    // 整批被拒绝的不占用序号，改好以后能用同一个序号再发
+    const turn = st.next();
+    await rejects(send(HOST, "send", st.room, { page: "tab-1", turn, items: [await st.item(1, {})] }), /invalid letter/);
+    assert.deepEqual((await send(HOST, "send", st.room, { page: "tab-1", turn, items: [await st.item(1)] })).refused, []);
+    await admin("delete from public.notes_rooms");
+    assert.equal((await admin("select count(*)::int n from room_private.sendings"))[0].n, 0);
   },
 
   async "the content is rebuilt, and refused without repeating it"() {
@@ -259,8 +339,10 @@ const checks = {
     assert.deepEqual(content, { name: "名".repeat(80), type: "demon", alignment: "evil", ability: "能".repeat(2000) });
     assert.ok(!JSON.stringify(await admin("select * from room_private.letters")).includes("酒鬼"));
     // 不认识的类型和阵营不留；没有阵营、没有能力也可以
-    await st.send(await st.item(1, { name: " 乞丐 ", type: "beggar", alignment: "是酒鬼" }));
-    assert.deepEqual((await phone(GUEST[0], "state", st.room)).letters[0].content, { name: "乞丐" });
+    for (const extra of [{}, { ability: null }, { type: { note: "是酒鬼" }, alignment: ["evil"] }]) {
+      await st.send(await st.item(1, { name: "\u3000\n乞丐 ", type: "beggar", alignment: "是酒鬼", ...extra }));
+      assert.deepEqual((await phone(GUEST[0], "state", st.room)).letters[0].content, { name: "乞丐" });
+    }
 
     const quiet = async (promise, pattern) => {
       const error = await promise.then(() => assert.fail("not refused"), (reason) => reason);
@@ -269,14 +351,16 @@ const checks = {
       for (const secret of ["乞丐", "机密", "secret-1", user(GUEST[0]), long.claim]) assert.ok(!said.includes(secret), said);
     };
     const good = await st.item(1, role("不该发"));
-    for (const broken of [{}, null, [], "机密", { name: "" }, { name: "  " }, { name: null, ability: "机密" }]) {
+    for (const broken of [{}, null, [], "机密", { name: "" }, { name: "  " }, { name: null, ability: "机密" },
+      { name: { trueRole: "机密" } }, { name: ["机密"] }, { name: 7 }, { name: true }, { name: "\n" }, { name: "\u3000" }, { name: " \t\r\n\u00a0\u3000\ufeff" },
+      { name: "乞丐", ability: { trueRole: "机密" } }, { name: "乞丐", ability: ["机密"] }, { name: "乞丐", ability: 7 }]) {
       // 有一份不对就整批不发
       await quiet(st.send(good, { ...good, content: broken }), /invalid letter/);
     }
     for (const items of [null, undefined, "机密", {}, [], Array(101).fill(good)]) {
-      await quiet(send(HOST, "send", st.room, { page: "tab-1", items }), /invalid items/);
+      await quiet(send(HOST, "send", st.room, { page: "tab-1", turn: st.next(), items }), /invalid items/);
     }
-    for (const action of ["机密", null, "Send"]) await quiet(send(HOST, action, st.room, { page: "tab-1", items: [good] }), /invalid action/);
+    for (const action of ["机密", null, "Send"]) await quiet(send(HOST, action, st.room, { page: "tab-1", turn: st.next(), items: [good] }), /invalid action/);
     for (const n of [ANON, GUEST[0]]) await quiet(phone(n, null, st.room), /invalid action|identity required/);
     for (const value of [null, "x", {}, 7, [null, 7, {}]]) {
       assert.equal((await phone(GUEST[0], "state", st.room, { letters: value, seen: value })).letters[0].content.name, "乞丐", JSON.stringify(value));
@@ -293,14 +377,24 @@ const checks = {
     await host(HOST, "open", room, { page: "tab-1", turn: 1, board: board(), force: true });
     const sure = async () => (await send(HOST, "list", room)).claims.map((item) => item.sure);
     assert.deepEqual(await sure(), [false, false]);
-    // 之后认领的，旧手机也对得上；先前的自己换过座位就清楚了
+    // 旧手机只说几号，不说它看到的是谁，什么时候认领都要核对；新手机自己换过座位就清楚了
     await old(GUEST[2], "claim", room, { chosen: 3 });
-    assert.deepEqual(await sure(), [false, false, true]);
+    assert.deepEqual(await sure(), [false, false, false]);
     const now = await phone(GUEST[1], "state", room);
     await phone(GUEST[1], "claim", room, { seat: 4, name: "丁", layout: now.layout });
-    assert.deepEqual(await sure(), [false, true, true]);
+    assert.deepEqual(await sure(), [false, false, true]); // 按座位排：1、3、4 号
     await host(HOST, "publish", room, { page: "tab-1", turn: 2, board: board(people([2, 1, 3, 4, 5])) });
-    assert.deepEqual(await sure(), [false, true, true], "moving people changes nothing about it");
+    assert.deepEqual(await sure(), [false, false, true], "moving people changes nothing about it");
+
+    // 旧手机照着换座之前的画面认领 1 号，记到了换过来的人身上
+    const st = await openRoom();
+    await st.publish(people([2, 1, 3, 4, 5]));
+    await admin("update room_private.players set came = now() - interval '46 seconds'");
+    await old(GUEST[0], "claim", st.room, { chosen: 1 });
+    assert.deepEqual((await host(HOST, "seats", st.room)).seats[0].player, "secret-2");
+    assert.deepEqual((await st.list()).map((item) => item.sure), [false]);
+    await st.sit(GUEST[1], 2);
+    assert.deepEqual((await st.list()).map((item) => item.sure), [false, true]);
   },
 
   async "a team member's letter comes to the account"() {
@@ -314,7 +408,7 @@ const checks = {
     const roster = MEMBERS.map((n, index) => ({ id: `player-${round}-${index + 1}`, seat: index + 1, name: "队员" + n, dead: false, vote: false }));
     await host(LEAD, "open", room, { page: "tab-1", turn: 1, board: board(roster) });
     const { mine } = await phone(MEMBERS[0], "state", room, { sit: true });
-    const { claims } = await send(LEAD, "send", room, { page: "tab-1", items: [{ claim: mine.claim, player: roster[0].id, content: role("市长") }] });
+    const { claims } = await send(LEAD, "send", room, { page: "tab-1", turn: 2, items: [{ claim: mine.claim, player: roster[0].id, content: role("市长") }] });
     assert.deepEqual(claims.map((item) => [item.sure, item.role.name]), [[true, "市长"]]);
     assert.equal((await phone(MEMBERS[0], "state", room, { sit: true })).letters[0].content.name, "市长");
     assert.ok(!JSON.stringify(await phone(MEMBERS[1], "state", room, { sit: true })).includes("市长"));
@@ -325,7 +419,7 @@ const checks = {
     await st.send(await st.item(1), await st.item(2));
     await admin("update public.notes_rooms set expires = now() - interval '1 second' where code = $1", [st.room]);
     await rejects(phone(GUEST[0], "state", st.room), /unavailable/);
-    for (const [action, payload] of [["list"], ["recall", {}], ["send", { page: "tab-1", items: [] }]]) await rejects(send(HOST, action, st.room, payload), /unavailable/);
+    for (const [action, payload] of [["list"], ["recall", { page: "tab-1", turn: 99 }], ["send", { page: "tab-1", turn: 99, items: [] }]]) await rejects(send(HOST, action, st.room, payload), /unavailable/);
     assert.equal(await letters(), 2);
     await db.exec("reset role");
     assert.equal(await value("public.purge_notes_rooms()"), 1);
@@ -351,7 +445,7 @@ const checks = {
     await run(rollbackOf("room_letters"));
     for (const n of [ANON, GUEST[0]]) await rejects(phone(n, "state", st.room), { code: "42883" });
     await rejects(send(HOST, "list", st.room), { code: "42883" });
-    assert.equal((await admin("select to_regclass('room_private.letters') t"))[0].t, null);
+    assert.deepEqual(await admin("select to_regclass('room_private.letters') t, to_regclass('room_private.sendings') s"), [{ t: null, s: null }]);
     const { mine } = await guest(GUEST[0], "state", st.room);
     assert.deepEqual([mine.seat, mine.memo], [1, "回滚也在"]);
     const seen = await guest(GUEST[0], "state", st.room);
@@ -401,7 +495,7 @@ async function setup() {
   await run(migration);
   const { claims: [{ claim, sure }] } = await send(HOST, "list", room);
   assert.equal(sure, false);
-  await send(HOST, "send", room, { page: "tab-1", items: [{ claim, player: "secret-2", content: role("厨师") }] });
+  await send(HOST, "send", room, { page: "tab-1", turn: 2, items: [{ claim, player: "secret-2", content: role("厨师") }] });
   // 重复执行：发过的还在；再执行一遍座位的迁移也一样。
   await run(migration);
   await run(read(SEATS));
@@ -409,10 +503,10 @@ async function setup() {
   assert.deepEqual([seen.mine.claim, seen.mine.memo, seen.letters[0].content.name], [claim, "升级前写的", "厨师"]);
 
   const functions = await admin(`select p.oid::regprocedure::text name, array_to_string(p.proconfig,';') config, p.prosecdef definer
-    from pg_proc p where p.proname in ('claim_checked','role_letter','notes_room_send','notes_room_phone')`);
-  assert.equal(functions.length, 4);
+    from pg_proc p where p.proname in ('claim_checked','role_letter','page_changed','take_turn','notes_room_send','notes_room_phone')`);
+  assert.equal(functions.length, 6);
   for (const { name, config } of functions) assert.equal(config, 'search_path=""', name);
-  for (const name of ["claim_checked()", "role_letter(jsonb)"]) for (const who of ["anon", "authenticated"]) {
+  for (const name of ["claim_checked()", "role_letter(jsonb)", "page_changed()", "take_turn(uuid,text,bigint)"]) for (const who of ["anon", "authenticated"]) {
     assert.equal((await admin("select has_function_privilege($1,$2,'execute') may", [who, "room_private." + name]))[0].may, false, `${who} ${name}`);
   }
   // 内存数据库只有一个连接，演不出真正的同时；这里确认发送先锁住房间再看认领，和换座、释放、认领一致。

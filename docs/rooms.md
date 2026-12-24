@@ -103,7 +103,7 @@ commit;
 
 ### 云端存了什么
 
-只有 `room_private.letters` 一张表，没有任何接口能直接读它。每次认领（`claim`）最多一条身份：角色名、类型、阵营、能力原文，加上发送、收到、看过的时间。服务器逐项重建内容，多余的字段丢掉。整本魔典、「是X」标记和真实阵营都不上传，说书人自己选了「告诉他真实阵营」时，那个阵营才作为这一条的阵营发出去。
+内容只在 `room_private.letters` 一张表里（另一张 `room_private.sendings` 只记每个房间发到第几次），没有任何接口能直接读它们。每次认领（`claim`）最多一条身份：角色名、类型、阵营、能力原文，加上发送、收到、看过的时间。服务器逐项重建内容，多余的字段丢掉。整本魔典、「是X」标记和真实阵营都不上传，说书人自己选了「告诉他真实阵营」时，那个阵营才作为这一条的阵营发出去。
 
 - 只有坐在这个座位上的人（同一次认领）能读到。说书人读得到自己发过的角色名和阵营，用来看出后来有没有改过。
 - 内容绑在认领上，不绑座位号：说书人换座时跟着人走；玩家退出、自己换座、被释放、被移除，房间关闭或过期，都一起删掉，别人坐下来看不到。
@@ -115,21 +115,22 @@ commit;
 - 「给大家发身份」列出全部已认领、还没发或改过的座位；每个座位旁边有「发身份 / 重发」和「撤回」。都要在核对框里看过几号、名字、认领方式和身份，确认后才发。看到的就是要发的；核对之后那个座位换了人，就不发给他并说明。
 - 发的是「真实身份」里填的角色，也就是玩家以为的那个。给酒鬼、疯子、提线木偶、绮月这类角色加的「是X」标记不会发出去，发给他们的内容和真拿到那个角色的人一字不差。「真实身份」直接填成这类角色时拦下这一座，请改成他以为的角色，再加标记。
 - 阵营按发出去的角色算。魔典里他的真实阵营和它不同（例如绮月是邪恶，或手动改过）时默认「先不发」，由说书人选「按角色」还是「告诉他真实阵营」。旅行者的阵营也由说书人选，可以不说。
-- 认领时服务器还对不上是哪位玩家的座位（旧说书人页开的房间、「座位」迁移之前或这份迁移执行之前就有的认领）会标出来，默认不勾，请先当面看他的手机。小队成员本人不用。
+- 认领时服务器对不上是哪位玩家的座位会标出来，默认不勾，请先当面看他的手机：没更新的旧手机（它只说几号，画面可能是换座之前的）、旧说书人页开的房间、「座位」迁移之前或这份迁移执行之前就有的认领。小队成员本人不用；玩家在更新过的页面上自己换过座位，也就清楚了。
 - 没认领的不发，列出来请当面给看。
 - 名单上写着：还没发、手机还没收到、已发还没看、已看、改过还没重发。没更新的旧手机一直停在「手机还没收到」，请他刷新页面，或者当面给他看。名单上不写角色名。
 - 撤回后手机上马上看不到，但看过的收不回记忆。手机最多约 2 秒后才知道；它断着网时，要等重新连上。
+- 每次发送、撤回带一个越来越大的序号。网络慢，先前那次晚到了，不会盖掉后来发的，也不会让撤回了的又出现；没有写进去时页面会说明。撤回和发送一样，只能在正在同步的页面上做。
 - 笔记遮挡或「隐藏私密信息」时，这些状态、按钮和核对框都收起来。同步在另一个页面，或本页的笔记不是最新的，也不能发。
 
 ### 玩家
 
 - 收到时只写「身份已送到」，按住按钮才显示，松开、切到后台、锁屏、失去焦点就遮住。用键盘可以按住空格或回车；读屏软件或不方便按住时用「点一下显示」，再点一下、或过 30 秒遮住。
-- 第一次真正看到时说书人那边变成「已看」。重发后提示「身份有更新」。
+- 第一次真正看到时说书人那边变成「已看」。手机收到过一份以后又改发的，提示「身份有更新」。
 - 内容只在页面的内存里，不写进本机存储、网址、日志，离线缓存也不存；遮住时页面里没有这些字；切到后台连内存里的也丢掉，回来时重新取，所以断着网回来时看不了，要连上才行。
 
 ### 检查
 
-`npm run db:check` 包含 `scripts/check-room-letters.mjs`（谁能发、谁能看、和释放、换座、重认交错、重发、撤回、清理、重复执行、回滚）；后面带另一份迁移文件时用它代替，可以确认改坏权限之后会失败。`node scripts/check-room-letters-live.mjs [截图目录]` 用 Edge 打开一个说书人页面和五台手机宽度的页面走一遍，约一分钟。前端规则在 `tests/room-letters.test.js`。
+`npm run db:check` 包含 `scripts/check-room-letters.mjs`（谁能发、谁能看、和释放、换座、重认交错、重发、撤回、晚到的旧请求、清理、重复执行、回滚）；后面带另一份迁移文件时用它代替，可以确认改坏权限之后会失败。`node scripts/check-room-letters-live.mjs [截图目录]` 用 Edge 打开一个说书人页面和五台手机宽度的页面走一遍，约一分钟。前端规则在 `tests/room-letters.test.js`。
 
 ### 回滚
 
@@ -142,9 +143,12 @@ set local lock_timeout = '5s';
 drop function if exists public.notes_room_send(text,uuid,jsonb);
 drop function if exists public.notes_room_phone(text,uuid,jsonb);
 drop trigger if exists claim_checked on public.notes_seats;
+drop trigger if exists page_changed on public.notes_rooms;
 drop function if exists room_private.claim_checked();
+drop function if exists room_private.page_changed();
 drop function if exists room_private.role_letter(jsonb);
-drop table if exists room_private.letters;
+drop function if exists room_private.take_turn(uuid,text,bigint);
+drop table if exists room_private.letters, room_private.sendings;
 alter table public.notes_seats drop column if exists sure;
 notify pgrst, 'reload schema';
 commit;

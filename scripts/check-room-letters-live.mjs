@@ -84,9 +84,9 @@ await live(MIGRATION, async (origin) => {
   const phoneE = await open(await device({ width: 375, dark: true }));
   await phoneE.goto(url);
   await claim(phoneE, "5 号 · 戊");
-  // 没更新的旧手机：不认得新函数
+  // 没更新的旧手机：只会用原来的接口，认领时只说几号
   const oldPhone = await open(await device({ width: 360 }));
-  await oldPhone.route("**/rpc/notes_room_phone", (route) => route.fulfill({ status: 404, json: { code: "PGRST202", message: "missing" } }));
+  for (const name of ["notes_room_phone", "notes_room_guest"]) await oldPhone.route("**/rpc/" + name, (route) => route.fulfill({ status: 404, json: { code: "PGRST202", message: "missing" } }));
   await oldPhone.goto(url);
   await claim(oldPhone, "4 号 · 丁");
   await badge(oldPhone, "丁");
@@ -130,6 +130,8 @@ await live(MIGRATION, async (origin) => {
   // 4 号改成以为的角色，加上标记，再发到旧手机
   await edit(st, { 4: { trueRole: "僧侣", storytellerNotes: "是酒鬼" } });
   await seatRow(st, "4 号 · 丁").getByRole("button", { name: "发身份" }).click();
+  assert.match(await row(st, "4 号 · 丁").innerText(), /对不上是哪位玩家/, "旧手机只说几号，要当面核对");
+  await row(st, "4 号 · 丁").getByRole("checkbox").check();
   await button(st, "确认，发给 1 个座位").click();
   await seatRow(st, "4 号 · 丁").getByText("手机还没收到").waitFor();
   step("核对、发送：对不上人的、旅行者、阵营不同的都先不选；填成酒鬼的拦下");

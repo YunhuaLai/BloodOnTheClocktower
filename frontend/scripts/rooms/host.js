@@ -217,7 +217,7 @@ function startRoom({ quiet = false } = {}) {
     return result;
   }
 
-  /** 发身份、撤回，或者只看情况（list）。 */
+  /** 看发身份的情况（list）。发送和撤回走 writeLetters。 */
   async function askLetters(action, payload = {}) {
     const ticket = ++lettersIssued;
     try {
@@ -235,6 +235,19 @@ function startRoom({ quiet = false } = {}) {
       }
       throw error;
     }
+  }
+
+  /**
+   * 发送或撤回。每次的序号都比上一次大（和同步圆桌同一个计数）：没等到回答的那次晚到了，服务器也不会再理它。
+   * 什么也没写进去时返回 { problem }，是给说书人看的原因。
+   */
+  async function writeLetters(action, payload) {
+    const answer = await askLetters(action, { page: PAGE, turn: ++turn, ...payload });
+    if (!answer.superseded && !answer.stale) return answer;
+    lettersAsked = 0; // 名单上的情况可能是旧的，下一轮就再看一眼
+    return { problem: (action === "send" ? "没有发：" : "没有撤回：") + (answer.superseded
+      ? "这个房间已经由另一个页面同步，那边的魔典可能更新。请到那边操作，或者先选「改由本页同步」。"
+      : "在这之后已经发过或撤回过别的。请看名单上现在的情况，需要的话再来一次。") };
   }
 
   // 顺带看一眼，读不到也不影响同步：上次看到的还留着，过一会儿再试。
@@ -440,7 +453,7 @@ function startRoom({ quiet = false } = {}) {
       if (isNotesOutdated()) return STATUS.stale;
       let answer;
       try {
-        answer = await askLetters("send", { page: PAGE, items });
+        answer = await writeLetters("send", { items });
       } catch (error) {
         if (error.message === "unavailable") {
           end();
@@ -449,7 +462,7 @@ function startRoom({ quiet = false } = {}) {
         // 没等到回答，也可能其实已经发到了：再发一次没有坏处。
         return noLetters ? "这个功能现在用不了，没有发出去。" : "没有确认发成，请检查网络后再发一次。";
       }
-      if (answer.superseded) return "没有发：这个房间已经由另一个页面同步，那边的魔典可能更新。请在那边发，或者先选「改由本页同步」。";
+      if (answer.problem) return answer.problem;
       // 用核对时的号码和名字：那次认领可能已经不在现在的名单上了。
       const refused = plan.items.filter(({ seat }) => answer.refused.includes(seat.claim)).map(({ seat }) => seatName(seat));
       const sent = items.length - refused.length;
@@ -470,7 +483,8 @@ function startRoom({ quiet = false } = {}) {
       if (!confirm(`撤回发给「${seatName(item)}」的身份？他的手机上马上就看不到了。` + (seen
         ? "但他已经看过，记住的收不回来。" : "他要是刚好已经看过，记住的收不回来。"))) return;
       void work(async () => {
-        const { recalled } = await askLetters("recall", { claim });
+        const { recalled, problem } = await writeLetters("recall", { claim });
+        if (problem) return problem;
         seats.querySelector("h3").focus();
         if (recalled === undefined) return `「${seatName(item)}」没有可以撤回的身份。`;
         return `已撤回发给「${seatName(item)}」的身份。` + (recalled ? "撤回之前他已经看过了。" : "撤回之前没有看过的记录。");

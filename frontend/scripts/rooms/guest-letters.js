@@ -118,7 +118,9 @@ export function createLetters(find, onSeen) {
       const before = role;
       for (const id of unsaved) if (next?.seen || next?.id !== id) unsaved.delete(id); // 记下了，或者已经撤回、换掉了
       recalled = !next && Boolean(letters) && (recalled || Boolean(before));
-      role = next ? { id: next.id, again: next.again, seen: next.seen || unsaved.has(next.id),
+      // 说书人那边还不知道这台手机收到过，就又改发了：手机自己知道换过。
+      const again = next?.again || Boolean(before && (before.id !== next?.id || before.again));
+      role = next ? { id: next.id, again, seen: next.seen || unsaved.has(next.id),
         // 在后台时收到的回答也不留内容，回来再取。
         content: document.hidden ? null : next.content || (before?.id === next.id ? before.content : null) } : null;
       // 正看着的被撤回或换掉了：马上遮住。

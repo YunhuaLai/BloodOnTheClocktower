@@ -10,6 +10,11 @@ const settle = async () => { for (let index = 0; index < 30; index += 1) await n
 
 // 和 notes_room_send 一样的回答；真正的规则由 scripts/check-room-letters.mjs 检查。
 function sendLetters(server, action, payload) {
+  if (action !== "list") {
+    if (!payload.page || !Number.isInteger(payload.turn)) return { error: "没带页面和序号" };
+    if (payload.turn <= server.turn) return { stale: true };
+    server.turn = payload.turn;
+  }
   const refused = [];
   let recalled;
   for (const { claim, player, content } of action === "send" ? payload.items : []) {
@@ -61,7 +66,7 @@ async function openHost(t, { old = false, letters = false, roles = chef, seats =
   };
   const polls = new Map();
   let timerId = 0;
-  const server = { old, letters, calls: [], sends: [], answers: {}, seats: [], open: true, sent: {}, unsure: [] };
+  const server = { old, letters, calls: [], sends: [], answers: {}, seats: [], open: true, sent: {}, unsure: [], turn: 0 };
   const reply = (status, body) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) });
   const listeners = new Map();
   Object.assign(global.window, {
