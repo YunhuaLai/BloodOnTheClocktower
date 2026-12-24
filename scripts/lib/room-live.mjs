@@ -1,5 +1,5 @@
 // 多人房间联调用的一套东西：内存数据库、本地服务器、Edge，以及说书人和手机页面上常用的操作。
-// 用它的是 scripts/check-room-live.mjs、check-room-letters-live.mjs 和 check-room-tells-live.mjs；依赖见 docs/teams.md，先 npm run build。
+// 用它的是 scripts/check-room-live.mjs、check-room-letters-live.mjs、check-room-tells-live.mjs 和 check-room-votes-live.mjs；依赖见 docs/teams.md，先 npm run build。
 // 命令行第一个参数是存放截图的目录，不带就不截图。
 // 发往 Supabase 的请求在离开浏览器之前全部接住，不会连到线上。
 import { createRequire } from "node:module";
@@ -52,6 +52,8 @@ const RPC = {
   notes_room_phone: ["action", "invitation", "payload"],
   notes_room_setup: ["action", "invitation", "payload"],
   notes_room_tell: ["action", "invitation", "payload"],
+  notes_room_floor: ["action", "invitation", "payload"],
+  notes_room_play: ["action", "invitation", "payload"],
   team_lobby: ["op", "target", "payload"],
 };
 async function supabase(route) {

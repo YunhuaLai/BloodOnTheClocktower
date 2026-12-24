@@ -13,6 +13,14 @@ export function createId(prefix) {
     .slice(2, 8)}`;
 }
 
+/** A random UUID. crypto.randomUUID is missing on pages opened over plain http, such as a phone testing against a computer. */
+export function createUuid() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("").replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
+}
+
 export function getOptionLabel(options, value) {
   return options.find((option) => option.value === value)?.label || "未知";
 }

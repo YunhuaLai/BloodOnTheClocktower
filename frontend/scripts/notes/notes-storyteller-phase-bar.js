@@ -3,6 +3,7 @@ import { escapeHtml } from "../utils.js";
 import { formatPhaseLabel } from "./notes-core.js";
 import { getDayRecord, hasDayPublicSummary, resolveDayExecution } from "./notes-day-records.js";
 import { getNightDeathSeats } from "./notes-death.js";
+import { renderVotes } from "../rooms/votes-state.js";
 
 // One tap from the day into the night (and back, for a night without a guide): the same step as the + in
 // the header (advance-phase), placed where the storyteller's thumb is when the phase ends.
@@ -35,6 +36,7 @@ export function renderNightfallBar(game, { isOwnPage = false, ended = "", begun 
   return `
     <section class="story-phase-bar" data-story-day>
       <p>${isOwnPage ? `<strong>${escapeHtml(describeLastNight(game))}</strong>` : ""}<strong>${escapeHtml(describeDay(game))}</strong><span>入夜前核对处决、死亡和状态到期。</span>${ended ? `<span>入夜时恢复：${escapeHtml(ended)}</span>` : ""}${begun ? `<span>入夜时重新生效：${escapeHtml(begun)}</span>` : ""}</p>
+      ${renderVotes(game, "note")}
       <div class="story-phase-actions">
         ${isOwnPage ? '<button type="button" class="secondary-link" data-notes-action="switch-tab" data-tab="timeline" data-show="nominations">去记提名</button>' : ""}
         <button type="button" class="primary-link" data-notes-action="begin-night">入夜 · 进入${escapeHtml(night)}</button>

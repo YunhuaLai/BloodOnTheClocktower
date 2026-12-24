@@ -11,6 +11,7 @@ import { bindInvite, refreshFriends } from "./friends.js";
 import { isStoryShielded } from "../notes/notes-story-shield.js";
 import { claimedBy, leftOut, letterState, openLetters, planLetters, readRole, seatName, standing, whyLeftOut } from "./host-letters.js";
 import { createTells, forgetTells } from "./host-tells.js";
+import { createVotes } from "./host-votes.js";
 
 const call = (name, body) => authedCloudRequest("/rest/v1/rpc/notes_" + name, { method: "POST", body });
 let active; // 正在同步的那一局，同时只有一局
@@ -178,8 +179,7 @@ function startRoom({ quiet = false } = {}) {
     kind: () => kind,
   };
   active = room;
-  // 玩家建自己的对局用的座位表，和夜间向导里的「发到他手机」。
-  const tells = createTells({
+  const tools = {
     call, isMissing,
     write: (name, action, payload) => call(name, { action, invitation, payload: { page: PAGE, turn: ++turn, ...payload } }),
     invitation: () => invitation,
@@ -189,6 +189,8 @@ function startRoom({ quiet = false } = {}) {
     seats: () => list?.seats || [],
     look: () => ask("seats"),
     game: getActiveGame,
+    isOpen: () => room === active && current() && state.notes.ui.hiddenGame !== id,
+    sync: () => void tick(),
     isOutdated: isNotesOutdated,
     lost(error) {
       if (error.message !== "unavailable" && !isLoginLost(error)) return false;
@@ -196,7 +198,11 @@ function startRoom({ quiet = false } = {}) {
       else end();
       return true;
     },
-  }, id);
+  };
+  // 玩家建自己的对局用的座位表，和夜间向导里的「发到他手机」。
+  const tells = createTells(tools, id);
+  // 白天的手机提名和举手。
+  const votes = createVotes(tools, id);
   window.addEventListener("pagehide", hidePage);
   window.addEventListener("pageshow", showPage);
 
@@ -204,6 +210,7 @@ function startRoom({ quiet = false } = {}) {
     clearTimeout(timer);
     closeLetters?.();
     tells.stop(isSilent);
+    votes.stop();
     dialog?.remove();
     window.removeEventListener("pagehide", hidePage);
     window.removeEventListener("pageshow", showPage);
@@ -223,6 +230,7 @@ function startRoom({ quiet = false } = {}) {
     }
     paint();
     tells.refresh();
+    votes.refresh();
   }
 
   // 房间没了（过期、在别处关掉）。
@@ -327,6 +335,7 @@ function startRoom({ quiet = false } = {}) {
         invitation = result.room;
         if (!holding) {
           tells.reopened();
+          votes.reopened();
           if (before && before !== PAGE) localStorage.removeItem(liveKey(before));
           holdOn();
           localStorage.setItem(pageKey(), PAGE);
@@ -406,7 +415,10 @@ function startRoom({ quiet = false } = {}) {
       delay = 2000;
       setKind("live");
       void watchLetters();
-      if (!oldServer) void tells.synced();
+      if (!oldServer) {
+        void tells.synced();
+        votes.synced();
+      }
     } catch (error) {
       if (room !== active) return;
       if (error.message === "unavailable") return end();

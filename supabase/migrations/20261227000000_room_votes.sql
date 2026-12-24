@@ -111,7 +111,7 @@ $$;
 -- turn 的用法和 notes_room_send 一样，按 'votes' 单独记。同步已经换到别的页面返回 { superseded: true }，晚到的旧请求返回
 -- { stale: true }，两种都什么也没写。其余都返回现在的样子：
 --   { day, open, calls: [{ id, player, target }], ballot: { id, day, nomination, target, exile, state, hands: [{ player, up, fresh }] } }
--- 没做成时多一项 refused：gone（没有这一条了）、night（不是今天的白天）、busy（还有一次没结束）、changed（对不上是谁）、many（太多了）。
+-- 没做成时多一项 refused：gone（没有这一条了）、night（圆桌上现在不是这一天的白天）、busy（还有一次没结束）、changed（对不上是谁）、many（太多了）。
 -- answer 多一项 was：答复之前是什么样子。
 create or replace function public.notes_room_floor(action text, invitation uuid, payload jsonb default '{}')
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -141,9 +141,12 @@ begin
   if action = 'open' then
     sent := jsonb_build_object('by', room_private.player_ids(payload#>'{marks,by}'), 'of', room_private.player_ids(payload#>'{marks,of}'),
       'travellers', room_private.player_ids(payload#>'{marks,travellers}'));
-    insert into room_private.floors as f values (invitation, today, true, sent)
-      on conflict(room) do update set day = excluded.day, open = true, marks = excluded.marks
-        where (f.day, f.open, f.marks) is distinct from (excluded.day, true, excluded.marks);
+    if not room_private.is_today(r.board, today) then refused := 'night';
+    else
+      insert into room_private.floors as f values (invitation, today, true, sent)
+        on conflict(room) do update set day = excluded.day, open = true, marks = excluded.marks
+          where (f.day, f.open, f.marks) is distinct from (excluded.day, true, excluded.marks);
+    end if;
   elsif action = 'close' then
     update room_private.floors f set open = false where f.room = invitation and f.open;
   elsif action = 'answer' then

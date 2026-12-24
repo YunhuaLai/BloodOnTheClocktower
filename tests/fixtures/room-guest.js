@@ -50,8 +50,8 @@ function pagesOf(t) {
   return opened.get(t);
 }
 
-/** old：数据库还没执行 room_seats 迁移。letters：发身份的迁移也执行了。setup：建对局和夜间信息的迁移也执行了，说书人发来的座位表。stored：打开前本机已有的记录（带 session 就是登录着账号）。answers：每个动作的回答。 */
-async function openRoom(t, { old = false, letters = false, setup = null, stored = {}, answers = {} } = {}) {
+/** old：数据库还没执行 room_seats 迁移。votes：手机提名和举手的迁移也执行了，回答里的 floor（见 room.floor，测试直接改它）。letters：发身份的迁移也执行了。setup：建对局和夜间信息的迁移也执行了，说书人发来的座位表。stored：打开前本机已有的记录（带 session 就是登录着账号）。answers：每个动作的回答。 */
+async function openRoom(t, { old = false, letters = false, setup = null, votes = null, stored = {}, answers = {} } = {}) {
   const directory = copyScripts(stored === session ? "account" : "guest");
   const load = (file) => import(pathToFileURL(path.join(directory, file)).href);
 
@@ -71,7 +71,7 @@ async function openRoom(t, { old = false, letters = false, setup = null, stored 
     removeEventListener: (type, listener) => listeners.get(type) === listener && listeners.delete(type),
   };
   const element = () => ({ textContent: "", innerHTML: "", value: "", hidden: false, disabled: false, options: [], focus() {}, select() {},
-    replaceChildren(...options) { this.options = options; } });
+    replaceChildren(...options) { this.options = options; }, setAttribute(name, value) { this[name] = value; } });
   const nodes = new Map();
   const node = (selector) => {
     if (!nodes.has(selector)) nodes.set(selector, element());
@@ -80,7 +80,7 @@ async function openRoom(t, { old = false, letters = false, setup = null, stored 
   node("[data-seat]").children = [element(), element()];
 
   const polls = new Map(); // pending setTimeout calls that are not the 12 s request timeout
-  const room = { old, letters, setup, setups: [], phones: 0, online: true, calls: [], confirms: [], answers: { ...answers }, signups: 0 };
+  const room = { old, letters, setup, floor: votes, setups: [], plays: 0, phones: 0, online: true, calls: [], confirms: [], answers: { ...answers }, signups: 0 };
   const seen = (extra = {}) => ({ board, taken: [], online: true, open: true, layout: 1, ...extra });
   const reply = (status, body) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) });
   let timerId = 0;
@@ -103,6 +103,10 @@ async function openRoom(t, { old = false, letters = false, setup = null, stored 
       const { action, payload, ...rest } = JSON.parse(body);
       const bearer = headers.Authorization || headers.authorization || "";
       const as = { "Bearer account": "account", "Bearer token": "guest" }[bearer] || "nobody";
+      if (name === "notes_room_play") {
+        room.plays += 1;
+        if (!room.floor && room.online) return reply(404, { code: "PGRST202", message: "Could not find the function public.notes_room_play" });
+      }
       if (name === "notes_room_phone") {
         room.phones += 1;
         if (!room.letters && room.online) return reply(404, { code: "PGRST202", message: "Could not find the function public.notes_room_phone" });
@@ -129,7 +133,7 @@ async function openRoom(t, { old = false, letters = false, setup = null, stored 
       const value = typeof answer === "function" ? await answer({ payload, as, ...rest }) : answer;
       if (value instanceof Error) return reply(value.status || 400, { code: value.code, message: value.message });
       if (name === "notes_room") return reply(200, value === undefined ? (action === "read" ? { board, taken: [], online: true } : null) : value);
-      return reply(200, { ...(name === "notes_room_phone" && room.setup ? { tells: true } : {}), ...seen(value) });
+      return reply(200, { ...(/_(phone|play)$/.test(name) && room.setup ? { tells: true } : {}), ...(name === "notes_room_play" ? { floor: structuredClone(room.floor) } : {}), ...seen(value) });
     },
   });
   // The page looks these up only when it has to know about an account; on a busy machine loading them outlasts settle().
@@ -140,7 +144,7 @@ async function openRoom(t, { old = false, letters = false, setup = null, stored 
   await load("notes/notes-spaces.js");
   const { join } = await load("rooms/guest.js");
   const table = element();
-  const leave = join({ children: [{ querySelector: node }, table] }, CODE);
+  const leave = join({ children: [{ querySelector: node }, table], querySelector: node }, CODE);
   pages.push(leave);
   await settle();
 

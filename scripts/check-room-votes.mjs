@@ -237,11 +237,13 @@ const checks = {
     assert.equal((await st.nominate(GUEST[1], 1, { day: 1 })).refused, "closed");
     assert.deepEqual([(await st.list()).open, await st.calls()], [false, []]);
     assert.equal((await st.ballot(2)).refused, "night");
+    assert.deepEqual([(await st.open()).refused, (await st.open({}, null)).refused], ["night", "night"]);
     // 第二天：默认关着，昨天的不会冒出来，也不挡住今天的
     await st.phase(true, 2);
     assert.deepEqual(await st.see(GUEST[0]), { open: false });
     assert.equal((await st.nominate(GUEST[0], 2, { day: 1 })).refused, "closed");
     assert.equal((await st.ballot(1, { day: 1 })).refused, "night", "a late request of yesterday");
+    assert.equal((await st.open({}, 1)).refused, "night");
     await st.open();
     assert.equal((await st.nominate(GUEST[0], 2, { day: 1 })).refused, "closed");
     assert.deepEqual([(await st.nominate(GUEST[0], 1)).call.to, await st.calls()], [1, [[1, 1]]]);

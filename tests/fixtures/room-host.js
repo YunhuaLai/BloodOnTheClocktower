@@ -58,10 +58,63 @@ function tellPhones(server, action, payload) {
     tells: Object.entries(server.told[claim] || {}).map(([slot, { got, seen }]) => ({ slot, got, seen })) })) };
 }
 
-/** old：数据库还没执行 room_seats 迁移。letters：发身份的迁移也执行了。tells：座位表和夜间信息的迁移也执行了。 */
-async function openHost(t, { old = false, letters = false, tells = false, roles = chef, seats = { 1: { name: "甲" }, 2: { name: "乙" } }, ...options } = {}) {
+// 和 notes_room_floor 一样的回答；真正的规则由 scripts/check-room-votes.mjs 检查。手机做了什么由测试直接改 server.floor：
+//   calls [{ id, player, target }]，ballot.hands [{ player, up }]。
+function answerFloor(server, action, payload) {
+  const { floor } = server;
+  const { board } = server.calls.findLast(({ payload: sent }) => sent?.board)?.payload || {};
+  const isToday = (day) => Boolean(board?.day && board.number === day);
+  let refused, was;
+  if (action !== "list") {
+    if (!payload.page || !Number.isInteger(payload.turn)) return { error: "没带页面和序号" };
+    if (floor.page && floor.page !== payload.page) return { superseded: true };
+    if (payload.turn <= server.floorTurn) return { stale: true };
+    server.floorTurn = payload.turn;
+  }
+  const { ballot } = floor;
+  if (action === "open") {
+    if (isToday(payload.day)) Object.assign(floor, { day: payload.day, open: true, marks: payload.marks });
+    else refused = "night";
+  } else if (action === "close") floor.open = false;
+  else if (action === "answer") {
+    const call = floor.calls.find(({ id }) => id === payload.id);
+    was = floor.withdrawn?.includes(payload.id) ? "withdrawn" : call ? "pending" : "taken";
+    floor.calls = floor.calls.filter((item) => item !== call);
+    floor.answered.push([payload.id, payload.ok]);
+  } else if (action === "ballot") {
+    if (floor.ended.includes(payload.id) || ballot?.id === payload.id) { /* 说过的，再说一遍 */ }
+    else if (!isToday(payload.day)) refused = "night";
+    else if (ballot) refused = "busy";
+    else floor.ballot = { ...payload, state: "open", hands: [] };
+  } else if (action === "lock") {
+    if (ballot?.id === payload.id) ballot.state = "locked";
+    else refused = "gone";
+  } else if (action === "finish" || action === "cancel") {
+    floor.ended.push(payload.id);
+    if (ballot?.id === payload.id) floor.ballot = null;
+  }
+  const shown = floor.ballot && (({ id, day, nomination, target, exile, state, hands }) => ({ id, day, nomination, target, exile, state, hands }))(floor.ballot);
+  return structuredClone({ ...(refused ? { refused } : {}), ...(was ? { was } : {}), day: floor.day, open: floor.open && isToday(floor.day),
+    calls: board?.day ? floor.calls : [], ballot: shown || null });
+}
+
+/** 画着的一块 <div …>…</div>，里面还有 div 也算得对：[开头, 内容开始, 内容结束]。 */
+function findDiv(html, mark) {
+  const start = html.indexOf(mark);
+  if (start < 0) return null;
+  const from = html.indexOf(">", start) + 1;
+  let depth = 1;
+  for (const tag of html.slice(from).matchAll(/<(\/?)div\b/g)) {
+    depth += tag[1] ? -1 : 1;
+    if (!depth) return [start, from, from + tag.index];
+  }
+  return null;
+}
+
+/** old：数据库还没执行 room_seats 迁移。letters：发身份的迁移也执行了。tells：座位表和夜间信息的迁移也执行了。votes：手机提名和举手的也执行了。 */
+async function openHost(t, { old = false, letters = false, tells = false, votes = false, roles = chef, seats = { 1: { name: "甲" }, 2: { name: "乙" } }, ...options } = {}) {
   const page = await openGuide(t, { roles, seats, ...options, stored: { "botc-notes-cloud-session-v3": SESSION } });
-  const keys = ["localStorage", "location", "fetch", "confirm", "alert", "Option", "setTimeout", "clearTimeout"];
+  const keys = ["localStorage", "location", "fetch", "confirm", "alert", "Option", "sessionStorage", "setTimeout", "clearTimeout"];
   const previous = Object.fromEntries(keys.map((key) => [key, global[key]]));
   t.after(() => { Object.assign(global, previous); });
 
@@ -94,7 +147,8 @@ async function openHost(t, { old = false, letters = false, tells = false, roles 
   };
   const polls = new Map();
   let timerId = 0;
-  const server = { old, letters, tells, calls: [], sends: [], setups: [], phones: [], answers: {}, seats: [], open: true, sent: {}, told: {}, unsure: [], turn: 0, tellTurn: 0 };
+  const server = { old, letters, tells, votes, floors: [], floorTurn: 0,
+    floor: { day: null, open: false, marks: null, calls: [], ballot: null, answered: [], ended: [] }, calls: [], sends: [], setups: [], phones: [], answers: {}, seats: [], open: true, sent: {}, told: {}, unsure: [], turn: 0, tellTurn: 0 };
   const reply = (status, body) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) });
   const listeners = new Map();
   Object.assign(global.window, {
@@ -110,7 +164,7 @@ async function openHost(t, { old = false, letters = false, tells = false, roles 
     Option: function Option() {},
     setTimeout: (callback, ms) => {
       timerId += 1;
-      polls.set(timerId, { callback, ms });
+      polls.set(timerId, { callback, ms, at: Date.now() + ms });
       return timerId;
     },
     clearTimeout: (id) => polls.delete(id),
@@ -140,6 +194,18 @@ async function openHost(t, { old = false, letters = false, tells = false, roles 
         if (server.lost === action) throw new TypeError("Failed to fetch");
         return reply(200, told);
       }
+      if (name === "notes_room_floor") {
+        server.floors.push({ action, payload, invitation: rest.invitation });
+        // slowFloor：这一次先不处理。lostFloor：处理了，回答丢了。
+        if (server.slowFloor) await server.slowFloor(action, payload);
+        if (server.offline || server.votes === "offline") throw new TypeError("Failed to fetch");
+        if (!server.votes) return reply(404, { code: "PGRST202", message: "Could not find the function" });
+        const answer = server.answers["floor:" + action];
+        if (answer) return reply(answer.status || 200, answer.body);
+        const told = answerFloor(server, action, payload);
+        if (server.lostFloor === action) throw new TypeError("Failed to fetch");
+        return reply(200, told);
+      }
       server.calls.push({ name, action, payload, ...rest });
       if (server.offline) throw new TypeError("Failed to fetch");
       if (name === "notes_room_host" && server.old) return reply(404, { code: "PGRST202", message: "Could not find the function" });
@@ -163,7 +229,19 @@ async function openHost(t, { old = false, letters = false, tells = false, roles 
     if (selector === "[data-guide-phone]") return PHONE.test(page.app.innerHTML) ? phoneLine : null;
     return find(selector);
   };
-  global.document.querySelectorAll = (selector) => (selector.includes("host-room") ? [button] : []);
+  // 白天的手机提名和举手：同样只换那几块。
+  const voteSlots = () => [...page.app.innerHTML.matchAll(/data-room-votes="([^"]*)"/g)].map(([mark, slot]) => ({
+    dataset: { roomVotes: slot },
+    get innerHTML() { const [, from, to] = findDiv(page.app.innerHTML, mark); return page.app.innerHTML.slice(from, to); },
+    set innerHTML(value) {
+      const [, from, to] = findDiv(page.app.innerHTML, mark);
+      page.app.innerHTML = page.app.innerHTML.slice(0, from) + value + page.app.innerHTML.slice(to);
+    },
+    querySelectorAll: () => [],
+  }));
+  global.document.querySelectorAll = (selector) => (selector.includes("host-room") ? [button] : selector === "[data-room-votes]" ? voteSlots() : []);
+  const session = new Map();
+  global.sessionStorage = { getItem: (key) => session.get(key) ?? null, setItem: (key, value) => session.set(key, String(value)), removeItem: (key) => session.delete(key) };
   server.seats = page.current().players.map(({ id, seat, name }) => ({ player: id, seat, name }));
   await page.load("rooms/host.js");
   const status = await page.load("rooms/status.js");
@@ -205,6 +283,22 @@ async function openHost(t, { old = false, letters = false, tells = false, roles 
       callback();
       await settle();
     },
+    /** 过这么久：到点的都照顺序跑一遍。 */
+    async pass(ms) {
+      const until = now + ms;
+      for (;;) {
+        const [next] = [...polls].filter(([, { at }]) => at <= until).sort(([, a], [, b]) => a.at - b.at);
+        if (!next) break;
+        polls.delete(next[0]);
+        now = Math.max(now, next[1].at);
+        next[1].callback();
+        await settle();
+      }
+      now = until;
+    },
+    /** 手机提名和举手画着的一块：panel、note、row:提名编号。没有这一块是 null。 */
+    votes: (slot = "panel") => voteSlots().find((node) => node.dataset.roomVotes === slot)?.innerHTML ?? null,
+    session,
     async draw() {
       page.render();
       await settle();
