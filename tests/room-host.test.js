@@ -2,126 +2,7 @@
 // 服务器是假的，真正的数据库规则由 scripts/check-room-seats.mjs 检查。
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { openGuide } = require("./fixtures/guide-page");
-
-const CODE = "0f8fad5b-d9cb-469f-a165-70867728950e";
-const ACCOUNT = "11111111-1111-4111-8111-111111111111";
-const roles = [{ id: "r001", name: "厨师", type: "townsfolk", abilityData: {} }];
-const SESSION = JSON.stringify({ session: {
-  access_token: "account", refresh_token: "refresh", expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: ACCOUNT, email: "a@example.org" } } });
-const settle = async () => { for (let index = 0; index < 30; index += 1) await new Promise((resolve) => setImmediate(resolve)); };
-
-/** old：数据库还没执行 room_seats 迁移。 */
-async function openHost(t, { old = false } = {}) {
-  const page = await openGuide(t, { roles, seats: { 1: { name: "甲" }, 2: { name: "乙" } }, stored: { "botc-notes-cloud-session-v3": SESSION } });
-  const keys = ["localStorage", "location", "fetch", "confirm", "alert", "Option", "setTimeout", "clearTimeout"];
-  const previous = Object.fromEntries(keys.map((key) => [key, global[key]]));
-  t.after(() => { Object.assign(global, previous); });
-
-  const storage = global.window.localStorage;
-  const removed = new Set();
-  const read = storage.getItem;
-  Object.assign(storage, {
-    getItem: (key) => (removed.has(key) ? null : read(key)),
-    removeItem: (key) => removed.add(key),
-    setItem: ((write) => (key, value) => { removed.delete(key); write(key, String(value)); })(storage.setItem),
-  });
-
-  // What the page draws on: the button in the notes and the panel.
-  const element = () => ({ textContent: "", innerHTML: "", value: "", hidden: false, disabled: false, dataset: {}, focus() {}, select() {}, add() {}, replaceChildren() {} });
-  const dialogs = [];
-  global.document.createElement = () => {
-    const nodes = new Map();
-    const dialog = { ...element(), open: false, querySelector(selector) {
-      if (!nodes.has(selector)) nodes.set(selector, dialog.make());
-      return nodes.get(selector);
-    }, make() {
-      const inner = new Map();
-      return { ...element(), querySelector(selector) {
-        if (!inner.has(selector)) inner.set(selector, element());
-        return inner.get(selector);
-      } };
-    }, showModal() { dialog.open = true; }, close() { dialog.open = false; }, remove() { dialog.open = false; dialog.removed = true; } };
-    dialogs.push(dialog);
-    return dialog;
-  };
-  const polls = new Map();
-  let timerId = 0;
-  const server = { old, calls: [], answers: {}, seats: [], open: true };
-  const reply = (status, body) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) });
-  const listeners = new Map();
-  Object.assign(global.window, {
-    addEventListener: (type, listener) => listeners.set(type, listener),
-    removeEventListener: (type, listener) => listeners.get(type) === listener && listeners.delete(type),
-    location: { pathname: "/notes", search: "", hash: "", origin: "https://example.org" },
-  });
-  Object.assign(global, {
-    localStorage: storage,
-    location: global.window.location,
-    confirm: global.window.confirm,
-    alert: global.window.alert,
-    Option: function Option() {},
-    setTimeout: (callback, ms) => {
-      timerId += 1;
-      polls.set(timerId, { callback, ms });
-      return timerId;
-    },
-    clearTimeout: (id) => polls.delete(id),
-    fetch: async (url, { body }) => {
-      const name = String(url).split("/").at(-1);
-      const { action, payload, ...rest } = JSON.parse(body);
-      if (!name.startsWith("notes_room")) return reply(200, {});
-      server.calls.push({ name, action, payload, ...rest });
-      if (server.offline) throw new TypeError("Failed to fetch");
-      if (name === "notes_room_host" && server.old) return reply(404, { code: "PGRST202", message: "Could not find the function" });
-      const answer = server.answers[action];
-      if (answer) return reply(answer.status || 200, answer.body);
-      if (name === "notes_room") return reply(200, action === "close" ? null : CODE);
-      return reply(200, { room: CODE, open: server.open, seats: server.seats });
-    },
-  });
-  const button = { dataset: { gameId: page.current().id }, textContent: "" };
-  global.document.querySelectorAll = (selector) => (selector.includes("host-room") ? [button] : []);
-  server.seats = page.current().players.map(({ id, seat, name }) => ({ player: id, seat, name }));
-  await page.load("rooms/host.js");
-  const status = await page.load("rooms/status.js");
-  status.enterNotes(); // as if the page had just been opened
-
-  const key = `notes-room:${ACCOUNT}:${page.current().id}`;
-  const pageKey = "notes-room-page:" + CODE;
-  let now = Date.now();
-  t.mock.method(Date, "now", () => now);
-  return {
-    ...page, server, storage, polls, button, dialogs, key, status, pageKey, listeners,
-    later: (ms) => { now += ms; },
-    // 这个浏览器的另一个标签页，用同样的两条记录说明自己在发，还是已经关掉了。
-    otherTab: (name = "page-b") => ({
-      hold() {
-        storage.setItem(`${pageKey}:${name}`, now + 35000);
-        storage.setItem(pageKey, name);
-      },
-      leave: () => storage.setItem(`${pageKey}:${name}`, now + 5000),
-    }),
-    // 一个标签页说自己还会发多久，毫秒。
-    liveFor: (name) => Number(storage.getItem(`${pageKey}:${name}`)) - now,
-    panel: () => dialogs.at(-1),
-    calls: () => server.calls.map((call) => call.name + ":" + call.action),
-    async press() {
-      page.tap("host-room");
-      await settle();
-    },
-    async tick() {
-      const [[id, { callback }]] = polls;
-      polls.delete(id);
-      callback();
-      await settle();
-    },
-    async draw() {
-      page.render();
-      await settle();
-    },
-  };
-}
+const { ACCOUNT, CODE, openHost, settle } = require("./fixtures/room-host");
 
 test("开房：座位表带着玩家标识发出去，按钮上看得到在同步、几个座位已认领", async (t) => {
   const page = await openHost(t);
@@ -170,7 +51,7 @@ test("释放和停止认领：释放前确认，名单按服务器的回答更�
   await page.press();
   const seats = page.panel().querySelector("[data-seats]");
   assert.match(seats.querySelector("ul").innerHTML, /小队成员本人/);
-  const release = () => seats.querySelector("ul").onclick({ target: { closest: () => ({ dataset: { release: "claim-2" } }) } });
+  const release = () => seats.querySelector("ul").onclick({ target: { closest: (selector) => (selector === "[data-release]" ? { dataset: { release: "claim-2" } } : null) } });
 
   page.dialogs.length = 0;
   global.confirm = () => false;
@@ -322,6 +203,46 @@ test("后打开的标签页关掉之后，停下的这个自己接回来；中�
   players[0].name = "再改";
   await page.tick();
   assert.equal(page.calls().at(-1), "notes_room_host:publish");
+});
+
+test("在另一个标签页里开始或清零的倒计时，接回来之后照着发，不发回这个页面记得的旧计时", async (t) => {
+  const page = await openHost(t);
+  Object.assign(page.current(), { phaseType: "day", phaseNumber: 2 });
+  await page.draw();
+  await page.press();
+  page.panel().close();
+  const key = `botc-game-notes-v3:account:${ACCOUNT}:timers:${page.current().id}`;
+  const other = page.otherTab();
+  for (const day of [{ duration: 300, end: Date.now() + 300000, left: 0 }, { end: 0, left: 0 }]) {
+    other.hold();
+    await page.tick();
+    page.storage.setItem(key, JSON.stringify({ day }));
+    other.leave();
+    page.later(6000);
+    await page.tick();
+    const { action, payload } = page.server.calls.at(-1);
+    assert.deepEqual([action, payload.board.end, payload.board.left], ["open", day.end, day.left]);
+  }
+});
+
+test("两个标签页都在后台，浏览器一分钟才让它们跑一次：不会来回接手", async (t) => {
+  const page = await openHost(t);
+  await page.press();
+  page.panel().close();
+  global.document.hidden = true;
+  await page.tick();
+  const me = page.storage.getItem(page.pageKey);
+  assert.equal(page.liveFor(me), 75000, "下一次跑要等一分钟，这之前都算在发");
+  // 轮到自己等着的时候也一样：另一个标签页一分钟前续过，还算在发；真的不在了才接手。
+  page.storage.setItem(page.pageKey + ":page-b", Date.now() + 75000);
+  page.storage.setItem(page.pageKey, "page-b");
+  const sent = page.server.calls.length;
+  page.later(60000);
+  await page.tick();
+  assert.equal(page.server.calls.length, sent);
+  page.later(60000);
+  await page.tick();
+  assert.equal(page.calls().at(-1), "notes_room_host:open");
 });
 
 test("另一个标签页崩溃了，没机会留话：过一会儿也接回来", async (t) => {

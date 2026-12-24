@@ -9,7 +9,7 @@ test("offline QR and a separate anonymous identity survive room reconnects", asy
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),"rooms-"));
   t.after(() => fs.rmSync(dir,{ recursive:true, force:true }));
   fs.writeFileSync(path.join(dir,"package.json"),'{"type":"module"}');
-  for (const file of ["rooms/guest.js","rooms/guest-store.js","rooms/qr.js","routes/board.js","utils.js","cloud-config.js"]) {
+  for (const file of ["rooms/guest.js","rooms/guest-store.js","rooms/guest-letters.js","rooms/qr.js","routes/board.js","utils.js","cloud-config.js"]) {
     fs.mkdirSync(path.dirname(path.join(dir,file)),{ recursive:true });
     fs.copyFileSync(path.join("frontend/scripts", file),path.join(dir,file));
   }

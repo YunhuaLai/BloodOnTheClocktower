@@ -1,0 +1,188 @@
+// 多人房间联调用的一套东西：内存数据库、本地服务器、Edge，以及说书人和手机页面上常用的操作。
+// 用它的是 scripts/check-room-live.mjs 和 scripts/check-room-letters-live.mjs；依赖见 docs/teams.md，先 npm run build。
+// 命令行第一个参数是存放截图的目录，不带就不截图。
+// 发往 Supabase 的请求在离开浏览器之前全部接住，不会连到线上。
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
+import assert from "node:assert/strict";
+
+const require = createRequire(new URL("../../tmp/social-test/package.json", import.meta.url));
+const { PGlite } = require("@electric-sql/pglite");
+const { chromium } = require("playwright-core");
+const { server } = createRequire(import.meta.url)("../../backend/server.js");
+const SHOTS = process.argv[2];
+const started = Date.now();
+export const user = (n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
+
+export const db = new PGlite();
+export const missing = []; // 对还不存在的函数的请求
+export const errors = [];
+export const requests = []; // 发往 Supabase 的函数调用：{ name, n, body, answer }
+let browser, guests = 20; // 20 以上是匿名身份
+let queue = Promise.resolve(); // 一个连接：换身份和执行要排在一起
+export function query(n, sql, args = []) {
+  const job = queue.then(async () => {
+    await db.exec(n === null ? "reset role" : `reset role; set role ${n ? "authenticated" : "anon"}; set app.uid='${n ? user(n) : ""}'; set app.guest='${n >= 20}';`);
+    return (await db.query(sql, args.map((arg) => (arg && typeof arg === "object" ? JSON.stringify(arg) : arg)))).rows;
+  });
+  queue = job.catch(() => {});
+  return job;
+}
+/** 执行一份迁移。 */
+export async function migrate(file) {
+  await query(null, "select 1");
+  await db.exec("reset role");
+  await db.exec(fs.readFileSync("supabase/migrations/" + file, "utf8"));
+}
+
+const RPC = {
+  notes_room: ["action", "invitation", "snapshot", "chosen", "message"],
+  notes_room_host: ["action", "invitation", "payload"],
+  notes_room_guest: ["action", "invitation", "payload"],
+  notes_room_send: ["action", "invitation", "payload"],
+  notes_room_phone: ["action", "invitation", "payload"],
+  team_lobby: ["op", "target", "payload"],
+};
+async function supabase(route) {
+  const request = route.request();
+  const name = new URL(request.url()).pathname.split("/").at(-1);
+  if (request.url().includes("/auth/v1/signup")) {
+    guests += 1;
+    return route.fulfill({ json: { access_token: "user-" + guests, refresh_token: "r-" + guests, expires_in: 3600, user: { id: user(guests), is_anonymous: true } } });
+  }
+  if (!RPC[name]) return route.fulfill({ json: [] });
+  const n = Number(/user-(\d+)/.exec(request.headers().authorization || "")?.[1] || 0);
+  const body = request.postDataJSON();
+  try {
+    const args = RPC[name].map((key) => body[key] ?? null);
+    const [row] = await query(n, `select public.${name}(${args.map((_, index) => "$" + (index + 1)).join(",")}) as value`, args);
+    requests.push({ name, n, body, answer: row.value });
+    return await route.fulfill({ json: row.value });
+  } catch (error) {
+    if (error.code === "42883") { // 迁移还没执行：和线上的接口一样回答
+      missing.push(name);
+      return route.fulfill({ status: 404, json: { code: "PGRST202", message: "Could not find the function" } }).catch(() => {});
+    }
+    return route.fulfill({ status: error.code === "23505" ? 409 : 400, json: { code: error.code, message: error.message } }).catch(() => {});
+  }
+}
+
+export async function open(context) {
+  const page = await context.newPage();
+  page.setDefaultTimeout(12000);
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.dialogs = [];
+  page.on("dialog", (dialog) => { page.dialogs.push(dialog.message()); return dialog.accept(); });
+  return page;
+}
+export async function device({ n = 0, width = 375, dark = false } = {}) {
+  const context = await browser.newContext({ serviceWorkers: "block", viewport: { width, height: 780 }, colorScheme: dark ? "dark" : "light", hasTouch: width < 500, permissions: ["clipboard-read", "clipboard-write"] });
+  await context.route("https://**/*", supabase);
+  await context.routeWebSocket("wss://**/*", () => {});
+  if (n) {
+    await context.addInitScript((session) => {
+      if (!localStorage.getItem("botc-notes-cloud-session-v3")) localStorage.setItem("botc-notes-cloud-session-v3", JSON.stringify({ session }));
+    }, { access_token: "user-" + n, refresh_token: "r-" + n, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: user(n), email: "test@example.com" } });
+  }
+  return context;
+}
+
+let shots = 0;
+export async function shoot(page, name, full = true) {
+  if (!SHOTS) return;
+  shots += 1;
+  await page.screenshot({ path: path.join(SHOTS, `${String(shots).padStart(2, "0")}-${name}.png`), fullPage: full });
+}
+// 窄屏不横向溢出，看得见的按钮和下拉框都够大。
+export async function fits(page, scope = ".notes-room") {
+  const problems = await page.evaluate((selector) => {
+    const found = document.documentElement.scrollWidth > innerWidth ? ["horizontal overflow " + document.documentElement.scrollWidth] : [];
+    for (const element of document.querySelectorAll(`${selector} :is(button, select, a.primary-link, a.secondary-link)`)) {
+      const { width, height } = element.getBoundingClientRect();
+      if (height && (height < 43.5 || width < 43.5)) found.push(`${element.textContent.trim().slice(0, 12)} ${Math.round(width)}x${Math.round(height)}`);
+    }
+    return found;
+  }, scope);
+  assert.deepEqual(problems, []);
+}
+
+export const button = (page, name) => page.getByRole("button", { name, exact: true });
+export const hostButton = (page) => page.locator('[data-notes-action="host-room"]');
+export const says = (locator, text) => locator.filter({ hasText: text }).first().waitFor();
+export const badge = (page, text) => says(page.locator("[data-seat]:visible"), text);
+export const memo = (page) => page.locator("textarea");
+export const seatRow = (page, name) => page.locator("dialog .room-seats li").filter({ hasText: name });
+export async function claim(page, option) {
+  await page.locator("[data-pick] select").selectOption({ label: option });
+  await page.locator("[data-claim]").click();
+}
+export async function swap(page, a, b) {
+  await page.evaluate(() => { document.querySelector(".notes-swap").closest("details").open = true; });
+  const selects = page.locator(".notes-swap select");
+  await selects.nth(0).selectOption(String(a));
+  await selects.nth(1).selectOption(String(b));
+  await button(page, "交换座位").click();
+}
+// 说书人在本机新建一局（不走开局表单，那里另有测试）。前 residents 位是普通玩家，后面的是旅行者。
+export async function newGame(page, origin, title, names, residents = Math.min(names.length, 15)) {
+  await page.goto(origin + "/notes");
+  await page.getByText("创建对局").first().waitFor();
+  const id = await page.evaluate(async ([title, names, residents]) => {
+    const base = document.querySelector('script[src*="main.js"]').src;
+    const notes = await import(new URL("./notes-state.js", base).href);
+    const { state } = await import(new URL("./state.js", base).href);
+    const game = notes.createGameFromSetup({ title, scriptMode: "free", mode: "storyteller", playerCount: residents });
+    while (game.players.length < names.length) game.players.push(notes.createDefaultPlayer(game.players.length + 1, { isTraveller: true }));
+    game.players.forEach((player, index) => { player.name = names[index]; });
+    state.notes.games.unshift(game);
+    notes.saveNotesState({ immediate: true });
+    return game.id;
+  }, [title, names, residents]);
+  await openGame(page, origin, id);
+  return id;
+}
+export async function openGame(page, origin, id) {
+  await page.goto(`${origin}/notes?game=${encodeURIComponent(id)}&room=1`);
+  await hostButton(page).waitFor();
+}
+export const link = async (page) => {
+  await page.waitForFunction(() => document.querySelector("dialog.notes-room input")?.value.includes("#room-"));
+  return page.locator("dialog.notes-room input").first().inputValue();
+};
+export const step = (text) => console.log(`${((Date.now() - started) / 1000).toFixed(1)}s ${text}`);
+
+/** 建好数据库（只执行排在 before 之前的迁移）、本地服务器和浏览器，跑 run(本地网址)，最后全部关掉。 */
+export async function live(before, run) {
+  try {
+    if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+    await db.exec(`create role anon; create role authenticated; create schema auth;
+      create table auth.users(id uuid primary key);
+      insert into auth.users select ('00000000-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid from generate_series(1, 60) i;
+      create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('app.uid',true),'')::uuid $$;
+      create function auth.jwt() returns jsonb language sql as $$ select jsonb_build_object('is_anonymous', current_setting('app.guest',true) = 'true') $$;
+      grant usage on schema auth to anon, authenticated;
+      create schema realtime;
+      create function realtime.send(jsonb,text,text,boolean) returns void language sql as $$ select $$;`);
+    for (const file of fs.readdirSync("supabase/migrations").sort()) {
+      if (!file.includes("purge") && file < before) await db.exec(fs.readFileSync("supabase/migrations/" + file, "utf8"));
+    }
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "msedge", headless: true });
+    await run("http://127.0.0.1:" + server.address().port);
+    assert.deepEqual(errors, []);
+    step("没有页面报错");
+  } catch (error) {
+    if (SHOTS) for (const [index, page] of (browser?.contexts() || []).flatMap((context) => context.pages()).entries()) {
+      await page.screenshot({ path: path.join(SHOTS, `failed-${index}.png`) }).catch(() => {});
+    }
+    if (errors.length) console.log("page errors:", errors);
+    throw error;
+  } finally {
+    await browser?.close();
+    server.closeAllConnections();
+    server.close();
+    await queue;
+    await db.close();
+  }
+}

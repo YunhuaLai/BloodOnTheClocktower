@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pglite = path.join(root, "tmp", "social-test", "node_modules", "@electric-sql", "pglite");
-const checks = ["scripts/check-player-social.mjs", "scripts/check-teams.mjs", "scripts/check-notes-rooms.js", "scripts/check-room-seats.mjs"];
+const checks = ["scripts/check-player-social.mjs", "scripts/check-teams.mjs", "scripts/check-notes-rooms.js", "scripts/check-room-seats.mjs",
+  "scripts/check-room-letters.mjs"];
 
 if (!fs.existsSync(pglite)) {
   const hint = "缺少 tmp/social-test 里的 @electric-sql/pglite，先执行 npm install --prefix tmp/social-test @electric-sql/pglite@0.6.3";

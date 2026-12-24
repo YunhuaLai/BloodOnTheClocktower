@@ -27,12 +27,17 @@ export function roleAlignment(role) {
   return "";
 }
 
+/** A character whose player believes they are another one (酒鬼, 疯子, 提线木偶, 绮月 …). */
+export function isOverlayRole(role) {
+  return Boolean(role?.setupMeta?.identityOverlay?.enabled) || ["drunk", "lunatic", "marionette"].includes(roleKey(role));
+}
+
 /** The character a "是X" marker says the player really is, or null (none, or 真实身份 itself says X). */
 export function findOverlayRole(player, resolveRole) {
   const role = splitMarkers(player?.storytellerNotes)
     .filter((marker) => marker.startsWith("是") && marker.length > 1)
     .map((marker) => resolveRole(marker.slice(1)))
-    .find((item) => item?.setupMeta?.identityOverlay?.enabled || ["drunk", "lunatic", "marionette"].includes(roleKey(item)));
+    .find(isOverlayRole);
   return role && role !== resolveRole(player.trueRole) ? role : null;
 }
 

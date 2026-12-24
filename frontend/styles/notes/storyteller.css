@@ -1410,6 +1410,26 @@ dialog.notes-room { scroll-padding-bottom: 5.5rem; background: var(--surface); c
 .room-seat-state { color: var(--muted); font-size: 0.875rem; }
 .room-seat-state.is-claimed { color: var(--teal); font-weight: 700; }
 .room-seat-state:last-child { grid-column: 2 / -1; }
+.room-seat-letter { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; padding-bottom: 0.5rem; }
+.room-seat-letter span { flex: 1 1 9rem; color: var(--muted); font-size: 0.875rem; }
+.room-seat-letter .is-seen { color: var(--teal); font-weight: 700; }
+.room-seat-letter .is-changed { color: var(--red); font-weight: 700; }
+/* 发身份前的核对框。 */
+.room-send :is(h2, h3) { margin: 0; }
+.room-send h2:focus { outline: none; }
+.room-send h3 { margin-top: 1rem; font-size: 1rem; }
+.room-send p { margin: 0.25rem 0 0.5rem; }
+.room-send ul { margin: 0; padding: 0; list-style: none; }
+.room-send li { padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.room-send-row { display: flex; align-items: center; gap: 0.75rem; min-height: 44px; }
+.room-send .room-send-row input { flex: none; width: 24px; height: 24px; margin: 0; }
+.room-send-by { color: var(--muted); font-size: 0.875rem; }
+.room-send .room-send-warn { padding: 0.5rem 0.75rem; border-radius: 0.5rem; background: var(--warn-bg); color: var(--warn-ink); font-size: 0.875rem; }
+.room-send select { width: 100%; }
+.room-send [data-letters-send]:enabled { color: var(--on-fill); background: var(--teal); border-color: var(--teal); }
+.room-send [data-letters-left] { font-weight: 700; }
+.room-send [data-letters-left]:empty { display: none; }
+.room-send [data-letters-result]:not(:empty) { color: var(--red); font-weight: 700; }
 /* 名单再长，「收起」也一直在面板底边。 */
 .room-panel-end { position: sticky; bottom: -1rem; margin: 0.75rem -1rem -1rem; padding: 0.5rem 1rem 1rem; background: var(--surface); border-top: 1px solid var(--line); }
 .room-panel-end button { width: 100%; }
@@ -1417,6 +1437,16 @@ dialog.notes-room { scroll-padding-bottom: 5.5rem; background: var(--surface); c
 .room-guest .room-seat { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; padding: 0.75rem 1rem; border: 2px solid var(--teal); border-radius: 0.75rem; font-size: 1.25rem; font-weight: 700; }
 .room-guest .room-seat b { font-size: 2rem; line-height: 1.1; color: var(--teal); }
 .room-guest .room-notice { padding: 0.75rem; border-radius: 0.5rem; background: var(--warn-bg); color: var(--warn-ink); }
+/* 按住时不选中文字、不弹菜单、不跟着滚动。 */
+.room-letter { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 0.75rem; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.room-letter-card { display: grid; align-content: center; min-height: 11rem; padding: 0.75rem; border-radius: 0.5rem; background: var(--surface-2); color: var(--ink); }
+.room-letter-card:focus { outline: 2px solid var(--line); }
+.room-guest .room-letter-card p { margin: 0.25rem 0; }
+.room-guest .room-letter-card .room-letter-name { font-size: 1.5rem; font-weight: 700; }
+.room-guest .room-letter-card .room-letter-covered { color: var(--muted); text-align: center; }
+.room-letter button { width: 100%; margin-top: 0.5rem; }
+.room-letter .room-letter-hold { min-height: 64px; padding: 8px 14px; color: var(--on-fill); background: var(--teal); border: 0; border-radius: 0.75rem; font-size: 1.125rem; font-weight: 700; touch-action: none; }
+.room-letter .room-letter-hold:disabled { color: var(--muted); background: var(--surface-3); }
 .room-guest select { width: 100%; min-height: 48px; margin-bottom: 0.5rem; font-size: 1rem; }
 .room-guest [hidden] { display: none; }
 .notes-room + div .public-board { position: static; }

@@ -1,6 +1,7 @@
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../cloud-config.js";
 import { renderBoard } from "../routes/board.js";
 import { forgetRoom, identityKey, lastRoom, readDraft, rememberRoom, writeDraft } from "./guest-store.js";
+import { LETTER, createLetters } from "./guest-letters.js";
 
 async function post(path, body, token) {
   const controller = new AbortController();
@@ -76,7 +77,7 @@ async function signedInAccount() {
   if (!readStoredNotesSession(localStorage)) return null;
   const { adoptStoredSession, authedCloudRequest } = await import("../notes/notes-cloud.js");
   const id = adoptStoredSession();
-  return id ? { id, request: (body) => authedCloudRequest(RPC + "notes_room_guest", { method: "POST", body }) } : null;
+  return id ? { id, request: (name, body) => authedCloudRequest(RPC + name, { method: "POST", body }) } : null;
 }
 
 /** 房间是不是确实没了（关闭或过期）。连不上时不下结论。 */
@@ -110,6 +111,7 @@ const CHANGED = "这份笔记在另一台设备上也改过，现在保存会盖
 const PAGE = `<div class="notes-room room-guest"><p role="status">正在连接…</p>
   <p class="room-seat" data-seat hidden><b></b><span></span></p>
   <p class="room-notice" data-notice aria-live="polite" hidden></p>
+  ${LETTER}
   <div data-team hidden><a class="secondary-link" href="/profile?return=%2Fboard#account" data-link data-login hidden></a>
     <button type="button" data-sit hidden>坐回我的座位</button>
     <button type="button" data-manual hidden>自己选座位</button></div>
@@ -140,7 +142,10 @@ export function join(app, invitation) {
   const feedback = find("feedback");
   const buttons = ["claim", "save", "leave", "sit"].map(find);
 
-  // 数据库还没执行 room_seats 迁移：用旧接口，没有退出、换座和小队入座。刷新页面再重新试。
+  // 先用最新的函数；数据库里还没有它（迁移还没执行）就换下一个，在这个页面里不再试。刷新页面再重新试。
+  // notes_room_phone 是 notes_room_guest 加上说书人发来的身份。
+  const functions = ["notes_room_phone", "notes_room_guest"];
+  // 两个都没有（room_seats 迁移也没执行）：用旧接口，没有退出、换座和小队入座。
   let oldServer = false;
   let oldSeat;        // 旧接口的座位只在打开时和认领后问一次
   let data = null;    // 最近一次看到的房间
@@ -160,6 +165,11 @@ export function join(app, invitation) {
   let timer, ticker, shownSeats;
   let round = 0;         // 每次认领、保存、退出加一：在那之前发出的轮询，回答已经过时
   let delay = POLL_MS;
+  const letters = createLetters(find, () => {
+    clearTimeout(timer);
+    delay = POLL_MS;
+    refresh();
+  });
 
   const draft = readDraft(invitation);
   if (draft) {
@@ -195,16 +205,18 @@ export function join(app, invitation) {
   }
 
   async function call(action, payload = {}, token = null, request = null) {
-    const body = { action, invitation, payload: { ...payload, mark } };
-    if (!oldServer) {
+    const body = { action, invitation, payload: { ...payload, mark, ...letters.report() } };
+    while (functions.length) {
+      const [name] = functions;
       try {
-        return await (request ? request(body) : post(RPC + "notes_room_guest", body, token));
+        return await (request ? request(name, body) : post(RPC + name, body, token));
       } catch (error) {
         if (error.status === 401 && token) expireIdentity(key, token);
         if (!isMissing(error)) throw error;
-        oldServer = true;
+        if (functions[0] === name) functions.shift(); // 同时发出的另一次请求可能已经换过了
       }
     }
+    oldServer = true;
     return callOld(action, payload, token);
   }
 
@@ -284,10 +296,11 @@ export function join(app, invitation) {
       mark = undefined;
       switching = false;
       // 自己写的笔记还在：刚被移出时就在框里，重新打开页面时从服务器取回来。
-      memo.value ||= seen.was?.memo || "";
+      if (!memo.value && seen.was?.memo) memo.value = base = seen.was.memo;
       if (before || wasAway || seen.was) notice = ENDED[seen.was?.reason] || "这个座位已经不是你的了，请重新认领。";
     }
     settled = true;
+    letters.take(mine ? seen.letters : undefined, mine?.claim);
     if (!away) rememberRoom(invitation, mine ? seatName(mine) : "", heldBy);
     paint();
   }
@@ -424,7 +437,8 @@ export function join(app, invitation) {
       const message = memo.value;
       const seen = await asMe("leave", { memo: message });
       dirty = memo.value !== message;
-      if (!dirty) writeDraft(invitation, null);
+      base = message; // 和保存一样，服务器上现在是这一份
+      writeDraft(invitation, dirty ? memo.value : null, base);
       apply(seen);
     }, "没有退出成功，请检查网络后重试。");
   };
@@ -454,6 +468,7 @@ export function join(app, invitation) {
 
   function stop() {
     stopped = true;
+    letters.stop();
     clearTimeout(timer);
     clearInterval(ticker);
     document.removeEventListener("visibilitychange", wake);
@@ -467,6 +482,7 @@ export function join(app, invitation) {
     feedback.textContent = "";
     mine = team = null;
     away = "";
+    letters.take();
     // 云端的已经删了：留一份在本机，刷新后还能复制。
     if (memo.value) writeDraft(invitation, memo.value);
     forgetRoom(invitation);
@@ -477,10 +493,9 @@ export function join(app, invitation) {
   // Back in front of the player, or back online: ask at once. Hidden pages do not poll at all.
   function wake() {
     clearTimeout(timer);
-    if (!document.hidden) {
-      delay = POLL_MS;
-      refresh();
-    }
+    if (document.hidden) return letters.drop();
+    delay = POLL_MS;
+    refresh();
   }
   async function refresh() {
     if (stopped || polling) return;

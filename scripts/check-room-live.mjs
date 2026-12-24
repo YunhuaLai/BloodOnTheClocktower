@@ -2,166 +2,14 @@
 // 先在没有 room_seats 迁移的数据库上开房、认领，再执行迁移、刷新，接着走换座、释放、停止认领、换到别的座位、退出、
 // 回到上次的房间、两个标签页、小队自动入座、关房。依赖见 docs/teams.md；从仓库根目录运行，先 npm run build。
 //   node scripts/check-room-live.mjs [存放截图的目录]
-// 发往 Supabase 的请求在离开浏览器之前全部接住，不会连到线上。
-import { createRequire } from "node:module";
-import fs from "node:fs";
-import path from "node:path";
+// 发身份的迁移一直不执行：那时别的都要照常。发身份见 check-room-letters-live.mjs。
 import assert from "node:assert/strict";
+import { badge, button, claim, device, fits, hostButton, link, live, memo, migrate, missing, newGame, open, openGame, query, says, seatRow, shoot, step, swap } from "./lib/room-live.mjs";
 
-const require = createRequire(new URL("../tmp/social-test/package.json", import.meta.url));
-const { PGlite } = require("@electric-sql/pglite");
-const { chromium } = require("playwright-core");
-const { server } = createRequire(import.meta.url)("../backend/server.js");
 const MIGRATION = "20261224000000_room_seats.sql";
-const SHOTS = process.argv[2];
-const user = (n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
-const HOST = 1, MEMBERS = [11, 12, 13, 14, 15]; // 20 以上是匿名身份
+const HOST = 1, MEMBERS = [11, 12, 13, 14, 15];
 
-const db = new PGlite();
-let browser, migrated = false, guests = 20;
-const missing = []; // 对新函数的请求，在它还不存在的时候
-const errors = [];
-let queue = Promise.resolve(); // 一个连接：换身份和执行要排在一起
-function query(n, sql, args = []) {
-  const job = queue.then(async () => {
-    await db.exec(n === null ? "reset role" : `reset role; set role ${n ? "authenticated" : "anon"}; set app.uid='${n ? user(n) : ""}'; set app.guest='${n >= 20}';`);
-    return (await db.query(sql, args.map((arg) => (arg && typeof arg === "object" ? JSON.stringify(arg) : arg)))).rows;
-  });
-  queue = job.catch(() => {});
-  return job;
-}
-
-const RPC = {
-  notes_room: ["action", "invitation", "snapshot", "chosen", "message"],
-  notes_room_host: ["action", "invitation", "payload"],
-  notes_room_guest: ["action", "invitation", "payload"],
-  team_lobby: ["op", "target", "payload"],
-};
-async function supabase(route) {
-  const request = route.request();
-  const name = new URL(request.url()).pathname.split("/").at(-1);
-  if (request.url().includes("/auth/v1/signup")) {
-    guests += 1;
-    return route.fulfill({ json: { access_token: "user-" + guests, refresh_token: "r-" + guests, expires_in: 3600, user: { id: user(guests), is_anonymous: true } } });
-  }
-  if (!RPC[name]) return route.fulfill({ json: [] });
-  if (!migrated && /_(host|guest)$/.test(name)) {
-    missing.push(name);
-    return route.fulfill({ status: 404, json: { code: "PGRST202", message: "Could not find the function" } });
-  }
-  const n = Number(/user-(\d+)/.exec(request.headers().authorization || "")?.[1] || 0);
-  const body = request.postDataJSON();
-  try {
-    const args = RPC[name].map((key) => body[key] ?? null);
-    const [row] = await query(n, `select public.${name}(${args.map((_, index) => "$" + (index + 1)).join(",")}) as value`, args);
-    return await route.fulfill({ json: row.value });
-  } catch (error) {
-    return route.fulfill({ status: error.code === "23505" ? 409 : 400, json: { code: error.code, message: error.message } }).catch(() => {});
-  }
-}
-
-async function open(context) {
-  const page = await context.newPage();
-  page.setDefaultTimeout(12000);
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.dialogs = [];
-  page.on("dialog", (dialog) => { page.dialogs.push(dialog.message()); return dialog.accept(); });
-  return page;
-}
-async function device({ n = 0, width = 375, dark = false } = {}) {
-  const context = await browser.newContext({ serviceWorkers: "block", viewport: { width, height: 780 }, colorScheme: dark ? "dark" : "light", hasTouch: width < 500, permissions: ["clipboard-read", "clipboard-write"] });
-  await context.route("https://**/*", supabase);
-  await context.routeWebSocket("wss://**/*", () => {});
-  if (n) {
-    await context.addInitScript((session) => {
-      if (!localStorage.getItem("botc-notes-cloud-session-v3")) localStorage.setItem("botc-notes-cloud-session-v3", JSON.stringify({ session }));
-    }, { access_token: "user-" + n, refresh_token: "r-" + n, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: user(n), email: "test@example.com" } });
-  }
-  return context;
-}
-
-let shots = 0;
-async function shoot(page, name, full = true) {
-  if (!SHOTS) return;
-  shots += 1;
-  await page.screenshot({ path: path.join(SHOTS, `${String(shots).padStart(2, "0")}-${name}.png`), fullPage: full });
-}
-// 窄屏不横向溢出，看得见的按钮和下拉框都够大。
-async function fits(page, scope = ".notes-room") {
-  const problems = await page.evaluate((selector) => {
-    const found = document.documentElement.scrollWidth > innerWidth ? ["horizontal overflow " + document.documentElement.scrollWidth] : [];
-    for (const element of document.querySelectorAll(`${selector} :is(button, select, a.primary-link, a.secondary-link)`)) {
-      const { width, height } = element.getBoundingClientRect();
-      if (height && (height < 43.5 || width < 43.5)) found.push(`${element.textContent.trim().slice(0, 12)} ${Math.round(width)}x${Math.round(height)}`);
-    }
-    return found;
-  }, scope);
-  assert.deepEqual(problems, []);
-}
-
-const button = (page, name) => page.getByRole("button", { name, exact: true });
-const hostButton = (page) => page.locator('[data-notes-action="host-room"]');
-const says = (locator, text) => locator.filter({ hasText: text }).first().waitFor();
-const badge = (page, text) => says(page.locator("[data-seat]:visible"), text);
-const memo = (page) => page.locator("textarea");
-const seatRow = (page, name) => page.locator("dialog .room-seats li").filter({ hasText: name });
-async function claim(page, option) {
-  await page.locator("[data-pick] select").selectOption({ label: option });
-  await page.locator("[data-claim]").click();
-}
-async function swap(page, a, b) {
-  await page.evaluate(() => { document.querySelector(".notes-swap").closest("details").open = true; });
-  const selects = page.locator(".notes-swap select");
-  await selects.nth(0).selectOption(String(a));
-  await selects.nth(1).selectOption(String(b));
-  await button(page, "交换座位").click();
-}
-// 说书人在本机新建一局（不走开局表单，那里另有测试）。
-async function newGame(page, origin, title, names) {
-  await page.goto(origin + "/notes");
-  await page.getByText("创建对局").first().waitFor();
-  const id = await page.evaluate(async ([title, names]) => {
-    const base = document.querySelector('script[src*="main.js"]').src;
-    const notes = await import(new URL("./notes-state.js", base).href);
-    const { state } = await import(new URL("./state.js", base).href);
-    const game = notes.createGameFromSetup({ title, scriptMode: "free", mode: "storyteller", playerCount: Math.min(names.length, 15) });
-    while (game.players.length < names.length) game.players.push(notes.createDefaultPlayer(game.players.length + 1, { isTraveller: true }));
-    game.players.forEach((player, index) => { player.name = names[index]; });
-    state.notes.games.unshift(game);
-    notes.saveNotesState({ immediate: true });
-    return game.id;
-  }, [title, names]);
-  await openGame(page, origin, id);
-  return id;
-}
-async function openGame(page, origin, id) {
-  await page.goto(`${origin}/notes?game=${encodeURIComponent(id)}&room=1`);
-  await hostButton(page).waitFor();
-}
-const link = async (page) => {
-  await page.waitForFunction(() => document.querySelector("dialog.notes-room input")?.value.includes("#room-"));
-  return page.locator("dialog.notes-room input").first().inputValue();
-};
-const step = (text) => console.log(`${((Date.now() - started) / 1000).toFixed(1)}s ${text}`);
-const started = Date.now();
-
-try {
-  if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-  await db.exec(`create role anon; create role authenticated; create schema auth;
-    create table auth.users(id uuid primary key);
-    insert into auth.users select ('00000000-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid from generate_series(1, 60) i;
-    create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('app.uid',true),'')::uuid $$;
-    create function auth.jwt() returns jsonb language sql as $$ select jsonb_build_object('is_anonymous', current_setting('app.guest',true) = 'true') $$;
-    grant usage on schema auth to anon, authenticated;
-    create schema realtime;
-    create function realtime.send(jsonb,text,text,boolean) returns void language sql as $$ select $$;`);
-  for (const file of fs.readdirSync("supabase/migrations").sort()) {
-    if (!file.includes("purge") && file < MIGRATION) await db.exec(fs.readFileSync("supabase/migrations/" + file, "utf8"));
-  }
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const origin = "http://127.0.0.1:" + server.address().port;
-  browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "msedge", headless: true });
-
+await live(MIGRATION, async (origin) => {
   // ------------------------------------------------------------------ 数据库还没执行迁移
   const desk = await device({ n: HOST, width: 1280 });
   const st = await open(desk);
@@ -179,14 +27,11 @@ try {
   await button(phoneA, "保存私人笔记").click();
   await phoneA.getByText("已保存").waitFor();
   await st.waitForTimeout(2500);
-  assert.deepEqual([...missing].sort(), ["notes_room_guest", "notes_room_host"], "新函数每个页面只试一次");
+  assert.deepEqual([...missing].sort(), ["notes_room_guest", "notes_room_host", "notes_room_phone"], "新函数每个页面只试一次");
   step("旧数据库：开房、认领、存笔记照旧");
 
   // ------------------------------------------------------------------ 执行迁移后刷新
-  await query(null, "select 1");
-  await db.exec("reset role");
-  await db.exec(fs.readFileSync("supabase/migrations/" + MIGRATION, "utf8"));
-  migrated = true;
+  await migrate(MIGRATION);
   await st.reload(); // 仍停在这一局
   await says(hostButton(st), "同步中 1/5");
   assert.equal(await st.locator("dialog.notes-room").count(), 0, "自动续上不弹窗");
@@ -403,19 +248,5 @@ try {
   await shoot(st, "desk-360-dark-20", false);
   await button(st, "收起").click();
   step("20 个座位：「收起」一直够得着");
-  assert.deepEqual(errors, []);
-  step("没有页面报错");
-  console.log("Room live check passed");
-} catch (error) {
-  if (SHOTS) for (const [index, page] of (browser?.contexts() || []).flatMap((context) => context.pages()).entries()) {
-    await page.screenshot({ path: path.join(SHOTS, `failed-${index}.png`) }).catch(() => {});
-  }
-  if (errors.length) console.log("page errors:", errors);
-  throw error;
-} finally {
-  await browser?.close();
-  server.closeAllConnections();
-  server.close();
-  await queue;
-  await db.close();
-}
+});
+console.log("Room live check passed");

@@ -35,6 +35,19 @@ export function transition(timer, action, seconds, now = Date.now()) {
   return timer;
 }
 
+function readStored() {
+  const stored = JSON.parse(window.localStorage.getItem(activeKey) || "{}");
+  return stored && typeof stored === "object" ? stored : {};
+}
+
+/** 同一局的另一个标签页可能开始、暂停或清零过计时：以存着的为准。没存进去的那份只在这个页面里有，留着。 */
+export function rereadTimers() {
+  if (!activeKey || unsaved.has(activeKey)) return;
+  try {
+    timers = readStored();
+  } catch { /* 读不到就还用手上的 */ }
+}
+
 function save() {
   try {
     window.localStorage.setItem(activeKey, JSON.stringify(timers));
@@ -97,14 +110,24 @@ function tick() {
   const panel = document.querySelector("#notesTimers");
   if (!panel) return detachTimers();
   for (const k of Object.keys(kinds)) {
+    const due = timers[k]?.end;
+    if (due && !remaining(timers[k])) {
+      // 到点要存一次：先看存着的还是不是这一个，免得盖掉另一个标签页刚开始的计时。
+      rereadTimers();
+      const stored = timers[k] || {};
+      const isSame = stored.end === due;
+      if (isSame) {
+        timers[k] = transition(stored, "stop");
+        save();
+      }
+      // 另一个标签页先记成结束的也要响；它清零、暂停或重新开始了的不响。
+      if (isSame || (stored.duration && !stored.end && !stored.left)) {
+        if (stored.sound !== false) play();
+        if (stored.vibrate !== false) globalThis.navigator?.vibrate?.(300);
+      }
+    }
     const timer = timers[k] || {};
     const left = remaining(timer);
-    if (timer.end && !left) {
-      timers[k] = transition(timer, "stop");
-      save();
-      if (timer.sound !== false) play();
-      if (timer.vibrate !== false) globalThis.navigator?.vibrate?.(300);
-    }
     const row = panel.querySelector('[data-clock="' + k + '"]');
     const output = row.querySelector("output");
     if (output.textContent !== clock(left)) output.textContent = clock(left);
@@ -147,8 +170,7 @@ export function renderTimers(space, gameId) {
   activeKey = notesSpaceKey(space) + ":timers:" + encodeURIComponent(gameId);
   failed = false;
   try {
-    const stored = JSON.parse(window.localStorage.getItem(activeKey) || "{}");
-    timers = stored && typeof stored === "object" ? stored : {};
+    timers = readStored();
   } catch { timers = {}; failed = true; }
   if (unsaved.has(activeKey)) {
     timers = unsaved.get(activeKey);
