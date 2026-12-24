@@ -12,12 +12,13 @@ import { getRoleByLooseName } from "../notes/notes-storyteller-actions.js";
 import { isScreenSettling, markScreenChange } from "../notes/notes-storyteller-tap-guard.js";
 import { state } from "../state.js";
 import { escapeHtml as html } from "../utils.js";
-import { claimedBy, seatName } from "./host-letters.js";
+import { claimedBy, isNewer, seatName } from "./host-letters.js";
 import { refreshPhoneLine, setPhoneTool } from "./status.js";
 
 const TEXT_MAX = 300; // 和迁移里一样
 const LOOK_MS = 4000; // 有发出去还没看的，隔这么久看一次
 const IDLE_MS = 15000;
+const CHECK_MS = 30000; // 收到、看过会有通知时，隔这么久核对一次
 const WAIT_MAX_MS = 60000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -271,7 +272,7 @@ function renderListRow(seat, tells) {
  * 一间房的座位表和夜间信息。room 由 host.js 给：
  *   call(函数名, 请求) 发请求；isMissing(error)；write(函数名, action, payload) 带上页面和递增的序号；invitation()；
  *   isActive() 这间房还开着；live() 正由这个页面同步；canSee() 笔记没遮着、还在这一局；seats() 名单；look() 重新看一眼名单；
- *   game()；isOutdated()；
+ *   game()；isOutdated()；isPushed() 有变化会有通知，通知来了叫 look()；
  *   lost(error) 房间没了、登录退出这类由面板处理的，处理了返回 true
  */
 export function createTells(room, gameId) {
@@ -337,7 +338,9 @@ export function createTells(room, gameId) {
         looked = isWrite ? 0 : Date.now();
         wait = 0;
         isKnown = true;
+        const before = claims;
         claims = new Map(answer.claims.map(({ claim, sure, known, tells }) => [claim, { sure, known, tells: new Map(tells.map((tell) => [tell.slot, tell])) }]));
+        if ([...claims].some(([claim, { tells }]) => [...tells].some(([slot, tell]) => isNewer(before?.get(claim)?.tells.get(slot), tell)))) room.unheard();
       }
       return answer;
     } catch (error) {
@@ -353,7 +356,7 @@ export function createTells(room, gameId) {
   async function watch() {
     if (!canUse() || writes || !(list || isOnScreen())) return;
     const isWaiting = [...claims.values()].some(({ tells }) => [...tells.values()].some((tell) => !tell.seen));
-    if (Date.now() - looked < Math.max(wait, isWaiting ? LOOK_MS : IDLE_MS)) return;
+    if (Date.now() - looked < Math.max(wait, room.isPushed() ? CHECK_MS : isWaiting ? LOOK_MS : IDLE_MS)) return;
     looked = Date.now();
     try { await look(); }
     catch { wait = Math.min(Math.max(wait, LOOK_MS) * 2, WAIT_MAX_MS); }
@@ -597,6 +600,8 @@ export function createTells(room, gameId) {
     /** 换到这个页面来同步了：别的页面写过的可能不一样，再写一次。 */
     reopened() { written = ""; },
     refresh,
+    /** 有变化了，下一轮就看一眼。没看成的照旧隔一会儿再试。 */
+    look() { if (!wait) looked = 0; },
     /** isSilent：面板另外会说原因。 */
     stop(isSilent) {
       muted = Boolean(isSilent);

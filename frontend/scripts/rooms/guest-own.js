@@ -173,6 +173,8 @@ export function createOwnGame(find, { invitation, ask, act, role, found }) {
       paint();
       if (claim && !missing && !asking && Date.now() >= next) void read();
     },
+    /** 座位表还没准备好时，最晚什么时候要再看一次房间；不用等就是无穷大。 */
+    due: () => (claim && !missing && !setup ? next : Infinity),
     stop() {
       claim = "";
       setup = null;

@@ -9,7 +9,8 @@ import { roomKey, setRoomStatus } from "./status.js";
 import qr from "./qr.js";
 import { bindInvite, refreshFriends } from "./friends.js";
 import { isStoryShielded } from "../notes/notes-story-shield.js";
-import { claimedBy, leftOut, letterState, openLetters, planLetters, readRole, seatName, standing, whyLeftOut } from "./host-letters.js";
+import { claimedBy, isNewer, leftOut, letterState, openLetters, planLetters, readRole, seatName, standing, whyLeftOut } from "./host-letters.js";
+import { createLive } from "./host-live.js";
 import { createTells, forgetTells } from "./host-tells.js";
 import { createVotes } from "./host-votes.js";
 
@@ -48,6 +49,7 @@ const isLoginLost = (error) => Boolean(error.signedOut) || error.code === "accou
 
 const HEARTBEAT_MS = 15000;
 const LIST_MS = 4000; // 面板开着时，隔这么久看一次谁认领了
+const CHECK_MS = 30000; // 有变化会有通知时，隔这么久核对一次
 const RETRY_MAX_MS = 16000;
 const LETTERS_MAX_MS = 60000; // 发身份的情况读不到时，放慢到这么久再试
 const LIVE_MS = 35000; // 这么久没有动静，就当那个页面不在了；数据库里也是这个时间
@@ -132,7 +134,7 @@ function startRoom({ quiet = false } = {}) {
   let waiting = false; // 让给了另一个页面
   let force = false;
   let last, sent = 0, listed = 0, timer, dialog;
-  let running = false;
+  let running = false, again = false;
   let leaving = false; // 页面正在关掉（或进了后退缓存）
   let delay = 2000;
   let issued = 0, applied = 0;
@@ -193,6 +195,8 @@ function startRoom({ quiet = false } = {}) {
     isOpen: () => room === active && current() && state.notes.ui.hiddenGame !== id,
     sync: () => void tick(),
     isOutdated: isNotesOutdated,
+    isPushed: () => live.isPushed(),
+    unheard: () => live.unheard(),
     lost(error) {
       if (error.message !== "unavailable" && !isLoginLost(error)) return false;
       if (isLoginLost(error)) signedOut();
@@ -204,6 +208,14 @@ function startRoom({ quiet = false } = {}) {
   const tells = createTells(tools, id);
   // 白天的手机提名和举手。
   const votes = createVotes(tools, id);
+  // 手机上一有变化就通知。通知里没有说是什么，所以几样都看一眼，没开着、用不到的不会真的去问。
+  const live = createLive(tools, { moved: () => { if (room === active) paint(); }, look() {
+    if (room !== active) return;
+    listed = lettersAsked = 0;
+    tells.look();
+    votes.look();
+    void tick();
+  } });
   window.addEventListener("pagehide", hidePage);
   window.addEventListener("pageshow", showPage);
 
@@ -212,6 +224,7 @@ function startRoom({ quiet = false } = {}) {
     closeLetters?.();
     tells.stop(isSilent);
     votes.stop();
+    live.stop();
     dialog?.remove();
     window.removeEventListener("pagehide", hidePage);
     window.removeEventListener("pageshow", showPage);
@@ -225,6 +238,7 @@ function startRoom({ quiet = false } = {}) {
     kind = next;
     // 别的页面可能已经处理过、重发过，这里记的不算数了。
     if (kind === "elsewhere") letters?.forEach((letter) => { letter.known = undefined; });
+    if (kind === "elsewhere" || kind === "stale") live.pause();
     if (active === room) {
       const seats = list?.seats || [];
       setRoomStatus({ gameId: id, kind, claimed: seats.filter((item) => item.claim).length, total: seats.length });
@@ -256,6 +270,8 @@ function startRoom({ quiet = false } = {}) {
     if (room !== active || ticket < applied) return result;
     applied = ticket;
     if (result.seats) {
+      const claims = (seats) => seats.map((item) => item.claim).join();
+      if (list && claims(list.seats) !== claims(result.seats)) live.unheard();
       list = { open: result.open, seats: result.seats };
       listed = Date.now();
     }
@@ -273,6 +289,7 @@ function startRoom({ quiet = false } = {}) {
         const before = letters;
         letters = new Map(result.claims.map(({ claim, sure, role }) =>
           [claim, { sure, sent: role, known: role ? before?.get(claim)?.known : undefined }]));
+        if ([...letters].some(([claim, { sent }]) => isNewer(before?.get(claim)?.sent, sent))) live.unheard();
       }
       return result;
     } catch (error) {
@@ -300,7 +317,7 @@ function startRoom({ quiet = false } = {}) {
 
   // 顺带看一眼，读不到也不影响同步：上次看到的还留着，过一会儿再试。
   async function watchLetters() {
-    if (noLetters || oldServer || !dialog?.open || Date.now() - lettersAsked < lettersWait) return;
+    if (noLetters || oldServer || !dialog?.open || Date.now() - lettersAsked < Math.max(lettersWait, live.isPushed() ? CHECK_MS : 0)) return;
     lettersAsked = Date.now();
     try { await askLetters("list"); }
     catch { lettersWait = Math.min(lettersWait * 2, LETTERS_MAX_MS); }
@@ -359,11 +376,15 @@ function startRoom({ quiet = false } = {}) {
 
   async function tick() {
     clearTimeout(timer);
-    if (running || leaving) return; // 正在发的那一次会接着排下一次
+    if (running || leaving) { // 正在发的那一次会接着排下一次
+      again = true;
+      return;
+    }
     running = true;
+    again = false;
     const more = await step();
     running = false;
-    if (more && !leaving) timer = setTimeout(tick, delay);
+    if (more && !leaving) timer = setTimeout(tick, again && delay === 2000 ? 0 : delay);
   }
 
   /** 发一次（或看一次名单）。返回 false 就不再继续。 */
@@ -409,7 +430,7 @@ function startRoom({ quiet = false } = {}) {
         localStorage.setItem(key, code);
         last = json;
         sent = Date.now();
-      } else if (!oldServer && dialog?.open && Date.now() - listed > LIST_MS) {
+      } else if (!oldServer && dialog?.open && Date.now() - listed > (live.isPushed() ? CHECK_MS : LIST_MS)) {
         await ask("seats");
         if (room !== active || !current()) return finish();
       }
@@ -417,6 +438,7 @@ function startRoom({ quiet = false } = {}) {
       setKind("live");
       void watchLetters();
       if (!oldServer) {
+        void live.synced();
         void tells.synced();
         votes.synced();
       }
@@ -606,7 +628,7 @@ function startRoom({ quiet = false } = {}) {
       (kind === "elsewhere" && holder() ? "那个标签页关掉后，本页会自动接着同步。" : ""));
     dialog.querySelector("[data-take-over]").hidden = kind !== "elsewhere";
     dialog.querySelector("[data-about]").textContent = "链接 24 小时有效，拿到链接的人可以看公共圆桌、认领座位。" + (oldServer
-      ? "保持此局开启。" : "同步时请让这一局开着；刷新，或去查百科再回来，会自动接着同步。") + "关闭房间会删除所有房间笔记。";
+      ? "保持此局开启。" : "同步时请让这一局开着；刷新，或去查百科再回来，会自动接着同步。") + "关闭房间会删除所有房间笔记。" + live.describe();
     const seats = dialog.querySelector("[data-seats]");
     seats.hidden = !list;
     const withLetters = canSeeLetters();

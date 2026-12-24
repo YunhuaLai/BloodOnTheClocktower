@@ -20,6 +20,8 @@ import { refreshVotes, setVoteTool } from "./votes-state.js";
 
 const PACE_MS = 2000;
 const VOTING_MS = 1000; // 正在举手时看得勤一点
+const CHECK_MS = 15000; // 有变化会有通知时，隔这么久核对一次
+const CHECK_VOTING_MS = 5000;
 const WAIT_MAX_MS = 16000;
 const NIGHT_TRIES = 8; // 刚天亮，圆桌还没更新到今天：等它这么多秒
 
@@ -125,6 +127,7 @@ function recall(invitation) {
 /**
  * 一间房的手机提名和举手。room 由 host.js 给，和 createTells 用的是同一个：
  *   page（这个页面的编号）、call、isMissing、write、invitation、isActive、live、seats、isOutdated、lost 见那里；另有 isHere()：打开着的还是这一局；isOpen()：而且没换成别的画面；
+ *   isPushed()：有变化会有通知，通知来了叫 look()；unheard()：看到了一个该有通知的变化；
  *   sync()：现在就发布一次圆桌。
  */
 export function createVotes(room, gameId) {
@@ -141,7 +144,7 @@ export function createVotes(room, gameId) {
   const answers = new Map(); // 手机提名 → 采不采用
   const ends = new Map();    // 举手 → finish / cancel
   let issued = 0, applied = 0, writing = false, listing = false;
-  let listedAt = 0, nextAt = 0, failures = 0, nights = 0, timer, pace = 0;
+  let listedAt = 0, nextAt = 0, failures = 0, nights = 0, timer;
   let notice = "", noticeDay = 0;
 
   const game = getActiveGame;
@@ -174,6 +177,11 @@ export function createVotes(room, gameId) {
 
   const readHands = (hands) => new Map(hands.map(({ player, up, fresh }) => [player, { up, fresh }]));
 
+  /** 手机上刚做过的事：新的提名，同一次举手里有人改了。都该有通知。 */
+  const isNews = (before, now) => now.calls.some(({ id }) => !before.calls.some((call) => call.id === id))
+    || (before.ballot?.id === now.ballot?.id && now.ballot?.state === "open" && outline(before.ballot) !== outline(now.ballot));
+  const outline = ({ hands }) => JSON.stringify(hands.map(({ player, up }) => [player, up]));
+
   /** 服务器上有一次举手、这个页面还不知道（刷新过、刚接手、别处开始的）：接着用它。 */
   function adopt() {
     const seen = floor.ballot;
@@ -202,6 +210,7 @@ export function createVotes(room, gameId) {
       for (const [id, action] of recall(room.invitation()).ends || []) ends.set(id, action);
     }
     if (answer.open) mayBeOpen = true;
+    if (floor && isNews(floor, answer)) room.unheard();
     const before = pendingCalls();
     floor = answer;
     const after = pendingCalls();
@@ -352,7 +361,10 @@ export function createVotes(room, gameId) {
     }
   }
 
-  const gap = () => pace || (vote?.state === "open" ? VOTING_MS : PACE_MS);
+  const gap = () => {
+    const isVoting = vote?.state === "open";
+    return room.isPushed() ? isVoting ? CHECK_VOTING_MS : CHECK_MS : isVoting ? VOTING_MS : PACE_MS;
+  };
   const isBusy = () => Boolean(want || vote || answers.size || ends.size || pendingCalls().length);
 
   function schedule() {
@@ -554,11 +566,10 @@ export function createVotes(room, gameId) {
       clearTimeout(timer);
       setVoteTool(null, tool);
     },
-    // 以后有推送时接在这两个上：有变化了，马上看一眼；和多久看一次（0 是照平常）。
+    /** 有变化了，马上看一眼。 */
     look() {
       listedAt = 0;
       tick();
     },
-    setPace(ms) { pace = ms; },
   };
 }

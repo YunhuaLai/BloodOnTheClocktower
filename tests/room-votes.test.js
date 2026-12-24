@@ -106,7 +106,7 @@ async function otherPage(page, { fresh = false } = {}) {
   const again = createVotes({
     page: "p", call: ask, write: (name, action, payload) => ask(name, { action, payload: { page: "p", turn: server.floorTurn + 1, ...payload } }),
     isMissing: () => false, invitation: () => "0f8fad5b-d9cb-469f-a165-70867728950e", isActive: () => true, live: () => true, isHere: () => true, isOpen: () => true,
-    seats: () => server.seats, isOutdated: () => false, lost: () => false, sync() {},
+    seats: () => server.seats, isOutdated: () => false, isPushed: () => false, unheard() {}, lost: () => false, sync() {},
   }, page.current().id);
   again.reopened(page.storage.getItem(page.pageKey)); // 和 host.js 接手时一样：告诉它之前是哪个页面，再记成自己
   page.storage.setItem(page.pageKey, "p");
