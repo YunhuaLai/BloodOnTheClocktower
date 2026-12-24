@@ -60,6 +60,9 @@
 ```sql
 begin;
 set local lock_timeout = '5s';
+lock table public.notes_rooms, public.notes_seats in access exclusive mode;
+drop function if exists public.notes_room_visit(text,uuid,jsonb);
+drop function if exists public.notes_room_live(text,uuid,jsonb);
 drop trigger if exists board_published on public.notes_rooms;
 drop trigger if exists seat_claimed on public.notes_seats;
 drop trigger if exists remember_round on team_private.rounds;
@@ -71,10 +74,11 @@ drop function if exists public.notes_room_send(text,uuid,jsonb);
 drop function if exists public.notes_room_phone(text,uuid,jsonb);
 drop function if exists public.notes_room_host(text,uuid,jsonb);
 drop function if exists public.notes_room_guest(text,uuid,jsonb);
-drop schema if exists room_private cascade;
+drop schema if exists room_private cascade; -- 里面的触发器函数带走各张表上的触发器
 alter table public.notes_seats drop column if exists player, drop column if exists claim, drop column if exists team, drop column if exists sure;
 alter table public.notes_rooms drop column if exists claims_open, drop column if exists layout, drop column if exists reseated, drop column if exists page,
-  drop column if exists turn, drop column if exists beats, drop column if exists beat_at;
+  drop column if exists turn, drop column if exists beats, drop column if exists beat_at,
+  drop column if exists line, drop column if exists waiting, drop column if exists hands_open;
 do $$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
@@ -147,6 +151,16 @@ commit;
 begin;
 set local lock_timeout = '5s';
 lock table public.notes_rooms, public.notes_seats in access exclusive mode;
+-- 「实时更新和等候室」那一份。各张表上的触发器跟着函数一起没有。
+drop function if exists public.notes_room_visit(text,uuid,jsonb);
+drop function if exists public.notes_room_live(text,uuid,jsonb);
+drop function if exists room_private.live_changed() cascade;
+drop function if exists room_private.live_started() cascade;
+drop function if exists room_private.is_first_night(jsonb);
+drop function if exists room_private.ring(uuid,text[]);
+drop function if exists room_private.line(uuid,text);
+drop function if exists room_private.push_on();
+alter table public.notes_rooms drop column if exists line, drop column if exists waiting, drop column if exists hands_open;
 drop function if exists public.notes_room_play(text,uuid,jsonb);
 drop function if exists public.notes_room_floor(text,uuid,jsonb);
 drop function if exists room_private.is_today(jsonb,int);
@@ -261,6 +275,16 @@ commit;
 begin;
 set local lock_timeout = '5s';
 lock table public.notes_rooms, public.notes_seats in access exclusive mode;
+-- 「实时更新和等候室」那一份。各张表上的触发器跟着函数一起没有。
+drop function if exists public.notes_room_visit(text,uuid,jsonb);
+drop function if exists public.notes_room_live(text,uuid,jsonb);
+drop function if exists room_private.live_changed() cascade;
+drop function if exists room_private.live_started() cascade;
+drop function if exists room_private.is_first_night(jsonb);
+drop function if exists room_private.ring(uuid,text[]);
+drop function if exists room_private.line(uuid,text);
+drop function if exists room_private.push_on();
+alter table public.notes_rooms drop column if exists line, drop column if exists waiting, drop column if exists hands_open;
 drop function if exists public.notes_room_tell(text,uuid,jsonb);
 drop function if exists public.notes_room_setup(text,uuid,jsonb);
 drop function if exists room_private.setup_content(jsonb);
@@ -268,7 +292,7 @@ drop function if exists room_private.role_ids(jsonb,int);
 drop function if exists room_private.tell_letter(jsonb);
 drop table if exists room_private.setups;
 delete from room_private.letters where kind = 'tell';
-delete from room_private.sendings where kind in ('tell','setup');
+delete from room_private.sendings where kind in ('tell','setup','live');
 notify pgrst, 'reload schema';
 commit;
 ```
@@ -341,13 +365,23 @@ commit;
 begin;
 set local lock_timeout = '5s';
 lock table public.notes_rooms, public.notes_seats in access exclusive mode;
+-- 「实时更新和等候室」那一份。各张表上的触发器跟着函数一起没有。
+drop function if exists public.notes_room_visit(text,uuid,jsonb);
+drop function if exists public.notes_room_live(text,uuid,jsonb);
+drop function if exists room_private.live_changed() cascade;
+drop function if exists room_private.live_started() cascade;
+drop function if exists room_private.is_first_night(jsonb);
+drop function if exists room_private.ring(uuid,text[]);
+drop function if exists room_private.line(uuid,text);
+drop function if exists room_private.push_on();
+alter table public.notes_rooms drop column if exists line, drop column if exists waiting, drop column if exists hands_open;
 drop function if exists public.notes_room_play(text,uuid,jsonb);
 drop function if exists public.notes_room_floor(text,uuid,jsonb);
 drop function if exists room_private.is_today(jsonb,int);
 drop function if exists room_private.player_ids(jsonb);
 drop function if exists room_private.seats_of(uuid,jsonb);
 drop table if exists room_private.hands, room_private.ballots, room_private.calls, room_private.floors;
-delete from room_private.sendings where kind = 'votes';
+delete from room_private.sendings where kind in ('votes','live');
 -- 圆桌上的字段改回「座位」那一份里的样子。
 create or replace function room_private.public_board(snapshot jsonb) returns jsonb
 language sql immutable set search_path = '' as $$
@@ -360,6 +394,59 @@ language sql immutable set search_path = '' as $$
     'players',(select jsonb_agg(jsonb_build_object('seat',(p->>'seat')::int,'name',left(p->>'name',80),
       'dead',(p->>'dead')::boolean,'vote',(p->>'vote')::boolean)) from jsonb_array_elements(snapshot->'players') p));
 $$;
+notify pgrst, 'reload schema';
+commit;
+```
+
+## 实时更新和等候室
+
+迁移 `supabase/migrations/20261228000000_room_live.sql`。
+
+### 上线
+
+3. 确认生效，五列都应为 true：
+
+   <!-- ready:room_live -->
+   ```sql
+   select to_regprocedure('public.notes_room_live(text,uuid,jsonb)') is not null as host_ready,
+          coalesce(pg_get_functiondef(to_regprocedure('public.notes_room_visit(text,uuid,jsonb)')) like '%notes_room_play%', false) as phone_ready,
+          (select count(*) = 12 from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+            where p.proname in ('live_changed','live_started') and t.tgenabled in ('O','A')) as signals_ready,
+          coalesce(pg_get_functiondef(to_regprocedure('room_private.public_board(jsonb)')) like '%today%', false)
+            and coalesce(pg_get_functiondef(to_regprocedure('public.notes_room_phone(text,uuid,jsonb)')) like '%notes_room_tell%', false) as earlier_ready,
+          coalesce(pg_get_functiondef(to_regprocedure('room_private.push_on()')) like '%select true%', false) as push_on;
+   ```
+
+### 关掉推送
+
+<!-- push:off -->
+```sql
+create or replace function room_private.push_on() returns boolean language sql stable set search_path = '' as 'select false';
+```
+
+<!-- push:on -->
+```sql
+create or replace function room_private.push_on() returns boolean language sql stable set search_path = '' as 'select true';
+```
+
+### 回滚
+
+<!-- rollback:room_live -->
+```sql
+begin;
+set local lock_timeout = '5s';
+lock table public.notes_rooms, public.notes_seats in access exclusive mode;
+-- 「实时更新和等候室」那一份。各张表上的触发器跟着函数一起没有。
+drop function if exists public.notes_room_visit(text,uuid,jsonb);
+drop function if exists public.notes_room_live(text,uuid,jsonb);
+drop function if exists room_private.live_changed() cascade;
+drop function if exists room_private.live_started() cascade;
+drop function if exists room_private.is_first_night(jsonb);
+drop function if exists room_private.ring(uuid,text[]);
+drop function if exists room_private.line(uuid,text);
+drop function if exists room_private.push_on();
+alter table public.notes_rooms drop column if exists line, drop column if exists waiting, drop column if exists hands_open;
+delete from room_private.sendings where kind = 'live';
 notify pgrst, 'reload schema';
 commit;
 ```
