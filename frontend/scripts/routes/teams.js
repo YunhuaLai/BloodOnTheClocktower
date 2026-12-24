@@ -1,4 +1,5 @@
 import { watchLobby, patchDetail } from "./team-live.js";
+import { createArrivals } from "./team-arrivals.js";
 import { scheduleFields, datesFor, crewList, sessionPanels, launchTeamGame, recordResult } from "./team-sessions.js";
 import { managementFields, teamManagement, inboxView, friendChoices } from "./team-management.js";
 import { state } from "../state.js";
@@ -69,7 +70,7 @@ function summary(t, detail=false) {
     <small>玩家 ${t.players}/${t.capacity}　最低 ${t.minimum} · 目标 ${t.goal}　候补 ${t.waiting}</small>`;
 }
 
-function detailView(t, signed) {
+function detailView(t, signed, arrivals) {
   const open = !t.played && !t.cancelled && Date.parse(t.starts)>Date.now();
   const full = t.players>=t.capacity;
   const manage = t.owner && open;
@@ -89,7 +90,7 @@ function detailView(t, signed) {
       <button class="secondary-link" data-op="recruit">复制招募文案</button>
       <button class="secondary-link" data-op="calendar">导出日历</button>
       <small>文案和日历只含公开信息与小队链接，不含集合信息。时间变更后请重新导入日历。</small></section>` : ""}
-    ${sessionPanels(t)}
+    ${sessionPanels(t,arrivals)}
     ${teamManagement(t,open,roles)}
     <details class="profile-card"><summary>分享链接与二维码</summary>
       <img alt="小队二维码" src="${code.createDataURL(4)}"><p>${h(url)}</p>
@@ -155,6 +156,11 @@ export function mountTeams(app, navigate) {
   };
   const off = onNotesSpaceChange(()=>{ if(active) reload(); });
   const creating=(params.has("new")||again)&&!id;
+  // 进行中的那一局谁进了房间：变了只重画这一页，不用再问一遍小队。
+  const arrivals=createArrivals(()=>{
+    if(!active||busy||!currentTeam||root.querySelector(".team-form")) return;
+    patchDetail(root,detailView(currentTeam,signed,arrivals.of(currentTeam)));
+  });
   async function updateInbox(valid) {
     if(!signed) return;
     const messages=await rpc("inbox");
@@ -189,7 +195,8 @@ export function mountTeams(app, navigate) {
     if(!Array.isArray(data)) throw Error("invalid lobby response");
     const now=Date.now();
     const times=data.flatMap(t=>[Date.parse(t.starts),Date.parse(t.ends)]).filter(Number.isFinite);
-    const stamp=JSON.stringify(data)+"|"+times.filter(t=>t<=now).length;
+    const arrived=id&&!crews?arrivals.of(data[0]):null;
+    const stamp=JSON.stringify([data,arrived])+"|"+times.filter(t=>t<=now).length;
     clearTimeout(boundary);
     const next=times.reduce((min,t)=>t>now?Math.min(min,t):min,Infinity);
     if(next-now<2147483000) boundary=setTimeout(()=>live?.request(),next-now+100);
@@ -205,7 +212,7 @@ export function mountTeams(app, navigate) {
       currentTeam=data[0];
       if(params.has("edit")&&currentTeam.owner&&!currentTeam.played&&!currentTeam.cancelled&&Date.parse(currentTeam.starts)>now) {
         if(!root.querySelector(".team-form")) root.innerHTML=editor(currentTeam);
-      } else patchDetail(root,detailView(currentTeam,signed));
+      } else patchDetail(root,detailView(currentTeam,signed,arrived));
     }
     snapshot=stamp;
   }
@@ -400,6 +407,7 @@ export function mountTeams(app, navigate) {
     off();
     clearTimeout(boundary);
     live?.stop();
+    arrivals.stop();
     // The router awaits module loading even on a same-URL refresh. Retire the
     // old controls now so edits cannot land in a form about to be replaced.
     page.onsubmit = null;
