@@ -1,10 +1,42 @@
 import { getActiveGame, getNotesSpaceId } from "../notes-state.js";
 import { state } from "../state.js";
-import { actualPhase, visible } from "./notes-replay.js";
+import { actualPhase, phaseIndex, visible } from "./notes-replay.js";
 import { getDayExecutionThreshold, isExileNomination, normalizeVoteSeats } from "./notes-day-records.js";
-import { isDeadStatus } from "./notes-death.js";
+import { isDeadStatus, isGhostVoteUsed } from "./notes-death.js";
 import { getMaxSeatNumber } from "./notes-core.js";
 import { publicDayTimer } from "./notes-timers.js";
+
+// The dead players as last shown: { game, spent: { player id: whether the dead vote was spent } }. The phase snapshots do
+// not have the vote, and coming back to life clears it in the game: without this the board would turn from 无票 to 有票 in
+// the night, which tells the table that somebody is alive again. Kept for this tab, so that a refresh does not forget it.
+const SPENT_KEY = "notes-board-spent";
+let shown = null;
+
+function readShown() {
+  if (shown === null) {
+    try { shown = window.sessionStorage.getItem(SPENT_KEY) || "{}"; }
+    catch { shown = "{}"; }
+  }
+  return shown;
+}
+
+/** Undefined when this tab has not shown the player dead. */
+function shownSpent(game, id) {
+  try {
+    const last = JSON.parse(readShown());
+    return last.game === game.id ? last.spent[id] : undefined;
+  } catch { return undefined; }
+}
+
+function keepShown(game, players) {
+  if (!game.id) return;
+  const next = JSON.stringify({ game: game.id,
+    spent: Object.fromEntries(players.flatMap((p, i) => p.dead ? [[game.players[i].id, !p.vote]] : [])) });
+  if (next === readShown()) return;
+  shown = next;
+  try { window.sessionStorage.setItem(SPENT_KEY, next); }
+  catch { /* Then only a refresh in the night forgets it. */ }
+}
 
 export function projectBoard(game, timer = {}) {
   const at = actualPhase(game);
@@ -15,14 +47,18 @@ export function projectBoard(game, timer = {}) {
   const last = nominations.at(-1);
   const seats = getMaxSeatNumber(game);
   const votes = n => normalizeVoteSeats(n.voterSeats, seats).length;
+  const dusk = !day && game.phaseSnapshots?.[phaseIndex(at) - 1];
   const players = game.players.map(p => {
-    // An overnight death is announced at dawn.
-    const hidden = !day && ((!p.death && p.status === "night-dead") ||
+    // Who died and who came back to life overnight is announced at dawn: until then the board stays as the day left it.
+    const diedTonight = !day && ((!p.death && p.status === "night-dead") ||
       (p.death?.phaseType === "night" && Number(p.death.phaseNumber) === at.phaseNumber));
-    const dead = !hidden && isDeadStatus(p.status);
-    return { seat: Number(p.seat), name: typeof p.name === "string" ? p.name : "",
-      dead, vote: dead && !p.ghostVoteUsed };
+    const isDead = isDeadStatus(p.status);
+    const before = !day && (diedTonight || !isDead) && dusk?.players?.find(q => q.id === p.id && isDeadStatus(q.status));
+    const dead = Boolean(before) || (isDead && !diedTonight);
+    const spent = before ? shownSpent(game, p.id) ?? isGhostVoteUsed(dusk, before) : p.ghostVoteUsed;
+    return { seat: Number(p.seat), name: typeof p.name === "string" ? p.name : "", dead, vote: dead && !spent };
   });
+  keepShown(game, players);
   return {
     day, number: at.phaseNumber, players,
     nomination: last ? { from: Number(last.nominatorSeat), to: Number(last.nomineeSeat), votes: votes(last) } : null,
