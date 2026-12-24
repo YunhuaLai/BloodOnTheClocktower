@@ -16,7 +16,7 @@
 
 ## 复跑
 
-从项目根目录执行。常规 CI 运行 npm run check。下列专项测试需要可选依赖，建议安装在独立目录。示例使用 PowerShell，其他系统将 BOTC_BROWSER 设为本地 Chromium 可执行文件路径。
+从项目根目录执行。常规 CI 运行 npm run check，其中的 npm run db:check 已包含房间与分享的权限检查（scripts/check-notes-rooms.js），本机先执行 npm install --prefix tmp/social-test @electric-sql/pglite@0.6.3，没装则跳过。下列专项测试需要可选依赖，建议安装在独立目录。示例使用 PowerShell，其他系统将 BOTC_BROWSER 设为本地 Chromium 可执行文件路径。
 
 ```powershell
 npm ci
@@ -26,7 +26,6 @@ $env:NODE_PATH = (Resolve-Path tmp/phase2-tools/node_modules).Path
 $env:BOTC_BROWSER = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
 node scripts/check-notes-browser.js
 node scripts/check-notes-accounts.js
-node scripts/check-notes-rooms.js
 node scripts/check-notes-versions.js
 ```
 
