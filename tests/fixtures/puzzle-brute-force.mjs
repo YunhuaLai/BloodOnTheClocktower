@@ -31,7 +31,8 @@ export function bruteForce(puzzle) {
 
 /**
  * 这一种真相说得通吗。strict 是最严的判法：红鲱鱼不能是间谍，也不能是占卜师自己；间谍只会被看成不在场的角色；
- * 「没有外来者」时连陌客也没有；厨师数一遍的时候，陌客和间谍各算哪一边是定下来的；镇长不会让士兵、被守护的人替他死。
+ * 「没有外来者」时连陌客也没有；厨师数一遍的时候，陌客和间谍各算哪一边是定下来的；镇长不会让士兵、被守护的人替他死；
+ * 夜里没有人死，一定说得出为什么。
  */
 export function stands(puzzle, { demon, minion, minionRole, drunk }, { strict = false } = {}) {
   const seats = puzzle.claims.map((_, index) => index + 1);
@@ -76,6 +77,11 @@ export function stands(puzzle, { demon, minion, minionRole, drunk }, { strict = 
   function holds(poisoned, herring) {
     // 投毒者夜里死了，毒马上解除：恶魔杀人时（dying）还中着毒的人，过后得知信息时已经好了。
     const sober = (seat, night, dying = false) => seat !== drunk && (poisoned[night] !== seat || (!dying && deadBy(minion, night * 2)));
+    // 恶魔每晚都要选人。没有人死，只能是他选了死人，选中的人杀不死，或者他自己中了毒。
+    const missed = (night) => deaths.some(({ time }) => time < night * 2) || !sober(demon, night, true)
+      || good.some((seat) => ["monk", "soldier"].includes(role(seat)) && !deadBy(seat, night * 2) && sober(seat, night, true));
+    const nobodyDied = (night) => !deaths.some(({ time }) => time === night * 2);
+    if (strict && seats.slice(1, puzzle.day).some((night) => nobodyDied(night) && !missed(night))) return false;
     const mayorSaved = (night) => !strict && seats.some((seat) => role(seat) === "mayor" && !deadBy(seat, night * 2) && sober(seat, night, true));
     return good.every((seat) => claim(seat).info.every((info) => {
       if (info.type !== "guard") return !sober(seat, info.night) || learned(seat, info, herring);

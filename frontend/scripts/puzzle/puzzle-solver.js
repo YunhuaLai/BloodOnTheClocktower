@@ -142,20 +142,23 @@ function misreadFortunes(puzzle, world, seat, herring) {
 }
 
 // 红鲱鱼可能是谁，对不上的地方一样的归在一起：[{ herrings: [座位…], found }]。
+// 间谍也可能被当作善良玩家，成了红鲱鱼；有好人说得通时就不提他。
 // herrings 空着：他是谁都一样，没有哪一夜的结果和他有关。
 function readFortunes(puzzle, world, tellers) {
   if (!tellers.length) return [{ herrings: [], found: [] }];
   const misread = (herring) => tellers.flatMap((seat) => misreadFortunes(puzzle, world, seat, herring));
   const keyOf = (found) => found.map(({ seat, night }) => `${seat}-${night}`).join();
   const plain = keyOf(misread(0));
+  const seats = world.roles.map((_, index) => index + 1);
+  const spies = seats.filter((seat) => world.roles[seat - 1] === "spy");
   const options = new Map();
-  world.roles.forEach((role, index) => {
-    if (isEvilRole(role) && role !== "spy") return;
-    const found = misread(index + 1);
+  for (const seat of [...seats.filter((each) => !isEvilRole(world.roles[each - 1])), ...spies]) {
+    const found = misread(seat);
     const key = keyOf(found);
     if (!options.has(key)) options.set(key, { herrings: [], found });
-    if (key !== plain) options.get(key).herrings.push(index + 1);
-  });
+    const { herrings } = options.get(key);
+    if (key !== plain && (!herrings.length || !spies.includes(seat))) herrings.push(seat);
+  }
   // 一样说得通的，先挑红鲱鱼能解释哪一夜的。
   return [...options.values()].sort((a, b) => Number(!a.herrings.length) - Number(!b.herrings.length));
 }

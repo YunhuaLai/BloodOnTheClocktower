@@ -87,6 +87,7 @@ export function wrongFacts(text, puzzle, world, speaker, used = new Set()) {
     check("最多几个", /最多只有 (\d) 个/g, (most) => +most === around(night).filter(mayLookEvil).length);
     check("被看错的人", /(\d) 号是(?:陌客|间谍)，(?:第 \d 夜)?被当作了/g, (seat) => counted(+seat, night));
     check("谁是红鲱鱼", /((?:\d 号或 )*\d) 号是红鲱鱼/g, (list) => sorted(numbers(list)) === sorted(world.herrings));
+    check("间谍是红鲱鱼", /间谍被当成了红鲱鱼/g, () => world.herrings.length === 1 && role(world.herrings[0]) === "spy");
     check("其中一个是红鲱鱼", /([\d、]+) 号都不是恶魔，(?:其中一个|\d 号)是红鲱鱼/g, (list) =>
       !numbers(list).includes(world.demon) && world.herrings.length > 0 && world.herrings.every((seat) => numbers(list).includes(seat)));
     check("谁中了毒", /第 (\d) 夜 (\d) 号中毒/g, (when, seat) => world.poisoned[when] === +seat);
@@ -104,6 +105,7 @@ export function soundsWrong(puzzle, world, seat) {
   const { role, info: told } = puzzle.claims[seat - 1];
   return told.some((info) => {
     if (info.type === "pair") return !info.seats.some((each) => world.roles[each - 1] === info.role);
+    if (info.type === "none") return world.roles.some((each) => ROLES[each].type === "outsider");
     if (info.type === "role") return world.roles[info.seat - 1] !== info.role;
     if (info.type === "demon") return info.yes && !info.seats.includes(world.demon);
     if (info.type !== "count") return false;

@@ -83,7 +83,8 @@ function playOut(story) {
   const kill = (seat) => { alive = without(alive, seat); };
 
   for (let night = 1; night <= day; night += 1) {
-    const kills = night > 1 && random.chance(0.88);
+    // 恶魔每晚都要选人：有人死了以后才能去选死人，那一夜就没有人死。
+    const kills = night > 1 && (alive.length === seats.length || random.chance(0.88));
     // 恶魔有时杀自己的爪牙，不然死在夜里的人就一定不是爪牙。自称守鸦人的更容易死，真假都一样：他死在夜里才有话说。
     const betrays = kills && alive.includes(minion)
       && (random.int(alive.length - 1) === 0 || (claims[minion - 1] === "ravenkeeper" && random.chance(0.5)));
@@ -242,7 +243,9 @@ export function tellStory(story) {
     }
     function wrongPair(role, bluffing) {
       const pool = { washerwoman: without(TOWNSFOLK, role), librarian: OUTSIDERS, investigator: minions }[role];
-      if (role === "librarian" && random.chance(0.3) && (bluffing || roles.some((each) => OUTSIDERS.includes(each)))) return { type: "none" };
+      // 只有陌客的话，「没有外来者」也可能是真话，讲解里说不清。
+      const none = bluffing || roles.some((each) => OUTSIDERS.includes(each) && each !== "recluse");
+      if (role === "librarian" && random.chance(0.3) && none) return { type: "none" };
       for (;;) {
         const chosen = ascending(random.shuffle(others).slice(0, 2));
         const told = chosen.map((each) => claims[each - 1]).filter((each) => pool.includes(each));

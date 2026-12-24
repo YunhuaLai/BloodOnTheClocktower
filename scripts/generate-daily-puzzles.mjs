@@ -24,6 +24,7 @@ import { dealStory, pickBluff, randomFrom, tellStory } from "./lib/puzzle-story.
 const FILE = fileURLToPath(import.meta.url);
 const BANK = path.resolve(path.dirname(FILE), "../frontend/scripts/puzzle/puzzle-bank.js");
 const WEEK = 7;
+const YEAR = 52; // 周
 const ROUNDS = 80; // 每道题从多少道合格的题里挑
 const SHORTLIST = 10; // 再留下几道，和前几天的比过以后定一道
 
@@ -43,16 +44,18 @@ export const WEEKDAYS = [
 ];
 
 /**
- * 第 index 道题（0 是第一周的周一）该是什么样子。minionRole 是答案里爪牙的角色：同一份名单里轮着来，每一轮打乱顺序。
+ * 第 index 道题（0 是第一周的周一）该是什么样子。minionRole 是答案里爪牙的角色：同一份名单一年里每个角色一样多，顺序打乱。
  * 要先定好再出题；光挑好题的话，有的角色从来不是答案，看名单就能猜。
  */
 export function planFor(index) {
   const week = Math.floor(index / WEEK);
   const { size, day, blanks, minions: lists } = WEEKDAYS[index % WEEK];
   const minions = lists[week % lists.length];
-  const turn = Math.floor(week / lists.length); // 这份名单以前用过几次
-  const seed = [Math.floor(turn / minions.length), index % WEEK, week % lists.length].reduce((sum, part) => sum * 10 + part, 0);
-  return { size, day, blanks, minions, minionRole: randomFrom(seed).shuffle(minions)[turn % minions.length] };
+  const times = YEAR / lists.length; // 这份名单一年用几次
+  const turn = Math.floor(week / lists.length); // 以前用过几次
+  const seed = [Math.floor(turn / times), index % WEEK, week % lists.length].reduce((sum, part) => sum * 10 + part, 0);
+  const roles = randomFrom(seed).shuffle(Array.from({ length: times }, (_, each) => minions[each % minions.length]));
+  return { size, day, blanks, minions, minionRole: roles[turn % times] };
 }
 
 const seatsOf = (puzzle) => puzzle.claims.map((_, index) => index + 1);
@@ -120,11 +123,11 @@ export function grade(puzzle, truth) {
   // 去掉谁的信息答案还是只有一个，那个人的话就是多余的。
   const talkers = seatsOf(puzzle).filter((seat) => puzzle.claims[seat - 1].info.length);
   const needed = talkers.filter((seat) => answers(mute(seat)) > 1).length;
-  // 善良玩家的信息真的不能照单全收：有人中毒，酒鬼得知的不对，间谍被看成了好人。
+  // 善良玩家的信息真的不能照单全收：有人中毒，间谍被看成了好人。
+  // 酒鬼得知的不对不加分：加了，外来者多半就是酒鬼，唯一自称外来者的人几乎都在撒谎，做几周就会发现。
   const { poisoned } = judge(puzzle, truth).world;
-  const drunkIsWrong = truth.drunk && judge(puzzle, { ...truth, drunk: 0 }).problems.some(({ seat }) => seat === truth.drunk);
   const spyIsHidden = truth.minionRole === "spy" && judge(puzzle, { ...truth, minionRole: "scarlet-woman" }).problems.length > 0;
-  const misled = Object.keys(poisoned).length + (drunkIsWrong ? 1 : 0) + (spyIsHidden ? 1 : 0);
+  const misled = Object.keys(poisoned).length + (spyIsHidden ? 1 : 0);
   // 不管谁是恶魔都不可能是真的：一眼看穿，有一个能入手，多了没意思。
   const { sound } = surveyClaims(puzzle);
   const obvious = seatsOf(puzzle).filter((seat) => !sound[seat]).length;

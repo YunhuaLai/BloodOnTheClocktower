@@ -63,7 +63,7 @@ test("题库：整周、不重复，难度跟着星期几走，每道题只有�
 
 test("已经上线的题一道也不能改：换了题，做过的人会看到自己没做过的那一道", () => {
   const digest = createHash("sha256").update(PUZZLES.slice(0, 364).join("\n")).digest("hex");
-  assert.equal(digest, "fa2cd24d26b18d8ca0d4d0919c5a06fe0ae196d661be2cf055dd135e1452acd6");
+  assert.equal(digest, "009af3c6319fb5b4a68b51a9a2795131480e879c280dffa6f31970ef198c5276");
 });
 
 test("爪牙是哪个角色，看名单猜不出来；死了的人里有爪牙，也不比活人多太多", () => {
@@ -86,6 +86,9 @@ test("爪牙是哪个角色，看名单猜不出来；死了的人里有爪牙�
     const times = Object.values(counts);
     assert.ok(Math.max(...times) - Math.min(...times) <= 1, `${key}：${JSON.stringify(counts)}`);
   }
+  // 三个角色不是三周一轮：看了前两周的答案，也推不出第三周是谁。
+  const thursdays = Array.from({ length: 52 }, (_, week) => planFor(week * 7 + 3).minionRole);
+  assert.ok(thursdays.filter((_, week) => week % 3 === 2 && new Set(thursdays.slice(week - 2, week + 1)).size < 3).length > 5);
   const shares = [dead, alive].map(({ count, minions }) => minions / count);
   assert.ok(shares.every((share) => share > 0.08 && share < 0.25), shares.join());
 });
@@ -106,21 +109,25 @@ test("没有人把答案直接说出来，也没有人说「别人是我这个�
 test("没有信息的人、自称外来者的人里也有坏人，不然做几天就能猜", () => {
   const silent = { count: 0, evil: 0 };
   const outsiders = { count: 0, evil: 0 };
+  const alone = { count: 0, evil: 0 }; // 八人局、九人局里，只有一个人自称外来者时的那个人
   PUZZLES.forEach((line) => {
     const puzzle = readPuzzle(line);
     const [{ demon, minion }] = solve(puzzle);
-    puzzle.claims.forEach(({ role, info }, index) => {
+    const claimed = puzzle.claims.filter(({ role }) => ROLES[role].type === "outsider");
+    puzzle.claims.forEach((claim, index) => {
       const evil = index + 1 === demon || index + 1 === minion ? 1 : 0;
-      for (const [group, belongs] of [[silent, !info.length], [outsiders, ROLES[role].type === "outsider"]]) {
+      const only = puzzle.size > 7 && claimed.length === 1 && claimed[0] === claim;
+      for (const [group, belongs] of [[silent, !claim.info.length], [outsiders, claimed.includes(claim)], [alone, only]]) {
         if (!belongs) continue;
         group.count += 1;
         group.evil += evil;
       }
     });
   });
-  const [ofSilent, ofOutsiders] = [silent, outsiders].map(({ count, evil }) => evil / count);
+  const [ofSilent, ofOutsiders, ofAlone] = [silent, outsiders, alone].map(({ count, evil }) => evil / count);
   assert.ok(ofSilent > 0.15 && ofSilent < 0.35, `没有信息的 ${ofSilent}`);
   assert.ok(ofOutsiders > 0.1 && ofOutsiders < 0.35, `自称外来者的 ${ofOutsiders}`);
+  assert.ok(ofAlone > 0.1 && ofAlone < 0.35, `唯一自称外来者的 ${ofAlone}`);
 });
 
 test("求解器和暴力枚举的结果一样：题库里的题，和改掉一两处的题", () => {
@@ -225,6 +232,8 @@ test("占卜师：红鲱鱼可能是谁，中毒也能解释的话算不算只�
   assert.deepEqual(story("71p F123+ R S K V Y M", "6 7 p 0"), [[2, 3], {}, false], "先说红鲱鱼；说成中毒也行，就不止一种说法");
   assert.deepEqual(story("71p F123+ E12 S K V Y M", "6 7 p 0"), [[2, 3], { 1: 2 }, true], "毒了 2 号，就不能再毒 1 号");
   assert.deepEqual(story("72p F123+245- R S C10 K V Y", "6 7 p 0"), [[2, 3], { 1: 4 }, true], "说不通的那几种红鲱鱼不算一种说法");
+  assert.deepEqual(story("71s F123+ R S K V Y M", "6 2 s 0"), [[3], {}, true], "间谍也行，有好人说得通时不提他");
+  assert.deepEqual(story("72s F123+234- R S K V Y M", "6 2 s 0"), [[2], {}, true], "只能是间谍");
 });
 
 test("夜里和白天的能力：送葬者、守鸦人、僧侣、士兵、猎手、圣徒", () => {
@@ -283,6 +292,7 @@ test("题库里不认识的角色要报错，不能悄悄画成空白", () => {
 
 test("出题：真相总在求解器找到的答案里；同一道题每次出的都一样", () => {
   const random = randomFrom(20261225);
+  let betrayed = 0;
   for (let count = 0; count < 400; count += 1) {
     const plan = planFor(count);
     const story = dealStory(plan, random);
@@ -298,9 +308,39 @@ test("出题：真相总在求解器找到的答案里；同一道题每次出�
     assert.deepEqual(readPuzzle(line), puzzle, line);
     assert.ok(answersOf(puzzle).includes([truth.demon, truth.minion, truth.minionRole, truth.drunk].join("-")), `${line}：${JSON.stringify(truth)}`);
     assert.ok(stands(puzzle, truth, { strict: true }), `${line} 靠有争议的判法才成立：${JSON.stringify(truth)}`);
+    if (puzzle.events.some(({ type, seat }) => type === "death" && seat === truth.minion)) betrayed += 1;
   }
+  assert.ok(betrayed > 10, `恶魔有时杀自己的爪牙，不然死在夜里的一定不是爪牙：${betrayed} 次`);
   const first = shortlist(0, 3);
   assert.deepEqual(first, shortlist(0, 3));
   first.forEach(({ line }) => assert.equal(solve(readPuzzle(line)).length, 1, line));
   assert.notEqual(choose(first, [first[0].line]), first[0].line, "昨天刚出过的样子往后排");
+});
+
+test("出题：恶魔每晚都要选人，还没有人死过时夜里一定有人死，除非僧侣护住了爪牙", () => {
+  const random = randomFrom(3);
+  let quiet = 0;
+  for (let count = 0; count < 1000; count += 1) {
+    const { puzzle, truth } = tellStory(dealStory(planFor(5), random));
+    const { aliveBefore, killed } = readTimeline(puzzle);
+    const guarded = (night) => puzzle.claims.some(({ info }) => info.some((each) => each.type === "guard" && each.night === night && each.seat === truth.minion));
+    for (let night = 2; night <= puzzle.day; night += 1) {
+      if (killed[night]) continue;
+      quiet += 1;
+      assert.ok(aliveBefore[night].length < puzzle.size || guarded(night), writePuzzle(puzzle));
+    }
+  }
+  assert.ok(quiet > 50, `有人死了以后，恶魔可以去选死人：${quiet} 夜没人死`);
+});
+
+test("出题：场上只有陌客时，图书管理员说错了也不会说「没有外来者」：那可能是真话，揭晓时说不清", () => {
+  const heardNone = (outsider) => {
+    const roles = ["librarian", "imp", "poisoner", outsider, "chef", "washerwoman", "monk", "soldier"];
+    const claims = roles.map((role) => ({ imp: "virgin", poisoner: "mayor" })[role] || role);
+    return Array.from({ length: 300 }, (_, round) => tellStory({
+      size: 8, day: 1, minions: ["poisoner"], roles, claims, seeds: roles.map((_, index) => round * 8 + index), eventSeed: round,
+    }).puzzle.claims[0].info[0].type).filter((type) => type === "none").length;
+  };
+  assert.equal(heardNone("recluse"), 0);
+  assert.ok(heardNone("saint") > 5);
 });

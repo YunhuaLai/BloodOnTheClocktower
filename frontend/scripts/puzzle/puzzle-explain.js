@@ -129,7 +129,7 @@ export function rebut(puzzle, demon, minion) {
   const setting = [];
   if (puzzle.minions.length > 1) setting.push(`${minion} 号是${roleName(world.minionRole)}`);
   if (world.drunk) setting.push(`${world.drunk} 号是酒鬼`);
-  if (world.herrings.length) setting.push(`${listOr(world.herrings)}是红鲱鱼`);
+  if (world.herrings.length) setting.push(world.herrings.includes(minion) ? "间谍被当成了红鲱鱼" : `${listOr(world.herrings)}是红鲱鱼`);
   Object.entries(world.poisoned).forEach(([night, seat]) => setting.push(`第 ${night} 夜 ${seat} 号中毒`));
   return { demon, minion, setting: setting.join("，"), problems: problems.map((problem) => tellProblem(problem, puzzle, world)) };
 }

@@ -72,6 +72,7 @@ test("第一条提示：一个人不可能是真的、两个人不可能都是�
   assert.equal(start("71p C12 R V K S Y M", 1, 6), "先看 1 号：不管谁是恶魔，1 号说的都不可能是真的。1 号要么是邪恶玩家，要么中了毒。");
   assert.equal(start("81w C12 R V K S Y M L", 6, 7), "先看 1 号：不管谁是恶魔，1 号说的都不可能是真的。1 号要么是邪恶玩家，要么是酒鬼。");
   assert.equal(start("81p C12 R V K S Y M L", 6, 7), "先看 1 号：不管谁是恶魔，1 号说的都不可能是真的。1 号要么是邪恶玩家，要么中了毒或是酒鬼。");
+  assert.equal(start("71pn b t t C12 V K S", 4, 2), "先看 4 号：不管谁是恶魔，4 号说的都不可能是真的。4 号要么是邪恶玩家，要么是酒鬼。", "外来者这么多，爪牙只能是男爵，不会有人中毒");
   assert.equal(start("81w W R S V t K Y M / x15", 4, 5), "先看 5 号：不管谁是恶魔，5 号都不可能是能力正常的圣徒。5 号一定是邪恶玩家。", "自称外来者的不会是酒鬼");
   assert.equal(start("72w U25w R S V K Y M / x15", 6, 5), "先看 1 号和 5 号：两个人说的不可能都是真的。其中一定有邪恶玩家。");
   assert.equal(start("82p U25p R S V K Y M L / x15", 6, 5), "先看 1 号和 5 号：两个人说的不可能都是真的。要么有人说谎，要么有人中了毒或是酒鬼。");
@@ -166,6 +167,8 @@ test("对不上的地方，每种说法都写对人、对夜晚、对理由；�
     ["72w F126- R S K V Y M", 6, 7, "", "占卜师 1 号第 1 夜说「查 2、6 号：没有恶魔」，可是 6 号就是恶魔"],
     ["72w U25w R S V K Y M / x15", 6, 7, "", "送葬者 1 号第 2 夜说「被处决的 5 号是红唇女郎」，可是 5 号是士兵"],
     ["72w W R26Y S V K Y M / d22", 6, 7, "", "守鸦人 2 号第 2 夜说「查看 6 号：是镇长」，可是 6 号是小恶魔"],
+    ["72s F123+234- R S K V Y M", 6, 2, "间谍被当成了红鲱鱼"],
+    ["72sn F123+234- R S K V Y M", 6, 2, "2 号是间谍，间谍被当成了红鲱鱼"],
     ["81pn E12 S V K Y M W r", 4, 6, "6 号是投毒者，第 1 夜 1 号中毒"],
     ["82pn E1222 C10 V K Y M W r / x13", 4, 6, "6 号是投毒者，第 1 夜 1 号中毒，第 2 夜 1 号中毒"],
     ["81w E12 S V K Y M W R", 4, 6, "1 号是酒鬼"],
@@ -235,12 +238,12 @@ test("讲解说的都是事实：谁是什么身份、谁挨着谁、几个坏�
       const assumed = bestCase(puzzle, demon + 1, minion + 1).world;
       const { setting, problems } = rebut(puzzle, demon + 1, minion + 1);
       assert.deepEqual(wrongFacts(setting, puzzle, assumed, 0, used), [], `${name}：${setting}`);
-      assert.deepEqual([/号是酒鬼/, /是红鲱鱼/].map((pattern) => pattern.test(setting)), [assumed.drunk > 0, assumed.herrings.length > 0], `${name}：${setting}`);
+      assert.deepEqual([/号是酒鬼/, /红鲱鱼/].map((pattern) => pattern.test(setting)), [assumed.drunk > 0, assumed.herrings.length > 0], `${name}：${setting}`);
       assert.equal(setting.split("中毒").length - 1, Object.keys(assumed.poisoned).length, `${name}：${setting}`);
       problems.forEach((text) => assert.deepEqual(wrongFacts(text, puzzle, assumed, speakerOf(text), used), [], `${name}：${text}`));
     }));
   }
-  assert.equal(used.size, 31, `每种说法都遇到过：${[...used].join("、")}`);
+  assert.equal(used.size, 32, `每种说法都遇到过：${[...used].join("、")}`);
 });
 
 test("数大家的话有几种情况下是真的：靠中毒才说得通的不算", () => {
