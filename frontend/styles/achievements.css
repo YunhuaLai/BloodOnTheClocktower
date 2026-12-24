@@ -1,4 +1,4 @@
-/* 成长档案（「我的」页）：成就墙、每日推理；以及对局页弹出的「解锁成就」提示。颜色全部来自 theme.css。 */
+/* 成长档案（「我的」页）的成就墙，以及「解锁成就」提示。每日推理的入口在 puzzle.css。颜色全部来自 theme.css。 */
 
 .club-stats { margin-top: 14px; }
 .club-status:empty { display: none; }

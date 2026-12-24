@@ -10,9 +10,11 @@ import { currentStreak, puzzleIndex } from "./puzzle-days.js";
 // 旧档案没有 puzzles。
 const readPuzzles = ({ puzzles }) => (puzzles && typeof puzzles === "object" ? puzzles : {});
 
-/** 一道题的进度，没做过是空的。 */
+/** 一道题的进度。次数会直接写进页面，存档写坏了、不是数字的当 0。 */
 export function readProgress(space, day) {
-  return readOverview(space).puzzles[day] || {};
+  const progress = readOverview(space).puzzles[day] || {};
+  const [tries, hints] = [progress.tries, progress.hints].map((count) => Number(count) || 0);
+  return { ...progress, tries, hints };
 }
 
 /** { days, puzzles, streak, total }。档案坏了或读不到就当没有记录，页面照样能玩。 */

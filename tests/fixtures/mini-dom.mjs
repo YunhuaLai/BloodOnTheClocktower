@@ -19,6 +19,7 @@ export class MiniElement {
       contains: (name) => this.className.split(/\s+/).includes(name),
       add: (...names) => { this.className = [...new Set([...this.className.split(/\s+/).filter(Boolean), ...names])].join(" "); },
       remove: (...names) => { this.className = this.className.split(/\s+/).filter((name) => !names.includes(name)).join(" "); },
+      toggle: (name, on) => this.classList[on ? "add" : "remove"](name),
     };
   }
 
@@ -30,6 +31,12 @@ export class MiniElement {
   get textContent() { return this.children.map((child) => (typeof child === "string" ? child : child.textContent)).join(""); }
   set textContent(text) { this.children = text === "" ? [] : [String(text)]; }
   set innerHTML(html) { this.children = []; parse(html, this); }
+  set outerHTML(html) {
+    const holder = new MiniElement("div", this.page);
+    parse(html, holder);
+    holder.children.forEach((child) => { child.parent = this.parent; });
+    this.parent.children.splice(this.parent.children.indexOf(this), 1, ...holder.children);
+  }
 
   get value() {
     if (this.chosen !== undefined || this.tag !== "select") return this.chosen ?? this.getAttribute("value") ?? "";

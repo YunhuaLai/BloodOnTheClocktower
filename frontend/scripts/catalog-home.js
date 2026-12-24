@@ -1,7 +1,7 @@
 import { ensureNotesState, getNotesSpaceId, onNotesSpaceChange, onNotesUnreadChange } from "./notes-state.js";
 import { describeUnreadGames, renderUnreadNotice } from "./notes/notes-unread-notice.js";
 import { formatPhaseLabel, getAliveCount, getTotalPlayerCount } from "./notes/notes-core.js";
-import { renderPuzzleCard } from "./puzzle/puzzle-card.js";
+import { refreshPuzzleCard, renderPuzzleCard } from "./puzzle/puzzle-card.js";
 import { scrollToHash } from "./router.js";
 import { app, roleTypeOrder, state, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
@@ -225,4 +225,8 @@ onNotesSpaceChange(() => {
 });
 onNotesUnreadChange(({ added }) => {
   if (added && state.currentPath === "/") renderHome();
+});
+// 首页和「我的」页的入口都由这里更新。
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refreshPuzzleCard(getNotesSpaceId());
 });

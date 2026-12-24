@@ -29,7 +29,7 @@
 .puzzle-card.is-done .puzzle-card-action { background: var(--gold-bg); color: var(--gold-ink-strong); }
 .puzzle-stars { color: var(--gold); letter-spacing: 1px; white-space: nowrap; }
 .puzzle-stars i { color: var(--line); font-style: normal; }
-.club-puzzle { padding-block: 16px; }
+.club-puzzle { padding: 16px 0; }
 .club-puzzle h3 { margin: 0 0 10px; font-size: 16px; }
 .club-puzzle .puzzle-card { box-shadow: none; background: var(--surface-2); }
 
@@ -73,18 +73,18 @@
 .puzzle-notice:not(:empty) { padding: 10px 14px; border-radius: 10px; background: var(--gold-bg); color: var(--gold-ink-strong); font-size: 14px; }
 .puzzle-notice a { font-weight: 800; text-decoration: underline; }
 /* 空着时不占位置，也不占一道间距；不能 display: none，不然出现文字时读屏软件不会念。 */
-.puzzle-notice:empty { position: absolute; }
+.puzzle :is(.puzzle-notice, .puzzle-panel, .puzzle-note):empty { position: absolute; }
 .puzzle > div:empty { display: none; }
 
 .puzzle-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px; align-items: start; }
 .puzzle-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .puzzle-brief { display: grid; gap: 4px; font-size: 15px; }
 .puzzle-brief strong { display: block; margin-top: 6px; font-size: 17px; }
-.puzzle summary { width: fit-content; padding-block: 10px; color: var(--red); cursor: pointer; font-size: 14px; font-weight: 700; }
+.puzzle summary { width: fit-content; padding: 11px 0; color: var(--red); cursor: pointer; font-size: 14px; font-weight: 700; }
 .puzzle .puzzle-rules ul { display: grid; gap: 6px; padding-left: 18px; color: var(--muted); font-size: 14px; list-style: disc; }
 
 /* 座位圈 */
-.puzzle-ring { display: block; width: 100%; max-width: 340px; height: auto; margin-inline: auto; }
+.puzzle-ring { display: block; width: 100%; max-width: 340px; height: auto; margin: 0 auto; }
 .puzzle-ring text { fill: var(--ink); font-size: 12px; text-anchor: middle; }
 .puzzle-ring-table { fill: none; stroke: var(--line); stroke-dasharray: 3 6; stroke-width: 2; }
 .puzzle-ring .puzzle-ring-day { font-size: 18px; font-weight: 800; }
@@ -138,8 +138,10 @@
 .puzzle-told span { margin-right: 6px; color: var(--muted); font-size: 13px; }
 .puzzle-silent { color: var(--muted); font-size: 14px; }
 .puzzle-marks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+/* scroll-margin：用键盘走到这里时，不让钉在下方的按钮条挡住。 */
 .puzzle-marks button {
   min-height: 44px;
+  scroll-margin-bottom: 190px;
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -150,21 +152,16 @@
 }
 .puzzle-marks button:hover:not(:disabled) { border-color: var(--ink); }
 .puzzle-marks button[aria-pressed="true"] { border-color: var(--role-color); background: var(--role-color); color: var(--on-fill); }
+.has-panel .puzzle-marks button { scroll-margin-bottom: calc(42vh + 190px); }
 .is-over .puzzle-marks { display: none; }
 
 /* 揭晓以后每个人的真实身份 */
-.puzzle-verdict { padding-top: 10px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 14px; }
-.puzzle-verdict strong {
-  margin-right: 6px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: rgba(var(--blue-rgb), 0.12);
-  color: var(--blue);
-}
-.puzzle-verdict[data-kind="demon"] strong { background: rgba(var(--red-rgb), 0.12); color: var(--red); }
-.puzzle-verdict[data-kind="minion"] strong { background: rgba(var(--green-rgb), 0.14); color: var(--green); }
-.puzzle-verdict[data-kind="drunk"] strong { background: rgba(var(--outsider-rgb), 0.16); color: var(--outsider); }
-.puzzle-verdict[data-kind="poisoned"] strong { background: var(--gold-bg); color: var(--gold-ink); }
+.puzzle .puzzle-verdict { padding-top: 10px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 14px; }
+.puzzle-verdict strong { margin-right: 6px; padding: 1px 7px; border: 1px solid currentColor; border-radius: 6px; color: var(--blue); }
+.puzzle-verdict[data-kind="demon"] strong { color: var(--red); }
+.puzzle-verdict[data-kind="minion"] strong { color: var(--green); }
+.puzzle-verdict[data-kind="drunk"] strong { color: var(--outsider); }
+.puzzle-verdict[data-kind="poisoned"] strong { color: var(--gold-ink); }
 
 /* 提交、提示：钉在屏幕下方，翻看别人的话时也够得着。 */
 .puzzle-bar {
@@ -201,7 +198,6 @@
 .puzzle-score { display: flex; gap: 28px; color: var(--muted); font-size: 13px; }
 .puzzle-score b { display: block; color: var(--ink); font-size: 26px; line-height: 1.2; }
 .puzzle-note { color: var(--muted); font-size: 13px; }
-.puzzle-note:empty { display: none; }
 .puzzle-explain { display: grid; gap: 12px; }
 .puzzle-explain > p { color: var(--muted); font-size: 14px; }
 .puzzle-others { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -218,7 +214,8 @@
 .puzzle .puzzle-roles ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
 .puzzle-roles li { font-size: 14px; }
 .puzzle-roles li p { color: var(--muted); }
-.puzzle-roles a { text-decoration: underline; text-underline-offset: 3px; }
+/* 上下各让出一截，手指好点，又不撑开行距。 */
+.puzzle-roles a { display: inline-block; margin: -13px 0; padding: 13px 0; text-decoration: underline; text-underline-offset: 3px; }
 
 /* 往日题 */
 .puzzle-archive { display: grid; gap: 12px; max-width: 460px; }
@@ -252,6 +249,7 @@ a.puzzle-day:hover { border-color: var(--ink); }
   .puzzle-nav { justify-content: flex-start; margin-top: 8px; }
   /* 手机底部是导航栏，按钮条放在它上面。 */
   .puzzle-bar { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .puzzle-bar .puzzle-bar-row button { padding: 8px 12px; }
   .puzzle-try { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .puzzle-try label { flex-wrap: wrap; }
 }

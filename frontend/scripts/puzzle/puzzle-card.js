@@ -21,7 +21,7 @@ export function renderPuzzleCard(space, today = localDay()) {
   const { puzzles, streak } = readOverview(space, today);
   const { done, action } = describeState(puzzles[today] || {});
   const { date, weekday } = describeDay(today);
-  return `<a class="puzzle-card${done ? " is-done" : ""}" href="/puzzle" data-link>
+  return `<a class="puzzle-card${done ? " is-done" : ""}" data-day="${today}" href="/puzzle" data-link>
     <span class="puzzle-card-body">
       <strong>第 ${index + 1} 题 ${renderStars(today)}</strong>
       <span>${date}，${weekday}${streak ? ` · 连续 ${streak} 天` : ""}</span>
@@ -29,4 +29,10 @@ export function renderPuzzleCard(space, today = localDay()) {
     </span>
     <span class="puzzle-card-action">${action}</span>
   </a>`;
+}
+
+/** 页面开着过了一夜，切回来时把入口换成新的一天。 */
+export function refreshPuzzleCard(space) {
+  const card = document.querySelector(".puzzle-card");
+  if (card && card.dataset.day !== localDay()) card.outerHTML = renderPuzzleCard(space);
 }

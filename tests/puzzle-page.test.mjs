@@ -11,7 +11,7 @@ import { createPage } from "./fixtures/mini-dom.mjs";
 const RealDate = Date;
 const CLUB = "player-profile:v1:guest:club";
 const storage = new Map();
-let full = false; // 存储满了
+let room = Infinity; // 还存得下几次；0 就是存储满了
 let now = new RealDate(2026, 11, 25, 12).getTime(); // 本机时间，第 5 题那天
 
 globalThis.Date = class extends RealDate {
@@ -22,15 +22,18 @@ globalThis.window = {
   location: { origin: "https://site.example", search: "", pathname: "/puzzle" },
   localStorage: {
     getItem: (key) => storage.get(key) ?? null,
-    setItem: (key, value) => { if (full) throw new Error("QuotaExceededError"); storage.set(key, value); },
+    setItem: (key, value) => { if (room <= 0) throw new Error("QuotaExceededError"); room -= 1; storage.set(key, value); },
     removeItem: (key) => storage.delete(key),
   },
-  setTimeout: () => 0, clearTimeout: () => {}, addEventListener: () => {},
+  setTimeout: () => 0, clearTimeout: () => {}, addEventListener: () => {}, scrollTo: () => {},
   matchMedia: () => ({ matches: false }),
 };
-globalThis.document = createPage().document;
+const site = createPage(); // 首页画在这一页上，别的测试各开各的
+globalThis.document = site.document;
 const { mountPuzzle } = await import("../frontend/scripts/routes/puzzle.js");
 const { renderPuzzleCard } = await import("../frontend/scripts/puzzle/puzzle-card.js");
+const { renderHome } = await import("../frontend/scripts/catalog-home.js");
+const { club } = await import("../frontend/scripts/routes/club.js");
 const { state } = await import("../frontend/scripts/state.js");
 const { switchNotesSpace } = await import("../frontend/scripts/notes-state.js");
 
@@ -41,7 +44,7 @@ const readClub = () => JSON.parse(storage.get(CLUB) || "null");
 /** 打开一天的题，返回这一页和几个常用的动作。 */
 function open({ day = "", when = at(12, 25), keep = false, confirm = true } = {}) {
   if (!keep) storage.clear();
-  full = false;
+  room = Infinity;
   now = when;
   const page = createPage();
   const asked = [];
@@ -97,17 +100,15 @@ test("标记：恶魔和爪牙各只有一个，再点一次取消，换人就�
   again.leave();
 });
 
-test("交错了说明哪里不对，改了才能再交；答对了记进连续天数，解锁成就，再打开还是解开的样子", () => {
+test("交错了说明哪里不对；答对了记进连续天数，解锁成就，再打开还是解开的样子", () => {
   const view = open();
   const answer = answerOf("2026-12-25");
   view.answer(wrongMinion(answer, 8));
   assert.match(view.text("[data-panel]"), /^不对。恶魔是 \d 号、爪牙是 \d 号的话.*有 \d+ 处对不上：/);
-  assert.equal(view.action("submit").disabled, true, "同一个答案不用再交一次");
   assert.equal(readClub().puzzles["2026-12-25"].tries, 1);
   assert.deepEqual(readClub().days, []);
 
   view.mark(answer.minion, "m");
-  assert.equal(view.find("[data-panel]").hidden, true, "一改标记，上一次的理由就收起来");
   view.action("submit").click();
   assert.equal(view.text("#puzzle-result"), "解开了！");
   assert.match(view.text(".puzzle-result"), /第 2 次答对，没看提示/);
@@ -126,6 +127,42 @@ test("交错了说明哪里不对，改了才能再交；答对了记进连续�
   assert.equal(again.find(".puzzle").classList.contains("is-over"), true);
   assert.doesNotMatch(again.text(".puzzle-result"), /补做/);
   again.leave();
+});
+
+test("错答案的理由：不改答案就一直在，也能收起来；没改就再交，只是再看一遍，不多算一次", () => {
+  const view = open();
+  const answer = answerOf("2026-12-25");
+  const wrong = wrongMinion(answer, 8);
+  const other = [1, 2, 3, 4].find((seat) => ![answer.demon, answer.minion, wrong.minion].includes(seat));
+  const tries = () => readClub().puzzles["2026-12-25"].tries;
+  const reason = () => view.text("[data-panel]");
+  view.answer(wrong);
+  const first = reason();
+  const node = view.find("[data-panel] p");
+  const hasPanel = () => view.find(".puzzle").classList.contains("has-panel");
+  assert.match(first, /^不对。/);
+  assert.equal(view.action("submit").disabled, false, "变灰的话，键盘的焦点会丢");
+  view.mark(other, "g");
+  assert.equal(view.find("[data-panel] p"), node, "给别人标善良，答案没变，理由原样留着，不重画（不然读屏软件会再念一遍）");
+  assert.equal(hasPanel(), true);
+
+  assert.equal(view.text('[data-action="hints"]'), "收起");
+  view.action("hints").click();
+  assert.equal(reason(), "");
+  assert.equal(hasPanel(), false);
+  assert.equal(view.text('[data-action="hints"]'), "提示");
+  view.action("submit").click();
+  assert.equal(reason(), first);
+  assert.equal(tries(), 1);
+
+  view.mark(answer.minion, "m");
+  assert.equal(reason(), "", "答案改了，那条理由就不作数了");
+  view.mark(wrong.minion, "m");
+  assert.equal(reason(), "", "改回来要再交一次才看得到");
+  view.action("submit").click();
+  assert.equal(reason(), first);
+  assert.equal(tries(), 1);
+  view.leave();
 });
 
 test("题库用完了从头再来：题目是第 1 题的，日期、星期和第几题照常往后数", () => {
@@ -176,17 +213,20 @@ test("页面开着过了零点：回来时告诉他有新的题，离开页面�
 test("提示一条一条看，看过的记下来；看答案要先确认，看了就不算解开", () => {
   const view = open();
   view.action("hints").click();
-  assert.equal(view.action("hints").getAttribute("aria-expanded"), "true");
   assert.equal(view.page.app.querySelectorAll("[data-panel] li").length, 0, "打开面板不等于看了提示");
   assert.equal(readClub(), null);
   view.action("more-hint").click();
+  assert.equal(view.page.focused, view.action("more-hint"), "按钮重画了，焦点还在它上面");
   view.action("more-hint").click();
-  assert.equal(view.page.app.querySelectorAll("[data-panel] li").length, 2);
+  view.mark(1, "g");
+  assert.equal(view.page.app.querySelectorAll("[data-panel] li").length, 2, "标记的时候提示还在");
   assert.equal(readClub().puzzles["2026-12-25"].hints, 2);
   view.action("more-hint").click();
   assert.equal(view.action("more-hint"), null, "只有三条");
+  assert.equal(view.page.focused, view.action("hints"));
   view.action("hints").click();
-  assert.equal(view.find("[data-panel]").hidden, true);
+  assert.equal(view.text("[data-panel]"), "");
+  view.mark(1, "g");
   view.leave();
 
   const unsure = open({ keep: true, confirm: false });
@@ -202,8 +242,9 @@ test("提示一条一条看，看过的记下来；看答案要先确认，看�
   view2.action("reveal").click();
   assert.equal(view2.text("#puzzle-result"), "答案");
   assert.equal(view2.action("share"), null);
+  assert.doesNotMatch(view2.text(".puzzle-result"), /连续天数|补做/);
   const club = readClub();
-  assert.deepEqual([club.days, club.puzzles["2026-12-25"]], [[], { hints: 3, revealed: true }]);
+  assert.deepEqual([club.days, club.puzzles["2026-12-25"]], [[], { hints: 3, marks: "", revealed: true }]);
   assert.deepEqual(club.unlocked, {});
   assert.match(view2.find('.puzzle-day[aria-current="page"]').getAttribute("aria-label"), /看过答案$/);
   view2.leave();
@@ -224,16 +265,25 @@ test("还没到的日子、第一题之前的日子和乱写的日期都没有�
 
 test("存不进去也能玩，只是说明一声；档案坏了不覆盖它", () => {
   const view = open();
-  full = true;
-  view.answer(answerOf("2026-12-25"));
-  assert.match(view.text("[data-notice]"), /没能存下进度/);
+  const answer = answerOf("2026-12-25");
+  room = 0;
+  view.mark(answer.demon, "d");
+  assert.match(view.text("[data-panel]"), /没能存下进度/);
+  room = Infinity;
+  view.mark(answer.minion, "m");
+  assert.equal(view.text("[data-panel]"), "", "后来存下了，就不用再说");
+  room = 1; // 交答案时先记次数，再记解开：后一次才存不下
+  view.action("submit").click();
   assert.equal(view.text("#puzzle-result"), "解开了！");
+  assert.match(view.text(".puzzle-result"), /一次答对，没看提示。\s*这台设备没能存下进度：离开这一页就没了，也算不进连续天数。/);
+  assert.equal(view.find(".puzzle-score"), null, "没存下，数字里没有这一题，不列");
   view.leave();
 
   storage.set(CLUB, "{坏了");
   const broken = open({ keep: true });
   broken.mark(1, "g");
   assert.equal(broken.marked(), "g.......");
+  assert.match(broken.text("[data-panel]"), /没能存下进度/);
   assert.equal(storage.get(CLUB), "{坏了");
   broken.leave();
 });
@@ -248,6 +298,12 @@ test("旧档案只有解开过的日子：照算连续天数；写坏了的进�
   assert.deepEqual(readClub().book, { r001: "玩过" });
   assert.ok(readClub().unlocked["puzzle-streak"]);
   view.leave();
+
+  storage.set(CLUB, JSON.stringify({ days: [], book: {}, puzzles: { "2026-12-25": { solved: "2026-12-25", tries: "<b>9</b>", hints: "<img src=x>" } } }));
+  const spoiled = open({ keep: true });
+  assert.match(spoiled.text(".puzzle-result"), /一次答对，没看提示/);
+  assert.equal(spoiled.page.app.querySelectorAll("img").length, 0, "存档里的字不会当成 HTML");
+  spoiled.leave();
 });
 
 test("往日题：能翻的只有有题的月份，每一天写明做没做过", () => {
@@ -261,6 +317,19 @@ test("往日题：能翻的只有有题的月份，每一天写明做没做过",
   assert.equal(cells().length, 11, "12 月 21 日到 31 日");
   assert.equal(cells()[0].getAttribute("href"), `/puzzle?day=${FIRST_DAY}`);
   assert.equal(view.find('[data-month="-1"]').disabled, true);
+  assert.equal(view.text("[data-month-status]"), "2026 年 12 月", "读屏软件念得到翻到了哪个月");
+  view.leave();
+});
+
+test("往日题：正在做的这一天跟着变；开着过了零点，点它还是这一天", () => {
+  const view = open();
+  const today = () => view.find('.puzzle-day[aria-current="page"]');
+  assert.match(today().getAttribute("aria-label"), /没做过$/);
+  view.mark(1, "g");
+  assert.match(today().getAttribute("aria-label"), /做了一半$/);
+  view.mark(1, "g");
+  assert.match(today().getAttribute("aria-label"), /没做过$/);
+  assert.equal(today().getAttribute("href"), "/puzzle?day=2026-12-25");
   view.leave();
 });
 
@@ -301,6 +370,26 @@ test("换了玩家空间：换成那个人的进度", (t) => {
   view.leave();
   switchNotesSpace("");
   assert.equal(view.marked(), ".gg.....", "离开页面后不再重画");
+});
+
+test("换了玩家空间：上一个人交过的答案、打开着的面板、没存下的提醒都不带过来", (t) => {
+  t.after(() => switchNotesSpace(""));
+  const view = open();
+  const wrong = wrongMinion(answerOf("2026-12-25"), 8);
+  view.answer(wrong);
+  const before = view.text("[data-panel]");
+  switchNotesSpace("user-1");
+  assert.deepEqual([view.text("[data-panel]"), view.text('[data-action="hints"]')], ["", "提示"]);
+  view.answer(wrong);
+  assert.equal(view.text("[data-panel]"), before, "同样的理由，也要重新写上去");
+  assert.equal(JSON.parse(storage.get("player-profile:v1:user-1:club")).puzzles["2026-12-25"].tries, 1);
+  room = 0;
+  view.mark(4, "g");
+  assert.match(view.text("[data-panel]"), /^不对。.*没能存下进度/);
+  room = Infinity;
+  switchNotesSpace("");
+  assert.equal(view.text("[data-panel]"), "");
+  view.leave();
 });
 
 test("分享：手机上开系统的分享面板，取消就算了；别处复制，复制不了也说一声", async (t) => {
@@ -355,6 +444,38 @@ test("首页和「我的」页的入口：写明今天做到哪里了；设备�
   for (const wrong of ["2026-12-20", "12/25/2026", "Invalid Date"]) assert.equal(card(null, wrong), "", wrong);
   storage.set(CLUB, "{坏了");
   assert.match(renderPuzzleCard("", "2026-12-25"), /开始推理/);
+});
+
+test("首页和「我的」页都有入口；页面开着过了一夜，切回来换成新的一天", () => {
+  storage.clear();
+  globalThis.document = site.document;
+  const cards = () => site.app.querySelectorAll(".puzzle-card").map((card) => card.textContent.replace(/\s+/g, " ").trim().slice(0, 5));
+  const draws = {
+    首页: renderHome,
+    我的: () => {
+      const root = document.createElement("section");
+      site.app.innerHTML = "";
+      site.app.append(root);
+      club(root, "", []);
+    },
+  };
+  for (const [name, draw] of Object.entries(draws)) {
+    now = at(12, 25);
+    draw();
+    assert.deepEqual(cards(), ["第 5 题"], name);
+    const [card] = site.app.querySelectorAll(".puzzle-card");
+    site.emit("visibilitychange");
+    assert.equal(site.app.querySelectorAll(".puzzle-card")[0], card, "同一天不用重画");
+    now = at(12, 26, 8);
+    site.document.hidden = true;
+    site.emit("visibilitychange");
+    assert.deepEqual(cards(), ["第 5 题"], "切走的时候不管");
+    site.document.hidden = false;
+    site.emit("visibilitychange");
+    assert.deepEqual(cards(), ["第 6 题"], name);
+  }
+  site.app.innerHTML = "";
+  site.emit("visibilitychange");
 });
 
 test("角色能力展开时才去取；取不到也列出名字和链接", async (t) => {

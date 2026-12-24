@@ -12,8 +12,8 @@ import { roleName } from "../puzzle/puzzle-roles.js";
 import { solve } from "../puzzle/puzzle-solver.js";
 import { countsAsOnTime, readOverview, readProgress, saveProgress, saveSolved } from "../puzzle/puzzle-store.js";
 import {
-  NO_MARK, listDead, readMarks, renderArchive, renderBrief, renderExplanation, renderHead, renderHints, renderRebuttal,
-  renderResult, renderRing, renderRoles, renderSeats, renderTimeline, shareText, shiftMonth,
+  NO_MARK, UNSAVED, listDead, readMarks, renderArchive, renderBrief, renderExplanation, renderHead, renderHints,
+  renderRebuttal, renderResult, renderRing, renderRoles, renderSeats, renderTimeline, shareText, shiftMonth,
 } from "../puzzle/puzzle-view.js";
 import { state } from "../state.js";
 import { copyText } from "./team-share.js";
@@ -43,12 +43,16 @@ export function mountPuzzle(app) {
   const root = document.createElement("div");
   let progress = {};
   let marks = [];
-  let rejected = ""; // 刚交过的错答案，没改之前不用再交一次
+  let saved = true; // 最近一次有没有存下
+  let rejected = ""; // 刚交过的错答案：没改就再交，只是再看一遍理由，不多算一次
+  let open = ""; // 按钮条上面打开着什么："hints" 提示，"reason" 刚才那个答案错在哪
+  let panel = ""; // 那里现在的内容
   let month = day.slice(0, 7);
 
   const find = (selector) => root.querySelector(selector);
   const isOver = () => Boolean(progress.solved || progress.revealed);
   const chosen = () => ({ demon: marks.indexOf("d") + 1, minion: marks.indexOf("m") + 1 });
+  const isRejected = () => rejected === `${chosen().demon}-${chosen().minion}`;
   const goTo = (selector) => {
     const heading = find(selector);
     heading?.focus({ preventScroll: true });
@@ -57,18 +61,16 @@ export function mountPuzzle(app) {
 
   function save(change) {
     progress = { ...progress, ...change };
-    if (!saveProgress(getNotesSpaceId(), day, change)) warnUnsaved();
-  }
-
-  function warnUnsaved() {
-    find("[data-notice]").textContent = "这台设备没能存下进度，关掉页面后要从头再来。";
+    saved = saveProgress(getNotesSpaceId(), day, change);
+    drawArchive();
   }
 
   // 换了玩家空间也会重画：上一个人做到哪里、解开没有，都不带过来。
   function draw() {
     progress = readProgress(getNotesSpaceId(), day);
     marks = readMarks(progress.marks, puzzle.size);
-    rejected = "";
+    saved = true;
+    rejected = open = "";
     root.className = "puzzle";
     root.innerHTML = `${renderHead(day, openedOn)}
       <p class="puzzle-notice" data-notice role="status"></p>
@@ -79,10 +81,10 @@ export function mountPuzzle(app) {
           <h2 class="visually-hidden">大家怎么说</h2>
           <ol class="puzzle-seats">${renderSeats(puzzle, dead)}</ol>
           <div class="puzzle-bar" data-bar>
-            <div class="puzzle-panel" data-panel role="status" hidden></div>
+            <div class="puzzle-panel" data-panel role="status"></div>
             <div class="puzzle-bar-row">
               <p data-chosen></p>
-              <button type="button" class="secondary-link" data-action="hints" aria-expanded="false">提示</button>
+              <button type="button" class="secondary-link" data-action="hints">提示</button>
               <button type="button" class="primary-link" data-action="submit">提交</button>
             </div>
           </div>
@@ -90,7 +92,11 @@ export function mountPuzzle(app) {
       </div>
       <div data-explanation></div>
       <details class="puzzle-roles" data-roles><summary>这道题里的角色能力</summary><ul></ul></details>
-      <section class="puzzle-archive"><h2 tabindex="-1" data-archive-title>往日题</h2><div data-archive></div></section>`;
+      <section class="puzzle-archive">
+        <h2 tabindex="-1" data-archive-title>往日题</h2>
+        <div data-archive></div>
+        <p class="visually-hidden" data-month-status role="status"></p>
+      </section>`;
     find("[data-roles]").addEventListener("toggle", showRoles);
     if (isOver()) showEnding();
     sync();
@@ -108,19 +114,17 @@ export function mountPuzzle(app) {
     });
     const { demon, minion } = chosen();
     find("[data-chosen]").textContent = demon || minion ? `恶魔 ${demon || "?"} 号，爪牙 ${minion || "?"} 号` : "标出恶魔和爪牙，再提交";
-    find('[data-action="submit"]').disabled = !demon || !minion || rejected === `${demon}-${minion}`;
+    find('[data-action="submit"]').disabled = !demon || !minion;
+    find('[data-action="hints"]').textContent = open ? "收起" : "提示";
+    let html = "";
+    if (open === "hints") html = renderHints(giveHints(puzzle, truth()), progress.hints);
+    if (open === "reason") html = renderRebuttal(rebut(puzzle, demon, minion), { lead: "<strong>不对。</strong>" });
+    if (!saved) html += `<p class="puzzle-note">${UNSAVED}</p>`;
+    if (html === panel) return; // 没变就不动它，免得读屏软件再念一遍
+    panel = html;
+    find("[data-panel]").innerHTML = html;
+    root.classList.toggle("has-panel", Boolean(html));
   }
-
-  function showPanel(html) {
-    const panel = find("[data-panel]");
-    panel.hidden = !html;
-    panel.innerHTML = html;
-    if (!html || !panel.querySelector('[data-action="reveal"]')) panel.removeAttribute("data-hints");
-    else panel.setAttribute("data-hints", "");
-    find('[data-action="hints"]').setAttribute("aria-expanded", String(panel.hasAttribute("data-hints")));
-  }
-
-  const showHints = () => showPanel(renderHints(giveHints(puzzle, truth()), progress.hints || 0));
 
   function mark(seat, code) {
     const current = marks[seat - 1];
@@ -128,22 +132,21 @@ export function mountPuzzle(app) {
     if (code !== "g") marks = marks.map((each) => (each === code ? NO_MARK : each));
     marks[seat - 1] = current === code ? NO_MARK : code;
     save({ marks: marks.some((each) => each !== NO_MARK) ? marks.join("") : "" });
-    showPanel("");
+    if (open === "reason" && !isRejected()) open = ""; // 答案改了，那条理由就不作数了
     sync();
   }
 
   function submit() {
     const { demon, minion } = chosen();
-    const tries = (progress.tries || 0) + 1;
-    save({ tries });
+    if (!isRejected()) save({ tries: progress.tries + 1 });
     if (demon !== truth().demon || minion !== truth().minion) {
       rejected = `${demon}-${minion}`;
-      showPanel(renderRebuttal(rebut(puzzle, demon, minion), { lead: "<strong>不对。</strong>" }));
+      open = "reason";
       sync();
       return;
     }
     progress = { ...progress, solved: localDay() };
-    if (!saveSolved(getNotesSpaceId(), day, countsAsOnTime(day, openedOn))) warnUnsaved();
+    saved = saveSolved(getNotesSpaceId(), day, countsAsOnTime(day, openedOn));
     finish();
     announceAchievements();
   }
@@ -155,7 +158,6 @@ export function mountPuzzle(app) {
   }
 
   function finish() {
-    showPanel("");
     showEnding();
     sync();
     drawArchive();
@@ -166,7 +168,7 @@ export function mountPuzzle(app) {
     const { days, streak, total } = readOverview(getNotesSpaceId());
     root.classList.add("is-over");
     find("[data-bar]").hidden = true;
-    find("[data-result]").innerHTML = renderResult({ world: truth(), progress, streak, total, onTime: days.includes(day) });
+    find("[data-result]").innerHTML = renderResult({ world: truth(), progress, streak, total, onTime: days.includes(day), saved });
     verdicts(puzzle, truth()).forEach(({ seat, role, kind, text }) => {
       const verdict = find(`[data-seat="${seat}"] [data-verdict]`);
       verdict.hidden = false;
@@ -226,10 +228,15 @@ export function mountPuzzle(app) {
     submit,
     reveal,
     share,
-    hints: () => (find("[data-panel]").hasAttribute("data-hints") ? showPanel("") : showHints()),
+    hints: () => {
+      open = open ? "" : "hints";
+      sync();
+    },
     "more-hint": () => {
-      save({ hints: (progress.hints || 0) + 1 });
-      showHints();
+      save({ hints: progress.hints + 1 });
+      sync();
+      // 按过的那个按钮重画掉了，焦点放到下一条的按钮上。
+      (find('[data-action="more-hint"]') || find('[data-action="hints"]')).focus();
     },
     explain: () => goTo("#puzzle-explain"),
     archive: () => goTo("[data-archive-title]"),
@@ -242,6 +249,7 @@ export function mountPuzzle(app) {
     else if (button?.dataset.month) {
       month = shiftMonth(month, Number(button.dataset.month));
       drawArchive();
+      find("[data-month-status]").textContent = find("[data-month-name]").textContent;
       (find(`[data-month="${button.dataset.month}"]:not(:disabled)`) || find("[data-month]:not(:disabled)"))?.focus();
     } else {
       const seat = event.target.closest("[data-ring]")?.dataset.ring;

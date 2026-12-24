@@ -341,6 +341,13 @@ test("the real frontend: one round for the home page, the notes page on /notes, 
     assert.ok(!home.modules.includes(file), `${file} is not loaded by the home page`);
     assert.ok(notes.modules.includes(file), `${file} is preloaded on /notes`);
   }
+  // The home page draws only the card of the daily puzzle; the bank, the solver and the achievements come with /puzzle.
+  const puzzle = shellPreloads(SHELL_HTML, manifest, "/puzzle");
+  assert.ok(home.modules.includes("scripts/puzzle/puzzle-card.js"));
+  for (const file of ["routes/puzzle.js", "puzzle/puzzle-bank.js", "puzzle/puzzle-solver.js", "achievements/catalog.js"]) {
+    assert.ok(!home.modules.includes(`scripts/${file}`), `${file} is not loaded by the home page`);
+    assert.ok(puzzle.modules.includes(`scripts/${file}`), `${file} is preloaded on /puzzle`);
+  }
   for (const preloads of [home, notes]) {
     assert.ok(!preloads.modules.includes("scripts/main.js"), "the entry is already named by the shell");
     assert.ok(!preloads.modules.includes("scripts/notes/notes-analysis-worker.js"), "the Worker loads on its own");

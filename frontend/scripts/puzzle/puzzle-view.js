@@ -11,9 +11,10 @@ export const MARKS = [
   { code: "d", label: "恶魔" },
 ];
 export const NO_MARK = ".";
+export const UNSAVED = "这台设备没能存下进度：离开这一页就没了，也算不进连续天数。";
 
-export const puzzleHref = (day, today) => (day === today ? "/puzzle" : `/puzzle?day=${day}`);
-
+// 今天的也写明日期：页面开着过了零点，日历上点那一天，还是那一天的题。
+const puzzleHref = (day) => `/puzzle?day=${day}`;
 const roleLink = (key) => `<a data-link href="/roles/${ROLES[key].id}">${roleName(key)}</a>`;
 const either = (names) => (names.length > 1 ? `${names.slice(0, -1).join("、")}或${names[names.length - 1]}` : names[0]);
 
@@ -25,7 +26,7 @@ export function renderHead(day, today) {
     <h1>${date}<small>${weekday}${day === today ? "，今天" : ""}</small></h1>
     ${renderStars(day)}
     <nav class="puzzle-nav" aria-label="换一道题">
-      ${index > 0 ? `<a class="secondary-link" data-link href="${puzzleHref(dayOfPuzzle(index - 1), today)}">前一天</a>` : ""}
+      ${index > 0 ? `<a class="secondary-link" data-link href="${puzzleHref(dayOfPuzzle(index - 1))}">前一天</a>` : ""}
       ${day === today ? "" : `<a class="secondary-link" data-link href="/puzzle">今天的题</a>`}
       <button type="button" class="secondary-link" data-action="archive">往日题</button>
     </nav>
@@ -135,17 +136,20 @@ export function renderHints(hints, used) {
     </div>`;
 }
 
-export function describeRun({ tries = 0, hints = 0 }) {
+export function describeRun({ tries, hints }) {
   return `${tries > 1 ? `第 ${tries} 次答对` : "一次答对"}，${hints ? `看了 ${hints} 条提示` : "没看提示"}`;
 }
 
-export function renderResult({ world, progress, total, streak, onTime }) {
+/** saved：有没有存下。没存下的话，连续天数和累计里都没有这一题，就不列了。 */
+export function renderResult({ world, progress, total, streak, onTime, saved }) {
   const solved = Boolean(progress.solved);
   const answer = `恶魔是 ${world.demon} 号，爪牙是 ${world.minion} 号${roleName(world.minionRole)}。`;
+  const note = !saved ? UNSAVED : solved && !onTime ? "补做的往日题算进累计，不算连续天数。" : "";
   return `<section class="puzzle-result${solved ? " is-solved" : ""}" aria-labelledby="puzzle-result">
     <h2 id="puzzle-result" tabindex="-1">${solved ? "解开了！" : "答案"}</h2>
     <p>${answer}${solved ? `${describeRun(progress)}。` : "看过答案的题不算解开，明天还有新的。"}</p>
-    ${solved ? `<p class="puzzle-score"><span><b>${streak}</b>连续天数</span><span><b>${total}</b>累计解开</span></p>${onTime ? "" : `<p class="puzzle-note">补做的往日题算进累计，不算连续天数。</p>`}` : ""}
+    ${solved && saved ? `<p class="puzzle-score"><span><b>${streak}</b>连续天数</span><span><b>${total}</b>累计解开</span></p>` : ""}
+    ${note && `<p class="puzzle-note">${note}</p>`}
     <div class="puzzle-panel-actions">
       <button type="button" class="primary-link" data-action="explain">看讲解</button>
       ${solved ? `<button type="button" class="secondary-link" data-action="share">分享结果</button>` : ""}
@@ -204,7 +208,7 @@ export function renderArchive(month, { today, day, overview }) {
     const ordinal = puzzleIndex(date);
     if (ordinal < 0 || date > today) return `<span class="puzzle-day is-closed">${index + 1}</span>`;
     const status = statusOf(date, overview);
-    return `<a class="puzzle-day is-${status}" data-link href="${puzzleHref(date, today)}"${date === day ? ` aria-current="page"` : ""}
+    return `<a class="puzzle-day is-${status}" data-link href="${puzzleHref(date)}"${date === day ? ` aria-current="page"` : ""}
       aria-label="${number} 月 ${index + 1} 日，第 ${ordinal + 1} 题，${CELL_STATUS[status]}">${index + 1}</a>`;
   });
   const firstMonth = dayOfPuzzle(0).slice(0, 7);
@@ -214,7 +218,7 @@ export function renderArchive(month, { today, day, overview }) {
   });
   return `<div class="puzzle-month">
       <button type="button" class="secondary-link" data-month="-1" aria-label="上个月"${month <= firstMonth ? " disabled" : ""}>‹</button>
-      <h3 aria-live="polite">${year} 年 ${number} 月</h3>
+      <h3 data-month-name>${year} 年 ${number} 月</h3>
       <button type="button" class="secondary-link" data-month="1" aria-label="下个月"${month >= today.slice(0, 7) ? " disabled" : ""}>›</button>
     </div>
     <div class="puzzle-weekdays" aria-hidden="true">${heads.join("")}</div>
