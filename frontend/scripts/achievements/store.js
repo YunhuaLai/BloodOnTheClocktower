@@ -1,6 +1,22 @@
 // 成长档案（每日推理、角色图鉴、成就解锁记录）在 localStorage 里的存取，按玩家空间分开。
 // 键沿用最早的 "player-profile:v1:<空间>:club"；旧存档没有 unlocked / seen，读出来补成空的。
-import { cleanUnlocked } from "./catalog.js";
+// 首页也用它看今天的每日推理做没做，所以不引用别的模块。
+
+/** 本机日期的写法，localDay 返回的就是它。 */
+export const isDay = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+// 存档里的解锁记录：{ 成就 id: "YYYY-MM-DD" }。不认识的 id 也留着（新版本加的成就，回到旧页面不丢）。
+export function cleanUnlocked(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([id, day]) => id && isDay(day)));
+}
+
+/** 解开过的每日推理是哪几天：当天解开的在 days，补做的往日题只在 puzzles 里（见 puzzle/puzzle-store.js）。 */
+export function solvedPuzzleDays({ days, puzzles } = {}) {
+  const records = puzzles && typeof puzzles === "object" ? puzzles : {};
+  const late = Object.keys(records).filter(day => isDay(records[day]?.solved));
+  return [...new Set([...(Array.isArray(days) ? days : []), ...late])].filter(isDay);
+}
 
 export function clubKey(space) {
   return "player-profile:v1:" + (space || "guest") + ":club";

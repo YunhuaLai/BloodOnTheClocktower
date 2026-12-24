@@ -1,6 +1,7 @@
-import { ensureNotesState, onNotesSpaceChange, onNotesUnreadChange } from "./notes-state.js";
+import { ensureNotesState, getNotesSpaceId, onNotesSpaceChange, onNotesUnreadChange } from "./notes-state.js";
 import { describeUnreadGames, renderUnreadNotice } from "./notes/notes-unread-notice.js";
 import { formatPhaseLabel, getAliveCount, getTotalPlayerCount } from "./notes/notes-core.js";
+import { renderPuzzleCard } from "./puzzle/puzzle-card.js";
 import { scrollToHash } from "./router.js";
 import { app, roleTypeOrder, state, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
@@ -160,6 +161,16 @@ export function renderHomeRecentGames(games) {
   `;
 }
 
+function renderHomePuzzle() {
+  const card = renderPuzzleCard(getNotesSpaceId());
+  return card && `
+    <section class="section puzzle-section" aria-labelledby="puzzleTitle">
+      <h2 class="eyebrow" id="puzzleTitle">每日推理</h2>
+      ${card}
+    </section>
+  `;
+}
+
 export function renderHome() {
   const savedGames = ensureNotesState().games;
   const recentGames = renderHomeRecentGames(savedGames);
@@ -182,7 +193,7 @@ export function renderHome() {
 
       ${recentGames}
     </section>
-
+    ${renderHomePuzzle()}
     <section class="section directory-section" aria-labelledby="directoryTitle">
       <h2 class="eyebrow" id="directoryTitle">查资料</h2>
       <div class="directory-grid">

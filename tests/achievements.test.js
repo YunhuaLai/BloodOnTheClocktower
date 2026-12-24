@@ -150,6 +150,19 @@ test("每日推理：去重、忽略坏日期，连续天数跨月", async (t) =
   assert.equal(catalog.collectFacts({ club: { book: {}, days: [] } }).puzzleStreak, 0);
 });
 
+test("每日推理：补做的往日题算进总数，不算连续；只看过答案、写坏了的不算", async (t) => {
+  const { catalog } = await loadFrontend(t);
+  const facts = catalog.collectFacts({ club: {
+    book: {}, days: ["2026-12-24", "2026-12-25"],
+    puzzles: {
+      "2026-12-22": { solved: "2026-12-25" }, "2026-12-23": { solved: "2026-12-25" }, "2026-12-25": { solved: "2026-12-25" },
+      "2026-12-21": { revealed: true }, "昨天": { solved: "2026-12-25" }, "2026-12-26": null, "2026-12-27": { solved: true },
+    },
+  } });
+  assert.equal(facts.puzzles, 4);
+  assert.equal(facts.puzzleStreak, 2);
+});
+
 test("猜中恶魔沿用详细统计的口径", async (t) => {
   const { catalog } = await loadFrontend(t);
   const game = playerGame({ id: "g", players: 3, phaseType: "day", phaseNumber: 2 });

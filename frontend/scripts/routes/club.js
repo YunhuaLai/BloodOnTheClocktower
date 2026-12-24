@@ -1,4 +1,3 @@
-import {daily} from "./daily.js";
 import {state} from "../state.js";
 import {escapeHtml as h} from "../utils.js";
 import {profiles,saveProfiles,removeProfile} from "../notes/notes-roster.js";
@@ -6,13 +5,12 @@ import {collectFacts,computeAchievements} from "../achievements/catalog.js";
 import {clubKey,localDay,readClub,updateClub} from "../achievements/store.js";
 import {renderAchievements} from "../achievements/render.js";
 import {showAchievementToast} from "../achievements/notify.js";
+import {renderPuzzleCard} from "../puzzle/puzzle-card.js";
 
 // 「我的」页的成长档案：成就墙、每日推理、角色图鉴、本机好友车队。
 // 返回 { update(games), reveal() }：档案页每次重画（云同步拉到新对局等）时用最新的对局重算成就；
 // reveal 展开全部成就并滚到成就墙（/profile#achievements 和解锁提示里的「查看」）。
 export function club(root,space,games){
- const day=localDay();
- const puzzle=daily(day);
  const storage=clubKey(space);
  let data;
  try{data=readClub(storage)}
@@ -22,11 +20,7 @@ export function club(root,space,games){
  <div class="club-stats" data-club-stats></div>
  <p role="status" class="club-status"></p>
  <section class="achievements" id="achievements" aria-labelledby="achievements-title" data-achievements></section>
- <details class="club-puzzle"><summary>每日推理 · ${day}</summary>
- <p>六人中只有一名恶魔和一名爪牙。以下信息全部准确，${puzzle.minion} 号不是恶魔。谁是恶魔？</p>
- <ul class="club-clues">${puzzle.clues.map(c=>`<li>${c.pair.join("、")} 号中有 ${c.value} 名邪恶玩家</li>`).join("")}</ul>
- <div class="club-seats">${[1,2,3,4,5,6].map(n=>`<button type="button" class="secondary-link" data-seat="${n}">${n} 号</button>`).join("")}</div>
- <p data-result role="status"></p></details>
+ <section class="club-puzzle" aria-labelledby="club-puzzle-title"><h3 id="club-puzzle-title">每日推理</h3>${renderPuzzleCard(space)}</section>
  <details><summary>角色图鉴</summary>
  <label>搜索角色 <input type="search"></label>
  <select aria-label="图鉴筛选"><option value="">全部</option><option>玩过</option><option>想玩</option><option>未玩</option></select>
@@ -66,7 +60,7 @@ export function club(root,space,games){
   }
   result.items.forEach(item=>{if(item.isNew)shownNew.add(item.id)});
   const items=result.items.map(item=>({...item,isNew:shownNew.has(item.id)}));
-  el("[data-club-stats]").innerHTML=`<span><b>${facts.puzzles}</b>推理天数</span><span><b>${facts.roles}</b>玩过角色</span><span><b>${items.filter(i=>i.unlocked).length}/${items.length}</b>成就</span>`;
+  el("[data-club-stats]").innerHTML=`<span><b>${facts.puzzles}</b>解开谜题</span><span><b>${facts.roles}</b>玩过角色</span><span><b>${items.filter(i=>i.unlocked).length}/${items.length}</b>成就</span>`;
   const wall=el("[data-achievements]");
   const open=wall.querySelector("[data-achievement-all]")?.open||false;
   const markup=renderAchievements(items,{filter,open});
@@ -80,7 +74,7 @@ export function club(root,space,games){
   if(all)all.open=true;
   wall.scrollIntoView({block:"start"});
  }
- // 解锁用页面顶部的提示（玩家可能正滚在下面的每日推理或图鉴里），其他结果写在状态行。
+ // 解锁用页面顶部的提示（玩家可能正滚在下面的图鉴里），其他结果写在状态行。
  function announce(fresh,done){
   status.textContent=done;
   showAchievementToast(fresh,{onView:reveal});
@@ -88,12 +82,6 @@ export function club(root,space,games){
  function save(change){
   try{data=updateClub(storage,change);return true}
   catch{status.textContent="保存失败，请检查本机存储";return false}
- }
- function solved(){
-  if(data.days.includes(day)){
-   el("[data-result]").textContent="今日已解开！逐条排除人数不符的组合，只剩 "+[puzzle.demon,puzzle.minion].sort().join("、")+" 号。排除 "+puzzle.minion+" 号后，恶魔是 "+puzzle.demon+" 号。";
-   root.querySelectorAll("[data-seat]").forEach(b=>b.disabled=true);
-  }
  }
  function list(){
   const filter=el("select").value;
@@ -121,13 +109,6 @@ export function club(root,space,games){
    el(`[data-achievement-filter="${filter}"]`)?.focus();
    return;
   }
-  if(d.seat){
-   if(+d.seat!==puzzle.demon){el("[data-result]").textContent="再试试，检查每组的邪恶人数。";return}
-   if(save(saved=>({...saved,days:[...new Set([...saved.days,day])]}))){
-    announce(achievements(),"");
-    solved();
-   }
-  }
   try{
    if(d.save!==undefined){
     const name=el("[data-name]").value.trim();
@@ -146,7 +127,7 @@ export function club(root,space,games){
    }
   }catch{status.textContent="操作失败，请检查浏览器权限"}
  };
- achievements();solved();list();friends();
+ achievements();list();friends();
  return {
   update(next){
    current=next;

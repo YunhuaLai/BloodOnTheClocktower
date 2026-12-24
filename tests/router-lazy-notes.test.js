@@ -145,6 +145,30 @@ test("a notes module that cannot be loaded gives a Chinese message and a way bac
   assert.deepEqual(calls.renders, ["/nowhere"]);
 });
 
+test("the daily puzzle is loaded on demand too: a message when it cannot be, cleaned up when it is left", async (t) => {
+  const { app, router, routeFile, calls } = await loadRouter(t);
+  const puzzleFile = path.join(path.dirname(routeFile), "puzzle.js");
+  t.mock.method(console, "error", () => {});
+  fs.rmSync(puzzleFile);
+  window.location.pathname = "/puzzle";
+  await router.renderRoute();
+  assert.equal(document.title, "每日推理加载失败 · 血染钟楼对局房间");
+  assert.match(app.innerHTML, /每日推理没能打开/);
+  assert.match(app.innerHTML, /<a class="primary-link" href="\/puzzle">刷新页面<\/a>/);
+
+  fs.writeFileSync(puzzleFile, `export function mountPuzzle(app) {
+    app.innerHTML = "puzzle";
+    return () => { globalThis.__notesRoute.renders.push("left the puzzle"); };
+  }`);
+  await router.renderRoute();
+  assert.equal(app.innerHTML, "puzzle", "the next visit tries again");
+  assert.equal(document.title, "每日推理 · 血染钟楼对局房间");
+  assert.deepEqual(calls.renders, []);
+  window.location.pathname = "/nowhere";
+  await router.renderRoute();
+  assert.deepEqual(calls.renders, ["left the puzzle"]);
+});
+
 test("other pages fetch the notes module when the browser is idle, and /notes then reuses it", async (t) => {
   const { router, idle, calls } = await loadRouter(t);
 

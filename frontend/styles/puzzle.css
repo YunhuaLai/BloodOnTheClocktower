@@ -1,0 +1,257 @@
+/* 每日推理：/puzzle 页，和首页、「我的」页上的入口卡片。 */
+
+/* 入口卡片 */
+.puzzle-section { padding-bottom: 0; border-bottom: 0; }
+.puzzle-section > .eyebrow { color: var(--ink); font-size: 22px; margin-bottom: 18px; }
+.puzzle-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 3px 12px rgba(var(--shadow-rgb), 0.045);
+}
+.puzzle-card:hover { border-color: var(--ink); }
+.puzzle-card-body { display: grid; flex: 1; gap: 4px; min-width: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.puzzle-card-body strong { color: var(--ink); font-size: 18px; }
+.puzzle-card-action {
+  flex: none;
+  padding: 9px 16px;
+  border-radius: 24px;
+  background: var(--red);
+  color: var(--on-fill);
+  font-size: 14px;
+  font-weight: 800;
+}
+.puzzle-card.is-done .puzzle-card-action { background: var(--gold-bg); color: var(--gold-ink-strong); }
+.puzzle-stars { color: var(--gold); letter-spacing: 1px; white-space: nowrap; }
+.puzzle-stars i { color: var(--line); font-style: normal; }
+.club-puzzle { padding-block: 16px; }
+.club-puzzle h3 { margin: 0 0 10px; font-size: 16px; }
+.club-puzzle .puzzle-card { box-shadow: none; background: var(--surface-2); }
+
+/* 页面 */
+.puzzle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  width: min(1080px, 100% - 32px);
+  margin: clamp(20px, 4vw, 44px) auto;
+  overflow-wrap: anywhere;
+}
+.puzzle [hidden] { display: none; }
+.puzzle :is(h1, h2, h3, p, ul, ol, dl, dd) { margin: 0; padding: 0; }
+.puzzle :is(ul, ol) { list-style: none; }
+.puzzle h2 { font-size: 20px; line-height: 1.4; }
+.puzzle h3 { font-size: 16px; }
+.puzzle :is(h1, h2) { scroll-margin-top: 90px; }
+.puzzle :is(h1, h2):focus { outline: none; }
+.puzzle .eyebrow { margin: 0; }
+.puzzle :is(.primary-link, .secondary-link) {
+  justify-content: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+.puzzle .secondary-link { border-color: var(--line); background: var(--surface); }
+.puzzle .secondary-link:hover { border-color: var(--red); background: var(--red); }
+.puzzle button:disabled { opacity: 0.45; cursor: default; }
+.puzzle-missing { justify-items: start; min-height: 50vh; align-content: center; }
+.puzzle-missing h1 { font-size: 30px; line-height: 1.3; }
+
+.puzzle-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; }
+.puzzle-head > :is(.eyebrow, h1) { grid-column: 1; }
+.puzzle h1 { font-size: 30px; line-height: 1.3; }
+.puzzle h1 small { margin-left: 10px; color: var(--muted); font-size: 16px; font-weight: 400; white-space: nowrap; }
+.puzzle-head .puzzle-stars { grid-area: 1 / 2; font-size: 18px; justify-self: end; }
+.puzzle-nav { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.puzzle-notice:not(:empty) { padding: 10px 14px; border-radius: 10px; background: var(--gold-bg); color: var(--gold-ink-strong); font-size: 14px; }
+.puzzle-notice a { font-weight: 800; text-decoration: underline; }
+/* 空着时不占位置，也不占一道间距；不能 display: none，不然出现文字时读屏软件不会念。 */
+.puzzle-notice:empty { position: absolute; }
+.puzzle > div:empty { display: none; }
+
+.puzzle-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px; align-items: start; }
+.puzzle-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.puzzle-brief { display: grid; gap: 4px; font-size: 15px; }
+.puzzle-brief strong { display: block; margin-top: 6px; font-size: 17px; }
+.puzzle summary { width: fit-content; padding-block: 10px; color: var(--red); cursor: pointer; font-size: 14px; font-weight: 700; }
+.puzzle .puzzle-rules ul { display: grid; gap: 6px; padding-left: 18px; color: var(--muted); font-size: 14px; list-style: disc; }
+
+/* 座位圈 */
+.puzzle-ring { display: block; width: 100%; max-width: 340px; height: auto; margin-inline: auto; }
+.puzzle-ring text { fill: var(--ink); font-size: 12px; text-anchor: middle; }
+.puzzle-ring-table { fill: none; stroke: var(--line); stroke-dasharray: 3 6; stroke-width: 2; }
+.puzzle-ring .puzzle-ring-day { font-size: 18px; font-weight: 800; }
+.puzzle-ring .puzzle-ring-alive { fill: var(--muted); font-size: 13px; }
+.puzzle-ring-seat { cursor: pointer; }
+.puzzle-ring-seat circle { fill: var(--surface); stroke: var(--line); stroke-width: 2; }
+.puzzle-ring .puzzle-ring-number { font-size: 18px; font-weight: 800; }
+.puzzle-ring-seat.is-dead circle { fill: var(--surface-3); stroke-dasharray: 4 4; }
+.puzzle-ring .is-dead text { fill: var(--dead-ink); }
+.puzzle-ring .puzzle-ring-dead { font-size: 11px; }
+
+/* 标成了什么：座位圈和卡片用同一套颜色，和角色类型的颜色一致。 */
+.puzzle [data-marked="g"] { --role-color: var(--blue); }
+.puzzle [data-marked="m"] { --role-color: var(--green); }
+.puzzle [data-marked="d"] { --role-color: var(--red); }
+.puzzle-ring-seat:is([data-marked="g"], [data-marked="m"], [data-marked="d"]) circle { stroke: var(--role-color); stroke-width: 4; }
+
+.puzzle-timeline { display: grid; gap: 8px; }
+.puzzle-timeline dl { display: grid; gap: 8px; }
+.puzzle-timeline dl > div { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); gap: 8px; font-size: 14px; }
+.puzzle-timeline dt { color: var(--muted); font-weight: 700; }
+
+/* 座位卡片 */
+.puzzle-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.puzzle-seats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.puzzle-seat {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.puzzle-seat:is([data-marked="g"], [data-marked="m"], [data-marked="d"]) { border-color: var(--role-color); box-shadow: inset 4px 0 0 var(--role-color); }
+.puzzle-seat h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; line-height: 1.4; }
+.puzzle-seat-number {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--on-fill);
+  font-size: 15px;
+}
+.puzzle-seat h3 small { margin-left: auto; color: var(--dead-ink); font-size: 13px; font-weight: 400; }
+.puzzle-seat.is-dead { background: var(--surface-2); }
+.puzzle-seat.is-dead .puzzle-seat-number { background: var(--dead-ink); }
+.puzzle .puzzle-told { display: grid; gap: 4px; align-content: start; font-size: 15px; line-height: 1.5; }
+.puzzle-told span { margin-right: 6px; color: var(--muted); font-size: 13px; }
+.puzzle-silent { color: var(--muted); font-size: 14px; }
+.puzzle-marks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.puzzle-marks button {
+  min-height: 44px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.puzzle-marks button:hover:not(:disabled) { border-color: var(--ink); }
+.puzzle-marks button[aria-pressed="true"] { border-color: var(--role-color); background: var(--role-color); color: var(--on-fill); }
+.is-over .puzzle-marks { display: none; }
+
+/* 揭晓以后每个人的真实身份 */
+.puzzle-verdict { padding-top: 10px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 14px; }
+.puzzle-verdict strong {
+  margin-right: 6px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(var(--blue-rgb), 0.12);
+  color: var(--blue);
+}
+.puzzle-verdict[data-kind="demon"] strong { background: rgba(var(--red-rgb), 0.12); color: var(--red); }
+.puzzle-verdict[data-kind="minion"] strong { background: rgba(var(--green-rgb), 0.14); color: var(--green); }
+.puzzle-verdict[data-kind="drunk"] strong { background: rgba(var(--outsider-rgb), 0.16); color: var(--outsider); }
+.puzzle-verdict[data-kind="poisoned"] strong { background: var(--gold-bg); color: var(--gold-ink); }
+
+/* 提交、提示：钉在屏幕下方，翻看别人的话时也够得着。 */
+.puzzle-bar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgba(var(--shadow-rgb), 0.16);
+}
+.puzzle-bar-row { display: flex; align-items: center; gap: 8px; }
+.puzzle-bar-row p { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.4; }
+.puzzle-bar .primary-link:not(:disabled) { border-color: var(--red); background: var(--red); }
+.puzzle-panel { display: grid; gap: 8px; max-height: 42vh; overflow: auto; font-size: 14px; }
+.puzzle .puzzle-panel :is(ul, ol), .puzzle .puzzle-try ul { display: grid; gap: 4px; padding-left: 20px; list-style: disc; }
+.puzzle .puzzle-panel ol { list-style: decimal; }
+.puzzle-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 结果、讲解 */
+.puzzle-result {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.puzzle-result.is-solved { border-color: rgba(var(--gold-deep-rgb), 0.5); background: var(--gold-bg-faint); }
+.puzzle-result h2 { font-size: 24px; }
+.puzzle-score { display: flex; gap: 28px; color: var(--muted); font-size: 13px; }
+.puzzle-score b { display: block; color: var(--ink); font-size: 26px; line-height: 1.2; }
+.puzzle-note { color: var(--muted); font-size: 13px; }
+.puzzle-note:empty { display: none; }
+.puzzle-explain { display: grid; gap: 12px; }
+.puzzle-explain > p { color: var(--muted); font-size: 14px; }
+.puzzle-others { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.puzzle-others li, .puzzle-try { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); font-size: 14px; }
+.puzzle-others strong { font-size: 15px; }
+.puzzle-others span { display: block; color: var(--muted); font-size: 13px; }
+.puzzle .puzzle-others p { margin-top: 6px; }
+.puzzle-try { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 12px 16px; align-items: center; }
+.puzzle-try :is(h3, [data-try-result]) { grid-column: 1 / -1; }
+.puzzle-try label { display: flex; align-items: center; gap: 8px; }
+.puzzle-try select { min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--ink); font-size: 16px; }
+.puzzle-try [data-try-result] { display: grid; gap: 6px; }
+
+.puzzle .puzzle-roles ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
+.puzzle-roles li { font-size: 14px; }
+.puzzle-roles li p { color: var(--muted); }
+.puzzle-roles a { text-decoration: underline; text-underline-offset: 3px; }
+
+/* 往日题 */
+.puzzle-archive { display: grid; gap: 12px; max-width: 460px; }
+.puzzle-month { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.puzzle-month button { min-width: 44px; padding: 4px; font-size: 20px; }
+.puzzle-weekdays, .puzzle-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; text-align: center; }
+.puzzle-weekdays { margin-bottom: 6px; color: var(--muted); font-size: 13px; line-height: 1.3; }
+.puzzle-weekdays i { display: block; color: var(--gold); font-size: 9px; font-style: normal; }
+.puzzle-day { display: grid; place-items: center; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 15px; }
+a.puzzle-day:hover { border-color: var(--ink); }
+.puzzle-day.is-closed { border-color: transparent; background: transparent; color: var(--dead-line); }
+.puzzle-day.is-solved { border-color: var(--gold); background: var(--gold); color: var(--on-gold); font-weight: 800; }
+.puzzle-day.is-late { border-color: var(--gold); background: var(--gold-bg); color: var(--gold-ink-strong); font-weight: 800; }
+.puzzle-day.is-revealed { background: var(--surface-3); color: var(--muted); }
+.puzzle-day.is-started { border-style: dashed; border-color: var(--ink); }
+.puzzle-day[aria-current="page"] { outline: 3px solid var(--blue); outline-offset: 1px; }
+.puzzle-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 13px; }
+.puzzle .puzzle-legend { margin-top: 10px; }
+.puzzle-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.puzzle-legend .puzzle-day { width: 16px; min-height: 16px; border-radius: 4px; }
+
+@media (max-width: 960px) {
+  .puzzle-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .puzzle-section > .eyebrow { font-size: 20px; margin-bottom: 12px; }
+  .puzzle-card { padding: 16px; gap: 12px; }
+  .puzzle-seats, .puzzle-others, .puzzle .puzzle-roles ul { grid-template-columns: minmax(0, 1fr); }
+  .puzzle h1 { font-size: 26px; }
+  .puzzle-head :is(h1, .puzzle-nav) { grid-column: 1 / -1; }
+  .puzzle-nav { justify-content: flex-start; margin-top: 8px; }
+  /* 手机底部是导航栏，按钮条放在它上面。 */
+  .puzzle-bar { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .puzzle-try { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .puzzle-try label { flex-wrap: wrap; }
+}
