@@ -8,6 +8,7 @@ export const PAGE_ROUTES = [
   { page: "teams", path: "/teams" },
   { page: "profile", path: "/profile" },
   { page: "board", path: "/board" },
+  { page: "puzzle", path: "/puzzle" },
   { page: "roles", path: "/roles" },
   { page: "scripts", path: "/scripts" },
   { page: "terms", path: "/terms" },

@@ -1,0 +1,279 @@
+// /puzzle：每日推理。?day=2026-12-25 是那一天的题，没有就是今天的；还没到的日子打不开。
+// 题目在 puzzle-bank.js，答案、提示和讲解都由求解器现算（puzzle-solver.js、puzzle-explain.js）。
+import { announceAchievements } from "../achievements/notify.js";
+import { localDay } from "../achievements/store.js";
+import { loadBootstrapCatalog } from "../catalog-data.js";
+import { getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
+import { PUZZLES } from "../puzzle/puzzle-bank.js";
+import { puzzleIndex } from "../puzzle/puzzle-days.js";
+import { giveHints, rebut, rebutOthers, verdicts } from "../puzzle/puzzle-explain.js";
+import { readPuzzle } from "../puzzle/puzzle-format.js";
+import { roleName } from "../puzzle/puzzle-roles.js";
+import { solve } from "../puzzle/puzzle-solver.js";
+import { countsAsOnTime, readOverview, readProgress, saveProgress, saveSolved } from "../puzzle/puzzle-store.js";
+import {
+  NO_MARK, UNSAVED, listDead, readMarks, renderArchive, renderBrief, renderExplanation, renderHead, renderHints,
+  renderRebuttal, renderResult, renderRing, renderRoles, renderSeats, renderTimeline, shareText, shiftMonth,
+} from "../puzzle/puzzle-view.js";
+import { state } from "../state.js";
+import { copyText } from "./team-share.js";
+
+export function mountPuzzle(app) {
+  const openedOn = localDay();
+  const day = new URLSearchParams(window.location.search).get("day") || openedOn;
+  const index = puzzleIndex(day);
+  if (!(index >= 0) || day > openedOn) {
+    app.innerHTML = `<section class="puzzle puzzle-missing">
+      <p class="eyebrow">每日推理</p><h1>这一天没有题</h1>
+      <p>一天一道，到了那天才打开。</p>
+      ${puzzleIndex(openedOn) >= 0 ? `<a class="primary-link" data-link href="/puzzle">做今天的题</a>` : `<a class="primary-link" data-link href="/">回首页</a>`}
+    </section>`;
+    return () => {};
+  }
+
+  // 题库用完了从头再来：长度是整周，星期几的难度不变。
+  const puzzle = readPuzzle(PUZZLES[index % PUZZLES.length]);
+  const dead = listDead(puzzle);
+  let world = null;
+  const truth = () => {
+    if (!world) [world] = solve(puzzle);
+    return world;
+  };
+  // 点按都由这一层接：离开页面时它连同监听一起丢掉。
+  const root = document.createElement("div");
+  let progress = {};
+  let marks = [];
+  let saved = true; // 最近一次有没有存下
+  let rejected = ""; // 刚交过的错答案：没改就再交，只是再看一遍理由，不多算一次
+  let open = ""; // 按钮条上面打开着什么："hints" 提示，"reason" 刚才那个答案错在哪
+  let panel = ""; // 那里现在的内容
+  let month = day.slice(0, 7);
+
+  const find = (selector) => root.querySelector(selector);
+  const isOver = () => Boolean(progress.solved || progress.revealed);
+  const chosen = () => ({ demon: marks.indexOf("d") + 1, minion: marks.indexOf("m") + 1 });
+  const isRejected = () => rejected === `${chosen().demon}-${chosen().minion}`;
+  const goTo = (selector) => {
+    const heading = find(selector);
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "start" });
+  };
+
+  function save(change) {
+    progress = { ...progress, ...change };
+    saved = saveProgress(getNotesSpaceId(), day, saved ? change : progress); // 上次没存下的，这次一起补上
+    drawArchive();
+  }
+
+  // 换了玩家空间也会重画：上一个人做到哪里、解开没有，都不带过来。
+  function draw() {
+    progress = readProgress(getNotesSpaceId(), day);
+    marks = readMarks(progress.marks, puzzle.size);
+    saved = true;
+    rejected = open = "";
+    root.className = "puzzle";
+    root.innerHTML = `${renderHead(day, openedOn)}
+      <p class="puzzle-notice" data-notice role="status"></p>
+      <div data-result></div>
+      <div class="puzzle-layout">
+        <div class="puzzle-side">${renderBrief(puzzle)}${renderRing(puzzle, dead)}${renderTimeline(puzzle)}</div>
+        <div class="puzzle-main">
+          <h2 class="visually-hidden">大家怎么说</h2>
+          <ol class="puzzle-seats">${renderSeats(puzzle, dead)}</ol>
+          <div class="puzzle-bar" data-bar>
+            <div class="puzzle-panel" data-panel role="status"></div>
+            <div class="puzzle-bar-row">
+              <p data-chosen></p>
+              <button type="button" class="secondary-link" data-action="hints">提示</button>
+              <button type="button" class="primary-link" data-action="submit">提交</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-explanation></div>
+      <details class="puzzle-roles" data-roles><summary>这道题里的角色能力</summary><ul></ul></details>
+      <section class="puzzle-archive">
+        <h2 tabindex="-1" data-archive-title>往日题</h2>
+        <div data-archive></div>
+        <p class="visually-hidden" data-month-status role="status"></p>
+      </section>`;
+    find("[data-roles]").addEventListener("toggle", showRoles);
+    if (isOver()) showEnding();
+    sync();
+    drawArchive();
+  }
+
+  // 只改变了的部分，不整页重画：手指还在按钮上，焦点不能丢。
+  function sync() {
+    const shown = isOver() ? marks.map((_, at) => (at + 1 === truth().demon ? "d" : at + 1 === truth().minion ? "m" : "g")) : marks;
+    shown.forEach((mark, at) => {
+      const card = find(`[data-seat="${at + 1}"]`);
+      card.dataset.marked = mark;
+      find(`[data-ring="${at + 1}"]`).setAttribute("data-marked", mark);
+      card.querySelectorAll("[data-mark]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.mark === mark)));
+    });
+    const { demon, minion } = chosen();
+    find("[data-chosen]").textContent = demon || minion ? `恶魔 ${demon || "?"} 号，爪牙 ${minion || "?"} 号` : "标出恶魔和爪牙，再提交";
+    find('[data-action="submit"]').disabled = !demon || !minion;
+    find('[data-action="hints"]').textContent = open ? "收起" : "提示";
+    let html = "";
+    if (open === "hints") html = renderHints(giveHints(puzzle, truth()), progress.hints);
+    if (open === "reason") html = renderRebuttal(rebut(puzzle, demon, minion), { lead: "<strong>不对。</strong>" });
+    if (!saved) html += `<p class="puzzle-note">${UNSAVED}</p>`;
+    if (html === panel) return; // 没变就不动它，免得读屏软件再念一遍
+    panel = html;
+    find("[data-panel]").innerHTML = html;
+    root.classList.toggle("has-panel", Boolean(html));
+  }
+
+  function mark(seat, code) {
+    const current = marks[seat - 1];
+    // 恶魔和爪牙各只有一个：标到新的人身上，原来那个就清掉。
+    if (code !== "g") marks = marks.map((each) => (each === code ? NO_MARK : each));
+    marks[seat - 1] = current === code ? NO_MARK : code;
+    save({ marks: marks.some((each) => each !== NO_MARK) ? marks.join("") : "" });
+    if (open === "reason" && !isRejected()) open = ""; // 答案改了，那条理由就不作数了
+    sync();
+  }
+
+  function submit() {
+    const { demon, minion } = chosen();
+    if (!isRejected()) save({ tries: progress.tries + 1 });
+    if (demon !== truth().demon || minion !== truth().minion) {
+      rejected = `${demon}-${minion}`;
+      open = "reason";
+      sync();
+      return;
+    }
+    progress = { ...progress, solved: localDay() };
+    saved = saveSolved(getNotesSpaceId(), day, countsAsOnTime(day, openedOn));
+    finish();
+    announceAchievements();
+  }
+
+  function reveal() {
+    if (!window.confirm("看了答案，这道题就不算解开。确定要看吗？")) return;
+    save({ revealed: true });
+    finish();
+  }
+
+  function finish() {
+    showEnding();
+    sync();
+    drawArchive();
+    goTo("#puzzle-result");
+  }
+
+  function showEnding() {
+    const { days, streak, total } = readOverview(getNotesSpaceId());
+    root.classList.add("is-over");
+    find("[data-bar]").hidden = true;
+    find("[data-result]").innerHTML = renderResult({ world: truth(), progress, streak, total, onTime: days.includes(day), saved });
+    verdicts(puzzle, truth()).forEach(({ seat, role, kind, text }) => {
+      const verdict = find(`[data-seat="${seat}"] [data-verdict]`);
+      verdict.hidden = false;
+      verdict.dataset.kind = kind;
+      verdict.innerHTML = `<strong>${kind === "good" ? "善良" : kind === "poisoned" ? "善良，中毒" : roleName(role)}</strong>${text}`;
+    });
+    find("[data-explanation]").innerHTML = renderExplanation(puzzle, truth(), rebutOthers(puzzle, truth()));
+    tryAnother();
+  }
+
+  // 讲解最后的「换个假设试试」。
+  function tryAnother() {
+    const { demon, minion } = find("[data-try]").elements;
+    const result = find("[data-try-result]");
+    const [a, b] = [Number(demon.value), Number(minion.value)];
+    if (a === b) result.textContent = "恶魔和爪牙是两个人。";
+    else if (a === truth().demon && b === truth().minion) result.textContent = "这就是答案，每句话都对得上。";
+    else result.innerHTML = renderRebuttal(rebut(puzzle, a, b));
+  }
+
+  function drawArchive() {
+    find("[data-archive]").innerHTML = renderArchive(month, { today: openedOn, day, overview: readOverview(getNotesSpaceId()) });
+  }
+
+  // 能力原文在资料库里，展开时才去取；取不到就只列名字，名字是链接。
+  async function showRoles() {
+    if (!find("[data-roles]").open) return;
+    const fill = () => {
+      find("[data-roles] ul").innerHTML = renderRoles(puzzle, new Map(state.roles.map((role) => [role.id, role.ability])));
+    };
+    fill();
+    try {
+      await loadBootstrapCatalog();
+      fill();
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  async function share() {
+    const { days, streak } = readOverview(getNotesSpaceId());
+    const text = shareText({ day, progress, streak, onTime: days.includes(day), url: `${window.location.origin}/puzzle?day=${day}` });
+    const status = find("[data-share-status]");
+    // 手机上用系统的分享面板；电脑上的面板多半用不上，直接复制。
+    if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+      try {
+        await navigator.share({ text });
+        return;
+      } catch (error) {
+        if (error.name === "AbortError") return;
+      }
+    }
+    status.textContent = (await copyText(text)) ? "已复制，可以发到群里。" : "没能复制，请截图分享。";
+  }
+
+  const actions = {
+    submit,
+    reveal,
+    share,
+    hints: () => {
+      open = open ? "" : "hints";
+      sync();
+    },
+    "more-hint": () => {
+      save({ hints: progress.hints + 1 });
+      sync();
+      // 按过的那个按钮重画掉了，焦点放到下一条的按钮上。
+      (find('[data-action="more-hint"]') || find('[data-action="hints"]')).focus();
+    },
+    explain: () => goTo("#puzzle-explain"),
+    archive: () => goTo("[data-archive-title]"),
+  };
+
+  root.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (button?.dataset.mark) mark(Number(button.closest("[data-seat]").dataset.seat), button.dataset.mark);
+    else if (button?.dataset.action) actions[button.dataset.action]();
+    else if (button?.dataset.month) {
+      month = shiftMonth(month, Number(button.dataset.month));
+      drawArchive();
+      find("[data-month-status]").textContent = find("[data-month-name]").textContent;
+      (find(`[data-month="${button.dataset.month}"]:not(:disabled)`) || find("[data-month]:not(:disabled)"))?.focus();
+    } else {
+      const seat = event.target.closest("[data-ring]")?.dataset.ring;
+      if (seat) find(`[data-seat="${seat}"]`).scrollIntoView({ block: "center" });
+    }
+  });
+  root.addEventListener("change", (event) => {
+    if (event.target.closest("[data-try]")) tryAnother();
+  });
+
+  app.innerHTML = "";
+  app.append(root);
+  draw();
+
+  // 页面开着过了零点：题还是这一道，告诉他今天的换了。
+  const onVisible = () => {
+    if (!document.hidden && day === openedOn && localDay() !== openedOn) {
+      find("[data-notice]").innerHTML = `新的一天了。<a data-link href="/puzzle">去做今天的题</a>`;
+    }
+  };
+  document.addEventListener("visibilitychange", onVisible);
+  const stopListening = onNotesSpaceChange(draw);
+  return () => {
+    document.removeEventListener("visibilitychange", onVisible);
+    stopListening();
+  };
+}

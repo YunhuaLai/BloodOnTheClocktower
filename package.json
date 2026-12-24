@@ -16,6 +16,8 @@
     "images:cache": "node scripts/cache-library-images.js",
     "icons:check": "node scripts/generate-app-icons.js",
     "icons:generate": "node scripts/generate-app-icons.js --write",
+    "puzzles:check": "node scripts/generate-daily-puzzles.mjs",
+    "puzzles:generate": "node scripts/generate-daily-puzzles.mjs --write",
     "ability-terms:check": "node scripts/sync-ability-terms.js",
     "ability-terms:sync": "node scripts/sync-ability-terms.js --write",
     "ability-semantics:check": "node scripts/sync-ability-semantics.js",

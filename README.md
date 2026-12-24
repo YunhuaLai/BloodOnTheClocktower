@@ -56,7 +56,7 @@ npm run setup-meta:refresh
 
 - 每个百科页面有自己的标题、简介和规范网址；角色、板子、术语的详情页由服务端直接带上内容
 - 不存在的条目和地址返回 404
-- `GET /sitemap.xml`：目录页、已上架板子、它们用到的角色和术语；`GET /robots.txt` 指向它
+- `GET /sitemap.xml`：目录页、每日推理、已上架板子、它们用到的角色和术语；`GET /robots.txt` 指向它
 - 环境变量 `SITE_ORIGIN`（如 `https://example.com`，要带 `https://`，格式不对会被忽略并在启动时警告）：站点的正式域名，写进规范网址和站点地图。不设时用 Vercel / Render 提供的域名，再没有就用请求的域名
 
 ## API

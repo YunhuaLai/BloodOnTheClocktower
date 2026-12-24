@@ -86,16 +86,16 @@ function prefetchNotesRoute() {
   });
 }
 
-// The notes page could not be loaded (offline before it was ever cached, or a deploy removed this
+// A page's module could not be loaded (offline before it was ever cached, or a deploy removed this
 // version from the server). The link is a full page load (no data-link): a new page shell, a new version.
-function renderNotesLoadError() {
-  document.title = "对局页面加载失败 · 血染钟楼对局房间";
+function renderModuleLoadError(name, kept, href) {
+  document.title = `${name}加载失败 · 血染钟楼对局房间`;
   app.innerHTML = `
     <section class="not-found">
       <p class="eyebrow">加载失败</p>
-      <h1>对局页面没能打开。</h1>
-      <p class="lead">可能是网络断开了，或者网站刚刚更新。已保存的对局不受影响，刷新页面后再试。</p>
-      <a class="primary-link" href="/notes">刷新页面</a>
+      <h1>${name}没能打开。</h1>
+      <p class="lead">可能是网络断开了，或者网站刚刚更新。${kept}不受影响，刷新页面后再试。</p>
+      <a class="primary-link" href="${href}">刷新页面</a>
     </section>
   `;
 }
@@ -223,6 +223,25 @@ async function drawRoute(isCurrentRender) {
     closeRoute = board.mountBoard(app);
     return;
   }
+  // Everything the puzzle needs is in its module: no catalog to wait for, it works offline.
+  if (route.page === "puzzle") {
+    let puzzle;
+    try {
+      puzzle = await import("./routes/puzzle.js");
+    } catch (error) {
+      console.error(error);
+      if (isCurrentRender()) {
+        showMeta();
+        renderModuleLoadError("每日推理", "已解开的题", "/puzzle");
+      }
+      return;
+    }
+    if (!isCurrentRender()) return;
+    showMeta();
+    window.scrollTo({ top: 0, behavior: "auto" });
+    closeRoute = puzzle.mountPuzzle(app);
+    return;
+  }
   if (route.page === "home") {
     await loadHomeCatalog();
     if (!isCurrentRender()) return;
@@ -268,7 +287,7 @@ async function drawRoute(isCurrentRender) {
       console.error(error);
       if (isCurrentRender()) {
         showMeta();
-        renderNotesLoadError();
+        renderModuleLoadError("对局页面", "已保存的对局", "/notes");
       }
       return;
     }

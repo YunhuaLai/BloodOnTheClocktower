@@ -47,7 +47,7 @@ export function renderAchievements(items, { filter = "all", open = false } = {})
     <progress class="achievement-meter" max="${items.length}" value="${unlocked}" aria-label="成就进度：已解锁 ${unlocked} / ${items.length}"></progress>
     ${recent.length ? `<ul class="achievement-recent" aria-label="最近解锁">${recent.map(item =>
       `<li><span class="achievement-medal" aria-hidden="true">${h(item.glyph)}</span><span>${h(item.title)}</span>${newTag(item)}</li>`).join("")}</ul>`
-      : '<p class="achievement-hint">还没有解锁成就。记录第一局对局，或者先试试下面的每日推理。</p>'}
+      : '<p class="achievement-hint">还没有解锁成就。记录第一局对局，或者先试试<a data-link href="/puzzle">每日推理</a>。</p>'}
     ${next ? `<p class="achievement-next">下一个目标：<b>${h(next.title)}</b> · ${h(next.description)}${next.target > 1 ? `（${next.current} / ${next.target}）` : ""}</p>` : ""}
     <details class="achievement-all" data-achievement-all${open ? " open" : ""}>
       <summary>全部成就</summary>
