@@ -1,7 +1,8 @@
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../cloud-config.js";
 import { renderBoard } from "../routes/board.js";
 import { forgetRoom, identityKey, lastRoom, readDraft, rememberRoom, writeDraft } from "./guest-store.js";
-import { LETTER, createLetters } from "./guest-letters.js";
+import { LETTER, TELLS, createLetters } from "./guest-letters.js";
+import { OWN, createOwnGame } from "./guest-own.js";
 
 async function post(path, body, token) {
   const controller = new AbortController();
@@ -112,6 +113,8 @@ const PAGE = `<div class="notes-room room-guest"><p role="status">正在连接�
   <p class="room-seat" data-seat hidden><b></b><span></span></p>
   <p class="room-notice" data-notice aria-live="polite" hidden></p>
   ${LETTER}
+  ${TELLS}
+  ${OWN}
   <div data-team hidden><a class="secondary-link" href="/profile?return=%2Fboard#account" data-link data-login hidden></a>
     <button type="button" data-sit hidden>坐回我的座位</button>
     <button type="button" data-manual hidden>自己选座位</button></div>
@@ -171,6 +174,8 @@ export function join(app, invitation) {
     refresh();
   });
 
+  const own = createOwnGame(find, { invitation, ask: askSetup, act, role: letters.role, found: letters.offerTells });
+
   const draft = readDraft(invitation);
   if (draft) {
     memo.value = draft.text;
@@ -218,6 +223,27 @@ export function join(app, invitation) {
     }
     oldServer = true;
     return callOld(action, payload, token);
+  }
+
+  // 建自己的对局用的座位表：{ ready, … }。只有坐下的人读得到，用坐下时的那个身份。
+  async function askSetup() {
+    const body = { action: "read", invitation, payload: {} };
+    try {
+      if (who === "account") return await (await seatedAccount()).request("notes_room_setup", body);
+      const token = await identity(key, false);
+      if (!token) throw Error("identity");
+      return await post(RPC + "notes_room_setup", body, token);
+    } catch (error) {
+      if (isMissing(error)) error.missing = true;
+      throw error;
+    }
+  }
+
+  // 坐下时用的账号。换了账号也不行：那个账号在这间房里可能有它自己的座位。
+  async function seatedAccount() {
+    const account = await signedInAccount();
+    if (account?.id !== heldBy) throw Object.assign(Error("signed out"), { signedOut: true });
+    return account;
   }
 
   // 看一眼房间和自己的座位：先看这台手机认领过没有，没有再看账号在小队里的座位。
@@ -300,7 +326,9 @@ export function join(app, invitation) {
       if (before || wasAway || seen.was) notice = ENDED[seen.was?.reason] || "这个座位已经不是你的了，请重新认领。";
     }
     settled = true;
+    letters.offerTells(seen.tells);
     letters.take(mine ? seen.letters : undefined, mine?.claim);
+    if (!oldServer) own.take(mine, data);
     if (!away) rememberRoom(invitation, mine ? seatName(mine) : "", heldBy);
     paint();
   }
@@ -364,6 +392,7 @@ export function join(app, invitation) {
     find("copy").hidden = Boolean(mine) && !gone;
     find("manage").hidden = !mine || oldServer || switching || gone;
     find("switch").hidden = closed;
+    find("own-open").disabled = busy;
     buttons.forEach((button) => { if (button !== find("claim")) button.disabled = busy; });
   }
 
@@ -396,9 +425,7 @@ export function join(app, invitation) {
   };
   const asMe = async (action, payload, create = false) => {
     if (mine && who === "account") {
-      const account = await signedInAccount();
-      // 换了账号也不行：那个账号在这间房里可能有它自己的座位。
-      if (account?.id !== heldBy) throw Object.assign(Error("signed out"), { signedOut: true });
+      const account = await seatedAccount();
       return { ...await call(action, payload, null, account.request), account: account.id };
     }
     const token = await identity(key, create);
@@ -469,6 +496,7 @@ export function join(app, invitation) {
   function stop() {
     stopped = true;
     letters.stop();
+    own.stop();
     clearTimeout(timer);
     clearInterval(ticker);
     document.removeEventListener("visibilitychange", wake);

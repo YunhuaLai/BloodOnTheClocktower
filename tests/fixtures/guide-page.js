@@ -21,6 +21,8 @@ function readTag(tag) {
 }
 
 const original = { document: global.document, window: global.window };
+global.crypto ??= require("node:crypto").webcrypto; // Node 18 has it only as a module, every browser as a global
+let savePrevious = () => {};
 
 // Windows may still hold a file that was just read: wait a little and try again. A folder left in the temp directory is no
 // reason for a test to fail. (maxRetries of rmSync waits at every folder in it, 12 s in all.)
@@ -40,6 +42,8 @@ async function removeFolder(folder) {
  * without `setup` the game is one of seven players with every role to choose from. `stored`: what localStorage holds before.
  */
 async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "night", phaseNumber: 2 }, setup = { scriptMode: "free", playerCount: 7 }, stored = {} }) {
+  // Opened after another one in the same test: what that one has still to save must not end up in this one's storage.
+  savePrevious();
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-guide-"));
   const storage = new Map(Object.entries(stored));
   const dialogs = { confirm: [], alert: [], answer: true, shown: [] };
@@ -72,7 +76,9 @@ async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "
   const guide = await load("notes/notes-storyteller-guide.js");
   const { renderNotesPage } = await load("notes/notes-shell.js");
   const own = { document: global.document, window: global.window };
+  savePrevious = () => { notes.flushNotesState(); };
   t.after(async () => {
+    savePrevious = () => {};
     // A test may open several games: what one of them has still to save is saved with its own window.
     Object.assign(global, own);
     notes.flushNotesState();

@@ -7,6 +7,8 @@ import { savePhase } from "../notes/notes-replay.js";
 const button = (op,label,id="") => `<button type="button" class="secondary-link" data-op="${op}" data-ref="${h(id)}">${label}</button>`;
 const stamp = value => new Date(value).toLocaleString("zh-CN",{month:"short",day:"numeric",weekday:"short",hour:"2-digit",minute:"2-digit"});
 const gameFor = id => state.notes.games.find(game => game.id==="team-"+id);
+// 成员在手机上用房间座位表建的自己那一局（rooms/own-game.js）。
+const ownGameFor = id => state.notes.games.find(game => game.mode!=="storyteller" && game.id.startsWith("seat-team-"+id));
 const winner = {good:"善良胜利",evil:"邪恶胜利",unknown:"未记录胜负"};
 
 export function scheduleFields(crews, selected, rebook) {
@@ -44,6 +46,7 @@ export function crewList(crews) {
 
 function roundCard(r,index) {
   const game = r.host && gameFor(r.id);
+  const own = ownGameFor(r.id);
   const result = game?.settlement?.winner || r.winner || "unknown";
   return `<article class="team-panel team-member">
     <div class="team-row"><strong>第 ${index+1} 局 · ${stamp(r.started)}</strong>
@@ -55,6 +58,7 @@ function roundCard(r,index) {
       ${r.host&&!r.finished&&game&&!game.endedAt?button("reconnect","继续主持",r.id):""}
       ${game?`<a class="secondary-link" data-link href="/notes?game=team-${r.id}">我的对局</a>
         <a class="secondary-link" data-link href="/notes?game=team-${r.id}&replay=1">历史回放</a>`:""}
+      ${own?`<a class="secondary-link" data-link href="/notes?game=${h(own.id)}">${game?"我的玩家对局":"我的对局"}</a>`:""}
     </div>
     ${r.host&&!game?"<small>本机未找到该局，请先同步原账号的对局笔记，或在原设备继续主持。</small>":""}
     ${r.host?`<details ${!r.finished&&game?.endedAt?"open":""}><summary>${r.finished?"修改复盘":"结束并发布复盘"}</summary>

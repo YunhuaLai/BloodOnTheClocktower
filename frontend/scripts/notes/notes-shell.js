@@ -9,6 +9,7 @@ import { createDefaultSetupDraft, ensureNotesState, getActiveGame, getDefaultTra
 import { getJinxesForRoleIds, getJinxRoleLabel, isJinxObservedForRoleIds } from "../catalog-helpers.js";
 import { app, CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, noteModeOptions, noteTabOptions, roleTypeOrder, scriptModeOptions, state, typeLabels } from "../state.js";
 import { getSettlementLabel } from "../replay/settlement-draft.js";
+import { roomOfGame } from "../rooms/guest-store.js";
 import { keepRoom } from "../rooms/status.js";
 import { renderThemeToggle } from "../theme.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
@@ -1394,6 +1395,12 @@ export function restoreDetailsState(root, state) {
   });
 }
 
+// 用房间里的座位表建的自己的对局：回到那间房看圆桌和说书人发来的内容（装到主屏幕时没有返回键）。
+function renderRoomLink(game) {
+  const code = game.mode === "storyteller" ? "" : roomOfGame(game.id, getNotesSpaceId());
+  return code ? `<a class="notes-stagebar-link" href="/board#room-${code}" data-link>回到房间</a>` : "";
+}
+
 function renderGamePage(notes, game) {
   document.title = `${game.title} · 对局房间`;
   const detailsState = captureDetailsState(app);
@@ -1412,6 +1419,7 @@ function renderGamePage(notes, game) {
       ${renderGameMeta(game)}
       <div class="notes-tools">
         <a class="notes-stagebar-link" href="/roles" data-link aria-label="打开角色百科，稍后可回到这局">角色百科</a>
+        ${renderRoomLink(game)}
         ${game.archived ? "已归档" : game.endedAt ? "已结束" : ""}
         ${renderHistory()}
       </div>

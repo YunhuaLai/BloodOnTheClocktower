@@ -1,4 +1,4 @@
-// 玩家手机上和房间有关的本机记录：上次的房间、还没保存的私人笔记、每个房间各自的匿名身份。都读不到、存不进时照常使用。
+// 玩家手机上和房间有关的本机记录：上次的房间、还没保存的私人笔记、每个房间各自的匿名身份、用它建的自己的对局。都读不到、存不进时照常使用。
 const LAST_KEY = "board-last";
 const DAY_MS = 24 * 60 * 60 * 1000; // 房间从创建起只有 24 小时
 
@@ -50,12 +50,34 @@ export function writeDraft(code, text, base) {
   write(draftKey(code), text === null ? null : { text, base, at: Date.now() });
 }
 
-/** 清掉早已过期的房间留下的身份和草稿。 */
+const ownKey = (code) => "board-own:" + code;
+
+/**
+ * 用这间房的座位表建的、我自己的那一局：{ id, space, layout, role, kept }，没有时是 null。layout 是建或更新时的座位表；role：问过要不要填
+ * 身份的是哪一位玩家（他的 key），没问过是空的；kept：看过不一样的地方，选了不改。
+ */
+export function readOwnGame(code) {
+  const own = read(ownKey(code));
+  return typeof own?.id === "string" ? own : null;
+}
+
+export function rememberOwnGame(code, { id, space, layout, role = "", kept = false }) {
+  write(ownKey(code), { id, space, layout, role, kept: Boolean(kept), at: Date.now() });
+}
+
+/** 这一局是用上次的房间建的，而且房间应该还在：它的邀请码，否则是空的。 */
+export function roomOfGame(id, space) {
+  const code = lastRoom()?.code;
+  const own = code && readOwnGame(code);
+  return own && own.id === id && own.space === space ? code : "";
+}
+
+/** 清掉早已过期的房间留下的身份、草稿和「我的对局」记录。对局本身在笔记里，不受影响。 */
 export function tidyRooms() {
   try {
     const keys = Array.from({ length: Number(localStorage.length) || 0 }, (_, index) => localStorage.key(index));
     for (const key of keys) {
-      if (!/^board-(?:guest|draft):/.test(key || "")) continue;
+      if (!/^board-(?:guest|draft|own):/.test(key || "")) continue;
       const { at, expires_at } = read(key) || {};
       if (!((at || expires_at * 1000) > Date.now() - 2 * DAY_MS)) localStorage.removeItem(key);
     }

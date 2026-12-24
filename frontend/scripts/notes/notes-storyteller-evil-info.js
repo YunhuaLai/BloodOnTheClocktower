@@ -192,6 +192,7 @@ function getEvilInfoSteps(game, items) {
       awake.length > 1 ? `爪牙：${seatList(awake)}` : "",
     ];
     steps.push(step(MINION_INFO, "爪牙信息", {
+      wake: awake.map(({ player }) => player.id),
       isUndecided: Boolean(gainedNote),
       reminder: gainedNote ? `爪牙是${nameList(awake)}。叫不叫醒、给他们看什么，由你裁定，写在下面。` : `叫醒${nameList(awake)}。${[
         awake.length > 1 ? "让他们互相认识" : "",
@@ -235,6 +236,7 @@ function getEvilInfoSteps(game, items) {
     const isUndecided = Boolean(gainedNote || openNote);
     const wake = areApart ? `逐个单独叫醒${nameList(awakeDemons)}，不要让他们知道彼此。` : `叫醒${nameList(awakeDemons)}。`;
     steps.push(step(DEMON_INFO, "恶魔信息", {
+      wake: awakeDemons.map(({ player }) => player.id),
       areStrangers,
       isUndecided,
       reminder: isUndecided
