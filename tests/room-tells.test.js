@@ -5,6 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { ACCOUNT, CODE, openHost, settle } = require("./fixtures/room-host");
 const phone = require("./fixtures/room-guest");
+const { getEncyclopediaData } = require("../backend/data/encyclopedia-cache.js");
 
 const plain = (id, name, type, extra = {}) => ({ id, name, type, ability: `${name}的能力。`, firstNightReminder: `唤醒${name}。`, otherNightReminder: `唤醒${name}。`, abilityData: {}, ...extra });
 const covered = (id, name, type) => plain(id, name, type, { setupMeta: { identityOverlay: { enabled: true } } });
@@ -180,6 +181,24 @@ test("话可能是给别人看的（真实行动、恶魔知道你是…、还�
   }
   page.write("提线木偶");
   assert.deepEqual((await page.check()).rows().map(([, on]) => on), Array(7).fill(false), "真实行动那一步");
+});
+
+test("巡山人选中了落难少女：新身份是告诉落难少女的，不先选巡山人；以为自己是巡山人的酒鬼也一样", async (t) => {
+  const real = ["r064", "r071"].map((id) => getEncyclopediaData().roles.find((role) => role.id === id));
+  const seen = [];
+  for (const storytellerNotes of ["", "是酒鬼"]) {
+    const page = await openNight(t, { 2: { trueRole: "巡山人", storytellerNotes }, 4: "落难少女" }, { roles: [...roles, ...real], unclaimed: [1, 3, 5, 6, 7] });
+    page.write("巡山人", "你现在是 共情者");
+    const [line, check] = [page.line(), await page.check()];
+    assert.match(check.html, /不一定是给他本人看的/);
+    assert.deepEqual(check.rows(), [[2, false], [4, false]]);
+    assert.equal(check.button.disabled, true);
+    check.choose(4);
+    await check.confirm();
+    assert.deepEqual(page.sent().map(({ to }) => to.map(({ claim }) => claim)), [["claim-4"]]);
+    seen.push(JSON.stringify([line, check.html]));
+  }
+  assert.equal(seen[0], seen[1]);
 });
 
 test("爪牙信息、恶魔信息：发给该叫醒的人，以为自己是好人的不在里面；没认领的写明当面给看", async (t) => {
@@ -660,6 +679,53 @@ test("刚切回来就按住：连上以后换成内容，之后才算看过", as
   go();
   await page.settle();
   assert.match(page.data("tells-card").innerHTML, new RegExp(TOLD));
+});
+
+test("切到后台之后回答才到：内容不留在内存里，也不显示；回来重新取", async (t) => {
+  const letters = [{ id: "r", kind: "role", slot: "", again: false, seen: false, content: { name: "厨师", type: "townsfolk", alignment: "good", ability: "" } }, tell("a", TOLD)];
+  const page = await openPhone(t, () => letters);
+  let go;
+  page.room.answers.state = async () => {
+    await new Promise((resolve) => { go = resolve; });
+    return { mine: phone.seat(1), letters };
+  };
+  await page.tick();
+  await page.show(true);
+  go();
+  await page.settle();
+  for (const name of ["letter", "tells"]) {
+    page.data(name + "-tap").onclick();
+    assert.doesNotMatch(page.data(name + "-card").innerHTML, new RegExp("厨师|" + TOLD));
+    page.data(name + "-hold").onblur();
+  }
+  await page.show(false);
+  assert.equal(page.room.calls.at(-1).payload.letters, undefined, "手上没有，要服务器再给一次");
+  go();
+  await page.settle();
+  await page.show(true);
+  await page.show(false);
+  go();
+  await page.settle();
+  page.data("tells-tap").onclick();
+  assert.match(page.data("tells-card").innerHTML, new RegExp(TOLD));
+});
+
+test("很长的话：点一下显示以后还在滑就不遮住，停下来才遮；按住的不受影响", async (t) => {
+  const page = await openPhone(t, () => [tell("a", "很长。".repeat(100))]);
+  assert.match((await page.load("rooms/guest-letters.js")).TELLS, /一屏放不下时，用「点一下显示」/);
+  const covers = () => [...page.polls].filter(([, { ms }]) => ms === 30000);
+  const card = page.data("tells-card");
+  page.data("tells-tap").onclick();
+  const [[first]] = covers();
+  card.onscroll();
+  assert.equal(covers().length, 1);
+  assert.notEqual(covers()[0][0], first, "重新算 30 秒");
+  covers()[0][1].callback();
+  assert.match(card.innerHTML, /已遮住/);
+  card.onscroll();
+  hold(page);
+  card.onscroll();
+  assert.equal(covers().length, 0);
 });
 
 test("看着的时候：新的就地加上，撤回的就地消失；最新的在上；切到后台遮住并忘掉", async (t) => {

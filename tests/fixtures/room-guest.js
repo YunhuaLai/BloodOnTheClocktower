@@ -111,7 +111,8 @@ async function openRoom(t, { old = false, letters = false, setup = null, stored 
         room.setups.push({ action, payload, as, ...rest });
         if (!room.online) throw new TypeError("Failed to fetch");
         if (!room.setup) return reply(404, { code: "PGRST202", message: "Could not find the function public.notes_room_setup" });
-        return reply(200, typeof room.setup === "function" ? await room.setup() : room.setup);
+        const value = typeof room.setup === "function" ? await room.setup() : room.setup;
+        return value instanceof Error ? reply(value.status, { message: value.message }) : reply(200, value);
       }
       room.calls.push({ name, action, payload, as, ...rest });
       if (!room.online) throw new TypeError("Failed to fetch");

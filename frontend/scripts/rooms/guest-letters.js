@@ -6,7 +6,7 @@ import { escapeHtml as html } from "../utils.js";
 
 const TYPES = { townsfolk: "镇民", outsider: "外来者", minion: "爪牙", demon: "恶魔", traveller: "旅行者" };
 const ALIGNMENTS = { good: "善良", evil: "邪恶" };
-const TAP_MS = 30000; // 点一下显示的，这么久后自己遮住
+const TAP_MS = 30000; // 点一下显示的，这么久没有再滑动就自己遮住
 const COVERED = '<p class="room-letter-covered">已遮住</p>';
 
 const block = (name, note, label, hold) => `<section class="room-letter" data-${name} hidden>
@@ -20,7 +20,7 @@ const block = (name, note, label, hold) => `<section class="room-letter" data-${
 export const LETTER = block("letter", '<p role="status" data-letter-note></p>', "身份", "按住查看身份");
 
 // 谁在夜里收到了东西也是秘密：这一块在每台坐下的手机上都一样，有没有内容、有没有新的都看不出来，也不念出来。
-export const TELLS = block("tells", "<p>说书人发来的夜间信息，每台手机上都有这一块。不会提醒，要自己打开看。</p>", "夜间信息", "按住查看夜间信息");
+export const TELLS = block("tells", "<p>说书人发来的夜间信息，每台手机上都有这一块。不会提醒，要自己打开看。一屏放不下时，用「点一下显示」，可以上下滑。</p>", "夜间信息", "按住查看夜间信息");
 
 function renderRole({ name, type, alignment, ability }) {
   const kind = [TYPES[type], ALIGNMENTS[alignment]].filter(Boolean).join(" · ");
@@ -45,11 +45,17 @@ function createCover(find, name, { render, onOpen, onCover = () => {} }) {
     if (isNew) card.innerHTML = render();
     tap.textContent = "遮住";
     if (by === "tap") {
-      timer = setTimeout(cover, TAP_MS);
+      coverLater();
       card.focus(); // 读屏软件接着念内容
     }
     if (isNew) onOpen();
   }
+
+  function coverLater() {
+    clearTimeout(timer);
+    timer = setTimeout(cover, TAP_MS);
+  }
+  card.onscroll = () => { if (shown === "tap") coverLater(); }; // 很长的还没看完
 
   function cover() {
     if (!shown) return;

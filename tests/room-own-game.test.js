@@ -593,6 +593,22 @@ test("手机：迁移没执行时没有按钮，也不再问；座位表没准�
   assert.deepEqual([old.label(), old.room.setups.length], ["", 0], "the oldest database has nobody to ask");
 });
 
+test("手机：第一次读座位表时断网、服务器出错：不当成没有这个功能，恢复之后不用刷新就有按钮", async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  for (const broken of [() => { throw new TypeError("Failed to fetch"); }, () => phone.failure("boom", "", 500)]) {
+    const page = await openPhone(t, { setup: broken });
+    assert.deepEqual([page.label(), page.room.setups.length, page.data("feedback").textContent], ["", 1, ""]);
+    now += 4500;
+    await page.tick();
+    assert.deepEqual([page.label(), page.room.setups.length], ["", 2], "still broken: asked again");
+    now += 9000;
+    page.room.setup = phoneSetup();
+    await page.tick();
+    assert.equal(page.label(), "建我的对局");
+  }
+});
+
 test("手机：没坐下、退出之后没有按钮；说书人的页面开在同一个浏览器里就不建", async (t) => {
   const page = await openPhone(t, { setup: phoneSetup() });
   page.storage.set("notes-room-page:" + phone.CODE, "tab");

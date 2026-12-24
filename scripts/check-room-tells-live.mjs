@@ -207,18 +207,38 @@ await live(SEATS, async (origin) => {
   await says(line(st), "已撤回，手机上看不到了。撤回之前已经有人看过。");
   await says(card(phoneA), "说书人还没有发过内容");
   await phoneA.locator("[data-tells-tap]").click();
-  // 很长：卡片一样高，在里面滚动
-  await goTo(st, "1号 共情者", "很长的一段话，".repeat(20));
+  // 最长的 300 字：卡片放不下，但没打开时和没收到过的手机一样，打开也不变高；点一下显示，用手指滑得到最后一个字
+  await phoneA.setViewportSize({ width: 360, height: 780 });
+  await goTo(st, "1号 共情者", "很长的一段话，".repeat(42) + "到这里结束。");
   await send(st, "确认，发给 1 个座位");
   await phoneA.waitForTimeout(2500);
-  const before = (await card(phoneA).boundingBox()).height;
+  const height = async (page) => (await card(page).boundingBox()).height;
+  const before = await height(phoneA);
+  assert.equal(before, await height(phones[2]), "没打开时一样高");
+  assert.equal(await looksOf(phoneA), await looksOf(phones[2]));
   await phoneA.locator("[data-tells-tap]").click();
   await says(card(phoneA), "很长的一段话");
-  assert.equal((await card(phoneA).boundingBox()).height, before);
+  assert.equal(await height(phoneA), before);
   assert.ok(await card(phoneA).evaluate((node) => node.scrollHeight > node.clientHeight && node.scrollTop === 0));
   await fits(phoneA);
-  await shoot(phoneA, "phone-375-light-long", false);
+  await shoot(phoneA, "phone-360-light-long", false);
+  await card(phoneA).scrollIntoViewIfNeeded();
+  const { x, y, width } = await card(phoneA).boundingBox();
+  const finger = await phoneA.context().newCDPSession(phoneA);
+  const touch = (type, at) => finger.send("Input.dispatchTouchEvent", { type, touchPoints: at === undefined ? [] : [{ x: Math.round(x + width / 2), y: Math.round(at) }] });
+  const isAtEnd = () => card(phoneA).evaluate((node) => node.scrollTop + node.clientHeight >= node.scrollHeight - 2);
+  for (let swipe = 0; swipe < 6 && !await isAtEnd(); swipe += 1) {
+    await touch("touchStart", y + before - 20);
+    for (let moved = 20; moved <= 160; moved += 20) await touch("touchMove", y + before - 20 - moved);
+    await touch("touchEnd");
+    await phoneA.waitForTimeout(100);
+  }
+  assert.ok(await isAtEnd(), "滑到底");
+  await says(card(phoneA), "到这里结束");
+  await shoot(phoneA, "phone-360-light-long-end", false);
   await phoneA.locator("[data-tells-tap]").click();
+  assert.equal(await looksOf(phoneA), await looksOf(phones[2]), "遮住以后也一样");
+  await phoneA.setViewportSize({ width: 375, height: 780 });
 
   // 面板上只有一个按钮，几条写在它打开的框里
   await hostButton(st).click();

@@ -52,17 +52,29 @@ export function describeSetup(game) {
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
- * 这一步的话可能不是给这名玩家看的：能力写着恶魔会知道他，或者夜间提醒还要叫醒、通知别人（「唤醒洗脑师的目标」「通知那名玩家」）。
- * 看的是他以为的角色，所以被瞒着的人和真有这个能力的人一样。认错了也只是多选一次人；漏认的，核对框里还有「发给别人」。
+ * 这一步的话可能不是给这名玩家看的：能力写着恶魔会知道他，或者夜间提醒还要叫醒、告知别人（「唤醒洗脑师的目标」「唤醒那名玩家，
+ * 告知他……」）。看的是他以为的角色，所以被瞒着的人和真有这个能力的人一样。认错了也只是多选一次人；漏认的，核对框里还有「发给别人」。
  */
 export function isForOthers({ role, isReal }, reminder) {
   if (isReal || /恶魔会?知道你是/.test(role.ability || "")) return true;
-  const names = [role.name, role.name.split(/[·（(:：*]/)[0].replace(/[^\p{L}\p{N}]/gu, "")].filter(Boolean).map(escapeRegex);
-  const isHim = new RegExp(`^(?:并|再|得知|标有|这名|该|那名|当前|每名|所有|的)*(?:他|她|它|你|自己|该玩家|玩家(?:并|，|。|$)|${names.join("|")})(?!的|和|与|及|、|选择的|选中的)|^并|^得知`);
-  const text = String(reminder || "");
-  return /通知(?!他|她|它|你|玩家)|(?:告知|告诉)(?:那名|那位|该名|第一名|目标|他们(?!之外)|对方|两名|双方|恶魔|爪牙|所有(?:玩家|人))/.test(text) ||
-    [...text.matchAll(/(?:唤醒|叫醒)(?!时|后|前|顺序|的|过|直到|，|。|、|”|」|\s)/g)]
-      .some(({ index }) => !isHim.test(text.slice(index + 2).replace(/^[“「"[]+/, "")));
+  const text = String(reminder || "").trim();
+  const name = [role.name, role.name.split(/[·（(:：*]/)[0].replace(/[^\p{L}\p{N}]/gu, "")].filter(Boolean).map(escapeRegex).join("|");
+  // 「告知该玩家的阵营」「告知邪恶玩家的数量」说的是告诉他自己什么，不是告诉那名玩家。
+  const them = "(?:(?:那名|那位|这名|这些|该名?|原|被选中的|邪恶)玩家(?!的|和|与|数|人)|[恶惡]魔|爪牙)";
+  if ([
+    `(?:告知|告诉|展示给)给?(?:${them}|第一名|目标|他们(?!之外)|对方|两名|双方|所有(?:人|[^，。；]{0,6}玩家))`,
+    `(?:向|对)${them}[^，。；]{0,2}(?:展示|示意)`,
+    "通知(?!他|她|它|你|玩家)",
+    `(?:告知|告诉)[^，。；]{0,4}被(?:${name})选`,
+    "之一会得知|(?:他|她)会(?:得知(?:此事|自己)|被告知)",
+    "将(?:其|[^，。；]{0,8}玩家)[^，。；]{0,4}(?:唤醒|叫醒)|玩家(?:唤醒|叫醒)",
+  ].some((wording) => new RegExp(wording).test(text))) return true;
+  const isHim = new RegExp(`^(?:并|再|得知|标有|该|当前|每名|所有|的)*(?:他|她|它|你|自己|玩家(?:并|，|。|$)|${name})(?!们|两|的|和|与|及|、|选择的|选中的)|^并|^得知`);
+  return [...text.matchAll(/(?:唤醒|叫醒)(?!时|后|前|顺序|的|过|直到|，|。|、|”|」|\s)/g)].some(({ index }) => {
+    const rest = text.slice(index + 2).replace(/^[“「"[]+/, "");
+    // 「该玩家」指前面说到的那一位；一开头就是，才是他自己。
+    return rest.startsWith("该玩家") ? index > 0 : !isHim.test(rest);
+  });
 }
 
 /**
