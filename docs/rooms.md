@@ -63,6 +63,8 @@ set local lock_timeout = '5s';
 drop trigger if exists board_published on public.notes_rooms;
 drop trigger if exists seat_claimed on public.notes_seats;
 drop trigger if exists remember_round on team_private.rounds;
+drop function if exists public.notes_room_tell(text,uuid,jsonb);
+drop function if exists public.notes_room_setup(text,uuid,jsonb);
 drop function if exists public.notes_room_send(text,uuid,jsonb);
 drop function if exists public.notes_room_phone(text,uuid,jsonb);
 drop function if exists public.notes_room_host(text,uuid,jsonb);
@@ -143,6 +145,12 @@ commit;
 begin;
 set local lock_timeout = '5s';
 lock table public.notes_rooms, public.notes_seats in access exclusive mode;
+drop function if exists public.notes_room_tell(text,uuid,jsonb);
+drop function if exists public.notes_room_setup(text,uuid,jsonb);
+drop function if exists room_private.setup_content(jsonb);
+drop function if exists room_private.role_ids(jsonb,int);
+drop function if exists room_private.tell_letter(jsonb);
+drop table if exists room_private.setups;
 drop function if exists public.notes_room_send(text,uuid,jsonb);
 drop function if exists public.notes_room_phone(text,uuid,jsonb);
 drop trigger if exists claim_checked on public.notes_seats;
@@ -153,6 +161,31 @@ drop function if exists room_private.role_letter(jsonb);
 drop function if exists room_private.take_turn(uuid,text,bigint);
 drop table if exists room_private.letters, room_private.sendings;
 alter table public.notes_seats drop column if exists sure;
+notify pgrst, 'reload schema';
+commit;
+```
+
+## 自己的对局和夜间信息
+
+@@BODY@@
+
+### 回滚
+
+在没人开局时，到 SQL Editor 里执行下面整段即可，前端不用回退，刷新后入口自己收起来。它是一个事务，报 `deadlock detected` 或等锁超时（`lock timeout`）就过一会儿重跑，不会留下一半。发过的夜间信息会删除，房间、认领、笔记和发过的身份保留；玩家已经建好的对局在他自己的笔记里，不受影响。`notes_room_phone` 留着这份迁移里的版本，用法和回答与原来的一样，只多一步加锁；想连它也还原，再执行一遍 `20261225000000_room_letters.sql`。要连「手机发身份」或「座位」一起回滚时，直接执行它们的那一段，都会把这里的也一起去掉。
+
+<!-- rollback:room_notes_tells -->
+```sql
+begin;
+set local lock_timeout = '5s';
+lock table public.notes_rooms, public.notes_seats in access exclusive mode;
+drop function if exists public.notes_room_tell(text,uuid,jsonb);
+drop function if exists public.notes_room_setup(text,uuid,jsonb);
+drop function if exists room_private.setup_content(jsonb);
+drop function if exists room_private.role_ids(jsonb,int);
+drop function if exists room_private.tell_letter(jsonb);
+drop table if exists room_private.setups;
+delete from room_private.letters where kind = 'tell';
+delete from room_private.sendings where kind in ('tell','setup');
 notify pgrst, 'reload schema';
 commit;
 ```
