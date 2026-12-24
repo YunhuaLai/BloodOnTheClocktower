@@ -8,6 +8,8 @@ import { createId, escapeHtml as html } from "../utils.js";
 import { roomKey, setRoomStatus } from "./status.js";
 import qr from "./qr.js";
 import { bindInvite, refreshFriends } from "./friends.js";
+import { isStoryShielded } from "../notes/notes-story-shield.js";
+import { claimedBy, letterState, openLetters, planLetters, readRole, seatName } from "./host-letters.js";
 
 const call = (name, body) => authedCloudRequest("/rest/v1/rpc/notes_" + name, { method: "POST", body });
 let active; // 正在同步的那一局，同时只有一局
@@ -36,12 +38,13 @@ export async function syncProfiles() {
   } catch { alert("档案同步失败或内容已变化，请稍后重试。"); }
 }
 
-/** 数据库里还没有 notes_room_host / notes_room_guest（迁移还没执行，或者回滚了）。 */
+/** 数据库里还没有这个函数（迁移还没执行，或者回滚了）。连不上、超时、服务器出错都不算。 */
 const isMissing = (error) => error.code === "PGRST202" || error.status === 404;
 
 const HEARTBEAT_MS = 15000;
 const LIST_MS = 4000; // 面板开着时，隔这么久看一次谁认领了
 const RETRY_MAX_MS = 16000;
+const LETTERS_MAX_MS = 60000; // 发身份的情况读不到时，放慢到这么久再试
 const LIVE_MS = 35000; // 这么久没有动静，就当那个页面不在了；数据库里也是这个时间
 const HIDDEN_LIVE_MS = 75000; // 在后台久了，浏览器大约一分钟才让页面跑一次：两个标签页都在后台时不能来回接手
 const HANDOVER_MS = 5000; // 页面关掉后先等一会儿再接手：刷新也是先关再开
@@ -50,6 +53,8 @@ const PAGE = createId("page");
 let turn = 0;
 // 迁移还没执行：退回旧接口，点「多人房间」才同步，座位名单和自动续上都没有。刷新页面再重新试。
 let oldServer = false;
+// 发身份的迁移（room_letters）还没执行：不显示发身份的入口，别的照常。刷新页面再重新试。
+let noLetters = false;
 
 // The login form is on the profile page; its ?return= brings the storyteller back to this game (router.js listens to
 // popstate). room=1: a game that is still in the guest space can be brought along (routes/notes.js).
@@ -60,13 +65,15 @@ function offerLogin() {
   window.dispatchEvent(new Event("popstate"));
 }
 
-const seatName = ({ seat, name }) => seat + " 号" + (name ? " · " + name : "");
-
-function seatRow(item) {
-  const state = !item.claim ? "未认领" : item.team ? "小队成员本人" : "匿名认领";
-  return `<li><span class="room-seat-name">${html(seatName(item))}</span>
-    <span class="room-seat-state${item.claim ? " is-claimed" : ""}">${state}</span>
-    ${item.claim ? `<button type="button" data-release="${html(item.claim)}" aria-label="释放 ${html(seatName(item))}">释放</button>` : ""}</li>`;
+/** letter：发身份的情况 { text, kind, sent }，没有这个功能、笔记遮着的时候是空的。 */
+function seatRow(item, letter) {
+  const name = html(seatName(item));
+  const button = (action, label) => `<button type="button" data-letter="${action}" data-claim="${html(item.claim)}" aria-label="${label} ${name}">${label}</button>`;
+  return `<li><span class="room-seat-name">${name}</span>
+    <span class="room-seat-state${item.claim ? " is-claimed" : ""}">${item.claim ? claimedBy(item) : "未认领"}</span>
+    ${item.claim ? `<button type="button" data-release="${html(item.claim)}" aria-label="释放 ${name}">释放</button>` : ""}
+    ${letter ? `<div class="room-seat-letter"><span class="is-${letter.kind}">${letter.text}</span>
+      ${button("send", letter.sent ? "重发" : "发身份")}${letter.sent ? button("recall", "撤回") : ""}</div>` : ""}</li>`;
 }
 
 const PANEL = `<h2>多人房间</h2><p role="status">连接中…</p>
@@ -78,6 +85,7 @@ const PANEL = `<h2>多人房间</h2><p role="status">连接中…</p>
     <h3 tabindex="-1"></h3>
     <p></p>
     <button type="button" data-lock></button>
+    <button type="button" data-letters-all hidden>给大家发身份</button>
     <ul></ul>
     <p role="status" data-seats-result></p>
   </section>
@@ -122,6 +130,9 @@ function startRoom({ quiet = false } = {}) {
   let leaving = false; // 页面正在关掉（或进了后退缓存）
   let delay = 2000;
   let issued = 0, applied = 0;
+  let letters = null; // 每次认领的发身份情况：claim → { sure, sent }。读到过一次才显示发身份的入口
+  let lettersAsked = 0, lettersIssued = 0, lettersApplied = 0, lettersWait = LIST_MS;
+  let closeLetters = null; // 核对框开着时，关掉它的函数
 
   // 同一个浏览器的标签页靠本机的两条记录互相知道：最后接手的是哪个页面，以及那个页面自己写的「到这个时间为止都算我在发」。
   // 每个页面只续自己的时间，不会互相盖掉。
@@ -165,6 +176,7 @@ function startRoom({ quiet = false } = {}) {
 
   function finish() {
     clearTimeout(timer);
+    closeLetters?.();
     dialog?.remove();
     window.removeEventListener("pagehide", hidePage);
     window.removeEventListener("pageshow", showPage);
@@ -203,6 +215,46 @@ function startRoom({ quiet = false } = {}) {
       listed = Date.now();
     }
     return result;
+  }
+
+  /** 发身份、撤回，或者只看情况（list）。 */
+  async function askLetters(action, payload = {}) {
+    const ticket = ++lettersIssued;
+    try {
+      const result = await call("room_send", { action, invitation, payload });
+      if (room === active && result.claims && ticket > lettersApplied) {
+        lettersApplied = ticket;
+        lettersWait = LIST_MS;
+        letters = new Map(result.claims.map(({ claim, sure, role }) => [claim, { sure, sent: role }]));
+      }
+      return result;
+    } catch (error) {
+      if (isMissing(error)) {
+        noLetters = true;
+        letters = null;
+      }
+      throw error;
+    }
+  }
+
+  // 顺带看一眼，读不到也不影响同步：上次看到的还留着，过一会儿再试。
+  async function watchLetters() {
+    if (noLetters || oldServer || !dialog?.open || Date.now() - lettersAsked < lettersWait) return;
+    lettersAsked = Date.now();
+    try { await askLetters("list"); }
+    catch { lettersWait = Math.min(lettersWait * 2, LETTERS_MAX_MS); }
+    if (room === active) paint();
+  }
+
+  // 笔记遮着的时候，名单上不写发身份的情况，也不能发。
+  const canSeeLetters = () => Boolean(letters) && current() &&
+    !isStoryShielded(getActiveGame()) && state.notes.ui.hiddenGame !== id;
+
+  function letterOf(seat) {
+    if (!seat.claim) return null;
+    const { sent } = letters.get(seat.claim) || {};
+    const player = getActiveGame().players.find((item) => item.id === seat.player);
+    return { ...letterState(sent, readRole(player, getActiveGame())), sent: Boolean(sent), waiting: Boolean(sent && !sent.got) };
   }
 
   async function publish(snapshot) {
@@ -299,6 +351,7 @@ function startRoom({ quiet = false } = {}) {
       }
       delay = 2000;
       setKind("live");
+      void watchLetters();
     } catch (error) {
       if (room !== active) return;
       if (error.message === "unavailable") return end();
@@ -317,7 +370,7 @@ function startRoom({ quiet = false } = {}) {
     paint();
     if (!dialog.open) dialog.showModal();
     if (kind === "live" && !oldServer) {
-      listed = 0; // 打开面板时马上看一眼谁认领了
+      listed = lettersAsked = 0; // 打开面板时马上看一眼谁认领了、谁看过了
       void tick();
     }
   }
@@ -352,23 +405,80 @@ function startRoom({ quiet = false } = {}) {
     const seats = dialog.querySelector("[data-seats]");
     const result = dialog.querySelector("[data-seats-result]");
     let busy = false;
-    const manage = async (action, payload, done) => {
+    const work = async (run) => {
       if (busy || !current()) return;
       busy = true;
       result.textContent = "正在处理…";
       try {
-        await ask(action, payload);
-        result.textContent = done;
-        setKind(kind);
-        // 按下的按钮已经不在了，焦点留在名单上。
-        if (action === "release") seats.querySelector("h3").focus();
+        result.textContent = await run() || "";
+        if (room === active) setKind(kind);
       } catch (error) {
         if (error.message === "unavailable") return end();
-        result.textContent = "没有成功，请检查网络后重试。";
+        result.textContent = noLetters ? "这个功能现在用不了。" : "没有成功，请检查网络后重试。";
+        paint();
       } finally { busy = false; }
     };
+    const manage = (action, payload, done) => work(async () => {
+      await ask(action, payload);
+      // 按下的按钮马上就不在了，焦点留在名单上。
+      if (action === "release") seats.querySelector("h3").focus();
+      return done;
+    });
+    // 先看一眼最新的名单再核对。真正发出去时服务器还会再对一遍：核对过的那个人已经不在那次认领上，就不发给他。
+    const checkLetters = (only) => work(async () => {
+      await Promise.all([ask("seats"), askLetters("list")]);
+      if (!canSeeLetters() || !dialog.open) return "";
+      if (kind !== "live") return "要等「正在同步公共圆桌」之后才能发。";
+      if (isNotesOutdated()) return STATUS.stale;
+      const plan = planLetters(list.seats, letters, getActiveGame(), only);
+      closeLetters = openLetters(plan, (items) => sendLetters(items, plan.unclaimed), () => { closeLetters = null; });
+      return "";
+    });
+    /** 返回空就是发完了，返回文字是没发成的原因，留在核对框里。 */
+    const sendLetters = async (items, unclaimed) => {
+      if (!canSeeLetters()) return "";
+      if (isNotesOutdated()) return STATUS.stale;
+      let answer;
+      try {
+        answer = await askLetters("send", { page: PAGE, items });
+      } catch (error) {
+        if (error.message === "unavailable") {
+          end();
+          return "";
+        }
+        return noLetters ? "这个功能现在用不了，没有发出去。" : "没有发成，请检查网络后重试。";
+      }
+      if (answer.superseded) return "没有发：这个房间已经由另一个页面同步，那边的魔典可能更新。请在那边发，或者先选「改由本页同步」。";
+      const refused = items.filter((item) => answer.refused.includes(item.claim))
+        .map((item) => seatName(list.seats.find((seat) => seat.claim === item.claim) || { seat: "?" }));
+      const sent = items.length - refused.length;
+      result.textContent = [sent ? `已发给 ${sent} 个座位。` : "",
+        refused.length ? `${refused.join("、")} 没有发：刚才那个人已经不在这个座位上了，请核对后重发。` : "",
+        unclaimed.length ? `还没认领的请当面给他们看：${unclaimed.map(seatName).join("、")}。` : ""].join("");
+      listed = 0;
+      paint();
+      seats.querySelector("h3").focus();
+      return "";
+    };
+    dialog.querySelector("[data-letters-all]").onclick = () => checkLetters("");
     dialog.querySelector("[data-lock]").onclick = () => manage("lock", { open: !list.open }, "");
+    const recallLetter = (claim) => {
+      const item = list.seats.find((seat) => seat.claim === claim);
+      if (!item || !canSeeLetters()) return;
+      const seen = letters.get(claim)?.sent?.seen;
+      if (!confirm(`撤回发给「${seatName(item)}」的身份？他的手机上马上就看不到了。` + (seen
+        ? "但他已经看过，记住的收不回来。" : "他要是刚好已经看过，记住的收不回来。"))) return;
+      void work(async () => {
+        const { recalled } = await askLetters("recall", { claim });
+        seats.querySelector("h3").focus();
+        if (recalled === undefined) return `「${seatName(item)}」没有可以撤回的身份。`;
+        return `已撤回发给「${seatName(item)}」的身份。` + (recalled ? "撤回之前他已经看过了。" : "撤回之前没有看过的记录。");
+      });
+    };
     seats.querySelector("ul").onclick = (event) => {
+      const letter = event.target.closest("[data-letter]")?.dataset;
+      if (letter?.letter === "send") return void checkLetters(letter.claim);
+      if (letter?.letter === "recall") return void recallLetter(letter.claim);
       const claim = event.target.closest("[data-release]")?.dataset.release;
       const item = claim && list.seats.find((seat) => seat.claim === claim);
       if (!item) return;
@@ -388,14 +498,23 @@ function startRoom({ quiet = false } = {}) {
       ? "保持此局开启。" : "同步时请让这一局开着；刷新，或去查百科再回来，会自动接着同步。") + "关闭房间会删除所有房间笔记。";
     const seats = dialog.querySelector("[data-seats]");
     seats.hidden = !list;
-    const version = JSON.stringify(list);
+    const withLetters = canSeeLetters();
+    if (!withLetters) closeLetters?.();
+    dialog.querySelector("[data-letters-all]").hidden = !withLetters || !list?.seats.some((item) => item.claim);
+    const rows = list && withLetters ? list.seats.map(letterOf) : [];
+    const version = JSON.stringify([list, rows]);
     if (list && seats.dataset.version !== version) {
       seats.dataset.version = version;
       seats.querySelector("h3").textContent = `座位 · 已认领 ${list.seats.filter((item) => item.claim).length}/${list.seats.length}`;
-      seats.querySelector("p").textContent = list.open
-        ? "请当面核对每个人手机上显示的几号和名字。" : "已停止认领：拿到链接也不能认领或换座，已认领的不受影响。";
+      seats.querySelector("p").textContent = (list.open
+        ? "请当面核对每个人手机上显示的几号和名字。" : "已停止认领：拿到链接也不能认领或换座，已认领的不受影响。") +
+        (rows.some((letter) => letter?.waiting) ? "一直写着「手机还没收到」的，请他刷新页面；还不行就当面给他看。" : "");
       seats.querySelector("[data-lock]").textContent = list.open ? "停止认领" : "重新开放认领";
-      seats.querySelector("ul").innerHTML = list.seats.map(seatRow).join("");
+      const ul = seats.querySelector("ul");
+      const held = ul.contains?.(document.activeElement) && document.activeElement.getAttribute("aria-label");
+      ul.innerHTML = list.seats.map((item, index) => seatRow(item, rows[index])).join("");
+      // 名单每隔几秒会重画：用键盘的人还停在原来那个按钮上。
+      if (held) [...ul.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === held)?.focus();
     }
     if (invitation && (opened || oldServer) && dialog.dataset.room !== invitation) showInvitation();
   }

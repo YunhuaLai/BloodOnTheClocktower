@@ -1,0 +1,531 @@
+// 手机发身份：说书人核对、发送、撤回，玩家按住才显示。发出去的只能是玩家以为的身份，「是X」标记在哪里都不能露出来。
+// 服务器是假的，真正的数据库规则由 scripts/check-room-letters.mjs 检查；真浏览器里的样子由 check-room-letters-live.mjs 走一遍。
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { CODE, openHost, settle } = require("./fixtures/room-host");
+const phone = require("./fixtures/room-guest");
+
+const covered = (id, name, type, englishName) => ({ id, name, type, englishName, ability: `${name}的能力。`, setupMeta: { identityOverlay: { enabled: true } }, abilityData: {} });
+const plain = (id, name, type) => ({ id, name, type, ability: `${name}的能力。`, abilityData: {} });
+const HIDDEN = [covered("r015", "酒鬼", "outsider", "drunk"), covered("r039", "疯子", "outsider", "lunatic"), covered("r121", "提线木偶", "minion", "marionette"),
+  covered("r364", "绮月", "demon", "silken-moon"), covered("r615", "毒蛇♦", "townsfolk", "snakebite")];
+const roles = [plain("r004", "厨师", "townsfolk"), plain("r021", "小恶魔", "demon"), plain("r130", "乞丐", "traveller"), plain("r900", "红鲱鱼", "token"), ...HIDDEN];
+const SECRETS = [...HIDDEN.flatMap(({ id, name, englishName }) => [id, name, englishName]), "storytellerNotes", "trueRole"];
+const CHEF = { name: "厨师", type: "townsfolk", ability: "厨师的能力。", alignment: "good" };
+const IMP = { name: "小恶魔", type: "demon", ability: "小恶魔的能力。", alignment: "evil" };
+
+/** 开着面板的说书人页面。seats：{ 几号: 玩家的各项 }，都已认领，除了 unclaimed 里的。 */
+async function openPanel(t, seats, { unclaimed = [], ...options } = {}) {
+  const named = Object.fromEntries(Object.entries(seats).map(([seat, fields]) => [seat, { name: "玩家" + seat, ...fields }]));
+  const page = await openHost(t, { letters: true, roles, seats: named, ...options });
+  page.server.seats.forEach((item) => {
+    if (seats[item.seat] && !unclaimed.includes(item.seat)) item.claim = "claim-" + item.seat;
+  });
+  await page.press();
+  await settle();
+  const list = () => page.dialogs[0].querySelector("[data-seats]");
+  return {
+    ...page, list,
+    all: page.dialogs[0].querySelector("[data-letters-all]"),
+    said: () => page.dialogs[0].querySelector("[data-seats-result]").textContent,
+    /** 等到下一次看名单。 */
+    async look() {
+      page.later(5000);
+      await page.tick();
+    },
+    async check(claim) {
+      if (claim) await page.pressRow("send", claim);
+      else {
+        page.dialogs[0].querySelector("[data-letters-all]").onclick();
+        await settle();
+      }
+      return box(page.dialogs.at(-1));
+    },
+    sent: () => page.server.sends.filter(({ action }) => action === "send").map(({ payload }) => payload),
+  };
+}
+const box = (dialog) => ({
+  dialog,
+  html: dialog.innerHTML,
+  button: dialog.querySelector("[data-letters-send]"),
+  problem: () => dialog.querySelector("[data-letters-result]").textContent,
+  /** 第几行：true / false 是勾不勾，文字是选哪一项。 */
+  choose(index, value) {
+    assert.ok(dialog.innerHTML.includes(`data-letter-item="${index}"`));
+    dialog.onchange({ target: { dataset: { letterItem: String(index) }, checked: value === true, value } });
+  },
+  async confirm() {
+    await dialog.querySelector("[data-letters-send]").onclick();
+    await settle();
+  },
+});
+const mute = (text) => SECRETS.filter((secret) => text.includes(secret));
+
+test("酒鬼、疯子、提线木偶、绮月、毒蛇♦：发出去的和真拿到这个角色的人一字不差，请求、名单和核对框里都没有真正的角色", async (t) => {
+  const page = await openPanel(t, {
+    1: { trueRole: "厨师" }, 2: { trueRole: "厨师", storytellerNotes: "是酒鬼" }, 3: { trueRole: "小恶魔", storytellerNotes: "中毒、是疯子" },
+    4: { trueRole: "厨师", storytellerNotes: "是提线木偶" }, 5: { trueRole: "厨师", storytellerNotes: "是绮月", trueAlignment: "evil", trueAlignmentManual: true },
+    6: { trueRole: "厨师", storytellerNotes: "是毒蛇♦" }, 7: { trueRole: "小恶魔" } });
+  const check = await page.check();
+  assert.equal(check.button.textContent, "确认，发给 4 个座位", "真实阵营和角色不同的先不发");
+  for (const index of [2, 3, 4]) check.choose(index, "role");
+  assert.equal(check.button.textContent, "确认，发给 7 个座位");
+  await check.confirm();
+  const [{ items }] = page.sent();
+  assert.deepEqual(items.map(({ content }) => content), [CHEF, CHEF, IMP, CHEF, CHEF, CHEF, IMP]);
+  assert.deepEqual(items.map(({ claim, player }) => [claim, player]), page.current().players.map(({ id, seat }) => ["claim-" + seat, id]));
+  assert.deepEqual(Object.keys(items[1]), Object.keys(items[0]));
+  await page.look();
+  const states = [1, 2, 3, 4, 5, 6, 7].map((seat) => page.row(seat).match(/<span class="is-.*?<\/span>/)[0]);
+  assert.equal(new Set(states).size, 1, "名单上看不出谁不一样");
+  assert.deepEqual(mute(JSON.stringify([page.server.sends, page.server.calls])), []);
+  assert.deepEqual(mute(check.html + page.list().querySelector("ul").innerHTML + page.said()), []);
+});
+
+test("真实身份直接填成这类角色、没填、认不出、不是玩家用的角色：拦下这一座，说清楚怎么改", async (t) => {
+  for (const { name } of HIDDEN) {
+    const page = await openPanel(t, { 1: { trueRole: "厨师" }, 2: { trueRole: name } });
+    const check = await page.check();
+    assert.match(check.html, /这些座位发不了[\s\S]*2 号 · 玩家2[\s\S]*改成他以为的角色，再给他加上「是X」标记/, name);
+    assert.equal(check.button.textContent, "确认，发给 1 个座位");
+    await check.confirm();
+    assert.deepEqual(page.sent()[0].items.map(({ claim }) => claim), ["claim-1"]);
+    assert.deepEqual(mute(JSON.stringify(page.server.sends)), []);
+    const single = await page.check("claim-2");
+    assert.deepEqual([single.button.disabled, single.button.textContent], [true, "还没有选要发的座位"]);
+  }
+  const page = await openPanel(t, { 1: {}, 2: { trueRole: "酒鬼（厨师）" }, 3: { trueRole: "红鲱鱼" } });
+  const check = await page.check();
+  assert.match(check.html, /1 号[\s\S]*还没有分配身份[\s\S]*2 号[\s\S]*认不出是哪个角色[\s\S]*3 号[\s\S]*不是玩家用的角色/);
+  await check.confirm();
+  assert.equal(page.sent().length, 0);
+});
+
+test("旅行者和改过阵营的由说书人决定：先不发，选了才发，也可以不说阵营", async (t) => {
+  const seats = { 1: { trueRole: "乞丐", trueAlignment: "evil", isTraveller: true, seatType: "traveller" }, 2: { trueRole: "厨师", trueAlignment: "evil", trueAlignmentManual: true } };
+  const page = await openPanel(t, seats);
+  let check = await page.check();
+  assert.equal(check.button.disabled, true);
+  assert.match(check.html, /旅行者的阵营由你决定。魔典里记的是邪恶。[\s\S]*魔典里他的阵营是邪恶，和要发的角色不一样/);
+  check.choose(0, "none");
+  check.choose(1, "real");
+  await check.confirm();
+  assert.deepEqual(page.sent()[0].items.map(({ content }) => content), [
+    { name: "乞丐", type: "traveller", ability: "乞丐的能力。" }, { ...CHEF, alignment: "evil" }]);
+  await page.look();
+  assert.match(page.row(1), /手机还没收到（没说阵营）/);
+  assert.doesNotMatch(page.row(2), /阵营/);
+
+  // 选过又改回「先不发」就不发
+  check = await page.check("claim-1");
+  check.choose(0, "good");
+  check.choose(0, "");
+  assert.equal(check.button.disabled, true);
+  check.choose(0, "good");
+  await check.confirm();
+  check = await page.check("claim-2");
+  check.choose(0, "role");
+  await check.confirm();
+  await page.look();
+  assert.match(page.row(1), /阵营和魔典不同/);
+  assert.match(page.row(2), /阵营和魔典不同/);
+});
+
+test("认领时对不上是谁的特别标出，不替说书人选上；没认领的列出来，请当面给看", async (t) => {
+  const page = await openPanel(t, { 1: { trueRole: "厨师" }, 2: { trueRole: "小恶魔" }, 3: { trueRole: "厨师" } }, { unclaimed: [3] });
+  page.server.unsure = ["claim-1"];
+  page.server.seats[1].team = true;
+  const check = await page.check();
+  assert.match(check.html, /data-letter-item="0">[\s\S]*1 号 · 玩家1[\s\S]*匿名认领[\s\S]*<strong>厨师<\/strong> 镇民 · 善良[\s\S]*当面看他的手机/);
+  assert.match(check.html, /data-letter-item="1" checked>[\s\S]*2 号 · 玩家2[\s\S]*小队成员本人[\s\S]*<strong>小恶魔<\/strong> 恶魔 · 邪恶/);
+  assert.equal(check.html.match(/当面看他的手机/g).length, 1);
+  assert.match(check.html, /请当面给他们看<\/h3><p>3 号 · 玩家3、4 号/);
+  check.choose(0, true);
+  check.choose(1, false);
+  await check.confirm();
+  assert.deepEqual(page.sent()[0].items.map(({ claim }) => claim), ["claim-1"]);
+  assert.match(page.said(), /^已发给 1 个座位。还没认领的请当面给他们看：3 号 · 玩家3、/);
+  assert.deepEqual([check.dialog.open, check.dialog.removed, check.dialog.innerHTML], [false, true, ""], "身份不留在页面里");
+});
+
+test("名单上看得出未发、没收到、没看、已看、改过没重发；一起发时跳过没改动的", async (t) => {
+  const page = await openPanel(t, { 1: { trueRole: "厨师" }, 2: { trueRole: "小恶魔" } }, { unclaimed: [] });
+  assert.match(page.row(1), /身份还没发[\s\S]*data-letter="send" data-claim="claim-1"[^>]*>发身份</);
+  assert.doesNotMatch(page.row(1), /撤回/);
+  assert.doesNotMatch(page.row(3), /data-letter/, "没认领的没有按钮");
+  await (await page.check()).confirm();
+  assert.match(page.row(1), /手机还没收到[\s\S]*重发[\s\S]*撤回/);
+  assert.match(page.list().querySelector("p").textContent, /请他刷新页面；还不行就当面给他看/);
+  page.server.sent["claim-1"].got = page.server.sent["claim-2"].got = true;
+  await page.look();
+  assert.match(page.row(1), /身份已发，还没看/);
+  assert.doesNotMatch(page.list().querySelector("p").textContent, /刷新页面/);
+  page.server.sent["claim-1"].seen = page.server.sent["claim-2"].seen = true;
+  await page.look();
+  assert.match(page.row(1), /is-seen">身份已看/);
+  // 看过以后魔典又改了；加上「是X」标记不算，那是说书人要瞒着的
+  Object.assign(page.current().players[0], { trueRole: "小恶魔", trueAlignment: "evil" });
+  Object.assign(page.current().players[1], { storytellerNotes: "是疯子" });
+  await page.tick();
+  assert.match(page.row(1), /身份改过，还没重发/);
+  assert.match(page.row(2), /is-seen">身份已看</);
+  assert.doesNotMatch(page.list().querySelector("ul").innerHTML, /厨师|小恶魔/, "名单上不写身份");
+  const check = await page.check();
+  assert.match(check.html, /1 号 · 玩家1[\s\S]*重发[\s\S]*已经发过，没有改动<\/h3><p>2 号 · 玩家2</);
+  await check.confirm();
+  assert.deepEqual(page.sent()[1].items.map(({ claim, content }) => [claim, content.name]), [["claim-1", "小恶魔"]]);
+  // 单独重发：没改过也可以
+  await (await page.check("claim-1")).confirm();
+  assert.equal(page.sent().length, 3);
+});
+
+test("撤回：说清楚看过的收不回，取消就不撤", async (t) => {
+  const page = await openPanel(t, { 1: { trueRole: "厨师" } });
+  await (await page.check()).confirm();
+  const asked = [];
+  let answer = false;
+  global.confirm = (text) => { asked.push(text); return answer; };
+  await page.pressRow("recall", "claim-1");
+  assert.equal(page.server.sends.some(({ action }) => action === "recall"), false);
+  assert.match(asked[0], /撤回发给「1 号 · 玩家1」的身份？[\s\S]*要是刚好已经看过，记住的收不回来/);
+  page.server.sent["claim-1"].seen = true;
+  await page.look();
+  answer = true;
+  await page.pressRow("recall", "claim-1");
+  assert.match(asked[1], /他已经看过，记住的收不回来/);
+  assert.deepEqual(page.server.sends.at(-1), { action: "recall", payload: { claim: "claim-1" }, invitation: CODE });
+  assert.match(page.said(), /已撤回[\s\S]*撤回之前他已经看过了/);
+  assert.match(page.row(1), /身份还没发/);
+});
+
+test("核对之后人换了、同步换到别的页面、断网：说明没发成，不会当成已发", async (t) => {
+  const page = await openPanel(t, { 1: { trueRole: "厨师" }, 2: { trueRole: "小恶魔" } });
+  let check = await page.check();
+  assert.equal(check.dialog.open, true);
+  page.server.letters = "offline";
+  await check.confirm();
+  assert.match(check.problem(), /没有发成，请检查网络后重试/);
+  assert.equal(check.dialog.open, true);
+  page.server.letters = true;
+  page.server.answers["letters:send"] = { body: { superseded: true } };
+  await check.confirm();
+  assert.match(check.problem(), /没有发：这个房间已经由另一个页面同步/);
+  delete page.server.answers["letters:send"];
+  page.server.seats[0].claim = "claim-new";
+  await check.confirm();
+  assert.equal(page.said(), "已发给 1 个座位。1 号 · 玩家1 没有发：刚才那个人已经不在这个座位上了，请核对后重发。" +
+    "还没认领的请当面给他们看：3 号、4 号、5 号、6 号、7 号。");
+  assert.ok(page.sent().every(({ page: from }) => from === page.server.calls[0].payload.page), "说明是哪个页面核对的");
+
+  // 看到的就是要发的：核对框开着时魔典变了，也不会悄悄发别的
+  check = await page.check("claim-2");
+  Object.assign(page.current().players[1], { trueRole: "厨师", trueAlignment: "good" });
+  await check.confirm();
+  assert.equal(page.sent().at(-1).items[0].content.name, "小恶魔");
+  await page.look();
+  assert.match(page.row(2), /身份改过，还没重发/);
+
+  // 另一个标签页存过更新的笔记：不照旧内容发
+  check = await page.check("claim-2");
+  const sent = page.sent().length;
+  page.storage.setItem("botc-game-notes-v3:account:11111111-1111-4111-8111-111111111111", "saved by the other tab");
+  await check.confirm();
+  assert.match(check.problem(), /本页不是最新的/);
+  assert.equal(page.sent().length, sent);
+});
+
+test("笔记遮挡、隐藏私密信息时：名单、按钮和核对框都不露身份", async (t) => {
+  const page = await openPanel(t, { 1: { trueRole: "厨师" } });
+  const { toggleStoryShield } = await page.load("notes/notes-story-shield.js");
+  const hide = [
+    (on) => toggleStoryShield(page.current(), on),
+    (on) => { page.state.notes.ui.hiddenGame = on ? page.current().id : ""; }];
+  for (const turn of hide) {
+    assert.equal(page.all.hidden, false);
+    const check = await page.check();
+    assert.match(check.html, /厨师/);
+    turn(true);
+    await page.tick();
+    assert.deepEqual([check.dialog.open, check.dialog.innerHTML], [false, ""]);
+    assert.equal(page.all.hidden, true);
+    assert.doesNotMatch(page.list().querySelector("ul").innerHTML, /身份|data-letter/);
+    const { length } = page.dialogs;
+    await page.pressRow("send", "claim-1");
+    await page.pressRow("recall", "claim-1");
+    assert.equal(page.dialogs.length, length);
+    turn(false);
+    await page.tick();
+  }
+  assert.equal(page.server.sends.every(({ action }) => action === "list"), true);
+});
+
+test("数据库里没有发身份的函数：没有入口，只试一次；连不上或出错时不当成没有", async (t) => {
+  for (const options of [{ letters: false }, { letters: false, old: true }]) {
+    const page = await openPanel(t, { 1: { trueRole: "厨师" } }, options);
+    for (let index = 0; index < 5; index += 1) await page.look();
+    assert.equal(page.server.sends.length, options.old ? 0 : 1);
+    assert.equal(page.all.hidden, true);
+    assert.doesNotMatch(page.list().querySelector("ul").innerHTML, /身份/);
+    assert.match(page.button.textContent, /同步中/);
+  }
+  const page = await openPanel(t, { 1: { trueRole: "厨师" } }, { letters: "offline" });
+  assert.equal(page.all.hidden, true);
+  for (let index = 0; index < 20; index += 1) await page.look();
+  assert.ok(page.server.sends.length > 3 && page.server.sends.length < 9, `放慢地试：${page.server.sends.length}`);
+  assert.match(page.button.textContent, /同步中/, "不影响圆桌");
+  page.server.letters = true;
+  page.server.answers["letters:list"] = { status: 500, body: { message: "server error" } };
+  for (let index = 0; index < 13; index += 1) await page.look();
+  assert.equal(page.all.hidden, true);
+  delete page.server.answers["letters:list"];
+  for (let index = 0; index < 13; index += 1) await page.look();
+  assert.equal(page.all.hidden, false);
+  // 读到过一次以后再断网：上次看到的还在
+  page.server.letters = "offline";
+  await page.look();
+  assert.match(page.row(1), /身份还没发/);
+  page.server.letters = true;
+
+  // 面板收起来就不问
+  page.dialogs[0].close();
+  const { length } = page.server.sends;
+  for (let index = 0; index < 3; index += 1) await page.look();
+  assert.equal(page.server.sends.length, length);
+});
+
+// ---------------------------------------------------------------------------------------------------
+// 玩家的手机
+
+const letter = (extra = {}) => ({ id: "letter-1", kind: "role", slot: "", again: false, seen: false, content: CHEF, ...extra });
+const seated = (letters, extra = {}) => ({ mine: phone.seat(1), letters, ...extra });
+async function openPhone(t, letters, options = {}) {
+  const page = await phone.openRoom(t, { letters: true, stored: phone.saved, answers: { state: seated(letters) }, ...options });
+  const [section, note, card, hold, tap] = ["letter", "letter-note", "letter-card", "letter-hold", "letter-tap"].map(page.data);
+  const down = () => hold.onpointerdown({ button: 0, pointerId: 1 });
+  return {
+    ...page, section, note, card, hold, tap, down,
+    answer: (next, extra) => { page.room.answers.state = seated(next, extra); },
+    reports: () => page.room.calls.filter(({ action }) => action === "state").map(({ payload }) => [payload.letters, payload.seen]),
+    /** 页面上和本机存储里都没有这些字。 */
+    isClean() {
+      const everything = JSON.stringify([page.storage, ...page.storage.keys(), ...page.storage.values(), page.status, page.memo, note, card, hold, tap, section, page.table.innerHTML,
+        ...["seat", "notice", "feedback"].map(page.data), global.document.title, global.window.location]);
+      return !/厨师|小恶魔|镇民|恶魔|善良|邪恶/.test(everything);
+    },
+  };
+}
+
+test("收到身份：只说送到了，按住才显示，松开就没了；第一次看到时告诉说书人", async (t) => {
+  const page = await openPhone(t, [letter()]);
+  assert.deepEqual([page.section.hidden, page.hold.disabled], [false, false]);
+  assert.match(page.note.textContent, /身份已送到/);
+  assert.ok(page.isClean());
+  await page.tick();
+  assert.deepEqual(page.reports(), [[undefined, undefined], [["letter-1"], undefined]], "拿到了就告诉服务器，不用再带内容");
+
+  // 服务器不再带内容，手上的还在
+  page.answer([letter({ content: undefined })]);
+  await page.tick();
+  page.down();
+  assert.match(page.card.innerHTML, /厨师[\s\S]*镇民 · 善良[\s\S]*厨师的能力。/);
+  assert.equal(page.isClean(), false);
+  await page.settle();
+  assert.deepEqual(page.reports().at(-1), [["letter-1"], ["letter-1"]], "马上告诉，不等下一次");
+  page.hold.onpointerup();
+  assert.ok(page.isClean());
+  assert.match(page.note.textContent, /已经看过/);
+
+  // 没存成功就一直带着；服务器记下以后不再带，再看也不重复
+  page.room.online = false;
+  await page.tick();
+  page.room.online = true;
+  await page.tick();
+  assert.deepEqual(page.reports().at(-1)[1], ["letter-1"]);
+  page.answer([letter({ content: undefined, seen: true })]);
+  await page.tick();
+  page.down();
+  page.hold.onpointerup();
+  await page.tick();
+  assert.deepEqual(page.reports().at(-1), [["letter-1"], undefined]);
+  assert.ok(page.room.calls.every(({ name }) => name === "notes_room_phone"));
+});
+
+test("失去焦点、触摸被打断、离开页面、切到后台都马上遮住；回来时重新取", async (t) => {
+  const page = await openPhone(t, [letter()]);
+  for (const cover of [() => page.hold.onpointercancel(), () => page.hold.onlostpointercapture(), () => page.hold.onblur(), () => page.listeners.get("blur")()]) {
+    page.down();
+    assert.equal(page.isClean(), false);
+    cover();
+    assert.ok(page.isClean());
+  }
+  page.down();
+  await page.show(true);
+  assert.ok(page.isClean());
+  assert.equal(page.hold.disabled, true);
+  page.down();
+  assert.ok(page.isClean(), "内容已经忘掉了");
+  page.answer([letter({ content: undefined })]); // 服务器以为还在手上：没有内容就说没有，下一次再要
+  await page.show(false);
+  assert.deepEqual([page.reports().at(-1)[0], page.hold.disabled], [undefined, true]);
+  page.answer([letter()]);
+  await page.tick();
+  assert.equal(page.hold.disabled, false);
+  page.down();
+  page.listeners.get("pagehide")();
+  assert.deepEqual([page.isClean(), page.hold.disabled], [true, true]);
+
+  // 长按不弹菜单，也不选中文字
+  for (const handler of [page.hold.ontouchstart, page.section.oncontextmenu]) {
+    let prevented = 0;
+    handler({ preventDefault: () => { prevented += 1; } });
+    assert.equal(prevented, 1);
+  }
+  page.hold.onpointerdown({ button: 2, pointerId: 1 });
+  assert.ok(page.isClean());
+});
+
+test("键盘按住空格或回车；点一下显示，焦点移到内容上，再点或过一会儿遮住", async (t) => {
+  const page = await openPhone(t, [letter()]);
+  for (const key of [" ", "Enter"]) {
+    let prevented = 0;
+    page.hold.onkeydown({ key, preventDefault: () => { prevented += 1; } });
+    assert.deepEqual([prevented, page.isClean()], [1, false]);
+    page.hold.onkeyup({ key });
+    assert.ok(page.isClean());
+  }
+  page.hold.onkeydown({ key: "Tab", preventDefault: () => assert.fail("Tab 照常用") });
+  assert.ok(page.isClean());
+
+  let focused = 0;
+  page.card.focus = () => { focused += 1; };
+  page.tap.onclick();
+  assert.deepEqual([focused, page.tap.textContent, page.isClean()], [1, "遮住", false]);
+  page.hold.onpointerup(); // 松开别的手指不影响
+  assert.equal(page.isClean(), false);
+  page.tap.onclick();
+  assert.deepEqual([page.tap.textContent, page.isClean()], ["点一下显示", true]);
+  page.tap.onclick();
+  const [[id, { callback }]] = [...page.polls].filter(([, { ms }]) => ms === 30000);
+  page.polls.delete(id);
+  callback();
+  assert.ok(page.isClean());
+  // 点开了再按住：松开就遮住
+  page.tap.onclick();
+  page.down();
+  page.hold.onpointerup();
+  assert.ok(page.isClean());
+});
+
+test("重发提示有更新；撤回、退出、换座、被释放、关房后马上看不到", async (t) => {
+  const page = await openPhone(t, [letter({ seen: true })]);
+  assert.match(page.note.textContent, /已经看过/);
+  page.down();
+  page.answer([letter({ id: "letter-2", again: true, content: IMP })]);
+  await page.tick();
+  assert.ok(page.isClean(), "正看着旧的：先遮住");
+  assert.match(page.note.textContent, /身份有更新，请再看一次/);
+  page.down();
+  assert.match(page.card.innerHTML, /小恶魔[\s\S]*恶魔 · 邪恶/);
+  await page.settle();
+  assert.deepEqual(page.reports().at(-1), [["letter-2"], ["letter-2"]]);
+
+  page.answer([]);
+  await page.tick();
+  assert.ok(page.isClean());
+  assert.match(page.note.textContent, /说书人撤回了/);
+  assert.deepEqual([page.section.hidden, page.card.hidden, page.hold.hidden, page.tap.hidden], [false, true, true, true]);
+  page.down();
+  assert.ok(page.isClean());
+  await page.tick();
+  assert.match(page.note.textContent, /说书人撤回了/);
+  assert.deepEqual(page.reports().at(-1), [undefined, undefined]);
+
+  // 换座：新的认领上没有，也不说撤回
+  page.answer([letter({ id: "letter-3" })]);
+  await page.tick();
+  assert.match(page.note.textContent, /身份已送到/);
+  for (const next of [seated([], { mine: phone.seat(2) }), { was: { reason: "released" } }, { was: { reason: "left" } }]) {
+    page.answer([letter({ id: "letter-3" })]);
+    await page.tick();
+    page.down();
+    assert.equal(page.isClean(), false);
+    await page.settle();
+    page.room.answers.state = next;
+    await page.tick();
+    assert.ok(page.isClean());
+    assert.equal(page.section.hidden, true);
+    assert.deepEqual(page.reports().at(-1), [["letter-3"], ["letter-3"]]);
+    await page.tick();
+    assert.deepEqual(page.reports().at(-1), [undefined, undefined], "以前的不再提起");
+  }
+  page.answer([letter({ id: "letter-4" })]);
+  await page.tick();
+  page.down();
+  await page.settle();
+  page.room.gone = true;
+  await page.tick();
+  assert.ok(page.isClean());
+  assert.equal(page.section.hidden, true);
+  assert.equal(page.listeners.has("blur") || page.listeners.has("pagehide"), false);
+
+  const leaving = await openPhone(t, [letter()]);
+  leaving.down();
+  leaving.leave();
+  assert.ok(leaving.isClean());
+});
+
+test("没说阵营的写明去问说书人；内容里的符号照原样显示；不认识的内容不显示，也不说收到了", async (t) => {
+  const page = await openPhone(t, [{ id: "night-1", kind: "night", slot: "1", content: { text: "机密" } },
+    letter({ content: { name: "<b>乞丐</b>", type: "traveller", ability: "" } })]);
+  page.down();
+  assert.match(page.card.innerHTML, /&lt;b&gt;乞丐&lt;\/b&gt;[\s\S]*旅行者[\s\S]*阵营请问说书人[\s\S]*没有能力说明/);
+  assert.doesNotMatch(page.card.innerHTML, /机密/);
+  await page.settle();
+  assert.deepEqual(page.reports().at(-1), [["letter-1"], ["letter-1"]]);
+});
+
+test("手机上的三种数据库：没有发身份的函数就用座位的，再没有就用旧的，都不反复试；出错不算没有", async (t) => {
+  for (const [options, name] of [[{ letters: false }, "notes_room_guest"], [{ letters: false, old: true }, "notes_room"]]) {
+    const page = await phone.openRoom(t, { ...options, stored: phone.saved, answers: options.old ? { mine: { seat: 1, memo: "" } } : { state: { mine: phone.seat(1) } } });
+    for (let index = 0; index < 4; index += 1) await page.tick();
+    assert.equal(page.room.phones, 1);
+    assert.equal(page.room.calls.at(-1).name, name);
+    assert.match(page.badge(), /1 号 甲/);
+    assert.equal(page.data("letter").hidden, true);
+  }
+  const page = await openPhone(t, [letter()]);
+  for (const state of [phone.failure("server error", undefined, 500), phone.failure("statement timeout", "57014", 504)]) {
+    page.room.answers.state = state;
+    await page.tick();
+  }
+  page.room.online = false;
+  await page.tick();
+  assert.match(page.status.textContent, /连接中断/);
+  page.down();
+  assert.equal(page.isClean(), false, "断网时手上的还能看");
+  page.hold.onpointerup();
+  await page.settle();
+  page.room.online = true;
+  page.answer([letter()]);
+  await page.tick();
+  assert.ok(page.room.calls.every(({ name }) => name === "notes_room_phone"));
+
+  // 回滚以后：退回座位的函数，身份收起来，不说成是撤回
+  page.room.letters = false;
+  page.room.answers.state = { mine: phone.seat(1) };
+  await page.tick();
+  assert.equal(page.section.hidden, true);
+  assert.equal(page.room.calls.at(-1).name, "notes_room_guest");
+});
+
+test("小队成员用登录的账号收身份", async (t) => {
+  const page = await openPhone(t, null, { stored: phone.session, answers: { state: ({ as }) => (as === "account" ? seated([letter()], { mine: phone.seat(1, { team: true }) }) : {}) } });
+  assert.match(page.note.textContent, /身份已送到/);
+  page.down();
+  assert.match(page.card.innerHTML, /厨师/);
+  await page.settle();
+  const { name, as, payload } = page.room.calls.at(-1);
+  assert.deepEqual([name, as, payload.seen], ["notes_room_phone", "account", ["letter-1"]]);
+  page.hold.onpointerup();
+  assert.ok(page.isClean());
+});
