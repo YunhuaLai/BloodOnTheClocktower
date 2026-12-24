@@ -73,7 +73,13 @@ test("without a login 多人房间 offers the login page, which leads back to th
   assert.deepEqual(events, ["popstate"]);
   const url = new URL(opened[0], "https://example.org");
   assert.equal(url.pathname + url.hash, "/profile#account");
-  assert.equal(url.searchParams.get("return"), `/notes?game=${page.current().id}`);
+  assert.equal(url.searchParams.get("return"), `/notes?game=${page.current().id}&room=1`);
+});
+
+test("the page for joining is titled 加入房间, the shared screen 公共屏幕", async (t) => {
+  const { getPageMeta } = await (await open(t)).load("page-meta.js");
+  assert.match(getPageMeta({ page: "board" }).title, /^加入房间 · /);
+  assert.match(getPageMeta({ page: "board" }, "", "#1-2-3-4").title, /^公共屏幕/);
 });
 
 test("the invitation is read from a code, a link, or a message with the link in it", async (t) => {

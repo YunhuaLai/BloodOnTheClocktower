@@ -99,7 +99,8 @@ export function launchTeamGame(team,result,navigate,creating) {
       scriptMode:team.script?"script":"free",scriptId:team.script,mode:"storyteller",playerCount:roster.length
     });
     game.id="team-"+result.round;
-    game.players.forEach((p,i)=>{ p.name=roster[i].name; });
+    // 标识里带着「这一局名单的第几位」：换座、换设备之后，服务器仍能把队员的账号对到这名玩家（迁移 room_seats）。
+    game.players.forEach((p,i)=>{ p.name=roster[i].name; p.id="player-"+result.round+"-"+(i+1); });
     state.notes.games.unshift(game);
     if (!saveNotesState({immediate:true,touch:false})) throw Error("save");
   }

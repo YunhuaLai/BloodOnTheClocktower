@@ -9,6 +9,7 @@ import { createDefaultSetupDraft, ensureNotesState, getActiveGame, getDefaultTra
 import { getJinxesForRoleIds, getJinxRoleLabel, isJinxObservedForRoleIds } from "../catalog-helpers.js";
 import { app, CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, noteModeOptions, noteTabOptions, roleTypeOrder, scriptModeOptions, state, typeLabels } from "../state.js";
 import { getSettlementLabel } from "../replay/settlement-draft.js";
+import { keepRoom } from "../rooms/status.js";
 import { renderThemeToggle } from "../theme.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
 import { formatPhaseLabel, getAliveCount, getStandardSetup, getTotalPlayerCount, getTravellerPlayers } from "./notes-core.js";
@@ -1506,6 +1507,7 @@ export function renderNotesPage() {
     attachTimers();
   }
   startScreenAtTop(notes, game);
+  keepRoom(!isIncomingShareActive() && notes.ui.screen === "game" ? game : null, notes.ui.hiddenGame === game?.id);
   // Lock or release the page behind a bottom sheet, whichever way this render went.
   syncNotesSheet();
 }

@@ -89,4 +89,4 @@ commit;
 
 
 - 双账号联调时，打开房主详情、玩家详情、消息页和大厅列表，全程不点刷新。检查申请、审批、改票和已读状态能跨页面更新，审批期间公告草稿与搜索框不被覆盖。切断网络再恢复，核对票数和消息。执行 `node --test tests/team-live.test.js` 检查重连、并发合并、后台暂停和退出清理。
-- 可选的四窗口本地测试使用 Edge。执行 `npm install --prefix tmp/social-test @electric-sql/pglite@0.6.3 playwright-core@1.56.1`、`npm run build`、`node scripts/check-team-live.mjs`。脚本将组队 RPC 接入内存数据库，并把测试数据库产生的事件转发给各窗口，无需线上账号。
+- 可选的四窗口本地测试使用 Edge。执行 `npm install --prefix tmp/social-test @electric-sql/pglite@0.6.3 playwright-core@1.56.1`、`npm run build`、`node scripts/check-team-live.mjs`。脚本将组队 RPC 接入内存数据库，并把测试数据库产生的事件转发给各窗口，无需线上账号。`node scripts/check-room-live.mjs` 用同样的依赖检查多人房间，包括「一键开局」后成员自动入座（规则见 `docs/rooms.md` 的「座位」）。

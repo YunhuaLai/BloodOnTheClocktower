@@ -1759,6 +1759,44 @@ function newUnusedGameId(usedIds) {
   return id;
 }
 
+// Makes a normalized copy of another space's game ready to be saved here: under a new id if this space has, or had,
+// another game with its id.
+function adoptGame(game, sourceGame, usedIds) {
+  if (!isUsableGameId(game.id) || usedIds.has(game.id)) game.id = newUnusedGameId(usedIds);
+  if (sourceGame.storyteller?.privacyShield === true) takeOverStoryShield(game.id);
+  copyStoryShield(sourceGame.id, game.id);
+  usedIds.add(game.id);
+  return game;
+}
+
+/** The guest space's game with this id as stored, or null; also when that cannot be read just now. */
+export function getGuestGame(id) {
+  try {
+    return readSpaceImportSource("guest").games.find((game) => game.id === id) || null;
+  } catch (error) {
+    console.warn("Could not read the guest game", error);
+    return null;
+  }
+}
+
+/**
+ * Copies one guest game into this account, whatever was answered about importing them all. Returns the id it has here,
+ * or "" if it was not saved.
+ */
+export function importGuestGame(id) {
+  const source = flushNotesState() && getGuestGame(id);
+  if (!source) return "";
+  const notes = ensureNotesState();
+  try {
+    const usedIds = new Set([...notes.games.map((game) => game.id), ...protectedGameIds(), ...getNotesDeletedGameIds()]);
+    const game = adoptGame(normalizeGame(source, notes.games.length), source, usedIds);
+    return writeNotesState({ ...notes, games: [game, ...notes.games], activeGameId: notes.activeGameId || game.id }) ? game.id : "";
+  } catch (error) {
+    console.warn("Could not import the guest game", error);
+    return "";
+  }
+}
+
 export function resolveNotesImport(source, importGames) {
   if (!["guest", "pending"].includes(source) || !flushNotesState()) return false;
   const notes = ensureNotesState();
@@ -1774,11 +1812,7 @@ export function resolveNotesImport(source, importGames) {
         const game = normalizeGame(sourceGame, notes.games.length + imported.length);
         const digest = getGameDigest(game);
         if (seen.get(game.id) === digest) continue;
-        if (!isUsableGameId(game.id) || usedIds.has(game.id)) game.id = newUnusedGameId(usedIds);
-        if (sourceGame.storyteller?.privacyShield === true) takeOverStoryShield(game.id);
-        copyStoryShield(sourceGame.id, game.id);
-        imported.push(game);
-        usedIds.add(game.id);
+        imported.push(adoptGame(game, sourceGame, usedIds));
         seen.set(game.id, digest);
       }
       // A failed account save still leaves the original intact. The owner can retry safely.

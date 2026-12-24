@@ -252,6 +252,49 @@ test("/notes?create=1 (home page, 我的 page, app shortcut) opens the setup for
   assert.equal(m.replaced.at(-1), "/notes");
 });
 
+test("从多人房间去登录再回来：以前回答过导入问题的账号，也能只把这一局带过来", async t => {
+  const m = await loadFrontend(t);
+  const game = addGame(m, "今晚这局", { mode: "storyteller" });
+  addGame(m, "别的游客对局");
+  m.notes.saveNotesState({ immediate: true });
+  await signIn(m);
+  m.notes.resolveNotesImport("guest", false);
+  assert.equal(m.notes.getNotesImportOptions().guest || 0, 0, "这个账号不会再看到导入的问题");
+
+  const back = () => {
+    global.window.location.search = `?game=${game.id}&room=1`;
+    m.route.renderNotesRoute("/profile");
+  };
+  const asked = [];
+  let answer = false;
+  global.window.confirm = text => { asked.push(text); return answer; };
+  back();
+  assert.match(asked[0], /「今晚这局」还在游客空间/);
+  assert.equal(m.state.notes.games.length, 0, "选取消就什么都不动");
+  assert.equal(m.replaced.at(-1), "/notes");
+
+  answer = true;
+  back();
+  assert.deepEqual(m.state.notes.games.map(({ title }) => title), ["今晚这局"], "只带这一局");
+  assert.equal(m.state.notes.activeGameId, game.id);
+  assert.equal(m.state.notes.ui.screen, "game");
+  assert.equal(m.state.notes.ui.activeTab, "storyteller");
+  assert.match(m.app.innerHTML, /data-notes-action="host-room"/);
+
+  // 已经在账号里了：直接打开，不再问。
+  asked.length = 0;
+  m.state.notes.ui.screen = "home";
+  back();
+  assert.deepEqual(asked, []);
+  assert.equal(m.state.notes.ui.screen, "game");
+
+  // 哪里都没有这一局：说明原因，不会不声不响地落到列表。
+  m.alerts.length = 0;
+  global.window.location.search = "?game=game-elsewhere&room=1";
+  m.route.renderNotesRoute("/profile");
+  assert.match(m.alerts[0], /当前账号里没有刚才那一局/);
+});
+
 test("truth preview matches IDs, filters private fields and imports only settlement", async t => {
   const m = await loadFrontend(t);
   const game = addGame(m,"对照");

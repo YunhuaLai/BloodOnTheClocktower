@@ -37,11 +37,11 @@ async function removeFolder(folder) {
 
 /**
  * Opens a storyteller's game on the night guide. `seats`: { [seat]: 真实身份, or the player's fields };
- * without `setup` the game is one of seven players with every role to choose from.
+ * without `setup` the game is one of seven players with every role to choose from. `stored`: what localStorage holds before.
  */
-async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "night", phaseNumber: 2 }, setup = { scriptMode: "free", playerCount: 7 } }) {
+async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "night", phaseNumber: 2 }, setup = { scriptMode: "free", playerCount: 7 }, stored = {} }) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-guide-"));
-  const storage = new Map();
+  const storage = new Map(Object.entries(stored));
   const dialogs = { confirm: [], alert: [], answer: true, shown: [] };
   global.window = {
     clearTimeout,
