@@ -34,8 +34,16 @@ export async function syncProfiles() {
   } catch { alert("档案同步失败或内容已变化，请稍后重试。"); }
 }
 
+// The login form is on the profile page; its ?return= brings the storyteller back to this game (router.js listens to popstate).
+function offerLogin() {
+  if (!window.confirm("开多人房间要先登录，玩家加入不用登录。登录后选「导入并同步」，就能回到这一局。现在去登录吗？")) return;
+  const back = "/notes?game=" + encodeURIComponent(getActiveGame().id);
+  window.history.pushState({}, "", "/profile?return=" + encodeURIComponent(back) + "#account");
+  window.dispatchEvent(new Event("popstate"));
+}
+
 export async function hostRoom() {
-  if (!getCloudState().signedIn) return alert("请先登录云同步。");
+  if (!getCloudState().signedIn) return offerLogin();
   if (active?.current()) {
     void refreshFriends();
     return active.dialog.showModal();

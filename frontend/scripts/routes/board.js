@@ -29,20 +29,38 @@ export function renderBoard(board, now = Date.now()) {
   </section>`;
 }
 
+/** The invitation in what a player pasted: the bare code (also after "room-" or 邀请码), or a room link with or without words around it. "" if none. */
+export function readInvitation(text) {
+  const [, code = ""] = String(text).trim().match(/(?:room-|邀请码[:：]?\s*|^)([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})(?![a-f0-9-])/i) || [];
+  return code.toLowerCase();
+}
+
 export function mountBoard(app) {
   const waiting = () => { app.textContent = "等待连接，请保持同设备的说书人页面开启。"; };
   waiting();
   const key = location.hash.slice(1);
   if (!key) {
-    app.innerHTML = '<form class="notes-room"><label>邀请码或链接<input required></label><button>加入房间</button></form>';
+    app.innerHTML = `<form class="notes-room notes-room-join" novalidate>
+      <h1>加入房间</h1>
+      <p>扫说书人的二维码可以直接进入，也可以在这里粘贴收到的房间链接或邀请码。不用登录。</p>
+      <label>房间链接或邀请码<input autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></label>
+      <p class="notes-room-error" role="alert"></p>
+      <div><button class="primary-link">加入房间</button><a class="secondary-link" href="/" data-link>返回首页</a></div>
+    </form>`;
+    const input = app.querySelector("input");
+    const error = app.querySelector("[role=alert]");
+    input.oninput = () => { error.textContent = ""; };
     app.querySelector("form").onsubmit = e => {
       e.preventDefault();
-      const code = app.querySelector("input").value.trim().split("#room-").pop();
-      if (/^[a-f0-9-]{36}$/.test(code)) {
+      const code = readInvitation(input.value);
+      if (code) {
         location.replace("/board#room-" + code);
         location.reload();
+        return;
       }
-      else alert("邀请码格式错误");
+      error.textContent = input.value.trim()
+        ? "没有认出邀请码，请粘贴说书人发来的整条房间链接。" : "请先粘贴房间链接或邀请码。";
+      input.focus();
     };
     return;
   }

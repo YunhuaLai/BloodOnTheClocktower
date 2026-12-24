@@ -407,7 +407,7 @@ function renderRoomRoleTools(game) {
 
 // Game management lives in the collapsed 详情 body so it stays out of the way of note-taking. Deleting is
 // rare and irreversible: it sits in its own row, set apart from save / back / export, and still asks first.
-// Storyteller games never had this row (only 返回房间 on the 说书人 tab), so it stays player-only.
+// Storyteller games never had this row (only 返回列表 on the 说书人 tab), so it stays player-only.
 function renderGameMetaActions(game) {
   if (game.mode === "storyteller") {
     return "";
@@ -1234,6 +1234,7 @@ function renderNotesHome(notes) {
         </div>
         <div class="notes-home-actions">
           <button type="button" class="primary-link" data-notes-action="new-game">创建对局</button>
+          <a class="secondary-link" href="/board" data-link>加入房间</a>
         </div>
         ${renderCloudSummary()}
       </div>

@@ -52,6 +52,19 @@
   justify-content: center;
 }
 
+/* The four of them stay one row on a phone 360px wide. */
+@media (max-width: 480px) {
+  .story-privacy-actions {
+    gap: 6px;
+  }
+
+  .story-privacy-actions .primary-link,
+  .story-privacy-actions .secondary-link {
+    padding-inline: 6px;
+    font-size: 14px;
+  }
+}
+
 .story-privacy-bar.is-active,
 .story-privacy-shield {
   background: var(--privacy-bg);
@@ -1374,5 +1387,14 @@ dialog.notes-room { background: var(--surface); color: var(--ink); border-radius
 .notes-room :is(input, textarea) { width: 100%; display: block; }
 .notes-room button { min-height: 44px; }
 .notes-room textarea { min-height: 6rem; }
+.notes-room-join { display: grid; gap: 12px; padding-top: 2rem; }
+.notes-room-join h1 { font-size: 28px; line-height: 1.2; }
+.notes-room-join p { margin: 0; color: var(--muted); }
+.notes-room-join .notes-room-error { color: var(--red); font-weight: 700; }
+.notes-room-join .notes-room-error:empty { display: none; }
+.notes-room-join input { margin-top: 6px; }
+.notes-room-join div { display: flex; flex-wrap: wrap; gap: 8px; }
+.notes-room-join :is(.primary-link, .secondary-link) { min-height: 48px; margin: 0; justify-content: center; }
+.notes-room-join .primary-link { flex: 1 1 auto; }
 .notes-room + div .public-board { position: static; }
 .notes-room + div .public-board svg { max-width: 100%; min-width: 0; }
