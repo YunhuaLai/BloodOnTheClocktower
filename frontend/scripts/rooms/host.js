@@ -10,7 +10,7 @@ import qr from "./qr.js";
 import { bindInvite, refreshFriends } from "./friends.js";
 import { isStoryShielded } from "../notes/notes-story-shield.js";
 import { claimedBy, isNewer, leftOut, letterState, openLetters, planLetters, readRole, seatName, standing, whyLeftOut } from "./host-letters.js";
-import { createLive } from "./host-live.js";
+import { createLive, isUntouched } from "./host-live.js";
 import { createTells, forgetTells } from "./host-tells.js";
 import { createVotes } from "./host-votes.js";
 
@@ -88,6 +88,8 @@ const PANEL = `<h2>多人房间</h2><p role="status">连接中…</p>
   <img alt="加入房间二维码" hidden>
   <label>邀请链接（最后一段为邀请码）<input readonly></label>
   <button type="button" data-copy-room disabled>复制房间链接</button> <span role="status" data-copy-result></span>
+  <section class="room-lobby" data-lobby hidden><h3></h3><p role="status"></p>
+    <button type="button" class="primary-link" data-start>开始对局</button></section>
   <section class="room-seats" data-seats hidden>
     <h3 tabindex="-1"></h3>
     <p></p>
@@ -350,6 +352,7 @@ function startRoom({ quiet = false } = {}) {
           return false;
         }
         if (room !== active) return false;
+        if (!invitation && !id.startsWith("team-") && isUntouched(getActiveGame())) live.openLobby();
         invitation = result.room;
         if (!holding) {
           tells.reopened();
@@ -591,6 +594,13 @@ function startRoom({ quiet = false } = {}) {
       tell(result.textContent);
       return "";
     };
+    dialog.querySelector("[data-start]").onclick = () => {
+      if (!current()) return;
+      const absent = list?.seats.filter((item) => !item.claim) || [];
+      if (absent.length && !confirm(`${absent.map(({ seat }) => seat + " 号").join("、")} 还没有认领座位。现在开始吗？开始以后他们照样可以扫码认领。`)) return;
+      live.start();
+      seats.querySelector("h3").focus();
+    };
     dialog.querySelector("[data-letters-all]").onclick = () => checkLetters("");
     dialog.querySelector("[data-tells-all]").onclick = () => tells.openList();
     dialog.querySelector("[data-lock]").onclick = () => manage("lock", { open: !list.open }, "");
@@ -629,6 +639,14 @@ function startRoom({ quiet = false } = {}) {
     dialog.querySelector("[data-take-over]").hidden = kind !== "elsewhere";
     dialog.querySelector("[data-about]").textContent = "链接 24 小时有效，拿到链接的人可以看公共圆桌、认领座位。" + (oldServer
       ? "保持此局开启。" : "同步时请让这一局开着；刷新，或去查百科再回来，会自动接着同步。") + "关闭房间会删除所有房间笔记。" + live.describe();
+    const lobby = dialog.querySelector("[data-lobby]");
+    const { title, text, starting } = (list && live.describeLobby(list.seats)) || {};
+    lobby.hidden = !title;
+    if (title) {
+      say(lobby.querySelector("h3"), title);
+      say(lobby.querySelector("p"), text);
+      lobby.querySelector("[data-start]").disabled = starting;
+    }
     const seats = dialog.querySelector("[data-seats]");
     seats.hidden = !list;
     const withLetters = canSeeLetters();
