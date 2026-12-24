@@ -7,13 +7,8 @@
 import { clubKey, localDay, readClub, solvedPuzzleDays, updateClub } from "../achievements/store.js";
 import { currentStreak, puzzleIndex } from "./puzzle-days.js";
 
-const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-
-// 写坏了的条目当没做过。
-function readPuzzles(club) {
-  const puzzles = isObject(club.puzzles) ? club.puzzles : {};
-  return Object.fromEntries(Object.entries(puzzles).filter(([, progress]) => isObject(progress)));
-}
+// 旧档案没有 puzzles。
+const readPuzzles = ({ puzzles }) => (puzzles && typeof puzzles === "object" ? puzzles : {});
 
 /** 一道题的进度，没做过是空的。 */
 export function readProgress(space, day) {

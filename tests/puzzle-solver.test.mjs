@@ -9,7 +9,7 @@ import { PUZZLES } from "../frontend/scripts/puzzle/puzzle-bank.js";
 import { FIRST_DAY, describeDay, starsOf } from "../frontend/scripts/puzzle/puzzle-days.js";
 import { readPuzzle, writePuzzle } from "../frontend/scripts/puzzle/puzzle-format.js";
 import { ROLES, SETUP } from "../frontend/scripts/puzzle/puzzle-roles.js";
-import { evilNeighbours, evilPairs, judge, livingNeighbours, readTimeline, solve } from "../frontend/scripts/puzzle/puzzle-solver.js";
+import { evilNeighbours, evilPairs, judge, livingNeighbours, readTimeline, setups, solve } from "../frontend/scripts/puzzle/puzzle-solver.js";
 import { WEEKDAYS, choose, planFor, shortlist } from "../scripts/generate-daily-puzzles.mjs";
 import { dealStory, randomFrom, tellStory } from "../scripts/lib/puzzle-story.mjs";
 import { bruteForce, stands } from "./fixtures/puzzle-brute-force.mjs";
@@ -116,6 +116,12 @@ test("身份和人数：死人不是恶魔，好人不撞角色，外来者的�
   assert.deepEqual(problemsOf("71w W R V K S Y M / v113-", "6 7 w 0"), ["virgin 3"], "镇民提名却无事发生");
 });
 
+test("先列身份和人数对得上的假设：说同一个角色的两个人里，至少有一个是坏人", () => {
+  const pairs = [...setups(readPuzzle("71w W W V K S Y M"))].map(({ demon, minion }) => [demon, minion]);
+  assert.equal(pairs.length, 22, "有 1 号或 2 号的 2 × 5 × 2 种，加上两个都是的 2 种");
+  assert.ok(pairs.every((pair) => pair.includes(1) || pair.includes(2)));
+});
+
 test("首夜信息：两人之一、没有外来者、相邻的邪恶玩家有几对", () => {
   assert.deepEqual(problemsOf("71w W123S R S K C10 Y M", "6 4 w 0"), []);
   assert.deepEqual(problemsOf("71w W124S R S K C10 Y M", "6 4 w 0"), ["info 1"]);
@@ -149,6 +155,8 @@ test("占卜师：同一个红鲱鱼要说得通每一夜", () => {
   assert.deepEqual(problemsOf("72w F123+ R S K V Y M", "6 2 w 0"), [], "爪牙不会是红鲱鱼，3 号可以是");
   assert.deepEqual(problemsOf("72w F126- R S K V Y M", "6 7 w 0"), ["info 1"], "查到恶魔一定是有");
   assert.deepEqual(problemsOf("82w F123+245+ R S K r Y M V", "6 7 w 0"), [], "一次是红鲱鱼，一次是陌客");
+  const { poisoned, herring } = judge(readPuzzle("71p F123+ R S K V Y M"), { demon: 6, minion: 7, minionRole: "poisoner", drunk: 0 });
+  assert.deepEqual([poisoned, herring], [{}, 2], "红鲱鱼就能解释的，不说成中毒");
 });
 
 test("夜里和白天的能力：送葬者、守鸦人、僧侣、士兵、猎手、圣徒", () => {

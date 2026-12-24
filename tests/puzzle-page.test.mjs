@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { PUZZLES } from "../frontend/scripts/puzzle/puzzle-bank.js";
-import { FIRST_DAY, puzzleIndex } from "../frontend/scripts/puzzle/puzzle-days.js";
+import { FIRST_DAY, dayOfPuzzle, puzzleIndex } from "../frontend/scripts/puzzle/puzzle-days.js";
 import { readPuzzle } from "../frontend/scripts/puzzle/puzzle-format.js";
 import { solve } from "../frontend/scripts/puzzle/puzzle-solver.js";
 import { createPage } from "./fixtures/mini-dom.mjs";
@@ -86,6 +86,8 @@ test("标记：恶魔和爪牙各只有一个，再点一次取消，换人就�
   assert.equal(view.marked(), ".ggg....");
   assert.equal(view.find('[data-seat="3"] [data-mark="g"]').getAttribute("aria-pressed"), "true");
   assert.equal(view.find('[data-ring="3"]').getAttribute("data-marked"), "g", "座位圈跟着变");
+  view.find('[data-ring="3"]').click();
+  assert.equal(view.find('[data-seat="3"]').scrolled, 1, "点座位圈跳到那张卡片");
   view.leave();
 
   const again = open({ keep: true });
@@ -120,10 +122,21 @@ test("交错了说明哪里不对，改了才能再交；答对了记进连续�
   view.leave();
 
   const again = open({ keep: true });
-  assert.match(again.text(".puzzle-result"), /解开了！.*1连续天数.*1累计解开/);
+  assert.match(again.text(".puzzle-result"), /解开了！.*第 2 次答对，没看提示.*1连续天数.*1累计解开/);
   assert.equal(again.find(".puzzle").classList.contains("is-over"), true);
   assert.doesNotMatch(again.text(".puzzle-result"), /补做/);
   again.leave();
+});
+
+test("题库用完了从头再来：题目是第 1 题的，日期、星期和第几题照常往后数", () => {
+  const day = dayOfPuzzle(PUZZLES.length);
+  const view = open({ when: new RealDate(`${day}T12:00:00`).getTime() });
+  assert.ok(view.text(".puzzle-head").includes(`第 ${PUZZLES.length + 1} 题`));
+  assert.match(view.text("h1"), /周一，今天$/);
+  view.answer(answerOf(FIRST_DAY));
+  assert.equal(view.text("#puzzle-result"), "解开了！");
+  assert.deepEqual(readClub().days, [day]);
+  view.leave();
 });
 
 test("补做往日题：算进累计，不算连续天数", () => {
@@ -192,6 +205,7 @@ test("提示一条一条看，看过的记下来；看答案要先确认，看�
   const club = readClub();
   assert.deepEqual([club.days, club.puzzles["2026-12-25"]], [[], { hints: 3, revealed: true }]);
   assert.deepEqual(club.unlocked, {});
+  assert.match(view2.find('.puzzle-day[aria-current="page"]').getAttribute("aria-label"), /看过答案$/);
   view2.leave();
 });
 
@@ -357,6 +371,7 @@ test("角色能力展开时才去取；取不到也列出名字和链接", async
   await toggle();
   const links = roles.querySelectorAll("a");
   assert.ok(links.some((link) => link.textContent === "小恶魔" && link.getAttribute("href") === "/roles/r021"));
+  assert.ok(["酒鬼", "陌客"].every((name) => links.some((link) => link.textContent === name)), "没有人自称、但可能在场的外来者也列出来");
   assert.ok(requests.length > 0);
 
   const catalog = { rules: [], scripts: [], jinxes: [], terms: [], roles: [{ id: "r021", name: "小恶魔", type: "demon", ability: "<每个夜晚>" }] };

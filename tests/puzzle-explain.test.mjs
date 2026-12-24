@@ -7,9 +7,10 @@ import { currentStreak, dayOfPuzzle, describeDay, puzzleIndex, starsOf } from ".
 import { giveHints, rebut, rebutOthers, surveyClaims, verdicts } from "../frontend/scripts/puzzle/puzzle-explain.js";
 import { readPuzzle } from "../frontend/scripts/puzzle/puzzle-format.js";
 import { ROLES, roleName } from "../frontend/scripts/puzzle/puzzle-roles.js";
-import { solve, wrongIfSober } from "../frontend/scripts/puzzle/puzzle-solver.js";
+import { bestCase, solve, wrongIfSober } from "../frontend/scripts/puzzle/puzzle-solver.js";
 import { tellInfo, tellTimeline } from "../frontend/scripts/puzzle/puzzle-text.js";
-import { renderBrief, renderExplanation, renderHints, shareText } from "../frontend/scripts/puzzle/puzzle-view.js";
+import { renderBrief, renderExplanation, renderHints, renderRebuttal, shareText } from "../frontend/scripts/puzzle/puzzle-view.js";
+import { soundsWrong, wrongFacts } from "./fixtures/puzzle-facts.mjs";
 
 const bank = PUZZLES.map((line, index) => {
   const puzzle = readPuzzle(line);
@@ -72,10 +73,12 @@ test("别的答案都说得出哪里不对，正确答案没有对不上的地�
   for (const { name, puzzle, world } of bank) {
     assert.deepEqual(rebut(puzzle, world.demon, world.minion).problems, [], name);
     const seats = puzzle.claims.map((_, index) => index + 1);
+    const fewest = {}; // 恶魔是谁 → 最少有几处对不上
     for (const demon of seats) for (const minion of seats) {
       if (demon === minion || (demon === world.demon && minion === world.minion)) continue;
       const { setting, problems } = rebut(puzzle, demon, minion);
       assert.ok(problems.length > 0, `${name}：恶魔 ${demon} 爪牙 ${minion}`);
+      fewest[demon] = Math.min(fewest[demon] ?? Infinity, problems.length);
       [setting, ...problems].forEach((text) => readable(text, name));
     }
     const others = rebutOthers(puzzle, world);
@@ -83,9 +86,43 @@ test("别的答案都说得出哪里不对，正确答案没有对不上的地�
       event.seat === seat && (event.type === "death" || event.type === "execution")
       || (event.type === "virgin" && event.hit && event.by === seat)));
     assert.deepEqual(others.map(({ demon }) => demon), alive, name);
+    others.forEach(({ demon, problems }) => assert.equal(problems.length, fewest[demon], `${name}：挑最说得通的爪牙来比`));
     assert.ok(others.every(({ demon, minion }) => demon !== world.demon || minion !== world.minion), name);
     readable(renderExplanation(puzzle, world, others).replace(/\s+/g, " "), name);
   }
+});
+
+test("讲解说的都是事实：谁是什么身份、谁挨着谁、几个坏人，每句都和假设的身份对得上", () => {
+  const used = new Set();
+  for (const { name, puzzle, world } of bank) {
+    for (const { seat, kind, text } of verdicts(puzzle, world)) {
+      assert.deepEqual(wrongFacts(text, puzzle, world, seat, used), [], `${name}：${seat} 号，${text}`);
+      if (kind === "good") assert.equal(/被看成了|被当作|红鲱鱼/.test(text), soundsWrong(puzzle, world, seat), `${name}：${seat} 号说的是真话，听起来却不对的要说明原因，${text}`);
+    }
+    puzzle.claims.forEach((_, demon) => puzzle.claims.forEach((_, minion) => {
+      if (demon === minion) return;
+      const assumed = bestCase(puzzle, demon + 1, minion + 1).world;
+      const { setting, problems } = rebut(puzzle, demon + 1, minion + 1);
+      assert.deepEqual(wrongFacts(setting, puzzle, assumed), [], `${name}：${setting}`);
+      assert.equal(Number(/(\d) 号是酒鬼/.exec(setting)?.[1] || 0), assumed.drunk, `${name}：${setting}`);
+      for (const text of problems) {
+        const speaker = Number(/^[^\d]+ (\d) 号(?:第 \d 夜)?说/.exec(text)?.[1]);
+        assert.deepEqual(wrongFacts(text, puzzle, assumed, speaker, used), [], `${name}：${text}`);
+      }
+    }));
+  }
+  assert.equal(used.size, 17, `每种说法都遇到过：${[...used].join("、")}`);
+});
+
+test("数大家的话有几种情况下是真的：靠中毒才说得通的不算", () => {
+  // 共情者说两边都是坏人：只有 7 号和 2 号是恶魔和爪牙的两种情况。
+  assert.equal(surveyClaims(readPuzzle("71p E12 S V K Y M W")).sound[1], 2);
+});
+
+test("对不上的地方太多时只列三处，写明还有几处", () => {
+  const text = (problems) => renderRebuttal({ demon: 1, minion: 2, setting: "", problems }).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  assert.equal(text(["甲", "乙", "丙"]), "恶魔是 1 号、爪牙是 2 号的话，有 3 处对不上： 甲。 乙。 丙。");
+  assert.equal(text(["甲", "乙", "丙", "丁", "戊"]), "恶魔是 1 号、爪牙是 2 号的话，有 5 处对不上： 甲。 乙。 丙。 还有 2 处没有列出来。");
 });
 
 test("题面每句话都读得通；玩法说明只写这道题用得上的", () => {
@@ -104,6 +141,17 @@ test("题面每句话都读得通；玩法说明只写这道题用得上的", ()
     assert.equal(mentions("红鲱鱼"), puzzle.claims.some(({ role }) => role === "fortune-teller"), name);
     assert.equal(mentions("酒鬼以为自己是某个镇民"), puzzle.size > 7 || puzzle.minions.includes("baron"), name);
   }
+});
+
+test("发生过的事按时间排，没有死人的夜晚和没有处决的白天也写明", () => {
+  const told = (line) => tellTimeline(readPuzzle(line)).map(({ when, events }) => `${when}：${events.join("，")}`);
+  assert.deepEqual(told("73w E V S K Y W L / s135 x12 d37"), [
+    "第 1 天：自称猎手的 3 号对 5 号开枪，没有人死，2 号被处决", "第 2 夜：没有人死亡", "第 2 天：没有人被处决", "第 3 夜：7 号死亡",
+  ]);
+  assert.deepEqual(told("72w E V S K Y W L / v112+ d23 v242-"), [
+    "第 1 天：1 号提名自称贞洁者的 2 号，1 号立刻被处决", "第 2 夜：3 号死亡", "第 2 天：4 号提名自称贞洁者的 2 号，无事发生",
+  ]);
+  assert.deepEqual(told("71w E V S K Y W L"), []);
 });
 
 test("没有题目用到页面说不清楚的角色", () => {

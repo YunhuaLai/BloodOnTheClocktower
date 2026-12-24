@@ -1,8 +1,8 @@
 // 每日推理的提示和讲解：都从求解器算出来，不是写死的，所以和题目永远对得上。返回纯文字，不带 HTML。
 
 import { SETUP, isEvilRole, roleName } from "./puzzle-roles.js";
-import { bestCase, judge, readTimeline, setups, wrongIfSober } from "./puzzle-solver.js";
-import { listSeats, tellMistake, tellProblem } from "./puzzle-text.js";
+import { bestCase, evilNeighbours, evilPairs, judge, readTimeline, setups, wrongIfSober } from "./puzzle-solver.js";
+import { listSeats, tellMistake, tellProblem, whenTold } from "./puzzle-text.js";
 
 /**
  * 只看身份和人数，还有很多种可能。数一数每个人的话在几种里是真的、哪些人的话能同时是真的：
@@ -94,22 +94,21 @@ function disguises(puzzle, world, seat) {
         ? `${recluse} 号是陌客，可能被当作恶魔。`
         : `${listSeats(info.seats)}都不是恶魔，其中一个是红鲱鱼。`;
     }
-    if (info.type === "count") return miscount(puzzle, world, seat, info);
+    if (info.type === "count") {
+      const actual = countEvil(puzzle, world, seat, info.night);
+      if (info.value > actual) return `${recluse} 号是陌客，${whenTold(info, puzzle)}被当作了邪恶玩家。`;
+      if (info.value < actual) return `${spy} 号是间谍，${whenTold(info, puzzle)}被当作了善良玩家。`;
+    }
     return "";
   });
   return [...new Set(notes.filter(Boolean))];
 }
 
-// 数出来的邪恶玩家比实际多，是陌客被算进去了；比实际少，是间谍没被算进去。
-function miscount(puzzle, world, seat, info) {
-  const without = (role) => ({ ...world, roles: world.roles.map((each) => (each === role ? "washerwoman" : each)) });
-  const plain = { ...without("recluse"), roles: without("recluse").roles.map((each) => (each === "spy" ? "scarlet-woman" : each)) };
-  const isWrong = wrongIfSober(puzzle, plain, seat).some((problem) => problem.info === info);
-  if (!isWrong) return "";
-  const names = [["recluse", "陌客", "当作了邪恶玩家"], ["spy", "间谍", "当作了善良玩家"]]
-    .filter(([role]) => world.roles.includes(role))
-    .map(([role, name, seen]) => `${world.roles.indexOf(role) + 1} 号是${name}，可能被${seen}。`);
-  return names.join("");
+// 实际有几个：陌客不算，间谍算（当作普通的爪牙，就是至少会数出来的那个数）。
+function countEvil(puzzle, world, seat, night) {
+  const plain = world.roles.map((role) => (role === "spy" ? "poisoner" : role));
+  const [actual] = puzzle.claims[seat - 1].role === "chef" ? evilPairs(plain) : evilNeighbours(readTimeline(puzzle), plain, seat, night);
+  return actual;
 }
 
 /** 假设恶魔是 demon、爪牙是 minion，最说得通的情况和对不上的地方：{ setting, problems }。 */

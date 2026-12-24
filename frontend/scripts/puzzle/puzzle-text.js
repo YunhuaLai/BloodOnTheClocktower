@@ -73,7 +73,8 @@ export function tellProblem(problem, puzzle, world) {
   }
 }
 
-const whenTold = (info, puzzle) => (puzzle.day > 1 ? `第 ${info.night} 夜` : "");
+/** 哪一夜得知的；只过了一夜的题不用写。 */
+export const whenTold = (info, puzzle) => (puzzle.day > 1 ? `第 ${info.night} 夜` : "");
 
 /** 中毒的人和酒鬼错在哪里，不用再说是谁。 */
 export function tellMistake(problem, puzzle, world) {
@@ -99,8 +100,8 @@ function whyWrong({ seat, info }, puzzle, world) {
   }
   const timeline = readTimeline(puzzle);
   const around = livingNeighbours(timeline, seat, info.night).sort((a, b) => a - b);
-  const [least, most] = evilNeighbours(timeline, world.roles, seat, info.night);
+  const [, most] = evilNeighbours(timeline, world.roles, seat, info.night);
   if (info.value > most) return most ? `最多只有 ${most} 个` : `${listSeats(around)}都是善良玩家`;
-  const evil = around.filter((each) => isEvilRole(at(each)) && (least > 1 || at(each) !== "spy"));
+  const evil = around.filter((each) => isEvilRole(at(each)));
   return `${listSeats(evil)}${evil.length > 1 ? "都" : ""}是邪恶玩家`;
 }

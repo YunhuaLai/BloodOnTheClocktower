@@ -114,7 +114,7 @@ npm run ability-review:audit -- --script=s001,s002,s003
 
 ## 每日推理的题库
 
-`generate-daily-puzzles.mjs` 给 `/puzzle` 出题，写进 `frontend/scripts/puzzle/puzzle-bank.js`，一行一道。第 1 题是 2026-12-21（周一），一天一道；做完最后一道从头再来，所以快用完时加几周就行，不加也不会没有题。
+`generate-daily-puzzles.mjs` 给 `/puzzle` 出题，写进 `frontend/scripts/puzzle/puzzle-bank.js`，一行一道。第 1 题是 2026-12-21（周一），一天一道。现在有 364 道，用到 2027-12-19，之后从头再来，所以不加也不会没有题。要加就在用完之前加：已经从头再来以后再加，那之后的日子会换成新加的题，和做过的记录对不上。
 
 - 不带参数：查题库里每道题是不是只有一个答案、难度对不对得上星期几，并列出每个星期几有多少种情况要考虑、爪牙各是什么角色。有问题时退出码为 1。
 - `--weeks <周数>`：补到这么多周，只列出会加的题；再加 `--write` 才写进题库。只往后加，已有的题不会动。

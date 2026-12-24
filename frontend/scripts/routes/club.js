@@ -12,6 +12,7 @@ import {renderPuzzleCard} from "../puzzle/puzzle-card.js";
 // reveal 展开全部成就并滚到成就墙（/profile#achievements 和解锁提示里的「查看」）。
 export function club(root,space,games){
  const storage=clubKey(space);
+ const puzzle=renderPuzzleCard(space);
  let data;
  try{data=readClub(storage)}
  catch{root.textContent="无法读取本机成长档案";return null}
@@ -20,7 +21,7 @@ export function club(root,space,games){
  <div class="club-stats" data-club-stats></div>
  <p role="status" class="club-status"></p>
  <section class="achievements" id="achievements" aria-labelledby="achievements-title" data-achievements></section>
- <section class="club-puzzle" aria-labelledby="club-puzzle-title"><h3 id="club-puzzle-title">每日推理</h3>${renderPuzzleCard(space)}</section>
+ ${puzzle&&`<section class="club-puzzle" aria-labelledby="club-puzzle-title"><h3 id="club-puzzle-title">每日推理</h3>${puzzle}</section>`}
  <details><summary>角色图鉴</summary>
  <label>搜索角色 <input type="search"></label>
  <select aria-label="图鉴筛选"><option value="">全部</option><option>玩过</option><option>想玩</option><option>未玩</option></select>

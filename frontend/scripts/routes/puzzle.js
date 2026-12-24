@@ -193,14 +193,14 @@ export function mountPuzzle(app) {
 
   // 能力原文在资料库里，展开时才去取；取不到就只列名字，名字是链接。
   async function showRoles() {
-    const list = find("[data-roles] ul");
-    if (!find("[data-roles]").open || list.dataset.filled) return;
-    const abilities = () => new Map(state.roles.map((role) => [role.id, role.ability]));
-    list.innerHTML = renderRoles(puzzle, abilities());
+    if (!find("[data-roles]").open) return;
+    const fill = () => {
+      find("[data-roles] ul").innerHTML = renderRoles(puzzle, new Map(state.roles.map((role) => [role.id, role.ability])));
+    };
+    fill();
     try {
       await loadBootstrapCatalog();
-      list.innerHTML = renderRoles(puzzle, abilities());
-      list.dataset.filled = "yes";
+      fill();
     } catch (error) {
       console.error(error);
     }
