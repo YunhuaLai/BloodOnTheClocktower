@@ -4,7 +4,8 @@
 -- 提名和手都绑在「这一次认领」（notes_seats.claim）和当时的玩家上：读的时候和现在的座位对，对不上的不算。所以说书人换座时
 -- 跟着人走，玩家换座、退出、被释放、别人重新坐下，都不会算到别人头上。
 -- 手机看不到别人的提名、别人的手、已经举了几人，也看不到任何会因此变化的数字。
--- 说书人用 notes_room_floor；手机用 notes_room_play，它就是 notes_room_phone 多带一项 floor。已有的函数都不改。
+-- 说书人用 notes_room_floor；手机用 notes_room_play，它就是 notes_room_phone 多带一项 floor。
+-- 已有的函数只改 room_private.public_board 一处：圆桌多留一项 today，没有这一项时结果和原来一字不差。
 -- 依赖 20261224000000_room_seats.sql、20261225000000_room_letters.sql、20261226000000_room_notes_tells.sql，可以重复执行。
 -- 执行、确认和回滚见 docs/rooms.md「手机提名和举手」。
 begin;
@@ -81,6 +82,21 @@ alter table room_private.calls enable row level security;
 alter table room_private.ballots enable row level security;
 alter table room_private.hands enable row level security;
 revoke all on room_private.floors, room_private.calls, room_private.ballots, room_private.hands from public, anon, authenticated;
+
+-- 只留公共屏幕用的字段，和 20261224000000_room_seats.sql 里的一样，只多一项 today：圆桌上写着死亡，但是当天才处决或流放的，
+-- 这一天还照活人提名和投票。大家都看着他上的处决台。只有这样的人才带这一项。先重跑那一份的话，这一份也要再跑一次。
+create or replace function room_private.public_board(snapshot jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+  select jsonb_build_object('day',(snapshot->>'day')::boolean,'number',(snapshot->>'number')::int,
+    'highest',(snapshot->>'highest')::int,'threshold',(snapshot->>'threshold')::int,
+    'end',(snapshot->>'end')::bigint,'left',(snapshot->>'left')::bigint,
+    'nomination',case when snapshot->'nomination'->>'to' is not null then
+      jsonb_build_object('from',(snapshot#>>'{nomination,from}')::int,'to',(snapshot#>>'{nomination,to}')::int,
+        'votes',(snapshot#>>'{nomination,votes}')::int) end,
+    'players',(select jsonb_agg(jsonb_build_object('seat',(p->>'seat')::int,'name',left(p->>'name',80),
+      'dead',(p->>'dead')::boolean,'vote',(p->>'vote')::boolean)
+      || case when (p->>'today')::boolean then '{"today":true}'::jsonb else '{}' end) from jsonb_array_elements(snapshot->'players') p));
+$$;
 
 -- 圆桌上现在是不是这一天的白天。入夜以后就算「停止」没发到，手机的提名和手也收不进来。
 create or replace function room_private.is_today(board jsonb, day int) returns boolean

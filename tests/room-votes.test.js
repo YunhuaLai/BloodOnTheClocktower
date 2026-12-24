@@ -34,7 +34,7 @@ async function openDay(t, { claimed = [1, 2, 3], seats = {}, ...options } = {}) 
     },
     /** 页面上没有这个按钮（刚收起来、旧的画面上按的），照样收到了一次点击。 */
     async force(action, data = {}) {
-      await page.pass(400);
+      page.wait(1000);
       (await page.load("rooms/votes-state.js")).useVotes(page.current(), "votes-" + action, data);
       await settle();
     },
@@ -63,23 +63,29 @@ async function openDay(t, { claimed = [1, 2, 3], seats = {}, ...options } = {}) 
     chips: () => Object.fromEntries([...page.votes().matchAll(/aria-pressed="(\w+)"[\s\S]*?<b>(\d+)号( 亡)?<\/b><small>([^<]*)</g)].map(([, up, seat, dead, text]) =>
       [seat, (up === "true" ? "+" : "") + (dead ? "亡 " : "") + text])),
     order: () => [...page.votes().matchAll(/<b>(\d+)号/g)].map(([, seat]) => Number(seat)),
-    fill(field, value, id = self.nominations().at(-1).id) {
-      change({ "data-nomination-field": field, "data-nomination-id": id }, { dataset: { dayNumber: "1", nominationId: id, nominationField: field }, value: String(value) });
+    fill(field, value, id = self.nominations().at(-1).id, day = 1) {
+      change({ "data-nomination-field": field, "data-nomination-id": id }, { dataset: { dayNumber: String(day), nominationId: id, nominationField: field }, value: String(value) });
     },
     /** 在提名那一条里手动勾一个人的票。 */
     tick(seat, id = self.nominations().at(-1).id) {
       change({ "data-voter-seat": seat }, { dataset: { dayNumber: "1", nominationId: id, voterSeat: String(seat) }, type: "checkbox", checked: true });
     },
-    async nominate(from, to) {
-      page.tap("add-nomination");
-      const { id } = self.nominations().at(-1);
-      self.fill("nominatorSeat", from, id);
-      self.fill("nomineeSeat", to, id);
+    async nominate(from, to, day = 1) {
+      page.actions.handleNotesAction(page.buttons().find((item) => item.dataset.notesAction === "add-nomination" && item.dataset.dayNumber === String(day)));
+      const { id } = self.nominations(day).at(-1);
+      self.fill("nominatorSeat", from, id, day);
+      self.fill("nomineeSeat", to, id, day);
       await settle();
       return id;
     },
-    async start(index = self.nominations().length - 1) {
-      const { id } = self.nominations()[index];
+    /** 换到另一个阶段，和页面上面的阶段切换一样。 */
+    async go(type, number) {
+      (await page.load("notes/notes-game-actions.js")).setGamePhase(page.current(), type, number);
+      page.render();
+      await page.pass(3000);
+    },
+    async start(index = self.nominations().length - 1, day = 1) {
+      const { id } = self.nominations(day).at(index);
       const button = page.buttons().find((item) => item.dataset.notesAction === "votes-start" && item.dataset.nomination === id);
       assert.ok(button, "「手机举手」");
       page.wait(1000);
@@ -90,6 +96,23 @@ async function openDay(t, { claimed = [1, 2, 3], seats = {}, ...options } = {}) 
   await page.pass(2100);
   return self;
 }
+
+/** 同一局在另一个页面上接着用：刷新过的（这个标签页里记着的还在），或者 fresh：另一个标签页、另一台设备。 */
+async function otherPage(page, { fresh = false } = {}) {
+  if (fresh) page.session.clear();
+  const { createVotes } = await page.load("rooms/host-votes.js");
+  const { server } = page;
+  const ask = async (name, body) => (await global.fetch("https://x.supabase.co/rest/v1/rpc/notes_" + name, { body: JSON.stringify(body) })).json();
+  const again = createVotes({
+    call: ask, write: (name, action, payload) => ask(name, { action, payload: { page: "p", turn: server.floorTurn + 1, ...payload } }),
+    isMissing: () => false, invitation: () => "0f8fad5b-d9cb-469f-a165-70867728950e", isActive: () => true, live: () => true, isHere: () => true, isOpen: () => true,
+    seats: () => server.seats, isOutdated: () => false, lost: () => false, sync() {},
+  }, page.current().id);
+  again.synced();
+  await settle();
+  return again;
+}
+const textOf = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 
 test("默认关着：只有一个按钮，不问第二次；没人认领、夜里都没有入口", async (t) => {
   const page = await openDay(t);
@@ -221,16 +244,16 @@ test("举手：从被提名人的下一位起顺时针；没手机的写明要�
   assert.deepEqual([page.chips()[6], page.chips()[2]], ["+手动 · 计票", "手动 · 不计"]);
   await page.hands({ 2: true });
   assert.equal(page.chips()[2], "手动 · 不计", "说书人点过的以他为准");
-  await page.force("record");
+  await page.force("record", { plan: "6,1|" });
   assert.deepEqual(page.lines(), ["3→5:"], "没锁定不能记入，对局一个字也没变");
   await page.tap("lock");
   assert.equal(page.floor.ballot.state, "locked");
   assert.match(page.panel(), /已锁定[\s\S]*记入 2 票/);
   await page.tap("pick", "3号");
   await page.tap("record", "记入 3 票");
+  assert.equal(page.said(), "已记入 3 票。");
   await page.force("record");
   assert.deepEqual([page.lines(), page.floor.ballot], [["3→5:1,3,6"], null]);
-  assert.equal(page.said(), "已记入 3 票。");
   assert.match(page.row(), /手机举手/);
   page.render();
   assert.doesNotMatch(page.app.innerHTML, /is-voting/);
@@ -249,7 +272,7 @@ test("锁定时刚改过的标出来；死人票用过的先不算，点一下�
   assert.deepEqual(page.lines(), ["3→5:4"]);
   await page.start();
   await page.hands({ 1: true, 2: true, 3: true }, false);
-  assert.deepEqual(page.chips(), { 6: "没用手机", 7: "没用手机", 1: "+亡 举手", 2: "亡 举手 · 票已用", 3: "+举手", 4: "+手动 · 计票", 5: "没用手机" });
+  assert.deepEqual(page.chips(), { 6: "没用手机", 7: "没用手机", 1: "+亡 举手", 2: "亡 举手 · 票已用", 3: "+举手", 4: "+原来有票", 5: "没用手机" });
   await page.hands({ 3: true }, true);
   await page.tap("lock");
   assert.equal(page.chips()[3], "+举手 · 刚改过");
@@ -287,6 +310,17 @@ test("连点两下：不会锁定完就记入，不会开始两次，也不会�
   await page.tap("record");
   assert.deepEqual(page.lines(), ["3→5:1"]);
   assert.deepEqual([page.sent("ballot").length, page.sent("lock").length, page.sent("finish").length], [1, 1, 1]);
+});
+
+test("第一条手机提名到了，「+ 记一条」移开：正要按它的那一下不会落在这里", async (t) => {
+  const page = await openDay(t);
+  await page.tap("open");
+  page.floor.calls.push({ id: "c1", player: page.idOf(1), target: page.idOf(6) });
+  await page.pass(2100);
+  await page.tap("close", "", 100);
+  assert.equal(page.floor.open, true, "刚移开，不算");
+  await page.tap("close");
+  assert.equal(page.floor.open, false);
 });
 
 test("改了被提名人、删了提名、撤销掉提名、入夜：这次举手自动取消；取消之前先问一句", async (t) => {
@@ -341,7 +375,7 @@ test("第二天默认关着；刚天亮圆桌还没更新到今天时，等它�
   assert.deepEqual([page.floor.open, page.floor.day], [true, page.current().phaseNumber]);
   assert.match(page.panel(), /已开放/);
   // 直接改到下一天，没有经过夜里
-  page.current().phaseNumber += 1;
+  (await page.load("notes/notes-game-actions.js")).setGamePhase(page.current(), "day", page.current().phaseNumber + 1);
   page.render();
   await page.pass(4100);
   assert.match(page.panel(), /没有开放/);
@@ -392,20 +426,7 @@ test("刷新页面：接着刚才那次，手动改过的还在；记入以后�
   await page.start();
   await page.hands({ 1: true });
   await page.tap("pick", "6号");
-  const reload = async () => {
-    const { createVotes } = await page.load("rooms/host-votes.js");
-    const server = page.server;
-    const again = createVotes({
-      call: async (name, body) => JSON.parse(await (await global.fetch("https://x.supabase.co/rest/v1/rpc/notes_" + name, { body: JSON.stringify(body) })).text()),
-      write: async (name, action, payload) => JSON.parse(await (await global.fetch("https://x.supabase.co/rest/v1/rpc/notes_" + name, { body: JSON.stringify({ action, payload: { page: "p", turn: server.floorTurn + 1, ...payload } }) })).text()),
-      isMissing: () => false, invitation: () => "0f8fad5b-d9cb-469f-a165-70867728950e", isActive: () => true, live: () => true, isOpen: () => true,
-      seats: () => server.seats, isOutdated: () => false, lost: () => false, sync() {},
-    }, page.current().id);
-    again.synced();
-    await settle();
-    return again;
-  };
-  const first = await reload();
+  const first = await otherPage(page);
   assert.deepEqual([page.chips()[1], page.chips()[6], page.count()], ["+举手", "+手动 · 计票", 2]);
   await page.tap("lock");
   page.server.offline = true;
@@ -413,7 +434,7 @@ test("刷新页面：接着刚才那次，手动改过的还在；记入以后�
   assert.deepEqual(page.lines(), ["3→5:1,6"]);
   first.stop();
   page.server.offline = false;
-  const second = await reload();
+  const second = await otherPage(page);
   assert.equal(page.floor.ballot, null);
   assert.doesNotMatch(page.panel(), /记入/);
   second.stop();
@@ -521,6 +542,202 @@ test("说书人移动了座位：待确认的提名和举手跟着人走，记�
   await page.pass(1100);
   await page.tap("record");
   assert.deepEqual(page.lines(), ["1→7:3,7"]);
+});
+
+// ---------------------------------------------------------------------------------------------------
+// 说书人端：已经记着的票、别的日子、别的对局
+
+test("对局里已经记着票，换到读不到手动记录的标签页或设备：没用手机的照旧算着，记入后会变成什么写在上面", async (t) => {
+  const page = await openDay(t);
+  await page.nominate(1, 5);
+  for (const seat of [3, 4, 6, 7]) page.tick(seat);
+  await page.start();
+  await page.hands({ 1: true });
+  assert.equal(page.count(), 5);
+  const other = await otherPage(page, { fresh: true });
+  assert.equal(page.count(), 5, "另一个标签页");
+  assert.match(page.said(), /别的页面上开始的，那边手动点过的座位请再核对/);
+  assert.match(textOf(page.panel()), /对局里已经记着 4 票：3号、4号、6号、7号。记入后变成 5 票：加上 1号。/);
+  assert.match(textOf(page.panel()), / 2号、5号要看桌上/, "已经记着的不用再点");
+  // 3 号的手机这时才收到，他没有举：以手机为准，但要看得到他原来那一票没了
+  await page.hands({ 3: false });
+  assert.deepEqual([page.chips()[3], page.chips()[4], page.count()], ["没举 · 原来有票", "+原来有票", 4]);
+  assert.match(textOf(page.panel()), /记入后变成 4 票：去掉 3号，加上 1号。/);
+  assert.match(page.panel(), /class="room-votes-warn">对局里已经记着/);
+  await page.tap("lock");
+  await page.tap("record", "记入 4 票");
+  assert.deepEqual(page.lines(), ["1→5:1,4,6,7"]);
+  other.stop();
+});
+
+test("断网时记入、没等连上就关掉标签页：新的标签页里再记一次，也不会少", async (t) => {
+  const page = await openDay(t);
+  await page.nominate(3, 5);
+  await page.start();
+  await page.hands({ 1: true, 2: true });
+  await page.tap("pick", "6号");
+  await page.tap("pick", "7号");
+  await page.tap("lock");
+  page.server.offline = true;
+  await page.tap("record", "记入 4 票");
+  assert.deepEqual(page.lines(), ["3→5:1,2,6,7"]);
+  page.server.offline = false;
+  const other = await otherPage(page, { fresh: true });
+  assert.match(textOf(page.panel()), /已锁定 · 4 票[\s\S]*对局里已经记着 4 票：1号、2号、6号、7号。记入后不变。/);
+  await page.tap("record", "记入 4 票");
+  assert.deepEqual(page.lines(), ["3→5:1,2,6,7"]);
+  other.stop();
+});
+
+test("同一条提名重新举手：用手机的以这次为准，没用手机的沿用；说书人点过的还是优先；死人票用在这一条上的不算用过", async (t) => {
+  const page = await openDay(t, { seats: { 3: { status: "night-dead", death: { phaseType: "night", phaseNumber: 1, cause: "demon" } } } });
+  await page.nominate(1, 5);
+  await page.start();
+  await page.hands({ 1: true, 2: true, 3: true });
+  await page.tap("pick", "6号");
+  await page.tap("lock");
+  await page.tap("record");
+  assert.deepEqual([page.lines(), page.player(3).ghostVoteUsed], [["1→5:1,2,3,6"], true]);
+  await page.start();
+  await page.hands({ 1: false, 2: true, 3: true });
+  assert.deepEqual(page.chips(), { 6: "+原来有票", 7: "没用手机", 1: "没举 · 原来有票", 2: "+举手", 3: "+亡 举手", 4: "没用手机", 5: "没用手机" });
+  await page.tap("pick", "6号");
+  assert.equal(page.chips()[6], "手动 · 不计");
+  assert.match(textOf(page.panel()), /记入后变成 2 票：去掉 1号、6号。/);
+  await page.tap("lock");
+  await page.tap("record", "记入 2 票");
+  assert.deepEqual(page.lines(), ["1→5:2,3"]);
+});
+
+test("按下「记入」时票和画着的不一样了：不记，请他再核对", async (t) => {
+  const page = await openDay(t);
+  await page.nominate(1, 5);
+  await page.start();
+  await page.hands({ 1: true, 2: true });
+  await page.tap("lock");
+  await page.force("record", { plan: "1|" });
+  assert.deepEqual([page.lines(), page.said()], [["1→5:"], "票刚刚变过，没有记。请核对后再按一次。"]);
+  await page.tap("record", "记入 2 票");
+  assert.deepEqual(page.lines(), ["1→5:1,2"]);
+});
+
+test("回看以前的白天：今天等确认的提名不会记到那一天，举手不取消，手机提名也不停；写明要回来", async (t) => {
+  const page = await openDay(t, { phase: { phaseType: "day", phaseNumber: 2 } });
+  await page.tap("open");
+  await page.call("c1", 1, 6);
+  await page.go("day", 1);
+  assert.doesNotMatch(page.panel(), /votes-take|votes-open|votes-close/);
+  assert.match(textOf(page.panel()), /第 2 天：1 条手机提名待确认。请回到那一天处理。/);
+  await page.force("take", { call: "c1" });
+  assert.deepEqual([page.nominations(1).length, page.floor.answered, page.floor.open], [0, [], true]);
+  await page.go("day", 2);
+  assert.match(page.panel(), /1号 甲 → 6号 己/);
+  await page.tap("take");
+  assert.deepEqual([page.lines(1), page.lines(2)], [[], ["1→6:"]]);
+});
+
+test("断网过了一夜：昨天没确认的提名不在今天出现，也记不进来", async (t) => {
+  const page = await openDay(t);
+  await page.tap("open");
+  await page.call("c1", 1, 5);
+  page.server.offline = true;
+  page.click("begin-night");
+  await page.pass(3000);
+  await page.go("day", 2);
+  assert.doesNotMatch(page.panel() || "", /votes-take/);
+  assert.equal(page.votes("note") || "", "");
+  await page.force("take", { call: "c1" });
+  assert.deepEqual([page.nominations(1).length, page.nominations(2).length, page.sent("answer")], [0, 0, []]);
+});
+
+test("举手的时候回看别的阶段再回来：没有取消；真的入夜才取消，第二天写明", async (t) => {
+  const page = await openDay(t, { phase: { phaseType: "day", phaseNumber: 2 } });
+  await page.tap("open");
+  await page.nominate(3, 5, 2);
+  await page.start(-1, 2);
+  await page.hands({ 1: true });
+  for (const [type, number] of [["night", 2], ["day", 1]]) {
+    await page.go(type, number);
+    assert.deepEqual([page.floor.ballot?.state, page.floor.open], ["open", true], type + number);
+  }
+  assert.match(textOf(page.panel()), /第 2 天：手机举手还没记入。请回到那一天处理。/);
+  assert.doesNotMatch(page.panel(), /votes-lock|votes-cancel/);
+  await page.force("cancel");
+  await page.go("day", 2);
+  assert.deepEqual([page.chips()[1], page.floor.ballot.state], ["+举手", "open"]);
+  await page.go("night", 3);
+  assert.deepEqual([page.floor.ballot, page.floor.open], [null, false]);
+  await page.go("day", 3);
+  assert.equal(page.said(), "第 2 天没记入的手机举手已经取消。");
+  await page.go("night", 4);
+  await page.go("day", 4);
+  assert.equal(page.said(), "", "又过了一天就不写了");
+});
+
+test("举手的时候打开另一局：原来那一局的举手和开放都不动，另一局的内容不发出去", async (t) => {
+  const page = await openDay(t);
+  await page.nominate(3, 5);
+  await page.tap("open");
+  await page.start();
+  await page.hands({ 1: true });
+  const mine = page.current();
+  const other = { ...structuredClone(mine), id: "game-other", dayRecords: [], phaseType: "night", phaseNumber: 1, furthestPhase: { phaseType: "night", phaseNumber: 1 } };
+  page.state.notes.games.push(other);
+  // 正好有一次请求在路上
+  let free;
+  page.server.slowFloor = () => new Promise((resolve) => { free = resolve; });
+  await page.pass(1100);
+  const before = page.server.floors.length;
+  page.state.notes.activeGameId = other.id;
+  page.render();
+  page.server.slowFloor = null;
+  free();
+  await settle();
+  await page.pass(1500);
+  assert.deepEqual([page.floor.ballot?.state, page.floor.open, page.floor.marks.by], ["open", true, [page.idOf(3)]]);
+  assert.deepEqual(page.server.floors.slice(before).filter(({ action }) => action !== "list"), []);
+  page.state.notes.activeGameId = mine.id;
+  page.render();
+  await page.pass(1500);
+  assert.equal(page.floor.ballot?.state, "open");
+});
+
+test("举手的时候回到列表，这一局在那里被云同步换掉：再打开时才取消，写明为什么", async (t) => {
+  const page = await openDay(t);
+  await page.nominate(3, 5);
+  await page.start();
+  await page.hands({ 1: true });
+  let free; // 正好有一次请求在路上
+  page.server.slowFloor = () => new Promise((resolve) => { free = resolve; });
+  await page.pass(1100);
+  page.state.notes.ui.screen = "home";
+  page.render();
+  // 另一台设备的版本里没有这条提名
+  page.nominations().length = 0;
+  page.server.slowFloor = null;
+  free();
+  await settle();
+  for (let i = 0; i < 5; i += 1) await page.pass(1000);
+  assert.equal(page.floor.ballot?.state, "open", "在列表里不处理");
+  page.state.notes.ui.screen = "game";
+  page.render();
+  for (let i = 0; i < 40; i += 1) await settle(); // 房间自动续上，要先加载 host.js
+  await page.pass(3000);
+  assert.deepEqual([page.floor.ballot, page.said()], [null, "这条提名改过了，刚才的举手已经取消。要的话请重新开始。"]);
+});
+
+test("补记以前的白天：那几条提名没有「手机举手」，今天的有", async (t) => {
+  const page = await openDay(t);
+  await page.nominate(3, 5);
+  assert.match(page.row(), /手机举手/);
+  const old = page.nominations()[0].id;
+  await page.go("day", 2);
+  await page.nominate(1, 2, 2);
+  assert.match(page.votes("row:" + page.nominations(2)[0].id), /手机举手/);
+  page.state.notes.ui.timelineEditDay = 1;
+  page.render();
+  page.click("toggle-nomination");
+  assert.equal(page.votes("row:" + old), "", "以前的");
 });
 
 // ---------------------------------------------------------------------------------------------------
@@ -753,6 +970,111 @@ test("死人：写明会用掉死人票，已经用过的提醒先问，都不�
   assert.equal(await note(4, { exile: true }), "你没有举手。");
   const exile = await openPhone(t, 2, { open: false, ballot: { ...BALLOT, exile: true, up: false, version: 0 } });
   assert.deepEqual([exile.title(), exile.hand()], ["流放 5 号 戊（1 号 甲 发起）", "举手支持流放"]);
+});
+
+test("当天刚上处决台、被流放的人，这一天还照活人算：不写已死亡，也不写死人票", async (t) => {
+  const today = structuredClone(table);
+  Object.assign(today.players[1], { dead: true, vote: true, today: true });
+  const page = await openPhone(t, 2, structuredClone(OPEN));
+  page.room.answers.state = page.say({ board: today });
+  await page.tick();
+  assert.equal(page.note(), "");
+  page.room.floor = { ...OPEN, ballot: { ...BALLOT, up: false, version: 0 } };
+  await page.tick();
+  assert.equal(page.note(), "你没有举手。");
+});
+
+test("手其实送到了、只是回答丢了，说书人很快记入：不说没算进去，请他当面核对", async (t) => {
+  const page = await openPhone(t, 2, { open: false, ballot: { ...BALLOT, up: false, version: 0 } });
+  page.room.online = false;
+  await page.raise();
+  page.room.online = true;
+  page.room.floor = { open: false };
+  await page.tick();
+  assert.match(page.note(), /没有确认送到。请当面和说书人核对/);
+  assert.doesNotMatch(page.note(), /没赶上|没有算/);
+  // 紧接着又开始了下一次：这句话还在
+  const next = await openPhone(t, 2, { open: false, ballot: { ...BALLOT, up: false, version: 0 } });
+  next.room.online = false;
+  await next.raise();
+  next.room.online = true;
+  next.room.floor = { open: false, ballot: { ...BALLOT, id: "b2", up: false, version: 0 } };
+  await next.tick();
+  assert.match(next.note(), /没有确认送到/);
+  await next.raise();
+  assert.equal(next.note(), "你举着手，锁定之前可以放下。");
+  // 再下一次举手开始时，以前的话就不留了
+  next.room.floor = { open: false, ballot: { ...BALLOT, id: "b3", up: true, version: 1 } };
+  await next.tick();
+  assert.equal(next.note(), "你举着手，锁定之前可以放下。");
+});
+
+test("举手的回答丢了、马上又按放下：那是他自己举的，直接放下，不说是别的页面改的", async (t) => {
+  const page = await openPhone(t, 2, { open: false, ballot: { ...BALLOT, up: false, version: 0 } });
+  const answer = page.room.answers.hand;
+  page.room.answers.hand = (body) => {
+    answer(body);
+    throw new TypeError("Failed to fetch"); // 收到了，回答没回来
+  };
+  await page.raise();
+  assert.equal(page.room.floor.ballot.version, 1);
+  page.room.answers.hand = answer;
+  await page.raise();
+  for (const [id, { callback, ms }] of [...page.polls]) {
+    if (ms) continue;
+    page.polls.delete(id);
+    callback();
+  }
+  await page.settle();
+  assert.deepEqual([page.room.floor.ballot.up, page.hand(), page.note()], [false, "举手", "你没有举手。"]);
+
+  // 回答丢了以后，另一个标签页又改过：那就不是他自己刚才那一下了，照旧写明，以看到的为准
+  const other = await openPhone(t, 2, { open: false, ballot: { ...BALLOT, up: false, version: 0 } });
+  const reply = other.room.answers.hand;
+  other.room.answers.hand = (body) => {
+    reply(body);
+    Object.assign(other.room.floor.ballot, { up: true, version: 3 });
+    throw new TypeError("Failed to fetch");
+  };
+  await other.raise();
+  other.room.answers.hand = reply;
+  await other.raise();
+  for (const [id, { callback, ms }] of [...other.polls]) {
+    if (ms) continue;
+    other.polls.delete(id);
+    callback();
+  }
+  await other.settle();
+  assert.deepEqual([other.room.floor.ballot.up, other.hand()], [true, "放下手"]);
+  assert.match(other.note(), /另一个页面/);
+});
+
+test("一直没送到：第二次失败起写明请当面举手", async (t) => {
+  const page = await openPhone(t, 2, { open: false, ballot: { ...BALLOT, up: false, version: 0 } });
+  page.room.online = false;
+  await page.raise();
+  assert.equal(page.note(), "举手正在送出…");
+  const [id, { callback }] = [...page.polls].findLast(([, { ms }]) => ms === 1000);
+  page.polls.delete(id);
+  callback();
+  await page.settle();
+  assert.equal(page.note(), "举手还没有送到，正在重试。请当面举手。");
+  await page.raise();
+  assert.match(page.note(), /^放下还没有送到，正在重试。请当面告诉说书人。/);
+  // 下一次举手从头算
+  page.room.online = true;
+  page.room.floor = { open: false, ballot: { ...BALLOT, id: "b2", up: false, version: 0 } };
+  await page.tick();
+  page.room.online = false;
+  await page.raise();
+  assert.equal(page.note(), "举手正在送出…");
+});
+
+test("按钮写的是按下去会做什么，不再另外标「已按下」", async (t) => {
+  const page = await openPhone(t, 2, { open: false, ballot: { ...BALLOT, up: true, version: 1 } });
+  assert.deepEqual([page.hand(), page.data("votes-hand")["aria-pressed"], page.data("votes-hand").className], ["放下手", undefined, "room-ballot-hand is-up"]);
+  const { VOTES } = await page.load("rooms/guest-votes.js");
+  assert.doesNotMatch(VOTES, /aria-pressed/);
 });
 
 test("换了座位或退出：上一个座位的手和提名不留下；说书人关了房间就收起来", async (t) => {

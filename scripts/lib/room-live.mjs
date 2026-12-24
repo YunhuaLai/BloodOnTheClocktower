@@ -56,9 +56,33 @@ const RPC = {
   notes_room_play: ["action", "invitation", "payload"],
   team_lobby: ["op", "target", "payload"],
 };
+/** 打开以后，说书人的笔记也真的经云端同步（用真的 notes_games 和 write_notes_game）。平时关着，云端总是空的。 */
+export const cloud = { on: false };
+const WRITE_GAME = ["p_user_id", "p_game_id", "p_schema_version", "p_expected_revision", "p_deleted", "p_data", "p_client_updated_at"];
+async function notesCloud(route, name) {
+  const request = route.request();
+  const n = Number(/user-(\d+)/.exec(request.headers().authorization || "")?.[1] || 0);
+  if (name === "write_notes_game") {
+    const body = request.postDataJSON();
+    try {
+      const [row] = await query(n, `select public.write_notes_game(${WRITE_GAME.map((key, index) => `${key} => $${index + 1}`).join()})::int as value`, WRITE_GAME.map((key) => body[key]));
+      return await route.fulfill({ json: row.value });
+    } catch (error) {
+      return route.fulfill({ status: Number(/^PT(\d+)$/.exec(error.code)?.[1]) || 400, json: { code: error.code, message: error.message } }).catch(() => {});
+    }
+  }
+  const asked = new URL(request.url()).searchParams;
+  const columns = asked.get("select").split(",").filter((column) => /^[a-z_]+$/.test(column));
+  const [, op, list] = /^(gt|in)\.(.*)$/s.exec(asked.get("game_id") || "") || [];
+  const ids = op === "in" ? JSON.parse(`[${list.slice(1, -1)}]`) : [list || ""];
+  const [row] = await query(n, `select coalesce(json_agg(t), '[]') as value from (select ${columns.join()} from public.notes_games
+    where case when $1 then game_id = any($2) else game_id > $2[1] end order by game_id limit $3) t`, [op === "in", "{" + ids.map((id) => JSON.stringify(id)).join() + "}", Number(asked.get("limit")) || 1000]);
+  return route.fulfill({ json: row.value });
+}
 async function supabase(route) {
   const request = route.request();
   const name = new URL(request.url()).pathname.split("/").at(-1);
+  if (cloud.on && ["notes_games", "write_notes_game"].includes(name)) return notesCloud(route, name);
   if (request.url().includes("/auth/v1/signup")) {
     guests += 1;
     return route.fulfill({ json: { access_token: "user-" + guests, refresh_token: "r-" + guests, expires_in: 3600, user: { id: user(guests), is_anonymous: true } } });

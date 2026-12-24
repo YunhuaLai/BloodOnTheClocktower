@@ -189,6 +189,7 @@ function startRoom({ quiet = false } = {}) {
     seats: () => list?.seats || [],
     look: () => ask("seats"),
     game: getActiveGame,
+    isHere: current,
     isOpen: () => room === active && current() && state.notes.ui.hiddenGame !== id,
     sync: () => void tick(),
     isOutdated: isNotesOutdated,

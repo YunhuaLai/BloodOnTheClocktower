@@ -2,7 +2,7 @@ import { getActiveGame, getNotesSpaceId } from "../notes-state.js";
 import { state } from "../state.js";
 import { actualPhase, phaseIndex, visible } from "./notes-replay.js";
 import { getDayExecutionThreshold, isExileNomination, normalizeVoteSeats } from "./notes-day-records.js";
-import { isDeadStatus, isGhostVoteUsed } from "./notes-death.js";
+import { isDeadStatus, isDeadVoterOnDay, isGhostVoteUsed } from "./notes-death.js";
 import { getMaxSeatNumber } from "./notes-core.js";
 import { publicDayTimer } from "./notes-timers.js";
 
@@ -56,7 +56,9 @@ export function projectBoard(game, timer = {}) {
     const before = !day && (diedTonight || !isDead) && dusk?.players?.find(q => q.id === p.id && isDeadStatus(q.status));
     const dead = Boolean(before) || (isDead && !diedTonight);
     const spent = before ? shownSpent(game, p.id) ?? isGhostVoteUsed(dusk, before) : p.ghostVoteUsed;
-    return { seat: Number(p.seat), name: typeof p.name === "string" ? p.name : "", dead, vote: dead && !spent };
+    return { seat: Number(p.seat), name: typeof p.name === "string" ? p.name : "", dead, vote: dead && !spent,
+      // Executed or exiled today, as everybody has seen: until dusk they nominate and vote as the living do.
+      ...(day && dead && !isDeadVoterOnDay(p, at.phaseNumber) ? { today: true } : {}) };
   });
   keepShown(game, players);
   return {

@@ -48,6 +48,27 @@ test("夜里复活和夜里死亡一样，天亮才写到圆桌上", async (t) =
   assert.equal(page.table(), "存活 存活 有票");
 });
 
+test("当天处决和流放的写死亡，另标明今天还照活人提名和投票；别的死法、入夜以后都不标", async (t) => {
+  const page = await openDay(t, openGuide, { seats: {} });
+  const { isDeadVoterOnDay } = await page.load("notes/notes-death.js");
+  const die = (seat, status, death) => Object.assign(page.player(seat), { status, death });
+  die(1, "executed", execution);
+  die(2, "executed", { ...execution, cause: "exile" });
+  die(3, "night-dead", { phaseType: "night", phaseNumber: 1, cause: "demon" });
+  die(4, "night-dead", { phaseType: "day", phaseNumber: 1, cause: "ability" });
+  die(5, "executed", null); // 旧存档，不知道是哪一天
+  const shown = () => page.projectBoard(page.current()).players;
+  assert.deepEqual(shown().slice(0, 6).map(({ seat, dead, vote, today }) => [seat, dead, vote, today]),
+    [[1, true, true, true], [2, true, true, true], [3, true, true, undefined], [4, true, true, undefined], [5, true, true, undefined], [6, false, false, undefined]]);
+  // 手机照这个写，说书人核对时的那一格照 isDeadVoterOnDay 写：每个人都要一致。
+  for (const { seat, dead, today } of shown()) assert.equal(dead && !today, isDeadVoterOnDay(page.player(seat), 1), seat + " 号");
+  assert.ok(shown().every((player) => "today" in player === Boolean(player.today)), "没有这样的人时，发出去的和原来一字不差");
+  page.step();
+  assert.ok(shown().every((player) => !("today" in player) && player.dead === (player.seat <= 5)));
+  page.step();
+  assert.ok(shown().every((player) => !("today" in player)), "第二天就是死人了");
+});
+
 test("复活会清掉「死人票已用」：说书人刷新页面、重新开始同步以后，圆桌上也不能变回有票", async (t) => {
   const page = await openDay(t);
   const session = new Map();

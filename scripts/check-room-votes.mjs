@@ -52,6 +52,7 @@ const rpc = (name) => async (n, action, room, payload = {}) => {
 };
 const host = rpc("notes_room_host");
 const phone = rpc("notes_room_phone");
+const guest = rpc("notes_room_guest");
 const send = rpc("notes_room_send");
 const tell = rpc("notes_room_tell");
 const floor = rpc("notes_room_floor");
@@ -67,6 +68,9 @@ const people = (order = [1, 2, 3, 4, 5]) => order.map((who, index) =>
   ({ id: "secret-" + who, seat: index + 1, name: NAMES[who - 1] || "旅" + who, dead: false, vote: false }));
 const board = (players, day = true, number = 1) => ({ day, number, highest: 0, threshold: 3, end: 0, left: 0, players });
 const id = () => crypto.randomUUID();
+/** 圆桌上留哪些字段的那个函数，不看换行和缩进。 */
+const boardFilter = async () => (await admin("select prosrc from pg_proc where oid = 'room_private.public_board(jsonb)'::regprocedure"))[0].prosrc.replace(/\s+/g, " ").trim();
+let filterBefore; // 执行这一份之前的
 const MARKS = { by: [], of: [], travellers: [] };
 
 /** 一间开着的房间：说书人的页面 tab-1，前几台手机按顺序坐在 1、2、3 …… 号。 */
@@ -569,6 +573,32 @@ const checks = {
   },
 
   // docs/rooms.md 里的回滚语句：前三份的内容都在；之后可以重新执行。
+  async "the board says who was executed today, and nothing more"() {
+    const st = await openRoom(1);
+    const seen = async (n) => (await play(n, "state", st.room)).board;
+    const plain = people();
+    plain[1] = { ...plain[1], dead: true, vote: true };
+    await st.publish(plain);
+    const before = await seen(ANON);
+    assert.deepEqual(before.players, plain.map(({ seat, name, dead, vote }) => ({ seat, name, dead, vote })), "没有这样的人时，和原来一字不差");
+    const marked = structuredClone(plain);
+    Object.assign(marked[1], { today: true, why: "处女" });
+    Object.assign(marked[2], { today: false });
+    Object.assign(marked[3], { today: null, trueRole: "小恶魔" });
+    await st.publish(marked);
+    before.players[1].today = true;
+    for (const n of [ANON, GUEST[0], GUEST[3]]) assert.deepEqual(await seen(n), before, "大家看到的一样：" + n);
+    assert.deepEqual((await guest(ANON, "state", st.room)).board, before, "还没刷新的旧手机也读得到，多的一项它不看");
+    // 前面那一份单独重跑：这一项没有了，别的照常；再跑一次这一份就好。
+    await run(read(SEATS));
+    await st.publish(marked);
+    delete before.players[1].today;
+    assert.deepEqual(await seen(GUEST[0]), before);
+    for (const file of [read(LETTERS), read(TELLS), migration]) await run(file);
+    await st.publish(marked);
+    assert.equal((await seen(GUEST[0])).players[1].today, true);
+  },
+
   async "rolling back and running it again"() {
     const st = await openRoom(1);
     await play(GUEST[0], "save", st.room, { memo: "回滚也在" });
@@ -586,6 +616,7 @@ const checks = {
     const left = () => admin(`select p.oid::regprocedure::text name from pg_proc p where p.proname in ('is_today','player_ids','seats_of','notes_room_floor','notes_room_play')
       union all select c.relname from pg_class c where c.relname in ('floors','calls','ballots','hands')`);
     assert.deepEqual(await left(), []);
+    assert.equal(await boardFilter(), filterBefore, "圆桌的字段也改回去了");
     await run(migration);
     await st.open();
     assert.equal((await st.nominate(GUEST[0], 2)).call.state, "pending");
@@ -635,6 +666,7 @@ async function prepare() {
   await refuses(tells);
   await db.exec(read(TELLS));
   assert.deepEqual(await ready(), [false, false], "确认语句：这一份还没执行");
+  filterBefore = await boardFilter();
   // 就算数据库默认把新表开放给大家，这几张表也没人能直接读。
   await run("alter default privileges in schema room_private grant all on tables to anon, authenticated;");
 
@@ -658,6 +690,7 @@ async function prepare() {
   const functions = await admin(`select p.oid::regprocedure::text name, array_to_string(p.proconfig,';') config, p.prosecdef definer
     from pg_proc p where p.proname in ('is_today','player_ids','seats_of','notes_room_floor','notes_room_play')`);
   assert.equal(functions.length, 5);
+  for (const who of ["anon", "authenticated"]) assert.equal((await admin("select has_function_privilege($1,'room_private.public_board(jsonb)','execute') may", [who]))[0].may, false);
   for (const { name, config, definer } of functions) {
     assert.equal(config, 'search_path=""', name);
     const may = async (who) => (await admin("select has_function_privilege($1,$2,'execute') may", [who, name]))[0].may;

@@ -1448,7 +1448,7 @@ dialog.notes-room { scroll-padding-bottom: 5.5rem; background: var(--surface); c
 .room-ballot-pick select { width: 100%; min-height: 48px; font-size: 1rem; }
 .room-ballot-pick button:enabled { color: var(--on-fill); background: var(--teal); border-color: var(--teal); }
 .room-ballot .room-ballot-hand { min-height: 72px; color: var(--on-fill); background: var(--teal); border: 0; border-radius: 0.75rem; font-size: 1.5rem; font-weight: 700; touch-action: manipulation; }
-.room-ballot .room-ballot-hand[aria-pressed="true"] { color: var(--ink); background: var(--surface-2); border: 3px solid var(--teal); }
+.room-ballot .room-ballot-hand.is-up { color: var(--ink); background: var(--surface-2); border: 3px solid var(--teal); }
 .room-ballot .room-ballot-hand:disabled { color: var(--muted); background: var(--surface-3); border: 1px solid var(--line); }
 /* 白天的手机提名和举手（votes-state.js）。 */
 .room-votes { display: grid; gap: 8px; min-width: 0; }
@@ -1478,6 +1478,8 @@ dialog.notes-room { scroll-padding-bottom: 5.5rem; background: var(--surface); c
 .room-vote-chip.is-up small { color: var(--on-fill); }
 .room-vote-chip:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .is-voting .notes-voter-grid { display: none; }
+/* 有提名等着确认、正在核对举手时，「+ 记一条」回到这一页的最下面，不盖住这里的按钮。 */
+.notes-timeline-panel:has(.room-votes-calls, .room-vote) .notes-timeline-fab { position: static; justify-self: end; }
 .room-panel-end { position: sticky; bottom: -1rem; margin: 0.75rem -1rem -1rem; padding: 0.5rem 1rem 1rem; background: var(--surface); border-top: 1px solid var(--line); }
 .room-panel-end button { width: 100%; }
 .room-guest p { margin: 0.5rem 0; }

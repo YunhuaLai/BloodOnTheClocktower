@@ -3,6 +3,9 @@
 // 手机只是代替说书人记票：提名要他确认、票要他核对过按「记入」，才写进对局；他改的永远优先。不判断谁能提名、票算不算数，只提醒。
 // 这一块在「时间线」上，常当着玩家的面看，所以只写大家都知道的事：不写角色，也不因为谁的能力会影响投票而有任何不同。
 //
+// 对局里已经记着的票，记入时会不会变都写在画面上：换过标签页或设备、断过网、重新举手，都不能悄悄盖掉。
+// 「今天」是对局真正进行到的那一天（和公共圆桌一样），不是说书人正在回看的那一天。
+//
 // 要做的事都先记成「想要的样子」（want、vote、answers、ends），再由 run() 一件一件告诉服务器，直到它那里也一样：
 // 断网、超时、重复点击、刷新页面都不会记两次。
 import { getActiveGame } from "../notes-state.js";
@@ -10,6 +13,7 @@ import { getExileThreshold, getDayExecutionThreshold, getDayRecord, isExileNomin
 import { isDeadVoterOnDay, isGhostVoteUsed } from "../notes/notes-death.js";
 import { addPhoneNomination, setNominationVoters } from "../notes/notes-game-actions.js";
 import { isTravellerPlayer } from "../notes/notes-core.js";
+import { actualPhase, phaseIndex } from "../notes/notes-replay.js";
 import { isScreenSettling, markScreenChange } from "../notes/notes-storyteller-tap-guard.js";
 import { createUuid, escapeHtml as html } from "../utils.js";
 import { refreshVotes, setVoteTool } from "./votes-state.js";
@@ -23,8 +27,13 @@ const nominationIdOf = (call) => "nomination-" + call;
 const seatLabel = (player) => `${player.seat}号${player.name ? ` ${player.name}` : ""}`;
 const seatNumbers = (players) => players.map((player) => player.seat + "号").join("、");
 
-/** 今天是第几天；不是白天、对局结束了是 0。 */
-export const votingDay = (game) => (game.phaseType === "day" && !game.endedAt ? Number(game.phaseNumber) || 1 : 0);
+/** 对局进行到第几天；不是白天、对局结束了是 0。 */
+export function votingDay(game) {
+  const at = actualPhase(game);
+  return at?.phaseType === "day" && !game.endedAt ? at.phaseNumber : 0;
+}
+/** 说书人正在看以前的阶段。 */
+const isLookingBack = (game) => phaseIndex(game) !== phaseIndex(actualPhase(game));
 
 /** 今天已经提过名的、被提名过的和旅行者，都是大家看得到的。流放不算提名。 */
 export function describeMarks(game, day) {
@@ -49,19 +58,21 @@ export function warnings(game, day, from, to) {
 
 /**
  * 核对用的一排座位，从被提名人的下一位起顺时针排，他自己最后。vote：{ target, day, exile, hands, picks }，seats 是名单。
- * up 是现在算不算一票：说书人点过的以他为准（pick），否则看手机；死人票已经用在别处的先不算（spent），要他点一下。
+ * up 是现在算不算一票：说书人点过的以他为准（pick）；再看手机；没用手机的，对局里已经记着就照旧算（isRecorded）。
+ * 死人票已经用在别处的先不算（spent），要他点一下。
  */
 export function planVotes(game, vote, seats) {
   const players = [...game.players].sort((left, right) => left.seat - right.seat);
   const after = players.findIndex((player) => player.id === vote.target) + 1;
   const claimed = new Set(seats.filter((seat) => seat.claim).map((seat) => seat.player));
-  const recorded = new Set((findNomination(game, vote)?.voterSeats || []).map(String));
+  const recorded = new Set(votersOf(findNomination(game, vote)));
   return [...players.slice(after), ...players.slice(0, after)].map((player) => {
     const hand = vote.hands.get(player.id);
     const pick = vote.picks.get(player.id);
     const dead = isDeadVoterOnDay(player, vote.day);
-    const spent = !vote.exile && dead && isGhostVoteUsed(game, player) && !recorded.has(String(player.seat));
-    return { player, hand, pick, dead, spent, isClaimed: claimed.has(player.id), up: pick ?? Boolean(hand?.up && !spent) };
+    const isRecorded = recorded.has(String(player.seat));
+    const spent = !vote.exile && dead && isGhostVoteUsed(game, player) && !isRecorded;
+    return { player, hand, pick, dead, spent, isRecorded, isClaimed: claimed.has(player.id), up: pick ?? (hand ? hand.up && !spent : isRecorded) };
   });
 }
 
@@ -69,14 +80,29 @@ function findNomination(game, { day, nomination }) {
   return getDayRecord(game, day)?.nominations.find((item) => item.id === nomination);
 }
 
-const describeRow = ({ hand, pick, spent, isClaimed, up }) => (pick !== undefined ? up ? "手动 · 计票" : "手动 · 不计"
-  : !hand ? isClaimed ? "手机没收到" : "没用手机"
-    : hand.up && spent ? "举手 · 票已用" : (hand.up ? "举手" : "没举") + (hand.fresh ? " · 刚改过" : ""));
+const votersOf = (nomination) => (nomination?.voterSeats || []).map(String);
+
+/** 画着的是哪几票、对局里原来是哪几票：按「记入」的时候要一模一样才记。 */
+const describePlan = (rows, had) => rows.filter(({ up }) => up).map(({ player }) => player.seat).join() + "|" + had.join();
+
+const describeRow = ({ hand, pick, spent, isClaimed, isRecorded, up }) => (pick !== undefined ? up ? "手动 · 计票" : "手动 · 不计"
+  : !hand ? isRecorded ? "原来有票" : isClaimed ? "手机没收到" : "没用手机"
+    : hand.up && spent ? "举手 · 票已用" : (hand.up ? "举手" : "没举") + (isRecorded && !up ? " · 原来有票" : hand.fresh ? " · 刚改过" : ""));
+
+/** 对局里这条提名已经记着票时，写明记入以后会变成什么。 */
+function renderChange(rows, had, count) {
+  if (!had.length) return "";
+  const before = had.map((seat) => ({ seat }));
+  const lost = before.filter(({ seat }) => !rows.some(({ player, up }) => up && String(player.seat) === seat));
+  const added = rows.filter(({ up, isRecorded }) => up && !isRecorded).map(({ player }) => player);
+  const changes = [lost.length ? "去掉 " + seatNumbers(lost) : "", added.length ? "加上 " + seatNumbers(added) : ""].filter(Boolean).join("，");
+  return `<p${lost.length ? ' class="room-votes-warn"' : ""}>对局里已经记着 ${had.length} 票：${seatNumbers(before)}。${changes ? `记入后变成 ${count} 票：${changes}` : "记入后不变"}。</p>`;
+}
 
 function renderChip(row) {
   const { player, dead, up, hand, pick } = row;
   const text = describeRow(row);
-  const asks = pick === undefined && (!hand || hand.fresh || (hand.up && row.spent));
+  const asks = pick === undefined && (hand ? hand.fresh || (hand.up && row.spent) || (row.isRecorded && !up) : !row.isRecorded);
   return `<li><button type="button" class="room-vote-chip${up ? " is-up" : ""}${asks ? " is-asking" : ""}" aria-pressed="${up}"
     aria-label="${html(`${seatLabel(player)}${dead ? "，已死亡" : ""}，${text}`)}" data-notes-action="votes-pick" data-player="${html(player.id)}"
     data-focus-key="vote-pick:${html(player.id)}"><b>${player.seat}号${dead ? " 亡" : ""}</b><small>${text}</small></button></li>`;
@@ -98,7 +124,7 @@ function recall(invitation) {
 
 /**
  * 一间房的手机提名和举手。room 由 host.js 给，和 createTells 用的是同一个：
- *   call、isMissing、write、invitation、isActive、live、seats、isOutdated、lost 见那里；另有 isOpen()：还在这一局、没换成别的画面；
+ *   call、isMissing、write、invitation、isActive、live、seats、isOutdated、lost 见那里；另有 isHere()：打开着的还是这一局；isOpen()：而且没换成别的画面；
  *   sync()：现在就发布一次圆桌。
  */
 export function createVotes(room, gameId) {
@@ -113,16 +139,23 @@ export function createVotes(room, gameId) {
   const ends = new Map();    // 举手 → finish / cancel
   let issued = 0, applied = 0, writing = false, listing = false;
   let listedAt = 0, nextAt = 0, failures = 0, nights = 0, timer, pace = 0;
-  let notice = "";
+  let notice = "", noticeDay = 0;
 
   const game = getActiveGame;
   const today = () => votingDay(game());
-  const canRun = () => !missing && !elsewhere && room.isActive() && room.live();
-  const canUse = () => canRun() && Boolean(floor) && room.isOpen() && Boolean(today());
+  // 说书人可能刚打开了另一局或回到列表，host.js 过一会儿才知道：这中间不能拿那一局的内容来判断，更不能发出去；
+  // 在列表里云同步可能把这一局换成别的版本，要等他再打开时才处理，写的提示他才看得到。
+  const { isHere } = room;
+  const canRun = () => !missing && !elsewhere && room.isActive() && isHere() && room.live();
+  const canShow = () => canRun() && Boolean(floor) && room.isOpen() && Boolean(today());
+  const canUse = () => canShow() && !isLookingBack(game());
   const playerOf = (id) => game().players.find((player) => player.id === id);
   const playerAt = (seat) => game().players.find((player) => String(player.seat) === String(seat));
   const save = () => remember(room.invitation(), { ends: [...ends], vote: vote && { id: vote.id, picks: [...vote.picks] } });
   const refresh = () => { if (room.isActive()) refreshVotes(); };
+  /** 等说书人答复的手机提名。只算今天的：没连上的时候过了一夜，手里的还是昨天的。 */
+  const pendingCalls = () => (floor?.day === today() ? floor.calls.filter(({ id }) => !answers.has(id)) : []);
+  const isTaken = (id) => game().dayRecords?.some(({ nominations }) => nominations?.some((item) => item.id === nominationIdOf(id)));
 
   // -------------------------------------------------------------------------------------------------
   // 和服务器对齐
@@ -142,11 +175,13 @@ export function createVotes(room, gameId) {
     const seen = floor.ballot;
     if (vote || !seen || ends.has(seen.id)) return;
     const kept = recall(room.invitation()).vote;
-    vote = { ...seen, want: seen.state, hands: readHands(seen.hands), picks: new Map(kept?.id === seen.id ? kept.picks : []) };
+    const isMine = kept?.id === seen.id;
+    vote = { ...seen, want: seen.state, hands: readHands(seen.hands), picks: new Map(isMine ? kept.picks : []) };
+    if (!isMine) notice = "这次举手是在别的页面上开始的，那边手动点过的座位请再核对一次。";
   }
 
   function apply(answer, ticket) {
-    if (ticket < applied || !room.isActive()) return;
+    if (ticket < applied || !room.isActive() || !isHere()) return;
     applied = ticket;
     if (answer.superseded) {
       elsewhere = true;
@@ -155,16 +190,16 @@ export function createVotes(room, gameId) {
     if (answer.stale) return;
     if (!isKnown) {
       isKnown = true;
-      want ||= answer.open ? today() : 0;
+      if (answer.open && answer.day === today()) want = answer.day;
       for (const [id, action] of recall(room.invitation()).ends || []) ends.set(id, action);
     }
-    const waiting = (list) => list.filter(({ id }) => !answers.has(id)).map(({ id }) => id).join();
-    if (floor && waiting(floor.calls) !== waiting(answer.calls)) {
-      const gone = floor.calls.filter(({ id }) => !answers.has(id) && !answer.calls.some((call) => call.id === id)).map(({ player }) => playerOf(player)).filter(Boolean);
-      if (gone.length && today()) notice = `${seatNumbers(gone)}的提名已经收回或失效。`;
-      if (gone.length) markScreenChange();
-    }
+    const before = pendingCalls();
     floor = answer;
+    const after = pendingCalls();
+    const gone = before.filter(({ id }) => !after.some((call) => call.id === id)).map(({ player }) => playerOf(player)).filter(Boolean);
+    if (gone.length) notice = `${seatNumbers(gone)}的提名已经收回或失效。`;
+    // 有提名等着时「+ 记一条」不悬浮（storyteller.css）：正要按它的那一下也不能落在这里。
+    if (gone.length || !before.length !== !after.length) markScreenChange();
     const seen = answer.ballot;
     if (vote && seen?.id === vote.id) {
       if (seen.state !== vote.state) markScreenChange(); // 「锁定」变成「记入」：连点的第二下不能落在上面
@@ -183,12 +218,16 @@ export function createVotes(room, gameId) {
   /** 对局改过以后，哪些不再算数。 */
   function check() {
     if (!floor) return;
-    if (want && want !== today()) want = 0;
+    const day = today();
+    if (day !== noticeDay) {
+      if (noticeDay) notice = "";
+      noticeDay = day;
+    }
+    if (want && want !== day) want = 0;
     // 已经记进对局、上次没能告诉服务器的：补报一次，不再问说书人。
-    const record = getDayRecord(game(), today() || Number(game().phaseNumber) || 1);
-    for (const { id } of floor.calls) if (record?.nominations.some((item) => item.id === nominationIdOf(id))) answers.set(id, true);
+    for (const { id } of floor.calls) if (isTaken(id)) answers.set(id, true);
     if (!vote) return;
-    if (vote.day !== today()) return endVote("cancel");
+    if (vote.day !== day) return endVote("cancel", `第 ${vote.day} 天没记入的手机举手已经取消。`);
     const nomination = findNomination(game(), vote);
     if (!nomination || playerAt(nomination.nomineeSeat)?.id !== vote.target) endVote("cancel", "这条提名改过了，刚才的举手已经取消。要的话请重新开始。");
   }
@@ -245,7 +284,7 @@ export function createVotes(room, gameId) {
         if (!next) break;
         const ticket = ++issued;
         const answer = await room.write("room_floor", next.action, next.payload);
-        if (!room.isActive()) return;
+        if (!room.isActive() || !isHere()) return; // 没用上的回答，回到这一局时再问一遍
         failures = 0;
         if (answer.superseded || answer.stale) {
           apply(answer, ticket);
@@ -292,7 +331,7 @@ export function createVotes(room, gameId) {
   }
 
   const gap = () => pace || (vote?.state === "open" ? VOTING_MS : PACE_MS);
-  const isBusy = () => Boolean(want || vote || answers.size || ends.size || (today() && floor?.calls.length));
+  const isBusy = () => Boolean(want || vote || answers.size || ends.size || pendingCalls().length);
 
   function schedule() {
     clearTimeout(timer);
@@ -317,8 +356,8 @@ export function createVotes(room, gameId) {
     open() { want = today(); },
     close() { want = 0; },
     take({ call: id }) {
-      const call = floor.calls.find((item) => item.id === id);
-      if (!call || answers.has(id)) return;
+      const call = pendingCalls().find((item) => item.id === id);
+      if (!call) return;
       const [from, to] = [playerOf(call.player), playerOf(call.target)];
       if (!from || !to) {
         notice = "这两个人里有人已经不在这一局里了，没有记。";
@@ -326,10 +365,10 @@ export function createVotes(room, gameId) {
       }
       answers.set(id, true);
       markScreenChange();
-      addPhoneNomination(today(), { id: nominationIdOf(id), nominatorSeat: from.seat, nomineeSeat: to.seat });
+      addPhoneNomination(floor.day, { id: nominationIdOf(id), nominatorSeat: from.seat, nomineeSeat: to.seat });
     },
     decline({ call: id }) {
-      if (!floor.calls.some((item) => item.id === id) || answers.has(id)) return;
+      if (!pendingCalls().some((item) => item.id === id)) return;
       answers.set(id, false);
       markScreenChange();
     },
@@ -340,8 +379,7 @@ export function createVotes(room, gameId) {
       vote = {
         id: createUuid(), day: today(), nomination: id, caller: playerAt(nomination.nominatorSeat)?.id || null, target: target.id,
         exile: isExileNomination(game(), nomination), want: "open", state: "", hands: new Map(),
-        // 已经手动记过的票留着。
-        picks: new Map((nomination.voterSeats || []).map((seat) => [playerAt(seat)?.id, true])),
+        picks: new Map(),
       };
       markScreenChange();
       save();
@@ -357,10 +395,15 @@ export function createVotes(room, gameId) {
     lock() { if (vote?.state === "open") vote.want = "locked"; },
     /** 断网了：照最后看到的样子手动记，连上以后再告诉服务器。 */
     local() { if (vote) { vote.isLocal = true; markScreenChange(); } },
-    record() {
+    record({ plan }) {
       if (!vote || !(vote.isLocal || vote.state === "locked")) return;
       const { day, nomination } = vote;
-      const seats = planVotes(game(), vote, room.seats()).filter(({ up }) => up).map(({ player }) => player.seat);
+      const rows = planVotes(game(), vote, room.seats());
+      if (plan !== describePlan(rows, votersOf(findNomination(game(), vote)))) {
+        notice = "票刚刚变过，没有记。请核对后再按一次。";
+        return;
+      }
+      const seats = rows.filter(({ up }) => up).map(({ player }) => player.seat);
       endVote("finish", `已记入 ${seats.length} 票。`);
       setNominationVoters(day, nomination, seats);
     },
@@ -376,7 +419,7 @@ export function createVotes(room, gameId) {
   // 画
 
   function renderCalls() {
-    const rows = floor.calls.filter(({ id }) => !answers.has(id)).map(({ id, player, target }) => {
+    const rows = pendingCalls().map(({ id, player, target }) => {
       const [from, to] = [playerOf(player), playerOf(target)];
       if (!from || !to) return "";
       const warns = warnings(game(), today(), from, to);
@@ -393,18 +436,20 @@ export function createVotes(room, gameId) {
     if (!nomination) return "";
     const rows = planVotes(game(), vote, room.seats());
     const count = rows.filter(({ up }) => up).length;
+    const had = votersOf(nomination);
     const needed = vote.exile ? getExileThreshold(game(), vote.day) : getDayExecutionThreshold(game(), vote.day);
     const isDone = vote.isLocal || vote.state === "locked";
     const isLocking = !isDone && vote.want === "locked";
-    const blank = rows.filter(({ hand, pick }) => !hand && pick === undefined).map(({ player }) => player);
+    const blank = rows.filter(({ hand, pick, isRecorded }) => !hand && pick === undefined && !isRecorded).map(({ player }) => player);
     return `<section class="room-vote" aria-label="手机举手">
       <h4>${vote.exile ? "流放举手" : "手机举手"}：${nomination.nominatorSeat ? nomination.nominatorSeat + "号 → " : ""}${html(seatLabel(playerOf(vote.target)))}</h4>
       <p class="room-vote-count">${isDone ? vote.isLocal ? "手动记" : "已锁定" : isLocking ? "正在锁定…" : vote.state ? "正在举手" : "正在开始…"} · <b>${count} 票</b> / 需 ${needed}</p>
       <ol>${rows.map(renderChip).join("")}</ol>
       ${blank.length ? `<p>${seatNumbers(blank)}要看桌上：举了手的请点一下。</p>` : ""}
+      ${renderChange(rows, had, count)}
       <p>${isDone ? "核对后再记入，记入以后也能改。" : "点座位可以改成你看到的样子。"}</p>
       <div class="room-votes-row">
-        ${isDone ? button("record", `记入 ${count} 票`, { kind: "primary" }) : button("lock", "锁定", { kind: "primary", disabled: isLocking || !vote.state })}
+        ${isDone ? button("record", `记入 ${count} 票`, { kind: "primary", data: ` data-plan="${html(describePlan(rows, had))}"` }) : button("lock", "锁定", { kind: "primary", disabled: isLocking || !vote.state })}
         ${!isDone && failures > 1 ? button("local", "改为手动记") : ""}
         ${button("cancel", "取消这次举手")}
       </div>
@@ -412,16 +457,18 @@ export function createVotes(room, gameId) {
   }
 
   function draw(slot, nominationId) {
-    if (!canUse()) return "";
+    if (!canShow()) return "";
+    const isBack = isLookingBack(game());
     if (slot === "row") {
-      if (vote) return vote.nomination === nominationId ? "<p>正在用手机举手，在下面核对。</p>" : "";
-      return room.seats().some((seat) => seat.claim) ? button("start", "手机举手", { data: ` data-nomination="${html(nominationId)}"`, key: ":" + html(nominationId) }) : "";
+      if (vote) return vote.nomination === nominationId ? `<p>正在用手机举手，${isBack ? `请回到第 ${today()} 天` : "在下面"}核对。</p>` : "";
+      // 只有今天的提名能举手，补记以前的白天时不画。
+      const canStart = !isBack && findNomination(game(), { day: today(), nomination: nominationId }) && room.seats().some((seat) => seat.claim);
+      return canStart ? button("start", "手机举手", { data: ` data-nomination="${html(nominationId)}"`, key: ":" + html(nominationId) }) : "";
     }
-    const calls = floor.calls.filter(({ id }) => !answers.has(id)).length;
-    if (slot === "note") {
-      const words = [calls ? `${calls} 条手机提名待确认` : "", vote ? "手机举手还没记入" : ""].filter(Boolean);
-      return words.length ? `<p class="room-votes-warn">${words.join("，")}。</p>` : "";
-    }
+    const calls = pendingCalls().length;
+    const words = [calls ? `${calls} 条手机提名待确认` : "", vote ? "手机举手还没记入" : ""].filter(Boolean).join("，");
+    if (isBack) return words ? `<p class="room-votes-warn">第 ${today()} 天：${words}。请回到那一天处理。</p>` : "";
+    if (slot === "note") return words ? `<p class="room-votes-warn">${words}。</p>` : "";
     if (!room.seats().some((seat) => seat.claim) && !isBusy()) return "";
     const isOpening = want && !floor.open;
     return `<div class="room-votes-row"><p>手机提名：${want ? isOpening ? "正在开放…" : "已开放" : "没有开放"}</p>
@@ -432,7 +479,7 @@ export function createVotes(room, gameId) {
 
   const tool = {
     gameId, draw,
-    isVoting: (nominationId) => canUse() && vote?.nomination === nominationId,
+    isVoting: (nominationId) => canShow() && vote?.nomination === nominationId,
     act(action, data) {
       if (!canUse() || !actions[action] || (isScreenSettling() && action !== "pick")) return;
       if (room.isOutdated()) {

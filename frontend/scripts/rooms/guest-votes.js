@@ -10,7 +10,7 @@ const RETRY_MS = 1000; // 没送到：隔这么久再试，之后越来越慢，
 
 export const VOTES = `<section class="room-ballot" data-votes hidden>
     <p data-votes-title></p>
-    <button type="button" class="room-ballot-hand" data-votes-hand aria-pressed="false">举手</button>
+    <button type="button" class="room-ballot-hand" data-votes-hand>举手</button>
     <div class="room-ballot-pick" data-votes-pick><select data-votes-select aria-label="用手机提名谁"></select>
       <button type="button" data-votes-send disabled>提名</button></div>
     <button type="button" data-votes-withdraw hidden>收回提名</button>
@@ -27,6 +27,7 @@ export function createVotes(find, ask) {
   let me = null, floor = null, board = null, layout = 0;
   let want = null;       // 按下去、服务器还没说收到的：{ ballot, up }
   let sending = false, asking = false, failures = 0, timer;
+  let unheard = null;    // 送出去、没等到回答的那一次改的是哪一版：{ ballot, version }。它可能已经生效了
   let draft = null;      // 发过、没等到回答的那次提名：{ id, seat, name }。再按一次还是同一次
   let said = "", saidUntil = 0; // 说给他听的一句，过一会儿自己消失
   let shownPlayers, shownAs = "";
@@ -51,36 +52,45 @@ export function createVotes(find, ask) {
     ({ board, layout } = seen);
     floor = mine ? seen.floor || null : null;
     const ballot = floor?.ballot;
-    if (want && (ballot?.id !== want.ballot || ballot.state !== "open")) {
-      // 锁定或结束的时候还没送到。
-      if (!ballot || ballot.id !== want.ballot || ballot.up !== want.up) tell(LATE);
+    if (ballot && ballot.id !== before?.id) {
+      said = "";
+      failures = 0;
+    }
+    if (want && ballot?.id !== want.ballot) {
+      // 已经记入或取消了，问不到这只手最后是什么样子：可能早就送到，只是回答丢了。
+      tell("刚才的举手已经结束，你最后按的那一下没有确认送到。请当面和说书人核对。");
+      want = null;
+    } else if (want && ballot.state !== "open") {
+      if (ballot.up !== want.up) tell("没赶上说书人锁定，刚才那一下没有算进去。请当面告诉他。");
       want = null;
     } else if (want && ballot.up === want.up && !sending) want = null;
-    if (ballot && ballot.id !== before?.id) said = "";
     if (draft && floor?.call?.id === draft.id) {
       draft = null; // 其实送到了
       said = "";
     }
     paint();
   }
-  const LATE = "没赶上说书人锁定，刚才那一下没有算进去。请当面告诉他。";
 
   // 按下去马上显示，再送出去；没送到就一直试到说书人锁定。连按几下只送最后的样子。
   async function flush() {
     clearTimeout(timer);
     if (sending || stopped || !want || !isOpen() || want.ballot !== floor.ballot.id) return;
     const { ballot, up } = want;
+    const { version, up: before } = floor.ballot;
     sending = true;
     paint();
     let refused, isLost = false;
     try {
-      ({ refused } = (await ask("hand", { ballot, up, version: floor.ballot.version })).floor || {});
+      ({ refused } = (await ask("hand", { ballot, up, version })).floor || {});
     } catch { isLost = true; }
     sending = false;
     failures = isLost ? failures + 1 : 0;
+    if (isLost && up !== before) unheard = { ballot, version };
     if (stopped) return;
     if (want?.ballot === ballot && !isLost) {
-      if (refused === "stale") {
+      if (refused === "stale" && unheard?.ballot === ballot && floor.ballot?.version === unheard.version + 1) {
+        unheard = null; // 改过它的就是没等到回答的那一次：照现在的版本再送一遍
+      } else if (refused === "stale") {
         // 另一个标签页刚改过：以现在看到的为准，要改再按一次。
         want = null;
         tell("这个座位刚在另一个页面上改过，请看现在的样子对不对。");
@@ -147,17 +157,24 @@ export function createVotes(find, ask) {
     select.value = chosen;
   }
 
+  // 公共圆桌上当天的处决和流放马上写死亡，但他们这一天还照活人提名和投票，和说书人那边的算法一样。
+  const mySeat = () => {
+    const { dead = false, vote = false, today = false } = board.players.find((player) => player.seat === me.seat) || {};
+    return { dead: dead && !today, vote };
+  };
+
   function describeBallot({ from, to, exile, state, up }) {
-    const { dead, vote } = board.players.find((player) => player.seat === me.seat) || {};
+    const { dead, vote } = mySeat();
     const isUp = isRaised();
     if (state !== "open") return `已锁定：你${up ? "举了手" : "没有举手"}。`;
+    if (want && failures > 1) return isUp ? "举手还没有送到，正在重试。请当面举手。" : "放下还没有送到，正在重试。请当面告诉说书人。";
     if (want) return `${isUp ? "举手" : "放下"}正在送出…`;
     const ghost = !dead || exile ? "" : vote ? "你已死亡，举手会用掉死人票。" : "你的死人票已经用过了，先问说书人。";
     return (isUp ? "你举着手，锁定之前可以放下。" : "你没有举手。") + ghost;
   }
 
   function describeCall(call, marks) {
-    const { dead } = board.players.find((player) => player.seat === me.seat) || {};
+    const { dead } = mySeat();
     const seat = Number(select.value);
     if (call?.state === "pending") return "等说书人确认，确认了才算。";
     return [
@@ -185,7 +202,7 @@ export function createVotes(find, ask) {
       say(title, ballot.exile ? `流放 ${nameOf(ballot.to)}${from ? `（${from} 发起）` : ""}` : `${from ? from + " 提名 " : "表决 "}${nameOf(ballot.to)}`);
       const isUp = isRaised();
       say(hand, isUp ? "放下手" : ballot.exile ? "举手支持流放" : "举手");
-      hand.setAttribute("aria-pressed", String(isUp));
+      hand.className = "room-ballot-hand" + (isUp ? " is-up" : "");
       hand.disabled = ballot.state !== "open";
       say(note, isSaying ? said : describeBallot(ballot));
       return;
