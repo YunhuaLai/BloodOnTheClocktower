@@ -1074,6 +1074,11 @@
   align-items: end;
 }
 
+.story-guide-phone { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.story-guide-phone:empty { display: none; }
+.story-guide-phone button { min-height: 44px; }
+.story-guide-phone p { flex: 1 1 100%; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+
 .story-guide-message [data-notes-action="guide-auto"] {
   grid-column: 1 / -1;
 }
@@ -1447,6 +1452,23 @@ dialog.notes-room { scroll-padding-bottom: 5.5rem; background: var(--surface); c
 .room-letter button { width: 100%; margin-top: 0.5rem; }
 .room-letter .room-letter-hold { min-height: 64px; padding: 8px 14px; color: var(--on-fill); background: var(--teal); border: 0; border-radius: 0.75rem; font-size: 1.125rem; font-weight: 700; touch-action: none; }
 .room-letter .room-letter-hold:disabled { color: var(--muted); background: var(--surface-3); }
+/* 夜间信息：每台手机上一样高，打开也不变，条数多就在里面滚动。最新的在上面。 */
+.room-letter-card[data-tells-card] { height: 13rem; min-height: 0; align-content: stretch; align-items: center; overflow-y: auto; }
+.room-letter-card ol { align-self: start; margin: 0; padding: 0; list-style: none; }
+.room-letter-card li + li { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.room-letter-card li b { color: var(--muted); font-size: 0.875rem; }
+.room-guest .room-letter-card li p, .room-tell-text { white-space: pre-line; }
+.room-guest .room-letter-card li p { font-size: 1.125rem; }
+.room-tell-text { margin: 0.5rem 0; padding: 0.75rem; max-height: 14rem; overflow-y: auto; border-radius: 0.5rem; background: var(--surface-2); font-size: 1.125rem; }
+.room-send .room-send-row button { flex: none; margin-left: auto; }
+.room-own { margin: 0.75rem 0; }
+.room-own button { width: 100%; min-height: 48px; }
+.room-own p { color: var(--muted); font-size: 0.875rem; }
+.room-own-box h2 { margin: 0; }
+.room-own-box h2:focus { outline: none; }
+.room-own-box .room-send-row input { flex: none; width: 24px; height: 24px; margin: 0; }
+.room-own-box > button { width: 100%; min-height: 48px; margin-top: 0.5rem; justify-content: center; }
+.room-own-box [data-own-result]:empty { display: none; }
 .room-guest select { width: 100%; min-height: 48px; margin-bottom: 0.5rem; font-size: 1rem; }
 .room-guest [hidden] { display: none; }
 .notes-room + div .public-board { position: static; }

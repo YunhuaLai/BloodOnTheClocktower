@@ -3,7 +3,7 @@
 // 服务器是假的，真正的数据库规则由 scripts/check-room-tells.mjs 检查；真浏览器里的样子由 check-room-tells-live.mjs 走一遍。
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { CODE, openHost, settle } = require("./fixtures/room-host");
+const { ACCOUNT, CODE, openHost, settle } = require("./fixtures/room-host");
 const phone = require("./fixtures/room-guest");
 
 const plain = (id, name, type, extra = {}) => ({ id, name, type, ability: `${name}的能力。`, firstNightReminder: `唤醒${name}。`, otherNightReminder: `唤醒${name}。`, abilityData: {}, ...extra });
@@ -141,6 +141,29 @@ test("手改过的话里有中毒、醉酒或他真正的角色：只在核对�
     check.dialog.querySelector("[data-letters-cancel]").onclick();
   }
   assert.doesNotMatch(page.dialogs[0].innerHTML + page.dialogs[0].querySelector("[data-seats-result]").textContent, /酒鬼|中毒/);
+  // 自动带出来的（送葬者得知的角色刚好是「酒鬼」）不问：只有被瞒着的人才会多出这一句。
+  const { mentionsSecret } = await page.load("rooms/host-tells.js");
+  const ask = (isRewritten) => mentionsSecret({ text: "酒鬼", isRewritten }, [page.player(1)], page.current());
+  assert.deepEqual([ask(true), ask(false)], [true, false]);
+});
+
+test("同步换到别的页面、本页的笔记不是最新的：不能发，开着的核对框关掉或说明", async (t) => {
+  const page = await openNight(t, { 1: "共情者" });
+  page.write("共情者");
+  const check = await page.check();
+  page.otherTab().hold();
+  await page.look(2000);
+  assert.equal(check.dialog.removed, true);
+  assert.equal(page.line(), "");
+  assert.equal(page.sent().length, 0);
+
+  const other = await openNight(t, { 1: "共情者" });
+  other.write("共情者");
+  const late = await other.check();
+  other.storage.setItem("botc-game-notes-v3:account:" + ACCOUNT, "saved by the other tab");
+  await late.confirm();
+  assert.match(late.problem(), /没有发：另一个页面改过这份笔记/);
+  assert.equal(other.sent().length, 0);
 });
 
 test("话可能是给别人看的（真实行动、恶魔知道你是…、还要叫醒别人）：不先选，要说书人自己选", async (t) => {
@@ -338,6 +361,11 @@ test("座位表：旅行者的角色公开，别人的都不发；自选的角�
   const before = page.server.setups.length;
   for (let index = 0; index < 10; index += 1) await page.look(2000);
   assert.ok(page.server.setups.length - before <= 4);
+  page.server.answers["setup:write"] = { body: { superseded: true } };
+  page.later(100000);
+  const refused = page.server.setups.length;
+  for (let index = 0; index < 10; index += 1) await page.look(2000);
+  assert.ok(page.server.setups.length - refused <= 3);
   assert.equal(page.button.textContent, "多人房间 · 同步中 7/7");
 });
 
@@ -409,6 +437,7 @@ test("看着的时候：新的就地加上，撤回的就地消失；最新的�
   assert.doesNotMatch(card(), /第二条/);
   page.data("tells-tap").onclick();
   await page.show(false);
+  assert.equal(page.room.calls.at(-1).payload.letters, undefined, "切走时已经忘掉，回来重新取");
   page.data("tells-tap").onclick();
   assert.match(card(), /第二条/);
 });
