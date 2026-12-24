@@ -171,6 +171,10 @@ const checks = {
     assert.deepEqual(await st.see(ANON), { open: false });
     assert.equal((await st.nominate(GUEST[2], 4)).refused, "closed");
     assert.deepEqual(await st.calls(), [[2, 4]]);
+    // 个数和长度都有上限
+    await st.open({ by: [...Array.from({ length: 60 }, (_, index) => "p" + String(index).padStart(2, "0")), "a".repeat(101), ""] });
+    const [{ by }] = await admin("select marks->'by' by from room_private.floors");
+    assert.deepEqual([by.length, by[0], by.at(-1)], [40, "p00", "p39"]);
   },
 
   async "nominations sent again, late, or by the wrong one"() {
@@ -182,6 +186,7 @@ const checks = {
     assert.deepEqual(await st.calls(), [[1, 2]]);
     assert.equal((await st.nominate(GUEST[1], 3, { id: one })).refused, "changed", "somebody else's id");
     assert.equal((await play(GUEST[1], "withdraw", st.room, { id: one })).floor.refused, "late", "nobody takes back another one's");
+    assert.equal((await play(GUEST[1], "withdraw", st.room, { id: id() })).floor.refused, "late");
     assert.deepEqual(await st.calls(), [[1, 2]]);
     // 答复过的，同一条晚到也不会再出现；再答复一次也不变。
     await st.host("answer", { id: one, ok: true });
@@ -191,9 +196,20 @@ const checks = {
     assert.equal((await st.see(GUEST[0])).call.state, "taken");
     // 说书人记进对局的同时他收回了：以对局为准，说书人知道。
     const two = (await st.nominate(GUEST[1], 3)).call.id;
-    await play(GUEST[1], "withdraw", st.room, { id: two });
+    for (const what of ["收回", "没等到回答，再按一次"]) {
+      const { refused, call } = (await play(GUEST[1], "withdraw", st.room, { id: two })).floor;
+      assert.deepEqual([refused, call.state], [undefined, "withdrawn"], what);
+    }
+    assert.equal((await play(GUEST[0], "withdraw", st.room, { id: two })).floor.refused, "late", "still not somebody else's");
     assert.equal((await st.host("answer", { id: two, ok: true })).was, "withdrawn");
     assert.equal((await st.see(GUEST[1])).call.state, "taken");
+    assert.equal((await play(GUEST[1], "withdraw", st.room, { id: two })).floor.refused, "late");
+    // 已经告诉他不采用了，不能再变成采用
+    const three = (await st.nominate(GUEST[1], 3)).call.id;
+    await st.host("answer", { id: three, ok: false });
+    assert.equal((await st.host("answer", { id: three, ok: true })).was, "declined");
+    assert.equal((await st.see(GUEST[1])).call.state, "declined");
+    assert.equal((await play(GUEST[1], "withdraw", st.room, { id: three })).floor.refused, "late");
     assert.equal((await st.host("answer", { id: id(), ok: true })).refused, "gone");
     // 看到的样子对不上
     for (const wrong of [{ name: "丁" }, { layout: 0 }, { seat: 9 }, { seat: null }]) {
@@ -316,18 +332,51 @@ const checks = {
     assert.deepEqual(await raw(false, 0), ["stale", true, 1], "another tab, which has not seen it yet");
     assert.deepEqual(await raw(false, 1), ["", false, 2]);
     assert.deepEqual(await raw(true, 0), ["stale", false, 2], "the first one, held up on the way");
-    assert.deepEqual(await raw(false, 2), ["", false, 2], "nothing to change");
-    assert.deepEqual(await raw(true, null), ["stale", false, 2]);
-    assert.deepEqual(await raw(null, 2), ["", false, 2]);
-    assert.deepEqual(await raw(true, 2), ["", true, 3]);
+    // 和现在一样的也算一次：版本照样往上走，路上更早的那一次再到就对不上了。
+    assert.deepEqual(await raw(false, 2), ["", false, 3], "nothing to change");
+    assert.deepEqual(await raw(false, 2), ["", false, 3], "sent once more");
+    assert.deepEqual(await raw(true, null), ["stale", false, 3]);
+    assert.deepEqual(await raw(null, 3), ["", false, 4]);
+    assert.deepEqual(await raw(true, 4), ["", true, 5]);
     assert.equal((await admin("select count(*)::int n from room_private.hands"))[0].n, 1, "one hand each");
     // 上一次举手的请求，不能算到这一次里
     await st.host("cancel", { id: ballot });
-    assert.deepEqual(await raw(true, 3), ["late", undefined, undefined]);
+    assert.deepEqual(await raw(true, 5), ["late", undefined, undefined]);
     const { id: next } = await st.ballot(2);
     assert.deepEqual(await raw(true, 0), ["late", false, 0]);
     assert.deepEqual(await raw(true, 0, GUEST[1], next), ["", true, 1]);
     assert.deepEqual(await st.hands(), { 1: false, 2: true });
+  },
+
+  // 上一次按的还在路上，他又按了相反的，先到的是后一次：锁定时算他最后按的。
+  async "what he pressed last is what counts"() {
+    const st = await openRoom(2);
+    const lastly = async (up, before, version) => {
+      const { id: ballot } = await st.ballot(2);
+      const raw = async (raised, seen) => (await play(GUEST[0], "hand", st.room, { ballot, up: raised, version: seen })).floor;
+      if (before) await st.hand(GUEST[0], true);
+      const answered = await raw(up, version);
+      assert.deepEqual([answered.refused, answered.ballot.up], [undefined, up]);
+      assert.equal((await raw(!up, version)).refused, "stale", "the older one gets here now");
+      assert.equal((await raw(up, version)).refused, undefined, "his own, sent once more");
+      const { ballot: { hands } } = await st.host("lock", { id: ballot });
+      assert.deepEqual(hands.find(({ player }) => player === "secret-1").up, up);
+      await st.host("finish", { id: ballot });
+    };
+    await lastly(false, false, 0);
+    await lastly(true, true, 1);
+  },
+
+  async "a hand that did not change is not marked as just changed"() {
+    const st = await openRoom(2);
+    const { id: ballot } = await st.ballot(2);
+    await st.hand(GUEST[0], true);
+    await st.see(GUEST[1]);
+    await admin("update room_private.hands set at = now() - interval '10 seconds'");
+    await st.hand(GUEST[0], true);
+    await st.hand(GUEST[1], true);
+    const { ballot: { hands } } = await st.host("lock", { id: ballot });
+    assert.deepEqual(hands.map(({ player, up, fresh }) => [player, up, fresh]), [["secret-1", true, false], ["secret-2", true, true]]);
   },
 
   async "a hand stays with the person"() {
@@ -385,7 +434,8 @@ const checks = {
     await st.host("lock", { id: first.id });
     assert.equal((await st.ballot(3)).refused, "busy");
     await st.host("cancel", { id: first.id });
-    assert.equal((await st.ballot(3, { id: first.id })).ballot, null, "a cancelled one does not come back");
+    const cancelled = await st.ballot(3, { id: first.id });
+    assert.deepEqual([cancelled.ballot, cancelled.refused], [null, "gone"], "a cancelled one does not come back, and says so");
     assert.equal((await st.ballot(9)).refused, "changed");
     const exile = await st.ballot(3, { exile: true, caller: null });
     assert.deepEqual((await st.see(ANON)).ballot, { id: exile.id, to: 3, exile: true, state: "open" });
@@ -427,12 +477,14 @@ const checks = {
       const answers = [];
       for (const n of others) answers.push(await play(n, "state", st.room), await play(n, "state", st.room, { sit: true }), await phone(n, "state", st.room));
       const rows = await admin(`select 'room' t, n.xmin::text, n::text from public.notes_rooms n union all select 'floor', f.xmin::text, f::text from room_private.floors f
-        union all select 'ballot', b.xmin::text, b::text from room_private.ballots b order by 1`);
+        union all select 'ballot', b.xmin::text, b::text from room_private.ballots b
+        union all select 'seat', s.xmin::text, s::text from public.notes_seats s order by 1, 3`);
       return JSON.stringify([answers, rows]);
     };
     await look();
     const before = await look();
     assert.match(before, /"open":\s*true/);
+    assert.equal(before.match(/"t":"seat"/g).length, 3);
     const same = async (what) => assert.equal(await look(), before, what);
     await st.see(GUEST[0]);
     await same("看到了举手");
@@ -588,6 +640,12 @@ const checks = {
     };
     for (const write of ["room_private.hands(", "room_private.calls(", "update room_private.hands", "update room_private.calls", "public.notes_room_phone("]) {
       assert.ok(at("for no key update") < at(write), write);
+    }
+    // 迁移和回滚先锁房间、座位，再动别的表：每个函数最先用到的表也是房间，才不会互相等死。
+    for (const name of ["notes_room_play", "notes_room_floor"]) {
+      const [{ body }] = await admin("select prosrc body from pg_proc where proname = $1", [name]);
+      const first = body.slice(body.indexOf("\nbegin")).match(/\b(?:from|join|update|into)\s+((?:public|room_private)\.\w+)/)[1];
+      assert.equal(first, "public.notes_rooms", name);
     }
     assert.ok(at("update room_private.hands") < at("public.notes_room_phone("), "that one may lock the seat, so it comes last");
   },

@@ -78,7 +78,7 @@ export function createVotes(find, ask) {
     clearTimeout(timer);
     if (sending || stopped || !want || !isOpen() || want.ballot !== floor.ballot.id) return;
     const { ballot, up } = want;
-    const { version, up: before } = floor.ballot;
+    const { version } = floor.ballot;
     sending = true;
     paint();
     let refused, isLost = false;
@@ -87,7 +87,7 @@ export function createVotes(find, ask) {
     } catch { isLost = true; }
     sending = false;
     failures = isLost ? failures + 1 : 0;
-    if (isLost && up !== before) unheard = { ballot, version };
+    if (isLost) unheard = { ballot, version };
     if (stopped) return;
     if (want?.ballot === ballot && !isLost) {
       if (refused === "stale" && unheard?.ballot === ballot && floor.ballot?.version === unheard.version + 1) {

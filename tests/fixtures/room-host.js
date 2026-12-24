@@ -82,7 +82,8 @@ function answerFloor(server, action, payload) {
     floor.calls = floor.calls.filter((item) => item !== call);
     floor.answered.push([payload.id, payload.ok]);
   } else if (action === "ballot") {
-    if (floor.ended.includes(payload.id) || ballot?.id === payload.id) { /* 说过的，再说一遍 */ }
+    if (floor.ended.includes(payload.id)) refused = "gone";
+    else if (ballot?.id === payload.id) { /* 说过的，再说一遍 */ }
     else if (!isToday(payload.day)) refused = "night";
     else if (ballot) refused = "busy";
     else floor.ballot = { ...payload, state: "open", hands: [] };

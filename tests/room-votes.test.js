@@ -433,6 +433,92 @@ test("开始、锁定、记入的回答丢了：自己再说一遍，还是同�
   assert.equal(page.floor.ballot, null);
 });
 
+test("开始的回答丢了，别的页面接手后取消，这边又接回来：不再开始，写明已经结束，也不会不停地问", async (t) => {
+  const page = await openDay(t);
+  await page.nominate(3, 5);
+  page.server.lostFloor = "ballot";
+  await page.start();
+  page.server.lostFloor = "";
+  page.floor.ended.push(page.floor.ballot.id);
+  page.floor.ballot = null;
+  await page.pass(4000);
+  assert.deepEqual([page.sent("ballot").length, page.floor.ballot, page.said()], [2, null, "这次举手已经在别处结束了。"]);
+  assert.match(page.row(), /votes-start/, "可以重新开始");
+  // 那边取消以后又开始了一次：接着用那一次，说的也是那一次
+  page.server.lostFloor = "ballot";
+  await page.start();
+  page.server.lostFloor = "";
+  page.floor.ended.push(page.floor.ballot.id);
+  page.floor.ballot.id = "another";
+  await page.pass(4000);
+  assert.match(page.panel(), /正在举手/);
+  assert.match(page.said(), /这次举手是在别的页面上开始的/);
+  await page.tap("cancel");
+  assert.equal(page.floor.ballot, null);
+
+  // 不管是什么原因，没做成又没说为什么：隔一会儿再问，不会一直发
+  let asked = 0;
+  page.server.slowFloor = async () => { if ((asked += 1) > 50) throw new Error("停不下来"); };
+  page.server.answers["floor:ballot"] = { body: { day: 1, open: false, calls: [], ballot: null } };
+  await page.start();
+  await page.tap("pick", "6号");
+  assert.equal(asked, 1, "这中间点了别的，也不提前再问");
+  for (let index = 0; index < 5; index += 1) await page.pass(1000);
+  assert.ok(asked >= 2 && asked <= 6, "五秒里问了 " + asked + " 次，最多一秒一次");
+  delete page.server.answers["floor:ballot"];
+  await page.pass(4000);
+  assert.equal(page.floor.ballot?.state, "open");
+});
+
+test("改为手动记以后又连上：手机马上锁定，票数照他核对的，不在眼前变；手机上最后不一样的写出来", async (t) => {
+  const used = { status: "night-dead", death: { phaseType: "night", phaseNumber: 1, cause: "demon" }, ghostVoteUsed: true, ghostVoteSource: "manual" };
+  const page = await openDay(t, { seats: { 6: used } });
+  await page.nominate(3, 5);
+  page.tick(3);
+  await page.start();
+  await page.hands({ 1: true, 2: true, 4: false, 5: false });
+  page.server.offline = true;
+  await page.pass(8000);
+  await page.tap("local");
+  await page.tap("pick", "7号");
+  const before = [page.count(), page.chips()];
+  assert.equal(before[0], 4);
+  // 他核对的时候手机还能改：2 号放下，4 号举起，6 号的死人票用过了也举起，7 号没有举，1 号的手机退出了。3 号原来就有票，5 号没变，不用写
+  await page.hands({ 2: false, 3: true, 4: true, 6: true, 7: false });
+  page.floor.ballot.hands.splice(0, 1); // 锁定时没有 1 号，票还照说书人看到的
+  page.server.offline = false;
+  await page.pass(10000);
+  assert.equal(page.floor.ballot.state, "locked", "连上以后手机不能再改");
+  assert.deepEqual([page.count(), page.chips()], before);
+  assert.match(textOf(page.panel()), /手动记 · 4 票/);
+  assert.match(textOf(page.panel()), /手机上最后和这里不一样：6号举手，2号没举，4号举手。票没有跟着变，要改请点座位。/);
+  const reloaded = await otherPage(page);
+  assert.deepEqual([page.count(), page.chips()], before, "刷新以后也不变");
+  assert.match(textOf(page.panel()), /手动记 · 4 票[\s\S]*2号没举，4号举手/);
+  await page.tap("pick", "4号");
+  assert.doesNotMatch(textOf(page.panel()), /4号举手/, "他点过的就是他决定的");
+  await page.tap("record", "记入 5 票");
+  reloaded.stop();
+  assert.deepEqual([page.lines(), page.floor.ballot], [["3→5:1,2,3,4,7"], null]);
+});
+
+test("还没开始就断网、改为手动记：连上以后不会再到手机上开始一次", async (t) => {
+  const page = await openDay(t);
+  await page.nominate(3, 5);
+  page.server.offline = true;
+  await page.start();
+  await page.pass(8000);
+  await page.tap("local");
+  await page.tap("pick", "1号");
+  const asked = page.sent("ballot").length;
+  page.server.offline = false;
+  await page.pass(10000);
+  assert.deepEqual([page.sent("ballot").length, page.floor.ballot, page.count()], [asked, null, 1]);
+  await page.tap("record", "记入 1 票");
+  await page.pass(4000);
+  assert.deepEqual([page.lines(), page.floor.ballot], [["3→5:1"], null]);
+});
+
 test("刷新页面：接着刚才那次，手动改过的还在；记入以后没来得及收尾的，不再拿出来问", async (t) => {
   const page = await openDay(t);
   await page.nominate(3, 5);
@@ -782,7 +868,7 @@ async function openPhone(t, number = 2, floor = { open: false }) {
     state: say(),
     hand: act(({ ballot, up, version }, seen) => {
       if (seen.ballot?.id !== ballot || seen.ballot.state !== "open") return "late";
-      if (seen.ballot.version === version) Object.assign(seen.ballot, { up, version: version + Number(seen.ballot.up !== up) });
+      if (seen.ballot.version === version) Object.assign(seen.ballot, { up, version: version + 1 });
       else if (seen.ballot.version !== version + 1 || seen.ballot.up !== up) return "stale";
     }),
     nominate: act(({ id, seat }, seen) => {
@@ -792,7 +878,7 @@ async function openPhone(t, number = 2, floor = { open: false }) {
       seen.call = { id, to: seat, state: "pending" };
     }),
     withdraw: act(({ id }, seen) => {
-      if (seen.call?.id !== id || seen.call.state !== "pending") return "late";
+      if (seen.call?.id !== id || !["pending", "withdrawn"].includes(seen.call.state)) return "late";
       seen.call.state = "withdrawn";
     }),
   });
@@ -892,6 +978,21 @@ test("手机提名没等到回答：再按一次还是同一条；其实送到�
   page.room.floor.open = false;
   await page.press("votes-send");
   assert.match(page.note(), /说书人已经停止手机提名/);
+});
+
+test("收回提名没等到回答，再按一次：写已经收回，不说是说书人答复的", async (t) => {
+  const page = await openPhone(t, 2, { ...structuredClone(OPEN), call: { id: "c1", to: 3, state: "pending" } });
+  const answer = page.room.answers.withdraw;
+  page.room.answers.withdraw = (body) => {
+    answer(body);
+    throw new TypeError("Failed to fetch");
+  };
+  await page.press("votes-withdraw");
+  assert.match(page.note(), /没有确认送到，请再按一次；不会重复/);
+  page.room.answers.withdraw = answer;
+  await page.press("votes-withdraw");
+  assert.deepEqual([page.sent("withdraw").length, page.canNominate()], [2, true]);
+  assert.doesNotMatch(page.note(), /说书人|没有确认/);
 });
 
 test("举手：按下去马上显示，送到了再写明；放下；锁定后写明算的是什么；正在举手时看得勤", async (t) => {
@@ -1041,6 +1142,42 @@ test("举手的回答丢了、马上又按放下：那是他自己举的，直�
   }
   await page.settle();
   assert.deepEqual([page.room.floor.ballot.up, page.hand(), page.note()], [false, "举手", "你没有举手。"]);
+
+  // 举着手，按放下还在路上，又按了举手：再送一次「举手」，路上那次晚到了就不算
+  const again = await openPhone(t, 2, { open: false, ballot: { ...BALLOT, up: true, version: 1 } });
+  const hear = again.room.answers.hand;
+  let late;
+  again.room.answers.hand = (body) => {
+    late = () => hear(body);
+    throw new TypeError("Failed to fetch");
+  };
+  await again.raise();
+  again.room.answers.hand = hear;
+  again.room.answers.state = again.say(); // 先看了一眼：圆桌那边还是举着的
+  await again.tick();
+  await again.raise();
+  assert.deepEqual([again.room.floor.ballot.up, again.room.floor.ballot.version], [true, 2]);
+  assert.equal(late().floor.refused, "stale");
+  await again.tick();
+  assert.deepEqual([again.hand(), again.note()], ["放下手", "你举着手，锁定之前可以放下。"]);
+  // 这次「举手」的回答也丢了，再按放下：还是他自己改的，不说是别的页面
+  again.room.answers.hand = (body) => {
+    hear(body);
+    throw new TypeError("Failed to fetch");
+  };
+  await again.raise();
+  await again.raise();
+  again.room.answers.hand = hear;
+  await again.raise();
+  for (let round = 0; round < 3; round += 1) {
+    for (const [id, { callback, ms }] of [...again.polls]) {
+      if (ms) continue;
+      again.polls.delete(id);
+      callback();
+    }
+    await again.settle();
+  }
+  assert.deepEqual([again.room.floor.ballot.up, again.hand(), again.note()], [false, "举手", "你没有举手。"]);
 
   // 回答丢了以后，另一个标签页又改过：那就不是他自己刚才那一下了，照旧写明，以看到的为准
   const other = await openPhone(t, 2, { open: false, ballot: { ...BALLOT, up: false, version: 0 } });

@@ -134,7 +134,7 @@ export function createVotes(room, gameId) {
   let isKnown = false;
   let want = 0;          // 说书人要开放手机提名的是第几天，0 是不开放
   let sentMarks = "";
-  let vote = null;       // 正在进行的举手：{ id, day, nomination, caller, target, exile, want, state, hands, picks, isLocal }
+  let vote = null;       // 正在进行的举手：{ id, day, nomination, caller, target, exile, want, state, hands, picks, isLocal, last }
   const answers = new Map(); // 手机提名 → 采不采用
   const ends = new Map();    // 举手 → finish / cancel
   let issued = 0, applied = 0, writing = false, listing = false;
@@ -151,7 +151,8 @@ export function createVotes(room, gameId) {
   const canUse = () => canShow() && !isLookingBack(game());
   const playerOf = (id) => game().players.find((player) => player.id === id);
   const playerAt = (seat) => game().players.find((player) => String(player.seat) === String(seat));
-  const save = () => remember(room.invitation(), { ends: [...ends], vote: vote && { id: vote.id, picks: [...vote.picks] } });
+  const save = () => remember(room.invitation(), { ends: [...ends],
+    vote: vote && { id: vote.id, picks: [...vote.picks], local: vote.isLocal && [...vote.hands] } });
   const refresh = () => { if (room.isActive()) refreshVotes(); };
   /** 等说书人答复的手机提名。只算今天的：没连上的时候过了一夜，手里的还是昨天的。 */
   const pendingCalls = () => (floor?.day === today() ? floor.calls.filter(({ id }) => !answers.has(id)) : []);
@@ -177,6 +178,7 @@ export function createVotes(room, gameId) {
     const kept = recall(room.invitation()).vote;
     const isMine = kept?.id === seen.id;
     vote = { ...seen, want: seen.state, hands: readHands(seen.hands), picks: new Map(isMine ? kept.picks : []) };
+    if (isMine && kept.local) Object.assign(vote, { isLocal: true, want: "locked", last: vote.hands, hands: new Map(kept.local) });
     if (!isMine) notice = "这次举手是在别的页面上开始的，那边手动点过的座位请再核对一次。";
   }
 
@@ -204,7 +206,8 @@ export function createVotes(room, gameId) {
     if (vote && seen?.id === vote.id) {
       if (seen.state !== vote.state) markScreenChange(); // 「锁定」变成「记入」：连点的第二下不能落在上面
       vote.state = seen.state;
-      vote.hands = readHands(seen.hands);
+      // 改为手动记以后，他核对的就是眼前这一份：手机上后来的样子另外写出来，不替他改。
+      vote[vote.isLocal ? "last" : "hands"] = readHands(seen.hands);
       if (seen.state === "locked") vote.want = "locked";
     } else if (vote?.state) {
       vote = null;
@@ -243,14 +246,16 @@ export function createVotes(room, gameId) {
       } };
     }
     for (const [id, action] of ends) return { action, payload: { id }, done() { ends.delete(id); save(); } };
-    if (vote && !vote.state) {
+    if (vote && !vote.state && !vote.isLocal) {
       const { id, day, nomination, caller, target, exile } = vote;
       return { action: "ballot", payload: { id, day, nomination, caller, target, exile }, done({ refused }) {
         if (!refused || vote?.id !== id) return;
         vote = null;
         adopt();
         save();
-        notice = { busy: "上一次举手还没有结束，请先处理它。", changed: "圆桌上还没有这名玩家，请过几秒再试。", night: "圆桌还没有更新到今天，请过几秒再试。" }[refused]
+        markScreenChange();
+        if (refused === "gone" && vote) return; // 别处又开始了一次，adopt() 已经写了
+        notice = { gone: "这次举手已经在别处结束了。", busy: "上一次举手还没有结束，请先处理它。", changed: "圆桌上还没有这名玩家，请过几秒再试。", night: "圆桌还没有更新到今天，请过几秒再试。" }[refused]
           || "没有开始，请再试一次。";
       } };
     }
@@ -277,11 +282,19 @@ export function createVotes(room, gameId) {
   async function run() {
     if (writing || !canRun()) return;
     writing = true;
+    const sent = new Set();
     try {
       while (canRun()) {
         check();
         const next = Date.now() >= nextAt && nextWrite();
         if (!next) break;
+        const text = JSON.stringify([next.action, next.payload]);
+        if (sent.has(text)) {
+          // 刚说过，服务器也回答了，还是没变成想要的样子：隔一会儿再说，不能一直发。
+          nextAt = Date.now() + VOTING_MS;
+          break;
+        }
+        sent.add(text);
         const ticket = ++issued;
         const answer = await room.write("room_floor", next.action, next.payload);
         if (!room.isActive() || !isHere()) return; // 没用上的回答，回到这一局时再问一遍
@@ -393,8 +406,13 @@ export function createVotes(room, gameId) {
       save();
     },
     lock() { if (vote?.state === "open") vote.want = "locked"; },
-    /** 断网了：照最后看到的样子手动记，连上以后再告诉服务器。 */
-    local() { if (vote) { vote.isLocal = true; markScreenChange(); } },
+    /** 断网了：照最后看到的样子手动记。连上以后马上锁定，手机不能再改；还没开始的就不开始了。 */
+    local() {
+      if (!vote) return;
+      Object.assign(vote, { isLocal: true, want: "locked" });
+      markScreenChange();
+      save();
+    },
     record({ plan }) {
       if (!vote || !(vote.isLocal || vote.state === "locked")) return;
       const { day, nomination } = vote;
@@ -431,6 +449,15 @@ export function createVotes(room, gameId) {
     return rows ? `<ul class="room-votes-calls" aria-label="待确认的手机提名">${rows}</ul>` : "";
   }
 
+  /** 改为手动记以后，手机上最后和他眼前不一样的座位。他点过的照他的，不用再说；死人票用过的也写，算不算由他点。 */
+  function describeLate(rows) {
+    return rows.flatMap(({ player, hand, pick, isRecorded }) => {
+      const last = vote.last.get(player.id);
+      const isSame = !last || last.up === (hand ? hand.up : isRecorded);
+      return isSame || pick !== undefined ? [] : player.seat + (last.up ? "号举手" : "号没举");
+    }).join("，");
+  }
+
   function renderVote() {
     const nomination = findNomination(game(), vote);
     if (!nomination || !playerOf(vote.target)) return ""; // 刚删掉提名、移除旅行者：下一次 check() 就取消
@@ -440,12 +467,14 @@ export function createVotes(room, gameId) {
     const needed = vote.exile ? getExileThreshold(game(), vote.day) : getDayExecutionThreshold(game(), vote.day);
     const isDone = vote.isLocal || vote.state === "locked";
     const isLocking = !isDone && vote.want === "locked";
+    const late = vote.last ? describeLate(rows) : "";
     const blank = rows.filter(({ hand, pick, isRecorded }) => !hand && pick === undefined && !isRecorded).map(({ player }) => player);
     return `<section class="room-vote" aria-label="手机举手">
       <h4>${vote.exile ? "流放举手" : "手机举手"}：${nomination.nominatorSeat ? nomination.nominatorSeat + "号 → " : ""}${html(seatLabel(playerOf(vote.target)))}</h4>
       <p class="room-vote-count">${isDone ? vote.isLocal ? "手动记" : "已锁定" : isLocking ? "正在锁定…" : vote.state ? "正在举手" : "正在开始…"} · <b>${count} 票</b> / 需 ${needed}</p>
       <ol>${rows.map(renderChip).join("")}</ol>
       ${blank.length ? `<p>${seatNumbers(blank)}要看桌上：举了手的请点一下。</p>` : ""}
+      ${late ? `<p class="room-votes-warn">手机上最后和这里不一样：${late}。票没有跟着变，要改请点座位。</p>` : ""}
       ${renderChange(rows, had, count)}
       <p>${isDone ? "核对后再记入，记入以后也能改。" : "点座位可以改成你看到的样子。"}</p>
       <div class="room-votes-row">

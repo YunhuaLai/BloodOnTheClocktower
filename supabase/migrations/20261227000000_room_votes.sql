@@ -127,7 +127,7 @@ $$;
 -- turn 的用法和 notes_room_send 一样，按 'votes' 单独记。同步已经换到别的页面返回 { superseded: true }，晚到的旧请求返回
 -- { stale: true }，两种都什么也没写。其余都返回现在的样子：
 --   { day, open, calls: [{ id, player, target }], ballot: { id, day, nomination, target, exile, state, hands: [{ player, up, fresh }] } }
--- 没做成时多一项 refused：gone（没有这一条了）、night（圆桌上现在不是这一天的白天）、busy（还有一次没结束）、changed（对不上是谁）、many（太多了）。
+-- 没做成时多一项 refused：gone（没有这一条了，或已经结束）、night（圆桌上现在不是这一天的白天）、busy（还有一次没结束）、changed（对不上是谁）、many（太多了）。
 -- answer 多一项 was：答复之前是什么样子。
 create or replace function public.notes_room_floor(action text, invitation uuid, payload jsonb default '{}')
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -180,7 +180,8 @@ begin
     update room_private.ballots b set state = 'cancelled', result = null
       where b.room = invitation and b.state in ('open','locked') and b.day <> today;
     if exists(select from room_private.ballots b where b.id = mark) then
-      if not exists(select from room_private.ballots b where b.id = mark and b.room = invitation) then refused := 'gone'; end if;
+      -- 没等到回答又发了一次。已经结束的（别的页面接手后取消了）不会再开始，要说出来。
+      if not exists(select from room_private.ballots b where b.id = mark and b.room = invitation and b.state in ('open','locked')) then refused := 'gone'; end if;
     elsif not room_private.is_today(r.board, today) then refused := 'night';
     elsif not exists(select from room_private.players p where p.room = invitation and p.player = payload->>'target') then refused := 'changed';
     elsif exists(select from room_private.ballots b where b.room = invitation and b.state in ('open','locked')) then refused := 'busy';
@@ -250,9 +251,11 @@ begin
   if acts and u is null then raise exception 'identity required'; end if;
   -- 要写的都在这一段，而且先锁住房间、再看座位：和说书人锁定、换座、释放排好先后，也不会互相等死。平时的刷新不进来，
   -- 只有第一次看到一次举手时要记一笔「收到了」。
-  if acts or (u is not null and exists(select from room_private.ballots q join public.notes_rooms n on n.code = q.room
-      join public.notes_seats s on s.room = q.room and s.member = u and s.player is not null
-    where q.room = invitation and q.state = 'open' and room_private.is_today(n.board, q.day)
+  -- 最先用到的表都是房间，再是座位，和迁移、回滚的锁一个顺序。
+  if acts or (u is not null and exists(select from public.notes_rooms n
+      join public.notes_seats s on s.room = n.code and s.member = u and s.player is not null
+      join room_private.ballots q on q.room = n.code
+    where n.code = invitation and q.state = 'open' and room_private.is_today(n.board, q.day)
       and not exists(select from room_private.hands w where w.ballot = q.id and w.claim = s.claim))) then
     select * into r from public.notes_rooms n where n.code = invitation and n.expires > now() for no key update;
     if not found then raise exception 'unavailable'; end if;
@@ -299,13 +302,16 @@ begin
     end if;
   elsif action = 'withdraw' then
     update room_private.calls c set state = 'withdrawn' where c.id = mark and c.room = invitation and c.claim = me.claim and c.state = 'pending';
-    if not found then refused := 'late'; end if;
+    -- 没等到回答又按了一次：已经收回了。
+    if not found and not exists(select from room_private.calls c where c.id = mark and c.room = invitation and c.claim = me.claim and c.state = 'withdrawn') then
+      refused := 'late';
+    end if;
   elsif action = 'hand' then
     if b.id is null or b.id is distinct from (payload->>'ballot')::uuid then refused := 'late';
     elsif h.version = seen then
-      if h.up <> raised then
-        update room_private.hands w set up = raised, version = w.version + 1, at = now() where w.ballot = b.id and w.claim = me.claim;
-      end if;
+      -- 和现在一样也要升一版：他按了举手又放下，先到的可能是「放下」，路上那次「举手」再到时就对不上了。
+      update room_private.hands w set up = raised, version = w.version + 1, at = case when w.up = raised then w.at else now() end
+        where w.ballot = b.id and w.claim = me.claim;
     elsif h.version is distinct from seen + 1 or h.up <> raised then refused := 'stale'; -- 相等的是同一次又发了一遍
     end if;
   end if;

@@ -1,7 +1,7 @@
 // 手机提名和举手的多窗口联调：一位说书人和几台「手机」（360 / 375 宽，浅色和深色），全程用真页面和内存数据库。
 // 依次走五种数据库：一份迁移也没执行、只有座位、加上发身份、加上夜间信息、全部执行；然后走一整个白天：开放、提名、采用、不采用、
 // 收回、举手、放下、断网、锁定、手动改、记入、撤销、流放、死人票、换座、刷新、入夜，以及没有手机的人。第二天走容易记错的情形：
-// 换标签页、断网记入后关掉、回看以前的白天、断网过夜、两台设备经云同步合并、导入备份、删掉再从云端恢复。从仓库根目录运行，先 npm run build。
+// 换标签页、断网记入后关掉、晚到的旧举手、改为手动记以后又连上、回看以前的白天、断网过夜、两台设备经云同步合并、导入备份、删掉再从云端恢复。从仓库根目录运行，先 npm run build。
 //   node scripts/check-room-votes-live.mjs [存放截图的目录]
 import assert from "node:assert/strict";
 import { badge, button, claim, cloud, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, requests, seatRow, shoot, step, swap } from "./lib/room-live.mjs";
@@ -407,6 +407,74 @@ await live(SEATS, async (origin) => {
   assert.deepEqual(await lines(tab3, 2), ["1→5:1,3,4,6,7", "3→6:1,2,4,7"]);
   step("断网记入后关掉标签页：再记一次也不变");
 
+  // 同一条提名再举一次手。7 号按了举手，没等到回答又按放下；路上那次「举手」最后才到
+  await start(tab3);
+  await says(hand(phoneA), "举手");
+  const held = [];
+  await phoneA.route(/notes_room_play/, (route) => {
+    const body = route.request().postDataJSON();
+    if (body.action !== "hand" || !body.payload.up) return route.fallback();
+    held.push(body);
+    return route.abort();
+  });
+  await raise(phoneA, "3 号 丙 提名 6 号 己");
+  await says(note(phoneA), "举手还没有送到，正在重试。请当面举手");
+  await hand(phoneA).click();
+  await says(note(phoneA), "你没有举手");
+  const { n } = requests.findLast(({ name, body }) => name === "notes_room_play" && body.action === "hand");
+  for (const { action, invitation, payload } of held) {
+    const [{ value }] = await query(n, "select public.notes_room_play($1,$2,$3) value", [action, invitation, payload]);
+    assert.deepEqual([value.floor.refused, value.floor.ballot.up], ["stale", false]);
+  }
+  await phoneA.unroute(/notes_room_play/);
+  await phoneA.waitForTimeout(2500);
+  await says(note(phoneA), "你没有举手");
+  await says(chip(tab3, 7), "没举 · 原来有票");
+  step("晚到的旧举手：算他最后按的");
+
+  // 说书人断网改为手动记，核对时手机还在改；连上以后票不在他眼前变，手机上最后不一样的写出来
+  await raise(late, "3 号 丙 提名 6 号 己");
+  await says(chip(tab3, 2), "举手");
+  const back = await cut(tab3);
+  await act(tab3, "local").waitFor({ timeout: 45000 });
+  await settled(tab3);
+  await act(tab3, "local").click();
+  await says(panel(tab3).locator(".room-vote-count"), "手动记 · 3 票");
+  await hand(late).click();
+  await hand(phones[3]).click();
+  await says(note(late), "你没有举手");
+  await says(note(phones[3]), "你举着手");
+  await back();
+  await says(note(phones[3]), "已锁定：你举了手");
+  await says(panel(tab3), "手机上最后和这里不一样：2号没举，3号举手。票没有跟着变，要改请点座位。");
+  await says(panel(tab3).locator(".room-vote-count"), "手动记 · 3 票");
+  await shoot(tab3, "desk-1280-light-by-hand", false);
+  await chip(tab3, 7).click();
+  await settled(tab3);
+  await act(tab3, "record").click();
+  await says(panel(tab3), "已记入 4 票");
+  assert.deepEqual(await lines(tab3, 2), ["1→5:1,3,4,6,7", "3→6:1,2,4,7"]);
+  await hand(phoneA).waitFor({ state: "hidden" });
+  step("改为手动记以后又连上：手机锁定，票照他核对的");
+
+  // 开始的回答丢了，别的页面接手后取消，这边再发一次：写明已经结束，不会不停地发
+  let begun = 0;
+  await tab3.route(/notes_room_floor/, async (route) => {
+    const { action, invitation, payload } = route.request().postDataJSON();
+    if (action !== "ballot" || (begun += 1) > 1) return route.fallback();
+    await query(HOST, "select public.notes_room_floor($1,$2,$3)", [action, invitation, payload]);
+    await query(null, "update room_private.ballots set state = 'cancelled' where id = $1", [payload.id]);
+    return route.abort();
+  });
+  await settled(tab3);
+  await act(tab3, "start").last().click();
+  await says(panel(tab3), "这次举手已经在别处结束了");
+  await tab3.waitForTimeout(4000);
+  assert.equal(begun, 2);
+  await tab3.unroute(/notes_room_floor/);
+  assert.deepEqual(await lines(tab3, 2), ["1→5:1,3,4,6,7", "3→6:1,2,4,7"]);
+  step("已经在别处结束的举手：写明，不再开始，也不会不停地发");
+
   // 今天的手机提名：回看昨天时不能记到昨天
   await settled(tab3);
   await act(tab3, "open").click();
@@ -612,7 +680,7 @@ await live(SEATS, async (origin) => {
   await record(other);
   assert.deepEqual(await lines(other, 3), [...intact.slice(0, -1), "2→1:2,7,8"]);
   const states = await query(null, "select state, count(*)::int as n from room_private.ballots group by state order by state");
-  assert.deepEqual(states, [{ state: "cancelled", n: 3 }, { state: "done", n: 7 }]);
+  assert.deepEqual(states, [{ state: "cancelled", n: 4 }, { state: "done", n: 8 }]);
   step("举手时导入备份、删掉再从云端恢复：不丢、不重、不记到别的地方");
 });
 const wire = JSON.stringify(requests.filter(({ name }) => /floor|play/.test(name)));
