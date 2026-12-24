@@ -56,6 +56,9 @@ test("without a login 多人房间 offers the login page, which leads back to th
   global.window.history = { pushState: (_state, _title, url) => opened.push(url) };
   global.window.dispatchEvent = (event) => events.push(event.type);
 
+  // The button loads this module first: on a busy machine that alone can outlast settle().
+  await page.load("rooms/host.js");
+
   page.dialogs.answer = false;
   page.tap("host-room");
   await settle();
@@ -76,11 +79,12 @@ test("without a login 多人房间 offers the login page, which leads back to th
 test("the invitation is read from a code, a link, or a message with the link in it", async (t) => {
   const { readInvitation } = await (await open(t)).load("routes/board.js");
   const link = `https://example.org/board#room-${CODE}`;
-  for (const text of [CODE, ` ${CODE}\n`, CODE.toUpperCase(), link, `今晚八点，点这里进房间 ${link} 别迟到`]) {
+  const wrapped = [`今晚八点，点这里进房间 ${link} 别迟到`, `room-${CODE}`, link.replace("#", "%23"), `邀请码：${CODE}`, `今晚的邀请码 ${CODE}`];
+  for (const text of [CODE, ` ${CODE}\n`, CODE.toUpperCase(), link, ...wrapped]) {
     assert.equal(readInvitation(text), CODE, text);
   }
   // The id of a team is no invitation, and neither is a code with something cut off or added.
-  for (const text of ["", "123456", `https://example.org/teams?id=${CODE}`, CODE.slice(1), `${CODE}0`, link.slice(0, -1)]) {
+  for (const text of ["", "123456", `https://example.org/teams?id=${CODE}`, `team-${CODE}`, CODE.slice(1), `${CODE}0`, link.slice(0, -1)]) {
     assert.equal(readInvitation(text), "", text);
   }
 });

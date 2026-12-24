@@ -29,9 +29,9 @@ export function renderBoard(board, now = Date.now()) {
   </section>`;
 }
 
-/** The invitation in what a player pasted: the bare code, or a room link with or without words around it. "" if none. */
+/** The invitation in what a player pasted: the bare code (also after "room-" or 邀请码), or a room link with or without words around it. "" if none. */
 export function readInvitation(text) {
-  const [, code = ""] = String(text).trim().match(/(?:#room-|^)([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})(?![a-f0-9-])/i) || [];
+  const [, code = ""] = String(text).trim().match(/(?:room-|邀请码[:：]?\s*|^)([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})(?![a-f0-9-])/i) || [];
   return code.toLowerCase();
 }
 

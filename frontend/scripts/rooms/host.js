@@ -36,7 +36,7 @@ export async function syncProfiles() {
 
 // The login form is on the profile page; its ?return= brings the storyteller back to this game (router.js listens to popstate).
 function offerLogin() {
-  if (!window.confirm("开多人房间要先登录，玩家加入不用登录。现在去登录吗？登录后会回到这一局。")) return;
+  if (!window.confirm("开多人房间要先登录，玩家加入不用登录。登录后选「导入并同步」，就能回到这一局。现在去登录吗？")) return;
   const back = "/notes?game=" + encodeURIComponent(getActiveGame().id);
   window.history.pushState({}, "", "/profile?return=" + encodeURIComponent(back) + "#account");
   window.dispatchEvent(new Event("popstate"));
