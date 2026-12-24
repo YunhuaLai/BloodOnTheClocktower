@@ -63,10 +63,12 @@ set local lock_timeout = '5s';
 drop trigger if exists board_published on public.notes_rooms;
 drop trigger if exists seat_claimed on public.notes_seats;
 drop trigger if exists remember_round on team_private.rounds;
+drop function if exists public.notes_room_send(text,uuid,jsonb);
+drop function if exists public.notes_room_phone(text,uuid,jsonb);
 drop function if exists public.notes_room_host(text,uuid,jsonb);
 drop function if exists public.notes_room_guest(text,uuid,jsonb);
 drop schema if exists room_private cascade;
-alter table public.notes_seats drop column if exists player, drop column if exists claim, drop column if exists team;
+alter table public.notes_seats drop column if exists player, drop column if exists claim, drop column if exists team, drop column if exists sure;
 alter table public.notes_rooms drop column if exists claims_open, drop column if exists layout, drop column if exists reseated, drop column if exists page,
   drop column if exists turn, drop column if exists beats, drop column if exists beat_at;
 do $$
@@ -76,6 +78,23 @@ begin
   end if;
 end $$;
 drop function if exists public.purge_notes_rooms();
+notify pgrst, 'reload schema';
+commit;
+```
+
+## 手机发身份
+
+<!-- rollback:room_letters -->
+```sql
+begin;
+set local lock_timeout = '5s';
+drop function if exists public.notes_room_send(text,uuid,jsonb);
+drop function if exists public.notes_room_phone(text,uuid,jsonb);
+drop trigger if exists claim_checked on public.notes_seats;
+drop function if exists room_private.claim_checked();
+drop function if exists room_private.role_letter(jsonb);
+drop table if exists room_private.letters;
+alter table public.notes_seats drop column if exists sure;
 notify pgrst, 'reload schema';
 commit;
 ```
