@@ -63,6 +63,8 @@ set local lock_timeout = '5s';
 drop trigger if exists board_published on public.notes_rooms;
 drop trigger if exists seat_claimed on public.notes_seats;
 drop trigger if exists remember_round on team_private.rounds;
+drop function if exists public.notes_room_play(text,uuid,jsonb);
+drop function if exists public.notes_room_floor(text,uuid,jsonb);
 drop function if exists public.notes_room_tell(text,uuid,jsonb);
 drop function if exists public.notes_room_setup(text,uuid,jsonb);
 drop function if exists public.notes_room_send(text,uuid,jsonb);
@@ -145,6 +147,12 @@ commit;
 begin;
 set local lock_timeout = '5s';
 lock table public.notes_rooms, public.notes_seats in access exclusive mode;
+drop function if exists public.notes_room_play(text,uuid,jsonb);
+drop function if exists public.notes_room_floor(text,uuid,jsonb);
+drop function if exists room_private.is_today(jsonb,int);
+drop function if exists room_private.player_ids(jsonb);
+drop function if exists room_private.seats_of(uuid,jsonb);
+drop table if exists room_private.hands, room_private.ballots, room_private.calls, room_private.floors;
 drop function if exists public.notes_room_tell(text,uuid,jsonb);
 drop function if exists public.notes_room_setup(text,uuid,jsonb);
 drop function if exists room_private.setup_content(jsonb);
@@ -249,6 +257,33 @@ drop function if exists room_private.tell_letter(jsonb);
 drop table if exists room_private.setups;
 delete from room_private.letters where kind = 'tell';
 delete from room_private.sendings where kind in ('tell','setup');
+notify pgrst, 'reload schema';
+commit;
+```
+
+## 手机提名和举手
+
+### 上线
+
+   ```sql
+   select to_regprocedure('public.notes_room_floor(text,uuid,jsonb)') is not null as floor_ready,
+          to_regprocedure('public.notes_room_play(text,uuid,jsonb)') is not null as play_ready;
+   ```
+
+### 回滚
+
+<!-- rollback:room_votes -->
+```sql
+begin;
+set local lock_timeout = '5s';
+lock table public.notes_rooms, public.notes_seats in access exclusive mode;
+drop function if exists public.notes_room_play(text,uuid,jsonb);
+drop function if exists public.notes_room_floor(text,uuid,jsonb);
+drop function if exists room_private.is_today(jsonb,int);
+drop function if exists room_private.player_ids(jsonb);
+drop function if exists room_private.seats_of(uuid,jsonb);
+drop table if exists room_private.hands, room_private.ballots, room_private.calls, room_private.floors;
+delete from room_private.sendings where kind = 'votes';
 notify pgrst, 'reload schema';
 commit;
 ```
