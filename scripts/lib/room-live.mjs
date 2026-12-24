@@ -1,7 +1,8 @@
 // 多人房间联调用的一套东西：内存数据库、本地服务器、Edge，以及说书人和手机页面上常用的操作。
-// 用它的是 scripts/check-room-live.mjs、check-room-letters-live.mjs、check-room-tells-live.mjs 和 check-room-votes-live.mjs；依赖见 docs/teams.md，先 npm run build。
-// 命令行第一个参数是存放截图的目录，不带就不截图。
-// 发往 Supabase 的请求在离开浏览器之前全部接住，不会连到线上。
+// 用它的是 scripts/check-room-live.mjs、check-room-letters-live.mjs、check-room-tells-live.mjs、check-room-votes-live.mjs 和
+// check-room-push-live.mjs；依赖见 docs/teams.md，先 npm run build。命令行第一个参数是存放截图的目录，不带就不截图。
+// 发往 Supabase 的请求和实时连接在离开浏览器之前全部接住，不会连到线上。
+// 环境变量 ROOM_LIVE=1：脚本自己执行完最后一份迁移以后，把更新的几份也执行上。同样的操作在有通知的数据库上再走一遍。
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
@@ -26,15 +27,66 @@ export function query(n, sql, args = []) {
     await db.exec(n === null ? "reset role" : `reset role; set role ${n ? "authenticated" : "anon"}; set app.uid='${n ? user(n) : ""}'; set app.guest='${n >= 20}';`);
     return (await db.query(sql, args.map((arg) => (arg && typeof arg === "object" ? JSON.stringify(arg) : arg)))).rows;
   });
-  queue = job.catch(() => {});
+  queue = job.catch(() => {}).then(deliver);
   return job;
 }
+
+/**
+ * 假的 Realtime：只转发数据库里真的发出来的通知（realtime.send 记下的那几行），不从请求的名字猜。
+ *   sent：发过的频道，一次一个。opens：一共连过几次
+ *   isDown(context)：这台设备连不上，已经连着的要另外 cut。isFull：连得上，但不让加入（连接数满了）。isSilent：加入了，通知却没有送到
+ */
+export const relay = { sockets: new Set(), sent: [], opens: 0, isDown: () => false, isFull: false, isSilent: false,
+  /** 断开这台设备（不写就是所有设备）的连接。 */
+  async cut(context) {
+    for (const socket of [...relay.sockets]) if (!context || socket.context === context) await drop(socket);
+  },
+  /** 谁都可以往知道名字的频道里发：替人发一条。 */
+  fake(topic) { broadcast(topic, {}); },
+  /** 这台设备现在加入着的频道，每条连接一组。 */
+  topics: (context) => [...relay.sockets].filter((socket) => socket.context === context).map((socket) => [...socket.topics].sort()) };
+async function drop(socket) {
+  relay.sockets.delete(socket);
+  await socket.ws.close({ code: 1012 }).catch(() => {});
+}
+function broadcast(topic, body) {
+  for (const { ws, topics } of relay.sockets) {
+    if (topics.has(topic)) ws.send(JSON.stringify({ topic: "realtime:" + topic, event: "broadcast", payload: { type: "broadcast", event: "changed", payload: body }, ref: null }));
+  }
+}
+async function deliver() {
+  if (db.closed) return;
+  await db.exec("reset role");
+  for (const { body, event, topic, private: isPrivate } of (await db.query("delete from realtime.signals returning *")).rows) {
+    assert.deepEqual([body, event, isPrivate], [{}, "changed", false], "通知里什么也不写");
+    relay.sent.push(topic);
+    if (!relay.isSilent) broadcast(topic, body);
+  }
+}
+function realtime(context, ws) {
+  relay.opens += 1;
+  const socket = { context, ws, topics: new Set() };
+  if (relay.isDown(context)) return void ws.close({ code: 1013 }).catch(() => {});
+  relay.sockets.add(socket);
+  ws.onClose(() => relay.sockets.delete(socket));
+  ws.onMessage((raw) => {
+    const { topic, event, ref } = JSON.parse(raw);
+    const name = topic.replace(/^realtime:/, "");
+    const isRefused = event === "phx_join" && relay.isFull;
+    if (event === "phx_join" && !isRefused) socket.topics.add(name);
+    if (event === "phx_leave") socket.topics.delete(name);
+    ws.send(JSON.stringify({ topic, event: "phx_reply", ref, payload: isRefused ? { status: "error", response: { reason: "ChannelRateLimitReached" } } : { status: "ok", response: {} } }));
+  });
+}
+const migrations = fs.readdirSync("supabase/migrations").filter((file) => !file.includes("purge")).sort();
+let lastFile; // 这个脚本自己要执行的最后一份
 /** 执行一份迁移，页面这时发来的请求排在后面。没成就整份退回。 */
 export function migrate(file) {
+  const files = process.env.ROOM_LIVE && file === lastFile ? migrations.slice(migrations.indexOf(file)) : [file];
   const job = queue.then(async () => {
     await db.exec("reset role");
     try {
-      await db.exec(fs.readFileSync("supabase/migrations/" + file, "utf8"));
+      for (const name of files) await db.exec(fs.readFileSync("supabase/migrations/" + name, "utf8"));
     } catch (error) {
       await db.exec("rollback");
       throw error;
@@ -54,6 +106,8 @@ const RPC = {
   notes_room_tell: ["action", "invitation", "payload"],
   notes_room_floor: ["action", "invitation", "payload"],
   notes_room_play: ["action", "invitation", "payload"],
+  notes_room_live: ["action", "invitation", "payload"],
+  notes_room_visit: ["action", "invitation", "payload"],
   team_lobby: ["op", "target", "payload"],
 };
 /** 打开以后，说书人的笔记也真的经云端同步（用真的 notes_games 和 write_notes_game）。平时关着，云端总是空的。 */
@@ -115,7 +169,7 @@ export async function open(context) {
 export async function device({ n = 0, width = 375, dark = false } = {}) {
   const context = await browser.newContext({ serviceWorkers: "block", viewport: { width, height: 780 }, colorScheme: dark ? "dark" : "light", hasTouch: width < 500, permissions: ["clipboard-read", "clipboard-write"] });
   await context.route("https://**/*", supabase);
-  await context.routeWebSocket("wss://**/*", () => {});
+  await context.routeWebSocket("wss://**/*", (ws) => realtime(context, ws));
   if (n) {
     await context.addInitScript((session) => {
       if (!localStorage.getItem("botc-notes-cloud-session-v3")) localStorage.setItem("botc-notes-cloud-session-v3", JSON.stringify({ session }));
@@ -163,7 +217,7 @@ export async function swap(page, a, b) {
 // 说书人在本机新建一局（不走开局表单，那里另有测试）。前 residents 位是普通玩家，后面的是旅行者。
 export async function newGame(page, origin, title, names, residents = Math.min(names.length, 15)) {
   await page.goto(origin + "/notes");
-  await page.getByText("创建对局").first().waitFor();
+  await page.locator("[data-notes-action]").first().waitFor({ state: "attached" });
   const id = await page.evaluate(async ([title, names, residents]) => {
     const base = document.querySelector('script[src*="main.js"]').src;
     const notes = await import(new URL("./notes-state.js", base).href);
@@ -188,8 +242,9 @@ export const link = async (page) => {
 };
 export const step = (text) => console.log(`${((Date.now() - started) / 1000).toFixed(1)}s ${text}`);
 
-/** 建好数据库（只执行排在 before 之前的迁移）、本地服务器和浏览器，跑 run(本地网址)，最后全部关掉。 */
-export async function live(before, run) {
+/** 建好数据库（只执行排在 before 之前的迁移）、本地服务器和浏览器，跑 run(本地网址)，最后全部关掉。last：脚本自己会执行到哪一份。 */
+export async function live(before, run, last = before) {
+  lastFile = last;
   try {
     if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
     await db.exec(`create role anon; create role authenticated; create schema auth;
@@ -199,9 +254,10 @@ export async function live(before, run) {
       create function auth.jwt() returns jsonb language sql as $$ select jsonb_build_object('is_anonymous', current_setting('app.guest',true) = 'true') $$;
       grant usage on schema auth to anon, authenticated;
       create schema realtime;
-      create function realtime.send(jsonb,text,text,boolean) returns void language sql as $$ select $$;`);
-    for (const file of fs.readdirSync("supabase/migrations").sort()) {
-      if (!file.includes("purge") && file < before) await db.exec(fs.readFileSync("supabase/migrations/" + file, "utf8"));
+      create table realtime.signals(body jsonb, event text, topic text, private boolean);
+      create function realtime.send(jsonb,text,text,boolean) returns void language sql as $$ insert into realtime.signals values($1,$2,$3,$4) $$;`);
+    for (const file of migrations) {
+      if (file < before) await db.exec(fs.readFileSync("supabase/migrations/" + file, "utf8"));
     }
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "msedge", headless: true });

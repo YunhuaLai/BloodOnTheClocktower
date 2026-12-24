@@ -27,7 +27,7 @@ await live(MIGRATION, async (origin) => {
   await button(phoneA, "保存私人笔记").click();
   await phoneA.getByText("已保存").waitFor();
   await st.waitForTimeout(2500);
-  assert.deepEqual([...missing].sort(), ["notes_room_guest", "notes_room_host", "notes_room_phone", "notes_room_play"], "新函数每个页面只试一次");
+  assert.deepEqual([...missing].sort(), ["notes_room_guest", "notes_room_host", "notes_room_phone", "notes_room_play", "notes_room_visit"], "新函数每个页面只试一次");
   step("旧数据库：开房、认领、存笔记照旧");
 
   // ------------------------------------------------------------------ 执行迁移后刷新
@@ -82,7 +82,7 @@ await live(MIGRATION, async (origin) => {
   // 停止认领、释放、重新开放
   await button(st, "停止认领").click();
   await button(st, "重新开放认领").waitFor();
-  await seatRow(st, "1 号 · 乙").getByRole("button").click();
+  await seatRow(st, "1 号 · 乙").getByRole("button", { name: "释放" }).click();
   await seatRow(st, "1 号 · 乙").getByText("未认领").waitFor();
   assert.match(st.dialogs.at(-1), /释放「1 号 · 乙」/);
   await phoneB.getByText("说书人已把你移出座位").waitFor();
@@ -193,7 +193,7 @@ await live(MIGRATION, async (origin) => {
   await shoot(third, "phone-360-light-taken");
   await hostButton(st).click();
   await seatRow(st, "2 号 · 队员11").getByText("小队成员本人").waitFor();
-  await seatRow(st, "3 号 · 队员13").getByRole("button").click();
+  await seatRow(st, "3 号 · 队员13").getByRole("button", { name: "释放" }).click();
   await badge(third, /3 号.*队员13/);
   await stranger.getByText("说书人已把你移出座位").waitFor();
   assert.equal(await member.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith("board-guest:"))), false);
