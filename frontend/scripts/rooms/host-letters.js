@@ -16,19 +16,19 @@ export const seatName = ({ seat, name }) => seat + " 号" + (name ? " · " + nam
 export const claimedBy = (seat) => (seat.team ? "小队成员本人" : "匿名认领");
 
 /**
- * 这名玩家能收到什么：{ problem } 是发不了的原因；否则 { content, alignment } 可以直接发，
+ * 这名玩家能收到什么：{ problem } 是发不了的原因，why 是发完写在面板上的短说法；否则 { content, alignment } 可以直接发，
  * 带 choices（[{ value, label, alignment }]）的要说书人先选阵营，note 说明为什么。
  */
 export function readRole(player, game) {
   const resolve = (name) => getRoleByLooseName(name, game);
-  if (!String(player?.trueRole || "").trim()) return { problem: "还没有分配身份。" };
+  if (!String(player?.trueRole || "").trim()) return { problem: "还没有分配身份。", why: "还没有分配身份" };
   const role = resolve(player.trueRole);
-  if (!role) return { problem: "魔典里填的身份认不出是哪个角色，请从角色列表里选一个。" };
+  if (!role) return { problem: "魔典里填的身份认不出是哪个角色，请从角色列表里选一个。", why: "魔典里的身份认不出" };
   if (isOverlayRole(role)) {
-    return { problem: "玩家不该知道自己是这个角色。请把「真实身份」改成他以为的角色，再给他加上「是X」标记。" };
+    return { problem: "玩家不该知道自己是这个角色。请把「真实身份」改成他以为的角色，再给他加上「是X」标记。", why: "「真实身份」要先改" };
   }
   const isTraveller = isTravellerRole(role);
-  if (!isTraveller && !PLAYER_TYPES.includes(role.type)) return { problem: "魔典里填的不是玩家用的角色。" };
+  if (!isTraveller && !PLAYER_TYPES.includes(role.type)) return { problem: "魔典里填的不是玩家用的角色。", why: "魔典里填的不是玩家用的角色" };
 
   // 名字和服务器一样去空格、限长：对得上，才看得出后来有没有改过。
   const content = { name: Array.from(role.name.trim()).slice(0, 80).join(""), type: isTraveller ? "traveller" : role.type, ability: String(role.ability || "") };
@@ -40,10 +40,11 @@ export function readRole(player, game) {
       { value: "none", label: "只发角色，不说阵营" }] };
   }
   const alignment = roleAlignment(role);
-  if (!real || real === alignment) return { content, alignment, real };
+  // 真实阵营不同只是「是X」标记带来的（绮月、提线木偶、疯子 …）：和别的座位一样直接发，也不提阵营。单独问说书人，
+  // 他一不选，全桌就只有被瞒着的人没收到。
+  if (!real || real === alignment || real === getRoleBasedAlignment(player, resolve)) return { content, alignment };
+  // 说书人另外改过的阵营。
   return { content, alignment, real,
-    // 不是角色本身带来的，是另外改过的阵营。
-    changed: real !== getRoleBasedAlignment(player, resolve),
     note: `魔典里他的阵营是${ALIGNMENTS[real]}，和要发的角色不一样。不想让他知道，就选「按角色」。`,
     choices: [
       { value: "role", label: "按角色：" + ALIGNMENTS[alignment], alignment },
@@ -59,17 +60,15 @@ export function letterState(sent, reading) {
   if (!isSame) return { text: "身份改过，还没重发", kind: "changed", resend: true };
   const text = sent.seen ? "身份已看" : sent.got ? "身份已发，还没看" : "身份已发，手机还没收到";
   const kind = sent.seen ? "seen" : "sent";
-  const isTraveller = choices?.some((choice) => choice.value === "none");
-  if (isTraveller && !sentAlignment) return { text: text + "（没说阵营）", kind };
-  // 「是X」标记带来的不同不写在名单上：那是说书人本来就要瞒着的。
-  if (reading.real && sentAlignment !== reading.real && (isTraveller || reading.changed)) {
+  if (choices?.some((choice) => choice.value === "none") && !sentAlignment) return { text: text + "（没说阵营）", kind };
+  if (reading.real && sentAlignment !== reading.real) {
     return { text: text + "（阵营和魔典不同）", kind: "changed", resend: true };
   }
   return { text, kind };
 }
 
 /**
- * 核对时要列出来的：能发的 items、发不了的 blocked、没有认领的 unclaimed、已经发过又没改动的 done。
+ * 核对时要列出来的：能发的 items（要说书人先处理的排在前面）、发不了的 blocked、没有认领的 unclaimed、已经发过又没改动的 done。
  * only：只看这一次认领的座位，发过也可以再发。
  */
 export function planLetters(seats, letters, game, only = "") {
@@ -81,15 +80,30 @@ export function planLetters(seats, letters, game, only = "") {
       continue;
     }
     const player = game.players.find((item) => item.id === seat.player);
-    const reading = player ? readRole(player, game) : { problem: "这名玩家已经不在对局里了。" };
+    const reading = player ? readRole(player, game) : { problem: "这名玩家已经不在对局里了。", why: "已经不在对局里" };
     const { sent, sure } = letters.get(seat.claim) || {};
-    if (reading.problem) plan.blocked.push({ seat, problem: reading.problem });
+    if (reading.problem) plan.blocked.push({ seat, ...reading });
     else if (!only && sent && !letterState(sent, reading).resend) plan.done.push(seat);
     else plan.items.push({ seat, ...reading, isUnsure: sure !== true, again: Boolean(sent),
       // 选好了才发：对得上人、阵营也没有疑问的，先替说书人选上。
       chosen: reading.choices || sure !== true ? "" : "yes" });
   }
+  plan.items.sort((one, other) => Boolean(one.chosen) - Boolean(other.chosen));
   return plan;
+}
+
+/** 已经认领、这次却不会发（没有发）的座位：[{ seat, why }]，按几号排。 */
+export function leftOut({ items, blocked }) {
+  return [...blocked, ...items.filter((item) => !item.chosen).map(({ seat, isUnsure, choices }) =>
+    ({ seat, why: isUnsure ? "要先当面核对他的手机" : choices ? "还没选怎么说阵营" : "没有勾选" }))]
+    .sort((one, other) => one.seat.seat - other.seat.seat);
+}
+
+/** 几号、为什么没发，同样的原因写在一起。旁边的人可能看到面板，所以只用短说法，不写角色。 */
+export function whyLeftOut(left) {
+  const reasons = new Map();
+  for (const { seat, why } of left) reasons.set(why, [...(reasons.get(why) || []), seatName(seat)]);
+  return [...reasons].map(([why, seats]) => `${seats.join("、")}（${why}）`).join("；");
 }
 
 const describe = ({ name, type }, alignment) =>
@@ -112,15 +126,20 @@ function renderItem(item, index) {
 const names = (seats) => html(seats.map(seatName).join("、"));
 
 function renderPlan({ items, blocked, unclaimed, done }) {
+  const rows = items.map((item, index) => ({ row: renderItem(item, index), isReady: Boolean(item.chosen) }));
+  const first = [...blocked.map(({ seat, problem }) => `<li><b>${html(seatName(seat))}</b><p class="room-send-warn">${html(problem)}</p></li>`),
+    ...rows.filter(({ isReady }) => !isReady).map(({ row }) => row)];
+  const ready = rows.filter(({ isReady }) => isReady).map(({ row }) => row);
   return `<h2 tabindex="-1" autofocus>核对要发的身份</h2>
     <p>别让玩家看到这一页。逐个核对几号、名字和身份，确认后才会发到手机上。看过的收不回记忆。</p>
-    ${items.length ? `<ul>${items.map(renderItem).join("")}</ul>` : "<p><b>没有要发的座位。</b></p>"}
-    ${blocked.length ? `<h3>这些座位发不了</h3><ul>${blocked.map(({ seat, problem }) =>
-      `<li><b>${html(seatName(seat))}</b><br>${html(problem)}</li>`).join("")}</ul>` : ""}
+    ${first.length ? `<h3>先看这些：不处理就不会发</h3><ul>${first.join("")}</ul>` : ""}
+    ${ready.length ? `${first.length ? "<h3>会发给这些座位</h3>" : ""}<ul>${ready.join("")}</ul>` : ""}
+    ${first.length || ready.length ? "" : "<p><b>没有要发的座位。</b></p>"}
     ${unclaimed.length ? `<h3>还没认领，请当面给他们看</h3><p>${names(unclaimed)}</p>` : ""}
     ${done.length ? `<h3>已经发过，没有改动</h3><p>${names(done)}</p>` : ""}
     <p role="status" data-letters-result></p>
-    <div class="room-panel-end"><button type="button" data-letters-send></button>
+    <div class="room-panel-end"><p id="room-send-left" data-letters-left></p>
+      <button type="button" data-letters-send aria-describedby="room-send-left"></button>
       <button type="button" data-letters-cancel>取消</button></div>`;
 }
 
@@ -133,8 +152,11 @@ export function chosenLetters(items) {
   });
 }
 
-/** 弹出核对框。send(要发的) 返回空就关掉，返回文字就留着并显示出来。返回关掉它的函数；关掉时叫一次 closed。 */
-export function openLetters(plan, send, closed) {
+/**
+ * 弹出核对框，返回关掉它的函数。send(要发的) 返回空就关掉，返回文字就留着并显示出来；关掉时叫一次 closed。
+ * 正在发的时候它也可能被关掉，这时要让说书人看到的话交给 tell。
+ */
+export function openLetters(plan, { send, tell, closed }) {
   const box = document.createElement("dialog");
   box.className = "notes-room room-send";
   box.innerHTML = renderPlan(plan);
@@ -149,9 +171,15 @@ export function openLetters(plan, send, closed) {
     box.close();
     box.innerHTML = "";
     box.remove();
+    if (sending) tell("正在发身份…");
     closed();
   };
+  // 浏览器自己也会关：连按两次 Esc（安卓是返回），第二次不理会 oncancel 里的 preventDefault。
+  box.onclose = close;
+  const left = box.querySelector("[data-letters-left]");
   const paint = () => {
+    const out = leftOut(plan).length;
+    left.textContent = out ? `还有 ${out} 个已认领的座位不会发。` : "";
     const count = chosenLetters(plan.items).length;
     button.textContent = sending ? "正在发…" : count ? `确认，发给 ${count} 个座位` : "还没有选要发的座位";
     button.disabled = sending || !count;
@@ -170,7 +198,7 @@ export function openLetters(plan, send, closed) {
     paint();
     const problem = await send(items);
     sending = false;
-    if (!isOpen) return;
+    if (!isOpen) return problem && tell(problem);
     if (!problem) return close();
     result.textContent = problem;
     paint();

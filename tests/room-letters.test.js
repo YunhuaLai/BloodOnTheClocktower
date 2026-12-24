@@ -49,6 +49,8 @@ const box = (dialog) => ({
   html: dialog.innerHTML,
   button: dialog.querySelector("[data-letters-send]"),
   problem: () => dialog.querySelector("[data-letters-result]").textContent,
+  /** 按钮旁边写的：还有几个不会发。 */
+  left: () => dialog.querySelector("[data-letters-left]").textContent,
   /** 第几行：true / false 是勾不勾，文字是选哪一项。 */
   choose(index, value) {
     assert.ok(dialog.innerHTML.includes(`data-letter-item="${index}"`));
@@ -67,10 +69,13 @@ test("酒鬼、疯子、提线木偶、绮月、毒蛇♦：发出去的和真�
     4: { trueRole: "厨师", storytellerNotes: "是提线木偶" }, 5: { trueRole: "厨师", storytellerNotes: "是绮月", trueAlignment: "evil", trueAlignmentManual: true },
     6: { trueRole: "厨师", storytellerNotes: "是毒蛇♦" }, 7: { trueRole: "小恶魔" } });
   const check = await page.check();
-  assert.equal(check.button.textContent, "确认，发给 4 个座位", "真实阵营和角色不同的先不发");
-  for (const index of [2, 3, 4]) check.choose(index, "role");
-  assert.equal(check.button.textContent, "确认，发给 7 个座位");
+  // 什么也不用选，一个不少：少了谁，同桌一问「你收到了吗」就露了
+  assert.deepEqual([check.button.textContent, check.left()], ["确认，发给 7 个座位", ""]);
+  assert.doesNotMatch(check.html, /<select|真实阵营|魔典里|room-send-warn/);
+  const lines = check.html.split("<li>").slice(1).map((line) => line.split("</li>")[0].replace(/\d 号 · 玩家\d|data-letter-item="\d"/g, ""));
+  assert.deepEqual([new Set(lines).size, new Set([0, 1, 3, 4, 5].map((index) => lines[index])).size], [2, 1], "旁人瞥一眼也看不出谁不一样");
   await check.confirm();
+  assert.equal(page.said(), "已发给 7 个座位。");
   const [{ items }] = page.sent();
   assert.deepEqual(items.map(({ content }) => content), [CHEF, CHEF, IMP, CHEF, CHEF, CHEF, IMP]);
   assert.deepEqual(items.map(({ claim, player }) => [claim, player]), page.current().players.map(({ id, seat }) => ["claim-" + seat, id]));
@@ -86,7 +91,7 @@ test("真实身份直接填成这类角色、没填、认不出、不是玩家�
   for (const { name } of HIDDEN) {
     const page = await openPanel(t, { 1: { trueRole: "厨师" }, 2: { trueRole: name } });
     const check = await page.check();
-    assert.match(check.html, /这些座位发不了[\s\S]*2 号 · 玩家2[\s\S]*改成他以为的角色，再给他加上「是X」标记/, name);
+    assert.match(check.html, /先看这些：不处理就不会发[\s\S]*2 号 · 玩家2[\s\S]*改成他以为的角色，再给他加上「是X」标记/, name);
     assert.equal(check.button.textContent, "确认，发给 1 个座位");
     await check.confirm();
     assert.deepEqual(page.sent()[0].items.map(({ claim }) => claim), ["claim-1"]);
@@ -99,6 +104,136 @@ test("真实身份直接填成这类角色、没填、认不出、不是玩家�
   assert.match(check.html, /1 号[\s\S]*还没有分配身份[\s\S]*2 号[\s\S]*认不出是哪个角色[\s\S]*3 号[\s\S]*不是玩家用的角色/);
   await check.confirm();
   assert.equal(page.sent().length, 0);
+});
+
+test("已认领却没发的：排在核对框最前面，按钮旁写明还有几个，发完写明几号和原因", async (t) => {
+  const page = await openPanel(t, {
+    1: { trueRole: "厨师" }, 2: { trueRole: "厨师", storytellerNotes: "是绮月" }, 3: { trueRole: "小恶魔" }, 4: { trueRole: "厨师" },
+    5: { trueRole: "乞丐", isTraveller: true, seatType: "traveller" }, 6: { trueRole: "酒鬼" }, 7: { trueRole: "小恶魔" } }, { unclaimed: [7] });
+  page.server.unsure = ["claim-4"];
+  const check = await page.check();
+  const order = [...check.html.matchAll(/<b>(\d) 号/g)].map(([, seat]) => Number(seat));
+  assert.deepEqual(order, [6, 4, 5, 1, 2, 3]);
+  assert.match(check.html, /<h3>先看这些[^<]*<\/h3>[\s\S]*6 号[\s\S]*5 号[\s\S]*<h3>会发给这些座位<\/h3>[\s\S]*1 号/);
+  assert.deepEqual([check.button.textContent, check.left()], ["确认，发给 3 个座位", "还有 3 个已认领的座位不会发。"]);
+  check.choose(4, false); // 3 号
+  assert.deepEqual([check.button.textContent, check.left()], ["确认，发给 2 个座位", "还有 4 个已认领的座位不会发。"]);
+  check.choose(0, true); // 4 号当面核对过了
+  assert.equal(check.left(), "还有 3 个已认领的座位不会发。");
+  check.choose(0, false);
+  await check.confirm();
+  assert.deepEqual(page.sent()[0].items.map(({ claim }) => claim), ["claim-1", "claim-2"]);
+  const said = "已发给 2 个座位。已认领但没有发：3 号 · 玩家3（没有勾选）；4 号 · 玩家4（要先当面核对他的手机）；" +
+    "5 号 · 玩家5（还没选怎么说阵营）；6 号 · 玩家6（「真实身份」要先改）。还没认领的请当面给他们看：7 号 · 玩家7。";
+  assert.equal(page.said(), said);
+  assert.deepEqual(mute(page.said()), []);
+  // 遮住笔记以后，几号、为什么都不留在面板上
+  page.state.notes.ui.hiddenGame = page.current().id;
+  await page.tick();
+  assert.equal(page.said(), "已发给 2 个座位。还有 4 个已认领的没有发。");
+  page.state.notes.ui.hiddenGame = "";
+  await page.tick();
+
+  // 核对的时候才认领的，也不能当成没认领
+  const late = await page.check();
+  page.server.seats[6].claim = "claim-7";
+  await page.look();
+  late.choose(0, true);
+  await late.confirm();
+  assert.match(page.said(), /^已发给 2 个座位。已认领但没有发：5 号[^；]*；6 号[^；]*；7 号 · 玩家7（核对的时候还没认领）。$/);
+
+  // 同样的原因写在一起；只发一个座位时不说别的座位
+  await (await page.check("claim-1")).confirm();
+  assert.equal(page.said(), "已发给 1 个座位。");
+  page.server.sent = {};
+  page.server.unsure = ["claim-1", "claim-2", "claim-3", "claim-4", "claim-7"];
+  await page.look();
+  const many = await page.check();
+  many.choose(0, true);
+  await many.confirm();
+  assert.match(page.said(), /没有发：2 号 · 玩家2、3 号 · 玩家3、4 号 · 玩家4、7 号 · 玩家7（要先当面核对他的手机）；5 号 · 玩家5（还没选怎么说阵营）；6 号/);
+});
+
+test("只执行了座位的迁移时断网：释放、停止认领说的是网络，不是功能用不了", async (t) => {
+  const page = await openPanel(t, { 1: { trueRole: "厨师" } }, { letters: false });
+  const release = () => page.list().querySelector("ul").onclick({ target: { closest: (selector) =>
+    (selector === "[data-release]" ? { dataset: { release: "claim-1" } } : null) } });
+  page.server.offline = true;
+  for (const press of [release, () => page.dialogs[0].querySelector("[data-lock]").onclick()]) {
+    press();
+    await settle();
+    assert.equal(page.said(), "没有成功，请检查网络后重试。");
+  }
+  // 发身份的函数在页面打开以后没了（回滚）：这时才说用不了
+  const other = await openPanel(t, { 1: { trueRole: "厨师" } });
+  other.server.letters = false;
+  await other.check();
+  assert.equal(other.said(), "这个功能现在用不了。");
+});
+
+test("发送途中核对框被浏览器关掉（连按两次 Esc、返回手势）：身份不留在页面里，结果写在面板上", async (t) => {
+  const page = await openPanel(t, { 1: { trueRole: "厨师" }, 2: { trueRole: "小恶魔" } });
+  /** 浏览器自己关的：不会先叫页面的函数，只在关掉以后说一声。 */
+  const closeDuring = async (check) => {
+    const sending = check.confirm();
+    check.dialog.open = false;
+    check.dialog.onclose?.();
+    assert.deepEqual([check.dialog.innerHTML, check.dialog.removed], ["", true]);
+    assert.equal(page.said(), "正在发身份…");
+    await sending;
+  };
+  let check = await page.check();
+  page.server.letters = "offline";
+  await closeDuring(check);
+  assert.equal(page.said(), "没有确认发成，请检查网络后再发一次。");
+  page.server.letters = true;
+  check = await page.check();
+  page.server.answers["letters:send"] = { body: { superseded: true } };
+  await closeDuring(check);
+  assert.match(page.said(), /没有发：这个房间已经由另一个页面同步/);
+  delete page.server.answers["letters:send"];
+  await closeDuring(await page.check());
+  assert.equal(page.said().split("。")[0], "已发给 2 个座位");
+  // 没在发的时候关掉，什么也不用说
+  check = await page.check("claim-1");
+  check.dialog.open = false;
+  check.dialog.onclose?.();
+  assert.deepEqual([check.dialog.innerHTML, page.said()], ["", ""]);
+  assert.equal(page.dialogs[0].open, true);
+  assert.match((await page.check("claim-1")).html, /厨师/, "还能再打开");
+});
+
+test("登录没了：收起房间，说要重新登录，不说检查网络", async (t) => {
+  const LOGIN = "botc-notes-cloud-session-v3";
+  const said = [];
+  const open = async () => {
+    const page = await openPanel(t, { 1: { trueRole: "厨师" } });
+    global.alert = (text) => said.push(text);
+    return page;
+  };
+  /** 登录过期，也换不来新的。 */
+  const expire = (page) => {
+    const { session } = JSON.parse(page.storage.getItem(LOGIN));
+    page.storage.setItem(LOGIN, JSON.stringify({ session: { ...session, expires_at: 1 } }));
+    const { fetch } = global;
+    global.fetch = async (url, options) => (String(url).includes("/auth/v1/token")
+      ? { ok: false, status: 400, headers: { get: () => null }, json: async () => ({ message: "expired" }), text: async () => '{"message":"expired"}' } : fetch(url, options));
+  };
+  const leave = (page) => page.storage.setItem(LOGIN, JSON.stringify({ session: null })); // 在另一个标签页里退出
+  for (const lose of [leave, expire]) {
+    let page = await open();
+    const check = await page.check();
+    lose(page);
+    await check.confirm();
+    assert.deepEqual([page.dialogs[0].removed, check.dialog.innerHTML, page.sent().length], [true, "", 0]);
+    page = await open();
+    lose(page);
+    await page.check();
+    assert.deepEqual([page.dialogs[0].removed, page.dialogs.length], [true, 1]);
+  }
+  assert.equal(said.length, 4);
+  for (const text of said) assert.match(text, /重新登录/);
+  assert.doesNotMatch(said.join(), /网络/);
 });
 
 test("旅行者和改过阵营的由说书人决定：先不发，选了才发，也可以不说阵营", async (t) => {
@@ -144,7 +279,7 @@ test("认领时对不上是谁的特别标出，不替说书人选上；没认�
   check.choose(1, false);
   await check.confirm();
   assert.deepEqual(page.sent()[0].items.map(({ claim }) => claim), ["claim-1"]);
-  assert.match(page.said(), /^已发给 1 个座位。还没认领的请当面给他们看：3 号 · 玩家3、/);
+  assert.match(page.said(), /^已发给 1 个座位。已认领但没有发：2 号 · 玩家2（没有勾选）。还没认领的请当面给他们看：3 号 · 玩家3、/);
   assert.deepEqual([check.dialog.open, check.dialog.removed, check.dialog.innerHTML], [false, true, ""], "身份不留在页面里");
 });
 

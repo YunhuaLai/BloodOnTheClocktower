@@ -9,7 +9,7 @@ import { roomKey, setRoomStatus } from "./status.js";
 import qr from "./qr.js";
 import { bindInvite, refreshFriends } from "./friends.js";
 import { isStoryShielded } from "../notes/notes-story-shield.js";
-import { claimedBy, letterState, openLetters, planLetters, readRole, seatName } from "./host-letters.js";
+import { claimedBy, leftOut, letterState, openLetters, planLetters, readRole, seatName, whyLeftOut } from "./host-letters.js";
 
 const call = (name, body) => authedCloudRequest("/rest/v1/rpc/notes_" + name, { method: "POST", body });
 let active; // 正在同步的那一局，同时只有一局
@@ -40,6 +40,9 @@ export async function syncProfiles() {
 
 /** 数据库里还没有这个函数（迁移还没执行，或者回滚了）。连不上、超时、服务器出错都不算。 */
 const isMissing = (error) => error.code === "PGRST202" || error.status === 404;
+
+/** 登录过期了，或者在别的标签页里退出、换了账号。 */
+const isLoginLost = (error) => Boolean(error.signedOut) || error.code === "account_changed";
 
 const HEARTBEAT_MS = 15000;
 const LIST_MS = 4000; // 面板开着时，隔这么久看一次谁认领了
@@ -133,6 +136,7 @@ function startRoom({ quiet = false } = {}) {
   let letters = null; // 每次认领的发身份情况：claim → { sure, sent }。读到过一次才显示发身份的入口
   let lettersAsked = 0, lettersIssued = 0, lettersApplied = 0, lettersWait = LIST_MS;
   let closeLetters = null; // 核对框开着时，关掉它的函数
+  let outcome = null; // 上次发完写在面板上的话：{ full, short }。full 写着几号为什么没发，笔记遮着时换成 short
 
   // 同一个浏览器的标签页靠本机的两条记录互相知道：最后接手的是哪个页面，以及那个页面自己写的「到这个时间为止都算我在发」。
   // 每个页面只续自己的时间，不会互相盖掉。
@@ -204,6 +208,12 @@ function startRoom({ quiet = false } = {}) {
     setRoomStatus({ gameId: id, kind: "ended" });
   }
 
+  // 这一局是那个账号的，面板跟着收起；写在面板里就看不到了，所以弹出来说。房间还在，登录回来会自动续上。
+  function signedOut() {
+    finish();
+    alert("登录已经退出、过期或换了账号，刚才的操作没有确认成功。请重新登录，再打开这一局。");
+  }
+
   // 两次请求的回答可能倒着到：只认后问的。
   async function ask(action, payload = {}) {
     const ticket = ++issued;
@@ -232,6 +242,7 @@ function startRoom({ quiet = false } = {}) {
       if (isMissing(error)) {
         noLetters = true;
         letters = null;
+        error.isLettersMissing = true;
       }
       throw error;
     }
@@ -419,7 +430,9 @@ function startRoom({ quiet = false } = {}) {
     const result = dialog.querySelector("[data-seats-result]");
     let busy = false;
     const work = async (run) => {
-      if (busy || !current()) return;
+      if (busy) return;
+      if (!getCloudState().signedIn) return signedOut();
+      if (!current()) return;
       busy = true;
       result.textContent = "正在处理…";
       try {
@@ -427,7 +440,8 @@ function startRoom({ quiet = false } = {}) {
         if (room === active) setKind(kind);
       } catch (error) {
         if (error.message === "unavailable") return end();
-        result.textContent = noLetters ? "这个功能现在用不了。" : "没有成功，请检查网络后重试。";
+        if (isLoginLost(error)) return signedOut();
+        result.textContent = error.isLettersMissing ? "这个功能现在用不了。" : "没有成功，请检查网络后重试。";
         paint();
       } finally { busy = false; }
     };
@@ -444,34 +458,66 @@ function startRoom({ quiet = false } = {}) {
       if (kind !== "live") return "要等「正在同步公共圆桌」之后才能发。";
       if (isNotesOutdated()) return STATUS.stale;
       const plan = planLetters(list.seats, letters, getActiveGame(), only);
-      closeLetters = openLetters(plan, (items) => sendLetters(items, plan), () => { closeLetters = null; });
+      closeLetters = openLetters(plan, {
+        send: (items) => sendLetters(items, plan),
+        tell,
+        closed: () => {
+          closeLetters = null;
+          if (result.textContent) tell(result.textContent);
+          // 名单重画过，原来按下的按钮可能已经不在了。
+          if (!dialog.contains?.(document.activeElement)) seats.querySelector("h3").focus({ preventScroll: true });
+        },
+      });
       return "";
     });
+    // 这句话在名单下面，名单一长就看不到：滚过去。
+    const tell = (text) => {
+      say(result, text);
+      result.scrollIntoView?.({ block: "nearest" });
+    };
     /** 返回空就是发完了，返回文字是没发成的原因，留在核对框里。 */
     const sendLetters = async (items, plan) => {
-      if (!canSeeLetters()) return "";
+      if (!getCloudState().signedIn) {
+        signedOut();
+        return "";
+      }
+      if (!canSeeLetters()) {
+        tell("没有发：笔记现在是遮着的。");
+        return "";
+      }
       if (isNotesOutdated()) return STATUS.stale;
       let answer;
       try {
         answer = await writeLetters("send", { items });
       } catch (error) {
-        if (error.message === "unavailable") {
-          end();
+        if (error.message === "unavailable" || isLoginLost(error)) {
+          if (isLoginLost(error)) signedOut();
+          else end();
           return "";
         }
         // 没等到回答，也可能其实已经发到了：再发一次没有坏处。
-        return noLetters ? "这个功能现在用不了，没有发出去。" : "没有确认发成，请检查网络后再发一次。";
+        return error.isLettersMissing ? "这个功能现在用不了，没有发出去。" : "没有确认发成，请检查网络后再发一次。";
       }
       if (answer.problem) return answer.problem;
       // 用核对时的号码和名字：那次认领可能已经不在现在的名单上了。
       const refused = plan.items.filter(({ seat }) => answer.refused.includes(seat.claim)).map(({ seat }) => seatName(seat));
       const sent = items.length - refused.length;
-      result.textContent = [sent ? `已发给 ${sent} 个座位。` : "",
-        refused.length ? `${refused.join("、")} 没有发：刚才那个人已经不在这个座位上了，请核对后重发。` : "",
-        plan.unclaimed.length ? `还没认领的请当面给他们看：${plan.unclaimed.map(seatName).join("、")}。` : ""].join("");
+      // 核对的时候才认领的：不能还说他没认领。
+      const isLate = (seat) => list.seats.some((item) => item.claim && item.player === seat.player);
+      const left = [...leftOut(plan), ...plan.unclaimed.filter(isLate).map((seat) => ({ seat, why: "核对的时候还没认领" }))];
+      const unclaimed = plan.unclaimed.filter((seat) => !isLate(seat));
+      const done = sent ? `已发给 ${sent} 个座位。` : "";
+      const missed = left.length + refused.length;
+      outcome = {
+        full: [done, refused.length ? `${refused.join("、")} 没有发：刚才那个人已经不在这个座位上了，请核对后重发。` : "",
+          left.length ? `已认领但没有发：${whyLeftOut(left)}。` : "",
+          unclaimed.length ? `还没认领的请当面给他们看：${unclaimed.map(seatName).join("、")}。` : ""].join(""),
+        short: done + (missed ? `还有 ${missed} 个已认领的没有发。` : ""),
+      };
+      result.textContent = outcome.full;
       listed = 0;
-      paint();
-      seats.querySelector("h3").focus();
+      paint(); // 笔记这时遮着的话，会换成短的那句
+      tell(result.textContent);
       return "";
     };
     dialog.querySelector("[data-letters-all]").onclick = () => checkLetters("");
@@ -514,7 +560,11 @@ function startRoom({ quiet = false } = {}) {
     const seats = dialog.querySelector("[data-seats]");
     seats.hidden = !list;
     const withLetters = canSeeLetters();
-    if (!withLetters) closeLetters?.();
+    if (!withLetters) {
+      closeLetters?.();
+      const result = dialog.querySelector("[data-seats-result]");
+      if (outcome && result.textContent === outcome.full) result.textContent = outcome.short;
+    }
     dialog.querySelector("[data-letters-all]").hidden = !withLetters || !list?.seats.some((item) => item.claim);
     const rows = list && withLetters ? list.seats.map(letterOf) : [];
     const version = JSON.stringify([list, rows]);

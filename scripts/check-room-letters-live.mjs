@@ -38,6 +38,16 @@ async function assertHidden(page, words) {
   }, words);
   assert.deepEqual(found, { words: [], caches: [] });
 }
+/** 发完的那句话不用滚动就看得到，没有被「收起」挡住；焦点还在面板里。 */
+async function inSight(page, text) {
+  const said = page.getByText(text);
+  await said.waitFor();
+  await page.waitForTimeout(200);
+  const { y, height } = await said.boundingBox();
+  const end = await page.locator("dialog.notes-room .room-panel-end").boundingBox();
+  assert.ok(y >= 0 && y + height <= end.y + 1, `${text}：${y}–${y + height}，「收起」在 ${end.y}`);
+  assert.equal(await page.evaluate(() => Boolean(document.activeElement.closest("dialog.notes-room"))), true, "焦点还在面板里");
+}
 /** 手指按住，移开一点再松开。 */
 async function touch(page) {
   await hold(page).scrollIntoViewIfNeeded();
@@ -109,32 +119,54 @@ await live(MIGRATION, async (origin) => {
   }
   await st.emulateMedia({ colorScheme: "light" });
   const text = await confirmBox(st).innerText();
-  assert.match(text, /1 号 · 甲[\s\S]*厨师[\s\S]*镇民 · 善良[\s\S]*对不上是哪位玩家/);
-  assert.match(text, /4 号 · 丁\s*玩家不该知道自己是这个角色/);
+  assert.match(text, /先看这些[\s\S]*4 号 · 丁\s*玩家不该知道自己是这个角色[\s\S]*1 号 · 甲[\s\S]*厨师[\s\S]*镇民 · 善良[\s\S]*对不上是哪位玩家[\s\S]*6 号 · 己[\s\S]*会发给这些座位\s*2 号 · 乙[\s\S]*5 号 · 戊/);
+  assert.match(await row(st, "5 号 · 戊").innerText(), /^5 号 · 戊 匿名认领\s*占卜师 镇民 · 善良$/, "绮月和普通镇民看不出区别");
+  await confirmBox(st).evaluate((element) => { element.scrollTop = 0; });
+  for (const shown of [row(st, "4 号 · 丁"), confirmBox(st).getByText("还有 3 个已认领的座位不会发。"), button(st, "确认，发给 2 个座位")]) {
+    const { y, height } = await shown.boundingBox();
+    assert.ok(y >= 0 && y + height <= 780, "不用滚动就看得到");
+  }
   assert.match(text, /请当面给他们看\s*3 号 · 丙/);
   assert.equal(/酒鬼|绮月/.test(text), false, "核对框里也不写真正的角色");
   assert.equal(await row(st, "1 号 · 甲").getByRole("checkbox").isChecked(), false);
   assert.equal(await row(st, "2 号 · 乙").getByRole("checkbox").isChecked(), true);
-  await button(st, "确认，发给 1 个座位").waitFor();
   await row(st, "1 号 · 甲").getByRole("checkbox").check();
   await row(st, "6 号 · 己").locator("select").selectOption("evil");
-  await button(st, "确认，发给 3 个座位").click();
-  await st.getByText("已发给 3 个座位。还没认领的请当面给他们看：3 号 · 丙。").waitFor();
+  await button(st, "确认，发给 4 个座位").click();
+  await inSight(st, "已发给 4 个座位。已认领但没有发：4 号 · 丁（「真实身份」要先改）。还没认领的请当面给他们看：3 号 · 丙。");
   assert.equal(await confirmBox(st).count(), 0);
-  await seatRow(st, "5 号 · 戊").getByText("身份还没发").waitFor();
-  // 5 号：真实阵营和角色不同，由说书人选
-  await seatRow(st, "5 号 · 戊").getByRole("button", { name: "发身份" }).click();
-  await shoot(st, "desk-360-light-one", false);
-  await row(st, "5 号 · 戊").locator("select").selectOption("role");
-  await button(st, "确认，发给 1 个座位").click();
+  await shoot(st, "desk-360-light-result", false);
   // 4 号改成以为的角色，加上标记，再发到旧手机
   await edit(st, { 4: { trueRole: "僧侣", storytellerNotes: "是酒鬼" } });
   await seatRow(st, "4 号 · 丁").getByRole("button", { name: "发身份" }).click();
   assert.match(await row(st, "4 号 · 丁").innerText(), /对不上是哪位玩家/, "旧手机只说几号，要当面核对");
   await row(st, "4 号 · 丁").getByRole("checkbox").check();
+  await shoot(st, "desk-360-light-one", false);
+  // 网络很慢、最后没发成：连按两次 Esc，浏览器第二次不管页面同不同意就关掉
+  let fail;
+  const slow = new Promise((resolve) => { fail = resolve; });
+  const stall = async (route) => {
+    if (!route.request().postData().includes('"send"')) return route.fallback();
+    await slow;
+    return route.abort();
+  };
+  await st.route("**/rpc/notes_room_send", stall);
+  await button(st, "确认，发给 1 个座位").click();
+  await confirmBox(st).getByText("正在发…").waitFor();
+  await st.keyboard.press("Escape");
+  await st.keyboard.press("Escape");
+  await confirmBox(st).waitFor({ state: "detached" });
+  await inSight(st, "正在发身份…");
+  assert.equal(/僧侣/.test(await st.locator("dialog.notes-room").innerText()), false);
+  fail();
+  await inSight(st, "没有确认发成，请检查网络后再发一次。");
+  await st.unroute("**/rpc/notes_room_send", stall);
+  await seatRow(st, "4 号 · 丁").getByRole("button", { name: "发身份" }).click();
+  await row(st, "4 号 · 丁").getByRole("checkbox").check();
   await button(st, "确认，发给 1 个座位").click();
   await seatRow(st, "4 号 · 丁").getByText("手机还没收到").waitFor();
-  step("核对、发送：对不上人的、旅行者、阵营不同的都先不选；填成酒鬼的拦下");
+  await inSight(st, "已发给 1 个座位。");
+  step("核对、发送：对不上人的、旅行者先不选，填成酒鬼的拦下，都在最前面；绮月和别人一起发；发送途中关掉也看得到结果");
 
   // ------------------------------------------------------------------ 手机
   for (const [page, name] of [[phoneA, "厨师"], [phoneB, "共情者"], [phoneC, "乞丐"], [phoneE, "占卜师"]]) {
