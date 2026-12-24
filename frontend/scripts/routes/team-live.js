@@ -1,14 +1,13 @@
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../cloud-config.js";
+import { isAwake, openChannel } from "../live-channel.js";
 
-const topic = "realtime:team-lobby-v1";
+const LOBBY = "team-lobby-v1";
 
-// Supabase Realtime v1 JSON protocol. No user credentials or records on the
-// channel: a broadcast can only request a rate-limited, permission-checked read.
+// When to read the lobby again. No user credentials or records on the channel: a broadcast can only request a
+// rate-limited, permission-checked read. The connection itself is live-channel.js.
 export function watchLobby(refresh, status) {
-  let socket, retry, heartbeat, joining, poll, debounce, heartbeatRef;
-  let connected = false, stopped = false, failures = 0, sequence = 0;
-  let syncing = false, queued = false, lastStart = 0;
-  const available = () => !stopped && !document.hidden && navigator.onLine !== false;
+  let poll, debounce;
+  let stopped = false, syncing = false, queued = false, lastStart = 0;
+  const available = () => !stopped && isAwake();
   function schedule() {
     if (!available()) return;
     if (syncing) { queued = true; return; }
@@ -27,7 +26,6 @@ export function watchLobby(refresh, status) {
     }, Math.max(100, lastStart + 850 - Date.now()));
   }
   function setMode(online) {
-    connected = online;
     clearInterval(poll);
     if (!available()) {
       if (!stopped) status("已暂停同步");
@@ -36,87 +34,15 @@ export function watchLobby(refresh, status) {
     status(online ? "实时更新" : "自动同步中");
     // Periodic reconciliation covers scheduled reminders and missed packets.
     poll = setInterval(schedule,online ? 45000 : 4500);
+    if (online) schedule();
   }
-  function disconnect() {
-    clearTimeout(joining);
-    clearTimeout(retry);
-    clearInterval(heartbeat);
-    heartbeatRef = null;
-    const old = socket;
-    socket = null;
-    old?.close();
-    setMode(false);
-  }
-  function reconnect() {
-    disconnect();
-    if (available()) retry = setTimeout(connect, Math.min(30000,1000 * 2 ** Math.min(5,failures++)) + Math.random()*500);
-  }
-  function connect() {
-    if (!available() || socket || !globalThis.WebSocket) return;
-    const url = new URL("/realtime/v1/websocket", SUPABASE_URL);
-    url.protocol = "wss:";
-    url.searchParams.set("apikey",SUPABASE_PUBLISHABLE_KEY);
-    url.searchParams.set("vsn","1.0.0");
-    try { socket = new WebSocket(url.href); }
-    catch { reconnect(); return; }
-    const ws = socket;
-    const joinRef = String(++sequence);
-    joining = setTimeout(reconnect,10000);
-    ws.onopen = () => {
-      if (socket !== ws) return;
-      ws.send(JSON.stringify({topic,event:"phx_join",ref:joinRef,join_ref:joinRef,payload:{
-        config:{broadcast:{ack:false,self:false},presence:{enabled:false},postgres_changes:[],private:false}
-      }}));
-    };
-    ws.onmessage = ({data}) => {
-      if (socket !== ws) return;
-      let packet;
-      try { packet=JSON.parse(data); } catch { return; }
-      if (!packet) return;
-      if (packet.topic==="phoenix" && packet.event==="phx_reply" && packet.ref===heartbeatRef) {
-        heartbeatRef=null;
-        return;
-      }
-      if (packet.topic!==topic) return;
-      if (packet.event==="phx_error" || packet.event==="phx_close" ||
-          (packet.event==="system" && packet.payload?.status==="error")) return reconnect();
-      if (packet.event==="phx_reply" && packet.ref===joinRef && !connected) {
-        if (packet.payload?.status!=="ok") return reconnect();
-        clearTimeout(joining);
-        failures=0;
-        setMode(true);
-        schedule();
-        heartbeat=setInterval(()=>{
-          if (ws!==socket) return;
-          if (heartbeatRef || ws.readyState!==1) return reconnect();
-          heartbeatRef=String(++sequence);
-          ws.send(JSON.stringify({topic:"phoenix",event:"heartbeat",payload:{},ref:heartbeatRef}));
-        },20000);
-      }
-      if (connected && packet.event==="broadcast" && packet.payload?.event==="changed") schedule();
-    };
-    ws.onclose=ws.onerror=()=>{ if(socket===ws) reconnect(); };
-  }
-  function resume() {
-    disconnect();
-    if (available()) { schedule(); connect(); }
-  }
-  document.addEventListener("visibilitychange",resume);
-  window.addEventListener("online",resume);
-  window.addEventListener("offline",resume);
-  window.addEventListener("pageshow",resume);
-  setMode(false);
-  connect();
+  const channel = openChannel([LOBBY], { state: setMode, changed: schedule, resumed: schedule });
   return {
     request:schedule,
     stop() {
       stopped=true;
       clearTimeout(debounce);
-      disconnect();
-      document.removeEventListener("visibilitychange",resume);
-      window.removeEventListener("online",resume);
-      window.removeEventListener("offline",resume);
-      window.removeEventListener("pageshow",resume);
+      channel.stop();
     }
   };
 }
