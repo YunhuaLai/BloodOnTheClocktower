@@ -91,7 +91,7 @@ commit;
 ### 上线
 
 1. 先执行上面「座位」的 `20261224000000_room_seats.sql`。没执行过就直接执行这一份会报「请先执行 20261224000000_room_seats.sql（座位）……」，什么也不改。
-2. 在 Supabase SQL Editor 里执行整份 `20261225000000_room_letters.sql`。同样是一个事务，可以重复执行，请在没人开局时执行，遇到 `lock timeout` 或 `deadlock detected` 过一会儿重跑。开着的房间、认领、笔记和发过的身份都保留。已经执行过下面「自己的对局和夜间信息」的 `20261226000000_room_notes_tells.sql` 时，重跑这一份以后要把那一份也再执行一遍：`notes_room_phone` 以那一份里的为准，少了它，几件事同时发生时可能互相等锁。
+2. 在 Supabase SQL Editor 里执行整份 `20261225000000_room_letters.sql`。同样是一个事务，可以重复执行，请在没人开局时执行，遇到 `lock timeout` 或 `deadlock detected` 过一会儿重跑。开着的房间、认领、笔记和发过的身份都保留。已经执行过下面「自己的对局和夜间信息」的 `20261226000000_room_notes_tells.sql` 时，重跑这一份以后要把那一份也再执行一遍：`notes_room_phone` 以那一份里的为准，少了它，几件事同时发生时可能互相等锁。那一节的确认语句里 `phone_ready` 看得出来。
 3. 确认生效，两列都应为 true：
 
    ```sql
@@ -173,12 +173,15 @@ commit;
 
 1. 先确认执行过 `20261224000000_room_seats.sql`（上面的「座位」）和 `20261225000000_room_letters.sql`（上面的「手机发身份」）。少了哪一份，这一份会报错说明，什么也不改。
 2. 在没人开局时，到 Supabase SQL Editor 里执行整份 `20261226000000_room_notes_tells.sql`。它是一个事务，可以重复执行，开着的房间、认领、笔记和发过的身份都保留。报 `deadlock detected` 或等锁超时（`lock timeout`）就过一会儿重跑，不会留下一半。
-3. 确认生效，两列都应为 true：
+3. 确认生效，三列都应为 true：
 
    ```sql
    select to_regprocedure('public.notes_room_setup(text,uuid,jsonb)') is not null as setup_ready,
-          to_regprocedure('public.notes_room_tell(text,uuid,jsonb)') is not null as tell_ready;
+          to_regprocedure('public.notes_room_tell(text,uuid,jsonb)') is not null as tell_ready,
+          coalesce(pg_get_functiondef(to_regprocedure('public.notes_room_phone(text,uuid,jsonb)')) like '%notes_room_tell%', false) as phone_ready;
    ```
+
+   只有 `phone_ready` 是 false，说明后来又跑过 `20261225000000_room_letters.sql`，手机用的函数退回了旧版：把这一份再执行一遍。
 
    然后**说书人的页面和每台开着房间的手机都要刷新**，原因同「座位」。刷新后，坐下的手机上出现「夜间信息」和「建我的对局」（说书人的页面也刷新过、发过一次座位表之后才有），说书人的「多人房间」面板里出现「夜间信息」，就是生效了。
 

@@ -17,6 +17,12 @@ const TELLS = "20261226000000_room_notes_tells.sql";
 const read = (file) => fs.readFileSync("supabase/migrations/" + file, "utf8");
 const migration = process.argv[2] ? fs.readFileSync(process.argv[2], "utf8") : read(TELLS);
 const rollbackOf = (name) => fs.readFileSync("docs/rooms.md", "utf8").match(new RegExp(`<!-- rollback:${name} -->\\s*\`\`\`sql\\r?\\n([\\s\\S]*?)\`\`\``))[1];
+/** docs/rooms.md 里的确认语句，照原样执行：[座位表, 夜间信息, 手机用的函数是这一份里的]。 */
+const ready = async () => {
+  const [sql] = fs.readFileSync("docs/rooms.md", "utf8").match(/select to_regprocedure\('public\.notes_room_setup[^;]*;/);
+  const [row] = await admin(sql);
+  return [row.setup_ready, row.tell_ready, row.phone_ready];
+};
 const user = (n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
 const HOST = 1, OTHER = 2, ANON = 0;
 const GUEST = [21, 22, 23, 24, 25]; // 扫码进来的匿名身份
@@ -211,6 +217,9 @@ const checks = {
     // 改过再发：同一步只留最后一次，要重新看
     await st.tell(1, "4号、5号\n共情者", 1);
     assert.deepEqual(await texts(GUEST[0], st.room), ["1", "4号、5号\n共情者"]);
+    // 手机带着收过的 id 来看：换过的那条是新的 id，内容要再给一次，不然他一直看着旧的那段。
+    const known = await tells(GUEST[0], st.room, { letters: both.map(({ id }) => id) });
+    assert.deepEqual(known.map(({ id, content }) => [both.some((item) => item.id === id), content?.text]), [[true, undefined], [false, "4号、5号\n共情者"]]);
     assert.deepEqual(await st.states(1), ["got", "sent"]);
     assert.equal((await tells(GUEST[0], st.room))[1].again, true);
     assert.deepEqual(await texts(GUEST[1], st.room), ["3号、5号\n共情者"], "the other one still has what they were sent");
@@ -225,6 +234,37 @@ const checks = {
     assert.deepEqual(claims.map((item) => item.role?.name ?? null), [null, null, "厨师"], "what phase 2 answers has not changed");
     // 手机按这一项决定显不显示「夜间信息」：坐下的都一样，看不出谁收到过。
     assert.deepEqual([(await phone(GUEST[2], "state", st.room)).tells, (await st.sit(GUEST[3], 4)).tells], [true, true]);
+  },
+
+  async "an expired room"() {
+    const st = await openRoom(1);
+    const { claim, player } = await st.at(1);
+    await st.write();
+    await st.tell(1, "过期之前", 1);
+    await admin("update public.notes_rooms set expires = now() - interval '1 second' where code = $1", [st.room]);
+    await rejects(st.write({ match: "game-too-late" }), /unavailable/);
+    await rejects(setup(GUEST[0], "read", st.room), /unavailable/);
+    const step = { page: "tab-1", slot: slot(1) };
+    for (const [action, payload] of [["list"], ["recall", { ...step, turn: 98 }], ["send", { ...step, turn: 99, day: false, number: 1, text: "过期之后", to: [{ claim, player }] }]]) {
+      await rejects(tell(HOST, action, st.room, payload), /unavailable/, action);
+    }
+    assert.deepEqual((await admin("select match from room_private.setups")).map(({ match }) => match), [MATCH]);
+    assert.deepEqual((await admin("select content->>'text' text from room_private.letters")).map(({ text }) => text), ["过期之前"]);
+    await db.exec("reset role");
+    assert.equal(await value("public.purge_notes_rooms()"), 1);
+    assert.deepEqual([await count(), (await admin("select * from room_private.setups")).length], [0, 0], "both go with the room");
+  },
+
+  // 同一位说书人开着两间房：一间里的认领，在另一间里发不出去。
+  async "a claim of another room"() {
+    const [here, there] = [await openRoom(1), await openRoom()];
+    const { claim, player } = await here.at(1);
+    const send = (st) => tell(HOST, "send", st.room, { page: "tab-1", turn: st.next(), slot: slot(1), day: false, number: 1, text: "发错了房间", to: [{ claim, player }] });
+    const { refused, full, claims } = await send(there);
+    assert.deepEqual([refused, full, claims], [[claim], [], []]);
+    assert.equal(await count(), 0);
+    assert.deepEqual(await tells(GUEST[0], here.room), []);
+    assert.deepEqual((await send(here)).refused, [], "the same one is good in its own room");
   },
 
   async "nobody else learns anything"() {
@@ -344,7 +384,9 @@ const checks = {
     const [{ content }] = await admin("select content from room_private.letters");
     assert.deepEqual(Object.keys(content).sort(), ["day", "number", "text"], "nothing else is kept");
     assert.deepEqual([content.day, content.number, content.text.length], [true, 99, 300]);
-    for (let index = 2; index <= 30; index += 1) await st.tell(index, "第" + index, 1);
+    // 身份不占这 30 条
+    await send(HOST, "send", st.room, { page: "tab-1", turn: st.next(), items: [{ ...await st.at(1), content: role("厨师") }] });
+    for (let index = 2; index <= 30; index += 1) assert.deepEqual((await st.tell(index, "第" + index, 1)).full, [], "第" + index);
     const { full, refused } = await st.tell(31, "满了", [1, 2]);
     assert.deepEqual([full, refused], [[(await st.at(1)).claim], []], "said who did not get it; the other one did");
     assert.deepEqual([(await tells(GUEST[0], st.room)).length, await texts(GUEST[1], st.room)], [30, ["满了"]]);
@@ -435,6 +477,7 @@ async function prepare() {
     assert.deepEqual(await admin("select proname from pg_proc where proname in ('notes_room_setup','notes_room_tell','tell_letter')"), []);
   };
   await refuses(/请先执行 20261224000000_room_seats\.sql（座位）和 20261225000000_room_letters\.sql/);
+  assert.deepEqual(await ready(), [false, false, false], "确认语句：什么也没执行，也不报错");
   for (const file of fs.readdirSync("supabase/migrations").sort()) {
     if (!file.includes("purge") && file < SEATS) await db.exec(read(file));
   }
@@ -442,6 +485,9 @@ async function prepare() {
   await db.exec(read(SEATS));
   await refuses(/请先执行 20261225000000_room_letters\.sql（手机发身份）/);
   await db.exec(read(LETTERS));
+  assert.deepEqual(await ready(), [false, false, false], "确认语句：这一份还没执行");
+  // 就算数据库默认把新表开放给大家，座位表也没人能直接读。
+  await run("alter default privileges in schema room_private grant all on tables to anon, authenticated;");
 
   // 执行前就开着的房间：认领、笔记、发过的身份都留着，执行之后就能用。
   const st = await openRoom(1);
@@ -451,7 +497,11 @@ async function prepare() {
   await st.write();
   await st.tell(1, "升级后发的", 1);
   // 重复执行这一份和前两份，发过的都在。
-  for (const file of [migration, read(SEATS), read(LETTERS), migration]) await run(file);
+  assert.deepEqual(await ready(), [true, true, true], "确认语句：执行好了");
+  for (const file of [migration, read(SEATS), read(LETTERS)]) await run(file);
+  assert.deepEqual(await ready(), [true, true, false], "确认语句：重跑了发身份的那一份，还没补跑这一份");
+  await run(migration);
+  assert.deepEqual(await ready(), [true, true, true]);
   const seen = await phone(GUEST[0], "state", st.room);
   assert.deepEqual([seen.mine.memo, seen.letters.map(({ kind }) => kind), (await setup(GUEST[0], "read", st.room)).ready], ["升级前写的", ["role", "tell"], true]);
 
@@ -461,6 +511,9 @@ async function prepare() {
   for (const { name, config } of functions) assert.equal(config, 'search_path=""', name);
   for (const name of ["room_private.role_ids(jsonb,int)", "room_private.setup_content(jsonb)", "room_private.tell_letter(jsonb)"]) for (const who of ["anon", "authenticated"]) {
     assert.equal((await admin("select has_function_privilege($1,$2,'execute') may", [who, name]))[0].may, false, `${who} ${name}`);
+  }
+  for (const who of ["anon", "authenticated"]) for (const table of ["setups", "letters"]) {
+    assert.equal((await admin("select has_table_privilege($1,$2,'select,insert,update,delete') may", [who, "room_private." + table]))[0].may, false, `${who} ${table}`);
   }
 }
 
