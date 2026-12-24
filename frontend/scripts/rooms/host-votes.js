@@ -111,7 +111,7 @@ function renderChip(row) {
 const button = (action, label, { kind = "secondary", data = "", key = "", disabled = false } = {}) =>
   `<button type="button" class="${kind}-link" data-notes-action="votes-${action}" data-focus-key="votes-${action}${key}"${data}${disabled ? " disabled" : ""}>${label}</button>`;
 
-// 刷新之后还认得：哪一次举手说书人手动改过谁，和还没告诉服务器的「已经记入」「取消」。只留在这个标签页里。
+// 刷新之后还认得：哪一次举手说书人手动改过谁、当时是哪个页面，和还没告诉服务器的「已经记入」「取消」。只留在这个标签页里。
 const memoryKey = (invitation) => "notes-room-votes:" + invitation;
 function remember(invitation, value) {
   try { sessionStorage.setItem(memoryKey(invitation), JSON.stringify(value)); }
@@ -124,7 +124,7 @@ function recall(invitation) {
 
 /**
  * 一间房的手机提名和举手。room 由 host.js 给，和 createTells 用的是同一个：
- *   call、isMissing、write、invitation、isActive、live、seats、isOutdated、lost 见那里；另有 isHere()：打开着的还是这一局；isOpen()：而且没换成别的画面；
+ *   page（这个页面的编号）、call、isMissing、write、invitation、isActive、live、seats、isOutdated、lost 见那里；另有 isHere()：打开着的还是这一局；isOpen()：而且没换成别的画面；
  *   sync()：现在就发布一次圆桌。
  */
 export function createVotes(room, gameId) {
@@ -134,6 +134,9 @@ export function createVotes(room, gameId) {
   let isKnown = false;
   let want = 0;          // 说书人要开放手机提名的是第几天，0 是不开放
   let sentMarks = "";
+  let heldBy = null;     // 这个页面接手之前，由哪个页面同步。和记着手动点过谁的是同一个，就没有别人动过
+  let mayBeOpen = false; // 开放过，还没听服务器说收到「停止」。圆桌到了夜里也回答没开放，撤销回白天却又算开放，只看回答不够
+  let looks = 0;         // 刚到白天（可能是撤销回来的）：以前等着确认的提名可能又出现了，再看这么多次
   let vote = null;       // 正在进行的举手：{ id, day, nomination, caller, target, exile, want, state, hands, picks, isLocal, last }
   const answers = new Map(); // 手机提名 → 采不采用
   const ends = new Map();    // 举手 → finish / cancel
@@ -152,7 +155,7 @@ export function createVotes(room, gameId) {
   const playerOf = (id) => game().players.find((player) => player.id === id);
   const playerAt = (seat) => game().players.find((player) => String(player.seat) === String(seat));
   const save = () => remember(room.invitation(), { ends: [...ends],
-    vote: vote && { id: vote.id, picks: [...vote.picks], local: vote.isLocal && [...vote.hands] } });
+    vote: vote && { id: vote.id, page: room.page, picks: [...vote.picks], local: vote.isLocal && [...vote.hands] } });
   const refresh = () => { if (room.isActive()) refreshVotes(); };
   /** 等说书人答复的手机提名。只算今天的：没连上的时候过了一夜，手里的还是昨天的。 */
   const pendingCalls = () => (floor?.day === today() ? floor.calls.filter(({ id }) => !answers.has(id)) : []);
@@ -179,7 +182,10 @@ export function createVotes(room, gameId) {
     const isMine = kept?.id === seen.id;
     vote = { ...seen, want: seen.state, hands: readHands(seen.hands), picks: new Map(isMine ? kept.picks : []) };
     if (isMine && kept.local) Object.assign(vote, { isLocal: true, want: "locked", last: vote.hands, hands: new Map(kept.local) });
-    if (!isMine) notice = "这次举手是在别的页面上开始的，那边手动点过的座位请再核对一次。";
+    if (!isMine || kept.page !== heldBy) {
+      notice = `这次举手${isMine ? "中途换到过别的页面" : "是在别的页面上开始的"}，那边手动点过的座位请再核对一次。`;
+    }
+    save();
   }
 
   function apply(answer, ticket) {
@@ -192,9 +198,10 @@ export function createVotes(room, gameId) {
     if (answer.stale) return;
     if (!isKnown) {
       isKnown = true;
-      if (answer.open && answer.day === today()) want = answer.day;
+      want = answer.open && answer.day === today() ? answer.day : 0;
       for (const [id, action] of recall(room.invitation()).ends || []) ends.set(id, action);
     }
+    if (answer.open) mayBeOpen = true;
     const before = pendingCalls();
     floor = answer;
     const after = pendingCalls();
@@ -225,6 +232,7 @@ export function createVotes(room, gameId) {
     if (day !== noticeDay) {
       if (noticeDay) notice = "";
       noticeDay = day;
+      looks = day && floor.day ? 2 : 0;
     }
     if (want && want !== day) want = 0;
     // 已经记进对局、上次没能告诉服务器的：补报一次，不再问说书人。
@@ -260,7 +268,7 @@ export function createVotes(room, gameId) {
       } };
     }
     if (vote?.want === "locked" && vote.state === "open") return { action: "lock", payload: { id: vote.id }, done() {} };
-    if (!want) return floor.open ? { action: "close", payload: {}, done() {} } : null;
+    if (!want) return mayBeOpen ? { action: "close", payload: {}, done() { mayBeOpen = false; } } : null;
     const marks = describeMarks(game(), want);
     const text = JSON.stringify(marks);
     return floor.open && text === sentMarks ? null : { action: "open", payload: { day: want, marks }, done({ refused }) {
@@ -333,6 +341,7 @@ export function createVotes(room, gameId) {
     try {
       const answer = await room.call("room_floor", { action: "list", invitation: room.invitation(), payload: {} });
       failures = 0;
+      if (looks) looks -= 1;
       apply(answer, ticket);
     } catch (error) {
       failed(error); // 房间没了、登录退出：同步圆桌时会知道，由那边来说
@@ -357,7 +366,7 @@ export function createVotes(room, gameId) {
     check();
     if (Date.now() < nextAt || writing) return schedule();
     if (nextWrite()) return void run();
-    const isWanted = floor ? isBusy() : today() && room.seats().some((seat) => seat.claim);
+    const isWanted = floor ? isBusy() || looks : today() && room.seats().some((seat) => seat.claim);
     if (isWanted && Date.now() - listedAt >= gap() - 100) return void list();
     schedule();
   }
@@ -366,7 +375,10 @@ export function createVotes(room, gameId) {
   // 说书人点了什么
 
   const actions = {
-    open() { want = today(); },
+    open() {
+      want = today();
+      mayBeOpen = true;
+    },
     close() { want = 0; },
     take({ call: id }) {
       const call = pendingCalls().find((item) => item.id === id);
@@ -529,8 +541,9 @@ export function createVotes(room, gameId) {
     /** 圆桌同步成功之后，host.js 每隔两秒叫一次。 */
     synced: tick,
     refresh,
-    /** 刚由这个页面接手：别的页面可能做过什么，重新读一遍。 */
-    reopened() {
+    /** 刚由这个页面接手：别的页面可能做过什么，重新读一遍。before 是之前那个页面，换到过别的设备就没有。 */
+    reopened(before) {
+      heldBy = before;
       elsewhere = isKnown = false;
       floor = null;
       listedAt = 0;

@@ -1,7 +1,7 @@
 // 手机提名和举手的多窗口联调：一位说书人和几台「手机」（360 / 375 宽，浅色和深色），全程用真页面和内存数据库。
 // 依次走五种数据库：一份迁移也没执行、只有座位、加上发身份、加上夜间信息、全部执行；然后走一整个白天：开放、提名、采用、不采用、
 // 收回、举手、放下、断网、锁定、手动改、记入、撤销、流放、死人票、换座、刷新、入夜，以及没有手机的人。第二天走容易记错的情形：
-// 换标签页、断网记入后关掉、晚到的旧举手、改为手动记以后又连上、回看以前的白天、断网过夜、两台设备经云同步合并、导入备份、删掉再从云端恢复。从仓库根目录运行，先 npm run build。
+// 误点入夜再撤销、换标签页、断网记入后关掉、晚到的旧举手、改为手动记以后又连上、回看以前的白天、断网过夜、两台设备经云同步合并、导入备份、删掉再从云端恢复。从仓库根目录运行，先 npm run build。
 //   node scripts/check-room-votes-live.mjs [存放截图的目录]
 import assert from "node:assert/strict";
 import { badge, button, claim, cloud, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, requests, seatRow, shoot, step, swap } from "./lib/room-live.mjs";
@@ -311,6 +311,28 @@ await live(SEATS, async (origin) => {
   await st.locator('[data-notes-action="add-nomination"]').first().click();
   await st.locator('[data-nomination-field="nominatorSeat"]').last().selectOption("4");
   await st.locator('[data-nomination-field="nomineeSeat"]').last().selectOption("6");
+  // 先误点一次入夜，再撤销：手机提名真的停了，和说书人看到的一样；入夜前等着确认的还在，两边都写着
+  await nominate(phoneA, "2 号 乙");
+  await says(panel(st), "7号 甲 → 2号 乙");
+  await start(st);
+  await raise(phones[2], "4 号 丁 提名 6 号 己");
+  await says(chip(st, 2), "举手");
+  await tab(st, "storyteller");
+  await st.locator('[data-notes-action="begin-night"]').first().click();
+  await votes(phoneA).waitFor({ state: "hidden" });
+  await st.waitForTimeout(3000);
+  await undo();
+  await tab(st, "timeline");
+  await says(panel(st), "第 1 天没记入的手机举手已经取消");
+  await says(panel(st), "手机提名：没有开放");
+  await says(panel(st), "7号 甲 → 2号 乙");
+  await says(note(phoneA), "等说书人确认");
+  await st.waitForTimeout(4000);
+  for (const number of [2, 3, 5, 8]) assert.equal(await votes(phones[number]).isVisible(), false, `${number} 号的手机不能提名`);
+  await settled(st);
+  await act(st, "decline").click();
+  await votes(phoneA).waitFor({ state: "hidden" });
+  step("误点入夜再撤销：手机提名停了，等着确认的还在");
   await start(st);
   await raise(phones[2], "4 号 丁 提名 6 号 己");
   await says(chip(st, 2), "举手");
@@ -334,7 +356,7 @@ await live(SEATS, async (origin) => {
   await votes(late).waitFor({ state: "hidden" });
   await votes(phoneA).waitFor({ state: "hidden" });
   const ballots = await query(null, "select state from room_private.ballots order by opened");
-  assert.deepEqual(ballots.map(({ state }) => state), ["done", "done", "cancelled"]);
+  assert.deepEqual(ballots.map(({ state }) => state), ["done", "done", "cancelled", "cancelled"]);
   await st.waitForTimeout(600);
   const quiet = requests.length;
   await go(st, "day", 2);
@@ -363,14 +385,28 @@ await live(SEATS, async (origin) => {
   await shoot(st, "desk-360-light-change", false);
   await st.setViewportSize({ width: 1280, height: 780 });
   await st.waitForTimeout(1000); // 等笔记存好：开着的标签页又存了一次的话，新的标签页就不是最新的了
+  await chip(st, 6).click();
+  await chip(st, 6).click();
+  await settled(st);
   const tab2 = await open(st.context());
   await openGame(tab2, origin, gameId);
-  await st.close();
-  await hostButton(tab2).filter({ hasText: "同步中" }).waitFor({ timeout: 45000 });
+  // 两边都开着，来回换一次：后打开的自己接手，再回到先前那一页点「改由本页同步」
   await tab(tab2, "timeline");
+  await says(panel(tab2), "这次举手是在别的页面上开始的");
+  await says(chip(tab2, 6), "原来有票");
+  await tab(st, "storyteller");
+  await hostButton(st).click();
+  await button(st, "改由本页同步").click();
+  await says(st.locator("dialog p"), "正在同步公共圆桌");
+  await button(st, "收起").click();
+  await tab(st, "timeline");
+  await says(panel(st), "这次举手中途换到过别的页面，那边手动点过的座位请再核对一次。");
+  await says(chip(st, 6), "手动 · 计票");
+  await st.close();
+  await panel(tab2).locator(".room-vote-count").waitFor({ timeout: 45000 });
   await says(panel(tab2).locator(".room-vote-count"), "4 票");
   await says(panel(tab2), "记入后变成 4 票：去掉 3号，加上 7号");
-  await says(panel(tab2), "这次举手是在别的页面上开始的");
+  await says(panel(tab2), "这次举手中途换到过别的页面");
   await raise(phones[3], "1 号 庚 提名 5 号 戊");
   await says(panel(tab2), "记入后变成 5 票：加上 7号");
   await record(tab2);
@@ -680,7 +716,7 @@ await live(SEATS, async (origin) => {
   await record(other);
   assert.deepEqual(await lines(other, 3), [...intact.slice(0, -1), "2→1:2,7,8"]);
   const states = await query(null, "select state, count(*)::int as n from room_private.ballots group by state order by state");
-  assert.deepEqual(states, [{ state: "cancelled", n: 4 }, { state: "done", n: 8 }]);
+  assert.deepEqual(states, [{ state: "cancelled", n: 5 }, { state: "done", n: 8 }]);
   step("举手时导入备份、删掉再从云端恢复：不丢、不重、不记到别的地方");
 });
 const wire = JSON.stringify(requests.filter(({ name }) => /floor|play/.test(name)));

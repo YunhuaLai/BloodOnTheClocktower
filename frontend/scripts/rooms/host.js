@@ -180,7 +180,7 @@ function startRoom({ quiet = false } = {}) {
   };
   active = room;
   const tools = {
-    call, isMissing,
+    page: PAGE, call, isMissing,
     write: (name, action, payload) => call(name, { action, invitation, payload: { page: PAGE, turn: ++turn, ...payload } }),
     invitation: () => invitation,
     isActive: () => room === active,
@@ -336,7 +336,7 @@ function startRoom({ quiet = false } = {}) {
         invitation = result.room;
         if (!holding) {
           tells.reopened();
-          votes.reopened();
+          votes.reopened(before);
           if (before && before !== PAGE) localStorage.removeItem(liveKey(before));
           holdOn();
           localStorage.setItem(pageKey(), PAGE);
