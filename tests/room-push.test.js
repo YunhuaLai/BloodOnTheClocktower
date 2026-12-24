@@ -76,6 +76,22 @@ test("手机：在另一个标签页退出登录，不用等到下一次核对�
   assert.equal(page.count("state"), after);
 });
 
+test("手机：匿名坐着的时候，在另一个标签页登录了账号：只多看一次，不会一直问", async (t) => {
+  let mine;
+  const page = await openPhone(t, { answers: { state: () => ({ mine }), claim: () => ({ mine: (mine = seat(1)) }) } });
+  await page.pass(1000);
+  await page.claim(1);
+  await page.pass(1000);
+  assert.equal(page.badge(), "1 号 甲");
+  page.storage.set(LOGIN, JSON.stringify(session[LOGIN]));
+  const before = page.count("state");
+  for (let index = 0; index < 20; index += 1) {
+    await page.second();
+    await page.pass(1000);
+  }
+  assert.ok(page.count("state") - before <= 2, String(page.count("state") - before));
+});
+
 test("手机：数据库没有这个功能时只试一次，不连，照旧每两秒看一次", async (t) => {
   const page = await openRoom(t, { stored: saved, letters: true, answers: { state: { mine: seat(1) } } });
   for (let index = 0; index < 4; index += 1) await page.tick();

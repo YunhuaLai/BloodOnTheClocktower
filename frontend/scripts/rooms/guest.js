@@ -178,7 +178,7 @@ export function join(app, invitation) {
   let again = false;     // 正在看的时候又有变化，或者看到的没用上：接着再看一次
   let shown = "";        // 上次看到的样子，见 outline()
   let timer, ticker, shownSeats;
-  let login;             // 上次看的时候登录着谁
+  let login;             // 上次看到登录着谁
   let round = 0;         // 每次认领、保存、退出加一：在那之前发出的轮询，回答已经过时
   let delay = POLL_MS;
   const letters = createLetters(find, () => {
@@ -622,8 +622,11 @@ export function join(app, invitation) {
   window.addEventListener("online", wake);
   ticker = setInterval(() => {
     if (data?.board.end) drawBoard(data);
-    // 在另一个标签页里退出、换了账号：不会有通知，马上看一眼。
-    if (push.isOn() && readLogin() !== login) refresh();
+    // 在另一个标签页里登录、退出、换了账号：不会有通知，马上看一眼，只看一次。
+    const now = readLogin();
+    if (now === login) return;
+    login = now;
+    if (push.isOn()) refresh();
   }, 1000);
   paint();
   refresh();
