@@ -26,6 +26,8 @@
 | 缓存远程图片 | `npm run images:cache -- [参数]` | `node scripts/cache-library-images.js [参数]` |
 | 检查应用图标是否需要重新生成 | `npm run icons:check` | `node scripts/generate-app-icons.js` |
 | 生成应用图标（PWA / apple-touch-icon / favicon，写入 `frontend/assets/icons/`） | `npm run icons:generate` | `node scripts/generate-app-icons.js --write` |
+| 检查每日推理的题库 | `npm run puzzles:check` | `node scripts/generate-daily-puzzles.mjs` |
+| 给每日推理往后加题，补到第几周 | `npm run puzzles:generate -- --weeks 104` | `node scripts/generate-daily-puzzles.mjs --weeks 104 --write` |
 | 检查技能术语 metadata | `npm run ability-terms:check` | `node scripts/sync-ability-terms.js` |
 | 写入技能术语 metadata | `npm run ability-terms:sync` | `node scripts/sync-ability-terms.js --write` |
 | 检查技能语义结构 | `npm run ability-semantics:check` | `node scripts/sync-ability-semantics.js` |
@@ -110,6 +112,18 @@ npm run ability-review:audit -- --script=s001,s002,s003
 - 「至多三名」「一名或三名」的座位可不填，最多列 5 个；「任意名玩家」用 `repeatMode: variable`，一行一名。
 - 「非恶魔角色」是恶魔以外的三种类型；「更少/相同/更多」是选项，不是数字；「得知他是否中毒」不算下毒来源。
 
+## 每日推理的题库
+
+`generate-daily-puzzles.mjs` 给 `/puzzle` 出题，写进 `frontend/scripts/puzzle/puzzle-bank.js`，一行一道。第 1 题是 2026-12-21（周一），一天一道；做完最后一道从头再来，所以快用完时加几周就行，不加也不会没有题。
+
+- 不带参数：查题库里每道题是不是只有一个答案、难度对不对得上星期几，并列出每个星期几有多少种情况要考虑、爪牙各是什么角色。有问题时退出码为 1。
+- `--weeks <周数>`：补到这么多周，只列出会加的题；再加 `--write` 才写进题库。只往后加，已有的题不会动。
+- `--jobs <线程数>`：默认用一半的核心。10 个线程出一年的题大约 6 分钟。
+
+出题的办法：先编一局真的发生过的暗流涌动（`lib/puzzle-story.mjs`），再一处一处地改，改到求解器只找得到一个真相；每道题攒 80 道合格的，按「多少人的话是必要的」「有没有中毒或酒鬼造成的错误信息」等打分，再避开前几天刚出过的样子。每个星期几的人数、天数和可能的爪牙在脚本的 `WEEKDAYS` 里。
+
+坏人有没有编造信息不参加打分：早先偏爱会编信息的坏人，结果没有信息的人几乎全是好人，做几天就能猜。`tests/puzzle-solver.test.mjs` 会查这个比例。
+
 ## 图片缓存参数
 
 `cache-library-images.js` 支持这些参数：
@@ -135,5 +149,6 @@ npm run ability-review:audit -- --script=s001,s002,s003
 - `lib/ability-term-metadata.js`：技能术语与模式推断。
 - `lib/deduction-profile-inference.js`：笔记页推理画像推断。
 - `lib/ability-review.js`：审核状态判断、源文本 hash、审核报告用的字段检查。
+- `lib/puzzle-story.mjs`：编一局暗流涌动，让每个人照规则开口，得到一道题和它的真相（出题和测试用）。
 
 新增可直接运行的维护程序时，放在 `scripts/` 顶层并补充 npm script；只有被两个以上命令复用的逻辑才放进 `scripts/lib/`。
