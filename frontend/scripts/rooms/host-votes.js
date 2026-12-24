@@ -433,7 +433,7 @@ export function createVotes(room, gameId) {
 
   function renderVote() {
     const nomination = findNomination(game(), vote);
-    if (!nomination) return "";
+    if (!nomination || !playerOf(vote.target)) return ""; // 刚删掉提名、移除旅行者：下一次 check() 就取消
     const rows = planVotes(game(), vote, room.seats());
     const count = rows.filter(({ up }) => up).length;
     const had = votersOf(nomination);

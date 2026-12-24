@@ -56,7 +56,13 @@ const guest = rpc("notes_room_guest");
 const send = rpc("notes_room_send");
 const tell = rpc("notes_room_tell");
 const floor = rpc("notes_room_floor");
-const play = rpc("notes_room_play");
+const asPlayer = rpc("notes_room_play");
+/** 手机的写操作都带着自己看到的认领。没写明的，照现在坐着的填。 */
+const play = async (n, action, room, payload = {}) => {
+  if (!["nominate", "withdraw", "hand"].includes(action) || "claim" in payload) return asPlayer(n, action, room, payload);
+  const [mine] = await admin("select claim from public.notes_seats where room = $1 and right(member::text, 12) = lpad($2::text, 12, '0')", [room, n]);
+  return asPlayer(n, action, room, { ...payload, claim: mine?.claim });
+};
 const old = async (n, action, room) => {
   await login(n);
   return value("public.notes_room($1,$2,null,null,null)", [action, room]);
@@ -350,6 +356,20 @@ const checks = {
     await st.sit(GUEST[2], 3);
     assert.equal((await st.see(GUEST[2])).ballot.up, false);
     assert.equal((await admin("select count(*)::int n from room_private.hands where player = 'secret-3'"))[0].n, 1, "what the old claim left is gone");
+    // 坐在以前的座位上发的，晚到了：不算到新的座位上，什么也没变
+    const before = await st.claimOf(3);
+    await host(HOST, "release", st.room, { claim: before });
+    await st.sit(GUEST[2], 3);
+    assert.notEqual(await st.claimOf(3), before);
+    await st.see(GUEST[2]);
+    await st.open();
+    for (const claim of [before, undefined]) {
+      for (const [action, more] of [["hand", { ballot, up: true, version: 0 }], ["nominate", { id: id(), day: 1, seat: 1, name: "乙", layout: 9 }]]) {
+        const late = (await play(GUEST[2], action, st.room, { ...more, claim })).floor;
+        assert.deepEqual([late.refused, late.ballot.up, late.ballot.version, late.call], ["seat", false, 0, undefined], action);
+      }
+    }
+    assert.deepEqual([await st.hands(), await st.calls()], [{ 1: false, 3: false, 4: true }, []]);
     // 锁定的那一刻，只算还坐着的：4 号换了一个人，新来的手机还没问过
     await play(GUEST[3], "leave", st.room);
     await st.sit(GUEST[0], 4);

@@ -42,6 +42,8 @@ export function createVotes(find, ask) {
     saidUntil = Date.now() + LATE_MS;
   };
   const isOpen = () => floor?.ballot?.state === "open";
+  // 写明是坐在哪里按的：路上耽搁了，到的时候已经换了座位，服务器就不认。
+  const act = (action, payload) => ask(action, { ...payload, claim: me.claim });
   const isRaised = () => (want?.ballot === floor.ballot.id ? want.up : floor.ballot.up);
 
   /** 每次看到房间都叫一次。floor 没有：数据库还没有这个功能，或者连的是旧接口。 */
@@ -81,7 +83,7 @@ export function createVotes(find, ask) {
     paint();
     let refused, isLost = false;
     try {
-      ({ refused } = (await ask("hand", { ballot, up, version })).floor || {});
+      ({ refused } = (await act("hand", { ballot, up, version })).floor || {});
     } catch { isLost = true; }
     sending = false;
     failures = isLost ? failures + 1 : 0;
@@ -133,14 +135,14 @@ export function createVotes(find, ask) {
     const name = player.name || "";
     if (draft?.seat !== seat || draft.name !== name) draft = { id: createUuid(), seat, name };
     return work(async () => {
-      const seen = await ask("nominate", { ...draft, day: board.number, layout: layout || 0 });
+      const seen = await act("nominate", { ...draft, day: board.number, layout: layout || 0 });
       if (!seen.floor?.refused) select.value = "";
       return seen;
     });
   };
   withdraw.onclick = () => {
     const { call } = floor || {};
-    if (call?.state === "pending") return work(() => ask("withdraw", { id: call.id }));
+    if (call?.state === "pending") return work(() => act("withdraw", { id: call.id }));
   };
   select.onchange = () => { said = ""; paint(); };
 

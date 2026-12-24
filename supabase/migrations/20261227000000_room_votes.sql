@@ -224,11 +224,11 @@ end $$;
 -- 玩家。和 notes_room_phone 一样用，回答里多一项 floor：
 --   { open, marks: { by, of, travellers }（几号，开放时才有）, ballot: { id, from, to, exile, state }（正在举手或刚锁定） }
 -- 坐下的人另有自己的：call { id, to, state }，和 ballot 里的 up、version。别人提名、收回、举手、放下，说书人答复别人，这一项一个字也不变。
--- 另加三个动作：
+-- 另加三个动作，都要带 claim（手机上看到的 mine.claim）：和现在的认领不一样，就是换座位、重新坐下之前发的，晚到了，不认。
 --   nominate：{ id, day, seat, name, layout }，看到的样子，对不上就不提
 --   withdraw：{ id }
 --   hand：{ ballot, up, version }，version 是手机上看到的那一版
--- 没做成时 floor 里多一项 refused：seat（没有座位了）、closed（没开放，或已经不是这一天）、changed（座位刚调整过）、pending（上一次还在等）、
+-- 没做成时 floor 里多一项 refused：seat（没有座位了，或已经不是发的时候那次认领）、closed（没开放，或已经不是这一天）、changed（座位刚调整过）、pending（上一次还在等）、
 -- many（今天提得太多）、late（已经锁定、结束，或说书人已经答复）、stale（另一个页面刚改过，或晚到的旧请求）。
 create or replace function public.notes_room_play(action text, invitation uuid, payload jsonb default '{}')
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -257,6 +257,9 @@ begin
     select * into r from public.notes_rooms n where n.code = invitation and n.expires > now() for no key update;
     if not found then raise exception 'unavailable'; end if;
     select * into me from public.notes_seats s where s.room = invitation and s.member = u and s.player is not null;
+    if acts and me.claim is distinct from (payload->>'claim')::uuid then
+      me := null; -- 发的时候坐在别的座位上，晚到了：不能算到现在的座位上
+    end if;
     if me.claim is not null then
       select * into b from room_private.ballots q where q.room = invitation and q.state = 'open' and room_private.is_today(r.board, q.day);
       if b.id is not null then

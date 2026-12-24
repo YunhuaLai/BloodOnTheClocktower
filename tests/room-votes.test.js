@@ -289,6 +289,19 @@ test("锁定时刚改过的标出来；死人票用过的先不算，点一下�
   assert.match(page.panel(), /流放举手：3号 → 7号 庚[\s\S]*<b>2 票<\/b> \/ 需 4/);
 });
 
+test("流放举手的时候移除这名旅行者：页面照常画，举手取消并写明", async (t) => {
+  const page = await openDay(t);
+  Object.assign(page.current().players[6], { isTraveller: true, trueRole: "窃贼" });
+  await page.nominate(3, 7);
+  await page.start();
+  await page.hands({ 1: true });
+  const { handleRoomAction } = await page.load("notes/notes-room-actions.js");
+  handleRoomAction("remove-traveller", { dataset: { playerId: page.idOf(7) } }, page.current());
+  assert.equal(page.current().players.length, 6);
+  await page.pass(3000);
+  assert.deepEqual([page.floor.ballot, page.said()], [null, "这条提名改过了，刚才的举手已经取消。要的话请重新开始。"]);
+});
+
 test("说书人在玩家页上关掉过的死人票，这次用了就算用过，和手动勾一样", async (t) => {
   const page = await openDay(t, { seats: { 1: { status: "night-dead", death: { phaseType: "night", phaseNumber: 1, cause: "demon" }, ghostVoteUsed: false, ghostVoteSource: "manual" } } });
   await page.nominate(3, 5);
@@ -828,7 +841,7 @@ test("手机提名：选人、送出、等说书人确认；可以收回；采�
   assert.deepEqual([page.data("votes-send").textContent, page.note()], ["发起流放", ""]);
   page.choose(3);
   await page.press("votes-send");
-  assert.deepEqual(page.sent("nominate").map(({ seat, name, day, layout }) => [seat, name, day, layout]), [[3, "丙", 1, 1]]);
+  assert.deepEqual(page.sent("nominate").map(({ seat, name, day, layout, claim }) => [seat, name, day, layout, claim]), [[3, "丙", 1, 1, "claim-2"]]);
   assert.deepEqual([page.title(), page.note(), page.canNominate()], ["你提名了 3 号 丙", "等说书人确认，确认了才算。", false]);
   page.room.floor.open = false;
   await page.tick();
@@ -916,6 +929,7 @@ test("连按几下只算最后的样子；断网时一直试；没赶上锁定�
   await page.raise();
   await page.raise();
   assert.equal(page.sent("hand").length, 1, "同时只送一次");
+  assert.equal(page.sent("hand")[0].claim, "claim-2", "写明是坐在哪里按的：晚到了也不会算到新的座位上");
   page.room.answers.hand = answer;
   waiting.shift()();
   await page.settle();
