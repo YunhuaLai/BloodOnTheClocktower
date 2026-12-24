@@ -30,9 +30,37 @@ function sendLetters(server, action, payload) {
     ({ claim, sure: !server.unsure.includes(claim), role: server.sent[claim] || null })) };
 }
 
-/** old：数据库还没执行 room_seats 迁移。letters：发身份的迁移也执行了。 */
-async function openHost(t, { old = false, letters = false, roles = chef, seats = { 1: { name: "甲" }, 2: { name: "乙" } } } = {}) {
-  const page = await openGuide(t, { roles, seats, stored: { "botc-notes-cloud-session-v3": SESSION } });
+// 和 notes_room_tell 一样的回答；真正的规则由 scripts/check-room-tells.mjs 检查。
+function tellPhones(server, action, payload) {
+  if (action !== "list") {
+    if (!payload.page || !Number.isInteger(payload.turn)) return { error: "没带页面和序号" };
+    if (payload.turn <= server.tellTurn) return { stale: true };
+    server.tellTurn = payload.turn;
+  }
+  const [refused, full] = [[], []];
+  let [recalled, watched] = [0, 0];
+  for (const { claim, player } of action === "send" ? payload.to : []) {
+    const mine = server.told[claim] ||= {};
+    if (!server.seats.some((seat) => seat.claim === claim && seat.player === player)) refused.push(claim);
+    else if (!mine[payload.slot] && Object.keys(mine).length >= 30) full.push(claim);
+    else mine[payload.slot] = { text: payload.text, number: payload.number, got: false, seen: false };
+  }
+  for (const [claim, mine] of action === "recall" ? Object.entries(server.told) : []) {
+    for (const slot of Object.keys(mine)) {
+      if ((payload.claim && payload.claim !== claim) || (payload.slot && payload.slot !== slot)) continue;
+      recalled += 1;
+      watched += Number(mine[slot].seen);
+      delete mine[slot];
+    }
+  }
+  return { refused, full, recalled, watched, claims: server.seats.filter((seat) => seat.claim).map(({ claim }) => ({
+    claim, sure: !server.unsure.includes(claim), known: Boolean(server.sent[claim]),
+    tells: Object.entries(server.told[claim] || {}).map(([slot, { got, seen }]) => ({ slot, got, seen })) })) };
+}
+
+/** old：数据库还没执行 room_seats 迁移。letters：发身份的迁移也执行了。tells：座位表和夜间信息的迁移也执行了。 */
+async function openHost(t, { old = false, letters = false, tells = false, roles = chef, seats = { 1: { name: "甲" }, 2: { name: "乙" } }, ...options } = {}) {
+  const page = await openGuide(t, { roles, seats, ...options, stored: { "botc-notes-cloud-session-v3": SESSION } });
   const keys = ["localStorage", "location", "fetch", "confirm", "alert", "Option", "setTimeout", "clearTimeout"];
   const previous = Object.fromEntries(keys.map((key) => [key, global[key]]));
   t.after(() => { Object.assign(global, previous); });
@@ -47,7 +75,7 @@ async function openHost(t, { old = false, letters = false, roles = chef, seats =
   });
 
   // What the page draws on: the button in the notes and the panel.
-  const element = () => ({ textContent: "", innerHTML: "", value: "", hidden: false, disabled: false, dataset: {}, focus() {}, select() {}, add() {}, replaceChildren() {} });
+  const element = () => ({ textContent: "", innerHTML: "", value: "", hidden: false, disabled: false, dataset: {}, focus() {}, select() {}, add() {}, append() {}, replaceChildren() {} });
   const dialogs = [];
   global.document.createElement = () => {
     const nodes = new Map();
@@ -66,7 +94,7 @@ async function openHost(t, { old = false, letters = false, roles = chef, seats =
   };
   const polls = new Map();
   let timerId = 0;
-  const server = { old, letters, calls: [], sends: [], answers: {}, seats: [], open: true, sent: {}, unsure: [], turn: 0 };
+  const server = { old, letters, tells, calls: [], sends: [], setups: [], phones: [], answers: {}, seats: [], open: true, sent: {}, told: {}, unsure: [], turn: 0, tellTurn: 0 };
   const reply = (status, body) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) });
   const listeners = new Map();
   Object.assign(global.window, {
@@ -98,6 +126,20 @@ async function openHost(t, { old = false, letters = false, roles = chef, seats =
         if (answer) return reply(answer.status || 200, answer.body);
         return reply(200, sendLetters(server, action, payload));
       }
+      if (name === "notes_room_setup" || name === "notes_room_tell") {
+        const isSetup = name === "notes_room_setup";
+        server[isSetup ? "setups" : "phones"].push({ action, payload, invitation: rest.invitation });
+        // slow：这一次先不处理。lost：处理了，回答丢了。
+        const slow = !isSetup && server.slow;
+        if (slow) await slow(action, payload);
+        if (server.offline || server.tells === "offline") throw new TypeError("Failed to fetch");
+        if (!server.tells) return reply(404, { code: "PGRST202", message: "Could not find the function" });
+        const answer = server.answers[(isSetup ? "setup:" : "tell:") + action];
+        if (answer) return reply(answer.status || 200, answer.body);
+        const told = isSetup ? { saved: true } : tellPhones(server, action, payload);
+        if (server.lost === action) throw new TypeError("Failed to fetch");
+        return reply(200, told);
+      }
       server.calls.push({ name, action, payload, ...rest });
       if (server.offline) throw new TypeError("Failed to fetch");
       if (name === "notes_room_host" && server.old) return reply(404, { code: "PGRST202", message: "Could not find the function" });
@@ -108,6 +150,19 @@ async function openHost(t, { old = false, letters = false, roles = chef, seats =
     },
   });
   const button = { dataset: { gameId: page.current().id }, textContent: "" };
+  // 向导里「发到他手机」那一行：不重画整页，只换它自己。
+  const PHONE = /(data-guide-phone>)([\s\S]*?)(<\/div>)/;
+  const phoneLine = {
+    get innerHTML() { return page.app.innerHTML.match(PHONE)[2]; },
+    set innerHTML(value) { page.app.innerHTML = page.app.innerHTML.replace(PHONE, (_, start, old, end) => start + value + end); },
+    querySelector: () => null,
+  };
+  const find = global.document.querySelector;
+  global.document.querySelector = (selector) => {
+    if (selector === "dialog[open]") return dialogs.find((dialog) => dialog.open) || null;
+    if (selector === "[data-guide-phone]") return PHONE.test(page.app.innerHTML) ? phoneLine : null;
+    return find(selector);
+  };
   global.document.querySelectorAll = (selector) => (selector.includes("host-room") ? [button] : []);
   server.seats = page.current().players.map(({ id, seat, name }) => ({ player: id, seat, name }));
   await page.load("rooms/host.js");
@@ -119,7 +174,7 @@ async function openHost(t, { old = false, letters = false, roles = chef, seats =
   let now = Date.now();
   t.mock.method(Date, "now", () => now);
   return {
-    ...page, server, storage, polls, button, dialogs, key, status, pageKey, listeners,
+    ...page, popups: page.dialogs, server, storage, polls, button, dialogs, key, status, pageKey, listeners,
     later: (ms) => { now += ms; },
     // 这个浏览器的另一个标签页，用同样的两条记录说明自己在发，还是已经关掉了。
     otherTab: (name = "page-b") => ({

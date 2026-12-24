@@ -150,13 +150,18 @@ if (typeof window !== "undefined") {
   });
 }
 
+/** The games kept on this device that this page could not read. */
+export function getNotesUnreadableIds() {
+  return new Set(keptSlots.map((slot) => slot.id).filter(Boolean));
+}
+
 export function protectedGameIds() {
   if (notesWritesBlocked || notesDirty ||
       state.notes.games.some((game) => !supportsNotesVersion(game)) ||
       window.localStorage.getItem(notesSpaceKey(getNotesSpaceId())) !== loadedRaw) {
     throw new Error("本机笔记未安全保存或已在其他页面修改，请先导出备份再刷新页面。");
   }
-  return new Set(keptSlots.map((slot) => slot.id).filter(Boolean));
+  return getNotesUnreadableIds();
 }
 
 /**
@@ -1936,11 +1941,14 @@ function isUsableGameId(id) {
 /**
  * Reads a shared game (对局分享: the same envelope as 导出, or a bare game) the way an import would, without
  * saving anything: throws when it holds no importable game. Used for the preview before importing.
+ *
+ * A player's game made from a room (`seat-…`, see rooms/own-game.js) has the same id for everyone at that table: what
+ * someone else shares is their game, not a newer version of ours, so it gets an id of its own.
  */
 export function readSharedGame(payload) {
   const [source] = getImportableGames(payload);
   const game = normalizeGame(source, 0);
-  if (!isUsableGameId(game.id)) {
+  if (!isUsableGameId(game.id) || (game.id.startsWith("seat-") && game.mode !== "storyteller")) {
     game.id = createId("game");
   }
   return game;

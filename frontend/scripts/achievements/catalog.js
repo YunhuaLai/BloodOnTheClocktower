@@ -120,9 +120,11 @@ export function collectFacts({ games = [], club = {}, catalog = [], friends = 0 
   const scripts = new Set();
   const played = new Set();
   const results = [];
+  // 同一场小队对局，说书人那份（team-<场次>）和玩家自己建的那份（seat-team-<场次>）都在一个账号里：只算一局。
+  const hosted = new Set(list(games).filter(game => game?.mode === "storyteller").map(game => game.id));
   for (const game of list(games)) {
     if (!game || typeof game !== "object") continue;
-    facts.games++;
+    if (!hosted.has(/^seat-(team-[0-9a-f-]{36})/.exec(game.id)?.[1])) facts.games++;
     if (game.mode === "storyteller") facts.storyteller++;
     const players = list(game.players);
     if (players.length >= 15) facts.bigTable = 1;

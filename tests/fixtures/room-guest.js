@@ -50,8 +50,8 @@ function pagesOf(t) {
   return opened.get(t);
 }
 
-/** old：数据库还没执行 room_seats 迁移。letters：发身份的迁移也执行了。stored：打开前本机已有的记录（带 session 就是登录着账号）。answers：每个动作的回答。 */
-async function openRoom(t, { old = false, letters = false, stored = {}, answers = {} } = {}) {
+/** old：数据库还没执行 room_seats 迁移。letters：发身份的迁移也执行了。setup：建对局和夜间信息的迁移也执行了，说书人发来的座位表。stored：打开前本机已有的记录（带 session 就是登录着账号）。answers：每个动作的回答。 */
+async function openRoom(t, { old = false, letters = false, setup = null, stored = {}, answers = {} } = {}) {
   const directory = copyScripts(stored === session ? "account" : "guest");
   const load = (file) => import(pathToFileURL(path.join(directory, file)).href);
 
@@ -80,7 +80,7 @@ async function openRoom(t, { old = false, letters = false, stored = {}, answers 
   node("[data-seat]").children = [element(), element()];
 
   const polls = new Map(); // pending setTimeout calls that are not the 12 s request timeout
-  const room = { old, letters, phones: 0, online: true, calls: [], confirms: [], answers: { ...answers }, signups: 0 };
+  const room = { old, letters, setup, setups: [], phones: 0, online: true, calls: [], confirms: [], answers: { ...answers }, signups: 0 };
   const seen = (extra = {}) => ({ board, taken: [], online: true, open: true, layout: 1, ...extra });
   const reply = (status, body) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) });
   let timerId = 0;
@@ -107,6 +107,13 @@ async function openRoom(t, { old = false, letters = false, stored = {}, answers 
         room.phones += 1;
         if (!room.letters && room.online) return reply(404, { code: "PGRST202", message: "Could not find the function public.notes_room_phone" });
       }
+      if (name === "notes_room_setup") {
+        room.setups.push({ action, payload, as, ...rest });
+        if (!room.online) throw new TypeError("Failed to fetch");
+        if (!room.setup) return reply(404, { code: "PGRST202", message: "Could not find the function public.notes_room_setup" });
+        const value = typeof room.setup === "function" ? await room.setup() : room.setup;
+        return value instanceof Error ? reply(value.status, { message: value.message }) : reply(200, value);
+      }
       room.calls.push({ name, action, payload, as, ...rest });
       if (!room.online) throw new TypeError("Failed to fetch");
       if (String(url).includes("/auth/")) {
@@ -122,7 +129,7 @@ async function openRoom(t, { old = false, letters = false, stored = {}, answers 
       const value = typeof answer === "function" ? await answer({ payload, as, ...rest }) : answer;
       if (value instanceof Error) return reply(value.status || 400, { code: value.code, message: value.message });
       if (name === "notes_room") return reply(200, value === undefined ? (action === "read" ? { board, taken: [], online: true } : null) : value);
-      return reply(200, seen(value));
+      return reply(200, { ...(name === "notes_room_phone" && room.setup ? { tells: true } : {}), ...seen(value) });
     },
   });
   // The page looks these up only when it has to know about an account; on a busy machine loading them outlasts settle().
