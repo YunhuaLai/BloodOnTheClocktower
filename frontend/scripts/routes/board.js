@@ -2,11 +2,12 @@
 import { lastRoom, forgetRoom, tidyRooms } from "../rooms/guest-store.js";
 import { escapeHtml } from "../utils.js";
 
-export function renderBoard(board, now = Date.now()) {
+/** ballot: the vote going on by phone (rooms/guest-votes.js), { from, to, state }. How many have a hand up is not told. */
+export function renderBoard(board, now = Date.now(), ballot = null) {
   const { players, nomination, day, number, highest, threshold, end, left } = board;
   const seconds = Math.max(0, Math.ceil((end ? end - now : left) / 1000));
   const clock = end || left ? Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") : "—";
-  const label = nomination ? (nomination.from || "?") + " → " + nomination.to + " 号 · " + nomination.votes + " 票" : "暂无";
+  const label = ballot ? (ballot.from || "?") + " → " + ballot.to + " 号 · " + (ballot.state === "locked" ? "正在核对" : "举手中") : nomination ? (nomination.from || "?") + " → " + nomination.to + " 号 · " + nomination.votes + " 票" : "暂无";
   const alive = players.filter(p => !p.dead).length;
   return `<section class="public-board">
     <svg viewBox="0 0 1000 1000" role="img" aria-label="玩家圆桌">

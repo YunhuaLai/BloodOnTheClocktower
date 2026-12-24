@@ -1436,6 +1436,50 @@ dialog.notes-room { scroll-padding-bottom: 5.5rem; background: var(--surface); c
 .room-send [data-letters-left]:empty { display: none; }
 .room-send [data-letters-result]:not(:empty) { color: var(--red); font-weight: 700; }
 /* 名单再长，「收起」也一直在面板底边。 */
+/* 玩家手机上的提名和举手：贴在屏幕下边，出现时不挤开上面的按钮。 */
+.room-ballot { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 0.5rem; margin-top: 0.75rem; padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 2px solid var(--teal); }
+.room-ballot[hidden], .room-ballot [hidden] { display: none; }
+.room-ballot p { margin: 0; }
+.room-ballot [data-votes-title] { font-size: 1.125rem; font-weight: 700; }
+.room-ballot :is([data-votes-title], [data-votes-note]):empty { display: none; }
+.room-ballot-pick { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; }
+.room-ballot button { min-height: 48px; color: var(--ink); background: var(--surface-3); border: 1px solid var(--line); border-radius: 8px; font-size: 1rem; }
+.room-ballot button:disabled { color: var(--muted); }
+.room-ballot-pick select { width: 100%; min-height: 48px; font-size: 1rem; }
+.room-ballot-pick button:enabled { color: var(--on-fill); background: var(--teal); border-color: var(--teal); }
+.room-ballot .room-ballot-hand { min-height: 72px; color: var(--on-fill); background: var(--teal); border: 0; border-radius: 0.75rem; font-size: 1.5rem; font-weight: 700; touch-action: manipulation; }
+.room-ballot .room-ballot-hand.is-up { color: var(--ink); background: var(--surface-2); border: 3px solid var(--teal); }
+.room-ballot .room-ballot-hand:disabled { color: var(--muted); background: var(--surface-3); border: 1px solid var(--line); }
+/* 白天的手机提名和举手（votes-state.js）。 */
+.room-votes { display: grid; gap: 8px; min-width: 0; }
+.room-votes:empty { display: none; }
+.room-votes p, .room-votes h4 { margin: 0; }
+.room-votes p { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.room-votes h4 { font-size: 16px; }
+.room-votes button { justify-content: center; min-height: 44px; margin: 0; }
+.room-votes .room-votes-said:empty { display: none; }
+.room-votes .room-votes-said { color: var(--ink); font-weight: 700; }
+.room-votes .room-votes-warn { display: block; padding: 4px 8px; border-radius: 6px; background: var(--warn-bg); color: var(--warn-ink); font-size: 14px; }
+.room-votes-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.room-votes-row p, .room-votes-row .primary-link { flex: 1 1 auto; }
+.room-votes-calls, .room-vote ol { margin: 0; padding: 0; list-style: none; }
+.room-votes-calls li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.room-votes-calls p { flex: 1 1 100%; }
+.room-votes-calls strong { color: var(--ink); font-size: 16px; }
+.room-votes-calls .primary-link { flex: 1 1 auto; }
+.room-vote { display: grid; gap: 8px; padding: 12px; border: 2px solid var(--teal); border-radius: 8px; }
+.room-vote .room-vote-count { color: var(--ink); font-size: 16px; }
+.room-vote-count b { font-size: 20px; }
+.room-vote ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.room-vote-chip { display: grid; align-content: center; justify-items: center; gap: 2px; width: 100%; height: 100%; min-height: 52px; padding: 4px 2px; color: var(--ink); background: var(--surface-3); border: 1px solid var(--line); border-radius: 8px; font: inherit; cursor: pointer; touch-action: manipulation; }
+.room-vote-chip small { color: var(--muted); font-size: 12px; line-height: 1.2; text-align: center; }
+.room-vote-chip.is-asking { border: 1px dashed var(--ink); }
+.room-vote-chip.is-up { color: var(--on-fill); background: var(--blue); border-color: var(--blue); }
+.room-vote-chip.is-up small { color: var(--on-fill); }
+.room-vote-chip:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.is-voting .notes-voter-grid { display: none; }
+/* 有提名等着确认、正在核对举手时，「+ 记一条」回到这一页的最下面，不盖住这里的按钮。 */
+.notes-timeline-panel:has(.room-votes-calls, .room-vote) .notes-timeline-fab { position: static; justify-self: end; }
 .room-panel-end { position: sticky; bottom: -1rem; margin: 0.75rem -1rem -1rem; padding: 0.5rem 1rem 1rem; background: var(--surface); border-top: 1px solid var(--line); }
 .room-panel-end button { width: 100%; }
 .room-guest p { margin: 0.5rem 0; }

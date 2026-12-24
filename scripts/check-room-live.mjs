@@ -27,7 +27,7 @@ await live(MIGRATION, async (origin) => {
   await button(phoneA, "保存私人笔记").click();
   await phoneA.getByText("已保存").waitFor();
   await st.waitForTimeout(2500);
-  assert.deepEqual([...missing].sort(), ["notes_room_guest", "notes_room_host", "notes_room_phone"], "新函数每个页面只试一次");
+  assert.deepEqual([...missing].sort(), ["notes_room_guest", "notes_room_host", "notes_room_phone", "notes_room_play"], "新函数每个页面只试一次");
   step("旧数据库：开房、认领、存笔记照旧");
 
   // ------------------------------------------------------------------ 执行迁移后刷新

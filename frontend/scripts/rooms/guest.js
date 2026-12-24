@@ -3,6 +3,7 @@ import { renderBoard } from "../routes/board.js";
 import { forgetRoom, identityKey, lastRoom, readDraft, rememberRoom, writeDraft } from "./guest-store.js";
 import { LETTER, TELLS, createLetters } from "./guest-letters.js";
 import { OWN, createOwnGame } from "./guest-own.js";
+import { VOTES, createVotes } from "./guest-votes.js";
 
 async function post(path, body, token) {
   const controller = new AbortController();
@@ -127,7 +128,7 @@ const PAGE = `<div class="notes-room room-guest"><p role="status">正在连接�
   <p data-feedback aria-live="polite"></p>
   <div data-manage hidden><button type="button" data-switch>换座位</button>
     <button type="button" data-leave>退出座位</button></div>
-  <small>笔记只有你能看到<span data-scope>，仅限当前浏览器</span>。共用设备请使用独立浏览器配置。房间关闭或过期后无法找回笔记。</small></div><div></div>`;
+  <small>笔记只有你能看到<span data-scope>，仅限当前浏览器</span>。共用设备请使用独立浏览器配置。房间关闭或过期后无法找回笔记。</small></div><div></div>${VOTES}`;
 
 // 读屏软件会把重写的文字再念一遍，哪怕一个字也没变。
 function say(node, text) {
@@ -146,8 +147,8 @@ export function join(app, invitation) {
   const buttons = ["claim", "save", "leave", "sit"].map(find);
 
   // 先用最新的函数；数据库里还没有它（迁移还没执行）就换下一个，在这个页面里不再试。刷新页面再重新试。
-  // notes_room_phone 是 notes_room_guest 加上说书人发来的身份。
-  const functions = ["notes_room_phone", "notes_room_guest"];
+  // notes_room_phone 是 notes_room_guest 加上说书人发来的身份，notes_room_play 再加上提名和举手。
+  const functions = ["notes_room_play", "notes_room_phone", "notes_room_guest"];
   // 两个都没有（room_seats 迁移也没执行）：用旧接口，没有退出、换座和小队入座。
   let oldServer = false;
   let oldSeat;        // 旧接口的座位只在打开时和认领后问一次
@@ -174,6 +175,7 @@ export function join(app, invitation) {
     refresh();
   });
 
+  const votes = createVotes((name) => app.querySelector(`[data-${name}]`), askVote);
   const own = createOwnGame(find, { invitation, ask: askSetup, act, role: letters.role, found: letters.offerTells });
 
   const draft = readDraft(invitation);
@@ -237,6 +239,18 @@ export function join(app, invitation) {
       if (isMissing(error)) error.missing = true;
       throw error;
     }
+  }
+
+  // 提名和举手。同时在路上的轮询看到的可能是之前的样子，后回来的就不用了。
+  async function askVote(action, payload) {
+    try {
+      const seen = await asMe(action, payload);
+      if (!stopped) apply(seen);
+      return seen;
+    } catch (error) {
+      if (error.message === "unavailable" && !stopped) close();
+      throw error;
+    } finally { round += 1; }
   }
 
   // 坐下时用的账号。换了账号也不行：那个账号在这间房里可能有它自己的座位。
@@ -329,6 +343,7 @@ export function join(app, invitation) {
     letters.offerTells(seen.tells);
     letters.take(mine ? seen.letters : undefined, mine?.claim);
     if (!oldServer) own.take(mine, data);
+    votes.take(mine, data);
     if (!away) rememberRoom(invitation, mine ? seatName(mine) : "", heldBy);
     paint();
   }
@@ -497,6 +512,7 @@ export function join(app, invitation) {
     stopped = true;
     letters.stop();
     own.stop();
+    votes.stop();
     clearTimeout(timer);
     clearInterval(ticker);
     document.removeEventListener("visibilitychange", wake);
@@ -511,6 +527,7 @@ export function join(app, invitation) {
     mine = team = null;
     away = "";
     letters.take();
+    votes.take(null, data || {});
     // 云端的已经删了：留一份在本机，刷新后还能复制。
     if (memo.value) writeDraft(invitation, memo.value);
     forgetRoom(invitation);
@@ -525,6 +542,7 @@ export function join(app, invitation) {
     delay = POLL_MS;
     refresh();
   }
+  const drawBoard = (seen) => { board.innerHTML = renderBoard(seen.board, Date.now(), seen.floor?.ballot); };
   async function refresh() {
     if (stopped || polling) return;
     polling = true;
@@ -535,7 +553,7 @@ export function join(app, invitation) {
         if (stopped) return;
         delay = POLL_MS;
         say(status, seen.online ? "已连接" : "说书人暂时离线，显示上次状态");
-        board.innerHTML = renderBoard(seen.board);
+        drawBoard(seen);
         if (asked === round) apply(seen);
       }
     } catch (error) {
@@ -544,11 +562,11 @@ export function join(app, invitation) {
       say(status, "连接中断，自动重试中");
       delay = Math.min(delay * 2, POLL_MAX_MS);
     } finally { polling = false; }
-    if (!stopped && !document.hidden) timer = setTimeout(refresh, delay);
+    if (!stopped && !document.hidden) timer = setTimeout(refresh, votes.isVoting() ? delay / 2 : delay); // 正在举手时看得勤一倍
   }
   document.addEventListener("visibilitychange", wake);
   window.addEventListener("online", wake);
-  ticker = setInterval(() => { if (data?.board.end) board.innerHTML = renderBoard(data.board); }, 1000);
+  ticker = setInterval(() => { if (data?.board.end) drawBoard(data); }, 1000);
   paint();
   refresh();
   return stop;

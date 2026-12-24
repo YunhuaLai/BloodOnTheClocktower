@@ -63,6 +63,8 @@ set local lock_timeout = '5s';
 drop trigger if exists board_published on public.notes_rooms;
 drop trigger if exists seat_claimed on public.notes_seats;
 drop trigger if exists remember_round on team_private.rounds;
+drop function if exists public.notes_room_play(text,uuid,jsonb);
+drop function if exists public.notes_room_floor(text,uuid,jsonb);
 drop function if exists public.notes_room_tell(text,uuid,jsonb);
 drop function if exists public.notes_room_setup(text,uuid,jsonb);
 drop function if exists public.notes_room_send(text,uuid,jsonb);
@@ -145,6 +147,12 @@ commit;
 begin;
 set local lock_timeout = '5s';
 lock table public.notes_rooms, public.notes_seats in access exclusive mode;
+drop function if exists public.notes_room_play(text,uuid,jsonb);
+drop function if exists public.notes_room_floor(text,uuid,jsonb);
+drop function if exists room_private.is_today(jsonb,int);
+drop function if exists room_private.player_ids(jsonb);
+drop function if exists room_private.seats_of(uuid,jsonb);
+drop table if exists room_private.hands, room_private.ballots, room_private.calls, room_private.floors;
 drop function if exists public.notes_room_tell(text,uuid,jsonb);
 drop function if exists public.notes_room_setup(text,uuid,jsonb);
 drop function if exists room_private.setup_content(jsonb);
@@ -161,6 +169,18 @@ drop function if exists room_private.role_letter(jsonb);
 drop function if exists room_private.take_turn(uuid,text,bigint);
 drop table if exists room_private.letters, room_private.sendings;
 alter table public.notes_seats drop column if exists sure;
+-- 圆桌上的字段改回「座位」那一份里的样子。
+create or replace function room_private.public_board(snapshot jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+  select jsonb_build_object('day',(snapshot->>'day')::boolean,'number',(snapshot->>'number')::int,
+    'highest',(snapshot->>'highest')::int,'threshold',(snapshot->>'threshold')::int,
+    'end',(snapshot->>'end')::bigint,'left',(snapshot->>'left')::bigint,
+    'nomination',case when snapshot->'nomination'->>'to' is not null then
+      jsonb_build_object('from',(snapshot#>>'{nomination,from}')::int,'to',(snapshot#>>'{nomination,to}')::int,
+        'votes',(snapshot#>>'{nomination,votes}')::int) end,
+    'players',(select jsonb_agg(jsonb_build_object('seat',(p->>'seat')::int,'name',left(p->>'name',80),
+      'dead',(p->>'dead')::boolean,'vote',(p->>'vote')::boolean)) from jsonb_array_elements(snapshot->'players') p));
+$$;
 notify pgrst, 'reload schema';
 commit;
 ```
@@ -249,6 +269,97 @@ drop function if exists room_private.tell_letter(jsonb);
 drop table if exists room_private.setups;
 delete from room_private.letters where kind = 'tell';
 delete from room_private.sendings where kind in ('tell','setup');
+notify pgrst, 'reload schema';
+commit;
+```
+
+## 手机提名和举手
+
+迁移 `supabase/migrations/20261227000000_room_votes.sql` 让坐下的玩家白天用手机提名和举手，说书人确认、核对过才写进对局。手机只代替说书人记票：不判断谁能提名、票算不算数，不自动处决，说书人随时能改，也可以一直不开。
+
+### 上线
+
+1. 先确认执行过前三份：`20261224000000_room_seats.sql`（座位）、`20261225000000_room_letters.sql`（手机发身份）、`20261226000000_room_notes_tells.sql`（自己的对局和夜间信息）。少了哪一份，这一份会报错说明，什么也不改。
+2. 在没人开局时，到 Supabase SQL Editor 里执行整份 `20261227000000_room_votes.sql`。它是一个事务，可以重复执行，开着的房间、认领、笔记、发过的身份和夜间信息都保留。报 `deadlock detected` 或等锁超时（`lock timeout`）就过一会儿重跑，不会留下一半。
+3. 确认生效，三列都应为 true：
+
+   ```sql
+   select to_regprocedure('public.notes_room_floor(text,uuid,jsonb)') is not null as floor_ready,
+          to_regprocedure('public.notes_room_play(text,uuid,jsonb)') is not null as play_ready,
+          coalesce(pg_get_functiondef(to_regprocedure('room_private.public_board(jsonb)')) like '%today%', false) as board_ready;
+   ```
+
+   只有 `board_ready` 是 false，就是之后又单独重跑过「座位」那一份：再执行一次这一份就好。
+
+   然后**说书人的页面和每台开着房间的手机都要刷新**，原因同「座位」。刷新后，白天的「时间线」里「新增提名」下面出现「开放手机提名」（至少有一个座位认领了才有），就是生效了。
+
+前三份里的函数只改 `room_private.public_board` 一处：圆桌多留一项 `today`（见下），没有这一项时结果和原来一字不差。前三份的确认语句不变，重跑也不影响提名和举手；只有单独重跑「座位」那一份会去掉 `today`，当天刚上处决台的人手机上又会写「你已死亡」，再执行一次这一份就好。前端和 SQL 谁先上线都可以：只执行了前面几份时，缺函数（404）就不显示这些入口，每个页面只试一次；断网、超时、服务器出错不当成缺函数，过一会儿再试，也不影响圆桌同步。
+
+### 云端存了什么
+
+- `room_private.floors`：今天开没开放，和今天谁提过名、谁被提名过、谁是旅行者。都是大家在桌上看得到的。
+- `room_private.calls`：手机发来的提名和说书人答复了没有。`room_private.ballots`：每次举手是哪条提名、进行到哪一步（`open`、`locked`、`done`、`cancelled`）、锁定那一刻的手。`room_private.hands`：每次认领在这次举手里举没举。
+- 角色、中毒醉酒、票数算几票都不上传，说书人手动改的那几票也不上传。
+- 提名和手都绑在「这一次认领」上，读的时候和现在的座位对：说书人换座时跟着人走；退出、自己换座、被释放、别人重新坐下，之前的都不算，不会算到别人头上。手机发提名和举手时写明自己是哪一次认领，换座前按的、路上耽搁晚到了的，不认。
+- 按了举手又马上放下（或反过来），前一次还在路上、后一次先到：算他最后按的，前一次再到也不算。
+- 手机上只看得到自己的提名和自己的手，和这次表决的是谁提名谁。别人提名、收回、举手、放下、说书人答复了别人，其他手机和没认领的人收到的回答一个字也不变，举了几人也不写。锁定后的结果由说书人记入后，照旧在公共圆桌上公开。
+- 圆桌上当天处决或流放的人多一项 `today`：圆桌写死亡，但这一天他还照活人提名和投票，说书人核对时的那一格也这么算。大家都看着他上的处决台；别的死法（夜里死的、白天被技能杀的）不带，入夜以后谁都不带。
+- 房间关闭或过期时一起删掉。
+
+### 说书人
+
+- 白天的「时间线」里，「新增提名」下面点「开放手机提名」。每天要重新开放，不开就什么都和以前一样。开放以后想停随时点「停止」；停了以后手机举手仍然可以用，两件事互不影响。入夜就停止，误点了入夜再撤销回白天也要重新开放；入夜前等着确认的提名还在，照样可以确认。
+- 手机发来的提名列在下面，点「确认」才记进对局，点「不采用」会告诉那一位。提名人已死亡、今天提过、对方今天被提名过，只写一句提醒，不拦。流放旅行者不受这些限制，所以不提醒。
+- 选好被提名人的提名里有「手机举手」。开始以后，座位从被提名人的下一位起顺时针排，被提名人最后。每一格写着举没举，**没用手机的写明要看桌上**，举了手的点一下就行。点任何一格都能改成说书人看到的样子，以他改的为准。
+- 「锁定」以后手机改不动了，核对过再按「记入」，这时才写进对局，和手动记的票完全一样，一次撤销全退回，之后也能照常改。锁定前几秒刚改过的标「刚改过」。死人票已经用在别处的先不算，要算就点一下。
+- **对局里已经记着的票不会被悄悄盖掉**。用过手机的以手机为准，没用手机的沿用已经记着的（写「原来有票」），说书人点过的最优先；记入会改掉已经记着的票时，写明原来是几票、哪几号，记入后变成几票、去掉谁加上谁。重新举手、换标签页、换设备接手都一样。按下「记入」时票和画着的已经不一样了（另一台设备刚改过），就先不记，请他再核对一次。
+- 一次只能有一次举手。改了被提名人、删掉或撤销掉那条提名、入夜，举手自动取消，手机上收起来，这一块写明为什么取消。只是回看以前的阶段不取消，也不停手机提名，写「第 N 天：……请回到那一天处理」；提名和票只记在它自己的那一天，断网过夜后，昨天没确认的提名不会出现在今天。入夜按钮上面会提醒还有没处理的。
+- 票数门槛、上处决台、处决结果都还是原来的算法。票数特殊的角色（管家、窃贼、官僚……）由说书人自己处理，页面上和手机上都不提：这一块常当着玩家的面看，说明白了就等于告诉大家场上有谁。
+- 断网时可以「改为手动记」，照最后看到的样子接着点，记进对局，连上以后自动告诉服务器。还没记入就又连上了，手机马上锁定，票不会在说书人眼前变；手机上最后和他核对的不一样时写出是哪几号，要不要改由他点。刷新页面、换到另一个标签页同步，都接着用正在进行的那一次；手动改过哪几票只留在原来的标签页里，别的页面接手、或者换到过别的页面再换回来时，会请说书人再核对一次。
+- 云同步合并、导入备份、从云端恢复删掉的对局时，正在进行的举手认的是对局编号和提名编号：合并以后那条提名还在就接着用，不在了就取消并写明；备份和「两份都留」多出来的那一局编号不同，不会接到这次举手。
+- 夜里不能开放。刚天亮时圆桌要一两秒才更新到今天，点了会自己等到更新后再开。
+
+### 手机
+
+- 说书人开放以后，屏幕最下面出现一条：选人、「提名」。送到了写「等说书人确认」，可以「收回提名」。没采用的写明可以重新提。没坐下的手机没有这一条。
+- 举手开始时换成一个大按钮「举手」，按一下举，再按一下放下，锁定之前都能改；流放写「举手支持流放」。按下去马上显示，没送到就一直试。连着两次没送到就写「请当面举手」。锁定时还没送到的，写明没赶上、请当面告诉说书人；已经记入了、问不到最后那一下有没有送到的，写请当面核对。
+- 死人举手前写明会用掉死人票，圆桌上已经没有票的写明先问说书人，都不拦。当天刚上处决台或被流放的还照活人算，不写这些。每个座位的说法都一样，和是什么角色、有没有被瞒着无关。
+- 按钮原地换成别的时，三分之一秒内的点击不算，免得正要按「提名」时按到「举手」。
+- 手机锁屏或切到后台时不会响，回来马上更新。所以开始举手时，说书人还是要开口说一声。
+- 圆桌中间写着「举手中」（锁定后是「正在核对」），不写几票。投在电视上的公共圆桌是说书人本机直接画的，举手时写的是 0 票，记入以后才变。
+
+### 检查
+
+`npm run db:check` 包含 `scripts/check-room-votes.mjs`（谁能提、谁能举、谁能看，别的手机的回答逐字不变，换座、释放之后的旧票，晚到的旧请求，锁定、过期、别的房间、次数上限、清理、重复执行、缺前一份、回滚）；后面带另一份迁移文件时用它代替，可以确认改坏权限之后会失败。`node scripts/check-room-votes-live.mjs [截图目录]` 用 Edge 从一份迁移也没执行走到全部执行，再走完一个白天，然后走容易记错的情形：换标签页、断网记入后关掉、晚到的旧举手、改为手动记以后又连上、回看以前的白天、断网过夜、两台设备经云同步合并、导入备份、删掉再从云端恢复，约三分半钟。前端规则在 `tests/room-votes.test.js`。
+
+### 回滚
+
+在没人开局时，到 SQL Editor 里执行下面整段即可，前端不用回退，刷新后入口自己收起来。它是一个事务，报 `deadlock detected` 或等锁超时（`lock timeout`）就过一会儿重跑，不会留下一半。还没确认的手机提名和正在进行的举手会删除；已经记进对局的提名和票在说书人的笔记里，不受影响。前三份都不用重跑。要连「座位」或「手机发身份」一起回滚时，直接执行它们的那一段，都会把这里的也一起去掉；只回滚「自己的对局和夜间信息」时，这里照常能用。
+
+<!-- rollback:room_votes -->
+```sql
+begin;
+set local lock_timeout = '5s';
+lock table public.notes_rooms, public.notes_seats in access exclusive mode;
+drop function if exists public.notes_room_play(text,uuid,jsonb);
+drop function if exists public.notes_room_floor(text,uuid,jsonb);
+drop function if exists room_private.is_today(jsonb,int);
+drop function if exists room_private.player_ids(jsonb);
+drop function if exists room_private.seats_of(uuid,jsonb);
+drop table if exists room_private.hands, room_private.ballots, room_private.calls, room_private.floors;
+delete from room_private.sendings where kind = 'votes';
+-- 圆桌上的字段改回「座位」那一份里的样子。
+create or replace function room_private.public_board(snapshot jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+  select jsonb_build_object('day',(snapshot->>'day')::boolean,'number',(snapshot->>'number')::int,
+    'highest',(snapshot->>'highest')::int,'threshold',(snapshot->>'threshold')::int,
+    'end',(snapshot->>'end')::bigint,'left',(snapshot->>'left')::bigint,
+    'nomination',case when snapshot->'nomination'->>'to' is not null then
+      jsonb_build_object('from',(snapshot#>>'{nomination,from}')::int,'to',(snapshot#>>'{nomination,to}')::int,
+        'votes',(snapshot#>>'{nomination,votes}')::int) end,
+    'players',(select jsonb_agg(jsonb_build_object('seat',(p->>'seat')::int,'name',left(p->>'name',80),
+      'dead',(p->>'dead')::boolean,'vote',(p->>'vote')::boolean)) from jsonb_array_elements(snapshot->'players') p));
+$$;
 notify pgrst, 'reload schema';
 commit;
 ```

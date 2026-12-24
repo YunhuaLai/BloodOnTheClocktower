@@ -11,6 +11,7 @@ import { isStoryShielded } from "./notes-story-shield.js";
 import { renderBeyondWorldlineAnalysis } from "./notes-worldline-analysis.js";
 import { renderNotesSheet } from "./notes-sheet.js";
 import { isDeadVoterOnDay, isGhostVoteUsed } from "./notes-death.js";
+import { isVoting, renderVotes } from "../rooms/votes-state.js";
 
 function getTimelineTypeLabel(value) {
   return getOptionLabel(timelineTypeOptions, value);
@@ -320,8 +321,9 @@ function renderNominationRow(game, record, nomination, index, voteStatuses, conf
             ? `<p class="notes-nomination-exile-note">被提名人是旅行者：按流放结算，不算处决。活人和死人都可支持，不消耗死人票；支持达全体 ${countPlayersOnDay(game, record.dayNumber)} 人的一半（${getExileThreshold(game, record.dayNumber)} 人）即流放。</p>`
             : ""
         }
-        <div class="notes-nomination-votes">
+        <div class="notes-nomination-votes${isVoting(game, nomination.id) ? " is-voting" : ""}">
           <span>${exile ? "支持流放" : "投票"}</span>
+          ${complete ? renderVotes(game, `row:${nomination.id}`) : ""}
           ${renderVoterGrid(game, nomination, record.dayNumber, conflicts, exile)}
           ${renderDeadVoteConflictNote(nominationConflicts)}
         </div>
@@ -638,6 +640,7 @@ function renderDayRecordPanel(game, dayNumber, isPast) {
         data-day-number="${dayNumber}"
         data-focus-key="nomination-add:${dayNumber}"
       >新增提名</button>
+      ${isPast ? "" : renderVotes(game, "panel")}
       ${renderExecutionOverride(game, record)}
       ${renderExileResults(game, record)}
       <p class="notes-day-record-autosave">改动自动保存，选了被提名人的提名会写进下方第 ${dayNumber} 天的投票与处决摘要。</p>

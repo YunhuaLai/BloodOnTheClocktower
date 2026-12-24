@@ -12,6 +12,7 @@ import { noteSheetTrigger } from "./notes-sheet.js";
 import { renderNotesPage } from "./notes-shell.js";
 import { finishNight } from "./notes-storyteller-guide.js";
 import { isNominationExpanded, setNominationExpanded } from "./notes-timeline-render.js";
+import { useVotes } from "../rooms/votes-state.js";
 import { state } from "../state.js";
 
 // Shows a past day's nomination / vote / execution panel at the top of the 时间线 tab (the day of the
@@ -73,6 +74,11 @@ export function handleTimelineAction(action, button, game) {
     const undoable = deleteNominationRecord(dayNumber, button.dataset.nominationId || "");
     // The delete button is gone: land on 撤销 (or 新增提名 when there is nothing to undo).
     focusByKey(undoable ? `nomination-undo:${dayNumber}` : `nomination-add:${dayNumber}`);
+    return true;
+  }
+
+  if (action.startsWith("votes-")) {
+    useVotes(game, action, button.dataset);
     return true;
   }
 

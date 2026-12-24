@@ -592,7 +592,7 @@ function findNomination(game, dayNumber, nominationId) {
   );
 }
 
-export function addNominationRecord(dayNumber) {
+export function addNominationRecord(dayNumber, fields = {}) {
   const game = getActiveGame();
   if (!game) {
     return;
@@ -600,9 +600,37 @@ export function addNominationRecord(dayNumber) {
 
   const record = getDayRecord(game, dayNumber, true);
   const occurredPhase = { phaseType:"day", phaseNumber:record.dayNumber };
-  record.nominations.push({ ...createNominationRecord(), occurredPhase, learnedPhase:actualPhase(game),
+  record.nominations.push({ ...createNominationRecord(), ...fields, occurredPhase, learnedPhase:actualPhase(game),
     visibility:"public", publishedPhase:occurredPhase });
   commitDayRecordEdit(game, record);
+}
+
+// A nomination sent from a player's phone, once the storyteller has taken it (rooms/host-votes.js). The caller
+// gives the id, so taking the same one twice adds it once. It opens for the votes; the others fold.
+export function addPhoneNomination(dayNumber, { id, nominatorSeat, nomineeSeat }) {
+  const game = getActiveGame();
+  if (!game || findNomination(game, dayNumber, id)) {
+    return;
+  }
+  setNominationExpanded(game);
+  setNominationExpanded(game, id, true);
+  addNominationRecord(dayNumber, { id, nominatorSeat: String(nominatorSeat), nomineeSeat: String(nomineeSeat) });
+}
+
+// The voters of a nomination as the storyteller has checked them after a show of hands on the phones: all at once,
+// so that one undo takes them all back. Returns false when the nomination is gone.
+export function setNominationVoters(dayNumber, nominationId, seats) {
+  const game = getActiveGame();
+  const nomination = findNomination(game, dayNumber, nominationId);
+  if (!game || !nomination) {
+    return false;
+  }
+  const before = new Set((nomination.voterSeats || []).map(String));
+  const voters = [...new Set(seats.map((seat) => normalizeSeatValue(seat, getMaxSeatNumber(game) || 15)).filter(Boolean))];
+  voters.filter((seat) => !before.has(seat)).forEach((seat) => markDeadVoter(game, dayNumber, seat));
+  nomination.voterSeats = voters.sort((left, right) => Number(left) - Number(right));
+  commitDayRecordEdit(game, getDayRecord(game, dayNumber));
+  return true;
 }
 
 function isBlankNomination(nomination) {
@@ -710,6 +738,14 @@ export function updateNominationRecordField(dayNumber, nominationId, field, valu
   commitDayRecordEdit(game, getDayRecord(game, dayNumber));
 }
 
+// A dead vote ticked here marks the ghost vote, even if the player page had it switched off.
+function markDeadVoter(game, dayNumber, seat) {
+  const voter = game.players.find((player) => String(player.seat) === seat);
+  if (voter && isKnownDeadVoterOnDay(voter, dayNumber) && voter.ghostVoteSource === "manual" && !voter.ghostVoteUsed) {
+    voter.ghostVoteSource = "";
+  }
+}
+
 export function updateNominationVoter(dayNumber, nominationId, seat, checked) {
   const game = getActiveGame();
   const nomination = findNomination(game, dayNumber, nominationId);
@@ -721,11 +757,7 @@ export function updateNominationVoter(dayNumber, nominationId, seat, checked) {
   const voters = new Set((nomination.voterSeats || []).map(String));
   if (checked) {
     voters.add(voterSeat);
-    // A dead vote ticked here marks the ghost vote, even if the player page had it switched off.
-    const voter = game.players.find((player) => String(player.seat) === voterSeat);
-    if (voter && isKnownDeadVoterOnDay(voter, dayNumber) && voter.ghostVoteSource === "manual" && !voter.ghostVoteUsed) {
-      voter.ghostVoteSource = "";
-    }
+    markDeadVoter(game, dayNumber, voterSeat);
   } else {
     voters.delete(voterSeat);
   }
