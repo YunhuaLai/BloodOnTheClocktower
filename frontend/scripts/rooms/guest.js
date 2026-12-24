@@ -75,12 +75,16 @@ function expireIdentity(key, token) {
   } catch { /* identity() reports it */ }
 }
 
+// 本机现在登录着哪个账号，不联网。第一次用到账号之后才读得到。
+let readLogin = () => undefined;
+
 // The email account, if this browser is signed in to one: only its token is used, to find the seat of a member of the
 // team. It is read and refreshed by notes-cloud.js; nothing here starts the sync or writes the login. Another tab may
 // sign out, or in to another account, at any time: { id, request } is the account of this moment, or null.
 async function signedInAccount() {
   // Most phones have no login: they need not load the notes at all.
   const { readStoredNotesSession } = await import("../notes/notes-spaces.js");
+  readLogin = () => readStoredNotesSession(localStorage)?.user.id;
   if (!readStoredNotesSession(localStorage)) return null;
   const { adoptStoredSession, authedCloudRequest } = await import("../notes/notes-cloud.js");
   const id = adoptStoredSession();
@@ -174,6 +178,7 @@ export function join(app, invitation) {
   let again = false;     // 正在看的时候又有变化，或者看到的没用上：接着再看一次
   let shown = "";        // 上次看到的样子，见 outline()
   let timer, ticker, shownSeats;
+  let login;             // 上次看的时候登录着谁
   let round = 0;         // 每次认领、保存、退出加一：在那之前发出的轮询，回答已经过时
   let delay = POLL_MS;
   const letters = createLetters(find, () => {
@@ -287,6 +292,7 @@ export function join(app, invitation) {
     }
     // 有账号就用账号看，之后不再每次问两遍。
     const account = oldServer ? null : await signedInAccount();
+    login = readLogin();
     let own = null;
     if (account) {
       try { own = await call("state", { sit: true, again }, null, account.request); }
@@ -477,9 +483,17 @@ export function join(app, invitation) {
       return dirty ? "有未保存的更改" : "";
     }, "认领失败，请检查网络后重试。");
   };
+  // 笔记变了没有通知，可能很久没看过了：存之前先看一眼。另一台设备存过别的就先提醒，再按一次才盖掉。
+  async function isMemoOld(isWarned) {
+    if (!push.isOn() || isWarned) return false;
+    apply(await look());
+    return notice === CHANGED;
+  }
   find("save").onclick = () => {
-    const message = memo.value;
+    const isWarned = notice === CHANGED;
     return act(async () => {
+      if (await isMemoOld(isWarned)) return "还没有保存。";
+      const message = memo.value;
       const seen = await asMe("save", { memo: message });
       if (!seen.error) {
         dirty = memo.value !== message;
@@ -493,7 +507,9 @@ export function join(app, invitation) {
   };
   find("leave").onclick = () => {
     if (!mine || !confirm(`退出「${seatName(mine)}」？座位会空出来，别人可以认领。你的笔记会留着，在这台手机上重新认领后会带回来。`)) return;
+    const isWarned = notice === CHANGED;
     return act(async () => {
+      if (await isMemoOld(isWarned)) return "还没有退出。";
       const message = memo.value;
       const seen = await asMe("leave", { memo: message });
       dirty = memo.value !== message;
@@ -563,7 +579,8 @@ export function join(app, invitation) {
   }
   const drawBoard = (seen) => { board.innerHTML = seen.lobby ? renderLobby(seen, seen.mine) : renderBoard(seen.board, Date.now(), seen.floor?.ballot, seen.hands); };
   function paintStatus() {
-    if (data && !gone && delay === POLL_MS) say(status, !data.online ? "说书人暂时离线，显示上次状态" : push.isOn() ? "已连接，实时更新" : "已连接");
+    // 坐下以后等候室在最下面，不滑下去看不到，所以这里也写。
+    if (data && !gone && delay === POLL_MS) say(status, (data.lobby ? "等说书人开始 · " : "") + (!data.online ? "说书人暂时离线，显示上次状态" : push.isOn() ? "已连接，实时更新" : "已连接"));
   }
   /** 下一次什么时候看。有通知时只隔很久核对一次；没有、断了、没看成，照旧隔几秒看一次。 */
   function schedule() {
@@ -571,7 +588,7 @@ export function join(app, invitation) {
     if (stopped || polling || document.hidden) return;
     const isVoting = votes.isVoting();
     timer = setTimeout(refresh, !push.isOn() || delay > POLL_MS ? isVoting ? delay / 2 : delay // 正在举手时看得勤一倍
-      : again ? POLL_MS / 2 : Math.min(isVoting ? CHECK_VOTING_MS : CHECK_MS, Math.max(own.due() - Date.now(), POLL_MS)));
+      : again ? POLL_MS / 2 : letters.owes() ? POLL_MS : Math.min(isVoting ? CHECK_VOTING_MS : CHECK_MS, Math.max(own.due() - Date.now(), POLL_MS)));
   }
   async function refresh() {
     if (stopped) return;
@@ -603,7 +620,11 @@ export function join(app, invitation) {
   }
   document.addEventListener("visibilitychange", wake);
   window.addEventListener("online", wake);
-  ticker = setInterval(() => { if (data?.board.end) drawBoard(data); }, 1000);
+  ticker = setInterval(() => {
+    if (data?.board.end) drawBoard(data);
+    // 在另一个标签页里退出、换了账号：不会有通知，马上看一眼。
+    if (push.isOn() && readLogin() !== login) refresh();
+  }, 1000);
   paint();
   refresh();
   return stop;

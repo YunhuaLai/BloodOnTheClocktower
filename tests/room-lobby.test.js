@@ -17,12 +17,12 @@ test("手机：等候室写剧本、几个人、谁到了；照样能认领；�
   await page.pass(1000);
   assert.match(page.table.innerHTML, /剧本：<b>&lt;暗流&gt;<\/b>/);
   assert.match(textOf(page.table.innerHTML), /已到 2 名 1 号 · 甲 你 2 号 · 乙 已到 坐好等着/);
-  assert.equal(page.badge(), "1 号 甲");
+  assert.deepEqual([page.badge(), page.status.textContent], ["1 号 甲", "等说书人开始 · 已连接，实时更新"]);
   delete page.room.live.lobby;
   page.realtime.ring(LINE);
   await page.pass(200);
   assert.match(page.table.innerHTML, /public-board/);
-  assert.doesNotMatch(page.table.innerHTML, /等说书人开始/);
+  assert.doesNotMatch(page.table.innerHTML + page.status.textContent, /等说书人开始/);
   page.room.live.lobby = { mode: "free" };
   page.room.answers.state = { taken: [1, 2], mine: seat(1), board: { ...board, number: 1 } };
   page.realtime.ring(LINE);

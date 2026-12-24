@@ -83,6 +83,7 @@ async function openRoom(t, { old = false, letters = false, setup = null, votes =
   const reply = (status, body) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) });
   let timerId = 0;
   const realtime = fakeRealtime();
+  const seconds = []; // 每秒跑一次的
   let now = Date.now();
   if (live) t.mock.method(Date, "now", () => now);
   Object.assign(global, {
@@ -98,7 +99,10 @@ async function openRoom(t, { old = false, letters = false, setup = null, votes =
       return timerId;
     },
     clearTimeout: (id) => polls.delete(id),
-    setInterval: () => 0,
+    setInterval: (callback, ms) => {
+      if (ms === 1000) seconds.push(callback); // 连接的心跳不算
+      return 0;
+    },
     clearInterval: () => {},
     fetch: async (url, { body, headers }) => {
       const name = String(url).split("?")[0].split("/").at(-1);
@@ -167,6 +171,11 @@ async function openRoom(t, { old = false, letters = false, setup = null, votes =
       const [[id, { callback }]] = polls;
       polls.delete(id);
       callback();
+      await settle();
+    },
+    /** 每秒跑一次的都跑一次。 */
+    async second() {
+      seconds.forEach((callback) => callback());
       await settle();
     },
     /** 过这么久：到点的都照顺序跑一遍。只在 live 时用。 */

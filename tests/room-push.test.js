@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { fakeRealtime } = require("./fixtures/realtime");
 const { HOST_LINE, openHost, settle } = require("./fixtures/room-host");
-const { LINE, board, openRoom, saved, seat } = require("./fixtures/room-guest");
+const { LINE, LOGIN, board, openRoom, saved, seat, session } = require("./fixtures/room-guest");
 
 /** 坐在 1 号的手机，通知已经连上。 */
 async function openPhone(t, { live = {}, answers = {}, ...options } = {}) {
@@ -18,6 +18,63 @@ async function openPhone(t, { live = {}, answers = {}, ...options } = {}) {
   };
   return { ...page, looks, during, ring: async (...topics) => { page.realtime.ring(...topics); await settle(); } };
 }
+
+test("手机：收到发来的身份，马上告诉说书人收到了；之后照样半分钟才核对一次", async (t) => {
+  let sent = null;
+  const state = ({ payload }) => ({ mine: seat(1), letters: sent ? [{ ...sent, content: payload.letters?.includes(sent.id) ? undefined : sent.content }] : [] });
+  const page = await openPhone(t, { answers: { state } });
+  await page.pass(5000);
+  const reported = () => page.room.calls.filter(({ payload }) => payload?.letters?.includes("letter-1")).length;
+  sent = { id: "letter-1", kind: "role", slot: "", again: false, seen: false, content: { name: "厨师", type: "townsfolk", ability: "" } };
+  await page.ring("line-claim-1");
+  await page.pass(1000);
+  assert.deepEqual([page.data("letter").hidden, reported()], [false, 0]);
+  await page.pass(2000);
+  assert.equal(reported(), 1);
+  assert.ok(await page.during(() => page.pass(25000)) <= 1);
+});
+
+test("手机：笔记变了不会响，所以存之前先看一眼；另一台设备存过别的就先提醒，再按一次才盖掉，退出也一样", async (t) => {
+  let there = { memo: "", mark: "m0" };
+  const state = ({ payload }) => ({ mine: { ...seat(1), mark: there.mark, memo: payload.mark === there.mark ? undefined : there.memo } });
+  const save = ({ payload }) => {
+    there = { memo: payload.memo, mark: "m" + payload.memo };
+    return state({ payload: {} });
+  };
+  const page = await openPhone(t, { answers: { state, save, leave: (body) => { save(body); return {}; } } });
+  await page.pass(5000);
+  const write = (text) => { page.memo.value = text; page.memo.oninput(); };
+  write("第一版");
+  await page.press("save");
+  assert.deepEqual([there.memo, page.data("feedback").textContent], ["第一版", "已保存"]);
+  there = { memo: "平板上写的", mark: "tablet" };
+  write("第二版");
+  await page.press("save");
+  assert.deepEqual([there.memo, page.memo.value, page.data("feedback").textContent], ["平板上写的", "第二版", "还没有保存。"]);
+  assert.match(page.data("notice").textContent, /在另一台设备上也改过/);
+  await page.press("save");
+  assert.equal(there.memo, "第二版");
+  there = { memo: "平板上又写的", mark: "tablet-2" };
+  await page.press("leave");
+  assert.equal(there.memo, "平板上又写的", "这边没改过，不能拿旧的盖掉");
+});
+
+test("手机：在另一个标签页退出登录，不用等到下一次核对就写明", async (t) => {
+  const page = await openRoom(t, { live: {}, stored: session, letters: true, answers: { state: ({ as }) => (as === "account" ? { mine: seat(1, { team: true }) } : {}) } });
+  await page.pass(5000);
+  const before = page.count("state");
+  await page.second();
+  await page.pass(1000);
+  assert.deepEqual([page.badge(), page.count("state")], ["1 号 甲 · 小队座位", before], "没变就不用问");
+  page.storage.set(LOGIN, JSON.stringify({ session: null }));
+  await page.second();
+  await page.pass(1000);
+  assert.match(page.data("notice").textContent, /账号已退出登录/);
+  const after = page.count("state");
+  await page.second();
+  await page.pass(1000);
+  assert.equal(page.count("state"), after);
+});
 
 test("手机：数据库没有这个功能时只试一次，不连，照旧每两秒看一次", async (t) => {
   const page = await openRoom(t, { stored: saved, letters: true, answers: { state: { mine: seat(1) } } });

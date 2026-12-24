@@ -1600,7 +1600,7 @@ test("手机：举手之前就写明谁看得到；打开时圆桌上标出举�
   assert.doesNotMatch(hidden.table.innerHTML, /is-up|>举手</);
 
   const page = await openPhone(t, 2, { open: false, ballot }, { hands: [] });
-  assert.equal(page.note(), "你没有举手。大家都看得到谁举了手。");
+  assert.equal(page.note(), "你没有举手。大家都看得到谁举了手，现在还没有人。");
   assert.match(page.table.innerHTML, /1 → 5 号 · 举手中 · 手机举手 0 人</);
   page.room.live.hands = [1, 4];
   page.realtime.ring(phone.LINE);
@@ -1608,6 +1608,7 @@ test("手机：举手之前就写明谁看得到；打开时圆桌上标出举�
   assert.match(page.table.innerHTML, /举手中 · 手机举手 2 人</);
   assert.equal(page.table.innerHTML.match(/ is-up"/g).length, 2);
   assert.equal(page.table.innerHTML.match(/>举手</g).length, 2);
+  assert.equal(page.note(), "你没有举手。大家都看得到谁举了手：1、4 号。");
   delete page.room.floor.ballot;
   delete page.room.live.hands;
   page.realtime.ring(phone.LINE);
