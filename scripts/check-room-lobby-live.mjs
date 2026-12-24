@@ -123,6 +123,7 @@ await live("3", async (origin) => {
   assert.doesNotMatch(await panel(st).innerText(), /正在举手/);
   await says(panel(st), "手机举手：大家都看得到");
   await begin(3, 5);
+  await hand(phones[3]).waitFor(); // 按钮刚冒出来时按的不算
   await settled(phones[3]);
   await soon("再来一次", () => hand(phones[3]).click(), ...phones.map((page) => () => says(table(page), "手机举手 1 人")));
   step("举手：默认只有说书人看得到，打开以后大家都看得到");
