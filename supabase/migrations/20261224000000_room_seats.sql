@@ -5,6 +5,8 @@
 -- 触发器接住（room_private.seat_claimed、room_private.board_published）。新页面用 notes_room_host / notes_room_guest。
 -- 依赖前面全部迁移，可以重复执行。执行、确认和回滚见 docs/rooms.md「座位」。
 begin;
+-- 有人正在用房间时等不到表锁就整份放弃，什么也没改，稍后重跑即可。
+set local lock_timeout = '5s';
 
 -- 私有架构，不要加进公开 API。
 create schema if not exists room_private;
@@ -14,6 +16,8 @@ alter table public.notes_rooms
   add column if not exists claims_open boolean not null default true,
   -- 座位表的版本：0 是还没收到玩家标识（说书人在用旧页面），之后每次有人换位置就加一。
   add column if not exists layout int not null default 0,
+  -- layout 是 0 时，旧页面最近一次换座或改名的时间。
+  add column if not exists reseated timestamptz,
   -- 正在同步的说书人页面（每次打开页面随机生成）和它发到第几次。
   add column if not exists page text,
   add column if not exists turn bigint not null default 0,
@@ -39,7 +43,8 @@ create table if not exists room_private.players(
   name text not null,
   -- 从哪一版座位表起坐在这里；手机认领时看到的版本更旧，就说明它看到的是别人。
   moved int not null,
-  -- 这个位置刚换过人的时间。旧手机认领时不说自己看到了什么，刚换过人的位置先不让它认。
+  -- 这名玩家坐到这里的时间；房间里一开始就是这样坐的，是空的。旧手机认领时不说自己看到了什么，刚换过人、刚加上的
+  -- 位置先不让它认（号码空过一版再用上，旧手机显示的也还是以前的人）。
   came timestamptz,
   primary key(room, player),
   constraint one_player_a_seat unique(room, seat) deferrable initially immediate
@@ -101,15 +106,17 @@ $$;
 -- 圆桌上的「几号是谁」，用来比较座位有没有变。
 create or replace function room_private.seating(people jsonb) returns jsonb
 language sql immutable set search_path = '' as $$
-  select jsonb_agg(jsonb_build_array((p->>'seat')::int, coalesce(p->>'name','')) order by (p->>'seat')::int)
+  select jsonb_agg(jsonb_build_array((p->>'seat')::int, coalesce(left(p->>'name',80),'')) order by (p->>'seat')::int)
   from jsonb_array_elements(people) p;
 $$;
 
--- 没有玩家标识时只能按名字认人：名字前后各只出现一次的，跟着名字走；否则座位上的名字没变就留在原位。
--- 都不是的，说不清是谁：careful 时一律结束认领，否则只要新名字原来不在桌上，就当成改名、留在原位。
+-- 没有玩家标识时只能按名字认人：名字前后各只出现一次的，跟着名字走。其余的（没填名字、重名、改了名）说不清是谁：
+--   careful（第一次收到标识，认错了就一直错下去）：整张座位表都没变才留在原位，否则结束认领；
+--   不 careful（旧页面发布）：座位上的名字没变，或者新名字原来不在桌上、当成改名，就留在原位，否则结束认领。
 create or replace function room_private.follow_names(code uuid, was jsonb, people jsonb, careful boolean) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
+  same boolean := room_private.seating(was) is not distinct from room_private.seating(people);
   c record;
 begin
   for c in
@@ -122,8 +129,8 @@ begin
     )
     select s.member, s.seat, coalesce(
       (select a.seat from b join a on a.name = b.name where b.seat = s.seat and b.name <> '' and a.n = 1 and b.n = 1),
-      (select a.seat from b join a on a.seat = b.seat where b.seat = s.seat and (a.name = b.name or
-        (not careful and not exists(select from b other where other.name = a.name and a.name <> '')))
+      (select a.seat from b join a on a.seat = b.seat where b.seat = s.seat and (same or (not careful and
+        (a.name = b.name or not exists(select from b other where other.name = a.name and a.name <> ''))))
       )) next,
       exists(select from a where a.seat = s.seat) still
     from public.notes_seats s where s.room = code and s.player is null
@@ -158,8 +165,12 @@ begin
   if version = 0 then
     -- 房间是旧页面或 team_lobby 开的，第一次知道谁是谁。对不准的认领宁可结束，也不认到别人头上。
     perform room_private.follow_names(code, was, people, true);
-    insert into room_private.players(room, player, seat, name, moved)
-      select code, p->>'id', (p->>'seat')::int, coalesce(left(p->>'name',80),''), 1 from jsonb_array_elements(people) p;
+    -- 收到标识的同时座位表也变了，或者旧页面刚换过：旧手机上显示的可能还是原来的人。
+    insert into room_private.players(room, player, seat, name, moved, came)
+      select code, p->>'id', (p->>'seat')::int, coalesce(left(p->>'name',80),''), 1,
+        case when room_private.seating(was) is distinct from room_private.seating(people) then now()
+          else (select n.reseated from public.notes_rooms n where n.code = set_players.code) end
+      from jsonb_array_elements(people) p;
     update public.notes_seats s set player = p.player
       from room_private.players p where s.room = code and p.room = code and p.seat = s.seat;
     update public.notes_rooms n set layout = 1 where n.code = set_players.code;
@@ -183,8 +194,7 @@ begin
   delete from room_private.players o where o.room = code
     and not exists(select from jsonb_array_elements(people) p where p->>'id' = o.player);
   insert into room_private.players as o (room, player, seat, name, moved, came)
-    select code, p->>'id', (p->>'seat')::int, coalesce(left(p->>'name',80),''), version,
-      case when exists(select from jsonb_each(before) b where b.value = to_jsonb((p->>'seat')::int)) then now() end
+    select code, p->>'id', (p->>'seat')::int, coalesce(left(p->>'name',80),''), version, now()
     from jsonb_array_elements(people) p
     on conflict(room, player) do update set seat = excluded.seat, moved = excluded.moved, came = excluded.came
       where o.seat <> excluded.seat;
@@ -205,13 +215,14 @@ declare
 begin
   if new.player is null then
     select * into r from public.notes_rooms n where n.code = new.room for no key update;
+    if not found then raise exception 'unavailable'; end if;
     -- 已经有座位的人再认领，notes_room 什么也不做。
     if exists(select from public.notes_seats s where s.room = new.room and s.member = new.member) then return null; end if;
     if not r.claims_open then raise exception 'claims closed'; end if;
     if r.layout > 0 then
       select * into spot from room_private.players p where p.room = new.room and p.seat = new.seat;
       -- 旧手机每 2 秒刷新一次，断网时最慢 30 秒，再加 12 秒超时：它看到的可能还是换座前的人。
-      if not found or spot.came > now() - interval '45 seconds' then raise exception 'seat just moved'; end if;
+      if not found or coalesce(spot.came > now() - interval '45 seconds', false) then raise exception 'seat just moved'; end if;
       new.player := spot.player;
     end if;
   end if;
@@ -227,17 +238,18 @@ create trigger seat_claimed before insert on public.notes_seats
 create or replace function room_private.board_published() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
-  same boolean := room_private.seating(new.board->'players') = room_private.seating(old.board->'players');
+  same boolean := room_private.seating(new.board->'players') is not distinct from room_private.seating(old.board->'players');
 begin
   if new.beats <> old.beats then return new; end if;
   if old.layout > 0 then
     -- 新页面同步过的房间：新页面还在发，或者旧页面换了座位、改了名字，就不收，手机上显示说书人离线。
-    if not same or old.beat_at > now() - interval '35 seconds' then
+    if not same or coalesce(old.beat_at > now() - interval '35 seconds', false) then
       new.board := old.board;
       new.seen := old.seen;
     end if;
   elsif not same then
     perform room_private.follow_names(new.code, old.board->'players', new.board->'players', false);
+    new.reseated := now();
   end if;
   return new;
 end $$;
@@ -278,10 +290,13 @@ begin
   if not found then raise exception 'unavailable'; end if;
 
   if action in ('create','open','publish') then
-    if coalesce(length(me),0) not between 1 and 100 then raise exception 'invalid page'; end if;
+    if coalesce(length(me),0) not between 1 and 100 or coalesce((payload->>'turn')::bigint,0) < 1 then
+      raise exception 'invalid page';
+    end if;
     -- 只有一个页面能发。后打开的接手：上次发的就是这个浏览器，或者那个页面已经不发了；否则要说书人点一下（force）。
+    -- 没同步过这个房间的设备 last 是空的，和谁都不相同。r.page 是空的：还没有新页面发过，谁都可以。
     if r.page <> me and not (action = 'open' and (coalesce((payload->>'force')::boolean,false)
-      or r.page = payload->>'last' or r.beat_at < now() - interval '35 seconds')) then
+      or coalesce(r.page = payload->>'last', false) or coalesce(r.beat_at < now() - interval '35 seconds', true))) then
       return '{"superseded":true}';
     end if;
     -- 同一个页面超时重发后，晚到的旧请求不能盖掉新的。
@@ -297,8 +312,8 @@ begin
     select s.member into gone from public.notes_seats s where s.room = invitation and s.claim = (payload->>'claim')::uuid;
     if found then perform room_private.end_claim(invitation, gone, 'released'); end if;
   elsif action = 'lock' then
-    update public.notes_rooms n set claims_open = (payload->>'open')::boolean where n.code = invitation returning * into r;
-  elsif action <> 'seats' then
+    update public.notes_rooms n set claims_open = coalesce((payload->>'open')::boolean, n.claims_open) where n.code = invitation returning * into r;
+  elsif action is distinct from 'seats' then
     raise exception 'invalid action';
   end if;
 
@@ -325,7 +340,11 @@ declare
   problem text;
   chosen int := (payload->>'seat')::int;
 begin
-  if u is null and action <> 'state' then raise exception 'identity required'; end if;
+  if u is null and action is distinct from 'state' then raise exception 'identity required'; end if;
+  -- 先看笔记能不能存：让表上的约束来拦，报错里会带出整行。
+  if action = 'save' and payload->>'memo' is null or length(payload->>'memo') > 10000 then
+    raise exception 'invalid memo';
+  end if;
   select * into r from public.notes_rooms n where n.code = invitation and n.expires > now();
   if not found then raise exception 'unavailable'; end if;
   if u is not null then

@@ -13,7 +13,7 @@
 ### 上线
 
 1. 先确认前面的迁移都执行过（至少到 `20261222000000_social_limits.sql`，本迁移用到房间表和小队对局表）。
-2. 在 Supabase SQL Editor 里执行整份 `20261224000000_room_seats.sql`。它是一个事务，失败不会留下一半，可以重复执行。开着的房间、认领和私人笔记都保留。
+2. 在 Supabase SQL Editor 里执行整份 `20261224000000_room_seats.sql`。它是一个事务，失败不会留下一半，可以重复执行。开着的房间、认领和私人笔记都保留。请在没人开局时执行：它要短暂锁住房间表，等 5 秒锁不到（`lock timeout`）或遇到死锁（`deadlock detected`）就整份不生效，过一会儿重跑即可。
 3. 确认生效：
 
    ```sql
@@ -34,7 +34,7 @@
 - 玩家认领时带上他看到的号码、名字和座位表版本；那个座位在他打开页面之后换过人，就请他重新选。
 - 释放、退出、移除后，那台手机读不到这个座位之后的任何内容。每次认领有自己的标识 `claim`，以后按座位发的内容应绑在它上面。
 - 「停止认领」后不能新认领或换座，已认领的不受影响。
-- 一局同一时间只有一个页面在同步：后打开的接手，先前的停下并在按钮上写明，要再用它就点「改由本页同步」。页面上的笔记比另一个标签页旧时不能接手，要先刷新。
+- 一局同一时间只有一个页面在同步：同一个浏览器里后打开的接手，先前的停下并在按钮上写明，要再用它就点「改由本页同步」。换到另一台设备时，先前的页面还在发就不会自动接手，也要点「改由本页同步」。页面上的笔记比另一个标签页旧时不能接手，要先刷新。
 - 刷新后回到刚才那一局并接着同步；去百科再回来也一样。按钮上写着是否在同步、几个座位已认领。
 - 小队正式成员登录着打开这一局的房间，自动坐到自己的座位，以开局时的名单为准，之前换过座也对得上。座位已被别人认领时不抢，说书人释放后自动入座。自己退出或被释放后不会自动坐回，要自己点。名单上只写「小队成员本人」，账号不给任何人看。
 - 手机上没保存的私人笔记先存在本机，被移出、退出、断网、关房都还在框里，可以复制。加入页提供「回到上次的房间」，24 小时后或房间关闭后不再提供。
@@ -43,8 +43,8 @@
 
 开着的旧页面和离线缓存里的旧版本继续用 `notes_room`，它的签名和行为没变，由触发器对上新的座位：
 
-- 旧手机的认领也跟着玩家走，但它不会自己更新号码，要刷新才看到。为避免按旧画面认到别人头上，刚换过人的座位在 45 秒内不接受旧手机认领，提示认领失败，稍后再试即可。
-- 旧的说书人页面不带玩家标识，只能按名字对：名字对得上的跟着走；没填名字或重名的座位互换时看不出来，认领留在原来的号码；说不清是谁的，认领失效并请玩家重新认领。新页面正在同步时，旧页面发来的旧座位表不会生效。
+- 旧手机的认领也跟着玩家走，但它不会自己更新号码，要刷新才看到。为避免按旧画面认到别人头上，刚换过人、刚加上的座位在 45 秒内不接受旧手机认领，提示认领失败，稍后再试即可。
+- 旧的说书人页面不带玩家标识，只能按名字对：名字对得上的跟着走；没填名字或重名的座位互换时看不出来，认领留在原来的号码；说不清是谁的，认领失效并请玩家重新认领。说书人刷新成新页面、第一次带上标识时更严：座位表和之前不一样的话，没填名字、重名的座位一律请玩家重新认领。新页面正在同步时，旧页面发来的旧座位表不会生效。
 - 旧页面开的小队对局没有可对应的标识，成员不会自动入座，照旧手动认领。
 
 ### 检查
@@ -58,6 +58,7 @@
 <!-- rollback:room_seats -->
 ```sql
 begin;
+set local lock_timeout = '5s';
 drop trigger if exists board_published on public.notes_rooms;
 drop trigger if exists seat_claimed on public.notes_seats;
 drop trigger if exists remember_round on team_private.rounds;
@@ -65,7 +66,7 @@ drop function if exists public.notes_room_host(text,uuid,jsonb);
 drop function if exists public.notes_room_guest(text,uuid,jsonb);
 drop schema if exists room_private cascade;
 alter table public.notes_seats drop column if exists player, drop column if exists claim, drop column if exists team;
-alter table public.notes_rooms drop column if exists claims_open, drop column if exists layout, drop column if exists page,
+alter table public.notes_rooms drop column if exists claims_open, drop column if exists layout, drop column if exists reseated, drop column if exists page,
   drop column if exists turn, drop column if exists beats, drop column if exists beat_at;
 do $$
 begin

@@ -397,6 +397,110 @@ const checks = {
       MEMBERS.map(user));
   },
 
+  async "another device asks before it takes over"() {
+    // 小队说书人在另一台设备上点「继续主持」：那台设备没同步过这个房间，last 是空的
+    for (const last of [null, undefined]) {
+      const a = page(HOST, "tab-a");
+      await a.send("create", people([1, 2, 3]));
+      const { room } = a;
+      await claim(GUEST[0], room, 3);
+      const b = page(HOST, "tab-b", room);
+      assert.deepEqual(await b.send("open", people([1, 2]), { last, force: null }), { superseded: true });
+      assert.equal(await at(GUEST[0], room), "3 丙", "nobody lost the seat");
+      assert.equal((await guest(ANON, "state", room)).board.players.length, 3);
+      assert.equal((await a.send("publish", people([1, 2, 3]))).seats.length, 3, "the first page goes on");
+      // 说书人点了，或者先前的页面已经不发了，才换过来
+      assert.equal((await b.send("open", people([1, 2, 3]), { last, force: true })).seats.length, 3);
+      await admin("update public.notes_rooms set beat_at = now() - interval '1 minute' where code = $1", [room]);
+      assert.equal((await a.send("open", people([1, 2, 3]), { last })).seats.length, 3);
+    }
+  },
+
+  async "an old phone never gets someone it does not show"() {
+    const names = [...NAMES.slice(0, 3), "旅"];
+    // 3 号空过一版，又来了别人：还显示「3 丙」的旧手机不能认到旅行者
+    const st = page(HOST, "tab-1");
+    await st.send("create", people([1, 2, 3]));
+    await st.send("publish", people([1, 2]));
+    await st.send("publish", people([1, 2, 4], names));
+    await rejects(old(GUEST[0], "claim", st.room, { chosen: 3 }), /seat just moved/);
+    assert.equal((await old(GUEST[0], "claim", st.room, { chosen: 1 })).seat, 1, "nobody moved there");
+    // 第一次带标识的发布同时换了座
+    const first = await old(HOST, "create", null, { snapshot: withoutIds(board(people([1, 2, 3]))) });
+    await page(HOST, "tab-1", first).send("open", people([2, 1, 3]));
+    await rejects(old(GUEST[0], "claim", first, { chosen: 1 }), /seat just moved/);
+    await admin("update room_private.players set came = now() - interval '1 minute' where room = $1", [first]);
+    assert.equal((await old(GUEST[0], "claim", first, { chosen: 1 })).seat, 1);
+    // 旧页面刚换过座，说书人就刷新成了新页面：收到标识时座位表看着没变
+    const swapped = await old(HOST, "create", null, { snapshot: withoutIds(board(people([1, 2, 3]))) });
+    await old(HOST, "publish", swapped, { snapshot: withoutIds(board(people([2, 1, 3]))) });
+    await page(HOST, "tab-1", swapped).send("open", people([2, 1, 3]));
+    await rejects(old(GUEST[0], "claim", swapped, { chosen: 1 }), /seat just moved/);
+    // 没换座就不拦：刚开的房间、说书人刷新成新页面，名字再长也一样
+    for (const wanted of [NAMES, ["长".repeat(90), ...NAMES.slice(1)]]) {
+      const fresh = page(HOST, "tab-1");
+      await fresh.send("create", people(undefined, wanted));
+      assert.equal((await old(GUEST[0], "claim", fresh.room, { chosen: 1 })).seat, 1);
+      const same = await old(HOST, "create", null, { snapshot: withoutIds(board(people(undefined, wanted))) });
+      await page(HOST, "tab-1", same).send("open", people(undefined, wanted));
+      assert.equal((await old(GUEST[0], "claim", same, { chosen: 1 })).seat, 1);
+    }
+  },
+
+  async "names that say nothing are not guessed from"() {
+    const bind = async (names, order, chosen) => {
+      const room = await old(HOST, "create", null, { snapshot: withoutIds(board(people(names.map((_, index) => index + 1), names))) });
+      for (const [index, seat] of chosen.entries()) await old(GUEST[index], "claim", room, { chosen: seat });
+      const { seats } = await page(HOST, "tab-1", room).send("open", people(order, names));
+      const now = [];
+      for (const index of chosen.keys()) now.push(await at(GUEST[index], room));
+      return { whose: seats.filter((seat) => seat.claim).map((seat) => seat.player), now, room };
+    };
+    // 三个没填名字的，第一个走了：1 号、2 号的手机不能认到后面的人头上
+    const unnamed = await bind(["", "", ""], [2, 3], [1, 2]);
+    assert.deepEqual([unnamed.whose, unnamed.now], [[], [null, null]]);
+    assert.equal((await guest(GUEST[0], "state", unnamed.room)).was.reason, "moved");
+    // 重名的也一样；名字只有一个的照样跟着走
+    const twice = await bind(["甲", "甲", "乙"], [2, 3], [1, 2, 3]);
+    assert.deepEqual([twice.whose, twice.now], [["secret-3"], [null, null, "2 乙"]]);
+    // 整张座位表都没变，就还是原来的人
+    for (const names of [["", "", ""], ["甲", "甲", "乙"], ["长".repeat(90), "长".repeat(90), ""]]) {
+      const same = await bind(names, [1, 2, 3], [1, 2, 3]);
+      assert.deepEqual(same.whose, ["secret-1", "secret-2", "secret-3"]);
+    }
+  },
+
+  async "missing and oversized values are refused quietly"() {
+    const st = page(HOST, "tab-1");
+    await st.send("create");
+    const { room } = st;
+    await claim(GUEST[0], room, 1);
+    await guest(GUEST[0], "save", room, { memo: "留着" });
+    // 约束自己报错时会带出整行，里面有账号和玩家标识
+    const quiet = async (promise, pattern) => {
+      const error = await promise.then(() => assert.fail("not refused"), (reason) => reason);
+      assert.match(error.message, pattern);
+      const said = [error.message, error.detail, error.hint, error.where].join(" ");
+      for (const secret of [user(GUEST[0]), user(HOST), "secret-1", "留着"]) assert.ok(!said.includes(secret), said);
+    };
+    for (const memo of [null, undefined, "字".repeat(10001)]) await quiet(guest(GUEST[0], "save", room, { memo }), /invalid memo/);
+    await quiet(guest(GUEST[0], "leave", room, { memo: "字".repeat(10001) }), /invalid memo/);
+    assert.equal((await guest(GUEST[0], "state", room)).mine.memo, "留着", "still seated, nothing lost");
+    assert.equal((await guest(GUEST[0], "save", room, { memo: "字".repeat(10000) })).error, undefined);
+    assert.equal((await guest(GUEST[0], "save", room, { memo: "" })).mine.memo, "", "an emptied memo is fine");
+    assert.equal((await guest(GUEST[0], "leave", room)).was.reason, "left");
+    // 说书人那边：缺了序号、开关或动作
+    for (const turn of [null, undefined, 0]) {
+      for (const name of ["tab-1", "tab-2"]) {
+        await quiet(host(HOST, "open", room, { page: name, turn, board: board(), force: true }), /invalid page/);
+      }
+    }
+    await host(HOST, "lock", room, { open: false });
+    assert.equal((await host(HOST, "lock", room, {})).open, false, "not said: nothing changes");
+    await quiet(host(HOST, null, room), /invalid action/);
+    for (const n of [ANON, GUEST[0]]) await quiet(guest(n, null, room), /invalid action|identity required/);
+  },
+
   async "expired rooms go every hour"() {
     const st = page(HOST, "tab-1");
     await st.send("create");
