@@ -321,8 +321,8 @@ export function join(app, invitation) {
     if (dirty !== before[0] || base !== before[1]) writeDraft(invitation, dirty ? memo.value : null, base);
   }
 
-  /** 每一样变了都会有通知的。没响就变了，说明通知没有真的送到。离线、笔记不会响，不算。 */
-  const outline = ({ board, taken, open, layout, lobby, hands, floor, letters: sent, mine: own }) => JSON.stringify([board, taken, open, layout, lobby, hands,
+  /** 每一样变了都会有通知的。没响就变了，说明通知没有真的送到。离线、笔记不会响，不算；taken 没有固定的顺序。 */
+  const outline = ({ board, taken, open, layout, lobby, hands, floor, letters: sent, mine: own }) => JSON.stringify([board, [...taken].sort(), open, layout, lobby, hands,
     floor && [floor.open, floor.marks, floor.call, floor.ballot?.id, floor.ballot?.state], sent?.map(({ id }) => id), own?.claim, own?.seat]);
 
   function apply(seen) {

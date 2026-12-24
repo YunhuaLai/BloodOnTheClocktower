@@ -180,6 +180,17 @@ test("手机：连着却收不到通知，核对时发现了就改回每两秒�
   assert.equal(page.status.textContent, "已连接，实时更新");
 });
 
+test("手机：几号有人坐没有固定的顺序，换了顺序不当成漏了通知", async (t) => {
+  const page = await openPhone(t, { answers: { state: { mine: seat(1), taken: [1, 2, 3] } } });
+  await page.pass(15000);
+  page.room.answers.state = { mine: seat(1), taken: [2, 3, 1] };
+  await page.pass(40000);
+  assert.equal(page.status.textContent, "已连接，实时更新");
+  page.room.answers.state = { mine: seat(1), taken: [2, 3] };
+  await page.pass(40000);
+  assert.equal(page.status.textContent, "已连接", "真的少了一个又没响，才是");
+});
+
 test("手机：有人乱发通知，也只和没有通知时一样勤", async (t) => {
   const page = await openPhone(t);
   await page.pass(1000);

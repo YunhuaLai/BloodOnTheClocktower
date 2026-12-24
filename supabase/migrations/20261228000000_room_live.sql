@@ -1,8 +1,9 @@
 -- 多人房间：有变化时通知一声，页面早点去看一眼；临时局开局前的等候室；说书人可以让大家都看得到谁举了手。
 --
 -- 通知里没有内容，只说明「可以去查一次」，查得到什么照旧由 notes_room_* 按身份决定。规则只有一条：收到通知的人，本来自己
--- 去查，也会看到同一个变化。所以下面只问「谁的回答变了」，不问发生了什么。三种频道，名字都是 room- 加 32 位十六进制，由
--- 一个从不离开数据库的随机值（notes_rooms.line）算出来，看名字分不出是哪一种，也不能从邀请码或别的频道推出来：
+-- 去查，也会看到同一个变化。所以下面只问「谁的回答变了」，不问发生了什么；回答里看不到的（夜里才到的「停止提名」、已经离场的人、
+-- 剧本里手机上不写的那些）一次也不响。三种频道，名字都是 room- 加 32 位十六进制，由房间、频道和一个随机值（room_private.line_key）
+-- 算出来，看名字分不出是哪一种，也不能从邀请码或别的频道推出来：
 --   房间：看得到这间房的人都有。只有圆桌、认领、开放认领、等候室、今天开没开放提名、一次举手的开始和结束会响
 --   座位：只有这一次认领（notes_seats.claim）的手机有。发给他的内容、他自己的提名和手。换座位、退出、被释放、重新认领以后就是
 --         另一个名字，原来的再也不响
@@ -47,30 +48,38 @@ end $$;
 lock table public.notes_rooms, public.notes_seats in access exclusive mode;
 
 alter table public.notes_rooms
-  -- 频道的名字由它算出来。每个房间一个随机值，任何接口都不返回它。
-  add column if not exists line uuid not null default gen_random_uuid(),
   -- 临时局还在等人：手机上先不画圆桌。说书人点「开始对局」或圆桌进到第 1 天就结束，之后不会再回来。
   add column if not exists waiting boolean not null default false,
   -- 说书人打开以后，大家都看得到谁用手机举了手。默认只有说书人看得到。
   add column if not exists hands_open boolean not null default false;
 
+-- 频道的名字由它算出来，全站一个。任何接口都不返回它；单独放一张没有人写的表，不放在房间那一行里：约束拦下一次写入时，报错里
+-- 会带出整行。重复执行时不换，不然开着的页面要重新问一次频道的名字。
+create table if not exists room_private.line_key(
+  single boolean primary key default true check(single),
+  secret uuid not null default gen_random_uuid()
+);
+alter table room_private.line_key enable row level security;
+revoke all on room_private.line_key from public, anon, authenticated;
+insert into room_private.line_key default values on conflict do nothing;
+
 -- 总开关，见开头。关着时不发通知，也不把频道的名字给页面。
 create or replace function room_private.push_on() returns boolean language sql stable set search_path = '' as 'select true';
 
-create or replace function room_private.line(secret uuid, name text) returns text
-language sql immutable set search_path = '' as $$
-  select 'room-' || left(encode(sha256(convert_to(secret::text || ':' || name, 'UTF8')), 'hex'), 32);
+create or replace function room_private.line(room uuid, name text) returns text
+language sql stable set search_path = '' as $$
+  select 'room-' || left(encode(sha256(convert_to(k.secret || ':' || line.room || ':' || line.name, 'UTF8')), 'hex'), 32) from room_private.line_key k;
 $$;
 
 -- 让这几个频道各响一次。同一个事务里同一个频道只响一次：发给十二个人，每个人也只收到自己的那一次。
-create or replace function room_private.ring(secret uuid, names text[]) returns void
+create or replace function room_private.ring(room uuid, names text[]) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   rung text := coalesce(current_setting('room_private.rung', true), '');
   topic text;
 begin
-  if secret is null or not room_private.push_on() then return; end if;
-  for topic in select room_private.line(secret, n) from unnest(names) n where n is not null loop
+  if not room_private.push_on() then return; end if;
+  for topic in select room_private.line(ring.room, n) from unnest(names) n where n is not null loop
     continue when strpos(rung, topic) > 0;
     rung := rung || ' ' || topic;
     perform set_config('room_private.rung', rung, true);
@@ -78,17 +87,25 @@ begin
   end loop;
 end $$;
 
--- 哪张表的哪种变化，让谁知道。都是 AFTER 触发器，只看不写。
+-- 开没开放手机提名、几号提过被提过，照手机上看得到的写：没开放、已经不是那一天，是空的；已经离场的人不算。f 是 floors 的一行。
+create or replace function room_private.floor_shown(board jsonb, f jsonb) returns jsonb
+language sql stable set search_path = '' as $$
+  select case when (f->>'open')::boolean and room_private.is_today(board, (f->>'day')::int) then (
+    select jsonb_agg(room_private.seats_of((f->>'room')::uuid, f->'marks'->k) order by k) from unnest('{by,of,travellers}'::text[]) k) end;
+$$;
+
+-- 哪张表的哪种变化，让谁知道。都是 AFTER 触发器，只看不写。home 找不到就谁也不响：已经结束的那次认领，它的频道再也不响。
 create or replace function room_private.live_changed() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   home uuid;      -- 哪间房
   own uuid;       -- 只告诉这一次认领
   names text[] := '{}';
+  shown boolean;  -- 手机上看得到这次举手
 begin
   if tg_table_name = 'notes_rooms' then
     -- 改了什么才算，见触发器的 when。整间删掉时说书人的另一个页面也要知道。
-    perform room_private.ring(old.line, case tg_op when 'DELETE' then '{room,host}'::text[] else '{room}' end);
+    perform room_private.ring(old.code, case tg_op when 'DELETE' then '{room,host}'::text[] else '{room}' end);
     return null;
   elsif tg_table_name = 'notes_seats' then
     -- 几号有人坐，本来就写在大家的回答里。
@@ -106,25 +123,38 @@ begin
     -- 等候室里写着剧本名；别的时候只有坐下的人主动去读。
     select n.code into home from public.notes_rooms n where n.code = new.room and n.waiting;
     names := '{room}';
-  elsif tg_table_name in ('floors','ballots') then
-    home := new.room;
+  elsif tg_table_name = 'floors' then
+    -- 入夜以后才到的「停止」，手机上早就没有了。
+    select n.code into home from public.notes_rooms n where n.code = new.room
+      and room_private.floor_shown(n.board, to_jsonb(old)) is distinct from room_private.floor_shown(n.board, to_jsonb(new));
+    names := '{room}';
+  elsif tg_table_name = 'ballots' then
+    -- 入夜以后才到的「取消」，顺带取消的昨天那次，被提名的人已经离场的，也一样。
+    select n.code into home from public.notes_rooms n join room_private.players p on p.room = n.code and p.player = new.target
+      where n.code = new.room and room_private.is_today(n.board, new.day);
     names := '{room}';
   elsif tg_table_name = 'calls' then
-    home := new.room;
-    own := new.claim;
-    names := '{host}';
+    -- 两边都只看得到今天的、还坐着的人提的。说书人只看得到等着他答复的，手机只看得到自己最近的那一条。
+    select n.code into home from public.notes_rooms n
+      join public.notes_seats s on s.room = n.code and s.claim = new.claim and s.player = new.player
+      join room_private.players p on p.room = n.code and p.player = new.target
+      where n.code = new.room and room_private.is_today(n.board, new.day);
+    if 'pending' in (old.state, new.state) then names := '{host}'; end if;
+    if not exists(select from room_private.calls c join room_private.players p on p.room = c.room and p.player = c.target
+        where c.room = new.room and c.claim = new.claim and c.player = new.player and c.day = new.day and c.made > new.made) then own := new.claim; end if;
   elsif tg_table_name = 'hands' then
-    select b.room into home from room_private.ballots b where b.id = new.ballot;
+    select b.room, exists(select from room_private.players p where p.room = b.room and p.player = b.target) into home, shown
+      from room_private.ballots b where b.id = new.ballot;
     names := '{host}';
     -- 手机第一次看到这次举手时就有一行，说书人靠它知道「收到了」。举没举变了，才也告诉他自己的另一台设备。
-    if tg_op = 'UPDATE' then
+    if tg_op = 'UPDATE' and shown then
       own := new.claim;
       if exists(select from public.notes_rooms n where n.code = home and n.hands_open) then names := '{host,room}'; end if;
     end if;
   end if;
-  -- 说书人答复的可能是已经离开的那次认领：它的频道再也不响。
-  if own is not null and exists(select from public.notes_seats s where s.room = home and s.claim = own) then names := names || own::text; end if;
-  perform room_private.ring((select n.line from public.notes_rooms n where n.code = home), names);
+  if own is not null then names := names || own::text; end if;
+  -- 整间房删掉时跟着删的，没有人在看了。
+  if exists(select from public.notes_rooms n where n.code = home) then perform room_private.ring(home, names); end if;
   return null;
 exception when others then
   -- 通知发不出去，不能让认领、发身份、举手也跟着失败。
@@ -133,13 +163,14 @@ exception when others then
 end $$;
 
 -- 说书人的心跳（seen、beats）、保存私人笔记、换到别的页面同步，都不算变化。离线过又回来的那一次算：手机上写着「说书人暂时离线」。
+-- 开、关「大家都看得到谁举了手」也不算：只有没在举手时能改，要到下一次举手，大家才看得出是哪一种。
 drop trigger if exists live_changed on public.notes_rooms;
 create trigger live_changed after update on public.notes_rooms for each row when (
   old.board is distinct from new.board or old.claims_open <> new.claims_open or old.layout <> new.layout
-  or old.waiting <> new.waiting or old.hands_open <> new.hands_open or (old.seen <= now() - interval '35 seconds' and new.seen > old.seen))
+  or old.waiting <> new.waiting or (old.seen <= now() - interval '35 seconds' and new.seen > old.seen))
   execute function room_private.live_changed();
 drop trigger if exists live_gone on public.notes_rooms;
-create trigger live_gone after delete on public.notes_rooms for each row execute function room_private.live_changed();
+create trigger live_gone after delete on public.notes_rooms for each row when (old.expires > now()) execute function room_private.live_changed();
 drop trigger if exists live_changed on public.notes_seats;
 create trigger live_changed after insert or delete or update of seat, claim on public.notes_seats
   for each row execute function room_private.live_changed();
@@ -147,10 +178,12 @@ drop trigger if exists live_changed on room_private.letters;
 create trigger live_changed after insert or update or delete on room_private.letters
   for each row execute function room_private.live_changed();
 drop trigger if exists live_added on room_private.setups;
-create trigger live_added after insert on room_private.setups for each row execute function room_private.live_changed();
+create trigger live_added after insert on room_private.setups for each row
+  when (coalesce(new.content#>>'{script,mode}', new.content#>>'{script,name}') is not null) execute function room_private.live_changed();
 drop trigger if exists live_changed on room_private.setups;
 create trigger live_changed after update on room_private.setups for each row
-  when (old.content->'script' is distinct from new.content->'script') execute function room_private.live_changed();
+  when (old.content#>>'{script,mode}' is distinct from new.content#>>'{script,mode}'
+    or old.content#>>'{script,name}' is distinct from new.content#>>'{script,name}') execute function room_private.live_changed();
 drop trigger if exists live_changed on room_private.floors;
 create trigger live_changed after insert or update on room_private.floors
   for each row execute function room_private.live_changed();
@@ -221,7 +254,7 @@ begin
     end if;
   end if;
   return jsonb_strip_nulls(jsonb_build_object('refused', refused, 'waiting', r.waiting, 'hands', r.hands_open,
-    'line', case when room_private.push_on() then room_private.line(r.line, 'host') end));
+    'line', case when room_private.push_on() then room_private.line(r.code, 'host') end));
 end $$;
 
 -- 玩家。和 notes_room_play 一样用，回答里多几项：
@@ -233,10 +266,11 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   result jsonb := public.notes_room_play(action, invitation, payload);
   own text := result#>>'{mine,claim}';
+  voting uuid := (result#>>'{floor,ballot,id}')::uuid; -- 回答里写着的那一次举手
 begin
   return result || coalesce((
-    select jsonb_build_object('lines', case when room_private.push_on() then jsonb_build_array(room_private.line(n.line, 'room'))
-          || case when own is null then '[]' else jsonb_build_array(room_private.line(n.line, own)) end else '[]' end)
+    select jsonb_build_object('lines', case when room_private.push_on() then jsonb_build_array(room_private.line(n.code, 'room'))
+          || case when own is null then '[]' else jsonb_build_array(room_private.line(n.code, own)) end else '[]' end)
       || case when n.waiting and room_private.is_first_night(n.board) then jsonb_build_object('lobby', coalesce(
           (select jsonb_strip_nulls(jsonb_build_object('mode', s.content#>'{script,mode}', 'name', s.content#>'{script,name}'))
             from room_private.setups s where s.room = n.code), '{}')) else '{}' end
@@ -246,12 +280,12 @@ begin
             -- 锁定以后就是锁定那一刻的，和说书人核对的同一份。
             else (select jsonb_agg(p.seat order by p.seat) from jsonb_array_elements(b.result) e
               join room_private.players p on p.room = b.room and p.player = e->>'player' where (e->>'up')::boolean) end, '[]'))
-          from room_private.ballots b where n.hands_open and b.room = n.code and b.state in ('open','locked')
-            and room_private.is_today(n.board, b.day)), '{}')
+          from room_private.ballots b where n.hands_open and b.id = voting), '{}')
     from public.notes_rooms n where n.code = invitation), '{}');
 end $$;
 
-revoke all on function room_private.push_on(), room_private.line(uuid,text), room_private.ring(uuid,text[]), room_private.live_changed(),
+revoke all on function room_private.push_on(), room_private.line(uuid,text), room_private.ring(uuid,text[]), room_private.floor_shown(jsonb,jsonb),
+  room_private.live_changed(),
   room_private.is_first_night(jsonb), room_private.live_started(), public.notes_room_live(text,uuid,jsonb),
   public.notes_room_visit(text,uuid,jsonb) from public, anon, authenticated;
 grant execute on function public.notes_room_live(text,uuid,jsonb) to authenticated;

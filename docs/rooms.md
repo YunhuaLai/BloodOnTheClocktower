@@ -78,7 +78,7 @@ drop schema if exists room_private cascade; -- 里面的触发器函数带走各
 alter table public.notes_seats drop column if exists player, drop column if exists claim, drop column if exists team, drop column if exists sure;
 alter table public.notes_rooms drop column if exists claims_open, drop column if exists layout, drop column if exists reseated, drop column if exists page,
   drop column if exists turn, drop column if exists beats, drop column if exists beat_at,
-  drop column if exists line, drop column if exists waiting, drop column if exists hands_open;
+  drop column if exists waiting, drop column if exists hands_open;
 do $$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
@@ -159,8 +159,10 @@ drop function if exists room_private.live_started() cascade;
 drop function if exists room_private.is_first_night(jsonb);
 drop function if exists room_private.ring(uuid,text[]);
 drop function if exists room_private.line(uuid,text);
+drop function if exists room_private.floor_shown(jsonb,jsonb);
+drop table if exists room_private.line_key;
 drop function if exists room_private.push_on();
-alter table public.notes_rooms drop column if exists line, drop column if exists waiting, drop column if exists hands_open;
+alter table public.notes_rooms drop column if exists waiting, drop column if exists hands_open;
 drop function if exists public.notes_room_play(text,uuid,jsonb);
 drop function if exists public.notes_room_floor(text,uuid,jsonb);
 drop function if exists room_private.is_today(jsonb,int);
@@ -283,8 +285,10 @@ drop function if exists room_private.live_started() cascade;
 drop function if exists room_private.is_first_night(jsonb);
 drop function if exists room_private.ring(uuid,text[]);
 drop function if exists room_private.line(uuid,text);
+drop function if exists room_private.floor_shown(jsonb,jsonb);
+drop table if exists room_private.line_key;
 drop function if exists room_private.push_on();
-alter table public.notes_rooms drop column if exists line, drop column if exists waiting, drop column if exists hands_open;
+alter table public.notes_rooms drop column if exists waiting, drop column if exists hands_open;
 drop function if exists public.notes_room_tell(text,uuid,jsonb);
 drop function if exists public.notes_room_setup(text,uuid,jsonb);
 drop function if exists room_private.setup_content(jsonb);
@@ -373,8 +377,10 @@ drop function if exists room_private.live_started() cascade;
 drop function if exists room_private.is_first_night(jsonb);
 drop function if exists room_private.ring(uuid,text[]);
 drop function if exists room_private.line(uuid,text);
+drop function if exists room_private.floor_shown(jsonb,jsonb);
+drop table if exists room_private.line_key;
 drop function if exists room_private.push_on();
-alter table public.notes_rooms drop column if exists line, drop column if exists waiting, drop column if exists hands_open;
+alter table public.notes_rooms drop column if exists waiting, drop column if exists hands_open;
 drop function if exists public.notes_room_play(text,uuid,jsonb);
 drop function if exists public.notes_room_floor(text,uuid,jsonb);
 drop function if exists room_private.is_today(jsonb,int);
@@ -430,9 +436,9 @@ commit;
 
 ### 云端存了什么
 
-- `notes_rooms` 多三列：`line`（一个随机编号，频道的名字由它算出来）、`waiting`（还在等候室）、`hands_open`（大家看得到谁举了手）。别的什么也没多存。
-- 频道的名字是 `room-` 加 32 位，从 `line` 用 SHA-256 算出来，邀请码、别的频道、认领的编号都推不出来。只有拿着链接的人能问到房间的频道，只有坐着这个座位的人能问到自己的，只有开房的账号能问到说书人的。
-- 三种频道：**房间的**只在大家本来就看得到的东西变了时响（圆桌、几号有人坐、停止认领、开放提名、开始和结束举手、等候室）；**每次认领自己的**在给他的身份、夜间信息、他的提名有了答复时响；**说书人的**在认领、收到、看过、提名、举手时响。发身份、夜间信息、重发、撤回、收到、看过、手机提名、收回、举手、放下、答复，房间频道一次也不响。同一次操作里同一个频道只响一次。
+- `notes_rooms` 多两列：`waiting`（还在等候室）、`hands_open`（大家看得到谁举了手）。另有一张表 `room_private.line_key`，只有一行：一个全站共用的随机编号。别的什么也没多存。
+- 频道的名字是 `room-` 加 32 位，由房间、频道和那个随机编号用 SHA-256 算出来，光有邀请码、别的频道、认领的编号都推不出来。没有接口返回这个编号，它也不在房间那一行里：写入被约束拦下时，报错会带出整行。只有拿着链接的人能问到房间的频道，只有坐着这个座位的人能问到自己的，只有开房的账号能问到说书人的。
+- 三种频道：**房间的**只在大家本来就看得到的东西变了时响（圆桌、几号有人坐、停止认领、开放提名、开始和结束举手、等候室），去查了却看不到变化的不响，例如入夜以后才到的「停止提名」；**每次认领自己的**在给他的身份、夜间信息、他的提名有了答复时响；**说书人的**在认领、收到、看过、提名、举手时响。发身份、夜间信息、重发、撤回、收到、看过、手机提名、收回、举手、放下、答复，房间频道一次也不响。同一次操作里同一个频道只响一次。
 - 被瞒着的人（酒鬼、提线木偶、疯子、绮月）和别人走一样的路，响的次数也一样。
 - 保存私人笔记哪个频道也不响。所以手机存笔记、退出座位之前先看一眼，另一台设备存过别的就先提醒，再按一次才盖掉。
 - 频道跟着这一次认领：换座位、退出、被释放、重新认领以后，旧频道再也不响。
@@ -487,7 +493,7 @@ create or replace function room_private.push_on() returns boolean language sql s
 
 ### 检查
 
-`npm run db:check` 包含 `scripts/check-room-push.mjs`（每种操作每个频道响几次，被瞒着的人和别人一样，换座、释放以后的旧频道，通知发不出去时原来的操作照常，等候室和公开举手的规则，总开关，重复执行，缺前面几份，每一节的回滚）；后面带另一份迁移文件时用它代替，可以确认改坏之后会失败。用 Edge 走真页面的有两份，本机起一个假的 Realtime，只转发数据库里真的发出来的通知，约一分钟一份，可以同时跑：
+`npm run db:check` 包含 `scripts/check-room-push.mjs`（每种操作每个频道响几次；每次调用前后，每个人去查会看到的有没有变，和响没响对得上，另外随机走八百步，也这样核对，`SEED=7 node scripts/check-room-push.mjs` 换一批；被瞒着的人和别人一样，换座、释放以后的旧频道，通知发不出去时原来的操作照常，等候室和公开举手的规则，总开关，重复执行，缺前面几份，每一节的回滚）；后面带另一份迁移文件时用它代替，可以确认改坏之后会失败。用 Edge 走真页面的有两份，本机起一个假的 Realtime，只转发数据库里真的发出来的通知，约一分钟一份，可以同时跑：
 
 - `node scripts/check-room-push-live.mjs [截图目录]`：从一份迁移也没执行走到全部执行，再走断线、连接数满、有人乱发、总开关、释放和重新认领、两个标签页。
 - `node scripts/check-room-lobby-live.mjs [截图目录]`：等候室、公开举手、小队详情。
@@ -511,8 +517,10 @@ drop function if exists room_private.live_started() cascade;
 drop function if exists room_private.is_first_night(jsonb);
 drop function if exists room_private.ring(uuid,text[]);
 drop function if exists room_private.line(uuid,text);
+drop function if exists room_private.floor_shown(jsonb,jsonb);
+drop table if exists room_private.line_key;
 drop function if exists room_private.push_on();
-alter table public.notes_rooms drop column if exists line, drop column if exists waiting, drop column if exists hands_open;
+alter table public.notes_rooms drop column if exists waiting, drop column if exists hands_open;
 delete from room_private.sendings where kind = 'live';
 notify pgrst, 'reload schema';
 commit;
