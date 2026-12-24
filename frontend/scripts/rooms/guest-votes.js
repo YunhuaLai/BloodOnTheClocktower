@@ -124,7 +124,6 @@ export function createVotes(find, ask) {
     if (draft?.seat !== seat || draft.name !== name) draft = { id: createUuid(), seat, name };
     return work(async () => {
       const seen = await ask("nominate", { ...draft, day: board.number, layout: layout || 0 });
-      draft = null;
       if (!seen.floor?.refused) select.value = "";
       return seen;
     });

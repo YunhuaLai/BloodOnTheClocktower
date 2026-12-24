@@ -241,9 +241,8 @@ export function join(app, invitation) {
     }
   }
 
-  // 提名和举手。同时在路上的轮询看到的可能是之前的样子，都不用了。
+  // 提名和举手。同时在路上的轮询看到的可能是之前的样子，后回来的就不用了。
   async function askVote(action, payload) {
-    round += 1;
     try {
       const seen = await asMe(action, payload);
       if (!stopped) apply(seen);

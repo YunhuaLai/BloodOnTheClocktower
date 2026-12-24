@@ -32,6 +32,12 @@ async function openDay(t, { claimed = [1, 2, 3], seats = {}, ...options } = {}) 
       page.tap("votes-" + action, text, after);
       await settle();
     },
+    /** 页面上没有这个按钮（刚收起来、旧的画面上按的），照样收到了一次点击。 */
+    async force(action, data = {}) {
+      await page.pass(400);
+      (await page.load("rooms/votes-state.js")).useVotes(page.current(), "votes-" + action, data);
+      await settle();
+    },
     panel: page.votes,
     row: (index = 0) => page.votes("row:" + self.nominations()[index].id),
     said: () => page.votes()?.match(/class="room-votes-said">([^<]*)</)?.[1] || "",
@@ -147,14 +153,16 @@ test("提醒只是提醒：今天提过、被提名过、已死亡都能确认�
   await page.call("c1", 3, 5);
   await page.call("c2", 1, 7);
   await page.call("c3", 2, 4);
+  await page.call("c4", 3, 7);
   const cards = page.panel().split("<li>").slice(1).map((card) => card.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim());
-  assert.deepEqual(cards.map((card) => card.split(" 确认")[0]), ["3号 丙 → 5号 戊 3号已死亡，3号今天已经提名过，5号今天已经被提名过", "流放 · 1号 甲 → 7号 庚", "2号 乙 → 4号 丁"]);
+  assert.deepEqual(cards.map((card) => card.split(" 确认")[0]), ["3号 丙 → 5号 戊 3号已死亡，3号今天已经提名过，5号今天已经被提名过", "流放 · 1号 甲 → 7号 庚", "2号 乙 → 4号 丁", "流放 · 3号 丙 → 7号 庚"]);
   assert.deepEqual(page.floor.marks.travellers, [visitor.id]);
   await page.tap("decline");
   assert.deepEqual([page.floor.answered, page.lines()], [[["c1", false]], ["3→5:"]]);
   await page.tap("take");
   await page.tap("take");
-  assert.deepEqual(page.lines(), ["3→5:", "1→7:", "2→4:"]);
+  await page.tap("take");
+  assert.deepEqual(page.lines(), ["3→5:", "1→7:", "2→4:", "3→7:"]);
   assert.deepEqual(page.floor.marks.by, [page.idOf(2), page.idOf(3)], "发起流放不算提过名");
 });
 
@@ -166,8 +174,12 @@ test("确认的时候断网、重复点、回答丢了、刷新：只记一条�
   await page.tap("take");
   assert.deepEqual(page.lines(), ["3→5:"]);
   await page.pass(9000);
+  assert.equal(page.sent("answer").length > 1, true);
+  await page.force("take", { call: "c1" });
+  await page.force("decline", { call: "c1" });
   page.server.lostFloor = "";
-  assert.equal(page.server.floors.filter(({ action }) => action === "answer").length > 1, true);
+  await page.pass(20000);
+  assert.deepEqual([page.lines(), new Set(page.floor.answered.map(String))], [["3→5:"], new Set(["c1,true"])], "已经确认的不能再改口");
   // 服务器那里还等着（上次根本没送到，页面又刷新过，什么也不记得）：对局里已经有了，不再问说书人，只补报。
   page.floor.calls.push({ id: "c1", player: page.idOf(3), target: page.idOf(5) });
   await page.pass(20000);
@@ -209,12 +221,14 @@ test("举手：从被提名人的下一位起顺时针；没手机的写明要�
   assert.deepEqual([page.chips()[6], page.chips()[2]], ["+手动 · 计票", "手动 · 不计"]);
   await page.hands({ 2: true });
   assert.equal(page.chips()[2], "手动 · 不计", "说书人点过的以他为准");
-  assert.deepEqual(page.lines(), ["3→5:"], "记入之前对局一个字也没变");
+  await page.force("record");
+  assert.deepEqual(page.lines(), ["3→5:"], "没锁定不能记入，对局一个字也没变");
   await page.tap("lock");
   assert.equal(page.floor.ballot.state, "locked");
   assert.match(page.panel(), /已锁定[\s\S]*记入 2 票/);
   await page.tap("pick", "3号");
   await page.tap("record", "记入 3 票");
+  await page.force("record");
   assert.deepEqual([page.lines(), page.floor.ballot], [["3→5:1,3,6"], null]);
   assert.equal(page.said(), "已记入 3 票。");
   assert.match(page.row(), /手机举手/);
@@ -326,6 +340,12 @@ test("第二天默认关着；刚天亮圆桌还没更新到今天时，等它�
   await page.pass(4100);
   assert.deepEqual([page.floor.open, page.floor.day], [true, page.current().phaseNumber]);
   assert.match(page.panel(), /已开放/);
+  // 直接改到下一天，没有经过夜里
+  page.current().phaseNumber += 1;
+  page.render();
+  await page.pass(4100);
+  assert.match(page.panel(), /没有开放/);
+  assert.equal(page.floor.open, false);
 });
 
 test("开始、锁定、记入的回答丢了：自己再说一遍，还是同一次；断网时可以改为手动记，连上以后收尾", async (t) => {
@@ -399,7 +419,17 @@ test("刷新页面：接着刚才那次，手动改过的还在；记入以后�
   second.stop();
 });
 
-test("同步换到别的页面：入口收起来，不再写；笔记不是最新的时候不写进对局", async (t) => {
+test("另一个标签页刚改过这份笔记：不写进对局，请他刷新", async (t) => {
+  const page = await openDay(t);
+  await page.tap("open");
+  await page.call("c1", 3, 5);
+  page.storage.setItem("botc-game-notes-v3:account:11111111-1111-4111-8111-111111111111", "saved by the other tab");
+  await page.tap("take");
+  assert.match(page.said(), /另一个页面改过这份笔记，本页不是最新的。请刷新页面/);
+  assert.deepEqual([page.lines(), page.sent("answer")], [[], []]);
+});
+
+test("同步换到别的页面：入口收起来，不再写", async (t) => {
   const page = await openDay(t);
   await page.tap("open");
   await page.call("c1", 3, 5);
@@ -454,6 +484,7 @@ test("正在看的时候点了锁定：不等那一次，晚回来的旧样子�
   free();
   await settle();
   assert.match(page.panel(), /已锁定[\s\S]*记入 1 票/);
+  assert.equal(page.sent("lock").length, 1);
 });
 
 test("上一次还没结束：说清楚，不顶掉它，接着用它", async (t) => {
