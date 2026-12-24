@@ -36,6 +36,41 @@ export function setRoomStatus(next) {
   });
 }
 
+// 夜间向导里「大字展示」下面的「发到他手机」：没有房间在同步、数据库里没有这个功能时是空的。内容由 host-tells.js 画，
+// 向导不直接引用它；情况变了只换这一行，不重画整页，说书人可能正在打字。
+let phone = null;  // { gameId, line(step), act(action, step) }
+let shown = null;  // 现在画着的那一步：{ gameId, step, line }
+
+export function setPhoneTool(tool, only) {
+  if (only && phone !== only) return;
+  phone = tool;
+  refreshPhoneLine();
+}
+
+/** step：{ item, reminder, text, isRewritten, isChanged }，text 是「实际告知」里现在的文字。 */
+export function renderPhoneLine(game, step) {
+  const line = phone?.gameId === game.id ? phone.line(step) : "";
+  shown = { gameId: game.id, step, line };
+  return `<div class="story-guide-phone" data-guide-phone>${line}</div>`;
+}
+
+export function refreshPhoneLine() {
+  const node = document.querySelector?.("[data-guide-phone]");
+  if (!node || !shown) return;
+  const typed = node.closest?.("[data-guide]")?.querySelector("[data-message-text]")?.value;
+  const line = phone?.gameId === shown.gameId ? phone.line({ ...shown.step, text: typed ?? shown.step.text }) : "";
+  if (line === shown.line) return;
+  shown.line = line;
+  const held = node.contains?.(document.activeElement) && document.activeElement.dataset.notesAction;
+  node.innerHTML = line;
+  if (held) node.querySelector(`[data-notes-action="${held}"]`)?.focus();
+}
+
+/** 向导里的按钮：send 或 recall。 */
+export function usePhone(game, action, step) {
+  if (phone?.gameId === game.id) phone.act(action, step);
+}
+
 function rememberOpen(value) {
   if (opened === value) return;
   opened = value;

@@ -10,6 +10,7 @@ import qr from "./qr.js";
 import { bindInvite, refreshFriends } from "./friends.js";
 import { isStoryShielded } from "../notes/notes-story-shield.js";
 import { claimedBy, leftOut, letterState, openLetters, planLetters, readRole, seatName, standing, whyLeftOut } from "./host-letters.js";
+import { createTells, forgetTells } from "./host-tells.js";
 
 const call = (name, body) => authedCloudRequest("/rest/v1/rpc/notes_" + name, { method: "POST", body });
 let active; // 正在同步的那一局，同时只有一局
@@ -89,6 +90,7 @@ const PANEL = `<h2>多人房间</h2><p role="status">连接中…</p>
     <p></p>
     <button type="button" data-lock></button>
     <button type="button" data-letters-all hidden>给大家发身份</button>
+    <button type="button" data-tells-all hidden>夜间信息</button>
     <ul></ul>
     <p role="status" data-seats-result></p>
   </section>
@@ -167,6 +169,7 @@ function startRoom({ quiet = false } = {}) {
     localStorage.removeItem(liveKey(PAGE));
     localStorage.removeItem(pageKey());
     localStorage.removeItem(key);
+    forgetTells(invitation);
   }
 
   const room = {
@@ -175,12 +178,32 @@ function startRoom({ quiet = false } = {}) {
     kind: () => kind,
   };
   active = room;
+  // 玩家建自己的对局用的座位表，和夜间向导里的「发到他手机」。
+  const tells = createTells({
+    call, isMissing,
+    write: (name, action, payload) => call(name, { action, invitation, payload: { page: PAGE, turn: ++turn, ...payload } }),
+    invitation: () => invitation,
+    isActive: () => room === active,
+    live: () => holding && (kind === "live" || kind === "retry"),
+    canSee: () => room === active && current() && !isStoryShielded(getActiveGame()) && state.notes.ui.hiddenGame !== id,
+    seats: () => list?.seats || [],
+    look: () => ask("seats"),
+    game: getActiveGame,
+    isOutdated: isNotesOutdated,
+    lost(error) {
+      if (error.message !== "unavailable" && !isLoginLost(error)) return false;
+      if (isLoginLost(error)) signedOut();
+      else end();
+      return true;
+    },
+  }, id);
   window.addEventListener("pagehide", hidePage);
   window.addEventListener("pageshow", showPage);
 
   function finish() {
     clearTimeout(timer);
     closeLetters?.();
+    tells.stop();
     dialog?.remove();
     window.removeEventListener("pagehide", hidePage);
     window.removeEventListener("pageshow", showPage);
@@ -199,6 +222,7 @@ function startRoom({ quiet = false } = {}) {
       setRoomStatus({ gameId: id, kind, claimed: seats.filter((item) => item.claim).length, total: seats.length });
     }
     paint();
+    tells.refresh();
   }
 
   // 房间没了（过期、在别处关掉）。
@@ -302,6 +326,7 @@ function startRoom({ quiet = false } = {}) {
         if (room !== active) return false;
         invitation = result.room;
         if (!holding) {
+          tells.reopened();
           if (before && before !== PAGE) localStorage.removeItem(liveKey(before));
           holdOn();
           localStorage.setItem(pageKey(), PAGE);
@@ -381,6 +406,7 @@ function startRoom({ quiet = false } = {}) {
       delay = 2000;
       setKind("live");
       void watchLetters();
+      if (!oldServer) void tells.synced();
     } catch (error) {
       if (room !== active) return;
       if (error.message === "unavailable") return end();
@@ -531,6 +557,7 @@ function startRoom({ quiet = false } = {}) {
       return "";
     };
     dialog.querySelector("[data-letters-all]").onclick = () => checkLetters("");
+    dialog.querySelector("[data-tells-all]").onclick = () => tells.openList();
     dialog.querySelector("[data-lock]").onclick = () => manage("lock", { open: !list.open }, "");
     const recallLetter = (claim) => {
       const item = list.seats.find((seat) => seat.claim === claim);
@@ -576,6 +603,8 @@ function startRoom({ quiet = false } = {}) {
       if (outcome && result.textContent === outcome.full) result.textContent = outcome.short;
     }
     dialog.querySelector("[data-letters-all]").hidden = !withLetters || !list?.seats.some((item) => item.claim);
+    // 每桌都一样的一个按钮：旁边有给玩家扫的二维码，谁收到过几条只写在它打开的框里。
+    dialog.querySelector("[data-tells-all]").hidden = !tells.canList();
     const rows = list && withLetters ? list.seats.map(letterOf) : [];
     const version = JSON.stringify([list, rows]);
     if (list && seats.dataset.version !== version) {

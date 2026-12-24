@@ -1,6 +1,7 @@
 import { getDraftOrPlayer, clampNumber, onNotesSpaceChange } from "../notes-state.js";
 import { typeLabels } from "../state.js";
 import { escapeHtml } from "../utils.js";
+import { renderPhoneLine, usePhone } from "../rooms/status.js";
 import { hasUnknownMalfunction, isHiddenDeath, isMarkedByHand } from "./night-effects.js";
 import { nightReview } from "./night-review.js";
 import { formatPhaseLabel, getMaxSeatNumber } from "./notes-core.js";
@@ -413,7 +414,14 @@ function renderWrittenTarget(item, game, target, hasForm) {
 // On a phone a line of the field holds about twelve characters.
 const getMessageRows = (text) => Math.min(text.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 12)), 0), 4);
 
-function renderMessageBox(message, told, placeholder, shown = told) {
+/** What 发到他手机 has to know about a step; `text` is what stands in 实际告知. */
+const describeForPhone = (item, step, told, text) => ({
+  item, text, reminder: item.info ? "" : getStepReminder(item), isRewritten: text !== told,
+  isChanged: Boolean(item.info && describeInfoChange(item, step)),
+});
+
+function renderMessageBox(game, item, step, told, placeholder, shown = told) {
+  const { message } = step;
   const rewritten = !isBlank(message);
   const differs = rewritten && !isBlank(told) && message !== told;
   const text = rewritten ? message : shown;
@@ -424,26 +432,28 @@ function renderMessageBox(message, told, placeholder, shown = told) {
         <textarea rows="${getMessageRows(text)}" placeholder="${placeholder}" data-message-text>${escapeHtml(text)}</textarea>
       </label>
       ${guideButton("show", "大字展示")}
+      ${renderPhoneLine(game, describeForPhone(item, step, told, text))}
       ${differs ? guideButton("auto", `改回按记录：${told.replace(/\n/g, " ")}`) : ""}
     </div>
   `;
 }
 
-function renderToldMessage(item, form, message, told) {
+function renderToldMessage(game, item, form, step, told) {
   const results = form.sections.filter((section) => section.key === "result").flatMap((section) => section.fields);
-  const body = renderMessageBox(message, told, results.some((field) => field.told === true) ? "上面填齐后自动带出" : "写下要给玩家看的话");
+  const body = renderMessageBox(game, item, step, told, results.some((field) => field.told === true) ? "上面填齐后自动带出" : "写下要给玩家看的话");
   // Nothing to tell for an ability that only picks a target, or whose result the player never learns:
   // folded away unless something was written. Undecided fields leave it open, for the storyteller to write.
   return !form.rows.length || results.some((field) => field.told !== false)
     ? body
-    : `<details class="story-guide-fold" data-details-key="${escapeHtml(`story-night:message:${item.player.id}:${item.role.id}`)}"${isBlank(message) ? "" : " open"}>
+    : `<details class="story-guide-fold" data-details-key="${escapeHtml(`story-night:message:${item.player.id}:${item.role.id}`)}"${isBlank(step.message) ? "" : " open"}>
         <summary>告知玩家（可选）</summary>
         ${body}
       </details>`;
 }
 
 // 爪牙信息, 恶魔信息. The bluffs are the storyteller's own three (恶魔伪装 in the grimoire), to be filled in here as well.
-function renderInfoStep({ role, info }, game, step, index) {
+function renderInfoStep(item, game, step, index) {
+  const { role, info } = item;
   const status = { done: "已确认", skip: "已跳过" }[step.status];
   const change = describeInfoChange({ info }, step);
   const shown = getInfoMessage({ info }, step);
@@ -467,7 +477,7 @@ function renderInfoStep({ role, info }, game, step, index) {
           <p class="story-guide-note" data-bluff-note>${escapeHtml(describeBluffs(game))}</p>
         </div>`
       : ""}
-    ${renderMessageBox(step.message, change ? "" : info.message, placeholder, shown)}
+    ${renderMessageBox(game, item, step, change ? "" : info.message, placeholder, shown)}
   `;
 }
 
@@ -546,7 +556,7 @@ function renderStep(item, game, step, index, markRows, restingReason) {
     ${renderMarkRows(markRows)}
     ${renderSelfKill(item, game)}
     ${renderMarkHint(item)}
-    ${renderToldMessage(item, form, step.message, formatToldMessage(form))}
+    ${renderToldMessage(game, item, form, step, formatToldMessage(form))}
   `;
 }
 
@@ -796,6 +806,17 @@ export function runNightGuide(game, action, button) {
     const message = root.querySelector("[data-message-text]")?.value || "";
     if (isBlank(message)) window.alert("请先填写实际告知内容。");
     else showToldMessage(message);
+    return "";
+  }
+
+  if (action === "guide-phone" || action === "guide-phone-recall") {
+    const { items, keys, saved } = readNight(game);
+    const item = items[keys.indexOf(root.dataset.step)];
+    const step = saved.steps?.[root.dataset.step] || {};
+    const message = root.querySelector("[data-message-text]")?.value || "";
+    if (!item) return "";
+    if (action === "guide-phone" && isBlank(message)) window.alert("请先填写实际告知内容。");
+    else usePhone(game, action === "guide-phone" ? "send" : "recall", describeForPhone(item, step, getToldMessage(item, game, step), message));
     return "";
   }
 
