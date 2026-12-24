@@ -19,10 +19,10 @@ const read = (file) => fs.readFileSync("supabase/migrations/" + file, "utf8");
 const migration = process.argv[2] ? fs.readFileSync(process.argv[2], "utf8") : read(VOTES);
 const docs = fs.readFileSync("docs/rooms.md", "utf8");
 const rollbackOf = (name) => docs.match(new RegExp(`<!-- rollback:${name} -->\\s*\`\`\`sql\\r?\\n([\\s\\S]*?)\`\`\``))[1];
-/** docs/rooms.md 里的确认语句，照原样执行：[说书人的函数, 手机的函数]。 */
+/** docs/rooms.md 里的确认语句，照原样执行：[说书人的函数, 手机的函数, 圆桌的字段是这一份里的]。 */
 const ready = async () => {
   const [row] = await admin(docs.match(/select to_regprocedure\('public\.notes_room_floor[^;]*;/)[0]);
-  return [row.floor_ready, row.play_ready];
+  return [row.floor_ready, row.play_ready, row.board_ready];
 };
 const user = (n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
 const HOST = 1, OTHER = 2, ANON = 0;
@@ -75,7 +75,7 @@ const people = (order = [1, 2, 3, 4, 5]) => order.map((who, index) =>
 const board = (players, day = true, number = 1) => ({ day, number, highest: 0, threshold: 3, end: 0, left: 0, players });
 const id = () => crypto.randomUUID();
 /** 圆桌上留哪些字段的那个函数，不看换行和缩进。 */
-const boardFilter = async () => (await admin("select prosrc from pg_proc where oid = 'room_private.public_board(jsonb)'::regprocedure"))[0].prosrc.replace(/\s+/g, " ").trim();
+const boardFilter = async () => (await admin("select prosrc from pg_proc where oid = to_regprocedure('room_private.public_board(jsonb)')"))[0]?.prosrc.replace(/\s+/g, " ").trim();
 let filterBefore; // 执行这一份之前的
 const MARKS = { by: [], of: [], travellers: [] };
 
@@ -432,6 +432,8 @@ const checks = {
     const again = await st.ballot(4, { id: first.id });
     assert.deepEqual([again.refused, again.ballot.target], [undefined, "secret-2"], "the same id is the same ballot");
     await st.host("lock", { id: first.id });
+    const locked = await st.ballot(2, { id: first.id });
+    assert.deepEqual([locked.refused, locked.ballot.id, locked.ballot.state], [undefined, first.id, "locked"], "sent again after it was locked: it is still going on");
     assert.equal((await st.ballot(3)).refused, "busy");
     await st.host("cancel", { id: first.id });
     const cancelled = await st.ballot(3, { id: first.id });
@@ -662,9 +664,10 @@ const checks = {
     const marked = structuredClone(plain);
     Object.assign(marked[1], { today: true, why: "处女" });
     Object.assign(marked[2], { today: false });
-    Object.assign(marked[3], { today: null, trueRole: "小恶魔" });
+    Object.assign(marked[3], { today: null, trueRole: "小恶魔", name: "丁".repeat(81) });
     await st.publish(marked);
     before.players[1].today = true;
+    before.players[3].name = "丁".repeat(80);
     for (const n of [ANON, GUEST[0], GUEST[3]]) assert.deepEqual(await seen(n), before, "大家看到的一样：" + n);
     assert.deepEqual((await guest(ANON, "state", st.room)).board, before, "还没刷新的旧手机也读得到，多的一项它不看");
     // 前面那一份单独重跑：这一项没有了，别的照常；再跑一次这一份就好。
@@ -695,6 +698,7 @@ const checks = {
       union all select c.relname from pg_class c where c.relname in ('floors','calls','ballots','hands')`);
     assert.deepEqual(await left(), []);
     assert.equal(await boardFilter(), filterBefore, "圆桌的字段也改回去了");
+    assert.deepEqual(await ready(), [false, false, false]);
     await run(migration);
     await st.open();
     assert.equal((await st.nominate(GUEST[0], 2)).call.state, "pending");
@@ -706,6 +710,8 @@ const checks = {
     for (const [name, files] of [["room_letters", [LETTERS, TELLS]], ["room_seats", [SEATS, LETTERS, TELLS]]]) {
       await run(rollbackOf(name));
       assert.deepEqual(await left(), [], name);
+      assert.equal(await boardFilter(), name === "room_seats" ? undefined : filterBefore, name + "：圆桌的字段也回到座位那一份里的样子");
+      assert.deepEqual(await ready(), [false, false, false], name);
       for (const file of files) await run(read(file));
       await run(migration);
     }
@@ -733,7 +739,7 @@ async function prepare() {
   const [seats, letters, tells] = [/请先执行 20261224000000_room_seats\.sql（座位）、20261225000000_room_letters\.sql/, /请先执行 20261225000000_room_letters\.sql（手机发身份）和 20261226000000/,
     /请先执行 20261226000000_room_notes_tells\.sql（自己的对局和夜间信息），再执行这一份/];
   await refuses(seats);
-  assert.deepEqual(await ready(), [false, false], "确认语句：什么也没执行，也不报错");
+  assert.deepEqual(await ready(), [false, false, false], "确认语句：什么也没执行，也不报错");
   for (const file of fs.readdirSync("supabase/migrations").sort()) {
     if (!file.includes("purge") && file < SEATS) await db.exec(read(file));
   }
@@ -743,7 +749,7 @@ async function prepare() {
   await db.exec(read(LETTERS));
   await refuses(tells);
   await db.exec(read(TELLS));
-  assert.deepEqual(await ready(), [false, false], "确认语句：这一份还没执行");
+  assert.deepEqual(await ready(), [false, false, false], "确认语句：这一份还没执行");
   filterBefore = await boardFilter();
   // 就算数据库默认把新表开放给大家，这几张表也没人能直接读。
   await run("alter default privileges in schema room_private grant all on tables to anon, authenticated;");
@@ -754,7 +760,11 @@ async function prepare() {
   await phone(GUEST[0], "claim", room, { seat: 1, name: "甲", layout: 1 });
   await phone(GUEST[0], "save", room, { memo: "升级前写的" });
   await run(migration);
-  assert.deepEqual(await ready(), [true, true], "确认语句：执行好了");
+  assert.deepEqual(await ready(), [true, true, true], "确认语句：执行好了");
+  await run(read(SEATS));
+  assert.deepEqual(await ready(), [true, true, false], "确认语句：单独重跑「座位」，圆桌的字段变回去了");
+  await run(migration);
+  assert.deepEqual(await ready(), [true, true, true], "确认语句：再执行一次这一份就好");
   const act = (action, payload) => floor(HOST, action, room, { page: "tab-1", turn: ++next.turn, ...payload });
   const ballot = id();
   await act("open", { day: 1, marks: MARKS });

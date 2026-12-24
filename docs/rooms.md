@@ -169,6 +169,18 @@ drop function if exists room_private.role_letter(jsonb);
 drop function if exists room_private.take_turn(uuid,text,bigint);
 drop table if exists room_private.letters, room_private.sendings;
 alter table public.notes_seats drop column if exists sure;
+-- 圆桌上的字段改回「座位」那一份里的样子。
+create or replace function room_private.public_board(snapshot jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+  select jsonb_build_object('day',(snapshot->>'day')::boolean,'number',(snapshot->>'number')::int,
+    'highest',(snapshot->>'highest')::int,'threshold',(snapshot->>'threshold')::int,
+    'end',(snapshot->>'end')::bigint,'left',(snapshot->>'left')::bigint,
+    'nomination',case when snapshot->'nomination'->>'to' is not null then
+      jsonb_build_object('from',(snapshot#>>'{nomination,from}')::int,'to',(snapshot#>>'{nomination,to}')::int,
+        'votes',(snapshot#>>'{nomination,votes}')::int) end,
+    'players',(select jsonb_agg(jsonb_build_object('seat',(p->>'seat')::int,'name',left(p->>'name',80),
+      'dead',(p->>'dead')::boolean,'vote',(p->>'vote')::boolean)) from jsonb_array_elements(snapshot->'players') p));
+$$;
 notify pgrst, 'reload schema';
 commit;
 ```
@@ -269,12 +281,15 @@ commit;
 
 1. 先确认执行过前三份：`20261224000000_room_seats.sql`（座位）、`20261225000000_room_letters.sql`（手机发身份）、`20261226000000_room_notes_tells.sql`（自己的对局和夜间信息）。少了哪一份，这一份会报错说明，什么也不改。
 2. 在没人开局时，到 Supabase SQL Editor 里执行整份 `20261227000000_room_votes.sql`。它是一个事务，可以重复执行，开着的房间、认领、笔记、发过的身份和夜间信息都保留。报 `deadlock detected` 或等锁超时（`lock timeout`）就过一会儿重跑，不会留下一半。
-3. 确认生效，两列都应为 true：
+3. 确认生效，三列都应为 true：
 
    ```sql
    select to_regprocedure('public.notes_room_floor(text,uuid,jsonb)') is not null as floor_ready,
-          to_regprocedure('public.notes_room_play(text,uuid,jsonb)') is not null as play_ready;
+          to_regprocedure('public.notes_room_play(text,uuid,jsonb)') is not null as play_ready,
+          coalesce(pg_get_functiondef(to_regprocedure('room_private.public_board(jsonb)')) like '%today%', false) as board_ready;
    ```
+
+   只有 `board_ready` 是 false，就是之后又单独重跑过「座位」那一份：再执行一次这一份就好。
 
    然后**说书人的页面和每台开着房间的手机都要刷新**，原因同「座位」。刷新后，白天的「时间线」里「新增提名」下面出现「开放手机提名」（至少有一个座位认领了才有），就是生效了。
 

@@ -848,6 +848,12 @@ const OPEN = { open: true, marks: { by: [], of: [], travellers: [] } };
 const BALLOT = { id: "b1", from: 1, to: 5, exile: false, state: "open" };
 
 /** 坐在 number 号的手机。room.floor 是服务器会说的 floor，测试直接改；hand、nominate、withdraw 照服务器的规则改它。 */
+/** 数据库对一次举手的规则（notes_room_play 的 hand），真正的那份由 scripts/check-room-votes.mjs 检查。 */
+function raiseHand(ballot, { up, version }) {
+  if (ballot.version === version) Object.assign(ballot, { up, version: version + 1 });
+  else if (ballot.version !== version + 1 || ballot.up !== up) return "stale";
+}
+
 async function openPhone(t, number = 2, floor = { open: false }) {
   const mine = { claim: "claim-" + number, seat: number, name: players[number - 1].name, team: false, mark: "m", memo: "" };
   const say = (more = {}) => () => ({ board: table, mine, ...more });
@@ -868,8 +874,7 @@ async function openPhone(t, number = 2, floor = { open: false }) {
     state: say(),
     hand: act(({ ballot, up, version }, seen) => {
       if (seen.ballot?.id !== ballot || seen.ballot.state !== "open") return "late";
-      if (seen.ballot.version === version) Object.assign(seen.ballot, { up, version: version + 1 });
-      else if (seen.ballot.version !== version + 1 || seen.ballot.up !== up) return "stale";
+      return raiseHand(seen.ballot, { up, version });
     }),
     nominate: act(({ id, seat }, seen) => {
       if (seen.call?.id === id) return;
@@ -993,6 +998,148 @@ test("收回提名没等到回答，再按一次：写已经收回，不说是�
   await page.press("votes-withdraw");
   assert.deepEqual([page.sent("withdraw").length, page.canNominate()], [2, true]);
   assert.doesNotMatch(page.note(), /说书人|没有确认/);
+});
+
+test("举手卡在路上，改按放下，刷新时看着已经是放下的：还是要送一次，晚到的举手才不算", async (t) => {
+  for (const raised of [false, true]) {
+    const page = await openPhone(t, 2, { open: false, ballot: { ...BALLOT, up: raised, version: 3 } });
+    const { hand } = page.room.answers;
+    let fail, late;
+    page.room.answers.hand = (body) => new Promise((resolve, reject) => {
+      late = () => hand(body);
+      fail = () => reject(new TypeError("Failed to fetch"));
+    });
+    await page.raise();
+    await page.raise(); // 上一次还没结束，先不送
+    assert.equal(page.sent("hand").length, 1);
+    page.room.answers.hand = hand;
+    fail();
+    await page.settle();
+    await page.tick(); // 等着重试的时候刷新了一次：服务器上和他想要的一样
+    await page.tick(); // 重试
+    assert.deepEqual(page.sent("hand").map(({ up, version }) => [up, version]), [[!raised, 3], [raised, 3]]);
+    assert.equal(late().floor.refused, "stale");
+    await page.tick();
+    assert.deepEqual([page.room.floor.ballot.up, page.hand(), page.note()],
+      [raised, raised ? "放下手" : "举手", raised ? "你举着手，锁定之前可以放下。" : "你没有举手。"]);
+  }
+});
+
+test("没等到回答、其实已经送到了：刷新时看到就好，不多送一次；上一次举手没等到的，不算在这一次里", async (t) => {
+  const page = await openPhone(t, 2, { open: false, ballot: { ...BALLOT, up: false, version: 0 } });
+  const { hand } = page.room.answers;
+  page.room.answers.hand = (body) => {
+    hand(body);
+    throw new TypeError("Failed to fetch");
+  };
+  await page.raise();
+  await page.tick();
+  assert.equal(page.note(), "你举着手，锁定之前可以放下。");
+  await page.tick(); // 重试
+  assert.equal(page.sent("hand").length, 1);
+
+  // 上一次举手的还没回答，这一次已经开始：按了又放下，什么也不用送
+  const next = await openPhone(t, 2, { open: false, ballot: { ...BALLOT, up: false, version: 0 } });
+  let fail;
+  next.room.answers.hand = () => new Promise((resolve, reject) => { fail = () => reject(new TypeError("Failed to fetch")); });
+  await next.raise();
+  next.room.floor.ballot = { ...BALLOT, id: "b2", up: false, version: 0 };
+  await next.tick();
+  await next.raise();
+  await next.raise();
+  fail();
+  await next.settle();
+  await next.tick();
+  await next.tick();
+  assert.deepEqual([next.sent("hand").length, next.hand(), next.note()], [1, "举手", "你没有举手。"]);
+});
+
+// 很差的网络：来回都可能慢到二十秒，或者干脆丢了；手机十二秒没等到就算失败，那次却可能还在路上。时间是假的，种子固定。
+test("很差的网络下随便按几下：最后总是他最后按的那样，也不会说成别的页面改过", async (t) => {
+  const { load } = await phone.openRoom(t);
+  const { createVotes } = await load("rooms/guest-votes.js");
+  let seed = 169, now = 0, events = [], timers = 0;
+  const random = () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 2 ** 32;
+  };
+  const at = (ms, run) => {
+    timers += 1;
+    events.push({ id: timers, time: now + ms, run });
+    return timers;
+  };
+  t.mock.method(performance, "now", () => now);
+  t.mock.method(Date, "now", () => now);
+  Object.assign(global, { setTimeout: (run, ms) => at(ms, run), clearTimeout: (id) => { events = events.filter((event) => event.id !== id); } });
+
+  async function play() {
+    now += 1000;
+    const begin = now;
+    events = [];
+    const ballot = { ...BALLOT, up: false, version: 0 };
+    const nodes = new Map();
+    const find = (name) => nodes.get(name) || nodes.set(name, { textContent: "", hidden: false, disabled: false }).get(name);
+    const isBad = () => now - begin < 40000;
+    // 一段路要多久；Infinity 是丢了。写操作去的路上最容易卡住，刷新大多很快。
+    const trip = (stuck) => (!isBad() || random() > stuck ? 40 + random() * 300 : random() < 0.15 ? Infinity : 8000 + random() * 12000);
+    const post = (run, stuck) => new Promise((resolve, reject) => {
+      at(12000, () => reject(new TypeError("aborted")));
+      const there = trip(stuck);
+      if (there < Infinity) at(there, () => {
+        const answer = structuredClone({ ...run(), board: table });
+        const back = trip(0.15);
+        if (back < Infinity) at(back, () => resolve(answer));
+      });
+    });
+    // 和 guest.js 一样：同时在路上的刷新，回答比写操作晚就不用了；没写完也照样刷新。
+    let round = 0, claims = 0;
+    const mine = { claim: "claim-2", seat: 2 };
+    const votes = createVotes(find, async (action, payload) => {
+      claims += Number(payload.claim !== mine.claim);
+      try {
+        const seen = await post(() => {
+          const refused = raiseHand(ballot, payload);
+          return { floor: { open: false, ballot, ...(refused ? { refused } : {}) } };
+        }, 0.6);
+        votes.take(mine, seen);
+        return seen;
+      } finally { round += 1; }
+    });
+    const poll = async () => {
+      const asked = round;
+      try {
+        const seen = await post(() => ({ floor: { open: false, ballot } }), 0.1);
+        if (asked === round) votes.take(mine, seen);
+      } catch { /* 下次再看 */ }
+      at(1000, poll);
+    };
+    votes.take(mine, { board: table, layout: 1, floor: { open: false, ballot: { ...ballot } } });
+    void poll();
+    let last = false, blamed = false;
+    for (let count = 1 + Math.floor(random() * 5), time = 500; count; count -= 1) {
+      at(time += random() < 0.5 ? 400 + random() * 2500 : random() * 14000, () => {
+        find("votes-hand").onclick();
+        last = find("votes-hand").textContent === "放下手";
+      });
+    }
+    while (events.length && now - begin < 100000) {
+      const next = events.reduce((first, event) => (event.time < first.time ? event : first));
+      events.splice(events.indexOf(next), 1);
+      now = next.time;
+      next.run();
+      await new Promise(setImmediate);
+      blamed ||= /另一个页面/.test(find("votes-note").textContent);
+    }
+    votes.stop();
+    assert.equal(claims, 0);
+    return { isWrong: ballot.up !== last || (find("votes-hand").textContent === "放下手") !== last, blamed };
+  }
+  const games = [];
+  for (let index = 0; index < 600; index += 1) games.push(await play());
+  const total = (name) => games.reduce((sum, game) => sum + Number(game[name]), 0);
+  assert.deepEqual([total("isWrong"), total("blamed")], [0, 0]);
 });
 
 test("举手：按下去马上显示，送到了再写明；放下；锁定后写明算的是什么；正在举手时看得勤", async (t) => {

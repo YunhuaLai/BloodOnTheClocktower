@@ -65,7 +65,9 @@ export function createVotes(find, ask) {
     } else if (want && ballot.state !== "open") {
       if (ballot.up !== want.up) tell("没赶上说书人锁定，刚才那一下没有算进去。请当面告诉他。");
       want = null;
-    } else if (want && ballot.up === want.up && !sending) want = null;
+    } else if (want && ballot.up === want.up && !sending && !(unheard?.ballot === ballot.id && unheard.version === ballot.version)) {
+      want = null; // 已经是他要的样子。没等到回答的那一次改的正是这一版时不算：它可能还在路上，要照样送一次，把版本顶上去
+    }
     if (draft && floor?.call?.id === draft.id) {
       draft = null; // 其实送到了
       said = "";
