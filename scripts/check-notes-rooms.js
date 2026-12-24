@@ -1,7 +1,11 @@
-// NODE_PATH must contain @electric-sql/pglite. No remote connections.
-const { PGlite } = require("@electric-sql/pglite");
+// From the repository root, run npm install --prefix tmp/social-test @electric-sql/pglite@0.6.3
+// then node scripts/check-notes-rooms.js. Only an in-memory database is used.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const { createRequire } = require("node:module");
+const path = require("node:path");
+// NODE_PATH is still searched when tmp/social-test has no copy.
+const { PGlite } = createRequire(path.join(__dirname, "../tmp/social-test/package.json"))("@electric-sql/pglite");
 async function run() {
   const db = new PGlite();
   const id = n => "00000000-0000-4000-8000-00000000000" + n;
@@ -40,6 +44,7 @@ async function run() {
     await login(3,true);
     await assert.rejects(room("claim",1),/duplicate/);
     assert.equal((await room("claim",2)).memo,"");
+    await room("save",null,"other");
     await assert.rejects(db.query("select * from notes_seats"),/permission/);
     await assert.rejects(room("close"),/account/);
     await login(2,true);
