@@ -1,6 +1,6 @@
 import { seatingOf } from "./seating.js";
 import { deadSeatsAt } from "./timeline.js";
-import { hasEvil, hasMinion, isDemon, viewAt } from "./worlds.js";
+import { hasEvil, hasMinion, isDemon, sidesOf, viewAt } from "./worlds.js";
 
 function countMatching(items, predicate) {
   return items.reduce((count, item) => count + (predicate(item) ? 1 : 0), 0);
@@ -121,6 +121,10 @@ function nearestEvilDirection(world, sourceSeat, playerCount, arc) {
 // - a minion/demon seat when the role pool has no other role of that type.
 // A traveller holds the traveller character they claim, and no other.
 function seatHasRole(role, seat, world, context) {
+  if (world.character?.seat === Number(seat) && world.registeredSeat !== Number(seat)) {
+    return world.character.role.id === role?.id ? "yes" : "no";
+  }
+
   const onlyRole = (roles) => roles?.length === 1 && roles[0].id === role.id;
   if (role?.type === "demon" || role?.type === "minion") {
     const holdsType = role.type === "demon" ? isDemon(world, seat) : hasMinion(world, seat);
@@ -152,6 +156,10 @@ function seatHasRole(role, seat, world, context) {
 
 // The same for a character type ("都不是镇民").
 function seatHasRoleType(type, seat, world, context) {
+  if (world.character?.seat === Number(seat) && world.registeredSeat !== Number(seat)) {
+    return world.character.role.type === type ? "yes" : "no";
+  }
+
   if (type === "demon" || type === "minion") {
     return (type === "demon" ? isDemon(world, seat) : hasMinion(world, seat)) ? "yes" : "no";
   }
@@ -221,9 +229,11 @@ function assessObservation(observation, worldOrView, context) {
       }
       const answer = observation.role ? hasRole(observation.role, target) : "yes";
       return {
-        // The recorded character is not questioned, unless the view takes the seat for the drunk or it is a
-        // traveller's: theirs is public.
-        canBeTrue: answer !== "no" || (world.drunkSeat !== Number(target) && !seating.traveller(target)),
+        // The recorded character is not questioned, unless the view takes the seat for the drunk or somebody
+        // else, or it is a traveller's: theirs is public.
+        canBeTrue:
+          answer !== "no" ||
+          (![world.drunkSeat, world.character?.seat].includes(Number(target)) && !seating.traveller(target)),
         canBeFalse: answer !== "yes" || evilAt(target) === "maybe",
       };
     }
@@ -333,7 +343,82 @@ function canBeFalse(observation, worldOrView, context) {
   return assessObservation(observation, worldOrView, context).canBeFalse;
 }
 
+// The characters a statement places: true when one of `seats` holds `role`, for any of the entries.
+function placedCharacters(observation) {
+  const { kind, role, goodRole, evilRole, targets, targetSeat } = observation;
+  const isGoodRole = ["townsfolk", "outsider"].includes(role?.type);
+  const placed = {
+    role_in_group: () => [{ role, seats: targets }],
+    role_at_seat: () => [{ role, seats: [targetSeat] }],
+    role_at_day_execution: () => [{ role, seats: [targetSeat] }],
+    // A good player with an evil character is a slip of the pen (assessObservation does not question it either).
+    good_player: () => (isGoodRole ? [{ role, seats: [targetSeat] }] : []),
+    // A wrong guess places nobody.
+    role_guess: () => (observation.value ? [{ role, seats: [targetSeat] }] : []),
+    either_role: () => [
+      { role: goodRole, seats: [targetSeat] },
+      { role: evilRole, seats: [targetSeat] },
+    ],
+  }[kind];
+  return (placed?.() || []).filter((entry) => entry.role);
+}
+
+// See supposedHolders; `world` is one side of a view.
+function holdersIn(placed, world, context) {
+  const holders = [];
+  for (const { role, seats } of placed) {
+    for (const seat of seats.map(Number)) {
+      const answer = seatHasRole(role, seat, world, context);
+      if (answer === "no") {
+        continue;
+      }
+      if (answer === "yes" || role.type === "demon" || world.registeredSeat === seat || seatingOf(context).traveller(seat)) {
+        return null;
+      }
+      if (role.type === "minion") {
+        holders.push({ role, seat });
+        continue;
+      }
+
+      const isDrunkRole = context.effects?.selfMalfunction?.some((effect) => effect.role.id === role.id);
+      const claimed = context.seatInfo?.get(seat)?.role;
+      if (world.drunkSeat === seat && !isDrunkRole) {
+        continue;
+      }
+      if (world.drunkSeat === seat || !["townsfolk", "outsider"].includes(claimed?.type)) {
+        return null;
+      }
+      holders.push({ role, seat });
+    }
+  }
+  return holders;
+}
+
+/**
+ * Who would have to hold which character for a statement that can be true (checkObservation) to be true:
+ * [{ role, seat }], any one of them. null when that takes nothing worth mentioning: it is no statement
+ * about a character, somebody claims the character, or somebody who claims nothing may hold it.
+ * - a good player who claims another good character. The drunk always does, without lying;
+ * - a minion, who then is that minion character and no other.
+ * Which demon it is, and how somebody registers, is not asked here.
+ */
+function supposedHolders(observation, worldOrView, context) {
+  const placed = placedCharacters(observation);
+  if (!placed.length) {
+    return null;
+  }
+
+  const sides = sidesOf(viewAt(worldOrView, observation.phase)).map((side) => holdersIn(placed, side, context));
+  if (sides.includes(null)) {
+    return null;
+  }
+  const [holders, others = []] = sides;
+  const isNew = ({ role, seat }) => !holders.some((holder) => holder.seat === seat && holder.role.id === role.id);
+  return [...holders, ...others.filter(isNew)];
+}
+
 export {
   canBeFalse,
   checkObservation,
+  supposedHolders,
 };

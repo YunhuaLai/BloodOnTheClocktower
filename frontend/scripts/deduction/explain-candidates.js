@@ -2,13 +2,13 @@
 // observation, the observations a chosen hypothesis would contradict, the drunks the
 // hard constraints require, the succession mechanism a variant needs, and the setups worth trying.
 import { constrain } from "./scenario.js";
-import { canBeFalse, checkObservation } from "./checkers.js";
+import { canBeFalse, checkObservation, supposedHolders } from "./checkers.js";
 import { checkHardConstraints } from "./constraints.js";
-import { Problem } from "./explain-problem.js";
+import { COSTS } from "./costs.js";
+import { Problem, drunkDescriptor } from "./explain-problem.js";
 import { seatMask } from "./holders.js";
-import { Malfunctions } from "./malfunction-sources.js";
 import { seatingOf } from "./seating.js";
-import { drunkView, hasEvil, initialMinionSeats, registrationView, sidesOf, viewAt } from "./worlds.js";
+import { characterView, drunkView, hasEvil, initialMinionSeats, registrationView, sidesOf, viewAt } from "./worlds.js";
 
 function phaseLabel(phase) {
   return phase ? `第${phase.number}${phase.type === "night" ? "夜" : "天"}` : "";
@@ -133,12 +133,59 @@ function targetCandidates(problem, observation, world, context, accepts) {
         !hasEvil(world, target) &&
         accepts(drunkView(view, target))
       ) {
-        candidates.push(problem.hypothesis({ id: `drunk:${target}`, kind: "drunk", seat: target }));
+        candidates.push(problem.hypothesis(drunkDescriptor(target)));
       }
     });
   }
 
   return candidates;
+}
+
+function isDrunkRole(role, context) {
+  return Boolean(context.effects?.selfMalfunction?.some((effect) => effect.role.id === role.id));
+}
+
+// Whether the information holds in `view` with everybody who they say they are.
+function holdsAsClaimed(observation, view, context) {
+  return checkObservation(observation, view, context) && !supposedHolders(observation, view, context);
+}
+
+/**
+ * Who may hold the character some information names, of the `holders` that would make it hold (checkers.js
+ * supposedHolders): a minion, who is that one then, the drunk, or a good player who claims another character.
+ * If somebody else who is good claims it, they are the drunk or somebody else in turn (addClaimants).
+ */
+function holderCandidates(problem, holders, context) {
+  const { world, absentRoles } = problem;
+  return holders.flatMap(({ role, seat }) => {
+    const holder = { id: `holder:${role.id}:${seat}`, kind: "holder", seat, role };
+    if (role.type === "minion") {
+      return absentRoles?.has(role.id)
+        ? []
+        : [problem.hypothesis({ ...holder, price: 0, minionRole: { roleId: role.id, pin: seat } })];
+    }
+
+    const drunkOf = (info) =>
+      info.canBeDrunk && problem.maxDrunks > 0 ? [problem.hypothesis(drunkDescriptor(info.seat))] : [];
+    if (isDrunkRole(role, context) && context.seatInfo.get(seat).canBeDrunk) {
+      return drunkOf(context.seatInfo.get(seat));
+    }
+
+    const claimants = [...context.seatInfo.values()].filter(
+      (info) => info.seat !== seat && info.role?.id === role.id && !hasEvil(world, info.seat),
+    );
+    claimants.forEach(drunkOf);
+    const hidesOutsider = role.type === "outsider" && context.seatInfo.get(seat).role.type === "townsfolk";
+    return [
+      problem.hypothesis({
+        ...holder,
+        price: COSTS.concealedCharacter,
+        limit: `character:${seat}`,
+        liars: hidesOutsider ? [seat] : [],
+        claimants: claimants.map((info) => info.seat),
+      }),
+    ];
+  });
 }
 
 // The world as the source's ability sees it when `target` is its red herring.
@@ -203,7 +250,7 @@ function ruleCandidates(problem, observation, context, view = problem.world) {
 function drunkCandidates(problem, observation, context) {
   const seat = Number(observation.sourceSeat);
   return context.seatInfo.get(seat)?.canBeDrunk && problem.maxDrunks > 0
-    ? [problem.hypothesis({ id: `drunk:${seat}`, kind: "drunk", seat })]
+    ? [problem.hypothesis(drunkDescriptor(seat))]
     : [];
 }
 
@@ -226,7 +273,7 @@ function unexplained(problem, observation) {
   return problem.hypothesis({ id: `unexplained:${observation.id}`, kind: "unexplained", seat });
 }
 
-// What could explain an observation that is false in this world.
+// What could explain an observation that is false in this world, or takes a holder nobody can be.
 function failureCandidates(problem, observation, world, context) {
   const info = context.seatInfo.get(Number(observation.sourceSeat));
   return [
@@ -234,7 +281,7 @@ function failureCandidates(problem, observation, world, context) {
     ...herringCandidates(problem, observation, world, context, (target) =>
       checkObservation(observation, herringView(world, observation, info, target), context),
     ),
-    ...targetCandidates(problem, observation, world, context, (view) => checkObservation(observation, view, context)),
+    ...targetCandidates(problem, observation, world, context, (view) => holdsAsClaimed(observation, view, context)),
     ...ruleCandidates(problem, observation, context),
     unexplained(problem, observation),
   ];
@@ -247,30 +294,38 @@ function failureCandidates(problem, observation, world, context) {
  *   false needs a source who is no townsfolk (the drunk) or a target that reads differently. What an
  *   ability did (`information: false`: whether the Slayer's target died) is not information;
  * - a red herring registers every night, so an answer that denies it needs a malfunction that night;
- * - the drunk is not the character they claim, whoever else learnt about it. Under a Vortox that may
- *   in turn make another townsfolk's information true, which takes both hypotheses to go wrong.
+ * - the drunk is not the character they claim, whoever else learnt about it, and neither is the holder of
+ *   another one. Under a Vortox that may in turn make another townsfolk's information true, which takes both
+ *   hypotheses to go wrong.
  * New hypotheses may contradict more, so the catalogue is walked while it grows.
+ * supposed: the part of `held` that takes a holder, and who that may be. It has an item already, which no such
+ * hypothesis covers for a player who is somebody else.
  */
-function addContradictions(problem, goodFailures, held, world, context) {
+function addContradictions(problem, goodFailures, held, supposed, world, context) {
   const all = [...goodFailures, ...held];
   const underRule = all.filter((observation) => isTownsfolkInformation(observation, context));
 
-  // The rule and the drunk together: information that could be false, were `drunk` who they claim.
-  const addDrunkUnderRule = (rule, drunk) => {
-    const seat = problem.hypotheses[drunk].seat;
-    aboutCharacterOf(underRule, seat)
+  // How the world reads when the player of hypothesis `index` is not who they claim.
+  const unmasked = (index, view) => {
+    const { kind, seat, role } = problem.hypotheses[index];
+    return kind === "drunk" ? drunkView(view, seat) : characterView(view, seat, role);
+  };
+
+  // The rule and such a player together: information that could be false, were they who they claim.
+  const addMaskUnderRule = (rule, mask) => {
+    aboutCharacterOf(underRule, problem.hypotheses[mask].seat)
       .filter((observation) => mayBeFalse(problem, observation, context))
-      .filter((observation) => !canBeFalse(observation, drunkView(viewAt(world, observation.phase), seat), context))
+      .filter((observation) => !canBeFalse(observation, unmasked(mask, viewAt(world, observation.phase)), context))
       .forEach((observation) => {
         problem.addItem({
           observation,
           seat: Number(observation.sourceSeat),
           need: 1,
-          when: [rule, drunk],
+          when: [rule, mask],
           candidates: [
             ...drunkCandidates(problem, observation, context),
             ...targetCandidates(problem, observation, world, context, (view) =>
-              canBeFalse(observation, drunkView(view, seat), context),
+              canBeFalse(observation, unmasked(mask, view), context),
             ),
             unexplained(problem, observation),
           ],
@@ -279,12 +334,12 @@ function addContradictions(problem, goodFailures, held, world, context) {
   };
 
   const rules = [];
-  const drunks = [];
+  const masks = [];
   for (let index = 0; index < problem.hypotheses.length; index += 1) {
     const { kind, seat, target } = problem.hypotheses[index];
     if (kind === "rule") {
       rules.push(index);
-      drunks.forEach((drunk) => addDrunkUnderRule(index, drunk));
+      masks.forEach((mask) => addMaskUnderRule(index, mask));
       underRule
         .filter((observation) => !mayBeFalse(problem, observation, context))
         .forEach((observation) => {
@@ -326,28 +381,49 @@ function addContradictions(problem, goodFailures, held, world, context) {
             ],
           });
         });
-    } else if (kind === "drunk") {
-      drunks.push(index);
-      rules.forEach((rule) => addDrunkUnderRule(rule, index));
-      const accepts = (observation, view) => checkObservation(observation, drunkView(view, seat), context);
+    } else if (kind === "drunk" || kind === "holder") {
+      masks.push(index);
+      rules.forEach((rule) => addMaskUnderRule(rule, index));
+      const accepts = (observation, view) => holdsAsClaimed(observation, unmasked(index, view), context);
       aboutCharacterOf(held, seat)
-        .filter((observation) => !accepts(observation, viewAt(world, observation.phase)))
+        .filter((observation) => !supposed.has(observation) && !accepts(observation, viewAt(world, observation.phase)))
         .forEach((observation) => {
+          const view = unmasked(index, viewAt(world, observation.phase));
+          const holders = checkObservation(observation, view, context) ? supposedHolders(observation, view, context) : [];
+          const truths = holderCandidates(problem, holders, context);
           problem.addItem({
             observation,
+            truths,
             seat: Number(observation.sourceSeat),
             need: 1,
             when: [index],
             candidates: [
+              ...truths,
               ...malfunctionCandidates(problem, observation, world, context),
-              ...targetCandidates(problem, observation, world, context, (view) => accepts(observation, view)),
-              ...ruleCandidates(problem, observation, context, drunkView(viewAt(world, observation.phase), seat)),
+              ...targetCandidates(problem, observation, world, context, (other) => accepts(observation, other)),
+              ...ruleCandidates(problem, observation, context, view),
               unexplained(problem, observation),
             ],
           });
         });
     }
   }
+}
+
+// Two good players are not one character: who claims the one that a holder hypothesis gives to somebody else is the
+// drunk, or conceals another one.
+function addClaimants(problem) {
+  const isOther = ({ kind, role }) => kind === "drunk" || (kind === "holder" && role.type !== "minion");
+  problem.hypotheses.slice().forEach(({ role, claimants }, index) => {
+    claimants?.forEach((claimant) => {
+      const others = problem.hypotheses.flatMap((other, position) =>
+        other.seat === claimant && isOther(other) ? [position] : [],
+      );
+      const text = `${claimant}号也自称${role.name}，暂时没有找到解释`;
+      const open = problem.hypothesis({ id: `unexplained:claim:${claimant}`, kind: "unexplained", seat: claimant, text });
+      problem.addItem({ claimant, seat: claimant, need: 1, when: [index], candidates: [...others, open] });
+    });
+  });
 }
 
 function successionCandidates(problem, world) {
@@ -371,9 +447,33 @@ function successionCandidates(problem, world) {
   );
 }
 
+// Whether the player of a holder hypothesis is one of those a requirement (constraints.js) looks for: with
+// another character than the claimed one, they make no duplicate, and count as what they are.
+function meetsRequirement({ kind, seat, role, liars }, { type, seats }) {
+  if (kind !== "holder" || role.type === "minion" || !seats.includes(seat)) {
+    return false;
+  }
+  return { duplicate_claim: true, townsfolk_count: liars?.length > 0, outsider_count: role.type === "townsfolk" }[type];
+}
+
+// Good players, not known which, who are not what they say: one for each that a count is off.
+function liarCandidates(problem, { type, need, lies }, { setupOption }) {
+  return Array.from({ length: lies ? need : 0 }, (_, number) =>
+    problem.hypothesis({
+      id: `liar:${type}:${number + 1}`,
+      kind: "liar",
+      seat: null,
+      price: COSTS.concealedCharacter,
+      roleName: setupOption.role.name,
+    }),
+  );
+}
+
 // goodFailures / held: the observations from good sources that are false / true in this world.
+// supposed: of the held ones that take a holder (checkers.js supposedHolders), who that may be.
+// told: what evil sources said that takes a holder, and who that may be. liars: those who lied anyway.
 // malfunctions: shared by the problems of one world, as it does not depend on the setup being tried.
-function buildProblem(world, goodFailures, held, constraints, context, malfunctions = new Malfunctions(world, context)) {
+function buildProblem(world, { goodFailures, held, supposed, told, liars }, constraints, context, malfunctions) {
   const goodPlayers = [...context.seatInfo.values()].filter((info) => !hasEvil(world, info.seat));
   // Whom the user supposes drunk or poisoned for this analysis (scenario.js): that goes before their mark.
   const assumed = new Set(
@@ -393,6 +493,7 @@ function buildProblem(world, goodFailures, held, constraints, context, malfuncti
     // Where there may be drunks, they are the outsiders nobody claims.
     hiddenOutsiders: context.effects?.selfMalfunction?.length ? 0 : constraints.missingOutsiders,
     successorSeat: world.succession ? world.succession.toSeat : null,
+    absentRoles: constraints.absentRoles,
   });
 
   goodFailures.forEach((observation) => {
@@ -402,6 +503,24 @@ function buildProblem(world, goodFailures, held, constraints, context, malfuncti
       need: 1,
       candidates: failureCandidates(problem, observation, world, context),
     });
+  });
+  supposed.forEach((seats, observation) => {
+    const holders = holderCandidates(problem, seats, context);
+    problem.addItem({
+      observation,
+      truths: holders,
+      seat: Number(observation.sourceSeat),
+      need: 1,
+      candidates: [...holders, ...failureCandidates(problem, observation, world, context)],
+    });
+  });
+
+  told.forEach((holders, observation) => {
+    const seat = Number(observation.sourceSeat);
+    const truths = holderCandidates(problem, holders, context);
+    const price = liars.has(seat) ? 0 : COSTS.evilFalseInfo;
+    const lie = problem.hypothesis({ id: `lie:${seat}`, kind: "lie", seat, price });
+    problem.addItem({ observation, truths, lie, seat, need: 1, candidates: [...truths, lie] });
   });
 
   // The only demon the script has makes townsfolk information false: the rule holds in every world.
@@ -415,7 +534,10 @@ function buildProblem(world, goodFailures, held, constraints, context, malfuncti
       requirement,
       seat: null,
       need: requirement.need,
-      candidates: requirement.eligible.map((seat) => problem.hypothesis({ id: `drunk:${seat}`, kind: "drunk", seat })),
+      candidates: [
+        ...requirement.eligible.map((seat) => problem.hypothesis(drunkDescriptor(seat))),
+        ...liarCandidates(problem, requirement, constraints),
+      ],
     });
   });
 
@@ -440,38 +562,53 @@ function buildProblem(world, goodFailures, held, constraints, context, malfuncti
 
   if (context.rules?.length) constrain(problem, world, context, constraints);
   // Last: every hypothesis above may contradict something.
-  addContradictions(problem, goodFailures, held, world, context);
+  addContradictions(problem, goodFailures, held, supposed, world, context);
+  addClaimants(problem);
+  problem.items
+    .filter((item) => item.requirement)
+    .forEach(({ requirement, candidates }) => {
+      problem.hypotheses.forEach((hypothesis, index) => {
+        if (meetsRequirement(hypothesis, requirement)) {
+          candidates.push(index);
+        }
+      });
+    });
   return problem.seal();
 }
 
 /**
  * The setups to try: the standard one, plus each setup modifier the pool has, when one could
  * matter (the standard setup breaks a count, needs drunks for its townsfolk claims, or has fewer
- * drunk slots than drunk roles). A minion modifier needs a minion seat.
+ * drunk slots than drunk roles, or information names the modifier). A minion modifier needs a minion seat.
+ * named: the ids of the minions that information names. trusted: those that a good player's does. Where no setup
+ * of such a modifier fits the claims, it is tried with good players who do not say who they are (allowLies).
+ * absentRoles: the minion modifiers, who are not in play in the standard setup.
  */
-function setupCandidates(world, context) {
+function setupCandidates(world, context, { named = new Set(), trusted = named } = {}) {
   const plain = { ...checkHardConstraints(world, context, null), setupOption: null };
   const candidates = [plain];
   const mayHelp =
     plain.violations.some((violation) => violation.type !== "dead_demon") ||
     plain.requirements.some((requirement) => requirement.type === "townsfolk_count") ||
     plain.maxDrunks < (context.effects?.selfMalfunction?.length || 0);
-  if (!mayHelp && !context.rules?.some(rule => rule.kind === "role")) {
-    return candidates;
+  const isAsked = context.rules?.some((rule) => rule.kind === "role");
+  const modifiers = (context.effects?.setupModifiers || []).filter(({ role }) => mayHelp || isAsked || named.has(role.id));
+  if (context.effects?.countsReliable !== false) {
+    const minions = (context.effects?.setupModifiers || []).filter(({ role }) => role.type === "minion");
+    plain.absentRoles = new Set(minions.map(({ role }) => role.id));
   }
-
-  (context.effects?.setupModifiers || []).forEach(({ role, outsiderDelta }) => {
+  modifiers.forEach(({ role, outsiderDelta }) => {
     if (role.type === "minion" && !initialMinionSeats(world).length) {
       return;
     }
 
-    outsiderDelta.forEach((delta) => {
-      const setupOption = { role, delta };
-      const constraints = { ...checkHardConstraints(world, context, setupOption), setupOption };
-      if (!constraints.violations.length) {
-        candidates.push(constraints);
-      }
-    });
+    const own = (options) =>
+      outsiderDelta
+        .map((delta) => ({ role, delta }))
+        .map((setupOption) => ({ ...checkHardConstraints(world, context, setupOption, options), setupOption }))
+        .filter(({ violations }) => !violations.length);
+    const fitting = own();
+    candidates.push(...(fitting.length || !trusted.has(role.id) ? fitting : own({ allowLies: true })));
   });
   return candidates;
 }

@@ -10,7 +10,7 @@ import { findClaimGroups } from "../frontend/scripts/deduction/constraints.js";
 import { COSTS } from "../frontend/scripts/deduction/costs.js";
 import { collectEffects } from "../frontend/scripts/deduction/effects.js";
 import { buildSeatInfo, explainWorld } from "../frontend/scripts/deduction/explain.js";
-import { Problem, hypothesisCost } from "../frontend/scripts/deduction/explain-problem.js";
+import { Problem, drunkDescriptor, hypothesisCost } from "../frontend/scripts/deduction/explain-problem.js";
 import { solveCover } from "../frontend/scripts/deduction/explain-solver.js";
 import { malfunctionsBy } from "../frontend/scripts/deduction/malfunction-sources.js";
 import { extractObservations } from "../frontend/scripts/deduction/observations.js";
@@ -732,6 +732,19 @@ function liesByHand({ goodSeats, claimedSeats, hiddenOutsiders }, chosen) {
   return fewest;
 }
 
+// Whether the minions there are can be all these characters: one each, and where a character is pinned to a
+// seat, that one.
+function fitsMinions(chosen, capacity) {
+  const taken = chosen.map(({ minionRole }) => minionRole).filter(Boolean);
+  const pinned = taken.filter(({ pin }) => pin);
+  const pairs = new Set(pinned.map(({ roleId, pin }) => `${roleId}@${pin}`)).size;
+  return (
+    new Set(taken.map(({ roleId }) => roleId)).size <= capacity &&
+    new Set(pinned.map(({ roleId }) => roleId)).size === pairs &&
+    new Set(pinned.map(({ pin }) => pin)).size === pairs
+  );
+}
+
 // Every subset of the hypotheses, checked against the rules one by one: slow, and with no bounds.
 function cheapestByHand(problem) {
   let best = Infinity;
@@ -743,6 +756,7 @@ function cheapestByHand(problem) {
     const limits = chosen.map(({ limit }) => limit).filter(Boolean);
     if (
       distinct("demonRole") > 1 ||
+      !fitsMinions(chosen, problem.minionCapacity) ||
       new Set(limits).size < limits.length ||
       !problem.fixed.every(has) ||
       chosen.filter(({ kind }) => kind === "drunk").length > problem.maxDrunks ||
@@ -781,30 +795,40 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
   const poison = (fields) => ({ kind: "poison", slot: {}, price: COSTS.poisonFirstNight, limit: null, ...fields });
 
   let checked = 0;
-  for (let round = 0; round < 10500; round += 1) {
+  let named = 0;
+  for (let round = 0; round < 13000; round += 1) {
+    // In every third round some information names a character: whom it takes to be it.
+    const names = round % 3 === 0;
     // Bits 1 to 6: who is good, who claims something, who may hold a source.
     const seats = () => (random(64) | random(64)) << 1;
     const goodSeats = seats();
     const claimedSeats = random(4) ? goodSeats : goodSeats & seats();
     const outsiderRoom = random(3) ? random(4) : Infinity;
-    const problem = new Problem({ maxDrunks: Math.min(random(3), outsiderRoom), outsiderRoom, minionCapacity: 1, goodSeats, claimedSeats, hiddenOutsiders: random(2), soberSeats: random(2) ? seats() : 0 });
+    const problem = new Problem({ maxDrunks: Math.min(random(3), outsiderRoom), outsiderRoom, minionCapacity: 1 + (names ? random(2) : 0), goodSeats, claimedSeats, hiddenOutsiders: random(2), soberSeats: random(2) ? seats() : 0 });
     const source = (goodRole, hidden, outsider) => ({ goodRole, hidden, outsider, holders: seats() });
     const claimed = random(4) === 0;
     const seatCount = 2 + random(3);
     const density = 1 + random(4);
+    // A good player who claims another character, and which minion somebody is: free, or for a price.
+    const concealed = (seat, number) =>
+      ({ id: `holder:${number}:${seat}`, kind: "holder", seat, role: {}, price: COSTS.concealedCharacter, limit: `character:${seat}`, liars: number ? [seat] : [] });
+    const minion = (roleId, pin, dear) =>
+      ({ id: `holder:${roleId}:${pin}`, kind: "holder", seat: pin, role: {}, price: dear ? 0 : COSTS.concealedCharacter, minionRole: { roleId, pin } });
     // Hypotheses that reach several seats: two demon roles, a good role, the drunk among the targets.
     const shared = [
       poison({ id: "nd", seat: null, shared: true, wide: true, demonRole: "nd", limit: "nd|" }),
       // The same past one or two who only claim to be townsfolk.
       poison({ id: "nd:liars", seat: null, shared: true, wide: true, demonRole: "nd", limit: "nd|", price: 12, liars: [...new Set([1 + random(6), 1 + random(6)])] }),
       { id: "rule", kind: "rule", seat: null, demonRole: "vortox" },
+      // Somebody, whoever it is, who does not say who they are.
+      ...(names && random(3) === 0 ? [{ id: `liar:${1 + random(2)}`, kind: "liar", seat: null, price: COSTS.concealedCharacter }] : []),
       poison({ id: "minstrel", seat: null, shared: true, wide: true, price: 2 + random(8), ...source("minstrel", !claimed) }),
     ];
     for (let seat = 1; seat <= seatCount; seat += 1) {
       const failures = 1 + random(2);
       for (let number = 1; number <= failures; number += 1) {
         const pool = [
-          poison({ id: `poisoner:${seat}:${number}`, seat, source: "p", repeats: true, limit: `p|n${number}` }),
+          poison({ id: `poisoner:${seat}:${number}`, seat, source: "p", repeats: true, limit: `p|n${number}`, minionRole: { roleId: "p", pin: null } }),
           poison({ id: `sweetheart:${seat}`, seat, source: "s", wide: true, limit: "s|", ...source("s", true, true) }),
           poison({ id: `sailor:${seat}:${number}`, seat, source: "w", repeats: true, limit: `w|n${number}`, ...source("w", true) }),
           // One choice that lasts until the next one: it may spoil what was learnt on two nights.
@@ -814,16 +838,18 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
           { id: `drunk:${1 + random(seatCount)}`, kind: "drunk" },
           { id: `misregister:${seat}:${number}`, kind: "misregister", seat },
           ...shared,
+          ...(names ? [concealed(1 + random(seatCount), random(2)), minion(["p", "q", "r"][random(3)], 5 + random(2), random(4))] : []),
+          ...(names && random(5) === 0 ? [{ id: `lie:${seat}`, kind: "lie", seat, price: seat % 2 ? COSTS.evilFalseInfo : 0 }] : []),
         ].filter(() => random(5) < density);
         const candidates = pool.map((item) =>
-          problem.hypothesis(item.kind === "drunk" ? { ...item, seat: Number(item.id.split(":")[1]) } : item),
+          problem.hypothesis(item.kind === "drunk" ? drunkDescriptor(Number(item.id.split(":")[1])) : item),
         );
         candidates.push(problem.hypothesis({ id: `unexplained:${seat}:${number}`, kind: "unexplained", seat }));
         problem.addItem({ observation: {}, seat, need: 1, candidates: [...new Set(candidates)] });
       }
     }
-    // What the global rule, a drunk, or both together contradict.
-    const conditions = [...problem.indexById].filter(([id]) => /^(rule|drunk)/.test(id)).map(([, index]) => index);
+    // What the global rule, somebody who is not who they claim, or both together contradict.
+    const conditions = [...problem.indexById].filter(([id]) => /^(rule|drunk|holder)/.test(id)).map(([, index]) => index);
     const failures = [...problem.items];
     if (problem.indexById.has("rule") && random(3) === 0) {
       problem.fixed.push(problem.indexById.get("rule"));
@@ -836,7 +862,7 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
       const candidates = failure
         ? failure.candidates.filter((index) => problem.hypotheses[index].kind !== "rule")
         : [
-            problem.hypothesis({ id: `drunk:${seat}`, kind: "drunk", seat }),
+            problem.hypothesis(drunkDescriptor(seat)),
             problem.hypothesis({ id: `unexplained:held${count}`, kind: "unexplained", seat }),
           ];
       problem.addItem({ observation: failure?.observation || {}, seat, need: 1, when: [...when], candidates });
@@ -845,6 +871,7 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
       continue;
     }
     checked += 1;
+    named += problem.hypotheses.some(({ kind }) => kind === "holder") ? 1 : 0;
 
     const solution = solveCover(problem);
     const cheapest = cheapestByHand(problem);
@@ -853,6 +880,7 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
     assert.ok(problem.greedy.rootCost <= cheapest, `round ${round}: bound ${problem.greedy.rootCost}, cost ${cheapest}`);
   }
   assert.ok(checked > 2000, `${checked} problems small enough to check`);
+  assert.ok(named > 300, `${named} of them with a holder`);
 });
 
 // A concealed source is charged once: no bound may count it for each hypothesis that needs it.

@@ -60,6 +60,12 @@ const nightDeath = (phaseNumber) => ({
   status: "night-dead",
   death: { phaseType: "night", phaseNumber, cause: "night" },
 });
+const executed = (phaseNumber) => ({
+  status: "executed",
+  death: { phaseType: "day", phaseNumber, cause: "execution" },
+});
+const executions = (...seats) =>
+  seats.map((seat, index) => ({ dayNumber: index + 1, nominations: [], executionOverride: String(seat) }));
 
 // A custom script with the 普卡 as its only source of poison. 士兵 厨师 共情者 送葬者 钟表匠 神谕者 贤者 /
 // 管家 圣徒 / 魔鬼代言人 刺客 / 普卡 沙巴洛斯 珀.
@@ -736,6 +742,62 @@ module.exports = [
           "r070", "r072", "r074", "r079", "r082",
         ],
       },
+    ),
+  },
+  {
+    id: "claims-contradict-information",
+    title: "8 人局：洗衣妇、图书管理员说的角色没人自称，间谍被点名",
+    truth: { demonSeat: 1, minionSeats: [7], roles: { 1: "小恶魔", 2: "酒鬼", 7: "间谍" } },
+    // 7 shows as a 共情者 to the 洗衣妇, and the drunk was told of a 陌客 nobody is. Worlds where a good 5 would
+    // have to be that 共情者, or 3 or 4 the 陌客, while claiming something else are no better than this one.
+    expect: { maxRank: 1, unique: true, hypotheses: ["drunk", "misregister"], noHypotheses: ["unexplained", "concealed_character"] },
+    game: game(
+      8,
+      [
+        player(1, "猎手", { roleInfo: info(day(1, { seat: "7" }, { hit_demon: "no" })) }),
+        player(2, "图书管理员", {
+          ...executed(2),
+          roleInfo: info(night(1, {}, { seat1: "3", seat2: "4", role: "陌客" })),
+        }),
+        player(3, "守鸦人"),
+        player(4, "洗衣妇", { roleInfo: info(night(1, {}, { seat1: "5", seat2: "7", role: "共情者" })) }),
+        player(5, "调查员", { roleInfo: info(night(1, {}, { seat1: "1", seat2: "7", role: "间谍" })) }),
+        player(6, "镇长", executed(1)),
+        player(7, "圣徒"),
+        player(8, "猎手", nightDeath(2)),
+      ],
+      { dayRecords: executions(6, 2) },
+    ),
+  },
+  {
+    id: "two-minions-one-named",
+    title: "11 人局：两个爪牙，调查员点名间谍",
+    truth: { demonSeat: 9, minionSeats: [8, 10], roles: { 8: "红唇女郎", 9: "小恶魔", 10: "间谍" } },
+    // 10 is the 间谍: he shows as a 陌客 to 4 and as good to 11 on the first night.
+    expect: { maxRank: 1, unique: true, noHypotheses: ["unexplained", "concealed_character"] },
+    game: game(
+      11,
+      [
+        player(1, "士兵", executed(1)),
+        player(2, "调查员", { ...nightDeath(4), roleInfo: info(night(1, {}, { seat1: "4", seat2: "10", role: "间谍" })) }),
+        player(3, "圣徒", nightDeath(3)),
+        player(4, "图书管理员", { ...executed(3), roleInfo: info(night(1, {}, { seat1: "9", seat2: "10", role: "陌客" })) }),
+        player(5, "守鸦人", { ...nightDeath(2), roleInfo: info(night(2, { seat: "3" }, { role: "圣徒" })) }),
+        player(6, "镇长", executed(2)),
+        player(7, "厨师", { roleInfo: info(night(1, {}, { count: "2" })) }),
+        player(8, "图书管理员", { ...executed(4), roleInfo: info(night(1, {}, { seat1: "5", seat2: "10", role: "圣徒" })) }),
+        player(9, "洗衣妇", { roleInfo: info(night(1, {}, { seat1: "1", seat2: "11", role: "调查员" })) }),
+        player(10, "图书管理员"),
+        player(11, "共情者", {
+          roleInfo: info(
+            night(1, {}, { count: "0" }),
+            night(2, {}, { count: "1" }),
+            night(3, {}, { count: "1" }),
+            night(4, {}, { count: "1" }),
+          ),
+        }),
+      ],
+      { dayRecords: executions(1, 6, 4, 8) },
     ),
   },
 ];

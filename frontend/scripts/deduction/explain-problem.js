@@ -4,7 +4,7 @@ import { COSTS } from "./costs.js";
 import { seatMask } from "./holders.js";
 
 // Hypotheses that may cover failures of their seat on several nights at once.
-const seatWideKinds = new Set(["marked", "drunk", "malfunction"]);
+const seatWideKinds = new Set(["marked", "drunk", "malfunction", "lie"]);
 function isSeatWide(hypothesis) {
   return seatWideKinds.has(hypothesis.kind) || Boolean(hypothesis.wide);
 }
@@ -22,17 +22,29 @@ const fixedCosts = {
 
 /**
  * Hypothesis catalogue for one world. Hypotheses are indexed; items list candidate indexes.
- * Hypothesis: { id, kind, seat, minionRole?: { roleId, pin }, demonRole?: roleId }; a poison hypothesis
- * also has the fields of malfunction-sources.js. Never changed once made: worlds share them.
+ * Hypothesis: { id, kind, seat, minionRole?: { roleId, pin }, demonRole?: roleId, limit?, liars? }; a poison
+ * hypothesis also has the fields of malfunction-sources.js. limit: only one hypothesis may use each. liars:
+ * good players it says are outsiders behind a townsfolk claim.
+ * A holder hypothesis ({ role, price }) says that `seat` has the character some information names: a good
+ * player who claims another one, for a price, or a minion, who then is no other minion, for nothing. claimants:
+ * the good players who claim that character, who must then be somebody else.
+ * A liar hypothesis ({ price }) is a good player, whoever it is, who does not say who they are.
+ * A lie hypothesis ({ price }) says that the evil `seat` made up information that might hold: free when they told
+ * another lie, which is charged for elsewhere (explain.js).
+ * Hypotheses are never changed once made: worlds share them.
  * demonRole: the hypothesis takes that role for the demon's character, and there is only one.
  * An item with `when` (hypothesis indexes) only needs covering once all of those are chosen: it is
  * something they contradict (a townsfolk's true information under a Vortox).
+ * An item with `truths` is information that holds in the world if somebody holds the character it names. These
+ * are the candidates that make it so (a holder, the drunk); with none of them chosen it is wrong. With `lie` (a
+ * hypothesis index) its source is evil.
  * fixed: hypotheses always included (a setup modifier being tried).
  * goodSeats, claimedSeats: who is good in the world, and who claims something, as bits (holders.js). They
  * say who may hold the goodRole of a poisoning. hiddenOutsiders: how many outsiders seem to claim something
  * else, whatever is chosen.
  * outsiderRoom: how many good players may be outsiders without saying so, drunks included.
  * soberSeats: the good players marked sober, as bits (doubtedSeats).
+ * absentRoles: the ids of minions who are not in play in the setup being tried (explain-candidates.js setupCandidates).
  * malfunctions: the poisonings that could spoil an observation (malfunction-sources.js).
  */
 class Problem {
@@ -46,11 +58,13 @@ class Problem {
     hiddenOutsiders = 0,
     soberSeats = 0,
     successorSeat = null,
+    absentRoles = null,
     malfunctions = null,
   }) {
     this.world = world;
     this.malfunctions = malfunctions;
     this.successorSeat = successorSeat;
+    this.absentRoles = absentRoles;
     this.hypotheses = [];
     this.indexById = new Map();
     this.items = [];
@@ -95,7 +109,7 @@ class Problem {
 // misregistering role (a Recluse claim announces it), as much as a poisoning when it needs a hidden
 // minion to hold that role (a Spy). A poisoning has its own price (malfunction-sources.js).
 function hypothesisCost(hypothesis) {
-  if (hypothesis.kind === "poison") {
+  if (["poison", "holder", "liar", "lie"].includes(hypothesis.kind)) {
     return hypothesis.price;
   }
 
@@ -104,6 +118,11 @@ function hypothesisCost(hypothesis) {
   }
 
   return fixedCosts[hypothesis.kind];
+}
+
+/** `seat` is the drunk: not the character they claim, nor any other a holder hypothesis would have them be. */
+function drunkDescriptor(seat) {
+  return { id: `drunk:${seat}`, kind: "drunk", seat, limit: `character:${seat}` };
 }
 
 const impairments = new Set(["drunk", "malfunction", "poison"]);
@@ -123,4 +142,10 @@ function doubtedSeats(problem, index) {
   return seatMask(hit.filter((victim) => victim !== null)) & problem.soberSeats;
 }
 
-export { Problem, doubtedSeats, hypothesisCost, isSeatWide };
+/** Whether hypothesis `index` only says what the information itself does: which minion somebody is. */
+function isFree(problem, index) {
+  const { kind, role } = problem.hypotheses[index];
+  return kind === "holder" && role.type === "minion";
+}
+
+export { Problem, doubtedSeats, drunkDescriptor, hypothesisCost, isFree, isSeatWide };

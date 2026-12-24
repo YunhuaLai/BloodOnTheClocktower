@@ -152,7 +152,7 @@ function describeResult(result) {
     assumptions: hypotheses,
     unexplainedCount: hypotheses
       .filter((hypothesis) => hypothesis.type === "unexplained")
-      .reduce((sum, hypothesis) => sum + hypothesis.covers.length, 0),
+      .reduce((sum, hypothesis) => sum + Math.max(1, hypothesis.covers.length), 0),
   };
 }
 
@@ -380,7 +380,7 @@ function describeCoverage(game, catalog, evaluated) {
     }
   }
   return {
-    engine: "3.12", feasible, counts,
+    engine: "3.13", feasible, counts,
     ...(catalog?.coverage ?? roleCoverage(roles)),
   };
 }
