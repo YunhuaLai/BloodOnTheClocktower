@@ -1,6 +1,7 @@
 // 每日推理的规则、题库和出题脚本。求解器决定一道题是不是只有一个答案，所以另有一份又慢又直白的
 // 求解器（fixtures/puzzle-brute-force.mjs）来核对它。
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import test from "node:test";
 import yaml from "js-yaml";
@@ -9,19 +10,19 @@ import { PUZZLES } from "../frontend/scripts/puzzle/puzzle-bank.js";
 import { FIRST_DAY, describeDay, starsOf } from "../frontend/scripts/puzzle/puzzle-days.js";
 import { readPuzzle, writePuzzle } from "../frontend/scripts/puzzle/puzzle-format.js";
 import { ROLES, SETUP } from "../frontend/scripts/puzzle/puzzle-roles.js";
-import { evilNeighbours, evilPairs, judge, livingNeighbours, readTimeline, setups, solve } from "../frontend/scripts/puzzle/puzzle-solver.js";
+import { bestCase, evilNeighbours, evilPairs, judge, livingNeighbours, readTimeline, setups, solve } from "../frontend/scripts/puzzle/puzzle-solver.js";
 import { WEEKDAYS, choose, planFor, shortlist } from "../scripts/generate-daily-puzzles.mjs";
 import { dealStory, randomFrom, tellStory } from "../scripts/lib/puzzle-story.mjs";
 import { bruteForce, stands } from "./fixtures/puzzle-brute-force.mjs";
 
 const answersOf = (puzzle) => solve(puzzle).map((world) => [world.demon, world.minion, world.minionRole, world.drunk].join("-")).sort();
-// 假设：恶魔-爪牙-爪牙角色-酒鬼（0 是没有）。返回对不上的地方：「种类 座位」。
-function problemsOf(line, assumed) {
-  const [demon, minion, role, drunk] = assumed.split(" ");
-  const minionRole = Object.keys(ROLES).find((key) => ROLES[key].code === role);
-  return judge(readPuzzle(line), { demon: +demon, minion: +minion, minionRole, drunk: +drunk })
-    .problems.map(({ kind, seat, seats }) => `${kind} ${seat ?? seats.join()}`);
+// 假设写成「恶魔 爪牙 爪牙角色 酒鬼」，酒鬼 0 是没有。
+function readAssumed(text) {
+  const [demon, minion, role, drunk] = text.split(" ");
+  return { demon: +demon, minion: +minion, minionRole: Object.keys(ROLES).find((key) => ROLES[key].code === role), drunk: +drunk };
 }
+// 对不上的地方：「种类 座位」。
+const problemsOf = (line, assumed) => judge(readPuzzle(line), readAssumed(assumed)).problems.map(({ kind, seat, seats }) => `${kind} ${seat ?? seats.join()}`);
 
 test("角色名、类型和编号跟资料库一致，正好是暗流涌动的 22 个", () => {
   // 只读用得着的几个文件，不解析整个资料库。
@@ -52,25 +53,74 @@ test("题库：整周、不重复，难度跟着星期几走，每道题只有�
     assert.equal(puzzle.claims.length, puzzle.size);
     const worlds = solve(puzzle);
     assert.equal(worlds.length, 1, `第 ${index + 1} 题：${line}`);
+    assert.equal(worlds[0].minionRole, plan.minionRole, `第 ${index + 1} 题`);
+    assert.ok(worlds[0].settled, `第 ${index + 1} 题，谁中了毒不止一种说法：${line}`);
     // 求解器从宽，只剩一个；最严的判法下它也成立。所以规则怎么判，答案都是它。
     assert.ok(stands(puzzle, worlds[0], { strict: true }), `第 ${index + 1} 题要靠有争议的判法才成立：${line}`);
   });
   assert.deepEqual(WEEKDAYS.map((_, weekday) => starsOf(`2026-12-${21 + weekday}`)), [1, 1, 2, 2, 2, 3, 3]);
 });
 
-test("没有信息的人里也有坏人，不然做几天就能猜", () => {
-  let silent = 0;
-  let evil = 0;
+test("已经上线的题一道也不能改：换了题，做过的人会看到自己没做过的那一道", () => {
+  const digest = createHash("sha256").update(PUZZLES.slice(0, 364).join("\n")).digest("hex");
+  assert.equal(digest, "fa2cd24d26b18d8ca0d4d0919c5a06fe0ae196d661be2cf055dd135e1452acd6");
+});
+
+test("爪牙是哪个角色，看名单猜不出来；死了的人里有爪牙，也不比活人多太多", () => {
+  const answers = new Map(); // 星期几和名单 → 名单里每个角色当了几次答案
+  const dead = { count: 0, minions: 0 };
+  const alive = { count: 0, minions: 0 };
+  PUZZLES.forEach((line, index) => {
+    const puzzle = readPuzzle(line);
+    const [{ demon, minion, minionRole }] = solve(puzzle);
+    const key = `${index % 7} ${puzzle.minions.join()}`;
+    if (!answers.has(key)) answers.set(key, Object.fromEntries(puzzle.minions.map((role) => [role, 0])));
+    answers.get(key)[minionRole] += 1;
+    if (puzzle.day === 1) return;
+    const living = readTimeline(puzzle).alive.filter((seat) => seat !== demon);
+    dead.count += puzzle.size - 1 - living.length;
+    alive.count += living.length;
+    (living.includes(minion) ? alive : dead).minions += 1;
+  });
+  for (const [key, counts] of answers) {
+    const times = Object.values(counts);
+    assert.ok(Math.max(...times) - Math.min(...times) <= 1, `${key}：${JSON.stringify(counts)}`);
+  }
+  const shares = [dead, alive].map(({ count, minions }) => minions / count);
+  assert.ok(shares.every((share) => share > 0.08 && share < 0.25), shares.join());
+});
+
+test("没有人把答案直接说出来，也没有人说「别人是我这个角色」", () => {
+  let given = 0;
+  PUZZLES.forEach((line) => {
+    const puzzle = readPuzzle(line);
+    const [{ demon }] = solve(puzzle);
+    puzzle.claims.forEach(({ role, info }) => info.forEach((each) => {
+      assert.notEqual(each.role, role, line);
+      if (each.role === "imp" && each.seat === demon) given += 1;
+    }));
+  });
+  assert.ok(given <= PUZZLES.length / 50, `${given} 道题里，守鸦人直接看到了恶魔`);
+});
+
+test("没有信息的人、自称外来者的人里也有坏人，不然做几天就能猜", () => {
+  const silent = { count: 0, evil: 0 };
+  const outsiders = { count: 0, evil: 0 };
   PUZZLES.forEach((line) => {
     const puzzle = readPuzzle(line);
     const [{ demon, minion }] = solve(puzzle);
-    puzzle.claims.forEach(({ info }, index) => {
-      if (info.length) return;
-      silent += 1;
-      if (index + 1 === demon || index + 1 === minion) evil += 1;
+    puzzle.claims.forEach(({ role, info }, index) => {
+      const evil = index + 1 === demon || index + 1 === minion ? 1 : 0;
+      for (const [group, belongs] of [[silent, !info.length], [outsiders, ROLES[role].type === "outsider"]]) {
+        if (!belongs) continue;
+        group.count += 1;
+        group.evil += evil;
+      }
     });
   });
-  assert.ok(evil / silent > 0.15 && evil / silent < 0.35, `${evil} / ${silent}`);
+  const [ofSilent, ofOutsiders] = [silent, outsiders].map(({ count, evil }) => evil / count);
+  assert.ok(ofSilent > 0.15 && ofSilent < 0.35, `没有信息的 ${ofSilent}`);
+  assert.ok(ofOutsiders > 0.1 && ofOutsiders < 0.35, `自称外来者的 ${ofOutsiders}`);
 });
 
 test("求解器和暴力枚举的结果一样：题库里的题，和改掉一两处的题", () => {
@@ -135,17 +185,19 @@ test("首夜信息：两人之一、没有外来者、相邻的邪恶玩家有�
 });
 
 test("判法有争议的，求解器都算说得通；最严的判法（测试用的那份）不算", () => {
-  const readings = (line, assumed) => {
-    const [demon, minion, role, drunk] = assumed.split(" ");
-    const world = { demon: +demon, minion: +minion, minionRole: Object.keys(ROLES).find((key) => ROLES[key].code === role), drunk: +drunk };
-    return [problemsOf(line, assumed).length === 0, stands(readPuzzle(line), world, { strict: true })];
-  };
+  const readings = (line, assumed) => [problemsOf(line, assumed).length === 0, stands(readPuzzle(line), readAssumed(assumed), { strict: true })];
   const chef = (value) => `81w S r K C1${value} Y M V W`;
   assert.deepEqual([0, 1, 2].map((value) => readings(chef(value), "1 3 w 0")), [[true, true], [true, false], [true, true]], "陌客坐在恶魔和爪牙中间");
   assert.deepEqual(readings("81w L100- r S K Y M V W", "3 4 w 0"), [true, false], "只有陌客在场，图书管理员得知没有外来者");
   assert.deepEqual(readings("71s F123+ R S K V Y M", "7 2 s 0"), [true, true], "红鲱鱼可以是 3 号");
   assert.deepEqual(readings("72s F123+224+ R S K V Y M", "7 2 s 0"), [true, false], "红鲱鱼只能是间谍");
   assert.deepEqual(readings("71s W123S R Y S K V M", "7 2 s 0"), [true, false], "间谍被看成在场的猎手");
+  assert.deepEqual(readings("73w F123-245-367- K S V W Y M", "7 6 w 0"), [false, false], "六个人都查过没有，剩下的只有占卜师自己和坏人");
+  assert.deepEqual(readings("73w F123-245-326- K S V W Y M", "7 6 w 0"), [true, false], "红鲱鱼只能是占卜师自己");
+  assert.deepEqual(readings("72w W R S V K Y M / d25", "7 1 w 0"), [true, false], "恶魔去杀 6 号镇长，士兵替他死了");
+  assert.deepEqual(readings("72w W R S V K Y M / d25", "7 6 w 0"), [false, false], "镇长是假的");
+  assert.deepEqual(readings("72w M22 R S V K Y W / d22", "7 5 w 0"), [true, false], "被守护的人替镇长死了");
+  assert.deepEqual(readings("72w M26 R S V K Y W / d26", "7 5 w 0"), [false, false], "被守护的就是镇长，没有人替他死");
 });
 
 test("占卜师：同一个红鲱鱼要说得通每一夜", () => {
@@ -155,8 +207,24 @@ test("占卜师：同一个红鲱鱼要说得通每一夜", () => {
   assert.deepEqual(problemsOf("72w F123+ R S K V Y M", "6 2 w 0"), [], "爪牙不会是红鲱鱼，3 号可以是");
   assert.deepEqual(problemsOf("72w F126- R S K V Y M", "6 7 w 0"), ["info 1"], "查到恶魔一定是有");
   assert.deepEqual(problemsOf("82w F123+245+ R S K r Y M V", "6 7 w 0"), [], "一次是红鲱鱼，一次是陌客");
-  const { poisoned, herring } = judge(readPuzzle("71p F123+ R S K V Y M"), { demon: 6, minion: 7, minionRole: "poisoner", drunk: 0 });
-  assert.deepEqual([poisoned, herring], [{}, 2], "红鲱鱼就能解释的，不说成中毒");
+  assert.deepEqual(problemsOf("72w F123+245+ F W K V Y M", "6 7 w 0").sort(), ["info 1", "same-role 1,2"]);
+  assert.deepEqual(problemsOf("72w F F123+245+ W K V Y M", "6 7 w 0").sort(), ["info 2", "same-role 1,2"], "两个人都说自己是占卜师，两个人的话都要查");
+});
+
+test("占卜师：红鲱鱼可能是谁，中毒也能解释的话算不算只有一种说法", () => {
+  const story = (line, assumed) => {
+    const { herrings, poisoned, settled } = judge(readPuzzle(line), readAssumed(assumed)).world;
+    return [herrings, poisoned, settled];
+  };
+  assert.deepEqual(story("71w F123+ R S K V Y M", "6 7 w 0"), [[2, 3], {}, true]);
+  assert.deepEqual(story("72w F123+224+ R S K V Y M", "6 7 w 0"), [[2], {}, true]);
+  assert.deepEqual(story("72w F123+224- R S K V Y M", "6 7 w 0"), [[3], {}, true]);
+  assert.deepEqual(story("71w F126+ R S K V Y M", "6 7 w 0"), [[], {}, true], "查到了恶魔，用不着红鲱鱼");
+  assert.deepEqual(story("71w F123- R S K V Y M", "6 7 w 0"), [[], {}, true]);
+  assert.deepEqual(story("81w F124+ R S r K V Y M", "7 8 w 0"), [[], {}, true], "陌客就能解释");
+  assert.deepEqual(story("71p F123+ R S K V Y M", "6 7 p 0"), [[2, 3], {}, false], "先说红鲱鱼；说成中毒也行，就不止一种说法");
+  assert.deepEqual(story("71p F123+ E12 S K V Y M", "6 7 p 0"), [[2, 3], { 1: 2 }, true], "毒了 2 号，就不能再毒 1 号");
+  assert.deepEqual(story("72p F123+245- R S C10 K V Y", "6 7 p 0"), [[2, 3], { 1: 4 }, true], "说不通的那几种红鲱鱼不算一种说法");
 });
 
 test("夜里和白天的能力：送葬者、守鸦人、僧侣、士兵、猎手、圣徒", () => {
@@ -171,18 +239,42 @@ test("夜里和白天的能力：送葬者、守鸦人、僧侣、士兵、猎�
   assert.deepEqual(problemsOf("81w W R S V t K Y M / x15", "6 7 w 0"), ["saint 5"]);
 });
 
-test("酒鬼什么都可能错；投毒者每晚只毒一个人，管到第二天白天，他死后就没有毒了", () => {
+test("酒鬼什么都可能错；投毒者每晚只毒一个人，管到接下来的白天，他一死毒就没了", () => {
   assert.deepEqual(problemsOf("81w E12 C11 S V K Y M W", "5 7 w 1"), ["info 2"], "酒鬼说错不算，别人说错要算");
   assert.deepEqual(problemsOf("81w E12 S V K Y M W R", "4 6 w 1"), []);
   assert.deepEqual(problemsOf("71p E12 S V K Y M W", "4 6 p 0"), []);
   assert.deepEqual(problemsOf("71p E12 C11 V K Y M W", "4 6 p 0").length, 1, "两个人都错，只能怪一个中毒");
   assert.deepEqual(problemsOf("72p E1222 S V K Y M W", "4 6 p 0"), [], "两夜毒同一个人");
   assert.deepEqual(problemsOf("72p E1222 S V K Y M W / x16", "4 6 p 0"), ["info 1"], "投毒者第 1 天就死了");
+  assert.deepEqual(problemsOf("72p E1222 S V K Y M W / d26", "4 6 p 0"), ["info 1"], "投毒者第 2 夜被杀，共情者在那之后才得知信息");
+  assert.deepEqual(problemsOf("72p E1222 S V K Y M W / d25", "4 6 p 0"), []);
+  assert.deepEqual(problemsOf("72p W S V K R M26 L / d26", "4 6 p 0"), [], "爪牙自称守护了自己，不用管他");
+  assert.deepEqual(problemsOf("72p W S V K R L M26 / d26", "4 6 p 0"), [], "恶魔杀人时僧侣还中着毒，没有护住投毒者");
+  assert.deepEqual(problemsOf("72w W S V K R L M26 / d26", "4 6 w 0"), ["guard 7"]);
+  assert.deepEqual(problemsOf("72p W S V R K L M / d25", "4 6 p 0"), [], "士兵中了毒");
+  assert.deepEqual(problemsOf("73p W R S V K Y M / d26 s336", "7 6 p 0"), []);
+  assert.deepEqual(problemsOf("73p W R S V K Y M / d26 s337", "7 6 p 0"), ["slayer 3"], "投毒者死了，后来的白天也没有毒");
   assert.deepEqual(problemsOf("71p W R S V K Y M / s136", "6 7 p 0"), [], "猎手第 1 夜中毒，第 1 天开枪没有用");
   assert.deepEqual(problemsOf("72p W R S V K Y M / s236 d21 ", "6 7 p 0"), []);
   assert.deepEqual(problemsOf("71p W R V K S Y M / v163+", "7 6 p 0"), ["virgin 3"], "有人被处决，说明贞洁者没有中毒，提名的只能是镇民");
-  const { poisoned } = judge(readPuzzle("72p E1222 S V K Y M W"), { demon: 4, minion: 6, minionRole: "poisoner", drunk: 0 });
+  const { poisoned } = judge(readPuzzle("72p E1222 S V K Y M W"), readAssumed("4 6 p 0")).world;
   assert.deepEqual(poisoned, { 1: 1, 2: 1 });
+});
+
+test("最说得通的情况：先比有几处对不上，再比要不要多假设一件事；没有外来者的局里没有酒鬼", () => {
+  const best = (line, demon, minion) => {
+    const { world, problems } = bestCase(readPuzzle(line), demon, minion);
+    return [ROLES[world.minionRole].code, world.drunk, world.poisoned, problems.map(({ kind, seat, seats }) => `${kind} ${seat ?? seats.join()}`)];
+  };
+  assert.deepEqual(best("71p E12 S V K Y M W", 4, 6), ["p", 0, { 1: 1 }, []]);
+  assert.deepEqual(best("71w E12 S V K Y M W", 4, 6), ["w", 0, {}, ["info 1"]], "不能说 1 号是酒鬼");
+  assert.deepEqual(best("72w E1222 S V K Y M W", 4, 6), ["w", 0, {}, ["info 1", "info 1"]], "说成酒鬼只差一处，也不行");
+  assert.deepEqual(best("81w E12 S V K Y M W R", 4, 6), ["w", 1, {}, []]);
+  assert.deepEqual(best("81w W S V K Y M L R", 4, 6), ["w", 1, {}, []], "八人局有一名外来者，没有人自称，就有一个酒鬼");
+  assert.deepEqual(best("81pw W S V K Y M L r", 4, 6), ["p", 0, {}, []], "用不着的中毒和酒鬼不算进来");
+  assert.deepEqual(best("81pn E12 S V K Y M W r", 4, 6), ["p", 0, { 1: 1 }, []], "男爵还要再多一名外来者，说成中毒才全对得上");
+  assert.deepEqual(best("71ps C10 W145R R S V K Y", 6, 7), ["s", 0, {}, ["info 2"]], "投毒者也只剩一处，可是还要有人中毒");
+  assert.deepEqual(best("82ws W r S V K Y M E1022", 6, 7), ["s", 0, {}, ["info 8"]], "红唇女郎也只剩一处，可是还要有酒鬼");
 });
 
 test("题库里不认识的角色要报错，不能悄悄画成空白", () => {
@@ -192,8 +284,17 @@ test("题库里不认识的角色要报错，不能悄悄画成空白", () => {
 test("出题：真相总在求解器找到的答案里；同一道题每次出的都一样", () => {
   const random = randomFrom(20261225);
   for (let count = 0; count < 400; count += 1) {
-    const { puzzle, truth } = tellStory(dealStory(planFor(count), random));
+    const plan = planFor(count);
+    const story = dealStory(plan, random);
+    const { puzzle, truth } = tellStory(story);
     const line = writePuzzle(puzzle);
+    assert.equal(truth.minionRole, plan.minionRole);
+    assert.notEqual(story.roles[truth.herring - 1], "fortune-teller", `${line}：红鲱鱼不会是占卜师自己`);
+    const { aliveBefore } = readTimeline(puzzle);
+    puzzle.claims.forEach(({ role, info }) => info.forEach((each) => {
+      assert.notEqual(each.role, role, `${line}：没有人说「别人是我这个角色」`);
+      if (each.type === "guard" || each.type === "demon") assert.ok((each.seats || [each.seat]).every((seat) => aliveBefore[each.night].includes(seat)), `${line}：只选活着的人`);
+    }));
     assert.deepEqual(readPuzzle(line), puzzle, line);
     assert.ok(answersOf(puzzle).includes([truth.demon, truth.minion, truth.minionRole, truth.drunk].join("-")), `${line}：${JSON.stringify(truth)}`);
     assert.ok(stands(puzzle, truth, { strict: true }), `${line} 靠有争议的判法才成立：${JSON.stringify(truth)}`);

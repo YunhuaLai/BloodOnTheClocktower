@@ -30,8 +30,8 @@ export function bruteForce(puzzle) {
 }
 
 /**
- * 这一种真相说得通吗。strict 是最严的判法：红鲱鱼不能是间谍；间谍只会被看成不在场的角色；「没有外来者」时连陌客也没有；
- * 厨师数一遍的时候，陌客和间谍各算哪一边是定下来的。
+ * 这一种真相说得通吗。strict 是最严的判法：红鲱鱼不能是间谍，也不能是占卜师自己；间谍只会被看成不在场的角色；
+ * 「没有外来者」时连陌客也没有；厨师数一遍的时候，陌客和间谍各算哪一边是定下来的；镇长不会让士兵、被守护的人替他死。
  */
 export function stands(puzzle, { demon, minion, minionRole, drunk }, { strict = false } = {}) {
   const seats = puzzle.claims.map((_, index) => index + 1);
@@ -69,12 +69,19 @@ export function stands(puzzle, { demon, minion, minionRole, drunk }, { strict = 
   const sides = (seat) => (["recluse", "spy"].includes(role(seat)) ? [true, false] : [EVIL_ROLES.includes(role(seat))]);
 
   const nights = seats.slice(0, puzzle.day).filter((night) => minionRole === "poisoner" && !deadBy(minion, night * 2 - 1));
-  const herrings = seats.filter((seat) => seat !== demon && (seat !== minion || (minionRole === "spy" && !strict)));
+  const herrings = seats.filter((seat) => seat !== demon
+    && (seat !== minion || (minionRole === "spy" && !strict)) && !(strict && role(seat) === "fortune-teller"));
   return [...poisonings(nights, seats)].some((poisoned) => herrings.some((herring) => holds(poisoned, herring)));
 
   function holds(poisoned, herring) {
-    const sober = (seat, night) => seat !== drunk && poisoned[night] !== seat;
-    return good.every((seat) => claim(seat).info.every((info) => !sober(seat, info.night) || learned(seat, info, herring)))
+    // 投毒者夜里死了，毒马上解除：恶魔杀人时（dying）还中着毒的人，过后得知信息时已经好了。
+    const sober = (seat, night, dying = false) => seat !== drunk && (poisoned[night] !== seat || (!dying && deadBy(minion, night * 2)));
+    const mayorSaved = (night) => !strict && seats.some((seat) => role(seat) === "mayor" && !deadBy(seat, night * 2) && sober(seat, night, true));
+    return good.every((seat) => claim(seat).info.every((info) => {
+      if (info.type !== "guard") return !sober(seat, info.night) || learned(seat, info, herring);
+      const died = deaths.some((death) => death.seat === info.seat && death.time === info.night * 2);
+      return !died || !sober(seat, info.night, true) || mayorSaved(info.night);
+    }))
       && puzzle.events.every((event) => {
         if (event.type === "virgin") {
           const works = role(event.seat) === "virgin" && sober(event.seat, event.day);
@@ -83,7 +90,7 @@ export function stands(puzzle, { demon, minion, minionRole, drunk }, { strict = 
         }
         if (event.type === "slayer") return !(role(event.by) === "slayer" && sober(event.by, event.day) && event.seat === demon);
         if (event.type === "execution") return !(role(event.seat) === "saint" && sober(event.seat, event.day));
-        return !(role(event.seat) === "soldier" && sober(event.seat, event.night));
+        return !(role(event.seat) === "soldier" && sober(event.seat, event.night, true)) || mayorSaved(event.night);
       });
   }
 
@@ -91,7 +98,6 @@ export function stands(puzzle, { demon, minion, minionRole, drunk }, { strict = 
     if (info.type === "none") return !inPlay.some((each) => ROLES[each].type === "outsider" && (strict || each !== "recluse"));
     if (info.type === "pair") return info.seats.some((each) => faces(each).includes(info.role));
     if (info.type === "role") return faces(info.seat).includes(info.role);
-    if (info.type === "guard") return !deaths.some((death) => death.seat === info.seat && death.time === info.night * 2);
     if (info.type === "demon") {
       if (info.seats.includes(demon) || info.seats.includes(herring)) return info.yes;
       return !info.yes || info.seats.some((each) => role(each) === "recluse");

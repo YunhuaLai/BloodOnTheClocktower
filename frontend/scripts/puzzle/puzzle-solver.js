@@ -23,9 +23,11 @@
 // - 善良玩家说真话：自己以为的角色和得到的信息。邪恶玩家什么都可能说。
 // - 同一个角色不会发给两个人；酒鬼以为的那个镇民角色也不会在场。
 // - 开局的小恶魔还活着，没有传位。
-// - 酒鬼的信息可能是错的。投毒者每晚毒一个人，管当晚和第二天白天；他死后就不再下毒。
+// - 酒鬼的信息可能是错的。投毒者每晚毒一个人，管当晚和第二天白天；他一死，毒马上解除。
+// - 每一夜恶魔杀人以后，共情者、占卜师、送葬者才得知信息；僧侣和士兵的能力在恶魔杀人时起作用。
 //
-// 判法有分歧的地方一律从宽：只要有一种讲得通的判法，就算说得通（例如间谍能不能是占卜师的红鲱鱼）。
+// 判法有分歧的地方一律从宽：只要有一种讲得通的判法，就算说得通（例如间谍能不能是占卜师的红鲱鱼，
+// 恶魔去杀镇长时，说书人能不能让士兵替他死）。
 // 出题脚本（scripts/generate-daily-puzzles.mjs）写真相时只用没有分歧的情况。所以不管怎么判，答案都只有一个。
 
 import { ROLES, SETUP, isEvilRole } from "./puzzle-roles.js";
@@ -97,10 +99,12 @@ function troubles(puzzle, timeline, world, seat) {
   const { role, info: told } = puzzle.claims[seat - 1];
   const found = [];
   const report = (kind, night, detail) => found.push({ kind, seat, night, ...detail });
+  // 恶魔去杀镇长，别人替他死了：这个人是不是连士兵、被守护的人也行，说法不一。
+  const mayorBounce = (night) => timeline.aliveAfter[night].some((each) => at(each) === "mayor");
 
   for (const info of told) {
     if (info.type === "guard") {
-      if (timeline.killed[info.night] === info.seat) report("guard", info.night, { info });
+      if (timeline.killed[info.night] === info.seat && !mayorBounce(info.night)) report("guard", info.night, { info });
     } else if (info.type !== "demon" && !mayHaveLearned(info)) { // 占卜师要连红鲱鱼一起看，见 readFortunes
       report("info", info.night, { info });
     }
@@ -113,7 +117,7 @@ function troubles(puzzle, timeline, world, seat) {
     }
     if (event.type === "slayer" && event.by === seat && role === "slayer" && at(event.seat) === "imp") report("slayer", event.day, { event });
     if (event.type === "execution" && event.seat === seat && role === "saint") report("saint", event.day, { event });
-    if (event.type === "death" && event.seat === seat && role === "soldier") report("soldier", event.night, { event });
+    if (event.type === "death" && event.seat === seat && role === "soldier" && !mayorBounce(event.night)) report("soldier", event.night, { event });
   }
   return found;
 
@@ -126,46 +130,55 @@ function troubles(puzzle, timeline, world, seat) {
   }
 }
 
-// 占卜师：有一名善良玩家（红鲱鱼）整局都被当作恶魔。每种红鲱鱼下有哪几夜对不上，一样的只留一种。
-function readFortunes(puzzle, world, seat) {
-  const infos = puzzle.claims[seat - 1].info;
+// 占卜师：有一名善良玩家整局都被当作恶魔，叫红鲱鱼。红鲱鱼是 herring 号的话，哪几夜的结果对不上；0 是没有红鲱鱼。
+function misreadFortunes(puzzle, world, seat, herring) {
+  const recluse = world.roles.indexOf("recluse") + 1;
+  return puzzle.claims[seat - 1].info
+    .filter(({ seats, yes }) => {
+      const mustBeYes = seats.includes(world.demon) || seats.includes(herring);
+      return yes ? !mustBeYes && !seats.includes(recluse) : mustBeYes;
+    })
+    .map((info) => ({ kind: "info", seat, night: info.night, info }));
+}
+
+// 红鲱鱼可能是谁，对不上的地方一样的归在一起：[{ herrings: [座位…], found }]。
+// herrings 空着：他是谁都一样，没有哪一夜的结果和他有关。
+function readFortunes(puzzle, world, tellers) {
+  if (!tellers.length) return [{ herrings: [], found: [] }];
+  const misread = (herring) => tellers.flatMap((seat) => misreadFortunes(puzzle, world, seat, herring));
+  const keyOf = (found) => found.map(({ seat, night }) => `${seat}-${night}`).join();
+  const plain = keyOf(misread(0));
   const options = new Map();
   world.roles.forEach((role, index) => {
     if (isEvilRole(role) && role !== "spy") return;
-    const herring = index + 1;
-    const wrong = infos.filter(({ seats, yes }) => {
-      const mustBeYes = seats.includes(world.demon) || seats.includes(herring);
-      return yes ? !mustBeYes && !seats.some((each) => world.roles[each - 1] === "recluse") : mustBeYes;
-    });
-    const key = wrong.map((info) => info.night).join();
-    if (!options.has(key)) options.set(key, { herring, found: wrong.map((info) => ({ kind: "info", seat, night: info.night, info })) });
+    const found = misread(index + 1);
+    const key = keyOf(found);
+    if (!options.has(key)) options.set(key, { herrings: [], found });
+    if (key !== plain) options.get(key).herrings.push(index + 1);
   });
-  return [...options.values()];
+  // 一样说得通的，先挑红鲱鱼能解释哪一夜的。
+  return [...options.values()].sort((a, b) => Number(!a.herrings.length) - Number(!b.herrings.length));
 }
 
-// 用中毒解释：每晚只能毒一个人，挑对不上的地方最多的那个。返回解释不了的，和每晚毒了谁。
+// 用中毒解释：每晚只能毒一个人。一个人一晚最多一处对不上，所以毒谁都一样多，挑第一个。返回解释不了的，和每晚毒了谁。
 function excuse(found, canPoison) {
-  const left = found.filter((trouble) => trouble.hard);
   const poisoned = {};
-  const bySeat = new Map(); // "夜-座位" → 对不上的地方
-  for (const trouble of found) {
-    if (trouble.hard) continue;
-    const key = `${trouble.night}-${trouble.seat}`;
-    bySeat.set(key, [...(bySeat.get(key) || []), trouble]);
-  }
-  for (const list of [...bySeat.values()].sort((a, b) => b.length - a.length)) {
-    const [{ night, seat }] = list;
-    if (canPoison(night) && !poisoned[night]) poisoned[night] = seat;
-    else left.push(...list);
-  }
+  const left = found.filter((trouble) => {
+    if (trouble.hard || poisoned[trouble.night] || !canPoison(trouble)) return true;
+    poisoned[trouble.night] = trouble.seat;
+    return false;
+  });
   return { left, poisoned };
 }
 
 const outsiderCount = (puzzle, minionRole) => SETUP[puzzle.size].outsider + (minionRole === "baron" ? 2 : 0);
 
 /**
- * 按这个假设，哪些地方对不上：{ world, problems, poisoned, herring }。problems 空着就是说得通。
+ * 按这个假设，哪些地方对不上：{ world, problems }。problems 空着就是说得通。
  * assumed：{ demon, minion, minionRole, drunk }，drunk 为 0 表示没有酒鬼。
+ * world 是在它上面补全的：roles 每个人的角色；poisoned 每晚毒了谁，只写看得出来的；
+ * herrings 红鲱鱼可能是哪几个人，空着是没有占卜师，或者他是谁都一样；
+ * settled 谁中了毒只有一种说法（占卜师的结果有时说成中毒、说成红鲱鱼都行，出题时不要这样的）。
  */
 export function judge(puzzle, assumed, timeline = readTimeline(puzzle)) {
   const { demon, minion, minionRole, drunk } = assumed;
@@ -174,7 +187,7 @@ export function judge(puzzle, assumed, timeline = readTimeline(puzzle)) {
     if (index + 1 === minion) return minionRole;
     return index + 1 === drunk ? "drunk" : role;
   });
-  const world = { ...assumed, roles };
+  const world = { ...assumed, roles, poisoned: {}, herrings: [] };
   const good = timeline.everyone.filter((seat) => seat !== demon && seat !== minion);
   const setup = [];
 
@@ -192,23 +205,28 @@ export function judge(puzzle, assumed, timeline = readTimeline(puzzle)) {
   }
 
   const found = good.flatMap((seat) => (seat === drunk ? [] : troubles(puzzle, timeline, world, seat)));
-  const teller = good.find((seat) => roles[seat - 1] === "fortune-teller");
-  const canPoison = (night) => minionRole === "poisoner" && timeline.aliveBefore[night].includes(minion);
+  // 投毒者死在夜里的话，毒马上解除：那一夜，只有恶魔杀人时就要起作用的能力还会受影响。
+  const canPoison = ({ kind, night }) => minionRole === "poisoner"
+    && timeline[kind === "guard" || kind === "soldier" ? "aliveBefore" : "aliveAfter"][night].includes(minion);
   let best = null;
-  for (const fortune of teller ? readFortunes(puzzle, world, teller) : [{ herring: 0, found: [] }]) {
-    const { left, poisoned } = excuse([...found, ...fortune.found], canPoison);
+  const stories = new Set();
+  for (const { herrings, found: misread } of readFortunes(puzzle, world, good.filter((seat) => roles[seat - 1] === "fortune-teller"))) {
+    const { left, poisoned } = excuse([...found, ...misread], canPoison);
+    if (!left.length) stories.add(JSON.stringify(poisoned));
     // 换一个红鲱鱼就说得通的，不用说成中毒。
     const cost = left.length * 10 + Object.keys(poisoned).length;
-    if (!best || cost < best.cost) best = { left, poisoned, cost, herring: fortune.herring };
+    if (!best || cost < best.cost) best = { left, poisoned, herrings, cost };
   }
-  return { world, problems: [...setup, ...best.left], poisoned: best.poisoned, herring: best.herring };
+  Object.assign(world, { poisoned: best.poisoned, herrings: best.herrings, settled: stories.size < 2 });
+  return { world, problems: [...setup, ...best.left] };
 }
 
-// 恶魔和爪牙定下来以后还可以怎么假设：爪牙是哪个角色，谁是酒鬼（0 是没有）。
+// 恶魔和爪牙定下来以后还可以怎么假设：爪牙是哪个角色，谁是酒鬼（0 是没有）。没有外来者的局里不会有酒鬼。
 function assumptions(puzzle, demon, minion) {
   const drunks = puzzle.claims.map((_, index) => index + 1)
     .filter((seat) => seat !== demon && seat !== minion && isTownsfolk(puzzle.claims[seat - 1].role));
-  return puzzle.minions.flatMap((minionRole) => [0, ...drunks].map((drunk) => ({ demon, minion, minionRole, drunk })));
+  return puzzle.minions.flatMap((minionRole) =>
+    [0, ...(outsiderCount(puzzle, minionRole) ? drunks : [])].map((drunk) => ({ demon, minion, minionRole, drunk })));
 }
 
 /** 身份和人数都对得上的假设，还没看大家的信息。judge 也查这些，这里先挡掉大半，省得一种一种算。 */
@@ -226,18 +244,14 @@ export function* setups(puzzle, timeline = readTimeline(puzzle)) {
   }
 }
 
-/**
- * 所有说得通的真相：[{ demon, minion, minionRole, drunk, roles, poisoned, herring }]。
- * poisoned 是每晚毒了谁，只写看得出来的；herring 是一个说得通的红鲱鱼，没有占卜师时是 0。
- * 找到 limit 种就停（出题时用来尽早放弃）。
- */
+/** 所有说得通的真相，每一种是 judge 的 world。找到 limit 种就停（出题时用来尽早放弃）。 */
 export function solve(puzzle, limit = Infinity) {
   const timeline = readTimeline(puzzle);
   const worlds = [];
   for (const assumed of setups(puzzle, timeline)) {
-    const { world, problems, poisoned, herring } = judge(puzzle, assumed, timeline);
+    const { world, problems } = judge(puzzle, assumed, timeline);
     if (problems.length) continue;
-    worlds.push({ ...world, poisoned, herring });
+    worlds.push(world);
     if (worlds.length >= limit) break;
   }
   return worlds;
@@ -245,13 +259,9 @@ export function solve(puzzle, limit = Infinity) {
 
 /** seat 自称的角色如果是真的、能力也正常，他有哪些地方对不上。用来说明中毒的人和酒鬼错在哪里。world 是 solve 的结果。 */
 export function wrongIfSober(puzzle, world, seat) {
-  const found = troubles(puzzle, readTimeline(puzzle), world, seat);
-  if (puzzle.claims[seat - 1].role !== "fortune-teller") return found;
-  const fortunes = readFortunes(puzzle, world, seat);
-  // 真的占卜师，红鲱鱼已经定了；酒鬼没有红鲱鱼，挑最说得通的那个来比。
-  const { found: wrong } = fortunes.find(({ herring }) => herring === world.herring)
-    || fortunes.reduce((best, each) => (each.found.length < best.found.length ? each : best));
-  return wrong;
+  if (puzzle.claims[seat - 1].role !== "fortune-teller") return troubles(puzzle, readTimeline(puzzle), world, seat);
+  const [herring = 0] = world.herrings; // 酒鬼没有红鲱鱼，那时是空的
+  return misreadFortunes(puzzle, world, seat, herring);
 }
 
 /**
@@ -269,10 +279,10 @@ export function bestCase(puzzle, demon, minion, timeline = readTimeline(puzzle))
 }
 
 // 先比有几处对不上，再比要不要另外假设有人中毒、有人是酒鬼。
-function costOf({ world, problems, poisoned }) {
+function costOf({ world, problems }) {
   const gaps = problems.map((problem) => {
     if (problem.kind === "outsiders") return Math.abs(problem.need - problem.seats.length);
     return problem.hard || problem.kind === "no-virgin" ? 2 : 1;
   });
-  return gaps.reduce((sum, gap) => sum + gap, 0) * 10 + Object.keys(poisoned).length + (world.drunk ? 1 : 0);
+  return gaps.reduce((sum, gap) => sum + gap, 0) * 10 + Object.keys(world.poisoned).length + (world.drunk ? 1 : 0);
 }

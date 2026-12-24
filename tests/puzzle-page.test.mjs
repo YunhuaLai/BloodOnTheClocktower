@@ -5,7 +5,7 @@ import test from "node:test";
 import { PUZZLES } from "../frontend/scripts/puzzle/puzzle-bank.js";
 import { FIRST_DAY, dayOfPuzzle, puzzleIndex } from "../frontend/scripts/puzzle/puzzle-days.js";
 import { readPuzzle } from "../frontend/scripts/puzzle/puzzle-format.js";
-import { solve } from "../frontend/scripts/puzzle/puzzle-solver.js";
+import { readTimeline, solve } from "../frontend/scripts/puzzle/puzzle-solver.js";
 import { createPage } from "./fixtures/mini-dom.mjs";
 
 const RealDate = Date;
@@ -38,7 +38,9 @@ const { state } = await import("../frontend/scripts/state.js");
 const { switchNotesSpace } = await import("../frontend/scripts/notes-state.js");
 
 const at = (month, day, hour = 12) => new RealDate(2026, month - 1, day, hour).getTime();
-const answerOf = (day) => solve(readPuzzle(PUZZLES[puzzleIndex(day) % PUZZLES.length]))[0];
+const puzzleOf = (day) => readPuzzle(PUZZLES[puzzleIndex(day) % PUZZLES.length]);
+const answerOf = (day) => solve(puzzleOf(day))[0];
+const livingIn = (day) => readTimeline(puzzleOf(day)).alive;
 const readClub = () => JSON.parse(storage.get(CLUB) || "null");
 
 /** 打开一天的题，返回这一页和几个常用的动作。 */
@@ -67,43 +69,58 @@ function open({ day = "", when = at(12, 25), keep = false, confirm = true } = {}
   };
 }
 // 一个说不通的答案：恶魔没错，爪牙换一个人。
-const wrongMinion = ({ demon, minion }, size) => ({ demon, minion: [1, 2, 3].find((seat) => seat !== demon && seat !== minion && seat <= size) });
+const wrongMinion = ({ demon, minion }) => ({ demon, minion: [1, 2, 3].find((seat) => seat !== demon && seat !== minion) });
+// 不在这几个答案里的一个人。
+const bystander = (...answers) => [1, 2, 3, 4].find((seat) => answers.every(({ demon, minion }) => seat !== demon && seat !== minion));
+// { 座位: 标记 } → 八个人的标记："dmgg...."
+const marksAt = (marks) => Array.from({ length: 8 }, (_, index) => marks[index + 1] || ".").join("");
 
 test("标记：恶魔和爪牙各只有一个，再点一次取消，换人就搬过去；都选了才能提交", () => {
   const view = open();
   assert.match(view.text("h1"), /12 月 25 日\s*周五，今天/);
   assert.equal(view.action("submit").disabled, true);
-  view.mark(1, "d");
-  view.mark(2, "m");
-  view.mark(3, "g");
-  view.mark(4, "g");
-  assert.equal(view.marked(), "dmgg....");
-  assert.equal(view.text("[data-chosen]"), "恶魔 1 号，爪牙 2 号");
+  const [a, b, c, d, e] = livingIn("2026-12-25");
+  view.mark(a, "d");
+  view.mark(b, "m");
+  view.mark(c, "g");
+  view.mark(d, "g");
+  assert.equal(view.marked(), marksAt({ [a]: "d", [b]: "m", [c]: "g", [d]: "g" }));
+  assert.equal(view.text("[data-chosen]"), `恶魔 ${a} 号，爪牙 ${b} 号`);
   assert.equal(view.action("submit").disabled, false);
-  view.mark(5, "d");
-  assert.equal(view.marked(), ".mggd...", "恶魔从 1 号换到 5 号");
-  view.mark(2, "g");
-  assert.equal(view.marked(), ".gggd...", "2 号从爪牙改成善良");
+  view.mark(e, "d");
+  assert.equal(view.marked(), marksAt({ [b]: "m", [c]: "g", [d]: "g", [e]: "d" }), "恶魔换到另一个人");
+  view.mark(b, "g");
+  assert.equal(view.marked(), marksAt({ [b]: "g", [c]: "g", [d]: "g", [e]: "d" }), "从爪牙改成善良");
   assert.equal(view.action("submit").disabled, true);
-  view.mark(5, "d");
-  assert.equal(view.marked(), ".ggg....");
-  assert.equal(view.find('[data-seat="3"] [data-mark="g"]').getAttribute("aria-pressed"), "true");
-  assert.equal(view.find('[data-ring="3"]').getAttribute("data-marked"), "g", "座位圈跟着变");
-  view.find('[data-ring="3"]').click();
-  assert.equal(view.find('[data-seat="3"]').scrolled, 1, "点座位圈跳到那张卡片");
+  view.mark(e, "d");
+  assert.equal(view.marked(), marksAt({ [b]: "g", [c]: "g", [d]: "g" }));
+  assert.equal(view.find(`[data-seat="${c}"] [data-mark="g"]`).getAttribute("aria-pressed"), "true");
+  assert.equal(view.find(`[data-ring="${c}"]`).getAttribute("data-marked"), "g", "座位圈跟着变");
+  view.find(`[data-ring="${c}"]`).click();
+  assert.equal(view.find(`[data-seat="${c}"]`).scrolled, 1, "点座位圈跳到那张卡片");
   view.leave();
 
   const again = open({ keep: true });
-  assert.equal(again.marked(), ".ggg....", "下次打开还在");
-  const deadSeat = again.page.app.querySelectorAll(".puzzle-seat.is-dead")[0];
-  assert.equal(deadSeat.querySelector('[data-mark="d"]').disabled, true, "死人不能标成恶魔");
+  assert.equal(again.marked(), marksAt({ [b]: "g", [c]: "g", [d]: "g" }), "下次打开还在");
   again.leave();
+});
+
+test("死了的人：写明怎么死的，不能标成恶魔，可以标成爪牙", () => {
+  const day = [0, 1, 2, 3, 4].map(dayOfPuzzle).find((each) => livingIn(each).length < puzzleOf(each).size);
+  const view = open({ day });
+  const dead = view.page.app.querySelectorAll(".puzzle-seat.is-dead");
+  assert.equal(dead.length, puzzleOf(day).size - livingIn(day).length);
+  assert.match(dead[0].querySelector(".puzzle-fate").textContent, /^第 \d (夜死亡|天被处决)$/);
+  assert.equal(dead[0].querySelector('[data-mark="d"]').disabled, true);
+  dead[0].querySelector('[data-mark="m"]').click();
+  assert.equal(dead[0].dataset.marked, "m");
+  view.leave();
 });
 
 test("交错了说明哪里不对；答对了记进连续天数，解锁成就，再打开还是解开的样子", () => {
   const view = open();
   const answer = answerOf("2026-12-25");
-  view.answer(wrongMinion(answer, 8));
+  view.answer(wrongMinion(answer));
   assert.match(view.text("[data-panel]"), /^不对。恶魔是 \d 号、爪牙是 \d 号的话.*有 \d+ 处对不上：/);
   assert.equal(readClub().puzzles["2026-12-25"].tries, 1);
   assert.deepEqual(readClub().days, []);
@@ -115,7 +132,7 @@ test("交错了说明哪里不对；答对了记进连续天数，解锁成就�
   assert.equal(view.page.focused, view.find("#puzzle-result"));
   assert.equal(view.find("[data-bar]").hidden, true);
   assert.match(view.text(`[data-seat="${answer.demon}"] [data-verdict]`), /^小恶魔假扮/);
-  assert.equal(view.find("[data-explanation]").querySelectorAll(".puzzle-others li").length, 7, "活着的每个人都说明一遍");
+  assert.equal(view.find("[data-explanation]").querySelectorAll(".puzzle-others li").length, livingIn("2026-12-25").length, "活着的每个人都说明一遍");
   const club = readClub();
   assert.deepEqual(club.days, ["2026-12-25"]);
   assert.equal(club.puzzles["2026-12-25"].solved, "2026-12-25");
@@ -132,8 +149,8 @@ test("交错了说明哪里不对；答对了记进连续天数，解锁成就�
 test("错答案的理由：不改答案就一直在，也能收起来；没改就再交，只是再看一遍，不多算一次", () => {
   const view = open();
   const answer = answerOf("2026-12-25");
-  const wrong = wrongMinion(answer, 8);
-  const other = [1, 2, 3, 4].find((seat) => ![answer.demon, answer.minion, wrong.minion].includes(seat));
+  const wrong = wrongMinion(answer);
+  const other = bystander(answer, wrong);
   const tries = () => readClub().puzzles["2026-12-25"].tries;
   const reason = () => view.text("[data-panel]");
   view.answer(wrong);
@@ -375,7 +392,7 @@ test("换了玩家空间：换成那个人的进度", (t) => {
 test("换了玩家空间：上一个人交过的答案、打开着的面板、没存下的提醒都不带过来", (t) => {
   t.after(() => switchNotesSpace(""));
   const view = open();
-  const wrong = wrongMinion(answerOf("2026-12-25"), 8);
+  const wrong = wrongMinion(answerOf("2026-12-25"));
   view.answer(wrong);
   const before = view.text("[data-panel]");
   switchNotesSpace("user-1");
@@ -384,7 +401,7 @@ test("换了玩家空间：上一个人交过的答案、打开着的面板、�
   assert.equal(view.text("[data-panel]"), before, "同样的理由，也要重新写上去");
   assert.equal(JSON.parse(storage.get("player-profile:v1:user-1:club")).puzzles["2026-12-25"].tries, 1);
   room = 0;
-  view.mark(4, "g");
+  view.mark(bystander(wrong), "g");
   assert.match(view.text("[data-panel]"), /^不对。.*没能存下进度/);
   room = Infinity;
   switchNotesSpace("");

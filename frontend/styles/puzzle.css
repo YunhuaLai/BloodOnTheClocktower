@@ -131,7 +131,8 @@
   color: var(--on-fill);
   font-size: 15px;
 }
-.puzzle-seat h3 small { margin-left: auto; color: var(--dead-ink); font-size: 13px; font-weight: 400; }
+.puzzle-seat h3 small { color: var(--muted); font-size: 13px; font-weight: 400; }
+.puzzle-seat h3 .puzzle-fate { margin-left: auto; color: var(--dead-ink); }
 .puzzle-seat.is-dead { background: var(--surface-2); }
 .puzzle-seat.is-dead .puzzle-seat-number { background: var(--dead-ink); }
 .puzzle .puzzle-told { display: grid; gap: 4px; align-content: start; font-size: 15px; line-height: 1.5; }

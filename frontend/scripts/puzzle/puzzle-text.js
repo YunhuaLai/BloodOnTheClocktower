@@ -4,6 +4,7 @@ import { ROLES, isEvilRole, roleName } from "./puzzle-roles.js";
 import { evilNeighbours, evilPairs, livingNeighbours, readTimeline } from "./puzzle-solver.js";
 
 export const listSeats = (seats) => `${seats.join("、")} 号`;
+export const listOr = (seats) => `${seats.join(" 号或 ")} 号`;
 // 汉字后面接数字时空一格。
 const then = (word, text) => (/^\d/.test(text) ? `${word} ${text}` : word + text);
 
@@ -58,8 +59,7 @@ export function tellProblem(problem, puzzle, world) {
     case "same-role": return `${problem.seats.join(" 号和 ")} 号都是善良玩家，却都说自己是${roleName(problem.role)}`;
     case "outsiders": {
       const { need, seats } = problem;
-      const have = seats.length ? `有 ${seats.length} 名（${listSeats(seats)}）` : "一名也没有";
-      return `应该有 ${need} 名外来者，善良玩家里却${have}`;
+      return `${need ? `应该有 ${need} 名外来者` : "这一局没有外来者"}，善良玩家里却有 ${seats.length} 名（${listSeats(seats)}）`;
     }
     case "no-virgin": return `提名 ${seat} 号的人立刻被处决，${seat} 号只能是真的贞洁者`;
     case "virgin": return event.hit
@@ -76,11 +76,17 @@ export function tellProblem(problem, puzzle, world) {
 /** 哪一夜得知的；只过了一夜的题不用写。 */
 export const whenTold = (info, puzzle) => (puzzle.day > 1 ? `第 ${info.night} 夜` : "");
 
-/** 中毒的人和酒鬼错在哪里，不用再说是谁。 */
+/** 中毒的人和酒鬼错在哪里：他的能力没有起作用，所以只说发生了什么，不说本来应该怎样。 */
 export function tellMistake(problem, puzzle, world) {
-  if (problem.kind !== "info") return tellProblem(problem, puzzle, world);
-  const told = tellInfo(problem.info, puzzle.claims[problem.seat - 1].role);
-  return `${whenTold(problem.info, puzzle)}得知「${told}」，${then("其实", whyWrong(problem, puzzle, world))}`;
+  const { seat, event, info } = problem;
+  switch (problem.kind) {
+    case "virgin": return `${roleName(world.roles[event.by - 1])} ${event.by} 号提名 ${seat} 号，却无事发生`;
+    case "slayer": return `对恶魔 ${event.seat} 号开枪，恶魔却没有死`;
+    case "saint": return "被处决，游戏却没有结束";
+    case "soldier": return `第 ${event.night} 夜被恶魔杀死了`;
+    case "guard": return `第 ${info.night} 夜守护了 ${info.seat} 号，${info.seat} 号却在那一夜死了`;
+    default: return `${whenTold(info, puzzle)}得知「${tellInfo(info, puzzle.claims[seat - 1].role)}」，${then("其实", whyWrong(problem, puzzle, world))}`;
+  }
 }
 
 function whyWrong({ seat, info }, puzzle, world) {
@@ -91,7 +97,8 @@ function whyWrong({ seat, info }, puzzle, world) {
   if (info.type === "none") return `${listSeats(seats.filter((each) => ROLES[at(each)].type === "outsider"))}是外来者`;
   if (info.type === "demon") {
     if (info.seats.includes(world.demon)) return `${world.demon} 号就是恶魔`;
-    return info.yes ? "两个都不是恶魔，红鲱鱼也解释不了" : "和其他夜晚的结果合不到同一个红鲱鱼上";
+    if (!info.yes) return `${listOr(world.herrings)}是红鲱鱼`;
+    return seat === world.drunk ? "两个都不是恶魔" : "两个都不是恶魔，也都不是红鲱鱼";
   }
   if (puzzle.claims[seat - 1].role === "chef") {
     const [least, most] = evilPairs(world.roles);

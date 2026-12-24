@@ -1,7 +1,8 @@
 // 每日推理的真相：先编一局真实发生过的暗流涌动，再让每个人照规则开口，得到一道题。
 // 只用没有分歧的判法（分歧的那些求解器从宽算，见 frontend/scripts/puzzle/puzzle-solver.js）：
-// - 占卜师的红鲱鱼不会是间谍；图书管理员得知「没有外来者」时真的一个都没有
-// - 间谍被看成镇民、外来者时，看到的是不在场的角色；投毒者不会死在夜里；中毒的不会是陌客
+// - 占卜师的红鲱鱼不会是间谍，也不会是他自己；图书管理员得知「没有外来者」时真的一个都没有
+// - 间谍被看成镇民、外来者时，看到的是不在场的角色；中毒的不会是陌客
+// - 投毒者死在夜里的那一晚没有毒过谁；没有人替镇长死
 // - 厨师数邪恶玩家的时候，陌客和间谍各算哪一边是定下来的，不会对左边算邪恶、对右边算善良
 // - 恶魔不会死，也不传位；真的圣徒不会在正常状态下被处决
 //
@@ -36,9 +37,8 @@ const without = (list, ...items) => list.filter((item) => !items.includes(item))
 const ascending = (seats) => [...seats].sort((a, b) => a - b);
 
 /** 随机编一局：谁是什么角色、谁自称什么、每个座位和「发生了什么」的种子。 */
-export function dealStory({ size, day, minions }, random) {
+export function dealStory({ size, day, minions, minionRole }, random) {
   const seats = Array.from({ length: size }, (_, index) => index + 1);
-  const minionRole = random.pick(minions);
   const baron = minionRole === "baron" ? 2 : 0;
   const outsiders = random.shuffle(OUTSIDERS).slice(0, SETUP[size].outsider + baron);
   const townsfolk = random.shuffle(TOWNSFOLK);
@@ -61,7 +61,7 @@ export function pickBluff(story, seat, random) {
   const others = story.claims.filter((_, index) => index + 1 !== seat);
   const free = without(TOWNSFOLK, ...others);
   if (random.chance(0.3)) return random.pick(without(TOWNSFOLK, ...free));
-  return random.chance(0.85) ? random.pick(free) : random.pick(without(OUTSIDERS, "drunk"));
+  return random.chance(0.7) ? random.pick(free) : random.pick(without(OUTSIDERS, "drunk"));
 }
 
 // 公开发生了什么，顺便定下每晚毒了谁。
@@ -83,21 +83,27 @@ function playOut(story) {
   const kill = (seat) => { alive = without(alive, seat); };
 
   for (let night = 1; night <= day; night += 1) {
-    if (at(minion) === "poisoner" && alive.includes(minion)) {
+    const kills = night > 1 && random.chance(0.88);
+    // 恶魔有时杀自己的爪牙，不然死在夜里的人就一定不是爪牙。自称守鸦人的更容易死，真假都一样：他死在夜里才有话说。
+    const betrays = kills && alive.includes(minion)
+      && (random.int(alive.length - 1) === 0 || (claims[minion - 1] === "ravenkeeper" && random.chance(0.5)));
+    if (at(minion) === "poisoner" && alive.includes(minion) && !betrays) {
       // 挑一个这一晚或第二天用得上能力的人，毒才看得出来。
       const useful = alive.filter((seat) => !isEvilRole(at(seat)) && speaksAt(at(seat), night, events));
       const target = random.chance(0.85) && useful.length ? random.pick(useful) : 0;
       if (target) poisoned[night] = target;
     }
-    if (night > 1 && random.chance(0.88)) {
+    if (kills) {
       const monk = alive.find((seat) => at(seat) === "monk" && sober(seat, night));
-      const guarded = monk ? guardedBy(story, monk, night) : 0;
+      const guarded = monk ? guardedBy(story, monk, night, alive) : 0;
       const safe = (seat) => seat === guarded || (at(seat) === "soldier" && sober(seat, night));
       const victims = alive.filter((seat) => !isEvilRole(at(seat)) && !safe(seat));
       const raven = claimer("ravenkeeper", victims);
-      const victim = raven && random.chance(0.5) ? raven : random.pick(victims);
-      events.push({ type: "death", night, seat: victim });
-      kill(victim);
+      const victim = betrays ? minion : raven && random.chance(0.5) ? raven : random.pick(victims);
+      if (victim !== guarded) {
+        events.push({ type: "death", night, seat: victim });
+        kill(victim);
+      }
     }
 
     const slayer = claimer("slayer", alive);
@@ -127,10 +133,9 @@ function playOut(story) {
   return { events, poisoned, demon, minion, drunk, sober };
 }
 
-// 自称僧侣的人说自己第 night 夜守护了谁：不会是自己。
-function guardedBy({ size, seeds }, monk, night) {
-  const other = randomFrom(seeds[monk - 1] + night).int(size - 1) + 1;
-  return other < monk ? other : other + 1;
+// 自称僧侣的人说自己第 night 夜守护了谁：那时还活着的别人。
+function guardedBy({ seeds }, monk, night, alive) {
+  return randomFrom(seeds[monk - 1] + night).pick(without(alive, monk));
 }
 
 function speaksAt(role, night, events) {
@@ -149,7 +154,8 @@ export function tellStory(story) {
   const seats = timeline.everyone;
   const at = (seat) => roles[seat - 1];
   const notInPlay = (list) => without(list, ...roles, ...(drunk ? [claims[drunk - 1]] : []));
-  const herring = randomFrom(story.eventSeed + (seeds[claims.indexOf("fortune-teller")] || 0)).pick(seats.filter((seat) => !isEvilRole(at(seat))));
+  const herring = randomFrom(story.eventSeed + (seeds[claims.indexOf("fortune-teller")] || 0))
+    .pick(seats.filter((seat) => !isEvilRole(at(seat)) && at(seat) !== "fortune-teller"));
 
   seats.forEach((seat) => {
     const claim = claims[seat - 1];
@@ -170,15 +176,16 @@ export function tellStory(story) {
       say(1, { type: "count", value: answer(1, honestPairs, () => outside(evilPairs(roles), values)) });
     }
     for (let night = 1; night <= day; night += 1) {
-      if (claim === "monk" && night > 1 && timeline.aliveBefore[night].includes(seat)) say(night, { type: "guard", seat: guardedBy(story, seat, night) });
-      if (claim === "ravenkeeper" && timeline.killed[night] === seat) say(night, look(random.pick(others), night));
+      const living = timeline.aliveBefore[night];
+      if (claim === "monk" && night > 1 && living.includes(seat)) say(night, { type: "guard", seat: guardedBy(story, seat, night, living) });
+      if (claim === "ravenkeeper" && timeline.killed[night] === seat) say(night, look(random.pick(without(living, seat)), night));
       if (!timeline.aliveAfter[night].includes(seat)) continue;
       if (claim === "empath") {
         const range = evilNeighbours(timeline, roles, seat, night);
         say(night, { type: "count", value: answer(night, () => within(range), () => outside(range, [0, 0, 1, 1, 2])) });
       }
       if (claim === "fortune-teller") {
-        const chosen = ascending(random.shuffle(random.chance(0.15) ? seats : others).slice(0, 2));
+        const chosen = ascending(random.shuffle(random.chance(0.15) ? living : without(living, seat)).slice(0, 2));
         const yes = chosen.includes(demon) || chosen.includes(herring);
         const recluse = chosen.some((each) => at(each) === "recluse") && random.chance(0.5);
         say(night, { type: "demon", seats: chosen, yes: answer(night, () => yes || recluse, (bluffing) => (bluffing ? random.chance(0.4) : !yes)) });
@@ -209,7 +216,9 @@ export function tellStory(story) {
         return at(target);
       };
       const wrong = () => {
-        const pool = without(random.chance(0.4) ? [claims[target - 1]] : [...minions, random.pick(TOWNSFOLK), random.pick(OUTSIDERS)], lying ? "" : at(target));
+        // 被处决的不会是恶魔，除非他是被当成恶魔的陌客。
+        const evil = claim === "ravenkeeper" || claims[target - 1] === "recluse" ? [...minions, "imp"] : minions;
+        const pool = without(random.chance(0.4) ? [claims[target - 1]] : [...evil, random.pick(TOWNSFOLK), random.pick(OUTSIDERS)], claim, lying ? "" : at(target));
         return random.pick(pool.length ? pool : minions);
       };
       return { type: "role", seat: target, role: answer(night, honest, wrong) };
@@ -232,7 +241,7 @@ export function tellStory(story) {
       return pairOf(target, at(target));
     }
     function wrongPair(role, bluffing) {
-      const pool = { washerwoman: TOWNSFOLK, librarian: OUTSIDERS, investigator: minions }[role];
+      const pool = { washerwoman: without(TOWNSFOLK, role), librarian: OUTSIDERS, investigator: minions }[role];
       if (role === "librarian" && random.chance(0.3) && (bluffing || roles.some((each) => OUTSIDERS.includes(each)))) return { type: "none" };
       for (;;) {
         const chosen = ascending(random.shuffle(others).slice(0, 2));

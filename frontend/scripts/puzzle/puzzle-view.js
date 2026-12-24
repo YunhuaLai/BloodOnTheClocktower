@@ -38,21 +38,27 @@ export function renderBrief(puzzle) {
   const { size, day, minions, claims } = puzzle;
   const { townsfolk, outsider } = SETUP[size];
   const baron = minions.includes("baron");
+  const poisoner = minions.includes("poisoner");
   const mayHaveOutsiders = baron || outsider > 0;
   const claimed = (role) => claims.some((claim) => claim.role === role);
+  const lateRoles = ["empath", "fortune-teller", "undertaker"].filter(claimed).map(roleName);
   const rules = [
     `善良玩家说真话：自己是什么角色、得知了什么，都照实说。邪恶玩家可以随便编。`,
-    `这一局有 ${townsfolk} 名镇民、${outsider} 名外来者、1 名爪牙和 1 名小恶魔。${baron ? `爪牙是男爵的话，就是 ${townsfolk - 2} 名镇民、${outsider + 2} 名外来者。` : ""}`,
+    `这一局有 ${townsfolk} 名镇民、${outsider ? `${outsider} 名外来者、` : ""}1 名爪牙和 1 名小恶魔${outsider ? "" : "，没有外来者"}。${baron ? `爪牙是男爵的话，就是 ${townsfolk - 2} 名镇民、${outsider + 2} 名外来者。` : ""}`,
+    (mayHaveOutsiders || claims.some(({ role }) => ROLES[role].type === "outsider"))
+      && `外来者是管家、酒鬼、陌客和圣徒，大家自称的其他角色都是镇民。`,
     `同一个角色不会发给两个人${mayHaveOutsiders ? "，酒鬼以为的那个角色也不会在场" : ""}。`,
-    `开局的小恶魔还活着，所以死了的人不是恶魔。`,
+    `开局的小恶魔还活着：死了的人不是恶魔，但可能是爪牙。${day > 1 ? "恶魔夜里也可能杀自己的爪牙。" : ""}`,
     `座位围成一圈，${size} 号和 1 号相邻。${claimed("empath") && day > 1 ? "共情者看的是两边最近的活人，不算死人。" : ""}`,
-    day > 1 && `每一夜，恶魔杀人以后，共情者、占卜师和送葬者才得知信息。`,
-    minions.includes("poisoner") && `投毒者每晚让一个人中毒，到第二天白天结束。中毒的人自己不知道，那时得到的信息可能是错的，能力也可能不起作用。投毒者死了就没有人再中毒。`,
-    mayHaveOutsiders && `酒鬼以为自己是某个镇民，其实没有能力，得到的信息可能是错的。`,
+    day > 1 && lateRoles.length && `每一夜，恶魔杀人以后，${lateRoles.join("、")}才得知信息。`,
+    poisoner && `投毒者每晚让一个人中毒，到接下来的那个白天结束为止。中毒的人自己不知道，那时得到的信息可能是错的，能力也可能不起作用。投毒者一死，毒马上解除。`,
+    mayHaveOutsiders && `酒鬼以为自己是某个镇民，其实没有能力，得到的信息可能是错的。别人得知他的角色时，得知的是「酒鬼」。`,
     minions.includes("spy") && `间谍可能被当作善良玩家，被看成某个镇民或外来者。`,
     mayHaveOutsiders && `陌客可能被当作邪恶玩家，被看成某个爪牙或恶魔。`,
     minions.includes("scarlet-woman") && `红唇女郎在这里没有特别的作用。`,
-    claimed("fortune-teller") && `占卜师有一个「红鲱鱼」：有一名善良玩家每次都会被当作恶魔。`,
+    claimed("fortune-teller") && `占卜师有一个「红鲱鱼」：有一名善良玩家每次都会被当作恶魔${day > 1 ? "，整局都是同一个人" : ""}。`,
+    puzzle.events.some(({ type }) => type === "virgin")
+      && `贞洁者第一次被提名时，提名的人是镇民就立刻被处决${poisoner ? "，中了毒的镇民也一样" : ""}。${mayHaveOutsiders ? "酒鬼不是镇民，提名了也没事。" : ""}`,
   ].filter(Boolean);
   return `<div class="puzzle-brief">
     <p>${size} 个人里有 1 名小恶魔和 1 名爪牙，爪牙是${either(minions.map(roleName))}。善良玩家说真话，邪恶玩家随便编。${day > 1 ? `现在是第 ${day} 天。` : ""}<strong>谁是恶魔，谁是爪牙？</strong></p>
@@ -104,7 +110,7 @@ export function renderSeats(puzzle, dead) {
     const seat = index + 1;
     const told = info.map((each) => `<li>${puzzle.day > 1 ? `<span>第 ${each.night} 夜</span>` : ""}${tellInfo(each, role)}</li>`).join("");
     return `<li class="puzzle-seat${dead[seat] ? " is-dead" : ""}" data-seat="${seat}">
-      <h3><span class="puzzle-seat-number">${seat}<span class="visually-hidden"> 号，自称</span></span>${roleName(role)}${dead[seat] ? `<small>${dead[seat]}</small>` : ""}</h3>
+      <h3><span class="puzzle-seat-number">${seat}<span class="visually-hidden"> 号，自称</span></span>${roleName(role)}${ROLES[role].type === "outsider" ? " <small>外来者</small>" : ""}${dead[seat] ? ` <small class="puzzle-fate">${dead[seat]}</small>` : ""}</h3>
       ${told ? `<ul class="puzzle-told">${told}</ul>` : `<p class="puzzle-silent">没有得知信息</p>`}
       <div class="puzzle-marks" role="group" aria-label="标记 ${seat} 号">${MARKS.map(({ code, label }) =>
         `<button type="button" data-mark="${code}" aria-pressed="false"${code === "d" && dead[seat] ? ` disabled title="恶魔还活着"` : ""}>${label}</button>`).join("")}</div>

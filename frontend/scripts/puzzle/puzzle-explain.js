@@ -1,27 +1,42 @@
 // 每日推理的提示和讲解：都从求解器算出来，不是写死的，所以和题目永远对得上。返回纯文字，不带 HTML。
 
-import { SETUP, isEvilRole, roleName } from "./puzzle-roles.js";
+import { isEvilRole, roleName } from "./puzzle-roles.js";
 import { bestCase, evilNeighbours, evilPairs, judge, readTimeline, setups, wrongIfSober } from "./puzzle-solver.js";
-import { listSeats, tellMistake, tellProblem, whenTold } from "./puzzle-text.js";
+import { listOr, listSeats, tellMistake, tellProblem, whenTold } from "./puzzle-text.js";
 
 /**
- * 只看身份和人数，还有很多种可能。数一数每个人的话在几种里是真的、哪些人的话能同时是真的：
- * { cases, sound: { 座位: 几种 }, together(a, b) }
+ * 只看身份和人数，还有很多种可能。数一数每个人的话在几种里是真的、哪些人的话能同时是真的；
+ * excuses 是话不对的好人可能怎么了："中了毒"、"是酒鬼"。
+ * { cases, sound: { 座位: 几种 }, together(a, b), excuses(...座位) }
  */
 export function surveyClaims(puzzle) {
   const timeline = readTimeline(puzzle);
   const sound = Object.fromEntries(timeline.everyone.map((seat) => [seat, 0]));
   const pairs = new Set();
+  const poisonable = new Set();
+  const drunks = new Set();
   let cases = 0;
   for (const assumed of setups(puzzle, timeline)) {
     cases += 1;
-    const { problems, poisoned } = judge(puzzle, assumed, timeline);
-    const off = new Set([assumed.demon, assumed.minion, assumed.drunk, ...problems.map(({ seat }) => seat), ...Object.values(poisoned)]);
-    const honest = timeline.everyone.filter((seat) => !off.has(seat));
+    const { world, problems } = judge(puzzle, assumed, timeline);
+    const { demon, minion, minionRole, drunk } = assumed;
+    drunks.add(drunk);
+    const sober = timeline.everyone.filter((seat) => ![demon, minion, drunk].includes(seat));
+    if (minionRole === "poisoner") sober.forEach((seat) => poisonable.add(seat));
+    const off = [...problems.map(({ seat }) => seat), ...Object.values(world.poisoned)];
+    const honest = sober.filter((seat) => !off.includes(seat));
     honest.forEach((seat) => { sound[seat] += 1; });
     honest.forEach((a) => honest.forEach((b) => { if (a < b) pairs.add(`${a}-${b}`); }));
   }
-  return { cases, sound, together: (a, b) => pairs.has(`${Math.min(a, b)}-${Math.max(a, b)}`) };
+  return {
+    cases,
+    sound,
+    together: (a, b) => pairs.has(`${Math.min(a, b)}-${Math.max(a, b)}`),
+    excuses: (...seats) => [
+      seats.some((seat) => poisonable.has(seat)) && "中了毒",
+      seats.some((seat) => drunks.has(seat)) && "是酒鬼",
+    ].filter(Boolean),
+  };
 }
 
 /** 三条提示，一条比一条直接：从哪里入手、谁说的是真话、爪牙是谁。 */
@@ -40,13 +55,9 @@ export function giveHints(puzzle, world) {
 function whereToStart(puzzle, survey) {
   const seats = puzzle.claims.map((_, index) => index + 1);
   const claimed = (seat) => puzzle.claims[seat - 1].role;
-  // 话不对的人，除了邪恶玩家还可能是谁。
-  const excuses = [
-    puzzle.minions.includes("poisoner") && "中了毒",
-    (puzzle.minions.includes("baron") || SETUP[puzzle.size].outsider > 0) && "是酒鬼",
-  ].filter(Boolean);
   const liar = seats.find((seat) => !survey.sound[seat]);
   if (liar) {
+    const excuses = survey.excuses(liar);
     const cannot = puzzle.claims[liar - 1].info.length ? "说的都不可能是真的" : `都不可能是能力正常的${roleName(claimed(liar))}`;
     return `先看 ${liar} 号：不管谁是恶魔，${liar} 号${cannot}。${excuses.length
       ? `${liar} 号要么是邪恶玩家，要么${excuses.join("或")}` : `${liar} 号一定是邪恶玩家`}。`;
@@ -54,6 +65,7 @@ function whereToStart(puzzle, survey) {
   const clashes = seats.flatMap((a) => seats.filter((b) => a < b && !survey.together(a, b)).map((b) => [a, b]));
   const clash = clashes.find(([a, b]) => claimed(a) !== claimed(b));
   if (clash) {
+    const excuses = survey.excuses(...clash);
     return `先看 ${clash.join(" 号和 ")} 号：两个人说的不可能都是真的。${excuses.length
       ? `要么有人说谎，要么有人${excuses.join("或")}` : "其中一定有邪恶玩家"}。`;
   }
@@ -92,7 +104,7 @@ function disguises(puzzle, world, seat) {
     if (info.type === "demon" && info.yes && !info.seats.includes(world.demon)) {
       return info.seats.includes(recluse)
         ? `${recluse} 号是陌客，可能被当作恶魔。`
-        : `${listSeats(info.seats)}都不是恶魔，其中一个是红鲱鱼。`;
+        : `${listSeats(info.seats)}都不是恶魔，${world.herrings.length > 1 ? "其中一个" : `${world.herrings[0]} 号`}是红鲱鱼。`;
     }
     if (info.type === "count") {
       const actual = countEvil(puzzle, world, seat, info.night);
@@ -113,11 +125,12 @@ function countEvil(puzzle, world, seat, night) {
 
 /** 假设恶魔是 demon、爪牙是 minion，最说得通的情况和对不上的地方：{ setting, problems }。 */
 export function rebut(puzzle, demon, minion) {
-  const { world, problems, poisoned } = bestCase(puzzle, demon, minion);
+  const { world, problems } = bestCase(puzzle, demon, minion);
   const setting = [];
   if (puzzle.minions.length > 1) setting.push(`${minion} 号是${roleName(world.minionRole)}`);
   if (world.drunk) setting.push(`${world.drunk} 号是酒鬼`);
-  Object.entries(poisoned).forEach(([night, seat]) => setting.push(`第 ${night} 夜 ${seat} 号中毒`));
+  if (world.herrings.length) setting.push(`${listOr(world.herrings)}是红鲱鱼`);
+  Object.entries(world.poisoned).forEach(([night, seat]) => setting.push(`第 ${night} 夜 ${seat} 号中毒`));
   return { demon, minion, setting: setting.join("，"), problems: problems.map((problem) => tellProblem(problem, puzzle, world)) };
 }
 

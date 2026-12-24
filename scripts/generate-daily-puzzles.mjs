@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 
 import { OUTSIDERS, ROLES, SETUP, TOWNSFOLK, isEvilRole, roleName } from "../frontend/scripts/puzzle/puzzle-roles.js";
-import { judge, solve } from "../frontend/scripts/puzzle/puzzle-solver.js";
+import { judge, readTimeline, solve } from "../frontend/scripts/puzzle/puzzle-solver.js";
 import { surveyClaims } from "../frontend/scripts/puzzle/puzzle-explain.js";
 import { readPuzzle, writePuzzle } from "../frontend/scripts/puzzle/puzzle-format.js";
 import { dealStory, pickBluff, randomFrom, tellStory } from "./lib/puzzle-story.mjs";
@@ -27,25 +27,32 @@ const WEEK = 7;
 const ROUNDS = 80; // 每道题从多少道合格的题里挑
 const SHORTLIST = 10; // 再留下几道，和前几天的比过以后定一道
 
-const ALL_MINIONS = ["poisoner", "spy", "scarlet-woman", "baron"];
 /**
- * 一周越来越难：周一只有说谎的人，周二多了中毒或间谍，周三起有男爵和酒鬼，周五起过不止一夜。
+ * 一周越来越难：周一只有说谎的人，周二多了中毒或间谍，周三起爪牙的角色不止一种可能、会有酒鬼，周五起过不止一夜。
  * minions 是爪牙可能是谁，每周轮着用；blanks 是最多几个人什么信息也没有。
+ * 名单里的每个角色都要能推出来：有投毒者的名单不放红唇女郎，她和「毒了人却看不出来的投毒者」几乎分不开。
  */
 export const WEEKDAYS = [
   { size: 7, day: 1, blanks: 2, minions: [["scarlet-woman"]] },
-  { size: 7, day: 1, blanks: 2, minions: [["poisoner", "scarlet-woman"], ["spy", "scarlet-woman"]] },
-  { size: 7, day: 1, blanks: 2, minions: [["poisoner", "spy", "scarlet-woman"], ["scarlet-woman", "baron"], ["poisoner", "baron"]] },
-  { size: 8, day: 1, blanks: 2, minions: [["poisoner", "spy", "baron"], ["poisoner", "scarlet-woman", "baron"]] },
-  { size: 8, day: 2, blanks: 2, minions: [["poisoner", "spy", "scarlet-woman"], ["poisoner", "scarlet-woman", "baron"]] },
-  { size: 8, day: 3, blanks: 3, minions: [ALL_MINIONS] },
-  { size: 9, day: 3, blanks: 3, minions: [ALL_MINIONS] },
+  { size: 7, day: 1, blanks: 2, minions: [["poisoner"], ["spy"]] },
+  { size: 7, day: 1, blanks: 2, minions: [["poisoner", "spy"], ["scarlet-woman", "baron"], ["poisoner", "baron"], ["spy", "baron"]] },
+  { size: 8, day: 1, blanks: 2, minions: [["poisoner", "spy", "baron"]] },
+  { size: 8, day: 2, blanks: 2, minions: [["poisoner", "spy", "baron"]] },
+  { size: 8, day: 3, blanks: 3, minions: [["poisoner", "spy", "baron"]] },
+  { size: 9, day: 3, blanks: 3, minions: [["poisoner", "spy", "baron"]] },
 ];
 
-/** 第 index 道题（0 是第一周的周一）该是什么样子。 */
+/**
+ * 第 index 道题（0 是第一周的周一）该是什么样子。minionRole 是答案里爪牙的角色：同一份名单里轮着来，每一轮打乱顺序。
+ * 要先定好再出题；光挑好题的话，有的角色从来不是答案，看名单就能猜。
+ */
 export function planFor(index) {
-  const { size, day, blanks, minions } = WEEKDAYS[index % WEEK];
-  return { size, day, blanks, minions: minions[Math.floor(index / WEEK) % minions.length] };
+  const week = Math.floor(index / WEEK);
+  const { size, day, blanks, minions: lists } = WEEKDAYS[index % WEEK];
+  const minions = lists[week % lists.length];
+  const turn = Math.floor(week / lists.length); // 这份名单以前用过几次
+  const seed = [Math.floor(turn / minions.length), index % WEEK, week % lists.length].reduce((sum, part) => sum * 10 + part, 0);
+  return { size, day, blanks, minions, minionRole: randomFrom(seed).shuffle(minions)[turn % minions.length] };
 }
 
 const seatsOf = (puzzle) => puzzle.claims.map((_, index) => index + 1);
@@ -100,7 +107,8 @@ export function search(plan, random, steps = 160) {
     if (best && cost > best.cost) continue;
     story = candidate;
     best = { puzzle, truth, cost };
-    if (!cost) return { puzzle, truth };
+    // 谁中了毒也只能有一种说法，不然揭晓时说不准。
+    if (!cost) return worlds[0].settled ? { puzzle, truth } : null;
   }
   return null;
 }
@@ -112,16 +120,19 @@ export function grade(puzzle, truth) {
   // 去掉谁的信息答案还是只有一个，那个人的话就是多余的。
   const talkers = seatsOf(puzzle).filter((seat) => puzzle.claims[seat - 1].info.length);
   const needed = talkers.filter((seat) => answers(mute(seat)) > 1).length;
-  // 善良玩家的信息真的有错的：有人中毒，酒鬼得知的不对。
-  const { poisoned } = judge(puzzle, truth);
+  // 善良玩家的信息真的不能照单全收：有人中毒，酒鬼得知的不对，间谍被看成了好人。
+  const { poisoned } = judge(puzzle, truth).world;
   const drunkIsWrong = truth.drunk && judge(puzzle, { ...truth, drunk: 0 }).problems.some(({ seat }) => seat === truth.drunk);
-  const misled = Object.keys(poisoned).length + (drunkIsWrong ? 1 : 0);
+  const spyIsHidden = truth.minionRole === "spy" && judge(puzzle, { ...truth, minionRole: "scarlet-woman" }).problems.length > 0;
+  const misled = Object.keys(poisoned).length + (drunkIsWrong ? 1 : 0) + (spyIsHidden ? 1 : 0);
   // 不管谁是恶魔都不可能是真的：一眼看穿，有一个能入手，多了没意思。
   const { sound } = surveyClaims(puzzle);
   const obvious = seatsOf(puzzle).filter((seat) => !sound[seat]).length;
+  // 守鸦人直接看到了恶魔：答案等于写在题面上。
+  const given = puzzle.claims.some(({ info }) => info.some(({ seat, role }) => role === "imp" && seat === truth.demon));
   // 坏人有没有编信息不算分：偏爱编了的，做几天就会发现「没信息的人都是好人」。
   return (needed / talkers.length) * 4 + needed * 0.5 + Math.min(misled, 2) * 1.2
-    - blanksIn(puzzle) * 0.8 - repeatsIn(puzzle) * 1.2 - obvious * 1.2;
+    - blanksIn(puzzle) * 0.8 - repeatsIn(puzzle) * 1.2 - obvious * 1.2 - (given ? 2 : 0);
 }
 
 /** 第 index 道题的候选，好的在前：[{ line, score }]。 */
@@ -138,15 +149,14 @@ export function shortlist(index, rounds = ROUNDS) {
   return [...found].map(([line, score]) => ({ line, score })).sort((a, b) => b.score - a.score).slice(0, SHORTLIST);
 }
 
-/** 前几天刚出过的样子（同一对座位、同一种爪牙、同样的角色）往后排。bank 是已经定下来的题。 */
+/** 前几天刚出过的样子（同一对座位、同样的角色）往后排。bank 是已经定下来的题。 */
 export function choose(candidates, bank) {
   const recent = bank.slice(-WEEK).map(describe);
   const penalty = (line) => {
-    const { demon, minion, minionRole, roles } = describe(line);
+    const { demon, minion, roles } = describe(line);
     const [yesterday] = recent.slice(-1);
     return recent.filter((each) => each.demon === demon && each.minion === minion).length * 4
       + (yesterday?.demon === demon ? 1.5 : 0)
-      + recent.slice(-4).filter((each) => each.minionRole === minionRole).length * 0.6
       + recent.reduce((sum, each) => sum + each.roles.filter((role) => roles.includes(role)).length, 0) * 0.12;
   };
   return candidates.map(({ line, score }) => ({ line, score: score - penalty(line) })).sort((a, b) => b.score - a.score)[0].line;
@@ -154,8 +164,8 @@ export function choose(candidates, bank) {
 
 function describe(line) {
   const puzzle = readPuzzle(line);
-  const [{ demon, minion, minionRole }] = solve(puzzle);
-  return { demon, minion, minionRole, roles: rolesOf(puzzle) };
+  const [{ demon, minion }] = solve(puzzle);
+  return { demon, minion, roles: rolesOf(puzzle) };
 }
 
 async function readBank() {
@@ -195,15 +205,31 @@ function runWorkers(indexes, jobs) {
   });
 }
 
+// 每个星期几、每份爪牙名单的题是什么样子。同一份名单里各个角色当答案的次数要差不多，死了的人和活着的人里爪牙也要差不多多。
 function report(lines) {
-  WEEKDAYS.forEach((_, weekday) => {
-    const puzzles = lines.filter((_, index) => index % WEEK === weekday).map(readPuzzle);
-    if (!puzzles.length) return;
-    const cases = puzzles.map((puzzle) => surveyClaims(puzzle).cases).sort((a, b) => a - b);
-    const minions = puzzles.map((puzzle) => roleName(solve(puzzle)[0].minionRole));
-    const counted = [...new Set(minions)].map((name) => `${name} ${minions.filter((each) => each === name).length}`);
-    console.log(`周${"一二三四五六日"[weekday]}：${puzzles.length} 道，要考虑的情况 ${cases[0]}–${cases[Math.floor(cases.length / 2)]}–${cases[cases.length - 1]} 种；爪牙：${counted.join("、")}`);
+  const rows = new Map();
+  const dead = { count: 0, minions: 0 };
+  const alive = { count: 0, minions: 0 };
+  lines.forEach((line, index) => {
+    const puzzle = readPuzzle(line);
+    const [{ minion, minionRole }] = solve(puzzle);
+    const key = [index % WEEK, ...puzzle.minions].join();
+    if (!rows.has(key)) rows.set(key, { weekday: index % WEEK, minions: puzzle.minions, cases: [], answers: [] });
+    rows.get(key).cases.push(surveyClaims(puzzle).cases);
+    rows.get(key).answers.push(minionRole);
+    if (puzzle.day === 1) return;
+    const living = readTimeline(puzzle).alive;
+    dead.count += puzzle.size - living.length;
+    alive.count += living.length - 1; // 恶魔一定活着
+    (living.includes(minion) ? alive : dead).minions += 1;
   });
+  for (const { weekday, minions, cases, answers } of [...rows.values()].sort((a, b) => a.weekday - b.weekday)) {
+    cases.sort((a, b) => a - b);
+    const counted = minions.map((role) => `${roleName(role)} ${answers.filter((each) => each === role).length}`);
+    console.log(`周${"一二三四五六日"[weekday]}：要考虑的情况 ${cases[0]}–${cases[Math.floor(cases.length / 2)]}–${cases[cases.length - 1]} 种；爪牙：${counted.join("、")}`);
+  }
+  const share = ({ count, minions }) => `${count} 人里有 ${minions} 个（${Math.round((minions / count) * 100)}%）`;
+  console.log(`爪牙：死了的 ${share(dead)}，活着的 ${share(alive)}`);
 }
 
 async function main() {
@@ -214,7 +240,8 @@ async function main() {
     const puzzle = readPuzzle(line);
     const plan = planFor(index);
     const fits = puzzle.size === plan.size && puzzle.day === plan.day && puzzle.minions.join() === plan.minions.join();
-    return fits && solve(puzzle).length === 1 ? [] : [index + 1];
+    const worlds = solve(puzzle);
+    return fits && worlds.length === 1 && worlds[0].settled && worlds[0].minionRole === plan.minionRole ? [] : [index + 1];
   });
   if (wrong.length) {
     console.error(`这些题有问题（不止一个答案，或难度对不上星期几）：第 ${wrong.join("、")} 题`);
