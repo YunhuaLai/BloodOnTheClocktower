@@ -3,9 +3,9 @@
 // (page-head.js), so the two always agree. Pure module: no DOM, no state. The pages of single items
 // describe themselves in catalog-details.js.
 //
-// A page's meta: { title, description, path, type, noindex }. path is set only for pages of the encyclopedia.
-// The others have no canonical address on purpose: theirs may carry the token of a shared game or a team
-// (/notes?share=…, /teams?id=…), and nothing taken from a query string is ever written into <head>.
+// A page's meta: { title, description, path, type, noindex }. path is set only for pages of the encyclopedia and
+// the daily puzzle. The others have no canonical address on purpose: theirs may carry the token of a shared game
+// or a team (/notes?share=…, /teams?id=…), and nothing taken from a query string is ever written into <head>.
 
 export const SITE_NAME = "血染钟楼";
 export const SITE_DESCRIPTION =
@@ -33,6 +33,12 @@ const PAGES = {
     description: "血染钟楼术语目录：中毒、醉酒、提名、处决等常见机制、状态和能力用语的中文说明。",
     path: "/terms",
   },
+  // The puzzle of today; past ones are /puzzle?day=…, the same page to a search engine.
+  puzzle: {
+    title: `每日推理 · ${APP_TITLE}`,
+    description: "血染钟楼每日推理：用暗流涌动的真角色出题，一天一道。听一桌人各说各的，找出谁是恶魔、谁是爪牙，附提示、讲解和往日题。",
+    path: "/puzzle",
+  },
   // The notes page changes its title itself as the user moves between its screens (notes/notes-shell.js).
   notes: {
     title: "对局房间",
@@ -46,7 +52,7 @@ const PAGES = {
   },
   profile: {
     title: `我的档案 · ${APP_TITLE}`,
-    description: "血染钟楼个人档案：对局统计、成就、角色图鉴和每日推理。",
+    description: "血染钟楼个人档案：对局统计、成就和角色图鉴。",
     noindex: true,
   },
   board: {

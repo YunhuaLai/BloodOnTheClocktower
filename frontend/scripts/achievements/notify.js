@@ -1,4 +1,4 @@
-// 成就提示：新建对局、结束对局、保存结算之后（以及「我的」页里解开每日推理等）重算一次，新解锁的弹一条提示。
+// 成就提示：新建对局、结束对局、保存结算、解开每日推理之后重算一次，新解锁的弹一条提示。
 // 同步执行、不抛错：出了任何问题都只是这次不提示，不影响对局本身。
 import { ensureNotesState, getNotesSpaceId } from "../notes-state.js";
 import { state } from "../state.js";

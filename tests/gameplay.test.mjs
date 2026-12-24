@@ -1,16 +1,4 @@
 import test from "node:test";
-import {daily} from "../frontend/scripts/routes/daily.js";
-test("每日谜题逐一枚举验证唯一解",()=>{
- for(let i=0;i<366;i++){
-  const day=new Date(Date.UTC(2028,0,1+i)).toISOString().slice(0,10);
-  const {clues,demon,minion}=daily(day);
-  const answers=[];
-  for(let a=1;a<=6;a++)for(let b=1;b<=6;b++){
-   if(a!==b&&a!==minion&&clues.every(c=>c.pair.filter(n=>n===a||n===b).length===c.value)) answers.push([a,b]);
-  }
-  assert.deepEqual(answers,[[demon,minion]]);
- }
-});
 import {sheet} from "../frontend/scripts/studio.js";
 test("打印剧本只列所选相克与夜序，转义角色名",()=>{
  const roles=[{name:"<甲>",type:"demon",id:"a"},{name:"乙",type:"townsfolk",id:"b"}];

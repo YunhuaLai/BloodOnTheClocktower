@@ -6,11 +6,11 @@
 // 解锁是永久的：条件满足的那天记进 unlocked，之后删了对局也不会收回。
 import { isDeadStatus } from "../deduction/deaths.js";
 import { judgement } from "../statistics/summary.js";
+import { cleanUnlocked, isDay, solvedPuzzleDays } from "./store.js";
 
 const list = value => Array.isArray(value) ? value : [];
 const text = value => typeof value === "string" ? value.trim() : "";
 const team = value => value === "good" || value === "evil";
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const ACHIEVEMENT_GROUPS = [
   { id: "notes", label: "记录" },
@@ -102,7 +102,7 @@ function longestDayStreak(days) {
   return best;
 }
 
-// games：对局笔记；club：成长档案（每日推理 days、角色图鉴 book）；catalog：角色目录；friends：常用玩家人数。
+// games：对局笔记；club：成长档案（每日推理 days 和 puzzles、角色图鉴 book）；catalog：角色目录；friends：常用玩家人数。
 export function collectFacts({ games = [], club = {}, catalog = [], friends = 0 } = {}) {
   const roles = new Map();
   for (const role of list(catalog)) {
@@ -158,22 +158,15 @@ export function collectFacts({ games = [], club = {}, catalog = [], friends = 0 
     if (status === "玩过" && roles.has(id)) played.add(roles.get(id).id);
   }
   const types = new Set([...played].map(id => roles.get(id)?.type));
-  const days = list(club?.days).filter(day => typeof day === "string" && DATE.test(day));
   facts.scripts = scripts.size;
   facts.classics = [...scripts].filter(id => ["s001", "s002", "s003"].includes(id)).length;
   facts.winStreak = longestRun(results.sort((a, b) => a.at - b.at).map(r => r.won));
   facts.roles = played.size;
   facts.roleTypes = MAIN_TYPES.filter(type => types.has(type)).length;
   facts.travellers = Number(types.has("traveller"));
-  facts.puzzles = new Set(days).size;
-  facts.puzzleStreak = longestDayStreak(days);
+  facts.puzzles = solvedPuzzleDays(club || {}).length;
+  facts.puzzleStreak = longestDayStreak(list(club?.days).filter(isDay)); // 补做的往日题不算连续
   return facts;
-}
-
-// 存档里的解锁记录：{ 成就 id: "YYYY-MM-DD" }。不认识的 id 也留着（新版本加的成就，回到旧页面不丢）。
-export function cleanUnlocked(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  return Object.fromEntries(Object.entries(value).filter(([id, day]) => id && typeof day === "string" && DATE.test(day)));
 }
 
 // 算出每个成就的状态，并把今天新满足的记进 unlocked。
@@ -185,7 +178,7 @@ export function computeAchievements(facts, saved = {}, today = "") {
   const fresh = new Set();
   const items = ACHIEVEMENTS.map(({ value, ...meta }) => {
     const raw = Math.max(0, Math.floor(Number(value(facts || {})) || 0));
-    if (raw >= meta.target && !unlocked[meta.id] && DATE.test(today)) {
+    if (raw >= meta.target && !unlocked[meta.id] && isDay(today)) {
       unlocked[meta.id] = today;
       fresh.add(meta.id);
     }

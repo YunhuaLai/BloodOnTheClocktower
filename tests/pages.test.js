@@ -109,6 +109,7 @@ test("every page of the encyclopedia has a head of its own", async () => {
     "/roles": ["角色目录 · 血染钟楼百科", /角色目录/, "website"],
     "/scripts": ["板子目录 · 血染钟楼百科", /板子（剧本）目录/, "website"],
     "/terms": ["术语目录 · 血染钟楼百科", /术语目录/, "website"],
+    "/puzzle": ["每日推理 · 血染钟楼对局房间", /一天一道/, "website"],
     "/roles/r001": ["占卜师 · 血染钟楼百科", /^占卜师是《上架板子》《草稿"板子"》中的镇民。能力：每个夜晚，你要选择两名玩家。$/, "article"],
     "/scripts/s001": ["上架板子 · 血染钟楼百科", /^板子的介绍。$/, "article"],
     "/terms/day": ["白天 · 血染钟楼百科", /^公开讨论的阶段。$/, "article"],
@@ -277,7 +278,7 @@ test("the sitemap lists exactly the pages without noindex, robots.txt points to 
   assert.match(headers["content-type"], /^application\/xml/);
   assert.deepEqual(
     listed.sort(),
-    ["/", "/roles", "/roles/r001", "/roles/r002", "/roles/r004", "/scripts", "/scripts/s001", "/terms", "/terms/day"]
+    ["/", "/puzzle", "/roles", "/roles/r001", "/roles/r002", "/roles/r004", "/scripts", "/scripts/s001", "/terms", "/terms/day"]
       .map((address) => `http://site.example${address}`),
   );
   for (const address of listed) {
@@ -434,6 +435,7 @@ function freshCopy() {
   stub("teams", "mountTeams");
   stub("profile", "mountProfile");
   stub("board", "mountBoard");
+  stub("puzzle", "mountPuzzle");
   return copy;
 }
 
