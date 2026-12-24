@@ -125,6 +125,8 @@ export function renderNotesRoute(previousPath) {
   let requestedGameId = params.get("game") || "";
   const launch = state.pendingTeamGame;
   delete state.pendingTeamGame;
+  const room = state.pendingRoomGame;
+  delete state.pendingRoomGame;
   const shareToken = params.get("share");
 
   // Coming to /notes from another page: a 分享 sheet left open there is gone.
@@ -138,6 +140,17 @@ export function renderNotesRoute(previousPath) {
     return;
   }
   clearIncomingShare();
+
+  // 从手机上的房间页来建、打开自己的对局（rooms/guest-own.js）。放了太久的不算：那是没打开成的上一次。
+  if (room && Date.now() - room.at < 120000) {
+    notes.ui.screen = "home";
+    renderNotesPage();
+    import("../rooms/own-game.js").then((module) => (isNotesPageShown() ? module.openOwnGame(room) : null)).catch((error) => {
+      console.error(error);
+      window.alert("没有打开成功，请回到房间再点一次。");
+    });
+    return;
+  }
 
   // ?panel=share: 从分享面板去登录，登录后回到这一局并重新打开分享面板（notes-share-actions.js）。只认本标签页
   // 刚从分享面板出发的那一局；标记无论这局在不在都用掉。

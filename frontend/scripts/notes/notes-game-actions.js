@@ -804,34 +804,43 @@ export function addTravellerToGame(value, joinedDay = null) {
     return false;
   }
 
+  const traveller = seatTraveller(game, role, { joinedDay });
+  state.notes.ui.selectedPlayerId = traveller.id;
+  state.notes.ui.activeTab = game.mode === "storyteller" ? "storyteller" : "players";
+  saveNotesState();
+  return true;
+}
+
+// Puts a traveller on the next free seat, with a note in the timeline. role may be null: joined, character not known.
+// The caller saves.
+export function seatTraveller(game, role, { id, name = "", joinedDay = null } = {}) {
   const nextSeat = getMaxSeatNumber(game) + 1;
   const traveller = createDefaultPlayer(nextSeat, {
+    id,
     isTraveller: true,
-    claim: role.name,
-    trueRole: role.name,
+    claim: role?.name,
+    trueRole: role?.name,
     trueAlignment: "unknown",
     newRoleFirstNight: true,
     joinedDay: normalizeJoinedDay(joinedDay) || getDefaultTravellerJoinedDay(game),
   });
+  traveller.name = name;
   traveller.joinedPhase = actualPhase(game);
   traveller.newRoleNight = getUpcomingNight(game);
   game.players.push(traveller);
-  game.travellerRoleIds = [...new Set([...(game.travellerRoleIds || []), role.id])];
+  if (role) game.travellerRoleIds = [...new Set([...(game.travellerRoleIds || []), role.id])];
   // One more player raises the support an exile needs (half of everyone): the exiles follow.
   syncAutoExecutionStatuses(game);
   settleMarks(game);
-  state.notes.ui.selectedPlayerId = traveller.id;
-  state.notes.ui.activeTab = game.mode === "storyteller" ? "storyteller" : "players";
   game.timeline.unshift({
     id: createId("note"),
     type: "info",
     phaseType: game.phaseType, phaseNumber: game.phaseNumber,
     phase: formatPhaseLabel(game.phaseType, game.phaseNumber),
-    text: `旅行者加入：${nextSeat}号 ${role.name}`,
+    text: `旅行者加入：${nextSeat}号 ${role?.name || name}`.trim(),
     createdAt: new Date().toISOString(),
   });
-  saveNotesState();
-  return true;
+  return traveller;
 }
 
 // Removes a traveller from `game` in place. The travellers after them move up a seat, and every record
@@ -869,16 +878,27 @@ export function swapSeats(game, a, b) {
     window.alert("旅行者只能与旅行者换座。");
     return false;
   }
+  moveSeats(game, new Map([[first.id, b], [second.id, a]]));
+  saveNotesState();
+  return true;
+}
+
+// Moves players to new seats all at once: Map(player id -> seat). Together the players must end up on 1..N again,
+// residents first. Every record that points at a seat follows its player. The caller saves.
+export function moveSeats(game, seats) {
   finishPlayerEdit();
+  const seatMap = new Map();
+  game.players.forEach((player) => {
+    const seat = seats.get(player.id);
+    if (seat && seat !== Number(player.seat)) seatMap.set(Number(player.seat), seat);
+  });
+  if (!seatMap.size) return;
   rememberSeats(game);
-  remapGameSeats(game, new Map([[a, b], [b, a]]), { roles: state.roles, resolveRole: findAcquiredRole });
-  first.seat = b;
-  second.seat = a;
+  remapGameSeats(game, seatMap, { roles: state.roles, resolveRole: findAcquiredRole });
+  game.players.forEach((player) => { player.seat = seatMap.get(Number(player.seat)) || player.seat; });
   game.players.sort((x, y) => x.seat - y.seat);
   state.notes.ui.playerDrafts = {};
   refreshSeatRecords(game);
-  saveNotesState();
-  return true;
 }
 
 function refreshSeatRecords(game) {
