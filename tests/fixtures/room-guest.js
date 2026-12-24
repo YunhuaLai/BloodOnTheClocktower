@@ -100,10 +100,15 @@ async function openRoom(t, { old = false, letters = false, setup = null, votes =
     },
     clearTimeout: (id) => polls.delete(id),
     setInterval: (callback, ms) => {
-      if (ms === 1000) seconds.push(callback); // 连接的心跳不算
-      return 0;
+      if (ms === 1000) {
+        seconds.push(callback);
+        return 0;
+      }
+      timerId += 1; // 连接的心跳
+      polls.set(timerId, { callback, ms, at: Date.now() + ms, isRepeating: true });
+      return timerId;
     },
-    clearInterval: () => {},
+    clearInterval: (id) => polls.delete(id),
     fetch: async (url, { body, headers }) => {
       const name = String(url).split("?")[0].split("/").at(-1);
       const { action, payload, ...rest } = JSON.parse(body);
@@ -184,8 +189,9 @@ async function openRoom(t, { old = false, letters = false, setup = null, votes =
       for (;;) {
         const [next] = [...polls].filter(([, { at }]) => at <= until).sort(([, a], [, b]) => a.at - b.at);
         if (!next) break;
-        polls.delete(next[0]);
         now = Math.max(now, next[1].at);
+        if (next[1].isRepeating) next[1].at += next[1].ms;
+        else polls.delete(next[0]);
         next[1].callback();
         await settle();
       }

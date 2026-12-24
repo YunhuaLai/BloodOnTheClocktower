@@ -459,7 +459,8 @@ commit;
 - 打开以后，正在举手时手机上写着谁举了手，圆桌上也标出来；锁定以后是锁定那一刻的，记入以后收起来。这是用手机举的，不是票数。
 - 手机上举手之前就写明「大家都看得到谁举了手」还是「只有说书人看得到谁举了手」。没打开时，别的手机收到的回答里没有别人的手，也不会因为别人举手响一次。
 - 有闭眼投票、票数保密的角色时不要打开，例如街头风琴手。这句提醒每桌都写，不看魔典里有没有这样的角色：说书人的屏幕常被旁边的人看到。
-- 开着旧版页面的手机不会写「大家都看得到」。第一次打开时口头说一声，并请大家刷新。
+- 开着旧版页面的手机，和执行这份迁移之前就打开着、没刷新的手机，不知道大家看不看得到，就两句都不写。第一次打开时口头说一声，并请大家刷新。
+- 换到别的页面同步时，断网没送出去的「让大家都看得到」就作废，接回来不会自己再送；还没问到现在是哪一种之前，面板上不写。
 
 ### 额度
 
@@ -498,7 +499,7 @@ create or replace function room_private.push_on() returns boolean language sql s
 - `node scripts/check-room-push-live.mjs [截图目录]`：从一份迁移也没执行走到全部执行，再走断线、连接数满、有人乱发、总开关、释放和重新认领、两个标签页。
 - `node scripts/check-room-lobby-live.mjs [截图目录]`：等候室、公开举手、小队详情。
 
-前面几节的联调脚本加上环境变量 `ROOM_LIVE=1`，会在有这份迁移的数据库上把同样的操作再走一遍。前端规则在 `tests/room-push.test.js`、`tests/room-lobby.test.js`、`tests/team-arrivals.test.js` 和 `tests/room-votes.test.js`，时间是虚拟的。
+前面几节的联调脚本加上环境变量 `ROOM_LIVE=1`，会在有这份迁移的数据库上把同样的操作再走一遍。前端规则在 `tests/room-push.test.js`、`tests/room-lobby.test.js`、`tests/team-arrivals.test.js` 和 `tests/room-votes.test.js`，时间是虚拟的；`tests/room-votes-live.test.js` 在有通知时把 `room-votes.test.js` 整份再走一遍。
 
 ### 回滚
 

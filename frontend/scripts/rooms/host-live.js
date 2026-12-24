@@ -23,16 +23,19 @@ export function createLive(room, { look, moved }) {
   // 说书人要的、服务器还没说收到的：wait → 开着等候室还是开始，hands → 大家看不看得到谁举了手。没等到回答就一直试，再说一遍也一样。
   const wants = new Map();
   let nextAt = 0, wait = RETRY_MS, failures = 0, busy = false;
+  let turns = 0; // 让给别的页面几次了：让出去之前问的、按的都不算数
   const push = createPush({ look, moved });
 
   async function run() {
     if (missing || busy || !room.live()) return;
     busy = true;
+    const turn = turns;
     try {
       while (room.isActive() && room.live() && Date.now() >= nextAt) {
         const [action, on] = [...wants][0] || ["look"];
         const answer = action === "look" ? await room.call("room_live", { action, invitation: room.invitation(), payload: {} })
           : await room.write("room_live", action, { on });
+        if (turn !== turns) break;
         failures = 0;
         wait = RETRY_MS;
         if (answer.superseded) wants.clear(); // 由别的页面同步了，那边说了算
@@ -48,6 +51,7 @@ export function createLive(room, { look, moved }) {
       }
     } catch (error) {
       missing = room.isMissing(error);
+      if (missing) push.listen([]); // 开着的时候数据库被回滚：不会再有通知
       failures += 1;
       nextAt = Date.now() + wait;
       wait = Math.min(wait * 2, RETRY_MAX_MS);
@@ -73,10 +77,14 @@ export function createLive(room, { look, moved }) {
       if (known?.waiting && !isFirstNight(room.game())) known.waiting = false;
       return run();
     },
-    /** 不由这个页面同步了：不用再听。再接手时重新问一遍。 */
+    /** 不由这个页面同步了：不用再听，没送出去的不再送，那边可能已经改过。再接手时重新问一遍，问到之前什么也不写。 */
     pause() {
       push.listen([]);
-      nextAt = 0;
+      turns += 1;
+      wants.clear();
+      known = null;
+      nextAt = failures = 0;
+      wait = RETRY_MS;
     },
     /** 面板上的一句，每桌都一样。 */
     describe: () => (!known || missing ? "" : push.isOn() ? "实时更新已连上，玩家一操作这里就会变。" : "实时更新没有连上，改为每隔几秒看一次，功能一样。"),

@@ -93,8 +93,17 @@ await live("3", async (origin) => {
   await says(panel(st), "手机举手：大家都看得到");
   await fits(st, "[data-room-votes]");
   await shoot(st, "desk-360-light-hands-public", false);
+  // 执行迁移之前就打开着、一直没刷新的手机：第一次问新函数得到 404，这一页从此只用原来的
+  const stale = await open(await device({ width: 360 }));
+  await stale.route(/notes_room_visit/, (route) => route.fulfill({ status: 404, json: { code: "PGRST202", message: "Could not find the function" } }));
+  await stale.goto(url);
+  await claim(stale, "5 号 · 戊");
+  await stale.unroute(/notes_room_visit/);
   await begin(2, 5);
   await Promise.all(phones.map((page) => says(note(page), "你没有举手。大家都看得到谁举了手，现在还没有人。")));
+  await says(note(stale), "你没有举手。");
+  assert.equal(await note(stale).innerText(), "你没有举手。", "它不知道大家看不看得到，就两句都不写");
+  await stale.context().close();
   await settled(phoneA);
   await soon("公开举手", () => hand(phoneA).click(), ...phones.map((page) => () => says(table(page), "手机举手 1 人")));
   await settled(phoneB);

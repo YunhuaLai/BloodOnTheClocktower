@@ -139,7 +139,7 @@ function startRoom({ quiet = false } = {}) {
   let running = false, again = false;
   let leaving = false; // 页面正在关掉（或进了后退缓存）
   let delay = 2000;
-  let issued = 0, applied = 0;
+  let issued = 0, applied = 0, rang = 0; // rang：来过几次通知
   let letters = null; // 每次认领的发身份情况：claim → { sure, sent, known }（见 letterState）。读到过一次才显示发身份的入口
   let lettersAsked = 0, lettersIssued = 0, lettersApplied = 0, lettersWait = LIST_MS;
   let closeLetters = null; // 核对框开着时，关掉它的函数
@@ -220,6 +220,7 @@ function startRoom({ quiet = false } = {}) {
     votes.refresh();
   }, look() {
     if (room !== active) return;
+    rang += 1;
     listed = lettersAsked = 0;
     tells.look();
     votes.look();
@@ -274,15 +275,15 @@ function startRoom({ quiet = false } = {}) {
 
   // 两次请求的回答可能倒着到：只认后问的。
   async function ask(action, payload = {}) {
-    const ticket = ++issued;
+    const ticket = ++issued, heard = rang;
     const result = await call("room_host", { action, invitation, payload });
     if (room !== active || ticket < applied) return result;
     applied = ticket;
     if (result.seats) {
-      const claims = (seats) => seats.map((item) => item.claim).join();
+      const claims = (seats) => seats.flatMap((item) => item.claim || []).sort().join(); // 加了、移除了没人认领的玩家不会响
       if (list && claims(list.seats) !== claims(result.seats)) live.unheard();
       list = { open: result.open, seats: result.seats };
-      listed = Date.now();
+      listed = heard === rang ? Date.now() : 0; // 等回答的时候又响了：这份可能是之前的
     }
     return result;
   }

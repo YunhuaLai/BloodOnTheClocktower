@@ -282,6 +282,7 @@ export function createTells(room, gameId) {
   let claims = null;
   let isKnown = false;   // 读到过名单：之前不能说「不在他手机上了」
   let looked = 0, wait = 0, issued = 0, applied = 0, writes = 0;
+  let rang = 0;          // 来过几次通知
   let at = "";           // 向导现在画着的是哪一步
   let muted = false;     // 房间没了、登录退出：面板会说，这里不再说
   let notice = null;   // 上次做完说的话 { id, text }，写在那一步下面
@@ -329,13 +330,13 @@ export function createTells(room, gameId) {
 
   /** isWrite：发送和撤回。这时不顺带看名单（见 watch），晚回来的旧名单盖不掉它们的回答；之后马上再看一眼。 */
   async function ask(run, isWrite = false) {
-    const ticket = ++issued;
+    const ticket = ++issued, heard = rang;
     writes += Number(isWrite);
     try {
       const answer = await run();
       if (answer.claims && ticket > applied && room.isActive()) {
         applied = ticket;
-        looked = isWrite ? 0 : Date.now();
+        looked = isWrite || heard !== rang ? 0 : Date.now(); // 等回答的时候又响了：这份可能是之前的
         wait = 0;
         isKnown = true;
         const before = claims;
@@ -601,7 +602,10 @@ export function createTells(room, gameId) {
     reopened() { written = ""; },
     refresh,
     /** 有变化了，下一轮就看一眼。没看成的照旧隔一会儿再试。 */
-    look() { if (!wait) looked = 0; },
+    look() {
+      rang += 1;
+      if (!wait) looked = 0;
+    },
     /** isSilent：面板另外会说原因。 */
     stop(isSilent) {
       muted = Boolean(isSilent);

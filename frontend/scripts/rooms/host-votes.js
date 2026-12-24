@@ -178,8 +178,8 @@ export function createVotes(room, gameId) {
 
   const readHands = (hands) => new Map(hands.map(({ player, up, fresh }) => [player, { up, fresh }]));
 
-  /** 手机上刚做过的事：新的提名，同一次举手里有人改了。都该有通知。 */
-  const isNews = (before, now) => now.calls.some(({ id }) => !before.calls.some((call) => call.id === id))
+  /** 手机上刚做过的事：新的提名，同一次举手里有人改了。都该有通知。入夜又撤销，以前的提名跟着圆桌回来，不算新的：入夜时没开放。 */
+  const isNews = (before, now) => (before.open && now.calls.some(({ id }) => !before.calls.some((call) => call.id === id)))
     || (before.ballot?.id === now.ballot?.id && now.ballot?.state === "open" && outline(before.ballot) !== outline(now.ballot));
   const outline = ({ hands }) => JSON.stringify(hands.map(({ player, up }) => [player, up]));
 
@@ -364,7 +364,8 @@ export function createVotes(room, gameId) {
 
   const gap = () => {
     const isVoting = vote?.state === "open";
-    return room.isPushed() ? isVoting ? CHECK_VOTING_MS : CHECK_MS : isVoting ? VOTING_MS : PACE_MS;
+    // 刚天亮（可能是撤销回来的）、刚才没看成：没有通知会来，照旧看得勤。
+    return room.isPushed() && !looks && !failures ? isVoting ? CHECK_VOTING_MS : CHECK_MS : isVoting ? VOTING_MS : PACE_MS;
   };
   const isBusy = () => Boolean(want || vote || answers.size || ends.size || pendingCalls().length);
 

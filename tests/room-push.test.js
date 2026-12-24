@@ -242,6 +242,50 @@ test("手机：正在看、正在认领的时候响了，做完再看一次，�
   assert.match(page.table.innerHTML, /第 3/);
 });
 
+test("手机：看的时候正好提了名，那次的回答不算数，马上再看一次，不等下一次核对", async (t) => {
+  const page = await openPhone(t, { votes: { open: true, marks: { by: [], of: [], travellers: [] } } });
+  await page.pass(15000);
+  const later = performance.now() + 60000; // 按钮早就画好了，不算连点
+  t.mock.method(performance, "now", () => later);
+  const old = { mine: seat(1) };
+  const now = { mine: seat(1), board: { ...board, number: 2 }, taken: [1, 2] };
+  let release;
+  page.room.answers.state = () => new Promise((resolve) => { release = () => resolve(old); });
+  await page.ring(LINE);
+  await page.pass(200);
+  page.room.answers.nominate = old;
+  page.data("votes-select").value = "2";
+  page.data("votes-select").onchange();
+  await page.press("votes-send");
+  assert.equal(page.count("nominate"), 1);
+  page.room.answers.state = now;
+  release();
+  await settle();
+  assert.equal(await page.during(() => page.pass(1500)), 1);
+  assert.match(page.table.innerHTML, /第 2/);
+});
+
+test("手机：通知还连着、只是请求没成功：越等越久地重试，不等半分钟", async (t) => {
+  const page = await openPhone(t);
+  await page.pass(15000);
+  page.room.online = false;
+  await page.ring(LINE);
+  await page.pass(200);
+  assert.match(page.status.textContent, /连接中断/);
+  const tries = await page.during(() => page.pass(30000));
+  assert.ok(tries >= 2 && tries <= 4, String(tries));
+  page.room.online = true;
+  await page.pass(30000);
+  assert.equal(page.status.textContent, "已连接，实时更新");
+  page.room.online = false;
+  await page.ring(LINE);
+  await page.pass(200);
+  page.room.online = true;
+  page.room.answers.state = { mine: seat(1), board: { ...board, number: 2 } };
+  await page.pass(4100);
+  assert.match(page.table.innerHTML, /第 2/, "第一次重试就在四秒以内");
+});
+
 test("手机：举手的时候每五秒核对一次；座位表还没准备好时照旧等着它", async (t) => {
   const page = await openPhone(t, { votes: { open: true, marks: { by: [], of: [], travellers: [] }, ballot: { id: "b", from: 1, to: 2, exile: false, state: "open", up: false, version: 0 } } });
   await page.pass(1000);
@@ -365,6 +409,177 @@ test("说书人：手机提名和举手一响就到；举手时每五秒核对�
   assert.ok(looks() - before >= 8, "不再靠通知");
 });
 
+test("说书人：正在看名单的时候又响了，看完马上再看一次", async (t) => {
+  const page = await openPanel(t);
+  const beats = () => page.calls().filter((call) => call.endsWith(":publish")).length;
+  await page.pass(15000);
+  for (const before = beats(); beats() === before;) await page.pass(500); // 刚发过心跳：之后十几秒里名单只靠自己去看
+  const old = structuredClone(page.server.seats);
+  let release;
+  page.server.slowHost = () => new Promise((resolve) => { release = resolve; });
+  page.realtime.ring(HOST_LINE);
+  await page.pass(200);
+  assert.ok(release, "正在看");
+  page.server.seats[1].claim = "claim-2";
+  page.realtime.ring(HOST_LINE);
+  await page.pass(1500);
+  page.server.slowHost = null;
+  page.server.answers.seats = { body: { room: "r", open: true, seats: old } }; // 在他认领之前读的
+  release();
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  delete page.server.answers.seats;
+  await settle();
+  await page.pass(200);
+  assert.equal(page.button.textContent, "多人房间 · 同步中 2/7");
+});
+
+test("说书人：夜间信息也一样，正在看的时候又响了就再看一次", async (t) => {
+  const page = await openPanel(t, { tells: true });
+  page.panel().querySelector("[data-tells-all]").onclick();
+  const lists = () => page.server.phones.filter(({ action }) => action === "list").length;
+  await page.pass(5000);
+  let release, resume;
+  page.server.slow = () => new Promise((resolve) => { release = resolve; });
+  page.realtime.ring(HOST_LINE);
+  await page.pass(1000);
+  assert.ok(release, "正在看");
+  page.server.slow = null;
+  page.server.slowHost = () => new Promise((resolve) => { resume = resolve; });
+  const before = lists();
+  page.realtime.ring(HOST_LINE);
+  await page.pass(1000);
+  assert.ok(resume, "先看名单，还没轮到夜间信息");
+  release(); // 这时回来的是响之前的
+  await settle();
+  page.server.slowHost = null;
+  resume();
+  await settle();
+  await page.pass(100);
+  assert.equal(lists(), before + 1);
+});
+
+/** 第一天白天，停在「时间线」上，手机提名开放着；通知已经连上，通知灵不灵也过了刚连上那几秒。 */
+async function openVotes(t, options = {}) {
+  const page = await openPanel(t, { votes: true, tells: true, rings: true, ...options, phase: { phaseType: "day", phaseNumber: 1 } });
+  page.panel().close();
+  page.state.notes.ui.activeTab = "timeline";
+  page.render();
+  page.tap("votes-open");
+  await page.pass(20000);
+  const idOf = (number) => page.current().players.find((player) => player.seat === number).id;
+  return { ...page, nominate: (name, from, to) => page.server.floor.calls.push({ id: name, player: idOf(from), target: idOf(to) }) };
+}
+
+test("说书人：误点入夜再撤销，等着确认的提名和没有通知时一样快回来，也不当成漏了通知", async (t) => {
+  const page = await openVotes(t);
+  page.nominate("call-1", 1, 2);
+  await page.pass(1000);
+  assert.match(page.votes(), /1号 甲 → 2号 乙/);
+  await page.pass(15000);
+  page.wait(1000);
+  page.tap("begin-night");
+  await page.pass(3000);
+  page.tap("undo");
+  page.state.notes.ui.activeTab = "timeline";
+  page.render();
+  assert.equal(page.current().phaseType, "day");
+  await page.pass(5000);
+  assert.match(page.votes(), /1号 甲 → 2号 乙/, "不用等到下一次核对");
+  await page.pass(15000);
+  assert.match(page.about(), /实时更新已连上/, "它是跟着圆桌回来的，本来就不会响");
+});
+
+test("说书人：核对时看到了没响过的手机提名，才是漏了通知，改回每两秒看", async (t) => {
+  const page = await openVotes(t, { rings: false });
+  page.nominate("call-1", 1, 2);
+  await page.pass(20000);
+  assert.match(page.votes(), /1号 甲 → 2号 乙/);
+  assert.match(page.about(), /没有连上，改为每隔几秒/);
+});
+
+test("说书人：开着的时候数据库被回滚，马上断开，稳定地照旧每两秒看", async (t) => {
+  const page = await openVotes(t);
+  page.server.live = false;
+  await page.pass(5 * 60000 + 3000);
+  assert.deepEqual([page.realtime.topics(), page.realtime.open?.().length], [[], 0]);
+  assert.doesNotMatch(page.about(), /实时更新/);
+  const { length } = page.realtime.sockets;
+  for (let round = 0; round < 4; round += 1) {
+    page.nominate("call-" + round, 1, 2);
+    await page.pass(2500);
+    assert.match(page.votes(), new RegExp(`data-call="call-${round}"`), "两秒就看得到");
+    page.server.floor.calls = [];
+    await page.pass(2 * 60000);
+  }
+  assert.equal(page.realtime.sockets.length, length, "不再重新连");
+});
+
+test("说书人：加了、移除了没人认领的玩家，不当成漏了通知", async (t) => {
+  const page = await openPanel(t);
+  await page.pass(15000);
+  const extra = { player: "player-8", seat: 8, name: "旅人" };
+  page.server.seats.push(extra);
+  await page.pass(25000);
+  assert.match(page.about(), /实时更新已连上/);
+  page.server.seats.pop();
+  await page.pass(25000);
+  assert.match(page.about(), /实时更新已连上/);
+});
+
+test("说书人：断网时按了「让大家都看得到」，换别的页面同步以后再接回来，不会自己发出去", async (t) => {
+  const page = await openVotes(t);
+  page.server.offline = true;
+  page.wait(1000);
+  page.tap("votes-public");
+  await page.pass(3000);
+  assert.match(page.votes(), /只有你看得到。连不上服务器/);
+  page.otherTab().hold();
+  await page.pass(20000);
+  page.server.offline = false;
+  await page.pass(3000);
+  page.otherTab().leave();
+  await page.pass(30000);
+  assert.equal(page.button.textContent.includes("同步中"), true);
+  assert.deepEqual([page.server.live.hands, /手机举手：只有你看得到</.test(page.votes())], [false, true]);
+});
+
+test("说书人：接回来以后还没问到大家看不看得到，就不写", async (t) => {
+  const page = await openVotes(t);
+  assert.match(page.votes(), /手机举手：只有你看得到</);
+  page.otherTab().hold();
+  await page.pass(2100);
+  page.server.live.hands = true; // 那边打开了
+  page.server.answers["live:look"] = { status: 500, body: { message: "boom" } };
+  page.otherTab().leave();
+  await page.pass(20000);
+  assert.match(page.votes(), /手机提名：/);
+  assert.doesNotMatch(page.votes(), /手机举手/);
+  delete page.server.answers["live:look"];
+  await page.pass(60000);
+  assert.match(page.votes(), /手机举手：大家都看得到</);
+});
+
+test("说书人：让出去之前的那次请求，接回来以后才有回答：不用它，重新问", async (t) => {
+  const page = await openVotes(t);
+  let release;
+  page.server.slowLive = () => new Promise((resolve) => { release = resolve; });
+  page.wait(1000);
+  page.tap("votes-public");
+  await settle();
+  assert.ok(release, "正在告诉服务器");
+  page.otherTab().hold();
+  await page.pass(2100);
+  page.otherTab().leave();
+  await page.pass(10000);
+  assert.match(page.button.textContent, /同步中/);
+  page.server.slowLive = null;
+  page.server.answers["live:hands"] = { body: { waiting: false, hands: true, line: HOST_LINE } }; // 当时打开了，后来那边又关上了
+  release();
+  await page.pass(3000);
+  assert.match(page.votes(), /手机举手：只有你看得到</);
+});
+
 // ---------------------------------------------------------------------------------------------------
 
 /** 只有连接：虚拟的定时器，页面在前台。 */
@@ -418,6 +633,37 @@ test("连接：不让加入（连接数满了）时马上断开重来，不占�
   assert.deepEqual([server.topics(), channel.isOnline(), seen.at(-1)], [["a", "b"], true, true]);
   channel.stop();
 });
+
+test("连接：每二十秒一次心跳，有回音就一直连着；一次没有回音就重新连", async (t) => {
+  const { server, channel, pass } = await openWire(t, ["a"]);
+  await pass(5 * 60000);
+  assert.deepEqual([server.sockets.length, server.sockets[0].sent.filter(({ event }) => event === "heartbeat").length], [1, 15]);
+  server.silent = true; // 断了，但浏览器还没发现
+  await pass(20000);
+  assert.equal(channel.isOnline(), true, "刚发出去，等它回");
+  server.silent = false;
+  await pass(20000);
+  assert.equal(server.sockets[0].readyState, 3);
+  await pass(1600);
+  assert.deepEqual([server.sockets.length, channel.isOnline(), server.topics()], [2, true, ["a"]]);
+  channel.stop();
+});
+
+for (const [name, packet] of [["频道出错（phx_error）", { event: "phx_error", payload: {} }],
+  ["服务器说这个频道不行了（system error）", { event: "system", payload: { status: "error", message: "limit" } }]]) {
+  test(`连接：${name}，马上重新连；别的频道的、不是出错的不算`, async (t) => {
+    const { server, channel, pass } = await openWire(t, ["a", "b"]);
+    const [socket] = server.sockets;
+    socket.receive({ ...packet, topic: "realtime:别的", ref: null });
+    socket.receive({ topic: "realtime:a", event: "system", ref: null, payload: { status: "ok" } });
+    assert.deepEqual([channel.isOnline(), socket.readyState], [true, 1]);
+    socket.receive({ ...packet, topic: "realtime:a", ref: null });
+    assert.deepEqual([channel.isOnline(), socket.readyState], [false, 3], "退回轮询，不能以为还在听");
+    await pass(1600);
+    assert.deepEqual([server.sockets.length, channel.isOnline(), server.topics()], [2, true, ["a", "b"]]);
+    channel.stop();
+  });
+}
 
 test("连接：没有回音、一连上就断，重连都越等越久", async (t) => {
   const { server, channel, pass } = await openWire(t, ["a"]);

@@ -130,7 +130,7 @@ function answerLive(server, action, payload) {
 }
 
 /** old：数据库还没执行 room_seats 迁移。letters：发身份的迁移也执行了。tells：座位表和夜间信息的迁移也执行了。votes：手机提名和举手的也执行了。live：通知和等候室的也执行了，频道是 HOST_LINE。 */
-async function openHost(t, { old = false, letters = false, tells = false, votes = false, live = false, roles = chef, seats = { 1: { name: "甲" }, 2: { name: "乙" } }, ...options } = {}) {
+async function openHost(t, { old = false, letters = false, tells = false, votes = false, live = false, rings = false, roles = chef, seats = { 1: { name: "甲" }, 2: { name: "乙" } }, ...options } = {}) {
   const page = await openGuide(t, { roles, seats, ...options, stored: { "botc-notes-cloud-session-v3": SESSION } });
   const keys = ["localStorage", "location", "fetch", "confirm", "alert", "Option", "sessionStorage", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "WebSocket"];
   const previous = Object.fromEntries(keys.map((key) => [key, global[key]]));
@@ -169,6 +169,15 @@ async function openHost(t, { old = false, letters = false, tells = false, votes 
   const server = { old, letters, tells, votes, live: live && { waiting: false, hands: false, turn: 0 }, lives: [], floors: [], floorTurn: 0,
     floor: { day: null, open: false, marks: null, calls: [], ballot: null, answered: [], ended: [] }, calls: [], sends: [], setups: [], phones: [], answers: {}, seats: [], open: true, sent: {}, told: {}, unsure: [], turn: 0, tellTurn: 0 };
   const reply = (status, body) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) });
+  // 手机上做过的事（测试直接改 server）数据库会让说书人的频道响：认领、提名和收回、举手和放下。只在 rings 时替它响。
+  const readPhones = () => ({ seats: server.seats.map(({ claim }) => claim).join(), calls: server.floor.calls.map(({ id }) => id).join(),
+    ballot: server.floor.ballot?.id, hands: JSON.stringify(server.floor.ballot?.hands.map(({ player, up }) => [player, up])) });
+  let phones;
+  function ringPhones() {
+    const before = phones;
+    phones = readPhones();
+    if (before && (before.seats !== phones.seats || before.calls !== phones.calls || (before.ballot === phones.ballot ? before.hands !== phones.hands : phones.hands?.length > 2))) realtime.ring(HOST_LINE);
+  }
   const { listeners, target } = createListeners();
   Object.assign(global.document, target);
   Object.assign(global.window, {
@@ -218,6 +227,7 @@ async function openHost(t, { old = false, letters = false, tells = false, votes 
       }
       if (name === "notes_room_live") {
         server.lives.push({ action, payload, invitation: rest.invitation });
+        if (server.slowLive) await server.slowLive(action, payload);
         if (server.offline || server.live === "offline") throw new TypeError("Failed to fetch");
         if (!server.live) return reply(404, { code: "PGRST202", message: "Could not find the function" });
         const answer = server.answers["live:" + action];
@@ -239,6 +249,7 @@ async function openHost(t, { old = false, letters = false, tells = false, votes 
         return reply(200, told);
       }
       server.calls.push({ name, action, payload, ...rest });
+      if (server.slowHost) await server.slowHost(action, payload);
       if (server.offline) throw new TypeError("Failed to fetch");
       if (name === "notes_room_host" && server.old) return reply(404, { code: "PGRST202", message: "Could not find the function" });
       const answer = server.answers[action];
@@ -318,6 +329,7 @@ async function openHost(t, { old = false, letters = false, tells = false, votes 
     /** 过这么久：到点的都照顺序跑一遍。 */
     async pass(ms) {
       const until = now + ms;
+      if (rings) ringPhones();
       for (;;) {
         const [next] = [...polls].filter(([, { at }]) => at <= until).sort(([, a], [, b]) => a.at - b.at);
         if (!next) break;

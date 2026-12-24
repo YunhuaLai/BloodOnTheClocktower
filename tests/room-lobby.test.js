@@ -93,6 +93,22 @@ test("说书人：另一个页面已经接手时，这边按的不算数，也�
   assert.doesNotMatch(page.note(), /正在开始|连不上/);
 });
 
+test("说书人：别的页面在同步时不显示等候室；接回来再问一遍，照旧能开始", async (t) => {
+  const page = await openNew(t);
+  page.server.seats.forEach((item) => { item.claim = "claim-" + item.seat; });
+  await page.press();
+  await page.pass(1000);
+  assert.match(page.lobby(), /等候室/);
+  page.otherTab().hold();
+  await page.pass(2100);
+  assert.equal(page.lobby(), "", "按了也不算数，就不给按");
+  page.otherTab().leave();
+  await page.pass(10000);
+  assert.match(page.lobby(), /等候室/);
+  await page.start();
+  assert.deepEqual([page.server.live.waiting, page.lobby()], [false, ""]);
+});
+
 test("说书人：忘了点，天亮就自己开始；撤销回第 1 夜也不再显示", async (t) => {
   const page = await openNew(t);
   await page.press();

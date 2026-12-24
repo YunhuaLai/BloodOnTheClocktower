@@ -53,7 +53,7 @@ export function createVotes(find, ask) {
     const before = floor?.ballot;
     me = mine;
     ({ board, layout } = seen);
-    hands = seen.hands || null;
+    hands = seen.hands || (seen.lines ? false : null); // 只有 notes_room_visit 的回答带 lines，也只有它会说公开没公开
     floor = mine ? seen.floor || null : null;
     const ballot = floor?.ballot;
     if (ballot && ballot.id !== before?.id) {
@@ -177,8 +177,8 @@ export function createVotes(find, ask) {
     if (want) return `${isUp ? "举手" : "放下"}正在送出…`;
     const ghost = !dead || exile ? "" : vote ? "你已死亡，举手会用掉死人票。" : "你的死人票已经用过了，先问说书人。";
     // 每个座位都写，举之前就看得到。
-    return (isUp ? "你举着手，锁定之前可以放下。" : "你没有举手。") + (!hands ? "只有说书人看得到谁举了手。"
-      : "大家都看得到谁举了手" + (hands.length ? `：${hands.join("、")} 号。` : "，现在还没有人。")) + ghost;
+    const who = hands === null ? "" : !hands ? "只有说书人看得到谁举了手。" : "大家都看得到谁举了手" + (hands.length ? `：${hands.join("、")} 号。` : "，现在还没有人。");
+    return (isUp ? "你举着手，锁定之前可以放下。" : "你没有举手。") + who + ghost;
   }
 
   function describeCall(call, marks) {

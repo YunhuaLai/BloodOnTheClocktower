@@ -336,7 +336,7 @@ await live(SEATS, async (origin) => {
   await start(st);
   await raise(phones[2], "4 号 丁 提名 6 号 己");
   await says(chip(st, 2), "举手");
-  assert.equal(await note(phones[5]).innerText(), "你没有举手。只有说书人看得到谁举了手。", "当天刚上处决台的人");
+  assert.equal(await note(phones[5]).innerText(), "你没有举手。" + (process.env.ROOM_LIVE ? "只有说书人看得到谁举了手。" : ""), "当天刚上处决台的人");
   assert.doesNotMatch(await chip(st, 5).innerText(), /亡/, "说书人那一格也一样");
   await says(note(phones[3]), "你的死人票已经用过了");
   await phones[2].locator("[data-leave]").click();
