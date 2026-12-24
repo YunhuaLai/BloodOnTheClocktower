@@ -73,6 +73,7 @@ export function wrongFacts(text, puzzle, world, speaker, used = new Set()) {
     check("被处决", /被处决，.*游戏却没有结束/g, () => speaks === "saint" && happened({ type: "execution", seat: speaker }));
     check("谁提名谁", /(\d) 号提名(?:贞洁者 )?(\d) 号，(?:应该立刻被处决，)?却无事发生/g, (by, seat) =>
       happened({ type: "virgin", by: +by, seat: +seat, hit: false }) && ROLES[role(+by)].type === "townsfolk");
+    check("间谍提名就被处决", /提名贞洁者时被当作了镇民，所以立刻被处决/g, () => role(speaker) === "spy" && happened({ type: "virgin", by: speaker, hit: true }));
     check("提名就被处决", /(\d) 号提名贞洁者就被处决/g, (by) => happened({ type: "virgin", by: +by, hit: true }) && ROLES[role(+by)].type !== "townsfolk" && role(+by) !== "spy");
     check("只能是真的贞洁者", /提名 (\d) 号的人立刻被处决，(\d) 号只能是/g, (seat, same) => seat === same && happened({ type: "virgin", seat: +seat, hit: true }) && role(+seat) !== "virgin");
     check("撞了角色", new RegExp(`(\\d) 号和 (\\d) 号都是善良玩家，却都说自己是(${NAMES})`, "g"), (a, b, name) => [+a, +b].every((seat) => roleName(claims[seat - 1].role) === name));
@@ -81,6 +82,8 @@ export function wrongFacts(text, puzzle, world, speaker, used = new Set()) {
     check("是外来者", /([\d、]+) 号是外来者/g, (list) => numbers(list).join() === outsiders.join());
     check("外来者人数", /(?:应该有 (\d) 名|这一局没有)外来者，善良玩家里却有 (\d) 名（(.+)）/g, (need = 0, have, list) =>
       +need === SETUP[size].outsider + (world.minionRole === "baron" ? 2 : 0) && +have !== +need && +have === outsiders.length && numbers(list).join() === outsiders.join());
+    check("没有外来者", /应该有 (\d) 名外来者，善良玩家里却一名也没有/g, (need) =>
+      +need === SETUP[size].outsider + (world.minionRole === "baron" ? 2 : 0) && +need > 0 && !outsiders.length);
     check("坐在一起", /恶魔和爪牙坐在一起/g, () => together);
     check("没有坐在一起", /恶魔和爪牙没有坐在一起/g, () => !together);
     check("最多几对", /最多只有 (\d) 对/g, (most) => +most === seats.filter((seat) => mayLookEvil(seat) && mayLookEvil(next(seat))).length);

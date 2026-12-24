@@ -80,7 +80,10 @@ export function verdicts(puzzle, world) {
     const seat = index + 1;
     const role = world.roles[index];
     if (seat === world.demon) return { seat, role, kind: "demon", text: `假扮${roleName(claim.role)}。` };
-    if (seat === world.minion) return { seat, role, kind: "minion", text: `假扮${roleName(claim.role)}。` };
+    if (seat === world.minion) {
+      const passed = puzzle.events.some(({ type, by, hit }) => type === "virgin" && hit && by === seat);
+      return { seat, role, kind: "minion", text: `假扮${roleName(claim.role)}。${passed ? "提名贞洁者时被当作了镇民，所以立刻被处决。" : ""}` };
+    }
     const mistakes = wrongIfSober(puzzle, world, seat).map((problem) => `${tellMistake(problem, puzzle, world)}。`).join("");
     if (seat === world.drunk) return { seat, role, kind: "drunk", text: `以为自己是${roleName(claim.role)}。${mistakes}` };
     const nights = Object.keys(world.poisoned).filter((night) => world.poisoned[night] === seat);

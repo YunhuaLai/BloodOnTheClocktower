@@ -73,7 +73,7 @@ test("爪牙是哪个角色，看名单猜不出来；死了的人里有爪牙�
   PUZZLES.forEach((line, index) => {
     const puzzle = readPuzzle(line);
     const [{ demon, minion, minionRole }] = solve(puzzle);
-    const key = `${index % 7} ${puzzle.minions.join()}`;
+    const key = `${Math.floor(index / 364)} ${index % 7} ${puzzle.minions.join()}`; // 一年一年地比，见 planFor
     if (!answers.has(key)) answers.set(key, Object.fromEntries(puzzle.minions.map((role) => [role, 0])));
     answers.get(key)[minionRole] += 1;
     if (puzzle.day === 1) return;
@@ -83,6 +83,7 @@ test("爪牙是哪个角色，看名单猜不出来；死了的人里有爪牙�
     (living.includes(minion) ? alive : dead).minions += 1;
   });
   for (const [key, counts] of answers) {
+    if ((parseInt(key, 10) + 1) * 364 > PUZZLES.length) continue; // 这一年还没出满
     const times = Object.values(counts);
     assert.ok(Math.max(...times) - Math.min(...times) <= 1, `${key}：${JSON.stringify(counts)}`);
   }

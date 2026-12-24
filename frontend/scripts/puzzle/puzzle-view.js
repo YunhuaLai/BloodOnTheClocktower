@@ -3,6 +3,7 @@ import { escapeHtml as h } from "../utils.js";
 import { renderStars } from "./puzzle-card.js";
 import { dayOfPuzzle, describeDay, puzzleIndex, starsOf } from "./puzzle-days.js";
 import { ROLES, SETUP, roleName } from "./puzzle-roles.js";
+import { readTimeline } from "./puzzle-solver.js";
 import { tellInfo, tellTimeline } from "./puzzle-text.js";
 
 export const MARKS = [
@@ -42,6 +43,9 @@ export function renderBrief(puzzle) {
   const mayHaveOutsiders = baron || outsider > 0;
   const claimed = (role) => claims.some((claim) => claim.role === role);
   const lateRoles = ["empath", "fortune-teller", "undertaker"].filter(claimed).map(roleName);
+  const { everyone, killed, aliveBefore } = readTimeline(puzzle);
+  // 已经有死人的夜里没有人死。
+  const quiet = Object.keys(aliveBefore).some((night) => !killed[night] && aliveBefore[night].length < everyone.length);
   const rules = [
     `善良玩家说真话：自己是什么角色、得知了什么，都照实说。邪恶玩家可以随便编。`,
     `这一局有 ${townsfolk} 名镇民、${outsider ? `${outsider} 名外来者、` : ""}1 名爪牙和 1 名小恶魔${outsider ? "" : "，没有外来者"}。${baron ? `爪牙是男爵的话，就是 ${townsfolk - 2} 名镇民、${outsider + 2} 名外来者。` : ""}`,
@@ -49,6 +53,7 @@ export function renderBrief(puzzle) {
       && `外来者是管家、酒鬼、陌客和圣徒，大家自称的其他角色都是镇民。`,
     `同一个角色不会发给两个人${mayHaveOutsiders ? "，酒鬼以为的那个角色也不会在场" : ""}。`,
     `开局的小恶魔还活着：死了的人不是恶魔，但可能是爪牙。${day > 1 ? "恶魔夜里也可能杀自己的爪牙。" : ""}`,
+    quiet && `夜里没有人死，也可能是恶魔选了已经死了的人。`,
     `座位围成一圈，${size} 号和 1 号相邻。${claimed("empath") && day > 1 ? "共情者看的是两边最近的活人，不算死人。" : ""}`,
     day > 1 && lateRoles.length && `每一夜，恶魔杀人以后，${lateRoles.join("、")}才得知信息。`,
     poisoner && `投毒者每晚让一个人中毒，到接下来的那个白天结束为止。中毒的人自己不知道，那时得到的信息可能是错的，能力也可能不起作用。投毒者一死，毒马上解除。`,

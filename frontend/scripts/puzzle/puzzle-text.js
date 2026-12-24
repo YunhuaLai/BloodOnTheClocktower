@@ -59,7 +59,7 @@ export function tellProblem(problem, puzzle, world) {
     case "same-role": return `${problem.seats.join(" 号和 ")} 号都是善良玩家，却都说自己是${roleName(problem.role)}`;
     case "outsiders": {
       const { need, seats } = problem;
-      return `${need ? `应该有 ${need} 名外来者` : "这一局没有外来者"}，善良玩家里却有 ${seats.length} 名（${listSeats(seats)}）`;
+      return `${need ? `应该有 ${need} 名外来者` : "这一局没有外来者"}，善良玩家里却${seats.length ? `有 ${seats.length} 名（${listSeats(seats)}）` : "一名也没有"}`;
     }
     case "no-virgin": return `提名 ${seat} 号的人立刻被处决，${seat} 号只能是真的贞洁者`;
     case "virgin": return event.hit

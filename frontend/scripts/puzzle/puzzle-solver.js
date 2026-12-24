@@ -132,11 +132,11 @@ function troubles(puzzle, timeline, world, seat) {
 
 // 占卜师：有一名善良玩家整局都被当作恶魔，叫红鲱鱼。红鲱鱼是 herring 号的话，哪几夜的结果对不上；0 是没有红鲱鱼。
 function misreadFortunes(puzzle, world, seat, herring) {
-  const recluse = world.roles.indexOf("recluse") + 1;
+  const isRecluse = (each) => world.roles[each - 1] === "recluse"; // 假设错了的时候，可能有两个
   return puzzle.claims[seat - 1].info
     .filter(({ seats, yes }) => {
       const mustBeYes = seats.includes(world.demon) || seats.includes(herring);
-      return yes ? !mustBeYes && !seats.includes(recluse) : mustBeYes;
+      return yes ? !mustBeYes && !seats.some(isRecluse) : mustBeYes;
     })
     .map((info) => ({ kind: "info", seat, night: info.night, info }));
 }

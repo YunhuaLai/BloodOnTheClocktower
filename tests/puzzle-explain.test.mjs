@@ -98,6 +98,8 @@ test("揭晓：每个人一句话，身份和真相一致，信息错了的都�
         assert.deepEqual([...wrong].sort(), nights, `${name}：哪几夜中毒，就是哪几夜的话不对`);
         assert.match(text, /^第 [\d、]+ 夜中毒。.+。$/, name);
       }
+      const executed = puzzle.events.some(({ type, by, hit }) => type === "virgin" && hit && by === seat);
+      if (kind === "minion") assert.equal(text.includes("所以立刻被处决"), executed, `${name}：爪牙提名贞洁者就被处决，要说明原因`);
       if (kind === "poisoned" || kind === "drunk") {
         assert.equal(text.match(/。/g).length - 1, wrongIfSober(puzzle, world, seat).length, `${name}：错了几处就说几处，${text}`);
       }
@@ -110,6 +112,8 @@ test("揭晓的每种说法：酒鬼和中毒的人只说发生了什么，不�
   const cases = [
     ["71w W R V K S Y M", "6 7 w 0", 6, "demon", "假扮镇长。"],
     ["71w W R V K S Y M", "6 7 w 0", 7, "minion", "假扮僧侣。"],
+    ["71s W R V K S Y M / v173+", "6 7 s 0", 7, "minion", "假扮僧侣。提名贞洁者时被当作了镇民，所以立刻被处决。"],
+    ["71s W R V K S Y M / v173-", "6 7 s 0", 7, "minion", "假扮僧侣。"],
     ["71w W R V K S Y M", "6 7 w 0", 2, "good", "身份是真的。"],
     ["81w W S V K Y M L R / v113-", "5 6 w 3", 3, "drunk", "以为自己是贞洁者。洗衣妇 1 号提名 3 号，却无事发生。"],
     ["71p W S V K Y M L / v113-", "5 6 p 0", 3, "poisoned", "第 1 夜中毒。洗衣妇 1 号提名 3 号，却无事发生。"],
@@ -146,6 +150,7 @@ test("对不上的地方，每种说法都写对人、对夜晚、对理由；�
     ["71w W W V K S Y M", 6, 7, "", "1 号和 2 号都是善良玩家，却都说自己是洗衣妇"],
     ["71w W b V K S Y M", 6, 7, "", "这一局没有外来者，善良玩家里却有 1 名（2 号）"],
     ["91w W R V K S Y M L C10", 6, 7, "9 号是酒鬼", "应该有 2 名外来者，善良玩家里却有 1 名（9 号）"],
+    ["82w M S R U28L K Y W L100- / x18", 6, 7, "", "应该有 1 名外来者，善良玩家里却一名也没有"],
     ["71w W R V K S Y M / v113+", 3, 7, "", "提名 3 号的人立刻被处决，3 号只能是真的贞洁者"],
     ["71w W R V K S Y M / v113+", 6, 1, "", "1 号提名贞洁者就被处决，只能是镇民或间谍"],
     ["71w W R V K S Y M / v113-", 6, 7, "", "洗衣妇 1 号提名贞洁者 3 号，应该立刻被处决，却无事发生"],
@@ -167,6 +172,7 @@ test("对不上的地方，每种说法都写对人、对夜晚、对理由；�
     ["72w F126- R S K V Y M", 6, 7, "", "占卜师 1 号第 1 夜说「查 2、6 号：没有恶魔」，可是 6 号就是恶魔"],
     ["72w U25w R S V K Y M / x15", 6, 7, "", "送葬者 1 号第 2 夜说「被处决的 5 号是红唇女郎」，可是 5 号是士兵"],
     ["72w W R26Y S V K Y M / d22", 6, 7, "", "守鸦人 2 号第 2 夜说「查看 6 号：是镇长」，可是 6 号是小恶魔"],
+    ["81w F135+ r R S r K V Y", 7, 8, "", "2 号和 5 号都是善良玩家，却都说自己是陌客", "应该有 1 名外来者，善良玩家里却有 2 名（2、5 号）"],
     ["72s F123+234- R S K V Y M", 6, 2, "间谍被当成了红鲱鱼"],
     ["72sn F123+234- R S K V Y M", 6, 2, "2 号是间谍，间谍被当成了红鲱鱼"],
     ["81pn E12 S V K Y M W r", 4, 6, "6 号是投毒者，第 1 夜 1 号中毒"],
@@ -243,7 +249,7 @@ test("讲解说的都是事实：谁是什么身份、谁挨着谁、几个坏�
       problems.forEach((text) => assert.deepEqual(wrongFacts(text, puzzle, assumed, speakerOf(text), used), [], `${name}：${text}`));
     }));
   }
-  assert.equal(used.size, 32, `每种说法都遇到过：${[...used].join("、")}`);
+  assert.equal(used.size, 34, `每种说法都遇到过：${[...used].join("、")}`);
 });
 
 test("数大家的话有几种情况下是真的：靠中毒才说得通的不算", () => {
@@ -304,6 +310,11 @@ test("玩法说明：人数、外来者有哪些、谁先谁后、中毒和酒�
     "占卜师有一个「红鲱鱼」：有一名善良玩家每次都会被当作恶魔，整局都是同一个人。",
     "贞洁者第一次被提名时，提名的人是镇民就立刻被处决，中了毒的镇民也一样。酒鬼不是镇民，提名了也没事。",
   ]);
+  const chooseDead = "夜里没有人死，也可能是恶魔选了已经死了的人。";
+  assert.ok(read("73w W R V K S Y M / d23").includes(chooseDead), "第 2 夜死了人，第 3 夜没有");
+  assert.ok(read("72w W R V K S Y M / x14").includes(chooseDead), "白天被处决的也是死人");
+  assert.ok(!read("72w W R V K S Y M").includes(chooseDead), "还没有人死过，恶魔选不了死人");
+  assert.ok(!read("73w W R V K S Y M / d23 d34").includes(chooseDead), "夜夜都有人死");
   const [, , , outsiders] = read("71w W b V K S Y M");
   assert.equal(outsiders, "外来者是管家、酒鬼、陌客和圣徒，大家自称的其他角色都是镇民。", "没有外来者的局，有人自称外来者也要能认出来");
   assert.equal(read("71w W R V K S Y M / v133-").pop(), "贞洁者第一次被提名时，提名的人是镇民就立刻被处决。");
@@ -331,6 +342,9 @@ test("题面每句话都读得通；玩法说明只写这道题用得上的", ()
     assert.equal(mentions("恶魔杀人以后"), puzzle.day > 1 && claimed("empath", "fortune-teller", "undertaker"), name);
     assert.equal(mentions("贞洁者第一次被提名时"), puzzle.events.some(({ type }) => type === "virgin"), name);
     assert.equal(mentions("杀自己的爪牙"), puzzle.day > 1, name);
+    const quiet = [2, 3].some((night) => night <= puzzle.day && !puzzle.events.some((event) => event.type === "death" && event.night === night)
+      && puzzle.events.some((event) => (event.type === "death" && event.night < night) || ((event.type === "execution" || event.hit) && event.day < night)));
+    assert.equal(mentions("恶魔选了已经死了的人"), quiet, name);
   }
 });
 
