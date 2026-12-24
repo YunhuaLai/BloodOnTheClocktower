@@ -305,6 +305,18 @@ test("存不进去也能玩，只是说明一声；档案坏了不覆盖它", ()
   broken.leave();
 });
 
+test("没存下的进度，下一次存得下时一起补上", () => {
+  const view = open();
+  room = 0;
+  view.action("hints").click();
+  view.action("more-hint").click();
+  assert.equal(readClub(), null);
+  room = Infinity;
+  view.mark(1, "g");
+  assert.deepEqual(readClub().puzzles["2026-12-25"], { marks: "g.......", tries: 0, hints: 1 });
+  view.leave();
+});
+
 test("旧档案只有解开过的日子：照算连续天数；写坏了的进度当没做过", () => {
   storage.clear();
   storage.set(CLUB, JSON.stringify({ days: ["2026-12-23", "2026-12-24"], book: { r001: "玩过" }, puzzles: { "2026-12-25": "?", "2026-12-24": { marks: 7 } } }));
@@ -334,6 +346,7 @@ test("往日题：能翻的只有有题的月份，每一天写明做没做过",
   assert.equal(cells().length, 11, "12 月 21 日到 31 日");
   assert.equal(cells()[0].getAttribute("href"), `/puzzle?day=${FIRST_DAY}`);
   assert.equal(view.find('[data-month="-1"]').disabled, true);
+  assert.equal(view.page.focused, view.find('[data-month="1"]'), "翻到头了，焦点换到另一个按钮上");
   assert.equal(view.text("[data-month-status]"), "2026 年 12 月", "读屏软件念得到翻到了哪个月");
   view.leave();
 });

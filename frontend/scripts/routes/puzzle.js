@@ -61,7 +61,7 @@ export function mountPuzzle(app) {
 
   function save(change) {
     progress = { ...progress, ...change };
-    saved = saveProgress(getNotesSpaceId(), day, change);
+    saved = saveProgress(getNotesSpaceId(), day, saved ? change : progress); // 上次没存下的，这次一起补上
     drawArchive();
   }
 

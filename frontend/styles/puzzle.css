@@ -27,7 +27,7 @@
   font-weight: 800;
 }
 .puzzle-card.is-done .puzzle-card-action { background: var(--gold-bg); color: var(--gold-ink-strong); }
-.puzzle-stars { color: var(--gold); letter-spacing: 1px; white-space: nowrap; }
+.puzzle-stars { color: var(--gold-ink); letter-spacing: 1px; white-space: nowrap; }
 .puzzle-stars i { color: var(--line); font-style: normal; }
 .club-puzzle { padding: 16px 0; }
 .club-puzzle h3 { margin: 0 0 10px; font-size: 16px; }
@@ -238,6 +238,10 @@ a.puzzle-day:hover { border-color: var(--ink); }
 .puzzle-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .puzzle-legend .puzzle-day { width: 16px; min-height: 16px; border-radius: 4px; }
 
+/* 顶栏在这个宽度以上钉在上方，平板上折成两行、高 128px：跳到标题、用键盘往回走时别停在它底下。 */
+@media (min-width: 721px) {
+  .puzzle :is(h1, h2, .puzzle-marks button) { scroll-margin-top: 140px; }
+}
 @media (max-width: 960px) {
   .puzzle-layout { grid-template-columns: minmax(0, 1fr); }
 }
