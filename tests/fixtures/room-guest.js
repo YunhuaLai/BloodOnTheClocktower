@@ -30,14 +30,32 @@ after(() => {
   }
 });
 
+const settle = async () => { for (let index = 0; index < 20; index += 1) await new Promise((resolve) => setImmediate(resolve)); };
+
+// 一个测试可以先后打开几个页面，收尾只做一次。页面手上可能还有请求（比如刚看过，正在告诉说书人）：等它们做完、
+// 都离开房间，再把全局对象换回测试之前的。
+const opened = new WeakMap();
+function pagesOf(t) {
+  if (!opened.has(t)) {
+    const keys = ["document", "window", "localStorage", "Option", "fetch", "confirm", "setTimeout", "clearTimeout", "setInterval", "clearInterval"];
+    const previous = Object.fromEntries(keys.map((key) => [key, global[key]]));
+    const pages = [];
+    opened.set(t, pages);
+    t.after(async () => {
+      await settle();
+      for (const leave of pages) leave();
+      Object.assign(global, previous);
+    });
+  }
+  return opened.get(t);
+}
+
 /** old：数据库还没执行 room_seats 迁移。letters：发身份的迁移也执行了。stored：打开前本机已有的记录（带 session 就是登录着账号）。answers：每个动作的回答。 */
 async function openRoom(t, { old = false, letters = false, stored = {}, answers = {} } = {}) {
   const directory = copyScripts(stored === session ? "account" : "guest");
   const load = (file) => import(pathToFileURL(path.join(directory, file)).href);
 
-  const keys = ["document", "window", "localStorage", "Option", "fetch", "confirm", "setTimeout", "clearTimeout", "setInterval", "clearInterval"];
-  const previous = Object.fromEntries(keys.map((key) => [key, global[key]]));
-  t.after(() => { Object.assign(global, previous); });
+  const pages = pagesOf(t);
 
   const listeners = new Map();
   const storage = new Map(Object.entries(stored).map(([key, value]) => [key, JSON.stringify(value)]));
@@ -114,9 +132,9 @@ async function openRoom(t, { old = false, letters = false, stored = {}, answers 
   }
   await load("notes/notes-spaces.js");
   const { join } = await load("rooms/guest.js");
-  const settle = async () => { for (let index = 0; index < 20; index += 1) await new Promise((resolve) => setImmediate(resolve)); };
   const table = element();
   const leave = join({ children: [{ querySelector: node }, table] }, CODE);
+  pages.push(leave);
   await settle();
 
   const data = (name) => node(`[data-${name}]`);
