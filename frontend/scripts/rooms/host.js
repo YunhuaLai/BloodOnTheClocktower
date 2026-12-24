@@ -247,7 +247,7 @@ function startRoom({ quiet = false } = {}) {
   }
 
   // 笔记遮着的时候，名单上不写发身份的情况，也不能发。
-  const canSeeLetters = () => Boolean(letters) && current() &&
+  const canSeeLetters = () => room === active && Boolean(letters) && current() &&
     !isStoryShielded(getActiveGame()) && state.notes.ui.hiddenGame !== id;
 
   function letterOf(seat) {
@@ -431,11 +431,11 @@ function startRoom({ quiet = false } = {}) {
       if (kind !== "live") return "要等「正在同步公共圆桌」之后才能发。";
       if (isNotesOutdated()) return STATUS.stale;
       const plan = planLetters(list.seats, letters, getActiveGame(), only);
-      closeLetters = openLetters(plan, (items) => sendLetters(items, plan.unclaimed), () => { closeLetters = null; });
+      closeLetters = openLetters(plan, (items) => sendLetters(items, plan), () => { closeLetters = null; });
       return "";
     });
     /** 返回空就是发完了，返回文字是没发成的原因，留在核对框里。 */
-    const sendLetters = async (items, unclaimed) => {
+    const sendLetters = async (items, plan) => {
       if (!canSeeLetters()) return "";
       if (isNotesOutdated()) return STATUS.stale;
       let answer;
@@ -446,15 +446,16 @@ function startRoom({ quiet = false } = {}) {
           end();
           return "";
         }
-        return noLetters ? "这个功能现在用不了，没有发出去。" : "没有发成，请检查网络后重试。";
+        // 没等到回答，也可能其实已经发到了：再发一次没有坏处。
+        return noLetters ? "这个功能现在用不了，没有发出去。" : "没有确认发成，请检查网络后再发一次。";
       }
       if (answer.superseded) return "没有发：这个房间已经由另一个页面同步，那边的魔典可能更新。请在那边发，或者先选「改由本页同步」。";
-      const refused = items.filter((item) => answer.refused.includes(item.claim))
-        .map((item) => seatName(list.seats.find((seat) => seat.claim === item.claim) || { seat: "?" }));
+      // 用核对时的号码和名字：那次认领可能已经不在现在的名单上了。
+      const refused = plan.items.filter(({ seat }) => answer.refused.includes(seat.claim)).map(({ seat }) => seatName(seat));
       const sent = items.length - refused.length;
       result.textContent = [sent ? `已发给 ${sent} 个座位。` : "",
         refused.length ? `${refused.join("、")} 没有发：刚才那个人已经不在这个座位上了，请核对后重发。` : "",
-        unclaimed.length ? `还没认领的请当面给他们看：${unclaimed.map(seatName).join("、")}。` : ""].join("");
+        plan.unclaimed.length ? `还没认领的请当面给他们看：${plan.unclaimed.map(seatName).join("、")}。` : ""].join("");
       listed = 0;
       paint();
       seats.querySelector("h3").focus();

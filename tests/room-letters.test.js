@@ -204,7 +204,7 @@ test("核对之后人换了、同步换到别的页面、断网：说明没发�
   assert.equal(check.dialog.open, true);
   page.server.letters = "offline";
   await check.confirm();
-  assert.match(check.problem(), /没有发成，请检查网络后重试/);
+  assert.match(check.problem(), /没有确认发成，请检查网络后再发一次/);
   assert.equal(check.dialog.open, true);
   page.server.letters = true;
   page.server.answers["letters:send"] = { body: { superseded: true } };
@@ -212,7 +212,12 @@ test("核对之后人换了、同步换到别的页面、断网：说明没发�
   assert.match(check.problem(), /没有发：这个房间已经由另一个页面同步/);
   delete page.server.answers["letters:send"];
   page.server.seats[0].claim = "claim-new";
-  await check.confirm();
+  await page.look(); // 核对框还开着，名单已经是新的
+  assert.match(page.row(1), /data-claim="claim-new"/);
+  const sending = check.confirm();
+  check.dialog.querySelector("[data-letters-cancel]").onclick();
+  assert.equal(check.dialog.open, true, "正在发的时候不能关");
+  await sending;
   assert.equal(page.said(), "已发给 1 个座位。1 号 · 玩家1 没有发：刚才那个人已经不在这个座位上了，请核对后重发。" +
     "还没认领的请当面给他们看：3 号、4 号、5 号、6 号、7 号。");
   assert.ok(page.sent().every(({ page: from }) => from === page.server.calls[0].payload.page), "说明是哪个页面核对的");
@@ -232,6 +237,18 @@ test("核对之后人换了、同步换到别的页面、断网：说明没发�
   await check.confirm();
   assert.match(check.problem(), /本页不是最新的/);
   assert.equal(page.sent().length, sent);
+});
+
+test("等名单的时候离开了这一局：不再弹出核对框", async (t) => {
+  const page = await openPanel(t, { 1: { trueRole: "厨师" } });
+  const pressed = page.pressRow("send", "claim-1");
+  global.window.location.pathname = "/roles";
+  const left = page.tick();
+  global.window.location.pathname = "/notes";
+  page.dialogs[0].open = true; // 真的 <dialog> 从页面上拿掉以后还写着 open
+  await Promise.all([pressed, left]);
+  assert.equal(page.dialogs[0].removed, true);
+  assert.equal(page.dialogs.length, 1);
 });
 
 test("笔记遮挡、隐藏私密信息时：名单、按钮和核对框都不露身份", async (t) => {

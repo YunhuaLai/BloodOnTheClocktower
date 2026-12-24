@@ -175,10 +175,12 @@ export function openLetters(plan, send, closed) {
     result.textContent = problem;
     paint();
   };
-  box.querySelector("[data-letters-cancel]").onclick = close;
+  // 正在发的时候不能关：关了就看不到发没发成。
+  const cancel = box.querySelector("[data-letters-cancel]");
+  cancel.onclick = () => { if (!sending) close(); };
   box.oncancel = (event) => {
     event.preventDefault();
-    if (!sending) close();
+    cancel.onclick();
   };
   paint();
   box.showModal();
