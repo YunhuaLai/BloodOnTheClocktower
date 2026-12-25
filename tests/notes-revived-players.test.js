@@ -1003,6 +1003,8 @@ test("nor is an exile whose date was changed by hand", async (t) => {
   // Any edit works the exiles out again, by the votes: day 1.
   table.game.deleteNominationRecord(1, other);
   assert.equal(table.state(8), "night-dead day 1");
+  // Left at the changed date this time, and then the votes go.
+  table.set(8, "deathPhase", "night-1");
   table.night(3);
   table.vote(1, exile, 5, false);
   assert.equal(table.state(8), "alive");
