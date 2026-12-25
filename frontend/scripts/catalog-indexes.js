@@ -192,7 +192,7 @@ function renderTerms() {
       (term) => `
         <a class="term-card" href="/terms/${escapeHtml(term.id)}" data-link>
           <small>${escapeHtml(term.category)}</small>
-          <h3>${escapeHtml(term.name)}</h3>
+          <h2>${escapeHtml(term.name)}</h2>
           <p>${escapeHtml(term.summary)}</p>
           ${(term.aliases || []).length ? `<div class="term-aliases">${term.aliases.map((alias) => `<span>${escapeHtml(alias)}</span>`).join("")}</div>` : ""}
         </a>
@@ -386,7 +386,7 @@ export function renderScripts() {
           <div class="script-body">
             <p class="eyebrow">${escapeHtml(script.en || script.englishName || "未命名")} · ${escapeHtml(script.level || "未分级")}</p>
             <div class="script-card-title">
-              <h3>${escapeHtml(script.name)}</h3>
+              <h2>${escapeHtml(script.name)}</h2>
               <span class="status-chip status-chip--${escapeHtml(status)}">${escapeHtml(scriptStatusLabels[status] || status)}</span>
             </div>
             <p>${escapeHtml(script.text || script.description || "")}</p>
@@ -446,6 +446,9 @@ function getPublishedScripts(scripts = state.scripts) {
 }
 
 export function isRoleInPublishedScript(role, catalog = state) {
+  if (role.inPublishedScript !== undefined) {
+    return role.inPublishedScript; // a role that came along with another one's page, without its scripts
+  }
   const { ids } = getPublishedScripts(catalog.scripts);
   return (role.scriptIds || [role.scriptId]).some((id) => ids.has(id));
 }
@@ -509,7 +512,7 @@ export function renderRoles() {
 
   if (state.activeFilter !== "all") {
     const renderedRoles = visibleRoles.slice(0, roleRenderLimit);
-    roleGrid.innerHTML = renderedRoles.map(renderRoleCard).join("") +
+    roleGrid.innerHTML = renderedRoles.map((role) => renderRoleCard(role, "h2")).join("") +
       (renderedRoles.length < visibleRoles.length
         ? `<button type="button" class="catalog-load-more" data-catalog-action="more-roles">继续显示角色</button>`
         : "");
@@ -529,11 +532,11 @@ export function renderRoles() {
       return `
         <section class="role-folder" data-type="${escapeHtml(type)}" aria-labelledby="roleFolder-${escapeHtml(type)}">
           <div class="role-folder-heading">
-            <h3 id="roleFolder-${escapeHtml(type)}">${escapeHtml(typeLabels[type] || type)}</h3>
+            <h2 id="roleFolder-${escapeHtml(type)}">${escapeHtml(typeLabels[type] || type)}</h2>
             <span>显示 ${roles.length} / ${matchingRoles.length} 个角色</span>
           </div>
           <div class="role-folder-grid">
-            ${roles.map(renderRoleCard).join("")}
+            ${roles.map((role) => renderRoleCard(role, "h3")).join("")}
           </div>
         </section>
       `;
@@ -543,12 +546,13 @@ export function renderRoles() {
       : "");
 }
 
-function renderRoleCard(role) {
+// heading: h3 below the heading of its type, h2 in a list of one type, which has none.
+function renderRoleCard(role, heading) {
   return `
     <div class="star-card">${favoriteButton("role",role)}
     <a class="role-card" href="/roles/${escapeHtml(role.id)}" data-link data-type="${escapeHtml(role.type)}">
       <header>
-        <h3>${escapeHtml(role.name)}</h3>
+        <${heading}>${escapeHtml(role.name)}</${heading}>
         <small>${escapeHtml(typeLabels[role.type] || role.type)}</small>
       </header>
       <p>${escapeHtml(getRoleAbilityText(role))}</p>

@@ -13,7 +13,7 @@ import { clearIncomingShare, closeSharePanel, loadIncomingShare, onShareChange, 
 import { refreshSharePanel } from "../notes/notes-share-render.js";
 import { releaseNotesSheet, syncNotesSheet } from "../notes/notes-sheet.js";
 import { keepNotesStorage } from "../notes/notes-storage-usage.js";
-import { deleteSavedGames, openGameById, toggleGameFavorite } from "../notes/notes-game-actions.js";
+import { deleteSavedGames, openGameById, selectSetupScript, toggleGameFavorite } from "../notes/notes-game-actions.js";
 import { renderNotesPage } from "../notes/notes-shell.js";
 import { enterNotes, roomToReopen } from "../rooms/status.js";
 import { state } from "../state.js";
@@ -200,6 +200,7 @@ export function renderNotesRoute(previousPath) {
     notes.ui.creatingGame = true;
     notes.ui.screen = "setup";
     prepareNotesSetup(notes);
+    selectSetupScript(params.get("script")); // from a script's page (catalog-details.js); no or an unknown id changes nothing
     window.history.replaceState({}, "", "/notes");
   } else if (previousPath === "/profile" || previousPath === "/profile/") {
     notes.ui.screen = "home";
