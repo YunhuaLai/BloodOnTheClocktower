@@ -1,3 +1,4 @@
+import { drunkDescriptor, holderId } from "./explain-problem.js";
 import { malfunctionsBy } from "./malfunction-sources.js";
 import { hasEvil, initialMinionSeats } from "./worlds.js";
 
@@ -42,10 +43,14 @@ export function constrain(problem, world, context, constraints) {
     if (!["drunk","poison"].includes(rule.kind)) continue;
     // The poisonings that would spoil information this seat learnt that night.
     const learnt = { sourceSeat:seat, phase:{ type:"night", number:Number(rule.value) } };
-    const descriptors = rule.kind === "drunk" ? [{ id:"drunk:" + seat, seat, kind:"drunk" }] :
+    const descriptors = rule.kind === "drunk" ? [drunkDescriptor(seat)] :
       context.effects.malfunctionSources.flatMap(source => malfunctionsBy(source, learnt, world, context));
     if (rule.forbid) {
       descriptors.forEach(({ id }) => problem.blocked.add(id));
+      if (rule.kind === "drunk") {
+        // Nor behind an outsider claim.
+        context.effects.selfMalfunction.forEach(({ role }) => problem.blocked.add(holderId(role, seat)));
+      }
       continue;
     }
     const info = context.seatInfo.get(seat);

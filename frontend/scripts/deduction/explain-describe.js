@@ -77,6 +77,10 @@ function requirementReason(requirement, seat) {
   );
 }
 
+function liarText({ roleName }, count) {
+  return `假设另有${count}名善良玩家没有说真身份，外来者人数才和${roleName}在场对得上`;
+}
+
 // Groups the chosen hypotheses into the entries shown to the user.
 function describeHypotheses(problem, indexes, requirements, context) {
   const entries = new Map();
@@ -98,6 +102,8 @@ function describeHypotheses(problem, indexes, requirements, context) {
       entryId = hypothesis.shared ? hypothesis.id : `poisoned:${hypothesis.source}:${hypothesis.seat}`;
     } else if (hypothesis.kind === "misregister") {
       entryId = `misregister:${hypothesis.target}`;
+    } else if (hypothesis.kind === "liar") {
+      entryId = "liar";
     }
     entryOf.set(index, entryId);
 
@@ -114,6 +120,13 @@ function describeHypotheses(problem, indexes, requirements, context) {
       existing.cost += hypothesisCost(hypothesis);
       existing.registeredAs = [...new Set([...existing.registeredAs, hypothesis.modeLabel])];
       existing.text = `假设${hypothesis.target}号${hypothesis.roleName}在${existing.count}条信息中被登记为${existing.registeredAs.join("/")}`;
+      return;
+    }
+
+    if (existing && hypothesis.kind === "liar") {
+      existing.count += 1;
+      existing.cost += hypothesisCost(hypothesis);
+      existing.text = liarText(hypothesis, existing.count);
       return;
     }
 
@@ -163,6 +176,12 @@ function describeHypotheses(problem, indexes, requirements, context) {
         source: hypothesis.seat,
         text: `假设${hypothesis.seat}号${hypothesis.roleName}的红鲱鱼是${target}，始终被当作${hypothesis.modeLabel}`,
       };
+    } else if (hypothesis.kind === "holder") {
+      const { seat, role } = hypothesis;
+      const text = `假设${seat}号其实是${role.name}，不是自称的${context.seatInfo.get(seat).role.name}`;
+      entry = { type: "concealed_character", seat, text };
+    } else if (hypothesis.kind === "liar") {
+      entry = { type: "concealed_character", count: 1, text: liarText(hypothesis, 1) };
     } else if (hypothesis.kind === "rule") {
       entry = { type: "global_info_rule", text: `若恶魔是${hypothesis.roleName}，镇民信息都为错误` };
     } else if (hypothesis.kind === "setup") {
@@ -177,7 +196,7 @@ function describeHypotheses(problem, indexes, requirements, context) {
         text: `假设${hypothesis.fromSeat}号恶魔${hypothesis.phaseText}死亡后由${hypothesis.toSeat}号继任（${hypothesis.roleName}）`,
       };
     } else {
-      entry = { type: "unexplained", text: "暂时没有找到醉/毒、失能、错误登记或邪恶假报解释" };
+      entry = { type: "unexplained", text: hypothesis.text || "暂时没有找到醉/毒、失能、错误登记或邪恶假报解释" };
     }
 
     entries.set(entryId, {

@@ -12,12 +12,18 @@
 //     herring       a good target always registers as the demon to the source (red_herring)
 //     misregister   a target registered as another alignment/type (misregistration)
 //     rule          a global_info_rule demon makes townsfolk information false
+//     holder        somebody is the character the information names after all: a good player who claims
+//                   another one
+//     lie           an evil source made up what might have held
 //     unexplained   nothing applies
-// - rule, herring and drunk also contradict information that holds: a Vortox world has no true
-//   townsfolk information, a red herring registers every night, and the drunk is not the character
-//   they claim. Choosing one means explaining those too.
+// - Information that holds only if somebody is the character it names (checkers.js supposedHolders) needs one too:
+//   that holder, or one that makes it wrong. For a minion the holder is free, but takes the minion's character.
+//   From an evil source, wrong is one more lie.
+// - rule, herring, drunk and holder also contradict information that holds: a Vortox world has no true
+//   townsfolk information, a red herring registers every night, and the drunk, or somebody who is another
+//   character, is not the one they claim. Choosing one means explaining those too.
 // - Requirements from constraints.js (too many townsfolk claims, duplicate claims) are met with
-//   drunk hypotheses; a succession variant (worlds.js) needs one demon_succession mechanism.
+//   drunk or holder hypotheses, or with a liar, not known who; a succession variant (worlds.js) needs one demon_succession mechanism.
 // - minionRole: a minion-type role used by a hypothesis (poisoner, spy, baron, scarlet woman) takes
 //   one minion seat; each role takes at most one seat, each seat at most one role. One minion
 //   cannot both poison and be the Baron.
@@ -37,8 +43,10 @@
 // explain-describe.js (the texts). This file picks the setup and assembles the result.
 import { bindingFitsSetup, bindings } from "./scenario.js";
 import { COSTS } from "./costs.js";
-import { buildProblem, setupCandidates } from "./explain-candidates.js";
+import { supposedHolders } from "./checkers.js";
+import { buildProblem, isDrunkBehindClaim, setupCandidates } from "./explain-candidates.js";
 import { describeHypotheses, explainSeatLies, requirementReason, seatText } from "./explain-describe.js";
+import { isFree } from "./explain-problem.js";
 import { buildSeatInfo } from "./explain-seats.js";
 import { solveCover } from "./explain-solver.js";
 import { Malfunctions } from "./malfunction-sources.js";
@@ -49,7 +57,7 @@ function solveSetup(world, problem, constraints, options) {
   const chosen = new Set(solution.indexes);
   const violations = [...constraints.violations];
   problem.items.forEach((item) => {
-    if (item.observation) {
+    if (item.observation || item.claimant) {
       return;
     }
 
@@ -60,6 +68,10 @@ function solveSetup(world, problem, constraints, options) {
 
     if (item.scenario) {
       violations.push({type:"scenario", seats:[], text:"强制假设与身份、醉毒名额或其他限制冲突"});
+      return;
+    }
+    if (item.setup) {
+      violations.push({ type: "setup_modifier", seats: [], text: `没有哪条成立的信息说${item.setup.name}在场` });
       return;
     }
     violations.push(
@@ -81,17 +93,35 @@ function solveSetup(world, problem, constraints, options) {
 
 // One problem per setup worth trying. Depends only on its arguments: the same call gives the same
 // setups, hypotheses and indexes again.
-function buildSetups({ world, failures, held, context }) {
+function buildSetups(input) {
+  const { world, failures, held, context } = input;
   const fromGood = (observation) => !hasEvil(world, observation.sourceSeat);
   const goodFailures = failures.filter(fromGood);
   const goodHeld = held.filter(fromGood);
+  const holdersOf = (observations) =>
+    new Map(
+      observations
+        .map((observation) => [observation, supposedHolders(observation, world, context)])
+        .filter(([, holders]) => holders),
+    );
+  const supposed = holdersOf(goodHeld);
+  const evilHeld = held.filter(isLie(world));
+  const told = holdersOf(evilHeld);
+  const claimed = evilHeld.filter((observation) => !told.has(observation));
+  const liars = new Set(failures.filter(isLie(world)).map((observation) => Number(observation.sourceSeat)));
+  const information = { goodFailures, held: goodHeld, supposed, told, claimed, liars };
   const malfunctions = new Malfunctions(world, context);
   const toProblem = (constraints) => ({
     constraints,
-    problem: buildProblem(world, goodFailures, goodHeld, constraints, context, malfunctions),
+    problem: buildProblem(world, information, constraints, context, malfunctions),
   });
 
-  const setups = setupCandidates(world, context).flatMap((setup) =>
+  const rolesIn = (statements) => new Set([...statements.values()].flat().map(({ role }) => role.id));
+  const trusted = rolesIn(supposed);
+  const named = new Set([...trusted, ...rolesIn(told)]);
+  const isConcealed = ({ role, seat }) => role.type !== "minion" && !isDrunkBehindClaim(role, seat, context);
+  const concealed = [...supposed.values()].flat().filter(isConcealed);
+  const setups = setupCandidates(world, context, { named, trusted, concealed }).flatMap((setup) =>
     bindings(world, context)
       .filter((binding) => bindingFitsSetup(binding, setup.setupOption, context.effects))
       .map((binding) => toProblem({ ...setup, binding })),
@@ -107,10 +137,14 @@ function buildSetups({ world, failures, held, context }) {
 
 const isLie = (world) => (observation) => hasEvil(world, observation.sourceSeat);
 
-// The observations of `problem` that the hypotheses `indexes` contradict.
+// The items of `problem` about held observations that are wrong all the same with the hypotheses `indexes`.
 function contradictedItems(problem, indexes) {
   const selected = new Set(indexes);
-  return problem.items.filter((item) => item.when?.every((index) => selected.has(index)));
+  const isChosen = (index) => selected.has(index);
+  return problem.items.filter(
+    ({ observation, when, truths }) =>
+      observation && (when || truths) && (when || []).every(isChosen) && !truths?.some(isChosen),
+  );
 }
 
 const NONE = new Set();
@@ -137,14 +171,22 @@ class Explanation {
       return this.#described;
     }
 
-    const { world, failures, context } = this.#input;
+    const { context } = this.#input;
     const { setupIndex, indexes } = this.#choice;
     const { constraints, problem } = buildSetups(this.#input)[setupIndex];
     const selected = new Set(indexes);
-    const { entries, entryOf } = describeHypotheses(problem, indexes, constraints.requirements, context);
+    // Which minion somebody is, by information that holds, is nothing the world has to suppose. Lies are told
+    // by the source, below.
+    const shown = indexes.filter((index) => !isFree(problem, index) && problem.hypotheses[index].kind !== "lie");
+    const { entries, entryOf } = describeHypotheses(problem, shown, constraints.requirements, context);
     const contradicted = new Set(contradictedItems(problem, indexes));
+    const lies = this.#input.failures.filter(isLie(this.#input.world));
     problem.items.forEach((item) => {
-      if (item.observation && (item.when === undefined || contradicted.has(item))) {
+      if (item.lie !== undefined) {
+        if (contradicted.has(item) && !lies.includes(item.observation)) {
+          lies.push(item.observation);
+        }
+      } else if (item.observation && (!(item.when || item.truths) || contradicted.has(item))) {
         const covering = item.candidates.find((candidate) => selected.has(candidate));
         const { covers } = entries.get(entryOf.get(covering));
         if (!covers.includes(item.observation.id)) {
@@ -153,7 +195,7 @@ class Explanation {
       }
     });
 
-    const hypotheses = [...explainSeatLies(failures.filter(isLie(world))), ...entries.values()];
+    const hypotheses = [...explainSeatLies(lies), ...entries.values()];
     const explanations = new Map();
     hypotheses.forEach((hypothesis) => {
       hypothesis.covers.forEach((observationId, index) => {
@@ -180,7 +222,7 @@ class Explanation {
   get contradictable() {
     this.#contradictable ??= new Set(
       buildSetups(this.#input).flatMap(({ problem }) =>
-        problem.items.filter((item) => item.when !== undefined).map((item) => item.observation.id),
+        problem.items.filter((item) => item.observation && (item.when || item.truths)).map((item) => item.observation.id),
       ),
     );
     return this.#contradictable;
@@ -203,8 +245,8 @@ class Explanation {
  *   explanations: observation id -> { type, cost, text, hypothesisId }; a hypothesis's cost is
  *   attributed to the first failure it covers, the others show 0. Besides the failures it has the
  *   contradicted observations.
- *   contradicted: ids of the observations that the chosen hypotheses contradict. A held one among
- *   them does not hold after all.
+ *   contradicted: ids of the held observations that do not hold after all: the chosen hypotheses contradict them,
+ *   or nobody holds the character they name.
  *   contradictable: ids of those that some hypothesis could contradict; the other held ones do not
  *   affect the cost.
  *   violations: hard constraints the world breaks (empty when feasible).

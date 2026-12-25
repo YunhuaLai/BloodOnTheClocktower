@@ -27,6 +27,10 @@ const COSTS = {
   // Dashii) must pass over: an outsider who hides it. Charged even when an outsider seems to be missing:
   // that one hides somewhere does not say it is this player.
   concealedNeighbour: 4,
+  // holder(seat, role): information names a good character at somebody who says they are another good one.
+  // Once per player. They lied, were changed, or it was written down wrong: all rarer than a poisoning.
+  // liar: the same for somebody unknown, when the claims do not fit a setup that information names.
+  concealedCharacter: 16,
   // misregister, per affected piece of information: the target claims a misregistering role
   // (Recluse), or a hidden minion holds one (Spy).
   misregisterClaimed: 2,
@@ -44,7 +48,7 @@ const COSTS = {
   unexplained: 30, // per failure no hypothesis can explain
 
   // Evil sources are not constrained by their information; a small, per-source preference for
-  // worlds where more recorded information holds.
+  // worlds where more recorded information holds, with everybody who they say they are.
   // Doc start value 4: too cheap once misregistration and succession open more alternatives (an
   // evil Fortune Teller + a hidden Spy undercut a three-night poisoning in poisoned-repeat).
   evilFalseInfo: 8,
