@@ -8,12 +8,11 @@ logo: ''
 description: ''
 townsfolkName: 镇民
 additional: []
-level: 官方剧本
+level: ''
 mood: ''
 text: ''
 image: /assets/clock-tower-night.jpg
-tags:
-  - 官方剧本
+tags: []
 sourceUrl: ''
 detail:
   overview: 这里填写剧本介绍。
