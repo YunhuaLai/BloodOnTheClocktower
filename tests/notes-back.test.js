@@ -20,6 +20,7 @@ const settle = async () => {
 function createHistory(onPop) {
   const entries = [{ state: null, url: "/" }];
   let index = 0;
+  const timing = { delay: 1 }; // how long a go() takes; Infinity: the browser never does it
   const location = { origin: ORIGIN, pathname: "/", search: "", hash: "" };
   const show = () => {
     const { pathname, search, hash } = new URL(entries[index].url, ORIGIN);
@@ -39,17 +40,18 @@ function createHistory(onPop) {
       show();
     },
     go(delta) {
+      if (timing.delay === Infinity) return;
       setTimeout(() => {
         if (!entries[index + delta]) return;
         index += delta;
         show();
         onPop();
-      }, 1);
+      }, timing.delay);
     },
     back() { history.go(-1); },
     forward() { history.go(1); },
   };
-  return { history, location, entries, at: () => index };
+  return { history, location, entries, timing, at: () => index };
 }
 
 async function openPage(t) {
@@ -135,6 +137,7 @@ async function openPage(t) {
   fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
+  page.load = load;
   page.state = (await load("state.js")).state;
   page.notes = await load("notes-state.js");
   page.route = await load("routes/notes.js");
@@ -352,6 +355,147 @@ test("对话框：返回只关最上面一个，和按 Esc 一样；正在发送
   assert.deepEqual([busy.open, busy.cancels, page.level(), page.screen()], [true, 2, 2, "game"]);
 });
 
+test("弹层上面开着对话框：返回先关对话框，再关弹层", async (t) => {
+  const page = await openPage(t);
+  const game = page.addGame("一局");
+  await page.visit("/notes");
+  await page.press("open-game", { gameId: game.id });
+  await page.press("open-player", { playerId: game.players[0].id });
+  const dialog = page.openDialog();
+  await settle();
+  assert.equal(page.level(), 3);
+  await page.back();
+  assert.deepEqual([dialog.open, page.sheet(), page.level()], [false, "player", 2]);
+  await page.back();
+  assert.deepEqual([page.sheet(), page.screen(), page.level()], ["", "game", 1]);
+});
+
+test("地址里带着无关的参数（微信转发会加 from=）：返回照样一层一层关", async (t) => {
+  const page = await openPage(t);
+  const game = page.addGame("一局");
+  const address = "?from=groupmessage&isappinstalled=0&room=1&game=";
+  await page.visit(`/notes${address}`);
+  await page.press("open-game", { gameId: game.id });
+  await page.press("open-player", { playerId: game.players[0].id });
+  const dialog = page.openDialog();
+  await settle();
+  assert.equal(page.level(), 3);
+
+  const drawn = page.renders.length;
+  await page.back();
+  assert.deepEqual([dialog.open, page.sheet(), page.level()], [false, "player", 2]);
+  await page.back();
+  assert.deepEqual([page.sheet(), page.screen(), page.level()], ["", "game", 1]);
+  await page.back();
+  assert.deepEqual([page.screen(), page.level(), page.location.search], ["home", 0, address]);
+  assert.equal(page.renders.length, drawn, "none of these went through the router");
+  await page.back();
+  assert.equal(page.location.pathname, "/");
+});
+
+test("退到带着 share、game、create 的地址：交给路由去画", async (t) => {
+  const page = await openPage(t);
+  const [first, second] = [page.addGame("第一局"), page.addGame("第二局")];
+  const { isIncomingShareActive } = await page.load("notes/notes-share.js");
+  for (const [query, check] of [
+    ["?share=not-a-token&from=timeline", () => assert.ok(isIncomingShareActive())],
+    [`?game=${second.id}`, () => assert.deepEqual([page.screen(), page.state.notes.activeGameId], ["game", second.id])],
+    ["?create=1", () => assert.equal(page.screen(), "setup")],
+  ]) {
+    await page.visit(`/notes${query}`);
+    // The route takes game and create out of the address: put them back, as in an entry that still has them.
+    page.history.replaceState(page.history.state, "", `/notes${query}`);
+    const index = page.at();
+    await page.visit("/notes");
+    await page.press("go-home");
+    await page.press("open-game", { gameId: first.id });
+    const drawn = page.renders.length;
+    page.history.go(index - page.at());
+    await settle();
+    assert.equal(page.renders.length, drawn + 1, query);
+    check();
+  }
+});
+
+test("从板子页「用这个板子开一局」进来：返回先到列表，再回板子页", async (t) => {
+  const page = await openPage(t);
+  page.state.scripts = [{ id: "s001", name: "暗流涌动", roles: [] }];
+  await page.visit("/scripts/s001");
+  await page.visit("/notes?create=1&script=s001");
+  assert.equal(page.screen(), "setup");
+  assert.equal(page.state.notes.ui.setupDraft.scriptId, "s001");
+  assert.deepEqual([page.location.search, page.level()], ["", 1]);
+  await page.back();
+  assert.deepEqual([page.screen(), page.level()], ["home", 0]);
+  await page.back();
+  assert.equal(page.location.pathname, "/scripts/s001");
+});
+
+test("自己退的那一步还没到：不会再退一次，也不会把刚打开的关掉", async (t) => {
+  const page = await openPage(t);
+  const game = page.addGame("一局");
+  await page.visit("/notes");
+  await page.press("open-game", { gameId: game.id });
+  const arrived = () => new Promise((resolve) => setTimeout(resolve, 150)).then(settle);
+
+  await page.press("open-player", { playerId: game.players[0].id });
+  page.timing.delay = 100;
+  await page.press("close-player-sheet");
+  assert.equal(page.level(), 2, "still on its way");
+  await page.press("set-player-view", { view: "table" }); // drawn again meanwhile
+  await arrived();
+  assert.deepEqual([page.screen(), page.level()], ["game", 1]);
+
+  page.timing.delay = 1;
+  await page.press("open-player", { playerId: game.players[0].id });
+  page.timing.delay = 100;
+  await page.press("close-player-sheet");
+  await page.press("open-phase-picker");
+  await arrived();
+  assert.deepEqual([page.sheet(), page.level()], ["phase-picker", 2]);
+  page.timing.delay = 1;
+  await page.back();
+  assert.deepEqual([page.sheet(), page.screen(), page.level()], ["", "game", 1]);
+});
+
+test("浏览器没有理会我们退的那一步：过一会儿就按现在的样子接着来", async (t) => {
+  const page = await openPage(t);
+  const game = page.addGame("一局");
+  await page.visit("/notes");
+  await page.press("open-game", { gameId: game.id });
+  await page.press("open-player", { playerId: game.players[0].id });
+  page.timing.delay = Infinity;
+  await page.press("close-player-sheet");
+  assert.equal(page.level(), 2);
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  assert.equal(page.level(), 1);
+  page.timing.delay = 1;
+  await page.press("open-player", { playerId: game.players[0].id });
+  assert.equal(page.level(), 2);
+  await page.back();
+  assert.deepEqual([page.sheet(), page.screen(), page.level()], ["", "game", 1]);
+});
+
+test("正在打字时按返回：先离开输入框，打的字记下来", async (t) => {
+  const page = await openPage(t);
+  const game = page.addGame("一局");
+  const player = game.players[0];
+  await page.visit("/notes");
+  await page.press("open-game", { gameId: game.id });
+  // On the page itself, not in a sheet. Like in a browser, its change is reported when the focus leaves it.
+  const field = {
+    value: "投毒者", defaultValue: "", type: "text", dataset: { owner: player.id, claimField: "guess" }, closest: () => null,
+    matches: (selector) => selector === "input, textarea",
+    blur() {
+      document.activeElement = null;
+      page.route.handleNotesFieldChange(field, true);
+    },
+  };
+  document.activeElement = field;
+  await page.back();
+  assert.deepEqual([player.guessedRole, page.screen(), document.activeElement], ["投毒者", "home", null]);
+});
+
 test("防窥时返回到列表，再打开那一局还是遮着的", async (t) => {
   const page = await openPage(t);
   const game = page.addGame("一局");
@@ -424,4 +568,45 @@ test("弹层里从一栏点到下一栏：等焦点到了再重画；按钮按�
   assert.equal(player.guessedRole, "小恶魔");
   assert.equal(page.sheet(), "");
   assert.equal(game.timeline.filter((entry) => entry.text.includes(" 更新：")).length, 1);
+});
+
+test("弹层开着时重画：正在用的那一栏换成新画出来的同一栏，焦点和光标还在", async (t) => {
+  const page = await openPage(t);
+  const game = page.addGame("一局");
+  const player = game.players[0];
+  await page.visit("/notes");
+  await page.press("open-game", { gameId: game.id });
+  await page.press("open-player", { playerId: player.id });
+
+  // Every drawing of the page makes new controls, as innerHTML does.
+  let markup = null;
+  let controls = [];
+  const control = (claimField) => {
+    const element = {
+      tagName: "INPUT", id: "", name: "", value: "", defaultValue: "", dataset: { owner: player.id, claimField },
+      selectionStart: 0, selectionEnd: 0, matches: () => false, closest: () => null, getBoundingClientRect: () => ({ top: 0 }),
+      focus() { document.activeElement = element; },
+      setSelectionRange(start, end) { Object.assign(element, { selectionStart: start, selectionEnd: end }); },
+    };
+    return element;
+  };
+  const { querySelector } = document;
+  document.querySelector = (selector) => {
+    const sheet = querySelector(selector);
+    if (selector !== "[data-notes-sheet]" || !sheet) return sheet;
+    if (markup !== page.app.innerHTML) {
+      markup = page.app.innerHTML;
+      controls = [control("reason"), control("guess")];
+    }
+    return { ...sheet, contains: (element) => controls.includes(element), querySelectorAll: () => controls };
+  };
+  document.querySelector("[data-notes-sheet]");
+  const used = controls[1];
+  used.focus();
+  used.setSelectionRange(1, 2);
+  await page.press("cycle-player-field", { playerId: player.id, field: "alignment" });
+  assert.equal(player.alignment, "good");
+  assert.notEqual(controls[1], used, "drawn again");
+  assert.equal(document.activeElement, controls[1]);
+  assert.deepEqual([controls[1].selectionStart, controls[1].selectionEnd], [1, 2]);
 });
