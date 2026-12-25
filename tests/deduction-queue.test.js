@@ -111,6 +111,25 @@ test("a run out of memory says so, and the next job gets a new thread", async ()
   assert.equal(JSON.parse(await next).name, "next");
 });
 
+test("a closed queue refuses waiting and new jobs, and the running one still finishes", async () => {
+  const queue = createQueue();
+  const running = queue.analyze(job({ name: "running", ms: 100 }));
+  const waiting = queue.analyze(job({ name: "waiting" }));
+  queue.close();
+  await assert.rejects(waiting, code("busy"));
+  await assert.rejects(queue.analyze(job({})), code("busy"));
+  assert.equal(JSON.parse(await running).name, "running");
+  queue.stop(); // Nothing left to stop.
+});
+
+test("a stopped queue also gives up on the running job", async () => {
+  const queue = createQueue();
+  const running = queue.analyze(job({ act: "hang" }));
+  queue.stop();
+  await assert.rejects(running, code("busy"));
+  queue.stop();
+});
+
 test("the limiter counts per key and starts over after the window", () => {
   let time = 0;
   const limiter = createRateLimiter({ limit: 2, windowMs: 60_000, now: () => time });

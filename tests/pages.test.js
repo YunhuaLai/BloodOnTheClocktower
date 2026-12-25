@@ -346,6 +346,22 @@ test("a SITE_ORIGIN that cannot be used is reported at startup, also where the s
   assert.equal(stderr.match(/SITE_ORIGIN is ignored: "botc\.example"/g)?.length, 1, stderr);
 });
 
+test("sitemap.xml is compressed", async () => {
+  // This library's is too short to be worth it: a few more terms.
+  const terms = Array.from({ length: 40 }, (_, index) => ({ id: `term-${index}`, name: `术语${index}`, summary: "说明。" }));
+  build({ ...library, terms }, new Date(Date.now() + 5000));
+  try {
+    const plain = await get("/sitemap.xml");
+    const { status, headers } = await get("/sitemap.xml", { "Accept-Encoding": "gzip" }, "HEAD");
+    assert.equal(status, 200);
+    assert.equal(headers["content-encoding"], "gzip");
+    assert.match(headers["content-type"], /^application\/xml/);
+    assert.ok(Number(headers["content-length"]) < plain.text.length / 3);
+  } finally {
+    build(library, new Date(Date.now() + 10_000));
+  }
+});
+
 test("without a usable address, pages go without absolute links and there is no sitemap", async () => {
   const page = await get("/roles/r001", { Host: "a.example/x" });
   const head = readHead(page.text);

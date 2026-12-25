@@ -61,7 +61,7 @@ npm run setup-meta:refresh
 
 ## API
 
-- `GET /api/health`：服务健康检查
+- `GET /api/health`：服务健康检查；`npm run build` 的产物读得到是 200，否则 503。只读接口都接受 `HEAD`
 - `GET /api/catalog`：全部条目的列表字段（按列压缩，格式见 `backend/data/catalog-payloads.js`）
 - `GET /api/details`：其余字段，和上一个按 id 合并
 - `GET /api/encyclopedia`：返回百科总数据（旧格式，保留给更新前打开的页面和回退）
