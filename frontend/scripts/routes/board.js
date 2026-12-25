@@ -2,12 +2,15 @@
 import { lastRoom, forgetRoom, tidyRooms } from "../rooms/guest-store.js";
 import { escapeHtml } from "../utils.js";
 
-/** ballot: the vote going on by phone (rooms/guest-votes.js), { from, to, state }. How many have a hand up is not told. */
-export function renderBoard(board, now = Date.now(), ballot = null) {
+/**
+ * ballot: the vote going on by phone (rooms/guest-votes.js), { from, to, state }. hands: the seats with a hand up, only
+ * when the storyteller lets everybody see them; without it nothing here says how many there are.
+ */
+export function renderBoard(board, now = Date.now(), ballot = null, hands = null) {
   const { players, nomination, day, number, highest, threshold, end, left } = board;
   const seconds = Math.max(0, Math.ceil((end ? end - now : left) / 1000));
   const clock = end || left ? Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") : "—";
-  const label = ballot ? (ballot.from || "?") + " → " + ballot.to + " 号 · " + (ballot.state === "locked" ? "正在核对" : "举手中") : nomination ? (nomination.from || "?") + " → " + nomination.to + " 号 · " + nomination.votes + " 票" : "暂无";
+  const label = ballot ? (ballot.from || "?") + " → " + ballot.to + " 号 · " + (ballot.state === "locked" ? "正在核对" : "举手中") + (hands ? " · 手机举手 " + hands.length + " 人" : "") : nomination ? (nomination.from || "?") + " → " + nomination.to + " 号 · " + nomination.votes + " 票" : "暂无";
   const alive = players.filter(p => !p.dead).length;
   return `<section class="public-board">
     <svg viewBox="0 0 1000 1000" role="img" aria-label="玩家圆桌">
@@ -17,10 +20,10 @@ export function renderBoard(board, now = Date.now(), ballot = null) {
         const name = Array.from(p.name).slice(0, 6).join("");
         return `<g transform="translate(${500 + 400 * Math.sin(angle)} ${500 - 400 * Math.cos(angle)})">
           <title>${escapeHtml(p.name)}</title>
-          <circle r="${Math.min(84, 1190 / players.length)}" class="${p.dead ? "dead" : "alive"}"/>
+          <circle r="${Math.min(84, 1190 / players.length)}" class="${p.dead ? "dead" : "alive"}${hands?.includes(p.seat) ? " is-up" : ""}"/>
           <text y="-26" font-size="31">${p.seat}</text>
           <text y="9" font-size="${Math.min(28, 110 / (name.length || 1))}">${escapeHtml(name)}</text>
-          <text y="40" font-size="20">${p.dead ? p.vote ? "死亡 · 有票" : "死亡 · 无票" : "存活"}</text>
+          <text y="40" font-size="20">${hands?.includes(p.seat) ? "举手" : p.dead ? p.vote ? "死亡 · 有票" : "死亡 · 无票" : "存活"}</text>
         </g>`;
       }).join("")}
       <text x="500" y="410" font-size="42">第 ${number} ${day ? "天" : "夜"} · ${alive} 人存活</text>

@@ -60,6 +60,9 @@
 ```sql
 begin;
 set local lock_timeout = '5s';
+lock table public.notes_rooms, public.notes_seats in access exclusive mode;
+drop function if exists public.notes_room_visit(text,uuid,jsonb);
+drop function if exists public.notes_room_live(text,uuid,jsonb);
 drop trigger if exists board_published on public.notes_rooms;
 drop trigger if exists seat_claimed on public.notes_seats;
 drop trigger if exists remember_round on team_private.rounds;
@@ -71,10 +74,11 @@ drop function if exists public.notes_room_send(text,uuid,jsonb);
 drop function if exists public.notes_room_phone(text,uuid,jsonb);
 drop function if exists public.notes_room_host(text,uuid,jsonb);
 drop function if exists public.notes_room_guest(text,uuid,jsonb);
-drop schema if exists room_private cascade;
+drop schema if exists room_private cascade; -- 里面的触发器函数带走各张表上的触发器
 alter table public.notes_seats drop column if exists player, drop column if exists claim, drop column if exists team, drop column if exists sure;
 alter table public.notes_rooms drop column if exists claims_open, drop column if exists layout, drop column if exists reseated, drop column if exists page,
-  drop column if exists turn, drop column if exists beats, drop column if exists beat_at;
+  drop column if exists turn, drop column if exists beats, drop column if exists beat_at,
+  drop column if exists waiting, drop column if exists hands_open;
 do $$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
@@ -147,6 +151,18 @@ commit;
 begin;
 set local lock_timeout = '5s';
 lock table public.notes_rooms, public.notes_seats in access exclusive mode;
+-- 「实时更新和等候室」那一份。各张表上的触发器跟着函数一起没有。
+drop function if exists public.notes_room_visit(text,uuid,jsonb);
+drop function if exists public.notes_room_live(text,uuid,jsonb);
+drop function if exists room_private.live_changed() cascade;
+drop function if exists room_private.live_started() cascade;
+drop function if exists room_private.is_first_night(jsonb);
+drop function if exists room_private.ring(uuid,text[]);
+drop function if exists room_private.line(uuid,text);
+drop function if exists room_private.floor_shown(jsonb,jsonb);
+drop table if exists room_private.line_key;
+drop function if exists room_private.push_on();
+alter table public.notes_rooms drop column if exists waiting, drop column if exists hands_open;
 drop function if exists public.notes_room_play(text,uuid,jsonb);
 drop function if exists public.notes_room_floor(text,uuid,jsonb);
 drop function if exists room_private.is_today(jsonb,int);
@@ -261,6 +277,18 @@ commit;
 begin;
 set local lock_timeout = '5s';
 lock table public.notes_rooms, public.notes_seats in access exclusive mode;
+-- 「实时更新和等候室」那一份。各张表上的触发器跟着函数一起没有。
+drop function if exists public.notes_room_visit(text,uuid,jsonb);
+drop function if exists public.notes_room_live(text,uuid,jsonb);
+drop function if exists room_private.live_changed() cascade;
+drop function if exists room_private.live_started() cascade;
+drop function if exists room_private.is_first_night(jsonb);
+drop function if exists room_private.ring(uuid,text[]);
+drop function if exists room_private.line(uuid,text);
+drop function if exists room_private.floor_shown(jsonb,jsonb);
+drop table if exists room_private.line_key;
+drop function if exists room_private.push_on();
+alter table public.notes_rooms drop column if exists waiting, drop column if exists hands_open;
 drop function if exists public.notes_room_tell(text,uuid,jsonb);
 drop function if exists public.notes_room_setup(text,uuid,jsonb);
 drop function if exists room_private.setup_content(jsonb);
@@ -268,7 +296,7 @@ drop function if exists room_private.role_ids(jsonb,int);
 drop function if exists room_private.tell_letter(jsonb);
 drop table if exists room_private.setups;
 delete from room_private.letters where kind = 'tell';
-delete from room_private.sendings where kind in ('tell','setup');
+delete from room_private.sendings where kind in ('tell','setup','live');
 notify pgrst, 'reload schema';
 commit;
 ```
@@ -341,13 +369,25 @@ commit;
 begin;
 set local lock_timeout = '5s';
 lock table public.notes_rooms, public.notes_seats in access exclusive mode;
+-- 「实时更新和等候室」那一份。各张表上的触发器跟着函数一起没有。
+drop function if exists public.notes_room_visit(text,uuid,jsonb);
+drop function if exists public.notes_room_live(text,uuid,jsonb);
+drop function if exists room_private.live_changed() cascade;
+drop function if exists room_private.live_started() cascade;
+drop function if exists room_private.is_first_night(jsonb);
+drop function if exists room_private.ring(uuid,text[]);
+drop function if exists room_private.line(uuid,text);
+drop function if exists room_private.floor_shown(jsonb,jsonb);
+drop table if exists room_private.line_key;
+drop function if exists room_private.push_on();
+alter table public.notes_rooms drop column if exists waiting, drop column if exists hands_open;
 drop function if exists public.notes_room_play(text,uuid,jsonb);
 drop function if exists public.notes_room_floor(text,uuid,jsonb);
 drop function if exists room_private.is_today(jsonb,int);
 drop function if exists room_private.player_ids(jsonb);
 drop function if exists room_private.seats_of(uuid,jsonb);
 drop table if exists room_private.hands, room_private.ballots, room_private.calls, room_private.floors;
-delete from room_private.sendings where kind = 'votes';
+delete from room_private.sendings where kind in ('votes','live');
 -- 圆桌上的字段改回「座位」那一份里的样子。
 create or replace function room_private.public_board(snapshot jsonb) returns jsonb
 language sql immutable set search_path = '' as $$
@@ -360,6 +400,129 @@ language sql immutable set search_path = '' as $$
     'players',(select jsonb_agg(jsonb_build_object('seat',(p->>'seat')::int,'name',left(p->>'name',80),
       'dead',(p->>'dead')::boolean,'vote',(p->>'vote')::boolean)) from jsonb_array_elements(snapshot->'players') p));
 $$;
+notify pgrst, 'reload schema';
+commit;
+```
+
+## 实时更新和等候室
+
+迁移 `supabase/migrations/20261228000000_room_live.sql` 做三件事：房间里有变化时通知手机和说书人早点去看；新开的临时局先进等候室；说书人可以让大家看到谁用手机举了手（默认关）。通知只是「可以去看一眼」，里面什么也没写，看到什么照旧由原来的接口按身份决定。没有通知、断了、被限流、额度用完、项目没开 Realtime、这份 SQL 没执行，页面都照旧每两秒看一次，功能一样不少。
+
+### 上线
+
+1. 先确认执行过前四份：`20261224000000_room_seats.sql`（座位）、`20261225000000_room_letters.sql`（手机发身份）、`20261226000000_room_notes_tells.sql`（自己的对局和夜间信息）、`20261227000000_room_votes.sql`（手机提名和举手）。少了哪一份，这一份会报错说明，什么也不改。
+2. 在没人开局时，到 Supabase SQL Editor 里执行整份 `20261228000000_room_live.sql`。它是一个事务，可以重复执行，开着的房间、认领、笔记、发过的身份和夜间信息都保留。报 `deadlock detected` 或等锁超时（`lock timeout`）就过一会儿重跑，不会留下一半。
+3. 确认生效，五列都应为 true：
+
+   <!-- ready:room_live -->
+   ```sql
+   select to_regprocedure('public.notes_room_live(text,uuid,jsonb)') is not null as host_ready,
+          coalesce(pg_get_functiondef(to_regprocedure('public.notes_room_visit(text,uuid,jsonb)')) like '%notes_room_play%', false) as phone_ready,
+          (select count(*) = 12 from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+            where p.proname in ('live_changed','live_started') and t.tgenabled in ('O','A')) as signals_ready,
+          coalesce(pg_get_functiondef(to_regprocedure('room_private.public_board(jsonb)')) like '%today%', false)
+            and coalesce(pg_get_functiondef(to_regprocedure('public.notes_room_phone(text,uuid,jsonb)')) like '%notes_room_tell%', false) as earlier_ready,
+          coalesce(pg_get_functiondef(to_regprocedure('room_private.push_on()')) like '%select true%', false) as push_on;
+   ```
+
+   `host_ready`、`phone_ready` 或 `signals_ready` 是 false：再执行一次这一份。`earlier_ready` 是 false：之后又单独重跑过前面某一份，把后面几份改过的函数盖回去了，从那一份起按顺序往后都再执行一遍。`push_on` 是 false：总开关关着，见「关掉推送」。
+
+   然后**说书人的页面和每台开着房间的手机都要刷新**，原因同「座位」。
+
+4. 在 Supabase 后台看一眼 Realtime → Settings：Realtime 是启用的，并且允许公开访问（Allow public access）。组队大厅的自动更新用的就是公开频道，大厅里写着「实时更新」就说明已经是这样，不用改。
+5. 确认通知真的到了：开一间房，手机最上面写「已连接，实时更新」，说书人的「多人房间」面板靠下写「实时更新已连上，玩家一操作这里就会变」。再让手机认领一个座位，面板上一秒左右就变。写的是「已连接」（没有后半句）、「实时更新没有连上」，就是在用原来的轮询，照样能玩。连上了、通知却一直不来时，页面看到第一个没响过的变化以后会自己退回轮询，五分钟后再试。
+
+前端和 SQL 谁先上线都可以：没执行时，页面第一次调用新函数得到 404，就用原来的，每个页面只试一次。前四份的迁移文件、已有函数的签名和行为都没改。
+
+### 云端存了什么
+
+- `notes_rooms` 多两列：`waiting`（还在等候室）、`hands_open`（大家看得到谁举了手）。另有一张表 `room_private.line_key`，只有一行：一个全站共用的随机编号。别的什么也没多存。
+- 频道的名字是 `room-` 加 32 位，由房间、频道和那个随机编号用 SHA-256 算出来，光有邀请码、别的频道、认领的编号都推不出来。没有接口返回这个编号，它也不在房间那一行里：写入被约束拦下时，报错会带出整行。只有拿着链接的人能问到房间的频道，只有坐着这个座位的人能问到自己的，只有开房的账号能问到说书人的。
+- 三种频道：**房间的**只在大家本来就看得到的东西变了时响（圆桌、几号有人坐、停止认领、开放提名、开始和结束举手、等候室），去查了却看不到变化的不响，例如入夜以后才到的「停止提名」；**每次认领自己的**在给他的身份、夜间信息、他的提名有了答复时响；**说书人的**在认领、收到、看过、提名、举手时响。发身份、夜间信息、重发、撤回、收到、看过、手机提名、收回、举手、放下、答复，房间频道一次也不响。同一次操作里同一个频道只响一次。
+- 被瞒着的人（酒鬼、提线木偶、疯子、绮月）和别人走一样的路，响的次数也一样。
+- 保存私人笔记哪个频道也不响。所以手机存笔记、退出座位之前先看一眼，另一台设备存过别的就先提醒，再按一次才盖掉。
+- 频道跟着这一次认领：换座位、退出、被释放、重新认领以后，旧频道再也不响。
+- 频道是公开的，知道名字的人可以往里乱发。那只会让手机多看几次：至少隔 0.85 秒，一分钟超过二十次就隔两秒，不比没有通知时更勤。
+- 触发器出错只记一条警告，认领、发身份、举手照常成功。
+
+### 等候室
+
+- 第 1 夜、夜间向导一步也没走过时**新开**的临时局有等候室：手机上先写剧本、几名玩家、谁到了，照样能认领、换座、发身份。面板上写「等候室 · 已到 7/9，还差 3 号、8 号」和「开始对局」。
+- 没到齐也能开始，先问一次；开始以后照样可以认领。开始以后不再回到等候室。
+- 忘了点也没关系：圆桌一到第 1 天，数据库自己就结束，撤销回第 1 夜也不再回来，旧页面同步的也算。
+- 小队局没有这一页：小队详情就是它的等候室，进行中的那一局写着「已进房间 5/8，还没进：3 号 · 丙」。
+- 已经开着的房间、续上的旧房间和旧页面照旧，旧手机看到的一直是圆桌。
+
+### 大家看不看得到谁举了手
+
+- 「时间线」里手机提名的下面写着「手机举手：只有你看得到」，点「让大家都看得到」才打开，对这间房一直有效，随时可以改回来。举手的中途不能改，服务器也拒绝。
+- 打开以后，正在举手时手机上写着谁举了手，圆桌上也标出来；锁定以后是锁定那一刻的，记入以后收起来。这是用手机举的，不是票数。
+- 手机上举手之前就写明「大家都看得到谁举了手」还是「只有说书人看得到谁举了手」。没打开时，别的手机收到的回答里没有别人的手，也不会因为别人举手响一次。
+- 有闭眼投票、票数保密的角色时不要打开，例如街头风琴手。这句提醒每桌都写，不看魔典里有没有这样的角色：说书人的屏幕常被旁边的人看到。
+- 开着旧版页面的手机，和执行这份迁移之前就打开着、没刷新的手机，不知道大家看不看得到，就两句都不写。第一次打开时口头说一声，并请大家刷新。
+- 换到别的页面同步时，断网没送出去的「让大家都看得到」就作废，接回来不会自己再送；还没问到现在是哪一种之前，面板上不写。
+
+### 额度
+
+免费版（2026 年 12 月的官方数字）：同时 200 个连接，每秒 100 条消息，每月 200 万条消息（发一条算一条，每个收到的人再算一条），流量 5 GB。下面是估算，没有在线上量过：
+
+| 12 人 3 小时一局 | 只有轮询 | 有通知 |
+| --- | --- | --- |
+| 请求 | 约 6.9 万次 | 约 1.2 万次 |
+| 流量 | 约 150 MB | 约 26 MB |
+| 消息 | 0 | 约 4900 条，公开举手约 8800 条 |
+
+也就是同时约 15 局，每月约 400 局（公开举手约 225 局）用完消息；流量每月约 190 局，以前约 33 局。连接和组队大厅共用。切到后台的手机不占连接，两个标签页只有正在同步的那个占。到了上限，新的连接会被拒绝，页面退回轮询。长期超出时 Supabase 会先通知，宽限期以后可能限制整个项目，用量在后台 Usage 里看；要省就用下面的总开关。
+
+出处：supabase.com/docs/guides/realtime/limits、/realtime/settings、/platform/manage-your-usage/realtime-messages、supabase.com/pricing。
+
+### 关掉推送
+
+到 SQL Editor 里执行这一句，所有房间马上不再有通知。手机半分钟内、说书人的页面五分钟内自己断开，退回每两秒看一次；看到一个没响过的变化、刷新页面都会更早。等候室和公开举手不受影响，前端不用动：
+
+<!-- push:off -->
+```sql
+create or replace function room_private.push_on() returns boolean language sql stable set search_path = '' as 'select false';
+```
+
+再打开（重新执行整份迁移也会打开）。开着的手机几秒内、说书人的页面最多五分钟自己接上，刷新就马上接上：
+
+<!-- push:on -->
+```sql
+create or replace function room_private.push_on() returns boolean language sql stable set search_path = '' as 'select true';
+```
+
+### 检查
+
+`npm run db:check` 包含 `scripts/check-room-push.mjs`（每种操作每个频道响几次；每次调用前后，每个人去查会看到的有没有变，和响没响对得上，另外随机走八百步，也这样核对，`SEED=7 node scripts/check-room-push.mjs` 换一批；被瞒着的人和别人一样，换座、释放以后的旧频道，通知发不出去时原来的操作照常，等候室和公开举手的规则，总开关，重复执行，缺前面几份，每一节的回滚）；后面带另一份迁移文件时用它代替，可以确认改坏之后会失败。用 Edge 走真页面的有两份，本机起一个假的 Realtime，只转发数据库里真的发出来的通知，约一分钟一份，可以同时跑：
+
+- `node scripts/check-room-push-live.mjs [截图目录]`：从一份迁移也没执行走到全部执行，再走断线、连接数满、有人乱发、总开关、释放和重新认领、两个标签页。
+- `node scripts/check-room-lobby-live.mjs [截图目录]`：等候室、公开举手、小队详情。
+
+前面几节的联调脚本加上环境变量 `ROOM_LIVE=1`，会在有这份迁移的数据库上把同样的操作再走一遍。前端规则在 `tests/room-push.test.js`、`tests/room-lobby.test.js`、`tests/team-arrivals.test.js` 和 `tests/room-votes.test.js`，时间是虚拟的；`tests/room-votes-live.test.js` 在有通知时把 `room-votes.test.js` 整份再走一遍。
+
+### 回滚
+
+只想停掉通知时用上面的总开关就够了。要连等候室和公开举手一起去掉，在没人开局时到 SQL Editor 里执行下面整段，前端不用回退，刷新后就和「手机提名和举手」那时一样。它是一个事务，报 `deadlock detected` 或等锁超时（`lock timeout`）就过一会儿重跑，不会留下一半。前四份都不用重跑，它们存的东西不受影响。回滚前面任何一节时直接执行那一节的，都会把这里的也一起去掉。
+
+<!-- rollback:room_live -->
+```sql
+begin;
+set local lock_timeout = '5s';
+lock table public.notes_rooms, public.notes_seats in access exclusive mode;
+-- 「实时更新和等候室」那一份。各张表上的触发器跟着函数一起没有。
+drop function if exists public.notes_room_visit(text,uuid,jsonb);
+drop function if exists public.notes_room_live(text,uuid,jsonb);
+drop function if exists room_private.live_changed() cascade;
+drop function if exists room_private.live_started() cascade;
+drop function if exists room_private.is_first_night(jsonb);
+drop function if exists room_private.ring(uuid,text[]);
+drop function if exists room_private.line(uuid,text);
+drop function if exists room_private.floor_shown(jsonb,jsonb);
+drop table if exists room_private.line_key;
+drop function if exists room_private.push_on();
+alter table public.notes_rooms drop column if exists waiting, drop column if exists hands_open;
+delete from room_private.sendings where kind = 'live';
 notify pgrst, 'reload schema';
 commit;
 ```

@@ -96,7 +96,7 @@ await live(MIGRATION, async (origin) => {
   await claim(phoneE, "5 号 · 戊");
   // 没更新的旧手机：只会用原来的接口，认领时只说几号
   const oldPhone = await open(await device({ width: 360 }));
-  for (const name of ["notes_room_phone", "notes_room_guest"]) await oldPhone.route("**/rpc/" + name, (route) => route.fulfill({ status: 404, json: { code: "PGRST202", message: "missing" } }));
+  for (const name of ["notes_room_visit", "notes_room_play", "notes_room_phone", "notes_room_guest"]) await oldPhone.route("**/rpc/" + name, (route) => route.fulfill({ status: 404, json: { code: "PGRST202", message: "missing" } }));
   await oldPhone.goto(url);
   await claim(oldPhone, "4 号 · 丁");
   await badge(oldPhone, "丁");
@@ -208,14 +208,14 @@ await live(MIGRATION, async (origin) => {
   await says(card(phoneE), "镇民 · 善良");
   await phoneE.keyboard.up("Space");
   await says(card(phoneE), "已遮住");
-  await button(phoneE, "点一下显示").click();
+  await phoneE.locator("[data-letter-tap]").click();
   await says(card(phoneE), "占卜师");
   assert.equal(await phoneE.evaluate(() => document.activeElement.hasAttribute("data-letter-card")), true);
   await shoot(phoneE, "phone-375-dark-tapped", false);
   await button(phoneE, "遮住").click();
   await assertHidden(phoneE, ["占卜师"]);
   // 切到后台：遮住，忘掉；回来重新取
-  await button(phoneE, "点一下显示").click();
+  await phoneE.locator("[data-letter-tap]").click();
   await says(card(phoneE), "占卜师");
   const away = (hidden) => phoneE.evaluate((hidden) => {
     Object.defineProperty(document, "hidden", { configurable: true, value: hidden });

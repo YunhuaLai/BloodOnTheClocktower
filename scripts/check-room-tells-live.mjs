@@ -337,7 +337,7 @@ await live(SEATS, async (origin) => {
   await member.getByRole("link", { name: "回到房间" }).waitFor();
   assert.equal(await inGame(member, (game) => game.id), "seat-team-" + round);
   step("小队：成员的对局带着这一场，从小队详情也打得开");
-});
+}, TELLS);
 const wire = JSON.stringify(requests.filter(({ name }) => name !== "team_lobby"));
 assert.ok(wire.includes(TOLD));
 assert.equal(/酒鬼|storytellerNotes|trueRole/.test(wire), false, "来回的请求里都没有真正的角色");

@@ -227,7 +227,7 @@ await live(SEATS, async (origin) => {
   await hand(phones[8]).click();
   await says(hand(phones[8]), "举手");
   await says(note(phones[8]), "你没有举手");
-  assert.equal(requests.filter(({ name, n, body }) => name === "notes_room_play" && body.action !== "hand" && n >= 20).some(({ answer }) => JSON.stringify(answer.floor || {}).includes("hands")), false, "手机的回答里没有别人的手");
+  assert.equal(requests.filter(({ name, n, body }) => /_(visit|play)$/.test(name) && body.action !== "hand" && n >= 20).some(({ answer }) => JSON.stringify(answer.floor || {}).includes("hands")), false, "手机的回答里没有别人的手");
   await says(panel(st).locator(".room-vote-count"), "3 票");
   await says(chip(st, 4), "没用手机");
   await fits(st, "[data-room-votes]");
@@ -336,7 +336,7 @@ await live(SEATS, async (origin) => {
   await start(st);
   await raise(phones[2], "4 号 丁 提名 6 号 己");
   await says(chip(st, 2), "举手");
-  assert.equal(await note(phones[5]).innerText(), "你没有举手。", "当天刚上处决台的人");
+  assert.equal(await note(phones[5]).innerText(), "你没有举手。" + (process.env.ROOM_LIVE ? "只有说书人看得到谁举了手。" : ""), "当天刚上处决台的人");
   assert.doesNotMatch(await chip(st, 5).innerText(), /亡/, "说书人那一格也一样");
   await says(note(phones[3]), "你的死人票已经用过了");
   await phones[2].locator("[data-leave]").click();
@@ -447,22 +447,23 @@ await live(SEATS, async (origin) => {
   await start(tab3);
   await says(hand(phoneA), "举手");
   const held = [];
-  await phoneA.route(/notes_room_play/, (route) => {
+  const hands = /notes_room_(visit|play)/; // 有没有「实时更新和等候室」那一份迁移，用的函数不一样
+  await phoneA.route(hands, (route) => {
     const body = route.request().postDataJSON();
     if (body.action !== "hand" || !body.payload.up) return route.fallback();
-    held.push(body);
+    held.push({ ...body, name: hands.exec(route.request().url())[0] });
     return route.abort();
   });
   await raise(phoneA, "3 号 丙 提名 6 号 己");
   await says(note(phoneA), "举手还没有送到，正在重试。请当面举手");
   await hand(phoneA).click();
   await says(note(phoneA), "你没有举手");
-  const { n } = requests.findLast(({ name, body }) => name === "notes_room_play" && body.action === "hand");
-  for (const { action, invitation, payload } of held) {
-    const [{ value }] = await query(n, "select public.notes_room_play($1,$2,$3) value", [action, invitation, payload]);
+  const { n } = requests.findLast(({ name, body }) => hands.test(name) && body.action === "hand");
+  for (const { name, action, invitation, payload } of held) {
+    const [{ value }] = await query(n, `select public.${name}($1,$2,$3) value`, [action, invitation, payload]);
     assert.deepEqual([value.floor.refused, value.floor.ballot.up], ["stale", false]);
   }
-  await phoneA.unroute(/notes_room_play/);
+  await phoneA.unroute(hands);
   await phoneA.waitForTimeout(2500);
   await says(note(phoneA), "你没有举手");
   await says(chip(tab3, 7), "没举 · 原来有票");
@@ -718,8 +719,8 @@ await live(SEATS, async (origin) => {
   const states = await query(null, "select state, count(*)::int as n from room_private.ballots group by state order by state");
   assert.deepEqual(states, [{ state: "cancelled", n: 5 }, { state: "done", n: 8 }]);
   step("举手时导入备份、删掉再从云端恢复：不丢、不重、不记到别的地方");
-});
-const wire = JSON.stringify(requests.filter(({ name }) => /floor|play/.test(name)));
+}, VOTES);
+const wire = JSON.stringify(requests.filter(({ name }) => /floor|play|visit/.test(name)));
 assert.ok(wire.includes('"nominate"') && wire.includes('"hand"'));
 assert.equal(/管家|窃贼|投毒|storytellerNotes|trueRole/.test(wire), false, "来回的请求里没有角色");
 console.log("Room votes live check passed");

@@ -44,7 +44,12 @@ export function crewList(crews) {
         (c.joined?"":button("accept_crew","加入车队",c.id))+button("leave_crew",c.joined?"退出车队":"拒绝",c.id)}</div></section>`).join("")}`;
 }
 
-function roundCard(r,index) {
+/** 谁进了房间（team-arrivals.js）。座位是各人自己坐下的，没进来的多半是还没打开这一页。 */
+const describeArrivals = ({total,absent}) => absent.length
+  ? `已进房间 ${total-absent.length}/${total}，还没进：${absent.map(({seat,name})=>seat+" 号"+(name?" · "+h(name):"")).join("、")}`
+  : `${total} 人都进房间了`;
+
+function roundCard(r,index,arrivals) {
   const game = r.host && gameFor(r.id);
   const own = ownGameFor(r.id);
   const result = game?.settlement?.winner || r.winner || "unknown";
@@ -52,6 +57,7 @@ function roundCard(r,index) {
     <div class="team-row"><strong>第 ${index+1} 局 · ${stamp(r.started)}</strong>
     <span class="team-tag">${r.finished?winner[r.winner]:"进行中"}</span></div>
     ${r.recap?`<p>${h(r.recap)}</p>`:""}
+    ${arrivals&&!r.finished&&r.room?`<p data-arrivals>${describeArrivals(arrivals)}</p>`:""}
     <div class="team-row">
       ${!r.host && r.room?`<a class="primary-link" href="/board#room-${r.room}">进入公共圆桌</a>`:""}
       ${!r.host && !r.finished && !r.room?"房间已关闭，请联系说书人重新开房。":""}
@@ -72,7 +78,7 @@ function roundCard(r,index) {
   </article>`;
 }
 
-export function sessionPanels(t) {
+export function sessionPanels(t,arrivals=null) {
   const rounds=t.rounds||[];
   const live=rounds.some(r=>!r.finished);
   const canStart=t.mine==="host"&&!t.cancelled&&!live&&Date.parse(t.ends)>Date.now();
@@ -85,7 +91,7 @@ export function sessionPanels(t) {
     ${canStart?`<p>按报名顺序入座 · ${players.filter(p=>p.confirmed).length}/${players.length} 已确认</p>
       ${!enough?"正式玩家需满足最低人数，且为 5 至 15 人。":!locked?"请房主先锁定剧本。":
       `<button data-op="start" class="primary-link">${rounds.length?"再开一局":"一键开局"}</button>`}`:""}
-    ${rounds.map(roundCard).reverse().join("")}</section>`:""}
+    ${rounds.map((r,i)=>roundCard(r,i,arrivals)).reverse().join("")}</section>`:""}
     ${t.dates?.length>1?`<section class="profile-card team-panel"><h2>系列活动</h2><div class="team-row">
       ${t.dates.map(d=>`<a data-link class="${d.id===t.id?"primary":"secondary"}-link" href="/teams?id=${d.id}">${stamp(d.starts)}${d.cancelled?" · 已取消":""}</a>`).join("")}</div></section>`:""}
     ${t.owner?`<section class="profile-card team-panel"><div class="team-row"><a data-link class="secondary-link" href="/teams?again=${t.id}">原班再约</a>

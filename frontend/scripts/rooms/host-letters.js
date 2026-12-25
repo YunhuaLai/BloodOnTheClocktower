@@ -54,6 +54,9 @@ export function readRole(player, game) {
 /** 说书人要不要告诉他，看的是这个阵营。只是「是X」标记带来的不同不算。 */
 export const standing = ({ real, alignment }) => real || alignment || "";
 
+/** 同一份东西，手机刚收到或刚看过：before、now 是 { got, seen }，没发过的没有。 */
+export const isNewer = (before, now) => Boolean(before && now && ((!before.got && now.got) || (!before.seen && now.seen)));
+
 /**
  * 名单上写的发送情况：{ text, kind, resend }。旁边的人可能看到，所以阵营改过的和别的座位说法一样。
  *

@@ -103,6 +103,7 @@ export function createLetters(find, onSeen) {
   let isFresh = false;   // 手上的夜间信息是不是全的；切到后台之后要重新取
   let hasTells = false;  // 数据库里有没有夜间信息这个功能
   const unsaved = new Set(); // 已经看过、服务器还没记下的
+  let isNew = false;         // 刚到手，服务器还不知道收到了
   const note = find("letter-note");
 
   const roleCover = createCover(find, "letter", {
@@ -189,6 +190,8 @@ export function createLetters(find, onSeen) {
       const held = [role, ...tells].filter((letter) => letter?.content).map(({ id }) => id);
       return { ...(held.length ? { letters: held } : {}), ...(unsaved.size ? { seen: [...unsaved] } : {}) };
     },
+    /** 有要告诉说书人的（收到了、看过了），或者手上还缺内容，都等着下一次请求：不能等到很久以后。 */
+    owes: () => isNew || unsaved.size > 0 || [role, ...tells].some((letter) => letter && !letter.content),
     /** own：现在这次认领，没有座位时是空的。letters：服务器的回答里发给它的；数据库里还没有这个功能时没有。 */
     take(letters, own = "") {
       if (own !== claim) {
@@ -206,6 +209,7 @@ export function createLetters(find, onSeen) {
       // 不认识的种类（更新的版本发来的）不显示，也不报「收到」。
       takeRole(letters?.find(({ kind }) => kind === "role"), known);
       takeTells((letters || []).filter(({ kind }) => kind === "tell"), known);
+      isNew = [role, ...tells].some((letter) => letter?.content && now.get(letter.id).content);
       paint();
     },
     /** 数据库里有夜间信息这个功能：每台坐下的手机都显示那一块。 */

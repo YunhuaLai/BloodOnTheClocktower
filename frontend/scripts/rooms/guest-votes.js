@@ -25,6 +25,7 @@ const say = (node, text) => { if (node.textContent !== text) node.textContent = 
 export function createVotes(find, ask) {
   const [section, title, hand, pick, select, send, withdraw, note] = ["votes", "votes-title", "votes-hand", "votes-pick", "votes-select", "votes-send", "votes-withdraw", "votes-note"].map(find);
   let me = null, floor = null, board = null, layout = 0;
+  let hands = null;      // 举着手的几号，说书人让大家都看得到时才有
   let want = null;       // 按下去、服务器还没说收到的：{ ballot, up }
   let sending = false, asking = false, failures = 0, timer;
   let unheard = null;    // 送出去、没等到回答的那一次改的是哪一版：{ ballot, version }。它可能已经生效了
@@ -52,6 +53,7 @@ export function createVotes(find, ask) {
     const before = floor?.ballot;
     me = mine;
     ({ board, layout } = seen);
+    hands = seen.hands || (seen.lines ? false : null); // 只有 notes_room_visit 的回答带 lines，也只有它会说公开没公开
     floor = mine ? seen.floor || null : null;
     const ballot = floor?.ballot;
     if (ballot && ballot.id !== before?.id) {
@@ -167,6 +169,10 @@ export function createVotes(find, ask) {
     return { dead: dead && !today, vote };
   };
 
+  // 每个座位都写，举之前就看得到。不知道时不写。
+  const describeAudience = () => (hands === null ? "" : !hands ? "只有说书人看得到谁举了手。"
+    : "大家都看得到谁举了手" + (hands.length ? `：${hands.join("、")} 号。` : "，现在还没有人。"));
+
   function describeBallot({ from, to, exile, state, up }) {
     const { dead, vote } = mySeat();
     const isUp = isRaised();
@@ -174,7 +180,7 @@ export function createVotes(find, ask) {
     if (want && failures > 1) return isUp ? "举手还没有送到，正在重试。请当面举手。" : "放下还没有送到，正在重试。请当面告诉说书人。";
     if (want) return `${isUp ? "举手" : "放下"}正在送出…`;
     const ghost = !dead || exile ? "" : vote ? "你已死亡，举手会用掉死人票。" : "你的死人票已经用过了，先问说书人。";
-    return (isUp ? "你举着手，锁定之前可以放下。" : "你没有举手。") + ghost;
+    return (isUp ? "你举着手，锁定之前可以放下。" : "你没有举手。") + describeAudience() + ghost;
   }
 
   function describeCall(call, marks) {
@@ -208,7 +214,7 @@ export function createVotes(find, ask) {
       say(hand, isUp ? "放下手" : ballot.exile ? "举手支持流放" : "举手");
       hand.className = "room-ballot-hand" + (isUp ? " is-up" : "");
       hand.disabled = ballot.state !== "open";
-      say(note, isSaying ? said : describeBallot(ballot));
+      say(note, isSaying ? said + (isOpen() ? describeAudience() : "") : describeBallot(ballot));
       return;
     }
     if (!open && !isPending) {

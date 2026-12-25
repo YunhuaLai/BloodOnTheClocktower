@@ -5,9 +5,11 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { createListeners, fakeRealtime } = require("./realtime");
 
 const CODE = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const ACCOUNT = "11111111-1111-4111-8111-111111111111";
+const LINE = "line-room";
 const board = { players: [{ seat: 1, name: "甲" }, { seat: 2, name: "乙" }], number: 1, left: 0 };
 const seat = (number, extra = {}) => ({ claim: "claim-" + number, seat: number, name: board.players[number - 1].name, team: false, mark: "mark", memo: "", ...extra });
 
@@ -37,7 +39,7 @@ const settle = async () => { for (let index = 0; index < 20; index += 1) await n
 const opened = new WeakMap();
 function pagesOf(t) {
   if (!opened.has(t)) {
-    const keys = ["document", "window", "localStorage", "Option", "fetch", "confirm", "setTimeout", "clearTimeout", "setInterval", "clearInterval"];
+    const keys = ["document", "window", "localStorage", "Option", "fetch", "confirm", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "WebSocket"];
     const previous = Object.fromEntries(keys.map((key) => [key, global[key]]));
     const pages = [];
     opened.set(t, pages);
@@ -50,14 +52,14 @@ function pagesOf(t) {
   return opened.get(t);
 }
 
-/** old：数据库还没执行 room_seats 迁移。votes：手机提名和举手的迁移也执行了，回答里的 floor（见 room.floor，测试直接改它）。letters：发身份的迁移也执行了。setup：建对局和夜间信息的迁移也执行了，说书人发来的座位表。stored：打开前本机已有的记录（带 session 就是登录着账号）。answers：每个动作的回答。 */
-async function openRoom(t, { old = false, letters = false, setup = null, votes = null, stored = {}, answers = {} } = {}) {
+/** old：数据库还没执行 room_seats 迁移。votes：手机提名和举手的迁移也执行了，回答里的 floor（见 room.floor，测试直接改它）。letters：发身份的迁移也执行了。setup：建对局和夜间信息的迁移也执行了，说书人发来的座位表。live：通知的迁移也执行了，回答里多出来的（lobby、hands，见 room.live）；频道是 LINE 和「line-」加认领的编号，Date.now 改成虚拟的，用 pass(ms) 走。stored：打开前本机已有的记录（带 session 就是登录着账号）。answers：每个动作的回答。 */
+async function openRoom(t, { old = false, letters = false, setup = null, votes = null, live = null, stored = {}, answers = {} } = {}) {
   const directory = copyScripts(stored === session ? "account" : "guest");
   const load = (file) => import(pathToFileURL(path.join(directory, file)).href);
 
   const pages = pagesOf(t);
 
-  const listeners = new Map();
+  const { listeners, target } = createListeners();
   const storage = new Map(Object.entries(stored).map(([key, value]) => [key, JSON.stringify(value)]));
   const localStorage = {
     getItem: (key) => storage.get(key) ?? null,
@@ -65,10 +67,6 @@ async function openRoom(t, { old = false, letters = false, setup = null, votes =
     removeItem: (key) => storage.delete(key),
     key: (index) => [...storage.keys()][index] ?? null,
     get length() { return storage.size; },
-  };
-  const target = {
-    addEventListener: (type, listener) => listeners.set(type, listener),
-    removeEventListener: (type, listener) => listeners.get(type) === listener && listeners.delete(type),
   };
   const element = () => ({ textContent: "", innerHTML: "", value: "", hidden: false, disabled: false, options: [], focus() {}, select() {},
     replaceChildren(...options) { this.options = options; }, setAttribute(name, value) { this[name] = value; } });
@@ -80,11 +78,16 @@ async function openRoom(t, { old = false, letters = false, setup = null, votes =
   node("[data-seat]").children = [element(), element()];
 
   const polls = new Map(); // pending setTimeout calls that are not the 12 s request timeout
-  const room = { old, letters, setup, floor: votes, setups: [], plays: 0, phones: 0, online: true, calls: [], confirms: [], answers: { ...answers }, signups: 0 };
+  const room = { old, letters, setup, floor: votes, live, setups: [], visits: 0, plays: 0, phones: 0, online: true, calls: [], confirms: [], answers: { ...answers }, signups: 0 };
   const seen = (extra = {}) => ({ board, taken: [], online: true, open: true, layout: 1, ...extra });
   const reply = (status, body) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) });
   let timerId = 0;
+  const realtime = fakeRealtime();
+  const seconds = []; // 每秒跑一次的
+  let now = Date.now();
+  if (live) t.mock.method(Date, "now", () => now);
   Object.assign(global, {
+    WebSocket: realtime.WebSocket,
     document: { hidden: false, querySelector: () => null, querySelectorAll: () => [], ...target },
     window: { ...target, localStorage, navigator: {}, location: { hash: "", search: "", pathname: "/board" }, setTimeout: () => 0, clearTimeout() {} },
     localStorage,
@@ -92,17 +95,29 @@ async function openRoom(t, { old = false, letters = false, setup = null, votes =
     confirm: (text) => { room.confirms.push(text); return true; },
     setTimeout: (callback, ms) => {
       timerId += 1;
-      if (ms !== 12000) polls.set(timerId, { callback, ms });
+      if (ms !== 12000) polls.set(timerId, { callback, ms, at: Date.now() + ms });
       return timerId;
     },
     clearTimeout: (id) => polls.delete(id),
-    setInterval: () => 0,
-    clearInterval: () => {},
+    setInterval: (callback, ms) => {
+      if (ms === 1000) {
+        seconds.push(callback);
+        return 0;
+      }
+      timerId += 1; // 连接的心跳
+      polls.set(timerId, { callback, ms, at: Date.now() + ms, isRepeating: true });
+      return timerId;
+    },
+    clearInterval: (id) => polls.delete(id),
     fetch: async (url, { body, headers }) => {
       const name = String(url).split("?")[0].split("/").at(-1);
       const { action, payload, ...rest } = JSON.parse(body);
       const bearer = headers.Authorization || headers.authorization || "";
       const as = { "Bearer account": "account", "Bearer token": "guest" }[bearer] || "nobody";
+      if (name === "notes_room_visit") {
+        room.visits += 1;
+        if (!room.live && room.online) return reply(404, { code: "PGRST202", message: "Could not find the function public.notes_room_visit" });
+      }
       if (name === "notes_room_play") {
         room.plays += 1;
         if (!room.floor && room.online) return reply(404, { code: "PGRST202", message: "Could not find the function public.notes_room_play" });
@@ -133,7 +148,8 @@ async function openRoom(t, { old = false, letters = false, setup = null, votes =
       const value = typeof answer === "function" ? await answer({ payload, as, ...rest }) : answer;
       if (value instanceof Error) return reply(value.status || 400, { code: value.code, message: value.message });
       if (name === "notes_room") return reply(200, value === undefined ? (action === "read" ? { board, taken: [], online: true } : null) : value);
-      return reply(200, { ...(/_(phone|play)$/.test(name) && room.setup ? { tells: true } : {}), ...(name === "notes_room_play" ? { floor: structuredClone(room.floor) } : {}), ...seen(value) });
+      return reply(200, { ...(/_(phone|play|visit)$/.test(name) && room.setup ? { tells: true } : {}), ...(/_(play|visit)$/.test(name) && room.floor ? { floor: structuredClone(room.floor) } : {}),
+        ...seen(value), ...(name === "notes_room_visit" ? { lines: [LINE, ...(value?.mine ? ["line-" + value.mine.claim] : [])], ...structuredClone(room.live) } : {}) });
     },
   });
   // The page looks these up only when it has to know about an account; on a busy machine loading them outlasts settle().
@@ -150,7 +166,7 @@ async function openRoom(t, { old = false, letters = false, setup = null, votes =
 
   const data = (name) => node(`[data-${name}]`);
   return {
-    room, table, listeners, polls, storage, leave, settle, data, seen, load,
+    room, realtime, table, listeners, polls, storage, leave, settle, data, seen, load,
     status: node("p"), select: node("select"), memo: node("textarea"),
     badge: () => (data("seat").hidden ? "" : data("seat").children.map((item) => item.textContent).join(" ")),
     choices: () => node("select").options.map((option) => option.text),
@@ -161,6 +177,25 @@ async function openRoom(t, { old = false, letters = false, setup = null, votes =
       polls.delete(id);
       callback();
       await settle();
+    },
+    /** 每秒跑一次的都跑一次。 */
+    async second() {
+      seconds.forEach((callback) => callback());
+      await settle();
+    },
+    /** 过这么久：到点的都照顺序跑一遍。只在 live 时用。 */
+    async pass(ms) {
+      const until = now + ms;
+      for (;;) {
+        const [next] = [...polls].filter(([, { at }]) => at <= until).sort(([, a], [, b]) => a.at - b.at);
+        if (!next) break;
+        now = Math.max(now, next[1].at);
+        if (next[1].isRepeating) next[1].at += next[1].ms;
+        else polls.delete(next[0]);
+        next[1].callback();
+        await settle();
+      }
+      now = until;
     },
     async press(name) {
       await data(name).onclick();
@@ -189,4 +224,4 @@ const saved = { ["board-guest:" + CODE]: { access_token: "token", refresh_token:
 const LOGIN = "botc-notes-cloud-session-v3";
 const session = { [LOGIN]: { session: { access_token: "account", refresh_token: "refresh-account", expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: ACCOUNT, email: "a@example.org" } } } };
 
-module.exports = { ACCOUNT, CODE, LOGIN, board, failure, openRoom, saved, seat, session };
+module.exports = { ACCOUNT, CODE, LINE, LOGIN, board, failure, openRoom, saved, seat, session };

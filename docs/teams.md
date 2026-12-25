@@ -29,6 +29,8 @@
 
 数据库每个变更事务最多向公开频道 `team-lobby-v1` 发送一次空的 `changed` 事件。客户端只把事件当作重新查询的提示，所有内容由现有 RPC 根据当前账号权限返回。无需将任何私有表加入 Realtime 发布列表。页面不显示时暂停订阅，恢复可见时重新查询。正常连接下每 45 秒补查，断线时每 4.5 秒补查并退避重连。离开大厅后关闭连接。不发送系统通知。
 
+小队详情也是小队局的等候室：进行中的那一局写着「已进房间 5/8，还没进：3 号 · 丙」，有人坐下就自动变。它读的是拿到链接的人都看得到的公共圆桌，不带任何人的身份，小队的正式成员、组织者和说书人才有这一行，候补和别人没有。通知来自多人房间的迁移 `20261228000000_room_live.sql`；没执行时每 10 秒看一次，其余照旧。连接、额度和总开关见 `docs/rooms.md` 的「实时更新和等候室」。
+
 ## 限频限量
 
 由 `supabase/migrations/20261222000000_social_limits.sql` 在数据库里执行，前端直接显示返回的中文提示。只有成功的操作才计数，数值集中在该文件 `team_private.team_lobby` 的开头。
@@ -89,4 +91,4 @@ commit;
 
 
 - 双账号联调时，打开房主详情、玩家详情、消息页和大厅列表，全程不点刷新。检查申请、审批、改票和已读状态能跨页面更新，审批期间公告草稿与搜索框不被覆盖。切断网络再恢复，核对票数和消息。执行 `node --test tests/team-live.test.js` 检查重连、并发合并、后台暂停和退出清理。
-- 可选的四窗口本地测试使用 Edge。执行 `npm install --prefix tmp/social-test @electric-sql/pglite@0.6.3 playwright-core@1.56.1`、`npm run build`、`node scripts/check-team-live.mjs`。脚本将组队 RPC 接入内存数据库，并把测试数据库产生的事件转发给各窗口，无需线上账号。`node scripts/check-room-live.mjs` 用同样的依赖检查多人房间，包括「一键开局」后成员自动入座（规则见 `docs/rooms.md` 的「座位」）。
+- 可选的四窗口本地测试使用 Edge。执行 `npm install --prefix tmp/social-test @electric-sql/pglite@0.6.3 playwright-core@1.56.1`、`npm run build`、`node scripts/check-team-live.mjs`。脚本将组队 RPC 接入内存数据库，并把测试数据库产生的事件转发给各窗口，无需线上账号。`node scripts/check-room-live.mjs` 用同样的依赖检查多人房间，包括「一键开局」后成员自动入座（规则见 `docs/rooms.md` 的「座位」）；`node scripts/check-room-lobby-live.mjs` 检查小队详情里谁进了房间。
