@@ -9,7 +9,6 @@ const { buildCatalogData, buildDetailsData } = require("../backend/data/catalog-
 const { loadLibraryData, loadLibraryDataAsync } = require("../backend/data/library");
 
 const source = loadLibraryData();
-const scriptsById = new Map(source.scripts.map((script) => [script.id, script]));
 const frontend = Promise.all([import("../frontend/scripts/catalog-details.js"), import("../frontend/scripts/catalog-format.js")])
   .then(([details, format]) => ({ ...details, ...format }));
 const viaJson = (value) => JSON.parse(JSON.stringify(value));
@@ -21,72 +20,100 @@ async function getCatalog(change = (data) => data) {
   return addDetails(readCollections(viaJson(buildCatalogData(data))), viaJson(buildDetailsData(data)));
 }
 
+// 这里断言的是规则，不是现在的资料：不写具体的编号、数量、条数。给板子补分级、上架草稿、新增术语、给术语写真的例子，
+// 都不该让这些测试失败；页面的测试用自己改出来的资料。
+
+const kindTags = ["官方剧本", "官方推荐", "民间剧本", "社区剧本", "自定义剧本"];
+const levelOf = (script) => String(script.level || "").trim();
+const tagsOf = (script) => script.tags || [];
+const OFFICIAL_CUSTOM_SCRIPTS_PAGE = "https://bloodontheclocktower.com/pages/custom-scripts";
+
 test("官方剧本 is only on a script that names an author", () => {
-  const official = source.scripts.filter((script) => script.level === "官方剧本" || (script.tags || []).includes("官方剧本"));
-  assert.ok(official.length > 10, "the scripts are read");
+  assert.ok(source.scripts.length > 0, "the scripts are read");
+  const official = source.scripts.filter((script) => levelOf(script) === "官方剧本" || tagsOf(script).includes("官方剧本"));
   assert.deepEqual(official.filter((script) => !String(script.author || "").trim()).map(({ id }) => id), []);
   // The label and the tag go together.
-  assert.deepEqual(official.filter((script) => script.level !== "官方剧本" || !(script.tags || []).includes("官方剧本")).map(({ id }) => id), []);
+  assert.deepEqual(official.filter((script) => levelOf(script) !== "官方剧本" || !tagsOf(script).includes("官方剧本")).map(({ id }) => id), []);
 });
 
-test("a script without a level has no tag saying what it is either, and the list shows 未分级", () => {
-  const unlabelled = source.scripts.filter((script) => !String(script.level || "").trim());
-  for (const id of ["s012", "s016", "s061", "s040"]) {
-    assert.ok(unlabelled.some((script) => script.id === id), id);
-  }
-  const kindTags = ["官方剧本", "官方推荐", "民间剧本", "社区剧本", "自定义剧本"];
-  assert.deepEqual(unlabelled.filter((script) => (script.tags || []).some((tag) => kindTags.includes(tag))).map(({ id }) => id), []);
-  // Every script still has both fields, in the form the importer writes them.
+test("a script without a level has no tag saying what it is either", () => {
+  const unlabelled = source.scripts.filter((script) => !levelOf(script));
+  assert.deepEqual(unlabelled.filter((script) => tagsOf(script).some((tag) => kindTags.includes(tag))).map(({ id }) => id), []);
+  // Every script has both fields, in the form the importer writes them.
   assert.deepEqual(source.scripts.filter((script) => typeof script.level !== "string" || !Array.isArray(script.tags)).map(({ id }) => id), []);
 });
 
-test("the scripts on the official custom scripts page are 官方推荐自定义剧本, written as s004 is", () => {
-  for (const id of ["s004", "s015", "s019", "s021", "s026", "s583", "s812"]) {
-    const script = scriptsById.get(id);
-    assert.equal(script.level, "官方推荐自定义剧本", id);
-    assert.deepEqual(script.tags.slice(0, 2), ["官方推荐", "自定义剧本"], id);
-    assert.equal(script.tags.some((tag) => ["官方剧本", "民间剧本"].includes(tag)), false, id);
+test("官方推荐自定义剧本 is written one way: its two tags, and no tag of another kind", () => {
+  const recommended = source.scripts.filter((script) => levelOf(script) === "官方推荐自定义剧本");
+  for (const script of recommended) {
+    assert.ok(["官方推荐", "自定义剧本"].every((tag) => tagsOf(script).includes(tag)), script.id);
+    assert.equal(tagsOf(script).some((tag) => ["官方剧本", "民间剧本", "社区剧本"].includes(tag)), false, script.id);
   }
+  // The tag is not on a script of another level.
+  assert.deepEqual(source.scripts.filter((script) => tagsOf(script).includes("官方推荐") && !recommended.includes(script)).map(({ id }) => id), []);
+  // A script that gives the official custom scripts page as its source is one of them.
+  const fromThePage = source.scripts.filter((script) => String(script.sourceUrl || "").trim() === OFFICIAL_CUSTOM_SCRIPTS_PAGE);
+  assert.deepEqual(fromThePage.filter((script) => !recommended.includes(script)).map(({ id }) => id), []);
 });
 
-test("社区剧本 and 民间自定义剧本 are one level, with one tag", () => {
-  assert.deepEqual(source.scripts.filter((script) => script.level === "社区剧本" || (script.tags || []).includes("社区剧本")).map(({ id }) => id), []);
-  // The 45 that were 社区剧本: 「官混」 says what the script is made of, and stays beside the new tag.
-  const mixed = source.scripts.filter((script) => (script.tags || []).includes("官混") && script.level === "民间自定义剧本");
-  assert.ok(mixed.length >= 45, String(mixed.length));
-  assert.deepEqual(mixed.filter((script) => !script.tags.includes("民间剧本")).map(({ id }) => id), []);
+test("社区剧本 is not a level or a tag: those scripts are 民间自定义剧本", () => {
+  assert.deepEqual(source.scripts.filter((script) => levelOf(script) === "社区剧本" || tagsOf(script).includes("社区剧本")).map(({ id }) => id), []);
 });
 
 test("no term has a sentence that only holds the place of an example", () => {
-  assert.equal(source.terms.length, 32);
+  assert.ok(source.terms.length > 0, "the terms are read");
   const placeholders = ["可以在关联角色的详情页里看到这个关键词如何影响实际局面。", "这是通用规则词，适合先理解概念，再结合具体角色查看。"];
   for (const term of source.terms) {
-    assert.ok(Array.isArray(term.detail?.examples), `${term.id} keeps the field`);
-    assert.deepEqual(term.detail.examples.filter((text) => placeholders.includes(String(text).trim())), [], term.id);
-    assert.ok(String(term.detail.howItWorks || "").trim() || term.detail.commonMistakes?.length, `${term.id} still says something`);
+    const examples = term.detail?.examples ?? [];
+    assert.ok(Array.isArray(examples), `${term.id}: examples is a list`);
+    assert.deepEqual(examples.filter((text) => placeholders.includes(String(text).trim())), [], term.id);
   }
 });
 
-test("a term page leaves out a section with nothing in it", async () => {
+// A term of the library, with the three sections as the test says.
+async function getTermPage(detail) {
   const { buildDetailPage } = await frontend;
-  const { html } = buildDetailPage("terms", "exile", await getCatalog());
-  assert.ok(headings(html).includes("怎么理解"));
-  assert.equal(headings(html).includes("实战提示"), false);
+  let id;
+  const catalog = await getCatalog((data) => {
+    id = data.terms[0].id;
+    data.terms[0].detail = detail;
+    return data;
+  });
+  return buildDetailPage("terms", id, catalog).html;
+}
+
+test("a term page leaves out a section with nothing in it", async () => {
+  const html = await getTermPage({ howItWorks: ["第一条说明。"], commonMistakes: ["第一个误区。"], examples: [] });
+  assert.deepEqual(headings(html), ["怎么理解", "常见误区"]);
   assert.equal(html.includes("暂无资料"), false);
 
   // One that has an example shows it.
-  const withExample = await getCatalog((data) => {
-    data.terms.find((term) => term.id === "exile").detail.examples = ["旅行者被流放后仍然可以发言。"];
-    return data;
-  });
-  const shown = buildDetailPage("terms", "exile", withExample).html;
-  assert.deepEqual(headings(shown).slice(-1), ["实战提示"]);
-  assert.match(shown, /旅行者被流放后仍然可以发言。/);
+  const shown = await getTermPage({ howItWorks: ["第一条说明。"], commonMistakes: [], examples: ["一个真的例子。"] });
+  assert.deepEqual(headings(shown), ["怎么理解", "实战提示"]);
+  assert.match(shown, /一个真的例子。/);
 
-  // Nothing at all: no empty headings, and the page still opens.
-  const bare = await getCatalog((data) => {
-    data.terms.find((term) => term.id === "exile").detail = {};
+  // Nothing at all, or no such fields: no empty headings, and the page still opens.
+  assert.deepEqual(headings(await getTermPage({})), []);
+  assert.deepEqual(headings(await getTermPage({ howItWorks: "", commonMistakes: [" "], examples: null })), []);
+});
+
+test("a role page names the level of each of its scripts, and says 未分级 for one that has none", async () => {
+  const { buildDetailPage } = await frontend;
+  let roleId;
+  const catalog = await getCatalog((data) => {
+    // Two published scripts that share a character: one is given a level, the other loses its own.
+    const published = data.scripts.filter((script) => (script.status || "published") === "published");
+    const [first, second] = published.flatMap((script) =>
+      published.filter((other) => other !== script && other.roleIds.some((id) => script.roleIds.includes(id))).slice(0, 1).map((other) => [script, other]))[0];
+    roleId = first.roleIds.find((id) => second.roleIds.includes(id));
+    Object.assign(first, { id: "s-test-level", level: "试验分级" });
+    Object.assign(second, { id: "s-test-none", level: " " });
     return data;
   });
-  assert.deepEqual(headings(buildDetailPage("terms", "exile", bare).html), []);
+  const { html } = buildDetailPage("roles", roleId, catalog);
+  const labelOf = (id) => html.match(new RegExp(`href="/scripts/${id}"[^>]*>\\s*<span>[^<]*</span>\\s*<small>([^<]*)</small>`))?.[1];
+  assert.equal(labelOf("s-test-level"), "试验分级");
+  assert.equal(labelOf("s-test-none"), "未分级");
+  // The other lists drawn by the same function are as they were: a term by its category, a role by its type.
+  assert.equal(/<small><\/small>/.test(html), false, "no empty label");
 });
