@@ -11,6 +11,7 @@
 // milliseconds for the analysis it cancels.
 
 import { selectDeductionCatalog } from "../deduction/catalog-subset.js";
+import { reportCaught } from "../error-report.js";
 import { getNotesSpaceToken, onNotesSpaceChange } from "../notes-state.js";
 import { state } from "../state.js";
 
@@ -50,7 +51,13 @@ function staleError() {
   return error;
 }
 
-class WorkerFailure extends Error {}
+// source: the error behind it, with its own message and stack, when there is one ({ name, message, stack }).
+class WorkerFailure extends Error {
+  constructor(message, source) {
+    super(message);
+    this.source = source;
+  }
+}
 
 export function isStaleAnalysisError(error) {
   return error?.name === STALE_ERROR_NAME;
@@ -72,10 +79,12 @@ async function fetchWorldlineAnalysis(game) {
 
   if (!response.ok) {
     const error = new Error(`Analysis API returned ${response.status}`);
-    // Too many requests, queue full, timed out: the server says so in Chinese, for the panel to show.
-    if ([429, 503, 504].includes(response.status)) {
+    // Game too large, too many requests, queue full, timed out: the server says so in Chinese, for the panel to show.
+    // The host in front of it has its own limits and answers in English.
+    if ([413, 429, 503, 504].includes(response.status)) {
       const text = (await response.json().catch(() => null))?.error;
-      error.userMessage = /[\u4e00-\u9fff]/.test(text || "") ? text : "推理服务繁忙，请稍后再试。";
+      const fallback = response.status === 413 ? "这局对局的记录太多，超过了服务器能接收的大小。" : "推理服务繁忙，请稍后再试。";
+      error.userMessage = /[\u4e00-\u9fff]/.test(text || "") ? text : fallback;
     }
     throw error;
   }
@@ -136,7 +145,7 @@ onNotesSpaceChange(() => {
 
 function handleWorkerMessage(event) {
   workerAnswered = true;
-  const { id, analysis, invalid, error, elapsedMs } = event.data || {};
+  const { id, analysis, invalid, error, failure, elapsedMs } = event.data || {};
   if (event.data?.progress) {
     if (running?.id === id) running.onProgress?.(event.data.progress);
     return;
@@ -145,13 +154,23 @@ function handleWorkerMessage(event) {
     if (invalid) {
       request.reject(new Error(`Invalid game payload: ${invalid.join("; ")}`));
     } else if (error) {
-      request.reject(new WorkerFailure(error));
+      request.reject(new WorkerFailure(error, failure));
     } else {
       stats.source = "worker";
       stats.elapsedMs = elapsedMs ?? null;
       request.resolve(analysis);
     }
   });
+}
+
+// What the Worker's error event says about an error that nothing in the Worker caught. Nothing when its script
+// could not be loaded: the event is then a plain one.
+function readErrorEvent(event) {
+  if (!event?.filename) {
+    return undefined;
+  }
+  const [, name, message] = /^(?:Uncaught )?([A-Za-z]*Error): ([^]*)$/.exec(event.message) || [];
+  return { name, message: message ?? event.message, stack: `${event.filename}:${event.lineno}:${event.colno}` };
 }
 
 // The Worker script failed to load or crashed (no module Worker support, a blocked or missing
@@ -162,7 +181,7 @@ function handleWorkerError(event) {
   discardWorker();
   if (running) {
     const request = clearRunning();
-    request.reject(new WorkerFailure(event?.message || "Analysis worker failed"));
+    request.reject(new WorkerFailure(event?.message || "Analysis worker failed", readErrorEvent(event)));
   }
 }
 
@@ -180,6 +199,7 @@ function getWorker() {
     workerAnswered = false;
     worker = new globalThis.Worker(WORKER_URL, { type: "module" });
   } catch (error) {
+    reportCaught(error);
     workerBroken = true;
     worker = null;
     return null;
@@ -220,7 +240,7 @@ function analyzeInWorker(game, signature, rules, analysisMode) {
       running.timer = globalThis.setTimeout(() => handleWorkerTimeout(id), ANALYSIS_WORKER_TIMEOUT_MS);
     } catch (error) {
       clearRunning();
-      reject(new WorkerFailure(error?.message || String(error)));
+      reject(new WorkerFailure(error?.message || String(error), error));
     }
   });
 }
@@ -231,6 +251,7 @@ async function runWorldlineAnalysis(game, signature, space, rules, analysisMode)
     try {
       return await inWorker;
     } catch (error) {
+      if (!isStaleAnalysisError(error)) reportCaught(error.source || error);
       if (!(error instanceof WorkerFailure)) {
         throw error; // Stale or invalid: the API would not do better.
       }

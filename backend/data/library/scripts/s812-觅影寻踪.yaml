@@ -8,12 +8,13 @@ logo: https://oss.gstonegames.com/data_file/clocktower/upload/1689599160_197011_
 description: ''
 townsfolkName: 镇民
 additional: []
-level: 民间自定义剧本
+level: 官方推荐自定义剧本
 mood: ''
 text: ''
 image: https://oss.gstonegames.com/data_file/clocktower/upload/1689599160_197011_9782.png
 tags:
-  - 民间剧本
+  - 官方推荐
+  - 自定义剧本
 sourceUrl: ''
 detail:
   overview: 这里填写剧本介绍。

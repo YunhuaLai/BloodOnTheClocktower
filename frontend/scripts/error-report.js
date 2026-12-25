@@ -1,5 +1,6 @@
-// 没被接住的 JS 报错发给站长看（Supabase 的 client_errors 表，见 docs/client-errors.md）。main.js 第一个引入它，后面的模块在
-// 加载时出的错也听得到。每个页面都加载，保持小：直接 fetch，不引入云同步。
+// 前端的失败发给站长看（Supabase 的 client_errors 表，见 docs/client-errors.md）：没被接住的 JS 报错，和代码接住了、但页面因此
+// 没能打开或没有结果的（在接住的地方调 reportCaught）。每个页面都加载，保持小：直接 fetch，不引入云同步。
+// index.html 在 main.js 前面单独引入它：main.js 或它引入的某个文件取不到、浏览器读不懂时，这里仍然在运行。
 //
 // 网址里有分享和房间的令牌，报错的文字里可能有玩家写的内容，所以只发认得出的东西，认不出的一律略去：
 //   path：页面表里的地址，不是原样的 pathname（「?」「#」被转义过的链接会整个落在 pathname 里）
@@ -35,7 +36,16 @@ const MESSAGES = [
   "Failed to read the '*' property from '*': *", "Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource.",
   "Failed to fetch dynamically imported module*", "error loading dynamically imported module*", "Importing a module script failed.",
   "The operation is insecure.", "The operation was aborted*", "The user aborted a request.", "The quota has been exceeded.",
-  "/api/* returned *", "Analysis API returned *",
+  // 浏览器读不懂新语法，或者文件对不上
+  "Unexpected token '*'", "Unexpected token *", "Unexpected identifier '*'", "Invalid or unexpected token",
+  "The requested module '*' does not provide an export named '*'",
+  "Cannot use import statement outside a module", "import declarations may only appear at top level of a module",
+  ...["A bad HTTP response code (*) was received when fetching the script.", "ServiceWorker script evaluation failed",
+    "The script has an unsupported MIME type ('*').",
+  ].map((reason) => `Failed to register a ServiceWorker for scope ('*') with script ('*'): ${reason}`),
+  // 本站自己写的
+  "/api/* returned *", "Analysis API returned *", "Analysis worker failed", "Analysis worker timed out after * ms", "Invalid game payload*",
+  "Failed to load a page script",
 ].map((text) => {
   const parts = text.split("*");
   return { parts, pattern: new RegExp(`^${parts.map((part) => part.replace(/[.()/'"]/g, "\\$&")).join("([^]*?)")}$`) };
@@ -82,12 +92,23 @@ export function cleanStack(stack, origin) {
   return frames.join("\n");
 }
 
-/** error 或 unhandledrejection 事件要发出去的内容；不该报的是 null。 */
+/**
+ * error、unhandledrejection 事件，或者接住的失败 { type: "caught", error, caughtAt } 要发出去的内容；不该报的是 null。
+ * caughtAt 是在哪里接住的（一份堆栈）。模块取不到这类失败，浏览器不给位置，只能写接住它的地方。
+ */
 export function describeError(event, { origin, pathname, version, agent }) {
-  const error = event.type === "unhandledrejection" ? event.reason : event.error;
-  const stack = cleanStack(error?.stack, origin)
-    // throw 的不是 Error，或者浏览器没给堆栈：事件上写着是哪个脚本。
-    || (!error?.stack && event.filename ? cleanStack(`${event.filename}:${event.lineno}:${event.colno}`, origin) : "");
+  let error = event.type === "unhandledrejection" ? event.reason : event.error;
+  let stack = cleanStack(error?.stack, origin);
+  if (!stack && event.type === "caught") {
+    stack = cleanStack(event.caughtAt, origin).split("\n").filter((frame) => !frame.startsWith("scripts/error-report.js:")).join("\n");
+  } else if (!stack && event.target?.src) {
+    // 页面上的 <script> 没取到（图片取不到也会到这里，它的地址不是本站脚本）。不知道是它自己还是它引入的文件，也没有行号。
+    error = { message: "Failed to load a page script" };
+    stack = cleanStack(`${event.target.src}:0:0`, origin);
+  } else if (!stack && event.filename && !/:\d+:\d+\)?\s*$/m.test(error?.stack ?? "")) {
+    // throw 的不是 Error，或者堆栈里没有位置（整个文件读不懂时）：事件上写着是哪个脚本。
+    stack = cleanStack(`${event.filename}:${event.lineno}:${event.colno}`, origin);
+  }
   if (!stack) return null;
   // 抛出来的可能是个玩家对象，它的 name 就是玩家名；name 也不一定是文字。
   const given = error?.name;
@@ -139,8 +160,17 @@ export function startErrorReports(window, moduleUrl) {
       // 不报。
     }
   }
-  window.addEventListener("error", listen);
+  window.addEventListener("error", listen, true); // 脚本没取到的事件只在捕获阶段经过 window
   window.addEventListener("unhandledrejection", listen);
+  return listen;
 }
 
-if (globalThis.window?.addEventListener && globalThis.document) startErrorReports(window, import.meta.url);
+const listenHere = globalThis.window?.addEventListener && globalThis.document ? startErrorReports(window, import.meta.url) : null;
+
+/**
+ * 代码接住了、但用户的页面没能打开或没有结果的失败。和没接住的一样清洗、限量，不抛错，也不用等它。
+ * 要写成单独一句，不要写成 (error) => reportCaught(error)：Safari 会省掉那一层堆栈，就不知道是哪里接住的了。
+ */
+export function reportCaught(error) {
+  listenHere?.({ type: "caught", error, caughtAt: new Error().stack });
+}

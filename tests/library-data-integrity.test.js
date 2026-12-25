@@ -101,9 +101,6 @@ test("no name has a space before or after it", () => {
   assert.deepEqual(padded, []);
 });
 
-// 同样几个角色、内容不同的两条相克，只剩这一对：两条都不是现行的官方写法，留哪条等站长定。定下来以后把它从这里删掉。
-const SAME_CHARACTERS_TWO_RULES = [["j119", "j317"]]; // 驱魔人 & 暴乱
-
 test("the same characters have one jinx between them", () => {
   const keys = source.jinxes.map(makeJinxConflictKey).filter(Boolean);
   assert.ok(keys.length > 250, "the jinxes are read");
@@ -117,7 +114,11 @@ test("the same characters have one jinx between them", () => {
     }
   }
 
-  assert.deepEqual([...byCharacters.values()].filter((ids) => ids.length > 1), SAME_CHARACTERS_TWO_RULES);
+  assert.deepEqual([...byCharacters.values()].filter((ids) => ids.length > 1), []);
+
+  // 驱魔人 & 暴乱以前有互相矛盾的两条（j119、j317），现在是官方现行的那一条。
+  const exorcistAndRiot = source.jinxes.filter((jinx) => ["r026", "r929"].every((id) => (jinx.roleIds || []).includes(id)));
+  assert.deepEqual(exorcistAndRiot.map(({ id, rule }) => [id, rule]), [["j317", "如果暴乱提名并处决了驱魔人上个夜晚选择的那名玩家，善良阵营获胜。"]]);
 });
 
 // 记录里写的是角色的名字，不是编号。认的时候先找本局能用的角色，再找全库；每一步都是现名优先，然后才是以前叫过的

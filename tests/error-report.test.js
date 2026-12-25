@@ -1,4 +1,4 @@
-// frontend/scripts/error-report.js：没被接住的报错发给站长。重点是发出去的东西里不能有令牌、对局内容和用户写的字。
+// frontend/scripts/error-report.js：没被接住的报错，和代码接住了但页面没能打开、没有结果的失败，发给站长。重点是发出去的东西里不能有令牌、对局内容和用户写的字。
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -43,9 +43,11 @@ function openPage({ url = "/notes", online = true, local, respond = () => ({ sta
       return respond(sent.length);
     },
   };
-  report.startErrorReports(window, moduleUrl);
+  const listen = report.startErrorReports(window, moduleUrl);
   return {
     window, sent,
+    caught: (error, caughtAt = `Error\n    at reportCaught (${V}/error-report.js:1:2)\n    at showLoadError (${V}/router.js:94:3)`) => listen({ type: "caught", error, caughtAt }),
+    unloaded: (src) => listeners.error({ type: "error", target: { src } }),
     raise: (error, extra = {}) => listeners.error({ type: "error", error, message: "Uncaught", filename: "", lineno: 0, colno: 0, ...extra }),
     reject: (reason) => listeners.unhandledrejection({ type: "unhandledrejection", reason }),
     settle: () => new Promise((resolve) => setTimeout(resolve, 5)),
@@ -245,6 +247,250 @@ check("a report that fails is dropped, says nothing and reports nothing", async 
   assert.equal(offline.sent.length, 0, "nothing is kept for later");
 });
 
+check("caught failures: where it went wrong, or where it was caught when the browser does not say", async () => {
+  const page = openPage({ url: `/notes?share=${TOKEN}#${ROOM}` });
+  page.caught(failure());
+  // Chrome 取不到模块时的堆栈只有消息那一行
+  const message = `Failed to fetch dynamically imported module: ${V}/routes/notes.js?share=${TOKEN}`;
+  page.caught({ name: "TypeError", message, stack: `TypeError: ${message}` });
+  page.caught({ name: "TypeError", message: "Failed to fetch", stack: "TypeError: Failed to fetch\n    at fetch (chrome-extension://abc/x.js:1:2)" });
+  page.caught("张三");
+  await page.settle();
+  assert.deepEqual(page.sent.map(({ body }) => [body.report.path, body.report.name, body.report.message, body.report.stack]), [
+    ["/notes", "TypeError", "x is not a function", "scripts/notes/notes-render.js:12:34\nscripts/router.js:300:5"],
+    ["/notes", "TypeError", "Failed to fetch dynamically imported module…", "scripts/router.js:94:3"],
+    ["/notes", "TypeError", "Failed to fetch", "scripts/router.js:94:3"],
+    ["/notes", "Error", "（不认识的文字，已略去）", "scripts/router.js:94:3"],
+  ]);
+  clean(page.sent);
+});
+
+check("caught failures: once each, together with the others five at most, none while offline", async () => {
+  const page = openPage();
+  page.raise(failure());
+  for (let index = 0; index < 3; index += 1) page.caught(failure());
+  await page.settle();
+  assert.equal(page.sent.length, 1, "already reported as an uncaught one");
+  for (let line = 1; line < 20; line += 1) page.caught(null, `at ${V}/router.js:${line}:1`);
+  await page.settle();
+  assert.equal(page.sent.length, 5);
+
+  const offline = openPage({ online: false });
+  offline.caught(failure());
+  offline.unloaded(`${V}/main.js`);
+  assert.doesNotThrow(() => offline.caught({ get stack() { throw new Error("hostile"); } }));
+  offline.window.navigator.onLine = true;
+  assert.doesNotThrow(() => offline.caught({ get stack() { throw new Error("hostile"); } }));
+  await offline.settle();
+  assert.deepEqual(offline.sent, []);
+});
+
+check("a script of the page that did not load, or that the browser cannot read", async () => {
+  const page = openPage({ url: `/notes?share=${TOKEN}` });
+  // 图片、别的网站的脚本不算
+  for (const src of ["https://img.example/a.png", `${ORIGIN}/assets/a.jpg?x=${TOKEN}`, "https://evil.example/scripts/main.js", `data:image/png;base64,${"A".repeat(5000)}`, ""]) page.unloaded(src);
+  await page.settle();
+  assert.deepEqual(page.sent, []);
+  page.unloaded(`${V}/main.js`);
+  // 整个文件读不懂：堆栈里没有位置，事件上有
+  page.raise({ name: "SyntaxError", message: "Unexpected token '??='", stack: "SyntaxError: Unexpected token '??='" }, { filename: `${V}/notes/a.js`, lineno: 3, colno: 9 });
+  await page.settle();
+  assert.deepEqual(page.sent.map(({ body }) => [body.report.path, body.report.name, body.report.message, body.report.stack]), [
+    ["/notes", "Error", "Failed to load a page script", "scripts/main.js:0:0"],
+    ["/notes", "SyntaxError", "Unexpected token '…'", "scripts/notes/a.js:3:9"],
+  ]);
+  clean(page.sent);
+});
+
+check("Service Worker registration: the reason is kept, the addresses are not", () => {
+  const failed = (reason) => report.cleanMessage(`Failed to register a ServiceWorker for scope ('${ORIGIN}/') with script ('${ORIGIN}/sw.js'): ${reason}`, "TypeError");
+  const start = "Failed to register a ServiceWorker for scope ('…') with script ('…'): ";
+  assert.equal(failed("A bad HTTP response code (404) was received when fetching the script."), `${start}A bad HTTP response code (404) was received when fetching the script.`);
+  assert.equal(failed("ServiceWorker script evaluation failed"), `${start}ServiceWorker script evaluation failed`);
+  assert.equal(failed(`see ${ORIGIN}/?share=${TOKEN}`), "（不认识的文字，已略去）");
+});
+
+/**
+ * 真的前端代码，放在临时目录里当作网站打开，看各处接住失败时发出去什么。files 换掉或（null）去掉其中的文件；api 是资料和推理接口
+ * 的回答。报告从 window.fetch 发，别的请求从全局的 fetch 发。
+ */
+async function openSite(t, { url = "/", files = {}, api = async () => ({ ok: false, status: 503, json: async () => ({}) }), online = true, navigator = {} } = {}) {
+  const site = fs.mkdtempSync(path.join(os.tmpdir(), "botc-caught-"));
+  const scripts = path.join(site, "scripts");
+  fs.cpSync(SCRIPTS, scripts, { recursive: true });
+  fs.writeFileSync(path.join(site, "package.json"), '{"type":"module"}');
+  for (const [file, content] of Object.entries(files)) {
+    if (content === null) fs.rmSync(path.join(scripts, file));
+    else fs.writeFileSync(path.join(scripts, file), content);
+  }
+  const { pathname, search, hash } = new URL(url, ORIGIN);
+  const listeners = {}, sent = [], app = { innerHTML: "", textContent: "", querySelector: () => null, dataset: {} };
+  const globals = {
+    window: {
+      location: { protocol: "https:", hostname: "botc.example", origin: pathToFileURL(site).href, pathname, search, hash },
+      navigator: { onLine: online, userAgent: "test", ...navigator },
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      history: { pushState() {}, replaceState() {} },
+      addEventListener: (type, listener) => { (listeners[type] ??= []).push(listener); },
+      fetch: async (target, init) => { sent.push(JSON.parse(init.body).report); return { status: 204 }; },
+      setTimeout, clearTimeout, scrollTo() {}, requestIdleCallback() {},
+    },
+    document: {
+      title: "", readyState: "complete", body: { classList: { toggle() {} } }, addEventListener() {},
+      querySelector: (selector) => (selector === "#app" ? app : null), querySelectorAll: () => [], getElementById: () => null,
+    },
+    navigator: { onLine: online, ...navigator }, isSecureContext: true, fetch: api,
+  };
+  globals.location = globals.window.location;
+  const before = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
+  for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  for (const method of ["error", "warn"]) t.mock.method(console, method, () => {});
+  t.after(async () => {
+    before.forEach(([key, descriptor]) => (descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]));
+    await removeTempDirectory(site);
+  });
+  const load = (file) => import(pathToFileURL(path.join(scripts, file)).href);
+  const until = async (ready) => {
+    const deadline = Date.now() + 8000;
+    while (!ready()) {
+      assert.ok(Date.now() < deadline, "it did not get there");
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  };
+  return { app, listeners, load, sent, until, open: () => listeners.popstate.at(-1)({}) };
+}
+
+const SECRET_URL = `?share=${TOKEN}#${ROOM}`;
+for (const { name, url, options, shown, message, path: expectedPath = url } of [
+  { name: "the notes page's module", url: "/notes", options: { files: { "routes/notes.js": null } }, shown: "对局页面没能打开。" },
+  { name: "the puzzle's module", url: "/puzzle", options: { files: { "routes/puzzle.js": null } }, shown: "每日推理没能打开。" },
+  { name: "another page's module", url: "/teams", options: { files: { "routes/teams.js": null, "routes/notes.js": "export function releaseNotesSheet() {}" } }, shown: "加载失败。" },
+  { name: "the data of a list", url: "/roles", shown: "加载失败。", message: "/api/catalog returned 503" },
+  { name: "the data of a detail page", url: "/roles/r001", shown: "加载失败。", message: "/api/… returned 503" },
+  { name: "an error in the page's own code", url: "/puzzle", options: { files: { "routes/puzzle.js": "export function mountPuzzle() { null.players; }" } }, shown: "加载失败。",
+    message: "Cannot read properties of null (reading 'players')" },
+]) {
+  test(`a page that cannot be shown is reported once: ${name}`, async (t) => {
+    const site = await openSite(t, { url: url + SECRET_URL, ...options });
+    await site.load("router.js");
+    for (let visit = 0; visit < 2; visit += 1) {
+      site.app.innerHTML = "";
+      site.open();
+      await site.until(() => site.app.innerHTML.includes(shown));
+    }
+    assert.equal(site.sent.length, 1, JSON.stringify(site.sent));
+    assert.equal(site.sent[0].path, expectedPath);
+    if (message) assert.equal(site.sent[0].message, message);
+    assert.match(site.sent[0].stack, /^scripts\/(?:router|catalog-data|routes\/puzzle)\.js:\d+:\d+/);
+    clean(site.sent);
+  });
+}
+
+test("a page that cannot be shown while offline is not reported, and looks the same", async (t) => {
+  const site = await openSite(t, { url: "/notes", online: false, files: { "routes/notes.js": null } });
+  await site.load("router.js");
+  site.open();
+  await site.until(() => site.app.innerHTML.includes("对局页面没能打开。"));
+  assert.deepEqual(site.sent, []);
+});
+
+test("a room that cannot be loaded on a player's phone", async (t) => {
+  const site = await openSite(t, { url: `/board#${ROOM}`, files: { "rooms/guest.js": null } });
+  (await site.load("routes/board.js")).mountBoard(site.app);
+  await site.until(() => site.app.textContent.includes("无法加载房间"));
+  assert.deepEqual(site.sent.map((sent) => [sent.path, sent.stack.split(":")[0]]), [["/board", "scripts/routes/board.js"]]);
+  clean(site.sent);
+});
+
+test("the Service Worker cannot be registered: only when its script is broken, not when the browser refuses", async (t) => {
+  const reasons = ["An unknown error occurred when fetching the script.", "The user denied permission to use Service Worker.", "ServiceWorker script evaluation failed"];
+  let tried = 0;
+  const register = async () => { throw new TypeError(`Failed to register a ServiceWorker for scope ('${ORIGIN}/') with script ('${ORIGIN}/sw.js'): ${reasons[tried++]}`); };
+  const site = await openSite(t, { navigator: { serviceWorker: { register } } });
+  const { registerServiceWorker } = await site.load("sw-register.js");
+  for (const _ of reasons) assert.equal(registerServiceWorker(), true);
+  await site.until(() => site.sent.length);
+  assert.equal(site.sent.length, 1);
+  assert.match(site.sent[0].message, /ServiceWorker script evaluation failed$/);
+});
+
+test("the analysis: why the Worker failed, a server error, not the server's limits", async (t) => {
+  let status = 500;
+  const site = await openSite(t, { url: `/notes${SECRET_URL}`, api: async () => ({ ok: false, status, json: async () => ({ error: "推理请求太频繁，请稍后再试。" }) }) });
+  const workers = [];
+  const before = Object.getOwnPropertyDescriptor(globalThis, "Worker");
+  t.after(() => (before ? Object.defineProperty(globalThis, "Worker", before) : delete globalThis.Worker));
+  globalThis.Worker = class {
+    listeners = {};
+    constructor() { workers.push(this); }
+    addEventListener(type, listener) { this.listeners[type] = listener; }
+    postMessage(data) { this.last = data; }
+    terminate() {}
+  };
+  const { state } = await site.load("state.js");
+  Object.assign(state, { roles: [{ id: "r001", name: "洗衣妇" }], scripts: [] });
+  state.catalog.fullLoaded = true;
+  const panel = { set outerHTML(html) { this.html = html; } };
+  document.getElementById = () => panel;
+  const { renderBeyondWorldlineAnalysis } = await site.load("notes/notes-worldline-analysis.js");
+  let games = 0;
+  const analyze = async (fail) => {
+    panel.html = "";
+    renderBeyondWorldlineAnalysis({ id: "g", scriptId: "", playerCount: 5 + (games += 1), players: [], timeline: [] });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    fail?.(workers.at(-1));
+    await site.until(() => panel.html);
+    return site.sent.splice(0).map((sent) => [sent.name, sent.message, sent.stack.split("\n")[0].replace(/:\d+:\d+$/, "")]);
+  };
+  const origin = window.location.origin;
+  const failed = (failure) => (worker) => worker.listeners.message({ data: { id: worker.last.id, error: "张三", failure } });
+
+  // Worker 里抛的错：说的是 Worker 里的位置。退回服务器也不行，用户看到「暂无推理结果。」
+  assert.deepEqual(await analyze(failed({ name: "TypeError", message: "Cannot read properties of undefined (reading '张三')", stack: `TypeError: 张三\n    at f (${origin}/scripts/deduction/worlds.js:5:6)` })), [
+    ["TypeError", "Cannot read properties of undefined (reading '…')", "scripts/deduction/worlds.js"],
+    ["Error", "Analysis API returned 500", "scripts/notes/notes-analysis-client.js"],
+  ]);
+  assert.ok(panel.html.includes("暂无推理结果。"));
+  // 服务器说得清楚的限制不算故障；对局变了、被新的一次取代的也不算
+  status = 413;
+  assert.deepEqual(await analyze(failed({ name: "RangeError", message: "Maximum call stack size exceeded", stack: "" })), [
+    ["RangeError", "Maximum call stack size exceeded", "scripts/notes/notes-analysis-client.js"],
+  ]);
+  assert.ok(panel.html.includes("推理请求太频繁"));
+  const { loadWorldlineAnalysis } = await site.load("notes/notes-analysis-client.js");
+  const stale = loadWorldlineAnalysis({ players: [], old: true }).catch(() => {});
+  // Worker 脚本没取到：以后都用服务器，不再报
+  assert.deepEqual(await analyze((worker) => worker.listeners.error({ preventDefault() {} })), [["Error", "Analysis worker failed", "scripts/notes/notes-analysis-client.js"]]);
+  await stale;
+  assert.deepEqual(await analyze(), []);
+  status = 500;
+  assert.deepEqual(await analyze(), [], "the same error as the first time");
+  clean(site.sent);
+});
+
+test("an analysis Worker that breaks outside of an analysis says where", async (t) => {
+  const site = await openSite(t, { url: "/notes" });
+  const before = Object.getOwnPropertyDescriptor(globalThis, "Worker");
+  t.after(() => (before ? Object.defineProperty(globalThis, "Worker", before) : delete globalThis.Worker));
+  globalThis.Worker = class {
+    listeners = {};
+    addEventListener(type, listener) { this.listeners[type] = listener; }
+    postMessage() {
+      const filename = `${window.location.origin}/scripts/deduction/scorer.js`;
+      setTimeout(() => this.listeners.error({ message: "Uncaught SyntaxError: Unexpected token '??='", filename, lineno: 7, colno: 8, preventDefault() {} }), 1);
+    }
+    terminate() {}
+  };
+  const { state } = await site.load("state.js");
+  Object.assign(state, { roles: [{ id: "r001", name: "洗衣妇" }], scripts: [] });
+  state.catalog.fullLoaded = true;
+  const { loadWorldlineAnalysis } = await site.load("notes/notes-analysis-client.js");
+  await assert.rejects(loadWorldlineAnalysis({ players: [] }), /Analysis API returned 503/);
+  await site.until(() => site.sent.length);
+  assert.deepEqual(site.sent.map((sent) => [sent.name, sent.message, sent.stack]), [["SyntaxError", "Unexpected token '…'", "scripts/deduction/scorer.js:7:8"]]);
+});
+
 check("it starts by itself in a page", async (t) => {
   const page = openPage();
   const listening = [];
@@ -257,6 +503,9 @@ check("it starts by itself in a page", async (t) => {
 });
 
 check("main.js loads it before everything else, and it brings no other modules", () => {
+  // 自己一个标签，排在 main.js 前面：main.js 没跑起来时它也在。地址一样，所以还是同一份，不会报两次。
+  const tags = [...fs.readFileSync(path.join(SCRIPTS, "../index.html"), "utf8").matchAll(/<script type="module" src="([^"]+)"><\/script>/g)].map((match) => match[1]);
+  assert.deepEqual(tags, ["/scripts/error-report.js", "/scripts/main.js"]);
   assert.match(fs.readFileSync(path.join(SCRIPTS, "main.js"), "utf8"), /^import "\.\/error-report\.js";/);
   const sources = new Map(fs.readdirSync(SCRIPTS).filter((file) => file.endsWith(".js")).map((file) => [file, fs.readFileSync(path.join(SCRIPTS, file), "utf8")]));
   assert.deepEqual(collectReachable(buildDependencyGraph(sources), ["error-report.js"]).sort(), ["cloud-config.js", "error-report.js", "page-routes.js"]);

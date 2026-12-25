@@ -1,4 +1,5 @@
 // This route accepts only the public projection. It never opens the notes store.
+import { reportCaught } from "../error-report.js";
 import { lastRoom, forgetRoom, tidyRooms } from "../rooms/guest-store.js";
 import { escapeHtml } from "../utils.js";
 
@@ -89,7 +90,11 @@ export function mountBoard(app) {
     let closed = false, cleanup;
     import("../rooms/guest.js").then(({ join }) => {
       if (!closed) cleanup = join(app, key.slice(5));
-    }).catch(() => { if (!closed) app.textContent = "无法加载房间，请刷新重试。"; });
+    }).catch((error) => {
+      if (closed) return;
+      reportCaught(error);
+      app.textContent = "无法加载房间，请刷新重试。";
+    });
     return () => { closed = true; cleanup?.(); };
   }
   if (!/^\d+(-\d+){3}$/.test(key) || !window.BroadcastChannel) return;
