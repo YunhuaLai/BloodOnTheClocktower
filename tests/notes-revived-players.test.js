@@ -478,6 +478,52 @@ test("changing seats takes the record along", async (t) => {
   assert.deepEqual([table.player(8).id, table.state(8)], [ids[1], "alive"]);
 });
 
+// Back and executed on that same day: only the later entry tells that they came back, also while the days in
+// between are being worked out again.
+test("back in the daytime and executed again: a day in between keeps its threshold when somebody else comes back", async (t) => {
+  const table = await openTable(t);
+  table.nominate(1, 2, FOUR);
+  table.night(2);
+  table.day(2);
+  // Six alive: three votes are just enough.
+  table.nominate(2, 3, [1, 4, 5]);
+  table.night(3);
+  table.day(3);
+  table.set(2, "status", "alive");
+  table.nominate(3, 2, FOUR);
+  table.night(4);
+  table.set(7, "status", "night-dead");
+  table.day(4);
+  // Four alive: two votes are just enough.
+  table.nominate(4, 6, [1, 4]);
+  assert.deepEqual([2, 3, 6].map(table.state), ["executed day 3", "executed day 2", "executed day 4"]);
+  table.night(5);
+  table.set(3, "status", "alive");
+  table.nominate(4, 5);
+  assert.deepEqual([2, 3, 6].map(table.state), ["executed day 3", "alive", "executed day 4"]);
+  table.reload();
+  assert.deepEqual([2, 3, 6].map(table.state), ["executed day 3", "alive", "executed day 4"]);
+});
+
+test("a traveller back in the daytime and exiled again: a day in between keeps its threshold", async (t) => {
+  const table = await openTable(t, { travellers: 1 });
+  table.nominate(1, 8, FOUR);
+  table.night(2);
+  table.set(7, "status", "night-dead");
+  table.day(2);
+  // Six alive: three votes are just enough.
+  table.nominate(2, 6, [1, 4, 5]);
+  assert.deepEqual([8, 6].map(table.state), ["night-dead day 1", "executed day 2"]);
+  table.night(3);
+  table.day(3);
+  table.set(8, "status", "alive");
+  table.nominate(3, 8, FOUR);
+  assert.deepEqual([8, 6].map(table.state), ["night-dead day 3", "executed day 2"]);
+  table.nominate(3, 5);
+  table.reload();
+  assert.deepEqual([8, 6].map(table.state), ["night-dead day 3", "executed day 2"]);
+});
+
 test("changing seats leaves the thresholds of the days they were dead", async (t) => {
   const table = await openTwoExecutions(t);
   table.set(2, "status", "alive");
