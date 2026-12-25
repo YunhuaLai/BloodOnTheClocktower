@@ -12,6 +12,7 @@ import {
   sortRoleInfoRecords,
 } from "./notes-role-info-records.js";
 import { getAbilityTimingText, getRoleInfoNode, getRoleInfoSectionLabel } from "./notes-role-info.js";
+import { isSameGameRole } from "../notes-claims.js";
 
 // Shared form model for role ability records. Pure: takes ability data + records + context and returns
 // rows grouped by phase with cell descriptors. The detail panel, overview editor, storyteller night
@@ -56,7 +57,7 @@ function getDeathPhase(player, game) {
  * player when newRoleFirstNight is cleared at dawn; games saved before it have only the mark.
  */
 function getEntryNight(player, game) {
-  if (player?.claim && player.trueRole && player.claim !== player.trueRole) return 0;
+  if (player?.claim && player.trueRole && !isSameGameRole(player.claim, player.trueRole, game)) return 0;
   return Number(player?.newRoleNight) || (player?.newRoleFirstNight ? getUpcomingNight(game) : 0);
 }
 

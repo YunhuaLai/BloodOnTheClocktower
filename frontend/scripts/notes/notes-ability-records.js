@@ -169,7 +169,7 @@ function syncAcquiredAbilityRecords(game, player, source) {
     );
   }
   for (const ability of getAcquiredAbilities(player, source)) {
-    const role = findAcquiredRole(ability.role);
+    const role = findAcquiredRole(ability.role, game);
     if (!role) continue;
     for (const action of ability.records || []) {
       const phaseGame = { ...game, phaseType: action.phaseType, phaseNumber: action.phaseNumber };

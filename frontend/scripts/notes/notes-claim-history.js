@@ -1,3 +1,4 @@
+import { isSameGameRole } from "../notes-claims.js";
 import { createId, escapeHtml } from "../utils.js";
 import { actualPhase, phase } from "./notes-replay.js";
 import { phaseOptions, phaseAt } from "./notes-fact-controls.js";
@@ -96,7 +97,7 @@ export function editClaim(game, target) {
 export function renderClaims(player,game) {
   const rows = historyFor(player);
   const owner = escapeHtml(player.id);
-  const repeated = game.players.filter(p => p.id !== player.id && player.claim && p.claim === player.claim);
+  const repeated = game.players.filter(p => p.id !== player.id && player.claim && isSameGameRole(p.claim, player.claim, game));
   return `<label class="note-field">我的推测<input list="roleNameList" data-owner="${owner}" data-claim-field="guess" value="${escapeHtml(player.guessedRole || "")}"></label>
     <details class="note-field--wide"><summary>声明历史（${rows.length}）${repeated.length ? " · 重复声明：" + repeated.map(p => Number(p.seat)+"号").join("、") : ""}</summary>
     <p>修改上方自称会新增声明。录入有误时，在下方纠正原条目。公开声明不会公开关联技能。</p>

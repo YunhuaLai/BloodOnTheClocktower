@@ -1,6 +1,4 @@
-function normalizeMatchText(value) {
-  return String(value || "").trim().toLowerCase();
-}
+import { findRoleByName, normalizeMatchText } from "./role-names.js";
 
 function matchesExact(item, query, fields) {
   return fields.some((field) => normalizeMatchText(item?.[field]) === query);
@@ -140,21 +138,14 @@ function getClaimedRole(playerOrClaim, game, catalog) {
 
   const claim =
     typeof playerOrClaim === "string" ? playerOrClaim : playerOrClaim?.claim;
-  const normalizedClaim = normalizeMatchText(claim);
-  if (!normalizedClaim) {
-    return null;
-  }
-
-  const matchRole = (role) =>
-    matchesExact(role, normalizedClaim, ["name", "en", "id", "englishName"]);
   return (
-    roleOptions.find(matchRole) ||
+    findRoleByName(claim, roleOptions) ||
     (game?.scriptMode === "custom"
       ? null
-      : (catalog?.roles || []).find(
-          (role) => !isFabledRole(role) && !isTravellerRole(role) && matchRole(role),
-        )) ||
-    null
+      : findRoleByName(
+          claim,
+          (catalog?.roles || []).filter((role) => !isFabledRole(role) && !isTravellerRole(role)),
+        ))
   );
 }
 

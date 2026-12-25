@@ -1,3 +1,4 @@
+import { isSameGameRole } from "../notes-claims.js";
 import { escapeHtml } from "../utils.js";
 import { getDayExecutionDeathSeat, getDayExecutionSeat } from "./notes-day-records.js";
 
@@ -56,7 +57,7 @@ export function createExecutionHintRenderer(abilityData, game, getResult) {
         </div>
       `;
     }
-    const applied = current === claim;
+    const applied = isSameGameRole(current, claim, game);
     return `
       <div class="story-truth notes-execution-hint">
         <span class="story-truth-label">处决</span>

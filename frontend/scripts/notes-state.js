@@ -2,6 +2,7 @@ import { historyFor } from "./notes/notes-claim-history.js";
 import { phase, parsePhase } from "./notes/notes-replay.js";
 import { profiles, saveProfiles } from "./notes/notes-roster.js";
 import { history } from "./notes/notes-history.js";
+import { findRoleByName } from "./deduction/role-names.js";
 import { getGameScript, isBaseRole, isFabledRole, isTravellerRole, normalizeMatchText } from "./notes-claims.js";
 import { normalizeAutoExecutionApplied, normalizeAutoExileApplied, normalizeDayRecords, syncAutoExecutionStatuses } from "./notes/notes-day-records.js";
 import { normalizeMarks } from "./notes/night-marks.js";
@@ -1079,11 +1080,7 @@ export function normalizeGame(game, index, { share = false } = {}) {
       ...storedTravellerRoleIds,
       ...normalizedTravellers
         .map((player) => {
-          const role = state.roles.find((item) =>
-            [item.name, item.en, item.id, item.englishName].some(
-              (value) => normalizeMatchText(value) === normalizeMatchText(player.trueRole || player.claim),
-            ),
-          );
+          const role = findRoleByName(player.trueRole || player.claim, state.roles);
           return isTravellerRole(role) ? role.id : "";
         })
         .filter(Boolean),

@@ -1,3 +1,5 @@
+import { indexRolesByName } from "../deduction/role-names.js";
+
 const list = value => Array.isArray(value) ? value : [];
 const team = value => value === "good" || value === "evil";
 const text = value => typeof value === "string" ? value.trim() : "";
@@ -28,7 +30,7 @@ export function judgement(game, truth, roles, end) {
 }
 
 export function summarize(games, catalog, storyteller = false) {
-  const roles = new Map(catalog.flatMap(r => [[r.id,r],[r.name,r]]));
+  const roles = indexRolesByName(catalog);
   const stats = { count:0, excluded:0, wins:0, known:0, nominations:0, votes:0, targets:0,
     deaths:0, survival:0, rounds:0, guesses:0, hits:0, good:0,
     scripts:new Map(), characters:new Map(), teams:new Map(), partners:new Map(), pairs:new Map() };

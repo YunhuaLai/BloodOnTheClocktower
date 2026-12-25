@@ -1,30 +1,23 @@
-import { getClaimedRole, normalizeMatchText } from "./claims.js";
+import { getClaimedRole, getClaimRoleOptions, normalizeMatchText } from "./claims.js";
 import { getDayExecutionDeathSeat, getDayNominatorSeats, getDayVotingSeats, hasDayActionHistory } from "./day-records.js";
 import { getRoleDeductionProfile, getRoleDeductionReview, templateLabels } from "./profiles.js";
 import { describeRowPhase, getRoleInfoRows } from "./role-info-rows.js";
+import { findRoleByName } from "./role-names.js";
 import { createSeating } from "./seating.js";
 import { aliveAt, deadSeatsAt, phaseOfRow } from "./timeline.js";
 
 const yesValues = new Set(["yes", "true", "1", "是", "有", "命中"]);
 const noValues = new Set(["no", "false", "0", "否", "无", "没有", "未命中"]);
 
-function getRoleByName(name, catalog) {
-  const query = normalizeMatchText(name);
-  if (!query) {
-    return null;
-  }
-
-  return (
-    (catalog?.roles || []).find((role) =>
-      [role.name, role.en, role.englishName, role.id].some(
-        (value) => normalizeMatchText(value) === query,
-      ),
-    ) || null
-  );
+// The character a record names. Those the game can use come first, as for a claim (getClaimedRole): scripts share
+// names, and 「2、3 号里有战车」 is about the 战车 of this script, not the first one in the library.
+function createRoleFinder(game, catalog) {
+  const pool = getClaimRoleOptions(game, catalog);
+  return (name) => findRoleByName(name, pool) || findRoleByName(name, catalog?.roles);
 }
 
 function getPlayerRole(player, game, catalog) {
-  return getClaimedRole(player, game, catalog) || getRoleByName(player?.claim, catalog);
+  return getClaimedRole(player, game, catalog) || findRoleByName(player?.claim, catalog?.roles);
 }
 
 function describeSeats(seats) {
@@ -88,8 +81,8 @@ function booleanFrom(row, spec) {
   return null;
 }
 
-function roleFrom(row, spec, catalog) {
-  return getRoleByName(valueFrom(row, spec), catalog);
+function roleFrom(row, spec, findRole) {
+  return findRole(valueFrom(row, spec));
 }
 
 const roleTypeLabels = { townsfolk: "镇民", outsider: "外来者", minion: "爪牙", demon: "恶魔" };
@@ -249,7 +242,7 @@ function dayNumberFromRow(row, template) {
   return row.index + 1;
 }
 
-function buildRowObservation(template, source, role, row, seating, game, catalog) {
+function buildRowObservation(template, source, role, row, seating, game, findRole) {
   const sourceText = sourceLabel(source, role);
 
   if (template.type === "adjacent_evil_pair_count") {
@@ -284,7 +277,7 @@ function buildRowObservation(template, source, role, row, seating, game, catalog
 
   if (template.type === "good_player") {
     const targetSeat = seatFrom(row, template.seat, seating);
-    const targetRole = roleFrom(row, template.role, catalog);
+    const targetRole = roleFrom(row, template.role, findRole);
     return targetSeat
       ? baseObservation(
           source,
@@ -299,7 +292,7 @@ function buildRowObservation(template, source, role, row, seating, game, catalog
 
   if (template.type === "role_in_group" || template.type === "not_role_type_group") {
     const targets = seatsFrom(row, template.seats, seating);
-    const targetRole = roleFrom(row, template.role, catalog);
+    const targetRole = roleFrom(row, template.role, findRole);
     // Only an exclusion can be about a whole character type (牧师).
     const roleType = template.type === "not_role_type_group" ? roleTypeFrom(row, template.roleType) : "";
     if (!targets.length || (!targetRole && !roleType)) {
@@ -319,7 +312,7 @@ function buildRowObservation(template, source, role, row, seating, game, catalog
 
   if (template.type === "role_at_seat") {
     const targetSeat = seatFrom(row, template.seat, seating);
-    const targetRole = roleFrom(row, template.role, catalog);
+    const targetRole = roleFrom(row, template.role, findRole);
     return targetSeat && targetRole
       ? baseObservation(source, role, row, template, `${sourceText}报${targetSeat}号是${targetRole.name}`, {
           targetSeat,
@@ -329,7 +322,7 @@ function buildRowObservation(template, source, role, row, seating, game, catalog
   }
 
   if (template.type === "role_at_day_execution") {
-    const targetRole = roleFrom(row, template.role, catalog);
+    const targetRole = roleFrom(row, template.role, findRole);
     const dayNumber = dayNumberFromRow(row, template);
     const targetSeat = getDayExecutionDeathSeat(game, dayNumber);
     return targetSeat && targetRole
@@ -376,8 +369,8 @@ function buildRowObservation(template, source, role, row, seating, game, catalog
   if (template.type === "either_role") {
     // The Dreamer may not choose a traveller: such a row says nothing.
     const targetSeat = seating.residentSeatOf(valueFrom(row, template.seat));
-    const goodRole = roleFrom(row, template.goodRole, catalog);
-    const evilRole = roleFrom(row, template.evilRole, catalog);
+    const goodRole = roleFrom(row, template.goodRole, findRole);
+    const evilRole = roleFrom(row, template.evilRole, findRole);
     return targetSeat && (goodRole || evilRole)
       ? baseObservation(source, role, row, template, `${sourceText}给${targetSeat}号筑梦：${roleLabel(goodRole)} / ${roleLabel(evilRole)}`, {
           targetSeat,
@@ -446,7 +439,7 @@ function buildRowObservation(template, source, role, row, seating, game, catalog
 
   if (template.type === "role_guess") {
     const targetSeat = seatFrom(row, template.seat, seating);
-    const targetRole = roleFrom(row, template.role, catalog);
+    const targetRole = roleFrom(row, template.role, findRole);
     const value = booleanValue(row, template);
     return targetSeat && targetRole && value !== null
       ? baseObservation(source, role, row, template, `${sourceText}猜${targetSeat}号是${targetRole.name}：${boolLabel(value)}`, {
@@ -467,7 +460,7 @@ function buildRowObservation(template, source, role, row, seating, game, catalog
   return null;
 }
 
-function buildAllTargetsObservation(template, source, role, rows, seating, catalog) {
+function buildAllTargetsObservation(template, source, role, rows, seating, findRole) {
   if (template.type !== "role_guess_count") {
     return null;
   }
@@ -475,7 +468,7 @@ function buildAllTargetsObservation(template, source, role, rows, seating, catal
   const guesses = rows
     .map((row) => ({
       seat: seatFrom(row, template.guesses.seat, seating),
-      role: compactRole(roleFrom(row, template.guesses.role, catalog)),
+      role: compactRole(roleFrom(row, template.guesses.role, findRole)),
     }))
     .filter((guess) => guess.seat && guess.role);
   // The count is learnt on a later row (e.g. the night after the guesses): use the first row that has it.
@@ -489,14 +482,14 @@ function buildAllTargetsObservation(template, source, role, rows, seating, catal
     : null;
 }
 
-function buildTemplateObservations(template, source, role, rows, seating, game, catalog) {
+function buildTemplateObservations(template, source, role, rows, seating, game, findRole) {
   if (template.rowMode === "all_targets") {
-    return [buildAllTargetsObservation(template, source, role, rows, seating, catalog)].filter(Boolean);
+    return [buildAllTargetsObservation(template, source, role, rows, seating, findRole)].filter(Boolean);
   }
 
   return rows
     .map((row) => {
-      const observation = buildRowObservation(template, source, role, row, seating, game, catalog);
+      const observation = buildRowObservation(template, source, role, row, seating, game, findRole);
       const chosenSeats = observation ? chosenSeatsOf(row, role, seating) : [];
       return chosenSeats.length ? { ...observation, chosenSeats } : observation;
     })
@@ -523,6 +516,7 @@ function unsupportedEntry(source, role, row, review) {
 
 function extractObservations(game, catalog) {
   const seating = createSeating(game, (player) => getPlayerRole(player, game, catalog));
+  const findRole = createRoleFinder(game, catalog);
   // Worlds, and whose information is read: the residents. Travellers are only ever part of what was learnt.
   const players = seating.residents;
   const observations = [];
@@ -548,7 +542,7 @@ function extractObservations(game, catalog) {
 
     const matched = new Set();
     profile.templates.forEach((template) => {
-      const nextObservations = buildTemplateObservations(template, source, role, rows, seating, game, catalog);
+      const nextObservations = buildTemplateObservations(template, source, role, rows, seating, game, findRole);
       if (template.rowMode === "all_targets" && nextObservations.length) {
         rows.forEach(row => matched.add(row.index));
       } else {
@@ -567,6 +561,7 @@ function extractObservations(game, catalog) {
 }
 
 export {
+  createRoleFinder,
   extractObservations,
   getPlayerRole,
 };

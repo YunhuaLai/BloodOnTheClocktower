@@ -1,4 +1,4 @@
-import { getClaimRoleOptions, getGameScript, getRoomFabledRoleOptions, isCustomRoleGame, isFreeRoleGame, isFabledRole, isTravellerRole } from "../notes-claims.js";
+import { findGameRole, getClaimRoleOptions, getGameScript, getRoomFabledRoleOptions, isCustomRoleGame, isFreeRoleGame } from "../notes-claims.js";
 import { clearPlayerDraft, createDefaultStorytellerState, createEmptyRoleInfo, getActiveGame, saveNotesState } from "../notes-state.js";
 import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, state, typeLabels } from "../state.js";
 import { createId } from "../utils.js";
@@ -29,26 +29,7 @@ export function getRoleAlignmentValue(role) {
 }
 
 export function getRoleByLooseName(value, game = getActiveGame()) {
-  const normalizedValue = normalizeRoleName(value);
-  if (!normalizedValue) {
-    return null;
-  }
-
-  const roleOptions = game ? getClaimRoleOptions(game) : state.roles;
-  const matchesRole = (role) =>
-    [role.name, role.en, role.id, role.englishName].some(
-      (name) => normalizeRoleName(name) === normalizedValue,
-    );
-
-  return (
-    roleOptions.find(matchesRole) ||
-    (game && isCustomRoleGame(game)
-      ? null
-      : state.roles.find(
-          (role) => !isFabledRole(role) && !isTravellerRole(role) && matchesRole(role),
-        )) ||
-    null
-  );
+  return findGameRole(value, game);
 }
 
 function isStorytellerBluffRole(role) {

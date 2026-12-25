@@ -72,20 +72,19 @@ function isScriptRuleTag(name) {
 
 function makeRoleLookup(roles) {
   const lookup = new Map();
-
-  roles.forEach((entry) => {
-    const role = entry?.data || entry;
-    if (!role?.id) {
-      return;
-    }
-
-    [role.name, role.en, role.englishName, role.id].forEach((value) => {
+  const addNames = (role, names) => {
+    names.forEach((value) => {
       const key = normalizeLookupText(value);
       if (key && !lookup.has(key)) {
         lookup.set(key, role);
       }
     });
-  });
+  };
+  const known = roles.map((entry) => entry?.data || entry).filter((role) => role?.id);
+
+  known.forEach((role) => addNames(role, [role.name, role.en, role.englishName, role.id]));
+  // 旧名字排在所有现名之后。
+  known.forEach((role) => addNames(role, Array.isArray(role.formerNames) ? role.formerNames : []));
 
   return lookup;
 }

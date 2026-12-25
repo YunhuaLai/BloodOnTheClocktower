@@ -200,9 +200,13 @@ function summarizeRoleMatchCandidate(candidate) {
   };
 }
 
+// 改过名字的角色，旧文件里写的是旧名字（formerNames）。
+const wasNamed = (roleData, name) => Array.isArray(roleData?.formerNames) && roleData.formerNames.includes(name);
+
 function findRoleEntry(roles, officialRole) {
   const type = getOfficialRoleType(officialRole);
-  const sameNameRoles = roles.filter((entry) => entry.data?.name === officialRole.name);
+  const namedNow = roles.filter((entry) => entry.data?.name === officialRole.name);
+  const sameNameRoles = namedNow.length ? namedNow : roles.filter((entry) => wasNamed(entry.data, officialRole.name));
   const sameNameSameTypeRoles = sameNameRoles.filter((entry) => normalizeRoleType(entry.data?.type) === type);
   // Our own export includes the stable local id. Only trust it for an exact round trip.
   const exact = sameNameSameTypeRoles.find(({data}) =>
@@ -423,7 +427,8 @@ function makeRoleData(existingRole, officialRole) {
     ...base,
     id: base.id,
     englishName: base.englishName || slugify(officialRole.id || officialRole.name),
-    name: officialRole.name,
+    // 按旧名字对上的不改回旧名字。
+    name: wasNamed(base, officialRole.name) ? base.name : officialRole.name,
     type,
     edition: officialRole.edition || base.edition || "custom",
     image: officialRole.image || base.image || "",

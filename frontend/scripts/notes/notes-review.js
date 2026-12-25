@@ -110,7 +110,8 @@ export function reviewGame(game,catalog) {
   if (!effects.countsReliable && game.players.some(p => p.claim)) add("setup",[],"配置变化未完全建模，名额需人工复核");
   for (const {player,role} of seatInfo.values()) {
     const claims = player.claimHistory || [];
-    if (new Set(claims.map(c => c.role)).size > 1) add("changed",[player.seat],"曾更改声明，请核对改口时间或身份变化");
+    const claimed = claims.map(c => getPlayerRole({claim:c.role},game,catalog)?.id || c.role);
+    if (new Set(claimed).size > 1) add("changed",[player.seat],"曾更改声明，请核对改口时间或身份变化");
     reviewActions(player,role,game,add);
   }
   for (const chat of game.conversations || []) {

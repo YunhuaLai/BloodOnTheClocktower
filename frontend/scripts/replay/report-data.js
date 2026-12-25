@@ -1,9 +1,11 @@
+import { findRoleByName } from "../deduction/role-names.js";
+
 // Join by stable player id. Ambiguous alignments or unrecorded transitions
 // cannot establish that the engine ruled out the real world.
 export function matchTruth(restored, settlement, roles, audit) {
   const players = restored.players.filter(p => !p.isTraveller && p.seatType !== "traveller");
   if (!players.length || !audit?.length || !settlement?.players?.length) return null;
-  const type = name => roles.find(role => role.id === name || role.name === name)?.type;
+  const type = name => findRoleByName(name, roles)?.type;
   const evil = [], initial = [], final = [];
   for (const player of players) {
     const info = settlement.players.find(row => row.id === player.id);

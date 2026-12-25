@@ -54,6 +54,7 @@ npm run validate:data
 - `backend/module-graph.js`：从前端源码解析静态 `import` / `export … from` 和 CSS `@import`，算出页面壳的预加载列表
 - `frontend/scripts/deduction/`：世界线推理核心（observations、seating、timeline、worlds、effects、malfunction-sources、constraints、checkers、explain、costs、summary、scorer）；入口是 `scorer.js` 的 `analyzeWorlds(game, catalog)`，所有代价数值集中在 `costs.js`
 - `frontend/scripts/notes/notes-analysis-client.js` / `notes-analysis-worker.js`：分析的 Worker 客户端（缓存、取消过期分析、回退到 API）
+- `frontend/scripts/deduction/role-names.js`：按名字认角色的唯一一份代码，推理和页面共用。拿对局里的名字找角色时**先找本局能用的角色，再找全库**：笔记页用 `notes-claims.js` 的 `findGameRole` / `isSameGameRole`，推理里用 `getClaimedRole` / `createRoleFinder`，只有一份角色名单时用 `findRoleByName` / `indexRolesByName`；不要自己写 `role.name === …`
 - `docs/deduction-redesign.md`：推理模块的设计与实施记录
 - `frontend/scripts/`：`router.js`（前端路由）、`state.js`（全局状态与常量）、`catalog-*.js`（百科页面）；`routes/notes.js` 是 `/notes` 按需加载的入口
 - `frontend/scripts/script-image.js`：板子配图。已上架板子的都存在本站：25 个用 `frontend/assets/` 下的公用照片，其余每个一张，在 `frontend/assets/scripts/`（照片 `.jpg` 铺满，标志 `.webp` 完整显示，页面优先用它，见 `scripts/README.md` 的「图片缓存参数」），草稿板子的多是外部图床的链接，常失效；要显示配图时用 `renderScriptImage`，没有图或打不开时换成写着板名首字的色块
@@ -76,6 +77,7 @@ npm run validate:data
 
 - 文件名 `id-中文名.yaml` 只为方便人工阅读，程序只依赖文件内的 `id`
 - 原英文标识保存在 `englishName`
+- 对局里存的是角色的**名字**。给角色改名时把旧名字写进 `formerNames`（在 `/api/catalog` 里，页面上不显示），不然旧对局认不出他，每晚的记录会在下一次编辑时清空。不同板子的角色可以同名，同一个板子里不行
 - 修改 YAML 后：`npm run validate:data` → `npm run build`
 - 传奇角色在夜间向导里有自己的步骤（没有玩家、只有提醒，夜序里相邻的合成一屏）：排进板子的 `nightOrder`、写好夜间提醒，还要在 `fabledIds` 里，否则分配角色后不显示
 - 改了角色能力结构后，考虑跑 `ability-terms:check`、`ability-semantics:check`、`deduction:check`

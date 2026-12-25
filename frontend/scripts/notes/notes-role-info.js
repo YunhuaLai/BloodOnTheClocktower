@@ -1,4 +1,5 @@
-import { getClaimRoleOptions, isCustomRoleGame, isFabledRole, isTravellerRole } from "../notes-claims.js";
+import { isRoleNamed } from "../deduction/role-names.js";
+import { findGameRole } from "../notes-claims.js";
 import { clampNumber, cloneRoleInfo, createEmptyRoleInfo, createEmptyRoleInfoEntries, getActiveGame } from "../notes-state.js";
 import { state, typeLabels } from "../state.js";
 import { getClaimAbbreviation } from "./notes-core.js";
@@ -21,7 +22,7 @@ export function conflictsWithRoleChoice(value, choice, index) {
   if (!value || !["demon", "minions"].includes(choice)) return false;
   if (choice === "demon" && index > 0) return true;
   const type = choice === "demon" ? "demon" : "minion";
-  return !state.roles.some(role => (role.name === value || role.id === value) && role.type === type);
+  return !state.roles.some(role => isRoleNamed(role, value) && role.type === type);
 }
 
 // Only an explicit change may discard targets. Opening an old record is read-only.
@@ -72,26 +73,7 @@ export function getClaimedRole(playerOrClaim, game = getActiveGame()) {
     typeof playerOrClaim === "string"
       ? playerOrClaim
       : playerOrClaim?.claim;
-  const normalizedClaim = normalizeRoleName(claim);
-  if (!normalizedClaim) {
-    return null;
-  }
-
-  const roleOptions = game ? getClaimRoleOptions(game) : state.roles;
-  const matchRole = (role) =>
-    [role.name, role.en, role.id, role.englishName].some(
-      (name) => normalizeRoleName(name) === normalizedClaim,
-    );
-
-  return (
-    roleOptions.find(matchRole) ||
-    (game && isCustomRoleGame(game)
-      ? null
-      : state.roles.find(
-          (role) => !isFabledRole(role) && !isTravellerRole(role) && matchRole(role),
-        )) ||
-    null
-  );
+  return findGameRole(claim, game);
 }
 
 export function getRoleAbilityData(playerOrClaim, game = getActiveGame()) {
@@ -379,7 +361,7 @@ function getAcquiredSummaryItems(player, game) {
   return getCurrentAcquiredAbilities(player, game)
     .filter((ability) => isAcquiredAbilityActive(ability, game))
     .map((ability) => {
-      const role = findAcquiredRole(ability.role);
+      const role = findAcquiredRole(ability.role, game);
       if (!role) return null;
       const records = [...ability.records]
         .filter((record) => acquiredPhaseIndex(record.phaseType, record.phaseNumber) <= phase)

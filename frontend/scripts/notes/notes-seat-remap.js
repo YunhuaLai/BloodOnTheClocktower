@@ -1,3 +1,5 @@
+import { findRoleByName } from "../deduction/role-names.js";
+
 // Seat numbers are how a game's records point at players: nominations, votes, the executed seat, the
 // day's ability records, auto executions, the acquired-ability source and the seat fields of role info.
 // When the seats themselves change (a traveller leaves and the travellers after them move up), every
@@ -16,18 +18,6 @@ function mapSeat(seatMap, value) {
   }
   const next = seatMap.get(seat);
   return next ? { value: String(next), changed: true, dropped: false } : { value: "", changed: true, dropped: true };
-}
-
-function findRole(roles, ...keys) {
-  const wanted = keys.map((key) => String(key || "").trim()).filter(Boolean);
-  if (!wanted.length) {
-    return null;
-  }
-  return (
-    (roles || []).find((role) =>
-      wanted.some((key) => [role.id, role.name, role.englishName, role.en].some((value) => value && String(value) === key)),
-    ) || null
-  );
 }
 
 // Keys (and their old aliases) of every seat-type field in the role's ability form.
@@ -78,7 +68,7 @@ function remapRoleInfo(roleInfo, seatKeys, seatMap, count) {
 
 /**
  * Applies seatMap to every seat reference in the game, in place (the players' own seat numbers are the
- * caller's job). resolveRole(name) finds an acquired ability's role the way the app does.
+ * caller's job). resolveRole(name) finds a role the way the app does, those of this game first.
  * Returns how many references moved and how many were dropped.
  */
 export function remapGameSeats(game, seatMap, { roles = [], resolveRole = null } = {}) {
@@ -87,6 +77,7 @@ export function remapGameSeats(game, seatMap, { roles = [], resolveRole = null }
     return stats;
   }
   const target = game;
+  const named = (name) => (resolveRole && resolveRole(name)) || findRoleByName(name, roles);
   const count = (dropped) => {
     stats[dropped ? "dropped" : "moved"] += 1;
   };
@@ -150,16 +141,16 @@ export function remapGameSeats(game, seatMap, { roles = [], resolveRole = null }
     // Without a stored roleId (older role info), the storyteller view writes the true role's form and
     // the player view the claimed one.
     const [first, second] = target.mode === "storyteller" ? [player.trueRole, player.claim] : [player.claim, player.trueRole];
-    const ownRole = findRole(roles, player.roleInfo?.roleId) || findRole(roles, first) || findRole(roles, second);
+    const ownRole = findRoleByName(player.roleInfo?.roleId, roles) || named(first) || named(second);
     remapRoleInfo(player.roleInfo, getSeatFieldKeys(ownRole), seatMap, count);
-    remapRoleInfo(player.overlayRoleInfo, getSeatFieldKeys(findRole(roles, player.overlayRoleInfo?.roleId)), seatMap, count);
+    remapRoleInfo(player.overlayRoleInfo, getSeatFieldKeys(findRoleByName(player.overlayRoleInfo?.roleId, roles)), seatMap, count);
     (player.claimHistory || []).forEach(claim => {
-      const role = findRole(roles,claim.roleInfo?.roleId) || findRole(roles,claim.role);
+      const role = findRoleByName(claim.roleInfo?.roleId, roles) || named(claim.role);
       remapRoleInfo(claim.roleInfo,getSeatFieldKeys(role),seatMap,count);
     });
     (player.acquiredAbilities || []).forEach((ability) => {
       remapField(ability, "sourceSeat");
-      const abilityRole = (resolveRole && resolveRole(ability.role)) || findRole(roles, ability.role);
+      const abilityRole = named(ability.role);
       const keys = getSeatFieldKeys(abilityRole);
       (ability.records || []).forEach((record) => remapRoleInfo(record.roleInfo, keys, seatMap, count));
     });

@@ -144,7 +144,7 @@ export function getHeldRoles(player, game) {
   const resolve = (name) => getRoleByLooseName(name, game);
   const cover = findOverlayRole(player, resolve);
   const gained = getCurrentAcquiredAbilities(player, game, "storyteller").filter(({ status }) => status !== "pending");
-  return [cover, isPretendAbility(cover) ? null : resolve(player.trueRole), ...gained.map((item) => findAcquiredRole(item.role))]
+  return [cover, isPretendAbility(cover) ? null : resolve(player.trueRole), ...gained.map((item) => findAcquiredRole(item.role, game))]
     .filter(Boolean);
 }
 const holdsRole = (player, role, game) => getHeldRoles(player, game).some((item) => item.id === role.id);

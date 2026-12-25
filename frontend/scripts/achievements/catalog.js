@@ -5,6 +5,7 @@
 // 恶魔判断沿用同一个 judgement。只算玩家视角的对局；说书人对局只计入「说书」一组。
 // 解锁是永久的：条件满足的那天记进 unlocked，之后删了对局也不会收回。
 import { isDeadStatus } from "../deduction/deaths.js";
+import { indexRolesByName } from "../deduction/role-names.js";
 import { judgement } from "../statistics/summary.js";
 import { cleanUnlocked, isDay, solvedPuzzleDays } from "./store.js";
 
@@ -104,12 +105,7 @@ function longestDayStreak(days) {
 
 // games：对局笔记；club：成长档案（每日推理 days 和 puzzles、角色图鉴 book）；catalog：角色目录；friends：常用玩家人数。
 export function collectFacts({ games = [], club = {}, catalog = [], friends = 0 } = {}) {
-  const roles = new Map();
-  for (const role of list(catalog)) {
-    if (!role?.id) continue;
-    roles.set(role.id, role);
-    if (role.name && !roles.has(role.name)) roles.set(role.name, role);
-  }
+  const roles = indexRolesByName(list(catalog));
   const facts = {
     games: 0, storyteller: 0, scripts: 0, classics: 0, bigTable: 0,
     wins: 0, goodWins: 0, evilWins: 0, winStreak: 0, deadWins: 0, demonWins: 0, turned: 0,
