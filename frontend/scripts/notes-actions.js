@@ -50,6 +50,7 @@ import { applyAcquiredSuggestion, handleAcquiredAction, handleAcquiredFieldChang
 import { changesOverlayMarker } from "./notes/notes-overlay-role.js";
 import { decodeTruthFill, encodeTruthBasis } from "./notes/notes-storyteller-truth-render.js";
 import { getSteppedNumberValue, parsePhaseChoiceValue } from "./notes/notes-role-info-fields.js";
+import { matchRoute } from "./page-routes.js";
 import { setOpenSeatPickerKey } from "./notes/notes-role-info-seat-picker.js";
 
 export async function handleNotesImportFile(target, onImported) {
@@ -60,6 +61,19 @@ export async function handleNotesImportFile(target, onImported) {
 
   await importNotesBackupFile(file, onImported);
   target.value = "";
+}
+
+// 「导入备份」: opens the file field of the page on screen. 「我的」 listens to its own field (routes/profile.js). The
+// saved-games list may be drawn again while the phone's file chooser is open (a sync has just finished): that field is
+// then off the page and its change no longer reaches the document, so it is listened to on the field itself.
+function pickNotesBackup() {
+  const picker = document.querySelector("[data-notes-import]");
+  if (!picker) return;
+  picker.onchange ||= () => handleNotesImportFile(picker, () => {
+    // Reading a file from a cloud drive takes a while: another page may be on screen by now.
+    if (matchRoute(window.location.pathname).page === "notes") renderNotesPage();
+  });
+  picker.click();
 }
 
 // 创建对局 · 自选角色：选择的剧本 JSON 文件。
@@ -433,6 +447,10 @@ export function handleNotesAction(button) {
       window.alert("没有完成，请先处理页面上的存储提示。");
     }
     renderNotesPage();
+    return;
+  }
+  if (action === "import-games") {
+    pickNotesBackup();
     return;
   }
   const notes = ensureNotesState();

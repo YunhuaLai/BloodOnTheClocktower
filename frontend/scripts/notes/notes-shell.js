@@ -1236,6 +1236,11 @@ function renderNotesHome(notes) {
           <button type="button" class="primary-link" data-notes-action="new-game">创建对局</button>
           <a class="secondary-link" href="/board" data-link>加入房间</a>
         </div>
+        <div class="notes-home-import">
+          <span>有备份，或收到了对局文件？</span>
+          <button type="button" data-notes-action="import-games">导入备份</button>
+          <input type="file" accept=".json,application/json" data-notes-import hidden />
+        </div>
         ${renderCloudSummary()}
       </div>
 
