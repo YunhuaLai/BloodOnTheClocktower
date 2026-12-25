@@ -119,7 +119,7 @@ function wasSeenBack(game, player, dayNumber) {
 const snapshotExiles = new WeakMap();
 function exilesIn(game, snapshot) {
   const known = snapshotExiles.get(snapshot);
-  if (known?.playerCount === game.playerCount) return known.exiles;
+  if (known && known.playerCount === game.playerCount) return known.exiles;
   const then = { ...snapshot, playerCount:game.playerCount };
   const exiles = list(snapshot.dayRecords).flatMap(record => resolveDayExiles(then,record).filter(exile => exile.exiled).map(exile => {
     const { death } = then.players.find(p => isEntryOf(exile,p)) || {};
