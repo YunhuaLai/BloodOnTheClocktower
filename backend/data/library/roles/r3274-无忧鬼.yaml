@@ -54,6 +54,7 @@ abilityData:
     - day
     - night
     - setup
+    - other-night
     - drunk
     - death
     - townsfolk

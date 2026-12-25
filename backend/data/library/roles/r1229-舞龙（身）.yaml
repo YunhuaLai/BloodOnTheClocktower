@@ -47,6 +47,7 @@ abilityData:
   termIds:
     - day
     - traveler
+    - exile
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1

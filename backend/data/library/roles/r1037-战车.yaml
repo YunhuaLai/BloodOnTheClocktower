@@ -1,6 +1,6 @@
 id: r1037
 englishName: charoit
-name: '战车 '
+name: 战车
 type: minion
 edition: custom
 image: https://i.postimg.cc/MK6M80sP/image.png
@@ -49,6 +49,7 @@ abilityData:
   termIds:
     - night
     - first-night
+    - other-night
     - poisoned
     - death
     - evil

@@ -50,6 +50,7 @@ abilityData:
   termIds:
     - day
     - night
+    - other-night
     - demon
   abilityPattern: choose_player_effect
   abilitySemantics:

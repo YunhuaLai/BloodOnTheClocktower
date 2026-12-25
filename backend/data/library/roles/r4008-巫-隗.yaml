@@ -50,6 +50,7 @@ abilityData:
     - day
     - night
     - setup
+    - other-night
     - execution
     - good
     - evil

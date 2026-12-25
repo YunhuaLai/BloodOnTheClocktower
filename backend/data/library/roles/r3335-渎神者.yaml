@@ -50,6 +50,7 @@ abilityData:
   termIds:
     - night
     - first-night
+    - other-night
     - death
     - townsfolk
   abilityPattern: role_info

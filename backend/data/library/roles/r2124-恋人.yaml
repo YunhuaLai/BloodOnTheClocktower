@@ -51,6 +51,7 @@ abilityData:
     - first-night
     - execution
     - traveler
+    - exile
   abilityPattern: choose_player_effect
   abilitySemantics:
     schemaVersion: 1

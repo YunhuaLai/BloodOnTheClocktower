@@ -51,6 +51,7 @@ abilityData:
   termIds:
     - night
     - first-night
+    - other-night
     - death
     - demon
   abilityPattern: target_role_info

@@ -48,9 +48,11 @@ abilityData:
   termIds:
     - day
     - night
+    - other-night
     - information
     - nomination
     - townsfolk
+    - exile
   abilityPattern: role_info
   abilitySemantics:
     schemaVersion: 1

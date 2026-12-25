@@ -54,6 +54,7 @@ abilityData:
   termIds:
     - night
     - setup
+    - other-night
     - outsider
     - minion
   abilityPattern: target_boolean_check

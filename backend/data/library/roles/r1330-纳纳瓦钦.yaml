@@ -52,6 +52,7 @@ abilityData:
     - day
     - night
     - setup
+    - other-night
     - execution
     - death
     - townsfolk

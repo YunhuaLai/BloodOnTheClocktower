@@ -48,6 +48,7 @@ abilityData:
     - 死亡
   termIds:
     - night
+    - other-night
     - drunk
     - death
     - townsfolk

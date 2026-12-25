@@ -47,6 +47,7 @@ abilityData:
     - 主动选择
   termIds:
     - night
+    - other-night
     - townsfolk
     - storyteller
   abilityPattern: number_info

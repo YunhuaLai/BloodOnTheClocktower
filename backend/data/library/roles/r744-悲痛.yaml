@@ -44,6 +44,7 @@ abilityData:
     - 信息型
   termIds:
     - night
+    - other-night
     - information
     - execution
     - townsfolk

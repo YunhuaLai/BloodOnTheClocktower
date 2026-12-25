@@ -54,6 +54,7 @@ abilityData:
     - 主动选择
   termIds:
     - night
+    - other-night
     - vote
     - death
     - townsfolk

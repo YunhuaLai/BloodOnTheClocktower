@@ -58,6 +58,7 @@ abilityData:
   termIds:
     - night
     - first-night
+    - other-night
     - information
     - death
     - minion

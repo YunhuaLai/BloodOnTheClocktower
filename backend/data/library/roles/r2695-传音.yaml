@@ -1,36 +1,42 @@
-id: r2449
-englishName: hullabaloo
-name: ' 卢基诺'
-type: demon
+id: r2695
+englishName: 12-tendays
+name: 传音
+type: townsfolk
 edition: custom
-image: https://i.postimg.cc/wM949qSs/41-idv.png
+image: https://www.bloodstar.xyz/p/LILZE/tendays/12_tendays.png
 flavor: ''
-setup: false
+setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
-  setupAlertLevel: none
+  setupAlertLevel: danger
   identityOverlay:
     enabled: false
     shownToken: self
-    actualRoleType: demon
+    actualRoleType: townsfolk
     shownRoleTypes: []
     note: ''
-  configurationAdjustments: []
-  setupNotes: []
+  configurationAdjustments:
+    - type: outsider_count
+      min: 1
+      max: -1
+      source: '[+1/-1 外来者]'
+      note: 配置调整：外来者数量 +1 到 -1。
+  setupNotes:
+    - 配置调整：外来者数量 +1 到 -1。
 reminders: []
 remindersGlobal: []
 firstNightReminder: ''
-otherNightReminder: ''
-ability: 每个夜晚*，你选择一名玩家，并使其及其邻座进入受伤状态或者选择一名已倒地的玩家，使其进入濒死状态。你不会和善良的卢基诺出现在同一局游戏中。
+otherNightReminder: '1'
+ability: 每个夜晚*，选择一名玩家：他会得知自己的道的数量。【+1/-1 外来者】
 abilityData:
   schemaVersion: 2
   generatedFromOfficial: true
   sourceAbility:
     source: role-file
-    roleId: r2449
-    officialId: Hullabaloo
-    sourceHash: 467130ed097920c826858181da0fd5206308c552
+    roleId: r2695
+    officialId: 12_tendays
+    sourceHash: cfa54afa54cfb4af94df3a756f5cae32991c7dc7
     sourceHashFields:
       - ability
       - type
@@ -43,11 +49,14 @@ abilityData:
   reviewReason: ''
   tags:
     - 每晚
+    - 设置
     - 主动选择
   termIds:
     - night
-    - good
-    - demon
+    - setup
+    - other-night
+    - townsfolk
+    - outsider
   abilityPattern: choose_player_effect
   abilitySemantics:
     schemaVersion: 1
@@ -60,6 +69,13 @@ abilityData:
     actor:
       drivenBy: player
     operations:
+      - kind: setup_modifier
+        adjustments:
+          - type: outsider_count
+            min: 1
+            max: -1
+            source: '[+1/-1 外来者]'
+            note: 配置调整：外来者数量 +1 到 -1。
       - kind: choose_player
         count: 1
         source: target

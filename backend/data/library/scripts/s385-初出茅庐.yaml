@@ -9,7 +9,7 @@ description: 昨日初心事转违<br>草玄亭上坐斜晖<br>四时花气熏�
 townsfolkName: 镇民
 additional:
   - 剧本介绍: 昨日初心事转违<br>草玄亭上坐斜晖<br>四时花气熏人醉<br>谁道今年未觉非
-level: 官方剧本
+level: 民间自定义剧本
 mood: ''
 text: |-
   昨日初心事转违
@@ -18,7 +18,7 @@ text: |-
   谁道今年未觉非
 image: https://oss.gstonegames.com/data_file/clocktower/upload/1689518667_197011_553.png
 tags:
-  - 官方剧本
+  - 民间剧本
 sourceUrl: ''
 detail:
   overview: |-

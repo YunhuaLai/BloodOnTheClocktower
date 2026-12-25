@@ -49,6 +49,7 @@ abilityData:
     - drunk
     - townsfolk
     - traveler
+    - exile
   abilityPattern: choose_role_status_effect
   abilitySemantics:
     schemaVersion: 1

@@ -45,6 +45,7 @@ abilityData:
     - 事件触发
   termIds:
     - night
+    - other-night
     - death
     - alive
     - evil

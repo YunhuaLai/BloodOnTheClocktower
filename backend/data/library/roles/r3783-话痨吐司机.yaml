@@ -58,6 +58,7 @@ abilityData:
   termIds:
     - day
     - night
+    - other-night
     - information
     - good
     - townsfolk

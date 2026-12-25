@@ -49,6 +49,7 @@ abilityData:
     - day
     - storyteller
     - traveler
+    - exile
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1

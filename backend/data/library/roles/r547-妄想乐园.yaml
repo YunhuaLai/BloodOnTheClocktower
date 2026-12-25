@@ -72,6 +72,7 @@ abilityData:
     - night
     - setup
     - first-night
+    - other-night
     - execution
     - death
     - alignment

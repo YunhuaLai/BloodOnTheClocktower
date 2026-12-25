@@ -47,6 +47,7 @@ abilityData:
     - day
     - nomination
     - traveler
+    - exile
   abilityPattern: manual_record
   abilitySemantics:
     schemaVersion: 1

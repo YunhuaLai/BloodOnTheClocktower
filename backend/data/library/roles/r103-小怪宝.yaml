@@ -58,6 +58,7 @@ abilityData:
     - 特殊恶魔
   termIds:
     - night
+    - other-night
     - death
     - minion
     - demon

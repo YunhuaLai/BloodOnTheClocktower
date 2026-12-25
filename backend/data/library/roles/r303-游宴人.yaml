@@ -57,6 +57,7 @@ abilityData:
     - night
     - setup
     - first-night
+    - other-night
     - poisoned
     - alive
     - townsfolk

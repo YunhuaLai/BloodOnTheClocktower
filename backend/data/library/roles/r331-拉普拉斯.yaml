@@ -53,6 +53,7 @@ abilityData:
   termIds:
     - night
     - first-night
+    - other-night
     - death
     - alive
     - alignment

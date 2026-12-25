@@ -46,6 +46,7 @@ abilityData:
   termIds:
     - day
     - traveler
+    - exile
   abilityPattern: rule_modifier
   abilitySemantics:
     schemaVersion: 1

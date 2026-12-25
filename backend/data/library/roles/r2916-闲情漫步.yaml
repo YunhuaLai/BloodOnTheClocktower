@@ -52,6 +52,7 @@ abilityData:
     - night
     - setup
     - first-night
+    - other-night
     - death
     - good
     - evil

@@ -43,6 +43,7 @@ abilityData:
     - 被动
   termIds:
     - traveler
+    - exile
   abilityPattern: rule_modifier
   abilitySemantics:
     schemaVersion: 1

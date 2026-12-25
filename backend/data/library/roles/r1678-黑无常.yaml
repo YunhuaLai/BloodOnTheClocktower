@@ -67,6 +67,7 @@ abilityData:
     - day
     - night
     - setup
+    - other-night
     - nomination
     - vote
     - death

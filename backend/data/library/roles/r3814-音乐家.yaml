@@ -55,6 +55,7 @@ abilityData:
   termIds:
     - night
     - first-night
+    - other-night
     - evil
     - traveler
   abilityPattern: choose_player_effect

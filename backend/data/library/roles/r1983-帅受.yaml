@@ -46,6 +46,7 @@ abilityData:
     - 每晚
   termIds:
     - night
+    - other-night
     - townsfolk
   abilityPattern: no_input
   abilitySemantics:

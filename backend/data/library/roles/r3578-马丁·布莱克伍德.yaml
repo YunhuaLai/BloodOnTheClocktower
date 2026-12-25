@@ -61,6 +61,7 @@ abilityData:
     - night
     - setup
     - first-night
+    - other-night
     - poisoned
     - drunk
     - information

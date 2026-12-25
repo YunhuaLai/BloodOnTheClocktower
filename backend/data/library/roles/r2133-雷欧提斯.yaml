@@ -48,6 +48,7 @@ abilityData:
     - alignment
     - storyteller
     - traveler
+    - exile
   abilityPattern: target_role_info
   abilitySemantics:
     schemaVersion: 1

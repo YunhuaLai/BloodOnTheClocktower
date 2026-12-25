@@ -47,6 +47,7 @@ abilityData:
   termIds:
     - night
     - first-night
+    - other-night
     - information
     - fabled
   abilityPattern: target_role_info

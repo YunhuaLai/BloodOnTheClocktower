@@ -48,6 +48,7 @@ abilityData:
   termIds:
     - night
     - setup
+    - other-night
     - townsfolk
   abilityPattern: manual_record
   abilitySemantics:

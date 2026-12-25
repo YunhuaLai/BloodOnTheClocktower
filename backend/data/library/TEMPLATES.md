@@ -5,6 +5,8 @@
 - `scripts/s000-剧本模板.yaml`
 - `roles/r000-角色模板.yaml`
 
+这两个文件只给人复制，不是资料：`s000`、`r000` 两个编号保留给模板，读资料库时会跳过（`backend/data/library.js`），所以不进编译数据、不计数、也没有页面。`npm run validate:data` 仍会按同样的规则检查它们的格式。复制后一定要改 `id`：还带着模板编号的新条目也会被跳过（校验会报错）。
+
 建议流程：
 
 1. 复制剧本模板，改成新的 `sxxx-中文名.yaml`
@@ -25,6 +27,8 @@
 - 旅行者维护在 `travellerIds` 中；传奇角色维护在 `fabledIds` 中；只属于特定剧本的标记或信息片维护在 `tokenIds` 中
 - 后端会从 `roleIds` 反向派生普通角色的 `scriptIds`、`scriptNames`、`script` 和 `scriptId`
 - `scripts` 中的 `author`、`logo`、`description`、`townsfolkName`、`additional` 对应官方 JSON 的 `_meta`
+- 「官方 JSON」说的是文件格式，不是出处。导入新剧本时 `level` / `tags` 只看 `_meta.author`：写着具体的人或社团的标 `民间自定义剧本` / `民间剧本`；没写作者，或作者一栏像官方的（官方机构、游戏作者或 TPI 成员的全名），留空（页面显示「未分级」），核对出处后手填。`官方剧本` 只由人来写。已有剧本带着 `level` 或 `tags` 的，重新导入时原样保留。角色名、相克规则名和板子名首尾的空格在读文件时去掉
+- 改角色的 `name` 前先看有没有同名角色：推理按名字在整个资料库里找角色、取第一个，已上架板子里的角色和排在它前面的角色同名时，对局里的真话会被当成假话（`tests/library-data-integrity.test.js` 会查）；旧对局里存的是旧名字，改名后认不出来
 - `scripts.nightOrder.first` 和 `scripts.nightOrder.other` 使用角色 id 的有序数组；导出官方 JSON 时由它们生成角色的 `firstNight` / `otherNight` 数字。已上架的板子写了夜序时，原文写了「每个夜晚*」的恶魔必须在里面（写「每个夜晚，」的首夜也要有），否则夜间向导没有他的步骤（`validate:data` 会报错）
 - `roles` 中的 `edition`、`image`、`flavor`、`setup`、`reminders`、`remindersGlobal`、`firstNightReminder`、`otherNightReminder` 对应官方角色对象字段
 - `roles.setupMeta` 是本站说书人/随机分配用字段，不导出到官方 JSON

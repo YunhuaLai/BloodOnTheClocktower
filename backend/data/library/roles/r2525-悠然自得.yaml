@@ -47,6 +47,7 @@ abilityData:
     - information
     - alignment
     - traveler
+    - exile
   abilityPattern: team_info
   abilitySemantics:
     schemaVersion: 1

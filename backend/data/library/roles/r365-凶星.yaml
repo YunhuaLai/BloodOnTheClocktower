@@ -54,6 +54,7 @@ abilityData:
   termIds:
     - night
     - setup
+    - other-night
     - information
     - death
     - good

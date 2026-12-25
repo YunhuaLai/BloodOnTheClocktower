@@ -1,5 +1,5 @@
 const { augmentEncyclopedia } = require("../backend/data/catalog");
-const { loadLibraryData } = require("../backend/data/library");
+const { TEMPLATE_IDS, loadLibraryWithTemplates } = require("../backend/data/library");
 // Set in the entry point below: the deduction core is ESM (frontend/scripts/deduction).
 let validateWorldEffect, validateWorldEffects;
 const { makeJinxConflictKey } = require("./lib/jinx-utils");
@@ -781,8 +781,31 @@ function validateOrphans(data) {
   }
 }
 
+// 模板不进资料库（backend/data/library.js 跳过 r000 / s000），上面的检查看不到它们。这里按同样的规则单独查模板自己的格式，
+// 复制出来的新条目才不会带着错。同一个模板编号出现两次，多半是复制后忘了改 id：那个新条目会被当成模板跳过，不进数据。
+function validateTemplates(templates, roles, termIds) {
+  Object.entries(TEMPLATE_IDS).forEach(([kind, id]) => {
+    const count = templates[kind].length;
+
+    if (count === 0) {
+      addError(`template ${id} is missing from ${kind}/ (library/TEMPLATES.md tells people to copy it)`);
+    } else if (count > 1) {
+      addError(`template id ${id} is used by ${count} files in ${kind}/; a copy of the template needs its own id`);
+    }
+  });
+
+  const knownRoles = [...roles.filter((role) => !role.quarantined), ...templates.roles];
+  validateScripts(
+    templates.scripts,
+    new Set(knownRoles.map((role) => role.id)),
+    new Map(knownRoles.map((role) => [role.id, role])),
+  );
+  validateRoles(templates.roles);
+  validateRoleAbilities(templates.roles, templates.roleAbilities, termIds);
+}
+
 function main() {
-  const rawData = loadLibraryData();
+  const { data: rawData, templates } = loadLibraryWithTemplates();
   const data = augmentEncyclopedia(rawData);
   const roleIds = new Set(rawData.roles.filter(role => !role.quarantined).map(role => role.id));
   const scriptIds = new Set(rawData.scripts.map((script) => script.id));
@@ -799,9 +822,11 @@ function main() {
   validateRoles(rawData.roles);
   validateJinxes(rawData.jinxes, roleIds, scriptIds);
   validateTerms(rawData.terms);
-  validateRoleAbilities(rawData.roles, rawData.roleAbilities, new Set(rawData.terms.map((term) => term.id)));
+  const termIds = new Set(rawData.terms.map((term) => term.id));
+  validateRoleAbilities(rawData.roles, rawData.roleAbilities, termIds);
   validateRelatedRoles(data, new Set(data.roles.map((role) => role.id)));
   validateOrphans(data);
+  validateTemplates(templates, rawData.roles, termIds);
 
   warnings.forEach((warning) => console.warn(`Warning: ${warning}`));
 

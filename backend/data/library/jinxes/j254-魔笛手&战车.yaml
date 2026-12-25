@@ -6,7 +6,7 @@ roleIds:
   - r1037
 roleNames:
   - 魔笛手
-  - '战车 '
+  - 战车
 unresolvedRoleNames: []
 rule: 如果魔笛手因为战车交换角色而重新入场，不会因此移除魔笛手的任何提示标记，魔笛手不会重获能力。
 audience: both

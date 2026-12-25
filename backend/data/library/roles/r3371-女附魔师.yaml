@@ -62,6 +62,7 @@ abilityData:
   termIds:
     - night
     - first-night
+    - other-night
     - townsfolk
     - outsider
   abilityPattern: choose_player_effect

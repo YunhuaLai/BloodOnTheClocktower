@@ -48,6 +48,7 @@ abilityData:
     - 信息型
   termIds:
     - night
+    - other-night
     - poisoned
     - information
     - outsider

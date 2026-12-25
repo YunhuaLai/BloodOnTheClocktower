@@ -54,6 +54,7 @@ abilityData:
     - day
     - night
     - first-night
+    - other-night
     - drunk
     - nomination
     - vote

@@ -48,6 +48,7 @@ abilityData:
   termIds:
     - night
     - setup
+    - other-night
     - alignment
     - minion
   abilityPattern: choose_player_effect

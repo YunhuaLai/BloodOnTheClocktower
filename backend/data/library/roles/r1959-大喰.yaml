@@ -50,6 +50,7 @@ abilityData:
     - vote
     - death
     - traveler
+    - exile
   abilityPattern: choose_player_death
   abilitySemantics:
     schemaVersion: 1

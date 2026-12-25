@@ -61,6 +61,7 @@ abilityData:
     - day
     - night
     - setup
+    - other-night
     - poisoned
     - death
     - townsfolk

@@ -56,3 +56,29 @@ roleIds:
   - r021
   - r082
   - r079
+nightOrderEstimated: true
+nightOrder:
+  first:
+    - r059
+    - r071
+    - r075
+    - r097
+    - r064
+    - r006
+    - r049
+    - r050
+    - r086
+  other:
+    - r059
+    - r076
+    - r075
+    - r020
+    - r021
+    - r079
+    - r082
+    - r063
+    - r064
+    - r006
+    - r056
+    - r050
+    - r086

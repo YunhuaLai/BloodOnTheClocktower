@@ -55,6 +55,7 @@ abilityData:
   termIds:
     - night
     - first-night
+    - other-night
     - death
     - demon
   abilityPattern: manual_record

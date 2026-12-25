@@ -52,6 +52,7 @@ abilityData:
   termIds:
     - night
     - setup
+    - other-night
     - drunk
     - information
     - alive

@@ -48,6 +48,7 @@ abilityData:
   termIds:
     - night
     - first-night
+    - other-night
     - townsfolk
   abilityPattern: target_boolean_check
   abilitySemantics:

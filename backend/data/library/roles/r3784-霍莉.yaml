@@ -47,6 +47,7 @@ abilityData:
     - 被动
   termIds:
     - night
+    - other-night
     - drunk
     - evil
     - townsfolk

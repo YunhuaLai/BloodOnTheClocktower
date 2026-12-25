@@ -1,11 +1,11 @@
-id: r2830
-englishName: xsg-zm13
-name: '大乔小乔 '
+id: r2491
+englishName: 25-city-of-illusio
+name: 双子龙
 type: townsfolk
 edition: custom
-image: https://free.picui.cn/free/2025/12/03/692f0d3d91a38.png
+image: https://www.bloodstar.xyz/p/jc3635/TwinCity/23_twincity.png
 flavor: ''
-setup: false
+setup: true
 setupMeta:
   randomAssignable: true
   tokenRequired: true
@@ -18,20 +18,19 @@ setupMeta:
     note: ''
   configurationAdjustments: []
   setupNotes: []
-reminders:
-  - 伯牙子期
+reminders: []
 remindersGlobal: []
-firstNightReminder: 让大乔小乔选一名玩家。
-otherNightReminder: 让大乔小乔选一名玩家，然后告知他与大乔小乔上一夜所选玩家的一个共同特点。
-ability: 每个夜晚，你要选择一名玩家：你会得知他与你上一夜所选玩家的一个共同特点。
+firstNightReminder: ''
+otherNightReminder: 让双子龙选择一个玩家和一个角色，如果他是该角色（说书人视角），给这个玩家一个“龙蛋”标记
+ability: 每个夜晚*，你要选择一名玩家和一个角色：如果他是该角色，他获得一枚龙蛋。【+对立阵营的双子龙】
 abilityData:
   schemaVersion: 2
   generatedFromOfficial: true
   sourceAbility:
     source: role-file
-    roleId: r2830
-    officialId: xsg_zm13
-    sourceHash: a48145e566b5ec42e357ba4e03371728e440aece
+    roleId: r2491
+    officialId: 25_city_of_illusio
+    sourceHash: c6625f1c112d8cd272b9be723298713199efc02d
     sourceHashFields:
       - ability
       - type
@@ -40,34 +39,40 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
+  needsReview: false
+  reviewReason: ''
   tags:
-    - 首夜
     - 每晚
+    - 设置
     - 主动选择
   termIds:
     - night
-    - first-night
+    - setup
+    - other-night
+    - alignment
     - townsfolk
-  abilityPattern: manual_record
+  abilityPattern: choose_player_effect
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: auto
+    confidence: 0.75
     timing:
-      phase: each_night
+      phase: each_night_star
       event: null
       frequency: once_per_night
     actor:
       drivenBy: player
     operations:
+      - kind: setup_modifier
+        adjustments: []
       - kind: choose_player
         count: 1
         source: target
+      - kind: choose_role
+        source: target
   abilityMeta:
     pageType: pick_and_record
-    phaseTiming: each_night
+    phaseTiming: each_night_star
     eventTiming: null
     usagePattern: once_per_night
     activationMode: active
@@ -80,23 +85,28 @@ abilityData:
       fields:
         - key: seat
           type: seat
-          label: 查验对象
+          label: 选择对象
           required: true
           optionsSource: null
           options: null
           min: 1
           max: 15
           placeholder: null
-    result:
-      repeatMode: sequence
-      defaultRows: 3
-      fields:
-        - key: note
-          type: text
-          label: 记录
-          required: false
-          optionsSource: null
+        - key: role
+          type: role
+          label: 选择角色
+          required: true
+          optionsSource: current_script_roles
           options: null
           min: null
           max: null
           placeholder: null
+    result:
+      repeatMode: none
+      defaultRows: 0
+      fields: []
+  deduction:
+    status: candidate
+    source: inferred
+    label: 可模板化：身份信息
+    templates: []
