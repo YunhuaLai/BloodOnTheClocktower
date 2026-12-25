@@ -88,7 +88,18 @@ const checks = {
       fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
       for (const file of ["error-report.js", "cloud-config.js", "page-routes.js"]) fs.copyFileSync("frontend/scripts/" + file, path.join(directory, file));
       const { describeError } = await import(pathToFileURL(path.join(directory, "error-report.js")).href);
+      const { DETAIL_KINDS, PAGE_ROUTES } = await import(pathToFileURL(path.join(directory, "page-routes.js")).href);
       const origin = "https://botc.example";
+      const version = "0123456789abcdef";
+      const agent = "浏览器 (iPhone) " + "x".repeat(400);
+      const accepted = async (event, pathname, expected = {}) => {
+        await admin("delete from public.client_errors"); // 不碰到每小时的上限
+        const sent = describeError(event, { origin, pathname, version, agent });
+        assert.deepEqual({ ...sent, ...expected }, sent ?? "not sent", JSON.stringify(sent));
+        await report(sent);
+        const [row] = await rows();
+        assert.deepEqual({ ...row, ...sent }, row ?? "refused", JSON.stringify(sent));
+      };
       const cases = [
         ["/notes", "TypeError", "Cannot read properties of undefined (reading 'seat')"], ["/", "TypeError", "a?.b is not a function"],
         ["/roles/r001", "TypeError", "x.y is not a function. (In 'x.y(1)', 'x.y' is undefined)"], ["/roles/张三", "SyntaxError", '"张三" is not valid JSON'],
@@ -96,12 +107,25 @@ const checks = {
         ["/scripts/s920", "SyntaxError", "Failed to execute 'querySelector' on 'Document': '#room-x' is not a valid selector."],
       ];
       for (const [pathname, name, message] of cases) {
-        const stack = `at f (${origin}/v/0123456789abcdef/scripts/notes/notes-render.js:12:34)\n`.repeat(12);
-        const sent = describeError({ type: "error", error: { name, message, stack } }, { origin, pathname, version: "0123456789abcdef", agent: "浏览器 (iPhone) " + "x".repeat(400) });
-        await report(sent);
-        const [row] = await admin("select * from public.client_errors where name = $1 and message = $2 and path = $3", [sent.name, sent.message, sent.path]);
-        assert.deepEqual({ ...row, ...sent }, row ?? "refused", JSON.stringify(sent));
+        const stack = `at f (${origin}/v/${version}/scripts/notes/notes-render.js:12:34)\n`.repeat(12);
+        await accepted({ type: "error", error: { name, message, stack } }, pathname);
       }
+
+      // 页面表里的每一页：以后加的页面，名字是数据库不收的样子（比如带数字）时在这里就会失败，要先加一份迁移。
+      const caught = (message, name = "Error") => ({ type: "caught", error: { name, message }, caughtAt: `at f (${origin}/v/${version}/scripts/router.js:12:34)` });
+      const pages = [...PAGE_ROUTES.map((route) => route.path), ...DETAIL_KINDS.map((kind) => `/${kind}/r1`)];
+      assert.ok(pages.length > DETAIL_KINDS.length);
+      for (const pathname of pages) await accepted(caught("Failed to fetch", "TypeError"), pathname, { path: pathname });
+
+      // 接住的失败和没取到的脚本
+      const worker = (reason) => `Failed to register a ServiceWorker for scope ('${origin}/') with script ('${origin}/sw.js'): ${reason}`;
+      for (const message of [`Failed to fetch dynamically imported module: ${origin}/v/${version}/scripts/routes/notes.js`, "/api/catalog returned 503",
+        "Analysis API returned 500", "Analysis worker failed", "Analysis worker timed out after 20000 ms", "Invalid game payload: players must be an array",
+        "Unexpected token '?'", "Unexpected token '??='", "The requested module './a.js' does not provide an export named 'b'",
+        worker("A bad HTTP response code (404) was received when fetching the script."), worker("The script has an unsupported MIME type ('text/html')."),
+        worker("ServiceWorker script evaluation failed")]) await accepted(caught(message), "/notes");
+      await accepted({ type: "error", target: { src: `${origin}/v/${version}/scripts/main.js` } }, "/",
+        { stack: "scripts/main.js:0:0", message: "Failed to load a page script" });
     } finally {
       fs.rmSync(directory, { recursive: true, force: true });
     }

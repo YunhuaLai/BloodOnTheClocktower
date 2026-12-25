@@ -1,3 +1,4 @@
+import { reportCaught } from "../error-report.js";
 import { state } from "../state.js";
 import { evidenceMap } from "./evidence-map.js";
 import { buildDeductionInput, visible, actualPhase } from "./notes-replay.js";
@@ -350,6 +351,8 @@ async function hydrateAnalysis(panelId, game, excluded, gameId) {
       return; // The game changed; the newer render's own panel shows the newer analysis.
     }
     console.error(error);
+    // With a message for the reader it is a limit of the server, not a fault.
+    if (!error.userMessage) reportCaught(error);
     const currentPanel = document.getElementById(panelId);
     if (currentPanel) {
       currentPanel.outerHTML = renderAnalysisError(error.userMessage);
