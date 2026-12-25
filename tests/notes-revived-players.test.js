@@ -332,6 +332,21 @@ test("one step of undo and redo goes over the revival", async (t) => {
   assert.equal(table.state(2), "alive");
 });
 
+// 用户 2026-12-25 确认的规则：当天就改回存活、当天没有再动记录的，入夜以后算复活。
+test("set alive on the day itself and left at that: from dusk on it counts as coming back", async (t) => {
+  const table = await openTable(t, { travellers: 1 });
+  table.nominate(1, 2, FOUR);
+  table.nominate(1, 8, FOUR);
+  table.set(2, "status", "alive");
+  table.set(8, "status", "alive");
+  table.night(2);
+  table.reload();
+  assert.deepEqual([table.state(2), table.state(8)], ["alive", "alive"]);
+  table.day(2);
+  table.nominate(2, 6);
+  assert.deepEqual([table.state(2), table.state(8)], ["alive", "alive"]);
+});
+
 test("back twice, or written down by hand: the records of both days stay over, however often it is worked out", async (t) => {
   const table = await openTable(t, { travellers: 1 });
   table.nominate(1, 2, FOUR);
