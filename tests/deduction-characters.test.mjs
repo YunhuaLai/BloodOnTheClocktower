@@ -308,6 +308,34 @@ test("名额对不上，但有人被点名为别的角色：不算冲突", () =>
   assert.equal(explain(world(7, 8), [], twins).violations[0].type, "duplicate_claim");
 });
 
+test("邪恶玩家的话本来对得上自称，那人其实是别的角色时就是编的", () => {
+  const ctx = context({ 1: washerwoman, 2: raven, 3: chef, 4: monk }, [scarlet, imp, drunk]);
+  const said = [isAt(1, 3, butler), isAt(2, 3, butler), isAt(7, 3, chef), oneOf(7, [3, 5], chef)];
+  const result = explain(world(7, 8), [...said.slice(0, 3)], ctx);
+  assert.deepEqual([result.cost, result.types], [COSTS.concealedCharacter + COSTS.evilFalseInfo, ["concealed_character", "evil_lie"]]);
+  assert.deepEqual(result.contradicted, [said[2].id]);
+  // Once per source, and nothing for what may be true of another: 5 claims nothing.
+  assert.deepEqual(explain(world(7, 8), said, ctx).contradicted, [said[2].id]);
+  const twice = explain(world(7, 8), [...said.slice(0, 3), isAt(7, 3, chef, "again", night(3)), wrong(7)], ctx);
+  assert.equal(twice.cost, COSTS.concealedCharacter + COSTS.evilFalseInfo);
+  // The same for the drunk.
+  const isDrunk = explain(world(7, 8), [isAt(1, 3, drunk), isAt(2, 3, drunk), said[2]], ctx);
+  assert.deepEqual([isDrunk.cost, isDrunk.contradicted], [COSTS.drunk + COSTS.evilFalseInfo, [said[2].id]]);
+});
+
+test("看起来不成立的信息，那人其实是别的角色时正好成立", () => {
+  const ctx = context({ 1: washerwoman, 2: raven, 3: chef, 4: monk }, [scarlet, imp]);
+  const guess = { id: "guess", kind: "role_guess", sourceSeat: 4, targetSeat: 3, role: chef, value: false, phase: night(2), rowIndex: 1 };
+  const alone = explain(world(7, 8), [guess], ctx);
+  assert.deepEqual([alone.cost, alone.types], [COSTS.unexplained, ["unexplained"]], "nobody says who 3 is");
+  const result = explain(world(7, 8), [guess, isAt(1, 3, butler), isAt(2, 3, butler)], ctx);
+  assert.deepEqual([result.cost, result.types], [COSTS.concealedCharacter, ["concealed_character"]]);
+  assert.equal(result.explanations.get("guess").type, "concealed_character");
+  // Not if they are who the guess named.
+  const other = explain(world(7, 8), [{ ...guess, role: butler }, isAt(1, 3, butler), isAt(2, 3, butler)], ctx);
+  assert.equal(other.cost, COSTS.concealedCharacter + COSTS.unexplained);
+});
+
 test("酒鬼只有一个：自称外来者的人被点名为酒鬼时也算", () => {
   // 5 claims the 管家 and is called the drunk; what 3 was told is wrong. Not both are the drunk.
   const claims = { 1: washerwoman, 2: raven, 3: chef, 4: monk, 5: butler };

@@ -105,9 +105,11 @@ function buildSetups(input) {
         .filter(([, holders]) => holders),
     );
   const supposed = holdersOf(goodHeld);
-  const told = holdersOf(held.filter(isLie(world)));
+  const evilHeld = held.filter(isLie(world));
+  const told = holdersOf(evilHeld);
+  const claimed = evilHeld.filter((observation) => !told.has(observation));
   const liars = new Set(failures.filter(isLie(world)).map((observation) => Number(observation.sourceSeat)));
-  const information = { goodFailures, held: goodHeld, supposed, told, liars };
+  const information = { goodFailures, held: goodHeld, supposed, told, claimed, liars };
   const malfunctions = new Malfunctions(world, context);
   const toProblem = (constraints) => ({
     constraints,
@@ -181,7 +183,7 @@ class Explanation {
     const lies = this.#input.failures.filter(isLie(this.#input.world));
     problem.items.forEach((item) => {
       if (item.lie !== undefined) {
-        if (contradicted.has(item)) {
+        if (contradicted.has(item) && !lies.includes(item.observation)) {
           lies.push(item.observation);
         }
       } else if (item.observation && (!(item.when || item.truths) || contradicted.has(item))) {

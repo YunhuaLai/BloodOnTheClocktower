@@ -316,8 +316,9 @@ function failureCandidates(problem, observation, world, context) {
  * New hypotheses may contradict more, so the catalogue is walked while it grows.
  * supposed: the part of `held` that takes a holder, and who that may be. It has an item already, which no such
  * hypothesis covers for a player who is somebody else.
+ * claimed: what evil players said that holds as long as everybody is who they claim.
  */
-function addContradictions(problem, goodFailures, held, supposed, world, context) {
+function addContradictions(problem, { goodFailures, held, supposed, claimed, liars }, world, context) {
   const all = [...goodFailures, ...held];
   const underRule = all.filter((observation) => isTownsfolkInformation(observation, context));
 
@@ -349,10 +350,24 @@ function addContradictions(problem, goodFailures, held, supposed, world, context
       });
   };
 
+  // A player who is somebody else can also be why information looked false: "3 is not the Chef" is true then.
+  const failureItems = new Map(
+    problem.items.filter((item) => item.observation && !item.truths).map((item) => [item.observation, item]),
+  );
+  const addHolderToFailures = (index) => {
+    aboutCharacterOf(goodFailures, problem.hypotheses[index].seat)
+      .filter((observation) => holdsAsClaimed(observation, unmasked(index, viewAt(world, observation.phase)), context))
+      .forEach((observation) => failureItems.get(observation).candidates.unshift(index));
+  };
+
   const rules = [];
   const masks = [];
   for (let index = 0; index < problem.hypotheses.length; index += 1) {
-    const { kind, seat, target } = problem.hypotheses[index];
+    const { kind, seat, target, price } = problem.hypotheses[index];
+    if (kind === "holder" && price > 0) {
+      addHolderToFailures(index);
+    }
+
     if (kind === "rule") {
       rules.push(index);
       masks.forEach((mask) => addMaskUnderRule(index, mask));
@@ -401,12 +416,20 @@ function addContradictions(problem, goodFailures, held, supposed, world, context
       masks.push(index);
       rules.forEach((rule) => addMaskUnderRule(rule, index));
       const accepts = (observation, view) => holdsAsClaimed(observation, unmasked(index, view), context);
+      const isDenied = (observation) => !accepts(observation, viewAt(world, observation.phase));
+      const truthsOf = (observation) => {
+        const view = unmasked(index, viewAt(world, observation.phase));
+        const holders = checkObservation(observation, view, context) ? supposedHolders(observation, view, context) : [];
+        return holderCandidates(problem, holders, context);
+      };
+      aboutCharacterOf(claimed, seat).filter(isDenied).forEach((observation) => {
+        addEvilStatement(problem, observation, truthsOf(observation), liars, [index]);
+      });
       aboutCharacterOf(held, seat)
-        .filter((observation) => !supposed.has(observation) && !accepts(observation, viewAt(world, observation.phase)))
+        .filter((observation) => !supposed.has(observation) && isDenied(observation))
         .forEach((observation) => {
           const view = unmasked(index, viewAt(world, observation.phase));
-          const holders = checkObservation(observation, view, context) ? supposedHolders(observation, view, context) : [];
-          const truths = holderCandidates(problem, holders, context);
+          const truths = truthsOf(observation);
           problem.addItem({
             observation,
             truths,
@@ -424,6 +447,15 @@ function addContradictions(problem, goodFailures, held, supposed, world, context
         });
     }
   }
+}
+
+// What an evil player said: true if one of `truths` is chosen, or else made up, for a price per source that is not
+// paid already (liars). when: see addContradictions.
+function addEvilStatement(problem, observation, truths, liars, when) {
+  const seat = Number(observation.sourceSeat);
+  const price = liars.has(seat) ? 0 : COSTS.evilFalseInfo;
+  const lie = problem.hypothesis({ id: `lie:${seat}`, kind: "lie", seat, price });
+  problem.addItem({ observation, truths, lie, seat, need: 1, when, candidates: [...truths, lie] });
 }
 
 // Two good players are not one character: who claims the one that a holder hypothesis gives to somebody else is the
@@ -487,9 +519,11 @@ function liarCandidates(problem, { type, need, lies }, { setupOption }) {
 
 // goodFailures / held: the observations from good sources that are false / true in this world.
 // supposed: of the held ones that take a holder (checkers.js supposedHolders), who that may be.
-// told: what evil sources said that takes a holder, and who that may be. liars: those who lied anyway.
+// told: what evil sources said that takes a holder, and who that may be. claimed: what else they said that holds.
+// liars: those who lied anyway.
 // malfunctions: shared by the problems of one world, as it does not depend on the setup being tried.
-function buildProblem(world, { goodFailures, held, supposed, told, liars }, constraints, context, malfunctions) {
+function buildProblem(world, information, constraints, context, malfunctions) {
+  const { goodFailures, supposed, told, liars } = information;
   const goodPlayers = [...context.seatInfo.values()].filter((info) => !hasEvil(world, info.seat));
   // Whom the user supposes drunk or poisoned for this analysis (scenario.js): that goes before their mark.
   const assumed = new Set(
@@ -540,11 +574,7 @@ function buildProblem(world, { goodFailures, held, supposed, told, liars }, cons
   }
 
   told.forEach((holders, observation) => {
-    const seat = Number(observation.sourceSeat);
-    const truths = holderCandidates(problem, holders, context);
-    const price = liars.has(seat) ? 0 : COSTS.evilFalseInfo;
-    const lie = problem.hypothesis({ id: `lie:${seat}`, kind: "lie", seat, price });
-    problem.addItem({ observation, truths, lie, seat, need: 1, candidates: [...truths, lie] });
+    addEvilStatement(problem, observation, holderCandidates(problem, holders, context), liars);
   });
 
   // The only demon the script has makes townsfolk information false: the rule holds in every world.
@@ -586,7 +616,7 @@ function buildProblem(world, { goodFailures, held, supposed, told, liars }, cons
 
   if (context.rules?.length) constrain(problem, world, context, constraints);
   // Last: every hypothesis above may contradict something.
-  addContradictions(problem, goodFailures, held, supposed, world, context);
+  addContradictions(problem, information, world, context);
   addClaimants(problem);
   problem.items
     .filter((item) => item.requirement)
