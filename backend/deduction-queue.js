@@ -44,6 +44,7 @@ function createDeductionQueue(options = {}) {
   let worker = null;
   let idleTimer = null;
   let nextId = 0;
+  let closed = false;
 
   function settle(job, method, value) {
     clearTimeout(job.timer);
@@ -154,6 +155,9 @@ function createDeductionQueue(options = {}) {
     if (signal?.aborted) {
       return Promise.reject(new DeductionQueueError("aborted", "The client disconnected"));
     }
+    if (closed) {
+      return Promise.reject(shuttingDown());
+    }
     if (running && waiting.length >= maxQueued) {
       return Promise.reject(new DeductionQueueError("busy", "The analysis queue is full"));
     }
@@ -178,7 +182,24 @@ function createDeductionQueue(options = {}) {
     });
   }
 
-  return { analyze };
+  // "busy": asking again soon is right, another instance is taking over.
+  const shuttingDown = () => new DeductionQueueError("busy", "The server is shutting down");
+
+  /** Refuses new and waiting jobs; the running one may still finish. */
+  function close() {
+    closed = true;
+    [...waiting].forEach((job) => dropWaiting(job, shuttingDown()));
+  }
+
+  /** Also gives up on the running job. */
+  function stop() {
+    close();
+    if (running && !running.stopping) {
+      stopRunning(shuttingDown());
+    }
+  }
+
+  return { analyze, close, stop };
 }
 
 module.exports = { DeductionQueueError, FALLBACK_NODE_LIMIT, createDeductionQueue };

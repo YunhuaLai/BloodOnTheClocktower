@@ -3,6 +3,7 @@ const http = require("node:http");
 const path = require("node:path");
 const zlib = require("node:zlib");
 const {
+  assertCompiledDataReadable,
   getEncyclopediaData,
   getJinxById,
   getJsonPayload,
@@ -23,6 +24,7 @@ const {
 const { createDeductionQueue } = require("./deduction-queue");
 const { buildPage, buildRobots, buildSitemap, loadPageModules, renderPage } = require("./pages");
 const { createRateLimiter, getClientKey } = require("./rate-limit");
+const { installGracefulShutdown } = require("./shutdown");
 const { getSiteOrigin, warnAboutSiteOrigin } = require("./site-origin");
 
 // The deduction core is browser ESM shared with the notes page's Web Worker
@@ -56,6 +58,12 @@ const deductionLimiter = createRateLimiter({ limit: DEDUCTION_REQUESTS_PER_MINUT
 const DEFAULT_PORT = Number(process.env.PORT || 3000);
 const MAX_PORT_ATTEMPTS = 20;
 const MAX_JSON_BODY_BYTES = 512 * 1024;
+const DISCARD_BODY_MS = 30_000;
+// Longer than the hosting proxy keeps its idle connections (Node's default is 5 s): it must be the one to close
+// them, or it sends a request into a connection that is just closing and the visitor gets a 502. The headers
+// timeout has to be the longer of the two.
+const KEEP_ALIVE_TIMEOUT_MS = 120_000;
+const HEADERS_TIMEOUT_MS = 125_000;
 const MIN_GZIP_BYTES = 1024;
 const ROOT_DIR = path.resolve(__dirname, "..");
 const FRONTEND_DIR = path.join(ROOT_DIR, "frontend");
@@ -77,7 +85,7 @@ function readCloudSyncOrigin() {
 }
 const CLOUD_SYNC_ORIGIN = readCloudSyncOrigin();
 const SECURITY_HEADERS = {
-  "Content-Security-Policy": `default-src 'self'; img-src 'self' https: data:; manifest-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'${CLOUD_SYNC_ORIGIN ? ` ${CLOUD_SYNC_ORIGIN} ${CLOUD_SYNC_ORIGIN.replace(/^https:/, "wss:")}` : ""}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
+  "Content-Security-Policy": `default-src 'self'; img-src 'self' https: data:; manifest-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'${CLOUD_SYNC_ORIGIN ? ` ${CLOUD_SYNC_ORIGIN} ${CLOUD_SYNC_ORIGIN.replace(/^https:/, "wss:")}` : ""}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`,
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
@@ -115,7 +123,7 @@ function acceptsGzip(request) {
 }
 
 function isCompressibleContentType(contentType) {
-  return /(?:application\/json|\+json|text\/|javascript|svg\+xml)/i.test(contentType);
+  return /(?:application\/(?:json|xml)|\+(?:json|xml)|text\/|javascript)/i.test(contentType);
 }
 
 function writeResponse(request, response, statusCode, headers, body) {
@@ -298,20 +306,38 @@ function readData(request, response, errorMessage) {
 }
 
 function readJsonBody(request, response, onBody) {
-  let body = "";
+  let chunks = [];
+  let size = 0;
   let tooLarge = false;
+
+  // The rest of the body is still read, and thrown away: closing the connection on a client that is still sending
+  // can make it lose the answer. That is also why a connection that closes after the answer gets it only once the
+  // body is in. Not forever, though.
+  const refuse = () => {
+    tooLarge = true;
+    chunks = [];
+    const answer = () => sendJson(request, response, 413, { error: "这局对局的记录太多，超过了服务器能接收的大小。" });
+    if (response.shouldKeepAlive) {
+      answer();
+    } else {
+      request.once("end", answer);
+    }
+    const timer = setTimeout(() => request.destroy(), DISCARD_BODY_MS);
+    timer.unref();
+    request.on("close", () => clearTimeout(timer));
+  };
 
   request.on("data", (chunk) => {
     if (tooLarge) {
       return;
     }
 
-    body += chunk;
-    if (Buffer.byteLength(body, "utf8") > MAX_JSON_BODY_BYTES) {
-      tooLarge = true;
-      sendJson(request, response, 413, { error: "Request body too large" });
-      request.destroy();
+    size += chunk.length;
+    if (size > MAX_JSON_BODY_BYTES) {
+      refuse();
+      return;
     }
+    chunks.push(chunk);
   });
 
   request.on("end", () => {
@@ -321,6 +347,8 @@ function readJsonBody(request, response, onBody) {
 
     let payload;
     try {
+      // Decoded in one go: a character can be split between two chunks.
+      const body = Buffer.concat(chunks).toString("utf8");
       payload = body ? JSON.parse(body) : {};
     } catch (error) {
       sendJson(request, response, 400, { error: "Invalid JSON body" });
@@ -444,6 +472,20 @@ function sendSingleItem(request, response, kind, id) {
   sendRawJson(request, response, 200, { ...item, related: getRelated(kind, item) });
 }
 
+// For uptime monitors and Render's health check (render.yaml), which keeps a new version without its data from
+// going live. Also 503 with npm start before npm run build, although pages work then, slowly.
+function sendHealth(request, response) {
+  const service = "botc-encyclopedia";
+  try {
+    assertCompiledDataReadable();
+  } catch (error) {
+    console.error(error);
+    sendJson(request, response, 503, { ok: false, service, error: "Compiled data is not readable" });
+    return;
+  }
+  sendJson(request, response, 200, { ok: true, service });
+}
+
 function handleApi(request, response) {
   const requestUrl = new URL(request.url, "http://localhost");
   const segments = requestUrl.pathname.split("/").filter(Boolean);
@@ -464,13 +506,13 @@ function handleApi(request, response) {
     return;
   }
 
-  if (request.method !== "GET") {
+  if (request.method !== "GET" && request.method !== "HEAD") {
     sendJson(request, response, 405, { error: "Method not allowed" });
     return;
   }
 
   if (requestUrl.pathname === "/api/health") {
-    sendJson(request, response, 200, { ok: true, service: "botc-encyclopedia" });
+    sendHealth(request, response);
     return;
   }
 
@@ -716,6 +758,9 @@ function listen(port, attemptsLeft = MAX_PORT_ATTEMPTS) {
 
 warnAboutSiteOrigin(); // also where the server is only loaded, as a function on Vercel
 if (require.main === module) {
+  server.keepAliveTimeout = KEEP_ALIVE_TIMEOUT_MS;
+  server.headersTimeout = HEADERS_TIMEOUT_MS;
+  installGracefulShutdown(server, { deductionQueue });
   listen(DEFAULT_PORT);
   loadDeductionInput().catch((error) => console.error(error));
   loadPageModules().catch((error) => console.error(error));

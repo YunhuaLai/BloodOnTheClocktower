@@ -41,7 +41,7 @@ npm run validate:data
 ## 目录结构
 
 - `backend/server.js`：HTTP 服务、静态文件、API 路由、gzip、安全头
-- `backend/deduction-queue.js` / `deduction-worker.js`：推理接口的排队、超时和工作线程（节点预算比浏览器小；队列满 503，超时 504）；`backend/rate-limit.js`：按 IP 限流（429）
+- `backend/deduction-queue.js` / `deduction-worker.js`：推理接口的排队、超时和工作线程（节点预算比浏览器小；队列满 503，超时 504）；`backend/rate-limit.js`：按 IP 限流（429）；`backend/shutdown.js`：收到 SIGTERM 后做完进行中的请求再退出，和保持连接的超时一样只在直接运行 `server.js` 时生效（Vercel 函数和测试只是加载它）
 - `backend/data/`：数据加载与缓存（`library.js`、`catalog.js`、`encyclopedia-cache.js`）；`catalog-payloads.js` 生成浏览器用的 `/api/catalog`、`/api/details` 和单条接口的 `related`，见下文「数据接口」
 - `backend/data/library/`：**唯一主数据源**（YAML）
   - `scripts/*.yaml`：剧本，id 形如 `s001`
@@ -93,6 +93,7 @@ npm run validate:data
 - 两份是分开请求、分开缓存的，可能来自不同的数据版本：catalog 带 `revision`（自身内容的哈希），details 带它所配的 `catalogRevision`。对不上时 `ensureFullCatalog` 重取两份；断网取不到就先用不一致的这一对（新增条目可能没有 `detail`，页面要能容忍），下次再补
 - 新增 YAML 字段会自动进入 `/api/details`。前端要用 `UNSENT_ABILITY_FIELDS` 里的字段时，先把它从该列表移除（`tests/catalog-payloads.test.js` 会检查）
 - 打开着的旧页面和 Service Worker 里的旧缓存会遇到新版本的服务端：**旧代码读不懂的格式改动必须换新地址**，不能改现有地址的格式。`/api/bootstrap`、`/api/encyclopedia` 就是为此保留的旧格式，也是新页面的回退
+- 有编译文件的整表接口直接发文件，不解析整库（`encyclopedia-cache.js` 的 `getLibrary` 才解析，会卡住服务几百毫秒）；`/api/health` 是 Render 的健康检查，编译好的数据缺了就是 503
 - 新增整表接口要同时改 `encyclopedia-cache.js` 的 `PAYLOAD_BUILDERS`、`scripts/build-library-data.js`、`build-vercel.js`、`stage-vercel.js` 和 `vercel.json`（线上由 Vercel 直接下发静态 JSON）
 
 ## 页面头部与直出
