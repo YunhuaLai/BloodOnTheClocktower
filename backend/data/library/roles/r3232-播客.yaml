@@ -52,6 +52,7 @@ abilityData:
     - information
     - storyteller
     - traveler
+    - exile
   abilityPattern: number_info
   abilitySemantics:
     schemaVersion: 1

@@ -48,6 +48,7 @@ abilityData:
     - information
     - death
     - traveler
+    - exile
   abilityPattern: player_info
   abilitySemantics:
     schemaVersion: 1

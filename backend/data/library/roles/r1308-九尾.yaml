@@ -51,6 +51,7 @@ abilityData:
     - night
     - setup
     - first-night
+    - other-night
     - drunk
     - death
     - townsfolk

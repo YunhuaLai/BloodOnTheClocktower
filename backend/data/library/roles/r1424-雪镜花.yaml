@@ -58,6 +58,7 @@ abilityData:
     - night
     - setup
     - first-night
+    - other-night
     - information
     - death
     - alive

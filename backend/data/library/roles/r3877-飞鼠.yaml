@@ -50,6 +50,7 @@ abilityData:
     - 每晚
   termIds:
     - night
+    - other-night
     - death
     - good
     - demon

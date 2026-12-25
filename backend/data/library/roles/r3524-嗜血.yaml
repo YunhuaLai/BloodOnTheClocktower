@@ -45,6 +45,7 @@ abilityData:
     - 被动
   termIds:
     - night
+    - other-night
     - death
     - demon
     - fabled

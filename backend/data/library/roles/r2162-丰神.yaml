@@ -51,6 +51,7 @@ abilityData:
     - outsider
     - demon
     - traveler
+    - exile
   abilityPattern: player_info
   abilitySemantics:
     schemaVersion: 1

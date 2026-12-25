@@ -48,6 +48,7 @@ abilityData:
   termIds:
     - night
     - first-night
+    - other-night
     - alignment
     - townsfolk
   abilityPattern: team_info

@@ -45,6 +45,7 @@ abilityData:
     - 信息型
   termIds:
     - night
+    - other-night
     - information
     - townsfolk
   abilityPattern: target_number_info

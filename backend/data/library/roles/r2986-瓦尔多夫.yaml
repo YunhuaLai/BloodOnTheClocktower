@@ -49,6 +49,7 @@ abilityData:
   termIds:
     - night
     - setup
+    - other-night
     - death
     - demon
   abilityPattern: choose_player_death

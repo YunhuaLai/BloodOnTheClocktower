@@ -5,7 +5,7 @@ roleIds:
   - r1037
   - r045
 roleNames:
-  - '战车 '
+  - 战车
   - 普卡
 unresolvedRoleNames: []
 rule: 如果普卡的角色因战车发生了交换，不会因此移除原本普卡的“中毒”提示标记与效果。

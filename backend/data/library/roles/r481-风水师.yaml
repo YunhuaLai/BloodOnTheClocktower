@@ -47,6 +47,7 @@ abilityData:
   termIds:
     - night
     - first-night
+    - other-night
     - information
     - townsfolk
     - traveler

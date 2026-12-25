@@ -46,6 +46,7 @@ abilityData:
     - 醉酒
   termIds:
     - night
+    - other-night
     - drunk
     - death
     - townsfolk

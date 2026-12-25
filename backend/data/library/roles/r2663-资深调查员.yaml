@@ -49,6 +49,7 @@ abilityData:
     - 信息型
   termIds:
     - night
+    - other-night
     - information
     - evil
     - townsfolk

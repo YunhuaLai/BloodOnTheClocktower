@@ -48,6 +48,7 @@ abilityData:
   termIds:
     - night
     - setup
+    - other-night
     - death
     - alignment
     - good

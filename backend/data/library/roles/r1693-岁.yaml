@@ -51,6 +51,7 @@ abilityData:
     - day
     - night
     - first-night
+    - other-night
     - nomination
     - death
     - alignment

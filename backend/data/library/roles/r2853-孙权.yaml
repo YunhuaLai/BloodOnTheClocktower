@@ -51,6 +51,7 @@ abilityData:
   termIds:
     - night
     - setup
+    - other-night
     - poisoned
     - death
     - alive

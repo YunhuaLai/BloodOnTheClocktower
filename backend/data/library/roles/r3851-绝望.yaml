@@ -49,6 +49,7 @@ abilityData:
   termIds:
     - day
     - night
+    - other-night
     - execution
     - death
     - evil

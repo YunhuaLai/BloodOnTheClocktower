@@ -50,6 +50,7 @@ abilityData:
     - alignment
     - storyteller
     - traveler
+    - exile
   abilityPattern: team_info
   abilitySemantics:
     schemaVersion: 1

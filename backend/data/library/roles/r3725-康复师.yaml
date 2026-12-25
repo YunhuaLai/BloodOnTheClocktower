@@ -46,6 +46,7 @@ abilityData:
     - 主动选择
   termIds:
     - night
+    - other-night
     - townsfolk
   abilityPattern: choose_player_effect
   abilitySemantics:

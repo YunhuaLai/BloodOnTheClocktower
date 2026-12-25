@@ -55,6 +55,7 @@ abilityData:
   termIds:
     - night
     - setup
+    - other-night
     - alignment
     - evil
     - outsider

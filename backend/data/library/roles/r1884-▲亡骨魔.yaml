@@ -57,6 +57,7 @@ abilityData:
   termIds:
     - night
     - setup
+    - other-night
     - poisoned
     - death
     - townsfolk

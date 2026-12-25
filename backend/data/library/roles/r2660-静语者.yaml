@@ -49,6 +49,7 @@ abilityData:
     - nomination
     - death
     - traveler
+    - exile
   abilityPattern: nomination_trigger
   abilitySemantics:
     schemaVersion: 1

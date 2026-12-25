@@ -50,6 +50,7 @@ abilityData:
     - 多杀型
   termIds:
     - night
+    - other-night
     - death
     - alive
     - demon

@@ -50,6 +50,7 @@ abilityData:
     - good
     - storyteller
     - traveler
+    - exile
   abilityPattern: vote_trigger
   abilitySemantics:
     schemaVersion: 1

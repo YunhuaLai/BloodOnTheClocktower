@@ -45,6 +45,7 @@ abilityData:
     - 每晚
   termIds:
     - night
+    - other-night
     - alive
     - minion
     - demon

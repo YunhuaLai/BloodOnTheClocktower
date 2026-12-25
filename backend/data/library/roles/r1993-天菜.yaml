@@ -49,6 +49,7 @@ abilityData:
   termIds:
     - night
     - first-night
+    - other-night
     - minion
   abilityPattern: player_info
   abilitySemantics:

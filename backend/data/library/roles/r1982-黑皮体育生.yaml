@@ -47,6 +47,7 @@ abilityData:
   termIds:
     - day
     - night
+    - other-night
     - townsfolk
     - storyteller
   abilityPattern: no_input

@@ -46,6 +46,7 @@ abilityData:
     - 被动
   termIds:
     - traveler
+    - exile
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1

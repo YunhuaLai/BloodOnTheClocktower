@@ -47,6 +47,7 @@ abilityData:
     - 每晚
   termIds:
     - night
+    - other-night
     - drunk
     - information
     - death

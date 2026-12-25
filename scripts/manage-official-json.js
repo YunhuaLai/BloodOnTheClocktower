@@ -698,6 +698,11 @@ function importOfficialJson(inputPath) {
     .filter((role) => TEAM_TO_TYPE[role.team] === "token")
     .map((role) => roleIdByOfficialRole.get(role))
     .filter(Boolean);
+  // 已有剧本带着分级或标签的原样保留（人填的）；都没有的，和新剧本一样看作者一栏。
+  const existingLabels = existingScript?.data || {};
+  const labels = existingLabels.level || existingLabels.tags?.length
+    ? { level: existingLabels.level || "", tags: existingLabels.tags || [] }
+    : getImportedScriptLabels(meta.author);
   const scriptData = {
     ...(existingScript?.data || {}),
     id: scriptId,
@@ -710,11 +715,11 @@ function importOfficialJson(inputPath) {
     description: meta.description || "",
     townsfolkName: meta.townsfolkName || "镇民",
     additional: meta.additional || [],
-    level: existingScript?.data?.level || "官方剧本",
+    level: labels.level,
     mood: existingScript?.data?.mood || "",
     text: existingScript?.data?.text || stripHtml(meta.description || "").slice(0, 120),
     image: existingScript?.data?.image || meta.logo || "/assets/clock-tower-night.jpg",
-    tags: existingScript?.data?.tags || ["官方剧本"],
+    tags: labels.tags,
     sourceUrl: existingScript?.data?.sourceUrl || "",
     detail: existingScript?.data?.detail || makeScriptDetail(meta),
     roleIds,
@@ -722,8 +727,8 @@ function importOfficialJson(inputPath) {
     fabledIds,
     tokenIds,
     nightOrder: {
-      first: orderRoleIds(officialRoles, roleIdByOfficialName, "firstNight"),
-      other: orderRoleIds(officialRoles, roleIdByOfficialName, "otherNight"),
+      first: orderRoleIds(officialRoles, roleIdByOfficialRole, "firstNight"),
+      other: orderRoleIds(officialRoles, roleIdByOfficialRole, "otherNight"),
     },
   };
   const scriptPath = existingScript?.filePath || path.join(SCRIPTS_DIR, `${scriptId}-${safeFileName(meta.name)}.yaml`);
@@ -765,6 +770,22 @@ function importOfficialJsonPath(inputPath) {
 
 function stripHtml(value) {
   return String(value || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "").trim();
+}
+
+// 「官方 JSON」说的是文件格式，不是出处：集石上的板子绝大多数是玩家自己写的。以前导入时一律标成「官方剧本」，
+// 八百多个民间板子因此标错。现在只看作者一栏：写着具体的人或社团的，按民间剧本标；没写作者的，或者作者一栏
+// 像官方的（官方机构，或 TPI 成员署名——后者算不算官方由站长定），不替人判断，留空（页面显示「未分级」），
+// 等核对过出处的人填。
+const OFFICIAL_AUTHOR_PATTERN = /官方|\bTP[IX]\b|Pandemonium|clocktower con|\bBen\b|Evin Donohoe/i;
+
+function getImportedScriptLabels(author) {
+  const name = String(author || "").trim();
+
+  if (!name || OFFICIAL_AUTHOR_PATTERN.test(name)) {
+    return { level: "", tags: [] };
+  }
+
+  return { level: "民间自定义剧本", tags: ["民间剧本"] };
 }
 
 function makeScriptDetail(meta) {
@@ -953,6 +974,7 @@ if (require.main === module) {
 
 module.exports = {
   findRoleEntry,
+  getImportedScriptLabels,
   importOfficialJson,
   importOfficialJsonPath,
   exportOfficialJson,

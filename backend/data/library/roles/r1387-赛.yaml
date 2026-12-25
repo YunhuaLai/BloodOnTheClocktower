@@ -49,6 +49,7 @@ abilityData:
   termIds:
     - night
     - first-night
+    - other-night
     - death
     - demon
     - grimoire

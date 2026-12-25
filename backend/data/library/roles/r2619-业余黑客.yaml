@@ -48,11 +48,13 @@ abilityData:
   termIds:
     - day
     - night
+    - other-night
     - information
     - nomination
     - vote
     - evil
     - townsfolk
+    - exile
   abilityPattern: number_info
   abilitySemantics:
     schemaVersion: 1

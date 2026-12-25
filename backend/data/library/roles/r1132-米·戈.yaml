@@ -55,6 +55,7 @@ abilityData:
   termIds:
     - day
     - night
+    - other-night
     - poisoned
     - death
     - minion

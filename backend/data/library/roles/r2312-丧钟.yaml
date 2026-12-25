@@ -48,6 +48,7 @@ abilityData:
   termIds:
     - day
     - night
+    - other-night
     - death
     - alive
     - minion

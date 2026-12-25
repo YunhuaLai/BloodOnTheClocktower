@@ -50,6 +50,7 @@ abilityData:
   termIds:
     - day
     - night
+    - other-night
     - nomination
     - death
     - good

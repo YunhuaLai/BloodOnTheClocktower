@@ -1,9 +1,9 @@
-id: r398
-englishName: aphrodite
-name: ' 阿芙洛狄忒'
-type: outsider
+id: r4131
+englishName: laobing-button
+name: 俑匠
+type: townsfolk
 edition: custom
-image: https://www.bloodstar.xyz/p/westwind/Goldapple/13_goldapple.png
+image: https://oss.gstonegames.com/data_file/clocktower/upload/202404/c_3275680943171_caaa933e.jpg
 flavor: ''
 setup: false
 setupMeta:
@@ -13,7 +13,7 @@ setupMeta:
   identityOverlay:
     enabled: false
     shownToken: self
-    actualRoleType: outsider
+    actualRoleType: townsfolk
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []
@@ -22,15 +22,15 @@ reminders: []
 remindersGlobal: []
 firstNightReminder: ''
 otherNightReminder: ''
-ability: 你可能会被当作邪恶的赫拉。初始携带金苹果。[必定出场、无法转换阵营]
+ability: 如果已死亡玩家中没有邪恶玩家，你只会死于处决。
 abilityData:
   schemaVersion: 2
   generatedFromOfficial: true
   sourceAbility:
     source: role-file
-    roleId: r398
-    officialId: 13_goldapple
-    sourceHash: a1054e8b57749c280c69fbb751536ae82e17d0e4
+    roleId: r4131
+    officialId: laobing_button
+    sourceHash: 246a7a899bce69eca90f46b337ef6b7c934f1e25
     sourceHashFields:
       - ability
       - type
@@ -42,9 +42,10 @@ abilityData:
   tags:
     - 被动
   termIds:
-    - alignment
+    - execution
+    - death
     - evil
-    - outsider
+    - townsfolk
   abilityPattern: rule_modifier
   abilitySemantics:
     schemaVersion: 1
@@ -54,7 +55,7 @@ abilityData:
       reviewer: claude-opus-5-6
       reviewerKind: ai
       reviewedAt: '2026-12-22'
-      scope: 已上架自制角色第三批审核（按中文原文核对）
+      scope: 已上架未核对角色第二批（按中文原文核对）
     timing:
       phase: passive
       event: null
@@ -62,7 +63,7 @@ abilityData:
     actor:
       drivenBy: system
     operations:
-      - kind: passive_rule
+      - kind: death_or_execution_effect
   abilityMeta:
     pageType: rule_modifier
     phaseTiming: passive
@@ -80,13 +81,3 @@ abilityData:
       repeatMode: none
       defaultRows: 0
       fields: []
-  deduction:
-    status: world_effect
-    source: manual
-    effectType: alignment_role_change
-    note: 可能被当作邪恶的赫拉。
-    worldEffects:
-      - type: misregistration
-        registersAs:
-          - evil
-          - demon

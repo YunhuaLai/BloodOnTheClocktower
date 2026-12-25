@@ -46,6 +46,7 @@ abilityData:
     - 击杀型
   termIds:
     - night
+    - other-night
     - death
     - demon
     - storyteller

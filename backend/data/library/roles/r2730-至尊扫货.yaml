@@ -60,6 +60,7 @@ abilityData:
     - night
     - setup
     - first-night
+    - other-night
     - death
     - evil
     - outsider

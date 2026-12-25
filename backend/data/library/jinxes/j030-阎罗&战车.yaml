@@ -6,7 +6,7 @@ roleIds:
   - r1037
 roleNames:
   - 阎罗
-  - '战车 '
+  - 战车
 unresolvedRoleNames: []
 rule: 如果阎罗的角色因战车能力发生了交换，不会因此移除原本阎罗的“即将死亡”提示标记。
 audience: both

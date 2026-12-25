@@ -12,7 +12,7 @@ description: |-
   祥和的庙会下早已暗流涌动，动乱的大幕正在缓缓拉开，到底谁能在这场风波中笑到最后，尚不可知......
 townsfolkName: 村民
 additional: []
-level: 官方剧本
+level: 民间自定义剧本
 mood: ''
 text: |-
   热闹的庙会、无头的城隍，是谁将阴神亵渎？
@@ -21,7 +21,7 @@ text: |-
   祥和的庙会下早已暗流涌动，动乱的大幕正在缓缓拉开，到底谁能在这场风波中笑到最后，尚不可知......
 image: https://oss.gstonegames.com/data_file/clocktower/edition_icon/custom/d_6280009631861_33c4fa70.jpg
 tags:
-  - 官方剧本
+  - 民间剧本
 sourceUrl: ''
 detail:
   overview: |-

@@ -46,6 +46,7 @@ abilityData:
   termIds:
     - day
     - night
+    - other-night
     - information
     - execution
     - alive

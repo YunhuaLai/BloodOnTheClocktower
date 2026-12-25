@@ -53,6 +53,7 @@ abilityData:
   termIds:
     - night
     - setup
+    - other-night
     - death
     - outsider
     - minion

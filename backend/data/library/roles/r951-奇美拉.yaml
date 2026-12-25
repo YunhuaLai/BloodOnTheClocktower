@@ -57,6 +57,7 @@ abilityData:
     - night
     - setup
     - first-night
+    - other-night
     - outsider
     - demon
   abilityPattern: manual_record

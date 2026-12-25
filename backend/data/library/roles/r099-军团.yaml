@@ -50,6 +50,7 @@ abilityData:
     - 投票规则
   termIds:
     - night
+    - other-night
     - nomination
     - vote
     - death

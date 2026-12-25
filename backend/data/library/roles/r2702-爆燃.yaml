@@ -1,6 +1,6 @@
 id: r2702
 englishName: 24-tendays
-name: '爆燃 '
+name: 爆燃
 type: demon
 edition: custom
 image: https://www.bloodstar.xyz/p/LILZE/tendays/24_tendays.png
@@ -55,6 +55,7 @@ abilityData:
   termIds:
     - night
     - setup
+    - other-night
     - execution
     - death
     - alive

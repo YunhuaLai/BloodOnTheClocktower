@@ -49,6 +49,7 @@ abilityData:
     - townsfolk
     - traveler
     - fabled
+    - exile
   abilityPattern: no_input
   abilitySemantics:
     schemaVersion: 1
