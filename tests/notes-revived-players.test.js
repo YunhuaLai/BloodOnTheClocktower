@@ -1,4 +1,5 @@
-// 处决或流放以后又复活的玩家：以前那一天的记录还在，但不能再把他标死（notes-day-records.js 的 syncAutoExecutionStatuses）。
+// 死后又复活的玩家：以前那一天的处决或流放记录还在，但不能再把他标死（notes-day-records.js 的 syncAutoExecutionStatuses）；
+// 他死着的那几天照旧不算他活着，推理也一样（notes-replay.js 的 wasDeadOnDay）。
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -380,6 +381,104 @@ test("back twice, or written down by hand: the records of both days stay over, h
   assert.deepEqual([table.state(2), table.state(8)], ["alive", "alive"]);
 });
 
+// Deaths set by hand: at night, or by an ability. Whoever is set alive again after a day on which they were dead has come
+// back; a death that was marked by mistake looks exactly the same, and its days get their alive count by hand.
+
+const counts = (table, ...days) => days.map((day) => table.days.countAliveForDay(table.current(), day));
+
+for (const mode of ["player", "storyteller"]) {
+  test(`${mode}: killed at night and back on night 3, whoever was executed on day 2 stays executed`, async (t) => {
+    const table = await openTable(t, { mode });
+    table.night(2);
+    table.set(2, "status", "night-dead");
+    table.day(2);
+    // Six alive: three votes are enough.
+    table.nominate(2, 3, [1, 4, 5]);
+    table.night(3);
+    table.set(2, "status", "alive");
+    const digest = table.digest();
+    table.reload();
+    assert.equal(table.digest(), digest, "the same content for the cloud sync");
+    table.day(3);
+    table.nominate(3, 6);
+    assert.deepEqual([table.state(2), table.state(3)], ["alive", "executed day 2"]);
+    table.reload();
+    assert.deepEqual([table.state(2), table.state(3)], ["alive", "executed day 2"]);
+    assert.deepEqual(counts(table, 1, 2, 3), [7, 6, 6]);
+    const [page, deduction] = table.bothSides(2, 3);
+    assert.deepEqual(page, [[6, 3, 3], [6, 0, 0]]);
+    assert.deepEqual(deduction, page);
+  });
+}
+
+test("the same for a death by day, an execution set by hand and a death without a phase", async (t) => {
+  const table = await openTable(t);
+  table.set(5, "deathCause", "day");
+  table.set(6, "status", "executed");
+  table.set(7, "status", "night-dead");
+  table.set(7, "deathPhase", "");
+  assert.deepEqual([5, 6, 7].map(table.state), ["night-dead day 1", "executed day 1", "night-dead"]);
+  table.night(2);
+  table.day(2);
+  // Four alive: two votes are enough.
+  table.nominate(2, 3, [1, 4]);
+  assert.deepEqual([counts(table, 2), table.state(3)], [[4], "executed day 2"]);
+  table.night(3);
+  for (const seat of [5, 6, 7]) table.set(seat, "status", "alive");
+  table.day(3);
+  table.nominate(3, 1);
+  assert.deepEqual([counts(table, 2, 3), table.state(3)], [[4, 6], "executed day 2"]);
+});
+
+test("killed at night, back, and dead again: dead on the days of the first death, alive in between", async (t) => {
+  const table = await openTable(t);
+  table.night(2);
+  table.set(2, "status", "night-dead");
+  table.day(2);
+  table.nominate(2, 3, [1, 4, 5]);
+  table.night(3);
+  table.set(2, "status", "alive");
+  table.day(3);
+  table.nominate(3, 6);
+  table.night(4);
+  table.set(2, "status", "night-dead");
+  table.day(4);
+  table.nominate(4, 6);
+  assert.deepEqual([table.state(2), table.state(3)], ["night-dead night 4", "executed day 2"]);
+  assert.deepEqual(counts(table, 1, 2, 3, 4), [7, 6, 6, 5]);
+  const [page, deduction] = table.bothSides(2, 3, 4);
+  assert.deepEqual(deduction, page);
+});
+
+test("the votes of a day they were dead on do not kill them once they are back", async (t) => {
+  const table = await openTable(t);
+  table.night(2);
+  table.set(2, "status", "night-dead");
+  table.day(2);
+  table.nominate(2, 2, FOUR);
+  assert.equal(table.state(2), "night-dead night 2");
+  table.night(3);
+  table.set(2, "status", "alive");
+  table.day(3);
+  table.nominate(3, 6);
+  assert.equal(table.state(2), "alive");
+  assert.equal(table.days.getDayExecutionDeathSeat(table.current(), 2), 0, "they were dead already");
+});
+
+test("marked by mistake: the alive count of the day set by hand is what counts", async (t) => {
+  const table = await openTable(t);
+  table.night(2);
+  table.set(2, "status", "night-dead");
+  table.day(2);
+  table.nominate(2, 3, [1, 4, 5]);
+  table.night(3);
+  table.set(2, "status", "alive");
+  assert.equal(table.state(3), "executed day 2");
+  table.game.updateDayAliveCount(2, 7);
+  assert.equal(table.state(3), "alive");
+  assert.deepEqual(table.bothSides(2), [[[7, 0, 0]], [[7, 0, 0]]]);
+});
+
 // The deduction only gets the players as they are now, so the days they were dead come with their alive count.
 
 const at = (phaseType, phaseNumber) => ({ at: { phaseType, phaseNumber } });
@@ -484,6 +583,53 @@ test("nobody back: the execution and the exile follow the votes of a past day, t
   assert.equal(table.state(2), "alive");
   table.game.undoNominationDelete(1);
   assert.equal(table.state(2), "executed day 1");
+});
+
+test("a night death taken back before its day is over never was: the day counts them as alive", async (t) => {
+  const table = await openTable(t);
+  table.night(2);
+  table.set(2, "status", "night-dead");
+  table.day(2);
+  table.nominate(2, 3, [1, 4, 5]);
+  assert.equal(table.state(3), "executed day 2");
+  table.set(2, "status", "alive");
+  table.nominate(2, 6);
+  assert.deepEqual([counts(table, 2), table.state(3)], [[7], "alive"]);
+  table.night(3);
+  table.day(3);
+  table.nominate(3, 6);
+  assert.deepEqual([counts(table, 2), table.state(3)], [[7], "alive"]);
+});
+
+test("a night death moved to a later night: the days before it count them as alive", async (t) => {
+  const table = await openTable(t);
+  table.night(2);
+  table.set(2, "status", "night-dead");
+  table.day(2);
+  table.nominate(2, 3, [1, 4, 5]);
+  table.night(3);
+  table.day(3);
+  table.set(2, "deathPhase", "night-3");
+  table.nominate(3, 6);
+  assert.deepEqual([counts(table, 2, 3), table.state(3)], [[7, 6], "alive"]);
+});
+
+test("the votes of a past day corrected: whoever they no longer kill was alive on the days after it", async (t) => {
+  const table = await openTable(t, { travellers: 1 });
+  const execution = table.nominate(1, 2, FOUR);
+  const exile = table.nominate(1, 8, FOUR);
+  table.night(2);
+  table.day(2);
+  table.nominate(2, 3, [1, 4, 5]);
+  assert.deepEqual([counts(table, 2), table.state(3)], [[6], "executed day 2"]);
+  table.night(3);
+  table.day(3);
+  table.vote(1, execution, 5, false);
+  assert.deepEqual([counts(table, 2), table.state(3)], [[7], "alive"]);
+  table.vote(1, exile, 5, false);
+  assert.deepEqual([counts(table, 2), table.state(2), table.state(8)], [[8], "alive", "alive"]);
+  table.reload();
+  assert.deepEqual(counts(table, 2, 3), [8, 8]);
 });
 
 test("set alive by hand on the day of the execution itself, the day's next edit executes them again", async (t) => {

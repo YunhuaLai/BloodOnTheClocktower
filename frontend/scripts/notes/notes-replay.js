@@ -1,5 +1,5 @@
 // Of our own modules only the deduction's: the notes page's all import this one.
-import { countAliveForDay, createDayExecutionRules, findDayRecord } from "../deduction/day-records.js";
+import { countAliveForDay, createDayExecutionRules, findDayRecord, resolveDayExiles } from "../deduction/day-records.js";
 import { isDeadStatus } from "../deduction/deaths.js";
 import { isAliveDuringDay } from "../deduction/timeline.js";
 
@@ -78,35 +78,58 @@ const dayIndex = dayNumber => phaseIndex({ phaseType:"day", phaseNumber:Number(d
 const appliedEntries = game => [...list(game.autoExecutionApplied),...list(game.autoExileApplied)];
 const isEntryOf = (entry, player) => Number(entry.seat) === Number(player?.seat);
 
+// Whether `player` has lived since phase `index`, when they were dead: alive now, or known to have been in between.
+// Whoever is dead again (or 「?」 now) has to have been seen alive, or it may only be the date of the same death that was
+// changed by hand.
+function hasLivedSince(game, player, index) {
+  if (player.status === "alive") return true;
+  if (isDeadStatus(player.status) && phaseIndex(player.death) <= index) return false;
+  return (
+    // The votes of a later day killed them, so they were alive by then.
+    appliedEntries(game).some(entry => isEntryOf(entry,player) && entry.changedStatus === true && dayIndex(entry.dayNumber) > index) ||
+    Object.entries(game.phaseSnapshots || {}).some(([at,snapshot]) =>
+      Number(at) > index && list(snapshot?.players).some(p => p.id === player.id && p.status === "alive"))
+  );
+}
+
 // Whether whoever an entry of autoExecutionApplied / autoExileApplied is about has come back to life since.
 // Nothing is stored for it: syncAutoExecutionStatuses (notes-day-records.js) leaves everybody it has an entry for
 // dead, so whoever is alive in a later phase was brought back. Such an entry is kept as it is, and neither its day
 // nor an earlier one can kill the player again. On the day itself nobody has come back yet: its votes still decide.
-// Whoever died again (or is 「?」 now) has to have been seen alive in between, or it may only be the date of the
-// same death that was changed by hand. An entry from before the changedStatus flag says nothing of the kind: it
-// is worked out again as ever, and has the flag from then on.
+// An entry from before the changedStatus flag says nothing of the kind: it is worked out again as ever, and has the
+// flag from then on.
 export function isEntryOver(game, entry) {
   const player = game.players.find(p => isEntryOf(entry,p));
   const day = dayIndex(entry.dayNumber);
-  if (!player || typeof entry.changedStatus !== "boolean" || phaseIndex(actualPhase(game)) <= day) return false;
-  if (player.status === "alive") return true;
-  if (isDeadStatus(player.status) && phaseIndex(player.death) <= day) return false;
-  return (
-    // The votes of a later day killed them, so they were alive by then.
-    appliedEntries(game).some(other => isEntryOf(other,player) && other.changedStatus === true && dayIndex(other.dayNumber) > day) ||
-    Object.entries(game.phaseSnapshots || {}).some(([at,snapshot]) =>
-      Number(at) > day && list(snapshot?.players).some(p => p.id === player.id && p.status === "alive"))
-  );
+  return Boolean(player) && typeof entry.changedStatus === "boolean" && phaseIndex(actualPhase(game)) > day && hasLivedSince(game,player,day);
 }
 
-// Whether a player who has come back since an execution or exile was still dead on day `dayNumber`, by the
-// snapshot of that day: living again has cleared their death, and without this the thresholds of the days they
-// were dead would rise, and whoever was executed on one of them come back as well.
+// Whether the death `then` in a snapshot was the work of the votes. An entry without the flag may be either.
+function isDeadByVotes(snapshot, then) {
+  if (then.status === "executed") return list(snapshot.autoExecutionApplied).some(entry => isEntryOf(entry,then) && entry.changedStatus !== false);
+  // Snapshots do not have autoExileApplied, but they have the votes.
+  return then.death?.cause === "exile" && resolveDayExiles(snapshot,findDayRecord(snapshot,then.death.phaseNumber))
+    .some(exile => exile.exiled && Number(exile.seat) === Number(then.seat));
+}
+
+// Whether a player who has come back since was dead on day `dayNumber`, by the snapshot of that day: living again has
+// cleared their death, and without this the thresholds of the days they were dead would rise, and whoever was executed
+// on one of them come back as well.
+// Somebody set alive again by hand has come back, whatever killed them: a death marked by mistake cannot be told from
+// one that was undone, so the user sets the alive count of its days. Somebody the votes killed and no longer kill was
+// never dead: their entry is gone.
 export function wasDeadOnDay(game, player, dayNumber) {
   const day = dayIndex(dayNumber);
-  if (!appliedEntries(game).some(entry => isEntryOf(entry,player) && dayIndex(entry.dayNumber) < day && isEntryOver(game,entry))) return false;
-  const then = phaseIndex(actualPhase(game)) > day && list(game.phaseSnapshots?.[day]?.players).find(p => p.id === player.id);
-  return Boolean(then) && isDeadStatus(then.status) && isAliveDuringDay(then,dayNumber) === false;
+  const snapshot = phaseIndex(actualPhase(game)) > day && game.phaseSnapshots?.[day];
+  const then = list(snapshot?.players).find(p => p.id === player?.id);
+  if (!isDeadStatus(then?.status)) return false;
+  // A death without a phase counts as dead unless it was that day's execution, as in countAliveForDay.
+  const alive = isAliveDuringDay(then,dayNumber) ?? (then.status === "executed" &&
+    list(snapshot.autoExecutionApplied).some(entry => isEntryOf(entry,then) && dayIndex(entry.dayNumber) >= day));
+  if (alive) return false;
+  return isDeadByVotes(snapshot,then)
+    ? appliedEntries(game).some(entry => isEntryOf(entry,player) && dayIndex(entry.dayNumber) < day && isEntryOver(game,entry))
+    : hasLivedSince(game,player,day);
 }
 
 const structuredTypes = new Set(["seat","player","role","number","boolean","choice","team","character_type","status"]);
