@@ -118,3 +118,47 @@ test("the same characters have one jinx between them", () => {
 
   assert.deepEqual([...byCharacters.values()].filter((ids) => ids.length > 1), SAME_CHARACTERS_TWO_RULES);
 });
+
+// 推理按名字找角色时在整个资料库里找、取第一个（frontend/scripts/deduction/observations.js 的 getRoleByName：
+// 名字、en、englishName、id 去掉首尾空格并转小写后相等）。两个角色同名时，排在后面的那个永远找不到：
+// 说书人记下的「2、3 号里有共情者」会指向别的板子里的同名角色，玩家的真话就被当成假话。
+// 所以已上架板子里的角色，按名字要能找回它自己；给角色改名（包括改错别字）前先跑这一条。
+// 下面是在这条测试之前就已经找不回自己的，修好一个就从这里删掉一个。
+const FOUND_UNDER_ANOTHER_ROLE = new Map([
+  ["r280", "r1037"], // s033 三神谜题的「战车」和 r1037「战车」同名（两个不同的角色）
+  ["r4131", "r110"], // s045 言出法随的「俑匠」和 r110「俑匠」同名（同一个角色的两份）
+]);
+
+test("a character on a published script is the one its name finds", async () => {
+  const data = await compile();
+  const normalize = (value) => String(value || "").trim().toLowerCase();
+  const firstNamed = new Map();
+  for (const role of data.roles) {
+    for (const value of [role.name, role.en, role.englishName, role.id]) {
+      const key = normalize(value);
+      if (key && !firstNamed.has(key)) {
+        firstNamed.set(key, role.id);
+      }
+    }
+  }
+
+  const rolesById = new Map(data.roles.map((role) => [role.id, role]));
+  const lost = new Map();
+  for (const script of data.scripts.filter(isPublished)) {
+    for (const id of [...(script.roleIds || []), ...(script.travellerIds || []), ...(script.fabledIds || [])]) {
+      const role = rolesById.get(id);
+      assert.ok(role, `${script.id} lists ${id}, which is not a character`);
+      const found = firstNamed.get(normalize(role.name));
+      if (found !== id) {
+        lost.set(id, found);
+      }
+    }
+  }
+
+  assert.ok(rolesById.size > 3000 && firstNamed.get("共情者") === "r005", "the whole library is searched");
+  assert.deepEqual(
+    [...lost].sort(),
+    [...FOUND_UNDER_ANOTHER_ROLE].sort(),
+    "新出现的：这个角色和排在它前面的角色同名了；少了的：已经修好，把它从 FOUND_UNDER_ANOTHER_ROLE 里删掉",
+  );
+});

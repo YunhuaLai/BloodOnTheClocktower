@@ -259,14 +259,17 @@ function normalizeOfficialInput(filePath) {
     throw new Error("官方 JSON 顶层必须是数组。");
   }
 
+  // 名字首尾的空格不是名字的一部分：集石导出的文件里有「俑匠 」「 末日预言官」这样的条目，原样导入就对不上
+  // 资料库里已有的同名角色，会再造出一个只差空格的重复角色。板子名同理。
+  const trimName = (entry) => (typeof entry?.name === "string" ? { ...entry, name: entry.name.trim() } : entry);
   const meta = parsed.find((entry) => entry.id === "_meta");
-  const roles = parsed.filter((entry) => entry.id !== "_meta");
+  const roles = parsed.filter((entry) => entry.id !== "_meta").map(trimName);
 
   if (!meta) {
     throw new Error("官方 JSON 缺少 _meta 条目。");
   }
 
-  return { meta, roles };
+  return { meta: trimName(meta), roles };
 }
 
 function collectOfficialJsonFiles(inputPath) {
@@ -774,9 +777,9 @@ function stripHtml(value) {
 
 // 「官方 JSON」说的是文件格式，不是出处：集石上的板子绝大多数是玩家自己写的。以前导入时一律标成「官方剧本」，
 // 八百多个民间板子因此标错。现在只看作者一栏：写着具体的人或社团的，按民间剧本标；没写作者的，或者作者一栏
-// 像官方的（官方机构，或 TPI 成员署名——后者算不算官方由站长定），不替人判断，留空（页面显示「未分级」），
-// 等核对过出处的人填。
-const OFFICIAL_AUTHOR_PATTERN = /官方|\bTP[IX]\b|Pandemonium|clocktower con|\bBen\b|Evin Donohoe/i;
+// 像官方的（官方机构，或游戏作者、TPI 成员署名——后者算不算官方由站长定），不替人判断，留空（页面显示「未分级」），
+// 等核对过出处的人填。人名要写全：单独一个「Ben」可能是任何人（Ben & Jams、Ben Jammin 都是玩家）。
+const OFFICIAL_AUTHOR_PATTERN = /官方|\bTP[IX]\b|Pandemonium|clocktower con|Steven Medway|Ben Burns|Evin Donohoe/i;
 
 function getImportedScriptLabels(author) {
   const name = String(author || "").trim();

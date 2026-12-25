@@ -3,7 +3,10 @@ const path = require("node:path");
 const yaml = require("js-yaml");
 
 const ROOT_DIR = path.resolve(__dirname, "..", "..");
-const LIBRARY_DIR = path.join(ROOT_DIR, "backend", "data", "library");
+// 和 backend/data/library.js 一样认 BOTC_LIBRARY_DIR：测试拿一份临时资料库来真的跑一次导入，不碰仓库里的 YAML。
+const LIBRARY_DIR = process.env.BOTC_LIBRARY_DIR
+  ? path.resolve(process.env.BOTC_LIBRARY_DIR)
+  : path.join(ROOT_DIR, "backend", "data", "library");
 const SCRIPTS_DIR = path.join(LIBRARY_DIR, "scripts");
 const ROLES_DIR = path.join(LIBRARY_DIR, "roles");
 const JINXES_DIR = path.join(LIBRARY_DIR, "jinxes");

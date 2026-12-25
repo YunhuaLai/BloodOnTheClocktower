@@ -67,7 +67,7 @@ npm run ability-review:audit -- --script=s001,s002,s003
 ## 资料库的模板和导入时的分级
 
 - `roles/r000-角色模板.yaml`、`scripts/s000-剧本模板.yaml` 只给人复制：`backend/data/library.js` 读资料库时跳过这两个编号，所以它们不进 `npm run build` 的产物和首页的计数。`npm run validate:data` 仍然检查这两个文件的格式，也会报出「复制后忘了改 `id`」的条目。`scripts/lib/library-io.js`（各个 `sync-*` / `audit-*` 用的）不跳过，照旧能看到模板文件。
-- 「官方 JSON」是文件格式，不是出处。`official:import` 导入新剧本时只看 `_meta.author`：写着具体的人或社团的标成 `民间自定义剧本`，没写作者或像官方的留空等人填，不会自己写 `官方剧本`。已有剧本带着 `level` 或 `tags` 的原样保留。
+- 「官方 JSON」是文件格式，不是出处。`official:import` 导入新剧本时只看 `_meta.author`：写着具体的人或社团的标成 `民间自定义剧本`，没写作者或像官方的留空等人填，不会自己写 `官方剧本`。已有剧本带着 `level` 或 `tags` 的原样保留。名字首尾的空格在读文件时去掉。`scripts/lib/library-io.js` 和 `backend/data/library.js` 一样认环境变量 `BOTC_LIBRARY_DIR`，`tests/official-import-run.test.js` 靠它在临时资料库里真的导入一次。
 
 ## 能力数据审核报告参数
 
