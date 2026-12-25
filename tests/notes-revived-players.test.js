@@ -1139,6 +1139,26 @@ test("a traveller back and exiled on the same day, then the cause of death chang
   }
 });
 
+test("a traveller exiled twice whose cause of death was changed stays alive once they are back again", async (t) => {
+  const table = await openTable(t, { travellers: 1 });
+  table.nominate(1, 8, FOUR);
+  table.night(2);
+  table.set(8, "status", "alive");
+  table.day(2);
+  table.night(3);
+  table.day(3);
+  table.nominate(3, 8, FOUR);
+  table.night(4);
+  table.set(8, "deathCause", "unknown");
+  table.nominate(3, 5);
+  assert.equal(table.state(8), "night-dead day 3");
+  table.set(8, "status", "alive");
+  table.nominate(3, 4);
+  assert.equal(table.state(8), "alive");
+  table.reload();
+  assert.equal(table.state(8), "alive");
+});
+
 test("an execution whose date was changed by hand is the work of the votes as well, also once they are back", async (t) => {
   const table = await openTable(t);
   const id = table.nominate(1, 2, FOUR);
