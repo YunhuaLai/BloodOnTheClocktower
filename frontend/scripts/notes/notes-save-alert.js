@@ -12,7 +12,7 @@ import { hasUnsavedStoryShield, storeStoryShields } from "./notes-story-shield.j
 const SAVE_ALERT_COPY = {
   "legacy-changed": {
     title: "旧版页面修改了笔记",
-    text: "这台设备上还没更新的页面在升级后又改了笔记，这些修改没有自动合并进来。可以导出旧版数据，再用「导入」恢复需要的对局（会作为新对局加入）。",
+    text: "这台设备上还没更新的页面在升级后又改了笔记，这些修改没有自动合并进来。可以导出旧版数据，再到「对局房间」点「导入备份」恢复需要的对局（会作为新对局加入）。",
   },
   upgrade: {
     title: "部分笔记需要更新应用或重新加载",

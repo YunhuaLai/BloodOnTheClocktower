@@ -74,7 +74,7 @@ function renderLegacyCleanup(cleanup) {
       <h3>旧版副本暂不清理</h3>
       <p>本机还留着 ${copies} 份旧版笔记副本（${keys}），其中 ${escapeHtml(cleanup.missing)} 局对局不在当前空间。删掉副本它们就没有了，所以先保留着。</p>
       <p>${cleanup.exportable
-          ? "可以先导出这几局，用「导入备份」加回当前空间，之后这里就能清理了。"
+          ? "可以先导出这几局，再用下面「对局备份」里的「导入备份」加回当前空间，之后这里就能清理了。"
           : "有副本读不出来，先刷新页面或更新应用再看看。"}</p>
       ${cleanup.exportable
           ? `<div class="notes-cloud-actions">

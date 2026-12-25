@@ -428,6 +428,30 @@
   justify-content: center;
 }
 
+/* 导入备份：不抢眼，和下面「登录并同步」那一行一个样子。 */
+.notes-home-import {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  font-size: 14px;
+}
+
+.notes-home-import span {
+  flex: 1 1 120px;
+  color: var(--muted);
+}
+
+.notes-home-import button {
+  min-height: 44px;
+  padding: 8px 0;
+  color: var(--red);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 700;
+}
+
 .notes-home-empty p {
   margin: 0;
   color: var(--muted);
