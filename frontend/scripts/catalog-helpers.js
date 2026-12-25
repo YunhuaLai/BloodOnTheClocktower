@@ -144,7 +144,8 @@ function getCompactLabel(item, type) {
     return escapeHtml(item.category);
   }
 
-  return escapeHtml(item.level);
+  // A script: one without a level says so, as on its own page and in the index, instead of leaving the place empty.
+  return escapeHtml(String(item.level || "").trim() || "未分级");
 }
 
 function getRoleTypeSortValue(role) {
