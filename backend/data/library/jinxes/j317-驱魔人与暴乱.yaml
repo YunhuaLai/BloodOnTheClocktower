@@ -8,7 +8,7 @@ roleNames:
   - 驱魔人
   - 暴乱
 unresolvedRoleNames: []
-rule: 如果驱魔人通过自身能力选择了暴乱，第三个白天爪牙不会变成暴乱
+rule: 如果暴乱提名并处决了驱魔人上个夜晚选择的那名玩家，善良阵营获胜。
 audience: both
 sourceScriptIds: []
 source:

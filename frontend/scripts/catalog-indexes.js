@@ -247,10 +247,50 @@ function getScriptRoleCount(script) {
   ].length;
 }
 
-function getScriptLevels() {
-  return Array.from(new Set(state.scripts.map((script) => script.level).filter(Boolean))).sort(
-    (left, right) => left.localeCompare(right, "zh-Hans-CN"),
-  );
+// What the 难度 select stands for when a script has no level. No level is called this: a level is a label in Chinese.
+const NO_SCRIPT_LEVEL = "(none)";
+
+const getScriptLevel = (script) => String(script.level || "").trim();
+
+const matchesScriptStatus = (script) =>
+  state.scriptStatusFilter === "all" || getScriptStatus(script) === state.scriptStatusFilter;
+
+/**
+ * The levels to choose from: those of the scripts with the chosen status, so that none of them finds nothing (the
+ * levels of drafts are not offered among the published scripts), and 未分级 last when one of these scripts has no level.
+ * A level chosen before that is not among them (the status was changed, or the page was left and opened again) goes
+ * back to 全部难度, here, so that the list and the select always say the same.
+ */
+function getScriptLevelOptions() {
+  const levels = new Set(state.scripts.filter(matchesScriptStatus).map(getScriptLevel));
+  const named = [...levels].filter(Boolean).sort((left, right) => left.localeCompare(right, "zh-Hans-CN"));
+  const options = [
+    { value: "all", label: "全部难度" },
+    ...named.map((level) => ({ value: level, label: level })),
+    ...(levels.has("") ? [{ value: NO_SCRIPT_LEVEL, label: "未分级" }] : []),
+  ];
+  if (!options.some((option) => option.value === state.scriptLevelFilter)) {
+    state.scriptLevelFilter = "all";
+  }
+  return options;
+}
+
+// The options each select was last given: only the select is written again, and only when they change, so the search
+// box beside it keeps its text, caret and focus.
+const shownLevelOptions = new WeakMap();
+
+function syncScriptLevelSelect() {
+  const options = getScriptLevelOptions();
+  const select = document.querySelector("#scriptLevelFilter");
+  if (!select) {
+    return;
+  }
+  const key = JSON.stringify(options);
+  if (shownLevelOptions.get(select) !== key) {
+    select.innerHTML = options.map((option) => renderOption(option, state.scriptLevelFilter)).join("");
+    shownLevelOptions.set(select, key);
+  }
+  select.value = state.scriptLevelFilter;
 }
 
 function renderOption(option, selectedValue) {
@@ -258,10 +298,7 @@ function renderOption(option, selectedValue) {
 }
 
 function renderScriptControls() {
-  const levelOptions = [
-    { value: "all", label: "全部难度" },
-    ...getScriptLevels().map((level) => ({ value: level, label: level })),
-  ];
+  const levelOptions = getScriptLevelOptions();
 
   return `
     <div class="script-tools" aria-label="板子筛选">
@@ -320,12 +357,10 @@ function getVisibleScripts() {
   const starred = document.querySelector("#scriptStars")?.checked;
   const visibleScripts = indexedScripts.filter(({ script }) => {
     if (starred && !favorites.has("script:" + script.id)) return false;
-    const status = getScriptStatus(script);
-    const matchesStatus =
-      state.scriptStatusFilter === "all" || status === state.scriptStatusFilter;
     const matchesLevel =
-      state.scriptLevelFilter === "all" || script.level === state.scriptLevelFilter;
-    return matchesStatus && matchesLevel && scriptMatchesSearch(script, query);
+      state.scriptLevelFilter === "all" ||
+      getScriptLevel(script) === (state.scriptLevelFilter === NO_SCRIPT_LEVEL ? "" : state.scriptLevelFilter);
+    return matchesScriptStatus(script) && matchesLevel && scriptMatchesSearch(script, query);
   });
 
   visibleScripts.sort((left, right) => {
@@ -363,6 +398,7 @@ export function renderScripts() {
     return;
   }
 
+  syncScriptLevelSelect();
   const visibleScripts = getVisibleScripts();
   const renderedScripts = visibleScripts.slice(0, scriptRenderLimit);
   const resultCount = document.querySelector("#scriptResultCount");

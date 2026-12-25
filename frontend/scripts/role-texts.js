@@ -28,6 +28,14 @@ const NOT_PINYIN = new Set([
   "repentance", "route", "sage", "seer", "silver", "siren", "yeti", "yin-yang-sage",
 ]);
 
+// Slugs that pass every test below and are still not a name: keyboard noise that happens to have vowels ("rsiywmx"),
+// pinyin glued to an English word ("laobing-button"), two words run together, an editor's note ("migo-redacted").
+// Only the display leaves them out: englishName itself stays, saved games find their roles by it.
+const NOT_A_NAME = new Set([
+  "afonb", "agentzero", "eruuskk", "euktds", "laobing-button", "migo-redacted", "rsiywmx", "typespeed", "vasgsjakd",
+  "wushirens", "yhuguyhgu",
+]);
+
 const SMALL_WORDS = new Set(["a", "an", "and", "at", "from", "in", "of", "on", "the", "to", "with"]);
 // The longest English word among the names is "extraterrestrial".
 const LONGEST_WORD = 16;
@@ -69,13 +77,19 @@ function looksLikeWord(word) {
  * many roles were imported with their author's own code or with pinyin. A name is shown only if
  * - it is made of the letters a-z and hyphens (no digits: "xitele111", "4-futureking"),
  * - each part looks like a word (looksLikeWord),
- * - it does not read as pinyin from beginning to end (isPinyin).
+ * - it does not read as pinyin from beginning to end (isPinyin),
+ * - it is not one of the slugs listed in NOT_A_NAME.
  * In doubt it is left out: an English name that also reads as pinyin has to be put into NOT_PINYIN.
  */
 export function getEnglishDisplayName(role) {
   const slug = String(role?.englishName || "").trim();
   const words = slug.split("-");
-  if (!/^[a-z]+(?:-[a-z]+)*$/.test(slug) || !words.every((word) => SMALL_WORDS.has(word) || looksLikeWord(word)) || isPinyin(words)) {
+  if (
+    !/^[a-z]+(?:-[a-z]+)*$/.test(slug) ||
+    NOT_A_NAME.has(slug) ||
+    !words.every((word) => SMALL_WORDS.has(word) || looksLikeWord(word)) ||
+    isPinyin(words)
+  ) {
     return "";
   }
 

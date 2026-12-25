@@ -586,9 +586,10 @@ function buildTermPage(id, catalog, detailsMissing) {
         ${
           detailsMissing
             ? renderDetailsMissing(detailsMissing)
-            : `${detailBlock("怎么理解", detail.howItWorks)}
-               ${detailBlock("常见误区", detail.commonMistakes)}
-               ${detailBlock("实战提示", detail.examples)}`
+            : // 没有内容的小节整节不出现（和角色页一样），不留一个标题加「暂无资料。」。
+              `${renderMaybeDetailBlock("怎么理解", detail.howItWorks)}
+               ${renderMaybeDetailBlock("常见误区", detail.commonMistakes)}
+               ${renderMaybeDetailBlock("实战提示", detail.examples)}`
         }
       </article>
 

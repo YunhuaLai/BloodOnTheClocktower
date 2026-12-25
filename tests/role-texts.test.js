@@ -37,6 +37,26 @@ test("an author's code, pinyin or keyboard noise is no English name", async () =
   assert.equal(getEnglishDisplayName({ name: "Mirror", englishName: "mirror" }), "", "the name itself is English");
 });
 
+test("a slug that passes for a word and is none is listed, and only left out of the display", async () => {
+  const { getEnglishDisplayName } = await loading;
+  const { roles } = getEncyclopediaData();
+  // On published scripts: 队长 was shown as "Rsiywmx", 俑匠 as "Laobing Button", 米-戈 as "Migo Redacted".
+  const noise = {
+    r435: "wushirens", r493: "agentzero", r499: "typespeed", r500: "yhuguyhgu", r703: "rsiywmx", r705: "vasgsjakd",
+    r708: "afonb", r711: "euktds", r716: "eruuskk", r2952: "migo-redacted", r4131: "laobing-button",
+  };
+  for (const [id, englishName] of Object.entries(noise)) {
+    const role = roles.find((item) => item.id === id);
+    // The slug stays as it is: saved games find the role by it.
+    assert.equal(role?.englishName, englishName, id);
+    assert.equal(getEnglishDisplayName(role), "", id);
+  }
+  // Words like them are still shown.
+  for (const [englishName, shown] of [["agent", "Agent"], ["speed-typist", "Speed Typist"], ["button", "Button"]]) {
+    assert.equal(getEnglishDisplayName({ name: "角色", englishName }), shown);
+  }
+});
+
 test("English names that also read as pinyin are known", async () => {
   const { getEnglishDisplayName } = await loading;
   for (const [englishName, shown] of [["sage", "Sage"], ["pixie", "Pixie"], ["fang-gu", "Fang Gu"], ["kazali", "Kazali"], ["banshee", "Banshee"]]) {

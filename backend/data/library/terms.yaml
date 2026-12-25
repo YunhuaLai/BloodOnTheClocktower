@@ -21,8 +21,7 @@ terms:
         - 把白天只当作聊天时间，忘记用提名和投票创造信息。
         - 过早结束讨论，导致夜晚信息无法被交叉验证。
         - 死亡玩家忘记自己还能参与发言。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - night
       - nomination
@@ -53,8 +52,7 @@ terms:
         - 把所有死亡都直接归因于恶魔。
         - 忘记首夜与其他夜晚的行动顺序不同。
         - 没有记录夜晚异常，导致白天无法复盘。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - first-night
       - other-night
@@ -83,8 +81,7 @@ terms:
         - 把设置效果拖到游戏开始后才临时决定。
         - 忘记设置类角色可能改变人数配置。
         - 没有记录设置来源，导致后续复盘难以解释。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - grimoire
       - ability
@@ -112,8 +109,7 @@ terms:
         - 开局信息一出就直接定死身份。
         - 忘记部分角色只在首夜行动。
         - 说书人临场才决定关键信息，导致局面失衡。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - night
       - information
@@ -144,8 +140,7 @@ terms:
         - 沿用首夜顺序处理后续夜晚。
         - 漏掉死亡触发型角色。
         - 没有区分当晚行动和前一晚遗留效果。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - night
       - death
@@ -173,8 +168,7 @@ terms:
         - 看到矛盾信息就把玩家直接打成邪恶。
         - 以为中毒一定会产生明显错误结果。
         - 忘记中毒的时间点会影响哪些能力。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - drunk
       - information
@@ -201,8 +195,7 @@ terms:
         - 把醉酒和角色阵营混为一谈。
         - 认为醉酒信息一定完全相反。
         - 忘记醉酒可能只持续一段时间。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - poisoned
       - information
@@ -230,8 +223,7 @@ terms:
         - 只看能力强弱，不看触发时机。
         - 忽略能力可能被醉酒或中毒影响。
         - 把能力解释成玩家可以自由选择的所有行为。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - first-night
       - other-night
@@ -258,8 +250,7 @@ terms:
         - 只相信角色给出的数字或是非结果。
         - 把所有矛盾都归因于有人说谎。
         - 没有记录信息来源和时间点。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - poisoned
       - drunk
@@ -287,8 +278,7 @@ terms:
         - 把提名只当作攻击，不用来测试信息。
         - 害怕提名导致白天没有可分析投票。
         - 忽略谁在关键时刻发起或回避提名。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - day
       - vote
@@ -315,8 +305,7 @@ terms:
         - 只看谁说了什么，不看谁投了什么。
         - 死亡玩家过早浪费唯一投票。
         - 忽略恶魔或爪牙可能通过投票伪装善良。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - nomination
       - execution
@@ -342,8 +331,7 @@ terms:
         - 因为怕错而长期不处决。
         - 把夜晚死亡和白天处决触发混淆。
         - 处决后不复盘投票与发言。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - day
       - vote
@@ -370,8 +358,7 @@ terms:
         - 死亡后就不再参与讨论。
         - 把所有死亡都归因于恶魔。
         - 忘记死亡玩家只剩一次有效投票。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - alive
       - dead-vote
@@ -399,8 +386,7 @@ terms:
         - 忽略死亡后相邻关系或目标范围变化。
         - 看到没死人就只归因于保护。
         - 没有关注残局存活人数。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - death
       - protected
@@ -427,8 +413,7 @@ terms:
         - 死亡后忘记自己还能投一次。
         - 太早使用死票导致残局缺票。
         - 没有记录哪些死亡玩家已经投过有效票。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - death
       - vote
@@ -454,8 +439,7 @@ terms:
         - 把所有无死亡都归功于保护角色。
         - 忘记保护可能只针对特定死亡来源。
         - 公开保护路线后让邪恶方轻松绕开。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - night
       - death
@@ -483,8 +467,7 @@ terms:
         - 把角色类型等同于绝对阵营。
         - 忽略转阵营或侦测误判。
         - 只凭一个角色名判断玩家目标。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - good
       - evil
@@ -514,8 +497,7 @@ terms:
         - 认为所有善良角色都应该给正确信息。
         - 忽视外来者也有善良胜利目标。
         - 善良方互相不共享关键推理。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - alignment
       - townsfolk
@@ -542,8 +524,7 @@ terms:
         - 邪恶方只被动隐藏，不主动构造故事。
         - 爪牙只顾自己活，不帮恶魔。
         - 善良方认为邪恶玩家一定会投票一致。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - alignment
       - minion
@@ -570,8 +551,7 @@ terms:
         - 镇民一跳身份就被全桌无条件相信。
         - 忽略镇民能力可能失效。
         - 只保护强信息位，忽略残局角色。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - good
       - ability
@@ -596,8 +576,7 @@ terms:
         - 把外来者当作不可信或不重要。
         - 只看外来者声明，不看配置数量。
         - 忘记外来者也需要参与推理和投票。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - good
       - drunk
@@ -623,8 +602,7 @@ terms:
         - 爪牙只追求自己不被处决。
         - 善良方忽略爪牙能力导致的信息污染。
         - 把所有异常都归到恶魔身上，漏掉爪牙。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - evil
       - demon
@@ -650,8 +628,7 @@ terms:
         - 只按死亡数量判断恶魔类型。
         - 处决疑似恶魔后停止推理。
         - 忽略恶魔可能转移或被爪牙保护。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - evil
       - minion
@@ -680,8 +657,7 @@ terms:
         - 把说书人当作善良方或邪恶方队友。
         - 说书人给信息只追求迷惑，而不考虑可推理性。
         - 玩家忘记向说书人确认规则细节。
-      examples:
-        - 这是通用规则词，适合先理解概念，再结合具体角色查看。
+      examples: []
     relatedTermIds:
       - grimoire
       - information
@@ -704,8 +680,7 @@ terms:
         - 说书人不及时更新状态标记。
         - 忘记记录一次性能力是否已使用。
         - 让玩家看到不该公开的信息。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - storyteller
       - poisoned
@@ -730,8 +705,7 @@ terms:
         - 把干扰项当成说书人随意欺骗。
         - 一次命中就直接处决候选人。
         - 忽略干扰项也可能帮助解释矛盾信息。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - information
       - poisoned
@@ -755,8 +729,7 @@ terms:
         - 把疯狂理解成不能说某个词。
         - 玩家机械重复一句话，缺少真实说服行为。
         - 说书人用疯狂惩罚玩家的正常推理空间。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - execution
       - storyteller
@@ -783,8 +756,7 @@ terms:
         - 把旅行者当作普通角色完全同等处理。
         - 没有提前说明旅行者阵营和流放规则。
         - 用旅行者打乱新手局节奏。
-      examples:
-        - 这是通用规则词，适合先理解概念，再结合具体角色查看。
+      examples: []
     relatedTermIds:
       - alignment
       - storyteller
@@ -807,8 +779,7 @@ terms:
         - 把传奇角色当成普通玩家角色记录。
         - 没有在开局前说明传奇角色的影响。
         - 用传奇角色掩盖原本应该由剧本设计解决的问题。
-      examples:
-        - 这是通用规则词，适合先理解概念，再结合具体角色查看。
+      examples: []
     relatedTermIds:
       - storyteller
       - ability
@@ -832,8 +803,7 @@ terms:
         - 忘记检查当前剧本是否触发相克规则。
         - 把相克规则当作单个角色的普通能力。
         - 临场才解释相克规则，导致玩家无法预期结算方式。
-      examples:
-        - 这是通用规则词，适合先理解概念，再结合具体角色查看。
+      examples: []
     relatedTermIds:
       - ability
       - storyteller
@@ -856,8 +826,7 @@ terms:
         - 把流放误当成处决触发。
         - 没有说明为什么要流放旅行者。
         - 把旅行者死亡、流放和普通处决混在一起记录。
-      examples:
-        - 这是通用规则词，适合先理解概念，再结合具体角色查看。
+      examples: []
     relatedTermIds:
       - traveler
       - execution
@@ -880,8 +849,7 @@ terms:
         - 把镇长当作普通无信息镇民。
         - 残局前没有确认存活人数和胜负条件。
         - 所有夜晚异常都强行解释为镇长效果。
-      examples:
-        - 可以在关联角色的详情页里看到这个关键词如何影响实际局面。
+      examples: []
     relatedTermIds:
       - alive
       - demon
