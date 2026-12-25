@@ -227,6 +227,7 @@ function registrationView(view, seat, mode) {
     evilSeatSet: evil,
     minionSeatSet: minion,
     demonSeatSet: demon,
+    registeredSeat: target,
     isView: true,
   };
 }
@@ -239,6 +240,19 @@ function drunkView(view, seat) {
   return view.sides
     ? eachSide(view, (side) => drunkView(side, seat))
     : { ...view, isView: true, drunkSeat: Number(seat) };
+}
+
+/**
+ * A view where `seat` holds the character `role` of their own team, whatever they claim. A minion who has
+ * become the demon no longer holds the minion's.
+ */
+function characterView(view, seat, role) {
+  if (view.sides) {
+    return eachSide(view, (side) => characterView(side, seat, role));
+  }
+  return role.type === "minion" && !view.minionSeatSet.has(Number(seat))
+    ? view
+    : { ...view, isView: true, character: { seat: Number(seat), role } };
 }
 
 function hasEvil(world, seat) {
@@ -258,6 +272,7 @@ function formatSeatList(seats) {
 }
 
 export {
+  characterView,
   drunkView,
   formatSeatList,
   generateWorlds,

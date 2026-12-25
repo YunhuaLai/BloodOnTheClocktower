@@ -1,27 +1,29 @@
 // Cheapest cover of a Problem (explain-problem.js): the incremental solver State with its validity
 // rules, a greedy cover, and branch and bound with a per-seat lower bound and a node budget.
 import { COSTS, SOLVER_NODE_LIMIT } from "./costs.js";
-import { doubtedSeats, hypothesisCost, isSeatWide } from "./explain-problem.js";
+import { doubtedSeats, hypothesisCost, isFree, isSeatWide } from "./explain-problem.js";
 import { assignHolders, countSeats, seatMask } from "./holders.js";
 
-// How a hypothesis counts in the lower bound. CROSS (a global rule, a poisoning of several players) may
-// cover failures of any seat; DRUNK is seat-wide for its own seat and may cover others' failures too.
+// How a hypothesis counts in the lower bound. CROSS (a global rule, a poisoning of several players, somebody
+// who conceals a character) may cover failures of any seat; DRUNK is seat-wide for its own seat and may cover
+// others' failures too.
 const [SINGLE, HERRING, WIDE, NIGHT, CROSS, DRUNK] = [0, 1, 2, 3, 4, 5];
 
 function groupOf(hypothesis) {
-  if (hypothesis.kind === "drunk") {
+  const { kind, shared, price } = hypothesis;
+  if (kind === "drunk") {
     return DRUNK;
   }
-  if (hypothesis.kind === "rule" || hypothesis.shared) {
+  if (kind === "rule" || kind === "liar" || shared || (kind === "holder" && price > 0)) {
     return CROSS;
   }
-  if (hypothesis.kind === "herring") {
+  if (kind === "herring") {
     return HERRING;
   }
   if (isSeatWide(hypothesis)) {
     return WIDE;
   }
-  return hypothesis.kind === "poison" ? NIGHT : SINGLE;
+  return kind === "poison" ? NIGHT : SINGLE;
 }
 
 // Gives each distinct key a number, from 0; -1 for no key.
@@ -58,10 +60,12 @@ class ProblemIndex {
       item.candidates.forEach((candidate) => this.covers[candidate].push(index));
       item.when?.forEach((condition) => this.exposes[condition].push(index));
       this.itemSeat[index] = seats.numberOf(item.seat);
-      this.itemObservation[index] = observations.numberOf(item.observation);
+      // One hypothesis covers everything about one observation, or about one player who cannot be who they claim.
+      this.itemObservation[index] = observations.numberOf(item.observation ?? item.claimant);
     });
 
     this.group = new Uint8Array(count);
+    this.isDrunk = new Uint8Array(count);
     this.seat = new Int32Array(count);
     this.price = new Float64Array(count);
     // What a hypothesis uses up or takes, see State.
@@ -73,13 +77,14 @@ class ProblemIndex {
     this.holders = new Int32Array(count);
     this.holding = new Int32Array(count);
     this.target = new Int32Array(count);
-    // The good players it says are outsiders behind a townsfolk claim, as bits: the drunk, or the liars
-    // next to a demon that poisons the nearest townsfolk.
+    // The good players it says are outsiders behind a townsfolk claim, as bits: the drunk, the liars next to a
+    // demon that poisons the nearest townsfolk, or the holder of an outsider that information names.
     this.concealed = new Int32Array(count);
     // The players marked sober that it says were not, as bits.
     this.doubted = new Int32Array(count);
     hypotheses.forEach((hypothesis, index) => {
       this.group[index] = groupOf(hypothesis);
+      this.isDrunk[index] = hypothesis.kind === "drunk" || hypothesis.isDrunk ? 1 : 0;
       this.seat[index] = seats.find(hypothesis.seat);
       this.price[index] = isRuledOut(hypothesis, problem) ? Infinity : hypothesisCost(hypothesis);
       this.limit[index] = limits.numberOf(hypothesis.limit);
@@ -144,7 +149,9 @@ class State {
     this.chosen = new Uint8Array(problem.hypotheses.length);
     this.covered = new Int32Array(problem.items.length);
     this.cost = 0;
+    // The drunks behind a townsfolk claim, and all of them.
     this.drunks = 0;
+    this.allDrunks = 0;
     // The players the chosen hypotheses say are concealed outsiders, as bits, and what remove() puts back.
     this.outsiders = 0;
     this.outsidersBefore = [];
@@ -300,11 +307,12 @@ class State {
       return 0;
     }
 
-    const { price, group, limit, demon, source, target, concealed } = this.index;
+    const { price, group, isDrunk, limit, demon, source, target, concealed } = this.index;
     if (
       price[index] === Infinity ||
       (limit[index] >= 0 && this.limits[limit[index]] > 0) ||
       (group[index] === DRUNK && this.drunks >= this.problem.maxDrunks) ||
+      (isDrunk[index] && this.allDrunks >= this.problem.drunkRoles) ||
       (concealed[index] && countSeats(this.outsiders | concealed[index]) > this.problem.outsiderRoom) ||
       (demon[index] >= 0 && this.demonCount > 0 && !this.demons[demon[index]]) ||
       (source[index] >= 0 && this.liesWith(index) === Infinity)
@@ -324,13 +332,14 @@ class State {
 
   // Counts (step 1) or uncounts (step -1) what a chosen hypothesis uses up or takes.
   occupy(index, step) {
-    const { group, limit, demon, target, covers } = this.index;
+    const { group, isDrunk, limit, demon, target, covers } = this.index;
     covers[index].forEach((item) => {
       this.covered[item] += step;
     });
     if (group[index] === DRUNK) {
       this.drunks += step;
     }
+    this.allDrunks += isDrunk[index] ? step : 0;
     if (limit[index] >= 0) {
       this.limits[limit[index]] += step;
     }
@@ -489,13 +498,30 @@ class State {
     return bound;
   }
 
+  // The chosen hypotheses, and the free holders there is still room for: information that something else
+  // explains, such as a drunk source, holds all the same if it can.
   chosenIndexes() {
+    const added = this.problem.items.flatMap(({ truths = [], when = [] }) => {
+      if (truths.some((index) => this.chosen[index]) || !when.every((index) => this.chosen[index])) {
+        return [];
+      }
+      const index = truths.find(
+        (candidate) =>
+          isFree(this.problem, candidate) && this.marginal(candidate) === 0 && this.exposures(candidate).size === 0,
+      );
+      if (index === undefined) {
+        return [];
+      }
+      this.add(index, 0);
+      return [index];
+    });
     const indexes = [];
     this.chosen.forEach((flag, index) => {
       if (flag) {
         indexes.push(index);
       }
     });
+    added.reverse().forEach((index) => this.remove(index, 0));
     return indexes;
   }
 
@@ -597,10 +623,17 @@ class State {
     );
     const exposers = new Map();
     exposed.forEach((seats, position) => {
-      const side = index.demon[reach[position]] >= 0 ? "demon" : "drunk";
+      const isDemon = index.demon[reach[position]] >= 0;
+      const isDrunk = index.group[reach[position]] === DRUNK;
       seats?.forEach((cost, seat) => {
-        const counts = exposers.get(seat) || { demon: 0, drunk: 0 };
-        counts[side] = side === "demon" ? 1 : Math.min(counts.drunk + 1, drunksLeft);
+        const counts = exposers.get(seat) || { demon: 0, drunk: 0, holder: 0 };
+        if (isDemon) {
+          counts.demon = 1;
+        } else if (isDrunk) {
+          counts.drunk = Math.min(counts.drunk + 1, drunksLeft);
+        } else {
+          counts.holder += 1;
+        }
         exposers.set(seat, counts);
       });
     });
@@ -619,8 +652,8 @@ class State {
       exposed[position]?.forEach((cost, seat) => {
         // One hypothesis may answer everything contradicted at a seat: those that may contradict it
         // together share its cost.
-        const { demon, drunk } = exposers.get(seat);
-        const share = cost / (demon + drunk);
+        const { demon, drunk, holder } = exposers.get(seat);
+        const share = cost / (demon + drunk + holder);
         saved -= touched & (1 << seat) ? share : Math.max(0, share - bounds[seat]);
       });
       if (saved <= 0) {

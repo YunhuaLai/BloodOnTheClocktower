@@ -39,6 +39,7 @@
 | 检查推理画像（有待改项时退出码为 1） | `npm run deduction:check` | `node scripts/sync-deduction-profiles.js --check` |
 | 写入推理画像 | `npm run deduction:sync` | `node scripts/sync-deduction-profiles.js --write` |
 | 审计推理画像覆盖情况 | `npm run deduction:audit` | `node scripts/audit-deduction-profiles.js` |
+| 用每日推理的题考世界线推理，看真相排第几（只出报告） | `npm run deduction:exam -- [--worst]` | `node scripts/audit-deduction-puzzles.mjs [--worst]` |
 | 按剧本收录数审计能力数据审核进度 | `npm run ability-review:audit -- [--script=s001]` | `node scripts/audit-ability-review.js [--script=s001]` |
 | 检查已审核角色残留的 needsReview | `npm run review-flags:check` | `node scripts/sync-review-flags.js` |
 | 清除已审核角色残留的 needsReview | `npm run review-flags:sync` | `node scripts/sync-review-flags.js --write` |
@@ -156,5 +157,6 @@ npm run ability-review:audit -- --script=s001,s002,s003
 - `lib/deduction-profile-inference.js`：笔记页推理画像推断。
 - `lib/ability-review.js`：审核状态判断、源文本 hash、审核报告用的字段检查。
 - `lib/puzzle-story.mjs`：编一局暗流涌动，让每个人照规则开口，得到一道题和它的真相（出题和测试用）。
+- `lib/puzzle-game.mjs`：把每日推理的一道题写成对局记录（考世界线推理和测试用）。
 
 新增可直接运行的维护程序时，放在 `scripts/` 顶层并补充 npm script；只有被两个以上命令复用的逻辑才放进 `scripts/lib/`。
