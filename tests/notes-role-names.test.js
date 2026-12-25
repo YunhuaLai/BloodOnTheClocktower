@@ -193,6 +193,21 @@ test("统计和成就：旧名字的那几局和现名的算在一起", async (t
   const games = [played("共情着"), played("共情者")];
   assert.deepEqual([...summarize(games, catalog).characters.values()].map(({ label, count }) => [label, count]), [["共情者", 2]]);
   assert.equal(collectFacts({ games, catalog }).roles, 1);
+
+  // 全库里还有暗流涌动的「共情者」：看这一局是哪个板子的，图鉴里标过「玩过」的也不会再算一个。
+  const inScript = games.map((game) => ({ ...game, scriptMode: "script", scriptId: "s037" }));
+  const club = { book: { r4127: "玩过" } };
+  assert.equal(collectFacts({ games: inScript, catalog: roles, scripts, club }).roles, 1);
+  assert.equal(collectFacts({ games: inScript, catalog: roles, scripts, club: { book: { r005: "玩过" } } }).roles, 2);
+  const custom = [{ ...games[1], scriptMode: "custom", customRoleIds: ["r4127"] }];
+  assert.equal(collectFacts({ games: custom, catalog: roles, scripts, club }).roles, 1);
+  // 猜没猜中恶魔也按这一局的角色看：全库里排在前面的「甲」是镇民，这个板子里的是恶魔。
+  const pair = [{ id: "x1", name: "甲", type: "townsfolk" }, { id: "x2", name: "甲", type: "demon" }];
+  const own = [{ id: "sx", name: "某板子", roleIds: ["x2"] }];
+  const guessed = { ...played("甲"), scriptMode: "script", scriptId: "sx", phaseSnapshots: { 5: { players: [{ id: "a", guessedRole: "甲" }] } } };
+  assert.equal(collectFacts({ games: [guessed], catalog: pair, scripts: own }).demonHits, 1);
+  assert.equal(summarize([guessed], pair, false, own).hits, 1);
+  assert.equal(summarize([guessed], pair).hits, 0, "不知道是哪个板子时取第一个");
 });
 
 test("改过名字的旅行者：读存档时仍在本局里，玩家的座位表也带着他", async (t) => {

@@ -46,7 +46,7 @@ export function club(root,space,games){
  function achievements(){
   let facts,result;
   const compute=(saved,today)=>{
-   facts=collectFacts({games:current,club:saved,catalog:state.roles,friends:friendCount()});
+   facts=collectFacts({games:current,club:saved,catalog:state.roles,scripts:state.scripts,friends:friendCount()});
    result=computeAchievements(facts,saved,today);
   };
   try{

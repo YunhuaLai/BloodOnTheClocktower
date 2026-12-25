@@ -6,7 +6,7 @@
 // 解锁是永久的：条件满足的那天记进 unlocked，之后删了对局也不会收回。
 import { isDeadStatus } from "../deduction/deaths.js";
 import { indexRolesByName } from "../deduction/role-names.js";
-import { judgement } from "../statistics/summary.js";
+import { judgement, rolesOfGame } from "../statistics/summary.js";
 import { cleanUnlocked, isDay, solvedPuzzleDays } from "./store.js";
 
 const list = value => Array.isArray(value) ? value : [];
@@ -103,9 +103,10 @@ function longestDayStreak(days) {
   return best;
 }
 
-// games：对局笔记；club：成长档案（每日推理 days 和 puzzles、角色图鉴 book）；catalog：角色目录；friends：常用玩家人数。
-export function collectFacts({ games = [], club = {}, catalog = [], friends = 0 } = {}) {
-  const roles = indexRolesByName(list(catalog));
+// games：对局笔记；club：成长档案（每日推理 days 和 puzzles、角色图鉴 book）；catalog：角色目录；
+// scripts：板子目录（同名的角色看是哪个板子的）；friends：常用玩家人数。
+export function collectFacts({ games = [], club = {}, catalog = [], scripts: allScripts = [], friends = 0 } = {}) {
+  const everyRole = indexRolesByName(list(catalog));
   const facts = {
     games: 0, storyteller: 0, scripts: 0, classics: 0, bigTable: 0,
     wins: 0, goodWins: 0, evilWins: 0, winStreak: 0, deadWins: 0, demonWins: 0, turned: 0,
@@ -130,6 +131,7 @@ export function collectFacts({ games = [], club = {}, catalog = [], friends = 0 
 
     const self = players.find(p => p?.seat === game.selfSeat);
     if (!self) continue;
+    const roles = rolesOfGame(game, everyRole, list(catalog), list(allScripts));
     const truth = list(game.settlement?.players);
     const winner = game.settlement?.winner;
     if (team(winner) && Array.isArray(game.players) && judgement(game, truth, roles, game.furthestPhase || game) === true) facts.demonHits++;
@@ -151,9 +153,9 @@ export function collectFacts({ games = [], club = {}, catalog = [], friends = 0 
     if (roles.get(text(row.finalRole) || text(row.initialRole))?.type === "demon") facts.demonWins++;
   }
   for (const [id, status] of Object.entries(club?.book && typeof club.book === "object" ? club.book : {})) {
-    if (status === "玩过" && roles.has(id)) played.add(roles.get(id).id);
+    if (status === "玩过" && everyRole.has(id)) played.add(everyRole.get(id).id);
   }
-  const types = new Set([...played].map(id => roles.get(id)?.type));
+  const types = new Set([...played].map(id => everyRole.get(id)?.type));
   facts.scripts = scripts.size;
   facts.classics = [...scripts].filter(id => ["s001", "s002", "s003"].includes(id)).length;
   facts.winStreak = longestRun(results.sort((a, b) => a.at - b.at).map(r => r.won));

@@ -21,7 +21,7 @@ export function recordAchievements({ space = getNotesSpaceId(), games = ensureNo
   let fresh = [];
   try {
     updateClub(clubKey(space), club => {
-      const facts = collectFacts({ games, club, catalog: state.roles, friends: friendCount(space) });
+      const facts = collectFacts({ games, club, catalog: state.roles, scripts: state.scripts, friends: friendCount(space) });
       const result = computeAchievements(facts, club, localDay());
       fresh = result.fresh;
       return fresh.length ? { ...club, unlocked: result.unlocked } : club;

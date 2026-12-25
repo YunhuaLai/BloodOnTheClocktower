@@ -1,3 +1,4 @@
+import { getClaimRoleOptions, getGameScript } from "../deduction/claims.js";
 import { indexRolesByName } from "../deduction/role-names.js";
 
 const list = value => Array.isArray(value) ? value : [];
@@ -12,6 +13,14 @@ function bump(map, label, won) {
     if (won) row.wins++;
   }
   map.set(label,row);
+}
+
+// 按名字认这一局里的角色：不同板子有同名的角色，先找本局能用的，再找全库（every，全库的 indexRolesByName）。
+export function rolesOfGame(game, every, catalog, scripts) {
+  const hasPool = game.scriptMode === "custom" || getGameScript(game,{ scripts });
+  const own = indexRolesByName(hasPool ? getClaimRoleOptions(game,{ roles:catalog, scripts }) : []);
+  const get = name => own.get(name) || every.get(name);
+  return { get, has:name => Boolean(get(name)) };
 }
 
 // 结束阶段保存的「我的推测」是否猜中恶魔：true / false；身份不完整或推测不唯一时为 null。成就（achievements/catalog.js）也用它。
@@ -29,8 +38,8 @@ export function judgement(game, truth, roles, end) {
   return guesses[0].id === actual[0].id;
 }
 
-export function summarize(games, catalog, storyteller = false) {
-  const roles = indexRolesByName(catalog);
+export function summarize(games, catalog, storyteller = false, scripts = []) {
+  const everyRole = indexRolesByName(catalog);
   const stats = { count:0, excluded:0, wins:0, known:0, nominations:0, votes:0, targets:0,
     deaths:0, survival:0, rounds:0, guesses:0, hits:0, good:0,
     scripts:new Map(), characters:new Map(), teams:new Map(), partners:new Map(), pairs:new Map() };
@@ -39,6 +48,7 @@ export function summarize(games, catalog, storyteller = false) {
     const winner = game.settlement?.winner;
     if (!game.endedAt || !team(winner)) { stats.excluded++; continue; }
     stats.count++;
+    const roles = rolesOfGame(game,everyRole,catalog,scripts);
     if (winner === "good") stats.good++;
     const players = list(game.players);
     const self = !storyteller && players.find(p => p.seat === game.selfSeat);
