@@ -6,6 +6,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { createListeners, fakeRealtime } = require("./realtime");
+const { removeTempDirectory } = require("./temp-directory.js");
 
 const CODE = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const ACCOUNT = "11111111-1111-4111-8111-111111111111";
@@ -24,11 +25,11 @@ function copyScripts(name) {
   }
   return copies.get(name);
 }
-after(() => {
+after(async () => {
   for (const directory of copies.values()) {
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true, maxRetries: 5 });
+    await removeTempDirectory(resolved);
   }
 });
 

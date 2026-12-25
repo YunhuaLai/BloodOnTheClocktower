@@ -15,6 +15,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 // A stand-in for routes/notes.js that records what the router asks of it. Its top-level await lets a
 // test hold the import open (gate) to navigate while it is still loading; fail makes it throw then.
@@ -80,7 +81,7 @@ async function loadRouter(t, { withRoute = true } = {}) {
   state.catalog.homeLoaded = true;
   const router = await load("router.js");
 
-  t.after(() => {
+  t.after(async () => {
     global.document = previous.document;
     global.window = previous.window;
     if (previous.navigator === undefined) {
@@ -89,7 +90,7 @@ async function loadRouter(t, { withRoute = true } = {}) {
     delete globalThis.__notesRoute;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   return { app, idle, listeners, routeFile, router, state, calls: globalThis.__notesRoute };
 }

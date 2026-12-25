@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const roles = [
   { id: "r001", name: "洗衣妇", type: "townsfolk", englishName: "washerwoman" },
@@ -58,13 +59,13 @@ async function loadFrontend(t) {
     story: await load("notes/notes-storyteller-render.js"),
     setupActions: await load("notes/notes-setup-actions.js"),
   };
-  t.after(() => {
+  t.after(async () => {
     modules.notes.flushNotesState();
     global.document = previousDocument;
     global.window = previousWindow;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   modules.state.roles = roles.map((role) => ({ ...role }));
   modules.state.scripts = [];

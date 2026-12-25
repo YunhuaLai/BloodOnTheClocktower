@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 test("acquired abilities preserve identity, phased history, drafts, backups and source separation", async (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-acquired-"));
@@ -24,13 +25,13 @@ test("acquired abilities preserve identity, phased history, drafts, backups and 
   const playerActions = await load("notes/notes-player-actions.js");
   const model = await load("notes/notes-acquired-abilities.js");
   const { renderAcquiredAbilities } = await load("notes/notes-acquired-render.js");
-  t.after(() => {
+  t.after(async () => {
     notes.flushNotesState();
     global.document = previousDocument;
     global.window = previousWindow;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   const role = (id, name, result, target = []) => ({
     id, name, type: "townsfolk", ability: "测试能力",

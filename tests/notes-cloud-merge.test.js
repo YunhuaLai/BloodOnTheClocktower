@@ -4,6 +4,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { after, test } = require("node:test");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 let directory;
 const originalDocument = global.document;
@@ -19,10 +20,10 @@ const frontend = (async () => {
   return { ...merge, normalizeGame };
 })();
 
-after(() => {
+after(async () => {
   global.document = originalDocument;
   if (directory && path.resolve(directory).startsWith(path.resolve(os.tmpdir()) + path.sep)) {
-    fs.rmSync(directory, { force: true, recursive: true });
+    await removeTempDirectory(directory);
   }
 });
 

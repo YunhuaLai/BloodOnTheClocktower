@@ -4,10 +4,11 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 test("offline QR and a separate anonymous identity survive room reconnects", async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),"rooms-"));
-  t.after(() => fs.rmSync(dir,{ recursive:true, force:true }));
+  t.after(() => removeTempDirectory(dir));
   fs.writeFileSync(path.join(dir,"package.json"),'{"type":"module"}');
   for (const file of ["rooms/guest.js","rooms/guest-store.js","rooms/guest-letters.js","rooms/guest-own.js","rooms/guest-votes.js","rooms/push.js","rooms/guest-lobby.js","live-channel.js","notes/notes-storyteller-tap-guard.js","rooms/qr.js","routes/board.js","utils.js","cloud-config.js"]) {
     fs.mkdirSync(path.dirname(path.join(dir,file)),{ recursive:true });

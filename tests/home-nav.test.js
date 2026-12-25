@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 async function loadHome(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-home-nav-"));
@@ -38,12 +39,12 @@ async function loadHome(t) {
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
   const modules = { home: await load("catalog-home.js"), router: await load("router.js"), navLinks };
-  t.after(() => {
+  t.after(async () => {
     global.document = previousDocument;
     global.window = previousWindow;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   return modules;
 }

@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 // A nomination of a traveller is an exile: not an execution, a threshold of half of all players (dead
 // and travellers included), support open to the dead without spending their dead vote, and a
@@ -56,13 +57,13 @@ async function loadFrontend(t) {
     deathRender: await load("notes/notes-death-render.js"),
     timeline: await load("notes/notes-timeline-render.js"),
   };
-  t.after(() => {
+  t.after(async () => {
     modules.notes.flushNotesState();
     global.document = previousDocument;
     global.window = previousWindow;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   modules.state.roles = [{ id: "r-thief", name: "测试窃贼", englishName: "Test Thief", type: "traveller" }];
   modules.notes.ensureNotesState();

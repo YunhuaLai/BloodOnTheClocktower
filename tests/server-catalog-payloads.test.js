@@ -9,6 +9,7 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const zlib = require("node:zlib");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "botc-server-payloads-"));
 const libraryDir = path.join(tempRoot, "library");
@@ -75,7 +76,7 @@ test.before(async () => {
 test.after(async () => {
   zlib.gzip = originalGzip;
   await new Promise((resolve) => server.close(resolve));
-  fs.rmSync(tempRoot, { recursive: true, force: true });
+  await removeTempDirectory(tempRoot);
 });
 
 function get(pathname, headers = {}) {
