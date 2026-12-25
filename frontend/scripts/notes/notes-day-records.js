@@ -14,7 +14,7 @@ import { normalizeDayNumber } from "../deduction/timeline.js";
 import { createId } from "../utils.js";
 import { getMaxSeatNumber } from "./notes-core.js";
 import { isDeadStatus, isKnownDeadVoterOnDay, normalizeDeath, normalizeGhostVoteSource } from "./notes-death.js";
-import { isEntryOver, wasDeadOnDay } from "./notes-replay.js";
+import { isEntryOver, wasDeadOnDay, withKnownDeaths } from "./notes-replay.js";
 
 // Day records and the execution rules live in ../deduction/day-records.js, shared with the
 // deduction: the same normal form (normalizeDayRecords) and the same rules. The notes page adds what
@@ -308,7 +308,7 @@ function applyAutoExiles(game, kept, isBackSince) {
 
 const byDay = (left, right) => left.dayNumber - right.dayNumber;
 const hasEntry = (entries, dayNumber, seat) =>
-  entries.some((entry) => entry.dayNumber === dayNumber && Number(entry.seat) === Number(seat));
+  entries.some((entry) => Number(entry.dayNumber) === Number(dayNumber) && Number(entry.seat) === Number(seat));
 
 // Keeps the players' statuses in step with the day records: the automatic executions (the execution
 // rules) and the exiles (a traveller whose exile reached its threshold dies). Whoever has come back to life
@@ -326,6 +326,10 @@ export function syncAutoExecutionStatuses(game) {
   // Told before anything is undone: that brings players back as well.
   game.autoExecutionApplied = previous;
   game.autoExileApplied = previousExiles;
+  return withKnownDeaths(game, () => workOutStatuses(game, previous, previousExiles));
+}
+
+function workOutStatuses(game, previous, previousExiles) {
   const isOver = (entry) => isEntryOver(game, entry);
   const keptExecutions = previous.filter(isOver);
   const keptExiles = previousExiles.filter(isOver);

@@ -77,59 +77,154 @@ export function advance(game, target, summary) {
 const dayIndex = dayNumber => phaseIndex({ phaseType:"day", phaseNumber:Number(dayNumber) });
 const appliedEntries = game => [...list(game.autoExecutionApplied),...list(game.autoExileApplied)];
 const isEntryOf = (entry, player) => Number(entry.seat) === Number(player?.seat);
-
-// Whether `player` has lived since phase `index`, when they were dead: alive now, or known to have been in between.
-// Whoever is dead again (or 「?」 now) has to have been seen alive, or it may only be the date of the same death that was
-// changed by hand.
-function hasLivedSince(game, player, index) {
-  if (player.status === "alive") return true;
-  if (isDeadStatus(player.status) && phaseIndex(player.death) <= index) return false;
-  return (
-    // The votes of a later day killed them, so they were alive by then.
-    appliedEntries(game).some(entry => isEntryOf(entry,player) && entry.changedStatus === true && dayIndex(entry.dayNumber) > index) ||
-    Object.entries(game.phaseSnapshots || {}).some(([at,snapshot]) =>
-      Number(at) > index && list(snapshot?.players).some(p => p.id === player.id && p.status === "alive"))
-  );
-}
+const sameDay = (left, right) => Number(left) === Number(right);
+const { countAliveForDay:countAliveThen, resolveDayExecution } = createDayExecutionRules({ getDayRecord:findDayRecord, wasDeadOnDay });
 
 // Whether whoever an entry of autoExecutionApplied / autoExileApplied is about has come back to life since.
 // Nothing is stored for it: syncAutoExecutionStatuses (notes-day-records.js) leaves everybody it has an entry for
 // dead, so whoever is alive in a later phase was brought back. Such an entry is kept as it is, and neither its day
 // nor an earlier one can kill the player again. On the day itself nobody has come back yet: its votes still decide.
-// An entry from before the changedStatus flag says nothing of the kind: it is worked out again as ever, and has the
-// flag from then on.
+// Whoever died again (or is 「?」 now) has to have been seen back in between, or it may only be the date of the same
+// death that was changed by hand. An entry from before the changedStatus flag says nothing of the kind: it is
+// worked out again as ever, and has the flag from then on.
 export function isEntryOver(game, entry) {
   const player = game.players.find(p => isEntryOf(entry,p));
   const day = dayIndex(entry.dayNumber);
-  return Boolean(player) && typeof entry.changedStatus === "boolean" && phaseIndex(actualPhase(game)) > day && hasLivedSince(game,player,day);
+  if (!player || typeof entry.changedStatus !== "boolean" || phaseIndex(actualPhase(game)) <= day) return false;
+  if (player.status === "alive") return true;
+  if (isDeadStatus(player.status) && phaseIndex(player.death) <= day) return false;
+  return (
+    // The votes of a later day killed them, so they were alive by then.
+    appliedEntries(game).some(other => isEntryOf(other,player) && other.changedStatus === true && dayIndex(other.dayNumber) > day) ||
+    wasSeenBack(game,player,entry.dayNumber)
+  );
 }
 
-// Whether the death `then` in a snapshot was the work of the votes. An entry without the flag may be either.
-function isDeadByVotes(snapshot, then) {
-  if (then.status === "executed") return list(snapshot.autoExecutionApplied).some(entry => isEntryOf(entry,then) && entry.changedStatus !== false);
-  // Snapshots do not have autoExileApplied, but they have the votes.
-  return then.death?.cause === "exile" && resolveDayExiles(snapshot,findDayRecord(snapshot,then.death.phaseNumber))
-    .some(exile => exile.exiled && Number(exile.seat) === Number(then.seat));
+// Whether that day or a later phase ended with the player alive although day `dayNumber` had killed them. Alive
+// alone does not tell: so are those whose day was only written down later, or whose votes were taken back for a
+// while, but then the records of that time do not kill them.
+function wasSeenBack(game, player, dayNumber) {
+  return Object.keys(game.phaseSnapshots || {}).some(index => {
+    if (Number(index) < dayIndex(dayNumber)) return false;
+    const snapshot = game.phaseSnapshots[index];
+    const then = list(snapshot?.players).find(p => p.id === player.id);
+    return then?.status === "alive" && [...list(snapshot.autoExecutionApplied),...exilesIn(game,snapshot)]
+      .some(entry => isEntryOf(entry,then) && sameDay(entry.dayNumber,dayNumber));
+  });
 }
 
-// Whether a player who has come back since was dead on day `dayNumber`, by the snapshot of that day: living again has
-// cleared their death, and without this the thresholds of the days they were dead would rise, and whoever was executed
-// on one of them come back as well.
-// Somebody set alive again by hand has come back, whatever killed them: a death marked by mistake cannot be told from
-// one that was undone, so the user sets the alive count of its days. Somebody the votes killed and no longer kill was
-// never dead: their entry is gone.
+// The entries autoExileApplied had at a snapshot, which does not have them: they follow from its votes, by the seats
+// of that time. changedStatus: by the death it has for them. Kept for each snapshot, which is never changed in place
+// (savePhase): every question about a day asks for them again.
+const snapshotExiles = new WeakMap();
+function exilesIn(game, snapshot) {
+  const known = snapshotExiles.get(snapshot);
+  if (known?.playerCount === game.playerCount) return known.exiles;
+  const then = { ...snapshot, playerCount:game.playerCount };
+  const exiles = list(snapshot.dayRecords).flatMap(record => resolveDayExiles(then,record).filter(exile => exile.exiled).map(exile => {
+    const { death } = then.players.find(p => isEntryOf(exile,p)) || {};
+    return { dayNumber:record.dayNumber, seat:exile.seat, changedStatus:death?.cause === "exile" && phaseIndex(death) === dayIndex(record.dayNumber) };
+  }));
+  snapshotExiles.set(snapshot,{ playerCount:game.playerCount, exiles });
+  return exiles;
+}
+
+// The game as it stood at the end of an earlier phase: its snapshot, and those before it.
+function gameAt(game, index) {
+  const snapshot = game.phaseSnapshots[index];
+  return { ...pick(snapshot,"players dayRecords autoExecutionApplied"), autoExileApplied:exilesIn(game,snapshot), playerCount:game.playerCount,
+    furthestPhase:{ phaseType:index % 2 ? "day" : "night", phaseNumber:Math.floor(index / 2) },
+    phaseSnapshots:Object.fromEntries(Object.entries(game.phaseSnapshots).filter(([at]) => Number(at) < index)) };
+}
+
+// The days whose votes the death of `player` in `game` is the work of: the sync would take it back with them. None
+// for a death that was set by hand.
+function getKillingDays(game, player) {
+  const isExile = player.death?.cause === "exile";
+  if (player.status !== "executed" && !isExile) return [];
+  const entries = list(isExile ? game.autoExileApplied : game.autoExecutionApplied).filter(entry => isEntryOf(entry,player) && !isEntryOver(game,entry));
+  // One without the flag may be about somebody dead already: only a death that looks exactly like it counts. An exile
+  // is told by its cause alone, also once its date was changed by hand.
+  return entries.some(entry => isExile || (entry.changedStatus ?? phaseIndex(player.death) === dayIndex(entry.dayNumber)))
+    ? entries.map(entry => entry.dayNumber) : [];
+}
+
+// The deaths `player` has come back from, as last known before that: { at, then }, the last phase that ended with
+// them dead and the player as they were then. A date corrected or a death written down later is in it, while
+// the snapshot of the day itself may not have it yet.
+function getPastDeaths(game, player) {
+  const deaths = [];
+  let last = null;
+  const live = phaseIndex(actualPhase(game));
+  const comesBack = (state, entries) => state.status === "alive" ||
+    // Killed by the votes of a later day: they were alive by then.
+    entries.some(entry => isEntryOf(entry,state) && entry.changedStatus === true && dayIndex(entry.dayNumber) > last.at);
+  for (const index of Object.keys(game.phaseSnapshots || {}).map(Number).sort((left,right) => left - right)) {
+    const then = index <= live && list(game.phaseSnapshots[index]?.players).find(p => p.id === player.id);
+    if (!then) continue;
+    if (last && comesBack(then,[...list(game.phaseSnapshots[index].autoExecutionApplied),...exilesIn(game,game.phaseSnapshots[index])])) {
+      deaths.push(last);
+      last = null;
+    }
+    if (isDeadStatus(then.status)) last = { at:index, then };
+  }
+  if (last && comesBack(player,appliedEntries(game))) deaths.push(last);
+  return deaths;
+}
+
+// The seats the votes of a day kill as the records stand now, whoever has come back since: the executed and the
+// exiled. A day's threshold may ask for the days before it (wasDeadOnDay), and those again for the ones before
+// them: while one question is answered, each day is worked out once.
+let killedByDay = null;
+function getSeatsKilledOnDay(game, dayNumber) {
+  if (killedByDay?.has(dayNumber)) return killedByDay.get(dayNumber);
+  const isFirst = !killedByDay;
+  killedByDay ||= new Map();
+  try {
+    const record = list(game.dayRecords).find(item => sameDay(item.dayNumber,dayNumber));
+    const executed = record && !record.executedSurvived ? resolveDayExecution(game,record).seat : "";
+    const exiled = record ? resolveDayExiles(game,record).filter(exile => exile.exiled).map(exile => exile.seat) : [];
+    const seats = [executed,...exiled].filter(Boolean).map(Number);
+    killedByDay.set(dayNumber,seats);
+    return seats;
+  } finally {
+    if (isFirst) killedByDay = null;
+  }
+}
+
+// Whether a player who has come back since was dead on day `dayNumber`: living again has cleared their death, and
+// without this the thresholds of the days they were dead would rise, and whoever was executed on one of them come back
+// as well. The snapshots say when they were dead (getPastDeaths). A death by the votes has to be so by the records of
+// now as well: votes that have been corrected and no longer kill them do not count. A death set by hand does: one
+// marked by mistake cannot be told from one that was undone, so the user sets the alive count of its days.
 export function wasDeadOnDay(game, player, dayNumber) {
   const day = dayIndex(dayNumber);
-  const snapshot = phaseIndex(actualPhase(game)) > day && game.phaseSnapshots?.[day];
-  const then = list(snapshot?.players).find(p => p.id === player?.id);
-  if (!isDeadStatus(then?.status)) return false;
-  // A death without a phase counts as dead unless it was that day's execution, as in countAliveForDay.
-  const alive = isAliveDuringDay(then,dayNumber) ?? (then.status === "executed" &&
-    list(snapshot.autoExecutionApplied).some(entry => isEntryOf(entry,then) && dayIndex(entry.dayNumber) >= day));
-  if (alive) return false;
-  return isDeadByVotes(snapshot,then)
-    ? appliedEntries(game).some(entry => isEntryOf(entry,player) && dayIndex(entry.dayNumber) < day && isEntryOver(game,entry))
-    : hasLivedSince(game,player,day);
+  if (!player || phaseIndex(actualPhase(game)) <= day) return false;
+  const known = knownDeaths.get(game);
+  return (known ? known.get(player.id) || [] : getPastDeaths(game,player)).some(({ at, then }) => {
+    if (at < day) return false;
+    // A death without a phase counts as dead unless it was that day's execution, as in countAliveForDay.
+    const alive = isAliveDuringDay(then,dayNumber) ?? (then.status === "executed" &&
+      list(game.phaseSnapshots[at].autoExecutionApplied).some(entry => isEntryOf(entry,then) && dayIndex(entry.dayNumber) >= day));
+    if (alive) return false;
+    const killedOn = getKillingDays(gameAt(game,at),then);
+    return !killedOn.length || appliedEntries(game).some(entry => isEntryOf(entry,player) && dayIndex(entry.dayNumber) < day &&
+      (phaseIndex(then.death) <= dayIndex(entry.dayNumber) || killedOn.some(killer => sameDay(killer,entry.dayNumber))) &&
+      (known || isEntryOver(game,entry)) && getSeatsKilledOnDay(game,Number(entry.dayNumber)).includes(Number(player.seat)));
+  });
+}
+
+// While `work` takes the deaths by the votes back and works them out again (syncAutoExecutionStatuses), whoever it is at
+// is alive for the moment without having come back: who has is settled before. The entries the game has meanwhile are
+// the ones that are over.
+const knownDeaths = new WeakMap();
+export function withKnownDeaths(game, work) {
+  knownDeaths.set(game,new Map(list(game.players).map(p => [p.id,getPastDeaths(game,p)])));
+  try {
+    return work();
+  } finally {
+    knownDeaths.delete(game);
+  }
 }
 
 const structuredTypes = new Set(["seat","player","role","number","boolean","choice","team","character_type","status"]);
@@ -245,23 +340,21 @@ export function inputForEngine(input, engine) {
   return { ...known(input), players:input.players.map(known) };
 }
 
-// The alive counts of the days somebody back since was dead (wasDeadOnDay): the deduction only gets the players as
-// they are at `at`, and would count them as alive all along. Written into the day's record as if set by hand, which
-// the deduction reads already. A day whose count is right without it stays as it is, so the input of a game with
-// nobody back, and the digest history.js compares, do too.
-const { countAliveForDay:countAliveThen } = createDayExecutionRules({ getDayRecord:findDayRecord, wasDeadOnDay });
-function withAliveCounts(game, input, at) {
+// What the days somebody back since was dead on (wasDeadOnDay) need: the deduction only gets the players as they are
+// at `at`, and would take them to have been alive all along. Written into the day's record as if set by hand, which the
+// deduction reads already: the alive count, and that an execution of somebody dead killed nobody. A day that is right
+// without it stays as it is, so the input of a game with nobody back, and the digest history.js compares, do too.
+function withPastDeaths(game, input, at) {
   const live = isLivePhase(game,at);
-  const source = live ? game : game.phaseSnapshots?.[phaseIndex(at)];
-  if (!input.dayRecords.length || !source) return input.dayRecords;
-  // What was known at `at`. Snapshots do not have the exiles.
-  const then = { ...pick(source,"players autoExecutionApplied"), playerCount:game.playerCount, furthestPhase:phase(at),
-    autoExileApplied:list(game.autoExileApplied).filter(e => dayIndex(e.dayNumber) <= phaseIndex(at)),
-    phaseSnapshots:Object.fromEntries(Object.entries(game.phaseSnapshots || {}).filter(([index]) => Number(index) < phaseIndex(at))) };
+  if (!input.dayRecords.length || !live && !game.phaseSnapshots?.[phaseIndex(at)]) return input.dayRecords;
+  const then = live ? game : gameAt(game,phaseIndex(at));
   return input.dayRecords.map(record => {
-    if (record.aliveCount || !then.players.some(p => wasDeadOnDay(then,p,record.dayNumber))) return record;
-    const aliveCount = countAliveThen(then,record.dayNumber);
-    return aliveCount === countAliveForDay(input,record.dayNumber) ? record : { ...record, aliveCount };
+    const dead = then.players.filter(p => wasDeadOnDay(then,p,record.dayNumber));
+    if (!dead.length) return record;
+    const aliveCount = record.aliveCount || countAliveThen(then,record.dayNumber);
+    const counted = record.aliveCount || aliveCount === countAliveForDay(input,record.dayNumber) ? record : { ...record, aliveCount };
+    const { seat } = resolveDayExecution(then,counted);
+    return seat && dead.some(p => Number(p.seat) === Number(seat)) ? { ...counted, executedSurvived:true } : counted;
   });
 }
 
@@ -273,7 +366,7 @@ export function buildDeductionInput(game, options = {}) {
   // Left out when the user marked nothing: the input of such a game, and the digest history.js compares, stay the same.
   const marked = p => ["poisoned","drunk","sober"].includes(p.condition) ? pick(p,"condition") : {};
   return { ...pick(source,"scriptMode scriptId customRoleIds playerCount phaseType phaseNumber"),
-    dayRecords:withAliveCounts(game,source,options.at || game),
+    dayRecords:withPastDeaths(game,source,options.at || game),
     players:source.players.map(p => ({ ...pick(p,"seat isTraveller seatType joinedDay status death alignment tags claim roleInfo"), ...marked(p), ...joined(p) })),
     ...(departures.length ? { departures } : {}) };
 }
