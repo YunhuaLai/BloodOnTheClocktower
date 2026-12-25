@@ -5,6 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { readStoredNotes } = require("./fixtures/stored-notes.js");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 // The quick tags are 恶魔? / 爪牙? / 外来? / 冲突 / 改口. The retired 可信 / 可疑 / 信息位 / 已确认死亡 tags
 // are migrated by normalizePlayer, which both localStorage saves and imported backups go through.
@@ -45,13 +46,13 @@ async function loadFrontend(t, storage = new Map()) {
     shell: await load("notes/notes-shell.js"),
     actions: await load("notes-actions.js"),
   };
-  t.after(() => {
+  t.after(async () => {
     modules.notes.flushNotesState();
     global.document = previousDocument;
     global.window = previousWindow;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   modules.state.roles = [];
   modules.notes.ensureNotesState();

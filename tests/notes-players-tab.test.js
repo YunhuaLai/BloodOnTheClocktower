@@ -5,6 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { readStoredNotes } = require("./fixtures/stored-notes.js");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 // 总览 and 玩家 merged into one 玩家 tab: list (default) / roundtable views, one player sheet, edits saved as made.
 
@@ -44,13 +45,13 @@ async function loadFrontend(t, storage = new Map()) {
     shell: await load("notes/notes-shell.js"),
     actions: await load("notes-actions.js"),
   };
-  t.after(() => {
+  t.after(async () => {
     modules.notes.flushNotesState();
     global.document = previousDocument;
     global.window = previousWindow;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true, maxRetries: 3 });
+    await removeTempDirectory(resolved);
   });
   modules.state.roles = [];
   modules.notes.ensureNotesState();

@@ -5,6 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { readStoredNotes } = require("./fixtures/stored-notes.js");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 // Deleting a nomination can be undone: 撤销 puts it back as it was (id, place, seats, votes, createdAt)
 // and the day's execution, statuses and ghost votes follow. Only the latest deletion is kept, in the
@@ -65,13 +66,13 @@ async function loadFrontend(t) {
     actions: await load("notes-actions.js"),
     gameActions: await load("notes/notes-game-actions.js"),
   };
-  t.after(() => {
+  t.after(async () => {
     modules.notes.flushNotesState();
     global.document = previousDocument;
     global.window = previousWindow;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   modules.state.roles = [];
   modules.notes.ensureNotesState();

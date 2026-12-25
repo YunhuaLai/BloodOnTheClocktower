@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const GUEST_KEY = "botc-game-notes-v3:guest";
 const PENDING_KEY = "botc-game-notes-v3:pending";
@@ -51,11 +52,11 @@ async function loadFrontend(t, entries = []) {
   };
   console.warn = () => {};
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
-  t.after(() => {
+  t.after(async () => {
     global.window = originalWindow;
     global.document = originalDocument;
     console.warn = originalWarn;
-    fs.rmSync(directory, { recursive: true, force: true });
+    await removeTempDirectory(directory);
   });
   return {
     notes: await load("notes-state.js"),

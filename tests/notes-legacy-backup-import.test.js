@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 // Backups in older formats, imported the way 导入备份 does (importNotesBackup). The fixtures are built
 // from what the code still reads (parseLegacyPhase, normalizePlayer, schema 1 and 2 envelopes, 提名 /
@@ -51,13 +52,13 @@ async function loadFrontend(t) {
     notes: await load("notes-state.js"),
     shell: await load("notes/notes-shell.js"),
   };
-  t.after(() => {
+  t.after(async () => {
     modules.notes.flushNotesState();
     global.document = previousDocument;
     global.window = previousWindow;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   modules.state.roles = [];
   modules.notes.ensureNotesState();

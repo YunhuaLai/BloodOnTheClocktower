@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 // A dead player's dead vote recorded in more than one nomination: getDeadVoteConflicts lists it, and
 // the vote grid, the nomination head (folded and open) and the day's 投票与处决 summary say so. Only a
@@ -44,13 +45,13 @@ async function loadFrontend(t) {
     actions: await load("notes-actions.js"),
     dayRecords: await load("notes/notes-day-records.js"),
   };
-  t.after(() => {
+  t.after(async () => {
     modules.notes.flushNotesState();
     global.document = previousDocument;
     global.window = previousWindow;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   modules.state.roles = [];
   modules.notes.ensureNotesState();

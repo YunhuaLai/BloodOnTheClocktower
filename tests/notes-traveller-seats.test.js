@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 // Removing a traveller moves the travellers after them up a seat; every record that points at a seat
 // must follow its player.
@@ -48,13 +49,13 @@ async function loadFrontend(t) {
     actions: await load("notes-actions.js"),
     gameActions: await load("notes/notes-game-actions.js"),
   };
-  t.after(() => {
+  t.after(async () => {
     modules.notes.flushNotesState();
     global.document = previousDocument;
     global.window = previousWindow;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   // One role whose ability form has a seat field, so role-info targets can be checked.
   modules.state.roles = [

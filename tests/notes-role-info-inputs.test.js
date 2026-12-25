@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const abilityRole = (id, name, result, target = [], type = "townsfolk") => ({
   id,
@@ -67,13 +68,13 @@ async function loadFrontend(t) {
     acquiredActions: await load("notes/notes-acquired-actions.js"),
     acquiredRender: await load("notes/notes-acquired-render.js"),
   };
-  t.after(() => {
+  t.after(async () => {
     modules.notes.flushNotesState();
     global.document = previousDocument;
     global.window = previousWindow;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   modules.state.roles = roles;
   modules.notes.ensureNotesState();

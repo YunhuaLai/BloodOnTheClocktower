@@ -4,16 +4,17 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 test("nightly role records grow once per night and remain stable through the following day", async (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-role-timing-"));
   const previousDocument = global.document;
   global.document = { querySelector: () => null };
-  t.after(() => {
+  t.after(async () => {
     global.document = previousDocument;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
@@ -78,11 +79,11 @@ test("a role that comes in later has its first-night fields on its own first nig
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-role-entry-"));
   const previousDocument = global.document;
   global.document = { querySelector: () => null };
-  t.after(() => {
+  t.after(async () => {
     global.document = previousDocument;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
@@ -144,11 +145,11 @@ test("role data: what is settled once is asked once, the nightly part keeps its 
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-role-once-"));
   const previousDocument = global.document;
   global.document = { querySelector: () => null };
-  t.after(() => {
+  t.after(async () => {
     global.document = previousDocument;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');

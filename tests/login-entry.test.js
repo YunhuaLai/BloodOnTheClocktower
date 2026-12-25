@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const ORIGIN = "http://localhost:3000";
 
@@ -60,13 +61,13 @@ async function loadFrontend(t) {
     keyboard: await load("keyboard-proxy.js"),
   };
 
-  t.after(() => {
+  t.after(async () => {
     modules.keyboard.releaseKeyboard();
     global.window = previous.window;
     global.document = previous.document;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   return modules;
 }

@@ -8,6 +8,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { readStoredNotes } = require("./fixtures/stored-notes.js");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const USER_ID = "00000000-0000-4000-8000-000000000001";
 const OTHER_USER_ID = "00000000-0000-4000-8000-000000000002";
@@ -201,7 +202,7 @@ async function loadFrontend(t, { search = "" } = {}) {
   modules.state.scripts = [];
   modules.notes.ensureNotesState();
 
-  t.after(() => {
+  t.after(async () => {
     modules.share.resetShareForTests();
     modules.cloud.resetCloudSyncForTests();
     modules.notes.flushNotesState();
@@ -210,7 +211,7 @@ async function loadFrontend(t, { search = "" } = {}) {
     global.fetch = previous.fetch;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   return modules;
 }
