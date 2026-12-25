@@ -372,7 +372,10 @@ function workOutStatuses(game, previous, previousExiles) {
 
   // Exiles first: they depend on nothing but the votes and the players, while an exile on an earlier
   // day changes how many are alive (the execution threshold) on later days.
+  // The entries go into the game as they are made: the threshold of a later day may ask whether somebody came
+  // back before it (wasDeadOnDay), and an entry made in this round can be what tells.
   const exiles = applyAutoExiles(game, keptExiles, isBackSince);
+  game.autoExileApplied = exiles;
   exiles.forEach((entry) => {
     const player = getPlayerBySeat(game, entry.seat);
     if (isDeadStatus(player?.status) && undone.has(player)) {
@@ -414,6 +417,7 @@ function workOutStatuses(game, previous, previousExiles) {
       seat: result.seat,
       changedStatus,
     });
+    game.autoExecutionApplied = [...applied];
   });
 
   undone.forEach((_, player) => {
@@ -422,7 +426,6 @@ function workOutStatuses(game, previous, previousExiles) {
   });
 
   game.autoExecutionApplied = applied.sort(byDay);
-  game.autoExileApplied = exiles;
   // Who is dead on which day may have changed: the dead votes follow.
   syncAutoGhostVotes(game);
   return applied;

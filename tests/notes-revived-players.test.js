@@ -487,6 +487,52 @@ test("changing seats takes the record along", async (t) => {
   assert.deepEqual([table.player(8).id, table.state(8)], [ids[1], "alive"]);
 });
 
+// Back and executed on that same day: only the later entry tells that they came back, also while the days in
+// between are being worked out again.
+test("back in the daytime and executed again: a day in between keeps its threshold when somebody else comes back", async (t) => {
+  const table = await openTable(t);
+  table.nominate(1, 2, FOUR);
+  table.night(2);
+  table.day(2);
+  // Six alive: three votes are just enough.
+  table.nominate(2, 3, [1, 4, 5]);
+  table.night(3);
+  table.day(3);
+  table.set(2, "status", "alive");
+  table.nominate(3, 2, FOUR);
+  table.night(4);
+  table.set(7, "status", "night-dead");
+  table.day(4);
+  // Four alive: two votes are just enough.
+  table.nominate(4, 6, [1, 4]);
+  assert.deepEqual([2, 3, 6].map(table.state), ["executed day 3", "executed day 2", "executed day 4"]);
+  table.night(5);
+  table.set(3, "status", "alive");
+  table.nominate(4, 5);
+  assert.deepEqual([2, 3, 6].map(table.state), ["executed day 3", "alive", "executed day 4"]);
+  table.reload();
+  assert.deepEqual([2, 3, 6].map(table.state), ["executed day 3", "alive", "executed day 4"]);
+});
+
+test("a traveller back in the daytime and exiled again: a day in between keeps its threshold", async (t) => {
+  const table = await openTable(t, { travellers: 1 });
+  table.nominate(1, 8, FOUR);
+  table.night(2);
+  table.set(7, "status", "night-dead");
+  table.day(2);
+  // Six alive: three votes are just enough.
+  table.nominate(2, 6, [1, 4, 5]);
+  assert.deepEqual([8, 6].map(table.state), ["night-dead day 1", "executed day 2"]);
+  table.night(3);
+  table.day(3);
+  table.set(8, "status", "alive");
+  table.nominate(3, 8, FOUR);
+  assert.deepEqual([8, 6].map(table.state), ["night-dead day 3", "executed day 2"]);
+  table.nominate(3, 5);
+  table.reload();
+  assert.deepEqual([8, 6].map(table.state), ["night-dead day 3", "executed day 2"]);
+});
+
 test("changing seats leaves the thresholds of the days they were dead", async (t) => {
   const table = await openTwoExecutions(t);
   table.set(2, "status", "alive");
@@ -643,6 +689,27 @@ test("back and executed on the same day: they were still dead on the days before
     assert.deepEqual([table.state(2), table.state(3)], ["executed day 3", "executed day 2"]);
   }
 });
+
+for (const cause of ["night", "day", "unknown"]) {
+  test(`back and executed on the same day, then the cause of death set to ${cause}: they were still dead on the days before`, async (t) => {
+    const table = await openTable(t);
+    table.nominate(1, 2, FOUR);
+    table.night(2);
+    table.day(2);
+    table.nominate(2, 3, [1, 4, 5]);
+    table.night(3);
+    table.day(3);
+    table.set(2, "status", "alive");
+    table.nominate(3, 2, FOUR);
+    table.night(4);
+    table.set(2, "deathCause", cause);
+    for (const edit of [() => {}, () => table.nominate(3, 5), () => table.nominate(3, 6), () => table.reload()]) {
+      edit();
+      assert.deepEqual(table.bothSides(1, 2), [[[7, 2, 2], [6, 3, 3]], [[7, 2, 2], [6, 3, 3]]]);
+      assert.equal(table.state(3), "executed day 2");
+    }
+  });
+}
 
 test("a night death that was moved to a later night before they came back: the days before it had them alive", async (t) => {
   const table = await openTable(t);
@@ -1028,6 +1095,48 @@ test("nor is an exile whose date was changed by hand", async (t) => {
   assert.equal(table.state(8), "alive");
   const [page, deduction] = table.bothSides(1, 2);
   assert.deepEqual([page[1], deduction], [[8, 0, 0], page], "never exiled, as far as the records say now");
+});
+
+test("a death set by hand and corrected to the exile of a later day is no revival", async (t) => {
+  const table = await openTable(t, { travellers: 1 });
+  table.night(2);
+  table.set(8, "status", "night-dead");
+  table.day(2);
+  table.nominate(2, 3, [1]);
+  table.night(3);
+  table.day(3);
+  // Dead already, so the votes change nothing: it is the user who writes the exile down.
+  table.nominate(3, 8, [1, 2, 3, 4, 5]);
+  assert.deepEqual(table.bothSides(2), [[[7, 0, 0]], [[7, 0, 0]]]);
+  table.set(8, "deathCause", "exile");
+  assert.equal(table.state(8), "night-dead day 3");
+  for (const go of [() => {}, () => table.night(4), () => table.day(4), () => table.reload()]) {
+    go();
+    assert.deepEqual(table.bothSides(2), [[[8, 0, 0]], [[8, 0, 0]]]);
+    assert.ok(aliveCounts(table.input()).every((count) => count === null));
+  }
+  assert.ok(aliveCounts(table.input(at("day", 3))).every((count) => count === null));
+});
+
+test("a traveller back and exiled on the same day, then the cause of death changed: still dead on the days before", async (t) => {
+  const table = await openTable(t, { travellers: 1 });
+  table.nominate(1, 8, FOUR);
+  table.night(2);
+  table.set(7, "status", "night-dead");
+  table.day(2);
+  // Six alive: three votes are just enough.
+  table.nominate(2, 6, [1, 4, 5]);
+  table.night(3);
+  table.day(3);
+  table.set(8, "status", "alive");
+  table.nominate(3, 8, FOUR);
+  table.night(4);
+  table.set(8, "deathCause", "unknown");
+  for (const edit of [() => {}, () => table.nominate(3, 5), () => table.nominate(3, 4), () => table.reload()]) {
+    edit();
+    assert.deepEqual(table.bothSides(2), [[[6, 6, 6]], [[6, 6, 6]]]);
+    assert.equal(table.state(6), "executed day 2");
+  }
 });
 
 test("an execution whose date was changed by hand is the work of the votes as well, also once they are back", async (t) => {

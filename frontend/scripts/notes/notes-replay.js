@@ -114,16 +114,32 @@ function wasSeenBack(game, player, dayNumber) {
 }
 
 // The entries autoExileApplied had at a snapshot, which does not have them: they follow from its votes, by the seats
-// of that time. changedStatus: by the death it has for them. Kept for each snapshot, which is never changed in place
-// (savePhase): every question about a day asks for them again.
-const snapshotExiles = new WeakMap();
+// of that time. changedStatus: by the death it has for them, unless the game's own entry says that the exile is not
+// what killed them: they were dead already, and it was the user who wrote the exile down. (Once their death is a
+// different one, the entry says so of any exile.)
 function exilesIn(game, snapshot) {
+  const exiles = readExiles(game,snapshot);
+  const unmade = list(game.autoExileApplied).filter(entry => entry.changedStatus === false);
+  if (!unmade.length) return exiles;
+  const isUnmade = exile => {
+    const { id } = snapshot.players.find(p => isEntryOf(exile,p)) || {};
+    const player = game.players.find(p => p.id === id);
+    return unmade.some(entry => isEntryOf(entry,player) && sameDay(entry.dayNumber,exile.dayNumber)) &&
+      (!isDeadStatus(player.status) || isExileOf(player.death,exile.dayNumber));
+  };
+  return exiles.map(exile => exile.changedStatus && isUnmade(exile) ? { ...exile, changedStatus:false } : exile);
+}
+const isExileOf = (death, dayNumber) => death?.cause === "exile" && phaseIndex(death) === dayIndex(dayNumber);
+
+// Kept for each snapshot, which is never changed in place (savePhase): every question about a day asks for them again.
+const snapshotExiles = new WeakMap();
+function readExiles(game, snapshot) {
   const known = snapshotExiles.get(snapshot);
   if (known && known.playerCount === game.playerCount) return known.exiles;
   const then = { ...snapshot, playerCount:game.playerCount };
   const exiles = list(snapshot.dayRecords).flatMap(record => resolveDayExiles(then,record).filter(exile => exile.exiled).map(exile => {
     const { death } = then.players.find(p => isEntryOf(exile,p)) || {};
-    return { dayNumber:record.dayNumber, seat:exile.seat, changedStatus:death?.cause === "exile" && phaseIndex(death) === dayIndex(record.dayNumber) };
+    return { dayNumber:record.dayNumber, seat:exile.seat, changedStatus:isExileOf(death,record.dayNumber) };
   }));
   snapshotExiles.set(snapshot,{ playerCount:game.playerCount, exiles });
   return exiles;
@@ -200,8 +216,7 @@ function getSeatsKilledOnDay(game, dayNumber) {
 export function wasDeadOnDay(game, player, dayNumber) {
   const day = dayIndex(dayNumber);
   if (!player || phaseIndex(actualPhase(game)) <= day) return false;
-  const known = knownDeaths.get(game);
-  return (known ? known.get(player.id) || [] : getPastDeaths(game,player)).some(({ at, then }) => {
+  return (knownDeaths.get(game)?.get(player.id) || getPastDeaths(game,player)).some(({ at, then }) => {
     if (at < day) return false;
     // A death without a phase counts as dead unless it was that day's execution, as in countAliveForDay.
     const alive = isAliveDuringDay(then,dayNumber) ?? (then.status === "executed" &&
@@ -210,13 +225,12 @@ export function wasDeadOnDay(game, player, dayNumber) {
     const killedOn = getKillingDays(gameAt(game,at),then);
     return !killedOn.length || appliedEntries(game).some(entry => isEntryOf(entry,player) && dayIndex(entry.dayNumber) < day &&
       (phaseIndex(then.death) <= dayIndex(entry.dayNumber) || killedOn.some(killer => sameDay(killer,entry.dayNumber))) &&
-      (known || isEntryOver(game,entry)) && getSeatsKilledOnDay(game,Number(entry.dayNumber)).includes(Number(player.seat)));
+      getSeatsKilledOnDay(game,Number(entry.dayNumber)).includes(Number(player.seat)));
   });
 }
 
 // While `work` takes the deaths by the votes back and works them out again (syncAutoExecutionStatuses), whoever it is at
-// is alive for the moment without having come back: who has is settled before. The entries the game has meanwhile are
-// the ones that are over.
+// is alive for the moment without having come back: who has is settled before.
 const knownDeaths = new WeakMap();
 export function withKnownDeaths(game, work) {
   knownDeaths.set(game,new Map(list(game.players).map(p => [p.id,getPastDeaths(game,p)])));
