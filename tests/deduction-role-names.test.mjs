@@ -12,6 +12,7 @@ import { getClaimedRole } from "../frontend/scripts/deduction/claims.js";
 import { extractObservations } from "../frontend/scripts/deduction/observations.js";
 import { findRoleByName, indexRolesByName, isRoleNamed, roleNamesOf } from "../frontend/scripts/deduction/role-names.js";
 import { analyzeWorlds } from "../frontend/scripts/deduction/scorer.js";
+import renamedRole from "./fixtures/renamed-role.js";
 
 const LIBRARY_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../backend/data/library");
 const loadYaml = (directory, accepts) =>
@@ -28,7 +29,7 @@ function catalogOf(scriptId) {
     const scripts = loadYaml("scripts", (name) => name.startsWith(`${scriptId}-`));
     const wanted = new Set([...scripts[0].roleIds, ...SHARED_NAMES, ...CLAIMED]);
     const roles = loadYaml("roles", (name) => wanted.has(name.split("-")[0]) || /^r0(0[1-9]|1\d|2[0-2])-/.test(name));
-    catalogs.set(scriptId, { roles, scripts });
+    catalogs.set(scriptId, { roles: renamedRole.afterRename(roles), scripts });
   }
   return catalogs.get(scriptId);
 }
@@ -102,6 +103,35 @@ test("s037 未来之主：说中了「共情者」的人说的是真话，记的
   // The answer quotes the claims and rows as they were written; everything else is the same.
   const answer = (game) => JSON.parse(JSON.stringify(analyzeWorlds(game, catalog)).replaceAll("共情着", "共情者"));
   assert.deepEqual(answer(old), answer(now), "the old name gives the same analysis");
+});
+
+test("记录存着别的板子里同名角色的编号时，按本局的角色算", () => {
+  const catalog = catalogOf("s037");
+  const count = (...values) => values.map((value, index) => night(index + 1, {}, { count: value }));
+  const recorded = (roleId) => {
+    const game = truthful("s037", "共情者");
+    game.players[2] = player(3, "共情者", ...count("0", "0"));
+    game.players[2].roleInfo.roleId = roleId;
+    return game;
+  };
+  // 改名以前，板子里没有叫「共情者」的，手打的自称认成了 r005，记录就存着它。r9999：资料里已经没有的编号。
+  for (const roleId of ["r005", "r9999", "r4127", ""]) {
+    const game = recorded(roleId);
+    assert.equal(getClaimedRole(game.players[2], game, catalog).id, "r4127", roleId);
+    assert.equal(bestCost(game, catalog), 8, "16 when he counts as another script's character");
+    assert.deepEqual(extractObservations(game, catalog).observations.filter(({ sourceSeat }) => sourceSeat === 3).map(({ value }) => value), [0, 0]);
+    analyzesTheSame(game, catalog);
+  }
+  // 还用着旧资料的设备：板子里的「共情着」就是编号说的那个人。
+  const old = { ...catalog, roles: renamedRole.beforeRename(catalog.roles) };
+  assert.equal(getClaimedRole(recorded("r4127").players[2], recorded("r4127"), old).id, "r4127");
+
+  // 编号说的是本局的角色时，照旧以编号为准；自选名单的对局只认名单里的，编号和名字都一样。
+  const game = recorded("r006");
+  assert.equal(getClaimedRole(game.players[2], game, catalog).id, "r006");
+  const custom = { ...recorded("r005"), scriptId: "", scriptMode: "custom", customRoleIds: ["r001", "r006"] };
+  assert.equal(getClaimedRole(custom.players[2], custom, catalog), null);
+  assert.equal(getClaimedRole(custom.players[2], { ...custom, customRoleIds: ["r001", "r4127"] }, catalog).id, "r4127");
 });
 
 test("旧名字下记的每一夜信息照样参与推理", () => {

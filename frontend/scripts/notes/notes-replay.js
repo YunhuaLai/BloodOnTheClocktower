@@ -1,6 +1,7 @@
 // Of our own modules only the deduction's: the notes page's all import this one.
 import { countAliveForDay, createDayExecutionRules, findDayRecord, resolveDayExiles } from "../deduction/day-records.js";
 import { isDeadStatus } from "../deduction/deaths.js";
+import { isRoleNamed } from "../deduction/role-names.js";
 import { isAliveDuringDay } from "../deduction/timeline.js";
 
 const copy = value => structuredClone(value);
@@ -242,18 +243,17 @@ export function withKnownDeaths(game, work) {
 }
 
 const structuredTypes = new Set(["seat","player","role","number","boolean","choice","team","character_type","status"]);
-function entries(rows, section) {
-  const fields = new Set(list(section?.fields).filter(f => structuredTypes.has(f.type)).flatMap(f => [f.key,...list(f.aliases)]));
+function entries(rows, roles, section) {
+  const fields = new Set(roles.flatMap(role => list(role.abilityData?.interactionSchema?.[section]?.fields)).filter(f => structuredTypes.has(f.type)).flatMap(f => [f.key,...list(f.aliases)]));
   return list(rows).map(row => Object.fromEntries(Object.entries(row || {}).filter(([k,v]) =>
     fields.has(k) && ["string","boolean","number"].includes(typeof v))));
 }
 function evidence(info, end, view, live, deduction, roles) {
-  const schema = roles.find(role => role.id === info?.roleId)?.abilityData?.interactionSchema;
   if (!info) return undefined;
   if (!Array.isArray(info.records)) return live && view === "player" ?
-    { version:2, roleId:info.roleId, targetEntries:entries(info.targetEntries,schema?.target), resultEntries:entries(info.resultEntries,schema?.result) } : undefined;
+    { version:2, roleId:info.roleId, targetEntries:entries(info.targetEntries,roles,"target"), resultEntries:entries(info.resultEntries,roles,"result") } : undefined;
   const records = info.records.filter(r => visible(r,end,view) && (!deduction || r.includeInDeduction !== false)).map(r => ({
-    ...phase(r), ...(r.claimId ? {claimId:r.claimId} : {}), targetEntries:entries(r.targetEntries,schema?.target), resultEntries:entries(r.resultEntries,schema?.result),
+    ...phase(r), ...(r.claimId ? {claimId:r.claimId} : {}), targetEntries:entries(r.targetEntries,roles,"target"), resultEntries:entries(r.resultEntries,roles,"result"),
     ...deduction ? {} : view === "public" ? { visibility:"public", publishedPhase:phase(r.publishedPhase), learnedPhase:phase(r.publishedPhase) }
       : { learnedPhase:phase(r.learnedPhase) || phase(r), estimated:!r.learnedPhase || r.estimated === true },
   }));
@@ -309,10 +309,16 @@ export function restorePhase(game, { at = phase(game), view = "player", deductio
     // Old storyteller records predate visibility flags. Their roleId can itself disclose the true role.
     const safeInfo = game.mode === "storyteller" && view === "player"
       ? { roleId:selected?.roleId, records:list(selected?.records).filter(r => r.visibility) } : selected;
-    const info = evidence(safeInfo,at,view,live,deduction,roles);
+    const recorded = roles.find(role => role.id === selected?.roleId);
+    const info = evidence(safeInfo,at,view,live,deduction,
+      recorded ? [recorded] : roles.filter(role => isRoleNamed(role,player.claim))); // an id this library does not know
     if (info?.records) info.records = info.records.filter(r => !r.claimId || r.claimId === primary?.id);
     if (deduction && info?.records) info.records.forEach(r => { delete r.claimId; });
-    if (info && (!info.records || info.records.length)) player.roleInfo = info;
+    // The record of another claim than the one shown here, or in a storyteller's game that of the true role: not to be read
+    // as this claim's (notes-role-info-owner.js).
+    const isOthers = Boolean(selected?.roleId) && !isRoleNamed(recorded,player.claim) &&
+      (game.mode === "storyteller" || (selected === owner.roleInfo && Boolean(primary) && primary.role !== owner.claim));
+    if (info && (deduction || !isOthers) && (!info.records || info.records.length)) player.roleInfo = info;
     return player;
   });
   return copy(result);

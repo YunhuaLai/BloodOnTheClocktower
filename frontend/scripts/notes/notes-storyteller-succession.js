@@ -2,8 +2,9 @@ import { isDeadStatus, normalizeDeath } from "../deduction/deaths.js";
 import { escapeHtml } from "../utils.js";
 import { isSeatField } from "./night-effects.js";
 import { getResidentPlayers } from "./notes-core.js";
-import { findOverlayRole, getTrueAlignment, isPretendAbility } from "./notes-overlay-role.js";
+import { asOverlayRole, findOverlayRole, getTrueAlignment, isPretendAbility } from "./notes-overlay-role.js";
 import { changeCharacter, copyCharacter, putBackCharacter } from "./notes-player-actions.js";
+import { ensureRoleInfoMatchesClaim } from "./notes-role-info.js";
 import { findRoleInfoRecord, phaseOrderIndex } from "./notes-role-info-records.js";
 import { getRoleByLooseName } from "./notes-storyteller-actions.js";
 import { describeDoubt, getRealRole, isKilledByStep, judgeSuccessor } from "./notes-storyteller-guide-marks.js";
@@ -63,9 +64,10 @@ const hasDiedTonight = (player, game) => {
 
 /** Whether the player has recorded choosing themselves tonight with the ability of `role`. */
 function hasChosenSelf(player, role, game) {
-  const roleInfo = role === findOverlayRole(player, (name) => getRoleByLooseName(name, game)) ? player.overlayRoleInfo : player.roleInfo;
+  const isOverlay = role === findOverlayRole(player, (name) => getRoleByLooseName(name, game));
+  const roleInfo = ensureRoleInfoMatchesClaim(isOverlay ? asOverlayRole(player, role) : { ...player, claim: player.trueRole }, game);
   const fields = (role.abilityData?.interactionSchema?.target?.fields || []).filter(isSeatField);
-  const entries = roleInfo?.roleId === role.id ? findRoleInfoRecord(roleInfo, "night", Number(game.phaseNumber))?.targetEntries || [] : [];
+  const entries = roleInfo.roleId === role.id ? findRoleInfoRecord(roleInfo, "night", Number(game.phaseNumber))?.targetEntries || [] : [];
   return entries.some((entry) => fields.some(({ key }) => (String(entry?.[key] ?? "").match(/\d+/g) || []).includes(String(player.seat))));
 }
 

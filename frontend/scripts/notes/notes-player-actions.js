@@ -1,12 +1,13 @@
 import { mainClaim } from "./notes-claim-history.js";
 import { actualPhase, phase as recordPhase } from "./notes-replay.js";
-import { clearPlayerDraft, clonePlayerForDraft, cloneRoleInfo, getActiveGame, getPlayerDraft, saveNotesState, setPlayerDraft } from "../notes-state.js";
+import { clearPlayerDraft, clonePlayerForDraft, getActiveGame, getPlayerDraft, saveNotesState, setPlayerDraft } from "../notes-state.js";
 import { noteAlignmentOptions, noteConditionOptions, noteStatusOptions, noteTagOptions, state } from "../state.js";
 import { createId, getOptionLabel } from "../utils.js";
 import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
 import { syncAutoGhostVotes } from "./notes-day-records.js";
 import { formatPhaseLabel, getPlayerLabel } from "./notes-core.js";
-import { confirmRoleChoice, ensureRoleInfoMatchesClaim, getClaimedRole, getRoleInfoNode, getRoleInfoSummary, isExclusiveField, isExclusiveValueOn } from "./notes-role-info.js";
+import { confirmRoleChoice, ensureRoleInfoMatchesClaim, getClaimedRole, getRoleInfoNode, getRoleInfoSummary, isExclusiveField, isExclusiveValueOn, keepRoleInfo } from "./notes-role-info.js";
+import { settleRoleInfo } from "./notes-role-info-owner.js";
 import { buildRoleInfoForm } from "./notes-role-info-form.js";
 import { asOverlayRole, findOverlayRole, getRoleBasedAlignment, getTrueAlignment, splitMarkers } from "./notes-overlay-role.js";
 import { getOncePhaseChoice, setOncePhaseChoice } from "./notes-role-info-once-phase.js";
@@ -32,18 +33,6 @@ function getAbilityRecordSource(game) {
     : "player";
 }
 
-/**
- * Role info for the claimed role. Edits are saved as they are typed, so while a player-mode claim does not
- * name a role yet (cleared, half typed, IME pinyin) the recorded role info is kept rather than wiped; a claim
- * that names a different role still starts that role's records afresh.
- */
-function matchRoleInfo(subject, game) {
-  if (game?.mode !== "storyteller" && subject?.claim !== undefined && !getClaimedRole(subject, game)) {
-    return cloneRoleInfo(subject.roleInfo);
-  }
-  return ensureRoleInfoMatchesClaim(subject, game);
-}
-
 export function ensurePlayerDraftForId(playerId) {
   const game = getActiveGame();
   const player = game?.players.find((item) => item.id === playerId);
@@ -57,12 +46,12 @@ export function ensurePlayerDraftForId(playerId) {
   }
 
   const draft = clonePlayerForDraft(player);
-  draft.roleInfo = matchRoleInfo(getRoleInfoSubject(draft, game), game);
+  draft.roleInfo = keepRoleInfo(getRoleInfoSubject(draft, game), game);
   setPlayerDraft(playerId, draft);
   return draft;
 }
 
-// Old (v2) role info kept under an unresolved claim is left as it is: trimming would turn it into empty v3.
+// Old (v2) role info that keepRoleInfo has left alone is left as it is: trimming would turn it into empty v3.
 function trimRoleInfoEntries(roleInfo) {
   if (!isPhasedRoleInfo(roleInfo)) {
     return roleInfo;
@@ -98,6 +87,7 @@ function updatePlayerDraftField(playerId, field, value) {
     return false;
   }
 
+  const before = draft[field];
   if (field === "condition") {
     draft.condition = noteConditionOptions.some((option) => option.value === value)
       ? value
@@ -148,8 +138,8 @@ function updatePlayerDraftField(playerId, field, value) {
     draft[field] = value;
   }
 
-  if (field === "claim") {
-    draft.roleInfo = matchRoleInfo(getRoleInfoSubject(draft, getActiveGame()), getActiveGame());
+  if (field === "claim" || field === "trueRole") {
+    settleRoleInfo(draft, field, before, getActiveGame());
   }
 
   return [
@@ -267,13 +257,13 @@ function prepareRoleInfoDraft(playerId, roleId = "") {
   }
 
   const subject = getRoleInfoSubject(draft, game);
-  draft.roleInfo = matchRoleInfo(subject, game);
   const role = getClaimedRole(subject, game);
   const abilityData = role?.abilityData;
   if (!abilityData?.abilityMeta?.recordable) {
     return null;
   }
 
+  draft.roleInfo = ensureRoleInfoMatchesClaim(subject, game);
   return { draft, game, subject, role, abilityData, roleInfo: draft.roleInfo };
 }
 
@@ -507,7 +497,7 @@ function buildPlayerSaveSummary(player, game = getActiveGame(), before = null) {
 // Comparable snapshot of everything a player edit can change; empty role-info rows do not count.
 function getPlayerEditSignature(player, game) {
   const copy = clonePlayerForDraft(player);
-  copy.roleInfo = trimRoleInfoEntries(matchRoleInfo(getRoleInfoSubject(copy, game), game));
+  copy.roleInfo = trimRoleInfoEntries(keepRoleInfo(getRoleInfoSubject(copy, game), game));
   return JSON.stringify(copy);
 }
 
@@ -542,7 +532,7 @@ export function finishPlayerEdit() {
     return false;
   }
 
-  player.roleInfo = trimRoleInfoEntries(matchRoleInfo(getRoleInfoSubject(player, game), game));
+  player.roleInfo = trimRoleInfoEntries(keepRoleInfo(getRoleInfoSubject(player, game), game));
   syncAbilityRecordsForPlayer(game, player, getAbilityRecordSource(game));
 
   game.timeline.unshift({
@@ -567,7 +557,7 @@ function commitPlayerDraft(playerId) {
   }
 
   const savedDraft = clonePlayerForDraft(draft);
-  savedDraft.roleInfo = matchRoleInfo(getRoleInfoSubject(savedDraft, game), game);
+  savedDraft.roleInfo = keepRoleInfo(getRoleInfoSubject(savedDraft, game), game);
   if (savedDraft.overlayRoleInfo && !savedDraft.overlayRoleInfo.records.length) {
     savedDraft.overlayRoleInfo = undefined;
   }

@@ -16,6 +16,7 @@ import {
   migrateRecordAliases,
   migrateRoleInfoRowsToRecords,
 } from "./notes-role-info-records.js";
+import { ownsRoleInfo } from "./notes-role-info-owner.js";
 import { acquiredPhaseIndex, findAcquiredRole, getCurrentAcquiredAbilities, getAcquiredAbilitySummary, isAcquiredAbilityActive } from "./notes-acquired-abilities.js";
 
 export function conflictsWithRoleChoice(value, choice, index) {
@@ -176,6 +177,7 @@ function toPhasedRoleInfo(roleId, rows, abilityData) {
  * Returns the player's main ability record in v3 format (phase-tagged records) for the role
  * currently claimed (or the true role when the caller passes the storyteller subject).
  * v2 rows and the legacy profile format are migrated here, because the mapping needs the role timing.
+ * Another role id than that of the claim does not empty it: see notes-role-info-owner.js.
  */
 export function ensureRoleInfoMatchesClaim(player, game = getActiveGame()) {
   const role = getClaimedRole(player, game);
@@ -186,7 +188,7 @@ export function ensureRoleInfoMatchesClaim(player, game = getActiveGame()) {
     return createEmptyRoleInfo("");
   }
 
-  if (current.roleId && current.roleId !== role.id) {
+  if (!ownsRoleInfo(player, role, game)) {
     return createEmptyRoleInfo(role.id);
   }
 
@@ -207,6 +209,15 @@ export function ensureRoleInfoMatchesClaim(player, game = getActiveGame()) {
   }
 
   return toPhasedRoleInfo(role.id, migrateLegacyRoleInfo(current, role, abilityData), abilityData);
+}
+
+/**
+ * The same record, to be saved with an edit that is not about the name: what cannot be shown (no such role here, or the
+ * record of the other identity in a storyteller's game) stays as it is stored.
+ */
+export function keepRoleInfo(player, game = getActiveGame()) {
+  const role = getClaimedRole(player, game);
+  return role && ownsRoleInfo(player, role, game) ? ensureRoleInfoMatchesClaim(player, game) : cloneRoleInfo(player?.roleInfo);
 }
 
 /** Filled rows of a v3 roleInfo in phase order (see flattenRoleInfoRecords). */

@@ -8,6 +8,7 @@ import { getDeadVoteConflicts, isExileNomination } from "./notes-day-records.js"
 import { isKnownDeadVoterOnDay } from "./notes-death.js";
 import { getAbilityPhasePlan, listPlanPhases, isRoleInfoEntryFilled } from "./notes-role-info-records.js";
 import { actualPhase, phaseIndex } from "./notes-replay.js";
+import { ownsRoleInfo } from "./notes-role-info-owner.js";
 
 const label = p => (p.phaseType === "night" ? "第" + p.phaseNumber + "夜" : "第" + p.phaseNumber + "天");
 const filled = row => [...(row.targetEntries || []), ...(row.resultEntries || [])].some(isRoleInfoEntryFilled);
@@ -21,7 +22,7 @@ function reviewActions(player,role,game,add) {
   const death = player.status === "alive" ? -1 : phaseIndex(player.death);
   const afterDeath = role?.notesRules?.afterDeath || plan.kind === "death";
   const end = phaseIndex(actualPhase(game));
-  if (!role || !meta || (player.roleInfo?.roleId && player.roleInfo.roleId !== role.id)) {
+  if (!role || !meta || !ownsRoleInfo(player,role,game)) {
     if (records.length || player.claim) add("unknown",seat,"身份或技能时点资料不足，请人工复核");
     return;
   }

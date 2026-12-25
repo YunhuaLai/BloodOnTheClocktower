@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const yaml = require("js-yaml");
 const { openGuide } = require("./fixtures/guide-page.js");
+const { afterRename } = require("./fixtures/renamed-role.js");
 
 const LIBRARY = path.resolve(__dirname, "../backend/data/library");
 const read = (directory, ids) => fs.readdirSync(path.join(LIBRARY, directory))
@@ -14,7 +15,7 @@ const read = (directory, ids) => fs.readdirSync(path.join(LIBRARY, directory))
 
 const scripts = read("scripts", new Set(["s037"]));
 // 暗流涌动的共情者排在前面，和资料库里一样。
-const roles = read("roles", new Set([...scripts[0].roleIds, "r005"]));
+const roles = afterRename(read("roles", new Set([...scripts[0].roleIds, "r005"])));
 const setup = { scriptMode: "script", scriptId: "s037", scriptName: "未来之主", playerCount: 8 };
 const row = (phaseNumber, count) =>
   ({ phaseType: "night", phaseNumber, targetEntries: [], resultEntries: [{ count }] });

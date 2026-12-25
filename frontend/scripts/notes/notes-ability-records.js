@@ -1,3 +1,4 @@
+import { isRoleNamed } from "../deduction/role-names.js";
 import { getGameScript } from "../notes-claims.js";
 import { getDayRecord } from "./notes-day-records.js";
 import { asOverlayRole, findOverlayRole } from "./notes-overlay-role.js";
@@ -135,11 +136,16 @@ export function syncAbilityRecordsForPlayer(game, player, source = "player") {
   if (overlayRole) {
     nextRecords.push(...buildAbilityRecordsForPlayer(game, player, normalizedSource, overlayRole, asOverlayRole(player, overlayRole)));
   }
-  const ownRoleIds = [role?.id, overlayRole?.id].filter(Boolean);
+  const ownRoles = [role, overlayRole].filter(Boolean);
+  // By name too: the library may know the same name by another id than when the item was written.
+  const isOwnItem = (item) => ownRoles.some((own) => own.id === item.roleId || isRoleNamed(own, item.roleName));
   const previous = new Map((game.dayRecords || []).flatMap((day) => day.abilityRecords || []).map((item) => [item.id, item]));
 
   // Whoever becomes the demon tonight (接任) has done tonight what is recorded for the character they were.
   const isPromoted = normalizedSource === "storyteller" && phaseType === "night" && role?.type === "demon" && Number(player.newRoleNight) === phaseNumber;
+
+  // A name this library does not know (it may be older or newer than the game) says nothing about what is written down.
+  const isUnknown = !role && Boolean(getRoleInfoSubject(player, normalizedSource).claim);
 
   // Rebuild this player's main-ability items from the phased records. Items of the current role are
   // replaced everywhere (this also removes copies an older version duplicated into later days);
@@ -150,7 +156,8 @@ export function syncAbilityRecordsForPlayer(game, player, source = "player") {
         item.acquiredAbilityId ||
         item.playerId !== player.id ||
         item.source !== normalizedSource ||
-        (!ownRoleIds.includes(item.roleId) &&
+        isUnknown ||
+        (!isOwnItem(item) &&
           (isPromoted || !(item.phaseType === phaseType && Number(day.dayNumber) === phaseNumber))),
     );
   }

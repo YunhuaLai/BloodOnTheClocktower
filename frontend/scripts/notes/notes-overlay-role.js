@@ -77,7 +77,7 @@ export function getShownAlignment(player, resolveRole) {
   return findOverlayRole(player, resolveRole) ? getTrueAlignment(player, resolveRole) : player.trueAlignment;
 }
 
-/** The player as their real character, for the code that reads and writes one role's ability record. */
+/** The player as their real character, for the code that reads and writes one role's ability record (isOverlay: notes-role-info-owner.js). */
 export function asOverlayRole(player, overlayRole) {
-  return { ...player, claim: overlayRole.id, trueRole: overlayRole.id, roleInfo: player.overlayRoleInfo };
+  return { ...player, claim: overlayRole.id, trueRole: overlayRole.id, roleInfo: player.overlayRoleInfo, isOverlay: true };
 }

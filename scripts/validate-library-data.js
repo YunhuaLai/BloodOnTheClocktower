@@ -292,6 +292,11 @@ function validateRoles(roles) {
 
 // Names the role had before, which saved games still hold (frontend/scripts/deduction/role-names.js).
 function validateFormerNames(role) {
+  const misspelt = Object.keys(role || {}).find((key) => /^former/i.test(key) && key !== "formerNames");
+  if (misspelt) {
+    addError(`role ${label(role)} has ${misspelt}, which nothing reads: the field is formerNames`);
+  }
+
   const names = role?.formerNames;
   if (names === undefined) {
     return;

@@ -9,6 +9,7 @@ const { buildCatalogData, buildDetailsData, buildRelated } = require("../backend
 const { buildBootstrapData, buildHomeData } = require("../backend/data/catalog-summaries");
 const { TEMPLATE_IDS, loadLibraryDataAsync, loadLibraryWithTemplates } = require("../backend/data/library");
 const { makeJinxConflictKey } = require("../scripts/lib/jinx-utils");
+const { afterRename } = require("./fixtures/renamed-role.js");
 
 const LIBRARY_DIR = path.resolve(__dirname, "../backend/data/library");
 const countYamlFiles = (directory) =>
@@ -130,18 +131,15 @@ async function searchOf(script, data) {
   return createRoleFinder({ scriptId: script.id, travellerRoleIds: script.travellerIds || [] }, data);
 }
 
-test("a character on a published script is the one its name finds there, by the names it used to have too", async () => {
-  const data = await compile();
+async function findLost(data) {
   const rolesById = new Map(data.roles.map((role) => [role.id, role]));
   const lost = [];
-  let renamed = 0;
 
   for (const script of data.scripts.filter(isPublished)) {
     const findRole = await searchOf(script, data);
     for (const id of [...(script.roleIds || []), ...(script.travellerIds || []), ...(script.fabledIds || [])]) {
       const role = rolesById.get(id);
       assert.ok(role, `${script.id} lists ${id}, which is not a character`);
-      renamed += (role.formerNames || []).length;
       for (const name of [role.name, ...(role.formerNames || [])]) {
         const found = findRole(name);
         if (found?.id !== id) {
@@ -151,12 +149,28 @@ test("a character on a published script is the one its name finds there, by the 
     }
   }
 
-  assert.ok(renamed > 0, "a renamed character is among them");
-  assert.deepEqual(lost, []);
+  return lost;
+}
+
+test("a character on a published script is the one its name finds there, by the names it used to have too", async () => {
+  const data = await compile();
+  assert.deepEqual(await findLost(data), []);
+
+  // A character may be given the name of one on another script, as long as the old name is kept.
+  const renamed = { ...data, roles: afterRename(data.roles) };
+  assert.deepEqual(renamed.roles.filter((role) => role.formerNames?.includes("共情着")).map(({ id }) => id), ["r4127"]);
+  assert.deepEqual(await findLost(renamed), []);
+
+  // On the same script it may not: whoever comes later is never found.
+  const { roleIds } = data.scripts.find(({ id }) => id === "s033");
+  const [first, second] = data.roles.filter(({ id }) => roleIds.includes(id));
+  const twice = { ...data, roles: data.roles.map((role) => (role === second ? { ...role, name: first.name } : role)) };
+  assert.ok((await findLost(twice)).includes(`s033 三神谜题：「${first.name}」是 ${second.id}，认成了 ${first.id}`));
 });
 
 test("characters that share a name are told apart by the script being played", async () => {
-  const data = await compile();
+  const compiled = await compile();
+  const data = { ...compiled, roles: afterRename(compiled.roles) };
   const scriptOf = (id) => data.scripts.find((script) => script.id === id);
   const found = async (scriptId, name) => (await searchOf(scriptOf(scriptId), data))(name)?.id;
 
@@ -168,10 +182,4 @@ test("characters that share a name are told apart by the script being played", a
   // On a script without it, the name is still found, the first one in the library.
   assert.equal(await found("s001", "共情者"), "r005");
   assert.equal(await found("s001", "战车"), "r1037");
-});
-
-test("r4127 is 共情者, and keeps the name it had", () => {
-  const role = source.roles.find(({ id }) => id === "r4127");
-  assert.equal(role.name, "共情者");
-  assert.deepEqual(role.formerNames, ["共情着"]);
 });

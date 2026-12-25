@@ -112,41 +112,23 @@ function getClaimRoleOptions(game, catalog) {
 }
 
 function getClaimedRole(playerOrClaim, game, catalog) {
-  const roleOptions = getClaimRoleOptions(game, catalog);
-  const explicitRoleId =
-    typeof playerOrClaim === "string" ? "" : String(playerOrClaim?.roleInfo?.roleId || "").trim();
-  if (explicitRoleId) {
-    const exactById = roleOptions.find(
-      (role) => role.id === explicitRoleId || role.englishName === explicitRoleId,
-    );
-    if (exactById) {
-      return exactById;
-    }
+  const [claim, storedId] =
+    typeof playerOrClaim === "string"
+      ? [playerOrClaim, ""]
+      : [playerOrClaim?.claim, String(playerOrClaim?.roleInfo?.roleId || "").trim()];
+  const findById = (roles) =>
+    storedId ? roles.find((role) => role.id === storedId || role.englishName === storedId) : null;
 
-    if (game?.scriptMode !== "custom") {
-      const fallbackById = (catalog?.roles || []).find(
-        (role) =>
-          !isFabledRole(role) &&
-          !isTravellerRole(role) &&
-          (role.id === explicitRoleId || role.englishName === explicitRoleId),
-      );
-      if (fallbackById) {
-        return fallbackById;
-      }
-    }
+  // The characters of this game first, by the id their records were kept under or by name. An id from outside the game may
+  // date from when this name still meant a character of another script.
+  const roleOptions = getClaimRoleOptions(game, catalog);
+  const own = findById(roleOptions) || findRoleByName(claim, roleOptions);
+  if (own || game?.scriptMode === "custom") {
+    return own;
   }
 
-  const claim =
-    typeof playerOrClaim === "string" ? playerOrClaim : playerOrClaim?.claim;
-  return (
-    findRoleByName(claim, roleOptions) ||
-    (game?.scriptMode === "custom"
-      ? null
-      : findRoleByName(
-          claim,
-          (catalog?.roles || []).filter((role) => !isFabledRole(role) && !isTravellerRole(role)),
-        ))
-  );
+  const others = (catalog?.roles || []).filter((role) => !isFabledRole(role) && !isTravellerRole(role));
+  return findById(others) || findRoleByName(claim, others);
 }
 
 export {

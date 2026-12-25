@@ -105,6 +105,9 @@ test("validate:data checks formerNames, the names a character had before", (t) =
   for (const wrong of [["新角色"], ["旧角色", "旧角色"]]) {
     assert.match(withNames(wrong).output, /Error: role r001 \(新角色\) formerNames repeats a name/, JSON.stringify(wrong));
   }
+  const misspelt = validate(makeLibrary(t, { "roles/r001-新角色.yaml": `${role.trimEnd()}\nformerName: [旧角色]\n` }));
+  assert.equal(misspelt.status, 1, misspelt.output);
+  assert.match(misspelt.output, /Error: role r001 \(新角色\) has formerName, which nothing reads/);
 });
 
 test("validate:data reports a copy that kept the template's id, and a missing template", (t) => {
