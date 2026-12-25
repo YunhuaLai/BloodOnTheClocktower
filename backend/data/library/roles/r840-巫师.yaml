@@ -1,10 +1,9 @@
 id: r840
 englishName: wushihsihsihsihsihsihsish
 name: 巫师
-type: outsider
+type: minion
 edition: custom
-image:
-  - https://i.postimg.cc/XYXmZnZs/processed-icon.png
+image: https://clocktower-wiki.gstonegames.com/images/archive/c/c7/20250103031516%21Wizard.png
 flavor: ''
 setup: false
 setupMeta:
@@ -14,26 +13,26 @@ setupMeta:
   identityOverlay:
     enabled: false
     shownToken: self
-    actualRoleType: outsider
+    actualRoleType: minion
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []
   setupNotes: []
-reminders: []
-remindersGlobal:
-  - 实现愿望
-  - 付出代价
-firstNightReminder: '1'
-otherNightReminder: ''
-ability: 说书人会向你许一个愿望并留下一个代价。如果愿望没有被实现，需要付出这个代价。即使你已死亡。
+reminders:
+  - ？
+  - ？
+remindersGlobal: []
+firstNightReminder: 如果有必要，让巫师的能力生效。
+otherNightReminder: 如果有必要，让巫师的能力生效。
+ability: 每局游戏限一次，你可以向说书人许愿。如果愿望被实现，可能会伴随着代价和线索。
 abilityData:
   schemaVersion: 2
   generatedFromOfficial: true
   sourceAbility:
     source: role-file
     roleId: r840
-    officialId: 16_fan
-    sourceHash: 7a0c4004b9d13acbd88e81093e709ea03f60f60d
+    officialId: wushihsihsihsihsihsihsish
+    sourceHash: a574723bcbbf108edc05b22e1f374a463a45c7d6
     sourceHashFields:
       - ability
       - type
@@ -43,47 +42,73 @@ abilityData:
       - firstNightReminder
       - otherNightReminder
   tags:
-    - 首夜
-    - 每晚
+    - 主动选择
   termIds:
-    - night
-    - first-night
-    - death
-    - outsider
+    - information
+    - minion
     - storyteller
-  abilityPattern: no_input
+  abilityPattern: manual_record
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: reviewed
     confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-26'
+      scope: 改回官方现行版（按钟楼百科和官方百科核对）
     timing:
-      phase: each_night
+      phase: special
       event: null
       frequency: once_per_game
     actor:
-      drivenBy: storyteller
+      drivenBy: player
     operations:
-      - kind: death_or_execution_effect
-    review:
-      reviewer: claude-opus-5-5
-      reviewerKind: ai
-      reviewedAt: '2026-11-23'
-      scope: 常用角色第二批审核（被 ≥30 个剧本收录）
-      note: 现有结构合理，未改动
+      - kind: learn_boolean
+        question: boolean_check
   abilityMeta:
-    pageType: no_input
-    phaseTiming: each_night
+    pageType: pick_and_record
+    phaseTiming: special
     eventTiming: null
     usagePattern: once_per_game
-    activationMode: passive
-    drivenBy: storyteller
-    recordable: false
+    activationMode: active
+    drivenBy: player
+    recordable: true
   interactionSchema:
     target:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: wish
+          type: text
+          label: 许下的愿望
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: null
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: answer
+          type: boolean
+          label: 愿望被实现
+          required: false
+          optionsSource: custom
+          options:
+            - 'yes'
+            - 'no'
+          min: null
+          max: null
+          placeholder: null
+        - key: price
+          type: text
+          label: 代价和线索
+          required: false
+          optionsSource: null
+          options: null
+          min: null
+          max: null
+          placeholder: null

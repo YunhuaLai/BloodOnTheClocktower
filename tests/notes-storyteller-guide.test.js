@@ -239,7 +239,7 @@ test("a role that comes in on a later night stands where the other nights have i
 });
 
 // 自选角色、自由模式 and boards without 夜序 have only the roles themselves to go by.
-const withNightOrderRoles = [...roles, ...["r008", "r029", "r042", "r095", "r114", "r150", "r569"].map(readRole).filter((role) => !roles.some(({ id }) => id === role.id))];
+const withNightOrderRoles = [...roles, ...["r008", "r029", "r042", "r095", "r114", "r4161", "r569"].map(readRole).filter((role) => !roles.some(({ id }) => id === role.id))];
 const tonight = async (page, change = {}) => {
   const { getNightOrderRoles } = await page.load("notes/notes-storyteller-night-order.js");
   Object.assign(page.current(), change);
@@ -250,12 +250,12 @@ const names = (items) => items.map((item) => item.role.name).join(" ");
 test("without a night order: who does not act on the first night has no step in it", async (t) => {
   const page = await openGuide(t, {
     roles: withNightOrderRoles, phase: { phaseType: "night", phaseNumber: 1 }, setup: { scriptMode: "free", playerCount: 9 },
-    seats: { 1: "小恶魔", 2: "僧侣", 3: "刺客", 4: "混沌", 5: "半兽人", 6: "守鸦人", 7: "共情者", 8: "洗衣妇", 9: "投毒者" },
+    seats: { 1: "小恶魔", 2: "僧侣", 3: "刺客", 4: "混沌", 5: "半兽人（逆天）", 6: "守鸦人", 7: "共情者", 8: "洗衣妇", 9: "投毒者" },
   });
-  // 混沌 has 「0」 for a first-night reminder, 半兽人 「1」: neither says that a 「每个夜晚*」 role acts.
+  // 混沌 has 「0」 for a first-night reminder, 半兽人（逆天） 「1」: neither says that a 「每个夜晚*」 role acts.
   assert.equal(names(await tonight(page)), "共情者 洗衣妇 投毒者");
   assert.doesNotMatch(page.app.innerHTML, /攻击一名玩家|选择除自己以外的一名玩家/);
-  assert.equal(names(await tonight(page, { phaseNumber: 2 })), "小恶魔 僧侣 刺客 混沌 半兽人 守鸦人 共情者 投毒者", "the other nights are as before");
+  assert.equal(names(await tonight(page, { phaseNumber: 2 })), "小恶魔 僧侣 刺客 混沌 半兽人（逆天） 守鸦人 共情者 投毒者", "the other nights are as before");
 });
 
 test("without a night order: a 「每个夜晚*」 role with something of its own on the first night has a step for it", async (t) => {

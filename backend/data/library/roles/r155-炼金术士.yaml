@@ -1,12 +1,11 @@
 id: r155
 englishName: alchemist
 name: 炼金术士
-type: minion
+type: townsfolk
 edition: custom
-image:
-  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/Icon_alchemist_r.png
+image: https://oss.gstonegames.com/data_file/clocktower/web/icons/alchemist.png
 flavor: 探寻地球本质。加以矫正，你将寻得秘石。黄金之上皆是红色。那是真理之冠。
-setup: true
+setup: false
 setupMeta:
   randomAssignable: true
   tokenRequired: true
@@ -14,7 +13,7 @@ setupMeta:
   identityOverlay:
     enabled: false
     shownToken: self
-    actualRoleType: minion
+    actualRoleType: townsfolk
     shownRoleTypes: []
     note: ''
   configurationAdjustments: []
@@ -22,17 +21,17 @@ setupMeta:
 reminders: []
 remindersGlobal:
   - 是炼金术士
-firstNightReminder: ''
+firstNightReminder: 唤醒炼金术士，对他展示他获得的能力所对应的爪牙角色标记。
 otherNightReminder: ''
-ability: 你拥有一个不在场的恶魔角色的能力，但你不能杀死玩家。
+ability: 你拥有一个爪牙角色的能力。当你使用能力时，说书人可能会要求你更换选择。
 abilityData:
   schemaVersion: 2
   generatedFromOfficial: true
   sourceAbility:
     source: role-file
     roleId: r155
-    officialId: 20_fan
-    sourceHash: 11ad0b58fd1f7520037e77dea5ca74c495f5b072
+    officialId: alchemist
+    sourceHash: eb6ea344a1d65e3c6182d40b5e384ef1c6f83007
     sourceHashFields:
       - ability
       - type
@@ -43,15 +42,23 @@ abilityData:
       - otherNightReminder
   tags:
     - 首夜
+    - 信息型
   termIds:
     - first-night
+    - information
+    - townsfolk
     - minion
-    - demon
-  abilityPattern: no_input
+    - storyteller
+  abilityPattern: role_info
   abilitySemantics:
     schemaVersion: 1
     reviewStatus: reviewed
     confidence: 0.9
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-26'
+      scope: 改回官方现行版（按钟楼百科和官方百科核对）
     timing:
       phase: first_night
       event: null
@@ -59,28 +66,38 @@ abilityData:
     actor:
       drivenBy: storyteller
     operations:
-      - kind: setup_modifier
-        adjustments: []
-    review:
-      reviewer: claude-opus-5-5
-      reviewerKind: ai
-      reviewedAt: '2026-11-23'
-      scope: 常用角色第二批审核（被 ≥30 个剧本收录）
-      note: 现有结构合理，未改动
+      - kind: learn_role
+        roleType: minion
   abilityMeta:
-    pageType: no_input
+    pageType: record_result_only
     phaseTiming: first_night
     eventTiming: null
     usagePattern: once
     activationMode: passive
     drivenBy: storyteller
-    recordable: false
+    recordable: true
   interactionSchema:
     target:
       repeatMode: none
       defaultRows: 0
       fields: []
     result:
-      repeatMode: none
-      defaultRows: 0
-      fields: []
+      repeatMode: once
+      defaultRows: 1
+      fields:
+        - key: role
+          type: role
+          label: 获得的爪牙能力
+          told: true
+          required: true
+          optionsSource: current_script_roles
+          options: null
+          min: null
+          max: null
+          placeholder: null
+          roleTypes:
+            - minion
+  deduction:
+    status: record_only
+    source: manual
+    label: 记录获得的能力
