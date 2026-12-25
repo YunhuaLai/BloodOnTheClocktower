@@ -532,6 +532,28 @@ test("an analysis of an earlier phase gets the days as it had them then", async 
   assert.deepEqual(aliveCounts(table.input(at("night", 4))), aliveCounts(table.input()).slice(0, 3));
 });
 
+test("an analysis of an earlier phase knows nothing of who came back or was exiled later", async (t) => {
+  const table = await openTable(t, { travellers: 1 });
+  const days = (options) => JSON.stringify(table.input(options).dayRecords);
+  table.night(2);
+  table.set(8, "status", "night-dead");
+  table.day(2);
+  table.nominate(2, 3, [1, 4, 5]);
+  table.night(3);
+  table.day(3);
+  // By then only the night of the death was corrected: the traveller was alive on day 2.
+  table.set(8, "deathPhase", "night-3");
+  const then = days();
+  assert.ok(aliveCounts(table.input()).every((count) => count === null));
+  table.night(4);
+  table.set(8, "status", "alive");
+  table.day(4);
+  table.nominate(4, 8, [1, 2, 4, 5]);
+  assert.equal(table.player(8).death.cause, "exile");
+  table.night(5);
+  assert.equal(days(at("day", 3)), then);
+});
+
 test("an alive count set by hand goes to the deduction as it is", async (t) => {
   const table = await openTable(t);
   table.nominate(1, 2, FOUR);
