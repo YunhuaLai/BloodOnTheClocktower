@@ -626,6 +626,24 @@ test("killed at night, back, and dead again: dead on the days of the first death
   assert.deepEqual(deduction, page);
 });
 
+test("back and executed on the same day: they were still dead on the days before it, also some phases later", async (t) => {
+  const table = await openTable(t);
+  table.night(2);
+  table.set(2, "status", "night-dead");
+  table.day(2);
+  table.nominate(2, 3, [1, 4, 5]);
+  table.night(3);
+  table.day(3);
+  table.set(2, "status", "alive");
+  table.nominate(3, 2, FOUR);
+  const days = [[6, 3, 3], [6, 2, 2]];
+  for (const go of [() => {}, () => table.night(4), () => table.day(4)]) {
+    go();
+    assert.deepEqual(table.bothSides(2, 3), [days, days]);
+    assert.deepEqual([table.state(2), table.state(3)], ["executed day 3", "executed day 2"]);
+  }
+});
+
 test("a night death that was moved to a later night before they came back: the days before it had them alive", async (t) => {
   const table = await openTable(t);
   table.night(2);
