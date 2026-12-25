@@ -1,3 +1,4 @@
+import "./error-report.js"; // 放在第一个：后面的模块加载时出的错也要听到
 import { startApp } from "./router.js";
 import { registerServiceWorker } from "./sw-register.js";
 import { initThemeToggle } from "./theme.js";
