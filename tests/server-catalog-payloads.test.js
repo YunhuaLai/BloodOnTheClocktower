@@ -79,15 +79,15 @@ test.after(async () => {
   await removeTempDirectory(tempRoot);
 });
 
-function get(pathname, headers = {}) {
+function get(pathname, headers = {}, method = "GET") {
   return new Promise((resolve, reject) => {
-    const request = http.request(`${baseUrl}${pathname}`, { headers }, (response) => {
+    const request = http.request(`${baseUrl}${pathname}`, { headers, method }, (response) => {
       const chunks = [];
       response.on("data", (chunk) => chunks.push(chunk));
       response.on("end", () => {
         const raw = Buffer.concat(chunks);
         const body =
-          response.headers["content-encoding"] === "gzip" ? zlib.gunzipSync(raw) : raw;
+          response.headers["content-encoding"] === "gzip" && raw.length ? zlib.gunzipSync(raw) : raw;
         resolve({ status: response.statusCode, headers: response.headers, raw, body });
       });
     });
@@ -111,6 +111,7 @@ function bumpMtime(filePath) {
 
 function expectSecurityHeaders(headers) {
   assert.match(headers["content-security-policy"], /script-src 'self'/);
+  assert.match(headers["content-security-policy"], /form-action 'self'/);
   assert.equal(headers["x-content-type-options"], "nosniff");
   assert.equal(headers["x-frame-options"], "DENY");
   assert.equal(headers["referrer-policy"], "strict-origin-when-cross-origin");
@@ -189,6 +190,28 @@ test("a matching If-None-Match gets a body-less 304 with the security and cachin
     assert.equal((await get("/api/encyclopedia", { "If-None-Match": ifNoneMatch })).status, 304, ifNoneMatch);
   }
   assert.equal((await get("/api/encyclopedia", { "If-None-Match": 'W/"stale"' })).status, 200);
+});
+
+test("HEAD answers like GET, without the body", async (t) => {
+  t.mock.method(console, "error", () => {}); // /api/health: this library has no build
+  const paths = ["home", "catalog", "encyclopedia", "roles", "roles/r001", "roles/r999", "health", "missing"];
+  for (const pathname of paths.map((name) => `/api/${name}`)) {
+    for (const encoding of ["gzip", "identity"]) {
+      const viaGet = await get(pathname, { "Accept-Encoding": encoding });
+      const viaHead = await get(pathname, { "Accept-Encoding": encoding }, "HEAD");
+      const comparable = ({ status, headers: { date, ...headers } }) => ({ status, headers });
+      assert.deepEqual(comparable(viaHead), comparable(viaGet), pathname);
+      assert.equal(Number(viaHead.headers["content-length"]), viaGet.raw.length, pathname);
+      assert.equal(viaHead.raw.length, 0, pathname);
+    }
+  }
+  const { headers } = await get("/api/catalog", {}, "HEAD");
+  assert.equal((await get("/api/catalog", { "If-None-Match": headers.etag }, "HEAD")).status, 304);
+
+  for (const method of ["POST", "PUT", "DELETE"]) {
+    assert.equal((await get("/api/catalog", {}, method)).status, 405, method);
+  }
+  assert.equal((await get("/api/deduction/analyze", {}, "HEAD")).status, 405);
 });
 
 test("/api/catalog and /api/details carry the same roles as the full payload, as columns", async () => {
@@ -320,4 +343,62 @@ test("npm run build output is served, and a rebuild replaces it (no stale body o
   assert.equal(catalog.rules[0].title, "build-2-rebuilt");
   const { json: details } = await getJson("/api/details");
   assert.deepEqual(details.roles.columns["abilityData.timing"], ["eachNight"]);
+});
+
+test("/api/health is 503 while a file of the build is missing or empty", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const files = ["home", "catalog", "details", "bootstrap", "encyclopedia"].map((name) => path.join(compiledDir, `${name}.json`));
+  files.forEach((file) => fs.existsSync(file) || writeFile(file, "{}"));
+  const healthy = await getJson("/api/health");
+  assert.equal(healthy.status, 200);
+  assert.equal(healthy.json.ok, true);
+  assert.equal(healthy.headers["cache-control"], "no-store");
+
+  for (const file of files) {
+    const content = fs.readFileSync(file);
+    fs.writeFileSync(file, "");
+    assert.equal((await getJson("/api/health")).status, 503, `${file} empty`);
+    fs.rmSync(file);
+    const missing = await getJson("/api/health");
+    assert.equal(missing.status, 503, `${file} missing`);
+    assert.equal(missing.json.ok, false);
+    assert.equal(JSON.stringify(missing.json).includes("dist-data"), false, "no server paths in the answer");
+    fs.writeFileSync(file, content);
+  }
+  assert.equal((await getJson("/api/health")).status, 200);
+});
+
+test("the endpoints with a compiled file never read the encyclopedia; the others parse it once", async (t) => {
+  const encyclopediaPath = path.join(compiledDir, "encyclopedia.json");
+  const compiled = { home: { marker: "h" }, catalog: { marker: "c" }, details: { marker: "d" }, bootstrap: { marker: "b" } };
+  Object.entries(compiled).forEach(([name, json]) => writeFile(path.join(compiledDir, `${name}.json`), JSON.stringify(json)));
+  const later = (seconds) => new Date(Date.now() + seconds * 1000);
+
+  // One that cannot be parsed: whatever tries to would fail.
+  writeFile(encyclopediaPath, "not JSON, and of another length");
+  fs.utimesSync(encyclopediaPath, later(20), later(20));
+  const reads = t.mock.method(fs, "readFileSync");
+  const encyclopediaReads = () => reads.mock.calls.filter(({ arguments: [file] }) => file === encyclopediaPath).length;
+  const logged = t.mock.method(console, "error", () => {});
+  for (const [name, json] of Object.entries(compiled)) {
+    const response = await getJson(`/api/${name}`, { "Accept-Encoding": "gzip" });
+    assert.equal(response.status, 200, name);
+    assert.deepEqual(response.json, json, name);
+    assert.equal((await get(`/api/${name}`, { "If-None-Match": response.headers.etag })).status, 304, name);
+  }
+  assert.equal((await get("/api/health")).status, 200);
+  assert.equal(encyclopediaReads(), 0);
+  assert.equal(logged.mock.callCount(), 0);
+  assert.equal((await get("/api/roles/r001")).status, 500, "this one does need it");
+
+  // The repaired build is picked up without a restart.
+  writeFile(encyclopediaPath, JSON.stringify({ rules: [], scripts: [], roles: [{ id: "r001", name: "甲" }], jinxes: [], terms: [] }));
+  fs.utimesSync(encyclopediaPath, later(40), later(40));
+  const readsBefore = encyclopediaReads();
+  const parses = t.mock.method(JSON, "parse");
+  for (const pathname of ["/api/roles/r001", "/api/roles", "/api/terms", "/api/roles/r001"]) {
+    assert.equal((await get(pathname)).status, 200, pathname);
+  }
+  assert.equal(encyclopediaReads(), readsBefore + 1);
+  assert.equal(parses.mock.callCount(), 1);
 });

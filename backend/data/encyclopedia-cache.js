@@ -106,29 +106,11 @@ function createIndex(items) {
   return new Map((items || []).filter((item) => item?.id).map((item) => [item.id, item]));
 }
 
-function buildCacheEntry(signature) {
-  const compiled = getCompiledBuffer("encyclopedia");
-  const data = compiled
-    ? JSON.parse(compiled.toString("utf8"))
-    : augmentEncyclopedia(loadLibraryData());
-
-  return {
-    bootstrap: buildBootstrapData(data),
-    data,
-    home: buildHomeData(data),
-    indexes: {
-      scriptsById: createIndex(data.scripts),
-      rolesById: createIndex(data.roles),
-      jinxesById: createIndex(data.jinxes),
-      termsById: createIndex(data.terms),
-    },
-    // Response bodies of the whole-collection endpoints for this data version (see getJsonPayload). They
-    // live on the entry so a rebuild drops them with everything else.
-    payloads: new Map(),
-    signature,
-  };
-}
-
+/**
+ * What is kept for the current data version; a rebuild drops all of it at once.
+ * - payloads: response bodies of the whole-collection endpoints (see getJsonPayload);
+ * - library: the parsed encyclopedia, null until something needs it (see getLibrary).
+ */
 function getCacheEntry() {
   const now = Date.now();
 
@@ -143,34 +125,56 @@ function getCacheEntry() {
     // A rebuild (npm run build) replaced dist/data: drop the raw buffers too, or the JSON endpoints keep
     // serving the files read before the rebuild until the server restarts.
     compiledBuffers.clear();
-    cachedEntry = buildCacheEntry(signature);
+    cachedEntry = { library: null, payloads: new Map(), signature };
   }
 
   return cachedEntry;
 }
 
+/**
+ * { data, indexes } of an entry. Parsing the 15 MB encyclopedia blocks the server for hundreds of milliseconds,
+ * so only what looks inside it (single items, the deduction fallback, payloads without a compiled file) gets here.
+ */
+function getLibrary(entry = getCacheEntry()) {
+  if (!entry.library) {
+    const compiled = getCompiledBuffer("encyclopedia");
+    const data = compiled
+      ? JSON.parse(compiled.toString("utf8"))
+      : augmentEncyclopedia(loadLibraryData());
+    entry.library = {
+      data,
+      indexes: {
+        scriptsById: createIndex(data.scripts),
+        rolesById: createIndex(data.roles),
+        jinxesById: createIndex(data.jinxes),
+        termsById: createIndex(data.terms),
+      },
+    };
+  }
+
+  return entry.library;
+}
+
 function getEncyclopediaData() {
-  return getCacheEntry().data;
+  return getLibrary().data;
 }
 
-function getEncyclopediaJson() {
-  return getJsonPayload("encyclopedia").body;
-}
-
-function getBootstrapData() {
-  return getCacheEntry().bootstrap;
-}
-
-function getBootstrapJson() {
-  return getJsonPayload("bootstrap").body;
-}
-
-function getHomeData() {
-  return getCacheEntry().home;
-}
-
-function getHomeJson() {
-  return getJsonPayload("home").body;
+/**
+ * Throws unless every data file npm run build writes can be opened and has something in it. For /api/health, which
+ * is asked every few seconds: reads no content.
+ */
+function assertCompiledDataReadable() {
+  Object.values({ ...COMPILED_FILES, ...OPTIONAL_COMPILED_FILES }).forEach((filePath) => {
+    const descriptor = fs.openSync(filePath, "r");
+    try {
+      const stats = fs.fstatSync(descriptor);
+      if (!stats.isFile() || !stats.size) {
+        throw new Error(`Compiled data file is empty: ${filePath}`);
+      }
+    } finally {
+      fs.closeSync(descriptor);
+    }
+  });
 }
 
 function createJsonPayload(body) {
@@ -194,17 +198,17 @@ function createJsonPayload(body) {
   };
 }
 
-// What each payload contains when there is no compiled file for it.
+// What each payload contains when there is no compiled file for it, from the encyclopedia's data.
 const PAYLOAD_BUILDERS = {
-  home: (entry) => entry.home,
-  catalog: (entry) => buildCatalogData(entry.data),
-  details: (entry) => buildDetailsData(entry.data),
-  bootstrap: (entry) => entry.bootstrap,
-  encyclopedia: (entry) => entry.data,
-  scripts: (entry) => entry.data.scripts || [],
-  roles: (entry) => entry.data.roles || [],
-  jinxes: (entry) => entry.data.jinxes || [],
-  terms: (entry) => entry.data.terms || [],
+  home: buildHomeData,
+  catalog: buildCatalogData,
+  details: buildDetailsData,
+  bootstrap: buildBootstrapData,
+  encyclopedia: (data) => data,
+  scripts: (data) => data.scripts || [],
+  roles: (data) => data.roles || [],
+  jinxes: (data) => data.jinxes || [],
+  terms: (data) => data.terms || [],
 };
 
 /**
@@ -221,7 +225,7 @@ function getJsonPayload(kind) {
     if (!Object.hasOwn(PAYLOAD_BUILDERS, kind)) {
       throw new Error(`Unknown catalog payload: ${kind}`);
     }
-    const body = getCompiledBuffer(kind) || Buffer.from(JSON.stringify(PAYLOAD_BUILDERS[kind](entry)));
+    const body = getCompiledBuffer(kind) || Buffer.from(JSON.stringify(PAYLOAD_BUILDERS[kind](getLibrary(entry).data)));
     payload = createJsonPayload(body);
     entry.payloads.set(kind, payload);
   }
@@ -230,36 +234,32 @@ function getJsonPayload(kind) {
 }
 
 function getScriptById(id) {
-  return getCacheEntry().indexes.scriptsById.get(id) || null;
+  return getLibrary().indexes.scriptsById.get(id) || null;
 }
 
 function getRoleById(id) {
-  return getCacheEntry().indexes.rolesById.get(id) || null;
+  return getLibrary().indexes.rolesById.get(id) || null;
 }
 
 function getJinxById(id) {
-  return getCacheEntry().indexes.jinxesById.get(id) || null;
+  return getLibrary().indexes.jinxesById.get(id) || null;
 }
 
 function getTermById(id) {
-  return getCacheEntry().indexes.termsById.get(id) || null;
+  return getLibrary().indexes.termsById.get(id) || null;
 }
 
 /** The names and labels of other items that this item's detail page shows (see buildRelated). */
 function getRelated(kind, item) {
-  const entry = getCacheEntry();
-  return buildRelated(kind, item, entry.data, entry.indexes);
+  const { data, indexes } = getLibrary();
+  return buildRelated(kind, item, data, indexes);
 }
 
 module.exports = {
   CACHE_CHECK_INTERVAL_MS,
   COMPILED_DATA_DIR,
-  getBootstrapData,
-  getBootstrapJson,
+  assertCompiledDataReadable,
   getEncyclopediaData,
-  getEncyclopediaJson,
-  getHomeData,
-  getHomeJson,
   getJinxById,
   getJsonPayload,
   getRelated,

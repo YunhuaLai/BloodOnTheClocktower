@@ -1,8 +1,9 @@
 services:
   - type: web
     name: blood-on-the-clocktower-encyclopedia
-    env: node
+    runtime: node
     plan: free
     buildCommand: npm ci && npm run build
-    startCommand: npm start
-    autoDeploy: true
+    startCommand: node backend/server.js
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
