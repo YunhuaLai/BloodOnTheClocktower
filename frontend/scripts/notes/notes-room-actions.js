@@ -5,6 +5,7 @@ import {
   handleDeleteGame,
   removeTravellerFromGame,
 } from "./notes-game-actions.js";
+import { noteSheetTrigger } from "./notes-sheet.js";
 import { isSplitLayout, renderNotesPage } from "./notes-shell.js";
 import { markScreenChange } from "./notes-storyteller-tap-guard.js";
 
@@ -85,6 +86,7 @@ export function handleRoomAction(action, button, notes, game) {
 
   if (action === "toggle-script-sheet") {
     notes.ui.scriptSheetOpen = !notes.ui.scriptSheetOpen;
+    if (notes.ui.scriptSheetOpen) noteSheetTrigger("script", button);
     renderNotesPage();
     return true;
   }

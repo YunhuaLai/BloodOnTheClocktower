@@ -19,7 +19,7 @@ export function renderOverviewClaimInput(player, game) {
   const script = getGameScript(game);
   const placeholder = script || isCustomRoleGame(game) || isFreeRoleGame(game) ? "身份" : "先选剧本";
 
-  // Names of 5+ characters (图书管理员) only fit the narrow phone column at a smaller size.
+  // Names of 5+ characters (图书管理员) only fit the narrow phone column set closer together.
   const longClass = [...String(player.claim || "")].length >= 5 ? " is-long" : "";
 
   return `
@@ -80,6 +80,8 @@ function renderOverviewRows(game, selectedPlayerId) {
               class="notes-overview-cell notes-overview-cell--seat notes-overview-toggle"
               data-notes-action="open-player"
               data-player-id="${escapeHtml(player.id)}"
+              data-sheet-trigger="player"
+              aria-haspopup="dialog"
               aria-label="${escapeHtml(`编辑${player.seat}号位`)}"
             >
               ${player.seat}${isSelf ? "*" : ""}${isTraveller ? "旅" : ""}
@@ -96,6 +98,8 @@ function renderOverviewRows(game, selectedPlayerId) {
               class="notes-overview-cell notes-overview-cell--summary notes-overview-toggle${summaryHtml === "--" ? " is-empty" : ""}"
               data-notes-action="open-player"
               data-player-id="${escapeHtml(player.id)}"
+              data-sheet-trigger="player"
+              aria-haspopup="dialog"
               aria-label="${escapeHtml(`技能记录：${summaryText}`)}"
             >${summaryHtml}</button>
             <div class="notes-overview-cell notes-overview-cell--judgement">
@@ -106,6 +110,8 @@ function renderOverviewRows(game, selectedPlayerId) {
               class="notes-overview-cell notes-overview-cell--extra notes-overview-toggle${draft.extraInfo ? "" : " is-empty"}"
               data-notes-action="open-player"
               data-player-id="${escapeHtml(player.id)}"
+              data-sheet-trigger="player"
+              aria-haspopup="dialog"
             >${escapeHtml(supplementText)}</button>
           </div>
         </article>

@@ -25,6 +25,8 @@ await globalThis.__notesRoute.gate;
 if (globalThis.__notesRoute.fail) throw new Error("network");
 export function renderNotesRoute(previousPath) { globalThis.__notesRoute.renders.push(previousPath); }
 export function releaseNotesSheet() { globalThis.__notesRoute.releases += 1; }
+export function handleNotesPop() { return Boolean(globalThis.__notesRoute.isInnerStep); }
+export function leaveNotesBack() { globalThis.__notesRoute.leaves = (globalThis.__notesRoute.leaves || 0) + 1; }
 export function handleNotesAction() {}
 export function handleNotesFieldChange() {}
 export function handleNotesImportFile() {}
@@ -44,7 +46,7 @@ async function loadRouter(t, { withRoute = true } = {}) {
   global.window = {
     clearTimeout,
     setTimeout,
-    addEventListener: () => {},
+    addEventListener: (type, listener) => { listeners[`window:${type}`] = listener; },
     scrollTo: () => {},
     requestIdleCallback: (callback) => idle.push(callback),
     history: { replaceState: () => {}, pushState: () => {} },
@@ -118,6 +120,28 @@ test("/notes is rendered by the on-demand module, loaded once", async (t) => {
   await router.renderRoute();
   assert.equal(calls.releases, 1);
   assert.equal(state.currentPath, "/nowhere");
+});
+
+test("a step of the back button inside /notes is not a page change: nothing is drawn, nobody else hears of it", async (t) => {
+  const { router, calls, listeners } = await loadRouter(t);
+  window.location.pathname = "/notes";
+  await router.renderRoute();
+  let stopped = 0;
+  const pop = async () => {
+    listeners["window:popstate"]({ stopImmediatePropagation: () => { stopped += 1; } });
+    await new Promise(setImmediate);
+  };
+
+  calls.isInnerStep = true;
+  await pop();
+  assert.deepEqual([stopped, calls.renders.length], [1, 1]);
+
+  // Any other step is drawn as before; leaving the page tells the module so.
+  calls.isInnerStep = false;
+  window.location.pathname = "/nowhere";
+  await pop();
+  await waitUntil(() => calls.releases === 1);
+  assert.deepEqual([stopped, calls.leaves], [1, 1]);
 });
 
 test("a notes module that cannot be loaded gives a Chinese message and a way back, not a blank page", async (t) => {

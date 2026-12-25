@@ -1,8 +1,8 @@
 import { escapeHtml } from "../utils.js";
 
 /**
- * Bottom sheets of the game page ("+ 记一条" on 时间线, the phase picker in the header, a seat on the
- * storyteller's page on a phone). They render through renderNotesSheet and are kept in step with the page
+ * Bottom sheets of the game page (a seat, the roles of the script, "+ 记一条" on 时间线, the phase picker in
+ * the header). They render through renderNotesSheet and are kept in step with the page
  * by syncNotesSheet, which runs after every notes render: while a sheet is in the page the page behind it
  * does not scroll, Esc closes it and Tab stays inside it; once it is gone the scroll position comes back
  * and focus returns to what opened it.
@@ -10,51 +10,131 @@ import { escapeHtml } from "../utils.js";
 
 const LOCK_CLASS = "notes-sheet-locked";
 const FOCUSABLE =
-  'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+  'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], summary, [tabindex]:not([tabindex="-1"])';
 
 // The sheet now shown, or null; set by syncNotesSheet.
 let openSheet = null;
 // A sheet that went with the page behind it (防窥 while it was open); it comes back when the page does.
 let hiddenSheet = null;
-// Which trigger opened which sheet: { id, index } among the page's [data-sheet-trigger="id"] elements, and
-// the `top` it had on the screen.
+// Which trigger opened which sheet: { id, playerId, index } among the page's [data-sheet-trigger="id"] elements
+// of that player (none for a sheet that is not about one), and the `top` it had on the screen.
 let pendingTrigger = null;
 let listenersInstalled = false;
 
 /**
  * Markup of a bottom sheet. `closeAction` is the data-notes-action that closes it (backdrop, 收起 button
  * and Esc all use it); `autofocus` content should carry data-sheet-autofocus. With a `scrollKey` the sheet
- * stays scrolled where it is when the page is drawn again (renderGamePage in notes-shell.js).
+ * stays scrolled where it is when the page is drawn again (renderGamePage in notes-shell.js). A sheet with a
+ * header of its own passes it as `head`, or "" when it is part of the body: its button that closes the sheet
+ * must carry data-sheet-close.
  */
-export function renderNotesSheet({ id, label, title, closeAction, body, className = "", scrollKey = "" }) {
+export function renderNotesSheet({ id, label, title, closeAction, body, className = "", scrollKey = "", head }) {
+  const header = head ?? `
+        <div class="notes-sheet-head">
+          <strong>${title}</strong>
+          <button type="button" class="secondary-link" data-notes-action="${escapeHtml(closeAction)}" data-sheet-close>收起</button>
+        </div>`;
   return `
     <div class="notes-sheet${className ? ` ${className}` : ""}" data-notes-sheet="${escapeHtml(id)}" role="dialog" aria-modal="true" aria-label="${escapeHtml(label)}">
       <button type="button" class="notes-sheet-backdrop" data-notes-action="${escapeHtml(closeAction)}" tabindex="-1" aria-hidden="true"></button>
       <div class="notes-sheet-panel"${scrollKey ? ` data-scroll-key="${escapeHtml(scrollKey)}"` : ""}>
-        <div class="notes-sheet-head">
-          <strong>${title}</strong>
-          <button type="button" class="secondary-link" data-notes-action="${escapeHtml(closeAction)}" data-sheet-close>收起</button>
-        </div>
+        ${header}
         ${body}
       </div>
     </div>
   `;
 }
 
+const getTriggers = (id) => [...(document.querySelectorAll?.(`[data-sheet-trigger="${id}"]`) || [])];
+const isAbout = (playerId) => (trigger) => (trigger.dataset?.playerId || "") === playerId;
+
 /** Remember the button that opens a sheet, so focus can return to it (call before the re-render). */
 export function noteSheetTrigger(id, button) {
-  const triggers = [...(document.querySelectorAll?.(`[data-sheet-trigger="${id}"]`) || [])];
-  pendingTrigger = { id, index: Math.max(triggers.indexOf(button), 0), top: button?.getBoundingClientRect?.().top };
+  const playerId = button?.dataset?.playerId || "";
+  const index = getTriggers(id).filter(isAbout(playerId)).indexOf(button);
+  pendingTrigger = { id, playerId, index: Math.max(index, 0), top: button?.getBoundingClientRect?.().top };
 }
 
 function getSheetElement() {
   return document.querySelector?.("[data-notes-sheet]") || null;
 }
 
+// Inside a closed <details> only its own <summary> can be reached.
+function isFolded(element) {
+  const details = element.closest?.("details:not([open])");
+  if (!details) {
+    return false;
+  }
+  return element.closest("summary")?.parentElement !== details || isFolded(details.parentElement);
+}
+
 function getFocusable(sheet) {
   return [...(sheet.querySelectorAll?.(FOCUSABLE) || [])].filter(
-    (element) => !element.closest?.(".notes-sheet-backdrop"),
+    (element) =>
+      !element.closest?.(".notes-sheet-backdrop") &&
+      !isFolded(element) &&
+      (!element.getClientRects || element.getClientRects().length > 0),
   );
+}
+
+const describeControl = (element) => JSON.stringify([element.tagName, element.id, element.name, { ...element.dataset }]);
+
+/**
+ * The control in use in the open sheet, noted before the page is drawn again and found back after it: every
+ * edit in a sheet redraws the page, and losing the focus would fold the phone's keyboard mid-form. Controls are
+ * told apart by their data-* attributes and, among equal ones, by their order.
+ */
+export function captureSheetFocus() {
+  const sheet = getSheetElement();
+  const active = document.activeElement;
+  if (!active || !sheet?.contains?.(active) || typeof sheet.querySelectorAll !== "function") {
+    return null;
+  }
+  const controls = getFocusable(sheet);
+  const mark = describeControl(active);
+  const focus = {
+    id: sheet.dataset.notesSheet,
+    mark,
+    nth: controls.filter((control) => describeControl(control) === mark).indexOf(active),
+    index: controls.indexOf(active),
+    count: controls.length,
+    tagName: active.tagName,
+    top: active.getBoundingClientRect?.().top,
+  };
+  try {
+    // null, or an error in some browsers, for fields without a text selection (numbers, selects).
+    if (typeof active.selectionStart === "number") focus.selection = [active.selectionStart, active.selectionEnd];
+  } catch {
+    // Nothing to put back.
+  }
+  return focus;
+}
+
+/**
+ * Puts back what captureSheetFocus noted, with the control in the same place on the screen: a role that was just
+ * filled in adds its fields above the one tapped next. Without a match syncNotesSheet moves the focus into the sheet.
+ */
+export function restoreSheetFocus(focus) {
+  const sheet = focus && getSheetElement();
+  if (!sheet || sheet.dataset.notesSheet !== focus.id) {
+    return;
+  }
+  const controls = getFocusable(sheet);
+  const same = controls.filter((control) => describeControl(control) === focus.mark);
+  // A button whose data-* changed with the tap (picked → not picked) is still in the same place.
+  const inPlace = controls.length === focus.count ? controls[focus.index] : null;
+  const target = same[focus.nth] || same[0] || (inPlace?.tagName === focus.tagName ? inPlace : null);
+  target?.focus?.({ preventScroll: true });
+  const moved = target?.getBoundingClientRect?.().top - focus.top;
+  const panel = moved ? sheet.querySelector(".notes-sheet-panel") : null;
+  if (panel) panel.scrollTop += moved;
+  if (target && focus.selection) {
+    try {
+      target.setSelectionRange?.(...focus.selection);
+    } catch {
+      // This field has no text selection.
+    }
+  }
 }
 
 // Focus without scrolling the page, then scroll only the sheet's own panel so the target is in view
@@ -140,7 +220,7 @@ export function syncNotesSheet() {
   if (sheet) {
     if (!openSheet || openSheet.id !== id) {
       const returning = !openSheet && !pendingTrigger && hiddenSheet?.id === id ? hiddenSheet : null;
-      const trigger = pendingTrigger?.id === id ? pendingTrigger : { id, index: -1 };
+      const trigger = pendingTrigger?.id === id ? pendingTrigger : { id, playerId: "", index: -1 };
       openSheet = returning || {
         id,
         trigger,
@@ -166,8 +246,9 @@ export function syncNotesSheet() {
   const closed = openSheet;
   openSheet = null;
   unlockPage();
-  const triggers = [...(document.querySelectorAll?.(`[data-sheet-trigger="${closed.id}"]`) || [])];
-  const trigger = triggers[closed.trigger.index] || triggers[0];
+  const triggers = getTriggers(closed.id);
+  const own = triggers.filter(isAbout(closed.trigger.playerId));
+  const trigger = own[closed.trigger.index] || own[0] || triggers[0];
   // Still on the page the sheet was opened from: put the reader back where they were, with what they tapped in
   // the same place on the screen, even if the sheet has added or removed something above it.
   if (trigger) {

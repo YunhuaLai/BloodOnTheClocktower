@@ -13,6 +13,7 @@ import { renderAcquiredAbilities } from "./notes-acquired-render.js";
 import { getShownAlignment } from "./notes-overlay-role.js";
 import { getDeathBadge, isGhostVoteUsed } from "./notes-death.js";
 import { renderDeathEditor } from "./notes-death-render.js";
+import { renderNotesSheet } from "./notes-sheet.js";
 
 // A player's tags in the quick-tag order (not the order they were tapped), so the marker line and the
 // seat badges read the same every time.
@@ -258,6 +259,8 @@ function renderPlayerRoundtableSeat(player, game, index, selectedPlayer) {
       data-seat-angle="${angle}"
       data-notes-action="open-player"
       data-player-id="${escapeHtml(player.id)}"
+      data-sheet-trigger="player"
+      aria-haspopup="dialog"
       aria-label="${escapeHtml(ariaLabel)}"
     >
       <span class="story-seat-number">${player.seat}${isSelf ? "*" : ""}</span>
@@ -332,25 +335,15 @@ function renderClaimControl(player, game) {
 // The one player editor, opened from both the list rows and the roundtable seats as a bottom sheet. Every
 // change is saved as it is made, so tapping the backdrop or 完成 only closes it.
 export function renderPlayerSheet(player, game) {
-  return `
-    <div class="notes-player-sheet">
-      <button
-        type="button"
-        class="notes-player-sheet-backdrop"
-        data-notes-action="close-player-sheet"
-        data-player-id="${escapeHtml(player.id)}"
-        aria-label="关闭"
-      ></button>
-      <div
-        class="notes-player-sheet-panel"
-        role="dialog"
-        aria-label="${escapeHtml(`${player.seat}号位`)}"
-        data-scroll-key="player-sheet:${escapeHtml(player.id)}"
-      >
-        ${renderPlayerDetail(player, game)}
-      </div>
-    </div>
-  `;
+  return renderNotesSheet({
+    id: "player",
+    label: [`${player.seat}号位`, getDraftOrPlayer(player).name].filter(Boolean).join(" "),
+    closeAction: "close-player-sheet",
+    className: "notes-player-sheet",
+    scrollKey: `player-sheet:${player.id}`,
+    head: "", // the sticky header of renderPlayerDetail
+    body: renderPlayerDetail(player, game),
+  });
 }
 
 function renderPlayerDetail(player, game) {
@@ -375,6 +368,8 @@ function renderPlayerDetail(player, game) {
             class="note-icon-button notes-player-sheet-close"
             data-notes-action="close-player-sheet"
             data-player-id="${escapeHtml(player.id)}"
+            data-sheet-close
+            data-sheet-autofocus
           >完成</button>
         </div>
       </header>

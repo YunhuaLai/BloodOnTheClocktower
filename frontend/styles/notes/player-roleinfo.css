@@ -20,46 +20,17 @@
   justify-self: end;
 }
 
-.notes-script-sheet-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  display: grid;
-  place-items: center;
-  padding: 14px;
-}
-
-.notes-script-sheet-backdrop {
-  position: absolute;
-  inset: 0;
-  background: var(--backdrop);
-  border: 0;
-}
-
-.notes-script-sheet-panel {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  gap: 12px;
-  width: min(980px, 100%);
-  max-height: min(82vh, 760px);
-  padding: 14px;
-  overflow: auto;
-  background: var(--surface);
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  box-shadow: 0 24px 60px rgba(var(--shadow-rgb), 0.26);
-}
-
 .notes-script-sheet-header {
   position: sticky;
+  /* The sheet's own padding (.notes-sheet-panel) would let the list show above the header. */
   top: -14px;
   z-index: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
   align-items: start;
-  padding: 0 0 10px;
+  margin-top: -14px;
+  padding: 14px 0 10px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }

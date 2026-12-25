@@ -9,6 +9,7 @@ import {
   finishPlayerEdit,
   persistPlayerDraft,
 } from "./notes-player-actions.js";
+import { noteSheetTrigger } from "./notes-sheet.js";
 import { renderNotesPage } from "./notes-shell.js";
 
 function getButtonPhase(button) {
@@ -34,6 +35,7 @@ export function handlePlayerUiAction(action, button, notes) {
     notes.ui.selectedPlayerId = playerId;
     notes.ui.activeTab = "players";
     notes.ui.playerSheetOpen = true;
+    noteSheetTrigger("player", button);
     renderNotesPage();
     return true;
   }

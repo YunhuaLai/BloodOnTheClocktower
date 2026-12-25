@@ -194,7 +194,7 @@ test("both views open the same sheet, with no 保存 / 取消, and its edits are
   assert.ok(!html.includes("notes-savebar"));
   assert.match(html, /data-notes-action="close-player-sheet"[^>]*>完成</);
   // Union of the old 总览 inline editor and the 玩家 sheet (获得能力 shows for roles that can gain one).
-  const sheet = html.slice(html.indexOf('class="notes-player-sheet"'));
+  const sheet = html.slice(html.indexOf('class="notes-sheet notes-player-sheet"'));
   for (const field of ["name", "claim", "extraInfo", "status", "alignment", "condition"]) {
     assert.ok(sheet.includes(`data-field="${field}"`), `sheet has ${field}`);
   }
@@ -225,6 +225,51 @@ test("both views open the same sheet, with no 保存 / 取消, and its edits are
   modules.actions.handleNotesFieldChange(playerInput(tablePlayer.id, "claim", "厨师"));
   assert.equal(savedGame(modules).players[4].alignment, "good");
   assert.equal(savedGame(modules).players[4].claim, "厨师");
+});
+
+test("the seat and script sheets are the shared one: a dialog that names its way out and what opened it", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  game.players[1].name = "小<明>";
+  modules.actions.handleNotesAction(button("open-player", { playerId: game.players[1].id }));
+  let html = modules.app.innerHTML;
+  assert.match(html, /data-notes-sheet="player" role="dialog" aria-modal="true" aria-label="2号位 小&lt;明&gt;"/);
+  // Focus starts on 完成: starting in a field would bring up the keyboard of a phone.
+  assert.match(html, /data-notes-action="close-player-sheet"[^>]*data-sheet-close\s+data-sheet-autofocus\s*>完成</);
+  assert.equal(html.match(/data-sheet-close/g).length, 1);
+  const waysIn = (markup) => [...markup.matchAll(/<button[^>]*data-notes-action="open-player"[^>]*>/g)].map(([tag]) => tag);
+  assert.equal(waysIn(html).length, 3 * 7);
+  assert.ok(waysIn(html).every((tag) => /data-sheet-trigger="player"\s+aria-haspopup="dialog"/.test(tag)));
+
+  modules.actions.handleNotesAction(button("close-player-sheet"));
+  modules.actions.handleNotesAction(button("toggle-script-sheet"));
+  html = modules.app.innerHTML;
+  assert.match(html, /data-notes-sheet="script" role="dialog" aria-modal="true" aria-label="当前剧本角色"/);
+  assert.match(html, /data-notes-action="close-script-sheet"[^>]*data-sheet-close\s+data-sheet-autofocus\s*>关闭</);
+  assert.match(html, /data-notes-action="toggle-script-sheet"\s+data-sheet-trigger="script"/);
+  modules.actions.handleNotesAction(button("close-script-sheet"));
+  assert.ok(!modules.app.innerHTML.includes("data-notes-sheet"));
+
+  modules.actions.handleNotesAction(button("set-player-view", { view: "table" }));
+  assert.equal(waysIn(modules.app.innerHTML).length, 7);
+  assert.ok(waysIn(modules.app.innerHTML).every((tag) => tag.includes('data-sheet-trigger="player"')));
+});
+
+test("the game page has no <main> of its own inside the page's, and the list's buttons say which game", async (t) => {
+  const modules = await loadFrontend(t);
+  const game = openGame(modules);
+  game.title = "周五 <3";
+  modules.shell.renderNotesPage();
+  assert.ok(modules.app.innerHTML.includes("notes-tab-content"));
+  assert.ok(!modules.app.innerHTML.includes("<main"));
+
+  modules.actions.handleNotesAction(button("go-home"));
+  for (const label of ["选择", "加星", "分享", "删除"]) {
+    assert.ok(modules.app.innerHTML.includes(`aria-label="${label}「周五 &lt;3」"`), label);
+  }
+  game.favorite = true;
+  modules.shell.renderNotesPage();
+  assert.ok(modules.app.innerHTML.includes('aria-label="取消星标「周五 &lt;3」"'));
 });
 
 test("roundtable seats show the claim, judgement and death instead of only 未声明", async (t) => {
