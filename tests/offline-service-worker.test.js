@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const {
   APP_RESPONSE_HEADER,
@@ -32,7 +33,7 @@ function listFiles(directory, prefix = "") {
 
 function makeTempFrontend(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-offline-"));
-  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  t.after(() => removeTempDirectory(directory));
   const write = (relativePath, content) => {
     const filePath = path.join(directory, ...relativePath.split("/"));
     fs.mkdirSync(path.dirname(filePath), { recursive: true });

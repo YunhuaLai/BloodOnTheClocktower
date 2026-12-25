@@ -5,6 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { readStoredNotes } = require("./fixtures/stored-notes.js");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 // The nomination / execution panel of the notes page: which card of a twice-nominated player is the
 // one that put them on the block, what a hand-set execution says it changed, the fold arrow and the
@@ -56,14 +57,14 @@ async function loadFrontend(t) {
     timeline: await load("notes/notes-timeline-render.js"),
     dayRecords: await load("notes/notes-day-records.js"),
   };
-  t.after(() => {
+  t.after(async () => {
     modules.notes.flushNotesState();
     delete globalThis.__deadVoteConflictCalls;
     global.document = previousDocument;
     global.window = previousWindow;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   modules.state.roles = [];
   modules.notes.ensureNotesState();

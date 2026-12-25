@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const { structuredClone } = global; // one test takes it away from the page
 const role = { id: "r1", name: "占卜师", type: "townsfolk", ability: "选择两名玩家。", scriptIds: [], scriptNames: [] };
@@ -29,8 +30,8 @@ function freshCopy() {
   return copy;
 }
 
-test.after(() => {
-  if (copy) fs.rmSync(copy, { recursive: true, force: true });
+test.after(async () => {
+  if (copy) await removeTempDirectory(copy);
 });
 
 // respond(pathname, init) returns the JSON body (null: 404), a promise of it, or throws like a dropped connection.

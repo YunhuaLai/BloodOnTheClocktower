@@ -7,14 +7,15 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { getEncyclopediaData } = require("../backend/data/encyclopedia-cache.js");
 const { buildCatalogData, buildDetailsData } = require("../backend/data/catalog-payloads.js");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-night-effects-"));
 fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
 fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
 const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
-test.after(() => {
+test.after(async () => {
   assert.ok(path.resolve(directory).startsWith(path.resolve(os.tmpdir()) + path.sep));
-  fs.rmSync(directory, { recursive: true, force: true });
+  await removeTempDirectory(directory);
 });
 
 const full = getEncyclopediaData();

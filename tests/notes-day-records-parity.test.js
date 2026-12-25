@@ -9,6 +9,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 async function loadFrontend(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-day-parity-"));
@@ -20,10 +21,10 @@ async function loadFrontend(t) {
     setItem: (key, value) => storage.set(key, value),
   } };
   global.document = { querySelector: () => null };
-  t.after(() => {
+  t.after(async () => {
     global.document = previousDocument;
     global.window = previousWindow;
-    fs.rmSync(directory, { recursive: true, force: true });
+    await removeTempDirectory(directory);
   });
   fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');

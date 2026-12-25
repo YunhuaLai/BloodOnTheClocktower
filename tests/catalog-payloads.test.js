@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const repoRoot = path.resolve(__dirname, "..");
 const scriptsDir = path.join(repoRoot, "frontend", "scripts");
@@ -32,11 +33,11 @@ test.before(() => {
   global.document = { querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} };
 });
 
-test.after(() => {
+test.after(async () => {
   delete global.window;
   delete global.document;
   assert.ok(path.resolve(directory).startsWith(path.resolve(os.tmpdir()) + path.sep));
-  fs.rmSync(directory, { recursive: true, force: true });
+  await removeTempDirectory(directory);
 });
 
 async function loadMerged() {

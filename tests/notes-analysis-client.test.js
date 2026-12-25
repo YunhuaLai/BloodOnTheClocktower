@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const roles = [
   { id: "r001", name: "洗衣妇", type: "townsfolk" },
@@ -98,7 +99,7 @@ async function loadClient(t, { worker = true, catalogLoaded = true } = {}) {
   state.scripts = scripts;
   state.catalog.fullLoaded = catalogLoaded;
 
-  t.after(() => {
+  t.after(async () => {
     Object.entries(previous).forEach(([key, value]) => {
       if (key === "warn") {
         console.warn = value;
@@ -110,7 +111,7 @@ async function loadClient(t, { worker = true, catalogLoaded = true } = {}) {
     });
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
 
   return {
@@ -383,13 +384,13 @@ test("the worker module answers like the API: validated, JSON-shaped analysis", 
     addEventListener: (type, listener) => listeners.push(listener),
     postMessage: (data) => posted.push(data),
   };
-  t.after(() => {
+  t.after(async () => {
     if (previousSelf === undefined) {
       delete global.self;
     } else {
       global.self = previousSelf;
     }
-    fs.rmSync(directory, { recursive: true, force: true });
+    await removeTempDirectory(directory);
   });
   fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');

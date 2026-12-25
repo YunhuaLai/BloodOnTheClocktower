@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const ROLES = [
   { id: "r-wash", name: "洗衣妇", type: "townsfolk" },
@@ -39,10 +40,10 @@ async function loadFrontend(t, entries = []) {
     },
   };
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
-  t.after(() => {
+  t.after(async () => {
     global.window = previous.window;
     global.document = previous.document;
-    fs.rmSync(directory, { recursive: true, force: true });
+    await removeTempDirectory(directory);
   });
   return {
     catalog: await load("achievements/catalog.js"),

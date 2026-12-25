@@ -5,6 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const FRONTEND_DIR = path.resolve(__dirname, "../frontend");
 const STYLES_DIR = path.join(FRONTEND_DIR, "styles");
@@ -97,12 +98,12 @@ async function loadTheme(t, dom) {
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
   // A fresh copy per test: theme.js keeps "already initialized" in module state.
   const theme = await import(pathToFileURL(path.join(directory, "theme.js")).href);
-  t.after(() => {
+  t.after(async () => {
     global.document = previousDocument;
     global.window = previousWindow;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   return theme;
 }

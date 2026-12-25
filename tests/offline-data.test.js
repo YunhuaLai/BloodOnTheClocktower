@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const frontendDir = path.resolve(__dirname, "../frontend");
 const source = fs.readFileSync(path.join(frontendDir, "scripts", "offline-data.js"), "utf8");
@@ -43,12 +44,12 @@ async function loadOfflineData(t, { saveData = false, serviceWorker = true, stor
   const warn = console.warn;
   const warnings = [];
   console.warn = (...args) => warnings.push(args);
-  t.after(() => {
+  t.after(async () => {
     console.warn = warn;
     previous.forEach(([key, descriptor]) =>
       descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
     assert.ok(path.resolve(directory).startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(directory, { recursive: true, force: true });
+    await removeTempDirectory(directory);
   });
   const module = await import(pathToFileURL(path.join(directory, "offline-data.mjs")).href);
   return { ...module, cached, opened, requests, warnings };

@@ -7,6 +7,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { ROLES_DIR, SCRIPTS_DIR, readYamlCollection, readYamlFile } = require("../scripts/lib/library-io");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const scripts = readYamlCollection(SCRIPTS_DIR).map(({ data }) => data).filter(({ status }) => status === "published");
 const usedRoleIds = new Set(scripts.flatMap(({ roleIds }) => roleIds || []));
@@ -35,12 +36,12 @@ async function loadNotes(t) {
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
   const { state } = await load("state.js");
   const notes = await load("notes-state.js");
-  t.after(() => {
+  t.after(async () => {
     notes.flushNotesState();
     Object.assign(global, previous);
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   state.roles = structuredClone(roles);
   state.scripts = structuredClone(scripts);

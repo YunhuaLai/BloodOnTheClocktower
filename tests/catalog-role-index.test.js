@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const scripts = [
   { id: "s1", name: "暗流涌动", status: "published" },
@@ -39,12 +40,12 @@ async function loadCatalog(t) {
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
   const modules = { state: (await load("state.js")).state, indexes: await load("catalog-indexes.js"), elements, load };
-  t.after(() => {
+  t.after(async () => {
     global.document = previousDocument;
     global.window = previousWindow;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   modules.state.scripts = scripts;
   modules.state.roles = roles;

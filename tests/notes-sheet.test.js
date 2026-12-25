@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 // notes-sheet.js against a small fake DOM: one optional sheet, its controls, and the page's triggers.
 function createDom() {
@@ -90,12 +91,12 @@ async function loadSheet(t) {
   const previousWindow = global.window;
   fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
-  t.after(() => {
+  t.after(async () => {
     global.document = previousDocument;
     global.window = previousWindow;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   return import(pathToFileURL(path.join(directory, "notes/notes-sheet.js")).href);
 }

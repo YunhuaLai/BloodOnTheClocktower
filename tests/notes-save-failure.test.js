@@ -5,6 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { readStoredNotes } = require("./fixtures/stored-notes.js");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 // Saving the notes to localStorage can fail (quota, private mode, storage disabled). The page must say
 // so once, keep working from memory, and clear the warning when a save works again. Loading notes
@@ -125,7 +126,7 @@ async function loadFrontend(t, { stored = null, patchNormalizeGame = false } = {
     shell: await load("notes/notes-shell.js"),
     actions: await load("notes-actions.js"),
   };
-  t.after(() => {
+  t.after(async () => {
     control.failWrites = false;
     control.failKeys = null;
     modules.notes.flushNotesState();
@@ -134,7 +135,7 @@ async function loadFrontend(t, { stored = null, patchNormalizeGame = false } = {
     global.window = previousWindow;
     const resolved = path.resolve(directory);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    fs.rmSync(resolved, { recursive: true, force: true });
+    await removeTempDirectory(resolved);
   });
   modules.state.roles = [];
   modules.state.scripts = [];

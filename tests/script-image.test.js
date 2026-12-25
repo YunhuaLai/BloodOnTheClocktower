@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 async function loadModule(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-script-image-"));
@@ -13,9 +14,9 @@ async function loadModule(t) {
   }
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
   const previous = global.document;
-  t.after(() => {
+  t.after(async () => {
     global.document = previous;
-    fs.rmSync(directory, { recursive: true, force: true });
+    await removeTempDirectory(directory);
   });
   return import(pathToFileURL(path.join(directory, "script-image.js")).href);
 }

@@ -10,6 +10,7 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const FRONTEND_DIR = path.resolve(__dirname, "..", "frontend");
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "botc-pages-"));
@@ -62,7 +63,7 @@ test.before(async () => {
 });
 test.after(async () => {
   await new Promise((resolve) => server.close(resolve));
-  fs.rmSync(tempRoot, { recursive: true, force: true, maxRetries: 5 });
+  await removeTempDirectory(tempRoot);
 });
 
 // http.request rather than fetch: it sends the Host header and the "//" of a path as given.
@@ -366,7 +367,7 @@ test("a rebuild is picked up; without built files pages are left to the browser"
   fs.writeFileSync(path.join(compiledDir, "catalog.json"), '{"roles":');
   assert.match((await get("/roles/r001")).text, /<h1>改名后的占卜师<\/h1>/);
 
-  fs.rmSync(compiledDir, { recursive: true });
+  await removeTempDirectory(compiledDir);
   const page = await get("/roles/r001");
   assert.equal(page.status, 200, "whether it exists is not known");
   assert.equal(readApp(page.text), '<main id="app">');
