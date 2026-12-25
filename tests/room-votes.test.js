@@ -1614,6 +1614,23 @@ test("手机：不知道大家看不看得到时就不写：数据库没有这�
   assert.equal(other.note(), "你举着手，锁定之前可以放下。大家都看得到谁举了手：1 号。", "同一时间别的手机上写的");
 });
 
+test("手机：断网时按的那次已经结束、又开始了新的一次：请他核对的那句后面照样写谁看得到", async (t) => {
+  const lost = "刚才的举手已经结束，你最后按的那一下没有确认送到。请当面和说书人核对。";
+  for (const [live, who] of [[{ hands: [] }, "大家都看得到谁举了手，现在还没有人。"], [{ hands: [1] }, "大家都看得到谁举了手：1 号。"], [{}, PRIVATE], [null, ""]]) {
+    const page = await openPhone(t, 2, { open: false, ballot: { ...BALLOT, up: false, version: 0 } }, live);
+    page.room.online = false;
+    await page.raise();
+    page.room.online = true;
+    page.room.floor = { open: false, ballot: { ...BALLOT, id: "b2", up: false, version: 0 } };
+    await page.tick();
+    assert.equal(page.note(), lost + who);
+    // 锁定以后不能再举，就不用写了
+    page.room.floor.ballot.state = "locked";
+    await page.tick();
+    assert.equal(page.note(), lost);
+  }
+});
+
 test("手机：没在举手的时候说书人改了大家看不看得到，不会响；下一次举手一开始就写对", async (t) => {
   const page = await openPhone(t, 2, { open: false }, {});
   for (const hands of [[], undefined, []]) {

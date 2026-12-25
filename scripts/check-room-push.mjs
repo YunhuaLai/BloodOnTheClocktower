@@ -249,6 +249,7 @@ const checks = {
         assert.equal((await admin("select has_table_privilege($1,$2,'select') may", [who, table]))[0].may, false, table);
       }
     }
+    assert.equal((await admin("select relrowsecurity from pg_class where oid = 'room_private.line_key'::regclass"))[0].relrowsecurity, true, "以后有人误给了权限，也还是读不到");
     // 圆桌太大，约束拦下来时报错里带着房间的整行：里面也不能有它，也算不出频道的名字。
     const large = people().map((player) => ({ ...player, name: "长".repeat(80) }));
     const refusal = await st.publish(Array.from({ length: 200 }, (_, index) => ({ ...large[0], id: "p-" + index, seat: index + 1 }))).then(() => null, (error) => error);
@@ -607,6 +608,24 @@ const checks = {
     assert.deepEqual((await st.see(GUEST[0])).floor.call, { id: later, to: 4, state: "pending" });
     await st.write(floor, "answer", { id: later, ok: true });
     assert.deepEqual(await st.rings(), { 1: 1, host: 1 });
+  },
+
+  // 提名以后退出，别人坐上了同一个座位，说书人这时才答复：提名的人没有人在听了，说书人的单子上也早就没有这一条。
+  async "answering a nomination whose claim has ended rings nobody"() {
+    const st = await openRoom(2);
+    await st.write(floor, "open", { day: 1, marks: { by: [], of: [], travellers: [] } });
+    for (const ok of [true, false]) {
+      const [call, other] = ok ? [GUEST[0], GUEST[2]] : [GUEST[2], GUEST[0]];
+      const left = id();
+      await st.nominate(call, 3, left);
+      await visit(call, "leave", st.room);
+      await st.sit(other, 1);
+      assert.deepEqual((await floor(HOST, "list", st.room)).calls, []);
+      await st.rings();
+      await st.write(floor, "answer", { id: left, ok });
+      assert.equal((await admin("select state from room_private.calls where id = $1", [left]))[0].state, ok ? "taken" : "declined");
+      assert.deepEqual(await st.rings(), {});
+    }
   },
 
   // 单连接也看得出有没有先锁住房间：锁过的行，xmax 就是这个事务。不锁的话，说书人打开开关的同时可以有一次举手开始。

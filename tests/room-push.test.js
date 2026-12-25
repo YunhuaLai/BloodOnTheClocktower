@@ -488,6 +488,46 @@ test("说书人：误点入夜再撤销，等着确认的提名和没有通知�
   assert.match(page.votes(), /1号 甲 → 2号 乙/, "不用等到下一次核对");
   await page.pass(15000);
   assert.match(page.about(), /实时更新已连上/, "它是跟着圆桌回来的，本来就不会响");
+
+  // 他按下「提名」时说书人正好点了入夜：这个页面还没见过这一条，撤销回来才第一次看到
+  page.wait(1000);
+  page.tap("begin-night");
+  page.nominate("call-2", 3, 4);
+  await page.pass(20000);
+  page.tap("undo");
+  page.state.notes.ui.activeTab = "timeline";
+  page.render();
+  await page.pass(5000);
+  assert.match(page.votes(), /data-call="call-2"/);
+  await page.pass(15000);
+  assert.match(page.about(), /实时更新已连上/);
+});
+
+test("说书人：被提名的旅行者移除了又撤销，提名跟着回来，不当成漏了通知", async (t) => {
+  const page = await openVotes(t);
+  const visitor = page.current().players[6];
+  Object.assign(visitor, { isTraveller: true, trueRole: "窃贼" });
+  page.nominate("call-1", 1, 7);
+  await page.pass(20000);
+  assert.match(page.votes(), /data-call="call-1"/);
+  const { handleRoomAction } = await page.load("notes/notes-room-actions.js");
+  handleRoomAction("remove-traveller", { dataset: { playerId: visitor.id } }, page.current());
+  await page.pass(20000);
+  assert.equal(page.current().players.length, 6);
+  assert.doesNotMatch(page.votes(), /data-call=/, "他走了，这条提名就没有了");
+  assert.match(page.votes(), /手机提名：已开放/, "一直开放着");
+  page.wait(1000);
+  page.tap("undo");
+  page.state.notes.ui.activeTab = "timeline";
+  page.render();
+  assert.equal(page.current().players.length, 7);
+  await page.pass(20000);
+  assert.match(page.votes(), /data-call="call-1"/);
+  await page.pass(5000);
+  assert.match(page.about(), /实时更新已连上/, "是他自己撤销回来的，本来就不会响");
+  page.nominate("call-2", 2, 3);
+  await page.pass(1000);
+  assert.match(page.votes(), /data-call="call-2"/, "新的提名照旧一响就到");
 });
 
 test("说书人：核对时看到了没响过的手机提名，才是漏了通知，改回每两秒看", async (t) => {

@@ -143,6 +143,7 @@ export function createVotes(room, gameId) {
   let looks = 0;         // 刚到白天（可能是撤销回来的）：以前等着确认的提名可能又出现了，再看这么多次
   let vote = null;       // 正在进行的举手：{ id, day, nomination, caller, target, exile, want, state, hands, picks, isLocal, last }
   const answers = new Map(); // 手机提名 → 采不采用
+  const met = new Set();     // 见过哪些手机提名
   const ends = new Map();    // 举手 → finish / cancel
   let issued = 0, applied = 0, writing = false, listing = false;
   let listedAt = 0, nextAt = 0, failures = 0, nights = 0, timer;
@@ -178,8 +179,8 @@ export function createVotes(room, gameId) {
 
   const readHands = (hands) => new Map(hands.map(({ player, up, fresh }) => [player, { up, fresh }]));
 
-  /** 手机上刚做过的事：新的提名，同一次举手里有人改了。都该有通知。入夜又撤销，以前的提名跟着圆桌回来，不算新的：入夜时没开放。 */
-  const isNews = (before, now) => (before.open && now.calls.some(({ id }) => !before.calls.some((call) => call.id === id)))
+  /** 手机上刚做过的事：没见过的提名，同一次举手里有人改了。都该有通知。圆桌撤销回来时跟着回来的不算：以前见过，或者入夜时没开放。 */
+  const isNews = (before, now) => (before.open && now.calls.some(({ id }) => !met.has(id)))
     || (before.ballot?.id === now.ballot?.id && now.ballot?.state === "open" && outline(before.ballot) !== outline(now.ballot));
   const outline = ({ hands }) => JSON.stringify(hands.map(({ player, up }) => [player, up]));
 
@@ -212,6 +213,7 @@ export function createVotes(room, gameId) {
     }
     if (answer.open) mayBeOpen = true;
     if (floor && isNews(floor, answer)) room.unheard();
+    for (const { id } of answer.calls) met.add(id);
     const before = pendingCalls();
     floor = answer;
     const after = pendingCalls();

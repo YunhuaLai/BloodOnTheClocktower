@@ -169,6 +169,10 @@ export function createVotes(find, ask) {
     return { dead: dead && !today, vote };
   };
 
+  // 每个座位都写，举之前就看得到。不知道时不写。
+  const describeAudience = () => (hands === null ? "" : !hands ? "只有说书人看得到谁举了手。"
+    : "大家都看得到谁举了手" + (hands.length ? `：${hands.join("、")} 号。` : "，现在还没有人。"));
+
   function describeBallot({ from, to, exile, state, up }) {
     const { dead, vote } = mySeat();
     const isUp = isRaised();
@@ -176,9 +180,7 @@ export function createVotes(find, ask) {
     if (want && failures > 1) return isUp ? "举手还没有送到，正在重试。请当面举手。" : "放下还没有送到，正在重试。请当面告诉说书人。";
     if (want) return `${isUp ? "举手" : "放下"}正在送出…`;
     const ghost = !dead || exile ? "" : vote ? "你已死亡，举手会用掉死人票。" : "你的死人票已经用过了，先问说书人。";
-    // 每个座位都写，举之前就看得到。
-    const who = hands === null ? "" : !hands ? "只有说书人看得到谁举了手。" : "大家都看得到谁举了手" + (hands.length ? `：${hands.join("、")} 号。` : "，现在还没有人。");
-    return (isUp ? "你举着手，锁定之前可以放下。" : "你没有举手。") + who + ghost;
+    return (isUp ? "你举着手，锁定之前可以放下。" : "你没有举手。") + describeAudience() + ghost;
   }
 
   function describeCall(call, marks) {
@@ -212,7 +214,7 @@ export function createVotes(find, ask) {
       say(hand, isUp ? "放下手" : ballot.exile ? "举手支持流放" : "举手");
       hand.className = "room-ballot-hand" + (isUp ? " is-up" : "");
       hand.disabled = ballot.state !== "open";
-      say(note, isSaying ? said : describeBallot(ballot));
+      say(note, isSaying ? said + (isOpen() ? describeAudience() : "") : describeBallot(ballot));
       return;
     }
     if (!open && !isPending) {

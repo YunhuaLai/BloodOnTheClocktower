@@ -98,7 +98,7 @@ function answerFloor(server, action, payload) {
   }
   const shown = floor.ballot && (({ id, day, nomination, target, exile, state, hands }) => ({ id, day, nomination, target, exile, state, hands }))(floor.ballot);
   return structuredClone({ ...(refused ? { refused } : {}), ...(was ? { was } : {}), day: floor.day, open: floor.open && isToday(floor.day),
-    calls: board?.day ? floor.calls : [], ballot: shown || null });
+    calls: board?.day ? floor.calls.filter(({ target }) => board.players.some((player) => player.id === target)) : [], ballot: shown || null });
 }
 
 /** 画着的一块 <div …>…</div>，里面还有 div 也算得对：[开头, 内容开始, 内容结束]。 */
