@@ -9,6 +9,7 @@ import { createDefaultSetupDraft, ensureNotesState, getActiveGame, getDefaultTra
 import { getJinxesForRoleIds, getJinxRoleLabel, isJinxObservedForRoleIds } from "../catalog-helpers.js";
 import { app, CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, noteModeOptions, noteTabOptions, roleTypeOrder, scriptModeOptions, state, typeLabels } from "../state.js";
 import { getSettlementLabel } from "../replay/settlement-draft.js";
+import { scheduleNotesBack } from "./notes-back.js";
 import { roomOfGame } from "../rooms/guest-store.js";
 import { keepRoom } from "../rooms/status.js";
 import { renderThemeToggle } from "../theme.js";
@@ -21,7 +22,7 @@ import { renderNotesSaveAlert } from "./notes-save-alert.js";
 import { renderCloudSummary } from "./notes-cloud-render.js";
 import { isIncomingShareActive } from "./notes-share.js";
 import { renderShareReceivePage, renderSharePanel } from "./notes-share-render.js";
-import { renderNotesSheet, syncNotesSheet } from "./notes-sheet.js";
+import { captureSheetFocus, renderNotesSheet, restoreSheetFocus, syncNotesSheet } from "./notes-sheet.js";
 import { isStoryShielded } from "./notes-story-shield.js";
 import { renderStorytellerTab } from "./notes-storyteller-render.js";
 import { onSeatEditorMove } from "./notes-storyteller-view.js";
@@ -265,20 +266,13 @@ function renderScriptSheetOverlay(game) {
     }))
     .filter((group) => group.roles.length);
 
-  return `
-    <div
-      class="notes-script-sheet-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-label="查看当前剧本角色"
-    >
-      <button
-        type="button"
-        class="notes-script-sheet-backdrop"
-        data-notes-action="close-script-sheet"
-        aria-label="关闭剧本角色"
-      ></button>
-      <section class="notes-script-sheet-panel">
+  return renderNotesSheet({
+    id: "script",
+    label: "当前剧本角色",
+    closeAction: "close-script-sheet",
+    className: "notes-script-sheet",
+    scrollKey: "script-sheet",
+    head: `
         <header class="notes-script-sheet-header">
           <div>
             <p class="eyebrow">${escapeHtml(getRoleSourceLabel(game))}</p>
@@ -288,8 +282,11 @@ function renderScriptSheetOverlay(game) {
             type="button"
             class="note-icon-button"
             data-notes-action="close-script-sheet"
+            data-sheet-close
+            data-sheet-autofocus
           >关闭</button>
-        </header>
+        </header>`,
+    body: `
         <div class="notes-script-sheet-grid">
           ${groupedRoles
             .map(
@@ -307,9 +304,8 @@ function renderScriptSheetOverlay(game) {
             .join("")}
         </div>
         ${renderScriptSheetJinxRules(jinxes, observedRoleIds)}
-      </section>
-    </div>
-  `;
+    `,
+  });
 }
 
 function renderRoomRoleChip(role, extra = "") {
@@ -498,6 +494,8 @@ function renderGameMeta(game) {
               type="button"
               class="note-icon-button notes-script-sheet-button"
               data-notes-action="toggle-script-sheet"
+              data-sheet-trigger="script"
+              aria-haspopup="dialog"
               ${script || roleCount ? "" : "disabled"}
             >${isCustom ? "可选角色" : "剧本"}</button>
           `
@@ -1150,7 +1148,7 @@ function renderSavedGameCard(game, selectedGameIds) {
         <span>删除</span>
       </div>
       <div class="notes-saved-swipe" data-swipe-game-id="${escapeHtml(game.id)}">
-        <label class="notes-saved-check" aria-label="选择对局">
+        <label class="notes-saved-check" aria-label="选择「${escapeHtml(game.title)}」">
           <input
             type="checkbox"
             data-notes-action="toggle-saved-selection"
@@ -1165,7 +1163,7 @@ function renderSavedGameCard(game, selectedGameIds) {
           data-notes-action="toggle-game-favorite"
           data-game-id="${escapeHtml(game.id)}"
           aria-pressed="${isFavorite ? "true" : "false"}"
-          aria-label="${isFavorite ? "取消星标" : "加星"}"
+          aria-label="${isFavorite ? "取消星标" : "加星"}「${escapeHtml(game.title)}」"
         >★</button>
         <button
           type="button"
@@ -1191,7 +1189,7 @@ function renderSavedGameCard(game, selectedGameIds) {
             class="notes-saved-delete"
             data-notes-action="delete-saved-game"
             data-game-id="${escapeHtml(game.id)}"
-            aria-label="删除对局"
+            aria-label="删除「${escapeHtml(game.title)}」"
           >删除</button>
         </div>
       </div>
@@ -1411,6 +1409,7 @@ function renderGamePage(notes, game) {
   // The day panel saves (and re-renders) on every vote chip or select: keep focus on the control the
   // user was on, without scrolling, so several votes can be ticked in a row.
   const focusKey = document.activeElement?.dataset?.focusKey || "";
+  const sheetFocus = focusKey ? null : captureSheetFocus();
   const pageScrollY = focusKey && typeof window.scrollY === "number" ? window.scrollY : null;
   const split = isSplitLayout(game);
   app.innerHTML = `
@@ -1428,9 +1427,9 @@ function renderGamePage(notes, game) {
         ${renderTimers(getNotesSpaceId(), game.id)}
       </div>
 
-      <main class="notes-tab-content${split ? " notes-tab-content--split" : ""}">
+      <div class="notes-tab-content${split ? " notes-tab-content--split" : ""}">
         ${split ? renderSplitContent(game) : renderTabContent(game)}
-      </main>
+      </div>
 
       ${renderRoleNameDatalist(game)}
       ${renderRoleInfoRoleDatalists(game)}
@@ -1453,6 +1452,7 @@ function renderGamePage(notes, game) {
     );
     focusTarget?.focus?.({ preventScroll: true });
   }
+  restoreSheetFocus(sheetFocus);
   if (pageScrollY !== null && window.scrollY !== pageScrollY) {
     window.scrollTo?.(window.scrollX || 0, pageScrollY);
   }
@@ -1518,4 +1518,5 @@ export function renderNotesPage() {
   keepRoom(!isIncomingShareActive() && notes.ui.screen === "game" ? game : null, notes.ui.hiddenGame === game?.id);
   // Lock or release the page behind a bottom sheet, whichever way this render went.
   syncNotesSheet();
+  scheduleNotesBack();
 }

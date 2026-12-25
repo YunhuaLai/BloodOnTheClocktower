@@ -191,6 +191,7 @@ async function drawRoute(isCurrentRender) {
       state.notes.ui.phasePickerOpen = false;
     }
     notesRoute?.releaseNotesSheet();
+    notesRoute?.leaveNotesBack?.();
   }
 
   // 组队 and 我的 only need names and types of roles and scripts, and which role-info fields are seats (reading
@@ -501,7 +502,7 @@ document.addEventListener("change", (event) => {
 // typed field would fire `change`, re-render the page before the tap's click, and drop the click. The
 // `input` event has already saved what was typed.
 document.addEventListener("mousedown", (event) => {
-  if (event.target.closest('[data-notes-action="privacy"], .notes-roleinfo-step, .notes-roleinfo-segment, .notes-roleinfo-ability-toggle, .story-truth-chip, .notes-overview-row button, .notes-player-sheet button, .story-player-sheet button, [data-guide] button')) {
+  if (event.target.closest('[data-notes-action="privacy"], .notes-roleinfo-step, .notes-roleinfo-segment, .notes-roleinfo-ability-toggle, .story-truth-chip, .notes-overview-row button, .notes-player-sheet button, .notes-player-sheet summary, .story-player-sheet button, [data-guide] button')) {
     event.preventDefault();
   }
 });
@@ -577,7 +578,12 @@ document.addEventListener("pointerup", (event) => {
   }
 });
 
-window.addEventListener("popstate", () => {
+window.addEventListener("popstate", (event) => {
+  // 对局页里的一步（关弹层、回列表）：页面还是同一页，不重画，也不让别处当成换了页（notes-back.js）。
+  if (notesRoute?.handleNotesPop?.()) {
+    event.stopImmediatePropagation();
+    return;
+  }
   // 页面画好（或加载失败）后，点按时叫出键盘的占位输入框就没用了（keyboard-proxy.js）。
   renderRoute().catch((error) => {
     console.error(error);

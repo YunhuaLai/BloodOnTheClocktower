@@ -4,8 +4,9 @@
 // scripts/routes/<name>.js belongs to the route /<name>), so opening /notes directly still fetches
 // everything in one round.
 
-import { handleNotesAction, handleNotesFieldChange, handleSetupScriptImportFile } from "../notes-actions.js";
+import { goToGameList, handleNotesAction as runNotesAction, handleNotesFieldChange as applyFieldChange, handleSetupScriptImportFile } from "../notes-actions.js";
 import { ensureNotesState, findGuestCopy, getGuestGame, getNotesSpaceId, importGuestGame, onNotesSaved, onNotesSpaceChange, onNotesUnreadChange, prepareNotesSetup } from "../notes-state.js";
+import { enterNotesBack, getEntryLevel, handleNotesPop, leaveNotesBack, reopenLastScreen, scheduleNotesBack } from "../notes/notes-back.js";
 import { initCloudSync, onCloudChange, takeCloudDataChange } from "../notes/notes-cloud.js";
 import { handleCloudFormSubmit } from "../notes/notes-cloud-actions.js";
 import { refreshCloudPanel } from "../notes/notes-cloud-render.js";
@@ -21,12 +22,72 @@ import { state } from "../state.js";
 export {
   deleteSavedGames,
   handleCloudFormSubmit,
-  handleNotesAction,
-  handleNotesFieldChange,
+  handleNotesPop,
   handleSetupScriptImportFile,
+  leaveNotesBack,
   releaseNotesSheet,
   toggleGameFavorite,
 };
+
+// A field of the seat sheet reports its change just before the focus moves to the next field. Drawing the page at that
+// moment would take the next field away and fold the phone's keyboard, so it waits until the focus has arrived;
+// captureSheetFocus (notes-sheet.js) then keeps it there.
+const SHEET_TEXT = ".notes-player-sheet :is(input, textarea)";
+let waitingChange = null;
+let isCommitting = false;
+
+function applyWaitingChange() {
+  if (!waitingChange) return;
+  const { target, timer } = waitingChange;
+  clearTimeout(timer);
+  waitingChange = null;
+  if (isNotesPageShown()) applyFieldChange(target, true);
+}
+
+// The buttons of the sheet leave the focus in the field (router.js), so what was just typed there has reported no
+// change yet, and the button's own redraw would drop it. Some browsers report it while that field is being removed.
+function commitTypedText() {
+  const field = document.activeElement;
+  if (!field?.matches?.(SHEET_TEXT) || field.value === field.defaultValue) return;
+  isCommitting = true;
+  try {
+    applyFieldChange(field, true);
+  } finally {
+    isCommitting = false;
+  }
+}
+
+export function handleNotesFieldChange(target, refreshInterface = false) {
+  if (isCommitting) return;
+  applyWaitingChange();
+  if (refreshInterface && target.matches?.(SHEET_TEXT)) {
+    waitingChange = { target, timer: setTimeout(applyWaitingChange, 0) };
+    return;
+  }
+  applyFieldChange(target, refreshInterface);
+}
+
+export function handleNotesAction(button) {
+  applyWaitingChange();
+  commitTypedText();
+  runNotesAction(button);
+}
+
+// The browser's forward button, from the saved-games list back to what was open.
+function reopenScreen({ screen, gameId }) {
+  const { ui, games, activeGameId } = ensureNotesState();
+  if (screen === "setup") {
+    ui.creatingGame = true;
+    ui.screen = "setup";
+    prepareNotesSetup(state.notes);
+    renderNotesPage();
+  } else if (gameId === activeGameId) {
+    ui.screen = "game";
+    renderNotesPage();
+  } else if (games.some((game) => game.id === gameId)) {
+    openGameById(gameId);
+  }
+}
 
 // Renders /notes (the catalog is already loaded). previousPath is the page the app showed before
 // ("/notes/" counts as /notes).
@@ -91,6 +152,7 @@ function startShareUpdates() {
     }
     if (kind === "outgoing" && refreshSharePanel()) {
       syncNotesSheet();
+      scheduleNotesBack();
       return;
     }
     renderNotesPage();
@@ -117,6 +179,7 @@ function offerGuestGame(id) {
 
 export function renderNotesRoute(previousPath) {
   enterNotes();
+  enterNotesBack({ goToList: goToGameList, reopen: reopenScreen });
   startCloudSync();
   startShareUpdates();
   const notes = ensureNotesState();
@@ -193,6 +256,18 @@ export function renderNotesRoute(previousPath) {
   // ?game= 指向当前空间里没有的对局（比如登录后选了「仅留在游客空间」的游客对局）：落在对局首页，地址也清干净。
   if (requestedGameId && !shouldCreate) {
     window.history.replaceState({}, "", "/notes");
+  }
+
+  // Back (or forward) from another page to an entry of this one: the list or the game, as it was (notes-back.js).
+  const level = previousPath && !shouldCreate ? getEntryLevel() : null;
+  if (level !== null) {
+    if (level === 0) {
+      goToGameList();
+    } else {
+      reopenLastScreen();
+      renderNotesPage();
+    }
+    return;
   }
 
   if (shouldCreate) {
