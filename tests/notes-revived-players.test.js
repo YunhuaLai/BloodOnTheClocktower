@@ -41,6 +41,8 @@ async function loadFrontend(t) {
     game: await load("notes/notes-game-actions.js"),
     players: await load("notes/notes-player-actions.js"),
     days: await load("notes/notes-day-records.js"),
+    replay: await load("notes/notes-replay.js"),
+    deduction: await load("deduction/day-records.js"),
   };
   t.after(async () => {
     modules.notes.flushNotesState();
@@ -100,6 +102,12 @@ async function openTable(t, { mode = "player", travellers = 0 } = {}) {
       notes.ensureNotesState();
     },
     digest: () => modules.merge.getGameDigest(table.current()),
+    /** The deduction's input, of now or of an earlier phase. */
+    input: (options) => modules.replay.buildDeductionInput(table.current(), options),
+    /** Day by day: [alive, executed, died by it] on the notes page, and the same worked out from the deduction's input. */
+    bothSides: (...days) => [[modules.days, table.current(), modules.days.getDayRecord], [modules.deduction, table.input(), modules.deduction.findDayRecord]]
+      .map(([rules, game, find]) => days.map((day) =>
+        [rules.getDayAliveCount(game, day, find(game, day)), rules.getDayExecutionSeat(game, day), rules.getDayExecutionDeathSeat(game, day)])),
   };
   return table;
 }
@@ -355,6 +363,92 @@ test("back twice, or written down by hand: the records of both days stay over, h
   table.reload();
   assert.equal(applied(), before);
   assert.deepEqual([table.state(2), table.state(8)], ["alive", "alive"]);
+});
+
+// The deduction only gets the players as they are now, so the days they were dead come with their alive count.
+
+const at = (phaseType, phaseNumber) => ({ at: { phaseType, phaseNumber } });
+const aliveCounts = (input) => input.dayRecords.map((record) => record.aliveCount);
+
+test("the deduction sees the same execution as the notes page on a day somebody back since was dead", async (t) => {
+  const table = await openTable(t, { travellers: 1 });
+  table.nominate(1, 2, [1, 3, 4, 5]);
+  table.nominate(1, 8, [1, 3, 4, 5]);
+  table.night(2);
+  table.day(2);
+  // Six alive.
+  table.nominate(2, 3, [1, 4, 5]);
+  table.night(3);
+  assert.deepEqual(aliveCounts(table.input()), [null, null], "nobody is back yet");
+  table.set(2, "status", "alive");
+  table.set(8, "status", "alive");
+  table.day(3);
+  // Seven alive: 3 is dead, 2 and 8 are back.
+  table.nominate(3, 4, [1, 2, 5]);
+  const [page, deduction] = table.bothSides(1, 2, 3);
+  assert.deepEqual(page, [[8, 2, 2], [6, 3, 3], [7, 0, 0]]);
+  assert.deepEqual(deduction, page);
+  assert.deepEqual(aliveCounts(table.input()), [null, 6, null], "only the day it is needed for");
+});
+
+test("an analysis of an earlier phase gets the days as it had them then", async (t) => {
+  const table = await openTable(t, { travellers: 1 });
+  table.nominate(1, 2, FOUR);
+  table.nominate(1, 8, FOUR);
+  table.night(2);
+  table.day(2);
+  table.nominate(2, 3, [1, 4, 5]);
+  const days = (options) => JSON.stringify(table.input(options).dayRecords);
+  const before = days();
+  table.night(3);
+  table.set(2, "status", "alive");
+  table.set(8, "status", "alive");
+  table.day(3);
+  table.nominate(3, 2, [1, 4, 5, 6]);
+  const then = days();
+  assert.match(then, /"aliveCount":6/);
+  table.night(4);
+  table.set(2, "status", "alive");
+  table.day(4);
+  table.nominate(4, 5);
+  assert.equal(days(at("day", 2)), before);
+  assert.equal(days(at("day", 3)), then);
+  const [page, deduction] = table.bothSides(1, 2, 3, 4);
+  assert.deepEqual(deduction, page);
+  assert.deepEqual(aliveCounts(table.input(at("night", 4))), aliveCounts(table.input()).slice(0, 3));
+});
+
+test("an alive count set by hand goes to the deduction as it is", async (t) => {
+  const table = await openTable(t);
+  table.nominate(1, 2, FOUR);
+  table.night(2);
+  table.day(2);
+  table.nominate(2, 3, [1, 4, 5]);
+  table.game.updateDayAliveCount(2, 5);
+  table.night(3);
+  table.set(2, "status", "alive");
+  assert.deepEqual(aliveCounts(table.input()), [null, 5]);
+});
+
+test("nobody back: the deduction's input has no alive counts, whatever was corrected", async (t) => {
+  const table = await openTable(t, { travellers: 1 });
+  const execution = table.nominate(1, 2, FOUR);
+  const exile = table.nominate(1, 8, FOUR);
+  table.night(2);
+  table.set(4, "status", "night-dead");
+  table.day(2);
+  table.nominate(2, 3, [1, 5]);
+  table.night(3);
+  table.set(4, "deathPhase", "night-3");
+  table.set(5, "status", "unclear");
+  table.day(3);
+  // Day 1 executed and exiled nobody after all.
+  table.vote(1, execution, 5, false);
+  table.vote(1, exile, 5, false);
+  assert.deepEqual([table.state(2), table.state(8)], ["alive", "alive"]);
+  for (const options of [undefined, at("day", 2), at("night", 3)]) {
+    assert.ok(aliveCounts(table.input(options)).every((count) => count === null));
+  }
 });
 
 // What stays as it was.

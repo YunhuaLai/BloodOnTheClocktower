@@ -1,3 +1,8 @@
+// Of our own modules only the deduction's: the notes page's all import this one.
+import { countAliveForDay, createDayExecutionRules, findDayRecord } from "../deduction/day-records.js";
+import { isDeadStatus } from "../deduction/deaths.js";
+import { isAliveDuringDay } from "../deduction/timeline.js";
+
 const copy = value => structuredClone(value);
 const list = value => Array.isArray(value) ? value : [];
 const pick = (value, keys) => Object.fromEntries(keys.split(" ").filter(k => value?.[k] !== undefined).map(k => [k, value[k]]));
@@ -69,6 +74,41 @@ export function advance(game, target, summary) {
   } else game.furthestPhase = last;
   Object.assign(game, phase(target));
 }
+const dayIndex = dayNumber => phaseIndex({ phaseType:"day", phaseNumber:Number(dayNumber) });
+const appliedEntries = game => [...list(game.autoExecutionApplied),...list(game.autoExileApplied)];
+const isEntryOf = (entry, player) => Number(entry.seat) === Number(player?.seat);
+
+// Whether whoever an entry of autoExecutionApplied / autoExileApplied is about has come back to life since.
+// Nothing is stored for it: syncAutoExecutionStatuses (notes-day-records.js) leaves everybody it has an entry for
+// dead, so whoever is alive in a later phase was brought back. Such an entry is kept as it is, and neither its day
+// nor an earlier one can kill the player again. On the day itself nobody has come back yet: its votes still decide.
+// Whoever died again (or is 「?」 now) has to have been seen alive in between, or it may only be the date of the
+// same death that was changed by hand. An entry from before the changedStatus flag says nothing of the kind: it
+// is worked out again as ever, and has the flag from then on.
+export function isEntryOver(game, entry) {
+  const player = game.players.find(p => isEntryOf(entry,p));
+  const day = dayIndex(entry.dayNumber);
+  if (!player || typeof entry.changedStatus !== "boolean" || phaseIndex(actualPhase(game)) <= day) return false;
+  if (player.status === "alive") return true;
+  if (isDeadStatus(player.status) && phaseIndex(player.death) <= day) return false;
+  return (
+    // The votes of a later day killed them, so they were alive by then.
+    appliedEntries(game).some(other => isEntryOf(other,player) && other.changedStatus === true && dayIndex(other.dayNumber) > day) ||
+    Object.entries(game.phaseSnapshots || {}).some(([at,snapshot]) =>
+      Number(at) > day && list(snapshot?.players).some(p => p.id === player.id && p.status === "alive"))
+  );
+}
+
+// Whether a player who has come back since an execution or exile was still dead on day `dayNumber`, by the
+// snapshot of that day: living again has cleared their death, and without this the thresholds of the days they
+// were dead would rise, and whoever was executed on one of them come back as well.
+export function wasDeadOnDay(game, player, dayNumber) {
+  const day = dayIndex(dayNumber);
+  if (!appliedEntries(game).some(entry => isEntryOf(entry,player) && dayIndex(entry.dayNumber) < day && isEntryOver(game,entry))) return false;
+  const then = phaseIndex(actualPhase(game)) > day && list(game.phaseSnapshots?.[day]?.players).find(p => p.id === player.id);
+  return Boolean(then) && isDeadStatus(then.status) && isAliveDuringDay(then,dayNumber) === false;
+}
+
 const structuredTypes = new Set(["seat","player","role","number","boolean","choice","team","character_type","status"]);
 function entries(rows, section) {
   const fields = new Set(list(section?.fields).filter(f => structuredTypes.has(f.type)).flatMap(f => [f.key,...list(f.aliases)]));
@@ -153,7 +193,7 @@ export function publicPhase(game, roles, at = actualPhase(game)) {
 // The travellers who left by the phase of `source`, in circle order, for the deduction (seating.js):
 // `before` is how many of the travellers at the table sit before them. Later travellers moved up when one
 // left, so the seats are put back from the last departure to the first.
-const MAX_DEPARTURES = 10; // what deduction/validation.js accepts; this module imports nothing
+const MAX_DEPARTURES = 10; // what deduction/validation.js accepts
 function departuresBefore(game, source, view) {
   const residents = source.players.filter(p => !p.isTraveller).length;
   const circle = source.players.filter(p => p.isTraveller).sort((a,b) => a.seat - b.seat);
@@ -182,6 +222,26 @@ export function inputForEngine(input, engine) {
   return { ...known(input), players:input.players.map(known) };
 }
 
+// The alive counts of the days somebody back since was dead (wasDeadOnDay): the deduction only gets the players as
+// they are at `at`, and would count them as alive all along. Written into the day's record as if set by hand, which
+// the deduction reads already. A day whose count is right without it stays as it is, so the input of a game with
+// nobody back, and the digest history.js compares, do too.
+const { countAliveForDay:countAliveThen } = createDayExecutionRules({ getDayRecord:findDayRecord, wasDeadOnDay });
+function withAliveCounts(game, input, at) {
+  const live = isLivePhase(game,at);
+  const source = live ? game : game.phaseSnapshots?.[phaseIndex(at)];
+  if (!input.dayRecords.length || !source) return input.dayRecords;
+  // What was known at `at`. Snapshots do not have the exiles.
+  const then = { ...pick(source,"players autoExecutionApplied"), playerCount:game.playerCount, furthestPhase:phase(at),
+    autoExileApplied:list(game.autoExileApplied).filter(e => dayIndex(e.dayNumber) <= phaseIndex(at)),
+    phaseSnapshots:Object.fromEntries(Object.entries(game.phaseSnapshots || {}).filter(([index]) => Number(index) < phaseIndex(at))) };
+  return input.dayRecords.map(record => {
+    if (record.aliveCount || !then.players.some(p => wasDeadOnDay(then,p,record.dayNumber))) return record;
+    const aliveCount = countAliveThen(then,record.dayNumber);
+    return aliveCount === countAliveForDay(input,record.dayNumber) ? record : { ...record, aliveCount };
+  });
+}
+
 export function buildDeductionInput(game, options = {}) {
   const source = restorePhase(game,{...options,deduction:true});
   const departures = departuresBefore(game,source,options.view);
@@ -189,7 +249,8 @@ export function buildDeductionInput(game, options = {}) {
   const joined = p => p.isTraveller ? pick([...game.players,...list(game.departures)].find(q => q.id === p.id),"joinedPhase") : {};
   // Left out when the user marked nothing: the input of such a game, and the digest history.js compares, stay the same.
   const marked = p => ["poisoned","drunk","sober"].includes(p.condition) ? pick(p,"condition") : {};
-  return { ...pick(source,"scriptMode scriptId customRoleIds playerCount phaseType phaseNumber dayRecords"),
+  return { ...pick(source,"scriptMode scriptId customRoleIds playerCount phaseType phaseNumber"),
+    dayRecords:withAliveCounts(game,source,options.at || game),
     players:source.players.map(p => ({ ...pick(p,"seat isTraveller seatType joinedDay status death alignment tags claim roleInfo"), ...marked(p), ...joined(p) })),
     ...(departures.length ? { departures } : {}) };
 }

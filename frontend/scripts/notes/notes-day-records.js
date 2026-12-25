@@ -14,7 +14,7 @@ import { normalizeDayNumber } from "../deduction/timeline.js";
 import { createId } from "../utils.js";
 import { getMaxSeatNumber } from "./notes-core.js";
 import { isDeadStatus, isKnownDeadVoterOnDay, normalizeDeath, normalizeGhostVoteSource } from "./notes-death.js";
-import { actualPhase, phaseIndex } from "./notes-replay.js";
+import { isEntryOver, wasDeadOnDay } from "./notes-replay.js";
 
 // Day records and the execution rules live in ../deduction/day-records.js, shared with the
 // deduction: the same normal form (normalizeDayRecords) and the same rules. The notes page adds what
@@ -251,49 +251,7 @@ function getPlayerBySeat(game, seat) {
   return (game?.players || []).find((player) => Number(player.seat) === Number(seat)) || null;
 }
 
-const dayIndex = (dayNumber) => phaseIndex({ phaseType: "day", phaseNumber: Number(dayNumber) });
-const appliedEntries = (game) => [...(game.autoExecutionApplied || []), ...(game.autoExileApplied || [])];
 const isEntryOf = (entry, player) => Number(entry.seat) === Number(player?.seat);
-
-// Whether whoever an entry of autoExecutionApplied / autoExileApplied is about has come back to life since.
-// Nothing is stored for it: the sync leaves everybody it has an entry for dead, so whoever is alive in a later
-// phase was brought back. Such an entry is kept as it is, and neither its day nor an earlier one can kill the
-// player again. On the day itself nobody has come back yet: its votes still decide.
-// Whoever died again (or is 「?」 now) has to have been seen alive in between, or it may only be the date of the
-// same death that was changed by hand. An entry from before the changedStatus flag says nothing of the kind: it
-// is worked out again as ever, and has the flag from then on.
-function isEntryOver(game, entry) {
-  const player = getPlayerBySeat(game, entry.seat);
-  const day = dayIndex(entry.dayNumber);
-  if (!player || typeof entry.changedStatus !== "boolean" || phaseIndex(actualPhase(game)) <= day) {
-    return false;
-  }
-  if (player.status === "alive") {
-    return true;
-  }
-  if (isDeadStatus(player.status) && phaseIndex(player.death) <= day) {
-    return false;
-  }
-
-  return (
-    // The votes of a later day killed them, so they were alive by then.
-    appliedEntries(game).some((other) => isEntryOf(other, player) && other.changedStatus === true && dayIndex(other.dayNumber) > day) ||
-    Object.entries(game.phaseSnapshots || {}).some(([at, snapshot]) =>
-      Number(at) > day && (snapshot?.players || []).some((item) => item.id === player.id && item.status === "alive"))
-  );
-}
-
-// Whether a player who has come back since an execution or exile was still dead on day `dayNumber`, by the
-// snapshot of that day: living again has cleared their death, and without this the thresholds of the days they
-// were dead would rise, and whoever was executed on one of them come back as well.
-function wasDeadOnDay(game, player, dayNumber) {
-  const day = dayIndex(dayNumber);
-  if (!appliedEntries(game).some((entry) => isEntryOf(entry, player) && dayIndex(entry.dayNumber) < day && isEntryOver(game, entry))) {
-    return false;
-  }
-  const then = phaseIndex(actualPhase(game)) > day && game.phaseSnapshots?.[day]?.players?.find((item) => item.id === player.id);
-  return Boolean(then) && isKnownDeadVoterOnDay(then, dayNumber);
-}
 
 // Older entries carry no changedStatus flag, and older versions added one even for a player who was
 // already dead. For those, only a death that looks exactly like the automatic one (executed on that
