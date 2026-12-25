@@ -259,9 +259,9 @@ const isEntryOf = (entry, player) => Number(entry.seat) === Number(player?.seat)
 // Nothing is stored for it: the sync leaves everybody it has an entry for dead, so whoever is alive in a later
 // phase was brought back. Such an entry is kept as it is, and neither its day nor an earlier one can kill the
 // player again. On the day itself nobody has come back yet: its votes still decide.
-// Whoever died again (or is 「?」 now) has to have been seen alive in between, or it may only be the date of the
-// same death that was changed by hand. An entry from before the changedStatus flag says nothing of the kind: it
-// is worked out again as ever, and has the flag from then on.
+// Whoever died again (or is 「?」 now) has to have been seen back in between, or it may only be the date of the same
+// death that was changed by hand. An entry from before the changedStatus flag says nothing of the kind: it is
+// worked out again as ever, and has the flag from then on.
 function isEntryOver(game, entry) {
   const player = getPlayerBySeat(game, entry.seat);
   const day = dayIndex(entry.dayNumber);
@@ -278,21 +278,68 @@ function isEntryOver(game, entry) {
   return (
     // The votes of a later day killed them, so they were alive by then.
     appliedEntries(game).some((other) => isEntryOf(other, player) && other.changedStatus === true && dayIndex(other.dayNumber) > day) ||
-    Object.entries(game.phaseSnapshots || {}).some(([at, snapshot]) =>
-      Number(at) > day && (snapshot?.players || []).some((item) => item.id === player.id && item.status === "alive"))
+    wasSeenBack(game, player, entry.dayNumber)
   );
 }
 
-// Whether a player who has come back since an execution or exile was still dead on day `dayNumber`, by the
-// snapshot of that day: living again has cleared their death, and without this the thresholds of the days they
-// were dead would rise, and whoever was executed on one of them come back as well.
+// Whether that day or a later phase ended with the player alive although day `dayNumber` had killed them. Alive
+// alone does not tell: so are those whose day was only written down later, or whose votes were taken back for a
+// while, but then the records of that time do not kill them. (A snapshot has the executions applied; the exiles
+// follow from its votes.)
+function wasSeenBack(game, player, dayNumber) {
+  return Object.entries(game.phaseSnapshots || {}).some(([at, snapshot]) => {
+    const then = Number(at) >= dayIndex(dayNumber) && snapshot?.players?.find((item) => item.id === player.id);
+    if (then?.status !== "alive") {
+      return false;
+    }
+    const record = snapshot.dayRecords?.find((item) => Number(item.dayNumber) === Number(dayNumber));
+    return hasEntry(snapshot.autoExecutionApplied || [], dayNumber, then.seat) ||
+      resolveDayExiles({ ...snapshot, playerCount: game.playerCount }, record).some((exile) => exile.exiled && isEntryOf(exile, then));
+  });
+}
+
+// The seats the votes of a day kill as the records stand now, whoever has come back since: the executed and the
+// exiled. A day's threshold may ask for the days before it (wasDeadOnDay), and those again for the ones before
+// them: while one question is answered, each day is worked out once.
+let killedByDay = null;
+function getSeatsKilledOnDay(game, dayNumber) {
+  if (killedByDay?.has(dayNumber)) {
+    return killedByDay.get(dayNumber);
+  }
+  const isFirst = !killedByDay;
+  killedByDay ||= new Map();
+  try {
+    const record = (game.dayRecords || []).find((item) => Number(item.dayNumber) === dayNumber);
+    const executed = record && !record.executedSurvived ? resolveDayExecution(game, record).seat : "";
+    const exiled = record ? resolveDayExiles(game, record).filter((exile) => exile.exiled).map((exile) => exile.seat) : [];
+    const seats = [executed, ...exiled].filter(Boolean).map(Number);
+    killedByDay.set(dayNumber, seats);
+    return seats;
+  } finally {
+    if (isFirst) {
+      killedByDay = null;
+    }
+  }
+}
+
+// Whether a player who has come back since an execution or exile was still dead of it on day `dayNumber`: living
+// again has cleared their death, and without this the thresholds of the days they were dead would rise, and
+// whoever was executed on one of them come back as well. The snapshot of the day says whether they were dead, the
+// records whether that is still so: a death that came later, or votes that have been corrected and no longer kill
+// them, do not count.
 function wasDeadOnDay(game, player, dayNumber) {
   const day = dayIndex(dayNumber);
-  if (!appliedEntries(game).some((entry) => isEntryOf(entry, player) && dayIndex(entry.dayNumber) < day && isEntryOver(game, entry))) {
+  const then = phaseIndex(actualPhase(game)) > day && game.phaseSnapshots?.[day]?.players?.find((item) => item.id === player.id);
+  if (!then || !isKnownDeadVoterOnDay(then, dayNumber)) {
     return false;
   }
-  const then = phaseIndex(actualPhase(game)) > day && game.phaseSnapshots?.[day]?.players?.find((item) => item.id === player.id);
-  return Boolean(then) && isKnownDeadVoterOnDay(then, dayNumber);
+
+  return appliedEntries(game).some((entry) =>
+    isEntryOf(entry, player) &&
+    dayIndex(entry.dayNumber) < day &&
+    phaseIndex(then.death) <= dayIndex(entry.dayNumber) &&
+    isEntryOver(game, entry) &&
+    getSeatsKilledOnDay(game, Number(entry.dayNumber)).includes(Number(player.seat)));
 }
 
 // Older entries carry no changedStatus flag, and older versions added one even for a player who was
@@ -350,7 +397,7 @@ function applyAutoExiles(game, kept, isBackSince) {
 
 const byDay = (left, right) => left.dayNumber - right.dayNumber;
 const hasEntry = (entries, dayNumber, seat) =>
-  entries.some((entry) => entry.dayNumber === dayNumber && Number(entry.seat) === Number(seat));
+  entries.some((entry) => Number(entry.dayNumber) === Number(dayNumber) && Number(entry.seat) === Number(seat));
 
 // Keeps the players' statuses in step with the day records: the automatic executions (the execution
 // rules) and the exiles (a traveller whose exile reached its threshold dies). Whoever has come back to life
