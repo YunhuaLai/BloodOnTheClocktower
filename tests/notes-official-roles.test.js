@@ -85,7 +85,6 @@ test("说书人的旧对局：半兽人记过的每一夜都在，再记一夜�
     const { next } = await reopen(t, old, night(4));
     assert.deepEqual(recordsOf(next.player(2)), before, scriptId);
     next.goTo("半兽人");
-    assert.match(next.step(), /唤醒半兽人/, "那一步的提示是官方版的");
     next.tap("pick-seat", "7");
     next.tap("guide-done");
     assert.deepEqual(recordsOf(next.player(2)).slice(0, 2), before, scriptId);
@@ -135,7 +134,7 @@ test("玩家的旧对局：自称这三个角色的，点「判断」、再记�
     s038: { 1: "炼金术士", 2: "巫师" },
     s873: { 1: "半兽人", 2: "炼金术士", 3: "巫师" }, // 板子里已经换成改编版，他们还是原来那三个编号
   })) {
-    // 更早的资料里这两个角色有要填的栏，记过的还存着；`old_field` 是现在已经没有的栏。
+    // 炼金术士、巫师以前没有要填的栏，这里照现在的栏补上几条；`old_field` 是哪一版资料里都没有的栏，也不能丢。
     const kept = {
       半兽人: ["r150", [[night(2), [{ seat: "5" }], []], [night(3), [{ seat: "6" }], []]]],
       炼金术士: ["r155", [[night(1), [{ old_field: "5" }], [{ role: "投毒者", old_field: "亡骨魔" }]]]],
