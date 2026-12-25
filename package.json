@@ -43,7 +43,7 @@
     "jinxes:migrate": "node scripts/migrate-jinx-roles.js --write"
   },
   "dependencies": {
-    "js-yaml": "^4.1.0"
+    "js-yaml": "^4.3.3"
   },
   "engines": {
     "node": ">=18"

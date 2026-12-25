@@ -1,8 +1,9 @@
 // POST /api/deduction/analyze over HTTP: the real worker's answer, then what the browser gets when the
-// queue is full, a run times out, or one address asks too often.
+// queue is full, a run times out, the body is too large, or one address asks too often.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
+const net = require("node:net");
 const path = require("node:path");
 const deductionQueue = require("../backend/deduction-queue");
 const largeGame = require("./fixtures/deduction/large-game");
@@ -25,7 +26,8 @@ async function startServer(t, queueOptions) {
   });
 
   const { port } = server.address();
-  return (pathname, body, { signal } = {}) => new Promise((resolve, reject) => {
+  // pieces: the body as buffers, each sent (and received) as a chunk of its own.
+  const send = (pathname, body, { signal, pieces } = {}) => new Promise((resolve, reject) => {
     const request = http.request(
       { port, host: "127.0.0.1", path: pathname, method: body === undefined ? "GET" : "POST", signal },
       (response) => {
@@ -39,8 +41,11 @@ async function startServer(t, queueOptions) {
       },
     );
     request.on("error", reject);
-    request.end(body === undefined ? undefined : JSON.stringify(body));
+    pieces?.forEach((piece) => request.write(piece));
+    request.end(body === undefined || pieces ? undefined : JSON.stringify(body));
   });
+  send.port = port;
+  return send;
 }
 
 const URL_PATH = "/api/deduction/analyze";
@@ -99,7 +104,7 @@ test("a full queue is 503, a run past the timeout is 504, and other requests are
   assert.equal(refused.status, 503);
   assert.match(refused.body.error, /推理服务繁忙/);
   assert.ok(Number(refused.headers["retry-after"]) > 0);
-  assert.equal((await send("/api/health")).status, 200);
+  assert.equal((await send("/api/home")).status, 200);
 
   const timedOut = await hanging;
   assert.equal(timedOut.status, 504);
@@ -135,5 +140,45 @@ test("one address gets 20 requests a minute; other endpoints are not limited", a
   assert.match(limited.body.error, /太频繁/);
   const wait = Number(limited.headers["retry-after"]);
   assert.ok(wait > 0 && wait <= 60);
-  assert.equal((await send("/api/health")).status, 200);
+  assert.equal((await send("/api/home")).status, 200);
+});
+
+test("Chinese text split between two chunks of the body arrives intact", async (t) => {
+  const send = await startServer(t, { workerPath });
+  const body = { game: game({ name: "洗衣妇🩸" }) };
+  const bytes = Buffer.from(JSON.stringify(body));
+  const pieces = Array.from(bytes, (_, index) => bytes.subarray(index, index + 1));
+  const response = await send(URL_PATH, body, { pieces });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.name, "洗衣妇🩸");
+});
+
+test("a body over 512 KB is 413, also for a client that sends all of it before reading", async (t) => {
+  const send = await startServer(t, { workerPath });
+  const MAX = 512 * 1024;
+  const padded = (size) => {
+    const empty = Buffer.byteLength(JSON.stringify({ game: game({ name: "fits" }), padding: "" }));
+    return { game: game({ name: "fits" }), padding: "x".repeat(size - empty) };
+  };
+  assert.equal((await send(URL_PATH, padded(MAX))).body.name, "fits");
+  const over = await send(URL_PATH, padded(MAX + 1));
+  assert.equal(over.status, 413);
+  assert.match(over.body.error, /太多/);
+
+  const size = 8 * 1024 * 1024;
+  for (const connection of ["keep-alive", "close"]) {
+    const answer = await new Promise((resolve, reject) => {
+      const socket = net.connect(send.port, "127.0.0.1");
+      socket.on("error", reject);
+      let text = "";
+      let sent = false;
+      const check = () => sent && /太多.*\}/.test(text) && (resolve(text), socket.destroy());
+      socket.setEncoding("utf8");
+      socket.on("data", (data) => { text += data; check(); });
+      socket.on("end", () => reject(new Error(`closed after: ${text}`)));
+      socket.write(`POST ${URL_PATH} HTTP/1.1\r\nHost: x\r\nConnection: ${connection}\r\nContent-Length: ${size}\r\n\r\n`);
+      socket.write(Buffer.alloc(size, "x"), () => { sent = true; check(); });
+    });
+    assert.match(answer, /^HTTP\/1\.1 413 /, connection);
+  }
 });

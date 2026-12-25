@@ -254,6 +254,31 @@ test("/notes?create=1 (home page, 我的 page, app shortcut) opens the setup for
   assert.equal(m.replaced.at(-1), "/notes");
 });
 
+test("/notes?create=1&script=<id> (用这个板子开一局 on a script's page) has that script chosen", async t => {
+  const m = await loadFrontend(t);
+  m.state.scripts = [...m.state.scripts, { id: "s900", name: "草稿板子", status: "draft", roleIds: [] }];
+  addGame(m, "已有对局");
+  const open = search => {
+    global.window.location.search = search;
+    m.route.renderNotesRoute("/scripts/s900");
+    assert.equal(m.state.notes.ui.screen, "setup");
+    assert.equal(m.replaced.at(-1), "/notes", "the address is cleaned");
+    return m.state.notes.ui.setupDraft;
+  };
+  const usual = { ...open("?create=1") };
+  const draft = open("?create=1&script=s900");
+  assert.deepEqual([draft.scriptMode, draft.scriptId, draft.scriptName], ["script", "s900", "草稿板子"]);
+  assert.equal(draft.playerCount, usual.playerCount);
+  assert.match(m.app.innerHTML, /已选：草稿板子/);
+  assert.deepEqual(open("?create=1&script=nope"), usual, "an unknown one is ignored");
+
+  // A form that was being filled in keeps the rest.
+  m.state.notes.ui.setupDraft = { ...usual, title: "写了一半", scriptMode: "custom", playerCount: 7 };
+  m.state.notes.ui.setupDraftDirty = true;
+  const kept = open("?create=1&script=s900");
+  assert.deepEqual([kept.title, kept.playerCount, kept.scriptMode, kept.scriptId], ["写了一半", 7, "script", "s900"]);
+});
+
 test("从多人房间去登录再回来：以前回答过导入问题的账号，也能只把这一局带过来", async t => {
   const m = await loadFrontend(t);
   const game = addGame(m, "今晚这局", { mode: "storyteller" });

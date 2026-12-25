@@ -151,6 +151,8 @@ test("detail pages come with their text: name, ability, scripts, jinxes, links",
   assert.match(role, /<h1>占卜师<\/h1>/);
   assert.match(role, /每个夜晚，你要选择两名玩家。/);
   assert.match(role, /href="\/scripts\/s001"[^>]*>\s*<span>上架板子<\/span>/);
+  assert.match(role, /相克规则[\s\S]*href="\/roles\/r002"[\s\S]*两个角色的相克文本。/);
+  assert.doesNotMatch(readApp((await get("/roles/r003")).text), /相克规则/);
 
   const script = readApp((await get("/scripts/s001")).text);
   assert.match(script, /<h1>上架板子<\/h1>/);
@@ -344,6 +346,22 @@ test("a SITE_ORIGIN that cannot be used is reported at startup, also where the s
   });
   assert.equal(status, 0);
   assert.equal(stderr.match(/SITE_ORIGIN is ignored: "botc\.example"/g)?.length, 1, stderr);
+});
+
+test("sitemap.xml is compressed", async () => {
+  // This library's is too short to be worth it: a few more terms.
+  const terms = Array.from({ length: 40 }, (_, index) => ({ id: `term-${index}`, name: `术语${index}`, summary: "说明。" }));
+  build({ ...library, terms }, new Date(Date.now() + 5000));
+  try {
+    const plain = await get("/sitemap.xml");
+    const { status, headers } = await get("/sitemap.xml", { "Accept-Encoding": "gzip" }, "HEAD");
+    assert.equal(status, 200);
+    assert.equal(headers["content-encoding"], "gzip");
+    assert.match(headers["content-type"], /^application\/xml/);
+    assert.ok(Number(headers["content-length"]) < plain.text.length / 3);
+  } finally {
+    build(library, new Date(Date.now() + 10_000));
+  }
 });
 
 test("without a usable address, pages go without absolute links and there is no sitemap", async () => {

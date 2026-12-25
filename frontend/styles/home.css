@@ -298,8 +298,8 @@ h2 {
   border-top: 5px solid var(--teal);
 }
 
-.script-card h3,
-.role-card h3 {
+.script-card h2,
+.role-card :is(h2, h3) {
   margin: 0;
   font-size: 20px;
   line-height: 1.2;
@@ -444,7 +444,7 @@ h2 {
   font-weight: 800;
 }
 
-.term-card h3 {
+.term-card h2 {
   margin: 8px 0 0;
   font-size: 22px;
   line-height: 1.2;

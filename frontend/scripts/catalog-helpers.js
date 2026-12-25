@@ -268,6 +268,11 @@ export function getJinxesForScript(script, catalog = state) {
   });
 }
 
+/** Every jinx a role is part of, whatever script it is played in. */
+export function getJinxesForRole(role, catalog = state) {
+  return (catalog.jinxes || []).filter((jinx) => getJinxRequiredRoleIds(jinx).includes(role.id));
+}
+
 export function renderScriptRoleList(script, roles) {
   return compactListLinks(sortScriptRoles(script, roles), "roles");
 }
@@ -296,10 +301,6 @@ export function sortCatalogRoles(roles) {
 
 export function renderKeywordLinks(keywords, terms = state.terms) {
   const tokens = splitKeywords(keywords);
-  if (!tokens.length) {
-    return `<p class="muted">无关键词。</p>`;
-  }
-
   return `
     <div class="keyword-list">
       ${tokens
