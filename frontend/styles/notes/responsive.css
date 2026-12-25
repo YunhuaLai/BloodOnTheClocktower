@@ -271,7 +271,7 @@
   .player-roundtable-center span,
   .player-roundtable-center small {
     color: var(--muted);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 900;
     line-height: 1.05;
   }
@@ -336,7 +336,7 @@
     color: var(--on-fill);
     background: var(--ink);
     border-radius: 4px;
-    font-size: 9px;
+    font-size: 11px;
     line-height: 13px;
     white-space: nowrap;
   }
@@ -358,7 +358,7 @@
     background: var(--surface);
     border: 1px solid currentColor;
     border-radius: 4px;
-    font-size: 9px;
+    font-size: 11px;
     line-height: 11px;
     white-space: nowrap;
   }
@@ -372,7 +372,7 @@
     color: var(--blue);
   }
 
-  /* A darker gold than --gold: 9px text on white needs the contrast. */
+  /* A darker gold than --gold: 11px text on white needs the contrast. */
   .player-seat-tags b[data-tag="conflict"],
   .player-seat-tags b[data-tag="reclaimed"] {
     color: var(--gold-ink);
@@ -639,18 +639,30 @@
   /* The two judgement buttons look alike when both are "?", so each keeps its own label. */
   .notes-overview-judgement-controls .notes-cycle-button span {
     display: block;
-    font-size: 9px;
+    font-size: 11px;
   }
 
   .notes-overview-claim-input,
   .notes-overview-claim-input.is-long {
     min-height: 44px;
     padding: 4px 6px;
-    font-size: 15px;
+    text-overflow: ellipsis;
   }
 
+  /* The room kept for the arrow of the suggestions would cut off the fifth character (Chrome's own
+     rule is !important). */
+  .notes-overview-claim-input::-webkit-calendar-picker-indicator {
+    display: none !important;
+  }
+
+  /* Names of 5+ characters move closer together: the text itself has to stay at 16px (see below). */
   .notes-overview-claim-input.is-long {
-    font-size: 13px;
+    padding-inline: 2px;
+    letter-spacing: -1px;
+  }
+
+  .notes-player-list {
+    padding-inline: 8px;
   }
 
   .notes-summary-tag {
@@ -675,6 +687,27 @@
   .story-grimoire-bluffs input {
     min-height: 44px;
     padding: 7px 6px;
+  }
+}
+
+@media (max-width: 720px) {
+  /* Under 16px a phone zooms the page in when the field is tapped. */
+  body.notes-route :is(.notes-home, .notes-setup, .notes-shell, dialog)
+    :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) {
+    font-size: 16px;
+  }
+
+  .note-tag,
+  .note-icon-button,
+  .notes-role-picker-actions .note-icon-button,
+  .notes-game-meta .notes-script-sheet-button,
+  .notes-seat-picker-action {
+    min-height: 44px;
+  }
+
+  .note-tag,
+  .notes-seat-picker-action {
+    min-width: 44px;
   }
 }
 
@@ -768,36 +801,11 @@
   line-height: 1.25;
 }
 
-/* The one player editor: a bottom sheet over the list or the roundtable. */
-.notes-player-sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: grid;
-  align-items: end;
-  justify-items: center;
-}
-
-.notes-player-sheet-backdrop {
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  background: var(--backdrop);
-  border: 0;
-  cursor: default;
-}
-
-.notes-player-sheet-panel {
-  position: relative;
-  width: min(100%, 760px);
-  max-height: 88vh;
-  max-height: 88dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  background: var(--surface);
-  border-radius: 16px 16px 0 0;
-  box-shadow: 0 -12px 40px rgba(var(--shadow-rgb), 0.22);
+/* The one player editor: a shared bottom sheet over the list or the roundtable. Its header sticks to the top
+   edge, so the padding is inside. */
+.notes-player-sheet .notes-sheet-panel {
+  display: block;
+  padding: 0 0 env(safe-area-inset-bottom, 0px);
 }
 
 .notes-player-sheet .notes-player-detail {
@@ -838,19 +846,9 @@
 }
 
 @media (min-width: 721px) {
-  .notes-player-sheet {
-    align-items: center;
-    padding: 24px;
-  }
-
-  .notes-player-sheet-panel,
-  .notes-player-sheet .notes-player-detail-header {
-    border-radius: 16px;
-  }
-
-  .notes-player-sheet .notes-player-detail-header {
-    border-bottom-right-radius: 0;
-    border-bottom-left-radius: 0;
+  .notes-script-sheet .notes-sheet-panel {
+    width: min(980px, 100%);
+    max-height: min(82vh, 760px);
   }
 }
 

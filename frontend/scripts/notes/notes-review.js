@@ -149,7 +149,7 @@ export function renderReview(game,catalog) {
         <div class="notes-tools">
           ${status ? action("open","重新检查") : action("confirmed","确认") + action("explained","已解释") + action("ignored","暂时忽略")}
           ${issue.timeline ? '<button type="button" class="secondary-link" data-notes-action="switch-tab" data-tab="timeline">核对时间线</button>' :
-            issue.playerId ? `<button type="button" class="secondary-link" data-notes-action="open-player" data-player-id="${escapeHtml(issue.playerId)}">纠错</button>` : ""}
+            issue.playerId ? `<button type="button" class="secondary-link" data-notes-action="open-player" data-player-id="${escapeHtml(issue.playerId)}" data-sheet-trigger="player" aria-haspopup="dialog">纠错</button>` : ""}
         </div></article>`;
     }).join("")}</details>`;
 }

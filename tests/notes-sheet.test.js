@@ -213,3 +213,97 @@ test("Esc closes the open sheet, but not while an input method is composing; Tab
   sheet.syncNotesSheet();
   assert.equal(dom.key("Escape").defaultPrevented, false);
 });
+
+test("closing the sheet of a player goes back to that player, whatever was added above", async (t) => {
+  const dom = createDom();
+  const sheet = await loadSheet(t);
+  const trigger = (playerId) => {
+    const element = dom.trigger("player");
+    element.dataset.playerId = playerId;
+    return element;
+  };
+  // Each row has two ways in: the seat and its summary.
+  dom.triggers = [trigger("p1"), trigger("p1"), trigger("p2"), trigger("p2")];
+  sheet.noteSheetTrigger("player", dom.triggers[3]);
+  dom.sheet = dom.makeSheet("player");
+  sheet.syncNotesSheet();
+  // A reminder about p1 now has a button of its own above the list.
+  dom.triggers = [trigger("p1"), trigger("p1"), trigger("p1"), trigger("p2"), trigger("p2")];
+  dom.sheet = null;
+  sheet.syncNotesSheet();
+  assert.equal(dom.activeElement, dom.triggers[4]);
+});
+
+// A sheet of plain controls, drawn anew by every call.
+function drawControls(dom, controls) {
+  const panel = { scrollTop: 100, dataset: {} };
+  const elements = controls.map(({ top = 0, folded = false, ...control }) => ({
+    tagName: "INPUT", id: "", name: "", ...control,
+    closest: (selector) => (folded && selector.startsWith("details") ? { parentElement: null } : null),
+    getBoundingClientRect: () => ({ top }),
+    focus() { dom.activeElement = this; },
+    setSelectionRange(start, end) { Object.assign(this, { selectionStart: start, selectionEnd: end }); },
+  }));
+  dom.sheet = {
+    dataset: { notesSheet: "player" },
+    contains: (element) => elements.includes(element),
+    querySelector: (selector) => (selector === ".notes-sheet-panel" ? panel : null),
+    querySelectorAll: () => elements,
+  };
+  return { elements, panel };
+}
+
+test("a redraw keeps the field in use: focus, cursor, and its place on the screen", async (t) => {
+  const dom = createDom();
+  const sheet = await loadSheet(t);
+  const field = (name, top) => ({ dataset: { playerId: "p1", field: name }, top });
+  const before = drawControls(dom, [field("claim", 200), field("extraInfo", 500)]);
+  before.elements[1].focus();
+  before.elements[1].setSelectionRange(2, 4);
+  const focus = sheet.captureSheetFocus();
+
+  // The role that was just filled in brought two fields of its own.
+  const after = drawControls(dom, [field("claim", 200), field("target", 300), field("result", 400), field("extraInfo", 780)]);
+  sheet.restoreSheetFocus(focus);
+  assert.equal(dom.activeElement, after.elements[3]);
+  assert.deepEqual([after.elements[3].selectionStart, after.elements[3].selectionEnd], [2, 4]);
+  assert.equal(after.panel.scrollTop, 380);
+
+  // A sheet that has just been closed, or another one, is left alone.
+  dom.activeElement = null;
+  dom.sheet = null;
+  sheet.restoreSheetFocus(focus);
+  const other = drawControls(dom, [field("extraInfo", 0)]);
+  dom.sheet.dataset.notesSheet = "share";
+  sheet.restoreSheetFocus(focus);
+  assert.equal(dom.activeElement, null);
+  assert.equal(other.panel.scrollTop, 100);
+});
+
+test("equal controls are told apart by their order; one that changed with the tap is found by its place", async (t) => {
+  const dom = createDom();
+  const sheet = await loadSheet(t);
+  const chip = (value) => ({ tagName: "BUTTON", dataset: { value } });
+  const twice = drawControls(dom, [chip("a"), chip("a"), chip("b")]);
+  twice.elements[1].focus();
+  let focus = sheet.captureSheetFocus();
+  let drawn = drawControls(dom, [chip("a"), chip("a"), chip("b")]);
+  sheet.restoreSheetFocus(focus);
+  assert.equal(dom.activeElement, drawn.elements[1]);
+
+  drawn.elements[2].focus();
+  focus = sheet.captureSheetFocus();
+  drawn = drawControls(dom, [chip("a"), chip("a"), chip("c")]);
+  sheet.restoreSheetFocus(focus);
+  assert.equal(dom.activeElement, drawn.elements[2]);
+});
+
+test("Tab skips what is folded away in the sheet", async (t) => {
+  const dom = createDom();
+  const sheet = await loadSheet(t);
+  const { elements } = drawControls(dom, [{ dataset: { a: "1" } }, { dataset: { a: "2" } }, { dataset: { a: "3" }, folded: true }]);
+  sheet.syncNotesSheet();
+  elements[1].focus();
+  assert.equal(dom.key("Tab").defaultPrevented, true);
+  assert.equal(dom.activeElement, elements[0]);
+});

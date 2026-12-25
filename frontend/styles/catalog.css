@@ -11,6 +11,7 @@
   font-weight: 700;
 }
 
+/* 16px: below that, Safari on an iPhone zooms the page in when a field is tapped. */
 .search-box input {
   width: 100%;
   min-height: 46px;
@@ -20,6 +21,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   outline: none;
+  font-size: 16px;
 }
 
 .search-box input:focus {
@@ -56,6 +58,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   outline: none;
+  font-size: 16px;
 }
 
 .select-box select:focus {
@@ -166,7 +169,7 @@
   border-bottom: 2px solid var(--role-color, var(--line));
 }
 
-.role-folder-heading h3 {
+.role-folder-heading h2 {
   font-size: 28px;
 }
 
@@ -397,6 +400,7 @@
 
 .detail-main {
   display: grid;
+  align-content: start;
   gap: 18px;
   min-width: 0;
 }
@@ -942,22 +946,139 @@
 }
 
 .role-detail-hero[data-type="fabled"] .role-token {
-  color: var(--ink);
+  color: var(--on-gold);
+}
+
+/* A role page opens with what people look it up for: the name and right below it the ability. */
+.role-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.role-title > div {
+  min-width: 0;
+}
+
+.role-title h1 {
+  font-size: clamp(32px, 5vw, 56px);
+  line-height: 1.1;
+}
+
+.role-english-name {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
 }
 
 .role-token {
   display: grid;
+  flex: 0 0 auto;
   place-items: center;
-  align-content: center;
-  gap: 14px;
-  width: min(100%, 340px);
+  width: clamp(52px, 7vw, 76px);
   aspect-ratio: 1;
-  margin-left: auto;
   color: var(--on-fill);
   background: var(--role-color, var(--teal));
-  border: 3px solid var(--ink);
+  border-radius: 12px;
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 900;
+  line-height: 1;
+  user-select: none;
+}
+
+.role-detail-hero .ability-block {
+  max-width: 980px;
+  margin-top: 22px;
+}
+
+.role-detail-hero .lead {
+  margin-top: 20px;
+  font-size: 17px;
+}
+
+.role-detail-hero .detail-tags {
+  margin-top: 16px;
+}
+
+.role-night-action h3 {
+  margin: 16px 0 0;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.role-night-action p {
+  margin-top: 6px;
+  color: var(--ink);
+}
+
+.role-jinxes .script-jinx-grid {
+  margin-top: 14px;
+}
+
+/* Who the rule is with; a finger has to hit one of several. */
+.role-jinx-partners {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.role-jinx-partners a {
+  --role-color: var(--blue);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--role-color);
   border-radius: 8px;
-  box-shadow: var(--shadow);
+  font-weight: 800;
+}
+
+.role-jinx-partners a:hover {
+  border-color: var(--ink);
+  border-left-color: var(--role-color);
+}
+
+.role-jinx-partners a[data-type="outsider"] {
+  --role-color: var(--outsider);
+}
+
+.role-jinx-partners a[data-type="minion"] {
+  --role-color: var(--green);
+}
+
+.role-jinx-partners a[data-type="demon"] {
+  --role-color: var(--red);
+}
+
+.role-jinx-partners a:is([data-type="traveller"], [data-type="traveler"]) {
+  --role-color: var(--teal);
+}
+
+.role-jinx-partners a[data-type="fabled"] {
+  --role-color: var(--gold);
+}
+
+.role-jinxes .script-jinx-card {
+  align-content: start;
+}
+
+.role-jinxes .script-jinx-card p {
+  font-size: 15px;
+}
+
+/* A role without night actions, jinxes or texts of its own only has the list of its scripts. */
+.detail-layout--side-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 用这个板子开一局 */
+.script-create-link {
+  margin: 24px 0 0;
 }
 
 .term-detail-hero {
@@ -1021,24 +1142,6 @@ a.keyword-chip:hover {
   color: var(--on-fill);
   background: var(--ink);
   border-color: var(--ink);
-}
-
-.role-token span {
-  display: grid;
-  place-items: center;
-  width: 45%;
-  aspect-ratio: 1;
-  color: var(--role-color, var(--teal));
-  background: var(--surface);
-  border: 3px solid var(--ink);
-  border-radius: 8px;
-  font-size: 78px;
-  font-weight: 900;
-  line-height: 1;
-}
-
-.role-token strong {
-  font-size: 20px;
 }
 
 .catalog-load-more {
@@ -1277,9 +1380,10 @@ a.keyword-chip:hover {
 }
 
 @media (max-width: 720px) {
-  /* Search on its own row, the three selects share the next one: the list starts on the first screen. */
+  /* Search on its own row, the three selects share the next one (two on the narrowest phones): the list starts on
+     the first screen. */
   .catalog-section .script-tools {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
     gap: 8px;
   }
 
@@ -1297,10 +1401,9 @@ a.keyword-chip:hover {
     white-space: nowrap;
   }
 
-  /* The browser keeps room for its own arrow; four characters have to fit beside it at 320px. */
+  /* The browser keeps room for its own arrow; four characters have to fit beside it. */
   .catalog-section .script-tools .select-box select {
     padding: 10px 2px 10px 8px;
-    font-size: 14px;
   }
 
   .script-grid .script-card {

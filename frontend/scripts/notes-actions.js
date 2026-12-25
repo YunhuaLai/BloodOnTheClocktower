@@ -400,6 +400,22 @@ function applyClaimEdit(game,target) {
   renderNotesPage();
 }
 
+// Leaving the 玩家 tab or the game closes the player sheet: end its edit session first. The "+ 记一条" sheet closes
+// too; what was typed in it is kept for when it is opened again.
+function closeGameSheets(notes) {
+  finishPlayerEdit();
+  notes.ui.timelineComposeOpen = false;
+  notes.ui.phasePickerOpen = false;
+}
+
+/** 返回列表 for the back button: also from the setup form, whose draft is kept, and from a game under 防窥. */
+export function goToGameList() {
+  const notes = ensureNotesState();
+  closeGameSheets(notes);
+  setOpenSeatPickerKey("");
+  handleSetupAction("go-home", null, notes);
+}
+
 export function handleNotesAction(button) {
   if (isRepeatedTap(button)) return;
   const action = button.dataset.notesAction;
@@ -519,12 +535,8 @@ export function handleNotesAction(button) {
     return;
   }
 
-  // Leaving the 玩家 tab or the game closes the player sheet: end its edit session first.
   if (["switch-tab", "go-home"].includes(action)) {
-    finishPlayerEdit();
-    // The "+ 记一条" sheet closes too; what was typed in it is kept for when it is opened again.
-    notes.ui.timelineComposeOpen = false;
-    notes.ui.phasePickerOpen = false;
+    closeGameSheets(notes);
   }
 
   if (handleCloudAction(action, button)) {

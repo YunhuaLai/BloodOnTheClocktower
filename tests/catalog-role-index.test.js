@@ -180,3 +180,13 @@ test("the script list and a script's own page use the picture that gives way to 
   assert.match(page("s1"), /<img class="detail-image" src="https:\/\/x\.test\/a\.png"[^>]* data-initial="暗"/);
   assert.match(page("s2"), /<span class="script-image-missing detail-image" aria-hidden="true">黯<\/span>/);
 });
+
+test("headings go down one level at a time: h1, the types, their roles", async (t) => {
+  const { indexes, elements, state } = await loadCatalog(t);
+  const levels = () => [...`${elements.get("#app").innerHTML}${elements.get("#roleGrid").innerHTML}`.matchAll(/<h([1-6])/g)].map((match) => Number(match[1]));
+  indexes.renderRoleIndex();
+  assert.deepEqual(levels(), [1, 2, 3, 3, 2, 3]);
+  state.activeFilter = "townsfolk";
+  indexes.renderRoleIndex();
+  assert.deepEqual(levels(), [1, 2, 2], "a list of one type has no heading of its own");
+});

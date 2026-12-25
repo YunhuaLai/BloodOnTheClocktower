@@ -151,6 +151,8 @@ test("detail pages come with their text: name, ability, scripts, jinxes, links",
   assert.match(role, /<h1>占卜师<\/h1>/);
   assert.match(role, /每个夜晚，你要选择两名玩家。/);
   assert.match(role, /href="\/scripts\/s001"[^>]*>\s*<span>上架板子<\/span>/);
+  assert.match(role, /相克规则[\s\S]*href="\/roles\/r002"[\s\S]*两个角色的相克文本。/);
+  assert.doesNotMatch(readApp((await get("/roles/r003")).text), /相克规则/);
 
   const script = readApp((await get("/scripts/s001")).text);
   assert.match(script, /<h1>上架板子<\/h1>/);
