@@ -29,12 +29,13 @@ function failure({ name = "TypeError", message = "x is not a function", stack } 
 }
 
 /** 一个打开着的页面。respond 决定上报的回答。 */
-function openPage({ url = "/notes", online = true, respond = () => ({ status: 204 }), moduleUrl = `${V}/error-report.js` } = {}) {
+function openPage({ url = "/notes", online = true, local, respond = () => ({ status: 204 }), moduleUrl = `${V}/error-report.js` } = {}) {
   const listeners = {};
   const sent = [];
-  const { pathname, search, hash, origin, href } = new URL(url, ORIGIN);
+  const { protocol, hostname, pathname, search, hash, origin, href } = new URL(url, ORIGIN);
   const window = {
-    location: { pathname, search, hash, origin, href },
+    location: { protocol, hostname, pathname, search, hash, origin, href },
+    localStorage: { getItem: (key) => { if (local === "blocked") throw new Error("SecurityError"); return key === "botc-error-report-local" ? local ?? null : "是酒鬼"; } },
     navigator: { onLine: online, userAgent: "Mozilla/5.0 (iPhone)" },
     addEventListener: (type, listener) => { listeners[type] = listener; },
     fetch: async (target, init) => {
@@ -84,6 +85,14 @@ check("messages: engine wording is kept, whatever fills it in only when it is a 
     ["Invalid regular expression: /张三(/: Unterminated group", "Invalid regular expression…"],
     ["Failed to fetch", "Failed to fetch"],
     ["/api/roles/r001 returned 503", "/api/… returned 503"],
+    // 代码里的名字没有「-」，数字最多四位
+    ["Cannot read properties of undefined (reading 'room-abc')", "Cannot read properties of undefined (reading '…')"],
+    ["Cannot read properties of undefined (reading '1234')", "Cannot read properties of undefined (reading '1234')"],
+    ["Cannot read properties of undefined (reading '12345')", "Cannot read properties of undefined (reading '…')"],
+    ["Cannot read properties of undefined (reading '123456789012')", "Cannot read properties of undefined (reading '…')"],
+    [`${"a".repeat(32)} is not defined`, `${"a".repeat(32)} is not defined`],
+    [`${"a".repeat(33)} is not defined`, "… is not defined"],
+    ["a.b.c.d.e.f is not defined", "… is not defined"],
   ];
   for (const [message, expected] of cases) assert.equal(report.cleanMessage(message, "TypeError"), expected);
   // JSON 报错带着一段原文
@@ -101,8 +110,18 @@ check("messages: engine wording is kept, whatever fills it in only when it is a 
 check("the address: known pages only, also when the ? or # was escaped into the pathname", () => {
   const cases = { "/": "/", "/notes": "/notes", "/notes/": "/notes", "/roles/r001": "/roles/r001", "/terms/other-night": "/terms/other-night",
     [`/notes%3Fshare=${TOKEN}`]: "not-found", [`/board%23${ROOM}`]: "not-found", [`/x/${TOKEN}/y`]: "not-found", "/%E0": "not-found",
-    [`/roles/${TOKEN}`]: "/roles/…", [`/roles/r001%23${ROOM}`]: "/roles/…", "/roles/%E5%BC%A0%E4%B8%89": "/roles/…" };
+    [`/roles/${TOKEN}`]: "/roles/*", [`/roles/r001%23${ROOM}`]: "/roles/*", "/roles/%E5%BC%A0%E4%B8%89": "/roles/*" };
   for (const [pathname, expected] of Object.entries(cases)) assert.equal(report.cleanPath(pathname), expected);
+});
+
+check("the address that is sent is the cleaned one", async () => {
+  for (const [url, expected] of [[`/notes%3Fshare=${TOKEN}`, "not-found"], [`/roles/${TOKEN}`, "/roles/*"]]) {
+    const page = openPage({ url });
+    page.raise(failure());
+    await page.settle();
+    assert.deepEqual(page.sent.map(({ body }) => body.report.path), [expected]);
+    clean(page.sent);
+  }
 });
 
 check("stacks of Chrome, Safari and Firefox; nothing when it did not start in the site's own scripts", () => {
@@ -112,11 +131,18 @@ check("stacks of Chrome, Safari and Firefox; nothing when it did not start in th
   assert.equal(cleanStack(`Error\n    at Array.map (<anonymous>)\n    at new Page (${ORIGIN}/scripts/main.js:5:6)`, ORIGIN), "scripts/main.js:5:6", "without a version too");
   const own = `    at f (${V}/router.js:3:4)`;
   for (const top of ["chrome-extension://abcdef/content.js:1:2", "moz-extension://a-b/c.js:1:2", "safari-web-extension://A-B/c.js:1:2", "webkit-masked-url://hidden/:1:2",
-    "https://other.example/scripts/router.js:1:2", `${ORIGIN}.evil.example/scripts/router.js:1:2`, `${ORIGIN}/notes?share=${TOKEN}:1:2`, `blob:${ORIGIN}/abc:1:2`]) {
+    // 外站的地址：比本站短、一样长、更长
+    "https://a.io/scripts/router.js:1:2", "https://evil.example/scripts/router.js:1:2", "https://longer.other.example/scripts/router.js:1:2", "http://botc.example/scripts/router.js:1:2",
+    `${V}/router.js?share=${TOKEN}:1:2`, `${V}/router.js#${ROOM}:1:2`, `${ORIGIN}.evil.example/scripts/router.js:1:2`, `${ORIGIN}/notes?share=${TOKEN}:1:2`, `blob:${ORIGIN}/abc:1:2`]) {
     assert.equal(cleanStack(`Error: x\n    at g (${top})\n${own}`, ORIGIN), "", top);
     assert.equal(cleanStack(`Error: x\n${own}\n    at g (${top})`, ORIGIN), "scripts/router.js:3:4", top);
   }
   for (const nothing of [undefined, null, "", "Error: x", "Error\n    at <anonymous>:1:7"]) assert.equal(cleanStack(nothing, ORIGIN), "");
+  // 特别长的行跳过，不能卡住页面
+  const started = performance.now();
+  for (const long of ["a", "a-", "https://", "https:// "]) assert.equal(cleanStack(`${long.repeat(20000 / long.length - 100)}\n${own}`, ORIGIN), "scripts/router.js:3:4");
+  for (const long of ["a", " is ", "' is ", ".a", " is not a function. (In '"]) report.cleanMessage(long.repeat(20000), "TypeError");
+  assert.ok(performance.now() - started < 500, `${performance.now() - started} ms`);
   const deep = cleanStack(Array(100).fill(`    at f (${V}/notes/${"long-name-".repeat(5)}.js:12345:67)`).join("\n"), ORIGIN);
   assert.ok(deep.length <= 600 && deep.split("\n").length <= 8 && deep.endsWith(":67"));
 });
@@ -135,9 +161,10 @@ check("not reported: other people's scripts and what cannot be placed", async ()
   await page.settle();
   page.raise({ id: 1, name: "Alice", message: "是酒鬼" }, { filename: `${V}/router.js`, lineno: 9, colno: 8 });
   page.reject(failure({ name: "QuotaExceededError" }));
+  page.raise({ ...failure({ stack: `at ${V}/router.js:10:8` }), name: { toString: () => "TypeError", player: "Alice" } });
   await page.settle();
   assert.deepEqual(page.sent.map(({ body }) => [body.report.stack.split("\n")[0], body.report.name]),
-    [["scripts/router.js:7:8", "Error"], ["scripts/router.js:9:8", "Error"], ["scripts/notes/notes-render.js:12:34", "QuotaExceededError"]]);
+    [["scripts/router.js:7:8", "Error"], ["scripts/router.js:9:8", "Error"], ["scripts/notes/notes-render.js:12:34", "QuotaExceededError"], ["scripts/router.js:10:8", "Error"]]);
   clean(page.sent);
 });
 
@@ -149,6 +176,10 @@ check("one page reports the same error once, and five at most", async () => {
   }
   await page.settle();
   assert.equal(page.sent.length, 1);
+  page.raise(failure({ message: "y is not a function" }));
+  page.raise(failure({ name: "RangeError" }));
+  await page.settle();
+  assert.equal(page.sent.length, 3, "another message or kind at the same place is another error");
   for (let line = 1; line < 20; line += 1) page.raise(failure({ stack: `at ${V}/router.js:${line}:1` }));
   await page.settle();
   assert.equal(page.sent.length, 5);
@@ -161,6 +192,33 @@ check("the function is not there: one request, then silence for this page", asyn
   page.raise(failure({ stack: `at ${V}/router.js:9:1` }));
   await page.settle();
   assert.equal(page.sent.length, 1);
+});
+
+check("refused in any way: the same; a server that is only in trouble may be asked again", async () => {
+  for (const [status, sent] of [[400, 1], [401, 1], [403, 1], [404, 1], [429, 1], [500, 3], [503, 3], [204, 3]]) {
+    const page = openPage({ respond: () => ({ status }) });
+    for (let line = 1; line < 4; line += 1) page.raise(failure({ stack: `at ${V}/router.js:${line}:1` }));
+    await page.settle();
+    assert.equal(page.sent.length, sent, String(status));
+  }
+});
+
+check("pages opened on this computer or the local network report only when switched on", async () => {
+  const count = async (origin, local) => {
+    const page = openPage({ url: `${origin}/notes`, local });
+    page.raise(failure({ stack: `at ${origin}/scripts/router.js:1:2` }));
+    await page.settle();
+    return page.sent.length;
+  };
+  for (const origin of ["http://localhost:3000", "https://localhost:3000", "http://127.0.0.1:3000", "https://127.0.0.1", "https://[::1]:3000", "https://app.localhost",
+    "http://192.168.1.5:3000", "http://botc.example"]) {
+    assert.equal(await count(origin), 0, origin);
+    assert.equal(await count(origin, "0"), 0, origin);
+    assert.equal(await count(origin, "blocked"), 0, origin);
+    assert.equal(await count(origin, "1"), 1, origin);
+  }
+  // 线上和 Vercel 预览地址照常，也不用读本机存储
+  for (const origin of [ORIGIN, "https://botc-git-branch.vercel.app", "https://localhost.example", "https://notlocalhost"]) assert.equal(await count(origin, "blocked"), 1, origin);
 });
 
 check("a report that fails is dropped, says nothing and reports nothing", async (t) => {
@@ -185,6 +243,17 @@ check("a report that fails is dropped, says nothing and reports nothing", async 
   offline.window.navigator.onLine = true;
   await offline.settle();
   assert.equal(offline.sent.length, 0, "nothing is kept for later");
+});
+
+check("it starts by itself in a page", async (t) => {
+  const page = openPage();
+  const listening = [];
+  const before = ["window", "document"].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
+  t.after(() => before.forEach(([key, descriptor]) => (descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key])));
+  globalThis.window = { ...page.window, addEventListener: (type) => listening.push(type) };
+  globalThis.document = {};
+  await import(pathToFileURL(path.join(directory, "error-report.js")).href + "?page");
+  assert.deepEqual(listening, ["error", "unhandledrejection"]);
 });
 
 check("main.js loads it before everything else, and it brings no other modules", () => {

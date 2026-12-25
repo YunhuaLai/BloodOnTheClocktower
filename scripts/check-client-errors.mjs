@@ -1,9 +1,13 @@
-// 前端报错的表和函数（supabase/migrations/20261229000000_client_errors.sql）：没登录也能报、谁都读不到，限长、同一条只累加、
-// 每小时上限、过期清理、重复执行和 docs/client-errors.md 里的语句。只用内存数据库。由 npm run db:check 执行，也可以单独运行：
+// 前端报错的表和函数（supabase/migrations/20261229000000_client_errors.sql）：没登录也能报、谁都读不到，长度和格式、同一条只累加、
+// 每小时上限、过期清理、重复执行，前端发出来的都收得下，和 docs/client-errors.md 里的语句。只用内存数据库。由 npm run db:check
+// 执行，也可以单独运行：
 //   node scripts/check-client-errors.mjs [另一份迁移文件]
 // 带上文件时用它代替仓库里的那份迁移，用来确认改坏之后这里会失败。
 import { createRequire } from "node:module";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 
 const require = createRequire(new URL("../tmp/social-test/package.json", import.meta.url));
@@ -51,28 +55,82 @@ const checks = {
     assert.ok(!/a@b\.c|甲|1\.2\.3\.4/.test(JSON.stringify(row)));
   },
 
-  async "every field has a length limit"() {
-    const long = "长".repeat(5000);
-    await report({ version: long, path: long, name: long, message: long, stack: long, agent: long });
-    const [row] = await rows();
-    assert.deepEqual(["version", "path", "name", "message", "stack", "agent"].map((key) => row[key].length), [16, 80, 40, 200, 600, 300]);
+  async "too long or of another shape: dropped as a whole, without an error"() {
+    const frame = "scripts/a.js:1:1";
+    const most = { version: "", path: "/terms/" + "a".repeat(20), name: "E".repeat(35) + "Error", message: "长".repeat(200),
+      stack: ("scripts/" + "a".repeat(63) + ".js:1:1\n").repeat(7) + frame, agent: "x".repeat(300) };
+    await report(most);
+    for (const path of ["not-found", "/", "/notes", "/roles/r001", "/scripts/*"]) await report(sample({ path }));
+    assert.equal((await rows()).length, 6);
+    const [longest] = await admin("select * from public.client_errors where version = ''");
+    assert.deepEqual({ ...longest, ...most }, longest, "kept as sent");
+
+    const wrong = {
+      version: ["0123", "g".repeat(16), "0".repeat(17), "0".repeat(16) + "\n", "张三"],
+      path: ["", "notes", "/notes?share=TOKEN", "/notes#room-TEST", "/notes/TOKEN", "/notes%3Fshare=TOKEN", "/roles/r001?x=1", "/roles/r001/x", "/roles/张三",
+        "/roles/" + "a".repeat(21), "/x\n/y", "https://botc.example/notes", "/scripts/a@b.co"],
+      name: [null, "", "Alice", "张三Error", "Type Error", "TypeError\n", "E".repeat(36) + "Error", { a: 1 }],
+      message: [null, "", "m".repeat(201), "<b>x</b>", "see https://botc.example", "at /notes?share=TOKEN", "at #room-TEST", "x?"],
+      stack: [null, "", [frame], "https://botc.example/" + frame, "scripts/a.js?share=TOKEN:1:1", "scripts/a.js#room-TEST:1:1", frame + "\n", "x\n" + frame, frame + "\n张三",
+        frame + " Alice", "at " + frame, "scripts/a.js:1", "scripts/a.js:12345678:1", (frame + "\n").repeat(8) + frame, `scripts/${"a".repeat(600)}.js:1:1`],
+      agent: ["x".repeat(301), "张三", "a\nb"],
+    };
+    for (const [key, values] of Object.entries(wrong)) {
+      for (const value of values) assert.ok(!await report(sample({ [key]: value, message: "only here", ...(key === "message" ? { message: value } : {}) })), key);
+    }
+    for (const value of [null, "x", 7, [], [sample()], {}]) assert.ok(!await report(value));
+    assert.equal((await rows()).length, 6, JSON.stringify((await rows()).map((row) => ({ ...row, digest: 0 }))));
+  },
+
+  async "what the page sends is accepted"() {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-client-errors-"));
+    try {
+      fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
+      for (const file of ["error-report.js", "cloud-config.js", "page-routes.js"]) fs.copyFileSync("frontend/scripts/" + file, path.join(directory, file));
+      const { describeError } = await import(pathToFileURL(path.join(directory, "error-report.js")).href);
+      const origin = "https://botc.example";
+      const cases = [
+        ["/notes", "TypeError", "Cannot read properties of undefined (reading 'seat')"], ["/", "TypeError", "a?.b is not a function"],
+        ["/roles/r001", "TypeError", "x.y is not a function. (In 'x.y(1)', 'x.y' is undefined)"], ["/roles/张三", "SyntaxError", '"张三" is not valid JSON'],
+        ["/terms/other-night", "QuotaExceededError", "The quota has been exceeded."], ["/x/y", "Error", "张三 <b> https://x/?a#b"],
+        ["/scripts/s920", "SyntaxError", "Failed to execute 'querySelector' on 'Document': '#room-x' is not a valid selector."],
+      ];
+      for (const [pathname, name, message] of cases) {
+        const stack = `at f (${origin}/v/0123456789abcdef/scripts/notes/notes-render.js:12:34)\n`.repeat(12);
+        const sent = describeError({ type: "error", error: { name, message, stack } }, { origin, pathname, version: "0123456789abcdef", agent: "浏览器 (iPhone) " + "x".repeat(400) });
+        await report(sent);
+        const [row] = await admin("select * from public.client_errors where name = $1 and message = $2 and path = $3", [sent.name, sent.message, sent.path]);
+        assert.deepEqual({ ...row, ...sent }, row ?? "refused", JSON.stringify(sent));
+      }
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
   },
 
   async "the same error only counts up"() {
     await report(sample());
     await admin("update public.client_errors set first_seen = now() - interval '2 days', last_seen = now() - interval '2 days'");
     // 浏览器不同、堆栈后面几行不同，还是同一条
-    await report(sample({ agent: "other", stack: "scripts/notes/a.js:12:3\nscripts/other.js:1:1" }), "authenticated");
     await report(sample());
+    await report(sample({ agent: "other", stack: "scripts/notes/a.js:12:3\nscripts/other.js:1:1" }), "authenticated");
     const [row, ...others] = await rows();
     assert.equal(others.length, 0);
     assert.equal(Number(row.times), 3);
-    assert.equal(row.agent, sample().agent);
+    assert.deepEqual([row.agent, row.stack], [sample().agent, sample().stack], "the first example stays");
     assert.ok(Date.now() - row.last_seen < 60000 && Date.now() - row.first_seen > 86400000);
     for (const extra of [{ version: "f".repeat(16) }, { path: "/" }, { name: "RangeError" }, { message: "x" }, { stack: "scripts/notes/a.js:13:3" }]) {
       await report(sample(extra));
     }
     assert.equal((await rows()).length, 6);
+  },
+
+  async "one bug on many detail pages is one row"() {
+    for (let index = 1; index <= 40; index += 1) await report(sample({ path: `/roles/r${index}` }));
+    await report(sample({ path: "/roles/*" }));
+    assert.deepEqual((await rows()).map((row) => [row.path, Number(row.times)]), [["/roles/r1", 41]], "with the first page as the example");
+    // 别的种类、角色目录页、首页不算在一起
+    for (const path of ["/scripts/s001", "/terms/day", "/roles", "/"]) await report(sample({ path }));
+    assert.equal((await rows()).length, 5);
   },
 
   async "no more than 30 new rows an hour"() {
@@ -82,28 +140,32 @@ const checks = {
     await report(sample({ message: "m0" }));
     assert.equal(Number((await admin("select times from public.client_errors where message = 'm0'"))[0].times), 2);
     assert.equal((await rows()).length, 30);
+    await admin("update public.client_errors set first_seen = now() - interval '59 minutes'");
+    await report(sample({ message: "m41" }));
+    assert.equal((await rows()).length, 30, "a whole hour");
     await admin("update public.client_errors set first_seen = now() - interval '61 minutes' where message in ('m1','m2')");
     for (let index = 50; index < 55; index += 1) await report(sample({ message: "m" + index }));
     assert.equal((await rows()).length, 32);
   },
 
-  async "rows go 30 days after they were last seen"() {
+  async "rows go 30 days after they first came, reported again or not"() {
     for (const message of ["old", "recent", "back"]) await report(sample({ message }));
-    await admin("update public.client_errors set first_seen = now() - interval '40 days', last_seen = now() - interval '31 days' where message <> 'recent'");
-    await admin("update public.client_errors set first_seen = now() - interval '40 days', last_seen = now() - interval '29 days' where message = 'recent'");
-    await report(sample({ message: "back" })); // 累加的那条路也会清理；过期以后又出现的算新的一条
+    await admin("update public.client_errors set first_seen = now() - interval '31 days', last_seen = now() where message <> 'recent'");
+    await admin("update public.client_errors set first_seen = now() - interval '29 days', last_seen = now() - interval '29 days' where message = 'recent'");
+    await report(sample({ message: "back" })); // 累加的那条路也会清理；到期以后又出现的算新的一条
     assert.deepEqual((await rows()).map(({ message, times }) => [message, Number(times)]), [["recent", 1], ["back", 1]]);
-  },
 
-  async "anything else is dropped without an error"() {
-    for (const value of [null, "x", 7, [], [sample()], {}, sample({ name: null }), sample({ stack: "" }), sample({ stack: undefined })]) {
-      assert.ok(!await report(value));
+    // 有人每个月把旧的全部重报一遍，再写满新的：留不住旧行，表也不会越来越大
+    await admin("delete from public.client_errors");
+    const kept = [];
+    for (let round = 0; round < 12; round += 1) {
+      await admin("update public.client_errors set first_seen = first_seen - interval '16 days', last_seen = last_seen - interval '16 days'");
+      for (let index = 0; index < round * 30; index += 30) await report(sample({ message: `r${index / 30}` }));
+      for (let index = 0; index < 30; index += 1) await report(sample({ message: index ? `r${round} ${index}` : `r${round}` }));
+      kept.push((await rows()).length);
     }
-    assert.equal((await rows()).length, 0);
-    // 不是文字的字段也只当文字截短，缺的当空的
-    await report({ name: { a: 1 }, stack: ["scripts/a.js:1:1"] });
-    const [row] = await rows();
-    assert.deepEqual([row.version, row.path, row.message, row.agent], ["", "", "", ""]);
+    assert.ok(Math.max(...kept) <= 60, "no more than two rounds fit into 30 days: " + kept);
+    assert.equal((await admin("select count(*)::int n from public.client_errors where first_seen < now() - interval '30 days'"))[0].n, 0);
   },
 
   async "the statements in docs/client-errors.md"() {
@@ -120,6 +182,8 @@ const checks = {
     await report(sample());
     assert.equal(Number((await rows())[0].times), 2);
     await db.exec("reset role");
+    await db.exec(sqlOf("clear"));
+    assert.equal((await rows()).length, 0);
     await db.exec(sqlOf("rollback"));
     assert.deepEqual(await admin("select to_regclass('public.client_errors') t, to_regproc('public.report_client_error') f"), [{ t: null, f: null }]);
     await db.exec(migration);

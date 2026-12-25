@@ -6,13 +6,16 @@
 //   stack：本站脚本的路径和行列号，函数名和原文都不要
 //   message：只有 MESSAGES 里的句式，里面不固定的地方只留代码里的名字
 // 出错的那一行不在本站脚本里的（浏览器扩展、应用内浏览器塞进来的脚本、别的网站）不报。上报失败什么也不说、不重试。
+// 数据库那边会再核对一遍格式，对不上的整条丢弃：改这里发出去的样子，要一起改 supabase/migrations/ 里的 report_client_error。
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./cloud-config.js";
 import { matchRoute } from "./page-routes.js";
 
 const REPORT_URL = `${SUPABASE_URL}/rest/v1/rpc/report_client_error`;
 const MAX_REPORTS = 5; // 一次打开的页面里
 const MAX_FRAMES = 8;
+const MAX_LINE = 500; // 堆栈里更长的一行不看
 const OMITTED = "…";
+const LOCAL_SWITCH = "botc-error-report-local";
 
 // 浏览器自己的说法（Chrome、Safari、Firefox）和本站接口的。* 是不固定的地方。
 const MESSAGES = [
@@ -58,13 +61,14 @@ export function cleanMessage(message, name = "") {
 export function cleanPath(pathname) {
   const route = matchRoute(pathname);
   if (route.page !== "detail") return route.path || route.page;
-  return /^(?=.{1,20}$)(?:[rs]\d+|[a-z]+(?:-[a-z]+)?)$/.test(route.id) ? route.path : `/${route.kind}/${OMITTED}`;
+  return /^(?=.{1,20}$)(?:[rs]\d+|[a-z]+(?:-[a-z]+)?)$/.test(route.id) ? route.path : `/${route.kind}/*`;
 }
 
 /** 堆栈里本站脚本的位置，每行一个 "scripts/router.js:12:3"。最先出错的地方不在本站脚本里时是空的。 */
 export function cleanStack(stack, origin) {
   const frames = [];
   for (const line of String(stack ?? "").slice(0, 20000).split("\n")) {
+    if (line.length > MAX_LINE) continue;
     // Chrome 是 "at f (网址:行:列)"，Safari 和 Firefox 是 "f@网址:行:列"。
     const at = /([a-z][a-z-]*:\/\/[^\s()]*:\d+:\d+)\)?\s*$/i.exec(line)?.[1];
     if (!at) continue;
@@ -85,9 +89,17 @@ export function describeError(event, { origin, pathname, version, agent }) {
     // throw 的不是 Error，或者浏览器没给堆栈：事件上写着是哪个脚本。
     || (!error?.stack && event.filename ? cleanStack(`${event.filename}:${event.lineno}:${event.colno}`, origin) : "");
   if (!stack) return null;
-  // 抛出来的可能是个玩家对象，它的 name 就是玩家名。
-  const name = /^[A-Za-z]{0,35}Error$/.test(error?.name) ? error.name : "Error";
-  return { version, path: cleanPath(pathname), name, message: cleanMessage(error?.message, name), stack, agent: String(agent ?? "").slice(0, 300) };
+  // 抛出来的可能是个玩家对象，它的 name 就是玩家名；name 也不一定是文字。
+  const given = error?.name;
+  const name = typeof given === "string" && /^[A-Za-z]{0,35}Error$/.test(given) ? given : "Error";
+  return { version, path: cleanPath(pathname), name, message: cleanMessage(error?.message, name), stack, agent: String(agent ?? "").replace(/[^ -~]/g, "*").slice(0, 300) };
+}
+
+/** 本机和局域网里打开的页面不报：没上线的代码每改一次就是一个新版本，会占满每小时的名额。要试的话在控制台打开开关。 */
+export function isReporting(window) {
+  const { protocol, hostname } = window.location;
+  const isLocal = protocol !== "https:" || /^(?:localhost|.*\.localhost|127(?:\.\d+){3}|\[::1\])$/i.test(hostname);
+  return !isLocal || window.localStorage.getItem(LOCAL_SWITCH) === "1";
 }
 
 export function startErrorReports(window, moduleUrl) {
@@ -113,7 +125,7 @@ export function startErrorReports(window, moduleUrl) {
   function listen(event) {
     // 这里出的错不能再变成一个报错。
     try {
-      if (stopped || reported.size >= MAX_REPORTS || window.navigator.onLine === false) return;
+      if (stopped || reported.size >= MAX_REPORTS || window.navigator.onLine === false || !isReporting(window)) return;
       const report = describeError(event, {
         origin: window.location.origin, pathname: window.location.pathname, version, agent: window.navigator.userAgent,
       });
