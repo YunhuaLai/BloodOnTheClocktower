@@ -89,6 +89,7 @@ npm run validate:data
 
 - `/api/catalog`：全部角色、剧本、术语、相克规则在列表、搜索、「组队」和「我的」里要用的字段；`/api/details`：其余字段（推理要用的 `abilityData`、夜间提醒、详情页正文）。两份在浏览器里由 `catalog-format.js` 按 id 合并，等于全量数据减去没有页面读取的字段。数组按列存放并对重复值去重，格式说明在 `backend/data/catalog-payloads.js` 开头
 - 哪个页面加载什么（`catalog-data.js`）：首页只要 `/api/home`；目录页、「组队」、「我的」用 `loadBootstrapCatalog`（只有 catalog）；对局页用 `ensureFullCatalog`（catalog + details）；每日推理页不等任何资料，展开「角色能力」时才取 catalog；从链接打开的详情页只请求 `/api/<类别>/<id>`，相关名称在返回的 `related` 里。这种部分资料**不能放进 `state`**：读取存档时会按 `state.roles` 删掉不认识的自定义角色。详情页用 `getDetailCatalog` 取得查找范围
+- 角色详情页只显示资料里真有的内容：`detail` 的 `playTips` / `storytellerTips` / `commonMistakes` 只有 YAML 写了才有，不再用模板句补齐（旧页面拿到缺的字段显示「暂无资料。」），空的小节整节不出现。英文名和夜间提醒哪些能显示（作者代号、`1`、`5` 这类占位不显示）由 `frontend/scripts/role-texts.js` 判断，规则写在该文件里；和只在草稿板子里的角色相克的条目折叠显示
 - 角色不再带板子名称，要用 `getRoleScriptNames` / `getScriptsForRole` 从 `state.scripts` 查
 - 两份是分开请求、分开缓存的，可能来自不同的数据版本：catalog 带 `revision`（自身内容的哈希），details 带它所配的 `catalogRevision`。对不上时 `ensureFullCatalog` 重取两份；断网取不到就先用不一致的这一对（新增条目可能没有 `detail`，页面要能容忍），下次再补
 - 新增 YAML 字段会自动进入 `/api/details`。前端要用 `UNSENT_ABILITY_FIELDS` 里的字段时，先把它从该列表移除（`tests/catalog-payloads.test.js` 会检查）

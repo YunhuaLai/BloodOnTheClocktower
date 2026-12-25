@@ -171,6 +171,13 @@ function buildDetailsData(data) {
   };
 }
 
+function isInPublishedScript(role, scriptsById) {
+  return (role.scriptIds || []).some((id) => {
+    const script = scriptsById.get(id);
+    return Boolean(script) && (script.status || "published") === "published";
+  });
+}
+
 const SCRIPT_ROLE_LISTS = ["roleIds", "travellerIds", "fabledIds", "tokenIds"];
 
 /**
@@ -184,13 +191,19 @@ function buildRelated(kind, item, data, indexes) {
   const roleLink = (role) => pick(role, ["id", "name", "type"]);
 
   if (kind === "roles") {
+    const jinxes = (data.jinxes || []).filter((jinx) => (jinx.roleIds || []).includes(item.id));
+    const partnerIds = jinxes.flatMap((jinx) => jinx.roleIds).filter((id) => id !== item.id);
     const text = [item.ability, item.summary, item.detail?.abilitySummary, item.keywords].join("\n");
     return {
       scripts: (item.scriptIds || [])
         .map((id) => indexes.scriptsById.get(id))
         .filter(Boolean)
         .map((script) => pick(script, ["id", "name", "level", "status"])),
-      roles: rolesOf(item.detail?.relatedRoleIds || []).map(roleLink),
+      // The page puts jinxes with roles that only drafts have apart (isRoleInPublishedScript in catalog-indexes.js):
+      // the scripts of those roles are not sent, so whether one of them is published is.
+      roles: rolesOf([...(item.detail?.relatedRoleIds || []), ...partnerIds])
+        .map((role) => ({ ...roleLink(role), inPublishedScript: isInPublishedScript(role, indexes.scriptsById) })),
+      jinxes: jinxes.map(catalogJinx),
       // Terms the ability text or the keywords mention: those are shown as links.
       terms: (data.terms || [])
         .filter((term) => [term.name, ...(term.aliases || [])].some((name) => name && text.includes(name)))

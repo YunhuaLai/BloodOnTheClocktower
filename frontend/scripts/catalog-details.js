@@ -1,8 +1,9 @@
-import { abilityBlock, compactListLinks, detailBlock, getJinxesForScript, getJinxRoleLabel, getRoleById, getRoleOverview, getScriptById, getScriptRoleIds, getScriptsForRole, getTermById, renderKeywordLinks, sortScriptRoles } from "./catalog-helpers.js";
+import { abilityBlock, compactListLinks, detailBlock, getJinxesForScript, getJinxRequiredRoleIds, getJinxRoleLabel, getJinxesForRole, getRoleById, getRoleOverview, getScriptById, getScriptRoleIds, getScriptsForRole, getTermById, renderKeywordLinks, sortScriptRoles } from "./catalog-helpers.js";
 import { getRoleScriptSummary, isPublishedScript, isRoleInPublishedScript } from "./catalog-indexes.js";
 import { setPageMeta } from "./page-head.js";
 import { NOT_FOUND_META, createItemMeta, getLoadErrorMeta } from "./page-meta.js";
 import { detailPath, matchRoute } from "./page-routes.js";
+import { getEnglishDisplayName, getNightActions } from "./role-texts.js";
 import { renderScriptImage } from "./script-image.js";
 import { app, roleTypeOrder, state, typeDescriptions, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
@@ -336,6 +337,7 @@ function buildScriptPage(id, catalog, detailsMissing) {
               ? `<div class="script-meta detail-tags">${heroTags.map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("")}</div>`
               : ""
           }
+          <a class="primary-link script-create-link" href="/notes?create=1&amp;script=${escapeHtml(encodeURIComponent(script.id))}" data-link>用这个板子开一局</a>
         </div>
         ${renderScriptImage({ name: script.name, image: cleanText(script.image) }, { className: "detail-image" })}
       </div>
@@ -384,6 +386,83 @@ function renderRoleScriptLinks(scripts) {
   `;
 }
 
+function renderNightActions(role) {
+  const actions = getNightActions(role);
+  if (!actions.length) {
+    return "";
+  }
+
+  return `
+    <section class="detail-block role-night-actions">
+      <h2>夜晚行动</h2>
+      ${actions
+        .map(
+          ({ label, paragraphs }) => `
+            <div class="role-night-action">
+              <h3>${escapeHtml(label)}</h3>
+              ${paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("")}
+            </div>
+          `,
+        )
+        .join("")}
+    </section>
+  `;
+}
+
+function getJinxPartners(jinx, role, catalog) {
+  return getJinxRequiredRoleIds(jinx)
+    .filter((roleId) => roleId !== role.id)
+    .map((roleId) => getRoleById(roleId, catalog))
+    .filter(Boolean);
+}
+
+// Headed by the other roles, as links; by its own name when it is about this role alone.
+function renderRoleJinx({ jinx, partners }) {
+  const others = (jinx.unresolvedRoleNames || []).filter(Boolean);
+  return `
+    <article class="script-jinx-card">
+      <header>
+        ${
+          partners.length
+            ? `<div class="role-jinx-partners">${partners
+                .map((partner) => `<a href="${escapeHtml(detailPath("roles", partner.id))}" data-link data-type="${escapeHtml(partner.type)}">${escapeHtml(partner.name)}</a>`)
+                .join("")}</div>`
+            : `<strong>${escapeHtml(jinx.name || "相克规则")}</strong>`
+        }
+        ${others.length ? `<small>另有：${escapeHtml(others.join("、"))}</small>` : ""}
+      </header>
+      <p>${escapeHtml(cleanText(jinx.rule) || "暂无规则文本。")}</p>
+    </article>
+  `;
+}
+
+// Jinxes with a role that only drafts have are folded away, as those roles are in the role index.
+function renderRoleJinxes(role, catalog) {
+  const entries = getJinxesForRole(role, catalog).map((jinx) => ({ jinx, partners: getJinxPartners(jinx, role, catalog) }));
+  if (!entries.length) {
+    return "";
+  }
+
+  const isListed = ({ partners }) => partners.every((partner) => isRoleInPublishedScript(partner, catalog));
+  const listed = entries.filter(isListed);
+  const drafts = entries.filter((entry) => !isListed(entry));
+  const renderGrid = (group) => `<div class="script-jinx-grid">${group.map(renderRoleJinx).join("")}</div>`;
+  return `
+    <section class="detail-block role-jinxes">
+      <h2>相克规则</h2>
+      ${listed.length ? renderGrid(listed) : ""}
+      ${
+        drafts.length
+          ? `<details class="compact-list-more">
+              <summary>${listed.length ? "另有 " : ""}${drafts.length} 条与草稿板子里的角色相克</summary>
+              ${renderGrid(drafts)}
+            </details>`
+          : ""
+      }
+    </section>
+  `;
+}
+
 function buildRolePage(id, catalog, detailsMissing) {
   const role = getRoleById(id, catalog);
   if (!role) {
@@ -404,37 +483,36 @@ function buildRolePage(id, catalog, detailsMissing) {
     path: detailPath("roles", role.id),
     noindex: !isRoleInPublishedScript(role, catalog),
   });
+  const englishName = getEnglishDisplayName(role);
+  // What only the role's own YAML has (backend/data/catalog.js), and what is empty, is left out.
+  const sections = [
+    detailsMissing ? renderDetailsMissing(detailsMissing) : renderNightActions(role),
+    renderRoleJinxes(role, catalog),
+    renderMaybeDetailBlock("玩家玩法提示", detail.playTips),
+    renderMaybeDetailBlock("说书人注意", detail.storytellerTips),
+    renderMaybeDetailBlock("常见误区", detail.commonMistakes),
+  ].filter(Boolean);
   const html = `
     <section class="detail-hero role-detail-hero" data-type="${escapeHtml(role.type)}">
       <a class="back-link" href="/roles" data-link>返回角色目录</a>
-      <div class="detail-hero-grid">
+      <p class="eyebrow">${escapeHtml(scriptSummary)} · ${escapeHtml(typeLabels[role.type] || role.type)}</p>
+      <div class="role-title">
+        <span class="role-token" aria-hidden="true">${escapeHtml(Array.from(role.name)[0] || "")}</span>
         <div>
-          <p class="eyebrow">${escapeHtml(scriptSummary)} · ${escapeHtml(typeLabels[role.type] || role.type)}</p>
           <h1>${escapeHtml(role.name)}</h1>
-          <p class="lead">${escapeHtml(detail.overview || getRoleOverview(role, catalog))}</p>
-          <div class="script-meta detail-tags">
-            <span class="tag">${escapeHtml(typeLabels[role.type] || role.type)}</span>
-            <span class="tag">${escapeHtml(typeDescriptions[role.type] || "角色资料")}</span>
-          </div>
+          ${englishName ? `<p class="role-english-name" lang="en">${escapeHtml(englishName)}</p>` : ""}
         </div>
-        <div class="role-token">
-          <span>${escapeHtml(role.name.slice(0, 1))}</span>
-          <strong>${escapeHtml(typeLabels[role.type] || role.type)}</strong>
-        </div>
+      </div>
+      ${abilityBlock(role, catalog.terms)}
+      <p class="lead">${escapeHtml(detail.overview || getRoleOverview(role, catalog))}</p>
+      <div class="script-meta detail-tags">
+        <span class="tag">${escapeHtml(typeLabels[role.type] || role.type)}</span>
+        <span class="tag">${escapeHtml(typeDescriptions[role.type] || "角色资料")}</span>
       </div>
     </section>
 
-    <section class="detail-layout">
-      <article class="detail-main">
-        ${abilityBlock(role, catalog.terms)}
-        ${
-          detailsMissing
-            ? renderDetailsMissing(detailsMissing)
-            : `${detailBlock("玩家玩法提示", detail.playTips)}
-               ${detailBlock("说书人注意", detail.storytellerTips)}
-               ${detailBlock("常见误区", detail.commonMistakes)}`
-        }
-      </article>
+    <section class="detail-layout${sections.length ? "" : " detail-layout--side-only"}">
+      ${sections.length ? `<article class="detail-main">${sections.join("")}</article>` : ""}
 
       <aside class="detail-side">
         <section class="side-panel">
@@ -445,17 +523,21 @@ function buildRolePage(id, catalog, detailsMissing) {
               : `<h2>${escapeHtml(scriptSummary)}</h2>`
           }
         </section>
-        <section class="side-panel">
-          <p class="eyebrow">关键词</p>
-          ${renderKeywordLinks(role.keywords, catalog.terms)}
-        </section>
         ${
-          detailsMissing
-            ? ""
-            : `<section class="side-panel">
+          cleanText(role.keywords)
+            ? `<section class="side-panel">
+                <p class="eyebrow">关键词</p>
+                ${renderKeywordLinks(role.keywords, catalog.terms)}
+              </section>`
+            : ""
+        }
+        ${
+          relatedRoles.length
+            ? `<section class="side-panel">
                 <p class="eyebrow">关联角色</p>
                 ${compactListLinks(relatedRoles, "roles")}
               </section>`
+            : ""
         }
       </aside>
     </section>

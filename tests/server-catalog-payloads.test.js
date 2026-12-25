@@ -254,6 +254,16 @@ test("a script comes with the jinxes that apply to it and every role in its nigh
     ["j001", "甲乙同场时的规则。"],
     ["j003", "只在这个板子里。"],
   ]);
+
+  // A role brings all of its own jinxes and names the other side of each.
+  const { json: role } = await getJson("/api/roles/r001");
+  assert.deepEqual(role.related.jinxes.map((jinx) => [jinx.id, jinx.roleIds, jinx.rule]), [
+    ["j001", ["r001", "r002"], "甲乙同场时的规则。"],
+    ["j002", ["r001", "r004"], "用不上。"],
+  ]);
+  const names = new Map(role.related.roles.map((item) => [item.id, item.name]));
+  assert.deepEqual([names.get("r002"), names.get("r004")], ["乙", "丁"]);
+  assert.deepEqual((await getJson("/api/roles/r003")).json.related.jinxes, []);
 });
 
 test("a library edit changes the ETag and the content", async () => {
