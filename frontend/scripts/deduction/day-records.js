@@ -309,8 +309,12 @@ function findDayRecord(game, dayNumber) {
  * form, or null. The deduction uses findDayRecord (read-only); the notes page passes its own, which
  * normalizes game.dayRecords in place with the same normalizeDayRecords. Day numbers are read with
  * normalizeDayNumber and alive-during-day with timeline.js isAliveDuringDay on both sides.
+ * wasDeadOnDay(game, player, dayNumber): whether the player was dead on that day though their death no
+ * longer says so, because they came back to life since. Only the notes page can tell.
  */
-function createDayExecutionRules({ getDayRecord }) {
+function createDayExecutionRules({ getDayRecord, wasDeadOnDay = () => false }) {
+  const isAliveOnDay = (game, player, day) => (wasDeadOnDay(game, player, day) ? false : isAliveDuringDay(player, day));
+
   // Seats executed on this day or later: they were still alive during this day.
   function getLaterExecutionSeats(game, dayNumber) {
     return new Set(
@@ -332,7 +336,7 @@ function createDayExecutionRules({ getDayRecord }) {
         return false;
       }
 
-      const alive = isAliveDuringDay(player, day);
+      const alive = isAliveOnDay(game, player, day);
       if (alive !== null) {
         return alive;
       }
@@ -443,7 +447,7 @@ function createDayExecutionRules({ getDayRecord }) {
     }
 
     const player = asArray(game?.players).find((item) => Number(item?.seat) === seat) || null;
-    return isAliveDuringDay(player, dayNumber) === false ? 0 : seat;
+    return isAliveOnDay(game, player, dayNumber) === false ? 0 : seat;
   }
 
   // Who voted on the day's nominations (the Flowergirl's "a Demon voted today"). Supporting an exile
