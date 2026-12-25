@@ -1012,6 +1012,23 @@ test("nor is an exile whose date was changed by hand", async (t) => {
   assert.deepEqual([page[1], deduction], [[8, 0, 0], page], "never exiled, as far as the records say now");
 });
 
+test("an execution whose date was changed by hand is the work of the votes as well, also once they are back", async (t) => {
+  const table = await openTable(t);
+  const id = table.nominate(1, 2, FOUR);
+  table.night(2);
+  table.set(2, "deathPhase", "night-2");
+  table.day(2);
+  table.nominate(2, 6);
+  table.set(2, "deathPhase", "night-2");
+  table.night(3);
+  table.set(2, "status", "alive");
+  assert.deepEqual(table.bothSides(2), [[[6, 0, 0]], [[6, 0, 0]]]);
+  table.day(3);
+  table.vote(1, id, 5, false);
+  table.vote(1, id, 4, false);
+  assert.deepEqual(table.bothSides(1, 2), [[[7, 0, 0], [7, 0, 0]], [[7, 0, 0], [7, 0, 0]]], "never executed, as far as the records say now");
+});
+
 test("nor are votes taken back for a night and put on again", async (t) => {
   const table = await openTable(t, { travellers: 1 });
   const execution = table.nominate(1, 2, FOUR);
