@@ -14,6 +14,7 @@ import { normalizeDayNumber } from "../deduction/timeline.js";
 import { createId } from "../utils.js";
 import { getMaxSeatNumber } from "./notes-core.js";
 import { isDeadStatus, isKnownDeadVoterOnDay, normalizeDeath, normalizeGhostVoteSource } from "./notes-death.js";
+import { actualPhase, phaseIndex } from "./notes-replay.js";
 
 // Day records and the execution rules live in ../deduction/day-records.js, shared with the
 // deduction: the same normal form (normalizeDayRecords) and the same rules. The notes page adds what
@@ -155,6 +156,7 @@ export const {
   hasDayActionHistory,
 } = createDayExecutionRules({
   getDayRecord: (game, dayNumber) => getDayRecord(game, dayNumber),
+  wasDeadOnDay,
 });
 
 // Where each nomination with a nominee stands against the day's threshold, read off the automatic
@@ -249,6 +251,50 @@ function getPlayerBySeat(game, seat) {
   return (game?.players || []).find((player) => Number(player.seat) === Number(seat)) || null;
 }
 
+const dayIndex = (dayNumber) => phaseIndex({ phaseType: "day", phaseNumber: Number(dayNumber) });
+const appliedEntries = (game) => [...(game.autoExecutionApplied || []), ...(game.autoExileApplied || [])];
+const isEntryOf = (entry, player) => Number(entry.seat) === Number(player?.seat);
+
+// Whether whoever an entry of autoExecutionApplied / autoExileApplied is about has come back to life since.
+// Nothing is stored for it: the sync leaves everybody it has an entry for dead, so whoever is alive in a later
+// phase was brought back. Such an entry is kept as it is, and neither its day nor an earlier one can kill the
+// player again. On the day itself nobody has come back yet: its votes still decide.
+// Whoever died again (or is 「?」 now) has to have been seen alive in between, or it may only be the date of the
+// same death that was changed by hand. An entry from before the changedStatus flag says nothing of the kind: it
+// is worked out again as ever, and has the flag from then on.
+function isEntryOver(game, entry) {
+  const player = getPlayerBySeat(game, entry.seat);
+  const day = dayIndex(entry.dayNumber);
+  if (!player || typeof entry.changedStatus !== "boolean" || phaseIndex(actualPhase(game)) <= day) {
+    return false;
+  }
+  if (player.status === "alive") {
+    return true;
+  }
+  if (isDeadStatus(player.status) && phaseIndex(player.death) <= day) {
+    return false;
+  }
+
+  return (
+    // The votes of a later day killed them, so they were alive by then.
+    appliedEntries(game).some((other) => isEntryOf(other, player) && other.changedStatus === true && dayIndex(other.dayNumber) > day) ||
+    Object.entries(game.phaseSnapshots || {}).some(([at, snapshot]) =>
+      Number(at) > day && (snapshot?.players || []).some((item) => item.id === player.id && item.status === "alive"))
+  );
+}
+
+// Whether a player who has come back since an execution or exile was still dead on day `dayNumber`, by the
+// snapshot of that day: living again has cleared their death, and without this the thresholds of the days they
+// were dead would rise, and whoever was executed on one of them come back as well.
+function wasDeadOnDay(game, player, dayNumber) {
+  const day = dayIndex(dayNumber);
+  if (!appliedEntries(game).some((entry) => isEntryOf(entry, player) && dayIndex(entry.dayNumber) < day && isEntryOver(game, entry))) {
+    return false;
+  }
+  const then = phaseIndex(actualPhase(game)) > day && game.phaseSnapshots?.[day]?.players?.find((item) => item.id === player.id);
+  return Boolean(then) && isKnownDeadVoterOnDay(then, dayNumber);
+}
+
 // Older entries carry no changedStatus flag, and older versions added one even for a player who was
 // already dead. For those, only a death that looks exactly like the automatic one (executed on that
 // day) is treated as the sync's own work; anything else was set by hand and is left alone.
@@ -273,18 +319,25 @@ function wasExiledAutomatically(player, entry) {
 
 // Marks the travellers exiled on each day (resolveDayExiles) dead, cause "exile", on that day, and
 // returns what it did, as game.autoExileApplied keeps it. A traveller already dead keeps their death
-// (changedStatus false); a traveller exiled twice is marked once, on the first day.
-function applyAutoExiles(game) {
-  const applied = [];
+// (changedStatus false); a traveller exiled twice is marked once, on the first day. isBackSince(player, day):
+// they have come back to life since that day, which cannot kill them any more; `kept` are the entries of it.
+function applyAutoExiles(game, kept, isBackSince) {
+  const applied = [...kept];
   const seen = new Set();
   ensureDayRecords(game).forEach((record) => {
     resolveDayExiles(game, record).forEach((exile) => {
       if (!exile.exiled || seen.has(exile.seat)) {
         return;
       }
-      seen.add(exile.seat);
       const player = getPlayerBySeat(game, exile.seat);
-      const changedStatus = Boolean(player && !isDeadStatus(player.status));
+      const isBack = isBackSince(player, record.dayNumber);
+      if (isBack && hasEntry(applied, record.dayNumber, exile.seat)) {
+        return;
+      }
+      if (!isBack) {
+        seen.add(exile.seat);
+      }
+      const changedStatus = Boolean(player && !isBack && !isDeadStatus(player.status));
       if (changedStatus) {
         player.status = "night-dead";
         player.death = normalizeDeath({ phaseType: "day", phaseNumber: record.dayNumber, cause: "exile" }, "night-dead");
@@ -292,12 +345,17 @@ function applyAutoExiles(game) {
       applied.push({ dayNumber: record.dayNumber, seat: exile.seat, changedStatus });
     });
   });
-  return applied;
+  return applied.sort(byDay);
 }
 
+const byDay = (left, right) => left.dayNumber - right.dayNumber;
+const hasEntry = (entries, dayNumber, seat) =>
+  entries.some((entry) => entry.dayNumber === dayNumber && Number(entry.seat) === Number(seat));
+
 // Keeps the players' statuses in step with the day records: the automatic executions (the execution
-// rules) and the exiles (a traveller whose exile reached its threshold dies). Returns the executions
-// applied, as game.autoExecutionApplied keeps them; the exiles go to game.autoExileApplied.
+// rules) and the exiles (a traveller whose exile reached its threshold dies). Whoever has come back to life
+// since is left alone (isEntryOver). Returns the executions applied, as game.autoExecutionApplied keeps them;
+// the exiles go to game.autoExileApplied.
 export function syncAutoExecutionStatuses(game) {
   if (!game) {
     return [];
@@ -307,13 +365,23 @@ export function syncAutoExecutionStatuses(game) {
   const previous = normalizeAutoExecutionApplied(game.autoExecutionApplied, seatCount);
   const previousExiles = normalizeAutoExileApplied(game.autoExileApplied, seatCount);
 
+  // Told before anything is undone: that brings players back as well.
+  game.autoExecutionApplied = previous;
+  game.autoExileApplied = previousExiles;
+  const isOver = (entry) => isEntryOver(game, entry);
+  const keptExecutions = previous.filter(isOver);
+  const keptExiles = previousExiles.filter(isOver);
+  const over = [...keptExecutions, ...keptExiles];
+  const isBackSince = (player, dayNumber) =>
+    over.some((entry) => isEntryOf(entry, player) && entry.dayNumber >= dayNumber) || wasDeadOnDay(game, player, dayNumber);
+
   // Undo what the last sync did, then work it out again from the day records: a vote changed back,
   // a nominee changed or a nomination deleted leaves nobody executed by mistake. A ghost vote marked
   // on a player who is executed again is kept; one on a player brought back is cleared below.
   const undone = new Map();
   previous.forEach((entry) => {
     const player = getPlayerBySeat(game, entry.seat);
-    if (player?.status !== "executed" || !wasExecutedAutomatically(player, entry)) {
+    if (over.includes(entry) || player?.status !== "executed" || !wasExecutedAutomatically(player, entry)) {
       return;
     }
     undone.set(player, {
@@ -326,7 +394,7 @@ export function syncAutoExecutionStatuses(game) {
   // The exiles the last sync marked are undone the same way.
   previousExiles.forEach((entry) => {
     const player = getPlayerBySeat(game, entry.seat);
-    if (!wasExiledAutomatically(player, entry) || undone.has(player)) {
+    if (over.includes(entry) || !wasExiledAutomatically(player, entry) || undone.has(player)) {
       return;
     }
     undone.set(player, {
@@ -337,30 +405,35 @@ export function syncAutoExecutionStatuses(game) {
     player.death = null;
   });
 
-  game.autoExecutionApplied = [];
-  game.autoExileApplied = [];
+  game.autoExecutionApplied = keptExecutions;
+  game.autoExileApplied = keptExiles;
 
   // Exiles first: they depend on nothing but the votes and the players, while an exile on an earlier
   // day changes how many are alive (the execution threshold) on later days.
-  const exiles = applyAutoExiles(game);
+  const exiles = applyAutoExiles(game, keptExiles, isBackSince);
   exiles.forEach((entry) => {
     const player = getPlayerBySeat(game, entry.seat);
-    if (entry.changedStatus && undone.has(player)) {
+    if (isDeadStatus(player?.status) && undone.has(player)) {
       Object.assign(player, undone.get(player));
       undone.delete(player);
     }
   });
 
-  const applied = [];
+  const applied = [...keptExecutions];
   ensureDayRecords(game).forEach((record) => {
     const result = resolveDayExecution(game, record);
     if (!result.seat || record.executedSurvived) {
       return;
     }
 
-    // Executing an already-dead player keeps their original death.
     const player = getPlayerBySeat(game, result.seat);
-    const changedStatus = Boolean(player && !isDeadStatus(player.status));
+    const isBack = isBackSince(player, record.dayNumber);
+    if (isBack && hasEntry(applied, record.dayNumber, result.seat)) {
+      return;
+    }
+
+    // Executing an already-dead player keeps their original death.
+    const changedStatus = Boolean(player && !isBack && !isDeadStatus(player.status));
     if (changedStatus) {
       player.status = "executed";
       player.death = normalizeDeath(
@@ -386,7 +459,7 @@ export function syncAutoExecutionStatuses(game) {
     player.ghostVoteSource = "";
   });
 
-  game.autoExecutionApplied = applied;
+  game.autoExecutionApplied = applied.sort(byDay);
   game.autoExileApplied = exiles;
   // Who is dead on which day may have changed: the dead votes follow.
   syncAutoGhostVotes(game);
