@@ -1,6 +1,8 @@
 id: r4127
 englishName: 4-futureking
-name: 共情着
+name: 共情者
+formerNames:
+  - 共情着
 type: townsfolk
 edition: custom
 image: https://www.bloodstar.xyz/p/Tiger/Future-King/4_futureking.png

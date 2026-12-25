@@ -91,6 +91,7 @@ test("no name has a space before or after it", () => {
   };
 
   source.roles.forEach((role) => ["name", "en", "englishName"].forEach((field) => check("role", role, field, role[field])));
+  source.roles.forEach((role) => (role.formerNames || []).forEach((name) => check("role", role, "formerNames", name)));
   source.scripts.forEach((script) =>
     ["name", "en", "englishName", "author"].forEach((field) => check("script", script, field, script[field])));
   source.terms.forEach((term) => [term.name, ...(term.aliases || [])].forEach((name) => check("term", term, "name", name)));
@@ -119,46 +120,57 @@ test("the same characters have one jinx between them", () => {
   assert.deepEqual([...byCharacters.values()].filter((ids) => ids.length > 1), SAME_CHARACTERS_TWO_RULES);
 });
 
-// 推理按名字找角色时在整个资料库里找、取第一个（frontend/scripts/deduction/observations.js 的 getRoleByName：
-// 名字、en、englishName、id 去掉首尾空格并转小写后相等）。两个角色同名时，排在后面的那个永远找不到：
-// 说书人记下的「2、3 号里有共情者」会指向别的板子里的同名角色，玩家的真话就被当成假话。
-// 所以已上架板子里的角色，按名字要能找回它自己；给角色改名（包括改错别字）前先跑这一条。
-// 下面是在这条测试之前就已经找不回自己的，修好一个就从这里删掉一个。
-const FOUND_UNDER_ANOTHER_ROLE = new Map([
-  ["r280", "r1037"], // s033 三神谜题的「战车」和 r1037「战车」同名（两个不同的角色）
-  ["r4131", "r110"], // s045 言出法随的「俑匠」和 r110「俑匠」同名（同一个角色的两份）
-]);
+// 记录里写的是角色的名字，不是编号。认的时候先找本局能用的角色，再找全库；每一步都是现名优先，然后才是以前叫过的
+// （formerNames）。规则在 frontend/scripts/deduction/role-names.js 和 observations.js 的 createRoleFinder，这里直接用它们。
+// 所以不同的板子可以有同名的角色，同一个板子里不行：排在后面的那个永远找不到，说书人记下的「2、3 号里有战车」
+// 会指向另一个角色，玩家的真话就被当成假话。给角色改名（包括改错别字）前先跑这一条。
+async function searchOf(script, data) {
+  const { createRoleFinder } = await import("../frontend/scripts/deduction/observations.js");
+  return createRoleFinder({ scriptId: script.id, travellerRoleIds: script.travellerIds || [] }, data);
+}
 
-test("a character on a published script is the one its name finds", async () => {
+test("a character on a published script is the one its name finds there, by the names it used to have too", async () => {
   const data = await compile();
-  const normalize = (value) => String(value || "").trim().toLowerCase();
-  const firstNamed = new Map();
-  for (const role of data.roles) {
-    for (const value of [role.name, role.en, role.englishName, role.id]) {
-      const key = normalize(value);
-      if (key && !firstNamed.has(key)) {
-        firstNamed.set(key, role.id);
-      }
-    }
-  }
-
   const rolesById = new Map(data.roles.map((role) => [role.id, role]));
-  const lost = new Map();
+  const lost = [];
+  let renamed = 0;
+
   for (const script of data.scripts.filter(isPublished)) {
+    const findRole = await searchOf(script, data);
     for (const id of [...(script.roleIds || []), ...(script.travellerIds || []), ...(script.fabledIds || [])]) {
       const role = rolesById.get(id);
       assert.ok(role, `${script.id} lists ${id}, which is not a character`);
-      const found = firstNamed.get(normalize(role.name));
-      if (found !== id) {
-        lost.set(id, found);
+      renamed += (role.formerNames || []).length;
+      for (const name of [role.name, ...(role.formerNames || [])]) {
+        const found = findRole(name);
+        if (found?.id !== id) {
+          lost.push(`${script.id} ${script.name}：「${name}」是 ${id}，认成了 ${found?.id}`);
+        }
       }
     }
   }
 
-  assert.ok(rolesById.size > 3000 && firstNamed.get("共情者") === "r005", "the whole library is searched");
-  assert.deepEqual(
-    [...lost].sort(),
-    [...FOUND_UNDER_ANOTHER_ROLE].sort(),
-    "新出现的：这个角色和排在它前面的角色同名了；少了的：已经修好，把它从 FOUND_UNDER_ANOTHER_ROLE 里删掉",
-  );
+  assert.ok(renamed > 0, "a renamed character is among them");
+  assert.deepEqual(lost, []);
+});
+
+test("characters that share a name are told apart by the script being played", async () => {
+  const data = await compile();
+  const scriptOf = (id) => data.scripts.find((script) => script.id === id);
+  const found = async (scriptId, name) => (await searchOf(scriptOf(scriptId), data))(name)?.id;
+
+  // Each of these used to find the character of the same name that comes first in the library.
+  assert.equal(await found("s033", "战车"), "r280");
+  assert.equal(await found("s045", "俑匠"), "r4131");
+  assert.equal(await found("s037", "共情者"), "r4127");
+  assert.equal(await found("s037", "共情着"), "r4127");
+  // On a script without it, the name is still found, the first one in the library.
+  assert.equal(await found("s001", "共情者"), "r005");
+  assert.equal(await found("s001", "战车"), "r1037");
+});
+
+test("r4127 is 共情者, and keeps the name it had", () => {
+  const role = source.roles.find(({ id }) => id === "r4127");
+  assert.equal(role.name, "共情者");
+  assert.deepEqual(role.formerNames, ["共情着"]);
 });

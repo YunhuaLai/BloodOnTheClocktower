@@ -117,6 +117,21 @@ test("catalog + details is the full data except for the fields that are left out
   );
 });
 
+test("the names a character had before are in the catalog, for every page that reads saved games, and shown on none", async () => {
+  const { readCollections } = await load("catalog-format.js");
+  const { buildBootstrapData } = require("../backend/data/catalog-summaries.js");
+  const { roles } = readCollections(JSON.parse(catalogJson));
+  const formerNames = (list) => list.filter((role) => role.formerNames).map((role) => [role.id, role.name, role.formerNames]);
+  assert.deepEqual(formerNames(roles), [["r4127", "共情者", ["共情着"]]]);
+  assert.deepEqual(formerNames(buildBootstrapData(full).roles), formerNames(roles), "the format older pages ask for has them too");
+  assert.doesNotMatch(detailsJson, /formerNames|共情着/);
+
+  const { buildDetailPage } = await load("catalog-details.js");
+  const page = buildDetailPage("roles", "r4127", await loadMerged());
+  assert.ok(page.found && page.html.includes("共情者"));
+  assert.doesNotMatch(JSON.stringify(page), /共情着/);
+});
+
 test("details name the catalog they belong to; editing only details leaves the catalog as it was", () => {
   assert.equal(JSON.parse(detailsJson).catalogRevision, JSON.parse(catalogJson).revision);
 
