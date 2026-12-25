@@ -366,6 +366,18 @@ test("a busy or rate-limited API gives the panel its Chinese message, and the ne
   assert.equal(calls, 3);
 });
 
+test("a game that is too large for the API says so, whoever refuses it", async (t) => {
+  const { client } = await loadClient(t, { worker: false });
+  const tooLarge = "这局对局的记录太多，超过了服务器能接收的大小。";
+  let json = async () => ({ error: "记录太多了。" });
+  global.fetch = async () => ({ ok: false, status: 413, json });
+  await assert.rejects(client.loadWorldlineAnalysis(gameA), { userMessage: "记录太多了。" }, "the server's own words");
+  json = async () => { throw new SyntaxError("Request Entity Too Large"); }; // the host in front of the server
+  await assert.rejects(client.loadWorldlineAnalysis(gameA), { userMessage: tooLarge });
+  const server = fs.readFileSync(path.resolve(__dirname, "../backend/server.js"), "utf8");
+  assert.ok(server.includes(`413, { error: "${tooLarge}" }`), "the same sentence as the server's");
+});
+
 test("before the full catalogue is loaded, the API is used", async (t) => {
   const { client, fetchCalls, workers } = await loadClient(t, { catalogLoaded: false });
   await client.loadWorldlineAnalysis(gameA);

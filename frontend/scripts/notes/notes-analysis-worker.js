@@ -3,7 +3,7 @@
 // script-src 'self' covers it.
 //
 // Request:  { id, game, catalog }  (catalog is the subset from deduction/catalog-subset.js)
-// Response: { id, analysis, elapsedMs } | { id, invalid: [messages] } | { id, error }
+// Response: { id, analysis, elapsedMs } | { id, invalid: [messages] } | { id, error, failure }  (failure: the error's parts, for error-report.js)
 
 import { analyzeWorlds } from "../deduction/scorer.js";
 import { validateDeductionGame } from "../deduction/validation.js";
@@ -35,6 +35,10 @@ self.addEventListener("message", (event) => {
     })));
     self.postMessage({ id, analysis, elapsedMs: performance.now() - started });
   } catch (error) {
-    self.postMessage({ id, error: String(error?.stack || error?.message || error) });
+    self.postMessage({
+      id,
+      error: String(error?.stack || error?.message || error),
+      failure: { name: String(error?.name), message: String(error?.message), stack: String(error?.stack) },
+    });
   }
 });

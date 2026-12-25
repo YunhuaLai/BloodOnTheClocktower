@@ -47,6 +47,8 @@
       </p>
     </footer>
 
+    <!-- Before main.js and on its own, so that it also runs when main.js or something it imports does not. -->
+    <script type="module" src="/scripts/error-report.js"></script>
     <script type="module" src="/scripts/main.js"></script>
   </body>
 </html>

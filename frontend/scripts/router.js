@@ -21,6 +21,7 @@ import {
   showMoreScripts,
   syncFilterButtons,
 } from "./catalog-indexes.js";
+import { reportCaught } from "./error-report.js";
 import { ensureNotesState, flushNotesState } from "./notes-state.js";
 import { saveCatalogForOffline } from "./offline-data.js";
 import { setPageMeta } from "./page-head.js";
@@ -100,6 +101,12 @@ function renderModuleLoadError(name, kept, href) {
   `;
 }
 
+function showLoadError(error) {
+  console.error(error);
+  reportCaught(error);
+  renderLoadError();
+}
+
 export function scrollToHash() {
   if (!window.location.hash) {
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -166,6 +173,7 @@ async function drawDetailRoute(kind, id, isCurrentRender) {
       throw error;
     }
     console.error(error);
+    if (isCurrentRender()) reportCaught(error);
     draw("failed");
     return;
   }
@@ -232,6 +240,7 @@ async function drawRoute(isCurrentRender) {
     } catch (error) {
       console.error(error);
       if (isCurrentRender()) {
+        reportCaught(error);
         showMeta();
         renderModuleLoadError("每日推理", "已解开的题", "/puzzle");
       }
@@ -287,6 +296,7 @@ async function drawRoute(isCurrentRender) {
       catalogLoading.catch(() => {});
       console.error(error);
       if (isCurrentRender()) {
+        reportCaught(error);
         showMeta();
         renderModuleLoadError("对局页面", "已保存的对局", "/notes");
       }
@@ -314,10 +324,7 @@ function navigateTo(url) {
   if (url !== current) {
     window.history.pushState({}, "", url);
   }
-  renderRoute().catch((error) => {
-    console.error(error);
-    renderLoadError();
-  }).finally(releaseKeyboard);
+  renderRoute().catch(showLoadError).finally(releaseKeyboard);
 }
 
 // The server sends detail pages and not-found pages complete (backend/pages.js): #app then names the page it
@@ -353,8 +360,7 @@ async function loadInitialCatalog() {
     try {
       await renderRoute();
     } catch (error) {
-      console.error(error);
-      renderLoadError();
+      showLoadError(error);
     }
   }
   if (!isNotesPath(window.location.pathname)) {
@@ -585,10 +591,7 @@ window.addEventListener("popstate", (event) => {
     return;
   }
   // 页面画好（或加载失败）后，点按时叫出键盘的占位输入框就没用了（keyboard-proxy.js）。
-  renderRoute().catch((error) => {
-    console.error(error);
-    renderLoadError();
-  }).finally(releaseKeyboard);
+  renderRoute().catch(showLoadError).finally(releaseKeyboard);
 });
 
 window.addEventListener("pagehide", flushNotesState);
