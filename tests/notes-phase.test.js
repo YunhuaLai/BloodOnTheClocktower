@@ -1,8 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const source = fs.readFileSync("frontend/scripts/notes/notes-replay.js");
-const replay = import("data:text/javascript;base64," + source.toString("base64"));
+// A data: address cannot resolve ../deduction/: those imports get their full address.
+const source = fs.readFileSync("frontend/scripts/notes/notes-replay.js","utf8")
+  .replaceAll('from "../',`from "${require("node:url").pathToFileURL("frontend/scripts").href}/`);
+const replay = import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
 const day = phaseNumber => ({ phaseType:"day", phaseNumber });
 const night = phaseNumber => ({ phaseType:"night", phaseNumber });
 const roles = [{id:"a", abilityData:{ interactionSchema:{ target:{ fields:[{key:"seat",type:"seat"},{key:"memo",type:"text"}] } } }}];
