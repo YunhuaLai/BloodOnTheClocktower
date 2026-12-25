@@ -1,4 +1,4 @@
-import { drunkDescriptor } from "./explain-problem.js";
+import { drunkDescriptor, holderId } from "./explain-problem.js";
 import { malfunctionsBy } from "./malfunction-sources.js";
 import { hasEvil, initialMinionSeats } from "./worlds.js";
 
@@ -47,6 +47,10 @@ export function constrain(problem, world, context, constraints) {
       context.effects.malfunctionSources.flatMap(source => malfunctionsBy(source, learnt, world, context));
     if (rule.forbid) {
       descriptors.forEach(({ id }) => problem.blocked.add(id));
+      if (rule.kind === "drunk") {
+        // Nor behind an outsider claim.
+        context.effects.selfMalfunction.forEach(({ role }) => problem.blocked.add(holderId(role, seat)));
+      }
       continue;
     }
     const info = context.seatInfo.get(seat);

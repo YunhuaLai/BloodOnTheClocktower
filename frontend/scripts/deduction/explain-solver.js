@@ -60,10 +60,12 @@ class ProblemIndex {
       item.candidates.forEach((candidate) => this.covers[candidate].push(index));
       item.when?.forEach((condition) => this.exposes[condition].push(index));
       this.itemSeat[index] = seats.numberOf(item.seat);
-      this.itemObservation[index] = observations.numberOf(item.observation);
+      // One hypothesis covers everything about one observation, or about one player who cannot be who they claim.
+      this.itemObservation[index] = observations.numberOf(item.observation ?? item.claimant);
     });
 
     this.group = new Uint8Array(count);
+    this.isDrunk = new Uint8Array(count);
     this.seat = new Int32Array(count);
     this.price = new Float64Array(count);
     // What a hypothesis uses up or takes, see State.
@@ -82,6 +84,7 @@ class ProblemIndex {
     this.doubted = new Int32Array(count);
     hypotheses.forEach((hypothesis, index) => {
       this.group[index] = groupOf(hypothesis);
+      this.isDrunk[index] = hypothesis.kind === "drunk" || hypothesis.isDrunk ? 1 : 0;
       this.seat[index] = seats.find(hypothesis.seat);
       this.price[index] = isRuledOut(hypothesis, problem) ? Infinity : hypothesisCost(hypothesis);
       this.limit[index] = limits.numberOf(hypothesis.limit);
@@ -146,7 +149,9 @@ class State {
     this.chosen = new Uint8Array(problem.hypotheses.length);
     this.covered = new Int32Array(problem.items.length);
     this.cost = 0;
+    // The drunks behind a townsfolk claim, and all of them.
     this.drunks = 0;
+    this.allDrunks = 0;
     // The players the chosen hypotheses say are concealed outsiders, as bits, and what remove() puts back.
     this.outsiders = 0;
     this.outsidersBefore = [];
@@ -302,11 +307,12 @@ class State {
       return 0;
     }
 
-    const { price, group, limit, demon, source, target, concealed } = this.index;
+    const { price, group, isDrunk, limit, demon, source, target, concealed } = this.index;
     if (
       price[index] === Infinity ||
       (limit[index] >= 0 && this.limits[limit[index]] > 0) ||
       (group[index] === DRUNK && this.drunks >= this.problem.maxDrunks) ||
+      (isDrunk[index] && this.allDrunks >= this.problem.drunkRoles) ||
       (concealed[index] && countSeats(this.outsiders | concealed[index]) > this.problem.outsiderRoom) ||
       (demon[index] >= 0 && this.demonCount > 0 && !this.demons[demon[index]]) ||
       (source[index] >= 0 && this.liesWith(index) === Infinity)
@@ -326,13 +332,14 @@ class State {
 
   // Counts (step 1) or uncounts (step -1) what a chosen hypothesis uses up or takes.
   occupy(index, step) {
-    const { group, limit, demon, target, covers } = this.index;
+    const { group, isDrunk, limit, demon, target, covers } = this.index;
     covers[index].forEach((item) => {
       this.covered[item] += step;
     });
     if (group[index] === DRUNK) {
       this.drunks += step;
     }
+    this.allDrunks += isDrunk[index] ? step : 0;
     if (limit[index] >= 0) {
       this.limits[limit[index]] += step;
     }

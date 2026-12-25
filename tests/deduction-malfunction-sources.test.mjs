@@ -760,6 +760,7 @@ function cheapestByHand(problem) {
       new Set(limits).size < limits.length ||
       !problem.fixed.every(has) ||
       chosen.filter(({ kind }) => kind === "drunk").length > problem.maxDrunks ||
+      chosen.filter(({ kind, isDrunk }) => kind === "drunk" || isDrunk).length > problem.drunkRoles ||
       new Set(chosen.flatMap(({ kind, seat, liars }) => (kind === "drunk" ? [seat] : liars || []))).size > problem.outsiderRoom ||
       !problem.items.every(
         ({ candidates, when, need }) => (when && !when.every(has)) || candidates.filter(has).length >= need,
@@ -804,14 +805,14 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
     const goodSeats = seats();
     const claimedSeats = random(4) ? goodSeats : goodSeats & seats();
     const outsiderRoom = random(3) ? random(4) : Infinity;
-    const problem = new Problem({ maxDrunks: Math.min(random(3), outsiderRoom), outsiderRoom, minionCapacity: 1 + (names ? random(2) : 0), goodSeats, claimedSeats, hiddenOutsiders: random(2), soberSeats: random(2) ? seats() : 0 });
+    const problem = new Problem({ maxDrunks: Math.min(random(3), outsiderRoom), outsiderRoom, minionCapacity: 1 + (names ? random(2) : 0), goodSeats, claimedSeats, hiddenOutsiders: random(2), soberSeats: random(2) ? seats() : 0, drunkRoles: 1 + random(2) });
     const source = (goodRole, hidden, outsider) => ({ goodRole, hidden, outsider, holders: seats() });
     const claimed = random(4) === 0;
     const seatCount = 2 + random(3);
     const density = 1 + random(4);
     // A good player who claims another character, and which minion somebody is: free, or for a price.
     const concealed = (seat, number) =>
-      ({ id: `holder:${number}:${seat}`, kind: "holder", seat, role: {}, price: COSTS.concealedCharacter, limit: `character:${seat}`, liars: number ? [seat] : [] });
+      ({ id: `holder:${number}:${seat}`, kind: "holder", seat, role: {}, price: COSTS.concealedCharacter, limit: `character:${seat}`, liars: number ? [seat] : [], isDrunk: number === 2 });
     const minion = (roleId, pin, dear) =>
       ({ id: `holder:${roleId}:${pin}`, kind: "holder", seat: pin, role: {}, price: dear ? 0 : COSTS.concealedCharacter, minionRole: { roleId, pin } });
     // Hypotheses that reach several seats: two demon roles, a good role, the drunk among the targets.
@@ -838,7 +839,7 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
           { id: `drunk:${1 + random(seatCount)}`, kind: "drunk" },
           { id: `misregister:${seat}:${number}`, kind: "misregister", seat },
           ...shared,
-          ...(names ? [concealed(1 + random(seatCount), random(2)), minion(["p", "q", "r"][random(3)], 5 + random(2), random(4))] : []),
+          ...(names ? [concealed(1 + random(seatCount), random(3)), minion(["p", "q", "r"][random(3)], 5 + random(2), random(4))] : []),
           ...(names && random(5) === 0 ? [{ id: `lie:${seat}`, kind: "lie", seat, price: seat % 2 ? COSTS.evilFalseInfo : 0 }] : []),
         ].filter(() => random(5) < density);
         const candidates = pool.map((item) =>
@@ -867,6 +868,13 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
           ];
       problem.addItem({ observation: failure?.observation || {}, seat, need: 1, when: [...when], candidates });
     }
+    // Players who claim the character that a holder has, who must be somebody else then: one or two holders for each.
+    const holders = [...problem.indexById].filter(([id]) => /^holder:[0-2]:/.test(id)).map(([, index]) => index);
+    for (const holder of random(3) ? [] : holders) {
+      const seat = 1 + random(seatCount);
+      const candidates = [drunkDescriptor(seat), { id: `unexplained:claim:${seat}`, kind: "unexplained", seat }];
+      problem.addItem({ claimant: seat, seat, need: 1, when: [holder], candidates: candidates.map((item) => problem.hypothesis(item)) });
+    }
     if (problem.hypotheses.length > 13) {
       continue;
     }
@@ -881,6 +889,22 @@ test("搜索的下界不会漏掉更便宜的解释（随机小问题与穷举�
   }
   assert.ok(checked > 2000, `${checked} problems small enough to check`);
   assert.ok(named > 300, `${named} of them with a holder`);
+});
+
+// Two who are said to be what one player claims: what that player is instead is asked, and charged for, once.
+test("下界：两个人都被说成同一名玩家自称的角色，那人只解释一次", () => {
+  const problem = new Problem({ maxDrunks: 0 });
+  [2, 3].forEach((seat) => {
+    const holder = problem.hypothesis({
+      id: `holder:r${seat}:${seat}`, kind: "holder", seat, role: {}, price: COSTS.concealedCharacter, limit: `character:${seat}`,
+    });
+    const open = problem.hypothesis({ id: "unexplained:claim:1", kind: "unexplained", seat: 1 });
+    problem.fixed.push(holder);
+    problem.addItem({ claimant: 1, seat: 1, need: 1, when: [holder], candidates: [open] });
+  });
+  const cost = 2 * COSTS.concealedCharacter + COSTS.unexplained;
+  assert.equal(solveCover(problem).cost, cost);
+  assert.ok(problem.greedy.rootCost <= cost, `${problem.greedy.rootCost} > ${cost}`);
 });
 
 // A concealed source is charged once: no bound may count it for each hypothesis that needs it.

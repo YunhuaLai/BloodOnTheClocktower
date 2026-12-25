@@ -22,6 +22,12 @@ function findClaimGroups(seatInfo) {
   return [...groups.values()].filter((group) => group.seats.length > 1);
 }
 
+// Whether `need` of `seats` can be somebody else: the drunks among them, and those that information names.
+function canExplain(need, { eligible, named, maxDrunks }) {
+  const drunks = maxDrunks > 0 ? eligible : [];
+  return new Set([...drunks, ...named]).size >= need && need <= maxDrunks + named.length;
+}
+
 function seatText(seats) {
   return seats.map((seat) => `${seat}号`).join("、");
 }
@@ -37,6 +43,8 @@ function seatText(seats) {
  * - drunks take outsider slots, and there are only as many as the pool has drunk-type roles.
  * Only an excess is checked: unclaimed seats never make a world infeasible. The counts are skipped
  * when the pool has roles that change them without a world effect (effects.countsReliable).
+ * concealed: [{ role, seat }], the good characters that good players' information names at somebody who claims
+ * another one. As many may be off a count without being the drunk (explain-candidates.js meetsRequirement).
  * allowLies: the setup is known by its modifier, which information names. Then wrong counts are no violation but
  * requirements with `lies`: as many good players do not say who they are.
  * Returns { requirements, violations, maxDrunks, outsiderRoom, outsiderSlots, townsfolkSlots, missingOutsiders }.
@@ -46,7 +54,7 @@ function seatText(seats) {
  * all, good or evil, takes one. Evidence that as many outsiders claim something else, though no proof
  * where the counts are not reliable. The same in every world: calling a claimant evil makes no evidence.
  */
-function checkHardConstraints(world, context, setupOption = null, { allowLies = false } = {}) {
+function checkHardConstraints(world, context, setupOption = null, { allowLies = false, concealed = [] } = {}) {
   const requirements = [];
   const violations = [];
 
@@ -84,15 +92,18 @@ function checkHardConstraints(world, context, setupOption = null, { allowLies = 
   // Without a full model of the setup (an unmodelled setup or role-changing role in the pool, or
   // an unknown script) claim counts prove nothing: only the drunk-role count limits drunks.
   const countsReliable = context.effects?.countsReliable !== false;
+  // Those of `seats` who are named as somebody else, of `type` if given.
+  const namedIn = (seats, type) =>
+    seats.filter((seat) => concealed.some((holder) => holder.seat === seat && (!type || holder.role.type === type)));
   const surplus = countsReliable ? outsiderClaims.length - outsiderSlots : 0;
-  if (surplus > 0 && allowLies) {
+  if (surplus > 0 && (allowLies || namedIn(outsiderClaims, "townsfolk").length >= surplus)) {
     requirements.push({
       id: "outsider_count",
       type: "outsider_count",
       seats: outsiderClaims,
       need: surplus,
       eligible: [],
-      lies: true,
+      lies: allowLies,
       reason: `好人报外来者的人数超过${outsiderSlots}个名额`,
     });
   } else if (surplus > 0) {
@@ -111,7 +122,8 @@ function checkHardConstraints(world, context, setupOption = null, { allowLies = 
   const excess = countsReliable ? townsfolkClaims.length - townsfolkSlots : 0;
   if (excess > 0) {
     const eligible = townsfolkClaims.filter(canBeDrunk);
-    if (!allowLies && (eligible.length < excess || excess > maxDrunks)) {
+    const named = namedIn(townsfolkClaims, "outsider");
+    if (!allowLies && (excess > outsiderRoom || !canExplain(excess, { eligible, named, maxDrunks }))) {
       violations.push({
         type: "townsfolk_count",
         seats: townsfolkClaims,
@@ -138,7 +150,7 @@ function checkHardConstraints(world, context, setupOption = null, { allowLies = 
 
     const need = seats.length - 1;
     const eligible = seats.filter(canBeDrunk);
-    if (eligible.length < need || need > maxDrunks) {
+    if (!canExplain(need, { eligible, named: namedIn(seats), maxDrunks })) {
       violations.push({
         type: "duplicate_claim",
         seats,
@@ -153,7 +165,7 @@ function checkHardConstraints(world, context, setupOption = null, { allowLies = 
       role: group.role,
       seats,
       need,
-      eligible,
+      eligible: maxDrunks > 0 ? eligible : [],
       reason: `与{others}重复声明${group.role.name}`,
     });
   });

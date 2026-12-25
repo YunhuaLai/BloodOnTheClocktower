@@ -5,7 +5,7 @@ import { constrain } from "./scenario.js";
 import { canBeFalse, checkObservation, supposedHolders } from "./checkers.js";
 import { checkHardConstraints } from "./constraints.js";
 import { COSTS } from "./costs.js";
-import { Problem, drunkDescriptor } from "./explain-problem.js";
+import { Problem, drunkDescriptor, holderId } from "./explain-problem.js";
 import { seatMask } from "./holders.js";
 import { seatingOf } from "./seating.js";
 import { characterView, drunkView, hasEvil, initialMinionSeats, registrationView, sidesOf, viewAt } from "./worlds.js";
@@ -145,6 +145,11 @@ function isDrunkRole(role, context) {
   return Boolean(context.effects?.selfMalfunction?.some((effect) => effect.role.id === role.id));
 }
 
+// Whether `role` at `seat` is the drunk, who claims another character without lying.
+function isDrunkBehindClaim(role, seat, context) {
+  return isDrunkRole(role, context) && Boolean(context.seatInfo.get(seat)?.canBeDrunk);
+}
+
 // Whether the information holds in `view` with everybody who they say they are.
 function holdsAsClaimed(observation, view, context) {
   return checkObservation(observation, view, context) && !supposedHolders(observation, view, context);
@@ -157,24 +162,34 @@ function holdsAsClaimed(observation, view, context) {
  */
 function holderCandidates(problem, holders, context) {
   const { world, absentRoles } = problem;
+  const drunkOf = (info) =>
+    info.canBeDrunk && problem.maxDrunks > 0 ? [problem.hypothesis(drunkDescriptor(info.seat))] : [];
   return holders.flatMap(({ role, seat }) => {
-    const holder = { id: `holder:${role.id}:${seat}`, kind: "holder", seat, role };
+    if (isDrunkBehindClaim(role, seat, context)) {
+      return drunkOf(context.seatInfo.get(seat));
+    }
+
+    // Several sources may name the same.
+    const id = holderId(role, seat);
+    const known = problem.indexById.get(id);
+    if (known !== undefined) {
+      return [known];
+    }
+
+    const holder = { id, kind: "holder", seat, role };
     if (role.type === "minion") {
       return absentRoles?.has(role.id)
         ? []
         : [problem.hypothesis({ ...holder, price: 0, minionRole: { roleId: role.id, pin: seat } })];
     }
 
-    const drunkOf = (info) =>
-      info.canBeDrunk && problem.maxDrunks > 0 ? [problem.hypothesis(drunkDescriptor(info.seat))] : [];
-    if (isDrunkRole(role, context) && context.seatInfo.get(seat).canBeDrunk) {
-      return drunkOf(context.seatInfo.get(seat));
-    }
-
-    const claimants = [...context.seatInfo.values()].filter(
-      (info) => info.seat !== seat && info.role?.id === role.id && !hasEvil(world, info.seat),
-    );
-    claimants.forEach(drunkOf);
+    const claimants = [];
+    context.seatInfo.forEach((info) => {
+      if (info.role?.id === role.id && info.seat !== seat && !hasEvil(world, info.seat)) {
+        claimants.push(info.seat);
+        drunkOf(info);
+      }
+    });
     const hidesOutsider = role.type === "outsider" && context.seatInfo.get(seat).role.type === "townsfolk";
     return [
       problem.hypothesis({
@@ -182,7 +197,8 @@ function holderCandidates(problem, holders, context) {
         price: COSTS.concealedCharacter,
         limit: `character:${seat}`,
         liars: hidesOutsider ? [seat] : [],
-        claimants: claimants.map((info) => info.seat),
+        claimants,
+        isDrunk: isDrunkRole(role, context),
       }),
     ];
   });
@@ -494,6 +510,7 @@ function buildProblem(world, { goodFailures, held, supposed, told, liars }, cons
     hiddenOutsiders: context.effects?.selfMalfunction?.length ? 0 : constraints.missingOutsiders,
     successorSeat: world.succession ? world.succession.toSeat : null,
     absentRoles: constraints.absentRoles,
+    drunkRoles: context.effects?.selfMalfunction?.length || 0,
   });
 
   goodFailures.forEach((observation) => {
@@ -514,6 +531,13 @@ function buildProblem(world, { goodFailures, held, supposed, told, liars }, cons
       candidates: [...holders, ...failureCandidates(problem, observation, world, context)],
     });
   });
+
+  // Counts that do not fit are only put down to lies because information names the modifier: it has to hold.
+  if (constraints.allowLies) {
+    const { role } = constraints.setupOption;
+    const naming = initialMinionSeats(world).map((seat) => problem.indexById.get(holderId(role, seat)));
+    problem.addItem({ setup: role, seat: null, need: 1, candidates: naming.filter((index) => index !== undefined) });
+  }
 
   told.forEach((holders, observation) => {
     const seat = Number(observation.sourceSeat);
@@ -578,19 +602,22 @@ function buildProblem(world, { goodFailures, held, supposed, told, liars }, cons
 
 /**
  * The setups to try: the standard one, plus each setup modifier the pool has, when one could
- * matter (the standard setup breaks a count, needs drunks for its townsfolk claims, or has fewer
- * drunk slots than drunk roles, or information names the modifier). A minion modifier needs a minion seat.
+ * matter (the standard setup breaks a count, needs somebody to be no townsfolk, or has fewer outsider slots
+ * left than there are drunk roles and outsiders named behind another claim, or information names the modifier).
+ * A minion modifier needs a minion seat.
  * named: the ids of the minions that information names. trusted: those that a good player's does. Where no setup
  * of such a modifier fits the claims, it is tried with good players who do not say who they are (allowLies).
+ * concealed: see constraints.js.
  * absentRoles: the minion modifiers, who are not in play in the standard setup.
  */
-function setupCandidates(world, context, { named = new Set(), trusted = named } = {}) {
-  const plain = { ...checkHardConstraints(world, context, null), setupOption: null };
+function setupCandidates(world, context, { named = new Set(), trusted = named, concealed = [] } = {}) {
+  const plain = { ...checkHardConstraints(world, context, null, { concealed }), setupOption: null };
   const candidates = [plain];
+  const outsiders = new Set(concealed.filter(({ role }) => role.type === "outsider").map(({ seat }) => seat));
   const mayHelp =
     plain.violations.some((violation) => violation.type !== "dead_demon") ||
-    plain.requirements.some((requirement) => requirement.type === "townsfolk_count") ||
-    plain.maxDrunks < (context.effects?.selfMalfunction?.length || 0);
+    plain.requirements.some((requirement) => requirement.type !== "duplicate_claim") ||
+    plain.outsiderRoom < (context.effects?.selfMalfunction?.length || 0) + outsiders.size;
   const isAsked = context.rules?.some((rule) => rule.kind === "role");
   const modifiers = (context.effects?.setupModifiers || []).filter(({ role }) => mayHelp || isAsked || named.has(role.id));
   if (context.effects?.countsReliable !== false) {
@@ -602,15 +629,23 @@ function setupCandidates(world, context, { named = new Set(), trusted = named } 
       return;
     }
 
-    const own = (options) =>
+    const own = (options = {}) =>
       outsiderDelta
         .map((delta) => ({ role, delta }))
-        .map((setupOption) => ({ ...checkHardConstraints(world, context, setupOption, options), setupOption }))
+        .map((setupOption) => ({
+          ...checkHardConstraints(world, context, setupOption, options),
+          setupOption,
+          allowLies: options.allowLies,
+        }))
         .filter(({ violations }) => !violations.length);
     const fitting = own();
-    candidates.push(...(fitting.length || !trusted.has(role.id) ? fitting : own({ allowLies: true })));
+    if (fitting.length) {
+      candidates.push(...fitting);
+    } else {
+      candidates.push(...own(trusted.has(role.id) ? { allowLies: true } : { concealed }));
+    }
   });
   return candidates;
 }
 
-export { buildProblem, setupCandidates };
+export { buildProblem, isDrunkBehindClaim, setupCandidates };

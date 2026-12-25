@@ -2,11 +2,14 @@
 // (checkers.js supposedHolders), and what that takes (explain-candidates.js holderCandidates).
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import yaml from "js-yaml";
 import { checkObservation, supposedHolders } from "../frontend/scripts/deduction/checkers.js";
 import { findClaimGroups } from "../frontend/scripts/deduction/constraints.js";
 import { COSTS } from "../frontend/scripts/deduction/costs.js";
 import { collectEffects } from "../frontend/scripts/deduction/effects.js";
 import { buildSeatInfo, explainWorld } from "../frontend/scripts/deduction/explain.js";
+import { analyzeAllWorlds } from "../frontend/scripts/deduction/scorer.js";
 import { characterView, drunkView, generateWorlds, makeWorld, registrationView, viewAt } from "../frontend/scripts/deduction/worlds.js";
 
 const role = (id, name, type, ...worldEffects) => ({
@@ -45,6 +48,7 @@ const wrong = (sourceSeat, number = 1) =>
 function explain(where, observations, ctx) {
   const held = observations.filter((item) => checkObservation(item, where, ctx));
   const result = explainWorld(where, observations.filter((item) => !held.includes(item)), ctx, { held });
+  assert.ok(result.bound <= result.cost, `bound ${result.bound}, cost ${result.cost}`);
   return {
     ...result,
     types: result.hypotheses.map(({ type }) => type).sort(),
@@ -77,6 +81,7 @@ test("supposedHolders：谁得是那个角色，一句话才为真", () => {
   assert.deepEqual(holders(about("good_player", { role: raven })), ["3守鸦人"]);
   assert.equal(holders(about("good_player", {})), null);
   assert.deepEqual(holders(about("role_guess", { role: raven, value: true })), ["3守鸦人"]);
+  assert.equal(holders(about("good_player", { role: scarlet })), null, "a slip of the pen");
   assert.equal(holders(about("role_guess", { role: raven, value: false })), null, "a wrong guess places nobody");
   assert.deepEqual(holders(about("either_role", { goodRole: raven, evilRole: scarlet })), ["3守鸦人"]);
   assert.deepEqual(holders(about("either_role", { targetSeat: 8, goodRole: raven, evilRole: scarlet })), ["8红唇女郎"]);
@@ -178,6 +183,8 @@ test("邪恶玩家的话对不上自称，也算编的", () => {
   const made = explain(world(1, 8), [oneOf(1, [3, 4], raven)], ctx);
   assert.deepEqual([made.cost, made.types], [COSTS.evilFalseInfo, ["evil_lie"]]);
   assert.equal(made.contradicted.length, 1);
+  const twice = explain(world(1, 8), [oneOf(1, [3, 4], raven), isAt(1, 3, raven)], ctx);
+  assert.deepEqual([twice.cost, twice.contradicted.length], [COSTS.evilFalseInfo, 2], "once per source");
   // Not if it turns out right: two good players say that 3 is the drunk, or the 管家.
   const crowd = context({ 1: washerwoman, 2: raven, 3: chef, 4: monk, 5: role("a", "甲", "townsfolk") }, [scarlet, imp, drunk]);
   const three = (named) => explain(world(1, 8), [oneOf(1, [3, 4], named), isAt(2, 3, named), isAt(5, 3, named)], crowd);
@@ -212,6 +219,9 @@ test("邪恶玩家点名的爪牙角色也要前后一致：对不上就是编�
   assert.deepEqual([result.cost, result.types], [COSTS.evilFalseInfo + COSTS.poisonFirstNight, ["evil_lie", "poisoned"]]);
   assert.deepEqual(result.contradicted, [named.id]);
   assert.equal(result.explanations.get(named.id).type, "evil_lie");
+  // One charge for all of it, however often they said so.
+  const often = explain(where, [named, isAt(1, 8, scarlet), wrong(2)], ctx);
+  assert.deepEqual([often.cost, often.contradicted.length], [result.cost, 2]);
   // Naming the 投毒者 is the truth then.
   const right = explain(where, [oneOf(1, [3, 8], poisoner), wrong(2)], ctx);
   assert.deepEqual([right.cost, right.contradicted], [COSTS.poisonFirstNight, []]);
@@ -269,6 +279,100 @@ test("点名男爵、外来者对不上：酒鬼和被点名的隐瞒外来者�
   // Nobody good says so: no reason to look for liars.
   const evil = explain(world(1, 8), [oneOf(1, [3, 8], baron)], context({ 1: washerwoman, 2: chef, 3: monk, 4: saint }, [baron, scarlet, imp]));
   assert.deepEqual([evil.violations, evil.types.includes("concealed_character")], [[], false]);
+});
+
+test("没人点名男爵：被点名的隐瞒外来者也占他带来的名额", () => {
+  const townsfolk = [washerwoman, chef, monk, role("a", "甲", "townsfolk"), role("b", "乙", "townsfolk")];
+  const claims = Object.fromEntries([...townsfolk, saint].map((item, index) => [index + 1, item]));
+  // Five claim townsfolk and one the 圣徒. 4 is the 管家, 3 a drunk who was told wrong: that takes a 男爵.
+  const said = [isAt(1, 4, butler), isAt(2, 4, butler), wrong(3), wrong(3, 2)];
+  const result = explain(world(7, 8), said, context(claims, [baron, scarlet, imp, drunk]));
+  assert.deepEqual(result.types, ["concealed_character", "drunk", "setup_modifier"]);
+  assert.deepEqual([result.cost, result.violations], [COSTS.concealedCharacter + COSTS.drunk, []]);
+  // No 酒鬼 in the script, and 5 and 6 claim nothing: without the 男爵 there is one outsider, the 圣徒.
+  const open = context({ 1: washerwoman, 2: chef, 3: monk, 4: saint }, [baron, scarlet, imp]);
+  const hidden = explain(world(7, 8), [isAt(1, 3, butler), isAt(2, 3, butler)], open);
+  assert.deepEqual([hidden.cost, hidden.types], [COSTS.concealedCharacter, ["concealed_character", "setup_modifier"]]);
+});
+
+test("名额对不上，但有人被点名为别的角色：不算冲突", () => {
+  // Two claim outsiders and there is one: 4 is the 僧侣, as 1 and 2 were told.
+  const outsiders = context({ 1: washerwoman, 2: raven, 3: butler, 4: saint }, [scarlet, imp]);
+  const said = [isAt(1, 4, monk), isAt(2, 4, monk)];
+  const result = explain(world(7, 8), said, outsiders);
+  assert.deepEqual([result.cost, result.violations], [COSTS.concealedCharacter, []]);
+  assert.equal(explain(world(7, 8), [], outsiders).violations[0].type, "outsider_count");
+  // Two claim the 厨师 and nobody can be the drunk.
+  const twins = context({ 1: washerwoman, 2: raven, 3: chef, 4: chef }, [scarlet, imp]);
+  assert.deepEqual([explain(world(7, 8), said, twins).cost, explain(world(7, 8), said, twins).violations], [COSTS.concealedCharacter, []]);
+  assert.equal(explain(world(7, 8), [], twins).violations[0].type, "duplicate_claim");
+});
+
+test("酒鬼只有一个：自称外来者的人被点名为酒鬼时也算", () => {
+  // 5 claims the 管家 and is called the drunk; what 3 was told is wrong. Not both are the drunk.
+  const claims = { 1: washerwoman, 2: raven, 3: chef, 4: monk, 5: butler };
+  const said = [isAt(1, 5, drunk), isAt(2, 5, drunk), wrong(3), wrong(3, 2), wrong(3, 3)];
+  const ctx = context(claims, [baron, scarlet, imp, drunk]);
+  const result = explain(world(7, 8), said, ctx);
+  assert.equal(result.texts.filter((text) => text.includes("酒鬼，")).length, 1);
+  assert.equal(result.cost, COSTS.drunk + 2 * COSTS.unexplained);
+  // One statement alone may be right. The user may rule it out.
+  const named = explain(world(7, 8), said.slice(0, 2), ctx);
+  assert.deepEqual(named.texts, ["假设5号其实是酒鬼，不是自称的管家"]);
+  const rules = [{ kind: "drunk", seats: [5], forbid: true }];
+  const ruledOut = explain(world(7, 8), said.slice(0, 2), { ...ctx, rules });
+  assert.equal(ruledOut.texts.some((text) => text.includes("5号")), false);
+});
+
+test("涡流：点名男爵的话若必须是假的，就不能靠它说有人没说真身份", () => {
+  const vortox = role("vortox", "涡流", "demon", { type: "global_info_rule", rule: "townsfolk_info_false" });
+  const names = [washerwoman, chef, monk, role("a", "甲", "townsfolk"), role("b", "乙", "townsfolk"), saint];
+  const ctx = context(Object.fromEntries(names.map((item, index) => [index + 1, item])), [baron, scarlet, vortox]);
+  // The only demon is the 涡流: 1's words are false, so 8 is no 男爵, and nobody has to have lied.
+  const result = explain(world(7, 8), [oneOf(1, [3, 8], baron)], ctx);
+  assert.deepEqual([result.types, result.violations], [["global_info_rule"], []]);
+  // With another demon in the script it may be true, but the 涡流 is cheaper than two who lied.
+  const either = explain(world(7, 8), [oneOf(1, [3, 8], baron)], { ...ctx, effects: collectEffects([baron, scarlet, vortox, imp]) });
+  assert.deepEqual([either.cost, either.types], [COSTS.globalInfoRule, ["global_info_rule"]]);
+  // Six claim townsfolk, too many without a 男爵: three lied, and 1's words are true all the same.
+  const crowd = context(Object.fromEntries([...names.slice(0, 5), raven].map((item, index) => [index + 1, item])), [baron, scarlet, vortox]);
+  const forced = explain(world(7, 8), [oneOf(1, [3, 8], baron)], crowd);
+  assert.deepEqual(forced.violations, []);
+  assert.equal(forced.cost, COSTS.globalInfoRule + 3 * COSTS.concealedCharacter + COSTS.unexplained);
+});
+
+test("外来者人数没有完整数据的板子：男爵被点名不收费", () => {
+  const godfather = { ...role("x", "丙", "minion"), setup: true };
+  const ctx = context({ 1: washerwoman, 2: chef, 3: monk, 4: saint }, [baron, scarlet, imp, godfather]);
+  assert.equal(ctx.effects.countsReliable, false);
+  const result = explain(world(7, 8), [oneOf(1, [3, 8], baron)], ctx);
+  assert.deepEqual([result.cost, result.types, result.contradicted], [0, [], []]);
+});
+
+test("找不到解释的重复自称也计入「未解释」", () => {
+  const directory = new URL("../backend/data/library/roles/", import.meta.url);
+  const roles = fs.readdirSync(directory)
+    .filter((name) => /^r0(0[1-9]|1\d|2[0-2])-/.test(name))
+    .map((name) => yaml.load(fs.readFileSync(new URL(encodeURIComponent(name), directory), "utf8")))
+    .filter(({ name }) => !["酒鬼", "投毒者"].includes(name));
+  const info = (phaseNumber, target, result) => ({
+    roleInfo: { version: 3, records: [{ phaseType: "night", phaseNumber, targetEntries: [target], resultEntries: [result] }] },
+  });
+  const player = (seat, claim, extra) => ({ id: `p${seat}`, seat, claim, status: "alive", ...extra });
+  const dead = { status: "night-dead", death: { phaseType: "night", phaseNumber: 2, cause: "night" } };
+  const game = {
+    mode: "player", scriptMode: "custom", customRoleIds: roles.map(({ id }) => id), playerCount: 8, timeline: [], dayRecords: [],
+    players: [
+      player(1, "洗衣妇", info(1, {}, { seat1: "4", seat2: "5", role: "厨师" })),
+      player(2, "守鸦人", { ...dead, ...info(2, { seat: "4" }, { role: "厨师" }) }),
+      player(3, "厨师"), player(4, "僧侣"), player(5, "圣徒"), player(6, "士兵"), player(7, "镇长"), player(8, "猎手"),
+    ],
+  };
+  const result = analyzeAllWorlds(game, { roles, scripts: [] }).find(
+    (item) => item.world.demonSeat === 7 && [...item.world.minionSeats].map(Number).join() === "8",
+  );
+  assert.deepEqual(result.falseObservations, []);
+  assert.deepEqual([result.unexplainedCount, result.hypotheses.map(({ type }) => type).sort()], [1, ["concealed_character", "unexplained"]]);
 });
 
 test("酒鬼照旧：说谁是酒鬼就按酒鬼算，酒鬼自称什么都不算说谎", () => {

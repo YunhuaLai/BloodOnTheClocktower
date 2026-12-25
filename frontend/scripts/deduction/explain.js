@@ -44,7 +44,7 @@
 import { bindingFitsSetup, bindings } from "./scenario.js";
 import { COSTS } from "./costs.js";
 import { supposedHolders } from "./checkers.js";
-import { buildProblem, setupCandidates } from "./explain-candidates.js";
+import { buildProblem, isDrunkBehindClaim, setupCandidates } from "./explain-candidates.js";
 import { describeHypotheses, explainSeatLies, requirementReason, seatText } from "./explain-describe.js";
 import { isFree } from "./explain-problem.js";
 import { buildSeatInfo } from "./explain-seats.js";
@@ -68,6 +68,10 @@ function solveSetup(world, problem, constraints, options) {
 
     if (item.scenario) {
       violations.push({type:"scenario", seats:[], text:"强制假设与身份、醉毒名额或其他限制冲突"});
+      return;
+    }
+    if (item.setup) {
+      violations.push({ type: "setup_modifier", seats: [], text: `没有哪条成立的信息说${item.setup.name}在场` });
       return;
     }
     violations.push(
@@ -113,7 +117,9 @@ function buildSetups(input) {
   const rolesIn = (statements) => new Set([...statements.values()].flat().map(({ role }) => role.id));
   const trusted = rolesIn(supposed);
   const named = new Set([...trusted, ...rolesIn(told)]);
-  const setups = setupCandidates(world, context, { named, trusted }).flatMap((setup) =>
+  const isConcealed = ({ role, seat }) => role.type !== "minion" && !isDrunkBehindClaim(role, seat, context);
+  const concealed = [...supposed.values()].flat().filter(isConcealed);
+  const setups = setupCandidates(world, context, { named, trusted, concealed }).flatMap((setup) =>
     bindings(world, context)
       .filter((binding) => bindingFitsSetup(binding, setup.setupOption, context.effects))
       .map((binding) => toProblem({ ...setup, binding })),

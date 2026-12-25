@@ -27,7 +27,7 @@ const fixedCosts = {
  * good players it says are outsiders behind a townsfolk claim.
  * A holder hypothesis ({ role, price }) says that `seat` has the character some information names: a good
  * player who claims another one, for a price, or a minion, who then is no other minion, for nothing. claimants:
- * the good players who claim that character, who must then be somebody else.
+ * the good players who claim that character, who must then be somebody else. isDrunk: it is the drunk's.
  * A liar hypothesis ({ price }) is a good player, whoever it is, who does not say who they are.
  * A lie hypothesis ({ price }) says that the evil `seat` made up information that might hold: free when they told
  * another lie, which is charged for elsewhere (explain.js).
@@ -42,6 +42,7 @@ const fixedCosts = {
  * goodSeats, claimedSeats: who is good in the world, and who claims something, as bits (holders.js). They
  * say who may hold the goodRole of a poisoning. hiddenOutsiders: how many outsiders seem to claim something
  * else, whatever is chosen.
+ * maxDrunks: how many may be the drunk behind a townsfolk claim. drunkRoles: how many drunks there are at all.
  * outsiderRoom: how many good players may be outsiders without saying so, drunks included.
  * soberSeats: the good players marked sober, as bits (doubtedSeats).
  * absentRoles: the ids of minions who are not in play in the setup being tried (explain-candidates.js setupCandidates).
@@ -59,12 +60,14 @@ class Problem {
     soberSeats = 0,
     successorSeat = null,
     absentRoles = null,
+    drunkRoles = Infinity,
     malfunctions = null,
   }) {
     this.world = world;
     this.malfunctions = malfunctions;
     this.successorSeat = successorSeat;
     this.absentRoles = absentRoles;
+    this.drunkRoles = drunkRoles;
     this.hypotheses = [];
     this.indexById = new Map();
     this.items = [];
@@ -125,6 +128,11 @@ function drunkDescriptor(seat) {
   return { id: `drunk:${seat}`, kind: "drunk", seat, limit: `character:${seat}` };
 }
 
+/** The id of the hypothesis that `seat` is `role`, whatever they claim. */
+function holderId(role, seat) {
+  return `holder:${role.id}:${seat}`;
+}
+
 const impairments = new Set(["drunk", "malfunction", "poison"]);
 
 /**
@@ -148,4 +156,4 @@ function isFree(problem, index) {
   return kind === "holder" && role.type === "minion";
 }
 
-export { Problem, doubtedSeats, drunkDescriptor, hypothesisCost, isFree, isSeatWide };
+export { Problem, doubtedSeats, drunkDescriptor, holderId, hypothesisCost, isFree, isSeatWide };
