@@ -1,6 +1,19 @@
 # BloodOnTheClocktower
 
-血染钟楼百科 Web 原型，用于整理和展示剧本、角色、术语与笔记页相关资料。
+血染钟楼（Blood on the Clocktower）中文百科和对局笔记网站，主要在手机浏览器上使用。每次更新了什么见 [CHANGELOG.md](CHANGELOG.md)。
+
+## 功能
+
+- **百科**：角色、板子（剧本）、术语和相克规则，可以搜索、筛选和收藏；板子目录里可以自制剧本
+- **对局笔记**（`/notes`）：玩家和说书人两种模式，记录座位、身份声明、提名投票、死亡和每晚信息；有撤销、计时、历史回放和赛后结算
+- **说书人工具**：随机分配身份、夜间向导，中毒和醉酒到期自动恢复
+- **世界线推理**：按对局记录列出可能的局势，在浏览器里计算
+- **多人房间**（`/board`）：玩家扫码认领座位，用手机接收身份和夜间信息、提名、举手，由说书人确认后记入，见 [docs/rooms.md](docs/rooms.md)
+- **组队大厅**（`/teams`）：发布活动、报名候补、剧本投票、一键开局和固定车队，见 [docs/teams.md](docs/teams.md)
+- **每日推理**（`/puzzle`）：用暗流涌动的角色出的逻辑题，一天一道
+- **我的**（`/profile`）：对局统计、成就、角色图鉴、好友、备份和云同步
+- **云同步与分享**：邮箱登录后在多台设备间同步；对局分享链接 30 天内有效，对方不用登录
+- 断网可用，可以安装到手机主屏幕，有浅色和深色两种外观
 
 ## 项目结构
 
@@ -12,8 +25,12 @@
 - `backend/data/library/roles/*.yaml` 中的 `abilityData`：角色技能结构化数据
 - `backend/data/library/meta/role-ability-schema.yaml`：技能结构化数据 schema
 - `backend/data/library/rules.yaml`：基础规则资料
-- `backend/data/catalog/`：术语与少量运行时整理逻辑
+- `backend/data/library/terms.yaml`、`jinxes/`：术语和相克规则
+- `frontend/scripts/deduction/`：世界线推理，浏览器和服务端共用
+- `supabase/migrations/`：云同步、分享、房间、好友和组队用的数据库迁移
 - `scripts/`：项目辅助脚本
+- `tests/`：自动化测试
+- `docs/`：各功能的开发说明、上线和回滚步骤
 
 ## 数据组织
 
@@ -27,6 +44,8 @@
 - 文件名使用 `id-中文名.yaml`，方便人工整理；程序实际只依赖文件内容里的 `id`
 
 ## 本地运行
+
+需要 Node.js 18 或更高版本。
 
 ```bash
 npm install
@@ -71,9 +90,12 @@ npm run setup-meta:refresh
 - `GET /api/roles/:id`：返回指定角色详情，`related` 里是详情页要显示的相关名称（剧本、术语同样）
 - `GET /api/terms`：返回术语列表
 - `GET /api/terms/:id`：返回指定术语详情
+- `POST /api/deduction/analyze`：世界线推理，浏览器里算不了时的回退；排队执行，并按 IP 限流
 
 ## 技术说明
 
 - 后端使用 Node.js 原生 `http` 模块
 - 前端使用原生 HTML、CSS 和 JavaScript
 - 运行时依赖 `js-yaml`，用于读取 YAML 数据文件
+- 登录、云同步、分享、房间和组队使用 Supabase
+- 可以部署到 Render（`render.yaml`）或 Vercel（`vercel.json`）

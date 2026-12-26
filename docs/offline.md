@@ -1,0 +1,44 @@
+# 离线、预加载和安装到主屏幕
+
+改 `frontend/sw.js`、`backend/offline-manifest.js`、`backend/module-graph.js`、`frontend/assets/` 或按需加载之前先读。
+
+## 版本化地址和缓存
+
+- `backend/offline-manifest.js`、`frontend/sw.js`、`frontend/scripts/sw-register.js`：离线支持（预缓存清单与版本号、Service Worker、注册）
+- 所有 `.js` / `.css` / `.html` 都以 `/v/<版本>/<路径>` 下发，版本是这些文件内容的哈希（`backend/offline-manifest.js` 从 `frontend/` 扫出来，没有手写清单）。
+- 页面壳 `index.html` 由服务端把 `/styles.css`、`/scripts/main.js` 改写成当前版本地址，`no-store`
+- SW 缓存的那份（`/v/<版本>/index.html`）要给所有地址用，不带任何页面的头部和内容，联网时打开的页面从不进缓存
+- `/v/` 下的文件 `immutable`，版本不对或内容对不上清单一律 404
+- `/sw.js` = 清单 + `frontend/sw.js`，`no-cache`。每个版本整体预缓存到自己的缓存里，`/v/<版本>/` 只从该版本的缓存取，所以新 SW 可以立刻接管，旧页面后加载的模块（推理 Worker）仍是旧版本。导航和整表数据接口是网络优先、3 秒超时回退缓存；`POST /api/deduction/analyze`、单条详情接口、跨域图片不经缓存
+- 安装 SW 只存页面文件和 `/api/home`，**不下载资料库**。
+- `/api/catalog`、`/api/details` 有两条路进缓存（`frontend/scripts/offline-data.js`）：页面自己加载到的立刻存一份（打开过一次对局页就能离线开局、查角色、推理）
+- 其余的等页面空闲后低优先级补下，省流量模式（`navigator.connection.saveData`）不补，失败只等下次。
+- 已有缓存时 SW 带 `If-None-Match` 去问，没变就是 304（Vercel 的 304 不带 `X-Botc-App`，SW 只对自己发起的条件请求放行）
+- 新增前端模块不需要改任何清单。**前端代码里引用自己的文件要用相对路径**（`./x.js`、`new URL("./x.js", import.meta.url)`），写成 `/scripts/...` 这样的绝对路径会跳出版本前缀，造成新旧混用
+
+## 预加载和按需加载
+
+- 预加载：服务端下发页面壳时自动注入 `<link rel="modulepreload">`（入口 `scripts/main.js` 静态可达的全部模块）和 `<link rel="preload" as="style">`（`styles.css` 各层 `@import` 的样式），都指向当前版本，冷加载一轮请求就能全部发出。
+- 依赖图每次随文件变化从源码重新算（`backend/module-graph.js`），没有手写列表；只看静态 import，Worker（`new URL(..., import.meta.url)`）和 `import()` 加载的模块不算。
+- 样式仍靠 `styles.css` 的 `@import` 决定层叠顺序，预加载只是提前下载
+- 按路由懒加载：路由 `/<name>` 按需加载的模块放在 `frontend/scripts/routes/<name>.js`，`router.js` 用 `import("./routes/<name>.js")`（**相对路径、字符串字面量**）加载
+- 服务端只在 `/<name>` 的页面壳里额外预加载它的静态依赖。
+- 加载失败要给出简体中文提示（见 `router.js` 的 `renderModuleLoadError`），不能白屏。
+- 首页和百科页不加载笔记页模块（空闲时才预取），也不加载每日推理的题库和求解器
+
+## 安装到主屏幕和音频
+
+- 安装到主屏幕（PWA）：`frontend/manifest.webmanifest` 和其他页面文件一样走 `/v/<版本>/` 并预缓存（靠 `"id": "/"` 保证换地址后仍是同一个已安装应用）
+- 图标在 `frontend/assets/icons/`，地址不带版本、SW 安装时存进资源缓存。
+- 图标由 `scripts/generate-app-icons.js` 从手写图形生成（`npm run icons:generate`），改图形后重新生成并提交，`tests/pwa-manifest.test.js` 会比对像素
+- 音频（提示音）：放在 `frontend/assets/` 下任意位置（`.wav` / `.mp3` / `.ogg` / `.m4a`），和图标一样地址不带版本、SW 安装时就存进资源缓存，所以第一次离线也能响；页面里用 `/assets/...` 这样的绝对地址引用它（音频不走 `/v/<版本>/`）。新增音频不用改任何清单
+
+## 板子配图
+
+- `frontend/scripts/script-image.js`：板子配图。已上架板子的都存在本站：25 个用 `frontend/assets/` 下的公用照片，其余每个一张，在 `frontend/assets/scripts/`（照片 `.jpg` 铺满，标志 `.webp` 完整显示，页面优先用它，见 `scripts/README.md` 的「图片缓存参数」），草稿板子的多是外部图床的链接，常失效；要显示配图时用 `renderScriptImage`，没有图或打不开时换成写着板名首字的色块
+
+## 本地开发和验证
+
+- 本地开发：`npm start` 下 SW 照常注册。改了前端文件直接普通刷新即可——导航总是先问服务器，服务器给出新版本号的页面壳，新文件走网络，不需要注销 SW 或清缓存
+- 本地验证离线：先联网打开一次页面（等 SW 装好：DevTools → Application → Service workers 显示 activated），然后停掉 `npm start`（或 DevTools Network 勾 Offline）再刷新。要模拟 Render 休眠（请求挂起不返回），可以在同一端口起一个只接收不应答的 `http.createServer(() => {})`，页面应在约 3 秒后从缓存打开
+- 需要彻底重置时：DevTools → Application → Storage → Clear site data
