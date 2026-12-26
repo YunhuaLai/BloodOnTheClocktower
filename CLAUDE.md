@@ -66,6 +66,7 @@ npm run db:check     # 数据库检查，本机没装 pglite 时跳过，CI 里�
 | --- | --- |
 | 对局笔记页、说书人工具、弹层和返回键、本机存储、云同步、分享 | `docs/notes-page.md`；存储格式另见 `docs/notes-version-rollout.md` |
 | 多人房间、手机端 `/board`、实时更新 | `docs/rooms.md` 的「开发约束」 |
+| 登录（邮箱、Google） | `docs/login.md` |
 | 组队大厅、好友 | `docs/teams.md` |
 | 世界线推理 | `docs/deduction-redesign.md` |
 | 每日推理、成就 | `docs/puzzle.md` |

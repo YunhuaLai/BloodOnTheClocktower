@@ -1,6 +1,7 @@
 import {club} from "./club.js";
 import { ensureNotesState, getNotesSpaceId, onNotesSpaceChange, onNotesUnreadChange } from "../notes-state.js";
-import { getCloudState, onCloudChange } from "../notes/notes-cloud.js";
+import { setLoginReturn } from "../google-login.js";
+import { checkGoogleLogin, getCloudState, onCloudChange } from "../notes/notes-cloud.js";
 import { mountSocial } from "./profile-social.js";
 import { renderCloudPanel } from "../notes/notes-cloud-render.js";
 import { handleNotesImportFile } from "../notes-actions.js";
@@ -56,6 +57,7 @@ export function mountProfile(app) {
   let returnTo = getCloudState().signedIn ? "" : readReturnPath(window.location.search, window.location.origin);
   // 地址只留 /profile：之后刷新不会再跳到登录卡片，也不会带着旧的返回地址。
   if (wantsAccount || wantsAchievements || window.location.search) window.history.replaceState({}, "", "/profile");
+  setLoginReturn(returnTo); // 去 Google 登录会离开这一页，回来时要知道
   let currentKey;
   let clubView;
   let storageView;
@@ -73,6 +75,7 @@ export function mountProfile(app) {
     if (returnTo && signedIn && !cloud.guestImport) {
       const target = returnTo;
       returnTo = "";
+      setLoginReturn("");
       setTimeout(() => {
         if (window.location.pathname !== "/profile") return;
         window.history.replaceState({}, "", target);
@@ -82,6 +85,7 @@ export function mountProfile(app) {
     const remount = currentKey !== key || online !== signedIn;
     if (remount) {
       online = signedIn;
+      if (!signedIn && configured) void checkGoogleLogin();
       lastAccountMarkup = undefined;
       currentKey = key;
       const profile = readProfile(key);
@@ -197,5 +201,5 @@ export function mountProfile(app) {
   const stopCloud = onCloudChange(draw);
   const stopSpace = onNotesSpaceChange(draw);
   const stopUnread = onNotesUnreadChange(draw);
-  return () => { stopCloud(); stopSpace(); stopUnread(); };
+  return () => { stopCloud(); stopSpace(); stopUnread(); setLoginReturn(""); };
 }

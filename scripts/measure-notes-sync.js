@@ -90,6 +90,7 @@ function createCloud() {
   cloud.answer = ({ method, url, postData }) => {
     const { pathname, searchParams } = new URL(url);
     if (method === "OPTIONS") return [204];
+    if (pathname === "/auth/v1/settings") return [200, { external: { email: true, google: false } }];
     if (pathname === "/auth/v1/otp") return [200, {}];
     if (pathname === "/auth/v1/verify" || pathname === "/auth/v1/token") {
       return [200, {

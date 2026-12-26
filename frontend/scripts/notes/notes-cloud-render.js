@@ -179,6 +179,18 @@ function renderSignedIn(cloud) {
   `;
 }
 
+// 放在邮箱下面：问到云端开着才出现，不会把正在填的输入框挤走。
+function renderGoogleLogin(busy) {
+  return `
+        <div class="notes-cloud-google">
+          <span class="notes-cloud-or">或</span>
+          <button type="button" class="secondary-link" data-notes-action="cloud-google" ${busy}>
+            <img src="/assets/icons/google.svg" alt="" width="18" height="18">使用 Google 登录
+          </button>
+          <small>以前用邮箱登录过的，选同一个邮箱的 Google 账号，对局还在原来的账号里。</small>
+        </div>`;
+}
+
 function renderSignedOut(cloud) {
   const busy = cloud.busy ? "disabled" : "";
   const form =
@@ -219,9 +231,10 @@ function renderSignedOut(cloud) {
             />
           </label>
           <div class="notes-cloud-actions">
-            <button type="submit" class="primary-link" ${busy}>${cloud.busy ? "发送中…" : "发送登录邮件"}</button>
+            <button type="submit" class="primary-link" ${busy}>${cloud.busy === true ? "发送中…" : "发送登录邮件"}</button>
           </div>
         </form>
+        ${cloud.google ? renderGoogleLogin(busy) : ""}
       `;
 
   return `
@@ -229,7 +242,7 @@ function renderSignedOut(cloud) {
       <h2 id="notesCloudTitle">云同步</h2>
       <span class="notes-cloud-badge">未登录</span>
     </div>
-    <p class="notes-cloud-lead">当前使用游客空间，对局只保存在本机。用邮箱登录后会进入该账号的空间，同步该账号的对局。</p>
+    <p class="notes-cloud-lead">当前使用游客空间，对局只保存在本机。登录后会进入该账号的空间，同步该账号的对局。</p>
     ${form}
     ${renderMessage(cloud)}
     ${renderOwnershipChoices(cloud)}

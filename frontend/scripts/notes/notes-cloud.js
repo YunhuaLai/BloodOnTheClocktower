@@ -1,4 +1,4 @@
-// 云同步：邮箱验证码登录（Supabase Auth）+ 把对局同步到 Supabase 表 public.notes_games。
+// 云同步：邮箱验证码或 Google 登录（Supabase Auth）+ 把对局同步到 Supabase 表 public.notes_games。
 //
 // 只用 fetch 调 Supabase 的 REST 接口（/auth/v1、/rest/v1），不引入 supabase-js（前端没有打包工具，
 // CSP 也不允许外部脚本）。本地 localStorage 仍是主存储：没登录、断网或云端出错时，对局照常保存在本机，
@@ -7,6 +7,7 @@
 // 登录令牌使用独立存储。对局、删除标记、同步基线和待处理冲突保存在当前账号的笔记空间内。
 
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "../cloud-config.js";
+import { canUseGoogleLogin, prepareGoogleLogin, takeGoogleReturn } from "../google-login.js";
 import { notesAuthStorageKey, state as app } from "../state.js";
 import { NOTES_SCHEMA_VERSION, supportsNotesVersion } from "./notes-backup.js";
 import {
@@ -29,6 +30,8 @@ const PUSH_DELAY_MS = 4000;
 const REQUEST_TIMEOUT_MS = 20000;
 // Coming back to the page (visibilitychange / online) syncs at most this often.
 const RESUME_SYNC_INTERVAL_MS = 30000;
+// Google's page has not opened by then (it is blocked on some networks): the login form can be used again.
+const GOOGLE_OPEN_MS = 8000;
 const PULL_CHUNK_SIZE = 20;
 // The list is read in pages (PostgREST caps a response at its max-rows, 1000 on Supabase by default). A short
 // page ends the list, so this must not be larger than the project's max-rows.
@@ -50,7 +53,10 @@ const ui = {
   step: "email",
   email: "",
   code: "",
+  // true: 邮箱登录进行中；"google": 正在去 Google，或正在用它给的授权码登录
   busy: false,
+  // 云端开着 Google 登录、这个浏览器也能用：登录卡片上才有它的按钮
+  google: false,
   // { tone: "info" | "error", text }
   message: null,
   status: "idle", // idle | syncing | offline | error
@@ -66,6 +72,7 @@ let syncTask = null;
 let actionTask = null;
 let refreshTask = null;
 let authAttempt = 0;
+let googleCheck = null;
 let pushTimer = null;
 let applyingCloud = false;
 // Set when a sync changed the local games (the page should redraw them); read with takeCloudDataChange.
@@ -531,8 +538,97 @@ export async function signOut() {
   }
 }
 
+/** Whether the login card offers Google: asked once, when a page with the card is opened signed out. */
+export function checkGoogleLogin() {
+  if (ui.google || !canUseGoogleLogin()) return googleCheck;
+  googleCheck ??= request("/auth/v1/settings").then(
+    (settings) => {
+      ui.google = settings?.external?.google === true;
+      if (ui.google) notify();
+    },
+    () => {
+      googleCheck = null; // 没问到就先只有邮箱，下次打开再问
+    },
+  );
+  return googleCheck;
+}
+
+// The user is back on this page, or still on it, without having been to Google.
+function stopGoogleLogin(text = "") {
+  if (ui.busy !== "google") return;
+  authAttempt += 1;
+  ui.busy = false;
+  setMessage("info", text);
+  notify();
+}
+
+export async function startGoogleLogin() {
+  const context = getContext();
+  if (context.userId || ui.busy) return;
+  if (!flushNotesState()) {
+    setMessage("error", "本机还有改动未保存。请处理存储提示后再登录。");
+    notify();
+    return;
+  }
+  const attempt = ++authAttempt;
+  ui.busy = "google";
+  setMessage("info", "正在打开 Google…");
+  notify();
+  try {
+    const url = await prepareGoogleLogin(SUPABASE_URL);
+    if (!authRequestIsCurrent(attempt, context)) return;
+    window.location.assign(url);
+    window.setTimeout(() => {
+      if (attempt === authAttempt) stopGoogleLogin("Google 没有打开的话，可以再试一次，或用邮箱登录。");
+    }, GOOGLE_OPEN_MS);
+  } catch {
+    if (!authRequestIsCurrent(attempt, context)) return;
+    ui.busy = false;
+    setMessage("error", "没能打开 Google 登录：浏览器没有让本站保存数据。请检查存储空间或权限，或用邮箱登录。");
+    notify();
+  }
+}
+
+// Back from Google (google-login.js): the code and the verifier kept on this device are exchanged for a login.
+async function finishGoogleLogin({ code, verifier, denied }) {
+  const context = getContext();
+  if (context.userId) {
+    setMessage("info", "这台设备已经登录着一个账号。要换账号，请先退出登录。");
+    notify();
+    return;
+  }
+  if (!code || !verifier) {
+    setMessage("error", denied ? "已取消 Google 登录。可以再试一次，或用邮箱登录。" : "这次 Google 登录没有完成或已经过期，请重新登录。");
+    notify();
+    return;
+  }
+  const attempt = ++authAttempt;
+  ui.busy = "google";
+  setMessage("info", "正在登录…");
+  notify();
+  try {
+    const data = await request("/auth/v1/token?grant_type=pkce", {
+      method: "POST",
+      body: { auth_code: code, code_verifier: verifier },
+    });
+    if (!authRequestIsCurrent(attempt, context)) return;
+    if (!flushNotesState()) throw new CloudError("本机还有改动未保存。请处理存储提示后再登录。", { code: "unsaved" });
+    storeSession(data);
+    setMessage("info", "已登录，正在同步…");
+  } catch (error) {
+    if (!authRequestIsCurrent(attempt, context)) return;
+    setMessage("error", error.code === "unsaved" ? error.message
+      : ["network", "timeout"].includes(error.code) ? "连不上云端，没有登录成功。请检查网络后重新登录。"
+        : "Google 登录没有成功，请重新登录，或用邮箱登录。");
+  }
+  ui.busy = false;
+  notify();
+}
+
 // The email's link (instead of the code) lands on /notes#access_token=...&refresh_token=...
 async function consumeAuthRedirect() {
+  const google = takeGoogleReturn();
+  if (google) return finishGoogleLogin(google);
   const hash = String(window.location.hash || "");
   if (!/[#&](access_token|error_description|error)=/.test(hash)) {
     return;
@@ -1217,6 +1313,10 @@ export function initCloudSync() {
     notify();
   });
   window.addEventListener?.("storage", handleAuthStorage);
+  // The browser's back button on Google's page brings this one back as it was left.
+  window.addEventListener?.("pageshow", (event) => {
+    if (event.persisted) stopGoogleLogin();
+  });
   document.addEventListener?.("visibilitychange", () => {
     if (document.visibilityState === "visible") syncOnResume();
   });
@@ -1232,11 +1332,12 @@ export function resetCloudSyncForTests() {
   syncTask = null;
   actionTask = null;
   refreshTask = null;
+  googleCheck = null;
   authAttempt += 1;
   window.clearTimeout(pushTimer);
   pushTimer = null;
   applyingCloud = false;
   dataChanged = false;
   listeners.clear();
-  Object.assign(ui, { step: "email", email: "", code: "", busy: false, message: null, status: "idle", error: "", skipped: 0, recoverable: [] });
+  Object.assign(ui, { step: "email", email: "", code: "", busy: false, google: false, message: null, status: "idle", error: "", skipped: 0, recoverable: [] });
 }

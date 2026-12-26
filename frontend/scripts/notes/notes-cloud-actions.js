@@ -9,6 +9,7 @@ import {
   restoreCloudGame,
   setCloudDraft,
   signOut,
+  startGoogleLogin,
   syncNow,
   verifyEmailCode,
 } from "./notes-cloud.js";
@@ -20,6 +21,10 @@ export function handleCloudAction(action, button) {
   }
   if (action === "cloud-verify-code") {
     void verifyEmailCode();
+    return true;
+  }
+  if (action === "cloud-google") {
+    void startGoogleLogin();
     return true;
   }
   if (action === "cloud-change-email") {

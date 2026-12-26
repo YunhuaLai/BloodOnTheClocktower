@@ -1575,6 +1575,43 @@ html.notes-sheet-locked {
   gap: 10px;
 }
 
+.notes-cloud-google {
+  display: grid;
+  gap: 10px;
+}
+
+.notes-cloud-or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.notes-cloud-or::before,
+.notes-cloud-or::after {
+  flex: 1;
+  border-top: 1px solid var(--line);
+  content: "";
+}
+
+.notes-cloud-google .secondary-link {
+  gap: 10px;
+  justify-content: center;
+  min-height: 44px;
+  margin: 0;
+}
+
+.notes-cloud-google .secondary-link:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.notes-cloud-google small {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
 .notes-cloud-actions .primary-link,
 .notes-cloud-actions .secondary-link {
   margin: 0;
