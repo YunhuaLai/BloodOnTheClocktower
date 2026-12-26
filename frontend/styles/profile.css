@@ -116,8 +116,42 @@
   .profile-friends .profile-game button { flex: 1; }
 }
 .profile-friends [role="status"]:not(:empty) { color: var(--red); margin-bottom: 12px; }
-.profile-signout { border-top: 1px solid var(--line); padding-top: 14px; }
+.profile-signout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
 .profile-signout button { color: var(--red); }
+.profile-account .profile-signout button { margin-left: 0; }
+/* 删除账号平时不该抢眼，也不能小得点不准。 */
+.profile-signout .profile-delete {
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.profile-signout .profile-delete:hover { color: var(--red); }
+/* 好友、小队、车队和房间里：谁的账号哪天删除。 */
+p.account-leaving, /* 写上 p：不然 .profile-card p 的灰色会盖过来 */
+.room-seats .account-leaving {
+  margin: 4px 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: pre-line; /* 房间里几个人的各占一行 */
+}
 .notes-cloud-summary {
   display: flex;
   align-items: center;

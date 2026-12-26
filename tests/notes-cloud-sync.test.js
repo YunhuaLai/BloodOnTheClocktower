@@ -681,7 +681,7 @@ test("without a baseline, equal normalized business data matches and a tombstone
   assert.equal(modules.notes.getNotesSyncMetadata().bases[equal.id].revision, 11);
   assert.equal(localGame(modules, cloudOnly.id).title, "只有云端");
   assert.deepEqual(new Set(modules.cloud.getCloudState().conflicts.map(({ id }) => id)), new Set([deleted.id, differing.id]));
-  assert.equal(modules.supabase.calls.filter((call) => call.method === "POST").length, 0);
+  assert.equal(writes(modules).length, 0);
   assert.equal(modules.storage.get("botc-notes-cloud-base-v2"), legacyBases);
 });
 
@@ -888,7 +888,7 @@ test("list pagination works with a server row cap smaller than the requested pag
   }
   await modules.cloud.syncNow();
   assert.equal(Object.keys(modules.notes.getNotesSyncMetadata().bases).length, 5);
-  const queries = modules.supabase.calls.map((call) => new URLSearchParams(call.search).get("game_id"));
+  const queries = modules.supabase.calls.filter((call) => call.path.endsWith("/notes_games")).map((call) => new URLSearchParams(call.search).get("game_id"));
   assert.deepEqual(queries, [null, "gt.expired-1", "gt.expired-3", "gt.expired-4"]);
 });
 

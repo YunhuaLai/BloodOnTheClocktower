@@ -1,3 +1,4 @@
+import { roomLeaving } from "../account-leaving.js";
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../cloud-config.js";
 import { renderBoard } from "../routes/board.js";
 import { forgetRoom, identityKey, lastRoom, readDraft, rememberRoom, writeDraft } from "./guest-store.js";
@@ -31,6 +32,7 @@ const POLL_MAX_MS = 30000;
 // 有通知时不用一直看，隔这么久核对一次：说书人离线不会响，通知也可能丢。
 const CHECK_MS = 30000;
 const CHECK_VOTING_MS = 5000;
+const CHECK_LEAVING_MS = 60000;
 const SEAT_TAKEN = "23505"; // unique_violation: notes_seats allows one person per seat
 
 // A room identity never replaces the email account or activates notes sync. An error with `dead` means that the server
@@ -122,6 +124,7 @@ const CHANGED = "这份笔记在另一台设备上也改过，现在保存会盖
 const PAGE = `<div class="notes-room room-guest"><p role="status">正在连接…</p>
   <p class="room-seat" data-seat hidden><b></b><span></span></p>
   <p class="room-notice" data-notice aria-live="polite" hidden></p>
+  <p class="account-leaving" data-leaving hidden></p>
   ${LETTER}
   ${TELLS}
   ${OWN}
@@ -179,6 +182,8 @@ export function join(app, invitation) {
   let shown = "";        // 上次看到的样子，见 outline()
   let timer, ticker, shownSeats;
   let login;             // 上次看到登录着谁
+  let leaving = {};      // 说书人和同桌里谁的账号在冷静期里
+  let leavingAsked = {}; // 上次问的时候：{ claim, layout, taken, at }，changed：之后有人坐下或离开过，missing：迁移还没执行，不再问
   let round = 0;         // 每次认领、保存、退出加一：在那之前发出的轮询，回答已经过时
   let delay = POLL_MS;
   const letters = createLetters(find, () => {
@@ -242,14 +247,40 @@ export function join(app, invitation) {
     return callOld(action, payload, token);
   }
 
-  // 建自己的对局用的座位表：{ ready, … }。只有坐下的人读得到，用坐下时的那个身份。
-  async function askSetup() {
-    const body = { action: "read", invitation, payload: {} };
+  // 只有坐下的人读得到的，用坐下时的那个身份问。
+  async function askSeated(name, body) {
+    if (who === "account") return (await seatedAccount()).request(name, body);
+    const token = await identity(key, false);
+    if (!token) throw Error("identity");
+    return post(RPC + name, body, token);
+  }
+
+  // 谁的账号哪天删除：坐下时问一次，之后有人坐下或离开，隔一会儿再问。问不到就不写。回答是按几号说的，说书人给人换了座
+  // 就作废，马上重新问，不能写到别人头上。
+  async function watchLeaving() {
+    const taken = [...data.taken].sort().join();
+    const { layout = 0 } = data;
+    if (leavingAsked.layout !== layout) leaving = {};
+    if (leavingAsked.taken !== taken) leavingAsked.changed = true;
+    // 空出来的座位：下一个坐上去的是别人。
+    leaving = { ...leaving, seats: Object.fromEntries(Object.entries(leaving.seats || {}).filter(([seat]) => data.taken.some((number) => String(number) === seat))) };
+    if (!mine || leavingAsked.missing) return;
+    if (leavingAsked.claim === mine.claim && leavingAsked.layout === layout && (!leavingAsked.changed || Date.now() - leavingAsked.at < CHECK_LEAVING_MS)) return;
+    const asked = leavingAsked = { claim: mine.claim, layout, taken, at: Date.now() };
     try {
-      if (who === "account") return await (await seatedAccount()).request("notes_room_setup", body);
-      const token = await identity(key, false);
-      if (!token) throw Error("identity");
-      return await post(RPC + "notes_room_setup", body, token);
+      const answer = await askSeated("account_leaving", { invitation }) || {};
+      if (stopped || asked !== leavingAsked) return;
+      leaving = answer;
+      paint();
+    } catch (error) {
+      if (isMissing(error)) leavingAsked.missing = true;
+    }
+  }
+
+  // 建自己的对局用的座位表：{ ready, … }。
+  async function askSetup() {
+    try {
+      return await askSeated("notes_room_setup", { action: "read", invitation, payload: {} });
     } catch (error) {
       if (isMissing(error)) error.missing = true;
       throw error;
@@ -368,6 +399,7 @@ export function join(app, invitation) {
     letters.take(mine ? seen.letters : undefined, mine?.claim);
     if (!oldServer) own.take(mine, data);
     votes.take(mine, data);
+    void watchLeaving();
     if (!away) rememberRoom(invitation, mine ? seatName(mine) : "", heldBy);
     paint();
   }
@@ -405,6 +437,9 @@ export function join(app, invitation) {
       number.textContent = mine.seat + " 号";
       name.textContent = (mine.name || "（还没填名字）") + (mine.team ? " · 小队座位" : "");
     }
+    const going = mine && data ? roomLeaving(leaving, data.board.players).join("\n") : "";
+    say(find("leaving"), going);
+    find("leaving").hidden = !going;
     const waiting = !mine && (Boolean(away) || ["waiting", "taken", "closed"].includes(team?.status));
     const reasons = [trouble, notice, !mine && team ? describeTeam() : "", !mine && closed && !team && !away && settled && !gone
       ? "说书人已停止认领座位，需要的话请当面找说书人。" : ""].filter(Boolean);

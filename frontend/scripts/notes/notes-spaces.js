@@ -87,6 +87,17 @@ export function claimPendingNotes(storage, pending, owner) {
   storage.setItem(pendingKey, JSON.stringify({ ...pending, owner }));
 }
 
+/** The account that claimed the old notes is gone: they belong to the space its games went to. */
+export function handOverPendingNotes(storage, from, to) {
+  const pending = readPendingNotes(storage);
+  if (pending?.owner === from) storage.setItem(pendingKey, JSON.stringify({ ...pending, owner: to }));
+}
+
+/** Deletes the old notes along with the account that claimed them. */
+export function dropPendingNotesOf(storage, owner) {
+  if (readPendingNotes(storage)?.owner === owner) clearLegacyNotes(storage);
+}
+
 export function pendingNotesBelongHere(pending, userId) {
   return pending && (pending.owner == null || pending.owner === userId);
 }

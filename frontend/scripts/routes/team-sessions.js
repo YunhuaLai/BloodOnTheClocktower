@@ -33,11 +33,13 @@ export function datesFor(data) {
   }));
 }
 
-export function crewList(crews) {
+/** notice：每支车队标题下面要另写的话。 */
+export function crewList(crews, notice=()=>"") {
   return `<section class="profile-card team-panel"><h2>固定车队</h2>
     <p>房主可从小队详情邀请原班成员组建车队。加入后会收到新活动邀请，每场单独报名。</p></section>
     ${crews.map(c=>`<section class="profile-card team-panel"><div class="team-row"><h2>${h(c.title)}</h2>
       <span class="team-tag">${c.captain?"我管理的":c.joined?"已加入":"邀请待处理"}</span></div>
+      ${notice(c)}
       <p>${c.members.map(m=>h(m.name)+(m.leader?"（队长）":m.joined?"":"（待加入）")).join("、")}</p>
       ${(c.events||[]).map(e=>`<a data-link href="/teams?id=${e.id}">${stamp(e.starts)} · ${h(e.title)} ›</a>`).join("")}
       <div class="team-row">${c.captain?`<a data-link class="primary-link" href="/teams?new&crew=${c.id}">安排活动</a>${button("disband","解散车队",c.id)}`:

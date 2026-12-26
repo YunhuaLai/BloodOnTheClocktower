@@ -445,6 +445,40 @@ function readIndex(storage, spaceKey) {
   return record?.schemaVersion <= NOTES_STORAGE_FORMAT ? { ...record, games: record.schemaVersion === 4 ? record.games || [] : [] } : null;
 }
 
+/**
+ * 这个空间存着几局。索引在、却读不出来时算一局：里面有东西，只是不知道有多少。一局都没有时，看没处理的同步冲突里还有几局
+ * 云端那一版（在这里删了，在别的设备上又改过），那可能是最后一份。
+ */
+export function countSpaceGames(storage, spaceKey) {
+  const raw = storage.getItem(spaceKey);
+  if (raw === null) return 0;
+  const record = readNotesRecord(raw);
+  if (!record || record.games?.length) return record?.games.length ?? 1;
+  try {
+    const conflicts = record.conflicts ? unpackJson(JSON.stringify(record.conflicts)) : record.sync?.conflicts;
+    return Object.values(conflicts || {}).filter((conflict) => conflict?.remote).length;
+  } catch {
+    return 1;
+  }
+}
+
+/**
+ * 把一个空间从这台设备上整个删掉：索引、正文、迁移前的副本和放在它名下的其他记录。不能是正打开着的空间。
+ * 先删 localStorage：索引没了，别的整理就不会再把它的正文搬进 IndexedDB。IndexedDB 没删成会抛错，再调一次接着删。
+ */
+export async function removeSpace(storage, spaceKey) {
+  if (settling) await settling;
+  const inSpace = (key) => key === spaceKey || key.startsWith(`${spaceKey}:`) || key.startsWith(`${spaceKey}-`);
+  for (const key of storedKeys(storage).filter(inSpace)) removeKey(storage, key);
+  waitingBackups = waitingBackups.filter(({ name }) => !inSpace(name));
+  for (const key of [...coldTexts.keys()].filter(inSpace)) coldTexts.delete(key);
+  if (!hasColdStore()) return;
+  const bodies = (await listColdBodies()).filter(inSpace);
+  if (bodies.length) await deleteColdBodies(bodies);
+  const backups = (await listBackups()).filter(({ name }) => inSpace(name)).map(({ key }) => key);
+  if (backups.length) await deleteBackups(backups);
+}
+
 // 哪些正文可以删：索引读得出来、没有引用它，而且上次整理时就已经是这样。读不出索引（或格式更新）的空间一律不删，
 // 正文可能是仅存的一份。
 function expiredOrphans(storage, keys) {

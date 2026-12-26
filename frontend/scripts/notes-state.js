@@ -1829,6 +1829,66 @@ export function importGuestGame(id) {
   }
 }
 
+// Another space's games as copies ready to be saved here, without those that are here already.
+function adoptGames(notes, games) {
+  const adopted = [];
+  const seen = new Map(notes.games.map((game, index) => [game.id, getGameDigest(normalizeGame(game, index))]));
+  const usedIds = new Set([...seen.keys(), ...protectedGameIds(), ...getNotesDeletedGameIds()]);
+  for (const sourceGame of games) {
+    const game = normalizeGame(sourceGame, notes.games.length + adopted.length);
+    const digest = getGameDigest(game);
+    if (seen.get(game.id) === digest) continue;
+    adopted.push(adoptGame(game, sourceGame, usedIds));
+    seen.set(game.id, digest);
+  }
+  return adopted;
+}
+
+// The cloud's versions in the conflicts nobody had settled. The account is gone and so is the cloud's copy: these are the
+// last ones. The same id each time, so that moving twice does not double them.
+function conflictingVersions(record, games) {
+  const digests = new Map(games.map((game) => [game.id, getGameDigest(normalizeGame(game, 0))]));
+  return Object.entries(record.sync?.conflicts || {}).flatMap(([id, { remote } = {}]) =>
+    getSpaceImportGames({ ...record, games: [remote] }).filter((game) => getGameDigest(normalizeGame(game, 0)) !== digests.get(id))
+      .map((game) => ({ ...game, id: `${id}-cloud`, title: `${game.title}（冲突副本）` })));
+}
+
+/**
+ * Copies the games of an account that is gone (see notes-deleted-accounts.js) into this space. Returns { added, left }:
+ * `left` of them cannot be read here, or not by this version. null when nothing was saved. The originals are not touched.
+ */
+export async function importSpaceGames(userId) {
+  if (!userId || userId === getNotesSpaceId() || !flushNotesState()) return null;
+  try {
+    const storage = window.localStorage;
+    const spaceKey = notesSpaceKey(userId);
+    const token = getNotesSpaceToken();
+    if (spaceNeedsHydration(storage, spaceKey)) await hydrateNotesStorage();
+    const space = readSpace(storage, spaceKey, storage.getItem(spaceKey));
+    if (token !== getNotesSpaceToken()) return null;
+    if (!space) return { added: 0, left: 1 };
+    const games = getSpaceImportGames({ ...space.record, games: space.slots.filter((slot) => !slot.missing).map((slot) => slot.game) });
+    const left = (space.record.games?.length || 0) - games.length;
+    const adopted = adoptGames(ensureNotesState(), [...games, ...conflictingVersions(space.record, games)]);
+    // Straight into IndexedDB: a whole account's games may not fit into localStorage next to the originals.
+    if (adopted.length) await stageCloudGames(adopted);
+    if (token !== getNotesSpaceToken() || !flushNotesState()) return null;
+    const notes = ensureNotesState();
+    const usedIds = new Set([...notes.games.map((game) => game.id), ...protectedGameIds(), ...getNotesDeletedGameIds()]);
+    if (adopted.some((game) => usedIds.has(game.id))) return null;
+    // What the account had answered about the old notes comes along: they are handed over to this space too.
+    const pending = notes.imports?.pending || space.record.imports?.pending;
+    const saved = writeNotesState({
+      ...notes, games: [...adopted, ...notes.games], activeGameId: notes.activeGameId || adopted[0]?.id || "",
+      imports: { ...notes.imports, ...(pending ? { pending } : {}) },
+    });
+    return saved ? { added: adopted.length, left } : null;
+  } catch (error) {
+    console.warn("Could not take over the games of a deleted account", error);
+    return null;
+  }
+}
+
 export function resolveNotesImport(source, importGames) {
   if (!["guest", "pending"].includes(source) || !flushNotesState()) return false;
   const notes = ensureNotesState();
@@ -1836,20 +1896,9 @@ export function resolveNotesImport(source, importGames) {
   try {
     const { games, pending } = readSpaceImportSource(source);
     if (!games.length) return false;
-    const imported = [];
-    if (importGames) {
-      const seen = new Map(notes.games.map((game, index) => [game.id, getGameDigest(normalizeGame(game, index))]));
-      const usedIds = new Set([...seen.keys(), ...protectedGameIds(), ...getNotesDeletedGameIds()]);
-      for (const sourceGame of games) {
-        const game = normalizeGame(sourceGame, notes.games.length + imported.length);
-        const digest = getGameDigest(game);
-        if (seen.get(game.id) === digest) continue;
-        imported.push(adoptGame(game, sourceGame, usedIds));
-        seen.set(game.id, digest);
-      }
-      // A failed account save still leaves the original intact. The owner can retry safely.
-      if (pending) claimPendingNotes(window.localStorage, pending, getNotesSpaceId());
-    }
+    const imported = importGames ? adoptGames(notes, games) : [];
+    // A failed account save still leaves the original intact. The owner can retry safely.
+    if (importGames && pending) claimPendingNotes(window.localStorage, pending, getNotesSpaceId());
     return writeNotesState({
       ...notes,
       games: [...imported, ...notes.games],
