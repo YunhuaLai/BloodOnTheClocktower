@@ -160,7 +160,7 @@ for (const mode of ["player", "storyteller"]) {
 }
 
 // 旅行者不在板子里，座位上写着他才算本局能用的角色：改名字的那一刻，座位上还没有新名字。
-const travellers = read("roles", new Set(["r124", "r128"])).map((role) => (role.id === "r128" ? { ...role, formerNames: ["从前的窃贼"] } : role));
+const travellers = read("roles", new Set(["r124", "r128", "r3920"])).map((role) => (role.id === "r128" ? { ...role, formerNames: ["从前的窃贼"] } : role));
 const THIEF = [["r128", "3"]];
 
 /** 9 号是后来加入的旅行者，写着 name；是窃贼的话，第 2 夜选了 3 号。isBlank：入座时还不知道他是谁，名字是后来填的。 */
@@ -249,8 +249,87 @@ for (const [who, mode, isBlank] of [["玩家", "player"], ["玩家，旅行者�
   });
 }
 
+// 拼音还没上屏时，每敲一个字母这一栏都会存一次；r3920「失忆的旅行者」的英文名就是一个 f。
+const LUNATIC = [[1, "5"], [2, "6"]];
+
+/** 3 号是疯子，记了两夜。 */
+async function openLunatic(t, mode) {
+  const page = await open(t, mode, "", [...newLibrary, ...travellers, ...read("roles", new Set(["r039"]))], { [mode === "storyteller" ? "trueRole" : "claim"]: "疯子", roleInfo: undefined });
+  page.current().dayRecords = [];
+  for (const [night, seat] of LUNATIC) {
+    assert.ok(page.actions.updatePlayerDraftRoleInfo(page.id, "target", 0, "seat", seat, { phaseType: "night", phaseNumber: night }));
+    page.actions.persistPlayerDraft(page.id);
+  }
+  const nights = (info) => info.records.map((row) => [row.phaseNumber, row.targetEntries[0]?.seat]);
+  const both = () => [nights(page.player(3).roleInfo), page.timeline()];
+  const all = [LUNATIC, [[1, "r039", "目标 5"], [2, "r039", "目标 6"]]];
+  assert.deepEqual(both(), all);
+  return { ...page, nights, both, all };
+}
+
+for (const mode of ["player", "storyteller"]) {
+  const who = mode === "player" ? "玩家" : "说书人";
+
+  test(`${who}：用拼音把同一个名字重打一遍，路过旅行者的英文名，记录和时间线都在`, async (t) => {
+    const page = await openLunatic(t, mode);
+    page.type("");
+    assert.deepEqual(page.both()[0], LUNATIC, "清空了那一栏，记录先留着");
+    for (const text of ["f", "fe", "feng", "feng'z", "feng'zi", "疯子"]) {
+      page.type(text);
+      assert.deepEqual(page.both()[0], LUNATIC, text);
+    }
+    assert.deepEqual(page.both(), page.all);
+    for (const text of ["f", "feng", "疯子"]) {
+      page.type(text);
+      assert.deepEqual(page.both(), page.all, `全选以后直接打：${text}`);
+    }
+    page.type("f", "F", "失忆的旅行者");
+    assert.deepEqual(page.both(), [[], [[1, "r039", "目标 5"]]], "旅行者的全名算换了角色，前一夜的留作历史");
+  });
+
+  test(`${who}：时间线上同一个名字、另一个编号的条目，只在那个阶段会重写时才换掉`, async (t) => {
+    for (const records of [[], [record(2, "0")]]) {
+      const page = await open(t, mode, "r005", newLibrary, { roleInfo: { version: 3, roleId: "r4127", records } });
+      const days = page.current().dayRecords;
+      days[1].abilityRecords.push({ ...days[1].abilityRecords[0], id: `${mode}:day:2:${page.id}:r005:0`, phaseType: "day", text: "结果 白天" });
+      page.judge();
+      const rewritten = records.length ? [[2, "r4127", "结果 0"]] : [];
+      assert.deepEqual(page.timeline().sort(), [[1, "r005", "结果 1"], [2, "r005", "结果 白天"], ...rewritten], `记录 ${records.length} 条`);
+    }
+  });
+}
+
+test("说书人：真实身份认不出来，又有「是疯子」标记，两份都有记录，改几次时间线都不多出来", async (t) => {
+  for (const name of ["共情", "没有这个"]) {
+    const page = await openLunatic(t, "storyteller");
+    Object.assign(page.player(3), { trueRole: "共情者", roleInfo: infoOf("r4127"), storytellerNotes: "是疯子", overlayRoleInfo: page.player(3).roleInfo });
+    const all = [[1, "r039", "目标 5"], [1, "r4127", "结果 1"], [2, "r039", "目标 6"], [2, "r4127", "结果 0"]];
+    page.judge();
+    assert.deepEqual(page.timeline().sort(), all);
+    page.type(name);
+    for (let count = 1; count <= 3; count += 1) {
+      page.judge();
+      assert.deepEqual(page.timeline().sort(), all, `${name}，第 ${count} 次`);
+    }
+  }
+});
+
+test("玩家：普通座位的声明历史里也一样，只有字母的名字不当成旅行者", async (t) => {
+  const page = await openLunatic(t, "player");
+  page.type("占卜师");
+  const { editClaim } = await page.load("notes/notes-claim-history.js");
+  const [first] = page.player(3).claimHistory;
+  const correct = (value) => {
+    editClaim(page.current(), { dataset: { owner: page.id, claimKey: first.id, claimField: "role" }, value });
+    return page.nights(page.player(3).claimHistory.find(({ id }) => id === first.id).roleInfo);
+  };
+  assert.deepEqual(correct("f"), LUNATIC);
+  assert.deepEqual(correct("疯子"), LUNATIC);
+  assert.deepEqual(correct("失忆的旅行者"), []);
+});
+
 test("玩家：在声明历史里把旅行者纠正成另一个旅行者，那条声明存着的记录也清空", async (t) => {
-  for (const isMain of [true, false]) {
+  for (const [isMain, name] of [[true, "官员"], [false, "官员"], [true, "bureaucrat"], [false, "bureaucrat"]]) {
     const page = await openTraveller(t, "player");
     const { editClaim } = await page.load("notes/notes-claim-history.js");
     page.type("占卜师");
@@ -265,9 +344,9 @@ test("玩家：在声明历史里把旅行者纠正成另一个旅行者，那�
       assert.deepEqual(page.rows(page.seat().roleInfo), THIEF);
     }
     assert.deepEqual(page.rows(edit("role", "thief")), THIEF, "同一个旅行者");
-    assert.deepEqual(edit("role", "官员").records, []);
+    assert.deepEqual(edit("role", name).records, [], name);
     edit("primary");
-    assert.deepEqual([page.seat().claim, page.reopen()], ["官员", [[], [], 0]]);
+    assert.deepEqual([page.seat().claim, page.reopen()], [name, [[], [], 0]]);
   }
 });
 

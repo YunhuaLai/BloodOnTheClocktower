@@ -78,7 +78,7 @@ export function editClaim(game, target) {
   if (!item) return;
   const before = mainClaim(player);
   if (claimField === "role" && target.value.trim()) {
-    const corrected = { claim:target.value.trim(), roleInfo:item.roleInfo };
+    const corrected = { claim:target.value.trim(), roleInfo:item.roleInfo, isTraveller:player.isTraveller };
     settleRoleInfo(corrected,"claim",item.role,game);
     item.role = corrected.claim;
     if (item.roleInfo) item.roleInfo = corrected.roleInfo;

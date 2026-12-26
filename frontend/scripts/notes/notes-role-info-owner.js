@@ -39,9 +39,12 @@ export function settleRoleInfo(player, field, before, game) {
   const name = player[field];
   if (name === before || (game?.mode === "storyteller" ? field === "claim" && player.trueRole : field !== "claim")) return;
   // 旅行者不在板子里，座位上写着他才算本局的，而这时座位上多半还是改之前的名字：加一个写着新名字的旅行者座位再认。
-  const after = game && { ...game, players: [...(game.players || []), { isTraveller: true, trueRole: name }] };
+  // 普通座位上只有字母的名字不算：多半是打字途中的拼音，而有的旅行者英文名就是一个 f（r3920）。
+  const isLetters = !player.isTraveller && /^[\x20-\x7e]*$/.test(name);
+  const after = game && !isLetters ? { ...game, players: [...(game.players || []), { isTraveller: true, trueRole: name }] } : game;
   const role = findGameRole(name, after);
-  if (role && !isRecordOf(player.roleInfo, role, name) && !isSameGameRole(before, name, after)) {
+  // 新旧两个名字是不是同一个角色，照原来的对局看：前面那几个字母当时没算数，不能因为它也是这个旅行者的英文名就不清空。
+  if (role && !isRecordOf(player.roleInfo, role, name) && !isSameGameRole(before, name, game)) {
     player.roleInfo = createEmptyRoleInfo(role.id);
   }
 }

@@ -138,7 +138,9 @@ export function syncAbilityRecordsForPlayer(game, player, source = "player") {
   }
   const ownRoles = [role, overlayRole].filter(Boolean);
   // By name too: the library may know the same name by another id than when the item was written.
-  const isOwnItem = (item) => ownRoles.some((own) => own.id === item.roleId || isRoleNamed(own, item.roleName));
+  // … but only where the rebuild writes that phase again: an item whose record is already gone stays as history.
+  const isRewritten = (item, dayNumber) => nextRecords.some((next) => next.dayNumber === dayNumber && next.item.phaseType === item.phaseType);
+  const isOwnItem = (item, dayNumber) => ownRoles.some((own) => own.id === item.roleId || (isRoleNamed(own, item.roleName) && isRewritten(item, dayNumber)));
   const previous = new Map((game.dayRecords || []).flatMap((day) => day.abilityRecords || []).map((item) => [item.id, item]));
 
   // Whoever becomes the demon tonight (接任) has done tonight what is recorded for the character they were.
@@ -158,9 +160,8 @@ export function syncAbilityRecordsForPlayer(game, player, source = "player") {
         item.acquiredAbilityId ||
         item.playerId !== player.id ||
         item.source !== normalizedSource ||
-        isUnknown ||
-        (!isOwnItem(item) &&
-          (isPromoted || !(item.phaseType === phaseType && Number(day.dayNumber) === phaseNumber))),
+        (!isOwnItem(item, Number(day.dayNumber)) &&
+          (isUnknown || isPromoted || !(item.phaseType === phaseType && Number(day.dayNumber) === phaseNumber))),
     );
   }
   nextRecords.forEach(({ dayNumber, item }) => {
