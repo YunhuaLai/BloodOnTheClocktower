@@ -85,6 +85,7 @@ npm run db:check     # 数据库检查，本机没装 pglite 时跳过，CI 里�
 - **令牌**：网址的查询参数不能写进页面或日志，`history.state` 里不能放对局内容、编号或令牌；报错上报只发认得出的东西，不要放宽清洗规则
 - **题库**：每日推理只能在用完之前往后加题，`FIRST_DAY` 和已有的行不能改
 - **弹层**：对局页一律用 `notes-sheet.js` 的 `renderNotesSheet`，不要自己 `pushState`
+- **改名字的输入框**：不要在 `input` 事件里把名字写进对局，会清空夜间记录；见 `docs/notes-page.md`
 - **`state` 里只放完整资料**：部分资料放进去，读取存档时会删掉不认识的自定义角色
 - **前端引用自己的文件用相对路径**（`./x.js`），写成 `/scripts/...` 会跳出版本前缀，造成新旧混用；音频和图标例外，用 `/assets/...`
 - **直出共用的模块**（`page-routes.js`、`page-meta.js`、`catalog-details.js` 和它们引用的）在导入和生成页面时不能碰 DOM 或 `state`
@@ -94,7 +95,7 @@ npm run db:check     # 数据库检查，本机没装 pglite 时跳过，CI 里�
 
 - YAML 文件名 `id-中文名.yaml` 只为方便人工阅读，程序只依赖文件内的 `id`；原英文标识保存在 `englishName`
 - 修改 YAML 后：`npm run validate:data` → `npm run build`；改了角色能力结构后，考虑跑 `ability-terms:check`、`ability-semantics:check`、`deduction:check`
-- 对局里存的是角色的**名字**。给角色改名时把旧名字写进 `formerNames`（在 `/api/catalog` 里，页面上不显示），不然旧对局认不出他，每晚的记录会在下一次编辑时清空。不同板子的角色可以同名，同一个板子里不行
+- 对局里存的是角色的**名字**。给角色改名时把旧名字写进 `formerNames`（在 `/api/catalog` 里，页面上不显示），不然旧对局认不出他，看不到他的记录，推理也可能不算他。不同板子的角色可以同名，同一个板子里不行
 - 按名字找角色只用 `frontend/scripts/deduction/role-names.js`，**先找本局能用的角色，再找全库**：笔记页用 `notes-claims.js` 的 `findGameRole` / `isSameGameRole`，推理里用 `getClaimedRole` / `createRoleFinder`，只有一份角色名单时用 `findRoleByName` / `indexRolesByName`；不要自己写 `role.name === …`
 - 角色对推理的影响（投毒、酒鬼、开局修饰、错误登记、传位、全局信息规则、红鲱鱼）写在角色 YAML 的 `abilityData.deduction.worldEffects`，不要在推理代码里按角色名或 id 写特例
 - 传奇角色在夜间向导里有自己的步骤（没有玩家、只有提醒，夜序里相邻的合成一屏）：排进板子的 `nightOrder`、写好夜间提醒，还要在 `fabledIds` 里，否则分配角色后不显示
