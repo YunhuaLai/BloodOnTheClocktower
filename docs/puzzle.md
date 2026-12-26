@@ -1,0 +1,20 @@
+# 每日推理和成就
+
+改 `frontend/scripts/puzzle/` 或 `frontend/scripts/achievements/` 之前先读。加题的命令和出题办法见 [scripts/README.md](../scripts/README.md) 的「每日推理的题库」。
+
+## 每日推理
+
+- 页面是 `/puzzle`（在 `routes/puzzle.js`），用暗流涌动的角色出的逻辑题，一天一道。
+- `puzzle-bank.js` 是提前出好的题库，一行一道，写法见 `puzzle-format.js`；第 1 题对着 `puzzle-days.js` 的 `FIRST_DAY`，周一到周日越来越难，用完从头再来。
+- **题库只能在用完之前往后加，`FIRST_DAY` 和已有的行不能改**，不然做过的题对不上日期；加题用 `npm run puzzles:generate`，见 `scripts/README.md`。
+- 答案、提示和讲解都由 `puzzle-solver.js` 现算，不存在题库里。
+- 规则有争议的地方求解器一律算说得通，出题时一律避开，所以怎么判答案都只有一个
+- 玩法说明里的规则（`puzzle-view.js` 的 `renderBrief`）和求解器的要一致
+- 改了求解器，题库里每道题仍须只有一个答案（`tests/puzzle-solver.test.mjs` 会查，并用另一份暴力枚举核对）。
+- 做题进度存在成长档案的 `puzzles` 里，当天解开的日子记进 `days`（连续天数只看它，补做的不算）。
+- 首页每次都加载 `puzzle-card.js`，它和 `achievements/store.js` 不能引用题库、求解器或 `achievements/catalog.js`
+
+## 成就
+
+- `catalog.js` 是成就定义和纯计算（胜负口径与 `statistics/summary.js` 一致），`store.js` 读写成长档案（localStorage 键 `player-profile:v1:<空间>:club`，含每日推理、角色图鉴、解锁日期 `unlocked`、已看过 `seen`），`render.js` 是「我的」页的成就墙，`notify.js` 在新建 / 结束对局、保存结算、解开每日推理后重算并弹出解锁提示。
+- 解锁永久保留，新增成就只需在 `ACHIEVEMENTS` 里加一条

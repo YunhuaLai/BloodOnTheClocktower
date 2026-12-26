@@ -11,6 +11,12 @@
   - Service Worker 装不上，而且说明是 `/sw.js` 坏了（取到 4xx / 5xx、类型不对、脚本运行出错）。只认 Chrome 的说法。
 - 入口没跑起来：`main.js` 或它引入的某个文件取不到，或浏览器读不懂。`index.html` 里 `error-report.js` 有自己的 `<script type="module">`，排在 `main.js` 前面，所以这时它仍在运行。它本来就在预加载里，没有多一次请求，也不会报两次。
 
+## 开发约束
+
+- `frontend/scripts/error-report.js`：没被接住的 JS 报错，和代码接住了但用户的页面没能打开或没有结果的失败（在接住的地方调 `reportCaught(error)`，写成单独一句），发到 Supabase 的 `client_errors` 表给站长看。
+- `index.html` 在 `main.js` 前面单独引入它，入口没跑起来时也在；每个页面都加载，保持小。
+- **只发认得出的东西**：消息只留 `MESSAGES` 里的句式，堆栈只留本站脚本的位置，地址只留页面表里的；要多记一种消息就往 `MESSAGES` 里加，不要放宽清洗规则
+
 ## 上线
 
 1. 前端可以先合并上线：数据库里还没有这个函数时，请求得到 404，这次打开的页面里不再尝试，用户什么也看不到。
