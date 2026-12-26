@@ -279,7 +279,7 @@ for (const mode of ["player", "storyteller"]) {
       assert.deepEqual(page.both()[0], LUNATIC, text);
     }
     assert.deepEqual(page.both(), page.all);
-    for (const text of ["f", "feng", "疯子"]) {
+    for (const text of ["f", "feng", "bureaucrat", "疯子"]) {
       page.type(text);
       assert.deepEqual(page.both(), page.all, `全选以后直接打：${text}`);
     }
