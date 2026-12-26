@@ -159,6 +159,118 @@ for (const mode of ["player", "storyteller"]) {
   });
 }
 
+// 旅行者不在板子里，座位上写着他才算本局能用的角色：改名字的那一刻，座位上还没有新名字。
+const travellers = read("roles", new Set(["r124", "r128"])).map((role) => (role.id === "r128" ? { ...role, formerNames: ["从前的窃贼"] } : role));
+const THIEF = [["r128", "3"]];
+
+/** 9 号是后来加入的旅行者，写着 name；是窃贼的话，第 2 夜选了 3 号。isBlank：入座时还不知道他是谁，名字是后来填的。 */
+async function openTraveller(t, mode, name = "窃贼", isBlank = false) {
+  const page = await open(t, mode, "r005", [...newLibrary, ...travellers]);
+  const role = isBlank ? null : travellers.find((item) => item.name === name) || null;
+  const { id } = (await page.load("notes/notes-game-actions.js")).seatTraveller(page.current(), role);
+  const { ensureRoleInfoMatchesClaim } = await page.load("notes/notes-role-info.js");
+  const { handleNotesFieldChange } = await page.load("notes-actions.js");
+  const seat = () => page.current().players.find((player) => player.id === id);
+  const type = (...texts) => {
+    const input = { dataset: { playerId: id, field: page.field }, type: "text", value: "", closest: (query) => (query === "[data-player-id][data-field]" ? input : null) };
+    texts.forEach((text) => { input.value = text; handleNotesFieldChange(input, false); });
+    handleNotesFieldChange(input, true);
+  };
+  const choose = (key, value) => {
+    assert.ok(page.actions.updatePlayerDraftRoleInfo(id, "target", 0, key, value, { phaseType: "night", phaseNumber: 2 }));
+    page.actions.persistPlayerDraft(id);
+  };
+  const rows = (info) => info.records.map((row) => [info.roleId, row.targetEntries[0]?.seat]);
+  const timeline = () => page.current().dayRecords.flatMap((day) => day.abilityRecords).filter(({ playerId }) => playerId === id).map(({ roleName, text }) => [roleName, text]);
+  if (seat()[page.field] !== name) type(name);
+  if (name === "窃贼") {
+    choose("seat", "3");
+    assert.deepEqual([rows(seat().roleInfo), timeline()], [THIEF, [["窃贼", "目标 3"]]]);
+  }
+  return {
+    ...page, id, seat, type, choose, rows, timeline,
+    /** 保存、重新打开，再做一次和名字无关的修改：存着的，显示的，时间线上的。 */
+    reopen() {
+      page.notes.saveNotesState({ immediate: true });
+      const game = page.notes.normalizeGame(JSON.parse(JSON.stringify(page.current())), 0);
+      Object.assign(page.state.notes, { games: [game], activeGameId: game.id });
+      page.state.notes.ui.playerDrafts = {};
+      page.render();
+      page.actions.cyclePlayerFieldValue(id, "condition");
+      page.actions.persistPlayerDraft(id);
+      const player = seat();
+      const shown = ensureRoleInfoMatchesClaim(mode === "storyteller" ? { ...player, claim: player.trueRole } : player, page.current());
+      return [rows(player.roleInfo), rows(shown), timeline().length];
+    },
+  };
+}
+
+for (const [who, mode, isBlank] of [["玩家", "player"], ["玩家，旅行者入座时没写角色", "player", true], ["说书人", "storyteller"]]) {
+  test(`${who}：旅行者改成另一个旅行者，原来的记录清空；同一个旅行者的另一种写法不算`, async (t) => {
+    for (const letters of [["官员"], ["", "官", "官员"], ["bureaucrat"]]) {
+      const page = await openTraveller(t, mode, "窃贼", isBlank);
+      page.type(...letters);
+      assert.deepEqual([page.seat().roleInfo.records, page.timeline()], [[], []], `改成${letters.at(-1)}，当场就清空`);
+      assert.deepEqual(page.reopen(), [[], [], 0], "重新打开也没有");
+    }
+    for (const name of ["thief", "从前的窃贼"]) {
+      const page = await openTraveller(t, mode, "窃贼", isBlank);
+      page.type(name);
+      assert.deepEqual(page.rows(page.seat().roleInfo), THIEF, name);
+      assert.deepEqual(page.reopen(), [THIEF, THIEF, 1], name);
+      // 存着的编号资料里已经没有了，也还是同一个人。
+      page.seat().roleInfo.roleId = "r9999";
+      page.type("窃贼");
+      assert.deepEqual(page.rows(page.seat().roleInfo), THIEF, `${name}，编号认不出来`);
+    }
+  });
+
+  test(`${who}：旅行者改成普通角色，普通角色改成旅行者，原来的记录都清空`, async (t) => {
+    const thief = await openTraveller(t, mode, "窃贼", isBlank);
+    thief.type("占卜师");
+    assert.deepEqual([thief.seat().roleInfo.records, thief.timeline()], [[], []]);
+    assert.deepEqual(thief.reopen(), [[], [], 0]);
+
+    const other = await openTraveller(t, mode, "占卜师");
+    other.choose("seat", "3");
+    assert.deepEqual(other.rows(other.seat().roleInfo), [["r006", "3"]]);
+    other.type("官员");
+    assert.deepEqual([other.seat().roleInfo.records, other.timeline()], [[], []]);
+    assert.deepEqual(other.reopen(), [[], [], 0]);
+
+    // 不是旅行者的座位写成了旅行者：本局还没有他，记录也清空（前一夜的仍在时间线上），等他真的加入，也不会冒出来。
+    const page = await open(t, mode, "r4127", [...newLibrary, ...travellers]);
+    page.type("官员");
+    const history = [[1, "r4127", "结果 1"]];
+    assert.deepEqual([page.player(3).roleInfo.records, page.timeline()], [[], history]);
+    (await page.load("notes/notes-game-actions.js")).seatTraveller(page.current(), travellers.find(({ name }) => name === "官员"));
+    page.judge();
+    assert.deepEqual([page.player(3).roleInfo, page.timeline()], [{ version: 3, roleId: "r124", records: [] }, history]);
+  });
+}
+
+test("玩家：在声明历史里把旅行者纠正成另一个旅行者，那条声明存着的记录也清空", async (t) => {
+  for (const isMain of [true, false]) {
+    const page = await openTraveller(t, "player");
+    const { editClaim } = await page.load("notes/notes-claim-history.js");
+    page.type("占卜师");
+    const [first] = page.seat().claimHistory;
+    assert.deepEqual([first.role, page.rows(first.roleInfo)], ["窃贼", THIEF]);
+    const edit = (claimField, value = "") => {
+      editClaim(page.current(), { dataset: { owner: page.id, claimKey: first.id, claimField }, value });
+      return page.seat().claimHistory.find(({ id }) => id === first.id).roleInfo;
+    };
+    if (isMain) {
+      edit("primary");
+      assert.deepEqual(page.rows(page.seat().roleInfo), THIEF);
+    }
+    assert.deepEqual(page.rows(edit("role", "thief")), THIEF, "同一个旅行者");
+    assert.deepEqual(edit("role", "官员").records, []);
+    edit("primary");
+    assert.deepEqual([page.seat().claim, page.reopen()], ["官员", [[], [], 0]]);
+  }
+});
+
 test("玩家：换了自称以后，原来那条声明带着自己的记录，设回主要就回来；纠正声明也算改名字", async (t) => {
   const start = async () => {
     const page = await open(t, "player", "r005");

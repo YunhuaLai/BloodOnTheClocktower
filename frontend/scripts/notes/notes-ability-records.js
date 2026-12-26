@@ -12,7 +12,7 @@ import {
 } from "./notes-role-info.js";
 
 const timelineLabels = { target: "目标", result: "结果" };
-import { isPhased } from "./notes-role-info-records.js";
+import { isPhased, isPhasedRoleInfo } from "./notes-role-info-records.js";
 
 const dayTimingOrder = {
   day: 10,
@@ -144,8 +144,10 @@ export function syncAbilityRecordsForPlayer(game, player, source = "player") {
   // Whoever becomes the demon tonight (接任) has done tonight what is recorded for the character they were.
   const isPromoted = normalizedSource === "storyteller" && phaseType === "night" && role?.type === "demon" && Number(player.newRoleNight) === phaseNumber;
 
-  // A name this library does not know (it may be older or newer than the game) says nothing about what is written down.
-  const isUnknown = !role && Boolean(getRoleInfoSubject(player, normalizedSource).claim);
+  // A name this library does not know (it may be older or newer than the game) says nothing about what is written down:
+  // the items stay as long as the records do. Emptied records mean that the name was changed (settleRoleInfo).
+  const isEmptied = isPhasedRoleInfo(player.roleInfo) && !player.roleInfo.records.length;
+  const isUnknown = !role && !isEmptied && Boolean(getRoleInfoSubject(player, normalizedSource).claim);
 
   // Rebuild this player's main-ability items from the phased records. Items of the current role are
   // replaced everywhere (this also removes copies an older version duplicated into later days);

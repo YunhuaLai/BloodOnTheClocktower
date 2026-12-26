@@ -38,8 +38,10 @@ export function ownsRoleInfo(subject, role, game) {
 export function settleRoleInfo(player, field, before, game) {
   const name = player[field];
   if (name === before || (game?.mode === "storyteller" ? field === "claim" && player.trueRole : field !== "claim")) return;
-  const role = findGameRole(name, game);
-  if (role && !isRecordOf(player.roleInfo, role, name) && !isSameGameRole(before, name, game)) {
+  // 旅行者不在板子里，座位上写着他才算本局的，而这时座位上多半还是改之前的名字：加一个写着新名字的旅行者座位再认。
+  const after = game && { ...game, players: [...(game.players || []), { isTraveller: true, trueRole: name }] };
+  const role = findGameRole(name, after);
+  if (role && !isRecordOf(player.roleInfo, role, name) && !isSameGameRole(before, name, after)) {
     player.roleInfo = createEmptyRoleInfo(role.id);
   }
 }
