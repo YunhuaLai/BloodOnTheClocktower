@@ -96,10 +96,17 @@ export function onNotesSpaceChange(listener) {
   return () => notesSpaceListeners.delete(listener);
 }
 
+// Runs before the notes of one space make way for another's: what is still being typed belongs to a game of this one.
+let beforeSpaceChange = () => {};
+export function onBeforeSpaceChange(listener) {
+  beforeSpaceChange = listener;
+}
+
 export function switchNotesSpace(userId = "") {
   if (typeof userId !== "string") userId = "";
   if (getNotesSpaceId() === userId) return true;
 
+  beforeSpaceChange();
   const saved = flushNotesState();
   notesSpaceId = userId;
   notesSpaceToken += 1;

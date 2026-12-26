@@ -2,7 +2,7 @@ import { markReview } from "./notes/notes-review.js";
 import { announceAchievements } from "./achievements/notify.js";
 import { saveConversation } from "./notes/notes-conversations.js";
 import { commitClaim, editClaim, historyFor } from "./notes/notes-claim-history.js";
-import { endTyping, holdTyping, isNameInput } from "./notes/notes-name-typing.js";
+import { endTyping, getSettledName, holdTyping, isNameInput } from "./notes/notes-name-typing.js";
 import { findTypedRole } from "./notes/notes-role-info-owner.js";
 import { editFact } from "./notes/notes-fact-controls.js";
 import { captureSummaries } from "./notes/notes-phase-summary.js";
@@ -96,13 +96,13 @@ export async function handleSetupScriptImportFile(target) {
 const getPlayerOf = ({ dataset }, game = getActiveGame()) =>
   game?.players.find(({ id }) => id === (dataset.owner || dataset.playerId));
 
-function writePlayerName(player, target, finished) {
+function writePlayerName(player, target, finished, name = target.value) {
   const { field } = target.dataset;
   if (field === "claim") {
-    commitClaim(getActiveGame(), player, target, finished);
+    commitClaim(getActiveGame(), player, target, finished, name);
     updatePlayerField(player.id, "claim", player.claim);
   } else {
-    updatePlayerField(player.id, field, target.value);
+    updatePlayerField(player.id, field, name);
   }
   persistPlayerDraft(player.id);
 }
@@ -124,11 +124,12 @@ export function commitTypedName(target, when = "") {
   const player = getPlayerOf(target, game);
   if (!player) return "";
   const { claimField, claimKey, field } = target.dataset;
-  const name = claimField ? historyFor(player).find(({ id }) => id === claimKey)?.role : player[field];
-  const verdict = endTyping(target, name || "", (text) => Boolean(findTypedRole(text, game)), when);
-  if (verdict !== "settled") return verdict;
-  if (claimField) writeClaimEdit(game, target);
-  else writePlayerName(player, target, true);
+  const before = claimField ? historyFor(player).find(({ id }) => id === claimKey)?.role : player[field];
+  const verdict = endTyping(target, before || "", (text) => Boolean(findTypedRole(text, game)), when);
+  if (verdict !== "settled" && verdict !== "going") return verdict;
+  const name = verdict === "settled" ? getSettledName(target) : target.value;
+  if (claimField) writeClaimEdit(game, target, name);
+  else writePlayerName(player, target, verdict === "settled", name);
   return verdict;
 }
 
@@ -442,8 +443,8 @@ function handleRoleInfoButtonAction(action, button) {
   return false;
 }
 
-function writeClaimEdit(game,target) {
-  const player = editClaim(game,target);
+function writeClaimEdit(game,target,name) {
+  const player = editClaim(game,target,name);
   if (!player) return false;
   updatePlayerField(player.id,"claim",player.claim);
   persistPlayerDraft(player.id);

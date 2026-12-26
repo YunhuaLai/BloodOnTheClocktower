@@ -5,7 +5,7 @@
 // everything in one round.
 
 import { commitTypedName, goToGameList, handleNotesAction as runNotesAction, handleNotesFieldChange as applyFieldChange, handleSetupScriptImportFile } from "../notes-actions.js";
-import { ensureNotesState, findGuestCopy, getGuestGame, getNotesSpaceId, importGuestGame, onNotesSaved, onNotesSpaceChange, onNotesUnreadChange, prepareNotesSetup } from "../notes-state.js";
+import { ensureNotesState, findGuestCopy, getGuestGame, getNotesSpaceId, importGuestGame, onBeforeSpaceChange, onNotesSaved, onNotesSpaceChange, onNotesUnreadChange, prepareNotesSetup } from "../notes-state.js";
 import { enterNotesBack, getEntryLevel, handleNotesPop as popNotesScreen, leaveNotesBack, reopenLastScreen, scheduleNotesBack } from "../notes/notes-back.js";
 import { initCloudSync, onCloudChange, takeCloudDataChange } from "../notes/notes-cloud.js";
 import { handleCloudFormSubmit } from "../notes/notes-cloud-actions.js";
@@ -51,9 +51,11 @@ function applyWaitingChange() {
 // it was a name that is not to be saved (commitTypedName).
 function commitTypedText() {
   const field = document.activeElement;
-  if (!field?.matches || field.value === field.defaultValue) return false;
-  const isDropped = isNameInput(field) && commitTypedName(field) === "dropped";
-  if (!field.matches(SHEET_TEXT)) return isDropped;
+  if (!field?.matches) return false;
+  const isChanged = field.value !== field.defaultValue;
+  // Also a name typed back to what it was: the button may change it, and the redraw would write the typed one again.
+  const isDropped = isNameInput(field) && (isChanged || isTyping(field)) && commitTypedName(field) === "dropped";
+  if (!isChanged || !field.matches(SHEET_TEXT)) return isDropped;
   isCommitting = true;
   try {
     applyFieldChange(field, true);
@@ -70,8 +72,9 @@ export function saveTypedName(when) {
 }
 
 // The page is drawn again with a name still being typed, because the layout changed (turning a tablet, dragging the
-// window's edge) or another page is opened: the field goes with it. What was typed must be in the game before the page
-// is put together. Some browsers report a change while the field is removed, which would come too late, and some do not.
+// window's edge), another page is opened or the account signed out: the field goes with it. What was typed must be in the
+// game before the page is put together, and before the games of another space take the place of these. Some browsers
+// report a change while the field is removed, which would come too late, and some do not.
 function settleTypedName() {
   const field = document.activeElement;
   if (!isNameInput(field)) return;
@@ -79,6 +82,7 @@ function settleTypedName() {
   retireInput(field);
 }
 onBeforeDraw(settleTypedName);
+onBeforeSpaceChange(settleTypedName);
 
 export function handleNotesFieldChange(target, refreshInterface = false) {
   if (isCommitting) return;
