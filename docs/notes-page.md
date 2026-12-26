@@ -10,6 +10,13 @@
 - 「说书人」页先放什么（分配身份、夜间向导或白天条）、座位的编辑区在旁边还是用弹层，由 `notes-storyteller-view.js` 决定，只记在 `state.notes.ui` 里，不随对局保存
 - 「可能分出胜负」的提示由 `notes-storyteller-ending.js` 判断（只提示，不自动结束），恶魔死后由谁接任（小恶魔那一步和这条提示里的按钮）在 `notes-storyteller-succession.js`，按 `demon_succession` 判断，赛后结算的预填在 `replay/settlement-prefill.js`，开局身份从首夜记录查（`notes-storyteller-identity.js`），查不到就留空
 
+## 改名字的输入框
+
+- 自称、真实身份、「纠正角色」这三种输入框什么时候写进对局，由 `notes-name-typing.js` 决定。座位上已经有名字或记录时，打字途中对局里什么都不动，名字定下来才由 `notes-actions.js` 的 `commitTypedName` 写一次
+- **不要自己在 `input` 事件里写名字**：拼音打「小恶魔」会途经 `x`，那是「X先生」的英文名，一路写进去会清空他的夜间记录。新增这类输入框时把它加进 `isNameInput`
+- 重画、换笔记空间和执行按钮之前，正在打的名字会先定下来（`onBeforeDraw`、`onBeforeSpaceChange`、`routes/notes.js` 的 `commitTypedText`），所以重画对局页一律走 `renderNotesPage`
+- 技能记录只在用户把名字改成另一个角色的那一刻清空（`notes-role-info-owner.js` 的 `settleRoleInfo`），改名字的地方都要调用它。切走窗口、关掉页面、拼音没上屏时各怎么算，见 [deduction-redesign.md](deduction-redesign.md) 的 19.4
+
 ## 弹层和返回键
 
 - 弹层一律用 `notes-sheet.js` 的 `renderNotesSheet`（标题栏自己画的传 `head`，关闭按钮必须带 `data-sheet-close`；打开它的按钮带 `data-sheet-trigger`，点按时调 `noteSheetTrigger`），焦点、Esc、背景锁定、重画后保住正在填的那一栏都由它管。

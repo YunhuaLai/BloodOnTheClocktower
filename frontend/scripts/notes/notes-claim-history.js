@@ -37,8 +37,8 @@ export function addClaim(game,player,role,options = {}) {
 
 // One record per input session, even for multiple IME events.
 const sessions = new WeakMap();
-export function commitClaim(game,player,input,finished) {
-  const role = input.value.trim();
+export function commitClaim(game,player,input,finished,name = input.value) {
+  const role = name.trim();
   const pending = sessions.get(input);
   if (finished) sessions.delete(input);
   if (role === player.claim) return;
@@ -53,6 +53,14 @@ export function commitClaim(game,player,input,finished) {
     setClaim(game,player,mainClaim(player)?.role || "");
     return;
   }
+  const current = mainClaim(player);
+  if (role && current && isSameGameRole(current.role,role,game)) {
+    // Another way to write the same role (imp): still this claim. The records point to it by its id.
+    player.claimHistory = historyFor(player);
+    mainClaim(player).role = role;
+    setClaim(game,player,role);
+    return;
+  }
   if (role) {
     const claim = addClaim(game,player,role);
     if (!finished) sessions.set(input,claim);
@@ -65,7 +73,7 @@ export function commitClaim(game,player,input,finished) {
   setClaim(game,player,mainClaim(player)?.role || "");
 }
 
-export function editClaim(game, target) {
+export function editClaim(game, target, name = target.value) {
   const { owner, claimKey, claimField } = target.dataset;
   const player = game.players.find(p => p.id === owner);
   if (!player) return;
@@ -77,8 +85,8 @@ export function editClaim(game, target) {
   const item = history.find(c => c.id === claimKey);
   if (!item) return;
   const before = mainClaim(player);
-  if (claimField === "role" && target.value.trim()) {
-    const corrected = { claim:target.value.trim(), roleInfo:item.roleInfo, isTraveller:player.isTraveller };
+  if (claimField === "role" && name.trim()) {
+    const corrected = { claim:name.trim(), roleInfo:item.roleInfo, isTraveller:player.isTraveller };
     settleRoleInfo(corrected,"claim",item.role,game);
     item.role = corrected.claim;
     if (item.roleInfo) item.roleInfo = corrected.roleInfo;

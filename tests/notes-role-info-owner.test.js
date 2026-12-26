@@ -249,7 +249,7 @@ for (const [who, mode, isBlank] of [["玩家", "player"], ["玩家，旅行者�
   });
 }
 
-// 拼音还没上屏时，每敲一个字母这一栏都会存一次；r3920「失忆的旅行者」的英文名就是一个 f。
+// r3920「失忆的旅行者」的英文名就是一个 f，拼音打「疯子」会经过它。打字途中的其他情形在 notes-name-typing.test.js。
 const LUNATIC = [[1, "5"], [2, "6"]];
 
 /** 3 号是疯子，记了两夜。 */
@@ -272,18 +272,15 @@ for (const mode of ["player", "storyteller"]) {
 
   test(`${who}：用拼音把同一个名字重打一遍，路过旅行者的英文名，记录和时间线都在`, async (t) => {
     const page = await openLunatic(t, mode);
+    page.type("", "f", "fe", "feng", "feng'z", "feng'zi", "疯子");
+    assert.deepEqual(page.both(), page.all);
     page.type("");
     assert.deepEqual(page.both()[0], LUNATIC, "清空了那一栏，记录先留着");
-    for (const text of ["f", "fe", "feng", "feng'z", "feng'zi", "疯子"]) {
-      page.type(text);
-      assert.deepEqual(page.both()[0], LUNATIC, text);
-    }
+    page.type("f", "fe", "feng", "feng'z", "feng'zi", "疯子");
     assert.deepEqual(page.both(), page.all);
-    for (const text of ["f", "feng", "bureaucrat", "疯子"]) {
-      page.type(text);
-      assert.deepEqual(page.both(), page.all, `全选以后直接打：${text}`);
-    }
-    page.type("f", "F", "失忆的旅行者");
+    page.type("feng");
+    assert.deepEqual(page.both(), page.all, "离开时还不是哪个角色的名字");
+    page.type("f", "fa", "bureaucrat", "失忆的旅行者");
     assert.deepEqual(page.both(), [[], [[1, "r039", "目标 5"]]], "旅行者的全名算换了角色，前一夜的留作历史");
   });
 
@@ -314,7 +311,7 @@ test("说书人：真实身份认不出来，又有「是疯子」标记，两�
   }
 });
 
-test("玩家：普通座位的声明历史里也一样，只有字母的名字不当成旅行者", async (t) => {
+test("玩家：普通座位的声明历史里，纠正成旅行者也清空那条声明的记录", async (t) => {
   const page = await openLunatic(t, "player");
   page.type("占卜师");
   const { editClaim } = await page.load("notes/notes-claim-history.js");
@@ -323,7 +320,7 @@ test("玩家：普通座位的声明历史里也一样，只有字母的名字�
     editClaim(page.current(), { dataset: { owner: page.id, claimKey: first.id, claimField: "role" }, value });
     return page.nights(page.player(3).claimHistory.find(({ id }) => id === first.id).roleInfo);
   };
-  assert.deepEqual(correct("f"), LUNATIC);
+  assert.deepEqual(correct("feng"), LUNATIC);
   assert.deepEqual(correct("疯子"), LUNATIC);
   assert.deepEqual(correct("失忆的旅行者"), []);
 });

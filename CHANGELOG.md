@@ -20,6 +20,7 @@
 
 - 复活的人以前死着的那几天不再算成活着，当天的存活人数和票数门槛不再跟着变。[#173](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/173)
 - 角色页的「所属剧本」里，没有分级的板子显示「未分级」，不再空白。[#183](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/183)
+- 用拼音重打一个人的身份，打回同一个角色时，他每晚的记录不再被清空。[#186](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/186)
 
 **资料**
 

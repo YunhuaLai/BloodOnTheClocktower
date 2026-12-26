@@ -7,7 +7,7 @@ import { syncAbilityRecordsForPlayer } from "./notes-ability-records.js";
 import { syncAutoGhostVotes } from "./notes-day-records.js";
 import { formatPhaseLabel, getPlayerLabel } from "./notes-core.js";
 import { confirmRoleChoice, ensureRoleInfoMatchesClaim, getClaimedRole, getRoleInfoNode, getRoleInfoSummary, isExclusiveField, isExclusiveValueOn, keepRoleInfo } from "./notes-role-info.js";
-import { settleRoleInfo } from "./notes-role-info-owner.js";
+import { findTypedRole, settleRoleInfo } from "./notes-role-info-owner.js";
 import { buildRoleInfoForm } from "./notes-role-info-form.js";
 import { asOverlayRole, findOverlayRole, getRoleBasedAlignment, getTrueAlignment, splitMarkers } from "./notes-overlay-role.js";
 import { getOncePhaseChoice, setOncePhaseChoice } from "./notes-role-info-once-phase.js";
@@ -113,7 +113,7 @@ function updatePlayerDraftField(playerId, field, value) {
     const origin = getRoleOrigin(draft, previousRole, game);
     draft.trueRole = value;
     origin.value = value;
-    const role = getRoleByLooseName(value, game);
+    const role = findTypedRole(value, game);
     if (role && findOverlayRole(draft, resolveRoleName)) {
       // Only the role they believe they are has changed.
       followRoleAlignment(draft);
