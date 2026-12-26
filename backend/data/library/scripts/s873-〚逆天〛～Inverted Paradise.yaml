@@ -37,22 +37,22 @@ roleIds:
   - r073
   - r043
   - r121
-  - r840
+  - r4163
   - r075
   - r030
   - r139
-  - r155
+  - r4162
   - r068
   - r070
   - r032
-  - r150
+  - r4161
 travellerIds: []
 fabledIds: []
 nightOrder:
   first:
     - r121
-    - r840
-    - r150
+    - r4163
+    - r4161
     - r030
     - r073
     - r096
@@ -66,7 +66,7 @@ nightOrder:
     - r030
     - r070
     - r032
-    - r150
+    - r4161
     - r139
     - r068
     - r096
