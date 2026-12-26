@@ -136,7 +136,7 @@ for (const mode of ["player", "storyteller"]) {
     page.type("占卜师");
     assert.deepEqual(page.player(3).roleInfo.records, []);
     page.type("共情者");
-    assert.deepEqual(page.player(3).roleInfo.records, [], "换回来是新的一份");
+    assert.deepEqual(counts(page.player(3).roleInfo), mode === "player" ? TWO_NIGHTS : [], "玩家换回来，记录也回来；说书人是新的一份");
   });
 
   test(`${who}：自选名单的对局只认名单里的`, async (t) => {
@@ -332,14 +332,12 @@ test("玩家：在声明历史里把旅行者纠正成另一个旅行者，那�
     page.type("占卜师");
     const [first] = page.seat().claimHistory;
     assert.deepEqual([first.role, page.rows(first.roleInfo)], ["窃贼", THIEF]);
+    // 设为主要以后，记录在座位上。
     const edit = (claimField, value = "") => {
       editClaim(page.current(), { dataset: { owner: page.id, claimKey: first.id, claimField }, value });
-      return page.seat().claimHistory.find(({ id }) => id === first.id).roleInfo;
+      return page.seat().claimHistory.find(({ id }) => id === first.id).roleInfo || page.seat().roleInfo;
     };
-    if (isMain) {
-      edit("primary");
-      assert.deepEqual(page.rows(page.seat().roleInfo), THIEF);
-    }
+    if (isMain) assert.deepEqual(page.rows(edit("primary")), THIEF);
     assert.deepEqual(page.rows(edit("role", "thief")), THIEF, "同一个旅行者");
     assert.deepEqual(edit("role", name).records, [], name);
     edit("primary");

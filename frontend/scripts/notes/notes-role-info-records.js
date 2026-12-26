@@ -164,6 +164,25 @@ export function ensureRoleInfoRecord(roleInfo, phaseType, phaseNumber) {
   return record;
 }
 
+/** Whether nothing is filled in; of a whole roleInfo in any format, or of one record. */
+export function isBlankRoleInfo(roleInfo) {
+  return !(roleInfo?.records || [roleInfo]).some((row) =>
+    [row?.targetEntries, row?.resultEntries, row?.entries].some((entries) => (entries || []).some(isRoleInfoEntryFilled)));
+}
+
+/**
+ * Two roleInfos of the same role as one: where both have a phase, `newer` counts. null if they cannot be joined, as the
+ * formats before v3 do not say which phase a row belongs to.
+ */
+export function joinRoleInfo(older, newer) {
+  if (isBlankRoleInfo(older)) return newer;
+  if (isBlankRoleInfo(newer)) return older;
+  if (!isPhasedRoleInfo(older) || !isPhasedRoleInfo(newer)) return null;
+  const records = newer.records.filter((record) => !isBlankRoleInfo(record));
+  const added = older.records.filter((record) => !findRoleInfoRecord({ records }, record.phaseType, record.phaseNumber));
+  return { ...newer, records: sortRoleInfoRecords([...added, ...records]) };
+}
+
 // ---------------------------------------------------------------------------
 // Ability timing plan
 

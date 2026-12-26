@@ -225,7 +225,7 @@ for (const [who, mode] of WHO) {
     }
     page.focus().type("占卜师").leave();
     page.focus().type("i").type("imp").leave();
-    assert.deepEqual([page.look().name, page.look().role, page.look().records], ["imp", "r021", 0]);
+    assert.deepEqual([page.look().name, page.look().role, page.look().records], ["imp", "r021", page.isStory ? 0 : 2], "玩家的记录跟着角色回来");
     // 一两个字母的英文名也行，只要不是没上屏的拼音：没有组字，或者按回车让字母上了屏。
     page.focus().type("p").type("po").leave();
     assert.deepEqual([page.look().name, page.look().role], ["po", "r047"]);
@@ -812,4 +812,366 @@ test("哪些字母算没上屏的拼音：单个音节、它的开头、两个�
     assert.equal(verdict(text), "dropped", text);
   }
   for (const text of ["imp", "spy", "monk", "chef", "judge", "X", "占卜师", "小恶魔 ", "X先生", "x先生", "小恶魔imp", "imp spy"]) assert.notEqual(verdict(text), "dropped", text);
+});
+
+// ---------------------------------------------------------------------------------------------------
+// 玩家对局里，记录跟着角色走（notes-claim-history.js）：自称回到以前说过的角色，那时的记录也回到座位上，推理、回放和公开快照
+// 照样读得到。
+
+const at = (phaseType, phaseNumber) => ({ phaseType, phaseNumber });
+
+/** 3 号自称小恶魔，记了两夜，存着的是 data 改过的样子；或者是刚带着角色入座的法官，记了一夜。 */
+async function openClaims(t, { seat = "小恶魔", mode = "player", change = () => {} } = {}) {
+  const page = await open(t, mode, seat);
+  const replay = await page.load("notes/notes-replay.js");
+  const chats = await page.load("notes/notes-conversations.js");
+  const kit = await page.load("notes/field-kit.js");
+  const own = await page.load("notes/notes-player-actions.js");
+  const { player } = page;
+  change(player(), page.current());
+  const content = () => JSON.stringify({ ...page.current(), updatedAt: "" });
+  const read = (item) => [item.claim, item.roleInfo?.roleId, ...(item.roleInfo?.records || []).map((row) => (row.phaseType === "day" ? "天" : "夜") + row.phaseNumber)].join(" ");
+  const view = (restored) => read(restored.players.find((one) => one.seat === player().seat));
+  return {
+    ...page, replay, own, content,
+    say: (name) => page.focus().type(name).leave(),
+    /** 声明历史里第 index 条的按钮；纠正角色是打字。 */
+    edit: (index, claimField) => page.press("claim-edit", { owner: page.id, claimKey: player().claimHistory[index].id, claimField }),
+    correct: (index, name) => page.focus({ owner: page.id, claimKey: player().claimHistory[index].id, claimField: "role" }, player().claimHistory[index].role).type(name).leave(),
+    brief: (text) => kit.applyBrief(page.current(), kit.parseBrief(text, 1, "notes")),
+    chat(role) {
+      assert.equal(chats.recordConversation(page.current(), page.id, { at: at("night", 2), role }), "");
+      page.notes.saveNotesState();
+    },
+    tell(night, value, key = "seat") {
+      assert.ok(own.updatePlayerDraftRoleInfo(page.id, "target", 0, key, value, at("night", night)));
+      own.persistPlayerDraft(page.id);
+    },
+    go(phaseType, phaseNumber) {
+      replay.advance(page.current(), at(phaseType, phaseNumber), null);
+      page.notes.saveNotesState();
+    },
+    /** 那个阶段推理和回放读到的自称、角色和记录，两边要一样。 */
+    seen(phaseType, phaseNumber) {
+      const options = { at: at(phaseType, phaseNumber), roles };
+      const [input, shown] = [replay.buildDeductionInput(page.current(), options), replay.restorePhase(page.current(), options)].map(view);
+      assert.equal(input, shown);
+      return input;
+    },
+    shared: () => replay.publicPhase(page.current(), roles),
+    sharedSeat: () => view(replay.publicPhase(page.current(), roles)),
+    /** 每条声明收着什么。 */
+    stored: () => player().claimHistory.map((claim) => (claim.roleInfo ? read({ claim: claim.role, roleInfo: claim.roleInfo }) : claim.role)),
+    /** 换成重新打开的那一局。 */
+    load(game = page.current()) {
+      page.notes.flushNotesState();
+      const opened = page.notes.normalizeGame(copy(game), 0);
+      Object.assign(page.state.notes, { games: [opened], activeGameId: opened.id });
+      page.render();
+    },
+  };
+}
+
+test("玩家：自称离开一个角色再回来，不管怎么离开、怎么回来，那时的记录都在，推理和回放读得到；撤销退得回去", async (t) => {
+  for (const seat of ["小恶魔", "法官"]) {
+    const page = await openClaims(t, { seat });
+    const before = page.look();
+    assert.deepEqual([before.records, before.deduction, before.replay], [page.nights, [seat, page.nights], [seat, page.nights]], "刚带着角色入座的旅行者，推理也读得到");
+    const again = () => page.say(seat);
+    const ways = {
+      清空再填回: [() => page.say(""), again],
+      换走再换回: [() => page.say("占卜师"), again],
+      "清空，换走再换回": [() => page.say(""), () => page.say("占卜师"), again],
+      "写成还不是哪个角色的名字，再填回": [() => page.say("不说"), again],
+      "按「撤回」，再填回": [() => page.edit(0, "withdraw"), again],
+      "清空再填回，对前一条「设为主要」": [() => page.say(""), again, () => page.edit(0, "primary")],
+      "速记里又说一遍": [() => page.brief(`${page.player().seat}跳${seat}`)],
+      "清空以后，私聊里又说一遍": [() => page.say(""), () => page.chat(seat)],
+      "纠正成还不是哪个角色的名字，换走再换回": [() => page.correct(0, "不说"), () => page.say("占卜师"), again],
+      "纠正成还不是哪个角色的名字，清空再填回": [() => page.say("占卜师"), again, () => page.correct(0, "厨师"), () => page.correct(2, "不说"), () => page.say(""), again],
+    };
+    for (const [way, steps] of Object.entries(ways)) {
+      const states = [];
+      for (const step of steps) {
+        states.push(page.content());
+        step();
+      }
+      // 私聊不改时间线，这一夜的那一条等下次改这个座位才回来。
+      const timeline = way.includes("私聊") ? page.timeline() : before.timeline;
+      assert.deepEqual(page.look(), { ...before, timeline }, `${seat}，${way}`);
+      assert.equal(new Set(page.player().roleInfo.records.map(({ phaseNumber }) => phaseNumber)).size, page.nights, "一夜一条");
+      assert.ok(page.player().claimHistory.every((claim) => !claim.roleInfo), `${way}：一份记录只在一个地方`);
+      const { roleInfo } = page.player();
+      page.load();
+      assert.deepEqual([page.look(), page.player().roleInfo], [{ ...before, timeline }, roleInfo], `${way}，重新打开`);
+      page.load(JSON.parse(states[0]));
+    }
+    // 一步一步撤销。
+    const states = [];
+    for (const step of [() => page.say("占卜师"), again, () => page.say(""), again, () => page.edit(0, "withdraw")]) {
+      states.push(page.content());
+      step();
+    }
+    while (states.length) {
+      page.press("undo");
+      assert.equal(page.content(), states.pop());
+    }
+    assert.deepEqual(page.look(), before);
+  }
+});
+
+test("玩家：换成别的角色记了一条再清空，两个角色的记录都在，各归各的", async (t) => {
+  const page = await openClaims(t);
+  page.say("占卜师");
+  page.tell(2, "7", "seat1");
+  assert.deepEqual([page.seen("night", 2), page.stored()], ["占卜师 r006 夜2", ["小恶魔 r021 夜1 夜2", "占卜师"]]);
+  page.say("");
+  assert.deepEqual([page.seen("night", 2), page.stored(), page.look().records, page.timeline().length], ["小恶魔 r021 夜1 夜2", ["小恶魔", "占卜师 r006 夜2"], 2, 2]);
+  page.say("占卜师");
+  assert.deepEqual([page.seen("night", 2), page.stored()], ["占卜师 r006 夜2", ["小恶魔 r021 夜1 夜2", "占卜师", "占卜师"]]);
+  assert.deepEqual(page.player().roleInfo.records[0].targetEntries, [{ seat1: "7" }]);
+  page.say("小恶魔");
+  assert.equal(page.seen("night", 2), "小恶魔 r021 夜1 夜2");
+  // 清空以后，私聊里说是别的角色：原来的也收着。
+  page.say("");
+  page.chat("厨师");
+  assert.equal(page.seen("night", 2), "厨师 ");
+  page.say("小恶魔");
+  assert.equal(page.seen("night", 2), "小恶魔 r021 夜1 夜2");
+});
+
+test("玩家：回放以前的阶段，那时说的是谁就只看谁的记录，回来几次、又走了都一样", async (t) => {
+  // 声明历史出现以前的记录，没有写是哪一条声明的。
+  for (const isOld of [false, true]) {
+    const change = (player) => { if (isOld) player.roleInfo.records.forEach((row) => { delete row.claimId; }); };
+    const page = await openClaims(t, { change });
+    page.go("day", 2);
+    page.say("占卜师");
+    page.tell(2, "7", "seat1");
+    page.go("night", 3);
+    page.say("小恶魔");
+    page.tell(3, "1");
+    const phases = () => [["night", 2], ["day", 2], ["night", 3], ["day", 3]].map((one) => page.seen(...one));
+    page.go("day", 3);
+    const back = ["小恶魔 r021 夜1 夜2", "占卜师 r006 夜2", "小恶魔 r021 夜1 夜2 夜3"];
+    assert.deepEqual(phases(), [...back, back[2]]);
+    page.say("占卜师");
+    assert.deepEqual(phases(), [...back, back[1]], "记录收在后一条小恶魔的声明里，前一条的时候也读得到");
+    page.load();
+    assert.deepEqual(phases(), [...back, back[1]]);
+    page.say("");
+    assert.deepEqual(phases(), [...back, back[2]], "回到前面没有撤回的那一条");
+    for (const index of [0, 1, 2]) page.edit(index, "withdraw");
+    assert.deepEqual([phases(), page.records()], [[...back, " "], 0]);
+
+    // 中间说过的角色什么都没记，也不能把小恶魔的算成他的。
+    const other = await openClaims(t, { change });
+    other.go("day", 2);
+    other.say("占卜师");
+    other.go("night", 3);
+    other.say("小恶魔");
+    assert.deepEqual([other.seen("day", 2), other.seen("night", 3)], ["占卜师 ", "小恶魔 r021 夜1 夜2"]);
+  }
+});
+
+test("玩家：公开快照里只有自己公开过的记录，也不带出没公开的那条声明", async (t) => {
+  const page = await openClaims(t);
+  page.edit(0, "publish");
+  Object.assign(page.player().roleInfo.records[0], { visibility: "public", publishedPhase: at("night", 2) });
+  const before = page.shared().players;
+  assert.equal(page.sharedSeat(), "小恶魔 r021 夜1");
+  // 后来私下又说了一遍，第二夜的记在私人的那一条下面。
+  page.say("占卜师");
+  page.say("小恶魔");
+  page.player().roleInfo.records[1].claimId = page.player().claimHistory[2].id;
+  assert.equal(page.seen("night", 2), "小恶魔 r021 夜1 夜2");
+  assert.deepEqual(page.shared().players, before);
+  // 那一条也公开过：公开的声明还是前一条，读的人认得出来，也看不到后一条的编号。
+  Object.assign(page.player().roleInfo.records[1], { visibility: "public", publishedPhase: at("night", 2) });
+  assert.equal(page.sharedSeat(), "小恶魔 r021 夜1 夜2");
+  const [first, , last] = page.player().claimHistory;
+  assert.ok(!JSON.stringify(page.shared()).includes(last.id));
+  assert.deepEqual(page.shared().players[2].roleInfo.records.map(({ claimId }) => claimId), [first.id, first.id]);
+  // 公开的那条撤回了：私下说的还是他，公开的什么都没有。
+  page.edit(0, "withdraw");
+  assert.deepEqual([page.seen("night", 2), page.sharedSeat()], ["小恶魔 r021 夜1 夜2", " "]);
+});
+
+test("玩家：旧版本清空再填回留下的对局，打开就读得到，不写任何东西", async (t) => {
+  const page = await openClaims(t, { change: ({ claimHistory }) => {
+    claimHistory.push({ ...claimHistory[0], id: "claim-again" });
+    claimHistory[0].withdrawnPhase = at("night", 2);
+  } });
+  page.load();
+  const before = page.content();
+  assert.ok(page.player().roleInfo.records.every(({ claimId }) => claimId && claimId !== "claim-again"), "写着的是前一条声明的编号");
+  assert.equal(page.seen("night", 2), "小恶魔 r021 夜1 夜2");
+  page.shared();
+  page.render();
+  assert.equal(page.content(), before);
+});
+
+test("玩家：旧版本换走再换回，座位上是空的，记录留在前一条声明里：再改一次自称就拿回来，后来记的也不丢", async (t) => {
+  const page = await openClaims(t, { change: (player, game) => {
+    const [first] = player.claimHistory;
+    first.roleInfo = player.roleInfo;
+    player.claimHistory.push({ ...first, id: "claim-other", role: "占卜师", roleInfo: { version: 3, roleId: "r006", records: [] } }, { ...first, id: "claim-back", roleInfo: undefined });
+    player.roleInfo = { version: 3, roleId: "r021", records: [] };
+    game.phaseNumber = 3;
+  } });
+  page.load();
+  const start = page.content();
+  const targets = () => page.player().roleInfo.records.map(({ targetEntries: [{ seat }] }) => seat);
+  page.edit(0, "publish");
+  assert.deepEqual([targets(), page.stored()], [[], ["小恶魔 r021 夜1 夜2", "占卜师 r006", "小恶魔"]], "没有改自称，记录不动");
+  page.edit(0, "primary");
+  assert.deepEqual([targets(), page.stored()], [["5", "6"], ["占卜师 r006", "小恶魔", "小恶魔"]]);
+  page.load(JSON.parse(start));
+  page.say("占卜师");
+  page.say("小恶魔");
+  assert.deepEqual(targets(), ["5", "6"]);
+
+  // 第一夜只留下一条空的，不算记过。
+  page.load(JSON.parse(start));
+  page.player().roleInfo.records.push({ ...at("night", 1), targetEntries: [{ seat: "" }], resultEntries: [] });
+  page.tell(2, "7");
+  page.tell(3, "8");
+  const told = page.content();
+  page.say("占卜师");
+  assert.deepEqual(page.stored().filter((claim) => claim.includes("夜")), ["小恶魔 r021 夜1 夜2", "小恶魔 r021 夜1 夜2 夜3"], "两份都留着");
+  page.say("小恶魔");
+  assert.deepEqual([targets(), page.seen("night", 3)], [["5", "7", "8"], "小恶魔 r021 夜1 夜2 夜3"], "两份都有的那一夜，以后来的为准");
+  page.load(JSON.parse(told));
+  page.edit(0, "primary");
+  assert.deepEqual(targets(), ["5", "7", "8"]);
+
+  // 三条都撤回了，座位上还留着后来记的：回放看的是座位上的，不是前一条收着的。
+  page.load(JSON.parse(start));
+  page.tell(3, "8");
+  page.edit(0, "withdraw");
+  page.edit(1, "withdraw");
+  page.go("day", 3);
+  page.say("");
+  assert.deepEqual([page.player().claim, page.seen("night", 3)], ["", "小恶魔 r021 夜3"]);
+
+  // 回到的就是前一条声明（换走、记一条再清空）：它自己收着的那一份也不能盖掉。
+  page.load(JSON.parse(start));
+  page.player().claimHistory.length = 1;
+  page.tell(3, "8");
+  page.say("占卜师");
+  assert.deepEqual(page.stored(), ["小恶魔 r021 夜1 夜2 夜3", "占卜师"]);
+});
+
+test("玩家：资料里已经没有那个编号了，或者记录还是 v3 以前的格式，离开再回来也都在", async (t) => {
+  const v2 = { version: 2, roleId: "r021", targetEntries: [{}, { seat: "6" }], resultEntries: [] };
+  for (const [change, nights] of [[(player) => { player.roleInfo.roleId = "r9999"; }, "夜1 夜2"], [(player) => { player.roleInfo = copy(v2); }, "夜3"]]) {
+    const page = await openClaims(t, { change: (player, game) => { game.phaseNumber = 3; change(player); } });
+    const start = page.content();
+    for (const [leave, isHeld] of [["", true], ["占卜师"], ["撤回"]]) {
+      page.load(JSON.parse(start));
+      if (leave === "撤回") page.edit(0, "withdraw");
+      else page.say(leave);
+      assert.equal(page.player().roleInfo.roleId === "r021", Boolean(isHeld), "清空的时候留在座位上，按现在的编号");
+      page.say("小恶魔");
+      assert.equal(page.seen("night", 3), `小恶魔 r021 ${nights}`, leave);
+    }
+    // 收在声明里的那一份也认不出编号、是旧格式。
+    page.load(JSON.parse(start));
+    page.say("占卜师");
+    const [first] = page.player().claimHistory;
+    first.roleInfo = JSON.parse(start).players[2].roleInfo;
+    page.say("共情者");
+    assert.equal(page.records(), 0, "别的角色拿不到");
+    page.edit(0, "primary");
+    assert.equal(page.seen("night", 3), `小恶魔 r021 ${nights}`);
+  }
+
+  // 旧格式没写是哪一夜，和后来的合不到一起：各留各的。
+  const page = await openClaims(t);
+  page.player().claimHistory.unshift({ ...page.player().claimHistory[0], id: "claim-old", roleInfo: copy(v2) });
+  page.edit(0, "primary");
+  assert.deepEqual([page.look().records, page.player().claimHistory.map((claim) => claim.roleInfo)], [2, [undefined, v2]]);
+});
+
+test("玩家：纠正声明里的角色，收着的记录留给另一条说过那个角色的声明；没有别的就和原来一样清掉", async (t) => {
+  const page = await openClaims(t);
+  page.say("占卜师");
+  page.say("小恶魔");
+  page.say("占卜师");
+  assert.deepEqual(page.stored(), ["小恶魔", "占卜师", "小恶魔 r021 夜1 夜2", "占卜师"]);
+  page.correct(2, "共情者");
+  assert.deepEqual(page.stored(), ["小恶魔 r021 夜1 夜2", "占卜师", "共情者 r005", "占卜师"]);
+  page.correct(0, "厨师");
+  assert.deepEqual(page.stored(), ["厨师 r004", "占卜师", "共情者 r005", "占卜师"]);
+  page.say("小恶魔");
+  assert.deepEqual([page.seen("night", 2), page.look().records], ["小恶魔 ", 0]);
+
+  // 两条都说过他，后一条撤回了：收在正要离开的那一条里，旧页面也从那里读。
+  const twice = await openClaims(t);
+  twice.say("");
+  twice.say("小恶魔");
+  twice.edit(0, "primary");
+  twice.edit(1, "withdraw");
+  twice.say("占卜师");
+  assert.deepEqual(twice.stored(), ["小恶魔 r021 夜1 夜2", "小恶魔", "占卜师"]);
+
+  // 纠正的是现在这一条。
+  const main = await openClaims(t);
+  main.say("");
+  main.say("小恶魔");
+  main.correct(1, "占卜师");
+  assert.deepEqual([main.seen("night", 2), main.stored()], ["占卜师 ", ["小恶魔 r021 夜1 夜2", "占卜师"]]);
+  main.press("undo");
+  main.correct(0, "占卜师");
+  main.correct(1, "共情者");
+  assert.deepEqual([main.seen("night", 2), main.stored()], ["共情者 ", ["占卜师", "共情者"]]);
+});
+
+test("玩家：改自称以前留下的草稿，不会把跟着自称走的记录盖掉", async (t) => {
+  const page = await openClaims(t);
+  const leaveDraft = () => assert.ok(page.own.ensurePlayerDraftForId(page.id));
+  const before = page.look();
+  for (const back of [() => page.say("小恶魔"), () => page.edit(0, "primary"), () => page.brief("3跳小恶魔")]) {
+    page.say("占卜师");
+    leaveDraft();
+    back();
+    assert.deepEqual(page.look(), before);
+  }
+  // 私聊里说回来，草稿等到关掉弹层才写。
+  const other = await openClaims(t);
+  other.say("");
+  other.say("占卜师");
+  assert.ok(other.own.ensurePlayerDraftForId(other.id));
+  other.chat("小恶魔");
+  other.own.persistPlayerDraft(other.id);
+  assert.deepEqual([other.look().name, other.look().records], ["小恶魔", 2]);
+});
+
+test("说书人：记录只跟着真实身份，自称换来换去都不动；真实身份换走再换回，和原来一样从空的开始", async (t) => {
+  const page = await openClaims(t, { mode: "storyteller" });
+  const { roleInfo } = page.player();
+  const speak = (name) => page.focus({ playerId: page.id, field: "claim" }, page.player().claim).type(name).leave();
+  const steps = [
+    ...["小恶魔", "占卜师", "小恶魔", "", "厨师"].map((name) => () => speak(name)),
+    () => page.brief("3跳占卜师"), () => page.chat("共情者"),
+    () => page.edit(0, "primary"), () => page.edit(0, "primary"), () => page.edit(5, "withdraw"),
+  ];
+  const claims = steps.map((step) => {
+    step();
+    assert.deepEqual(page.player().roleInfo, roleInfo);
+    return page.player().claim;
+  });
+  assert.deepEqual(claims, ["小恶魔", "占卜师", "小恶魔", "占卜师", "厨师", "占卜师", "共情者", "小恶魔", "占卜师", "小恶魔"]);
+  const isStored = () => page.player().claimHistory.some((claim) => claim.roleInfo);
+  assert.ok(!isStored());
+
+  // 没写真实身份的座位，记录是自称的那个角色的：换了自称，和原来一样清空，不收。
+  const { trueRole } = page.player();
+  page.player().trueRole = "";
+  speak("占卜师");
+  assert.deepEqual([page.records(), isStored()], [0, false]);
+  Object.assign(page.player(), { trueRole, roleInfo });
+  page.focus().type("占卜师").leave();
+  page.focus().type("小恶魔").leave();
+  assert.deepEqual([page.look().name, page.look().records], ["小恶魔", 0]);
 });

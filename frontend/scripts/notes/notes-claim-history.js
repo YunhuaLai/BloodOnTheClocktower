@@ -1,8 +1,10 @@
 import { isSameGameRole } from "../notes-claims.js";
+import { clearPlayerDraft, createEmptyRoleInfo } from "../notes-state.js";
 import { createId, escapeHtml } from "../utils.js";
 import { actualPhase, phase } from "./notes-replay.js";
 import { phaseOptions, phaseAt } from "./notes-fact-controls.js";
-import { settleRoleInfo } from "./notes-role-info-owner.js";
+import { findTypedRole, isRoleInfoOf, settleRoleInfo } from "./notes-role-info-owner.js";
+import { isBlankRoleInfo, joinRoleInfo } from "./notes-role-info-records.js";
 
 export function historyFor(player) {
   if (Array.isArray(player.claimHistory)) return player.claimHistory;
@@ -14,24 +16,51 @@ export function mainClaim(player) {
   return historyFor(player).filter(c => c.primary && !c.withdrawnPhase).at(-1);
 }
 
-// Every change of the claim goes through here: its records go with it only as long as it is the same role.
-function setClaim(game,player,role) {
+// In a player's game the records follow the role, whichever claim it was written in. player.roleInfo holds those of the
+// role claimed now; those of the others are put away in a claim of theirs (claim.roleInfo) until that role is claimed
+// again, so that a record is only ever in one place.
+function putAway(game,player,roleInfo,from) {
+  const claim = [...player.claimHistory,from].findLast(c => isRoleInfoOf(roleInfo,c?.role,game)) || from;
+  if (!claim || isBlankRoleInfo(roleInfo)) return;
+  // An earlier version may have left some there already.
+  claim.roleInfo = isStoredAs(claim,claim.role,game) && joinRoleInfo(claim.roleInfo,roleInfo) || roleInfo;
+}
+function takeBack(game,player) {
+  for (const claim of [...player.claimHistory].reverse()) {
+    const joined = isStoredAs(claim,player.claim,game) && joinRoleInfo(claim.roleInfo,player.roleInfo);
+    if (!joined) continue;
+    // Not to be taken for those of the claims in between when an earlier phase is replayed.
+    claim.roleInfo.records?.forEach(r => { r.claimId ||= claim.id; });
+    player.roleInfo = joined;
+    delete claim.roleInfo;
+  }
+}
+const isStoredAs = (claim,role,game) => isRoleInfoOf(claim.roleInfo,role,game,claim.role);
+
+// Every change of the claim goes through here. from: the claim it was. A blank or a name that is no role yet moves no
+// records (settleRoleInfo). A storyteller's game has the records of the true role only.
+function setClaim(game,player,role,from) {
   const before = player.claim;
+  const isOwn = game.mode !== "storyteller";
+  const held = isOwn && player.roleInfo?.roleId && findTypedRole(before,game);
+  if (held) player.roleInfo = { ...player.roleInfo, roleId:held.id }; // the id the role has now: the name is about to go
+  const { roleInfo } = player;
   player.claim = role;
   settleRoleInfo(player,"claim",before,game);
+  if (!isOwn) return;
+  if (player.roleInfo !== roleInfo) putAway(game,player,roleInfo,from);
+  takeBack(game,player);
+  clearPlayerDraft(player.id); // one left from before would put the old records back
 }
 
 export function addClaim(game,player,role,options = {}) {
   const history = player.claimHistory = historyFor(player);
   const previous = mainClaim(player);
-  if (previous && player.roleInfo?.roleId && game.mode !== "storyteller") {
-    previous.roleInfo = structuredClone(player.roleInfo);
-  }
   const claim = { id:createId("claim"), playerId:player.id, role, primary:true,
     occurredPhase:phase(game), learnedPhase:actualPhase(game), publishedPhase:null,
     visibility:"private", createdAt:new Date().toISOString(), ...options };
   history.push(claim);
-  if (claim.primary) setClaim(game,player,role);
+  if (claim.primary) setClaim(game,player,role,previous);
   return claim;
 }
 
@@ -70,7 +99,7 @@ export function commitClaim(game,player,input,finished,name = input.value) {
   player.claimHistory = historyFor(player);
   const previous = mainClaim(player);
   if (previous) previous.withdrawnPhase = actualPhase(game);
-  setClaim(game,player,mainClaim(player)?.role || "");
+  setClaim(game,player,mainClaim(player)?.role || "",previous);
 }
 
 export function editClaim(game, target, name = target.value) {
@@ -89,7 +118,11 @@ export function editClaim(game, target, name = target.value) {
     const corrected = { claim:name.trim(), roleInfo:item.roleInfo, isTraveller:player.isTraveller };
     settleRoleInfo(corrected,"claim",item.role,game);
     item.role = corrected.claim;
-    if (item.roleInfo) item.roleInfo = corrected.roleInfo;
+    const { roleInfo } = item;
+    if (roleInfo && corrected.roleInfo !== roleInfo) {
+      item.roleInfo = corrected.roleInfo;
+      putAway(game,player,roleInfo); // the role may have been claimed another time
+    }
   }
   if (claimField === "publish") {
     item.visibility = "public";
@@ -108,13 +141,12 @@ export function editClaim(game, target, name = target.value) {
     item[claimField] = phaseAt(Number(target.value));
   }
   const next = mainClaim(player);
-  if (before !== next && game.mode !== "storyteller") {
-    if (before) before.roleInfo = structuredClone(player.roleInfo);
-    player.roleInfo = structuredClone(next?.roleInfo || { version:3,roleId:"",records:[] });
-    player.claim = next?.role || "";
-  } else {
-    setClaim(game,player,next?.role || "");
+  const role = next?.role || "";
+  if (before && before !== next && game.mode !== "storyteller" && !isRoleInfoOf(player.roleInfo,role,game)) {
+    putAway(game,player,player.roleInfo,before);
+    player.roleInfo = createEmptyRoleInfo();
   }
+  if (before !== next || role !== player.claim) setClaim(game,player,role);
   return player;
 }
 

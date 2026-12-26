@@ -35,7 +35,6 @@ export function recordConversation(game,playerId,values) {
   let claim = historyFor(source).findLast(c => isSameGameRole(c.role, role || source.claim, game) && !c.withdrawnPhase);
   if (role && !claim && !relay) {
     claim = addClaim(game,player,role,{ occurredPhase:at, learnedPhase:at, primary:included, includeInDeduction:included });
-    if (included && game.mode !== "storyteller") player.roleInfo = { version:3,roleId:"",records:[] };
   }
   const row = fact?.record;
   if (row) {

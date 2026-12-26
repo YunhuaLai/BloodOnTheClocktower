@@ -16,6 +16,7 @@
 - **不要自己在 `input` 事件里写名字**：拼音打「小恶魔」会途经 `x`，那是「X先生」的英文名，一路写进去会清空他的夜间记录。新增这类输入框时把它加进 `isNameInput`
 - 重画、换笔记空间和执行按钮之前，正在打的名字会先定下来（`onBeforeDraw`、`onBeforeSpaceChange`、`routes/notes.js` 的 `commitTypedText`），所以重画对局页一律走 `renderNotesPage`
 - 技能记录只在用户把名字改成另一个角色的那一刻清空（`notes-role-info-owner.js` 的 `settleRoleInfo`），改名字的地方都要调用它。切走窗口、关掉页面、拼音没上屏时各怎么算，见 [deduction-redesign.md](deduction-redesign.md) 的 19.4
+- 玩家对局里，清空的那些收在声明历史里，自称回到那个角色时再拿回来。改自称一律走 `notes-claim-history.js`（`addClaim`、`commitClaim`、`editClaim`），不要自己写 `player.claim` 或清空 `player.roleInfo`，不然记录就丢了
 
 ## 弹层和返回键
 

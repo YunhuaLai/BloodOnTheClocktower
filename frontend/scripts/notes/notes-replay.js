@@ -304,19 +304,26 @@ export function restorePhase(game, { at = phase(game), view = "player", deductio
         { learnedPhase:phase(c.learnedPhase) || phase(c.occurredPhase), estimated:!c.learnedPhase }),
     }));
     const owner = sameSeats ? current : p;
-    const archived = sameSeats ? primary : list(p.claimHistory).find(c => c.id === primary?.id);
-    const selected = primary && primary.role !== owner.claim && archived?.roleInfo ? archived.roleInfo : owner.roleInfo;
+    const own = sameSeats ? primary : list(p.claimHistory).find(c => c.id === primary?.id);
+    // Records follow the role (notes-claim-history.js): claimed more than once, those of all its claims are in one place.
+    const isClaimed = info => isRoleNamed(roles.find(role => role.id === info?.roleId),player.claim);
+    const archived = own?.roleInfo ||
+      (!isClaimed(owner.roleInfo) && list(owner.claimHistory).findLast(c => isClaimed(c.roleInfo))?.roleInfo);
+    const selected = primary && primary.role !== owner.claim && archived ? archived : owner.roleInfo;
     // Old storyteller records predate visibility flags. Their roleId can itself disclose the true role.
     const safeInfo = game.mode === "storyteller" && view === "player"
       ? { roleId:selected?.roleId, records:list(selected?.records).filter(r => r.visibility) } : selected;
     const recorded = roles.find(role => role.id === selected?.roleId);
     const info = evidence(safeInfo,at,view,live,deduction,
       recorded ? [recorded] : roles.filter(role => isRoleNamed(role,player.claim))); // an id this library does not know
-    if (info?.records) info.records = info.records.filter(r => !r.claimId || r.claimId === primary?.id);
-    if (deduction && info?.records) info.records.forEach(r => { delete r.claimId; });
+    if (info?.records) info.records = info.records.filter(r => !r.claimId || r.claimId === primary?.id || isClaimed(selected));
+    info?.records?.forEach(r => {
+      if (deduction) delete r.claimId;
+      else if (r.claimId && primary) r.claimId = primary.id; // the other claim may not be for this view
+    });
     // The record of another claim than the one shown here, or in a storyteller's game that of the true role: not to be read
     // as this claim's (notes-role-info-owner.js).
-    const isOthers = Boolean(selected?.roleId) && !isRoleNamed(recorded,player.claim) &&
+    const isOthers = Boolean(selected?.roleId) && !isClaimed(selected) &&
       (game.mode === "storyteller" || (selected === owner.roleInfo && Boolean(primary) && primary.role !== owner.claim));
     if (info && (deduction || !isOthers) && (!info.records || info.records.length)) player.roleInfo = info;
     return player;
