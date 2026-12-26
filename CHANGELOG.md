@@ -6,7 +6,7 @@
 
 **新功能**
 
-- 可以用 Google 账号登录，和同一个邮箱的登录进的是同一个账号。
+- 可以用 Google 账号登录，和同一个邮箱的登录进的是同一个账号。[#190](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/190)
 
 **修复**
 
