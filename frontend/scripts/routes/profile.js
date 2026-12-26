@@ -85,12 +85,6 @@ export function mountProfile(app) {
     const remount = currentKey !== key || online !== signedIn;
     if (remount) {
       online = signedIn;
-      if (!signedIn && configured) {
-        checkGoogleLogin()?.then(() => {
-          const card = app.querySelector(".profile-account");
-          if (card) showGoogleLogin(card);
-        });
-      }
       lastAccountMarkup = undefined;
       currentKey = key;
       const profile = readProfile(key);
@@ -191,6 +185,7 @@ export function mountProfile(app) {
       '<div class="profile-empty"><p>还没有对局笔记</p><a class="primary-link" href="/notes?create=1" data-link>新建对局</a></div>';
     app.querySelector('[data-notes-action="export-all-games"]').disabled = !games.length;
     const account = app.querySelector(".profile-account");
+    if (remount && !signedIn && configured) checkGoogleLogin()?.then(() => showGoogleLogin(account));
     const markup = renderCloudPanel() ||
       '<section class="profile-card"><h2>游客空间</h2><p>对局仅保存在本机</p></section>';
     if (lastAccountMarkup === markup) return;
