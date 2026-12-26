@@ -169,8 +169,16 @@ test("v2 role records migrate to phase-tagged v3 records without losing data", a
   const legacy = migrate("共情者", { profile: "digit-seq", entries: [{ value: 1 }, { value: 0 }] });
   assert.deepEqual(legacy.records.map((record) => [record.phaseNumber, record.resultEntries[0].count]), [[1, 1], [2, 0]]);
 
-  // Mismatched role resets, v3 passes through unchanged.
-  assert.deepEqual(migrate("共情者", { version: 2, roleId: "r006", targetEntries: [{ seat1: "1" }], resultEntries: [] }).records, []);
+  // Reading never empties: under another role id it is still what was recorded for this claim (the library may have
+  // changed, see notes-role-info-owner.js). v3 passes through unchanged.
+  const otherId = { version: 2, roleId: "r006", targetEntries: [{ seat1: "1" }], resultEntries: [] };
+  assert.deepEqual(migrate("共情者", otherId).records.map((record) => record.targetEntries), [[{ seat1: "1" }]]);
+  assert.equal(migrate("共情者", otherId).roleId, "r005");
+  // Changing the claim to another role does.
+  const player = Object.assign(game.players[0], { claim: "占卜师", roleInfo: otherId });
+  modules.playerActions.updatePlayerField(player.id, "claim", "共情者");
+  modules.playerActions.persistPlayerDraft(player.id);
+  assert.deepEqual(player.roleInfo, { version: 3, roleId: "r005", records: [] });
   assert.deepEqual(migrate("共情者", empath).records, empath.records);
 
   // Every filled v2 row survives.

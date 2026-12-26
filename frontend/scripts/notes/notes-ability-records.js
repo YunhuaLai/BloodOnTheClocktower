@@ -1,3 +1,4 @@
+import { isRoleNamed } from "../deduction/role-names.js";
 import { getGameScript } from "../notes-claims.js";
 import { getDayRecord } from "./notes-day-records.js";
 import { asOverlayRole, findOverlayRole } from "./notes-overlay-role.js";
@@ -11,7 +12,7 @@ import {
 } from "./notes-role-info.js";
 
 const timelineLabels = { target: "目标", result: "结果" };
-import { isPhased } from "./notes-role-info-records.js";
+import { isPhased, isPhasedRoleInfo } from "./notes-role-info-records.js";
 
 const dayTimingOrder = {
   day: 10,
@@ -135,11 +136,20 @@ export function syncAbilityRecordsForPlayer(game, player, source = "player") {
   if (overlayRole) {
     nextRecords.push(...buildAbilityRecordsForPlayer(game, player, normalizedSource, overlayRole, asOverlayRole(player, overlayRole)));
   }
-  const ownRoleIds = [role?.id, overlayRole?.id].filter(Boolean);
+  const ownRoles = [role, overlayRole].filter(Boolean);
+  // By name too: the library may know the same name by another id than when the item was written.
+  // … but only where the rebuild writes that phase again: an item whose record is already gone stays as history.
+  const isRewritten = (item, dayNumber) => nextRecords.some((next) => next.dayNumber === dayNumber && next.item.phaseType === item.phaseType);
+  const isOwnItem = (item, dayNumber) => ownRoles.some((own) => own.id === item.roleId || (isRoleNamed(own, item.roleName) && isRewritten(item, dayNumber)));
   const previous = new Map((game.dayRecords || []).flatMap((day) => day.abilityRecords || []).map((item) => [item.id, item]));
 
   // Whoever becomes the demon tonight (接任) has done tonight what is recorded for the character they were.
   const isPromoted = normalizedSource === "storyteller" && phaseType === "night" && role?.type === "demon" && Number(player.newRoleNight) === phaseNumber;
+
+  // A name this library does not know (it may be older or newer than the game) says nothing about what is written down:
+  // the items stay as long as the records do. Emptied records mean that the name was changed (settleRoleInfo).
+  const isEmptied = isPhasedRoleInfo(player.roleInfo) && !player.roleInfo.records.length;
+  const isUnknown = !role && !isEmptied && Boolean(getRoleInfoSubject(player, normalizedSource).claim);
 
   // Rebuild this player's main-ability items from the phased records. Items of the current role are
   // replaced everywhere (this also removes copies an older version duplicated into later days);
@@ -150,8 +160,8 @@ export function syncAbilityRecordsForPlayer(game, player, source = "player") {
         item.acquiredAbilityId ||
         item.playerId !== player.id ||
         item.source !== normalizedSource ||
-        (!ownRoleIds.includes(item.roleId) &&
-          (isPromoted || !(item.phaseType === phaseType && Number(day.dayNumber) === phaseNumber))),
+        (!isOwnItem(item, Number(day.dayNumber)) &&
+          (isUnknown || isPromoted || !(item.phaseType === phaseType && Number(day.dayNumber) === phaseNumber))),
     );
   }
   nextRecords.forEach(({ dayNumber, item }) => {
@@ -169,7 +179,7 @@ function syncAcquiredAbilityRecords(game, player, source) {
     );
   }
   for (const ability of getAcquiredAbilities(player, source)) {
-    const role = findAcquiredRole(ability.role);
+    const role = findAcquiredRole(ability.role, game);
     if (!role) continue;
     for (const action of ability.records || []) {
       const phaseGame = { ...game, phaseType: action.phaseType, phaseNumber: action.phaseNumber };

@@ -8,13 +8,14 @@
 //     with world effects change its lists; degraded poison_drunk roles and unmodelled count
 //     changers only flip a flag, so one of each is enough; of the minions and demons the checks
 //     only ask whether there is a single one, so two of each are enough;
-//   - exact name/id lookups (getClaimedRole, getRoleByName) for claims and recorded rows.
+//   - exact name/id lookups (role-names.js) for claims and recorded rows, first in the pool, then in the library.
 // So the subset is the named script, the pool when it is a short list (or only what collectEffects
-// needs from it when it is the whole library), and every role whose name, English name or id
+// needs from it when it is the whole library), and every role whose name, English name, id or former name
 // equals some string recorded in the game. Roles keep their catalogue order, so "first match" lookups agree.
 
 import { getClaimRoleOptions, getGameScript, normalizeMatchText } from "./claims.js";
 import { changesCountsUnmodelled, isDegradedMalfunctionRole, modelledEffectsOf } from "./effects.js";
+import { roleNamesOf } from "./role-names.js";
 
 function collectGameStrings(value, strings, depth = 0) {
   if (depth > 12 || value === null || value === undefined) {
@@ -68,9 +69,7 @@ function effectRolesOf(roles) {
 }
 
 function isNamedIn(role, strings) {
-  return [role?.name, role?.en, role?.englishName, role?.id].some(
-    (value) => value !== undefined && value !== null && strings.has(normalizeMatchText(value)),
-  );
+  return roleNamesOf(role).some((name) => strings.has(name));
 }
 
 /** Returns { scripts, roles }: a catalogue analyzeWorlds treats exactly like `catalog` for `game`. */

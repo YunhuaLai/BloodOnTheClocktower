@@ -4,6 +4,7 @@
 // 发出去的就是说书人在那一步看到的文字，加上第几夜；是哪个角色的哪一步、有没有中毒醉酒、「是X」标记都不发，服务器看到的步骤编号
 // 也是随机取的。被瞒着的人（酒鬼、提线木偶 …）「装样子」的那一步和真有这个能力的人走一样的路：一样先选好、一样的说法。
 // 具体原因只写在核对框和向导里（那都是说书人自己看的）；多人房间的面板旁边有给玩家扫的二维码，不写谁收到了几条。
+import { isRoleNamed } from "../deduction/role-names.js";
 import { isCustomRoleGame } from "../notes-claims.js";
 import { getTravellerPlayers } from "../notes/notes-core.js";
 import { findOverlayRole } from "../notes/notes-overlay-role.js";
@@ -38,7 +39,7 @@ export function describeSetup(game) {
   const isShort = isCustom && game.customRoleIds.length <= residents + 5;
   // 只有旅行者的角色是公开的。「真实身份」可能已经改成别的（学徒得到了爪牙的能力），那是秘密。
   const publicRole = (player) => [player.trueRole, player.claim].map((name) => name &&
-    [getRoleByLooseName(name, game), ...state.roles.filter((role) => role.name === name)].find(isTraveller)).find(Boolean)?.id || "";
+    [getRoleByLooseName(name, game), ...state.roles.filter((role) => isRoleNamed(role, name))].find(isTraveller)).find(Boolean)?.id || "";
   return {
     match: game.id, residents,
     script: { mode: game.scriptMode, id: game.scriptId || "", name: game.scriptMode === "free" ? "" : game.scriptName || "",

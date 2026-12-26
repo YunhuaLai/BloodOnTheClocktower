@@ -890,7 +890,7 @@ function applyTravellerRemoval(game, player) {
     }
   });
 
-  const { dropped } = remapGameSeats(game, seatMap, { roles: state.roles, resolveRole: findAcquiredRole });
+  const { dropped } = remapGameSeats(game, seatMap, { roles: state.roles, resolveRole: (name) => findAcquiredRole(name, game) });
   game.players = remaining;
   normalizeTravellerSeats(game);
   syncTravellerRoleIds(game);
@@ -926,7 +926,7 @@ export function moveSeats(game, seats) {
   });
   if (!seatMap.size) return;
   rememberSeats(game);
-  remapGameSeats(game, seatMap, { roles: state.roles, resolveRole: findAcquiredRole });
+  remapGameSeats(game, seatMap, { roles: state.roles, resolveRole: (name) => findAcquiredRole(name, game) });
   game.players.forEach((player) => { player.seat = seatMap.get(Number(player.seat)) || player.seat; });
   game.players.sort((x, y) => x.seat - y.seat);
   state.notes.ui.playerDrafts = {};

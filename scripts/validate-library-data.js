@@ -285,8 +285,31 @@ function validateRoles(roles) {
     }
 
     requireString(role, "ability", "role");
+    validateFormerNames(role);
     validateEvilInfo(role);
   });
+}
+
+// Names the role had before, which saved games still hold (frontend/scripts/deduction/role-names.js).
+function validateFormerNames(role) {
+  const misspelt = Object.keys(role || {}).find((key) => /^former/i.test(key) && key !== "formerNames");
+  if (misspelt) {
+    addError(`role ${label(role)} has ${misspelt}, which nothing reads: the field is formerNames`);
+  }
+
+  const names = role?.formerNames;
+  if (names === undefined) {
+    return;
+  }
+
+  if (!Array.isArray(names) || !names.length || names.some((name) => typeof name !== "string" || !name.trim() || name !== name.trim())) {
+    addError(`role ${label(role)} formerNames must be a list of names without spaces around them`);
+    return;
+  }
+
+  if (names.includes(role.name) || new Set(names).size !== names.length) {
+    addError(`role ${label(role)} formerNames repeats a name, or lists the name the role has now`);
+  }
 }
 
 // How the role changes what the evil players learn on the first night (notes-storyteller-evil-info.js).

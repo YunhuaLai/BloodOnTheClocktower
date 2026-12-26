@@ -1,21 +1,14 @@
 import { sortCatalogRoles, sortScriptRoles } from "./catalog-helpers.js";
+import { findRoleByName, normalizeMatchText } from "./deduction/role-names.js";
 import { state, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
 const baseRoleTypes = new Set(["townsfolk", "outsider", "minion", "demon"]);
 const travellerRoleTypes = new Set(["traveller", "traveler"]);
 
-export function normalizeMatchText(value) {
-  return String(value || "").trim().toLowerCase();
-}
+export { normalizeMatchText };
 
 const roleSearchFields = ["name", "en", "id", "englishName"];
-
-function matchesRoleValue(role, query) {
-  return roleSearchFields.some(
-    (field) => normalizeMatchText(role?.[field]) === query,
-  );
-}
 
 function includesRoleValue(role, query) {
   return roleSearchFields.some((field) =>
@@ -126,7 +119,7 @@ export function findCatalogRole(value, candidates = state.roles) {
 
   const roles = Array.isArray(candidates) && candidates.length ? candidates : state.roles;
   return (
-    roles.find((role) => matchesRoleValue(role, query)) ||
+    findRoleByName(query, roles) ||
     roles.find((role) => includesRoleValue(role, query)) ||
     null
   );
@@ -301,6 +294,34 @@ export function getClaimRoleOptions(game) {
   ]);
 
   return script ? sortScriptRoles(script, roles) : sortCatalogRoles(roles);
+}
+
+/**
+ * 对局里写的名字（自称、真实身份、记录里的角色）是哪个角色：先在本局能用的角色里找，找不到才找全库；自选角色的对局只认名单里的。
+ * 不要直接在 state.roles 里按名字找：别的板子里有同名的角色，改过名字的角色也要按旧名字认出来（deduction/role-names.js）。
+ * 推理用的是同一个顺序（deduction/claims.js 的 getClaimedRole）。
+ */
+export function findGameRole(name, game) {
+  if (!normalizeMatchText(name)) {
+    return null;
+  }
+
+  return (
+    findRoleByName(name, game ? getClaimRoleOptions(game) : state.roles) ||
+    (game && isCustomRoleGame(game)
+      ? null
+      : findRoleByName(name, state.roles.filter((role) => !isFabledRole(role) && !isTravellerRole(role))))
+  );
+}
+
+/** 对局里的两个名字是不是同一个角色：字一样，或者一个是现名、一个是旧名字。 */
+export function isSameGameRole(left, right, game) {
+  if (left === right) {
+    return true;
+  }
+
+  const role = findGameRole(left, game);
+  return Boolean(role) && role === findGameRole(right, game);
 }
 
 export function getRoomRoleOptions(game) {

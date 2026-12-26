@@ -5,6 +5,7 @@
 // 每次都一样，所以再点一次能找到原来那一局，换座改名能对上人，换设备、导出再导入之后也一样。不用给对局加字段。
 // 说书人自己那一局是另一个 id，两份互不影响。
 import { flushNotesState, getNotesDeletedGameIds, getNotesSpaceId, getNotesSpaceToken, getNotesSyncMetadata, getNotesUnreadableIds, createGameFromSetup, isNotesOutdated, protectedGameIds, saveNotesState } from "../notes-state.js";
+import { isRoleNamed } from "../deduction/role-names.js";
 import { findCatalogRole, isTravellerRole } from "../notes-claims.js";
 import { addClaim } from "../notes/notes-claim-history.js";
 import { getCloudState, syncNow } from "../notes/notes-cloud.js";
@@ -121,8 +122,8 @@ export function planUpdate(game, setup, { renamed = false, role = null } = {}) {
   const pairs = setup.players.map((seat) => {
     let player = here.get(seat.key);
     if (!player) {
-      const called = travellerRole(seat.role)?.name;
-      const index = spare.findIndex((item) => called && [item.claim, item.trueRole].includes(called));
+      const role = travellerRole(seat.role);
+      const index = spare.findIndex((item) => [item.claim, item.trueRole].some((name) => isRoleNamed(role, name)));
       if (index >= 0) [player] = spare.splice(index, 1);
       else joined.push(seat);
     }

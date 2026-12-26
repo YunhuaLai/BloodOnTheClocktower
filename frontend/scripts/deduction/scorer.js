@@ -380,7 +380,7 @@ function describeCoverage(game, catalog, evaluated) {
     }
   }
   return {
-    engine: "3.13", feasible, counts,
+    engine: "3.14", feasible, counts,
     ...(catalog?.coverage ?? roleCoverage(roles)),
   };
 }

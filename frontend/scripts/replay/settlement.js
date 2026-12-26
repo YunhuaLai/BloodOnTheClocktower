@@ -6,6 +6,7 @@ import { downloadJson } from "../notes/notes-game-actions.js";
 import { buildDeductionInput, actualPhase } from "../notes/notes-replay.js";
 import { findOverlayRole, getShownAlignment } from "../notes/notes-overlay-role.js";
 import { getRoleByLooseName } from "../notes/notes-storyteller-actions.js";
+import { findRoleByName } from "../deduction/role-names.js";
 import { announceAchievements } from "../achievements/notify.js";
 import { getSettlementDraft, getSettlementLabel } from "./settlement-draft.js";
 import { getSettlementPrefill } from "./settlement-prefill.js";
@@ -30,7 +31,7 @@ function read(root,labels) {
 export function benchmark(game, settlement, roles) {
   const truth = settlement.players.map(({seat,initialRole,initialAlignment,finalRole,finalAlignment,changes,impairment}) =>
     ({seat,initialRole,initialAlignment,finalRole,finalAlignment,changes,impairment}));
-  const final = truth.map(p => ({...p,role:roles.find(r => r.name === p.finalRole || r.id === p.finalRole)}));
+  const final = truth.map(p => ({...p,role:getRoleByLooseName(p.finalRole,game) || findRoleByName(p.finalRole,roles)}));
   const demons = final.filter(p => p.role?.type === "demon");
   return { type:"deduction-benchmark", version:1,
     game:buildDeductionInput(game,{at:actualPhase(game),roles}),

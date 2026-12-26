@@ -1,3 +1,4 @@
+import { findRoleByName } from "../deduction/role-names.js";
 import { getClaimRoleOptions } from "../notes-claims.js";
 import { onNotesSpaceChange } from "../notes-state.js";
 import { roleTypeOrder, typeLabels } from "../state.js";
@@ -281,19 +282,21 @@ function renderRoleSelect(field, currentValue, roles, sharedData) {
     .map((type) => ({ type, roles: roles.filter((role) => role.type === type) }))
     .filter((group) => group.roles.length);
   const ungrouped = roles.filter((role) => !roleTypeOrder.includes(role.type));
+  // 存的是旧名字时选中现在的那一项，不另外多出一个旧名字。
+  const selected = findRoleByName(currentValue, roles)?.name || currentValue;
   const names = roles.map((role) => role.name);
   return `
     <select aria-label="${escapeHtml(field.label || "角色")}" ${sharedData}>
       <option value="">—</option>
-      ${renderUnknownCurrentOption(currentValue, names)}
+      ${renderUnknownCurrentOption(selected, names)}
       ${groups
         .map(
           (group) => `<optgroup label="${escapeHtml(typeLabels[group.type] || group.type)}">
-            ${group.roles.map((role) => renderOption(role.name, role.name, currentValue)).join("")}
+            ${group.roles.map((role) => renderOption(role.name, role.name, selected)).join("")}
           </optgroup>`,
         )
         .join("")}
-      ${ungrouped.map((role) => renderOption(role.name, role.name, currentValue)).join("")}
+      ${ungrouped.map((role) => renderOption(role.name, role.name, selected)).join("")}
     </select>
   `;
 }

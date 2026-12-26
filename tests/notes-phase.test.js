@@ -2,9 +2,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 // A data: address cannot resolve ../deduction/: those imports get their full address.
-const source = fs.readFileSync("frontend/scripts/notes/notes-replay.js","utf8")
-  .replaceAll('from "../',`from "${require("node:url").pathToFileURL("frontend/scripts").href}/`);
-const replay = import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
+const load = file => {
+  const source = fs.readFileSync(file,"utf8")
+    .replaceAll('from "../',`from "${require("node:url").pathToFileURL("frontend/scripts").href}/`);
+  return import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
+};
+const replay = load("frontend/scripts/notes/notes-replay.js");
 const day = phaseNumber => ({ phaseType:"day", phaseNumber });
 const night = phaseNumber => ({ phaseType:"night", phaseNumber });
 const roles = [{id:"a", abilityData:{ interactionSchema:{ target:{ fields:[{key:"seat",type:"seat"},{key:"memo",type:"text"}] } } }}];
@@ -75,7 +78,7 @@ test("结算和说书人真相不会进入推理或公开快照", async () => {
   assert.doesNotMatch(JSON.stringify(restorePhase(game,{view:"public",roles})),/SECRET|settlement|trueRole/);
 });
 
-const report = import("data:text/javascript;base64," + fs.readFileSync("frontend/scripts/replay/report-data.js").toString("base64"));
+const report = load("frontend/scripts/replay/report-data.js");
 test("公开报告从分享过滤器取值，不含姓名、私聊、判断、真相、内部标识或私人摘要", async () => {
   const {publicPhase,savePhase} = await replay;
   const {publicRow} = await report;

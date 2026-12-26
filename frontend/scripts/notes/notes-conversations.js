@@ -1,3 +1,4 @@
+import { isSameGameRole } from "../notes-claims.js";
 import { createId, escapeHtml } from "../utils.js";
 import { phase, phaseIndex, actualPhase } from "./notes-replay.js";
 import { phaseOptions, phaseAt } from "./notes-fact-controls.js";
@@ -28,10 +29,10 @@ export function recordConversation(game,playerId,values) {
   const note = values.note?.trim();
   if (!fact && !role && !variant && !note) return "请至少填写一项私聊内容";
   if (variant && !relay) return "不同版本仅用于转述，请先选择原始来源";
-  if (!relay && fact && role && role !== player.claim) return "请先在上方录入该身份的技能信息";
+  if (!relay && fact && role && !isSameGameRole(role, player.claim, game)) return "请先在上方录入该身份的技能信息";
   const included = !variant && values.include !== false;
   if (source.claim && !source.claimHistory) source.claimHistory = historyFor(source);
-  let claim = historyFor(source).findLast(c => c.role === (role || source.claim) && !c.withdrawnPhase);
+  let claim = historyFor(source).findLast(c => isSameGameRole(c.role, role || source.claim, game) && !c.withdrawnPhase);
   if (role && !claim && !relay) {
     claim = addClaim(game,player,role,{ occurredPhase:at, learnedPhase:at, primary:included, includeInDeduction:included });
     if (included && game.mode !== "storyteller") player.roleInfo = { version:3,roleId:"",records:[] };

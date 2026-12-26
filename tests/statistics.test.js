@@ -1,8 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const code = fs.readFileSync("frontend/scripts/statistics/summary.js");
-const source = "data:text/javascript;base64," + code.toString("base64");
+// A data: address cannot resolve ../deduction/: that import gets its full address.
+const code = fs.readFileSync("frontend/scripts/statistics/summary.js","utf8")
+  .replaceAll('from "../',`from "${require("node:url").pathToFileURL("frontend/scripts").href}/`);
+const source = "data:text/javascript;base64," + Buffer.from(code).toString("base64");
 const roles = [{id:"a",name:"甲",type:"demon"},{id:"b",name:"乙",type:"townsfolk"}];
 function sample() {
   return { mode:"player", selfSeat:1, scriptName:"测试", endedAt:"2026-01-01", archived:true,

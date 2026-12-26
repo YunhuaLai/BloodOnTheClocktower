@@ -92,3 +92,16 @@ test("importing the same file again adds nothing and keeps the labels a person m
   assert.equal(scripts[0].data.author, "Steven Medway");
   assert.deepEqual([scripts[0].data.level, scripts[0].data.tags], ["民间自定义剧本", ["民间剧本"]]);
 });
+
+test("a file that still has the name a character used to have reuses it, and does not give it back that name", (t) => {
+  const { directory, library } = makeWorkspace(t);
+  const rolePath = path.join(library, "roles", EXISTING_ROLE_FILE);
+  fs.writeFileSync(rolePath, yaml.dump({ ...existingRole, name: "新俑匠", formerNames: [existingRole.name] }));
+
+  const run = runImport(library, writeOfficialJson(directory));
+  assert.equal(run.status, 0, run.output);
+  assert.match(run.output, /新角色：1；复用角色：1/);
+  const roles = readAll(library, "roles").map(({ data }) => data);
+  assert.deepEqual(roles.map(({ id, name }) => [id, name]).sort(), [["r110", "新俑匠"], ["r111", "新来的人"]]);
+  assert.deepEqual(roles.find(({ id }) => id === "r110").formerNames, [existingRole.name]);
+});

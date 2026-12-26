@@ -35,7 +35,7 @@ function getAcquiredTruthRenderer(ability, record, role, player, game, source) {
     sourceRole: role,
     source: player,
     game,
-    resolveRole: (name) => getRoleByLooseName(name, game) || findAcquiredRole(name),
+    resolveRole: (name) => getRoleByLooseName(name, game) || findAcquiredRole(name, game),
     rows: ability.records.flatMap((item) => {
       const { targetEntries: targets, resultEntries: results } = migrateRecordAliases(item.roleInfo, role.abilityData);
       return Array.from({ length: Math.max(targets.length, results.length) }, (_, index) => ({
@@ -74,7 +74,7 @@ function renderAcquiredRecord(ability, record, role, game, player, source) {
 }
 
 function renderAbility(ability, player, game, source, listId) {
-  const role = findAcquiredRole(ability.role);
+  const role = findAcquiredRole(ability.role, game);
   const locked = hasAcquiredRecords(ability);
   const records = [...ability.records];
   const currentRecorded = records.some((record) => record.phaseType === game.phaseType && record.phaseNumber === Number(game.phaseNumber));

@@ -24,7 +24,7 @@ export function openStatistics() {
   const select = dialog.querySelector("select");
   function render() {
     const host = select.selectedIndex === 1;
-    const s = summarize(ensureNotesState().games,state.roles,host);
+    const s = summarize(ensureNotesState().games,state.roles,host,state.scripts);
     const teams = new Map([...s.teams].map(([k,v]) => [k,{...v,label:k === "good" ? "善良" : "邪恶"}]));
     dialog.querySelector("section").innerHTML = `<h3>${s.count} 局 · ${host ? "善良胜率 " + rate(s.good,s.count) : "个人胜率 " + rate(s.wins,s.known)}</h3>
       <p>含已归档。排除进行中或胜方未知的 ${s.excluded} 局。</p>

@@ -95,6 +95,21 @@ test("validate:data still checks what is in a template", (t) => {
   );
 });
 
+test("validate:data checks formerNames, the names a character had before", (t) => {
+  const role = rename(ROLE_TEMPLATE, { r000: "r001", 角色模板: "新角色", "role-template": "new-role" });
+  const withNames = (names) => validate(makeLibrary(t, { "roles/r001-新角色.yaml": `${role.trimEnd()}\nformerNames: ${JSON.stringify(names)}\n` }));
+  assert.equal(withNames(["旧角色", "更旧的"]).status, 0);
+  for (const wrong of ["旧角色", [], [""], [" 旧角色"], [1]]) {
+    assert.match(withNames(wrong).output, /Error: role r001 \(新角色\) formerNames must be a list of names/, JSON.stringify(wrong));
+  }
+  for (const wrong of [["新角色"], ["旧角色", "旧角色"]]) {
+    assert.match(withNames(wrong).output, /Error: role r001 \(新角色\) formerNames repeats a name/, JSON.stringify(wrong));
+  }
+  const misspelt = validate(makeLibrary(t, { "roles/r001-新角色.yaml": `${role.trimEnd()}\nformerName: [旧角色]\n` }));
+  assert.equal(misspelt.status, 1, misspelt.output);
+  assert.match(misspelt.output, /Error: role r001 \(新角色\) has formerName, which nothing reads/);
+});
+
 test("validate:data reports a copy that kept the template's id, and a missing template", (t) => {
   const copied = validate(makeLibrary(t, { "roles/r002-忘了改编号.yaml": ROLE_TEMPLATE.replace("角色模板", "忘了改编号") }));
   assert.equal(copied.status, 1, copied.output);

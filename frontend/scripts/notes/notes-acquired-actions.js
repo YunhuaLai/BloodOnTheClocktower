@@ -93,7 +93,7 @@ function getRecordContext(playerId, source, abilityId, phaseType, phaseNumber) {
   const context = getContext(playerId, source, abilityId);
   if (!context?.ability) return null;
   const { ability, game } = context;
-  const role = findAcquiredRole(ability.role);
+  const role = findAcquiredRole(ability.role, game);
   if (!role || !["day", "night"].includes(phaseType) || !Number.isInteger(phaseNumber) || phaseNumber < 1 || phaseNumber > 99) return null;
   let record = ability.records.find((item) => item.phaseType === phaseType && item.phaseNumber === phaseNumber);
   if (!record) {

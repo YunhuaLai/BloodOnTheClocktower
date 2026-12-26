@@ -1,4 +1,5 @@
-import { getClaimRoleOptions, isCustomRoleGame, isFabledRole, isTravellerRole } from "../notes-claims.js";
+import { isRoleNamed } from "../deduction/role-names.js";
+import { findGameRole } from "../notes-claims.js";
 import { clampNumber, cloneRoleInfo, createEmptyRoleInfo, createEmptyRoleInfoEntries, getActiveGame } from "../notes-state.js";
 import { state, typeLabels } from "../state.js";
 import { getClaimAbbreviation } from "./notes-core.js";
@@ -15,13 +16,14 @@ import {
   migrateRecordAliases,
   migrateRoleInfoRowsToRecords,
 } from "./notes-role-info-records.js";
+import { ownsRoleInfo } from "./notes-role-info-owner.js";
 import { acquiredPhaseIndex, findAcquiredRole, getCurrentAcquiredAbilities, getAcquiredAbilitySummary, isAcquiredAbilityActive } from "./notes-acquired-abilities.js";
 
 export function conflictsWithRoleChoice(value, choice, index) {
   if (!value || !["demon", "minions"].includes(choice)) return false;
   if (choice === "demon" && index > 0) return true;
   const type = choice === "demon" ? "demon" : "minion";
-  return !state.roles.some(role => (role.name === value || role.id === value) && role.type === type);
+  return !state.roles.some(role => isRoleNamed(role, value) && role.type === type);
 }
 
 // Only an explicit change may discard targets. Opening an old record is read-only.
@@ -72,26 +74,7 @@ export function getClaimedRole(playerOrClaim, game = getActiveGame()) {
     typeof playerOrClaim === "string"
       ? playerOrClaim
       : playerOrClaim?.claim;
-  const normalizedClaim = normalizeRoleName(claim);
-  if (!normalizedClaim) {
-    return null;
-  }
-
-  const roleOptions = game ? getClaimRoleOptions(game) : state.roles;
-  const matchRole = (role) =>
-    [role.name, role.en, role.id, role.englishName].some(
-      (name) => normalizeRoleName(name) === normalizedClaim,
-    );
-
-  return (
-    roleOptions.find(matchRole) ||
-    (game && isCustomRoleGame(game)
-      ? null
-      : state.roles.find(
-          (role) => !isFabledRole(role) && !isTravellerRole(role) && matchRole(role),
-        )) ||
-    null
-  );
+  return findGameRole(claim, game);
 }
 
 export function getRoleAbilityData(playerOrClaim, game = getActiveGame()) {
@@ -194,6 +177,7 @@ function toPhasedRoleInfo(roleId, rows, abilityData) {
  * Returns the player's main ability record in v3 format (phase-tagged records) for the role
  * currently claimed (or the true role when the caller passes the storyteller subject).
  * v2 rows and the legacy profile format are migrated here, because the mapping needs the role timing.
+ * Another role id than that of the claim does not empty it: see notes-role-info-owner.js.
  */
 export function ensureRoleInfoMatchesClaim(player, game = getActiveGame()) {
   const role = getClaimedRole(player, game);
@@ -204,7 +188,7 @@ export function ensureRoleInfoMatchesClaim(player, game = getActiveGame()) {
     return createEmptyRoleInfo("");
   }
 
-  if (current.roleId && current.roleId !== role.id) {
+  if (!ownsRoleInfo(player, role, game)) {
     return createEmptyRoleInfo(role.id);
   }
 
@@ -225,6 +209,15 @@ export function ensureRoleInfoMatchesClaim(player, game = getActiveGame()) {
   }
 
   return toPhasedRoleInfo(role.id, migrateLegacyRoleInfo(current, role, abilityData), abilityData);
+}
+
+/**
+ * The same record, to be saved with an edit that is not about the name: what cannot be shown (no such role here, or the
+ * record of the other identity in a storyteller's game) stays as it is stored.
+ */
+export function keepRoleInfo(player, game = getActiveGame()) {
+  const role = getClaimedRole(player, game);
+  return role && ownsRoleInfo(player, role, game) ? ensureRoleInfoMatchesClaim(player, game) : cloneRoleInfo(player?.roleInfo);
 }
 
 /** Filled rows of a v3 roleInfo in phase order (see flattenRoleInfoRecords). */
@@ -379,7 +372,7 @@ function getAcquiredSummaryItems(player, game) {
   return getCurrentAcquiredAbilities(player, game)
     .filter((ability) => isAcquiredAbilityActive(ability, game))
     .map((ability) => {
-      const role = findAcquiredRole(ability.role);
+      const role = findAcquiredRole(ability.role, game);
       if (!role) return null;
       const records = [...ability.records]
         .filter((record) => acquiredPhaseIndex(record.phaseType, record.phaseNumber) <= phase)

@@ -35,6 +35,16 @@ const selfKill = (page, seat = 4) => {
   page.mark(seat, "夜里死亡");
 };
 
+test("小恶魔 chose himself, recorded under an id the library no longer gives his name: still his choice", async (t) => {
+  const page = await open(t);
+  selfKill(page);
+  const offered = heirs(page);
+  assert.deepEqual(offered, ["5号 投毒者", "8号 间谍"]);
+  page.player(4).roleInfo.roleId = "r9999";
+  page.render();
+  assert.deepEqual(heirs(page), offered);
+});
+
 test("小恶魔 kills himself: the living minions stand in his step, one tap makes one of them the new one", async (t) => {
   const page = await open(t, { ...SEATS, 8: { trueRole: "间谍", status: "executed", death: { phaseType: "day", phaseNumber: 1, cause: "execution" } }, 9: "男爵" });
   page.choose("小恶魔", 3);
