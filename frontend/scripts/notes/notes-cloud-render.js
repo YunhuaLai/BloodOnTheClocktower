@@ -179,6 +179,20 @@ function renderSignedIn(cloud) {
   `;
 }
 
+// 云端开没开 Google 要问过才知道，那时可能正在填邮箱：卡片里先留一个空位，问到了只填它，不重画输入框
+//（重画会打断输入法，光标也会跑掉）。卡片每次重画之后也要调用。
+export function showGoogleLogin(card) {
+  const slot = card.querySelector("[data-google-login]");
+  const { google, busy } = getCloudState();
+  if (!slot || !google || slot.innerHTML) return;
+  slot.innerHTML = `
+    <span class="notes-cloud-or">或</span>
+    <button type="button" class="secondary-link" data-notes-action="cloud-google" ${busy ? "disabled" : ""}>
+      <img src="/assets/icons/google.svg" alt="" width="18" height="18">使用 Google 登录
+    </button>
+    <small>以前用邮箱登录过的，选同一个邮箱的 Google 账号，对局还在原来的账号里。</small>`;
+}
+
 function renderSignedOut(cloud) {
   const busy = cloud.busy ? "disabled" : "";
   const form =
@@ -219,9 +233,10 @@ function renderSignedOut(cloud) {
             />
           </label>
           <div class="notes-cloud-actions">
-            <button type="submit" class="primary-link" ${busy}>${cloud.busy ? "发送中…" : "发送登录邮件"}</button>
+            <button type="submit" class="primary-link" ${busy}>${cloud.busy === true ? "发送中…" : "发送登录邮件"}</button>
           </div>
         </form>
+        <div class="notes-cloud-google" data-google-login></div>
       `;
 
   return `
@@ -229,7 +244,7 @@ function renderSignedOut(cloud) {
       <h2 id="notesCloudTitle">云同步</h2>
       <span class="notes-cloud-badge">未登录</span>
     </div>
-    <p class="notes-cloud-lead">当前使用游客空间，对局只保存在本机。用邮箱登录后会进入该账号的空间，同步该账号的对局。</p>
+    <p class="notes-cloud-lead">当前使用游客空间，对局只保存在本机。登录后会进入该账号的空间，同步该账号的对局。</p>
     ${form}
     ${renderMessage(cloud)}
     ${renderOwnershipChoices(cloud)}
@@ -276,6 +291,7 @@ export function refreshCloudPanel() {
   }
   const focusedField = document.activeElement?.closest?.("[data-cloud-field]")?.dataset.cloudField || "";
   panel.innerHTML = panel.hasAttribute?.("data-summary") ? renderSummaryContent(getCloudState()) : renderCloudPanelInner();
+  showGoogleLogin(panel);
   if (focusedField) {
     const input = panel.querySelector(`[data-cloud-field="${focusedField}"]`);
     if (input && !input.disabled) {

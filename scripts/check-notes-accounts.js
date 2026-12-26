@@ -52,6 +52,8 @@ async function fakeSupabase(context, origin) {
       if (request.method() === "OPTIONS") return respond(204);
       const body = request.postDataJSON();
       switch (url.pathname) {
+        case "/auth/v1/settings":
+          return respond(200, { external: { email: true, google: true } });
         case "/auth/v1/otp":
           return respond(200, {});
         case "/auth/v1/verify": {

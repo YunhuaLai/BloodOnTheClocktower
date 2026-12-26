@@ -22,6 +22,7 @@ import {
   syncFilterButtons,
 } from "./catalog-indexes.js";
 import { reportCaught } from "./error-report.js";
+import { captureGoogleReturn } from "./google-login.js";
 import { ensureNotesState, flushNotesState } from "./notes-state.js";
 import { saveCatalogForOffline } from "./offline-data.js";
 import { setPageMeta } from "./page-head.js";
@@ -620,7 +621,7 @@ function redirectAuthLinkToNotes() {
 }
 
 export function startApp() {
-  redirectAuthLinkToNotes();
+  if (!captureGoogleReturn()) redirectAuthLinkToNotes();
   watchScriptImages();
   loadInitialCatalog();
 }

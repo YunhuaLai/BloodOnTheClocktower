@@ -1,8 +1,9 @@
 import {club} from "./club.js";
 import { ensureNotesState, getNotesSpaceId, onNotesSpaceChange, onNotesUnreadChange } from "../notes-state.js";
-import { getCloudState, onCloudChange } from "../notes/notes-cloud.js";
+import { setLoginReturn } from "../google-login.js";
+import { checkGoogleLogin, getCloudState, onCloudChange } from "../notes/notes-cloud.js";
 import { mountSocial } from "./profile-social.js";
-import { renderCloudPanel } from "../notes/notes-cloud-render.js";
+import { renderCloudPanel, showGoogleLogin } from "../notes/notes-cloud-render.js";
 import { handleNotesImportFile } from "../notes-actions.js";
 import { mountStorageUsage } from "../notes/notes-storage-usage.js";
 import { describeUnreadGames, renderUnreadNotice } from "../notes/notes-unread-notice.js";
@@ -56,6 +57,7 @@ export function mountProfile(app) {
   let returnTo = getCloudState().signedIn ? "" : readReturnPath(window.location.search, window.location.origin);
   // 地址只留 /profile：之后刷新不会再跳到登录卡片，也不会带着旧的返回地址。
   if (wantsAccount || wantsAchievements || window.location.search) window.history.replaceState({}, "", "/profile");
+  setLoginReturn(returnTo); // 去 Google 登录会离开这一页，回来时要知道
   let currentKey;
   let clubView;
   let storageView;
@@ -73,6 +75,7 @@ export function mountProfile(app) {
     if (returnTo && signedIn && !cloud.guestImport) {
       const target = returnTo;
       returnTo = "";
+      setLoginReturn("");
       setTimeout(() => {
         if (window.location.pathname !== "/profile") return;
         window.history.replaceState({}, "", target);
@@ -182,13 +185,22 @@ export function mountProfile(app) {
       '<div class="profile-empty"><p>还没有对局笔记</p><a class="primary-link" href="/notes?create=1" data-link>新建对局</a></div>';
     app.querySelector('[data-notes-action="export-all-games"]').disabled = !games.length;
     const account = app.querySelector(".profile-account");
+    if (remount && !signedIn && configured) checkGoogleLogin()?.then(() => showGoogleLogin(account));
     const markup = renderCloudPanel() ||
       '<section class="profile-card"><h2>游客空间</h2><p>对局仅保存在本机</p></section>';
     if (lastAccountMarkup === markup) return;
     lastAccountMarkup = markup;
     const focused = document.activeElement?.dataset?.cloudField;
     account.innerHTML = markup;
-    if (focused) account.querySelector("[data-cloud-field]")?.focus({ preventScroll: true });
+    showGoogleLogin(account);
+    const field = focused && account.querySelector("[data-cloud-field]");
+    if (field) {
+      field.focus({ preventScroll: true });
+      // 新的输入框光标在最前面，接着打的字会插到前头。邮箱框不能用 setSelectionRange，重新填一次光标就到末尾。
+      const typed = field.value;
+      field.value = "";
+      field.value = typed;
+    }
   }
   draw();
   if (wantsAccount) showAccount(app);
@@ -197,5 +209,5 @@ export function mountProfile(app) {
   const stopCloud = onCloudChange(draw);
   const stopSpace = onNotesSpaceChange(draw);
   const stopUnread = onNotesUnreadChange(draw);
-  return () => { stopCloud(); stopSpace(); stopUnread(); };
+  return () => { stopCloud(); stopSpace(); stopUnread(); setLoginReturn(""); };
 }
