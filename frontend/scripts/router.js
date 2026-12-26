@@ -503,12 +503,26 @@ document.addEventListener("change", (event) => {
   }
 });
 
+// A name being typed waits until it is final (notes-name-typing.js).
+for (const type of ["compositionstart", "compositionupdate", "compositionend"]) {
+  document.addEventListener(type, (event) => notesRoute?.noteComposition(event));
+}
+document.addEventListener("focusout", (event) => notesRoute?.handleNotesFieldLeave(event.target));
+function saveBeforeLeaving() {
+  notesRoute?.saveTypedName();
+  flushNotesState();
+}
+document.addEventListener("visibilitychange", () => {
+  // The phone may close a page in the background without another event.
+  if (document.visibilityState === "hidden") saveBeforeLeaving();
+});
+
 // Role-info segment and stepper buttons, and the buttons of a 玩家 list row, the player sheets or the night guide (typing a
-// claim or extra info and then tapping a seat number, status or tag), keep focus where it is: blurring a
+// claim or extra info and then tapping a seat number, status or tag), and 撤销, keep focus where it is: blurring a
 // typed field would fire `change`, re-render the page before the tap's click, and drop the click. The
-// `input` event has already saved what was typed.
+// `input` event has already saved what was typed, or handleNotesAction does (a name).
 document.addEventListener("mousedown", (event) => {
-  if (event.target.closest('[data-notes-action="privacy"], .notes-roleinfo-step, .notes-roleinfo-segment, .notes-roleinfo-ability-toggle, .story-truth-chip, .notes-overview-row button, .notes-player-sheet button, .notes-player-sheet summary, .story-player-sheet button, [data-guide] button')) {
+  if (event.target.closest('[data-notes-action="privacy"], [data-notes-action="undo"], .notes-roleinfo-step, .notes-roleinfo-segment, .notes-roleinfo-ability-toggle, .story-truth-chip, .notes-overview-row button, .notes-player-sheet button, .notes-player-sheet summary, .story-player-sheet button, [data-guide] button')) {
     event.preventDefault();
   }
 });
@@ -594,7 +608,7 @@ window.addEventListener("popstate", (event) => {
   renderRoute().catch(showLoadError).finally(releaseKeyboard);
 });
 
-window.addEventListener("pagehide", flushNotesState);
+window.addEventListener("pagehide", saveBeforeLeaving);
 
 // A 云同步 login link from the email (#access_token=... or #error=...) lands on Supabase's Site URL, which
 // may be the home page rather than /notes: open /notes with it, where notes-cloud.js signs in.

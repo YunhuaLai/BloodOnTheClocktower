@@ -1,0 +1,496 @@
+// 改名字的输入框：打字途中对局里什么都不动，名字定下来才写一次（notes-name-typing.js）。拼音打「小恶魔」会途经 x，那是
+// 「X先生」的英文名；打「法官」会途经 f，那是一个旅行者的英文名。用真的 routes/notes.js，输入框是假的，事件的先后照
+// 浏览器的来：组字结束、change、focusout 紧挨着，窗口失去焦点时也有 change，之后再离开就没有了。
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const yaml = require("js-yaml");
+const { openGuide } = require("./fixtures/guide-page.js");
+const { readStoredNotes } = require("./fixtures/stored-notes.js");
+
+const LIBRARY = path.resolve(__dirname, "../backend/data/library");
+const read = (directory, ids) => fs.readdirSync(path.join(LIBRARY, directory))
+  .filter((name) => ids.has(name.split("-")[0]))
+  .map((name) => yaml.load(fs.readFileSync(path.join(LIBRARY, directory, name), "utf8")));
+const scripts = read("scripts", new Set(["s001"]));
+// 除了暗流涌动：X先生 x、珀 po、失忆的旅行者 f、法官 judge、官员 bureaucrat。
+const roles = read("roles", new Set([...scripts[0].roleIds, "r4029", "r047", "r3920", "r131", "r124"]));
+
+const IMP = ["x", "xi", "xia", "xiao", "xiao'e", "xiao'e'm", "xiao'e'mo", "小恶魔"];
+const JUDGE = ["f", "fa", "fa'g", "fa'gu", "fa'gua", "fa'guan", "法官"];
+const nextTask = () => new Promise((resolve) => setTimeout(resolve, 5));
+const copy = (value) => JSON.parse(JSON.stringify(value));
+
+/** 3 号（或后来加入的旅行者）写着 name，记了两夜；现在是第 2 夜。seat：「小恶魔」「法官」，或入座时没写角色的「法官，后填」。 */
+async function open(t, mode, seat = "小恶魔") {
+  const page = await openGuide(t, {
+    roles, scripts, setup: { scriptMode: "script", scriptId: "s001", scriptName: "暗流涌动", playerCount: 8 }, seats: { 1: "洗衣妇" },
+  });
+  const route = await page.load("routes/notes.js");
+  const replay = await page.load("notes/notes-replay.js");
+  const own = await page.load("notes/notes-player-actions.js");
+  const { findGameRole } = await page.load("notes-claims.js");
+  const { document, window } = global;
+  Object.assign(window, { location: { pathname: "/notes", search: "", hash: "" }, scrollTo: () => {} });
+  document.activeElement = null;
+  document.hasFocus = () => true;
+
+  const isStory = mode === "storyteller";
+  const field = isStory ? "trueRole" : "claim";
+  if (!isStory) {
+    page.current().mode = "player";
+    page.state.notes.ui.activeTab = "players";
+  }
+  const [name, isBlank] = seat.split("，");
+  const traveller = name === "法官"
+    ? (await page.load("notes/notes-game-actions.js")).seatTraveller(page.current(), isBlank ? null : roles.find((role) => role.name === name)) : null;
+  const { id } = traveller || page.player(3);
+  const player = () => page.current().players.find((item) => item.id === id);
+
+  /** 点进输入框，全选，准备重打。 */
+  const focus = (dataset = { playerId: id, field }, value = player()[field], isInSheet = false) => {
+    const input = {
+      dataset, type: "text", value, defaultValue: value,
+      matches: (selector) => selector.includes('input[type="text"]') || (isInSheet && selector.startsWith(".notes-player-sheet")),
+      closest: (selector) => (selector === "[data-player-id][data-field]" && dataset.field ? input : null),
+    };
+    document.activeElement = input;
+    return Object.assign(input, {
+      /** isComposing：拼音还没上屏，浏览器报告了组字。 */
+      type(text, isComposing = false) {
+        if (isComposing) route.noteComposition({ type: "compositionupdate", target: input, data: text });
+        input.value = text;
+        route.handleNotesFieldChange(input, false);
+        return input;
+      },
+      /** 离开输入框，焦点到了别处。 */
+      leave({ hasChange = true, isComposing = false } = {}) {
+        if (isComposing) route.noteComposition({ type: "compositionend", target: input, data: input.value });
+        document.activeElement = null;
+        if (hasChange) route.handleNotesFieldChange(input, true);
+        route.handleNotesFieldLeave(input);
+      },
+      /** 切到别的窗口：输入框还是当前的那一个。 */
+      goAway({ isComposing = false } = {}) {
+        document.hasFocus = () => false;
+        route.handleNotesFieldChange(input, true);
+        route.handleNotesFieldLeave(input);
+        if (isComposing) route.noteComposition({ type: "compositionend", target: input, data: input.value });
+      },
+      comeBack() { document.hasFocus = () => true; },
+    });
+  };
+  const press = (action, dataset = {}) => {
+    page.wait(1000);
+    route.handleNotesAction({ dataset: { notesAction: action, ...dataset }, closest: () => null, matches: () => false });
+  };
+  const write = (night, value) => {
+    const key = findGameRole(player()[field], page.current()).id === "r131" ? "nominee" : "seat";
+    assert.ok(own.updatePlayerDraftRoleInfo(id, "target", 0, key, value, { phaseType: "night", phaseNumber: night }));
+    own.persistPlayerDraft(id);
+  };
+  if (isBlank) focus().type("f").type("法官").leave();
+  else if (!traveller) focus().type(name).leave();
+  assert.equal(player()[field], name);
+  write(1, "5");
+  if (!traveller) write(2, "6");
+  const nights = traveller ? 1 : 2;
+
+  const records = (item = player()) => (item.roleInfo?.records || []).filter((row) => Object.keys(row.targetEntries[0] || {}).length).length;
+  const timeline = () => page.current().dayRecords.flatMap((day) => day.abilityRecords).filter((item) => item.playerId === id).map((item) => item.roleName);
+  const at = { phaseType: "night", phaseNumber: 2 };
+  /** 名字、记录、时间线，还有推理和回放读到的。 */
+  const look = () => {
+    const seen = (players) => { const item = players.find((one) => one.seat === player().seat); return [item.claim, records(item)]; };
+    return copy({
+      name: player()[field], role: player().roleInfo.roleId, records: records(), timeline: timeline(),
+      deduction: seen(replay.buildDeductionInput(page.current(), { roles }).players),
+      replay: seen(replay.restorePhase(page.current(), { at, roles }).players),
+      shared: seen(replay.publicPhase(page.current(), roles, at).players),
+    });
+  };
+  /** 刷新页面以后存着的那一局。 */
+  const reopen = () => {
+    route.saveTypedName();
+    page.notes.flushNotesState();
+    const stored = readStoredNotes({ getItem: (key) => window.localStorage.getItem(key) }).games.find((game) => game.id === page.current().id);
+    const game = page.notes.normalizeGame(copy(stored), 0);
+    const item = game.players.find((one) => one.id === id);
+    return [item[field], item.roleInfo.roleId, records(item)];
+  };
+  /** 页面画过几次。 */
+  let drawn = 0;
+  let html = page.app.innerHTML;
+  Object.defineProperty(page.app, "innerHTML", { get: () => html, set: (value) => { html = value; drawn += 1; } });
+  return { ...page, draws: () => drawn, route, id, field, isStory, player, focus, press, write, look, reopen, records, timeline, nights };
+}
+
+const WHO = [["玩家", "player"], ["说书人", "storyteller"]];
+
+for (const [who, mode] of WHO) {
+  for (const [seat, letters] of [["小恶魔", IMP], ["法官", JUDGE], ["法官，后填", JUDGE]]) {
+    test(`${who}：${seat}用拼音重打一遍同一个名字，途中和打完以后对局一个字都不变`, async (t) => {
+      const page = await open(t, mode, seat);
+      const before = page.look();
+      assert.deepEqual([before.records, before.timeline.length], [page.nights, page.nights]);
+      // 刚带着角色入座的旅行者，声明历史要到重新打开才有，记录在那之前不进推理。
+      if (!page.isStory && page.player().claimHistory) assert.deepEqual(before.deduction, [letters.at(-1), page.nights]);
+      const game = JSON.stringify(page.current());
+      const undone = (await page.load("notes/notes-history.js")).history.changes();
+
+      // 报告组字的输入法，和不报告的。
+      for (const isComposing of [true, false]) {
+        const input = page.focus();
+        for (const text of letters) {
+          input.type(text, isComposing && text !== letters.at(-1));
+          assert.deepEqual(page.look(), before, text);
+          assert.deepEqual(page.reopen(), [before.name, before.role, page.nights], `${text}，刷新`);
+        }
+        const drawn = page.draws();
+        input.leave();
+        assert.equal(JSON.stringify(page.current()), game, "名字没变，什么都不写，也不算改过");
+        assert.equal(page.draws(), drawn, "也不重画：重画会让离开时按下的那个按钮点不中");
+      }
+      assert.equal((await page.load("notes/notes-history.js")).history.changes(), undone, "没有多出可撤销的一步");
+      assert.deepEqual(page.reopen(), [before.name, before.role, page.nights]);
+      await nextTask();
+    });
+  }
+
+  test(`${who}：真的换成另一个角色，离开输入框时才清空，和原来一样`, async (t) => {
+    for (const [seat, letters, roleId] of [["小恶魔", ["z", "zhan", "zhan'bu'shi", "占卜师"], "r006"], ["法官", ["g", "guan'yuan", "官员"], "r124"], ["小恶魔", ["s", "sp", "spy"], "r018"]]) {
+      const page = await open(t, mode, seat);
+      const before = page.look();
+      const input = page.focus();
+      for (const text of letters) assert.deepEqual((input.type(text), page.look()), before, text);
+      input.leave();
+      const { name, role, records } = page.look();
+      assert.deepEqual([name, role, records], [letters.at(-1), roleId, 0]);
+      if (!page.isStory) {
+        const [first, second, ...more] = page.player().claimHistory;
+        assert.deepEqual([first.role, first.roleInfo.records.length, second.role, more.length], [seat, page.nights, letters.at(-1), 0], "原来的进了声明历史");
+      }
+      assert.deepEqual(page.reopen(), [letters.at(-1), roleId, 0]);
+      page.press("undo");
+      assert.deepEqual(page.look(), before, "撤销一次就回来");
+    }
+  });
+
+  test(`${who}：打英文名照样认得出来；同一个角色的英文名，记录还是他的`, async (t) => {
+    const page = await open(t, mode);
+    const before = page.look();
+    // 手机上的英文键盘也报告组字，离开时还没结束。
+    for (const isComposing of [false, true]) {
+      const input = page.focus();
+      for (const text of ["i", "im", "imp"]) input.type(text, isComposing);
+      input.leave({ isComposing });
+      const { name, role, records, timeline, deduction } = page.look();
+      assert.deepEqual([name, role, records, timeline.length], ["imp", "r021", 2, 2]);
+      if (!page.isStory) assert.deepEqual([deduction, page.player().claimHistory.length], [["imp", 2], 1], "还是那一条声明，推理也读得到");
+      await nextTask();
+      page.focus().type("小恶魔").leave();
+      assert.deepEqual(page.look(), before);
+    }
+    page.focus().type("占卜师").leave();
+    page.focus().type("i").type("imp").leave();
+    assert.deepEqual([page.look().name, page.look().role, page.look().records], ["imp", "r021", 0]);
+    // 一两个字母的英文名也行，只要不是没上屏的拼音：没有组字，或者按回车让字母上了屏。
+    page.focus().type("p").type("po").leave();
+    assert.deepEqual([page.look().name, page.look().role], ["po", "r047"]);
+    const entered = page.focus().type("x", true);
+    page.route.noteComposition({ type: "compositionend", target: entered, data: "x" });
+    await nextTask();
+    entered.leave();
+    assert.deepEqual([page.look().name, page.look().role], ["x", "r4029"]);
+  });
+
+  test(`${who}：拼音还没上屏就点了别处，当作没改；接着撤销、换一局、按按钮，记录都在`, async (t) => {
+    const page = await open(t, mode);
+    const before = page.look();
+    const game = page.current();
+    for (const letters of ["x", "f", "xi", "xiao'e'mo"]) {
+      const input = page.focus().type(letters, true);
+      const drawn = page.draws();
+      input.leave({ isComposing: true });
+      assert.deepEqual([input.value, page.draws()], ["小恶魔", drawn], "框里换回原来的名字，不重画");
+      assert.deepEqual(page.look(), before, letters);
+      await nextTask();
+    }
+
+    // 撤销和座位上的按钮不让输入框失去焦点：退掉的只是正在打的字，不是上一夜的记录。
+    page.focus().type("x", true);
+    page.press("undo");
+    assert.deepEqual(page.look(), before);
+    page.press("undo");
+    assert.equal(page.look().records, 1, "再按一次才退前一步");
+    page.press("redo");
+    assert.deepEqual(page.look(), before);
+    page.focus().type("x", true);
+    page.press("cycle-player-field", { playerId: page.id, field: "condition" });
+    assert.deepEqual([page.look().name, page.look().records], ["小恶魔", 2]);
+    assert.notEqual(page.player().condition, "unknown", "按钮照样管用");
+
+    const other = page.notes.createGameFromSetup({ scriptMode: "free", playerCount: 7, mode });
+    page.state.notes.games.push(other);
+    page.focus().type("x", true).leave({ isComposing: true });
+    page.press("go-home");
+    page.press("open-game", { gameId: other.id });
+    assert.equal(page.current().id, other.id);
+    page.press("open-game", { gameId: game.id });
+    assert.deepEqual([page.look().name, page.look().role, page.look().records], ["小恶魔", "r021", 2]);
+  });
+
+  test(`${who}：没离开输入框就点按钮，打好的名字先写进去；撤销以后，输入框移走时的 change 不再写一遍`, async (t) => {
+    const page = await open(t, mode);
+    const before = page.look();
+    const input = page.focus().type("占卜师");
+    page.press("cycle-player-field", { playerId: page.id, field: "condition" });
+    assert.deepEqual([page.look().name, page.look().records], ["占卜师", 0]);
+    document.activeElement = null;
+    page.route.handleNotesFieldChange(input, true);
+    // 焦点没离开过，0.9 秒以内的两下算同一步（notes-history.js）。
+    page.press("undo");
+    if (page.look().name !== before.name) page.press("undo");
+    assert.deepEqual(page.look(), before);
+
+    const next = page.focus().type("占卜师");
+    page.press("undo");
+    assert.deepEqual(page.look(), before, "撤销的是刚打的名字");
+    document.activeElement = null;
+    page.route.handleNotesFieldChange(next, true);
+    page.route.handleNotesFieldLeave(next);
+    assert.deepEqual(page.look(), before);
+  });
+
+  test(`${who}：切到别的窗口再回来接着打，只有字母和没打完的都不算；已经是一个角色的名字就写进去`, async (t) => {
+    const page = await open(t, mode);
+    const before = page.look();
+    const input = page.focus();
+    for (const [text, isComposing] of [["x", true], ["x", false], ["", false], ["小", false]]) {
+      input.type(text, isComposing).goAway({ isComposing });
+      assert.deepEqual(page.look(), before, text);
+      assert.deepEqual(page.reopen(), ["小恶魔", "r021", 2], `${text}，页面就此关掉`);
+      input.comeBack();
+      await nextTask();
+    }
+    input.type("小恶魔").leave();
+    assert.deepEqual(page.look(), before);
+
+    // 没上屏的 x 留在框里，回来以后没再打字就离开：浏览器不再报告 change，也不当成 X先生。
+    const left = page.focus().type("x", true);
+    left.goAway({ isComposing: true });
+    left.comeBack();
+    await nextTask();
+    left.leave({ hasChange: false });
+    assert.deepEqual([page.look(), left.value], [before, "小恶魔"]);
+
+    // 回来以后接着打完的算数；打回原来的名字，离开时也不重画（重画会吞掉这一下点按）。
+    const more = page.focus().type("x", true);
+    more.goAway({ isComposing: true });
+    more.comeBack();
+    await nextTask();
+    more.type("占卜师").leave();
+    assert.deepEqual([page.look().name, page.look().records], ["占卜师", 0]);
+    page.press("undo");
+    assert.deepEqual(page.look(), before);
+    const drawn = page.draws();
+    page.focus().type("x").type("小恶魔").leave({ hasChange: false });
+    assert.deepEqual([page.look(), page.draws()], [before, drawn]);
+
+    // 自己打的 imp、占卜师都算数。
+    const typed = page.focus().type("imp");
+    typed.goAway();
+    assert.deepEqual(page.look(), before);
+    typed.comeBack();
+    typed.leave({ hasChange: false });
+    assert.deepEqual([page.look().name, page.look().records], ["imp", 2]);
+    page.focus().type("占卜师").goAway();
+    assert.deepEqual([page.look().name, page.look().records], ["占卜师", 0]);
+
+    // 切到后台时先存下来，页面没有重画：离开输入框时补上。
+    const saved = page.focus().type("小恶魔");
+    page.route.saveTypedName();
+    assert.equal(page.look().name, "小恶魔");
+    const count = page.draws();
+    saved.leave();
+    assert.equal(page.draws(), count + 1);
+  });
+
+  test(`${who}：在弹层里也一样；名字当时就写进去，页面等这一下点按过去再重画，切走窗口时不重画`, async (t) => {
+    const page = await open(t, mode);
+    const before = page.look();
+    const inSheet = () => page.focus(undefined, undefined, true);
+
+    const away = inSheet().type("x", true);
+    const drawn = page.draws();
+    away.goAway({ isComposing: true });
+    await nextTask();
+    assert.deepEqual([page.look(), page.draws(), away.value], [before, drawn, "x"], "框还在用，重画会把它换掉");
+    away.comeBack();
+    away.type("x", true).leave({ isComposing: true });
+    assert.deepEqual([page.look(), away.value], [before, "小恶魔"]);
+    await nextTask();
+    assert.deepEqual(page.look(), before);
+
+    const count = page.draws();
+    inSheet().type("占卜师").leave();
+    assert.deepEqual([page.look().name, page.look().records, page.draws()], ["占卜师", 0, count]);
+    await nextTask();
+    assert.equal(page.draws(), count + 1);
+    page.press("undo");
+    assert.deepEqual(page.look(), before);
+
+    // 弹层里的按钮不让输入框失去焦点。
+    inSheet().type("占卜师");
+    page.press("cycle-player-field", { playerId: page.id, field: "condition" });
+    assert.deepEqual([page.look().name, page.look().records], ["占卜师", 0]);
+  });
+
+  test(`${who}：打着字按返回键去了别的页面，打好的名字写进去，没上屏的拼音不写`, async (t) => {
+    const page = await open(t, mode);
+    const before = page.look();
+    // 还在这一页里（补上或退掉自己的一条历史记录）：接着打。
+    const { enterNotesBack, leaveNotesBack } = await page.load("notes/notes-back.js");
+    window.history = { state: { notesLevel: 1 }, pushState() {}, replaceState() {}, go() {} };
+    enterNotesBack({ goToList() {}, reopen() {} });
+    page.focus().type("占卜师");
+    assert.equal(page.route.handleNotesPop(), true);
+    assert.deepEqual(page.look(), before);
+    await nextTask();
+    leaveNotesBack();
+
+    page.focus().type("x", true);
+    window.location.pathname = "/roles";
+    assert.equal(page.route.handleNotesPop(), false);
+    assert.deepEqual(page.look(), before);
+    page.focus().type("占卜师");
+    assert.equal(page.route.handleNotesPop(), false);
+    assert.deepEqual([page.look().name, page.look().records], ["占卜师", 0]);
+  });
+
+  test(`${who}：离开页面时，打好的名字存下来，只有字母的不存`, async (t) => {
+    const page = await open(t, mode);
+    page.focus().type("imp");
+    assert.deepEqual(page.reopen(), ["小恶魔", "r021", 2]);
+    document.activeElement = null;
+    page.focus().type("占卜师");
+    assert.deepEqual(page.reopen(), ["占卜师", "r006", 0]);
+  });
+
+  test(`${who}：空着的座位照旧边打边存；清空过名字、还留着记录的不算空着`, async (t) => {
+    const page = await open(t, mode);
+    const empty = page.current().players.find((player) => player.seat === 5);
+    const input = page.focus({ playerId: empty.id, field: page.field }, "");
+    for (const text of ["c", "chu", "厨师"]) {
+      input.type(text);
+      assert.equal(page.current().players.find((player) => player.id === empty.id)[page.field], text);
+    }
+    const drawn = page.draws();
+    input.leave();
+    assert.equal(page.draws(), drawn + 1, "角色的那几栏要画出来");
+    const lookEmpty = (seat) => page.current().players.find((player) => player.seat === seat)[page.field];
+    // 空座位上没上屏的拼音也和以前一样留着，可以撤销。
+    const letters = page.focus({ playerId: page.current().players.find((player) => player.seat === 6).id, field: page.field }, "");
+    letters.type("c", true);
+    assert.equal(lookEmpty(6), "c");
+    page.press("undo");
+    assert.deepEqual([lookEmpty(5), lookEmpty(6)], ["厨师", ""]);
+
+    // 写着的不是哪个角色的名字，也不算空着。
+    const known = page.focus({ playerId: empty.id, field: page.field }, "厨师");
+    known.type("路人").leave();
+    page.current().players.find((player) => player.seat === 5).roleInfo = page.notes.createEmptyRoleInfo();
+    const stranger = page.focus({ playerId: empty.id, field: page.field }, "路人");
+    for (const text of ["c", "chu"]) assert.deepEqual([stranger.type(text), lookEmpty(5)].slice(1), ["路人"], text);
+    stranger.type("厨师").leave();
+    assert.equal(lookEmpty(5), "厨师");
+
+    page.focus().type("").leave();
+    assert.deepEqual([page.look().name, page.look().records], ["", 2]);
+    const again = page.focus();
+    for (const text of IMP) assert.deepEqual([again.type(text), page.look().records, page.look().role, page.look().name].slice(1), [2, "r021", ""], text);
+    again.leave();
+    assert.deepEqual([page.look().name, page.look().records, page.look().timeline.length], ["小恶魔", 2, 2]);
+  });
+}
+
+test("玩家：声明历史里的「纠正角色」也一样，拼音没上屏、切走窗口都不算改", async (t) => {
+  for (const isMain of [true, false]) {
+    const page = await open(t, "player");
+    if (!isMain) page.focus().type("占卜师").leave();
+    const claim = () => page.player().claimHistory[0];
+    const records = () => page.records(isMain ? page.player() : claim());
+    const correct = () => page.focus({ owner: page.id, claimKey: claim().id, claimField: "role" }, claim().role);
+    const before = JSON.stringify(page.current());
+
+    const input = correct();
+    for (const text of IMP) input.type(text, text !== "小恶魔");
+    input.leave();
+    correct().type("x", true).leave({ isComposing: true });
+    await nextTask();
+    const left = correct().type("x", true);
+    left.goAway({ isComposing: true });
+    left.comeBack();
+    await nextTask();
+    left.leave({ hasChange: false });
+    assert.equal(JSON.stringify(page.current()), before);
+
+    correct().type("i").type("imp").leave();
+    assert.deepEqual([claim().role, records()], ["imp", 2]);
+    correct().type("z").type("占卜师").leave();
+    assert.deepEqual([claim().role, records()], ["占卜师", 0]);
+  }
+});
+
+test("玩家：座位上现在没有声明时，纠正以前的一条也是离开时才改", async (t) => {
+  const page = await open(t, "player");
+  const player = page.player();
+  Object.assign(player, { claim: "", roleInfo: page.notes.createEmptyRoleInfo() });
+  player.claimHistory[0].withdrawnPhase = { phaseType: "day", phaseNumber: 1 };
+  const before = JSON.stringify(page.current());
+  const input = page.focus({ owner: page.id, claimKey: player.claimHistory[0].id, claimField: "role" }, "小恶魔");
+  for (const text of ["z", "zhan", "占卜师"]) assert.deepEqual([input.type(text), JSON.stringify(page.current())].slice(1), [before], text);
+  input.leave();
+  assert.deepEqual([page.player().claimHistory[0].role, page.player().claim], ["占卜师", ""]);
+});
+
+test("说书人：重打同一个真实身份，自己选的真实阵营留着", async (t) => {
+  const page = await open(t, "storyteller");
+  page.route.handleNotesFieldChange(page.focus({ playerId: page.id, field: "trueAlignment" }, "good"), true);
+  assert.deepEqual([page.player().trueAlignment, page.player().trueAlignmentManual], ["good", true]);
+  const input = page.focus();
+  for (const text of IMP) input.type(text);
+  input.leave();
+  assert.deepEqual([page.player().trueAlignment, page.player().trueAlignmentManual], ["good", true]);
+});
+
+test("名字定没定下来：窗口没有焦点、输入框也已经不在用，算定下来了；处理过一次的不再处理，再打过字的除外", async (t) => {
+  const page = await open(t, "player");
+  const { endTyping, holdTyping } = await page.load("notes/notes-name-typing.js");
+  const target = { value: "x", dataset: {} };
+  holdTyping(target, true);
+  document.hasFocus = () => false;
+  document.activeElement = target;
+  assert.equal(endTyping(target, "小恶魔", () => true), "waiting");
+  document.activeElement = null;
+  assert.equal(endTyping(target, "小恶魔", () => true), "settled");
+  assert.equal(endTyping(target, "小恶魔", () => true), "handled", "撤销以后浏览器又报告一次");
+  holdTyping(target, true);
+  assert.equal(endTyping(target, "小恶魔", () => true), "settled");
+});
+
+test("哪些字母算没上屏的拼音：单个音节、它的开头、两个声母的简拼，用撇号或空格隔开；英文名不算", async (t) => {
+  const page = await open(t, "player");
+  const { endTyping, holdTyping, noteComposition } = await page.load("notes/notes-name-typing.js");
+  const verdict = (text) => {
+    const target = { value: text, dataset: {} };
+    holdTyping(target, true);
+    noteComposition({ type: "compositionupdate", target, data: text });
+    return endTyping(target, "小恶魔", () => true);
+  };
+  for (const text of ["x", "si", "po", "la", "gh", "th", "b", "f", "gz", "xz", "mj", "wd", "que", "yan", "zhuang", "lv", "er", "xiao'e'mo", "xiao e mo"]) {
+    assert.equal(verdict(text), "dropped", text);
+  }
+  for (const text of ["imp", "spy", "monk", "chef", "judge", "X", "占卜师", "小恶魔 "]) assert.notEqual(verdict(text), "dropped", text);
+});

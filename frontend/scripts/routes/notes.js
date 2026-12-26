@@ -4,9 +4,9 @@
 // scripts/routes/<name>.js belongs to the route /<name>), so opening /notes directly still fetches
 // everything in one round.
 
-import { goToGameList, handleNotesAction as runNotesAction, handleNotesFieldChange as applyFieldChange, handleSetupScriptImportFile } from "../notes-actions.js";
+import { commitTypedName, goToGameList, handleNotesAction as runNotesAction, handleNotesFieldChange as applyFieldChange, handleSetupScriptImportFile } from "../notes-actions.js";
 import { ensureNotesState, findGuestCopy, getGuestGame, getNotesSpaceId, importGuestGame, onNotesSaved, onNotesSpaceChange, onNotesUnreadChange, prepareNotesSetup } from "../notes-state.js";
-import { enterNotesBack, getEntryLevel, handleNotesPop, leaveNotesBack, reopenLastScreen, scheduleNotesBack } from "../notes/notes-back.js";
+import { enterNotesBack, getEntryLevel, handleNotesPop as popNotesScreen, leaveNotesBack, reopenLastScreen, scheduleNotesBack } from "../notes/notes-back.js";
 import { initCloudSync, onCloudChange, takeCloudDataChange } from "../notes/notes-cloud.js";
 import { handleCloudFormSubmit } from "../notes/notes-cloud-actions.js";
 import { refreshCloudPanel } from "../notes/notes-cloud-render.js";
@@ -14,6 +14,7 @@ import { clearIncomingShare, closeSharePanel, loadIncomingShare, onShareChange, 
 import { refreshSharePanel } from "../notes/notes-share-render.js";
 import { releaseNotesSheet, syncNotesSheet } from "../notes/notes-sheet.js";
 import { keepNotesStorage } from "../notes/notes-storage-usage.js";
+import { isNameInput, isTyping, noteComposition } from "../notes/notes-name-typing.js";
 import { deleteSavedGames, openGameById, selectSetupScript, toggleGameFavorite } from "../notes/notes-game-actions.js";
 import { renderNotesPage } from "../notes/notes-shell.js";
 import { enterNotes, roomToReopen } from "../rooms/status.js";
@@ -22,9 +23,9 @@ import { state } from "../state.js";
 export {
   deleteSavedGames,
   handleCloudFormSubmit,
-  handleNotesPop,
   handleSetupScriptImportFile,
   leaveNotesBack,
+  noteComposition,
   releaseNotesSheet,
   toggleGameFavorite,
 };
@@ -46,20 +47,33 @@ function applyWaitingChange() {
 
 // The buttons of the sheet leave the focus in the field (router.js), so what was just typed there has reported no
 // change yet, and the button's own redraw would drop it. Some browsers report it while that field is being removed.
+// So do those of a 玩家 list row and of the storyteller's seats, where only a name is still to be saved. Returns whether
+// it was a name that is not to be saved (commitTypedName).
 function commitTypedText() {
   const field = document.activeElement;
-  if (!field?.matches?.(SHEET_TEXT) || field.value === field.defaultValue) return;
+  if (!field?.matches || field.value === field.defaultValue) return false;
+  const isDropped = isNameInput(field) && commitTypedName(field) === "dropped";
+  if (!field.matches(SHEET_TEXT)) return isDropped;
   isCommitting = true;
   try {
     applyFieldChange(field, true);
   } finally {
     isCommitting = false;
   }
+  return isDropped;
+}
+
+/** The page is about to go, or may be closed without another word: a name that is already a character's is saved. */
+export function saveTypedName() {
+  const field = document.activeElement;
+  if (isNameInput(field) && isTyping(field)) commitTypedName(field, true);
 }
 
 export function handleNotesFieldChange(target, refreshInterface = false) {
   if (isCommitting) return;
   applyWaitingChange();
+  // Now, not after the wait: whether the name is final shows only at this moment, and the page may be gone by then.
+  if (refreshInterface && isNameInput(target) && !["settled", "handled"].includes(commitTypedName(target))) return;
   if (refreshInterface && target.matches?.(SHEET_TEXT)) {
     waitingChange = { target, timer: setTimeout(applyWaitingChange, 0) };
     return;
@@ -67,10 +81,27 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
   applyFieldChange(target, refreshInterface);
 }
 
+/** The focus has left a field. A name still waiting there reports no change if the window was away in between. */
+export function handleNotesFieldLeave(target) {
+  if (!isCommitting && isNameInput(target) && isTyping(target)) handleNotesFieldChange(target, true);
+}
+
 export function handleNotesAction(button) {
   applyWaitingChange();
-  commitTypedText();
+  // 撤销 takes back the letters just typed. They are not in the game: the step before them stays.
+  if (commitTypedText() && button.dataset.notesAction === "undo") {
+    renderNotesPage();
+    return;
+  }
   runNotesAction(button);
+}
+
+/** See notes-back.js. When the address leads to another page, a name still being typed is saved first. */
+export function handleNotesPop() {
+  const isInside = popNotesScreen();
+  const field = document.activeElement;
+  if (!isInside && isNameInput(field) && isTyping(field)) commitTypedName(field);
+  return isInside;
 }
 
 // The browser's forward button, from the saved-games list back to what was open.

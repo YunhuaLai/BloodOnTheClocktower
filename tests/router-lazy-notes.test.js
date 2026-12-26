@@ -29,6 +29,9 @@ export function handleNotesPop() { return Boolean(globalThis.__notesRoute.isInne
 export function leaveNotesBack() { globalThis.__notesRoute.leaves = (globalThis.__notesRoute.leaves || 0) + 1; }
 export function handleNotesAction() {}
 export function handleNotesFieldChange() {}
+export function handleNotesFieldLeave(target) { globalThis.__notesRoute.typing?.push(["leave", target]); }
+export function noteComposition(event) { globalThis.__notesRoute.typing?.push([event.type, event.target]); }
+export function saveTypedName() { globalThis.__notesRoute.save?.(); }
 export function handleNotesImportFile() {}
 export function toggleGameFavorite() {}
 export function deleteSavedGames() {}
@@ -58,7 +61,11 @@ async function loadRouter(t, { withRoute = true } = {}) {
   };
   global.document = {
     title: "",
-    addEventListener: (type, listener) => { listeners[type] = listener; },
+    // Other modules listen to some of these events too.
+    addEventListener: (type, listener) => {
+      const previous = listeners[type];
+      listeners[type] = (event) => { previous?.(event); listener(event); };
+    },
     body: { classList: { toggle: () => {} } },
     querySelector: (selector) => (selector === "#app" ? app : null),
     querySelectorAll: () => [],
@@ -142,6 +149,53 @@ test("a step of the back button inside /notes is not a page change: nothing is d
   await pop();
   await waitUntil(() => calls.releases === 1);
   assert.deepEqual([stopped, calls.leaves], [1, 1]);
+});
+
+test("the notes page hears of a name being typed and left; it is saved before the page goes", async (t) => {
+  const { router, calls, listeners, routeFile, state } = await loadRouter(t);
+  const target = { closest: () => null };
+  const compositions = ["compositionstart", "compositionupdate", "compositionend"];
+  // Before the module is there, nothing is asked of it.
+  for (const type of [...compositions, "focusout", "visibilitychange", "window:pagehide"]) listeners[type]({ type, target });
+
+  window.location.pathname = "/notes";
+  await router.renderRoute();
+  calls.typing = [];
+  for (const type of compositions) listeners[type]({ type, target });
+  listeners.focusout({ target });
+  assert.deepEqual(calls.typing, [...compositions.map((type) => [type, target]), ["leave", target]]);
+
+  const notes = await import(pathToFileURL(path.join(path.dirname(path.dirname(routeFile)), "notes-state.js")).href);
+  notes.ensureNotesState();
+  notes.flushNotesState();
+  let writes = 0;
+  const { setItem } = window.localStorage;
+  window.localStorage.setItem = (key, value) => { writes += 1; setItem(key, value); };
+  calls.save = () => {
+    state.notes.games.push(notes.createGameFromSetup({ scriptMode: "free", playerCount: 7 }));
+    notes.saveNotesState();
+  };
+  const isWritten = (type, visibilityState) => {
+    writes = 0;
+    document.visibilityState = visibilityState;
+    listeners[type]({ type });
+    return writes > 0;
+  };
+  assert.equal(isWritten("visibilitychange", "visible"), false);
+  assert.equal(isWritten("visibilitychange", "hidden"), true, "the phone may close a page in the background");
+  assert.equal(isWritten("window:pagehide", "hidden"), true);
+});
+
+test("撤销 and the buttons next to a typed name leave the focus in the field: a change would redraw the page before the click", async (t) => {
+  const { listeners } = await loadRouter(t);
+  const isKept = (matching) => {
+    let kept = false;
+    const target = { closest: (selector) => (selector.split(", ").includes(matching) ? target : null) };
+    listeners.mousedown({ target, preventDefault: () => { kept = true; } });
+    return kept;
+  };
+  for (const selector of ['[data-notes-action="undo"]', ".notes-overview-row button", ".notes-player-sheet button"]) assert.equal(isKept(selector), true, selector);
+  assert.equal(isKept('[data-notes-action="go-home"]'), false);
 });
 
 test("a notes module that cannot be loaded gives a Chinese message and a way back, not a blank page", async (t) => {

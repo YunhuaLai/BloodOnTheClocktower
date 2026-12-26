@@ -64,6 +64,7 @@ npm run validate:data
 - `frontend/scripts/achievements/`：成就系统。`catalog.js` 是成就定义和纯计算（胜负口径与 `statistics/summary.js` 一致），`store.js` 读写成长档案（localStorage 键 `player-profile:v1:<空间>:club`，含每日推理、角色图鉴、解锁日期 `unlocked`、已看过 `seen`），`render.js` 是「我的」页的成就墙，`notify.js` 在新建 / 结束对局、保存结算、解开每日推理后重算并弹出解锁提示。解锁永久保留，新增成就只需在 `ACHIEVEMENTS` 里加一条
 - `frontend/scripts/error-report.js`：没被接住的 JS 报错，和代码接住了但用户的页面没能打开或没有结果的失败（在接住的地方调 `reportCaught(error)`，写成单独一句），发到 Supabase 的 `client_errors` 表给站长看（`docs/client-errors.md`）。`index.html` 在 `main.js` 前面单独引入它，入口没跑起来时也在；每个页面都加载，保持小。**只发认得出的东西**：消息只留 `MESSAGES` 里的句式，堆栈只留本站脚本的位置，地址只留页面表里的；要多记一种消息就往 `MESSAGES` 里加，不要放宽清洗规则
 - `frontend/scripts/puzzle/`：每日推理（`/puzzle`，页面在 `routes/puzzle.js`），用暗流涌动的角色出的逻辑题，一天一道。`puzzle-bank.js` 是提前出好的题库，一行一道，写法见 `puzzle-format.js`；第 1 题对着 `puzzle-days.js` 的 `FIRST_DAY`，周一到周日越来越难，用完从头再来。**题库只能在用完之前往后加，`FIRST_DAY` 和已有的行不能改**，不然做过的题对不上日期；加题用 `npm run puzzles:generate`，见 `scripts/README.md`。答案、提示和讲解都由 `puzzle-solver.js` 现算，不存在题库里。规则有争议的地方求解器一律算说得通，出题时一律避开，所以怎么判答案都只有一个；玩法说明里的规则（`puzzle-view.js` 的 `renderBrief`）和求解器的要一致；改了求解器，题库里每道题仍须只有一个答案（`tests/puzzle-solver.test.mjs` 会查，并用另一份暴力枚举核对）。做题进度存在成长档案的 `puzzles` 里，当天解开的日子记进 `days`（连续天数只看它，补做的不算）。首页每次都加载 `puzzle-card.js`，它和 `achievements/store.js` 不能引用题库、求解器或 `achievements/catalog.js`
+- `frontend/scripts/notes/notes-name-typing.js`：改名字的输入框（自称、真实身份、「纠正角色」）什么时候写进对局。座位上已经有名字或记录时，打字途中对局里什么都不动，名字定下来才由 `notes-actions.js` 的 `commitTypedName` 写一次（拼音打「小恶魔」会途经 `x`，那是「X先生」的英文名，一路写进去会清空他的夜间记录）；新增这类输入框时把它加进 `isNameInput`，不要自己在 `input` 事件里写
 - `frontend/scripts/notes-state.js`：笔记数据的读写入口（决定保存什么）。空间键 `botc-game-notes-v3:<空间>` 只是索引；旧键 `botc-game-notes-v1` / `v2` 只作只读迁移来源，见 `docs/notes-version-rollout.md`
 - `frontend/scripts/notes/notes-storage.js`：对局在本机放在哪里（外层格式 4）。每局正文单独一个键、写下后不再改，先写正文再写索引，不在玩的对局搬进 IndexedDB（`notes-cold-store.js`）；`notes-pack.js` 无损去重阶段快照；`notes-storage-usage.js` 是「我的」页的用量卡片和持久存储申请。不要绕过它直接读写空间键；测试里读存着的对局用 `tests/fixtures/stored-notes.js`
 - `frontend/scripts/notes/notes-cloud-digest.js`：云同步比较对局用的摘要，按内容缓存。对局在内存里是就地改的，所以缓存每次取用都和现在的内容核对，不靠「改了要通知」；拿摘要去决定覆盖或上传时用 `{ full: true }`（连快照内容一起核对）。摘要的算法在 `notes-cloud-merge.js` 的 `gameContentChunks`，**算出来的值不能变**：云端和各设备的基线都是用它算的，变了每一局都会显得改过。耗时的部分用 `notes-pace.js` 分段、段间让出主线程；分段之后到写入之前的判断必须一口气做完（中间不能 `await`），并重新核对账号和内容。改这里后用 `scripts/measure-notes-sync.js` 量前后耗时
@@ -77,7 +78,7 @@ npm run validate:data
 
 - 文件名 `id-中文名.yaml` 只为方便人工阅读，程序只依赖文件内的 `id`
 - 原英文标识保存在 `englishName`
-- 对局里存的是角色的**名字**。给角色改名时把旧名字写进 `formerNames`（在 `/api/catalog` 里，页面上不显示），不然旧对局认不出他，每晚的记录会在下一次编辑时清空。不同板子的角色可以同名，同一个板子里不行
+- 对局里存的是角色的**名字**。给角色改名时把旧名字写进 `formerNames`（在 `/api/catalog` 里，页面上不显示），不然旧对局认不出他，看不到他的记录，推理也不算他。不同板子的角色可以同名，同一个板子里不行
 - 修改 YAML 后：`npm run validate:data` → `npm run build`
 - 传奇角色在夜间向导里有自己的步骤（没有玩家、只有提醒，夜序里相邻的合成一屏）：排进板子的 `nightOrder`、写好夜间提醒，还要在 `fabledIds` 里，否则分配角色后不显示
 - 改了角色能力结构后，考虑跑 `ability-terms:check`、`ability-semantics:check`、`deduction:check`

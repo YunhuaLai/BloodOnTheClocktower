@@ -53,6 +53,14 @@ export function commitClaim(game,player,input,finished) {
     setClaim(game,player,mainClaim(player)?.role || "");
     return;
   }
+  const current = mainClaim(player);
+  if (role && current && isSameGameRole(current.role,role,game)) {
+    // Another way to write the same role (imp): still this claim. The records point to it by its id.
+    player.claimHistory = historyFor(player);
+    mainClaim(player).role = role;
+    setClaim(game,player,role);
+    return;
+  }
   if (role) {
     const claim = addClaim(game,player,role);
     if (!finished) sessions.set(input,claim);

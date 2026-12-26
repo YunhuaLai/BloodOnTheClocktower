@@ -1,7 +1,9 @@
 import { markReview } from "./notes/notes-review.js";
 import { announceAchievements } from "./achievements/notify.js";
 import { saveConversation } from "./notes/notes-conversations.js";
-import { commitClaim, editClaim } from "./notes/notes-claim-history.js";
+import { commitClaim, editClaim, historyFor } from "./notes/notes-claim-history.js";
+import { endTyping, holdTyping, isNameInput } from "./notes/notes-name-typing.js";
+import { findTypedRole } from "./notes/notes-role-info-owner.js";
 import { editFact } from "./notes/notes-fact-controls.js";
 import { captureSummaries } from "./notes/notes-phase-summary.js";
 import { savePhase } from "./notes/notes-replay.js";
@@ -91,6 +93,45 @@ export async function handleSetupScriptImportFile(target) {
   document.querySelector("#setupScriptImportResult")?.scrollIntoView?.({ block: "nearest" });
 }
 
+const getPlayerOf = ({ dataset }, game = getActiveGame()) =>
+  game?.players.find(({ id }) => id === (dataset.owner || dataset.playerId));
+
+function writePlayerName(player, target, finished) {
+  const { field } = target.dataset;
+  if (field === "claim") {
+    commitClaim(getActiveGame(), player, target, finished);
+    updatePlayerField(player.id, "claim", player.claim);
+  } else {
+    updatePlayerField(player.id, field, target.value);
+  }
+  persistPlayerDraft(player.id);
+}
+
+function typeName(target) {
+  const player = getPlayerOf(target);
+  if (!player) return;
+  const { claimField, field } = target.dataset;
+  const isHeld = holdTyping(target, claimField || player[field] || player.roleInfo?.roleId);
+  if (!isHeld) writePlayerName(player, target, false);
+}
+
+/**
+ * The name typed into `target` is written into the game if it is final (notes-name-typing.js); the page is not drawn
+ * again. Returns the verdict of endTyping, "" for a seat that is no longer there.
+ */
+export function commitTypedName(target, isLeaving = false) {
+  const game = getActiveGame();
+  const player = getPlayerOf(target, game);
+  if (!player) return "";
+  const { claimField, claimKey, field } = target.dataset;
+  const name = claimField ? historyFor(player).find(({ id }) => id === claimKey)?.role : player[field];
+  const verdict = endTyping(target, name || "", (text) => Boolean(findTypedRole(text, game)), isLeaving);
+  if (verdict !== "settled") return verdict;
+  if (claimField) writeClaimEdit(game, target);
+  else writePlayerName(player, target, true);
+  return verdict;
+}
+
 export function handleNotesFieldChange(target, refreshInterface = false) {
   if (timerSetting(target)) return;
   if (target.dataset?.rosterField) {
@@ -118,6 +159,11 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
     return;
   }
 
+  if (isNameInput(target)) {
+    if (!refreshInterface) typeName(target);
+    else if (["settled", "handled"].includes(commitTypedName(target))) renderNotesPage();
+    return;
+  }
   if (target.dataset?.claimField) {
     if (refreshInterface) applyClaimEdit(getActiveGame(),target);
     return;
@@ -257,16 +303,6 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
   const playerField = target.closest("[data-player-id][data-field]");
   if (playerField) {
     const playerId = playerField.dataset.playerId;
-    if (playerField.dataset.field === "claim") {
-      const game = getActiveGame();
-      const player = game.players.find(p => p.id === playerId);
-      if (!player) return;
-      commitClaim(game,player,target,refreshInterface);
-      updatePlayerField(playerId,"claim",player.claim);
-      persistPlayerDraft(playerId);
-      if (refreshInterface) renderNotesPage();
-      return;
-    }
     const shouldRerender = updatePlayerField(
       playerId,
       playerField.dataset.field,
@@ -406,12 +442,16 @@ function handleRoleInfoButtonAction(action, button) {
   return false;
 }
 
-function applyClaimEdit(game,target) {
+function writeClaimEdit(game,target) {
   const player = editClaim(game,target);
-  if (!player) return;
+  if (!player) return false;
   updatePlayerField(player.id,"claim",player.claim);
   persistPlayerDraft(player.id);
-  renderNotesPage();
+  return true;
+}
+
+function applyClaimEdit(game,target) {
+  if (writeClaimEdit(game,target)) renderNotesPage();
 }
 
 // Leaving the 玩家 tab or the game closes the player sheet: end its edit session first. The "+ 记一条" sheet closes
