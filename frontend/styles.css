@@ -8,6 +8,7 @@
 @import url("./styles/achievements.css");
 @import url("./styles/teams.css");
 @import url("./styles/puzzle.css");
+@import url("./styles/legal.css");
 
 .field-kit { border-bottom: 1px solid var(--line); }
 .field-kit summary { cursor: pointer; padding-block: 13px; font-weight: 600; }

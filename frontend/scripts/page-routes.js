@@ -11,8 +11,13 @@ export const PAGE_ROUTES = [
   { page: "puzzle", path: "/puzzle" },
   { page: "roles", path: "/roles" },
   { page: "scripts", path: "/scripts" },
-  { page: "terms", path: "/terms" },
+  { page: "terms", path: "/terms" }, // 术语目录; the terms of service are /terms-of-service
+  { page: "privacy", path: "/privacy" },
+  { page: "terms-of-service", path: "/terms-of-service" },
 ];
+
+/** 隐私政策 and 使用条款: text only (legal-pages.js), sent complete by the server. */
+export const LEGAL_PAGES = ["privacy", "terms-of-service"];
 
 /** /<kind>/<id> is the detail page of one item. Jinxes have none: they are shown on the script pages. */
 export const DETAIL_KINDS = ["roles", "scripts", "terms"];

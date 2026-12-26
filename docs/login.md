@@ -20,6 +20,10 @@
 ## 后台设置
 
 - [Google Auth Platform](https://console.cloud.google.com/auth/overview)：Web application 类型的客户端，Authorized redirect URI 是 `https://njgcbpadnunvonouatiy.supabase.co/auth/v1/callback`。受众（Audience）要是 External 并已发布，不然只有测试名单里的人能登录
+- Google Auth Platform 的 [Branding](https://console.cloud.google.com/auth/branding) 页填三个网址，要和首页页脚里的链接一致：
+  - Application home page：`https://botc-encyclopedia.vercel.app`
+  - Application privacy policy link：`https://botc-encyclopedia.vercel.app/privacy`
+  - Application terms of service link：`https://botc-encyclopedia.vercel.app/terms-of-service`
 - Supabase「Authentication → Providers → Google」：填 Client ID 和 Client Secret。密钥只放在后台，不写进代码、日志或环境变量
 - Supabase「Authentication → URL Configuration」：每个站点把 `https://<域名>/notes` 加进 Redirect URLs，不要用通配整个托管域名的写法。不在名单里的站点，登录后会跳到 Site URL，邮件里的登录链接也一样
 
@@ -32,3 +36,18 @@ curl -s -o /dev/null -w '%{redirect_url}\n' "$SB/auth/v1/callback?error=access_d
 ```
 
 输出以这个站点的 `/notes` 开头就是在名单里。2026-12-27 查过：`https://botc-encyclopedia.vercel.app` 和 `http://localhost:3000` 在名单里，Site URL 是 `http://localhost:3000`。
+
+## 有人申请删除账号
+
+网站没有自助删除。隐私政策（`/privacy#delete-account`）请用户在 GitHub Issues 开一条「申请删除账号」，再登录着把个人签名改成「删除账号 #编号」。签名只有账号本人能改，所以不用在公开的 Issue 里报邮箱。
+
+1. 在 Supabase 的 SQL Editor 里按签名找账号，把 `123` 换成那条 Issue 的编号：
+
+   ```sql
+   select p.owner_id, u.created_at, u.last_sign_in_at
+   from player_private.players p join auth.users u on u.id = p.owner_id
+   where regexp_replace(p.bio, '\s', '', 'g') in ('删除账号#123', '删除账号＃123');
+   ```
+
+2. 正好查到一个时，到「Authentication → Users」按这个 ID 找到并删除。对局、分享链接、资料、好友、房间、小队和车队都按外键一起删掉（`scripts/check-teams.mjs` 和 `tests/legal-pages.test.js` 会检查）。「Authentication → Audit Logs」里要是开着「Write audit logs to the database」，`auth.audit_log_entries` 里还有这个账号的登录记录，要另外删。
+3. 在那条 Issue 里回复已删除，不写账号的任何信息。查不到或查到多个时不要删，请对方检查签名；对方在 Issue 里写了邮箱的，删掉整条 Issue，请对方重新开（编辑过的 Issue 还能看到旧内容）。

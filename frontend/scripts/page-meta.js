@@ -3,8 +3,8 @@
 // (page-head.js), so the two always agree. Pure module: no DOM, no state. The pages of single items
 // describe themselves in catalog-details.js.
 //
-// A page's meta: { title, description, path, type, noindex }. path is set only for pages of the encyclopedia and
-// the daily puzzle. The others have no canonical address on purpose: theirs may carry the token of a shared game
+// A page's meta: { title, description, path, type, noindex }. path is set only for pages of the encyclopedia,
+// the daily puzzle, 隐私政策 and 使用条款. The others have no canonical address on purpose: theirs may carry the token of a shared game
 // or a team (/notes?share=…, /teams?id=…), and nothing taken from a query string is ever written into <head>.
 
 export const SITE_NAME = "血染钟楼";
@@ -38,6 +38,16 @@ const PAGES = {
     title: `每日推理 · ${APP_TITLE}`,
     description: "血染钟楼每日推理：用暗流涌动的真角色出题，一天一道。听一桌人各说各的，找出谁是恶魔、谁是爪牙，附提示、讲解和往日题。",
     path: "/puzzle",
+  },
+  privacy: {
+    title: `隐私政策 · ${APP_TITLE}`,
+    description: "血染钟楼对局房间存了你的哪些内容、放在哪里、谁看得到、保留多久，以及怎么删除对局、账号和云端内容。",
+    path: "/privacy",
+  },
+  "terms-of-service": {
+    title: `使用条款 · ${APP_TITLE}`,
+    description: "血染钟楼对局房间的使用条款：非官方网站，内容仅供参考，你对自己填写和分享的内容负责。",
+    path: "/terms-of-service",
   },
   // The notes page changes its title itself as the user moves between its screens (notes/notes-shell.js).
   notes: {
