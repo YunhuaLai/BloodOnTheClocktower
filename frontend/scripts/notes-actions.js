@@ -2,7 +2,7 @@ import { markReview } from "./notes/notes-review.js";
 import { announceAchievements } from "./achievements/notify.js";
 import { saveConversation } from "./notes/notes-conversations.js";
 import { commitClaim, editClaim, historyFor } from "./notes/notes-claim-history.js";
-import { endTyping, getSettledName, holdTyping, isNameInput } from "./notes/notes-name-typing.js";
+import { endTyping, getTypedName, holdTyping, isNameInput } from "./notes/notes-name-typing.js";
 import { findTypedRole } from "./notes/notes-role-info-owner.js";
 import { editFact } from "./notes/notes-fact-controls.js";
 import { captureSummaries } from "./notes/notes-phase-summary.js";
@@ -127,9 +127,8 @@ export function commitTypedName(target, when = "") {
   const before = claimField ? historyFor(player).find(({ id }) => id === claimKey)?.role : player[field];
   const verdict = endTyping(target, before || "", (text) => Boolean(findTypedRole(text, game)), when);
   if (verdict !== "settled" && verdict !== "going") return verdict;
-  const name = verdict === "settled" ? getSettledName(target) : target.value;
-  if (claimField) writeClaimEdit(game, target, name);
-  else writePlayerName(player, target, verdict === "settled", name);
+  if (claimField) writeClaimEdit(game, target, getTypedName(target));
+  else writePlayerName(player, target, verdict === "settled", getTypedName(target));
   return verdict;
 }
 

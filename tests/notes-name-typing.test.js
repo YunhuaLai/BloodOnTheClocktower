@@ -388,6 +388,13 @@ for (const [who, mode] of WHO) {
       assert.deepEqual(page.look(), before);
     }
 
+    // 两个角色里定下一个：是原来名字的前几个字，但已经是一个角色的名字，照样写。
+    page.focus().type("占卜师/共情者").leave();
+    page.focus().type("占卜师");
+    assert.deepEqual(page.reopen("hidden"), ["占卜师", "r006", 0]);
+    for (let i = 0; i < 3 && page.look().name !== "小恶魔"; i += 1) page.press("undo");
+    assert.deepEqual(page.look(), before);
+
     // 桌面上切到别的窗口也一样。回来以后没再改就离开：页面还没画过这个名字，要补上。
     const away = page.focus().type("厨师/共情者").goAway();
     assert.deepEqual([page.look().name, page.look().records], ["厨师/共情者", 2]);
@@ -430,11 +437,12 @@ for (const [who, mode] of WHO) {
       end(stuck);
       await nextTask();
 
-      // 切走窗口时字母留在框里，回来以后没再打字就离开，不再报告组字。
+      // 切走窗口时先写上屏了的字，和自由文字一样；原来名字的前几个字仍然等。字母留在框里，回来以后没再打字就离开，
+      // 不再报告组字。
       const away = compose();
       away.goAway();
       end(away);
-      assert.deepEqual(page.look(), before);
+      assert.deepEqual([page.look().name, page.look().records, away.value], [text === "小" ? "小恶魔" : text, records, text + letters]);
       away.comeBack();
       await nextTask();
       away.leave();
@@ -443,6 +451,39 @@ for (const [who, mode] of WHO) {
     // 没报告组字，靠 U+2006 认出来的。
     page.focus().type("小e\u2006mo").leave();
     assert.deepEqual([page.look().name, page.look().records], ["小", 2]);
+  });
+
+  test(`${who}：前面的字已经上屏、后面的拼音没上屏时刷新页面，存下上了屏的字；只剩原来名字的前几个字的不存`, async (t) => {
+    // 浏览器报告了组字的，和没报告、只看得出像拼音的。
+    for (const isReported of [true, false]) {
+      for (const [text, letters, saved] of [["占卜师", "hai", ["占卜师", "r006", 0]], ["不说", "h", ["不说", "r021", 2]], ["小", "e'mo", ["小恶魔", "r021", 2]]]) {
+        const page = await open(t, mode);
+        const input = page.focus().type(text);
+        if (isReported) page.route.noteComposition({ type: "compositionupdate", target: input, data: letters });
+        input.type(text + letters);
+        assert.deepEqual(page.reopen("closing"), saved, `${text} + ${letters}`);
+      }
+    }
+  });
+
+  test(`${who}：前面的字已经上屏、后面的拼音没上屏时切到后台，先写上了屏的字；回来接着打还是同一条声明`, async (t) => {
+    for (const isReported of [true, false]) {
+      for (const [text, letters, saved] of [["占卜师", "hai", ["占卜师", "r006", 0]], ["不说", "h", ["不说", "r021", 2]], ["小", "e'mo", ["小恶魔", "r021", 2]]]) {
+        const page = await open(t, mode);
+        const before = page.look();
+        const input = page.focus().type(text);
+        if (isReported) page.route.noteComposition({ type: "compositionupdate", target: input, data: letters });
+        input.type(text + letters);
+        const drawn = page.draws();
+        assert.deepEqual(page.reopen("hidden"), saved, `${text} + ${letters}`);
+        assert.deepEqual([input.value, page.draws()], [text + letters, drawn], "框还在用，里面的字不动");
+        input.type("共情者").leave();
+        assert.deepEqual([page.look().name, page.look().role, page.look().records], ["共情者", "r005", 0]);
+        if (!page.isStory) assert.deepEqual(page.player().claimHistory.map((claim) => claim.role), ["小恶魔", "共情者"]);
+        for (let i = 0; i < 2 && page.look().name !== "小恶魔"; i += 1) page.press("undo");
+        assert.deepEqual(page.look(), before);
+      }
+    }
   });
 
   test(`${who}：打了又改回原样，不离开就按按钮：按钮改的名字不会被旧名字盖回去`, async (t) => {
