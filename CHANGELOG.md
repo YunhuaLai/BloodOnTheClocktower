@@ -32,6 +32,7 @@
 **内部**
 
 - 新增这份更新记录，README 写明现有功能；精简 `CLAUDE.md`，细节移到 `docs/`。[#187](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/187)
+- `CLAUDE.md` 改正角色改名后旧对局会怎样，并写明改名字的输入框不能边打字边写进对局。[#188](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/188)
 
 ## 2026-12-25
 
