@@ -3,7 +3,7 @@ import { ensureNotesState, getNotesSpaceId, onNotesSpaceChange, onNotesUnreadCha
 import { setLoginReturn } from "../google-login.js";
 import { checkGoogleLogin, getCloudState, onCloudChange } from "../notes/notes-cloud.js";
 import { mountSocial } from "./profile-social.js";
-import { renderCloudPanel } from "../notes/notes-cloud-render.js";
+import { renderCloudPanel, showGoogleLogin } from "../notes/notes-cloud-render.js";
 import { handleNotesImportFile } from "../notes-actions.js";
 import { mountStorageUsage } from "../notes/notes-storage-usage.js";
 import { describeUnreadGames, renderUnreadNotice } from "../notes/notes-unread-notice.js";
@@ -188,11 +188,22 @@ export function mountProfile(app) {
     const account = app.querySelector(".profile-account");
     const markup = renderCloudPanel() ||
       '<section class="profile-card"><h2>游客空间</h2><p>对局仅保存在本机</p></section>';
-    if (lastAccountMarkup === markup) return;
+    if (lastAccountMarkup === markup) {
+      showGoogleLogin(account);
+      return;
+    }
     lastAccountMarkup = markup;
     const focused = document.activeElement?.dataset?.cloudField;
     account.innerHTML = markup;
-    if (focused) account.querySelector("[data-cloud-field]")?.focus({ preventScroll: true });
+    showGoogleLogin(account);
+    const field = focused && account.querySelector("[data-cloud-field]");
+    if (field) {
+      field.focus({ preventScroll: true });
+      // 新的输入框光标在最前面，接着打的字会插到前头。邮箱框不能用 setSelectionRange，重新填一次光标就到末尾。
+      const typed = field.value;
+      field.value = "";
+      field.value = typed;
+    }
   }
   draw();
   if (wantsAccount) showAccount(app);

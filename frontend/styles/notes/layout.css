@@ -1580,6 +1580,10 @@ html.notes-sheet-locked {
   gap: 10px;
 }
 
+.notes-cloud-google:empty {
+  display: none;
+}
+
 .notes-cloud-or {
   display: flex;
   align-items: center;

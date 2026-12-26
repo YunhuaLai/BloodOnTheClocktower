@@ -671,6 +671,12 @@ test("the offline copy of the shell, and a page meant for another address, are d
     assert.match(app.innerHTML, /正在加载资料…/);
     await until(() => app.innerHTML === "page:notes");
   });
+  await t.test("back from Google at /notes: the login card on /profile, without the code in the address", async (t) => {
+    const { app, location, router } = await openBrowser(t, { pathname: "/notes", search: "?code=x", respond: () => emptyCatalog });
+    router.startApp();
+    assert.deepEqual([location.pathname, location.search, location.hash], ["/profile", "", "#account"]);
+    await until(() => app.innerHTML === "page:profile");
+  });
 });
 
 test("changing pages in the browser brings title, description, canonical address and robots along", async (t) => {

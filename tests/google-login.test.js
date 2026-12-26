@@ -8,6 +8,8 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
+global.crypto ??= require("node:crypto").webcrypto; // Node 18 没有全局的 crypto
+
 const PENDING_KEY = "botc-google-login";
 const SESSION_KEY = "botc-notes-cloud-session-v3";
 const USER = { id: "00000000-0000-4000-8000-000000000001", email: "player@example.com" };
@@ -192,14 +194,21 @@ test("这时已经登录着账号：保留它，不换", async (t) => {
 });
 
 test("按钮只在云端开着、浏览器也能用时出现；没问到下次再问", async (t) => {
-  const button = (page) => page.render.renderCloudPanel().includes('data-notes-action="cloud-google"');
+  const button = (page) => {
+    const slot = { innerHTML: "" };
+    page.render.showGoogleLogin({ querySelector: (selector) => (selector === "[data-google-login]" ? slot : null) });
+    return slot.innerHTML.includes('data-notes-action="cloud-google"');
+  };
   const device = await createDevice(t, { settingsFail: true });
   const page = await device.open("/profile");
   await page.cloud.checkGoogleLogin();
   assert.equal(button(page), false);
   device.settingsFail = false;
+  const card = page.render.renderCloudPanel();
+  assert.match(card, /data-google-login><\/div>/);
   await page.cloud.checkGoogleLogin();
   assert.equal(button(page), true);
+  assert.equal(page.render.renderCloudPanel(), card, "卡片本身不变，正在填的邮箱框不会被重画");
   await page.cloud.checkGoogleLogin();
   assert.equal(device.calls.length, 2, "问到了就不再问");
 

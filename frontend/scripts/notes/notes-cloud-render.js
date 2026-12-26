@@ -179,16 +179,18 @@ function renderSignedIn(cloud) {
   `;
 }
 
-// 放在邮箱下面：问到云端开着才出现，不会把正在填的输入框挤走。
-function renderGoogleLogin(busy) {
-  return `
-        <div class="notes-cloud-google">
-          <span class="notes-cloud-or">或</span>
-          <button type="button" class="secondary-link" data-notes-action="cloud-google" ${busy}>
-            <img src="/assets/icons/google.svg" alt="" width="18" height="18">使用 Google 登录
-          </button>
-          <small>以前用邮箱登录过的，选同一个邮箱的 Google 账号，对局还在原来的账号里。</small>
-        </div>`;
+// 云端开没开 Google 要问过才知道，那时可能正在填邮箱：卡片里先留一个空位，问到了只填它，不重画输入框
+//（重画会打断输入法，光标也会跑掉）。卡片每次重画之后也要调用。
+export function showGoogleLogin(card) {
+  const slot = card.querySelector("[data-google-login]");
+  const { google, busy } = getCloudState();
+  if (!slot || !google || slot.innerHTML) return;
+  slot.innerHTML = `
+    <span class="notes-cloud-or">或</span>
+    <button type="button" class="secondary-link" data-notes-action="cloud-google" ${busy ? "disabled" : ""}>
+      <img src="/assets/icons/google.svg" alt="" width="18" height="18">使用 Google 登录
+    </button>
+    <small>以前用邮箱登录过的，选同一个邮箱的 Google 账号，对局还在原来的账号里。</small>`;
 }
 
 function renderSignedOut(cloud) {
@@ -234,7 +236,7 @@ function renderSignedOut(cloud) {
             <button type="submit" class="primary-link" ${busy}>${cloud.busy === true ? "发送中…" : "发送登录邮件"}</button>
           </div>
         </form>
-        ${cloud.google ? renderGoogleLogin(busy) : ""}
+        <div class="notes-cloud-google" data-google-login></div>
       `;
 
   return `
@@ -289,6 +291,7 @@ export function refreshCloudPanel() {
   }
   const focusedField = document.activeElement?.closest?.("[data-cloud-field]")?.dataset.cloudField || "";
   panel.innerHTML = panel.hasAttribute?.("data-summary") ? renderSummaryContent(getCloudState()) : renderCloudPanelInner();
+  showGoogleLogin(panel);
   if (focusedField) {
     const input = panel.querySelector(`[data-cloud-field="${focusedField}"]`);
     if (input && !input.disabled) {

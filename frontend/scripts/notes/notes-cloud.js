@@ -1315,7 +1315,9 @@ export function initCloudSync() {
   window.addEventListener?.("storage", handleAuthStorage);
   // The browser's back button on Google's page brings this one back as it was left.
   window.addEventListener?.("pageshow", (event) => {
-    if (event.persisted) stopGoogleLogin();
+    if (!event.persisted) return;
+    stopGoogleLogin();
+    handleAuthStorage({ key: null }); // the login may have been finished in another page meanwhile
   });
   document.addEventListener?.("visibilitychange", () => {
     if (document.visibilityState === "visible") syncOnResume();
