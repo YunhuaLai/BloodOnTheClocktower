@@ -1,0 +1,396 @@
+# 更新记录
+
+每个 PR 一条，新的在前，日期是悉尼时间。「内部」是网站上看不出来的改动。
+
+## 2026-12-26
+
+**新功能**
+
+- 对局列表加「导入备份」，首页的同名链接直接打开这里。[#184](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/184)
+- 板子页加「用这个板子开一局」。[#177](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/177)
+- 浏览器里的脚本报错、页面打不开和推理出错，会记到 Supabase 给站长看。[#175](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/175) [#180](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/180)
+
+**改进**
+
+- 角色页把能力原文提到最前，去掉模板句，加上相克规则、夜间提醒和英文名。[#177](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/177)
+- 手机返回键先关弹层，再回对局列表；点输入框不再放大整页。[#178](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/178)
+- 角色资料可以登记旧名字，改名后旧对局仍认得出他；按名字认角色时先找本局的。技能记录只在用户自己改名字时清空。[#181](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/181)
+
+**修复**
+
+- 复活的人以前死着的那几天不再算成活着，当天的存活人数和票数门槛不再跟着变。[#173](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/173)
+- 角色页的「所属剧本」里，没有分级的板子显示「未分级」，不再空白。[#183](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/183)
+
+**资料**
+
+- 修正审阅中核实的分级、术语、夜序、名字和相克问题。[#179](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/179)
+- 相克规则换成现行写法，去掉术语的占位提示和乱码英文名。[#182](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/182)
+- 半兽人、炼金术士、巫师改回官方现行版。[#185](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/185)
+- 补上四个板子的出处。[#183](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/183)
+
+**内部**
+
+- 新增这份更新记录，README 写明现有功能；精简 `CLAUDE.md`，细节移到 `docs/`。[#187](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/187)
+
+## 2026-12-25
+
+**新功能**
+
+- 多人房间：玩家可以用座位表一键建自己的对局，说书人可以把夜间信息发到玩家手机。[#167](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/167)
+- 多人房间：玩家用手机提名和举手，说书人确认后才记入对局。[#169](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/169)
+- 多人房间：实时更新、等候室，以及默认关闭的公开举手。[#170](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/170)
+- 每日推理换成用暗流涌动真角色出的逻辑题，一天一道，有单独的页面和首页入口。[#168](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/168)
+
+**改进**
+
+- 世界线推理：信息点名的角色要和自称、爪牙身份对得上。[#171](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/171)
+- 健康检查会核对数据文件是否齐全，服务重启前先处理完进行中的请求。[#176](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/176)
+
+**修复**
+
+- 被处决或流放后又复活的人，不再被以前那天的记录重新标死。[#172](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/172)
+- 推理接口收到的中文不再偶尔变成乱码。[#176](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/176)
+
+**内部**
+
+- 测试收尾删除临时目录时会重试，不再偶发失败。[#174](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/174)
+
+## 2026-12-24
+
+**新功能**
+
+- 多人房间：说书人核对后把身份发到玩家手机，玩家按住才显示。[#166](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/166)
+- 多人房间：座位跟着玩家走；说书人可以释放和停止认领，玩家可以退出、换座、回来。[#165](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/165)
+- 首页和对局页加「加入房间」，说书人的开房按钮移到页面顶部。[#163](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/163)
+- 可能分出胜负时提示说书人；结束后直接进入结算，内容按魔典预填。[#160](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/160)
+
+**改进**
+
+- 说书人页：点座位在弹层里编辑，开局先显示分配身份，白天写明昨夜死亡。[#159](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/159)
+- 夜间向导越过今晚不行动的死者；恶魔死后点一下就能选接任者；恶魔选中的人可能不死时给出提示。[#162](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/162)
+
+**修复**
+
+- 随机分配抽到男爵等会改人数的角色时，发出的人数符合规则。[#158](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/158)
+- 对局结束后又继续时，同一阶段里之后的变化也会进历史回放。[#161](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/161)
+
+**内部**
+
+- 多人房间的数据库权限检查接进 `npm run check` 和 CI。[#164](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/164)
+
+## 2026-12-23
+
+**新功能**
+
+- 夜间向导：点一下就把死亡、中毒、醉酒标到魔典，到期自动恢复；手动标的「清醒」不会被改回。[#142](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/142) [#148](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/148)
+- 夜间向导：7 人及以上的首夜加「爪牙信息」「恶魔信息」两步；爪牙和恶魔互不相识时，军团彼此也不认识。[#144](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/144) [#150](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/150)
+- 夜间向导：分配角色后也列出本局的传奇角色。[#136](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/136)
+
+**改进**
+
+- 夜间向导：又有 27 个角色可以一键标中毒、醉酒，并补上夜序里漏排的角色。[#151](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/151) [#153](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/153)
+- 夜间向导：来源自己中毒、醉酒后恢复，他造成的中毒、醉酒自动继续。[#152](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/152)
+- 大局里打字快时不再卡住；对局多时，云同步不再卡住页面。[#154](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/154) [#137](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/137)
+- 开局检查按在场角色算人数，男爵、教父、小怪宝等不再误报。[#138](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/138) [#143](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/143)
+- 世界线推理：来源死亡后中毒、醉酒立刻结束，爪牙都死了就没人能下毒。[#145](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/145)
+- 世界线推理：状态标「?」的玩家按死活不明处理，不再当成已死。[#147](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/147) [#149](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/149)
+- 已上架板子打不开的配图换成新图，全部配图存到本站。[#135](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/135) [#155](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/155) [#156](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/156)
+
+**修复**
+
+- 隐私遮罩开着时，时间线不再露出真实技能；撤销不会撤掉遮罩；开关只留在本机，不随云同步。[#133](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/133) [#140](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/140) [#143](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/143)
+- 重新随机分配前先确认，不再直接换掉手工填的内容。[#133](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/133) [#141](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/141)
+- 没保存的赛后结算，关掉窗口后内容还在。[#133](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/133) [#140](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/140)
+- 没有夜序的对局，首夜不再列出当晚不该行动的角色。[#130](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/130) [#132](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/132)
+- 自己死亡当晚才处理的步骤不再标灰。[#139](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/139)
+- 以用户身份走查全站，修掉一批小问题。[#134](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/134)
+
+**资料**
+
+- 已上架板子的角色全部对照中文原文核对完：这两批共 160 个，并补上 12 个板子的夜序。由 Claude 核对，不是人工审核。[#129](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/129) [#131](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/131)
+- 变脸师当晚获得能力时，告诉他是谁的能力；异教徒记录加入的阵营；落叶、椰树补全提醒。[#146](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/146) [#139](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/139)
+- 去掉「决战利维坦」简介里的「测试」。[#157](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/157)
+
+## 2026-12-22
+
+**新功能**
+
+- 成就系统：25 项成就、成就墙和解锁提示。[#105](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/105)
+- 说书人夜间向导：一步一屏记完技能和告知，一键天亮 / 入夜。[#113](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/113)
+- 角色、板子、术语的详情页由服务端直接带内容下发，每页有自己的标题和简介；不存在的地址返回 404，并提供站点地图。[#118](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/118)
+
+**改进**
+
+- 每局对局单独存放，重复的快照只存一份，本机占用大幅减少；恢复备份不再出现重复对局。[#109](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/109)
+- 首次打开要下载的资料从约 3 MB 降到约 1 MB，断网能力不变。[#114](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/114)
+- 网络一直没有响应时，详情页约 3 秒后改用本机资料。[#116](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/116)
+- 世界线推理：修正否定类信息、涡流和红鲱鱼的判断。[#107](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/107)
+- 世界线推理：黯月初升、梦殒春宵按每个角色自己的规则判断中毒、醉酒。[#111](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/111)
+- 世界线推理：计入旅行者，笔记页的「醉/毒」「清」标记开始生效。[#121](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/121) [#122](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/122)
+- 组队和好友限频限量；推理接口排队、限流，不再拖住整个网站。[#106](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/106)
+
+**修复**
+
+- 「创建对局」直达建局表单，夜间向导不再丢输入，慢请求不再盖住后来打开的百科页。[#112](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/112)
+- 没改过的对局不再误报云同步冲突。[#125](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/125)
+- 推理关系图、自制剧本的搜索列表和打印页恢复应有的样式。[#108](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/108)
+- 隐士不再被误改名成「陌客」。[#124](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/124)
+
+**资料**
+
+- 对照中文原文核对已上架板子的角色，四批共 321 个。由 Claude 核对，不是人工审核。[#117](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/117) [#119](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/119) [#120](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/120) [#128](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/128)
+- 普查开局资料，不该直接发的角色不再被随机发到。[#123](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/123)
+- 空中飞人告知时写明每名玩家是哪种类型；交换师第三晚起每晚都能互换；糊涂蛋、精神分裂、烽烟的告知改正。[#126](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/126) [#127](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/127) [#115](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/115)
+
+**内部**
+
+- 修好两个跑不到尾的浏览器检查脚本。[#110](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/110)
+
+## 2026-12-21
+
+**新功能**
+
+- 组队详情加「复制招募文案」。[#100](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/100)
+
+**改进**
+
+- 角色详情、对局页首屏和百科页重新排版。[#101](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/101)
+- 宽屏下对局页分成两栏；对局房间加首页和组队入口。[#102](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/102)
+- 登录和云同步入口统一到「我的」页顶部，登录后回到原来的页面。[#103](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/103) [#104](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/104)
+
+**内部**
+
+- 好友与组队的数据库检查接进 `npm run check`。[#100](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/100)
+
+## 2026-12-20
+
+**新功能**
+
+- 好友：申请与管理、在线状态、多人房间邀请。[#92](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/92) [#93](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/93)
+- 组队大厅：发布小队、报名和候补。[#95](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/95)
+- 组队大厅：报名审核、好友邀请、剧本投票和站内通知。[#96](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/96)
+- 组队大厅：一键开局、发布复盘、原班再约、固定车队和周期活动。[#97](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/97)
+- 组队大厅的状态、审核、投票和消息自动更新。[#99](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/99)
+
+**改进**
+
+- 好友可以按昵称搜索，房间内可以复制链接。[#94](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/94)
+
+**修复**
+
+- 刷新组队大厅后马上编辑公告，不再丢输入。[#98](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/98)
+
+## 2026-12-19
+
+**新功能**
+
+- 对局页加防窥、实战速记、待确认清单和屏幕常亮；百科目录可以收藏。[#86](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/86)
+- 推理关系图、重跳提醒和世界线证据对照。[#87](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/87)
+- 夜间遗漏复核和状态提醒。[#88](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/88)
+- 自制剧本：编辑、历史版本、分享和打印。[#89](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/89)
+- 第一版每日推理、角色图鉴、成就和本机好友车队。[#90](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/90)
+
+**修复**
+
+- 自制剧本改名后，首次选的角色不再丢失；历史版本的排序改正。[#91](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/91)
+
+## 2026-12-15
+
+**新功能**
+
+- 「我的」页：统计、备份、云同步、分享链接和账号集中到一处，对局首页随之精简。[#85](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/85)
+
+## 2026-12-13
+
+**新功能**
+
+- 讨论和私聊倒计时、笔记遮挡、对局归档。[#52](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/52)
+- 每个阶段自动存快照，每条信息可以设定谁能看到，公开分享只含公开信息。[#58](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/58)
+- 身份声明历史：改口、纠错、撤回。[#59](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/59)
+- 私聊记录和转述来源。[#60](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/60)
+- 推理页：记录复核提醒、临时假设、方案对比，以及候选目标的结果划分。[#61](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/61) [#63](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/63) [#64](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/64) [#66](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/66)
+- 赛后结算、分视角历史回放、复盘曲线和脱敏导出。[#65](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/65) [#67](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/67) [#68](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/68)
+- 说书人：第一版夜间行动向导、大字展示、智能身份配置和相克复核。[#69](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/69) [#70](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/70)
+- 同设备公共圆桌和白天倒计时。[#71](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/71)
+- 多人房间：扫码查看公共圆桌，匿名认领座位。[#72](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/72)
+- 个人统计，玩家和说书人分开算。[#73](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/73)
+- 分享链接可以管理和撤销，同一局可以对照多个视角复盘。[#74](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/74)
+- 可以部署到 Vercel，同时保留 Render。[#84](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/84)
+
+**改进**
+
+- 首页加夜景插画，目录和对局界面更简洁。[#77](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/77)
+- 推理页逐条说明信息有没有用上，并标出近似的结果。[#62](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/62)
+- 离开页面前先保存笔记，写入失败时提醒并可以重试。[#75](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/75) [#76](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/76)
+- 30 个角色改为分阶段录入；工程师切换目标类型前先确认。[#79](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/79)
+- 删除提名后的「撤销」并入全局撤销。[#54](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/54)
+- 换座的下拉框加上标签，撤销和重做按钮加大。[#56](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/56)
+- 可以清理旧版笔记留在本机的副本。[#57](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/57)
+
+**修复**
+
+- 用旧版页面打开新格式的分享链接时提示升级，不再只说「数据无效」。[#53](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/53)
+- 提示音第一次在离线时使用也能响。[#55](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/55)
+
+**资料**
+
+- 补录 46 本中文剧本（草稿），夜序是推算的，页面上有标注。[#78](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/78) [#82](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/82)
+- 复核七个角色，校正提夫林的推理。[#80](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/80)
+- 补全传奇角色资料，导入剧本时不再混淆同名角色。[#81](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/81)
+
+**内部**
+
+- 新增离线更新、跨账号和房间隔离的验收脚本。[#83](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/83)
+
+## 2026-12-12
+
+**新功能**
+
+- 对局可以逐步撤销和重做，每局最多 50 步。[#50](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/50)
+- 常用玩家名单、快速开局和局内换座。[#51](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/51)
+
+**改进**
+
+- 云同步检查对局的格式版本，过期或不兼容的写入不再覆盖云端对局。[#48](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/48) [#49](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/49)
+- 各账号的对局在本机分开存放。这项没有 PR，是直接提交的 [293377ef](https://github.com/YunhuaLai/BloodOnTheClocktower/commit/293377ef)。
+
+## 2026-12-10
+
+**新功能**
+
+- 云同步：邮箱登录后，对局在手机和电脑之间共享。[#45](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/45)
+- 对局分享链接，30 天内有效，对方不用登录。[#47](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/47)
+
+**修复**
+
+- 深色模式里三处看不清的文字和按钮。[#46](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/46)
+
+## 2026-12-09
+
+**新功能**
+
+- 自选角色可以导入官方剧本工具的 JSON。[#42](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/42)
+- 可以安装到手机主屏幕。[#43](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/43)
+- 深色模式，默认跟随系统，也可以手动切换。[#44](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/44)
+
+**改进**
+
+- 首次打开更快：需要的文件提前一起下载，对局页的代码用到时才加载。[#41](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/41)
+- 笔记保存失败时，页面上会提示。[#40](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/40)
+
+**内部**
+
+- 每个 PR 自动运行构建和检查。[#40](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/40)
+
+## 2026-12-07
+
+**新功能**
+
+- 断网时也能打开网站和对局笔记。[#39](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/39)
+
+**改进**
+
+- 百科资料下载量变小，没有变化时不重复下载。[#38](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/38)
+
+## 2026-12-03
+
+**改进**
+
+- 旅行者流放的后续：手动处决名单不再列出旅行者，中途加入的旅行者不影响之前几天的人数。[#37](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/37)
+
+**修复**
+
+- 提名面板的一批小问题，例如同一人两次提名票数并列时的标记。[#36](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/36)
+
+**资料**
+
+- 按原文重新判断哪些角色会让信息出错，去掉误报，找回漏掉的。[#34](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/34) [#35](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/35)
+
+## 2026-12-02
+
+**新功能**
+
+- 提名旅行者按流放处理，和处决分开。[#32](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/32)
+- 投票格标出死人，自动标记死人票已用；同一张死人票重复使用时提示。[#24](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/24) [#31](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/31)
+- 提名卡片折叠成一行，直接标出票数、门槛和是否上处决台。[#23](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/23) [#25](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/25)
+- 删除提名后可以撤销。[#26](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/26)
+- 玩家状态加「白」，表示白天因技能死亡。[#22](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/22)
+
+**改进**
+
+- 时间线里每天的投票摘要改成一条提名一行。[#27](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/27)
+- 快速标签精简，手机圆桌的座位上显示角标。[#21](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/21)
+
+**修复**
+
+- 撤销删除提名后，不再带回过期的死人票标记。[#30](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/30)
+
+**资料**
+
+- 清理过期的推理资料，保留真正会造成中毒的角色。[#33](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/33)
+
+**内部**
+
+- 白天处决和死亡记录的规则只留一份实现，笔记页和推理共用。[#28](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/28) [#29](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/29)
+
+## 2026-12-01
+
+**新功能**
+
+- 提名和投票自动保存，不用再点按钮。[#10](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/10)
+- 世界线推理重做：按得知信息那一刻的局面判断，用最省的假设解释错误信息。[#13](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/13) [#14](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/14)
+- 世界线推理显示每个座位是邪恶、是恶魔的占比。[#16](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/16)
+
+**改进**
+
+- 角色对推理的影响写在角色资料里，不再写死在代码里。[#15](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/15)
+- 推理改在浏览器后台计算，超时或加载失败时改用服务器。[#17](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/17) [#19](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/19)
+
+**修复**
+
+- 移除旅行者后，投票、提名和技能记录仍对着原来的玩家。[#11](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/11)
+
+**内部**
+
+- 新增推理基准对局，拆分推理代码，加入 `CLAUDE.md` 和推理设计记录。[#12](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/12) [#20](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/20) [#18](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/18)
+
+## 2026-11-30
+
+**新功能**
+
+- 阶段选择器：点页头的阶段文字，直接跳到任意一天或一夜。[#9](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/9)
+
+**改进**
+
+- 建局更快：常用板子直接点选，沿用上一局的设置。[#4](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/4)
+- 对局页改版：「总览」和「玩家」合并、改了就存，推理页显示自动分析，时间线随日夜变化。[#5](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/5) [#6](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/6) [#7](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/7)
+
+**修复**
+
+- 时间线的玩家更新只写真正改动过的内容。[#8](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/8)
+
+## 2026-11-25
+
+**新功能**
+
+- 记录每名玩家的死亡时间和原因，死人票用过后自动标记。[#2](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/2)
+
+**改进**
+
+- 对局、百科目录、导航和首页按手机单手使用重新调整。[#3](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/3)
+- 技能录入可以点座位选人；重写能力数据生成规则，减少填错的字段。[#1](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/1)
+
+**修复**
+
+- 最高票平票时无人处决；某天的票数门槛不再受之后几天的死亡影响。[#2](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/2)
+
+## 2026-04-18 至 2026-11-23
+
+这段时间没有用 PR，以下按提交记录概括。
+
+- 4 月：网站建立，有角色、板子、术语页和对局笔记；资料改存为 YAML，可以导入导出官方剧本 JSON；加入说书人模式，部署到 Render。
+- 5 月：魔典视图、随机分配、夜间流程、提名投票记录和第一版世界线推理；支持传奇角色和旅行者。
+- 6 月：批量导入剧本，相克规则改为独立资料，板子页重新排版。
+- 8 月：备份恢复，资料加载提速，改进选角、推理和说书人工具。
+- 10 月：自由模式，记录中途获得的能力。
+- 11 月：技能记录按阶段填写，可以点选座位和角色；说书人能看到按真相给出的建议。
