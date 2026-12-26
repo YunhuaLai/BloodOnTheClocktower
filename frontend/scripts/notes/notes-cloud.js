@@ -538,13 +538,15 @@ export async function signOut() {
   }
 }
 
-/** Whether the login card offers Google: asked once, when a page with the card is opened signed out. */
+/**
+ * Whether the login card offers Google: asked once, when a page with the card is opened signed out. The listeners are
+ * not told: they would redraw the card under an address being typed. The page adds the button (showGoogleLogin).
+ */
 export function checkGoogleLogin() {
   if (ui.google || !canUseGoogleLogin()) return googleCheck;
   googleCheck ??= request("/auth/v1/settings").then(
     (settings) => {
       ui.google = settings?.external?.google === true;
-      if (ui.google) notify();
     },
     () => {
       googleCheck = null; // 没问到就先只有邮箱，下次打开再问

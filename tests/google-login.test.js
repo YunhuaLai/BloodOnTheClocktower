@@ -204,11 +204,13 @@ test("按钮只在云端开着、浏览器也能用时出现；没问到下次�
   await page.cloud.checkGoogleLogin();
   assert.equal(button(page), false);
   device.settingsFail = false;
-  const card = page.render.renderCloudPanel();
-  assert.match(card, /data-google-login><\/div>/);
+  assert.match(page.render.renderCloudPanel(), /data-google-login><\/div>/);
+  page.cloud.setCloudDraft("email", "ab");
+  let redraws = 0;
+  page.cloud.onCloudChange(() => { redraws += 1; });
   await page.cloud.checkGoogleLogin();
   assert.equal(button(page), true);
-  assert.equal(page.render.renderCloudPanel(), card, "卡片本身不变，正在填的邮箱框不会被重画");
+  assert.equal(redraws, 0, "正在填邮箱时问到了，不重画卡片");
   await page.cloud.checkGoogleLogin();
   assert.equal(device.calls.length, 2, "问到了就不再问");
 

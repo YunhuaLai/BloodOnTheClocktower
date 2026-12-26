@@ -85,7 +85,12 @@ export function mountProfile(app) {
     const remount = currentKey !== key || online !== signedIn;
     if (remount) {
       online = signedIn;
-      if (!signedIn && configured) void checkGoogleLogin();
+      if (!signedIn && configured) {
+        checkGoogleLogin()?.then(() => {
+          const card = app.querySelector(".profile-account");
+          if (card) showGoogleLogin(card);
+        });
+      }
       lastAccountMarkup = undefined;
       currentKey = key;
       const profile = readProfile(key);
@@ -188,10 +193,7 @@ export function mountProfile(app) {
     const account = app.querySelector(".profile-account");
     const markup = renderCloudPanel() ||
       '<section class="profile-card"><h2>游客空间</h2><p>对局仅保存在本机</p></section>';
-    if (lastAccountMarkup === markup) {
-      showGoogleLogin(account);
-      return;
-    }
+    if (lastAccountMarkup === markup) return;
     lastAccountMarkup = markup;
     const focused = document.activeElement?.dataset?.cloudField;
     account.innerHTML = markup;
