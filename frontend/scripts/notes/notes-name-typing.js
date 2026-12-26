@@ -4,23 +4,32 @@
 // 对局，原来的技能记录就会清空，或者算到途经的那个角色名下。所以座位上已经有名字或记录时，打字途中对局里什么都不动，
 // 名字定下来才写一次；空着的座位没有可丢的，照旧边打边存。
 //
-// 离开输入框、按回车、从候选列表选中、点了别的按钮，名字就定下来了。两种情况不算：
+// 离开输入框、按回车、从候选列表选中、点了别的按钮，名字就定下来了。几种情况另算：
 //   - 拼音还没上屏就点了别处：浏览器把字母原样留在框里，不是用户要的名字。当作没改；
-//   - 切到别的窗口、切到后台、点浏览器的刷新：输入框还在用，等回来接着打。已经打成一个角色的名字（不是只有字母）的照样写，
-//     手机可能就此关掉页面。
+//   - 切到别的窗口、切到后台、点浏览器的刷新：输入框还在用，等回来接着打。已经打成一个角色的名字照样写，手机可能就此关掉页面；
+//   - 页面真的要关掉或刷新：能存的都存，只有像拼音的和清空了的不存，多半是刚打到一半；
+//   - 不是用户点出来的重画（转屏、拖窗口换了布局）会把输入框换掉：同样能存的先存，再画。
 // 输入法和浏览器不一定报告组字，所以组字只用来认出第一种，不靠它判断途中。
 
 // 输入框 → { isHeld, leftover }，从第一次输入到名字定下来。leftover 是切走窗口时没上屏、被浏览器留在框里的拼音。
 const typing = new WeakMap();
-// 输入框 → 已经处理过的文字。输入框随重画移走时，浏览器会为同一段文字再报告一次，那时对局可能已经撤销回去了。
+// 输入框 → 已经处理过的文字。浏览器可能为同一段文字再报告一次，那时对局可能已经撤销回去了。
 const handled = new WeakMap();
+// 就要随重画移走的输入框：有的浏览器在移走时补报一次 change，有的不报，一律不理。
+const retired = new WeakSet();
 // 正在组的字：{ target, text }。
 let composition = null;
 
-const LETTERS = /^[\x20-\x7e]*$/;
 // 一个音节或它的开头（x、xi、xiao），或者两个声母的简拼（gz）。英文名 imp、spy 不是。
-const SYLLABLE = /^(?:(?:[zcs]h|[bpmfdtnlgkhjqxrzcsyw])(?:a(?:i|o|ng?)?|o(?:u|ng?)?|e(?:i|r|ng?)?|i(?:a(?:o|ng?)?|e|u|ng?|o(?:ng?)?)?|u(?:a(?:i|ng?)?|o|e|i|n)?|ve?)?|a(?:i|o|ng?)?|ou?|e(?:i|r|ng?)?|[bpmfdtnlgkhjqxrzcsyw]{2})$/;
-const isPinyin = (text) => text.split(/[' ]+/).filter(Boolean).every((part) => SYLLABLE.test(part)) && /[a-z]/.test(text);
+const SYLLABLE = /^(?:(?:[zcs]h|[bpmfdtnlgkhjqxrzcsyw])(?:a(?:i|o|ng?)?|o(?:u|ng?)?|e(?:i|r|ng?)?|i(?:a(?:o|ng?)?|e|u|ng?|o(?:ng?)?)?|u(?:a(?:i|ng?)?|o|e|i|n)?|[vü]e?)?|a(?:i|o|ng?)?|ou?|e(?:i|r|ng?)?|[bpmfdtnlgkhjqxrzcsyw]{2})$/;
+// iPhone 的拼音键盘在音节之间放的空格。没有人会自己打出它来。
+const IOS_SPACE = /[\u2004-\u2006]/;
+
+/** 像不像还没上屏的拼音。音节之间是撇号或空格；前面几个字可能已经选好了（小e'mo）。 */
+function isPinyin(text) {
+  const letters = text.normalize("NFC").replace(/^\p{Script=Han}+/u, "");
+  return /[a-zü]/.test(letters) && letters.split(/[\s'’]+/).filter(Boolean).every((part) => SYLLABLE.test(part));
+}
 
 /** 是不是上面说的三种输入框。 */
 export function isNameInput(target) {
@@ -32,25 +41,36 @@ export function isNameInput(target) {
 export function noteComposition({ type, target, data }) {
   const current = { target, text: type === "compositionstart" ? "" : String(data || "") };
   composition = current;
+  if (type !== "compositionend") return;
   // 离开输入框时，浏览器先结束组字，紧接着报告 change：等这一轮过去才算没有在组字。
-  if (type === "compositionend") setTimeout(() => { if (composition === current) composition = null; }, 0);
+  setTimeout(() => {
+    if (composition === current) composition = null;
+    // 先报告 change 的浏览器，组字还没结束时换回去的名字可能没生效：再放一次。
+    if (handled.has(target)) target.value = handled.get(target);
+  }, 0);
 }
 
 /** 又打了一个字。返回要不要先放着；hasOwner：座位上已经有名字或记录。只看这一次开始打字的时候。 */
 export function holdTyping(target, hasOwner) {
   handled.delete(target);
+  retired.delete(target);
   if (!typing.has(target)) typing.set(target, { isHeld: Boolean(hasOwner), leftover: "" });
   return typing.get(target).isHeld;
 }
 
 /** 这个输入框里有没有还没处理的字。 */
 export function isTyping(target) {
-  if (typing.get(target)?.isHeld && target.value === target.defaultValue) typing.delete(target);
   return typing.has(target);
 }
 
+/** 页面马上重画，这个输入框要移走了：之后它再报告什么都不理。 */
+export function retireInput(target) {
+  retired.add(target);
+}
+
 /**
- * 输入框报告打完了，或者页面要离开（isLeaving）：
+ * 输入框报告打完了，或者不等它报告：when 是 "hidden"（页面切到后台）、"closing"（页面要关掉或刷新）、"redraw"（输入框
+ * 就要移走）。返回：
  *   "waiting"    输入框还在用，什么都不要动；
  *   "dropped"    没上屏的拼音，当作没改，框里已经换回 name（原来的名字）；
  *   "unchanged"  还是原来的名字；
@@ -59,26 +79,30 @@ export function isTyping(target) {
  * 前三种不用重画：桌面上离开输入框是因为按下了别的按钮，这时重画会换掉那个按钮，点击就落空了。
  * isRole(text)：是不是一个角色的名字。
  */
-export function endTyping(target, name, isRole, isLeaving = false) {
+export function endTyping(target, name, isRole, when = "") {
+  if (retired.has(target)) return "waiting";
   if (handled.has(target) && handled.get(target) === target.value) return "handled";
   const session = typing.get(target) || { isHeld: true, leftover: "" };
-  const isAway = isLeaving || (document.hasFocus?.() === false && document.activeElement === target);
-  const isComposing = composition?.target === target && isPinyin(composition.text);
+  const text = target.value;
+  const isUnsent = (composition?.target === target && isPinyin(composition.text)) || IOS_SPACE.test(text);
+  // 只是可能：没有报告组字的 x，也许是「X先生」的英文名，也许后面还没打。用户自己离开时算数，不是他离开的就不算。
+  const isHalf = isUnsent || isPinyin(text) || !text.trim();
+  const isAway = when === "hidden" || (!when && document.hasFocus?.() === false && document.activeElement === target);
 
-  if (isAway && (isComposing || LETTERS.test(target.value) || !isRole(target.value))) {
-    if (isComposing) session.leftover = target.value;
+  if (isAway ? isHalf || !isRole(text) : when === "closing" && isHalf) {
+    if (isUnsent) session.leftover = text;
     typing.set(target, session);
     return "waiting";
   }
 
   typing.delete(target);
-  const isLeftover = Boolean(session.leftover) && session.leftover === target.value;
+  const isLeftover = Boolean(session.leftover) && session.leftover === text;
   let verdict = "settled";
-  if (session.isHeld && target.value.trim() === name.trim()) verdict = "unchanged";
-  else if (session.isHeld && (isComposing || isLeftover)) {
+  if (session.isHeld && text.trim() === name.trim()) verdict = "unchanged";
+  else if (session.isHeld && (isUnsent || isLeftover || (when === "redraw" && isHalf))) {
     target.value = name;
     verdict = "dropped";
   }
-  handled.set(target, target.value);
+  handled.set(target, verdict === "dropped" ? name : text);
   return verdict;
 }

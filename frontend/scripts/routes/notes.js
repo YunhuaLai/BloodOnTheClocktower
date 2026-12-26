@@ -14,9 +14,9 @@ import { clearIncomingShare, closeSharePanel, loadIncomingShare, onShareChange, 
 import { refreshSharePanel } from "../notes/notes-share-render.js";
 import { releaseNotesSheet, syncNotesSheet } from "../notes/notes-sheet.js";
 import { keepNotesStorage } from "../notes/notes-storage-usage.js";
-import { isNameInput, isTyping, noteComposition } from "../notes/notes-name-typing.js";
+import { isNameInput, isTyping, noteComposition, retireInput } from "../notes/notes-name-typing.js";
 import { deleteSavedGames, openGameById, selectSetupScript, toggleGameFavorite } from "../notes/notes-game-actions.js";
-import { renderNotesPage } from "../notes/notes-shell.js";
+import { onBeforeDraw, renderNotesPage } from "../notes/notes-shell.js";
 import { enterNotes, roomToReopen } from "../rooms/status.js";
 import { state } from "../state.js";
 
@@ -63,11 +63,22 @@ function commitTypedText() {
   return isDropped;
 }
 
-/** The page is about to go, or may be closed without another word: a name that is already a character's is saved. */
-export function saveTypedName() {
+/** The page goes to the background ("hidden") or away ("closing"): saves the name being typed as far as it is one. */
+export function saveTypedName(when) {
   const field = document.activeElement;
-  if (isNameInput(field) && isTyping(field)) commitTypedName(field, true);
+  if (isNameInput(field) && isTyping(field)) commitTypedName(field, when);
 }
+
+// The page is drawn again with a name still being typed, because the layout changed (turning a tablet, dragging the
+// window's edge) or another page is opened: the field goes with it. What was typed must be in the game before the page
+// is put together. Some browsers report a change while the field is removed, which would come too late, and some do not.
+function settleTypedName() {
+  const field = document.activeElement;
+  if (!isNameInput(field)) return;
+  saveTypedName("redraw");
+  retireInput(field);
+}
+onBeforeDraw(settleTypedName);
 
 export function handleNotesFieldChange(target, refreshInterface = false) {
   if (isCommitting) return;
@@ -99,8 +110,7 @@ export function handleNotesAction(button) {
 /** See notes-back.js. When the address leads to another page, a name still being typed is saved first. */
 export function handleNotesPop() {
   const isInside = popNotesScreen();
-  const field = document.activeElement;
-  if (!isInside && isNameInput(field) && isTyping(field)) commitTypedName(field);
+  if (!isInside) settleTypedName();
   return isInside;
 }
 

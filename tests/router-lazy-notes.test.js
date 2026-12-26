@@ -31,7 +31,7 @@ export function handleNotesAction() {}
 export function handleNotesFieldChange() {}
 export function handleNotesFieldLeave(target) { globalThis.__notesRoute.typing?.push(["leave", target]); }
 export function noteComposition(event) { globalThis.__notesRoute.typing?.push([event.type, event.target]); }
-export function saveTypedName() { globalThis.__notesRoute.save?.(); }
+export function saveTypedName(when) { globalThis.__notesRoute.save?.(when); }
 export function handleNotesImportFile() {}
 export function toggleGameFavorite() {}
 export function deleteSavedGames() {}
@@ -171,19 +171,21 @@ test("the notes page hears of a name being typed and left; it is saved before th
   let writes = 0;
   const { setItem } = window.localStorage;
   window.localStorage.setItem = (key, value) => { writes += 1; setItem(key, value); };
-  calls.save = () => {
+  let saved = "";
+  calls.save = (when) => {
+    saved = when;
     state.notes.games.push(notes.createGameFromSetup({ scriptMode: "free", playerCount: 7 }));
     notes.saveNotesState();
   };
   const isWritten = (type, visibilityState) => {
-    writes = 0;
+    [writes, saved] = [0, ""];
     document.visibilityState = visibilityState;
     listeners[type]({ type });
-    return writes > 0;
+    return writes > 0 && saved;
   };
   assert.equal(isWritten("visibilitychange", "visible"), false);
-  assert.equal(isWritten("visibilitychange", "hidden"), true, "the phone may close a page in the background");
-  assert.equal(isWritten("window:pagehide", "hidden"), true);
+  assert.equal(isWritten("visibilitychange", "hidden"), "hidden", "the phone may close a page in the background");
+  assert.equal(isWritten("window:pagehide", "hidden"), "closing");
 });
 
 test("撤销 and the buttons next to a typed name leave the focus in the field: a change would redraw the page before the click", async (t) => {

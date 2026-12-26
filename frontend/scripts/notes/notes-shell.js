@@ -1485,6 +1485,12 @@ onSeatEditorMove(() => {
   }
 });
 
+// Runs before the page is put together, while the fields of the last one are still there.
+let beforeDraw = () => {};
+export function onBeforeDraw(listener) {
+  beforeDraw = listener;
+}
+
 let drawnScreen = "";
 
 // The room list, the setup form and each game share one address, so the router does not notice going from one to
@@ -1498,6 +1504,7 @@ function startScreenAtTop(notes, game) {
 }
 
 export function renderNotesPage() {
+  beforeDraw();
   detachTimers();
   const notes = ensureNotesState();
   const game = getActiveGame();

@@ -508,13 +508,13 @@ for (const type of ["compositionstart", "compositionupdate", "compositionend"]) 
   document.addEventListener(type, (event) => notesRoute?.noteComposition(event));
 }
 document.addEventListener("focusout", (event) => notesRoute?.handleNotesFieldLeave(event.target));
-function saveBeforeLeaving() {
-  notesRoute?.saveTypedName();
+function saveBeforeLeaving(when) {
+  notesRoute?.saveTypedName(when);
   flushNotesState();
 }
 document.addEventListener("visibilitychange", () => {
   // The phone may close a page in the background without another event.
-  if (document.visibilityState === "hidden") saveBeforeLeaving();
+  if (document.visibilityState === "hidden") saveBeforeLeaving("hidden");
 });
 
 // Role-info segment and stepper buttons, and the buttons of a 玩家 list row, the player sheets or the night guide (typing a
@@ -608,7 +608,7 @@ window.addEventListener("popstate", (event) => {
   renderRoute().catch(showLoadError).finally(releaseKeyboard);
 });
 
-window.addEventListener("pagehide", saveBeforeLeaving);
+window.addEventListener("pagehide", () => saveBeforeLeaving("closing"));
 
 // A 云同步 login link from the email (#access_token=... or #error=...) lands on Supabase's Site URL, which
 // may be the home page rather than /notes: open /notes with it, where notes-cloud.js signs in.

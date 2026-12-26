@@ -117,15 +117,15 @@ function typeName(target) {
 
 /**
  * The name typed into `target` is written into the game if it is final (notes-name-typing.js); the page is not drawn
- * again. Returns the verdict of endTyping, "" for a seat that is no longer there.
+ * again. `when` and the verdict returned are those of endTyping; "" for a seat that is no longer there.
  */
-export function commitTypedName(target, isLeaving = false) {
+export function commitTypedName(target, when = "") {
   const game = getActiveGame();
   const player = getPlayerOf(target, game);
   if (!player) return "";
   const { claimField, claimKey, field } = target.dataset;
   const name = claimField ? historyFor(player).find(({ id }) => id === claimKey)?.role : player[field];
-  const verdict = endTyping(target, name || "", (text) => Boolean(findTypedRole(text, game)), isLeaving);
+  const verdict = endTyping(target, name || "", (text) => Boolean(findTypedRole(text, game)), when);
   if (verdict !== "settled") return verdict;
   if (claimField) writeClaimEdit(game, target);
   else writePlayerName(player, target, true);
