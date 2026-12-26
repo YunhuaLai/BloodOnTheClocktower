@@ -2,10 +2,11 @@ import { watchLobby, patchDetail } from "./team-live.js";
 import { createArrivals } from "./team-arrivals.js";
 import { scheduleFields, datesFor, crewList, sessionPanels, launchTeamGame, recordResult } from "./team-sessions.js";
 import { managementFields, teamManagement, inboxView, friendChoices } from "./team-management.js";
+import { crewLeaving, teamLeaving } from "../account-leaving.js";
 import { state } from "../state.js";
 import { escapeHtml as h } from "../utils.js";
 import { getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
-import { getCloudState, cloudRequest, authedCloudRequest } from "../notes/notes-cloud.js";
+import { getCloudState, cloudRequest, authedCloudRequest, loadLeaving } from "../notes/notes-cloud.js";
 import qr from "../rooms/qr.js";
 import { downloadCalendar, overlappingTeams } from "./team-calendar.js";
 import { recruitText, copyText } from "./team-share.js";
@@ -57,11 +58,15 @@ function editor(t = {}, crews=[], selected, again=false) {
   </form>`;
 }
 
-function summary(t, detail=false) {
+const notices = lines => lines.map(line=>`<p class="account-leaving">${h(line)}</p>`).join("");
+
+// leaving：谁的账号在冷静期里（account_leaving 的回答），只写给同队的人看。
+function summary(t, leaving, detail=false) {
   const start = local(t.starts), end = local(t.ends);
   return `<div class="team-row"><strong class="team-tag">${status(t)}</strong>
     <small>${t.owner?"房主 · ":""}${h(roles[t.mine])}</small></div>
     <h2>${h(t.title)}</h2>
+    ${notices(teamLeaving(t,leaving))}
     <strong>${start.replace("T"," ")} – ${start.slice(0,10)===end.slice(0,10)?end.slice(11):end.replace("T"," ")}</strong>
     <p>${h(t.mode)} · ${h(t.area)} · ${h(t.fee||"费用待定")}</p>
     <p>${detail && t.script?`<a class="team-script-link" data-link href="/scripts/${encodeURIComponent(t.script)}">${h(scriptName(t))} ›</a>`:h(scriptName(t))}</p>
@@ -70,7 +75,7 @@ function summary(t, detail=false) {
     <small>玩家 ${t.players}/${t.capacity}　最低 ${t.minimum} · 目标 ${t.goal}　候补 ${t.waiting}</small>`;
 }
 
-function detailView(t, signed, arrivals) {
+function detailView(t, signed, arrivals, leaving) {
   const open = !t.played && !t.cancelled && Date.parse(t.starts)>Date.now();
   const full = t.players>=t.capacity;
   const manage = t.owner && open;
@@ -78,7 +83,7 @@ function detailView(t, signed, arrivals) {
   const code = qr(0,"M");
   code.addData(url);
   code.make();
-  return `<article class="profile-card team-card">${summary(t,true)}
+  return `<article class="profile-card team-card">${summary(t,leaving,true)}
     <p>${h(t.intro)}</p>${t.details?`<strong>集合信息 · ${h(t.details)}</strong>`:""}
     ${!open?"":manage?`<div class="team-row"><a class="primary-link" data-link href="${link(t.id)}&edit">编辑小队</a>
       <button data-op="cancel" class="secondary-link">取消活动</button></div>`:!signed?login():t.mine?
@@ -97,7 +102,7 @@ function detailView(t, signed, arrivals) {
       <button class="secondary-link" data-op="copy">复制链接</button></details>`;
 }
 
-function listing(root, teams, mine) {
+function listing(root, teams, mine, leaving) {
   root.innerHTML = `<div class="team-filters">
     <input type="search" aria-label="搜索小队" placeholder="小队、剧本、房主或地点">
     <select aria-label="形式"><option value="">全部形式</option><option>线上</option><option>线下</option></select>
@@ -113,11 +118,11 @@ function listing(root, teams, mine) {
         && (mine?[true,t.owner,!t.owner&&t.mine!=="wait",t.mine==="wait",history]:[true,t.players<t.capacity,!t.host])[filter.selectedIndex];
     });
     root.querySelector(".team-grid").innerHTML = list.map(t=>`<a data-link class="profile-card team-card" href="${link(t.id)}">
-      ${summary(t)}<strong>查看详情 ›</strong></a>`).join("") || '<p class="profile-card wide">暂无符合条件的小队</p>';
+      ${summary(t,leaving)}<strong>查看详情 ›</strong></a>`).join("") || '<p class="profile-card wide">暂无符合条件的小队</p>';
   }
   root.querySelector(".team-filters").oninput = render;
   render();
-  return next => { teams=next; render(); };
+  return (next,near) => { teams=next; leaving=near; render(); };
 }
 
 export function mountTeams(app, navigate) {
@@ -150,6 +155,7 @@ export function mountTeams(app, navigate) {
   let revision=0, snapshot="", messageSnapshot="", initialized=false;
   const indicator=page.querySelector("[data-live]");
   let mode="正在连接…", failed=false;
+  let leaving={}, draw=null;
   const setMode=value=>{
     mode=value;
     indicator.textContent=failed?"同步延迟，正在重试":mode;
@@ -159,7 +165,13 @@ export function mountTeams(app, navigate) {
   // 进行中的那一局谁进了房间：变了只重画这一页，不用再问一遍小队。
   const arrivals=createArrivals(()=>{
     if(!active||busy||!currentTeam||root.querySelector(".team-form")) return;
-    patchDetail(root,detailView(currentTeam,signed,arrivals.of(currentTeam)));
+    patchDetail(root,detailView(currentTeam,signed,arrivals.of(currentTeam),leaving));
+  });
+  // 不等它：晚到了只把那几句话补上。
+  if(signed) loadLeaving({fresh:true}).then(answer=>{
+    leaving=answer;
+    if(busy) snapshot=""; // 正在提交：下一次同步时再画
+    else if(active) draw?.();
   });
   async function updateInbox(valid) {
     if(!signed) return;
@@ -201,20 +213,25 @@ export function mountTeams(app, navigate) {
     const next=times.reduce((min,t)=>t>now?Math.min(min,t):min,Infinity);
     if(next-now<2147483000) boundary=setTimeout(()=>live?.request(),next-now+100);
     if(snapshot===stamp) return;
-    if(crews) root.innerHTML=crewList(data);
+    draw=()=>drawBody(data);
+    draw();
+    snapshot=stamp;
+  }
+
+  function drawBody(data) {
+    if(crews) root.innerHTML=crewList(data,c=>notices(crewLeaving(c,leaving)));
     else if(!id) {
-      if(updateList) updateList(data);
-      else updateList=listing(root,data,mine);
+      if(updateList) updateList(data,leaving);
+      else updateList=listing(root,data,mine,leaving);
     } else if(!data.length) {
       currentTeam=null;
       root.textContent="找不到该小队";
     } else {
       currentTeam=data[0];
-      if(params.has("edit")&&currentTeam.owner&&!currentTeam.played&&!currentTeam.cancelled&&Date.parse(currentTeam.starts)>now) {
+      if(params.has("edit")&&currentTeam.owner&&!currentTeam.played&&!currentTeam.cancelled&&Date.parse(currentTeam.starts)>Date.now()) {
         if(!root.querySelector(".team-form")) root.innerHTML=editor(currentTeam);
-      } else patchDetail(root,detailView(currentTeam,signed,arrived));
+      } else patchDetail(root,detailView(currentTeam,signed,arrivals.of(currentTeam),leaving));
     }
-    snapshot=stamp;
   }
 
   async function sync(afterWrite=false) {

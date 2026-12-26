@@ -1,4 +1,5 @@
-import { authedCloudRequest } from "../notes/notes-cloud.js";
+import { leavingText } from "../account-leaving.js";
+import { authedCloudRequest, loadLeaving } from "../notes/notes-cloud.js";
 import { escapeHtml as html } from "../utils.js";
 import { bindInbox, refreshFriends, showCurrentPresence } from "../rooms/friends.js";
 
@@ -25,10 +26,11 @@ function renderControls(profile) {
     <div data-sent></div>`;
 }
 
-function updateRows(list, links) {
+/** leaving：好友里谁的账号哪天删除，{ 好友关系: 时间 }。 */
+function updateRows(list, links, leaving = {}) {
   const targets = { received: "[data-requests]", friend: "[data-friends]", sent: "[data-sent]" };
   for (const [state, title, actions] of groups) {
-      const rows = links.filter(link => link.state === state);
+      const rows = links.filter(link => link.state === state).map(link => ({ ...link, due: leaving[link.id] }));
       const container = list.querySelector(targets[state]);
       const version = JSON.stringify(rows);
       if (container.dataset.version === version) continue;
@@ -36,7 +38,7 @@ function updateRows(list, links) {
       container.innerHTML = !rows.length && state !== "friend" ? "" : `<h3>${title} · ${rows.length}</h3>${rows.map(row =>
         `<div class="profile-game"><div><strong>${html(row.name)}</strong>
           ${state === "friend" ? `<span class="friend-presence" data-presence="${html(row.id)}">查询中…</span>` : ""}
-          <p>${html(row.bio)}</p></div>
+          <p>${html(row.bio)}</p>${row.due ? `<p class="account-leaving">${leavingText(row.due)}</p>` : ""}</div>
           ${actions.map(([op, label]) => `<button class="${op === "accept" ? "primary-link" : "secondary-link"}" data-social="${op}" data-id="${html(row.id)}" aria-label="${label} · ${html(row.name)}">${label}</button>`).join("")}
         </div>`).join("") || "<p>还没有好友，把好友码发给一起玩过的伙伴吧。</p>"}`;
   }
@@ -60,13 +62,22 @@ export function mountSocial(card, form, key, showProfile) {
   let busy = false;
   let code = null;
   let revision = 0;
+  let links = [];
+  let leaving; // 好友里谁的账号在冷静期里
+  async function showLeaving() {
+    leaving = (await loadLeaving({ fresh: true })).friends;
+    if (!card.isConnected || !code) return;
+    updateRows(list, links, leaving);
+    showCurrentPresence(); // 重画过的那几行又是「查询中」
+  }
   function showFriends(data) {
     if (code !== data.profile?.code) {
       code = data.profile?.code;
       list.innerHTML = renderControls(data.profile);
     }
     if (code) {
-      updateRows(list, data.links);
+      links = data.links;
+      updateRows(list, links, leaving);
       showCurrentPresence();
     }
   }
@@ -121,6 +132,7 @@ export function mountSocial(card, form, key, showProfile) {
         if (normalizeCode(field.value) === target) field.value = "";
       }
       void refreshFriends();
+      if (op === "load") void showLeaving();
       status.textContent = ({ save: "资料已同步", send: "申请已发送，等待对方确认", accept: "已成为好友",
         decline: "已拒绝申请", cancel: "已撤回申请", remove: "已删除好友" })[op] || "";
     } catch {

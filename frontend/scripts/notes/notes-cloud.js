@@ -20,6 +20,7 @@ import { contentDigest, hasGameDigest, localGameDigest, refreshGameDigest, store
 import { getGameDigest, getGameVersion, isNewerFormatRow, planCloudGame, toTime } from "./notes-cloud-merge.js";
 import { createPace, yieldToPage } from "./notes-pace.js";
 import { legacyNotesAuthStorageKey, notesSpaceKey, readStoredNotesSession } from "./notes-spaces.js";
+import { accountsToCheck, noteAccountChecked, countLeftoverGames, dropLeftoverGames, forgetDeletedAccount, keepLeftoverGames, noteDeletedAccount, tidyDeletedAccounts } from "./notes-deleted-accounts.js";
 import { readGamesOnce, stringifyGame } from "./notes-snapshot-texts.js";
 import { copyStoryShield } from "./notes-story-shield.js";
 
@@ -30,6 +31,8 @@ const PUSH_DELAY_MS = 4000;
 const REQUEST_TIMEOUT_MS = 20000;
 // Coming back to the page (visibilitychange / online) syncs at most this often.
 const RESUME_SYNC_INTERVAL_MS = 30000;
+// 自己的账号是不是申请了删除：别的设备也可能申请或撤销，同步时隔这么久顺带问一次
+const LEAVING_INTERVAL_MS = 10 * 60 * 1000;
 // Google's page has not opened by then (it is blocked on some networks): the login form can be used again.
 const GOOGLE_OPEN_MS = 8000;
 const PULL_CHUNK_SIZE = 20;
@@ -64,6 +67,12 @@ const ui = {
   // Games the last sync left alone (saved by a newer version of the app, or unreadable here).
   skipped: 0,
   recoverable: [],
+  // 「删除账号」打开着：{ busy: "loading" | "requesting" | "", counts（哪天到期，会一起消失的有多少）, agreed, error }
+  deletion: null,
+  // 正在撤销删除
+  restoring: false,
+  // 正在处理已删除账号留在本机的对局
+  settling: false,
 };
 
 let session;
@@ -131,7 +140,7 @@ function adoptSession(next) {
     refreshTask = null;
     dataChanged = false;
     Object.assign(ui, { step: "email", email: "", code: "", busy: false, message: null,
-      status: "idle", error: "", skipped: 0, recoverable: [] });
+      status: "idle", error: "", skipped: 0, recoverable: [], deletion: null });
   }
   switchNotesSpace(userId(next));
   return changed;
@@ -234,7 +243,7 @@ export function getCloudState() {
   // email / code are what is typed in the login form; accountEmail is who is signed in.
   return {
     ...ui,
-    ...(!currentScope ? { email: "", code: "", message: null, status: "idle", error: "", skipped: 0, recoverable: [] } : {}),
+    ...(!currentScope ? { email: "", code: "", message: null, status: "idle", error: "", skipped: 0, recoverable: [], deletion: null } : {}),
     configured: Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY),
     signedIn: Boolean(current),
     accountEmail: current?.user?.email || "",
@@ -242,6 +251,9 @@ export function getCloudState() {
     guestImport: current ? options.guest || 0 : 0,
     unclaimed: options.pending || 0,
     legacyCleanup: getLegacyNotesCleanup(),
+    leftover: countLeftoverGames(),
+    // 申请了删除、还能撤销：哪天到期
+    leavingAt: current && leaving.account === userId(current) ? leaving.answer.me || "" : "",
     conflicts: Object.entries(conflicts).map(([id, conflict]) => ({
       id,
       title: conflict.local?.title || conflict.remote?.title || id,
@@ -256,6 +268,9 @@ export function getCloudState() {
 export function setCloudDraft(field, value) {
   if (field === "email" || field === "code") {
     ui[field] = String(value || "");
+  }
+  if (field === "agree" && ui.deletion) {
+    ui.deletion.agreed = value === true;
   }
 }
 
@@ -361,10 +376,13 @@ async function refreshWithSession(context, current) {
     storeSession(data);
     return getSession().access_token;
   } catch (error) {
+    const refused = error.status && error.status < 500 && error.status !== 429;
+    const gone = refused && await isAccountGone(context.userId);
     requireCurrent(context);
     const latest = readSession();
     if (latest.refresh_token !== current.refresh_token) return latest.access_token;
-    if (!error.status || error.status >= 500 || error.status === 429) throw error;
+    if (!refused) throw error;
+    if (gone) throw leaveDeletedAccount(context.userId);
     setSession(null);
     setMessage("error", "登录已过期，请重新登录。");
     notify();
@@ -536,6 +554,197 @@ export async function signOut() {
       // The tokens are gone here either way.
     }
   }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// 删除账号（supabase/migrations/20261230000000_account_deletion.sql，规则见 docs/login.md）
+
+const DELETION_PATH = "/rest/v1/rpc/account_deletion";
+const LEAVING_PATH = "/rest/v1/rpc/account_leaving";
+const DELETED_ELSEWHERE = "这个账号已经删除，云端的数据不在了。";
+
+// The deletion was due, or another device noticed first. When the cloud cannot tell, the account counts as still there.
+const askAccountGone = async (accountId) => await request("/rest/v1/rpc/account_gone", { method: "POST", body: { account: accountId } }) === true;
+const isAccountGone = (accountId) => askAccountGone(accountId).catch(() => false);
+
+// An account that had signed out here before its deletion was due is noticed by no login and no sync. Its games can no
+// longer be opened by then, so ask about it once a day.
+let checkingAccounts = false;
+let accountsCheckedAt = 0;
+async function checkSignedOutAccounts() {
+  if (checkingAccounts || window.navigator?.onLine === false || Date.now() - accountsCheckedAt < RESUME_SYNC_INTERVAL_MS) return;
+  checkingAccounts = true;
+  accountsCheckedAt = Date.now();
+  let found = false;
+  for (const id of accountsToCheck(userId(readSession()))) {
+    try {
+      if (await askAccountGone(id)) {
+        noteDeletedAccount(id);
+        found = true;
+      } else noteAccountChecked(id);
+    } catch (error) {
+      if (!isNotInstalled(error)) break; // offline: next time
+      noteAccountChecked(id);
+    }
+  }
+  checkingAccounts = false;
+  if (!found) return;
+  await tidyDeletedAccounts();
+  notify();
+}
+
+// Signs out of an account that no longer exists. Its games on this device stay until the user has chosen what to do with
+// them (notes-deleted-accounts.js). Returns the error for whatever was still using the account.
+function leaveDeletedAccount(accountId) {
+  if (userId(readSession()) === accountId) {
+    try {
+      setSession(null);
+    } catch {
+      adoptSession(null);
+    }
+  }
+  try {
+    noteDeletedAccount(accountId);
+  } catch (error) {
+    console.warn("Could not note the deleted account", error);
+  }
+  setMessage("info", DELETED_ELSEWHERE);
+  notify();
+  tidyDeletedAccounts().catch((error) => console.warn("Could not clear a deleted account", error));
+  return new CloudError(DELETED_ELSEWHERE, { signedOut: true });
+}
+
+const isUnanswered = (error) => ["network", "timeout"].includes(error.code);
+const isNotInstalled = (error) => error.code === "PGRST202" || error.status === 404;
+
+// 谁的账号在冷静期里。account：问的时候登录着谁；at：上次问的时间；missing：数据库里还没有这个函数，这个页面不再问。
+let leaving = { account: "", at: 0, answer: {}, task: null, missing: false };
+
+/**
+ * Whose deletion is coming: { me, friends, teams, crews }, see account_leaving. Only extra information, so this never
+ * fails: what cannot be read is as it was last seen, or nobody. fresh: ask even if the last answer is recent.
+ */
+export function loadLeaving({ fresh = false } = {}) {
+  const context = getContext();
+  if (!context.userId || !isCurrent(context)) return Promise.resolve({});
+  if (leaving.account !== context.userId) leaving = { account: context.userId, at: 0, answer: {}, task: null, missing: false };
+  const mine = leaving; // replaced when the user requests or cancels, so an older answer cannot undo that
+  if (mine.task) return mine.task;
+  if (mine.missing || (!fresh && Date.now() - mine.at < LEAVING_INTERVAL_MS)) return Promise.resolve(mine.answer);
+  mine.task = (async () => {
+    const before = mine.answer.me;
+    try {
+      mine.answer = await authedRequest(LEAVING_PATH, { method: "POST", body: {} }, context) || {};
+    } catch (error) {
+      mine.missing = isNotInstalled(error);
+    }
+    mine.at = Date.now();
+    mine.task = null;
+    if (mine === leaving && before !== mine.answer.me) notify();
+    return mine.answer;
+  })();
+  return mine.task;
+}
+
+/** op: look, request or cancel. */
+async function askDeletion(op, context) {
+  const answer = await authedRequest(DELETION_PATH, { method: "POST", body: { op } }, context);
+  if (answer?.gone) throw leaveDeletedAccount(context.userId);
+  const known = leaving.account === context.userId ? leaving.answer : {};
+  leaving = { account: context.userId, at: Date.now(), answer: { ...known, me: answer.due || undefined }, task: null, missing: false };
+  return answer;
+}
+
+/** Opens the confirmation: when the account would go, and what goes with it. */
+export async function openAccountDeletion() {
+  const context = getContext();
+  if (!context.userId || ui.deletion) return;
+  const deletion = { busy: "loading", counts: null, agreed: false, error: "" };
+  ui.deletion = deletion;
+  setMessage("", "");
+  notify();
+  try {
+    const counts = await askDeletion("look", context);
+    if (ui.deletion !== deletion) return;
+    // Requested on another device: the card says so instead.
+    if (counts.due) ui.deletion = null;
+    else Object.assign(deletion, { counts, busy: "" });
+  } catch (error) {
+    if (ui.deletion !== deletion) return;
+    ui.deletion = null;
+    setMessage("error", isUnanswered(error) ? "连不上云端，现在不能删除账号。请检查网络后再试。"
+      : isNotInstalled(error) ? "云端还没有开放删除账号，请过一阵再试。" : "现在不能删除账号，请过一会儿再试。");
+  }
+  notify();
+}
+
+export function closeAccountDeletion() {
+  if (!ui.deletion || ui.deletion.busy === "requesting") return;
+  ui.deletion = null;
+  notify();
+}
+
+export async function requestAccountDeletion() {
+  const context = getContext();
+  const { deletion } = ui;
+  if (!context.userId || !deletion || deletion.busy) return;
+  deletion.error = deletion.agreed ? "" : "请先勾选「我知道到期后无法恢复」。";
+  if (!deletion.error) {
+    deletion.busy = "requesting";
+    notify();
+    try {
+      await askDeletion("request", context);
+      if (ui.deletion === deletion) ui.deletion = null;
+    } catch (error) {
+      // Asking again is harmless: a request that did arrive keeps its day.
+      Object.assign(deletion, { busy: "", error: isUnanswered(error) ? "没有收到云端的回答，不确定有没有申请上。请检查网络后再试一次。" : "没有申请成功，请过一会儿再试。" });
+    }
+  }
+  notify();
+}
+
+export async function cancelAccountDeletion() {
+  const context = getContext();
+  if (!context.userId || ui.restoring) return;
+  ui.restoring = true;
+  setMessage("", "");
+  notify();
+  try {
+    await askDeletion("cancel", context);
+    if (isCurrent(context)) setMessage("info", "已撤销，账号会一直保留。");
+  } catch (error) {
+    if (isCurrent(context)) setMessage("error", isUnanswered(error) ? "没有收到云端的回答，还没有确认撤销。请检查网络后再试一次。" : "没有撤销成功，请过一会儿再试。");
+  }
+  ui.restoring = false;
+  notify();
+}
+
+/** The games a deleted account left on this device: into this space, or deleted here too. */
+export async function settleLeftoverGames(keep) {
+  if (ui.settling) return;
+  const place = userId(getSession()) ? "当前账号" : "游客空间";
+  ui.settling = true;
+  setMessage("", "");
+  notify();
+  try {
+    if (keep) {
+      const { added, left, failed } = await keepLeftoverGames();
+      dataChanged ||= added > 0;
+      const moved = added ? `已把 ${added} 局对局搬到${place}。` : "";
+      if (failed) setMessage("error", `${moved}有对局没能搬过来，还在原处。请检查本机存储后再试一次。`);
+      else if (left) setMessage("error", `${moved}有 ${left} 局读不出来，先留着。请刷新页面或更新应用后再试。`);
+      else setMessage("info", moved || `这些对局${place}里都已经有了。`);
+    } else {
+      await dropLeftoverGames();
+      setMessage("info", "已从这台设备上删除那个账号的对局。");
+    }
+  } catch (error) {
+    console.warn("Could not settle the games of a deleted account", error);
+    setMessage("error", "没有处理完，请刷新页面后再试一次。");
+  }
+  ui.settling = false;
+  notify();
+  if (keep) void syncNow();
 }
 
 /**
@@ -988,6 +1197,12 @@ function prepareChanges(rows, details, state, sync) {
 async function runSync(context) {
   flushLocal();
   const rows = await fetchRemoteRows(context);
+  // An account keeps a row for every game it ever had. None at all, though there are games here: a new one, or a deleted one.
+  if (!rows.length && (ensureNotesState().games.length || Object.keys(getSync().bases).length)) {
+    const gone = await isAccountGone(context.userId);
+    requireCurrent(context);
+    if (gone) throw leaveDeletedAccount(context.userId);
+  }
   await prepareLocalDigests(context);
   // Here and below: let the keys that wait go before a step that cannot be interrupted.
   await yieldToPage();
@@ -1119,6 +1334,8 @@ export function syncNow() {
         ui.status = "idle";
         ui.skipped = result.skipped;
         if (ui.message?.text === "已登录，正在同步…") setMessage("", "");
+        forgetDeletedAccount(context.userId);
+        void loadLeaving();
       }
     } catch (error) {
       markSyncFailure(error, context);
@@ -1306,6 +1523,8 @@ export function initCloudSync() {
   if (initialized) return;
   initialized = true;
   getSession();
+  const tidyAccounts = () => checkSignedOutAccounts().catch((error) => console.warn("Could not clear a deleted account", error));
+  tidyDeletedAccounts().catch((error) => console.warn("Could not clear a deleted account", error)).then(tidyAccounts);
   onNotesSaved(schedulePush);
   window.addEventListener?.("online", () => void syncNow());
   window.addEventListener?.("offline", () => {
@@ -1322,7 +1541,9 @@ export function initCloudSync() {
     handleAuthStorage({ key: null }); // the login may have been finished in another page meanwhile
   });
   document.addEventListener?.("visibilitychange", () => {
-    if (document.visibilityState === "visible") syncOnResume();
+    if (document.visibilityState !== "visible") return;
+    syncOnResume();
+    void tidyAccounts(); // an installed app may stay open for weeks
   });
   void consumeAuthRedirect().then(() => {
     if (getSession()) void syncNow();
@@ -1342,6 +1563,9 @@ export function resetCloudSyncForTests() {
   pushTimer = null;
   applyingCloud = false;
   dataChanged = false;
+  checkingAccounts = false;
+  accountsCheckedAt = 0;
   listeners.clear();
-  Object.assign(ui, { step: "email", email: "", code: "", busy: false, google: false, message: null, status: "idle", error: "", skipped: 0, recoverable: [] });
+  Object.assign(ui, { step: "email", email: "", code: "", busy: false, google: false, message: null, status: "idle", error: "", skipped: 0, recoverable: [],
+    deletion: null, settling: false });
 }

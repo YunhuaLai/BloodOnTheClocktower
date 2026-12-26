@@ -1,4 +1,5 @@
 import { getActiveGame, getNotesSpaceId, getNotesSpaceToken, isNotesOutdated } from "../notes-state.js";
+import { roomLeaving } from "../account-leaving.js";
 import { authedCloudRequest, getCloudState } from "../notes/notes-cloud.js";
 import { profiles, saveProfiles } from "../notes/notes-roster.js";
 import { projectBoard } from "../notes/notes-board.js";
@@ -43,6 +44,10 @@ export async function syncProfiles() {
 
 /** 数据库里还没有这个函数（迁移还没执行，或者回滚了）。连不上、超时、服务器出错都不算。 */
 const isMissing = (error) => error.code === "PGRST202" || error.status === 404;
+
+/** 现在坐着的是哪几次认领。 */
+const claimsOf = (seats) => seats.flatMap((item) => item.claim || []).sort().join();
+const seatedAt = (seats) => seats.filter((item) => item.claim).map((item) => item.seat + ":" + item.claim).join();
 
 /** 登录过期了，或者在别的标签页里退出、换了账号。 */
 const isLoginLost = (error) => Boolean(error.signedOut) || error.code === "account_changed";
@@ -97,6 +102,7 @@ const PANEL = `<h2>多人房间</h2><p role="status">连接中…</p>
     <button type="button" data-letters-all hidden>给大家发身份</button>
     <button type="button" data-tells-all hidden>夜间信息</button>
     <ul></ul>
+    <p class="account-leaving" data-leaving hidden></p>
     <p role="status" data-seats-result></p>
   </section>
   <p data-about></p>
@@ -143,6 +149,7 @@ function startRoom({ quiet = false } = {}) {
   let letters = null; // 每次认领的发身份情况：claim → { sure, sent, known }（见 letterState）。读到过一次才显示发身份的入口
   let lettersAsked = 0, lettersIssued = 0, lettersApplied = 0, lettersWait = LIST_MS;
   let closeLetters = null; // 核对框开着时，关掉它的函数
+  let departing = {}, departingFor = null; // 坐着的人里谁的账号在冷静期里，{ 认领: 时间 }，和问的时候谁坐在哪里
   let outcome = null; // 上次发完写在面板上的话：{ full, short }。full 写着几号为什么没发，笔记遮着时换成 short
 
   // 同一个浏览器的标签页靠本机的两条记录互相知道：最后接手的是哪个页面，以及那个页面自己写的「到这个时间为止都算我在发」。
@@ -280,8 +287,7 @@ function startRoom({ quiet = false } = {}) {
     if (room !== active || ticket < applied) return result;
     applied = ticket;
     if (result.seats) {
-      const claims = (seats) => seats.flatMap((item) => item.claim || []).sort().join(); // 加了、移除了没人认领的玩家不会响
-      if (list && claims(list.seats) !== claims(result.seats)) live.unheard();
+      if (list && claimsOf(list.seats) !== claimsOf(result.seats)) live.unheard(); // 加了、移除了没人认领的玩家不会响
       list = { open: result.open, seats: result.seats };
       listed = heard === rang ? Date.now() : 0; // 等回答的时候又响了：这份可能是之前的
     }
@@ -448,6 +454,7 @@ function startRoom({ quiet = false } = {}) {
       delay = 2000;
       setKind("live");
       void watchLetters();
+      void watchDepartures();
       if (!oldServer) {
         void live.synced();
         void tells.synced();
@@ -469,11 +476,29 @@ function startRoom({ quiet = false } = {}) {
   function show() {
     if (!dialog) build();
     paint();
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      departingFor = null;
+      dialog.showModal();
+    }
     if (kind === "live" && !oldServer) {
       listed = lettersAsked = 0; // 打开面板时马上看一眼谁认领了、谁看过了
       void tick();
     }
+  }
+
+  // 打开面板时问，开着时坐着的人变了再问。问不到（迁移还没执行，或者断网）就不写。回答是按几号说的，记成哪次认领：
+  // 说书人随时会给人换座，不能写到别人头上。
+  async function watchDepartures() {
+    const seated = seatedAt(list?.seats || []);
+    if (!dialog?.open || !seated || seated === departingFor) return;
+    departingFor = seated;
+    const { seats } = list;
+    try {
+      const { seats: due = {} } = await authedCloudRequest("/rest/v1/rpc/account_leaving", { method: "POST", body: { invitation } }) || {};
+      if (seated !== departingFor) return;
+      departing = Object.fromEntries(seats.filter((item) => item.claim && due[item.seat]).map((item) => [item.claim, due[item.seat]]));
+      if (room === active) paint();
+    } catch { /* 下次打开面板，或者有人坐下再问 */ }
   }
 
   function build() {
@@ -681,6 +706,9 @@ function startRoom({ quiet = false } = {}) {
       // 名单每隔几秒会重画：用键盘的人还停在原来那个按钮上。
       if (held) [...ul.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === held)?.focus();
     }
+    const going = list ? roomLeaving({ seats: Object.fromEntries(list.seats.filter((item) => departing[item.claim]).map((item) => [item.seat, departing[item.claim]])) }, list.seats).join("\n") : "";
+    say(seats.querySelector("[data-leaving]"), going);
+    seats.querySelector("[data-leaving]").hidden = !going;
     if (invitation && (opened || oldServer) && dialog.dataset.room !== invitation) showInvitation();
   }
 
