@@ -215,6 +215,14 @@ export function renderNotesRoute(previousPath) {
     return;
   }
 
+  // /notes?import=1: 首页的「导入备份」。按钮在对局列表上，所以总是打开列表：上次离开时停在创建表单的，表单留着，
+  // 点「创建对局」接着填。
+  if (params.get("import") === "1") {
+    window.history.replaceState({}, "", "/notes");
+    goToGameList();
+    return;
+  }
+
   // ?panel=share: 从分享面板去登录，登录后回到这一局并重新打开分享面板（notes-share-actions.js）。只认本标签页
   // 刚从分享面板出发的那一局；标记无论这局在不在都用掉。
   const reopenShare = params.get("panel") === "share" && takeShareReturn(requestedGameId);

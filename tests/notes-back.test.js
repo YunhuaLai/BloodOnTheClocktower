@@ -270,6 +270,26 @@ test("新建对局的表单也是一层：返回回到列表，填了一半的�
   assert.equal(page.screen(), "home");
 });
 
+test("首页的「导入备份」（?import=1）：总是打开列表，填了一半的创建表单留着；返回就回首页", async (t) => {
+  const page = await openPage(t);
+  await page.visit("/notes?create=1");
+  page.state.notes.ui.setupDraft.title = "周五的局";
+  page.state.notes.ui.setupDraftDirty = true;
+  await page.visit("/"); // 从页面上的「首页」离开，没有先回列表
+  assert.equal(page.screen(), "setup");
+
+  await page.visit("/notes?import=1");
+  assert.equal(page.screen(), "home");
+  assert.match(page.app.innerHTML, /data-notes-action="import-games">导入备份</);
+  assert.deepEqual([page.location.search, page.level()], ["", 0]);
+  await page.back();
+  assert.equal(page.location.pathname, "/");
+
+  await page.visit("/notes?import=1");
+  await page.press("new-game");
+  assert.equal(page.state.notes.ui.setupDraft.title, "周五的局");
+});
+
 test("?game= 直接打开的对局：返回先到列表，再回来时的那一页", async (t) => {
   const page = await openPage(t);
   const game = page.addGame("一局");
@@ -393,7 +413,7 @@ test("地址里带着无关的参数（微信转发会加 from=）：返回照�
   assert.equal(page.location.pathname, "/");
 });
 
-test("退到带着 share、game、create 的地址：交给路由去画", async (t) => {
+test("退到带着 share、game、create、import 的地址：交给路由去画", async (t) => {
   const page = await openPage(t);
   const [first, second] = [page.addGame("第一局"), page.addGame("第二局")];
   const { isIncomingShareActive } = await page.load("notes/notes-share.js");
@@ -401,9 +421,10 @@ test("退到带着 share、game、create 的地址：交给路由去画", async 
     ["?share=not-a-token&from=timeline", () => assert.ok(isIncomingShareActive())],
     [`?game=${second.id}`, () => assert.deepEqual([page.screen(), page.state.notes.activeGameId], ["game", second.id])],
     ["?create=1", () => assert.equal(page.screen(), "setup")],
+    ["?import=1", () => assert.equal(page.screen(), "home")],
   ]) {
     await page.visit(`/notes${query}`);
-    // The route takes game and create out of the address: put them back, as in an entry that still has them.
+    // The route takes game, create and import out of the address: put them back, as in an entry that still has them.
     page.history.replaceState(page.history.state, "", `/notes${query}`);
     const index = page.at();
     await page.visit("/notes");

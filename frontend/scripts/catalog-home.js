@@ -187,7 +187,7 @@ export function renderHome() {
         <div class="home-actions" aria-label="常用入口">
           <a class="primary-link primary-link--hero" href="/notes?create=1" data-link>创建对局</a>
           <a class="secondary-link" href="/board" data-link>加入房间</a>
-          ${savedGames.length ? "" : `<a class="secondary-link" href="/notes" data-link>导入备份</a>`}
+          ${savedGames.length ? "" : `<a class="secondary-link" href="/notes?import=1" data-link>导入备份</a>`}
         </div>
       </div>
 

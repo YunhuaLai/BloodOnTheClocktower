@@ -27,13 +27,14 @@ let run = 0; // tells the entries of one stretch on /notes from those of an earl
 const isNotesAddress = () => /^\/notes\/?$/.test(window.location?.pathname || "");
 
 /**
- * Whether the address asks routes/notes.js for something: a shared game, one of the saved games, the setup form.
+ * Whether the address asks routes/notes.js for something: a shared game, one of the saved games, the setup form, the
+ * list with 导入备份.
  * panel, room, replay and script only count together with those. Anything else says nothing about the page: links
  * forwarded in WeChat, for one, come with from= and isappinstalled=, and keep them in every entry.
  */
 function isRouteRequest() {
   const params = new URLSearchParams(window.location.search);
-  return params.has("share") || Boolean(params.get("game")) || params.get("create") === "1";
+  return params.has("share") || Boolean(params.get("game")) || params.get("create") === "1" || params.get("import") === "1";
 }
 
 /** The level written in the current history entry; null when it is not one of ours. */

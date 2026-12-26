@@ -59,11 +59,6 @@ export function handleSetupAction(action, button, notes) {
     return true;
   }
 
-  if (action === "import-games") {
-    document.querySelector("[data-notes-import]")?.click();
-    return true;
-  }
-
   if (action === "select-setup-script") {
     if (selectSetupScript(button.dataset.scriptId || "")) {
       renderNotesPage();
