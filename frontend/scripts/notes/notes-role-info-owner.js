@@ -8,7 +8,8 @@ import { state } from "../state.js";
 // 记录里存着角色编号，对局里写着名字。两边对不上有两种原因，光看存着的东西分不出来：用户把身份改成了别的角色；或者名字没动，
 // 是资料变了（改名、换编号、本局多了一个同名的角色），再不然是这台设备还在用旧资料。所以不在读的时候猜：
 //
-//   只有用户改名字的那一刻才会清空（settleRoleInfo），改名字的地方都要调用它；
+//   只有用户改名字的那一刻才会清空（settleRoleInfo），改名字的地方都要调用它。玩家的对局里，清空的那些收在声明历史里，自称回到
+//   那个角色时再拿回来（notes-claim-history.js）；
 //   其余时候，读出来的照样是他的记录，编号换成现在认出来的那个；名字认不出来时原样留着。
 //
 // 说书人的对局里，自称和真实身份共用这一份，它跟着真实身份走。按自称去看时，编号对不上就是别人的。
@@ -37,6 +38,12 @@ export function ownsRoleInfo(subject, role, game) {
  */
 export const findTypedRole = (name, game) =>
   findGameRole(name, game && { ...game, players: [...(game.players || []), { isTraveller: true, trueRole: name }] });
+
+/** roleInfo 是不是 name 这个角色的记录；name 还不是哪个角色时都不算。资料里没有它存着的编号时，看它记在谁（owner）名下。 */
+export function isRoleInfoOf(roleInfo, name, game, owner = "") {
+  const role = roleInfo && findTypedRole(name, game);
+  return Boolean(role) && (getStoredRole(roleInfo) ? isRecordOf(roleInfo, role, name) : isSameGameRole(owner, name, game));
+}
 
 /**
  * 用户刚把 player 的 field（claim 或 trueRole）从 before 改成现在的值：换成了另一个角色，原来的记录就不是他的了，从空的开始。
