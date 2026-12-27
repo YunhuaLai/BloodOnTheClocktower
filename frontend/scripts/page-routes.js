@@ -60,6 +60,27 @@ export function isStudioHash(hash) {
   return /^#studio(=|$)/.test(hash);
 }
 
+/** The four lists of /teams, one tab each: 全部小队, 我的小队, 消息, 车队. */
+export const TEAM_TABS = ["all", "mine", "inbox", "crews"];
+
+/**
+ * Which screen of /teams the query string asks for: one of TEAM_TABS, "detail", "edit", "new", or "round" (the team that
+ * a game belongs to). Only the name of the screen: which team it is stays in the address.
+ */
+export function getTeamView(search) {
+  const params = new URLSearchParams(search);
+  if (params.has("round")) {
+    return "round";
+  }
+  if (params.get("id")) {
+    return params.has("edit") ? "edit" : "detail";
+  }
+  if (params.has("new") || params.get("again")) {
+    return "new";
+  }
+  return TEAM_TABS.find((name) => params.has(name)) || "all";
+}
+
 /**
  * Whether an address of /notes asks for something else than the list of games (routes/notes.js): a game someone shared, the
  * form for a new one, or one of the reader's own. Whether that one is there only the browser knows.

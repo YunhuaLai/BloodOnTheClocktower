@@ -1,63 +1,1341 @@
-.profile.teams {
-  grid-template-columns: minmax(0, 1fr);
+/* 组队：大厅、我的小队、消息、车队、小队详情、创建和编辑（routes/team*.js）。
+   先写手机上的整屏排法，宽屏的在最后。大厅和详情在手机上没有站点的页头（site-nav.js）。 */
+.teams {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--sticky-top) - var(--site-tabs-height));
+  min-height: calc(100dvh - var(--sticky-top) - var(--site-tabs-height));
+  font-size: 15px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
-.teams :is(h1,h2,p) { margin: 0; }
-.teams h1 { font-size: clamp(24px,4vw,28px); line-height: 1.2; }
-.teams h2 { font-size: 20px; }
-.teams :is(p,small) { color: var(--muted); line-height: 1.6; white-space: pre-wrap; }
-.teams .team-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-.teams :is(header,.team-member,.team-card > div).team-row { justify-content: space-between; }
-.teams nav button { margin-left: auto; }
-.teams :is(.primary-link,.secondary-link) {
-  display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 10px; padding: 10px 14px; min-height: 42px; margin: 0;
-  font: inherit; font-size: 14px; cursor: pointer; text-decoration: none;
+
+.teams :is(h1, h2, h3, p, ul, dl, dd) {
+  margin: 0;
 }
-.teams .secondary-link { background: var(--surface); }
-.team-body,.team-card,.team-grid,.team-form,.team-counts,.team-filters,.teams label {
-  display: grid; gap: 14px; min-width: 0;
+
+.teams ul {
+  padding: 0;
+  list-style: none;
 }
-.team-body { grid-template-columns: minmax(0,1fr); }
-.team-grid,.team-form { grid-template-columns: repeat(2,minmax(0,1fr)); }
-.teams :is(.wide,.team-form h2) { grid-column: 1/-1; }
-.team-counts { grid-template-columns: repeat(3,minmax(0,1fr)); }
-.team-filters { grid-template-columns: 2fr 1fr 1.2fr 1fr; }
-.teams label { gap: 7px; font-size: 14px; }
-.teams :is(input,textarea,select) {
-  min-width: 0; width: 100%; padding: 10px; border: 1px solid var(--line);
-  border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit;
+
+.teams h1 {
+  font-size: 28px;
+  line-height: 1.3;
 }
-.teams .team-card { color: var(--ink); text-decoration: none; gap: 10px; align-content: start; }
-.teams a.team-card:hover { border-color: var(--ink); }
-.team-tag { background: var(--surface-3); border-radius: 20px; padding: 5px 10px; font-size: 13px; }
-.team-card progress { width: 100%; height: 9px; accent-color: var(--ink); }
-.team-member { border-top: 1px solid var(--line); padding: 12px 0; margin-top: 10px; }
-.team-card form { align-items: end; }
-.teams summary { cursor: pointer; }
-.teams img { max-width: 100%; }
-.teams [role=status]:not(:empty) { padding: 12px; background: var(--surface-3); border-radius: 10px; }
-@media (max-width: 720px) {
-  .team-grid,.team-form { grid-template-columns: minmax(0,1fr); }
-  .team-filters { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-  .teams :is(input,textarea,select) { font-size: 16px; }
-  .teams :is(.primary-link,.secondary-link) { padding-inline: 10px; }
+
+.teams h2 {
+  font-size: 20px;
+  line-height: 1.35;
 }
-.team-panel, .team-panel form { display: grid; gap: 10px; min-width: 0; }
-.team-panel form button { justify-self: start; }
-.team-panel .team-member { margin-top: 0; }
-.team-ballot { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-top: 10px; }
-.teams .team-row > span { min-width: 0; }
-.teams [role=status]:not(:empty) { position: sticky; bottom: calc(var(--site-tabs-height) + 16px); z-index: 1; }
-.teams nav.team-row { gap: 6px; }
-.teams .team-check { display: flex; align-items: center; }
-.teams .team-check input { width: auto; }
-.teams .team-panel > details > form { margin-top: 12px; }
-.teams .team-panel { grid-template-columns: minmax(0,1fr); }
-.teams .team-panel .team-row > label { min-width: 0; flex: 1 1 120px; }
-@media (max-width: 460px) {
-  .teams nav .primary-link, .teams nav .secondary-link { padding-inline: 7px; font-size: 13px; }
-  .team-ballot { grid-template-columns: minmax(0,1fr); }
+
+.teams small {
+  color: var(--muted);
+  font-size: 14px;
 }
-.team-copy-buffer { position: fixed; top: 0; left: -9999px; opacity: 0; }
-.teams .team-member > a { padding-block: 10px; }
-.teams .team-script-link { display: inline-block; padding-block: 9px; }
+
+.teams :is(.primary-link, .secondary-link) {
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 46px;
+  margin: 0;
+  padding: 6px 14px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.teams :is(button, a, summary, input, select, textarea):focus-visible,
+.teams input:focus-visible + span {
+  outline: 3px solid rgba(var(--gold-rgb), 0.5);
+  outline-offset: 2px;
+}
+
+.teams .is-danger {
+  color: var(--red);
+}
+
+.team-text-button {
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--gold);
+  background: none;
+  border: 0;
+  font-weight: 700;
+}
+
+.team-empty {
+  padding: 48px 20px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.team-empty .team-text-button {
+  display: block;
+  margin: 12px auto 0;
+}
+
+/* 列表和说明底下的一句话。 */
+.team-hint {
+  padding: 14px 20px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* 每一块介绍里的换行照作者写的。 */
+.team-text {
+  font-size: 16px;
+  white-space: pre-wrap;
+}
+
+/* 状态的颜色。 */
+.teams [data-tone="open"] { color: var(--gold); }
+.teams [data-tone="storyteller"] { color: var(--minion); }
+.teams [data-tone="formed"] { color: var(--blue); }
+.teams [data-tone="playing"] { color: var(--teal); }
+.teams [data-tone="closed"] { color: var(--muted); }
+.teams [data-tone="cancelled"] { color: var(--red); }
+
+/* 最上面一行：标题或返回、同步得怎么样、几个图标。 */
+.team-head {
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  padding: 8px 8px 8px 20px;
+}
+
+.teams:not(.is-list) .team-head {
+  padding-left: 4px;
+}
+
+.team-live {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px 0 12px;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 表单不会自己变，同步状态写在这里没有意思。 */
+.teams:is(.is-new, .is-edit) .team-live {
+  display: none;
+}
+
+.team-head .primary-link {
+  flex: none;
+  min-height: 44px;
+  margin-right: 8px;
+  font-size: 15px;
+}
+
+.team-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+
+.team-icon[hidden] {
+  display: none;
+}
+
+.team-icon:hover,
+.team-create {
+  color: var(--gold);
+}
+
+.team-icon span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.team-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+}
+
+.team-tabs a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding-top: 3px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.team-tabs a:is(:hover, [aria-current="page"]) {
+  color: var(--gold);
+}
+
+.team-tabs a[aria-current="page"] {
+  border-color: var(--gold);
+}
+
+.team-tabs a:focus-visible,
+.team-grid a:focus-visible,
+.team-inbox a:focus-visible,
+.team-rows > :is(a, button):focus-visible,
+.teams summary:focus-visible {
+  outline-offset: -3px;
+}
+
+.team-tabs span:not(:empty) {
+  min-width: 20px;
+  margin-left: 5px;
+  padding: 0 5px;
+  color: var(--on-gold);
+  background: var(--gold);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.team-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.is-list .team-body {
+  flex: none;
+}
+
+/* 提交时的说明和报错：浮在底部的按钮条或导航上面。 */
+.team-said:not(:empty) {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--site-tabs-height) + 12px);
+  left: 16px;
+  z-index: 3;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 12px 14px;
+  background: var(--surface-3);
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+}
+
+/* 有按钮条时：外面这一格没有高度，和按钮条一样贴着屏幕底部，也一样被页脚推上去，说明总在按钮条上面一截。
+   它低按钮条一层：影子不落在按钮上。 */
+.teams:has(.team-bar) .team-said-place {
+  position: sticky;
+  bottom: calc(var(--site-tabs-height) + 86px + env(safe-area-inset-bottom, 0px));
+  z-index: 1;
+  height: 0;
+  margin: calc(-86px - env(safe-area-inset-bottom, 0px)) 0 calc(86px + env(safe-area-inset-bottom, 0px));
+}
+
+.teams:has(.team-bar) .team-said {
+  position: absolute;
+  bottom: 0;
+}
+
+/* 表单里的格子。字不能小于 16px：再小，iPhone 点进去时会把整个页面放大。 */
+.teams label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.teams :is(input:not([type="radio"], [type="checkbox"], [type="hidden"]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+/* 没填对时浏览器会把那一格滚进来，别停在底部的按钮条下面。 */
+.teams :is(input, select, textarea) {
+  scroll-margin-block: 24px 110px;
+}
+
+.teams ::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.team-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.team-pair,
+.team-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* 大厅和我的小队。 */
+.team-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.teams .team-filters > select {
+  min-height: 44px;
+  padding: 0 4px 0 10px;
+  background: var(--paper);
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.team-filters :is([type="search"], .team-day) {
+  display: none;
+  grid-column: 1 / -1;
+}
+
+.team-filters.is-searching [type="search"] {
+  display: block;
+}
+
+.team-filters.is-picking-day .team-day {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.team-item {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 104px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.team-item:hover strong:not([data-tone]) {
+  color: var(--gold);
+}
+
+.team-item-date {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.team-item-date > span:not(.visually-hidden),
+.team-item-date :is(small, b) {
+  display: block;
+}
+
+.team-item-date b {
+  color: var(--ink);
+  font-family: var(--font-heading);
+  font-size: 32px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.team-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.team-item-body strong {
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+.team-item-count,
+.team-item-state {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.team-item-state {
+  max-width: 92px;
+  text-align: right;
+}
+
+.team-item-state :is(strong, span) {
+  display: block;
+}
+
+.team-item .account-leaving {
+  color: var(--warn-ink);
+  font-size: 14px;
+}
+
+.team-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+}
+
+.team-foot .secondary-link {
+  align-self: stretch;
+  min-height: 52px;
+}
+
+.team-foot .icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* 消息。 */
+.team-inbox-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 61px;
+  padding: 8px 8px 8px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.team-inbox a {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 11px 16px 12px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.team-inbox :is(strong, strong + span) {
+  display: block;
+}
+
+.team-inbox strong {
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.team-inbox .is-seen strong {
+  font-weight: 600;
+}
+
+.team-inbox .is-seen strong + span,
+.team-inbox time {
+  color: var(--muted);
+}
+
+.team-inbox time {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.team-inbox a:hover strong {
+  color: var(--gold);
+}
+
+.team-dot {
+  align-self: start;
+  width: 8px;
+  height: 8px;
+  margin-top: 10px;
+  background: var(--gold);
+  border-radius: 50%;
+}
+
+.team-inbox + .team-hint {
+  text-align: center;
+}
+
+/* 车队。 */
+.team-crew {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.team-crew.is-invited {
+  background: var(--surface);
+}
+
+.team-crew h2 {
+  font-size: 21px;
+}
+
+.team-crew .team-actions {
+  margin-top: 4px;
+}
+
+.team-crew-state {
+  flex: none;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.is-invited .team-crew-state {
+  color: var(--gold);
+}
+
+.team-more-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.team-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.team-heading > :is(h2, h3) {
+  min-width: 0;
+}
+
+.team-heading > :is(span, strong) {
+  flex: none;
+}
+
+.team-heading .secondary-link {
+  flex: none;
+  align-self: center;
+  min-height: 44px;
+  font-size: 15px;
+}
+
+/* 小队详情。 */
+.team-top {
+  display: flex;
+  flex-direction: column;
+  padding: 0 20px 18px;
+}
+
+.team-top > p:not(.team-state, .team-when, .account-leaving) {
+  color: var(--muted);
+}
+
+.team-state strong + span {
+  margin-left: 8px;
+  color: var(--muted);
+}
+
+.is-detail .team-top h1 {
+  font-size: 34px;
+}
+
+.team-top .team-when {
+  margin-top: 6px;
+  font-size: 17px;
+}
+
+.team-top .account-leaving {
+  margin: 8px 0;
+  border-radius: 6px;
+}
+
+.team-secret {
+  margin-top: 12px;
+  padding: 10px 14px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.team-secret strong {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.team-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+}
+
+.team-stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 12px 0;
+  text-align: center;
+}
+
+.team-stats > div + div {
+  border-left: 1px solid var(--line);
+}
+
+.team-stats dt {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.team-stats dd {
+  font-family: var(--font-heading);
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.team-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px 6px;
+}
+
+.team-side:last-child,
+.team-side:not(:has(+ .team-bar)) {
+  padding-bottom: 24px;
+}
+
+.team-count {
+  color: var(--gold);
+}
+
+.team-ballot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.team-ballot li {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.team-ballot li.is-chosen {
+  outline: 1px solid var(--gold);
+  border-color: var(--gold);
+}
+
+.team-ballot li > :first-child {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 6px 14px;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.team-ballot-said {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  gap: 0 10px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.team-ballot .is-chosen .team-ballot-said,
+.team-ballot-vote {
+  color: var(--gold);
+}
+
+.team-ballot li > .team-ballot-look {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  color: var(--muted);
+  border-left: 1px solid var(--line);
+}
+
+.team-ballot :is(button, a):hover {
+  color: var(--gold);
+}
+
+.team-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+}
+
+.team-facts dt {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* 一行一行、点开还有东西的：管理小队、名单里的一个人、更多设置。 */
+.team-fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.team-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.team-fold > summary > .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+  transition: transform 120ms ease;
+}
+
+.team-fold[open] > summary > .icon {
+  transform: rotate(90deg);
+}
+
+.team-fold > :not(summary) {
+  padding-bottom: 14px;
+}
+
+.team-rows > :is(a, button, details) {
+  border-bottom: 1px solid var(--line);
+}
+
+.team-rows > :is(a, button),
+.team-rows > details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 50px;
+  padding: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.team-rows > button {
+  background: none;
+  border-width: 0 0 1px;
+}
+
+.team-rows .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+}
+
+.team-people li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+
+.team-people li > details {
+  flex: 1;
+  min-width: 0;
+}
+
+.team-people summary {
+  font-weight: 400;
+}
+
+.team-person {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.team-person > small {
+  flex: none;
+  min-width: 48px;
+}
+
+.team-person > span {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.team-person i {
+  margin-left: 4px;
+  color: var(--gold);
+  font-size: 14px;
+  font-style: normal;
+}
+
+.team-person-state {
+  flex: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.team-person-state.is-confirmed {
+  color: var(--teal);
+}
+
+.team-person-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.team-people li > .secondary-link,
+.team-person-actions > * {
+  flex: none;
+}
+
+.teams .team-person-actions :is(.primary-link, .secondary-link),
+.teams .team-people li > .secondary-link {
+  min-height: 44px;
+  margin-block: 4px;
+  font-size: 15px;
+}
+
+.teams button:disabled {
+  color: var(--muted);
+  border-color: var(--line);
+  cursor: default;
+}
+
+.team-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.team-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 4px 12px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.team-chip:is(.is-picked, [aria-current="page"], :hover) {
+  border-color: var(--gold);
+}
+
+.team-chip.is-picked span {
+  color: var(--muted);
+}
+
+.team-round {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 12px 4px;
+  border-top: 1px solid var(--line);
+}
+
+.team-round h3 {
+  font-size: 17px;
+}
+
+.team-round h3 small {
+  margin-left: 10px;
+  font-weight: 400;
+}
+
+/* 贴在屏幕底部的下一步，表单里是提交。 */
+.team-bar {
+  position: sticky;
+  bottom: var(--site-tabs-height);
+  z-index: 2;
+  display: flex;
+  gap: 10px;
+  margin-top: auto;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+
+.teams .team-bar > * {
+  flex: 1 1 0;
+  min-height: 54px;
+}
+
+.teams .team-bar .primary-link {
+  font-size: 17px;
+}
+
+/* 源码里主按钮在前（回车按的是它），看起来在右边。 */
+.team-bar [value="host"] {
+  order: -1;
+}
+
+/* 分享链接与二维码：手机上从下边出来，宽屏上在中间。 */
+.team-share {
+  width: 100%;
+  max-width: 480px;
+  max-height: 100%;
+  margin: auto auto 0;
+  padding: 0;
+  color: var(--ink);
+  background: var(--paper);
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.team-share::backdrop {
+  background: var(--backdrop);
+}
+
+.team-share-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 20px calc(18px + env(safe-area-inset-bottom, 0px));
+}
+
+.team-share img {
+  align-self: center;
+  width: min(100%, 220px);
+  height: auto;
+  border-radius: 6px;
+  image-rendering: pixelated;
+}
+
+.team-share-url {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.team-share [data-share-result]:empty {
+  display: none;
+}
+
+/* 创建和编辑。 */
+.team-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 2px;
+}
+
+.team-form > :not(.team-bar, .team-more) {
+  margin-inline: 20px;
+}
+
+.team-segments {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
+}
+
+.team-segments label {
+  position: relative;
+}
+
+.team-segments input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.team-segments span {
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 16px;
+  text-align: center;
+}
+
+.team-segments input:checked + span {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.team-times {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: 8px;
+}
+
+/* 日期和时间：整格都点得开，图标不另外占地方。 */
+.teams .team-times input {
+  position: relative;
+  padding-inline: 10px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.team-times ::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  opacity: 0;
+}
+
+.team-times ::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+.team-times small,
+.team-counts small {
+  grid-column: 1 / -1;
+}
+
+.team-times small:empty {
+  display: none;
+}
+
+.team-form .team-pair {
+  gap: 8px;
+}
+
+.team-form[data-mode="线上"] .is-offline,
+.team-form[data-mode="线下"] .is-online,
+.team-form[data-plan="set"] :is(.team-candidates, .is-vote),
+.team-form[data-plan="vote"] .is-set,
+.team-form[data-plan="vote"]:not([data-locked]) .team-script-choice {
+  display: none;
+}
+
+.team-script-plan,
+.team-candidates {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 加号整个是一个下拉框，点开就是选剧本。 */
+.teams .team-chip-add {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.team-chip-add .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.teams .team-chip-add select {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.team-chip-add:focus-within {
+  outline: 3px solid rgba(var(--gold-rgb), 0.5);
+  outline-offset: 2px;
+}
+
+.team-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.team-more {
+  padding-inline: 20px;
+  border-block: 1px solid var(--line);
+}
+
+.team-more > summary {
+  min-height: 50px;
+  font-size: 16px;
+}
+
+.team-more > summary > span {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.teams .team-check {
+  flex-direction: row;
+  align-items: center;
+  min-height: 44px;
+}
+
+.team-check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--gold);
+}
+
+/* 不支持写剪贴板的浏览器：复制时临时放文字的地方（team-share.js）。 */
+.team-copy-buffer {
+  position: fixed;
+  top: 0;
+  left: -9999px;
+  opacity: 0;
+}
+
+/* 窄的手机：日期自己占一行，两个钟点不会被切掉。 */
+@media (max-width: 379px) {
+  .team-times {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .team-times label:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .team-item {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+
+  .team-segments span {
+    font-size: 15px;
+  }
+
+  .team-filters {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+
+  .teams .team-filters > select {
+    padding: 0 0 0 8px;
+  }
+}
+
+/* 平板和电脑：两边留出边距，不再贴边。 */
+@media (min-width: 721px) {
+  .teams {
+    width: min(100% - 2 * var(--page-gutter), 720px);
+    margin-inline: auto;
+    padding-block: 16px 40px;
+  }
+
+  .teams .team-head,
+  .teams.is-list .team-filters,
+  .teams .team-foot {
+    padding-inline: 0;
+  }
+
+  .teams:not(.is-list) .team-head {
+    margin-left: -10px;
+  }
+
+  .teams h1 {
+    font-size: 36px;
+  }
+
+  .team-tabs {
+    display: flex;
+  }
+
+  .team-tabs a {
+    padding-inline: 20px;
+    font-size: 16px;
+  }
+
+  .team-create {
+    display: flex;
+    gap: 6px;
+    width: auto;
+    margin-left: 8px;
+    padding: 0 16px;
+    color: var(--on-gold);
+    background: var(--gold);
+    font-weight: 700;
+  }
+
+  .team-create:hover {
+    color: var(--on-gold);
+  }
+
+  .team-create span {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .team-create .icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .teams .team-foot .secondary-link {
+    display: none; /* 右上角已经写着「创建小队」 */
+  }
+
+  .team-said:not(:empty) {
+    bottom: 24px;
+  }
+
+  .team-share {
+    margin: auto;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+
+  .is-detail .team-top h1 {
+    font-size: 42px;
+  }
+
+  .teams :is(.team-top, .team-section, .team-hint) {
+    padding-inline: 0;
+  }
+
+  .team-crew.is-invited {
+    margin-top: 16px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+
+  .teams .team-crew:not(.is-invited) {
+    padding-inline: 0;
+  }
+
+  .team-form > :not(.team-bar, .team-more) {
+    margin-inline: 0;
+  }
+
+  .team-form .team-more {
+    padding-inline: 0;
+  }
+
+  .teams .team-bar {
+    padding-inline: 0;
+  }
+}
+
+/* 电脑：名单两列，搜索框和筛选排成一行；详情右边是报名、名单和房主的工具。 */
+@media (min-width: 1000px) {
+  .teams:is(.is-list, .is-detail) {
+    width: min(100% - 2 * var(--page-gutter), 1120px);
+  }
+
+  .team-search-toggle {
+    display: none;
+  }
+
+  .team-filters {
+    grid-template-columns: minmax(0, 1fr) repeat(3, 170px);
+    padding-block: 16px;
+  }
+
+  .team-filters [type="search"] {
+    display: block;
+    grid-column: auto;
+    min-height: 44px;
+  }
+
+  .team-filters.is-picking-day .team-day {
+    grid-column: 3 / -1;
+  }
+
+  .team-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+  }
+
+  .team-grid .team-empty {
+    grid-column: 1 / -1;
+  }
+
+  .team-item {
+    height: 100%;
+    padding-inline: 0;
+  }
+
+  .teams:is(.is-inbox, .is-crews) > :is(.team-body, .team-foot) {
+    width: 100%;
+    max-width: 720px;
+  }
+
+  .is-detail .team-body {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    column-gap: 56px;
+    align-content: start;
+  }
+
+  .is-detail .team-body > .team-empty {
+    grid-column: 1 / -1;
+  }
+
+  .team-main {
+    grid-row: 1 / span 2;
+    grid-column: 1;
+  }
+
+  .is-detail .team-bar {
+    position: static;
+    grid-row: 1;
+    grid-column: 2;
+    margin: 0;
+    padding: 6px 0 12px;
+    border: 0;
+  }
+
+  .team-side {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  .is-detail .team-said-place {
+    display: contents;
+  }
+
+  .is-detail .team-said:not(:empty) {
+    position: fixed;
+    bottom: 24px;
+  }
+}

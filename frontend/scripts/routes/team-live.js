@@ -47,29 +47,23 @@ export function watchLobby(refresh, status) {
   };
 }
 
-
-// Match unchanged panels without moving them, including any active text editor.
-// A changed panel can retain its draft only when the same form still exists.
+// 小队详情变了：没变的一块原样留着（正在用的输入框也在里面），变了的换成新的。带 data-column 的是一栏，里面再一块一块地比。
+// 换掉的一块里，同一张表单没提交的草稿、展开的 <details data-keep>、好友名单和焦点都接过来。
 export function patchDetail(root, html) {
   const template=document.createElement("template");
   template.innerHTML=html;
-  const incoming=Array.from(template.content.children);
-  const current=Array.from(root.children);
   const formKey=form=>(form.dataset.action || "join")+":"+(form.elements.namedItem("round")?.value||"");
   const forms=new Map(Array.from(root.querySelectorAll("form"),form=>[formKey(form),form]));
+  const folds=new Map(Array.from(root.querySelectorAll("details[data-keep]"),fold=>[fold.dataset.keep,fold.open]));
   const focused=root.ownerDocument.activeElement;
-  const keep=new Set();
-  const panels=incoming.map(panel=>{
-    const existing=current.find(node=>!keep.has(node) && node.isEqualNode(panel));
-    if(existing) { keep.add(existing); return existing; }
-    if(panel.tagName==="DETAILS") panel.open=!!root.querySelector(":scope > details[open]");
+
+  function keepDrafts(panel) {
     const friends=panel.querySelector("[data-friend-list]");
     const previous=root.querySelector("[data-friend-list]");
     if(friends && previous) friends.replaceWith(previous);
     for(const next of panel.querySelectorAll("form")) {
       const old=forms.get(formKey(next));
       if(!old) continue;
-      if(old.closest("details")?.open && next.closest("details")) next.closest("details").open=true;
       for(const field of next.elements) {
         if(!field.name || field.type==="hidden") continue;
         const prior=old.elements.namedItem(field.name);
@@ -80,12 +74,32 @@ export function patchDetail(root, html) {
         if(changed || prior===focused) field.replaceWith(prior);
       }
     }
-    return panel;
-  });
-  for(const node of Array.from(root.childNodes)) if(!keep.has(node)) node.remove();
-  panels.forEach((panel,i)=>{
-    if(root.children[i]!==panel) root.insertBefore(panel,root.children[i]||null);
-  });
+  }
+
+  function patchPanels(parent, incoming) {
+    const current=Array.from(parent.children);
+    const keep=new Set();
+    const panels=incoming.map(panel=>{
+      const column=panel.dataset.column;
+      const same=current.find(node=>!keep.has(node) && (column ? node.dataset.column===column : node.isEqualNode(panel)));
+      if(same) {
+        keep.add(same);
+        if(column) patchPanels(same,Array.from(panel.children));
+        return same;
+      }
+      if(!column) keepDrafts(panel);
+      return panel;
+    });
+    for(const node of Array.from(parent.childNodes)) if(!keep.has(node)) node.remove();
+    panels.forEach((panel,i)=>{
+      if(parent.children[i]!==panel) parent.insertBefore(panel,parent.children[i]||null);
+    });
+  }
+
+  for(const fold of template.content.querySelectorAll("details[data-keep]")) {
+    if(folds.has(fold.dataset.keep)) fold.open=folds.get(fold.dataset.keep);
+  }
+  patchPanels(root,Array.from(template.content.children));
   if(focused && root.contains(focused) && focused!==root.ownerDocument.activeElement) {
     focused.focus({preventScroll:true});
   }

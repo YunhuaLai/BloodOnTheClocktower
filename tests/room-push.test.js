@@ -111,7 +111,7 @@ test("手机：连上以后听房间和自己的座位，半分钟才核对一�
     await page.ring(LINE, "line-claim-1");
     await page.pass(150);
   }), 1);
-  assert.match(page.table.innerHTML, /第 2/);
+  assert.match(page.table.innerHTML, /夜晚 2/);
   assert.equal(await page.during(() => page.pass(20000)), 0, "看过就不再看");
   await page.ring("line-claim-2", "别的房间");
   assert.equal(await page.during(() => page.pass(5000)), 0, "别人的频道收不到");
@@ -155,7 +155,7 @@ test("手机：连接数满了、连上又断了，都照旧每两秒看；连�
   page.room.answers.state = { mine: seat(1), board: { ...board, number: 3 } };
   page.realtime.cut(); // 这时候变的，通知没有收到
   await page.pass(2500);
-  assert.match(page.table.innerHTML, /第 3/);
+  assert.match(page.table.innerHTML, /夜晚 3/);
 });
 
 test("手机：连着却收不到通知，核对时发现了就改回每两秒看，过几分钟再试", async (t) => {
@@ -163,7 +163,7 @@ test("手机：连着却收不到通知，核对时发现了就改回每两秒�
   await page.pass(10000);
   page.room.answers.state = { mine: seat(1), board: { ...board, number: 2 } };
   await page.pass(34000);
-  assert.match(page.table.innerHTML, /第 2/, "最多晚半分钟");
+  assert.match(page.table.innerHTML, /夜晚 2/, "最多晚半分钟");
   assert.equal(page.status.textContent, "已连接");
   assert.ok(await page.during(() => page.pass(60000)) >= 29);
   await page.pass(5 * 60000);
@@ -173,7 +173,7 @@ test("手机：连着却收不到通知，核对时发现了就改回每两秒�
   await page.pass(31000);
   assert.match(page.status.textContent, /暂时离线/);
   page.room.answers.state = { mine: seat(1), board: { ...board, number: 4 } };
-  while (!/第 4/.test(page.table.innerHTML)) await page.pass(500);
+  while (!/夜晚 4/.test(page.table.innerHTML)) await page.pass(500);
   await page.pass(1000);
   await page.ring(LINE);
   await page.pass(4000);
@@ -227,7 +227,7 @@ test("手机：正在看、正在认领的时候响了，做完再看一次，�
   release();
   await settle();
   await page.pass(1500);
-  assert.match(page.table.innerHTML, /第 2/);
+  assert.match(page.table.innerHTML, /夜晚 2/);
 
   page.room.answers.save = () => new Promise((resolve) => { release = () => resolve({ mine: seat(1) }); });
   page.write("记一笔");
@@ -239,7 +239,7 @@ test("手机：正在看、正在认领的时候响了，做完再看一次，�
   release();
   await settle();
   await page.pass(2500);
-  assert.match(page.table.innerHTML, /第 3/);
+  assert.match(page.table.innerHTML, /夜晚 3/);
 });
 
 test("手机：看的时候正好提了名，那次的回答不算数，马上再看一次，不等下一次核对", async (t) => {
@@ -262,7 +262,7 @@ test("手机：看的时候正好提了名，那次的回答不算数，马上�
   release();
   await settle();
   assert.equal(await page.during(() => page.pass(1500)), 1);
-  assert.match(page.table.innerHTML, /第 2/);
+  assert.match(page.table.innerHTML, /夜晚 2/);
 });
 
 test("手机：通知还连着、只是请求没成功：越等越久地重试，不等半分钟", async (t) => {
@@ -283,7 +283,7 @@ test("手机：通知还连着、只是请求没成功：越等越久地重试�
   page.room.online = true;
   page.room.answers.state = { mine: seat(1), board: { ...board, number: 2 } };
   await page.pass(4100);
-  assert.match(page.table.innerHTML, /第 2/, "第一次重试就在四秒以内");
+  assert.match(page.table.innerHTML, /夜晚 2/, "第一次重试就在四秒以内");
 });
 
 test("手机：举手的时候每五秒核对一次；座位表还没准备好时照旧等着它", async (t) => {

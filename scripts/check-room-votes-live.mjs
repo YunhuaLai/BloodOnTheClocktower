@@ -4,7 +4,7 @@
 // 误点入夜再撤销、换标签页、断网记入后关掉、晚到的旧举手、改为手动记以后又连上、回看以前的白天、断网过夜、两台设备经云同步合并、导入备份、删掉再从云端恢复。从仓库根目录运行，先 npm run build。
 //   node scripts/check-room-votes-live.mjs [存放截图的目录]
 import assert from "node:assert/strict";
-import { badge, button, claim, cloud, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, requests, seatRow, shoot, step, swap } from "./lib/room-live.mjs";
+import { badge, button, chooseMore, claim, cloud, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, requests, seatRow, shoot, step, swap } from "./lib/room-live.mjs";
 
 const [SEATS, LETTERS, TELLS, VOTES] = ["20261224000000_room_seats.sql", "20261225000000_room_letters.sql", "20261226000000_room_notes_tells.sql", "20261227000000_room_votes.sql"];
 const HOST = 1;
@@ -35,8 +35,8 @@ const inGame = (page, run, arg = null) => page.evaluate(`(async () => {
 const lines = (page, day = 1) => inGame(page, (game, day) => (game.dayRecords.find((record) => record.dayNumber === day)?.nominations || [])
   .map(({ nominatorSeat, nomineeSeat, voterSeats }) => `${nominatorSeat}→${nomineeSeat}:${[...voterSeats].sort().join()}`), day);
 const tab = (page, name) => page.locator(`.notes-tab[data-tab="${name}"]`).first().click();
-/** 等圆桌上写着这些字。 */
-const onBoard = (page, text) => page.waitForFunction((text) => document.querySelector(".public-board svg")?.textContent.includes(text), text);
+/** 等圆桌上写着这些字，说明在圆桌下面：连在一起、不写空格。 */
+const onBoard = (page, text) => page.waitForFunction((text) => document.querySelector(".public-board")?.textContent.replace(/\s+/g, "").includes(text), text);
 async function nominate(page, label) {
   await page.locator("[data-votes-select]").selectOption({ label });
   await settled(page);
@@ -203,7 +203,7 @@ await live(SEATS, async (origin) => {
   await act(st, "take").click();
   await says(note(phoneA), "说书人已记下：5 号 戊");
   assert.deepEqual(await lines(st), ["1→5:"]);
-  await onBoard(phoneA, "1 → 5 号 · 0 票");
+  await onBoard(phoneA, "当前提名1号→5号得票0票");
   await nominate(phones[3], "6 号 己");
   await says(panel(st), "3号已死亡");
   await settled(st);
@@ -216,7 +216,7 @@ await live(SEATS, async (origin) => {
   await start(st);
   for (const page of Object.values(phones)) await hand(page).waitFor();
   assert.deepEqual(new Set(await Promise.all([1, 2, 5, 8].map((number) => votes(phones[number]).evaluate((root) => root.outerHTML.replace(/<option[^]*?<\/option>/g, ""))))).size, 1, "活着的人看到的一样，管家也一样");
-  await onBoard(phones[2], "1 → 5 号 · 举手中");
+  await onBoard(phones[2], "当前提名1号→5号举手中最高");
   await says(note(phones[3]), "举手会用掉死人票");
   for (const page of Object.values(phones)) await fits(page, ".room-ballot");
   for (const number of [1, 2, 3, 8]) await raise(phones[number], "1 号 甲 提名 5 号 戊");
@@ -264,9 +264,9 @@ await live(SEATS, async (origin) => {
   await says(panel(st), "已记入 4 票");
   assert.deepEqual(await lines(st), ["1→5:1,3,4,5"]);
   await phoneA.locator("[data-votes-pick]").waitFor();
-  await onBoard(phoneA, "1 → 5 号 · 4 票");
-  await onBoard(phoneA, "死亡 · 无票"); // 丙用掉了死人票
-  await onBoard(phoneA, "死亡 · 有票"); // 戊刚上了处决台：这一天他还照活人提名和投票
+  await onBoard(phoneA, "当前提名1号→5号得票4票");
+  await onBoard(phoneA, "已死，无票"); // 丙用掉了死人票
+  await onBoard(phoneA, "已死，有票"); // 戊刚上了处决台：这一天他还照活人提名和投票
   assert.doesNotMatch(await note(phones[5]).innerText(), /死亡/);
   await says(note(phones[3]), "你已死亡，通常不能提名");
   step("举手：放下、死人票、没有手机的、断网没赶上、说书人改过再记入");
@@ -339,7 +339,7 @@ await live(SEATS, async (origin) => {
   assert.equal(await note(phones[5]).innerText(), "你没有举手。" + (process.env.ROOM_LIVE ? "只有说书人看得到谁举了手。" : ""), "当天刚上处决台的人");
   assert.doesNotMatch(await chip(st, 5).innerText(), /亡/, "说书人那一格也一样");
   await says(note(phones[3]), "你的死人票已经用过了");
-  await phones[2].locator("[data-leave]").click();
+  await chooseMore(phones[2], "退出座位");
   await phones[2].locator("[data-pick]").waitFor();
   await says(chip(st, 2), /没用手机|手机没收到/); // 名单隔一会儿才更新
   assert.equal(await votes(phones[2]).isVisible(), false);

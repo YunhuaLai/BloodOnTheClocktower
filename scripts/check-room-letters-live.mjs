@@ -3,14 +3,14 @@
 // 没更新的旧手机、遮住笔记。从仓库根目录运行，先 npm run build。
 //   node scripts/check-room-letters-live.mjs [存放截图的目录]
 import assert from "node:assert/strict";
-import { badge, button, claim, device, fits, hostButton, link, live, migrate, missing, newGame, open, requests, says, seatRow, shoot, step } from "./lib/room-live.mjs";
+import { away, badge, button, chooseMore, claim, covers, device, fits, hostButton, link, live, migrate, missing, newGame, open, requests, says, seatRow, shoot, step, tapBeforeOnline } from "./lib/room-live.mjs";
 
 const MIGRATION = "20261225000000_room_letters.sql";
 const HOST = 1;
 const count = (list, name) => list.filter((item) => item === name).length;
-const note = (page) => page.locator("[data-letter-note]");
 const card = (page) => page.locator("[data-letter-card]");
 const hold = (page) => page.locator("[data-letter-hold]");
+const tap = (page) => page.locator("[data-letter-tap]");
 const confirmBox = (page) => page.locator("dialog.room-send");
 const row = (page, name) => confirmBox(page).locator("li").filter({ hasText: name });
 
@@ -37,6 +37,20 @@ async function assertHidden(page, words) {
     return { words: words.filter((word) => everything.includes(word)), caches: await caches.keys() };
   }, words);
   assert.deepEqual(found, { words: [], caches: [] });
+}
+/** 遮住了：卡片收起来，里面只剩「已遮住」。 */
+async function covered(page, words) {
+  await card(page).waitFor({ state: "hidden" });
+  assert.equal(await card(page).textContent(), "已遮住");
+  await assertHidden(page, words);
+}
+/** 点一下显示，读到内容，再遮住。 */
+async function read(page) {
+  await tap(page).click();
+  const text = await card(page).innerText();
+  await tap(page).click();
+  await covered(page, []);
+  return text;
 }
 /** 发完的那句话不用滚动就看得到，没有被「收起」挡住；焦点还在面板里。 */
 async function inSight(page, text) {
@@ -100,6 +114,15 @@ await live(MIGRATION, async (origin) => {
   await oldPhone.goto(url);
   await claim(oldPhone, "4 号 · 丁");
   await badge(oldPhone, "丁");
+  // 还没发，每台坐下的手机就都有这一块，一模一样；后面怎么发、怎么看，它都不动
+  const plain = new Map();
+  for (const page of [phoneA, phoneB, phoneC, phoneE]) {
+    await page.locator("[data-letter]").waitFor();
+    plain.set(page, await covers(page));
+    assert.match(await read(page), /^说书人还没有发过内容。$/);
+  }
+  assert.equal(new Set([...plain.values()].map(([{ html }]) => html)).size, 1);
+  const unmoved = async (page, label) => assert.deepEqual(await covers(page), plain.get(page), label);
 
   await hostButton(st).click();
   await seatRow(st, "4 号 · 丁").getByText("身份还没发").waitFor();
@@ -171,12 +194,12 @@ await live(MIGRATION, async (origin) => {
   step("核对、发送：对不上人的、旅行者先不选，填成酒鬼的拦下，都在最前面；绮月和别人一起发；发送途中关掉也看得到结果");
 
   // ------------------------------------------------------------------ 手机
-  for (const [page, name] of [[phoneA, "厨师"], [phoneB, "共情者"], [phoneC, "乞丐"], [phoneE, "占卜师"]]) {
-    await says(note(page), "身份已送到");
+  for (const [page, name, seat] of [[phoneA, "厨师", "1 号 · 甲"], [phoneB, "共情者", "2 号 · 乙"], [phoneC, "乞丐", "6 号 · 己"], [phoneE, "占卜师", "5 号 · 戊"]]) {
+    await seatRow(st, seat).getByText("身份已发，还没看").waitFor(); // 手机已经收到了
+    await unmoved(page, "送到时手机上什么也不变");
     await assertHidden(page, [name]);
     await fits(page);
   }
-  await seatRow(st, "2 号 · 乙").getByText("身份已发，还没看").waitFor();
   await shoot(phoneA, "phone-375-light-arrived");
   await shoot(phoneB, "phone-360-dark-arrived");
 
@@ -189,43 +212,43 @@ await live(MIGRATION, async (origin) => {
   assert.equal(await phoneB.evaluate(() => String(getSelection())), "");
   await shoot(phoneB, "phone-360-dark-held", false);
   await finger.end();
-  await says(card(phoneB), "已遮住");
-  await assertHidden(phoneB, ["共情者"]);
+  await covered(phoneB, ["共情者"]);
   await seatRow(st, "2 号 · 乙").getByText("身份已看").waitFor();
-  await says(note(phoneB), "身份已经看过");
+  await unmoved(phoneB, "看过的和没看过的一样");
   await shoot(phoneB, "phone-360-dark-seen");
 
   await touch(phoneC);
   await says(card(phoneC), "旅行者 · 邪恶");
   await shoot(phoneC, "phone-360-light-traveller", false);
   await phoneC.evaluate(() => window.dispatchEvent(new Event("blur")));
-  await says(card(phoneC), "已遮住");
-  await assertHidden(phoneC, ["乞丐"]);
+  await covered(phoneC, ["乞丐"]);
 
   // 键盘按住；点一下显示，焦点到内容上，再点遮住
   await hold(phoneE).focus();
   await phoneE.keyboard.down("Space");
   await says(card(phoneE), "镇民 · 善良");
   await phoneE.keyboard.up("Space");
-  await says(card(phoneE), "已遮住");
-  await phoneE.locator("[data-letter-tap]").click();
+  await covered(phoneE, ["占卜师"]);
+  await tap(phoneE).click();
   await says(card(phoneE), "占卜师");
   assert.equal(await phoneE.evaluate(() => document.activeElement.hasAttribute("data-letter-card")), true);
   await shoot(phoneE, "phone-375-dark-tapped", false);
   await button(phoneE, "遮住").click();
-  await assertHidden(phoneE, ["占卜师"]);
+  await covered(phoneE, ["占卜师"]);
   // 切到后台：遮住，忘掉；回来重新取
-  await phoneE.locator("[data-letter-tap]").click();
+  await tap(phoneE).click();
   await says(card(phoneE), "占卜师");
-  const away = (hidden) => phoneE.evaluate((hidden) => {
-    Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
-    document.dispatchEvent(new Event("visibilitychange"));
-  }, hidden);
-  await away(true);
-  await assertHidden(phoneE, ["占卜师"]);
-  assert.equal(await hold(phoneE).isDisabled(), true);
-  await away(false);
-  await phoneE.waitForFunction(() => !document.querySelector("[data-letter-hold]").disabled);
+  await away(phoneE, true);
+  await covered(phoneE, ["占卜师"]);
+  await unmoved(phoneE, "切到后台也不变");
+  assert.match(await read(phoneE), /^正在重新连接，连上后可以看身份。$/, "内容已经忘掉了");
+  await tapBeforeOnline(phoneE, "letter");
+  await covered(phoneE, ["占卜师"]);
+  await unmoved(phoneE, "点开着等到连上，也不变");
+  await tap(phoneE).click();
+  await says(card(phoneE), "占卜师");
+  await tap(phoneE).click();
+  await unmoved(phoneE, "回来以后也不变");
   step("按住显示，松开、失去焦点、切到后台都遮住；键盘和点一下也能看");
 
   // ------------------------------------------------------------------ 改了再发、撤回
@@ -235,36 +258,37 @@ await live(MIGRATION, async (origin) => {
   await button(st, "给大家发身份").click();
   assert.match(await confirmBox(st).innerText(), /士兵[\s\S]*已经发过，没有改动\s*1 号 · 甲、4 号 · 丁、5 号 · 戊、6 号 · 己/);
   await button(st, "确认，发给 1 个座位").click();
-  await says(note(phoneB), "身份有更新");
-  await shoot(phoneB, "phone-360-dark-updated");
+  await seatRow(st, "2 号 · 乙").getByText("身份已发，还没看").waitFor();
+  await unmoved(phoneB, "改了再发也不变");
   const again = await touch(phoneB);
   await says(card(phoneB), "士兵");
+  assert.match(await card(phoneB).innerText(), /^身份有更新，请再看一次。/);
   await seatRow(st, "2 号 · 乙").getByText("身份已看").waitFor();
   await seatRow(st, "2 号 · 乙").getByRole("button", { name: "撤回" }).click();
   await st.getByText("撤回之前他已经看过了").waitFor();
   assert.match(st.dialogs.at(-1), /撤回发给「2 号 · 乙」的身份？[\s\S]*他已经看过，记住的收不回来/);
-  await says(note(phoneB), "说书人撤回了"); // 手指还按着
-  await assertHidden(phoneB, ["士兵"]);
+  await covered(phoneB, ["士兵"]); // 手指还按着
   await again.end();
-  assert.equal(await card(phoneB).isVisible(), false);
-  await shoot(phoneB, "phone-360-dark-recalled");
+  await unmoved(phoneB, "撤回以后也不变");
+  assert.match(await read(phoneB), /^说书人撤回了发给你的身份，请以他当面说的为准。$/);
   await seatRow(st, "2 号 · 乙").getByText("身份还没发").waitFor();
   step("改了再发，看着的时候撤回也马上消失");
 
   // ------------------------------------------------------------------ 换座位、别人坐下
-  await button(phoneA, "换座位").click();
+  await chooseMore(phoneA, "换座位");
   await claim(phoneA, "3 号 · 丙");
   await badge(phoneA, "丙");
   await phoneA.waitForTimeout(2500);
-  assert.equal(await phoneA.locator("[data-letter]").isVisible(), false);
+  await unmoved(phoneA, "换了座位也不变");
+  assert.match(await read(phoneA), /^说书人还没有发过内容。$/);
   const next = await open(await device({ width: 375 }));
   await next.goto(url);
   await claim(next, "1 号 · 甲");
   await badge(next, "甲");
   await next.waitForTimeout(2500);
-  assert.equal(await next.locator("[data-letter]").isVisible(), false);
+  assert.match(await read(next), /^说书人还没有发过内容。$/);
   await seatRow(st, "1 号 · 甲").getByText("身份还没发").waitFor();
-  assert.equal(/身份/.test(await oldPhone.locator("body").innerText()), false, "旧手机上什么也没有");
+  assert.equal(/身份/.test(await oldPhone.locator("body").innerText()), false, "旧手机上什么也没有"); // 问的是原来的接口，那里没有这个功能
   await seatRow(st, "4 号 · 丁").getByText("手机还没收到").waitFor();
   step("换座位、别人坐下：都看不到以前的");
 

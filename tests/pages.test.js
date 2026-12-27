@@ -458,6 +458,9 @@ test("how much of the header shows, and which entry is lit, is on the page befor
     assert.deepEqual(await read(address), ['class="hide-site-header hide-site-tabs"'], address);
   }
   assert.deepEqual(await read("/no-such-page"), ['class="hide-site-header"']);
+  assert.deepEqual(await read("/teams?mine"), ['class="hide-site-header"', "teams"]);
+  assert.deepEqual(await read("/teams?id=team-token&edit"), ['class="hide-site-header hide-site-tabs"', "teams"]);
+  assert.ok(!(await get("/teams?id=team-token&edit")).text.includes("team-token"), "which team it is stays in the address");
 });
 
 test("a game opened from its address, the form and a shared game have their way back before any script has run", async () => {

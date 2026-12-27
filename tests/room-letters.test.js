@@ -629,25 +629,64 @@ const letter = (extra = {}) => ({ id: "letter-1", kind: "role", slot: "", again:
 const seated = (letters, extra = {}) => ({ mine: phone.seat(1), letters, ...extra });
 async function openPhone(t, letters, options = {}) {
   const page = await phone.openRoom(t, { letters: true, stored: phone.saved, answers: { state: seated(letters) }, ...options });
-  const [section, note, card, hold, tap] = ["letter", "letter-note", "letter-card", "letter-hold", "letter-tap"].map(page.data);
+  const [section, card, hold, tap] = ["letter", "letter-card", "letter-hold", "letter-tap"].map(page.data);
   const down = () => hold.onpointerdown({ button: 0, pointerId: 1 });
   return {
-    ...page, section, note, card, hold, tap, down,
+    ...page, section, card, hold, tap, down,
     answer: (next, extra) => { page.room.answers.state = seated(next, extra); },
     reports: () => page.room.calls.filter(({ action }) => action === "state").map(({ payload }) => [payload.letters, payload.seen]),
+    /** 按一下、松开：打开的时候写着什么。 */
+    peek() {
+      down();
+      const shown = card.innerHTML;
+      hold.onpointerup();
+      return shown;
+    },
+    /** 旁边的人看得到的、读屏软件念得到的：身份那一块的样子和能不能按，还有页面上会自己出现的几句话。 */
+    looks: () => [section, card, hold, tap, page.status, page.data("notice"), page.data("feedback")]
+      .map(({ hidden, disabled, textContent, innerHTML }) => ({ hidden, disabled, textContent, innerHTML })),
     /** 页面上和本机存储里都没有这些字。 */
     isClean() {
-      const everything = JSON.stringify([page.storage, ...page.storage.keys(), ...page.storage.values(), page.status, page.memo, note, card, hold, tap, section, page.table.innerHTML,
+      const everything = JSON.stringify([page.storage, ...page.storage.keys(), ...page.storage.values(), page.status, page.memo, card, hold, tap, section, page.table.innerHTML,
         ...["seat", "notice", "feedback"].map(page.data), global.document.title, global.window.location]);
       return !/厨师|小恶魔|镇民|恶魔|善良|邪恶/.test(everything);
     },
   };
 }
 
-test("收到身份：只说送到了，按住才显示，松开就没了；第一次看到时告诉说书人", async (t) => {
+test("有没有身份、看没看过、改发、撤回：手机上那一块一模一样，也不提醒；这些只写在打开的卡片里", async (t) => {
+  const page = await openPhone(t, []);
+  assert.deepEqual([page.section.hidden, page.hold.disabled, page.tap.disabled], [false, false, false]);
+  assert.match(page.peek(), /说书人还没有发过内容。/);
+  const looks = page.looks();
+  let focused = 0;
+  page.card.focus = page.hold.focus = page.tap.focus = () => { focused += 1; };
+  for (const [letters, shown] of [
+    [[letter()], /^<p class="room-letter-name">厨师/],
+    [[letter({ content: undefined })], /^<p class="room-letter-name">厨师/],
+    [[letter({ content: undefined, seen: true })], /^<p class="room-letter-name">厨师/],
+    [[letter({ id: "letter-2", again: true, content: IMP })], /身份有更新，请再看一次。[\s\S]*小恶魔/],
+    [[letter({ id: "letter-2", again: true, content: undefined, seen: true })], /^<p class="room-letter-name">小恶魔/],
+    [[], /说书人撤回了发给你的身份，请以他当面说的为准。/],
+    [[letter({ id: "letter-3" })], /^<p class="room-letter-name">厨师/],
+  ]) {
+    page.answer(letters);
+    await page.tick();
+    assert.deepEqual(page.looks(), looks);
+    assert.ok(page.isClean());
+    assert.match(page.peek(), shown);
+    assert.deepEqual(page.looks(), looks, "看过以后也一样");
+    await page.settle();
+  }
+  assert.equal(focused, 0, "焦点不自己跑到那一块上");
+  const { LETTER, TELLS } = await page.load("rooms/guest-letters.js");
+  assert.equal(LETTER.replace(/<(strong|span)>.*?<\/\1>|letter|aria-label="\W*"/g, ""),
+    TELLS.replace(/<(strong|span)>.*?<\/\1>|<p>说书人发来的.*?<\/p>|letter|tells|aria-label="\W*"/g, ""), "两块的结构也一样");
+});
+
+test("收到身份：按住才显示，松开就没了；第一次看到时告诉说书人", async (t) => {
   const page = await openPhone(t, [letter()]);
   assert.deepEqual([page.section.hidden, page.hold.disabled], [false, false]);
-  assert.match(page.note.textContent, /身份已送到/);
   assert.ok(page.isClean());
   await page.tick();
   assert.deepEqual(page.reports(), [[undefined, undefined], [["letter-1"], undefined]], "拿到了就告诉服务器，不用再带内容");
@@ -662,7 +701,7 @@ test("收到身份：只说送到了，按住才显示，松开就没了；第�
   assert.deepEqual(page.reports().at(-1), [["letter-1"], ["letter-1"]], "马上告诉，不等下一次");
   page.hold.onpointerup();
   assert.ok(page.isClean());
-  assert.match(page.note.textContent, /已经看过/);
+  assert.deepEqual([page.card.hidden, page.card.innerHTML], [true, '<p class="room-letter-covered">已遮住</p>']);
 
   // 没存成功就一直带着；服务器记下以后不再带，再看也不重复
   page.room.online = false;
@@ -672,8 +711,7 @@ test("收到身份：只说送到了，按住才显示，松开就没了；第�
   assert.deepEqual(page.reports().at(-1)[1], ["letter-1"]);
   page.answer([letter({ content: undefined, seen: true })]);
   await page.tick();
-  page.down();
-  page.hold.onpointerup();
+  page.peek();
   await page.tick();
   assert.deepEqual(page.reports().at(-1), [["letter-1"], undefined]);
   assert.ok(page.room.calls.every(({ name }) => name === "notes_room_phone"));
@@ -687,21 +725,23 @@ test("失去焦点、触摸被打断、离开页面、切到后台都马上遮�
     cover();
     assert.ok(page.isClean());
   }
+  const looks = page.looks();
   page.down();
   await page.show(true);
   assert.ok(page.isClean());
-  assert.equal(page.hold.disabled, true);
-  page.down();
-  assert.ok(page.isClean(), "内容已经忘掉了");
+  assert.deepEqual(page.looks(), looks);
+  assert.match(page.peek(), /正在重新连接，连上后可以看身份。/, "内容已经忘掉了");
   page.answer([letter({ content: undefined })]); // 服务器以为还在手上：没有内容就说没有，下一次再要
   await page.show(false);
-  assert.deepEqual([page.reports().at(-1)[0], page.hold.disabled], [undefined, true]);
+  assert.equal(page.reports().at(-1)[0], undefined);
+  assert.match(page.peek(), /正在重新连接/);
   page.answer([letter()]);
   await page.tick();
-  assert.equal(page.hold.disabled, false);
+  assert.match(page.peek(), /厨师/);
   page.down();
   page.listeners.get("pagehide")();
-  assert.deepEqual([page.isClean(), page.hold.disabled], [true, true]);
+  assert.ok(page.isClean());
+  assert.match(page.peek(), /正在重新连接/);
 
   // 长按不弹菜单，也不选中文字
   for (const handler of [page.hold.ontouchstart, page.section.oncontextmenu]) {
@@ -709,8 +749,9 @@ test("失去焦点、触摸被打断、离开页面、切到后台都马上遮�
     handler({ preventDefault: () => { prevented += 1; } });
     assert.equal(prevented, 1);
   }
-  page.hold.onpointerdown({ button: 2, pointerId: 1 });
-  assert.ok(page.isClean());
+  const reopened = await openPhone(t, [letter()]);
+  reopened.hold.onpointerdown({ button: 2, pointerId: 1 });
+  assert.ok(reopened.isClean());
 });
 
 test("键盘按住空格或回车；点一下显示，焦点移到内容上，再点或过一会儿遮住", async (t) => {
@@ -745,41 +786,90 @@ test("键盘按住空格或回车；点一下显示，焦点移到内容上，�
   assert.ok(page.isClean());
 });
 
-test("重发提示有更新；撤回、退出、换座、被释放、关房后马上看不到", async (t) => {
+test("正看着空的时候身份送到了：按着的就地换成内容，算看过；点开以后放在桌上的不换，再点一次才有", async (t) => {
+  const held = await openPhone(t, []);
+  held.down();
+  assert.match(held.card.innerHTML, /还没有发过内容/);
+  held.answer([letter()]);
+  await held.tick();
+  assert.match(held.card.innerHTML, /厨师/);
+  await held.tick();
+  assert.deepEqual(held.reports().at(-1), [["letter-1"], ["letter-1"]]);
+
+  const tapped = await openPhone(t, []);
+  const look = async () => { // 下一次看；点开以后还有一个 30 秒的计时，不拨它
+    const [id, { callback }] = [...tapped.polls].find(([, { ms }]) => ms !== 30000);
+    tapped.polls.delete(id);
+    callback();
+    await tapped.settle();
+  };
+  tapped.tap.onclick();
+  tapped.answer([letter()]);
+  await look();
+  assert.ok(tapped.isClean());
+  await look();
+  assert.match(tapped.card.innerHTML, /还没有发过内容/);
+  assert.deepEqual(tapped.reports().at(-1), [["letter-1"], undefined], "收到了，还没看");
+  tapped.tap.onclick();
+  tapped.tap.onclick();
+  assert.match(tapped.card.innerHTML, /厨师/);
+});
+
+test("刚切回来就按住：连上以后换成内容，之后才算看过", async (t) => {
+  const page = await openPhone(t, [letter()]);
+  await page.show(true);
+  let go;
+  page.room.answers.state = async () => {
+    await new Promise((resolve) => { go = resolve; });
+    return seated([letter()]);
+  };
+  await page.show(false);
+  page.down();
+  assert.match(page.card.innerHTML, /正在重新连接/);
+  assert.equal(page.reports().at(-1)[1], undefined);
+  go();
+  await page.settle();
+  assert.match(page.card.innerHTML, /厨师/);
+  await page.tick();
+  assert.deepEqual(page.reports().at(-1), [["letter-1"], ["letter-1"]]);
+});
+
+test("重发后第一次打开提示有更新；撤回、退出、换座、被释放、关房后马上看不到", async (t) => {
   const page = await openPhone(t, [letter({ seen: true })]);
-  assert.match(page.note.textContent, /已经看过/);
   page.down();
   page.answer([letter({ id: "letter-2", again: true, content: IMP })]);
   await page.tick();
   assert.ok(page.isClean(), "正看着旧的：先遮住");
-  assert.match(page.note.textContent, /身份有更新，请再看一次/);
   page.down();
-  assert.match(page.card.innerHTML, /小恶魔[\s\S]*恶魔 · 邪恶/);
+  assert.match(page.card.innerHTML, /身份有更新，请再看一次。[\s\S]*小恶魔[\s\S]*恶魔 · 邪恶/);
   await page.settle();
   assert.deepEqual(page.reports().at(-1), [["letter-2"], ["letter-2"]]);
 
   page.answer([]);
   await page.tick();
-  assert.ok(page.isClean());
-  assert.match(page.note.textContent, /说书人撤回了/);
-  assert.deepEqual([page.section.hidden, page.card.hidden, page.hold.hidden, page.tap.hidden], [false, true, true, true]);
-  page.down();
+  assert.ok(page.isClean(), "正看着的时候撤回：马上遮住");
+  assert.equal(page.section.hidden, false);
+  assert.match(page.peek(), /说书人撤回了/);
   assert.ok(page.isClean());
   await page.tick();
-  assert.match(page.note.textContent, /说书人撤回了/);
+  assert.match(page.peek(), /说书人撤回了/);
   assert.deepEqual(page.reports().at(-1), [undefined, undefined]);
 
-  // 换座：新的认领上没有，也不说撤回
   page.answer([letter({ id: "letter-3" })]);
   await page.tick();
-  assert.match(page.note.textContent, /身份已送到/);
+  assert.doesNotMatch(page.peek(), /撤回|有更新/);
+  await page.settle();
   // 说书人还不知道这台手机收到了就又改发：手机自己知道换过
-  for (const next of [{ id: "letter-3b" }, { id: "letter-3b" }, { id: "letter-3" }]) {
-    page.answer([letter(next)]);
+  for (const id of ["letter-3b", "letter-3"]) {
+    page.answer([letter({ id })]);
     await page.tick();
-    assert.match(page.note.textContent, /身份有更新/);
+    await page.tick();
+    assert.match(page.peek(), /身份有更新/);
+    assert.doesNotMatch(page.peek(), /身份有更新/, "看过了就不再写");
+    await page.settle();
   }
-  for (const next of [seated([], { mine: phone.seat(2) }), { was: { reason: "released" } }, { was: { reason: "left" } }]) {
+  // 换座：新的认领上没有，也不说撤回
+  for (const [next, hidden] of [[seated([], { mine: phone.seat(2) }), false], [{ was: { reason: "released" } }, true], [{ was: { reason: "left" } }, true]]) {
     page.answer([letter({ id: "letter-3" })]);
     await page.tick();
     page.down();
@@ -788,7 +878,8 @@ test("重发提示有更新；撤回、退出、换座、被释放、关房后�
     page.room.answers.state = next;
     await page.tick();
     assert.ok(page.isClean());
-    assert.equal(page.section.hidden, true);
+    assert.equal(page.section.hidden, hidden);
+    if (!hidden) assert.match(page.peek(), /还没有发过内容/);
     assert.deepEqual(page.reports().at(-1), [["letter-3"], ["letter-3"]]);
     await page.tick();
     assert.deepEqual(page.reports().at(-1), [undefined, undefined], "以前的不再提起");
@@ -851,11 +942,12 @@ test("手机上的三种数据库：没有发身份的函数就用座位的，�
   await page.tick();
   assert.equal(page.section.hidden, true);
   assert.equal(page.room.calls.at(-1).name, "notes_room_guest");
+  assert.doesNotMatch(page.peek(), /撤回/);
 });
 
 test("小队成员用登录的账号收身份", async (t) => {
   const page = await openPhone(t, null, { stored: phone.session, answers: { state: ({ as }) => (as === "account" ? seated([letter()], { mine: phone.seat(1, { team: true }) }) : {}) } });
-  assert.match(page.note.textContent, /身份已送到/);
+  assert.equal(page.section.hidden, false);
   page.down();
   assert.match(page.card.innerHTML, /厨师/);
   await page.settle();
