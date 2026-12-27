@@ -8,6 +8,7 @@
 
 - 连点两下打开一局时，不会再顺手改掉里面座位的醉/毒或状态；换到别的一页、返回列表时也一样。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
 - 连点两下「新增提名」只加一条，不再多出一条空的。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
+- 计时器在走时，换到时间线、推理或夜间向导的下一步，开头不会被计时那一条盖住。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
 
 ## 2026-12-27
 

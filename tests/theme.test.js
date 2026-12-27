@@ -495,7 +495,7 @@ test("stylesheets use the theme tokens: every var() is defined, and colour liter
     "--role-color", "--seat-angle", "--seat-x", "--seat-y", "--seat-radius", "--inner-gap", "--player-seat-size",
     "--dial-size", "--dial-seat", "--dial-seat-max", "--dial-seat-share",
     "--me-pad", "--pad", "--seat", "--x", "--y", "--mark", "--letter",
-    "--font-heading", "--page-gutter", "--sticky-top", "--site-tabs-height",
+    "--font-heading", "--page-gutter", "--sticky-top", "--site-tabs-height", "--game-bar-height",
   ]);
   const problems = [];
   const used = new Set();

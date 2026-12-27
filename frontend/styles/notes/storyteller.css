@@ -742,7 +742,7 @@
   gap: 8px;
   padding-top: 0;
   border-top: 0;
-  scroll-margin-top: 66px;
+  scroll-margin-top: calc(var(--game-bar-height, 57px) + 9px);
 }
 
 .story-guide p {
@@ -1105,7 +1105,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
-  scroll-margin-top: 66px;
+  scroll-margin-top: calc(var(--game-bar-height, 57px) + 9px);
 }
 
 .story-ending-hint {
