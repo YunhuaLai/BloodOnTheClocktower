@@ -6,7 +6,7 @@ import { projectBoard } from "../notes/notes-board.js";
 import { publicDayTimer, rereadTimers } from "../notes/notes-timers.js";
 import { state } from "../state.js";
 import { createId, escapeHtml as html } from "../utils.js";
-import { markNewScreen } from "../double-tap.js";
+import { markMovedPage, markNewScreen } from "../double-tap.js";
 import { holdKeyboard } from "../keyboard-proxy.js";
 import { roomKey, setRoomStatus } from "./status.js";
 import qr from "./qr.js";
@@ -342,7 +342,7 @@ function startRoom({ quiet = false } = {}) {
     lettersAsked = 0; // 名单上的情况可能是旧的，下一轮就再看一眼
     return { problem: (action === "send" ? "没有发：" : "没有撤回：") + (answer.superseded
       ? "这个房间已经由另一个页面同步，那边的魔典可能更新。请到那边操作，或者先选「改由本页同步」。"
-      : "在这之后已经发过或撤回过别的。请看名单上现在的情况，需要的话再来一次。") };
+      : "在这之后已经发过或撤回过别的。现在的情况写在座位里，需要的话再来一次。") };
   }
 
   // 顺带看一眼，读不到也不影响同步：上次看到的还留着，过一会儿再试。
@@ -659,7 +659,8 @@ function startRoom({ quiet = false } = {}) {
     };
     dialog.querySelector("[data-letters-all]").onclick = () => checkLetters("");
     dialog.querySelector("[data-tells-all]").onclick = () => tells.openList();
-    dialog.querySelector("[data-lock]").onclick = () => manage("lock", { open: !list.open }, "");
+    // 按钮还在原处，已经换成了反过来的那个：网络快的时候，连点的第二下不能又改回去。
+    dialog.querySelector("[data-lock]").onclick = () => manage("lock", { open: !list.open }, "").then(markNewScreen);
     const recallLetter = (claim) => {
       const item = list.seats.find((seat) => seat.claim === claim);
       if (!item || !canSeeLetters()) return;
@@ -668,8 +669,9 @@ function startRoom({ quiet = false } = {}) {
         ? "但他已经看过，记住的收不回来。" : "他要是刚好已经看过，记住的收不回来。"))) return;
       // 他看没看过只写在这个座位的框里；框已经关了，或者开着的是别的座位，面板上就只说撤回了：旁边有给玩家扫的二维码。
       const write = (text) => {
-        if (seatBox?.claim === claim && seatBox.say(text)) return;
-        result.textContent = text.startsWith("已撤回") ? "已撤回。" : text.startsWith("「") ? "没有可以撤回的身份。" : text;
+        const short = text.startsWith("已撤回") ? "已撤回。" : text.startsWith("「") ? "没有可以撤回的身份。" : text;
+        if (seatBox?.claim === claim && seatBox.say(canSeeLetters() ? text : short, short)) return;
+        result.textContent = short;
       };
       void work(async () => {
         const { recalled, problem } = await writeLetters("recall", { claim });
@@ -731,11 +733,10 @@ function startRoom({ quiet = false } = {}) {
     // 每桌都一样的一个按钮：旁边有给玩家扫的二维码，谁收到过几条只写在它打开的框里。
     dialog.querySelector("[data-tells-all]").hidden = !tells.canList();
     const rows = list && withLetters ? list.seats.map(letterOf) : [];
-    if (seatBox) {
-      const index = list ? list.seats.findIndex((item) => item.claim === seatBox.claim) : -1;
-      if (index < 0) seatBox.close(); // 他退出了，或者座位被释放了
-      else seatBox.paint(rows[index]);
-    }
+    const index = seatBox && list ? list.seats.findIndex((item) => item.claim === seatBox.claim) : -1;
+    const isSeatGone = Boolean(seatBox && list) && index < 0;
+    if (index < 0) seatBox?.close();
+    else seatBox.paint(rows[index]);
     paintStates(list?.seats || [], rows);
     const version = JSON.stringify([list, withLetters]);
     if (list && seats.dataset.version !== version) {
@@ -749,7 +750,14 @@ function startRoom({ quiet = false } = {}) {
       const held = ul.contains?.(document.activeElement) && document.activeElement.dataset.seatOpen;
       ul.innerHTML = list.seats.map(seatCell).join("");
       // 名单每隔几秒会重画：用键盘的人还停在原来那个按钮上。
-      if (held) [...ul.querySelectorAll("button")].find((button) => button.dataset.seatOpen === held)?.focus();
+      if (held) ([...ul.querySelectorAll("button")].find((button) => button.dataset.seatOpen === held) || seats.querySelector("h3")).focus();
+    }
+    if (isSeatGone) {
+      // 旁边有给玩家扫的二维码：只说框为什么关了，不说他收没收到、看没看过。
+      const result = dialog.querySelector("[data-seats-result]");
+      say(result, "刚才打开的座位，认领已经变了：他退出、换了座位，或者被释放了。");
+      result.scrollIntoView?.({ block: "nearest" });
+      markMovedPage(); // 框是自己关的，手指可能正要点里面的按钮
     }
     const going = list ? roomLeaving({ seats: Object.fromEntries(list.seats.filter((item) => departing[item.claim]).map((item) => [item.seat, departing[item.claim]])) }, list.seats).join("\n") : "";
     say(seats.querySelector("[data-leaving]"), going);

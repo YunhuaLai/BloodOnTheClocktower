@@ -28,7 +28,8 @@
 
 .note-field input,
 .note-field select,
-.note-field textarea {
+.note-field textarea,
+.story-field > input {
   width: 100%;
   min-height: 46px;
   padding: 8px 12px;
@@ -48,7 +49,8 @@
 
 .note-field input:focus,
 .note-field select:focus,
-.note-field textarea:focus {
+.note-field textarea:focus,
+.story-field > input:focus {
   border-color: var(--gold);
   outline: 2px solid var(--gold);
   outline-offset: -1px;
@@ -87,7 +89,7 @@ button.notes-text-button:hover {
 
 .note-icon-button {
   justify-self: start;
-  min-height: 36px;
+  min-height: 44px;
   padding: 7px 12px;
   color: var(--ink);
   background: none;

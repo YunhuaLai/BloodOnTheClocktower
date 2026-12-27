@@ -278,6 +278,9 @@ export function syncNotesSheet() {
   }
 }
 
+/** The id of the sheet on the page as last drawn, or "". */
+export const getOpenSheetId = () => openSheet?.id || "";
+
 /** Leaving /notes for another route: whatever sheet was open is gone, so is the lock. */
 export function releaseNotesSheet() {
   openSheet = null;

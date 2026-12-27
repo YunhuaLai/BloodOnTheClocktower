@@ -16,6 +16,10 @@
 
 **修复**
 
+- 说书人收起座位、提前天亮、进入夜晚或「停止认领」时手快点了两下，第二下不会再碰到下面的「隐藏私密信息」、打开别人的座位，或者又重新开放认领。[#204](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/204)
+- 说书人撤回身份以后，「释放」不会移到手指下面；点开的座位正好没人认领了，会说明为什么关掉；在另一个标签页隐藏私密信息，这边写着的「他已经看过了」也会收起来。[#204](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/204)
+- 复盘导出的图片，字体和页面上的一样。[#204](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/204)
+- 分配身份的「清空」、「+ 新增能力」和窄屏手机顶上的按钮更容易点中；「提醒标记」的输入框和别的输入框一个样子。[#204](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/204)
 - 说书人在电脑上或横过来的手机上打开「多人房间」时，面板四周不再露出魔典，来扫码的人看不到身份。[#202](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/202)
 - 连着看几道往日题以后，按一次返回就能离开；打开没有题的日期，手机上也有返回。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
 - 小屏手机上点开信息多的人，他的座位不会再被下面的内容盖住。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
