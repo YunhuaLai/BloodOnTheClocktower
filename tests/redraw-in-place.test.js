@@ -23,6 +23,7 @@ function createPage(t, sections, { scrolled = 0, lists = [] } = {}) {
     },
   });
   page.root = {
+    querySelector: () => null,
     querySelectorAll: (selector) =>
       selector === "details"
         ? page.lists

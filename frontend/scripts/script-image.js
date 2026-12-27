@@ -11,18 +11,22 @@ export function getInitial(name) {
 // 存在本站的配图里，标志存成 .webp（透明底），要完整显示；照片存成 .jpg，铺满裁切。
 const LOGO = /^\/assets\/scripts\/[^/]+\.webp$/;
 
+// 每张另有一份小的（scripts/generate-script-thumbs.py），给一行一张的目录用：大的平均六十多 KB，一打开就要十几张。
+const STORED = /^\/assets\/(?:scripts\/)?([^/]+)$/;
+
 function placeholderClass(className) {
   return ["script-image-missing", className].filter(Boolean).join(" ");
 }
 
-export function renderScriptImage(script, { className = "", lazy = false } = {}) {
+export function renderScriptImage(script, { className = "", lazy = false, small = false } = {}) {
   const image = String(script?.image || "").trim();
   const initial = escapeHtml(getInitial(script?.name));
   if (!image) {
     return `<span class="${escapeHtml(placeholderClass(className))}" aria-hidden="true">${initial}</span>`;
   }
   const classes = [className, LOGO.test(image) ? "script-image-logo" : ""].filter(Boolean).join(" ");
-  return `<img${classes ? ` class="${escapeHtml(classes)}"` : ""} src="${escapeHtml(image)}" alt="${escapeHtml(script.name)}氛围图"
+  const address = small ? image.replace(STORED, "/assets/scripts/small/$1") : image;
+  return `<img${classes ? ` class="${escapeHtml(classes)}"` : ""} src="${escapeHtml(address)}" alt="${escapeHtml(script.name)}氛围图"
     data-initial="${initial}"${lazy ? ' loading="lazy"' : ""} decoding="async" />`;
 }
 

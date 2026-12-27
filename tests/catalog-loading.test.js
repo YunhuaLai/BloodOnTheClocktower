@@ -62,7 +62,7 @@ async function loadFrontend(t, respond, { stored = {} } = {}) {
   const previousBrowser = Object.keys(browser).map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]);
   Object.entries(browser).forEach(([key, value]) =>
     Object.defineProperty(global, key, { value, configurable: true, writable: true }));
-  const app = { innerHTML: "", querySelectorAll: () => [] };
+  const app = { innerHTML: "", querySelector: () => null, querySelectorAll: () => [] };
   const requests = [];
   const timers = { 3000: [], 30000: [] };
   global.setTimeout = (callback, ms, ...args) =>

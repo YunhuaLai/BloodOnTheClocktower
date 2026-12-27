@@ -8,7 +8,8 @@ const { augmentEncyclopedia } = require("../backend/data/catalog");
 const { loadLibraryData } = require("../backend/data/library");
 
 const directory = getImageAssetDirectories().find((name) => path.basename(name) === "scripts");
-const files = fs.readdirSync(directory);
+const small = path.join(directory, "small");
+const files = fs.readdirSync(directory).filter((file) => file !== "small");
 const sources = new Map(loadLibraryData().scripts.map((script) => [script.id, script.image]));
 const shown = new Map(augmentEncyclopedia(loadLibraryData()).scripts.map((script) => [script.id, script.image]));
 
@@ -27,13 +28,27 @@ test("every stored picture belongs to one script, which shows it", () => {
   }
 });
 
+test("every picture on this site that a script shows has a small copy for the directory: npm run thumbs:generate", () => {
+  const stored = [...new Set([...shown.values()].filter((image) => image?.startsWith("/assets/")))];
+  assert.ok(stored.includes("/assets/clock-tower-night.jpg"));
+  assert.deepEqual(stored.map((image) => path.basename(image)).sort(), fs.readdirSync(small).sort());
+  for (const file of fs.readdirSync(small)) {
+    const { size } = fs.statSync(path.join(small, file));
+    assert.ok(size < 30 * 1024, `${file} is ${Math.round(size / 1024)} KB`);
+  }
+});
+
 test("stock photos are served from here: download a new one with images:cache", () => {
   const missing = [...shown].filter(([, image]) => /^https:\/\/images\.unsplash\.com\//.test(image)).map(([id]) => id);
   assert.deepEqual(missing, []);
 });
 
 test("Vercel hands the pictures out as files, with the header the Service Worker looks for", () => {
-  const rule = require("../vercel.json").headers.find(({ source }) => source === "/assets/scripts/:file");
+  const rule = require("../vercel.json").headers.find(({ source }) => source.startsWith("/assets/scripts/"));
+  const applies = new RegExp(`^${rule.source.replace(":file(", "(")}$`);
+  for (const file of [...files, ...fs.readdirSync(small).map((name) => `small/${name}`)]) {
+    assert.match(`/assets/scripts/${file}`, applies);
+  }
   const headers = Object.fromEntries(rule.headers.map(({ key, value }) => [key, value]));
   assert.equal(headers["X-Botc-App"], "1");
   assert.match(headers["Cache-Control"], /^public, max-age=\d+$/);

@@ -40,6 +40,16 @@ test("a logo stored here is marked, so that it is shown whole; photos and other 
   assert.equal(classes("https://x.test/assets/scripts/s012.webp"), undefined);
 });
 
+test("a list shows the small copy of a picture stored here; other sites have none", async (t) => {
+  const { renderScriptImage } = await loadModule(t);
+  const draw = (image) => renderScriptImage({ name: "甲", image }, { small: true });
+  const address = (image) => draw(image).match(/ src="([^"]*)"/)[1];
+  assert.equal(address("/assets/scripts/s001.jpg"), "/assets/scripts/small/s001.jpg");
+  assert.equal(address("/assets/candle-book.jpg"), "/assets/scripts/small/candle-book.jpg");
+  assert.equal(address("https://x.test/assets/scripts/s001.jpg"), "https://x.test/assets/scripts/s001.jpg");
+  assert.match(draw("/assets/scripts/s012.webp"), /^<img class="script-image-logo" src="\/assets\/scripts\/small\/s012\.webp"/);
+});
+
 test("a picture carries what its replacement needs, escaped", async (t) => {
   const { renderScriptImage } = await loadModule(t);
   const html = renderScriptImage({ name: '"><b>甲', image: 'https://x.test/a.png?"><i>' }, { lazy: true });

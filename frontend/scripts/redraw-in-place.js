@@ -6,8 +6,8 @@
 export function readView(root) {
   return {
     lists: [...root.querySelectorAll("details")].map((list) => list.open),
-    tab: root.querySelector?.("[data-page-tab]:checked")?.id || "",
-    role: root.querySelector?.('[data-role-name][aria-expanded="true"]')?.dataset.roleName || "",
+    tab: root.querySelector("[data-page-tab]:checked")?.id || "",
+    role: root.querySelector('[data-role-name][aria-expanded="true"]')?.dataset.roleName || "",
   };
 }
 

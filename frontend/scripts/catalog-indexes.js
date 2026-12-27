@@ -385,7 +385,7 @@ function renderScriptRow(script, favorites) {
   return `
     <li class="script-row">
       <a href="${escapeHtml(detailPath("scripts", script.id))}" data-link>
-        ${renderScriptImage(script, { lazy: true })}
+        ${renderScriptImage(script, { lazy: true, small: true })}
         <div>
           <h2>${escapeHtml(script.name)}</h2>
           <p><b>${escapeHtml(getScriptLevelLabel(script))}</b> ${
