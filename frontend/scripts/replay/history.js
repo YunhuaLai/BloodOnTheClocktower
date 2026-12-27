@@ -14,7 +14,7 @@ export function phases(game) {
 }
 
 function circle(players,at) {
-  return `<svg viewBox="0 0 320 320" role="img" aria-label="历史圆桌" width="100%">
+  return `<svg viewBox="0 0 320 320" role="img" aria-label="历史圆桌" class="history-ring">
     <circle cx="160" cy="160" r="124" fill="none" stroke="currentColor" opacity=".3"/>
     <text x="160" y="163" text-anchor="middle" fill="currentColor">${label(at)}</text>
     ${players.map((p,i) => {
@@ -36,7 +36,7 @@ function seats(game,restored,view,hasSnapshot) {
     const actual = truth ? " · 赛后揭晓 " + [truth.initialRole || "未知","→",truth.finalRole || "未知",
       getOptionLabel(noteAlignmentOptions,truth.initialAlignment) + "→" + getOptionLabel(noteAlignmentOptions,truth.finalAlignment),
       truth.changes,truth.impairment].filter(Boolean).join(" ") : "";
-    return "<li>" + esc(p.seat + "号 · " + getOptionLabel(noteStatusOptions,p.status) + " · " + claims + judgement + actual) + "</li>";
+    return "<li><b>" + esc(p.seat) + "号</b><span>" + esc(getOptionLabel(noteStatusOptions,p.status) + " · " + claims + judgement + actual) + "</span></li>";
   }).join("");
 }
 
@@ -55,10 +55,10 @@ export function openHistory(game) {
   const root = replayDialog(game,"历史回放");
   if (!root) return;
   const steps = phases(game);
-  root.innerHTML = `<label>阶段<select>${steps.map((at,i) =>
+  root.innerHTML = `<div class="history-pick"><label>阶段<select>${steps.map((at,i) =>
     `<option value="${i}">${label(at)}</option>`).join("")}</select></label>
     <label>视角<select><option value="player">玩家</option><option value="public">公开</option>
-    <option value="omniscient">全知（玩家记录叠加赛后真相）</option></select></label><article></article>`;
+    <option value="omniscient">全知（玩家记录叠加赛后真相）</option></select></label></div><article></article>`;
   const [step,perspective] = root.querySelectorAll("select");
   const area = root.querySelector("article");
   step.selectedIndex = steps.length - 1;
@@ -74,7 +74,7 @@ export function openHistory(game) {
     const recorded = snapshot?.summary?.[view];
     const old = recorded?.view === view ? recorded : null;
     const input = buildDeductionInput(game,options);
-    area.innerHTML = circle(restored.players,at) + "<ul>" + seats(game,restored,view,Boolean(snapshot)) + "</ul>" +
+    area.innerHTML = circle(restored.players,at) + "<ul class=\"history-seats\">" + seats(game,restored,view,Boolean(snapshot)) + "</ul>" +
       "<h3>当时分析</h3>" + summary(old,restored.players) +
       (old && changes[inputChange(old,input)] || "") +
       "<h3>新版重算</h3><section>计算中…</section>";
