@@ -5,18 +5,14 @@ import { hasDealtSteps } from "./notes-storyteller-guide-steps.js";
 // What the storyteller's page puts first, and where a seat is edited. Both belong to this visit of the page
 // (state.notes.ui): nothing here is stored with the game.
 
-// From this width the seat's fields stand beside the seats (.story-grimoire-layout in styles/notes/responsive.css);
-// below it they would come after all of them, so they open as a sheet.
-const SEAT_EDITOR_QUERY = "(min-width: 1081px)";
+// From this width the page is in columns (SPLIT_LAYOUT_QUERY in notes-shell.js) and the seat's fields stand under the
+// ring; below it they would come after everything else, so they open as a sheet.
+const SEAT_EDITOR_QUERY = "(min-width: 1200px)";
 
 const getSeatEditorMedia = () => (typeof window === "undefined" ? null : window.matchMedia?.(SEAT_EDITOR_QUERY)) || null;
 
 export function isSeatEditorBeside() {
-  return getSeatEditorMedia()?.matches ?? true;
-}
-
-export function onSeatEditorMove(redraw) {
-  getSeatEditorMedia()?.addEventListener?.("change", redraw);
+  return getSeatEditorMedia()?.matches ?? false;
 }
 
 /** How many residents have a 真实身份. */

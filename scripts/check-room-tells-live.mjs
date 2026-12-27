@@ -3,7 +3,7 @@
 // 玩家建对局、换座后更新、再点一次打开原来的，登录着账号的手机，和小队对局。从仓库根目录运行，先 npm run build。
 //   node scripts/check-room-tells-live.mjs [存放截图的目录]
 import assert from "node:assert/strict";
-import { badge, button, claim, covers, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, requests, says, seatRow, shoot, step, swap, tapBeforeOnline } from "./lib/room-live.mjs";
+import { badge, button, claim, covers, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, requests, says, seatSays, shoot, step, swap, tab, tapBeforeOnline } from "./lib/room-live.mjs";
 
 const [SEATS, LETTERS, TELLS] = ["20261224000000_room_seats.sql", "20261225000000_room_letters.sql", "20261226000000_room_notes_tells.sql"];
 const HOST = 1, MEMBERS = [11, 12, 13, 14, 15];
@@ -12,7 +12,7 @@ const TOLD = "你的邻座里有 1 名邪恶玩家";
 const count = (name) => missing.filter((item) => item === name).length;
 const guide = (page) => page.locator("[data-guide]");
 const line = (page) => page.locator("[data-guide-phone]");
-const box = (page) => page.locator("dialog.room-send");
+const box = (page) => page.locator("dialog.room-send:not(.room-seat-box)");
 const tells = (page) => page.locator("[data-tells]");
 const card = (page) => page.locator("[data-tells-card]");
 const own = (page) => page.locator("[data-own-open]");
@@ -31,15 +31,29 @@ const inGame = (page, run, arg = null) => page.evaluate(`(async () => {
   return result;
 })()`);
 
+/** 玩家自己的对局开着，「更多」里有「回到房间」。 */
+const roomLink = (page) => page.getByRole("link", { name: "回到房间" });
+const openMore = (page) => page.locator('[data-notes-action="open-menu"][data-menu="more"]').click();
+async function inOwnGame(page) {
+  await openMore(page);
+  await roomLink(page).waitFor();
+  await page.keyboard.press("Escape");
+  await roomLink(page).waitFor({ state: "hidden" });
+}
+async function backToRoom(page) {
+  await openMore(page);
+  await roomLink(page).click();
+}
 /** 走到夜间向导里某一步，写下要告诉他的话（不写就用自动带出的）。 */
 async function goTo(page, name, text) {
-  if (await page.getByRole("tab", { name: "说书人" }).count()) await page.getByRole("tab", { name: "说书人" }).first().click();
+  if (!(await guide(page).isVisible())) await tab(page, "storyteller");
   await guide(page).waitFor();
   await page.waitForTimeout(600); // 刚关掉核对框，连点也不算
   await guide(page).evaluate((root, name) => {
     [...root.querySelectorAll('[data-notes-action="guide-jump"][data-step]')].find((item) => item.textContent.includes(name) && item.classList.contains("story-guide-step")).click();
   }, name);
-  await guide(page).locator("h3").filter({ hasText: name }).waitFor();
+  // 步骤列表里写「1号 共情者」，标题里写「1 号共情者」。
+  await guide(page).locator("h2").filter({ hasText: new RegExp([...name.replace(/\s/g, "")].join("\\s*")) }).waitFor();
   await page.waitForTimeout(600); // 刚换过画面，连点不算
   if (text === undefined) return;
   // 只选目标的能力，「告知玩家」是收起来的
@@ -128,7 +142,7 @@ await live(SEATS, async (origin) => {
     await claim(phones[number], `${number} 号 · ${name}`);
     await badge(phones[number], name);
   }
-  await seatRow(st, "6 号 · 己").getByText("匿名认领").waitFor();
+  await seatSays(st, "6 号 · 己", "匿名认领");
   for (const page of Object.values(phones)) await tells(page).waitFor();
   const looks = await Promise.all(Object.values(phones).map(looksOf));
   assert.equal(new Set(looks).size, 1);
@@ -255,7 +269,7 @@ await live(SEATS, async (origin) => {
 
   // 面板上只有一个按钮，几条写在它打开的框里
   await hostButton(st).click();
-  assert.equal(/条|夜间信息已|已看/.test((await st.locator("dialog .room-seats ul").innerText()).replace(/身份[^\n]*/g, "")), false);
+  assert.equal(/条|夜间|已看|已发|没收到/.test(await st.locator("dialog.room-panel .room-seats ul").evaluate((list) => list.outerHTML)), false);
   await button(st, "夜间信息").click();
   await says(box(st).locator("li"), "1 条，看过");
   await fits(st, ".room-tells");
@@ -277,7 +291,7 @@ await live(SEATS, async (origin) => {
     await shoot(page, `phone-${number === 1 ? "375-light" : "360-dark"}-own-check`, false);
     await page.locator("[data-own-create]").click();
     await page.waitForURL(/\/notes/);
-    await page.getByRole("link", { name: "回到房间" }).waitFor();
+    await inOwnGame(page);
     assert.equal(/共情者|厨师|%/.test(page.url()), false, "网址里没有身份：" + page.url());
     await shoot(page, `phone-${number === 1 ? "375-light" : "360-dark"}-own-game`, false);
     const game = await inGame(page, (game) => ({ id: game.id, mode: game.mode, names: game.players.map(({ seat, name }) => seat + name).join(""),
@@ -291,7 +305,7 @@ await live(SEATS, async (origin) => {
   await own(phones[5]).click();
   await says(ownBox(phones[5]), "存到你登录的账号里");
   await phones[5].locator("[data-own-create]").click();
-  await phones[5].getByRole("link", { name: "回到房间" }).waitFor();
+  await inOwnGame(phones[5]);
   assert.deepEqual(await inGame(phones[5], (game) => game.players.filter(({ seat, claim, extraInfo }) => seat === 5).map(({ claim, extraInfo }) => [claim || "", /我的身份：小恶魔/.test(extraInfo)])[0]), ["", true], "邪恶的身份不写成自称");
   step("建我的对局：没登录存在浏览器里，登录了存进账号；身份不在网址里");
 
@@ -299,7 +313,7 @@ await live(SEATS, async (origin) => {
   await inGame(phoneA, (game) => { game.players.find(({ name }) => name === "乙").extraInfo = "说话很快"; return "save"; });
   await st.setViewportSize({ width: 1280, height: 780 });
   await swap(st, 2, 4);
-  await phoneA.getByRole("link", { name: "回到房间" }).click();
+  await backToRoom(phoneA);
   await badge(phoneA, "甲");
   await says(own(phoneA), "座位有调整，更新我的对局");
   await shoot(phoneA, "phone-375-light-own-update", false);
@@ -309,13 +323,13 @@ await live(SEATS, async (origin) => {
   await shoot(phoneA, "phone-375-light-own-changes", false);
   await phoneA.waitForTimeout(600);
   await button(phoneA, "更新").click();
-  await phoneA.getByRole("link", { name: "回到房间" }).waitFor();
+  await inOwnGame(phoneA);
   const after = await inGame(phoneA, (game, _, state) => [state.notes.games.length, game.players.map(({ seat, name, extraInfo }) => seat + name + (extraInfo.includes("说话很快") ? "*" : "")).join("")]);
   assert.deepEqual(after, [1, "1甲2丁3丙4乙*5戊6己7庚8辛"]);
-  await phoneA.getByRole("link", { name: "回到房间" }).click();
+  await backToRoom(phoneA);
   await says(own(phoneA), "打开我的对局");
   await own(phoneA).click();
-  await phoneA.getByRole("link", { name: "回到房间" }).waitFor();
+  await inOwnGame(phoneA);
   assert.equal(await inGame(phoneA, (game, _, state) => state.notes.games.length), 1);
   step("换座后自己点更新，记的还在；再点一次打开原来的");
 
@@ -343,11 +357,11 @@ await live(SEATS, async (origin) => {
   await own(member).click();
   await ownBox(member).waitFor();
   await member.locator("[data-own-create]").click();
-  await member.getByRole("link", { name: "回到房间" }).waitFor();
+  await inOwnGame(member);
   assert.deepEqual(await inGame(member, (game) => [game.id, game.mode, game.players.length]), ["seat-team-" + round, "player", 5]);
   await member.goto(`${origin}/teams?id=${created.id}`);
   await member.getByRole("link", { name: "我的对局", exact: true }).click();
-  await member.getByRole("link", { name: "回到房间" }).waitFor();
+  await inOwnGame(member);
   assert.equal(await inGame(member, (game) => game.id), "seat-team-" + round);
   step("小队：成员的对局带着这一场，从小队详情也打得开");
 }, TELLS);

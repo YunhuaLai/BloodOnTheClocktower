@@ -43,8 +43,8 @@ test("创建页改完板子名字直接点「创建」：离开输入框不重�
 });
 
 /** 屏幕高 600：顶栏到 57，底栏从 464 开始，选中的座位下面那块在 [top, bottom]，跟着页面滚。 */
-async function openLowScreen(t, { top, bottom, isWide = false }) {
-  const page = await openNotesDom(t, { isWide });
+async function openLowScreen(t, { top, bottom, isWide = false, ...options }) {
+  const page = await openNotesDom(t, { isWide, ...options });
   const { MiniElement } = await import("./fixtures/mini-dom.mjs");
   let scrolled = 0;
   window.scrollBy = ({ top: by }) => { scrolled += by; };
@@ -79,6 +79,55 @@ test("宽屏的圆桌自己一栏，没有底栏：只滚那一栏", async (t) =
   const { page } = await openLowScreen(t, { top: 486, bottom: 691, isWide: true });
   page.tap("select-seat", "5");
   assert.deepEqual(page.app.querySelector("section.notes-seat-panel").scrollOptions, { block: "nearest", behavior: "instant" });
+});
+
+// 说书人的圆桌：选中后下面那块是 section，走法一样；宽屏时填写项在圆桌旁边（aside），页面不动。
+for (const [stage, phase] of [["分配身份", { phaseType: "night", phaseNumber: 1 }], ["白天的魔典", { phaseType: "day", phaseNumber: 2 }]]) {
+  test(`说书人的圆桌（${stage}）：矮屏上走到编辑区，点一个座位只是选中他；宽屏不动`, async (t) => {
+    for (const [place, expected] of [[{ top: 486, bottom: 635 }, 171], [{ top: 200, bottom: 349 }, 0], [{ top: 486, bottom: 635, isWide: true }, 0]]) {
+      await t.test(JSON.stringify(place), async (t) => {
+        const { page, scrolled } = await openLowScreen(t, { ...place, setup: { scriptMode: "free", playerCount: 7, mode: "storyteller" }, phase });
+        page.state.notes.ui.activeTab = "storyteller";
+        page.state.notes.ui.playerView = "table";
+        page.render();
+        const saved = JSON.stringify(page.game());
+        page.tap("select-seat", "5");
+        assert.equal(scrolled(), expected);
+        assert.equal(page.state.notes.ui.ringPlayerId, page.player(5).id);
+        assert.equal(Boolean(page.app.querySelector("section.notes-seat-panel")), !place.isWide);
+        assert.equal(JSON.stringify(page.game()), saved, "picking a seat changes nothing in the game");
+      });
+    }
+  });
+}
+
+test("说书人圆桌下面点「改身份」：原来的名字整个选中，直接打字就是换掉", async (t) => {
+  const roles = [{ id: "r1", name: "士兵", type: "townsfolk" }, { id: "r2", name: "厨师", type: "townsfolk" }];
+  const page = await openNotesDom(t, { roles, setup: { scriptMode: "free", playerCount: 7, mode: "storyteller" }, phase: { phaseType: "day", phaseNumber: 2 } });
+  Object.assign(page.state.notes.ui, { activeTab: "storyteller", playerView: "table" });
+  page.player(3).trueRole = "士兵";
+  page.render();
+  page.tap("select-seat", "3");
+  page.tap("select-story-player", "改身份");
+  const field = document.activeElement;
+  assert.equal(field.dataset.field, "trueRole");
+  // 键盘打字只换掉选中的那一段；没选中时光标在最前面。
+  const { value, selectionStart = 0, selectionEnd = 0 } = field;
+  await page.type(field, value.slice(0, selectionStart) + "厨" + value.slice(selectionEnd));
+  assert.equal(page.player(3).trueRole, "厨");
+  // 重画以后不再选一遍，不然接着打的字会盖掉前面的。
+  field.focus();
+  page.render();
+  assert.notEqual(document.activeElement.selectionEnd, 2);
+
+  page.tap("close-story-player");
+  page.tap("select-seat", "4");
+  page.tap("select-story-player", "选身份");
+  assert.equal(document.activeElement.value, "");
+  // 从魔典点开座位的，焦点在关闭按钮上，不替他选字。
+  page.tap("close-story-player");
+  page.tap("select-story-player", "更多");
+  assert.notEqual(document.activeElement.dataset.sheetClose, undefined);
 });
 
 test("弹层开着时存不下：弹层上面也有那条警告，重试成功就没了；读屏软件只念页面上的那一条", async (t) => {

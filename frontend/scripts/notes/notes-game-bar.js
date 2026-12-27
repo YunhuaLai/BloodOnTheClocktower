@@ -5,6 +5,7 @@ import { formatPhaseLabel } from "./notes-core.js";
 import { renderNotesSaveAlert } from "./notes-save-alert.js";
 import { renderNotesSheet } from "./notes-sheet.js";
 import { parseTimelinePhase } from "./notes-timeline-render.js";
+import { renderRoomBarButton } from "./notes-storyteller-dock.js";
 import { renderTimerStrip } from "./notes-timers.js";
 
 // The line at the top of a game, which stays in sight: the way back, 撤销, the phase, 防窥 and 「更多」 (notes-game-menu.js),
@@ -40,6 +41,7 @@ export function renderGameBar(game, { wide = false } = {}) {
   const undo = renderIconButton({ name: "undo", label: "撤销", text: wide ? "撤销" : "", action: "undo", "data-focus-key": "undo" });
   const hide = renderIconButton({ name: "hide", label: "防窥", text: wide ? "防窥" : "", action: "privacy" });
   const more = renderIconButton({ name: "more", label: "更多工具", action: "open-menu", "data-menu": "more", "data-sheet-trigger": "more", "aria-haspopup": "dialog" });
+  const isStoryteller = game.mode === "storyteller";
   const line = game.scriptName ? `${game.scriptName}，${game.playerCount} 人` : `${game.playerCount} 人`;
 
   return `
@@ -54,7 +56,8 @@ export function renderGameBar(game, { wide = false } = {}) {
           <div class="notes-game-bar-end">
             ${undo}
             ${renderIconButton({ name: "redo", label: "重做", text: "重做", action: "redo", "data-focus-key": "redo" })}
-            ${renderIconButton({ name: "timer", label: "计时器和常亮", text: "计时器", action: "open-menu", "data-menu": "timers", "data-sheet-trigger": "timers", "aria-haspopup": "dialog" })}
+            ${renderIconButton({ name: "timer", label: "计时器和常亮", text: isStoryteller ? "" : "计时器", action: "open-menu", "data-menu": "timers", "data-sheet-trigger": "timers", "aria-haspopup": "dialog" })}
+            ${isStoryteller ? renderRoomBarButton(game) : ""}
             ${hide}
             ${more}
           </div>` : `${back}${undo}${renderPhaseSwitch(game)}${hide}${more}`}

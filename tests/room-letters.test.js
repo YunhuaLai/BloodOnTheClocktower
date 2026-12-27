@@ -42,7 +42,7 @@ async function openPanel(t, seats, { unclaimed = [], ...options } = {}) {
       return box(page.dialogs.at(-1));
     },
     /** 名单上某一座写的发送情况。 */
-    letter: (seat) => page.row(seat).match(/<span class="is-.*?<\/span>/)[0],
+    letter: (seat) => page.row(seat).match(/is-.*?</)[0],
     sent: () => page.server.sends.filter(({ action }) => action === "send").map(({ payload }) => payload),
   };
 }
@@ -55,7 +55,7 @@ const box = (dialog) => ({
   left: () => dialog.querySelector("[data-letters-left]").textContent,
   /** 几号在能选的里面排第几，不在就是 -1。 */
   index(seat) {
-    const item = dialog.innerHTML.split("<li>").find((part) => part.includes(`<b>${seat} 号`))?.match(/data-letter-item="(\d+)"/);
+    const item = dialog.innerHTML.split(/<li\b/).find((part) => part.includes(`<b>${seat} 号`))?.match(/data-letter-item="(\d+)"/);
     return item ? Number(item[1]) : -1;
   },
   /** 第几行：true / false 是勾不勾，文字是选哪一项。 */
@@ -88,7 +88,7 @@ test("酒鬼、疯子、提线木偶、绮月、毒蛇♦：发出去的和真�
   assert.deepEqual(items.map(({ claim, player }) => [claim, player]), page.current().players.map(({ id, seat }) => ["claim-" + seat, id]));
   assert.deepEqual(Object.keys(items[1]), Object.keys(items[0]));
   await page.look();
-  const states = [1, 2, 3, 4, 5, 6, 7].map((seat) => page.row(seat).match(/<span class="is-.*?<\/span>/)[0]);
+  const states = [1, 2, 3, 4, 5, 6, 7].map((seat) => page.row(seat).match(/is-.*?</)[0]);
   assert.equal(new Set(states).size, 1, "名单上看不出谁不一样");
   assert.deepEqual(mute(JSON.stringify([page.server.sends, page.server.calls])), []);
   assert.deepEqual(mute(check.html + page.list().querySelector("ul").innerHTML + page.said()), []);
@@ -146,7 +146,7 @@ test("说书人选过「按角色」就算处理完：不催重发，也不算�
   assert.match(page.said(), /^已发给 3 个座位。还没认领/);
   const plainly = async () => {
     check = await settled([false, false, false]);
-    assert.match(check.html, /没有要发的座位[\s\S]*已经发过，没有改动<\/h3><p>1 号 · 玩家1、2 号 · 玩家2、3 号 · 玩家3</);
+    assert.match(check.html, /没有要发的座位[\s\S]*已经发过，没有改动<\/h3><ul>(?:<li[^>]*><b>[123] 号 · 玩家[123]<\/b> <span[^>]*>身份已(?:发|看)[^<]*<\/span><\/li>){3}<\/ul>/);
     assert.equal(new Set([1, 2, 3].map(page.letter)).size, 1, "名单上看不出谁不一样");
     check.dialog.querySelector("[data-letters-cancel]").onclick();
   };
@@ -291,8 +291,7 @@ test("已认领却没发的：排在核对框最前面，按钮旁写明还有�
 
 test("只执行了座位的迁移时断网：释放、停止认领说的是网络，不是功能用不了", async (t) => {
   const page = await openPanel(t, { 1: { trueRole: "厨师" } }, { letters: false });
-  const release = () => page.list().querySelector("ul").onclick({ target: { closest: (selector) =>
-    (selector === "[data-release]" ? { dataset: { release: "claim-1" } } : null) } });
+  const release = () => page.pressRow("release", "claim-1");
   page.server.offline = true;
   for (const press of [release, () => page.dialogs[0].querySelector("[data-lock]").onclick()]) {
     press();
@@ -419,16 +418,15 @@ test("认领时对不上是谁的特别标出，不替说书人选上；没认�
 
 test("名单上看得出未发、没收到、没看、已看、改过没重发；一起发时跳过没改动的", async (t) => {
   const page = await openPanel(t, { 1: { trueRole: "厨师" }, 2: { trueRole: "小恶魔" } }, { unclaimed: [] });
-  assert.match(page.row(1), /身份还没发[\s\S]*data-letter="send" data-claim="claim-1"[^>]*>发身份</);
+  assert.match(page.row(1), /身份还没发[\s\S]*\[发身份\]/);
   assert.doesNotMatch(page.row(1), /撤回/);
-  assert.doesNotMatch(page.row(3), /data-letter/, "没认领的没有按钮");
+  assert.equal(page.row(3), "", "没认领的点不开");
   await (await page.check()).confirm();
-  assert.match(page.row(1), /手机还没收到[\s\S]*重发[\s\S]*撤回/);
-  assert.match(page.list().querySelector("p").textContent, /请他刷新页面；还不行就当面给他看/);
+  assert.match(page.row(1), /手机还没收到[\s\S]*请他刷新页面；还不行就当面给他看[\s\S]*\[重发身份\]\[撤回\]/);
   page.server.sent["claim-1"].got = page.server.sent["claim-2"].got = true;
   await page.look();
   assert.match(page.row(1), /身份已发，还没看/);
-  assert.doesNotMatch(page.list().querySelector("p").textContent, /刷新页面/);
+  assert.doesNotMatch(page.row(1), /刷新页面/);
   page.server.sent["claim-1"].seen = page.server.sent["claim-2"].seen = true;
   await page.look();
   assert.match(page.row(1), /is-seen">身份已看/);
@@ -440,7 +438,7 @@ test("名单上看得出未发、没收到、没看、已看、改过没重发�
   assert.match(page.row(2), /is-seen">身份已看</);
   assert.doesNotMatch(page.list().querySelector("ul").innerHTML, /厨师|小恶魔/, "名单上不写身份");
   const check = await page.check();
-  assert.match(check.html, /1 号 · 玩家1[\s\S]*重发[\s\S]*已经发过，没有改动<\/h3><p>2 号 · 玩家2</);
+  assert.match(check.html, /1 号 · 玩家1[\s\S]*重发[\s\S]*已经发过，没有改动<\/h3><ul><li class="room-send-done"><b>2 号 · 玩家2<\/b> <span data-letter-state="claim-2">身份已看</);
   await check.confirm();
   assert.deepEqual(page.sent()[1].items.map(({ claim, content }) => [claim, content.name]), [["claim-1", "小恶魔"]]);
   // 单独重发：没改过也可以
@@ -465,7 +463,8 @@ test("撤回：说清楚看过的收不回，取消就不撤", async (t) => {
   const { action, payload, invitation } = page.server.sends.at(-1);
   assert.deepEqual([action, payload.claim, payload.page, invitation], ["recall", "claim-1", page.sent()[0].page, CODE]);
   assert.ok(payload.turn > page.sent()[0].turn, "撤回之前耽搁在路上的发送，晚到了也不算");
-  assert.match(page.said(), /已撤回[\s\S]*撤回之前他已经看过了/);
+  assert.match(page.seatSaid(), /已撤回[\s\S]*撤回之前他已经看过了/);
+  assert.doesNotMatch(page.said(), /看过/, "面板上有给玩家扫的二维码");
   assert.match(page.row(1), /身份还没发/);
 
   // 没有写进去：说清楚，马上再看一眼名单
@@ -473,12 +472,53 @@ test("撤回：说清楚看过的收不回，取消就不撤", async (t) => {
   for (const [body, reason] of [[{ stale: true }, /没有撤回：在这之后已经发过或撤回过别的/], [{ superseded: true }, /没有撤回：这个房间已经由另一个页面同步/]]) {
     page.server.answers["letters:recall"] = { body };
     await page.pressRow("recall", "claim-1");
-    assert.match(page.said(), reason);
+    assert.match(page.seatSaid(), reason);
     assert.match(page.row(1), /手机还没收到/);
     const asked = page.server.sends.length;
     await page.tick();
     assert.equal(page.server.sends.length, asked + 1);
   }
+});
+
+test("撤回的回答回来以前换了座位：结果只写给发起的那个座位，不写进别的座位的框里", async (t) => {
+  const page = await openPanel(t, { 1: { trueRole: "厨师" }, 2: { trueRole: "共情者" } });
+  const said = (box) => box.querySelector("[data-seat-result]").textContent;
+  const close = (box) => box.querySelector("[data-seat-close]").onclick();
+  // 撤回 1 号的，回答没到以前关掉他的框，再开着 next 等回答。
+  const recallThenOpen = async (next, answer) => {
+    delete page.server.answers["letters:recall"];
+    await (await page.check("claim-1")).confirm();
+    page.server.sent["claim-1"].seen = true;
+    await page.look();
+    if (answer) page.server.answers["letters:recall"] = answer;
+    let release;
+    page.server.lettersGate = new Promise((resolve) => { release = resolve; });
+    await page.pressRow("recall", "claim-1");
+    assert.equal(page.seatSaid(), "正在处理…");
+    close(page.panel());
+    const box = next && page.openSeat(next);
+    page.server.lettersGate = undefined;
+    release();
+    for (let index = 0; index < 30; index += 1) await new Promise((resolve) => setImmediate(resolve));
+    return box;
+  };
+
+  const other = await recallThenOpen("claim-2");
+  assert.equal(said(other), "", "2 号的框里没有 1 号的结果");
+  assert.equal(page.said(), "已撤回。", "面板上只说撤回了，不说是谁、看没看过");
+  close(other);
+
+  const failed = await recallThenOpen("claim-2", { status: 500, body: {} });
+  assert.equal(said(failed), "");
+  assert.match(page.said(), /没有成功，请检查网络后重试/);
+  close(failed);
+
+  const again = await recallThenOpen("claim-1");
+  assert.match(said(again), /已撤回发给「1 号 · 玩家1」的身份。撤回之前他已经看过了/, "重新打开的是同一个座位，写在里面");
+  close(again);
+
+  await recallThenOpen("");
+  assert.equal(page.said(), "已撤回。");
 });
 
 test("每次发送、撤回都带更大的序号：没等到回答的那次晚到也不算，没写进去时说书人看得出来", async (t) => {
@@ -525,7 +565,7 @@ test("核对之后人换了、同步换到别的页面、断网：说明没发�
   delete page.server.answers["letters:send"];
   page.server.seats[0].claim = "claim-new";
   await page.look(); // 核对框还开着，名单已经是新的
-  assert.match(page.row(1), /data-claim="claim-new"/);
+  assert.match(page.list().querySelector("ul").innerHTML, /data-seat-open="claim-new"/);
   const sending = check.confirm();
   check.dialog.querySelector("[data-letters-cancel]").onclick();
   assert.equal(check.dialog.open, true, "正在发的时候不能关");
@@ -560,7 +600,7 @@ test("等名单的时候离开了这一局：不再弹出核对框", async (t) =
   page.dialogs[0].open = true; // 真的 <dialog> 从页面上拿掉以后还写着 open
   await Promise.all([pressed, left]);
   assert.equal(page.dialogs[0].removed, true);
-  assert.equal(page.dialogs.length, 1);
+  assert.deepEqual(page.dialogs.slice(1).map((dialog) => dialog.innerHTML), [""], "只有点开过的座位，也收起来了");
 });
 
 test("笔记遮挡、隐藏私密信息时：名单、按钮和核对框都不露身份", async (t) => {
@@ -577,11 +617,11 @@ test("笔记遮挡、隐藏私密信息时：名单、按钮和核对框都不�
     await page.tick();
     assert.deepEqual([check.dialog.open, check.dialog.innerHTML], [false, ""]);
     assert.equal(page.all.hidden, true);
-    assert.doesNotMatch(page.list().querySelector("ul").innerHTML, /身份|data-letter/);
-    const { length } = page.dialogs;
+    assert.doesNotMatch(page.list().querySelector("ul").innerHTML, /身份|已看|没收到/);
+    assert.equal(page.row(1), "", "点开的座位里也没有身份的事");
     await page.pressRow("send", "claim-1");
     await page.pressRow("recall", "claim-1");
-    assert.equal(page.dialogs.length, length);
+    assert.equal(page.dialogs.some(({ innerHTML }) => innerHTML.includes("核对要发的身份")), false);
     turn(false);
     await page.tick();
   }

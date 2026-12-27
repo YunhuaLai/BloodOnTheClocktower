@@ -11,7 +11,10 @@ import { announceAchievements } from "../achievements/notify.js";
 import { getSettlementDraft, getSettlementLabel } from "./settlement-draft.js";
 import { getSettlementPrefill } from "./settlement-prefill.js";
 
-const details = {reason:"胜负原因", bluffs:"恶魔伪装", storyteller:"说书人备注", reflection:"个人总结"};
+const details = {reason:"怎么赢的", bluffs:"恶魔伪装", storyteller:"说书人备注", reflection:"个人总结"};
+const sides = {good:"善良",evil:"邪恶","":"未知"};
+// 每一行的阵营也带着 data-side（只为上色），点它是展开那一行。
+const SIDE_BUTTONS = ".settle-sides [data-side]";
 const fields = {initialRole:"初始身份",initialAlignment:"初始阵营",finalRole:"最终身份",finalAlignment:"最终阵营",
   changes:"变化阶段及身份、阵营变化", impairment:"实际醉毒（阶段及原因）"};
 function input(key,label,value = "") {
@@ -19,7 +22,7 @@ function input(key,label,value = "") {
     return `<label>${label}<select name="${key}">${Object.entries({"":"未知",good:"善良",evil:"邪恶"})
       .map(([v,text]) => `<option value="${v}" ${v === value ? "selected" : ""}>${text}</option>`).join("")}</select></label>`;
   }
-  return `<label>${label}<textarea name="${key}" rows="2">${esc(value)}</textarea></label>`;
+  return `<label>${label}<textarea name="${key}" rows="${key === "reason" ? 1 : 2}">${esc(value)}</textarea></label>`;
 }
 function controls(labels,data) {
   return Object.entries(labels).map(([key,label]) => input(key,label,data[key])).join("");
@@ -57,15 +60,25 @@ function drawSettlement(root, game) {
   const actual = p => ({...prefill.initial.get(p.id),finalRole:findOverlayRole(p,resolveRole)?.name || p.trueRole,
     finalAlignment:getShownAlignment(p,resolveRole)});
   const roster = game.players.map(p => saved.players?.find?.(r => r.id === p.id) || actual(p));
-  root.innerHTML = `<div data-restored hidden><p></p><button type="button" data-discard>放弃未保存的内容</button></div>
+  const {reason,...notes} = details;
+  const written = {bluffs:game.storyteller?.bluffs?.join("、"),...saved};
+  // 谁赢了用三个按钮选，写进藏着的那一格：没保存的内容、保存和导出都只认那一格。
+  root.innerHTML = `<div class="settle-restored" data-restored hidden><p></p><button type="button" data-discard>放弃未保存的内容</button></div>
     ${game.mode === "storyteller" && !game.settlement ? "<p>魔典上能确定的胜方和身份已经填好，请核对。说不准的留空，比如有能力可能改变胜负时的胜方，和中途换过身份、又查不到首夜记录的玩家。</p>" : ""}
+    <div class="settle-winner" role="group" aria-label="谁赢了"><span aria-hidden="true">谁赢了</span>
+      <div hidden>${input("winner","谁赢了",saved.winner)}</div>
+      <div class="settle-sides">${Object.entries(sides).map(([side,text]) =>
+        `<button type="button" data-side="${side}">${text}</button>`).join("")}</div></div>
+    ${controls({reason},written)}
+    <div class="settle-seats"><p>最终身份，点一行可以改</p>
+      <p class="settle-columns" aria-hidden="true"><span>座位</span><span>身份</span><span>阵营</span></p>
+      ${game.players.map((p,i) => `<details><summary><span class="settle-seat"><b>${esc(p.seat)}<span class="visually-hidden">号</span></b><small>${esc(p.name)}</small></span>
+        <span class="settle-role" data-final-role></span><span class="settle-side" data-final-side></span></summary>
+        <div class="settle-fields">${controls(fields,roster[i])}</div></details>`).join("")}</div>
+    ${controls(notes,written)}
     <p>未知可留空。仅完整备份与私人同步保留结算。基准文件包含真实身份、私人推理输入及醉毒记录，请妥善保管。</p>
-    ${input("winner","胜方",saved.winner)}
-    ${controls(details,{bluffs:game.storyteller?.bluffs?.join("、"),...saved})}
-    ${game.players.map((p,i) => `<details><summary>${esc(p.seat)}号 ${esc(p.name)}</summary>
-      ${controls(fields,roster[i])}</details>`).join("")}
-    <button type="button" data-save>保存结算</button>
-    <button type="button" data-export>导出为基准局 JSON</button><p role="status"></p>`;
+    <button type="button" data-export>导出为基准局 JSON</button>
+    <div class="settle-end"><p role="status"></p><button type="button" class="is-main" data-save>保存结算</button></div>`;
   const sections = Array.from(root.querySelectorAll("details"));
   function collect() {
     return {...read(root,{winner:1,...details}),players:sections.map((el,i) =>
@@ -74,12 +87,24 @@ function drawSettlement(root, game) {
 
   // 没保存的内容按格子留着，只留和对局不一样的：没碰过的格子下次按那时的对局重新填，不会把旧身份写回去。
   const cells = [
-    ...Object.entries({winner:"胜方",...details}).map(([name,where]) => ({key:"/" + name,where,box:root,name})),
+    ...Object.entries({winner:"谁赢了",...details}).map(([name,where]) => ({key:"/" + name,where,box:root,name})),
     ...sections.flatMap((box,i) => Object.keys(fields).map(name =>
       ({key:game.players[i].id + "/" + name,where:game.players[i].seat + "号",box,name}))),
   ].map(cell => ({...cell,field:cell.box.querySelector('[name="' + cell.name + '"]')}));
   const valueOf = ({field}) => field.value.trim();
   const settle = () => cells.forEach(cell => { cell.base = valueOf(cell); });
+  /** 三个按钮哪个按下，每一行现在填的身份和阵营。 */
+  function paint() {
+    for (const button of root.querySelectorAll(SIDE_BUTTONS)) button.setAttribute("aria-pressed",String(button.dataset.side === root.querySelector('[name="winner"]').value));
+    sections.forEach(box => {
+      const {finalRole,finalAlignment} = read(box,{finalRole:1,finalAlignment:1});
+      const role = box.querySelector("[data-final-role]"), side = box.querySelector("[data-final-side]");
+      role.textContent = finalRole || "未知";
+      role.dataset.type = resolveRole(finalRole)?.type || "";
+      side.textContent = sides[finalAlignment] || sides[""];
+      side.dataset.side = finalAlignment;
+    });
+  }
   const banner = root.querySelector("[data-restored]");
   settle();
   const restored = cells.filter(({key,base}) => (draft.read()?.[key] ?? base) !== base);
@@ -93,6 +118,7 @@ function drawSettlement(root, game) {
   banner.querySelector("p").textContent = `上次填了没保存的内容已经放回来：${
     [...new Set(restored.map(({where}) => where))].join("、")}。点「保存结算」才会写进对局，其余是对局现在的内容。`;
   function keepChanges() {
+    paint();
     const changed = cells.filter(cell => valueOf(cell) !== cell.base);
     if (changed.length) draft.keep(Object.fromEntries(changed.map(cell => [cell.key,valueOf(cell)])));
     else draft.drop();
@@ -103,6 +129,12 @@ function drawSettlement(root, game) {
   keepChanges();
 
   root.oninput = keepChanges;
+  root.onclick = ({target}) => {
+    const button = target.closest?.(SIDE_BUTTONS);
+    if (!button) return;
+    root.querySelector('[name="winner"]').value = button.dataset.side;
+    keepChanges();
+  };
   root.querySelector("[data-discard]").onclick = () => {
     if (!window.confirm("放弃没保存的内容，回到对局现在的内容？")) return;
     draft.drop();

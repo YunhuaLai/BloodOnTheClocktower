@@ -1,0 +1,639 @@
+/* 赛后结算、复盘报告、历史回放和分享链接的弹层：手机上占满整屏，宽屏上居中。Imported by styles/notes.css.
+   外壳在 replay/dialog.js：返回、标题，下面自己滚动的一块。 */
+
+dialog.notes-replay {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--paper);
+  border: 0;
+  border-radius: 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+dialog.notes-replay[open] {
+  display: grid;
+  grid-template: 60px minmax(0, 1fr) / auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+dialog.notes-replay::backdrop {
+  background: var(--backdrop);
+}
+
+.notes-replay > .notes-icon-button:first-child {
+  margin-left: 4px;
+}
+
+.notes-replay > h2:focus {
+  outline: none;
+}
+
+.notes-replay > h2 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 25px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-replay > section {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  grid-column: 1 / -1;
+  gap: 14px;
+  align-self: stretch;
+  min-height: 0;
+  padding: 2px var(--page-gutter) calc(18px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  scroll-padding-block: 8px 90px;
+}
+
+.notes-replay > section > * {
+  flex: none;
+}
+
+.notes-replay :is(h3, h4, p, ul) {
+  max-width: none;
+  margin: 0;
+}
+
+.notes-replay :is(h3, h4) {
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.notes-replay :is(h3, h4):focus {
+  outline: none;
+}
+
+.notes-replay p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.notes-replay p[role="status"]:empty {
+  display: none;
+}
+
+.notes-replay ul {
+  padding: 0;
+  list-style: none;
+}
+
+.notes-replay label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.notes-replay :is(textarea, select, input) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 11px 13px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.notes-replay textarea {
+  resize: vertical;
+}
+
+.notes-replay button:not(.notes-icon-button) {
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  padding: 4px 14px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.notes-replay button:not(.notes-icon-button):hover:enabled {
+  border-color: var(--gold);
+}
+
+.notes-replay button.is-main:not(:disabled) {
+  color: var(--on-gold);
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+.notes-replay :is(button:not(.notes-icon-button), select, textarea, input, summary):focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.notes-replay summary {
+  cursor: pointer;
+}
+
+.notes-replay > .notes-icon-button[aria-pressed="true"] {
+  color: var(--gold);
+}
+
+/* 赛后结算 ------------------------------------------------------------------- */
+
+.settle-restored {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+}
+
+.settle-restored[hidden] {
+  display: none;
+}
+
+.settle-restored p {
+  color: var(--ink);
+}
+
+.notes-replay label > strong {
+  color: var(--gold);
+  font-size: 13px;
+}
+
+.settle-winner {
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.settle-sides {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.notes-replay .settle-sides button {
+  border-color: var(--line);
+}
+
+.notes-replay .settle-sides button[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--side-color, var(--ink));
+  border-color: var(--side-color, var(--ink));
+}
+
+.notes-replay [data-side="good"] {
+  --side-color: var(--blue);
+}
+
+.notes-replay [data-side="evil"] {
+  --side-color: var(--red);
+}
+
+.settle-seats {
+  margin-inline: calc(-1 * var(--page-gutter));
+  border-block: 1px solid var(--line);
+}
+
+.settle-seats > p {
+  padding: 12px var(--page-gutter) 6px;
+}
+
+.settle-seats :is(.settle-columns, summary) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) 3.2em;
+  gap: 10px;
+  align-items: center;
+}
+
+.settle-seats > .settle-columns {
+  padding-block: 0 6px;
+}
+
+.settle-seats details {
+  border-top: 1px solid var(--line);
+}
+
+.settle-seats summary {
+  min-height: 44px;
+  padding: 4px var(--page-gutter);
+  list-style: none;
+}
+
+.settle-seats summary::-webkit-details-marker {
+  display: none;
+}
+
+.settle-seats summary:focus-visible {
+  outline-offset: -3px;
+}
+
+.settle-seats details[open] > summary {
+  background: var(--surface);
+}
+
+.settle-seat {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.settle-seat b {
+  min-width: 1.3em;
+  font-size: 18px;
+}
+
+.settle-seat small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settle-role {
+  color: var(--role-color, var(--ink));
+  font-weight: 700;
+}
+
+.settle-side {
+  color: var(--side-color, var(--muted));
+  font-weight: 700;
+}
+
+.settle-fields {
+  display: grid;
+  gap: 12px;
+  padding: 10px var(--page-gutter) 16px;
+}
+
+/* 贴在底下：说保存没保存的那句在按钮上面。 */
+.settle-end {
+  position: sticky;
+  bottom: calc(-18px - env(safe-area-inset-bottom, 0px));
+  display: grid;
+  gap: 8px;
+  margin: auto calc(-1 * var(--page-gutter)) calc(-18px - env(safe-area-inset-bottom, 0px));
+  padding: 10px var(--page-gutter) calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+
+.settle-end p {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.notes-replay .settle-end button {
+  min-height: 54px;
+  font-size: 17px;
+}
+
+/* 复盘报告 ------------------------------------------------------------------- */
+
+.notes-replay > section > section {
+  display: grid;
+  gap: 12px;
+}
+
+.report-outcome p {
+  font-size: 15px;
+}
+
+.report-outcome h3 {
+  color: var(--side-color, var(--ink));
+  font-family: var(--font-heading);
+  font-size: 40px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.report-outcome .report-reason {
+  color: var(--ink);
+  font-size: 16px;
+  white-space: pre-line;
+}
+
+.report-progress {
+  padding-block: 24px;
+}
+
+.report-chart {
+  display: grid;
+  gap: 6px;
+  margin-inline: calc(-1 * var(--page-gutter));
+  padding: 14px var(--page-gutter) 12px;
+  background: var(--surface);
+}
+
+.report-chart > div:first-child {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.report-chart label {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.report-chart select {
+  width: auto;
+  min-height: 44px;
+  padding-block: 6px;
+  background: var(--paper);
+}
+
+.report-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 6px;
+}
+
+.report-chart text {
+  fill: var(--muted);
+  font-size: 13px;
+}
+
+.report-chart .report-last {
+  fill: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.report-grid {
+  stroke: var(--line);
+}
+
+.report-demon,
+.report-evil {
+  fill: none;
+  stroke: var(--demon);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.report-evil {
+  stroke: var(--muted);
+  stroke-dasharray: 2 6;
+}
+
+.report-area {
+  fill: var(--demon);
+  fill-opacity: .1;
+}
+
+.report-dot {
+  fill: var(--demon);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.report-evil-dot {
+  fill: var(--muted);
+}
+
+.report-key {
+  display: flex;
+  gap: 18px;
+}
+
+.report-key span::before {
+  display: inline-block;
+  width: 20px;
+  margin-right: 6px;
+  border-top: 2px solid var(--demon);
+  content: "";
+  vertical-align: middle;
+}
+
+.report-key span + span::before {
+  border-top: 2px dotted var(--muted);
+}
+
+.report-chart ~ h4:first-of-type,
+.report-phases > h4 {
+  font-size: 19px;
+}
+
+.notes-replay .report-turns {
+  margin-inline: calc(-1 * var(--page-gutter));
+}
+
+.report-turns li {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 62px;
+  padding: 6px var(--page-gutter);
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.report-turns li > span:first-child,
+.report-turns small {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.report-turns small {
+  display: block;
+  font-size: 13px;
+}
+
+.report-turns strong {
+  position: relative;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.notes-replay section > section details {
+  margin-inline: calc(-1 * var(--page-gutter));
+  border-bottom: 1px solid var(--line);
+}
+
+.notes-replay section > section > details + details {
+  margin-top: -12px;
+}
+
+.notes-replay section > section summary {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: 6px var(--page-gutter);
+  font-weight: 700;
+  list-style: none;
+}
+
+.notes-replay section > section summary::-webkit-details-marker {
+  display: none;
+}
+
+.notes-replay section > section summary::after {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border: solid var(--muted);
+  border-width: 2px 2px 0 0;
+  content: "";
+  transform: rotate(45deg);
+}
+
+.notes-replay section > section details[open] > summary::after {
+  transform: rotate(135deg);
+}
+
+.notes-replay section > section summary:focus-visible {
+  outline-offset: -3px;
+}
+
+.notes-replay section > section details > :not(summary) {
+  padding: 0 var(--page-gutter) 12px;
+}
+
+.notes-replay section > section details li {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 2px 10px;
+  padding-block: 7px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.report-people [data-type] {
+  color: var(--role-color, var(--ink));
+  font-weight: 700;
+}
+
+.report-people [data-side] {
+  color: var(--side-color, var(--muted));
+}
+
+.notes-replay section > section details .report-people li {
+  grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1.2fr) auto;
+}
+
+.report-people small {
+  grid-column: 2 / -1;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.notes-replay section > section details .report-shares li {
+  grid-template-columns: 44px minmax(0, 1fr) auto auto;
+}
+
+.report-phases > :is(h4, p) {
+  padding-block: 8px;
+}
+
+.report-export {
+  display: grid;
+  gap: 10px;
+}
+
+/* 历史回放 ------------------------------------------------------------------- */
+
+.history-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 10px;
+}
+
+.notes-replay article {
+  display: grid;
+  gap: 12px;
+}
+
+.history-ring {
+  justify-self: center;
+  width: min(100%, 340px);
+  height: auto;
+}
+
+.history-seats li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 10px;
+  padding-block: 9px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* 分享链接 */
+.share-links {
+  display: grid;
+  gap: 18px;
+}
+
+@media (min-width: 721px) {
+  dialog.notes-replay {
+    width: 620px;
+    height: min(860px, 88vh);
+    margin: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+
+  .notes-replay .settle-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .report-export {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  }
+}
+
+/* 横放的手机：标题那一行矮一些。 */
+@media (max-height: 480px) {
+  dialog.notes-replay[open] {
+    grid-template-rows: 48px minmax(0, 1fr);
+  }
+
+  .notes-replay > h2 {
+    font-size: 20px;
+  }
+
+  .notes-replay .settle-end button {
+    min-height: 44px;
+  }
+}

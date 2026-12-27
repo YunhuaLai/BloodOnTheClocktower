@@ -119,6 +119,8 @@ async function fakeSupabase(context, origin) {
 
 async function login(page, email) {
   await page.getByRole("textbox", { name: "邮箱" }).fill(email);
+  // 换屏后 350 毫秒里、按在同一处的那一下，页面当成连点的第二下，不算（double-tap.js）。人填邮箱没有这么快。
+  await page.waitForTimeout(400);
   await page.getByRole("button", { name: "发送登录邮件" }).click();
   await page.getByRole("textbox", { name: "验证码" }).fill("123456");
   await page.getByRole("button", { name: "登录", exact: true }).click();
@@ -269,6 +271,7 @@ async function checkGuestReconnect(browser, base) {
     const page = await context.newPage();
     page.setDefaultTimeout(12000);
     let signups = 0, claimed = false, disconnected = false, closed = false, memo = "";
+    const unexpected = [];
     await context.route("**/*", route => {
       const request = route.request();
       const url = new URL(request.url());
@@ -282,20 +285,38 @@ async function checkGuestReconnect(browser, base) {
         return reply({ user: { id: "guest", is_anonymous: true }, expires_at: Date.now()/1000 + 3600,
           access_token: "guest-token", refresh_token: "guest-refresh" });
       }
-      const body = request.postDataJSON();
-      if (closed) return reply({ message: "unavailable" }, 400);
-      if (body.action === "read") return reply({
-        board: { day: true, players: [{ name: "A", seat: 1 }], number: 1 }, taken: claimed ? [1] : [], online: true,
+      const isGuest = request.headers().authorization === "Bearer guest-token";
+      // 坐下以后问同桌谁在等删除账号：没有人。
+      if (url.pathname === "/rest/v1/rpc/account_leaving" && isGuest) return reply({});
+      // 照 supabase/migrations/20261228000000_room_live.sql 的 notes_room_visit 回答。lines 是空的，就是关掉了通知：
+      // 页面照旧定时来看，也不会去连 WebSocket（那个不经过这里，拦不住）。
+      const { action, payload } = request.postDataJSON() || {};
+      const isSetup = url.pathname === "/rest/v1/rpc/notes_room_setup" && action === "read" && isGuest;
+      if (!isSetup && (url.pathname !== "/rest/v1/rpc/notes_room_visit" || !["state", "claim", "save"].includes(action))) {
+        unexpected.push(`${request.method()} ${url.pathname} ${action}`);
+        return reply({ message: "unexpected" }, 500);
+      }
+      if (closed) return reply({ code: "P0001", message: "unavailable" }, 400);
+      if (isSetup) return reply({ ready: false }); // 说书人没有发过座位表
+      if (action !== "state" && !isGuest) return reply({ code: "P0001", message: "identity required" }, 400);
+      if (action === "claim") {
+        assert.deepEqual([payload.seat, payload.name, payload.layout], [1, "A", 1]);
+        claimed = true;
+      }
+      if (action === "save") memo = payload.memo;
+      const mark = "mark:" + memo;
+      return reply({
+        board: { day: true, players: [{ name: "A", seat: 1 }], number: 1, highest: 0, threshold: 1, left: 0 },
+        taken: claimed ? [1] : [], online: true, open: true, layout: 1, lines: [],
+        // 手机上已经有这一份笔记时不再给。
+        ...(claimed && isGuest ? { mine: { claim: "claim-1", seat: 1, name: "A", team: false, mark, ...(payload.mark === mark ? {} : { memo }) } } : {}),
       });
-      if (request.headers().authorization !== "Bearer guest-token") return reply({}, 401);
-      if (body.action === "claim") claimed = true;
-      if (body.action === "save") memo = body.message;
-      return reply({ seat: claimed ? 1 : null, memo });
     });
     await page.goto(base + "/board#room-00000000-0000-4000-8000-000000000001");
     await page.locator(".public-board").waitFor();
     assert.equal(signups, 0);
-    await page.getByText("匿名认领座位").click();
+    await page.getByRole("combobox", { name: "座位" }).selectOption({ label: "1 号 · A" });
+    await page.getByRole("button", { name: "匿名认领座位" }).click();
     const editor = page.locator("textarea");
     await editor.fill("private memo");
     disconnected = true;
@@ -314,10 +335,18 @@ async function checkGuestReconnect(browser, base) {
     assert.equal(signups, 1);
     closed = true;
     await page.getByText(/房间不存在或已关闭/).waitFor();
-    assert.ok(await save.isDisabled());
+    // 关房后存不了，但写过的留在这台手机上可以复制，刷新后也在（docs/rooms.md「座位」的「行为」）。
+    const copy = page.getByRole("button", { name: "复制笔记" });
+    await copy.waitFor();
+    assert.equal(await save.isVisible(), false);
+    assert.equal(await editor.inputValue(), "private memo");
     await page.reload();
     await page.getByText(/房间不存在或已关闭/).waitFor();
-    assert.equal(await editor.inputValue(), "");
+    await copy.waitFor();
+    assert.equal(await save.isVisible(), false);
+    assert.equal(await editor.inputValue(), "private memo");
+    assert.equal(signups, 1, "a closed room does not register again");
+    assert.deepEqual(unexpected, []);
     console.log("Guest reconnect, explicit retry, memo restore and closed-room reload OK");
   } finally { await context.close(); }
 }

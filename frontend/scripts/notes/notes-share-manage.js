@@ -1,3 +1,5 @@
+import { markNewScreen } from "../double-tap.js";
+import { icon } from "../icons.js";
 import { onNotesSpaceChange, ensureNotesState } from "../notes-state.js";
 import { getShareUrl, listShares, revokeShare } from "./notes-share.js";
 
@@ -5,16 +7,17 @@ export async function manageShares() {
   const dialog = document.createElement("dialog");
   dialog.className = "notes-replay";
   dialog.setAttribute("aria-label","有效分享链接");
-  dialog.innerHTML = `<button>关闭</button><h2>有效分享链接</h2>
-    <p>撤销会阻止后续读取。已打开、下载或保存的副本仍会保留。</p>
-    <p role="status">读取中…</p><section></section>`;
+  dialog.innerHTML = `<button type="button" class="notes-icon-button" aria-label="关闭">${icon("back")}</button><h2>有效分享链接</h2>
+    <section><p>撤销会阻止后续读取。已打开、下载或保存的副本仍会保留。</p>
+    <p role="status">读取中…</p><div class="share-links"></div></section>`;
   dialog.querySelector("button").onclick = () => dialog.close();
   const off = onNotesSpaceChange(() => dialog.close());
-  dialog.onclose = () => { off(); dialog.remove(); };
+  dialog.onclose = () => { off(); dialog.remove(); markNewScreen(); };
   document.body.append(dialog);
   dialog.showModal();
+  markNewScreen();
   const status = dialog.querySelector("[role=status]");
-  const list = dialog.querySelector("section");
+  const list = dialog.querySelector(".share-links");
   const count = () => { status.textContent = "共 " + list.children.length + " 个有效链接"; };
   const scopes = new Map([["full","完整备份"],["truth","说书人结算"],["public","公开信息"]]);
   try {

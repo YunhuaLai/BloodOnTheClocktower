@@ -360,8 +360,8 @@ test("寡妇醉酒：共情者恢复；到黄昏寡妇清醒，共情者重新�
   await toDay(page);
   assert.deepEqual(conditions(page, [1, 6]), { 1: "sober", 6: "drunk" });
   assert.deepEqual(describePhaseMarks(page.current()), { ended: "6号 醉酒（旅店老板）", begun: "1号 中毒（寡妇）" });
-  const { renderNightfallBar } = await page.load("notes/notes-storyteller-phase-bar.js");
-  assert.match(renderNightfallBar(page.current(), describePhaseMarks(page.current())), /入夜时恢复：6号 醉酒（旅店老板）.*入夜时重新生效：1号 中毒（寡妇）/);
+  const { renderDayStrip } = await page.load("notes/notes-storyteller-phase-bar.js");
+  assert.match(renderDayStrip(page.current(), describePhaseMarks(page.current())), /入夜时恢复：6号 醉酒（旅店老板）.*入夜时重新生效：1号 中毒（寡妇）/);
   assert.deepEqual(conditions(page, [1, 6]), { 1: "sober", 6: "drunk" }, "only said, not done");
   await toNight(page, 3);
   assert.deepEqual(conditions(page, [1, 6]), { 1: "poisoned", 6: "sober" });

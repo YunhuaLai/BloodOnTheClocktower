@@ -1,0 +1,1648 @@
+/* 说书人的页面：分配身份、魔典、夜间向导、白天，和结束以后。Imported by styles/notes.css.
+   座位的圆桌、选中的座位和底栏沿用 players.css、dial.css、game.css 的画法。 */
+
+/* 隐藏私密信息以后只剩这一块 */
+.story-privacy-shield {
+  display: grid;
+  gap: 8px;
+  padding: 28px var(--page-gutter) 24px;
+  color: var(--cover-ink);
+  background: var(--privacy-bg);
+}
+
+.story-privacy-shield h2 {
+  max-width: none;
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.3;
+}
+
+.story-privacy-shield p {
+  max-width: none;
+  margin: 0;
+  color: var(--cover-line);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.story-privacy-shield :is(.primary-link, .secondary-link) {
+  justify-content: center;
+  justify-self: start;
+  min-height: 48px;
+  margin: 8px 0 0;
+}
+
+/* It is dark in both palettes, so these cannot take --ink or --gold (dark in the light one). */
+.story-privacy-shield .secondary-link {
+  color: var(--cover-ink);
+  border-color: var(--cover-line);
+}
+
+.story-privacy-shield .primary-link {
+  color: var(--cover-on-gold);
+  background: var(--cover-gold);
+  border-color: transparent;
+}
+
+.notes-timeline-panel > .story-privacy-shield {
+  padding-block: 14px 16px;
+}
+
+.notes-timeline-panel > .story-privacy-shield h2 {
+  font-size: 18px;
+}
+
+/* 一段的标题：分配身份、今晚的顺序、已告知记录 */
+.story-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 4px var(--page-gutter);
+}
+
+:is(.story-head, .story-section) h2 {
+  max-width: none;
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.3;
+}
+
+.story-hide {
+  margin-left: auto;
+}
+
+.story-setup-section h3,
+.story-setup-checklist h3 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.story-empty {
+  max-width: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+/* 分配身份：四格人数 */
+.story-setup-counts {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: 0;
+  padding: 0;
+  border-block: 1px solid var(--line);
+  list-style: none;
+}
+
+.story-setup-counts li {
+  display: grid;
+  gap: 1px;
+  justify-items: center;
+  align-content: center;
+  min-height: 66px;
+  padding: 6px 2px;
+}
+
+.story-setup-counts li + li {
+  border-left: 1px solid var(--line);
+}
+
+.story-setup-counts strong {
+  color: var(--role-color, var(--ink));
+  font-size: 20px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.story-setup-counts span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.story-setup-counts .is-warn strong {
+  text-decoration: underline dashed 1px;
+  text-underline-offset: 5px;
+}
+
+.story-setup-range {
+  max-width: none;
+  margin: 0;
+  padding: 8px var(--page-gutter);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.story-setup-range.is-warn {
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+  font-weight: 700;
+}
+
+.story-setup-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px var(--page-gutter);
+}
+
+.story-setup-hint p {
+  max-width: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.story-setup-hint button {
+  flex: none;
+}
+
+.story-setup-section,
+.story-setup-checklist {
+  display: grid;
+  gap: 8px;
+  padding: 14px var(--page-gutter);
+  border-top: 1px solid var(--line);
+}
+
+.story-bluffs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.story-bluffs input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 6px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  text-overflow: ellipsis;
+}
+
+.story-bluffs input::placeholder {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* Chrome keeps room for the arrow of the list of suggestions, with !important of its own. */
+.story-bluffs input::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+
+.story-bluffs input:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -1px;
+}
+
+.notes-menu-row.story-herring {
+  padding-inline: var(--page-gutter);
+  font-weight: 700;
+}
+
+.story-herring select {
+  width: auto;
+  min-width: 120px;
+  max-width: 52%;
+  min-height: 44px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.story-setup-checklist ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story-setup-checklist li {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.story-setup-checklist .is-warn {
+  color: var(--warn-ink);
+  font-weight: 700;
+}
+
+.story-setup-alerts {
+  display: grid;
+}
+
+.story-setup-alert {
+  display: grid;
+  gap: 2px;
+  padding: 10px var(--page-gutter);
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.story-setup-alert.is-danger strong {
+  color: var(--red);
+}
+
+.story-setup-alert :is(p, small) {
+  max-width: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* 收起来的一行：开局配置、智能身份配置、全部步骤、天亮前核对 */
+.story-fold {
+  border-top: 1px solid var(--line);
+}
+
+.story-fold > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 54px;
+  padding: 8px var(--page-gutter);
+  font-size: 16px;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.story-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.story-fold > summary::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 3px 0 auto;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+
+.story-fold[open] > summary::after {
+  transform: rotate(45deg);
+}
+
+.story-fold > summary span {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.story-fold > summary span.is-warn {
+  color: var(--warn-ink);
+  font-weight: 700;
+}
+
+.story-fold > summary:hover strong {
+  color: var(--gold);
+}
+
+.story-fold > summary:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+
+.story-setup-again {
+  display: flex;
+  gap: 8px;
+  padding: 12px var(--page-gutter);
+}
+
+.story-setup-again .secondary-link {
+  flex: 1;
+  justify-content: center;
+  min-height: 46px;
+  margin: 0;
+}
+
+/* 智能身份配置 */
+.story-planner > :is(p, .primary-link, .story-plan-pool, .story-plan) {
+  margin-inline: var(--page-gutter);
+}
+
+.story-planner > p {
+  max-width: none;
+  margin-block: 0 10px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.story-plan-pool {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.story-plan-pool label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.story-plan-pool select {
+  width: 100%;
+  min-width: 0;
+  min-height: 132px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.story-planner > .primary-link {
+  justify-content: center;
+  min-height: 48px;
+  margin-block: 12px;
+}
+
+.story-plan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.story-plan :is(strong, p) {
+  flex: 1 1 100%;
+  max-width: none;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.story-plan p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.story-plan .secondary-link {
+  min-height: 44px;
+  margin: 0;
+}
+
+.story-notes {
+  display: grid;
+  gap: 6px;
+  padding: 14px var(--page-gutter);
+  border-top: 1px solid var(--line);
+}
+
+.story-notes textarea {
+  width: 100%;
+}
+
+/* 多人房间、公共屏幕 */
+.story-rows .notes-menu-row {
+  padding-inline: var(--page-gutter);
+}
+
+/* 列表：一行一个座位，整行都能点 */
+.story-seat-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story-seat-row {
+  border-bottom: 1px solid var(--line);
+}
+
+.story-seat-row.is-selected {
+  background: var(--surface);
+}
+
+.story-seat-open {
+  display: grid;
+  grid-template-columns: 34px minmax(76px, auto) minmax(0, 1fr) 22px;
+  gap: 0 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px var(--page-gutter);
+  color: var(--ink);
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.story-seat-open:hover {
+  background: var(--surface);
+}
+
+.story-seat-open:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+
+.story-seat-open > .icon {
+  width: 22px;
+  height: 22px;
+  color: var(--muted);
+}
+
+.story-seat-number {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.story-seat-row.is-dead .story-seat-number {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.story-seat-who {
+  display: grid;
+  min-width: 0;
+  max-width: 44vw;
+}
+
+.story-seat-who > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.story-seat-who strong {
+  color: var(--role-color, var(--ink));
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.story-seat-who strong.is-empty {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.story-seat-who small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.story-seat-who small:empty {
+  display: none;
+}
+
+.story-seat-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.story-seat-tags > b {
+  max-width: 100%;
+  padding: 2px 7px;
+  overflow: hidden;
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.story-seat-tags > span {
+  color: var(--muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* 中毒、醉酒：填上颜色，也写着字 */
+.story-seat-tags > .is-impaired,
+.notes-ring-badges b.is-impaired {
+  color: var(--on-fill);
+  background: var(--green);
+  border-color: var(--green);
+}
+
+/* 圆桌 */
+.story-ring .notes-ring-seat.is-empty > span {
+  color: var(--muted);
+}
+
+.story-ring .notes-ring-seat.is-selected > span {
+  color: inherit;
+}
+
+.story-ring .notes-dial-centre span {
+  max-width: 88%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 选中的座位 */
+.story-seat-panel .notes-seat-panel-head {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.story-seat-role {
+  color: var(--role-color, inherit);
+}
+
+.story-seat-panel .notes-seat-panel-head h2 {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notes-choices.is-wrapping {
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  grid-auto-flow: row;
+}
+
+.is-wrapping .notes-choice {
+  padding-inline: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* 一个座位的全部内容：弹层里，或者宽屏的圆桌下面 */
+.story-player-sheet .notes-sheet-panel {
+  gap: 0;
+  padding-top: 0;
+}
+
+.story-player-sheet .notes-sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-inline: -16px;
+  padding: 8px 8px 8px 16px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+
+.story-player-sheet .notes-sheet-head .notes-icon-button {
+  margin-right: 0;
+}
+
+.story-sheet-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.story-sheet-title p {
+  max-width: none;
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.story-seat-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding-block: 14px;
+}
+
+.story-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.story-field > span,
+.story-seat-fields .note-field > span {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.story-seat-fields .note-field > span small {
+  margin-left: 8px;
+  color: var(--role-color, var(--muted));
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.story-seat-fields :is(input:not([type="checkbox"]), select, textarea) {
+  width: 100%;
+  min-height: 46px;
+}
+
+.note-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.note-checkbox input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.story-seat-ability {
+  display: grid;
+  gap: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.story-seat-ability strong {
+  color: var(--role-color, var(--ink));
+}
+
+.story-seat-ability p {
+  max-width: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* 浅底的几行：昨夜和今天、天亮前核对、对局可能结束 */
+.story-phase-bar {
+  display: grid;
+  gap: 4px;
+  padding: 12px var(--page-gutter) 6px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: calc(var(--game-bar-height, 57px) + 1px);
+}
+
+.story-phase-bar.is-slim {
+  gap: 0;
+  padding-block: 0;
+}
+
+.story-ring + .story-seat-panel + .story-phase-bar,
+.story-ring + .is-empty + .story-phase-bar {
+  border-top: 1px solid var(--line);
+}
+
+.story-phase-bar p {
+  max-width: none;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.story-phase-bar strong {
+  margin-right: 12px;
+}
+
+.story-phase-bar p span {
+  display: block;
+  color: var(--muted);
+}
+
+.story-phase-bar.is-notice {
+  background: var(--gold-bg-faint);
+  border-color: var(--gold);
+  border-top: 2px solid var(--gold);
+}
+
+.story-phase-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.story-phase-links .notes-text-button:first-child:not(.story-hide) {
+  margin-left: -4px;
+}
+
+.story-phase-links .story-hide {
+  margin-right: -4px;
+}
+
+.story-phase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 6px;
+}
+
+.story-phase-actions .primary-link {
+  flex: 1 1 auto;
+}
+
+.story-phase-bar :is(.primary-link, .secondary-link) {
+  justify-content: center;
+  min-height: 48px;
+  margin: 0;
+}
+
+.story-phase-bar > .secondary-link {
+  justify-self: start;
+  margin-block: 6px;
+}
+
+/* 底栏里带着状态的多人房间 */
+.story-dock .notes-dock-button {
+  min-width: 0;
+  text-wrap: balance;
+}
+
+/* 最窄的手机：「死亡（非处决）」一行放不下。 */
+@media (max-width: 359px) {
+  .story-field .notes-choice {
+    line-height: 1.25;
+    white-space: normal;
+    word-break: keep-all;
+  }
+}
+
+.story-dock .notes-dock-button.is-main {
+  flex: 1.8;
+}
+
+.story-console[data-stage="setup"] ~ .notes-dock .notes-dock-button.is-main {
+  flex: 1;
+}
+
+.story-dock .notes-dock-button:disabled {
+  color: var(--muted);
+  border-color: var(--line);
+  border-style: dashed;
+  cursor: default;
+}
+
+[data-notes-action="host-room"] small:empty {
+  display: none;
+}
+
+.notes-dock-button small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.story-room-bar span {
+  display: grid;
+  text-align: left;
+}
+
+.story-room-bar small {
+  max-width: 9em;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 今晚的顺序 */
+.story-section {
+  border-top: 1px solid var(--line);
+}
+
+.story-section > :is(h2, .story-empty, .notes-setup-script-status) {
+  padding: 14px var(--page-gutter);
+}
+
+.story-section > .story-empty {
+  padding-top: 0;
+}
+
+.story-night-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story-night-item {
+  border-top: 1px solid var(--line);
+}
+
+.story-night-item > summary {
+  display: grid;
+  grid-template-columns: 24px minmax(76px, auto) minmax(0, 1fr);
+  gap: 0 10px;
+  align-items: center;
+  min-height: 52px;
+  padding: 6px var(--page-gutter);
+  list-style: none;
+  cursor: pointer;
+}
+
+.story-night-item > summary::-webkit-details-marker {
+  display: none;
+}
+
+.story-night-item > summary:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+
+.story-night-item > summary b {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.story-night-item > summary strong {
+  color: var(--role-color, var(--ink));
+  font-size: 17px;
+}
+
+.story-night-item > summary span {
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.story-night-item.is-dormant > summary span {
+  color: var(--muted);
+}
+
+.story-night-item > :not(summary) {
+  margin: 0;
+  padding: 2px var(--page-gutter) 16px;
+}
+
+.story-night-dormant {
+  display: inline-block;
+  padding: 0 6px;
+  color: var(--ink);
+  border: 1px dashed var(--muted);
+  border-radius: 4px;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.story-night-detail {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+:is(.story-night-detail-hint, .story-night-detail-reminder) {
+  max-width: none;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.story-night-detail-hint {
+  color: var(--muted);
+}
+
+.story-night-record-grid {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.story-info-records {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story-info-records li {
+  display: grid;
+  gap: 2px;
+  padding: 10px var(--page-gutter);
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.story-info-records span {
+  color: var(--muted);
+}
+
+/* 夜间向导：一步一屏。按钮每一步都在屏幕的同一个地方，挨着下面的标签栏。 */
+.story-guide-panel {
+  scroll-margin-top: calc(var(--game-bar-height, 57px) + 1px);
+}
+
+.story-guide {
+  --guide-foot: calc(63px + env(safe-area-inset-bottom, 0px));
+
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: calc(100vh - 57px - var(--guide-foot));
+  min-height: calc(100dvh - 57px - var(--guide-foot));
+  scroll-margin-top: calc(var(--game-bar-height, 57px) + 1px);
+}
+
+.story-guide-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 6px var(--page-gutter) 0;
+}
+
+.story-guide-head > strong {
+  color: var(--gold);
+  font-size: 15px;
+}
+
+.story-guide-head > .story-hide {
+  margin-right: -4px;
+}
+
+.story-guide-head > span {
+  flex: 1 1 100%;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.story-guide-body {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 6px var(--page-gutter) 16px;
+}
+
+.story-guide-body > * {
+  min-width: 0;
+}
+
+.story-guide-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+}
+
+.story-guide-title h2 {
+  max-width: none;
+  margin: 0;
+  font-size: 29px;
+  line-height: 1.25;
+}
+
+.story-guide-title > span {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.story-guide :is(.story-guide-reminder, .story-step-hint, .story-guide-note) {
+  max-width: none;
+  margin: 0;
+}
+
+/* Long rule texts scroll on their own, so the fields under them stay on the screen. */
+.story-guide-reminder {
+  max-height: 7.8em;
+  overflow-y: auto;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+/* Nothing comes under the reminders of fabled roles, so they are shown in full. */
+.story-guide-reminder--fabled {
+  max-height: none;
+}
+
+.story-guide-reminder--fabled strong {
+  display: block;
+}
+
+/* 装样子 / 真实行动 of a 「是X」 player: read before the reminder. */
+.story-step-hint {
+  max-width: none;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.story-guide .story-night-record-section {
+  gap: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.story-guide .notes-roleinfo-section-header {
+  display: none;
+}
+
+.story-guide .notes-roleinfo-form .notes-roleinfo-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+/* The phase of the row is the night the guide is on: a small line instead of a column. */
+.story-guide .notes-roleinfo-index--phase {
+  justify-self: start;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  white-space: normal;
+}
+
+.story-guide .notes-roleinfo-index--phase:empty {
+  display: none;
+}
+
+/* Tapping the picked seat again clears it, tapping the field closes the seats: no room for buttons of their own. */
+.story-guide .notes-seat-picker-action {
+  display: none;
+}
+
+.story-guide .notes-seat-picker-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.story-guide .notes-seat-option {
+  min-height: 48px;
+}
+
+.story-guide :is(.notes-seat-field, .note-icon-button, .story-truth-chip, .notes-roleinfo-segment, .notes-roleinfo-step),
+.story-guide .notes-roleinfo-field :is(input, select) {
+  min-height: 46px;
+}
+
+.story-guide .notes-roleinfo-field :is(input, select) {
+  font-size: 16px;
+}
+
+.story-guide .notes-roleinfo-step {
+  min-width: 44px;
+}
+
+.story-guide-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.story-guide-field span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.story-guide-field label {
+  display: grid;
+  gap: 6px;
+}
+
+.story-guide-bluffs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.story-guide-field > input,
+.story-guide-field label input,
+.story-guide-bluffs input,
+.story-guide-field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+/* Three in a row on a phone: every pixel goes to the name. */
+.story-guide-bluffs input {
+  padding-inline: 5px;
+}
+
+.story-guide-field textarea {
+  display: block;
+  resize: vertical;
+}
+
+/* 实际告知：给他看的那句话，写得大一点，旁边是大字展示 */
+.story-guide-message {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.story-guide-message > .story-guide-field {
+  padding: 8px 12px;
+  background: var(--surface);
+  border-radius: 6px;
+}
+
+.story-guide-message .story-guide-field textarea {
+  min-height: 34px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.story-guide-message > .story-guide-field:focus-within {
+  outline: 3px solid var(--gold);
+  outline-offset: -1px;
+}
+
+.story-guide-message .story-guide-field textarea:focus {
+  outline: none;
+}
+
+.story-guide-message .story-guide-field textarea::placeholder {
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.story-guide-message > [data-notes-action="guide-show"] {
+  min-width: 104px;
+}
+
+.story-guide-message [data-notes-action="guide-auto"] {
+  grid-column: 1 / -1;
+}
+
+.story-guide-phone {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 8px;
+}
+
+.story-guide-phone:empty {
+  display: none;
+}
+
+.story-guide-phone p {
+  flex: 1 1 100%;
+  max-width: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Whom the step killed or poisoned: a name and its buttons on one line, what to look out for under the name. */
+.story-guide-marks {
+  display: grid;
+  gap: 8px;
+}
+
+.story-guide-mark {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.story-guide-mark p {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.story-guide-mark strong {
+  font-size: 15px;
+}
+
+.story-guide-mark span,
+.story-guide-note {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.story-guide-note:empty {
+  display: none;
+}
+
+/* Who takes the demon's place: as many buttons as there are minions, under the text. */
+.story-guide-succession {
+  flex-wrap: wrap;
+}
+
+.story-guide-succession p {
+  flex: 1 1 100%;
+}
+
+.story-guide .story-guide-mark .secondary-link {
+  flex: none;
+  padding-inline: 12px;
+}
+
+.story-guide .story-guide-mark .secondary-link[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.story-guide-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.story-guide-jumps span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.story-guide :is(.primary-link, .secondary-link) {
+  justify-content: center;
+  min-height: 46px;
+  margin: 0;
+}
+
+.story-guide-steps {
+  display: grid;
+}
+
+.story-guide-step {
+  display: grid;
+  grid-template-columns: 22px minmax(76px, auto) minmax(0, 1fr) auto;
+  gap: 0 10px;
+  align-items: center;
+  min-height: 50px;
+  padding: 4px var(--page-gutter);
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.story-guide-step:is(:hover, .is-current) {
+  background: var(--surface);
+}
+
+.story-guide-step:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+
+.story-guide-step b {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.story-guide-step.is-current b {
+  color: var(--gold);
+}
+
+.story-guide-step strong {
+  color: var(--role-color, var(--ink));
+  font-size: 16px;
+}
+
+.story-guide-step span {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.story-guide-step small {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.story-guide-step.is-dormant :is(strong, span) {
+  color: var(--muted);
+}
+
+.story-guide-body > .story-guide-steps {
+  margin-inline: calc(-1 * var(--page-gutter));
+}
+
+.story-guide-fold > p {
+  max-width: none;
+  margin: 0;
+  padding: 0 var(--page-gutter) 10px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.story-guide-fold > .story-guide-jumps {
+  padding-inline: var(--page-gutter);
+}
+
+.story-guide-fold > .secondary-link {
+  margin: 12px var(--page-gutter);
+}
+
+.story-guide-actions {
+  position: sticky;
+  bottom: var(--guide-foot);
+  z-index: 5;
+  display: flex;
+  order: 1;
+  gap: 8px;
+  margin-top: auto;
+  padding: 10px var(--page-gutter);
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+
+.story-guide .story-guide-actions :is(.primary-link, .secondary-link) {
+  min-height: 52px;
+  font-size: 16px;
+}
+
+.story-guide .story-guide-actions .primary-link {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
+  padding-block: 4px;
+}
+
+.story-guide-actions small {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 分配身份时，屏幕最下面是「随机分配」和「开始首夜」：首夜向导的按钮跟在这一步的内容后面。 */
+.story-setup ~ .story-guide-panel .story-guide {
+  min-height: 0;
+}
+
+.story-setup ~ .story-guide-panel .story-guide-actions {
+  position: static;
+  order: 0;
+  margin-top: 0;
+  border-top: 0;
+}
+
+/* 横过来的手机：屏幕太矮，按钮跟在这一步的内容后面，不贴在底边盖住座位。 */
+@media (max-height: 560px) {
+  .story-guide {
+    min-height: 0;
+  }
+
+  .story-guide-actions {
+    position: static;
+    order: 0;
+    margin-top: 0;
+    border-top: 0;
+  }
+}
+
+/* 宽一点的横屏：和别的画面一样，按钮和标签排在最下面同一行（game.css 的 .notes-dock），换一步不用先往下滑。分配身份时不这样排，会盖住「随机分配」。 */
+@media (max-height: 480px) and (min-width: 560px) and (max-width: 1199px) {
+  .story-console[data-stage="guide"] .story-guide-actions {
+    position: fixed;
+    right: 50%;
+    bottom: 0;
+    left: 0;
+    z-index: 25;
+    padding: 5px var(--page-gutter) calc(5px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--line);
+  }
+
+  .notes-shell:has([data-stage="guide"] .story-guide-actions) .notes-tabbar {
+    margin-left: 50%;
+  }
+}
+
+/* 「应给」：按魔典算出来的告知（notes-storyteller-truth-render.js） */
+.story-truth {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--muted);
+  border-radius: 6px;
+}
+
+.story-truth-label {
+  flex: none;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.story-truth-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.story-truth-chip {
+  min-width: 44px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.story-truth-chip:hover {
+  border-color: var(--gold);
+}
+
+.story-truth-chip.is-applied {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.story-truth-hint {
+  flex: 1 1 100%;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.story-truth:is(.story-truth--misinfo, .story-truth--mismatch) {
+  border-color: var(--gold);
+}
+
+:is(.story-truth--misinfo, .story-truth--mismatch) .story-truth-label {
+  color: var(--gold);
+}
+
+.story-truth--mismatch {
+  border-style: solid;
+}
+
+.story-truth--unavailable .story-truth-hint {
+  flex-basis: auto;
+}
+
+/* 大字展示：只有要告诉他的那句话 */
+.story-message[open] {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  gap: 2rem;
+  align-content: safe center;
+  justify-items: center;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 24px var(--page-gutter);
+  color: var(--ink);
+  background: var(--paper);
+  border: 0;
+  font-size: clamp(3rem, 10vw, 9rem);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.story-message::backdrop {
+  background: var(--paper);
+}
+
+.story-message p {
+  max-width: none;
+  margin: 0;
+  text-align: center;
+}
+
+.story-message div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+}
+
+.story-message button {
+  min-height: 52px;
+  margin: 0;
+  font-size: 16px;
+}
+
+/* 宽屏的三栏 */
+.story-column--shield {
+  grid-column: span 2;
+}
+
+.story-column--shield .story-privacy-shield {
+  align-content: center;
+  justify-items: center;
+  min-height: 100%;
+  text-align: center;
+}
+
+.story-column--shield .story-privacy-shield .primary-link {
+  justify-self: center;
+}
+
+.story-column-links {
+  display: flex;
+  margin-right: -4px;
+}
+
+.story-column-links .notes-text-button {
+  padding-inline: 8px;
+}
+
+.story-column .story-seat-who {
+  max-width: 180px;
+}
+
+.story-column .story-guide {
+  --guide-foot: 0px;
+
+  min-height: calc(100vh - 122px);
+}
+
+.story-seat-inspector {
+  padding-bottom: 24px;
+}
+
+.notes-column .story-seat-inspector .notes-seat-panel-head h2 {
+  max-width: none;
+}
+
+.notes-column--side > .story-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: 10px var(--page-gutter);
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+
+@media (min-width: 721px) {
+  .story-player-sheet .notes-sheet-head {
+    margin-inline: -20px;
+    padding-left: 20px;
+  }
+}

@@ -4,6 +4,7 @@ import { findCatalogRole, getAvailableTravellerOptions, getClaimRoleOptions, get
 import { getDefaultTravellerJoinedDay, getDraftOrPlayer, getNotesSpaceId } from "../notes-state.js";
 import { getSettlementLabel } from "../replay/settlement-draft.js";
 import { roomOfGame } from "../rooms/guest-store.js";
+import { roomState } from "../rooms/status.js";
 import { CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, noteModeOptions, roleTypeOrder, state, typeLabels } from "../state.js";
 import { renderThemeToggle } from "../theme.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
@@ -233,6 +234,8 @@ function renderTiles(game) {
     { name: "redo", label: "重做", action: "redo", disabled: !history.canRedo(game) },
     // A player has it at the foot of the page; a storyteller only on 时间线.
     !isPlayer && !isShielded && { name: "create", label: "记一条信息", action: "open-record" },
+    !isPlayer && { name: "teams", label: "多人房间", note: roomState(game.id), action: "host-room", "data-game-id": game.id },
+    !isPlayer && { name: "hide", label: isShielded ? "显示私密信息" : "隐藏私密信息", action: "toggle-story-privacy" },
   ].filter(Boolean).map(renderTile).join("");
 }
 
@@ -269,7 +272,7 @@ function renderRows(game) {
     room && { label: "回到房间", href: `/board#room-${room}` },
     team && { label: "返回小队 · 发布复盘", href: `/teams?round=${team}` },
     { label: "旅行者和传奇角色", value: travellers ? `旅行者 ${travellers}` : "", action: "open-menu", "data-menu": "room-roles" },
-    isPlayer && { label: "分享这一局", action: "share-game", "data-game-id": game.id },
+    { label: "分享这一局", action: "share-game", "data-game-id": game.id },
     isPlayer && { label: "导出", action: "export-game" },
     isPlayer && { label: "保存", action: "save-game" },
   ].filter(Boolean).map(renderMenuRow).join("") +

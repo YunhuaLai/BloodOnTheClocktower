@@ -31,7 +31,7 @@ export function setSheetNotice(render) {
 
 /**
  * Markup of a bottom sheet. `closeAction` is the data-notes-action that closes it (backdrop, 收起 button
- * and Esc all use it); `autofocus` content should carry data-sheet-autofocus. With a `scrollKey` the sheet
+ * and Esc all use it); `autofocus` content should carry data-sheet-autofocus, "select" for a field to be typed over. With a `scrollKey` the sheet
  * stays scrolled where it is when the page is drawn again (renderGamePage in notes-shell.js). A sheet with a
  * header of its own passes it as `head`, or "" when it is part of the body: its button that closes the sheet
  * must carry data-sheet-close.
@@ -155,6 +155,8 @@ export function restoreSheetFocus(focus) {
 function focusInside(sheet) {
   const target = sheet.querySelector?.("[data-sheet-autofocus]") || getFocusable(sheet).find((element) => !element.closest?.("[data-sheet-notice]"));
   target?.focus?.({ preventScroll: true });
+  // The cursor would stand in front of what is there. Not select(): Safari on a phone does nothing then.
+  if (target?.dataset?.sheetAutofocus === "select") target.setSelectionRange?.(0, target.value.length);
   const panel = sheet.querySelector?.(".notes-sheet-panel");
   if (!target || !panel?.getBoundingClientRect || !target.getBoundingClientRect) {
     return;

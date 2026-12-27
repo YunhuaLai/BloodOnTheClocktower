@@ -8,8 +8,9 @@
   - 对局大厅 `notes-home-render.js`，创建对局 `notes-setup-render.js`，对局里面由 `notes-shell.js` 拼起来
   - 对局里面：顶栏 `notes-game-bar.js`，「更多」和它打开的弹层 `notes-game-menu.js`，列表和圆桌 `notes-seats-render.js`，座位弹层 `notes-player-render.js`，「记一条信息」 `notes-record-render.js` / `notes-record-actions.js`
   - 共用的小零件（图标按钮、分段、顶上一行、菜单里的一格和一行）在 `notes-chrome.js`，圆盘在 `notes-dial.js`
-- 说书人相关在 `notes-storyteller-*.js`
-- 夜间向导是 `notes-storyteller-guide.js`（一步一屏，字段写进同一份技能记录，`storyteller.nights` 只存步骤状态、手改的告知和手写目标），夜序在 `notes-storyteller-night-order.js`，一键入夜 / 天亮条在 `notes-storyteller-phase-bar.js`
+- 说书人相关在 `notes-storyteller-*.js`：`-render.js` 按现在是哪一种画面拼起来（分配身份、夜里、白天、结束、隐藏私密信息），`-setup-render.js` 是分配身份和开局配置，`-seats.js` 是魔典的列表、圆桌和座位的编辑区，`-dock.js` 是底部两个按钮，`-night-list.js` 是今晚的顺序和已告知记录
+- 赛后结算、复盘报告、历史回放和分享链接管理用同一个 `<dialog>` 外壳（`replay/dialog.js`，样式在 `styles/notes/replay.css`）
+- 夜间向导是 `notes-storyteller-guide.js`（一步一屏，字段写进同一份技能记录，`storyteller.nights` 只存步骤状态、手改的告知和手写目标），夜序在 `notes-storyteller-night-order.js`，入夜、天亮的按钮和白天那一条在 `notes-storyteller-phase-bar.js`
 - 「说书人」页先放什么（分配身份、夜间向导或白天条）、座位的编辑区在旁边还是用弹层，由 `notes-storyteller-view.js` 决定，只记在 `state.notes.ui` 里，不随对局保存
 - 「可能分出胜负」的提示由 `notes-storyteller-ending.js` 判断（只提示，不自动结束），恶魔死后由谁接任（小恶魔那一步和这条提示里的按钮）在 `notes-storyteller-succession.js`，按 `demon_succession` 判断，赛后结算的预填在 `replay/settlement-prefill.js`，开局身份从首夜记录查（`notes-storyteller-identity.js`），查不到就留空
 
@@ -17,7 +18,7 @@
 
 - 顶栏只有一行：返回、撤销、阶段、遮挡、更多。不是随时要用的工具放进「更多」，不要在座位上面再加一行。两种模式共用这一行和「更多」
 - 「更多」和它打开的弹层都看 `ui.menu`，按钮用 `open-menu` 加 `data-menu`。选了就该离开菜单的一项带 `data-menu-item`（`renderTile`、`renderMenuRow` 自带），先关上弹层再执行
-- **说书人隐藏私密信息时**（`isStoryShielded`），「更多」、它打开的弹层和时间线都不能出现真实身份或笔记，新加的入口要自己判断，并加进 `tests/notes-story-shield.test.js`
+- **说书人隐藏私密信息时**（`isStoryShielded`），「更多」、它打开的弹层和时间线都不能出现真实身份或笔记，新加的入口要自己判断，并加进 `tests/notes-story-shield.test.js`。`tests/notes-story-secrets.test.js` 用公开的部分相同、身份和标记完全不同的两局，把每一屏画出来对照，必须一字不差：按钮的有无、`title`、`aria-*` 和颜色用的 `data-type` 都算。新加一种弹层或画面时加进它的列表
 - **常用操作的点按次数不能变多**：下一阶段、撤销、醉/毒 1 下，好坏和死亡从 1 下起，自称点一下就能打字，记占卜师的一晚 6 下，新增提名 1 下、再选两个座位、每票 1 下。所以列表的每一行直接带着自称、醉/毒、状态和判断，不要为了省地方收进弹层
 - 「记一条信息」和座位弹层是同一份填写项（`notes-role-info-panel.js`）和同一套保存函数，存下来必须一样，`tests/notes-record-sheet.test.js` 拿整局内容对照。只改一边就会对不上
 - 圆桌、创建页的座位和推理的占比是同一个圆盘：座位写 `data-seat-angle`、圆盘写 `data-seat-count`，画完由 `applySeatAngles` 设 `--seat-angle`、`--seat-x`、`--seat-y`。标记往圆心一侧挂，才不会盖住旁边的人；超过 15 个座位时一个座位只放得下两个标记，按要紧的先后取（`renderRingSeat`），其余写在选中后的下面，新标记也要在 `renderSeatPanel` 里写一份
@@ -26,7 +27,10 @@
 - 顶栏的高度会变（计时条、存不下的警告）。要停在它下面的，`scroll-margin-top` 用 `--game-bar-height` 算，不要写死；它由 `notes-shell.js` 量出来，画完和高度变了都会更新
 - 自己能滚动的框要带 `data-scroll-key`，不然每次重画都回到最上面
 - 底部按钮条（`renderDock`）按时间出现：玩家和时间线页上有「记一条信息」，白天多一个「新增提名」，推理页没有
-- 1200px 以上（`isSplitLayout`，说书人除外）左右分栏，右边显示「时间线」还是「推理」由 `notes-shell.js` 记着；没有放第三栏列世界，是因为那样每改一处都要重算一次
+- 说书人页的底部按钮（`notes-storyteller-dock.js`）按画面换：分配身份时是随机分配和开始首夜，夜里是这一步的确认和跳过，白天是多人房间和入夜，结束以后是继续对局和赛后结算。「随机分配」不管分没分好都在同一个位置，连着点才不会点到「开始首夜」
+- **说书人常用的几下也不能变多**：夜间下一步、大字展示、入夜和天亮、隐藏私密信息、撤销 1 下，标死亡和醉毒 2 下，提名 1 下、再选两个座位、每票 1 下。「隐藏私密信息」在「说书人」页的每一种画面里都要一下点得到，不能只放在「更多」里
+- 类型和醉毒的颜色旁边都要有字（角色名、中毒、已死亡），不能只靠颜色分
+- 1200px 以上（`isSplitLayout`）左右分栏。玩家的右边显示「时间线」还是「推理」由 `notes-shell.js` 记着；没有放第三栏列世界，是因为那样每改一处都要重算一次。说书人是魔典列表、圆桌加座位的编辑区、现在要做的事（夜间向导或白天）三栏，第三栏可以换成时间线，隐藏私密信息时三栏都换掉。座位的编辑区一直都在，所以「这个座位按真实身份还是按声称的身份写」一律问 `notes-layout.js` 的 `isStorytellerEditing`，不要自己看 `activeTab`：它在三栏里只说明第三栏显示什么
 
 ## 正在打字时的按钮和重画
 
@@ -53,6 +57,7 @@
 - 一下点按换掉了整屏（打开一局、回列表、换页、列表和圆桌、创建、遮挡），同一处的第二下会落在新画出来的按钮上，不小心改了对局。`double-tap.js` 把换屏后 350 毫秒里、同一处的那一下拦掉；点别处、键盘和读屏软件触发的点击照常算
 - 什么算换屏由 `notes-shell.js` 的 `noteView` 看。新加一种整屏的画面，把它写进去；特意连着点的（换阶段、撤销）不能算
 - 按钮还在原处、连点会做两遍的事（新增提名），做完自己调 `markNewScreen`
+- 占满整屏的 `<dialog>`（房间面板、点开的座位、发送前的核对框、结算和复盘）打开和关掉时也调 `markNewScreen`：它们的返回键下面就是对局页的返回，核对框的确认也常和打开它的按钮在同一处
 - 夜间向导和白天条是另一套（`notes-storyteller-tap-guard.js`）：那里换了一步以后，点哪里都先不算
 
 ## 弹层和返回键

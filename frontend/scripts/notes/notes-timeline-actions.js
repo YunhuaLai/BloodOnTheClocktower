@@ -10,6 +10,7 @@ import {
   shiftGamePhase,
 } from "./notes-game-actions.js";
 import { noteSheetTrigger } from "./notes-sheet.js";
+import { isSplitLayout } from "./notes-layout.js";
 import { renderNotesPage } from "./notes-shell.js";
 import { finishNight } from "./notes-storyteller-guide.js";
 import { getNominationDay, isNominationExpanded, revealTimelineGroup, setNominationExpanded } from "./notes-timeline-render.js";
@@ -82,8 +83,11 @@ export function handleTimelineAction(action, button, game) {
     const { ui } = state.notes;
     const dayNumber = Number(button.dataset.dayNumber || game.phaseNumber || 1);
     // Over to the nominations of that day, where it is filled in: the button is also on the 玩家 tab, and in a wide window
-    // under the ring, whatever the column next to it shows.
-    ui.activeTab = "timeline";
+    // under the ring, whatever the column next to it shows. By day the storyteller's own column in a wide window has them
+    // as well, next to the way into the night: it stays (renderStageColumn in notes-storyteller-render.js).
+    const isInSight = isSplitLayout(game) && game.mode === "storyteller" && ui.activeTab === "storyteller"
+      && !game.endedAt && game.phaseType === "day" && Number(game.phaseNumber) === dayNumber;
+    if (!isInSight) ui.activeTab = "timeline";
     if (getNominationDay(game) !== dayNumber) ui.timelineEditDay = 0;
     // Starting the next nomination folds the filled-in ones back to their one-line summaries. One about the seat picked
     // on the ring has its nominee already, but not yet who nominated it and the votes: it stays open.
