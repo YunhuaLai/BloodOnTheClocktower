@@ -99,7 +99,7 @@ function goToCloudLogin(notes) {
   if (gameId) markShareReturn(gameId);
   const back = gameId ? `/notes?game=${encodeURIComponent(gameId)}&panel=share` : "/notes";
   holdKeyboard();
-  window.history.pushState({}, "", `/profile?return=${encodeURIComponent(back)}#account`);
+  window.history.pushState({ inside: true }, "", `/profile?return=${encodeURIComponent(back)}#account`);
   window.dispatchEvent(new Event("popstate"));
 }
 

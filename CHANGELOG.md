@@ -11,9 +11,17 @@
 - 说书人标死亡和标醉、毒各少点一下；圆桌上选中一个座位，底部的按钮就能直接记死亡。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
 - 多人房间的面板重新排过：二维码和谁到了一眼看得到，点开一个座位再发身份、撤回或释放。每个人收没收到身份只写在点开的座位里，扫码的人看不到。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
 - 赛后结算、复盘报告、历史回放和分享链接重新排过：结算一人一行，点开才填细节；复盘先写谁赢了、怎么赢的，再看恶魔座位占比的曲线。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
+- 做每日推理时把手机横过来，圆桌在左边，选中的人说的话和「提交」在右边，不再盖住座位。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
+- 每日推理的页面上写着「每日推理」，不再只有「第几题」；删除好友的按钮直接写着「删除」。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
 
 **修复**
 
+- 连着看几道往日题以后，按一次返回就能离开；打开没有题的日期，手机上也有返回。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
+- 小屏手机上点开信息多的人，他的座位不会再被下面的内容盖住。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
+- 网络慢时打开每日推理，标题不再中途换一次字体。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
+- 从对局的「分享」或「多人房间」去登录，光标直接在邮箱框里，左上角的返回回到那一局；填完邮箱按回车，接着就能输验证码。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
+- 从好友页去登录，登录后按一次返回就能离开。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
+- 保存昵称和签名的时候，如果在别的标签页换了账号，不会写到新账号上。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
 - 连点两下打开一局时，不会再顺手改掉里面座位的醉/毒或状态；换到别的一页、返回列表时也一样。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
 - 连点两下「新增提名」只加一条，不再多出一条空的。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
 - 计时器在走时，换到时间线、推理或夜间向导的下一步，开头不会被计时那一条盖住。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)

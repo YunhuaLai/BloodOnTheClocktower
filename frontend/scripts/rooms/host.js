@@ -6,6 +6,7 @@ import { projectBoard } from "../notes/notes-board.js";
 import { publicDayTimer, rereadTimers } from "../notes/notes-timers.js";
 import { state } from "../state.js";
 import { createId, escapeHtml as html } from "../utils.js";
+import { holdKeyboard } from "../keyboard-proxy.js";
 import { roomKey, setRoomStatus } from "./status.js";
 import qr from "./qr.js";
 import { bindInvite, refreshFriends } from "./friends.js";
@@ -75,7 +76,8 @@ let noLetters = false;
 function offerLogin() {
   if (!window.confirm("开多人房间要先登录，玩家加入不用登录。登录后会回到这一局；它还在游客空间的话，会问你要不要导入账号。现在去登录吗？")) return;
   const back = "/notes?game=" + encodeURIComponent(getActiveGame().id) + "&room=1";
-  window.history.pushState({}, "", "/profile?return=" + encodeURIComponent(back) + "#account");
+  holdKeyboard();
+  window.history.pushState({ inside: true }, "", "/profile?return=" + encodeURIComponent(back) + "#account");
   window.dispatchEvent(new Event("popstate"));
 }
 

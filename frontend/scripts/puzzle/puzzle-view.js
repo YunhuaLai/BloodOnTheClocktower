@@ -20,16 +20,32 @@ const puzzleHref = (day) => `/puzzle?day=${day}`;
 const roleLink = (key) => `<a data-link href="/roles/${ROLES[key].id}">${roleName(key)}</a>`;
 const either = (names) => (names.length > 1 ? `${names.slice(0, -1).join("、")}或${names[names.length - 1]}` : names[0]);
 
+// 换一天的题用 data-replace：换掉现在这一条历史记录。看过几道往日题以后，返回也是一次就离开。
+const BACK = `<a class="puzzle-back" href="/" data-link data-back aria-label="返回">${icon("back")}</a>`;
+
 export function renderHead(day, today) {
   const { date, weekday } = describeDay(day);
   return `<header class="puzzle-head">
-    <a class="puzzle-back" href="/" data-link data-back aria-label="返回">${icon("back")}</a>
+    ${BACK}
     <div>
-      <h1>第 ${puzzleIndex(day) + 1} 题</h1> <span class="puzzle-level"><span class="visually-hidden">难度</span>${starName(day)}</span>
-      <p>${date} ${weekday}${day === today ? "，今天" : ""}</p>
+      <h1><span class="visually-hidden">每日推理，</span>第 ${puzzleIndex(day) + 1} 题</h1> <span class="puzzle-level"><span class="visually-hidden">难度</span>${starName(day)}</span>
+      <p><span aria-hidden="true">每日推理 · </span>${date} ${weekday}${day === today ? "，今天" : ""}</p>
     </div>
     <button type="button" class="puzzle-to-archive" data-action="archive" aria-label="往日题">${icon("calendar")}<span>往日题</span></button>
   </header>`;
+}
+
+/** 没有题的日子。hasToday：今天有没有。 */
+export function renderMissing(hasToday) {
+  return `<div class="puzzle">
+    <header class="puzzle-head is-bare">${BACK}</header>
+    <section class="puzzle-missing">
+      <p>每日推理</p>
+      <h1>这一天没有题</h1>
+      <p>一天一道，到了那天才打开。</p>
+      ${hasToday ? `<a class="puzzle-button is-main" data-link data-replace href="/puzzle">做今天的题</a>` : `<a class="puzzle-button is-main" data-link href="/">回首页</a>`}
+    </section>
+  </div>`;
 }
 
 /** 有什么人要找，和圆桌、列表两种看法。别的规则在 renderBrief。 */
@@ -239,8 +255,8 @@ function statusOf(day, { days, puzzles }) {
 export function renderNeighbours(day, today) {
   const index = puzzleIndex(day);
   return `<nav class="puzzle-nav" aria-label="换一道题">
-    ${index > 0 ? `<a data-link href="${puzzleHref(dayOfPuzzle(index - 1))}">前一天</a>` : ""}
-    ${day === today ? "" : `<a data-link href="/puzzle">今天的题</a>`}
+    ${index > 0 ? `<a data-link data-replace href="${puzzleHref(dayOfPuzzle(index - 1))}">前一天</a>` : ""}
+    ${day === today ? "" : `<a data-link data-replace href="/puzzle">今天的题</a>`}
   </nav>`;
 }
 
@@ -255,7 +271,7 @@ export function renderArchive(month, { today, day, overview }) {
     const ordinal = puzzleIndex(date);
     if (ordinal < 0 || date > today) return `<span class="puzzle-day is-closed">${index + 1}</span>`;
     const status = statusOf(date, overview);
-    return `<a class="puzzle-day is-${status}" data-link href="${puzzleHref(date)}"${date === day ? ` aria-current="page"` : ""}
+    return `<a class="puzzle-day is-${status}" data-link data-replace href="${puzzleHref(date)}"${date === day ? ` aria-current="page"` : ""}
       aria-label="${number} 月 ${index + 1} 日，第 ${ordinal + 1} 题，${CELL_STATUS[status]}">${index + 1}</a>`;
   });
   const firstMonth = dayOfPuzzle(0).slice(0, 7);

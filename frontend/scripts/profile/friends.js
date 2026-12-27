@@ -29,7 +29,7 @@ function renderCode(profile) {
     </form>`;
 }
 
-// 拒绝和「…」只有图标，名字写在 aria-label 里。
+// 按钮上的字短，拒绝只有图标：对谁、做什么写在 aria-label 里。
 const button = (op, link, label, content, className) =>
   `<button type="button" class="${className}" data-social="${op}" data-id="${html(link.id)}" aria-label="${html(link.name)}：${label}">${content}</button>`;
 
@@ -38,7 +38,7 @@ const GROUPS = {
     title: "收到的申请",
     actions: (link) => button("decline", link, "拒绝", icon("close"), "me-icon-button") + button("accept", link, "接受", "接受", "me-button is-main"),
   },
-  friend: { title: "我的好友", actions: (link) => button("remove", link, "删除好友", icon("more"), "me-icon-button") },
+  friend: { title: "我的好友", actions: (link) => button("remove", link, "删除好友", "删除", "me-text-button") },
   sent: { title: "等对方确认", actions: (link) => button("cancel", link, "撤回", "撤回", "me-button") },
 };
 

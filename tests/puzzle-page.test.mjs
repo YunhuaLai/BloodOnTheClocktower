@@ -77,7 +77,8 @@ const marksAt = (marks) => Array.from({ length: 8 }, (_, index) => marks[index +
 
 test("标记：恶魔和爪牙各只有一个，再点一次取消，换人就搬过去；都选了才能提交", () => {
   const view = open();
-  assert.match(view.text(".puzzle-head"), /^第 5 题\s*难度二星\s*12 月 25 日 周五，今天/);
+  assert.match(view.text(".puzzle-head"), /^每日推理，第 5 题\s*难度二星\s*每日推理 · 12 月 25 日 周五，今天/);
+  assert.equal(view.find(".puzzle-head p").children[0].getAttribute("aria-hidden"), "true", "标题里念过了，日期前面的只给人看");
   assert.equal(view.action("submit").disabled, true);
   const [a, b, c, d, e] = livingIn("2026-12-25");
   view.mark(a, "d");
@@ -98,6 +99,7 @@ test("标记：恶魔和爪牙各只有一个，再点一次取消，换人就�
   assert.equal(view.find(`[data-ring="${c}"]`).getAttribute("data-marked"), "g", "座位圈跟着变");
   view.find(`[data-ring="${c}"]`).click();
   assert.equal(view.find(`[data-seat="${c}"]`).scrolled, 1, "点座位圈跳到那张卡片");
+  assert.equal(view.find(`[data-ring="${c}"]`).scrolled, 1, "圆桌下面那一块变高以后，座位还露在外面");
   view.leave();
 
   const again = open({ keep: true });
@@ -246,7 +248,7 @@ test("题库用完了从头再来：题目是第 1 题的，日期、星期和�
 
 test("补做往日题：算进累计，不算连续天数", () => {
   const view = open({ day: "2026-12-22" });
-  assert.match(view.text(".puzzle-head p"), /^12 月 22 日\s*周二$/);
+  assert.match(view.text(".puzzle-head p"), /^每日推理 · 12 月 22 日\s*周二$/);
   view.answer(answerOf("2026-12-22"));
   assert.match(view.text(".puzzle-result"), /一次答对，没看提示.*0连续天数.*1累计解开.*补做的往日题算进累计/);
   assert.deepEqual(readClub().days, []);
@@ -318,16 +320,28 @@ test("提示一条一条看，看过的记下来；看答案要先确认，看�
   view2.leave();
 });
 
+test("换一天的题都是换掉这一条历史记录，返回一次就离开；离开这一页的链接不换", () => {
+  for (const day of ["", "2026-12-23", "2030-01-01"]) {
+    const view = open({ day });
+    const links = view.page.app.querySelectorAll("a[data-link]");
+    const toPuzzle = links.filter((link) => link.getAttribute("href").startsWith("/puzzle"));
+    assert.ok(toPuzzle.length, day);
+    for (const link of links) assert.equal(link.hasAttribute("data-replace"), toPuzzle.includes(link), link.getAttribute("href"));
+    view.leave();
+  }
+});
+
 test("还没到的日子、第一题之前的日子和乱写的日期都没有题，地址里的字不会出现在页面上", () => {
   for (const day of ["2026-12-26", "2026-12-20", "2026-13-45", "2026-02-31", "昨天", "%22%3E%3Cscript%3Ealert(1)%3C/script%3E"]) {
     const view = open({ day });
     assert.equal(view.text("h1"), "这一天没有题", day);
     assert.equal(view.page.app.querySelectorAll("script").length, 0);
-    assert.equal(view.find("a").getAttribute("href"), "/puzzle");
+    assert.equal(view.find(".puzzle-button").getAttribute("href"), "/puzzle");
+    assert.ok(view.find(".puzzle-back").hasAttribute("data-back"), "手机上没有页头和导航，这一页也要有返回");
     view.leave();
   }
   const early = open({ when: at(12, 1) });
-  assert.equal(early.find("a").getAttribute("href"), "/", "设备的日期比第一题还早：不要把人送回同一页");
+  assert.equal(early.find(".puzzle-button").getAttribute("href"), "/", "设备的日期比第一题还早：不要把人送回同一页");
   early.leave();
 });
 

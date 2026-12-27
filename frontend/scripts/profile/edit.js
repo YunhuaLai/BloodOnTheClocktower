@@ -90,6 +90,8 @@ export function mountEdit(app, close) {
           alert.textContent = error;
           return;
         }
+        // 别的标签页换了账号：填的是上一个人的，不能写到新账号里。这一屏会按新账号重画。
+        if (space !== getNotesSpaceId()) return;
         showSaved(saved);
       }
       const { error } = await requestSocial("save", read());
