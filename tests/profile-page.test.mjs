@@ -68,6 +68,7 @@ const { PROFILE_SCREENS, getProfileScreen } = await import("../frontend/scripts/
 const cloud = await import("../frontend/scripts/notes/notes-cloud.js");
 const notes = await import("../frontend/scripts/notes-state.js");
 const { refreshFriends } = await import("../frontend/scripts/rooms/friends.js");
+const { onSocialChange } = await import("../frontend/scripts/profile/social.js");
 const { state } = await import("../frontend/scripts/state.js");
 state.roles = [
   { id: "r001", name: "占卜师", type: "townsfolk", ability: "每晚选两名玩家。" },
@@ -443,6 +444,25 @@ test("编辑资料：两格都改了就直接存；云端还没有资料，存�
   });
 });
 
+test("编辑资料：刚读完云端就换了账号，填的是上一个人的，不写到新账号里", async (t) => {
+  await editProfile({ isSlow: true }, async ({ social, type, save }) => {
+    type("bio", "新签名");
+    const saving = save();
+    // 读到的已经核对过是谁的，还没有发出去保存。
+    const stop = onSocialChange(() => {
+      stop();
+      storage.set("botc-notes-cloud-session-v3", JSON.stringify({ session: newSession() }));
+      cloud.adoptStoredSession();
+    });
+    t.after(stop);
+    social.answer();
+    await saving;
+    await settle();
+    assert.ok(!social.asked.includes("save"));
+    assert.deepEqual(social.profile, CLOUD);
+  });
+});
+
 test("#account 带 ?return=：地址里马上去掉，用验证码登录后回到那里；别的站的不认", async () => {
   const logIn = async (view) => {
     assert.equal(place(), "/profile#account");
@@ -465,6 +485,32 @@ test("#account 带 ?return=：地址里马上去掉，用验证码登录后回�
   assert.match(outside.text(".account-state"), /player@example\.com/);
   outside.leave();
   signOut();
+});
+
+test("从对局来登录：地址里带着 ?return=，光标进邮箱框，不当成返回", () => {
+  // 对局页自己加历史记录再叫 router.js 重画，它看着和按了返回键一样。
+  const view = open("/profile?return=%2Fnotes%3Fgame%3Dg1#account", { inside: true, returning: true });
+  assert.equal(view.page.focused, view.find('[data-cloud-field="email"]'));
+  view.find("[data-profile-back]").click();
+  assert.deepEqual(steps.slice(-1), ["back"], "左上角的返回退回那一局");
+  view.leave();
+  const back = open("/profile#account", { inside: true, returning: true });
+  assert.notEqual(back.page.focused, back.find('[data-cloud-field="email"]'), "真的按返回键回来，不弹键盘");
+  back.leave();
+});
+
+test("从好友来登录，登录后退回好友，不多一条历史记录；直接打开的登录页照旧换掉", async () => {
+  for (const [inside, expected] of [[true, ["back"]], [false, ["replace /profile#friends", "popstate"]]]) {
+    open("/profile#friends").leave();
+    const view = open("/profile?return=%2Fprofile%23friends#account", { inside });
+    await cloud.requestEmailCode("player@example.com");
+    steps.length = 0;
+    await cloud.verifyEmailCode("123456");
+    await settle();
+    assert.deepEqual(steps, expected);
+    view.leave();
+    signOut();
+  }
 });
 
 test("从组队页来登录，正好有游客的对局：先问要不要导入，选好了再回去", async (t) => {
@@ -586,12 +632,20 @@ test("云端有动静时页面会重画：正在填的邮箱、焦点和滚动�
   assert.match(view.text("[data-google-login]"), /使用 Google 登录/, "后来补上的按钮也还在");
 
   await cloud.requestEmailCode("player@example.com");
+  assert.equal(view.page.focused, view.find('[data-cloud-field="code"]'), "邮件发出去了，接着填验证码");
   type("code", "123");
   await cloud.verifyEmailCode("123");
   assert.equal(view.find('[data-cloud-field="code"]').value, "123");
   assert.equal(view.page.focused, view.find('[data-cloud-field="code"]'));
   cloud.changeEmail();
   assert.equal(view.find('[data-cloud-field="email"]').value, "player@example.com");
+  assert.equal(view.page.focused, view.find('[data-cloud-field="email"]'), "换个邮箱：回到邮箱这一格");
+
+  // 焦点已经去了别处，不抢回来。
+  view.find("[data-profile-back]").focus();
+  await cloud.requestEmailCode("player@example.com");
+  assert.equal(view.page.focused, view.find("[data-profile-back]"));
+  cloud.changeEmail();
   view.leave();
 });
 

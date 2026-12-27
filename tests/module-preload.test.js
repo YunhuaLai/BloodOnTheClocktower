@@ -412,6 +412,17 @@ test("the home page asks for its picture at once, the other pages do not; Vercel
   assert.ok(read("scripts/build-vercel.js").includes(`"${picture.slice(1)}"`));
 });
 
+test("每日推理 asks for the font of its title at once, by the address the stylesheet uses", () => {
+  const manifest = createOfflineManifestSource(FRONTEND_DIR).getManifest();
+  const fonts = (pathname) => [...renderShellHtml(SHELL_HTML, manifest, pathname).matchAll(/<link rel="preload" as="font"[^>]*>/g)].map(([tag]) => tag);
+  const [, address] = fs.readFileSync(path.join(FRONTEND_DIR, "styles/fonts.css"), "utf8").match(/url\("([^"]*heading-ui\.woff2[^"]*)"\)/);
+  // Another address, or no crossorigin, would download it twice.
+  assert.deepEqual(fonts("/puzzle"), [`<link rel="preload" as="font" type="font/woff2" crossorigin href="${address}" />`]);
+  const shell = renderShellHtml(SHELL_HTML, manifest, "/puzzle");
+  assert.ok(shell.indexOf('as="font"') < shell.indexOf('rel="modulepreload"'), "after the modules it comes later than the title");
+  for (const pathname of ["", "/", "/roles", "/notes"]) assert.deepEqual(fonts(pathname), [], pathname);
+});
+
 test("a file the parser cannot read loses only its own edges, and says so once", () => {
   const unreadable = {
     toString() {

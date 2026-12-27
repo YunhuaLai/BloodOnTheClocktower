@@ -24,6 +24,7 @@
 
 /* 页面。内容离左右边 --pad，线和底色一直画到边。 */
 .puzzle {
+  --dock: 240px; /* 圆桌下面那一块的高度，routes/puzzle.js 量好了写在这里 */
   --pad: var(--page-gutter);
   --seat: 68px;
   padding-bottom: 40px;
@@ -350,7 +351,7 @@ a.puzzle-day:hover { border-color: var(--ink); }
 .puzzle-to-archive span { display: none; }
 @media (min-width: 721px) {
   .puzzle { --pad: 20px; width: min(560px, 100% - 2 * var(--page-gutter)); margin: 16px auto 0; }
-  .puzzle-back { display: none; }
+  .puzzle-back, .puzzle-head.is-bare { display: none; }
   .puzzle-head { padding: 6px 8px 6px var(--pad); }
   .puzzle-head > div { text-align: left; }
   .puzzle-head h1 { font-size: 28px; }
@@ -378,7 +379,7 @@ a.puzzle-day:hover { border-color: var(--ink); }
     background: var(--paper);
   }
   .is-round .puzzle-bar { position: static; }
-  .is-round .puzzle-ring-seat { scroll-margin-bottom: 240px; }
+  .is-round .puzzle-ring-seat { scroll-margin: calc(var(--sticky-top) + 8px) 0 calc(var(--dock) + 8px); }
   .is-round .puzzle-seat:not(.is-chosen) { display: none; }
   .is-round .puzzle-seat { display: block; min-height: 0; padding: 12px var(--pad) 14px; border: 0; }
   .is-round .puzzle-seat h3 { display: block; font-size: 14px; }
@@ -400,6 +401,34 @@ a.puzzle-day:hover { border-color: var(--ink); }
   .is-list :is(.puzzle-ring, .puzzle-marks i) { display: none; }
   /* 揭晓以后，分享那一条从一打开就钉在屏幕下方，不用等讲解露出来。 */
   .is-over .puzzle-dock { display: contents; }
+}
+/* 手机横过来：屏幕太矮，下面钉着一块就看不到圆桌了，所以不钉。够宽就放在圆桌右边，点座位和看他说的话不用来回滚。 */
+@media (max-width: 960px) and (max-height: 500px) {
+  .is-round .puzzle-dock { position: static; }
+  .is-round .puzzle-ring-seat { scroll-margin-bottom: 8px; }
+  .is-round .puzzle-seat { scroll-margin-top: var(--sticky-top); }
+}
+@media (min-width: 560px) and (max-width: 960px) and (max-height: 500px) {
+  .is-round .puzzle-play {
+    display: grid;
+    /* 圆桌正好放进屏幕；272px 时九个座位刚好不叠在一起。 */
+    grid-template-columns: clamp(272px, 100vh - var(--sticky-top) - 12px, 350px) minmax(0, 1fr);
+    grid-template-columns: clamp(272px, 100dvh - var(--sticky-top) - 12px, 350px) minmax(0, 1fr);
+    align-items: start;
+    gap: 0 12px;
+    padding-left: var(--pad);
+  }
+  .is-round .puzzle-side { display: contents; }
+  .is-round :is(.puzzle-goal, .puzzle-timeline) { grid-column: 1 / -1; margin-left: calc(-1 * var(--pad)); }
+  .is-round .puzzle-ring { position: sticky; top: calc(var(--sticky-top) + 6px); width: 100%; margin: 6px 0; }
+  .is-round .puzzle-dock { position: sticky; top: var(--sticky-top); bottom: auto; margin: 0; border: 0; }
+}
+/* 提示不用再限高，整块跟着页面滚。再小的屏幕上它太长，点了座位会看不到他说的话。 */
+@media (min-width: 640px) and (max-width: 960px) and (max-height: 500px) {
+  .is-round .puzzle-panel { max-height: none; }
+}
+@media (min-width: 721px) and (max-width: 960px) and (max-height: 500px) {
+  .puzzle.is-round { width: min(820px, 100% - 2 * var(--page-gutter)); }
 }
 /* 五格放不下时第五格自己一行，和上一行的第一格对齐。 */
 @media (max-width: 389px) {
