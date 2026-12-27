@@ -499,8 +499,8 @@ const phoneSetup = (extra = {}) => ({ ready: true, game: GAME, mine: key(1), pla
   script: { mode: "script", id: "s001", name: "暗流<涌动>", roles: [], fabled: [] }, ...extra });
 const mine = { mine: phone.seat(1) };
 
-async function openPhone(t, { role = null, ...options } = {}) {
-  const letters = role ? [{ id: "l1", kind: "role", slot: "", again: false, seen: true, content: role }] : [];
+/** role：看过的身份。letters：说书人发来的，和 role 二选一。 */
+async function openPhone(t, { role = null, letters = role ? [{ id: "l1", kind: "role", slot: "", again: false, seen: true, content: role }] : [], ...options } = {}) {
   const page = await phone.openRoom(t, { letters: true, stored: phone.saved, answers: { state: { ...mine, letters } }, ...options });
   const boxes = [];
   const pushed = [];
@@ -539,6 +539,75 @@ test("手机：坐下之后才有按钮，核对框写明剧本、几号、存�
   const { pendingRoomGame } = page.state;
   assert.deepEqual([pendingRoomGame.invitation, pendingRoomGame.space, pendingRoomGame.role.name, pendingRoomGame.setup.game], [phone.CODE, "", "小恶魔", GAME]);
   assert.doesNotMatch(JSON.stringify([...page.storage]), /小恶魔/, "nor is it kept on the phone");
+});
+
+test("手机：核对框和它的按钮看不出收没收到身份；真的没有，建好以后才说", async (t) => {
+  const letter = { id: "l1", kind: "role", slot: "", again: false, seen: true, content: IMP };
+  const phones = { 看过: [letter], 还没看: [{ ...letter, seen: false }], 没发过: [], 只有夜间信息: [{ id: "t1", kind: "tell", slot: "", again: false, seen: true, content: { day: false, number: 1, text: "话" } }] };
+  const SHOWN = ["own", "own-open", "feedback", "notice", "letter", "letter-hold", "letter-tap", "letter-card", "tells", "tells-hold", "tells-tap", "tells-card"];
+  const looks = {};
+  for (const [name, letters] of Object.entries(phones)) {
+    const steps = [];
+    const page = await openPhone(t, { setup: phoneSetup(), letters });
+    const look = () => steps.push([page.boxes.map(({ innerHTML, isOpen }) => [innerHTML, isOpen]), page.boxes.at(-1)?.querySelector("[data-own-result]").textContent, page.pushed.length,
+      SHOWN.map((part) => [page.data(part).hidden, page.data(part).disabled, page.data(part).textContent, page.data(part).innerHTML])]);
+    look();
+    await page.open();
+    look();
+    const [box] = page.boxes;
+    assert.match(box.innerHTML, /data-own-role checked>/, name);
+    assert.match(box.innerHTML, /每台手机上都有这一项/);
+    assert.doesNotMatch(box.innerHTML, /小恶魔|邪恶|你还没看/);
+
+    // 刚从后台回来：勾着就要等，和有没有身份无关
+    page.room.answers.state = () => new Promise(() => {});
+    await page.show(true);
+    await page.show(false);
+    box.querySelector("[data-own-create]").onclick();
+    await page.settle();
+    look();
+    assert.match(box.querySelector("[data-own-result]").textContent, /还在重新连接/, name);
+    assert.deepEqual(page.pushed, []);
+    // 不勾就不用等
+    box.querySelector("[data-own-role]").checked = false;
+    box.querySelector("[data-own-create]").onclick();
+    await page.settle();
+    look();
+    assert.deepEqual([page.pushed, page.state.pendingRoomGame.role, page.state.pendingRoomGame.isRoleMissing], [["/notes"], "declined", false], name);
+    looks[name] = steps;
+  }
+  for (const [name, steps] of Object.entries(looks)) assert.deepEqual(steps, looks.看过, name);
+
+  for (const [name, letters] of Object.entries(phones)) {
+    const page = await openPhone(t, { setup: phoneSetup(), letters });
+    await page.open();
+    page.boxes[0].querySelector("[data-own-create]").onclick();
+    await page.settle();
+    const { role, isRoleMissing } = page.state.pendingRoomGame;
+    assert.deepEqual([page.pushed, role?.name, isRoleMissing], [["/notes"], name === "看过" ? "小恶魔" : undefined, name !== "看过"], name);
+  }
+  // 数据库里没有发身份这个功能：这间房里每台手机都没有这一项
+  const old = await openPhone(t, { setup: phoneSetup(), answers: { state: mine } });
+  await old.open();
+  assert.doesNotMatch(old.boxes[0].innerHTML, /data-own-role|身份/);
+  old.boxes[0].querySelector("[data-own-create]").onclick();
+  await old.settle();
+  assert.deepEqual([old.state.pendingRoomGame.role, old.state.pendingRoomGame.isRoleMissing], [null, false]);
+});
+
+test("要填身份而手上没有：建好以后说一声，之后收到、看过了再打开会问；带了身份的不说", async (t) => {
+  const page = await openNotes(t);
+  await page.arrive(setupOf(), { isRoleMissing: true });
+  assert.equal(page.games().length, 1);
+  assert.match(page.dialogs.alert.at(-1), /没有填上身份.*再点「打开我的对局」就能补上/);
+  await page.arrive(setupOf(), { role: CHEF });
+  assert.match(page.box().innerHTML, /填上说书人发给我的身份/);
+  page.box().node("[data-own-update]").onclick();
+  assert.equal(page.player(3).claim, "厨师");
+
+  const other = await openNotes(t);
+  await other.arrive(setupOf(), { role: CHEF });
+  assert.deepEqual(other.dialogs.alert, []);
 });
 
 test("手机：不勾身份就不带；建过之后变成「打开」，座位变了变成「更新」，换了空间重新是「建」", async (t) => {

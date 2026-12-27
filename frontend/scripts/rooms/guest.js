@@ -197,6 +197,7 @@ export function join(app, invitation) {
   let login;             // 上次看到登录着谁
   let leaving = {};      // 说书人和同桌里谁的账号在冷静期里
   let leavingAsked = {}; // 上次问的时候：{ claim, layout, taken, at }，changed：之后有人坐下或离开过，missing：迁移还没执行，不再问
+  let used = 0;          // 用上的最近一个回答，是第几次忘掉身份和夜间信息以后问的，见 isBehind()
   let round = 0;         // 每次认领、保存、退出加一：在那之前发出的轮询，回答已经过时
   let delay = POLL_MS;
   const letters = createLetters(find, () => {
@@ -375,6 +376,7 @@ export function join(app, invitation) {
     floor && [floor.open, floor.marks, floor.call, floor.ballot?.id, floor.ballot?.state], sent?.map(({ id }) => id), own?.claim, own?.seat]);
 
   function apply(seen) {
+    used = Math.max(used, seen.asked);
     data = seen;
     const now = outline(seen);
     if (shown && shown !== now) push.unheard();
@@ -508,6 +510,7 @@ export function join(app, invitation) {
     } finally {
       busy = false;
       paint();
+      if (isBehind()) schedule();
     }
   }
 
@@ -598,6 +601,13 @@ export function join(app, invitation) {
     say(feedback, mine ? "有未保存的更改" : "");
   };
 
+  // 点别处会收起来（见 board.css），按 Esc 也收起来，焦点回到按钮上。
+  find("manage").onkeydown = ({ key: pressed }) => {
+    if (pressed !== "Escape" || !find("manage").open) return;
+    find("manage").open = false;
+    controls.querySelector("[data-manage] summary").focus();
+  };
+
   // -------------------------------------------------------------------------------------------------
   // 轮询
 
@@ -641,12 +651,17 @@ export function join(app, invitation) {
     // 等候室就在下面，这里也写一遍：读屏软件只会念这一句。
     if (data && !gone && delay === POLL_MS) say(status, (data.lobby ? "等说书人开始 · " : "") + (!data.online ? "说书人暂时离线，显示上次状态" : push.isOn() ? "已连接，实时更新" : "已连接"));
   }
+  /**
+   * 切到后台时忘掉了身份和夜间信息，回来以后还没有一个能用的回答：之前发出的作废了，要马上再问。只看切走过没有，不看有没有内容，
+   * 每台手机一样快。
+   */
+  const isBehind = () => used !== letters.drops();
   /** 下一次什么时候看。有通知时只隔很久核对一次；没有、断了、没看成，照旧隔几秒看一次。 */
   function schedule() {
     clearTimeout(timer);
     if (stopped || polling || document.hidden) return;
     const isVoting = votes.isVoting();
-    timer = setTimeout(refresh, !push.isOn() || delay > POLL_MS ? isVoting ? delay / 2 : delay // 正在举手时看得勤一倍
+    timer = setTimeout(refresh, isBehind() && !busy && delay === POLL_MS ? 0 : !push.isOn() || delay > POLL_MS ? isVoting ? delay / 2 : delay // 正在举手时看得勤一倍
       : again ? POLL_MS / 2 : letters.owes() ? POLL_MS : Math.min(isVoting ? CHECK_VOTING_MS : CHECK_MS, Math.max(own.due() - Date.now(), POLL_MS)));
   }
   async function refresh() {
@@ -658,7 +673,7 @@ export function join(app, invitation) {
     clearTimeout(timer);
     polling = true;
     again = busy; // 正在做别的，这次不看：做完再看
-    const asked = round;
+    const asked = round, drops = letters.drops();
     try {
       if (!busy) {
         const seen = await look();
@@ -672,8 +687,11 @@ export function join(app, invitation) {
     } catch (error) {
       if (stopped) return;
       if (error.message === "unavailable") return close();
-      say(status, "连接中断，自动重试中");
-      delay = Math.min(delay * 2, POLL_MAX_MS);
+      // 切走之前发出的，断了不算现在连不上：马上再问。
+      if (drops === letters.drops()) {
+        say(status, "连接中断，自动重试中");
+        delay = Math.min(delay * 2, POLL_MAX_MS);
+      }
     } finally { polling = false; }
     if (!stopped) schedule();
   }

@@ -13,7 +13,7 @@ import { escapeHtml as html } from "../utils.js";
 const TYPES = { townsfolk: "镇民", outsider: "外来者", minion: "爪牙", demon: "恶魔", traveller: "旅行者" };
 const ALIGNMENTS = { good: "善良", evil: "邪恶" };
 const TAP_MS = 30000; // 点一下显示的，这么久没有再滑动就自己遮住
-const CARD_SPACE = 336; // 按钮上面至少有这么高，才在上面打开（卡片的高度加间隔，见 board.css）
+const CARD_GAP = 8; // 卡片和按钮、和屏幕边上隔这么远（见 board.css）
 const COVERED = '<p class="room-letter-covered">已遮住</p>';
 
 const block = (name, label, hold, sub, hint = "") => `<section class="room-letter" data-${name} hidden>
@@ -52,16 +52,27 @@ function createCover(find, name, { render, onOpen }) {
     const isLatest = isNew || by === "hold"; // 点开以后又按住：人在看了，换成最新的
     if (isLatest) card.innerHTML = render();
     if (isNew) {
-      // 卡片盖在按钮上面的圆桌上，不挤动页面；页面往下滑过、上面不够高时放在下面。大小和内容无关。
-      card.classList.toggle("is-below", section.getBoundingClientRect().top < CARD_SPACE);
       card.hidden = false;
+      place();
     }
     tap.textContent = "遮住";
     if (by === "tap") {
       coverLater();
-      card.focus(); // 读屏软件接着念内容
+      card.focus({ preventScroll: true }); // 读屏软件接着念内容
     }
     if (isLatest) onOpen();
+  }
+
+  /**
+   * 卡片盖在按钮上面的圆桌上，不挤动页面；页面往下滑过、上面不够高时放在下面。横着拿的手机上下都不够高：放在上面，页面滑出缺的
+   * 那一点，整张看得到。只看按钮在哪里、屏幕多高，和内容无关。
+   */
+  function place() {
+    const { top, bottom } = hold.getBoundingClientRect();
+    const space = card.offsetHeight + CARD_GAP * 2;
+    card.classList.toggle("is-below", top < space && window.innerHeight - bottom >= space);
+    const shape = card.getBoundingClientRect();
+    if (shape.top < 0 || shape.bottom > window.innerHeight) card.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
 
   function coverLater() {
@@ -267,8 +278,11 @@ export function createLetters(find, onSeen) {
       hasTells = true;
       paint();
     },
-    /** 这次认领的身份，已经看过才有：{ name, type, alignment, ability }。waiting：发来了，还没看。 */
-    role: () => ({ content: role?.seen ? role.content : null, waiting: Boolean(role) && !role.seen }),
+    /**
+     * 填进自己的对局用的。content：这次认领的身份，看过了才有：{ name, type, alignment, ability }。
+     * isOffered：数据库里有这个功能；isFresh：手上的是现在的，不是正在重新连接。这两样每台手机都一样，不看有没有内容。
+     */
+    role: () => ({ content: role?.seen ? role.content : null, isOffered: hasRole, isFresh: isRoleFresh }),
     drop,
     stop() {
       drop();
