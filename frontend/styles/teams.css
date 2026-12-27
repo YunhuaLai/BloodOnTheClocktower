@@ -231,7 +231,9 @@
   box-shadow: var(--shadow);
 }
 
+/* 在按钮条上面一截，又低它一层：影子不落在按钮上。 */
 .teams:has(.team-bar) .team-said {
+  z-index: 1;
   bottom: calc(var(--site-tabs-height) + 86px + env(safe-area-inset-bottom, 0px));
 }
 
