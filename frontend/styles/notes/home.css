@@ -256,7 +256,7 @@
   display: grid;
   grid-template-columns: 26px minmax(0, 1fr);
   align-items: center;
-  padding-left: var(--page-gutter);
+  padding-inline: var(--page-gutter);
   cursor: pointer;
 }
 
@@ -398,7 +398,7 @@
 
   .notes-saved-card,
   .notes-saved-check {
-    padding-left: 12px;
+    padding-inline: 12px;
   }
 
   .notes-lobby .notes-cloud-summary [data-keyboard] {

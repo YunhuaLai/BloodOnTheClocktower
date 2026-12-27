@@ -2,11 +2,10 @@ import { icon } from "../icons.js";
 import { escapeHtml } from "../utils.js";
 
 /**
- * Bottom sheets of the game page (a seat, the roles of the script, "+ 记一条" on 时间线, the phase picker in
- * the header). They render through renderNotesSheet and are kept in step with the page
- * by syncNotesSheet, which runs after every notes render: while a sheet is in the page the page behind it
- * does not scroll, Esc closes it and Tab stays inside it; once it is gone the scroll position comes back
- * and focus returns to what opened it.
+ * Bottom sheets of the notes page (a seat, 「记一条信息」, 更多, the phase picker, 分享). They render through
+ * renderNotesSheet and are kept in step with the page by syncNotesSheet, which runs after every notes render:
+ * while a sheet is in the page the page behind it does not scroll, Esc closes it and Tab stays inside it; once
+ * it is gone the scroll position comes back and focus returns to what opened it.
  */
 
 const LOCK_CLASS = "notes-sheet-locked";
@@ -259,7 +258,9 @@ export function syncNotesSheet() {
   // the same place on the screen, even if the sheet has added or removed something above it.
   if (trigger) {
     window.scrollTo?.({ top: closed.scrollY, behavior: "instant" });
-    const moved = trigger.getBoundingClientRect?.().top - closed.trigger.top;
+    const place = trigger.getBoundingClientRect?.();
+    // Not for one that is hidden by now (the strip of a timer that was cleared in the sheet).
+    const moved = place?.height === 0 ? 0 : place?.top - closed.trigger.top;
     if (moved) window.scrollTo?.({ top: closed.scrollY + moved, behavior: "instant" });
     trigger.focus?.({ preventScroll: true });
   } else {

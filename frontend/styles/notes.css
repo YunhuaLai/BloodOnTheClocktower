@@ -3,9 +3,12 @@
 @import url("./notes/home.css");
 @import url("./notes/dial.css");
 @import url("./notes/setup.css");
-@import url("./notes/overview.css");
+@import url("./notes/game.css");
+@import url("./notes/players.css");
 @import url("./notes/player-roleinfo.css");
+@import url("./notes/record.css");
 @import url("./notes/timeline-tabs.css");
+@import url("./notes/inference.css");
 @import url("./notes/storyteller.css");
 @import url("./notes/share.css");
 @import url("./notes/responsive.css");

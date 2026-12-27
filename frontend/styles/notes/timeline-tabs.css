@@ -1,167 +1,77 @@
-/* Split from styles/notes.css. Imported by styles/notes.css. */
-
-.notes-toolbar .secondary-link {
-  margin: 0;
-  justify-content: center;
-}
-
-.notes-day-record-panel {
-  gap: 14px;
-  scroll-margin-top: 84px;
-}
-
-.notes-day-record-header,
-.notes-execution-control,
-.notes-nomination-row-head,
-.notes-nomination-fields {
-  display: grid;
-  gap: 10px;
-}
-
-/* The two seat pickers stay side by side even on a phone; long player names are cut off. */
-.notes-nomination-fields {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.notes-nomination-fields select {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* 时间线：当天的提名、投票和处决，下面是按阶段收起来的全部记录。Imported by styles/notes.css. */
 
 /* "3号", "（未死亡）": short pieces kept on one line (keepTogether in notes-timeline-render.js). */
 .notes-nowrap {
   white-space: nowrap;
 }
 
-.notes-day-record-header,
-.notes-execution-control {
-  align-items: end;
+/* 一天的提名、投票和处决 */
+.notes-day-record-panel {
+  scroll-margin-top: 72px;
 }
 
-.notes-day-record-header-actions {
+.notes-day-record-header {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 54px;
+  padding: 6px var(--page-gutter);
 }
 
-.notes-day-record-header-actions .secondary-link {
-  flex: 1;
-  justify-content: center;
-  min-height: 44px;
+.notes-day-record-header h2,
+.notes-timeline-groups > h2 {
   margin: 0;
-}
-
-.notes-execution-control {
-  padding: 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.notes-execution-control > div {
-  display: grid;
-  gap: 4px;
-}
-
-.notes-execution-control span,
-.notes-nomination-votes > span {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-/* "3号" inside the result reads as the text around it, not as one of the block's labels above. */
-.notes-execution-control .notes-nowrap {
-  color: inherit;
-  font-size: inherit;
-  font-weight: inherit;
-  text-transform: none;
-}
-
-.notes-execution-control > .notes-execution-inputs {
-  gap: 8px;
-}
-
-.notes-execution-control strong {
   font-size: 18px;
+  line-height: 1.3;
 }
 
-.notes-execution-control small {
+.notes-day-record-header h2 small {
+  display: block;
   color: var(--muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
 }
 
-.notes-nomination-list {
-  display: grid;
-  gap: 10px;
+/* 一次提名：写好的收成一行，点一下展开再改。 */
+.notes-nomination-row,
+.notes-nomination-undo {
+  border-top: 1px solid var(--line);
+  scroll-margin-block: 72px 180px;
 }
 
-.notes-nomination-row {
-  display: grid;
-  gap: 10px;
-  padding: 10px 12px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.notes-nomination-row.is-collapsed {
-  padding: 0;
-}
-
-/* The fold toggle and 删除 sit 16px apart, with a rule between them, so a thumb aimed at one does
-   not land on the other. */
 .notes-nomination-row-head {
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: center;
-}
-
-.notes-nomination-title {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  align-items: center;
+  min-height: 56px;
 }
 
-.notes-nomination-title .notes-nomination-incomplete {
-  margin-left: 0;
-}
-
-.notes-nomination-votecount {
-  color: var(--gold);
-  font-weight: 900;
-  white-space: nowrap;
+.notes-nomination-row-head > .notes-nomination-title {
+  padding-inline: var(--page-gutter);
 }
 
 /* The whole folded line is the tap target; open, the same button folds the card again. */
 .notes-nomination-toggle {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
-  gap: 4px 8px;
+  gap: 2px 10px;
   align-items: center;
   width: 100%;
   min-width: 0;
-  min-height: 44px;
-  padding: 8px 12px;
+  min-height: 56px;
+  padding: 6px var(--page-gutter);
   color: var(--ink);
+  background: none;
+  border: 0;
   font: inherit;
   text-align: left;
-  background: transparent;
-  border: 0;
-  border-radius: 8px;
   cursor: pointer;
 }
 
-.notes-nomination-row-head .notes-nomination-toggle {
-  padding: 0 4px 0 0;
-}
-
 .notes-nomination-toggle:focus-visible {
-  outline: 2px solid var(--teal);
-  outline-offset: 2px;
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
 }
 
 /* Who on the left, the tally on the right; when the line is too narrow the tally drops below
@@ -169,29 +79,43 @@
 .notes-nomination-who {
   display: flex;
   flex: 1 1 auto;
-  gap: 8px;
-  align-items: center;
+  gap: 10px;
+  align-items: baseline;
   min-width: 0;
 }
 
-.notes-nomination-toggle strong {
-  flex: 1;
+.notes-nomination-who strong {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-family: var(--font-heading);
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.3;
 }
 
 .notes-nomination-index {
   color: var(--muted);
   font-size: 13px;
-  font-weight: 900;
   white-space: nowrap;
+}
+
+.notes-nomination-title {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  font-size: 16px;
+}
+
+.notes-nomination-incomplete {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
 }
 
 .notes-nomination-tally {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   align-items: center;
   justify-content: flex-end;
   min-width: 0;
@@ -202,123 +126,12 @@
 .notes-nomination-tally-main {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 6px;
+  gap: 2px 8px;
   align-items: center;
   justify-content: flex-end;
   min-width: 0;
+  font-size: 15px;
   white-space: nowrap;
-}
-
-.notes-nomination-votecount small {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-/* The badge's word carries the meaning; colour only backs it up. */
-.notes-nomination-status {
-  padding: 1px 7px;
-  font-size: 12px;
-  font-weight: 900;
-  line-height: 18px;
-  white-space: nowrap;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-}
-
-.notes-nomination-status.is-below,
-.notes-nomination-status.is-surpassed {
-  color: var(--muted);
-}
-
-/* The same player nominated again at the same top count: on the block through the other card. */
-.notes-nomination-status.is-same-nominee {
-  color: var(--red);
-  border-style: dashed;
-}
-
-.notes-nomination-status.is-leading {
-  color: var(--on-fill);
-  background: var(--red);
-  border-color: var(--red);
-}
-
-.notes-nomination-status.is-tied {
-  color: var(--gold-ink-strong);
-  background: var(--gold-bg);
-  border-color: var(--gold);
-}
-
-/* The votes put this one on the block, but the result was changed by hand. */
-.notes-nomination-status.is-overruled {
-  color: var(--muted);
-  background: transparent;
-  border-color: var(--line);
-  border-style: dashed;
-  text-decoration: line-through;
-}
-
-.notes-nomination-manual {
-  color: var(--teal);
-  font-size: 12px;
-  font-weight: 900;
-  white-space: nowrap;
-}
-
-/* A dead player's dead vote is recorded here and in another nomination. Last in the tally, so on a
-   narrow line it is the one that wraps onto a line of its own; on the narrowest screens only the "!"
-   shows (the words stay its accessible name). */
-.notes-nomination-conflict {
-  display: inline-flex;
-  gap: 3px;
-  align-items: center;
-  padding: 1px 7px;
-  color: var(--warn-ink);
-  font-size: 12px;
-  font-weight: 900;
-  line-height: 18px;
-  white-space: nowrap;
-  background: var(--warn-bg);
-  border: 1px solid var(--warn);
-  border-radius: 999px;
-}
-
-.notes-nomination-conflict-mark {
-  font-weight: 900;
-}
-
-@media (max-width: 340px) {
-  .notes-nomination-conflict {
-    padding: 1px 6px;
-  }
-
-  .notes-nomination-conflict-text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
-.notes-nomination-title .notes-nomination-conflict {
-  margin-left: 6px;
-  vertical-align: middle;
-}
-
-.notes-nomination-conflict-note {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 6px 10px;
-  color: var(--warn-ink-strong);
-  font-size: 13px;
-  font-weight: 700;
-  list-style: none;
-  background: var(--warn-bg);
-  border: 1px solid var(--warn);
-  border-radius: 8px;
 }
 
 /* The arrow rides with the tally so it never wraps onto a line of its own. */
@@ -336,21 +149,89 @@
   transform: rotate(90deg);
 }
 
-.notes-nomination-row-head .notes-nomination-delete {
-  position: relative;
-  min-width: 56px;
-  min-height: 44px;
-  justify-content: center;
+.notes-nomination-votecount {
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-.notes-nomination-row-head .notes-nomination-delete::before {
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  left: -9px;
-  width: 1px;
-  content: "";
-  background: var(--line);
+.notes-nomination-votecount small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* The word carries the meaning; colour only backs it up. */
+.notes-nomination-status {
+  color: var(--muted);
+}
+
+.notes-nomination-status:is(.is-leading, .is-tied) {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+/* The same player nominated again at the same top count: on the block through the other card. */
+.notes-nomination-status.is-same-nominee {
+  color: var(--gold);
+}
+
+/* The votes put this one on the block, but the result was changed by hand. */
+.notes-nomination-status.is-overruled {
+  color: var(--muted);
+  font-weight: 400;
+  text-decoration: line-through;
+}
+
+.notes-nomination-manual {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+/* Exiles (a traveller nominated): not executions. */
+.notes-nomination-status.is-exiled {
+  color: var(--teal);
+  font-weight: 700;
+}
+
+/* A dead player's dead vote is recorded here and in another nomination. On the narrowest screens only the "!"
+   shows (the words stay its accessible name). */
+.notes-nomination-conflict {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0 7px;
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn);
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+@media (max-width: 340px) {
+  .notes-nomination-conflict-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.notes-nomination-delete.note-icon-button {
+  justify-self: end;
+  min-height: 44px;
+  margin: -4px -12px -8px 0;
+  color: var(--muted);
+  border-color: transparent;
+  font-weight: 400;
+}
+
+.notes-nomination-delete.note-icon-button:hover {
+  color: var(--red);
 }
 
 /* Takes the deleted card's place in the list until 撤销 or the next deletion. */
@@ -360,13 +241,9 @@
   gap: 8px 12px;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 8px 8px 12px;
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 700;
-  background: var(--surface-2);
-  border: 1px dashed var(--line);
-  border-radius: 8px;
+  padding: 8px var(--page-gutter);
+  background: var(--surface);
+  font-size: 15px;
 }
 
 .notes-nomination-undo > span {
@@ -375,23 +252,30 @@
 }
 
 .notes-nomination-undo .notes-nomination-undo-button {
-  min-width: 72px;
+  justify-content: center;
+  min-width: 80px;
   min-height: 44px;
   margin: 0;
-  justify-content: center;
 }
 
 .notes-nomination-body {
   display: grid;
-  gap: 10px;
+  gap: 12px;
+  padding: 4px var(--page-gutter) 16px;
 }
 
-.notes-nomination-add {
-  justify-content: center;
-  min-height: 44px;
-  margin: 0;
-  /* Clear of the stage bar above, and of the tab bar and "+ 记一条" below. */
-  scroll-margin: 84px 0 calc(136px + env(safe-area-inset-bottom, 0px));
+/* The two seat pickers stay side by side even on a phone; long player names are cut off. */
+.notes-nomination-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.notes-nomination-fields select {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .notes-nomination-votes {
@@ -399,9 +283,14 @@
   gap: 8px;
 }
 
+.notes-nomination-votes > span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
 .notes-voter-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(42px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
   gap: 6px;
 }
 
@@ -409,6 +298,7 @@
   position: relative;
   display: block;
   min-height: 44px;
+  cursor: pointer;
 }
 
 .notes-voter-chip input {
@@ -417,562 +307,183 @@
   pointer-events: none;
 }
 
-.notes-voter-chip span {
+.notes-voter-chip > span {
   display: grid;
   min-height: 44px;
   place-items: center;
-  color: var(--muted);
-  background: var(--surface-3);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font-weight: 900;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.notes-voter-chip:hover > span {
+  border-color: var(--gold);
 }
 
 .notes-voter-chip input:focus-visible + span {
-  outline: 2px solid var(--teal);
-  outline-offset: 2px;
-}
-
-.notes-voter-chip.is-checked span {
-  color: var(--on-fill);
-  background: var(--blue);
-  border-color: var(--blue);
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
 }
 
 /* Dead by this day: a vote here is their dead vote. */
-.notes-voter-chip.is-dead span {
-  color: var(--dead-ink);
-  background: repeating-linear-gradient(135deg, var(--dead-stripe-a) 0 6px, var(--dead-stripe-b) 6px 12px);
+.notes-voter-chip.is-dead > span {
+  color: var(--muted);
   border-style: dashed;
-  border-color: var(--dead-line);
 }
 
-.notes-voter-chip.is-dead.is-checked span {
-  color: #fff;
-  background: var(--indigo);
-  border-style: solid;
-  border-color: var(--indigo-line);
+.notes-voter-chip.is-checked > span {
+  color: var(--on-gold);
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+.notes-voter-chip.is-dead.is-checked > span {
+  border-color: var(--on-gold);
 }
 
 /* Their dead vote went to another nomination: faded, still clickable to fix a mistake. */
-.notes-voter-chip.is-ghost-used span {
-  opacity: 0.55;
+.notes-voter-chip.is-ghost-used > span {
+  opacity: 0.6;
   text-decoration: line-through;
 }
 
 /* This dead vote repeats one recorded earlier: badge 重复, solid warning border, still clickable. */
-.notes-voter-chip.is-ghost-conflict span {
+.notes-voter-chip.is-ghost-conflict > span {
   outline: 3px solid var(--warn);
   outline-offset: -3px;
 }
 
+.notes-voter-badge {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .notes-voter-chip.is-ghost-conflict .notes-voter-badge {
-  padding: 1px 2px;
+  padding: 1px 3px;
   color: var(--warn-ink);
   background: var(--warn-bg);
   border-radius: 3px;
 }
 
-.notes-voter-badge {
-  position: absolute;
-  top: 2px;
-  right: 3px;
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 1;
-  text-decoration: none;
-}
-
-.notes-day-record-autosave {
+.notes-nomination-conflict-note {
+  display: grid;
+  gap: 4px;
   margin: 0;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.notes-nomination-incomplete {
-  margin-left: 8px;
-  padding: 1px 6px;
-  color: var(--gold-ink-strong);
-  background: var(--gold-bg-faint);
-  border: 1px solid rgba(var(--gold-rgb), 0.45);
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 900;
-}
-
-/* 时间线 tab: the phase's main action on top, then the record grouped by phase. */
-.notes-timeline-panel {
-  gap: 12px;
-  /* Room for the floating "+ 记一条" button over the last group. */
-  margin-bottom: 56px;
-}
-
-/* Touch-sized 删除 / 修改 / 删除提名 buttons on this tab. */
-.notes-timeline-panel .note-icon-button {
-  min-height: 44px;
-}
-
-.notes-timeline-main {
-  display: grid;
-  gap: 10px;
-}
-
-.notes-timeline-compose-card {
-  display: grid;
-  gap: 2px;
-  justify-items: start;
-  width: 100%;
-  min-height: 64px;
-  padding: 12px 14px;
-  color: var(--on-fill);
-  text-align: left;
-  background: var(--ink);
-  border: 0;
-  border-radius: 10px;
-  cursor: pointer;
-}
-
-.notes-timeline-compose-card strong {
-  font-size: 18px;
-}
-
-.notes-timeline-compose-card span {
-  font-size: 13px;
-  font-weight: 800;
-  opacity: 0.8;
-}
-
-.notes-timeline-edit-day select {
-  min-height: 44px;
-}
-
-.notes-timeline-groups {
-  display: grid;
-  gap: 8px;
-}
-
-.notes-timeline-group {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.notes-timeline-group > summary {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-height: 44px;
-  padding: 8px 12px;
-  font-weight: 900;
-  cursor: pointer;
-  list-style: none;
-}
-
-.notes-timeline-group > summary::-webkit-details-marker {
-  display: none;
-}
-
-.notes-timeline-group > summary::before {
-  content: "▸";
-  color: var(--muted);
-  transition: transform 0.15s;
-}
-
-.notes-timeline-group[open] > summary::before {
-  transform: rotate(90deg);
-}
-
-.notes-timeline-group-current {
-  padding: 1px 6px;
-  color: var(--on-fill);
-  background: var(--teal);
-  border-radius: 6px;
-  font-size: 12px;
-}
-
-.notes-timeline-group-count {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.notes-timeline-group-body {
-  display: grid;
-  gap: 8px;
-  padding: 0 10px 10px;
-}
-
-.notes-timeline-fab {
-  position: fixed;
-  right: 16px;
-  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-  z-index: 35;
-  min-width: 112px;
-  min-height: 48px;
-  padding: 10px 16px;
-  color: var(--on-fill);
-  background: var(--ink);
-  border: 0;
-  border-radius: 999px;
-  box-shadow: 0 6px 20px rgba(var(--shadow-rgb), 0.28);
-  font-weight: 900;
-  cursor: pointer;
-}
-
-.notes-timeline-type-choices {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.notes-timeline-type-choice {
-  position: relative;
-  display: block;
-}
-
-.notes-timeline-type-choice input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.notes-timeline-type-choice span {
-  display: grid;
-  min-height: 44px;
-  place-items: center;
-  color: var(--muted);
-  background: var(--surface-3);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font-weight: 900;
-  cursor: pointer;
-}
-
-.notes-timeline-type-choice input:checked + span {
-  color: var(--on-fill);
-  background: var(--ink);
-  border-color: var(--ink);
-}
-
-.notes-timeline-type-choice input:focus-visible + span {
-  outline: 2px solid var(--teal);
-  outline-offset: 2px;
-}
-
-.notes-timeline-submit {
-  justify-content: center;
-  min-height: 44px;
-  margin: 0;
-}
-
-@media (min-width: 721px) {
-  .notes-day-record-header,
-  .notes-execution-control {
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
-  }
-
-  .notes-nomination-add {
-    justify-self: start;
-    min-width: 200px;
-  }
-
-  .notes-voter-grid {
-    grid-template-columns: repeat(auto-fit, minmax(46px, 1fr));
-  }
-}
-
-.timeline-entry {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-left: 5px solid var(--teal);
-  border-radius: 8px;
-}
-
-.timeline-entry-head {
-  display: flex;
-  gap: 10px;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
-.timeline-entry-head strong {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  align-items: center;
-}
-
-.timeline-entry p,
-.timeline-entry small {
-  margin: 0;
-  color: var(--muted);
-}
-
-.timeline-type {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 2px 7px;
-  color: var(--on-fill);
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 900;
-}
-
-.timeline-type--info {
-  background: var(--teal);
-}
-
-.timeline-type--claim {
-  background: var(--gold);
-  color: var(--on-gold);
-}
-
-.timeline-type--nomination {
-  background: var(--red);
-}
-
-.timeline-type--vote {
-  background: var(--blue);
-}
-
-.timeline-type--death {
-  background: var(--neutral);
-}
-
-.timeline-type--ability {
-  background: var(--muted);
-}
-
-.timeline-type--public {
-  background: var(--ink);
-}
-
-.timeline-entry--public {
-  border-left-color: var(--ink);
-}
-
-/* A day's 投票与处决: one line per nomination, then what is still missing, then the execution. */
-.timeline-day-summary {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.timeline-day-summary li {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.timeline-day-nomination {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-  align-items: baseline;
-  padding: 6px 8px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-
-.timeline-day-nomination.is-executed {
-  border-color: var(--red);
-}
-
-.timeline-day-who {
-  color: var(--ink);
-  white-space: nowrap;
-}
-
-/* Who and the mark on the first line, the votes on their own line (read in source order: who, votes, mark). */
-.timeline-day-votes {
-  flex: 1 1 100%;
-  order: 1;
-  min-width: 0;
-  color: var(--muted);
-}
-
-.timeline-day-votes b {
-  color: var(--ink);
-}
-
-.timeline-day-tag {
-  padding: 0 7px;
-  font-size: 12px;
-  font-weight: 900;
-  line-height: 20px;
-  white-space: nowrap;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-}
-
-.timeline-day-tag.is-executed {
-  color: var(--on-fill);
-  background: var(--red);
-  border-color: var(--red);
-}
-
-.timeline-day-tag.is-tied {
-  color: var(--gold-ink-strong);
-  background: var(--gold-bg);
-  border-color: var(--gold);
-}
-
-.timeline-day-tag.is-surpassed,
-.timeline-day-tag.is-overruled {
-  color: var(--muted);
-  border-color: var(--line);
-}
-
-.timeline-day-tag.is-overruled {
-  border-style: dashed;
-}
-
-.timeline-day-tag.is-same-nominee {
-  color: var(--red);
-  border-style: dashed;
-}
-
-.timeline-day-pending {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.timeline-day-conflict {
-  padding: 4px 8px;
+  padding: 8px 10px;
   color: var(--warn-ink-strong);
-  font-size: 13px;
   background: var(--warn-bg);
   border: 1px solid var(--warn);
   border-radius: 6px;
-}
-
-.timeline-day-result {
-  padding-top: 6px;
-  color: var(--ink);
-  font-size: 16px;
-  border-top: 1px solid var(--line);
-}
-
-.timeline-day-result.is-executed strong {
-  color: var(--red);
-}
-
-.timeline-day-survived {
-  color: var(--muted);
-  font-weight: 800;
-}
-
-.note-icon-button {
-  justify-self: start;
-  min-height: 36px;
-  padding: 7px 10px;
-  color: var(--muted);
-  background: var(--surface-3);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 800;
-}
-
-.note-icon-button[disabled] {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.notes-tabbar {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 30;
-  display: grid;
-  /* 玩家 / 时间线 / 推理 (说书人 / 时间线 for storyteller games) share the full width equally. */
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: 8px;
-  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
-  background: rgba(var(--paper-rgb), 0.96);
-  border-top: 1px solid var(--line);
-  backdrop-filter: blur(14px);
-}
-
-.notes-tab {
-  min-height: 44px;
-  padding: 8px 10px;
-  color: var(--muted);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.notes-tab.active {
-  color: var(--on-fill);
-  background: var(--ink);
-  border-color: var(--ink);
-}
-
-/* 推理 tab: automatic analysis and suspected roles on top, the hand-written memo fields last. */
-.notes-inference-memo {
-  display: grid;
-  gap: 10px;
-  margin-top: 4px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
-/* Exiles (a traveller nominated): not executions. The word carries the result; colour backs it up. */
-.notes-nomination-status.is-exiled,
-.timeline-day-tag.is-exiled {
-  color: var(--on-fill);
-  background: var(--teal);
-  border-color: var(--teal);
-}
-
-.notes-nomination-status.is-exile-failed,
-.timeline-day-tag.is-exile-failed {
-  color: var(--muted);
-  border-color: var(--line);
-}
-
-.timeline-day-nomination.is-exile {
-  border-style: dashed;
-}
-
-.timeline-day-nomination.is-exiled {
-  border-color: var(--teal);
+  font-size: 14px;
+  list-style: none;
 }
 
 .notes-nomination-exile-note {
+  max-width: none;
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 1.5;
-  white-space: normal;
+  font-size: 14px;
+  line-height: 1.6;
   overflow-wrap: anywhere;
+}
+
+.notes-day-record-panel > .notes-nomination-add {
+  display: block;
+  width: calc(100% - 2 * var(--page-gutter));
+  margin: 4px var(--page-gutter) 14px;
+}
+
+/* 处决结果 */
+.notes-execution-control {
+  display: grid;
+  gap: 2px;
+  padding: 6px var(--page-gutter) 12px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.notes-execution > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.notes-execution > summary::-webkit-details-marker {
+  display: none;
+}
+
+.notes-execution > summary:focus-visible {
+  border-radius: 6px;
+  outline: 3px solid var(--gold);
+  outline-offset: 0;
+}
+
+.notes-execution > summary .notes-text-button {
+  display: flex;
+  align-items: center;
+}
+
+.notes-execution-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  align-items: baseline;
+  min-width: 0;
+  font-size: 16px;
+}
+
+.notes-execution-result strong {
+  font-size: 18px;
+}
+
+.notes-execution-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 4px 0 10px;
+}
+
+.notes-execution-control small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.note-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.note-checkbox input {
+  flex: none;
+  width: 20px;
+  height: 20px;
 }
 
 .notes-exile-result {
   display: grid;
   gap: 4px;
-  padding: 10px 12px;
-  background: var(--surface-2);
-  border: 1px dashed var(--teal);
-  border-radius: 8px;
+  padding: 12px var(--page-gutter);
+  border-top: 1px solid var(--line);
 }
 
-.notes-exile-result > span {
+.notes-exile-result > span,
+.notes-exile-result small {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 900;
+  font-size: 13px;
 }
 
 .notes-exile-result ul {
@@ -994,6 +505,214 @@
   color: var(--teal);
 }
 
-.notes-exile-result small {
+.notes-day-record-autosave {
+  max-width: none;
+  margin: 0;
+  padding: 10px var(--page-gutter) 0;
   color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.notes-timeline-panel > :is(.story-phase-bar, .story-privacy-shield) {
+  margin: 14px var(--page-gutter);
+}
+
+/* 全部记录：一个阶段一组 */
+.notes-timeline-groups {
+  padding-bottom: 20px;
+}
+
+.notes-timeline-groups > h2 {
+  padding: 18px var(--page-gutter) 8px;
+}
+
+.notes-timeline-group {
+  border-top: 1px solid var(--line);
+  scroll-margin-block: 72px 160px;
+}
+
+.notes-timeline-group:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.notes-timeline-group > summary {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 48px;
+  padding: 6px var(--page-gutter);
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.notes-timeline-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.notes-timeline-group > summary::after {
+  content: "▸";
+  content: "▸" / "";
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.notes-timeline-group[open] > summary::after {
+  transform: rotate(90deg);
+}
+
+.notes-timeline-group > summary:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+
+.notes-timeline-group-current {
+  color: var(--gold);
+  font-size: 13px;
+}
+
+.notes-timeline-group-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+/* 一条记录：是哪一种在左，写了什么在右 */
+.timeline-entry {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 0 8px;
+  padding: 10px var(--page-gutter);
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.timeline-type {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 24px;
+}
+
+.timeline-entry-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.timeline-entry-body p {
+  max-width: none;
+  margin: 0;
+}
+
+.timeline-entry-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+}
+
+.timeline-entry-foot small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.timeline-entry-foot .note-icon-button {
+  min-height: 44px;
+  margin: -8px -10px -8px 0;
+  padding-inline: 10px;
+  color: var(--muted);
+  border: 0;
+  font-weight: 400;
+}
+
+.timeline-entry-foot .note-icon-button:hover {
+  color: var(--red);
+}
+
+.timeline-entry .notes-text-button {
+  padding: 0;
+  font-size: 15px;
+}
+
+/* A day's 投票与处决: one line per nomination, then what is still missing, then the execution. */
+.timeline-day-summary {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-day-summary li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.timeline-day-nomination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  align-items: baseline;
+}
+
+.timeline-day-who {
+  white-space: nowrap;
+}
+
+/* Who and the mark on the first line, the votes on their own line (read in source order: who, votes, mark). */
+.timeline-day-votes {
+  flex: 1 1 100%;
+  order: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.timeline-day-votes b {
+  color: var(--ink);
+}
+
+.timeline-day-tag {
+  color: var(--muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.timeline-day-tag:is(.is-executed, .is-tied, .is-same-nominee) {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.timeline-day-tag.is-exiled {
+  color: var(--teal);
+  font-weight: 700;
+}
+
+.timeline-day-pending {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.timeline-day-conflict {
+  padding: 4px 8px;
+  color: var(--warn-ink-strong);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn);
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.timeline-day-result {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.timeline-day-survived {
+  color: var(--muted);
+}
+
+.notes-timeline-empty {
+  margin: 16px var(--page-gutter);
 }

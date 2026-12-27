@@ -529,12 +529,15 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") saveBeforeLeaving("hidden");
 });
 
-// Role-info segment and stepper buttons, and the buttons of a 玩家 list row, the player sheets or the night guide (typing a
-// claim or extra info and then tapping a seat number, status or tag), and 撤销, keep focus where it is: blurring a
-// typed field would fire `change`, re-render the page before the tap's click, and drop the click. The
-// `input` event has already saved what was typed, or handleNotesAction does (a name).
+// Role-info segment and stepper buttons, and the buttons of a game's bars, a 玩家 list row, the ring, the sheets of a player
+// and of 「记一条信息」 or the night guide (typing a claim or extra info and then tapping a seat number, status, tag or the
+// next phase) keep focus where it is: blurring a typed field would fire `change`, re-render the page before the tap's
+// click, and drop the click. The `input` event has already saved what was typed, or handleNotesAction does (a name).
+// Only while something is being typed in: a button that never got the focus makes the browser take the tap for a key, and
+// draw its ring around whatever the sheet it opens puts the focus on.
 document.addEventListener("mousedown", (event) => {
-  if (event.target.closest('[data-notes-action="privacy"], [data-notes-action="undo"], .notes-roleinfo-step, .notes-roleinfo-segment, .notes-roleinfo-ability-toggle, .story-truth-chip, .notes-overview-row button, .notes-player-sheet button, .notes-player-sheet summary, .story-player-sheet button, [data-guide] button')) {
+  if (!document.activeElement?.matches?.("input, textarea, select")) return;
+  if (event.target.closest('.notes-game-bar button, .notes-dock button, .notes-roleinfo-step, .notes-roleinfo-segment, .notes-roleinfo-ability-toggle, .story-truth-chip, .notes-seat-row button, .notes-ring button, .notes-seat-panel button, .notes-column button, .notes-player-sheet button, .notes-player-sheet summary, .notes-record-sheet button, .notes-record-sheet summary, .story-player-sheet button, [data-guide] button')) {
     event.preventDefault();
   }
 });

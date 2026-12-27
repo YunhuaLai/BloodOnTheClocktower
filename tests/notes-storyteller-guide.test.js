@@ -1047,14 +1047,18 @@ test("tapping a button of the guide does not take the focus from a field first (
     history: { replaceState: () => {}, pushState: () => {} }, location: { pathname: "/", search: "", hash: "" },
   });
   await page.load("router.js");
+  const focus = (tag) => { global.document.activeElement = { matches: (query) => query.split(", ").includes(tag) }; };
   const press = (inside) => {
     let kept = false;
     const target = { closest: (query) => query.split(",").map((part) => part.trim()).includes(inside) };
     listeners.mousedown.forEach((listener) => listener({ target, preventDefault: () => { kept = true; } }));
     return kept;
   };
+  focus("input");
   assert.equal(press("[data-guide] button"), true);
   assert.equal(press("[data-guide] input"), false);
+  focus("button");
+  assert.equal(press("[data-guide] button"), false, "nothing is typed in");
 });
 
 test("role data: every result of the three official scripts is decided, and an effect is never told", () => {

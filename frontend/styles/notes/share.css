@@ -110,6 +110,29 @@
   padding: 8px var(--page-gutter) 0;
 }
 
+/* The button at the end of the line has a border, which stands above the edge of the text. */
+.notes-share-receive .notes-page-bar {
+  padding-right: var(--page-gutter);
+}
+
+.notes-share-receive-body :is(p, ul) {
+  max-width: none;
+  margin: 0;
+}
+
+/* 本机已经有这一局时，两边的说法对照 */
+.notes-share-receive-body summary {
+  padding: 10px 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.notes-share-receive-body details ul {
+  padding: 0;
+  line-height: 1.75;
+  list-style: none;
+}
+
 .notes-share-preview {
   display: grid;
   gap: 12px;

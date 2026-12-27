@@ -145,7 +145,7 @@ test("each step writes into its own record; undo and redo take them one by one",
   page.tap("undo");
   assert.equal(targetsOf(page.player(3).roleInfo, 2)[0].seat2, undefined);
   assert.equal(targetsOf(page.player(3).overlayRoleInfo, 2)[0].seat, "5");
-  page.tap("redo");
+  page.tapMore("redo");
   assert.equal(targetsOf(page.player(3).roleInfo, 2)[0].seat2, "6");
 });
 

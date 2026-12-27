@@ -31,6 +31,7 @@ const SHAPES = {
   swap: '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
   flag: '<path d="M6 21V4h11l-2 4 2 4H6"/>',
   archive: '<path d="M4 5h16v4H4zM6 9v11h12V9M10 13h4"/>',
+  drop: '<path d="M12 4c3.6 4.2 5.5 6.9 5.5 9.8a5.5 5.5 0 0 1-11 0C6.5 10.9 8.4 8.2 12 4z"/>',
   // 外观：跟随系统是半明半暗的圆，浅色是太阳，深色是月亮。
   "theme-system": '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
   "theme-light":

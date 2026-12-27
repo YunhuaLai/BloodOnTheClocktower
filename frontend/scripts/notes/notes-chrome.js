@@ -9,9 +9,19 @@ const toAttributes = (data = {}) =>
     .map(([name, value]) => (value === true ? name : `${name}="${escapeHtml(value)}"`))
     .join(" ");
 
-/** A button that shows only an icon; `label` is what a screen reader says. */
-export function renderIconButton({ name, label, action, className = "", ...attributes }) {
-  return `<button type="button" class="notes-icon-button${className ? ` ${className}` : ""}" data-notes-action="${escapeHtml(action)}" aria-label="${escapeHtml(label)}" ${toAttributes(attributes)}>${icon(name)}</button>`;
+/** A button that shows only an icon; `label` is what a screen reader says. With `text` the words stand next to it. */
+export function renderIconButton({ name, label, text = "", action, className = "", ...attributes }) {
+  const classes = `notes-icon-button${text ? " has-text" : ""}${className ? ` ${className}` : ""}`;
+  return `<button type="button" class="${classes}" data-notes-action="${escapeHtml(action)}" aria-label="${escapeHtml(label)}" ${toAttributes(attributes)}>${icon(name)}${text ? `<span>${escapeHtml(text)}</span>` : ""}</button>`;
+}
+
+/** Two or three views of the same thing, side by side: 列表 / 圆桌. `attribute` is the data-* that says which one. */
+export function renderSegments({ label, action, attribute, options, value, className = "" }) {
+  return `
+    <div class="notes-segments${className ? ` ${className}` : ""}" role="group" aria-label="${escapeHtml(label)}">
+      ${options.map((option) => `<button type="button" class="notes-segment" data-notes-action="${escapeHtml(action)}" ${attribute}="${escapeHtml(option.value)}" data-focus-key="${escapeHtml(`${action}:${option.value}`)}" aria-pressed="${option.value === value ? "true" : "false"}">${escapeHtml(option.label)}</button>`).join("")}
+    </div>
+  `;
 }
 
 /** The line at the top of a screen without the site's header: the way back, the title, and what belongs to the screen. */
@@ -32,4 +42,12 @@ export function renderTile({ name, label, note = "", action = "", href = "", cla
   return href
     ? `<a class="${classes}" href="${escapeHtml(href)}" data-link ${toAttributes(attributes)}>${inner}</a>`
     : `<button type="button" class="${classes}" data-notes-action="${escapeHtml(action)}" data-menu-item ${toAttributes(attributes)}>${inner}</button>`;
+}
+
+/** One row of a menu sheet, for what is used less than the tiles; `value` stands at its end. */
+export function renderMenuRow({ label, value = "", action = "", href = "", ...attributes }) {
+  const inner = `<span>${escapeHtml(label)}</span>${value ? `<small>${escapeHtml(value)}</small>` : ""}${icon("next")}`;
+  return href
+    ? `<a class="notes-menu-row" href="${escapeHtml(href)}" data-link ${toAttributes(attributes)}>${inner}</a>`
+    : `<button type="button" class="notes-menu-row" data-notes-action="${escapeHtml(action)}" data-menu-item ${toAttributes(attributes)}>${inner}</button>`;
 }

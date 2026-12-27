@@ -441,8 +441,6 @@ function findColorLiterals(declaration) {
 
 // The places allowed to keep a literal, by file + selector + declaration: they look the same in both palettes.
 const SANCTIONED_LITERALS = [
-  // A dead vote that was cast: white on --indigo, which stays dark in both palettes.
-  ["notes/timeline-tabs.css", ".notes-voter-chip.is-dead.is-checked span", "color: #fff"],
   // The once-per-game phase picker's chevron: a mid grey that reads on both.
   ["notes/player-roleinfo.css", "select.notes-roleinfo-phase-picker", /^background-image: url\("data:image\/svg\+xml,.*fill='%23767676'/],
 ];
@@ -494,7 +492,7 @@ test("the literal check finds hex, colour functions, named colours and SVG fills
 test("stylesheets use the theme tokens: every var() is defined, and colour literals only where sanctioned", () => {
   // Set per element rather than in :root (role colour, seat geometry), or no colour at all (base.css).
   const localVariables = new Set([
-    "--role-color", "--seat-angle", "--seat-radius", "--player-seat-size",
+    "--role-color", "--seat-angle", "--seat-x", "--seat-y", "--seat-radius", "--inner-gap", "--player-seat-size",
     "--dial-size", "--dial-seat", "--dial-seat-max", "--dial-seat-share",
     "--font-heading", "--page-gutter", "--sticky-top", "--site-tabs-height",
   ]);

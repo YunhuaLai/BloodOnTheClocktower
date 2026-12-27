@@ -606,7 +606,7 @@ test("titles the notes page sets itself are the ones the server sends", async ()
   const { getPageMeta } = await import("../frontend/scripts/page-meta.js");
   const read = (file) => fs.readFileSync(path.join(FRONTEND_DIR, "scripts", "notes", file), "utf8");
   const notes = { page: "notes", path: "/notes" };
-  assert.ok(read("notes-shell.js").includes(`document.title = "${getPageMeta(notes).title}";`));
+  assert.ok(read("notes-home-render.js").includes(`document.title = "${getPageMeta(notes).title}";`));
   assert.ok(read("notes-share-render.js").includes(`document.title = "${getPageMeta(notes, "?share=x").title}";`));
   const { SITE_DESCRIPTION } = await import("../frontend/scripts/page-meta.js");
   assert.ok(fs.readFileSync(path.join(FRONTEND_DIR, "index.html"), "utf8").includes(`content="${SITE_DESCRIPTION}"`));

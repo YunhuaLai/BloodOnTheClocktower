@@ -23,25 +23,38 @@ function seats(game, selected, optional) {
     ${game.players.map(p => `<option value="${Number(p.seat)}" ${selected === p.id ? "selected" : ""}>${Number(p.seat)}号 ${escapeHtml(p.name || "")}</option>`).join("")}</select>`;
 }
 
-export function fieldKit(game) {
-  const items = game.checklist || [];
-  return `<details class="field-kit" data-details-key="brief">
-    <summary>实战速记</summary>
-    <div>${seats(game)}<select aria-label="记录类型">${Object.entries(labels).map(([key,label]) => `<option value="${key}">${label}</option>`).join("")}</select>
-    <input maxlength="240" aria-label="速记内容" placeholder="例 3跳厨师、2信息查好、5可疑">
-    <button class="primary-link" data-notes-action="brief">预览写入</button></div>
-    <small>可直接填内容。带座号和关键词时自动识别座位及类型。</small>
-  </details>
-  <details class="field-kit" data-details-key="checklist">
-    <summary>待确认 · ${items.filter(item => !item.done).length}</summary>
-    ${[...items, null].map((item,i) => `<div data-index="${i}">
-      ${item ? `<input type="checkbox" aria-label="已确认" data-notes-action="task-toggle" ${item.done ? "checked" : ""}>` : ""}
-      ${seats(game,item?.playerId,true)}
+/**
+ * The quick line of 「记一条信息」. What is written without a seat number goes to `seat`, the one picked under it, as the kind
+ * chosen here; with `asksSeat` there is none to pick, and the line asks for it.
+ */
+export function renderBriefLine(game, { seat = 0, asksSeat = false, text = "", type = "claim", isFocused = false } = {}) {
+  const target = asksSeat ? `不带时记到${seats(game)}` : Number(seat) ? `不带时记到 ${Number(seat)} 号` : "";
+  return `
+    <div class="notes-brief" data-seat="${Number(seat) || ""}">
+      <div class="notes-brief-line">
+        <input maxlength="240" data-record-draft="text" aria-label="速记内容" placeholder="速记，如 3跳厨师、5可疑" value="${escapeHtml(text)}" autocomplete="off" autocapitalize="off" spellcheck="false"${isFocused ? " data-sheet-autofocus" : ""}>
+        <button type="button" class="secondary-link" data-notes-action="brief">写入</button>
+      </div>
+      <p>带座号和关键词时自动识别座位及类型。</p>
+      ${target && `<div class="notes-brief-target">${target}，算作
+        <select data-record-draft="type" aria-label="记录类型">${Object.entries(labels).map(([key,label]) => `<option value="${key}"${key === type ? " selected" : ""}>${label}</option>`).join("")}</select>
+      </div>`}
+    </div>`;
+}
+
+/** How many things are still to be checked. */
+export const countOpenTasks = (game) => (game.checklist || []).filter(item => !item.done).length;
+
+/** 待确认: what is to be asked or checked later, each with the seat it is about, and an empty row for the next one. */
+export function renderChecklist(game) {
+  return [...(game.checklist || []), null].map((item,i) => `
+    <div class="notes-checklist-row${item?.done ? " is-done" : ""}" data-index="${i}">
+      ${item ? `<label class="notes-checklist-done"><input type="checkbox" aria-label="已确认" data-notes-action="task-toggle" ${item.done ? "checked" : ""}></label>` : ""}
       <input type="text" maxlength="240" aria-label="待确认内容" placeholder="要核实什么？" value="${escapeHtml(item?.text || "")}">
-      <button class="secondary-link" data-notes-action="task-save">${item ? "保存" : "添加"}</button>
-      ${item ? '<button class="secondary-link" data-notes-action="task-delete">删除</button>' : ""}
-    </div>`).join("")}
-  </details>`;
+      ${seats(game,item?.playerId,true)}
+      <button type="button" class="${item ? "secondary-link" : "primary-link"}" data-notes-action="task-save">${item ? "保存" : "添加"}</button>
+      ${item ? '<button type="button" class="notes-text-button" data-notes-action="task-delete">删除</button>' : ""}
+    </div>`).join("");
 }
 
 export function applyBrief(game, brief) {
@@ -62,9 +75,15 @@ export function applyBrief(game, brief) {
 
 export function kitAction(game, button) {
   const action = button.dataset.notesAction;
-  const row = button.parentElement;
-  const [seat, type] = row.querySelectorAll("select");
-  if (action === "brief") return applyBrief(game,parseBrief(row.querySelector("input").value,seat.value,type.value));
+  if (action === "brief") {
+    const line = button.closest(".notes-brief");
+    // The kind, and before it the seat when the line asks for one.
+    const selects = [...line.querySelectorAll("select")];
+    const seat = selects.length > 1 ? selects[0].value : line.dataset.seat;
+    return applyBrief(game,parseBrief(line.querySelector("input").value,seat,selects.at(-1)?.value));
+  }
+  const row = button.closest?.(".notes-checklist-row") || button.parentElement;
+  const [seat] = row.querySelectorAll("select");
   const index = Number(row.dataset.index);
   const items = game.checklist ||= [];
   const item = items[index];

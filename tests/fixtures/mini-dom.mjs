@@ -1,16 +1,19 @@
 // 够测试用的假 DOM：解析页面模板写出来的 HTML，能按选择器找元素、改属性、派发会冒泡的点按。
-// 选择器只支持标签、#id、.class、[属性]、[属性="值"]、:disabled、:not(…)，用空格连成后代，用逗号并列。
+// 选择器只支持标签、#id、.class、[属性]、[属性="值"]、:disabled、:checked、:not(…)、:is(…)，用空格连成后代，用逗号并列。
 import assert from "node:assert/strict";
 
 const VOID_TAGS = new Set(["br", "hr", "img", "input", "circle", "path"]);
 const ENTITIES = { "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&#039;": "'", "&amp;": "&" };
 const decode = (text) => text.replace(/&(?:lt|gt|quot|amp|#0?39);/g, (entity) => ENTITIES[entity]);
 const attributeName = (key) => `data-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
-const SIMPLE = /^(?:([\w-]+)|#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]|:(disabled)|:not\(([^()]+)\))/;
+const SIMPLE = /^(?:([\w-]+)|#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:="?([^"\]]*)"?)?\]|:(disabled|checked)|:not\(([^()]+)\)|:is\(([^()]+)\))/;
+// 括号里的逗号和空格不断开：`.a :is(input, select)` 是一个选择器，两节。
+const splitOutside = (text, separator) => text.split(new RegExp(`${separator}(?![^(]*\\))`)).map((part) => part.trim()).filter(Boolean);
 
 export class MiniElement {
   constructor(tag, page) {
     Object.assign(this, { tag, page, parent: null, children: [], attributes: new Map(), listeners: {}, scrolled: 0 });
+    this.style = { setProperty: (name, value) => { this.style[name] = String(value); } };
     this.dataset = new Proxy({}, {
       get: (_, key) => this.attributes.get(attributeName(key)),
       set: (_, key, value) => { this.attributes.set(attributeName(key), String(value)); return true; },
@@ -38,8 +41,10 @@ export class MiniElement {
     this.parent.children.splice(this.parent.children.indexOf(this), 1, ...holder.children);
   }
 
+  get type() { return this.getAttribute("type") || ""; }
+  get defaultValue() { return this.tag === "textarea" ? this.textContent : this.getAttribute("value") ?? ""; }
   get value() {
-    if (this.chosen !== undefined || this.tag !== "select") return this.chosen ?? this.getAttribute("value") ?? "";
+    if (this.chosen !== undefined || this.tag !== "select") return this.chosen ?? this.defaultValue;
     const options = this.querySelectorAll("option");
     return (options.find((option) => option.hasAttribute("selected")) || options[0]).getAttribute("value");
   }
@@ -54,7 +59,7 @@ export class MiniElement {
   }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((child) => child !== this); this.parent = null; }
 
-  matches(selector) { return selector.split(",").some((each) => matchesPath(this, each.trim().split(/\s+/))); }
+  matches(selector) { return splitOutside(selector, ",").some((each) => matchesPath(this, splitOutside(each, "\\s+"))); }
   closest(selector) { return this.matches(selector) ? this : this.parent?.closest(selector) || null; }
   querySelectorAll(selector) {
     return this.children.filter((child) => typeof child !== "string")
@@ -80,7 +85,7 @@ export class MiniElement {
   contains(other) { return other === this || Boolean(other?.parent && this.contains(other.parent)); }
   scrollIntoView() { this.scrolled += 1; }
 }
-for (const name of ["hidden", "disabled", "open"]) {
+for (const name of ["hidden", "disabled", "open", "checked"]) {
   Object.defineProperty(MiniElement.prototype, name, {
     get() { return this.hasAttribute(name); },
     set(on) { if (on) this.setAttribute(name, ""); else this.removeAttribute(name); },
@@ -107,13 +112,14 @@ function matchesOne(element, compound) {
   while (rest) {
     const found = SIMPLE.exec(rest);
     assert.ok(found, `假 DOM 不认识的选择器：${compound}`);
-    const [all, tag, id, className, attribute, value, disabled, not] = found;
+    const [all, tag, id, className, attribute, value, state, not, is] = found;
     if (tag && element.tag !== tag) return false;
     if (id && element.id !== id) return false;
     if (className && !element.classList.contains(className)) return false;
     if (attribute && (value === undefined ? !element.hasAttribute(attribute) : element.getAttribute(attribute) !== value)) return false;
-    if (disabled && !element.disabled) return false;
+    if (state && !element[state]) return false;
     if (not && element.matches(not)) return false;
+    if (is && !element.matches(is)) return false;
     rest = rest.slice(all.length);
   }
   return true;

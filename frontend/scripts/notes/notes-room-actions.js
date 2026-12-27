@@ -5,7 +5,6 @@ import {
   handleDeleteGame,
   removeTravellerFromGame,
 } from "./notes-game-actions.js";
-import { noteSheetTrigger } from "./notes-sheet.js";
 import { isSplitLayout, renderNotesPage } from "./notes-shell.js";
 import { markScreenChange } from "./notes-storyteller-tap-guard.js";
 
@@ -21,11 +20,8 @@ function showTabStart() {
 
 // The day's panel from its heading on; after many nominations 新增提名, which comes after them, matters more.
 function showNominations() {
-  const panel = document.querySelector("#notesDayRecordPanel");
-  const addButton = panel?.querySelector?.(".notes-nomination-add");
-  panel?.scrollIntoView?.({ block: "start", behavior: "instant" });
-  addButton?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
-  addButton?.focus?.({ preventScroll: true });
+  document.querySelector("#notesDayRecordPanel")?.scrollIntoView?.({ block: "start", behavior: "instant" });
+  document.querySelector(".notes-nomination-add")?.focus?.({ preventScroll: true });
 }
 
 export function handleRoomAction(action, button, notes, game) {
@@ -70,7 +66,6 @@ export function handleRoomAction(action, button, notes, game) {
     const isOtherTab = notes.ui.activeTab !== tab;
     const toNominations = button.dataset.show === "nominations";
     notes.ui.activeTab = tab;
-    notes.ui.scriptSheetOpen = false;
     notes.ui.playerSheetOpen = false;
     // Today's nominations, not those of a past day being filled in.
     if (toNominations) notes.ui.timelineEditDay = 0;
@@ -81,19 +76,6 @@ export function handleRoomAction(action, button, notes, game) {
     } else if (isOtherTab && !isSplitLayout(game)) {
       showTabStart();
     }
-    return true;
-  }
-
-  if (action === "toggle-script-sheet") {
-    notes.ui.scriptSheetOpen = !notes.ui.scriptSheetOpen;
-    if (notes.ui.scriptSheetOpen) noteSheetTrigger("script", button);
-    renderNotesPage();
-    return true;
-  }
-
-  if (action === "close-script-sheet") {
-    notes.ui.scriptSheetOpen = false;
-    renderNotesPage();
     return true;
   }
 

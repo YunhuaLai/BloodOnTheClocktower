@@ -539,7 +539,7 @@ export function updateTimelineDraft(field, value) {
   }
 }
 
-// Writes the "+ 记一条" draft as a free entry of the current phase, then closes the sheet.
+// Writes the note typed in 「记一条信息」 as a free entry of the current phase, then closes the sheet.
 export function addTimelineEntry() {
   const game = getActiveGame();
   const ui = ensureNotesState().ui;
@@ -567,7 +567,11 @@ export function addTimelineEntry() {
   });
   ui.timelineDraft = { type: "info", text: "" };
   ui.timelineDraftGameId = "";
-  ui.timelineComposeOpen = false;
+  ui.recordByLine = false;
+  // The button left the focus in the field (router.js), and Chrome reports a change for it once more as the page is drawn
+  // again: emptied, it does not bring the draft back.
+  if (textInput) textInput.value = "";
+  closeNotesSheets();
   revealTimelineGroup(game, game.phaseType, game.phaseNumber);
   saveNotesState();
   renderNotesPage();

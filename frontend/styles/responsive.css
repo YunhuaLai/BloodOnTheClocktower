@@ -10,9 +10,7 @@
   .detail-hero-grid,
   .collection-hero-grid,
   .detail-layout,
-  .game-overview-grid,
-  .notes-hero,
-  .notes-layout {
+  .game-overview-grid {
     grid-template-columns: 1fr;
   }
 
@@ -24,19 +22,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .notes-meta-grid,
   .script-tools,
-  .quick-rule-grid,
-  .note-player-grid {
+  .quick-rule-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .notes-side {
-    position: static;
-  }
-
-  .notes-hero-image {
-    max-height: 320px;
   }
 
   h1 {
@@ -77,9 +65,6 @@
     gap: 4px;
   }
 
-  .notes-meta-grid,
-  .note-player-grid,
-  .note-player-fields,
   .storyteller-fields,
   .claim-control,
   .timeline-form-row {
@@ -88,17 +73,6 @@
 
   .claim-field {
     grid-column: auto;
-  }
-
-  .notes-toolbar,
-  .notes-panel-heading,
-  .note-player-head {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .notes-hero-image {
-    min-height: 190px;
   }
 
   .claim-row {
@@ -243,8 +217,7 @@
 .rules-toggle { display: none; }
 .game-flow-card span { color: var(--gold); background: var(--gold-bg); }
 .game-flow-card, .quick-rule-card, .term-card, .script-card,
-.role-card,
-.notes-panel, .notes-game-meta {
+.role-card {
   border-radius: 14px;
   box-shadow: 0 3px 12px rgba(var(--shadow-rgb), .045);
 }

@@ -1,22 +1,25 @@
 import { reportCaught } from "../error-report.js";
-import { state } from "../state.js";
+import { icon } from "../icons.js";
+import { app, state } from "../state.js";
 import { evidenceMap } from "./evidence-map.js";
 import { buildDeductionInput, visible, actualPhase } from "./notes-replay.js";
 import { escapeHtml } from "../utils.js";
 import { getDraftOrPlayer } from "../notes-state.js";
+import { applySeatAngles } from "./notes-dial.js";
 import {
   getCachedWorldlineAnalysis,
   isStaleAnalysisError,
   loadWorldlineAnalysis,
 } from "./notes-analysis-client.js";
 import {
+  describeWorld,
   findSeatTwins,
   formatShare,
   renderConflictNotice,
   renderCurrentStateNotice,
   renderHypotheses,
   renderMarkNotice,
-  renderSeatSummary,
+  renderShareRing,
   renderWorldTeam,
 } from "./notes-worldline-summary-render.js";
 
@@ -78,36 +81,40 @@ function renderBaselineList(items) {
   `;
 }
 
+// One line each, the most plausible first; a tap folds the rest of it out.
 function renderWorldResult(result, index, twin = false) {
   const matchScore = result.matchScore ?? result.likelihood ?? 0;
+  const { title, note } = describeWorld(result, { twin });
+  const { demonSeat, evilSeats = [], succession } = result.world || {};
   return `
-    <article class="notes-world-card notes-world-card--${escapeHtml(result.classification)}">
-      <div class="notes-world-card-head">
-        <div>
-          <strong>局势 ${index + 1}</strong>
-          <span>${escapeHtml(result.classificationLabel)}</span>
+    <details class="notes-world-card notes-world-card--${escapeHtml(result.classification)}" data-details-key="${escapeHtml(`world:${[demonSeat, ...evilSeats, succession ? "s" : ""].join("-")}`)}">
+      <summary>
+        <b>${index + 1}</b>
+        <span class="notes-world-line"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(note)}</small></span>
+        ${icon("next")}
+      </summary>
+      <div class="notes-world-body">
+        <p class="notes-world-match"><strong>${escapeHtml(result.classificationLabel)}</strong>匹配 ${matchScore}/100${result.tiedCount ? ` · 与另外 ${escapeHtml(result.tiedCount)} 个局势并列` : ""}</p>
+        ${renderWorldTeam(result, { twin })}
+        <div class="notes-world-cost">
+          <span>解释成本 ${result.cost}</span>
+          <span>错误信息 ${result.falseObservations.length}</span>
+          <span>未解释 ${result.unexplainedCount}</span>
         </div>
-        <em>匹配 ${matchScore}/100${result.tiedCount ? ` · 与另外 ${escapeHtml(result.tiedCount)} 个局势并列` : ""}</em>
+        ${renderBaselineList(result.baseline)}
+        ${renderHypotheses(result)}
+        <div class="notes-world-card-grid">
+          <section>
+            <h5>自然成立</h5>
+            <ul>${renderObservationList(result.trueObservations, "暂无成立信息")}</ul>
+          </section>
+          <section>
+            <h5>需要解释</h5>
+            <ul>${renderFalseObservationList(result.falseObservations)}</ul>
+          </section>
+        </div>
       </div>
-      ${renderWorldTeam(result, { twin })}
-      <div class="notes-world-cost">
-        <span>解释成本 ${result.cost}</span>
-        <span>错误信息 ${result.falseObservations.length}</span>
-        <span>未解释 ${result.unexplainedCount}</span>
-      </div>
-      ${renderBaselineList(result.baseline)}
-      ${renderHypotheses(result)}
-      <div class="notes-world-card-grid">
-        <section>
-          <h5>自然成立</h5>
-          <ul>${renderObservationList(result.trueObservations, "暂无成立信息")}</ul>
-        </section>
-        <section>
-          <h5>需要解释</h5>
-          <ul>${renderFalseObservationList(result.falseObservations)}</ul>
-        </section>
-      </div>
-    </article>
+    </details>
   `;
 }
 
@@ -179,7 +186,6 @@ function renderEmpty(analysis) {
 
   return `
     <section class="notes-analysis-signals">
-      <h4>局势推理</h4>
       <p>暂无可计算信息。</p>
     </section>
   `;
@@ -226,11 +232,27 @@ function renderScenarios(game, analysis, gameId) {
       } catch { root.textContent = "方案加载失败，请刷新后重试。"; }
     });
   });
-  return `<details class="notes-analysis-signals" id="${id}"><summary>临时假设与方案</summary><section>加载中…</section></details>`;
+  return `<details class="notes-scenarios notes-analysis-signals" id="${id}"><summary>临时假设与方案</summary><section>加载中…</section></details>`;
 }
 
-function renderAnalysisPanel(game, analysis, excluded, gameId) {
-  const scenarios = renderScenarios(game, analysis, gameId);
+// Which share the ring shows and the seat picked there (ui.shareView, ui.shareSeat).
+const renderShares = (analysis, game) =>
+  renderShareRing(analysis, game, { view: state.notes.ui.shareView, seat: state.notes.ui.shareSeat });
+
+/** Another share or seat picked on the ring: only the ring is drawn again, so a scenario being tried out stays as it is. */
+export function refreshShares(game) {
+  const analysis = getCachedWorldlineAnalysis(buildAnalysisGame(game));
+  const section = document.querySelector("[data-shares]");
+  if (!analysis || !section) return;
+  const { focusKey } = document.activeElement?.dataset || {};
+  section.outerHTML = renderShares(analysis, game);
+  applySeatAngles(app);
+  if (focusKey) [...app.querySelectorAll("[data-focus-key]")].find((element) => element.dataset.focusKey === focusKey)?.focus({ preventScroll: true });
+}
+
+/** `input`: what was analysed (buildAnalysisGame); `game`: the game itself. */
+function renderAnalysisPanel(input, analysis, excluded, game) {
+  const scenarios = renderScenarios(input, analysis, game.id);
   const evilSlots = analysis.setup.minion + analysis.setup.demon;
   const totalEvidence = analysis.observations.length + analysis.unsupported.length;
   const coverage = totalEvidence
@@ -238,25 +260,36 @@ function renderAnalysisPanel(game, analysis, excluded, gameId) {
     : 0;
 
   if (!analysis.observations.length && !analysis.unsupported.length && !excluded.length) {
-    return renderAnalysisGuide() + scenarios + evidenceMap(game, analysis);
+    return renderAnalysisGuide() + scenarios + evidenceMap(input, analysis);
   }
 
+  const hasEvidence = analysis.observations.length > 0;
   return `
     <section class="notes-analysis-panel notes-world-panel">
-      ${scenarios}
-      ${evidenceMap(game, analysis)}
+      ${hasEvidence ? renderConflictNotice(analysis) + renderShares(analysis, game) : ""}
       <div class="notes-analysis-header">
-        <div>
-          <p class="eyebrow">局势推理</p>
-          <h3>枚举邪恶方位置，再计算解释成本 <small>实验功能</small></h3>
-        </div>
-        <span>${game.playerCount}人局：邪恶 ${evilSlots}（爪牙 ${analysis.setup.minion} / 恶魔 ${analysis.setup.demon}）</span>
-      </div>
-
-      <section class="notes-analysis-signals">
-        <h4>证据覆盖 ${coverage}%</h4>
+        <h2>最说得通的局势</h2>
+        <p>枚举邪恶方位置，再计算解释成本（实验功能）。${input.playerCount}人局：邪恶 ${evilSlots}（爪牙 ${analysis.setup.minion} / 恶魔 ${analysis.setup.demon}）。</p>
         ${analysis.approximateCount ? `<p>近似求解 · ${analysis.approximateCount} 个局势使用估算成本，排序和占比可能变化。</p>` : ""}
         ${renderMarkNotice(analysis)}
+      </div>
+      ${
+        hasEvidence
+          ? `
+            <div class="notes-world-list">
+              ${
+                analysis.results.length
+                  ? renderWorldResults(analysis.results.slice(0, 10))
+                  : "<p class=\"notes-analysis-empty\">暂无局势。</p>"
+              }
+            </div>`
+          : renderEmpty(analysis)
+      }
+      ${scenarios}
+      ${evidenceMap(input, analysis)}
+      ${hasEvidence ? renderSignals(analysis.signals) : ""}
+      <section class="notes-analysis-signals">
+        <h3>证据覆盖 ${coverage}%</h3>
         ${renderCoverage(analysis, excluded)}
         <p>匹配分只用于比较本次候选局势，不代表真实概率。</p>
         <ul>
@@ -266,26 +299,7 @@ function renderAnalysisPanel(game, analysis, excluded, gameId) {
           ${renderObservationList(analysis.observations, "暂无计算信息", 6)}
         </ul>
       </section>
-
-      ${
-        analysis.observations.length
-          ? `
-            ${renderConflictNotice(analysis)}
-            ${renderSeatSummary(analysis)}
-
-            ${renderSignals(analysis.signals)}
-            ${renderCurrentStateNotice(analysis)}
-            <div class="notes-world-list">
-              ${
-                analysis.results.length
-                  ? renderWorldResults(analysis.results.slice(0, 10))
-                  : "<p class=\"notes-analysis-empty\">暂无局势。</p>"
-              }
-            </div>
-            ${renderUnsupported(analysis.unsupported)}
-          `
-          : renderEmpty(analysis)
-      }
+      ${hasEvidence ? renderCurrentStateNotice(analysis) + renderUnsupported(analysis.unsupported) : ""}
     </section>
   `;
 }
@@ -294,7 +308,7 @@ function renderAnalysisPanel(game, analysis, excluded, gameId) {
 function renderAnalysisGuide() {
   return `
     <section class="notes-analysis-signals notes-analysis-guide">
-      <h4>局势推理</h4>
+      <h2>局势推理</h2>
       <p>在玩家页记录身份和技能信息后，这里会列出可能的局势。</p>
     </section>
   `;
@@ -311,12 +325,7 @@ function buildAnalysisGame(game) {
 function renderAnalysisLoading(panelId) {
   return `
     <section class="notes-analysis-panel notes-world-panel" id="${escapeHtml(panelId)}">
-      <div class="notes-analysis-header">
-        <div>
-          <p class="eyebrow">局势推理</p>
-          <h3>正在计算局势</h3>
-        </div>
-      </div>
+      <div class="notes-analysis-header" role="status"><h2>正在计算局势</h2></div>
     </section>
   `;
 }
@@ -324,20 +333,20 @@ function renderAnalysisLoading(panelId) {
 function renderAnalysisError(message = "暂无推理结果。") {
   return `
     <section class="notes-analysis-signals notes-analysis-signals--muted">
-      <h4>局势推理</h4>
+      <h2>局势推理</h2>
       <p>${escapeHtml(message)}</p>
     </section>
   `;
 }
 
-async function hydrateAnalysis(panelId, game, excluded, gameId) {
+async function hydrateAnalysis(panelId, input, excluded, game) {
   const panel = document.getElementById(panelId);
   if (!panel) {
     return;
   }
 
   try {
-    const analysis = await loadWorldlineAnalysis(game, ({ checked, total }) => {
+    const analysis = await loadWorldlineAnalysis(input, ({ checked, total }) => {
       panel.textContent = "正在复核局势 " + checked + " / " + total;
     });
     const currentPanel = document.getElementById(panelId);
@@ -345,7 +354,8 @@ async function hydrateAnalysis(panelId, game, excluded, gameId) {
       return;
     }
 
-    currentPanel.outerHTML = renderAnalysisPanel(game, analysis, excluded, gameId);
+    currentPanel.outerHTML = renderAnalysisPanel(input, analysis, excluded, game);
+    applySeatAngles(app);
   } catch (error) {
     if (isStaleAnalysisError(error)) {
       return; // The game changed; the newer render's own panel shows the newer analysis.
@@ -373,10 +383,10 @@ export function renderBeyondWorldlineAnalysis(game) {
   const cachedAnalysis = getCachedWorldlineAnalysis(analysisGame);
 
   if (cachedAnalysis) {
-    return renderAnalysisPanel(analysisGame, cachedAnalysis, excluded, game.id);
+    return renderAnalysisPanel(analysisGame, cachedAnalysis, excluded, game);
   }
 
   const panelId = `notesWorldAnalysis-${(analysisRenderId += 1)}`;
-  queueMicrotask(() => hydrateAnalysis(panelId, analysisGame, excluded, game.id));
+  queueMicrotask(() => hydrateAnalysis(panelId, analysisGame, excluded, game));
   return renderAnalysisLoading(panelId);
 }

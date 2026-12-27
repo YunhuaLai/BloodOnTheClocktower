@@ -30,11 +30,15 @@ export function renderDialFace(handAngle = null) {
 
 /**
  * The CSP (style-src 'self') blocks style="" attributes, so seats get their place through the CSSOM instead.
+ * --seat-x and --seat-y are the same angle as a direction from the middle, for what hangs on a seat's inner side.
  * --dial-seat-share is how far apart two neighbours stand, as a part of the circle's diameter: the seats' size follows from it.
  */
 export function applySeatAngles(root) {
   root?.querySelectorAll?.("[data-seat-angle]").forEach((element) => {
-    element.style.setProperty("--seat-angle", `${Number(element.dataset.seatAngle) || 0}deg`);
+    const angle = Number(element.dataset.seatAngle) || 0;
+    element.style.setProperty("--seat-angle", `${angle}deg`);
+    element.style.setProperty("--seat-x", Math.cos((angle * Math.PI) / 180).toFixed(4));
+    element.style.setProperty("--seat-y", Math.sin((angle * Math.PI) / 180).toFixed(4));
   });
   root?.querySelectorAll?.("[data-seat-count]").forEach((element) => {
     const count = Math.max(Number(element.dataset.seatCount) || 0, 3);

@@ -6,7 +6,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
-// Wide windows show a player game as two columns: 玩家 on the left, 时间线 or 推理 beside it.
+// Wide windows show a player's game in three columns: the list, the ring with the seat picked on it, and 时间线 or 推理.
 
 async function loadFrontend(t, wide) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "botc-split-layout-"));
@@ -72,11 +72,28 @@ test("a wide window shows the players beside the timeline, with no bottom tab ba
   const html = modules.app.innerHTML;
 
   assert.match(html, /notes-shell--split/);
-  assert.match(html, /notes-split-main[\s\S]*player-page[\s\S]*notes-split-side[\s\S]*notes-timeline-panel/);
-  assert.doesNotMatch(html, /class="notes-tabbar"/);
-  assert.match(html, /notes-tabbar--inline/);
-  // The side switch offers 时间线 and 推理 only: 玩家 is always on screen.
-  assert.doesNotMatch(html, /data-tab="players"/);
+  assert.match(html, /notes-seat-list[\s\S]*notes-ring[\s\S]*notes-column--side[\s\S]*notes-timeline-panel/);
+  assert.doesNotMatch(html, /class="notes-tabbar"|class="notes-dock"/);
+  // The switch over the last column offers 时间线 and 推理 only: 玩家 is always on screen, and so are both of its views.
+  assert.match(html, /data-tab="timeline"[^>]*aria-pressed="true"/);
+  assert.match(html, /data-tab="deduction"[^>]*aria-pressed="false"/);
+  assert.doesNotMatch(html, /data-tab="players"|data-notes-action="set-player-view"/);
+  // What a phone has at its foot stands under the ring.
+  const ring = html.slice(html.indexOf("notes-ring"), html.indexOf("notes-column--side"));
+  assert.match(ring, /data-notes-action="open-record"/);
+});
+
+test("by day the seat picked on the ring is the one its button nominates", async (t) => {
+  const modules = await loadFrontend(t, true);
+  const game = openGame(modules, "player", "players");
+  game.phaseType = "day";
+  modules.shell.renderNotesPage();
+  const add = () => modules.app.innerHTML.match(/<button[^>]*data-notes-action="add-nomination"[^>]*>[^<]*/g);
+  assert.match(add()[0], />新增提名$/);
+  modules.state.notes.ui.ringPlayerId = game.players[4].id;
+  modules.shell.renderNotesPage();
+  assert.match(add()[0], /data-nominee-seat="5">提名 5 号$/);
+  assert.match(add()[1], />新增提名$/, "the one of 时间线 is for whoever is picked there");
 });
 
 test("the side column keeps showing 推理 after a player is opened", async (t) => {
@@ -89,7 +106,7 @@ test("the side column keeps showing 推理 after a player is opened", async (t) 
   modules.shell.renderNotesPage();
   const html = modules.app.innerHTML;
   assert.doesNotMatch(html, /notes-timeline-panel/);
-  assert.match(html, /class="notes-tab active"[^>]*data-tab="deduction"/);
+  assert.match(html, /data-tab="deduction"[^>]*aria-pressed="true"/);
 });
 
 test("a narrow window keeps the single column and the bottom tab bar", async (t) => {

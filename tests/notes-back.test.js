@@ -201,7 +201,9 @@ test("用页面上的按钮关掉，不留下多余的历史记录；开关多�
     await page.press("open-game", { gameId: game.id });
     for (const [open, close, data] of [
       ["open-player", "close-player-sheet", { playerId: game.players[0].id }],
-      ["toggle-script-sheet", "close-script-sheet"],
+      ["open-menu", "close-menu", { menu: "more" }],
+      ["open-menu", "close-menu", { menu: "script" }],
+      ["open-record", "close-record"],
       ["open-phase-picker", "close-phase-picker"],
       ["share-game", "share-close", { gameId: game.id }],
     ]) {

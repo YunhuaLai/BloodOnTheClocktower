@@ -39,6 +39,7 @@ import {
   updatePlayerField,
 } from "./notes/notes-player-actions.js";
 import { handlePlayerUiAction } from "./notes/notes-player-ui-actions.js";
+import { finishBrief, handleRecordAction, openEmptySeatField, updateBriefDraft } from "./notes/notes-record-actions.js";
 import { handleRoomAction } from "./notes/notes-room-actions.js";
 import { handleCloudAction, handleCloudFieldChange } from "./notes/notes-cloud-actions.js";
 import { handleShareAction } from "./notes/notes-share-actions.js";
@@ -49,11 +50,12 @@ import { renderNotesPage } from "./notes/notes-shell.js";
 import { refreshSetupScriptSelection } from "./notes/notes-setup-render.js";
 import { handleStorytellerAction, handleStorytellerFieldChange, openNextGuideSeat, refreshNightGuide, showGameEnd } from "./notes/notes-storyteller-ui-actions.js";
 import { isRepeatedTap } from "./notes/notes-storyteller-tap-guard.js";
-import { handleTimelineAction, openDayRecordEditor } from "./notes/notes-timeline-actions.js";
+import { handleTimelineAction } from "./notes/notes-timeline-actions.js";
 import { applyAcquiredSuggestion, handleAcquiredAction, handleAcquiredFieldChange } from "./notes/notes-acquired-actions.js";
 import { changesOverlayMarker } from "./notes/notes-overlay-role.js";
 import { decodeTruthFill, encodeTruthBasis } from "./notes/notes-storyteller-truth-render.js";
 import { getSteppedNumberValue, parsePhaseChoiceValue } from "./notes/notes-role-info-fields.js";
+import { noteSheetTrigger } from "./notes/notes-sheet.js";
 import { matchRoute } from "./page-routes.js";
 import { setOpenSeatPickerKey } from "./notes/notes-role-info-seat-picker.js";
 
@@ -168,7 +170,10 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
 
   if (isNameInput(target)) {
     if (!refreshInterface) typeName(target);
-    else if (["settled", "handled"].includes(commitTypedName(target))) renderNotesPage();
+    else if (["settled", "handled"].includes(commitTypedName(target))) {
+      if (target.closest(".notes-record-seat")) openEmptySeatField();
+      renderNotesPage();
+    }
     return;
   }
   if (target.dataset?.claimField) {
@@ -195,19 +200,16 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
     return;
   }
 
+  if (target.dataset?.recordDraft) {
+    updateBriefDraft(target.dataset.recordDraft, target.value);
+    return;
+  }
+
   const timelineDraft = target.closest("[data-timeline-draft]");
   if (timelineDraft) {
     // Kept in ui state without a re-render, so typing never loses focus.
     if (target.type !== "radio" || target.checked) {
       updateTimelineDraft(timelineDraft.dataset.timelineDraft, target.value);
-    }
-    return;
-  }
-
-  const timelineEditDay = target.closest("[data-timeline-edit-day]");
-  if (timelineEditDay) {
-    if (refreshInterface) {
-      openDayRecordEditor(Number(target.value) || 0);
     }
     return;
   }
@@ -461,8 +463,8 @@ function applyClaimEdit(game,target) {
   if (writeClaimEdit(game,target)) renderNotesPage();
 }
 
-// Leaving the 玩家 tab or the game closes the player sheet: end its edit session first. The "+ 记一条" sheet closes
-// too; what was typed in it is kept for when it is opened again.
+// Leaving the 玩家 tab or the game closes the sheet that is open: end the player's edit session first. What was typed in
+// 「记一条信息」 is kept for when it is opened again.
 function closeGameSheets() {
   finishPlayerEdit();
   closeNotesSheets();
@@ -510,6 +512,13 @@ function runNotesAction(button) {
     renderNotesPage();
     return;
   }
+  if (action === "open-menu") {
+    noteSheetTrigger(button.dataset.menu, button);
+    closeNotesSheets();
+    notes.ui.menu = button.dataset.menu;
+    renderNotesPage();
+    return;
+  }
   if (action === "import-games") {
     // Out of the menu first: drawing the page replaces the file field.
     if (button.dataset.menuItem !== undefined) renderNotesPage();
@@ -519,7 +528,9 @@ function runNotesAction(button) {
   const game = getActiveGame();
 
   if (game && (action === "brief" || action?.startsWith("task-"))) {
-    if (kitAction(game, button)) renderNotesPage();
+    if (!kitAction(game, button)) return;
+    if (action === "brief") finishBrief(button);
+    renderNotesPage();
     return;
   }
   if (action === "statistics") {
@@ -603,7 +614,10 @@ function runNotesAction(button) {
   }
   if (game && action === "swap-seats") {
     const [a, b] = button.closest(".notes-swap").querySelectorAll("select");
-    if (swapSeats(game, Number(a.value), Number(b.value))) renderNotesPage();
+    if (swapSeats(game, Number(a.value), Number(b.value))) {
+      closeNotesSheets();
+      renderNotesPage();
+    }
     return;
   }
   if (game && (action === "undo" || action === "redo")) {
@@ -651,6 +665,8 @@ function runNotesAction(button) {
   }
 
   if (handleAcquiredAction(action, button)) return;
+
+  if (handleRecordAction(action, button, notes, game)) return;
 
   if (handleRoomAction(action, button, notes, game)) {
     return;

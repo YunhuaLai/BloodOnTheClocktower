@@ -203,49 +203,16 @@ test("the 玩家 tab does not carry the analysis, suspected roles or game manage
   openGame(modules, "players");
   modules.shell.renderNotesPage();
   const html = modules.app.innerHTML;
-  const start = html.indexOf("notes-player-view-switch");
-  assert.ok(start > 0, "the 玩家 tab rendered");
-  const tab = html.slice(start);
-
-  assert.ok(!tab.includes("notesWorldAnalysis-"));
-  assert.ok(!tab.includes("notes-suspected-roles"));
-  assert.ok(!tab.includes("notes-overview-actions"));
+  assert.ok(html.includes("notes-seat-list"), "the 玩家 tab rendered");
+  assert.ok(!html.includes("notesWorldAnalysis-"));
+  assert.ok(!html.includes("notes-suspected-roles"));
+  for (const action of ["save-game", "export-game", "delete-game", "game-end"]) assert.ok(!html.includes(`data-notes-action="${action}"`), action);
   assert.equal(modules.requests.length, 0);
   await settle();
   assert.equal(modules.requests.length, 0, "the 玩家 tab does not request an analysis");
 });
 
-test("game management sits in the 详情 body with 删除这局 on its own row", async (t) => {
-  const modules = await loadFrontend(t);
-  openGame(modules, "players");
-  modules.shell.renderNotesPage();
-  const html = modules.app.innerHTML;
-  const body = html.slice(html.indexOf("</summary>"), html.indexOf("</details>"));
-
-  for (const action of ["save-game", "export-game", "go-home", "delete-game"]) {
-    assert.equal(html.split(`data-notes-action="${action}"`).length, 2, `${action} renders once`);
-    assert.ok(body.includes(`data-notes-action="${action}"`), `${action} is inside 详情`);
-  }
-  const row = body.slice(body.indexOf("notes-game-meta-action-row"), body.indexOf("notes-game-meta-danger"));
-  assert.ok(!row.includes("delete-game"));
-  const deleteButton = body.match(/<button[^>]*data-notes-action="delete-game"[^>]*>/)[0];
-  assert.match(deleteButton, /class="notes-game-meta-delete"/);
-  assert.doesNotMatch(deleteButton, /secondary-link|primary-link/);
-  assert.ok(body.includes("travellerRoleInput"), "the traveller input is in 详情 too");
-
-  // Same body on every player tab.
-  for (const tab of ["players", "timeline", "deduction"]) {
-    modules.state.notes.ui.activeTab = tab;
-    modules.shell.renderNotesPage();
-    const tabHtml = modules.app.innerHTML;
-    assert.ok(tabHtml.slice(0, tabHtml.indexOf("</details>")).includes('data-notes-action="delete-game"'));
-    assert.ok(!tabHtml.includes("travellerRoleInput", tabHtml.indexOf("</details>")));
-  }
-  // Let the analysis request queued by the renders finish before the stubs are torn down.
-  await settle();
-});
-
-test("deleting from 详情 still asks first", async (t) => {
+test("deleting from 更多 still asks first", async (t) => {
   const modules = await loadFrontend(t);
   const game = openGame(modules, "players");
   global.window.confirm = () => false;
@@ -256,17 +223,7 @@ test("deleting from 详情 still asks first", async (t) => {
   assert.ok(!modules.state.notes.games.some((item) => item.id === game.id));
 });
 
-test("storyteller games keep their 详情 without the player game-management row", async (t) => {
-  const modules = await loadFrontend(t);
-  openGame(modules, "storyteller", { mode: "storyteller" });
-  modules.shell.renderNotesPage();
-  const html = modules.app.innerHTML;
-  assert.ok(html.includes('data-details-key="game-meta"'));
-  assert.ok(!html.includes("notes-game-meta-actions"));
-  assert.ok(!html.includes('data-notes-action="delete-game"'));
-});
-
-test("保存 in 详情 writes autosaved player edits out at once", async (t) => {
+test("保存 in 更多 writes autosaved player edits out at once", async (t) => {
   const modules = await loadFrontend(t);
   const game = openGame(modules, "players");
   const player = game.players[3];

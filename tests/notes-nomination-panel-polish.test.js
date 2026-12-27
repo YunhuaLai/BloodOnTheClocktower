@@ -118,7 +118,7 @@ const text = (html) => html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 
 // Each nomination card in the day panel: { id, status, overruled, note, collapsed }.
 function readCards(html) {
-  return [...html.matchAll(/<article class="notes-nomination-row([^"]*)">([\s\S]*?)<\/article>/g)].map((match) => {
+  return [...html.matchAll(/<article class="notes-nomination-row([^"]*)"[^>]*>([\s\S]*?)<\/article>/g)].map((match) => {
     const body = match[2];
     return {
       id: body.match(/data-nomination-id="([^"]+)"/)?.[1] || "",

@@ -1,0 +1,707 @@
+/* 玩家：列表、圆桌、选中座位的按钮，和一个座位的弹层。Imported by styles/notes.css. */
+
+/* 上面一行：存活和票数，两种看法 */
+.notes-seats-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 58px;
+  padding: 6px var(--page-gutter);
+  border-bottom: 1px solid var(--line);
+}
+
+.notes-seat-counts {
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.notes-seat-counts :is(strong, span) {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.notes-seat-counts strong {
+  color: var(--ink);
+}
+
+.notes-seat-counts small {
+  display: block;
+  font-size: 13px;
+}
+
+/* 列表：一行一个座位 */
+.notes-seat-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notes-seat-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 44px 44px 48px;
+  gap: 0 6px;
+  align-items: center;
+  min-height: 63px;
+  padding: 0 var(--page-gutter);
+  border-bottom: 1px solid var(--line);
+}
+
+.notes-seat-row.is-selected {
+  background: var(--surface);
+}
+
+.notes-seat-number {
+  align-self: stretch;
+  min-width: 44px;
+  margin-left: -4px;
+  padding: 0 0 0 4px;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 26px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-seat-row.is-dead .notes-seat-number span {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.notes-seat-row.is-unclear .notes-seat-number span {
+  color: var(--muted);
+}
+
+.notes-seat-text {
+  display: grid;
+  min-width: 0;
+  padding-block: 4px;
+}
+
+/* 自称：看着是一行字，点一下就能改。名字是用户写的，不用标题字体。 */
+.notes-seat-claim {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  color: var(--role-color, var(--ink));
+  background: none;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.notes-seat-claim::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.notes-seat-claim:hover,
+.notes-seat-claim:focus {
+  box-shadow: inset 0 -2px var(--gold);
+}
+
+/* Chrome 给建议列表留的箭头会把字挤掉（它自己的规则也是 !important）。 */
+.notes-seat-claim::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+
+.notes-seat-text:has(> .notes-seat-note) .notes-seat-claim {
+  min-height: 32px;
+}
+
+.notes-seat-note {
+  display: block;
+  width: 100%;
+  min-height: 26px;
+  padding: 0 0 4px;
+  overflow: hidden;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.notes-seat-row.is-dead .notes-seat-note {
+  color: var(--muted);
+}
+
+.notes-seat-note b,
+.notes-player-facts b {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.notes-seat-number:focus-visible,
+.notes-seat-note:focus-visible,
+.notes-seat-drop:focus-visible,
+.notes-seat-row .notes-cycle-button:focus-visible,
+.notes-choice:focus-visible,
+.notes-segment:focus-visible,
+.notes-text-button:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -1px;
+}
+
+/* 醉/毒：空心的水滴，点一下填上，自称下面还写着「醉/毒」 */
+.notes-seat-drop {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.notes-seat-drop:hover {
+  border-color: var(--gold);
+}
+
+.notes-seat-drop[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--muted);
+}
+
+.notes-seat-drop[aria-pressed="true"] .icon {
+  fill: currentColor;
+}
+
+/* 状态和判断：点一下换一个 */
+.notes-seat-row .notes-cycle-button {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.notes-seat-row .notes-cycle-button span {
+  display: none;
+}
+
+.notes-seat-row .notes-cycle-button strong {
+  font-size: 16px;
+}
+
+.notes-seat-row .notes-cycle-button:hover {
+  border-color: var(--gold);
+}
+
+.notes-seat-row .notes-cycle-button--status-alive {
+  border-color: transparent;
+}
+
+.notes-seat-row :is(.notes-cycle-button--status-night-dead, .notes-cycle-button--status-executed, .notes-cycle-button--status-unclear) {
+  color: var(--ink);
+  border-color: var(--muted);
+  border-style: dashed;
+}
+
+.notes-seat-row .notes-cycle-button--status-night-dead strong,
+.notes-seat-row .notes-cycle-button--status-executed strong {
+  font-size: 15px;
+}
+
+.notes-seat-row .notes-cycle-button--alignment-unknown {
+  border-color: var(--muted);
+}
+
+.notes-seat-row .notes-cycle-button--alignment-good {
+  color: var(--on-fill);
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+.notes-seat-row .notes-cycle-button--alignment-evil {
+  color: var(--on-fill);
+  background: var(--red);
+  border-color: var(--red);
+}
+
+.notes-seat-row .notes-cycle-button--alignment-suspect {
+  color: var(--gold-ink-strong);
+  background: var(--gold-bg);
+  border-color: var(--gold);
+}
+
+/* 圆桌（dial.css） */
+.notes-ring {
+  --dial-size: min(350px, 100vw - 2 * var(--page-gutter));
+  --dial-seat-max: 68px;
+
+  margin-block: 10px;
+}
+
+.notes-ring:is(.is-crowded, .is-full) {
+  --dial-size: min(374px, 100vw - 12px);
+  --dial-seat-max: 60px;
+}
+
+.notes-ring-seat {
+  border-color: var(--role-color, var(--muted));
+}
+
+.notes-ring-seat > span {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.notes-ring.is-crowded .notes-ring-seat > b {
+  font-size: 17px;
+}
+
+.notes-ring.is-crowded .notes-ring-seat > span {
+  font-size: 12px;
+}
+
+.notes-ring.is-full .notes-ring-seat > b {
+  font-size: 15px;
+  line-height: 1.05;
+}
+
+.notes-ring.is-full .notes-ring-seat > span {
+  font-size: 11px;
+}
+
+.notes-ring-seat.is-dead {
+  color: var(--muted);
+  background: var(--paper);
+  border-color: var(--muted);
+  border-style: dashed;
+}
+
+.notes-ring-seat.is-selected {
+  color: var(--on-gold);
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+.notes-ring-seat.is-dead.is-selected {
+  border-color: var(--on-gold);
+}
+
+/* 判断、死亡、醉毒挂在座位下沿，自己、旅行者和标签挂在上沿。 */
+.notes-ring-notes {
+  display: contents;
+}
+
+.notes-ring-badges,
+.notes-ring-marks {
+  position: absolute;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.notes-ring-badges {
+  bottom: -8px;
+}
+
+.notes-ring-marks {
+  top: -8px;
+}
+
+/* 人多的时候座位挨着座位：都挂到朝里的一侧，不盖住旁边的名字。 */
+.notes-ring:is(.is-crowded, .is-full) .notes-ring-notes {
+  --inner-gap: calc(var(--dial-seat) / 2 - 4px);
+
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  width: max-content;
+  max-width: 54px;
+  transform:
+    translate(
+      calc(-50% - clamp(-1, var(--seat-x) * 1.42, 1) * 50% - var(--seat-x) * var(--inner-gap)),
+      calc(-50% - clamp(-1, var(--seat-y) * 1.42, 1) * 50% - var(--seat-y) * var(--inner-gap))
+    );
+  pointer-events: none;
+}
+
+.notes-ring:is(.is-crowded, .is-full) :is(.notes-ring-badges, .notes-ring-marks) {
+  position: static;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1px;
+  transform: none;
+}
+
+:is(.notes-ring-badges, .notes-ring-marks) b {
+  padding: 0 4px;
+  color: var(--ink);
+  background: var(--surface-3);
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.notes-ring-badges b[data-judgement="good"] {
+  color: var(--on-fill);
+  background: var(--blue);
+}
+
+.notes-ring-badges b[data-judgement="evil"] {
+  color: var(--on-fill);
+  background: var(--red);
+}
+
+.notes-ring-badges b[data-judgement="suspect"] {
+  color: var(--on-gold);
+  background: var(--gold);
+}
+
+/* 选中的座位：常改的几样 */
+.notes-seat-panel {
+  display: grid;
+  gap: 10px;
+  padding: 6px var(--page-gutter) 16px;
+}
+
+p.notes-seat-panel {
+  max-width: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.notes-seat-panel-head {
+  display: flex;
+  align-items: center;
+}
+
+.notes-seat-panel-head h2 {
+  flex: none;
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.notes-seat-panel-note {
+  display: -webkit-box;
+  max-width: none;
+  margin: -6px 0 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.notes-choices {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+}
+
+.notes-choice {
+  min-height: 46px;
+  padding: 2px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.notes-choice:hover {
+  border-color: var(--gold);
+}
+
+.notes-choice[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.notes-choice[data-choice="good"][aria-pressed="true"] {
+  color: var(--on-fill);
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+.notes-choice[data-choice="evil"][aria-pressed="true"] {
+  color: var(--on-fill);
+  background: var(--red);
+  border-color: var(--red);
+}
+
+.notes-choice[data-choice="suspect"][aria-pressed="true"] {
+  color: var(--on-gold);
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+.notes-choice[data-choice="poisoned"][aria-pressed="true"] {
+  color: var(--on-fill);
+  background: var(--green);
+  border-color: var(--green);
+}
+
+@media (max-width: 379px) {
+  .notes-choices--status.has-more {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
+}
+
+/* 一个座位的弹层：标题钉在上面 */
+.notes-player-sheet .notes-sheet-panel {
+  display: block;
+  padding: 0 0 env(safe-area-inset-bottom, 0px);
+}
+
+.notes-player-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.notes-player-sheet .notes-player-detail {
+  padding: 0 16px 20px;
+}
+
+.notes-player-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  align-items: flex-start;
+  margin: 0 -16px;
+  padding: 8px 8px 8px 16px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+
+.notes-player-head .notes-icon-button {
+  margin-right: 0;
+}
+
+.notes-player-head-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: auto;
+}
+
+.notes-player-sheet-close {
+  padding-inline: 10px;
+}
+
+.notes-seat-editor {
+  flex: 1;
+  min-width: 0;
+}
+
+.notes-seat-editor-summary {
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.notes-seat-editor-summary::-webkit-details-marker {
+  display: none;
+}
+
+.notes-seat-editor-summary strong {
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.notes-seat-editor-summary small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-seat-editor[open] .notes-seat-editor-summary small,
+.notes-seat-editor-summary:hover strong {
+  color: var(--gold);
+}
+
+.notes-seat-editor-summary:focus-visible {
+  border-radius: 6px;
+  outline: 3px solid var(--gold);
+  outline-offset: 0;
+}
+
+.notes-seat-editor-field {
+  max-width: 320px;
+  margin-top: 8px;
+}
+
+.notes-player-facts {
+  max-width: none;
+  margin: -6px 0 -8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.notes-player-facts b {
+  color: var(--role-color, var(--ink));
+  border-color: currentColor;
+}
+
+.notes-player-detail > :is(.notes-detail-section, .notes-acquired-panel, details) {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+/* 自称和推测各占半边。 */
+@media (min-width: 721px) {
+  .notes-player-detail > .notes-form-grid > label.note-field--wide {
+    grid-column: auto;
+  }
+}
+
+.notes-player-detail details > summary {
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.notes-player-detail fieldset {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.notes-player-detail label:has(> input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.notes-player-detail input[type="checkbox"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.notes-death-editor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.notes-ghost-vote {
+  grid-column: 1 / -1;
+  font-size: 15px;
+}
+
+.notes-ghost-vote small {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.note-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.note-tag {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 5px 12px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.note-tag:hover {
+  border-color: var(--gold);
+}
+
+.note-tag.active {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.note-tag:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+}
+
+/* 宽屏的中间一栏 */
+.notes-column .notes-ring {
+  --dial-size: min(400px, 33vw - 36px);
+  --dial-seat-max: 74px;
+
+  margin-block: 16px;
+}
+
+.notes-column .notes-ring:is(.is-crowded, .is-full) {
+  --dial-seat-max: 64px;
+}
+
+.notes-column .notes-seat-panel-head h2 {
+  font-size: 23px;
+}

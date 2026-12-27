@@ -142,7 +142,6 @@ export function handleShareAction(action, button, notes) {
     const gameId = button.dataset.gameId || notes.activeGameId;
     // One sheet at a time.
     closeNotesSheets();
-    notes.ui.scriptSheetOpen = false;
     noteSheetTrigger("share", button);
     if (openSharePanel(gameId)) {
       renderNotesPage();

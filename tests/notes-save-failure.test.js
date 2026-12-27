@@ -268,9 +268,9 @@ test("the banner slot is on the game page, the saved list and the setup page", a
     assert.match(modules.app.innerHTML, /最近的修改没有保存到本机/, screen);
     assert.match(modules.app.innerHTML, /data-notes-action="retry-save"/, screen);
   }
-  // On the game page it is part of the sticky stage bar, not a fixed overlay.
+  // On the game page it is part of the bar that stays in sight, not a fixed overlay.
   render(modules, "game");
-  assert.match(modules.app.innerHTML, /<header class="notes-stagebar">[\s\S]*data-notes-save-alert="game"[\s\S]*<\/header>/);
+  assert.match(modules.app.innerHTML, /<header class="notes-game-bar">[\s\S]*data-notes-save-alert="game"[\s\S]*<\/header>/);
   // No inline styles (CSP style-src 'self').
   assert.doesNotMatch(modules.app.innerHTML, /\sstyle="/);
 });
