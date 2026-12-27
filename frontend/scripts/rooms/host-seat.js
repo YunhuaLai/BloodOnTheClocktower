@@ -23,7 +23,7 @@ const render = (seat) => `<header class="room-panel-head">
 const write = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
 /**
- * 打开一个座位，返回 { claim, paint(letter), say(text), close }。letter 同 host.js 的 letterOf，没有这个功能、笔记遮着的时候是空的。
+ * 打开一个座位，返回 { claim, paint(letter), say(text, short), close }。letter 同 host.js 的 letterOf，没有这个功能、笔记遮着的时候是空的。
  * send 和 release 先关掉这个框再叫；recall 留着，结果用 say 写在这里。
  */
 export function openSeat(seat, { send, recall, release, closed }) {
@@ -33,6 +33,8 @@ export function openSeat(seat, { send, recall, release, closed }) {
   document.body.append(box);
   const find = (selector) => box.querySelector(selector);
   let isOpen = true;
+  let brief = ""; // 上次的结果，不写他看没看过
+  let hadSent = false; // 开着的时候写过「撤回」
   // 关掉就整个拿走：谁收到过不留在页面里。
   const close = () => {
     if (!isOpen) return;
@@ -58,15 +60,22 @@ export function openSeat(seat, { send, recall, release, closed }) {
       state.hidden = !letter;
       state.className = "room-seat-letter" + (letter ? " is-" + letter.kind : "");
       write(state, letter ? letter.text : "");
+      if (!letter) write(find("[data-seat-result]"), brief);
       find("[data-seat-waiting]").hidden = !letter?.waiting;
       find("[data-seat-send]").hidden = !letter;
       write(find("[data-seat-send]"), letter?.sent ? "重发身份" : "发身份");
+      const recall = find("[data-seat-recall]");
       // 按着它的时候身份没了，焦点不能掉到页面外。
-      if (!letter?.sent && document.activeElement === find("[data-seat-recall]")) find("h2").focus();
-      find("[data-seat-recall]").hidden = !letter?.sent;
+      if (!letter?.sent && document.activeElement === recall) find("h2").focus();
+      // 撤回成了，按钮留在原处：拿掉的话「释放」正好移到手指下。
+      hadSent = Boolean(letter && (letter.sent || hadSent));
+      recall.hidden = !hadSent;
+      recall.disabled = !letter?.sent;
+      write(recall, hadSent && !letter.sent ? "已撤回" : "撤回");
     },
-    /** 写不进来（已经关了）就返回 false。 */
-    say(text) {
+    /** short：笔记遮起来以后换成的那句。写不进来（已经关了）就返回 false。 */
+    say(text, short) {
+      brief = short;
       if (isOpen) write(find("[data-seat-result]"), text);
       return isOpen;
     },

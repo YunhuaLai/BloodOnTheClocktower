@@ -51,3 +51,16 @@ test("赛后结算：只有谁赢了的三个按钮说自己按没按下，每�
     assert.deepEqual(dialog.querySelectorAll("[aria-pressed]"), winners);
   }
 });
+
+test("导出的复盘图片用页面的字体：画布不在页面上，只写 sans-serif 会选到别的中文字体", async (t) => {
+  const page = await openNotesDom(t);
+  const { chart } = await page.load("replay/report.js");
+  const font = '"Microsoft YaHei", sans-serif';
+  const saved = global.getComputedStyle;
+  global.getComputedStyle = (element) => ({ fontFamily: element === document.body ? font : "" });
+  t.after(() => { global.getComputedStyle = saved; });
+  const used = [];
+  const context = new Proxy({}, { get: (target, name) => target[name] ?? (name === "fillText" ? () => used.push(target.font) : () => {}) });
+  chart({ getContext: () => context }, [{ seats: [{ seat: 1, demon: 0.4, evil: 0.5 }], count: 3, phaseType: "day", phaseNumber: 1 }], 1, true);
+  assert.deepEqual([...new Set(used)], ["bold 31px " + font, "22px " + font, "19px " + font]);
+});

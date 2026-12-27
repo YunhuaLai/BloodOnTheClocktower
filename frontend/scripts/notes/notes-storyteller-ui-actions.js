@@ -1,3 +1,4 @@
+import { markNewScreen } from "../double-tap.js";
 import {
   finishPlayerEdit,
   persistPlayerDraft,
@@ -65,6 +66,13 @@ function showOnScreen(selector) {
   (document.querySelector(ENDING) || document.querySelector(selector))?.scrollIntoView?.({ block: "start", behavior: "instant" });
 }
 
+// The page has gone on to something else: under the finger may be, instead of the guide, a seat of the grimoire (提前天亮).
+// Not for the steps of the guide, which are tapped quickly one after the other.
+function markPageChange(button) {
+  markScreenChange(button);
+  markNewScreen();
+}
+
 // The same step as the + in the header, but for the questions it asks at the end of a night: the guide has asked them.
 function advancePhase(notes) {
   notes.ui.activeTab = "storyteller";
@@ -86,7 +94,7 @@ export function showGameEnd(game, button, notes) {
   if (game.endedAt) showOnScreen(".story-grimoire, [data-story-ended]");
   else if (isInBar) showOnScreen(PAGE_START);
   // 继续对局 stands where 结束对局 was: the second tap of a double tap must not take the first one back.
-  markScreenChange(button);
+  markPageChange(button);
 }
 
 export function handleStorytellerAction(action, button, notes) {
@@ -108,7 +116,7 @@ export function handleStorytellerAction(action, button, notes) {
       finishSettingUp(game);
       renderNotesPage();
       showOnScreen(PAGE_START);
-      markScreenChange(button);
+      markPageChange(button);
     }
     return true;
   }
@@ -129,7 +137,8 @@ export function handleStorytellerAction(action, button, notes) {
       if (wasSettingUp || isNewHint || !["guide-auto", "guide-mark", "guide-succeed"].includes(action)) showOnScreen("[data-guide]");
       if (action === "guide-auto") return true;
     }
-    if (next) markScreenChange(button);
+    if (next === "dawn") markPageChange(button);
+    else if (next) markScreenChange(button);
     return true;
   }
   if (action === "begin-night" || action === "begin-day") {
@@ -137,7 +146,7 @@ export function handleStorytellerAction(action, button, notes) {
     if (game?.phaseType === (action === "begin-night" ? "day" : "night")) {
       advancePhase(notes);
       showOnScreen(action === "begin-night" ? PAGE_START : DAY_START);
-      markScreenChange(button);
+      markPageChange(button);
     }
     return true;
   }
@@ -145,13 +154,13 @@ export function handleStorytellerAction(action, button, notes) {
     const game = getActiveGame();
     if (game && !isStoryShielded(game) && toggleHeir(game, button.dataset.playerId)) saveNotesState();
     renderNotesPage();
-    markScreenChange(button);
+    markPageChange(button);
     return true;
   }
   if (action === "ignore-ending") {
     notes.ui.ignoredEnding = button.dataset.ending || "";
     renderNotesPage();
-    markScreenChange(button);
+    markPageChange(button);
     return true;
   }
   if (action === "toggle-story-privacy") {

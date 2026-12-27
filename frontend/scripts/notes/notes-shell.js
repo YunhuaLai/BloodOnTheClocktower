@@ -19,7 +19,7 @@ import { getRingPlayer } from "./notes-seats-render.js";
 import { renderSetupPage } from "./notes-setup-render.js";
 import { isIncomingShareActive } from "./notes-share.js";
 import { renderSharePanel, renderShareReceivePage } from "./notes-share-render.js";
-import { captureSheetFocus, restoreSheetFocus, setSheetNotice, syncNotesSheet } from "./notes-sheet.js";
+import { captureSheetFocus, getOpenSheetId, restoreSheetFocus, setSheetNotice, syncNotesSheet } from "./notes-sheet.js";
 import { isStoryShielded } from "./notes-story-shield.js";
 import { renderStoryActions } from "./notes-storyteller-dock.js";
 import { renderStorytellerColumns, renderStorytellerTab } from "./notes-storyteller-render.js";
@@ -278,11 +278,12 @@ function startScreenAtTop(notes, game) {
 
 let drawnView = "";
 
-// Another screen, tab or view has taken the place of the last one, whichever way: the second tap of a double tap would land
-// on whatever is there now. A phase or a seat of the same view is not another one: those are tapped quickly on purpose.
+// Another screen, tab, view or sheet has taken the place of the last one, whichever way: the second tap of a double tap would
+// land on whatever is there now, as on 隐藏私密信息 under the button that closes a seat. A phase or a seat of the same view is
+// not another one: those are tapped quickly on purpose.
 function noteView({ ui }, game) {
   const view = isIncomingShareActive() ? ["share"]
-    : ui.screen === "game" && game ? [game.id, ui.hiddenGame === game.id, isStoryShielded(game), ui.activeTab, ui.playerView]
+    : ui.screen === "game" && game ? [game.id, ui.hiddenGame === game.id, isStoryShielded(game), ui.activeTab, ui.playerView, getOpenSheetId()]
       : [ui.screen === "setup" ? "setup" : "home", ui.savedSelecting];
   const key = view.join(" ");
   if (key !== drawnView) markNewScreen();

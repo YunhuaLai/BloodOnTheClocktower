@@ -521,6 +521,72 @@ test("撤回的回答回来以前换了座位：结果只写给发起的那个�
   assert.equal(page.said(), "已撤回。");
 });
 
+test("撤回成了：「撤回」留在原处变成按不动的「已撤回」，「释放」不会移到手指下；重发以后又能撤回", async (t) => {
+  const page = await openPanel(t, { 1: { trueRole: "厨师" } });
+  const recall = (box) => { const { hidden, disabled, textContent } = box.querySelector("[data-seat-recall]"); return [hidden, disabled, textContent]; };
+  assert.deepEqual(recall(page.openSeat("claim-1"))[0], true, "还没发过，没有「撤回」");
+  await (await page.check()).confirm();
+  const box = page.openSeat("claim-1");
+  assert.deepEqual(recall(box), [false, false, "撤回"]);
+  box.querySelector("[data-seat-recall]").onclick();
+  await settle();
+  assert.match(page.seatSaid(), /已撤回/);
+  assert.deepEqual(recall(box), [false, true, "已撤回"]);
+  await page.tick();
+  assert.deepEqual(recall(box), [false, true, "已撤回"], "名单刷新也不动");
+  // 关掉再打开，和没发过的一样
+  assert.equal(recall(page.openSeat("claim-1"))[0], true);
+  await (await page.check("claim-1")).confirm();
+  assert.deepEqual(recall(page.openSeat("claim-1")), [false, false, "撤回"]);
+});
+
+test("座位开着时在另一个标签页遮住笔记：「他已经看过了」马上换成只说撤回了，再显示也不回来", async (t) => {
+  const page = await openPanel(t, { 1: { trueRole: "厨师" } });
+  const { toggleStoryShield } = await page.load("notes/notes-story-shield.js");
+  await (await page.check()).confirm();
+  page.server.sent["claim-1"].seen = true;
+  await page.look();
+  const box = page.openSeat("claim-1");
+  box.querySelector("[data-seat-recall]").onclick();
+  await settle();
+  assert.match(page.seatSaid(), /撤回之前他已经看过了/);
+  toggleStoryShield(page.current());
+  await page.tick();
+  assert.equal(box.open, true);
+  assert.equal(page.seatSaid(), "已撤回。");
+  assert.equal(box.querySelector("[data-seat-letter]").textContent, "");
+  assert.equal(box.querySelector("[data-seat-recall]").hidden, true);
+  toggleStoryShield(page.current());
+  await page.tick();
+  assert.equal(page.seatSaid(), "已撤回。");
+});
+
+test("座位开着时他退出、换座：框关掉，面板上只说认领变了，焦点回到名单", async (t) => {
+  const page = await openPanel(t, { 1: { trueRole: "厨师" }, 2: { trueRole: "共情者" } });
+  await (await page.check()).confirm();
+  page.server.sent["claim-1"].seen = true;
+  await page.look();
+  const heading = page.list().querySelector("h3");
+  let focused = 0;
+  heading.focus = () => { focused += 1; };
+  for (const change of [(seat) => { delete seat.claim; }, (seat) => { seat.claim = "claim-9"; }]) {
+    const box = page.openSeat(page.server.seats[0].claim);
+    assert.ok(box);
+    focused = 0;
+    change(page.server.seats[0]);
+    await page.look();
+    assert.deepEqual([box.open, box.innerHTML], [false, ""]);
+    assert.equal(page.said(), "刚才打开的座位，认领已经变了：他退出、换了座位，或者被释放了。");
+    assert.doesNotMatch(page.said(), /\d|玩家|收到|看过|身份/, "旁边有给玩家扫的二维码：不说几号，也不说他收没收到、看没看过");
+    assert.ok(focused > 0, "焦点不掉到页面外");
+    page.server.seats[0].claim = "claim-1";
+    await page.look();
+  }
+  // 自己点「释放」的，说的是释放了谁
+  await page.pressRow("release", "claim-2");
+  assert.match(page.said(), /已释放「2 号 · 玩家2」/);
+});
+
 test("每次发送、撤回都带更大的序号：没等到回答的那次晚到也不算，没写进去时说书人看得出来", async (t) => {
   const page = await openPanel(t, { 1: { trueRole: "厨师" } });
   const first = await page.check();
@@ -542,7 +608,7 @@ test("每次发送、撤回都带更大的序号：没等到回答的那次晚�
   const check = await page.check("claim-1");
   page.server.answers["letters:send"] = { body: { stale: true } };
   await check.confirm();
-  assert.match(check.problem(), /没有发：在这之后已经发过或撤回过别的。请看名单上现在的情况/);
+  assert.match(check.problem(), /没有发：在这之后已经发过或撤回过别的。现在的情况写在座位里/);
   assert.equal(check.dialog.open, true);
   assert.doesNotMatch(page.said(), /已发给/);
   delete page.server.answers["letters:send"];

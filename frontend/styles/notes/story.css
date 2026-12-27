@@ -163,6 +163,7 @@
 
 .story-setup-hint button {
   flex: none;
+  min-width: 44px;
 }
 
 .story-setup-section,

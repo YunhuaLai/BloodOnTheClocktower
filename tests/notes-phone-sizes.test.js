@@ -33,10 +33,29 @@ test("tags, seat picker actions and icon buttons are 44px high on a phone", () =
     .flatMap(([selector]) => selector.split(",").map((each) => each.trim()));
   for (const selector of [
     ".note-tag",
-    ".note-icon-button",
     ".notes-seat-picker-action",
   ]) {
     assert.ok(tall.includes(selector), selector);
+  }
+  // 横过来的手机比 720px 宽，也要点得到：在哪里都这么高。
+  assert.ok(readSizes("notes/layout.css")(".note-icon-button") >= 44);
+});
+
+test("the narrowest phone keeps the buttons of the bar 44px wide; 清空 above the seats is as wide", () => {
+  const block = /@media \(max-width: 347px\) \{\n([\s\S]*?)\n\}/.exec(read("notes/game.css"))[1];
+  assert.doesNotMatch(block, /[\s;{]width:/, "nothing in the bar is narrower than elsewhere");
+  // What the name of the phase gives to the steps on both sides leaves 44px of it.
+  const overlap = Number(/margin-inline: -(\d+)px/.exec(block)[1]);
+  assert.ok(Number(/min-width: (\d\d+)px/.exec(block)[1]) - 2 * overlap >= 44);
+  assert.ok(readSizes("notes/chrome.css")(".notes-icon-button", "width") >= 44);
+  assert.ok(readSizes("notes/story.css")(".story-setup-hint button", "min-width") >= 44);
+});
+
+test("the field of 提醒标记 looks like every other field", () => {
+  const rules = [...read("notes/layout.css").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector]) => selector.split(",").map((each) => each.trim()));
+  for (const suffix of ["", ":focus"]) {
+    const shared = rules.find((selectors) => selectors.includes(".note-field input" + suffix));
+    assert.ok(shared.includes(".story-field > input" + suffix));
   }
 });
 

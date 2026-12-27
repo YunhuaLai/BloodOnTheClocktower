@@ -10,16 +10,19 @@ import { phases, label } from "./history.js";
 import { matchTruth, publicRow } from "./report-data.js";
 import { firstSeat, renderChart, renderIdentities, renderOutcome, renderPhases, renderTurns, renderVoteList } from "./report-render.js";
 
-function chart(canvas,rows,seat,publicOnly) {
+/** 导出的图片。 */
+export function chart(canvas,rows,seat,publicOnly) {
   const ctx = canvas.getContext("2d");
+  // 画布没挂在页面上，sans-serif 不会按页面的语言选中文字体：直接用页面的字体。
+  const { fontFamily } = getComputedStyle(document.body);
   canvas.width = 1000;
   canvas.height = 550;
   ctx.fillStyle = "#faf9f5";
   ctx.fillRect(0,0,1000,550);
   ctx.fillStyle = "#202831";
-  ctx.font = "bold 31px sans-serif";
+  ctx.font = "bold 31px " + fontFamily;
   ctx.fillText((publicOnly ? "公开复盘" : "玩家复盘") + " · " + seat + "号座位",54,57);
-  ctx.font = "22px sans-serif";
+  ctx.font = "22px " + fontFamily;
   ctx.fillText("当前引擎重算 · 解释成本加权占比 · 缺失阶段留空",54,95);
   const x = i => rows.length === 1 ? 510 : 112 + i * 810 / (rows.length-1);
   for (const [field,color,title,offset] of [["demon","#ac3443","恶魔",114],["evil","#245c9c","邪恶",310]]) {
@@ -40,7 +43,7 @@ function chart(canvas,rows,seat,publicOnly) {
     });
   }
   ctx.fillStyle = "#354151";
-  ctx.font = "19px sans-serif";
+  ctx.font = "19px " + fontFamily;
   ctx.fillText("100%",36,176); ctx.fillText("50%",46,291); ctx.fillText("0%",58,405);
   ctx.fillText("可行数",12,484);
   ctx.textAlign = "center";
