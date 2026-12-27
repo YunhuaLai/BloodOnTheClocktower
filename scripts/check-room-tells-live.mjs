@@ -3,7 +3,7 @@
 // 玩家建对局、换座后更新、再点一次打开原来的，登录着账号的手机，和小队对局。从仓库根目录运行，先 npm run build。
 //   node scripts/check-room-tells-live.mjs [存放截图的目录]
 import assert from "node:assert/strict";
-import { badge, button, claim, covers, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, requests, says, seatRow, shoot, step, swap } from "./lib/room-live.mjs";
+import { badge, button, claim, covers, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, requests, says, seatRow, shoot, step, swap, tapBeforeOnline } from "./lib/room-live.mjs";
 
 const [SEATS, LETTERS, TELLS] = ["20261224000000_room_seats.sql", "20261225000000_room_letters.sql", "20261226000000_room_notes_tells.sql"];
 const HOST = 1, MEMBERS = [11, 12, 13, 14, 15];
@@ -223,6 +223,8 @@ await live(SEATS, async (origin) => {
   await phoneA.waitForTimeout(2500);
   const height = async (page) => (await card(page).boundingBox()).height;
   assert.deepEqual(await covers(phoneA), await covers(phones[2]), "没打开时一模一样");
+  await Promise.all([phoneA, phones[2]].map((page) => tapBeforeOnline(page, "tells")));
+  assert.deepEqual(await covers(phoneA), await covers(phones[2]), "点开着等到连上：收到过没有，都一样遮住");
   await phones[2].locator("[data-tells-tap]").click();
   await says(card(phones[2]), "说书人还没有发过内容");
   const before = await height(phones[2]);

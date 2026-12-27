@@ -681,6 +681,143 @@ test("刚切回来就按住：连上以后换成内容，之后才算看过", as
   assert.match(page.data("tells-card").innerHTML, new RegExp(TOLD));
 });
 
+// 身份和夜间信息两块，规则一样。
+const ROLE = { id: "r", kind: "role", slot: "", again: false, seen: false, content: { name: "小恶魔", type: "demon", alignment: "evil", ability: "" } };
+const BLOCKS = [["letter", ROLE, /小恶魔/], ["tells", tell("a", TOLD), new RegExp(TOLD)]];
+/** 一块上的动作和看得见的样子。look：下一次看，不拨点开以后 30 秒的计时。 */
+function blockOf(page, name) {
+  const [section, card, holder, tap] = ["", "-card", "-hold", "-tap"].map((part) => page.data(name + part));
+  Object.assign(card, { hidden: true, innerHTML: '<p class="room-letter-covered">已遮住</p>' }); // 网页里一开始写着的
+  tap.textContent = "点一下显示";
+  return {
+    card, tap,
+    open: (by) => (by === "hold" ? holder.onpointerdown({ button: 0, pointerId: 1 }) : tap.onclick()),
+    release: () => holder.onpointerup(),
+    looks: () => [section, card, holder, tap].map(({ hidden, disabled, textContent, innerHTML }) => ({ hidden, disabled, textContent, innerHTML })),
+    seen: () => page.room.calls.flatMap(({ payload }) => payload?.seen || []),
+    async look() {
+      await page.settle(); // 可能正在告诉说书人看过了
+      const [id, { callback }] = [...page.polls].find(([, { ms }]) => ms !== 30000);
+      page.polls.delete(id);
+      callback();
+      await page.settle();
+    },
+  };
+}
+
+test("刚连上时：按住的就地换成内容，点开的自己遮住；有没有内容的手机一样，没显示过的不算看过", async (t) => {
+  for (const [name, letter, content] of BLOCKS) {
+    const covered = [];
+    for (const letters of [[letter], []]) {
+      const page = await openPhone(t, () => letters);
+      const block = blockOf(page, name);
+      const before = block.looks();
+      let go;
+      page.room.answers.state = async () => {
+        await new Promise((resolve) => { go = resolve; });
+        return { mine: phone.seat(1), letters };
+      };
+      const back = async () => { await page.show(true); await page.show(false); };
+
+      await back();
+      block.open("tap");
+      assert.match(block.card.innerHTML, /正在重新连接/);
+      let focused = 0;
+      block.tap.focus = () => { focused += 1; };
+      document.activeElement = block.card;
+      go();
+      await page.settle();
+      covered.push([block.looks(), focused]);
+      assert.deepEqual(block.looks(), before, "和没打开过的一样");
+      assert.deepEqual(block.seen(), [], "没显示过，不算看过");
+      block.open("tap");
+      assert.match(block.card.innerHTML, letters.length ? content : /还没有发过内容/);
+      await page.settle();
+      block.tap.onclick();
+      assert.deepEqual(block.looks(), before);
+
+      go();
+      await page.settle();
+      await back();
+      block.open("hold");
+      go();
+      await page.settle();
+      assert.match(block.card.innerHTML, letters.length ? content : /还没有发过内容/, "按住的就地换");
+      block.release();
+      assert.deepEqual(block.looks(), before);
+    }
+    assert.deepEqual(covered[0], covered[1], `${name}：两台手机遮住的样子和焦点一样`);
+  }
+});
+
+test("开着时送到：按住的就地换成内容；点开的画面不变，不算看过，再点一次或者按住才有", async (t) => {
+  for (const [name, letter, content] of BLOCKS) {
+    for (const by of ["hold", "tap", "tap, then hold"]) {
+      let letters = [];
+      const page = await openPhone(t, () => letters);
+      const block = blockOf(page, name);
+      const before = block.looks();
+      block.open(by === "hold" ? "hold" : "tap");
+      const empty = block.looks();
+      letters = [letter];
+      await block.look();
+      await block.look();
+      if (by !== "hold") {
+        assert.deepEqual(block.looks(), empty, `${name}：画面不变`);
+        assert.deepEqual(block.seen(), []);
+        if (by === "tap") {
+          block.tap.onclick();
+          assert.deepEqual(block.looks(), before, "遮住以后和没收到过的一样");
+          block.open("tap");
+        } else block.open("hold");
+      }
+      assert.match(block.card.innerHTML, content, `${name} ${by}`);
+      await page.settle();
+      assert.ok(block.seen().includes(letter.id));
+    }
+  }
+});
+
+test("点开着时送到又撤回：没显示过的，画面从头到尾不变", async (t) => {
+  for (const [name, letter] of BLOCKS) {
+    let letters = [];
+    const page = await openPhone(t, () => letters);
+    const block = blockOf(page, name);
+    block.open("tap");
+    const empty = block.looks();
+    for (letters of [[letter], [{ ...letter, id: "z" }], []]) {
+      await block.look();
+      assert.deepEqual(block.looks(), empty, name);
+    }
+    assert.deepEqual(block.seen(), []);
+  }
+});
+
+test("点开着夜间信息：新的不写上去也不算看过，撤回的马上消失；写着的全换掉了就遮住", async (t) => {
+  let letters = [tell("a", "第一条"), tell("b", "第二条")];
+  const page = await openPhone(t, () => letters);
+  const block = blockOf(page, "tells");
+  block.open("tap");
+  const both = block.card.innerHTML;
+  letters = [...letters, tell("c", "第三条")];
+  await block.look();
+  assert.equal(block.card.innerHTML, both);
+  letters = letters.slice(1);
+  await block.look();
+  assert.match(block.card.innerHTML, /第二条/);
+  assert.doesNotMatch(block.card.innerHTML, /第一条|第三条/);
+  await block.look();
+  assert.deepEqual([...new Set(block.seen())].sort(), ["a", "b"]);
+  letters = [letters[1]];
+  await block.look();
+  assert.deepEqual([block.card.hidden, block.tap.textContent], [true, "点一下显示"], "改了再发：遮住，等他再点");
+  block.open("tap");
+  assert.match(block.card.innerHTML, /第三条/);
+  letters = [];
+  await block.look();
+  assert.match(block.card.innerHTML, /还没有发过内容/);
+});
+
 test("切到后台之后回答才到：内容不留在内存里，也不显示；回来重新取", async (t) => {
   const letters = [{ id: "r", kind: "role", slot: "", again: false, seen: false, content: { name: "厨师", type: "townsfolk", alignment: "good", ability: "" } }, tell("a", TOLD)];
   const page = await openPhone(t, () => letters);

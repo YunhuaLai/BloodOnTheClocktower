@@ -3,7 +3,7 @@
 // 没更新的旧手机、遮住笔记。从仓库根目录运行，先 npm run build。
 //   node scripts/check-room-letters-live.mjs [存放截图的目录]
 import assert from "node:assert/strict";
-import { badge, button, chooseMore, claim, covers, device, fits, hostButton, link, live, migrate, missing, newGame, open, requests, says, seatRow, shoot, step } from "./lib/room-live.mjs";
+import { away, badge, button, chooseMore, claim, covers, device, fits, hostButton, link, live, migrate, missing, newGame, open, requests, says, seatRow, shoot, step, tapBeforeOnline } from "./lib/room-live.mjs";
 
 const MIGRATION = "20261225000000_room_letters.sql";
 const HOST = 1;
@@ -238,15 +238,13 @@ await live(MIGRATION, async (origin) => {
   // 切到后台：遮住，忘掉；回来重新取
   await tap(phoneE).click();
   await says(card(phoneE), "占卜师");
-  const away = (hidden) => phoneE.evaluate((hidden) => {
-    Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
-    document.dispatchEvent(new Event("visibilitychange"));
-  }, hidden);
-  await away(true);
+  await away(phoneE, true);
   await covered(phoneE, ["占卜师"]);
   await unmoved(phoneE, "切到后台也不变");
   assert.match(await read(phoneE), /^正在重新连接，连上后可以看身份。$/, "内容已经忘掉了");
-  await away(false);
+  await tapBeforeOnline(phoneE, "letter");
+  await covered(phoneE, ["占卜师"]);
+  await unmoved(phoneE, "点开着等到连上，也不变");
   await tap(phoneE).click();
   await says(card(phoneE), "占卜师");
   await tap(phoneE).click();

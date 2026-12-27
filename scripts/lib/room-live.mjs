@@ -178,6 +178,32 @@ export async function device({ n = 0, width = 375, dark = false } = {}) {
   return context;
 }
 
+/** 手机切到后台，或者回来。 */
+export const away = (page, isHidden) => page.evaluate((hidden) => {
+  Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+  document.dispatchEvent(new Event("visibilitychange"));
+}, isHidden);
+/** 切走再回来，网还没通就点开一块（letter 或 tells），放着不动，等网通：没显示过的不会自己出现，卡片自己遮住。 */
+export async function tapBeforeOnline(page, name) {
+  const cut = (route) => route.abort();
+  const rooms = (url) => url.pathname.includes("/rpc/notes_room");
+  const card = page.locator(`[data-${name}-card]`);
+  await page.route(rooms, cut);
+  await away(page, true);
+  await away(page, false);
+  await page.locator(`[data-${name}-tap]`).click();
+  await says(card, "正在重新连接");
+  await page.evaluate((selector) => { // 记下它显示过的每一样
+    const node = document.querySelector(selector);
+    window.shownOnCard = [node.textContent];
+    new MutationObserver(() => window.shownOnCard.push(node.textContent)).observe(node, { childList: true });
+  }, `[data-${name}-card]`);
+  await page.unroute(rooms, cut);
+  await card.waitFor({ state: "hidden" });
+  await page.waitForTimeout(2500);
+  assert.deepEqual([...new Set((await page.evaluate(() => window.shownOnCard)).slice(1))], ["已遮住"], "连上以后只是遮住");
+}
+
 let shots = 0;
 export async function shoot(page, name, full = true) {
   if (!SHOTS) return;
