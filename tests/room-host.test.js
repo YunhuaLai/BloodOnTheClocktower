@@ -20,12 +20,13 @@ test("开房：座位表带着玩家标识发出去，按钮上看得到在同�
   assert.equal(seats.hidden, false);
   assert.equal(seats.querySelector("h3").textContent, "座位 · 已认领 1/7");
   const rows = seats.querySelector("ul").innerHTML;
-  assert.match(rows, /1 号 · 甲[\s\S]*匿名认领[\s\S]*data-release="claim-1"[\s\S]*2 号 · 乙[\s\S]*未认领/);
-  assert.equal(rows.match(/data-release/g).length, 1, "没人认领的座位不用释放");
+  assert.match(rows, /data-seat-open="claim-1"[^>]*aria-label="1 号 · 甲，已到"[\s\S]*aria-label="2 号 · 乙，未认领"/);
+  assert.equal(rows.match(/data-seat-open/g).length, 1, "没人认领的座位没有可以点开的");
+  assert.match(page.openSeat("claim-1").innerHTML, /1 号 · 甲[\s\S]*匿名认领[\s\S]*释放/);
 
   // 重画页面后按钮上的字还在。
   await page.draw();
-  assert.match(page.app.innerHTML, /data-notes-action="host-room"[^>]*>多人房间 · 同步中 1\/7</);
+  assert.match(page.app.innerHTML, /data-notes-action="host-room"[^>]*>(?:<span>)?多人房间(?:<\/span>)?<small data-room-state>同步中 1\/7</);
 });
 
 test("换座后马上按新的座位表再发一次；没有变化时只发心跳", async (t) => {
@@ -50,10 +51,9 @@ test("释放和停止认领：释放前确认，名单按服务器的回答更�
   Object.assign(page.server.seats[1], { claim: "claim-2", team: true });
   await page.press();
   const seats = page.panel().querySelector("[data-seats]");
-  assert.match(seats.querySelector("ul").innerHTML, /小队成员本人/);
-  const release = () => seats.querySelector("ul").onclick({ target: { closest: (selector) => (selector === "[data-release]" ? { dataset: { release: "claim-2" } } : null) } });
+  assert.match(page.openSeat("claim-2").innerHTML, /小队成员本人/);
+  const release = () => page.pressRow("release", "claim-2");
 
-  page.dialogs.length = 0;
   global.confirm = () => false;
   release();
   await settle();
@@ -375,7 +375,7 @@ test("换了账号就停发，哪怕新账号里有同一局", async (t) => {
   assert.equal(page.button.textContent, "多人房间");
 });
 
-test("状态没变就不重写，读屏软件不会每两秒念一遍；「收起」单独放在面板最后", async (t) => {
+test("状态没变就不重写，读屏软件不会每两秒念一遍；「收起」一直在面板最上面", async (t) => {
   const page = await openHost(t);
   await page.press();
   const status = page.panel().querySelector("p");
@@ -387,7 +387,7 @@ test("状态没变就不重写，读屏软件不会每两秒念一遍；「收�
   page.current().players[0].name = "改名";
   await page.tick();
   assert.deepEqual([writes, text], [1, "同步失败，正在重试。请检查网络和云端配置。"]);
-  assert.match(page.panel().innerHTML, /<div class="room-panel-end"><button type="button" data-hide-room>收起<\/button><\/div>$/);
+  assert.match(page.panel().innerHTML, /^<header class="room-head">\s*<button[^>]*data-hide-room aria-label="收起">/);
 });
 
 test("刷新后回到有房间的那一局：正开着的才算，遮着的笔记还是遮着", async (t) => {

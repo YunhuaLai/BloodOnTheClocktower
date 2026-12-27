@@ -58,7 +58,7 @@ await live("3", async (origin) => {
   // ------------------------------------------------------------------ 公开举手
   await button(st, "收起").click();
   await toPhase(st, "day", 1);
-  await st.locator('.notes-tab[data-tab="timeline"]').first().click();
+  await tab(st, "timeline");
   await says(panel(st), "手机举手：只有你看得到");
   await fits(st, "[data-room-votes]");
   await shoot(st, "desk-360-light-hands-private", false);

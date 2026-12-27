@@ -146,7 +146,7 @@ async function openHost(t, { old = false, letters = false, tells = false, votes 
   });
 
   // What the page draws on: the button in the notes and the panel.
-  const element = () => ({ textContent: "", innerHTML: "", value: "", hidden: false, disabled: false, dataset: {}, focus() {}, select() {}, add() {}, append() {}, replaceChildren() {} });
+  const element = () => ({ textContent: "", innerHTML: "", value: "", hidden: false, disabled: false, dataset: {}, focus() {}, select() {}, add() {}, append() {}, replaceChildren() {}, setAttribute() {}, querySelectorAll: () => [] });
   const dialogs = [];
   global.document.createElement = () => {
     const nodes = new Map();
@@ -262,7 +262,10 @@ async function openHost(t, { old = false, letters = false, tells = false, votes 
       return reply(200, { room: CODE, open: server.open, seats: server.seats });
     },
   });
-  const button = { dataset: { gameId: page.current().id }, textContent: "" };
+  // 按钮上的状态写在它里面的 [data-room-state]；合起来念：「多人房间 · 同步中 5/9」。
+  const state = { textContent: "" };
+  const button = { dataset: { gameId: page.current().id }, querySelector: () => state,
+    get textContent() { return "多人房间" + (state.textContent && " · " + state.textContent); } };
   // 向导里「发到他手机」那一行：不重画整页，只换它自己。
   const PHONE = /(data-guide-phone>)([\s\S]*?)(<\/div>)/;
   const phoneLine = {
@@ -287,6 +290,14 @@ async function openHost(t, { old = false, letters = false, tells = false, votes 
     querySelectorAll: () => [],
   }));
   global.document.querySelectorAll = (selector) => (selector.includes("host-room") ? [button] : selector === "[data-room-votes]" ? voteSlots() : []);
+  // 点开名单上的一座，返回那个框（host-seat.js）；点不开是 null。
+  function openSeat(claim) {
+    const isSeat = (dialog) => dialog?.open && dialog.className?.includes("room-seat-box");
+    dialogs.filter(isSeat).forEach((dialog) => dialog.querySelector("[data-seat-close]").onclick());
+    dialogs[0].querySelector("[data-seats]").querySelector("ul").onclick({ target: { closest: (selector) =>
+      (selector === "[data-seat-open]" && claim ? { dataset: { seatOpen: claim } } : null) } });
+    return isSeat(dialogs.at(-1)) ? dialogs.at(-1) : null;
+  }
   const session = new Map();
   global.sessionStorage = { getItem: (key) => session.get(key) ?? null, setItem: (key, value) => session.set(key, String(value)), removeItem: (key) => session.delete(key) };
   server.seats = page.current().players.map(({ id, seat, name }) => ({ player: id, seat, name }));
@@ -312,13 +323,25 @@ async function openHost(t, { old = false, letters = false, tells = false, votes 
     // 一个标签页说自己还会发多久，毫秒。
     liveFor: (name) => Number(storage.getItem(`${pageKey}:${name}`)) - now,
     panel: () => dialogs.at(-1),
-    // 名单上某一座的那一段。
-    row: (seat) => dialogs[0].querySelector("[data-seats]").querySelector("ul").innerHTML.split("<li>").find((part) => part.includes(`>${seat} 号`)),
-    pressRow: async (action, claim) => {
-      dialogs[0].querySelector("[data-seats]").querySelector("ul").onclick({ target: { closest: (selector) =>
-        (selector === "[data-letter]" ? { dataset: { letter: action, claim } } : null) } });
+    openSeat,
+    /** 名单上某一座点开以后写着什么：发送情况、说明和看得到的按钮。没有人的座位点不开，是空的。 */
+    row(seat) {
+      const cell = dialogs[0].querySelector("[data-seats]").querySelector("ul").innerHTML.split("<li>").find((part) => part.includes(`<b>${seat}</b>`));
+      const box = openSeat(cell.match(/data-seat-open="([^"]*)"/)?.[1]);
+      if (!box) return "";
+      const [letter, waiting, send, recall] = ["[data-seat-letter]", "[data-seat-waiting]", "[data-seat-send]", "[data-seat-recall]"].map((selector) => box.querySelector(selector));
+      const text = [letter.hidden ? "" : `${letter.className}">${letter.textContent}<`, waiting.hidden ? "" : "请他刷新页面；还不行就当面给他看", send.hidden ? "" : `[${send.textContent}]`, recall.hidden ? "" : "[撤回]"].join("");
+      box.querySelector("[data-seat-close]").onclick();
+      return text;
+    },
+    /** 点开一座，按里面的按钮：send、recall、release。藏着的按不到。 */
+    async pressRow(action, claim) {
+      const press = openSeat(claim)?.querySelector(`[data-seat-${action}]`);
+      if (press && !press.hidden) press.onclick();
       await settle();
     },
+    /** 点开的那个座位里写的结果。 */
+    seatSaid: () => dialogs.findLast((dialog) => dialog.className?.includes("room-seat-box"))?.querySelector("[data-seat-result]").textContent,
     calls: () => server.calls.map((call) => call.name + ":" + call.action),
     async press() {
       page.tap("host-room");

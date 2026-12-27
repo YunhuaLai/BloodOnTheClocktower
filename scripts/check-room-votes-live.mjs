@@ -4,7 +4,7 @@
 // 误点入夜再撤销、换标签页、断网记入后关掉、晚到的旧举手、改为手动记以后又连上、回看以前的白天、断网过夜、两台设备经云同步合并、导入备份、删掉再从云端恢复。从仓库根目录运行，先 npm run build。
 //   node scripts/check-room-votes-live.mjs [存放截图的目录]
 import assert from "node:assert/strict";
-import { badge, button, claim, cloud, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, requests, seatRow, shoot, step, swap } from "./lib/room-live.mjs";
+import { badge, button, claim, cloud, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, requests, seatSays, shoot, step, swap, tab } from "./lib/room-live.mjs";
 
 const [SEATS, LETTERS, TELLS, VOTES] = ["20261224000000_room_seats.sql", "20261225000000_room_letters.sql", "20261226000000_room_notes_tells.sql", "20261227000000_room_votes.sql"];
 const HOST = 1;
@@ -34,7 +34,6 @@ const inGame = (page, run, arg = null) => page.evaluate(`(async () => {
 })()`);
 const lines = (page, day = 1) => inGame(page, (game, day) => (game.dayRecords.find((record) => record.dayNumber === day)?.nominations || [])
   .map(({ nominatorSeat, nomineeSeat, voterSeats }) => `${nominatorSeat}→${nomineeSeat}:${[...voterSeats].sort().join()}`), day);
-const tab = (page, name) => page.locator(`.notes-tab[data-tab="${name}"]`).first().click();
 /** 等圆桌上写着这些字。 */
 const onBoard = (page, text) => page.waitForFunction((text) => document.querySelector(".public-board svg")?.textContent.includes(text), text);
 async function nominate(page, label) {
@@ -158,7 +157,7 @@ await live(SEATS, async (origin) => {
     await claim(phones[number], `${number} 号 · ${name}`);
     await badge(phones[number], name);
   }
-  await seatRow(st, "8 号 · 辛").getByText("匿名认领").waitFor();
+  await seatSays(st, "8 号 · 辛", "匿名认领");
   await button(st, "收起").click();
   await tab(st, "timeline");
   await st.setViewportSize({ width: 360, height: 780 });
@@ -296,8 +295,6 @@ await live(SEATS, async (origin) => {
   await says(panel(st).locator("h4"), "流放举手：2号 → 8号 辛");
   await says(chip(st, 4), "手动 · 计票");
   await st.setViewportSize({ width: 1280, height: 780 });
-  if (await st.locator('.notes-tab[data-tab="seats"]').count()) await tab(st, "seats");
-  await st.locator(".notes-swap").first().waitFor({ state: "attached" });
   await swap(st, 1, 7);
   await tab(st, "timeline");
   await badge(phoneA, "7 号");
@@ -561,7 +558,7 @@ await live(SEATS, async (origin) => {
   cloud.on = true;
   const ok = async (page) => assert.deepEqual(await sync(page), { error: "", conflicts: 0 });
   const home = async (page) => {
-    if (await page.locator('.notes-tab[data-tab="storyteller"]').count()) await tab(page, "storyteller");
+    await tab(page, "storyteller");
     await page.locator('[data-notes-action="go-home"]').first().evaluate((node) => node.click());
     await page.locator('[data-notes-action="new-game"]').first().waitFor();
   };

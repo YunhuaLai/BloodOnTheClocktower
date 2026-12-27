@@ -203,7 +203,7 @@ function renderTell({ text }, number, plan) {
     <p>他的手机不会响也不会亮，要自己打开房间页看；锁着屏的，打开之后才收到。夜里看手机会露出亮光，可以等天亮后请所有人一起看。</p>
     <p role="status" data-letters-result></p>
     <div class="room-panel-end"><p id="room-tell-left" data-letters-left></p>
-      <button type="button" data-letters-send aria-describedby="room-tell-left"></button>
+      <button type="button" class="is-main" data-letters-send aria-describedby="room-tell-left"></button>
       <button type="button" data-letters-cancel>取消</button></div>`;
 }
 

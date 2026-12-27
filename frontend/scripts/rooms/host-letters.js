@@ -97,7 +97,7 @@ export function planLetters(seats, letters, game, only = "") {
     const letter = letters.get(seat.claim);
     const { sent, sure } = letter || {};
     if (reading.problem) plan.blocked.push({ seat, ...reading });
-    else if (!only && sent && !letterState(letter, reading).resend) plan.done.push(seat);
+    else if (!only && sent && !letterState(letter, reading).resend) plan.done.push({ ...seat, state: letterState(letter, reading).text });
     else plan.items.push({ seat, ...reading, isUnsure: sure !== true, again: Boolean(sent),
       // 选好了才发：对得上人、阵营也没有疑问的，先替说书人选上。
       chosen: reading.choices || sure !== true ? "" : "yes" });
@@ -153,11 +153,20 @@ function renderPlan({ items, blocked, unclaimed, done }) {
     ${ready.length ? `${first.length ? "<h3>会发给这些座位</h3>" : ""}<ul>${ready.join("")}</ul>` : ""}
     ${first.length || ready.length ? "" : "<p><b>没有要发的座位。</b></p>"}
     ${unclaimed.length ? `<h3>还没认领，请当面给他们看</h3><p>${names(unclaimed)}</p>` : ""}
-    ${done.length ? `<h3>已经发过，没有改动</h3><p>${names(done)}</p>` : ""}
+    ${done.length ? `<h3>已经发过，没有改动</h3><ul>${done.map((seat) => `<li class="room-send-done"><b>${html(seatName(seat))}</b> <span data-letter-state="${html(seat.claim)}">${seat.state}</span></li>`).join("")}</ul>` : ""}
     <p role="status" data-letters-result></p>
     <div class="room-panel-end"><p id="room-send-left" data-letters-left></p>
-      <button type="button" data-letters-send aria-describedby="room-send-left"></button>
+      <button type="button" class="is-main" data-letters-send aria-describedby="room-send-left"></button>
       <button type="button" data-letters-cancel>取消</button></div>`;
+}
+
+/** 核对框开着时，谁收到了、谁看过了照样跟着变。seats 和 states 一一对应，states 的一项是 letterState 的回答。 */
+export function paintStates(seats, states) {
+  if (!states.length) return;
+  for (const node of document.querySelectorAll(".room-send [data-letter-state]")) {
+    const state = states[seats.findIndex((seat) => seat.claim === node.dataset.letterState)];
+    if (state && node.textContent !== state.text) node.textContent = state.text;
+  }
 }
 
 /** 选好了的座位要发的内容。看到的就是要发的：打开之后魔典再改，也不会悄悄换成别的。 */

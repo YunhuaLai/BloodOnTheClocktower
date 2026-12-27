@@ -4,7 +4,7 @@
 // 从仓库根目录运行，先 npm run build。
 //   node scripts/check-room-push-live.mjs [存放截图的目录]
 import assert from "node:assert/strict";
-import { badge, button, claim, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, relay, says, seatRow, shoot, step, swap } from "./lib/room-live.mjs";
+import { badge, button, claim, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, relay, says, seatIs, seatPress, shoot, step, swap } from "./lib/room-live.mjs";
 import { asks, lobby, soon, sqlOf, status, sum, table, waiting, watch } from "./lib/room-push-live.mjs";
 
 const OLDER = ["20261224000000_room_seats.sql", "20261225000000_room_letters.sql", "20261226000000_room_notes_tells.sql", "20261227000000_room_votes.sql"];
@@ -67,7 +67,7 @@ await live(OLDER[0], async (origin) => {
   const phoneB = watch(await open(await device({ width: 360, dark: true })));
   await phoneB.goto(url);
   await phoneB.locator("[data-pick] select").waitFor();
-  await soon("认领", () => claim(phoneB, "2 号 · 乙"), () => says(seatRow(st, "2 号 · 乙"), "匿名认领"), () => badge(phoneB, "乙"));
+  await soon("认领", () => claim(phoneB, "2 号 · 乙"), () => seatIs(st, "2 号 · 乙", "已到"), () => badge(phoneB, "乙"));
   await soon("换座", async () => { await button(st, "收起").click(); await swap(st, 1, 2); }, () => badge(phoneA, /2 号.*甲/), () => badge(phoneB, /1 号.*乙/));
   const [a, b] = [await linesOf(phoneA), await linesOf(phoneB)];
   assert.deepEqual([a.length, b.length, new Set([...a, ...b]).size], [2, 2, 3], "都听房间的，另听自己那一个");
@@ -81,10 +81,10 @@ await live(OLDER[0], async (origin) => {
   // ------------------------------------------------------------------ 释放、重新认领：听的频道跟着换
   await hostButton(st).click();
   const [own] = b.filter((topic) => !a.includes(topic));
-  await soon("释放", () => seatRow(st, "1 号 · 乙").getByRole("button", { name: /释放/ }).click(), () => says(phoneB.locator("body"), "说书人已把你移出座位"));
+  await soon("释放", () => seatPress(st, "1 号 · 乙", /释放/), () => says(phoneB.locator("body"), "说书人已把你移出座位"));
   await phoneB.waitForTimeout(300);
   assert.deepEqual([(await linesOf(phoneB)).length, (await linesOf(phoneB)).includes(own)], [1, false]);
-  await soon("重新认领", () => claim(phoneB, "3 号 · 丙"), () => says(seatRow(st, "3 号 · 丙"), "匿名认领"));
+  await soon("重新认领", () => claim(phoneB, "3 号 · 丙"), () => seatIs(st, "3 号 · 丙", "已到"));
   await phoneB.waitForTimeout(300);
   assert.deepEqual([(await linesOf(phoneB)).length, (await linesOf(phoneB)).includes(own)], [2, false], "新的一次认领，新的频道");
   relay.sent.length = 0;
@@ -121,9 +121,9 @@ await live(OLDER[0], async (origin) => {
   await relay.cut();
   await says(about(st), "实时更新没有连上，改为每隔几秒看一次");
   await button(phoneB, "退出座位").click();
-  await says(seatRow(st, "3 号 · 丙"), "未认领");
+  await seatIs(st, "3 号 · 丙", "未认领");
   await claim(phoneB, "3 号 · 丙");
-  await says(seatRow(st, "3 号 · 丙"), "匿名认领");
+  await seatIs(st, "3 号 · 丙", "已到");
   await fits(st);
   await shoot(st, "desk-1280-no-push", false);
   relay.isFull = false;

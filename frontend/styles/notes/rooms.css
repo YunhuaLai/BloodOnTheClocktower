@@ -1,0 +1,459 @@
+/* 说书人的多人房间：面板、点开的座位，和发出去之前的核对框。Imported by styles/notes.css.
+   玩家手机和公共屏幕的样式在 storyteller.css。 */
+
+dialog:is(.room-panel, .room-send) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  color: var(--ink);
+  background: var(--paper);
+  border: 0;
+  border-radius: 0;
+  font-size: 16px;
+  scroll-padding-block: 64px 90px;
+}
+
+dialog:is(.room-panel, .room-send)[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog:is(.room-panel, .room-send)::backdrop {
+  background: var(--backdrop);
+}
+
+/* 核对框、夜间信息和点开的座位写着谁收到过：后面的面板连二维码一起收起来。 */
+.room-panel:has(~ .room-send[open]) {
+  visibility: hidden;
+}
+
+:is(.room-panel, .room-send) :is(h2, h3, p, ul) {
+  max-width: none;
+  margin: 0;
+}
+
+:is(.room-panel, .room-send) h2 {
+  font-size: 25px;
+  line-height: 1.3;
+}
+
+:is(.room-panel, .room-send) h3 {
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+:is(.room-panel, .room-send) :is(h2, h3):focus {
+  outline: none;
+}
+
+:is(.room-panel, .room-send) p {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+:is(.room-panel, .room-send) :is(p[role="status"], .account-leaving):empty {
+  display: none;
+}
+
+:is(.room-panel, .room-send) ul {
+  padding: 0;
+  list-style: none;
+}
+
+/* 按钮：平常的一圈边，最要紧的填金色。 */
+:is(.room-panel, .room-send) button:not(.notes-icon-button, .notes-text-button) {
+  min-width: 0;
+  margin: 0;
+  min-height: 48px;
+  padding: 4px 12px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+:is(.room-panel, .room-send) button:not(.notes-icon-button, .notes-text-button):hover:enabled {
+  border-color: var(--gold);
+}
+
+:is(.room-panel, .room-send) button.is-main:not(:disabled) {
+  color: var(--on-gold);
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+:is(.room-panel, .room-send) button:not(.notes-icon-button, .notes-text-button):disabled {
+  color: var(--muted);
+  border-style: dashed;
+  border-color: var(--line);
+  cursor: default;
+}
+
+:is(.room-panel, .room-send) button[hidden] {
+  display: none;
+}
+
+:is(.room-panel, .room-send) :is(button, select, input, summary):focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+}
+
+:is(.room-panel, .room-send) :is(select, input:not([type="checkbox"])) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.room-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  min-height: 60px;
+  padding: 4px var(--page-gutter) 4px 4px;
+  background: var(--paper);
+}
+
+.room-head h2 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.room-body {
+  display: grid;
+  flex: 1 0 auto;
+  gap: 12px;
+  align-content: start;
+  padding: 0 0 18px;
+}
+
+.room-body > :not(section, ul) {
+  margin-inline: var(--page-gutter);
+}
+
+/* 二维码：底是白的，深色时手机才扫得出来。 */
+.room-panel img {
+  box-sizing: border-box;
+  justify-self: center;
+  width: min(236px, 60vw, 44vh);
+  height: auto;
+  border-radius: 6px;
+  image-rendering: pixelated;
+}
+
+.room-panel img[hidden] {
+  display: none;
+}
+
+.room-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.room-body > section {
+  display: grid;
+  gap: 10px;
+  padding: 14px var(--page-gutter) 0;
+  border-top: 1px solid var(--line);
+}
+
+.room-body > section[hidden] {
+  display: none;
+}
+
+.room-panel .room-lobby {
+  width: auto;
+  margin: 0;
+  padding-block: 14px;
+  background: var(--surface);
+  border: solid var(--gold);
+  border-width: 2px 0 0;
+  border-radius: 0;
+}
+
+.room-panel .room-lobby + .room-seats {
+  border-top: 0;
+}
+
+/* 谁到了：一格一个座位，虚线的还没有人 */
+.room-panel .room-seats ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  gap: 6px;
+}
+
+.room-panel .room-seats li {
+  display: grid;
+  min-width: 0;
+}
+
+.room-panel .room-seats li > * {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 66px;
+  padding: 4px 2px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  line-height: 1.3;
+}
+
+.room-panel .room-seats li > .is-empty {
+  color: var(--muted);
+  background: none;
+  border-style: dashed;
+}
+
+.room-seats li b {
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.room-seats li :is(span, small) {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room-seats li span:empty {
+  display: none;
+}
+
+.room-seats li small {
+  color: var(--muted);
+}
+
+.room-seats > .notes-text-button,
+.room-about > .notes-text-button {
+  justify-self: start;
+  margin-left: -4px;
+}
+
+.room-about label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.room-about [data-close-room]:enabled {
+  color: var(--red);
+}
+
+/* 底边的按钮：一直在屏幕最下面。只剩空的一条时不占地方。 */
+.room-panel-end {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+  padding: 10px var(--page-gutter) calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+
+.room-panel-end:not(:has(button:not([hidden]))) {
+  display: none;
+}
+
+.room-panel-end p {
+  flex: 1 1 100%;
+}
+
+:is(.room-panel, .room-send) .room-panel-end button {
+  flex: 1;
+  order: 1;
+  min-height: 54px;
+}
+
+/* 写在最前面，回车和读屏先到它；看上去在右边，跟别处一样。 */
+:is(.room-panel, .room-send) .room-panel-end .is-main {
+  flex: 1.6;
+  order: 2;
+}
+
+/* 核对框 */
+.room-send > :not(.room-head, .room-body, .room-panel-end) {
+  flex: none;
+  padding-inline: var(--page-gutter);
+}
+
+.room-send > h2 {
+  padding-block: 14px 4px;
+}
+
+.room-send > h3 {
+  padding-block: 18px 6px;
+}
+
+.room-send ul {
+  border-top: 1px solid var(--line);
+}
+
+.room-send > ul:not(.room-head) {
+  padding-inline: 0;
+}
+
+.room-send li {
+  display: grid;
+  gap: 6px;
+  padding: 8px var(--page-gutter);
+  border-bottom: 1px solid var(--line);
+}
+
+.room-send details li {
+  padding-inline: 0;
+}
+
+.room-send summary {
+  min-height: 48px;
+  padding-block: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.room-send .room-send-row {
+  gap: 12px;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.room-send .room-send-row > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.room-send .room-send-row input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+
+.room-send-by,
+.room-send-done span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.room-send li.room-send-done {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 48px;
+}
+
+.room-send .room-send-warn {
+  padding: 8px 12px;
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.room-send > .room-send-warn {
+  margin: 10px var(--page-gutter) 0;
+}
+
+.room-send .room-tell-text {
+  flex: none;
+  margin: 12px var(--page-gutter) 0;
+  padding: 14px;
+  background: var(--surface);
+  border: 0;
+  border-left: 3px solid var(--gold);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.room-send [data-letters-left] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.room-send [data-letters-left]:empty {
+  display: none;
+}
+
+.room-send [data-letters-result] {
+  padding-block: 10px;
+  color: var(--red);
+  font-weight: 700;
+}
+
+/* 点开的座位 */
+.room-seat-box .room-seat-letter {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.room-seat-box .room-seat-letter.is-changed {
+  color: var(--red);
+}
+
+.room-seat-box .room-seat-letter[hidden] {
+  display: none;
+}
+
+/* 横过来的手机：标题和按钮跟着内容走，不占住仅有的几行。 */
+@media (max-height: 480px) {
+  .room-head {
+    position: static;
+  }
+
+  .room-panel-end {
+    padding-block: 6px;
+  }
+
+  :is(.room-panel, .room-send) .room-panel-end button {
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 721px) {
+  dialog:is(.room-panel, .room-send) {
+    width: 480px;
+    height: auto;
+    min-height: min(560px, 88vh);
+    max-height: 88vh;
+    margin: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+}

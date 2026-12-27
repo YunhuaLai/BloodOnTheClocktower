@@ -3,7 +3,7 @@
 // 玩家建对局、换座后更新、再点一次打开原来的，登录着账号的手机，和小队对局。从仓库根目录运行，先 npm run build。
 //   node scripts/check-room-tells-live.mjs [存放截图的目录]
 import assert from "node:assert/strict";
-import { badge, button, claim, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, requests, says, seatRow, shoot, step, swap } from "./lib/room-live.mjs";
+import { badge, button, claim, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, requests, says, seatSays, shoot, step, swap } from "./lib/room-live.mjs";
 
 const [SEATS, LETTERS, TELLS] = ["20261224000000_room_seats.sql", "20261225000000_room_letters.sql", "20261226000000_room_notes_tells.sql"];
 const HOST = 1, MEMBERS = [11, 12, 13, 14, 15];
@@ -12,7 +12,7 @@ const TOLD = "你的邻座里有 1 名邪恶玩家";
 const count = (name) => missing.filter((item) => item === name).length;
 const guide = (page) => page.locator("[data-guide]");
 const line = (page) => page.locator("[data-guide-phone]");
-const box = (page) => page.locator("dialog.room-send");
+const box = (page) => page.locator("dialog.room-send:not(.room-seat-box)");
 const tells = (page) => page.locator("[data-tells]");
 const card = (page) => page.locator("[data-tells-card]");
 const own = (page) => page.locator("[data-own-open]");
@@ -126,7 +126,7 @@ await live(SEATS, async (origin) => {
     await claim(phones[number], `${number} 号 · ${name}`);
     await badge(phones[number], name);
   }
-  await seatRow(st, "6 号 · 己").getByText("匿名认领").waitFor();
+  await seatSays(st, "6 号 · 己", "匿名认领");
   for (const page of Object.values(phones)) await tells(page).waitFor();
   const looks = await Promise.all(Object.values(phones).map(looksOf));
   assert.equal(new Set(looks).size, 1);
@@ -242,7 +242,7 @@ await live(SEATS, async (origin) => {
 
   // 面板上只有一个按钮，几条写在它打开的框里
   await hostButton(st).click();
-  assert.equal(/条|夜间信息已|已看/.test((await st.locator("dialog .room-seats ul").innerText()).replace(/身份[^\n]*/g, "")), false);
+  assert.equal(/条|夜间|已看|已发|没收到/.test(await st.locator("dialog.room-panel .room-seats ul").evaluate((list) => list.outerHTML)), false);
   await button(st, "夜间信息").click();
   await says(box(st).locator("li"), "1 条，看过");
   await fits(st, ".room-tells");

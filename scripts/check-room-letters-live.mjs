@@ -3,7 +3,7 @@
 // 没更新的旧手机、遮住笔记。从仓库根目录运行，先 npm run build。
 //   node scripts/check-room-letters-live.mjs [存放截图的目录]
 import assert from "node:assert/strict";
-import { badge, button, claim, device, fits, hostButton, link, live, migrate, missing, newGame, open, requests, says, seatRow, shoot, step } from "./lib/room-live.mjs";
+import { badge, button, claim, device, fits, hostButton, link, live, migrate, missing, newGame, open, requests, says, seatBox, seatPress, seatSays, shoot, step } from "./lib/room-live.mjs";
 
 const MIGRATION = "20261225000000_room_letters.sql";
 const HOST = 1;
@@ -11,7 +11,7 @@ const count = (list, name) => list.filter((item) => item === name).length;
 const note = (page) => page.locator("[data-letter-note]");
 const card = (page) => page.locator("[data-letter-card]");
 const hold = (page) => page.locator("[data-letter-hold]");
-const confirmBox = (page) => page.locator("dialog.room-send");
+const confirmBox = (page) => page.locator("dialog.room-send:not(.room-seat-box)");
 const row = (page, name) => confirmBox(page).locator("li").filter({ hasText: name });
 
 /** 在说书人的魔典里改几个人，像在玩家编辑里改过一样。 */
@@ -38,14 +38,14 @@ async function assertHidden(page, words) {
   }, words);
   assert.deepEqual(found, { words: [], caches: [] });
 }
-/** 发完的那句话不用滚动就看得到，没有被「收起」挡住；焦点还在面板里。 */
+/** 发完的那句话不用滚动就看得到，没有被底下的按钮挡住；焦点还在面板里。 */
 async function inSight(page, text) {
   const said = page.getByText(text);
   await said.waitFor();
   await page.waitForTimeout(200);
   const { y, height } = await said.boundingBox();
-  const end = await page.locator("dialog.notes-room .room-panel-end").boundingBox();
-  assert.ok(y >= 0 && y + height <= end.y + 1, `${text}：${y}–${y + height}，「收起」在 ${end.y}`);
+  const end = await page.locator("dialog.room-panel .room-panel-end").boundingBox();
+  assert.ok(y >= 0 && y + height <= end.y + 1, `${text}：${y}–${y + height}，底下的按钮在 ${end.y}`);
   assert.equal(await page.evaluate(() => Boolean(document.activeElement.closest("dialog.notes-room"))), true, "焦点还在面板里");
 }
 /** 手指按住，移开一点再松开。 */
@@ -72,11 +72,14 @@ await live(MIGRATION, async (origin) => {
   await phoneA.goto(url);
   await claim(phoneA, "1 号 · 甲");
   await badge(phoneA, "甲");
-  await seatRow(st, "1 号 · 甲").getByText("匿名认领").waitFor();
+  await seatSays(st, "1 号 · 甲", "匿名认领");
   await st.waitForTimeout(6000);
   assert.deepEqual([count(missing, "notes_room_send"), count(missing, "notes_room_phone")], [1, 1], "每个页面只试一次");
   assert.equal(await button(st, "给大家发身份").isVisible(), false);
-  assert.equal(await st.locator("[data-letter]").count(), 0);
+  await st.locator('dialog.room-panel [aria-label^="1 号 · 甲，"]').click();
+  assert.equal(await seatBox(st).getByRole("button", { name: "发身份" }).isVisible(), false);
+  assert.equal(await seatBox(st).getByText("身份").count(), 0);
+  await seatBox(st).getByRole("button", { name: "返回多人房间" }).click();
   assert.equal(await phoneA.locator("[data-letter]").isVisible(), false);
   step("只有座位的迁移：没有发身份的入口，别的照常");
 
@@ -102,7 +105,7 @@ await live(MIGRATION, async (origin) => {
   await badge(oldPhone, "丁");
 
   await hostButton(st).click();
-  await seatRow(st, "4 号 · 丁").getByText("身份还没发").waitFor();
+  await seatSays(st, "4 号 · 丁", "身份还没发");
   await st.setViewportSize({ width: 360, height: 780 });
   await fits(st);
   await st.locator("dialog .room-seats").evaluate((element) => element.scrollIntoView());
@@ -136,11 +139,17 @@ await live(MIGRATION, async (origin) => {
   await inSight(st, "已发给 4 个座位。已认领但没有发：4 号 · 丁（魔典里要先处理）。还没认领的请当面给他们看：3 号 · 丙。");
   assert.equal(await confirmBox(st).count(), 0);
   await shoot(st, "desk-360-light-result", false);
-  const states = await st.locator(".room-seat-letter span").allInnerTexts();
+  const states = [];
+  for (const name of ["1 号 · 甲", "2 号 · 乙", "4 号 · 丁", "5 号 · 戊", "6 号 · 己"]) {
+    await st.locator(`dialog.room-panel [aria-label^="${name}，"]`).click();
+    states.push(await seatBox(st).locator("[data-seat-letter]").innerText());
+    await seatBox(st).getByRole("button", { name: "返回多人房间" }).click();
+  }
   assert.deepEqual([states.length, new Set(states.filter((state) => state !== "身份还没发")).size], [5, 1], "阵营改过的和别的座位写得一样：" + states);
+  assert.equal(/身份已|没收到|还没发/.test(await st.locator("dialog.room-panel .room-seats ul").evaluate((list) => list.outerHTML)), false, "面板上有给玩家扫的二维码，不写谁收到过");
   // 4 号改成以为的角色，加上标记，再发到旧手机
   await edit(st, { 4: { trueRole: "僧侣", storytellerNotes: "是酒鬼" } });
-  await seatRow(st, "4 号 · 丁").getByRole("button", { name: "发身份" }).click();
+  await seatPress(st, "4 号 · 丁", "发身份");
   assert.match(await row(st, "4 号 · 丁").innerText(), /对不上是哪位玩家/, "旧手机只说几号，要当面核对");
   await row(st, "4 号 · 丁").getByRole("checkbox").check();
   await shoot(st, "desk-360-light-one", false);
@@ -163,10 +172,10 @@ await live(MIGRATION, async (origin) => {
   fail();
   await inSight(st, "没有确认发成，请检查网络后再发一次。");
   await st.unroute("**/rpc/notes_room_send", stall);
-  await seatRow(st, "4 号 · 丁").getByRole("button", { name: "发身份" }).click();
+  await seatPress(st, "4 号 · 丁", "发身份");
   await row(st, "4 号 · 丁").getByRole("checkbox").check();
   await button(st, "确认，发给 1 个座位").click();
-  await seatRow(st, "4 号 · 丁").getByText("手机还没收到").waitFor();
+  await seatSays(st, "4 号 · 丁", "手机还没收到");
   await inSight(st, "已发给 1 个座位。");
   step("核对、发送：对不上人的、旅行者先不选，填成酒鬼的拦下，都在最前面；绮月和别人一起发；发送途中关掉也看得到结果");
 
@@ -176,7 +185,7 @@ await live(MIGRATION, async (origin) => {
     await assertHidden(page, [name]);
     await fits(page);
   }
-  await seatRow(st, "2 号 · 乙").getByText("身份已发，还没看").waitFor();
+  await seatSays(st, "2 号 · 乙", "身份已发，还没看");
   await shoot(phoneA, "phone-375-light-arrived");
   await shoot(phoneB, "phone-360-dark-arrived");
 
@@ -191,7 +200,7 @@ await live(MIGRATION, async (origin) => {
   await finger.end();
   await says(card(phoneB), "已遮住");
   await assertHidden(phoneB, ["共情者"]);
-  await seatRow(st, "2 号 · 乙").getByText("身份已看").waitFor();
+  await seatSays(st, "2 号 · 乙", "身份已看");
   await says(note(phoneB), "身份已经看过");
   await shoot(phoneB, "phone-360-dark-seen");
 
@@ -231,24 +240,26 @@ await live(MIGRATION, async (origin) => {
   // ------------------------------------------------------------------ 改了再发、撤回
   await shoot(st, "desk-360-light-sent", false);
   await edit(st, { 2: { trueRole: "士兵" } });
-  await seatRow(st, "2 号 · 乙").getByText("身份改过，还没重发").waitFor();
+  await seatSays(st, "2 号 · 乙", "身份改过，还没重发");
   await button(st, "给大家发身份").click();
-  assert.match(await confirmBox(st).innerText(), /士兵[\s\S]*已经发过，没有改动\s*1 号 · 甲、4 号 · 丁、5 号 · 戊、6 号 · 己/);
+  assert.match(await confirmBox(st).innerText(), /士兵[\s\S]*已经发过，没有改动\s*1 号 · 甲[\s\S]*4 号 · 丁[\s\S]*5 号 · 戊[\s\S]*6 号 · 己/);
   await button(st, "确认，发给 1 个座位").click();
   await says(note(phoneB), "身份有更新");
   await shoot(phoneB, "phone-360-dark-updated");
   const again = await touch(phoneB);
   await says(card(phoneB), "士兵");
-  await seatRow(st, "2 号 · 乙").getByText("身份已看").waitFor();
-  await seatRow(st, "2 号 · 乙").getByRole("button", { name: "撤回" }).click();
+  await seatSays(st, "2 号 · 乙", "身份已看");
+  await seatPress(st, "2 号 · 乙", "撤回");
   await st.getByText("撤回之前他已经看过了").waitFor();
+  await shoot(st, "desk-360-light-seat", false);
+  await seatBox(st).getByRole("button", { name: "返回多人房间" }).click();
   assert.match(st.dialogs.at(-1), /撤回发给「2 号 · 乙」的身份？[\s\S]*他已经看过，记住的收不回来/);
   await says(note(phoneB), "说书人撤回了"); // 手指还按着
   await assertHidden(phoneB, ["士兵"]);
   await again.end();
   assert.equal(await card(phoneB).isVisible(), false);
   await shoot(phoneB, "phone-360-dark-recalled");
-  await seatRow(st, "2 号 · 乙").getByText("身份还没发").waitFor();
+  await seatSays(st, "2 号 · 乙", "身份还没发");
   step("改了再发，看着的时候撤回也马上消失");
 
   // ------------------------------------------------------------------ 换座位、别人坐下
@@ -263,9 +274,9 @@ await live(MIGRATION, async (origin) => {
   await badge(next, "甲");
   await next.waitForTimeout(2500);
   assert.equal(await next.locator("[data-letter]").isVisible(), false);
-  await seatRow(st, "1 号 · 甲").getByText("身份还没发").waitFor();
+  await seatSays(st, "1 号 · 甲", "身份还没发");
   assert.equal(/身份/.test(await oldPhone.locator("body").innerText()), false, "旧手机上什么也没有");
-  await seatRow(st, "4 号 · 丁").getByText("手机还没收到").waitFor();
+  await seatSays(st, "4 号 · 丁", "手机还没收到");
   step("换座位、别人坐下：都看不到以前的");
 
   // ------------------------------------------------------------------ 遮住笔记
@@ -277,7 +288,7 @@ await live(MIGRATION, async (origin) => {
     toggleStoryShield((await import(new URL("./notes-state.js", base).href)).getActiveGame());
   });
   await confirmBox(st).waitFor({ state: "detached" });
-  assert.equal(await st.locator("[data-letter]").count(), 0);
+  assert.equal(await seatBox(st).count(), 0);
   assert.equal(await button(st, "给大家发身份").isVisible(), false);
   assert.equal(/厨师|共情者|乞丐|占卜师|僧侣|身份/.test(await st.locator("dialog.notes-room").innerText()), false);
   step("开着「隐藏私密信息」：名单、按钮、核对框都收起来");
