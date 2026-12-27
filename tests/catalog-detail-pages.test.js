@@ -62,7 +62,7 @@ const headings = (html) => [...html.matchAll(/<h2>([^<]*)<\/h2>/g)].map((match) 
 
 test("the ability comes right after the name, before everything else", async () => {
   const html = await getPage("roles", "r001");
-  const order = ["<h1>占卜师</h1>", "Fortune Teller", "每个夜晚，你要选择两名玩家。", "占卜师是《上架板子》", "detail-tags", "夜晚行动", "相克规则", "所属剧本"];
+  const order = ["<h1>占卜师</h1>", "Fortune Teller", "每个夜晚，你要选择两名玩家。", "夜晚行动", "相克规则", "所属剧本"];
   const positions = order.map((text) => html.indexOf(text));
   assert.ok(positions.every((position) => position > 0), String(positions));
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
@@ -87,6 +87,49 @@ test("what a role's own YAML says is shown", async () => {
   assert.deepEqual(headings(html), ["玩家玩法提示", "常见误区"], "and 说书人注意, which it does not have, is not filled up");
   assert.match(html, /自己写的玩法。[\s\S]*自己写的误区。/);
   assert.match(html, /关键词[\s\S]*中毒[\s\S]*关联角色[\s\S]*href="\/roles\/r002"/);
+});
+
+test("a role page does not repeat its type and scripts in a sentence; an overview of its own is shown", async () => {
+  const { buildDetailPage } = await loading;
+  for (const id of ["r001", "r002", "r003", "r004", "r005"]) {
+    assert.doesNotMatch(await getPage("roles", id), /class="lead"|detail-tags/, id);
+  }
+  const catalog = await getFullCatalog();
+  assert.match(buildDetailPage("roles", "r001", catalog).meta.description, /^占卜师是《上架板子》/, "search engines still get it");
+
+  const roles = catalog.roles.map((role) => (role.id === "r001" ? { ...role, detail: { ...role.detail, overview: "自己写的介绍。" } } : role));
+  assert.match(buildDetailPage("roles", "r001", { ...catalog, roles }).html, /<p class="lead">自己写的介绍。<\/p>/);
+});
+
+test("a script page only shows what is written about the script, and nothing made up", async () => {
+  const { buildDetailPage } = await loading;
+  const catalog = await getFullCatalog();
+  const withScript = (extra) => ({ ...catalog, scripts: catalog.scripts.map((script) => (script.id === "s001" ? { ...script, ...extra } : script)) });
+  const getScriptPage = (extra) => buildDetailPage("scripts", "s001", withScript(extra));
+
+  // Nothing at all, and what importers leave behind.
+  for (const extra of [{}, { text: "上架板子", en: "上架板子" }, { text: "无" }, { text: "。。。" }, { detail: { overview: "这里填写剧本介绍。" } }]) {
+    const { html, meta } = getScriptPage(extra);
+    assert.doesNotMatch(html, /class="lead"|核心体验|特殊关注|<aside/, JSON.stringify(extra));
+    assert.match(html, /detail-layout--side-only/);
+    assert.match(html, /<p class="eyebrow">未分级<\/p>/, "the name is not said twice");
+    assert.match(meta.description, /^《上架板子》收录 4 个角色：2 镇民 \/ 1 外来者 \/ 1 恶魔。/);
+  }
+
+  const { html, meta } = getScriptPage({
+    en: "Published",
+    level: "入门",
+    detail: { overview: "自己写的介绍。", playStyle: ["自己写的体验。"], bestFor: ["新手"] },
+    additional: [{ 剧本介绍: "第一段。<br><br>第二段。" }, "一条规则。", { 剧本介绍: "自己写的介绍。" }, { 剧本介绍: "" }],
+  });
+  assert.equal(meta.description, "自己写的介绍。");
+  assert.match(html, /<p class="eyebrow">Published · 入门<\/p>[\s\S]*<p class="lead">自己写的介绍。<\/p>/);
+  assert.match(html, /<aside class="detail-side script-detail-side has-core-experience">/);
+  assert.deepEqual(headings(html.slice(html.indexOf("<aside"))), ["核心体验", "剧本介绍", "额外规则", "适合玩家"], "the introduction is not shown twice");
+  assert.match(html, /<li>第一段。<\/li><li>第二段。<\/li>/);
+
+  // Without 核心体验 no other block may take its place ahead of the role sheet on a phone (catalog.css).
+  assert.doesNotMatch(getScriptPage({ detail: { bestFor: ["新手"] } }).html, /has-core-experience/);
 });
 
 test("night actions are shown per night, placeholders are not", async () => {

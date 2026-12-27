@@ -104,7 +104,7 @@ test("未分级 comes last and finds the scripts without a level", async (t) => 
 
   page.choose("scriptLevelFilter", last.value);
   assert.deepEqual(page.shownIds().sort(), ["p3", "p4"]);
-  assert.match(page.elements.get("#scriptGrid").innerHTML, /· 未分级/);
+  assert.match(page.elements.get("#scriptGrid").innerHTML, /<p class="eyebrow">[^<]*未分级<\/p>/);
 
   // Every draft has a level: no such option there.
   page.choose("scriptStatusFilter", "draft");

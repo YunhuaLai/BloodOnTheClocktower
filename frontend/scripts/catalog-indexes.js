@@ -1,4 +1,4 @@
-import { getRoleScriptLabel, getRoleScriptNames, sortCatalogRoles } from "./catalog-helpers.js";
+import { getMeaningfulText, getRoleScriptLabel, getRoleScriptNames, getScriptEyebrow, sortCatalogRoles } from "./catalog-helpers.js";
 import { renderScriptImage } from "./script-image.js";
 import { app, roleTypeOrder, state, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
@@ -415,17 +415,18 @@ export function renderScripts() {
     .map(
       (script) => {
         const status = getScriptStatus(script);
+        const intro = getMeaningfulText(script, script.text, script.description);
         return `
         <div class="star-card">${favoriteButton("script",script)}
         <a class="script-card" href="/scripts/${escapeHtml(script.id)}" data-link>
           ${renderScriptImage(script, { lazy: true })}
           <div class="script-body">
-            <p class="eyebrow">${escapeHtml(script.en || script.englishName || "未命名")} · ${escapeHtml(script.level || "未分级")}</p>
+            <p class="eyebrow">${escapeHtml(getScriptEyebrow(script))}</p>
             <div class="script-card-title">
               <h2>${escapeHtml(script.name)}</h2>
               <span class="status-chip status-chip--${escapeHtml(status)}">${escapeHtml(scriptStatusLabels[status] || status)}</span>
             </div>
-            <p>${escapeHtml(script.text || script.description || "")}</p>
+            ${intro ? `<p>${escapeHtml(intro)}</p>` : ""}
             <div class="script-meta">
               ${script.mood ? `<span class="tag">${escapeHtml(script.mood)}</span>` : ""}
               <span class="tag">${getScriptRoleCount(script)} 角色</span>

@@ -10,6 +10,11 @@
 - 加了「隐私政策」和「使用条款」两页，写明存了哪些内容、谁看得到、怎么删除，页脚和登录卡片都能打开。[#191](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/191)
 - 「我的」页可以申请删除账号：14 天内随时能撤销，好友、队友和同房间的人看得到哪天删除；到期后云端的数据永久删除，设备上的对局由你选留下还是删掉。[#192](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/192)
 
+**改进**
+
+- 去掉没有内容的描述：板子页和角色页由程序拼出来的介绍、「核心体验」和「特殊关注」，首页入口下的说明，以及手机上术语页的大方块。自己写的介绍照常显示。[#193](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/193)
+- 首页的「规则速览」在手机上默认收成一行，点开才展开；电脑上不变。[#193](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/193)
+
 **修复**
 
 - 玩家对局里，自称换成别的角色、清空或撤回以后再改回来，他之前每晚的记录会跟着回来，推理和回放也读得到。[#189](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/189)

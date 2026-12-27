@@ -24,21 +24,18 @@ function renderHomeDirectory() {
       href: "/roles",
       count: counts.roles || state.roles.length,
       countLabel: "个角色",
-      text: "按身份、能力关键词或所属剧本查角色。",
     },
     {
       title: "板子目录",
       href: "/scripts",
       count: counts.scripts || state.scripts.length,
       countLabel: "个板子",
-      text: "查看剧本介绍、角色表、首夜与其他夜顺序。",
     },
     {
       title: "术语目录",
       href: "/terms",
       count: counts.terms || state.terms.length,
       countLabel: "个术语",
-      text: "查常见机制、状态和能力用语。",
     },
   ];
 
@@ -47,7 +44,6 @@ function renderHomeDirectory() {
       (card) => `
         <a class="directory-card" href="${card.href}" data-link>
           <h3>${escapeHtml(card.title)}</h3>
-          <p>${escapeHtml(card.text)}</p>
           <div class="directory-meta">
             <strong>${card.count}</strong>
             <span>${escapeHtml(card.countLabel)}</span>
@@ -103,6 +99,19 @@ function renderHomeRules() {
       `,
     )
     .join("");
+}
+
+// On a phone 规则速览 is one line until it is opened (responsive.css); wider screens always show it all, without the
+// button. Kept here because the page is drawn again when the player's space or the games change.
+let areRulesOpen = false;
+
+const rulesToggleText = () => (areRulesOpen ? "收起" : "展开");
+
+export function toggleHomeRules(button) {
+  areRulesOpen = !areRulesOpen;
+  button.closest(".rules-section").classList.toggle("is-open", areRulesOpen);
+  button.setAttribute("aria-expanded", String(areRulesOpen));
+  button.textContent = rulesToggleText();
 }
 
 const HOME_RECENT_GAME_LIMIT = 3;
@@ -181,9 +190,7 @@ export function renderHome() {
           <span class="home-title-line">今晚的局，</span>
           <span class="home-title-line">从房间开始。</span>
         </h1>
-        <p class="lead">
-          记录座位、身份声明、投票和每日信息，需要时查角色、板子和术语。
-        </p>
+        ${savedGames.length ? "" : `<p class="lead">记录座位、身份声明、投票和每日信息，需要时查角色、板子和术语。</p>`}
         <div class="home-actions" aria-label="常用入口">
           <a class="primary-link primary-link--hero" href="/notes?create=1" data-link>创建对局</a>
           <a class="secondary-link" href="/board" data-link>加入房间</a>
@@ -201,12 +208,12 @@ export function renderHome() {
       </div>
     </section>
 
-    <section class="section rules-section" aria-labelledby="rulesTitle">
+    <section class="section rules-section${areRulesOpen ? " is-open" : ""}" aria-labelledby="rulesTitle">
       <div class="section-heading">
         <h2 id="rulesTitle">规则速览</h2>
-        <p class="section-note">开局前快速过一遍：先看流程，再看容易忘的规则点。</p>
+        <button type="button" class="rules-toggle" id="rulesToggle" data-catalog-action="toggle-home-rules" aria-expanded="${areRulesOpen}" aria-controls="homeRules" aria-labelledby="rulesTitle rulesToggle">${rulesToggleText()}</button>
       </div>
-      <div class="game-overview-grid">
+      <div class="game-overview-grid" id="homeRules">
         <div class="game-flow" aria-label="对局流程">
           ${renderHomeFlow()}
         </div>
