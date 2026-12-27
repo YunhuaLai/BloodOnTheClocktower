@@ -25,14 +25,14 @@ const PAGES = {
   "/": ["home", "all"],
   "/notes": ["notes", "all"],
   "/teams": ["teams", "all"],
-  "/profile": ["profile", "all"],
+  "/profile": ["profile", "tabs"],
   "/board": ["", "none"],
-  "/puzzle": ["", "header"],
+  "/puzzle": ["", "wide"],
   "/roles": ["wiki", "tabs"],
   "/scripts": ["wiki", "tabs"],
   "/terms": ["wiki", "tabs"],
-  "/privacy": ["", "all"],
-  "/terms-of-service": ["", "all"],
+  "/privacy": ["", "wide"],
+  "/terms-of-service": ["", "wide"],
   "/roles/r001": ["wiki", "tabs"],
   "/scripts/s001": ["wiki", "tabs"],
   "/terms/day": ["wiki", "tabs"],
@@ -63,6 +63,23 @@ test("自制剧本在板子目录的地址里，手机上整屏显示", async ()
   assert.equal(getSiteNavOf(matchRoute("/roles"), "#studio"), "tabs");
 });
 
+test("「我的」下面的几屏手机上整屏显示；主页、编辑资料的弹层和不认识的井号留着底部导航", async () => {
+  const [{ matchRoute }, { getSiteNavOf }, { PROFILE_SCREENS, PROFILE_EDIT }, { getPageMeta }] = await Promise.all([
+    load("page-routes.js"), load("site-nav.js"), load("profile/screens.js"), load("page-meta.js"),
+  ]);
+  const profile = matchRoute("/profile");
+  assert.equal(PROFILE_SCREENS.size, 8);
+  for (const [id, title] of PROFILE_SCREENS) {
+    assert.equal(getSiteNavOf(profile, `#${id}`), "wide", id);
+    assert.equal(getPageMeta(profile, "", `#${id}`).title, `${title} · 血染钟楼对局房间`, id);
+  }
+  for (const hash of ["", "#", `#${PROFILE_EDIT}`, "#nothing"]) {
+    assert.equal(getSiteNavOf(profile, hash), "tabs", hash);
+    assert.equal(getPageMeta(profile, "", hash).title, "我的 · 血染钟楼对局房间", hash);
+  }
+  assert.equal(getSiteNavOf(matchRoute("/teams"), "#account"), "all");
+});
+
 test("显示多少写成 body 的类名，样式按类名收起页头和底部导航", async (t) => {
   const { setSiteNav } = await load("site-nav.js");
   const previous = global.document;
@@ -74,8 +91,8 @@ test("显示多少写成 body 的类名，样式按类名收起页头和底部�
     return [...classes];
   };
   assert.deepEqual(
-    [after("none"), after("header"), after("tabs"), after("wide"), after("all")],
-    [["hide-site-chrome"], ["hide-site-tabs"], ["hide-site-header"], ["hide-site-header", "hide-site-tabs"], []],
+    [after("none"), after("tabs"), after("wide"), after("all")],
+    [["hide-site-chrome"], ["hide-site-header"], ["hide-site-header", "hide-site-tabs"], []],
   );
 
   const styles = read("styles/base.css");

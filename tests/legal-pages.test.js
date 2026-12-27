@@ -39,6 +39,7 @@ test("隐私政策里的期限就是代码里的期限", async () => {
 
   assert.match(text, /账号至少再保留 14 天/);
   migration("20261230000000_account_deletion.sql", /now\(\) at time zone 'utc' \+ interval '14 days'/);
+  assert.match(read("frontend", "scripts", "notes", "notes-cloud-render.js"), /申请后至少再保留 14 天/);
   assert.match(text, /每个账号一天最多一次/);
   assert.match(read("frontend", "scripts", "notes", "notes-deleted-accounts.js"), /24 \* 60 \* 60 \* 1000/);
 
