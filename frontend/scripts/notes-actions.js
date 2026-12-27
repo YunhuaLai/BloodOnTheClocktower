@@ -139,7 +139,10 @@ export function commitTypedName(target, when = "") {
 export function handleNotesFieldChange(target, refreshInterface = false) {
   if (timerSetting(target)) return;
   if (target.dataset?.savedQuery !== undefined) {
-    setSavedQuery(ensureNotesState(), target.value);
+    const notes = ensureNotesState();
+    // Leaving the box reports the same words again, under the finger that taps a row or 删除: drawn anew there, the tap is lost.
+    if (target.value === notes.ui.savedQuery) return;
+    setSavedQuery(notes, target.value);
     refreshSavedGames();
     return;
   }

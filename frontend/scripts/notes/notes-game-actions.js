@@ -1283,9 +1283,9 @@ export function clearSavedGameSelection(notes) {
   renderNotesPage();
 }
 
-export function deleteSavedGames(notes, gameIds, confirmMessage = "删除所选对局？") {
+export function deleteSavedGames(notes, gameIds, confirmMessage = "") {
   const ids = new Set(gameIds.filter(Boolean));
-  if (!ids.size || !window.confirm(confirmMessage)) {
+  if (!ids.size || !window.confirm(confirmMessage || `删除所选的 ${ids.size} 局？`)) {
     return;
   }
   finishPlayerEdit();
