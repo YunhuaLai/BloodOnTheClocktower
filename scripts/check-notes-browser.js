@@ -5,6 +5,9 @@ const path = require("node:path");
 const { once } = require("node:events");
 const { chromium } = require("playwright-core");
 
+// 页面上还有别的模块脚本（error-report.js 排在前面），入口要按文件名找。
+const entryScript = 'script[type="module"][src*="/v/"][src$="/main.js"]';
+
 async function exercise(browser, url, root, width, mode) {
   const mobile = width < 600;
   const context = await browser.newContext({
@@ -17,14 +20,14 @@ async function exercise(browser, url, root, width, mode) {
   page.setDefaultTimeout(15000);
   const action = name => page.locator('[data-notes-action="' + name + '"]');
   // 用页面自己的模块读本机存着的对局：索引里只有 id 和版本，正文在各自的键或 IndexedDB 里。
-  const saved = () => page.evaluate(async () => {
-    const main = document.querySelector('script[type="module"][src*="/v/"]').src;
+  const saved = () => page.evaluate(async selector => {
+    const main = document.querySelector(selector).src;
     const { hydrateNotesStorage, readSpace } = await import(main.replace("main.js", "notes/notes-storage.js"));
     await hydrateNotesStorage();
     const key = "botc-game-notes-v3:guest";
     return (readSpace(localStorage, key, localStorage.getItem(key))?.slots || []).map(({ game, missing }) =>
       missing ? { title: "missing" } : { title: game.title, mode: game.mode, phaseType: game.phaseType });
-  });
+  }, entryScript);
   const waitForSaved = async (done, what) => {
     const deadline = Date.now() + 15000;
     while (!done(await saved())) {
@@ -32,7 +35,7 @@ async function exercise(browser, url, root, width, mode) {
       await new Promise(resolve => setTimeout(resolve, 100));
     }
   };
-  const version = () => page.locator('script[type="module"][src*="/v/"]').first().getAttribute("src");
+  const version = () => page.locator(entryScript).getAttribute("src");
   try {
     await page.goto(url, { waitUntil: "domcontentloaded" });
     await action("new-game").waitFor();
