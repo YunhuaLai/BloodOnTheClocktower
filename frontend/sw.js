@@ -48,6 +48,7 @@ const SHELL_CACHE_PREFIX = "botc-shell-";
 const SHELL_CACHE = `${SHELL_CACHE_PREFIX}${OFFLINE.version}`;
 const DATA_CACHE = "botc-data-v1";
 const ASSET_CACHE = "botc-assets-v1";
+const FONT_DIRECTORY = "/assets/fonts/";
 const DATA_PATHS = new Set([
   ...OFFLINE.data,
   ...OFFLINE.catalog.flatMap(({ url, replaces }) => [url, replaces]),
@@ -164,7 +165,8 @@ async function precache() {
   }
 }
 
-// A font's address names its content (?v=), so a new one is stored beside the old one instead of over it.
+// A font's address names its content (?v=), so a new one is stored beside the old one instead of over it. For what an
+// install stores (the part of the font that every page uses), and for the other parts as pages use them (handleAsset).
 async function removeReplacedAssets(cache, assets) {
   const current = new Map(assets.map(({ url }) => [url.split("?")[0], url]));
   const replaced = (await cache.keys()).filter(({ url }) => {
@@ -344,8 +346,12 @@ async function handleAsset(event) {
   const cached = await cache.match(event.request, { ignoreVary: true });
   const network = fetch(event.request).then((response) => {
     if (cacheable(response)) {
-      const copy = response.clone();
-      event.waitUntil(cache.put(event.request, copy));
+      const { pathname, search } = new URL(event.request.url);
+      const stored = cache.put(event.request, response.clone());
+      // Only when it was not there yet: a page still open on the version before uses the old one, and must not take
+      // the new one away each time.
+      const isNewFont = !cached && pathname.startsWith(FONT_DIRECTORY);
+      event.waitUntil(isNewFont ? stored.then(() => removeReplacedAssets(cache, [{ url: pathname + search }])) : stored);
     }
     return response;
   });

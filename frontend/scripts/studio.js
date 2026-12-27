@@ -1,106 +1,471 @@
-import {escapeHtml as h} from "./utils.js";
-import {importScriptJson,SCRIPT_IMPORT_MAX_BYTES} from "./notes/notes-script-import.js";
+// 自制剧本（/scripts#studio）：找角色拼一个剧本，核对相克和夜序，保存、分享、导入导出、打印。
+// 版本存在本浏览器的 clock-studio-v1；分享出去的链接是 /scripts#studio=name=…&ids=…。这两样的格式不能变。
+import { isRoleInPublishedScript } from "./catalog-indexes.js";
+import { renderBackLink, renderBandGroup, renderRoleNameGroup, renderSearchField } from "./catalog-layout.js";
+import { icon } from "./icons.js";
+import { SCRIPT_IMPORT_MAX_BYTES, importScriptJson } from "./notes/notes-script-import.js";
+import { applyView, readView } from "./redraw-in-place.js";
+import { getEnglishDisplayName } from "./role-texts.js";
+import { typeLabels } from "./state.js";
+import { escapeHtml } from "./utils.js";
 
-export function sheet(roles,jinxes,scripts){
- const ids=new Set(roles.map(r=>r.id));
- const groups={townsfolk:"镇民",outsider:"外来者",minion:"爪牙",demon:"恶魔",traveller:"旅行者",fabled:"传奇角色"};
- const base=scripts.filter(s=>s.nightOrder).sort((a,b)=>score(b)-score(a))[0];
- function score(s){return (s.roleIds||[]).filter(id=>ids.has(id)).length}
- const order=k=>(base?.nightOrder?.[k]||[]).flatMap(id=>roles.filter(r=>r.id===id).map(r=>h(r.name))).join(" → ")||"—";
- return Object.entries(groups).map(([type,name])=>{
-   const list=roles.filter(r=>r.type===type);
-   return `<h4>${name} · ${list.length}</h4>`+list.map(r=>`<p draggable="true" data-role="${h(r.id)}"><button data-remove="${h(r.id)}" aria-label="移除${h(r.name)}">×</button> <b>${h(r.name)}</b> ${h(r.ability)}</p>`).join("");
- }).join("") + (!roles.some(r=>r.type==="demon")?"<strong>缺少恶魔，请检查配置</strong>":"")+
- "<h4>相克核对</h4>"+(jinxes.filter(j=>j.roleIds?.length>=2&&j.roleIds.every(id=>ids.has(id))).map(j=>"<p>"+h(j.name)+" · "+h(j.rule)+"</p>").join("")||"未匹配到已收录相克")+
- "<h4>夜序参考 · "+h(base?.name)+"</h4>仅列该板子所含角色，跨剧本角色请手动核对。<p>首夜 "+order("first")+"</p><p>其他夜 "+order("other")+"</p>";
+const STORAGE_KEY = "clock-studio-v1";
+const VERSION_LIMIT = 50;
+const DEFAULT_NAME = "我的剧本";
+const NAME_LENGTH = 60;
+const LINK_START = "#studio=";
+const RESULTS_STEP = 40;
+
+const roleTypes = ["townsfolk", "outsider", "minion", "demon", "traveller", "fabled"];
+// 每个剧本都要有的类型：一个都没有时，那一格可以点开找。
+const neededTypes = ["townsfolk", "outsider", "minion", "demon"];
+
+// 正在拼的剧本。去看一眼角色页再回来还在；刷新就没有了，要留着得保存版本。
+const draft = { name: DEFAULT_NAME, ids: [] };
+let openedLink = ""; // 已经读过的分享链接：回到这一页时不再用它盖掉后来的改动
+
+/** 分享链接里 # 开始的一段。 */
+export const toStudioHash = ({ name, ids }) => `${LINK_START}${new URLSearchParams({ name, ids: ids.join(",") })}`;
+
+/** 读回来：{ name, ids }。不是分享链接就是 null。 */
+export function readStudioHash(hash) {
+  if (!hash.startsWith(LINK_START)) {
+    return null;
+  }
+  const link = new URLSearchParams(hash.slice(LINK_START.length));
+  return { name: link.get("name"), ids: (link.get("ids") || "").split(",").filter(Boolean) };
 }
 
-export function mountStudio(root,state){
- const roles=state.roles.filter(r=>r.englishName && ["townsfolk","outsider","minion","demon","traveller","fabled"].includes(r.type));
- const lookup=new Map(roles.map(r=>[r.id,r]));
- const key="clock-studio-v1";
- let selected=[],versions=[];
- try{const v=JSON.parse(localStorage.getItem(key));if(Array.isArray(v)) versions=v}catch{}
- root.innerHTML=`<div class="studio-tools">
- <label>剧本名 <input maxlength="60" value="我的剧本"></label>
- <label>搜索 <input type="search" placeholder="角色名或英文名"></label>
- <div class="studio-results"></div>
- <p>点击添加，拖动已选角色可调整同类顺序。版本保存在本浏览器，所有账号共用。</p>
- <button data-save>保存版本</button><select aria-label="恢复版本"></select>
- <label>导入 JSON<input type="file" accept=".json"></label>
- <button data-export>导出 JSON</button><button data-share>复制分享链接</button><button data-print>打印 / PDF</button>
- <p role="status"></p></div><article></article>`;
- const [name,q,file]=root.querySelectorAll("input"), history=root.querySelector("select");
- const out=root.querySelector("article"), status=root.querySelector("[role=status]");
- const find=s=>root.querySelector(s);
- function search(){
-  find(".studio-results").innerHTML=roles.filter(r=>!selected.includes(r.id)&&(r.name+r.englishName).toLowerCase().includes(q.value.trim().toLowerCase()))
-   .map(r=>`<button data-add="${h(r.id)}">＋ ${h(r.name)}</button>`).join("");
- }
- function render(){
-  search();
-  history.innerHTML='<option value="">恢复版本</option>'+versions.map((v,i)=>`<option value="${i}">${h(v.name)} · ${h(v.time)}</option>`).join("");
-  out.innerHTML="<h3>"+h(name.value)+" · "+selected.length+" 个角色</h3>"+sheet(selected.map(id=>lookup.get(id)),state.jinxes,state.scripts);
- }
- function restore(v){
-  if(!Array.isArray(v.ids)||!v.ids.every(id=>lookup.has(id))){status.textContent="包含未收录角色，未载入";return}
-  selected=[...new Set(v.ids)];name.value=String(v.name||"我的剧本").slice(0,60);render();
- }
- q.oninput=search;
- // A blur-triggered render removes the role button between pointerdown and click.
- name.oninput=()=>{
-  out.querySelector("h3").textContent=name.value+" · "+selected.length+" 个角色";
- };
- history.onchange=()=>{if(history.value!=="")restore(versions[history.value])};
- root.onclick=e=>{
-  const {add,remove}=e.target.dataset;
-  if(add||remove){selected=add?[...selected,add]:selected.filter(id=>id!==remove);render()}
- };
- out.ondragstart=e=>e.dataTransfer.setData("text/plain",e.target.dataset.role);
- out.ondragover=e=>e.preventDefault();
- out.ondrop=e=>{
-  e.preventDefault();
-  const a=selected.indexOf(e.dataTransfer.getData("text/plain")),b=selected.indexOf(e.target.closest("[data-role]")?.dataset.role);
-  if(a>=0&&b>=0){selected.splice(b,0,...selected.splice(a,1));render()}
- };
- find("[data-save]").onclick=()=>{
-  const next=[{name:name.value,ids:[...selected],time:new Date().toLocaleString()},...versions].slice(0,50);
-  try{localStorage.setItem(key,JSON.stringify(next));versions=next;render();status.textContent="已保存，保留最近 50 版"}catch{status.textContent="保存失败，请导出备份"}
- };
- file.onchange=async()=>{
-  const f=file.files[0];if(!f)return;
-  file.value="";
-  try{
-   if(f.size>SCRIPT_IMPORT_MAX_BYTES)throw Error("文件过大");
-   const v=importScriptJson(await f.text(),roles);
-   if(!v.ok||v.unknown.length)throw Error(v.error||"存在未知角色，未替换当前版本");
-   restore({name:v.scriptName,ids:[...v.customRoleIds,...v.fabledRoleIds,...v.travellerRoles.map(r=>r.id)]});
-   status.textContent="已载入，忽略条目 "+v.skipped;
-  }catch(err){status.textContent=err.message}
- };
- find("[data-export]").onclick=()=>{
-  const data=[{id:"_meta",name:name.value},...selected.map(id=>lookup.get(id).englishName)];
-  const a=document.createElement("a");a.download=name.value+".json";
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
- };
- find("[data-share]").onclick=async()=>{
-  const url=location.origin+location.pathname+"#studio="+new URLSearchParams({name:name.value,ids:selected.join(",")});
-  try{await navigator.clipboard.writeText(url);status.textContent="链接已复制"}catch{window.prompt("复制剧本链接",url)}
- };
- find("[data-print]").onclick=()=>{
-  const w=window.open("","_blank");if(!w){status.textContent="请允许打印窗口";return}
-  const {body}=w.document;
-  w.document.title=name.value;body.innerHTML=out.innerHTML;
-  // The blank window inherits this page's CSP, which blocks a <style> element, so the print styles go through the CSSOM.
-  body.style.font="12pt sans-serif";
-  body.querySelectorAll("button").forEach(b=>b.remove());
-  body.querySelectorAll("p").forEach(p=>{p.style.breakInside="avoid";p.style.margin="4px"});
-  w.print();
- };
- render();
- if(location.hash.startsWith("#studio=")){
-  const p=new URLSearchParams(location.hash.slice(8));
-  restore({name:p.get("name"),ids:(p.get("ids")||"").split(",").filter(Boolean)});
-  root.parentElement.open=true;
- }
+/** 保存过的版本，新的在前：[{ name, ids, time }]。 */
+export function readVersions() {
+  try {
+    const versions = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    return Array.isArray(versions) ? versions : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 换进来的剧本（链接、保存过的版本、导入的文件），去掉重复的角色。有不认识的角色就是 null。 */
+export function checkScript({ name, ids }, knownRoles) {
+  if (!Array.isArray(ids) || !ids.every((id) => knownRoles.has(id))) {
+    return null;
+  }
+  return { name: String(name || DEFAULT_NAME).slice(0, NAME_LENGTH), ids: [...new Set(ids)] };
+}
+
+/** 剧本里的角色两两（或更多）相克的规则。 */
+function findJinxes(roles, jinxes) {
+  const ids = new Set(roles.map((role) => role.id));
+  return jinxes.filter((jinx) => jinx.roleIds?.length >= 2 && jinx.roleIds.every((id) => ids.has(id)));
+}
+
+/** 夜序照着和它共同角色最多的板子排，只列剧本里有的角色。 */
+function findNightOrder(roles, scripts) {
+  const chosen = new Map(roles.map((role) => [role.id, role]));
+  const countShared = (script) => (script.roleIds || []).filter((id) => chosen.has(id)).length;
+  const base = scripts.filter((script) => script.nightOrder).sort((left, right) => countShared(right) - countShared(left))[0];
+  const pick = (night) => (base?.nightOrder?.[night] || []).map((id) => chosen.get(id)).filter(Boolean);
+  return { base, first: pick("first"), other: pick("other") };
+}
+
+const listNames = (roles) => roles.map((role) => escapeHtml(role.name)).join(" → ") || "—";
+
+/** 打印的内容。 */
+export function sheet(roles, jinxes, scripts) {
+  const night = findNightOrder(roles, scripts);
+  const groups = roleTypes.map((type) => {
+    const list = roles.filter((role) => role.type === type);
+    return `<h4>${typeLabels[type]} · ${list.length}</h4>${list
+      .map((role) => `<p data-role="${escapeHtml(role.id)}"><b>${escapeHtml(role.name)}</b> ${escapeHtml(role.ability)}</p>`)
+      .join("")}`;
+  });
+  const rules = findJinxes(roles, jinxes).map((jinx) => `<p>${escapeHtml(jinx.name)} · ${escapeHtml(jinx.rule)}</p>`);
+  return `${groups.join("")}
+    ${roles.some((role) => role.type === "demon") ? "" : "<strong>缺少恶魔，请检查配置</strong>"}
+    <h4>相克核对</h4>${rules.join("") || "未匹配到已收录相克"}
+    <h4>夜序参考 · ${escapeHtml(night.base?.name)}</h4>仅列该板子所含角色，跨剧本角色请手动核对。
+    <p>首夜 ${listNames(night.first)}</p><p>其他夜 ${listNames(night.other)}</p>`;
+}
+
+/** 能放进剧本的角色：导出和导入都按英文标识认。 */
+export const getStudioRoles = (roles) => roles.filter((role) => role.englishName && roleTypes.includes(role.type));
+
+export function mountStudio(root, state) {
+  const roles = getStudioRoles(state.roles);
+  const lookup = new Map(roles.map((role) => [role.id, role]));
+  // 找角色的先后：已上架板子里的在前，再按类型。
+  const searchable = roles
+    .map((role) => ({ role, order: (isRoleInPublishedScript(role) ? 0 : roleTypes.length) + roleTypes.indexOf(role.type) }))
+    .sort((left, right) => left.order - right.order)
+    .map(({ role }) => role);
+  let versions = readVersions();
+  let resultLimit = RESULTS_STEP;
+
+  root.innerHTML = `
+    <section class="studio">
+      <header class="studio-head">
+        ${renderBackLink("/scripts", "板子目录")}
+        <h1>自制剧本</h1>
+        <details class="studio-menu">
+          <summary class="star-button">${icon("more")}<span class="visually-hidden">恢复版本、导入、导出、打印</span></summary>
+          <div>
+            <select aria-label="恢复版本" data-studio-versions></select>
+            <label>导入 JSON<input class="visually-hidden" type="file" accept=".json" data-studio-import /></label>
+            <button type="button" data-studio="export">导出 JSON</button>
+            <button type="button" data-studio="print">打印 / PDF</button>
+          </div>
+        </details>
+      </header>
+      <div class="studio-name">
+        <label><span class="visually-hidden">剧本名</span><input id="studioName" type="text" maxlength="${NAME_LENGTH}" autocomplete="off" /></label>
+        <span data-studio-count></span>
+      </div>
+      <div class="studio-finder">
+        <div class="directory-search">${renderSearchField({ id: "studioSearch", label: "搜索角色", placeholder: "角色名或英文名，点一下加入" })}</div>
+        <div class="studio-results"></div>
+      </div>
+      <div class="studio-script"></div>
+      <p class="script-note studio-help">点击添加，拖动已选角色可调整同类顺序。版本保存在本浏览器，所有账号共用。</p>
+      <div class="page-bar studio-bar">
+        <p role="status"></p>
+        <button type="button" class="secondary-link" data-studio="share">分享链接</button>
+        <button type="button" class="primary-link" data-studio="save">保存版本</button>
+      </div>
+    </section>`;
+
+  const page = root.querySelector(".studio");
+  const find = (selector) => page.querySelector(selector);
+  const [nameInput, searchInput, versionSelect, fileInput] = ["#studioName", "#studioSearch", "[data-studio-versions]", "[data-studio-import]"].map(find);
+  const [finder, results, script, menu] = [".studio-finder", ".studio-results", ".studio-script", ".studio-menu"].map(find);
+  const getChosen = () => draft.ids.map((id) => lookup.get(id));
+
+  function say(text) {
+    find('[role="status"]').textContent = text;
+  }
+
+  // 找到的角色，点一下加入，再点一下拿掉。没在找的时候宽屏列出全部，手机上不显示（studio.css）。
+  function drawResults() {
+    const query = searchInput.value.trim();
+    const matches = query ? findRoles(searchable, query) : searchable;
+    results.classList.toggle("is-browsing", !query);
+    results.innerHTML = matches.length
+      ? `<ul class="entry-rows">${matches.slice(0, resultLimit).map(renderResult).join("")}</ul>${
+          matches.length > resultLimit ? `<button type="button" class="directory-more" data-studio="more">继续显示（还有 ${matches.length - resultLimit} 个）</button>` : ""
+        }`
+      : '<div class="empty-state">无匹配角色。</div>';
+  }
+
+  function renderResult(role) {
+    const about = [typeLabels[role.type], getEnglishDisplayName(role)].filter(Boolean).join(" · ");
+    return `
+      <li class="entry-row" data-type="${escapeHtml(role.type)}">
+        <button type="button" data-studio-pick="${escapeHtml(role.id)}" aria-pressed="${draft.ids.includes(role.id)}">
+          <b>${escapeHtml(role.name)} <small>${escapeHtml(about)}</small></b>
+          <span>${escapeHtml(role.ability)}</span>
+          ${icon("create")}${icon("check")}
+        </button>
+      </li>`;
+  }
+
+  // 剧本里的角色，下面是相克和夜序。展开着的角色和折叠的一行重画后还开着。
+  function drawScript() {
+    const chosen = getChosen();
+    const view = readView(script);
+    script.innerHTML = roleTypes.map((type) => renderGroup(type, chosen)).join("") + (chosen.length ? renderChecks(chosen) : "");
+    applyView(script, view);
+    find("[data-studio-count]").textContent = `${chosen.length} 个角色`;
+    results.querySelectorAll("[data-studio-pick]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(draft.ids.includes(button.dataset.studioPick)));
+    });
+  }
+
+  function renderGroup(type, chosen) {
+    const list = chosen.filter((role) => role.type === type);
+    if (list.length) {
+      return renderRoleNameGroup({ type, roles: list, name: "studio", renderBox: (role) => renderBox(role, list) });
+    }
+    if (!neededTypes.includes(type)) {
+      return "";
+    }
+    return renderBandGroup({
+      type,
+      name: "studio",
+      short: true,
+      body: `<div class="studio-empty">
+        <button type="button" data-studio-find="${typeLabels[type]}">${icon("create")}找${typeLabels[type]}</button>
+        ${type === "demon" && chosen.length ? "<p>缺少恶魔，请检查配置</p>" : ""}
+      </div>`,
+    });
+  }
+
+  function renderBox(role, group) {
+    const at = group.indexOf(role);
+    const renderMove = (step, text, shape) =>
+      `<button type="button" data-studio-move="${step}" data-role="${escapeHtml(role.id)}" aria-label="${text}" aria-disabled="${!group[at + step]}">${icon(shape)}</button>`;
+    return `<p>${escapeHtml(role.ability)}</p>
+        <div class="studio-box-actions">
+          <button type="button" data-studio-remove="${escapeHtml(role.id)}">从剧本里移除</button>
+          ${group.length > 1 ? renderMove(-1, "往前移", "back") + renderMove(1, "往后移", "next") : ""}
+        </div>`;
+  }
+
+  function renderChecks(chosen) {
+    const jinxes = findJinxes(chosen, state.jinxes);
+    const night = findNightOrder(chosen, state.scripts);
+    return `
+      <details class="fold-more">
+        <summary><span>夜序参考</span><small>首夜 ${night.first.length} 步，其他夜 ${night.other.length} 步</small></summary>
+        <div class="studio-check">
+          <p class="script-note">${escapeHtml(night.base?.name)} · 仅列该板子所含角色，跨剧本角色请手动核对。</p>
+          <p><b>首夜</b> ${listNames(night.first)}</p>
+          <p><b>其他夜</b> ${listNames(night.other)}</p>
+        </div>
+      </details>
+      ${
+        jinxes.length
+          ? `<details class="fold-more">
+        <summary><span>相克核对</span><small>${jinxes.length} 条</small></summary>
+        <ul class="jinx-rows studio-check">${jinxes
+          .map((jinx) => `<li><strong>${escapeHtml(jinx.name)}</strong><p>${escapeHtml(jinx.rule)}</p></li>`)
+          .join("")}</ul>
+      </details>`
+          : '<p class="link-row studio-check-none"><span>相克核对</span><small>未匹配到已收录相克</small></p>'
+      }`;
+  }
+
+  function drawVersions() {
+    versionSelect.disabled = !versions.length;
+    versionSelect.innerHTML = `<option value="">${versions.length ? "恢复版本" : "还没有保存过版本"}</option>${versions
+      .map((version, index) => `<option value="${index}">${escapeHtml(version.name)} · ${escapeHtml(version.time)}</option>`)
+      .join("")}`;
+  }
+
+  /** 换成另一个剧本。有不认识的角色就什么都不换，返回 false。 */
+  function load(other) {
+    const next = checkScript(other, lookup);
+    if (!next) {
+      say("包含未收录角色，未载入");
+      return false;
+    }
+    Object.assign(draft, next);
+    nameInput.value = draft.name;
+    drawScript();
+    return true;
+  }
+
+  function search(query = searchInput.value) {
+    searchInput.value = query;
+    resultLimit = RESULTS_STEP;
+    drawResults();
+    // 找到的比原来少，或清空了：从头看起，搜索框还在最上面。
+    if (finder.getBoundingClientRect().top < 0) {
+      finder.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }
+
+  // 把一个角色挪到另一个的位置上。
+  function move(id, target) {
+    const from = draft.ids.indexOf(id);
+    const to = draft.ids.indexOf(target);
+    if (from >= 0 && to >= 0 && from !== to) {
+      draft.ids.splice(to, 0, ...draft.ids.splice(from, 1));
+      drawScript();
+    }
+  }
+
+  const actions = {
+    more() {
+      const shown = resultLimit;
+      resultLimit += RESULTS_STEP;
+      drawResults();
+      results.querySelectorAll("[data-studio-pick]")[shown]?.focus({ preventScroll: true });
+    },
+    save() {
+      const next = [{ name: draft.name, ids: [...draft.ids], time: new Date().toLocaleString() }, ...versions].slice(0, VERSION_LIMIT);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        say("保存失败，请导出备份");
+        return;
+      }
+      versions = next;
+      drawVersions();
+      say(`已保存，保留最近 ${VERSION_LIMIT} 版`);
+    },
+    async share() {
+      const url = `${location.origin}${location.pathname}${toStudioHash(draft)}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        say("链接已复制");
+      } catch {
+        window.prompt("复制剧本链接", url);
+      }
+    },
+    export() {
+      const data = [{ id: "_meta", name: draft.name }, ...getChosen().map((role) => role.englishName)];
+      const link = document.createElement("a");
+      link.download = `${draft.name}.json`;
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    },
+    print() {
+      const printed = window.open("", "_blank");
+      if (!printed) {
+        say("请允许打印窗口");
+        return;
+      }
+      const { body } = printed.document;
+      printed.document.title = draft.name;
+      body.innerHTML = `<h3>${escapeHtml(draft.name)} · ${draft.ids.length} 个角色</h3>${sheet(getChosen(), state.jinxes, state.scripts)}`;
+      // 空白窗口沿用这一页的 CSP，<style> 会被拦下，打印的样式只能走 CSSOM。
+      body.style.font = "12pt sans-serif";
+      body.querySelectorAll("p").forEach((line) => {
+        line.style.breakInside = "avoid";
+        line.style.margin = "4px";
+      });
+      printed.print();
+    },
+  };
+
+  page.addEventListener("click", (event) => {
+    if (!event.target.closest(".studio-menu")) {
+      menu.open = false;
+    }
+    const button = event.target.closest("button");
+    if (!button) {
+      return;
+    }
+
+    const { studio, studioPick, studioFind, studioRemove, studioMove, role } = button.dataset;
+    say("");
+    if (studio) {
+      menu.open = false;
+      actions[studio]();
+    } else if (studioPick) {
+      draft.ids = draft.ids.includes(studioPick) ? draft.ids.filter((id) => id !== studioPick) : [...draft.ids, studioPick];
+      drawScript();
+    } else if (studioFind) {
+      search(studioFind);
+      searchInput.focus({ preventScroll: true });
+    } else if (studioRemove) {
+      removeRole(studioRemove);
+    } else if (studioMove) {
+      const group = getChosen().filter((other) => other.type === lookup.get(role).type);
+      const neighbour = group[group.findIndex((other) => other.id === role) + Number(studioMove)];
+      if (neighbour) {
+        move(role, neighbour.id);
+        script.querySelector(`[data-studio-move="${studioMove}"][data-role="${role}"]`)?.focus({ preventScroll: true });
+      }
+    }
+  });
+
+  // 键盘接着停在同一类的下一个名字上，没有了就回到搜索框。
+  function removeRole(id) {
+    const group = getChosen().filter((role) => role.type === lookup.get(id).type);
+    const next = group[group.findIndex((role) => role.id === id) + 1] || group[group.length - 2];
+    draft.ids = draft.ids.filter((other) => other !== id);
+    drawScript();
+    (next ? script.querySelector(`[data-role-name="${next.id}"]`) : searchInput).focus({ preventScroll: true });
+  }
+
+  nameInput.addEventListener("input", () => {
+    draft.name = nameInput.value;
+  });
+  searchInput.addEventListener("input", () => search());
+
+  versionSelect.addEventListener("change", () => {
+    const version = versions[versionSelect.value];
+    versionSelect.value = "";
+    menu.open = false;
+    if (version && load(version)) {
+      say(`已恢复 ${version.time} 的版本`);
+    }
+  });
+
+  fileInput.addEventListener("change", async () => {
+    const [file] = fileInput.files;
+    fileInput.value = "";
+    menu.open = false;
+    if (!file) {
+      return;
+    }
+    if (file.size > SCRIPT_IMPORT_MAX_BYTES) {
+      say("文件过大");
+      return;
+    }
+    try {
+      const result = importScriptJson(await file.text(), roles);
+      if (!result.ok || result.unknown.length) {
+        say(result.error || "存在未知角色，未替换当前版本");
+        return;
+      }
+      const ids = [...result.customRoleIds, ...result.fabledRoleIds, ...result.travellerRoles.map((role) => role.id)];
+      if (load({ name: result.scriptName, ids })) {
+        say(`已载入，忽略条目 ${result.skipped}`);
+      }
+    } catch (error) {
+      say(error.message);
+    }
+  });
+
+  menu.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && menu.open) {
+      menu.open = false;
+      menu.querySelector("summary").focus();
+    }
+  });
+
+  // 拖一个名字到同类的另一个上面。手机和键盘用展开后的两个箭头。
+  let dragged = "";
+  const getRoleId = (event) => event.target.closest?.("[data-role-name]")?.dataset.roleName || "";
+  script.addEventListener("dragstart", (event) => {
+    dragged = getRoleId(event);
+    if (dragged) {
+      event.dataTransfer.setData("text/plain", lookup.get(dragged).name);
+      event.dataTransfer.effectAllowed = "move";
+    }
+  });
+  script.addEventListener("dragover", (event) => {
+    if (dragged && lookup.get(getRoleId(event))?.type === lookup.get(dragged).type) {
+      event.preventDefault();
+    }
+  });
+  script.addEventListener("drop", (event) => {
+    event.preventDefault();
+    move(dragged, getRoleId(event));
+    dragged = "";
+  });
+
+  nameInput.value = draft.name;
+  drawVersions();
+  drawResults();
+  drawScript();
+  const shared = readStudioHash(location.hash);
+  if (shared && location.hash !== openedLink) {
+    openedLink = location.hash;
+    load(shared);
+  }
+}
+
+// 写类型（「恶魔」）先列出这一类；再是中文名或英文名正好是它的、名字开头对得上的、名字里有的，最后按英文名同样来一遍。
+export function findRoles(roles, query) {
+  const text = query.toLowerCase();
+  const rank = (role) => {
+    const name = role.name.toLowerCase();
+    const english = role.englishName.toLowerCase();
+    const spellings = [english, english.replaceAll("-", " ")];
+    if (text.length > 1 && typeLabels[role.type].startsWith(text)) return 0;
+    if (name === text || spellings.includes(text)) return 1;
+    if (name.startsWith(text)) return 2;
+    if (name.includes(text)) return 3;
+    if (spellings.some((spelling) => spelling.startsWith(text))) return 4;
+    return spellings.some((spelling) => spelling.includes(text)) ? 5 : -1;
+  };
+  return roles
+    .map((role) => ({ role, rank: rank(role) }))
+    .filter((match) => match.rank >= 0)
+    .sort((left, right) => left.rank - right.rank)
+    .map(({ role }) => role);
 }

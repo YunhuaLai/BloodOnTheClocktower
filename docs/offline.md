@@ -37,12 +37,14 @@
 ## 标题字体
 
 - 在 `frontend/assets/fonts/`，和图标一样用 `/assets/...` 的绝对地址，不带版本号。`fonts.css` 里的地址带着文件内容的哈希（`?v=`），所以可以一直缓存（`immutable`），换了内容就是新地址
-- 界面用的那一片（`heading-ui.woff2`）SW 安装时就存下，第一次离线也有；其余的用到时才存，离线时没存过的退回系统的宋体。换了新的一片，旧的那份随新版本安装删掉（`sw.js` 的 `removeReplacedAssets`）
+- 界面用的那一片（`heading-ui.woff2`）SW 安装时就存下，第一次离线也有；其余的用到时才存，离线时没存过的退回系统的宋体。换了内容，旧的那份要自己删（`sw.js` 的 `removeReplacedAssets`）：界面那一片在新版本安装时删，其余的在存进新的一片时删，只删同一个文件的旧地址。别的资源地址不变，新的直接盖住旧的
 - 线上由 Vercel 直接下发（`scripts/build-vercel.js` 复制，`vercel.json` 设响应头）。字体是本站的，CSP 的 `default-src 'self'` 已经允许，不要另加 `font-src`
 
 ## 板子配图
 
 - `frontend/scripts/script-image.js`：板子配图。已上架板子的都存在本站：25 个用 `frontend/assets/` 下的公用照片，其余每个一张，在 `frontend/assets/scripts/`（照片 `.jpg` 铺满，标志 `.webp` 完整显示，页面优先用它，见 `scripts/README.md` 的「图片缓存参数」），草稿板子的多是外部图床的链接，常失效；要显示配图时用 `renderScriptImage`，没有图或打不开时换成写着板名首字的色块
+- 目录和板子页的配图都带 `lazy`：手机上板子页的配图在「介绍」标签里，点开才下载
+- 板子目录一行一张，用 `renderScriptImage` 的 `small`，取 `frontend/assets/scripts/small/` 里的同名小图（平均 13 KB，大图 60 多 KB）。加了或换了配图要跑 `npm run thumbs:generate`，`tests/script-image-files.test.js` 会查缺不缺
 
 ## 本地开发和验证
 
