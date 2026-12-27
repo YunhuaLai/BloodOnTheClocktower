@@ -325,7 +325,7 @@ function buildAnalysisGame(game) {
 function renderAnalysisLoading(panelId) {
   return `
     <section class="notes-analysis-panel notes-world-panel" id="${escapeHtml(panelId)}">
-      <div class="notes-analysis-header" role="status"><h2>正在计算局势</h2></div>
+      <div class="notes-analysis-header"><h2 role="status">正在计算局势</h2><p data-analysis-progress></p></div>
     </section>
   `;
 }
@@ -346,8 +346,10 @@ async function hydrateAnalysis(panelId, input, excluded, game) {
   }
 
   try {
+    // Next to the heading, not in it: a screen reader would read out every number.
+    const progress = panel.querySelector?.("[data-analysis-progress]");
     const analysis = await loadWorldlineAnalysis(input, ({ checked, total }) => {
-      panel.textContent = "正在复核局势 " + checked + " / " + total;
+      if (progress) progress.textContent = "正在复核局势 " + checked + " / " + total;
     });
     const currentPanel = document.getElementById(panelId);
     if (!currentPanel) {

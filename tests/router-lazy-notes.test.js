@@ -27,7 +27,7 @@ export function renderNotesRoute(previousPath) { globalThis.__notesRoute.renders
 export function releaseNotesSheet() { globalThis.__notesRoute.releases += 1; }
 export function handleNotesPop() { return Boolean(globalThis.__notesRoute.isInnerStep); }
 export function leaveNotesBack() { globalThis.__notesRoute.leaves = (globalThis.__notesRoute.leaves || 0) + 1; }
-export function handleNotesAction() {}
+export function handleNotesAction(button) { globalThis.__notesRoute.actions?.push(button); }
 export function handleNotesFieldChange() {}
 export function handleNotesFieldLeave(target) { globalThis.__notesRoute.typing?.push(["leave", target]); }
 export function noteComposition(event) { globalThis.__notesRoute.typing?.push([event.type, event.target]); }
@@ -206,6 +206,50 @@ test("撤销 and the buttons next to a typed name leave the focus in the field: 
   // With nothing typed in, the button takes the focus itself, so that the sheet it opens does not draw a keyboard's ring.
   focus("button");
   for (const selector of next) assert.equal(isKept(selector), false, selector);
+});
+
+test("速记框里按回车就是点「写入」；输入法选字的回车、按住不放的、别的键和别的输入框不算", async (t) => {
+  const { listeners } = await loadRouter(t);
+  let taps = 0;
+  const button = { click: () => { taps += 1; } };
+  const line = { querySelector: (selector) => (selector === '[data-notes-action="brief"]' ? button : null) };
+  const inBrief = { matches: (selector) => selector === ".notes-brief input", closest: (selector) => (selector === ".notes-brief" ? line : null) };
+  const press = (event) => {
+    const before = taps;
+    listeners.keydown({ key: "Enter", keyCode: 13, isComposing: false, repeat: false, target: inBrief, preventDefault() {}, ...event });
+    return taps - before;
+  };
+  assert.equal(press({}), 1);
+  assert.equal(press({ isComposing: true }), 0);
+  assert.equal(press({ keyCode: 229 }), 0, "Safari ends the composition before it reports the key");
+  assert.equal(press({ repeat: true }), 0, "held down, it would answer the question that comes next");
+  assert.equal(press({ key: "a", keyCode: 65 }), 0);
+  assert.equal(press({ target: { ...inBrief, matches: () => false } }), 0);
+});
+
+test("左右滑过一局以后，下一次点按照常算；鼠标拖完自带的那一次点击不算", async (t) => {
+  const { router, calls, listeners } = await loadRouter(t);
+  window.location.pathname = "/notes";
+  await router.renderRoute();
+  calls.actions = [];
+  const swipe = { dataset: { swipeGameId: "g" }, classList: { add() {}, remove() {} }, style: {} };
+  const row = { dataset: { notesAction: "open-game" }, type: "button" };
+  row.closest = (selector) => ({ "[data-swipe-game-id]": swipe, ".notes-saved-item": row, "[data-notes-action]": row })[selector] || null;
+  const fire = (type, clientX = 200, more = {}) => listeners[type]({ target: row, clientX, clientY: 300, pointerId: 1, detail: 1, preventDefault() {}, stopPropagation() {}, ...more });
+  const drag = () => { fire("pointerdown"); fire("pointermove", 230); fire("pointermove", 240); fire("pointerup", 240); };
+  const opened = () => calls.actions.splice(0).length;
+
+  drag(); // a finger: no click follows
+  fire("pointerdown"); fire("pointerup"); fire("click");
+  assert.equal(opened(), 1, "the next tap opens the game");
+  drag();
+  fire("click", 240);
+  assert.equal(opened(), 0, "the click a mouse reports after it has dragged the row");
+  fire("pointerdown"); fire("pointerup"); fire("click");
+  assert.equal(opened(), 1);
+  drag();
+  fire("click", 0, { detail: 0 });
+  assert.equal(opened(), 1, "a keyboard or a screen reader");
 });
 
 test("a notes module that cannot be loaded gives a Chinese message and a way back, not a blank page", async (t) => {

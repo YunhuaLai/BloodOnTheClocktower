@@ -27,6 +27,13 @@
 - 连点两下「新增提名」只加一条，不再多出一条空的。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
 - 计时器在走时，换到时间线、推理或夜间向导的下一步，开头不会被计时那一条盖住。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
 - 批量删除对局时，确认框写明要删几局；全选以后再搜索，按钮上的数目跟着变。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
+- 「记一条信息」的速记写完按回车就能写入。[#201](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/201)
+- 屏幕矮的手机上，在圆桌点了座位，马上看得到下面的自称、判断和状态。[#201](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/201)
+- 弹层开着时，「最近的修改没有保存到本机」的提示也看得到。[#201](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/201)
+- 左右滑动一局以后，下一次点按不会没反应；创建对局时改完自选角色的名称，直接点「创建并进入对局」也有反应。[#201](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/201)
+- 圆桌超过 15 个座位时，标记不再互相盖住：每个座位留最要紧的两个，其余点开座位后写在下面。[#201](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/201)
+- 列表里的自称、座位弹层的折叠标题和创建页的人数更容易点中。[#201](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/201)
+- 打着自称去点旁边的按钮，用键盘和读屏软件时不会丢掉位置；推理的进度不再贴着屏幕边。[#201](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/201)
 
 ## 2026-12-27
 

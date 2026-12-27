@@ -96,3 +96,36 @@ test("特意连着点的不拦：换阶段、撤销", async (t) => {
   assert.equal(again(), true);
   assert.equal(page.state.notes.ui.activeTab, "players");
 });
+
+test("矮屏上选了座位，页面自己走动以后：一会儿里点哪里都不算，过了就算；没走动时点别处马上算", async (t) => {
+  const { page, press, again } = await openWithFinger(t);
+  const { MiniElement } = await import("./fixtures/mini-dom.mjs");
+  const { getBoundingClientRect } = MiniElement.prototype;
+  let [scrolled, foot] = [0, 464];
+  window.scrollBy = ({ top }) => { scrolled += top; };
+  MiniElement.prototype.getBoundingClientRect = function () {
+    if (this.matches(".notes-game-bar")) return { top: 0, bottom: 57 };
+    return this.matches(".notes-dock") ? { top: foot, bottom: foot + 136 } : { top: 486 - scrolled, bottom: 691 - scrolled };
+  };
+  t.after(() => { MiniElement.prototype.getBoundingClientRect = getBoundingClientRect; });
+  const elsewhere = { dx: -150, dy: -200 };
+  press("set-player-view", "圆桌");
+
+  // again 也核对按下的那一下：焦点和下拉框不会先动。
+  press("select-seat", "1");
+  assert.equal(scrolled, 227);
+  for (const gap of [-40, 130, 250, 400, 590]) assert.equal(again({ gap, ...elsewhere }), false, `${gap}`);
+  assert.equal(again({ gap: 400 }), false, "the same place too");
+  assert.equal(again({ gap: 20, detail: 0, isKey: true }), true, "a keyboard or a screen reader");
+  assert.equal(again({ gap: 610, ...elsewhere }), true, "the taps that did not count have not made it longer");
+
+  press("select-seat", "7");
+  assert.equal(scrolled, 227, "the fields are in sight already");
+  assert.equal(again({ gap: 60, ...elsewhere }), true);
+
+  [scrolled, foot] = [0, 708]; // a high screen
+  press("select-seat", "3");
+  assert.equal(scrolled, 0);
+  assert.equal(again({ gap: 60, ...elsewhere }), true);
+  assert.equal(page.state.notes.ui.ringPlayerId, page.player(3).id);
+});

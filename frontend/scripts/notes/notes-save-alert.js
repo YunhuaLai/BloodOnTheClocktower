@@ -3,7 +3,8 @@ import { app } from "../state.js";
 import { hasUnsavedStoryShield, storeStoryShields } from "./notes-story-shield.js";
 
 // The banner that says the notes are not reaching localStorage. Every notes screen renders one slot
-// (game page: inside the sticky stage bar; list and setup pages: at the top). It goes away by itself
+// (game page: inside the sticky stage bar; list and setup pages: at the top), and an open sheet, which covers that one, has
+// its own above it (setSheetNotice). It goes away by itself
 // once a save works again. The save runs on a
 // 250 ms debounce after the page has rendered, so when the save status changes the slots are updated
 // in place instead of re-rendering the page; it only changes on a failure after a success or the
@@ -62,6 +63,7 @@ const SAVE_ALERT_CLEANUP_ACTION = {
   home: { action: "view-saved", label: "删除旧对局" },
   setup: { action: "go-home", label: "去删除旧对局" },
   game: { action: "go-home", label: "去删除旧对局" },
+  sheet: { action: "go-home", label: "去删除旧对局" },
 };
 
 function renderSaveAlertBody(problem, context) {
@@ -99,14 +101,17 @@ function renderSaveAlertBody(problem, context) {
   `;
 }
 
-/** The banner slot for one notes screen ("home", "setup" or "game"); empty and hidden while saving works. */
+/**
+ * The banner slot for one notes screen ("home", "setup" or "game") or for a "sheet"; empty and hidden while saving works.
+ * The one of the sheet is not read out: the one behind it is.
+ */
 export function renderNotesSaveAlert(context) {
   const problem = getSaveProblem();
   return `
     <div
       class="notes-save-alert notes-save-alert--${context}"
       data-notes-save-alert="${context}"
-      role="alert"
+      ${context === "sheet" ? "data-sheet-notice" : 'role="alert"'}
       ${problem ? "" : "hidden"}
     >${renderSaveAlertBody(problem, context)}</div>
   `;

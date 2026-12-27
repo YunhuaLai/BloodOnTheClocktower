@@ -119,15 +119,21 @@
   display: none !important;
 }
 
-.notes-seat-text:has(> .notes-seat-note) .notes-seat-claim {
-  min-height: 32px;
+/* 下面还有一行字的：两样合起来占满整行，不留空隙。那行字打开的弹层，左边的号位也能打开。 */
+.notes-seat-text:has(> .notes-seat-note) {
+  padding-block: 0;
+}
+
+.notes-seat-text > .notes-seat-claim:has(+ .notes-seat-note) {
+  min-height: 40px;
+  padding-top: 6px;
 }
 
 .notes-seat-note {
   display: block;
   width: 100%;
-  min-height: 26px;
-  padding: 0 0 4px;
+  min-height: 28px;
+  padding: 0 0 6px;
   overflow: hidden;
   color: var(--ink);
   background: none;
@@ -361,6 +367,11 @@
   pointer-events: none;
 }
 
+/* 二十个座位时一个只有 37px 宽的地方：两个标记叠着放，才碰不到旁边的。 */
+.notes-ring.is-full .notes-ring-badges {
+  flex-direction: column;
+}
+
 .notes-ring:is(.is-crowded, .is-full) :is(.notes-ring-badges, .notes-ring-marks) {
   position: static;
   flex-wrap: wrap;
@@ -395,6 +406,13 @@
   background: var(--gold);
 }
 
+@media (max-width: 359px) {
+  .notes-ring.is-full .notes-ring-badges b {
+    padding: 0 2px;
+    line-height: 13px;
+  }
+}
+
 /* 选中的座位：常改的几样 */
 .notes-seat-panel {
   display: grid;
@@ -413,6 +431,10 @@ p.notes-seat-panel {
 .notes-seat-panel-head {
   display: flex;
   align-items: center;
+}
+
+.notes-seat-panel-head .notes-text-button {
+  min-width: 44px;
 }
 
 .notes-seat-panel-head h2 {
@@ -611,9 +633,15 @@ p.notes-seat-panel {
   }
 }
 
-.notes-player-detail details > summary {
-  min-height: 32px;
+.notes-player-detail details > summary:not(.notes-seat-editor-summary) {
+  min-height: 44px;
+  padding-block: 10px;
+  line-height: 24px;
   cursor: pointer;
+}
+
+.notes-player-detail > details {
+  padding-top: 4px;
 }
 
 .notes-player-detail fieldset {

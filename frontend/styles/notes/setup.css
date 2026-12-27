@@ -227,7 +227,7 @@
 /* 看着是标题，点开能直接选几人。 */
 body.notes-route .notes-setup .notes-setup-form .notes-setup-count select {
   width: auto;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 24px 0 0;
   background: none;
   border: 0;
