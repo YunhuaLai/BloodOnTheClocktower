@@ -24,6 +24,7 @@
 
 /* 页面。内容离左右边 --pad，线和底色一直画到边。 */
 .puzzle {
+  --dock: 240px; /* 圆桌下面那一块的高度，routes/puzzle.js 量好了写在这里 */
   --pad: var(--page-gutter);
   --seat: 68px;
   padding-bottom: 40px;
@@ -378,7 +379,7 @@ a.puzzle-day:hover { border-color: var(--ink); }
     background: var(--paper);
   }
   .is-round .puzzle-bar { position: static; }
-  .is-round .puzzle-ring-seat { scroll-margin: calc(var(--sticky-top) + 8px) 0 calc(var(--dock, 240px) + 8px); }
+  .is-round .puzzle-ring-seat { scroll-margin: calc(var(--sticky-top) + 8px) 0 calc(var(--dock) + 8px); }
   .is-round .puzzle-seat:not(.is-chosen) { display: none; }
   .is-round .puzzle-seat { display: block; min-height: 0; padding: 12px var(--pad) 14px; border: 0; }
   .is-round .puzzle-seat h3 { display: block; font-size: 14px; }
