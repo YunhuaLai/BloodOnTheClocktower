@@ -42,6 +42,7 @@
 
 - 宽屏页头和手机首页是同一个组件（`site-search.js` 的 `renderSiteSearch`），事件都听在 `document` 上，页面重画不用重新绑定
 - 点进搜索框才取目录资料（`loadBootstrapCatalog`，压缩后约 370 KB），不要改成打开页面就取
+- 停下来 120 毫秒才找，所以列着的可能还是上一个词的结果。回车和上下键先用 `updateNow` 按现在的字找一遍，再用列出来的；资料没取到时回车等着（`enteredBox`），改了字、走开、换了页就作废
 - 匹配规则和目录页共用 `roleMatchesSearch` / `scriptMatchesSearch` / `termMatchesSearch`，「全部 N 个角色」带着要搜的字去目录页，两边的数目才对得上
 
 ## 百科的页面
