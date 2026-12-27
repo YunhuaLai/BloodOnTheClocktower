@@ -378,7 +378,7 @@ body.notes-route main {
   overflow: visible;
 }
 
-body.notes-route .footer {
+body:is(.notes-route, .hide-site-chrome) .footer {
   display: none;
 }
 

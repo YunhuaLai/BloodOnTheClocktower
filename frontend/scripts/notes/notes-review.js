@@ -140,12 +140,12 @@ export function renderReview(game,catalog) {
   };
   const labels = { confirmed:"已确认",explained:"已解释",ignored:"本阶段忽略" };
   const open = issues.filter(issue => !statusOf(issue)).length;
-  return `<details class="notes-detail-section"><summary>记录复核 · ${open} 条待处理</summary>
+  return `<details class="notes-review" data-details-key="review"><summary>记录复核 · ${open} 条待处理</summary>
     <p>仅用于核对笔记，不能据此判定玩家说谎。暂时忽略的项目会在下一阶段恢复。</p>
     ${issues.map(issue => {
       const status = statusOf(issue);
       const action = (key,name) => `<button type="button" class="secondary-link" data-notes-action="review-mark" data-review="${escapeHtml(issue.id)}" data-status="${key}">${name}</button>`;
-      return `<article class="timeline-entry">
+      return `<article class="notes-review-item">
         <strong>${status ? escapeHtml(labels[status]) : issue.warning ? "警告" : "提醒"} · ${issue.seats.map(s => Number(s)+"号").join("、")}</strong>
         <p>${escapeHtml(issue.message)}</p>
         <div class="notes-tools">

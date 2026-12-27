@@ -35,22 +35,63 @@ test("tags, seat picker actions and icon buttons are 44px high on a phone", () =
     ".note-tag",
     ".note-icon-button",
     ".notes-seat-picker-action",
-    ".notes-role-picker-actions .note-icon-button",
-    ".notes-game-meta .notes-script-sheet-button",
   ]) {
     assert.ok(tall.includes(selector), selector);
   }
 });
 
-test("labels on the cycle buttons, the roundtable's badges and its centre are at least 11px", () => {
-  const rules = phoneRules("notes/responsive.css");
+/** What the rules of a file say about a selector: its height, or another property in px. */
+function readSizes(name) {
+  const rules = [...read(name).matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+  return (selector, property = "(?:min-)?height") => {
+    const bodies = rules.filter(([, each]) => each.split(/,(?![^(]*\))/).some((one) => one.trim().replace(/\s+/g, " ") === selector)).map(([, , body]) => body);
+    return Number(bodies.join("").match(new RegExp(`(?:^|[\\s;])${property}: (\\d+)px`))?.[1]);
+  };
+}
+
+test("the buttons and fields of 创建对局 are at least 44px high", () => {
+  const heightOf = readSizes("notes/setup.css");
   for (const selector of [
-    ".notes-overview-judgement-controls .notes-cycle-button span",
-    ".player-seat-flags b",
-    ".player-seat-tags b",
-    ".player-roundtable-center span, .player-roundtable-center small",
+    ".notes-setup-choice",
+    ".notes-setup-script-chip",
+    ".notes-setup .notes-setup-search input",
+    ".notes-setup-step",
+    ".notes-setup-more > summary",
+    ".notes-setup .note-icon-button",
+    ".notes-setup .notes-role-picker-actions .note-icon-button",
+    ".notes-role-picker-item",
+    ".notes-custom-role-chip",
+    ".notes-setup-footer .primary-link",
   ]) {
-    const size = rules.filter(([each]) => each === selector).map(([, body]) => Number(body.match(/font-size: (\d+)px/)?.[1])).filter(Boolean);
-    assert.ok(size.length && size.every((value) => value >= 11), `${selector}: ${size}`);
+    assert.ok(heightOf(selector) >= 44, `${selector}: ${heightOf(selector)}`);
+  }
+});
+
+test("the bars, the seats and the choices of the game page are at least 44px high", () => {
+  for (const [file, selectors] of Object.entries({
+    "notes/chrome.css": [".notes-icon-button", ".notes-segment"],
+    "notes/game.css": [".notes-phase-name", ".notes-dock-button", ".notes-tab", ".notes-timer-strip-open", ".notes-phase-choice"],
+    // The number of a seat is as high as its row.
+    "notes/players.css": [".notes-seat-row", ".notes-seat-row .notes-cycle-button", ".notes-choice"],
+    "notes/record.css": [".notes-phase-chip"],
+    "notes/player-roleinfo.css": [".notes-seat-option"],
+    "notes/timeline-tabs.css": [".notes-voter-chip"],
+  })) {
+    const heightOf = readSizes(file);
+    for (const selector of selectors) assert.ok(heightOf(selector) >= 44, `${file} ${selector}: ${heightOf(selector)}`);
+  }
+});
+
+test("the seats' names, badges and captions are at least 11px", () => {
+  for (const [file, selectors] of Object.entries({
+    "notes/players.css": [
+      ".notes-ring-seat > span", ".notes-ring.is-crowded .notes-ring-seat > span", ".notes-ring.is-full .notes-ring-seat > span",
+      ":is(.notes-ring-badges, .notes-ring-marks) b",
+    ],
+    "notes/player-roleinfo.css": [".notes-seat-option small"],
+    "notes/dial.css": [".notes-dial-centre span"],
+  })) {
+    const sizeOf = readSizes(file);
+    for (const selector of selectors) assert.ok(sizeOf(selector, "font-size") >= 11, `${file} ${selector}: ${sizeOf(selector, "font-size")}`);
   }
 });

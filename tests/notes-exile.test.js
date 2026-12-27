@@ -424,7 +424,7 @@ test("the card, the vote grid, the results and the day summary say exile", async
   const text = (value) => value.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
   // Folded cards.
-  const cards = [...html.matchAll(/<article class="notes-nomination-row([^"]*)">([\s\S]*?)<\/article>/g)].map((match) => ({
+  const cards = [...html.matchAll(/<article class="notes-nomination-row([^"]*)"[^>]*>([\s\S]*?)<\/article>/g)].map((match) => ({
     className: match[1],
     text: text(match[2]),
   }));
@@ -437,8 +437,9 @@ test("the card, the vote grid, the results and the day summary say exile", async
   assert.doesNotMatch(cards[0].text, /上处决台|平票|未过半|已被超过/);
 
   // The execution result block only knows the execution; the exiles get their own lines.
-  const execution = text(html.match(/<div class="notes-execution-control">([\s\S]*?)<div class="notes-execution-inputs">/)[1]);
-  assert.match(execution, /^处决结果 5号（5 票） 9 人存活，票数门槛 5；自动结算：5号（5 票）/);
+  const [, result, , basis] = html.match(/<div class="notes-execution-control">([\s\S]*?)<div class="notes-execution-inputs">([\s\S]*?)<\/details>([\s\S]*?)<\/small>/);
+  assert.equal(text(result), "处决结果 5号（5 票） 手动更改");
+  assert.equal(text(basis), "9 人存活，票数门槛 5；自动结算：5号（5 票）");
   const exiles = text(html.match(/<div class="notes-exile-result" role="note">([\s\S]*?)<\/div>/)[1]);
   assert.equal(exiles, "流放结果 9号 流放成功 8 票 / 需 5 8号 未通过 2 票 / 需 5 流放不算处决，门槛是全体玩家（含死人）的一半。");
 
@@ -578,6 +579,7 @@ test("a traveller who joins later leaves the earlier days' executions and exiles
 test("the room's 加入天数 select offers days 1 to now, the current day chosen", async (t) => {
   const modules = await loadFrontend(t);
   const game = openGame(modules, { travellers: 0, phaseNumber: 3 });
+  modules.state.notes.ui.menu = "room-roles";
   modules.shell.renderNotesPage();
   const html = modules.app.innerHTML;
   assert.equal(game.phaseNumber, 3);

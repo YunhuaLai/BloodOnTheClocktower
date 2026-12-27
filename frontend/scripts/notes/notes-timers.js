@@ -1,4 +1,8 @@
+import { icon } from "../icons.js";
 import { notesSpaceKey } from "./notes-spaces.js";
+
+// 计时器和屏幕常亮。对局页开着就一直走（响铃、震动、常亮），面板收在「更多」里也一样；顶栏下面那一条（renderTimerStrip）让
+// 正在走的计时在外面也看得到。
 
 const kinds = { day: "白天讨论", chat: "私聊" };
 const defaults = { day: 300, chat: 120 };
@@ -106,9 +110,13 @@ function play(prime = false) {
   } catch { /* Visual countdown stays available. */ }
 }
 
+const getStrip = () => document.querySelector("#notesTimerStrip");
+const getPanel = () => document.querySelector("#notesTimers");
+
 function tick() {
-  const panel = document.querySelector("#notesTimers");
-  if (!panel) return detachTimers();
+  const strip = getStrip();
+  const panel = getPanel();
+  if (!strip && !panel) return detachTimers();
   for (const k of Object.keys(kinds)) {
     const due = timers[k]?.end;
     if (due && !remaining(timers[k])) {
@@ -126,28 +134,40 @@ function tick() {
         if (stored.vibrate !== false) globalThis.navigator?.vibrate?.(300);
       }
     }
-    const timer = timers[k] || {};
-    const left = remaining(timer);
-    const row = panel.querySelector('[data-clock="' + k + '"]');
-    const output = row.querySelector("output");
-    if (output.textContent !== clock(left)) output.textContent = clock(left);
-    const toggle = row.querySelector('[data-notes-action="timer-toggle"]');
-    toggle.disabled = !left;
-    toggle.textContent = timer.end ? "暂停" : "继续";
+    if (panel) syncRow(panel, k);
   }
-  const heading = panel.querySelector("summary");
-  if (heading.textContent !== summary()) heading.textContent = summary();
-  panel.querySelector("[role=status]").textContent = failed ? "本机保存失败，刷新后可能丢失计时。" : "";
+  if (panel) panel.querySelector("[role=status]").textContent = failed ? "本机保存失败，刷新后可能丢失计时。" : "";
+  if (strip) syncStrip(strip);
   void syncLock();
 }
 
+function syncRow(panel, k) {
+  const timer = timers[k] || {};
+  const left = remaining(timer);
+  const row = panel.querySelector('[data-clock="' + k + '"]');
+  const output = row.querySelector("output");
+  if (output.textContent !== clock(left)) output.textContent = clock(left);
+  const toggle = row.querySelector('[data-notes-action="timer-toggle"]');
+  toggle.disabled = !left;
+  toggle.textContent = timer.end ? "暂停" : "继续";
+}
+
+function syncStrip(strip) {
+  const text = summary();
+  strip.hidden = !text;
+  const label = strip.querySelector("[data-timer-summary]");
+  if (label.textContent !== text) label.textContent = text;
+  strip.querySelector('[data-notes-action="timer-dismiss"]').hidden = hasLeft();
+}
+
+const isUsed = (timer) => Boolean(timer?.duration || timer?.left);
+const hasLeft = () => Object.keys(kinds).some((k) => timers[k] && remaining(timers[k]));
+
 function summary() {
-  return "计时器 · 常亮" + (timers.alwaysAwake ? "已开启" : "设置") + Object.entries(kinds).map(([k, label]) => {
-    const timer = timers[k];
-    if (!timer?.duration && !timer?.left) return "";
-    const left = remaining(timer);
-    return " · " + label + " " + (left ? clock(left) + (timer.end ? "" : " 暂停") : "结束");
-  }).join("");
+  return Object.entries(kinds).filter(([k]) => isUsed(timers[k])).map(([k, label]) => {
+    const left = remaining(timers[k]);
+    return label + " " + (left ? clock(left) + (timers[k].end ? "" : " 暂停") : "结束");
+  }).join(" · ");
 }
 
 export function detachTimers() {
@@ -160,13 +180,14 @@ export function detachTimers() {
 }
 
 export function attachTimers() {
-  if (!activeKey || !document.querySelector("#notesTimers")) return;
+  if (!activeKey || !(getStrip() || getPanel())) return;
   tick();
   interval = window.setInterval(tick, 500);
   document.addEventListener("visibilitychange", tick);
 }
 
-export function renderTimers(space, gameId) {
+/** 换到这一局的计时。画条和面板之前先叫它，画完叫 attachTimers。 */
+export function openTimers(space, gameId) {
   activeKey = notesSpaceKey(space) + ":timers:" + encodeURIComponent(gameId);
   failed = false;
   try {
@@ -176,8 +197,19 @@ export function renderTimers(space, gameId) {
     timers = unsaved.get(activeKey);
     failed = true;
   }
-  return `<details id="notesTimers" data-details-key="timers">
-    <summary>${summary()}</summary>
+}
+
+/** 顶栏下面的一条：正在走、暂停和刚结束的计时。点它打开面板，都结束了可以收起来。 */
+export function renderTimerStrip() {
+  const text = summary();
+  return `<div class="notes-timer-strip" id="notesTimerStrip" ${text ? "" : "hidden"}>
+    <button type="button" class="notes-timer-strip-open" data-notes-action="open-menu" data-menu="timers" data-sheet-trigger="timers" aria-haspopup="dialog">${icon("timer")}<span data-timer-summary>${text}</span></button>
+    <button type="button" class="notes-icon-button" data-notes-action="timer-dismiss" aria-label="收起已结束的计时" ${hasLeft() ? "hidden" : ""}>${icon("close")}</button>
+  </div>`;
+}
+
+export function renderTimerPanel() {
+  return `<div id="notesTimers">
     ${Object.entries(kinds).map(([k, label]) => {
       const timer = timers[k] || {};
       return `<div data-clock="${k}">
@@ -195,7 +227,7 @@ export function renderTimers(space, gameId) {
     ${globalThis.navigator?.wakeLock ? `<label><input type="checkbox" data-timer-setting="alwaysAwake" ${timers.alwaysAwake ? "checked" : ""}>本局全程常亮</label><small id="wakeWarning" role="alert"></small>` : "<small>当前浏览器不支持屏幕常亮</small>"}
     <p>仅在本页打开时提醒，后台或静音时可能无声。</p>
     <span role="status"></span>
-  </details>`;
+  </div>`;
 }
 
 export function timerSetting(target) {
@@ -217,6 +249,12 @@ export function timerSetting(target) {
 }
 
 export function timerAction(button) {
+  if (button.dataset.notesAction === "timer-dismiss") {
+    Object.keys(kinds).filter((k) => timers[k] && !remaining(timers[k])).forEach((k) => { delete timers[k].duration; });
+    save();
+    tick();
+    return;
+  }
   const row = button.closest("[data-clock]");
   const k = row.dataset.clock;
   const timer = timers[k] || {};

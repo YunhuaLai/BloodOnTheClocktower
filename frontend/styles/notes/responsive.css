@@ -1,102 +1,93 @@
-/* Split from styles/notes.css. Imported by styles/notes.css. */
+/* 随屏幕宽度变的几条，和说书人那一页的排法。Imported by styles/notes.css. */
 
-.notes-overview-row:hover,
-.notes-stagebar-button:hover,
-.notes-saved-item:hover,
-.notes-custom-role-chip:hover,
-.notes-seat-tab:hover,
-.note-tag:hover,
-.note-icon-button:hover,
-.notes-tab:hover,
-.notes-existing-open:hover,
-.notes-toolbar .secondary-link:hover {
-  border-color: var(--ink);
+@media (max-width: 720px) {
+  /* Under 16px a phone zooms the page in when the field is tapped. (自称 is larger than that by its own rule.) */
+  body.notes-route :is(.notes-home, .notes-setup, .notes-shell, dialog)
+    :is(input:not(.notes-seat-claim, [type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) {
+    font-size: 16px;
+  }
+
+  .note-tag,
+  .note-icon-button,
+  .notes-seat-picker-action {
+    min-height: 44px;
+  }
+
+  .note-tag,
+  .notes-seat-picker-action {
+    min-width: 44px;
+  }
 }
 
-.notes-overview-row:focus-visible,
-.notes-stagebar-button:focus-visible,
-.notes-saved-card:focus-visible,
-.notes-saved-check input:focus-visible + span,
-.notes-saved-star:focus-visible,
-.notes-saved-delete:focus-visible,
-.notes-custom-role-chip:focus-visible,
-.notes-seat-tab:focus-visible,
-.note-tag:focus-visible,
-.note-icon-button:focus-visible,
-.notes-setup-segment:focus-visible,
-.notes-setup-script-chip:focus-visible,
-.notes-setup-more > summary:focus-visible,
-.notes-tab:focus-visible,
-.note-field input:focus-visible,
-.note-field select:focus-visible,
-.note-field textarea:focus-visible {
-  outline: 3px solid rgba(var(--gold-rgb), 0.4);
-  outline-offset: 2px;
+/* 说书人的魔典、玩家和夜间提醒 */
+.story-grimoire-header h2,
+.story-panel-header h2 {
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.notes-cycle-button {
+  display: grid;
+  gap: 4px;
+  align-items: center;
+  justify-items: center;
+  min-height: 56px;
+  padding: 8px 6px;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.notes-cycle-button span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.notes-cycle-button strong {
+  font-size: 14px;
+  line-height: 1.1;
+}
+
+.notes-cycle-button--status-alive {
+  border-color: var(--teal);
+  background: rgba(var(--teal-rgb), 0.08);
+}
+
+.notes-cycle-button--status-night-dead,
+.notes-cycle-button--status-unclear,
+.notes-cycle-button--alignment-unknown,
+.notes-cycle-button--condition-unknown {
+  border-color: var(--neutral);
+  background: rgba(var(--neutral-rgb), 0.08);
+}
+
+.notes-cycle-button--status-executed,
+.notes-cycle-button--alignment-evil {
+  border-color: var(--red);
+  background: rgba(var(--red-rgb), 0.08);
+}
+
+.notes-cycle-button--alignment-good {
+  border-color: var(--blue);
+  background: rgba(var(--blue-rgb), 0.08);
+}
+
+.notes-cycle-button--alignment-suspect,
+.notes-cycle-button--condition-sober {
+  border-color: var(--gold);
+  background: rgba(var(--amber-rgb), 0.12);
+}
+
+.notes-cycle-button--condition-poisoned {
+  border-color: var(--green);
+  background: rgba(var(--green-rgb), 0.12);
 }
 
 @media (min-width: 721px) {
-  .notes-home,
-  .notes-setup,
-  .notes-shell {
-    padding: 0 24px 120px;
-  }
-
-  .notes-home {
-    padding-bottom: 32px;
-  }
-
-  .notes-panel-header:has(.notes-saved-bulk-actions) {
-    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
-    align-items: end;
-  }
-
-  .notes-setup-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .notes-custom-role-control {
-    grid-template-columns: minmax(0, 1fr) 104px;
-    align-items: end;
-  }
-
-  .notes-custom-role-copy {
-    grid-template-columns: minmax(0, 1fr) 120px;
-    align-items: end;
-  }
-
-  .notes-role-picker-filters {
-    grid-template-columns: minmax(0, 1fr) minmax(140px, 180px) 90px;
-    align-items: end;
-  }
-
-  .notes-role-picker-results {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .notes-room-role-control {
-    grid-template-columns: minmax(0, 1fr) 112px 104px;
-    align-items: end;
-  }
-
-  .notes-stagebar {
-    margin: 0 -24px;
-    padding: 12px 24px;
-  }
-
-  .notes-toolbar {
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
-    align-items: end;
-  }
-
-  .notes-form-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .notes-roleinfo-header {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-  }
-
   .story-panel-header {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
@@ -125,42 +116,12 @@
     grid-template-columns: 64px minmax(130px, 1fr) minmax(112px, 0.65fr) minmax(144px, 0.75fr) minmax(170px, 1.1fr) auto;
   }
 
-  .story-public-board {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .story-inspector-grid {
     grid-template-columns: minmax(0, 1fr) minmax(120px, 0.65fr);
-  }
-
-  .notes-roleinfo-fields--3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .notes-claim-control {
-    grid-template-columns: minmax(0, 1fr) minmax(180px, 220px);
-  }
-
-  .notes-overview-row {
-    grid-template-columns: 42px 60px 72px minmax(112px, 1fr) 72px minmax(132px, 1.2fr);
-  }
-
-  .notes-overview-head {
-    grid-template-columns: 42px 60px 72px minmax(112px, 1fr) 72px minmax(132px, 1.2fr);
   }
 }
 
 @media (min-width: 1081px) {
-  .notes-shell {
-    max-width: 1280px;
-    margin: 0 auto;
-  }
-
-  .notes-home,
-  .notes-setup-panel {
-    max-width: 860px;
-  }
-
   .story-grimoire-layout {
     grid-template-columns: minmax(660px, 1fr) minmax(320px, 0.42fr);
     align-items: start;
@@ -223,463 +184,9 @@
       translateY(calc(var(--seat-radius) * -1))
       rotate(calc(var(--seat-angle) * -1));
   }
-
-  .player-roundtable-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .player-roundtable-board {
-    width: min(100%, 760px);
-  }
 }
 
 @media (max-width: 720px) {
-  .player-roundtable-panel {
-    overflow: hidden;
-  }
-
-  .player-roundtable-board {
-    --player-seat-size: clamp(46px, 14vw, 56px);
-    --seat-radius: clamp(88px, 32vw, 132px);
-
-    place-self: center;
-    width: min(100%, 340px);
-    aspect-ratio: 1;
-    min-height: 0;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background:
-      radial-gradient(circle at center, rgba(var(--surface-rgb), 0.96) 0 23%, transparent 23.5%),
-      radial-gradient(circle at center, rgba(var(--ink-rgb), 0.05) 0 60%, transparent 60.5%),
-      var(--surface-2);
-  }
-
-  .player-roundtable-center {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    display: grid;
-    gap: 2px;
-    justify-items: center;
-    width: 88px;
-    min-height: 66px;
-    padding: 12px 8px;
-    transform: translate(-50%, -50%);
-    color: var(--ink);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    text-align: center;
-  }
-
-  .player-roundtable-center span,
-  .player-roundtable-center small {
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 900;
-    line-height: 1.05;
-  }
-
-  .player-roundtable-center strong {
-    font-size: 18px;
-    line-height: 1;
-  }
-
-  .player-roundtable-seat {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    align-content: center;
-    grid-template-columns: 1fr;
-    gap: 3px;
-    justify-items: center;
-    width: var(--player-seat-size);
-    height: var(--player-seat-size);
-    min-height: var(--player-seat-size);
-    padding: 4px;
-    overflow: hidden;
-    border-left-width: 2px;
-    text-align: center;
-    transform:
-      translate(-50%, -50%)
-      rotate(var(--seat-angle))
-      translateY(calc(var(--seat-radius) * -1))
-      rotate(calc(var(--seat-angle) * -1));
-  }
-
-  .player-roundtable-seat .story-seat-number {
-    grid-row: auto;
-    width: 24px;
-    height: 24px;
-    font-size: 12px;
-  }
-
-  .player-roundtable-seat .story-seat-name,
-  .player-roundtable-seat .story-seat-alignment,
-  .player-roundtable-seat .story-seat-markers {
-    display: none;
-  }
-
-  /* Hangs on the seat's bottom edge so the number and claim keep the whole small seat. */
-  .player-roundtable-seat.has-flags,
-  .player-roundtable-seat.has-tags {
-    overflow: visible;
-  }
-
-  .player-seat-flags {
-    position: absolute;
-    bottom: -8px;
-    left: 50%;
-    display: flex;
-    gap: 2px;
-    transform: translateX(-50%);
-  }
-
-  .player-seat-flags b {
-    padding: 0 3px;
-    color: var(--on-fill);
-    background: var(--ink);
-    border-radius: 4px;
-    font-size: 11px;
-    line-height: 13px;
-    white-space: nowrap;
-  }
-
-  /* Quick-tag badges hang on the top edge, opposite the 好/坏/疑 + death flags, so neither crowds the other. */
-  .player-seat-tags {
-    position: absolute;
-    top: -8px;
-    left: 50%;
-    display: flex;
-    gap: 2px;
-    transform: translateX(-50%);
-    pointer-events: none;
-  }
-
-  .player-seat-tags b {
-    padding: 0 3px;
-    color: var(--ink);
-    background: var(--surface);
-    border: 1px solid currentColor;
-    border-radius: 4px;
-    font-size: 11px;
-    line-height: 11px;
-    white-space: nowrap;
-  }
-
-  .player-seat-tags b[data-tag="demon"] {
-    color: var(--demon);
-  }
-
-  .player-seat-tags b[data-tag="minion"] {
-    color: var(--minion);
-  }
-
-  .player-seat-tags b[data-tag="outsider"] {
-    color: var(--outsider);
-  }
-
-  .player-seat-tags b[data-tag="conflict"],
-  .player-seat-tags b[data-tag="reclaimed"] {
-    color: var(--gold);
-  }
-
-  .player-roundtable-seat--judgement-good .player-seat-flags b:first-child {
-    background: var(--blue);
-  }
-
-  .player-roundtable-seat--judgement-evil .player-seat-flags b:first-child {
-    background: var(--red);
-  }
-
-  .player-roundtable-seat--judgement-suspect .player-seat-flags b:first-child {
-    color: var(--on-gold);
-    background: var(--gold);
-  }
-
-  .player-roundtable-seat strong {
-    display: -webkit-box;
-    width: 100%;
-    overflow: hidden;
-    font-size: 10px;
-    line-height: 1.05;
-    white-space: normal;
-    word-break: break-word;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-}
-
-.notes-seat-tabs {
-  grid-auto-flow: row;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-  padding-bottom: 0;
-  overflow: visible;
-}
-
-.notes-seat-tab {
-  min-height: 44px;
-  padding: 6px 4px;
-  place-items: center;
-}
-
-.notes-seat-tab span {
-  font-size: 16px;
-  line-height: 1;
-}
-
-.notes-seat-tab small {
-  display: none;
-}
-
-.notes-player-cycle-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.notes-death-editor {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  padding: 10px;
-  background: var(--surface-3);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.notes-ghost-vote {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.notes-ghost-vote input {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--teal);
-}
-
-.notes-ghost-vote small {
-  margin-left: 6px;
-  color: var(--muted);
-  font-weight: 400;
-}
-
-.notes-cycle-button {
-  display: grid;
-  gap: 4px;
-  align-items: center;
-  justify-items: center;
-  min-height: 56px;
-  padding: 8px 6px;
-  color: var(--ink);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  text-align: center;
-}
-
-.notes-overview-cell .notes-cycle-button,
-.notes-overview-judgement-controls .notes-cycle-button {
-  min-height: 30px;
-  padding: 2px;
-  border-radius: 6px;
-}
-
-.notes-overview-cell .notes-cycle-button span,
-.notes-overview-judgement-controls .notes-cycle-button span {
-  display: none;
-}
-
-.notes-overview-cell .notes-cycle-button strong,
-.notes-overview-judgement-controls .notes-cycle-button strong {
-  font-size: 10px;
-}
-
-.notes-cycle-button span {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.notes-cycle-button strong {
-  font-size: 14px;
-  line-height: 1.1;
-}
-
-.notes-cycle-button--status-alive {
-  border-color: var(--teal);
-  background: rgba(var(--teal-rgb), 0.08);
-}
-
-.notes-cycle-button--status-night-dead,
-.notes-cycle-button--status-unclear,
-.notes-cycle-button--alignment-unknown,
-.notes-cycle-button--condition-unknown {
-  border-color: var(--neutral);
-  background: rgba(var(--neutral-rgb), 0.08);
-}
-
-.notes-cycle-button--status-executed,
-.notes-cycle-button--alignment-evil {
-  border-color: var(--red);
-  background: rgba(var(--red-rgb), 0.08);
-}
-
-.notes-cycle-button--alignment-good {
-  border-color: var(--blue);
-  background: rgba(var(--blue-rgb), 0.08);
-}
-
-.notes-cycle-button--alignment-suspect,
-.notes-cycle-button--condition-sober {
-  border-color: var(--gold);
-  background: rgba(var(--amber-rgb), 0.12);
-}
-
-.notes-cycle-button--condition-poisoned {
-  border-color: var(--green);
-  background: rgba(var(--green-rgb), 0.12);
-}
-
-@media (min-width: 721px) {
-  .notes-overview-head,
-  .notes-overview-row {
-    grid-template-columns: 34px 44px minmax(84px, 0.82fr) minmax(120px, 1.28fr) 88px minmax(84px, 0.82fr);
-    gap: 3px;
-  }
-
-  .notes-seat-tabs {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .notes-seat-tab {
-    min-height: 48px;
-    padding: 8px 6px;
-  }
-}
-
-/*
- * Phone overview: one row of 44px controls per player (seat / status / claim / judgement / drunk-poisoned),
- * with the ability summary and extra info on their own lines below, and only when they have content.
- */
-@media (max-width: 720px) {
-  .notes-overview-head,
-  .notes-overview-row {
-    grid-template-columns: 32px 48px minmax(0, 1fr) 100px;
-    gap: 4px 6px;
-  }
-
-  .notes-overview-head {
-    padding: 0 7px;
-    font-size: 11px;
-    text-align: center;
-  }
-
-  .notes-overview-head-wide {
-    display: none;
-  }
-
-  .notes-overview-row {
-    padding: 6px;
-  }
-
-  .notes-overview-cell--seat {
-    grid-area: 1 / 1;
-    min-height: 44px;
-    font-size: 15px;
-  }
-
-  .notes-overview-cell--status {
-    grid-area: 1 / 2;
-  }
-
-  .notes-overview-cell--claim {
-    grid-area: 1 / 3;
-  }
-
-  .notes-overview-cell--judgement {
-    grid-area: 1 / 4;
-  }
-
-  .notes-overview-cell--summary,
-  .notes-overview-cell--extra {
-    grid-column: 1 / -1;
-    min-height: 28px;
-    padding: 2px 4px;
-    font-size: 12px;
-    line-height: 1.35;
-    white-space: normal;
-  }
-
-  .notes-overview-cell--summary.is-empty,
-  .notes-overview-cell--extra.is-empty {
-    display: none;
-  }
-
-  .notes-overview-judgement-controls {
-    gap: 4px;
-  }
-
-  .notes-overview-cell .notes-cycle-button,
-  .notes-overview-judgement-controls .notes-cycle-button {
-    width: 100%;
-    min-height: 44px;
-    gap: 2px;
-    padding: 3px 2px;
-  }
-
-  .notes-overview-cell .notes-cycle-button strong,
-  .notes-overview-judgement-controls .notes-cycle-button strong {
-    font-size: 14px;
-  }
-
-  /* The two judgement buttons look alike when both are "?", so each keeps its own label. */
-  .notes-overview-judgement-controls .notes-cycle-button span {
-    display: block;
-    font-size: 11px;
-  }
-
-  .notes-overview-claim-input,
-  .notes-overview-claim-input.is-long {
-    min-height: 44px;
-    padding: 4px 6px;
-    text-overflow: ellipsis;
-  }
-
-  /* The room kept for the arrow of the suggestions would cut off the fifth character (Chrome's own
-     rule is !important). */
-  .notes-overview-claim-input::-webkit-calendar-picker-indicator {
-    display: none !important;
-  }
-
-  /* Names of 5+ characters move closer together: the text itself has to stay at 16px (see below). */
-  .notes-overview-claim-input.is-long {
-    padding-inline: 2px;
-    letter-spacing: -1px;
-  }
-
-  .notes-player-list {
-    padding-inline: 8px;
-  }
-
-  .notes-summary-tag {
-    padding: 2px 5px;
-    font-size: 12px;
-  }
-
-  .notes-saved-bulk-actions .secondary-link {
-    min-height: 44px;
-  }
-
   /* 伪装: the label gets a row of its own, so that a three-character name fits its field. */
   .story-grimoire-bluffs {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -694,274 +201,4 @@
     min-height: 44px;
     padding: 7px 6px;
   }
-}
-
-@media (max-width: 720px) {
-  /* Under 16px a phone zooms the page in when the field is tapped. */
-  body.notes-route :is(.notes-home, .notes-setup, .notes-shell, dialog)
-    :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) {
-    font-size: 16px;
-  }
-
-  .note-tag,
-  .note-icon-button,
-  .notes-role-picker-actions .note-icon-button,
-  .notes-game-meta .notes-script-sheet-button,
-  .notes-seat-picker-action {
-    min-height: 44px;
-  }
-
-  .note-tag,
-  .notes-seat-picker-action {
-    min-width: 44px;
-  }
-}
-
-/* 320–359px: the fixed columns give way, or the claim would show a single character. */
-@media (max-width: 359px) {
-  .notes-overview-head,
-  .notes-overview-row {
-    grid-template-columns: 26px 40px minmax(0, 1fr) 84px;
-  }
-}
-
-.notes-stagebar {
-  /* The phase control takes the width it needs (− 白天 12 ▾ +); 存活 gets the rest. */
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-}
-
-/* Way out to the encyclopedia: the site's header is hidden in a game. */
-.notes-stagebar-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 6px 12px;
-  color: var(--ink);
-  background: var(--surface-3);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.notes-stagebar-link:hover {
-  border-color: var(--ink);
-}
-
-.notes-stagebar-link:focus-visible {
-  outline: 3px solid rgba(var(--gold-rgb), 0.4);
-  outline-offset: 2px;
-}
-
-.notes-home-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.notes-home-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.notes-theme-toggle {
-  background: var(--surface-3);
-}
-
-/* 外观 row at the bottom of the game details. */
-.notes-game-meta-appearance {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--line);
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-/* Tool pages: headings label a region, they are not page titles. */
-.notes-home-panel h1 {
-  font-size: 24px;
-  line-height: 1.2;
-}
-
-.notes-panel-header h2,
-.story-grimoire-header h2,
-.story-panel-header h2 {
-  font-size: 18px;
-  line-height: 1.25;
-}
-
-/* The one player editor: a shared bottom sheet over the list or the roundtable. Its header sticks to the top
-   edge, so the padding is inside. */
-.notes-player-sheet .notes-sheet-panel {
-  display: block;
-  padding: 0 0 env(safe-area-inset-bottom, 0px);
-}
-
-.notes-player-sheet .notes-player-detail {
-  padding: 0 16px 16px;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-}
-
-.notes-player-sheet .notes-player-detail-header {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  align-items: center;
-  margin: 0 -16px;
-  padding: 12px 16px 10px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
-  border-radius: 16px 16px 0 0;
-}
-
-.notes-player-detail-side {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.notes-player-sheet-close {
-  min-width: 64px;
-  min-height: 44px;
-}
-
-.notes-autosave-hint {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-@media (min-width: 721px) {
-  .notes-script-sheet .notes-sheet-panel {
-    width: min(980px, 100%);
-    max-height: min(82vh, 760px);
-  }
-}
-
-/* 实战速记 / 待确认 / 计时器: closed, the three share one row of chips instead of three full-width lines,
-   so the player list starts higher on a phone. An open one takes the full width below. */
-.notes-folds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.notes-folds > details,
-.notes-folds > #notesTimers {
-  min-width: 0;
-  margin: 0;
-  border-bottom: 0;
-}
-
-.notes-folds > details[open] {
-  flex: 1 1 100%;
-}
-
-.notes-folds > details > summary,
-.notes-folds > #notesTimers > summary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 12px;
-  color: var(--ink);
-  background: var(--surface-3);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 800;
-  list-style: none;
-  cursor: pointer;
-}
-
-.notes-folds > details > summary::-webkit-details-marker {
-  display: none;
-}
-
-/* No caret (three chips have to fit 351px): an open chip is the one with the dark fill. */
-.notes-folds > details[open] > summary {
-  margin-bottom: 8px;
-  color: var(--on-fill);
-  background: var(--ink);
-  border-color: var(--ink);
-}
-
-.notes-folds > details > summary:focus-visible {
-  outline: 3px solid rgba(var(--gold-rgb), 0.4);
-  outline-offset: 2px;
-}
-
-/* An empty night timeline already shows the big 记一条信息 card: the floating button would be a second copy. */
-.notes-timeline-panel:has(.notes-timeline-compose-card):has(.notes-timeline-empty) .notes-timeline-fab {
-  display: none;
-}
-
-@media (max-width: 720px) {
-  /* 列表 / 圆桌 lines up with the cards under it. */
-  .notes-player-view-switch {
-    width: 100%;
-  }
-}
-
-@media (min-width: 1081px) {
-  /* The tab bar keeps to the page column instead of stretching across a wide window. */
-  .notes-tabbar {
-    padding-inline: max(24px, calc((100vw - 1280px) / 2 + 24px));
-  }
-}
-
-@media (min-width: 721px) {
-  /* Wide rows: the status button fills its 44px column instead of shrinking to one glyph. */
-  .notes-overview-cell--status .notes-cycle-button {
-    width: 100%;
-  }
-}
-
-/* Two columns on a wide window (notes-shell.js decides when): 玩家 left, 时间线 / 推理 right. */
-.notes-shell--split {
-  max-width: 1440px;
-  padding-bottom: 32px;
-}
-
-.notes-tab-content--split {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(380px, 0.8fr);
-  gap: 20px;
-  align-items: start;
-}
-
-.notes-split-main,
-.notes-split-side {
-  min-width: 0;
-}
-
-.notes-split-side {
-  display: grid;
-  gap: 12px;
-}
-
-/* The side column's own 时间线 / 推理 switch: in the flow, not pinned to the window's bottom edge. */
-.notes-tabbar--inline {
-  position: static;
-  padding: 0;
-  background: none;
-  border-top: 0;
-  backdrop-filter: none;
-}
-
-/* No bottom tab bar to clear in this layout. */
-.notes-shell--split .notes-timeline-fab {
-  bottom: 24px;
 }

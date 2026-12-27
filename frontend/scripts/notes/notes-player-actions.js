@@ -15,6 +15,7 @@ import { ensureRoleInfoRecord, findRoleInfoRecord, getGamePhase, getUpcomingNigh
 import { getRoleAlignmentValue, getRoleByLooseName } from "./notes-storyteller-actions.js";
 import { settleMarks } from "./notes-storyteller-guide-marks.js";
 import { applyDeathCause, applyDeathPhase, applyStatusChange, getDeathBadge, isDeadStatus } from "./notes-death.js";
+import { fieldSteps, getFieldStep, getNextStep } from "./notes-player-steps.js";
 
 function getRoleInfoSubject(player, game = getActiveGame()) {
   if (game?.mode === "storyteller" && state.notes.ui.activeTab === "storyteller" && player?.trueRole) {
@@ -625,61 +626,37 @@ export function togglePlayerStoryMarker(playerId, marker) {
   return true;
 }
 
-function getPlayerFieldCycleValues(field) {
-  if (field === "alignment") {
-    return ["unknown", "good", "evil", "suspect"];
+/** One tap on a cycling button: 状态, 判断 or 醉/毒 goes on to its next value (notes-player-steps.js). */
+export function cyclePlayerFieldValue(playerId, field) {
+  const draft = ensurePlayerDraftForId(playerId);
+  if (!draft || !fieldSteps[field]) {
+    return false;
   }
 
-  if (field === "condition") {
-    return ["unknown", "sober", "poisoned"];
+  const next = getNextStep(draft, field);
+  if (field !== "status") {
+    return updatePlayerDraftField(playerId, field, next);
   }
-
-  return [];
-}
-
-// 状态 cycles 存 → 夜 → 处 → 白 → ? → 存. 白 (died during the day to an ability: Psychopath, Golem, Slayer ...)
-// is not a stored status: it is the non-execution dead status with death cause "day", the same record
-// the death editor's 死因 select writes, so saves, backups and the deduction need no new value. An
-// exiled traveller (death cause "exile", same dead status) stands on the 白 step.
-const statusCycleSteps = ["alive", "night", "executed", "day", "unclear"];
-
-function getStatusCycleStep(player) {
-  if (player.status === "night-dead") {
-    return ["day", "exile"].includes(player.death?.cause) ? "day" : "night";
-  }
-
-  return statusCycleSteps.includes(player.status) ? player.status : "alive";
-}
-
-function cyclePlayerStatus(draft) {
-  const game = getActiveGame();
-  const next = statusCycleSteps[(statusCycleSteps.indexOf(getStatusCycleStep(draft)) + 1) % statusCycleSteps.length];
   if (next === "day") {
-    applyDeathCause(draft, "day", game);
+    applyDeathCause(draft, "day", getActiveGame());
   } else {
-    applyStatusChange(draft, next === "night" ? "night-dead" : next, game);
+    applyStatusChange(draft, next === "night" ? "night-dead" : next, getActiveGame());
   }
   return true;
 }
 
-export function cyclePlayerFieldValue(playerId, field) {
+/**
+ * Sets 状态, 判断 or 醉/毒 to one of its values by going through the steps before it, so that the player ends up exactly
+ * as after that many taps on the cycling button. Returns whether anything changed.
+ */
+export function setPlayerFieldStep(playerId, field, step) {
   const draft = ensurePlayerDraftForId(playerId);
-  if (!draft) {
+  if (!draft || !fieldSteps[field]?.includes(step) || getFieldStep(draft, field) === step) {
     return false;
   }
 
-  if (field === "status") {
-    return cyclePlayerStatus(draft);
+  for (let taps = 1; taps < fieldSteps[field].length && getFieldStep(draft, field) !== step; taps += 1) {
+    cyclePlayerFieldValue(playerId, field);
   }
-
-  const values = getPlayerFieldCycleValues(field);
-  if (!values.length) {
-    return false;
-  }
-
-  const currentValue =
-    field === "condition" && draft[field] === "drunk" ? "poisoned" : draft[field];
-  const currentIndex = values.indexOf(currentValue);
-  const nextValue = values[(currentIndex + 1 + values.length) % values.length];
-  return updatePlayerDraftField(playerId, field, nextValue);
+  return true;
 }

@@ -23,16 +23,17 @@ import {
   showMoreScripts,
   syncFilterButtons,
 } from "./catalog-indexes.js";
+import { markNewScreen, watchDoubleTaps } from "./double-tap.js";
 import { reportCaught } from "./error-report.js";
 import { captureGoogleReturn } from "./google-login.js";
-import { ensureNotesState, flushNotesState } from "./notes-state.js";
+import { closeNotesSheets, ensureNotesState, flushNotesState } from "./notes-state.js";
 import { saveCatalogForOffline } from "./offline-data.js";
 import { setPageMeta } from "./page-head.js";
 import { getPageMeta } from "./page-meta.js";
 import { LEGAL_PAGES, isStudioHash, matchRoute } from "./page-routes.js";
 import { applyView, readView, redrawInPlace, toggleRoleBox } from "./redraw-in-place.js";
 import { watchScriptImages } from "./script-image.js";
-import { getNavSection, getSiteNavOf, renderWikiTabs, setSiteNav, syncNavCurrent } from "./site-nav.js";
+import { getNavSection, getSiteNavOf, renderPageLoading, setSiteNav, syncNavCurrent } from "./site-nav.js";
 import { closeSiteSearch, initSiteSearch, takeDirectorySearch } from "./site-search.js";
 import { app, state } from "./state.js";
 import { holdKeyboard, releaseKeyboard } from "./keyboard-proxy.js";
@@ -224,10 +225,7 @@ async function drawRoute(isCurrentRender, returning) {
   if (!isNotesRoute) {
     setSiteNav(getSiteNavOf(route, window.location.hash)); // /notes: once it is drawn, see notes-shell.js
     // Left the game page (back button, a link) with a bottom sheet open: it is gone, so is its scroll lock.
-    if (state.notes?.ui) {
-      state.notes.ui.timelineComposeOpen = false;
-      state.notes.ui.phasePickerOpen = false;
-    }
+    closeNotesSheets();
     notesRoute?.releaseNotesSheet();
     notesRoute?.leaveNotesBack?.();
   }
@@ -378,6 +376,7 @@ async function drawRoute(isCurrentRender, returning) {
     }
     showMeta(); // the notes page then puts the game's name into the title
     notes.renderNotesRoute(previousPath);
+    markNewScreen(); // 「继续这一局」 on the home page: whatever was shown here before, it is new under that finger
     return;
   }
 
@@ -443,13 +442,11 @@ function keepServerPage() {
 
 async function loadInitialCatalog() {
   if (!keepServerPage()) {
-    const { page } = matchRoute(window.location.pathname);
-    app.innerHTML = `
-      ${["roles", "scripts", "terms"].includes(page) && !isStudioHash(window.location.hash) ? renderWikiTabs(page) : ""}
-      <section class="section" aria-live="polite" aria-busy="true">
-        <div class="empty-state">正在加载资料…</div>
-      </section>
-    `;
+    const route = matchRoute(window.location.pathname);
+    const { hash, search } = window.location;
+    // As the server has sent it already, but for the shell that the Service Worker keeps: that one has the whole navigation.
+    setSiteNav(getSiteNavOf(route, hash, search));
+    app.innerHTML = renderPageLoading(route, hash, search);
     try {
       await renderRoute();
     } catch (error) {
@@ -666,12 +663,15 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") saveBeforeLeaving("hidden");
 });
 
-// Role-info segment and stepper buttons, and the buttons of a 玩家 list row, the player sheets or the night guide (typing a
-// claim or extra info and then tapping a seat number, status or tag), and 撤销, keep focus where it is: blurring a
-// typed field would fire `change`, re-render the page before the tap's click, and drop the click. The
-// `input` event has already saved what was typed, or handleNotesAction does (a name).
+// Role-info segment and stepper buttons, and the buttons of a game's bars, a 玩家 list row, the ring, the sheets of a player
+// and of 「记一条信息」 or the night guide (typing a claim or extra info and then tapping a seat number, status, tag or the
+// next phase) keep focus where it is: blurring a typed field would fire `change`, re-render the page before the tap's
+// click, and drop the click. The `input` event has already saved what was typed, or handleNotesAction does (a name).
+// Only while something is being typed in: a button that never got the focus makes the browser take the tap for a key, and
+// draw its ring around whatever the sheet it opens puts the focus on.
 document.addEventListener("mousedown", (event) => {
-  if (event.target.closest('[data-notes-action="privacy"], [data-notes-action="undo"], .notes-roleinfo-step, .notes-roleinfo-segment, .notes-roleinfo-ability-toggle, .story-truth-chip, .notes-overview-row button, .notes-player-sheet button, .notes-player-sheet summary, .story-player-sheet button, [data-guide] button')) {
+  if (!document.activeElement?.matches?.("input, textarea, select")) return;
+  if (event.target.closest('.notes-game-bar button, .notes-dock button, .notes-roleinfo-step, .notes-roleinfo-segment, .notes-roleinfo-ability-toggle, .story-truth-chip, .notes-seat-row button, .notes-ring button, .notes-seat-panel button, .notes-column button, .notes-player-sheet button, .notes-player-sheet summary, .notes-record-sheet button, .notes-record-sheet summary, .story-player-sheet button, [data-guide] button')) {
     event.preventDefault();
   }
 });
@@ -680,7 +680,7 @@ document.addEventListener("pointerdown", (event) => {
   const swipe = event.target.closest("[data-swipe-game-id]");
   if (
     !swipe ||
-    event.target.closest(".notes-saved-check, .notes-saved-star, .notes-saved-delete, .notes-saved-share")
+    event.target.closest(".notes-saved-star, .notes-saved-more")
   ) {
     return;
   }
@@ -773,6 +773,7 @@ function redirectAuthLinkToNotes() {
 }
 
 export function startApp() {
+  watchDoubleTaps();
   if (!captureGoogleReturn()) redirectAuthLinkToNotes();
   watchScriptImages();
   initSiteSearch();

@@ -1,4 +1,5 @@
-import { saveNotesState } from "../notes-state.js";
+import { markNewScreen } from "../double-tap.js";
+import { closeNotesSheets, saveNotesState } from "../notes-state.js";
 import {
   addNominationRecord,
   addTimelineEntry,
@@ -11,9 +12,11 @@ import {
 import { noteSheetTrigger } from "./notes-sheet.js";
 import { renderNotesPage } from "./notes-shell.js";
 import { finishNight } from "./notes-storyteller-guide.js";
-import { isNominationExpanded, setNominationExpanded } from "./notes-timeline-render.js";
+import { getNominationDay, isNominationExpanded, revealTimelineGroup, setNominationExpanded } from "./notes-timeline-render.js";
+import { refreshShares } from "./notes-worldline-analysis.js";
 import { useVotes } from "../rooms/votes-state.js";
 import { state } from "../state.js";
+import { createId } from "../utils.js";
 
 // Shows a past day's nomination / vote / execution panel at the top of the 时间线 tab (the day of the
 // current phase is edited there anyway, so picking it just closes the past-day editor).
@@ -35,6 +38,12 @@ function focusByKey(key) {
   return Boolean(target);
 }
 
+// The card just added comes after the others: it may be below what the screen shows.
+function showNomination(id) {
+  const card = [...(document.querySelectorAll?.("[data-nomination-card]") || [])].find((element) => element.dataset.nominationCard === id);
+  card?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+}
+
 /** Goes on (or back) by `step` phases, with the snapshot of the one that has ended, and shows it. */
 export function movePhase(game, step) {
   shiftGamePhase(game, step);
@@ -44,6 +53,13 @@ export function movePhase(game, step) {
 }
 
 export function handleTimelineAction(action, button, game) {
+  if (action === "set-share-view" || action === "select-share-seat") {
+    if (action === "set-share-view") state.notes.ui.shareView = button.dataset.view;
+    else state.notes.ui.shareSeat = Number(button.dataset.seat);
+    refreshShares(game);
+    return true;
+  }
+
   if (action === "add-suspected-role" || action === "remove-suspected-role") {
     adjustSuspectedRoles(action === "add-suspected-role" ? 1 : -1);
     renderNotesPage();
@@ -63,9 +79,21 @@ export function handleTimelineAction(action, button, game) {
   }
 
   if (action === "add-nomination") {
-    // Starting the next nomination folds the filled-in ones back to their one-line summaries.
+    const { ui } = state.notes;
+    const dayNumber = Number(button.dataset.dayNumber || game.phaseNumber || 1);
+    // Over to the nominations of that day, where it is filled in: the button is also on the 玩家 tab, and in a wide window
+    // under the ring, whatever the column next to it shows.
+    ui.activeTab = "timeline";
+    if (getNominationDay(game) !== dayNumber) ui.timelineEditDay = 0;
+    // Starting the next nomination folds the filled-in ones back to their one-line summaries. One about the seat picked
+    // on the ring has its nominee already, but not yet who nominated it and the votes: it stays open.
+    const { nomineeSeat } = button.dataset;
+    const id = createId("nomination");
     setNominationExpanded(game);
-    addNominationRecord(Number(button.dataset.dayNumber || game.phaseNumber || 1));
+    if (nomineeSeat) setNominationExpanded(game, id, true);
+    addNominationRecord(dayNumber, nomineeSeat ? { id, nomineeSeat } : { id });
+    showNomination(id);
+    markNewScreen(); // the button is still there: the second tap of a double tap would add an empty one
     return true;
   }
 
@@ -98,22 +126,18 @@ export function handleTimelineAction(action, button, game) {
     return true;
   }
 
-  if (action === "open-timeline-compose") {
-    noteSheetTrigger("timeline-compose", button);
-    state.notes.ui.phasePickerOpen = false;
-    state.notes.ui.timelineComposeOpen = true;
-    renderNotesPage();
-    return true;
-  }
-
-  if (action === "close-timeline-compose") {
-    state.notes.ui.timelineComposeOpen = false;
-    renderNotesPage();
-    return true;
-  }
-
   if (action === "edit-day-record") {
     openDayRecordEditor(Number(button.dataset.dayNumber) || 0);
+    return true;
+  }
+
+  if (action === "show-timeline-group") {
+    revealTimelineGroup(game, button.dataset.phaseType, Number(button.dataset.phaseNumber));
+    renderNotesPage();
+    const key = `${game.id}:${button.dataset.phaseType}-${button.dataset.phaseNumber}`;
+    const group = [...(document.querySelectorAll?.("details[data-timeline-group]") || [])].find((element) => element.dataset.timelineGroup === key);
+    if (group) group.open = true;
+    group?.scrollIntoView?.({ block: "start", behavior: "instant" });
     return true;
   }
 
@@ -141,7 +165,7 @@ export function handleTimelineAction(action, button, game) {
 
   if (action === "open-phase-picker") {
     noteSheetTrigger("phase-picker", button);
-    state.notes.ui.timelineComposeOpen = false;
+    closeNotesSheets();
     state.notes.ui.phasePickerOpen = true;
     state.notes.ui.phasePickerExtraRounds = 0;
     renderNotesPage();
@@ -160,7 +184,7 @@ export function handleTimelineAction(action, button, game) {
     return true;
   }
 
-  // A phase picked in the sheet: the same as pressing − / + until it is reached.
+  // A phase picked in the sheet: the same as pressing ‹ / › until it is reached.
   if (action === "set-phase") {
     setGamePhase(game, button.dataset.phaseType, Number(button.dataset.phaseNumber));
     state.notes.ui.timelineEditDay = 0;

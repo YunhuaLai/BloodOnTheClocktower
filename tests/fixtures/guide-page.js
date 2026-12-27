@@ -121,7 +121,7 @@ async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "
     const { attributes, dataset } = readTag(tag);
     const root = html() ? readTag(html().match(/^<div[^>]*>/)[0]) : null;
     const self = {
-      dataset, inBar, textContent: text, value: attributes.value || "",
+      dataset, inBar, textContent: text, label: attributes["aria-label"] || "", value: attributes.value || "",
       matches: (query) => query.startsWith(".story-guide-actions ") ? inActions && self.matches(query.split(" ")[1]) : [...query.matchAll(/\[([a-z-]+)[\]=]/g)].every(([, name]) => name in attributes) && [...query.matchAll(/="([^"]*)"/g)].every(([, value]) => Object.values(attributes).includes(value)) && !/[.#]/.test(query),
       closest: (query) => {
         if (/^\[data-(target-seat|message-text|roleinfo|storyteller-bluff)/.test(query)) return self.matches(query) ? self : null;
@@ -141,11 +141,18 @@ async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "
     return [...app.innerHTML.matchAll(/(<button\b[^>]*>)([\s\S]*?)<\/button>/g)].map((match) =>
       element(match[1], unescape(match[2].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()), match.index > start && match.index < end, isInBar(match.index)));
   };
+  // `text`: what the button says, or its name if it shows only an icon.
   const tap = (action, text = "", after = 1000) => {
     clock += after;
-    const button = buttons().find((item) => item.dataset.notesAction === action && item.textContent.startsWith(text));
+    const button = buttons().find((item) => item.dataset.notesAction === action && [item.textContent, item.label].some((name) => name.startsWith(text)));
     assert.ok(button, `button ${action} ${text} is on the page`);
     actions.handleNotesAction(button);
+  };
+  // What is in 「更多」 instead of on the bar: it is opened, used and, if it is still there, closed again.
+  const tapMore = (action, text = "") => {
+    tap("open-menu", "更多工具");
+    tap(action, text);
+    if (state.notes.ui.menu) tap("close-menu");
   };
   const type = (attribute, value) => {
     const tag = html().match(new RegExp(`<(?:input|textarea|select)\\b[^>]*\\b${attribute}[^>]*>`));
@@ -163,7 +170,7 @@ async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "
   };
   const nights = () => current().storyteller?.nights || {};
   const wait = (ms) => { clock += ms; };
-  return { state, notes, actions, wait, guide, load, render: renderNotesPage, app, dialogs, current, player, html, step, title, message, buttons, tap, type, goTo, nights };
+  return { state, notes, actions, wait, guide, load, render: renderNotesPage, app, dialogs, current, player, html, step, title, message, buttons, tap, tapMore, type, goTo, nights };
 }
 
 module.exports = { openGuide };

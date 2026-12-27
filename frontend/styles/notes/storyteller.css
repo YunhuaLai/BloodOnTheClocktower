@@ -103,11 +103,6 @@
   min-height: 0;
 }
 
-.player-page {
-  display: grid;
-  gap: 12px;
-}
-
 .story-grimoire-panel,
 .story-console-panel {
   display: grid;
@@ -422,92 +417,6 @@
   box-shadow: 0 0 0 3px rgba(var(--ink-rgb), 0.12);
 }
 
-.player-roundtable-layout {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.player-roundtable-seat {
-  border-left-color: var(--townsfolk);
-}
-
-.player-roundtable-seat.story-grimoire-seat--outsider {
-  border-left-color: var(--outsider);
-}
-
-.player-roundtable-seat.story-grimoire-seat--minion {
-  border-left-color: var(--minion);
-}
-
-.player-roundtable-seat.story-grimoire-seat--demon {
-  border-left-color: var(--demon);
-}
-
-.player-roundtable-seat.story-grimoire-seat--traveller,
-.player-roundtable-seat.story-grimoire-seat--traveler {
-  border-left-color: var(--traveller);
-}
-
-.player-roundtable-seat.story-grimoire-seat--unknown {
-  border-left-color: var(--neutral);
-}
-
-/* Player judgement: the seat number badge and a light tint carry 好 / 坏 / 疑; self is ringed. */
-.player-roundtable-seat.is-self .story-seat-number {
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink);
-}
-
-.player-roundtable-seat--judgement-good {
-  background: var(--blue-bg);
-}
-
-.player-roundtable-seat--judgement-evil {
-  background: var(--red-bg);
-}
-
-.player-roundtable-seat--judgement-suspect {
-  background: var(--gold-bg-soft);
-}
-
-.player-roundtable-seat--judgement-good .story-seat-number {
-  background: var(--blue);
-}
-
-.player-roundtable-seat--judgement-evil .story-seat-number {
-  background: var(--red);
-}
-
-.player-roundtable-seat--judgement-suspect .story-seat-number {
-  color: var(--on-gold);
-  background: var(--gold);
-}
-
-.player-roundtable-seat strong.is-empty {
-  color: var(--muted);
-}
-
-/* Short 好/坏/疑 + death badge and the quick-tag badges; only the phone table shows them (the wide seat
-   has the marker line). */
-.player-seat-flags,
-.player-seat-tags {
-  display: none;
-}
-
-.player-roundtable-seat.is-dead strong {
-  text-decoration: line-through;
-}
-
-.player-roundtable-seat--judgement-evil .story-seat-alignment {
-  color: var(--red);
-}
-
-.player-roundtable-seat--judgement-good .story-seat-alignment {
-  color: var(--blue);
-}
-
-.player-roundtable-seat--judgement-suspect .story-seat-alignment {
-  color: var(--gold);
-}
-
 .story-seat-number {
   grid-row: span 3;
   display: inline-flex;
@@ -650,8 +559,7 @@
 
 .story-bluffs-grid,
 .story-player-list,
-.story-night-list,
-.story-public-board {
+.story-night-list {
   display: grid;
   gap: 10px;
 }
@@ -694,9 +602,8 @@
   min-width: 72px;
 }
 
-.note-checkbox {
+.story-console .note-checkbox {
   display: inline-flex;
-  align-items: center;
   justify-self: start;
   gap: 7px;
   min-height: 32px;
@@ -705,10 +612,9 @@
   font-weight: 900;
 }
 
-.note-checkbox input {
+.story-console .note-checkbox input {
   width: 16px;
   height: 16px;
-  accent-color: var(--teal);
 }
 
 .story-role-badge {
@@ -825,7 +731,7 @@
   gap: 8px;
 }
 
-/* 夜间向导: one step fills the phone screen between the stage bar (about 76px) and the tab bar (65px). Its
+/* 夜间向导: one step fills the phone screen between the top bar (57px) and the tab bar (63px). Its
    buttons stay just above the tab bar, whatever the step holds; every control is at least 44px. */
 .story-guide-panel {
   gap: 10px;
@@ -836,7 +742,7 @@
   gap: 8px;
   padding-top: 0;
   border-top: 0;
-  scroll-margin-top: 84px;
+  scroll-margin-top: calc(var(--game-bar-height, 57px) + 9px);
 }
 
 .story-guide p {
@@ -849,12 +755,12 @@
   align-content: start;
 }
 
-/* On a phone the buttons sit in the same place on every step: what is above (stage bar, heading) and below
-   (buttons, tab bar) the body adds up to 258px. */
+/* On a phone the buttons sit in the same place on every step: what is above (top bar, heading) and below
+   (buttons, tab bar) the body adds up to 230px. */
 @media (max-width: 720px) {
   .story-guide-body {
-    min-height: calc(100vh - 258px - env(safe-area-inset-bottom, 0px));
-    min-height: calc(100dvh - 258px - env(safe-area-inset-bottom, 0px));
+    min-height: calc(100vh - 230px - env(safe-area-inset-bottom, 0px));
+    min-height: calc(100dvh - 230px - env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -1101,7 +1007,7 @@
 
 .story-guide-actions {
   position: sticky;
-  bottom: calc(65px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(63px + env(safe-area-inset-bottom, 0px));
   z-index: 5;
   display: flex;
   gap: 8px;
@@ -1199,7 +1105,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
-  scroll-margin-top: 84px;
+  scroll-margin-top: calc(var(--game-bar-height, 57px) + 9px);
 }
 
 .story-ending-hint {
@@ -1228,10 +1134,6 @@
   flex: 1 1 auto;
 }
 
-.story-public-board {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 .story-info-records {
   display: grid;
   gap: 8px;
@@ -1250,29 +1152,6 @@
   color: var(--muted);
   font-size: 13px;
   line-height: 1.4;
-}
-
-.story-public-player {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
-  gap: 6px;
-  align-items: center;
-  min-height: 36px;
-  padding: 6px 8px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.story-public-player span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.story-public-player small {
-  color: var(--muted);
-  font-weight: 800;
 }
 
 /* Storyteller "应给" truth suggestion under an ability record row (notes-storyteller-truth-render.js). */
@@ -1477,8 +1356,6 @@ dialog.notes-room { scroll-padding-bottom: 5.5rem; background: var(--surface); c
 .room-vote-chip.is-up small { color: var(--on-fill); }
 .room-vote-chip:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .is-voting .notes-voter-grid { display: none; }
-/* 有提名等着确认、正在核对举手时，「+ 记一条」回到这一页的最下面，不盖住这里的按钮。 */
-.notes-timeline-panel:has(.room-votes-calls, .room-vote) .notes-timeline-fab { position: static; justify-self: end; }
 /* 等候室：玩家手机上代替圆桌的那一页，和说书人面板上的一块。 */
 .room-lobby { width: min(92vw, 28rem); margin: 0 auto; padding: 0 1rem 1rem; color: var(--ink); overflow-wrap: anywhere; }
 .room-lobby h2 { margin: 0; font-size: 1.5rem; }

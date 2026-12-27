@@ -12,7 +12,7 @@ import {
 } from "../deduction/deaths.js";
 import { isExileNomination } from "../deduction/day-records.js";
 import { isAliveDuringDay } from "../deduction/timeline.js";
-import { isTravellerPlayer } from "./notes-core.js";
+import { formatPhaseLabel, isTravellerPlayer } from "./notes-core.js";
 
 export { isAliveDuringDay };
 
@@ -178,6 +178,21 @@ export function getDeathBadge(player) {
   const death = normalizeDeath(player.death, player.status);
   const short = deathCauseOptions.find((option) => option.value === death.cause)?.short || "死";
   return `${short}${death.phaseNumber || ""}`;
+}
+
+const deathWords = { execution: "处决", exile: "流放" };
+
+/** 「夜晚 2 死亡」, 「白天 2 处决」; 「不知生死」 when that is what was noted; empty for living players. */
+export function describeDeath(player) {
+  if (player?.status === "unclear") {
+    return "不知生死";
+  }
+  if (!isDeadStatus(player?.status)) {
+    return "";
+  }
+
+  const { cause, phaseType, phaseNumber } = normalizeDeath(player.death, player.status);
+  return [phaseType ? formatPhaseLabel(phaseType, phaseNumber) : "", deathWords[cause] || "死亡"].filter(Boolean).join(" ");
 }
 
 // Whether every vote on day `dayNumber` was certainly cast after the death. A night

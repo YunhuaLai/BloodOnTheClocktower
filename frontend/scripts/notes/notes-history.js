@@ -136,14 +136,7 @@ export function createHistory(limit = 16 * 1024 * 1024) {
     return true;
   }
 
-  return { open, record, move, prune, changes: () => changes };
+  return { open, record, move, prune, changes: () => changes, canRedo: (game) => Boolean(rooms.get(game)?.redo.length) };
 }
 
 export const history = createHistory();
-
-export function renderHistory() {
-  return `<div class="notes-history" role="group" aria-label="本页对局历史">
-    <button type="button" class="secondary-link" data-notes-action="undo">↶ 撤销</button>
-    <button type="button" class="secondary-link" data-notes-action="redo">↷ 重做</button>
-  </div>`;
-}

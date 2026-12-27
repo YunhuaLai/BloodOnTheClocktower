@@ -9,7 +9,7 @@ import {
   applySetupPlan,
   clearStorytellerAssignments,
 } from "./notes-storyteller-actions.js";
-import { getActiveGame, saveNotesState } from "../notes-state.js";
+import { closeNotesSheets, getActiveGame, saveNotesState } from "../notes-state.js";
 
 import { openBoard } from "./notes-board.js";
 import { noteSheetTrigger } from "./notes-sheet.js";
@@ -56,7 +56,8 @@ function advancePhase(notes) {
 export function showGameEnd(game, button, notes) {
   if (game.endedAt) {
     finishPlayerEdit();
-    Object.assign(notes.ui, { activeTab: "storyteller", timelineComposeOpen: false, phasePickerOpen: false });
+    closeNotesSheets();
+    notes.ui.activeTab = "storyteller";
   }
   const isInBar = Boolean(button.closest?.(".story-phase-bar"));
   renderNotesPage();

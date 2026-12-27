@@ -1,0 +1,848 @@
+/* 一局对局的外框：顶栏、底栏、「更多」和它的小弹层、宽屏的三栏。Imported by styles/notes.css. */
+
+.notes-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--paper);
+}
+
+/* 顶栏 */
+.notes-game-bar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+
+.notes-game-bar-line {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 6px 4px;
+}
+
+.notes-game-bar .notes-save-alert {
+  margin: 0 8px 8px;
+}
+
+.notes-phase-switch {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.notes-phase-switch h1 {
+  min-width: 76px;
+  max-width: none;
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.notes-phase-name {
+  min-height: 44px;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.notes-phase-name:hover {
+  color: var(--gold);
+}
+
+.notes-phase-name:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 0;
+}
+
+.notes-phase-name small {
+  display: block;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.notes-phase-step {
+  color: var(--gold);
+}
+
+.notes-phase-step .icon {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.4;
+}
+
+/* 正在走的计时器 */
+.notes-timer-strip {
+  display: flex;
+  align-items: center;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.notes-timer-strip[hidden],
+.notes-timer-strip [hidden] {
+  display: none;
+}
+
+.notes-timer-strip-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--page-gutter);
+  color: var(--gold);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-timer-strip-open:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+
+.notes-timer-strip-open .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.notes-tab-content {
+  flex: 1;
+  min-width: 0;
+  /* 换到一页时从它的开头看起（notes-room-actions.js）：让出钉在上面的顶栏。它有多高要量（notes-shell.js 的 syncBarHeight）：
+     计时条和存不下的警告都在里面。 */
+  scroll-margin-top: calc(var(--game-bar-height, 57px) + 1px);
+}
+
+.notes-tab-content > :is(.player-page, .notes-panel) {
+  width: min(100%, 760px);
+  margin-inline: auto;
+}
+
+/* 说书人的页面照它原来的宽度和留白。 */
+.notes-tab-content > .story-console {
+  max-width: 1280px;
+  margin: 12px auto 24px;
+  padding-inline: 12px;
+}
+
+/* 底栏：最常用的两个动作，和几页之间的切换 */
+.notes-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 24;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+
+/* Not wider than the page above them. */
+.notes-dock-actions {
+  display: flex;
+  gap: 10px;
+  padding: 10px max(var(--page-gutter), (100% - 760px) / 2 + var(--page-gutter));
+}
+
+.notes-dock-button {
+  flex: 1;
+  min-height: 52px;
+  padding: 6px 12px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.notes-dock-button:hover {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
+.notes-dock-button.is-main {
+  color: var(--on-gold);
+  background: var(--gold);
+  border-color: var(--gold);
+  font-size: 17px;
+}
+
+.notes-dock-button.is-main:hover {
+  background: var(--gold-ink-strong);
+  border-color: var(--gold-ink-strong);
+}
+
+.notes-dock-button:focus-visible,
+.notes-more-button:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.notes-tabbar {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  padding-inline: max(0px, (100% - 760px) / 2);
+}
+
+.notes-dock-actions + .notes-tabbar {
+  border-top: 1px solid var(--line);
+}
+
+.notes-tab {
+  position: relative;
+  min-height: 62px;
+  padding: 4px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.notes-tab:hover,
+.notes-tab.active {
+  color: var(--gold);
+}
+
+.notes-tab.active::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 3px;
+  background: var(--gold);
+}
+
+.notes-tab:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+
+/* 横过来的手机：两行并成一行。 */
+@media (max-height: 480px) and (min-width: 560px) {
+  .notes-dock {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+
+  .notes-dock-actions {
+    padding: 5px var(--page-gutter);
+  }
+
+  .notes-dock-actions + .notes-tabbar {
+    border-top: 0;
+  }
+}
+
+@media (min-width: 721px) {
+  .notes-tab-content > .story-console {
+    padding-inline: 24px;
+  }
+}
+
+/* 跳到阶段 */
+.notes-phase-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.notes-phase-round {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.notes-phase-round-label {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.notes-phase-choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 4px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.notes-phase-choice--night {
+  background: var(--surface);
+}
+
+.notes-phase-choice small {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.notes-phase-choice:hover {
+  border-color: var(--gold);
+}
+
+.notes-phase-choice.is-current {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.notes-phase-choice:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.notes-phase-more {
+  justify-content: center;
+  min-height: 46px;
+  margin: 0;
+}
+
+/* 更多 */
+.notes-more-about {
+  display: grid;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.notes-more-about strong {
+  color: var(--ink);
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.notes-menu-rows {
+  margin-inline: -16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.notes-menu-rows > :is(.notes-menu-row, .notes-menu-hint) {
+  padding-inline: 20px;
+}
+
+.notes-menu-rows > .notes-menu-hint {
+  padding-block: 4px 14px;
+}
+
+.notes-menu-row + .notes-menu-hint {
+  border-top: 0;
+}
+
+.notes-menu-hint + .notes-menu-hint {
+  margin-top: -10px;
+}
+
+.notes-more-end {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.notes-more-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 6px 10px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.notes-more-button .icon,
+.notes-more-delete .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.notes-more-button:hover {
+  border-color: var(--ink);
+}
+
+.notes-more-button.is-end {
+  color: var(--red);
+  border-color: var(--red);
+}
+
+/* 删了就没有了：离上面两个远一点，也不做成按钮的样子。 */
+.notes-more-delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  grid-column: 1 / -1;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 0 12px;
+  color: var(--red);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.notes-more-delete:hover {
+  text-decoration: underline;
+}
+
+.notes-more-delete:focus-visible {
+  outline: 3px solid var(--red);
+  outline-offset: -3px;
+}
+
+/* 计时器和常亮 */
+#notesTimers {
+  display: grid;
+  gap: 10px;
+}
+
+#notesTimers [data-clock] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+#notesTimers strong {
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+#notesTimers output {
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+#notesTimers label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+#notesTimers [data-clock] label {
+  grid-column: span 2;
+}
+
+#notesTimers output + label {
+  justify-content: flex-end;
+}
+
+#notesTimers input[type="number"] {
+  width: 5em;
+}
+
+#notesTimers input[type="checkbox"] {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+#notesTimers .secondary-link {
+  justify-content: center;
+  min-height: 46px;
+  margin: 0;
+  padding: 4px 2px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+#notesTimers .secondary-link:disabled {
+  color: var(--muted);
+  border-color: var(--line);
+  cursor: default;
+}
+
+#notesTimers :is(p, small, [role="status"]) {
+  max-width: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+#notesTimers :is(small, [role="status"]):empty {
+  display: none;
+}
+
+/* 交换座位 */
+.notes-swap {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 10px;
+}
+
+.notes-swap-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.notes-swap select {
+  width: 100%;
+  min-width: 0;
+}
+
+.notes-swap button {
+  grid-column: 1 / -1;
+  justify-content: center;
+  min-height: 50px;
+  margin: 0;
+}
+
+/* 待确认 */
+.notes-checklist-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.notes-checklist-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.notes-checklist-row input[type="text"] {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.notes-checklist-row:has(> .notes-checklist-done) {
+  grid-template-columns: 44px minmax(0, 1fr) auto auto;
+}
+
+.notes-checklist-row:has(> .notes-checklist-done) input[type="text"] {
+  grid-column: 2 / -1;
+}
+
+.notes-checklist-row:has(> .notes-checklist-done) select {
+  grid-column: 2;
+}
+
+.notes-checklist-done {
+  display: grid;
+  place-items: center;
+  height: 44px;
+}
+
+.notes-checklist-done input {
+  width: 22px;
+  height: 22px;
+}
+
+.notes-checklist-row.is-done input[type="text"] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.notes-checklist-row select {
+  width: 100%;
+  min-width: 0;
+}
+
+.notes-checklist-row :is(.primary-link, .secondary-link) {
+  min-height: 44px;
+  margin: 0;
+}
+
+/* 旅行者和传奇角色 */
+.notes-room-role-section {
+  display: grid;
+  gap: 10px;
+}
+
+.notes-room-role-section + .notes-room-role-section {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.notes-room-role-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.notes-room-role-header h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.notes-room-role-header span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.notes-room-role-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.notes-room-role-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--role-color, var(--line));
+  border-radius: 6px;
+  font-size: 15px;
+}
+
+.notes-room-role-chip strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--role-color, var(--ink));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-room-role-chip small {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.notes-room-role-chip .notes-icon-button {
+  margin: -2px -12px -2px -8px;
+}
+
+.notes-room-role-chip .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.notes-room-role-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: end;
+}
+
+.notes-room-role-control .primary-link {
+  grid-column: 1 / -1;
+  justify-content: center;
+  min-height: 48px;
+  margin: 0;
+}
+
+.notes-room-role-control .primary-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 防窥 */
+.notes-private {
+  align-items: center;
+  gap: 16px;
+  padding: 20vh var(--page-gutter) 40px;
+}
+
+.notes-private > :is(.primary-link, .secondary-link) {
+  justify-content: center;
+  min-width: min(260px, 100%);
+  min-height: 52px;
+  margin: 0;
+}
+
+.notes-private > .notes-timer-strip {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+/* 最窄的手机：一行里先让按钮窄一点，阶段写得下。 */
+@media (max-width: 347px) {
+  .notes-game-bar-line {
+    padding-inline: 2px;
+  }
+
+  .notes-game-bar .notes-icon-button {
+    width: 40px;
+  }
+
+  .notes-game-bar .notes-phase-step {
+    width: 34px;
+  }
+
+  .notes-phase-switch h1 {
+    min-width: 0;
+    font-size: 21px;
+  }
+}
+
+/* 还在加载的一局（site-nav.js）：返回在它画出来以后的位置。 */
+@media (min-width: 1200px) {
+  .notes-game-bar.is-loading .notes-game-bar-line {
+    min-height: 64px;
+    padding: 8px 16px;
+  }
+}
+
+/* 宽屏：顶栏写得下局名和按钮上的字 */
+.notes-game-bar.is-wide .notes-game-bar-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 16px;
+  min-height: 64px;
+  padding: 8px 16px;
+}
+
+.notes-game-bar.is-wide .notes-phase-switch h1 {
+  min-width: 110px;
+  font-size: 32px;
+}
+
+/* With 已结束 under it. */
+.notes-game-bar.is-wide .notes-phase-name:has(small) {
+  font-size: 25px;
+  line-height: 1.2;
+}
+
+.notes-game-bar-start,
+.notes-game-bar-end {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.notes-game-bar-start {
+  gap: 8px;
+}
+
+.notes-game-bar-end {
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+.notes-game-bar-title {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+}
+
+.notes-game-bar-title :is(strong, span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-game-bar-title strong {
+  flex: 0 1 auto;
+  font-size: 17px;
+}
+
+.notes-game-bar-title span {
+  flex: 0 4 auto;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+/* 三栏：列表、圆桌、时间线或推理，各滚各的 */
+.notes-shell--split {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.notes-tab-content--split {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-height: 0;
+}
+
+.notes-column {
+  --page-gutter: 16px;
+  --game-bar-height: 57px; /* 自己滚动，在顶栏下面：钉在上面的是这一栏的标题 */
+
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.notes-column + .notes-column {
+  border-left: 1px solid var(--line);
+}
+
+.notes-column-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 5px var(--page-gutter);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+
+.notes-column-head h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.notes-column--ring .notes-dock-actions {
+  width: auto;
+  margin: 0;
+  padding-block: 0 20px;
+  border-top: 0;
+}

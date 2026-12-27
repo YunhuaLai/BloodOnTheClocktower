@@ -1,6 +1,10 @@
 // Rendering for the analysis summary (frontend/scripts/deduction/summary.js) and the per-world hypotheses.
 // Pure functions of the analysis response; notes-worldline-analysis.js composes them.
 import { escapeHtml } from "../utils.js";
+import { renderSegments } from "./notes-chrome.js";
+import { isOwnSeat } from "./notes-core.js";
+import { isDeadStatus } from "./notes-death.js";
+import { getSeatAngle, renderDialFace } from "./notes-dial.js";
 
 export function formatShare(share) {
   const value = Number(share);
@@ -70,6 +74,49 @@ export function renderSeatSummary(analysis) {
           })
           .join("")}
       </ol>
+    </section>
+  `;
+}
+
+const shareViews = [{ value: "demon", label: "恶魔" }, { value: "evil", label: "邪恶" }];
+
+/**
+ * The same shares on the ring of the 推理 tab: one of the two at a time (`view`: "demon" | "evil"), and in the middle the seat
+ * picked, else the one with the largest share. Empty when there are none.
+ */
+export function renderShareRing(analysis, game, { view = "demon", seat = 0 } = {}) {
+  const seatSummary = analysis.seatSummary || {};
+  const kind = shareViews.find((option) => option.value === view) || shareViews[0];
+  const getShare = (player, { value } = kind) => Number(seatSummary[player.seat]?.[`${value}Share`]) || 0;
+  const players = game.players.filter((player) => seatSummary[player.seat]);
+  if (!players.length) return "";
+
+  const count = players.length;
+  const picked = players.find((player) => player.seat === Number(seat)) ||
+    players.reduce((top, player) => (getShare(player) > getShare(top) ? player : top));
+  const claim = playerClaim(analysis, picked.seat);
+  const renderSeat = (player, index) => {
+    const share = getShare(player);
+    const isDead = isDeadStatus(player.status);
+    const isPicked = player === picked;
+    // Nothing to tell about a seat without a share: say who it is instead.
+    const text = share ? formatShare(share) : isOwnSeat(player, game) ? "自己" : isDead ? "已死" : formatShare(0);
+    const label = [`${player.seat}号位`, isOwnSeat(player, game) ? "自己" : "", isDead ? "已死亡" : "", ...shareViews.map((option) => `${option.label} ${formatShare(getShare(player, option))}`)].filter(Boolean).join("，");
+    return `<button type="button" class="notes-dial-seat notes-ring-seat${share ? " has-share" : ""}${isDead ? " is-dead" : ""}${isPicked ? " is-selected" : ""}" data-notes-action="select-share-seat" data-seat="${player.seat}" data-seat-angle="${getSeatAngle(index, count)}" data-focus-key="share:${player.seat}" aria-pressed="${isPicked ? "true" : "false"}" aria-label="${escapeHtml(label)}"><b>${player.seat}</b><span>${escapeHtml(text)}</span></button>`;
+  };
+
+  return `
+    <section class="notes-shares" data-shares>
+      <div class="notes-seats-bar">
+        <p class="notes-seat-counts"><strong>${kind.label}座位占比</strong><small>不是概率</small></p>
+        ${renderSegments({ label: "座位占比", action: "set-share-view", attribute: "data-view", options: shareViews, value: kind.value })}
+      </div>
+      <div class="notes-dial notes-ring${count > 15 ? " is-full" : count > 9 ? " is-crowded" : ""}" data-seat-count="${count}" role="group" aria-label="${kind.label}座位占比">
+        ${renderDialFace(getSeatAngle(players.indexOf(picked), count))}
+        <div class="notes-dial-centre"><strong>${picked.seat} 号</strong><span>${escapeHtml(formatShare(getShare(picked)))}</span></div>
+        ${players.map(renderSeat).join("")}
+      </div>
+      <p class="notes-share-note"><strong>${picked.seat} 号${claim ? `，自称${escapeHtml(claim)}` : ""}：${shareViews.map((option) => `${option.label} ${escapeHtml(formatShare(getShare(picked, option)))}`).join("，")}</strong>在 ${escapeHtml(analysis.feasibleCount ?? "")} 个可行局势中的占比，按解释成本加权；不是概率。</p>
     </section>
   `;
 }
@@ -147,6 +194,34 @@ function successionText(world) {
   return `${succession.fromSeat}号原为恶魔，${phase}由${succession.toSeat}号继任`;
 }
 
+const noSuccessionText = (world, twin) => (!world.succession && twin ? `恶魔全程是${world.demonSeat}号，没有传位` : "");
+
+/**
+ * A world in two lines, for the list: who, and what has to be supposed for it. Everything else is inside it.
+ * `twin`: see renderWorldTeam.
+ */
+export function describeWorld(result, { twin = false } = {}) {
+  const world = result.world || {};
+  const minions = (world.minionSeats || []).filter((seat) => seat !== world.succession?.fromSeat);
+  const unexplained = Number(result.unexplainedCount) || 0;
+  const wrong = result.falseObservations?.length || 0;
+  const notes = [
+    successionText(world) || noSuccessionText(world, twin),
+    ...(result.violations || []).map((violation) => `冲突：${violation.text}`),
+    ...(result.hypotheses || []).map((hypothesis) => hypothesis.text),
+    unexplained ? `${unexplained} 条信息没有解释` : "",
+  ].filter(Boolean);
+  const team = [
+    `恶魔 ${world.demonSeat} 号`,
+    minions.length ? `爪牙 ${minions.join("、")} 号` : "",
+    world.succession ? `原恶魔 ${world.succession.fromSeat} 号` : "",
+  ].filter(Boolean);
+  return {
+    title: team.length > 1 ? team.join("，") : `${team[0]}，没有爪牙`,
+    note: notes.join("；") || (wrong ? `${wrong} 条信息不成立` : "没有冲突"),
+  };
+}
+
 function evilSeatKey(result) {
   return [...(result?.world?.evilSeats || [])]
     .map(Number)
@@ -197,7 +272,7 @@ export function renderWorldTeam(result, { twin = false } = {}) {
     ${succession ? `<p class="notes-world-succession">${escapeHtml(succession)}</p>` : ""}
     ${
       !succession && twin
-        ? `<p class="notes-world-succession">${escapeHtml(`恶魔全程是${world.demonSeat}号，没有传位（另有同座位的传位局势）`)}</p>`
+        ? `<p class="notes-world-succession">${escapeHtml(`${noSuccessionText(world, twin)}（另有同座位的传位局势）`)}</p>`
         : ""
     }
   `;

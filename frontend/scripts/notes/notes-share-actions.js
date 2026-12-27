@@ -2,7 +2,7 @@
 // 「保存到本机」/「取消」。
 
 import { mergeTruth } from "./notes-share-truth.js";
-import { importSharedSettlement, ensureNotesState, getNotesSpaceToken, importSharedGame } from "../notes-state.js";
+import { closeNotesSheets, importSharedSettlement, ensureNotesState, getNotesSpaceToken, importSharedGame } from "../notes-state.js";
 import { downloadJson, getGameBackupFilename, openGameById } from "./notes-game-actions.js";
 import { finishPlayerEdit } from "./notes-player-actions.js";
 import { noteSheetTrigger } from "./notes-sheet.js";
@@ -95,8 +95,7 @@ function goToCloudLogin(notes) {
   const gameId = getSharePanelState().gameId || notes.activeGameId;
   finishPlayerEdit();
   closeSharePanel({ silent: true });
-  notes.ui.timelineComposeOpen = false;
-  notes.ui.phasePickerOpen = false;
+  closeNotesSheets();
   if (gameId) markShareReturn(gameId);
   const back = gameId ? `/notes?game=${encodeURIComponent(gameId)}&panel=share` : "/notes";
   holdKeyboard();
@@ -142,9 +141,7 @@ export function handleShareAction(action, button, notes) {
   if (action === "share-game") {
     const gameId = button.dataset.gameId || notes.activeGameId;
     // One sheet at a time.
-    notes.ui.timelineComposeOpen = false;
-    notes.ui.phasePickerOpen = false;
-    notes.ui.scriptSheetOpen = false;
+    closeNotesSheets();
     noteSheetTrigger("share", button);
     if (openSharePanel(gameId)) {
       renderNotesPage();

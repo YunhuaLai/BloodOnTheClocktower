@@ -1,0 +1,543 @@
+/* 推理：座位占比、说得通的局势、临时假设和手写的备忘。Imported by styles/notes.css. */
+
+.notes-analysis-panel,
+.notes-analysis-header,
+.notes-analysis-signals {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.notes-analysis-header,
+.notes-analysis-signals,
+.notes-inference-memo,
+.notes-suspected-roles,
+.notes-review,
+.notes-inference-panel > details,
+.notes-analysis-panel > details {
+  padding: 14px var(--page-gutter);
+}
+
+.notes-analysis-signals,
+.notes-inference-memo,
+.notes-suspected-roles,
+.notes-review,
+.notes-inference-panel > details,
+.notes-analysis-panel > details {
+  gap: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.notes-inference-panel > :first-child {
+  border-top: 0;
+}
+
+.notes-analysis-header {
+  gap: 4px;
+}
+
+.notes-inference-panel :is(h2, h3) {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.notes-inference-panel :is(h4, h5) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.notes-inference-panel p {
+  max-width: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.notes-inference-panel ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.notes-inference-panel li {
+  overflow-wrap: anywhere;
+}
+
+.notes-inference-panel li small {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* 历史回放的弹窗里也有座位占比和冲突提示：弹窗自己有边距，字和推理页一样大。 */
+:where(.notes-replay) .notes-analysis-signals {
+  padding-inline: 0;
+}
+
+:where(.notes-replay) .notes-analysis-signals :is(h4, p, ul) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+:where(.notes-replay) .notes-analysis-signals ul {
+  padding-left: 18px;
+  color: inherit;
+}
+
+.notes-inference-panel :is(.notes-suspected-roles, .notes-inference-memo) h2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  align-items: baseline;
+}
+
+.notes-inference-panel h2 small {
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* 折叠的几块：假设与方案、关系图、记录复核 */
+.notes-inference-panel details > summary {
+  min-height: 32px;
+  font-weight: 700;
+  line-height: 32px;
+  cursor: pointer;
+}
+
+.notes-analysis-panel > .notes-scenarios > summary {
+  display: grid;
+  min-height: 48px;
+  place-items: center;
+  padding: 4px 12px;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  list-style: none;
+}
+
+.notes-scenarios > summary::-webkit-details-marker {
+  display: none;
+}
+
+.notes-scenarios > summary:hover {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
+.notes-inference-panel summary:focus-visible {
+  border-radius: 6px;
+  outline: 3px solid var(--gold);
+  outline-offset: 0;
+}
+
+.notes-scenarios > section {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+}
+
+.notes-scenarios form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.notes-scenarios label,
+.notes-analysis-panel > details label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.notes-scenarios label:empty {
+  display: none;
+}
+
+.notes-scenarios :is(select, input:not([type="checkbox"])),
+.notes-analysis-panel > details select {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.notes-scenarios input[type="checkbox"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.scenario-scroll { max-width: 100%; overflow-x: auto; }
+.scenario-scroll table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.scenario-scroll :is(td, th) { padding: .5rem; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: center; }
+
+/* 座位占比：和圆桌同一个圈（players.css），有占比的描红边。 */
+.notes-shares .notes-ring-seat {
+  border-color: var(--muted);
+}
+
+.notes-shares .notes-ring-seat.has-share {
+  border-color: var(--red);
+}
+
+.notes-shares .notes-ring-seat.is-selected {
+  border-color: var(--gold);
+}
+
+.notes-inference-panel .notes-share-note {
+  padding: 2px var(--page-gutter) 14px;
+}
+
+.notes-share-note strong {
+  display: block;
+  color: var(--ink);
+  font-size: 16px;
+}
+
+/* 说得通的局势：一行一个，点开看理由 */
+.notes-world-list {
+  border-top: 1px solid var(--line);
+}
+
+.notes-world-card + .notes-world-card {
+  border-top: 1px solid var(--line);
+}
+
+.notes-inference-panel .notes-world-card > summary {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 20px;
+  gap: 8px;
+  align-items: center;
+  min-height: 64px;
+  padding: 8px var(--page-gutter);
+  line-height: 1.5;
+  list-style: none;
+}
+
+.notes-world-card > summary::-webkit-details-marker {
+  display: none;
+}
+
+.notes-world-card > summary:hover {
+  background: var(--surface);
+}
+
+.notes-world-card > summary b {
+  color: var(--muted);
+  font-family: var(--font-heading);
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.notes-world-card:first-child > summary b {
+  color: var(--gold);
+}
+
+.notes-world-line strong,
+.notes-world-line small {
+  display: block;
+}
+
+.notes-world-line strong {
+  font-size: 16px;
+}
+
+.notes-world-line small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.notes-world-card--infeasible .notes-world-line small {
+  color: var(--red);
+}
+
+.notes-world-card > summary .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.notes-world-card[open] > summary .icon {
+  transform: rotate(90deg);
+}
+
+/* What is folded out says it in full. */
+.notes-world-card[open] .notes-world-line small {
+  display: none;
+}
+
+.notes-world-body {
+  display: grid;
+  gap: 10px;
+  padding: 0 var(--page-gutter) 16px calc(var(--page-gutter) + 38px);
+}
+
+.notes-world-match strong {
+  margin-right: 10px;
+  color: var(--ink);
+}
+
+.notes-inference-panel .notes-world-team {
+  color: var(--ink);
+}
+
+.notes-world-cost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.notes-world-card-grid {
+  display: grid;
+  gap: 10px;
+}
+
+.notes-world-card-grid li strong,
+.notes-world-card-grid li span {
+  display: block;
+}
+
+.notes-world-card-grid li span,
+.notes-inference-panel .notes-world-baseline {
+  color: var(--muted);
+}
+
+.notes-world-hypotheses {
+  display: grid;
+  gap: 6px;
+}
+
+.notes-world-violations,
+.notes-world-conflict li,
+.notes-analysis-signals.notes-world-conflict h4 {
+  color: var(--red);
+}
+
+/* 争议信息 */
+.notes-world-signals {
+  display: grid;
+  gap: 6px;
+  padding: 14px var(--page-gutter);
+  border-top: 1px solid var(--line);
+}
+
+.notes-world-signals > div {
+  display: grid;
+}
+
+.notes-world-signals span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.notes-world-signals small {
+  flex: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* 复盘和假设方案里的座位占比 */
+.notes-seat-share-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 560px) {
+  .notes-seat-share-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.notes-seat-share-item {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.notes-seat-share-name {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.notes-seat-share-name strong {
+  font-size: 15px;
+}
+
+.notes-seat-share-name span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-seat-share-row {
+  display: grid;
+  grid-template-columns: 2.2em minmax(0, 1fr) 3.2em;
+  gap: 6px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.notes-seat-share-row em {
+  color: var(--ink);
+  font-style: normal;
+  font-weight: 700;
+  text-align: right;
+}
+
+.notes-seat-share-meter {
+  width: 100%;
+  height: 8px;
+  background: var(--surface-3);
+  border: 0;
+  border-radius: 4px;
+  appearance: none;
+}
+
+.notes-seat-share-meter::-webkit-meter-bar {
+  height: 8px;
+  background: var(--surface-3);
+  border: 0;
+  border-radius: 4px;
+}
+
+.notes-seat-share-meter--evil::-webkit-meter-optimum-value {
+  background: var(--red);
+  border-radius: 4px;
+}
+
+.notes-seat-share-meter--demon::-webkit-meter-optimum-value {
+  background: var(--ink);
+  border-radius: 4px;
+}
+
+.notes-seat-share-meter--evil::-moz-meter-bar {
+  background: var(--red);
+  border-radius: 4px;
+}
+
+.notes-seat-share-meter--demon::-moz-meter-bar {
+  background: var(--ink);
+  border-radius: 4px;
+}
+
+/* 关系图 */
+.evidence-map-figure { margin: 0; }
+.evidence-map-figure :is(p, figcaption) { padding-block: 2px; font-size: 14px; }
+.evidence-map-graph { display: block; max-width: 380px; margin-inline: auto; }
+.evidence-map-link { stroke: var(--blue); stroke-width: 2; }
+.evidence-map-link.is-warning { stroke: var(--red); stroke-dasharray: 5 3; }
+.evidence-map-seat { fill: var(--blue); }
+.evidence-map-seat.is-selected { fill: var(--gold); }
+.evidence-map-seat-label { fill: var(--on-fill); font-size: 14px; text-anchor: middle; }
+.evidence-map-diff {
+  display: grid;
+  /* minmax(0, …): a long unbroken word must wrap inside its column instead of widening it on phones. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1em;
+  overflow-wrap: anywhere;
+}
+
+/* 记录复核 */
+.notes-review-item {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.notes-review > p {
+  padding-bottom: 10px;
+}
+
+.notes-review-item .secondary-link {
+  min-height: 44px;
+  margin: 0;
+}
+
+/* 疑似存在角色和我的备忘 */
+.notes-suspected-roles,
+.notes-inference-memo {
+  display: grid;
+  gap: 12px;
+}
+
+.notes-suspected-role-list {
+  display: grid;
+  gap: 12px;
+}
+
+.notes-suspected-role-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.notes-suspected-role-fields {
+  grid-template-columns: minmax(110px, 0.7fr) minmax(0, 1.3fr);
+}
+
+.notes-suspected-role-row .notes-roleinfo-index {
+  align-self: end;
+}
+
+.notes-column .notes-inference-memo .notes-form-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 复盘报告、历史回放和赛后结算（下一步再重排） */
+.notes-replay {
+  color: inherit;
+  background: var(--surface);
+  width: min(42rem, 94vw);
+  max-height: 86dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border: 1px solid currentColor;
+  border-radius: 1rem;
+  padding: 1rem;
+}
+.notes-replay::backdrop { background: var(--backdrop); }
+.notes-replay label { display: grid; gap: .3rem; margin-block: .6rem; }
+.notes-replay :is(textarea, select, input) { min-width: 0; width: 100%; font-size: 1rem; }
+.notes-replay :is(button, summary) { min-height: 44px; padding: .6rem; cursor: pointer; }
+.notes-replay > button:first-child { float: right; }
+
+.notes-replay canvas { display: block; width: 100%; height: auto; }

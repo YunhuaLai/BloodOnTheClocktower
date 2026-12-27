@@ -271,7 +271,7 @@ test("a recorded summary tells an engine that reads more from records that chang
   assert.equal(inputChange({ engine: "3.6", input: digest(before) }, before), "");
 });
 
-test("the 推理 panel shows the summary above the world list, and older responses still render", async (t) => {
+test("the 推理 panel shows the seats above the world list and the signals under it, and older responses still render", async (t) => {
   const { html } = await renderPanel(t, analysis());
   assert.match(html, /完整参与/);
   const conflict = html.indexOf("所有局势都有冲突");
@@ -279,7 +279,7 @@ test("the 推理 panel shows the summary above the world list, and older respons
   const signals = html.indexOf("争议信息");
   const list = html.indexOf("notes-world-list");
   assert.equal(conflict, -1);
-  assert.ok(seats > 0 && seats < signals && signals < list);
+  assert.ok(seats > 0 && seats < list && list < signals);
   assert.match(html, /枚举 42 个局势，其中 40 个可行/);
   assert.match(html, /加权 48% 成立/);
   assert.match(html, /按解释成本加权）最接近一半/);

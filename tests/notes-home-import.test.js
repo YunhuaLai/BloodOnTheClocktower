@@ -44,13 +44,14 @@ async function exportedGame(t, title) {
   return JSON.stringify(createGameBackupEnvelope(playLargeGame(page, { title, rounds: 1 })));
 }
 
-const cards = (html) => [...html.matchAll(/<strong>([^<]*)<\/strong>\s*<span>/g)].map((match) => match[1]);
+const cards = (html) => [...html.matchAll(/<strong>([^<]*)<\/strong><small>/g)].map((match) => match[1]);
+const importButton = /data-notes-action="import-games"[^>]*><svg[^]*?<\/svg>(?:<span>)?导入备份</;
 
 test("新手机上：列表空着也能导入，选完文件立刻在列表里看到", async (t) => {
   const backup = await exportedGame(t, "旧手机上的局");
   const { device, page } = await openList(t);
   assert.match(page.html(), /暂无保存对局/);
-  assert.match(page.html(), /<button type="button" data-notes-action="import-games">导入备份<\/button>/);
+  assert.match(page.html(), importButton);
 
   await page.choose(backup);
   assert.deepEqual(cards(page.html()), ["旧手机上的局"]);
@@ -108,7 +109,7 @@ test("「我的」页的输入框自己接着选好的文件（profile.js），�
 
 test("说「导入备份」在哪里的地方，和它实际在的地方一致", async (t) => {
   const { device, page } = await openList(t);
-  assert.match(page.html(), /<h1>对局房间<\/h1>/);
+  assert.match(page.html(), /<h1>对局<\/h1>/);
 
   // 首页：本机没有对局时才有，打开的就是列表。
   const { renderHome } = await page.load("catalog-home.js");
@@ -120,7 +121,17 @@ test("说「导入备份」在哪里的地方，和它实际在的地方一致",
   const { openSharePanel } = await page.load("notes/notes-share.js");
   assert.ok(openSharePanel(page.games()[0].id));
   page.shell.renderNotesPage();
-  assert.match(page.html(), /对方在「对局房间」点「导入备份」选这个文件即可/);
+  assert.match(page.html(), /对方打开「对局」页，点右上角的「⋯」，再点「导入备份」选这个文件即可/);
+
+  // 有对局以后它就在「⋯」里。
+  const { closeSharePanel } = await page.load("notes/notes-share.js");
+  closeSharePanel({ silent: true });
+  page.shell.renderNotesPage();
+  assert.match(page.html(), /<h1>对局<\/h1>\s*<div class="notes-page-bar-actions">[^]*?data-notes-action="open-home-more"/);
+  assert.doesNotMatch(page.html(), importButton);
+  page.state.notes.ui.menu = "home-more";
+  page.shell.renderNotesPage();
+  assert.match(page.html(), importButton);
 
   // 分享的文件真的能从这里导入（只含公开信息，不是完整备份）。
   const shared = JSON.stringify((await page.load("notes/notes-share.js")).createSharePayload(page.games()[0]));
@@ -139,6 +150,9 @@ test("旧版页面又改了笔记：提示里说的导入按钮就在列表上",
   page.emit({ key: legacyKey, newValue: device.storage.get(legacyKey) });
   assert.equal(page.notes.getNotesSaveProblem(), "legacy-changed");
   page.shell.renderNotesPage();
-  assert.match(page.html(), /再到「对局房间」点「导入备份」恢复需要的对局/);
-  assert.match(page.html(), /data-notes-action="import-games">导入备份</);
+  assert.match(page.html(), /再到「对局」页点右上角的「⋯」，用「导入备份」恢复需要的对局/);
+  assert.match(page.html(), /data-notes-action="open-home-more"/);
+  page.state.notes.ui.menu = "home-more";
+  page.shell.renderNotesPage();
+  assert.match(page.html(), importButton);
 });

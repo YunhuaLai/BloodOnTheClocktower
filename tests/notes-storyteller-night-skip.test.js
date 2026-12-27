@@ -75,7 +75,7 @@ test("a night that is over opens again for 守鸦人 when he turns out to have d
   walk(page);
   page.tap("guide-finish");
   assert.equal(page.current().phaseType, "day");
-  page.tap("advance-phase", "-");
+  page.tap("advance-phase", "上一阶段");
   assert.match(page.title(), /本夜已结束/);
   await byHand(page, 3, "status", "night-dead");
   assert.match(page.title(), /守鸦人/);
@@ -168,12 +168,12 @@ test("a player who only acts out a role, or acts before the demon kills them, is
   assert.match(review(page), /僧侣 · 尚未确认/);
 });
 
-// 顶栏「+」。
+// 顶栏的「下一阶段」。
 const isDay = (page) => page.current().phaseType === "day";
 
-test("+ ends a storyteller's night as 提前天亮 does: what is left is listed and asked about, then marked as skipped", async (t) => {
+test("下一阶段 ends a storyteller's night as 提前天亮 does: what is left is listed and asked about, then marked as skipped", async (t) => {
   const asked = [];
-  for (const [action, label] of [["advance-phase", "+"], ["guide-finish", "提前天亮"]]) {
+  for (const [action, label] of [["advance-phase", "下一阶段"], ["guide-finish", "提前天亮"]]) {
     const page = await open(t, { ...SEATS, 5: executed("投毒者") });
     page.goTo("僧侣");
     page.tap("pick-seat", "6");
@@ -194,38 +194,38 @@ test("+ ends a storyteller's night as 提前天亮 does: what is left is listed 
   assert.equal(asked[0], asked[1]);
 });
 
-test("+ asks nothing when nothing is left, and the night is over all the same", async (t) => {
+test("下一阶段 asks nothing when nothing is left, and the night is over all the same", async (t) => {
   const page = await open(t, { 4: executed("小恶魔"), 6: "士兵" });
-  page.tap("advance-phase", "+");
+  page.tap("advance-phase", "下一阶段");
   assert.deepEqual([page.dialogs.confirm.length, isDay(page), page.nights()[2].finished], [0, true, true]);
 
   // By day, back again, and to a phase picked in the list: as before.
-  page.tap("advance-phase", "+");
+  page.tap("advance-phase", "下一阶段");
   assert.equal(page.current().phaseType, "night");
   await byHand(page, 5, "trueRole", "投毒者");
-  page.tap("advance-phase", "-");
+  page.tap("advance-phase", "上一阶段");
   assert.deepEqual([page.current().phaseType, page.current().phaseNumber], ["day", 2]);
-  page.tap("advance-phase", "+");
+  page.tap("advance-phase", "下一阶段");
   page.actions.handleNotesAction({ dataset: { notesAction: "set-phase", phaseType: "day", phaseNumber: "3" }, closest: () => null });
   assert.deepEqual([page.current().phaseType, page.current().phaseNumber], ["day", 3]);
   assert.equal(page.dialogs.confirm.length, 0);
 });
 
-test("+ in a player's own game, or once the game is over, asks nothing", async (t) => {
+test("下一阶段 in a player's own game, or once the game is over, asks nothing", async (t) => {
   for (const change of [{ mode: "player" }, { endedAt: "2026-12-24T01:00:00.000Z" }]) {
     const page = await open(t);
     Object.assign(page.current(), change);
     page.render();
-    page.tap("advance-phase", "+");
+    page.tap("advance-phase", "下一阶段");
     assert.deepEqual([page.dialogs.confirm.length, isDay(page)], [0, true]);
     assert.equal(page.nights()[2], undefined);
   }
 });
 
-test("+ while the private information is hidden says only how much is left", async (t) => {
+test("下一阶段 while the private information is hidden says only how much is left", async (t) => {
   const page = await open(t);
   page.tap("toggle-story-privacy");
-  page.tap("advance-phase", "+");
+  page.tap("advance-phase", "下一阶段");
   assert.deepEqual(page.dialogs.confirm, ["夜间向导还有 4 步没处理或没核对。结束本夜并进入白天 2？"]);
   assert.equal(isDay(page), true);
 });

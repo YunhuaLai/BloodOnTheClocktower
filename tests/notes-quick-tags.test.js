@@ -206,10 +206,9 @@ test("toggling 改口 is saved, listed in the update line and shown on the round
   modules.actions.handleNotesAction(button("set-player-view", { view: "table" }));
   const seat = seatMarkup(modules.app.innerHTML, 2);
   // At most two badges, in the quick-tag order rather than the order they were tapped.
-  assert.match(seat, /has-tags/);
-  assert.match(seat, /<span class="player-seat-tags"><b data-tag="demon">魔\?<\/b><b data-tag="conflict">冲<\/b><\/span>/);
-  assert.doesNotMatch(seat, /data-tag="reclaimed">改</);
+  assert.match(seat, /<small class="notes-ring-marks"><b>魔\?<\/b><b>冲<\/b><\/small>/);
+  assert.doesNotMatch(seat, />改</);
   assert.match(seat, /标签恶魔\?、冲突/);
   // A seat without tags has no badge row.
-  assert.doesNotMatch(seatMarkup(modules.app.innerHTML, 3), /player-seat-tags|has-tags/);
+  assert.doesNotMatch(seatMarkup(modules.app.innerHTML, 3), /notes-ring-marks/);
 });

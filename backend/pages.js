@@ -7,7 +7,8 @@
 //   search engines, link previews and the first paint, and the browser keeps them as they are (keepServerPage in
 //   router.js);
 // - frontend/scripts/legal-pages.js: 隐私政策 and 使用条款, sent complete in the same way;
-// - frontend/scripts/site-nav.js: how much of the header and the navigation a page shows, and which entry is lit.
+// - frontend/scripts/site-nav.js: how much of the header and the navigation a page shows, which entry is lit, and what
+//   a screen of /notes without them shows until the browser has drawn it.
 //
 // None of this goes into the copy of the shell that the Service Worker stores (/v/<version>/index.html): that one
 // is opened offline for every address and has to stay neutral.
@@ -37,15 +38,17 @@ function loadPageModules() {
 }
 
 /**
- * The page at a pathname: { status, meta, html, path, bodyClasses, navSection }. html is the content of #app, or empty
- * when the browser has to draw the page itself; path names the page the html is for.
+ * The page at a pathname: { status, meta, html, path, bodyClasses, navSection, loading }. html is the content of #app, or
+ * empty when the browser has to draw the page itself; path names the page the html is for. loading is there until the
+ * browser has drawn it: only for the screens of /notes that stand without the site's navigation, which have their way back
+ * from the start. The query string decides which page it is and goes no further.
  */
 async function buildPage(pathname, search = "") {
   const modules = await loadPageModules();
   const route = modules.matchRoute(pathname);
   const shared = {
     path: route.path,
-    bodyClasses: modules.getSiteNavClasses(modules.getSiteNavOf(route)),
+    bodyClasses: modules.getSiteNavClasses(modules.getSiteNavOf(route, "", search)),
     navSection: modules.getNavSection(route),
   };
   if (route.page === "not-found") {
@@ -54,8 +57,13 @@ async function buildPage(pathname, search = "") {
 
   const catalog = route.page === "detail" ? getPageCatalog(modules.format) : null;
   if (!catalog) {
-    // Empty for all but the legal pages, which need no data.
-    return { status: 200, ...shared, meta: modules.getPageMeta(route, search), html: modules.buildLegalPage(route.page) };
+    return {
+      status: 200,
+      ...shared,
+      meta: modules.getPageMeta(route, search),
+      html: modules.buildLegalPage(route.page), // empty for all but the legal pages, which need no data
+      loading: modules.isNotesScreen(route, search) ? modules.renderPageLoading(route, "", search) : "",
+    };
   }
   const { html, meta, found } = modules.buildDetailPage(route.kind, route.id, catalog);
   return { status: found ? 200 : 404, ...shared, html, meta };
@@ -75,7 +83,7 @@ const APP = /<main id="app"><\/main>/;
 const BODY = /<body>/;
 
 /** The page put into the shell. shellHtml: index.html as renderShellHtml (offline-manifest.js) returns it. */
-async function renderPage(shellHtml, { meta, html, path, bodyClasses = [], navSection = "" }, origin) {
+async function renderPage(shellHtml, { meta, html, path, bodyClasses = [], navSection = "", loading = "" }, origin) {
   const modules = await loadPageModules();
   // Replacements as functions: in a string, "$&" in a role's name would mean something.
   const page = shellHtml
@@ -85,7 +93,7 @@ async function renderPage(shellHtml, { meta, html, path, bodyClasses = [], navSe
     .replace(`data-nav="${navSection}"`, (entry) => `${entry} aria-current="page"`);
   return html
     ? page.replace(APP, () => `<main id="app" data-server-page="${modules.escapeHtml(path)}">${html}</main>`)
-    : page;
+    : page.replace(APP, () => `<main id="app">${loading}</main>`);
 }
 
 /**

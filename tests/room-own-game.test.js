@@ -94,10 +94,13 @@ test("一次建好：座位、名字、自己几号、剧本、身份都在；�
   await page.arrive();
   assert.equal(page.games().length, 1);
   assert.equal(page.box(), undefined, "nothing to ask");
+  page.tap("open-menu", "更多工具");
+  assert.match(page.app.innerHTML, /旅行者和传奇角色/);
   assert.doesNotMatch(page.app.innerHTML, /回到房间/);
   page.store.rememberRoom(CODE, "3 号 · 丙");
   page.render();
-  assert.ok(page.app.innerHTML.includes(`href="/board#room-${CODE}" data-link>回到房间</a>`));
+  assert.match(page.app.innerHTML, new RegExp(`href="/board#room-${CODE}" data-link[^>]*><span>回到房间</span>`));
+  page.tap("close-menu");
   assert.equal(page.games()[0].players[0].notes, "我记的");
   // 换一台设备、同一个账号：这台设备上没有「建过」的记录，也不会多建。
   page.storage.removeItem("board-own:" + CODE);

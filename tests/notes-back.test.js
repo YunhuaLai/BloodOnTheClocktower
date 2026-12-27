@@ -201,7 +201,9 @@ test("用页面上的按钮关掉，不留下多余的历史记录；开关多�
     await page.press("open-game", { gameId: game.id });
     for (const [open, close, data] of [
       ["open-player", "close-player-sheet", { playerId: game.players[0].id }],
-      ["toggle-script-sheet", "close-script-sheet"],
+      ["open-menu", "close-menu", { menu: "more" }],
+      ["open-menu", "close-menu", { menu: "script" }],
+      ["open-record", "close-record"],
       ["open-phase-picker", "close-phase-picker"],
       ["share-game", "share-close", { gameId: game.id }],
     ]) {
@@ -280,7 +282,7 @@ test("首页的「导入备份」（?import=1）：总是打开列表，填了�
 
   await page.visit("/notes?import=1");
   assert.equal(page.screen(), "home");
-  assert.match(page.app.innerHTML, /data-notes-action="import-games">导入备份</);
+  assert.match(page.app.innerHTML, /data-notes-action="import-games"><svg[^]*?<\/svg>导入备份</);
   assert.deepEqual([page.location.search, page.level()], ["", 0]);
   await page.back();
   assert.equal(page.location.pathname, "/");
@@ -300,6 +302,29 @@ test("?game= 直接打开的对局：返回先到列表，再回来时的那一�
   assert.equal(page.screen(), "home");
   await page.back();
   assert.equal(page.location.pathname, "/");
+});
+
+test("第一眼按网址定的导航，和画出来的一致；要打开的对局不在时是大厅，导航都在", async (t) => {
+  const page = await openPage(t);
+  const game = page.addGame("一局");
+  const { getSiteNavClasses, getSiteNavOf, setSiteNav } = await page.load("site-nav.js");
+  const classes = new Set();
+  document.body.classList = { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) };
+  const lobby = ["hide-site-header"];
+  const own = ["hide-site-chrome"];
+  for (const [search, first, drawn] of [
+    ["", lobby, lobby], ["?import=1", lobby, lobby],
+    [`?game=${game.id}`, own, own], ["?create=1", own, own], ["?share=not-a-token", own, own],
+    ["?game=not-here", own, lobby],
+  ]) {
+    const shown = getSiteNavOf({ page: "notes" }, "", search);
+    assert.deepEqual(getSiteNavClasses(shown), first, search);
+    page.state.notes.ui.screen = "home"; // 刚打开的网页，不是接着上一屏
+    setSiteNav(shown); // router.js，资料来之前
+    await page.visit(`/notes${search}`);
+    assert.deepEqual([...classes], drawn, search);
+    await page.visit("/");
+  }
 });
 
 test("?share= 的预览不加历史记录，令牌只在它自己的地址里；返回就离开", async (t) => {

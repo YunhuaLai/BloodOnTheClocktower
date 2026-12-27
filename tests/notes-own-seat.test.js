@@ -16,12 +16,14 @@ async function openDay(t, mode) {
   assert.ok(options.length > 0, "the day has lists of seats");
   return { page, labels: [...new Set(options)] };
 }
-/** The marks of one's own seat on the page of the players. */
-const ownMarks = (page) => {
-  Object.assign(page.state.notes.ui, { activeTab: "players", selectedPlayerId: page.player(1).id });
-  page.render();
-  return page.app.innerHTML.match(/notes-self-badge">自己|is-self|<span class="story-seat-number">\d+\*/g) || [];
-};
+/** How often the page of the players says 自己, in its list and on its ring. */
+async function readOwnMarks(page) {
+  const { renderPlayersTab } = await page.load("notes/notes-players-tab-render.js");
+  return ["list", "table"].map((playerView) => {
+    page.state.notes.ui.playerView = playerView;
+    return renderPlayersTab(page.current()).match(/自己/g)?.length || 0;
+  });
+}
 
 test("a storyteller's game calls no seat 我", async (t) => {
   const { page, labels } = await openDay(t, "storyteller");
@@ -34,12 +36,12 @@ test("a storyteller's game calls no seat 我", async (t) => {
 
   const { isOwnSeat } = await page.load("notes/notes-core.js");
   assert.ok(page.current().players.every((player) => !isOwnSeat(player, page.current())));
-  const { renderPlayersTab } = await page.load("notes/notes-players-tab-render.js");
-  assert.doesNotMatch(renderPlayersTab(page.current()), /notes-self-badge">自己|is-self|\d\*</, "nor would the players' own page");
+  assert.deepEqual(await readOwnMarks(page), [0, 0], "nor would the players' own page");
 });
 
 test("a player's own game still does", async (t) => {
   const { page, labels } = await openDay(t, "player");
   assert.deepEqual(labels, ["1号位 我"]);
-  assert.ok(ownMarks(page).length > 0);
+  const [inList, onRing] = await readOwnMarks(page);
+  assert.ok(inList > 0 && onRing > 0);
 });

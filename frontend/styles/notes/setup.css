@@ -1,0 +1,816 @@
+/* 创建对局。Imported by styles/notes.css. */
+
+.notes-setup {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.notes-setup > .notes-save-alert {
+  margin: 0 var(--page-gutter) 16px;
+}
+
+.notes-setup-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.notes-setup-main,
+.notes-setup-table {
+  padding-inline: var(--page-gutter);
+}
+
+.notes-setup-main {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+
+.notes-setup-hint {
+  max-width: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* 几个里选一个的按钮 */
+.notes-setup-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.notes-setup-choice,
+.notes-setup-script-chip {
+  min-height: 46px;
+  padding: 6px 4px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.notes-setup-choice:hover,
+.notes-setup-script-chip:hover {
+  border-color: var(--muted);
+}
+
+.notes-setup-choice.is-selected {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+/* 可选角色：三选一，当前的下面一道金线。 */
+.notes-setup-source {
+  display: grid;
+  gap: 8px;
+}
+
+.notes-setup-choices--source {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.notes-setup-choices--source .notes-setup-choice {
+  position: relative;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.notes-setup-choices--source .notes-setup-choice.is-selected {
+  color: var(--ink);
+}
+
+.notes-setup-choices--source .notes-setup-choice.is-selected::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  background: var(--gold);
+}
+
+.notes-setup-scripts {
+  display: grid;
+  gap: 8px;
+}
+
+.notes-setup-script-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.notes-setup-script-chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  justify-content: center;
+  gap: 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.notes-setup-script-chip small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.notes-setup-script-chip.is-selected {
+  color: var(--on-gold);
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+.notes-setup-script-chip.is-selected small {
+  color: inherit;
+}
+
+.notes-setup-search {
+  position: relative;
+  display: block;
+}
+
+.notes-setup-search .icon {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: 22px;
+  height: 22px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.notes-setup :is(input:not([type="checkbox"], [type="file"]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+}
+
+.notes-setup :is(input, select, textarea):focus-visible {
+  border-color: var(--gold);
+  box-shadow: none;
+  outline: 2px solid var(--gold);
+  outline-offset: 0;
+}
+
+.notes-setup .notes-setup-search input {
+  min-height: 50px;
+  padding-left: 46px;
+}
+
+.notes-setup-script-status {
+  max-width: none;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* 选中的板子自己就是金色的，这一句只念给读屏软件听。 */
+.notes-setup-script-status--chosen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.notes-setup-script-status--ok {
+  color: var(--green);
+}
+
+.notes-setup-script-status--warn {
+  color: var(--gold);
+}
+
+.notes-setup-script-status--muted {
+  color: var(--muted);
+}
+
+.notes-setup-script-status--error {
+  padding: 8px 12px;
+  color: var(--red);
+  background: var(--red-bg);
+  border: 1px solid rgba(var(--red-rgb), 0.35);
+  border-radius: 6px;
+}
+
+/* 人数和圆盘 */
+.notes-setup-count {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px 48px;
+  gap: 0 8px;
+  align-items: center;
+}
+
+.notes-setup-count label {
+  grid-area: 1 / 1;
+}
+
+/* 看着是标题，点开能直接选几人。 */
+body.notes-route .notes-setup .notes-setup-form .notes-setup-count select {
+  width: auto;
+  min-height: 36px;
+  padding: 0 24px 0 0;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  font-family: var(--font-heading);
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.3;
+}
+
+.notes-setup-count option {
+  color: var(--ink);
+  background: var(--surface);
+  font-family: system-ui, sans-serif;
+}
+
+.notes-setup-count p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  grid-area: 2 / 1;
+  margin: 0;
+  font-size: 14px;
+}
+
+.notes-setup-count p span {
+  color: var(--role-color);
+}
+
+.notes-setup-step {
+  display: grid;
+  grid-row: 1 / 3;
+  place-items: center;
+  height: 46px;
+  padding: 0;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.notes-setup-step .icon {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.5;
+}
+
+.notes-setup-step:hover {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
+.notes-setup-step:disabled {
+  color: var(--muted);
+  border-color: var(--line);
+  cursor: default;
+}
+
+.notes-setup-dial {
+  --dial-size: min(330px, 100vw - 2 * var(--page-gutter));
+
+  margin-top: 14px;
+}
+
+/* 选择玩家与排座、更多设置：平常各一行 */
+.notes-setup-more {
+  border-top: 1px solid var(--line);
+}
+
+.notes-setup-extras {
+  border-bottom: 1px solid var(--line);
+}
+
+.notes-setup-more > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 4px calc(var(--page-gutter) - 6px) 4px var(--page-gutter);
+  cursor: pointer;
+  list-style: none;
+}
+
+.notes-setup-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.notes-setup-more > summary strong {
+  flex: none;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.notes-setup-more > summary span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-setup-more > summary .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+}
+
+.notes-setup-more[open] > summary .icon {
+  transform: rotate(90deg);
+}
+
+.notes-setup-more-body {
+  display: grid;
+  gap: 12px;
+  padding: 0 var(--page-gutter) 20px;
+}
+
+.notes-setup-more-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.notes-roster-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.notes-setup-more-body .secondary-link {
+  justify-content: center;
+  min-height: 46px;
+  margin: 0;
+}
+
+.notes-setup-more-body .secondary-link:disabled {
+  color: var(--muted);
+  border-color: var(--line);
+  cursor: default;
+}
+
+.notes-roster-row {
+  display: grid;
+  grid-template-columns: 2.6em minmax(0, 3fr) minmax(0, 2fr) 46px;
+  align-items: center;
+  gap: 6px;
+}
+
+.notes-roster-remember {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.notes-roster-remember input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.notes-setup-reset {
+  width: 100%;
+  min-height: 50px;
+  padding: 4px var(--page-gutter);
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-setup-reset:hover {
+  color: var(--gold);
+}
+
+/* 创建按钮一直在屏幕底下 */
+.notes-setup-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: grid;
+  gap: 10px;
+  padding: 10px var(--page-gutter) calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+
+.notes-setup-footer .primary-link {
+  justify-content: center;
+  min-height: 54px;
+  margin: 0;
+  font-size: 17px;
+}
+
+/* 自选角色和传奇角色的工具 */
+.notes-custom-roles {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.notes-custom-role-header div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.notes-custom-role-header strong {
+  font-size: 18px;
+}
+
+.notes-custom-role-header span,
+.notes-custom-role-group h3 span,
+.notes-custom-role-empty {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.notes-custom-role-copy,
+.notes-custom-role-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.notes-role-picker-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.notes-role-picker-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+}
+
+.notes-setup .note-icon-button {
+  justify-self: stretch;
+  min-height: 48px;
+  padding: 6px 12px;
+  color: var(--ink);
+  background: none;
+  border-color: var(--muted);
+  border-radius: 6px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.notes-setup .notes-role-picker-actions .note-icon-button {
+  min-height: 46px;
+  padding-inline: 6px;
+}
+
+.notes-setup .note-icon-button.danger {
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.notes-setup .note-icon-button:disabled {
+  color: var(--muted);
+  border-color: var(--line);
+  opacity: 1;
+}
+
+.notes-setup .note-field {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.notes-role-picker-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.notes-role-picker-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 6px;
+  max-height: 320px;
+  padding: 1px;
+  overflow: auto;
+}
+
+.notes-role-picker-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  color: var(--role-color, var(--ink));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-role-picker-item strong {
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-role-picker-item small {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.notes-role-picker-item.is-selected {
+  background: color-mix(in srgb, var(--role-color, var(--blue)) 16%, var(--surface));
+  border-color: var(--role-color, var(--blue));
+}
+
+:is(.notes-role-picker-item--townsfolk, .notes-custom-role-chip--townsfolk) {
+  --role-color: var(--townsfolk);
+}
+
+:is(.notes-role-picker-item--outsider, .notes-custom-role-chip--outsider) {
+  --role-color: var(--outsider);
+}
+
+:is(.notes-role-picker-item--minion, .notes-custom-role-chip--minion) {
+  --role-color: var(--minion);
+}
+
+:is(.notes-role-picker-item--demon, .notes-custom-role-chip--demon) {
+  --role-color: var(--demon);
+}
+
+:is(.notes-role-picker-item--fabled, .notes-custom-role-chip--fabled) {
+  --role-color: var(--fabled);
+}
+
+:is(.notes-custom-role-chip--traveller, .notes-custom-role-chip--traveler) {
+  --role-color: var(--traveller);
+}
+
+.notes-custom-role-groups,
+.notes-custom-role-group {
+  display: grid;
+  gap: 10px;
+}
+
+.notes-custom-role-group h3 {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.notes-custom-role-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.notes-custom-role-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  color: var(--role-color, var(--ink));
+  background: none;
+  border: 1px solid var(--role-color, var(--line));
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.notes-custom-role-chip span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-custom-role-chip small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.notes-custom-role-chip strong {
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+button.notes-custom-role-chip {
+  cursor: pointer;
+}
+
+/* 导入剧本 JSON */
+.notes-script-import {
+  border-block: 1px solid var(--line);
+}
+
+.notes-script-import > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.notes-script-import > summary::-webkit-details-marker {
+  display: none;
+}
+
+.notes-script-import > summary::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 6px 0 auto;
+  border: solid var(--muted);
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+
+.notes-script-import[open] > summary::after {
+  transform: rotate(135deg);
+}
+
+.notes-script-import > summary strong {
+  flex: none;
+  font-size: 16px;
+}
+
+.notes-script-import > summary span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-script-import > summary span,
+.notes-script-import-hint {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.notes-script-import-body {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 14px;
+}
+
+.notes-setup .notes-script-import-body textarea {
+  min-height: 96px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.notes-script-import-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.notes-script-import-hint {
+  max-width: none;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.notes-script-import-result {
+  display: grid;
+  gap: 8px;
+}
+
+.notes-script-import-list {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  font-size: 14px;
+  background: var(--gold-bg-faint);
+  border: 1px solid rgba(var(--gold-rgb), 0.35);
+  border-radius: 6px;
+}
+
+.notes-script-import-list ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 379px) {
+  .notes-setup-count p {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+  }
+
+  .notes-setup-step {
+    grid-row: 1;
+  }
+}
+
+@media (max-width: 359px) {
+  .notes-role-picker-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .notes-setup-script-chip,
+  .notes-setup-choice {
+    font-size: 15px;
+  }
+}
+
+/* 宽屏：左边选板子和名单，右边是人数和圆盘。 */
+@media (min-width: 900px) {
+  .notes-setup {
+    padding: 0 24px;
+  }
+
+  .notes-setup > * {
+    --page-gutter: 0px;
+  }
+
+  .notes-setup-form {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-rows: auto 1fr;
+    gap: 24px 48px;
+  }
+
+  .notes-setup-table {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    position: sticky;
+    top: 16px;
+    align-self: start;
+  }
+
+  .notes-setup-extras {
+    grid-column: 1;
+    align-self: start;
+  }
+
+  .notes-setup-dial {
+    --dial-size: 380px;
+    --dial-seat-max: 60px;
+  }
+
+  .notes-setup-footer {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 48px;
+    align-items: center;
+  }
+
+  .notes-setup-footer .primary-link {
+    grid-column: 2;
+  }
+}

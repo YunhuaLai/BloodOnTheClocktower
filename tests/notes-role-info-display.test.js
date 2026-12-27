@@ -70,7 +70,7 @@ async function loadFrontend(t) {
     form: await load("notes/notes-role-info-form.js"),
     fields: await load("notes/notes-role-info-fields.js"),
     panel: await load("notes/notes-role-info-panel.js"),
-    overview: await load("notes/notes-overview-render.js"),
+    seats: await load("notes/notes-seats-render.js"),
     abilityRecords: await load("notes/notes-ability-records.js"),
     playerActions: await load("notes/notes-player-actions.js"),
     playerUiActions: await load("notes/notes-player-ui-actions.js"),
@@ -160,7 +160,7 @@ test("summaries tag every record with its phase, as plain text and as structured
 
 test("long summaries keep the latest records and report the total", async (t) => {
   const modules = await loadFrontend(t);
-  const { roleInfo: ri, overview } = modules;
+  const { roleInfo: ri, seats } = modules;
   const game = createGame(modules, "day", 5);
   const player = {
     claim: "共情者",
@@ -177,12 +177,12 @@ test("long summaries keep the latest records and report the total", async (t) =>
   assert.equal(ri.getRoleInfoSummaryData(player, game, { limit: 0 }).items.length, 5);
   assert.equal(ri.getRoleInfoSummary(player, game, { limit: 0 }), "N1 1，N2 2，N3 0，N4 1，N5 2");
 
-  const html = overview.renderOverviewSummary(player, game);
-  assert.match(html, /notes-summary-tag--more">共 5 条</);
-  assert.equal((html.match(/class="notes-summary-tag"/g) || []).length, 3);
-  assert.match(html, /title="第 5 夜"/);
-  assert.match(html, /<b>N5<\/b>2/);
-  assert.equal(overview.renderOverviewSummary({ claim: "共情者" }, game), "--");
+  // Under the claim in the list the latest comes first, so that it is what a narrow row still shows.
+  assert.deepEqual(seats.getSeatRecords(player, game), ["夜晚 5：2", "夜晚 4：1", "夜晚 3：0", "共 5 条"]);
+  Object.assign(game.players[1], player);
+  const row = seats.renderSeatList(game).split('<li class="notes-seat-row')[2];
+  assert.match(row, /class="notes-seat-note"[^>]*>夜晚 5：2；夜晚 4：1；夜晚 3：0；共 5 条<\/button>/);
+  assert.deepEqual(seats.getSeatRecords({ claim: "共情者" }, game), []);
 });
 
 test("the saved update line keeps every record and its own separators", async (t) => {
@@ -204,7 +204,7 @@ test("the saved update line keeps every record and its own separators", async (t
 
 test("acquired abilities are summarised with the same phase tags", async (t) => {
   const modules = await loadFrontend(t);
-  const { roleInfo: ri, overview } = modules;
+  const { roleInfo: ri, seats } = modules;
   const game = createGame(modules, "night", 3);
   const player = {
     claim: "哲学家",
@@ -232,7 +232,7 @@ test("acquired abilities are summarised with the same phase tags", async (t) => 
   assert.deepEqual(data.items, []);
   assert.deepEqual(data.acquiredItems.map((item) => [item.roleName, item.phase, item.text]), [["共情者", "N3", "2"]]);
   assert.equal(ri.getRoleInfoSummary(player, game), "能力：共情者 · 共情者 N3 2");
-  assert.match(overview.renderOverviewSummary(player, game), /notes-summary-tag--acquired/);
+  assert.deepEqual(seats.getSeatRecords(player, game), [data.acquiredLabel, "共情者 夜晚 3：2"]);
 });
 
 test("abilities that cannot be recorded yet show a greyed placeholder row without inputs", async (t) => {

@@ -219,7 +219,7 @@ export function createVotes(room, gameId) {
     const after = pendingCalls();
     const gone = before.filter(({ id }) => !after.some((call) => call.id === id)).map(({ player }) => playerOf(player)).filter(Boolean);
     if (gone.length) notice = `${seatNumbers(gone)}的提名已经收回或失效。`;
-    // 有提名等着时「+ 记一条」不悬浮（storyteller.css）：正要按它的那一下也不能落在这里。
+    // 第一个提名到了、最后一个走了，下面的东西会挪动：正要按的那一下不能落在别处。
     if (gone.length || !before.length !== !after.length) markScreenChange();
     const seen = answer.ballot;
     if (vote && seen?.id === vote.id) {
