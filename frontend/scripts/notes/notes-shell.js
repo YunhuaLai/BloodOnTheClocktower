@@ -12,6 +12,7 @@ import { renderGameBar, renderPhasePickerSheet } from "./notes-game-bar.js";
 import { renderGameMenu, renderTimersSheet } from "./notes-game-menu.js";
 import { renderNotesHome } from "./notes-home-render.js";
 import { renderPlayerColumns, renderPlayersTab } from "./notes-players-tab-render.js";
+import { isSplitLayout, isWideWindow, splitLayoutMedia } from "./notes-layout.js";
 import { renderRoleInfoRoleDatalists } from "./notes-role-info-fields.js";
 import { renderNotesSaveAlert } from "./notes-save-alert.js";
 import { getRingPlayer } from "./notes-seats-render.js";
@@ -51,19 +52,9 @@ function renderTabContent(game) {
   return renderPlayersTab(game);
 }
 
-// A wide window has room for the list, the ring and 时间线 or 推理 next to each other, and for the words of the bar's buttons.
-const SPLIT_LAYOUT_QUERY = "(min-width: 1200px)";
-const splitLayoutMedia = typeof window !== "undefined" ? window.matchMedia?.(SPLIT_LAYOUT_QUERY) || null : null;
 // Which of the two the last column shows. Opening a player sets the active tab back to 玩家, and that column must not
 // jump back to 时间线 with it, so it is remembered apart from the active tab.
 let splitSideTab = "timeline";
-
-const isWideWindow = () => Boolean(splitLayoutMedia?.matches);
-
-/** Whether the game is shown in columns. */
-export function isSplitLayout(game) {
-  return Boolean(game && isWideWindow());
-}
 
 function getSplitSideTab() {
   const tab = state.notes.ui.activeTab;

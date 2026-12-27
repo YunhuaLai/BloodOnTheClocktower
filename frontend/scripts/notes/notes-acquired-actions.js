@@ -1,15 +1,15 @@
 import { createEmptyRoleInfoEntries, getActiveGame } from "../notes-state.js";
-import { state } from "../state.js";
 import { createId } from "../utils.js";
 import { ensurePlayerDraftForId, persistPlayerDraft } from "./notes-player-actions.js";
 import { confirmRoleChoice, getRoleInfoNode, isExclusiveField, isExclusiveValueOn } from "./notes-role-info.js";
 import { migrateEntryAliases } from "./notes-role-info-records.js";
 import { acquiredPhaseIndex, findAcquiredRole, getAcquiredMinimumRows, getAcquisitionKind, hasAcquiredRecords, isAcquiredAbilityActive } from "./notes-acquired-abilities.js";
+import { isStorytellerEditing } from "./notes-layout.js";
 import { renderNotesPage } from "./notes-shell.js";
 
 function getContext(playerId, source, abilityId) {
   const game = getActiveGame();
-  if (!game || !["player", "storyteller"].includes(source) || (source === "storyteller" && (game.mode !== "storyteller" || state.notes.ui.activeTab !== "storyteller"))) return null;
+  if (!game || !["player", "storyteller"].includes(source) || (source === "storyteller" && !isStorytellerEditing(game))) return null;
   const draft = ensurePlayerDraftForId(playerId);
   if (!draft) return null;
   const ability = draft.acquiredAbilities.find((item) => item.id === abilityId && item.source === source);

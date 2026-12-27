@@ -5,7 +5,8 @@ import { getRecordPhase, getRecordPlayer } from "./notes-record-render.js";
 import { getEmptySeatField } from "./notes-role-info-panel.js";
 import { setOpenSeatPickerKey } from "./notes-role-info-seat-picker.js";
 import { getRingPlayer } from "./notes-seats-render.js";
-import { isSplitLayout, renderNotesPage } from "./notes-shell.js";
+import { isSplitLayout } from "./notes-layout.js";
+import { renderNotesPage } from "./notes-shell.js";
 import { noteSheetTrigger } from "./notes-sheet.js";
 
 // 「记一条信息」 (notes-record-render.js): who said it and for which phase. What is filled in there goes the way of the seat's

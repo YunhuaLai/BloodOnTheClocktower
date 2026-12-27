@@ -13,12 +13,13 @@ import { asOverlayRole, findOverlayRole, getRoleBasedAlignment, getTrueAlignment
 import { getOncePhaseChoice, setOncePhaseChoice } from "./notes-role-info-once-phase.js";
 import { ensureRoleInfoRecord, findRoleInfoRecord, getGamePhase, getUpcomingNight, isPhased, isPhasedRoleInfo, isRoleInfoEntryFilled, normalizeRecordPhase, phaseOrderIndex, sortRoleInfoRecords, trimRoleInfoRecords } from "./notes-role-info-records.js";
 import { getRoleAlignmentValue, getRoleByLooseName } from "./notes-storyteller-actions.js";
+import { isStorytellerEditing } from "./notes-layout.js";
 import { settleMarks } from "./notes-storyteller-guide-marks.js";
 import { applyDeathCause, applyDeathPhase, applyStatusChange, getDeathBadge, isDeadStatus } from "./notes-death.js";
 import { fieldSteps, getFieldStep, getNextStep } from "./notes-player-steps.js";
 
 function getRoleInfoSubject(player, game = getActiveGame()) {
-  if (game?.mode === "storyteller" && state.notes.ui.activeTab === "storyteller" && player?.trueRole) {
+  if (isStorytellerEditing(game) && player?.trueRole) {
     return {
       ...player,
       claim: player.trueRole,
@@ -29,9 +30,7 @@ function getRoleInfoSubject(player, game = getActiveGame()) {
 }
 
 function getAbilityRecordSource(game) {
-  return game?.mode === "storyteller" && state.notes.ui.activeTab === "storyteller"
-    ? "storyteller"
-    : "player";
+  return isStorytellerEditing(game) ? "storyteller" : "player";
 }
 
 export function ensurePlayerDraftForId(playerId) {
@@ -399,7 +398,7 @@ export function adjustPlayerDraftRoleInfoRows(playerId, section, step, phase = n
 
   const { game, subject, role, abilityData, roleInfo } = context;
   const resolvedPhase = resolveRoleInfoPhase(phase, game);
-  const scope = game.mode === "storyteller" && state.notes.ui.activeTab === "storyteller" ? "current" : "all";
+  const scope = isStorytellerEditing(game) ? "current" : "all";
   const form = buildRoleInfoForm({ abilityData, roleInfo, player: subject, game, scope, afterDeath: Boolean(role.notesRules?.afterDeath) });
   const actions = form.actions;
   if (

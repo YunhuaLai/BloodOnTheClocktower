@@ -10,7 +10,8 @@ import {
   shiftGamePhase,
 } from "./notes-game-actions.js";
 import { noteSheetTrigger } from "./notes-sheet.js";
-import { isSplitLayout, renderNotesPage } from "./notes-shell.js";
+import { isSplitLayout } from "./notes-layout.js";
+import { renderNotesPage } from "./notes-shell.js";
 import { finishNight } from "./notes-storyteller-guide.js";
 import { getNominationDay, isNominationExpanded, revealTimelineGroup, setNominationExpanded } from "./notes-timeline-render.js";
 import { refreshShares } from "./notes-worldline-analysis.js";
