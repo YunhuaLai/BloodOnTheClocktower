@@ -213,7 +213,7 @@ await live(MIGRATION, async (origin) => {
   await member.reload();
   await member.getByText("账号已退出登录").waitFor();
   await member.getByRole("link", { name: "去登录" }).click();
-  await member.waitForURL("**/profile");
+  await member.waitForURL("**/profile#account");
   await member.evaluate((session) => localStorage.setItem("botc-notes-cloud-session-v3", session), login);
   await member.goto(origin + "/board");
   await member.locator("[data-last-room]").getByText(/2 号.*队员11/).waitFor();
