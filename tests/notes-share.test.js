@@ -506,6 +506,12 @@ test("signed out: 去登录云同步 closes the panel and opens the login card a
   modules.share.openSharePanel(game.id);
   assert.equal(modules.share.getSharePanelState().open, true);
 
+  const { history } = global.window;
+  const { pushState } = history;
+  history.pushState = (entry, ...rest) => {
+    assert.deepEqual(entry, { inside: true }, "返回 on the login page comes back to this game");
+    pushState(entry, ...rest);
+  };
   modules.actions.handleNotesAction(button({ notesAction: "share-sign-in" }));
   assert.equal(modules.share.getSharePanelState().open, false);
   // 登录后回到这一局，并重新打开分享面板。
