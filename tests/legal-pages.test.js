@@ -86,7 +86,7 @@ test("站内链接打得开，跳到的那一段在；外部链接都是 https�
       const [pathname, hash] = href.split("#");
       const target = matchRoute(pathname).page;
       assert.notEqual(target, "not-found", href);
-      if (hash) assert.ok(buildLegalPage(target).includes(` id="${hash}"`), href);
+      if (hash) assert.ok((buildLegalPage(target) || read("frontend", "scripts", "routes", `${target}.js`)).includes(` id="${hash}"`), href);
     }
     assert.doesNotMatch(html, /mailto:|[\w.]+@[\w.]+/, "不公开邮箱");
   }

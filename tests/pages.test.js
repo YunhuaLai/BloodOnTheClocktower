@@ -167,7 +167,7 @@ test("detail pages come with their text: name, ability, scripts, jinxes, links",
 
 test("隐私政策 and 使用条款 come with their text and may be indexed; /terms is still the term index", async () => {
   for (const [address, title, text] of [
-    ["/privacy", "隐私政策", /可以自己删除，不用联系站长/],
+    ["/privacy", "隐私政策", /账号和云端的内容可以自己删除，不用联系站长/],
     ["/terms-of-service", "使用条款", /不是《血染钟楼》的官方网站/],
   ]) {
     const { status, text: page } = await get(address);

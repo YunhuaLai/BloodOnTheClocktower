@@ -88,7 +88,7 @@ select public.account_gone(id) from auth.users limit 1;
 
 ### 写给用户看的
 
-隐私政策（`/privacy#delete-account`，正文在 `frontend/scripts/legal-pages.js`）写着怎么申请、保留几天、谁看得到、删掉什么，也写了退出登录的设备会去问账号还在不在。改了这里的做法要一起改，天数和按钮名由 `tests/legal-pages.test.js` 对照。
+隐私政策（`/privacy#delete-account`，正文在 `frontend/scripts/legal-pages.js`）写着怎么申请、保留几天、谁看得到、删掉什么、什么不会跟着消失，也写了退出登录的设备会去问账号还在不在，和登录不进去的账号不能代为删除。改了这里的做法要一起改，天数和按钮名由 `tests/legal-pages.test.js` 对照。
 
 有人在 GitHub Issues 里要求删除账号时，请对方登录后自己申请。公开的 Issue 确认不了账号是谁的，不要照里面写的邮箱去后台删。对方写了邮箱的，删掉整条 Issue，请他重新开（编辑过的 Issue 还能看到旧内容）。
 
