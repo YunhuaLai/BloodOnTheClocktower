@@ -13,6 +13,7 @@ global.location = { pathname: "/teams", search: "", origin: "https://example.org
 global.document = { hidden: true, querySelector: () => null, addEventListener() {}, removeEventListener() {} }; // hidden：不连实时更新
 global.window = { location, localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, removeEventListener() {}, setTimeout: () => 0, clearTimeout() {} };
 global.fetch = async () => { throw Error("测试里不连网"); };
+global.WebSocket = undefined; // Node 22 起自带：大厅的实时更新会真的去连
 
 const TEAM = {
   id: "t1", title: "周六<局>", mode: "线下", area: "静安区", fee: "AA", details: "", intro: "欢迎新人", leader: "阿钟", host: "",
