@@ -26,10 +26,10 @@
 
 ## 标题字体
 
-- 只有标题用宋体 Noto Serif SC（`--font-heading`）：`h1`、`h2`、站名和首页的几处大字。正文、按钮和长列表里的名字用系统字体；目录页的卡片名字也是，不然一打开就要下载大半套字体。
+- 只有标题用宋体 Noto Serif SC（`--font-heading`）：`h1`、`h2`、站名和首页的几处大字。正文、按钮和长列表里的名字用系统字体；目录页和夜序里的名字、角色类型的色带也是，不然一打开就要下载大半套字体。这些地方用了 `h2`、`h3` 时写 `font-family: inherit`。
 - 只有一种粗细（900），`fonts.css` 登记成 400–900 都用它，不会再被加粗一次。
-- 字体切成 16 片（`frontend/assets/fonts/`），浏览器只下载页面上出现了的字所在的片（`unicode-range`）：`heading-ui.woff2` 装界面里固定的标题、数字和字母，约 60 KB，每一页都用；其余的装角色、板子和术语的名字，每片约 30 KB。
-- **改了或加了标题里的字**，跑 `npm run font:check`；有缺的字就 `npm run font:generate`，把改动的字体和 `fonts.css` 一起提交。`tests/heading-font.test.js` 会查代码里 `<h1>`–`<h3>` 的字。
+- 字体切成 16 片（`frontend/assets/fonts/`），浏览器只下载页面上出现了的字所在的片（`unicode-range`）：`heading-ui.woff2` 装界面里固定的标题、数字和字母，约 65 KB，每一页都用；其余的装角色、板子和术语的名字，每片约 30 KB。
+- **改了或加了标题里的字**，跑 `npm run font:check`；有缺的字就 `npm run font:generate`，把改动的字体和 `fonts.css` 一起提交。`tests/heading-font.test.js` 会查代码里 `<h1>`–`<h3>` 的字；由变量填进去的标题（`renderTextBlock("适合玩家", …)`）它看不到，要自己加进 `scripts/generate-heading-font.py` 的 `FIXED_TEXT`。
 - 没有切进来的字（用户自己起的名字）退回系统的宋体，不会空着。
 - 授权是 SIL OFL 1.1，全文和版权声明在 `frontend/assets/fonts/OFL.txt`，要和字体放在一起。
 - 怎么下发和离线缓存见 `docs/offline.md`，怎么切见 `scripts/README.md`。

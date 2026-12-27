@@ -7,6 +7,7 @@
 // the daily puzzle, 隐私政策 and 使用条款. The others have no canonical address on purpose: theirs may carry the token of a shared game
 // or a team (/notes?share=…, /teams?id=…), and nothing taken from a query string is ever written into <head>.
 
+import { isStudioHash } from "./page-routes.js";
 import { PROFILE_SCREENS, getProfileScreen } from "./profile/screens.js";
 
 export const SITE_NAME = "血染钟楼";
@@ -74,8 +75,10 @@ const PAGES = {
   },
 };
 
-// What follows # never reaches the server, which always sends the page for joining a room, or the first of 我的.
+// What follows # never reaches the server, which always sends the page for joining a room, the script index, or the first
+// page of 我的.
 const BOARD_TITLE = "公共屏幕";
+const STUDIO_TITLE = `自制剧本 · ${ENCYCLOPEDIA_TITLE}`;
 
 const SHARED_GAME = {
   title: "收到的对局 · 对局房间",
@@ -102,6 +105,9 @@ export function getPageMeta(route, search = "", hash = "") {
   }
   if (route.page === "board" && hash.length > 1) {
     return { ...PAGES.board, title: BOARD_TITLE };
+  }
+  if (route.page === "scripts" && isStudioHash(hash)) {
+    return { ...PAGES.scripts, title: STUDIO_TITLE };
   }
   const screen = route.page === "profile" && PROFILE_SCREENS.get(getProfileScreen(hash));
   if (screen) {

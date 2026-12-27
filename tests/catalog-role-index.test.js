@@ -56,27 +56,27 @@ async function loadCatalog(t) {
 
 const names = (list) => list.map((role) => role.name).sort();
 
-test("catalog stars persist independently and combine with role filters", async t => {
-  const { indexes, elements, state } = await loadCatalog(t);
+test("catalog stars persist independently and combine with role filters", async (t) => {
+  const { elements, indexes, load, state } = await loadCatalog(t);
+  const { toggleFavorite } = await load("catalog-favorites.js");
   const storage = new Map();
-  window.localStorage = {getItem:key => storage.get(key), setItem:(key,value) => storage.set(key,value)};
+  window.localStorage = { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };
   const grid = elements.get("#roleGrid");
-  const filter = {checked:false};
-  elements.set("#roleStars", filter);
+  const readStars = () => Object.fromEntries([...grid.innerHTML.matchAll(/data-star="role:(\w+)"[^>]* aria-pressed="(\w+)"/g)].map(([, id, pressed]) => [id, pressed]));
+  toggleFavorite("role:r1");
+  toggleFavorite("script:s1");
   indexes.renderRoleIndex();
-  const star = {dataset:{star:"role:r1"},setAttribute() {}};
-  const click = () => grid.onclick({target:{closest:() => star}});
-  click();
+  assert.deepEqual(readStars(), { r1: "true", r2: "false", r4: "false" });
+
+  state.roleStarred = true;
   indexes.renderRoleIndex();
-  filter.checked = true;
-  filter.onchange();
-  assert.match(grid.innerHTML, /role:r1/);
-  assert.doesNotMatch(grid.innerHTML, /role:r2/);
+  assert.match(elements.get("#app").innerHTML, /id="roleStars"[^>]* aria-label="只看收藏" aria-pressed="true"/);
+  assert.deepEqual(readStars(), { r1: "true" });
   state.activeFilter = "minion";
-  assert.deepEqual(indexes.getRoleMatches("",true).visible, []);
+  assert.deepEqual(indexes.getRoleMatches("").visible, []);
   state.activeFilter = "all";
-  click();
-  assert.deepEqual(indexes.getRoleMatches("",true).visible, []);
+  toggleFavorite("role:r1");
+  assert.deepEqual(indexes.getRoleMatches("").visible, []);
 });
 
 test("the role index lists only roles from published scripts until the scope is widened", async (t) => {
@@ -116,7 +116,7 @@ test("role search finds English names, with or without the hyphen", async (t) =>
   }
 });
 
-test("role cards show the ability and a short script line with published scripts first", async (t) => {
+test("the list shows the abilities; the search (site-search.js) a short script line with published scripts first", async (t) => {
   const { indexes, elements } = await loadCatalog(t);
 
   assert.equal(indexes.getRoleScriptSummary(roles[0]), "暗流涌动、自制板子甲 等 3 个板子");
@@ -137,7 +137,7 @@ test("role cards show the ability and a short script line with published scripts
 });
 
 test("roles without script names, as /api/catalog sends them, look the names up in the scripts", async (t) => {
-  const { state, indexes, elements } = await loadCatalog(t);
+  const { state, indexes } = await loadCatalog(t);
   state.roles = roles.map(({ scriptNames, ...role }) => role);
 
   assert.equal(indexes.getRoleScriptSummary(state.roles[0]), "暗流涌动、自制板子甲 等 3 个板子");
@@ -147,8 +147,6 @@ test("roles without script names, as /api/catalog sends them, look the names up 
   assert.deepEqual(names(indexes.getRoleMatches("暗流涌动").visible), ["占卜师", "投毒者"]);
   state.roleScope = "all";
   assert.deepEqual(names(indexes.getRoleMatches("自制板子甲").visible), ["占卜师", "自制毒师"]);
-  indexes.renderRoles();
-  assert.ok(elements.get("#roleGrid").innerHTML.includes("暗流涌动、自制板子甲 等 3 个板子"));
 });
 
 test("a search that only matches draft-script roles explains why the list is empty", async (t) => {
@@ -188,5 +186,37 @@ test("headings go down one level at a time: h1, the types, their roles", async (
   assert.deepEqual(levels(), [1, 2, 3, 3, 2, 3]);
   state.activeFilter = "townsfolk";
   indexes.renderRoleIndex();
-  assert.deepEqual(levels(), [1, 2, 2], "a list of one type has no heading of its own");
+  assert.deepEqual(levels(), [1, 2, 3, 3], "the band of the only type is its heading too");
+});
+
+test("the filters: seven types, each a button that says whether it is chosen", async (t) => {
+  const { elements, indexes, state } = await loadCatalog(t);
+  state.activeFilter = "minion";
+  indexes.renderRoleIndex();
+  const buttons = [...elements.get("#app").innerHTML.matchAll(/<button type="button" class="filter" data-filter="(\w+)"[^>]* aria-pressed="(\w+)">([^<]+)<\/button>/g)];
+  assert.deepEqual(buttons.map(([, type, , label]) => [type, label]), [
+    ["townsfolk", "镇民"], ["outsider", "外来者"], ["minion", "爪牙"], ["demon", "恶魔"], ["traveller", "旅行者"], ["fabled", "传奇"], ["all", "全部"],
+  ]);
+  assert.deepEqual(buttons.filter(([, , pressed]) => pressed === "true").map(([, type]) => type), ["minion"]);
+});
+
+test("at most 60 of a type at a time; the rest is there after going back, not after opening the list anew", async (t) => {
+  const { elements, indexes, state } = await loadCatalog(t);
+  const grid = elements.get("#roleGrid");
+  state.roles = Array.from({ length: 150 }, (_, index) => ({ id: `t${index}`, name: `镇民${index}`, type: "townsfolk", ability: "能力。", scriptIds: ["s1"] }))
+    .concat(Array.from({ length: 61 }, (_, index) => ({ id: `m${index}`, name: `爪牙${index}`, type: "minion", ability: "能力。", scriptIds: ["s1"] })));
+  const read = () => ({
+    rows: [...grid.innerHTML.matchAll(/href="\/roles\/(\w)/g)].reduce((counts, [, type]) => ({ ...counts, [type]: (counts[type] || 0) + 1 }), {}),
+    more: [...grid.innerHTML.matchAll(/data-catalog-action="more-roles" data-type="(\w+)">([^<]+)</g)].map(([, type, text]) => `${type}: ${text}`),
+  });
+  indexes.renderRoleIndex();
+  assert.deepEqual(read(), { rows: { t: 60, m: 60 }, more: ["townsfolk: 继续显示镇民（还有 90 个）", "minion: 继续显示爪牙（还有 1 个）"] });
+  assert.match(grid.innerHTML, /<span class="band-label">镇民<\/span> <span class="band-count">150<\/span>/, "the band has the whole number");
+
+  indexes.showMoreRoles("townsfolk");
+  assert.deepEqual(read().rows, { t: 120, m: 60 });
+  indexes.renderRoleIndex({ returning: true });
+  assert.deepEqual(read().rows, { t: 120, m: 60 });
+  indexes.renderRoleIndex();
+  assert.deepEqual(read().rows, { t: 60, m: 60 });
 });

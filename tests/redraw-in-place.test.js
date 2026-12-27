@@ -23,6 +23,7 @@ function createPage(t, sections, { scrolled = 0, lists = [] } = {}) {
     },
   });
   page.root = {
+    querySelector: () => null,
     querySelectorAll: (selector) =>
       selector === "details"
         ? page.lists
@@ -51,6 +52,49 @@ test("what is being read stays in place when the page above it grows, and opened
   assert.equal(page.scrolled, 350 + 800);
   assert.deepEqual(page.jumps, ["instant"], "not the smooth scrolling the page has otherwise");
   assert.deepEqual(page.lists.map(({ open }) => open), [false, true, false]);
+});
+
+// The names of a script's roles, each with the box below it that says what the role does (renderRoleNames).
+function createNames(ids) {
+  const names = ids.map((id) => {
+    const box = { hidden: true };
+    const attributes = { "aria-expanded": "false" };
+    return {
+      box,
+      dataset: { roleName: id },
+      getAttribute: (name) => attributes[name],
+      setAttribute: (name, value) => { attributes[name] = value; },
+      parentElement: { nextElementSibling: box },
+      getBoundingClientRect: () => ({ top: 100 + 40 * names.slice(0, ids.indexOf(id)).filter((name) => !name.box.hidden).length }),
+    };
+  });
+  const isOpen = (name) => name.getAttribute("aria-expanded") === "true";
+  return {
+    names,
+    readOpen: () => {
+      names.forEach((name) => assert.equal(isOpen(name), !name.box.hidden, name.dataset.roleName));
+      return names.filter(isOpen).map((name) => name.dataset.roleName);
+    },
+    querySelectorAll: (selector) => (selector === "[data-role-name]" ? names : []),
+    querySelector: (selector) => (selector.startsWith("[data-role-name]") ? names.find(isOpen) || null : null),
+  };
+}
+
+test("one role at a time is open; its name stays under the finger, and it is open again after the page is drawn anew", async (t) => {
+  const { applyView, readView, toggleRoleBox } = await loading;
+  const page = createPage(t, []);
+  const root = createNames(["r1", "r2", "r3"]);
+  toggleRoleBox(root, root.names[0]);
+  assert.deepEqual([root.readOpen(), page.scrolled], [["r1"], 0]);
+  toggleRoleBox(root, root.names[2]);
+  assert.deepEqual([root.readOpen(), page.scrolled], [["r3"], -40], "the box above it has closed");
+  toggleRoleBox(root, root.names[2]);
+  assert.deepEqual(root.readOpen(), []);
+
+  toggleRoleBox(root, root.names[1]);
+  const redrawn = createNames(["r1", "r2", "r3"]);
+  applyView(redrawn, readView(root));
+  assert.deepEqual(redrawn.readOpen(), ["r2"]);
 });
 
 test("the page does not move for a reader above the new texts, or at the note they replace", async (t) => {

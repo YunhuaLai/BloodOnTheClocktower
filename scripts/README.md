@@ -26,6 +26,8 @@
 | 缓存远程图片 | `npm run images:cache -- [参数]` | `node scripts/cache-library-images.js [参数]` |
 | 检查应用图标是否需要重新生成 | `npm run icons:check` | `node scripts/generate-app-icons.js` |
 | 生成应用图标（PWA / apple-touch-icon / favicon，写入 `frontend/assets/icons/`） | `npm run icons:generate` | `node scripts/generate-app-icons.js --write` |
+| 检查板子配图的小图缺不缺、是不是旧的（要有 Python 的 `Pillow`） | `npm run thumbs:check` | `python scripts/generate-script-thumbs.py` |
+| 生成板子配图的小图（写入 `frontend/assets/scripts/small/`） | `npm run thumbs:generate` | `python scripts/generate-script-thumbs.py --write` |
 | 检查标题字体缺不缺字（先构建；要有 Python 的 `fontTools`） | `npm run font:check` | `python scripts/generate-heading-font.py` |
 | 把缺的字切进标题字体（写入 `frontend/assets/fonts/` 和 `styles/fonts.css`） | `npm run font:generate` | `python scripts/generate-heading-font.py --write` |
 | 检查每日推理的题库 | `npm run puzzles:check` | `node scripts/generate-daily-puzzles.mjs` |
@@ -157,7 +159,7 @@ npm run ability-review:audit -- --script=s001,s002,s003
 - `--id=<id>`：只处理指定角色或剧本。
 - `--host=<域名>`：只处理放在这个网站上的图片。
 
-存下来的图放在 `frontend/assets/scripts/`（或 `roles/`），文件名是 `<id>.<扩展名>`。有这个文件时页面用它，YAML 的 `image` 仍写原网址作出处，文件删掉就退回原网址。角色图片没有页面显示，不用存。换图要先改 YAML 再加 `--force` 重新下载，忘了加会一直用旧图。
+存下来的图放在 `frontend/assets/scripts/`（或 `roles/`），文件名是 `<id>.<扩展名>`。有这个文件时页面用它，YAML 的 `image` 仍写原网址作出处，文件删掉就退回原网址。角色图片没有页面显示，不用存。换图要先改 YAML 再加 `--force` 重新下载，忘了加会一直用旧图。加图、换图、删图之后都跑一次 `npm run thumbs:generate`，板子目录用的是 `small/` 里的小图。
 
 已上架板子的配图都存在本站。有 25 个用 `frontend/assets/` 下的公用照片（YAML 直接写 `/assets/…`），其余每个一张，分两种：
 

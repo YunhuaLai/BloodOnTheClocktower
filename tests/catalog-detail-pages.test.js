@@ -60,13 +60,23 @@ async function getPage(kind, id) {
 
 const headings = (html) => [...html.matchAll(/<h2>([^<]*)<\/h2>/g)].map((match) => match[1]);
 
+// One of the four parts of a script's page: roles, first, other, intro.
+function getPanel(html, name) {
+  const start = html.indexOf(`<section class="script-panel script-panel--${name}">`);
+  assert.ok(start > 0, name);
+  const next = html.indexOf('<section class="script-panel ', start + 1);
+  return html.slice(start, next < 0 ? html.length : next);
+}
+
+const getIntroHeadings = (html) => [...getPanel(html, "intro").matchAll(/<h3>([^<]*)<\/h3>/g)].map((match) => match[1]);
+
 test("the ability comes right after the name, before everything else", async () => {
   const html = await getPage("roles", "r001");
-  const order = ["<h1>占卜师</h1>", "Fortune Teller", "每个夜晚，你要选择两名玩家。", "夜晚行动", "相克规则", "所属剧本"];
+  const order = ["<h1>占卜师</h1>", "Fortune Teller", "每个夜晚，你要选择两名玩家。", "夜晚行动", "相克规则", "在 2 个板子里"];
   const positions = order.map((text) => html.indexOf(text));
   assert.ok(positions.every((position) => position > 0), String(positions));
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
-  assert.match(html, /<p class="role-english-name" lang="en">Fortune Teller<\/p>/);
+  assert.match(html, /<span class="role-english-name" lang="en">Fortune Teller<\/span>/);
   assert.doesNotMatch(await getPage("roles", "r003"), /role-english-name|xitele/i);
 });
 
@@ -78,8 +88,7 @@ test("a role without texts of its own gets no advice, and nothing empty", async 
 
   const plain = await getPage("roles", "r004");
   assert.deepEqual(headings(plain), []);
-  assert.match(plain, /detail-layout--side-only/);
-  assert.doesNotMatch(plain, /<article class="detail-main">/);
+  assert.doesNotMatch(plain, /<(section|aside|ul|div)[^>]*>\s*<\/\1>/, "nor a frame around nothing");
 });
 
 test("what a role's own YAML says is shown", async () => {
@@ -111,8 +120,8 @@ test("a script page only shows what is written about the script, and nothing mad
   for (const extra of [{}, { text: "上架板子", en: "上架板子" }, { text: "无" }, { text: "。。。" }, { detail: { overview: "这里填写剧本介绍。" } }]) {
     const { html, meta } = getScriptPage(extra);
     assert.doesNotMatch(html, /class="lead"|核心体验|特殊关注|<aside/, JSON.stringify(extra));
-    assert.match(html, /detail-layout--side-only/);
-    assert.match(html, /<p class="eyebrow">未分级<\/p>/, "the name is not said twice");
+    assert.deepEqual(getIntroHeadings(html), []);
+    assert.match(html, /<p class="detail-line"><b>未分级<\/b> <\/p>/, "the name is not said twice");
     assert.match(meta.description, /^《上架板子》收录 4 个角色：2 镇民 \/ 1 外来者 \/ 1 恶魔。/);
   }
 
@@ -123,13 +132,76 @@ test("a script page only shows what is written about the script, and nothing mad
     additional: [{ 剧本介绍: "第一段。<br><br>第二段。" }, "一条规则。", { 剧本介绍: "自己写的介绍。" }, { 剧本介绍: "" }],
   });
   assert.equal(meta.description, "自己写的介绍。");
-  assert.match(html, /<p class="eyebrow">Published · 入门<\/p>[\s\S]*<p class="lead">自己写的介绍。<\/p>/);
-  assert.match(html, /<aside class="detail-side script-detail-side has-core-experience">/);
-  assert.deepEqual(headings(html.slice(html.indexOf("<aside"))), ["核心体验", "剧本介绍", "额外规则", "适合玩家"], "the introduction is not shown twice");
+  assert.match(html, /<p class="detail-line"><b>入门<\/b> <span lang="en">Published<\/span> 自己写的介绍。<\/p>/);
+  assert.deepEqual(getIntroHeadings(html), ["核心体验", "剧本介绍", "额外规则", "适合玩家"], "the introduction is not shown twice");
   assert.match(html, /<li>第一段。<\/li><li>第二段。<\/li>/);
+});
 
-  // Without 核心体验 no other block may take its place ahead of the role sheet on a phone (catalog.css).
-  assert.doesNotMatch(getScriptPage({ detail: { bestFor: ["新手"] } }).html, /has-core-experience/);
+test("the four parts of a script's page are all on it, one of them chosen; the tabs need no script", async () => {
+  const html = await getPage("scripts", "s001");
+  const tabs = [...html.matchAll(/<input class="page-tab page-tab--(\w+)" type="radio" name="script-tab" id="([\w-]+)" data-page-tab( checked)? \/>/g)];
+  assert.deepEqual(tabs.map(([, name, , checked]) => [name, Boolean(checked)]), [["roles", true], ["first", false], ["other", false], ["intro", false]]);
+  const labels = [...html.matchAll(/<label for="([\w-]+)">([^<]+)<\/label>/g)].map(([, id, label]) => [id, label]);
+  assert.deepEqual(labels, tabs.map(([, , id], index) => [id, ["角色", "首夜", "其他夜晚", "介绍"][index]]));
+  assert.deepEqual(headings(html), ["角色", "首夜", "其他夜晚", "介绍"], "every part, with a heading for the screen that shows all of them");
+  tabs.forEach(([, name]) => assert.ok(getPanel(html, name).length > 60, name));
+});
+
+test("the roles of a script are links to their pages, with the ability folded under each name", async () => {
+  const panel = getPanel(await getPage("scripts", "s001"), "roles");
+  assert.deepEqual([...panel.matchAll(/<span class="band-label">([^<]+)<\/span> <span class="band-count">(\d+)<\/span>/g)].map(([, label, count]) => [label, count]),
+    [["镇民", "2"], ["外来者", "1"], ["恶魔", "1"]]);
+  assert.match(panel, /<a href="\/roles\/r001" data-role-name="r001" aria-expanded="false" aria-controls="role-box-r001">占卜师<\/a>/);
+  assert.match(panel, /<li class="role-box" id="role-box-r001" hidden><p>每个夜晚，你要选择两名玩家。<\/p><a href="\/roles\/r001" data-link>查看角色详情<\/a><\/li>/);
+});
+
+test("the night order says what the storyteller does, where that is known", async () => {
+  const { buildDetailPage, readCollections } = await loading;
+  const nightOrder = { first: ["r002", "r001", "r003"], other: ["r001"] };
+  const withOrder = (catalog, extra) => ({ ...catalog, scripts: catalog.scripts.map((script) => (script.id === "s001" ? { ...script, nightOrder, ...extra } : script)) });
+  const rowsOf = (html, night) => [...getPanel(html, night).matchAll(/<li data-type="(\w+)">([\s\S]*?)<\/li>/g)].map(([, type, row]) => ({
+    type,
+    position: row.match(/night-position">(\d+)</)[1],
+    name: row.match(/data-link>([^<]*)<\/a>/)[1],
+    texts: [...row.matchAll(/<p>([^<]*)<\/p>/g)].map((match) => match[1]),
+    hasBox: row.includes("<div"),
+  }));
+
+  const full = buildDetailPage("scripts", "s001", withOrder(await getFullCatalog())).html;
+  assert.deepEqual(rowsOf(full, "first"), [
+    { type: "demon", position: "1", name: "小恶魔", texts: [], hasBox: false },
+    { type: "townsfolk", position: "2", name: "占卜师", texts: ["唤醒占卜师。"], hasBox: true },
+    { type: "minion", position: "3", name: "草稿爪牙", texts: [], hasBox: false }, // "1" is a placeholder
+  ]);
+  assert.deepEqual(rowsOf(full, "other").map((row) => row.texts), [["唤醒&lt;b&gt;占卜师&lt;/b&gt;。"]]);
+  assert.doesNotMatch(full, /夜序为推算结果/);
+  const estimated = buildDetailPage("scripts", "s001", withOrder(await getFullCatalog(), { nightOrderEstimated: true })).html;
+  assert.equal(estimated.match(/夜序为推算结果，请在开局前核对原剧本。/g).length, 2, "said on both nights");
+
+  // From /api/catalog alone, or with a copy of the answer from before it had these texts: the names, and nothing empty.
+  const names = buildDetailPage("scripts", "s001", withOrder(readCollections(viaJson(buildCatalogData(library))))).html;
+  assert.deepEqual(rowsOf(names, "first").map((row) => [row.name, row.texts, row.hasBox]), [["小恶魔", [], false], ["占卜师", [], false], ["草稿爪牙", [], false]]);
+  assert.match(getPanel(await getPage("scripts", "s001"), "first"), /无固定首夜行动。/);
+  assert.match(getPanel(await getPage("scripts", "s001"), "other"), /无固定其他夜晚行动。/);
+});
+
+test("long lists are folded: the scripts of a role after 8, the jinxes of a script after 12", async () => {
+  const { buildDetailPage } = await loading;
+  const catalog = await getFullCatalog();
+  const scripts = Array.from({ length: 11 }, (_, index) => ({ id: `s1${index}`, name: `板子${index}`, status: "published", roleIds: ["r004"] }));
+  const roles = catalog.roles.map((role) => (role.id === "r004" ? { ...role, scriptIds: scripts.map((script) => script.id) } : role));
+  const role = buildDetailPage("roles", "r004", { ...catalog, roles, scripts }).html;
+  assert.match(role, /在 11 个板子里/);
+  const [open, folded] = role.split("<details");
+  assert.equal(open.match(/href="\/scripts\/s1/g).length, 8);
+  assert.match(folded, /<summary>其余 3 个板子<\/summary>/);
+  assert.equal(folded.match(/href="\/scripts\/s1/g).length, 3);
+
+  const jinxes = Array.from({ length: 15 }, (_, index) => ({ id: `j${index}`, name: "占卜师 & 小恶魔", roleIds: ["r001", "r002"], rule: `第 ${index} 条。` }));
+  const panel = getPanel(buildDetailPage("scripts", "s001", { ...catalog, jinxes }).html, "roles");
+  assert.match(panel, /15 条相克规则/);
+  assert.equal(panel.split("<details")[0].match(/第 \d+ 条。/g).length, 12);
+  assert.match(panel, /<summary>其余 3 条相克规则<\/summary>/);
 });
 
 test("night actions are shown per night, placeholders are not", async () => {

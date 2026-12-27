@@ -254,7 +254,7 @@ test("a single item comes with the names its detail page shows", async () => {
 test("a script comes with the jinxes that apply to it and every role in its night order", async (t) => {
   const added = {
     // Wakes at night without being in one of the script's role lists.
-    "roles/r003-c.yaml": "id: r003\nenglishName: gamma\nname: 丙\ntype: fabled\nability: 说书人使用。\n",
+    "roles/r003-c.yaml": "id: r003\nenglishName: gamma\nname: 丙\ntype: fabled\nability: 说书人使用。\nfirstNightReminder: 首夜叫醒丙。\n",
     "roles/r004-d.yaml": "id: r004\nenglishName: delta\nname: 丁\ntype: minion\nability: 不在这个板子里。\n",
     "scripts/s002-night.yaml":
       "id: s002\nname: 夜序剧本\nroleIds: [r001, r002]\nnightOrder:\n  first: [r003, r001]\n  other: [r002]\n",
@@ -272,6 +272,10 @@ test("a script comes with the jinxes that apply to it and every role in its nigh
     ["r001", "甲", "townsfolk"],
     ["r002", "乙", "demon"],
     ["r003", "丙", "fabled"],
+  ]);
+  // What the page's night order says about each of them; nothing for a role that has no such text.
+  assert.deepEqual(script.related.roles.filter((role) => "firstNightReminder" in role || "otherNightReminder" in role).map((role) => [role.id, role.firstNightReminder]), [
+    ["r003", "首夜叫醒丙。"],
   ]);
   assert.deepEqual(script.related.jinxes.map((jinx) => [jinx.id, jinx.rule]), [
     ["j001", "甲乙同场时的规则。"],

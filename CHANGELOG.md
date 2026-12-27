@@ -10,6 +10,8 @@
 - 加了「隐私政策」和「使用条款」两页，写明存了哪些内容、谁看得到、怎么删除，页脚和登录卡片都能打开。[#191](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/191)
 - 「我的」页可以申请删除账号：14 天内随时能撤销，好友、队友和同房间的人看得到哪天删除；到期后云端的数据永久删除，设备上的对局由你选留下还是删掉。[#192](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/192)
 - 一个搜索框同时搜角色、板子和术语：手机上在首页，电脑上每一页的页头都有。[#194](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/194)
+- 板子页的首夜和其他夜晚，每个角色后面都写着说书人要做什么。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
+- 角色页和板子页的右上角可以收藏，和目录里是同一份；术语目录可以搜索。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 
 **改进**
 
@@ -18,6 +20,10 @@
 - 换上新外观：夜色底配金色，标题改用宋体，角色类型的颜色全站统一成镇民蓝、外来者青、爪牙橙、恶魔红。其他页面这次只换颜色和字体。[#194](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/194)
 - 首页重新排过，最上面就是正在进行的那一局，点一下接着记。[#194](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/194)
 - 导航改成首页、百科、对局、组队、我的五项，手机上固定在屏幕底部；角色、板子、术语在「百科」里切换。[#194](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/194)
+- 百科重新排过：目录按角色类型和术语分类分组；板子页在手机上分「角色、首夜、其他夜晚、介绍」四个标签，电脑上并排显示，点一下角色名就在原地看能力。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
+- 从目录点进一个角色或板子再返回，回到原来的位置，展开过的列表也还在。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
+- 自制剧本单独成了一屏，从板子目录最下面进；存过的版本和发出去的链接照常能打开。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
+- 板子目录改用小张的配图，手机上打开时要下载的图不到原来的一半。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 
 **修复**
 
