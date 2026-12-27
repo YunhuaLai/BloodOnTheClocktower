@@ -187,8 +187,8 @@ function renderPlanner(game) {
 
 
 // One cell for each type: 「5 / 5」. What a cell has no room for is said in a line under them.
-function renderSetupCounts(setup, hasRoles) {
-  const unclear = hasRoles ? setup.filter((item) => !item.ok && item.expected.length !== 1) : [];
+function renderSetupCounts(setup) {
+  const unclear = setup.filter((item) => item.expected.length !== 1);
   return `
     <ul class="story-setup-counts" aria-label="阵容人数">
       ${setup.map((item) => `
@@ -197,7 +197,7 @@ function renderSetupCounts(setup, hasRoles) {
           <span>${escapeHtml(item.label)}</span>
         </li>`).join("")}
     </ul>
-    ${unclear.length ? `<p class="story-setup-problem">${unclear.map((item) => `! ${escapeHtml(item.label)} ${formatCount(item)}`).join("，")}</p>` : ""}
+    ${unclear.length ? `<p class="story-setup-range${unclear.every((item) => item.ok) ? "" : " is-warn"}">${unclear.map((item) => `${item.ok ? "" : "! "}${escapeHtml(item.label)} ${formatCount(item)}`).join("，")}</p>` : ""}
   `;
 }
 
@@ -249,7 +249,7 @@ export const renderSetupNotes = (game) => `
 /** What is above the seats while the characters are being given out: how many of each type, and how to go about it. */
 export function renderSetupTop(game) {
   return `
-    ${renderSetupCounts(getStorytellerSetupSummary(game), countAssigned(game) > 0)}
+    ${renderSetupCounts(getStorytellerSetupSummary(game))}
     <div class="story-setup-hint">
       <p>随机分配，或点下面的座位逐个选身份。</p>
       <button type="button" class="notes-text-button" data-notes-action="clear-assignments">清空</button>
@@ -282,7 +282,7 @@ export function renderSetupFold(game) {
           : `<span>${escapeHtml(setup.map((item) => `${item.label} ${item.actual}`).join("，"))}</span>`}
       </summary>
       <div class="story-setup-fold-body">
-        ${renderSetupCounts(setup, countAssigned(game) > 0)}
+        ${renderSetupCounts(setup)}
         <div class="story-setup-again">
           <button type="button" class="secondary-link" data-notes-action="random-assign-roles">随机分配</button>
           <button type="button" class="secondary-link" data-notes-action="clear-assignments">清空</button>

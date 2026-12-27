@@ -130,15 +130,19 @@
   text-underline-offset: 5px;
 }
 
-.story-setup-problem {
+.story-setup-range {
   max-width: none;
   margin: 0;
   padding: 8px var(--page-gutter);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.story-setup-range.is-warn {
   color: var(--warn-ink);
   background: var(--warn-bg);
-  font-size: 14px;
   font-weight: 700;
-  line-height: 1.5;
 }
 
 .story-setup-hint {

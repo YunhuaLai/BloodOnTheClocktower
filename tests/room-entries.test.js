@@ -41,20 +41,23 @@ test("the home page and the list of games lead to the page for joining a room", 
   assert.match(page.app.innerHTML, /<p class="lead">记录座位/);
 });
 
-test("多人房间 stands at the top of the storyteller's page, also while the private parts are hidden", async (t) => {
+test("多人房间 is one tap away on every page of the storyteller's, also while the private parts are hidden", async (t) => {
   const page = await open(t);
-  const places = () => [...page.app.innerHTML.matchAll(/data-notes-action="host-room"/g)].map((match) => match.index);
-  const bar = () => {
-    const start = page.app.innerHTML.indexOf('class="story-privacy-actions"');
-    return [start, page.app.innerHTML.indexOf("</section>", start)];
-  };
-  for (const shielded of [false, true]) {
-    if (shielded) page.tap("toggle-story-privacy");
-    assert.equal(page.app.innerHTML.includes('class="story-privacy-shield"'), shielded);
-    const [start, end] = bar();
-    const [place, ...others] = places();
-    assert.deepEqual(others, []);
-    assert.ok(place > start && place < end);
+  const game = page.current();
+  const dock = () => page.app.innerHTML.match(/<div class="notes-dock-actions[\s\S]*?<\/div>/)?.[0] || "";
+  const count = (html) => html.split('data-notes-action="host-room"').length - 1;
+  for (const [phaseType, phaseNumber] of [["night", 1], ["day", 1], ["night", 2], ["day", 2]]) {
+    for (const shielded of [false, true]) {
+      Object.assign(game, { phaseType, phaseNumber });
+      page.render();
+      const where = `${phaseType} ${phaseNumber} ${shielded}`;
+      if (shielded) page.tap("toggle-story-privacy");
+      assert.equal(page.app.innerHTML.includes('class="story-privacy-shield"'), shielded, where);
+      assert.equal(count(page.app.innerHTML), 1, where);
+      // At night the foot of the page belongs to the steps: there it is a row of its own.
+      if (shielded || phaseType === "day") assert.equal(count(dock()), 1, where);
+      if (shielded) page.tap("toggle-story-privacy");
+    }
   }
 });
 

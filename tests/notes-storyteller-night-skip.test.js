@@ -37,7 +37,7 @@ test("the guide goes past the dead and those who wake only when they die; they s
   const page = await open(t, { ...SEATS, 5: executed("投毒者") });
   assert.match(page.title(), /僧侣/, "not the executed 投毒者, who comes first");
   assert.match(page.html(), /已确认 0\/3/);
-  assert.match(page.html(), /全部步骤 · 共 5 步，2 步今晚不用处理/);
+  assert.match(page.html(), /<strong>全部步骤<\/strong><span>共 5 步，2 步今晚不用处理/);
   assert.deepEqual(list(page), ["投毒者 不用处理", "僧侣 待办", "小恶魔 待办", "守鸦人 不用处理", "共情者 待办"]);
   assert.ok(!page.buttons().some((item) => item.textContent === "上一步"), "nor back to him");
   assert.doesNotMatch(review(page), /投毒者|守鸦人/);

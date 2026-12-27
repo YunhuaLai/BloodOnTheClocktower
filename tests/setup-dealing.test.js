@@ -168,7 +168,7 @@ test("one-tap dealing never hands out 航线, 超新星 or 佞舌, for any numbe
 });
 
 test("众星捧月: the evil players all hold a good token, and the storyteller is told how many to mark", async (t) => {
-  const { actions, alerts, app, load, planner, startGame } = await loadNotes(t);
+  const { actions, alerts, app, load, planner, startGame, state } = await loadNotes(t);
   const { buildTruthPlayers } = await load("notes/notes-storyteller-truth.js");
   for (const [count, minions] of [[5, 1], [10, 2], [15, 3]]) {
     const game = startGame("s041", count);
@@ -182,6 +182,8 @@ test("众星捧月: the evil players all hold a good token, and the storyteller 
   }
   const game = startGame("s041", 7);
   actions.assignRandomStorytellerRoles();
+  Object.assign(state.notes.ui, { selectedPlayerId: game().players[2].id, playerSheetOpen: true });
+  (await load("notes/notes-shell.js")).renderNotesPage();
   assert.match(app.innerHTML, /data-marker="是绮月"/);
   game().players[2].storytellerNotes = "是绮月";
   const seat = buildTruthPlayers(game().players, (name) => actions.getRoleByLooseName(name, game())).find((player) => player.seat === 3);
@@ -349,12 +351,16 @@ test("dealing again replaces the lines about covered characters as well, whateve
 });
 
 const COUNT = String.raw`(\d+(?:/\d+|（[^）]*）))`;
-const COUNTS = new RegExp(`镇民 ${COUNT} 外来者 ${COUNT} 爪牙 ${COUNT} 恶魔 ${COUNT}`);
 
 /** What 开局检查 says on the page: the numbers of each type, and whether they are right. */
 function readCheck(app) {
   const text = app.innerHTML.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
-  return [text.match(COUNTS).slice(1).join(" "), text.match(/类型人数\S+/)[0]];
+  const numbers = [["townsfolk", "镇民"], ["outsider", "外来者"], ["minion", "爪牙"], ["demon", "恶魔"]].map(([type, label]) => {
+    const [, cell] = app.innerHTML.match(new RegExp(`<li class="is-(?:ok|warn)" data-type="${type}">\\s*<strong>(?:! )?([^<]*)<`));
+    // 「5 / 5」 in its cell; what may be more than one number is written out under the cells.
+    return cell.includes("/") ? cell.replaceAll(" ", "") : text.match(new RegExp(`${label} ${COUNT}`))[1];
+  });
+  return [numbers.join(" "), text.match(/类型人数\S+/)[0]];
 }
 
 test("开局检查 allows the numbers that the characters in play ask for", async (t) => {
@@ -423,7 +429,7 @@ test("开局检查 counts the residents only: a traveller is in no number but th
   assert.equal(core.getTravellerPlayers(game).length, 1);
   renderNotesPage();
   assert.deepEqual(readCheck(app), ["5/5 0/0 1/1 1/1", "类型人数符合标准配置"]);
-  assert.match(app.innerHTML.replace(/\s+/g, " "), /旅行者 1\/1/);
+  assert.match(app.innerHTML, /data-type="traveller">\s*<strong>1 \/ 1<\/strong>\s*<span>旅行者</);
 });
 
 test("随机分配 deals the outsiders that a 男爵 brings, and 开局检查 agrees", async (t) => {
