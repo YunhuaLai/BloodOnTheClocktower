@@ -66,12 +66,16 @@ async function fakeSupabase(context, origin) {
         }
         case "/auth/v1/logout":
           return respond(204);
+        // 没登录也会问：本机留着对局的那个账号还在不在。都在。
+        case "/rest/v1/rpc/account_gone":
+          return respond(200, false);
       }
 
       const userId = request.headers().authorization?.slice(7);
       const accountRows = rows.get(userId);
       assert.ok(accountRows, "authenticated requests use the expected account");
       if (url.pathname === "/rest/v1/rpc/list_notes_shares") return respond(200, []);
+      if (url.pathname === "/rest/v1/rpc/account_leaving") return respond(200, {}); // 没有人在等删除
       // 两个账号都没填过好友资料，也没有好友和房间邀请；页面只该读取，不该有别的操作。
       if (url.pathname === "/rest/v1/rpc/player_social") {
         assert.equal(body.op, "load");
@@ -118,7 +122,7 @@ async function login(page, email) {
   await page.getByRole("button", { name: "发送登录邮件" }).click();
   await page.getByRole("textbox", { name: "验证码" }).fill("123456");
   await page.getByRole("button", { name: "登录", exact: true }).click();
-  await page.locator(".notes-cloud-account").getByText(email, { exact: true }).waitFor();
+  await page.locator(".account-email").getByText(email, { exact: true }).waitFor();
 }
 
 async function assertLayout(page, width) {
@@ -127,8 +131,8 @@ async function assertLayout(page, width) {
     viewportWidth: window.innerWidth,
     panelWidth: element.clientWidth,
     panelScroll: element.scrollWidth,
-    smallestControl: Math.min(...[...element.querySelectorAll(".notes-cloud-choice button")].map((button) => button.getBoundingClientRect().height)),
-    background: getComputedStyle(element).backgroundColor,
+    smallestControl: Math.min(...[...element.querySelectorAll(".account-item button")].map((button) => button.getBoundingClientRect().height)),
+    background: getComputedStyle(document.body).backgroundColor,
   }));
   assert.equal(layout.viewportWidth, width, "uses the intended mobile layout viewport");
   assert.ok(layout.rootWidth <= width + 1, `the document fits the viewport: ${JSON.stringify(layout)}`);
@@ -169,10 +173,14 @@ async function exercise(browser, base, theme, width) {
     assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
 
     assert.equal(await page.locator(".notes-home-actions button").count(), 1);
-    await page.locator(".notes-cloud-summary a[href*=account]").click();
-    await page.locator('[data-notes-action="statistics"]').click();
-    await page.locator("dialog select").waitFor();
-    await page.locator("dialog button").first().click();
+    // 「我的」下面的几屏：点进去、返回、再点另一屏。
+    const back = page.getByRole("link", { name: "返回" });
+    await page.locator('[data-nav="profile"]').click();
+    await page.getByRole("link", { name: "详细统计" }).click();
+    await page.getByRole("button", { name: "说书人", exact: true }).click();
+    await page.getByText("善良胜率", { exact: true }).waitFor();
+    await back.click();
+    await page.getByRole("link", { name: "对局备份" }).click();
     const download = page.waitForEvent("download");
     await page.locator('[data-notes-action="export-all-games"]').click();
     const backup = await (await download).path();
@@ -180,8 +188,11 @@ async function exercise(browser, base, theme, width) {
     await page.locator("[data-notes-import]").setInputFiles(backup);
     await restored;
     assert.match(dialogs.at(-1), /没有新的对局需要恢复：1 局和本机相同，已跳过/);
-    assert.equal(await page.locator(".profile-game").count(), 1, "restoring the same backup adds nothing");
-    assert.equal(new URL(page.url()).pathname, "/profile");
+    assert.equal(await page.locator('[data-note="games"]').textContent(), "1 局", "restoring the same backup adds nothing");
+    assert.equal(page.url(), `${base}/profile#backup`);
+
+    await page.locator(".me-list").getByRole("link", { name: "全部对局" }).click();
+    await page.locator(".notes-cloud-summary a[href*=account]").click();
     await login(page, "a@example.test");
     const conflict = panel.locator("[data-notes-cloud-conflicts]");
     await conflict.getByRole("button", { name: "保留两份" }).waitFor();
@@ -194,33 +205,44 @@ async function exercise(browser, base, theme, width) {
     await guestImport.waitFor({ state: "detached" });
     assert.equal(fixture.writes.some((write) => write.gameId === "game-guest"), false);
 
-    // 登录是从 /notes 进来的，选完游客对局会自动回到 /notes；那里只有摘要卡片，完整卡片要再打开「我的档案」。
+    // 登录是从 /notes 进来的，选完游客对局会自动回到 /notes；别的事要再打开「账号和同步」。
+    const openAccount = () => page.locator('.me-account a[href="/profile#account"]').first().click();
     await page.waitForURL(`${base}/notes`);
-    await page.locator(".notes-cloud-summary").getByRole("link", { name: "我的档案" }).click();
-    await page.waitForURL(`${base}/profile`);
-    await panel.locator(".notes-cloud-status").getByText(/已同步/).waitFor();
+    await page.locator('[data-nav="profile"]').click();
+    await openAccount();
+    await panel.locator(".account-status").getByText(/已同步/).waitFor();
     assert.equal(await conflict.getByRole("button", { name: "保留两份" }).isEnabled(), true);
 
     await context.setOffline(true);
-    await panel.locator(".notes-cloud-status").getByText(/离线/).waitFor();
+    await panel.locator(".account-status").getByText(/离线/).waitFor();
     assert.equal(await conflict.getByRole("button", { name: "保留两份" }).isDisabled(), true);
     assert.equal(await panel.getByRole("button", { name: "立即同步" }).isEnabled(), true);
     await assertLayout(page, width);
     await context.setOffline(false);
-    await page.waitForFunction(() => document.querySelector(".notes-cloud-status")?.textContent.includes("已同步"));
+    await page.waitForFunction(() => document.querySelector(".account-status")?.textContent.includes("已同步"));
 
     await conflict.getByRole("button", { name: "保留两份" }).click();
     await conflict.waitFor({ state: "detached" });
-    await page.getByText(titles.cloud, { exact: true }).waitFor();
-    await page.getByText(`${titles.local}（冲突副本）`, { exact: true }).waitFor();
     await panel.getByRole("button", { name: `恢复${titles.retired}` }).click();
-    await page.locator(".profile-list").getByText(titles.retired, { exact: true }).waitFor();
+    await panel.locator("[data-notes-cloud-recoverable]").waitFor({ state: "detached" });
+    await back.click();
+    const recent = page.locator('[data-part="recent"]');
+    for (const title of [titles.cloud, `${titles.local}（冲突副本）`, titles.retired]) {
+      await recent.getByText(title, { exact: true }).waitFor();
+    }
 
+    await openAccount();
     await panel.getByRole("button", { name: "退出登录" }).click();
-    await page.getByText(titles.guest, { exact: true }).first().waitFor();
+    await page.getByRole("textbox", { name: "邮箱" }).waitFor();
+    await back.click();
+    await recent.getByText(titles.guest, { exact: true }).waitFor();
     assert.equal(await page.getByText(titles.retired, { exact: true }).count(), 0);
+    await openAccount();
     await login(page, "b@example.test");
-    await page.getByText(titles.other, { exact: true }).waitFor();
+    await back.click();
+    await recent.getByText(titles.other, { exact: true }).waitFor();
+    assert.equal(await page.getByText(titles.guest, { exact: true }).count(), 0);
+    await openAccount();
     await page.locator('[data-notes-action="share-manage"]').click();
     await page.locator("dialog [role=status]").filter({ hasText: /0/ }).waitFor();
     await page.locator("dialog button").first().click();

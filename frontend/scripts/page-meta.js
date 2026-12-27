@@ -8,6 +8,7 @@
 // or a team (/notes?share=…, /teams?id=…), and nothing taken from a query string is ever written into <head>.
 
 import { isStudioHash } from "./page-routes.js";
+import { PROFILE_SCREENS, getProfileScreen } from "./profile/screens.js";
 
 export const SITE_NAME = "血染钟楼";
 export const SITE_DESCRIPTION =
@@ -63,7 +64,7 @@ const PAGES = {
     noindex: true,
   },
   profile: {
-    title: `我的档案 · ${APP_TITLE}`,
+    title: `我的 · ${APP_TITLE}`,
     description: "血染钟楼个人档案：对局统计、成就和角色图鉴。",
     noindex: true,
   },
@@ -74,7 +75,8 @@ const PAGES = {
   },
 };
 
-// What follows # never reaches the server, which always sends the page for joining a room, or the script index.
+// What follows # never reaches the server, which always sends the page for joining a room, the script index, or the first
+// page of 我的.
 const BOARD_TITLE = "公共屏幕";
 const STUDIO_TITLE = `自制剧本 · ${ENCYCLOPEDIA_TITLE}`;
 
@@ -106,6 +108,10 @@ export function getPageMeta(route, search = "", hash = "") {
   }
   if (route.page === "scripts" && isStudioHash(hash)) {
     return { ...PAGES.scripts, title: STUDIO_TITLE };
+  }
+  const screen = route.page === "profile" && PROFILE_SCREENS.get(getProfileScreen(hash));
+  if (screen) {
+    return { ...PAGES.profile, title: `${screen} · ${APP_TITLE}` };
   }
   return PAGES[route.page] || NOT_FOUND_META;
 }

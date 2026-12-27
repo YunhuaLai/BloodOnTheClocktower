@@ -31,21 +31,35 @@ export function tellEvent(event) {
     case "death": return `${event.seat} 号死亡`;
     case "virgin": return `${event.by} 号提名自称贞洁者的 ${event.seat} 号，${event.hit ? `${event.by} 号立刻被处决` : "无事发生"}`;
     case "slayer": return `自称猎手的 ${event.by} 号对 ${event.seat} 号开枪，没有人死`;
+    case "no-death": return "没有人死亡";
+    case "no-execution": return "没有人被处决";
     default: return "";
   }
 }
 
-/** 公开发生的事，按时间分段：[{ when: "第 1 天", events: ["…"] }]。没有死人的夜晚也写明。 */
-export function tellTimeline(puzzle) {
+/** 同一件事写短一点：谁自称什么，圆桌上看得到。前后两半用逗号隔开。 */
+export function tellBriefly(event) {
+  switch (event.type) {
+    case "virgin": return `${event.by} 号提名 ${event.seat} 号，${event.hit ? `${event.by} 号被处决` : "无事发生"}`;
+    case "slayer": return `${event.by} 号枪击 ${event.seat} 号，没有人死`;
+    case "execution": return `${event.seat} 号处决`;
+    case "no-death": return "无人死亡";
+    case "no-execution": return "无人处决";
+    default: return tellEvent(event);
+  }
+}
+
+/** 公开发生的事，按时间分段：[{ when: "第 1 天", events: ["…"] }]。没有死人的夜晚也写明。tell 是一件事怎么写。 */
+export function tellTimeline(puzzle, tell = tellEvent) {
   const parts = [];
   for (let day = 1; day <= puzzle.day; day += 1) {
     if (day > 1) {
       const deaths = puzzle.events.filter((event) => event.type === "death" && event.night === day);
-      parts.push({ when: `第 ${day} 夜`, events: deaths.length ? deaths.map(tellEvent) : ["没有人死亡"] });
+      parts.push({ when: `第 ${day} 夜`, events: (deaths.length ? deaths : [{ type: "no-death" }]).map(tell) });
     }
     const events = puzzle.events.filter((event) => event.day === day);
-    if (events.length) parts.push({ when: `第 ${day} 天`, events: events.map(tellEvent) });
-    else if (day < puzzle.day) parts.push({ when: `第 ${day} 天`, events: ["没有人被处决"] });
+    if (events.length) parts.push({ when: `第 ${day} 天`, events: events.map(tell) });
+    else if (day < puzzle.day) parts.push({ when: `第 ${day} 天`, events: [tell({ type: "no-execution" })] });
   }
   return parts;
 }

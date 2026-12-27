@@ -3,6 +3,7 @@
 import { announceAchievements } from "../achievements/notify.js";
 import { localDay } from "../achievements/store.js";
 import { loadBootstrapCatalog } from "../catalog-data.js";
+import { icon } from "../icons.js";
 import { getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
 import { PUZZLES } from "../puzzle/puzzle-bank.js";
 import { puzzleIndex } from "../puzzle/puzzle-days.js";
@@ -12,11 +13,15 @@ import { roleName } from "../puzzle/puzzle-roles.js";
 import { solve } from "../puzzle/puzzle-solver.js";
 import { countsAsOnTime, readOverview, readProgress, saveProgress, saveSolved } from "../puzzle/puzzle-store.js";
 import {
-  NO_MARK, UNSAVED, listDead, readMarks, renderArchive, renderBrief, renderExplanation, renderHead, renderHints,
-  renderRebuttal, renderResult, renderRing, renderRoles, renderSeats, renderTimeline, shareText, shiftMonth,
+  MARKS, NO_MARK, UNSAVED, listDead, readMarks, renderArchive, renderBrief, renderCenter, renderEndBar, renderExplanation,
+  renderGoal, renderHead, renderHints, renderNeighbours, renderRebuttal, renderResult, renderRing, renderRoles, renderSeatName,
+  renderSeats, renderTimeline, shareText, shiftMonth,
 } from "../puzzle/puzzle-view.js";
 import { state } from "../state.js";
 import { copyText } from "./team-share.js";
+
+// 圆桌还是列表：换一天的题还是上次选的那种，刷新以后从圆桌开始。宽屏上两种都露出来（puzzle.css）。
+let view = "round";
 
 export function mountPuzzle(app) {
   const openedOn = localDay();
@@ -24,9 +29,9 @@ export function mountPuzzle(app) {
   const index = puzzleIndex(day);
   if (!(index >= 0) || day > openedOn) {
     app.innerHTML = `<section class="puzzle puzzle-missing">
-      <p class="eyebrow">每日推理</p><h1>这一天没有题</h1>
+      <h1>这一天没有题</h1>
       <p>一天一道，到了那天才打开。</p>
-      ${puzzleIndex(openedOn) >= 0 ? `<a class="primary-link" data-link href="/puzzle">做今天的题</a>` : `<a class="primary-link" data-link href="/">回首页</a>`}
+      ${puzzleIndex(openedOn) >= 0 ? `<a class="puzzle-button is-main" data-link href="/puzzle">做今天的题</a>` : `<a class="puzzle-button is-main" data-link href="/">回首页</a>`}
     </section>`;
     return () => {};
   }
@@ -50,13 +55,13 @@ export function mountPuzzle(app) {
   let month = day.slice(0, 7);
 
   const find = (selector) => root.querySelector(selector);
+  const findAll = (selector) => root.querySelectorAll(selector);
   const isOver = () => Boolean(progress.solved || progress.revealed);
   const chosen = () => ({ demon: marks.indexOf("d") + 1, minion: marks.indexOf("m") + 1 });
   const isRejected = () => rejected === `${chosen().demon}-${chosen().minion}`;
-  const goTo = (selector) => {
-    const heading = find(selector);
-    heading?.focus({ preventScroll: true });
-    heading?.scrollIntoView({ block: "start" });
+  const goTo = (selector, top = find(selector)) => {
+    find(selector).focus({ preventScroll: true });
+    top.scrollIntoView({ block: "start" });
   };
 
   function save(change) {
@@ -74,48 +79,84 @@ export function mountPuzzle(app) {
     root.className = "puzzle";
     root.innerHTML = `${renderHead(day, openedOn)}
       <p class="puzzle-notice" data-notice role="status"></p>
-      <div data-result></div>
-      <div class="puzzle-layout">
-        <div class="puzzle-side">${renderBrief(puzzle)}${renderRing(puzzle, dead)}${renderTimeline(puzzle)}</div>
-        <div class="puzzle-main">
-          <h2 class="visually-hidden">大家怎么说</h2>
+      <div class="puzzle-play">
+        <div class="puzzle-side">
+          ${renderGoal(puzzle)}${renderTimeline(puzzle)}${renderRing(puzzle, dead)}
+          <div class="puzzle-result" data-result></div>
+        </div>
+        <div class="puzzle-dock">
+          <h2 class="visually-hidden" data-seats-title>大家怎么说</h2>
           <ol class="puzzle-seats">${renderSeats(puzzle, dead)}</ol>
+          <div data-explanation></div>
           <div class="puzzle-bar" data-bar>
             <div class="puzzle-panel" data-panel role="status"></div>
             <div class="puzzle-bar-row">
-              <p data-chosen></p>
-              <button type="button" class="secondary-link" data-action="hints">提示</button>
-              <button type="button" class="primary-link" data-action="submit">提交</button>
+              <button type="button" class="puzzle-button" data-action="hints">提示</button>
+              <button type="button" class="puzzle-button is-main" data-action="submit"><b>提交</b><span data-chosen></span></button>
             </div>
           </div>
+          <div class="puzzle-bar" data-end hidden></div>
         </div>
       </div>
-      <div data-explanation></div>
-      <details class="puzzle-roles" data-roles><summary>这道题里的角色能力</summary><ul></ul></details>
+      <details class="puzzle-more puzzle-rules" data-rules><summary>怎么玩${icon("down")}</summary>${renderBrief(puzzle)}</details>
+      <details class="puzzle-more puzzle-roles" data-roles><summary>这道题里的角色能力${icon("down")}</summary><ul></ul></details>
       <section class="puzzle-archive">
-        <h2 tabindex="-1" data-archive-title>往日题</h2>
+        <h2 tabindex="-1" data-archive-title>往日题</h2>${renderNeighbours(day, openedOn)}
         <div data-archive></div>
         <p class="visually-hidden" data-month-status role="status"></p>
       </section>`;
+    findAll("[data-ring]").forEach((seat, at) => {
+      const angle = (2 * Math.PI * at) / puzzle.size;
+      seat.style.setProperty("--x", Math.sin(angle).toFixed(4));
+      seat.style.setProperty("--y", (-Math.cos(angle)).toFixed(4));
+    });
     find("[data-roles]").addEventListener("toggle", showRoles);
+    showView();
+    choose(1);
     if (isOver()) showEnding();
     sync();
     drawArchive();
+  }
+
+  function showView() {
+    const isRound = view === "round" && !isOver();
+    root.classList.toggle("is-round", isRound);
+    root.classList.toggle("is-list", view === "list" && !isOver());
+    findAll("[data-view-choice]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.viewChoice === view)));
+    // 圆桌下面一次只露出一个人：换了人，读屏软件念他说的话。列表里都看得到，不用念。
+    find(".puzzle-seats").setAttribute("aria-live", isRound ? "polite" : "off");
+  }
+
+  // 圆桌上的指针指着他，下面写他说的话。
+  function choose(seat) {
+    find("[data-hand]").setAttribute("transform", `rotate(${(360 * (seat - 1)) / puzzle.size})`);
+    findAll("[data-ring]").forEach((button) => button.setAttribute("aria-pressed", String(Number(button.dataset.ring) === seat)));
+    findAll("[data-seat]").forEach((card) => card.classList.toggle("is-chosen", Number(card.dataset.seat) === seat));
   }
 
   // 只改变了的部分，不整页重画：手指还在按钮上，焦点不能丢。
   function sync() {
     const shown = isOver() ? marks.map((_, at) => (at + 1 === truth().demon ? "d" : at + 1 === truth().minion ? "m" : "g")) : marks;
     shown.forEach((mark, at) => {
-      const card = find(`[data-seat="${at + 1}"]`);
+      const seat = at + 1;
+      const card = find(`[data-seat="${seat}"]`);
       card.dataset.marked = mark;
-      find(`[data-ring="${at + 1}"]`).setAttribute("data-marked", mark);
       card.querySelectorAll("[data-mark]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.mark === mark)));
+      const place = find(`[data-ring="${seat}"]`);
+      place.dataset.marked = mark;
+      const label = MARKS.find(({ code }) => code === mark)?.label;
+      place.setAttribute("aria-label", [
+        `${seat} 号`,
+        isOver() ? roleName(truth().roles[at]) : `自称${roleName(puzzle.claims[at].role)}`,
+        dead[seat],
+        !isOver() && label && `标成了${label}`,
+      ].filter(Boolean).join("，"));
     });
     const { demon, minion } = chosen();
     find("[data-chosen]").textContent = demon || minion ? `恶魔 ${demon || "?"} 号，爪牙 ${minion || "?"} 号` : "标出恶魔和爪牙，再提交";
     find('[data-action="submit"]').disabled = !demon || !minion;
     find('[data-action="hints"]').textContent = open ? "收起" : "提示";
+    find('[data-action="hints"]').setAttribute("aria-expanded", String(Boolean(open)));
     let html = "";
     if (open === "hints") html = renderHints(giveHints(puzzle, truth()), progress.hints);
     if (open === "reason") html = renderRebuttal(rebut(puzzle, demon, minion), { lead: "<strong>不对。</strong>" });
@@ -161,14 +202,21 @@ export function mountPuzzle(app) {
     showEnding();
     sync();
     drawArchive();
-    goTo("#puzzle-result");
+    goTo("#puzzle-result", root); // 圆桌在最上面，结果写在圆桌中间
   }
 
   function showEnding() {
     const { days, streak, total } = readOverview(getNotesSpaceId());
     root.classList.add("is-over");
+    showView();
     find("[data-bar]").hidden = true;
+    find("[data-end]").hidden = false;
+    find("[data-end]").innerHTML = renderEndBar(progress);
+    find("[data-center]").innerHTML = renderCenter(progress);
     find("[data-result]").innerHTML = renderResult({ world: truth(), progress, streak, total, onTime: days.includes(day), saved });
+    find("[data-seats-title]").textContent = "为什么只有这一个答案";
+    find("[data-seats-title]").classList.remove("visually-hidden");
+    truth().roles.forEach((role, at) => { find(`[data-ring="${at + 1}"] [data-name]`).outerHTML = renderSeatName(role); });
     verdicts(puzzle, truth()).forEach(({ seat, role, kind, text }) => {
       const verdict = find(`[data-seat="${seat}"] [data-verdict]`);
       verdict.hidden = false;
@@ -238,7 +286,10 @@ export function mountPuzzle(app) {
       // 按过的那个按钮重画掉了，焦点放到下一条的按钮上。
       (find('[data-action="more-hint"]') || find('[data-action="hints"]')).focus();
     },
-    explain: () => goTo("#puzzle-explain"),
+    rules: () => {
+      find("[data-rules]").open = true;
+      goTo("[data-rules] summary");
+    },
     archive: () => goTo("[data-archive-title]"),
   };
 
@@ -246,14 +297,20 @@ export function mountPuzzle(app) {
     const button = event.target.closest("button");
     if (button?.dataset.mark) mark(Number(button.closest("[data-seat]").dataset.seat), button.dataset.mark);
     else if (button?.dataset.action) actions[button.dataset.action]();
-    else if (button?.dataset.month) {
+    else if (button?.dataset.viewChoice) {
+      view = button.dataset.viewChoice;
+      showView();
+    } else if (button?.dataset.ring) {
+      const seat = Number(button.dataset.ring);
+      choose(seat);
+      // 圆桌下面露出来的就是他；列表、宽屏和揭晓以后，翻到他那一行。
+      const alone = root.classList.contains("is-round") && !window.matchMedia("(min-width: 961px)").matches;
+      find(`[data-seat="${seat}"]`).scrollIntoView({ block: alone ? "nearest" : "center" });
+    } else if (button?.dataset.month) {
       month = shiftMonth(month, Number(button.dataset.month));
       drawArchive();
       find("[data-month-status]").textContent = find("[data-month-name]").textContent;
       (find(`[data-month="${button.dataset.month}"]:not(:disabled)`) || find("[data-month]:not(:disabled)"))?.focus();
-    } else {
-      const seat = event.target.closest("[data-ring]")?.dataset.ring;
-      if (seat) find(`[data-seat="${seat}"]`).scrollIntoView({ block: "center" });
     }
   });
   root.addEventListener("change", (event) => {

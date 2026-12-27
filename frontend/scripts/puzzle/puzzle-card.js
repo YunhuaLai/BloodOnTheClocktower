@@ -1,7 +1,7 @@
 // 首页（renderHomePuzzle）和「我的」页（renderPuzzleCard）上的每日推理入口。首页每次都加载它，所以不引用题库和求解器。
 import { localDay } from "../achievements/store.js";
 import { icon } from "../icons.js";
-import { describeDay, puzzleIndex, starsOf } from "./puzzle-days.js";
+import { describeDay, puzzleIndex, starName, starsOf } from "./puzzle-days.js";
 import { readOverview } from "./puzzle-store.js";
 
 export function renderStars(day) {
@@ -62,7 +62,7 @@ export function renderHomePuzzle(space, today = localDay()) {
   const { number, streak, progress } = puzzle;
   const { done, action } = describeState(progress);
   const isStarted = done || action === "接着做";
-  const stars = `${"一二三"[starsOf(today) - 1]}星`;
+  const stars = starName(today);
   const state = [isStarted ? action : "", streak ? `连续 ${streak} 天` : ""].filter(Boolean).join("，");
   return `<section class="home-puzzle" data-day="${today}" aria-labelledby="homePuzzleTitle">
     ${SMALL_DIAL}

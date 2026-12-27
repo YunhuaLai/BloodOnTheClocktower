@@ -1,16 +1,16 @@
 // 每日推理页面的 HTML，全是纯函数；点按和存进度在 routes/puzzle.js。
 import { icon } from "../icons.js";
 import { escapeHtml as h } from "../utils.js";
-import { renderStars } from "./puzzle-card.js";
-import { dayOfPuzzle, describeDay, puzzleIndex, starsOf } from "./puzzle-days.js";
+import { dayOfPuzzle, describeDay, puzzleIndex, starName, starsOf } from "./puzzle-days.js";
 import { ROLES, SETUP, roleName } from "./puzzle-roles.js";
 import { readTimeline } from "./puzzle-solver.js";
-import { tellInfo, tellTimeline } from "./puzzle-text.js";
+import { tellBriefly, tellInfo, tellTimeline } from "./puzzle-text.js";
 
+// 列表里的按钮窄，只写一个字；另一个字留着，圆桌和宽屏上写全。
 export const MARKS = [
-  { code: "g", label: "善良" },
-  { code: "m", label: "爪牙" },
-  { code: "d", label: "恶魔" },
+  { code: "g", label: "善良", short: "善<i>良</i>" },
+  { code: "m", label: "爪牙", short: "爪<i>牙</i>" },
+  { code: "d", label: "恶魔", short: "<i>恶</i>魔" },
 ];
 export const NO_MARK = ".";
 export const UNSAVED = "这台设备没能存下进度：离开这一页就没了，也算不进连续天数。";
@@ -21,22 +21,29 @@ const roleLink = (key) => `<a data-link href="/roles/${ROLES[key].id}">${roleNam
 const either = (names) => (names.length > 1 ? `${names.slice(0, -1).join("、")}或${names[names.length - 1]}` : names[0]);
 
 export function renderHead(day, today) {
-  const index = puzzleIndex(day);
   const { date, weekday } = describeDay(day);
   return `<header class="puzzle-head">
-    <a class="puzzle-back" href="/" data-link>${icon("back")}返回首页</a>
-    <p class="eyebrow">每日推理 · 第 ${index + 1} 题</p>
-    <h1>${date}<small>${weekday}${day === today ? "，今天" : ""}</small></h1>
-    ${renderStars(day)}
-    <nav class="puzzle-nav" aria-label="换一道题">
-      ${index > 0 ? `<a class="secondary-link" data-link href="${puzzleHref(dayOfPuzzle(index - 1))}">前一天</a>` : ""}
-      ${day === today ? "" : `<a class="secondary-link" data-link href="/puzzle">今天的题</a>`}
-      <button type="button" class="secondary-link" data-action="archive">往日题</button>
-    </nav>
+    <a class="puzzle-back" href="/" data-link data-back aria-label="返回">${icon("back")}</a>
+    <div>
+      <h1>第 ${puzzleIndex(day) + 1} 题</h1> <span class="puzzle-level"><span class="visually-hidden">难度</span>${starName(day)}</span>
+      <p>${date} ${weekday}${day === today ? "，今天" : ""}</p>
+    </div>
+    <button type="button" class="puzzle-to-archive" data-action="archive" aria-label="往日题">${icon("calendar")}<span>往日题</span></button>
   </header>`;
 }
 
-/** 题目说明，和「怎么玩」：只写这道题用得上的规则。 */
+/** 有什么人要找，和圆桌、列表两种看法。别的规则在 renderBrief。 */
+export function renderGoal({ minions }) {
+  return `<div class="puzzle-goal">
+    <p>1 名小恶魔，1 名爪牙<br>爪牙是${either(minions.map(roleName))}<br><span>善良玩家说真话</span><button type="button" data-action="rules">怎么玩</button></p>
+    <div class="puzzle-views" role="group" aria-label="显示方式">
+      <button type="button" data-view-choice="round">圆桌</button>
+      <button type="button" data-view-choice="list">列表</button>
+    </div>
+  </div>`;
+}
+
+/** 「怎么玩」：只写这道题用得上的规则。 */
 export function renderBrief(puzzle) {
   const { size, day, minions, claims } = puzzle;
   const { townsfolk, outsider } = SETUP[size];
@@ -67,37 +74,54 @@ export function renderBrief(puzzle) {
     puzzle.events.some(({ type }) => type === "virgin")
       && `贞洁者第一次被提名时，提名的人是镇民就立刻被处决${poisoner ? "，中了毒的镇民也一样" : ""}。${mayHaveOutsiders ? "酒鬼不是镇民，提名了也没事。" : ""}`,
   ].filter(Boolean);
-  return `<div class="puzzle-brief">
-    <p>${size} 个人里有 1 名小恶魔和 1 名爪牙，爪牙是${either(minions.map(roleName))}。善良玩家说真话，邪恶玩家随便编。${day > 1 ? `现在是第 ${day} 天。` : ""}<strong>谁是恶魔，谁是爪牙？</strong></p>
-    <details class="puzzle-rules"><summary>怎么玩</summary>
-      <ul>${rules.map((rule) => `<li>${rule}</li>`).join("")}</ul>
-    </details>
-  </div>`;
+  return `<p>${size} 个人里有 1 名小恶魔和 1 名爪牙，爪牙是${either(minions.map(roleName))}。善良玩家说真话，邪恶玩家随便编。${day > 1 ? `现在是第 ${day} 天。` : ""}<strong>谁是恶魔，谁是爪牙？</strong></p>
+    <ul>${rules.map((rule) => `<li>${rule}</li>`).join("")}</ul>`;
 }
 
-/** 座位圈：谁挨着谁、谁死了、标成了什么。内容和下面的座位卡片一样，读屏软件跳过它。 */
+// 钟面上的刻度：60 格，每 5 格一条长的。
+const ticks = (each, inner) => Array.from({ length: 60 / each }, (_, at) => {
+  const angle = (2 * Math.PI * at * each) / 60;
+  const [x, y] = [Math.sin(angle), -Math.cos(angle)];
+  return `M${(174 * x).toFixed(1)} ${(174 * y).toFixed(1)}L${(inner * x).toFixed(1)} ${(inner * y).toFixed(1)}`;
+}).join("");
+const DIAL = `<path class="puzzle-ring-minutes" d="${ticks(1, 170)}"/><path class="puzzle-ring-hours" d="${ticks(5, 166)}"/>`;
+
+/** 座位上的名字。五个字的（图书管理员）写小一点，不然出圈。 */
+export function renderSeatName(role) {
+  const name = roleName(role);
+  return `<span data-name${name.length > 4 ? ' class="is-long"' : ""}>${name}</span>`;
+}
+
+/** 圆桌：谁挨着谁、谁死了、标成了什么。座位的位置由 routes/puzzle.js 算；按哪个座位，指针就指着它。 */
 export function renderRing(puzzle, dead) {
   const { size, claims, day } = puzzle;
   const seats = claims.map(({ role }, index) => {
-    const angle = (2 * Math.PI * index) / size;
-    const x = Math.round(170 + 128 * Math.sin(angle));
-    const y = Math.round(170 - 128 * Math.cos(angle));
     const seat = index + 1;
-    return `<g class="puzzle-ring-seat${dead[seat] ? " is-dead" : ""}" data-ring="${seat}" transform="translate(${x} ${y})">
-      <circle r="38"/><text class="puzzle-ring-number" y="-7">${seat}</text><text y="11">${roleName(role)}</text>${dead[seat] ? `<text class="puzzle-ring-dead" y="26">已死</text>` : ""}</g>`;
+    return `<button type="button" class="puzzle-ring-seat${dead[seat] ? " is-dead" : ""}" data-ring="${seat}" data-type="${ROLES[role].type}"><b>${seat}</b>${renderSeatName(role)}</button>`;
   }).join("");
-  return `<svg class="puzzle-ring" viewBox="0 0 340 340" aria-hidden="true" focusable="false">
-    <circle class="puzzle-ring-table" cx="170" cy="170" r="128"/>${seats}
-    <text class="puzzle-ring-day" x="170" y="166">第 ${day} 天</text>
-    <text class="puzzle-ring-alive" x="170" y="190">存活 ${size - Object.keys(dead).length} 人</text>
-  </svg>`;
+  return `<div class="puzzle-ring" role="group" aria-label="圆桌">
+    <svg viewBox="-175 -175 350 350" aria-hidden="true">${DIAL}<path class="puzzle-ring-hand" data-hand d="M0 0V-99"/></svg>
+    <div class="puzzle-ring-center" data-center><strong>第 ${day} 天</strong><span>存活 ${size - Object.keys(dead).length} 人</span></div>
+    ${seats}
+  </div>`;
 }
 
+/** 揭晓以后圆桌中间写的字。 */
+export function renderCenter(progress) {
+  const solved = Boolean(progress.solved);
+  return `<h2 id="puzzle-result" tabindex="-1">${solved ? "解开了！" : "答案"}</h2><span>${solved ? describeTries(progress) : "看过答案"}</span>`;
+}
+
+/** 发生过的事，一天一格。格子多的时候每格很窄，事情写短一点，读屏软件念的还是整句。 */
 export function renderTimeline(puzzle) {
   const parts = tellTimeline(puzzle);
   if (!parts.length) return "";
-  return `<section class="puzzle-timeline" aria-labelledby="puzzle-timeline"><h2 id="puzzle-timeline">发生过的事</h2>
-    <dl>${parts.map(({ when, events }) => `<div><dt>${when}</dt><dd>${events.map((event) => `<p>${event}</p>`).join("")}</dd></div>`).join("")}</dl>
+  const brief = parts.length > 2 ? tellTimeline(puzzle, tellBriefly) : null;
+  const tell = (text, short) => (brief
+    ? `<p><span class="visually-hidden">${text}</span><span aria-hidden="true">${short.split("，").map((piece) => `<span>${piece}</span>`).join(" ")}</span></p>`
+    : `<p>${text}</p>`);
+  return `<section class="puzzle-timeline" aria-labelledby="puzzle-timeline"><h2 class="visually-hidden" id="puzzle-timeline">发生过的事</h2>
+    <ol${brief ? ' class="is-brief"' : ""}>${parts.map(({ when, events }, at) => `<li><strong>${when}</strong>${events.map((event, index) => tell(event, brief?.[at].events[index])).join("")}</li>`).join("")}</ol>
   </section>`;
 }
 
@@ -112,15 +136,17 @@ export function listDead(puzzle) {
   return dead;
 }
 
+/** 每个人说的话和标记。列表里一人一行；圆桌下面只露出选中的那个人，是同一行，所以两种看法标的是同一份答案。 */
 export function renderSeats(puzzle, dead) {
   return puzzle.claims.map(({ role, info }, index) => {
     const seat = index + 1;
+    const { type } = ROLES[role];
     const told = info.map((each) => `<li>${puzzle.day > 1 ? `<span>第 ${each.night} 夜</span>` : ""}${tellInfo(each, role)}</li>`).join("");
     return `<li class="puzzle-seat${dead[seat] ? " is-dead" : ""}" data-seat="${seat}">
-      <h3><span class="puzzle-seat-number">${seat}<span class="visually-hidden"> 号，自称</span></span>${roleName(role)}${ROLES[role].type === "outsider" ? " <small>外来者</small>" : ""}${dead[seat] ? ` <small class="puzzle-fate">${dead[seat]}</small>` : ""}</h3>
+      <h3><span class="puzzle-seat-number">${seat}</span><i> 号，</i><span class="puzzle-seat-claims">自称</span><b data-type="${type}">${roleName(role)}</b>${type === "outsider" ? " <small>外来者</small>" : ""}${dead[seat] ? ` <small class="puzzle-fate">${dead[seat]}</small>` : ""}</h3>
       ${told ? `<ul class="puzzle-told">${told}</ul>` : `<p class="puzzle-silent">没有得知信息</p>`}
-      <div class="puzzle-marks" role="group" aria-label="标记 ${seat} 号">${MARKS.map(({ code, label }) =>
-        `<button type="button" data-mark="${code}" aria-pressed="false"${code === "d" && dead[seat] ? ` disabled title="恶魔还活着"` : ""}>${label}</button>`).join("")}</div>
+      <div class="puzzle-marks" role="group" aria-label="标记 ${seat} 号">${MARKS.map(({ code, label, short }) =>
+        `<button type="button" data-mark="${code}" aria-label="${seat} 号标成${label}" aria-pressed="false"${code === "d" && dead[seat] ? ` disabled title="恶魔还活着"` : ""}>${short}</button>`).join("")}</div>
       <p class="puzzle-verdict" data-verdict hidden></p>
     </li>`;
   }).join("");
@@ -144,40 +170,39 @@ export function renderHints(hints, used) {
   return `${used ? `<ol>${hints.slice(0, used).map((hint) => `<li>${hint}</li>`).join("")}</ol>`
     : `<p>有 ${hints.length} 条提示，一条比一条直接。看了提示再答对，照样算解开。</p>`}
     <div class="puzzle-panel-actions">
-      ${used < hints.length ? `<button type="button" class="secondary-link" data-action="more-hint">看第 ${used + 1} 条提示</button>` : ""}
-      <button type="button" class="secondary-link" data-action="reveal">看答案</button>
+      ${used < hints.length ? `<button type="button" class="puzzle-button" data-action="more-hint">看第 ${used + 1} 条提示</button>` : ""}
+      <button type="button" class="puzzle-button" data-action="reveal">看答案</button>
     </div>`;
 }
 
-export function describeRun({ tries, hints }) {
-  return `${tries > 1 ? `第 ${tries} 次答对` : "一次答对"}，${hints ? `看了 ${hints} 条提示` : "没看提示"}`;
+const describeTries = ({ tries }) => (tries > 1 ? `第 ${tries} 次答对` : "一次答对");
+export function describeRun(progress) {
+  return `${describeTries(progress)}，${progress.hints ? `看了 ${progress.hints} 条提示` : "没看提示"}`;
 }
 
-/** saved：有没有存下。没存下的话，连续天数和累计里都没有这一题，就不列了。 */
+/** 圆桌下面的结果。saved：有没有存下。没存下的话，连续天数和累计里都没有这一题，就不列了。 */
 export function renderResult({ world, progress, total, streak, onTime, saved }) {
   const solved = Boolean(progress.solved);
-  const answer = `恶魔是 ${world.demon} 号，爪牙是 ${world.minion} 号${roleName(world.minionRole)}。`;
   const note = !saved ? UNSAVED : solved && !onTime ? "补做的往日题算进累计，不算连续天数。" : "";
-  return `<section class="puzzle-result${solved ? " is-solved" : ""}" aria-labelledby="puzzle-result">
-    <h2 id="puzzle-result" tabindex="-1">${solved ? "解开了！" : "答案"}</h2>
-    <p>${answer}${solved ? `${describeRun(progress)}。` : "看过答案的题不算解开，明天还有新的。"}</p>
+  return `<p>恶魔是 ${world.demon} 号，爪牙是 ${world.minion} 号${roleName(world.minionRole)}。${solved ? `${describeRun(progress)}。` : "看过答案的题不算解开，明天还有新的。"}</p>
     ${solved && saved ? `<p class="puzzle-score"><span><b>${streak}</b>连续天数</span><span><b>${total}</b>累计解开</span></p>` : ""}
-    ${note && `<p class="puzzle-note">${note}</p>`}
-    <div class="puzzle-panel-actions">
-      <button type="button" class="primary-link" data-action="explain">看讲解</button>
-      ${solved ? `<button type="button" class="secondary-link" data-action="share">分享结果</button>` : ""}
-      <button type="button" class="secondary-link" data-action="archive">往日题</button>
-    </div>
-    <p class="puzzle-note" data-share-status role="status"></p>
-  </section>`;
+    ${note && `<p class="puzzle-note">${note}</p>`}`;
+}
+
+/** 揭晓以后底部的按钮。 */
+export function renderEndBar(progress) {
+  return `<p class="puzzle-note" data-share-status role="status"></p>
+    <div class="puzzle-bar-row">
+      <button type="button" class="puzzle-button" data-action="archive">往日题</button>
+      ${progress.solved ? `<button type="button" class="puzzle-button is-main" data-action="share">分享结果</button>` : ""}
+    </div>`;
 }
 
 export function renderExplanation(puzzle, world, others) {
   const options = (selected) => puzzle.claims.map((_, index) =>
     `<option value="${index + 1}"${index + 1 === selected ? " selected" : ""}>${index + 1} 号</option>`).join("");
-  return `<section class="puzzle-explain" aria-labelledby="puzzle-explain">
-    <h2 id="puzzle-explain" tabindex="-1">为什么只有这一个答案</h2>
-    <p>每个人的真实身份写在上面的座位卡片里。下面假设是别人，挑最说得通的情况，看看哪里对不上。</p>
+  return `<div class="puzzle-explain">
+    <p>下面假设是别人，挑最说得通的情况，看看哪里对不上。</p>
     <ul class="puzzle-others">${others.map(({ demon, minion, setting, problems }) => `<li>
       <strong>恶魔是 ${demon} 号，爪牙${demon === world.demon ? "换成" : "是"} ${minion} 号</strong>
       ${setting ? `<span>${setting}</span>` : ""}
@@ -188,7 +213,7 @@ export function renderExplanation(puzzle, world, others) {
       <label>爪牙<select name="minion">${options(others[0].minion)}</select></label>
       <div data-try-result role="status"></div>
     </form>
-  </section>`;
+  </div>`;
 }
 
 /** 这道题里会出现的角色和能力；abilities 是 id → 能力原文，还没加载时是空的。 */
@@ -208,6 +233,15 @@ function statusOf(day, { days, puzzles }) {
   if (progress.solved) return days.includes(day) ? "solved" : "late";
   if (progress.revealed) return "revealed";
   return progress.tries || progress.hints || progress.marks ? "started" : "open";
+}
+
+/** 前一天的题和今天的题。 */
+export function renderNeighbours(day, today) {
+  const index = puzzleIndex(day);
+  return `<nav class="puzzle-nav" aria-label="换一道题">
+    ${index > 0 ? `<a data-link href="${puzzleHref(dayOfPuzzle(index - 1))}">前一天</a>` : ""}
+    ${day === today ? "" : `<a data-link href="/puzzle">今天的题</a>`}
+  </nav>`;
 }
 
 /** 往日题：一个月一页。month 写成 "2026-12"。 */
@@ -230,9 +264,9 @@ export function renderArchive(month, { today, day, overview }) {
     return `<span>${weekday.slice(1)}<i>${"★".repeat(starsOf(dayOfPuzzle(index)))}</i></span>`;
   });
   return `<div class="puzzle-month">
-      <button type="button" class="secondary-link" data-month="-1" aria-label="上个月"${month <= firstMonth ? " disabled" : ""}>‹</button>
+      <button type="button" data-month="-1" aria-label="上个月"${month <= firstMonth ? " disabled" : ""}>${icon("back")}</button>
       <h3 data-month-name>${year} 年 ${number} 月</h3>
-      <button type="button" class="secondary-link" data-month="1" aria-label="下个月"${month >= today.slice(0, 7) ? " disabled" : ""}>›</button>
+      <button type="button" data-month="1" aria-label="下个月"${month >= today.slice(0, 7) ? " disabled" : ""}>${icon("back")}</button>
     </div>
     <div class="puzzle-weekdays" aria-hidden="true">${heads.join("")}</div>
     <div class="puzzle-calendar">${`<span></span>`.repeat(blanks)}${cells.join("")}</div>
