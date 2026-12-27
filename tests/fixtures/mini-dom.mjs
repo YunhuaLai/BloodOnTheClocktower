@@ -154,6 +154,7 @@ export function createPage() {
   page.emit = (type) => (page.listeners[type] || []).forEach((listener) => listener({ type }));
   page.document = {
     hidden: false, body: page.body,
+    get activeElement() { return page.focused || page.body; },
     createElement: (tag) => new MiniElement(tag, page),
     querySelector: (selector) => page.body.querySelector(selector),
     querySelectorAll: (selector) => page.body.querySelectorAll(selector),
