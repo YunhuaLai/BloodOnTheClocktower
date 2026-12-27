@@ -62,8 +62,9 @@ function renderBar(team, { signed, login, live }) {
   else if (open && !signed) buttons.push(login);
   else if (canJoin(team, signed)) {
     const full = team.players >= team.capacity;
-    if (!team.host) buttons.push('<button class="secondary-link" form="team-join" value="host">报名说书人</button>');
+    // 在昵称里按回车等于按表单的第一个提交按钮，所以主按钮写在前面；看起来的左右由 teams.css 换过来。
     buttons.push(`<button class="primary-link" form="team-join" value="${full ? "wait" : "player"}">${full ? "申请候补" : team.review ? "申请加入" : "加入玩家"}</button>`);
+    if (!team.host) buttons.push('<button class="secondary-link" form="team-join" value="host">报名说书人</button>');
   } else if (needsConfirm(team)) buttons.push('<button type="button" class="primary-link" data-op="confirm">确认参加</button>');
   return buttons.length ? `<div class="team-bar" data-column="bar">${buttons.join("")}</div>` : "";
 }

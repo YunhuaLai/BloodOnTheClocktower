@@ -236,10 +236,20 @@
   box-shadow: var(--shadow);
 }
 
-/* 在按钮条上面一截，又低它一层：影子不落在按钮上。 */
-.teams:has(.team-bar) .team-said {
+/* 有按钮条时：外面这一格没有高度，和按钮条一样贴着屏幕底部，也一样被页脚推上去，说明总在按钮条上面一截。
+   它低按钮条一层：影子不落在按钮上。 */
+.teams:has(.team-bar) .team-said-place {
+  --above-bar: calc(86px + env(safe-area-inset-bottom, 0px));
+  position: sticky;
+  bottom: calc(var(--site-tabs-height) + var(--above-bar));
   z-index: 1;
-  bottom: calc(var(--site-tabs-height) + 86px + env(safe-area-inset-bottom, 0px));
+  height: 0;
+  margin: calc(-1 * var(--above-bar)) 0 var(--above-bar);
+}
+
+.teams:has(.team-bar) .team-said {
+  position: absolute;
+  bottom: 0;
 }
 
 /* 表单里的格子。字不能小于 16px：再小，iPhone 点进去时会把整个页面放大。 */
@@ -891,6 +901,11 @@
   font-size: 17px;
 }
 
+/* 源码里主按钮在前（回车按的是它），看起来在右边。 */
+.team-bar [value="host"] {
+  order: -1;
+}
+
 /* 分享链接与二维码：手机上从下边出来，宽屏上在中间。 */
 .team-share {
   width: 100%;
@@ -1316,7 +1331,12 @@
     grid-column: 2;
   }
 
+  .is-detail .team-said-place {
+    display: contents;
+  }
+
   .is-detail .team-said:not(:empty) {
+    position: fixed;
     bottom: 24px;
   }
 }

@@ -1,6 +1,8 @@
 // 组队的页面：地址是哪一页、详情里每种身份能做什么、表单交出去什么、名单怎么筛。真的点一遍见 scripts/check-team-live.mjs。
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 
 const load = (name) => import(`../frontend/scripts/${name}`);
 const DAY = 86400000;
@@ -9,7 +11,7 @@ const plain = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(
 
 global.location = { pathname: "/teams", search: "", origin: "https://example.org" };
 global.document = { hidden: true, querySelector: () => null, addEventListener() {}, removeEventListener() {} }; // hidden：不连实时更新
-global.window = { location, localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, removeEventListener() {} };
+global.window = { location, localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, removeEventListener() {}, setTimeout: () => 0, clearTimeout() {} };
 global.fetch = async () => { throw Error("测试里不连网"); };
 
 const TEAM = {
@@ -83,6 +85,107 @@ test("没读到的时候也有「刷新」：名单的在底下，单独一个�
   }
 });
 
+test("在昵称里按回车等于按主按钮：表单的第一个提交按钮是加入或候补，不是报名说书人", async () => {
+  const { view } = await setUp();
+  const submits = (changes) => [...view(changes).matchAll(/<button\b(?![^>]*type="button")[^>]*form="team-join"[^>]*value="(\w+)"/g)].map(([, value]) => value);
+  assert.deepEqual(submits({}), ["player", "host"]);
+  assert.deepEqual(submits({ review: true }), ["player", "host"]);
+  assert.deepEqual(submits({ players: 12 }), ["wait", "host"]);
+  assert.deepEqual(submits({ host: "阿岚" }), ["player"]);
+  const css = fs.readFileSync(path.join(__dirname, "../frontend/styles/teams.css"), "utf8");
+  assert.match(css, /\.team-bar \[value="host"\] \{\s*order: -1;/, "看起来还是主按钮在右边");
+});
+
+test("从详情返回大厅：先画出来的名单，请求失败也留着，读到了照常更新", async (t) => {
+  const { mountTeams } = await load("routes/teams.js");
+  await setUp();
+  const previous = { fetch: global.fetch, setTimeout: global.setTimeout, setInterval: global.setInterval, clearInterval: global.clearInterval, hidden: document.hidden };
+  const history = window.history;
+  t.after(() => {
+    const { hidden, ...globals } = previous;
+    Object.assign(global, globals);
+    document.hidden = hidden;
+    window.history = history;
+    location.search = "";
+  });
+  const soon = []; // 隔一会儿再看的
+  let poll = () => {};
+  global.setTimeout = (callback, ms) => (ms > 60000 ? 0 : soon.push(callback));
+  global.setInterval = (callback) => { poll = callback; return 1; };
+  global.clearInterval = () => {};
+  const wait = () => new Promise((resolve) => previous.setTimeout(resolve, 30));
+  let answer = () => [TEAM];
+  global.fetch = async (url) => {
+    const body = String(url).includes("team_lobby") ? answer() : [];
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) };
+  };
+  const mount = (scroll) => {
+    location.search = "";
+    window.history = { state: scroll === undefined ? {} : { teamsScroll: scroll }, replaceState() {} };
+    window.scrollTo = () => {};
+    // 名单画在 <ul> 里；整块换掉以后，旧的 <ul> 就不在页面上了。
+    const element = () => ({ innerHTML: "", textContent: "", value: "", dataset: {}, classList: { toggle() {} }, setAttribute() {}, focus() {}, querySelectorAll: () => [], querySelector: () => element() });
+    let html = "", list;
+    const body = { get innerHTML() { return html + (list?.innerHTML || ""); }, set innerHTML(next) { html = next; list = undefined; },
+      querySelector: (selector) => (selector === ".team-grid" ? (list = element()) : { ...element(), querySelector: () => element(), querySelectorAll: () => [] }) };
+    const parts = { ".team-body": body };
+    const page = { remove() {}, querySelector: (selector) => (parts[selector] ||= element()) };
+    const close = mountTeams({ innerHTML: "", querySelector: () => page }, () => {});
+    return { body, close, live: () => parts["[data-live]"].textContent };
+  };
+  const first = mount();
+  await wait();
+  assert.match(first.body.innerHTML, /周六&lt;局&gt;/);
+  first.close();
+
+  answer = () => { throw Error("断网"); };
+  document.hidden = false;
+  const back = mount(700);
+  assert.match(back.body.innerHTML, /周六&lt;局&gt;/, "先照内存里的画");
+  await wait();
+  assert.match(back.body.innerHTML, /周六&lt;局&gt;/, "没读到也留着");
+  assert.doesNotMatch(back.body.innerHTML, /加载失败/);
+  assert.match(back.live(), /同步延迟，正在重试/);
+  answer = () => [{ ...TEAM, title: "新的名字" }];
+  poll();
+  soon.splice(0).forEach((callback) => callback());
+  await wait();
+  assert.match(back.body.innerHTML, /新的名字/, "恢复以后更新的是页面上的名单");
+  back.close();
+});
+
+test("复制：不给用剪贴板接口时，文本框放在打开着的弹层里；没选中就不说已复制", async (t) => {
+  const { copyText } = await load("routes/team-share.js");
+  const previous = { ...document };
+  t.after(() => {
+    for (const key of ["createElement", "querySelectorAll", "body", "activeElement", "execCommand"]) delete document[key];
+    Object.assign(document, previous);
+  });
+  const button = { focus() { document.activeElement = button; } };
+  const copied = [];
+  // 有弹层开着时，外面的都没有焦点，也选不中。
+  const box = (name) => ({ name, append(area) { area.host = this; } });
+  const dialog = box("dialog"), body = box("body");
+  const setPage = ({ open, isBroken = false }) => Object.assign(document, {
+    body, activeElement: button, querySelectorAll: (selector) => (selector === "dialog[open]" && open ? [dialog] : []),
+    createElement: () => ({ value: "", selectionStart: 0, selectionEnd: 0, remove() { document.activeElement = body; },
+      focus() { if (!isBroken && (!open || this.host === dialog)) document.activeElement = this; },
+      select() { if (document.activeElement === this) this.selectionEnd = this.value.length; } }),
+    execCommand() { copied.push([document.activeElement.host?.name, document.activeElement.value]); return true; }, // 没选中也说成功
+  });
+  for (const open of [true, false]) {
+    setPage({ open });
+    assert.equal(await copyText("链接"), true);
+    assert.deepEqual(copied.pop(), [open ? "dialog" : "body", "链接"]);
+    assert.equal(document.activeElement, button, "焦点还给按钮");
+  }
+  setPage({ open: true, isBroken: true });
+  assert.equal(await copyText("链接"), false);
+  setPage({ open: true });
+  assert.equal(await copyText(""), false);
+  assert.deepEqual(copied, []);
+});
+
 test("历史里只记滚到哪里、前一页是哪种页面，不记是哪个小队", async () => {
   const { mountTeams } = await load("routes/teams.js");
   const written = [];
@@ -112,7 +215,7 @@ test("小队详情：每种身份能做的都在，不能做的没有", async ()
   const applicants = [...TEAM.members, { seat: 4, name: "新人", kind: "pending" }, { seat: 5, name: "想主持的", kind: "pending_host" }];
   const cases = [
     ["没登录", {}, ["暗流涌动", "登录后组队"], { signed: false }],
-    ["没报名", {}, ["暗流涌动", "报名说书人", "加入玩家"]],
+    ["没报名", {}, ["暗流涌动", "加入玩家", "报名说书人"]],
     ["没报名，有说书人、要审核", { host: "老李", review: true }, ["暗流涌动", "申请加入"]],
     ["没报名，满员", { host: "老李", players: 12 }, ["暗流涌动", "申请候补"]],
     ["等审核", { mine: "pending" }, ["暗流涌动", "撤回申请"]],

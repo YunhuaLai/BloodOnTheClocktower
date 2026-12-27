@@ -22,6 +22,7 @@ const TABS = [["all", "/teams", "全部小队"], ["mine", "/teams?mine", "我的
 // 登录在「我的」页顶部；登录后回到当前这一页（列表或某个小队）。
 const login = () => `<a class="primary-link" href="/profile?return=${encodeURIComponent(location.pathname + location.search)}#account" data-link data-keyboard>登录后组队</a>`;
 const renderNote = (text) => `<p class="team-empty">${text}</p>`;
+const SAID = '<div class="team-said-place"><div class="team-said" role="status"></div></div>';
 const RELOAD = '<button type="button" class="team-text-button" data-op="reload">刷新</button>';
 const localTime = (value) => `${dayValue(value)} ${clockText(value)}`;
 // 按着这些键点链接，是在别的标签页或窗口里打开，这一页不动。
@@ -41,7 +42,7 @@ function renderFrame(view, signed) {
     const isForm = view === "new" || view === "edit";
     return `<header class="team-head">${back}${isForm ? `<h1>${view === "edit" ? "编辑" : "创建"}小队</h1>` : ""}${live}
       <button type="button" class="team-icon" data-op="share" aria-label="分享、导出日历" hidden>${icon("more")}</button></header>
-      <div class="team-body">${renderNote("正在加载…")}</div><div class="team-said" role="status"></div><dialog class="team-share" aria-labelledby="team-share-title"></dialog>`;
+      <div class="team-body">${renderNote("正在加载…")}</div>${SAID}<dialog class="team-share" aria-labelledby="team-share-title"></dialog>`;
   }
   const create = (className) => `<a class="${className}" data-link href="/teams?new">${icon("create")}<span>创建小队</span></a>`;
   return `<header class="team-head"><h1>组队</h1>${live}
@@ -51,7 +52,7 @@ function renderFrame(view, signed) {
       `<a data-link href="${href}" ${name === view ? 'aria-current="page"' : ""}>${label}${name === "inbox" ? "<span data-unread></span>" : ""}</a>`).join("")}</nav>
     <div class="team-body">${renderNote("正在加载…")}</div>
     <div class="team-foot">${signed && (view === "all" || view === "mine") ? create("secondary-link") : ""}${RELOAD}</div>
-    <div class="team-said" role="status"></div>`;
+    ${SAID}`;
 }
 
 // 名单最近一次的样子，只在内存里：从详情回来时先照这个画，位置才放得回去；问到新的马上换掉，换了账号就不用。
@@ -78,7 +79,7 @@ export function mountTeams(app, navigate) {
   const reload = () => navigate(location.pathname+location.search);
   let active = true, busy = false;
   let currentTeam, live, list, boundary;
-  let revision=0, snapshot="", messageSnapshot="", initialized=false;
+  let revision=0, snapshot="", messageSnapshot="", initialized=false, isListDrawn=false;
   const indicator=page.querySelector("[data-live]");
   let mode="正在连接…", failed=false;
   let leaving={}, draw=null;
@@ -174,6 +175,7 @@ export function mountTeams(app, navigate) {
     else if(view==="crews") root.innerHTML=crewList(data,crew=>renderNotices(crewLeaving(crew,leaving)));
     else if(list) list.update(data,leaving);
     else list=renderTeamList(root,{kind:view,teams:data,leaving,toggle:page.querySelector("[data-op=search]")});
+    isListDrawn=true;
     recent.set(view,{space:getNotesSpaceId(),data});
     putBack();
   }
@@ -201,7 +203,8 @@ export function mountTeams(app, navigate) {
     failed=!!error;
     setMode(mode);
     if(body.status==="rejected" || (inbox && mail.status==="rejected")) {
-      if(!initialized) say(error?.status===404?"组队服务尚未启用":"加载失败，正在重试");
+      // 从详情返回时先照内存里的画了名单：没读到也留着它，读到了照常更新。
+      if(!initialized && !isListDrawn) say(error?.status===404?"组队服务尚未启用":"加载失败，正在重试");
     } else initialized=true;
   }
 
