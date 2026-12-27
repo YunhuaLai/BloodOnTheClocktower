@@ -1,5 +1,5 @@
 import { getFavoriteKey, readFavorites, renderFavoriteButton } from "./catalog-favorites.js";
-import { getMeaningfulText, getRoleScriptLabel, getRoleScriptNames, getScriptLevelLabel, sortCatalogRoles } from "./catalog-helpers.js";
+import { getMeaningfulText, getRoleScriptLabel, getRoleScriptNames, getRoleTypeLabel, getScriptLevelLabel, getShownRoleType, sortCatalogRoles } from "./catalog-helpers.js";
 import { renderBandGroup, renderSearchField } from "./catalog-layout.js";
 import { icon } from "./icons.js";
 import { detailPath } from "./page-routes.js";
@@ -407,7 +407,7 @@ export function roleMatchesSearch(role, query) {
     role.englishName,
     String(role.englishName || "").replaceAll("-", " "), // fortune-teller is also found as "fortune teller"
     getRoleScriptLabel(role),
-    typeLabels[role.type],
+    getRoleTypeLabel(role),
     getRoleAbilityText(role),
     role.keywords,
   ]
@@ -466,7 +466,7 @@ export function getRoleMatches(query, starred = state.roleStarred) {
   const favorites = starred ? readFavorites() : null;
   const matched = state.roles.filter((role) => {
     if (favorites && !favorites.has(getFavoriteKey("role", role.id))) return false;
-    const matchesFilter = state.activeFilter === "all" || role.type === state.activeFilter;
+    const matchesFilter = state.activeFilter === "all" || getShownRoleType(role) === state.activeFilter;
     return matchesFilter && roleMatchesSearch(role, query);
   });
   const published = matched.filter((role) => isRoleInPublishedScript(role));
@@ -505,7 +505,7 @@ export function renderRoles() {
 
   const favorites = readFavorites();
   roleGrid.innerHTML = roleTypeOrder
-    .map((type) => renderRoleGroup(type, visibleRoles.filter((role) => role.type === type), favorites))
+    .map((type) => renderRoleGroup(type, visibleRoles.filter((role) => getShownRoleType(role) === type), favorites))
     .join("");
 }
 

@@ -1,0 +1,87 @@
+// 百科页面的样式里几件看不出来、改别处时容易弄丢的事：打印、贴底的按钮挡住多少、横着拿的手机、首页还在用的卡片。
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const FRONTEND = path.resolve(__dirname, "../frontend");
+
+// The rules of a stylesheet in order: { media, selectors, values }.
+function readRules(css, media = "") {
+  const rules = [];
+  let start = 0;
+  for (let index = 0; index < css.length; index += 1) {
+    if (css[index] === ";") {
+      start = index + 1; // @import
+    }
+    if (css[index] !== "{") continue;
+    const head = css.slice(start, index).trim();
+    let depth = 1;
+    let end = index + 1;
+    for (; depth; end += 1) depth += { "{": 1, "}": -1 }[css[end]] || 0;
+    const body = css.slice(index + 1, end - 1);
+    if (/^@(media|supports)/.test(head)) {
+      rules.push(...readRules(body, `${media} ${head}`.trim()));
+    } else if (!head.startsWith("@")) {
+      const values = Object.fromEntries(body.split(";").map((line) => line.split(/:(.*)/s).map((part) => part?.trim())).filter(([name]) => name));
+      rules.push({ media, selectors: head.split(/,(?![^(]*\))/).map((selector) => selector.trim().replace(/\s+/g, " ")), values });
+    }
+    index = end - 1;
+    start = end;
+  }
+  return rules;
+}
+
+// styles.css imports them all; a later file wins over an earlier one.
+const rules = [...fs.readFileSync(path.join(FRONTEND, "styles.css"), "utf8").matchAll(/@import url\("\.\/(styles\/[\w-]+\.css)"\)/g)]
+  .flatMap(([, file]) => readRules(fs.readFileSync(path.join(FRONTEND, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "")));
+const PHONE = "@media (max-width: 720px)";
+
+/** What the last rule for exactly this selector says, within these media only. */
+function getValue(selector, property, media = "") {
+  return rules.filter((rule) => rule.media === media && rule.selectors.includes(selector) && property in rule.values).at(-1)?.values[property];
+}
+
+const px = (value) => Number(value.match(/^(\d+)px/)[1]);
+
+test("on paper a script's page has all four parts and every ability, and no bars or buttons", () => {
+  const print = "@media print";
+  for (const selector of [".topbar", ".page-tabs", ".page-tab", ".script-page > .page-bar", ".back-link", ".detail .star-button", ".detail .script-create"]) {
+    assert.equal(getValue(selector, "display", print), "none", selector);
+  }
+  assert.equal(getValue(".script-page .role-names > .role-box", "display", print), "block", "also those that are folded");
+  const shown = rules.find((rule) => rule.media === print && rule.values.display === "block" && rule.selectors.some((selector) => selector.includes(".script-panel)")));
+  assert.ok(shown, "also those whose tab is not chosen");
+  assert.equal(getValue(".script-page .fold-more::details-content", "content-visibility", `@supports selector(::details-content) ${print}`), "visible");
+
+  // Browsers print no grounds, and the light text of the dark palette would be faint on paper.
+  const dark = rules.filter((rule) => rule.values["color-scheme"] === "dark");
+  assert.equal(dark.length, 2);
+  dark.forEach((rule) => assert.match(rule.media, /^@media screen\b/));
+});
+
+test("what the keyboard goes to, and an ability that opens, stops above the buttons at the bottom of a phone's screen", () => {
+  const getPadding = (selector) => getValue(selector, "scroll-padding", PHONE) || getValue(selector, "scroll-padding-bottom", PHONE);
+  const tabs = px(getValue("body", "--site-tabs-height", PHONE).replace("calc(", ""));
+  const buttonBar = 2 * px(getValue(".page-bar", "padding", PHONE)) + px(getValue(".page-bar .primary-link", "min-height", PHONE)) + px(getValue(".page-bar", "border-top", PHONE));
+  assert.equal(getPadding("html:has(.script-page)"), `47px 0 calc(${tabs}px + ${buttonBar}px + env(safe-area-inset-bottom, 0px))`);
+
+  // 自制剧本 has no navigation below its buttons, but sometimes a line above them.
+  const studioBar = 2 * px(getValue(".studio .studio-bar", "padding", PHONE)) + px(getValue(".studio-bar button", "min-height")) + 1;
+  assert.ok(getPadding("html:has(.studio)").startsWith(`calc(${studioBar}px + `), `${studioBar}px`);
+});
+
+test("on a phone held sideways the search and the filters of a directory scroll away", () => {
+  // Not on one held upright: with the keyboard open its screen is as low, and the search field is being typed in.
+  const low = "@media (min-width: 500px) and (max-height: 500px)";
+  assert.equal(getValue(".directory-tools", "position", "@media (min-width: 721px)"), "sticky");
+  assert.equal(getValue(".directory-search", "position", PHONE), "sticky");
+  assert.equal(getValue(".directory :is(.directory-tools, .directory-search)", "position", low), "static");
+  assert.equal(getValue(".band-text", "top", low), "calc(var(--sticky-top) + 12px)", "the type of the roles moves up to the header");
+});
+
+test("the cards of 规则速览 on the home page are as tall as their text when they stand in one column", () => {
+  assert.equal(getValue(".quick-rule-grid", "grid-template-columns", PHONE), "1fr");
+  assert.equal(getValue(".quick-rule-card", "min-height"), "160px");
+  assert.equal(getValue(".quick-rule-card", "min-height", PHONE), "0");
+});

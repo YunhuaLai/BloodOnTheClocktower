@@ -3,7 +3,7 @@
 import { isRoleInPublishedScript } from "./catalog-indexes.js";
 import { renderBackLink, renderBandGroup, renderRoleNameGroup, renderSearchField } from "./catalog-layout.js";
 import { icon } from "./icons.js";
-import { SCRIPT_IMPORT_MAX_BYTES, importScriptJson } from "./notes/notes-script-import.js";
+import { SCRIPT_IMPORT_MAX_BYTES, buildScriptRoleIndex, importScriptJson, normalizeScriptRoleKey } from "./notes/notes-script-import.js";
 import { applyView, readView } from "./redraw-in-place.js";
 import { getEnglishDisplayName } from "./role-texts.js";
 import { typeLabels } from "./state.js";
@@ -36,11 +36,11 @@ export function readStudioHash(hash) {
   return { name: link.get("name"), ids: (link.get("ids") || "").split(",").filter(Boolean) };
 }
 
-/** 保存过的版本，新的在前：[{ name, ids, time }]。 */
+/** 保存过的版本，新的在前：[{ name, ids, time }]。里面读不懂的略过，不能让整页打不开。 */
 export function readVersions() {
   try {
     const versions = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return Array.isArray(versions) ? versions : [];
+    return Array.isArray(versions) ? versions.filter((version) => Array.isArray(version?.ids)) : [];
   } catch {
     return [];
   }
@@ -52,6 +52,19 @@ export function checkScript({ name, ids }, knownRoles) {
     return null;
   }
   return { name: String(name || DEFAULT_NAME).slice(0, NAME_LENGTH), ids: [...new Set(ids)] };
+}
+
+/**
+ * 导出的文件，和官方剧本工具的一样：一个角色写一个英文标识。照标识会认成别的角色的（自制角色常撞名）写成带名字和能力的一项：
+ * 我们按里面的编号认回来，别的工具把它当自制角色。
+ */
+export function toScriptJson(name, chosen, allRoles) {
+  const index = buildScriptRoleIndex(allRoles);
+  const isFound = (role) => index.get(normalizeScriptRoleKey(role.englishName))?.id === role.id;
+  return JSON.stringify([
+    { id: "_meta", name },
+    ...chosen.map((role) => (isFound(role) ? role.englishName : { id: role.id, name: role.name, team: role.type, ability: role.ability })),
+  ]);
 }
 
 /** 剧本里的角色两两（或更多）相克的规则。 */
@@ -99,7 +112,7 @@ export function mountStudio(root, state) {
     .map((role) => ({ role, order: (isRoleInPublishedScript(role) ? 0 : roleTypes.length) + roleTypes.indexOf(role.type) }))
     .sort((left, right) => left.order - right.order)
     .map(({ role }) => role);
-  let versions = readVersions();
+  let versions = []; // 菜单里列着的
   let resultLimit = RESULTS_STEP;
 
   root.innerHTML = `
@@ -108,12 +121,13 @@ export function mountStudio(root, state) {
         ${renderBackLink("/scripts", "板子目录")}
         <h1>自制剧本</h1>
         <details class="studio-menu">
-          <summary class="star-button">${icon("more")}<span class="visually-hidden">恢复版本、导入、导出、打印</span></summary>
+          <summary class="star-button">${icon("more")}<span class="visually-hidden">恢复版本、导入、导出、打印、清空</span></summary>
           <div>
             <select aria-label="恢复版本" data-studio-versions></select>
             <label>导入 JSON<input class="visually-hidden" type="file" accept=".json" data-studio-import /></label>
             <button type="button" data-studio="export">导出 JSON</button>
             <button type="button" data-studio="print">打印 / PDF</button>
+            <button type="button" data-studio="clear">清空</button>
           </div>
         </details>
       </header>
@@ -126,7 +140,7 @@ export function mountStudio(root, state) {
         <div class="studio-results"></div>
       </div>
       <div class="studio-script"></div>
-      <p class="script-note studio-help">点击添加，拖动已选角色可调整同类顺序。版本保存在本浏览器，所有账号共用。</p>
+      <p class="script-note studio-help">点一下找到的角色就加入。点开剧本里的角色，用箭头调整同类的先后；用鼠标也可以直接拖动。版本保存在本浏览器，所有账号共用。</p>
       <div class="page-bar studio-bar">
         <p role="status"></p>
         <button type="button" class="secondary-link" data-studio="share">分享链接</button>
@@ -234,10 +248,13 @@ export function mountStudio(root, state) {
       }`;
   }
 
+  const describeVersion = ({ name, time }) => [name || DEFAULT_NAME, time].filter(Boolean).join(" · ");
+
   function drawVersions() {
+    versions = readVersions();
     versionSelect.disabled = !versions.length;
     versionSelect.innerHTML = `<option value="">${versions.length ? "恢复版本" : "还没有保存过版本"}</option>${versions
-      .map((version, index) => `<option value="${index}">${escapeHtml(version.name)} · ${escapeHtml(version.time)}</option>`)
+      .map((version, index) => `<option value="${index}">${escapeHtml(describeVersion(version))}</option>`)
       .join("")}`;
   }
 
@@ -282,14 +299,14 @@ export function mountStudio(root, state) {
       results.querySelectorAll("[data-studio-pick]")[shown]?.focus({ preventScroll: true });
     },
     save() {
-      const next = [{ name: draft.name, ids: [...draft.ids], time: new Date().toLocaleString() }, ...versions].slice(0, VERSION_LIMIT);
+      // 加在现在存着的前面，不是打开这一页时读到的：别的标签页可能也存过。
+      const next = [{ name: draft.name, ids: [...draft.ids], time: new Date().toLocaleString() }, ...readVersions()].slice(0, VERSION_LIMIT);
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       } catch {
         say("保存失败，请导出备份");
         return;
       }
-      versions = next;
       drawVersions();
       say(`已保存，保留最近 ${VERSION_LIMIT} 版`);
     },
@@ -303,10 +320,9 @@ export function mountStudio(root, state) {
       }
     },
     export() {
-      const data = [{ id: "_meta", name: draft.name }, ...getChosen().map((role) => role.englishName)];
       const link = document.createElement("a");
       link.download = `${draft.name}.json`;
-      link.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+      link.href = URL.createObjectURL(new Blob([toScriptJson(draft.name, getChosen(), state.roles)], { type: "application/json" }));
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     },
@@ -326,6 +342,14 @@ export function mountStudio(root, state) {
         line.style.margin = "4px";
       });
       printed.print();
+    },
+    clear() {
+      const isEmpty = !draft.ids.length && draft.name === DEFAULT_NAME;
+      const isSaved = readVersions().some(({ name, ids }) => name === draft.name && ids.join() === draft.ids.join());
+      if (isEmpty || isSaved || window.confirm("正在拼的剧本还没有保存过，清空后找不回来。确定清空吗？")) {
+        load({ name: DEFAULT_NAME, ids: [] });
+        say("已清空");
+      }
     },
   };
 
@@ -380,7 +404,7 @@ export function mountStudio(root, state) {
     versionSelect.value = "";
     menu.open = false;
     if (version && load(version)) {
-      say(`已恢复 ${version.time} 的版本`);
+      say(`已恢复「${describeVersion(version)}」`);
     }
   });
 
@@ -410,6 +434,12 @@ export function mountStudio(root, state) {
     }
   });
 
+  // 别的标签页刚存的也列出来。
+  menu.addEventListener("toggle", () => {
+    if (menu.open) {
+      drawVersions();
+    }
+  });
   menu.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && menu.open) {
       menu.open = false;

@@ -14,7 +14,7 @@ globalThis.window = {
   addEventListener: () => {},
 };
 globalThis.document = page.document;
-const { closeSiteSearch, initSiteSearch, renderSiteSearch, searchCatalog } = await import("../frontend/scripts/site-search.js");
+const { closeSiteSearch, initSiteSearch, renderSiteSearch, searchCatalog, takeDirectorySearch } = await import("../frontend/scripts/site-search.js");
 const { state } = await import("../frontend/scripts/state.js");
 initSiteSearch();
 
@@ -169,14 +169,33 @@ test("每组列五个，再给一条去目录页看全部；同名的靠类型�
     ["/roles/r3", "大占卜师恶魔 · 暗流涌动"],
     ["/roles/r2", "占卜师学徒镇民 · 占卜师之夜"],
     ["/roles/r4", "酒鬼外来者 · 暗流涌动"],
-    ["/roles", "全部 8 个角色"],
+    [`/roles#search=${encodeURIComponent("占卜师")}`, "全部 8 个角色"],
   ]);
   assert.equal(text(scripts), "占卜师之夜草稿 · 民间自定义剧本 · 小熊");
+});
 
-  // 目录页上列出来的就是这 8 个：要搜的字带过去，类型和范围放开。
-  Object.assign(state, { activeFilter: "demon", roleScope: "published" });
-  fire("click", home.find('[data-search-all="roles"]'));
-  assert.deepEqual([state.roleQuery, state.activeFilter, state.roleScope], ["占卜师", "all", "all"]);
+test("「全部 N 个」的链接自己带着要搜的字：新标签页里打开也有，点它的那一页不动", async () => {
+  const filters = { roleQuery: "投毒者", activeFilter: "demon", roleScope: "published", roleStarred: true };
+  Object.assign(state, filters);
+  const read = () => Object.fromEntries(Object.keys(filters).map((key) => [key, state[key]]));
+  await home.type("占卜师");
+  const link = home.find(".site-search-all");
+  fire("click", link, { ctrlKey: true });
+  assert.deepEqual(read(), filters, "按住 Ctrl 点：换的是另一个标签页");
+
+  // 路由打开这个地址时：目录页上列出来的就是这 8 个，类型和范围放开。
+  const open = (address) => takeDirectorySearch(new URL(address, "https://site.test"));
+  assert.equal(open(link.getAttribute("href")), true);
+  assert.deepEqual(read(), { roleQuery: "占卜师", activeFilter: "all", roleScope: "all", roleStarred: false });
+
+  Object.assign(state, { scriptQuery: "", scriptStatusFilter: "draft", scriptLevelFilter: "入门", scriptStarred: true });
+  assert.equal(open(`/scripts#${new URLSearchParams({ search: "a & b=1 #%" })}`), true);
+  assert.deepEqual([state.scriptQuery, state.scriptStatusFilter, state.scriptLevelFilter, state.scriptStarred], ["a & b=1 #%", "all", "all", false]);
+
+  for (const address of ["/roles", "/roles#search=", "/roles#search", "/roles/r1#search=x", "/#search=x", "/terms#search=x", "/scripts#studio=name=x&ids=r1"]) {
+    assert.equal(open(address), false, address);
+  }
+  assert.deepEqual([state.roleQuery, state.scriptQuery], ["占卜师", "a & b=1 #%"]);
 });
 
 test("什么都没有时说一声；清空就收起；拼音没选完不搜", async () => {

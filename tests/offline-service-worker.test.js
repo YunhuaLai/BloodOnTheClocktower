@@ -260,6 +260,11 @@ test.describe("server", () => {
       "app icons, sounds and the font of the headings, nothing else",
     );
     assert.ok(manifest.assets.every((asset) => /^[0-9a-f]{16}$/.test(asset.hash)), "each with its content hash");
+
+    // Every part of the font at the address a page asks for, so that installing removes only what no page uses.
+    const parts = fs.readdirSync(path.join(FRONTEND_DIR, "assets/fonts")).filter((file) => file.endsWith(".woff2"));
+    assert.deepEqual(manifest.fonts.map((url) => url.match(/^\/assets\/fonts\/(heading-\w+\.woff2)\?v=[0-9a-f]{8}$/)?.[1]).sort(), parts.sort());
+    assert.ok(manifest.fonts.includes(assetUrls.find((url) => url.includes("/fonts/"))), "the part that is stored at install stays");
   });
 
   test("page routes get the shell with versioned asset URLs, never cached", async () => {
@@ -414,6 +419,7 @@ const SW_MANIFEST = {
 function loadServiceWorker({
   network,
   assets = [],
+  fonts = [],
   version = SW_MANIFEST.version,
   storage = new FakeCacheStorage(),
   timers = { setTimeout, clearTimeout },
@@ -451,6 +457,7 @@ function loadServiceWorker({
     version,
     files: SW_MANIFEST.files.map((url) => url.replace(`/v/${SW_MANIFEST.version}/`, "")),
     assets: assets.map((asset) => (typeof asset === "string" ? { path: asset, hash: "0123456789abcdef" } : asset)),
+    fonts,
     swSource: fs.readFileSync(path.join(FRONTEND_DIR, "sw.js"), "utf8"),
   });
   vm.runInNewContext(script, sandbox);
@@ -554,6 +561,7 @@ test("the font of the headings opens offline at the address the stylesheet names
 
   const next = loadServiceWorker({
     assets: [font("22222222bbbbbbbb")],
+    fonts: ["/assets/fonts/heading-ui.woff2?v=22222222", "/assets/fonts/heading-01.woff2?v=33333333"],
     version: "bbbbbbbbbbbbbbbb",
     storage: sw.storage,
     network: (url) => network(url),
@@ -575,37 +583,47 @@ test("the font of the headings opens offline at the address the stylesheet names
   await Promise.allSettled(event.waiting);
 });
 
-test("a part of the heading font that is stored as it is used replaces the old one; other files are left alone", async () => {
+test("the parts of the heading font are stored as they are used; those of the version before go when a new one is installed", async () => {
   let answer = (url) => ok(`${url.pathname}${url.search}`);
-  const sw = loadServiceWorker({ network: (url) => answer(url) });
-  const use = async (url) => {
-    const event = sw.dispatchFetch(url);
+  const part = (name, version) => `/assets/fonts/heading-${name}.woff2?v=${version}`;
+  const ui = (hash) => ({ path: "assets/fonts/heading-ui.woff2", hash: hash.repeat(16) });
+  const load = (version, options) => loadServiceWorker({ network: (url) => answer(url), version: version.repeat(16), assets: [ui(version)], ...options });
+  const use = async (worker, url) => {
+    const event = worker.dispatchFetch(url);
     const text = await event.responded.then((response) => response.text(), () => "no answer");
     await Promise.allSettled(event.waiting);
     return text;
   };
-  const stored = () => [...sw.storage.caches.get("botc-assets-v1").entries.keys()].map((url) => url.slice(`${ORIGIN}/assets/`.length)).sort();
+
+  const before = load("a", { fonts: [part("ui", "aaaaaaaa"), part("01", 1), part("02", 1), part("03", 1)] });
+  const { storage } = before;
+  const stored = () => [...storage.caches.get("botc-assets-v1").entries.keys()].map((url) => url.slice(`${ORIGIN}/assets/`.length)).sort();
+  await before.lifecycle("install");
   const others = ["bell.wav?v=1", "icons/icon.png?v=1", "night.jpg?v=1"];
-  for (const name of [...others, "fonts/heading-01.woff2?v=1", "fonts/heading-02.woff2?v=1"]) await use(`/assets/${name}`);
+  for (const url of [...others.map((name) => `/assets/${name}`), part("01", 1), part("02", 1)]) await use(before, url);
+  // The first page of the next version comes before its worker is there: what it uses is stored beside the old parts.
+  await use(before, part("02", 2));
+  assert.deepEqual(stored().filter((name) => name.includes("heading-02")), ["fonts/heading-02.woff2?v=1", "fonts/heading-02.woff2?v=2"]);
 
-  assert.equal(await use("/assets/fonts/heading-01.woff2?v=2"), "/assets/fonts/heading-01.woff2?v=2");
-  assert.deepEqual(stored(), ["bell.wav?v=1", "fonts/heading-01.woff2?v=2", "fonts/heading-02.woff2?v=1", "icons/icon.png?v=1", "night.jpg?v=1"]);
-
-  // Without the new one there is no reason to give up the old one.
-  for (const failure of [() => foreign("<html>portal</html>"), () => { throw new TypeError("offline"); }]) {
-    answer = failure;
-    await use("/assets/fonts/heading-02.woff2?v=2");
-    assert.ok(stored().includes("fonts/heading-02.woff2?v=1"));
-  }
+  // An installation that fails takes nothing away.
+  const current = { storage, fonts: [part("ui", "bbbbbbbb"), part("01", 1), part("02", 2), part("03", 2)] };
+  answer = () => foreign("<html>waking up</html>");
+  await assert.rejects(load("b", current).lifecycle("install"));
+  assert.ok(stored().includes("fonts/heading-02.woff2?v=1"));
   answer = (url) => ok(`${url.pathname}${url.search}`);
 
-  // A page still open on the version before: its part is still stored. Using it again leaves the new one where it is.
-  await sw.storage.caches.get("botc-assets-v1").put("/assets/fonts/heading-02.woff2?v=2", ok("stored by the worker before this one"));
-  await use("/assets/fonts/heading-02.woff2?v=1");
-  assert.deepEqual(stored().filter((name) => name.startsWith("fonts/heading-02")), ["fonts/heading-02.woff2?v=1", "fonts/heading-02.woff2?v=2"]);
+  const next = load("b", current);
+  await next.lifecycle("install");
+  const kept = [...others, "fonts/heading-01.woff2?v=1", "fonts/heading-02.woff2?v=2", "fonts/heading-ui.woff2?v=bbbbbbbb"].sort();
+  assert.deepEqual(stored(), kept);
 
-  for (const name of others) await use(`/assets/${name.replace("v=1", "v=2")}`);
-  for (const name of others) assert.ok(stored().includes(name), name);
+  // A page that is still open on the version before uses an old part again. The new ones stay.
+  await use(next, part("03", 2));
+  await use(next, part("02", 1));
+  await use(next, part("03", 1));
+  for (const url of [part("01", 1), part("02", 2), part("03", 2)]) assert.ok(stored().includes(url.slice("/assets/".length)), url);
+  answer = () => { throw new TypeError("offline"); };
+  assert.equal(await use(next, part("03", 2)), part("03", 2), "also offline");
 });
 
 test("an icon the server does not answer for fails the install like any other precached file", async () => {
