@@ -1,373 +1,188 @@
-/* Split from styles/notes.css. Imported by styles/notes.css. */
+/* 一个角色的技能记录（座位弹层、记一条信息、说书人的夜间向导共用），和剧本弹层。Imported by styles/notes.css. */
 
-.notes-self-badge {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 2px 8px;
-  color: var(--on-fill);
-  background: var(--blue);
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.notes-traveller-badge {
-  background: var(--traveller);
-}
-
-.notes-script-sheet-button {
-  justify-self: end;
-}
-
-.notes-script-sheet-header {
-  position: sticky;
-  /* The sheet's own padding (.notes-sheet-panel) would let the list show above the header. */
-  top: -14px;
-  z-index: 2;
+/* 剧本：角色能力和相克 */
+.notes-script-sheet-group,
+.notes-script-sheet-jinxes {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: start;
-  margin-top: -14px;
-  padding: 14px 0 10px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  margin-inline: -16px;
 }
 
-.notes-script-sheet-header h3,
-.notes-script-sheet-group h4 {
+.notes-script-sheet-group h3,
+.notes-script-sheet-jinxes h3 {
   margin: 0;
+  padding: 6px 16px;
+  color: var(--role-color, var(--ink));
+  font-size: 17px;
+  line-height: 1.5;
 }
 
-.notes-script-sheet-grid {
-  display: grid;
-  gap: 12px;
-}
-
-.notes-script-sheet-group {
-  display: grid;
-  gap: 6px;
-}
-
-.notes-script-sheet-group h4 {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 900;
-}
-
-.notes-script-sheet-roles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 6px;
-}
-
-.notes-script-sheet-role {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  padding: 8px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-
-.notes-script-sheet-role.is-selected {
-  border-color: var(--gold);
-  box-shadow: inset 0 0 0 2px var(--gold);
+.notes-script-sheet-role,
+.notes-script-sheet-jinx {
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
 }
 
 .notes-script-sheet-role-title {
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
+  align-items: baseline;
+  gap: 10px;
 }
 
 .notes-script-sheet-role-title strong {
-  color: var(--ink);
-  font-size: 13px;
+  color: var(--role-color, var(--ink));
+  font-size: 17px;
 }
 
 .notes-script-sheet-role-title span {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 900;
+  color: var(--gold);
+  font-size: 14px;
+  font-weight: 700;
 }
 
-.notes-script-sheet-role p {
-  margin: 0;
-  color: var(--ink);
-  font-size: 12px;
-  line-height: 1.35;
+:is(.notes-script-sheet-role, .notes-script-sheet-jinx) p {
+  max-width: none;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
   white-space: pre-wrap;
 }
 
-.notes-script-sheet-jinxes {
-  display: grid;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
-.notes-script-sheet-jinxes h4 {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 900;
-}
-
-.notes-script-sheet-jinx-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 8px;
+.notes-script-sheet-role.is-selected {
+  box-shadow: inset 3px 0 var(--gold);
 }
 
 .notes-script-sheet-jinx {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px 8px;
-  min-width: 0;
-  padding: 8px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-left: 5px solid var(--gold);
-  border-radius: 6px;
-}
-
-.notes-script-sheet-jinx.is-observed {
-  border-color: var(--gold);
-  box-shadow: inset 0 0 0 1px var(--gold);
-}
-
-.notes-script-sheet-jinx strong,
-.notes-script-sheet-jinx small {
-  display: block;
+  gap: 0 10px;
 }
 
 .notes-script-sheet-jinx strong {
-  color: var(--ink);
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .notes-script-sheet-jinx small {
+  display: block;
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 800;
+  font-size: 13px;
 }
 
 .notes-script-sheet-jinx > span {
-  align-self: start;
-  padding: 2px 6px;
-  color: var(--on-gold);
-  background: var(--gold);
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 900;
+  color: var(--gold);
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .notes-script-sheet-jinx p {
   grid-column: 1 / -1;
-  margin: 0;
-  color: var(--ink);
-  font-size: 12px;
-  line-height: 1.35;
 }
 
-.notes-pill,
-.notes-overview-token {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 34px;
-  min-height: 24px;
-  padding: 2px 6px;
-  color: var(--on-fill);
-  background: var(--ink);
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 900;
+.notes-script-sheet-jinx.is-observed {
+  box-shadow: inset 3px 0 var(--gold);
 }
 
-.notes-pill--status--alive,
-.notes-overview-token--status-alive {
-  background: var(--teal);
-}
-
-.notes-pill--status--night-dead,
-.notes-overview-token--status-night-dead {
-  background: var(--neutral);
-}
-
-.notes-pill--status--executed,
-.notes-overview-token--status-executed {
-  background: var(--red);
-}
-
-.notes-pill--status--unclear,
-.notes-overview-token--status-unclear {
-  background: var(--gold);
-  color: var(--on-gold);
-}
-
-.notes-pill--alignment--good {
-  background: var(--blue);
-}
-
-.notes-pill--alignment--evil {
-  background: var(--red);
-}
-
-.notes-pill--alignment--suspect {
-  background: var(--gold);
-  color: var(--on-gold);
-}
-
-.notes-pill--alignment--unknown,
-.notes-pill--condition--unknown {
-  background: var(--neutral);
-}
-
-.notes-pill--condition--sober {
-  background: var(--teal);
-}
-
-.notes-pill--condition--poisoned {
-  background: var(--green);
-}
-
-.notes-pill--condition--drunk {
-  background: var(--gold);
-  color: var(--on-gold);
-}
-
-.notes-seat-tabs {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(72px, 88px);
-  gap: 8px;
-  padding-bottom: 4px;
-  overflow-x: auto;
-}
-
-.notes-seat-tab {
-  display: grid;
-  gap: 4px;
-  align-content: center;
-  min-height: 64px;
-  padding: 8px;
-  color: var(--muted);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  text-align: center;
-}
-
-.notes-seat-tab span {
-  color: var(--ink);
-  font-size: 18px;
-  font-weight: 900;
-}
-
-.notes-seat-tab small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.notes-seat-tab.active,
-.notes-seat-tab.is-self {
-  border-color: var(--blue);
-}
-
-.notes-seat-tab.is-traveller {
-  border-color: var(--traveller);
-}
-
-.notes-seat-tab.active {
-  background: rgba(var(--blue-rgb), 0.08);
-}
-
-.notes-claim-control {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 8px;
-}
-
-.notes-roleinfo-panel,
-.notes-roleinfo-section {
-  display: grid;
-  gap: 10px;
+/* 角色的名字、能力和说明 */
+.notes-roleinfo-panel {
+  gap: 12px;
 }
 
 .notes-roleinfo-header {
   display: grid;
-  gap: 10px;
+  gap: 4px;
 }
 
 .notes-roleinfo-header h3 {
   margin: 0;
-  font-size: 20px;
-  line-height: 1.1;
+  font-size: 18px;
+  line-height: 1.3;
 }
 
 .notes-roleinfo-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 0 12px;
 }
 
 .notes-roleinfo-tag {
-  display: inline-flex;
-  align-items: center;
-  min-height: 26px;
-  padding: 3px 8px;
   color: var(--muted);
-  background: var(--surface-3);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 13px;
+}
+
+/* Ability text. Long texts are clamped to two lines on narrow screens only. */
+.notes-roleinfo-ability,
+.notes-roleinfo-ability-text {
+  max-width: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.notes-roleinfo-ability-toggle {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .notes-roleinfo-ability--long:not(.is-expanded) .notes-roleinfo-ability-text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .notes-roleinfo-ability-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: -6px;
+    padding: 0 12px 0 0;
+    color: var(--gold);
+    background: none;
+    border: 0;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+  }
 }
 
 .notes-roleinfo-empty {
   padding: 12px;
   color: var(--muted);
-  background: var(--surface-2);
   border: 1px dashed var(--line);
-  border-radius: 8px;
-  font-size: 13px;
-  line-height: 1.4;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.6;
 }
 
 .notes-roleinfo-list {
   display: grid;
-  gap: 8px;
+  gap: 12px;
 }
 
 .notes-roleinfo-section {
-  padding: 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  display: grid;
+  gap: 12px;
 }
 
 .notes-roleinfo-section-header {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 8px;
 }
 
 .notes-roleinfo-section-header strong {
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .notes-roleinfo-section-header small {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 13px;
 }
 
+/* 一行：左边是哪一夜，右边是那一夜的几格 */
 .notes-roleinfo-row {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
@@ -375,31 +190,65 @@
   align-items: start;
 }
 
+.notes-roleinfo-form .notes-roleinfo-row {
+  grid-template-columns: 52px minmax(0, 1fr);
+}
+
+.notes-roleinfo-form .notes-roleinfo-row--packed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .notes-roleinfo-index {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 42px;
+  min-height: 46px;
   color: var(--muted);
-  background: var(--surface);
-  border: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.notes-roleinfo-index--phase {
+  justify-content: flex-start;
+}
+
+/* Once-per-game row: the phase label is a picker ("used on night 3"). A small chevron marks it as tappable. */
+select.notes-roleinfo-phase-picker {
+  width: 100%;
+  min-width: 0;
+  padding: 0 9px 0 1px;
+  color: var(--ink);
+  appearance: none;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M0 0h8L4 5z' fill='%23767676'/%3E%3C/svg%3E");
+  background-position: right 2px center;
+  background-repeat: no-repeat;
+  border: 1px dashed var(--muted);
   border-radius: 6px;
-  font-size: 12px;
-  font-weight: 900;
+  text-align: center;
+  text-align-last: center;
+  cursor: pointer;
+}
+
+select.notes-roleinfo-phase-picker:focus {
+  border-color: var(--gold);
+  outline: 2px solid var(--gold);
+}
+
+.notes-roleinfo-row--current .notes-roleinfo-index--phase,
+.notes-roleinfo-field--current > span {
+  color: var(--gold);
 }
 
 .notes-roleinfo-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px 8px;
 }
 
 .notes-roleinfo-fields--1 {
   grid-template-columns: minmax(0, 1fr);
-}
-
-.notes-roleinfo-fields--2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .notes-roleinfo-fields--3 {
@@ -416,11 +265,15 @@
 
 .notes-roleinfo-field {
   display: grid;
-  gap: 4px;
+  gap: 6px;
+  align-content: start;
   min-width: 0;
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 800;
+  font-size: 13px;
+}
+
+.notes-roleinfo-field--stacked > span {
+  white-space: nowrap;
 }
 
 /* A field that needs the whole row, whatever the number of columns. */
@@ -429,13 +282,13 @@
 }
 
 .notes-roleinfo-field span {
-  line-height: 1.1;
+  line-height: 1.2;
 }
 
 .notes-roleinfo-field input,
 .notes-roleinfo-field select {
   width: 100%;
-  min-height: 40px;
+  min-height: 46px;
   padding: 8px 10px;
   color: var(--ink);
   background: var(--surface);
@@ -443,27 +296,50 @@
   border-radius: 6px;
 }
 
-/* Segmented buttons: boolean yes/no and small-range numbers. Wraps instead of overflowing. */
+.notes-roleinfo-field :is(input, select):focus {
+  border-color: var(--gold);
+  outline: 2px solid var(--gold);
+  outline-offset: -1px;
+}
+
+/* 几个里选一个：有 / 没有、好 / 坏、数字。Wraps instead of overflowing. */
 .notes-roleinfo-segments {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
+}
+
+.notes-roleinfo-segment,
+.notes-roleinfo-step,
+.notes-seat-field,
+.notes-seat-option {
+  min-height: 46px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 700;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+:is(.notes-roleinfo-segment, .notes-roleinfo-step, .notes-seat-field, .notes-seat-option):hover {
+  border-color: var(--gold);
+}
+
+:is(.notes-roleinfo-segment, .notes-roleinfo-step, .notes-seat-field, .notes-seat-option, .notes-seat-picker-action):focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
 }
 
 .notes-roleinfo-segment {
   flex: 1 1 0;
-  min-width: 30px;
-  min-height: 40px;
+  min-width: 34px;
   padding: 6px 4px;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1;
-  touch-action: manipulation;
+  font-size: 15px;
+  line-height: 1.1;
 }
 
 /* Number buttons: one row when it fits, otherwise fold into rows of 3 (or 2 for four values). */
@@ -475,7 +351,7 @@
 .notes-roleinfo-segment-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
+  gap: 6px;
 }
 
 .notes-roleinfo-segments--n1 .notes-roleinfo-segment-grid {
@@ -498,19 +374,19 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
-@container (max-width: 211px) {
+@container (max-width: 223px) {
   .notes-roleinfo-segments--n6 .notes-roleinfo-segment-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@container (max-width: 175px) {
+@container (max-width: 185px) {
   .notes-roleinfo-segments--n5 .notes-roleinfo-segment-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@container (max-width: 139px) {
+@container (max-width: 147px) {
   .notes-roleinfo-segments--n5 .notes-roleinfo-segment-grid,
   .notes-roleinfo-segments--n6 .notes-roleinfo-segment-grid,
   .notes-roleinfo-segments--n4 .notes-roleinfo-segment-grid {
@@ -519,38 +395,26 @@
 }
 
 .notes-roleinfo-segment.is-selected {
-  color: var(--on-fill);
-  background: var(--teal);
-  border-color: var(--teal);
-}
-
-/* Yes/no answers: colour only when the field says what the answer means (see getBooleanFieldTone). */
-.notes-roleinfo-segments--bool .notes-roleinfo-segment.is-selected {
+  color: var(--paper);
   background: var(--ink);
   border-color: var(--ink);
 }
 
+/* Yes/no answers: colour only when the field says what the answer means (see getBooleanFieldTone). */
 .notes-roleinfo-segments--tone-evil .notes-roleinfo-segment--yes.is-selected,
-.notes-roleinfo-segments--tone-good .notes-roleinfo-segment--no.is-selected {
+.notes-roleinfo-segments--tone-good .notes-roleinfo-segment--no.is-selected,
+.notes-roleinfo-segments--tone-team .notes-roleinfo-segment--evil.is-selected {
+  color: var(--on-fill);
   background: var(--red);
   border-color: var(--red);
 }
 
 .notes-roleinfo-segments--tone-evil .notes-roleinfo-segment--no.is-selected,
-.notes-roleinfo-segments--tone-good .notes-roleinfo-segment--yes.is-selected {
-  background: var(--teal);
-  border-color: var(--teal);
-}
-
-/* Team answers keep their colour: good teal, evil red. */
+.notes-roleinfo-segments--tone-good .notes-roleinfo-segment--yes.is-selected,
 .notes-roleinfo-segments--tone-team .notes-roleinfo-segment--good.is-selected {
-  background: var(--teal);
-  border-color: var(--teal);
-}
-
-.notes-roleinfo-segments--tone-team .notes-roleinfo-segment--evil.is-selected {
-  background: var(--red);
-  border-color: var(--red);
+  color: var(--on-fill);
+  background: var(--blue);
+  border-color: var(--blue);
 }
 
 /* Longer answer labels (外来者, 说书人选择) shrink instead of overflowing their segment. */
@@ -567,40 +431,26 @@
   white-space: nowrap;
 }
 
-.notes-roleinfo-exclusive.is-selected {
-  background: var(--ink);
-  border-color: var(--ink);
-}
-
 .notes-roleinfo-field.is-disabled {
   opacity: 0.4;
 }
 
-.notes-roleinfo-field.is-disabled select,
-.notes-roleinfo-field.is-disabled input,
-.notes-roleinfo-field.is-disabled button {
+.notes-roleinfo-field.is-disabled :is(select, input, button) {
   cursor: not-allowed;
 }
 
 /* Number stepper: − [input] + */
 .notes-roleinfo-stepper {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) 36px;
-  gap: 4px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 6px;
   min-width: 0;
 }
 
 .notes-roleinfo-step {
-  min-height: 40px;
   padding: 0;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-size: 18px;
-  font-weight: 800;
+  font-size: 20px;
   line-height: 1;
-  touch-action: manipulation;
 }
 
 .notes-roleinfo-field .notes-roleinfo-stepper input {
@@ -627,208 +477,34 @@
   min-width: 92px;
 }
 
-.note-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.note-tag {
-  min-height: 32px;
-  padding: 5px 9px;
-  color: var(--ink);
-  background: var(--surface-3);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 800;
-}
-
-.note-tag.active {
-  color: var(--on-fill);
-  background: var(--ink);
-  border-color: var(--ink);
-}
-
-.notes-acquired-panel,
-.notes-acquired-ability {
-  min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-}
-
-.notes-acquired-panel > .notes-acquired-ability + .notes-acquired-ability {
-  margin-top: 12px;
-}
-
-.notes-acquired-ability > summary,
-.notes-acquired-record > summary {
-  cursor: pointer;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-
-.notes-acquired-ability > summary > span {
-  margin-left: 8px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.notes-acquired-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-  gap: 12px;
-  margin-top: 12px;
-}
-
-.notes-acquired-phase {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.notes-acquired-record {
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-}
-
-.notes-acquired-record .notes-roleinfo-section {
-  margin-top: 10px;
-}
-
-.notes-acquired-summary {
-  display: block;
-  color: var(--muted);
-  font-size: 11px;
-  overflow-wrap: anywhere;
-}
-
-/* Phase-labelled ability record rows (shared role ability form). */
-.notes-roleinfo-form .notes-roleinfo-row {
-  grid-template-columns: 52px minmax(0, 1fr);
-}
-
-.notes-roleinfo-form .notes-roleinfo-row--packed {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.notes-roleinfo-index--phase {
-  padding: 0 4px;
-  white-space: nowrap;
-  font-size: 11px;
-}
-
-/* Once-per-game row: the phase label is a picker ("used on night 3"). A small chevron marks it as tappable. */
-select.notes-roleinfo-phase-picker {
-  width: 100%;
-  min-width: 0;
-  padding: 0 9px 0 1px;
-  color: var(--ink);
-  appearance: none;
-  background-color: var(--surface);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M0 0h8L4 5z' fill='%23767676'/%3E%3C/svg%3E");
-  background-position: right 2px center;
-  background-repeat: no-repeat;
-  border-style: dashed;
-  text-align: center;
-  text-align-last: center;
-  cursor: pointer;
-}
-
-select.notes-roleinfo-phase-picker:focus {
-  border-color: var(--gold);
-  outline: none;
-}
-
-.notes-roleinfo-row--current .notes-roleinfo-index--phase,
-.notes-roleinfo-field--current > span {
-  color: var(--teal);
-  border-color: var(--teal);
-}
-
-.notes-roleinfo-field--stacked > span {
-  white-space: nowrap;
-}
-
-/* Ability text in the detail panel header. Long texts are clamped to two lines on narrow screens only. */
-.notes-roleinfo-ability,
-.notes-roleinfo-ability-text {
-  margin: 0;
-  color: var(--ink);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.notes-roleinfo-ability-toggle {
-  display: none;
-}
-
-@media (max-width: 720px) {
-  .notes-roleinfo-ability--long:not(.is-expanded) .notes-roleinfo-ability-text {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-  }
-
-  .notes-roleinfo-ability-toggle {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 12px 0 0;
-    color: var(--teal);
-    background: transparent;
-    border: 0;
-    font-size: 12px;
-    font-weight: 800;
-  }
-}
-
 /* Placeholder row before the ability can be recorded (no inputs). */
 .notes-roleinfo-row--pending {
   align-items: center;
-  opacity: 0.72;
-}
-
-.notes-roleinfo-row--pending .notes-roleinfo-index--phase {
-  border-style: dashed;
 }
 
 .notes-roleinfo-pending-text {
-  padding: 6px 8px;
   color: var(--muted);
-  background: var(--surface-2);
-  border: 1px dashed var(--line);
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 14px;
 }
 
 /* Seat field: a button that opens the seat grid under its row (notes-role-info-seat-picker.js). */
 .notes-seat-field {
   width: 100%;
   min-width: 0;
-  min-height: 40px;
   padding: 6px 4px;
   color: var(--muted);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 800;
-  touch-action: manipulation;
+  font-size: 15px;
 }
 
 .notes-seat-field.has-value {
-  color: var(--ink);
+  color: var(--on-gold);
+  background: var(--gold);
+  border-color: var(--gold);
 }
 
 .notes-seat-field.is-open {
-  border-color: var(--teal);
-  box-shadow: 0 0 0 2px rgba(var(--teal-rgb), 0.18);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px var(--gold);
 }
 
 .notes-seat-field[disabled] {
@@ -836,21 +512,18 @@ select.notes-roleinfo-phase-picker:focus {
 }
 
 .notes-seat-picker {
-  grid-column: 1 / -1;
   display: grid;
-  gap: 6px;
-  padding: 8px;
-  background: var(--paper);
-  border: 1px solid var(--teal);
-  border-radius: 8px;
+  grid-column: 1 / -1;
+  gap: 8px;
+  padding-bottom: 6px;
 }
 
 .notes-seat-picker-head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .notes-seat-picker-head strong {
@@ -861,21 +534,24 @@ select.notes-roleinfo-phase-picker:focus {
 .notes-seat-picker-head small {
   overflow: hidden;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .notes-seat-picker-action {
-  min-height: 32px;
+  flex: none;
+  min-height: 40px;
   margin-left: auto;
-  padding: 4px 10px;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line);
+  padding: 4px 8px;
+  color: var(--gold);
+  background: none;
+  border: 0;
   border-radius: 6px;
-  font-size: 12px;
-  font-weight: 800;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .notes-seat-picker-action + .notes-seat-picker-action {
@@ -883,61 +559,130 @@ select.notes-roleinfo-phase-picker:focus {
 }
 
 .notes-seat-picker-action[disabled] {
-  opacity: 0.45;
+  color: var(--muted);
+  opacity: 0.5;
 }
 
+/* 一格一个座位，死亡的用虚线框，不只靠颜色。 */
 .notes-seat-picker-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
+  gap: 6px;
 }
 
 .notes-seat-option {
   display: grid;
-  justify-items: center;
   align-content: center;
-  gap: 1px;
+  justify-items: center;
   min-width: 0;
-  min-height: 44px;
-  padding: 3px 2px;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  touch-action: manipulation;
+  padding: 2px;
+  border-color: var(--muted);
 }
 
 .notes-seat-option b {
-  font-size: 15px;
-  line-height: 1;
+  font-size: 17px;
+  line-height: 1.15;
 }
 
 .notes-seat-option small {
   max-width: 100%;
-  min-height: 11px;
   overflow: hidden;
   color: var(--muted);
-  font-size: 10px;
-  line-height: 1.1;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.notes-seat-option.is-dead b {
-  text-decoration: line-through;
+.notes-seat-option small:empty {
+  display: none;
+}
+
+.notes-seat-option.is-dead {
+  color: var(--muted);
+  border-style: dashed;
 }
 
 .notes-seat-option.is-dim {
-  opacity: 0.4;
+  opacity: 0.45;
 }
 
 .notes-seat-option.is-selected {
-  color: var(--on-fill);
-  background: var(--ink);
-  border-color: var(--ink);
+  color: var(--on-gold);
+  background: var(--gold);
+  border-color: var(--gold);
   opacity: 1;
 }
 
 .notes-seat-option.is-selected small {
-  color: rgba(var(--on-fill-rgb), 0.8);
+  color: inherit;
+}
+
+/* 额外能力 */
+.notes-acquired-panel,
+.notes-acquired-ability {
+  min-width: 0;
+}
+
+.notes-acquired-ability {
+  padding: 4px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.notes-acquired-panel > .notes-acquired-ability {
+  margin-top: 10px;
+}
+
+.notes-acquired-ability > summary,
+.notes-acquired-record > summary {
+  min-height: 40px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.notes-acquired-ability > summary > span {
+  margin-left: 8px;
+}
+
+.notes-acquired-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.notes-acquired-phase {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.notes-acquired-record {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.notes-acquired-record .notes-roleinfo-section {
+  margin-top: 8px;
+}
+
+@media (min-width: 721px) {
+  .notes-script-sheet .notes-sheet-panel {
+    width: min(820px, 100%);
+  }
+
+  .notes-script-sheet-group,
+  .notes-script-sheet-jinxes {
+    margin-inline: -20px;
+  }
+
+  .notes-script-sheet-group h3,
+  .notes-script-sheet-jinxes h3,
+  .notes-script-sheet-role,
+  .notes-script-sheet-jinx {
+    padding-inline: 20px;
+  }
 }

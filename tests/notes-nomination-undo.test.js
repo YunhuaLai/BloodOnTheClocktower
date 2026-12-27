@@ -131,7 +131,8 @@ test("whole-game screen lock works without a countdown and releases on exit", as
   });
   const device = {};
   Object.defineProperty(global,"navigator",{configurable:true,value:device});
-  assert.match(timers.renderTimers("", "test"), /不支持屏幕常亮/);
+  timers.openTimers("", "test");
+  assert.match(timers.renderTimerPanel(), /不支持屏幕常亮/);
   let locks = 0;
   device.wakeLock = {async request(kind) {
     assert.equal(kind,"screen");
@@ -654,12 +655,15 @@ test("clock uses absolute time, persists independently and only rings once after
   m.storage.set(key, JSON.stringify(saved));
   for (let i = 0; i < 2; i++) {
     timers.detachTimers();
-    timers.renderTimers("", g.id);
+    timers.openTimers("", g.id);
     timers.attachTimers();
   }
   assert.equal(rings, 1);
   timers.detachTimers();
-  assert.doesNotMatch(timers.renderTimers("other", g.id), /白天讨论 结束/);
+  timers.openTimers("", g.id);
+  assert.match(timers.renderTimerStrip(), /白天讨论 结束/, "in sight without opening the panel");
+  timers.openTimers("other", g.id);
+  assert.doesNotMatch(timers.renderTimerStrip(), /白天讨论 结束/);
   timers.detachTimers();
 
   // 同一局的两个标签页：到点的那个页面先看存着的，不盖掉另一个标签页改过的计时。
@@ -670,7 +674,7 @@ test("clock uses absolute time, persists independently and only rings once after
   window.clearInterval = () => {};
   const inOtherTab = (timer) => {
     m.storage.set(key, JSON.stringify({ day: { duration: 60, end: now + 60000, left: 0 } }));
-    timers.renderTimers("", g.id);
+    timers.openTimers("", g.id);
     timers.attachTimers();
     rings = 0;
     now += 30000;

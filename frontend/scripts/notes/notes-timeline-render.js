@@ -1,7 +1,7 @@
 import { renderReview } from "./notes-review.js";
 import { conversationEntries } from "./notes-conversations.js";
 import { countAliveForDay, countPlayersOnDay, findDeadVoteConflict, getDayAliveCount, getDayRecord, getDeadVoteConflicts, getExileThreshold, getNominationVoteStatuses, hasDayPublicSummary, isExileNomination, isNominationComplete, normalizeAliveCount, normalizeVoteSeats, resolveAutomaticDayExecution, resolveDayExecution, resolveDayExiles } from "./notes-day-records.js";
-import { newTimelineTypeOptions, state, timelineTypeOptions } from "../state.js";
+import { state, timelineTypeOptions } from "../state.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
 import { formatPhaseLabel, getMaxSeatNumber, getPlayerLabel, isTravellerPlayer } from "./notes-core.js";
 import { renderNightfallBar } from "./notes-storyteller-phase-bar.js";
@@ -9,7 +9,6 @@ import { cloneSuspectedRoles, onNotesSpaceChange } from "../notes-state.js";
 import { history } from "./notes-history.js";
 import { isStoryShielded } from "./notes-story-shield.js";
 import { renderBeyondWorldlineAnalysis } from "./notes-worldline-analysis.js";
-import { renderNotesSheet } from "./notes-sheet.js";
 import { isDeadVoterOnDay, isGhostVoteUsed } from "./notes-death.js";
 import { isVoting, renderVotes } from "../rooms/votes-state.js";
 
@@ -256,7 +255,7 @@ function renderNominationToggle(record, nomination, index, expanded, bodyId, vot
 }
 
 // A filled-in nomination folds to one tappable line ("提名 2 · 3号 → 5号 · 5 票"); open, it shows the
-// two seat pickers side by side, the vote chips, and a small 删除 in its head.
+// two seat pickers side by side, the vote chips, and 删除 at its end, far from the line that folds it again.
 function renderNominationRow(game, record, nomination, index, voteStatuses, conflicts) {
   const exile = isExileNomination(game, nomination);
   const nominationConflicts = exile ? [] : getNominationDeadVoteConflicts(conflicts, nomination);
@@ -268,28 +267,20 @@ function renderNominationRow(game, record, nomination, index, voteStatuses, conf
 
   if (!expanded) {
     return `
-      <article class="notes-nomination-row is-collapsed${exile ? " is-exile" : ""}">
+      <article class="notes-nomination-row is-collapsed${exile ? " is-exile" : ""}" data-nomination-card="${escapeHtml(nomination.id)}">
         ${renderNominationToggle(record, nomination, index, false, bodyId, voteStatuses.get(nomination.id), conflictTag)}
       </article>
     `;
   }
 
   return `
-    <article class="notes-nomination-row${exile ? " is-exile" : ""}">
+    <article class="notes-nomination-row${exile ? " is-exile" : ""}" data-nomination-card="${escapeHtml(nomination.id)}">
       <div class="notes-nomination-row-head">
         ${
           complete
             ? renderNominationToggle(record, nomination, index, true, bodyId, voteStatuses.get(nomination.id), conflictTag)
             : `<strong class="notes-nomination-title">提名 ${index + 1}<small class="notes-nomination-incomplete">待选被提名人</small><span class="notes-nomination-votecount">${voteCount} 票</span>${conflictTag}</strong>`
         }
-        <button
-          type="button"
-          class="note-icon-button notes-nomination-delete"
-          data-notes-action="delete-nomination"
-          data-day-number="${record.dayNumber}"
-          data-nomination-id="${escapeHtml(nomination.id)}"
-          aria-label="删除提名 ${index + 1}"
-        >删除</button>
       </div>
       <div class="notes-nomination-body" id="${bodyId}">
         <div class="notes-nomination-fields">
@@ -327,6 +318,14 @@ function renderNominationRow(game, record, nomination, index, voteStatuses, conf
           ${renderVoterGrid(game, nomination, record.dayNumber, conflicts, exile)}
           ${renderDeadVoteConflictNote(nominationConflicts)}
         </div>
+        <button
+          type="button"
+          class="note-icon-button notes-nomination-delete"
+          data-notes-action="delete-nomination"
+          data-day-number="${record.dayNumber}"
+          data-nomination-id="${escapeHtml(nomination.id)}"
+          aria-label="删除提名 ${index + 1}"
+        >删除这次提名</button>
       </div>
     </article>
   `;
@@ -467,43 +466,46 @@ function formatExecutionResult(result) {
   return `${result.seat}号${suffix}`;
 }
 
+// The result of the day in one line; what changes it by hand folds out from there.
 function renderExecutionOverride(game, record) {
   const result = resolveDayExecution(game, record);
   const autoResult = resolveAutomaticDayExecution(game, record);
 
   return `
     <div class="notes-execution-control">
-      <div>
-        <span>处决结果</span>
-        <strong>${keepTogether(escapeHtml(formatExecutionResult(result)))}</strong>
-        <small>${getDayAliveCount(game, record.dayNumber, record)} 人存活，票数门槛 ${result.threshold}；自动结算：${keepTogether(escapeHtml(formatExecutionResult(autoResult)))}</small>
-        ${
-          result.seat
-            ? `<label class="note-checkbox notes-execution-survived">
-                <input type="checkbox" data-focus-key="survived:${record.dayNumber}" data-day-executed-survived="${record.dayNumber}"${record.executedSurvived ? " checked" : ""} />
-                <span>被处决者未死亡（僵怖、和平主义者等）</span>
-              </label>`
-            : ""
-        }
-      </div>
-      <div class="notes-execution-inputs">
-      ${renderDayAliveCountSelect(game, record)}
-      <label class="note-field">
-        <span>手动更改</span>
-        <select data-focus-key="override:${record.dayNumber}" data-day-execution-override="${record.dayNumber}">
-          <option value=""${record.executionOverride ? "" : " selected"}>使用自动结算</option>
-          <option value="none"${record.executionOverride === "none" ? " selected" : ""}>无人处决</option>
-          ${game.players
-            // Travellers are exiled, never executed: not offered here (one already chosen stays listed).
-            .filter((player) => !isTravellerPlayer(player) || record.executionOverride === String(player.seat))
-            .map((player) => {
-              const seat = String(player.seat);
-              return `<option value="${seat}"${record.executionOverride === seat ? " selected" : ""}>${escapeHtml(getPlayerLabel(player, game))}</option>`;
-            })
-            .join("")}
-        </select>
-      </label>
-      </div>
+      <details class="notes-execution" data-details-key="execution:${record.dayNumber}">
+        <summary>
+          <span class="notes-execution-result"><span>处决结果</span><strong>${keepTogether(escapeHtml(formatExecutionResult(result)))}</strong></span>
+          <span class="notes-text-button">手动更改</span>
+        </summary>
+        <div class="notes-execution-inputs">
+          ${renderDayAliveCountSelect(game, record)}
+          <label class="note-field">
+            <span>手动更改</span>
+            <select data-focus-key="override:${record.dayNumber}" data-day-execution-override="${record.dayNumber}">
+              <option value=""${record.executionOverride ? "" : " selected"}>使用自动结算</option>
+              <option value="none"${record.executionOverride === "none" ? " selected" : ""}>无人处决</option>
+              ${game.players
+                // Travellers are exiled, never executed: not offered here (one already chosen stays listed).
+                .filter((player) => !isTravellerPlayer(player) || record.executionOverride === String(player.seat))
+                .map((player) => {
+                  const seat = String(player.seat);
+                  return `<option value="${seat}"${record.executionOverride === seat ? " selected" : ""}>${escapeHtml(getPlayerLabel(player, game))}</option>`;
+                })
+                .join("")}
+            </select>
+          </label>
+        </div>
+      </details>
+      <small>${getDayAliveCount(game, record.dayNumber, record)} 人存活，票数门槛 ${result.threshold}；自动结算：${keepTogether(escapeHtml(formatExecutionResult(autoResult)))}</small>
+      ${
+        result.seat
+          ? `<label class="note-checkbox notes-execution-survived">
+              <input type="checkbox" data-focus-key="survived:${record.dayNumber}" data-day-executed-survived="${record.dayNumber}"${record.executedSurvived ? " checked" : ""} />
+              <span>被处决者未死亡（僵怖、和平主义者等）</span>
+            </label>`
+          : ""
+      }
     </div>
   `;
 }
@@ -609,7 +611,8 @@ function renderNominationList(game, record, voteStatuses, conflicts) {
   return rows.length ? `<div class="notes-nomination-list">${rows.join("")}</div>` : "";
 }
 
-function renderDayRecordPanel(game, dayNumber, isPast) {
+/** `hasDock`: 新增提名 is at the foot of the screen (notes-shell.js); without that it stands here. */
+function renderDayRecordPanel(game, dayNumber, { isPast, hasDock }) {
   const record = getDayRecord(game, dayNumber, true);
   const voteStatuses = getNominationVoteStatuses(game, record);
   // Worked out once for the panel and handed to every card.
@@ -618,28 +621,23 @@ function renderDayRecordPanel(game, dayNumber, isPast) {
   // 新增提名 sits after the list (before the execution), so nominations can be noted one after
   // another without scrolling back up.
   return `
-    <section class="notes-detail-section notes-day-record-panel" id="notesDayRecordPanel">
+    <section class="notes-day-record-panel" id="notesDayRecordPanel">
       <div class="notes-day-record-header">
-        <div>
-          <p class="eyebrow">第 ${dayNumber} 天公开行动${isPast ? "（补记）" : ""}</p>
-          <h3>提名、投票与处决</h3>
-        </div>
-        ${
-          isPast
-            ? `<div class="notes-day-record-header-actions">
-                <button type="button" class="secondary-link" data-notes-action="close-day-record-editor">收起</button>
-              </div>`
-            : ""
-        }
+        <h2>提名、投票与处决<small>第 ${dayNumber} 天公开行动${isPast ? "（补记）" : ""}</small></h2>
+        ${isPast ? `<button type="button" class="notes-text-button" data-notes-action="close-day-record-editor">收起</button>` : ""}
       </div>
       ${renderNominationList(game, record, voteStatuses, conflicts)}
-      <button
-        type="button"
-        class="primary-link notes-nomination-add"
-        data-notes-action="add-nomination"
-        data-day-number="${dayNumber}"
-        data-focus-key="nomination-add:${dayNumber}"
-      >新增提名</button>
+      ${
+        hasDock
+          ? ""
+          : `<button
+              type="button"
+              class="notes-dock-button notes-nomination-add"
+              data-notes-action="add-nomination"
+              data-day-number="${dayNumber}"
+              data-focus-key="nomination-add:${dayNumber}"
+            >新增提名</button>`
+      }
       ${isPast ? "" : renderVotes(game, "panel")}
       ${renderExecutionOverride(game, record)}
       ${renderExileResults(game, record)}
@@ -674,34 +672,41 @@ function getEditingPastDay(game, pastDays) {
   return pastDays.includes(editDay) ? editDay : 0;
 }
 
-function renderPastDayPicker(game, pastDays, editingDay) {
-  if (!pastDays.length) {
-    return "";
-  }
-
-  return `
-    <label class="note-field notes-timeline-edit-day">
-      <span>补记或修改往日白天</span>
-      <select data-timeline-edit-day>
-        <option value=""${editingDay ? "" : " selected"}>选择一天的提名与处决…</option>
-        ${pastDays
-          .map((day) => {
-            const record = getDayRecord(game, day);
-            const count = record?.nominations.length || 0;
-            return `<option value="${day}"${editingDay === day ? " selected" : ""}>第 ${day} 天${count ? `（${count} 次提名）` : ""}</option>`;
-          })
-          .join("")}
-      </select>
-    </label>
-  `;
+/** The day whose nominations are on the page: a past one being filled in, else today. 0 at night. */
+export function getNominationDay(game) {
+  return getEditingPastDay(game, getPastDayNumbers(game)) || (game.phaseType === "day" ? Number(game.phaseNumber) || 1 : 0);
 }
 
-function renderComposeEntry(game) {
+/**
+ * The phases of the game in a row, up to the current one. A day before it opens its nominations, votes and execution to be
+ * filled in or changed; a night goes to its records, and is only there when it has some.
+ */
+function renderPhaseStrip(game, groups) {
+  const days = new Set(getPastDayNumbers(game));
+  const editingDay = getEditingPastDay(game, [...days]);
+  const current = { phaseType: game.phaseType, phaseNumber: Number(game.phaseNumber) || 1 };
+  const nights = groups.filter((group) => group.phaseType === "night" && group.count).map((group) => group.phaseNumber);
+  const phases = [
+    ...[...days].map((day) => ({ phaseType: "day", phaseNumber: day, isPicked: day === editingDay })),
+    ...nights.map((night) => ({ phaseType: "night", phaseNumber: night })),
+  ].filter((phase) => phase.phaseType !== current.phaseType || phase.phaseNumber !== current.phaseNumber);
+  phases.push({ ...current, isCurrent: true, isPicked: !editingDay });
+  if (phases.length < 2) return "";
+
+  const toChip = ({ phaseType, phaseNumber, isPicked = false, isCurrent = false }) => {
+    const name = formatPhaseLabel(phaseType, phaseNumber);
+    const count = phaseType === "day" ? getDayRecord(game, phaseNumber)?.nominations.length || 0 : 0;
+    const [action, label] = isCurrent
+      ? [`data-notes-action="close-day-record-editor"`, `${name}，当前阶段`]
+      : phaseType === "day"
+        ? [`data-notes-action="edit-day-record" data-day-number="${phaseNumber}"`, `补记或修改${name}的提名与处决${count ? `（${count} 次提名）` : ""}`]
+        : [`data-notes-action="show-timeline-group" data-phase-type="night" data-phase-number="${phaseNumber}"`, `看${name}的记录`];
+    return `<button type="button" class="notes-phase-chip${isCurrent ? " is-current" : ""}" ${action} data-focus-key="phase-chip:${phaseType}:${phaseNumber}" aria-pressed="${isPicked ? "true" : "false"}" aria-label="${escapeHtml(label)}">${escapeHtml(name)}</button>`;
+  };
   return `
-    <button type="button" class="notes-timeline-compose-card" data-notes-action="open-timeline-compose" data-sheet-trigger="timeline-compose" aria-haspopup="dialog">
-      <strong>+ 记一条信息</strong>
-      <span>记入 ${escapeHtml(formatPhaseLabel(game.phaseType, game.phaseNumber))}</span>
-    </button>
+    <div class="notes-phase-strip" role="group" aria-label="各个阶段的记录" data-scroll-key="phase-strip">
+      ${phases.sort((left, right) => getPhaseIndex(left.phaseType, left.phaseNumber) - getPhaseIndex(right.phaseType, right.phaseNumber)).map(toChip).join("")}
+    </div>
   `;
 }
 
@@ -710,32 +715,9 @@ function renderShieldedNotice() {
   return `
     <section class="story-privacy-shield">
       <strong>私密记录已隐藏</strong>
-      <p>技能记录、私人笔记和「记一条」在显示私密信息后恢复，公开的提名和处决照常记录。</p>
+      <p>技能记录、私人笔记和「记一条信息」在显示私密信息后恢复，公开的提名和处决照常记录。</p>
       <button type="button" class="secondary-link" data-notes-action="toggle-story-privacy">显示私密信息</button>
     </section>
-  `;
-}
-
-// The top of the tab follows the game's phase (set in the page header): during the day the
-// nomination / vote / execution panel, at night a prominent way to note what was learned.
-// A past day's panel replaces either while it is being filled in.
-function renderPhaseMainAction(game) {
-  const pastDays = getPastDayNumbers(game);
-  const editingDay = getEditingPastDay(game, pastDays);
-  let main = "";
-  if (editingDay) {
-    main = renderDayRecordPanel(game, editingDay, true);
-  } else if (game.phaseType === "day") {
-    main = renderDayRecordPanel(game, Number(game.phaseNumber) || 1, false) + renderNightfallBar(game);
-  } else if (!isStoryShielded(game)) {
-    main = renderComposeEntry(game);
-  }
-
-  return `
-    <div class="notes-timeline-main">
-      ${main}
-      ${renderPastDayPicker(game, pastDays, editingDay)}
-    </div>
   `;
 }
 
@@ -879,44 +861,47 @@ function isGroupOpenByDefault(game, group) {
   return group.index === current || group.index === current - 1;
 }
 
-function renderStructuredItem(item) {
+// One record: what kind it is on the left, what it says on the right.
+function renderEntry({ type, label, title = "", body, foot = "", className = "" }) {
   return `
-    <article class="timeline-entry timeline-entry--structured${item.isPublic ? " timeline-entry--public" : ""}">
-      <div class="timeline-entry-head">
-        <strong>
-          <span class="timeline-type timeline-type--${item.isPublic ? "public" : "ability"}">${escapeHtml(item.meta)}</span>
-          ${escapeHtml(item.title)}
-        </strong>
+    <article class="timeline-entry${className}">
+      <span class="timeline-type timeline-type--${escapeHtml(type)}">${escapeHtml(label)}</span>
+      <div class="timeline-entry-body">
+        ${title ? `<strong>${escapeHtml(title)}</strong>` : ""}
+        ${body}
+        ${foot}
       </div>
-      ${item.summary ? renderDayPublicSummary(item.summary, item.dayNumber) : `<p>${escapeHtml(item.text)}</p>`}
-      ${
-        item.isPublic
-          ? `<button type="button" class="note-icon-button" data-notes-action="edit-day-record" data-day-number="${item.dayNumber}">修改第 ${item.dayNumber} 天提名</button>`
-          : ""
-      }
     </article>
   `;
 }
 
+function renderStructuredItem(item) {
+  return renderEntry({
+    type: item.isPublic ? "public" : "ability",
+    label: item.meta,
+    title: item.title,
+    body: item.summary ? renderDayPublicSummary(item.summary, item.dayNumber) : `<p>${escapeHtml(item.text)}</p>`,
+    foot: item.isPublic
+      ? `<button type="button" class="notes-text-button" data-notes-action="edit-day-record" data-day-number="${item.dayNumber}">修改第 ${item.dayNumber} 天提名</button>`
+      : "",
+    className: ` timeline-entry--structured${item.isPublic ? " timeline-entry--public" : ""}`,
+  });
+}
+
 function renderFreeEntry(entry, showPhase) {
-  return `
-    <article class="timeline-entry">
-      <div class="timeline-entry-head">
-        <strong>
-          <span class="timeline-type timeline-type--${escapeHtml(entry.type)}">${escapeHtml(getTimelineTypeLabel(entry.type))}</span>
-          ${showPhase ? escapeHtml(entry.phase) : ""}
-        </strong>
-        <small>${escapeHtml(formatTimelineTime(entry.createdAt))}</small>
+  const time = formatTimelineTime(entry.createdAt);
+  return renderEntry({
+    type: entry.type,
+    label: getTimelineTypeLabel(entry.type),
+    title: showPhase ? entry.phase : "",
+    body: `<p>${escapeHtml(entry.text)}</p>`,
+    foot: `
+      <div class="timeline-entry-foot">
+        <small>${escapeHtml([time, entry.conversation ? "私人记录" : ""].filter(Boolean).join(" · "))}</small>
+        ${entry.conversation ? "" : `<button type="button" class="note-icon-button" data-notes-action="delete-timeline" data-entry-id="${escapeHtml(entry.id)}">删除</button>`}
       </div>
-      <p>${escapeHtml(entry.text)}</p>
-      ${entry.conversation ? '<small>私人记录</small>' : `<button
-        type="button"
-        class="note-icon-button"
-        data-notes-action="delete-timeline"
-        data-entry-id="${escapeHtml(entry.id)}"
-      >删除</button>`}
-    </article>
-  `;
+    `,
+  });
 }
 
 // Under the shield a group keeps only its public summary: abilities, conversations and free entries are the storyteller's.
@@ -931,17 +916,18 @@ function getShownTimelineGroups(game) {
   });
 }
 
-function renderTimelineGroups(game) {
-  const groups = getShownTimelineGroups(game).filter((group) => group.count);
+function renderTimelineGroups(game, allGroups) {
+  const groups = allGroups.filter((group) => group.count);
   if (!groups.length) {
     if (isStoryShielded(game)) {
       return "";
     }
-    return `<div class="empty-state notes-timeline-empty">还没有记录。夜里点「+ 记一条」记下信息，白天在上方记提名和投票。</div>`;
+    return `<div class="empty-state notes-timeline-empty">还没有记录。夜里点「记一条信息」记下信息，白天在上方记提名和投票。</div>`;
   }
 
   return `
     <div class="notes-timeline-groups">
+      <h2>记录</h2>
       ${groups
         .map((group) => {
           const key = `${game.id}:${group.key}`;
@@ -967,65 +953,21 @@ function renderTimelineGroups(game) {
   `;
 }
 
-function getTimelineDraft() {
-  const draft = state.notes?.ui?.timelineDraft || {};
-  const type = newTimelineTypeOptions.some((option) => option.value === draft.type) ? draft.type : "info";
-  return { type, text: String(draft.text || "") };
-}
-
-// "+ 记一条" opens this bottom sheet; what is typed lives in ui.timelineDraft, so a re-render never loses it.
-function renderComposeSheet(game) {
-  if (!state.notes?.ui?.timelineComposeOpen) {
-    return "";
-  }
-
-  const draft = getTimelineDraft();
-  const phaseLabel = formatPhaseLabel(game.phaseType, game.phaseNumber);
-  return renderNotesSheet({
-    id: "timeline-compose",
-    label: "记一条",
-    title: `记一条 · ${escapeHtml(phaseLabel)}`,
-    closeAction: "close-timeline-compose",
-    className: "notes-timeline-sheet",
-    body: `
-      <div class="notes-timeline-type-choices" role="radiogroup" aria-label="记录类型">
-        ${newTimelineTypeOptions
-          .map(
-            (option) => `
-              <label class="notes-timeline-type-choice">
-                <input type="radio" name="timelineType" value="${option.value}" data-timeline-draft="type"${draft.type === option.value ? " checked" : ""} />
-                <span>${escapeHtml(option.label)}</span>
-              </label>
-            `,
-          )
-          .join("")}
-      </div>
-      <label class="note-field">
-        <span>内容</span>
-        <textarea id="timelineText" rows="4" data-timeline-draft="text" data-sheet-autofocus placeholder="例如：3号说自己是共情者，得到 1">${escapeHtml(draft.text)}</textarea>
-      </label>
-      <button type="button" class="primary-link notes-timeline-submit" data-notes-action="add-timeline">记入 ${escapeHtml(phaseLabel)}</button>
-    `,
-  });
-}
-
-export function renderTimelineTab(game) {
-  if (isStoryShielded(game)) {
-    return `
-      <section class="notes-panel notes-timeline-panel">
-        ${renderShieldedNotice()}
-        ${renderPhaseMainAction(game)}
-        ${renderTimelineGroups(game)}
-      </section>
-    `;
-  }
-
+/**
+ * The 时间线 tab. During the day (the phase of the game, set in the bar) the nominations, votes and execution come first, or
+ * those of a past day while it is being filled in; then everything recorded, by phase.
+ */
+export function renderTimelineTab(game, { hasDock = true } = {}) {
+  const day = getNominationDay(game);
+  const isToday = game.phaseType === "day" && day === (Number(game.phaseNumber) || 1);
+  const groups = getShownTimelineGroups(game);
   return `
     <section class="notes-panel notes-timeline-panel">
-      ${renderPhaseMainAction(game)}
-      ${renderTimelineGroups(game)}
-      <button type="button" class="notes-timeline-fab" data-notes-action="open-timeline-compose" data-sheet-trigger="timeline-compose" aria-haspopup="dialog">+ 记一条</button>
-      ${renderComposeSheet(game)}
+      ${renderPhaseStrip(game, groups)}
+      ${isStoryShielded(game) ? renderShieldedNotice() : ""}
+      ${day ? renderDayRecordPanel(game, day, { isPast: !isToday, hasDock }) : ""}
+      ${isToday ? renderNightfallBar(game) : ""}
+      ${renderTimelineGroups(game, groups)}
     </section>
   `;
 }
@@ -1036,11 +978,8 @@ function renderSuspectedRoles(game) {
   const records = cloneSuspectedRoles(game.suspectedRoles);
 
   return `
-    <section class="notes-roleinfo-section notes-suspected-roles">
-      <div class="notes-roleinfo-section-header">
-        <strong>疑似存在角色</strong>
-        <small>${records.length ? `${records.length} 条` : "可添加"}</small>
-      </div>
+    <section class="notes-suspected-roles">
+      <h2>疑似存在角色<small>${records.length ? `${records.length} 条` : "可添加"}</small></h2>
       ${
         records.length
           ? `
@@ -1101,22 +1040,13 @@ function renderSuspectedRoles(game) {
 
 export function renderInferenceTab(game) {
   return `
-    <section class="notes-panel">
-      <div class="notes-panel-header">
-        <div>
-          <p class="eyebrow">推理</p>
-        </div>
-      </div>
-
-      ${renderReview(game,state)}
+    <section class="notes-panel notes-inference-panel">
       ${renderBeyondWorldlineAnalysis(game)}
+      ${renderReview(game,state)}
       ${renderSuspectedRoles(game)}
 
       <section class="notes-inference-memo">
-        <div class="notes-roleinfo-section-header">
-          <strong>我的备忘</strong>
-          <small>手写，不参与自动分析</small>
-        </div>
+        <h2>我的备忘<small>手写，不参与自动分析</small></h2>
         <div class="notes-form-grid">
           <label class="note-field note-field--wide">
             <span>当前局面</span>

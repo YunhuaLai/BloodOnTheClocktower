@@ -3,7 +3,7 @@ import { captureSummaries } from "./notes-phase-summary.js";
 import { applyRoster } from "./notes-roster.js";
 import { announceAchievements } from "../achievements/notify.js";
 import { getNotesSpaceId } from "../notes-state.js";
-import { acknowledgeLegacyNotesChange, clampNumber, clearLegacyNotesCopies, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, createLegacyCopiesBackup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getLegacyNotesCleanup, getDefaultTravellerJoinedDay, getNotesSpaceToken, getUnreadGames, importNotesBackup, previewNotesImport, markNotesSetupDraftEdited, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
+import { acknowledgeLegacyNotesChange, clampNumber, clearLegacyNotesCopies, cloneSuspectedRoles, closeNotesSheets, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, createLegacyCopiesBackup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getLegacyNotesCleanup, getDefaultTravellerJoinedDay, getNotesSpaceToken, getUnreadGames, importNotesBackup, previewNotesImport, markNotesSetupDraftEdited, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getGameScript, getSetupFabledRoleOptions, isFabledRole, isTravellerRole } from "../notes-claims.js";
 import { remapGameSeats } from "./notes-seat-remap.js";
 import { endMarks, settleMarks } from "./notes-storyteller-guide-marks.js";
@@ -539,7 +539,7 @@ export function updateTimelineDraft(field, value) {
   }
 }
 
-// Writes the "+ 记一条" draft as a free entry of the current phase, then closes the sheet.
+// Writes the note typed in 「记一条信息」 as a free entry of the current phase, then closes the sheet.
 export function addTimelineEntry() {
   const game = getActiveGame();
   const ui = ensureNotesState().ui;
@@ -567,7 +567,11 @@ export function addTimelineEntry() {
   });
   ui.timelineDraft = { type: "info", text: "" };
   ui.timelineDraftGameId = "";
-  ui.timelineComposeOpen = false;
+  ui.recordByLine = false;
+  // The button left the focus in the field (router.js), and Chrome reports a change for it once more as the page is drawn
+  // again: emptied, it does not bring the draft back.
+  if (textInput) textInput.value = "";
+  closeNotesSheets();
   revealTimelineGroup(game, game.phaseType, game.phaseNumber);
   saveNotesState();
   renderNotesPage();
@@ -1223,8 +1227,7 @@ export function openGameById(gameId) {
   notes.activeGameId = nextGame.id;
   notes.ui.selectedPlayerId = getSelectedPlayerIdForGame(nextGame);
   // The 时间线 sheet, its draft and the past-day editor belong to the game they were opened in.
-  notes.ui.timelineComposeOpen = false;
-  notes.ui.phasePickerOpen = false;
+  closeNotesSheets();
   if (notes.ui.timelineDraftGameId !== nextGame.id) {
     notes.ui.timelineDraft = { type: "info", text: "" };
     notes.ui.timelineDraftGameId = "";
@@ -1270,8 +1273,8 @@ export function toggleSavedGameSelection(notes, gameId, checked) {
   renderNotesPage();
 }
 
-export function selectAllSavedGames(notes) {
-  notes.ui.selectedSavedGameIds = notes.games.map((game) => game.id);
+export function selectAllSavedGames(notes, games = notes.games) {
+  notes.ui.selectedSavedGameIds = games.map((game) => game.id);
   renderNotesPage();
 }
 
@@ -1280,9 +1283,9 @@ export function clearSavedGameSelection(notes) {
   renderNotesPage();
 }
 
-export function deleteSavedGames(notes, gameIds, confirmMessage = "删除所选对局？") {
+export function deleteSavedGames(notes, gameIds, confirmMessage = "") {
   const ids = new Set(gameIds.filter(Boolean));
-  if (!ids.size || !window.confirm(confirmMessage)) {
+  if (!ids.size || !window.confirm(confirmMessage || `删除所选的 ${ids.size} 局？`)) {
     return;
   }
   finishPlayerEdit();
@@ -1291,6 +1294,7 @@ export function deleteSavedGames(notes, gameIds, confirmMessage = "删除所选�
   notes.ui.selectedSavedGameIds = (notes.ui.selectedSavedGameIds || []).filter(
     (id) => !ids.has(id),
   );
+  if (!notes.games.length) notes.ui.savedSelecting = false;
 
   if (!notes.games.length) {
     notes.activeGameId = "";

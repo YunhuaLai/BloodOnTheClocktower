@@ -181,8 +181,8 @@ test("a deal, a planned setup, a mark, nightfall and dawn, right after typing, a
     assert.equal(text(), typed, name);
     page.tap("undo");
     assert.equal(text(), untyped, name);
-    page.tap("redo");
-    page.tap("redo");
+    page.tapMore("redo");
+    page.tapMore("redo");
     assert.equal(text(), done, name);
   };
   plan("plan-generate");

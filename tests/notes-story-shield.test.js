@@ -48,18 +48,25 @@ test("the shield hides the storyteller's records in 时间线 and keeps the publ
   assert.match(page.app.innerHTML, /真技能/);
   assert.match(page.app.innerHTML, /机密笔记/);
   assert.match(page.app.innerHTML, /白天的机密/);
-  assert.match(page.app.innerHTML, /data-notes-action="open-timeline-compose"/);
+  assert.match(page.app.innerHTML, /data-notes-action="open-record"/);
+  page.tap("open-menu", "更多工具");
+  assert.match(page.app.innerHTML, /data-notes-action="open-record" data-menu-item/);
   assert.match(page.app.innerHTML, /data-notes-action="phase-replay"/);
 
   const shielded = await shield(page);
-  for (const phaseType of ["day", "night"]) {
-    game.phaseType = phaseType;
-    page.render();
-    const main = page.app.innerHTML.replace(/<datalist[\s\S]*?<\/datalist>/g, "");
-    assert.doesNotMatch(main, SECRET, phaseType);
-    assert.doesNotMatch(main, /open-timeline-compose|phase-replay|post-report|data-notes-action="settlement"/, phaseType);
-    assert.match(main, /处决结果/, "nominations and executions are public");
-    assert.match(main, /data-notes-action="toggle-story-privacy"/, "a way back");
+  // Also with 更多 open, or one of the sheets that can only be opened from it.
+  for (const menu of ["more", "record", "checklist", "room-roles", "swap", "timers", ""]) {
+    for (const phaseType of ["day", "night"]) {
+      game.phaseType = phaseType;
+      page.state.notes.ui.menu = menu;
+      page.render();
+      const main = page.app.innerHTML.replace(/<datalist[\s\S]*?<\/datalist>/g, "");
+      assert.doesNotMatch(main, SECRET, `${menu} ${phaseType}`);
+      assert.doesNotMatch(main, /open-record|phase-replay|post-report|data-notes-action="settlement"|待确认|data-kit/, `${menu} ${phaseType}`);
+      assert.match(main, /处决结果/, "nominations and executions are public");
+      assert.match(main, /data-notes-action="toggle-story-privacy"/, "a way back");
+      assert.equal(main.includes('role="dialog"'), !["", "record", "checklist"].includes(menu), menu);
+    }
   }
 
   page.tap("toggle-story-privacy");
@@ -72,7 +79,7 @@ test("the card names its button for what it does, and says where to cover the wh
   const card = () => page.app.innerHTML.match(/<section class="story-privacy-bar[\s\S]*?<\/section>/)[0];
   const button = () => page.buttons().find((item) => item.dataset.notesAction === "toggle-story-privacy").textContent;
   assert.match(card(), /要遮住整页，用右上角的防窥。/);
-  assert.ok(page.buttons().some((item) => item.dataset.notesAction === "privacy" && item.textContent === "防窥"), "which is there");
+  assert.ok(page.buttons().some((item) => item.dataset.notesAction === "privacy" && item.label === "防窥"), "which is there");
   assert.equal(button(), "隐藏私密信息");
   page.tap("toggle-story-privacy");
   assert.equal(button(), "显示私密信息");
@@ -92,7 +99,7 @@ test("a player's own game is never shielded, though it was as a storyteller's", 
   assert.equal(shielded(), true);
   await shield(page);
   Object.assign(game, { mode: "player", endedAt: "2026-12-23T01:00:00.000Z" });
-  page.state.notes.ui.activeTab = "timeline";
+  Object.assign(page.state.notes.ui, { activeTab: "timeline", menu: "more" });
   const shown = () => {
     page.render();
     return page.app.innerHTML;
@@ -112,12 +119,17 @@ test("after the game the shield also hides the ways to the settlement and the re
   const game = page.current();
   game.endedAt = "2026-12-23T01:00:00.000Z";
   page.render();
+  page.tap("open-menu", "更多工具");
   for (const action of ["post-report", "phase-replay", "settlement"]) {
     assert.ok(page.app.innerHTML.includes(`data-notes-action="${action}"`), action);
   }
   await shield(page);
-  page.render();
-  assert.doesNotMatch(page.app.innerHTML, /data-notes-action="(?:post-report|phase-replay|settlement)"/);
+  for (const menu of ["more", ""]) {
+    page.state.notes.ui.menu = menu;
+    page.render();
+    assert.doesNotMatch(page.app.innerHTML, /data-notes-action="(?:post-report|phase-replay|settlement)"/);
+    assert.equal(page.app.innerHTML.includes("私密信息隐藏时，复盘报告、历史回放和赛后结算也不显示。"), menu === "more", "and says why");
+  }
 });
 
 test("dealing again asks once the game is under way, and only then", async (t) => {
@@ -177,7 +189,7 @@ test("撤销 never lifts the shield, whatever tab it is tapped on, and turning t
     assert.equal(shielded(), true, activeTab);
     assert.doesNotMatch(page.app.innerHTML.replace(/<datalist[\s\S]*?<\/datalist>/g, ""), SECRET, activeTab);
     if (activeTab === "storyteller") assert.equal(page.current().storyteller.setupNotes, "", "it undoes the edit before the shield");
-    page.tap("redo");
+    page.tapMore("redo");
     assert.equal(shielded(), true, activeTab);
     assert.equal(page.current().storyteller.setupNotes, "机密备注");
   }

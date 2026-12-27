@@ -111,10 +111,11 @@ test("an old activeTab of overview lands on the 玩家 tab in the list view", as
   modules.shell.renderNotesPage();
   const html = modules.app.innerHTML;
   assert.equal(modules.state.notes.ui.activeTab, "players");
-  assert.ok(html.includes("notes-overview-list"), "list rows render");
-  assert.ok(!html.includes("player-roundtable-board"));
+  assert.ok(html.includes("notes-seat-list"), "list rows render");
+  assert.ok(!html.includes("notes-ring"));
   assert.match(html, /class="notes-tab active"[^>]*data-tab="players"/);
-  assert.match(html, /notes-player-view-option active"[^>]*data-view="list"/);
+  assert.match(html, /data-view="list"[^>]*aria-pressed="true"/);
+  assert.match(html, /data-view="table"[^>]*aria-pressed="false"/);
 
   // A tab switch without a target, or one still saying overview, goes to the same place.
   modules.actions.handleNotesAction(button("switch-tab", { tab: "overview" }));
@@ -130,8 +131,8 @@ test("the view preference defaults to list, is saved apart from game data and su
   openGame(first);
   first.actions.handleNotesAction(button("set-player-view", { view: "table" }));
   assert.equal(first.state.notes.ui.playerView, "table");
-  assert.ok(first.app.innerHTML.includes("player-roundtable-board"));
-  assert.ok(!first.app.innerHTML.includes("notes-overview-list"));
+  assert.ok(first.app.innerHTML.includes("notes-ring"));
+  assert.ok(!first.app.innerHTML.includes("notes-seat-list"));
   assert.deepEqual(JSON.parse(storage.get(first.stateModule.notesUiPrefsStorageKey)), { playerView: "table" });
   first.notes.saveNotesState({ immediate: true });
   const savedData = readStoredNotes(storage, first.stateModule.notesStorageKey);
@@ -186,7 +187,7 @@ test("both views open the same sheet, with no 保存 / 取消, and its edits are
   assert.ok(listButton, "list rows open the sheet");
   modules.actions.handleNotesAction(button("open-player", { playerId: listPlayer.id }));
   let html = modules.app.innerHTML;
-  assert.ok(html.includes("notes-overview-list"), "the list stays behind the sheet");
+  assert.ok(html.includes("notes-seat-list"), "the list stays behind the sheet");
   assert.match(html, new RegExp(`data-scroll-key="player-sheet:${listPlayer.id}"`));
   for (const action of ["save-player", "discard-player"]) {
     assert.ok(!html.includes(`data-notes-action="${action}"`), `no ${action} button`);
@@ -210,15 +211,18 @@ test("both views open the same sheet, with no 保存 / 取消, and its edits are
   modules.actions.handleNotesAction(button("close-player-sheet", { playerId: listPlayer.id }));
   assert.equal(modules.state.notes.ui.playerSheetOpen, false);
 
-  // Roundtable view: same sheet markup.
+  // Roundtable view: the first tap picks the seat, which shows what is asked most often under the ring; a second one, or
+  // 详情, opens the same sheet.
   modules.actions.handleNotesAction(button("set-player-view", { view: "table" }));
-  assert.match(
-    modules.app.innerHTML,
-    new RegExp(`player-roundtable-seat[^"]*"[^>]*data-notes-action="open-player"\\s+data-player-id="${tablePlayer.id}"`),
-  );
+  const seatAction = (action) => new RegExp(`notes-ring-seat[^"]*"[^>]*data-notes-action="${action}"\\s+data-player-id="${tablePlayer.id}"`);
+  assert.match(modules.app.innerHTML, seatAction("select-seat"));
+  modules.actions.handleNotesAction(button("select-seat", { playerId: tablePlayer.id }));
+  assert.match(modules.app.innerHTML, seatAction("open-player"));
+  assert.match(modules.app.innerHTML, new RegExp(`data-notes-action="open-player"\\s+data-player-id="${tablePlayer.id}"[^>]*>详情<`));
+  assert.equal(modules.state.notes.ui.playerSheetOpen, false);
   modules.actions.handleNotesAction(button("open-player", { playerId: tablePlayer.id }));
   html = modules.app.innerHTML;
-  assert.ok(html.includes("player-roundtable-board"));
+  assert.ok(html.includes("notes-ring"));
   assert.match(html, new RegExp(`data-scroll-key="player-sheet:${tablePlayer.id}"`));
   assert.ok(!html.includes('data-notes-action="save-player"'));
   modules.actions.handleNotesAction(button("cycle-player-field", { playerId: tablePlayer.id, field: "alignment" }));
@@ -238,20 +242,23 @@ test("the seat and script sheets are the shared one: a dialog that names its way
   assert.match(html, /data-notes-action="close-player-sheet"[^>]*data-sheet-close\s+data-sheet-autofocus\s*>完成</);
   assert.equal(html.match(/data-sheet-close/g).length, 1);
   const waysIn = (markup) => [...markup.matchAll(/<button[^>]*data-notes-action="open-player"[^>]*>/g)].map(([tag]) => tag);
-  assert.equal(waysIn(html).length, 3 * 7);
+  // The number and the line under the claim, which is there once there is something to say.
+  assert.equal(waysIn(html).length, 7 + 1);
   assert.ok(waysIn(html).every((tag) => /data-sheet-trigger="player"\s+aria-haspopup="dialog"/.test(tag)));
 
   modules.actions.handleNotesAction(button("close-player-sheet"));
-  modules.actions.handleNotesAction(button("toggle-script-sheet"));
+  modules.actions.handleNotesAction(button("open-menu", { menu: "script" }));
   html = modules.app.innerHTML;
   assert.match(html, /data-notes-sheet="script" role="dialog" aria-modal="true" aria-label="当前剧本角色"/);
-  assert.match(html, /data-notes-action="close-script-sheet"[^>]*data-sheet-close\s+data-sheet-autofocus\s*>关闭</);
-  assert.match(html, /data-notes-action="toggle-script-sheet"\s+data-sheet-trigger="script"/);
-  modules.actions.handleNotesAction(button("close-script-sheet"));
+  assert.match(html, /data-notes-action="close-menu" data-sheet-close aria-label="收起"/);
+  assert.equal(html.match(/data-sheet-close/g).length, 1);
+  modules.actions.handleNotesAction(button("close-menu"));
   assert.ok(!modules.app.innerHTML.includes("data-notes-sheet"));
+  assert.match(modules.app.innerHTML, /data-notes-action="open-menu"[^>]*data-menu="more"[^>]*data-sheet-trigger="more"/);
 
   modules.actions.handleNotesAction(button("set-player-view", { view: "table" }));
-  assert.equal(waysIn(modules.app.innerHTML).length, 7);
+  modules.actions.handleNotesAction(button("select-seat", { playerId: game.players[1].id }));
+  assert.equal(waysIn(modules.app.innerHTML).length, 2, "the picked seat and 详情");
   assert.ok(waysIn(modules.app.innerHTML).every((tag) => tag.includes('data-sheet-trigger="player"')));
 });
 
@@ -264,9 +271,7 @@ test("the game page has no <main> of its own inside the page's, and the list's b
   assert.ok(!modules.app.innerHTML.includes("<main"));
 
   modules.actions.handleNotesAction(button("go-home"));
-  for (const label of ["选择", "加星", "分享", "删除"]) {
-    assert.ok(modules.app.innerHTML.includes(`aria-label="${label}「周五 &lt;3」"`), label);
-  }
+  assert.ok(modules.app.innerHTML.includes('aria-label="加星「周五 &lt;3」"'));
   game.favorite = true;
   modules.shell.renderNotesPage();
   assert.ok(modules.app.innerHTML.includes('aria-label="取消星标「周五 &lt;3」"'));
@@ -279,16 +284,15 @@ test("roundtable seats show the claim, judgement and death instead of only 未�
   Object.assign(game.players[1], { claim: "", alignment: "good" });
   modules.state.notes.ui.playerView = "table";
   modules.shell.renderNotesPage();
-  const seats = modules.app.innerHTML.split("player-roundtable-seat story-grimoire-seat--").slice(1);
+  const seats = modules.app.innerHTML.split('class="notes-dial-seat notes-ring-seat').slice(1);
   assert.equal(seats.length, 7);
-  assert.match(seats[0], /player-roundtable-seat--judgement-evil is-dead/);
-  assert.match(seats[0], /<strong class="">洗衣妇<\/strong>/);
-  assert.match(seats[0], /<span class="player-seat-flags"><b>坏<\/b><b>[^<]+<\/b><\/span>/);
+  assert.match(seats[0], /^ is-dead"/);
+  assert.match(seats[0], /<span>洗衣妇<\/span>/);
+  assert.match(seats[0], /<small class="notes-ring-badges"><b data-judgement="evil">坏<\/b><b>[^<]+<\/b><\/small>/);
   assert.match(seats[0], /aria-label="[^"]*自称洗衣妇[^"]*判断坏/);
-  assert.match(seats[1], /player-roundtable-seat--judgement-good has-flags"/);
-  assert.match(seats[1], /<b>好<\/b>/);
-  assert.ok(!modules.app.innerHTML.includes("未声明</strong>"));
-  assert.ok(!seats[2].includes("player-seat-flags"), "nothing to flag on an untouched seat");
+  assert.match(seats[1], /<span>未自称<\/span>/);
+  assert.match(seats[1], /<b data-judgement="good">好<\/b>/);
+  assert.ok(!seats[2].includes("notes-ring-badges"), "nothing to flag on an untouched seat");
 });
 
 test("repeated edits in one sheet session write one timeline entry; untouched sessions write none", async (t) => {
@@ -381,8 +385,11 @@ test("storyteller games keep their two tabs and inline saving without timeline e
   modules.shell.renderNotesPage();
   let html = modules.app.innerHTML;
   assert.deepEqual(tabValues(html), ["storyteller", "timeline"]);
-  assert.ok(!html.includes("notes-player-view-switch"));
-  assert.ok(!html.includes('data-notes-action="toggle-script-sheet"'));
+  assert.ok(!html.includes('data-notes-action="set-player-view"'));
+  modules.actions.handleNotesAction(button("open-menu", { menu: "more" }));
+  assert.ok(modules.app.innerHTML.includes('data-notes-sheet="more"'));
+  assert.ok(!modules.app.innerHTML.includes('data-menu="script"'), "the script's sheet marks what is seen of the true roles");
+  modules.actions.handleNotesAction(button("close-menu"));
 
   // An old "overview" / "players" tab value still shows the 说书人 tab for a storyteller game.
   for (const tab of ["overview", "players"]) {
@@ -465,7 +472,7 @@ test("an imported old backup opens on the 玩家 tab list view", async (t) => {
   modules.actions.handleNotesAction(button("open-game", { gameId: game.id }));
   assert.equal(modules.state.notes.ui.screen, "game");
   const html = modules.app.innerHTML;
-  assert.ok(html.includes("notes-overview-list"));
+  assert.ok(html.includes("notes-seat-list"));
   assert.match(html, /value="洗衣妇"/);
   assert.equal(game.timeline[0].text, "旧记录");
 

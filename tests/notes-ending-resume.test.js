@@ -114,7 +114,10 @@ test("停在走过的旧阶段时结束再继续：旧阶段的快照和手动�
 
 test("结束后手动修正过的判断，继续并进入下一阶段后还在，新的死亡也在", async (t) => {
   const table = await openGame(t, "player");
-  const offersCorrection = () => table.device.app.innerHTML.includes('data-notes-action="correct-history"');
+  const offersCorrection = () => {
+    table.tap("open-menu", { menu: "more" });
+    return table.device.app.innerHTML.includes('data-notes-action="correct-history"');
+  };
   table.end();
   Object.assign(table.game.players[1], { alignment: "evil", tags: ["可疑"], notes: "手动修正" });
   assert.ok(offersCorrection());

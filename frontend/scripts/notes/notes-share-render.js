@@ -6,6 +6,7 @@ import { ensureNotesState, getNotesSpaceId } from "../notes-state.js";
 import { app, noteModeOptions } from "../state.js";
 import { renderThemeToggle } from "../theme.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
+import { renderPageBar } from "./notes-chrome.js";
 import { formatPhaseLabel, getTotalPlayerCount, getTravellerPlayers } from "./notes-core.js";
 import { renderNotesSheet } from "./notes-sheet.js";
 import { getIncomingShare, getSharePanelState, SHARE_TTL_DAYS } from "./notes-share.js";
@@ -71,7 +72,8 @@ function renderFileOptions(lead) {
   `;
 }
 
-const FILE_LEAD = "也可以把对局文件发给对方：对方在「对局房间」点「导入备份」选这个文件即可。";
+const IMPORT_HOW = "对方打开「对局」页，点右上角的「⋯」，再点「导入备份」选这个文件即可。";
+const FILE_LEAD = `也可以把对局文件发给对方：${IMPORT_HOW}`;
 
 function renderNotice(panel) {
   return panel.notice ? `<p class="notes-share-notice" role="status">${escapeHtml(panel.notice)}</p>` : "";
@@ -123,14 +125,14 @@ function renderSharePanelBody(panel) {
 
   let body;
   if (!panel.configured) {
-    body = renderFileOptions("把对局文件发给对方：对方在「对局房间」点「导入备份」选这个文件即可。");
+    body = renderFileOptions(`把对局文件发给对方：${IMPORT_HOW}`);
   } else if (!panel.signedIn) {
     body = `
       <p class="notes-share-text">登录云同步后，可以生成一个链接发给别人（对方不用登录）。</p>
       <div class="notes-share-actions">
         <button type="button" class="secondary-link" data-notes-action="share-sign-in">去登录云同步</button>
       </div>
-      ${renderFileOptions("不登录也可以把对局文件发给对方：对方在「对局房间」点「导入备份」选这个文件即可。")}
+      ${renderFileOptions(`不登录也可以把对局文件发给对方：${IMPORT_HOW}`)}
       ${renderNotice(panel)}
     `;
   } else {
@@ -275,7 +277,7 @@ function renderReceiveBody(share) {
       <p class="notes-share-error" role="alert">${escapeHtml(share.error)}</p>
       <div class="notes-share-actions notes-share-receive-actions">
         ${share.retryable ? `<button type="button" class="primary-link" data-notes-action="share-retry-load">重试</button>` : ""}
-        <button type="button" class="secondary-link" data-notes-action="share-cancel">返回对局房间</button>
+        <button type="button" class="secondary-link" data-notes-action="share-cancel">返回对局列表</button>
       </div>
     `;
   }
@@ -288,15 +290,13 @@ export function renderShareReceivePage() {
   document.title = "收到的对局 · 对局房间";
   app.innerHTML = `
     <section class="notes-home notes-share-receive">
-      <div class="notes-home-panel">
-        <div class="notes-home-top">
-          <h1>收到的对局</h1>
-          <div class="notes-home-links">
-            ${renderThemeToggle("notes-theme-toggle")}
-          </div>
-        </div>
-        <div class="notes-share-receive-body">${renderReceiveBody(share)}</div>
-      </div>
+      ${renderPageBar({
+        title: "收到的对局",
+        back: "share-cancel",
+        backLabel: "返回对局列表",
+        actions: renderThemeToggle("notes-theme-toggle"),
+      })}
+      <div class="notes-share-receive-body">${renderReceiveBody(share)}</div>
     </section>
   `;
 }

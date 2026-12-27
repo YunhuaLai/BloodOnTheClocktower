@@ -8,6 +8,7 @@ import {
   ensurePlayerDraftForId,
   finishPlayerEdit,
   persistPlayerDraft,
+  setPlayerFieldStep,
 } from "./notes-player-actions.js";
 import { noteSheetTrigger } from "./notes-sheet.js";
 import { renderNotesPage } from "./notes-shell.js";
@@ -33,6 +34,7 @@ export function handlePlayerUiAction(action, button, notes) {
       beginPlayerEdit(playerId);
     }
     notes.ui.selectedPlayerId = playerId;
+    notes.ui.ringPlayerId = playerId;
     notes.ui.activeTab = "players";
     notes.ui.playerSheetOpen = true;
     noteSheetTrigger("player", button);
@@ -54,6 +56,13 @@ export function handlePlayerUiAction(action, button, notes) {
     return true;
   }
 
+  // On the ring: the seat's own fields come under it.
+  if (action === "select-seat") {
+    notes.ui.ringPlayerId = button.dataset.playerId || "";
+    renderNotesPage();
+    return true;
+  }
+
   if (action === "toggle-ability-text") {
     notes.ui.abilityTextExpanded = !notes.ui.abilityTextExpanded;
     renderNotesPage();
@@ -63,6 +72,14 @@ export function handlePlayerUiAction(action, button, notes) {
   if (action === "cycle-player-field") {
     cyclePlayerFieldValue(button.dataset.playerId, button.dataset.field);
     persistPlayerDraft(button.dataset.playerId);
+    renderNotesPage();
+    return true;
+  }
+
+  // The same field with all its values in sight: one tap sets it.
+  if (action === "set-player-field") {
+    const { playerId, field, value } = button.dataset;
+    if (setPlayerFieldStep(playerId, field, value)) persistPlayerDraft(playerId);
     renderNotesPage();
     return true;
   }

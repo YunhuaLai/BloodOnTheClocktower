@@ -4,11 +4,32 @@
 
 ## 模块和说书人页
 
-- 文件按 `*-render.js`（渲染）/ `*-actions.js`（交互）拆分
+- 文件按 `*-render.js`（渲染）/ `*-actions.js`（交互）拆分：
+  - 对局大厅 `notes-home-render.js`，创建对局 `notes-setup-render.js`，对局里面由 `notes-shell.js` 拼起来
+  - 对局里面：顶栏 `notes-game-bar.js`，「更多」和它打开的弹层 `notes-game-menu.js`，列表和圆桌 `notes-seats-render.js`，座位弹层 `notes-player-render.js`，「记一条信息」 `notes-record-render.js` / `notes-record-actions.js`
+  - 共用的小零件（图标按钮、分段、顶上一行、菜单里的一格和一行）在 `notes-chrome.js`，圆盘在 `notes-dial.js`
 - 说书人相关在 `notes-storyteller-*.js`
 - 夜间向导是 `notes-storyteller-guide.js`（一步一屏，字段写进同一份技能记录，`storyteller.nights` 只存步骤状态、手改的告知和手写目标），夜序在 `notes-storyteller-night-order.js`，一键入夜 / 天亮条在 `notes-storyteller-phase-bar.js`
 - 「说书人」页先放什么（分配身份、夜间向导或白天条）、座位的编辑区在旁边还是用弹层，由 `notes-storyteller-view.js` 决定，只记在 `state.notes.ui` 里，不随对局保存
 - 「可能分出胜负」的提示由 `notes-storyteller-ending.js` 判断（只提示，不自动结束），恶魔死后由谁接任（小恶魔那一步和这条提示里的按钮）在 `notes-storyteller-succession.js`，按 `demon_succession` 判断，赛后结算的预填在 `replay/settlement-prefill.js`，开局身份从首夜记录查（`notes-storyteller-identity.js`），查不到就留空
+
+## 对局里面怎么放
+
+- 顶栏只有一行：返回、撤销、阶段、遮挡、更多。不是随时要用的工具放进「更多」，不要在座位上面再加一行。两种模式共用这一行和「更多」
+- 「更多」和它打开的弹层都看 `ui.menu`，按钮用 `open-menu` 加 `data-menu`。选了就该离开菜单的一项带 `data-menu-item`（`renderTile`、`renderMenuRow` 自带），先关上弹层再执行
+- **说书人隐藏私密信息时**（`isStoryShielded`），「更多」、它打开的弹层和时间线都不能出现真实身份或笔记，新加的入口要自己判断，并加进 `tests/notes-story-shield.test.js`
+- **常用操作的点按次数不能变多**：下一阶段、撤销、醉/毒 1 下，好坏和死亡从 1 下起，自称点一下就能打字，记占卜师的一晚 6 下，新增提名 1 下、再选两个座位、每票 1 下。所以列表的每一行直接带着自称、醉/毒、状态和判断，不要为了省地方收进弹层
+- 「记一条信息」和座位弹层是同一份填写项（`notes-role-info-panel.js`）和同一套保存函数，存下来必须一样，`tests/notes-record-sheet.test.js` 拿整局内容对照。只改一边就会对不上
+- 圆桌、创建页的座位和推理的占比是同一个圆盘：座位写 `data-seat-angle`、圆盘写 `data-seat-count`，画完由 `applySeatAngles` 设 `--seat-angle`、`--seat-x`、`--seat-y`。标记往圆心一侧挂，20 个座位时才不会盖住旁边的人
+- 顶栏的高度会变（计时条、存不下的警告）。要停在它下面的，`scroll-margin-top` 用 `--game-bar-height` 算，不要写死；它由 `notes-shell.js` 量出来，画完和高度变了都会更新
+- 自己能滚动的框要带 `data-scroll-key`，不然每次重画都回到最上面
+- 底部按钮条（`renderDock`）按时间出现：玩家和时间线页上有「记一条信息」，白天多一个「新增提名」，推理页没有
+- 1200px 以上（`isSplitLayout`，说书人除外）左右分栏，右边显示「时间线」还是「推理」由 `notes-shell.js` 记着；没有放第三栏列世界，是因为那样每改一处都要重算一次
+
+## 正在打字时的按钮和重画
+
+- 正在填一个输入框时，对局页的按钮不抢走它的焦点，手机键盘不会收起来：按钮所在的框写在 `router.js` 的 `mousedown` 那一条里，新加一块按钮时加进去。没在填的时候不要拦：浏览器会把那次点按当成键盘操作，弹层一打开就给关闭按钮画上一圈焦点框
+- 所以按下按钮时，那个输入框还没报过「改完了」。重画把它换掉的一瞬间 Chrome 会补报一次，**清空草稿的动作要把输入框本身也清空**（`addTimelineEntry`、`finishBrief`），不然刚清掉的字又被写回去
 
 ## 改名字的输入框
 
@@ -20,11 +41,20 @@
 
 ## 页头和导航
 
-- 只有对局列表显示站点的页头和底部导航；对局里面、遮挡笔记、创建对局和收到的对局都不显示，由 `renderNotesPage` 每次画的时候设（`setSiteNav`，见 `docs/pages.md`）。这些画面要有自己的返回
+- 只有对局列表显示站点的导航（手机上页头那一行让给它自己的标题和搜索）；对局里面、遮挡笔记、创建对局和收到的对局都不显示，由 `renderNotesPage` 每次画的时候设（`setSiteNav`，见 `docs/pages.md`）。这些画面要有自己的返回
+- 直接用网址打开时，画出来之前按 `page-routes.js` 的 `isNotesScreen` 定，不然导航会先闪一下。新加一种用网址打开的画面，写进 `isNotesScreen` 和 `tests/notes-back.test.js` 的表
+
+## 连点两下
+
+- 一下点按换掉了整屏（打开一局、回列表、换页、列表和圆桌、创建、遮挡），同一处的第二下会落在新画出来的按钮上，不小心改了对局。`double-tap.js` 把换屏后 350 毫秒里、同一处的那一下拦掉；点别处、键盘和读屏软件触发的点击照常算
+- 什么算换屏由 `notes-shell.js` 的 `noteView` 看。新加一种整屏的画面，把它写进去；特意连着点的（换阶段、撤销）不能算
+- 按钮还在原处、连点会做两遍的事（新增提名），做完自己调 `markNewScreen`
+- 夜间向导和白天条是另一套（`notes-storyteller-tap-guard.js`）：那里换了一步以后，点哪里都先不算
 
 ## 弹层和返回键
 
 - 弹层一律用 `notes-sheet.js` 的 `renderNotesSheet`（标题栏自己画的传 `head`，关闭按钮必须带 `data-sheet-close`；打开它的按钮带 `data-sheet-trigger`，点按时调 `noteSheetTrigger`），焦点、Esc、背景锁定、重画后保住正在填的那一栏都由它管。
+- 关掉弹层用 `notes-state.js` 的 `closeNotesSheets`，新弹层的开关也写进去：开新弹层、换对局、回列表都靠它。从一个弹层里打开另一个时，关上后焦点回到最初那个按钮
 - 手机返回键在 `notes-back.js`：依次关对话框、弹层、回对局列表，最后才离开。
 - 它在每次重画后和 `<dialog>` 开关时数一数开着几层，自己补上或退掉历史记录，所以新的弹层、对话框不用登记，也不要自己 `pushState`；`history.state` 只放两个数字，**不能放对局内容、编号或令牌**
 
@@ -53,3 +83,8 @@
 
 - 世界线推理（`frontend/scripts/deduction/`）在笔记页里由浏览器的模块 Web Worker 运行，`POST /api/deduction/analyze` 复用同一份代码作为回退（在 `worker_threads` 里单并发排队，见 `backend/deduction-queue.js`）
 - `frontend/scripts/notes/notes-analysis-client.js` / `notes-analysis-worker.js`：分析的 Worker 客户端（缓存、取消过期分析、回退到 API）
+
+## 测试
+
+- 点得到按钮、画面和存储都要看的测试用 `tests/fixtures/notes-dom.js` 的 `openNotesDom`：在假 DOM 里打开真的对局页，按文字或名字找按钮，经 `routes/notes.js` 点按和输入，按钮不在页面上就会失败；`stored()` 取整局内容（去掉时间，新编号按先后重排），`restart()` 从同一个开头再来一遍
+- 说书人的页面用 `tests/fixtures/guide-page.js` 的 `openGuide`，「更多」里的按钮用 `tapMore`

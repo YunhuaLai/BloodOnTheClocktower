@@ -196,8 +196,16 @@ test("撤销 and the buttons next to a typed name leave the focus in the field: 
     listeners.mousedown({ target, preventDefault: () => { kept = true; } });
     return kept;
   };
-  for (const selector of ['[data-notes-action="undo"]', ".notes-overview-row button", ".notes-player-sheet button"]) assert.equal(isKept(selector), true, selector);
-  assert.equal(isKept('[data-notes-action="go-home"]'), false);
+  const next = [".notes-game-bar button", ".notes-dock button", ".notes-seat-row button", ".notes-seat-panel button", ".notes-player-sheet button", ".notes-record-sheet button"];
+  const focus = (tag) => { document.activeElement = { matches: (selector) => selector.split(", ").includes(tag) }; };
+  for (const field of ["input", "textarea", "select"]) {
+    focus(field);
+    for (const selector of next) assert.equal(isKept(selector), true, `${field}: ${selector}`);
+    assert.equal(isKept('[data-notes-action="go-home"]'), false);
+  }
+  // With nothing typed in, the button takes the focus itself, so that the sheet it opens does not draw a keyboard's ring.
+  focus("button");
+  for (const selector of next) assert.equal(isKept(selector), false, selector);
 });
 
 test("a notes module that cannot be loaded gives a Chinese message and a way back, not a blank page", async (t) => {

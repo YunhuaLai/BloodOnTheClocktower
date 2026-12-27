@@ -17,6 +17,10 @@
 - 从对局的「分享」或「多人房间」去登录，光标直接在邮箱框里，左上角的返回回到那一局；填完邮箱按回车，接着就能输验证码。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
 - 从好友页去登录，登录后按一次返回就能离开。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
 - 保存昵称和签名的时候，如果在别的标签页换了账号，不会写到新账号上。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
+- 连点两下打开一局时，不会再顺手改掉里面座位的醉/毒或状态；换到别的一页、返回列表时也一样。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
+- 连点两下「新增提名」只加一条，不再多出一条空的。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
+- 计时器在走时，换到时间线、推理或夜间向导的下一步，开头不会被计时那一条盖住。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
+- 批量删除对局时，确认框写明要删几局；全选以后再搜索，按钮上的数目跟着变。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
 
 ## 2026-12-27
 
@@ -30,6 +34,8 @@
 - 角色页和板子页的右上角可以收藏，和目录里是同一份；术语目录可以搜索。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 - 每日推理可以直接在圆桌上标：点一个座位看他说了什么，再标成善良、爪牙或恶魔；想一次看完所有人的话就换成列表，标记两边共用，电脑上两种并排。[#196](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/196)
 - 自制剧本的菜单里可以「清空」，正在拼的还没有保存过时先问一句。[#199](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/199)
+- 对局列表可以搜索：按局名、剧本和玩家名字找。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
+- 对局页加「记一条信息」：选谁说的、哪一晚，直接填他的技能结果；速记和文字记录也在这里。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
 
 **改进**
 
@@ -51,6 +57,11 @@
 - 「我的」重新排过：最上面是昵称和三个数，下面一行一项；账号和同步、好友、详细统计、成就、角色图鉴、常用玩家、对局备份、本机存储各是单独一屏，返回时还在原来的位置。[#196](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/196)
 - 隐私政策和使用条款改成先说重点，其余每节一行，点开看；正文没有改。[#196](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/196)
 - 板子页的介绍里写着一共有多少个角色；读屏软件能读出夜序里每个角色的类型。[#199](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/199)
+- 对局页顶上收成一行：返回、撤销、阶段、防窥和「更多」。重做、计时器、待确认、剧本、分享、结束对局等都在「更多」里，座位一打开就看得到。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
+- 玩家的列表和圆桌重新排过：列表每一行直接改自称、醉/毒、状态和判断，点座位看全部记录；圆桌最多排 20 个座位，点座位在下面直接改。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
+- 座位里的判断、状态和醉/毒一下就能选中，不用一个个点过去。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
+- 对局大厅改成一行一局，创建对局用圆盘选人数和自己的座位。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
+- 电脑上的对局页分成列表、圆桌、时间线和推理三栏。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
 
 **修复**
 
@@ -69,6 +80,7 @@
 - 首页点开「规则速览」，卡片下面不再多出一截空白；还没有录入角色的草稿板子，手机上写明「0 个已录入角色」。[#199](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/199)
 - 网慢时，板子页的夜序补上说明，手机上正在看的一行不再往下跳。[#199](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/199)
 - 网站更新后，还开着的旧页面不会再删掉新页面存下的标题字体。[#199](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/199)
+- 直接打开一局对局、创建对局或别人分享的对局时，页头和底部导航不再先闪一下；网慢时先看到的是返回和「正在加载资料」。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
 
 ## 2026-12-26
 

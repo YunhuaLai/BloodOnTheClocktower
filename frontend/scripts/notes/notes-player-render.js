@@ -1,23 +1,24 @@
 import { renderConversations } from "./notes-conversations.js";
 import { renderClaims } from "./notes-claim-history.js";
 import { renderFacts } from "./notes-fact-controls.js";
-import { renderHistory } from "./notes-history.js";
+import { renderIconButton } from "./notes-chrome.js";
+import { icon } from "../icons.js";
 import { getClaimPickerHint, getGameScript, isCustomRoleGame, isFreeRoleGame } from "../notes-claims.js";
 import { getDraftOrPlayer } from "../notes-state.js";
-import { noteAlignmentOptions, noteConditionOptions, noteStatusOptions, noteTagOptions, typeLabels } from "../state.js";
-import { escapeHtml, getOptionLabel, renderSelectOptions } from "../utils.js";
-import { formatPhaseLabel, getAliveCount, getSeatLabel, getTotalPlayerCount, isOwnSeat, isTravellerPlayer } from "./notes-core.js";
+import { noteAlignmentOptions, noteTagOptions } from "../state.js";
+import { escapeHtml, renderSelectOptions } from "../utils.js";
+import { getSeatLabel, isOwnSeat, isTravellerPlayer } from "./notes-core.js";
 import { getClaimedRole } from "./notes-role-info.js";
 import { renderRoleInfoInputs } from "./notes-role-info-panel.js";
 import { renderAcquiredAbilities } from "./notes-acquired-render.js";
 import { getShownAlignment } from "./notes-overlay-role.js";
-import { getDeathBadge, isGhostVoteUsed } from "./notes-death.js";
+import { getDeathBadge } from "./notes-death.js";
+import { getFieldStep } from "./notes-player-steps.js";
 import { renderDeathEditor } from "./notes-death-render.js";
 import { renderNotesSheet } from "./notes-sheet.js";
 
-// A player's tags in the quick-tag order (not the order they were tapped), so the marker line and the
-// seat badges read the same every time.
-function getOrderedTagOptions(player) {
+// A player's tags in the quick-tag order (not the order they were tapped), so they read the same in every place.
+export function getOrderedTagOptions(player) {
   const tags = new Set(player.tags || []);
   return noteTagOptions.filter((tag) => tags.has(tag.value));
 }
@@ -86,14 +87,11 @@ function renderStorytellerFields(player, game) {
 }
 
 function renderSeatNameEditor(player) {
-  const seatLabel = getSeatLabel(player);
-  const hintText = player.name ? "点击号位可修改称呼" : "点击号位可填写称呼";
-
   return `
     <details class="notes-seat-editor" data-details-key="${escapeHtml(`seat-editor:${player.id}`)}">
       <summary class="notes-seat-editor-summary" aria-label="编辑玩家称呼">
-        <span class="notes-seat-editor-title">${escapeHtml(seatLabel)}</span>
-        <small>${escapeHtml(hintText)}</small>
+        <strong>${escapeHtml(getSeatLabel(player))}</strong>
+        <small>${player.name ? escapeHtml(player.name) : "点击号位可填写称呼"}</small>
       </summary>
       <label class="note-field notes-seat-editor-field">
         <span>玩家称呼</span>
@@ -148,11 +146,15 @@ function getPlayerCycleFieldClass(field, value) {
   )}`;
 }
 
-export function renderPlayerCycleField(player, field, label) {
+/**
+ * Goes through its values, one a tap (notes-player-steps.js). `unknownText`: what it says instead of ? while nothing is
+ * known. `focusKey`: it keeps the focus when the page is drawn again; in a sheet the sheet sees to that.
+ */
+export function renderPlayerCycleField(player, field, label, { unknownText = "", focusKey = "" } = {}) {
   const value =
     field === "condition" && player[field] === "drunk" ? "poisoned" : player[field];
   const valueText =
-    (field === "status" && getDeathBadge(player)) || getPlayerCycleValueText(field, value);
+    (field === "status" && getDeathBadge(player)) || (value === "unknown" && unknownText) || getPlayerCycleValueText(field, value);
 
   return `
     <button
@@ -161,6 +163,7 @@ export function renderPlayerCycleField(player, field, label) {
       data-notes-action="cycle-player-field"
       data-player-id="${escapeHtml(player.id)}"
       data-field="${escapeHtml(field)}"
+      ${focusKey ? `data-focus-key="${escapeHtml(focusKey)}"` : ""}
       aria-label="${escapeHtml(`${label}：${valueText}`)}"
     >
       <span>${escapeHtml(label)}</span>
@@ -169,138 +172,47 @@ export function renderPlayerCycleField(player, field, label) {
   `;
 }
 
-function getJudgementSummary(player) {
-  const alignmentShort = {
-    good: "好",
-    evil: "坏",
-    suspect: "疑",
-    unknown: "?",
-  };
-  const conditionValue = player.condition === "drunk" ? "poisoned" : player.condition;
-  const conditionShort = {
-    sober: "清",
-    poisoned: "醉/毒",
-    unknown: "?",
-  };
+const fieldChoices = {
+  alignment: [["good", "好"], ["unknown", "不确定"], ["suspect", "可疑"], ["evil", "坏"]],
+  status: [["alive", "存活"], ["night", "夜里死"], ["executed", "处决"], ["day", "白天死"], ["unclear", "不明"]],
+  condition: [["unknown", "不知道"], ["sober", "清醒"], ["poisoned", "醉/毒"]],
+};
 
-  return `${alignmentShort[player.alignment] || "?"}/${conditionShort[conditionValue] || "?"}`;
-}
+// `onPage`: not in a sheet, which keeps the focus itself (see renderPlayerCycleField).
+const renderChoice = (player, field, [value, text], isOn, { next = value, onPage = false } = {}) =>
+  `<button type="button" class="notes-choice" data-notes-action="set-player-field" data-player-id="${escapeHtml(player.id)}" data-field="${field}" data-value="${next}" data-choice="${value}"${onPage ? ` data-focus-key="choice:${field}:${value}"` : ""} aria-pressed="${isOn ? "true" : "false"}">${text}</button>`;
 
-function getPlayerTableMarkerTokens(player, game) {
-  const tokens = [];
-
-  if (player.status !== "alive") {
-    tokens.push(getDeathBadge(player) || getOptionLabel(noteStatusOptions, player.status));
-    if (isGhostVoteUsed(game, player)) {
-      tokens.push("无票");
-    }
-  }
-
-  if (player.alignment !== "unknown") {
-    tokens.push(getOptionLabel(noteAlignmentOptions, player.alignment));
-  }
-
-  const condition = player.condition === "drunk" ? "poisoned" : player.condition;
-  if (condition !== "unknown") {
-    tokens.push(getOptionLabel(noteConditionOptions, condition));
-  }
-
-  getOrderedTagOptions(player)
-    .slice(0, 2)
-    .forEach((tag) => tokens.push(tag.label));
-
-  if (player.extraInfo) {
-    tokens.push(String(player.extraInfo).trim().replace(/\s+/g, " "));
-  }
-
-  return tokens.slice(0, 5);
-}
-
-const judgementBadges = { good: "好", evil: "坏", suspect: "疑" };
-const MAX_SEAT_TAG_BADGES = 2;
-
-// The phone seat is too small for more than two badges.
-function getSeatTagOptions(player) {
-  return getOrderedTagOptions(player).slice(0, MAX_SEAT_TAG_BADGES);
-}
-
-// A seat shows the claim, its judgement (number badge colour + 好/坏/疑), death (greyed, death badge) and
-// up to two quick-tag badges, so the table reads at a glance on a phone where the longer marker line is hidden.
-function renderPlayerRoundtableSeat(player, game, index, selectedPlayer) {
-  const draft = getDraftOrPlayer(player);
-  const role = getClaimedRole(draft, game);
-  const angle = (360 / Math.max(game.players.length, 1)) * index - 90;
-  const isSelected = player.id === selectedPlayer?.id;
-  const isSelf = isOwnSeat(player, game);
-  const isTraveller = isTravellerPlayer(player);
-  const isDead = draft.status !== "alive";
-  const markerTokens = getPlayerTableMarkerTokens(draft, game);
-  const seatLabel = draft.name || (isTraveller ? "旅行者" : isSelf ? "自己" : "未命名");
-  const claimLabel = draft.claim || "—";
-  const roleType = role?.type || (isTraveller ? "traveller" : "unknown");
-  const judgement = judgementBadges[draft.alignment] || "";
-  const deathBadge = isDead ? getDeathBadge(draft) || getOptionLabel(noteStatusOptions, draft.status) : "";
-  const flags = [judgement, deathBadge].filter(Boolean);
-  const seatTags = getSeatTagOptions(draft);
-  const ariaLabel = [
-    `${player.seat}号位 ${seatLabel}`,
-    draft.claim ? `自称${draft.claim}` : "未声明",
-    judgement ? `判断${getOptionLabel(noteAlignmentOptions, draft.alignment)}` : "",
-    deathBadge,
-    seatTags.length ? `标签${seatTags.map((tag) => tag.label).join("、")}` : "",
-  ]
-    .filter(Boolean)
-    .join("，");
-
+function renderChoices(player, field, label, { more = "", onPage = false } = {}) {
+  const current = getFieldStep(player, field);
   return `
-    <button
-      type="button"
-      class="story-grimoire-seat player-roundtable-seat story-grimoire-seat--${escapeHtml(roleType)} player-roundtable-seat--judgement-${escapeHtml(draft.alignment || "unknown")}${isDead ? " is-dead" : ""}${isSelected ? " is-selected" : ""}${isSelf ? " is-self" : ""}${isTraveller ? " is-traveller" : ""}${flags.length ? " has-flags" : ""}${seatTags.length ? " has-tags" : ""}"
-      data-seat-angle="${angle}"
-      data-notes-action="open-player"
-      data-player-id="${escapeHtml(player.id)}"
-      data-sheet-trigger="player"
-      aria-haspopup="dialog"
-      aria-label="${escapeHtml(ariaLabel)}"
-    >
-      <span class="story-seat-number">${player.seat}${isSelf ? "*" : ""}</span>
-      <span class="story-seat-name">${escapeHtml(seatLabel)}</span>
-      <strong class="${draft.claim ? "" : "is-empty"}">${escapeHtml(claimLabel)}</strong>
-      ${flags.length ? `<span class="player-seat-flags">${flags.map((flag) => `<b>${escapeHtml(flag)}</b>`).join("")}</span>` : ""}
-      ${seatTags.length ? `<span class="player-seat-tags">${seatTags.map((tag) => `<b data-tag="${escapeHtml(tag.value)}">${escapeHtml(tag.short || tag.label)}</b>`).join("")}</span>` : ""}
-      <span class="story-seat-alignment">${escapeHtml(role ? typeLabels[role.type] : getJudgementSummary(draft))}</span>
-      <span class="story-seat-markers">
-        ${
-          markerTokens.length
-            ? markerTokens
-                .map((token) => `<small>${escapeHtml(token)}</small>`)
-                .join("")
-            : `<small>暂无笔记</small>`
-        }
-      </span>
-    </button>
+    <div class="notes-choices notes-choices--${field}${more ? " has-more" : ""}" role="group" aria-label="${label}">
+      ${fieldChoices[field].map((choice) => renderChoice(player, field, choice, choice[0] === current, { onPage })).join("")}${more}
+    </div>
   `;
 }
 
-export function renderPlayerRoundtable(game, selectedPlayer) {
-  return `
-    <section class="story-grimoire-panel player-roundtable-panel">
-      <div class="story-grimoire-layout player-roundtable-layout">
-        <div class="story-grimoire-board player-roundtable-board" aria-label="玩家圆桌座位盘">
-          <div class="story-grimoire-center player-roundtable-center">
-            <span>${escapeHtml(formatPhaseLabel(game.phaseType, game.phaseNumber))}</span>
-            <strong>${getAliveCount(game)} / ${getTotalPlayerCount(game)}</strong>
-            <small>${escapeHtml(game.scriptName || "未选剧本")}</small>
-          </div>
-          ${game.players
-            .map((player, index) =>
-              renderPlayerRoundtableSeat(player, game, index, selectedPlayer),
-            )
-            .join("")}
-        </div>
-      </div>
-    </section>
-  `;
+/** 判断, 状态 and 醉/毒 with every value in sight, one tap each: what the cycling buttons store after some more taps. */
+export function renderPlayerChoices(player) {
+  return renderChoices(player, "alignment", "判断") + renderChoices(player, "status", "状态") + renderChoices(player, "condition", "醉/毒");
+}
+
+/** 醉/毒 as a single button is only switched on and off. */
+function getPoisonSwitch(player) {
+  const isOn = getFieldStep(player, "condition") === "poisoned";
+  return { isOn, next: isOn ? "unknown" : "poisoned" };
+}
+
+/** The same in two lines, for under the ring: 醉/毒 stands next to the status. */
+export function renderShortPlayerChoices(player) {
+  const { isOn, next } = getPoisonSwitch(player);
+  return renderChoices(player, "alignment", "判断", { onPage: true }) +
+    renderChoices(player, "status", "状态、醉/毒", { more: renderChoice(player, "condition", ["poisoned", "醉/毒"], isOn, { next, onPage: true }), onPage: true });
+}
+
+/** 醉/毒 in a row of the list: a drop, filled in when it is on. */
+export function renderPoisonDrop(player, label) {
+  const { isOn, next } = getPoisonSwitch(player);
+  return `<button type="button" class="notes-seat-drop" data-notes-action="set-player-field" data-player-id="${escapeHtml(player.id)}" data-field="condition" data-value="${next}" data-focus-key="condition:${escapeHtml(player.id)}" aria-pressed="${isOn ? "true" : "false"}" aria-label="${escapeHtml(label)}">${icon("drop")}</button>`;
 }
 
 function renderClaimControl(player, game) {
@@ -355,17 +267,15 @@ function renderPlayerDetail(player, game) {
 
   return `
     <article class="notes-player-detail" data-player-id="${escapeHtml(player.id)}">
-      <header class="notes-player-detail-header">
-        <div class="notes-player-title-block">
-          ${renderSeatNameEditor(draft)}
-        </div>
-        <div class="notes-player-detail-side">
-          ${isOwnSeat(player, game) ? `<span class="notes-self-badge">自己</span>` : ""}
-          ${isTravellerPlayer(player) ? `<span class="notes-self-badge notes-traveller-badge">旅行者</span>` : ""}
-          <span class="notes-autosave-hint">自动保存</span>
+      <header class="notes-sheet-head notes-player-head">
+        ${renderSeatNameEditor(draft)}
+        <div class="notes-player-head-tools">
+          ${renderIconButton({ name: "undo", label: "撤销", action: "undo" })}
+          ${renderIconButton({ name: "redo", label: "重做", action: "redo" })}
+          ${renderIconButton({ name: "hide", label: "遮挡笔记", action: "privacy" })}
           <button
             type="button"
-            class="note-icon-button notes-player-sheet-close"
+            class="notes-text-button notes-player-sheet-close"
             data-notes-action="close-player-sheet"
             data-player-id="${escapeHtml(player.id)}"
             data-sheet-close
@@ -373,21 +283,18 @@ function renderPlayerDetail(player, game) {
           >完成</button>
         </div>
       </header>
-      <div class="notes-tools">
-        <button type="button" class="secondary-link" data-notes-action="privacy">遮挡笔记</button>
-        ${renderHistory()}
-      </div>
+      <p class="notes-player-facts">
+        ${isOwnSeat(player, game) ? `<b>自己</b>` : ""}
+        ${isTravellerPlayer(player) ? `<b data-type="traveller">旅行者</b>` : ""}
+        <span>自动保存</span>
+      </p>
 
       <div class="notes-form-grid">
         ${renderClaimControl(draft, game)}
         ${renderClaims(draft,game)}
       </div>
 
-      <div class="notes-player-cycle-grid">
-        ${renderPlayerCycleField(draft, "status", "状态")}
-        ${renderPlayerCycleField(draft, "alignment", "判断")}
-        ${renderPlayerCycleField(draft, "condition", "醉/毒")}
-      </div>
+      ${renderPlayerChoices(draft)}
       ${renderDeathEditor(draft, game)}
 
       ${renderRoleInfoInputs(draft, game)}

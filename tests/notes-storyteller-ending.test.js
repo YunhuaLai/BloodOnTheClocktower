@@ -29,14 +29,14 @@ const execute = (page, seat) => {
   Object.assign(page.player(seat), { status: "executed", death: { ...DAY_2, cause: "execution" } });
   page.render();
 };
-/** Taps a button of the hint or of the bar, not the one of the same name in 详情. */
+/** Taps a button of the hint or of the storyteller's bar, not the one of the same name in 更多. */
 const tapBar = (page, action, after = 1000) => {
   page.wait(after);
   const button = page.buttons().find((item) => item.inBar && item.dataset.notesAction === action);
   assert.ok(button, `${action} is in a bar of the page`);
   page.actions.handleNotesAction(button);
 };
-/** The storyteller's page itself, without 详情 above it. */
+/** The storyteller's page itself, without the game's bar above it. */
 const consoleOf = (page) => page.app.innerHTML.slice(page.app.innerHTML.indexOf('<div class="story-console">')).split("<datalist")[0];
 
 test("the demon executed: a hint above the day, which stays as it was", async (t) => {
@@ -121,7 +121,7 @@ test("the shield hides the hint and the way to the settlement", async (t) => {
   execute(page, 4);
   page.tap("toggle-story-privacy");
   assert.doesNotMatch(page.app.innerHTML, /data-story-ending|可能获胜|ignore-ending/);
-  page.tap("game-end", "结束对局");
+  page.tapMore("game-end", "结束对局");
   assert.doesNotMatch(page.app.innerHTML, /data-story-ended|data-notes-action="settlement"/);
   page.tap("toggle-story-privacy");
   assert.match(page.app.innerHTML, /data-story-ended/);
@@ -145,7 +145,7 @@ test("忽略 puts the hint away until the grimoire says something else, and noth
 
 for (const [from, tab, tapEnd] of [
   ["the hint", "storyteller", (page) => tapBar(page, "game-end")],
-  ["详情, on 时间线", "timeline", (page) => page.tap("game-end", "结束对局")],
+  ["更多, on 时间线", "timeline", (page) => page.tapMore("game-end", "结束对局")],
 ]) {
   test(`ended from ${from}: the settlement comes first and no way into the next phase; 继续对局 brings all back`, async (t) => {
     const page = await openGuide(t, { roles, seats: SEATS, phase: DAY_2 });
@@ -188,7 +188,7 @@ test("a player's game: no hint, no bar, and 结束对局 stays on the page it is
   page.state.notes.ui.activeTab = "timeline";
   execute(page, 4);
   assert.doesNotMatch(page.app.innerHTML, /data-story-/);
-  page.tap("game-end", "结束对局");
+  page.tapMore("game-end", "结束对局");
   assert.ok(page.current().endedAt);
   assert.equal(page.state.notes.ui.activeTab, "timeline");
   assert.doesNotMatch(page.app.innerHTML, /data-story-/);

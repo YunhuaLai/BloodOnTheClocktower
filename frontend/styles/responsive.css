@@ -1,22 +1,10 @@
 @media (max-width: 1080px) {
-  .game-overview-grid,
-  .notes-hero,
-  .notes-layout {
+  .game-overview-grid {
     grid-template-columns: 1fr;
   }
 
-  .notes-meta-grid,
-  .quick-rule-grid,
-  .note-player-grid {
+  .quick-rule-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .notes-side {
-    position: static;
-  }
-
-  .notes-hero-image {
-    max-height: 320px;
   }
 
   h1 {
@@ -33,9 +21,6 @@
 }
 
 @media (max-width: 720px) {
-  .notes-meta-grid,
-  .note-player-grid,
-  .note-player-fields,
   .storyteller-fields,
   .claim-control,
   .timeline-form-row {
@@ -44,17 +29,6 @@
 
   .claim-field {
     grid-column: auto;
-  }
-
-  .notes-toolbar,
-  .notes-panel-heading,
-  .note-player-head {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .notes-hero-image {
-    min-height: 190px;
   }
 
   .claim-row {
@@ -128,16 +102,9 @@
 .rules-section { padding-block: 36px; }
 .rules-toggle { display: none; }
 .game-flow-card span { color: var(--gold); background: var(--gold-bg); }
-.game-flow-card, .quick-rule-card, .notes-home-panel, .notes-home-saved, .notes-home-empty,
-.notes-setup-panel, .notes-panel, .notes-game-meta {
+.game-flow-card, .quick-rule-card {
   border-radius: 14px;
   box-shadow: 0 3px 12px rgba(var(--shadow-rgb), .045);
-}
-.notes-home-panel, .notes-setup-panel { border-top: 4px solid var(--gold); }
-.notes-setup-preview { border-left: 3px solid var(--blue); }
-.notes-setup-form :is(input, select, textarea):focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
 }
 @media (max-width: 720px) {
   /* 规则速览 is one line until it is opened; the whole line is the button. */

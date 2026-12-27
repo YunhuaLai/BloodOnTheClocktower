@@ -20,10 +20,10 @@ test("index.html 里写死的导航图标和外观按钮，和模块画的一字
   assert.ok(html.includes(renderThemeToggle()));
 });
 
-// 地址：[亮着的一项, 显示多少]。对局页要画出来才知道是大厅还是对局里面，见 tests/notes-split-layout.test.js。
+// 地址：[亮着的一项, 显示多少]。对局页还要看参数，见下面；画出来以后再设一次，见 tests/notes-split-layout.test.js。
 const PAGES = {
   "/": ["home", "all"],
-  "/notes": ["notes", "all"],
+  "/notes": ["notes", "tabs"],
   "/teams": ["teams", "tabs"],
   "/profile": ["profile", "tabs"],
   "/board": ["", "none"],
@@ -45,6 +45,30 @@ test("每个页面亮哪一项、显示多少：角色、板子、术语的目�
   for (const [address, expected] of Object.entries(PAGES)) {
     const route = matchRoute(address);
     assert.deepEqual([getNavSection(route), getSiteNavOf(route)], expected, address);
+  }
+});
+
+test("网址要打开一局对局、创建对局或收到的对局时，一开始就没有导航，先有返回；大厅和别的页面照旧", async () => {
+  const [{ matchRoute }, { getSiteNavOf, renderPageLoading }] = await Promise.all([load("page-routes.js"), load("site-nav.js")]);
+  const notes = matchRoute("/notes");
+  const back = /<a class="notes-icon-button" href="\/notes" aria-label="返回对局列表">/; // 没有 data-link：不靠脚本
+  for (const [search, shown] of Object.entries({
+    "?game=G1": "none", "?game=G1&panel=share": "none", "?create=1": "none", "?create=1&script=G1": "none", "?share=G1": "none", "?share=": "none",
+    "": "tabs", "?import=1": "tabs", "?game=": "tabs", "?create=0": "tabs", "?utm_source=G1": "tabs",
+  })) {
+    assert.equal(getSiteNavOf(notes, "", search), shown, search);
+    const html = renderPageLoading(notes, "", search);
+    assert.equal(back.test(html), shown === "none", search);
+    assert.match(html, /aria-busy="true"[^]*正在加载资料…/, search);
+    assert.ok(!html.includes("G1"), "参数不写进页面");
+  }
+
+  const tabs = /<nav class="wiki-tabs"/;
+  for (const [address, hash, hasTabs] of [["/roles", "", true], ["/scripts", "", true], ["/terms", "", true], ["/scripts", "#studio", false], ["/roles/r001", "", false], ["/", "", false]]) {
+    const route = matchRoute(address);
+    assert.equal(getSiteNavOf(route, hash, "?game=G1&share=G1"), getSiteNavOf(route, hash), address);
+    const html = renderPageLoading(route, hash, "?game=G1&share=G1");
+    assert.deepEqual([tabs.test(html), back.test(html)], [hasTabs, false], address + hash);
   }
 });
 
@@ -74,7 +98,7 @@ test("组队是一个地址带不同参数：四个标签下面有导航，小�
     assert.deepEqual([getTeamView(search), getSiteNavOf(teams, "", search)], expected, search);
     assert.equal(TEAM_TABS.includes(expected[0]), expected[1] === "tabs", search);
   }
-  assert.equal(getSiteNavOf(matchRoute("/notes"), "", "?id=a"), "all", "别的页面不看参数");
+  assert.equal(getSiteNavOf(matchRoute("/"), "", "?id=a"), "all", "别的页面不看这些参数");
 });
 
 test("「我的」下面的几屏手机上整屏显示；主页、编辑资料的弹层和不认识的井号留着底部导航", async () => {

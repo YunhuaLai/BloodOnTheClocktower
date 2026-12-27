@@ -1,1434 +1,127 @@
-/* Split from styles/notes.css. Imported by styles/notes.css. */
+/* 各页共用的：表单、存不下的警告、云同步卡片。Imported by styles/notes.css. */
 
-.notes-home,
-.notes-setup,
-.notes-shell {
-  padding: 0 12px 104px;
-  background: var(--paper);
-}
-
-/* No tabs of a game at the bottom of the list; the room for the site's own bar is on <body>. */
-.notes-home {
-  padding-bottom: 32px;
-}
-
-.notes-home-panel,
-.notes-setup-panel,
-.notes-panel,
-.notes-player-detail,
-.notes-existing,
-.notes-home-saved,
-.notes-home-empty,
-.notes-game-meta,
-.notes-stagebar,
-.notes-toolbar {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.notes-home,
-.notes-setup-panel {
-  display: grid;
-  gap: 14px;
-  max-width: 760px;
-  margin: 18px auto 0;
-}
-
-.notes-home-panel,
-.notes-home-saved,
-.notes-home-empty,
-.notes-setup-panel {
-  display: grid;
-  gap: 18px;
-  padding: 20px;
-}
-
-.notes-home-panel h1,
-.notes-home-saved h2,
-.notes-setup-panel .lead {
-  margin: 0;
-  max-width: none;
-}
-
-.notes-home-actions,
-.notes-setup-form,
-.notes-existing {
-  display: grid;
-  gap: 14px;
-}
-
-.notes-setup-grid,
 .notes-form-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
-.notes-setup-preview {
-  display: grid;
-  gap: 4px;
-  padding: 14px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.notes-custom-roles {
-  display: grid;
-  gap: 12px;
-  padding: 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.notes-custom-role-header,
-.notes-custom-role-header div,
-.notes-custom-role-control,
-.notes-custom-role-groups,
-.notes-custom-role-group {
-  display: grid;
-  gap: 8px;
-}
-
-.notes-custom-role-header div {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-}
-
-.notes-custom-role-header strong {
-  font-size: 15px;
-}
-
-.notes-custom-role-header span,
-.notes-custom-role-group h3 span,
-.notes-custom-role-empty {
+.notes-inline-hint {
+  max-width: none;
+  margin: 0;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.notes-custom-role-control .note-icon-button {
-  align-self: end;
-  justify-self: stretch;
-  min-height: 44px;
-}
-
-.notes-custom-role-copy,
-.notes-role-picker-filters,
-.notes-role-picker-actions {
-  display: grid;
-  gap: 8px;
-}
-
-.notes-custom-role-copy .note-icon-button,
-.notes-role-picker-filters .note-icon-button {
-  align-self: end;
-  min-height: 44px;
-}
-
-.notes-role-picker-actions {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-/* 导入剧本 JSON（自选角色里的折叠块） */
-.notes-script-import {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.notes-script-import > summary {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 8px 12px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.notes-script-import > summary::-webkit-details-marker {
-  display: none;
-}
-
-.notes-script-import > summary::after {
-  content: "▾";
-  margin-left: auto;
-  color: var(--muted);
-  transition: transform 0.15s ease;
-}
-
-.notes-script-import[open] > summary::after {
-  transform: rotate(180deg);
-}
-
-.notes-script-import > summary strong {
-  flex: none;
   font-size: 14px;
+  line-height: 1.6;
 }
 
-.notes-script-import > summary span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.notes-script-import > summary span,
-.notes-script-import-hint {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.notes-script-import-body {
-  display: grid;
-  gap: 8px;
-  padding: 0 12px 12px;
-}
-
-.notes-script-import-body textarea {
-  min-height: 88px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 13px;
-}
-
-.notes-script-import-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.notes-script-import-actions .note-icon-button {
-  width: 100%;
-  min-height: 44px;
-}
-
-.notes-script-import-hint {
-  margin: 0;
-  line-height: 1.4;
-}
-
-.notes-script-import-result {
-  display: grid;
-  gap: 8px;
-}
-
-.notes-script-import-list {
-  display: grid;
-  gap: 4px;
-  padding: 8px 10px;
-  font-size: 13px;
-  background: var(--gold-bg-faint);
-  border: 1px solid rgba(var(--gold-rgb), 0.35);
-  border-radius: 8px;
-}
-
-.notes-script-import-list ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow-wrap: anywhere;
-}
-
-.notes-role-picker-actions .note-icon-button {
-  min-height: 38px;
-}
-
-.notes-role-picker-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  justify-content: space-between;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.notes-role-picker-results {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  max-height: 280px;
-  padding: 8px;
-  overflow: auto;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.notes-role-picker-item {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  padding: 7px 8px;
-  color: var(--ink);
-  background: var(--surface-2);
-  border: 1px solid var(--role-color, var(--line));
-  border-radius: 7px;
-  text-align: left;
-}
-
-.notes-role-picker-item strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.notes-role-picker-item small {
-  color: var(--muted);
-}
-
-.notes-role-picker-item.is-selected {
-  background: color-mix(in srgb, var(--role-color, var(--blue)) 12%, var(--surface));
-  box-shadow: inset 0 0 0 1px var(--role-color, var(--blue));
-}
-
-.notes-role-picker-item--townsfolk {
-  --role-color: var(--townsfolk);
-}
-
-.notes-role-picker-item--outsider {
-  --role-color: var(--outsider);
-}
-
-.notes-role-picker-item--minion {
-  --role-color: var(--minion);
-}
-
-.notes-role-picker-item--demon {
-  --role-color: var(--demon);
-}
-
-.notes-role-picker-item--fabled {
-  --role-color: var(--fabled);
-}
-
-.notes-custom-role-group h3 {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 900;
-}
-
-.notes-custom-role-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.notes-custom-role-chip {
-  display: inline-grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 6px;
-  align-items: center;
-  max-width: 100%;
-  min-height: 34px;
-  padding: 5px 8px;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--role-color, var(--line));
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 900;
-}
-
-.notes-custom-role-chip--townsfolk {
-  --role-color: var(--townsfolk);
-}
-
-.notes-custom-role-chip--outsider {
-  --role-color: var(--outsider);
-}
-
-.notes-custom-role-chip--minion {
-  --role-color: var(--minion);
-}
-
-.notes-custom-role-chip--demon {
-  --role-color: var(--demon);
-}
-
-.notes-custom-role-chip--traveller,
-.notes-custom-role-chip--traveler {
-  --role-color: var(--traveller);
-}
-
-.notes-custom-role-chip--fabled {
-  --role-color: var(--fabled);
-}
-
-.notes-custom-role-chip span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.notes-custom-role-chip small {
-  color: var(--muted);
-}
-
-.notes-custom-role-chip strong {
-  color: var(--red);
-  font-size: 16px;
-  line-height: 1;
-}
-
-.notes-setup-static-field {
-  display: grid;
-  gap: 6px;
-  min-height: 44px;
-  padding: 9px 12px;
-  color: var(--muted);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 800;
-}
-
-.notes-setup-static-field strong {
-  color: var(--ink);
-  font-size: 16px;
-  line-height: 1.2;
-}
-
-.notes-setup-preview span,
-.notes-header-meta,
-.notes-inline-hint,
-.notes-game-meta-line,
-.notes-stagebar-item span {
-  color: var(--muted);
-}
-
-.notes-setup-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.notes-setup-actions .primary-link,
-.notes-setup-actions .secondary-link,
-.notes-existing-open {
-  margin: 0;
-  justify-content: center;
-}
-
-.notes-home-actions {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 8px;
-}
-
-.notes-home-actions .primary-link,
-.notes-home-actions .secondary-link {
-  margin: 0;
-  justify-content: center;
-}
-
-/* 导入备份：不抢眼，和下面「登录并同步」那一行一个样子。 */
-.notes-home-import {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0 14px;
-  font-size: 14px;
-}
-
-.notes-home-import span {
-  flex: 1 1 120px;
-  color: var(--muted);
-}
-
-.notes-home-import button {
-  min-height: 44px;
-  padding: 8px 0;
-  color: var(--gold);
-  background: none;
-  border: 0;
-  font: inherit;
-  font-weight: 700;
-}
-
-.notes-home-empty p {
-  margin: 0;
-  color: var(--muted);
-}
-
-.notes-saved-list {
-  display: grid;
-  gap: 10px;
-}
-
-.notes-saved-bulk-actions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.notes-saved-bulk-actions .secondary-link {
-  min-height: 36px;
-  margin: 0;
-  padding: 8px 10px;
-  justify-content: center;
-}
-
-.notes-saved-item {
-  position: relative;
-  overflow: hidden;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.notes-saved-item.is-selected {
-  border-color: var(--blue);
-}
-
-.notes-saved-item.is-favorite {
-  border-color: rgba(var(--gold-rgb), 0.56);
-}
-
-.notes-saved-swipe {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: 34px 34px minmax(0, 1fr) auto;
-  align-items: stretch;
-  min-height: 78px;
-  background: var(--surface-2);
-  transition: transform 160ms ease;
-  touch-action: pan-y;
-}
-
-.notes-saved-swipe.is-swiping {
-  transition: none;
-}
-
-.notes-saved-swipe-actions {
-  position: absolute;
-  inset-block: 0;
-  display: flex;
-  align-items: center;
-  min-width: 116px;
-  padding: 0 18px;
-  color: var(--on-fill);
-  font-size: 13px;
-  font-weight: 900;
-}
-
-.notes-saved-swipe-actions--star {
-  left: 0;
-  justify-content: flex-start;
-  color: var(--on-gold);
-  background: var(--gold);
-}
-
-.notes-saved-swipe-actions--delete {
-  right: 0;
-  justify-content: flex-end;
-  background: var(--red);
-}
-
-.notes-saved-check,
-.notes-saved-star,
-.notes-saved-delete {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  padding: 0;
-  background: transparent;
-  border: 0;
-}
-
-.notes-saved-check {
-  cursor: pointer;
-}
-
-.notes-saved-check input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.notes-saved-check span {
-  width: 18px;
-  height: 18px;
-  background: var(--surface);
-  border: 2px solid var(--line);
-  border-radius: 5px;
-}
-
-.notes-saved-check input:checked + span {
-  background: var(--blue);
-  border-color: var(--blue);
-  box-shadow: inset 0 0 0 3px var(--surface);
-}
-
-.notes-saved-star {
-  color: rgba(var(--ink-rgb), 0.28);
-  font-size: 20px;
-  line-height: 1;
-}
-
-.notes-saved-star.is-active {
-  color: var(--gold);
-}
-
-.notes-saved-delete {
-  min-width: 56px;
-  padding: 0 12px;
-  color: var(--red);
-  font-size: 12px;
-  font-weight: 900;
-}
-
-.notes-saved-card {
-  display: grid;
-  gap: 4px;
-  width: 100%;
-  padding: 14px;
-  color: inherit;
-  text-align: left;
-  background: transparent;
-  border: 0;
-}
-
-.notes-saved-card strong {
-  font-size: 16px;
-  line-height: 1.2;
-}
-
-.notes-saved-card span,
-.notes-saved-card small {
-  color: var(--muted);
-}
-
-.notes-stagebar {
-  position: sticky;
-  top: 0;
-  z-index: 25;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0 -12px;
-  padding: 10px 12px;
-  border-top: 0;
-  border-right: 0;
-  border-left: 0;
-  border-radius: 0;
-}
-
-.notes-stagebar-item {
-  display: grid;
-  gap: 2px;
-}
-
-.notes-stagebar-item strong {
-  font-size: 16px;
-  line-height: 1.1;
-}
-
-.notes-stagebar-phase {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.notes-stagebar-phase strong {
-  min-width: 0;
-}
-
-.notes-stagebar-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  color: var(--ink);
-  background: var(--surface-3);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-size: 18px;
-  font-weight: 900;
-  line-height: 1;
-}
-
-/* One-line game summary; scoring, mode, fabled and travellers live in the collapsed body. */
-.notes-game-meta {
-  position: relative;
-  margin-top: 12px;
-}
-
-.notes-game-meta-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 56px;
-  padding: 8px 14px;
-  border-radius: 8px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.notes-game-meta-summary::-webkit-details-marker {
-  display: none;
-}
-
-.notes-game-meta-summary:focus-visible {
-  outline: 3px solid rgba(var(--gold-rgb), 0.4);
-  outline-offset: 2px;
-}
-
-/* Room for the 剧本 button, which sits on top of the summary row. */
-.notes-game-meta.has-script-button .notes-game-meta-summary {
-  padding-right: 88px;
-}
-
-.notes-game-meta-title {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.notes-game-meta-title h1 {
-  margin: 0;
-  overflow: hidden;
-  font-size: 17px;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.notes-game-meta-line {
-  margin: 0;
-  font-size: 13px;
-}
-
-.notes-game-meta-title .notes-game-meta-line {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.notes-game-meta-toggle {
-  flex: none;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.notes-game-meta-toggle::after {
-  content: " ▾";
-}
-
-.notes-game-meta-details[open] .notes-game-meta-toggle::after {
-  content: " ▴";
-}
-
-.notes-game-meta-body {
-  display: grid;
-  gap: 6px;
-  padding: 0 14px 14px;
-}
-
-.notes-game-meta .notes-script-sheet-button {
-  position: absolute;
-  top: 8px;
-  right: 10px;
-  min-width: 68px;
-  min-height: 40px;
-}
-
-/* Save / export / back, then delete on its own row below a divider so it is hard to hit by accident. */
-.notes-game-meta-actions {
-  display: grid;
-  gap: 10px;
-  margin-top: 4px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-
-.notes-game-meta-action-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-@media (min-width: 521px) {
-  .notes-game-meta-action-row {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.notes-game-meta-action-row .primary-link,
-.notes-game-meta-action-row .secondary-link {
-  min-height: 44px;
-  margin: 0;
-  padding-inline: 8px;
-  justify-content: center;
-  white-space: nowrap;
-}
-
-.notes-game-meta-danger {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 8px;
-  border-top: 1px dashed var(--line);
-}
-
-.notes-game-meta-delete {
-  min-height: 44px;
-  padding: 8px 12px;
-  color: var(--red);
-  background: transparent;
-  border: 0;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.notes-game-meta-delete:hover {
-  text-decoration: underline;
-}
-
-.notes-game-meta-delete:focus-visible {
-  outline: 3px solid rgba(var(--red-rgb), 0.3);
-  outline-offset: 2px;
-}
-
-.notes-room-role-tools {
-  display: grid;
-  gap: 10px;
-  margin-top: 4px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-
-.notes-room-role-section {
-  display: grid;
-  gap: 8px;
-}
-
-.notes-room-role-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.notes-room-role-header strong {
-  font-size: 13px;
-}
-
-.notes-room-role-header span,
-.notes-room-role-empty {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.notes-room-role-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.notes-room-role-chip {
-  display: inline-flex;
-  align-items: center;
-  max-width: 100%;
-  min-height: 30px;
-  gap: 6px;
-  padding: 4px 8px;
-  color: var(--ink);
-  background: var(--surface-2);
-  border: 1px solid var(--role-color, var(--line));
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 900;
-}
-
-.notes-room-role-chip--traveller,
-.notes-room-role-chip--traveler {
-  --role-color: var(--traveller);
-}
-
-.notes-room-role-chip--fabled {
-  --role-color: var(--fabled);
-}
-
-.notes-room-role-chip strong {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.notes-room-role-chip small {
-  color: var(--muted);
-}
-
-/* A full-size target in a small chip: the margins let it reach over the chip's own padding. */
-.notes-room-role-chip button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  margin: -4px -8px -4px -6px;
-  padding: 0;
-  color: var(--red);
-  background: transparent;
-  border: 0;
-  font-size: 16px;
-  font-weight: 900;
-  line-height: 1;
-}
-
-.notes-room-role-control {
-  display: grid;
-  gap: 8px;
-}
-
-.notes-room-role-control .note-icon-button {
-  align-self: end;
-  min-height: 44px;
-}
-
-.notes-header {
-  display: grid;
-  gap: 16px;
-}
-
-.notes-header h1 {
-  margin-bottom: 0;
-}
-
-.notes-toolbar {
-  display: grid;
-  gap: 10px;
-  margin-top: 12px;
-  padding: 12px;
-}
-
-.notes-toolbar-field,
 .note-field {
   display: grid;
   gap: 6px;
   min-width: 0;
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 800;
+  font-size: 14px;
 }
 
 .note-field span {
-  line-height: 1.2;
+  line-height: 1.3;
 }
 
 .note-field input,
 .note-field select,
-.note-field textarea,
-.notes-toolbar-field select {
+.note-field textarea {
   width: 100%;
-  min-height: 44px;
-  padding: 9px 12px;
+  min-height: 46px;
+  padding: 8px 12px;
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 6px;
   outline: none;
+  font: inherit;
+  font-size: 16px;
 }
 
 .note-field textarea {
-  min-height: 108px;
+  min-height: 96px;
   resize: vertical;
 }
 
 .note-field input:focus,
 .note-field select:focus,
-.note-field textarea:focus,
-.notes-toolbar-field select:focus {
+.note-field textarea:focus {
   border-color: var(--gold);
-  box-shadow: 0 0 0 3px rgba(var(--gold-rgb), 0.24);
+  outline: 2px solid var(--gold);
+  outline-offset: -1px;
 }
 
 .note-field--wide {
   grid-column: 1 / -1;
 }
 
-.notes-tab-content {
-  margin-top: 12px;
-  /* Room for the sticky stage bar when a tab is shown from its start (notes-room-actions.js). */
-  scroll-margin-top: 84px;
-}
-
-.notes-panel,
-.notes-player-detail {
-  display: grid;
-  gap: 16px;
-  padding: 16px;
-}
-
-.notes-panel-header,
-.notes-player-detail-header,
 .notes-detail-section {
   display: grid;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
 }
 
-.notes-player-detail-header {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-}
-
-.notes-player-title-block {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-
-.notes-panel-header h2,
-.notes-player-detail-header h2 {
-  margin: 0;
-  font-size: 28px;
-}
-
-.notes-seat-editor {
-  width: fit-content;
-  min-width: 0;
-}
-
-.notes-seat-editor-summary {
-  display: grid;
-  gap: 4px;
-  list-style: none;
-  cursor: pointer;
-}
-
-.notes-seat-editor-summary::-webkit-details-marker {
-  display: none;
-}
-
-.notes-seat-editor-title {
-  color: var(--ink);
-  font-size: 28px;
-  font-weight: 900;
-  line-height: 1.05;
-}
-
-.notes-seat-editor-summary small {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1.2;
-}
-
-.notes-seat-editor[open] .notes-seat-editor-summary small {
-  color: var(--gold);
-}
-
-.notes-seat-editor-summary:hover .notes-seat-editor-title {
-  color: var(--gold);
-}
-
-.notes-seat-editor-summary:focus-visible {
-  outline: 3px solid rgba(var(--gold-rgb), 0.4);
-  outline-offset: 3px;
-  border-radius: 8px;
-}
-
-.notes-seat-editor-field {
-  max-width: 320px;
-  margin-top: 10px;
-}
-
-/* Create page: perspective segments, script chips, collapsible extras. */
-.notes-setup-segmented {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.notes-setup-segment {
+/* 一行字的按钮，和「添加一行」这类小按钮 */
+.notes-text-button {
+  flex: none;
   min-height: 44px;
-  padding: 8px 12px;
-  color: var(--muted);
-  background: transparent;
+  padding: 0 4px;
+  color: var(--gold);
+  background: none;
   border: 0;
   border-radius: 6px;
   font: inherit;
   font-size: 16px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.notes-setup-segment.is-selected {
-  color: var(--on-fill);
-  background: var(--ink);
-}
-
-.notes-setup-segmented--3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.notes-setup-segmented--3 .notes-setup-segment {
-  padding: 8px 4px;
-  font-size: 15px;
-  white-space: nowrap;
-}
-
-.notes-setup-segment-hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.notes-setup-scripts {
-  gap: 10px;
-}
-
-.notes-setup-script-chips {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-  gap: 8px;
-}
-
-.notes-setup-script-chip {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px 6px;
-  min-height: 48px;
-  padding: 6px 8px;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font: inherit;
-  cursor: pointer;
-}
-
-.notes-setup-script-chip strong {
-  font-size: 16px;
-  font-weight: 800;
-}
-
-.notes-setup-script-chip small {
-  padding: 1px 6px;
-  color: var(--muted);
-  background: var(--surface-3);
-  border-radius: 999px;
-  font-size: 12px;
   font-weight: 700;
-}
-
-.notes-setup-script-chip.is-selected {
-  color: var(--gold);
-  background: var(--gold-bg-faint);
-  border-color: var(--gold);
-  box-shadow: inset 0 0 0 1px var(--gold);
-}
-
-.notes-setup-script-chip.is-selected small {
-  color: var(--gold);
-  background: var(--surface);
-}
-
-.notes-setup-script-search input {
-  min-height: 44px;
-}
-
-.notes-setup-script-status {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-.notes-setup-script-status--ok {
-  color: var(--green);
-}
-
-.notes-setup-script-status--warn {
-  color: var(--gold);
-}
-
-.notes-setup-script-status--muted {
-  color: var(--muted);
-}
-
-.notes-setup-script-status--error {
-  padding: 8px 10px;
-  color: var(--red);
-  background: var(--red-bg);
-  border: 1px solid rgba(var(--red-rgb), 0.35);
-  border-radius: 8px;
-}
-
-.notes-setup-more {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface-2);
-}
-
-.notes-setup-more > summary {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 8px 14px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.notes-setup-more > summary::-webkit-details-marker {
-  display: none;
-}
-
-.notes-setup-more > summary::after {
-  content: "▾";
-  margin-left: auto;
-  color: var(--muted);
-  transition: transform 0.15s ease;
-}
-
-.notes-setup-more[open] > summary::after {
-  transform: rotate(180deg);
-}
-
-.notes-setup-more > summary span {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 14px;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
 }
 
-.notes-setup-more-body {
-  display: grid;
-  gap: 12px;
-  padding: 0 14px 14px;
+button.notes-text-button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
-.notes-setup-more-note {
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-/* Shared bottom sheets ("+ 记一条", phase picker; see notes-sheet.js). While one is open the page
-   behind it keeps its place and does not scroll. Only the root element: hiding body's overflow too
-   would make body its own scroll box and unstick the header. */
-html.notes-sheet-locked {
-  overflow: hidden;
-}
-
-.notes-sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: grid;
-  align-items: end;
-  justify-items: center;
-}
-
-.notes-sheet-backdrop {
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  background: var(--backdrop);
-  border: 0;
-  cursor: default;
-}
-
-.notes-sheet-panel {
-  position: relative;
-  display: grid;
-  gap: 12px;
-  width: min(100%, 760px);
-  max-height: 88vh;
-  max-height: 88dvh;
-  overflow-y: auto;
-  padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px));
-  background: var(--surface);
-  border-radius: 16px 16px 0 0;
-  box-shadow: 0 -12px 40px rgba(var(--shadow-rgb), 0.22);
-}
-
-.notes-sheet-head {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.notes-sheet-head .secondary-link {
-  min-height: 44px;
-  margin: 0;
-}
-
-.notes-sheet-panel {
-  overscroll-behavior: contain;
-}
-
-.notes-sheet-head strong {
-  min-width: 0;
-}
-
-@media (min-width: 721px) {
-  .notes-sheet {
-    align-items: center;
-    padding: 24px;
-  }
-
-  .notes-sheet-panel {
-    border-radius: 16px;
-  }
-}
-
-/* Header phase: the label opens the phase picker; − / + keep stepping one phase. The buttons look
-   28px but their hit area is 44px (::before), so the header stays as tall as before. */
-.notes-stagebar-phase {
-  gap: 10px;
-}
-
-.notes-stagebar-button {
-  position: relative;
-}
-
-.notes-stagebar-button::before {
-  content: "";
-  position: absolute;
-  inset: -8px;
-}
-
-.notes-stagebar-phase-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  min-height: 44px;
-  margin: -8px 0;
-  padding: 0 2px;
+.note-icon-button {
+  justify-self: start;
+  min-height: 36px;
+  padding: 7px 12px;
   color: var(--ink);
   background: none;
-  border: 0;
-  border-bottom: 1px dashed var(--muted);
-  border-radius: 0;
-  font: inherit;
-  cursor: pointer;
-}
-
-.notes-stagebar-phase-label strong {
-  font-size: 16px;
-  line-height: 1.1;
-  white-space: nowrap;
-}
-
-.notes-stagebar-phase-caret {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.notes-stagebar-phase-label:focus-visible {
-  outline: 3px solid rgba(var(--gold-rgb), 0.4);
-  outline-offset: 2px;
-}
-
-.notes-phase-sheet-hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.notes-phase-grid {
-  display: grid;
-  gap: 6px;
-}
-
-.notes-phase-round {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr);
-  gap: 6px;
-  align-items: center;
-}
-
-.notes-phase-round-label {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.notes-phase-choice {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 6px 8px;
-  color: var(--ink);
-  background: var(--surface-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 6px;
   font: inherit;
-  font-weight: 900;
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
 }
 
-.notes-phase-choice--night {
-  background: var(--night-bg);
+.note-icon-button:hover {
+  border-color: var(--gold);
 }
 
-.notes-phase-choice small {
-  font-size: 11px;
-  font-weight: 800;
+.note-icon-button:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
 }
 
-.notes-phase-choice.is-current {
-  color: var(--on-fill);
-  background: var(--ink);
-  border-color: var(--ink);
+.note-icon-button[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
-.notes-phase-choice:hover {
-  border-color: var(--ink);
-}
-
-.notes-phase-choice:focus-visible {
-  outline: 2px solid var(--teal);
-  outline-offset: 2px;
-}
-
-.notes-phase-more {
-  justify-content: center;
-  min-height: 44px;
-  margin: 0;
+.notes-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /* Notes not reaching localStorage (notes-save-alert.js). In the flow, never fixed, so it cannot cover
    the bottom tab bar, a bottom sheet or the page's controls: at the top of the list and setup pages,
-   and a row of the sticky stage bar on the game page, where the edits happen. */
+   and in the bar of a game, which stays in sight while the edits happen. */
 .notes-save-alert {
   display: grid;
   gap: 6px;
@@ -1437,7 +130,7 @@ html.notes-sheet-locked {
   background: var(--red-bg);
   border: 1px solid var(--red);
   border-left-width: 4px;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .notes-save-alert[hidden] {
@@ -1448,10 +141,6 @@ html.notes-sheet-locked {
 .notes-save-alert--setup {
   max-width: 760px;
   margin: 12px auto 0;
-}
-
-.notes-save-alert--game {
-  grid-column: 1 / -1;
 }
 
 .notes-save-alert p {
@@ -1481,7 +170,7 @@ html.notes-sheet-locked {
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 6px;
   font: inherit;
   font-size: 14px;
   font-weight: 700;
@@ -1495,7 +184,7 @@ html.notes-sheet-locked {
   padding: 20px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .notes-cloud-head {
@@ -1550,7 +239,7 @@ html.notes-sheet-locked {
   color: var(--ink);
   background: var(--surface-2);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 14px;
 }
 
@@ -1667,7 +356,7 @@ html.notes-sheet-locked {
   overflow-wrap: anywhere;
   background: var(--surface-2);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .notes-cloud-items h3,
@@ -1728,72 +417,50 @@ html.notes-sheet-locked {
   min-height: 44px;
 }
 
-.notes-history {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-block: 6px;
+/* 删除性质的按钮（清理旧版副本）：红字红框，hover 时整块变红。 */
+.notes-cloud-actions .secondary-link.danger {
+  color: var(--red);
+  border-color: var(--red);
 }
 
-.notes-history button {
-  min-height: 44px;
-  margin: 0;
-  padding: 4px 12px;
+.notes-cloud-actions .secondary-link.danger:hover {
+  color: var(--on-fill);
+  background: var(--red);
+  border-color: var(--red);
 }
 
-.notes-roster-row, .notes-swap {
-  display: grid;
-  grid-template-columns: 3em minmax(0, 3fr) minmax(0, 2fr) auto;
-  align-items: center;
-  gap: 6px;
-  margin-block: 8px;
-}
-
-.notes-swap {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-  align-items: end;
-}
-
-.notes-swap-field {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.notes-roster-row input, .notes-swap select {
-  min-width: 0;
-  width: 100%;
-  min-height: 40px;
+/* Sheets and panels whose controls have no class of their own (速记、待确认、计时、交换座位、假设与方案, and some fields of a
+   seat): the look of the page's other fields and buttons instead of the browser's. :where() keeps any class rule stronger. */
+:where(.notes-sheet, .notes-inference-panel)
+  :where(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])) {
+  min-height: 46px;
+  padding: 8px 12px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
   font-size: 16px;
 }
 
-.notes-tools, #notesTimers [data-clock] {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+:where(.notes-sheet, .notes-inference-panel) :where(select, textarea, input):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -1px;
 }
 
-.notes-tools { justify-content: space-between; }
-.notes-private { padding-top: 20vh; text-align: center; min-height: 90vh; }
-#notesTimers, .notes-archive { margin-block: 10px; }
-#notesTimers summary, .notes-archive summary { padding-block: 10px; cursor: pointer; }
-#notesTimers [data-clock] { margin-block: 12px; }
-#notesTimers output { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
-#notesTimers input[type="number"] { width: 5em; font-size: 16px; }
-
-/* The swap row is a touch target like the rest: the select and the button match. */
-.notes-swap select,
-.notes-swap button {
+:where(.notes-inference-panel) :where(button:not([class])) {
   min-height: 44px;
-  margin: 0;
+  margin-block: 3px;
+  padding: 8px 14px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  font-weight: 700;
 }
 
-/* Panels and dialogs whose controls have no class of their own (假设与方案, 房间, 复盘 / 历史 / 结算, 换座位, 计时): the
-   look of the page's other fields and buttons instead of the browser's. :where() keeps any class rule stronger. */
-:where(.notes-analysis-signals, .notes-room, .notes-replay, .notes-swap, #notesTimers)
+/* The same for 房间 and 复盘 / 历史 / 结算, which are laid out as before. */
+:where(.notes-room, .notes-replay)
   :where(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])) {
   min-height: 44px;
   padding: 8px 10px;
@@ -1804,7 +471,7 @@ html.notes-sheet-locked {
   font-size: 16px;
 }
 
-:where(.notes-analysis-signals, .notes-room, .notes-replay, #notesTimers) :where(button:not([class])) {
+:where(.notes-room, .notes-replay) :where(button:not([class])) {
   min-height: 44px;
   margin-block: 3px;
   padding: 8px 14px;
@@ -1813,4 +480,10 @@ html.notes-sheet-locked {
   border: 1px solid var(--line);
   border-radius: 8px;
   font-weight: 700;
+}
+
+@media (min-width: 721px) {
+  .notes-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

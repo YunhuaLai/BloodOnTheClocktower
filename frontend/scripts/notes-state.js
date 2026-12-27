@@ -461,9 +461,24 @@ function createNotesUiState() {
     activeTab: "players",
     playerView: "list",
     selectedPlayerId: "",
+    // The seat picked on the ring, whose fields are shown under it.
+    ringPlayerId: "",
+    // The list of games, this page session only: the search box and what is typed in it, and whether games are being
+    // picked for 批量删除.
+    savedSearchOpen: false,
+    savedQuery: "",
+    savedSelecting: false,
     selectedSavedGameIds: [],
+    // The menu sheet that is open ("" = none), and the saved game it is about.
+    menu: "",
+    menuGameId: "",
+    // 「记一条信息」: who said it, the phase picked for it ("night:2"), the quick line being typed ({ gameId, text, type }),
+    // and whether that line was used the last time: then it has the focus as the sheet opens.
+    recordPlayerId: "",
+    recordPhase: "",
+    recordDraft: null,
+    recordByLine: false,
     abilityTextExpanded: false,
-    scriptSheetOpen: false,
     playerSheetOpen: false,
     // { playerId, signature } of the seat open in the player sheet; closing it writes one timeline entry
     // when the player changed (see finishPlayerEdit).
@@ -473,12 +488,14 @@ function createNotesUiState() {
     setupDraftDirty: false,
     playerDrafts: {},
     playerDraftGameId: "",
-    // 时间线 tab, this page session only: the "+ 记一条" sheet, what is typed in it, and the past day
-    // whose nominations are being filled in (0 = none).
-    timelineComposeOpen: false,
+    // 时间线 tab: the note being typed in 「记一条信息」, and, this page session only, the past day whose nominations are
+    // being filled in (0 = none).
     timelineDraft: { type: "info", text: "" },
     timelineDraftGameId: "",
     timelineEditDay: 0,
+    // The ring of the 推理 tab: which share it shows, and the seat picked on it (0 = the one with the largest share).
+    shareView: "demon",
+    shareSeat: 0,
     // Nomination cards of the day panel opened or folded by hand ({ [nominationId]: boolean }); without
     // an entry a card is open until someone is nominated, then folds to one line. Not saved. They
     // belong to the game nominationExpandedGameId (another game's are ignored, see
@@ -2078,6 +2095,12 @@ export function flushNotesState() {
   window.clearTimeout(notesSaveTimer);
   notesSaveTimer = null;
   return writeNotesState();
+}
+
+/** An open sheet belongs to the screen it was opened on: leaving that closes it. */
+export function closeNotesSheets() {
+  if (!state.notes?.ui) return;
+  Object.assign(state.notes.ui, { menu: "", menuGameId: "", phasePickerOpen: false });
 }
 
 export function ensureNotesState() {

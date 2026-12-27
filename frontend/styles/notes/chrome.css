@@ -1,0 +1,325 @@
+/* What all notes screens share: the line at the top, icon buttons, sheets and their menus. Imported by styles/notes.css. */
+
+.notes-icon-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.notes-icon-button .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.notes-icon-button:hover {
+  color: var(--gold);
+}
+
+.notes-icon-button:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* On a wide screen the words stand next to the icon. */
+.notes-icon-button.has-text {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  width: auto;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.notes-icon-button.has-text .icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* Two or three views of the same thing, side by side. */
+.notes-segments {
+  display: grid;
+  flex: none;
+  grid-auto-columns: minmax(64px, 1fr);
+  grid-auto-flow: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.notes-segment {
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.notes-segment:hover {
+  color: var(--gold);
+}
+
+.notes-segment[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+/* These stand at the edges of the screen, where a ring around them would be cut off: it is drawn inside. */
+.notes-icon-button:focus-visible,
+.notes-tile:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+
+/* The title of a screen that has no site header, with its way back and its own buttons. */
+.notes-page-bar {
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  padding: 8px 8px 8px var(--page-gutter);
+}
+
+.notes-page-bar.has-back {
+  padding-left: 8px;
+}
+
+.notes-page-bar h1 {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.notes-page-bar.has-back h1 {
+  margin-left: 4px;
+}
+
+.notes-page-bar-actions {
+  display: flex;
+  align-items: center;
+}
+
+/* Bottom sheets (notes-sheet.js). While one is open the page behind it keeps its place and does not scroll. Only the
+   root element: hiding body's overflow too would make body its own scroll box and unstick the header. */
+html.notes-sheet-locked {
+  overflow: hidden;
+}
+
+.notes-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+}
+
+.notes-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  background: var(--backdrop);
+  border: 0;
+  cursor: default;
+}
+
+.notes-sheet-panel {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  width: min(100%, 760px);
+  max-height: 88vh;
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--paper);
+  border-top: 2px solid var(--gold);
+}
+
+.notes-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The close button's icon lines up with the edge of what is under it, its touch area reaches further. */
+.notes-sheet-head .notes-icon-button {
+  margin-right: -10px;
+}
+
+.notes-sheet-head h2 {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* A name the reader typed may have characters the heading font was not cut for: all of it in the text font. */
+:is(h1, h2, h3):has(> .notes-own-name) {
+  font-family: inherit;
+  font-weight: 700;
+}
+
+/* A menu: tiles for what is used most, rows for the rest. */
+.notes-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.notes-tile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 58px;
+  padding: 8px 14px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-tile .icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--gold);
+}
+
+.notes-tile span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.notes-tile small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.notes-tile:hover {
+  border-color: var(--gold);
+}
+
+.notes-tile.danger,
+.notes-tile.danger .icon {
+  color: var(--red);
+}
+
+.notes-tile:disabled {
+  color: var(--muted);
+  border-style: dashed;
+  cursor: default;
+}
+
+.notes-tile:disabled .icon {
+  color: inherit;
+}
+
+.notes-menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 4px 0;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+}
+
+:is(a, button).notes-menu-row {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+:is(a, button).notes-menu-row:hover {
+  color: var(--gold);
+}
+
+:is(a, button).notes-menu-row:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+
+.notes-menu-row small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.notes-menu-row .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+.notes-menu-hint {
+  max-width: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+@media (min-width: 721px) {
+  .notes-sheet {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .notes-sheet-panel {
+    padding-inline: 20px;
+    border: 1px solid var(--line);
+    border-top: 2px solid var(--gold);
+    border-radius: 6px;
+  }
+
+  .notes-page-bar {
+    min-height: 76px;
+    padding: 12px 0;
+  }
+
+  .notes-page-bar.has-back {
+    padding-left: 0;
+  }
+
+  .notes-page-bar h1 {
+    font-size: 34px;
+  }
+}

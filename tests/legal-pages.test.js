@@ -64,7 +64,7 @@ test("提到的按钮在界面上就叫这个名字", async () => {
     .flatMap((page) => [...toText(buildLegalPage(page)).matchAll(/「([^」]+)」/g)].map((match) => match[1])));
   // 不是按钮的：网站名和导航。
   for (const name of ["血染钟楼对局房间", "我的"]) assert.ok(names.delete(name), name);
-  const screens = ["notes/notes-cloud-render.js", "notes/notes-share-manage.js", "notes/notes-shell.js", "profile/storage.js"]
+  const screens = ["notes/notes-cloud-render.js", "notes/notes-share-manage.js", "notes/notes-game-menu.js", "profile/storage.js"]
     .map((file) => read("frontend", "scripts", ...file.split("/"))).join("\n");
   assert.ok(names.size >= 9, [...names].join(" "));
   for (const name of names) assert.ok(screens.includes(name), name);

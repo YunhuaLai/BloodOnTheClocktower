@@ -90,7 +90,7 @@ test("a game opened with its characters given out, or past its first night, does
 test("the next phase ends the setup, whatever is still missing", async (t) => {
   const page = await openGuide(t, { roles, seats: {}, phase: NIGHT_1 });
   assign(page, { 1: "共情者", 2: "厨师" });
-  page.tap("advance-phase", "+");
+  page.tap("advance-phase", "下一阶段");
   assert.deepEqual(layout(page).slice(0, 3), ["day", "fold", "seats"]);
   assert.equal(foldSummary(page), "开局配置 ! 5 人还没有身份");
   // Back to the first night: it goes on from there.
@@ -192,7 +192,8 @@ function watchScrolling({ contentTop = 0 } = {}) {
     ...extra,
   });
   const parts = {
-    "#notesDayRecordPanel": part("panel", { querySelector: () => part("add") }),
+    "#notesDayRecordPanel": part("panel"),
+    ".notes-nomination-add": part("add"),
     ".notes-tab-content": part("content"),
   };
   const find = global.document.querySelector;
@@ -209,7 +210,9 @@ test("去记提名 opens 时间线 on today's nominations with 新增提名 in s
   assert.equal(page.state.notes.ui.activeTab, "timeline");
   assert.equal(page.state.notes.ui.timelineEditDay, 0, "not the past day that was being filled in");
   assert.match(page.app.innerHTML, /id="notesDayRecordPanel"[\s\S]*notes-nomination-add/);
-  assert.deepEqual(calls, [["panel", "start"], ["add", "nearest"], ["add", "focus"]]);
+  // 新增提名 stands at the foot of the screen: it takes no scrolling.
+  assert.deepEqual(calls, [["panel", "start"], ["add", "focus"]]);
+  assert.match(page.app.innerHTML, /class="notes-dock"[\s\S]*notes-nomination-add/);
 });
 
 test("another tab starts at its top; one that is in sight already stays where it is", async (t) => {

@@ -269,7 +269,7 @@ test("举手：从被提名人的下一位起顺时针；没手机的写明要�
   assert.doesNotMatch(page.app.innerHTML, /is-voting/);
   page.click("undo");
   assert.deepEqual(page.lines(), ["3→5:"], "一步撤销");
-  page.click("redo");
+  page.tapMore("redo");
   assert.deepEqual(page.lines(), ["3→5:1,3,6"]);
 });
 

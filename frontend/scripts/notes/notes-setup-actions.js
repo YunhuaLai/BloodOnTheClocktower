@@ -1,4 +1,4 @@
-import { createDefaultSetupDraft, prepareNotesSetup, saveNotesState } from "../notes-state.js";
+import { prepareNotesSetup, saveNotesState } from "../notes-state.js";
 import {
   addSetupCustomRole,
   addSetupFabledRole,
@@ -74,6 +74,18 @@ export function handleSetupAction(action, button, notes) {
 
   if (action === "set-setup-mode") {
     updateSetupDraftField("mode", button.dataset.mode === "storyteller" ? "storyteller" : "player");
+    renderNotesPage();
+    return true;
+  }
+
+  if (action === "step-player-count") {
+    updateSetupDraftField("playerCount", notes.ui.setupDraft.playerCount + Number(button.dataset.step));
+    renderNotesPage();
+    return true;
+  }
+
+  if (action === "set-self-seat") {
+    updateSetupDraftField("selfSeat", button.dataset.seat);
     renderNotesPage();
     return true;
   }
@@ -175,6 +187,15 @@ export function handleSetupAction(action, button, notes) {
     return true;
   }
 
+  // 清空重填: as if the form had just been opened for the first time.
+  if (action === "reset-setup") {
+    notes.ui.setupDraftDirty = false;
+    prepareNotesSetup(notes);
+    saveNotesState({ touch: false });
+    renderNotesPage();
+    return true;
+  }
+
   if (action === "new-game") {
     notes.ui.creatingGame = true;
     notes.ui.screen = "setup";
@@ -183,14 +204,10 @@ export function handleSetupAction(action, button, notes) {
     return true;
   }
 
-  if (action === "cancel-create" || action === "go-home") {
+  // From the setup form as well: what is filled in is kept, as with the phone's back button.
+  if (action === "go-home") {
     notes.ui.creatingGame = false;
     notes.ui.screen = "home";
-    if (action === "cancel-create" && notes.ui.setupDraftDirty) {
-      notes.ui.setupDraft = createDefaultSetupDraft();
-      notes.ui.setupDraftDirty = false;
-      saveNotesState({ touch: false });
-    }
     renderNotesPage();
     return true;
   }

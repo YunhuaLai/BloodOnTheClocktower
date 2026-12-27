@@ -98,10 +98,10 @@ async function loadFrontend(t) {
     panel: await load("notes/notes-role-info-panel.js"),
     fields: await load("notes/notes-role-info-fields.js"),
     oncePhase: await load("notes/notes-role-info-once-phase.js"),
-    overviewRender: await load("notes/notes-overview-render.js"),
     seatPicker: await load("notes/notes-role-info-seat-picker.js"),
     storyRender: await load("notes/notes-storyteller-render.js"),
     shell: await load("notes/notes-shell.js"),
+    dial: await load("notes/notes-dial.js"),
   };
   t.after(async () => {
     modules.notes.flushNotesState();
@@ -537,19 +537,15 @@ test("an exclusive 无爪牙 switch is one toggle that clears and disables its r
   ]), new Set());
 });
 
-test("yes/no colours follow the field tone and long claims shrink in the overview", async (t) => {
+test("yes/no colours follow the field tone", async (t) => {
   const modules = await loadFrontend(t);
-  const { fields, overviewRender } = modules;
+  const { fields } = modules;
   assert.equal(fields.getBooleanFieldTone({ type: "boolean", label: "有恶魔" }), "evil");
   assert.equal(fields.getBooleanFieldTone({ type: "boolean", label: "阻止恶魔杀人" }), "neutral");
   assert.equal(fields.getBooleanFieldTone({ type: "boolean", label: "同阵营" }), "neutral");
   assert.equal(fields.getBooleanFieldTone({ type: "boolean", label: "同阵营", tone: "good" }), "good");
   const html = fields.renderRoleInfoFieldElement("result", 0, { key: "has_demon", type: "boolean", label: "有恶魔" }, "yes", null, 7);
   assert.match(html, /notes-roleinfo-segments--bool notes-roleinfo-segments--tone-evil/);
-
-  const game = createGame(modules, "night", 1);
-  assert.match(overviewRender.renderOverviewClaimInput({ id: "p1", claim: "图书管理员" }, game), /notes-overview-claim-input is-long"/);
-  assert.match(overviewRender.renderOverviewClaimInput({ id: "p2", claim: "占卜师" }, game), /notes-overview-claim-input"/);
 });
 
 test("seat filters dim seats, number tokens follow the game and seat filters are inferred from the text", async (t) => {
@@ -608,8 +604,6 @@ test("fixed-answer fields are segment buttons, the night helper greys sleeping r
   assert.match(fields.renderRoleInfoFieldElement("result", 0, many, "", game, 7), /<select/, "more than four answers keep the dropdown");
   assert.equal(fields.usesSegmentChoices({ type: "status" }), true);
 
-  const shell = modules.shell;
-  assert.ok(shell, "shell module loaded");
   const ravenkeeper = { name: "守鸦人", ability: "如果你在夜晚死亡，你会被唤醒，然后你要选择一名玩家：你会得知他的角色。", abilityData: { abilityMeta: { eventTiming: "on_death" } } };
   const monk = { name: "僧侣", ability: "每个夜晚*，你要选择除你以外的一名玩家：当晚恶魔的负面能力对他无效。", abilityData: { abilityMeta: { phaseTiming: "each_night_star" } } };
   const ghost = { name: "幽灵", ability: "每个夜晚，你要选择一名玩家，即使你已死亡。", abilityData: { abilityMeta: { phaseTiming: "each_night" } } };
@@ -622,9 +616,12 @@ test("fixed-answer fields are segment buttons, the night helper greys sleeping r
 
   const set = [];
   const element = { dataset: { seatAngle: "-90" }, style: { setProperty: (name, value) => set.push([name, value]) } };
-  shell.applySeatAngles({ querySelectorAll: (selector) => (selector === "[data-seat-angle]" ? [element] : []) });
-  assert.deepEqual(set, [["--seat-angle", "-90deg"]]);
-  shell.applySeatAngles(null);
+  modules.dial.applySeatAngles({ querySelectorAll: (selector) => (selector === "[data-seat-angle]" ? [element] : []) });
+  // And how far the seat is to the right and below the centre, for what hangs on its inner side.
+  const [angle, ...place] = set;
+  assert.deepEqual(angle, ["--seat-angle", "-90deg"]);
+  assert.deepEqual(place.map(([name, value]) => [name, Math.round(Number(value))]), [["--seat-x", 0], ["--seat-y", -1]]);
+  modules.dial.applySeatAngles(null);
 });
 
 test("player mode offers the executed player's claim to abilities that learn the executed role", async (t) => {

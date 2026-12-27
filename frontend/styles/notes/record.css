@@ -1,0 +1,239 @@
+/* 记一条信息（notes-record-render.js），和一排阶段。Imported by styles/notes.css. */
+
+/* 速记 */
+.notes-brief {
+  display: grid;
+  gap: 8px;
+}
+
+.notes-brief-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.notes-brief-line input {
+  min-width: 0;
+}
+
+.notes-brief-line .secondary-link {
+  min-height: 50px;
+  margin: 0;
+  padding-inline: 18px;
+}
+
+.notes-brief :is(p, .notes-brief-target) {
+  max-width: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.notes-brief-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.notes-record-sheet .notes-brief-target select {
+  max-width: 45%;
+  min-height: 44px;
+  padding: 4px 8px;
+}
+
+/* 谁说的 */
+.notes-record-who {
+  display: grid;
+  gap: 8px;
+}
+
+.notes-record-label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  align-items: baseline;
+  margin: 0;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.notes-record-label small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* 选中的座位：他自称什么、哪个阶段、说了什么 */
+.notes-record-claim {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 2px;
+  border-block: 1px solid var(--line);
+}
+
+.notes-record-claim > span {
+  flex: none;
+  font-size: 16px;
+}
+
+/* The phase is picked above: its name in front of the fields would say it twice. (A picker in its place stays.) */
+.notes-record-seat .notes-roleinfo-row > span.notes-roleinfo-index--phase {
+  display: none;
+}
+
+.notes-record-seat .notes-roleinfo-row:has(> span.notes-roleinfo-index--phase) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 一排阶段：记一条信息里是几个按钮，时间线上是贴着顶栏的一条。 */
+.notes-phase-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 8px;
+}
+
+.notes-phase-chip {
+  min-height: 46px;
+  padding: 2px 8px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.notes-phase-chip:hover {
+  border-color: var(--gold);
+}
+
+.notes-phase-chip[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.notes-phase-chip:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+
+.notes-timeline-panel > .notes-phase-strip {
+  display: flex;
+  gap: 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+}
+
+.notes-timeline-panel > .notes-phase-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.notes-timeline-panel > .notes-phase-strip .notes-phase-chip {
+  flex: 1 0 auto;
+  min-width: 64px;
+  color: var(--muted);
+  border: 0;
+  border-radius: 0;
+  font-size: 14px;
+}
+
+.notes-timeline-panel > .notes-phase-strip .notes-phase-chip:hover {
+  color: var(--gold);
+}
+
+.notes-timeline-panel > .notes-phase-strip .notes-phase-chip[aria-pressed="true"] {
+  color: var(--paper);
+}
+
+/* 不针对某个人的一条 */
+.notes-record-note {
+  display: grid;
+  gap: 12px;
+}
+
+.notes-timeline-type-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.notes-timeline-type-choice {
+  position: relative;
+  display: block;
+}
+
+.notes-timeline-type-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.notes-timeline-type-choice span {
+  display: grid;
+  min-height: 46px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.notes-timeline-type-choice input:checked + span {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.notes-timeline-type-choice input:focus-visible + span {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+}
+
+/* 存的按钮钉在弹层底下，填到哪一栏都够得着。 */
+.notes-sheet-foot {
+  position: sticky;
+  bottom: calc(-16px - env(safe-area-inset-bottom, 0px));
+  z-index: 2;
+  margin: 0 -16px calc(-16px - env(safe-area-inset-bottom, 0px));
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+
+.notes-sheet-foot .primary-link {
+  justify-content: center;
+  width: 100%;
+  min-height: 54px;
+  margin: 0;
+  font-size: 17px;
+}
+
+@media (min-width: 721px) {
+  .notes-sheet-foot {
+    margin-inline: -20px;
+    padding-inline: 20px;
+  }
+
+  .notes-player-sheet .notes-player-detail {
+    padding-inline: 20px;
+  }
+
+  .notes-player-head,
+  .notes-menu-rows {
+    margin-inline: -20px;
+  }
+
+  .notes-player-head {
+    padding-inline: 20px 12px;
+  }
+}

@@ -80,3 +80,12 @@ export function getTeamView(search) {
   }
   return TEAM_TABS.find((name) => params.has(name)) || "all";
 }
+
+/**
+ * Whether an address of /notes asks for something else than the list of games (routes/notes.js): a game someone shared, the
+ * form for a new one, or one of the reader's own. Whether that one is there only the browser knows.
+ */
+export function isNotesScreen(route, search) {
+  const params = new URLSearchParams(search);
+  return route.page === "notes" && (params.has("share") || params.get("create") === "1" || Boolean(params.get("game")));
+}

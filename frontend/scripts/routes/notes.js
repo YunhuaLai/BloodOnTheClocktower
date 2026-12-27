@@ -30,10 +30,10 @@ export {
   toggleGameFavorite,
 };
 
-// A field of the seat sheet reports its change just before the focus moves to the next field. Drawing the page at that
+// A field of a sheet reports its change just before the focus moves to the next field. Drawing the page at that
 // moment would take the next field away and fold the phone's keyboard, so it waits until the focus has arrived;
 // captureSheetFocus (notes-sheet.js) then keeps it there.
-const SHEET_TEXT = ".notes-player-sheet :is(input, textarea)";
+const SHEET_TEXT = ".notes-player-sheet :is(input, textarea), .notes-record-sheet :is(input, textarea)";
 let waitingChange = null;
 let isCommitting = false;
 
@@ -47,7 +47,7 @@ function applyWaitingChange() {
 
 // The buttons of the sheet leave the focus in the field (router.js), so what was just typed there has reported no
 // change yet, and the button's own redraw would drop it. Some browsers report it while that field is being removed.
-// So do those of a 玩家 list row and of the storyteller's seats, where only a name is still to be saved. Returns whether
+// So do those of the 玩家 tab, the bars and the storyteller's seats, where only a name is still to be saved. Returns whether
 // it was a name that is not to be saved (commitTypedName).
 function commitTypedText() {
   const field = document.activeElement;

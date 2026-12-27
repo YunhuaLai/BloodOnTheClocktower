@@ -1,11 +1,11 @@
+import { icon } from "../icons.js";
 import { escapeHtml } from "../utils.js";
 
 /**
- * Bottom sheets of the game page (a seat, the roles of the script, "+ 记一条" on 时间线, the phase picker in
- * the header). They render through renderNotesSheet and are kept in step with the page
- * by syncNotesSheet, which runs after every notes render: while a sheet is in the page the page behind it
- * does not scroll, Esc closes it and Tab stays inside it; once it is gone the scroll position comes back
- * and focus returns to what opened it.
+ * Bottom sheets of the notes page (a seat, 「记一条信息」, 更多, the phase picker, 分享). They render through
+ * renderNotesSheet and are kept in step with the page by syncNotesSheet, which runs after every notes render:
+ * while a sheet is in the page the page behind it does not scroll, Esc closes it and Tab stays inside it; once
+ * it is gone the scroll position comes back and focus returns to what opened it.
  */
 
 const LOCK_CLASS = "notes-sheet-locked";
@@ -16,8 +16,9 @@ const FOCUSABLE =
 let openSheet = null;
 // A sheet that went with the page behind it (防窥 while it was open); it comes back when the page does.
 let hiddenSheet = null;
-// Which trigger opened which sheet: { id, playerId, index } among the page's [data-sheet-trigger="id"] elements
-// of that player (none for a sheet that is not about one), and the `top` it had on the screen.
+// What opens the next sheet: `sheet` is its id, the rest says which button it was, { id, playerId, index } among the page's
+// [data-sheet-trigger="id"] elements of that player (none for a sheet that is not about one), and the `top` it had on the
+// screen. A sheet opened from another one goes back to what opened the first.
 let pendingTrigger = null;
 let listenersInstalled = false;
 
@@ -31,8 +32,8 @@ let listenersInstalled = false;
 export function renderNotesSheet({ id, label, title, closeAction, body, className = "", scrollKey = "", head }) {
   const header = head ?? `
         <div class="notes-sheet-head">
-          <strong>${title}</strong>
-          <button type="button" class="secondary-link" data-notes-action="${escapeHtml(closeAction)}" data-sheet-close>收起</button>
+          <h2>${title}</h2>
+          <button type="button" class="notes-icon-button" data-notes-action="${escapeHtml(closeAction)}" data-sheet-close aria-label="收起">${icon("close")}</button>
         </div>`;
   return `
     <div class="notes-sheet${className ? ` ${className}` : ""}" data-notes-sheet="${escapeHtml(id)}" role="dialog" aria-modal="true" aria-label="${escapeHtml(label)}">
@@ -50,9 +51,13 @@ const isAbout = (playerId) => (trigger) => (trigger.dataset?.playerId || "") ===
 
 /** Remember the button that opens a sheet, so focus can return to it (call before the re-render). */
 export function noteSheetTrigger(id, button) {
+  if (openSheet && button?.closest?.("[data-notes-sheet]")) {
+    pendingTrigger = { ...openSheet.trigger, sheet: id };
+    return;
+  }
   const playerId = button?.dataset?.playerId || "";
   const index = getTriggers(id).filter(isAbout(playerId)).indexOf(button);
-  pendingTrigger = { id, playerId, index: Math.max(index, 0), top: button?.getBoundingClientRect?.().top };
+  pendingTrigger = { sheet: id, id, playerId, index: Math.max(index, 0), top: button?.getBoundingClientRect?.().top };
 }
 
 function getSheetElement() {
@@ -220,7 +225,7 @@ export function syncNotesSheet() {
   if (sheet) {
     if (!openSheet || openSheet.id !== id) {
       const returning = !openSheet && !pendingTrigger && hiddenSheet?.id === id ? hiddenSheet : null;
-      const trigger = pendingTrigger?.id === id ? pendingTrigger : { id, playerId: "", index: -1 };
+      const trigger = pendingTrigger?.sheet === id ? pendingTrigger : { id, playerId: "", index: -1 };
       openSheet = returning || {
         id,
         trigger,
@@ -246,14 +251,16 @@ export function syncNotesSheet() {
   const closed = openSheet;
   openSheet = null;
   unlockPage();
-  const triggers = getTriggers(closed.id);
+  const triggers = getTriggers(closed.trigger.id);
   const own = triggers.filter(isAbout(closed.trigger.playerId));
   const trigger = own[closed.trigger.index] || own[0] || triggers[0];
   // Still on the page the sheet was opened from: put the reader back where they were, with what they tapped in
   // the same place on the screen, even if the sheet has added or removed something above it.
   if (trigger) {
     window.scrollTo?.({ top: closed.scrollY, behavior: "instant" });
-    const moved = trigger.getBoundingClientRect?.().top - closed.trigger.top;
+    const place = trigger.getBoundingClientRect?.();
+    // Not for one that is hidden by now (the strip of a timer that was cleared in the sheet).
+    const moved = place?.height === 0 ? 0 : place?.top - closed.trigger.top;
     if (moved) window.scrollTo?.({ top: closed.scrollY + moved, behavior: "instant" });
     trigger.focus?.({ preventScroll: true });
   } else {
