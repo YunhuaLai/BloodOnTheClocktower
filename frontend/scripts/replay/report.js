@@ -76,7 +76,7 @@ function present(root,game,rows,publicOnly) {
   root.innerHTML = `${publicOnly ? '<h3 tabindex="-1">脱敏预览</h3>' : ""}
     ${seats.length ? `<div class="report-chart"><div><h4><span data-seat-name></span> 号的恶魔座位占比</h4><label>查看座位<select>${
       seats.map(s => '<option value="' + Number(s) + '">' + Number(s) + "号</option>").join("")}</select></label></div>
-      <p>按当前引擎重算，曲线跟随座位，不代表真实概率。可行数标记近似时，座位占比也可能变化。</p>
+      <p>按当前引擎重算，曲线跟随座位。可行数标记近似时，座位占比也可能变化。</p>
       <div data-chart></div><p class="report-key" aria-hidden="true"><span>恶魔</span><span>邪恶</span></p></div>` : ""}
     <h4>关键转折</h4><div data-turns></div>
     ${publicOnly ? "" : `<p>${esc(verdict)}</p><p>以下对照当时判断与最终阵营。与真实局势不符的信息可能来自醉毒、登记或模型简化。</p>`}
