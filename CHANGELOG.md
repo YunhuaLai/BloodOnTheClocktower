@@ -12,6 +12,7 @@
 - 一个搜索框同时搜角色、板子和术语：手机上在首页，电脑上每一页的页头都有。[#194](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/194)
 - 板子页的首夜和其他夜晚，每个角色后面都写着说书人要做什么。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 - 角色页和板子页的右上角可以收藏，和目录里是同一份；术语目录可以搜索。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
+- 自制剧本的菜单里可以「清空」，正在拼的还没有保存过时先问一句。[#199](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/199)
 
 **改进**
 
@@ -25,12 +26,23 @@
 - 自制剧本单独成了一屏，从板子目录最下面进；存过的版本和发出去的链接照常能打开。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 - 板子目录改用小张的配图，手机上打开时要下载的图不到原来的一半。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 - 打开不存在的网址时，是一面停在四点零四分的钟，下面可以直接去首页、角色、板子和术语。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
+- 板子页的介绍里写着一共有多少个角色；读屏软件能读出夜序里每个角色的类型。[#199](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/199)
 
 **修复**
 
 - 玩家对局里，自称换成别的角色、清空或撤回以后再改回来，他之前每晚的记录会跟着回来，推理和回放也读得到。[#189](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/189)
 - 页头的搜索框，改完字马上按回车，打开的是新搜的第一条，不再是上一次的结果；资料还没加载完时，等加载完再打开。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 - 更新标题字体以后，设备上存着的旧字体会删掉，不再一直占着地方。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
+- 手机上点开板子页最下面的角色，能力不再被「用这个板子开一局」挡住。[#199](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/199)
+- 打印板子页时，夜序、介绍和每个角色的能力都摊开，不印导航和按钮；用着深色外观也按浅色打印。[#199](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/199)
+- 自制剧本同时开着两个标签页时，各自保存的版本都留着；存着的版本里有坏的，页面照样能打开。[#199](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/199)
+- 自制剧本导出再导入，和别的角色英文名相同的角色不再变成那个角色。[#199](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/199)
+- 横着拿手机时，目录的搜索和筛选不再一直占着小半个屏幕。[#199](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/199)
+- 「暗夜公爵」等几个改版的旅行者，在角色目录里搜得到，也列得出来。[#199](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/199)
+- 按住 Ctrl 点搜索结果里的「全部 N 个角色」，新标签页里就是这些角色，原来的页面不变。[#199](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/199)
+- 首页点开「规则速览」，卡片下面不再多出一截空白；还没有录入角色的草稿板子，手机上写明「0 个已录入角色」。[#199](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/199)
+- 网慢时，板子页的夜序补上说明，手机上正在看的一行不再往下跳。[#199](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/199)
+- 网站更新后，还开着的旧页面不会再删掉新页面存下的标题字体。[#199](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/199)
 
 ## 2026-12-26
 
