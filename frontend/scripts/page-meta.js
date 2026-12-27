@@ -7,6 +7,8 @@
 // the daily puzzle, 隐私政策 and 使用条款. The others have no canonical address on purpose: theirs may carry the token of a shared game
 // or a team (/notes?share=…, /teams?id=…), and nothing taken from a query string is ever written into <head>.
 
+import { PROFILE_SCREENS, getProfileScreen } from "./profile/screens.js";
+
 export const SITE_NAME = "血染钟楼";
 export const SITE_DESCRIPTION =
   "血染钟楼中文百科与对局笔记：角色、板子、术语、相克规则，记录对局并推理世界线。";
@@ -61,7 +63,7 @@ const PAGES = {
     noindex: true,
   },
   profile: {
-    title: `我的档案 · ${APP_TITLE}`,
+    title: `我的 · ${APP_TITLE}`,
     description: "血染钟楼个人档案：对局统计、成就和角色图鉴。",
     noindex: true,
   },
@@ -72,7 +74,7 @@ const PAGES = {
   },
 };
 
-// What follows # never reaches the server, which always sends the page for joining a room.
+// What follows # never reaches the server, which always sends the page for joining a room, or the first of 我的.
 const BOARD_TITLE = "公共屏幕";
 
 const SHARED_GAME = {
@@ -100,6 +102,10 @@ export function getPageMeta(route, search = "", hash = "") {
   }
   if (route.page === "board" && hash.length > 1) {
     return { ...PAGES.board, title: BOARD_TITLE };
+  }
+  const screen = route.page === "profile" && PROFILE_SCREENS.get(getProfileScreen(hash));
+  if (screen) {
+    return { ...PAGES.profile, title: `${screen} · ${APP_TITLE}` };
   }
   return PAGES[route.page] || NOT_FOUND_META;
 }

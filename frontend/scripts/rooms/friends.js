@@ -1,5 +1,6 @@
 import { authedCloudRequest, getCloudState } from "../notes/notes-cloud.js";
 import { getNotesSpaceId, getNotesSpaceToken, onNotesSpaceChange } from "../notes-state.js";
+import { icon } from "../icons.js";
 import { escapeHtml as html } from "../utils.js";
 
 function request(op, target = null, room_code = null) {
@@ -18,17 +19,17 @@ function paint(data) {
   const invites = data?.invites || [];
   if (nav) {
     const count = invites.length;
-    nav.textContent = count ? "我的 · " + count : "我的";
+    nav.lastChild.textContent = count ? "我的 · " + count : "我的"; // 前面是图标
     nav.setAttribute("aria-label", count ? "我的，收到 " + count + " 个房间邀请" : "我的");
   }
   const inbox = document.querySelector("[data-room-inbox]");
   if (inbox) {
-    const items = invites.map(item => `<div class="profile-game">
-      <div><strong>${html(item.name)}</strong> 邀请你加入房间</div>
-      <button class="primary-link" data-response="join" data-id="${html(item.id)}">加入</button>
-      <button class="secondary-link" data-response="decline" data-id="${html(item.id)}">拒绝</button>
+    const items = invites.map(item => `<div class="me-invite">
+      <p><strong>${html(item.name)}</strong> 邀请你加入房间</p>
+      <button type="button" class="me-icon-button" data-response="decline" data-id="${html(item.id)}" aria-label="拒绝${html(item.name)}的邀请">${icon("close")}</button>
+      <button type="button" class="me-button is-main" data-response="join" data-id="${html(item.id)}" aria-label="加入${html(item.name)}的房间">加入</button>
     </div>`).join("");
-    const markup = items ? "<h3>房间邀请</h3><small>邀请发出后 10 分钟内有效，加入后可自行认领座位。</small>" + items : "";
+    const markup = items ? items + "<small>邀请发出后 10 分钟内有效，加入后可自行认领座位。</small>" : "";
     if (inbox.dataset.version !== JSON.stringify(invites)) {
       inbox.innerHTML = markup;
       inbox.dataset.version = JSON.stringify(invites);
@@ -82,7 +83,7 @@ export function startFriends() {
   });
   function refreshPage() {
     if (document.hidden || !getNotesSpaceId()) return;
-    document.querySelector(".profile-friends")?.dispatchEvent(new Event("friends-refresh"));
+    document.querySelector("[data-friends-refresh]")?.dispatchEvent(new Event("friends-refresh"));
     void refreshFriends();
   }
   document.addEventListener("visibilitychange", refreshPage);

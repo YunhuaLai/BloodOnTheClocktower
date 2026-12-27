@@ -6,6 +6,7 @@ const VOID_TAGS = new Set(["br", "hr", "img", "input", "circle", "path"]);
 const ENTITIES = { "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&#039;": "'", "&amp;": "&" };
 const decode = (text) => text.replace(/&(?:lt|gt|quot|amp|#0?39);/g, (entity) => ENTITIES[entity]);
 const attributeName = (key) => `data-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+const datasetKey = (name) => name.slice(5).replace(/-(.)/g, (_, letter) => letter.toUpperCase());
 const SIMPLE = /^(?:([\w-]+)|#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]|:(disabled)|:not\(([^()]+)\))/;
 
 export class MiniElement {
@@ -14,7 +15,10 @@ export class MiniElement {
     this.dataset = new Proxy({}, {
       get: (_, key) => this.attributes.get(attributeName(key)),
       set: (_, key, value) => { this.attributes.set(attributeName(key), String(value)); return true; },
+      ownKeys: () => [...this.attributes.keys()].filter((name) => name.startsWith("data-")).map(datasetKey),
+      getOwnPropertyDescriptor: (_, key) => ({ value: this.attributes.get(attributeName(key)), enumerable: true, configurable: true }),
     });
+    this.style = { setProperty: (name, value) => { this.style[name] = value; } };
     this.classList = {
       contains: (name) => this.className.split(/\s+/).includes(name),
       add: (...names) => { this.className = [...new Set([...this.className.split(/\s+/).filter(Boolean), ...names])].join(" "); },
@@ -23,6 +27,9 @@ export class MiniElement {
     };
   }
 
+  get tagName() { return this.tag.toUpperCase(); }
+  get name() { return this.getAttribute("name") || ""; }
+  get isConnected() { return this.page.body.contains(this); }
   getAttribute(name) { return this.attributes.get(name) ?? null; }
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
   removeAttribute(name) { this.attributes.delete(name); }
@@ -63,6 +70,7 @@ export class MiniElement {
   querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
 
   addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); }
+  removeEventListener(type, listener) { this.listeners[type] = (this.listeners[type] || []).filter((each) => each !== listener); }
   dispatch(type) {
     const event = { type, target: this, preventDefault() {}, stopPropagation() {} };
     for (let element = this; element; element = element.parent) (element.listeners[type] || []).forEach((listener) => listener(event));

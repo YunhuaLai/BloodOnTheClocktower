@@ -1,3 +1,480 @@
+/* 「我的」：主页、下面的几屏和编辑资料的弹层（scripts/profile/、routes/profile.js）。成就在 achievements.css，主页上的
+   每日推理入口在 puzzle.css。最后一段是别的页面还在用的。 */
+
+.me, .me-sheet, .stats-dialog {
+  /* 内容离左右边多远；线和底色一直画到边。 */
+  --me-pad: var(--page-gutter);
+}
+.me {
+  padding-bottom: 32px;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.me :is(h1, h2, h3, p, ul, dl, dd) { margin: 0; }
+.me :is(ul, dd) { padding: 0; }
+.me ul { list-style: none; }
+.me h1 { font-size: 28px; line-height: 1.3; }
+.me small { font-size: 14px; font-weight: 400; }
+.me [hidden] { display: none; }
+/* 只是换页或重画以后放一下焦点，不是能点的东西。 */
+.me [tabindex="-1"]:focus, .me-sheet [tabindex="-1"]:focus { outline: none; }
+
+/* 一屏的标题栏 */
+.me-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 8px 8px 8px 4px;
+}
+.me-head h1 { flex: 1; min-width: 0; }
+.me-back {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -8px;
+}
+.me-back:hover { color: var(--gold); }
+
+/* 小节的标题：不是大字，跟正文同一种字体。后面的数字是有几个。 */
+.me .me-heading {
+  padding: 14px var(--me-pad) 4px;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.me-heading span { font-weight: 400; }
+.me-text { padding: 10px var(--me-pad); color: var(--muted); }
+/* 上下的留白不撑开这一行，只是点得到的地方大一些。 */
+.me-text a, .account-item li a { padding-block: 11px; color: var(--gold); font-weight: 700; }
+.me-pad { display: grid; gap: 14px; padding: 4px var(--me-pad) 20px; }
+.me-pad > .me-text { padding: 0; }
+/* 空着时不占位置；不能 display: none，不然出现文字时读屏软件不会念。 */
+.me-status { padding: 8px var(--me-pad); color: var(--gold); font-weight: 700; }
+.me-status:empty { position: absolute; padding: 0; }
+
+/* 列表里的一行 */
+.me-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 4px var(--me-pad);
+  border: 0;
+  color: var(--ink);
+  background: none;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+}
+.me-list > li { border-bottom: 1px solid var(--line); }
+.me-row > span:first-child { flex: 1; min-width: 0; }
+.me-row-note { color: var(--muted); font-size: 15px; font-weight: 500; text-align: right; }
+.me em { color: var(--gold); font-style: normal; font-weight: 700; }
+.me-row > .icon, .me-account-link > .icon { width: 20px; height: 20px; color: var(--muted); }
+.me-row:hover > span:first-child, .me-account-link:hover strong { color: var(--gold); }
+.me-last { margin-top: 14px; border-top: 1px solid var(--line); }
+.me-foot { font-size: 14px; }
+
+/* 按钮 */
+.me-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  color: var(--ink);
+  background: none;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+.me-button:hover { border-color: var(--ink); }
+.me-button.is-main { border-color: var(--gold); color: var(--on-gold); background: var(--gold); }
+.me-button.is-danger { color: var(--red); }
+.me-button.is-wide { width: 100%; min-height: 54px; font-size: 17px; }
+.me-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.me-buttons > .me-button { flex: 1 1 130px; min-height: 48px; font-size: 16px; }
+.me-text-button, .me-edit {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  color: var(--gold);
+  background: none;
+  font-size: 15px;
+  font-weight: 700;
+}
+.me-pad > .me-text-button { justify-self: start; margin-left: -12px; }
+.me-icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  background: none;
+}
+.me-icon-button:hover, .me-text-button:hover, .me-edit:hover { color: var(--gold-ink-strong); }
+:is(.me-button, .me-text-button, .me-icon-button):disabled { opacity: 0.55; cursor: default; }
+
+/* 几个里选一个 */
+.me-tabs {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
+  padding: 0 var(--me-pad) 12px;
+}
+.me-tabs button {
+  min-height: 46px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  background: none;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.me-tabs button:hover { border-color: var(--ink); }
+.me-tabs button[aria-pressed="true"] { border-color: var(--ink); color: var(--on-fill); background: var(--ink); }
+
+/* 输入框 */
+.me-field { display: grid; gap: 6px; min-width: 0; font-weight: 700; }
+.me-field input, .me-add input {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 16px;
+  font-weight: 400;
+}
+.me-search { padding: 2px var(--me-pad) 10px; }
+.me-search-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 50px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  background: var(--surface);
+}
+.me-search-field:focus-within { outline: 2px solid var(--blue); outline-offset: 1px; }
+.me-search-field .icon { width: 22px; height: 22px; }
+.me-search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: var(--ink);
+  background: none;
+  font-size: 16px;
+}
+
+/* 主页 */
+.me-person { display: flex; align-items: center; padding: 24px 8px 20px var(--me-pad); }
+.me-who { display: flex; flex: 1; align-items: center; gap: 16px; min-width: 0; }
+.me-who > div { min-width: 0; }
+.me-who p { color: var(--muted); }
+.me-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  color: var(--on-gold);
+  background: var(--gold);
+  font-family: var(--font-heading);
+  font-size: 32px;
+  font-weight: 900;
+  line-height: 1;
+}
+.me-numbers, .stats-figures {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  border-block: 1px solid var(--line);
+  text-align: center;
+}
+.me-numbers > div, .stats-figures > div { display: flex; flex-direction: column-reverse; padding: 12px 4px; }
+.me-numbers > div + div, .stats-figures > div + div { border-left: 1px solid var(--line); }
+.me-numbers dt { color: var(--muted); font-size: 14px; }
+.me-numbers dd { font-family: var(--font-heading); font-size: 30px; font-weight: 900; line-height: 1.25; }
+.me-account { display: grid; gap: 10px; padding: 16px var(--me-pad); background: var(--surface); }
+.me-account > small { color: var(--muted); }
+.me-account-link { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.me-account-link > span { flex: 1; min-width: 0; }
+.me-account-link strong { display: block; font-size: 17px; }
+.me-account-link small { color: var(--muted); font-size: 15px; }
+.me-home .unread-games { margin: 0; padding: 12px var(--me-pad); }
+.me-game { min-height: 60px; padding-block: 8px; }
+.me-game strong, .me-game small { display: block; }
+.me-game small { color: var(--muted); }
+.me-game .me-row-note { font-size: 14px; white-space: nowrap; }
+.me-empty { display: grid; justify-items: center; gap: 12px; padding: 20px var(--me-pad); color: var(--muted); }
+
+/* 房间邀请（rooms/friends.js 画） */
+.me [data-room-inbox]:not(:empty) { padding: 10px 8px 12px var(--me-pad); border-block: 2px solid var(--gold); border-bottom: 1px solid var(--line); background: var(--surface); }
+.me-invite { display: flex; align-items: center; gap: 8px; min-height: 52px; }
+.me-invite p { flex: 1; min-width: 0; font-size: 17px; }
+.me [data-room-inbox] small { display: block; color: var(--muted); }
+.me [data-room-inbox]:not(:empty) + .me-status:not(:empty) { background: var(--surface); }
+
+/* 好友、常用玩家、最近删除：一行一个 */
+.me-person-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 4px 8px 4px var(--me-pad);
+  border-bottom: 1px solid var(--line);
+}
+.me-person-row > div { flex: 1; min-width: 0; }
+.me-person-row strong { font-size: 17px; }
+.me-person-row small { display: block; color: var(--muted); }
+.me-presence { flex: none; color: var(--muted); font-size: 14px; }
+.me-presence.is-online { color: var(--teal); font-weight: 700; }
+.me-code-area:not(:empty) { padding: 8px 8px 6px var(--me-pad); }
+.me-code { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.me-code span { color: var(--muted); font-size: 14px; }
+.me-code .visually-hidden { color: inherit; }
+.me-code code { display: block; font: inherit; font-size: 20px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.35; user-select: all; }
+.me-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 12px 0 0; }
+.me-add input { height: 44px; padding: 0 12px; }
+.me-player-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
+.me-player-form button { grid-column: 1 / -1; min-height: 48px; }
+
+/* 本机存储（notes/notes-storage-usage.js 画） */
+.me-storage > p { font-size: 16px; }
+.me-storage > [role="status"] { color: var(--gold); font-weight: 700; }
+.me-storage > [role="status"]:empty { position: absolute; }
+
+/* 账号和同步（notes/notes-cloud-render.js 画） */
+.account-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 16px var(--me-pad);
+  background: var(--surface);
+}
+.account-state > div { min-width: 0; }
+.account-state .me-button { flex: none; }
+.account .account-email { font-size: 17px; font-weight: 700; }
+.account-status { color: var(--muted); }
+.account .me-row { min-height: 54px; }
+.account-message { padding: 10px var(--me-pad); color: var(--gold-ink-strong); background: var(--gold-bg); font-weight: 700; }
+.me-account .account-message { margin-inline: calc(var(--me-pad) * -1); }
+.account .is-error, .account-message.is-error { color: var(--red); }
+.account-message.is-error { background: var(--red-bg); }
+/* 要拿主意的事：一件一块。 */
+.account-item { display: grid; gap: 10px; padding: 16px var(--me-pad); border-bottom: 1px solid var(--line); scroll-margin-top: var(--sticky-top); }
+.account .account-item h2 { font-size: 20px; line-height: 1.35; }
+.account-item > strong { font-size: 18px; }
+.account .account-item > ul { display: grid; gap: 4px; padding-left: 20px; list-style: disc; }
+.account-agree { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; }
+.account-agree input { flex: none; width: 24px; height: 24px; accent-color: var(--gold); }
+.account-leave { display: grid; gap: 6px; padding: 16px 16px 24px; text-align: center; }
+.account-leave .me-button { min-height: 52px; font-size: 16px; }
+.account-leave p { color: var(--muted); font-size: 14px; }
+.account-delete { min-height: 48px; border: 0; color: var(--red); background: none; font-size: 16px; font-weight: 700; }
+.account-delete:hover { text-decoration: underline; text-underline-offset: 3px; }
+.account-form { display: grid; gap: 14px; padding: 6px var(--me-pad) 0; }
+.account-form > .me-button { min-height: 54px; font-size: 17px; }
+.account-google { display: grid; gap: 10px; padding: 0 var(--me-pad); }
+.account-google .me-button { min-height: 52px; font-size: 16px; }
+.account-google small { color: var(--muted); }
+.account-or { display: flex; align-items: center; gap: 12px; padding-top: 14px; color: var(--muted); font-size: 14px; }
+.account-or::before, .account-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.account-legal { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; padding: 12px var(--me-pad); color: var(--muted); }
+.account-legal a { display: inline-flex; align-items: center; min-height: 44px; color: var(--gold); font-weight: 700; }
+
+/* 编辑资料的弹层（notes/notes-sheet.js 的底子），和对局列表里打开的统计 */
+.me-sheet .notes-sheet-panel {
+  gap: 0;
+  padding: 0 0 env(safe-area-inset-bottom, 0px);
+  border-top: 2px solid var(--gold);
+  border-radius: 0;
+  background: var(--paper);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.me-edit-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px 0 var(--me-pad); }
+.me-edit-head h2 { font-size: 23px; line-height: 1.35; }
+.me-edit-fields {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 16px 14px;
+  align-items: end;
+  padding: 4px var(--me-pad) 16px;
+}
+.me-edit-fields > :nth-child(n + 3) { grid-column: 1 / -1; }
+.me-edit-fields p { margin: 0; color: var(--muted); }
+.me-edit-fields .me-error { color: var(--red); font-weight: 700; }
+.me-edit-fields .me-error:empty { position: absolute; }
+.me-edit-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 10px var(--me-pad);
+  border-top: 1px solid var(--line);
+}
+.me-edit-actions .me-button { min-height: 54px; font-size: 16px; }
+.me-edit-actions .is-main { font-size: 17px; }
+
+/* 详细统计（statistics/view.js 画） */
+.stats-views .me-tabs { padding: 2px var(--me-pad) 16px; }
+.stats-hero { display: flex; align-items: baseline; gap: 14px; padding: 0 var(--me-pad) 14px; }
+.stats-hero b { flex: none; font-family: var(--font-heading); font-size: 64px; font-weight: 900; line-height: 1; }
+.stats-hero b.is-empty { color: var(--muted); font-size: 32px; }
+.stats-hero p { font-size: 16px; }
+.stats-hero strong { display: block; font-weight: 400; }
+.stats-hero span { color: var(--muted); }
+/* 样本数在说明下面：定义列表里 dt 要写在前面，从下往上排。 */
+.stats-figures > div { flex-direction: column; }
+.stats-figures dt { order: 1; color: var(--muted); font-size: 13px; }
+.stats-figures dd { font-size: 24px; font-weight: 700; line-height: 1.3; }
+.stats-figures dd.is-empty { color: var(--muted); font-size: 16px; line-height: 31px; }
+.stats-figures .stats-sample { order: 2; color: var(--muted); font-size: 13px; font-weight: 400; line-height: 1.5; }
+table.stats-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 16px; font-variant-numeric: tabular-nums; }
+.stats-table caption, .me .stats-table h2 {
+  padding: 16px var(--me-pad) 6px;
+  font-family: var(--font-heading);
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.5;
+  text-align: left;
+}
+.stats-table :is(th, td) { padding: 6px 0; text-align: right; }
+.stats-table :is(th, td):first-child { width: 40%; padding-left: var(--me-pad); text-align: left; overflow-wrap: anywhere; }
+.stats-table :is(th, td):nth-child(n + 2) { width: 18%; }
+.stats-table :is(th, td):last-child { width: 24%; padding-right: var(--me-pad); }
+.stats-table thead th { padding-block: 4px 6px; color: var(--muted); font-size: 14px; font-weight: 500; }
+.stats-table tbody tr { height: 44px; border-top: 1px solid var(--line); }
+.stats-table tbody :is(th, td:last-child) { font-weight: 700; }
+.stats-table td small { display: block; color: var(--muted); font-size: 13px; line-height: 1.3; }
+.stats-table.is-plain :is(th, td):first-child { width: 76%; }
+.stats-table .me-text { padding-top: 0; }
+.stats-more {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--me-pad);
+  border: 0;
+  border-top: 1px solid var(--line);
+  color: var(--gold);
+  background: none;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+}
+.stats-notes { display: grid; gap: 6px; margin-top: 14px; padding: 14px var(--me-pad) 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.stats-notes p { margin: 0; }
+.stats-notes summary { width: fit-content; padding: 12px 0; color: var(--gold); font-weight: 700; cursor: pointer; }
+.stats-notes details p + p { margin-top: 6px; }
+.stats-dialog {
+  width: min(640px, 100%);
+  max-width: none;
+  max-height: 92dvh;
+  padding: 0 0 20px;
+  border: 0;
+  border-top: 2px solid var(--gold);
+  color: var(--ink);
+  background: var(--paper);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.stats-dialog::backdrop { background: var(--backdrop); }
+.stats-dialog h2:focus { outline: none; }
+.stats-dialog .me-edit-head { position: sticky; top: 0; z-index: 1; padding-bottom: 6px; background: var(--paper); }
+.stats-dialog :is(dl, dd, p) { margin: 0; }
+
+/* 角色图鉴（profile/codex.js 画）：左边一条是类型。 */
+.codex-type { display: grid; grid-template-columns: 36px minmax(0, 1fr); border-top: 1px solid var(--line); }
+.codex-type h2 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px 0 0;
+  color: var(--on-fill);
+  background: var(--role-color);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.codex-type h2 b { width: 1em; text-align: center; }
+.codex-type h2 span { font-size: 13px; overflow-wrap: normal; }
+.codex-role {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 12px 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.codex-role strong { color: var(--role-color); font-size: 18px; line-height: 1.4; }
+.codex-role p { font-size: 14px; }
+.codex-role select {
+  width: 100%;
+  height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--paper);
+  font-size: 16px;
+  font-weight: 700;
+}
+.codex-more { width: 100%; min-height: 52px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--line); color: var(--gold); background: none; font-size: 15px; font-weight: 700; text-align: left; }
+
+@media (max-width: 720px) {
+  .stats-dialog { margin-bottom: 0; }
+}
+@media (min-width: 721px) {
+  .me, .me-sheet, .stats-dialog { --me-pad: 20px; }
+  .me { width: min(760px, 100% - 2 * var(--page-gutter)); margin: 24px auto 0; padding-bottom: 64px; }
+  .me-sheet .notes-sheet-panel { width: min(100%, 480px); }
+  .codex-role { padding-block: 12px; }
+}
+/* 主页：左边是谁、每日推理和最近编辑，右边是各项。 */
+@media (min-width: 961px) {
+  .me.me-home {
+    display: grid;
+    grid-template: "about rows" auto "more rows" 1fr / minmax(0, 1fr) minmax(320px, 420px);
+    gap: 0 48px;
+    width: min(1120px, 100% - 2 * var(--page-gutter));
+  }
+  .me-about { grid-area: about; }
+  .me-rows { grid-area: rows; align-self: start; margin-top: 24px; border-top: 1px solid var(--line); }
+  .me-more { grid-area: more; margin-top: 14px; }
+}
+
+/* 别的页面还在用的：组队（.profile、.profile-card）、对局列表里同步状态的一行、开房间的面板、账号哪天删除。 */
 .profile {
   width: min(880px, 100% - 32px);
   margin: clamp(24px, 5vw, 60px) auto;
@@ -12,12 +489,6 @@
   padding: clamp(16px, 4vw, 28px);
   min-width: 0;
 }
-.profile-row, .profile-game {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.profile-row > a, .profile-account button { margin-left: auto; flex-shrink: 0; }
 .profile h1, .profile h2, .profile p { margin: 0; }
 .profile h1 { font-size: 26px; line-height: 1.3; letter-spacing: normal; }
 .profile h2 { font-size: 18px; }
@@ -26,18 +497,6 @@
   color: var(--muted);
   margin-top: 5px;
   font-size: 14px;
-}
-.profile-avatar {
-  display: grid;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--gold);
-  color: var(--on-gold);
-  font-size: 26px;
-  font-weight: 800;
 }
 .profile summary, .profile h2 + a {
   color: var(--gold);
@@ -57,90 +516,10 @@
   background: var(--surface-2);
   font-size: 16px;
 }
-.profile-stats, .club-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
-  text-align: center;
-  color: var(--muted);
-  font-size: 13px;
-}
-.profile-stats span + span, .club-stats span + span { border-left: 1px solid var(--line); }
-.profile-stats b, .club-stats b { display: block; font-size: 24px; color: var(--ink); }
-.profile-game {
-  justify-content: space-between;
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
-  margin-top: 14px;
-  text-decoration: none;
-  color: var(--ink);
-}
-.profile-game:hover { color: var(--gold); }
 .profile [role="alert"] { color: var(--red); }
-.profile-game > small { white-space: nowrap; font-size: 12px; }
-.profile-empty { text-align: center; padding: 24px 0 8px; }
-.profile-empty p { margin-bottom: 14px; }
-.profile-details { width: 100%; margin-top: 20px; }
-.profile-backup {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 16px;
-}
-.profile-backup button:disabled { opacity: .55; cursor: default; }
-.profile-account, .profile-account .notes-cloud { min-width: 0; }
-/* 宽屏的页头是 sticky 的：跳到 #account 时别让它盖住卡片标题，再留一点空。 */
-.profile-account { scroll-margin-top: calc(var(--sticky-top) + 14px); }
-.profile-account .notes-cloud { border-radius: 14px; padding: clamp(16px, 4vw, 28px); }
-.profile-friends .profile-row { justify-content: space-between; flex-wrap: wrap; }
-.profile-friends .profile-game { flex-wrap: wrap; gap: 8px; }
-.profile-friends .profile-game > div { flex: 1 1 130px; }
-.profile-friends [hidden] { display: none; }
-.profile-friends code { user-select: all; letter-spacing: .06em; font-size: 16px; }
-.profile-friends :is(button, input), .notes-room [data-copy-room] { min-height: 44px; }
-.profile-friends button:disabled { opacity: .55; cursor: wait; }
-.profile-friends [type="search"], .notes-room [data-copy-room] { margin-top: 12px; }
-.profile-friends [data-room-inbox]:not(:empty) { border-left: 3px solid var(--gold); padding-left: 14px; }
-.profile-friends [data-social="remove"] { font-size: 13px; color: var(--muted); }
-.profile-friends [data-social="remove"]:hover { color: var(--red); }
-.profile-friends h3 { margin: 20px 0 0; font-size: 16px; }
-.friend-presence { margin-left: 10px; color: var(--muted); font-size: 13px; }
-.friend-presence.is-online { color: var(--ink); font-weight: 700; }
-.friends-list, [data-room-inbox]:not(:empty) { margin-block: 16px; }
+.notes-room [data-copy-room] { min-height: 44px; margin-top: 12px; }
 .notes-room [data-invite-panel] { border-top: 1px solid var(--line); margin-top: 16px; }
 .notes-room [data-invite-friend] { max-width: 100%; min-height: 44px; padding: 8px; margin-right: 6px; }
-.profile-friends .friend-add { grid-template-columns: minmax(0, 1fr) auto; margin-top: 14px; }
-@media (max-width: 420px) {
-  .profile-friends .friend-add { grid-template-columns: 1fr; }
-  .profile-friends .profile-game > div { flex-basis: 100%; }
-  .profile-friends .profile-game button { flex: 1; }
-}
-.profile-friends [role="status"]:not(:empty) { color: var(--gold); margin-bottom: 12px; }
-.profile-signout {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
-}
-.profile-signout button { color: var(--red); }
-.profile-account .profile-signout button { margin-left: 0; }
-/* 删除账号平时不该抢眼，也不能小得点不准。 */
-.profile-signout .profile-delete {
-  min-height: 44px;
-  padding: 0 8px;
-  color: var(--muted);
-  background: none;
-  border: 0;
-  font: inherit;
-  font-size: 14px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.profile-signout .profile-delete:hover { color: var(--red); }
 /* 好友、小队、车队和房间里：谁的账号哪天删除。 */
 p.account-leaving, /* 写上 p：不然 .profile-card p 的灰色会盖过来 */
 .room-seats .account-leaving {

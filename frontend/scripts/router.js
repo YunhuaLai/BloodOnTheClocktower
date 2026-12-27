@@ -127,11 +127,11 @@ export function scrollToHash() {
 }
 
 let closeRoute;
-export async function renderRoute() {
+export async function renderRoute({ returning = false } = {}) {
   const renderNumber = ++routeRenderCount;
   const isCurrentRender = () => renderNumber === routeRenderCount;
   try {
-    await drawRoute(isCurrentRender);
+    await drawRoute(isCurrentRender, returning);
   } catch (error) {
     // A page the user has already left failed to load: its error must not replace the page shown now.
     if (isCurrentRender()) {
@@ -170,7 +170,7 @@ async function drawDetailRoute(kind, id, isCurrentRender) {
   draw();
 }
 
-async function drawRoute(isCurrentRender) {
+async function drawRoute(isCurrentRender, returning) {
   closeRoute?.();
   closeRoute = null;
   const previousPath = state.currentPath;
@@ -184,7 +184,7 @@ async function drawRoute(isCurrentRender) {
   syncNavCurrent(getNavSection(route));
   closeSiteSearch();
   if (!isNotesRoute) {
-    setSiteNav(getSiteNavOf(route)); // /notes: once it is drawn, see notes-shell.js
+    setSiteNav(getSiteNavOf(route, window.location.hash)); // /notes: once it is drawn, see notes-shell.js
     // Left the game page (back button, a link) with a bottom sheet open: it is gone, so is its scroll lock.
     if (state.notes?.ui) {
       state.notes.ui.timelineComposeOpen = false;
@@ -213,7 +213,7 @@ async function drawRoute(isCurrentRender) {
     window.scrollTo(0, 0);
     ensureNotesState();
     notes.startCloudSync();
-    closeRoute = profile.mountProfile(app);
+    closeRoute = profile.mountProfile(app, { returning });
     return;
   }
   if (route.page === "board") {
@@ -332,12 +332,13 @@ async function drawRoute(isCurrentRender) {
   renderNotFound();
 }
 
-function navigateTo(url) {
+// inside: this entry was reached from another page of the site, so there is one to go back to (goBack).
+function navigateTo(url, { returning = false } = {}) {
   const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
   if (url !== current) {
-    window.history.pushState({}, "", url);
+    window.history.pushState({ inside: true }, "", url);
   }
-  renderRoute().catch(showLoadError).finally(releaseKeyboard);
+  renderRoute({ returning }).catch(showLoadError).finally(releaseKeyboard);
 }
 
 // The server sends detail pages, legal pages and not-found pages complete (backend/pages.js): #app then names the page it
@@ -620,7 +621,7 @@ window.addEventListener("popstate", (event) => {
     return;
   }
   // 页面画好（或加载失败）后，点按时叫出键盘的占位输入框就没用了（keyboard-proxy.js）。
-  renderRoute().catch(showLoadError).finally(releaseKeyboard);
+  renderRoute({ returning: true }).catch(showLoadError).finally(releaseKeyboard);
 });
 
 window.addEventListener("pagehide", () => saveBeforeLeaving("closing"));
