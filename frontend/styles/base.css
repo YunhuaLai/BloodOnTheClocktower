@@ -177,8 +177,8 @@ textarea {
   clip-path: inset(50%);
 }
 
-/* A game, the form for a new one, a received game and /board stand without the header; /puzzle has it, but no bar at
-   the bottom of a phone's screen (site-nav.js). */
+/* A game, the form for a new one, a received game and /board stand without the header. On phones /puzzle has no bar at
+   the bottom of the screen, the encyclopedia no header, and 自制剧本 neither (site-nav.js). */
 body.hide-site-chrome .topbar {
   display: none;
 }
@@ -256,6 +256,17 @@ body.hide-site-chrome .topbar {
   }
 
   body.hide-site-tabs .nav {
+    display: none;
+  }
+
+  /* The header keeps its place in the page, without a height: the bar at the bottom is inside it. */
+  body.hide-site-header .topbar {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  body.hide-site-header :is(.brand, .topbar .theme-toggle) {
     display: none;
   }
 }
@@ -370,21 +381,92 @@ body.notes-route .footer {
   display: none;
 }
 
+/* A page that does not exist (catalog-details.js), and one that could not be loaded (router.js). */
 .not-found {
   display: grid;
   align-content: center;
+  justify-items: center;
   min-height: calc(100vh - 150px);
-  padding: clamp(42px, 8vw, 96px) var(--page-gutter);
+  padding: clamp(32px, 8.5vh, 72px) var(--page-gutter);
+  text-align: center;
+}
+
+.not-found .eyebrow {
+  margin: 0;
+  font-size: 15px;
+}
+
+.not-found :is(h1, .lead) {
+  text-wrap: balance;
 }
 
 .not-found h1 {
   max-width: 900px;
+  font-size: clamp(34px, 5vw, 48px);
+  line-height: 1.35;
+}
+
+.not-found .lead {
+  margin-top: 4px;
+  font-size: 16px;
+}
+
+.not-found :is(.primary-link, .secondary-link) {
+  justify-content: center;
+  min-height: 48px;
+  margin: 0;
+  font-size: 16px;
 }
 
 .not-found .primary-link {
-  justify-self: start;
-  margin-top: 24px;
-  margin-bottom: 0;
+  min-height: 52px;
+  margin-top: 26px;
+  padding-inline: 28px;
+  font-size: 17px;
+}
+
+/* 回到首页 across, the three directories below it. */
+.not-found-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 8px;
+  width: min(420px, 100%);
+}
+
+.not-found-links .primary-link {
+  grid-column: 1 / -1;
+}
+
+/* Each ring of marks is one dashed circle: the length of a dash is the width of a mark, the width of the line its
+   length, and the offset puts the middle of a mark on the hour. */
+.not-found-clock {
+  width: clamp(120px, 44vh - 90px, 280px); /* on a short screen the links below it still fit */
+  margin-bottom: 28px;
+  fill: none;
+  stroke: var(--ink);
+}
+
+.not-found-clock path {
+  stroke-linecap: round;
+}
+
+.not-found-minutes {
+  stroke: var(--line);
+  stroke-width: 7;
+  stroke-dasharray: 1.5 12.3754;
+  stroke-dashoffset: 0.75;
+}
+
+.not-found-hours {
+  stroke: var(--gold);
+  stroke-width: 16;
+  stroke-dasharray: 3 64.0206;
+  stroke-dashoffset: 1.5;
+}
+
+.not-found-axis {
+  fill: var(--gold);
+  stroke: none;
 }
 
 .footer {

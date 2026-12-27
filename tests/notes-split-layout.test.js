@@ -128,7 +128,7 @@ test("a storyteller game stays single column on a wide window", async (t) => {
   assert.match(html, /class="notes-tabbar"/);
 });
 
-test("the list of games has the site's header and navigation; a game, hidden notes and the create form do not", async (t) => {
+test("the list of games has the site's navigation, on phones without the header; a game, hidden notes and the create form have neither", async (t) => {
   const modules = await loadFrontend(t, false);
   const { notes } = modules.state;
   const classes = new Set();
@@ -139,14 +139,14 @@ test("the list of games has the site's header and navigation; a game, hidden not
     return [...classes];
   };
 
-  assert.deepEqual(shown({ screen: "home" }), []);
+  assert.deepEqual(shown({ screen: "home" }), ["hide-site-header"]);
   const { id } = openGame(modules, "player", "players");
   assert.deepEqual([...classes], ["hide-site-chrome"]);
   assert.deepEqual(shown({ hiddenGame: id }), ["hide-site-chrome"]);
   assert.match(modules.app.innerHTML, /显示笔记/);
   assert.deepEqual(shown({ hiddenGame: "", screen: "setup" }), ["hide-site-chrome"]);
-  assert.deepEqual(shown({ screen: "home" }), []);
+  assert.deepEqual(shown({ screen: "home" }), ["hide-site-header"]);
   // The game asked for is gone: that is the list again.
   notes.games = [];
-  assert.deepEqual(shown({ screen: "game" }), []);
+  assert.deepEqual(shown({ screen: "game" }), ["hide-site-header"]);
 });

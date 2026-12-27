@@ -284,7 +284,7 @@ function renderEndings(game) {
   const isMenuItem = game.mode === "storyteller" ? "data-menu-item" : "";
   return `
     <div class="notes-more-end">
-      <button type="button" class="notes-more-button is-end" data-notes-action="game-end" ${isMenuItem}>${icon("flag")}${game.endedAt ? "继续对局" : "结束对局"}</button>
+      <button type="button" class="notes-more-button${game.endedAt ? "" : " is-end"}" data-notes-action="game-end" ${isMenuItem}>${icon("flag")}${game.endedAt ? "继续对局" : "结束对局"}</button>
       <button type="button" class="notes-more-button" data-notes-action="game-archive" ${isMenuItem}>${icon("archive")}${game.archived ? "取消归档" : game.endedAt ? "归档" : "结束并归档"}</button>
       ${game.mode === "storyteller" ? "" : `<button type="button" class="notes-more-delete" data-notes-action="delete-game" data-menu-item>${icon("delete")}删除这局</button>`}
     </div>

@@ -266,10 +266,10 @@ export function renderNotesPage() {
   const notes = ensureNotesState();
   const game = getActiveGame();
 
-  // Only the list of games is a page of the site like the others, with its header and navigation. The rest is a task
-  // of its own: it has its own tabs at the bottom and its own way back.
+  // Only the list of games is a page of the site like the others, with its navigation (on a phone it has a heading of its
+  // own instead of the header). The rest is a task of its own: it has its own tabs at the bottom and its own way back.
   const isList = !isIncomingShareActive() && notes.ui.screen !== "setup" && (notes.ui.screen !== "game" || !game);
-  setSiteNav(isList ? "all" : "none");
+  setSiteNav(isList ? "tabs" : "none");
 
   // /notes?share=<令牌>: the preview of a shared game comes first, until it is saved or cancelled.
   if (isIncomingShareActive()) {

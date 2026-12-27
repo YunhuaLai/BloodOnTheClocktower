@@ -1,16 +1,31 @@
-import { abilityBlock, cleanText, compactListLinks, detailBlock, getJinxesForScript, getJinxRequiredRoleIds, getJinxRoleLabel, getJinxesForRole, getMeaningfulText, getRoleById, getRoleOverview, getScriptById, getScriptEyebrow, getScriptRoleIds, getScriptsForRole, getTermById, lineBreakTagPattern, renderKeywordLinks, sortScriptRoles } from "./catalog-helpers.js";
-import { getRoleScriptSummary, isPublishedScript, isRoleInPublishedScript } from "./catalog-indexes.js";
+import { renderFavoriteButton } from "./catalog-favorites.js";
+import { abilityBlock, cleanText, getJinxesForRole, getJinxesForScript, getJinxRequiredRoleIds, getJinxRoleLabel, getMeaningfulText, getRoleById, getRoleOverview, getScriptById, getScriptLevelLabel, getScriptRoleIds, getScriptsForRole, getTermById, lineBreakTagPattern, renderKeywordLinks, renderLinkRows, sortScriptRoles } from "./catalog-helpers.js";
+import { isPublishedScript, isRoleInPublishedScript } from "./catalog-indexes.js";
+import { renderBackLink, renderRoleNameGroup } from "./catalog-layout.js";
 import { setPageMeta } from "./page-head.js";
 import { NOT_FOUND_META, createItemMeta, getLoadErrorMeta } from "./page-meta.js";
 import { detailPath, matchRoute } from "./page-routes.js";
-import { getEnglishDisplayName, getNightActions } from "./role-texts.js";
-import { renderScriptImage } from "./script-image.js";
+import { getEnglishDisplayName, getNightActions, getNightReminder } from "./role-texts.js";
+import { getInitial, renderScriptImage } from "./script-image.js";
 import { app, roleTypeOrder, state, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
 const scriptRoleGroupTypes = ["townsfolk", "outsider", "minion", "demon", "traveller", "fabled", "token"];
-// A role's 所属剧本 panel lists this many scripts; the rest sit behind a 展开.
-const roleScriptListLimit = 8;
+// The list of a role's scripts and the jinxes of a script show this many; the rest sit behind a 展开.
+const ROLE_SCRIPT_LIMIT = 8;
+const SCRIPT_JINX_LIMIT = 12;
+// A title longer than this is set smaller: on a phone it would take half the screen.
+const LONG_TITLE_LENGTH = 8;
+
+// The four parts of a script's page. On a phone the reader picks one, on a wide screen all of them show at once
+// (catalog-detail.css). The tabs are radio buttons: they work without scripts, keep no history of their own, and the
+// text of all four is on the page.
+const scriptTabs = [
+  { name: "roles", label: "角色" },
+  { name: "first", label: "首夜" },
+  { name: "other", label: "其他夜晚" },
+  { name: "intro", label: "介绍" },
+];
 
 // One entry per paragraph of a text that uses "<br>" for its line breaks.
 function splitParagraphs(value) {
@@ -60,67 +75,62 @@ function renderAdditionalBlocks(script, intro) {
     .flat()
     .flatMap((entry) => (entry && typeof entry === "object" ? Object.entries(entry) : [["额外规则", entry]]))
     .filter(([, text]) => shown(text))
-    .map(([title, text]) => renderMaybeDetailBlock(title, splitParagraphs(text)))
+    .map(([title, text]) => renderTextBlock(title, splitParagraphs(text), "h3"))
     .join("");
 }
 
-function renderMaybeDetailBlock(title, content) {
+// A heading with one paragraph or a list; nothing at all when there is no text.
+function renderTextBlock(title, content, heading = "h2") {
   const items = asTextList(content);
   if (!items.length) {
     return "";
   }
 
-  return detailBlock(title, items.length === 1 ? items[0] : items);
+  return `
+    <section class="detail-block">
+      <${heading}>${escapeHtml(title)}</${heading}>
+      ${
+        items.length === 1
+          ? `<p>${escapeHtml(items[0])}</p>`
+          : `<ul class="detail-list">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`
+      }
+    </section>
+  `;
+}
+
+function renderTitle(name) {
+  return `<h1${Array.from(name).length > LONG_TITLE_LENGTH ? ' class="is-long"' : ""}>${escapeHtml(name)}</h1>`;
 }
 
 function getNightOrderRoles(orderIds, catalog) {
   return (Array.isArray(orderIds) ? orderIds : []).map((id) => getRoleById(id, catalog)).filter(Boolean);
 }
 
-function renderNightOrderColumn(title, emptyText, orderIds, catalog) {
-  const roles = getNightOrderRoles(orderIds, catalog);
-
+// Who wakes when, with what the storyteller does then. The reminders come with the details: without them, and for a
+// role that has none (role-texts.js), the row is the name alone.
+function renderNightPanel({ night, title, emptyText }, script, catalog) {
+  const roles = getNightOrderRoles(script.nightOrder?.[night], catalog);
   return `
-    <section class="script-night-column">
-      <div class="script-sheet-heading">
-        <p class="eyebrow">夜晚流程</p>
-        <h2>${escapeHtml(title)}</h2>
-      </div>
-      ${
-        roles.length
-          ? `<ol class="script-night-list">
-              ${roles
-                .map(
-                  (role, index) => `
-                    <li>
-                      <span class="script-night-index">${String(index + 1).padStart(2, "0")}</span>
-                      <a href="/roles/${escapeHtml(role.id)}" data-link data-type="${escapeHtml(role.type)}">
-                        <strong>${escapeHtml(role.name)}</strong>
-                        <small>${escapeHtml(typeLabels[role.type] || role.type)}</small>
-                      </a>
-                    </li>
-                  `,
-                )
-                .join("")}
-            </ol>`
-          : `<p class="muted">${escapeHtml(emptyText)}</p>`
-      }
-    </section>
-  `;
+      <section class="script-panel script-panel--${night}">
+        <h2>${title}</h2>
+        ${script.nightOrderEstimated ? '<p class="script-note">夜序为推算结果，请在开局前核对原剧本。</p>' : ""}
+        ${
+          roles.length
+            ? `<ol class="night-rows">${roles.map((role, index) => renderNightRow(role, index + 1, night)).join("")}
+        </ol>`
+            : `<p class="script-note">${emptyText}</p>`
+        }
+      </section>`;
 }
 
-function renderScriptRoleCard(role) {
-  const ability = cleanText(role.ability || role.summary) || "暂无能力摘要。";
-
+function renderNightRow(role, position, night) {
+  const paragraphs = getNightReminder(role, night);
   return `
-    <a class="script-role-card" href="/roles/${escapeHtml(role.id)}" data-link data-type="${escapeHtml(role.type)}">
-      <header>
-        <strong>${escapeHtml(role.name)}</strong>
-        <small>${escapeHtml(typeLabels[role.type] || role.type)}</small>
-      </header>
-      <p>${escapeHtml(ability)}</p>
-    </a>
-  `;
+          <li data-type="${escapeHtml(role.type)}">
+            <span class="night-position">${position}</span>
+            <a href="${escapeHtml(detailPath("roles", role.id))}" data-link>${escapeHtml(role.name)}</a>
+            ${paragraphs.length ? `<div>${paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("")}</div>` : ""}
+          </li>`;
 }
 
 function roleMatchesGroup(role, type) {
@@ -131,77 +141,55 @@ function roleMatchesGroup(role, type) {
   return role.type === type;
 }
 
-function renderScriptRoleSheet(roles) {
-  const groups = scriptRoleGroupTypes
-    .map((type) => ({
-      type,
-      label: typeLabels[type] || type,
-      roles: roles.filter((role) => roleMatchesGroup(role, type)),
-    }))
-    .filter((group) => group.roles.length);
-
-  return `
-    <section class="script-role-sheet">
-      <div class="script-sheet-heading script-role-sheet-heading">
-        <p class="eyebrow">玩家剧本</p>
-        <h2>${roles.length} 个已录入角色</h2>
-      </div>
-      <div class="script-role-groups">
-        ${groups
-          .map(
-            (group) => `
-              <section class="script-role-group" data-type="${escapeHtml(group.type)}">
-                <div class="script-role-group-heading">
-                  <h3>${escapeHtml(group.label)}</h3>
-                  <span>${group.roles.length}</span>
-                </div>
-                <div class="script-role-grid">
-                  ${group.roles.map(renderScriptRoleCard).join("")}
-                </div>
-              </section>
-            `,
-          )
-          .join("")}
-      </div>
-    </section>
-  `;
+// Under the name that was clicked: what the role does, and the way to its page.
+function renderRoleBox(role) {
+  return `<p>${escapeHtml(cleanText(role.ability || role.summary) || "暂无能力摘要。")}</p><a href="${escapeHtml(detailPath("roles", role.id))}" data-link>查看角色详情</a>`;
 }
 
-function renderScriptJinxRules(jinxes) {
+function renderScriptRoleGroups(roles) {
+  return scriptRoleGroupTypes
+    .map((type) => ({ type, roles: roles.filter((role) => roleMatchesGroup(role, type)) }))
+    .filter((group) => group.roles.length)
+    .map(({ type, roles }) => renderRoleNameGroup({ type, roles, name: "script", heading: "h3", renderBox: renderRoleBox }))
+    .join("");
+}
+
+// The first ones, and the others folded away with "其余 N …" as the line that opens them.
+function renderFolded(items, limit, unit, render) {
+  const rest = items.slice(limit);
+  return `${render(items.slice(0, limit))}${
+    rest.length ? `<details class="fold-more"><summary>其余 ${rest.length} ${unit}</summary>${render(rest)}</details>` : ""
+  }`;
+}
+
+function renderJinxRows(rows) {
+  return `<ul class="jinx-rows">${rows.join("")}</ul>`;
+}
+
+// Headed by the roles it is about, and by its own name too where that says something else ("偏轨启示：占星师").
+function renderScriptJinx(jinx) {
+  const roleLabel = getJinxRoleLabel(jinx) || jinx.name || "相克规则";
+  const withoutSpaces = (text) => String(text || "").replace(/\s/g, "");
+  const ownName = withoutSpaces(jinx.name) === withoutSpaces(roleLabel) ? "" : jinx.name;
+  const unresolved = (jinx.unresolvedRoleNames || []).filter(Boolean);
+  return `
+          <li>
+            <strong>${escapeHtml(roleLabel)}</strong>${ownName ? ` <small>${escapeHtml(ownName)}</small>` : ""}
+            <p>${escapeHtml(jinx.rule || "暂无规则文本。")}</p>
+            ${unresolved.length ? `<p class="script-note">未解析：${escapeHtml(unresolved.join("、"))}</p>` : ""}
+          </li>`;
+}
+
+function renderScriptJinxes(jinxes) {
   if (!jinxes.length) {
     return "";
   }
 
   return `
-    <section class="script-jinx-rules">
-      <div class="script-sheet-heading script-role-sheet-heading">
-        <p class="eyebrow">相克规则</p>
-        <h2>${jinxes.length} 条当前剧本相克</h2>
-      </div>
-      <div class="script-jinx-grid">
-        ${jinxes
-          .map((jinx) => {
-            const roleLabel = getJinxRoleLabel(jinx) || jinx.name;
-            const unresolved = (jinx.unresolvedRoleNames || []).filter(Boolean);
-            return `
-              <article class="script-jinx-card">
-                <header>
-                  <strong>${escapeHtml(jinx.name || roleLabel)}</strong>
-                  <small>${escapeHtml(roleLabel || "相克规则")}</small>
-                </header>
-                <p>${escapeHtml(jinx.rule || "暂无规则文本。")}</p>
-                ${
-                  unresolved.length
-                    ? `<div class="script-jinx-note">未解析：${escapeHtml(unresolved.join("、"))}</div>`
-                    : ""
-                }
-              </article>
-            `;
-          })
-          .join("")}
-      </div>
-    </section>
-  `;
+        <section class="script-jinxes">
+          <h3>${jinxes.length} 条相克规则</h3>
+          ${renderFolded(jinxes, SCRIPT_JINX_LIMIT, "条相克规则", (shown) => renderJinxRows(shown.map(renderScriptJinx)))}
+        </section>`;
 }
 
 const detailsMissingTexts = {
@@ -234,81 +222,90 @@ function buildScriptPage(id, catalog, detailsMissing) {
   }
 
   const roles = getScriptRoles(script, catalog);
-  const jinxes = getJinxesForScript(script, catalog);
   const intro = getMeaningfulText(script, script.detail?.overview, script.text, script.description);
-  // Only what the script's own YAML says. Most scripts have none of it, and then there is no side column either.
-  const coreExperience = renderMaybeDetailBlock("核心体验", script.detail?.playStyle);
-  const sideBlocks = [
-    coreExperience,
+  // Most scripts have no English name, and their `en` is the Chinese one again.
+  const englishName = getMeaningfulText(script, script.en);
+  const tags = [script.mood, ...(script.tags || [])].map(cleanText).filter(Boolean);
+  // Only what the script's own YAML says. Most scripts have none of it.
+  const blocks = [
+    renderTextBlock("核心体验", script.detail?.playStyle, "h3"),
     renderAdditionalBlocks(script, intro),
-    renderMaybeDetailBlock("适合玩家", script.detail?.bestFor),
-    renderMaybeDetailBlock("说书人提示", script.detail?.storytellerNotes),
-    renderMaybeDetailBlock("常见坑", script.detail?.commonPitfalls),
+    renderTextBlock("适合玩家", script.detail?.bestFor, "h3"),
+    renderTextBlock("说书人提示", script.detail?.storytellerNotes, "h3"),
+    renderTextBlock("常见坑", script.detail?.commonPitfalls, "h3"),
   ].join("");
-  const heroTags = [
-    cleanText(script.mood),
-    ...((script.tags || []).map(cleanText).filter(Boolean)),
-  ].filter(Boolean);
   const meta = createItemMeta({
     name: script.name,
     description: intro || describeScriptRoles(script, roles),
     path: detailPath("scripts", script.id),
     noindex: !isPublishedScript(script),
   });
+  // Both are on the page twice, of which catalog-detail.css shows one: below the name and beside it on a wide screen;
+  // in 介绍 and at the bottom of the screen on a phone.
+  const line = `<p class="detail-line"><b>${escapeHtml(getScriptLevelLabel(script))}</b> ${englishName ? `<span lang="en">${escapeHtml(englishName)}</span> ` : ""}${escapeHtml(intro)}</p>`;
+  const createLink = `<a class="primary-link script-create" href="/notes?create=1&amp;script=${escapeHtml(encodeURIComponent(script.id))}" data-link>用这个板子开一局</a>`;
   const html = `
-    <section class="detail-hero">
-      <a class="back-link" href="/scripts" data-link>返回板子目录</a>
-      <div class="detail-hero-grid">
-        <div>
-          <p class="eyebrow">${escapeHtml(getScriptEyebrow(script))}</p>
-          <h1>${escapeHtml(script.name)}</h1>
-          ${intro ? `<p class="lead">${escapeHtml(intro)}</p>` : ""}
-          ${
-            heroTags.length
-              ? `<div class="script-meta detail-tags">${heroTags.map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("")}</div>`
-              : ""
-          }
-          <a class="primary-link script-create-link" href="/notes?create=1&amp;script=${escapeHtml(encodeURIComponent(script.id))}" data-link>用这个板子开一局</a>
+    <article class="detail script-page">
+      ${scriptTabs.map(({ name }, index) => `<input class="page-tab page-tab--${name}" type="radio" name="script-tab" id="script-tab-${name}" data-page-tab${index ? "" : " checked"} />`).join("")}
+      <header class="detail-head">
+        ${renderBackLink("/scripts", "板子目录")}
+        ${renderTitle(script.name)}
+        ${line}
+        ${renderFavoriteButton("script", script)}
+        ${createLink}
+      </header>
+      <div class="page-tabs">${scriptTabs.map(({ name, label }) => `<label for="script-tab-${name}">${label}</label>`).join("")}</div>
+      ${detailsMissing ? renderDetailsMissing(detailsMissing) : ""}
+      <div class="script-panels">
+      <section class="script-panel script-panel--roles">
+        <h2>角色</h2>
+        ${renderScriptRoleGroups(roles)}
+        ${renderScriptJinxes(getJinxesForScript(script, catalog))}
+      </section>
+      ${renderNightPanel({ night: "first", title: "首夜", emptyText: "无固定首夜行动。" }, script, catalog)}
+      ${renderNightPanel({ night: "other", title: "其他夜晚", emptyText: "无固定其他夜晚行动。" }, script, catalog)}
+      <section class="script-panel script-panel--intro">
+        <h2>介绍</h2>
+        ${renderScriptImage({ name: script.name, image: cleanText(script.image) }, { className: "detail-image", lazy: true })}
+        <div class="script-intro">
+          ${line}
+          ${tags.length ? `<ul class="detail-tags">${tags.map((tag) => `<li>${escapeHtml(tag)}</li>`).join("")}</ul>` : ""}
+          ${blocks}
         </div>
-        ${renderScriptImage({ name: script.name, image: cleanText(script.image) }, { className: "detail-image" })}
+      </section>
       </div>
-    </section>
-
-    <section class="detail-layout script-detail-layout${sideBlocks ? "" : " detail-layout--side-only"}">
-      <article class="detail-main">
-        ${detailsMissing ? renderDetailsMissing(detailsMissing) : ""}
-        ${script.nightOrderEstimated ? '<p class="script-jinx-note">夜序为推算结果，请在开局前核对原剧本。</p>' : ""}
-        <div class="script-sheet-layout">
-          ${renderNightOrderColumn("首夜顺序", "无固定首夜行动。", script.nightOrder?.first, catalog)}
-          ${renderScriptRoleSheet(roles)}
-          ${renderNightOrderColumn("其他夜晚", "无固定其他夜晚行动。", script.nightOrder?.other, catalog)}
-        </div>
-        ${renderScriptJinxRules(jinxes)}
-      </article>
-
-      ${sideBlocks ? `<aside class="detail-side script-detail-side${coreExperience ? " has-core-experience" : ""}">${sideBlocks}</aside>` : ""}
-    </section>
+      <div class="page-bar">${createLink}</div>
+    </article>
   `;
   return { html, meta };
 }
 
 // Published scripts first, the first few as links and the rest folded away: a base-set role is in hundreds.
-function renderRoleScriptLinks(scripts) {
-  const ordered = [...scripts.filter(isPublishedScript), ...scripts.filter((script) => !isPublishedScript(script))];
-  const shown = ordered.slice(0, roleScriptListLimit);
-  const rest = ordered.slice(roleScriptListLimit);
+function renderRoleScripts(scripts) {
+  if (!scripts.length) {
+    return `
+        <section class="detail-links">
+          <h2 class="detail-links-title">未归属板子</h2>
+        </section>`;
+  }
 
+  const ordered = [...scripts.filter(isPublishedScript), ...scripts.filter((script) => !isPublishedScript(script))];
   return `
-    ${compactListLinks(shown, "scripts")}
-    ${
-      rest.length
-        ? `<details class="compact-list-more">
-            <summary>其余 ${rest.length} 个板子</summary>
-            ${compactListLinks(rest, "scripts")}
-          </details>`
-        : ""
-    }
-  `;
+        <section class="detail-links">
+          <h2 class="detail-links-title">在 ${scripts.length} 个板子里</h2>
+          ${renderFolded(ordered, ROLE_SCRIPT_LIMIT, "个板子", (shown) => renderLinkRows(shown, "scripts"))}
+        </section>`;
+}
+
+// The other terms or roles that a page points to; nothing when there are none.
+function renderRelated(title, items, type) {
+  return items.length
+    ? `
+        <section class="detail-links">
+          <h2 class="detail-links-title">${title}</h2>
+          ${renderLinkRows(items, type)}
+        </section>`
+    : "";
 }
 
 function renderNightActions(role) {
@@ -345,20 +342,16 @@ function getJinxPartners(jinx, role, catalog) {
 function renderRoleJinx({ jinx, partners }) {
   const others = (jinx.unresolvedRoleNames || []).filter(Boolean);
   return `
-    <article class="script-jinx-card">
-      <header>
-        ${
-          partners.length
-            ? `<div class="role-jinx-partners">${partners
-                .map((partner) => `<a href="${escapeHtml(detailPath("roles", partner.id))}" data-link data-type="${escapeHtml(partner.type)}">${escapeHtml(partner.name)}</a>`)
-                .join("")}</div>`
-            : `<strong>${escapeHtml(jinx.name || "相克规则")}</strong>`
-        }
-        ${others.length ? `<small>另有：${escapeHtml(others.join("、"))}</small>` : ""}
-      </header>
-      <p>${escapeHtml(cleanText(jinx.rule) || "暂无规则文本。")}</p>
-    </article>
-  `;
+          <li>
+            ${
+              partners.length
+                ? partners
+                    .map((partner) => `<a href="${escapeHtml(detailPath("roles", partner.id))}" data-link data-type="${escapeHtml(partner.type)}">${escapeHtml(partner.name)}</a>`)
+                    .join("")
+                : `<strong>${escapeHtml(jinx.name || "相克规则")}</strong>`
+            }${others.length ? ` <small>另有：${escapeHtml(others.join("、"))}</small>` : ""}
+            <p>${escapeHtml(cleanText(jinx.rule) || "暂无规则文本。")}</p>
+          </li>`;
 }
 
 // Jinxes with a role that only drafts have are folded away, as those roles are in the role index.
@@ -371,16 +364,16 @@ function renderRoleJinxes(role, catalog) {
   const isListed = ({ partners }) => partners.every((partner) => isRoleInPublishedScript(partner, catalog));
   const listed = entries.filter(isListed);
   const drafts = entries.filter((entry) => !isListed(entry));
-  const renderGrid = (group) => `<div class="script-jinx-grid">${group.map(renderRoleJinx).join("")}</div>`;
+  const renderRows = (group) => renderJinxRows(group.map(renderRoleJinx));
   return `
     <section class="detail-block role-jinxes">
       <h2>相克规则</h2>
-      ${listed.length ? renderGrid(listed) : ""}
+      ${listed.length ? renderRows(listed) : ""}
       ${
         drafts.length
-          ? `<details class="compact-list-more">
+          ? `<details class="fold-more">
               <summary>${listed.length ? "另有 " : ""}${drafts.length} 条与草稿板子里的角色相克</summary>
-              ${renderGrid(drafts)}
+              ${renderRows(drafts)}
             </details>`
           : ""
       }
@@ -395,8 +388,7 @@ function buildRolePage(id, catalog, detailsMissing) {
   }
 
   const detail = role.detail || {};
-  const scripts = getScriptsForRole(role, catalog);
-  const scriptSummary = getRoleScriptSummary(role, catalog);
+  const keywords = cleanText(role.keywords);
   const relatedRoles = (detail.relatedRoleIds || [])
     .map((roleId) => getRoleById(roleId, catalog))
     .filter(Boolean);
@@ -409,62 +401,46 @@ function buildRolePage(id, catalog, detailsMissing) {
     noindex: !isRoleInPublishedScript(role, catalog),
   });
   const englishName = getEnglishDisplayName(role);
-  // The made-up overview ("…是《…》中的镇民。") only repeats the line above the name and 所属剧本.
+  // The made-up overview ("…是《…》中的镇民。") only repeats the type and the list of scripts.
   const overview = cleanText(detail.overview);
   const ownOverview = overview === getRoleOverview(role, catalog) ? "" : overview;
   // What only the role's own YAML has (backend/data/catalog.js), and what is empty, is left out.
-  const sections = [
-    detailsMissing ? renderDetailsMissing(detailsMissing) : renderNightActions(role),
-    renderRoleJinxes(role, catalog),
-    renderMaybeDetailBlock("玩家玩法提示", detail.playTips),
-    renderMaybeDetailBlock("说书人注意", detail.storytellerTips),
-    renderMaybeDetailBlock("常见误区", detail.commonMistakes),
-  ].filter(Boolean);
   const html = `
-    <section class="detail-hero role-detail-hero" data-type="${escapeHtml(role.type)}">
-      <a class="back-link" href="/roles" data-link>返回角色目录</a>
-      <p class="eyebrow">${escapeHtml(scriptSummary)} · ${escapeHtml(typeLabels[role.type] || role.type)}</p>
-      <div class="role-title">
-        <span class="role-token" aria-hidden="true">${escapeHtml(Array.from(role.name)[0] || "")}</span>
-        <div>
-          <h1>${escapeHtml(role.name)}</h1>
-          ${englishName ? `<p class="role-english-name" lang="en">${escapeHtml(englishName)}</p>` : ""}
+    <article class="detail role-page" data-type="${escapeHtml(role.type)}">
+      <header class="detail-head">
+        ${renderBackLink("/roles", "角色目录")}
+        <div class="detail-title">
+          <span class="role-token" aria-hidden="true">${escapeHtml(getInitial(role.name))}</span>
+          <div>
+            ${renderTitle(role.name)}
+            <p class="detail-line"><b>${escapeHtml(typeLabels[role.type] || role.type)}</b>${englishName ? ` <span class="role-english-name" lang="en">${escapeHtml(englishName)}</span>` : ""}</p>
+          </div>
         </div>
+        ${renderFavoriteButton("role", role)}
+      </header>
+      <div class="detail-main">
+        ${abilityBlock(role, catalog.terms)}
+        ${ownOverview ? `<p class="lead">${escapeHtml(ownOverview)}</p>` : ""}
+        ${detailsMissing ? renderDetailsMissing(detailsMissing) : renderNightActions(role)}
+        ${renderRoleJinxes(role, catalog)}
+        ${renderTextBlock("玩家玩法提示", detail.playTips)}
+        ${renderTextBlock("说书人注意", detail.storytellerTips)}
+        ${renderTextBlock("常见误区", detail.commonMistakes)}
       </div>
-      ${abilityBlock(role, catalog.terms)}
-      ${ownOverview ? `<p class="lead">${escapeHtml(ownOverview)}</p>` : ""}
-    </section>
-
-    <section class="detail-layout${sections.length ? "" : " detail-layout--side-only"}">
-      ${sections.length ? `<article class="detail-main">${sections.join("")}</article>` : ""}
-
       <aside class="detail-side">
-        <section class="side-panel">
-          <p class="eyebrow">所属剧本</p>
-          ${
-            scripts.length
-              ? renderRoleScriptLinks(scripts)
-              : `<h2>${escapeHtml(scriptSummary)}</h2>`
-          }
-        </section>
+        ${renderRoleScripts(getScriptsForRole(role, catalog))}
         ${
-          cleanText(role.keywords)
-            ? `<section class="side-panel">
-                <p class="eyebrow">关键词</p>
-                ${renderKeywordLinks(role.keywords, catalog.terms)}
-              </section>`
+          keywords
+            ? `
+        <section class="detail-links">
+          <h2 class="detail-links-title">关键词</h2>
+          ${renderKeywordLinks(keywords, catalog.terms)}
+        </section>`
             : ""
         }
-        ${
-          relatedRoles.length
-            ? `<section class="side-panel">
-                <p class="eyebrow">关联角色</p>
-                ${compactListLinks(relatedRoles, "roles")}
-              </section>`
-            : ""
-        }
+        ${renderRelated("关联角色", relatedRoles, "roles")}
       </aside>
-    </section>
+    </article>
   `;
   return { html, meta };
 }
@@ -478,56 +454,39 @@ function buildTermPage(id, catalog, detailsMissing) {
   const detail = term.detail || {};
   const relatedTerms = (term.relatedTermIds || []).map((termId) => getTermById(termId, catalog)).filter(Boolean);
   const relatedRoles = (term.relatedRoleIds || []).map((roleId) => getRoleById(roleId, catalog)).filter(Boolean);
+  const aliases = (term.aliases || []).map(cleanText).filter(Boolean).join("、");
+  const overview = cleanText(detail.overview) || cleanText(term.summary);
+  const related = renderRelated("关联术语", relatedTerms, "terms") + renderRelated("关联角色", relatedRoles, "roles");
 
   const meta = createItemMeta({
     name: term.name,
     description: cleanText(term.summary) || cleanText(detail.overview),
     path: detailPath("terms", term.id),
   });
+  // 没有内容的小节整节不出现（和角色页一样），不留一个标题加「暂无资料。」。
   const html = `
-    <section class="detail-hero term-detail-hero">
-      <a class="back-link" href="/terms" data-link>返回术语目录</a>
-      <div class="detail-hero-grid">
-        <div>
-          <p class="eyebrow">${escapeHtml(term.category)}</p>
-          <h1>${escapeHtml(term.name)}</h1>
-          <p class="lead">${escapeHtml(detail.overview || term.summary || "")}</p>
-          ${
-            (term.aliases || []).length
-              ? `<div class="script-meta detail-tags">${term.aliases.map((alias) => `<span class="tag">${escapeHtml(alias)}</span>`).join("")}</div>`
-              : ""
-          }
+    <article class="detail term-page">
+      <header class="detail-head">
+        ${renderBackLink("/terms", "术语目录")}
+        <div class="detail-title">
+          <div>
+            ${renderTitle(term.name)}
+            <p class="detail-line"><b>${escapeHtml(term.category)}</b> ${escapeHtml(aliases)}</p>
+          </div>
         </div>
-        <div class="term-token">
-          <span>${escapeHtml(term.name.slice(0, 1))}</span>
-          <strong>${escapeHtml(term.category)}</strong>
-        </div>
-      </div>
-    </section>
-
-    <section class="detail-layout">
-      <article class="detail-main">
+      </header>
+      <div class="detail-main">
+        ${overview ? `<p class="term-overview">${escapeHtml(overview)}</p>` : ""}
         ${
           detailsMissing
             ? renderDetailsMissing(detailsMissing)
-            : // 没有内容的小节整节不出现（和角色页一样），不留一个标题加「暂无资料。」。
-              `${renderMaybeDetailBlock("怎么理解", detail.howItWorks)}
-               ${renderMaybeDetailBlock("常见误区", detail.commonMistakes)}
-               ${renderMaybeDetailBlock("实战提示", detail.examples)}`
+            : `${renderTextBlock("怎么理解", detail.howItWorks)}
+        ${renderTextBlock("常见误区", detail.commonMistakes)}
+        ${renderTextBlock("实战提示", detail.examples)}`
         }
-      </article>
-
-      <aside class="detail-side">
-        <section class="side-panel">
-          <p class="eyebrow">关联术语</p>
-          ${compactListLinks(relatedTerms, "terms")}
-        </section>
-        <section class="side-panel">
-          <p class="eyebrow">关联角色</p>
-          ${compactListLinks(relatedRoles, "roles")}
-        </section>
-      </aside>
-    </section>
+      </div>
+      ${related ? `<aside class="detail-side">${related}</aside>` : ""}
+    </article>
   `;
   return { html, meta };
 }
@@ -560,13 +519,22 @@ export function renderDetail(kind, id, catalog = state, options = {}) {
   showPage(buildDetailPage(kind, id, catalog, options));
 }
 
+// 四点零四分。六十个和十二个刻度各是一圈虚线（base.css）。
+const CLOCK_AT_404 = `<svg class="not-found-clock" viewBox="-140 -140 280 280" aria-hidden="true"><circle class="not-found-minutes" r="132.5"/><circle class="not-found-hours" r="128"/><path stroke-width="7" d="M0 0 52.6 32.9"/><path stroke-width="5" d="M0 0 40.7-91.4"/><circle class="not-found-axis" r="8"/></svg>`;
+
 export function buildNotFoundPage(message = "页面不存在。") {
   const html = `
     <section class="not-found">
+      ${CLOCK_AT_404}
       <p class="eyebrow">404</p>
       <h1>${escapeHtml(message)}</h1>
       <p class="lead">请返回目录重新选择。</p>
-      <a class="primary-link" href="/" data-link>回到百科首页</a>
+      <div class="not-found-links">
+        <a class="primary-link" href="/" data-link>回到首页</a>
+        <a class="secondary-link" href="/roles" data-link>角色</a>
+        <a class="secondary-link" href="/scripts" data-link>板子</a>
+        <a class="secondary-link" href="/terms" data-link>术语</a>
+      </div>
     </section>
   `;
   return { html, meta: NOT_FOUND_META };

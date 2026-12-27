@@ -216,7 +216,7 @@ function buildRelated(kind, item, data, indexes) {
     const own = new Set(ownIds);
     return {
       roles: rolesOf([...ownIds, ...(item.nightOrder?.first || []), ...(item.nightOrder?.other || [])])
-        .map((role) => pick(role, ["id", "englishName", "name", "type", "ability", "summary"])),
+        .map((role) => pick(role, ["id", "englishName", "name", "type", "ability", "summary", "firstNightReminder", "otherNightReminder"])),
       // Every jinx that could apply; the page picks with the same rule it uses on the full catalog.
       jinxes: (data.jinxes || [])
         .filter((jinx) =>

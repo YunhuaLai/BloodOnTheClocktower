@@ -350,6 +350,8 @@ test("the real frontend: one round for the home page, the notes page on /notes, 
     assert.ok(!home.modules.includes(`scripts/${file}`), `${file} is not loaded by the home page`);
     assert.ok(puzzle.modules.includes(`scripts/${file}`), `${file} is preloaded on /puzzle`);
   }
+  assert.ok(manifest.files.includes("scripts/studio.js"));
+  assert.ok(!home.modules.includes("scripts/studio.js"), "自制剧本 is loaded when it is opened");
   for (const preloads of [home, notes]) {
     assert.ok(!preloads.modules.includes("scripts/main.js"), "the entry is already named by the shell");
     assert.ok(!preloads.modules.includes("scripts/notes/notes-analysis-worker.js"), "the Worker loads on its own");
@@ -367,9 +369,11 @@ test("the real frontend: one round for the home page, the notes page on /notes, 
     );
   };
   visit("styles.css");
-  assert.equal(cascade.length, 28);
+  assert.equal(cascade.length, 30);
   assert.ok(cascade.includes("styles/fonts.css"));
   assert.ok(cascade.includes("styles/search.css"));
+  assert.ok(cascade.includes("styles/catalog-detail.css"));
+  assert.ok(cascade.includes("styles/studio.css"));
   assert.ok(cascade.includes("styles/teams.css"));
   assert.ok(cascade.includes("styles/profile.css"));
   assert.ok(cascade.includes("styles/achievements.css"));

@@ -1,28 +1,8 @@
 @media (max-width: 1080px) {
-  .rule-grid,
-  .script-grid,
-  .term-grid,
-  .role-grid,
-  .role-folder-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .detail-hero-grid,
-  .collection-hero-grid,
-  .detail-layout,
   .game-overview-grid {
     grid-template-columns: 1fr;
   }
 
-  .script-sheet-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .script-night-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .script-tools,
   .quick-rule-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -38,33 +18,9 @@
   .lead {
     font-size: 19px;
   }
-
-  .collection-stats {
-    justify-self: start;
-    width: min(100%, 260px);
-  }
-
-  /* Below the text instead of beside it, it only repeats the name and the category. */
-  .term-token {
-    display: none;
-  }
 }
 
 @media (max-width: 720px) {
-  .rule-grid,
-  .script-grid,
-  .term-grid,
-  .role-grid,
-  .role-folder-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .role-folder-heading {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 4px;
-  }
-
   .storyteller-fields,
   .claim-control,
   .timeline-form-row {
@@ -83,13 +39,6 @@
     justify-self: start;
   }
 
-  .script-role-sheet-heading {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .script-role-grid,
-  .script-night-list,
   .quick-rule-grid {
     grid-template-columns: 1fr;
   }
@@ -116,72 +65,9 @@
     font-size: 17px;
   }
 
-  .section-heading,
-  .role-heading {
+  .section-heading {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .script-card {
-    grid-template-rows: 150px 1fr;
-  }
-
-  .script-card-title {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .script-result-row {
-    justify-content: flex-start;
-  }
-
-  .collection-stats strong {
-    font-size: 42px;
-  }
-
-  .detail-block h2,
-  .side-panel h2 {
-    font-size: 24px;
-  }
-
-  .ability-block .ability-text {
-    font-size: 19px;
-  }
-}
-
-@media (max-width: 720px) {
-  .collection-hero--compact h1 {
-    font-size: 24px;
-    line-height: 1.2;
-  }
-
-  .role-result-row {
-    justify-content: space-between;
-  }
-}
-
-.role-folder-heading h2 {
-  margin: 0;
-  font-size: 20px;
-  line-height: 1.2;
-}
-
-@media (max-width: 720px) {
-  .role-folder-heading {
-    align-items: baseline;
-    flex-direction: row;
-    gap: 12px;
-    padding-bottom: 8px;
-  }
-
-  .role-folder {
-    gap: 10px;
-  }
-
-  .role-grid,
-  .role-folder-grid {
-    gap: 10px;
   }
 }
 
@@ -216,15 +102,10 @@
 .rules-section { padding-block: 36px; }
 .rules-toggle { display: none; }
 .game-flow-card span { color: var(--gold); background: var(--gold-bg); }
-.game-flow-card, .quick-rule-card, .term-card, .script-card,
-.role-card {
+.game-flow-card, .quick-rule-card {
   border-radius: 14px;
   box-shadow: 0 3px 12px rgba(var(--shadow-rgb), .045);
 }
-.collection-hero--compact { padding-block: 26px 12px; }
-.catalog-toolbar { margin-bottom: 20px; }
-.catalog-toolbar .filter { border-radius: 24px; }
-.term-card { border-top-width: 2px; }
 @media (max-width: 720px) {
   /* 规则速览 is one line until it is opened; the whole line is the button. */
   .rules-section { padding-block: 16px; }
@@ -264,6 +145,4 @@
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  :is(.role-card, .term-card, .script-card) { transition: none; }
-  :is(.role-card, .term-card, .script-card):hover { transform: none; }
 }

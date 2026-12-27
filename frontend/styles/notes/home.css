@@ -359,19 +359,6 @@
   }
 }
 
-@media (max-width: 720px) {
-  /* 手机上这一页自己有标题，不再要站名那一条；外观在右上角的「更多」里。底部的导航在页头里面，所以页头不能整个藏掉。 */
-  .topbar:has(+ main .notes-lobby) {
-    min-height: 0;
-    padding: 0;
-    border: 0;
-  }
-
-  .topbar:has(+ main .notes-lobby) :is(.brand, .theme-toggle) {
-    display: none;
-  }
-}
-
 @media (max-width: 359px) {
   .notes-home-actions {
     gap: 8px;

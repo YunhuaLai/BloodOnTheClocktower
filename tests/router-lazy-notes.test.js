@@ -42,7 +42,7 @@ async function loadRouter(t, { withRoute = true } = {}) {
   const previous = { document: global.document, window: global.window, navigator: global.navigator };
   const storage = new Map();
   const idle = [];
-  const app = { innerHTML: "" };
+  const app = { innerHTML: "", querySelector: () => null, querySelectorAll: () => [] };
   const listeners = {};
   globalThis.__notesRoute = { loads: 0, renders: [], releases: 0, gate: Promise.resolve() };
 
