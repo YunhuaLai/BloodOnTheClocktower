@@ -1,5 +1,6 @@
 // Draws a page again, now with more on it, without disturbing someone who is already reading it: what they opened
-// stays open, and what is in the middle of the screen stays where it is although what is above it has grown.
+// stays open, and what is in the middle of the screen stays where it is although what is above it has grown. With columns
+// side by side that can hold for one of them only: the first.
 // What a reader has opened on a page (readView) is also put back when they return to it (router.js).
 
 /** What is open on a page: the folded lists by their order, the tab, and the role whose ability is shown. */
