@@ -220,6 +220,10 @@
   min-width: 120px;
   max-width: 52%;
   min-height: 44px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
 }
 
 .story-setup-checklist ul {
@@ -741,11 +745,11 @@
 }
 
 .story-phase-links .notes-text-button:first-child:not(.story-hide) {
-  margin-left: -12px;
+  margin-left: -4px;
 }
 
 .story-phase-links .story-hide {
-  margin-right: -12px;
+  margin-right: -4px;
 }
 
 .story-phase-actions {
@@ -773,6 +777,16 @@
 /* 底栏里带着状态的多人房间 */
 .story-dock .notes-dock-button {
   min-width: 0;
+  text-wrap: balance;
+}
+
+/* 最窄的手机：「死亡（非处决）」一行放不下。 */
+@media (max-width: 359px) {
+  .story-field .notes-choice {
+    line-height: 1.25;
+    white-space: normal;
+    word-break: keep-all;
+  }
 }
 
 .story-dock .notes-dock-button.is-main {
@@ -972,7 +986,7 @@
 }
 
 .story-guide-head > .story-hide {
-  margin-right: -12px;
+  margin-right: -4px;
 }
 
 .story-guide-head > span {
@@ -1580,7 +1594,7 @@
 
 .story-column-links {
   display: flex;
-  margin-right: -12px;
+  margin-right: -4px;
 }
 
 .story-column-links .notes-text-button {
