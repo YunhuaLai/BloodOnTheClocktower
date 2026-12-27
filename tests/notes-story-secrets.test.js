@@ -170,3 +170,9 @@ test("有二维码的面板：不写谁被瞒着、谁收到过、谁看过，�
   }
   assert.equal(drawn[0], drawn[1]);
 });
+
+test("有二维码的面板和从里面点开的框：四周的魔典整个盖住，不是压暗", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "frontend", "styles", "notes", "rooms.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = [...css.matchAll(/([^{}]+::backdrop)\s*\{([^}]*)\}/g)].filter(([, selector]) => selector.includes("room-panel"));
+  assert.deepEqual(rules.map(([, selector, body]) => [selector.trim(), body.trim()]), [["dialog:is(.room-panel, .room-send)::backdrop", "background: var(--paper);"]]);
+});

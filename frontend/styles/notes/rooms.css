@@ -24,8 +24,9 @@ dialog:is(.room-panel, .room-send)[open] {
   flex-direction: column;
 }
 
+/* 面板上有二维码，会拿给玩家扫：宽屏和横屏上四周露出来的魔典要整个盖住，不能只压暗。从面板里点开的框也一样，不然一点座位就露出来。 */
 dialog:is(.room-panel, .room-send)::backdrop {
-  background: var(--backdrop);
+  background: var(--paper);
 }
 
 /* 核对框、夜间信息和点开的座位写着谁收到过：后面的面板连二维码一起收起来。 */
@@ -263,6 +264,11 @@ dialog:is(.room-panel, .room-send)::backdrop {
   gap: 6px;
   color: var(--muted);
   font-size: 14px;
+}
+
+.room-panel .notes-text-button:disabled {
+  color: var(--muted);
+  cursor: default;
 }
 
 .room-about [data-close-room]:enabled {
