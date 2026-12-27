@@ -695,7 +695,7 @@
   padding: 12px var(--page-gutter) 6px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
-  scroll-margin-top: 58px;
+  scroll-margin-top: calc(var(--game-bar-height, 57px) + 1px);
 }
 
 .story-phase-bar.is-slim {
@@ -939,7 +939,7 @@
 
 /* 夜间向导：一步一屏。按钮每一步都在屏幕的同一个地方，挨着下面的标签栏。 */
 .story-guide-panel {
-  scroll-margin-top: 58px;
+  scroll-margin-top: calc(var(--game-bar-height, 57px) + 1px);
 }
 
 .story-guide {
@@ -950,7 +950,7 @@
   gap: 0;
   min-height: calc(100vh - 57px - var(--guide-foot));
   min-height: calc(100dvh - 57px - var(--guide-foot));
-  scroll-margin-top: 58px;
+  scroll-margin-top: calc(var(--game-bar-height, 57px) + 1px);
 }
 
 .story-guide-head {

@@ -60,7 +60,8 @@ test("fabled roles in play stand in the night order, neighbours on one screen, o
   assert.match(page.step(), /<strong>夏雨<\/strong>如果降临的是夏雨：&lt;死&gt;一人。/);
   assert.match(page.step(), /<strong>秋霜<\/strong>如果降临的是秋霜：唤醒恶魔。/);
   assert.match(page.step(), /<strong>冬雪<\/strong>宣布天气。/);
-  assert.doesNotMatch(page.step(), /<(?:input|textarea|select)|data-notes-action|undefined|null号/, "nothing to fill in, nothing to tell");
+  const step = page.step().replace(/<button[^>]*"toggle-story-privacy"[\s\S]*?<\/button>/, "");
+  assert.doesNotMatch(step, /<(?:input|textarea|select)|data-notes-action|undefined|null号/, "nothing to fill in, nothing to tell");
   assert.match(page.html(), /data-player-id="" data-role-id="r9002"/);
 });
 

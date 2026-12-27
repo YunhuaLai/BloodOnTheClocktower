@@ -665,6 +665,17 @@
   }
 }
 
+/* 横着拿的手机：屏幕很矮，搜索和筛选不吸顶。竖着拿时弹出键盘也很矮，那时搜索框要留着，所以宽度从 500 起算。 */
+@media (min-width: 500px) and (max-height: 500px) {
+  .directory :is(.directory-tools, .directory-search) {
+    position: static;
+  }
+
+  .band-text {
+    top: calc(var(--sticky-top) + 12px);
+  }
+}
+
 @media (max-width: 720px) {
   .directory {
     padding-bottom: 24px;

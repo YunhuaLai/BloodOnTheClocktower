@@ -143,7 +143,7 @@ test("批量删除：全选只选看得到的，搜掉的不会还勾着；删�
   assert.deepEqual(page.ui.selectedSavedGameIds.sort(), [page.game("周五").id, page.game("周六").id].sort());
 
   page.press("delete-selected-games");
-  assert.match(device.confirms.at(-1), /删除所选对局/);
+  assert.equal(device.confirms.at(-1), "删除所选的 2 局？");
   assert.deepEqual(page.games().map((game) => game.title), ["上个月"]);
 
   page.press("toggle-saved-search");
@@ -152,6 +152,39 @@ test("批量删除：全选只选看得到的，搜掉的不会还勾着；删�
   assert.equal(page.games().length, 0);
   assert.equal(page.ui.savedSelecting, false);
   assert.match(page.html(), /暂无保存对局/);
+});
+
+test("批量删除：全选以后再搜索，按钮上的数目跟着变，和真正要删的、确认框里写的一样", async (t) => {
+  const { device, page } = await openLobby(t, { title: "周五" }, { title: "周六" }, { title: "聚会" });
+  page.press("start-saved-selection");
+  page.press("toggle-saved-search");
+  page.press("select-all-saved-games");
+  assert.match(page.html(), /data-saved-bulk>[^]*?aria-label="删除已选择的 3 个对局">删除 3</);
+
+  // 打字时只换这两块，搜索框还是原来那个。
+  const slots = { "[data-saved-results]": { innerHTML: "" }, "[data-saved-bulk]": { innerHTML: "" } };
+  const { querySelector } = document;
+  document.querySelector = (selector) => slots[selector] || querySelector.call(document, selector);
+  const type = (value) => page.actions.handleNotesFieldChange({ dataset: { savedQuery: "" }, value, matches: () => false, closest: () => null });
+  const bar = () => slots["[data-saved-bulk]"].innerHTML;
+  const before = page.html();
+  type("周");
+  assert.match(bar(), /aria-label="删除已选择的 2 个对局">删除 2</);
+  type("周五");
+  assert.match(bar(), /aria-label="删除已选择的 1 个对局">删除 1</);
+  assert.equal(page.html(), before);
+  // 点「删除」时输入框离开，又报一次同样的字：那一条不能在手指底下换掉，不然就点空了。
+  slots["[data-saved-bulk]"] = Object.freeze({ innerHTML: bar() });
+  type("周五");
+  slots["[data-saved-bulk]"] = { innerHTML: bar() };
+
+  device.confirm = false;
+  page.press("delete-selected-games");
+  assert.equal(device.confirms.at(-1), "删除所选的 1 局？");
+  assert.equal(page.games().length, 3, "取消");
+  type("没有这一局");
+  assert.match(bar(), /data-notes-action="clear-saved-selection" disabled[^]*data-notes-action="delete-selected-games" disabled>删除</);
+  assert.match(slots["[data-saved-results]"].innerHTML, /没有找到/);
 });
 
 test("存不下的提示里的「删除旧对局」：直接进到选择", async (t) => {

@@ -1,3 +1,4 @@
+import { markNewScreen } from "../double-tap.js";
 import { renderRoleNameDatalist, renderTravellerRoleNameDatalist } from "../notes-claims.js";
 import { ensureNotesState, getActiveGame, getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
 import { keepRoom } from "../rooms/status.js";
@@ -209,6 +210,22 @@ function renderGamePage(notes, game) {
   }
 }
 
+// The bar at the top of a game stays in sight, and what is scrolled to stops under it (--game-bar-height). It grows with
+// the running timers and the save alert, also without the page being drawn again.
+const barSize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(syncBarHeight);
+
+function syncBarHeight() {
+  const height = app.querySelector?.(".notes-game-bar")?.offsetHeight;
+  if (height) app.style.setProperty("--game-bar-height", `${height}px`);
+}
+
+function watchBarHeight() {
+  syncBarHeight(); // at once: whoever has asked for this redraw scrolls right after it
+  barSize?.disconnect();
+  const bar = app.querySelector?.(".notes-game-bar");
+  if (bar) barSize?.observe(bar);
+}
+
 // 防窥: nothing of the game shows but how much time is left. The timers can still be used.
 function renderHiddenPage(game) {
   document.title = "笔记已遮挡";
@@ -258,6 +275,19 @@ function startScreenAtTop(notes, game) {
   drawnScreen = screen;
 }
 
+let drawnView = "";
+
+// Another screen, tab or view has taken the place of the last one, whichever way: the second tap of a double tap would land
+// on whatever is there now. A phase or a seat of the same view is not another one: those are tapped quickly on purpose.
+function noteView({ ui }, game) {
+  const view = isIncomingShareActive() ? ["share"]
+    : ui.screen === "game" && game ? [game.id, ui.hiddenGame === game.id, ui.activeTab, ui.playerView]
+      : [ui.screen === "setup" ? "setup" : "home", ui.savedSelecting];
+  const key = view.join(" ");
+  if (key !== drawnView) markNewScreen();
+  drawnView = key;
+}
+
 export function renderNotesPage() {
   beforeDraw();
   detachTimers();
@@ -281,10 +311,12 @@ export function renderNotesPage() {
     if (notes.ui.hiddenGame === game.id) renderHiddenPage(game);
     else renderGamePage(notes, game);
     attachTimers();
+    watchBarHeight();
   }
   startScreenAtTop(notes, game);
   keepRoom(!isIncomingShareActive() && notes.ui.screen === "game" ? game : null, notes.ui.hiddenGame === game?.id);
   // Lock or release the page behind a bottom sheet, whichever way this render went.
   syncNotesSheet();
   scheduleNotesBack();
+  noteView(notes, game);
 }

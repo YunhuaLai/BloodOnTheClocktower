@@ -129,10 +129,16 @@ function renderSavedResults(notes) {
   `;
 }
 
-/** The search box keeps its focus (and what an input method is composing): only the list under it is drawn again. */
+/**
+ * The search box keeps its focus (and what an input method is composing): only the list under it is drawn again, and the
+ * bar that says how many are selected (setSavedQuery takes the ones out of sight off).
+ */
 export function refreshSavedGames() {
+  const notes = ensureNotesState();
   const slot = document.querySelector?.("[data-saved-results]");
-  if (slot) slot.innerHTML = renderSavedResults(ensureNotesState());
+  if (slot) slot.innerHTML = renderSavedResults(notes);
+  const bar = document.querySelector?.("[data-saved-bulk]");
+  if (bar) bar.innerHTML = renderSelectionButtons(notes);
 }
 
 function renderSearch(notes) {
@@ -155,15 +161,13 @@ function renderSearch(notes) {
   `;
 }
 
-function renderSelectionBar(notes) {
+function renderSelectionButtons(notes) {
   const count = (notes.ui.selectedSavedGameIds || []).length;
   return `
-    <div class="notes-saved-bulk" role="group" aria-label="批量删除">
       <button type="button" class="secondary-link" data-notes-action="select-all-saved-games">全选</button>
       <button type="button" class="secondary-link" data-notes-action="clear-saved-selection" ${count ? "" : "disabled"}>取消选择</button>
       <button type="button" class="secondary-link danger" data-notes-action="delete-selected-games" ${count ? `aria-label="删除已选择的 ${count} 个对局"` : "disabled"}>删除${count ? ` ${count}` : ""}</button>
       <button type="button" class="secondary-link" data-notes-action="end-saved-selection">完成</button>
-    </div>
   `;
 }
 
@@ -239,7 +243,7 @@ export function renderNotesHome(notes) {
         <a class="secondary-link" href="/board" data-link>${icon("join")}加入房间</a>
       </div>
       ${hasGames && savedSearchOpen ? renderSearch(notes) : ""}
-      ${hasGames && savedSelecting ? renderSelectionBar(notes) : ""}
+      ${hasGames && savedSelecting ? `<div class="notes-saved-bulk" role="group" aria-label="批量删除" data-saved-bulk>${renderSelectionButtons(notes)}</div>` : ""}
       ${renderPendingNotice(pending)}
       ${renderUnreadNotice({ empty: hasGames || pending ? "" : "暂无保存对局。" })}
       ${

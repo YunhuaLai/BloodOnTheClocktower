@@ -7,7 +7,7 @@
 
 /* 一天的提名、投票和处决 */
 .notes-day-record-panel {
-  scroll-margin-top: 72px;
+  scroll-margin-top: calc(var(--game-bar-height, 57px) + 15px);
 }
 
 .notes-day-record-header {
@@ -38,7 +38,7 @@
 .notes-nomination-row,
 .notes-nomination-undo {
   border-top: 1px solid var(--line);
-  scroll-margin-block: 72px 180px;
+  scroll-margin-block: calc(var(--game-bar-height, 57px) + 15px) 180px;
 }
 
 .notes-nomination-row-head {
@@ -529,7 +529,7 @@
 
 .notes-timeline-group {
   border-top: 1px solid var(--line);
-  scroll-margin-block: 72px 160px;
+  scroll-margin-block: calc(var(--game-bar-height, 57px) + 15px) 160px;
 }
 
 .notes-timeline-group:last-child {

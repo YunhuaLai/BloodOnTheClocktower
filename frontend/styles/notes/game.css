@@ -130,8 +130,9 @@
 .notes-tab-content {
   flex: 1;
   min-width: 0;
-  /* 换到一页时从它的开头看起（notes-room-actions.js）：让出钉在上面的顶栏。 */
-  scroll-margin-top: 58px;
+  /* 换到一页时从它的开头看起（notes-room-actions.js）：让出钉在上面的顶栏。它有多高要量（notes-shell.js 的 syncBarHeight）：
+     计时条和存不下的警告都在里面。 */
+  scroll-margin-top: calc(var(--game-bar-height, 57px) + 1px);
 }
 
 .notes-tab-content > :is(.player-page, .story-console, .notes-panel) {
@@ -795,6 +796,7 @@
 
 .notes-column {
   --page-gutter: 16px;
+  --game-bar-height: 57px; /* 自己滚动，在顶栏下面：钉在上面的是这一栏的标题 */
 
   min-width: 0;
   overflow-y: auto;

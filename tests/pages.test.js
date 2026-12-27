@@ -702,7 +702,10 @@ test("opening the home page asks for its own few rows, not for the catalog", asy
     pathname: "/",
     respond: (url) => url === "/api/home" && { rules: [], homeScripts, counts: { roles: 3744, scripts: 919, jinxes: 1, terms: 32 } },
   });
+  const early = [];
+  document.addEventListener = (type, listener, isCapture) => { if (isCapture === true && /^(pointerdown|mousedown|click)$/.test(type)) early.push(type); };
   router.startApp();
+  assert.deepEqual(early, ["pointerdown", "mousedown", "click"], "double-tap.js watches from the first page on");
   await until(() => app.innerHTML.includes("home-hero"));
   await runIdle();
   assert.deepEqual(requests, ["/api/home"]);
