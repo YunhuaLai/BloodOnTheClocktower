@@ -91,7 +91,7 @@ function seatCell(item) {
     : `<li><span class="is-empty" role="img" ${label}>${inside}</span></li>`;
 }
 
-const PANEL = `<header class="room-head">
+const PANEL = `<header class="room-panel-head">
     <button type="button" class="notes-icon-button" data-hide-room aria-label="收起">${icon("back")}</button>
     <h2>多人房间</h2></header>
   <div class="room-body">

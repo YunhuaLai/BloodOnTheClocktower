@@ -129,7 +129,7 @@ dialog:is(.room-panel, .room-send)::backdrop {
   font: inherit;
 }
 
-.room-head {
+.room-panel-head {
   position: sticky;
   top: 0;
   z-index: 3;
@@ -142,7 +142,7 @@ dialog:is(.room-panel, .room-send)::backdrop {
   background: var(--paper);
 }
 
-.room-head h2 {
+.room-panel-head h2 {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -316,7 +316,7 @@ dialog:is(.room-panel, .room-send)::backdrop {
 }
 
 /* 核对框 */
-.room-send > :not(.room-head, .room-body, .room-panel-end) {
+.room-send > :not(.room-panel-head, .room-body, .room-panel-end) {
   flex: none;
   padding-inline: var(--page-gutter);
 }
@@ -333,7 +333,7 @@ dialog:is(.room-panel, .room-send)::backdrop {
   border-top: 1px solid var(--line);
 }
 
-.room-send > ul:not(.room-head) {
+.room-send > ul:not(.room-panel-head) {
   padding-inline: 0;
 }
 
@@ -444,7 +444,7 @@ dialog:is(.room-panel, .room-send)::backdrop {
 
 /* 横过来的手机：标题和按钮跟着内容走，不占住仅有的几行。 */
 @media (max-height: 480px) {
-  .room-head {
+  .room-panel-head {
     position: static;
   }
 

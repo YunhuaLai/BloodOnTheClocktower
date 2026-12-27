@@ -6,7 +6,7 @@ import { icon } from "../icons.js";
 import { escapeHtml as html } from "../utils.js";
 import { claimedBy, seatName } from "./host-letters.js";
 
-const render = (seat) => `<header class="room-head">
+const render = (seat) => `<header class="room-panel-head">
     <button type="button" class="notes-icon-button" data-seat-close aria-label="返回多人房间">${icon("back")}</button>
     <h2 tabindex="-1" autofocus><span class="notes-own-name">${html(seatName(seat))}</span></h2></header>
   <div class="room-body">

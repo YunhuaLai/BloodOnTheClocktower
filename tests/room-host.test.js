@@ -387,7 +387,7 @@ test("状态没变就不重写，读屏软件不会每两秒念一遍；「收�
   page.current().players[0].name = "改名";
   await page.tick();
   assert.deepEqual([writes, text], [1, "同步失败，正在重试。请检查网络和云端配置。"]);
-  assert.match(page.panel().innerHTML, /^<header class="room-head">\s*<button[^>]*data-hide-room aria-label="收起">/);
+  assert.match(page.panel().innerHTML, /^<header class="room-panel-head">\s*<button[^>]*data-hide-room aria-label="收起">/);
 });
 
 test("刷新后回到有房间的那一局：正开着的才算，遮着的笔记还是遮着", async (t) => {
@@ -468,4 +468,21 @@ test("数据库还没有新函数：打开有房间的一局只试一次，之�
   await page.press();
   assert.equal(page.calls().at(-1), "notes_room:publish");
   assert.equal(page.server.calls.at(-1).invitation, CODE, "还是原来那间房");
+});
+
+// 两份样式在同一个页面上，谁写了对方也用的类名，就会改到对方。
+test("说书人面板和玩家手机的样式不碰对方的标记", () => {
+  const { readFileSync, readdirSync } = require("node:fs");
+  const { join } = require("node:path");
+  const frontend = join(__dirname, "..", "frontend");
+  const rooms = readdirSync(join(frontend, "scripts/rooms")).map((name) => `scripts/rooms/${name}`);
+  const read = (name) => readFileSync(join(frontend, name), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const classesIn = (names) => new Set(names.flatMap((name) => [...read(name).matchAll(/class="([^"]*)"/g)]).flatMap(([, list]) => list.match(/room-[\w-]*\w/g) || []));
+  const host = classesIn(rooms.filter((name) => /\/host/.test(name)));
+  const guest = classesIn([...rooms.filter((name) => !/\/host/.test(name)), "scripts/routes/board.js"]);
+  assert.ok(host.has("room-panel-head") && guest.has("room-head"));
+  const strays = (sheet, others, scope) => [...read(sheet).matchAll(/([^{}]+)\{/g)].flatMap(([, list]) => list.split(/,(?![^(]*\))/)).map((each) => each.trim())
+    .filter((selector) => !scope.test(selector) && (selector.match(/\.room-[\w-]*\w/g) || []).some((name) => others.has(name.slice(1))));
+  assert.deepEqual(strays("styles/notes/rooms.css", guest, /\.room-(panel|send)\b/), []);
+  assert.deepEqual(strays("styles/board.css", host, /\.room-(guest|own-box)\b/), []);
 });
