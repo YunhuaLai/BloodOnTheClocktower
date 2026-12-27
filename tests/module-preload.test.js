@@ -367,10 +367,11 @@ test("the real frontend: one round for the home page, the notes page on /notes, 
     );
   };
   visit("styles.css");
-  assert.equal(cascade.length, 21);
+  assert.equal(cascade.length, 22);
   assert.ok(cascade.includes("styles/fonts.css"));
   assert.ok(cascade.includes("styles/search.css"));
   assert.ok(cascade.includes("styles/teams.css"));
+  assert.ok(cascade.includes("styles/board.css"));
   assert.ok(cascade.includes("styles/profile.css"));
   assert.ok(cascade.includes("styles/achievements.css"));
   assert.ok(cascade.includes("styles/legal.css"));

@@ -8,6 +8,7 @@ import { openSearchLater, renderTeamList } from "./team-list.js";
 import { clockText, dayValue, findScript, isOpen, scriptName, teamPath } from "./team-format.js";
 import { crewLeaving } from "../account-leaving.js";
 import { icon } from "../icons.js";
+import { TEAM_TABS, getTeamView } from "../page-routes.js";
 import { escapeHtml as h } from "../utils.js";
 import { getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
 import { getCloudState, cloudRequest, authedCloudRequest, loadLeaving } from "../notes/notes-cloud.js";
@@ -17,15 +18,6 @@ import { submitErrorText } from "./team-errors.js";
 
 const DAY_MS = 86400000;
 const TABS = [["all", "/teams", "全部小队"], ["mine", "/teams?mine", "我的小队"], ["inbox", "/teams?inbox", "消息"], ["crews", "/teams?crews", "车队"]];
-
-/** 网址要的是哪一页：四个标签之一，或者 round（从对局找小队）、new、edit、detail。 */
-export function readTeamView(search) {
-  const params = new URLSearchParams(search);
-  if (params.has("round")) return "round";
-  if (params.get("id")) return params.has("edit") ? "edit" : "detail";
-  if (params.has("new") || params.get("again")) return "new";
-  return ["inbox", "crews", "mine"].find((name) => params.has(name)) || "all";
-}
 
 // 登录在「我的」页顶部；登录后回到当前这一页（列表或某个小队）。
 const login = () => `<a class="primary-link" href="/profile?return=${encodeURIComponent(location.pathname + location.search)}#account" data-link data-keyboard>登录后组队</a>`;
@@ -42,7 +34,7 @@ function nickname(previous) {
 function renderFrame(view, signed) {
   const live = '<small class="team-live" data-live aria-live="polite">正在连接…</small>';
   const back = `<a class="team-icon" data-link data-op="back" href="/teams" aria-label="返回组队大厅">${icon("back")}</a>`;
-  if (!TABS.some(([name]) => name === view)) {
+  if (!TEAM_TABS.includes(view)) {
     const isForm = view === "new" || view === "edit";
     return `<header class="team-head">${back}${isForm ? `<h1>${view === "edit" ? "编辑" : "创建"}小队</h1>` : ""}${live}
       <button type="button" class="team-icon" data-op="share" aria-label="分享、导出日历" hidden>${icon("more")}</button></header>
@@ -68,8 +60,8 @@ export function mountTeams(app, navigate) {
   const params = new URLSearchParams(location.search);
   const id = params.get("id");
   const again = params.get("again");
-  const view = readTeamView(location.search);
-  const isList = TABS.some(([name]) => name === view);
+  const view = getTeamView(location.search);
+  const isList = TEAM_TABS.includes(view);
   const inbox = view === "inbox";
   const signed = getCloudState().signedIn;
   const rpc = (op,payload={}) => (signed?authedCloudRequest:cloudRequest)("/rest/v1/rpc/team_lobby",{

@@ -24,7 +24,7 @@ test("index.html 里写死的导航图标和外观按钮，和模块画的一字
 const PAGES = {
   "/": ["home", "all"],
   "/notes": ["notes", "all"],
-  "/teams": ["teams", "all"],
+  "/teams": ["teams", "tabs"],
   "/profile": ["profile", "all"],
   "/board": ["", "none"],
   "/puzzle": ["", "header"],
@@ -61,6 +61,20 @@ test("自制剧本在板子目录的地址里，手机上整屏显示", async ()
     assert.equal(getSiteNavOf(scripts, hash), "tabs", hash);
   }
   assert.equal(getSiteNavOf(matchRoute("/roles"), "#studio"), "tabs");
+});
+
+test("组队是一个地址带不同参数：四个标签下面有导航，小队详情、创建和编辑手机上整屏显示", async () => {
+  const [{ TEAM_TABS, getTeamView, matchRoute }, { getSiteNavOf }] = await Promise.all([load("page-routes.js"), load("site-nav.js")]);
+  const teams = matchRoute("/teams");
+  const views = {
+    "": ["all", "tabs"], "?mine": ["mine", "tabs"], "?inbox": ["inbox", "tabs"], "?crews": ["crews", "tabs"], "?id=": ["all", "tabs"], "?utm_source=qr": ["all", "tabs"],
+    "?id=a": ["detail", "wide"], "?id=a&edit": ["edit", "wide"], "?new": ["new", "wide"], "?new&crew=c": ["new", "wide"], "?again=a": ["new", "wide"], "?round=r": ["round", "wide"],
+  };
+  for (const [search, expected] of Object.entries(views)) {
+    assert.deepEqual([getTeamView(search), getSiteNavOf(teams, "", search)], expected, search);
+    assert.equal(TEAM_TABS.includes(expected[0]), expected[1] === "tabs", search);
+  }
+  assert.equal(getSiteNavOf(matchRoute("/notes"), "", "?id=a"), "all", "别的页面不看参数");
 });
 
 test("显示多少写成 body 的类名，样式按类名收起页头和底部导航", async (t) => {

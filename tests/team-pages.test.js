@@ -37,12 +37,12 @@ async function setUp() {
 const actionsOf = (html) => [...new Set([...html.matchAll(/<(a|button|summary)\b[^>]*>([^]*?)<\/\1>/g)].map(([, , label]) => plain(label)))];
 
 test("地址决定是哪一页：四个标签有「组队」和标签，别的有返回", async () => {
-  const { readTeamView, mountTeams } = await load("routes/teams.js");
+  const [{ mountTeams }, { getTeamView }] = await Promise.all([load("routes/teams.js"), load("page-routes.js")]);
   (await load("notes-state.js")).ensureNotesState();
   const views = { "": "all", "?mine": "mine", "?inbox": "inbox", "?crews": "crews", "?id=": "all", "?id=a": "detail", "?id=a&edit": "edit",
     "?new": "new", "?new&crew=c": "new", "?again=a": "new", "?round=r": "round" };
   for (const [search, expected] of Object.entries(views)) {
-    assert.equal(readTeamView(search), expected, search);
+    assert.equal(getTeamView(search), expected, search);
     location.search = search;
     const app = { innerHTML: "", querySelector: () => ({ querySelector: () => ({}), remove() {} }) };
     mountTeams(app, () => {})();
@@ -215,7 +215,7 @@ test("创建小队：填的整理成原来那几样，没填对的说原来的�
 });
 
 test("名单：搜索和筛选，一行里写清楚是哪天、几个人、现在怎样、我是什么", async () => {
-  const { renderTeamList, isThisWeek } = await load("routes/team-list.js");
+  const { openSearchLater, renderTeamList, isThisWeek } = await load("routes/team-list.js");
   await setUp();
   const { dayValue } = await load("routes/team-format.js");
   const classes = new Set();
@@ -263,6 +263,17 @@ test("名单：搜索和筛选，一行里写清楚是哪天、几个人、现�
   assert.equal(classes.has("is-searching"), true);
   view.update(teams.slice(0, 1).concat({ ...teams[1], id: "e" }), {});
   assert.equal(shown(), "e");
+
+  // 在消息、车队里点了搜索：大厅打开时已经展开，光标在里面，只有这一次
+  pick({});
+  view.toggleSearch();
+  search.focused = false;
+  openSearchLater();
+  renderTeamList(root, { kind: "all", teams, leaving: {}, toggle });
+  assert.deepEqual([classes.has("is-searching"), search.focused], [true, true]);
+  search.focused = false;
+  renderTeamList(root, { kind: "all", teams, leaving: {}, toggle });
+  assert.deepEqual([classes.has("is-searching"), search.focused], [true, false]);
 
   // 我的小队：换成按身份筛，各记各的
   const mine = renderTeamList(root, { kind: "mine", teams, leaving: {}, toggle });

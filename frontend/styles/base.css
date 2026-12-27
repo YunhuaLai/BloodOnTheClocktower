@@ -178,7 +178,8 @@ textarea {
 }
 
 /* A game, the form for a new one, a received game and /board stand without the header. On phones /puzzle has no bar at
-   the bottom of the screen, the encyclopedia no header, and 自制剧本 neither (site-nav.js). */
+   the bottom of the screen, the encyclopedia and the lists of /teams no header, 自制剧本 and a single team neither
+   (site-nav.js). */
 body.hide-site-chrome .topbar {
   display: none;
 }

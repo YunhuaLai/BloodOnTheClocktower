@@ -23,9 +23,11 @@ const NEEDS = {
 const NOTHING_CHOSEN = { query: "", mode: "", date: "", day: "", need: "0", isSearching: false };
 const chosen = { all: { ...NOTHING_CHOSEN }, mine: { ...NOTHING_CHOSEN } };
 
-/** 在没有名单的页面上点了搜索：打开大厅时搜索框已经展开。 */
+/** 在没有名单的页面上点了搜索：打开大厅时搜索框已经展开，光标也在里面。 */
+let isSearchNext = false;
 export function openSearchLater() {
   chosen.all.isSearching = true;
+  isSearchNext = true;
 }
 
 /** 从这一周的星期一到星期日。 */
@@ -101,6 +103,8 @@ export function renderTeamList(root, { kind, teams, leaving, toggle }) {
     draw();
   };
   draw();
+  if (isSearchNext && kind === "all") search.focus();
+  isSearchNext = false;
   return {
     update(nextTeams, nextLeaving) {
       teams = nextTeams;

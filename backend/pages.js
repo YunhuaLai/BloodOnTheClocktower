@@ -45,7 +45,7 @@ async function buildPage(pathname, search = "") {
   const route = modules.matchRoute(pathname);
   const shared = {
     path: route.path,
-    bodyClasses: modules.getSiteNavClasses(modules.getSiteNavOf(route)),
+    bodyClasses: modules.getSiteNavClasses(modules.getSiteNavOf(route, "", search)),
     navSection: modules.getNavSection(route),
   };
   if (route.page === "not-found") {

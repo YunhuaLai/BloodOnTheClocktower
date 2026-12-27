@@ -439,6 +439,9 @@ test("how much of the header shows, and which entry is lit, is on the page befor
   assert.deepEqual(await read("/notes"), ["", "notes"]);
   assert.deepEqual(await read("/puzzle"), ['class="hide-site-tabs"']);
   assert.deepEqual(await read("/no-such-page"), [""]);
+  assert.deepEqual(await read("/teams?mine"), ['class="hide-site-header"', "teams"]);
+  assert.deepEqual(await read("/teams?id=team-token&edit"), ['class="hide-site-header hide-site-tabs"', "teams"]);
+  assert.ok(!(await get("/teams?id=team-token&edit")).text.includes("team-token"), "which team it is stays in the address");
 });
 
 // --- the browser's side ---------------------------------------------------------------------------
