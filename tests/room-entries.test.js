@@ -10,7 +10,7 @@ const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
 const roles = fs.readdirSync(ROLE_DIR).filter((name) => /^r0(0\d|1\d|2[0-2])-/.test(name)).map((name) => yaml.load(fs.readFileSync(path.join(ROLE_DIR, name), "utf8")));
 const SEATS = { 1: "共情者", 2: "厨师", 3: "占卜师", 4: "小恶魔", 5: "投毒者", 6: "洗衣妇", 7: "送葬者" };
 const CODE = "0f8fad5b-d9cb-469f-a165-70867728950e";
-const JOIN_LINK = /<a class="secondary-link" href="\/board" data-link>加入房间<\/a>/;
+const JOIN_LINK = /<a class="secondary-link" href="\/board" data-link>(?:<svg.*?<\/svg>)?加入房间<\/a>/;
 
 const open = (t) => openGuide(t, { roles, seats: SEATS });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -28,7 +28,7 @@ test("the home page and the list of games lead to the page for joining a room", 
   global.window.location = { pathname: "/", search: "", hash: "" };
   const home = await page.load("catalog-home.js");
   home.renderHome();
-  assert.match(page.app.innerHTML, /今晚的局/);
+  assert.match(page.app.innerHTML, /继续这一局/);
   assert.match(page.app.innerHTML, JOIN_LINK);
 
   // What the site is for is said to newcomers only.
@@ -36,6 +36,8 @@ test("the home page and the list of games lead to the page for joining a room", 
   assert.doesNotMatch(page.app.innerHTML, /class="lead"/);
   page.state.notes.games = [];
   home.renderHome();
+  assert.match(page.app.innerHTML, /今晚的局/);
+  assert.match(page.app.innerHTML, JOIN_LINK);
   assert.match(page.app.innerHTML, /<p class="lead">记录座位/);
 });
 

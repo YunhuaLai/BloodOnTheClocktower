@@ -1,5 +1,7 @@
 @import url("./styles/theme.css");
+@import url("./styles/fonts.css");
 @import url("./styles/base.css");
+@import url("./styles/search.css");
 @import url("./styles/home.css");
 @import url("./styles/catalog.css");
 @import url("./styles/notes.css");
@@ -52,6 +54,6 @@
   font-size: 23px;
   cursor: pointer;
 }
-.catalog-star[aria-pressed=true] { color: var(--red, var(--ink)); }
+.catalog-star[aria-pressed=true] { color: var(--gold); }
 .script-result-row:has(.star-filter) { flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .script-result-row .star-filter { margin-right: auto; }

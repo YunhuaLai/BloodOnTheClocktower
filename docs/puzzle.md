@@ -12,6 +12,7 @@
 - 玩法说明里的规则（`puzzle-view.js` 的 `renderBrief`）和求解器的要一致
 - 改了求解器，题库里每道题仍须只有一个答案（`tests/puzzle-solver.test.mjs` 会查，并用另一份暴力枚举核对）。
 - 做题进度存在成长档案的 `puzzles` 里，当天解开的日子记进 `days`（连续天数只看它，补做的不算）。
+- 入口有两种样子：首页的 `renderHomePuzzle` 和「我的」页的 `renderPuzzleCard`，过了零点都由 `refreshPuzzleCard` 换成新的一天
 - 首页每次都加载 `puzzle-card.js`，它和 `achievements/store.js` 不能引用题库、求解器或 `achievements/catalog.js`
 
 ## 成就

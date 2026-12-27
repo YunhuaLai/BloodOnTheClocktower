@@ -1,5 +1,6 @@
 import { getMeaningfulText, getRoleScriptLabel, getRoleScriptNames, getScriptEyebrow, sortCatalogRoles } from "./catalog-helpers.js";
 import { renderScriptImage } from "./script-image.js";
+import { renderWikiTabs } from "./site-nav.js";
 import { app, roleTypeOrder, state, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
@@ -51,7 +52,7 @@ export function showMoreRoles() {
 
 export function renderTermIndex() {
   app.innerHTML = `
-    ${renderCollectionHeader("术语目录", `${state.terms.length} 个术语`, "termsTitle")}
+    ${renderCollectionHeader("terms", "术语目录", `${state.terms.length} 个术语`)}
 
     <section class="section terms-section catalog-section" id="terms" aria-labelledby="termsTitle">
       <div class="term-grid" id="termGrid"></div>
@@ -105,7 +106,7 @@ export function renderScriptIndex() {
   resetScriptRenderLimit();
   const statusCounts = getScriptStatusCounts();
   app.innerHTML = `
-    ${renderCollectionHeader("板子目录", getScriptCountText(statusCounts), "scriptsTitle")}
+    ${renderCollectionHeader("scripts", "板子目录", getScriptCountText(statusCounts))}
 
     <section class="section catalog-section" id="scripts" aria-labelledby="scriptsTitle">
       ${renderScriptControls()}
@@ -127,7 +128,7 @@ export function renderScriptIndex() {
 export function renderRoleIndex() {
   resetRoleRenderLimit();
   app.innerHTML = `
-    ${renderCollectionHeader("角色目录", `${state.roles.length} 个角色`, "rolesTitle")}
+    ${renderCollectionHeader("roles", "角色目录", `${state.roles.length} 个角色`)}
 
     <section class="section role-browser catalog-section" id="roles" aria-labelledby="rolesTitle">
       <div class="catalog-toolbar">
@@ -162,11 +163,12 @@ export function renderRoleIndex() {
   syncFilterButtons();
 }
 
-// Index pages are lookup tools: one compact title row, then the list. The site top bar already links home.
-function renderCollectionHeader(title, countText, titleId) {
+// Index pages are lookup tools: the tabs to the other two, one compact title row, then the list.
+function renderCollectionHeader(page, title, countText) {
   return `
+    ${renderWikiTabs(page)}
     <section class="collection-hero collection-hero--compact">
-      <h1 id="${escapeHtml(titleId)}">${escapeHtml(title)}</h1>
+      <h1 id="${page}Title">${escapeHtml(title)}</h1>
       <p class="collection-count">${escapeHtml(countText)}</p>
     </section>
   `;
@@ -225,6 +227,11 @@ export function isPublishedScript(script) {
 
 function getScriptStatus(script) {
   return script.status || "published";
+}
+
+export function getScriptStatusLabel(script) {
+  const status = getScriptStatus(script);
+  return scriptStatusLabels[status] || status;
 }
 
 function getScriptStatusCounts() {
@@ -328,7 +335,7 @@ function renderScriptControls() {
   `;
 }
 
-function scriptMatchesSearch(script, query) {
+export function scriptMatchesSearch(script, query) {
   if (!query) {
     return true;
   }
@@ -424,7 +431,7 @@ export function renderScripts() {
             <p class="eyebrow">${escapeHtml(getScriptEyebrow(script))}</p>
             <div class="script-card-title">
               <h2>${escapeHtml(script.name)}</h2>
-              <span class="status-chip status-chip--${escapeHtml(status)}">${escapeHtml(scriptStatusLabels[status] || status)}</span>
+              <span class="status-chip status-chip--${escapeHtml(status)}">${escapeHtml(getScriptStatusLabel(script))}</span>
             </div>
             ${intro ? `<p>${escapeHtml(intro)}</p>` : ""}
             <div class="script-meta">
@@ -442,7 +449,7 @@ export function renderScripts() {
       : "");
 }
 
-function roleMatchesSearch(role, query) {
+export function roleMatchesSearch(role, query) {
   if (!query) {
     return true;
   }

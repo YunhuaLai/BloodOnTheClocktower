@@ -2,7 +2,7 @@
 
 .club-stats { margin-top: 14px; }
 .club-status:empty { display: none; }
-.profile-card .club-status { color: var(--red); font-weight: 700; }
+.profile-card .club-status { color: var(--gold); font-weight: 700; }
 
 /* 进度条：总进度和每个未解锁成就的小进度条，金色填充。 */
 .achievements progress {
@@ -25,8 +25,8 @@
   margin-top: 18px;
   padding-top: 18px;
   border-top: 1px solid var(--line);
-  /* 顶栏是 sticky 的：从提示里的「查看」跳过来时别让它盖住标题。 */
-  scroll-margin-top: 84px;
+  /* 宽屏的页头是 sticky 的：从提示里的「查看」跳过来时别让它盖住标题。 */
+  scroll-margin-top: calc(var(--sticky-top) + 14px);
 }
 .achievements-head {
   display: flex;
@@ -50,7 +50,7 @@
   border-radius: 50%;
   background: var(--gold);
   color: var(--on-gold);
-  box-shadow: inset 0 0 0 2px rgba(var(--gold-deep-rgb), 0.55);
+  box-shadow: inset 0 0 0 2px rgba(var(--shadow-rgb), 0.3);
   font-size: 20px;
   font-weight: 800;
   line-height: 1;
@@ -83,8 +83,8 @@
   margin-left: 6px;
   padding: 1px 7px;
   border-radius: 999px;
-  background: var(--red);
-  color: var(--on-fill);
+  background: var(--gold);
+  color: var(--on-gold);
   font-size: 11px;
   font-style: normal;
   font-weight: 800;
@@ -141,7 +141,7 @@
   background: var(--surface-2);
 }
 .achievement.is-unlocked {
-  border-color: rgba(var(--gold-deep-rgb), 0.4);
+  border-color: rgba(var(--gold-rgb), 0.45);
   background: var(--gold-bg-faint);
 }
 .achievement.is-locked .achievement-medal {
@@ -162,7 +162,7 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.achievement.is-unlocked .achievement-status { color: var(--gold-ink); font-weight: 700; }
+.achievement.is-unlocked .achievement-status { color: var(--gold); font-weight: 700; }
 .achievement-status progress { flex: 1; max-width: 140px; height: 6px; }
 
 .achievement-notes {
@@ -187,7 +187,7 @@
   gap: 12px;
   width: min(420px, calc(100% - 24px));
   padding: 8px 4px 8px 12px;
-  border: 1px solid rgba(var(--gold-deep-rgb), 0.45);
+  border: 1px solid rgba(var(--gold-rgb), 0.5);
   border-radius: 14px;
   background: var(--surface);
   color: var(--ink);
@@ -199,13 +199,13 @@
 body.notes-route > .achievement-toast { top: auto; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 .achievement-toast:empty { display: none; }
 .achievement-toast-text { display: grid; flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
-.achievement-toast-text strong { color: var(--gold-ink); font-size: 12px; letter-spacing: 0.08em; }
+.achievement-toast-text strong { color: var(--gold); font-size: 12px; letter-spacing: 0.08em; }
 .achievement-toast a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   padding: 0 8px;
-  color: var(--red);
+  color: var(--gold);
   font-weight: 800;
   white-space: nowrap;
 }

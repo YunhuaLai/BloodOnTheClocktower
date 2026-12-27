@@ -29,9 +29,9 @@
   line-height: 1.5;
 }
 
-/* 顶栏是粘住的，跳到某一段时让出它的高度。 */
+/* 宽屏的页头是粘住的，跳到某一段时让出它的高度。 */
 .legal :is(h2, h3)[id] {
-  scroll-margin-top: 84px;
+  scroll-margin-top: calc(var(--sticky-top) + 14px);
 }
 
 .legal section {
@@ -58,16 +58,16 @@
 }
 
 .legal li::marker {
-  color: var(--red);
+  color: var(--gold);
 }
 
 .legal a {
   font-weight: 700;
   text-decoration: underline;
-  text-decoration-color: var(--red);
+  text-decoration-color: var(--gold);
   text-underline-offset: 4px;
 }
 
 .legal a:hover {
-  color: var(--red);
+  color: var(--gold);
 }

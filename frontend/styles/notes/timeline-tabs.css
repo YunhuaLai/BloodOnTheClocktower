@@ -131,7 +131,7 @@
 }
 
 .notes-nomination-votecount {
-  color: var(--red);
+  color: var(--gold);
   font-weight: 900;
   white-space: nowrap;
 }
@@ -493,9 +493,9 @@
 .notes-nomination-incomplete {
   margin-left: 8px;
   padding: 1px 6px;
-  color: var(--gold-ink-mid);
-  background: var(--cream);
-  border: 1px solid rgba(var(--amber-rgb), 0.45);
+  color: var(--gold-ink-strong);
+  background: var(--gold-bg-faint);
+  border: 1px solid rgba(var(--gold-rgb), 0.45);
   border-radius: 6px;
   font-size: 12px;
   font-weight: 900;
@@ -741,7 +741,7 @@
 }
 
 .timeline-type--death {
-  background: var(--outsider);
+  background: var(--neutral);
 }
 
 .timeline-type--ability {

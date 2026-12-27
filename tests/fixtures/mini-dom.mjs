@@ -75,7 +75,9 @@ export class MiniElement {
     this.dispatch("click");
   }
   focus() { this.page.focused = this; }
+  blur() { if (this.page.focused === this) this.page.focused = null; }
   select() {}
+  contains(other) { return other === this || Boolean(other?.parent && this.contains(other.parent)); }
   scrollIntoView() { this.scrolled += 1; }
 }
 for (const name of ["hidden", "disabled", "open"]) {
@@ -146,6 +148,7 @@ export function createPage() {
   page.emit = (type) => (page.listeners[type] || []).forEach((listener) => listener({ type }));
   page.document = {
     hidden: false, body: page.body,
+    get activeElement() { return page.focused || page.body; },
     createElement: (tag) => new MiniElement(tag, page),
     querySelector: (selector) => page.body.querySelector(selector),
     querySelectorAll: (selector) => page.body.querySelectorAll(selector),

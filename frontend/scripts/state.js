@@ -134,6 +134,7 @@ export const state = {
     bootstrapLoaded: false,
     fullLoaded: false,
     homeLoaded: false,
+    homeScripts: null,
     counts: {
       scripts: 0,
       roles: 0,

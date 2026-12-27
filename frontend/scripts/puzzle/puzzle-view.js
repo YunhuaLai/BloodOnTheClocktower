@@ -1,4 +1,5 @@
 // 每日推理页面的 HTML，全是纯函数；点按和存进度在 routes/puzzle.js。
+import { icon } from "../icons.js";
 import { escapeHtml as h } from "../utils.js";
 import { renderStars } from "./puzzle-card.js";
 import { dayOfPuzzle, describeDay, puzzleIndex, starsOf } from "./puzzle-days.js";
@@ -23,6 +24,7 @@ export function renderHead(day, today) {
   const index = puzzleIndex(day);
   const { date, weekday } = describeDay(day);
   return `<header class="puzzle-head">
+    <a class="puzzle-back" href="/" data-link>${icon("back")}返回首页</a>
     <p class="eyebrow">每日推理 · 第 ${index + 1} 题</p>
     <h1>${date}<small>${weekday}${day === today ? "，今天" : ""}</small></h1>
     ${renderStars(day)}

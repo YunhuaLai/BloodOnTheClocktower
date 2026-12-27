@@ -25,8 +25,8 @@
 }
 
 .search-box input:focus {
-  border-color: var(--red);
-  box-shadow: 0 0 0 3px rgba(var(--red-rgb), 0.16);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(var(--gold-rgb), 0.24);
 }
 
 .script-tools {
@@ -62,8 +62,8 @@
 }
 
 .select-box select:focus {
-  border-color: var(--red);
-  box-shadow: 0 0 0 3px rgba(var(--red-rgb), 0.16);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(var(--gold-rgb), 0.24);
 }
 
 .script-result-row {
@@ -186,37 +186,12 @@
   gap: 14px;
 }
 
-.role-folder[data-type="townsfolk"] {
-  --role-color: var(--blue);
-}
-
-.role-folder[data-type="outsider"] {
-  --role-color: var(--outsider);
-}
-
-.role-folder[data-type="minion"] {
-  --role-color: var(--green);
-}
-
-.role-folder[data-type="demon"] {
-  --role-color: var(--red);
-}
-
-.role-folder[data-type="traveller"],
-.role-folder[data-type="traveler"] {
-  --role-color: var(--teal);
-}
-
-.role-folder[data-type="fabled"] {
-  --role-color: var(--gold);
-}
-
 .role-card {
   display: flex;
   flex-direction: column;
   min-height: 230px;
   padding: 18px;
-  border-top: 5px solid var(--role-color, var(--teal));
+  border-top: 5px solid var(--role-color, var(--line));
   transition:
     transform 160ms ease,
     box-shadow 160ms ease,
@@ -235,7 +210,7 @@
   flex: 0 0 auto;
   padding: 4px 8px;
   color: var(--on-fill);
-  background: var(--role-color, var(--teal));
+  background: var(--role-color, var(--neutral));
   border-radius: 6px;
   font-size: 12px;
   font-weight: 800;
@@ -247,35 +222,6 @@
   color: var(--muted);
   font-size: 13px;
   font-weight: 700;
-}
-
-.role-card[data-type="townsfolk"] {
-  --role-color: var(--blue);
-}
-
-.role-card[data-type="outsider"] {
-  --role-color: var(--outsider);
-}
-
-.role-card[data-type="minion"] {
-  --role-color: var(--green);
-}
-
-.role-card[data-type="demon"] {
-  --role-color: var(--red);
-}
-
-.role-card[data-type="traveller"],
-.role-card[data-type="traveler"] {
-  --role-color: var(--teal);
-}
-
-.role-card[data-type="fabled"] {
-  --role-color: var(--gold);
-}
-
-.role-card[data-type="fabled"] small {
-  color: var(--on-gold);
 }
 
 .empty-state {
@@ -293,13 +239,13 @@
 }
 
 .detail-hero {
-  padding: clamp(32px, 6vw, 84px) clamp(18px, 5vw, 72px);
+  padding: clamp(32px, 6vw, 84px) var(--page-gutter);
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 
 .collection-hero {
-  padding: clamp(32px, 6vw, 84px) clamp(18px, 5vw, 72px);
+  padding: clamp(32px, 6vw, 84px) var(--page-gutter);
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
@@ -338,6 +284,7 @@
   padding-top: clamp(36px, 6vw, 72px);
 }
 
+/* 主按钮金底，一屏最好只有一个；其余的只有一圈边。 */
 .back-link,
 .primary-link,
 .secondary-link {
@@ -346,24 +293,28 @@
   min-height: 42px;
   margin-bottom: 22px;
   padding: 8px 13px;
-  color: var(--on-fill);
-  background: var(--ink);
-  border: 1px solid var(--ink);
-  border-radius: 8px;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
   font-weight: 800;
 }
 
-.secondary-link {
-  color: var(--ink);
-  background: transparent;
+.primary-link {
+  color: var(--on-gold);
+  background: var(--gold);
+  border-color: var(--gold);
 }
 
 .back-link:hover,
-.primary-link:hover,
 .secondary-link:hover {
-  color: var(--on-fill);
-  background: var(--red);
-  border-color: var(--red);
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
+.primary-link:hover {
+  background: var(--gold-ink-strong);
+  border-color: var(--gold-ink-strong);
 }
 
 .detail-hero-grid {
@@ -394,7 +345,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(260px, 360px);
   gap: clamp(24px, 4vw, 48px);
-  padding: clamp(36px, 6vw, 82px) clamp(18px, 5vw, 72px);
+  padding: clamp(36px, 6vw, 82px) var(--page-gutter);
   border-bottom: 1px solid var(--line);
 }
 
@@ -421,7 +372,7 @@
 .script-night-column,
 .script-role-sheet {
   min-width: 0;
-  background: var(--cream);
+  background: var(--surface);
   border: 2px solid var(--ink);
   border-radius: 8px;
   box-shadow: 0 12px 26px rgba(var(--shadow-rgb), 0.08);
@@ -455,33 +406,7 @@
 }
 
 .script-role-group {
-  --role-color: var(--blue);
   min-width: 0;
-}
-
-.script-role-group[data-type="townsfolk"] {
-  --role-color: var(--blue);
-}
-
-.script-role-group[data-type="outsider"] {
-  --role-color: var(--outsider);
-}
-
-.script-role-group[data-type="minion"] {
-  --role-color: var(--green);
-}
-
-.script-role-group[data-type="demon"] {
-  --role-color: var(--red);
-}
-
-.script-role-group[data-type="traveller"],
-.script-role-group[data-type="traveler"] {
-  --role-color: var(--teal);
-}
-
-.script-role-group[data-type="fabled"] {
-  --role-color: var(--gold);
 }
 
 .script-role-group-heading {
@@ -495,10 +420,6 @@
   background: var(--role-color);
   border: 1px solid var(--ink);
   border-radius: 8px;
-}
-
-.script-role-group[data-type="fabled"] .script-role-group-heading {
-  color: var(--on-gold);
 }
 
 .script-role-group-heading h3 {
@@ -526,14 +447,13 @@
 }
 
 .script-role-card {
-  --role-color: var(--blue);
   display: grid;
   gap: 8px;
   min-width: 0;
   min-height: 116px;
   padding: 11px 12px 12px;
   color: var(--ink);
-  background: var(--cream-2);
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-left: 6px solid var(--role-color);
   border-radius: 8px;
@@ -541,38 +461,6 @@
     transform 160ms ease,
     box-shadow 160ms ease,
     border-color 160ms ease;
-}
-
-.script-role-card[data-type="townsfolk"],
-.script-night-list a[data-type="townsfolk"] {
-  --role-color: var(--blue);
-}
-
-.script-role-card[data-type="outsider"],
-.script-night-list a[data-type="outsider"] {
-  --role-color: var(--outsider);
-}
-
-.script-role-card[data-type="minion"],
-.script-night-list a[data-type="minion"] {
-  --role-color: var(--green);
-}
-
-.script-role-card[data-type="demon"],
-.script-night-list a[data-type="demon"] {
-  --role-color: var(--red);
-}
-
-.script-role-card[data-type="traveller"],
-.script-role-card[data-type="traveler"],
-.script-night-list a[data-type="traveller"],
-.script-night-list a[data-type="traveler"] {
-  --role-color: var(--teal);
-}
-
-.script-role-card[data-type="fabled"],
-.script-night-list a[data-type="fabled"] {
-  --role-color: var(--gold);
 }
 
 .script-role-card:hover,
@@ -605,10 +493,6 @@
   line-height: 1.2;
 }
 
-.script-role-card[data-type="fabled"] small {
-  color: var(--on-gold);
-}
-
 .script-role-card p {
   margin: 0;
   color: var(--muted);
@@ -633,7 +517,7 @@
   gap: 8px;
   min-width: 0;
   padding: 12px;
-  background: var(--cream);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-left: 6px solid var(--gold);
   border-radius: 8px;
@@ -691,14 +575,13 @@
 }
 
 .script-night-list a {
-  --role-color: var(--blue);
   display: grid;
   gap: 2px;
   min-width: 0;
   min-height: 42px;
   padding: 7px 8px;
   color: var(--ink);
-  background: var(--cream-2);
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-left: 5px solid var(--role-color);
   border-radius: 8px;
@@ -752,7 +635,7 @@
   padding: clamp(18px, 3vw, 28px);
   background: var(--surface);
   border: 2px solid var(--ink);
-  border-left: 8px solid var(--red);
+  border-left: 8px solid var(--role-color, var(--gold));
   border-radius: 8px;
   box-shadow: 0 14px 32px rgba(var(--shadow-rgb), 0.1);
 }
@@ -795,8 +678,8 @@
 }
 
 .ability-meta-tag--timing {
-  border-color: var(--teal);
-  color: var(--teal);
+  border-color: var(--gold);
+  color: var(--gold);
 }
 
 .ability-meta-tag--tag {
@@ -810,12 +693,12 @@
 }
 
 .ability-block strong {
-  color: var(--red);
+  color: var(--gold);
   font-weight: 900;
 }
 
 .inline-term {
-  color: var(--teal);
+  color: var(--gold);
   font-weight: 900;
   text-decoration: underline;
   text-decoration-thickness: 2px;
@@ -823,7 +706,7 @@
 }
 
 .inline-term:hover {
-  color: var(--red);
+  color: var(--ink);
 }
 
 .detail-list {
@@ -864,32 +747,7 @@
 }
 
 .compact-list a[data-type] {
-  border-left: 6px solid var(--role-color, var(--blue));
-}
-
-.compact-list a[data-type="townsfolk"] {
-  --role-color: var(--blue);
-}
-
-.compact-list a[data-type="outsider"] {
-  --role-color: var(--outsider);
-}
-
-.compact-list a[data-type="minion"] {
-  --role-color: var(--green);
-}
-
-.compact-list a[data-type="demon"] {
-  --role-color: var(--red);
-}
-
-.compact-list a[data-type="traveller"],
-.compact-list a[data-type="traveler"] {
-  --role-color: var(--teal);
-}
-
-.compact-list a[data-type="fabled"] {
-  --role-color: var(--gold);
+  border-left: 6px solid var(--role-color, var(--line));
 }
 
 .compact-list span {
@@ -906,47 +764,14 @@
   min-height: 26px;
   padding: 3px 8px;
   color: var(--on-fill);
-  background: var(--role-color, var(--blue));
+  background: var(--role-color, var(--neutral));
   border-radius: 6px;
   font-size: 12px;
   font-weight: 800;
 }
 
-.compact-list a[data-type="fabled"] small {
-  color: var(--on-gold);
-}
-
 .role-detail-hero {
-  border-top: 6px solid var(--role-color, var(--teal));
-}
-
-.role-detail-hero[data-type="townsfolk"] {
-  --role-color: var(--blue);
-}
-
-.role-detail-hero[data-type="outsider"] {
-  --role-color: var(--outsider);
-}
-
-.role-detail-hero[data-type="minion"] {
-  --role-color: var(--green);
-}
-
-.role-detail-hero[data-type="demon"] {
-  --role-color: var(--red);
-}
-
-.role-detail-hero[data-type="traveller"],
-.role-detail-hero[data-type="traveler"] {
-  --role-color: var(--teal);
-}
-
-.role-detail-hero[data-type="fabled"] {
-  --role-color: var(--gold);
-}
-
-.role-detail-hero[data-type="fabled"] .role-token {
-  color: var(--on-gold);
+  border-top: 6px solid var(--role-color, var(--line));
 }
 
 /* A role page opens with what people look it up for: the name and right below it the ability. */
@@ -980,7 +805,7 @@
   width: clamp(52px, 7vw, 76px);
   aspect-ratio: 1;
   color: var(--on-fill);
-  background: var(--role-color, var(--teal));
+  background: var(--role-color, var(--neutral));
   border-radius: 12px;
   font-size: clamp(28px, 4vw, 40px);
   font-weight: 900;
@@ -1021,7 +846,6 @@
 }
 
 .role-jinx-partners a {
-  --role-color: var(--blue);
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -1037,26 +861,6 @@
 .role-jinx-partners a:hover {
   border-color: var(--ink);
   border-left-color: var(--role-color);
-}
-
-.role-jinx-partners a[data-type="outsider"] {
-  --role-color: var(--outsider);
-}
-
-.role-jinx-partners a[data-type="minion"] {
-  --role-color: var(--green);
-}
-
-.role-jinx-partners a[data-type="demon"] {
-  --role-color: var(--red);
-}
-
-.role-jinx-partners a:is([data-type="traveller"], [data-type="traveler"]) {
-  --role-color: var(--teal);
-}
-
-.role-jinx-partners a[data-type="fabled"] {
-  --role-color: var(--gold);
 }
 
 .role-jinxes .script-jinx-card {
@@ -1177,7 +981,7 @@ a.keyword-chip:hover {
   align-items: baseline;
   justify-content: space-between;
   gap: 4px 16px;
-  padding: 18px clamp(18px, 5vw, 72px) 14px;
+  padding: 18px var(--page-gutter) 14px;
 }
 
 .collection-hero--compact h1 {
@@ -1203,12 +1007,12 @@ a.keyword-chip:hover {
 /* Search and type filters stay reachable while scrolling a long list. */
 .catalog-toolbar {
   position: sticky;
-  top: var(--catalog-sticky-top, 68px);
+  top: var(--sticky-top);
   z-index: 10;
   display: grid;
   gap: 10px;
-  margin: 0 calc(clamp(18px, 5vw, 72px) * -1) 12px;
-  padding: 12px clamp(18px, 5vw, 72px);
+  margin: 0 calc(var(--page-gutter) * -1) 12px;
+  padding: 12px var(--page-gutter);
   background: rgba(var(--paper-rgb), 0.96);
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(14px);
@@ -1221,8 +1025,8 @@ a.keyword-chip:hover {
 .catalog-toolbar .filters {
   flex-wrap: nowrap;
   gap: 8px;
-  margin: 0 calc(clamp(18px, 5vw, 72px) * -1);
-  padding: 0 clamp(18px, 5vw, 72px);
+  margin: 0 calc(var(--page-gutter) * -1);
+  padding: 0 var(--page-gutter);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -1256,7 +1060,7 @@ a.keyword-chip:hover {
 }
 
 .catalog-scope-toggle:focus-visible {
-  outline: 3px solid rgba(var(--red-rgb), 0.3);
+  outline: 3px solid rgba(var(--gold-rgb), 0.4);
   outline-offset: 2px;
 }
 
@@ -1329,8 +1133,8 @@ a.keyword-chip:hover {
   display: grid;
   place-items: center;
   overflow: hidden;
-  color: var(--teal);
-  background: rgba(var(--teal-rgb), 0.16);
+  color: var(--gold);
+  background: var(--gold-bg);
   font-size: 56px;
   font-weight: 900;
   line-height: 1;

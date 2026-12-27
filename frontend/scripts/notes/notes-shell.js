@@ -12,6 +12,7 @@ import { getSettlementLabel } from "../replay/settlement-draft.js";
 import { scheduleNotesBack } from "./notes-back.js";
 import { roomOfGame } from "../rooms/guest-store.js";
 import { keepRoom } from "../rooms/status.js";
+import { setSiteNav } from "../site-nav.js";
 import { renderThemeToggle } from "../theme.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
 import { formatPhaseLabel, getAliveCount, getStandardSetup, getTotalPlayerCount, getTravellerPlayers } from "./notes-core.js";
@@ -30,19 +31,6 @@ import { renderUnreadNotice } from "./notes-unread-notice.js";
 import { parseTimelinePhase, rememberTimelineGroupState, renderInferenceTab, renderTimelineTab } from "./notes-timeline-render.js";
 
 onNotesSpaceChange(clearTimerSpace);
-
-// The site top bar is hidden on /notes, so these are the way out to the rest of the site.
-function renderWikiLinks() {
-  return `
-    <nav class="notes-wiki-links" aria-label="站内导航">
-      <a href="/" data-link>首页</a>
-      <a href="/teams" data-link>组队</a>
-      <a href="/roles" data-link>角色</a>
-      <a href="/scripts" data-link>板子</a>
-      <a href="/terms" data-link>术语</a>
-    </nav>
-  `;
-}
 
 function renderNotesStageBar(game) {
   const aliveCount = getAliveCount(game);
@@ -1225,13 +1213,7 @@ function renderNotesHome(notes) {
     <section class="notes-home">
       ${renderNotesSaveAlert("home")}
       <div class="notes-home-panel">
-        <div class="notes-home-top">
-          <h1>对局房间</h1>
-          <div class="notes-home-links">
-            ${renderWikiLinks()}
-            ${renderThemeToggle("notes-theme-toggle")}
-          </div>
-        </div>
+        <h1>对局房间</h1>
         <div class="notes-home-actions">
           <button type="button" class="primary-link" data-notes-action="new-game">创建对局</button>
           <a class="secondary-link" href="/board" data-link>加入房间</a>
@@ -1509,12 +1491,17 @@ export function renderNotesPage() {
   const notes = ensureNotesState();
   const game = getActiveGame();
 
+  // Only the list of games is a page of the site like the others, with its header and navigation. The rest is a task
+  // of its own: it has its own tabs at the bottom and its own way back.
+  const isList = !isIncomingShareActive() && notes.ui.screen !== "setup" && (notes.ui.screen !== "game" || !game);
+  setSiteNav(isList ? "all" : "none");
+
   // /notes?share=<令牌>: the preview of a shared game comes first, until it is saved or cancelled.
   if (isIncomingShareActive()) {
     renderShareReceivePage();
   } else if (notes.ui.screen === "setup") {
     renderSetupPage(notes);
-  } else if (notes.ui.screen !== "game" || !game) {
+  } else if (isList) {
     renderNotesHome(notes);
   } else {
     if (notes.ui.hiddenGame === game.id) {

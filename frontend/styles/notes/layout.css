@@ -7,6 +7,11 @@
   background: var(--paper);
 }
 
+/* No tabs of a game at the bottom of the list; the room for the site's own bar is on <body>. */
+.notes-home {
+  padding-bottom: 32px;
+}
+
 .notes-home-panel,
 .notes-setup-panel,
 .notes-panel,
@@ -216,7 +221,7 @@
   padding: 8px 10px;
   font-size: 13px;
   background: var(--gold-bg-faint);
-  border: 1px solid rgba(var(--gold-ink-rgb), 0.3);
+  border: 1px solid rgba(var(--gold-rgb), 0.35);
   border-radius: 8px;
 }
 
@@ -284,7 +289,7 @@
 }
 
 .notes-role-picker-item--townsfolk {
-  --role-color: var(--blue);
+  --role-color: var(--townsfolk);
 }
 
 .notes-role-picker-item--outsider {
@@ -292,15 +297,15 @@
 }
 
 .notes-role-picker-item--minion {
-  --role-color: var(--green);
+  --role-color: var(--minion);
 }
 
 .notes-role-picker-item--demon {
-  --role-color: var(--red);
+  --role-color: var(--demon);
 }
 
 .notes-role-picker-item--fabled {
-  --role-color: var(--gold);
+  --role-color: var(--fabled);
 }
 
 .notes-custom-role-group h3 {
@@ -336,7 +341,7 @@
 }
 
 .notes-custom-role-chip--townsfolk {
-  --role-color: var(--blue);
+  --role-color: var(--townsfolk);
 }
 
 .notes-custom-role-chip--outsider {
@@ -344,20 +349,20 @@
 }
 
 .notes-custom-role-chip--minion {
-  --role-color: var(--green);
+  --role-color: var(--minion);
 }
 
 .notes-custom-role-chip--demon {
-  --role-color: var(--red);
+  --role-color: var(--demon);
 }
 
 .notes-custom-role-chip--traveller,
 .notes-custom-role-chip--traveler {
-  --role-color: var(--teal);
+  --role-color: var(--traveller);
 }
 
 .notes-custom-role-chip--fabled {
-  --role-color: var(--gold);
+  --role-color: var(--fabled);
 }
 
 .notes-custom-role-chip span {
@@ -445,7 +450,7 @@
 .notes-home-import button {
   min-height: 44px;
   padding: 8px 0;
-  color: var(--red);
+  color: var(--gold);
   background: none;
   border: 0;
   font: inherit;
@@ -488,7 +493,7 @@
 }
 
 .notes-saved-item.is-favorite {
-  border-color: rgba(var(--amber-rgb), 0.56);
+  border-color: rgba(var(--gold-rgb), 0.56);
 }
 
 .notes-saved-swipe {
@@ -681,7 +686,7 @@
 }
 
 .notes-game-meta-summary:focus-visible {
-  outline: 3px solid rgba(var(--red-rgb), 0.24);
+  outline: 3px solid rgba(var(--gold-rgb), 0.4);
   outline-offset: 2px;
 }
 
@@ -858,11 +863,11 @@
 
 .notes-room-role-chip--traveller,
 .notes-room-role-chip--traveler {
-  --role-color: var(--teal);
+  --role-color: var(--traveller);
 }
 
 .notes-room-role-chip--fabled {
-  --role-color: var(--gold);
+  --role-color: var(--fabled);
 }
 
 .notes-room-role-chip strong {
@@ -956,8 +961,8 @@
 .note-field select:focus,
 .note-field textarea:focus,
 .notes-toolbar-field select:focus {
-  border-color: var(--red);
-  box-shadow: 0 0 0 3px rgba(var(--red-rgb), 0.14);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(var(--gold-rgb), 0.24);
 }
 
 .note-field--wide {
@@ -1032,15 +1037,15 @@
 }
 
 .notes-seat-editor[open] .notes-seat-editor-summary small {
-  color: var(--red);
+  color: var(--gold);
 }
 
 .notes-seat-editor-summary:hover .notes-seat-editor-title {
-  color: var(--red);
+  color: var(--gold);
 }
 
 .notes-seat-editor-summary:focus-visible {
-  outline: 3px solid rgba(var(--red-rgb), 0.24);
+  outline: 3px solid rgba(var(--gold-rgb), 0.4);
   outline-offset: 3px;
   border-radius: 8px;
 }
@@ -1076,7 +1081,7 @@
 
 .notes-setup-segment.is-selected {
   color: var(--on-fill);
-  background: var(--red);
+  background: var(--ink);
 }
 
 .notes-setup-segmented--3 {
@@ -1138,14 +1143,14 @@
 }
 
 .notes-setup-script-chip.is-selected {
-  color: var(--red);
-  background: var(--red-bg);
-  border-color: var(--red);
-  box-shadow: inset 0 0 0 1px var(--red);
+  color: var(--gold);
+  background: var(--gold-bg-faint);
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
 }
 
 .notes-setup-script-chip.is-selected small {
-  color: var(--red);
+  color: var(--gold);
   background: var(--surface);
 }
 
@@ -1165,7 +1170,7 @@
 }
 
 .notes-setup-script-status--warn {
-  color: var(--gold-ink);
+  color: var(--gold);
 }
 
 .notes-setup-script-status--muted {
@@ -1347,7 +1352,7 @@ html.notes-sheet-locked {
 }
 
 .notes-stagebar-phase-label:focus-visible {
-  outline: 3px solid rgba(var(--red-rgb), 0.24);
+  outline: 3px solid rgba(var(--gold-rgb), 0.4);
   outline-offset: 2px;
 }
 
@@ -1429,7 +1434,7 @@ html.notes-sheet-locked {
   gap: 6px;
   padding: 8px 12px;
   color: var(--ink);
-  background: var(--red-bg-strong);
+  background: var(--red-bg);
   border: 1px solid var(--red);
   border-left-width: 4px;
   border-radius: 8px;
@@ -1635,7 +1640,7 @@ html.notes-sheet-locked {
   color: var(--ink);
   font-weight: 700;
   text-decoration: underline;
-  text-decoration-color: var(--red);
+  text-decoration-color: var(--gold);
   text-underline-offset: 4px;
 }
 
@@ -1643,12 +1648,6 @@ html.notes-sheet-locked {
 .notes-cloud-actions .secondary-link {
   margin: 0;
   justify-content: center;
-}
-
-.notes-cloud-actions .secondary-link:hover {
-  color: var(--ink);
-  background: var(--surface-3);
-  border-color: var(--ink);
 }
 
 .notes-cloud-actions button:disabled {
@@ -1704,7 +1703,7 @@ html.notes-sheet-locked {
 .notes-cloud-choice li a {
   margin: 0 -4px;
   padding: 12px 4px;
-  color: var(--red);
+  color: var(--gold);
   font-weight: 700;
 }
 

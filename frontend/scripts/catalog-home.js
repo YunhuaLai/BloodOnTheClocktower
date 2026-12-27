@@ -1,58 +1,136 @@
+// 首页：正在进行的一局、每日推理、最近的对局、百科（搜索、数量、三个板子）和规则速览。
+import { isPublishedScript } from "./catalog-indexes.js";
+import { icon } from "./icons.js";
 import { ensureNotesState, getNotesSpaceId, onNotesSpaceChange, onNotesUnreadChange } from "./notes-state.js";
-import { describeUnreadGames, renderUnreadNotice } from "./notes/notes-unread-notice.js";
+import { renderUnreadNotice } from "./notes/notes-unread-notice.js";
 import { formatPhaseLabel, getAliveCount, getTotalPlayerCount } from "./notes/notes-core.js";
-import { refreshPuzzleCard, renderPuzzleCard } from "./puzzle/puzzle-card.js";
+import { detailPath } from "./page-routes.js";
+import { refreshPuzzleCard, renderHomePuzzle } from "./puzzle/puzzle-card.js";
 import { scrollToHash } from "./router.js";
-import { app, roleTypeOrder, state, typeLabels } from "./state.js";
+import { renderScriptImage } from "./script-image.js";
+import { renderSiteSearch } from "./site-search.js";
+import { app, noteModeOptions, state } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
-export function getRoleTypeSummary() {
-  return roleTypeOrder
-    .map((type) => {
-      const count = state.roles.filter((role) => role.type === type).length;
-      return count ? `${typeLabels[type] || type} ${count}` : "";
-    })
-    .filter(Boolean)
-    .join(" / ");
+const touchedAt = (game) => new Date(game.updatedAt || game.createdAt).getTime() || 0;
+const byLastTouched = (left, right) => touchedAt(right) - touchedAt(left);
+
+/** 首页大字写的那一局：最近动过、还没结束也没归档的。没有就是 null。 */
+export function getCurrentGame(games) {
+  return games.filter((game) => !game.endedAt && !game.archived).sort(byLastTouched)[0] || null;
 }
 
-function renderHomeDirectory() {
-  const counts = state.catalog.counts || {};
-  const cards = [
-    {
-      title: "角色目录",
-      href: "/roles",
-      count: counts.roles || state.roles.length,
-      countLabel: "个角色",
-    },
-    {
-      title: "板子目录",
-      href: "/scripts",
-      count: counts.scripts || state.scripts.length,
-      countLabel: "个板子",
-    },
-    {
-      title: "术语目录",
-      href: "/terms",
-      count: counts.terms || state.terms.length,
-      countLabel: "个术语",
-    },
-  ];
+const gamePath = (game) => `/notes?game=${encodeURIComponent(game.id)}`;
+const describeProgress = (game) => [formatPhaseLabel(game.phaseType, game.phaseNumber), `存活 ${getAliveCount(game)} / ${getTotalPlayerCount(game)}`];
 
-  return cards
-    .map(
-      (card) => `
-        <a class="directory-card" href="${card.href}" data-link>
-          <h3>${escapeHtml(card.title)}</h3>
-          <div class="directory-meta">
-            <strong>${card.count}</strong>
-            <span>${escapeHtml(card.countLabel)}</span>
-          </div>
-          <span class="card-action" aria-hidden="true">&#8599;</span>
-        </a>
-      `,
-    )
-    .join("");
+// 有正在进行的一局，大字是它的时段，主按钮接着记；没有就从创建对局开始。
+function renderHero(games) {
+  const game = getCurrentGame(games);
+  const [phase, alive] = game ? describeProgress(game) : [];
+  const create = (className, sign = "") => `<a class="${className}" href="/notes?create=1" data-link>${sign}创建对局</a>`;
+  return `
+    <section class="home-hero on-cover">
+      <img class="home-hero-image" src="/assets/clock-tower-night.jpg" alt="夜里亮着灯的钟楼" width="1200" height="1600" />
+      <div class="home-hero-body">
+        ${
+          game
+            ? `<div>
+          <h1><span class="visually-hidden">正在进行的对局：</span>${escapeHtml(phase)}</h1>
+          <p>${escapeHtml([game.title, game.scriptName, alive].filter(Boolean).join("，"))}</p>
+        </div>`
+            : `<div>
+          <h1 class="home-hero-greeting"><span>今晚的局，</span><span>从房间开始。</span></h1>
+          ${games.length ? "" : `<p class="lead">记录座位、身份声明、投票和每日信息，需要时查角色、板子和术语。</p>`}
+        </div>`
+        }
+        <div class="home-hero-actions">
+          ${game ? `<a class="primary-link" href="${gamePath(game)}" data-link>继续这一局</a>` : create("primary-link")}
+          ${game ? create("secondary-link", icon("create")) : ""}
+          <a class="secondary-link" href="/board" data-link>${icon("join")}加入房间</a>
+          ${games.length ? "" : `<a class="secondary-link" href="/notes?import=1" data-link>${icon("import")}导入备份</a>`}
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+const HOME_RECENT_GAME_LIMIT = 5;
+
+// Starred games first, then the most recently touched: the same order as the saved-games list.
+export function getRecentGames(games, limit = HOME_RECENT_GAME_LIMIT) {
+  return [...games]
+    .sort((left, right) => Number(Boolean(right.favorite)) - Number(Boolean(left.favorite)) || byLastTouched(left, right))
+    .slice(0, limit);
+}
+
+const WINNERS = { good: "善良获胜", evil: "邪恶获胜" };
+
+function renderRecentGame(game) {
+  const progress = game.endedAt ? ["已结束", WINNERS[game.settlement?.winner]] : game.archived ? ["已归档"] : describeProgress(game);
+  const mode = noteModeOptions.find(({ value }) => value === game.mode)?.label || "";
+  return `
+        <li><a href="${gamePath(game)}" data-link>
+          <span><strong>${escapeHtml(game.title)}</strong><span>${escapeHtml([game.scriptName, ...progress].filter(Boolean).join("，"))}</span></span>
+          <span class="home-recent-mode">${mode}${icon("next")}</span>
+        </a></li>`;
+}
+
+/** 只在宽屏上显示（home.css）：手机上接着记的那一局在最上面，别的在「对局」里。 */
+export function renderHomeRecentGames(games) {
+  if (!games.length) {
+    return "";
+  }
+
+  return `
+    <section class="home-recent" aria-labelledby="homeRecentTitle">
+      <div class="home-heading">
+        <h2 id="homeRecentTitle">最近的对局</h2>
+        ${games.length > HOME_RECENT_GAME_LIMIT ? `<a class="home-recent-all" href="/notes" data-link>全部 ${games.length} 局</a>` : ""}
+      </div>
+      <ul class="home-list">${getRecentGames(games).map(renderRecentGame).join("")}
+      </ul>
+    </section>
+  `;
+}
+
+const HOME_SCRIPT_LIMIT = 3;
+
+// The three boards come with /api/home. When the whole catalog was there first, that was never asked for.
+function getHomeScripts() {
+  return state.catalog.homeScripts || state.scripts.filter(isPublishedScript).slice(0, HOME_SCRIPT_LIMIT);
+}
+
+function renderHomeWiki() {
+  const counts = state.catalog.counts || {};
+  const directories = [
+    { page: "roles", label: "角色" },
+    { page: "scripts", label: "板子" },
+    { page: "terms", label: "术语" },
+  ];
+  const scripts = getHomeScripts();
+  return `
+    <section class="home-wiki" aria-labelledby="homeWikiTitle">
+      <h2 id="homeWikiTitle">百科</h2>
+      ${renderSiteSearch("home")}
+      <div class="home-counts">
+        ${directories.map(({ page, label }) => `<a href="/${page}" data-link>${label} <span>${counts[page] || state[page].length}</span></a>`).join("")}
+      </div>
+      ${
+        scripts.length
+          ? `<ul class="home-scripts">${scripts
+              .map(
+                (script) => `
+        <li><a href="${escapeHtml(detailPath("scripts", script.id))}" data-link>
+          ${renderScriptImage(script, { lazy: true })}
+          <span><strong>${escapeHtml(script.name)}</strong><span><b>${escapeHtml(script.level)}</b>${escapeHtml((script.tags || []).join("，"))}</span></span>
+        </a></li>`,
+              )
+              .join("")}
+      </ul>`
+          : ""
+      }
+    </section>
+  `;
 }
 
 function renderHomeFlow() {
@@ -114,100 +192,17 @@ export function toggleHomeRules(button) {
   button.textContent = rulesToggleText();
 }
 
-const HOME_RECENT_GAME_LIMIT = 3;
-
-// Starred games first, then the most recently touched: the same order as the saved-games list.
-export function getRecentGames(games, limit = HOME_RECENT_GAME_LIMIT) {
-  return [...games]
-    .sort((left, right) => {
-      if (Boolean(left.favorite) !== Boolean(right.favorite)) {
-        return left.favorite ? -1 : 1;
-      }
-
-      return (
-        new Date(right.updatedAt || right.createdAt).getTime() -
-        new Date(left.updatedAt || left.createdAt).getTime()
-      );
-    })
-    .slice(0, limit);
-}
-
-export function renderHomeRecentGames(games) {
-  if (!games.length && !describeUnreadGames()) {
-    return "";
-  }
-
-  return `
-    <aside class="home-recent" aria-labelledby="homeRecentTitle">
-      <h2 class="eyebrow" id="homeRecentTitle">继续对局</h2>
-      ${renderUnreadNotice()}
-      <div class="home-recent-list">
-        ${getRecentGames(games)
-          .map(
-            (game) => `
-              <a class="home-recent-game" href="/notes?game=${encodeURIComponent(game.id)}" data-link>
-                <strong>${escapeHtml(game.title)}</strong>
-                <span>${escapeHtml(
-                  [
-                    game.scriptName,
-                    formatPhaseLabel(game.phaseType, game.phaseNumber),
-                    `存活 ${getAliveCount(game)} / ${getTotalPlayerCount(game)}`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · "),
-                )}</span>
-              </a>
-            `,
-          )
-          .join("")}
-      </div>
-      ${
-        games.length > HOME_RECENT_GAME_LIMIT
-          ? `<a class="home-recent-all" href="/notes" data-link>全部 ${games.length} 个对局</a>`
-          : ""
-      }
-    </aside>
-  `;
-}
-
-function renderHomePuzzle() {
-  const card = renderPuzzleCard(getNotesSpaceId());
-  return card && `
-    <section class="section puzzle-section" aria-labelledby="puzzleTitle">
-      <h2 class="eyebrow" id="puzzleTitle">每日推理</h2>
-      ${card}
-    </section>
-  `;
-}
-
 export function renderHome() {
   const savedGames = ensureNotesState().games;
-  const recentGames = renderHomeRecentGames(savedGames);
+  const search = app.querySelector?.('[data-site-search="home"]');
   app.innerHTML = `
-    <section class="workspace${recentGames ? "" : " workspace--single"}" id="overview">
-      <div class="intro-panel">
-        <h1>
-          <span class="home-title-line">今晚的局，</span>
-          <span class="home-title-line">从房间开始。</span>
-        </h1>
-        ${savedGames.length ? "" : `<p class="lead">记录座位、身份声明、投票和每日信息，需要时查角色、板子和术语。</p>`}
-        <div class="home-actions" aria-label="常用入口">
-          <a class="primary-link primary-link--hero" href="/notes?create=1" data-link>创建对局</a>
-          <a class="secondary-link" href="/board" data-link>加入房间</a>
-          ${savedGames.length ? "" : `<a class="secondary-link" href="/notes?import=1" data-link>导入备份</a>`}
-        </div>
-      </div>
-
-      ${recentGames}
-    </section>
-    ${renderHomePuzzle()}
-    <section class="section directory-section" aria-labelledby="directoryTitle">
-      <h2 class="eyebrow" id="directoryTitle">查资料</h2>
-      <div class="directory-grid">
-        ${renderHomeDirectory()}
-      </div>
-    </section>
-
+    ${renderHero(savedGames)}
+    <div class="home-body">
+      ${renderUnreadNotice()}
+      ${renderHomePuzzle(getNotesSpaceId())}
+      ${renderHomeRecentGames(savedGames)}
+      ${renderHomeWiki()}
+    </div>
     <section class="section rules-section${areRulesOpen ? " is-open" : ""}" aria-labelledby="rulesTitle">
       <div class="section-heading">
         <h2 id="rulesTitle">规则速览</h2>
@@ -224,6 +219,10 @@ export function renderHome() {
     </section>
   `;
 
+  // Drawn again when the games or the space change, which may be while somebody is searching: keep what they typed.
+  if (search?.querySelector("input").value) {
+    app.querySelector('[data-site-search="home"]').replaceWith(search);
+  }
   scrollToHash();
 }
 

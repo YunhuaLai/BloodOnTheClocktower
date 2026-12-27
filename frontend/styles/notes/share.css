@@ -124,12 +124,6 @@
   justify-content: center;
 }
 
-.notes-share-actions .secondary-link:hover {
-  color: var(--ink);
-  background: var(--surface-3);
-  border-color: var(--ink);
-}
-
 /* 16px so iOS does not zoom into the field. */
 .notes-share-link input {
   font-size: 16px;

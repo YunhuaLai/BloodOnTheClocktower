@@ -31,10 +31,11 @@
 //   network" (Render's page shown while a sleeping instance starts, a hotel Wi-Fi login, a proxy's
 //   error page) is treated like no answer: the cache is used when it has a copy, and such a response is
 //   never stored. With nothing cached it is passed through unchanged.
-// - Same-origin files under /assets/ are cached as they are used; the app icons and the app's sounds
-//   (OFFLINE.assets) are stored at install already, in that same cache, so the Web App Manifest, the
-//   home-screen icon and the notes page's timer bell also work the first time offline, before anything
-//   has been fetched at runtime. Everything else goes straight to the network: POST
+// - Same-origin files under /assets/ are cached as they are used; the app icons, the app's sounds and the
+//   part of the heading font that every page uses (OFFLINE.assets) are stored at install already, in that
+//   same cache, so the Web App Manifest, the home-screen icon, the notes page's timer bell and the headings
+//   also work the first time offline, before anything has been fetched at runtime. Everything else goes
+//   straight to the network: POST
 //   /api/deduction/analyze, single-item API requests (when they fail or hang the page reads the item from
 //   the full catalog, which is cached), and cross-origin role art, whose opaque responses would eat the storage quota.
 
@@ -151,6 +152,7 @@ async function precache() {
     if (assetResponses.length) {
       const assetCache = await caches.open(ASSET_CACHE);
       await Promise.all(assetResponses.map((response, index) => assetCache.put(assets[index].url, response)));
+      await removeReplacedAssets(assetCache, assets);
     }
     await recordInstalled(OFFLINE.version);
   } catch (error) {
@@ -160,6 +162,16 @@ async function precache() {
     }
     throw error;
   }
+}
+
+// A font's address names its content (?v=), so a new one is stored beside the old one instead of over it.
+async function removeReplacedAssets(cache, assets) {
+  const current = new Map(assets.map(({ url }) => [url.split("?")[0], url]));
+  const replaced = (await cache.keys()).filter(({ url }) => {
+    const { pathname, search } = new URL(url);
+    return current.has(pathname) && current.get(pathname) !== pathname + search;
+  });
+  await Promise.all(replaced.map((request) => cache.delete(request)));
 }
 
 // The order in which versions were installed, newest last, kept as a small JSON entry because a cache

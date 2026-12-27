@@ -13,7 +13,7 @@
 }
 
 .notes-traveller-badge {
-  background: var(--teal);
+  background: var(--traveller);
 }
 
 .notes-script-sheet-button {
@@ -73,8 +73,8 @@
 }
 
 .notes-script-sheet-role.is-selected {
-  border-color: var(--red);
-  box-shadow: inset 0 0 0 2px var(--red);
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 2px var(--gold);
 }
 
 .notes-script-sheet-role-title {
@@ -128,15 +128,15 @@
   gap: 6px 8px;
   min-width: 0;
   padding: 8px;
-  background: var(--cream);
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-left: 5px solid var(--gold);
   border-radius: 6px;
 }
 
 .notes-script-sheet-jinx.is-observed {
-  border-color: var(--red);
-  box-shadow: inset 0 0 0 1px var(--red);
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
 }
 
 .notes-script-sheet-jinx strong,
@@ -158,8 +158,8 @@
 .notes-script-sheet-jinx > span {
   align-self: start;
   padding: 2px 6px;
-  color: var(--on-fill);
-  background: var(--red);
+  color: var(--on-gold);
+  background: var(--gold);
   border-radius: 6px;
   font-size: 11px;
   font-weight: 900;
@@ -195,7 +195,7 @@
 
 .notes-pill--status--night-dead,
 .notes-overview-token--status-night-dead {
-  background: var(--outsider);
+  background: var(--neutral);
 }
 
 .notes-pill--status--executed,
@@ -224,7 +224,7 @@
 
 .notes-pill--alignment--unknown,
 .notes-pill--condition--unknown {
-  background: var(--outsider);
+  background: var(--neutral);
 }
 
 .notes-pill--condition--sober {
@@ -280,7 +280,7 @@
 }
 
 .notes-seat-tab.is-traveller {
-  border-color: var(--teal);
+  border-color: var(--traveller);
 }
 
 .notes-seat-tab.active {
@@ -738,7 +738,7 @@ select.notes-roleinfo-phase-picker {
 }
 
 select.notes-roleinfo-phase-picker:focus {
-  border-color: var(--red);
+  border-color: var(--gold);
   outline: none;
 }
 

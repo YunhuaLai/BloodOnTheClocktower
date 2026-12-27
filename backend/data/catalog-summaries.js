@@ -83,9 +83,17 @@ function buildBootstrapData(data) {
   };
 }
 
+// The boards shown on the home page: the first published ones, the base sets.
+const HOME_SCRIPT_LIMIT = 3;
+
 function buildHomeData(data) {
   return {
     rules: data.rules || [],
+    // Not called "scripts": the page must not take these few rows for the collection.
+    homeScripts: (data.scripts || [])
+      .filter((script) => (script.status || "published") === "published")
+      .slice(0, HOME_SCRIPT_LIMIT)
+      .map(({ id, name, level, tags, image }) => ({ id, name, level, tags, image })),
     counts: {
       scripts: (data.scripts || []).length,
       roles: (data.roles || []).length,

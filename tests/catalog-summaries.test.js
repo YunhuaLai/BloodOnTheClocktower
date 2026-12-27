@@ -10,10 +10,14 @@ const data = {
   terms: [{ id: "t1", name: "术语", category: "状态", detail: { hidden: true } }],
 };
 
-test("home data contains only rules and collection counts", () => {
-  assert.deepEqual(buildHomeData(data), {
+test("home data contains only rules, collection counts and the first three published boards", () => {
+  const board = (id, more = {}) => ({ id, name: `剧本 ${id}`, level: "入门", tags: ["低混乱"], image: `/${id}.jpg`, detail: { hidden: true }, ...more });
+  const shown = (id) => ({ id, name: `剧本 ${id}`, level: "入门", tags: ["低混乱"], image: `/${id}.jpg` });
+  const scripts = [board("s1"), board("s2", { status: "draft" }), board("s3", { status: "published" }), board("s4"), board("s5")];
+  assert.deepEqual(buildHomeData({ ...data, scripts }), {
     rules: data.rules,
-    counts: { scripts: 1, roles: 1, jinxes: 1, terms: 1 },
+    homeScripts: ["s1", "s3", "s4"].map(shown),
+    counts: { scripts: 5, roles: 1, jinxes: 1, terms: 1 },
   });
 });
 

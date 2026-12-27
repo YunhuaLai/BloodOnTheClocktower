@@ -30,6 +30,8 @@ import { getPageMeta } from "./page-meta.js";
 import { LEGAL_PAGES, matchRoute } from "./page-routes.js";
 import { redrawInPlace } from "./redraw-in-place.js";
 import { watchScriptImages } from "./script-image.js";
+import { getNavSection, getSiteNavOf, setSiteNav, syncNavCurrent } from "./site-nav.js";
+import { closeSiteSearch, initSiteSearch } from "./site-search.js";
 import { app, state } from "./state.js";
 import { holdKeyboard, releaseKeyboard } from "./keyboard-proxy.js";
 
@@ -91,6 +93,7 @@ function prefetchNotesRoute() {
 // A page's module could not be loaded (offline before it was ever cached, or a deploy removed this
 // version from the server). The link is a full page load (no data-link): a new page shell, a new version.
 function renderModuleLoadError(name, kept, href) {
+  setSiteNav("all"); // whatever the page that did not come would have shown
   document.title = `${name}加载失败 · 血染钟楼对局房间`;
   app.innerHTML = `
     <section class="not-found">
@@ -105,6 +108,7 @@ function renderModuleLoadError(name, kept, href) {
 function showLoadError(error) {
   console.error(error);
   reportCaught(error);
+  setSiteNav("all");
   renderLoadError();
 }
 
@@ -120,21 +124,6 @@ export function scrollToHash() {
       target.scrollIntoView();
     }
   });
-}
-
-// Marks the nav entry of the current section (role / script / term detail pages count as their index).
-export function syncNavCurrent(section) {
-  document.querySelectorAll?.(".nav a[data-nav]").forEach((link) => {
-    if (link.dataset.nav === section) {
-      link.setAttribute("aria-current", "page");
-    } else {
-      link.removeAttribute("aria-current");
-    }
-  });
-}
-
-function getNavSection(route) {
-  return route.page === "detail" ? route.kind : route.page;
 }
 
 let closeRoute;
@@ -193,7 +182,9 @@ async function drawRoute(isCurrentRender) {
 
   document.body.classList.toggle("notes-route", isNotesRoute);
   syncNavCurrent(getNavSection(route));
+  closeSiteSearch();
   if (!isNotesRoute) {
+    setSiteNav(getSiteNavOf(route)); // /notes: once it is drawn, see notes-shell.js
     // Left the game page (back button, a link) with a bottom sheet open: it is gone, so is its scroll lock.
     if (state.notes?.ui) {
       state.notes.ui.timelineComposeOpen = false;
@@ -646,5 +637,6 @@ function redirectAuthLinkToNotes() {
 export function startApp() {
   if (!captureGoogleReturn()) redirectAuthLinkToNotes();
   watchScriptImages();
+  initSiteSearch();
   loadInitialCatalog();
 }
