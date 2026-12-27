@@ -1,4 +1,4 @@
-// 登录入口（「我的」页顶部的云同步卡片）：?return= 只认本站路径；点按时叫出键盘的占位输入框（keyboard-proxy.js）。
+// 登录入口（「我的」里「账号和同步」那一屏）：?return= 只认本站路径；点按时叫出键盘的占位输入框（keyboard-proxy.js）。
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");

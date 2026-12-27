@@ -1,45 +1,98 @@
-/* 成长档案（「我的」页）的成就墙，以及「解锁成就」提示。每日推理的入口在 puzzle.css。颜色全部来自 theme.css。 */
+/* 成就那一屏（profile/achievements.js、achievements/render.js），以及「解锁成就」提示。颜色全部来自 theme.css。 */
 
-.club-stats { margin-top: 14px; }
-.club-status:empty { display: none; }
-.profile-card .club-status { color: var(--gold); font-weight: 700; }
-
-/* 进度条：总进度和每个未解锁成就的小进度条，金色填充。 */
-.achievements progress {
-  appearance: none;
-  -webkit-appearance: none;
-  height: 8px;
-  border: 0;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--surface-3);
-  accent-color: var(--gold);
-}
-.achievements progress::-webkit-progress-bar { background: var(--surface-3); border-radius: 999px; }
-.achievements progress::-webkit-progress-value { background: var(--gold); border-radius: 999px; }
-.achievements progress::-moz-progress-bar { background: var(--gold); border-radius: 999px; }
-
-.achievements {
+/* 徽章：解锁了是实心的，没解锁的是一圈，画着做到哪里。 */
+.badge-medal {
+  position: relative;
   display: grid;
-  gap: 12px;
-  margin-top: 18px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
-  /* 宽屏的页头是 sticky 的：从提示里的「查看」跳过来时别让它盖住标题。 */
-  scroll-margin-top: calc(var(--sticky-top) + 14px);
+  flex: none;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  color: var(--muted);
+  font-family: var(--font-heading);
+  font-size: 28px;
+  line-height: 1;
 }
-.achievements-head {
+.badge-medal b { font-weight: 900; }
+.badge-medal.is-unlocked { color: var(--on-gold); background: var(--gold); }
+/* 圆从右边画起，转过来从正上方开始。 */
+.badge-medal svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-width: 4; transform: rotate(-90deg); }
+.badge-track { stroke: var(--line); }
+.badge-arc { stroke: var(--gold); stroke-linecap: round; }
+
+.next-achievement {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  gap: 16px;
+  margin: 0 var(--me-pad) 16px;
+  padding: 14px 0;
+  border-block: 1px solid var(--line);
 }
-.achievements h3 { margin: 0; font-size: 17px; }
-.achievements-count { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
-.achievements-count b { color: var(--ink); font-size: 22px; }
-.achievement-meter { width: 100%; height: 10px; }
-.profile-card .achievement-next, .profile-card .achievement-hint { margin: 0; font-size: 14px; }
-.achievement-next b { color: var(--ink); }
+.next-achievement .badge-medal { width: 72px; height: 72px; font-size: 30px; }
+.next-achievement > div { min-width: 0; }
+.next-achievement p:first-child { color: var(--gold); font-size: 14px; }
+.achievements .next-achievement h2 { font-size: 21px; line-height: 1.35; }
+
+.achievements .me-tabs { padding-bottom: 6px; }
+.badges {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px calc(var(--me-pad) - 4px) 0;
+}
+.achievements .badges { padding: 10px calc(var(--me-pad) - 4px) 0; }
+.badge {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  background: none;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: center;
+}
+.badge:hover strong, .badge[aria-expanded="true"] strong { color: var(--gold); }
+.badge[aria-expanded="true"] { background: var(--surface); }
+.badge small { margin-top: -6px; color: var(--muted); font-weight: 500; line-height: 1.35; }
+/* 贴在徽章右上角 */
+.me .badge-new {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 12px);
+  padding: 0 6px;
+  border-radius: 4px;
+  color: var(--on-fill);
+  background: var(--ink);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.achievement-notes { display: grid; gap: 6px; margin-top: 20px; padding: 14px var(--me-pad) 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.achievements .achievement-notes ul { display: grid; gap: 4px; padding-left: 18px; list-style: disc; }
+
+/* 点开一枚徽章：说明贴在屏幕下边，下面的还能接着点。 */
+.achievement-detail {
+  position: sticky;
+  bottom: var(--site-tabs-height);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 12px 4px calc(12px + env(safe-area-inset-bottom, 0px)) var(--me-pad);
+  border-top: 2px solid var(--gold);
+  background: var(--surface);
+}
+.achievement-detail > div { flex: 1; min-width: 0; }
+.achievement-detail strong { font-size: 17px; }
+.achievement-detail small { display: block; color: var(--muted); }
 
 .achievement-medal {
   display: grid;
@@ -50,131 +103,15 @@
   border-radius: 50%;
   background: var(--gold);
   color: var(--on-gold);
-  box-shadow: inset 0 0 0 2px rgba(var(--shadow-rgb), 0.3);
+  font-family: var(--font-heading);
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 900;
   line-height: 1;
 }
 
-.achievement-recent {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+@media (min-width: 721px) {
+  .badges { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
 }
-.achievement-recent li {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 4px 12px 4px 4px;
-  border-radius: 999px;
-  background: var(--gold-bg);
-  color: var(--gold-ink-strong);
-  font-size: 14px;
-  font-weight: 700;
-}
-.achievement-recent .achievement-medal { width: 30px; height: 30px; font-size: 15px; }
-
-.achievement-new {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--gold);
-  color: var(--on-gold);
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 800;
-  line-height: 1.5;
-  vertical-align: 2px;
-}
-.achievement-recent .achievement-new { margin-left: -2px; vertical-align: 0; }
-
-.achievement-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.achievement-filter button {
-  min-height: 44px;
-  padding: 8px 16px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.achievement-filter button:hover { border-color: var(--ink); }
-.achievement-filter button[aria-pressed="true"] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--on-fill);
-}
-
-.achievement-group h4 {
-  margin: 18px 0 8px;
-  color: var(--muted);
-  font-size: 13px;
-  letter-spacing: 0.08em;
-}
-.achievement-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.achievement {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface-2);
-}
-.achievement.is-unlocked {
-  border-color: rgba(var(--gold-rgb), 0.45);
-  background: var(--gold-bg-faint);
-}
-.achievement.is-locked .achievement-medal {
-  background: var(--surface-3);
-  color: var(--muted);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.achievement-body { display: grid; flex: 1; gap: 2px; min-width: 0; }
-.achievement-body strong { font-size: 15px; }
-.achievement.is-locked .achievement-body strong { color: var(--muted); }
-.profile .achievement-body small { margin-top: 0; font-size: 13px; }
-.achievement-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.achievement.is-unlocked .achievement-status { color: var(--gold); font-weight: 700; }
-.achievement-status progress { flex: 1; max-width: 140px; height: 6px; }
-
-.achievement-notes {
-  display: grid;
-  gap: 4px;
-  margin: 18px 0 0;
-  padding-left: 18px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.club-book { max-height: 24rem; overflow: auto; }
 
 /* 对局页的「解锁成就」提示：顶部居中（手机底部是导航栏），几秒后自己消失。 */
 .achievement-toast {

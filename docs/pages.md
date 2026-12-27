@@ -1,6 +1,6 @@
 # 路由、导航、页面头部与直出
 
-改路由、页头和导航、搜索框、页面标题、详情页直出、404、站点地图、百科页面（`backend/pages.js`、`page-routes.js`、`site-nav.js`、`site-search.js`、`page-meta.js`、`catalog-*.js`、`studio.js`）之前先读。
+改路由、页头和导航、搜索框、页面标题、详情页直出、404、站点地图、百科页面、「我的」、隐私政策和使用条款（`backend/pages.js`、`page-routes.js`、`site-nav.js`、`site-search.js`、`page-meta.js`、`catalog-*.js`、`studio.js`、`routes/profile.js`、`profile/`、`legal-pages.js`）之前先读。
 
 ## 路由和直出
 
@@ -13,6 +13,7 @@
 - 上面这些都不写进 Service Worker 存的那份空壳：断网时每个地址打开的都是它
 - 新增页面：在 `PAGE_ROUTES` 加一条、在 `page-meta.js` 的 `PAGES` 写标题和简介、在 `router.js` 的 `drawRoute` 画出来。不要在页面里直接写 `document.title`（对局页除外，它的标题随屏幕变），否则切换页面后头部对不上
 - 隐私政策（`/privacy`）和使用条款（`/terms-of-service`）的正文在 `frontend/scripts/legal-pages.js`，同样是不碰 DOM 的纯模块，服务端不管有没有资料都带着全文下发，可以收录。`/terms` 是术语目录，不是条款。改了存什么、存多久、谁看得到，要同时改正文和里面的更新日期，期限和按钮名由 `tests/legal-pages.test.js` 对照。这两个网址填在 Google 后台（见 `docs/login.md`），不要改
+- 条款的每一节是一个 `<details>`，隐私政策的先收起、使用条款的先展开。编号（`#delete-account` 这样的，别处会链过来，不要改）写在正文那一块上，不写在标题上：打开这样的地址时要看到正文，浏览器和 `router.js` 的 `scrollToHash` 才知道要展开哪一节。页面上已经是这一页时（看 `data-legal`），页内链接不加载、不重画，只展开和滚动
 - 角色、板子、术语的详情页和「未找到」页由服务端带着完整内容下发，`#app` 上的 `data-server-page` 写明是哪一页；浏览器核对地址后原样保留，首屏不等任何请求、不重画（`router.js` 的 `keepServerPage`）；页面空闲后在后台补取这一条资料（`catalog-data.js` 的 `prefetchCatalogDetail`），从别的页面返回时直接用，失败不提示，404 页不取。目录页、首页和对局等页面仍由浏览器画。相克规则没有自己的页面
 - 直出只读 `dist/data/catalog.json` 和 `details.json`（不读 YAML，也不解析 6 倍大的 `encyclopedia.json`）。没构建过时详情页下发空壳，由浏览器照常加载
 - 草稿板子、只有草稿用到的角色、对局 / 组队 / 我的 / 公共屏幕和 404 页带 `noindex`；站点地图就是其余的百科页面、每日推理、隐私政策和使用条款。`robots.txt` 不屏蔽带 `noindex` 的页面，爬虫要能打开才看得到
@@ -25,14 +26,13 @@
 - 五项：首页、百科、对局、组队、我的，写在 `index.html`。宽屏在页头里，右边是搜索框和外观；手机上（≤720px）固定在屏幕底部，页头只剩站名和外观。样式在 `base.css`
 - 图标、搜索框和外观按钮在 `index.html` 里写死，和 `icons.js`、`renderSiteSearch`、`renderThemeToggle` 画的一字不差，由 `tests/site-nav.test.js`、`tests/site-search.test.mjs` 对照
 - 亮哪一项看 `site-nav.js` 的 `getNavSection`。「百科」没有自己的网址，指向 `/roles`，角色、板子、术语的目录和详情页都算它；三个目录页顶上用 `renderWikiTabs` 互相切换
-- 一页显示多少由 `getSiteNavOf` 定，有五种。没有页头或导航的页面要有自己的返回。新增页面时想好属于哪一种，写进 `getSiteNavOf` 和 `tests/site-nav.test.js` 的表；对局页画出来才知道，由 `renderNotesPage` 调 `setSiteNav`
+- 一页显示多少由 `getSiteNavOf` 定，有四种。没有页头或导航的页面要有自己的返回。新增页面时想好属于哪一种，写进 `getSiteNavOf` 和 `tests/site-nav.test.js` 的表；对局页画出来才知道，由 `renderNotesPage` 调 `setSiteNav`
 
   | 名字 | 手机上 | 宽屏上 | 哪些页面 |
   | --- | --- | --- | --- |
-  | `all` | 页头和底部导航 | 页头 | 首页、对局大厅、我的、隐私政策和使用条款 |
-  | `tabs` | 只有底部导航 | 页头 | 百科：目录页最上面就是「角色 / 板子 / 术语」，详情页最上面是返回和收藏；组队的四个标签、未找到 |
-  | `header` | 只有页头 | 页头 | `/puzzle`：底部是提交答案的按钮条 |
-  | `wide` | 都没有 | 页头 | 自制剧本、小队详情、创建和编辑小队：上面是自己的返回，下面是自己的按钮 |
+  | `all` | 页头和底部导航 | 页头 | 首页、对局大厅 |
+  | `tabs` | 只有底部导航 | 页头 | 百科：目录页最上面就是「角色 / 板子 / 术语」，详情页最上面是返回和收藏；组队的四个标签；「我的」主页：最上面就是昵称；未找到 |
+  | `wide` | 都没有 | 页头 | 上面是自己的返回：自制剧本、小队详情、创建和编辑小队、`/puzzle`、「我的」下面的几屏、隐私政策和使用条款 |
   | `none` | 都没有 | 都没有 | 对局里面、创建对局、收到的对局、`/board` |
 
   组队的几页是同一个地址带不同参数，是哪一页由 `page-routes.js` 的 `getTeamView` 看，服务端和页面用同一份。参数只用来决定是哪一页，不写进页面和日志
@@ -56,3 +56,15 @@
 - 手机上详情页的「返回」回到站内的上一页（`history.state.inside` 说明有上一页），没有上一页时去目录；宽屏上写着目录的名字，总是去目录
 - 收藏在 localStorage 的 `botc.catalog.favorites.v1`（`role:r001`、`script:s001`），都经过 `catalog-favorites.js`。服务端不知道收没收藏，星星先是空的，由 `syncFavorites` 补上
 - 自制剧本是 `/scripts#studio`，`studio.js` 用到时才加载。井号后面的服务端看不到，下发的是板子目录的空壳。已经发出去的链接（`/scripts#studio=name=…&ids=…`）和存着的版本（`clock-studio-v1`）要一直能打开，两种格式都不能改，由 `tests/studio.test.js` 检查
+
+## 「我的」
+
+- 主页和下面的几屏都在 `/profile`，用井号分：`#account`、`#friends`、`#statistics` 等。名字和标题只写在 `profile/screens.js`，标题栏、浏览器标题和导航都看它；服务端收不到井号，发出去的都是同一页
+- 加一屏：在 `PROFILE_SCREENS` 加一条，在 `routes/profile.js` 的 `SCREENS` 写上画它的函数，在 `profile/home.js` 的 `ROWS` 里给它一行。每一屏的函数返回 `{ update(), close() }`
+- `#account`（所有的「登录」，见 `docs/login.md`）和 `#achievements`（解锁提示的「查看」）有别的页面链过来，不能改名
+- 换一屏是普通的站内链接，不要自己 `pushState`。标题栏的返回：有上一页就后退，直接打开的换成主页。离开时滚到哪里、点的是哪一行只记在内存里（`routes/profile.js` 的 `places`），返回时放回去
+- 编辑资料是主页上的弹层，地址是 `#edit`，用 `renderNotesSheet` 画，关掉就是返回
+- 昵称和签名，服务器要一起写。没动过的那一格，保存前先读云端现在的值再原样写回去，读不到就不存；不要拿本机记着的去写，会盖掉别的设备上改过的
+- 云同步随时会叫这里重画。`update()` 里用 `profile/layout.js` 的 `setContent` 换内容：没变的不动，焦点放回同一个控件。正在填的框不要放进会跟着变的那一块；一定要放（邮箱、验证码）时，填的字先存进 `notes-cloud.js`
+- 换了账号或玩家空间，整屏重画。请求回来时先看这一屏还在不在，再写进去
+- 样式在 `profile.css` 和 `achievements.css`，几屏共用的类以 `me-` 开头

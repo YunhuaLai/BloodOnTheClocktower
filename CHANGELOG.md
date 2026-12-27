@@ -12,6 +12,7 @@
 - 一个搜索框同时搜角色、板子和术语：手机上在首页，电脑上每一页的页头都有。[#194](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/194)
 - 板子页的首夜和其他夜晚，每个角色后面都写着说书人要做什么。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 - 角色页和板子页的右上角可以收藏，和目录里是同一份；术语目录可以搜索。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
+- 每日推理可以直接在圆桌上标：点一个座位看他说了什么，再标成善良、爪牙或恶魔；想一次看完所有人的话就换成列表，标记两边共用，电脑上两种并排。[#196](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/196)
 
 **改进**
 
@@ -30,12 +31,16 @@
 - 公共圆桌画成钟面：自己的座位是金色，指针指着正在被提名的人，超过十五人时里外错开坐，名字看得清；投到大屏幕时，剩余时间、当前提名、得票、最高和处决门槛用大字写在右边。[#197](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/197)
 - 玩家手机上的房间页重新排过：身份和夜间信息盖在圆桌上面看，不再推动页面；提名和举手固定在屏幕底部；换座位、退出座位在右上角的 ⋯ 里。[#197](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/197)
 - 说书人发来或改了身份以后，手机上不再写「身份已送到」「身份有更新」，旁边的人看不出谁收到过；自己打开「按住查看身份」才看得到。[#197](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/197)
+- 「我的」重新排过：最上面是昵称和三个数，下面一行一项；账号和同步、好友、详细统计、成就、角色图鉴、常用玩家、对局备份、本机存储各是单独一屏，返回时还在原来的位置。[#196](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/196)
+- 隐私政策和使用条款改成先说重点，其余每节一行，点开看；正文没有改。[#196](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/196)
 
 **修复**
 
 - 玩家对局里，自称换成别的角色、清空或撤回以后再改回来，他之前每晚的记录会跟着回来，推理和回放也读得到。[#189](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/189)
 - 页头的搜索框，改完字马上按回车，打开的是新搜的第一条，不再是上一次的结果；资料还没加载完时，等加载完再打开。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 - 更新标题字体以后，设备上存着的旧字体会删掉，不再一直占着地方。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
+- 登录以后，手机底部导航里「我的」的图标不再消失。[#196](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/196)
+- 隐私政策里跳到某一节的链接，网络慢时也马上有反应；断网时点它，正文不会变成报错。[#196](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/196)
 
 ## 2026-12-26
 

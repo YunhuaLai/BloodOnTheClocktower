@@ -33,7 +33,7 @@ globalThis.document = site.document;
 const { mountPuzzle } = await import("../frontend/scripts/routes/puzzle.js");
 const { renderHomePuzzle, renderPuzzleCard } = await import("../frontend/scripts/puzzle/puzzle-card.js");
 const { renderHome } = await import("../frontend/scripts/catalog-home.js");
-const { club } = await import("../frontend/scripts/routes/club.js");
+const { mountHome } = await import("../frontend/scripts/profile/home.js");
 const { state } = await import("../frontend/scripts/state.js");
 const { switchNotesSpace } = await import("../frontend/scripts/notes-state.js");
 
@@ -77,7 +77,7 @@ const marksAt = (marks) => Array.from({ length: 8 }, (_, index) => marks[index +
 
 test("标记：恶魔和爪牙各只有一个，再点一次取消，换人就搬过去；都选了才能提交", () => {
   const view = open();
-  assert.match(view.text("h1"), /12 月 25 日\s*周五，今天/);
+  assert.match(view.text(".puzzle-head"), /^第 5 题\s*难度二星\s*12 月 25 日 周五，今天/);
   assert.equal(view.action("submit").disabled, true);
   const [a, b, c, d, e] = livingIn("2026-12-25");
   view.mark(a, "d");
@@ -103,6 +103,56 @@ test("标记：恶魔和爪牙各只有一个，再点一次取消，换人就�
   const again = open({ keep: true });
   assert.equal(again.marked(), marksAt({ [b]: "g", [c]: "g", [d]: "g" }), "下次打开还在");
   again.leave();
+});
+
+test("圆桌和列表：标的是同一份答案，换看法不丢；换一天的题还是上次选的那种", () => {
+  const view = open();
+  const root = () => view.find(".puzzle").classList;
+  const pressed = () => view.page.app.querySelectorAll("[data-view-choice]").map((button) => button.getAttribute("aria-pressed"));
+  assert.deepEqual([root().contains("is-round"), ...pressed()], [true, "true", "false"], "先是圆桌");
+
+  // 圆桌：点座位，下面露出他那一行，在那里标。
+  view.find('[data-ring="3"]').click();
+  const chosen = view.page.app.querySelectorAll(".puzzle-seat.is-chosen");
+  assert.deepEqual(chosen.map((card) => card.dataset.seat), ["3"]);
+  assert.equal(view.find('[data-ring="3"]').getAttribute("aria-pressed"), "true");
+  chosen[0].querySelector('[data-mark="m"]').click();
+  assert.equal(view.find('[data-ring="3"]').dataset.marked, "m");
+  assert.match(view.find('[data-ring="3"]').getAttribute("aria-label"), /^3 号，自称.+，标成了爪牙$/, "读屏软件也听得出标了什么");
+
+  view.find('[data-view-choice="list"]').click();
+  assert.deepEqual([root().contains("is-round"), root().contains("is-list"), ...pressed()], [false, true, "false", "true"]);
+  assert.equal(view.marked(), marksAt({ 3: "m" }));
+  assert.equal(view.text("[data-chosen]"), "恶魔 ? 号，爪牙 3 号");
+  view.mark(livingIn("2026-12-25").find((seat) => seat !== 3), "d");
+  const both = view.marked();
+  view.find('[data-view-choice="round"]').click();
+  assert.equal(view.page.app.querySelectorAll("[data-ring]").map((seat) => seat.dataset.marked).join(""), both);
+  assert.equal(readClub().puzzles["2026-12-25"].marks, both);
+
+  view.find('[data-view-choice="list"]').click();
+  view.leave();
+  const other = open({ day: "2026-12-23", keep: true });
+  assert.equal(other.find(".puzzle").classList.contains("is-list"), true);
+  other.find('[data-view-choice="round"]').click();
+  other.leave();
+});
+
+test("圆桌：谁死了写着，解开以后换成真实的身份", () => {
+  const view = open();
+  const day = "2026-12-25";
+  const { claims } = puzzleOf(day);
+  const seat = (number) => view.find(`[data-ring="${number}"]`);
+  const dead = view.page.app.querySelectorAll(".puzzle-ring-seat.is-dead");
+  assert.equal(dead.length, claims.length - livingIn(day).length);
+  dead.forEach((each) => assert.match(each.getAttribute("aria-label"), /第 \d (夜死亡|天被处决)$/));
+  assert.match(view.text("[data-center]"), new RegExp(`存活 ${livingIn(day).length} 人$`));
+  const answer = answerOf(day);
+  view.answer(answer);
+  assert.match(seat(answer.demon).getAttribute("aria-label"), /，小恶魔(，|$)/);
+  assert.match(seat(answer.demon).textContent, /小恶魔$/);
+  assert.deepEqual([seat(answer.demon).dataset.marked, seat(answer.minion).dataset.marked], ["d", "m"]);
+  view.leave();
 });
 
 test("死了的人：写明怎么死的，不能标成恶魔，可以标成爪牙", () => {
@@ -140,7 +190,8 @@ test("交错了说明哪里不对；答对了记进连续天数，解锁成就�
   view.leave();
 
   const again = open({ keep: true });
-  assert.match(again.text(".puzzle-result"), /解开了！.*第 2 次答对，没看提示.*1连续天数.*1累计解开/);
+  assert.match(again.text(".puzzle-ring"), /解开了！\s*第 2 次答对/);
+  assert.match(again.text(".puzzle-result"), /第 2 次答对，没看提示.*1连续天数.*1累计解开/);
   assert.equal(again.find(".puzzle").classList.contains("is-over"), true);
   assert.doesNotMatch(again.text(".puzzle-result"), /补做/);
   again.leave();
@@ -186,7 +237,7 @@ test("题库用完了从头再来：题目是第 1 题的，日期、星期和�
   const day = dayOfPuzzle(PUZZLES.length);
   const view = open({ when: new RealDate(`${day}T12:00:00`).getTime() });
   assert.ok(view.text(".puzzle-head").includes(`第 ${PUZZLES.length + 1} 题`));
-  assert.match(view.text("h1"), /周一，今天$/);
+  assert.match(view.text(".puzzle-head p"), /周一，今天$/);
   view.answer(answerOf(FIRST_DAY));
   assert.equal(view.text("#puzzle-result"), "解开了！");
   assert.deepEqual(readClub().days, [day]);
@@ -195,7 +246,7 @@ test("题库用完了从头再来：题目是第 1 题的，日期、星期和�
 
 test("补做往日题：算进累计，不算连续天数", () => {
   const view = open({ day: "2026-12-22" });
-  assert.match(view.text("h1"), /12 月 22 日\s*周二$/);
+  assert.match(view.text(".puzzle-head p"), /^12 月 22 日\s*周二$/);
   view.answer(answerOf("2026-12-22"));
   assert.match(view.text(".puzzle-result"), /一次答对，没看提示.*0连续天数.*1累计解开.*补做的往日题算进累计/);
   assert.deepEqual(readClub().days, []);
@@ -501,12 +552,7 @@ test("首页和「我的」页都有入口；页面开着过了一夜，切回�
   globalThis.document = site.document;
   const draws = {
     首页: [".home-puzzle", renderHome],
-    我的: [".puzzle-card", () => {
-      const root = document.createElement("section");
-      site.app.innerHTML = "";
-      site.app.append(root);
-      club(root, "", []);
-    }],
+    我的: [".puzzle-card", () => mountHome(site.app)],
   };
   for (const [name, [entry, draw]] of Object.entries(draws)) {
     const cards = () => site.app.querySelectorAll(entry).map((card) => card.textContent.match(/第 \d+ 题/)[0]);

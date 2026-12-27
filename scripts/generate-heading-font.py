@@ -51,10 +51,18 @@ FIXED_TEXT = """
 按住查看身份 按住查看夜间信息
 玩家玩法提示 说书人注意 常见误区 关键词 关联角色 关联术语 怎么理解 实战提示
 核心体验 适合玩家 说书人提示 常见坑 额外规则 剧本介绍 其他夜晚
+按阵营 按剧本 按初始角色 常用搭档与同桌胜率 常见同桌组合（前十） 剧本与善良胜率 常见玩家
+解开了！ 答案 为什么只有这一个答案 自称 先说重点
 暗流涌动 黯月初升 梦殒春宵
 一二三四五六七八九十百 周末早中上下午晚年月日场次新老小大
 """
 # 空格到 ~，加上中文排版常见的符号。
+# 写在列表里、显示时当标题的名字，{ frontend/scripts 下的文件: 怎么取 }。
+LISTED_TEXT = {
+    "profile/screens.js": r'^  \["\w+", "([^"]+)"\]',  # 「我的」下面几屏的标题
+    "achievements/catalog.js": r'\b(?:glyph|title): "([^"]+)"',  # 徽章上的字和成就的名称
+    "puzzle/puzzle-roles.js": r' role\("\w", "\w+", "([^"]+)"',  # 每日推理的角色
+}
 FIXED_SYMBOLS = "".join(map(chr, range(0x20, 0x7F))) + "·×–—‘’“”…、。《》「」『』【】！（），：；？"
 
 
@@ -63,12 +71,17 @@ def is_ascii(char):
 
 
 def heading_text():
-    """前端代码里 <h1>–<h3> 的内容，包括写在 ${…} 里的中文。"""
+    """前端代码里 <h1>–<h3> 的内容，包括写在 ${…} 里的中文，和列表里的名字。"""
     files = [FRONTEND / "index.html", *sorted((FRONTEND / "scripts").rglob("*.js"))]
     found = []
     for file in files:
         source = file.read_text(encoding="utf-8")
         found += re.findall(r"<h[1-3]\b[^>]*>(.*?)</h[1-3]>", source, re.S)
+    for name, pattern in LISTED_TEXT.items():
+        listed = re.findall(pattern, (FRONTEND / "scripts" / name).read_text(encoding="utf-8"), re.M)
+        if not listed:
+            sys.exit(f"{name} 里没有找到名字，写法变了的话要一起改这里。")
+        found += listed
     return "".join(found)
 
 

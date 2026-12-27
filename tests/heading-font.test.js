@@ -64,6 +64,15 @@ test("every character of a heading written in the code is in that file", () => {
   assert.deepEqual(missing, [], "run npm run font:generate and commit what it changes (docs/theme.md)");
 });
 
+test("so are the names that a list holds and a heading shows: the pages of 我的, the achievements, the roles of the puzzle", async () => {
+  const load = (name) => import(`../frontend/scripts/${name}`);
+  const [{ PROFILE_SCREENS }, { ACHIEVEMENTS }, { ROLES }] = await Promise.all(
+    ["profile/screens.js", "achievements/catalog.js", "puzzle/puzzle-roles.js"].map(load),
+  );
+  const names = [...PROFILE_SCREENS.values(), ...ACHIEVEMENTS.flatMap(({ glyph, title }) => [glyph, title]), ...Object.values(ROLES).map(({ name }) => name)];
+  assert.deepEqual([...new Set(names.join(""))].filter((char) => !UI.chars.has(char)), []);
+});
+
 test("the font comes with its licence and copyright notice", () => {
   const licence = fs.readFileSync(path.join(FONT_DIR, "OFL.txt"), "utf8");
   assert.match(licence, /© 2017-2023 Adobe/);
