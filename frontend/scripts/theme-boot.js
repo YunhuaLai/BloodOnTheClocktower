@@ -8,7 +8,7 @@
 (function applyStoredTheme() {
   var STORAGE_KEY = "botc-theme";
   // The page background (--paper in styles/theme.css) of each palette, for the browser's own UI.
-  var THEME_COLORS = { light: "#f4f5f1", dark: "#121315" };
+  var THEME_COLORS = { light: "#f3f4f8", dark: "#0f1220" };
 
   var choice = "system";
   try {

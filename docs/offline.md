@@ -10,7 +10,7 @@
 - SW 缓存的那份（`/v/<版本>/index.html`）要给所有地址用，不带任何页面的头部和内容，联网时打开的页面从不进缓存
 - `/v/` 下的文件 `immutable`，版本不对或内容对不上清单一律 404
 - `/sw.js` = 清单 + `frontend/sw.js`，`no-cache`。每个版本整体预缓存到自己的缓存里，`/v/<版本>/` 只从该版本的缓存取，所以新 SW 可以立刻接管，旧页面后加载的模块（推理 Worker）仍是旧版本。导航和整表数据接口是网络优先、3 秒超时回退缓存；`POST /api/deduction/analyze`、单条详情接口、跨域图片不经缓存
-- 安装 SW 只存页面文件和 `/api/home`，**不下载资料库**。
+- 安装 SW 只存页面文件、图标、提示音、界面用的那一片标题字体和 `/api/home`，**不下载资料库**。
 - `/api/catalog`、`/api/details` 有两条路进缓存（`frontend/scripts/offline-data.js`）：页面自己加载到的立刻存一份（打开过一次对局页就能离线开局、查角色、推理）
 - 其余的等页面空闲后低优先级补下，省流量模式（`navigator.connection.saveData`）不补，失败只等下次。
 - 已有缓存时 SW 带 `If-None-Match` 去问，没变就是 304（Vercel 的 304 不带 `X-Botc-App`，SW 只对自己发起的条件请求放行）
@@ -21,10 +21,11 @@
 - 预加载：服务端下发页面壳时自动注入 `<link rel="modulepreload">`（入口 `scripts/main.js` 静态可达的全部模块）和 `<link rel="preload" as="style">`（`styles.css` 各层 `@import` 的样式），都指向当前版本，冷加载一轮请求就能全部发出。
 - 依赖图每次随文件变化从源码重新算（`backend/module-graph.js`），没有手写列表；只看静态 import，Worker（`new URL(..., import.meta.url)`）和 `import()` 加载的模块不算。
 - 样式仍靠 `styles.css` 的 `@import` 决定层叠顺序，预加载只是提前下载
+- 首页另外预加载顶上的大图（`offline-manifest.js` 的 `ROUTE_PICTURES`），不然要等模块和资料都到了才开始下载；线上和字体一样由 Vercel 直接下发。换图时 `build-vercel.js` 和 `vercel.json` 一起改
 - 按路由懒加载：路由 `/<name>` 按需加载的模块放在 `frontend/scripts/routes/<name>.js`，`router.js` 用 `import("./routes/<name>.js")`（**相对路径、字符串字面量**）加载
 - 服务端只在 `/<name>` 的页面壳里额外预加载它的静态依赖。
 - 加载失败要给出简体中文提示（见 `router.js` 的 `renderModuleLoadError`），不能白屏。
-- 首页和百科页不加载笔记页模块（空闲时才预取），也不加载每日推理的题库和求解器
+- 首页和百科页不加载笔记页模块（空闲时才预取），也不加载每日推理的题库和求解器。目录资料也不加载，点进搜索框才取
 
 ## 安装到主屏幕和音频
 
@@ -32,6 +33,12 @@
 - 图标在 `frontend/assets/icons/`，地址不带版本、SW 安装时存进资源缓存。
 - 图标由 `scripts/generate-app-icons.js` 从手写图形生成（`npm run icons:generate`），改图形后重新生成并提交，`tests/pwa-manifest.test.js` 会比对像素
 - 音频（提示音）：放在 `frontend/assets/` 下任意位置（`.wav` / `.mp3` / `.ogg` / `.m4a`），和图标一样地址不带版本、SW 安装时就存进资源缓存，所以第一次离线也能响；页面里用 `/assets/...` 这样的绝对地址引用它（音频不走 `/v/<版本>/`）。新增音频不用改任何清单
+
+## 标题字体
+
+- 在 `frontend/assets/fonts/`，和图标一样用 `/assets/...` 的绝对地址，不带版本号。`fonts.css` 里的地址带着文件内容的哈希（`?v=`），所以可以一直缓存（`immutable`），换了内容就是新地址
+- 界面用的那一片（`heading-ui.woff2`）SW 安装时就存下，第一次离线也有；其余的用到时才存，离线时没存过的退回系统的宋体。换了新的一片，旧的那份随新版本安装删掉（`sw.js` 的 `removeReplacedAssets`）
+- 线上由 Vercel 直接下发（`scripts/build-vercel.js` 复制，`vercel.json` 设响应头）。字体是本站的，CSP 的 `default-src 'self'` 已经允许，不要另加 `font-src`
 
 ## 板子配图
 

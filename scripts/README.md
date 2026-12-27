@@ -26,6 +26,8 @@
 | 缓存远程图片 | `npm run images:cache -- [参数]` | `node scripts/cache-library-images.js [参数]` |
 | 检查应用图标是否需要重新生成 | `npm run icons:check` | `node scripts/generate-app-icons.js` |
 | 生成应用图标（PWA / apple-touch-icon / favicon，写入 `frontend/assets/icons/`） | `npm run icons:generate` | `node scripts/generate-app-icons.js --write` |
+| 检查标题字体缺不缺字（先构建；要有 Python 的 `fontTools`） | `npm run font:check` | `python scripts/generate-heading-font.py` |
+| 把缺的字切进标题字体（写入 `frontend/assets/fonts/` 和 `styles/fonts.css`） | `npm run font:generate` | `python scripts/generate-heading-font.py --write` |
 | 检查每日推理的题库 | `npm run puzzles:check` | `node scripts/generate-daily-puzzles.mjs` |
 | 给每日推理往后加题，补到第几周 | `npm run puzzles:generate -- --weeks 104` | `node scripts/generate-daily-puzzles.mjs --weeks 104 --write` |
 | 检查技能术语 metadata | `npm run ability-terms:check` | `node scripts/sync-ability-terms.js` |
@@ -135,6 +137,14 @@ npm run ability-review:audit -- --script=s001,s002,s003
 - 坏人有没有编造信息不参加打分。早先偏爱会编信息的坏人，结果没有信息的人几乎全是好人。坏人自称外来者的也不能太少。
 - 酒鬼说错了不加分。早先加分，外来者多半就是酒鬼，结果只有一个人自称外来者时，他有七成是坏人。
 - 守鸦人直接看到恶魔的题扣分，不然答案等于写在题面上。
+
+## 标题用的宋体
+
+`generate-heading-font.py` 从 Windows 自带的 `C:\Windows\Fonts\NotoSerifSC-VF.ttf`（别处用 `--font <文件>`）裁出网站用到的字，只留 900 一种粗细，切成 16 片 woff2。要有 Python 的 `fontTools`；woff2 的压缩用 Node 自带的 Brotli，不用另装。
+
+- 界面里的字来自前端代码里 `<h1>`–`<h3>` 的内容和脚本里的 `FIXED_TEXT`；不写在标题标签里、却用标题字体的固定文字，加进 `FIXED_TEXT`。名字来自 `dist/data/catalog.json`，所以先 `npm run build`。
+- 加字时只重切要变的一片：界面的字进 `heading-ui`，名字的字进最后一片，别的片不动，用户不用重新下载。`--write --all` 全部重新切。
+- 界面那一片超过 100 KB 会报错：每一页都要下载它。
 
 ## 图片缓存参数
 

@@ -1,0 +1,221 @@
+// 搜索资料：页头和首页上的同一个搜索框（site-search.js）。页面画在假 DOM 上（fixtures/mini-dom.mjs）。
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { createPage } from "./fixtures/mini-dom.mjs";
+
+const page = createPage();
+let pending = null; // 停下来不打字之后要做的事
+globalThis.window = {
+  localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  setTimeout: (callback) => { pending = callback; return 1; },
+  clearTimeout: () => { pending = null; },
+  addEventListener: () => {},
+};
+globalThis.document = page.document;
+const { closeSiteSearch, initSiteSearch, renderSiteSearch, searchCatalog } = await import("../frontend/scripts/site-search.js");
+const { state } = await import("../frontend/scripts/state.js");
+initSiteSearch();
+
+const role = (id, name, more = {}) => ({ id, name, type: "townsfolk", ability: "", scriptIds: ["s1"], ...more });
+const script = (id, name, more = {}) => ({ id, name, status: "published", tags: [], ...more });
+const term = (id, name, more = {}) => ({ id, name, category: "流程", summary: "", ...more });
+const CATALOG = {
+  rules: [], jinxes: [],
+  scripts: [
+    script("s1", "暗流涌动", { englishName: "Trouble Brewing", level: "入门", tags: ["推荐首局", "低混乱"] }),
+    script("s2", "占卜师之夜", { status: "draft", level: "民间自定义剧本", author: "小熊" }),
+  ],
+  roles: [
+    role("r1", "占卜师", { englishName: "fortune-teller", ability: "每个夜晚，你要选择两名玩家。" }),
+    role("r2", "占卜师学徒", { scriptIds: ["s2"] }),
+    role("r3", "大占卜师", { type: "demon" }),
+    role("r4", "酒鬼", { type: "outsider", ability: "你以为你是占卜师。" }),
+    role("r5", "占卜师", { type: "minion", scriptIds: ["s2"] }),
+    ...[6, 7, 8].map((number) => role(`r${number}`, `骑士${number}`, { ability: "和占卜师一起行动。" })),
+  ],
+  terms: [term("night", "夜晚", { aliases: ["黑天"], summary: "占卜师在这时行动。" }), term("day", "白天")],
+};
+
+// 取资料：答应哪些地址、等不等。
+let requests = [];
+let isOnline = true;
+let release = null; // 有它时请求先等着，调用它才答
+globalThis.fetch = async (url) => {
+  requests.push(url);
+  if (release) await new Promise((resolve) => { release = resolve; });
+  if (!isOnline) throw new TypeError("offline");
+  return { ok: true, status: 200, json: async () => structuredClone(CATALOG) };
+};
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+const fire = (type, target, more = {}) => {
+  const event = { type, target, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...more };
+  (page.listeners[type] || []).forEach((listener) => listener(event));
+  return event;
+};
+
+page.app.innerHTML = `<h1>首页</h1>${renderSiteSearch("header")}${renderSiteSearch("home")}`;
+function openBox(place) {
+  const box = page.app.querySelector(`[data-site-search="${place}"]`);
+  const input = box.querySelector("input");
+  const find = (selector) => box.querySelector(selector);
+  return {
+    box, input, find,
+    focus: () => fire("focusin", input),
+    async type(text, more) {
+      input.value = text;
+      fire("input", input, more);
+      const isWaiting = Boolean(pending);
+      pending?.();
+      pending = null;
+      await settle();
+      return isWaiting;
+    },
+    key: (key, target = input, more) => fire("keydown", target, { key, ...more }),
+    isOpen: () => !find(".site-search-panel").hidden,
+    status: () => find(".site-search-status").textContent,
+    links: () => box.querySelectorAll(".site-search-panel a"),
+  };
+}
+const header = openBox("header");
+const home = openBox("home");
+const names = (text) => searchCatalog(text).map(({ kind, hits }) => [kind, ...hits.map(({ item }) => item.id)]);
+
+test("页头里的搜索框写死在 index.html，和模块画的一字不差", () => {
+  const html = readFileSync(new URL("../frontend/index.html", import.meta.url), "utf8");
+  assert.ok(html.includes(renderSiteSearch("header")));
+});
+
+test("点进搜索框才取资料；没取到时说明并给重试", async (t) => {
+  t.mock.method(console, "error", () => {});
+  assert.deepEqual(requests, [], "页面打开时不取");
+  isOnline = false;
+  home.focus();
+  await settle();
+  assert.ok(requests.length > 0);
+  assert.equal(home.isOpen(), false, "还没打字，不打扰");
+
+  await home.type("占卜师");
+  assert.equal(home.status(), "资料没能加载，可能是网络断开了。");
+  assert.equal(home.find("[data-search-retry]").textContent, "重试");
+
+  isOnline = true;
+  release = () => {};
+  fire("click", home.find("[data-search-retry]"));
+  assert.equal(home.status(), "正在加载资料…");
+  await settle();
+  release();
+  release = null;
+  await settle();
+  assert.equal(home.status(), "找到 8 个角色、1 个板子、1 个术语");
+
+  // 取到了就不再取。
+  requests = [];
+  header.focus();
+  await home.type("白天");
+  assert.equal(home.status(), "找到 1 个术语");
+  assert.deepEqual(requests, []);
+});
+
+test("分三组：一模一样的名字在最前，再是名字里有的，最后是别处有的；已上架的先列", () => {
+  assert.deepEqual(names("占卜师"), [
+    ["roles", "r1", "r5", "r3", "r2", "r4", "r6", "r7", "r8"],
+    ["scripts", "s2"],
+    ["terms", "night"],
+  ]);
+  assert.deepEqual(names("Fortune Teller"), [["roles", "r1"]], "英文名不分大小写，空格和连字符一样");
+  assert.deepEqual(names("黑天"), [["terms", "night"]], "别名");
+  assert.deepEqual(names("暗流涌动")[0], ["scripts", "s1"], "名字一模一样的一组在前，角色是因为在这个板子里才列出来的");
+  assert.deepEqual(names("低混乱"), [["scripts", "s1"]]);
+  assert.deepEqual([names("  "), names("没有这个")], [[], []]);
+});
+
+test("每组列五个，再给一条去目录页看全部；同名的靠类型和板子分开，草稿标出来", async () => {
+  await home.type("占卜师");
+  const [roles, scripts] = home.box.querySelectorAll("ul");
+  const text = (element) => element.textContent.replace(/\s+/g, " ").trim();
+  assert.equal(roles.getAttribute("aria-label"), "角色");
+  assert.deepEqual(roles.querySelectorAll("a").map((link) => [link.getAttribute("href"), text(link)]), [
+    ["/roles/r1", "占卜师镇民 · 暗流涌动"],
+    ["/roles/r5", "占卜师爪牙 · 占卜师之夜"],
+    ["/roles/r3", "大占卜师恶魔 · 暗流涌动"],
+    ["/roles/r2", "占卜师学徒镇民 · 占卜师之夜"],
+    ["/roles/r4", "酒鬼外来者 · 暗流涌动"],
+    ["/roles", "全部 8 个角色"],
+  ]);
+  assert.equal(text(scripts), "占卜师之夜草稿 · 民间自定义剧本 · 小熊");
+
+  // 目录页上列出来的就是这 8 个：要搜的字带过去，类型和范围放开。
+  Object.assign(state, { activeFilter: "demon", roleScope: "published" });
+  fire("click", home.find('[data-search-all="roles"]'));
+  assert.deepEqual([state.roleQuery, state.activeFilter, state.roleScope], ["占卜师", "all", "all"]);
+});
+
+test("什么都没有时说一声；清空就收起；拼音没选完不搜", async () => {
+  await home.type("没有这个");
+  assert.equal(home.status(), "没有匹配的角色、板子或术语。");
+  assert.equal(home.links().length, 0);
+  await home.type("");
+  assert.equal(home.isOpen(), false);
+  assert.equal(await home.type("zhan", { isComposing: true }), false);
+  assert.equal(home.isOpen(), false);
+  home.input.value = "占卜师";
+  fire("compositionend", home.input);
+  pending();
+  await settle();
+  assert.equal(home.isOpen(), true);
+});
+
+test("键盘：上下键走结果，回车打开第一个，Esc 清空", async () => {
+  await header.type("占卜师");
+  const links = header.links();
+  const pressed = (key, target) => {
+    assert.equal(header.key(key, target).defaultPrevented, true);
+    return page.focused;
+  };
+  assert.equal(pressed("ArrowDown"), links[0]);
+  assert.equal(pressed("ArrowDown", links[0]), links[1]);
+  assert.equal(pressed("ArrowUp", links[0]), header.input);
+  assert.equal(pressed("ArrowDown", links.at(-1)), links.at(-1), "到底了就停住");
+
+  const opened = [];
+  links[0].click = () => opened.push(links[0].getAttribute("href"));
+  header.key("Enter", header.input, { isComposing: true });
+  header.key("Enter", header.input, { keyCode: 229 }); // Safari
+  assert.deepEqual(opened, [], "这一下回车是把拼音上屏");
+  header.key("Enter");
+  assert.deepEqual(opened, ["/roles/r1"]);
+
+  assert.equal(pressed("Escape", links[0]), header.input);
+  assert.deepEqual([header.input.value, header.isOpen()], ["", false]);
+});
+
+test("宽屏的结果是下拉的：点到别处或换了页就收起；手机上搜索时搜索框移到最上面，回车收起键盘", async () => {
+  await header.type("占卜师");
+  fire("pointerdown", header.links()[0]);
+  assert.equal(header.isOpen(), true, "点的是结果");
+  fire("pointerdown", page.app.querySelector("h1"));
+  assert.deepEqual([header.isOpen(), header.input.value], [false, "占卜师"], "字留着");
+  header.focus();
+  await settle();
+  assert.equal(header.isOpen(), true, "点回来又有了");
+  closeSiteSearch();
+  assert.deepEqual([header.isOpen(), header.input.value], [false, ""]);
+
+  const { scrolled } = home.box;
+  home.input.value = "";
+  home.focus();
+  home.input.focus();
+  assert.equal(home.box.scrolled, scrolled + 1);
+  assert.ok(home.box.classList.contains("is-open"));
+  home.key("Enter");
+  assert.equal(page.focused, null);
+  fire("focusout", home.input);
+  assert.ok(!home.box.classList.contains("is-open"), "什么都没打，放回原处");
+  home.input.value = "占卜师";
+  home.focus();
+  fire("focusout", home.input);
+  assert.ok(home.box.classList.contains("is-open"), "有结果时留在上面");
+});

@@ -115,6 +115,7 @@ const contentTypes = {
   ".webmanifest": "application/manifest+json; charset=utf-8",
   ".wav": "audio/wav",
   ".webp": "image/webp",
+  ".woff2": "font/woff2",
   ".xml": "application/xml; charset=utf-8",
 };
 
@@ -256,6 +257,11 @@ function getStaticCacheControl(filePath) {
   // its own copies of the app icons and sounds and re-fetches them past this cache when it installs.
   if ([".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".m4a", ".mp3", ".ogg", ".wav"].includes(extension)) {
     return "public, max-age=86400";
+  }
+
+  // The heading font: styles/fonts.css asks for each file with a hash of its content (?v=).
+  if (extension === ".woff2") {
+    return VERSIONED_CACHE_CONTROL;
   }
 
   return "no-cache";

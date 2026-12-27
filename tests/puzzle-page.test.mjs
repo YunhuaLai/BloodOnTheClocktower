@@ -31,7 +31,7 @@ globalThis.window = {
 const site = createPage(); // 首页画在这一页上，别的测试各开各的
 globalThis.document = site.document;
 const { mountPuzzle } = await import("../frontend/scripts/routes/puzzle.js");
-const { renderPuzzleCard } = await import("../frontend/scripts/puzzle/puzzle-card.js");
+const { renderHomePuzzle, renderPuzzleCard } = await import("../frontend/scripts/puzzle/puzzle-card.js");
 const { renderHome } = await import("../frontend/scripts/catalog-home.js");
 const { club } = await import("../frontend/scripts/routes/club.js");
 const { state } = await import("../frontend/scripts/state.js");
@@ -458,7 +458,7 @@ test("分享：手机上开系统的分享面板，取消就算了；别处复�
   view.leave();
 });
 
-test("首页和「我的」页的入口：写明今天做到哪里了；设备日期不对时不出现", () => {
+test("「我的」页的入口：写明今天做到哪里了；设备日期不对时不出现", () => {
   const card = (club, today = "2026-12-25") => {
     storage.clear();
     if (club) storage.set(CLUB, JSON.stringify({ days: [], book: {}, ...club }));
@@ -476,26 +476,46 @@ test("首页和「我的」页的入口：写明今天做到哪里了；设备�
   assert.match(renderPuzzleCard("", "2026-12-25"), /开始推理/);
 });
 
+test("首页的入口：还没开始时只写第几题和几颗星，做过才多一行做到哪里了；设备日期不对时不出现", () => {
+  const entry = (club, today = "2026-12-25") => {
+    storage.clear();
+    if (club) storage.set(CLUB, JSON.stringify({ days: [], book: {}, ...club }));
+    const page = createPage();
+    page.app.innerHTML = renderHomePuzzle("", today);
+    const text = (selector) => page.app.querySelector(selector)?.textContent;
+    return page.app.children.length && [text(".home-puzzle-head p"), text(".home-puzzle-pitch"), text(".home-puzzle-state")];
+  };
+  const today = (progress, days = []) => entry({ days, puzzles: { "2026-12-25": progress } });
+  const pitch = "听一桌人各说各的，找出谁是恶魔、谁是爪牙。";
+  const tomorrow = "明天有新的一道，往日的题也可以补做。";
+  assert.deepEqual(entry(), ["第 5 题，二星", pitch, undefined]);
+  assert.deepEqual(entry({ days: ["2026-12-23", "2026-12-24"] }), ["第 5 题，二星", pitch, "连续 2 天"]);
+  assert.deepEqual(today({ marks: "g......." }), ["第 5 题，二星", pitch, "接着做"]);
+  assert.deepEqual(today({ solved: "2026-12-25" }, ["2026-12-24", "2026-12-25"]), ["第 5 题，二星", tomorrow, "已解开，连续 2 天"]);
+  assert.deepEqual(today({ revealed: true }), ["第 5 题，二星", tomorrow, "看讲解"]);
+  for (const wrong of ["2026-12-20", "12/25/2026", "Invalid Date"]) assert.equal(entry(null, wrong), 0, wrong);
+});
+
 test("首页和「我的」页都有入口；页面开着过了一夜，切回来换成新的一天", () => {
   storage.clear();
   globalThis.document = site.document;
-  const cards = () => site.app.querySelectorAll(".puzzle-card").map((card) => card.textContent.replace(/\s+/g, " ").trim().slice(0, 5));
   const draws = {
-    首页: renderHome,
-    我的: () => {
+    首页: [".home-puzzle", renderHome],
+    我的: [".puzzle-card", () => {
       const root = document.createElement("section");
       site.app.innerHTML = "";
       site.app.append(root);
       club(root, "", []);
-    },
+    }],
   };
-  for (const [name, draw] of Object.entries(draws)) {
+  for (const [name, [entry, draw]] of Object.entries(draws)) {
+    const cards = () => site.app.querySelectorAll(entry).map((card) => card.textContent.match(/第 \d+ 题/)[0]);
     now = at(12, 25);
     draw();
     assert.deepEqual(cards(), ["第 5 题"], name);
-    const [card] = site.app.querySelectorAll(".puzzle-card");
+    const [card] = site.app.querySelectorAll(entry);
     site.emit("visibilitychange");
-    assert.equal(site.app.querySelectorAll(".puzzle-card")[0], card, "同一天不用重画");
+    assert.equal(site.app.querySelectorAll(entry)[0], card, "同一天不用重画");
     now = at(12, 26, 8);
     site.document.hidden = true;
     site.emit("visibilitychange");

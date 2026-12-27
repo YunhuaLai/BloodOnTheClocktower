@@ -30,7 +30,7 @@
 .note-field input:focus-visible,
 .note-field select:focus-visible,
 .note-field textarea:focus-visible {
-  outline: 3px solid rgba(var(--red-rgb), 0.24);
+  outline: 3px solid rgba(var(--gold-rgb), 0.4);
   outline-offset: 2px;
 }
 
@@ -39,6 +39,10 @@
   .notes-setup,
   .notes-shell {
     padding: 0 24px 120px;
+  }
+
+  .notes-home {
+    padding-bottom: 32px;
   }
 
   .notes-panel-header:has(.notes-saved-bulk-actions) {
@@ -363,19 +367,21 @@
     white-space: nowrap;
   }
 
-  .player-seat-tags b[data-tag="demon"],
+  .player-seat-tags b[data-tag="demon"] {
+    color: var(--demon);
+  }
+
   .player-seat-tags b[data-tag="minion"] {
-    color: var(--red);
+    color: var(--minion);
   }
 
   .player-seat-tags b[data-tag="outsider"] {
-    color: var(--blue);
+    color: var(--outsider);
   }
 
-  /* A darker gold than --gold: 11px text on white needs the contrast. */
   .player-seat-tags b[data-tag="conflict"],
   .player-seat-tags b[data-tag="reclaimed"] {
-    color: var(--gold-ink);
+    color: var(--gold);
   }
 
   .player-roundtable-seat--judgement-good .player-seat-flags b:first-child {
@@ -438,7 +444,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding: 10px;
-  background: var(--surface-warm);
+  background: var(--surface-3);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
@@ -517,8 +523,8 @@
 .notes-cycle-button--status-unclear,
 .notes-cycle-button--alignment-unknown,
 .notes-cycle-button--condition-unknown {
-  border-color: var(--outsider);
-  background: rgba(var(--outsider-rgb), 0.08);
+  border-color: var(--neutral);
+  background: rgba(var(--neutral-rgb), 0.08);
 }
 
 .notes-cycle-button--status-executed,
@@ -719,15 +725,14 @@
   }
 }
 
-/* Way out to the encyclopedia: the site top bar is hidden on the notes pages. */
 .notes-stagebar {
   /* The phase control takes the width it needs (− 白天 12 ▾ +); 存活 gets the rest. */
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
 }
 
-.notes-stagebar-link,
-.notes-wiki-links a {
+/* Way out to the encyclopedia: the site's header is hidden in a game. */
+.notes-stagebar-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -741,14 +746,12 @@
   font-weight: 800;
 }
 
-.notes-stagebar-link:hover,
-.notes-wiki-links a:hover {
+.notes-stagebar-link:hover {
   border-color: var(--ink);
 }
 
-.notes-stagebar-link:focus-visible,
-.notes-wiki-links a:focus-visible {
-  outline: 3px solid rgba(var(--red-rgb), 0.24);
+.notes-stagebar-link:focus-visible {
+  outline: 3px solid rgba(var(--gold-rgb), 0.4);
   outline-offset: 2px;
 }
 
@@ -758,11 +761,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-}
-
-.notes-wiki-links {
-  display: flex;
-  gap: 6px;
 }
 
 .notes-home-links {
@@ -901,7 +899,7 @@
 }
 
 .notes-folds > details > summary:focus-visible {
-  outline: 3px solid rgba(var(--red-rgb), 0.24);
+  outline: 3px solid rgba(var(--gold-rgb), 0.4);
   outline-offset: 2px;
 }
 

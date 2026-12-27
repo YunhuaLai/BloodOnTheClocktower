@@ -14,6 +14,7 @@ const {
   OFFLINE_CATALOG_URLS,
   OFFLINE_DATA_URLS,
   createOfflineManifestSource,
+  installAssetUrl,
   parseVersionedPath,
   renderServiceWorkerScript,
   renderShellHtml,
@@ -111,17 +112,20 @@ test("the version follows file contents: same files, same version; any edit, a n
   assert.equal(source.getManifest().version, fourth.version, "images are not part of the version");
 });
 
-test("the install assets are the app icons and the sounds, never a picture or a page file", (t) => {
+test("the install assets are the app icons, the sounds and the font of the headings, never a picture or a page file", (t) => {
   const { directory, write } = makeTempFrontend(t);
+  write("assets/fonts/heading-ui.woff2", "font v1");
+  write("assets/fonts/heading-01.woff2", "names");
   write("assets/icons/icon-192.png", "icon v1");
   write("assets/sounds/alarm.mp3", "alarm");
   const manifest = createOfflineManifestSource(directory).getManifest();
 
   assert.deepEqual(manifest.assets.map((entry) => entry.path), [
     "assets/bell.wav",
+    "assets/fonts/heading-ui.woff2",
     "assets/icons/icon-192.png",
     "assets/sounds/alarm.mp3",
-  ], "sounds anywhere under assets/, icons from assets/icons");
+  ], "sounds anywhere under assets/, icons from assets/icons, of the font only what every page uses");
   assert.ok(manifest.assets.every((entry) => /^[0-9a-f]{16}$/.test(entry.hash)));
   // Not under /v/: a sound is served and asked for at its plain /assets/ URL, which is the one the
   // Service Worker answers from its asset cache.
@@ -131,6 +135,7 @@ test("the install assets are the app icons and the sounds, never a picture or a 
   );
   assert.deepEqual(payload.assets.map((asset) => asset.url), [
     "/assets/bell.wav",
+    `/assets/fonts/heading-ui.woff2?v=${manifest.assets[1].hash.slice(0, 8)}`,
     "/assets/icons/icon-192.png",
     "/assets/sounds/alarm.mp3",
   ]);
@@ -242,16 +247,17 @@ test.describe("server", () => {
     const listed = JSON.stringify(manifest);
     assert.ok(!listed.includes("/api/deduction"), "the analysis API is never cached");
     assert.ok(!listed.includes("sw.js") && !listed.includes("package.json"));
-    // Pictures are cached as they are used; the app icons and the app's sounds install stores up front.
+    // Pictures are cached as they are used; the app icons, the app's sounds and the font of the headings are stored
+    // at install.
     assert.ok(!JSON.stringify(manifest.files).includes("/assets/"));
     const assetUrls = manifest.assets.map((asset) => asset.url);
-    assert.deepEqual(assetUrls, current.assets.map((asset) => `/${asset.path}`));
+    assert.deepEqual(assetUrls, current.assets.map(installAssetUrl));
     assert.ok(assetUrls.includes("/assets/icons/icon-192.png"));
     assert.ok(assetUrls.includes("/assets/icons/apple-touch-icon.png"));
     assert.ok(assetUrls.every((url) => url.startsWith("/assets/")), "only files the worker serves from /assets/");
     assert.ok(
-      assetUrls.every((url) => /\.(?:png|svg|wav|mp3|ogg|m4a)$/.test(url)),
-      "app icons and sounds, nothing else",
+      assetUrls.every((url) => /\.(?:png|svg|wav|mp3|ogg|m4a)$|\/heading-ui\.woff2\?v=[0-9a-f]{8}$/.test(url)),
+      "app icons, sounds and the font of the headings, nothing else",
     );
     assert.ok(manifest.assets.every((asset) => /^[0-9a-f]{16}$/.test(asset.hash)), "each with its content hash");
   });
@@ -361,6 +367,10 @@ class FakeCache {
 
   async delete(request) {
     return this.entries.delete(this.key(request));
+  }
+
+  async keys() {
+    return [...this.entries.keys()].map((url) => ({ url }));
   }
 }
 
@@ -531,6 +541,38 @@ test("install stores the app icons and sounds, which then open offline", async (
     assert.equal(await (await event.responded).text(), `asset /${file}`, file);
     await Promise.all(event.waiting.map((promise) => Promise.resolve(promise).catch(() => null)));
   }
+});
+
+test("the font of the headings opens offline at the address the stylesheet names, and a new one replaces it", async () => {
+  const font = (hash) => ({ path: "assets/fonts/heading-ui.woff2", hash });
+  const network = (url) => ok(`font ${url.search}`);
+  const sw = loadServiceWorker({ assets: [font("11111111aaaaaaaa")], network });
+  await sw.lifecycle("install");
+  const names = sw.dispatchFetch("/assets/fonts/heading-01.woff2?v=33333333"); // cached when a page uses it
+  await names.responded;
+  await Promise.all(names.waiting);
+
+  const next = loadServiceWorker({
+    assets: [font("22222222bbbbbbbb")],
+    version: "bbbbbbbbbbbbbbbb",
+    storage: sw.storage,
+    network: (url) => network(url),
+  });
+  await next.lifecycle("install");
+  assert.deepEqual([...sw.storage.caches.get("botc-assets-v1").entries.keys()], [
+    `${ORIGIN}/assets/fonts/heading-01.woff2?v=33333333`,
+    `${ORIGIN}/assets/fonts/heading-ui.woff2?v=22222222`,
+  ]);
+
+  const offline = loadServiceWorker({
+    storage: sw.storage,
+    network: () => {
+      throw new TypeError("offline");
+    },
+  });
+  const event = offline.dispatchFetch("/assets/fonts/heading-ui.woff2?v=22222222");
+  assert.equal(await (await event.responded).text(), "font ?v=22222222");
+  await Promise.allSettled(event.waiting);
 });
 
 test("an icon the server does not answer for fails the install like any other precached file", async () => {

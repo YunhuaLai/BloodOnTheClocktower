@@ -42,8 +42,8 @@ function createDom({ stored = {}, storageThrows = false } = {}) {
   const listeners = { document: {}, window: {} };
   const root = createElement();
   const metas = [
-    createElement({ name: "theme-color", content: "#f4f5f1", media: "(prefers-color-scheme: light)" }),
-    createElement({ name: "theme-color", content: "#121315", media: "(prefers-color-scheme: dark)" }),
+    createElement({ name: "theme-color", content: "#f3f4f8", media: "(prefers-color-scheme: light)" }),
+    createElement({ name: "theme-color", content: "#0f1220", media: "(prefers-color-scheme: dark)" }),
   ];
   const colorScheme = createElement({ name: "color-scheme", content: "light dark" });
   const toggles = [];
@@ -137,7 +137,7 @@ test("boot script: a stored 深色 choice is on <html> and the browser's <meta> 
   runBootScript(dom);
 
   assert.equal(dom.root.getAttribute("data-theme"), "dark");
-  assert.deepEqual(dom.metas.map((meta) => meta.getAttribute("content")), ["#121315", "#121315"]);
+  assert.deepEqual(dom.metas.map((meta) => meta.getAttribute("content")), ["#0f1220", "#0f1220"]);
   assert.equal(dom.colorScheme.getAttribute("content"), "dark");
 });
 
@@ -147,7 +147,7 @@ test("boot script: nothing stored, an unknown value or blocked storage all follo
     runBootScript(dom);
 
     assert.equal(dom.root.getAttribute("data-theme"), "system");
-    assert.deepEqual(dom.metas.map((meta) => meta.getAttribute("content")), ["#f4f5f1", "#121315"], "media-matched tags kept");
+    assert.deepEqual(dom.metas.map((meta) => meta.getAttribute("content")), ["#f3f4f8", "#0f1220"], "media-matched tags kept");
     assert.equal(dom.colorScheme.getAttribute("content"), "light dark");
   }
 });
@@ -173,8 +173,8 @@ test("index.html: colour <meta> tags, then the boot script as a blocking classic
   assert.ok(head.indexOf(bootTag[0]) < head.indexOf('href="/styles.css"'));
   assert.ok(head.indexOf('name="theme-color"') < head.indexOf(bootTag[0]), "the tags exist when it runs");
   assert.ok(head.includes('<meta name="color-scheme" content="light dark" />'));
-  assert.ok(head.includes('<meta name="theme-color" content="#f4f5f1" media="(prefers-color-scheme: light)" />'));
-  assert.ok(head.includes('<meta name="theme-color" content="#121315" media="(prefers-color-scheme: dark)" />'));
+  assert.ok(head.includes('<meta name="theme-color" content="#f3f4f8" media="(prefers-color-scheme: light)" />'));
+  assert.ok(head.includes('<meta name="theme-color" content="#0f1220" media="(prefers-color-scheme: dark)" />'));
   assert.ok(!/<script>(?!<)/.test(html), "no inline script (CSP script-src 'self')");
 });
 
@@ -183,6 +183,79 @@ test("theme.css: both dark copies are identical and override every light token",
   assert.deepEqual(Object.keys(DARK_TOKENS).sort(), Object.keys(LIGHT_TOKENS).sort());
   assert.match(SYSTEM_DARK_BLOCK, /color-scheme: dark;/);
   assert.match(readBlock(THEME_CSS, ":root {"), /color-scheme: light;/);
+});
+
+// A token's own value, with var(--other) followed.
+function resolveToken(tokens, name) {
+  const reference = tokens[name]?.match(/^var\((--[a-z0-9-]+)\)$/);
+  return reference ? resolveToken(tokens, reference[1]) : tokens[name];
+}
+
+const readChannels = (hex) => [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
+
+function luminance(hex) {
+  const [red, green, blue] = readChannels(hex).map((value) => {
+    const channel = value / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function contrast(first, second) {
+  const [light, dark] = [luminance(first), luminance(second)].sort((left, right) => right - left);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+const ROLE_TYPES = ["--townsfolk", "--outsider", "--minion", "--demon", "--traveller", "--fabled"];
+const TINTS = ["--red", "--blue", "--teal", "--green", "--neutral"];
+const PAGE_GROUNDS = ["--paper", "--surface", "--surface-2"];
+// [text, what it stands on]
+const TEXT_PAIRS = [
+  [["--ink", "--muted", "--gold", "--warn-ink", ...ROLE_TYPES, ...TINTS], PAGE_GROUNDS],
+  [["--ink", "--muted", "--gold"], ["--surface-3"]],
+  [["--on-fill"], ["--ink", ...ROLE_TYPES, ...TINTS]],
+  [["--on-gold"], ["--gold", "--gold-ink-strong"]],
+  [["--ink", "--muted", "--gold", "--gold-ink-strong"], ["--gold-bg", "--gold-bg-soft", "--gold-bg-faint"]],
+  [["--ink", "--red"], ["--red-bg"]],
+  [["--ink", "--blue"], ["--blue-bg"]],
+  [["--warn-ink", "--warn-ink-strong"], ["--warn-bg"]],
+  [["--ink"], ["--night-bg"]],
+  [["--dead-ink"], ["--dead-stripe-a", "--dead-stripe-b"]],
+  [["--cover-ink", "--cover-line", "--cover-gold"], ["--cover-paper"]],
+  [["--cover-on-gold"], ["--cover-gold"]],
+];
+
+test("theme.css: text keeps a contrast of 4.5:1 on its grounds, in both palettes", () => {
+  const weak = [];
+  for (const [palette, tokens] of [["light", LIGHT_TOKENS], ["dark", DARK_TOKENS]]) {
+    for (const [texts, grounds] of TEXT_PAIRS) {
+      for (const text of texts) {
+        for (const ground of grounds) {
+          const ratio = contrast(resolveToken(tokens, text), resolveToken(tokens, ground));
+          if (!(ratio >= 4.5)) weak.push(`${palette}: ${text} on ${ground} is ${ratio.toFixed(2)}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(weak, []);
+});
+
+test("theme.css: every --x-rgb triplet is the colour --x", () => {
+  for (const tokens of [LIGHT_TOKENS, DARK_TOKENS]) {
+    for (const name of Object.keys(tokens).filter((token) => token.endsWith("-rgb"))) {
+      const color = resolveToken(tokens, name.slice(0, -4));
+      if (color?.startsWith("#")) assert.equal(tokens[name], readChannels(color).join(", "), name);
+    }
+  }
+});
+
+test("each character type has one colour, set for every element with data-type", () => {
+  const base = fs.readFileSync(path.join(STYLES_DIR, "base.css"), "utf8");
+  for (const type of ["townsfolk", "outsider", "minion", "demon", "traveller", "traveler", "fabled"]) {
+    const token = type === "traveler" ? "--traveller" : `--${type}`;
+    const rule = base.split("\n").find((line) => line.includes(`[data-type="${type}"]`));
+    assert.ok(rule?.includes(`--role-color: var(${token});`), type);
+  }
 });
 
 function clickHandlers(dom, target = createElement({ "data-theme-toggle": "" })) {
@@ -201,19 +274,19 @@ test("the toggle cycles 跟随系统 → 浅色 → 深色 → 跟随系统, on 
   assert.equal(clickHandlers(dom), true);
   assert.equal(dom.root.getAttribute("data-theme"), "light");
   assert.equal(dom.storage.get("botc-theme"), "light");
-  assert.deepEqual(dom.metas.map((meta) => meta.getAttribute("content")), ["#f4f5f1", "#f4f5f1"]);
+  assert.deepEqual(dom.metas.map((meta) => meta.getAttribute("content")), ["#f3f4f8", "#f3f4f8"]);
   assert.equal(dom.colorScheme.getAttribute("content"), "light");
 
   clickHandlers(dom);
   assert.equal(dom.root.getAttribute("data-theme"), "dark");
   assert.equal(dom.storage.get("botc-theme"), "dark");
-  assert.deepEqual(dom.metas.map((meta) => meta.getAttribute("content")), ["#121315", "#121315"]);
+  assert.deepEqual(dom.metas.map((meta) => meta.getAttribute("content")), ["#0f1220", "#0f1220"]);
   assert.equal(dom.colorScheme.getAttribute("content"), "dark");
 
   clickHandlers(dom);
   assert.equal(dom.root.getAttribute("data-theme"), "system");
   assert.equal(dom.storage.has("botc-theme"), false, "跟随系统 stores nothing");
-  assert.deepEqual(dom.metas.map((meta) => meta.getAttribute("content")), ["#f4f5f1", "#121315"], "each tag back to its media");
+  assert.deepEqual(dom.metas.map((meta) => meta.getAttribute("content")), ["#f3f4f8", "#0f1220"], "each tag back to its media");
   assert.equal(dom.colorScheme.getAttribute("content"), "light dark");
 
   assert.equal(dom.storage.get(NOTES_KEY), '{"games":[]}', "the notes are never touched");
@@ -368,12 +441,6 @@ function findColorLiterals(declaration) {
 
 // The places allowed to keep a literal, by file + selector + declaration: they look the same in both palettes.
 const SANCTIONED_LITERALS = [
-  // The storyteller's privacy cover: always dark (--privacy-bg), white text.
-  ["notes/storyteller.css", ".story-privacy-bar.is-active, .story-privacy-shield", "color: #fff"],
-  ["notes/storyteller.css", ".story-privacy-bar.is-active span, .story-privacy-shield p", "color: rgba(255, 255, 255, 0.72)"],
-  // Its main button: white with dark text (the outline button inherits the cover's white).
-  ["notes/storyteller.css", ".story-privacy-bar.is-active .primary-link:not(:hover)", "color: #151515"],
-  ["notes/storyteller.css", ".story-privacy-bar.is-active .primary-link:not(:hover)", "background: #fff"],
   // A dead vote that was cast: white on --indigo, which stays dark in both palettes.
   ["notes/timeline-tabs.css", ".notes-voter-chip.is-dead.is-checked span", "color: #fff"],
   // The once-per-game phase picker's chevron: a mid grey that reads on both.
@@ -425,8 +492,11 @@ test("the literal check finds hex, colour functions, named colours and SVG fills
 });
 
 test("stylesheets use the theme tokens: every var() is defined, and colour literals only where sanctioned", () => {
-  // Set per element rather than in :root (role colour, seat geometry, sticky offset).
-  const localVariables = new Set(["--role-color", "--seat-angle", "--seat-radius", "--player-seat-size", "--catalog-sticky-top"]);
+  // Set per element rather than in :root (role colour, seat geometry), or no colour at all (base.css).
+  const localVariables = new Set([
+    "--role-color", "--seat-angle", "--seat-radius", "--player-seat-size",
+    "--font-heading", "--page-gutter", "--sticky-top", "--site-tabs-height",
+  ]);
   const problems = [];
   const used = new Set();
 

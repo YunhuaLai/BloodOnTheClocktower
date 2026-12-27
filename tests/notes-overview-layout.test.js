@@ -119,11 +119,8 @@ test("list rows mark empty summary / extra cells so the phone layout can drop th
   assert.ok(rows[1].includes("首夜报 3/8"));
 });
 
-test("the notes pages link out to the encyclopedia, since the site top bar is hidden there", async (t) => {
+test("a game links out to the encyclopedia, since the site's header is hidden there", async (t) => {
   const modules = await loadFrontend(t);
-  modules.shell.renderNotesPage();
-  assert.match(modules.app.innerHTML, /<a href="\/roles" data-link>角色<\/a>/);
-
   openGame(modules, "timeline");
   modules.shell.renderNotesPage();
   assert.match(modules.app.innerHTML, /<a class="notes-stagebar-link" href="\/roles" data-link/);

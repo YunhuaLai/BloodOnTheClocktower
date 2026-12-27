@@ -18,6 +18,10 @@
 - 技能记录只在用户把名字改成另一个角色的那一刻清空（`notes-role-info-owner.js` 的 `settleRoleInfo`），改名字的地方都要调用它。切走窗口、关掉页面、拼音没上屏时各怎么算，见 [deduction-redesign.md](deduction-redesign.md) 的 19.4
 - 玩家对局里，清空的那些收在声明历史里，自称回到那个角色时再拿回来。改自称一律走 `notes-claim-history.js`（`addClaim`、`commitClaim`、`editClaim`），不要自己写 `player.claim` 或清空 `player.roleInfo`，不然记录就丢了
 
+## 页头和导航
+
+- 只有对局列表显示站点的页头和底部导航；对局里面、遮挡笔记、创建对局和收到的对局都不显示，由 `renderNotesPage` 每次画的时候设（`setSiteNav`，见 `docs/pages.md`）。这些画面要有自己的返回
+
 ## 弹层和返回键
 
 - 弹层一律用 `notes-sheet.js` 的 `renderNotesSheet`（标题栏自己画的传 `head`，关闭按钮必须带 `data-sheet-close`；打开它的按钮带 `data-sheet-trigger`，点按时调 `noteSheetTrigger`），焦点、Esc、背景锁定、重画后保住正在填的那一栏都由它管。

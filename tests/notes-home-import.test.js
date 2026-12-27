@@ -113,7 +113,7 @@ test("说「导入备份」在哪里的地方，和它实际在的地方一致",
   // 首页：本机没有对局时才有，打开的就是列表。
   const { renderHome } = await page.load("catalog-home.js");
   renderHome();
-  assert.match(page.html(), /<a class="secondary-link" href="\/notes\?import=1" data-link>导入备份<\/a>/);
+  assert.match(page.html(), /<a class="secondary-link" href="\/notes\?import=1" data-link><svg[^]*?<\/svg>导入备份<\/a>/);
 
   // 分享面板：对方拿到文件以后照着做。
   page.games().push(playLargeGame(page, { title: "要发出去的局", rounds: 1 }));

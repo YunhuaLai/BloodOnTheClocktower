@@ -140,6 +140,7 @@ export async function loadHomeCatalog() {
           ...state.catalog.counts,
           ...(data.counts || {}),
         };
+        state.catalog.homeScripts = data.homeScripts; // three rows for the home page, never part of state.scripts
         state.catalog.homeLoaded = true;
       })
       .catch((error) => {

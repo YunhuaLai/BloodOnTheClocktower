@@ -6,15 +6,18 @@
 // reader changes it: the toggle buttons ([data-theme-toggle], one in the site top bar of index.html and
 // one on the notes pages, see renderThemeToggle), other tabs changing it, and the <meta> tags.
 //
-// The buttons hold no state of their own: each carries all three labels and the stylesheet shows the one
-// matching <html data-theme> (styles/base.css). So the static top-bar button is right from the first paint,
+// The buttons hold no state of their own: each carries all three icons and labels and the stylesheet shows the
+// ones matching <html data-theme> (styles/base.css). In the top bar only the icon is seen, the label is for
+// screen readers. So the static top-bar button is right from the first paint,
 // a re-rendered notes page needs nothing filled in, and a choice that could not be stored (storage full or
 // blocked) still shows and cycles correctly, because the applied attribute, not storage, is the truth.
+
+import { icon } from "./icons.js";
 
 export const THEME_STORAGE_KEY = "botc-theme";
 export const THEME_CHOICES = ["system", "light", "dark"];
 // The page background (--paper) of each palette: the browser's own UI colour (<meta name="theme-color">).
-export const THEME_COLORS = { light: "#f4f5f1", dark: "#121315" };
+export const THEME_COLORS = { light: "#f3f4f8", dark: "#0f1220" };
 
 function normalizeThemeChoice(value) {
   return value === "light" || value === "dark" ? value : "system";
@@ -48,10 +51,14 @@ export function getNextThemeChoice(choice) {
   return THEME_CHOICES[(index + 1) % THEME_CHOICES.length];
 }
 
-// The button's markup, the same as the static one in index.html. Its accessible name is the visible label
-// with a hidden "外观：" in front ("外观：自动"). Clicks are handled by initThemeToggle's document listener.
+const THEME_LABELS = { system: "自动", light: "浅色", dark: "深色" };
+
+// The button's markup, the same as the static one in index.html. Its accessible name is the label with a hidden
+// "外观：" in front ("外观：自动"). Clicks are handled by initThemeToggle's document listener.
 export function renderThemeToggle(className = "") {
-  return `<button type="button" class="theme-toggle${className ? ` ${className}` : ""}" data-theme-toggle><span class="theme-toggle-icon" aria-hidden="true"></span><span class="visually-hidden">外观：</span><span class="theme-toggle-text" data-theme-label="system">自动</span><span class="theme-toggle-text" data-theme-label="light">浅色</span><span class="theme-toggle-text" data-theme-label="dark">深色</span></button>`;
+  const icons = THEME_CHOICES.map((choice) => `<span class="theme-toggle-icon" data-theme-label="${choice}">${icon(`theme-${choice}`)}</span>`).join("");
+  const labels = THEME_CHOICES.map((choice) => `<span class="theme-toggle-text" data-theme-label="${choice}">${THEME_LABELS[choice]}</span>`).join("");
+  return `<button type="button" class="theme-toggle${className ? ` ${className}` : ""}" data-theme-toggle>${icons}<span class="visually-hidden">外观：</span>${labels}</button>`;
 }
 
 function syncThemeMeta(choice) {

@@ -140,7 +140,8 @@ const PAGE = `<div class="notes-room room-guest"><p role="status">正在连接�
   <p data-feedback aria-live="polite"></p>
   <div data-manage hidden><button type="button" data-switch>换座位</button>
     <button type="button" data-leave>退出座位</button></div>
-  <small>笔记只有你能看到<span data-scope>，仅限当前浏览器</span>。共用设备请使用独立浏览器配置。房间关闭或过期后无法找回笔记。</small></div><div></div>${VOTES}`;
+  <small>笔记只有你能看到<span data-scope>，仅限当前浏览器</span>。共用设备请使用独立浏览器配置。房间关闭或过期后无法找回笔记。</small>
+  <p><a class="secondary-link" href="/" data-link>返回首页</a></p></div><div></div>${VOTES}`;
 
 // 读屏软件会把重写的文字再念一遍，哪怕一个字也没变。
 function say(node, text) {

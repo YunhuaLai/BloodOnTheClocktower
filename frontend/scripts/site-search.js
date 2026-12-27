@@ -1,0 +1,245 @@
+// 搜索资料：宽屏页头和手机首页上的同一个搜索框，结果分角色、板子、术语三组，点了进详情页。
+// 目录资料压缩后还有三百多 KB，打开页面时不取，点进搜索框才取（loadBootstrapCatalog）。
+import { getRoleScriptSummary, getScriptStatusLabel, isPublishedScript, isRoleInPublishedScript, roleMatchesSearch, scriptMatchesSearch } from "./catalog-indexes.js";
+import { loadBootstrapCatalog } from "./catalog-data.js";
+import { icon } from "./icons.js";
+import { detailPath } from "./page-routes.js";
+import { state, typeLabels } from "./state.js";
+import { escapeHtml } from "./utils.js";
+
+const SHOWN_PER_GROUP = 5;
+const TYPING_PAUSE_MS = 120;
+
+/** 页头里的写在 index.html，和这里一字不差（tests/site-search.test.mjs）。place："header" 或 "home"。 */
+export function renderSiteSearch(place) {
+  return `<div class="site-search site-search--${place}" role="search" data-site-search="${place}"><label class="site-search-field">${icon("search")}<span class="visually-hidden">搜索资料</span><input type="search" placeholder="搜角色、板子、术语" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" /></label><div class="site-search-panel" hidden><p class="site-search-status" role="status"></p><div data-search-results></div></div></div>`;
+}
+
+const fold = (text) => String(text || "").toLowerCase().replaceAll("-", " ").trim();
+
+// 名字对上了多少：0 一模一样，1 以它开头，2 名字里有，3 只在别的内容里有（能力、作者、标签……）。
+function rankName(names, query) {
+  const folded = names.map(fold).filter(Boolean);
+  if (folded.includes(query)) return 0;
+  if (folded.some((name) => name.startsWith(query))) return 1;
+  return folded.some((name) => name.includes(query)) ? 2 : 3;
+}
+
+// 一模一样的最前；然后名字里有的，再是别处有的。同一档里先列已上架的：资料大多是草稿板子。
+const compareHits = (left, right) =>
+  left.tier - right.tier || Number(right.published) - Number(left.published) || left.rank - right.rank;
+
+function findIn(items, { matches, names, isPublished = () => true, describe }, query, text) {
+  return items
+    .filter((item) => matches(item, text))
+    .map((item) => {
+      const rank = rankName(names(item), query);
+      return { item, rank, tier: rank && (rank < 3 ? 1 : 2), published: isPublished(item), describe };
+    })
+    .sort(compareHits);
+}
+
+const termMatches = (term, query) =>
+  [term.name, term.category, term.summary, ...(term.aliases || [])].join(" ").toLowerCase().includes(query.toLowerCase());
+
+const typeTag = (role) => `<b data-type="${escapeHtml(role.type)}">${escapeHtml(typeLabels[role.type] || role.type)}</b>`;
+
+// 同名的角色不少，靠类型和板子分开；板子标出草稿。
+const GROUPS = [
+  {
+    kind: "roles",
+    label: "角色",
+    unit: "个角色",
+    matches: roleMatchesSearch,
+    names: (role) => [role.name, role.englishName, role.en],
+    isPublished: (role) => isRoleInPublishedScript(role),
+    describe: (role) => `${typeTag(role)} · ${escapeHtml(getRoleScriptSummary(role))}`,
+  },
+  {
+    kind: "scripts",
+    label: "板子",
+    unit: "个板子",
+    matches: scriptMatchesSearch,
+    names: (script) => [script.name, script.englishName, script.en],
+    isPublished: isPublishedScript,
+    describe: (script) =>
+      escapeHtml([isPublishedScript(script) ? "" : getScriptStatusLabel(script), script.level, script.author || (script.tags || []).join("、")].filter(Boolean).join(" · ")),
+  },
+  {
+    kind: "terms",
+    label: "术语",
+    unit: "个术语",
+    showAll: true, // 一共三十来个，目录页又不能搜，就都列出来
+    matches: termMatches,
+    names: (term) => [term.name, ...(term.aliases || [])],
+    describe: (term) => escapeHtml(term.category),
+  },
+];
+
+/** 三组结果，名字对得最准的一组在前；空的组不列。 */
+export function searchCatalog(text) {
+  const query = fold(text);
+  if (!query) return [];
+  return GROUPS.map((group) => ({ ...group, hits: findIn(state[group.kind], group, query, text) }))
+    .filter(({ hits }) => hits.length)
+    .sort((left, right) => left.hits[0].tier - right.hits[0].tier);
+}
+
+function renderGroup({ kind, label, unit, hits, showAll = false }) {
+  const shown = showAll ? hits : hits.slice(0, SHOWN_PER_GROUP);
+  const rows = shown.map(
+    ({ item, describe }) => `
+      <li><a href="${escapeHtml(detailPath(kind, item.id))}" data-link><strong>${escapeHtml(item.name)}</strong><span>${describe(item)}</span></a></li>`,
+  );
+  return `
+    <p class="site-search-group" aria-hidden="true">${label}</p>
+    <ul aria-label="${label}">${rows.join("")}
+      ${hits.length > shown.length ? `<li><a class="site-search-all" href="/${kind}" data-link data-search-all="${kind}">全部 ${hits.length} ${unit}</a></li>` : ""}
+    </ul>`;
+}
+
+const inputOf = (box) => box.querySelector("input");
+const isPhoneBox = (box) => box.dataset.siteSearch === "home";
+
+function setPanel(box, { status = "", isMessage = true, results = "" }) {
+  const line = box.querySelector(".site-search-status");
+  line.textContent = status;
+  line.classList.toggle("visually-hidden", !isMessage); // 找到几个：列表自己看得出来，只念给读屏软件
+  box.querySelector("[data-search-results]").innerHTML = results;
+  box.querySelector(".site-search-panel").hidden = !status;
+}
+
+const closePanel = (box) => setPanel(box, {});
+
+function showResults(box, text) {
+  const groups = searchCatalog(text);
+  setPanel(box, groups.length
+    ? { status: `找到 ${groups.map(({ hits, unit }) => `${hits.length} ${unit}`).join("、")}`, isMessage: false, results: groups.map(renderGroup).join("") }
+    : { status: "没有匹配的角色、板子或术语。" });
+}
+
+async function update(box) {
+  const typed = () => inputOf(box).value.trim();
+  if (!typed()) {
+    closePanel(box);
+    return;
+  }
+  if (!state.catalog.bootstrapLoaded) {
+    setPanel(box, { status: "正在加载资料…" });
+    try {
+      await loadBootstrapCatalog();
+    } catch (error) {
+      console.error(error);
+      if (typed()) {
+        setPanel(box, {
+          status: "资料没能加载，可能是网络断开了。",
+          results: '<button type="button" class="secondary-link" data-search-retry>重试</button>',
+        });
+      }
+      return;
+    }
+  }
+  // 等的时候可能又打了字，或者已经清空、离开了这一页。
+  if (typed()) showResults(box, typed());
+  else closePanel(box);
+}
+
+let typingTimer = null;
+
+function updateSoon(box) {
+  window.clearTimeout(typingTimer);
+  typingTimer = window.setTimeout(() => update(box), TYPING_PAUSE_MS);
+}
+
+// 手机上键盘占掉半个屏幕：搜索时把搜索框移到最上面，结果才有地方。样式让它这时至少占一屏，不然下面不够长，移不上去。
+function openOnPhone(box) {
+  box.classList.add("is-open");
+  box.scrollIntoView?.({ block: "start" });
+}
+
+function closeOnPhone(box) {
+  if (!inputOf(box).value.trim()) box.classList.remove("is-open");
+}
+
+const getBox = (target) => target?.closest?.("[data-site-search]") || null;
+const getHeaderBox = () => document.querySelector('[data-site-search="header"]');
+
+/** 换了页：页头里的搜索框清空、收起。首页的那个随页面一起换掉了。 */
+export function closeSiteSearch() {
+  window.clearTimeout(typingTimer);
+  const box = getHeaderBox();
+  if (!box) return;
+  inputOf(box).value = "";
+  closePanel(box);
+}
+
+// 「全部 12 个角色」：把搜索的字和范围带到目录页，那里列出来的就是这 12 个。
+function carryToDirectory(kind, text) {
+  if (kind === "roles") {
+    Object.assign(state, { roleQuery: text, activeFilter: "all", roleScope: "all" });
+  } else if (kind === "scripts") {
+    Object.assign(state, { scriptQuery: text, scriptStatusFilter: "all", scriptLevelFilter: "all" });
+  }
+}
+
+function handleKeydown(event) {
+  const box = getBox(event.target);
+  if (!box || event.isComposing || event.keyCode === 229) return; // 拼音还没选完，回车是上屏；Safari 只给 229
+  const input = inputOf(box);
+  const links = [...box.querySelectorAll(".site-search-panel a")];
+
+  if (event.key === "Escape") {
+    event.preventDefault();
+    input.value = "";
+    closePanel(box);
+    input.focus();
+  } else if (event.key === "Enter" && event.target === input) {
+    event.preventDefault();
+    if (isPhoneBox(box)) input.blur(); // 收起键盘，看结果
+    else links[0]?.click();
+  } else if (["ArrowDown", "ArrowUp"].includes(event.key) && links.length) {
+    event.preventDefault();
+    const index = links.indexOf(event.target) + (event.key === "ArrowDown" ? 1 : -1);
+    (links[index] || (index < 0 ? input : links.at(-1))).focus();
+  }
+}
+
+/** 启动时调用一次（startApp）。两个搜索框都在 document 上听：首页的那个会随页面重画。 */
+export function initSiteSearch() {
+  document.addEventListener("input", (event) => {
+    const box = getBox(event.target);
+    if (box && !event.isComposing) updateSoon(box);
+  });
+  document.addEventListener("compositionend", (event) => {
+    const box = getBox(event.target);
+    if (box) updateSoon(box);
+  });
+  document.addEventListener("keydown", handleKeydown);
+
+  document.addEventListener("focusin", (event) => {
+    const box = getBox(event.target);
+    const header = getHeaderBox();
+    if (header && header !== box) closePanel(header); // 去了页面上别的地方，下拉的结果收起来
+    if (!box || event.target !== inputOf(box)) return;
+    loadBootstrapCatalog().catch(() => {}); // 先取着；没取到，打了字再说
+    if (isPhoneBox(box)) openOnPhone(box);
+    if (event.target.value.trim()) void update(box);
+  });
+  document.addEventListener("focusout", (event) => {
+    const box = getBox(event.target);
+    if (box && isPhoneBox(box)) closeOnPhone(box);
+  });
+  document.addEventListener("pointerdown", (event) => {
+    const header = getHeaderBox();
+    if (header && !header.contains(event.target)) closePanel(header);
+  });
+
+  // 在路由之前：它听的也是 document 上的点按，点下去就换页了。
+  document.addEventListener("click", (event) => {
+    const box = getBox(event.target);
+    if (!box) return;
+    const all = event.target.closest("[data-search-all]");
+    if (all) carryToDirectory(all.dataset.searchAll, inputOf(box).value.trim());
+    else if (event.target.closest("[data-search-retry]")) void update(box);
+  }, true);
+}

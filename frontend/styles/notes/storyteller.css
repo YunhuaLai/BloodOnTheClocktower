@@ -69,26 +69,25 @@
 .story-privacy-shield {
   background: var(--privacy-bg);
   border-color: var(--privacy-line);
-  color: #fff;
+  color: var(--cover-ink);
 }
 
 .story-privacy-bar.is-active span,
 .story-privacy-shield p {
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--cover-line);
 }
 
-/* Buttons on the cover: it is dark in both palettes, so they cannot take --ink (dark in the light palette,
-   which left 返回房间 as dark text on the dark cover). The outline button takes the cover's own white; the
-   main one is white with dark text, like the featured card's action. Hover keeps the usual red. */
-.story-privacy-bar.is-active .secondary-link:not(:hover),
-.story-privacy-shield .secondary-link:not(:hover) {
+/* Buttons on the cover: it is dark in both palettes, so they cannot take --ink or --gold (dark in the light
+   palette, which left 返回房间 as dark text on the dark cover). */
+.story-privacy-bar.is-active .secondary-link,
+.story-privacy-shield .secondary-link {
   color: inherit;
   border-color: currentColor;
 }
 
-.story-privacy-bar.is-active .primary-link:not(:hover) {
-  color: #151515;
-  background: #fff;
+.story-privacy-bar.is-active .primary-link {
+  color: var(--cover-on-gold);
+  background: var(--cover-gold);
   border-color: transparent;
 }
 
@@ -196,7 +195,7 @@
 }
 
 .story-setup-fold > summary:focus-visible {
-  outline: 3px solid rgba(var(--red-rgb), 0.24);
+  outline: 3px solid rgba(var(--gold-rgb), 0.4);
   outline-offset: 2px;
 }
 
@@ -302,7 +301,7 @@
 }
 
 .story-setup-checklist span.is-warn {
-  color: var(--gold-ink-soft);
+  color: var(--gold);
   border-color: var(--gold);
   background: rgba(var(--amber-rgb), 0.12);
 }
@@ -390,28 +389,28 @@
 }
 
 .story-grimoire-seat--townsfolk {
-  border-left-color: var(--blue);
+  border-left-color: var(--townsfolk);
 }
 
 .story-grimoire-seat--outsider {
-  border-left-color: var(--green);
+  border-left-color: var(--outsider);
 }
 
 .story-grimoire-seat--minion {
-  border-left-color: var(--red);
+  border-left-color: var(--minion);
 }
 
 .story-grimoire-seat--demon {
-  border-left-color: var(--gold);
+  border-left-color: var(--demon);
 }
 
 .story-grimoire-seat--traveller,
 .story-grimoire-seat--traveler {
-  border-left-color: var(--teal);
+  border-left-color: var(--traveller);
 }
 
 .story-grimoire-seat--unknown {
-  border-left-color: var(--outsider);
+  border-left-color: var(--neutral);
 }
 
 .story-grimoire-seat.is-dead {
@@ -428,28 +427,28 @@
 }
 
 .player-roundtable-seat {
-  border-left-color: var(--blue);
+  border-left-color: var(--townsfolk);
 }
 
 .player-roundtable-seat.story-grimoire-seat--outsider {
-  border-left-color: var(--green);
+  border-left-color: var(--outsider);
 }
 
 .player-roundtable-seat.story-grimoire-seat--minion {
-  border-left-color: var(--red);
+  border-left-color: var(--minion);
 }
 
 .player-roundtable-seat.story-grimoire-seat--demon {
-  border-left-color: var(--gold);
+  border-left-color: var(--demon);
 }
 
 .player-roundtable-seat.story-grimoire-seat--traveller,
 .player-roundtable-seat.story-grimoire-seat--traveler {
-  border-left-color: var(--teal);
+  border-left-color: var(--traveller);
 }
 
 .player-roundtable-seat.story-grimoire-seat--unknown {
-  border-left-color: var(--outsider);
+  border-left-color: var(--neutral);
 }
 
 /* Player judgement: the seat number badge and a light tint carry 好 / 坏 / 疑; self is ringed. */
@@ -462,7 +461,7 @@
 }
 
 .player-roundtable-seat--judgement-evil {
-  background: var(--red-bg-strong);
+  background: var(--red-bg);
 }
 
 .player-roundtable-seat--judgement-suspect {
@@ -505,9 +504,8 @@
   color: var(--blue);
 }
 
-/* Small text: the darker gold, --gold itself is too faint on a light seat. */
 .player-roundtable-seat--judgement-suspect .story-seat-alignment {
-  color: var(--gold-ink);
+  color: var(--gold);
 }
 
 .story-seat-number {
@@ -718,32 +716,32 @@
   min-height: 28px;
   padding: 5px 8px;
   color: var(--on-fill);
-  background: var(--outsider);
+  background: var(--neutral);
   border-radius: 6px;
   font-size: 12px;
   font-weight: 900;
 }
 
 .story-role-badge--townsfolk {
-  background: var(--blue);
+  background: var(--townsfolk);
 }
 
 .story-role-badge--outsider {
-  background: var(--green);
+  background: var(--outsider);
 }
 
 .story-role-badge--minion {
-  background: var(--red);
+  background: var(--minion);
 }
 
 .story-role-badge--demon {
-  color: var(--on-gold);
-  background: var(--gold);
+  color: var(--on-fill);
+  background: var(--demon);
 }
 
 .story-role-badge--traveller,
 .story-role-badge--traveler {
-  background: var(--teal);
+  background: var(--traveller);
 }
 
 .story-night-item {
@@ -1339,7 +1337,7 @@
 }
 
 .story-truth--misinfo .story-truth-label {
-  color: var(--gold-ink);
+  color: var(--gold);
 }
 
 .story-truth--mismatch {

@@ -367,7 +367,9 @@ test("the real frontend: one round for the home page, the notes page on /notes, 
     );
   };
   visit("styles.css");
-  assert.equal(cascade.length, 19);
+  assert.equal(cascade.length, 21);
+  assert.ok(cascade.includes("styles/fonts.css"));
+  assert.ok(cascade.includes("styles/search.css"));
   assert.ok(cascade.includes("styles/teams.css"));
   assert.ok(cascade.includes("styles/profile.css"));
   assert.ok(cascade.includes("styles/achievements.css"));
@@ -380,6 +382,29 @@ test("the real frontend: one round for the home page, the notes page on /notes, 
     true,
     "styles.css still applies them through @import (the preloads only start the downloads)",
   );
+});
+
+test("the home page asks for its picture at once, the other pages do not; Vercel serves it itself", () => {
+  const manifest = createOfflineManifestSource(FRONTEND_DIR).getManifest();
+  const pictures = (pathname) =>
+    [...renderShellHtml(SHELL_HTML, manifest, pathname).matchAll(/<link rel="preload" as="image" href="([^"]+)" \/>/g)].map((match) => match[1]);
+  const read = (...file) => fs.readFileSync(path.resolve(__dirname, "..", ...file), "utf8");
+
+  assert.equal(pictures("/").length, 1);
+  const [picture] = pictures("/");
+  assert.ok(fs.existsSync(path.join(FRONTEND_DIR, picture)), picture);
+  assert.ok(read("frontend/scripts/catalog-home.js").includes(`src="${picture}"`), "the page draws another picture");
+  for (const pathname of ["", "/roles", "/notes", "/puzzle", "/board"]) {
+    assert.deepEqual(pictures(pathname), [], pathname);
+  }
+
+  const rule = JSON.parse(read("vercel.json")).headers.find(({ source }) => source === picture);
+  assert.deepEqual(Object.fromEntries(rule.headers.map(({ key, value }) => [key, value])), {
+    "X-Botc-App": "1",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "public, max-age=86400",
+  });
+  assert.ok(read("scripts/build-vercel.js").includes(`"${picture.slice(1)}"`));
 });
 
 test("a file the parser cannot read loses only its own edges, and says so once", () => {

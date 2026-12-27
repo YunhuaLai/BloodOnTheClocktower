@@ -75,7 +75,9 @@ export class MiniElement {
     this.dispatch("click");
   }
   focus() { this.page.focused = this; }
+  blur() { if (this.page.focused === this) this.page.focused = null; }
   select() {}
+  contains(other) { return other === this || Boolean(other?.parent && this.contains(other.parent)); }
   scrollIntoView() { this.scrolled += 1; }
 }
 for (const name of ["hidden", "disabled", "open"]) {

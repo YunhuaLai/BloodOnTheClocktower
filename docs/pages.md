@@ -1,6 +1,8 @@
-# 页面头部与直出
+# 路由、导航、页面头部与直出
 
-改路由、页面标题、详情页直出、404、站点地图（`backend/pages.js`、`page-routes.js`、`page-meta.js`、`catalog-details.js`）之前先读。
+改路由、页头和导航、搜索框、页面标题、详情页直出、404、站点地图（`backend/pages.js`、`page-routes.js`、`site-nav.js`、`site-search.js`、`page-meta.js`、`catalog-details.js`）之前先读。
+
+## 路由和直出
 
 - `backend/pages.js`：按网址生成页面头部、详情页直出、404、`sitemap.xml` / `robots.txt`；`backend/site-origin.js`：站点自己的域名；`backend/data/page-catalog.js`：直出用的资料
 - 服务端和浏览器用同一份前端模块（Node 端用 `import()` 加载），改一处两边都变：`frontend/scripts/page-routes.js` 是**唯一的路由表**（`router.js` 按它画页面，服务端对表里没有的地址返回 404）
@@ -15,3 +17,18 @@
 - **网址里的查询参数不能写进页面或日志**：分享、组队链接带令牌，这些页面没有 `canonical` 和 `og:url`
 - 域名依次取环境变量 `SITE_ORIGIN`、Vercel 的 `VERCEL_PROJECT_PRODUCTION_URL`、Render 的 `RENDER_EXTERNAL_URL`；都没有时才用请求的 Host，这时响应一律 `no-store`（Host 可以伪造）。两处部署都对外时，给次要的那处设 `SITE_ORIGIN` 指向正式域名
 - 页面一律 `no-store`，所以发布新版本后没有要清的缓存
+
+## 页头和导航
+
+- 五项：首页、百科、对局、组队、我的，写在 `index.html`。宽屏在页头里，右边是搜索框和外观；手机上（≤720px）固定在屏幕底部，页头只剩站名和外观。样式在 `base.css`
+- 图标、搜索框和外观按钮在 `index.html` 里写死，和 `icons.js`、`renderSiteSearch`、`renderThemeToggle` 画的一字不差，由 `tests/site-nav.test.js`、`tests/site-search.test.mjs` 对照
+- 亮哪一项看 `site-nav.js` 的 `getNavSection`。「百科」没有自己的网址，指向 `/roles`，角色、板子、术语的目录和详情页都算它；三个目录页顶上用 `renderWikiTabs` 互相切换
+- 不显示的地方：对局里面、创建对局、收到的对局和 `/board` 整个页头和导航都没有，`/puzzle` 只是手机上没有底部导航。它们要有自己的返回。新增页面时想好属于哪一种，写进 `getSiteNavOf` 和 `tests/site-nav.test.js` 的表；对局页画出来才知道，由 `renderNotesPage` 调 `setSiteNav`
+- 样式里要避开它们时用变量，不要写死数字：`--page-gutter` 是左右留白；`--sticky-top` 是页头占住的高度（手机上是 0），吸顶的东西和锚点从这里算；`--site-tabs-height` 是底部导航的高度（没有时是 0，含 `safe-area-inset-bottom`），`<body>` 已经留出这么多，贴着屏幕底部的东西要自己加上
+- 底部导航在 `.topbar` 里面，`.topbar` 在手机上不能有 `filter`、`transform` 或 `z-index`，不然它会困在页头里
+
+## 搜索资料
+
+- 宽屏页头和手机首页是同一个组件（`site-search.js` 的 `renderSiteSearch`），事件都听在 `document` 上，页面重画不用重新绑定
+- 点进搜索框才取目录资料（`loadBootstrapCatalog`，压缩后约 370 KB），不要改成打开页面就取
+- 匹配规则和目录页共用 `roleMatchesSearch` / `scriptMatchesSearch`，「全部 N 个角色」带着要搜的字去目录页，两边的数目才对得上

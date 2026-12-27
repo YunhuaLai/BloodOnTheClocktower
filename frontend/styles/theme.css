@@ -5,88 +5,89 @@
    - <html> without data-theme, or data-theme="system": follows prefers-color-scheme;
    - data-theme="light" / "dark": the reader's own choice, whatever the system says.
    The dark values are written twice (the media query and the forced selector) because CSS cannot share
-   one block between them; tests/theme.test.js checks the two copies stay identical.
+   one block between them; tests/theme.test.js checks the two copies stay identical, and that text on these
+   grounds keeps a contrast of 4.5:1.
 
-   Naming: --*-rgb are "r, g, b" triplets for rgba(var(--x-rgb), alpha) tints. --on-fill is the text on a
-   solid --ink / accent fill (white in light; near-black in dark, where the fills are light). */
+   What to use (docs/theme.md has the whole table):
+   - --gold is the accent: main buttons, the current tab, links, eyebrows, focus. Text on it: --on-gold.
+   - --townsfolk … --fabled are the role types; an element with data-type has its colour in --role-color
+     (base.css). --red is danger and evil, --blue good, --teal fine; they share the role types' hues.
+   - --*-rgb are "r, g, b" triplets for rgba(var(--x-rgb), alpha) tints.
+   - --on-fill is the text on a solid --ink, role or status fill (white in light; near-black in dark, where the
+     fills are light). */
 
 :root {
   color-scheme: light;
 
-  --ink: #151515;
-  --muted: #5a5d5b;
-  --paper: #f4f5f1;
+  --paper: #f3f4f8;
   --surface: #ffffff;
-  --surface-2: #f7f8f4;
-  --surface-3: #eef1ed;
-  --surface-warm: #f4f1ec;
-  --line: #d8dad2;
-  --red: #b21f2d;
-  --blue: #2368a2;
-  --teal: #087568;
-  --gold: #c49322;
-  --green: #287a3e;
-  --outsider: #6d6f76;
+  --surface-2: #f8f9fc;
+  --surface-3: #eceef5;
+  --line: #c5cadb;
+  --ink: #171a2b;
+  --muted: #565c78;
   --on-fill: #ffffff;
-  /* Text on a --gold fill: dark in both palettes (white on gold is too faint). */
-  --on-gold: #151515;
 
-  --cream: #fffaf0;
-  --cream-2: #f8f7ef;
-  --gold-bg-faint: #fbf6e8;
-  --red-bg: #fbeff0;
-  --red-bg-strong: #fbeaea;
-  --red-bg-faint: #fbf8f8;
-  --blue-bg: #eaf1f8;
-  --gold-bg: #fbf1d6;
-  --gold-bg-soft: #f8f1df;
-  --night-bg: #e7e9f2;
-  --indigo: #4b4f6e;
-  --indigo-line: #2f3350;
-  --gold-ink: #85620f;
-  --gold-ink-mid: #7a5a00;
-  --gold-ink-soft: #7a611c;
-  --gold-ink-strong: #6b4c05;
+  --gold: #865700;
+  --on-gold: #ffffff;
+  --gold-ink-strong: #6d4600;
+  --gold-bg: #fbf0d6;
+  --gold-bg-soft: #fbf3e0;
+  --gold-bg-faint: #fdf6e6;
+
+  --townsfolk: #3153a0;
+  --outsider: #087970;
+  --minion: #ab5819;
+  --demon: #900d2c;
+  --traveller: #6b3fa8;
+  --fabled: var(--gold);
+
+  --red: var(--demon);
+  --red-bg: #fcf0f3;
+  --blue: var(--townsfolk);
+  --blue-bg: #eef3fd;
+  --teal: var(--outsider);
+  --green: #27743a;
+  /* Neither good nor bad: unknown, no answer, died at night. */
+  --neutral: #626884;
   --warn: #c86a00;
-  --warn-bg: #fff1dc;
+  --warn-bg: #fff3e2;
   --warn-ink: #7a3d00;
   --warn-ink-strong: #5c2e00;
-  --dead-ink: #6b6f68;
-  --dead-stripe-a: #e2e4df;
-  --dead-stripe-b: #d7dad3;
-  --dead-line: #9a9e96;
+  --night-bg: #e6e9f8;
+  --indigo: #4b5078;
+  --indigo-line: #2f3350;
+  --dead-ink: #5b607a;
+  --dead-stripe-a: #e8ebf3;
+  --dead-stripe-b: #dfe3ee;
+  --dead-line: #9196ad;
 
-  --ink-rgb: 21, 21, 21;
-  --paper-rgb: 244, 245, 241;
+  --ink-rgb: 23, 26, 43;
+  --paper-rgb: 243, 244, 248;
   --surface-rgb: 255, 255, 255;
   --on-fill-rgb: 255, 255, 255;
-  --red-rgb: 178, 31, 45;
-  --blue-rgb: 35, 104, 162;
-  --teal-rgb: 8, 117, 104;
-  --green-rgb: 40, 122, 62;
-  --amber-rgb: 221, 176, 51;
-  --gold-deep-rgb: 154, 122, 34;
-  --gold-ink-rgb: 138, 101, 18;
-  --outsider-rgb: 109, 111, 118;
-  --shadow-rgb: 21, 21, 21;
+  --gold-rgb: 134, 87, 0;
+  --red-rgb: 144, 13, 44;
+  --blue-rgb: 49, 83, 160;
+  --teal-rgb: 8, 121, 112;
+  --green-rgb: 39, 116, 58;
+  --neutral-rgb: 98, 104, 132;
+  /* Yellow washes: --gold itself is too brown for them in light. */
+  --amber-rgb: 222, 166, 48;
+  --shadow-rgb: 23, 26, 43;
 
-  --shadow: 0 18px 48px rgba(21, 21, 21, 0.14);
-  --backdrop: rgba(27, 31, 35, 0.54);
+  --shadow: 0 18px 48px rgba(23, 26, 43, 0.14);
+  --backdrop: rgba(15, 18, 32, 0.6);
   /* The storyteller's privacy cover: opaque enough to hide the grimoire, in both palettes. */
-  --privacy-bg: rgba(31, 34, 39, 0.96);
-  --privacy-line: rgba(31, 34, 39, 0.96);
-  /* The always-dark featured card on the home page. */
-  --hero-line: #151515;
-  --town-sky: #201b30;
-  --town-title: #fff6e6;
-  --town-lead: #e1d7dd;
-  --town-text: white;
-  --town-line: #ffffff66;
-  --town-button: #bf2b40;
-  --town-edge: #e45966;
-  --town-hover: #9f2035;
-  --town-highlight: #ffabb0;
-  --directory-accent: var(--red);
+  --privacy-bg: rgba(15, 18, 32, 0.97);
+  --privacy-line: rgba(15, 18, 32, 0.97);
+  /* On the picture at the top of the home page and on the privacy cover: both are dark in either palette. */
+  --cover-paper: #0f1220;
+  --cover-paper-rgb: 15, 18, 32;
+  --cover-ink: #f3efe6;
+  --cover-line: #b1b6cc;
+  --cover-gold: #ecbb62;
+  --cover-on-gold: #1a1405;
 }
 
 /* theme-dark:start (follow the system) */
@@ -94,77 +95,71 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
 
-    --ink: #ecebe6;
-    --muted: #a8aca6;
-    --paper: #121315;
-    --surface: #1c1e21;
-    --surface-2: #212327;
-    --surface-3: #2a2d31;
-    --surface-warm: #24221e;
-    --line: #43474d;
-    --red: #f0727b;
-    --blue: #6eaee8;
-    --teal: #3cc0ad;
-    --gold: #e3b649;
-    --green: #63c07e;
-    --outsider: #a5a8b0;
-    --on-fill: #111214;
-    --on-gold: #111214;
+    --paper: #0f1220;
+    --surface: #1a1e32;
+    --surface-2: #1e2339;
+    --surface-3: #232842;
+    --line: #343a5a;
+    --ink: #f3efe6;
+    --muted: #b1b6cc;
+    --on-fill: #0f1220;
 
-    --cream: #23211b;
-    --cream-2: #211f1a;
-    --gold-bg-faint: #26221a;
-    --red-bg: #3a1f23;
-    --red-bg-strong: #44222a;
-    --red-bg-faint: #261d1f;
-    --blue-bg: #1d2a38;
-    --gold-bg: #3a3016;
-    --gold-bg-soft: #312a18;
-    --night-bg: #262a3d;
-    --indigo: #5b6092;
-    --indigo-line: #8d93cc;
-    --gold-ink: #e6c063;
-    --gold-ink-mid: #e8c25f;
-    --gold-ink-soft: #e8c25f;
-    --gold-ink-strong: #f0cc6f;
+    --gold: #ecbb62;
+    --on-gold: #1a1405;
+    --gold-ink-strong: #f4cf86;
+    --gold-bg: #33291f;
+    --gold-bg-soft: #2a2829;
+    --gold-bg-faint: #232230;
+
+    --townsfolk: #8dbaf7;
+    --outsider: #65ddbb;
+    --minion: #f0903c;
+    --demon: #f55a79;
+    --traveller: #c6a4f7;
+    --fabled: var(--gold);
+
+    --red: var(--demon);
+    --red-bg: #3a1a2b;
+    --blue: var(--townsfolk);
+    --blue-bg: #1a2643;
+    --teal: var(--outsider);
+    --green: #7fd18a;
+    --neutral: #9fa5bf;
     --warn: #f0973a;
-    --warn-bg: #3a2710;
+    --warn-bg: #33271f;
     --warn-ink: #ffb871;
     --warn-ink-strong: #ffc58c;
-    --dead-ink: #9ea29b;
-    --dead-stripe-a: #26282b;
-    --dead-stripe-b: #2e3134;
-    --dead-line: #5f635c;
+    --night-bg: #262b4d;
+    --indigo: #5b6092;
+    --indigo-line: #8d93cc;
+    --dead-ink: #a6abc3;
+    --dead-stripe-a: #20253c;
+    --dead-stripe-b: #2a3050;
+    --dead-line: #646b91;
 
-    --ink-rgb: 236, 235, 230;
-    --paper-rgb: 18, 19, 21;
-    --surface-rgb: 28, 30, 33;
-    --on-fill-rgb: 17, 18, 20;
-    --red-rgb: 240, 114, 123;
-    --blue-rgb: 110, 174, 232;
-    --teal-rgb: 60, 192, 173;
-    --green-rgb: 99, 192, 126;
-    --amber-rgb: 227, 182, 73;
-    --gold-deep-rgb: 227, 182, 73;
-    --gold-ink-rgb: 230, 192, 99;
-    --outsider-rgb: 165, 168, 176;
+    --ink-rgb: 243, 239, 230;
+    --paper-rgb: 15, 18, 32;
+    --surface-rgb: 26, 30, 50;
+    --on-fill-rgb: 15, 18, 32;
+    --gold-rgb: 236, 187, 98;
+    --red-rgb: 245, 90, 121;
+    --blue-rgb: 141, 186, 247;
+    --teal-rgb: 101, 221, 187;
+    --green-rgb: 127, 209, 138;
+    --neutral-rgb: 159, 165, 191;
+    --amber-rgb: 236, 187, 98;
     --shadow-rgb: 0, 0, 0;
 
     --shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
-    --backdrop: rgba(0, 0, 0, 0.62);
-    --privacy-bg: rgba(6, 7, 8, 0.97);
-    --privacy-line: #43474d;
-    --hero-line: #43474d;
-    --town-sky: #201b30;
-    --town-title: #fff6e6;
-    --town-lead: #e1d7dd;
-    --town-text: white;
-    --town-line: #ffffff66;
-    --town-button: #bf2b40;
-    --town-edge: #e45966;
-    --town-hover: #9f2035;
-    --town-highlight: #ffabb0;
-    --directory-accent: var(--red);
+    --backdrop: rgba(6, 8, 18, 0.74);
+    --privacy-bg: rgba(6, 8, 18, 0.97);
+    --privacy-line: #343a5a;
+    --cover-paper: #0f1220;
+    --cover-paper-rgb: 15, 18, 32;
+    --cover-ink: #f3efe6;
+    --cover-line: #b1b6cc;
+    --cover-gold: #ecbb62;
+    --cover-on-gold: #1a1405;
   }
 }
 /* theme-dark:end */
@@ -173,76 +168,70 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --ink: #ecebe6;
-  --muted: #a8aca6;
-  --paper: #121315;
-  --surface: #1c1e21;
-  --surface-2: #212327;
-  --surface-3: #2a2d31;
-  --surface-warm: #24221e;
-  --line: #43474d;
-  --red: #f0727b;
-  --blue: #6eaee8;
-  --teal: #3cc0ad;
-  --gold: #e3b649;
-  --green: #63c07e;
-  --outsider: #a5a8b0;
-  --on-fill: #111214;
-  --on-gold: #111214;
+  --paper: #0f1220;
+  --surface: #1a1e32;
+  --surface-2: #1e2339;
+  --surface-3: #232842;
+  --line: #343a5a;
+  --ink: #f3efe6;
+  --muted: #b1b6cc;
+  --on-fill: #0f1220;
 
-  --cream: #23211b;
-  --cream-2: #211f1a;
-  --gold-bg-faint: #26221a;
-  --red-bg: #3a1f23;
-  --red-bg-strong: #44222a;
-  --red-bg-faint: #261d1f;
-  --blue-bg: #1d2a38;
-  --gold-bg: #3a3016;
-  --gold-bg-soft: #312a18;
-  --night-bg: #262a3d;
-  --indigo: #5b6092;
-  --indigo-line: #8d93cc;
-  --gold-ink: #e6c063;
-  --gold-ink-mid: #e8c25f;
-  --gold-ink-soft: #e8c25f;
-  --gold-ink-strong: #f0cc6f;
+  --gold: #ecbb62;
+  --on-gold: #1a1405;
+  --gold-ink-strong: #f4cf86;
+  --gold-bg: #33291f;
+  --gold-bg-soft: #2a2829;
+  --gold-bg-faint: #232230;
+
+  --townsfolk: #8dbaf7;
+  --outsider: #65ddbb;
+  --minion: #f0903c;
+  --demon: #f55a79;
+  --traveller: #c6a4f7;
+  --fabled: var(--gold);
+
+  --red: var(--demon);
+  --red-bg: #3a1a2b;
+  --blue: var(--townsfolk);
+  --blue-bg: #1a2643;
+  --teal: var(--outsider);
+  --green: #7fd18a;
+  --neutral: #9fa5bf;
   --warn: #f0973a;
-  --warn-bg: #3a2710;
+  --warn-bg: #33271f;
   --warn-ink: #ffb871;
   --warn-ink-strong: #ffc58c;
-  --dead-ink: #9ea29b;
-  --dead-stripe-a: #26282b;
-  --dead-stripe-b: #2e3134;
-  --dead-line: #5f635c;
+  --night-bg: #262b4d;
+  --indigo: #5b6092;
+  --indigo-line: #8d93cc;
+  --dead-ink: #a6abc3;
+  --dead-stripe-a: #20253c;
+  --dead-stripe-b: #2a3050;
+  --dead-line: #646b91;
 
-  --ink-rgb: 236, 235, 230;
-  --paper-rgb: 18, 19, 21;
-  --surface-rgb: 28, 30, 33;
-  --on-fill-rgb: 17, 18, 20;
-  --red-rgb: 240, 114, 123;
-  --blue-rgb: 110, 174, 232;
-  --teal-rgb: 60, 192, 173;
-  --green-rgb: 99, 192, 126;
-  --amber-rgb: 227, 182, 73;
-  --gold-deep-rgb: 227, 182, 73;
-  --gold-ink-rgb: 230, 192, 99;
-  --outsider-rgb: 165, 168, 176;
+  --ink-rgb: 243, 239, 230;
+  --paper-rgb: 15, 18, 32;
+  --surface-rgb: 26, 30, 50;
+  --on-fill-rgb: 15, 18, 32;
+  --gold-rgb: 236, 187, 98;
+  --red-rgb: 245, 90, 121;
+  --blue-rgb: 141, 186, 247;
+  --teal-rgb: 101, 221, 187;
+  --green-rgb: 127, 209, 138;
+  --neutral-rgb: 159, 165, 191;
+  --amber-rgb: 236, 187, 98;
   --shadow-rgb: 0, 0, 0;
 
   --shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
-  --backdrop: rgba(0, 0, 0, 0.62);
-  --privacy-bg: rgba(6, 7, 8, 0.97);
-  --privacy-line: #43474d;
-  --hero-line: #43474d;
-  --town-sky: #201b30;
-  --town-title: #fff6e6;
-  --town-lead: #e1d7dd;
-  --town-text: white;
-  --town-line: #ffffff66;
-  --town-button: #bf2b40;
-  --town-edge: #e45966;
-  --town-hover: #9f2035;
-  --town-highlight: #ffabb0;
-  --directory-accent: var(--red);
+  --backdrop: rgba(6, 8, 18, 0.74);
+  --privacy-bg: rgba(6, 8, 18, 0.97);
+  --privacy-line: #343a5a;
+  --cover-paper: #0f1220;
+  --cover-paper-rgb: 15, 18, 32;
+  --cover-ink: #f3efe6;
+  --cover-line: #b1b6cc;
+  --cover-gold: #ecbb62;
+  --cover-on-gold: #1a1405;
 }
 /* theme-dark:end */

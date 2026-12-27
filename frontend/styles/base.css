@@ -6,8 +6,23 @@ html {
   scroll-behavior: smooth;
 }
 
+:root {
+  /* Headings only: h1, h2 and the brand. fonts.css has the characters of the site's own headings and of all role,
+     script and term names; anything else (a name the player made up) falls back to the system's serif. */
+  --font-heading: "Heading Serif", "Songti SC", "STZhongsong", SimSun, serif;
+  /* The margin left and right of the header, the pages and the footer. */
+  --page-gutter: clamp(16px, 3.5vw, 56px);
+  /* How much of the top of the screen the header takes. What sticks to the top starts here, and a heading that is
+     jumped to stops a little below. 0 on phones: there the header scrolls away. */
+  --sticky-top: 73px;
+}
+
 body {
+  /* The bar at the bottom of a phone's screen (below); 0 where there is none. What sticks to the bottom of a page
+     adds it to its own distance. */
+  --site-tabs-height: 0px;
   margin: 0;
+  padding-bottom: var(--site-tabs-height);
   color: var(--ink);
   background: var(--paper);
   font-family:
@@ -32,81 +47,288 @@ button {
   cursor: pointer;
 }
 
+/* The colour of a character type, the same everywhere: an element with data-type gets it as --role-color.
+   :where() keeps these weaker than any rule that sets its own. */
+:where([data-type="townsfolk"]) { --role-color: var(--townsfolk); }
+:where([data-type="outsider"]) { --role-color: var(--outsider); }
+:where([data-type="minion"]) { --role-color: var(--minion); }
+:where([data-type="demon"]) { --role-color: var(--demon); }
+:where([data-type="traveller"], [data-type="traveler"]) { --role-color: var(--traveller); }
+:where([data-type="fabled"]) { --role-color: var(--fabled); }
+
 textarea {
   resize: vertical;
 }
 
+/* What stands on a picture that is dark in both palettes: the first screen of the home page. The tokens take their
+   --cover-* values, so buttons and text in it need no rules of their own. */
+.on-cover {
+  --paper: var(--cover-paper);
+  --ink: var(--cover-ink);
+  --muted: var(--cover-line);
+  --gold: var(--cover-gold);
+  --on-gold: var(--cover-on-gold);
+  --gold-ink-strong: var(--cover-ink);
+  --blue: var(--cover-ink);
+  color: var(--ink);
+  background: var(--paper);
+}
+
+/* Line icons (icons.js). */
+.icon {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The header. Wide screens: one row with the name, the five entries, search and appearance, which stays at the top.
+   Phones (below): the name and appearance only, and the entries in a bar at the bottom of the screen. */
 .topbar {
   position: sticky;
   top: 0;
   z-index: 20;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  min-height: 68px;
-  padding: 12px clamp(18px, 5vw, 72px);
-  background: rgba(var(--paper-rgb), 0.92);
+  gap: 8px;
+  min-height: 73px;
+  padding: 0 var(--page-gutter);
+  background: var(--paper);
   border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(14px);
 }
 
 .brand {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 10px;
-  font-weight: 800;
-  letter-spacing: 0;
+  min-height: 44px;
+  margin-right: clamp(6px, 2.2vw, 32px);
+  font-family: var(--font-heading);
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.2;
   white-space: nowrap;
 }
 
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  color: var(--on-fill);
-  background: var(--red);
-  border: 2px solid var(--ink);
-  border-radius: 6px;
+.brand:hover {
+  color: var(--gold);
 }
 
 .nav {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: clamp(10px, 2vw, 28px);
-  color: var(--muted);
-  font-size: 15px;
+  gap: clamp(0px, 0.7vw, 10px);
 }
 
 .nav a {
-  border-bottom: 2px solid transparent;
+  display: flex;
+  align-items: center;
+  min-height: 72px;
+  padding: 3px 10px 0;
+  border-bottom: 3px solid transparent;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-/* Brand on the left, nav and the appearance toggle on the right. */
-.topbar .nav {
+.nav a:hover,
+.nav a[aria-current="page"] {
+  color: var(--gold);
+}
+
+.nav a[aria-current="page"] {
+  border-color: var(--gold);
+}
+
+.nav .icon {
+  display: none;
+}
+
+.topbar .site-search {
+  width: clamp(206px, 22vw, 320px); /* the whole placeholder */
   margin-left: auto;
 }
 
-/* 外观 (theme.js): cycles 跟随系统 → 浅色 → 深色. The icon follows the stored choice. */
+.topbar .theme-toggle {
+  color: inherit;
+  background: none;
+  border-color: transparent;
+}
+
+.topbar .theme-toggle:hover {
+  color: var(--gold);
+}
+
+.topbar .theme-toggle .icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* Only the icon is seen here; the label is for screen readers. */
+.topbar .theme-toggle-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* A game, the form for a new one, a received game and /board stand without the header; /puzzle has it, but no bar at
+   the bottom of a phone's screen (site-nav.js). */
+body.hide-site-chrome .topbar {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  :root {
+    --page-gutter: clamp(16px, 5vw, 20px);
+    --sticky-top: 0px;
+  }
+
+  /* A field reached with the keyboard stops above the bar. */
+  html {
+    scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body {
+    --site-tabs-height: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body:is(.hide-site-chrome, .hide-site-tabs) {
+    --site-tabs-height: 0px;
+  }
+
+  /* No z-index, filter or transform here: any of them would hold the fixed bar inside the header. */
+  .topbar {
+    position: static;
+    justify-content: space-between;
+    min-height: 56px;
+    padding-right: 8px;
+  }
+
+  .brand {
+    margin-right: 0;
+    font-size: 20px;
+  }
+
+  .topbar .site-search {
+    display: none;
+  }
+
+  .nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    height: var(--site-tabs-height);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+  }
+
+  .nav a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.5;
+  }
+
+  .nav a[aria-current="page"] {
+    font-weight: 700;
+  }
+
+  .nav .icon {
+    display: block;
+  }
+
+  body.hide-site-tabs .nav {
+    display: none;
+  }
+}
+
+/* The three directories of the encyclopedia (site-nav.js). */
+.wiki-tabs {
+  display: flex;
+  padding: 0 var(--page-gutter);
+  border-bottom: 1px solid var(--line);
+}
+
+.wiki-tabs a {
+  display: grid;
+  place-items: center;
+  min-width: 96px;
+  min-height: 46px;
+  padding-top: 3px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.wiki-tabs a:hover,
+.wiki-tabs a[aria-current="page"] {
+  color: var(--gold);
+}
+
+.wiki-tabs a[aria-current="page"] {
+  border-color: var(--gold);
+}
+
+/* These links reach the edges of the screen, where a ring around them would be cut off: it is drawn inside. */
+.nav a:focus-visible,
+.wiki-tabs a:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (max-width: 720px) {
+  .wiki-tabs {
+    padding: 0;
+  }
+
+  .wiki-tabs a {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* 外观 (theme.js): cycles 跟随系统 → 浅色 → 深色. The icon and the label follow the stored choice. */
 .theme-toggle {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 44px;
   min-height: 44px;
   padding: 6px 10px;
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 14px;
   font-weight: 800;
   line-height: 1;
   white-space: nowrap;
+}
+
+.theme-toggle .icon {
+  width: 20px;
+  height: 20px;
 }
 
 .theme-toggle:hover {
@@ -114,45 +336,24 @@ textarea {
 }
 
 .theme-toggle:focus-visible {
-  outline: 3px solid rgba(var(--red-rgb), 0.3);
+  outline: 3px solid rgba(var(--gold-rgb), 0.4);
   outline-offset: 2px;
 }
 
-/* The button carries all three labels; the one matching <html data-theme> shows (no data-theme counts as
-   跟随系统). The icon is drawn here rather than a glyph, so it looks the same on every font and phone:
-   自动 a half-filled circle, 浅色 a dot in a ring, 深色 a crescent. */
+/* The button carries all three icons and labels; those matching <html data-theme> show (no data-theme counts as
+   跟随系统). */
+.theme-toggle-icon,
 .theme-toggle-text {
   display: none;
 }
 
+:root:not([data-theme="light"]):not([data-theme="dark"]) .theme-toggle-icon[data-theme-label="system"],
 :root:not([data-theme="light"]):not([data-theme="dark"]) .theme-toggle-text[data-theme-label="system"],
+:root[data-theme="light"] .theme-toggle-icon[data-theme-label="light"],
 :root[data-theme="light"] .theme-toggle-text[data-theme-label="light"],
+:root[data-theme="dark"] .theme-toggle-icon[data-theme-label="dark"],
 :root[data-theme="dark"] .theme-toggle-text[data-theme-label="dark"] {
   display: inline;
-}
-
-.theme-toggle-icon {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border: 2px solid currentColor;
-  border-radius: 50%;
-  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
-}
-
-:root[data-theme="light"] .theme-toggle-icon {
-  background: radial-gradient(circle, currentColor 0 2.5px, transparent 3px);
-}
-
-:root[data-theme="dark"] .theme-toggle-icon {
-  border: 0;
-  background: transparent;
-  box-shadow: inset -4px -2px 0 0 currentColor;
-}
-
-.nav a:hover {
-  color: var(--ink);
-  border-color: var(--red);
 }
 
 main {
@@ -165,17 +366,15 @@ body.notes-route main {
   overflow: visible;
 }
 
-body.notes-route .topbar,
 body.notes-route .footer {
   display: none;
 }
-
 
 .not-found {
   display: grid;
   align-content: center;
   min-height: calc(100vh - 150px);
-  padding: clamp(42px, 8vw, 96px) clamp(18px, 5vw, 72px);
+  padding: clamp(42px, 8vw, 96px) var(--page-gutter);
 }
 
 .not-found h1 {
@@ -189,7 +388,7 @@ body.notes-route .footer {
 }
 
 .footer {
-  padding: 28px clamp(18px, 5vw, 72px);
+  padding: 28px var(--page-gutter);
   color: var(--muted);
 }
 
@@ -200,11 +399,11 @@ body.notes-route .footer {
 .footer a {
   color: var(--ink);
   font-weight: 800;
-  border-bottom: 1px solid var(--red);
+  border-bottom: 1px solid var(--gold);
 }
 
 .footer a:hover {
-  color: var(--red);
+  color: var(--gold);
 }
 
 /* 隐私政策、使用条款：单独一行，点得到。 */
@@ -220,7 +419,7 @@ body.notes-route .footer {
   min-height: 44px;
   border-bottom: 0;
   text-decoration: underline;
-  text-decoration-color: var(--red);
+  text-decoration-color: var(--gold);
   text-underline-offset: 4px;
 }
 

@@ -623,7 +623,7 @@ test("the page the server sent stays as it is: it waits for nothing and is not d
     pathname: "/roles/r001/", serverPage: "/roles/r001", html: "SERVER PAGE", respond: (url) => respond(url),
   });
   document.title = "SERVER TITLE";
-  const nav = ["scripts", "roles", "terms"].map((name) => ({ ...fakeElement("a"), dataset: { nav: name } }));
+  const nav = ["home", "wiki", "notes"].map((name) => ({ ...fakeElement("a"), dataset: { nav: name } }));
   document.querySelectorAll = (selector) => (selector === ".nav a[data-nav]" ? nav : []);
   router.startApp();
   assert.equal(app.innerHTML, "SERVER PAGE", "not replaced by 正在加载资料…");
@@ -647,6 +647,21 @@ test("the page the server sent stays as it is: it waits for nothing and is not d
   assert.match(app.innerHTML, /<h1>占卜师<\/h1>[\s\S]*选择两名玩家。/);
   assert.doesNotMatch(app.innerHTML, /详细资料暂时没取到/);
   assert.equal(requests.length, 2);
+});
+
+test("opening the home page asks for its own few rows, not for the catalog", async (t) => {
+  const homeScripts = [{ id: "s001", name: "暗流涌动", level: "入门", tags: ["推荐首局"], image: "" }];
+  const { app, requests, router, runIdle, state } = await openBrowser(t, {
+    pathname: "/",
+    respond: (url) => url === "/api/home" && { rules: [], homeScripts, counts: { roles: 3744, scripts: 919, jinxes: 1, terms: 32 } },
+  });
+  router.startApp();
+  await until(() => app.innerHTML.includes("home-hero"));
+  await runIdle();
+  assert.deepEqual(requests, ["/api/home"]);
+  assert.match(app.innerHTML, /href="\/roles" data-link>角色 <span>3744<\/span>/);
+  assert.match(app.innerHTML, /href="\/scripts\/s001" data-link>[\s\S]*暗流涌动[\s\S]*入门[\s\S]*推荐首局/);
+  assert.deepEqual([state.scripts, state.catalog.bootstrapLoaded], [[], false], "three rows are not the collection");
 });
 
 test("legal pages: the server's page stays; from a link, or from the shell offline, the browser draws the same", async (t) => {

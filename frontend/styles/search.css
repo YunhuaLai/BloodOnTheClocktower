@@ -1,0 +1,182 @@
+/* 搜索资料（site-search.js）：宽屏在页头里，结果是下拉的一块；手机上在首页，结果接在搜索框下面。 */
+
+.site-search {
+  position: relative;
+  min-width: 0;
+}
+
+.site-search-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 14px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: text;
+}
+
+.site-search-field:focus-within {
+  border-color: var(--gold);
+  outline: 2px solid var(--gold);
+  outline-offset: -1px;
+}
+
+.site-search-field .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.site-search-field input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: 16px;
+  appearance: none;
+}
+
+.site-search-field input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.site-search-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.site-search-panel[hidden] {
+  display: none;
+}
+
+.site-search-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.site-search-status:not(.visually-hidden) {
+  padding: 14px;
+}
+
+.site-search-group {
+  margin: 0;
+  padding: 12px 14px 4px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.site-search-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-search-panel ul:not(:last-child) {
+  border-bottom: 1px solid var(--line);
+}
+
+.site-search-panel a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  padding: 11px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.site-search-panel a:is(:hover, :focus-visible) {
+  background: var(--surface-3);
+}
+
+.site-search-panel a:focus-visible {
+  outline-offset: -3px;
+}
+
+.site-search-panel :is(strong, a > span) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.site-search-panel strong {
+  flex: 0 1 auto;
+  font-size: 16px;
+}
+
+.site-search-panel a > span {
+  flex: 0 1 auto;
+  color: var(--muted);
+}
+
+.site-search-panel b[data-type] {
+  color: var(--role-color);
+}
+
+.site-search-panel .site-search-all {
+  color: var(--gold);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.site-search-panel [data-search-retry] {
+  min-height: 44px;
+  margin: 0 14px 14px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.site-search--header .site-search-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(440px, 100vw - 32px);
+  max-height: min(72vh, 640px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: var(--shadow);
+}
+
+.site-search--home {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .site-search--home {
+    display: block;
+    padding: 18px 0 8px;
+  }
+
+  .site-search--home .site-search-field {
+    min-height: 50px;
+  }
+
+  .site-search--home .site-search-field .icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .site-search--home .site-search-panel {
+    margin-top: 8px;
+  }
+
+  /* While searching the box moves to the top of the screen; without a screenful below it, it could not. */
+  .site-search--home.is-open {
+    min-height: 100vh;
+  }
+}

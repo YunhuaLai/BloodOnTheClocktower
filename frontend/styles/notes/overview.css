@@ -10,15 +10,6 @@
   gap: 6px;
 }
 
-/* Inside the notes pages red means destructive, so neutral buttons do not turn red on hover / sticky touch hover. */
-.notes-game-meta-actions .secondary-link:hover,
-.notes-home-actions .secondary-link:hover,
-.notes-saved-bulk-actions .secondary-link:hover {
-  color: var(--ink);
-  background: var(--surface-3);
-  border-color: var(--ink);
-}
-
 /* 删除性质的按钮（批量删除、清理旧版副本）：红字红框，hover 时整块变红。 */
 .notes-saved-bulk-actions .secondary-link.danger,
 .notes-cloud-actions .secondary-link.danger {
@@ -124,8 +115,8 @@
 }
 
 .notes-overview-claim-input:focus {
-  border-color: var(--red);
-  box-shadow: 0 0 0 3px rgba(var(--red-rgb), 0.14);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(var(--gold-rgb), 0.24);
   outline: none;
 }
 
@@ -209,9 +200,9 @@
   display: inline-flex;
   margin-left: 4px;
   padding: 2px 5px;
-  color: var(--red);
-  background: rgba(var(--red-rgb), 0.08);
-  border: 1px solid rgba(var(--red-rgb), 0.22);
+  color: var(--gold);
+  background: rgba(var(--amber-rgb), 0.12);
+  border: 1px solid rgba(var(--gold-rgb), 0.35);
   border-radius: 999px;
   font-size: 9px;
   vertical-align: middle;
@@ -301,7 +292,7 @@
 }
 
 .notes-world-card--fragile {
-  border-color: rgba(var(--gold-deep-rgb), 0.42);
+  border-color: rgba(var(--gold-rgb), 0.45);
 }
 
 .notes-world-card--conspiracy {
@@ -338,7 +329,7 @@
 }
 
 .notes-world-card-head em {
-  color: var(--red);
+  color: var(--gold);
 }
 
 .notes-world-team {
@@ -400,8 +391,8 @@
   display: grid;
   gap: 6px;
   padding: 8px;
-  background: rgba(var(--red-rgb), 0.05);
-  border: 1px solid rgba(var(--red-rgb), 0.18);
+  background: rgba(var(--amber-rgb), 0.08);
+  border: 1px solid rgba(var(--gold-rgb), 0.3);
   border-radius: 8px;
 }
 
@@ -431,7 +422,7 @@
 
 /* Analysis summary: per-seat shares among feasible worlds (summary.js), hypotheses, notices. */
 .notes-world-card--infeasible {
-  background: var(--red-bg-faint);
+  background: var(--red-bg);
   border-color: rgba(var(--red-rgb), 0.5);
   border-style: dashed;
 }
@@ -674,7 +665,7 @@
 .evidence-map-link { stroke: var(--blue); stroke-width: 2; }
 .evidence-map-link.is-warning { stroke: var(--red); stroke-dasharray: 5 3; }
 .evidence-map-seat { fill: var(--blue); }
-.evidence-map-seat.is-selected { fill: var(--red); }
+.evidence-map-seat.is-selected { fill: var(--gold); }
 .evidence-map-seat-label { fill: var(--on-fill); font-size: 14px; text-anchor: middle; }
 .evidence-map-diff {
   display: grid;

@@ -11,10 +11,9 @@
 .teams :is(.primary-link,.secondary-link) {
   display: inline-flex; align-items: center; justify-content: center;
   border-radius: 10px; padding: 10px 14px; min-height: 42px; margin: 0;
-  font: inherit; font-size: 14px; border: 1px solid var(--line); cursor: pointer;
-  color: var(--ink); background: var(--surface); text-decoration: none;
+  font: inherit; font-size: 14px; cursor: pointer; text-decoration: none;
 }
-.teams .primary-link { background: var(--ink); color: var(--on-fill); }
+.teams .secondary-link { background: var(--surface); }
 .team-body,.team-card,.team-grid,.team-form,.team-counts,.team-filters,.teams label {
   display: grid; gap: 14px; min-width: 0;
 }
@@ -48,7 +47,7 @@
 .team-panel .team-member { margin-top: 0; }
 .team-ballot { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-top: 10px; }
 .teams .team-row > span { min-width: 0; }
-.teams [role=status]:not(:empty) { position: sticky; bottom: 88px; z-index: 1; }
+.teams [role=status]:not(:empty) { position: sticky; bottom: calc(var(--site-tabs-height) + 16px); z-index: 1; }
 .teams nav.team-row { gap: 6px; }
 .teams .team-check { display: flex; align-items: center; }
 .teams .team-check input { width: auto; }
