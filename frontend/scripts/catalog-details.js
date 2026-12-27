@@ -1,5 +1,5 @@
 import { renderFavoriteButton } from "./catalog-favorites.js";
-import { abilityBlock, cleanText, getJinxesForRole, getJinxesForScript, getJinxRequiredRoleIds, getJinxRoleLabel, getMeaningfulText, getRoleById, getRoleOverview, getScriptById, getScriptLevelLabel, getScriptRoleIds, getScriptsForRole, getTermById, lineBreakTagPattern, renderKeywordLinks, renderLinkRows, sortScriptRoles } from "./catalog-helpers.js";
+import { abilityBlock, cleanText, getJinxesForRole, getJinxesForScript, getJinxRequiredRoleIds, getJinxRoleLabel, getMeaningfulText, getRoleById, getRoleOverview, getRoleTypeLabel, getScriptById, getScriptLevelLabel, getScriptRoleIds, getScriptsForRole, getShownRoleType, getTermById, lineBreakTagPattern, renderKeywordLinks, renderLinkRows, sortScriptRoles } from "./catalog-helpers.js";
 import { isPublishedScript, isRoleInPublishedScript } from "./catalog-indexes.js";
 import { renderBackLink, renderRoleNameGroup } from "./catalog-layout.js";
 import { setPageMeta } from "./page-head.js";
@@ -53,7 +53,7 @@ function getScriptRoles(script, catalog) {
 function getTypeCountText(roles) {
   return roleTypeOrder
     .map((type) => {
-      const count = roles.filter((role) => role.type === type).length;
+      const count = roles.filter((role) => getShownRoleType(role) === type).length;
       return count ? `${count} ${typeLabels[type] || type}` : "";
     })
     .filter(Boolean)
@@ -123,22 +123,16 @@ function renderNightPanel({ night, title, emptyText }, script, catalog) {
       </section>`;
 }
 
+// The colour of the name is the role's type; screen readers get it as a word.
 function renderNightRow(role, position, night) {
   const paragraphs = getNightReminder(role, night);
   return `
-          <li data-type="${escapeHtml(role.type)}">
+          <li data-type="${escapeHtml(getShownRoleType(role))}">
             <span class="night-position">${position}</span>
             <a href="${escapeHtml(detailPath("roles", role.id))}" data-link>${escapeHtml(role.name)}</a>
+            <span class="visually-hidden">${escapeHtml(getRoleTypeLabel(role))}</span>
             ${paragraphs.length ? `<div>${paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("")}</div>` : ""}
           </li>`;
-}
-
-function roleMatchesGroup(role, type) {
-  if (type === "traveller") {
-    return role.type === "traveller" || role.type === "traveler";
-  }
-
-  return role.type === type;
 }
 
 // Under the name that was clicked: what the role does, and the way to its page.
@@ -147,8 +141,12 @@ function renderRoleBox(role) {
 }
 
 function renderScriptRoleGroups(roles) {
+  if (!roles.length) {
+    return '<p class="script-note">0 个已录入角色</p>';
+  }
+
   return scriptRoleGroupTypes
-    .map((type) => ({ type, roles: roles.filter((role) => roleMatchesGroup(role, type)) }))
+    .map((type) => ({ type, roles: roles.filter((role) => getShownRoleType(role) === type) }))
     .filter((group) => group.roles.length)
     .map(({ type, roles }) => renderRoleNameGroup({ type, roles, name: "script", heading: "h3", renderBox: renderRoleBox }))
     .join("");
@@ -242,7 +240,7 @@ function buildScriptPage(id, catalog, detailsMissing) {
   });
   // Both are on the page twice, of which catalog-detail.css shows one: below the name and beside it on a wide screen;
   // in 介绍 and at the bottom of the screen on a phone.
-  const line = `<p class="detail-line"><b>${escapeHtml(getScriptLevelLabel(script))}</b> ${englishName ? `<span lang="en">${escapeHtml(englishName)}</span> ` : ""}${escapeHtml(intro)}</p>`;
+  const line = `<p class="detail-line"><b>${escapeHtml(getScriptLevelLabel(script))}</b> <span>${roles.length} 个角色</span> ${englishName ? `<span lang="en">${escapeHtml(englishName)}</span> ` : ""}${escapeHtml(intro)}</p>`;
   const createLink = `<a class="primary-link script-create" href="/notes?create=1&amp;script=${escapeHtml(encodeURIComponent(script.id))}" data-link>用这个板子开一局</a>`;
   const html = `
     <article class="detail script-page">
@@ -346,7 +344,7 @@ function renderRoleJinx({ jinx, partners }) {
             ${
               partners.length
                 ? partners
-                    .map((partner) => `<a href="${escapeHtml(detailPath("roles", partner.id))}" data-link data-type="${escapeHtml(partner.type)}">${escapeHtml(partner.name)}</a>`)
+                    .map((partner) => `<a href="${escapeHtml(detailPath("roles", partner.id))}" data-link data-type="${escapeHtml(getShownRoleType(partner))}">${escapeHtml(partner.name)}</a>`)
                     .join("")
                 : `<strong>${escapeHtml(jinx.name || "相克规则")}</strong>`
             }${others.length ? ` <small>另有：${escapeHtml(others.join("、"))}</small>` : ""}
@@ -406,14 +404,14 @@ function buildRolePage(id, catalog, detailsMissing) {
   const ownOverview = overview === getRoleOverview(role, catalog) ? "" : overview;
   // What only the role's own YAML has (backend/data/catalog.js), and what is empty, is left out.
   const html = `
-    <article class="detail role-page" data-type="${escapeHtml(role.type)}">
+    <article class="detail role-page" data-type="${escapeHtml(getShownRoleType(role))}">
       <header class="detail-head">
         ${renderBackLink("/roles", "角色目录")}
         <div class="detail-title">
           <span class="role-token" aria-hidden="true">${escapeHtml(getInitial(role.name))}</span>
           <div>
             ${renderTitle(role.name)}
-            <p class="detail-line"><b>${escapeHtml(typeLabels[role.type] || role.type)}</b>${englishName ? ` <span class="role-english-name" lang="en">${escapeHtml(englishName)}</span>` : ""}</p>
+            <p class="detail-line"><b>${escapeHtml(getRoleTypeLabel(role))}</b>${englishName ? ` <span class="role-english-name" lang="en">${escapeHtml(englishName)}</span>` : ""}</p>
           </div>
         </div>
         ${renderFavoriteButton("role", role)}

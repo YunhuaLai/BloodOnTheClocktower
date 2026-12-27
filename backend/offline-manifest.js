@@ -55,6 +55,8 @@ const AUDIO_EXTENSIONS = new Set([".m4a", ".mp3", ".ogg", ".wav"]);
 // The characters of the app's own headings, digits and letters. The other files of the font hold the characters of
 // role and script names; those are cached when a page uses them.
 const UI_FONT = "assets/fonts/heading-ui.woff2";
+// The addresses of all of them, as the stylesheets name them: the worker removes any other when it installs.
+const FONT_URL = /url\(["']?(\/assets\/fonts\/[^"')]+)/g;
 
 // The Service Worker's own source: served at /sw.js with the manifest prepended, never precached (a
 // worker caching itself would only keep an update from being noticed).
@@ -183,6 +185,9 @@ function buildManifest(frontendDir, files, signature, assets = []) {
       path: relativePath,
       hash: sha256(fs.readFileSync(absolutePath)).slice(0, 16),
     })),
+    fonts: relativePaths
+      .filter((relativePath) => relativePath.endsWith(".css"))
+      .flatMap((relativePath) => [...sources.get(relativePath).matchAll(FONT_URL)].map(([, url]) => url)),
     hashes,
     signature,
     swSource,
@@ -411,6 +416,7 @@ function renderServiceWorkerScript(manifest) {
     data: OFFLINE_DATA_URLS,
     catalog: OFFLINE_CATALOG_URLS,
     assets: (manifest.assets || []).map((asset) => ({ url: installAssetUrl(asset), hash: asset.hash })),
+    fonts: manifest.fonts || [],
     appHeader: { name: APP_RESPONSE_HEADER, value: APP_RESPONSE_HEADER_VALUE },
   };
   return `self.__BOTC_OFFLINE__ = ${JSON.stringify(payload)};\n${manifest.swSource}`;

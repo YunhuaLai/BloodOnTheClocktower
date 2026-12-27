@@ -519,3 +519,15 @@ body.notes-route .footer {
   font-size: 16px;
   pointer-events: none;
 }
+
+/* On paper: no header (on a phone the bar at the bottom of the screen is inside it) and no links to other pages. */
+@media print {
+  body {
+    --site-tabs-height: 0px;
+  }
+
+  .topbar,
+  .footer-links {
+    display: none;
+  }
+}
