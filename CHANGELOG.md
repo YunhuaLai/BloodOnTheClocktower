@@ -35,6 +35,7 @@
 - 页头的搜索框，改完字马上按回车，打开的是新搜的第一条，不再是上一次的结果；资料还没加载完时，等加载完再打开。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 - 更新标题字体以后，设备上存着的旧字体会删掉，不再一直占着地方。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 - 登录以后，手机底部导航里「我的」的图标不再消失。[#196](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/196)
+- 隐私政策里跳到某一节的链接，网络慢时也马上有反应；断网时点它，正文不会变成报错。[#196](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/196)
 
 ## 2026-12-26
 
