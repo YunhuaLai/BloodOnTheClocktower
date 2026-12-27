@@ -3,7 +3,7 @@
 // 玩家建对局、换座后更新、再点一次打开原来的，登录着账号的手机，和小队对局。从仓库根目录运行，先 npm run build。
 //   node scripts/check-room-tells-live.mjs [存放截图的目录]
 import assert from "node:assert/strict";
-import { badge, button, claim, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, requests, says, seatSays, shoot, step, swap } from "./lib/room-live.mjs";
+import { badge, button, claim, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, requests, says, seatSays, shoot, step, swap, tab } from "./lib/room-live.mjs";
 
 const [SEATS, LETTERS, TELLS] = ["20261224000000_room_seats.sql", "20261225000000_room_letters.sql", "20261226000000_room_notes_tells.sql"];
 const HOST = 1, MEMBERS = [11, 12, 13, 14, 15];
@@ -33,13 +33,14 @@ const inGame = (page, run, arg = null) => page.evaluate(`(async () => {
 
 /** 走到夜间向导里某一步，写下要告诉他的话（不写就用自动带出的）。 */
 async function goTo(page, name, text) {
-  if (await page.getByRole("tab", { name: "说书人" }).count()) await page.getByRole("tab", { name: "说书人" }).first().click();
+  if (!(await guide(page).isVisible())) await tab(page, "storyteller");
   await guide(page).waitFor();
   await page.waitForTimeout(600); // 刚关掉核对框，连点也不算
   await guide(page).evaluate((root, name) => {
     [...root.querySelectorAll('[data-notes-action="guide-jump"][data-step]')].find((item) => item.textContent.includes(name) && item.classList.contains("story-guide-step")).click();
   }, name);
-  await guide(page).locator("h3").filter({ hasText: name }).waitFor();
+  // 步骤列表里写「1号 共情者」，标题里写「1 号共情者」。
+  await guide(page).locator("h2").filter({ hasText: new RegExp([...name.replace(/\s/g, "")].join("\\s*")) }).waitFor();
   await page.waitForTimeout(600); // 刚换过画面，连点不算
   if (text === undefined) return;
   // 只选目标的能力，「告知玩家」是收起来的

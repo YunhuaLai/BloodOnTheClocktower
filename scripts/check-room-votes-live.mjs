@@ -59,7 +59,7 @@ async function raise(page, title) {
 /** 说书人手动记一条提名和投票。 */
 async function write(page, from, to, voters = []) {
   await settled(page);
-  await page.locator('.notes-day-record-panel [data-notes-action="add-nomination"]').last().click();
+  await page.locator('[data-notes-action="add-nomination"]:not([data-nominee-seat]):visible').last().click();
   await page.locator('[data-nomination-field="nominatorSeat"]').last().selectOption(String(from));
   await page.locator('[data-nomination-field="nomineeSeat"]').last().selectOption(String(to));
   for (const seat of voters) await page.locator(`[data-voter-seat="${seat}"]`).last().evaluate((box) => box.click());
@@ -75,12 +75,14 @@ async function cut(page, what = /^https:/) {
   return () => page.unroute(what);
 }
 /** 滑到最容易被悬浮的东西盖住的高度，这里的每个按钮还是点得到。 */
-const uncovered = (page) => page.evaluate(() => [...document.querySelectorAll("[data-room-votes] button")].flatMap((button) => [560, 620, 660, 690].flatMap((height) => {
+const uncovered = (page) => page.evaluate(() => [...document.querySelectorAll("[data-room-votes] button")].flatMap((button) => [136, 76, 36, 6].flatMap((above) => {
+  const foot = Math.min(...[...document.querySelectorAll(".notes-dock")].map((dock) => dock.getBoundingClientRect().top)); // 底部那一条的上沿
+  const height = foot - above;
   const before = button.getBoundingClientRect();
   window.scrollBy({ top: before.top + before.height / 2 - height, behavior: "instant" });
   const { left, right, top, bottom } = button.getBoundingClientRect();
   const y = (top + bottom) / 2;
-  if (y < 200 || y > 695) return []; // 滑不到那里
+  if (y < 200 || y > foot - 1) return []; // 滑不到那里
   return [left + 4, (left + right) / 2, right - 4].filter((x) => !button.contains(document.elementFromPoint(x, y))).map((x) => `${button.textContent} ${Math.round(x)},${Math.round(y)}`);
 })));
 const sync = (page) => page.evaluate(async () => {
@@ -274,7 +276,8 @@ await live(SEATS, async (origin) => {
   const undo = () => st.evaluate(() => document.querySelector('[data-notes-action="undo"]').click());
   await undo();
   assert.deepEqual(await lines(st), ["1→5:"]);
-  await st.evaluate(() => document.querySelector('[data-notes-action="redo"]').click());
+  await st.locator('[data-notes-action="open-menu"][data-menu="more"]').click(); // 「重做」在「更多」里
+  await st.locator('[data-notes-action="redo"]').click();
   assert.deepEqual(await lines(st), ["1→5:1,3,4,5"]);
 
   // 流放：旅行者；举手时说书人刷新页面、又换了座位，票跟着人走
@@ -305,7 +308,7 @@ await live(SEATS, async (origin) => {
   step("流放、撤销和重做、刷新后接着核对、换座后跟着人走");
 
   // 释放座位：旧的手不算到新来的人头上
-  await st.locator('[data-notes-action="add-nomination"]').first().click();
+  await st.locator('[data-notes-action="add-nomination"]:not([data-nominee-seat]):visible').last().click();
   await st.locator('[data-nomination-field="nominatorSeat"]').last().selectOption("4");
   await st.locator('[data-nomination-field="nomineeSeat"]').last().selectOption("6");
   // 先误点一次入夜，再撤销：手机提名真的停了，和说书人看到的一样；入夜前等着确认的还在，两边都写着
@@ -315,7 +318,7 @@ await live(SEATS, async (origin) => {
   await raise(phones[2], "4 号 丁 提名 6 号 己");
   await says(chip(st, 2), "举手");
   await tab(st, "storyteller");
-  await st.locator('[data-notes-action="begin-night"]').first().click();
+  await st.locator('[data-notes-action="begin-night"]:visible').first().click();
   await votes(phoneA).waitFor({ state: "hidden" });
   await st.waitForTimeout(3000);
   await undo();
@@ -349,7 +352,7 @@ await live(SEATS, async (origin) => {
   // 入夜：没记入的自动取消，手机上收起来；第二天默认关着
   await tab(st, "storyteller");
   await says(st.locator('[data-room-votes="note"]'), "手机举手还没记入");
-  await st.locator('[data-notes-action="begin-night"]').first().click();
+  await st.locator('[data-notes-action="begin-night"]:visible').first().click();
   await votes(late).waitFor({ state: "hidden" });
   await votes(phoneA).waitFor({ state: "hidden" });
   const ballots = await query(null, "select state from room_private.ballots order by opened");

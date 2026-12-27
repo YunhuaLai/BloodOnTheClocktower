@@ -78,7 +78,7 @@ await live(MIGRATION, async (origin) => {
   assert.equal(await button(st, "给大家发身份").isVisible(), false);
   await st.locator('dialog.room-panel [aria-label^="1 号 · 甲，"]').click();
   assert.equal(await seatBox(st).getByRole("button", { name: "发身份" }).isVisible(), false);
-  assert.equal(await seatBox(st).getByText("身份").count(), 0);
+  assert.doesNotMatch(await seatBox(st).innerText(), /身份|重发|撤回/);
   await seatBox(st).getByRole("button", { name: "返回多人房间" }).click();
   assert.equal(await phoneA.locator("[data-letter]").isVisible(), false);
   step("只有座位的迁移：没有发身份的入口，别的照常");
