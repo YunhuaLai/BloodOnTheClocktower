@@ -20,6 +20,10 @@
 ## 后台设置
 
 - [Google Auth Platform](https://console.cloud.google.com/auth/overview)：Web application 类型的客户端，Authorized redirect URI 是 `https://njgcbpadnunvonouatiy.supabase.co/auth/v1/callback`。受众（Audience）要是 External 并已发布，不然只有测试名单里的人能登录
+- Google Auth Platform 的 [Branding](https://console.cloud.google.com/auth/branding) 页填三个网址，要和首页页脚里的链接一致：
+  - Application home page：`https://botc-encyclopedia.vercel.app`
+  - Application privacy policy link：`https://botc-encyclopedia.vercel.app/privacy`
+  - Application terms of service link：`https://botc-encyclopedia.vercel.app/terms-of-service`
 - Supabase「Authentication → Providers → Google」：填 Client ID 和 Client Secret。密钥只放在后台，不写进代码、日志或环境变量
 - Supabase「Authentication → URL Configuration」：每个站点把 `https://<域名>/notes` 加进 Redirect URLs，不要用通配整个托管域名的写法。不在名单里的站点，登录后会跳到 Site URL，邮件里的登录链接也一样
 
@@ -42,12 +46,12 @@ curl -s -o /dev/null -w '%{redirect_url}\n' "$SB/auth/v1/callback?error=access_d
 迁移是 `supabase/migrations/20261230000000_account_deletion.sql`，依赖前面全部迁移，在 SQL Editor 里手动执行，可以重复执行。没执行时点「删除账号」只会提示云端还没有开放，其他功能不受影响。这份迁移最早的写法没有冷静期，调用就立刻删除；执行过那一版的话要再执行一次现在的，它会把旧函数去掉。
 
 - `account_deletion(op)`：`look` 只看，`request` 申请，`cancel` 撤销。申请只在 `player_private.deletions` 里记一行到期时间，重复申请不会往后推。扫码认领座位的匿名会话不能用
-- **冷静期多长只写在 `player_private.deletion_due()` 里**，要改成 30 天就新开一份迁移改那里的 `14 days`，已经申请的还按原来的日子。到期时间对齐到 20:10（UTC），每天的清理任务在 20:17，页面上只写日期，写哪天就是哪天删；两个时间要一起改
+- **冷静期多长只写在 `player_private.deletion_due()` 里**，要改成 30 天就新开一份迁移改那里的 `14 days`，隐私政策里的天数一起改，已经申请的还按原来的日子。到期时间对齐到 20:10（UTC），每天的清理任务在 20:17，页面上只写日期，写哪天就是哪天删；两个时间要一起改
 - `purge_deleted_accounts()`：清理任务 `accounts-purge-deleted` 每天调用它。先以那个账号的身份从报了名、还没开始的小队里退出，候补才会递补，房主也收得到消息；再删 `auth.users` 里的那一行，其余的表靠外键级联。一个删不掉不影响别的，明天再试
 - **以后新建的表引用 `auth.users` 必须写 `on delete cascade`**，不然到期时会删不掉；不用外键、只存着用户 ID 的表要在清理函数里自己删
 - 会影响到别人的：他当说书人的场次一起删，别人小队里记的胜负和复盘也没了；别人收件箱里带着他昵称的通知不会一起删，满 60 天后，对方收到新通知时才清掉
 - `account_gone(account)`：只回答这个 ID 的账号还在不在，没登录也能问，给设备分清「登录过期」和「账号没了」。执行的角色必须看得全 `auth.users`，不然还在的账号也会答「不在了」，迁移开头会检查
-- Supabase 自己的日志和数据库备份不归这些函数管，按它的保留期过期
+- Supabase 自己的日志和数据库备份不归这些函数管，按它的保留期过期。「Authentication → Audit Logs」里要是开着「Write audit logs to the database」，`auth.audit_log_entries` 里还会留着这个账号的登录记录
 
 执行后确认清理任务登记上了，应该有一行：
 
@@ -81,6 +85,12 @@ select public.account_gone(id) from auth.users limit 1;
 - 没处理完的同步冲突，云端那一版也搬成一局，标题带「（冲突副本）」；云端的已经删了，这是最后一份
 - 清理会删掉键名里带这个用户 ID 的所有本机数据，所以只认完整的 UUID。新增按账号存的本机数据时，键名里要带用户 ID
 - 同一个邮箱以后再登录是一个新账号，用户 ID 不同，读不到旧空间
+
+### 写给用户看的
+
+隐私政策（`/privacy#delete-account`，正文在 `frontend/scripts/legal-pages.js`）写着怎么申请、保留几天、谁看得到、删掉什么、什么不会跟着消失，也写了退出登录的设备会去问账号还在不在，和登录不进去的账号不能代为删除。改了这里的做法要一起改，天数和按钮名由 `tests/legal-pages.test.js` 对照。
+
+有人在 GitHub Issues 里要求删除账号时，请对方登录后自己申请。公开的 Issue 确认不了账号是谁的，不要照里面写的邮箱去后台删。对方写了邮箱的，删掉整条 Issue，请他重新开（编辑过的 Issue 还能看到旧内容）。
 
 ### 检查
 

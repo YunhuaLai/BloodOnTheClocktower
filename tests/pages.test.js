@@ -165,6 +165,29 @@ test("detail pages come with their text: name, ability, scripts, jinxes, links",
   }
 });
 
+test("隐私政策 and 使用条款 come with their text and may be indexed; /terms is still the term index", async () => {
+  for (const [address, title, text] of [
+    ["/privacy", "隐私政策", /账号和云端的内容可以自己删除，不用联系站长/],
+    ["/terms-of-service", "使用条款", /不是《血染钟楼》的官方网站/],
+  ]) {
+    const { status, text: page } = await get(address);
+    const head = readHead(page);
+    assert.equal(status, 200, address);
+    assert.deepEqual([head.title, head.canonical, head.robots], [`${title} · 血染钟楼对局房间`, `http://site.example${address}`, undefined]);
+    assert.ok(readApp(page).startsWith(`<main id="app" data-server-page="${address}">`), address);
+    assert.match(readApp(page), new RegExp(`<h1>${title}</h1>`));
+    assert.match(readApp(page), text);
+    assert.match(readApp(page), /更新日期：<time datetime="\d{4}-\d\d-\d\d">/);
+    assert.ok(!/<script|\s(?:style|on\w+)=/i.test(readApp(page)), `${address}: nothing inline`);
+  }
+  assert.match(readHead((await get("/terms")).text).title, /^术语目录/);
+  // Google reads the home page's HTML and looks for the address given on the consent screen.
+  const home = (await get("/")).text;
+  for (const link of ['<a href="/privacy" data-link>隐私政策</a>', '<a href="/terms-of-service" data-link>使用条款</a>']) {
+    assert.ok(home.slice(home.indexOf("<footer")).includes(link), link);
+  }
+});
+
 test("names and texts from the library are escaped everywhere", async () => {
   const { text } = await get("/roles/r002");
   const head = readHead(text);
@@ -281,7 +304,7 @@ test("the sitemap lists exactly the pages without noindex, robots.txt points to 
   assert.match(headers["content-type"], /^application\/xml/);
   assert.deepEqual(
     listed.sort(),
-    ["/", "/puzzle", "/roles", "/roles/r001", "/roles/r002", "/roles/r004", "/scripts", "/scripts/s001", "/terms", "/terms/day"]
+    ["/", "/privacy", "/puzzle", "/roles", "/roles/r001", "/roles/r002", "/roles/r004", "/scripts", "/scripts/s001", "/terms", "/terms-of-service", "/terms/day"]
       .map((address) => `http://site.example${address}`),
   );
   for (const address of listed) {
@@ -624,6 +647,21 @@ test("the page the server sent stays as it is: it waits for nothing and is not d
   assert.match(app.innerHTML, /<h1>占卜师<\/h1>[\s\S]*选择两名玩家。/);
   assert.doesNotMatch(app.innerHTML, /详细资料暂时没取到/);
   assert.equal(requests.length, 2);
+});
+
+test("legal pages: the server's page stays; from a link, or from the shell offline, the browser draws the same", async (t) => {
+  const { app, location, requests, router } = await openBrowser(t, { pathname: "/privacy", serverPage: "/privacy", html: "SERVER PAGE" });
+  router.startApp();
+  await settle();
+  assert.equal(app.innerHTML, "SERVER PAGE");
+  for (const [address, title] of [["/terms-of-service", "使用条款"], ["/privacy", "隐私政策"]]) {
+    location.pathname = address;
+    await router.renderRoute();
+    const { text } = await get(address);
+    assert.equal(`<main id="app" data-server-page="${address}">${app.innerHTML}`, readApp(text));
+    assert.equal(document.title, `${title} · 血染钟楼对局房间`);
+  }
+  assert.deepEqual(requests, [], "no data to wait for");
 });
 
 test("data-saver mode: the item is fetched, the notes page is not", async (t) => {

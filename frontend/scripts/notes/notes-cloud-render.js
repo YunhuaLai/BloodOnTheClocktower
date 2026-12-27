@@ -326,6 +326,7 @@ function renderSignedOut(cloud) {
     ${form}
     ${renderMessage(cloud)}
     ${renderOwnershipChoices(cloud)}
+    <p class="notes-cloud-legal">登录前可以先看：<a href="/privacy" data-link>隐私政策</a><a href="/terms-of-service" data-link>使用条款</a></p>
   `;
 }
 

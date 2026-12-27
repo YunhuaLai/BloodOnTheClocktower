@@ -205,6 +205,8 @@ test("按钮只在云端开着、浏览器也能用时出现；没问到下次�
   assert.equal(button(page), false);
   device.settingsFail = false;
   assert.match(page.render.renderCloudPanel(), /data-google-login><\/div>/);
+  // 隐私政策和使用条款是卡片自己的一行，不在后补的按钮位置里：补按钮时不重画正在填的邮箱。
+  assert.match(page.render.renderCloudPanel(), /data-google-login><\/div>[\s\S]*<a href="\/privacy" data-link>隐私政策<\/a><a href="\/terms-of-service" data-link>使用条款<\/a>/);
   page.cloud.setCloudDraft("email", "ab");
   let redraws = 0;
   page.cloud.onCloudChange(() => { redraws += 1; });

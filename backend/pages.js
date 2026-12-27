@@ -5,7 +5,8 @@
 // - frontend/scripts/page-meta.js: titles, descriptions, canonical addresses, noindex;
 // - frontend/scripts/catalog-details.js: the detail and not-found pages. They come with all their text, for
 //   search engines, link previews and the first paint, and the browser keeps them as they are (keepServerPage in
-//   router.js).
+//   router.js);
+// - frontend/scripts/legal-pages.js: 隐私政策 and 使用条款, sent complete in the same way.
 //
 // None of this goes into the copy of the shell that the Service Worker stores (/v/<version>/index.html): that one
 // is opened offline for every address and has to stay neutral.
@@ -22,7 +23,8 @@ function loadPageModules() {
       import("../frontend/scripts/catalog-details.js"),
       import("../frontend/scripts/catalog-format.js"),
       import("../frontend/scripts/utils.js"),
-    ]).then(([routes, meta, details, format, utils]) => ({ ...routes, ...meta, ...details, format, ...utils }));
+      import("../frontend/scripts/legal-pages.js"),
+    ]).then(([routes, meta, details, format, utils, legal]) => ({ ...routes, ...meta, ...details, format, ...utils, ...legal }));
     modulesPromise.catch(() => {
       modulesPromise = null;
     });
@@ -43,7 +45,8 @@ async function buildPage(pathname, search = "") {
 
   const catalog = route.page === "detail" ? getPageCatalog(modules.format) : null;
   if (!catalog) {
-    return { status: 200, path: route.path, meta: modules.getPageMeta(route, search), html: "" };
+    // Empty for all but the legal pages, which need no data.
+    return { status: 200, path: route.path, meta: modules.getPageMeta(route, search), html: modules.buildLegalPage(route.page) };
   }
   const { html, meta, found } = modules.buildDetailPage(route.kind, route.id, catalog);
   return { status: found ? 200 : 404, path: route.path, html, meta };
@@ -74,8 +77,8 @@ async function renderPage(shellHtml, { meta, html, path }, origin) {
 }
 
 /**
- * sitemap.xml: the index pages, the published scripts, the roles in them and the terms, that is every page of
- * the encyclopedia without noindex. null when there is no built data.
+ * sitemap.xml: the index pages, the published scripts, the roles in them and the terms, that is every page
+ * without noindex. null when there is no built data.
  */
 async function buildSitemap(origin) {
   const modules = await loadPageModules();

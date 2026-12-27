@@ -27,7 +27,7 @@ import { ensureNotesState, flushNotesState } from "./notes-state.js";
 import { saveCatalogForOffline } from "./offline-data.js";
 import { setPageMeta } from "./page-head.js";
 import { getPageMeta } from "./page-meta.js";
-import { matchRoute } from "./page-routes.js";
+import { LEGAL_PAGES, matchRoute } from "./page-routes.js";
 import { redrawInPlace } from "./redraw-in-place.js";
 import { watchScriptImages } from "./script-image.js";
 import { app, state } from "./state.js";
@@ -253,6 +253,27 @@ async function drawRoute(isCurrentRender) {
     closeRoute = puzzle.mountPuzzle(app);
     return;
   }
+  // 隐私政策 and 使用条款. The server sends them complete (keepServerPage); this is for links inside the app and
+  // for the shell opened offline.
+  if (LEGAL_PAGES.includes(route.page)) {
+    let legal;
+    try {
+      legal = await import("./legal-pages.js");
+    } catch (error) {
+      console.error(error);
+      if (isCurrentRender()) {
+        reportCaught(error);
+        showMeta();
+        renderModuleLoadError(route.page === "privacy" ? "隐私政策" : "使用条款", "已保存的对局", route.path);
+      }
+      return;
+    }
+    if (!isCurrentRender()) return;
+    showMeta();
+    app.innerHTML = legal.buildLegalPage(route.page);
+    scrollToHash();
+    return;
+  }
   if (route.page === "home") {
     await loadHomeCatalog();
     if (!isCurrentRender()) return;
@@ -328,7 +349,7 @@ function navigateTo(url) {
   renderRoute().catch(showLoadError).finally(releaseKeyboard);
 }
 
-// The server sends detail pages and not-found pages complete (backend/pages.js): #app then names the page it
+// The server sends detail pages, legal pages and not-found pages complete (backend/pages.js): #app then names the page it
 // holds. It was drawn by the same functions as here from the same data, so it stays as it is: nothing to wait for,
 // nothing to draw again. Its item is fetched once the browser is idle, for when the reader comes back to it from
 // another page; a few KB, so in data-saver mode too. The copy of the shell that the Service Worker opens offline

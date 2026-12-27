@@ -239,6 +239,14 @@ try {
   assert.ok(paths.length>5);
   for(const {name,config} of paths) assert.match(config||"",/search_path=(""|.*, pg_temp)$/,name);
 
+  // 隐私政策写着：删除账号，小队、车队、报名、通知、资料、好友和房间都一起删掉。
+  await db.exec("reset role; begin; delete from auth.users;");
+  const owned=await sql(`select table_schema||'.'||table_name name from information_schema.tables
+    where table_type='BASE TABLE' and (table_schema in ('team_private','player_private') or table_name in ('notes_rooms','notes_seats','notes_profiles'))`);
+  assert.ok(owned.length>=12);
+  for(const {name} of owned) assert.equal((await sql(`select count(*)::int n from ${name}`))[0].n,0,name);
+  await db.exec("rollback");
+
   // 回滚语句（docs/teams.md）能恢复到旧接口。
   const rollback=fs.readFileSync("docs/teams.md","utf8").match(/<!-- rollback:social_limits -->\s*```sql\r?\n([\s\S]*?)```/)[1];
   await db.exec("reset role");

@@ -7,6 +7,7 @@
 **新功能**
 
 - 可以用 Google 账号登录，和同一个邮箱的登录进的是同一个账号。[#190](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/190)
+- 加了「隐私政策」和「使用条款」两页，写明存了哪些内容、谁看得到、怎么删除，页脚和登录卡片都能打开。[#191](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/191)
 - 「我的」页可以申请删除账号：14 天内随时能撤销，好友、队友和同房间的人看得到哪天删除；到期后云端的数据永久删除，设备上的对局由你选留下还是删掉。[#192](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/192)
 
 **修复**

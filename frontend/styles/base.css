@@ -207,6 +207,23 @@ body.notes-route .footer {
   color: var(--red);
 }
 
+/* 隐私政策、使用条款：单独一行，点得到。 */
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 0;
+  text-decoration: underline;
+  text-decoration-color: var(--red);
+  text-underline-offset: 4px;
+}
+
 /* keyboard-proxy.js 的占位输入框：看不见、点不到，只用来在点按时叫出手机键盘。16px 防止 iOS 聚焦时放大页面。 */
 .keyboard-proxy {
   position: fixed;

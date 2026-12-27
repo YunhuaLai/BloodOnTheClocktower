@@ -120,7 +120,7 @@ test("the parser agrees with V8 on every module of the frontend", (t) => {
     const vm = require("node:vm");
     const fs = require("node:fs");
     if (typeof vm.SourceTextModule !== "function") process.exit(3);
-    const files = JSON.parse(process.argv[1]);
+    const files = JSON.parse(fs.readFileSync(0, "utf8"));
     const result = {};
     for (const file of files) {
       try {
@@ -139,8 +139,9 @@ test("the parser agrees with V8 on every module of the frontend", (t) => {
     .map((file) => path.join(FRONTEND_DIR, ...file.split("/")));
   const child = spawnSync(
     process.execPath,
-    ["--experimental-vm-modules", "--no-warnings", "-e", script, JSON.stringify(files)],
-    { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+    ["--experimental-vm-modules", "--no-warnings", "-e", script],
+    // Not as an argument: the list is longer than a Windows command line may be.
+    { input: JSON.stringify(files), encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
   );
   if (child.status !== 0 || !child.stdout) {
     t.skip(`vm.SourceTextModule is not available here: ${String(child.stderr || child.error || "").split("\n")[0]}`);
@@ -366,10 +367,11 @@ test("the real frontend: one round for the home page, the notes page on /notes, 
     );
   };
   visit("styles.css");
-  assert.equal(cascade.length, 18);
+  assert.equal(cascade.length, 19);
   assert.ok(cascade.includes("styles/teams.css"));
   assert.ok(cascade.includes("styles/profile.css"));
   assert.ok(cascade.includes("styles/achievements.css"));
+  assert.ok(cascade.includes("styles/legal.css"));
   assert.equal(cascade[1], "styles/theme.css", "the colour tokens come before every stylesheet that uses them");
   assert.deepEqual([...home.styles].sort(), cascade.slice(1).sort(), "every stylesheet below styles.css");
   assert.deepEqual(notes.styles, home.styles);

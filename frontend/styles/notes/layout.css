@@ -1616,6 +1616,29 @@ html.notes-sheet-locked {
   line-height: 1.5;
 }
 
+/* 登录卡片最下面的隐私政策、使用条款。 */
+.notes-cloud-legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  margin: 0;
+  max-width: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.notes-cloud-legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--red);
+  text-underline-offset: 4px;
+}
+
 .notes-cloud-actions .primary-link,
 .notes-cloud-actions .secondary-link {
   margin: 0;
