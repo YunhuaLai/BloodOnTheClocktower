@@ -156,6 +156,19 @@ test("with room beside the seats the fields stay there and no sheet opens", asyn
   assert.match(inspector, /value="小恶魔"/);
 });
 
+test("what the phones have sent is said once on the storyteller's page by day, however it is laid out", async (t) => {
+  let isWide = false;
+  const page = await openGuide(t, { roles, seats: SEATS, phase: DAY_2, matchMedia: (media) => ({ get matches() { return isWide; }, media, addEventListener() {} }) });
+  const notes = () => [...page.app.innerHTML.matchAll(/data-room-votes="note"/g)].length;
+  page.tap("set-player-view", "列表");
+  assert.equal(notes(), 1, "the list");
+  page.tap("set-player-view", "圆桌");
+  assert.equal(notes(), 1, "the ring");
+  isWide = true;
+  page.render();
+  assert.equal(notes(), 1, "the three columns");
+});
+
 test("by day the page says who died last night, by the deaths marked for that night alone", async (t) => {
   const page = await openGuide(t, { roles, seats: SEATS, phase: DAY_2 });
   assert.match(dayBar(page), /^昨夜无人死亡 /);

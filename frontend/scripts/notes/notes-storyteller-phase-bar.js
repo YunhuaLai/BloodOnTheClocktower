@@ -35,9 +35,8 @@ export const renderNightfallButton = (game) =>
 export const renderDaybreakButton = (game) =>
   `<button type="button" class="notes-dock-button is-main" data-notes-action="begin-day">天亮，进入${escapeHtml(formatPhaseLabel("day", game.phaseNumber))}</button>`;
 
-/** What the players have sent from their phones, and the two ways out of the grimoire by day. */
-const renderDayLinks = (game) => `
-  ${renderVotes(game, "note")}
+/** The two ways out of the grimoire by day, under what the players have sent from their phones (renderVotes). */
+const renderDayLinks = () => `
   <div class="story-phase-links">
     <button type="button" class="notes-text-button" data-notes-action="switch-tab" data-tab="timeline" data-show="nominations">去记提名</button>
     ${renderHideButton()}
@@ -45,18 +44,20 @@ const renderDayLinks = (game) => `
 `;
 
 /** Above the ring there is room for these only: the seat picked on it has its buttons on the same screen. */
-export const renderDayTop = (game) => `<div class="story-phase-bar is-slim">${renderDayLinks(game)}</div>`;
+export const renderDayTop = (game) => `<div class="story-phase-bar is-slim">${renderVotes(game, "note")}${renderDayLinks()}</div>`;
 
 /**
  * The day in a few lines, on the storyteller's own page: who died last night, what today has come to, and who recovers or
  * is poisoned again at dusk (`ended`, `begun`: notes-storyteller-guide-marks.js). `hasLinks`: with renderDayLinks under it.
+ * `hasNote`: with what the phones have sent and is still to be dealt with (renderDayTop has said so already).
  */
-export function renderDayStrip(game, { ended = "", begun = "", hasLinks = true } = {}) {
+export function renderDayStrip(game, { ended = "", begun = "", hasLinks = true, hasNote = hasLinks } = {}) {
   if (!isDay(game)) return "";
   return `
     <section class="story-phase-bar" data-story-day>
       <p><strong>${escapeHtml(describeLastNight(game))}</strong><strong>${escapeHtml(describeDay(game))}</strong><span>入夜前核对处决、死亡和状态到期。</span>${ended ? `<span>入夜时恢复：${escapeHtml(ended)}</span>` : ""}${begun ? `<span>入夜时重新生效：${escapeHtml(begun)}</span>` : ""}</p>
-      ${hasLinks ? renderDayLinks(game) : ""}
+      ${hasNote ? renderVotes(game, "note") : ""}
+      ${hasLinks ? renderDayLinks() : ""}
     </section>
   `;
 }

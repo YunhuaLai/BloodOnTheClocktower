@@ -49,6 +49,7 @@ dialog.notes-room { scroll-padding-bottom: 5.5rem; background: var(--surface); c
 /* 白天的手机提名和举手（votes-state.js）。 */
 .room-votes { display: grid; gap: 8px; min-width: 0; }
 .room-votes:empty { display: none; }
+.room-votes[data-room-votes="panel"] { padding: 12px var(--page-gutter); border-top: 1px solid var(--line); scroll-margin-block: calc(var(--game-bar-height, 57px) + 1px) 150px; }
 .room-votes p, .room-votes h4 { margin: 0; }
 .room-votes p { color: var(--muted); font-size: 14px; line-height: 1.5; }
 .room-votes h4 { font-size: 16px; }

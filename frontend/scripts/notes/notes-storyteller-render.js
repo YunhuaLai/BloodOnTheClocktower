@@ -141,7 +141,7 @@ function renderStageColumn(game, stage) {
   const body = {
     ended: () => renderEndedBar({ isWide: true }) + renderNightList(game),
     setup: () => `<section class="story-setup" data-story-setup>${renderSetupTop(game)}${renderSetupControls(game)}</section>${renderFirstNight(game)}`,
-    day: () => renderDayStrip(game, { ...describePhaseMarks(game), hasLinks: false }) + renderDayRecordPanel(game, day, { isPast: false, hasDock: false }) + renderNightList(game),
+    day: () => renderDayStrip(game, { ...describePhaseMarks(game), hasLinks: false, hasNote: true }) + renderDayRecordPanel(game, day, { isPast: false, hasDock: false }) + renderNightList(game),
     night: () => renderDaybreakBar(game, { isWide: true }) + renderNightList(game),
     guide: () => renderNightGuide(game),
   }[stage]();
