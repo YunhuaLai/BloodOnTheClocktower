@@ -48,7 +48,8 @@
 .legal h3 + * { margin-top: 4px; }
 .legal li::marker { color: var(--gold); }
 /* 上下的留白不撑开这一行，只是点得到的地方大一些。 */
-.legal :is(p, li) a { padding-block: 9px; color: var(--gold); text-decoration: underline; text-underline-offset: 3px; }
+/* 点按的范围有 44px 高，往下多、往上少：往上多了会盖住上一行别的链接的字。 */
+.legal :is(p, li) a { padding-block: 7px 17px; color: var(--gold); text-decoration: underline; text-underline-offset: 3px; }
 .legal :is(p, li) a:hover { color: var(--gold-ink-strong); }
 
 @media (max-width: 720px) {
