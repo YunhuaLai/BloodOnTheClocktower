@@ -2,9 +2,10 @@
 // 目录资料压缩后还有三百多 KB，打开页面时不取，点进搜索框才取（loadBootstrapCatalog）。
 import { getRoleScriptSummary, getScriptStatusLabel, isPublishedScript, isRoleInPublishedScript, roleMatchesSearch, scriptMatchesSearch, termMatchesSearch } from "./catalog-indexes.js";
 import { loadBootstrapCatalog } from "./catalog-data.js";
+import { getRoleTypeLabel, getShownRoleType } from "./catalog-helpers.js";
 import { icon } from "./icons.js";
 import { detailPath } from "./page-routes.js";
-import { state, typeLabels } from "./state.js";
+import { state } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
 const SHOWN_PER_GROUP = 5;
@@ -39,7 +40,7 @@ function findIn(items, { matches, names, isPublished = () => true, describe }, q
     .sort(compareHits);
 }
 
-const typeTag = (role) => `<b data-type="${escapeHtml(role.type)}">${escapeHtml(typeLabels[role.type] || role.type)}</b>`;
+const typeTag = (role) => `<b data-type="${escapeHtml(getShownRoleType(role))}">${escapeHtml(getRoleTypeLabel(role))}</b>`;
 
 // 同名的角色不少，靠类型和板子分开；板子标出草稿。
 const GROUPS = [

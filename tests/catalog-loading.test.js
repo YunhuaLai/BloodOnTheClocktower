@@ -474,7 +474,7 @@ test("a script's page says what the storyteller does at night, wherever it was o
       if (!names.roles) await open(page, "/scripts");
       await open(page, "/scripts/s1");
       assert.equal(readReminders(page), 0);
-      assert.match(page.app.innerHTML, /<span class="night-position">1<\/span>\s*<a href="\/roles\/r2" data-link>小恶魔<\/a>\s*<\/li>/);
+      assert.match(page.app.innerHTML, /<span class="night-position">1<\/span>\s*<a href="\/roles\/r2" data-link>小恶魔<\/a>\s*<span class="visually-hidden">恶魔<\/span>\s*<\/li>/);
       assert.doesNotMatch(page.app.innerHTML, /undefined|<div><\/div>/);
     }
   });

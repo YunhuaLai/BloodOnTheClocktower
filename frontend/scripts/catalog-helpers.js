@@ -113,7 +113,7 @@ function splitKeywords(keywords) {
 export function renderLinkRows(items, type) {
   const rows = items.map(
     (item) => `
-        <li><a class="link-row" href="/${type}/${escapeHtml(item.id)}" data-link${type === "roles" ? ` data-type="${escapeHtml(item.type)}"` : ""}>
+        <li><a class="link-row" href="/${type}/${escapeHtml(item.id)}" data-link${type === "roles" ? ` data-type="${escapeHtml(getShownRoleType(item))}"` : ""}>
           <span>${escapeHtml(item.name)}</span>
           <small>${escapeHtml(getLinkLabel(item, type))}</small>
         </a></li>`,
@@ -125,7 +125,7 @@ export function renderLinkRows(items, type) {
 
 function getLinkLabel(item, type) {
   if (type === "roles") {
-    return typeLabels[item.type] || item.type;
+    return getRoleTypeLabel(item);
   }
   return type === "terms" ? item.category : getScriptLevelLabel(item);
 }
@@ -138,6 +138,19 @@ function getRoleTypeSortValue(role) {
 function getOneInOneOutSortValue(role) {
   const index = oneInOneOutRoleOrder.indexOf(role.englishName || role.id);
   return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+}
+
+/**
+ * 百科里放在哪一类：资料里的 traveller2（对局里选不到的几个旅行者）也是旅行者。页面上的分组、数量、颜色和名字都用它，
+ * 不直接看 role.type。
+ */
+export function getShownRoleType(role) {
+  return ["traveller2", "traveler"].includes(role.type) ? "traveller" : role.type;
+}
+
+export function getRoleTypeLabel(role) {
+  const type = getShownRoleType(role);
+  return typeLabels[type] || type;
 }
 
 export function getScriptRoleIds(script) {

@@ -281,6 +281,11 @@
   font-size: 15px;
 }
 
+/* 屏幕上下被固定的几条占掉多少，和板子页一样（catalog-detail.css）。 */
+html:has(.studio) {
+  scroll-padding-top: var(--sticky-top);
+}
+
 @media (min-width: 721px) {
   .studio {
     display: grid;
@@ -369,6 +374,11 @@
 }
 
 @media (max-width: 720px) {
+  /* 贴底的两个按钮，加上它们上面偶尔出现的一行字。 */
+  html:has(.studio) {
+    scroll-padding-bottom: calc(75px + 31px + env(safe-area-inset-bottom, 0px));
+  }
+
   .studio {
     display: flex;
     flex-direction: column;
