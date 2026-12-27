@@ -39,6 +39,10 @@
 - 列表里的自称、座位弹层的折叠标题和创建页的人数更容易点中。[#201](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/201)
 - 打着自称去点旁边的按钮，用键盘和读屏软件时不会丢掉位置；推理的进度不再贴着屏幕边。[#201](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/201)
 
+**内部**
+
+- 对局存储和离线更新、登录和同步的两个浏览器检查脚本在新外观上重新能从头跑到尾。[#203](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/203)
+
 ## 2026-12-27
 
 **新功能**
