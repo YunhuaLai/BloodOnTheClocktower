@@ -6,13 +6,15 @@ import { renderNotesSheet, syncNotesSheet } from "../notes/notes-sheet.js";
 import { escapeHtml as html } from "../utils.js";
 import { getDisplayName, readProfile, writeProfile } from "./identity.js";
 import { leaveNotice } from "./layout.js";
-import { onSocialChange, requestSocial } from "./social.js";
+import { getSocial, onSocialChange, requestSocial } from "./social.js";
 
 const CLOSE = 'type="button" data-notes-action="profile-edit-close"';
+const UNREAD = "没有读到账号里现在的昵称和签名，还没有保存。请检查网络和登录状态后重试。";
 
 function renderEdit(signedIn) {
-  const { name, bio } = readProfile();
-  const shown = getDisplayName();
+  // 登录以后先看云端的回答：本机记着的可能是旧的，也可能没存进去。
+  const { name, bio } = getSocial()?.profile || readProfile();
+  const shown = name || getDisplayName();
   // 第一次来就是为了填昵称：光标直接放进去。以后先念标题，手机上也不会一打开就弹出键盘。
   const head = `<div class="me-edit-head">
       <h2 tabindex="-1" ${name ? "data-sheet-autofocus" : ""}>编辑资料</h2>
@@ -46,30 +48,29 @@ export function mountEdit(app, close) {
   const { nickname, bio } = form.elements;
   const alert = form.querySelector('[role="alert"]');
   const showAvatar = () => { form.querySelector(".me-avatar").textContent = Array.from(nickname.value.trim() || getDisplayName(space))[0]; };
-  let isEdited = false;
-  form.oninput = () => {
-    isEdited = true;
+  const edited = new Set(); // 动过哪几格
+  form.oninput = ({ target }) => {
+    edited.add(target);
     showAvatar();
   };
-  // 云端的昵称和签名读到了：还没动过就换成它，动过的不盖掉。
-  const stopSocial = onSocialChange(() => {
-    if (isEdited) return;
-    const saved = readProfile(space);
-    nickname.value = saved.name || nickname.value;
-    bio.value = saved.bio;
+  /** saved：云端现在的昵称和签名，没填过是空的。没动过的那一格换成它，动过的不盖掉。 */
+  const showSaved = (saved) => {
+    if (saved && !edited.has(nickname)) nickname.value = saved.name;
+    if (saved && !edited.has(bio)) bio.value = saved.bio;
     showAvatar();
-  });
+  };
+  const stopSocial = onSocialChange(() => showSaved(getSocial()?.profile));
   showAvatar();
   form.onsubmit = async (event) => {
     event.preventDefault();
-    const profile = { name: nickname.value.trim(), bio: bio.value.trim() };
-    if (!profile.name) {
+    const read = () => ({ name: nickname.value.trim(), bio: bio.value.trim() });
+    if (!read().name) {
       alert.textContent = "请填写昵称";
       return;
     }
     if (!signedIn) {
       try {
-        writeProfile(space, profile);
+        writeProfile(space, read());
       } catch {
         alert.textContent = "无法保存，请检查浏览器存储空间或权限。";
         return;
@@ -81,7 +82,17 @@ export function mountEdit(app, close) {
     alert.textContent = "正在保存…";
     controls.forEach((control) => { control.disabled = true; });
     try {
-      const { error } = await requestSocial("save", profile);
+      // 服务器要两样一起收。没动过的那一格先读云端现在写着什么，再原样写回去；读不到就不存，不然会拿这里的旧值盖掉别的
+      // 设备上改过的。
+      if (!edited.has(nickname) || !edited.has(bio)) {
+        const { profile: saved, error } = await requestSocial("load").catch(() => ({ error: UNREAD }));
+        if (error) {
+          alert.textContent = error;
+          return;
+        }
+        showSaved(saved);
+      }
+      const { error } = await requestSocial("save", read());
       if (!form.isConnected) return;
       if (error) {
         alert.textContent = error;

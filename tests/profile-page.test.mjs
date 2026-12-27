@@ -57,7 +57,7 @@ globalThis.window = {
 globalThis.fetch = async (url, { body } = {}) => {
   const { pathname } = new URL(url);
   asked.push([pathname, body && JSON.parse(body)]);
-  const answer = answers[pathname]?.(body && JSON.parse(body)) ?? [];
+  const answer = (await answers[pathname]?.(body && JSON.parse(body))) ?? [];
   return { ok: true, status: 200, text: async () => JSON.stringify(answer) };
 };
 globalThis.document = createPage().document;
@@ -99,8 +99,8 @@ function signOut() {
 }
 
 /** 登录着跑一段，再退回游客空间。 */
-async function signedIn(run) {
-  storage.set("botc-notes-cloud-session-v3", JSON.stringify({ session: SESSION }));
+async function signedIn(run, session = SESSION) {
+  storage.set("botc-notes-cloud-session-v3", JSON.stringify({ session }));
   cloud.adoptStoredSession();
   try {
     await run();
@@ -269,6 +269,9 @@ test("角色图鉴：筛选、搜索和三种标记，记在成长档案里", ()
   storage.clear();
 });
 
+const SOCIAL = "/rest/v1/rpc/player_social";
+const EDIT_ALERT = '.me-edit-form [role="alert"]';
+
 test("编辑资料：主页上的弹层，保存后退回去；没填昵称时说明", () => {
   storage.clear();
   const view = open("/profile#edit", { inside: true });
@@ -280,13 +283,14 @@ test("编辑资料：主页上的弹层，保存后退回去；没填昵称时�
   const save = () => sheet.querySelector("form").onsubmit({ preventDefault() {} });
   nickname.value = "  ";
   save();
-  assert.equal(view.text('.me-edit-form [role="alert"]'), "请填写昵称");
+  assert.equal(view.text(EDIT_ALERT), "请填写昵称");
   assert.deepEqual(steps, []);
   nickname.value = " 南风 ";
   bio.value = "说书人都是骗子";
   save();
   assert.deepEqual(JSON.parse(storage.get("player-profile:v1:guest")), { name: "南风", bio: "说书人都是骗子" });
   assert.deepEqual(steps, ["back"]);
+  assert.ok(!asked.some(([path]) => path === SOCIAL), "游客不问云端");
   view.leave();
 
   const direct = open("/profile#edit");
@@ -294,6 +298,149 @@ test("编辑资料：主页上的弹层，保存后退回去；没填昵称时�
   assert.deepEqual([steps, place()], [["replace /profile", "popstate"], "/profile"]);
   direct.leave();
   storage.clear();
+});
+
+// 下面几条里，本机记着的都是旧的：昵称和签名在别的设备上改过，或者这台刚登录。
+const LOCAL = { name: "本机旧昵称", bio: "本机旧签名" };
+const CLOUD = { name: "云端昵称", bio: "云端签名" };
+let accounts = 1;
+/** 没用过的账号：页面上没有留着他以前的回答。 */
+const newSession = () => ({ ...SESSION, user: { ...SESSION.user, id: `00000000-0000-4000-8000-${String(accounts += 1).padStart(12, "0")}` } });
+
+/**
+ * 换一个没用过的账号打开编辑资料。social.profile 是云端现在写着的，social.asked 是问过哪几样。isSlow：先不回答，等
+ * social.answer()；isBroken：连不上。
+ */
+async function editProfile(options, run) {
+  const usual = answers[SOCIAL];
+  const session = newSession();
+  let answer;
+  const answered = new Promise((resolve) => { answer = resolve; });
+  const social = {
+    profile: CLOUD, isSlow: false, isBroken: false, ...options,
+    answer() { social.isSlow = false; answer(); },
+    get asked() { return asked.filter(([path]) => path === SOCIAL).map(([, body]) => body.op); },
+  };
+  answers[SOCIAL] = async ({ op, nickname, signature }) => {
+    if (social.isSlow) await answered;
+    if (social.isBroken) throw new TypeError("Failed to fetch");
+    if (op === "save") social.profile = { name: nickname, bio: signature };
+    return { profile: social.profile && { ...social.profile, code: "A3F90C7E52B1" }, links: [] };
+  };
+  storage.set(`player-profile:v1:${session.user.id}`, JSON.stringify(LOCAL));
+  try {
+    await signedIn(async () => {
+      const view = open("/profile#edit", { inside: true });
+      const form = view.find(".me-edit-form");
+      const { nickname, bio } = form.elements;
+      await run({
+        view, social, form,
+        read: () => ({ name: nickname.value, bio: bio.value }),
+        type(field, text) {
+          form.elements[field].value = text;
+          form.oninput({ target: form.elements[field] });
+        },
+        save: () => form.onsubmit({ preventDefault() {} }),
+      });
+      view.leave();
+    }, session);
+  } finally {
+    answers[SOCIAL] = usual;
+  }
+}
+
+test("编辑资料：云端回答得慢，等的时候只改了一格，另一格存的还是云端的", async () => {
+  for (const [field, typed, saved] of [
+    ["bio", "新签名", { ...CLOUD, bio: "新签名" }],
+    ["nickname", "新昵称", { ...CLOUD, name: "新昵称" }],
+  ]) {
+    await editProfile({ isSlow: true }, async ({ view, social, read, type, save }) => {
+      assert.deepEqual(read(), LOCAL, "还没回答，先写着本机的");
+      type(field, typed);
+      social.answer();
+      await settle();
+      assert.deepEqual(read(), saved, "没动过的那一格换成云端的，动过的不盖掉");
+      await save();
+      assert.deepEqual(social.profile, saved);
+      assert.deepEqual([steps, view.text(EDIT_ALERT)], [["back"], "正在保存…"]);
+    });
+  }
+});
+
+test("编辑资料：云端还没回答就按「保存」，读到了再存；页面开着时别的设备又改过，也不会盖掉", async () => {
+  await editProfile({ isSlow: true }, async ({ social, type, save }) => {
+    type("bio", "新签名");
+    const saving = save();
+    await settle();
+    assert.deepEqual([[...new Set(social.asked)], steps], [["load"], []], "没读到之前不存");
+    social.answer();
+    await saving;
+    assert.deepEqual([social.profile, steps], [{ ...CLOUD, bio: "新签名" }, ["back"]]);
+  });
+  await editProfile({}, async ({ social, type, save }) => {
+    await settle();
+    social.profile = { name: "刚在手机上改的", bio: "也改了" };
+    type("bio", "新签名");
+    await save();
+    assert.deepEqual(social.profile, { name: "刚在手机上改的", bio: "新签名" });
+  });
+});
+
+test("编辑资料：读不到云端的就不存，写明原因；网好了再按一次就行", async () => {
+  await editProfile({ isBroken: true }, async ({ view, social, form, read, type, save }) => {
+    await settle();
+    type("bio", "新签名");
+    await save();
+    assert.equal(view.text(EDIT_ALERT), "没有读到账号里现在的昵称和签名，还没有保存。请检查网络和登录状态后重试。");
+    assert.deepEqual([social.asked.includes("save"), steps, read().bio], [false, [], "新签名"]);
+    assert.equal(form.querySelector(":disabled"), null, "还能再按");
+    social.isBroken = false;
+    await save();
+    assert.deepEqual([social.profile, steps], [{ ...CLOUD, bio: "新签名" }, ["back"]]);
+  });
+});
+
+test("编辑资料：本机存不进去，也不会把旧昵称写到云端", async (t) => {
+  const { setItem } = window.localStorage;
+  t.after(() => { window.localStorage.setItem = setItem; });
+  await editProfile({}, async ({ social, read, type, save }) => {
+    window.localStorage.setItem = (key, value) => {
+      if (key.startsWith("player-profile:")) throw new Error("QuotaExceededError");
+      setItem(key, value);
+    };
+    await settle();
+    assert.deepEqual(read(), CLOUD);
+    type("bio", "新签名");
+    await save();
+    assert.deepEqual(social.profile, { ...CLOUD, bio: "新签名" });
+    const again = open("/profile#edit");
+    assert.equal(again.find('[name="nickname"]').value, CLOUD.name, "再打开，写着的也是云端的");
+    again.leave();
+    window.localStorage.setItem = setItem;
+  });
+});
+
+test("编辑资料：两格都改了就直接存；云端还没有资料，存页面上写着的；读的时候换了账号，什么都不写", async () => {
+  await editProfile({ profile: null }, async ({ social, type, save }) => {
+    await settle();
+    type("bio", "新签名");
+    await save();
+    assert.deepEqual(social.profile, { ...LOCAL, bio: "新签名" });
+    type("nickname", "新昵称");
+    asked.length = 0;
+    await save();
+    assert.deepEqual([social.asked, social.profile], [["save"], { name: "新昵称", bio: "新签名" }]);
+  });
+  await editProfile({ isSlow: true }, async ({ social, type, save }) => {
+    type("bio", "新签名");
+    const saving = save();
+    storage.set("botc-notes-cloud-session-v3", JSON.stringify({ session: newSession() }));
+    cloud.adoptStoredSession();
+    social.answer();
+    await saving;
+    await settle();
+    assert.ok(!social.asked.includes("save"));
+  });
 });
 
 test("#account 带 ?return=：地址里马上去掉，用验证码登录后回到那里；别的站的不认", async () => {
@@ -453,7 +600,7 @@ test("编辑资料和好友：重画时正在填的字还在", async () => {
     const edit = open("/profile#edit");
     const form = edit.find(".me-edit-form");
     form.elements.nickname.value = "新名字";
-    form.oninput();
+    form.oninput({ target: form.elements.nickname });
     await settle(); // 云端的昵称读到了
     assert.equal(form.elements.nickname.value, "新名字", "动过的不盖掉");
     assert.equal(edit.find(".me-edit-form"), form);
