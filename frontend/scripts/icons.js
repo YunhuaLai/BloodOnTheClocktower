@@ -14,6 +14,8 @@ const SHAPES = {
   next: '<path d="M10 7l5 5-5 5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/>',
+  "eye-off":
+    '<path d="M4 4l16 16M9.5 5.5A10 10 0 0 1 12 5c5 0 8.5 4 9.5 7a12 12 0 0 1-2.5 4M6.5 7.5A12 12 0 0 0 2.5 12c1 3 4.5 7 9.5 7a10 10 0 0 0 4-.8"/>',
   // 外观：跟随系统是半明半暗的圆，浅色是太阳，深色是月亮。
   "theme-system": '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
   "theme-light":

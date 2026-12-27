@@ -3,7 +3,7 @@
 // 玩家建对局、换座后更新、再点一次打开原来的，登录着账号的手机，和小队对局。从仓库根目录运行，先 npm run build。
 //   node scripts/check-room-tells-live.mjs [存放截图的目录]
 import assert from "node:assert/strict";
-import { badge, button, claim, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, requests, says, seatRow, shoot, step, swap } from "./lib/room-live.mjs";
+import { badge, button, claim, covers, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, requests, says, seatRow, shoot, step, swap } from "./lib/room-live.mjs";
 
 const [SEATS, LETTERS, TELLS] = ["20261224000000_room_seats.sql", "20261225000000_room_letters.sql", "20261226000000_room_notes_tells.sql"];
 const HOST = 1, MEMBERS = [11, 12, 13, 14, 15];
@@ -58,10 +58,12 @@ async function read(page) {
   await page.locator("[data-tells-tap]").click();
   const text = await card(page).innerText();
   await page.locator("[data-tells-tap]").click();
-  await says(card(page), "已遮住");
+  await card(page).waitFor({ state: "hidden" });
+  assert.equal(await card(page).textContent(), "已遮住");
   return text;
 }
-const looksOf = (page) => tells(page).evaluate((root) => root.outerHTML);
+/** 身份和夜间信息两块的源码、大小和位置，手机之间比的时候不比宽度。 */
+const looksOf = async (page) => JSON.stringify((await covers(page)).map(({ html }) => html));
 
 await live(SEATS, async (origin) => {
   // ------------------------------------------------------------------ 一份迁移也没执行
@@ -130,6 +132,12 @@ await live(SEATS, async (origin) => {
   for (const page of Object.values(phones)) await tells(page).waitFor();
   const looks = await Promise.all(Object.values(phones).map(looksOf));
   assert.equal(new Set(looks).size, 1);
+  const places = await Promise.all(Object.values(phones).map(covers));
+  assert.equal(places.every((blocks) => blocks.length === 2), true, "两块都在");
+  /** 每台手机的两块和一开始一模一样，也没有挪动过。 */
+  const unmoved = async (label) => {
+    for (const [index, page] of Object.values(phones).entries()) assert.deepEqual(await covers(page), places[index], label);
+  };
 
   // 发身份：之后几个人对得上了，也给「建我的对局」用。
   await button(st, "给大家发身份").click();
@@ -170,7 +178,7 @@ await live(SEATS, async (origin) => {
   await says(line(st), "已收到，还没看");
   await shoot(st, "desk-360-light-sent", false);
   await phoneA.waitForTimeout(2500);
-  assert.equal(new Set(await Promise.all(Object.values(phones).map(looksOf))).size, 1, "收到的和没收到的手机一模一样");
+  await unmoved("收到的和没收到的手机一模一样，收到时也不动");
   assert.equal((await phoneA.content()).includes(TOLD), false);
   for (const page of [phoneA, phones[2]]) await fits(page);
   await shoot(phoneA, "phone-375-light-covered");
@@ -194,6 +202,7 @@ await live(SEATS, async (origin) => {
   await phones[3].waitForTimeout(2500);
   assert.match(await read(phones[3]), /恶魔：5号\s*爪牙：3号、4号/);
   assert.match(await read(phones[6]), new RegExp(TOLD));
+  await unmoved("看过以后也一样");
 
   // 改了再发：换掉那一条；看着的时候撤回，马上消失
   await goTo(st, "1号 共情者", "你的邻座里有 0 名邪恶玩家");
@@ -213,12 +222,14 @@ await live(SEATS, async (origin) => {
   await send(st, "确认，发给 1 个座位");
   await phoneA.waitForTimeout(2500);
   const height = async (page) => (await card(page).boundingBox()).height;
-  const before = await height(phoneA);
-  assert.equal(before, await height(phones[2]), "没打开时一样高");
-  assert.equal(await looksOf(phoneA), await looksOf(phones[2]));
+  assert.deepEqual(await covers(phoneA), await covers(phones[2]), "没打开时一模一样");
+  await phones[2].locator("[data-tells-tap]").click();
+  await says(card(phones[2]), "说书人还没有发过内容");
+  const before = await height(phones[2]);
+  await phones[2].locator("[data-tells-tap]").click();
   await phoneA.locator("[data-tells-tap]").click();
   await says(card(phoneA), "很长的一段话");
-  assert.equal(await height(phoneA), before);
+  assert.equal(await height(phoneA), before, "打开的卡片一样高");
   assert.ok(await card(phoneA).evaluate((node) => node.scrollHeight > node.clientHeight && node.scrollTop === 0));
   await fits(phoneA);
   await shoot(phoneA, "phone-360-light-long", false);
@@ -237,7 +248,7 @@ await live(SEATS, async (origin) => {
   await says(card(phoneA), "到这里结束");
   await shoot(phoneA, "phone-360-light-long-end", false);
   await phoneA.locator("[data-tells-tap]").click();
-  assert.equal(await looksOf(phoneA), await looksOf(phones[2]), "遮住以后也一样");
+  assert.deepEqual(await covers(phoneA), await covers(phones[2]), "遮住以后也一样");
   await phoneA.setViewportSize({ width: 375, height: 780 });
 
   // 面板上只有一个按钮，几条写在它打开的框里

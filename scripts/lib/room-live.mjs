@@ -202,6 +202,20 @@ export const hostButton = (page) => page.locator('[data-notes-action="host-room"
 export const says = (locator, text) => locator.filter({ hasText: text }).first().waitFor();
 export const badge = (page, text) => says(page.locator("[data-seat]:visible"), text);
 export const memo = (page) => page.locator("textarea");
+/** 手机右上角的 ⋯：换座位、退出座位。 */
+export const more = (page) => page.locator(".room-menu");
+export async function chooseMore(page, name) {
+  await more(page).locator("summary").click();
+  await button(page, name).click();
+}
+/** 手机上「按住查看」的那几块：源码、位置和大小。有没有内容、收到、看过、撤回都不能变；按钮上的字和能不能按也在里面。 */
+export const covers = (page) => page.evaluate(() => {
+  const top = document.querySelector(".room-guest").getBoundingClientRect().top;
+  return [...document.querySelectorAll("[data-letter], [data-tells]")].map((block) => {
+    const { x, y, width, height } = block.getBoundingClientRect();
+    return { html: block.outerHTML, at: [x, y - top, width, height].map(Math.round).join() };
+  });
+});
 export const seatRow = (page, name) => page.locator("dialog .room-seats li").filter({ hasText: name });
 export async function claim(page, option) {
   await page.locator("[data-pick] select").selectOption({ label: option });

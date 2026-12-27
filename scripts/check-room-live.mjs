@@ -4,7 +4,7 @@
 //   node scripts/check-room-live.mjs [存放截图的目录]
 // 发身份的迁移一直不执行：那时别的都要照常。发身份见 check-room-letters-live.mjs。
 import assert from "node:assert/strict";
-import { badge, button, claim, device, fits, hostButton, link, live, memo, migrate, missing, newGame, open, openGame, query, says, seatRow, shoot, step, swap } from "./lib/room-live.mjs";
+import { badge, button, chooseMore, claim, device, fits, hostButton, link, live, memo, migrate, missing, more, newGame, open, openGame, query, says, seatRow, shoot, step, swap } from "./lib/room-live.mjs";
 
 const MIGRATION = "20261224000000_room_seats.sql";
 const HOST = 1, MEMBERS = [11, 12, 13, 14, 15];
@@ -22,7 +22,7 @@ await live(MIGRATION, async (origin) => {
   await phoneA.goto(url);
   await claim(phoneA, "1 号 · 甲");
   await badge(phoneA, "1 号");
-  assert.equal(await button(phoneA, "退出座位").isVisible(), false);
+  assert.equal(await more(phoneA).isVisible(), false, "还不能退出座位");
   await memo(phoneA).fill("甲说他是厨师");
   await button(phoneA, "保存私人笔记").click();
   await phoneA.getByText("已保存").waitFor();
@@ -38,8 +38,11 @@ await live(MIGRATION, async (origin) => {
   await phoneA.reload();
   await badge(phoneA, "甲");
   assert.equal(await memo(phoneA).inputValue(), "甲说他是厨师");
+  await more(phoneA).locator("summary").click();
   await button(phoneA, "退出座位").waitFor();
   await fits(phoneA);
+  await shoot(phoneA, "phone-375-light-more", false);
+  await more(phoneA).locator("summary").click();
   await shoot(phoneA, "phone-375-light-seated");
   step("执行迁移、刷新：自动续上，座位和笔记都在");
 
@@ -102,13 +105,13 @@ await live(MIGRATION, async (origin) => {
   step("停止认领、释放、重新开放、重新认领");
 
   // 自己换座、退出，再从加入页回来
-  await button(phoneB, "换座位").click();
+  await chooseMore(phoneB, "换座位");
   await fits(phoneB);
   await shoot(phoneB, "phone-360-dark-switch");
   await claim(phoneB, "4 号 · 丁");
   await badge(phoneB, "丁");
   await memo(phoneB).fill("丁的笔记，直接退出");
-  await button(phoneB, "退出座位").click();
+  await chooseMore(phoneB, "退出座位");
   await phoneB.getByText("你已退出座位").waitFor();
   await phoneB.goto(origin + "/board");
   await phoneB.locator("[data-last-room]").waitFor();

@@ -2,26 +2,31 @@
 //
 // 内容只在这个文件的变量里，不写进本机存储、网址和日志；遮住时也不留在页面里（文字、标题、给读屏软件的说明都没有）。
 // 切到后台连变量也丢掉，回来时重新取：离开的时候说书人可能已经撤回了。
+//
+// 两块在每台坐下的手机上都一样，一直都在：有没有内容、收到、看过、改发、撤回，样子、文字和能不能按都不变，也不念出来。
+// 谁收到过、谁还没有，旁边的人看不出来。这些只写在打开的卡片里。
+import { icon } from "../icons.js";
 import { escapeHtml as html } from "../utils.js";
 
 const TYPES = { townsfolk: "镇民", outsider: "外来者", minion: "爪牙", demon: "恶魔", traveller: "旅行者" };
 const ALIGNMENTS = { good: "善良", evil: "邪恶" };
 const TAP_MS = 30000; // 点一下显示的，这么久没有再滑动就自己遮住
+const CARD_SPACE = 336; // 按钮上面至少有这么高，才在上面打开（卡片的高度加间隔，见 board.css）
 const COVERED = '<p class="room-letter-covered">已遮住</p>';
 
-const block = (name, note, label, hold) => `<section class="room-letter" data-${name} hidden>
-    ${note}
-    <div class="room-letter-card" data-${name}-card tabindex="-1" role="group" aria-label="${label}">${COVERED}</div>
-    <button type="button" class="room-letter-hold" data-${name}-hold>${hold}</button>
-    <button type="button" data-${name}-tap>点一下显示</button>
+const block = (name, label, hold, sub, hint = "") => `<section class="room-letter" data-${name} hidden>
+    <button type="button" class="room-letter-hold" data-${name}-hold><strong>${hold}</strong><span>${sub}</span></button>
+    <button type="button" class="room-letter-tap" data-${name}-tap>点一下显示</button>
+    ${icon("eye-off")}
+    <div class="room-letter-card" data-${name}-card tabindex="-1" role="group" aria-label="${label}" hidden>${COVERED}</div>
+    ${hint}
   </section>`;
 
+export const LETTER = block("letter", "身份", "按住查看身份", "看的时候别让旁边的人看到");
+export const TELLS = block("tells", "夜间信息", "按住查看夜间信息", "松手就遮住",
+  "<p>说书人发来的夜间信息，每台手机上都有这一块。不会提醒，要自己打开看。一屏放不下时，用「点一下显示」，可以上下滑。</p>");
+
 // 阵营和类型都不用颜色区分：远处瞥见颜色就等于看见了身份。
-export const LETTER = block("letter", '<p role="status" data-letter-note></p>', "身份", "按住查看身份");
-
-// 谁在夜里收到了东西也是秘密：这一块在每台坐下的手机上都一样，有没有内容、有没有新的都看不出来，也不念出来。
-export const TELLS = block("tells", "<p>说书人发来的夜间信息，每台手机上都有这一块。不会提醒，要自己打开看。一屏放不下时，用「点一下显示」，可以上下滑。</p>", "夜间信息", "按住查看夜间信息");
-
 function renderRole({ name, type, alignment, ability }) {
   const kind = [TYPES[type], ALIGNMENTS[alignment]].filter(Boolean).join(" · ");
   return `<p class="room-letter-name">${html(name)}</p>
@@ -31,18 +36,22 @@ function renderRole({ name, type, alignment, ability }) {
 
 const renderTell = ({ day, number, text }) => `<li><b>第 ${Number(number)} ${day ? "天" : "夜"}</b><p>${html(text)}</p></li>`;
 
-/** 按住（或点一下）才显示的一块。render：现在要显示的内容。onOpen：刚打开。onCover：刚遮住。 */
-function createCover(find, name, { render, onOpen, onCover = () => {} }) {
+/** 按住（或点一下）才显示的一块。render：现在要显示的内容。onOpen：刚打开。 */
+function createCover(find, name, { render, onOpen }) {
   const [section, card, hold, tap] = ["", "-card", "-hold", "-tap"].map((part) => find(name + part));
   let shown = "";        // 正在显示的是怎么打开的："hold" 或 "tap"
   let timer;
 
   function open(by) {
-    if (hold.disabled) return;
     clearTimeout(timer);
     const isNew = !shown;
     shown = by;
-    if (isNew) card.innerHTML = render();
+    if (isNew) {
+      card.innerHTML = render();
+      // 卡片盖在按钮上面的圆桌上，不挤动页面；页面往下滑过、上面不够高时放在下面。大小和内容无关。
+      card.classList.toggle("is-below", section.getBoundingClientRect().top < CARD_SPACE);
+      card.hidden = false;
+    }
     tap.textContent = "遮住";
     if (by === "tap") {
       coverLater();
@@ -63,8 +72,9 @@ function createCover(find, name, { render, onOpen, onCover = () => {} }) {
     const isFocused = document.activeElement === card;
     shown = "";
     card.innerHTML = COVERED;
+    card.classList.toggle("is-below", false); // 和没打开过的一模一样
+    card.hidden = true;
     tap.textContent = "点一下显示";
-    onCover();
     if (isFocused) tap.focus();
   }
   const release = () => { if (shown === "hold") cover(); };
@@ -87,8 +97,9 @@ function createCover(find, name, { render, onOpen, onCover = () => {} }) {
   tap.onclick = () => (shown ? cover() : open("tap"));
 
   return {
-    section, card, hold, tap, cover,
-    isShown: () => Boolean(shown),
+    section, cover,
+    /** 正在显示的是怎么打开的："hold" 或 "tap"，遮住时是空的。 */
+    shownBy: () => shown,
     /** 正看着的时候内容变了：就地换掉。 */
     redraw() { if (shown) card.innerHTML = render(); },
   };
@@ -99,28 +110,33 @@ export function createLetters(find, onSeen) {
   let claim = "";
   let role = null;       // { id, again, seen, content }；content 空着就是要重新取
   let recalled = false;
+  let hasRole = false;   // 数据库里有没有发身份这个功能
+  let isRoleFresh = false; // 手上的身份（或者「还没有」）是不是现在的；切到后台之后要重新取
   let tells = [];        // 夜间信息，按发来的先后：{ id, seen, content }
   let isFresh = false;   // 手上的夜间信息是不是全的；切到后台之后要重新取
   let hasTells = false;  // 数据库里有没有夜间信息这个功能
   const unsaved = new Set(); // 已经看过、服务器还没记下的
   let isNew = false;         // 刚到手，服务器还不知道收到了
-  const note = find("letter-note");
 
   const roleCover = createCover(find, "letter", {
-    render: () => renderRole(role.content),
-    onOpen() {
-      if (role.seen) return;
-      role.seen = true;
-      unsaved.add(role.id);
-      onSeen();
-    },
-    onCover: paint,
+    render: () => (!isRoleFresh ? "<p>正在重新连接，连上后可以看身份。</p>"
+      : recalled ? "<p>说书人撤回了发给你的身份，请以他当面说的为准。</p>"
+      : !role ? "<p>说书人还没有发过内容。</p>"
+      : (role.again && !role.seen ? "<p>身份有更新，请再看一次。</p>" : "") + renderRole(role.content)),
+    onOpen: seeRole,
   });
   const tellCover = createCover(find, "tells", {
     render: () => (!isFresh ? "<p>正在重新连接，连上后再看。</p>"
       : tells.length ? `<ol>${tells.map(({ content }) => renderTell(content)).reverse().join("")}</ol>` : "<p>说书人还没有发过内容。</p>"),
     onOpen: seeTells,
   });
+
+  function seeRole() {
+    if (!isRoleFresh || !role || role.seen) return;
+    role.seen = true;
+    unsaved.add(role.id);
+    onSeen();
+  }
 
   function seeTells() {
     const fresh = isFresh ? tells.filter((letter) => !letter.seen) : [];
@@ -131,18 +147,10 @@ export function createLetters(find, onSeen) {
     if (fresh.length) onSeen();
   }
 
+  // 不看有没有内容：先出现的那一台就是收到过的。
   function paint() {
-    tellCover.section.hidden = !claim || !hasTells; // 不看有没有内容：先出现的那一台就是收到过的
-    roleCover.section.hidden = !role && !recalled;
-    if (roleCover.isShown()) return; // 看的时候说明不变，不会突然挪动或念出来
-    const text = recalled ? "说书人撤回了发给你的身份，请以他当面说的为准。"
-      : !role ? "" : !role.content ? "正在重新连接，连上后可以看身份。"
-      : role.seen ? "身份已经看过，可以再看。"
-      : (role.again ? "身份有更新，请再看一次。" : "身份已送到。") + "看的时候别让旁边的人看到。";
-    if (note.textContent !== text) note.textContent = text;
-    const { card, hold, tap } = roleCover;
-    [card, hold, tap].forEach((node) => { node.hidden = !role; });
-    hold.disabled = tap.disabled = !role?.content;
+    roleCover.section.hidden = !claim || !hasRole;
+    tellCover.section.hidden = !claim || !hasTells;
   }
 
   function cover() {
@@ -157,20 +165,28 @@ export function createLetters(find, onSeen) {
     cover();
     if (role) role.content = null;
     tells.forEach((letter) => { letter.content = null; });
-    isFresh = false;
-    paint();
+    isRoleFresh = isFresh = false;
   }
 
   function takeRole(next, known) {
     const before = role;
+    const wasFresh = isRoleFresh;
     recalled = !next && known && (recalled || Boolean(before));
     // 说书人那边还不知道这台手机收到过，就又改发了：手机自己知道换过。
     const again = next?.again || Boolean(before && (before.id !== next?.id || before.again));
     role = next ? { id: next.id, again, seen: next.seen || unsaved.has(next.id),
       // 在后台时收到的回答也不留内容，回来再取。
       content: document.hidden ? null : next.content || (before?.id === next.id ? before.content : null) } : null;
+    isRoleFresh = known && !document.hidden && (!role || Boolean(role.content));
+    const by = roleCover.shownBy();
+    if (!by) return;
     // 正看着的被撤回或换掉了：马上遮住。
-    if (role?.id !== before?.id) roleCover.cover();
+    if (wasFresh && before && role?.id !== before.id) return roleCover.cover();
+    // 刚重新连上，或者正按着的时候送到了：就地换成内容。点开以后可能已经放在桌上，那就不换，等他再点一次。
+    if (isRoleFresh && (!wasFresh || (role && !before && by === "hold"))) {
+      roleCover.redraw();
+      seeRole();
+    }
   }
 
   function takeTells(next, known) {
@@ -180,8 +196,8 @@ export function createLetters(find, onSeen) {
       content: document.hidden ? null : content || before.get(id)?.content || null }));
     isFresh = known && tells.every(({ content }) => content);
     // 正看着的时候多了、少了几条，或者刚重新连上：就地换，不遮也不提示。换好了才算看过。
-    if (tellCover.isShown() && isFresh && (!wasFresh || tells.length !== before.size || tells.some(({ id }) => !before.has(id)))) tellCover.redraw();
-    if (tellCover.isShown()) seeTells();
+    if (tellCover.shownBy() && isFresh && (!wasFresh || tells.length !== before.size || tells.some(({ id }) => !before.has(id)))) tellCover.redraw();
+    if (tellCover.shownBy()) seeTells();
   }
 
   return {
@@ -200,10 +216,10 @@ export function createLetters(find, onSeen) {
         role = null;
         recalled = false;
         tells = [];
-        isFresh = false;
+        isRoleFresh = isFresh = false;
         unsaved.clear();
       }
-      const known = Boolean(letters);
+      const known = hasRole = Boolean(letters);
       const now = new Map((letters || []).map((letter) => [letter.id, letter]));
       for (const id of unsaved) if (!now.has(id) || now.get(id).seen) unsaved.delete(id); // 记下了，或者已经撤回、换掉了
       // 不认识的种类（更新的版本发来的）不显示，也不报「收到」。

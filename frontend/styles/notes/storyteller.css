@@ -1372,19 +1372,6 @@
 .story-message div { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; }
 .story-message button { min-height: 48px; margin: 0; font-size: 1rem; }
 
-.public-board {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: var(--surface);
-  color: var(--ink);
-}
-.public-board svg { width: min(100vw, 100dvh); text-anchor: middle; fill: currentColor; }
-.public-board circle.alive { fill: var(--surface-2); stroke: var(--teal); stroke-width: 4; }
-.public-board circle.dead { fill: var(--surface-3); stroke: var(--red); stroke-dasharray: 8 5; }
-.public-board circle.is-up { stroke: var(--blue); stroke-width: 14; }
-
 .notes-room { width: min(92vw, 28rem); margin: auto; padding: 1rem; color: inherit; overflow-wrap: anywhere; }
 dialog.notes-room { scroll-padding-bottom: 5.5rem; background: var(--surface); color: var(--ink); border-radius: 1rem; }
 .notes-room img { max-width: 100%; }
@@ -1392,17 +1379,6 @@ dialog.notes-room { scroll-padding-bottom: 5.5rem; background: var(--surface); c
 .notes-room :is(input, textarea) { width: 100%; display: block; }
 .notes-room button { min-height: 44px; }
 .notes-room textarea { min-height: 6rem; }
-.notes-room-join { display: grid; gap: 12px; padding-top: 2rem; }
-.notes-room-join h1 { font-size: 28px; line-height: 1.2; }
-.notes-room-join p { margin: 0; color: var(--muted); }
-.notes-room-join .notes-room-error { color: var(--red); font-weight: 700; }
-.notes-room-join .notes-room-error:empty { display: none; }
-.notes-room-join input { margin-top: 6px; }
-.notes-room-join div { display: flex; flex-wrap: wrap; gap: 8px; }
-.notes-room-join :is(.primary-link, .secondary-link) { min-height: 48px; margin: 0; justify-content: center; }
-.notes-room-join .primary-link { flex: 1 1 auto; }
-.room-last { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--teal); border-radius: 0.75rem; }
-.notes-room-join .room-last p, .room-last b { color: var(--ink); }
 .room-seats { margin: 0.75rem 0; padding: 0.75rem 0; border-block: 1px solid var(--line); }
 .room-seats h3 { margin: 0; font-size: 1rem; }
 .room-seats h3:focus { outline: none; }
@@ -1435,20 +1411,6 @@ dialog.notes-room { scroll-padding-bottom: 5.5rem; background: var(--surface); c
 .room-send [data-letters-left]:empty { display: none; }
 .room-send [data-letters-result]:not(:empty) { color: var(--red); font-weight: 700; }
 /* 名单再长，「收起」也一直在面板底边。 */
-/* 玩家手机上的提名和举手：贴在屏幕下边，出现时不挤开上面的按钮。 */
-.room-ballot { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 0.5rem; margin-top: 0.75rem; padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 2px solid var(--teal); }
-.room-ballot[hidden], .room-ballot [hidden] { display: none; }
-.room-ballot p { margin: 0; }
-.room-ballot [data-votes-title] { font-size: 1.125rem; font-weight: 700; }
-.room-ballot :is([data-votes-title], [data-votes-note]):empty { display: none; }
-.room-ballot-pick { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; }
-.room-ballot button { min-height: 48px; color: var(--ink); background: var(--surface-3); border: 1px solid var(--line); border-radius: 8px; font-size: 1rem; }
-.room-ballot button:disabled { color: var(--muted); }
-.room-ballot-pick select { width: 100%; min-height: 48px; font-size: 1rem; }
-.room-ballot-pick button:enabled { color: var(--on-fill); background: var(--teal); border-color: var(--teal); }
-.room-ballot .room-ballot-hand { min-height: 72px; color: var(--on-fill); background: var(--teal); border: 0; border-radius: 0.75rem; font-size: 1.5rem; font-weight: 700; touch-action: manipulation; }
-.room-ballot .room-ballot-hand.is-up { color: var(--ink); background: var(--surface-2); border: 3px solid var(--teal); }
-.room-ballot .room-ballot-hand:disabled { color: var(--muted); background: var(--surface-3); border: 1px solid var(--line); }
 /* 白天的手机提名和举手（votes-state.js）。 */
 .room-votes { display: grid; gap: 8px; min-width: 0; }
 .room-votes:empty { display: none; }
@@ -1495,39 +1457,11 @@ dialog.notes-room { scroll-padding-bottom: 5.5rem; background: var(--surface); c
 .notes-room .room-lobby button { width: 100%; justify-content: center; margin: 0; }
 .room-panel-end { position: sticky; bottom: -1rem; margin: 0.75rem -1rem -1rem; padding: 0.5rem 1rem 1rem; background: var(--surface); border-top: 1px solid var(--line); }
 .room-panel-end button { width: 100%; }
-.room-guest p { margin: 0.5rem 0; }
-.room-guest .room-seat { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; padding: 0.75rem 1rem; border: 2px solid var(--teal); border-radius: 0.75rem; font-size: 1.25rem; font-weight: 700; }
-.room-guest .room-seat b { font-size: 2rem; line-height: 1.1; color: var(--teal); }
-.room-guest .room-notice { padding: 0.75rem; border-radius: 0.5rem; background: var(--warn-bg); color: var(--warn-ink); }
-/* 按住时不选中文字、不弹菜单、不跟着滚动。 */
-.room-letter { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 0.75rem; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.room-letter-card { display: grid; align-content: center; min-height: 11rem; padding: 0.75rem; border-radius: 0.5rem; background: var(--surface-2); color: var(--ink); }
-.room-letter-card:focus { outline: 2px solid var(--line); }
-.room-guest .room-letter-card p { margin: 0.25rem 0; }
-.room-guest .room-letter-card .room-letter-name { font-size: 1.5rem; font-weight: 700; }
-.room-guest .room-letter-card .room-letter-covered { color: var(--muted); text-align: center; }
-.room-letter button { width: 100%; margin-top: 0.5rem; }
-.room-letter .room-letter-hold { min-height: 64px; padding: 8px 14px; color: var(--on-fill); background: var(--teal); border: 0; border-radius: 0.75rem; font-size: 1.125rem; font-weight: 700; touch-action: none; }
-.room-letter .room-letter-hold:disabled { color: var(--muted); background: var(--surface-3); }
-/* 夜间信息：每台手机上一样高，打开也不变，条数多就在里面滚动。最新的在上面。 */
-.room-letter-card[data-tells-card] { height: 13rem; min-height: 0; align-content: stretch; align-items: center; overflow-y: auto; }
-.room-letter-card ol { align-self: start; margin: 0; padding: 0; list-style: none; }
-.room-letter-card li + li { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
-.room-letter-card li b { color: var(--muted); font-size: 0.875rem; }
-.room-guest .room-letter-card li p, .room-tell-text { white-space: pre-line; }
-.room-guest .room-letter-card li p { font-size: 1.125rem; }
-.room-tell-text { margin: 0.5rem 0; padding: 0.75rem; max-height: 14rem; overflow-y: auto; border-radius: 0.5rem; background: var(--surface-2); font-size: 1.125rem; }
+.room-tell-text { white-space: pre-line; margin: 0.5rem 0; padding: 0.75rem; max-height: 14rem; overflow-y: auto; border-radius: 0.5rem; background: var(--surface-2); font-size: 1.125rem; }
 .room-send .room-send-row button { flex: none; margin-left: auto; }
 .room-tell summary { min-height: 44px; padding: 0.625rem 0; border-top: 1px solid var(--line); cursor: pointer; }
-.room-own { margin: 0.75rem 0; }
-.room-own button { width: 100%; min-height: 48px; }
-.room-own p { color: var(--muted); font-size: 0.875rem; }
 .room-own-box h2 { margin: 0; }
 .room-own-box h2:focus { outline: none; }
 .room-own-box .room-send-row input { flex: none; width: 24px; height: 24px; margin: 0; }
 .room-own-box > button { width: 100%; min-height: 48px; margin-top: 0.5rem; justify-content: center; }
 .room-own-box [data-own-result]:empty { display: none; }
-.room-guest select { width: 100%; min-height: 48px; margin-bottom: 0.5rem; font-size: 1rem; }
-.room-guest [hidden] { display: none; }
-.notes-room + div .public-board { position: static; }
-.notes-room + div .public-board svg { max-width: 100%; min-width: 0; }

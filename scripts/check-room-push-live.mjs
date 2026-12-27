@@ -4,7 +4,7 @@
 // 从仓库根目录运行，先 npm run build。
 //   node scripts/check-room-push-live.mjs [存放截图的目录]
 import assert from "node:assert/strict";
-import { badge, button, claim, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, relay, says, seatRow, shoot, step, swap } from "./lib/room-live.mjs";
+import { badge, button, chooseMore, claim, device, fits, hostButton, link, live, migrate, missing, newGame, open, openGame, query, relay, says, seatRow, shoot, step, swap } from "./lib/room-live.mjs";
 import { asks, lobby, soon, sqlOf, status, sum, table, waiting, watch } from "./lib/room-push-live.mjs";
 
 const OLDER = ["20261224000000_room_seats.sql", "20261225000000_room_letters.sql", "20261226000000_room_notes_tells.sql", "20261227000000_room_votes.sql"];
@@ -120,7 +120,7 @@ await live(OLDER[0], async (origin) => {
   relay.isFull = true;
   await relay.cut();
   await says(about(st), "实时更新没有连上，改为每隔几秒看一次");
-  await button(phoneB, "退出座位").click();
+  await chooseMore(phoneB, "退出座位");
   await says(seatRow(st, "3 号 · 丙"), "未认领");
   await claim(phoneB, "3 号 · 丙");
   await says(seatRow(st, "3 号 · 丙"), "匿名认领");
