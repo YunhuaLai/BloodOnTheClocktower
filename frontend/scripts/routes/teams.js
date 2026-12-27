@@ -1,30 +1,36 @@
 import { watchLobby, patchDetail } from "./team-live.js";
 import { createArrivals } from "./team-arrivals.js";
-import { scheduleFields, datesFor, crewList, sessionPanels, launchTeamGame, recordResult } from "./team-sessions.js";
-import { managementFields, teamManagement, inboxView, friendChoices } from "./team-management.js";
-import { crewLeaving, teamLeaving } from "../account-leaving.js";
-import { state } from "../state.js";
+import { datesFor, crewList, launchTeamGame, recordResult } from "./team-sessions.js";
+import { inboxView, friendChoices } from "./team-management.js";
+import { detailView, renderNotices, shareView } from "./team-detail.js";
+import { editorView, readEditor, wireEditor } from "./team-editor.js";
+import { openSearchLater, renderTeamList } from "./team-list.js";
+import { clockText, dayValue, findScript, isOpen, scriptName, teamPath } from "./team-format.js";
+import { crewLeaving } from "../account-leaving.js";
+import { icon } from "../icons.js";
 import { escapeHtml as h } from "../utils.js";
 import { getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
 import { getCloudState, cloudRequest, authedCloudRequest, loadLeaving } from "../notes/notes-cloud.js";
-import qr from "../rooms/qr.js";
 import { downloadCalendar, overlappingTeams } from "./team-calendar.js";
 import { recruitText, copyText } from "./team-share.js";
 import { submitErrorText } from "./team-errors.js";
 
-const roles = { pending:"玩家待审核", pending_host:"说书人待审核", player: "玩家", host: "说书人", organizer: "仅组织", wait: "候补", removed: "已移出" };
+const DAY_MS = 86400000;
+const TABS = [["all", "/teams", "全部小队"], ["mine", "/teams?mine", "我的小队"], ["inbox", "/teams?inbox", "消息"], ["crews", "/teams?crews", "车队"]];
+
+/** 网址要的是哪一页：四个标签之一，或者 round（从对局找小队）、new、edit、detail。 */
+export function readTeamView(search) {
+  const params = new URLSearchParams(search);
+  if (params.has("round")) return "round";
+  if (params.get("id")) return params.has("edit") ? "edit" : "detail";
+  if (params.has("new") || params.get("again")) return "new";
+  return ["inbox", "crews", "mine"].find((name) => params.has(name)) || "all";
+}
+
 // 登录在「我的」页顶部；登录后回到当前这一页（列表或某个小队）。
 const login = () => `<a class="primary-link" href="/profile?return=${encodeURIComponent(location.pathname + location.search)}#account" data-link data-keyboard>登录后组队</a>`;
-const local = value => {
-  const d = new Date(value);
-  return new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0,16);
-};
-const option = (value, label, current) => `<option value="${h(value)}" ${current===value?"selected":""}>${h(label)}</option>`;
-const scriptName = t => state.scripts.find(s => s.id===t.script)?.name || "剧本待定";
-const link = id => "/teams?id=" + encodeURIComponent(id);
-const status = t => t.cancelled ? "已取消" : t.played ? "已开局" : Date.parse(t.ends)<=Date.now() ? "已结束"
-  : Date.parse(t.starts)<=Date.now() ? "报名结束" : !t.host ? "招募说书人"
-  : t.players>=t.capacity ? "已满员" : t.players>=t.minimum ? "已成团" : "招募中";
+const renderNote = (text) => `<p class="team-empty">${text}</p>`;
+const localTime = (value) => `${dayValue(value)} ${clockText(value)}`;
 
 function nickname(previous) {
   let name = "";
@@ -32,126 +38,51 @@ function nickname(previous) {
   return `<label>公开昵称<input name="nickname" required maxlength="30" value="${h(previous||name)}" placeholder="其他人会看到这个名字"></label>`;
 }
 
-function editor(t = {}, crews=[], selected, again=false) {
-  const start = Math.ceil((Date.now()+3600000)/1800000)*1800000;
-  const field = (key,label,max,required=false) => `<label>${label}<input name="${key}" maxlength="${max}" value="${h(t[key])}" ${required?"required":""}></label>`;
-  return `<form class="profile-card team-form">
-    <h2>${t.id?"编辑":"创建"}小队</h2>
-    ${field("title","小队名称",60,true)}
-    <label>游戏形式<select name="mode">${["线下","线上"].map(m=>option(m,m,t.mode)).join("")}</select></label>
-    <label>开始时间<input type="datetime-local" name="starts" required value="${local(t.starts||start)}"></label>
-    <label>预计结束<input type="datetime-local" name="ends" required value="${local(t.ends||start+14400000)}"></label>
-    ${field("area","公开区域或线上平台",80,true)}
-    ${field("fee","费用（选填，如免费、AA）",40)}
-    <div class="wide">${field("details","详细地址或会议链接（仅房主与正式成员可见）",300)}</div>
-    <label class="wide">剧本<select name="script"><option value="">暂未决定</option>
-      ${state.scripts.map(s=>option(s.id,s.name,t.script)).join("")}</select></label>
-    ${managementFields(t)}
-    ${t.id?'':scheduleFields(crews,selected,again)}
-    <div class="wide team-counts">${[["minimum","最低",7],["goal","目标",10],["capacity","上限",12]].map(([key,label,n])=>
-      `<label>${label}人数<input type="number" required min="1" max="50" name="${key}" value="${t[key]??n}"></label>`).join("")}</div>
-    <small class="wide">人数仅统计玩家。满员后开放候补，空位按顺序递补。</small>
-    ${t.id?"":nickname(t.leader)+`<label>我的身份<select name="kind">${["host","player","organizer"].map(k=>option(k,roles[k],t.mine)).join("")}</select></label>`}
-    <label class="wide">公开介绍（选填）<textarea name="intro" maxlength="500" rows="3">${h(t.intro)}</textarea></label>
-    <div class="wide team-row"><button class="primary-link">${t.id?"保存修改":"发布小队"}</button>
-      <a class="secondary-link" data-link href="${t.id?link(t.id):"/teams"}">返回</a></div>
-  </form>`;
-}
-
-const notices = lines => lines.map(line=>`<p class="account-leaving">${h(line)}</p>`).join("");
-
-// leaving：谁的账号在冷静期里（account_leaving 的回答），只写给同队的人看。
-function summary(t, leaving, detail=false) {
-  const start = local(t.starts), end = local(t.ends);
-  return `<div class="team-row"><strong class="team-tag">${status(t)}</strong>
-    <small>${t.owner?"房主 · ":""}${h(roles[t.mine])}</small></div>
-    <h2>${h(t.title)}</h2>
-    ${notices(teamLeaving(t,leaving))}
-    <strong>${start.replace("T"," ")} – ${start.slice(0,10)===end.slice(0,10)?end.slice(11):end.replace("T"," ")}</strong>
-    <p>${h(t.mode)} · ${h(t.area)} · ${h(t.fee||"费用待定")}</p>
-    <p>${detail && t.script?`<a class="team-script-link" data-link href="/scripts/${encodeURIComponent(t.script)}">${h(scriptName(t))} ›</a>`:h(scriptName(t))}</p>
-    <p>${t.review?"需审核 · ":""}房主 ${h(t.leader)}　说书人 ${h(t.host||"招募中")}</p>
-    <progress value="${t.players}" max="${t.capacity}" aria-label="玩家人数"></progress>
-    <small>玩家 ${t.players}/${t.capacity}　最低 ${t.minimum} · 目标 ${t.goal}　候补 ${t.waiting}</small>`;
-}
-
-function detailView(t, signed, arrivals, leaving) {
-  const open = !t.played && !t.cancelled && Date.parse(t.starts)>Date.now();
-  const full = t.players>=t.capacity;
-  const manage = t.owner && open;
-  const url = location.origin+link(t.id);
-  const code = qr(0,"M");
-  code.addData(url);
-  code.make();
-  return `<article class="profile-card team-card">${summary(t,leaving,true)}
-    <p>${h(t.intro)}</p>${t.details?`<strong>集合信息 · ${h(t.details)}</strong>`:""}
-    ${!open?"":manage?`<div class="team-row"><a class="primary-link" data-link href="${link(t.id)}&edit">编辑小队</a>
-      <button data-op="cancel" class="secondary-link">取消活动</button></div>`:!signed?login():t.mine?
-      (t.mine==="removed"?"":`<button class="secondary-link" data-op="leave">${t.mine.startsWith("pending")?"撤回申请":"退出小队"}</button>`):
-      `<form class="team-row">${nickname()}<button class="primary-link" value="${full?"wait":"player"}">${full?"申请候补":t.review?"申请加入":"加入玩家"}</button>
-      ${t.host?"":'<button class="secondary-link" value="host">报名说书人</button>'}</form>`}
-    </article>
-    ${open ? `<section class="profile-card team-row">
-      <button class="secondary-link" data-op="recruit">复制招募文案</button>
-      <button class="secondary-link" data-op="calendar">导出日历</button>
-      <small>文案和日历只含公开信息与小队链接，不含集合信息。时间变更后请重新导入日历。</small></section>` : ""}
-    ${sessionPanels(t,arrivals)}
-    ${teamManagement(t,open,roles)}
-    <details class="profile-card"><summary>分享链接与二维码</summary>
-      <img alt="小队二维码" src="${code.createDataURL(4)}"><p>${h(url)}</p>
-      <button class="secondary-link" data-op="copy">复制链接</button></details>`;
-}
-
-function listing(root, teams, mine, leaving) {
-  root.innerHTML = `<div class="team-filters">
-    <input type="search" aria-label="搜索小队" placeholder="小队、剧本、房主或地点">
-    <select aria-label="形式"><option value="">全部形式</option><option>线上</option><option>线下</option></select>
-    <input type="date" aria-label="活动日期">
-    <select aria-label="报名情况">${(mine?["全部身份","我创建的","我加入的","候补中","历史活动"]:["全部需求","有玩家空位","缺说书人"]).map(v=>option(v,v)).join("")}</select>
-    </div><div class="team-grid"></div>`;
-  const [query,mode,date,filter] = root.querySelectorAll("input,select");
-  function render() {
-    const list = teams.filter(t=>{
-      const history = t.cancelled || Date.parse(t.ends)<=Date.now();
-      return (!mode.value||mode.value===t.mode) && (!date.value||local(t.starts).startsWith(date.value))
-        && [t.title,t.area,t.leader,scriptName(t)].join(" ").toLowerCase().includes(query.value.trim().toLowerCase())
-        && (mine?[true,t.owner,!t.owner&&t.mine!=="wait",t.mine==="wait",history]:[true,t.players<t.capacity,!t.host])[filter.selectedIndex];
-    });
-    root.querySelector(".team-grid").innerHTML = list.map(t=>`<a data-link class="profile-card team-card" href="${link(t.id)}">
-      ${summary(t,leaving)}<strong>查看详情 ›</strong></a>`).join("") || '<p class="profile-card wide">暂无符合条件的小队</p>';
+// 名单页最上面是「组队」和四个标签；详情和表单自己有返回，没有标签。
+function renderFrame(view, signed) {
+  const live = '<small class="team-live" data-live aria-live="polite">正在连接…</small>';
+  const back = `<a class="team-icon" data-link data-op="back" href="/teams" aria-label="返回组队大厅">${icon("back")}</a>`;
+  if (!TABS.some(([name]) => name === view)) {
+    const isForm = view === "new" || view === "edit";
+    return `<header class="team-head">${back}${isForm ? `<h1>${view === "edit" ? "编辑" : "创建"}小队</h1>` : ""}${live}
+      <button type="button" class="team-icon" data-op="share" aria-label="分享、导出日历" hidden>${icon("more")}</button></header>
+      <div class="team-body">${renderNote("正在加载…")}</div><div class="team-said" role="status"></div><dialog class="team-share" aria-labelledby="team-share-title"></dialog>`;
   }
-  root.querySelector(".team-filters").oninput = render;
-  render();
-  return (next,near) => { teams=next; leaving=near; render(); };
+  const create = (className) => `<a class="${className}" data-link href="/teams?new">${icon("create")}<span>创建小队</span></a>`;
+  return `<header class="team-head"><h1>组队</h1>${live}
+      <button type="button" class="team-icon team-search-toggle" data-op="search" aria-label="搜索小队">${icon("search")}</button>
+      ${signed ? create("team-icon team-create") : login()}</header>
+    <nav class="team-tabs" aria-label="组队">${TABS.map(([name, href, label]) =>
+      `<a data-link href="${href}" ${name === view ? 'aria-current="page"' : ""}>${label}${name === "inbox" ? "<span data-unread></span>" : ""}</a>`).join("")}</nav>
+    <div class="team-body">${renderNote("正在加载…")}</div>
+    <div class="team-foot">${signed && (view === "all" || view === "mine") ? create("secondary-link") : ""}<button type="button" class="team-text-button" data-op="reload">刷新</button></div>
+    <div class="team-said" role="status"></div>`;
 }
+
+// 名单最近一次的样子，只在内存里：从详情回来时先照这个画，位置才放得回去；问到新的马上换掉，换了账号就不用。
+const recent = new Map();
+// 正要从组队的哪种页面点到下一页：名单是 "list"，别的是 "page"。
+let comingFrom = "";
 
 export function mountTeams(app, navigate) {
   const params = new URLSearchParams(location.search);
   const id = params.get("id");
-  const mine = params.has("mine");
-  const inbox = params.has("inbox");
-  const crews = params.has("crews");
   const again = params.get("again");
+  const view = readTeamView(location.search);
+  const isList = TABS.some(([name]) => name === view);
+  const inbox = view === "inbox";
   const signed = getCloudState().signedIn;
   const rpc = (op,payload={}) => (signed?authedCloudRequest:cloudRequest)("/rest/v1/rpc/team_lobby",{
     method:"POST",body:{op,target:op==="schedule"?(payload.reinvite?again:null):id,payload}
   });
-  app.innerHTML = `<section class="profile teams">
-    <header class="team-row"><h1>组队大厅</h1>
-      ${signed?'<a class="primary-link" data-link href="/teams?new">＋ 创建小队</a>':login()}</header>
-    <nav class="team-row"><a data-link href="/teams" class="${mine||inbox||crews?"secondary":"primary"}-link">全部小队</a>
-      <a data-link href="/teams?mine" class="${mine?"primary":"secondary"}-link">我的小队</a>
-      ${signed?`<a data-link href="/teams?inbox" class="${inbox?"primary":"secondary"}-link">消息<span data-unread></span></a>`:""}
-      ${signed?`<a data-link href="/teams?crews" class="${crews?"primary":"secondary"}-link">车队</a>`:""}
-      <button class="secondary-link" data-op="reload">刷新</button></nav>
-    <small data-live aria-live="polite">正在连接…</small>
-    <div class="team-body">正在加载…</div><div role="status"></div></section>`;
+  app.innerHTML = `<section class="teams ${isList ? "is-list " : ""}is-${view}">${renderFrame(view, signed)}</section>`;
   const page = app.querySelector(".teams");
   const root = page.querySelector(".team-body");
-  const msg = page.querySelector("[role=status]");
+  const msg = page.querySelector(".team-said");
+  const share = isList ? null : page.querySelector(".team-share");
   const reload = () => navigate(location.pathname+location.search);
   let active = true, busy = false;
-  let currentTeam, live, updateList, boundary;
+  let currentTeam, live, list, boundary;
   let revision=0, snapshot="", messageSnapshot="", initialized=false;
   const indicator=page.querySelector("[data-live]");
   let mode="正在连接…", failed=false;
@@ -161,11 +92,17 @@ export function mountTeams(app, navigate) {
     indicator.textContent=failed?"同步延迟，正在重试":mode;
   };
   const off = onNotesSpaceChange(()=>{ if(active) reload(); });
-  const creating=(params.has("new")||again)&&!id;
+  const say = text => { root.innerHTML = renderNote(text); };
+  const drawDetail = () => {
+    page.className="teams is-detail"; // 打开的是编辑，小队却已经不能编辑了：也照详情画
+    page.querySelector(".team-head h1")?.remove();
+    page.querySelector("[data-op=share]").hidden=false;
+    patchDetail(root,detailView(currentTeam,{signed,arrivals:arrivals.of(currentTeam),leaving,login:login(),nickname:nickname()}));
+  };
   // 进行中的那一局谁进了房间：变了只重画这一页，不用再问一遍小队。
   const arrivals=createArrivals(()=>{
     if(!active||busy||!currentTeam||root.querySelector(".team-form")) return;
-    patchDetail(root,detailView(currentTeam,signed,arrivals.of(currentTeam),leaving));
+    drawDetail();
   });
   // 不等它：晚到了只把那几句话补上。
   if(signed) loadLeaving({fresh:true}).then(answer=>{
@@ -173,6 +110,18 @@ export function mountTeams(app, navigate) {
     if(busy) snapshot=""; // 正在提交：下一次同步时再画
     else if(active) draw?.();
   });
+
+  // 从名单点进去再返回：名单还在原来的位置。历史里只记滚到哪里、前一页是哪种页面，不记是哪个小队。
+  if(comingFrom && !isList) window.history.replaceState({...window.history.state,teamsFrom:comingFrom},"");
+  comingFrom="";
+  const place = isList ? window.history?.state?.teamsScroll : undefined;
+  let isPlaced = place === undefined;
+  function putBack() {
+    if(isPlaced) return;
+    isPlaced=true;
+    window.scrollTo({top:place,behavior:"instant"});
+  }
+
   async function updateInbox(valid) {
     if(!signed) return;
     const messages=await rpc("inbox");
@@ -181,33 +130,34 @@ export function mountTeams(app, navigate) {
     if(stamp===messageSnapshot) return;
     messageSnapshot=stamp;
     const unread=messages.filter(m=>!m.seen).length;
-    page.querySelector("[data-unread]").textContent=unread?" "+unread:"";
-    if(inbox) root.innerHTML=inboxView(messages);
+    const badge=page.querySelector("[data-unread]");
+    if(badge) badge.textContent=unread?" "+unread:"";
+    if(inbox) drawList(messages);
   }
 
   async function updateBody(valid) {
     if(inbox) return;
-    if(creating) {
+    if(view==="new") {
       if(initialized) return;
       const groups=await rpc("crews");
       let template={};
       if (again) {
         const [old]=await authedCloudRequest("/rest/v1/rpc/team_lobby",{method:"POST",body:{op:"detail",target:again}});
         if(!valid()) return;
-        if(!old?.owner) { root.textContent="仅原房主可再约"; return; }
+        if(!old?.owner) { say("仅原房主可再约"); return; }
         const next=new Date(old.starts);
-        next.setDate(next.getDate()+7*Math.max(1,Math.ceil((Date.now()+3600000-next)/604800000)));
+        next.setDate(next.getDate()+7*Math.max(1,Math.ceil((Date.now()+3600000-next)/(7*DAY_MS))));
         template={...old,id:null,starts:+next,ends:+next+Date.parse(old.ends)-Date.parse(old.starts)};
       }
-      if(valid()) root.innerHTML=editor(template,groups,params.get("crew"),!!again);
+      if(valid()) drawEditor(template,{crews:groups,selected:params.get("crew"),isRebooking:!!again,nickname:nickname(template.leader)});
       return;
     }
-    const data=await rpc(crews?"crews":id?"detail":mine?"mine":"list");
+    const data=await rpc(view==="crews"?"crews":id?"detail":view==="mine"?"mine":"list");
     if(!valid()) return;
     if(!Array.isArray(data)) throw Error("invalid lobby response");
     const now=Date.now();
     const times=data.flatMap(t=>[Date.parse(t.starts),Date.parse(t.ends)]).filter(Number.isFinite);
-    const arrived=id&&!crews?arrivals.of(data[0]):null;
+    const arrived=id?arrivals.of(data[0]):null;
     const stamp=JSON.stringify([data,arrived])+"|"+times.filter(t=>t<=now).length;
     clearTimeout(boundary);
     const next=times.reduce((min,t)=>t>now?Math.min(min,t):min,Infinity);
@@ -218,19 +168,30 @@ export function mountTeams(app, navigate) {
     snapshot=stamp;
   }
 
+  function drawEditor(template,options) {
+    root.innerHTML=editorView(template,options);
+    wireEditor(root.querySelector(".team-form"));
+  }
+
+  function drawList(data) {
+    if(inbox) root.innerHTML=inboxView(data);
+    else if(view==="crews") root.innerHTML=crewList(data,crew=>renderNotices(crewLeaving(crew,leaving)));
+    else if(list) list.update(data,leaving);
+    else list=renderTeamList(root,{kind:view,teams:data,leaving,toggle:page.querySelector("[data-op=search]")});
+    recent.set(view,{space:getNotesSpaceId(),data});
+    putBack();
+  }
+
   function drawBody(data) {
-    if(crews) root.innerHTML=crewList(data,c=>notices(crewLeaving(c,leaving)));
-    else if(!id) {
-      if(updateList) updateList(data,leaving);
-      else updateList=listing(root,data,mine,leaving);
-    } else if(!data.length) {
+    if(isList) drawList(data);
+    else if(!data.length) {
       currentTeam=null;
-      root.textContent="找不到该小队";
+      say("找不到该小队");
     } else {
       currentTeam=data[0];
-      if(params.has("edit")&&currentTeam.owner&&!currentTeam.played&&!currentTeam.cancelled&&Date.parse(currentTeam.starts)>Date.now()) {
-        if(!root.querySelector(".team-form")) root.innerHTML=editor(currentTeam);
-      } else patchDetail(root,detailView(currentTeam,signed,arrivals.of(currentTeam),leaving));
+      if(view==="edit"&&currentTeam.owner&&isOpen(currentTeam)) {
+        if(!root.querySelector(".team-form")) drawEditor(currentTeam);
+      } else drawDetail();
     }
   }
 
@@ -244,27 +205,33 @@ export function mountTeams(app, navigate) {
     failed=!!error;
     setMode(mode);
     if(body.status==="rejected" || (inbox && mail.status==="rejected")) {
-      if(!initialized) root.textContent=error?.status===404?"组队服务尚未启用":"加载失败，正在重试";
+      if(!initialized) say(error?.status===404?"组队服务尚未启用":"加载失败，正在重试");
     } else initialized=true;
   }
 
   async function load() {
-    if(!signed && (mine||inbox||crews||again||params.has("round")||params.has("new"))) {
+    if(!signed && ["mine","inbox","crews","new","round"].includes(view)) {
       indicator.textContent="";
-      root.innerHTML=login();
+      root.innerHTML=`<div class="team-empty">${login()}</div>`;
       return;
     }
-    if(params.has("round")) {
+    if(view==="round") {
       try {
         const match=await rpc("lookup",{round:params.get("round")});
-        if(active && match?.id) return navigate(link(match.id));
+        if(active && match?.id) {
+          window.history.replaceState({},"",teamPath(match.id)); // 换掉这一条，返回时不会又被送过来
+          return reload();
+        }
       } catch {}
-      root.textContent="未找到关联小队";
+      say("未找到关联小队");
       return;
     }
+    const last=recent.get(view);
+    if(!isPlaced && last?.space===getNotesSpaceId()) drawList(last.data);
     await sync();
     if(active) live=watchLobby(sync,setMode);
   }
+
   async function save(op, payload) {
     if(busy||!active) return;
     revision++;
@@ -279,7 +246,7 @@ export function mountTeams(app, navigate) {
           const conflicts = [...new Set((payload.dates||[candidate]).flatMap(date=>overlappingTeams(date,mineList)))];
           if (conflicts.length) {
             const lines = conflicts.map(t =>
-              local(t.starts).replace("T"," ") + " 至 " + local(t.ends).replace("T"," ") +
+              localTime(t.starts) + " 至 " + localTime(t.ends) +
               " · " + t.title.replace(/[\r\n]/g," ") + (t.mine === "wait" ? "（候补）" : ""));
             warning = "以下小队与你选择的时间重叠\n" + lines.join("\n");
           }
@@ -308,12 +275,30 @@ export function mountTeams(app, navigate) {
       } else if(["new_crew","accept_crew","leave_crew","disband"].includes(op)) navigate("/teams?crews");
       else {
         if(op==="finish"&&!recordResult(payload)) alert("复盘已发布，但本机战绩保存失败，请检查存储空间。");
-        navigate(op==="read"?"/teams?inbox":link(result.id));
+        navigate(op==="read"?"/teams?inbox":teamPath(result.id));
       }
     } catch(error) {
       msg.textContent=submitErrorText(error);
     } finally { busy=false; }
   }
+
+  function submitEditor(form) {
+    const { data, error } = readEditor(form);
+    if(error) {
+      msg.textContent=error;
+      return;
+    }
+    if (!id && (data.crew || data.reinvite || Number(data.count)>1)) {
+      if(!data.crew) delete data.crew;
+      data.dates=datesFor(data);
+      if (data.dates.some((d,i)=>d.ends<=d.starts || (i && d.starts<data.dates[i-1].ends))) {
+        form.querySelector(".team-more").open=true;
+        msg.textContent="活动时长超过重复间隔，请调整时间";return;
+      }
+      if(confirm("发布 "+data.count+" 期活动"+(data.reinvite||data.crew?"并向成员发送邀请":"")+"？")) save("schedule",data);
+    } else save(id?"edit":"create",data);
+  }
+
   page.onsubmit = e=>{
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.target));
@@ -323,45 +308,55 @@ export function mountTeams(app, navigate) {
     }
     if(e.target.dataset.action==="new_crew") return save("new_crew",data);
     if(e.target.dataset.action==="announce") return save("announce",data);
-    if(e.target.classList.contains("team-form")) {
-      data.candidates = new FormData(e.target).getAll("candidate").filter(Boolean);
-      delete data.candidate;
-      if(data.candidates.length===1||new Set(data.candidates).size!==data.candidates.length) {
-        msg.textContent="请选 2 至 6 个不同剧本，或清空候选项";
-        return;
-      }
-      if(data.candidates.length && data.script && !data.candidates.includes(data.script)) {
-        msg.textContent="发起投票请将剧本设为暂未决定，或指定候选范围内的最终剧本";
-        return;
-      }
-      if(Date.parse(data.starts)<=Date.now()||Date.parse(data.ends)<=Date.parse(data.starts)) {
-        msg.textContent="请选择未来的开始时间，结束时间须晚于开始时间";
-        return;
-      }
-      if(+data.minimum>+data.goal||+data.goal>+data.capacity) {
-        msg.textContent="人数应满足最低 ≤ 目标 ≤ 上限";
-        return;
-      }
-      for(const k of ["starts","ends"]) data[k]=new Date(data[k]).toISOString();
-      if (!id && (data.crew || data.reinvite || Number(data.count)>1)) {
-        if(!data.crew) delete data.crew;
-        data.dates=datesFor(data);
-        if (data.dates.some((d,i)=>d.ends<=d.starts || (i && d.starts<data.dates[i-1].ends))) {
-          msg.textContent="活动时长超过重复间隔，请调整时间";return;
-        }
-        if(confirm("发布 "+data.count+" 期活动"+(data.reinvite||data.crew?"并向成员发送邀请":"")+"？")) save("schedule",data);
-      } else save(id?"edit":"create",data);
-    } else save("join",{...data,kind:e.submitter?.value||"player"});
+    if(e.target.classList.contains("team-form")) submitEditor(e.target);
+    else save("join",{...data,kind:e.submitter?.value||"player"});
   };
+
+  // 点了站内的链接，正要离开这一页：名单记下滚到哪里；去的也是组队的页面，就让它知道前一页是什么。
+  function leaveBy(link) {
+    if(!link?.pathname) return;
+    if(isList) window.history.replaceState({...window.history.state,teamsScroll:Math.round(window.scrollY)},"");
+    if(link.pathname==="/teams") comingFrom=isList?"list":"page";
+  }
+
+  // 左上角的「返回」：前一页就是要回的那一页时退回去，和手机的返回键一样；直接打开的链接就照常去大厅。
+  function goBack(e) {
+    const from=window.history.state?.teamsFrom;
+    if(!from || (view==="detail" && from!=="list")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    window.history.back();
+  }
+
+  // 说明浮在内容上面：接着填或者点了别的，就收起来。
+  const hideMessage=()=>{ if(!busy) msg.textContent=""; };
+  page.oninput=hideMessage;
+
   page.onclick = async e=>{
+    hideMessage();
+    leaveBy(e.target.closest("a[data-link]:not([data-op])"));
+    if(share && e.target===share) return share.close(); // 点在框外面
     const button=e.target.closest("[data-op]");
     if(!button||busy) return;
     const {op,seat}=button.dataset;
     const ref=button.dataset.ref;
+    if(op==="back") return goBack(e);
+    if(op==="search") {
+      if(list) list.toggleSearch();
+      else { openSearchLater(); navigate("/teams"); }
+      return;
+    }
+    if(op==="share") {
+      if(!currentTeam) return;
+      share.innerHTML=shareView(currentTeam,location.origin+teamPath(currentTeam.id));
+      share.showModal();
+      return;
+    }
+    if(op==="close-share") return share.close();
     if (op==="start") {
       const players=currentTeam.members.filter(m=>m.kind==="player");
       const waiting=players.filter(m=>!m.confirmed).length;
-      if(currentTeam.script&&!state.scripts.some(s=>s.id===currentTeam.script)) {
+      if(currentTeam.script&&!findScript(currentTeam.script)) {
         msg.textContent="剧本不可用，请房主重新选择";return;
       }
       if(confirm("导入 "+players.length+" 名玩家（"+waiting+" 人未确认），锁定名单并开启公共圆桌？未选剧本时使用自由模式。")) {
@@ -402,17 +397,18 @@ export function mountTeams(app, navigate) {
     if(op==="reload") return reload();
     if(op==="calendar" && currentTeam) return downloadCalendar(currentTeam);
     if(op==="copy") {
-      button.textContent = await copyText(location.origin+link(id)) ? "已复制" : "请手动复制上方链接";
+      button.textContent = await copyText(location.origin+teamPath(id)) ? "已复制" : "请手动复制上方链接";
       return;
     }
     if(op==="recruit" && currentTeam) {
-      const text=recruitText(currentTeam,location.origin+link(id),scriptName(currentTeam));
+      const text=recruitText(currentTeam,location.origin+teamPath(id),scriptName(currentTeam));
+      const result=share.querySelector("[data-share-result]");
       if(await copyText(text)) {
         button.textContent="已复制";
-        msg.textContent="招募文案已复制，可直接粘贴到群聊";
+        result.textContent="招募文案已复制，可直接粘贴到群聊";
       } else {
-        msg.innerHTML=`<label>复制失败，请长按全选后手动复制<textarea readonly rows="9">${h(text)}</textarea></label>`;
-        msg.querySelector("textarea").select();
+        result.innerHTML=`<label>复制失败，请长按全选后手动复制<textarea readonly rows="9">${h(text)}</textarea></label>`;
+        result.querySelector("textarea").select();
       }
       return;
     }
@@ -429,6 +425,7 @@ export function mountTeams(app, navigate) {
     // old controls now so edits cannot land in a form about to be replaced.
     page.onsubmit = null;
     page.onclick = null;
+    page.oninput = null;
     page.remove();
   };
 }
