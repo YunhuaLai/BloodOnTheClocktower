@@ -121,6 +121,7 @@ export function createLetters(find, onSeen) {
   let hasTells = false;  // 数据库里有没有夜间信息这个功能
   let roleOnCard = "";   // 打开的卡片上写着哪一条身份，没有时是空的
   let tellsOnCard = [];  // 打开的卡片上写着哪几条夜间信息
+  let drops = 0;         // 忘掉过几次内容
   const unsaved = new Set(); // 已经看过、服务器还没记下的
   let isNew = false;         // 刚到手，服务器还不知道收到了
 
@@ -173,6 +174,7 @@ export function createLetters(find, onSeen) {
 
   /** 遮住，并忘掉内容。 */
   function drop() {
+    drops += 1;
     cover();
     if (role) role.content = null;
     tells.forEach((letter) => { letter.content = null; });
@@ -206,7 +208,7 @@ export function createLetters(find, onSeen) {
     const wasFresh = isFresh;
     tells = next.map(({ id, seen, content }) => ({ id, seen: seen || unsaved.has(id),
       content: document.hidden ? null : content || before.get(id)?.content || null }));
-    isFresh = known && tells.every(({ content }) => content);
+    isFresh = known && !document.hidden && tells.every(({ content }) => content);
     const by = tellCover.shownBy();
     if (!by) return;
     if (by === "tap" && !wasFresh) return known && tellCover.cover(); // 和身份一样
@@ -225,6 +227,8 @@ export function createLetters(find, onSeen) {
   }
 
   return {
+    /** 发请求时记下，回答来了交给 take()。 */
+    drops: () => drops,
     /** 随每次请求带上：手上有的（不用再带内容回来），和已经看过的。 */
     report() {
       const held = [role, ...tells].filter((letter) => letter?.content).map(({ id }) => id);
@@ -232,8 +236,12 @@ export function createLetters(find, onSeen) {
     },
     /** 有要告诉说书人的（收到了、看过了），或者手上还缺内容，都等着下一次请求：不能等到很久以后。 */
     owes: () => isNew || unsaved.size > 0 || [role, ...tells].some((letter) => letter && !letter.content),
-    /** own：现在这次认领，没有座位时是空的。letters：服务器的回答里发给它的；数据库里还没有这个功能时没有。 */
-    take(letters, own = "") {
+    /**
+     * own：现在这次认领，没有座位时是空的。letters：服务器的回答里发给它的；数据库里还没有这个功能时没有。
+     * asked：发请求时的 drops()。之后忘掉过内容的，回答不算数：请求里写着「手上已有」，服务器就没有再给内容，
+     * 用了的话，收到过东西的手机还在「重新连接」，没收到过的却已经「连上了」。
+     */
+    take(letters, own = "", asked = drops) {
       if (own !== claim) {
         cover();
         claim = own;
@@ -244,6 +252,7 @@ export function createLetters(find, onSeen) {
         unsaved.clear();
       }
       const known = hasRole = Boolean(letters);
+      if (asked !== drops) return paint();
       const now = new Map((letters || []).map((letter) => [letter.id, letter]));
       for (const id of unsaved) if (!now.has(id) || now.get(id).seen) unsaved.delete(id); // 记下了，或者已经撤回、换掉了
       // 不认识的种类（更新的版本发来的）不显示，也不报「收到」。

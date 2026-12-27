@@ -244,7 +244,12 @@ export function join(app, invitation) {
     return { ...seen, error, mine: seat ? { claim: "seat", seat, name, memo: text } : undefined };
   }
 
-  async function call(action, payload = {}, token = null, request = null) {
+  /** 回答里的 asked：是第几次忘掉身份和夜间信息以后问的，见 letters.take()。 */
+  async function call(...args) {
+    const asked = letters.drops();
+    return { ...await ask(...args), asked };
+  }
+  async function ask(action, payload = {}, token = null, request = null) {
     const body = { action, invitation, payload: { ...payload, mark, ...letters.report() } };
     while (functions.length) {
       const [name] = functions;
@@ -409,7 +414,7 @@ export function join(app, invitation) {
     }
     settled = true;
     letters.offerTells(seen.tells);
-    letters.take(mine ? seen.letters : undefined, mine?.claim);
+    letters.take(mine ? seen.letters : undefined, mine?.claim, seen.asked);
     if (!oldServer) own.take(mine, data);
     votes.take(mine, data);
     void watchLeaving();
