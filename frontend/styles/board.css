@@ -363,7 +363,7 @@
   border-bottom: 1px solid var(--line);
 }
 
-/* 状态固定留两行的地方，变长变短都不挤动下面的圆桌和按钮。 */
+/* 状态固定留两行的地方（等候室里前面多半句，留三行），变长变短都不挤动下面的圆桌和按钮。 */
 .room-head > div {
   display: grid;
   flex: 1;
@@ -372,6 +372,10 @@
   gap: 0 12px;
   min-width: 0;
   min-height: 44px;
+}
+
+.room-guest:has(.room-lobby) .room-head > div {
+  min-height: 54px;
 }
 
 .room-head h1 {
