@@ -72,9 +72,11 @@ test("what the keyboard goes to, and an ability that opens, stops above the butt
 });
 
 test("on a phone held sideways the search and the filters of a directory scroll away", () => {
-  const low = "@media (min-width: 721px) and (max-height: 500px)";
+  // Not on one held upright: with the keyboard open its screen is as low, and the search field is being typed in.
+  const low = "@media (min-width: 500px) and (max-height: 500px)";
   assert.equal(getValue(".directory-tools", "position", "@media (min-width: 721px)"), "sticky");
-  assert.equal(getValue(".directory-tools", "position", low), "static");
+  assert.equal(getValue(".directory-search", "position", PHONE), "sticky");
+  assert.equal(getValue(".directory :is(.directory-tools, .directory-search)", "position", low), "static");
   assert.equal(getValue(".band-text", "top", low), "calc(var(--sticky-top) + 12px)", "the type of the roles moves up to the header");
 });
 
