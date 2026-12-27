@@ -211,6 +211,7 @@ export async function seatSays(page, name, ...texts) {
   await page.locator(`dialog.room-panel .room-seats button[aria-label^="${name}，"]`).click();
   for (const text of texts) await seatBox(page).getByText(text).first().waitFor();
   await seatBox(page).getByRole("button", { name: "返回多人房间" }).click();
+  await page.waitForTimeout(400); // 面板的「收起」在同一处，紧接着的第二下不算（double-tap.js）
 }
 /** 点开一座，按里面的一个按钮。 */
 export async function seatPress(page, name, label) {

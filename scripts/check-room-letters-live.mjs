@@ -13,6 +13,11 @@ const card = (page) => page.locator("[data-letter-card]");
 const hold = (page) => page.locator("[data-letter-hold]");
 const confirmBox = (page) => page.locator("dialog.room-send:not(.room-seat-box)");
 const row = (page, name) => confirmBox(page).locator("li").filter({ hasText: name });
+/** 核对完再点确认。框刚打开，手指还在原处的第二下不算（double-tap.js），脚本点得比人快，要等一下。 */
+const confirm = async (page, name) => {
+  await page.waitForTimeout(400);
+  await button(page, name).click();
+};
 
 /** 在说书人的魔典里改几个人，像在玩家编辑里改过一样。 */
 const edit = (page, changes) => page.evaluate(async (changes) => {
@@ -135,7 +140,7 @@ await live(MIGRATION, async (origin) => {
   assert.equal(await row(st, "2 号 · 乙").getByRole("checkbox").isChecked(), true);
   await row(st, "1 号 · 甲").locator("select").selectOption("role");
   await row(st, "6 号 · 己").locator("select").selectOption("evil");
-  await button(st, "确认，发给 4 个座位").click();
+  await confirm(st, "确认，发给 4 个座位");
   await inSight(st, "已发给 4 个座位。已认领但没有发：4 号 · 丁（魔典里要先处理）。还没认领的请当面给他们看：3 号 · 丙。");
   assert.equal(await confirmBox(st).count(), 0);
   await shoot(st, "desk-360-light-result", false);
@@ -162,7 +167,7 @@ await live(MIGRATION, async (origin) => {
     return route.abort();
   };
   await st.route("**/rpc/notes_room_send", stall);
-  await button(st, "确认，发给 1 个座位").click();
+  await confirm(st, "确认，发给 1 个座位");
   await confirmBox(st).getByText("正在发…").waitFor();
   await st.keyboard.press("Escape");
   await st.keyboard.press("Escape");
@@ -174,7 +179,7 @@ await live(MIGRATION, async (origin) => {
   await st.unroute("**/rpc/notes_room_send", stall);
   await seatPress(st, "4 号 · 丁", "发身份");
   await row(st, "4 号 · 丁").getByRole("checkbox").check();
-  await button(st, "确认，发给 1 个座位").click();
+  await confirm(st, "确认，发给 1 个座位");
   await seatSays(st, "4 号 · 丁", "手机还没收到");
   await inSight(st, "已发给 1 个座位。");
   step("核对、发送：对不上人的、旅行者先不选，填成酒鬼的拦下，都在最前面；绮月和别人一起发；发送途中关掉也看得到结果");
@@ -243,7 +248,7 @@ await live(MIGRATION, async (origin) => {
   await seatSays(st, "2 号 · 乙", "身份改过，还没重发");
   await button(st, "给大家发身份").click();
   assert.match(await confirmBox(st).innerText(), /士兵[\s\S]*已经发过，没有改动\s*1 号 · 甲[\s\S]*4 号 · 丁[\s\S]*5 号 · 戊[\s\S]*6 号 · 己/);
-  await button(st, "确认，发给 1 个座位").click();
+  await confirm(st, "确认，发给 1 个座位");
   await says(note(phoneB), "身份有更新");
   await shoot(phoneB, "phone-360-dark-updated");
   const again = await touch(phoneB);

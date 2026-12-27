@@ -1421,6 +1421,18 @@
   white-space: nowrap;
 }
 
+/* 分配身份时，屏幕最下面是「随机分配」和「开始首夜」：首夜向导的按钮跟在这一步的内容后面。 */
+.story-setup ~ .story-guide-panel .story-guide {
+  min-height: 0;
+}
+
+.story-setup ~ .story-guide-panel .story-guide-actions {
+  position: static;
+  order: 0;
+  margin-top: 0;
+  border-top: 0;
+}
+
 /* 横过来的手机：屏幕太矮，按钮跟在这一步的内容后面，不贴在底边盖住座位。 */
 @media (max-height: 560px) {
   .story-guide {
@@ -1435,9 +1447,9 @@
   }
 }
 
-/* 宽一点的横屏：和别的画面一样，按钮和标签排在最下面同一行（game.css 的 .notes-dock），换一步不用先往下滑。 */
+/* 宽一点的横屏：和别的画面一样，按钮和标签排在最下面同一行（game.css 的 .notes-dock），换一步不用先往下滑。分配身份时不这样排，会盖住「随机分配」。 */
 @media (max-height: 480px) and (min-width: 560px) and (max-width: 1199px) {
-  .story-guide-actions {
+  .story-console[data-stage="guide"] .story-guide-actions {
     position: fixed;
     right: 50%;
     bottom: 0;
@@ -1447,7 +1459,7 @@
     border-top: 1px solid var(--line);
   }
 
-  .notes-shell:has(.story-guide-actions) .notes-tabbar {
+  .notes-shell:has([data-stage="guide"] .story-guide-actions) .notes-tabbar {
     margin-left: 50%;
   }
 }
