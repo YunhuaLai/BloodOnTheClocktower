@@ -31,6 +31,8 @@ export function watchDoubleTaps(page = document) {
   page.addEventListener("pointerdown", (event) => {
     pressed = { x: event.clientX, y: event.clientY };
   }, true);
+  // 用键盘换的屏（Esc 收起弹层）和手指早先按在哪里没有关系。
+  page.addEventListener("keydown", () => { pressed = null; }, true);
   // 焦点和下拉框在按下时就动了，不等 click。
   page.addEventListener("mousedown", (event) => {
     if (isTooSoon(event)) event.preventDefault();

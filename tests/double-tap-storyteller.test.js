@@ -23,6 +23,7 @@ async function finger(load) {
       place.clientX += 100;
       listeners.pointerdown(event());
     },
+    key: () => listeners.keydown({ key: "Escape" }),
     again(gap = 150) {
       const second = event(gap);
       listeners.click(second);
@@ -53,7 +54,7 @@ test("打开和收起座位的弹层以后，同一处的第二下不算；弹�
   const { renderNotesPage } = await page.load("notes/notes-shell.js");
   const { isStoryShielded } = await page.load("notes/notes-story-shield.js");
   renderNotesPage();
-  const { down, again } = await finger(page.load);
+  const { down, again, key } = await finger(page.load);
   const press = (action, text) => { down(); page.tap(action, text); };
   press("select-story-player");
   assert.ok(page.app.querySelector('[data-notes-sheet="story-player"]'));
@@ -66,6 +67,11 @@ test("打开和收起座位的弹层以后，同一处的第二下不算；弹�
   assert.equal(again(), false, "收起以后，手指下可能是「隐藏私密信息」");
   assert.equal(again(600), true);
   assert.equal(isStoryShielded(page.game()), false);
+  // 按 Esc 收起，马上再点原来的座位：不是连点。
+  press("select-story-player");
+  key();
+  page.tap("close-story-player");
+  assert.equal(again(), true);
 });
 
 const ROLE_DIR = path.resolve(__dirname, "../backend/data/library/roles");
