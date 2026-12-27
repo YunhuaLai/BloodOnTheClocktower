@@ -22,6 +22,7 @@
 - 依赖图每次随文件变化从源码重新算（`backend/module-graph.js`），没有手写列表；只看静态 import，Worker（`new URL(..., import.meta.url)`）和 `import()` 加载的模块不算。
 - 样式仍靠 `styles.css` 的 `@import` 决定层叠顺序，预加载只是提前下载
 - 首页另外预加载顶上的大图（`offline-manifest.js` 的 `ROUTE_PICTURES`），不然要等模块和资料都到了才开始下载；线上和字体一样由 Vercel 直接下发。换图时 `build-vercel.js` 和 `vercel.json` 一起改
+- 每日推理另外预加载标题字体的 `heading-ui` 那一片（`ROUTES_WITH_FONT`）：这一页不等资料就画出标题，字体来得晚会当着人换一次。要排在模块前面，地址和 `fonts.css` 里的一字不差，不然会下载两遍
 - 按路由懒加载：路由 `/<name>` 按需加载的模块放在 `frontend/scripts/routes/<name>.js`，`router.js` 用 `import("./routes/<name>.js")`（**相对路径、字符串字面量**）加载
 - 服务端只在 `/<name>` 的页面壳里额外预加载它的静态依赖。
 - 加载失败要给出简体中文提示（见 `router.js` 的 `renderModuleLoadError`），不能白屏。

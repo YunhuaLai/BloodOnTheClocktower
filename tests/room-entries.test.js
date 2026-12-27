@@ -62,7 +62,12 @@ test("without a login 多人房间 offers the login page, which leads back to th
   const page = await open(t);
   const opened = [];
   const events = [];
-  global.window.history = { pushState: (_state, _title, url) => opened.push(url) };
+  global.window.history = {
+    pushState(entry, _title, url) {
+      assert.deepEqual(entry, { inside: true }, "返回 on the login page comes back to this game");
+      opened.push(url);
+    },
+  };
   global.window.dispatchEvent = (event) => events.push(event.type);
 
   // The button loads this module first: on a busy machine that alone can outlast settle().

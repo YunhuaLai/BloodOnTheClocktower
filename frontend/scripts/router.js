@@ -386,9 +386,12 @@ async function drawRoute(isCurrentRender, returning) {
 }
 
 // inside: this entry was reached from another page of the site, so there is one to go back to (goBack).
-function navigateTo(url, { returning = false } = {}) {
+// replace: the new address takes the place of this one, and going back leads to where this one was opened from.
+function navigateTo(url, { returning = false, replace = false } = {}) {
   const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-  if (url !== current) {
+  if (url !== current && replace) {
+    window.history.replaceState(window.history.state, "", url);
+  } else if (url !== current) {
     window.history.pushState({ inside: true }, "", url);
   }
   renderRoute({ returning }).catch(showLoadError).finally(releaseKeyboard);
@@ -476,7 +479,7 @@ document.addEventListener("click", (event) => {
   }
   // 去登录卡片这类链接：点按时先把键盘叫出来（iOS 不会在异步加载之后再弹），见 keyboard-proxy.js。
   if (link.hasAttribute("data-keyboard")) holdKeyboard();
-  navigateTo(`${url.pathname}${url.search}${url.hash}`);
+  navigateTo(`${url.pathname}${url.search}${url.hash}`, { replace: link.hasAttribute("data-replace") });
 });
 
 // A role's name on a script page: its ability opens right there. The name is also the link to its page.

@@ -29,6 +29,7 @@ const SCREENS = {
 // 离开一屏时滚到哪里、点的是哪个链接，{ 哪一屏: { top, link } }：返回时放回去。
 const places = new Map();
 let leftAt = 0;
+let leftAddress = ""; // 上一次离开的是哪一屏
 
 // /profile?return=<站内路径>：从别处来登录的，登录后回到那里。只认本站路径（以单个 / 开头、解析后仍是本站）。
 export function readReturnPath(search, origin) {
@@ -59,11 +60,15 @@ function goBack() {
 /** returning：用返回键（或页面上的返回）回来的，router.js 说的。 */
 export function mountProfile(app, { returning = false } = {}) {
   leftAt = 0;
+  const cameFrom = leftAddress;
+  const requested = readReturnPath(window.location.search, window.location.origin);
+  // 地址里写着登录后回哪里的，是来登录的。从对局里过来时 router.js 会当成返回，光标就不进邮箱框。
+  if (requested) returning = false;
   const screen = getProfileScreen(window.location.hash);
   const isEditing = screen === PROFILE_EDIT;
   const home = !screen || isEditing;
   const place = { top: 0, link: "", ...((returning || isEditing) && places.get(home ? "" : screen)) };
-  let returnTo = getCloudState().signedIn ? "" : readReturnPath(window.location.search, window.location.origin);
+  let returnTo = getCloudState().signedIn ? "" : requested;
   // 地址里只留是哪一屏：之后刷新不会带着旧的返回地址。
   const address = `/profile${screen && `#${screen}`}`;
   if (window.location.search || window.location.hash !== (screen && `#${screen}`)) {
@@ -82,7 +87,10 @@ export function mountProfile(app, { returning = false } = {}) {
       returnTo = "";
       setLoginReturn("");
       setTimeout(() => {
-        if (window.location.pathname === "/profile") replaceAddress(target);
+        if (window.location.pathname !== "/profile") return;
+        // 就是从那一屏过来的（好友）：退回去，不然它在历史记录里有两条，要按两次返回才离开。
+        if (target === cameFrom && window.history.state?.inside) window.history.back();
+        else replaceAddress(target);
       });
     }
     // 换了账号或空间，整屏重画；别的变化（云同步拉到新对局……）只更新有变的地方，正在填的东西不动。
@@ -118,7 +126,8 @@ export function mountProfile(app, { returning = false } = {}) {
   draw();
   window.scrollTo({ top, behavior: "instant" });
   if (returning && !isEditing) {
-    [...app.querySelectorAll("a[href]")].find((each) => each.getAttribute("href") === link)?.focus({ preventScroll: true });
+    const left = [...app.querySelectorAll("a[href]")].find((each) => each.getAttribute("href") === link);
+    (left || (home ? null : app.querySelector("h1")))?.focus({ preventScroll: true });
   } else if (screen === "account" && !getCloudState().signedIn) {
     // 就是来登录的：光标直接放进邮箱框，点按时叫出的键盘也交给它（keyboard-proxy.js）。
     app.querySelector("[data-cloud-field]")?.focus({ preventScroll: true });
@@ -135,5 +144,6 @@ export function mountProfile(app, { returning = false } = {}) {
     view.close();
     edit?.close();
     setLoginReturn("");
+    leftAddress = address;
   };
 }

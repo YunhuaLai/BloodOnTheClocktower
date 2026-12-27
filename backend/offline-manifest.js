@@ -354,6 +354,10 @@ function shellPreloads(html, manifest, pathname = "") {
 // and the data. Not part of the shell (nor of its version): the Service Worker keeps it once it has been shown.
 const ROUTE_PICTURES = { "/": "/assets/clock-tower-night.jpg" };
 
+// Pages drawn in the browser at once, without waiting for data, whose title would change its font a moment later: they ask
+// for the font of the headings together with their modules.
+const ROUTES_WITH_FONT = new Set(["/puzzle"]);
+
 /**
  * index.html with every root-relative src/href that names a precached file ("/styles.css",
  * "/scripts/main.js") moved under /v/<version>/, and preload tags for what those files import, all
@@ -373,11 +377,15 @@ function renderShellHtml(html, manifest, pathname = "") {
   } catch (error) {
     console.warn("Preload graph: no preload tags for this shell:", error);
   }
+  const font = ROUTES_WITH_FONT.has(pathname) && (manifest.assets || []).find((asset) => asset.path === UI_FONT);
   const tags = [
     // Stylesheets first: they block rendering. Same request as the @import's, so the browser reuses it.
     ...preloads.styles.map(
       (relativePath) => `<link rel="preload" as="style" href="${versionedUrl(manifest.version, relativePath)}" />`,
     ),
+    // Before the modules: the last of them draws the title. crossorigin: fonts are always fetched that way, and a preload
+    // without it would be a second download.
+    ...(font ? [`<link rel="preload" as="font" type="font/woff2" crossorigin href="${installAssetUrl(font)}" />`] : []),
     ...preloads.modules.map(
       (relativePath) => `<link rel="modulepreload" href="${versionedUrl(manifest.version, relativePath)}" />`,
     ),

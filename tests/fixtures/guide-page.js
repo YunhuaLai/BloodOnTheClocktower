@@ -63,6 +63,7 @@ async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "
   // Only what the large-text screen needs.
   const createElement = (tagName) => ({
     tagName, children: [], append(...items) { this.children.push(...items); }, showModal() { dialogs.shown.push(this); }, close() {}, remove() {},
+    setAttribute() {}, focus() {}, blur() {},
   });
   global.document = {
     title: "", createElement, body: createElement("body"), getElementById: () => null,
