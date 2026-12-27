@@ -3,17 +3,27 @@
 // 点击（detail 是 0）不管。
 const SETTLE_MS = 350;
 const SAME_PLACE = 40; // px，手指连点时落点会偏一点
+// 页面自己走动了，手指已经伸向的下一个地方也换了东西：这一会儿里点哪里都不算，等人看见页面动过。
+const MOVED_MS = 600;
 
 let pressed = null; // 最近一次按在哪里
 let changed = null; // 哪一处、什么时候换的屏
+let movedAt = -Infinity; // 页面什么时候自己走动的
 
 const isSecondTap = (event) => Boolean(changed) && event.detail !== 0
   && event.timeStamp - changed.at < SETTLE_MS // 画得慢时第二下比换屏还早，也算
   && Math.hypot(event.clientX - changed.x, event.clientY - changed.y) < SAME_PLACE;
 
+const isTooSoon = (event) => isSecondTap(event) || (event.detail !== 0 && event.timeStamp - movedAt < MOVED_MS);
+
 /** 刚按下去的那一下换掉了整屏，或者做了一件连点两下会做两遍的事。画完再调。 */
 export function markNewScreen() {
   changed = pressed && { ...pressed, at: performance.now() };
+}
+
+/** 刚按下去的那一下让页面自己滚走了一段。滚完再调；没有真的动就不要调，不然下一下会变迟钝。 */
+export function markMovedPage() {
+  movedAt = performance.now();
 }
 
 /** 只登记一次，要赶在页面自己的监听前面。 */
@@ -23,11 +33,11 @@ export function watchDoubleTaps(page = document) {
   }, true);
   // 焦点和下拉框在按下时就动了，不等 click。
   page.addEventListener("mousedown", (event) => {
-    if (isSecondTap(event)) event.preventDefault();
+    if (isTooSoon(event)) event.preventDefault();
   }, true);
   page.addEventListener("click", (event) => {
-    if (!isSecondTap(event)) return;
-    changed.at = Math.max(changed.at, event.timeStamp); // 一直连点的，后面几下也不算
+    if (!isTooSoon(event)) return;
+    if (isSecondTap(event)) changed.at = Math.max(changed.at, event.timeStamp); // 一直连点的，后面几下也不算
     event.preventDefault();
     event.stopImmediatePropagation();
   }, true);

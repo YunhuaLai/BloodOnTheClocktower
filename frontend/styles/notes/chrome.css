@@ -126,9 +126,18 @@ html.notes-sheet-locked {
   position: fixed;
   inset: 0;
   z-index: 60;
-  display: grid;
-  align-items: end;
-  justify-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* 存不下的警告：页面上的那一条在弹层后面，所以弹层上面还有一条。它不跟着弹层滚走，弹层让出地方。 */
+.notes-sheet > .notes-save-alert {
+  position: relative;
+  flex: none;
+  width: min(100% - 16px, 760px);
+  margin: max(8px, env(safe-area-inset-top, 0px)) 0 8px;
 }
 
 .notes-sheet-backdrop {
@@ -299,7 +308,7 @@ html.notes-sheet-locked {
 
 @media (min-width: 721px) {
   .notes-sheet {
-    align-items: center;
+    justify-content: center;
     padding: 24px;
   }
 

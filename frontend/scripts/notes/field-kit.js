@@ -32,7 +32,7 @@ export function renderBriefLine(game, { seat = 0, asksSeat = false, text = "", t
   return `
     <div class="notes-brief" data-seat="${Number(seat) || ""}">
       <div class="notes-brief-line">
-        <input maxlength="240" data-record-draft="text" aria-label="速记内容" placeholder="速记，如 3跳厨师、5可疑" value="${escapeHtml(text)}" autocomplete="off" autocapitalize="off" spellcheck="false"${isFocused ? " data-sheet-autofocus" : ""}>
+        <input maxlength="240" data-record-draft="text" aria-label="速记内容" placeholder="速记，如 3跳厨师、5可疑" value="${escapeHtml(text)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"${isFocused ? " data-sheet-autofocus" : ""}>
         <button type="button" class="secondary-link" data-notes-action="brief">写入</button>
       </div>
       <p>带座号和关键词时自动识别座位及类型。</p>
