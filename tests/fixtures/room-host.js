@@ -211,6 +211,7 @@ async function openHost(t, { old = false, letters = false, tells = false, votes 
         server.sends.push({ action, payload, invitation: rest.invitation });
         if (server.offline || server.letters === "offline") throw new TypeError("Failed to fetch");
         if (!server.letters) return reply(404, { code: "PGRST202", message: "Could not find the function" });
+        await server.lettersGate; // 测试拿住的一次：放开以前没有回答
         const answer = server.answers["letters:" + action];
         if (answer) return reply(answer.status || 200, answer.body);
         return reply(200, sendLetters(server, action, payload));

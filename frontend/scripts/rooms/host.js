@@ -666,8 +666,11 @@ function startRoom({ quiet = false } = {}) {
       const seen = letters.get(claim)?.sent?.seen;
       if (!confirm(`撤回发给「${seatName(item)}」的身份？他的手机上马上就看不到了。` + (seen
         ? "但他已经看过，记住的收不回来。" : "他要是刚好已经看过，记住的收不回来。"))) return;
-      // 他看没看过只写在这个座位的框里；框已经关了，面板上就只说撤回了：旁边有给玩家扫的二维码。
-      const write = (text) => { if (!seatBox?.say(text)) result.textContent = text.startsWith("已撤回") ? "已撤回。" : text.startsWith("「") ? "没有可以撤回的身份。" : text; };
+      // 他看没看过只写在这个座位的框里；框已经关了，或者开着的是别的座位，面板上就只说撤回了：旁边有给玩家扫的二维码。
+      const write = (text) => {
+        if (seatBox?.claim === claim && seatBox.say(text)) return;
+        result.textContent = text.startsWith("已撤回") ? "已撤回。" : text.startsWith("「") ? "没有可以撤回的身份。" : text;
+      };
       void work(async () => {
         const { recalled, problem } = await writeLetters("recall", { claim });
         if (problem) return problem;

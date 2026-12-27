@@ -480,6 +480,47 @@ test("撤回：说清楚看过的收不回，取消就不撤", async (t) => {
   }
 });
 
+test("撤回的回答回来以前换了座位：结果只写给发起的那个座位，不写进别的座位的框里", async (t) => {
+  const page = await openPanel(t, { 1: { trueRole: "厨师" }, 2: { trueRole: "共情者" } });
+  const said = (box) => box.querySelector("[data-seat-result]").textContent;
+  const close = (box) => box.querySelector("[data-seat-close]").onclick();
+  // 撤回 1 号的，回答没到以前关掉他的框，再开着 next 等回答。
+  const recallThenOpen = async (next, answer) => {
+    delete page.server.answers["letters:recall"];
+    await (await page.check("claim-1")).confirm();
+    page.server.sent["claim-1"].seen = true;
+    await page.look();
+    if (answer) page.server.answers["letters:recall"] = answer;
+    let release;
+    page.server.lettersGate = new Promise((resolve) => { release = resolve; });
+    await page.pressRow("recall", "claim-1");
+    assert.equal(page.seatSaid(), "正在处理…");
+    close(page.panel());
+    const box = next && page.openSeat(next);
+    page.server.lettersGate = undefined;
+    release();
+    for (let index = 0; index < 30; index += 1) await new Promise((resolve) => setImmediate(resolve));
+    return box;
+  };
+
+  const other = await recallThenOpen("claim-2");
+  assert.equal(said(other), "", "2 号的框里没有 1 号的结果");
+  assert.equal(page.said(), "已撤回。", "面板上只说撤回了，不说是谁、看没看过");
+  close(other);
+
+  const failed = await recallThenOpen("claim-2", { status: 500, body: {} });
+  assert.equal(said(failed), "");
+  assert.match(page.said(), /没有成功，请检查网络后重试/);
+  close(failed);
+
+  const again = await recallThenOpen("claim-1");
+  assert.match(said(again), /已撤回发给「1 号 · 玩家1」的身份。撤回之前他已经看过了/, "重新打开的是同一个座位，写在里面");
+  close(again);
+
+  await recallThenOpen("");
+  assert.equal(page.said(), "已撤回。");
+});
+
 test("每次发送、撤回都带更大的序号：没等到回答的那次晚到也不算，没写进去时说书人看得出来", async (t) => {
   const page = await openPanel(t, { 1: { trueRole: "厨师" } });
   const first = await page.check();
