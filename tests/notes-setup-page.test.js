@@ -347,3 +347,68 @@ test("adding a role by name asks for a name when the box is empty, and says so o
     assert.equal(state.notes.ui.setupDraft[`${field}Ids`].length, 1);
   }
 });
+
+test("the dial shows every seat of the table, and the player's own is picked on it", async (t) => {
+  const { app, notes, state, shell, setupActions } = await loadFrontend(t);
+  state.notes.ui.creatingGame = true;
+  state.notes.ui.screen = "setup";
+  state.notes.ui.setupDraft = { ...notes.createDefaultSetupDraft(), playerCount: 9, selfSeat: 9 };
+  shell.renderNotesPage();
+  const act = (action, dataset = {}) => setupActions.handleSetupAction(action, { dataset }, state.notes);
+  const seats = () => [...app.innerHTML.matchAll(/data-notes-action="set-self-seat" data-seat="(\d+)"[^>]*aria-pressed="(true|false)"/g)];
+  const own = () => seats().filter(([, , pressed]) => pressed === "true").map(([, seat]) => Number(seat));
+  assert.equal(seats().length, 9);
+  assert.deepEqual(own(), [9]);
+  assert.match(app.innerHTML, /data-seat-count="9"/);
+  assert.match(app.innerHTML, /<strong>9 号<\/strong><span>你坐这里<\/span>/);
+
+  assert.equal(act("set-self-seat", { seat: "4" }), true);
+  assert.equal(state.notes.ui.setupDraft.selfSeat, 4);
+  assert.deepEqual(own(), [4]);
+
+  // One seat fewer than the own one: it moves to the last that is left. 5 and 15 are the ends.
+  act("set-self-seat", { seat: "9" });
+  act("step-player-count", { step: "-1" });
+  assert.equal(state.notes.ui.setupDraft.playerCount, 8);
+  assert.deepEqual(own(), [8]);
+  assert.match(app.innerHTML, /<option value="8" selected>8 人<\/option>/);
+  assert.match(app.innerHTML, /<span data-type="townsfolk">镇民 5<\/span>/);
+  const step = (label) => app.innerHTML.match(new RegExp(`aria-label="${label}"\\s*(disabled)?`))[1] || "";
+  for (let at = 8; at > 5; at -= 1) act("step-player-count", { step: "-1" });
+  assert.equal(state.notes.ui.setupDraft.playerCount, 5);
+  assert.deepEqual([step("减一人"), step("加一人")], ["disabled", ""]);
+  act("step-player-count", { step: "-1" });
+  assert.equal(state.notes.ui.setupDraft.playerCount, 5);
+  for (let at = 5; at < 15; at += 1) act("step-player-count", { step: "1" });
+  assert.equal(seats().length, 15);
+  assert.deepEqual([step("减一人"), step("加一人")], ["", "disabled"]);
+
+  // The storyteller has no seat to pick.
+  act("set-setup-mode", { mode: "storyteller" });
+  assert.equal(seats().length, 0);
+  assert.equal((app.innerHTML.match(/class="notes-dial-seat"/g) || []).length, 15);
+  assert.match(app.innerHTML, /<strong>说书人<\/strong><span>不占座位<\/span>/);
+});
+
+test("the arrow of the page keeps what is filled in, 清空重填 starts over", async (t) => {
+  const { app, notes, state, shell, setupActions } = await loadFrontend(t);
+  const act = (action, dataset = {}) => setupActions.handleSetupAction(action, { dataset }, state.notes);
+  act("new-game");
+  assert.doesNotMatch(app.innerHTML, /data-notes-action="reset-setup"/);
+  assert.match(app.innerHTML, /<header class="notes-page-bar has-back">\s*<button[^>]*data-notes-action="go-home"/);
+
+  act("select-setup-script", { scriptId: "s003" });
+  notes.markNotesSetupDraftEdited();
+  shell.renderNotesPage();
+  assert.match(app.innerHTML, /data-notes-action="reset-setup">清空重填</);
+  act("go-home");
+  assert.equal(state.notes.ui.screen, "home");
+  act("new-game");
+  assert.equal(state.notes.ui.setupDraft.scriptId, "s003");
+
+  act("reset-setup");
+  assert.equal(state.notes.ui.screen, "setup");
+  assert.equal(state.notes.ui.setupDraftDirty, false);
+  assert.notEqual(state.notes.ui.setupDraft.scriptId, "s003");
+  assert.doesNotMatch(app.innerHTML, /data-notes-action="reset-setup"/);
+});

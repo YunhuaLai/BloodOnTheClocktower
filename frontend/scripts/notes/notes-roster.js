@@ -1,3 +1,4 @@
+import { icon } from "../icons.js";
 import { escapeHtml } from "../utils.js";
 import { notesSpaceKey } from "./notes-spaces.js";
 
@@ -57,8 +58,13 @@ export function editRoster(draft, target, space) {
     if (group) group.value = rows[index].group;
   }
   draft.roster = rows;
-  const summary = target.closest("#notesRoster")?.querySelector("summary");
-  if (summary) summary.textContent = "选择玩家与排座 · " + rows.filter(p => clean(p.name)).length + " / " + rows.length;
+  const count = target.closest("#notesRoster")?.querySelector("[data-roster-count]");
+  if (count) count.textContent = describeRoster(rows);
+}
+
+function describeRoster(rows) {
+  const named = rows.filter(p => clean(p.name)).length;
+  return named ? `${named} / ${rows.length}` : "可以不填";
 }
 
 export function arrangeSeats(draft, action, index, last, space) {
@@ -97,18 +103,22 @@ export function renderRoster(draft, last, space) {
   try { saved = profiles(space); }
   catch { warning = "常用玩家档案读取失败，仍可手动输入。"; }
   return `<details class="notes-setup-more" id="notesRoster"${draft.roster || document.querySelector("#notesRoster")?.open ? " open" : ""}>
-    <summary>选择玩家与排座 · ${seats(draft).filter(p => p.name).length} / ${draft.playerCount}</summary>
-    <p>${warning}输入昵称或从常用玩家中选择。可留空，同名档案按昵称更新。</p>
-    <button type="button" class="secondary-link" data-notes-action="roster-copy" ${last ? "" : "disabled"}>复制上局名单</button>
-    <button type="button" class="secondary-link" data-notes-action="roster-shuffle">随机排座</button>
+    <summary><strong>选择玩家与排座</strong><span data-roster-count>${describeRoster(seats(draft))}</span>${icon("next")}</summary>
+    <div class="notes-setup-more-body">
+    <p class="notes-setup-hint">${warning}输入昵称或从常用玩家中选择。可留空，同名档案按昵称更新。</p>
+    <div class="notes-roster-tools">
+      <button type="button" class="secondary-link" data-notes-action="roster-copy" ${last ? "" : "disabled"}>复制上局名单</button>
+      <button type="button" class="secondary-link" data-notes-action="roster-shuffle">随机排座</button>
+    </div>
     <datalist id="notesProfiles">${saved.map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml([p.group, p.script].filter(Boolean).join(" · "))}</option>`).join("")}</datalist>
     ${seats(draft).map((p, i) => `<div class="notes-roster-row">
       <span>${i + 1}号</span>
       <input aria-label="${i + 1}号昵称" maxlength="80" data-roster-seat="${i}" data-roster-field="name" list="notesProfiles" placeholder="昵称" value="${escapeHtml(p.name)}">
       <input aria-label="${i + 1}号分组" maxlength="80" data-roster-seat="${i}" data-roster-field="group" placeholder="分组" value="${escapeHtml(p.group)}">
-      <button type="button" class="secondary-link" aria-label="${i + 1}号与上一座交换" data-notes-action="roster-up" data-index="${i}" ${i ? "" : "disabled"}>↑</button>
+      <button type="button" class="secondary-link" aria-label="${i + 1}号与上一座交换" data-notes-action="roster-up" data-index="${i}" data-focus-key="roster-up:${i}" ${i ? "" : "disabled"}>↑</button>
     </div>`).join("")}
-    <label><input type="checkbox" data-roster-field="remember" ${draft.rememberRoster ? "checked" : ""}> 开局时在本机保存昵称、分组和最近剧本</label>
+    <label class="notes-roster-remember"><input type="checkbox" data-roster-field="remember" ${draft.rememberRoster ? "checked" : ""}> 开局时在本机保存昵称、分组和最近剧本</label>
+    </div>
   </details>`;
 }
 

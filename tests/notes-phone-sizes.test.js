@@ -35,10 +35,31 @@ test("tags, seat picker actions and icon buttons are 44px high on a phone", () =
     ".note-tag",
     ".note-icon-button",
     ".notes-seat-picker-action",
-    ".notes-role-picker-actions .note-icon-button",
     ".notes-game-meta .notes-script-sheet-button",
   ]) {
     assert.ok(tall.includes(selector), selector);
+  }
+});
+
+test("the buttons and fields of 创建对局 are at least 44px high", () => {
+  const rules = [...read("notes/setup.css").matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+  const heightOf = (selector) => {
+    const bodies = rules.filter(([, each]) => each.split(",").some((one) => one.trim().replace(/\s+/g, " ") === selector)).map(([, , body]) => body);
+    return Number(bodies.join("").match(/(?:min-)?height: (\d+)px/)?.[1]);
+  };
+  for (const selector of [
+    ".notes-setup-choice",
+    ".notes-setup-script-chip",
+    ".notes-setup .notes-setup-search input",
+    ".notes-setup-step",
+    ".notes-setup-more > summary",
+    ".notes-setup .note-icon-button",
+    ".notes-setup .notes-role-picker-actions .note-icon-button",
+    ".notes-role-picker-item",
+    ".notes-custom-role-chip",
+    ".notes-setup-footer .primary-link",
+  ]) {
+    assert.ok(heightOf(selector) >= 44, `${selector}: ${heightOf(selector)}`);
   }
 });
 

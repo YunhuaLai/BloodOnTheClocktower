@@ -45,7 +45,8 @@ import { handleShareAction } from "./notes/notes-share-actions.js";
 import { handleSavedGameAction, setSavedQuery } from "./notes/notes-saved-actions.js";
 import { refreshSavedGames } from "./notes/notes-home-render.js";
 import { handleSetupAction } from "./notes/notes-setup-actions.js";
-import { refreshSetupScriptSelection, renderNotesPage } from "./notes/notes-shell.js";
+import { renderNotesPage } from "./notes/notes-shell.js";
+import { refreshSetupScriptSelection } from "./notes/notes-setup-render.js";
 import { handleStorytellerAction, handleStorytellerFieldChange, openNextGuideSeat, refreshNightGuide, showGameEnd } from "./notes/notes-storyteller-ui-actions.js";
 import { isRepeatedTap } from "./notes/notes-storyteller-tap-guard.js";
 import { handleTimelineAction, openDayRecordEditor } from "./notes/notes-timeline-actions.js";
@@ -628,7 +629,7 @@ function runNotesAction(button) {
 
   const previousSetupDraft = notes.ui.setupDraft;
   if (handleSetupAction(action, button, notes)) {
-    if (action !== "new-game" && notes.ui.screen === "setup" && notes.ui.setupDraft !== previousSetupDraft) {
+    if (!["new-game", "reset-setup"].includes(action) && notes.ui.screen === "setup" && notes.ui.setupDraft !== previousSetupDraft) {
       markNotesSetupDraftEdited();
     }
     return;

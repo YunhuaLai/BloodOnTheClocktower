@@ -2,7 +2,6 @@
 
 .notes-overview-row:hover,
 .notes-stagebar-button:hover,
-.notes-custom-role-chip:hover,
 .notes-seat-tab:hover,
 .note-tag:hover,
 .note-icon-button:hover,
@@ -13,13 +12,9 @@
 
 .notes-overview-row:focus-visible,
 .notes-stagebar-button:focus-visible,
-.notes-custom-role-chip:focus-visible,
 .notes-seat-tab:focus-visible,
 .note-tag:focus-visible,
 .note-icon-button:focus-visible,
-.notes-setup-segment:focus-visible,
-.notes-setup-script-chip:focus-visible,
-.notes-setup-more > summary:focus-visible,
 .notes-tab:focus-visible,
 .note-field input:focus-visible,
 .note-field select:focus-visible,
@@ -29,32 +24,8 @@
 }
 
 @media (min-width: 721px) {
-  .notes-setup,
   .notes-shell {
     padding: 0 24px 120px;
-  }
-
-  .notes-setup-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .notes-custom-role-control {
-    grid-template-columns: minmax(0, 1fr) 104px;
-    align-items: end;
-  }
-
-  .notes-custom-role-copy {
-    grid-template-columns: minmax(0, 1fr) 120px;
-    align-items: end;
-  }
-
-  .notes-role-picker-filters {
-    grid-template-columns: minmax(0, 1fr) minmax(140px, 180px) 90px;
-    align-items: end;
-  }
-
-  .notes-role-picker-results {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .notes-room-role-control {
@@ -138,10 +109,6 @@
   .notes-shell {
     max-width: 1280px;
     margin: 0 auto;
-  }
-
-  .notes-setup-panel {
-    max-width: 860px;
   }
 
   .story-grimoire-layout {
@@ -684,7 +651,6 @@
 
   .note-tag,
   .note-icon-button,
-  .notes-role-picker-actions .note-icon-button,
   .notes-game-meta .notes-script-sheet-button,
   .notes-seat-picker-action {
     min-height: 44px;
