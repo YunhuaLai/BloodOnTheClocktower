@@ -2,6 +2,7 @@
 //
 // 只发玩家以为的身份（魔典里的「真实身份」）。「是X」标记（酒鬼、疯子、绮月 …）说的是他真正是谁：不发出去，也不能让发出去的
 // 内容和别的座位有任何不同。核对时说书人的手机可能被旁边的人看到，所以也不写出 X 是谁。
+import { markNewScreen } from "../double-tap.js";
 import { getRoleBasedAlignment, getTrueAlignment, isOverlayRole, roleAlignment } from "../notes/notes-overlay-role.js";
 import { getRoleByLooseName } from "../notes/notes-storyteller-actions.js";
 import { isTravellerPlayer } from "../notes/notes-core.js";
@@ -197,6 +198,7 @@ export function openLetters(plan, { send, tell, closed }) {
     box.close();
     box.innerHTML = "";
     box.remove();
+    markNewScreen();
     if (sending) tell("正在发身份…");
     closed();
   };
@@ -238,5 +240,6 @@ export function openLetters(plan, { send, tell, closed }) {
   };
   paint();
   box.showModal();
+  markNewScreen(); // 「给大家发身份」和这里的确认可能在同一处：连点两下不能没看就发
   return close;
 }

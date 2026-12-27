@@ -281,7 +281,7 @@ let drawnView = "";
 // on whatever is there now. A phase or a seat of the same view is not another one: those are tapped quickly on purpose.
 function noteView({ ui }, game) {
   const view = isIncomingShareActive() ? ["share"]
-    : ui.screen === "game" && game ? [game.id, ui.hiddenGame === game.id, ui.activeTab, ui.playerView]
+    : ui.screen === "game" && game ? [game.id, ui.hiddenGame === game.id, isStoryShielded(game), ui.activeTab, ui.playerView]
       : [ui.screen === "setup" ? "setup" : "home", ui.savedSelecting];
   const key = view.join(" ");
   if (key !== drawnView) markNewScreen();

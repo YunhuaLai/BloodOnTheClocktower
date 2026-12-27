@@ -5,6 +5,7 @@
 // 也是随机取的。被瞒着的人（酒鬼、提线木偶 …）「装样子」的那一步和真有这个能力的人走一样的路：一样先选好、一样的说法。
 // 具体原因只写在核对框和向导里（那都是说书人自己看的）；多人房间的面板旁边有给玩家扫的二维码，不写谁收到了几条。
 import { isRoleNamed } from "../deduction/role-names.js";
+import { markNewScreen } from "../double-tap.js";
 import { isCustomRoleGame } from "../notes-claims.js";
 import { getTravellerPlayers } from "../notes/notes-core.js";
 import { findOverlayRole } from "../notes/notes-overlay-role.js";
@@ -172,12 +173,14 @@ function openBox(className, content, closed) {
     box.innerHTML = "";
     box.remove();
     markScreenChange(); // 连点两下「取消」，第二下不能落到向导的按钮上
+    markNewScreen(); // 也不能落到面板的按钮上
     closed();
   };
   // 浏览器自己也会关：连按两次 Esc（安卓是返回），第二次不理会 oncancel 里的 preventDefault。
   box.onclose = close;
   box.showModal();
   markScreenChange(); // 连点两下，第二下不能算在新开的框上
+  markNewScreen();
   return { box, close, isOpen: () => isOpen };
 }
 

@@ -6,6 +6,7 @@ import { projectBoard } from "../notes/notes-board.js";
 import { publicDayTimer, rereadTimers } from "../notes/notes-timers.js";
 import { state } from "../state.js";
 import { createId, escapeHtml as html } from "../utils.js";
+import { markNewScreen } from "../double-tap.js";
 import { holdKeyboard } from "../keyboard-proxy.js";
 import { roomKey, setRoomStatus } from "./status.js";
 import qr from "./qr.js";
@@ -492,6 +493,7 @@ function startRoom({ quiet = false } = {}) {
     if (!dialog.open) {
       departingFor = null;
       dialog.showModal();
+      markNewScreen();
     }
     if (kind === "live" && !oldServer) {
       listed = lettersAsked = 0; // 打开面板时马上看一眼谁认领了、谁看过了
@@ -519,7 +521,7 @@ function startRoom({ quiet = false } = {}) {
     dialog.className = "notes-room room-panel";
     dialog.innerHTML = PANEL;
     document.body.append(dialog);
-    dialog.querySelector("[data-hide-room]").onclick = () => dialog.close();
+    dialog.querySelector("[data-hide-room]").onclick = () => { dialog.close(); markNewScreen(); }; // 它下面就是对局页的返回
     dialog.querySelector("[data-take-over]").onclick = () => {
       if (!current()) return;
       force = true;

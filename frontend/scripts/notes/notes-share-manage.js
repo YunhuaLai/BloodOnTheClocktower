@@ -1,3 +1,4 @@
+import { markNewScreen } from "../double-tap.js";
 import { icon } from "../icons.js";
 import { onNotesSpaceChange, ensureNotesState } from "../notes-state.js";
 import { getShareUrl, listShares, revokeShare } from "./notes-share.js";
@@ -11,9 +12,10 @@ export async function manageShares() {
     <p role="status">读取中…</p><div class="share-links"></div></section>`;
   dialog.querySelector("button").onclick = () => dialog.close();
   const off = onNotesSpaceChange(() => dialog.close());
-  dialog.onclose = () => { off(); dialog.remove(); };
+  dialog.onclose = () => { off(); dialog.remove(); markNewScreen(); };
   document.body.append(dialog);
   dialog.showModal();
+  markNewScreen();
   const status = dialog.querySelector("[role=status]");
   const list = dialog.querySelector(".share-links");
   const count = () => { status.textContent = "共 " + list.children.length + " 个有效链接"; };

@@ -1,6 +1,7 @@
 // 在「多人房间」面板上点一个有人的座位：他是怎么认领的、身份发得怎么样了，和重发、撤回、释放。
 //
 // 单独一个框：面板上有给玩家扫的二维码，谁收到过、谁看过不能写在那里（docs/rooms.md）。
+import { markNewScreen } from "../double-tap.js";
 import { icon } from "../icons.js";
 import { escapeHtml as html } from "../utils.js";
 import { claimedBy, seatName } from "./host-letters.js";
@@ -39,6 +40,7 @@ export function openSeat(seat, { send, recall, release, closed }) {
     box.close();
     box.innerHTML = "";
     box.remove();
+    markNewScreen(); // 它的返回下面是面板的返回
     closed();
   };
   box.onclose = close;
@@ -47,6 +49,7 @@ export function openSeat(seat, { send, recall, release, closed }) {
   find("[data-seat-release]").onclick = () => { if (release()) close(); };
   find("[data-seat-recall]").onclick = () => recall();
   box.showModal();
+  markNewScreen();
   return {
     claim: seat.claim,
     paint(letter) {

@@ -1,3 +1,4 @@
+import { markNewScreen } from "../double-tap.js";
 import { icon } from "../icons.js";
 import { getActiveGame, onNotesSpaceChange } from "../notes-state.js";
 
@@ -21,7 +22,8 @@ export function replayDialog(game, title) {
   dialog.append(close,heading,main);
   document.body.append(dialog);
   const unsubscribe = onNotesSpaceChange(() => { dialog.close(); dialog.remove(); });
-  dialog.onclose = () => { unsubscribe?.(); dialog.remove(); };
+  dialog.onclose = () => { unsubscribe?.(); dialog.remove(); markNewScreen(); };
   dialog.showModal();
+  markNewScreen(); // 占满整屏：打开和关掉都是换屏，返回键下面就是对局页的返回
   return main;
 }
