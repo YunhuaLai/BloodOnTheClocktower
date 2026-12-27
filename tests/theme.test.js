@@ -128,8 +128,8 @@ function readTokens(block) {
 }
 
 const LIGHT_TOKENS = readTokens(readBlock(THEME_CSS, ":root {"));
-const SYSTEM_DARK_BLOCK = readBlock(readBlock(THEME_CSS, "@media (prefers-color-scheme: dark)"), ':root:not([data-theme="light"])');
-const FORCED_DARK_BLOCK = readBlock(THEME_CSS, ':root[data-theme="dark"]');
+const SYSTEM_DARK_BLOCK = readBlock(readBlock(THEME_CSS, "@media screen and (prefers-color-scheme: dark)"), ':root:not([data-theme="light"])');
+const FORCED_DARK_BLOCK = readBlock(readBlock(THEME_CSS, "@media screen {"), ':root[data-theme="dark"]');
 const DARK_TOKENS = readTokens(FORCED_DARK_BLOCK);
 
 test("boot script: a stored 深色 choice is on <html> and the browser's <meta> tags before the first paint", () => {

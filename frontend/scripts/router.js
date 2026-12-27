@@ -33,7 +33,7 @@ import { LEGAL_PAGES, isStudioHash, matchRoute } from "./page-routes.js";
 import { applyView, readView, redrawInPlace, toggleRoleBox } from "./redraw-in-place.js";
 import { watchScriptImages } from "./script-image.js";
 import { getNavSection, getSiteNavOf, renderPageLoading, setSiteNav, syncNavCurrent } from "./site-nav.js";
-import { closeSiteSearch, initSiteSearch } from "./site-search.js";
+import { closeSiteSearch, initSiteSearch, takeDirectorySearch } from "./site-search.js";
 import { app, state } from "./state.js";
 import { holdKeyboard, releaseKeyboard } from "./keyboard-proxy.js";
 
@@ -204,6 +204,10 @@ async function drawDetailRoute(kind, id, isCurrentRender, returning) {
 }
 
 async function drawRoute(isCurrentRender, returning) {
+  // 「全部 12 个角色」 of the search, opened in a tab of its own.
+  if (takeDirectorySearch(window.location)) {
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
+  }
   leavePlace();
   closeRoute?.();
   closeRoute = null;
@@ -471,7 +475,7 @@ document.addEventListener("click", (event) => {
   }
   // 去登录卡片这类链接：点按时先把键盘叫出来（iOS 不会在异步加载之后再弹），见 keyboard-proxy.js。
   if (link.hasAttribute("data-keyboard")) holdKeyboard();
-  navigateTo(`${url.pathname}${url.search}${url.hash}`);
+  navigateTo(`${url.pathname}${url.search}${takeDirectorySearch(url) ? "" : url.hash}`);
 });
 
 // A role's name on a script page: its ability opens right there. The name is also the link to its page.

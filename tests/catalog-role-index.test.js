@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { getEncyclopediaData } = require("../backend/data/encyclopedia-cache.js");
 const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const scripts = [
@@ -198,6 +199,30 @@ test("the filters: seven types, each a button that says whether it is chosen", a
     ["townsfolk", "镇民"], ["outsider", "外来者"], ["minion", "爪牙"], ["demon", "恶魔"], ["traveller", "旅行者"], ["fabled", "传奇"], ["all", "全部"],
   ]);
   assert.deepEqual(buttons.filter(([, , pressed]) => pressed === "true").map(([, type]) => type), ["minion"]);
+});
+
+test("every role stands under one of the types, also the few travellers with a type of their own", async (t) => {
+  const { elements, indexes, state } = await loadCatalog(t);
+  const grid = elements.get("#roleGrid");
+  const readBands = () => [...grid.innerHTML.matchAll(/<span class="band-label">([^<]+)<\/span> <span class="band-count">(\d+)<\/span>/g)].map(([, label, count]) => [label, Number(count)]);
+  state.roles = [...roles, { id: "r6", name: "暗夜公爵", type: "traveller2", ability: "能力。", scriptIds: ["s3"] }];
+  state.roleScope = "all";
+  elements.get("#searchInput").value = "暗夜公爵";
+  indexes.renderRoles();
+  assert.equal(elements.get("#roleResultCount").textContent, "1 个角色");
+  assert.deepEqual(readBands(), [["旅行者", 1]]);
+  assert.match(grid.innerHTML, /href="\/roles\/r6"/);
+  assert.deepEqual(names(indexes.getRoleMatches("旅行者").visible), ["暗夜公爵"], "found by the word the list shows");
+  state.activeFilter = "traveller";
+  assert.deepEqual(names(indexes.getRoleMatches("").visible), ["暗夜公爵"]);
+
+  // The real library: nothing is counted above the list that is not in it.
+  const library = getEncyclopediaData();
+  Object.assign(state, { roles: library.roles, scripts: library.scripts, activeFilter: "all" });
+  elements.get("#searchInput").value = "";
+  indexes.renderRoles();
+  assert.equal(elements.get("#roleResultCount").textContent, `${library.roles.length} 个角色`);
+  assert.equal(readBands().reduce((sum, [, count]) => sum + count, 0), library.roles.length);
 });
 
 test("at most 60 of a type at a time; the rest is there after going back, not after opening the list anew", async (t) => {
