@@ -1421,6 +1421,23 @@
   }
 }
 
+/* 宽一点的横屏：和别的画面一样，按钮和标签排在最下面同一行（game.css 的 .notes-dock），换一步不用先往下滑。 */
+@media (max-height: 480px) and (min-width: 560px) and (max-width: 1199px) {
+  .story-guide-actions {
+    position: fixed;
+    right: 50%;
+    bottom: 0;
+    left: 0;
+    z-index: 25;
+    padding: 5px var(--page-gutter) calc(5px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--line);
+  }
+
+  .notes-shell:has(.story-guide-actions) .notes-tabbar {
+    margin-left: 50%;
+  }
+}
+
 /* 「应给」：按魔典算出来的告知（notes-storyteller-truth-render.js） */
 .story-truth {
   display: flex;
