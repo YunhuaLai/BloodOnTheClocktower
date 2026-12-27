@@ -121,6 +121,7 @@ export function scrollToHash() {
   requestAnimationFrame(() => {
     const target = document.querySelector(window.location.hash.startsWith("#studio=") ? "#studio" : window.location.hash);
     if (target) {
+      target.closest("details")?.setAttribute("open", "");
       target.scrollIntoView();
     }
   });
@@ -261,8 +262,10 @@ async function drawRoute(isCurrentRender, returning) {
     }
     if (!isCurrentRender()) return;
     showMeta();
-    app.innerHTML = legal.buildLegalPage(route.page);
-    scrollToHash();
+    // A link from one section to another: what the reader has opened stays open, and going back returns to the link.
+    const isOpen = previousPath === state.currentPath && app.querySelector(".legal");
+    if (!isOpen) app.innerHTML = legal.buildLegalPage(route.page);
+    if (!isOpen || !returning) scrollToHash();
     return;
   }
   if (route.page === "home") {
@@ -360,6 +363,10 @@ function keepServerPage() {
   syncNavCurrent(getNavSection(route));
   if (route.page === "detail" && !app.querySelector(".not-found")) {
     whenIdle(() => prefetchCatalogDetail(route.kind, route.id));
+  }
+  // /privacy#services: the section is folded, and not every browser opens it by itself.
+  if (document.getElementById(window.location.hash.slice(1))?.closest("details:not([open])")) {
+    scrollToHash();
   }
   return true;
 }

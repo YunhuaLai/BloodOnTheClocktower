@@ -3,6 +3,7 @@
 //
 // 每一句都对照过代码和 supabase/migrations/。改了存什么、存多久、谁看得到，要同时改这里和 UPDATED；
 // 天数和小时数由 tests/legal-pages.test.js 对照。
+import { icon } from "./icons.js";
 
 const UPDATED = { date: "2026-12-27", text: "2026 年 12 月 27 日" };
 const ISSUES = "https://github.com/YunhuaLai/BloodOnTheClocktower/issues";
@@ -12,20 +13,30 @@ const to = (href, text) => `<a href="${href}" data-link>${text}</a>`;
 const list = (...items) => `<ul>${items.map((item) => `<li>${item}</li>`).join("")}</ul>`;
 const steps = (...items) => `<ol>${items.map((item) => `<li>${item}</li>`).join("")}</ol>`;
 
-function page(title, lead, sections) {
+// 「先说重点」总是露着，其余一节一行，点开看。编号写在正文上而不是标题上：链接跳过来时浏览器会自己展开这一节，不会的由
+// router.js 展开。open：一开始就都展开。
+function page(title, lead, sections, { open = false } = {}) {
   return `
     <article class="legal">
       <header>
-        <h1>${title}</h1>
+        <div class="legal-title">
+          <a class="legal-back" href="/profile" data-link data-back aria-label="返回">${icon("back")}</a>
+          <h1>${title}</h1>
+        </div>
         <p class="legal-date">更新日期：<time datetime="${UPDATED.date}">${UPDATED.text}</time></p>
         <p>${lead}</p>
       </header>
-      ${sections.map(([id, heading, body]) => `
-        <section>
+      ${sections.map(([id, heading, body]) => (id === "summary" ? `
+        <section class="legal-summary">
           <h2 id="${id}">${heading}</h2>
           ${body}
         </section>
-      `).join("")}
+      ` : `
+        <details${open ? " open" : ""}>
+          <summary><h2>${heading}</h2>${icon("down")}</summary>
+          <div id="${id}">${body}</div>
+        </details>
+      `)).join("")}
     </article>
   `;
 }
@@ -186,6 +197,7 @@ const termsOfService = () => page(
       <p>有问题请到 ${out(ISSUES, "GitHub Issues")} 提。那里是公开的，请不要写私人信息。</p>
     `],
   ],
+  { open: true }, // 每一节只有一两句
 );
 
 const PAGES = { privacy, "terms-of-service": termsOfService };
