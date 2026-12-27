@@ -264,6 +264,7 @@ test("what does not exist is a 404 with a page in Chinese and a way back", async
     assert.equal(head.ogUrl, undefined);
     assert.ok(readApp(text).includes(`<h1>${message}</h1>`), address);
     assert.match(readApp(text), /<a class="primary-link" href="\/"/);
+    assert.deepEqual([...readApp(text).matchAll(/ href="([^"]+)" data-link/g)].map((link) => link[1]), ["/", "/roles", "/scripts", "/terms"]);
     assert.match(text, /src="\/v\/[0-9a-f]{16}\/scripts\/main\.js"/, "still the whole app");
   }
   const head = await get("/no-such-page", {}, "HEAD");

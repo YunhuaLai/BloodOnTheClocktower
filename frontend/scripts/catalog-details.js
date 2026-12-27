@@ -519,13 +519,22 @@ export function renderDetail(kind, id, catalog = state, options = {}) {
   showPage(buildDetailPage(kind, id, catalog, options));
 }
 
+// 四点零四分。六十个和十二个刻度各是一圈虚线（base.css）。
+const CLOCK_AT_404 = `<svg class="not-found-clock" viewBox="-140 -140 280 280" aria-hidden="true"><circle class="not-found-minutes" r="132.5"/><circle class="not-found-hours" r="128"/><path stroke-width="7" d="M0 0 52.6 32.9"/><path stroke-width="5" d="M0 0 40.7-91.4"/><circle class="not-found-axis" r="8"/></svg>`;
+
 export function buildNotFoundPage(message = "页面不存在。") {
   const html = `
     <section class="not-found">
+      ${CLOCK_AT_404}
       <p class="eyebrow">404</p>
       <h1>${escapeHtml(message)}</h1>
       <p class="lead">请返回目录重新选择。</p>
-      <a class="primary-link" href="/" data-link>回到百科首页</a>
+      <div class="not-found-links">
+        <a class="primary-link" href="/" data-link>回到首页</a>
+        <a class="secondary-link" href="/roles" data-link>角色</a>
+        <a class="secondary-link" href="/scripts" data-link>板子</a>
+        <a class="secondary-link" href="/terms" data-link>术语</a>
+      </div>
     </section>
   `;
   return { html, meta: NOT_FOUND_META };
