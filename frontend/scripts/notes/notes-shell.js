@@ -13,11 +13,12 @@ import { renderGameMenu, renderTimersSheet } from "./notes-game-menu.js";
 import { renderNotesHome } from "./notes-home-render.js";
 import { renderPlayerColumns, renderPlayersTab } from "./notes-players-tab-render.js";
 import { renderRoleInfoRoleDatalists } from "./notes-role-info-fields.js";
+import { renderNotesSaveAlert } from "./notes-save-alert.js";
 import { getRingPlayer } from "./notes-seats-render.js";
 import { renderSetupPage } from "./notes-setup-render.js";
 import { isIncomingShareActive } from "./notes-share.js";
 import { renderSharePanel, renderShareReceivePage } from "./notes-share-render.js";
-import { captureSheetFocus, restoreSheetFocus, syncNotesSheet } from "./notes-sheet.js";
+import { captureSheetFocus, restoreSheetFocus, setSheetNotice, syncNotesSheet } from "./notes-sheet.js";
 import { isStoryShielded } from "./notes-story-shield.js";
 import { renderStorytellerTab } from "./notes-storyteller-render.js";
 import { onSeatEditorMove } from "./notes-storyteller-view.js";
@@ -252,6 +253,15 @@ onSeatEditorMove(() => {
 const findByFocusKey = (key) =>
   [...(app.querySelectorAll?.("[data-focus-key]") || [])].find((element) => element.dataset.focusKey === key);
 
+/**
+ * A button tapped while a field was being typed in leaves the focus there (see mousedown in router.js), and the redraw takes
+ * that field off the page: the focus goes on to the button, not to nowhere. Not back to a field: that opens the keyboard.
+ */
+export function focusTapped({ dataset }) {
+  const { activeElement, body } = document;
+  if (dataset.focusKey && (!activeElement || activeElement === body)) findByFocusKey(dataset.focusKey)?.focus?.({ preventScroll: true });
+}
+
 // Whoever uses a keyboard or a screen reader stays on the control they have just used.
 function keepFocus(draw) {
   const key = document.activeElement?.dataset?.focusKey;
@@ -295,6 +305,8 @@ export function renderNotesPage() {
   detachTimers();
   const notes = ensureNotesState();
   const game = getActiveGame();
+  // Under 防窥 there is none on the page either.
+  setSheetNotice(() => (notes.ui.screen === "game" && notes.ui.hiddenGame === game?.id ? "" : renderNotesSaveAlert("sheet")));
 
   // Only the list of games is a page of the site like the others, with its navigation (on a phone it has a heading of its
   // own instead of the header). The rest is a task of its own: it has its own tabs at the bottom and its own way back.

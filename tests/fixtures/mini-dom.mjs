@@ -143,7 +143,7 @@ function matchesOne(element, compound) {
 function parse(html, root) {
   const open = [root];
   const top = () => open[open.length - 1];
-  for (const [, closing, tag, attributes, selfClosing, text] of html.matchAll(/<(\/?)([a-zA-Z][\w-]*)((?:\s+[\w:-]+(?:="[^"]*")?)*)\s*(\/?)>|([^<]+)/g)) {
+  for (const [, closing, tag, attributes, selfClosing, text] of html.matchAll(/<(\/?)([a-zA-Z][\w-]*)((?:\s+[\w:-]+(?:="[^"]*"|='[^']*')?)*)\s*(\/?)>|([^<]+)/g)) {
     if (text !== undefined) {
       if (text.trim()) top().append(decode(text));
     } else if (closing) {
@@ -151,7 +151,7 @@ function parse(html, root) {
       open.pop();
     } else {
       const element = new MiniElement(tag, root.page);
-      for (const [, name, value = ""] of attributes.matchAll(/([\w:-]+)(?:="([^"]*)")?/g)) element.setAttribute(name, decode(value));
+      for (const [, name, quoted, value = quoted || ""] of attributes.matchAll(/([\w:-]+)(?:="([^"]*)"|='([^']*)')?/g)) element.setAttribute(name, decode(value));
       top().append(element);
       if (!selfClosing && !VOID_TAGS.has(tag)) open.push(element);
     }

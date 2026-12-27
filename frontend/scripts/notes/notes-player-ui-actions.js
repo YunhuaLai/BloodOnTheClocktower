@@ -1,3 +1,4 @@
+import { markNewScreen } from "../double-tap.js";
 import { setPlayerView } from "../notes-state.js";
 import { noteTagOptions } from "../state.js";
 import {
@@ -24,6 +25,22 @@ function getButtonPhase(button) {
 
 // Whose record the button's form shows: a 「是X」 player has two steps in the storyteller's night.
 const getButtonRoleId = (button) => button.closest?.(".story-night-detail")?.dataset.roleId;
+
+// On a low screen the fields under the ring are behind the bar at the foot: the page moves just far enough to show them, never
+// so far that they go under the bar at the top. The ring has moved then, and a second tap in the same place would land on
+// another seat or one of the fields.
+function showSeatPanel() {
+  const panel = document.querySelector?.("section.notes-seat-panel");
+  if (!panel?.getBoundingClientRect) return;
+  const { top, bottom } = panel.getBoundingClientRect();
+  const foot = document.querySelector(".notes-dock")?.getBoundingClientRect().top;
+  if (foot === undefined) panel.scrollIntoView?.({ block: "nearest", behavior: "instant" }); // a column, which scrolls on its own
+  else if (bottom > foot) {
+    const bar = document.querySelector(".notes-game-bar").getBoundingClientRect().bottom;
+    window.scrollBy?.({ top: Math.min(bottom - foot, top - bar), behavior: "instant" });
+  }
+  if (panel.getBoundingClientRect().top !== top) markNewScreen();
+}
 
 export function handlePlayerUiAction(action, button, notes) {
   // The list rows and the roundtable seats open the same sheet. Every edit in it is saved straight away.
@@ -60,6 +77,7 @@ export function handlePlayerUiAction(action, button, notes) {
   if (action === "select-seat") {
     notes.ui.ringPlayerId = button.dataset.playerId || "";
     renderNotesPage();
+    showSeatPanel();
     return true;
   }
 

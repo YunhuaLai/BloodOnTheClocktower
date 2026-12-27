@@ -95,3 +95,18 @@ test("the seats' names, badges and captions are at least 11px", () => {
     for (const selector of selectors) assert.ok(sizeOf(selector, "font-size") >= 11, `${file} ${selector}: ${sizeOf(selector, "font-size")}`);
   }
 });
+
+test("small things on the player's page keep their touch size: the row's claim, folds of a sheet, 详情, the number of players", () => {
+  const rules = (name) => [...read(name).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim().replace(/\s+/g, " "), body]);
+  const heightOf = (name, selector) => {
+    const found = rules(name).filter(([each]) => each === selector);
+    assert.ok(found.length, selector);
+    return Number(/min-(?:height|width): (\d+)px/.exec(found.map(([, body]) => body).join(";"))?.[1]);
+  };
+  // 一行两样上下挨着：合起来占满整行（69px），不留空隙也不重叠。
+  assert.equal(heightOf("notes/players.css", ".notes-seat-text > .notes-seat-claim:has(+ .notes-seat-note)"), 40);
+  assert.equal(heightOf("notes/players.css", ".notes-seat-note"), 28);
+  assert.equal(heightOf("notes/players.css", ".notes-player-detail details > summary:not(.notes-seat-editor-summary)"), 44);
+  assert.equal(heightOf("notes/players.css", ".notes-seat-panel-head .notes-text-button"), 44);
+  assert.equal(heightOf("notes/setup.css", "body.notes-route .notes-setup .notes-setup-form .notes-setup-count select"), 44);
+});

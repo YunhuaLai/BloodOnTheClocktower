@@ -39,6 +39,7 @@ import { app, state } from "./state.js";
 import { holdKeyboard, releaseKeyboard } from "./keyboard-proxy.js";
 
 let savedSwipeState = null;
+// 用鼠标拖完一局，浏览器还会报一次点击，那一次不算；手指滑完没有点击，下一次按下就不再等它。
 let suppressSavedSwipeClick = false;
 let searchTimer = null;
 
@@ -579,7 +580,8 @@ document.addEventListener("click", (event) => {
 });
 
 document.addEventListener("click", (event) => {
-  if (suppressSavedSwipeClick && event.target.closest(".notes-saved-item")) {
+  // detail 是 0：键盘或读屏软件点的。
+  if (suppressSavedSwipeClick && event.detail !== 0 && event.target.closest(".notes-saved-item")) {
     suppressSavedSwipeClick = false;
     event.preventDefault();
     event.stopPropagation();
@@ -632,6 +634,14 @@ document.addEventListener("submit", (event) => {
   }
 });
 
+// 速记：按回车就是点「写入」。输入法组字时的回车是在选字（Safari 先结束组字再报告按键，只剩 229 认得出来）；按住不放的不算，
+// 不然会替用户答了接着弹出的确认框。
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.isComposing || event.keyCode === 229 || event.repeat || !event.target.matches?.(".notes-brief input")) return;
+  event.preventDefault();
+  event.target.closest(".notes-brief").querySelector('[data-notes-action="brief"]').click();
+});
+
 document.addEventListener("change", (event) => {
   if (event.target.matches("[data-notes-script-import]")) {
     void notesRoute?.handleSetupScriptImportFile(event.target);
@@ -677,6 +687,7 @@ document.addEventListener("mousedown", (event) => {
 });
 
 document.addEventListener("pointerdown", (event) => {
+  suppressSavedSwipeClick = false;
   const swipe = event.target.closest("[data-swipe-game-id]");
   if (
     !swipe ||
