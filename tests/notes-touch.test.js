@@ -43,8 +43,8 @@ test("创建页改完板子名字直接点「创建」：离开输入框不重�
 });
 
 /** 屏幕高 600：顶栏到 57，底栏从 464 开始，选中的座位下面那块在 [top, bottom]，跟着页面滚。 */
-async function openLowScreen(t, { top, bottom, isWide = false }) {
-  const page = await openNotesDom(t, { isWide });
+async function openLowScreen(t, { top, bottom, isWide = false, ...options }) {
+  const page = await openNotesDom(t, { isWide, ...options });
   const { MiniElement } = await import("./fixtures/mini-dom.mjs");
   let scrolled = 0;
   window.scrollBy = ({ top: by }) => { scrolled += by; };
@@ -80,6 +80,26 @@ test("宽屏的圆桌自己一栏，没有底栏：只滚那一栏", async (t) =
   page.tap("select-seat", "5");
   assert.deepEqual(page.app.querySelector("section.notes-seat-panel").scrollOptions, { block: "nearest", behavior: "instant" });
 });
+
+// 说书人的圆桌：选中后下面那块是 section，走法一样；宽屏时填写项在圆桌旁边（aside），页面不动。
+for (const [stage, phase] of [["分配身份", { phaseType: "night", phaseNumber: 1 }], ["白天的魔典", { phaseType: "day", phaseNumber: 2 }]]) {
+  test(`说书人的圆桌（${stage}）：矮屏上走到编辑区，点一个座位只是选中他；宽屏不动`, async (t) => {
+    for (const [place, expected] of [[{ top: 486, bottom: 635 }, 171], [{ top: 200, bottom: 349 }, 0], [{ top: 486, bottom: 635, isWide: true }, 0]]) {
+      await t.test(JSON.stringify(place), async (t) => {
+        const { page, scrolled } = await openLowScreen(t, { ...place, setup: { scriptMode: "free", playerCount: 7, mode: "storyteller" }, phase });
+        page.state.notes.ui.activeTab = "storyteller";
+        page.state.notes.ui.playerView = "table";
+        page.render();
+        const saved = JSON.stringify(page.game());
+        page.tap("select-seat", "5");
+        assert.equal(scrolled(), expected);
+        assert.equal(page.state.notes.ui.ringPlayerId, page.player(5).id);
+        assert.equal(Boolean(page.app.querySelector("section.notes-seat-panel")), !place.isWide);
+        assert.equal(JSON.stringify(page.game()), saved, "picking a seat changes nothing in the game");
+      });
+    }
+  });
+}
 
 test("弹层开着时存不下：弹层上面也有那条警告，重试成功就没了；读屏软件只念页面上的那一条", async (t) => {
   const page = await openNotesDom(t);

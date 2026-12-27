@@ -111,6 +111,21 @@ for (const isWide of [false, true]) {
     }
     assert.equal(seen, 2 * PHASES.length * 2 * MENUS.length);
 
+    // 本机存不下的时候，页面和每个弹层上面都多一条警告：它也不能多说什么。
+    const { setItem } = global.window.localStorage;
+    const { flushNotesState, saveNotesState } = await page.load("notes-state.js");
+    global.window.localStorage.setItem = () => { throw new Error("full"); };
+    saveNotesState();
+    assert.equal(flushNotesState(), false);
+    for (const menu of MENUS) {
+      const drawn = SECRETS.map((secret) => draw(secret, { activeTab: "storyteller", menu }));
+      assert.equal(drawn[0].match(/<strong>最近的修改没有保存到本机/g)?.length, drawn[0].includes("data-notes-sheet=") ? 2 : 1, menu);
+      assert.equal(...firstDifference(...drawn), "存不下 " + menu);
+      assert.deepEqual(WORDS.filter((word) => drawn[0].replace(LISTS, "").replace(/<section class="notes-room-role-section">[\s\S]*?<\/section>/g, "").includes(word)), [], menu);
+    }
+    global.window.localStorage.setItem = setItem;
+    assert.equal(flushNotesState(), true);
+
     // 结算好的一局，从「更多」里分享；和防窥盖住整页的时候。
     const { closeSharePanel, openSharePanel } = await page.load("notes/notes-share.js");
     for (const [where, open, close] of [
@@ -164,6 +179,14 @@ test("有二维码的面板：不写谁被瞒着、谁收到过、谁看过，�
       stages[stage] = page.panel();
       assert.equal(stages[stage], stages.刚坐下, `${stage}：和没有发过一样`);
     }
+    const { setItem } = global.window.localStorage;
+    const { flushNotesState, saveNotesState } = await page.load("notes-state.js");
+    global.window.localStorage.setItem = () => { throw new Error("full"); };
+    saveNotesState();
+    assert.equal(flushNotesState(), false);
+    page.render();
+    assert.equal(page.panel(), stages.刚坐下, "本机存不下：警告只在说书人自己的页面上");
+    global.window.localStorage.setItem = setItem;
     assert.ok(stages.刚坐下.includes("南风"), "真的画了名单");
     assert.deepEqual(WORDS.filter((word) => stages.刚坐下.includes(word)), []);
     drawn.push(stages.刚坐下.replaceAll(page.current().id, "GAME"));
