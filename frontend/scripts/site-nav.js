@@ -1,5 +1,6 @@
 // 站点的页头和导航（index.html）：哪一项亮着，哪些页面不显示。宽屏上导航在页头里，手机上固定在屏幕底部（base.css）。
-import { isStudioHash } from "./page-routes.js";
+import { LEGAL_PAGES, isStudioHash } from "./page-routes.js";
+import { PROFILE_SCREENS, getProfileScreen } from "./profile/screens.js";
 
 /** 这一页算在导航的哪一项下面；空的是哪一项都不亮。 */
 export function getNavSection(route) {
@@ -22,14 +23,12 @@ export function syncNavCurrent(section) {
 
 // 页头和导航显示多少。除了 "none"，说的都是手机，宽屏上页头总是在：
 // - "all"：都有；
-// - "tabs"：只有底部导航。百科：目录页最上面就是「角色 / 板子 / 术语」，详情页最上面是返回和收藏。404 页也是；
-// - "header"：只有页头。/puzzle：底部导航的位置是提交答案的按钮条；
-// - "wide"：都没有。自制剧本：上面是自己的返回，下面是自己的按钮；
+// - "tabs"：只有底部导航。百科：目录页最上面就是「角色 / 板子 / 术语」，详情页最上面是返回和收藏；「我的」：最上面就是昵称。404 页也是；
+// - "wide"：都没有，最上面是自己的返回。自制剧本、/puzzle（下面是自己的按钮）、「我的」下面的几屏、隐私政策和使用条款；
 // - "none"：宽屏上也没有。对局里面、创建对局、收到的对局和 /board：它们有自己的工具栏和返回。
 const HIDING_CLASSES = {
   all: [],
   tabs: ["hide-site-header"],
-  header: ["hide-site-tabs"],
   wide: ["hide-site-header", "hide-site-tabs"],
   none: ["hide-site-chrome"],
 };
@@ -48,19 +47,15 @@ export function setSiteNav(shown) {
 
 /** 不在对局页时，一页显示多少。hash 只有浏览器知道。对局页要画出来才知道是大厅还是对局里面，由 notes-shell.js 设。 */
 export function getSiteNavOf(route, hash = "") {
-  if (route.page === "board") {
+  const { page } = route;
+  if (page === "board") {
     return "none";
   }
-  if (route.page === "puzzle") {
-    return "header";
-  }
-  if (route.page === "not-found") {
-    return "tabs";
-  }
-  if (route.page === "scripts" && isStudioHash(hash)) {
+  const isScreen = (page === "scripts" && isStudioHash(hash)) || (page === "profile" && PROFILE_SCREENS.has(getProfileScreen(hash)));
+  if (isScreen || page === "puzzle" || LEGAL_PAGES.includes(page)) {
     return "wide";
   }
-  return getNavSection(route) === "wiki" ? "tabs" : "all";
+  return page === "profile" || page === "not-found" || getNavSection(route) === "wiki" ? "tabs" : "all";
 }
 
 // 三个目录共用的标签：导航里只有「百科」一项，从这里换到板子和术语。

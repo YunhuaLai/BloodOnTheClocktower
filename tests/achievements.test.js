@@ -303,25 +303,38 @@ test("解锁提示：放进打开的模态框，几项成就合在一条里，�
   assert.equal(notify.showAchievementToast([]), null);
 });
 
-test("成就墙：总进度、筛选、未解锁的进度条、空筛选提示", async (t) => {
+test("成就墙：下一个目标、筛选、没解锁的写着进度、新解锁的标记、空筛选提示", async (t) => {
   const { catalog, render } = await loadFrontend(t);
   const { items } = catalog.computeAchievements({ ...catalog.collectFacts({}), games: 3 }, { unlocked: { "first-note": "2026-12-22" }, seen: [] }, "2026-12-22");
-  const html = render.renderAchievements(items, { filter: "all", open: true });
-  assert.match(html, /<b>1<\/b> \/ 25/);
-  assert.match(html, /<progress class="achievement-meter" max="25" value="1"/);
-  assert.match(html, /data-achievement-all open/);
+  const facts = { puzzles: 2, roles: 7 };
+  const html = render.renderAchievements(items, { filter: "all", open: "notes-10", facts });
+  const badge = (id) => html.match(new RegExp(`<button[^>]*data-achievement="${id}"[\\s\\S]*?</button>`))[0];
+  const text = (part) => part.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   assert.match(html, /data-achievement-filter="all" aria-pressed="true">全部 25/);
-  assert.match(html, /解锁于 2026-12-22/);
-  assert.match(html, /<progress max="10" value="3" aria-label="笔耕不辍进度"><\/progress>3 \/ 10/);
-  assert.match(html, /achievement-new/);
+  assert.match(html, /data-achievement-filter="unlocked" aria-pressed="false">已解锁 1</);
+  assert.match(html, /data-achievement-filter="locked" aria-pressed="false">未解锁 24</);
+  assert.equal(text(badge("first-note")), "记 初次记录 新 ，创建第一局对局笔记，解锁于 2026-12-22");
+  assert.equal(text(badge("notes-10")), "笔 笔耕不辍 3 / 10 ，累计记录 10 局对局，3 / 10");
+  assert.match(badge("notes-10"), /aria-expanded="true"/);
+  assert.match(badge("first-note"), /aria-expanded="false"/);
+  assert.match(text(html.match(/<section class="next-achievement"[\s\S]*?<\/section>/)[0]), /下一个目标 笔耕不辍 累计记录 10 局对局（3 \/ 10）/);
+  assert.match(html, /解开谜题 2 道，玩过角色 7 个。/);
   assert.doesNotMatch(html, /style=/, "CSP 不允许内联样式");
+  // 点开的那一枚：说明、进度或解锁日期。
+  const find = (id) => items.find((item) => item.id === id);
+  assert.match(text(render.renderAchievementDetail(find("first-note"))), /初次记录 创建第一局对局笔记 解锁于 2026-12-22$/);
+  assert.match(text(render.renderAchievementDetail(find("notes-10"))), /笔耕不辍 累计记录 10 局对局 3 \/ 10$/);
 
   const unlockedOnly = render.renderAchievements(items, { filter: "unlocked" });
   assert.match(unlockedOnly, /<strong>初次记录/);
   assert.doesNotMatch(unlockedOnly, /<strong>笔耕不辍/);
-  assert.doesNotMatch(unlockedOnly, /data-achievement-all open/);
+  const lockedOnly = render.renderAchievements(items, { filter: "locked" });
+  assert.doesNotMatch(lockedOnly, /<strong>初次记录/);
+  assert.match(lockedOnly, /<strong>笔耕不辍/);
 
   const nothing = catalog.computeAchievements(catalog.collectFacts({}), {}, "").items;
   assert.match(render.renderAchievements(nothing, { filter: "unlocked" }), /还没有解锁的成就/);
   assert.match(render.renderAchievements(nothing), /还没有解锁成就/);
+  const all = items.map((item) => ({ ...item, unlocked: true }));
+  assert.match(render.renderAchievements(all, { filter: "locked" }), /全部解锁了，了不起！/);
 });

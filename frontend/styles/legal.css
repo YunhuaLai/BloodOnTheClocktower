@@ -1,73 +1,61 @@
-/* 隐私政策和使用条款：整页都是正文，标题比别的页面小，一行不超过四十来个字。 */
+/* 隐私政策和使用条款（scripts/legal-pages.js）：先说重点，其余一节一行，点开看正文。展开和收起是浏览器自己的 <details>。 */
 .legal {
+  /* 内容离左右边多远；线和底色一直画到边。 */
+  --pad: var(--page-gutter);
   max-width: 760px;
   margin: 0 auto;
-  padding: clamp(28px, 5vw, 56px) 18px clamp(20px, 4vw, 40px);
-  line-height: 1.75;
+  padding-bottom: 32px;
+  font-size: 15px;
+  line-height: 1.7;
   overflow-wrap: break-word;
 }
+.legal :is(h1, h2, h3, p) { max-width: none; margin: 0; }
+.legal > header { padding: 0 var(--pad) 14px; }
+.legal-title { display: flex; align-items: center; min-height: 60px; padding: 8px 0; }
+.legal h1 { font-size: 28px; line-height: 1.3; }
+/* 宽屏上有页头和浏览器的返回。 */
+.legal-back { display: none; }
+.legal .legal-date { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.legal > header > p + p { margin-top: 6px; font-size: 16px; }
 
-.legal h1 {
-  margin: 0;
-  max-width: none;
-  font-size: clamp(30px, 7vw, 40px);
-  line-height: 1.25;
+.legal-summary { padding: 14px var(--pad) 16px; background: var(--surface); }
+.legal-summary h2 { font-size: 20px; line-height: 1.35; scroll-margin-top: calc(var(--sticky-top) + 14px); }
+.legal .legal-summary ul { margin-top: 6px; line-height: 1.6; }
+
+.legal details { border-bottom: 1px solid var(--line); }
+.legal summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px var(--pad);
+  cursor: pointer;
+  list-style: none;
 }
+.legal summary::-webkit-details-marker { display: none; }
+.legal summary h2 { font-family: inherit; font-size: 16px; font-weight: 700; line-height: 1.5; }
+.legal summary:hover h2 { color: var(--gold); }
+.legal summary .icon { flex: none; width: 20px; height: 20px; color: var(--muted); }
+.legal details[open] > summary .icon { transform: rotate(180deg); }
+/* 跳到某一节时，让出宽屏吸顶的页头和这一节的标题。 */
+.legal details > div { padding: 0 var(--pad) 20px; scroll-margin-top: calc(var(--sticky-top) + 52px); }
 
-.legal h2 {
-  margin: 0;
-  max-width: none;
-  padding-top: 22px;
-  border-top: 1px solid var(--line);
-  font-size: 21px;
-  line-height: 1.4;
+.legal h3 { padding-top: 14px; font-family: inherit; font-size: 15px; font-weight: 700; line-height: 1.5; scroll-margin-top: var(--sticky-top); }
+.legal details > div > :first-child { margin-top: 0; padding-top: 0; }
+.legal p + p, .legal :is(ul, ol) + p, .legal p + :is(ul, ol) { margin-top: 8px; }
+.legal :is(ul, ol) { display: grid; gap: 4px; margin: 0; padding-left: 20px; }
+.legal h3 + * { margin-top: 4px; }
+.legal li::marker { color: var(--gold); }
+/* 上下的留白不撑开这一行，只是点得到的地方大一些。 */
+/* 点按的范围有 44px 高，往下多、往上少：往上多了会盖住上一行别的链接的字。 */
+.legal :is(p, li) a { padding-block: 7px 17px; color: var(--gold); text-decoration: underline; text-underline-offset: 3px; }
+.legal :is(p, li) a:hover { color: var(--gold-ink-strong); }
+
+@media (max-width: 720px) {
+  .legal-title { margin-left: calc(4px - var(--pad)); }
+  .legal-back { display: grid; flex: none; place-items: center; width: 44px; height: 44px; }
 }
-
-.legal h3 {
-  margin: 18px 0 0;
-  font-size: 17px;
-  line-height: 1.5;
-}
-
-/* 宽屏的页头是粘住的，跳到某一段时让出它的高度。 */
-.legal :is(h2, h3)[id] {
-  scroll-margin-top: calc(var(--sticky-top) + 14px);
-}
-
-.legal section {
-  margin-top: 28px;
-}
-
-.legal p {
-  margin: 10px 0 0;
-  max-width: none;
-}
-
-.legal .legal-date {
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.legal :is(ul, ol) {
-  margin: 10px 0 0;
-  padding-left: 1.3em;
-}
-
-.legal li + li {
-  margin-top: 8px;
-}
-
-.legal li::marker {
-  color: var(--gold);
-}
-
-.legal a {
-  font-weight: 700;
-  text-decoration: underline;
-  text-decoration-color: var(--gold);
-  text-underline-offset: 4px;
-}
-
-.legal a:hover {
-  color: var(--gold);
+@media (min-width: 721px) {
+  .legal { --pad: 20px; width: min(760px, 100% - 2 * var(--page-gutter)); padding-block: 24px 64px; }
 }

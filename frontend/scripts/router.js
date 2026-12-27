@@ -149,6 +149,7 @@ export function scrollToHash() {
   requestAnimationFrame(() => {
     const target = document.querySelector(window.location.hash);
     if (target) {
+      target.closest("details")?.setAttribute("open", "");
       target.scrollIntoView();
     }
   });
@@ -246,7 +247,7 @@ async function drawRoute(isCurrentRender, returning) {
     window.scrollTo(0, 0);
     ensureNotesState();
     notes.startCloudSync();
-    closeRoute = profile.mountProfile(app);
+    closeRoute = profile.mountProfile(app, { returning });
     return;
   }
   if (route.page === "board") {
@@ -280,6 +281,13 @@ async function drawRoute(isCurrentRender, returning) {
   // 隐私政策 and 使用条款. The server sends them complete (keepServerPage); this is for links inside the app and
   // for the shell opened offline.
   if (LEGAL_PAGES.includes(route.page)) {
+    // Already on screen, a link from one section to another: nothing to load, what the reader has opened stays open,
+    // and going back returns to the link.
+    if (app.querySelector(`[data-legal="${route.page}"]`)) {
+      showMeta();
+      if (!returning) scrollToHash();
+      return;
+    }
     let legal;
     try {
       legal = await import("./legal-pages.js");
@@ -418,6 +426,10 @@ function keepServerPage() {
     shownPlace = getPlaceKey(window.location);
     syncFavorites(app);
     whenIdle(() => prefetchCatalogDetail(route.kind, route.id));
+  }
+  // /privacy#services: the section is folded, and not every browser opens it by itself.
+  if (document.getElementById(window.location.hash.slice(1))?.closest("details:not([open])")) {
+    scrollToHash();
   }
   return true;
 }

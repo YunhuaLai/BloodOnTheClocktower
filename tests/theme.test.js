@@ -495,6 +495,7 @@ test("stylesheets use the theme tokens: every var() is defined, and colour liter
   // Set per element rather than in :root (role colour, seat geometry), or no colour at all (base.css).
   const localVariables = new Set([
     "--role-color", "--seat-angle", "--seat-radius", "--player-seat-size",
+    "--me-pad", "--pad", "--seat", "--x", "--y", "--mark", "--letter",
     "--font-heading", "--page-gutter", "--sticky-top", "--site-tabs-height",
   ]);
   const problems = [];

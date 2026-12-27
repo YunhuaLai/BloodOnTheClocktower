@@ -21,6 +21,7 @@ export function dayOfPuzzle(index) {
 
 /** 难度，一到三颗星。 */
 export const starsOf = (day) => STARS[puzzleIndex(day) % 7];
+export const starName = (day) => `${"一二三"[starsOf(day) - 1]}星`;
 
 /** 12 月 25 日，周五 */
 export function describeDay(day) {
