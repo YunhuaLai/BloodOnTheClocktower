@@ -1,6 +1,7 @@
 // 「我的」（/profile）和它下面的几屏：每个井号地址打开哪一屏、怎么返回、登录后回到哪里，以前这一页上有的功能都还在。
 // 页面画在假 DOM 上（fixtures/mini-dom.mjs），云端是下面 answers 里的假回答。
 import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
@@ -23,6 +24,7 @@ const answers = {
 };
 const asked = [];
 
+globalThis.crypto ??= webcrypto; // Node 18 没有全局的 crypto，没有它就不显示 Google 登录
 globalThis.window = {
   location: { origin: ORIGIN, pathname: "/profile", search: "", hash: "" },
   navigator: { onLine: true, userAgent: "Mozilla/5.0" },
