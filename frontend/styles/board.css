@@ -290,6 +290,11 @@
   line-height: 1.05;
 }
 
+/* 没有计时。 */
+.public-board-facts .is-clock.is-empty b {
+  color: var(--line);
+}
+
 .public-board-facts .is-nomination {
   padding-top: 24px;
   border-top: 1px solid var(--line);

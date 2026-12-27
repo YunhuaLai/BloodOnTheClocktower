@@ -124,7 +124,7 @@ export function wireEditor(form) {
   sayEnd();
 }
 
-/** 表单里填的，整理成要提交的样子：{ data }；有问题就是 { error }，isMore 是问题在「更多设置」里。 */
+/** 表单里填的，整理成要提交的样子：{ data }；有问题就是 { error }。 */
 export function readEditor(form, now = Date.now()) {
   const fields = new FormData(form);
   const { day, from, to, endDay, plan, candidate, ...data } = Object.fromEntries(fields);

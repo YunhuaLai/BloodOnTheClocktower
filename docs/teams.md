@@ -4,7 +4,7 @@
 
 ## 页面
 
-都在 `/teams` 一个地址上，是哪一页看参数。代码在 `frontend/scripts/routes/`，样式在 `frontend/styles/teams.css`。
+都在 `/teams` 一个地址上，是哪一页看参数（`page-routes.js` 的 `getTeamView`）。代码在 `frontend/scripts/routes/`，样式在 `frontend/styles/teams.css`。
 
 | 页面 | 参数 | 手机上 |
 | --- | --- | --- |
