@@ -303,6 +303,12 @@ a.keyword-chip:hover {
   object-fit: contain;
 }
 
+/* 屏幕上下被固定的几条占掉多少（宽屏是页头，手机上是标签、按钮和底部导航）：键盘走到的条目、刚展开的能力
+   （redraw-in-place.js）停在它们之间。 */
+html:has(.script-page) {
+  scroll-padding-top: var(--sticky-top);
+}
+
 @media (min-width: 721px) {
   .detail {
     padding: 32px var(--page-gutter) 64px;
@@ -593,6 +599,10 @@ a.keyword-chip:hover {
   }
 
   /* 板子页：名字在返回和收藏中间，下面是四个标签，按钮贴着底部导航。 */
+  html:has(.script-page) {
+    scroll-padding: 47px 0 calc(72px + 67px + env(safe-area-inset-bottom, 0px));
+  }
+
   .script-page {
     display: flex;
     flex-direction: column;
@@ -737,5 +747,103 @@ a.keyword-chip:hover {
     margin: 0;
     font-size: 17px;
     font-weight: 700;
+  }
+}
+
+/* 打印：没有按钮和标签，板子页的四块内容和每个角色的能力都摊开，一行一个角色。A4 纸按手机的宽度排，信纸按宽屏的，两种都要管到。
+   浏览器一般不印底色：色带上的字用类型的颜色。配图不印，没滚到过的还没下载，会空出一大块。 */
+@media print {
+  .back-link,
+  .detail .star-button,
+  .detail .script-create,
+  .page-tab,
+  .page-tabs,
+  .script-page > .page-bar,
+  .script-page .detail-image,
+  .role-box a {
+    display: none;
+  }
+
+  .script-page,
+  .script-page :is(.detail-head, .detail-head > .detail-line, .script-panels, .script-panel) {
+    display: block;
+  }
+
+  .script-page {
+    min-height: 0;
+  }
+
+  .script-page,
+  .script-page :is(.detail-head, .script-intro, .script-jinxes) {
+    padding: 0;
+  }
+
+  #app:has(.script-page) + .footer {
+    padding-inline: 0;
+  }
+
+  .script-page h1 {
+    text-align: left;
+  }
+
+  .script-page .script-intro > .detail-line {
+    display: none;
+  }
+
+  .script-page .script-panel > h2 {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 22px 0 8px;
+    clip-path: none;
+    font-size: 24px;
+  }
+
+  .script-page :is(h2, h3) {
+    break-after: avoid;
+  }
+
+  .script-page :is(.role-names, .night-rows, .jinx-rows, .detail-list) > li {
+    break-inside: avoid;
+  }
+
+  .script-page .band-title {
+    color: var(--role-color, var(--muted));
+    background: none;
+  }
+
+  .script-page .role-names {
+    grid-template-columns: 108px minmax(0, 1fr);
+  }
+
+  .script-page .role-names [data-role-name] {
+    min-height: 0;
+    color: var(--role-color, var(--ink));
+    background: none;
+  }
+
+  .script-page .role-names > .role-box {
+    display: block;
+    grid-column: auto;
+    padding: 6px 10px;
+    background: none;
+  }
+
+  .script-page .night-rows li {
+    min-height: 0;
+    padding-inline: 0;
+  }
+}
+
+/* 折起来的相克规则也摊开。摊不开的浏览器还留着「其余几条」那一行。 */
+@supports selector(::details-content) {
+  @media print {
+    .script-page .fold-more::details-content {
+      content-visibility: visible;
+    }
+
+    .script-page .fold-more summary {
+      display: none;
+    }
   }
 }

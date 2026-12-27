@@ -1,5 +1,5 @@
 // Offline Service Worker. Served at /sw.js by backend/server.js with the manifest of the current frontend
-// version prepended (self.__BOTC_OFFLINE__ = { version, files, shell, data, catalog, assets }; see
+// version prepended (self.__BOTC_OFFLINE__ = { version, files, shell, data, catalog, assets, fonts }; see
 // backend/offline-manifest.js). A classic script on purpose: module Service Workers are not supported by
 // every mobile browser this app is used on.
 //
@@ -153,7 +153,7 @@ async function precache() {
     if (assetResponses.length) {
       const assetCache = await caches.open(ASSET_CACHE);
       await Promise.all(assetResponses.map((response, index) => assetCache.put(assets[index].url, response)));
-      await removeReplacedAssets(assetCache, assets);
+      await removeOldFonts(assetCache);
     }
     await recordInstalled(OFFLINE.version);
   } catch (error) {
@@ -165,15 +165,16 @@ async function precache() {
   }
 }
 
-// A font's address names its content (?v=), so a new one is stored beside the old one instead of over it. For what an
-// install stores (the part of the font that every page uses), and for the other parts as pages use them (handleAsset).
-async function removeReplacedAssets(cache, assets) {
-  const current = new Map(assets.map(({ url }) => [url.split("?")[0], url]));
-  const replaced = (await cache.keys()).filter(({ url }) => {
+// A font's address names its content (?v=), so a new one is stored beside the old one instead of over it. What this
+// version's stylesheet does not name (OFFLINE.fonts) goes when the version is installed, not when a page uses a part
+// (handleAsset): a page still open on the version before asks for its own parts, and must not take the new ones away.
+async function removeOldFonts(cache) {
+  const current = new Set([...OFFLINE.fonts, ...OFFLINE.assets.map(({ url }) => url)]);
+  const old = (await cache.keys()).filter(({ url }) => {
     const { pathname, search } = new URL(url);
-    return current.has(pathname) && current.get(pathname) !== pathname + search;
+    return pathname.startsWith(FONT_DIRECTORY) && !current.has(pathname + search);
   });
-  await Promise.all(replaced.map((request) => cache.delete(request)));
+  await Promise.all(old.map((request) => cache.delete(request)));
 }
 
 // The order in which versions were installed, newest last, kept as a small JSON entry because a cache
@@ -346,12 +347,7 @@ async function handleAsset(event) {
   const cached = await cache.match(event.request, { ignoreVary: true });
   const network = fetch(event.request).then((response) => {
     if (cacheable(response)) {
-      const { pathname, search } = new URL(event.request.url);
-      const stored = cache.put(event.request, response.clone());
-      // Only when it was not there yet: a page still open on the version before uses the old one, and must not take
-      // the new one away each time.
-      const isNewFont = !cached && pathname.startsWith(FONT_DIRECTORY);
-      event.waitUntil(isNewFont ? stored.then(() => removeReplacedAssets(cache, [{ url: pathname + search }])) : stored);
+      event.waitUntil(cache.put(event.request, response.clone()));
     }
     return response;
   });

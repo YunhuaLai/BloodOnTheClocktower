@@ -4,6 +4,7 @@
    Which palette applies (see scripts/theme-boot.js and scripts/theme.js):
    - <html> without data-theme, or data-theme="system": follows prefers-color-scheme;
    - data-theme="light" / "dark": the reader's own choice, whatever the system says.
+   On paper every page is light: browsers print without grounds, and the light text of the dark palette would be faint.
    The dark values are written twice (the media query and the forced selector) because CSS cannot share
    one block between them; tests/theme.test.js checks the two copies stay identical, and that text on these
    grounds keeps a contrast of 4.5:1.
@@ -91,7 +92,7 @@
 }
 
 /* theme-dark:start (follow the system) */
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
 
@@ -165,73 +166,75 @@
 /* theme-dark:end */
 
 /* theme-dark:start (chosen by hand) */
-:root[data-theme="dark"] {
-  color-scheme: dark;
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
 
-  --paper: #0f1220;
-  --surface: #1a1e32;
-  --surface-2: #1e2339;
-  --surface-3: #232842;
-  --line: #343a5a;
-  --ink: #f3efe6;
-  --muted: #b1b6cc;
-  --on-fill: #0f1220;
+    --paper: #0f1220;
+    --surface: #1a1e32;
+    --surface-2: #1e2339;
+    --surface-3: #232842;
+    --line: #343a5a;
+    --ink: #f3efe6;
+    --muted: #b1b6cc;
+    --on-fill: #0f1220;
 
-  --gold: #ecbb62;
-  --on-gold: #1a1405;
-  --gold-ink-strong: #f4cf86;
-  --gold-bg: #33291f;
-  --gold-bg-soft: #2a2829;
-  --gold-bg-faint: #232230;
+    --gold: #ecbb62;
+    --on-gold: #1a1405;
+    --gold-ink-strong: #f4cf86;
+    --gold-bg: #33291f;
+    --gold-bg-soft: #2a2829;
+    --gold-bg-faint: #232230;
 
-  --townsfolk: #8dbaf7;
-  --outsider: #65ddbb;
-  --minion: #f0903c;
-  --demon: #f55a79;
-  --traveller: #c6a4f7;
-  --fabled: var(--gold);
+    --townsfolk: #8dbaf7;
+    --outsider: #65ddbb;
+    --minion: #f0903c;
+    --demon: #f55a79;
+    --traveller: #c6a4f7;
+    --fabled: var(--gold);
 
-  --red: var(--demon);
-  --red-bg: #3a1a2b;
-  --blue: var(--townsfolk);
-  --blue-bg: #1a2643;
-  --teal: var(--outsider);
-  --green: #7fd18a;
-  --neutral: #9fa5bf;
-  --warn: #f0973a;
-  --warn-bg: #33271f;
-  --warn-ink: #ffb871;
-  --warn-ink-strong: #ffc58c;
-  --night-bg: #262b4d;
-  --indigo: #5b6092;
-  --indigo-line: #8d93cc;
-  --dead-ink: #a6abc3;
-  --dead-stripe-a: #20253c;
-  --dead-stripe-b: #2a3050;
-  --dead-line: #646b91;
+    --red: var(--demon);
+    --red-bg: #3a1a2b;
+    --blue: var(--townsfolk);
+    --blue-bg: #1a2643;
+    --teal: var(--outsider);
+    --green: #7fd18a;
+    --neutral: #9fa5bf;
+    --warn: #f0973a;
+    --warn-bg: #33271f;
+    --warn-ink: #ffb871;
+    --warn-ink-strong: #ffc58c;
+    --night-bg: #262b4d;
+    --indigo: #5b6092;
+    --indigo-line: #8d93cc;
+    --dead-ink: #a6abc3;
+    --dead-stripe-a: #20253c;
+    --dead-stripe-b: #2a3050;
+    --dead-line: #646b91;
 
-  --ink-rgb: 243, 239, 230;
-  --paper-rgb: 15, 18, 32;
-  --surface-rgb: 26, 30, 50;
-  --on-fill-rgb: 15, 18, 32;
-  --gold-rgb: 236, 187, 98;
-  --red-rgb: 245, 90, 121;
-  --blue-rgb: 141, 186, 247;
-  --teal-rgb: 101, 221, 187;
-  --green-rgb: 127, 209, 138;
-  --neutral-rgb: 159, 165, 191;
-  --amber-rgb: 236, 187, 98;
-  --shadow-rgb: 0, 0, 0;
+    --ink-rgb: 243, 239, 230;
+    --paper-rgb: 15, 18, 32;
+    --surface-rgb: 26, 30, 50;
+    --on-fill-rgb: 15, 18, 32;
+    --gold-rgb: 236, 187, 98;
+    --red-rgb: 245, 90, 121;
+    --blue-rgb: 141, 186, 247;
+    --teal-rgb: 101, 221, 187;
+    --green-rgb: 127, 209, 138;
+    --neutral-rgb: 159, 165, 191;
+    --amber-rgb: 236, 187, 98;
+    --shadow-rgb: 0, 0, 0;
 
-  --shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
-  --backdrop: rgba(6, 8, 18, 0.74);
-  --privacy-bg: rgba(6, 8, 18, 0.97);
-  --privacy-line: #343a5a;
-  --cover-paper: #0f1220;
-  --cover-paper-rgb: 15, 18, 32;
-  --cover-ink: #f3efe6;
-  --cover-line: #b1b6cc;
-  --cover-gold: #ecbb62;
-  --cover-on-gold: #1a1405;
+    --shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+    --backdrop: rgba(6, 8, 18, 0.74);
+    --privacy-bg: rgba(6, 8, 18, 0.97);
+    --privacy-line: #343a5a;
+    --cover-paper: #0f1220;
+    --cover-paper-rgb: 15, 18, 32;
+    --cover-ink: #f3efe6;
+    --cover-line: #b1b6cc;
+    --cover-gold: #ecbb62;
+    --cover-on-gold: #1a1405;
+  }
 }
 /* theme-dark:end */

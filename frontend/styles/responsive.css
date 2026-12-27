@@ -175,6 +175,8 @@
   .rules-section.is-open .rules-toggle::after { margin-top: 4px; transform: rotate(225deg); }
   .rules-section.is-open .section-heading { margin-bottom: 14px; }
   .rules-section:not(.is-open) .game-overview-grid { display: none; }
+  /* One column: a card is as tall as its text. */
+  .quick-rule-card { min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
