@@ -94,6 +94,9 @@ function openBox(place) {
 }
 const header = openBox("header");
 const home = openBox("home");
+// 打开了哪些结果。
+const opened = [];
+[header, home].forEach(({ box }) => box.addEventListener("click", ({ target }) => opened.push(target.closest("a").getAttribute("href"))));
 const names = (text) => searchCatalog(text).map(({ kind, hits }) => [kind, ...hits.map(({ item }) => item.id)]);
 
 test("页头里的搜索框写死在 index.html，和模块画的一字不差", () => {
@@ -115,6 +118,10 @@ test("点进搜索框才取资料；没取到时说明并给重试", async (t) =
   assert.equal(home.find("[data-search-retry]").textContent, "重试");
   assert.equal(await header.typeAndLeave("占卜师"), true);
   assert.equal(header.isOpen(), false, "已经点到别处，没取到也不弹出来");
+  header.focus();
+  header.key("Enter");
+  await settle();
+  assert.equal(header.status(), "资料没能加载，可能是网络断开了。");
 
   isOnline = true;
   release = () => {};
@@ -125,6 +132,10 @@ test("点进搜索框才取资料；没取到时说明并给重试", async (t) =
   release = null;
   await settle();
   assert.equal(home.status(), "找到 8 个角色、1 个板子、1 个术语");
+  fire("click", header.find("[data-search-retry]"));
+  await settle();
+  assert.equal(header.status(), "找到 8 个角色、1 个板子、1 个术语");
+  assert.deepEqual(opened, [], "之前那一下回车没取到就算了，重试是要看结果");
 
   // 取到了就不再取。
   requests = [];
@@ -195,16 +206,81 @@ test("键盘：上下键走结果，回车打开第一个，Esc 清空", async (
   assert.equal(pressed("ArrowUp", links[0]), header.input);
   assert.equal(pressed("ArrowDown", links.at(-1)), links.at(-1), "到底了就停住");
 
-  const opened = [];
-  links[0].click = () => opened.push(links[0].getAttribute("href"));
+  header.focus();
   header.key("Enter", header.input, { isComposing: true });
   header.key("Enter", header.input, { keyCode: 229 }); // Safari
   assert.deepEqual(opened, [], "这一下回车是把拼音上屏");
   header.key("Enter");
-  assert.deepEqual(opened, ["/roles/r1"]);
+  assert.deepEqual(opened.splice(0), ["/roles/r1"]);
 
   assert.equal(pressed("Escape", links[0]), header.input);
   assert.deepEqual([header.input.value, header.isOpen()], ["", false]);
+  header.key("Enter");
+  assert.deepEqual(opened, [], "什么都没打");
+});
+
+test("改完字马上按回车或上下键：按现在的字找，不用上一个词的结果", async () => {
+  // 打完字，还没停够时间，列着的是上一个词的结果。
+  const typeOver = async (before, text) => {
+    header.focus();
+    await header.type(before);
+    header.input.value = text;
+    fire("input", header.input);
+    assert.ok(pending);
+  };
+  await typeOver("白天", "占卜师");
+  assert.deepEqual(header.links().map((link) => link.getAttribute("href")), ["/terms/day"]);
+  header.key("Enter");
+  assert.deepEqual(opened.splice(0), ["/roles/r1"]);
+  assert.equal(pending, null, "找过了，不再等着找一遍");
+
+  await typeOver("占卜师", "没有这个");
+  header.key("Enter");
+  assert.deepEqual([opened, header.status()], [[], "没有匹配的角色、板子或术语。"]);
+
+  await typeOver("占卜师", "白天");
+  header.key("ArrowDown");
+  assert.equal(page.focused, header.links()[0]);
+  assert.equal(page.focused.getAttribute("href"), "/terms/day");
+
+  // 点的地方没有拿走焦点，结果收起来了；还在搜索框里，回车照样找。
+  await typeOver("白天", "占卜师");
+  fire("pointerdown", page.app.querySelector("h1"));
+  header.key("Enter");
+  assert.deepEqual(opened.splice(0), ["/roles/r1"]);
+  closeSiteSearch();
+});
+
+test("资料还没取到就按了回车：取到了再打开；等的时候改了字、走开、清空、换了页，就不打开了", async () => {
+  const enter = async (meanwhile = () => {}) => {
+    state.catalog.bootstrapLoaded = false;
+    header.focus();
+    header.input.value = "占卜师";
+    fire("input", header.input);
+    header.key("Enter");
+    const waiting = [header.status(), opened.length];
+    meanwhile();
+    await settle();
+    state.catalog.bootstrapLoaded = true;
+    assert.deepEqual(waiting, ["正在加载资料…", 0]);
+    return opened.splice(0);
+  };
+  const retype = (more) => {
+    header.input.value = "白天";
+    fire("input", header.input, more);
+  };
+  assert.deepEqual(await enter(), ["/roles/r1"]);
+  assert.deepEqual(await enter(() => header.key("Enter")), ["/roles/r1"], "按了两下，只打开一次");
+  assert.deepEqual(await enter(() => header.leave()), []);
+  assert.equal(header.isOpen(), false);
+  assert.deepEqual(await enter(() => { header.leave(); header.focus(); }), [], "走开又回来：看得到结果，不自己打开");
+  assert.equal(header.status(), "找到 8 个角色、1 个板子、1 个术语");
+  assert.deepEqual(await enter(() => header.key("Escape")), []);
+  assert.deepEqual(await enter(closeSiteSearch), []);
+  assert.deepEqual(await enter(() => retype({ isComposing: true })), [], "拼音还没选完，也是改了字");
+  assert.deepEqual(await enter(retype), []);
+  assert.equal(header.status(), "找到 1 个术语");
+  closeSiteSearch();
 });
 
 test("宽屏上没等到结果就点到别处：取到了也不弹出来，点回来才有", async () => {
@@ -242,6 +318,7 @@ test("宽屏上没等到结果就点到别处：取到了也不弹出来，点�
   await settle();
   load(true);
   assert.equal(home.status(), "找到 8 个角色、1 个板子、1 个术语");
+  assert.deepEqual(opened, []);
 });
 
 test("宽屏的结果是下拉的：点到别处或换了页就收起；手机上搜索时搜索框移到最上面，回车收起键盘", async () => {
