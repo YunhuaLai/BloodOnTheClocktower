@@ -45,7 +45,9 @@ import {
 import { getStepKey } from "./notes-storyteller-guide-steps.js";
 import { getNightOrderRoles } from "./notes-storyteller-night-order.js";
 import { chooseSuccessor, describeOpenSuccession, renderSelfKill } from "./notes-storyteller-succession.js";
+import { renderHideButton } from "./notes-storyteller-phase-bar.js";
 import { isScreenSettling, markScreenChange } from "./notes-storyteller-tap-guard.js";
+import { isSeatEditorBeside } from "./notes-storyteller-view.js";
 import { createTruthRowRenderer } from "./notes-storyteller-truth-render.js";
 
 // 夜间向导: one step per screen. What is filled in goes into the player's ability record, the same record
@@ -341,6 +343,9 @@ function readNight(game, nightRoles = getNightOrderRoles(game)) {
 /** Whether there is anything for the guide to walk through: roles have been given out. */
 const hasGuide = (items) => items.some((item) => item.player || item.fabled || item.info);
 
+export const hasNightGuide = (game) =>
+  game.phaseType === "night" && !game.endedAt && hasGuide(getGuideSteps(game, getNightOrderRoles(game)));
+
 // The step after a confirmed or skipped one: the next that still waits, wherever it is.
 function getNextStep(keys, steps, index, resting) {
   const waits = (key) => !steps[key]?.status && !resting.has(key);
@@ -375,8 +380,18 @@ function openFirstEmptySeat(stepId, form, scope) {
   setOpenSeatPickerKey("");
 }
 
-const guideButton = (action, label, { key = "", className = "secondary-link" } = {}) =>
-  `<button type="button" class="${className}" data-notes-action="guide-${action}" data-step="${escapeHtml(key)}">${escapeHtml(label)}</button>`;
+const guideButton = (action, label, { key = "", className = "secondary-link", note = "" } = {}) =>
+  `<button type="button" class="${className}" data-notes-action="guide-${action}" data-step="${escapeHtml(key)}">${escapeHtml(label)}${note ? `<small>${escapeHtml(note)}</small>` : ""}</button>`;
+
+// A step's own line: what it is about in large letters, then what tells it from any other night.
+const renderStepTitle = (title, badges = [], { name = "" } = {}) => `
+  <div class="story-guide-title">
+    <h2>${escapeHtml(title)}</h2>
+    ${name ? `<span>${escapeHtml(name)}</span>` : ""}
+    ${badges.filter(Boolean).map((badge) => `<em class="story-night-dormant">${escapeHtml(badge)}</em>`).join("")}
+  </div>
+`;
+const statusLabels = { done: "已确认", skip: "已跳过" };
 
 // A target in words: abilities without target fields, and what an older game has written there.
 function renderWrittenTarget(item, game, target, hasForm) {
@@ -452,18 +467,14 @@ function renderToldMessage(game, item, form, step, told) {
 }
 
 // 爪牙信息, 恶魔信息. The bluffs are the storyteller's own three (恶魔伪装 in the grimoire), to be filled in here as well.
-function renderInfoStep(item, game, step, index) {
+function renderInfoStep(item, game, step) {
   const { role, info } = item;
-  const status = { done: "已确认", skip: "已跳过" }[step.status];
   const change = describeInfoChange({ info }, step);
   const shown = getInfoMessage({ info }, step);
   const canRedo = change && !info.isGone && (isBlank(step.message) ? shown : step.message) !== info.message;
   const placeholder = info.hasBluffs && !info.isUndecided ? "填齐三个伪装后自动带出" : "写下要给玩家看的话";
   return `
-    <div class="story-guide-title">
-      <h3>第 ${index + 1} 步 · ${escapeHtml(role.name)}</h3>
-      ${status ? `<em class="story-night-dormant">${status}</em>` : ""}
-    </div>
+    ${renderStepTitle(role.name, [statusLabels[step.status]])}
     <p class="story-guide-reminder">${escapeHtml(info.reminder)}</p>
     ${change ? `<p class="story-step-hint">${escapeHtml(change)}</p>` : ""}
     ${canRedo ? guideButton("auto", "按现在的魔典重新告知") : ""}
@@ -482,16 +493,11 @@ function renderInfoStep(item, game, step, index) {
 }
 
 // Several fabled roles on one screen are mostly either-or, and none of them may apply: 跳过 is an answer too.
-function renderFabledStep(item, step, index) {
+function renderFabledStep(item, step) {
   const { fabled } = item;
   const isGroup = fabled.length > 1;
-  const status = { done: "已确认", skip: "已跳过" }[step.status];
   return `
-    <div class="story-guide-title">
-      <h3>第 ${index + 1} 步 · ${escapeHtml(getStepName(item))}</h3>
-      <span>传奇角色</span>
-      ${status ? `<em class="story-night-dormant">${status}</em>` : ""}
-    </div>
+    ${renderStepTitle(getStepName(item), [statusLabels[step.status]], { name: "传奇角色" })}
     ${isGroup ? `<p class="story-step-hint">只处理今晚用得上的，都用不上就跳过。</p>` : ""}
     ${fabled
       .map((entry) => `<p class="story-guide-reminder story-guide-reminder--fabled">${isGroup ? `<strong>${escapeHtml(entry.role.name)}</strong>` : ""}${escapeHtml(getStepReminder(entry))}</p>`)
@@ -513,14 +519,14 @@ function renderMarkHint({ role, realRole }) {
   ].filter(Boolean).map((text) => `<p class="story-guide-note">${text}</p>`).join("");
 }
 
-function renderStep(item, game, step, index, markRows, restingReason) {
+function renderStep(item, game, step, markRows, restingReason) {
   if (item.fabled) {
     openedStep = "";
-    return renderFabledStep(item, step, index);
+    return renderFabledStep(item, step);
   }
   if (item.info) {
     openedStep = "";
-    return renderInfoStep(item, game, step, index);
+    return renderInfoStep(item, game, step);
   }
   const record = buildNightRecord(item, game);
   const { form } = record;
@@ -541,14 +547,10 @@ function renderStep(item, game, step, index, markRows, restingReason) {
     { poisoned: "中毒", drunk: "醉酒" }[player.condition],
     getStepNote(item),
     item.newRoleFirstNight ? "新入场" : "",
-    { done: "已确认", skip: "已跳过" }[step.status],
-  ].filter(Boolean);
+    statusLabels[step.status],
+  ];
   return `
-    <div class="story-guide-title">
-      <h3>第 ${index + 1} 步 · ${escapeHtml(`${player.seat}号 ${role.name}`)}</h3>
-      ${player.name ? `<span>${escapeHtml(player.name)}</span>` : ""}
-      ${badges.map((badge) => `<em class="story-night-dormant">${escapeHtml(badge)}</em>`).join("")}
-    </div>
+    ${renderStepTitle(`${player.seat} 号${role.name}`, badges, { name: player.name })}
     ${getStepHint(item) ? `<p class="story-step-hint">${escapeHtml(getStepHint(item))}</p>` : ""}
     <p class="story-guide-reminder">${escapeHtml(getStepReminder(item))}</p>
     ${renderNightRecord(item, game, record)}
@@ -568,7 +570,7 @@ function renderWalked(saved, game, items, keys, markRows) {
   const succession = items.map((item) => (item.player ? renderSelfKill(item, game, { isOpenOnly: true }) : "")).join("");
   const { ended, begun } = describePhaseMarks(game);
   return `
-    <div class="story-guide-title"><h3>${saved.finished ? "本夜已结束" : "本夜步骤都处理完了"}</h3></div>
+    ${renderStepTitle(saved.finished ? "本夜已结束" : "本夜步骤都处理完了")}
     ${open.length ? `<p class="story-step-hint">这些和魔典对不上：</p>${renderMarkRows(open)}` : ""}
     ${succession}
     ${ended ? `<p class="story-step-hint">天亮时恢复：${escapeHtml(ended)}</p>` : ""}
@@ -637,6 +639,7 @@ export function renderGuide(game, nightRoles) {
   // Once every step is done, what is not marked is asked above the review, with its buttons.
   const review = reviewNight(items, keys, saved.steps, game, walked ? keys.map(() => []) : markRows, resting);
   const dayLabel = formatPhaseLabel("day", game.phaseNumber);
+  const following = walked ? "" : getNextStep(keys, { ...saved.steps, [current]: { status: "done" } }, index, resting);
   const previous = active.filter((key) => walked || keys.indexOf(key) < index).pop();
   const reviewButtons = `
     <div class="story-guide-jumps">
@@ -650,7 +653,7 @@ export function renderGuide(game, nightRoles) {
           const step = saved.steps?.[key] || {};
           const dormantReason = items[position].dormantReason || resting.get(key);
           const label = { done: "✓", skip: "已跳过" }[step.status] || (resting.has(key) ? "不用处理" : "待办");
-          return `<button type="button" class="story-guide-step${dormantReason ? " is-dormant" : ""}${item && key === current ? " is-current" : ""}" data-notes-action="guide-jump" data-step="${escapeHtml(key)}">
+          return `<button type="button" class="story-guide-step${dormantReason ? " is-dormant" : ""}${item && key === current ? " is-current" : ""}" data-type="${escapeHtml(items[position].role.type || "")}" data-notes-action="guide-jump" data-step="${escapeHtml(key)}"${item && key === current ? ' aria-current="step"' : ""}>
             <b>${position + 1}</b>
             <strong>${escapeHtml(getStepLabel(items[position]))}</strong>
             <span>${escapeHtml(formatStepRecord(items[position], game, step) || dormantReason)}</span>
@@ -662,37 +665,38 @@ export function renderGuide(game, nightRoles) {
   `;
   return `<div class="story-night-detail story-guide" data-guide data-step="${escapeHtml(item ? current : "")}" data-player-id="${escapeHtml(item?.player?.id || "")}" data-role-id="${escapeHtml(item?.role.id || "")}">
     <div class="story-guide-head">
-      <strong>夜间向导 · 已确认 ${active.length - pending.length}/${active.length}${saved.finished && walked ? " · 已结束" : ""}</strong>
-      <span>醉毒：${escapeHtml(affected.join("、") || "无")}</span>
+      <strong>${walked ? `夜间向导，共 ${keys.length} 步` : `第 ${index + 1} 步，共 ${keys.length} 步`}</strong>
+      ${isSeatEditorBeside() ? "" : renderHideButton()}
+      <span>已确认 ${active.length - pending.length}/${active.length}${saved.finished && walked ? "，已结束" : ""}；醉毒：${escapeHtml(affected.join("、") || "无")}</span>
     </div>
     <div class="story-guide-body">
-      ${item ? renderStep(item, game, saved.steps?.[current] || {}, index, markRows[index], resting.get(current)) : renderWalked(saved, game, items, keys, markRows)}
+      ${item ? renderStep(item, game, saved.steps?.[current] || {}, markRows[index], resting.get(current)) : renderWalked(saved, game, items, keys, markRows)}
       ${walked ? reviewButtons + steps : ""}
     </div>
     <div class="story-guide-actions">
       ${previous ? guideButton("jump", "上一步", { key: previous }) : ""}
       ${
         walked
-          ? guideButton("finish", `天亮 · 进入${dayLabel}`, { className: "primary-link" })
-          : `${guideButton("skip", "跳过")}${guideButton("done", "确认继续", { className: "primary-link" })}`
+          ? guideButton("finish", `天亮，进入${dayLabel}`, { className: "primary-link" })
+          : `${guideButton("skip", "跳过")}${guideButton("done", "确认继续", { className: "primary-link", note: following ? `下一步 ${getStepLabel(items[keys.indexOf(following)])}` : "" })}`
       }
     </div>
     ${
       walked
         ? ""
-        : `<details class="story-guide-fold" data-details-key="story-night:steps">
-            <summary>全部步骤 · 共 ${keys.length} 步${resting.size ? `，${resting.size} 步今晚不用处理` : ""}</summary>
+        : `<details class="story-fold story-guide-fold" data-details-key="story-night:steps" open>
+            <summary><strong>全部步骤</strong><span>共 ${keys.length} 步${resting.size ? `，${resting.size} 步今晚不用处理` : ""}</span></summary>
             ${steps}
           </details>`
     }
     ${
       walked
         ? ""
-        : `<details class="story-guide-fold" data-details-key="story-night:review">
-            <summary>天亮前核对 · ${pending.length} 项待复核</summary>
+        : `<details class="story-fold story-guide-fold" data-details-key="story-night:review">
+            <summary><strong>天亮前核对</strong><span>${pending.length} 项待复核</span></summary>
             <p>点击返回对应步骤。检查提示仅供裁定，特殊能力和状态到期请手动核实。</p>
             ${reviewButtons}
-            ${guideButton("finish", `提前天亮 · 进入${dayLabel}`)}
+            ${guideButton("finish", `提前天亮，进入${dayLabel}`)}
           </details>`
     }
   </div>`;

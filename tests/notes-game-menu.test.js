@@ -172,14 +172,14 @@ test("deleting asks first, and leads back to the list", async (t) => {
   assert.equal(page.state.notes.ui.screen, "home");
 });
 
-test("a storyteller's 更多: no script, sharing, saving or deleting; less again while the private information is hidden", async (t) => {
+test("a storyteller's 更多: no script, saving or deleting; less again while the private information is hidden", async (t) => {
   const page = await open(t);
   Object.assign(page.game(), { mode: "storyteller", checklist: [{ text: "机密待办", playerId: "", done: false }] });
   page.game().players[0].trueRole = "小恶魔";
   page.state.notes.ui.activeTab = "storyteller";
   page.render();
   const endings = [THEME, "结束对局", "结束并归档"];
-  assert.deepEqual(items(page), ["计时器和常亮", "角色百科", "待确认 1", "交换座位", "重做", "记一条信息", "旅行者和传奇角色", "历史回放", ...endings]);
+  assert.deepEqual(items(page), ["计时器和常亮", "角色百科", "待确认 1", "交换座位", "重做", "记一条信息", "多人房间", "隐藏私密信息", "旅行者和传奇角色", "分享这一局", "历史回放", ...endings]);
   page.state.notes.ui.menu = "script";
   page.render();
   assert.equal(page.sheet(), null, "what the script marks as 已出现 looks at the true roles");
@@ -187,11 +187,11 @@ test("a storyteller's 更多: no script, sharing, saving or deleting; less again
   const { toggleStoryShield } = await page.load("notes/notes-story-shield.js");
   toggleStoryShield(page.game());
   page.render();
-  assert.deepEqual(items(page), ["计时器和常亮", "角色百科", "交换座位", "重做", "旅行者和传奇角色", ...endings]);
+  assert.deepEqual(items(page), ["计时器和常亮", "角色百科", "交换座位", "重做", "多人房间", "显示私密信息", "旅行者和传奇角色", "分享这一局", ...endings]);
   assert.deepEqual(hint(page), ["私密信息隐藏时，历史回放也不显示。"]);
   page.game().endedAt = "2026-12-27T01:00:00.000Z";
   page.render();
-  assert.deepEqual(items(page), ["计时器和常亮", "角色百科", "交换座位", "重做", "旅行者和传奇角色", THEME, "继续对局", "归档"]);
+  assert.deepEqual(items(page), ["计时器和常亮", "角色百科", "交换座位", "重做", "多人房间", "显示私密信息", "旅行者和传奇角色", "分享这一局", THEME, "继续对局", "归档"]);
   for (const menu of ["more", "room-roles", "swap", "timers", "record", "checklist"]) {
     page.state.notes.ui.menu = menu;
     page.render();

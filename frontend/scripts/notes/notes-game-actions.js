@@ -842,6 +842,7 @@ export function addTravellerToGame(value, joinedDay = null) {
 
   const traveller = seatTraveller(game, role, { joinedDay });
   state.notes.ui.selectedPlayerId = traveller.id;
+  if (game.mode === "storyteller") state.notes.ui.ringPlayerId = traveller.id;
   state.notes.ui.activeTab = game.mode === "storyteller" ? "storyteller" : "players";
   saveNotesState();
   return true;

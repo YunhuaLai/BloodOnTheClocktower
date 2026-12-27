@@ -1003,7 +1003,7 @@ test("the others are dealt again: whom the old 投毒者 had poisoned among the 
 
 /** What the row of a seat says beside its buttons. */
 const noteOf = (page, seat) => page.html().split('<div class="story-guide-mark"').slice(1)
-  .find((row) => row.includes(`<strong>${seat}号`))?.match(/<\/strong><span>([^<]*)/)?.[1] || "";
+  .map((row) => row.split("</div>")[0]).find((row) => row.includes(`<strong>${seat}号`))?.match(/<\/strong><span>([^<]*)/)?.[1] || "";
 
 test("恶魔选中的人自己的能力可能让他不死：写在按钮旁边，不替说书人决定", async (t) => {
   const page = await open(t, { ...SEATS, 1: "士兵", 2: "镇长", 3: "水手" }, { roles: [...roles, readRole("r012")] });

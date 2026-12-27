@@ -911,7 +911,7 @@ test("天亮: asks once with what is left, then moves to the day through the usu
   const before = JSON.stringify(page.nights());
 
   page.dialogs.answer = false;
-  page.tap("guide-finish", "天亮 · 进入白天 2");
+  page.tap("guide-finish", "天亮，进入白天 2");
   assert.equal(page.dialogs.confirm.length, 1);
   assert.match(page.dialogs.confirm[0], /已跳过/);
   assert.match(page.dialogs.confirm[0], /已核对状态到期，结束本夜并进入白天 2？$/);
@@ -945,7 +945,7 @@ test("入夜: on the 说书人 and the 时间线 page of a storyteller's day onl
   assert.match(page.app.innerHTML, /今天还没有记提名和处决/);
   page.state.notes.ui.activeTab = "timeline";
   page.render();
-  page.tap("begin-night", "入夜 · 进入夜晚 2");
+  page.tap("begin-night", "入夜，进入夜晚 2");
   const game = page.current();
   assert.deepEqual([game.phaseType, game.phaseNumber], ["night", 2]);
   assert.equal(Object.keys(game.phaseSnapshots || {}).length, 1);

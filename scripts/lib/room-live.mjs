@@ -224,10 +224,26 @@ export async function fits(page, scope = ".notes-room") {
 }
 
 export const button = (page, name) => page.getByRole("button", { name, exact: true });
-export const hostButton = (page) => page.locator('[data-notes-action="host-room"]');
+export const hostButton = (page) => page.locator('[data-notes-action="host-room"]:visible').first();
 export const says = (locator, text) => locator.filter({ hasText: text }).first().waitFor();
 export const badge = (page, text) => says(page.locator("[data-seat]:visible"), text);
 export const memo = (page) => page.locator("textarea");
+/** 面板名单上的一座：name 是「1 号 · 甲」。text 是「已到」「未认领」，不写就只等它出现。 */
+export const seatIs = (page, name, text = "") => page.locator(`dialog.room-panel .room-seats [aria-label^="${name}，${text}"]`).waitFor();
+/** 点开的那个座位：怎么认领的、身份发得怎么样、发身份、撤回、释放都在这里。 */
+export const seatBox = (page) => page.locator("dialog.room-seat-box");
+/** 点开一座，等里面写着 texts，再收起来。 */
+export async function seatSays(page, name, ...texts) {
+  await page.locator(`dialog.room-panel .room-seats button[aria-label^="${name}，"]`).click();
+  for (const text of texts) await seatBox(page).getByText(text).first().waitFor();
+  await seatBox(page).getByRole("button", { name: "返回多人房间" }).click();
+  await page.waitForTimeout(400); // 面板的「收起」在同一处，紧接着的第二下不算（double-tap.js）
+}
+/** 点开一座，按里面的一个按钮。 */
+export async function seatPress(page, name, label) {
+  await page.locator(`dialog.room-panel .room-seats button[aria-label^="${name}，"]`).click();
+  await seatBox(page).getByRole("button", { name: label }).click();
+}
 /** 手机右上角的 ⋯：换座位、退出座位。 */
 export const more = (page) => page.locator(".room-menu");
 export async function chooseMore(page, name) {
@@ -242,18 +258,22 @@ export const covers = (page) => page.evaluate(() => {
     return { html: block.outerHTML, at: [x, y - top, width, height].map(Math.round).join() };
   });
 });
-export const seatRow = (page, name) => page.locator("dialog .room-seats li").filter({ hasText: name });
 export async function claim(page, option) {
   await page.locator("[data-pick] select").selectOption({ label: option });
   await page.locator("[data-claim]").click();
 }
+/** 说书人的「更多 → 交换座位」。 */
 export async function swap(page, a, b) {
-  await page.evaluate(() => { document.querySelector(".notes-swap").closest("details").open = true; });
-  const selects = page.locator(".notes-swap select");
+  await page.locator('.notes-game-bar [data-menu="more"]').click();
+  await page.locator('[data-notes-action="open-menu"][data-menu="swap"]').click();
+  const selects = page.locator(".notes-swap-field select");
   await selects.nth(0).selectOption(String(a));
   await selects.nth(1).selectOption(String(b));
-  await button(page, "交换座位").click();
+  await page.locator('[data-notes-action="swap-seats"]').click();
+  await selects.first().waitFor({ state: "detached" });
 }
+/** 换到「说书人」或「时间线」：手机上是标签，宽屏上是右栏上面的两格。 */
+export const tab = (page, name) => page.locator(`[data-notes-action="switch-tab"][data-tab="${name}"]:visible`).first().click();
 // 说书人在本机新建一局（不走开局表单，那里另有测试）。前 residents 位是普通玩家，后面的是旅行者。
 export async function newGame(page, origin, title, names, residents = Math.min(names.length, 15)) {
   await page.goto(origin + "/notes");

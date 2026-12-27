@@ -12,6 +12,7 @@ import { renderGameBar, renderPhasePickerSheet } from "./notes-game-bar.js";
 import { renderGameMenu, renderTimersSheet } from "./notes-game-menu.js";
 import { renderNotesHome } from "./notes-home-render.js";
 import { renderPlayerColumns, renderPlayersTab } from "./notes-players-tab-render.js";
+import { isSplitLayout, isWideWindow, splitLayoutMedia } from "./notes-layout.js";
 import { renderRoleInfoRoleDatalists } from "./notes-role-info-fields.js";
 import { renderNotesSaveAlert } from "./notes-save-alert.js";
 import { getRingPlayer } from "./notes-seats-render.js";
@@ -20,8 +21,8 @@ import { isIncomingShareActive } from "./notes-share.js";
 import { renderSharePanel, renderShareReceivePage } from "./notes-share-render.js";
 import { captureSheetFocus, restoreSheetFocus, setSheetNotice, syncNotesSheet } from "./notes-sheet.js";
 import { isStoryShielded } from "./notes-story-shield.js";
-import { renderStorytellerTab } from "./notes-storyteller-render.js";
-import { onSeatEditorMove } from "./notes-storyteller-view.js";
+import { renderStoryActions } from "./notes-storyteller-dock.js";
+import { renderStorytellerColumns, renderStorytellerTab } from "./notes-storyteller-render.js";
 import { getNominationDay, rememberTimelineGroupState, renderInferenceTab, renderTimelineTab } from "./notes-timeline-render.js";
 import { attachTimers, clearTimerSpace, detachTimers, openTimers, renderTimerStrip } from "./notes-timers.js";
 
@@ -51,19 +52,9 @@ function renderTabContent(game) {
   return renderPlayersTab(game);
 }
 
-// A wide window has room for the list, the ring and 时间线 or 推理 next to each other, and for the words of the bar's buttons.
-const SPLIT_LAYOUT_QUERY = "(min-width: 1200px)";
-const splitLayoutMedia = typeof window !== "undefined" ? window.matchMedia?.(SPLIT_LAYOUT_QUERY) || null : null;
 // Which of the two the last column shows. Opening a player sets the active tab back to 玩家, and that column must not
 // jump back to 时间线 with it, so it is remembered apart from the active tab.
 let splitSideTab = "timeline";
-
-const isWideWindow = () => Boolean(splitLayoutMedia?.matches);
-
-/** Whether the game is shown in columns. A storyteller's page has a layout of its own. */
-export function isSplitLayout(game) {
-  return Boolean(game && game.mode !== "storyteller" && isWideWindow());
-}
 
 function getSplitSideTab() {
   const tab = state.notes.ui.activeTab;
@@ -74,6 +65,10 @@ function getSplitSideTab() {
 }
 
 function renderSplitContent(game) {
+  if (game.mode === "storyteller") {
+    if (state.notes.ui.activeTab !== "timeline") state.notes.ui.activeTab = "storyteller";
+    return renderStorytellerColumns(game);
+  }
   const side = getSplitSideTab();
   const sideTabs = noteTabOptions.filter((tab) => tab.value === "timeline" || tab.value === "deduction");
 
@@ -94,6 +89,7 @@ function renderSplitContent(game) {
  */
 function renderGameActions(game, { isRing = false } = {}) {
   const { activeTab, playerView } = state.notes.ui;
+  if (game.mode === "storyteller" && activeTab === "storyteller") return renderStoryActions(game);
   const isPlayers = isRing || activeTab === "players";
   if (!isPlayers && activeTab !== "timeline") return "";
   const day = isPlayers ? (game.phaseType === "day" ? Number(game.phaseNumber) || 1 : 0) : getNominationDay(game);
@@ -243,13 +239,6 @@ splitLayoutMedia?.addEventListener?.("change", () => {
   }
 });
 
-// The storyteller's seats: the fields of a seat move between the page and a sheet.
-onSeatEditorMove(() => {
-  if (getActiveGame()?.mode === "storyteller" && app?.querySelector?.(".notes-shell:not(.notes-private)")) {
-    renderNotesPage();
-  }
-});
-
 const findByFocusKey = (key) =>
   [...(app.querySelectorAll?.("[data-focus-key]") || [])].find((element) => element.dataset.focusKey === key);
 
@@ -293,7 +282,7 @@ let drawnView = "";
 // on whatever is there now. A phase or a seat of the same view is not another one: those are tapped quickly on purpose.
 function noteView({ ui }, game) {
   const view = isIncomingShareActive() ? ["share"]
-    : ui.screen === "game" && game ? [game.id, ui.hiddenGame === game.id, ui.activeTab, ui.playerView]
+    : ui.screen === "game" && game ? [game.id, ui.hiddenGame === game.id, isStoryShielded(game), ui.activeTab, ui.playerView]
       : [ui.screen === "setup" ? "setup" : "home", ui.savedSelecting];
   const key = view.join(" ");
   if (key !== drawnView) markNewScreen();

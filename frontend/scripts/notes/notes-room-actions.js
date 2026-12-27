@@ -5,7 +5,8 @@ import {
   handleDeleteGame,
   removeTravellerFromGame,
 } from "./notes-game-actions.js";
-import { isSplitLayout, renderNotesPage } from "./notes-shell.js";
+import { isSplitLayout } from "./notes-layout.js";
+import { renderNotesPage } from "./notes-shell.js";
 import { markScreenChange } from "./notes-storyteller-tap-guard.js";
 
 // A tab starts at its own top: the page keeps its scroll position when it is drawn again, which would be somewhere in the

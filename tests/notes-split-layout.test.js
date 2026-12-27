@@ -144,13 +144,29 @@ test("a narrow window keeps the single column and the bottom tab bar", async (t)
   assert.match(html, /data-tab="players"/);
 });
 
-test("a storyteller game stays single column on a wide window", async (t) => {
+test("a storyteller's wide window: 魔典, the ring with the seat, and the phase or 时间线; the shield covers the first two", async (t) => {
   const modules = await loadFrontend(t, true);
-  openGame(modules, "storyteller", "storyteller");
-  const html = modules.app.innerHTML;
+  const game = openGame(modules, "storyteller", "storyteller");
+  game.players[0].trueRole = "小恶魔";
+  modules.shell.renderNotesPage();
+  const columns = () => modules.app.innerHTML.split('<section class="notes-column ').slice(1);
+  assert.match(modules.app.innerHTML, /notes-shell--split/);
+  assert.doesNotMatch(modules.app.innerHTML, /class="notes-tabbar"/);
+  assert.equal(columns().length, 3);
+  assert.match(columns()[0], /story-seat-list/);
+  assert.match(columns()[1], /story-ring[\s\S]*story-seat-inspector/);
+  assert.match(columns()[2], /data-story-setup/);
+  modules.state.notes.ui.activeTab = "timeline";
+  modules.shell.renderNotesPage();
+  assert.match(columns()[2], /notes-timeline-panel/);
+  assert.match(columns()[1], /story-ring/, "the first two stay");
 
-  assert.doesNotMatch(html, /notes-shell--split/);
-  assert.match(html, /class="notes-tabbar"/);
+  const { toggleStoryShield } = await modules.load("notes/notes-story-shield.js");
+  toggleStoryShield(game);
+  modules.shell.renderNotesPage();
+  assert.equal(columns().length, 2);
+  assert.match(columns()[0], /story-privacy-shield/);
+  assert.doesNotMatch(modules.app.innerHTML.replace(/<datalist[\s\S]*?<\/datalist>/g, ""), /小恶魔|story-ring|story-seat-list/);
 });
 
 test("the list of games has the site's navigation, on phones without the header; a game, hidden notes and the create form have neither", async (t) => {

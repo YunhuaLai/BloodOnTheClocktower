@@ -3,7 +3,7 @@
 // 看得到，误点入夜再撤销两端一致；小队详情里谁进了房间。通知本身见 check-room-push-live.mjs。从仓库根目录运行，先 npm run build。
 //   node scripts/check-room-lobby-live.mjs [存放截图的目录]
 import assert from "node:assert/strict";
-import { badge, button, claim, device, fits, hostButton, link, live, newGame, open, query, relay, says, shoot, step } from "./lib/room-live.mjs";
+import { badge, button, claim, device, fits, hostButton, link, live, newGame, open, query, relay, says, shoot, step, tab } from "./lib/room-live.mjs";
 import { asks, lobby, soon, sum, table, toPhase, waiting, watch } from "./lib/room-push-live.mjs";
 
 const HOST = 1, MEMBERS = [11, 12, 13, 14, 15];
@@ -58,14 +58,14 @@ await live("3", async (origin) => {
   // ------------------------------------------------------------------ 公开举手
   await button(st, "收起").click();
   await toPhase(st, "day", 1);
-  await st.locator('.notes-tab[data-tab="timeline"]').first().click();
+  await tab(st, "timeline");
   await says(panel(st), "手机举手：只有你看得到");
   await fits(st, "[data-room-votes]");
   await shoot(st, "desk-360-light-hands-private", false);
   /** 说书人记一条提名，开始手机举手。 */
   const begin = async (from, to) => {
     await settled(st);
-    await st.locator('.notes-day-record-panel [data-notes-action="add-nomination"]').last().click();
+    await st.locator('[data-notes-action="add-nomination"]:not([data-nominee-seat]):visible').last().click();
     await st.locator('[data-nomination-field="nominatorSeat"]').last().selectOption(String(from));
     await st.locator('[data-nomination-field="nomineeSeat"]').last().selectOption(String(to));
     await settled(st);

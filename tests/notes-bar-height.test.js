@@ -9,14 +9,14 @@ const STYLES = path.join(__dirname, "../frontend/styles/notes");
 
 test("对局里要停在顶栏下面的，都按量出来的高度让开", () => {
   const found = [];
-  for (const file of ["game.css", "storyteller.css", "timeline-tabs.css"]) {
+  for (const file of ["game.css", "story.css", "storyteller.css", "timeline-tabs.css"]) {
     const css = fs.readFileSync(path.join(STYLES, file), "utf8");
     for (const [, value] of css.matchAll(/scroll-margin-(?:top|block):\s*([^;]+);/g)) {
       assert.match(value, /^calc\(var\(--game-bar-height, 57px\) \+ \d+px\)/, `${file}: ${value}`);
       found.push(file);
     }
   }
-  assert.deepEqual(found, ["game.css", "storyteller.css", "storyteller.css", "timeline-tabs.css", "timeline-tabs.css", "timeline-tabs.css"]);
+  assert.deepEqual(found, ["game.css", "story.css", "story.css", "story.css", "storyteller.css", "timeline-tabs.css", "timeline-tabs.css", "timeline-tabs.css"]);
 });
 
 test("画完马上量，之后顶栏自己变高变矮也跟着；没有顶栏的画面不动它", async (t) => {

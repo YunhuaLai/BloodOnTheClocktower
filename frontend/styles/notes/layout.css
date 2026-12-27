@@ -459,8 +459,8 @@ button.notes-text-button:hover {
   font-weight: 700;
 }
 
-/* The same for 房间 and 复盘 / 历史 / 结算, which are laid out as before. */
-:where(.notes-room, .notes-replay)
+/* The same for 房间 (/board and the storyteller's own windows of a room). */
+:where(.notes-room)
   :where(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])) {
   min-height: 44px;
   padding: 8px 10px;
@@ -471,7 +471,7 @@ button.notes-text-button:hover {
   font-size: 16px;
 }
 
-:where(.notes-room, .notes-replay) :where(button:not([class])) {
+:where(.notes-room) :where(button:not([class])) {
   min-height: 44px;
   margin-block: 3px;
   padding: 8px 14px;

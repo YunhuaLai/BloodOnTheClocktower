@@ -612,7 +612,8 @@ function renderNominationList(game, record, voteStatuses, conflicts) {
 }
 
 /** `hasDock`: 新增提名 is at the foot of the screen (notes-shell.js); without that it stands here. */
-function renderDayRecordPanel(game, dayNumber, { isPast, hasDock }) {
+/** Today's nominations, votes and execution, or those of a past day being filled in. */
+export function renderDayRecordPanel(game, dayNumber, { isPast, hasDock }) {
   const record = getDayRecord(game, dayNumber, true);
   const voteStatuses = getNominationVoteStatuses(game, record);
   // Worked out once for the panel and handed to every card.

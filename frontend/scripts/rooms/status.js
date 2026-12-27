@@ -22,17 +22,19 @@ export function roomKey(gameId, space = getNotesSpaceId()) {
   return `notes-room:${space}:${gameId}`;
 }
 
-export function roomLabel(gameId) {
-  if (status?.gameId !== gameId) return "多人房间";
+/** 「同步中 5/9」；没有房间在同步时是空的。 */
+export function roomState(gameId) {
+  if (status?.gameId !== gameId) return "";
   const count = status.total ? ` ${status.claimed}/${status.total}` : "";
-  return `多人房间 · ${TEXT[status.kind]}${status.kind === "live" ? count : ""}`;
+  return `${TEXT[status.kind]}${status.kind === "live" ? count : ""}`;
 }
 
 export function setRoomStatus(next) {
   status = next;
   document.querySelectorAll?.('[data-notes-action="host-room"]').forEach((button) => {
-    const label = roomLabel(button.dataset.gameId);
-    if (button.textContent !== label) button.textContent = label;
+    const node = button.querySelector("[data-room-state]");
+    const text = roomState(button.dataset.gameId);
+    if (node && node.textContent !== text) node.textContent = text;
   });
 }
 

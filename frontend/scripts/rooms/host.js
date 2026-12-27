@@ -6,13 +6,16 @@ import { projectBoard } from "../notes/notes-board.js";
 import { publicDayTimer, rereadTimers } from "../notes/notes-timers.js";
 import { state } from "../state.js";
 import { createId, escapeHtml as html } from "../utils.js";
+import { markNewScreen } from "../double-tap.js";
 import { holdKeyboard } from "../keyboard-proxy.js";
 import { roomKey, setRoomStatus } from "./status.js";
 import qr from "./qr.js";
 import { bindInvite, refreshFriends } from "./friends.js";
 import { isStoryShielded } from "../notes/notes-story-shield.js";
-import { claimedBy, isNewer, leftOut, letterState, openLetters, planLetters, readRole, seatName, standing, whyLeftOut } from "./host-letters.js";
+import { icon } from "../icons.js";
+import { isNewer, leftOut, letterState, openLetters, paintStates, planLetters, readRole, seatName, standing, whyLeftOut } from "./host-letters.js";
 import { createLive, isUntouched } from "./host-live.js";
+import { openSeat } from "./host-seat.js";
 import { createTells, forgetTells } from "./host-tells.js";
 import { createVotes } from "./host-votes.js";
 
@@ -79,42 +82,49 @@ function offerLogin() {
   window.dispatchEvent(new Event("popstate"));
 }
 
-/** letter：发身份的情况 { text, kind, sent }，没有这个功能、笔记遮着的时候是空的。 */
-function seatRow(item, letter) {
-  const name = html(seatName(item));
-  const button = (action, label) => `<button type="button" data-letter="${action}" data-claim="${html(item.claim)}" aria-label="${label} ${name}">${label}</button>`;
-  return `<li><span class="room-seat-name">${name}</span>
-    <span class="room-seat-state${item.claim ? " is-claimed" : ""}">${item.claim ? claimedBy(item) : "未认领"}</span>
-    ${item.claim ? `<button type="button" data-release="${html(item.claim)}" aria-label="释放 ${name}">释放</button>` : ""}
-    ${letter ? `<div class="room-seat-letter"><span class="is-${letter.kind}">${letter.text}</span>
-      ${button("send", letter.sent ? "重发" : "发身份")}${letter.sent ? button("recall", "撤回") : ""}</div>` : ""}</li>`;
+/** 一个座位。旁边有给玩家扫的二维码：只写有没有人，身份发得怎么样了在点开的框里（host-seat.js）。 */
+function seatCell(item) {
+  const inside = `<b>${item.seat}</b><span>${html(item.name || "")}</span><small>${item.claim ? "已到" : "未认领"}</small>`;
+  const label = `aria-label="${html(seatName(item))}，${item.claim ? "已到" : "未认领"}"`;
+  return item.claim
+    ? `<li><button type="button" data-seat-open="${html(item.claim)}" aria-haspopup="dialog" ${label}>${inside}</button></li>`
+    : `<li><span class="is-empty" role="img" ${label}>${inside}</span></li>`;
 }
 
-const PANEL = `<h2>多人房间</h2><p role="status">连接中…</p>
-  <button type="button" data-take-over hidden>改由本页同步</button>
-  <img alt="加入房间二维码" hidden>
-  <label>邀请链接（最后一段为邀请码）<input readonly></label>
-  <button type="button" data-copy-room disabled>复制房间链接</button> <span role="status" data-copy-result></span>
-  <section class="room-lobby" data-lobby hidden><h3></h3><p role="status"></p>
-    <button type="button" class="primary-link" data-start>开始对局</button></section>
-  <section class="room-seats" data-seats hidden>
-    <h3 tabindex="-1"></h3>
-    <p></p>
-    <button type="button" data-lock></button>
-    <button type="button" data-letters-all hidden>给大家发身份</button>
-    <button type="button" data-tells-all hidden>夜间信息</button>
-    <ul></ul>
-    <p class="account-leaving" data-leaving hidden></p>
-    <p role="status" data-seats-result></p>
-  </section>
-  <p data-about></p>
-  <button type="button" data-close-room disabled>关闭房间</button>
-  <section hidden data-invite-panel><h3>邀请好友</h3>
-    <select data-invite-friend aria-label="选择好友"></select>
-    <button type="button" data-send-invite disabled>发送邀请</button>
-    <p role="status" data-invite-status>好友可在「我的」查看邀请，10 分钟内有效。</p>
-  </section>
-  <div class="room-panel-end"><button type="button" data-hide-room>收起</button></div>`;
+const PANEL = `<header class="room-panel-head">
+    <button type="button" class="notes-icon-button" data-hide-room aria-label="收起">${icon("back")}</button>
+    <h2>多人房间</h2></header>
+  <div class="room-body">
+    <p class="room-status" role="status">连接中…</p>
+    <button type="button" data-take-over hidden>改由本页同步</button>
+    <img alt="加入房间二维码" hidden>
+    <div class="room-pair"><button type="button" data-copy-room disabled>复制房间链接</button>
+      <button type="button" data-open-invite aria-expanded="false" disabled>邀请好友</button></div>
+    <p role="status" data-copy-result></p>
+    <section class="room-invite" hidden data-invite-panel><h3>邀请好友</h3>
+      <div class="room-pair"><select data-invite-friend aria-label="选择好友"></select>
+        <button type="button" data-send-invite disabled>发送邀请</button></div>
+      <p role="status" data-invite-status>好友可在「我的」查看邀请，10 分钟内有效。</p>
+    </section>
+    <section class="room-lobby" data-lobby hidden><h3></h3><p role="status"></p>
+      <button type="button" class="is-main" data-start>开始对局</button></section>
+    <section class="room-seats" data-seats hidden>
+      <h3 tabindex="-1"></h3>
+      <ul></ul>
+      <p></p>
+      <p class="account-leaving" data-leaving hidden></p>
+      <p role="status" data-seats-result></p>
+      <button type="button" class="notes-text-button" data-lock></button>
+    </section>
+    <section class="room-about">
+      <label>邀请链接（最后一段为邀请码）<input readonly></label>
+      <p data-about></p>
+      <button type="button" class="notes-text-button" data-close-room disabled>关闭房间</button>
+    </section>
+  </div>
+  <div class="room-panel-end">
+    <button type="button" class="is-main" data-letters-all hidden>给大家发身份</button>
+    <button type="button" data-tells-all hidden>夜间信息</button></div>`;
 
 // 读屏软件会把重写的文字再念一遍，哪怕一个字也没变。
 function say(node, text) {
@@ -151,6 +161,7 @@ function startRoom({ quiet = false } = {}) {
   let letters = null; // 每次认领的发身份情况：claim → { sure, sent, known }（见 letterState）。读到过一次才显示发身份的入口
   let lettersAsked = 0, lettersIssued = 0, lettersApplied = 0, lettersWait = LIST_MS;
   let closeLetters = null; // 核对框开着时，关掉它的函数
+  let seatBox = null; // 点开的那个座位（host-seat.js）
   let departing = {}, departingFor = null; // 坐着的人里谁的账号在冷静期里，{ 认领: 时间 }，和问的时候谁坐在哪里
   let outcome = null; // 上次发完写在面板上的话：{ full, short }。full 写着几号为什么没发，笔记遮着时换成 short
 
@@ -241,6 +252,7 @@ function startRoom({ quiet = false } = {}) {
   function finish(isSilent = false) {
     clearTimeout(timer);
     closeLetters?.();
+    seatBox?.close();
     tells.stop(isSilent);
     votes.stop();
     live.stop();
@@ -481,6 +493,7 @@ function startRoom({ quiet = false } = {}) {
     if (!dialog.open) {
       departingFor = null;
       dialog.showModal();
+      markNewScreen();
     }
     if (kind === "live" && !oldServer) {
       listed = lettersAsked = 0; // 打开面板时马上看一眼谁认领了、谁看过了
@@ -505,10 +518,10 @@ function startRoom({ quiet = false } = {}) {
 
   function build() {
     dialog = document.createElement("dialog");
-    dialog.className = "notes-room";
+    dialog.className = "notes-room room-panel";
     dialog.innerHTML = PANEL;
     document.body.append(dialog);
-    dialog.querySelector("[data-hide-room]").onclick = () => dialog.close();
+    dialog.querySelector("[data-hide-room]").onclick = () => { dialog.close(); markNewScreen(); }; // 它下面就是对局页的返回
     dialog.querySelector("[data-take-over]").onclick = () => {
       if (!current()) return;
       force = true;
@@ -527,31 +540,39 @@ function startRoom({ quiet = false } = {}) {
         finish();
       } catch {
         dialog.querySelector("p").textContent = "关闭失败，请重试。";
+        dialog.querySelector("p").scrollIntoView?.({ block: "nearest" });
         close.disabled = false;
       }
+    };
+    dialog.querySelector("[data-open-invite]").onclick = ({ currentTarget }) => {
+      const invite = dialog.querySelector("[data-invite-panel]");
+      invite.hidden = !invite.hidden;
+      currentTarget.setAttribute("aria-expanded", String(!invite.hidden));
+      if (!invite.hidden) invite.querySelector("select").focus();
     };
     const seats = dialog.querySelector("[data-seats]");
     const result = dialog.querySelector("[data-seats-result]");
     let busy = false;
-    const work = async (run) => {
+    // write：进展和结果写在哪里，默认写在面板的名单下面。
+    const work = async (run, write = (text) => { result.textContent = text; }) => {
       if (busy) return;
       if (!getCloudState().signedIn) return signedOut();
       if (!current()) return;
       busy = true;
-      result.textContent = "正在处理…";
+      write("正在处理…");
       try {
-        result.textContent = await run() || "";
+        write(await run() || "");
         if (room === active) setKind(kind);
       } catch (error) {
         if (error.message === "unavailable") return end();
         if (isLoginLost(error)) return signedOut();
-        result.textContent = error.isLettersMissing ? "这个功能现在用不了。" : "没有成功，请检查网络后重试。";
+        write(error.isLettersMissing ? "这个功能现在用不了。" : "没有成功，请检查网络后重试。");
         paint();
       } finally { busy = false; }
     };
     const manage = (action, payload, done) => work(async () => {
       await ask(action, payload);
-      // 按下的按钮马上就不在了，焦点留在名单上。
+      // 按下的座位马上就空了，焦点留在名单上。
       if (action === "release") seats.querySelector("h3").focus();
       return done;
     });
@@ -645,25 +666,41 @@ function startRoom({ quiet = false } = {}) {
       const seen = letters.get(claim)?.sent?.seen;
       if (!confirm(`撤回发给「${seatName(item)}」的身份？他的手机上马上就看不到了。` + (seen
         ? "但他已经看过，记住的收不回来。" : "他要是刚好已经看过，记住的收不回来。"))) return;
+      // 他看没看过只写在这个座位的框里；框已经关了，或者开着的是别的座位，面板上就只说撤回了：旁边有给玩家扫的二维码。
+      const write = (text) => {
+        if (seatBox?.claim === claim && seatBox.say(text)) return;
+        result.textContent = text.startsWith("已撤回") ? "已撤回。" : text.startsWith("「") ? "没有可以撤回的身份。" : text;
+      };
       void work(async () => {
         const { recalled, problem } = await writeLetters("recall", { claim });
         if (problem) return problem;
-        seats.querySelector("h3").focus();
         if (recalled === undefined) return `「${seatName(item)}」没有可以撤回的身份。`;
         return `已撤回发给「${seatName(item)}」的身份。` + (recalled ? "撤回之前他已经看过了。" : "撤回之前没有看过的记录。");
-      });
+      }, write);
+    };
+    const releaseSeat = (claim) => {
+      const item = list.seats.find((seat) => seat.claim === claim);
+      if (!item || !confirm(`释放「${seatName(item)}」？那台手机会退出座位，之后看不到这个座位的内容。` +
+        (list.open ? "拿到链接的人可以重新认领它；不想让人再认领，请先「停止认领」。" : ""))) return false;
+      void manage("release", { claim }, `已释放「${seatName(item)}」。`);
+      return true;
     };
     seats.querySelector("ul").onclick = (event) => {
-      const letter = event.target.closest("[data-letter]")?.dataset;
-      if (letter?.letter === "send") return void checkLetters(letter.claim);
-      if (letter?.letter === "recall") return void recallLetter(letter.claim);
-      const claim = event.target.closest("[data-release]")?.dataset.release;
+      const claim = event.target.closest("[data-seat-open]")?.dataset.seatOpen;
       const item = claim && list.seats.find((seat) => seat.claim === claim);
-      if (!item) return;
-      if (confirm(`释放「${seatName(item)}」？那台手机会退出座位，之后看不到这个座位的内容。` +
-        (list.open ? "拿到链接的人可以重新认领它；不想让人再认领，请先「停止认领」。" : ""))) {
-        void manage("release", { claim }, `已释放「${seatName(item)}」。`);
-      }
+      if (!item || seatBox) return;
+      seatBox = openSeat(item, {
+        send: () => checkLetters(claim),
+        recall: () => recallLetter(claim),
+        release: () => releaseSeat(claim),
+        closed: () => {
+          seatBox = null;
+          // 名单可能重画过，按座位找回原来那一格。
+          const cell = [...seats.querySelectorAll("[data-seat-open]")].find((button) => button.dataset.seatOpen === claim);
+          (cell || seats.querySelector("h3")).focus({ preventScroll: true });
+        },
+      });
+      paint();
     };
   }
 
@@ -694,19 +731,25 @@ function startRoom({ quiet = false } = {}) {
     // 每桌都一样的一个按钮：旁边有给玩家扫的二维码，谁收到过几条只写在它打开的框里。
     dialog.querySelector("[data-tells-all]").hidden = !tells.canList();
     const rows = list && withLetters ? list.seats.map(letterOf) : [];
-    const version = JSON.stringify([list, rows]);
+    if (seatBox) {
+      const index = list ? list.seats.findIndex((item) => item.claim === seatBox.claim) : -1;
+      if (index < 0) seatBox.close(); // 他退出了，或者座位被释放了
+      else seatBox.paint(rows[index]);
+    }
+    paintStates(list?.seats || [], rows);
+    const version = JSON.stringify([list, withLetters]);
     if (list && seats.dataset.version !== version) {
       seats.dataset.version = version;
       seats.querySelector("h3").textContent = `座位 · 已认领 ${list.seats.filter((item) => item.claim).length}/${list.seats.length}`;
       seats.querySelector("p").textContent = (list.open
         ? "请当面核对每个人手机上显示的几号和名字。" : "已停止认领：拿到链接也不能认领或换座，已认领的不受影响。") +
-        (rows.some((letter) => letter?.waiting) ? "一直写着「手机还没收到」的，请他刷新页面；还不行就当面给他看。" : "");
+        (withLetters ? "释放座位、重发身份，点对应的座位。" : "释放座位，点对应的座位。");
       seats.querySelector("[data-lock]").textContent = list.open ? "停止认领" : "重新开放认领";
       const ul = seats.querySelector("ul");
-      const held = ul.contains?.(document.activeElement) && document.activeElement.getAttribute("aria-label");
-      ul.innerHTML = list.seats.map((item, index) => seatRow(item, rows[index])).join("");
+      const held = ul.contains?.(document.activeElement) && document.activeElement.dataset.seatOpen;
+      ul.innerHTML = list.seats.map(seatCell).join("");
       // 名单每隔几秒会重画：用键盘的人还停在原来那个按钮上。
-      if (held) [...ul.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === held)?.focus();
+      if (held) [...ul.querySelectorAll("button")].find((button) => button.dataset.seatOpen === held)?.focus();
     }
     const going = list ? roomLeaving({ seats: Object.fromEntries(list.seats.filter((item) => departing[item.claim]).map((item) => [item.seat, departing[item.claim]])) }, list.seats).join("\n") : "";
     say(seats.querySelector("[data-leaving]"), going);

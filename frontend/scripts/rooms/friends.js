@@ -140,7 +140,7 @@ export function bindInvite(dialog, room, current) {
       select.onchange();
     }
   };
-  dialog.querySelector("[data-invite-panel]").hidden = false;
+  dialog.querySelector("[data-open-invite]").disabled = false;
   paint(snapshot);
   void refreshFriends();
 }

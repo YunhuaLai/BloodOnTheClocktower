@@ -6,11 +6,17 @@
 
 **改进**
 
+- 说书人的页面重新排过：分配身份时直接在圆桌上点座位选；魔典每行写着角色、标记和死亡，不只靠颜色分，最多排 20 个座位；电脑上魔典、圆桌和这一步要做的事三栏并排。[#202](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/202)
+- 夜间向导一步一屏，标题写着几号和角色，下面的按钮写着下一步是谁；横过来拿手机时，按钮也一直在最下面。[#202](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/202)
+- 说书人标死亡和标醉、毒各少点一下；圆桌上选中一个座位，底部的按钮就能直接记死亡。[#202](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/202)
+- 多人房间的面板重新排过：二维码和谁到了一眼看得到，点开一个座位再发身份、撤回或释放。每个人收没收到身份只写在点开的座位里，扫码的人看不到。[#202](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/202)
+- 赛后结算、复盘报告、历史回放和分享链接重新排过：结算一人一行，点开才填细节；复盘先写谁赢了、怎么赢的，再看恶魔座位占比的曲线。[#202](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/202)
 - 做每日推理时把手机横过来，圆桌在左边，选中的人说的话和「提交」在右边，不再盖住座位。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
 - 每日推理的页面上写着「每日推理」，不再只有「第几题」；删除好友的按钮直接写着「删除」。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
 
 **修复**
 
+- 说书人在电脑上或横过来的手机上打开「多人房间」时，面板四周不再露出魔典，来扫码的人看不到身份。[#202](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/202)
 - 连着看几道往日题以后，按一次返回就能离开；打开没有题的日期，手机上也有返回。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
 - 小屏手机上点开信息多的人，他的座位不会再被下面的内容盖住。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
 - 网络慢时打开每日推理，标题不再中途换一次字体。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)

@@ -521,23 +521,3 @@
 .notes-column .notes-inference-memo .notes-form-grid {
   grid-template-columns: minmax(0, 1fr);
 }
-
-/* 复盘报告、历史回放和赛后结算（下一步再重排） */
-.notes-replay {
-  color: inherit;
-  background: var(--surface);
-  width: min(42rem, 94vw);
-  max-height: 86dvh;
-  overflow: auto;
-  overflow-wrap: anywhere;
-  border: 1px solid currentColor;
-  border-radius: 1rem;
-  padding: 1rem;
-}
-.notes-replay::backdrop { background: var(--backdrop); }
-.notes-replay label { display: grid; gap: .3rem; margin-block: .6rem; }
-.notes-replay :is(textarea, select, input) { min-width: 0; width: 100%; font-size: 1rem; }
-.notes-replay :is(button, summary) { min-height: 44px; padding: .6rem; cursor: pointer; }
-.notes-replay > button:first-child { float: right; }
-
-.notes-replay canvas { display: block; width: 100%; height: auto; }

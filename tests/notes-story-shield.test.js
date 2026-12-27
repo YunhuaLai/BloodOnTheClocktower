@@ -76,13 +76,13 @@ test("the shield hides the storyteller's records in 时间线 and keeps the publ
 
 test("the card names its button for what it does, and says where to cover the whole page", async (t) => {
   const page = await open(t);
-  const card = () => page.app.innerHTML.match(/<section class="story-privacy-bar[\s\S]*?<\/section>/)[0];
+  const card = () => page.app.innerHTML.match(/<section class="story-privacy-shield[\s\S]*?<\/section>/)[0];
   const button = () => page.buttons().find((item) => item.dataset.notesAction === "toggle-story-privacy").textContent;
-  assert.match(card(), /要遮住整页，用右上角的防窥。/);
   assert.ok(page.buttons().some((item) => item.dataset.notesAction === "privacy" && item.label === "防窥"), "which is there");
   assert.equal(button(), "隐藏私密信息");
   page.tap("toggle-story-privacy");
   assert.equal(button(), "显示私密信息");
+  assert.match(card(), /要遮住整页，用右上角的防窥。/);
 
   // The old name is gone from everything that is shown; comments may still say 遮罩.
   const scripts = path.resolve(__dirname, "../frontend/scripts");
@@ -221,7 +221,7 @@ function fakeForm(html) {
     querySelector(selector) {
       const name = selector.match(/^\[name="(\w+)"\]$/)?.[1];
       if (name) return fields[name] || null;
-      return (nodes[selector] ||= Object.assign(fakeForm(""), { textContent: "", hidden: false, append() {} }));
+      return (nodes[selector] ||= Object.assign(fakeForm(""), { textContent: "", hidden: false, append() {}, dataset: {} }));
     },
   };
 }
@@ -244,7 +244,7 @@ async function openSettlementPage(t) {
       set innerHTML(value) { html = value; form = fakeForm(value); },
       get form() { return form; },
       querySelector: (selector) => form.querySelector(selector),
-      querySelectorAll: () => form.players,
+      querySelectorAll: (selector) => (selector === "details" ? form.players : []),
     };
     made.push(self);
     return self;
@@ -288,7 +288,7 @@ test("what was typed into the settlement is there again however its window was c
 
   view = openWindow();
   assert.deepEqual([view.read("winner"), view.read("changes", 3)], ["good", "第 2 夜变邪恶"]);
-  assert.match(view.notice(), /已经放回来：胜方、3号。/);
+  assert.match(view.notice(), /已经放回来：谁赢了、3号。/);
   assert.deepEqual([view.isMarked("winner"), view.isMarked("reason"), view.isMarked("changes", 3), view.isMarked("changes", 2)], [true, false, true, false]);
   assert.deepEqual(view.main.form.players.map(({ open: isOpen }) => isOpen), [false, false, true, false, false, false, false]);
   view.press("save");
@@ -354,7 +354,7 @@ test("an unsaved settlement outlives a game replaced by the sync, over what anot
   view = openWindow();
   assert.deepEqual([view.read("winner"), view.read("reflection"), view.read("finalRole", 5)], ["evil", "平板的总结", "圣徒"]);
   assert.equal(view.read("reason"), "本机写的");
-  assert.match(view.notice(), /已经放回来：胜负原因。/, "the cell that is the same by now is not listed");
+  assert.match(view.notice(), /已经放回来：怎么赢的。/, "the cell that is the same by now is not listed");
   view.press("save");
   assert.deepEqual([page.current().settlement.reason, page.current().settlement.winner], ["本机写的", "evil"]);
   assert.equal(label.textContent, "赛后结算");

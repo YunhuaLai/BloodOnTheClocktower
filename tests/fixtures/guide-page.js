@@ -112,7 +112,12 @@ async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "
   };
   // The step on screen, up to its buttons.
   const step = () => html().slice(0, html().indexOf('<div class="story-guide-actions">'));
-  const title = () => html().match(/<h3>([^<]*)<\/h3>/)?.[1] || "";
+  // 「第 3 步 · 5号 投毒者」: the line above the title and the title of the step, or the title alone at the end of the night.
+  const title = () => {
+    const name = html().match(/<h2>([\s\S]*?)<\/h2>/)?.[1].replace(/<[^>]*>/g, "").replace(/^(\d+) 号/, "$1号 ") || "";
+    const number = html().match(/<strong>第 (\d+) 步，共/)?.[1];
+    return number ? `第 ${number} 步 · ${name}` : name;
+  };
   const message = () => unescape(html().match(/data-message-text>([^<]*)</)?.[1] ?? "");
 
   // The 实际告知 field as it stands on the page: what is written into it is there to read afterwards.
@@ -125,7 +130,7 @@ async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "
       matches: (query) => query.startsWith(".story-guide-actions ") ? inActions && self.matches(query.split(" ")[1]) : [...query.matchAll(/\[([a-z-]+)[\]=]/g)].every(([, name]) => name in attributes) && [...query.matchAll(/="([^"]*)"/g)].every(([, value]) => Object.values(attributes).includes(value)) && !/[.#]/.test(query),
       closest: (query) => {
         if (/^\[data-(target-seat|message-text|roleinfo|storyteller-bluff)/.test(query)) return self.matches(query) ? self : null;
-        if (/\.story-phase-bar/.test(query) && inBar) return self;
+        if (/\.story-phase-bar.*\.story-dock/.test(query) && inBar) return self;
         return root && /\[data-guide\]|\.story-night-detail/.test(query)
           ? { dataset: root.dataset, querySelector: (inner) => (inner === "[data-message-text]" && /data-message-text/.test(html()) ? toldField : null) }
           : null;
@@ -137,7 +142,9 @@ async function openGuide(t, { roles, scripts = [], seats, phase = { phaseType: "
   const buttons = () => {
     const start = app.innerHTML.indexOf('<div class="story-guide-actions">');
     const end = app.innerHTML.indexOf("</div>", start);
-    const isInBar = (index) => app.innerHTML.lastIndexOf('<section class="story-phase-bar', index) > app.innerHTML.lastIndexOf("</section>", index);
+    // In a bar of the page or among the buttons at its foot: everything a double tap must not reach.
+    const isIn = (open, close, index) => app.innerHTML.lastIndexOf(open, index) > app.innerHTML.lastIndexOf(close, index);
+    const isInBar = (index) => isIn('<section class="story-phase-bar', "</section>", index) || isIn('story-dock">', "</div>", index);
     return [...app.innerHTML.matchAll(/(<button\b[^>]*>)([\s\S]*?)<\/button>/g)].map((match) =>
       element(match[1], unescape(match[2].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()), match.index > start && match.index < end, isInBar(match.index)));
   };

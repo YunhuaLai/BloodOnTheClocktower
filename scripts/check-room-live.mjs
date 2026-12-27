@@ -4,7 +4,7 @@
 //   node scripts/check-room-live.mjs [存放截图的目录]
 // 发身份的迁移一直不执行：那时别的都要照常。发身份见 check-room-letters-live.mjs。
 import assert from "node:assert/strict";
-import { badge, button, chooseMore, claim, device, fits, hostButton, link, live, memo, migrate, missing, more, newGame, open, openGame, query, says, seatRow, shoot, step, swap } from "./lib/room-live.mjs";
+import { badge, button, chooseMore, claim, device, fits, hostButton, link, live, memo, migrate, missing, more, newGame, open, openGame, query, says, seatIs, seatPress, seatSays, shoot, step, swap } from "./lib/room-live.mjs";
 
 const MIGRATION = "20261224000000_room_seats.sql";
 const HOST = 1, MEMBERS = [11, 12, 13, 14, 15];
@@ -68,8 +68,8 @@ await live(MIGRATION, async (origin) => {
   step("互换两个已认领的座位：手机跟着变");
 
   await hostButton(st).click();
-  await seatRow(st, "2 号 · 甲").getByText("匿名认领").waitFor();
-  await seatRow(st, "3 号 · 丙").getByText("未认领").waitFor();
+  await seatSays(st, "2 号 · 甲", "匿名认领");
+  await seatIs(st, "3 号 · 丙", "未认领");
   await fits(st);
   await shoot(st, "desk-1280-light-panel", false);
   await st.setViewportSize({ width: 360, height: 780 });
@@ -85,8 +85,8 @@ await live(MIGRATION, async (origin) => {
   // 停止认领、释放、重新开放
   await button(st, "停止认领").click();
   await button(st, "重新开放认领").waitFor();
-  await seatRow(st, "1 号 · 乙").getByRole("button", { name: "释放" }).click();
-  await seatRow(st, "1 号 · 乙").getByText("未认领").waitFor();
+  await seatPress(st, "1 号 · 乙", "释放");
+  await seatIs(st, "1 号 · 乙", "未认领");
   assert.match(st.dialogs.at(-1), /释放「1 号 · 乙」/);
   await phoneB.getByText("说书人已把你移出座位").waitFor();
   await phoneB.getByText("说书人已停止认领座位").waitFor();
@@ -176,7 +176,7 @@ await live(MIGRATION, async (origin) => {
   await button(st, "一键开局").click();
   await st.waitForURL("**/notes");
   const teamUrl = await link(st);
-  await seatRow(st, "1 号 · 队员11").waitFor();
+  await seatIs(st, "1 号 · 队员11");
   await button(st, "收起").click();
   await swap(st, 1, 2); // 队员 11、12 还没打开过
   const member = await open(await device({ n: MEMBERS[0], width: 375, dark: true }));
@@ -195,8 +195,8 @@ await live(MIGRATION, async (origin) => {
   await fits(third);
   await shoot(third, "phone-360-light-taken");
   await hostButton(st).click();
-  await seatRow(st, "2 号 · 队员11").getByText("小队成员本人").waitFor();
-  await seatRow(st, "3 号 · 队员13").getByRole("button", { name: "释放" }).click();
+  await seatSays(st, "2 号 · 队员11", "小队成员本人");
+  await seatPress(st, "3 号 · 队员13", "释放");
   await badge(third, /3 号.*队员13/);
   await stranger.getByText("说书人已把你移出座位").waitFor();
   assert.equal(await member.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith("board-guest:"))), false);
@@ -234,17 +234,17 @@ await live(MIGRATION, async (origin) => {
   await newGame(st, origin, "大局", Array.from({ length: 20 }, (_, index) => "玩家" + (index + 1)));
   await st.setViewportSize({ width: 360, height: 640 });
   await hostButton(st).click();
-  await seatRow(st, "20 号 · 玩家20").waitFor();
+  await seatIs(st, "20 号 · 玩家20");
   for (const [name, part] of [["top", 0], ["middle", 0.5], ["end", 1]]) {
-    const { bar, panel, hit, below } = await st.evaluate((part) => {
+    const { bar, panel, hit } = await st.evaluate((part) => {
       const dialog = document.querySelector("dialog.notes-room");
       dialog.scrollTop = part * (dialog.scrollHeight - dialog.clientHeight);
       const [bar, panel] = [dialog.querySelector("[data-hide-room]"), dialog].map((element) => element.getBoundingClientRect().toJSON());
-      const at = (y) => document.elementFromPoint(bar.x + bar.width / 2, y)?.textContent;
-      return { bar, panel, hit: at(bar.y + bar.height / 2), below: at(panel.bottom - 8) };
+      const hit = document.elementFromPoint(bar.x + bar.width / 2, bar.y + bar.height / 2)?.closest("button")?.getAttribute("aria-label");
+      return { bar, panel, hit };
     }, part);
-    assert.ok(bar.top >= panel.top && bar.bottom <= panel.bottom && bar.height >= 44 && hit === "收起" && below === "收起",
-      `收起 at the ${name}: ${JSON.stringify({ bar, panel, hit, below })}`);
+    assert.ok(bar.top >= panel.top && bar.bottom <= panel.bottom && bar.height >= 44 && hit === "收起",
+      `收起 at the ${name}: ${JSON.stringify({ bar, panel, hit })}`);
     await shoot(st, `desk-360-light-20-${name}`, false);
   }
   await st.emulateMedia({ colorScheme: "dark" });

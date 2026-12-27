@@ -432,7 +432,7 @@ test("the status button cycles 存 → 夜 → 处 → 白 → ? and 白 is stor
   assert.equal(player.status, "night-dead");
   assert.deepEqual(player.death, { phaseType: "day", phaseNumber: 2, cause: "day" });
   assert.deepEqual(savedGame(modules).players[0].death, { phaseType: "day", phaseNumber: 2, cause: "day" });
-  assert.ok(modules.app.innerHTML.includes("白2"));
+  assert.match(modules.app.innerHTML, /白天 2 [^<]*死亡/);
 
   cycle();
   assert.equal(player.status, "unclear");

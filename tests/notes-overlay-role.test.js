@@ -230,8 +230,7 @@ test("毒蛇♦ does have the ability it believes in: no 装样子, no false inf
 test("真实阵营 follows the marker, on and off, by button or typed in", async (t) => {
   const page = await openScript(t, "s041", 8, { ...ECLIPSE, 1: "共情者", 3: "占卜师" }, 2);
   const edit = await editor(page);
-  page.state.notes.ui.selectedPlayerId = page.player(1).id;
-  page.render();
+  page.tap("select-story-player", "1");
   page.tap("toggle-story-marker", "是绮月");
   assert.deepEqual([page.player(1).trueAlignment, "trueAlignmentManual" in JSON.parse(JSON.stringify(page.player(1)))], ["evil", false]);
   assert.equal(steps(page, 1).length, 2);
@@ -276,7 +275,7 @@ test("真实阵营 set by hand stays, whatever the markers do, until the charact
 test("a game from before: 绮月 stored as 好 counts and shows as 坏, and is settled as 绮月", async (t) => {
   const page = await openScript(t, "s041", 8, { ...ECLIPSE, 4: { trueRole: "女裁缝", trueAlignment: "evil" } }, 2);
   assert.equal(page.player(1).trueAlignment, "good");
-  assert.match(page.app.innerHTML, /<strong>共情者<\/strong>\s*<span class="story-seat-alignment">[^<]*(?:坏|邪恶)/);
+  assert.match(page.app.innerHTML, /aria-label="1号位，[^"]*绮月，[^"]*以为自己是共情者，阵营坏/);
 
   const { openSettlement } = await page.load("replay/settlement.js");
   const sections = [];
