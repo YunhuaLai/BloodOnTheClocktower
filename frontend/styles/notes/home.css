@@ -1,0 +1,408 @@
+/* 对局大厅：一行一局。Imported by styles/notes.css. */
+
+.notes-home {
+  max-width: 860px;
+  margin: 0 auto;
+  padding-bottom: 24px;
+  background: var(--paper);
+}
+
+.notes-home-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 4px var(--page-gutter) 20px;
+}
+
+.notes-home-actions :is(.primary-link, .secondary-link) {
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  margin: 0;
+  font-size: 17px;
+}
+
+.notes-home-actions .secondary-link {
+  font-size: 16px;
+}
+
+.notes-lobby > .unread-games,
+.notes-lobby > .notes-save-alert {
+  margin: 0 var(--page-gutter) 16px;
+}
+
+.notes-home-import {
+  display: grid;
+  gap: 12px;
+  padding: 0 var(--page-gutter) 24px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.notes-home-import .secondary-link {
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  margin: 0;
+  font-size: 16px;
+}
+
+/* 搜索 */
+.notes-saved-search {
+  position: relative;
+  display: block;
+  margin: 0 var(--page-gutter) 16px;
+}
+
+.notes-saved-search .icon {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: 22px;
+  height: 22px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.notes-saved-search input {
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 12px 8px 46px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+}
+
+.notes-saved-search input:focus-visible {
+  border-color: var(--gold);
+  outline: 2px solid var(--gold);
+  outline-offset: 0;
+}
+
+.notes-saved-none {
+  max-width: none;
+  margin: 0;
+  padding: 20px var(--page-gutter);
+  color: var(--muted);
+  font-size: 15px;
+}
+
+/* 批量删除：跟着往下走，不用回到顶上才删得掉。 */
+.notes-saved-bulk {
+  position: sticky;
+  top: var(--sticky-top);
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 8px;
+  padding: 8px var(--page-gutter);
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+
+.notes-saved-bulk :is(.primary-link, .secondary-link) {
+  justify-content: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px;
+  font-size: 15px;
+}
+
+.notes-saved-bulk .danger {
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.notes-saved-bulk :disabled {
+  color: var(--muted);
+  border-color: var(--line);
+  cursor: default;
+}
+
+/* 列表 */
+.notes-saved-list {
+  scroll-margin-top: calc(var(--sticky-top) + 64px);
+  border-top: 1px solid var(--line);
+}
+
+.notes-saved-item {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+}
+
+.notes-saved-swipe {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 44px;
+  align-items: center;
+  min-height: 84px;
+  padding-right: 8px;
+  background: var(--paper);
+  transition: transform 160ms ease;
+  touch-action: pan-y;
+}
+
+.notes-saved-swipe.is-swiping {
+  transition: none;
+}
+
+.notes-saved-swipe-actions {
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  min-width: 116px;
+  padding: 0 20px;
+  color: var(--on-fill);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.notes-saved-swipe-actions--star {
+  left: 0;
+  color: var(--on-gold);
+  background: var(--gold);
+}
+
+.notes-saved-swipe-actions--delete {
+  right: 0;
+  justify-content: flex-end;
+  background: var(--red);
+}
+
+.notes-saved-card {
+  display: grid;
+  gap: 6px;
+  align-content: center;
+  min-width: 0;
+  min-height: 84px;
+  padding: 10px 8px 10px var(--page-gutter);
+  color: inherit;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-saved-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
+.notes-saved-title strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.notes-saved-title small {
+  flex: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.notes-saved-line {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.notes-saved-line b {
+  color: var(--gold);
+  font-weight: 500;
+}
+
+.notes-saved-line span {
+  white-space: nowrap;
+}
+
+.notes-saved-card:hover strong {
+  color: var(--gold);
+}
+
+.notes-saved-card:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+
+.notes-saved-star,
+.notes-saved-more {
+  color: var(--muted);
+}
+
+/* 加了星的是实心，不只靠颜色分。 */
+.notes-saved-star.is-active {
+  color: var(--gold);
+}
+
+.notes-saved-star.is-active path {
+  fill: currentColor;
+}
+
+/* 选着要删的 */
+.notes-saved-check {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: center;
+  padding-left: var(--page-gutter);
+  cursor: pointer;
+}
+
+.notes-saved-check input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.notes-saved-tick {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: transparent;
+  border: 2px solid var(--muted);
+  border-radius: 6px;
+}
+
+.notes-saved-tick .icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 3;
+}
+
+.notes-saved-check.is-selected {
+  background: var(--gold-bg-faint);
+}
+
+.notes-saved-check.is-selected .notes-saved-tick {
+  color: var(--on-gold);
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+.notes-saved-check input:focus-visible + .notes-saved-tick {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.notes-archive summary {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 var(--page-gutter);
+  color: var(--muted);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.notes-archive[open] summary {
+  border-bottom: 1px solid var(--line);
+}
+
+/* 云同步：平常在列表下面；有事要处理就到列表上面来。 */
+.notes-lobby {
+  display: flex;
+  flex-direction: column;
+}
+
+.notes-lobby .notes-cloud-summary {
+  padding: 20px var(--page-gutter);
+  font-size: 15px;
+}
+
+.notes-lobby .notes-cloud-status {
+  color: var(--muted);
+}
+
+.notes-lobby .notes-cloud-status.is-error {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.notes-lobby .notes-cloud-summary a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.notes-lobby .notes-cloud-summary [data-keyboard] {
+  flex: 1 0 100%;
+  order: 3;
+  justify-content: center;
+  min-height: 50px;
+  color: var(--ink);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  font-size: 16px;
+}
+
+.notes-lobby .notes-cloud-summary [data-keyboard]:hover {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
+.notes-lobby:has(.notes-cloud-status.is-error) {
+  & > :is(.notes-saved-list, .notes-home-import) {
+    order: 1;
+  }
+}
+
+@media (max-width: 720px) {
+  /* 手机上这一页自己有标题，不再要站名那一条；外观在右上角的「更多」里。底部的导航在页头里面，所以页头不能整个藏掉。 */
+  .topbar:has(+ main .notes-lobby) {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .topbar:has(+ main .notes-lobby) :is(.brand, .theme-toggle) {
+    display: none;
+  }
+}
+
+@media (max-width: 359px) {
+  .notes-home-actions {
+    gap: 8px;
+  }
+
+  .notes-home-actions :is(.primary-link, .secondary-link) {
+    padding-inline: 6px;
+    font-size: 16px;
+  }
+}
+
+@media (min-width: 721px) {
+  .notes-home {
+    padding: 0 24px 40px;
+  }
+
+  .notes-lobby {
+    --page-gutter: 0px;
+  }
+
+  .notes-home-actions {
+    grid-template-columns: repeat(2, minmax(0, 260px));
+  }
+
+  .notes-saved-card,
+  .notes-saved-check {
+    padding-left: 12px;
+  }
+
+  .notes-lobby .notes-cloud-summary [data-keyboard] {
+    flex: 0 1 auto;
+    padding-inline: 20px;
+  }
+}

@@ -3,7 +3,7 @@ import { captureSummaries } from "./notes-phase-summary.js";
 import { applyRoster } from "./notes-roster.js";
 import { announceAchievements } from "../achievements/notify.js";
 import { getNotesSpaceId } from "../notes-state.js";
-import { acknowledgeLegacyNotesChange, clampNumber, clearLegacyNotesCopies, cloneSuspectedRoles, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, createLegacyCopiesBackup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getLegacyNotesCleanup, getDefaultTravellerJoinedDay, getNotesSpaceToken, getUnreadGames, importNotesBackup, previewNotesImport, markNotesSetupDraftEdited, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
+import { acknowledgeLegacyNotesChange, clampNumber, clearLegacyNotesCopies, cloneSuspectedRoles, closeNotesSheets, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, createLegacyCopiesBackup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getLegacyNotesCleanup, getDefaultTravellerJoinedDay, getNotesSpaceToken, getUnreadGames, importNotesBackup, previewNotesImport, markNotesSetupDraftEdited, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getGameScript, getSetupFabledRoleOptions, isFabledRole, isTravellerRole } from "../notes-claims.js";
 import { remapGameSeats } from "./notes-seat-remap.js";
 import { endMarks, settleMarks } from "./notes-storyteller-guide-marks.js";
@@ -1223,8 +1223,7 @@ export function openGameById(gameId) {
   notes.activeGameId = nextGame.id;
   notes.ui.selectedPlayerId = getSelectedPlayerIdForGame(nextGame);
   // The 时间线 sheet, its draft and the past-day editor belong to the game they were opened in.
-  notes.ui.timelineComposeOpen = false;
-  notes.ui.phasePickerOpen = false;
+  closeNotesSheets();
   if (notes.ui.timelineDraftGameId !== nextGame.id) {
     notes.ui.timelineDraft = { type: "info", text: "" };
     notes.ui.timelineDraftGameId = "";
@@ -1270,8 +1269,8 @@ export function toggleSavedGameSelection(notes, gameId, checked) {
   renderNotesPage();
 }
 
-export function selectAllSavedGames(notes) {
-  notes.ui.selectedSavedGameIds = notes.games.map((game) => game.id);
+export function selectAllSavedGames(notes, games = notes.games) {
+  notes.ui.selectedSavedGameIds = games.map((game) => game.id);
   renderNotesPage();
 }
 
@@ -1291,6 +1290,7 @@ export function deleteSavedGames(notes, gameIds, confirmMessage = "删除所选�
   notes.ui.selectedSavedGameIds = (notes.ui.selectedSavedGameIds || []).filter(
     (id) => !ids.has(id),
   );
+  if (!notes.games.length) notes.ui.savedSelecting = false;
 
   if (!notes.games.length) {
     notes.activeGameId = "";

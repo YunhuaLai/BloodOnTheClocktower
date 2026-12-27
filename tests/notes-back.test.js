@@ -280,7 +280,7 @@ test("首页的「导入备份」（?import=1）：总是打开列表，填了�
 
   await page.visit("/notes?import=1");
   assert.equal(page.screen(), "home");
-  assert.match(page.app.innerHTML, /data-notes-action="import-games">导入备份</);
+  assert.match(page.app.innerHTML, /data-notes-action="import-games"><svg[^]*?<\/svg>导入备份</);
   assert.deepEqual([page.location.search, page.level()], ["", 0]);
   await page.back();
   assert.equal(page.location.pathname, "/");

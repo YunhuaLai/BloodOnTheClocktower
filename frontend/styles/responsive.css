@@ -243,7 +243,7 @@
 .rules-toggle { display: none; }
 .game-flow-card span { color: var(--gold); background: var(--gold-bg); }
 .game-flow-card, .quick-rule-card, .term-card, .script-card,
-.role-card, .notes-home-panel, .notes-home-saved, .notes-home-empty,
+.role-card,
 .notes-setup-panel, .notes-panel, .notes-game-meta {
   border-radius: 14px;
   box-shadow: 0 3px 12px rgba(var(--shadow-rgb), .045);
@@ -252,7 +252,7 @@
 .catalog-toolbar { margin-bottom: 20px; }
 .catalog-toolbar .filter { border-radius: 24px; }
 .term-card { border-top-width: 2px; }
-.notes-home-panel, .notes-setup-panel { border-top: 4px solid var(--gold); }
+.notes-setup-panel { border-top: 4px solid var(--gold); }
 .notes-setup-preview { border-left: 3px solid var(--blue); }
 .notes-setup-form :is(input, select, textarea):focus-visible {
   outline: 2px solid var(--blue);

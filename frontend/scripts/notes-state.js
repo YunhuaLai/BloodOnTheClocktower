@@ -461,7 +461,15 @@ function createNotesUiState() {
     activeTab: "players",
     playerView: "list",
     selectedPlayerId: "",
+    // The list of games, this page session only: the search box and what is typed in it, and whether games are being
+    // picked for 批量删除.
+    savedSearchOpen: false,
+    savedQuery: "",
+    savedSelecting: false,
     selectedSavedGameIds: [],
+    // The menu sheet that is open ("" = none), and the saved game it is about.
+    menu: "",
+    menuGameId: "",
     abilityTextExpanded: false,
     scriptSheetOpen: false,
     playerSheetOpen: false,
@@ -2078,6 +2086,12 @@ export function flushNotesState() {
   window.clearTimeout(notesSaveTimer);
   notesSaveTimer = null;
   return writeNotesState();
+}
+
+/** An open sheet belongs to the screen it was opened on: leaving that closes it. */
+export function closeNotesSheets() {
+  if (!state.notes?.ui) return;
+  Object.assign(state.notes.ui, { menu: "", menuGameId: "", timelineComposeOpen: false, phasePickerOpen: false });
 }
 
 export function ensureNotesState() {

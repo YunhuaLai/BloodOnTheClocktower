@@ -2,23 +2,17 @@
 
 .notes-overview-row:hover,
 .notes-stagebar-button:hover,
-.notes-saved-item:hover,
 .notes-custom-role-chip:hover,
 .notes-seat-tab:hover,
 .note-tag:hover,
 .note-icon-button:hover,
 .notes-tab:hover,
-.notes-existing-open:hover,
 .notes-toolbar .secondary-link:hover {
   border-color: var(--ink);
 }
 
 .notes-overview-row:focus-visible,
 .notes-stagebar-button:focus-visible,
-.notes-saved-card:focus-visible,
-.notes-saved-check input:focus-visible + span,
-.notes-saved-star:focus-visible,
-.notes-saved-delete:focus-visible,
 .notes-custom-role-chip:focus-visible,
 .notes-seat-tab:focus-visible,
 .note-tag:focus-visible,
@@ -35,19 +29,9 @@
 }
 
 @media (min-width: 721px) {
-  .notes-home,
   .notes-setup,
   .notes-shell {
     padding: 0 24px 120px;
-  }
-
-  .notes-home {
-    padding-bottom: 32px;
-  }
-
-  .notes-panel-header:has(.notes-saved-bulk-actions) {
-    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
-    align-items: end;
   }
 
   .notes-setup-grid {
@@ -156,7 +140,6 @@
     margin: 0 auto;
   }
 
-  .notes-home,
   .notes-setup-panel {
     max-width: 860px;
   }
@@ -676,10 +659,6 @@
     font-size: 12px;
   }
 
-  .notes-saved-bulk-actions .secondary-link {
-    min-height: 44px;
-  }
-
   /* 伪装: the label gets a row of its own, so that a three-character name fits its field. */
   .story-grimoire-bluffs {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -755,20 +734,6 @@
   outline-offset: 2px;
 }
 
-.notes-home-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.notes-home-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 .notes-theme-toggle {
   background: var(--surface-3);
 }
@@ -787,11 +752,6 @@
 }
 
 /* Tool pages: headings label a region, they are not page titles. */
-.notes-home-panel h1 {
-  font-size: 24px;
-  line-height: 1.2;
-}
-
 .notes-panel-header h2,
 .story-grimoire-header h2,
 .story-panel-header h2 {

@@ -1,40 +1,4 @@
-/* 对局分享：「分享」底部弹层、已保存卡片上的分享按钮、/notes?share= 的预览页。Imported by styles/notes.css. */
-
-/* 已保存卡片：右侧一列上「分享」下「删除」，卡片宽度不变。 */
-.notes-saved-side {
-  display: grid;
-  grid-template-rows: 1fr 1fr;
-  border-left: 1px solid var(--line);
-}
-
-.notes-saved-share,
-.notes-saved-side .notes-saved-delete {
-  min-width: 56px;
-  min-height: 40px;
-  padding: 0 12px;
-  font-size: 12px;
-  font-weight: 900;
-}
-
-.notes-saved-share {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--blue);
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  cursor: pointer;
-}
-
-.notes-saved-share:hover {
-  background: var(--blue-bg);
-}
-
-.notes-saved-share:focus-visible {
-  outline: 3px solid rgba(var(--blue-rgb), 0.3);
-  outline-offset: -3px;
-}
+/* 对局分享：「分享」底部弹层、/notes?share= 的预览页。Imported by styles/notes.css. */
 
 /* 面板和预览页共用 */
 .notes-share,
@@ -141,18 +105,25 @@
 }
 
 /* 预览页 */
+.notes-share-receive-body {
+  gap: 16px;
+  padding: 8px var(--page-gutter) 0;
+}
+
 .notes-share-preview {
   display: grid;
-  gap: 10px;
-  padding: 14px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  gap: 12px;
+  padding: 16px 0;
+  border-block: 1px solid var(--line);
 }
 
 .notes-share-preview h2 {
+  max-width: none;
   margin: 0;
-  font-size: 18px;
+  font-family: inherit;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
@@ -170,12 +141,12 @@
 
 .notes-share-facts dt {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .notes-share-facts dd {
   margin: 0;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   overflow-wrap: anywhere;
 }

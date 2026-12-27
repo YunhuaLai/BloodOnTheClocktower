@@ -5,7 +5,7 @@ import { renderRoster, renderSwap } from "./notes-roster.js";
 import { getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
 import { renderHistory } from "./notes-history.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getClaimRoleOptions, getCustomRoleOptionsFromIds, getFabledRoleOptions, getRoomFabledRoleOptions, getRoomRoleOptions, getRoomTokenRoleOptions, getGameScript, getSetupFabledRoleOptions, isBaseRole, isCustomRoleGame, isFreeRoleGame, isFabledRole, renderAllRoleNameDatalist, renderFabledRoleNameDatalist, renderRoleNameDatalist, renderScriptNameDatalist, renderTravellerRoleNameDatalist } from "../notes-claims.js";
-import { createDefaultSetupDraft, ensureNotesState, getActiveGame, getDefaultTravellerJoinedDay, getDraftOrPlayer, getNotesImportOptions, resolveScriptQuery } from "../notes-state.js";
+import { createDefaultSetupDraft, ensureNotesState, getActiveGame, getDefaultTravellerJoinedDay, getDraftOrPlayer, resolveScriptQuery } from "../notes-state.js";
 import { getJinxesForRoleIds, getJinxRoleLabel, isJinxObservedForRoleIds } from "../catalog-helpers.js";
 import { app, CUSTOM_ROLE_SOURCE_NAME, FREE_ROLE_SOURCE_NAME, noteModeOptions, noteTabOptions, roleTypeOrder, scriptModeOptions, state, typeLabels } from "../state.js";
 import { getSettlementLabel } from "../replay/settlement-draft.js";
@@ -20,14 +20,13 @@ import { renderPlayersTab } from "./notes-players-tab-render.js";
 import { getClaimedRole } from "./notes-role-info.js";
 import { renderRoleInfoRoleDatalists } from "./notes-role-info-fields.js";
 import { renderNotesSaveAlert } from "./notes-save-alert.js";
-import { renderCloudSummary } from "./notes-cloud-render.js";
+import { renderNotesHome } from "./notes-home-render.js";
 import { isIncomingShareActive } from "./notes-share.js";
 import { renderShareReceivePage, renderSharePanel } from "./notes-share-render.js";
 import { captureSheetFocus, renderNotesSheet, restoreSheetFocus, syncNotesSheet } from "./notes-sheet.js";
 import { isStoryShielded } from "./notes-story-shield.js";
 import { renderStorytellerTab } from "./notes-storyteller-render.js";
 import { onSeatEditorMove } from "./notes-storyteller-view.js";
-import { renderUnreadNotice } from "./notes-unread-notice.js";
 import { parseTimelinePhase, rememberTimelineGroupState, renderInferenceTab, renderTimelineTab } from "./notes-timeline-render.js";
 
 onNotesSpaceChange(clearTimerSpace);
@@ -1115,151 +1114,6 @@ function renderSetupPage(notes) {
           </div>
         </form>
       </div>
-    </section>
-  `;
-}
-
-function renderSavedGameCard(game, selectedGameIds) {
-  const aliveCount = getAliveCount(game);
-  const isSelected = selectedGameIds.includes(game.id);
-  const isFavorite = Boolean(game.favorite);
-
-  return `
-    <article
-      class="notes-saved-item${isSelected ? " is-selected" : ""}${isFavorite ? " is-favorite" : ""}"
-      data-game-id="${escapeHtml(game.id)}"
-    >
-      <div class="notes-saved-swipe-actions notes-saved-swipe-actions--star" aria-hidden="true">
-        <span>${isFavorite ? "取消星标" : "加星"}</span>
-      </div>
-      <div class="notes-saved-swipe-actions notes-saved-swipe-actions--delete" aria-hidden="true">
-        <span>删除</span>
-      </div>
-      <div class="notes-saved-swipe" data-swipe-game-id="${escapeHtml(game.id)}">
-        <label class="notes-saved-check" aria-label="选择「${escapeHtml(game.title)}」">
-          <input
-            type="checkbox"
-            data-notes-action="toggle-saved-selection"
-            data-game-id="${escapeHtml(game.id)}"
-            ${isSelected ? "checked" : ""}
-          />
-          <span></span>
-        </label>
-        <button
-          type="button"
-          class="notes-saved-star${isFavorite ? " is-active" : ""}"
-          data-notes-action="toggle-game-favorite"
-          data-game-id="${escapeHtml(game.id)}"
-          aria-pressed="${isFavorite ? "true" : "false"}"
-          aria-label="${isFavorite ? "取消星标" : "加星"}「${escapeHtml(game.title)}」"
-        >★</button>
-        <button
-          type="button"
-          class="notes-saved-card"
-          data-notes-action="open-game"
-          data-game-id="${escapeHtml(game.id)}"
-        >
-          <strong>${game.endedAt ? "已结束 · " : ""}${escapeHtml(game.title)}</strong>
-          <span>${escapeHtml(game.scriptName || "未选剧本")}</span>
-          <small>${escapeHtml(formatPhaseLabel(game.phaseType, game.phaseNumber))} / 存活 ${aliveCount} / ${getTotalPlayerCount(game)}</small>
-        </button>
-        <div class="notes-saved-side">
-          <button
-            type="button"
-            class="notes-saved-share"
-            data-notes-action="share-game"
-            data-game-id="${escapeHtml(game.id)}"
-            data-sheet-trigger="share"
-            aria-label="分享「${escapeHtml(game.title)}」"
-          >分享</button>
-          <button
-            type="button"
-            class="notes-saved-delete"
-            data-notes-action="delete-saved-game"
-            data-game-id="${escapeHtml(game.id)}"
-            aria-label="删除「${escapeHtml(game.title)}」"
-          >删除</button>
-        </div>
-      </div>
-    </article>
-  `;
-}
-
-// Games of the v1 / v2 app wait on 「我的」 until they are claimed. The list says so: without it a returning user
-// sees an empty list and takes the games for lost.
-function renderPendingNotice(pending) {
-  return pending
-    ? `<p class="unread-games">有 ${pending} 局对局来自旧版应用，还没有放进这个列表。<a class="notes-pending-link" href="/profile#account" data-link>去「我的」页认领 ›</a></p>`
-    : "";
-}
-
-function renderNotesHome(notes) {
-  const selectedGameIds = state.notes.ui.selectedSavedGameIds || [];
-  const savedGames = [...notes.games].sort((a, b) => {
-    if (Boolean(a.favorite) !== Boolean(b.favorite)) {
-      return a.favorite ? -1 : 1;
-    }
-
-    return (
-      new Date(b.updatedAt || b.createdAt).getTime() -
-      new Date(a.updatedAt || a.createdAt).getTime()
-    );
-  });
-  const selectedCount = selectedGameIds.length;
-  const { pending } = getNotesImportOptions();
-
-  document.title = "对局房间";
-  app.innerHTML = `
-    <section class="notes-home">
-      ${renderNotesSaveAlert("home")}
-      <div class="notes-home-panel">
-        <h1>对局房间</h1>
-        <div class="notes-home-actions">
-          <button type="button" class="primary-link" data-notes-action="new-game">创建对局</button>
-          <a class="secondary-link" href="/board" data-link>加入房间</a>
-        </div>
-        <div class="notes-home-import">
-          <span>有备份，或收到了对局文件？</span>
-          <button type="button" data-notes-action="import-games">导入备份</button>
-          <input type="file" accept=".json,application/json" data-notes-import hidden />
-        </div>
-        ${renderCloudSummary()}
-      </div>
-
-      ${
-        notes.games.length
-          ? `
-            <section class="notes-home-saved" id="notesSavedSection">
-              <div class="notes-panel-header">
-                <div>
-                  <p class="eyebrow">已保存对局</p>
-                </div>
-                <div class="notes-saved-bulk-actions">
-                  <button type="button" class="secondary-link" data-notes-action="select-all-saved-games">全选</button>
-                  <button type="button" class="secondary-link" data-notes-action="clear-saved-selection" ${selectedCount ? "" : "disabled"}>取消选择</button>
-                  <button type="button" class="secondary-link danger" data-notes-action="delete-selected-games" ${selectedCount ? `aria-label="删除已选择的 ${selectedCount} 个对局"` : "disabled"}>删除${selectedCount ? ` ${selectedCount}` : ""}</button>
-                </div>
-              </div>
-              ${renderPendingNotice(pending)}
-              ${renderUnreadNotice()}
-              <div class="notes-saved-list">
-                ${savedGames.filter(game => !game.archived).map(game => renderSavedGameCard(game, selectedGameIds)).join("")}
-                ${savedGames.some(game => game.archived) ? `
-                  <details class="notes-archive" ${selectedCount ? "open" : ""}>
-                    <summary>已归档（${savedGames.filter(game => game.archived).length}）</summary>
-                    ${savedGames.filter(game => game.archived).map(game => renderSavedGameCard(game, selectedGameIds)).join("")}
-                  </details>` : ""}
-              </div>
-            </section>
-          `
-          : `
-            <section class="notes-home-empty">
-              ${renderPendingNotice(pending)}
-              ${renderUnreadNotice({ empty: pending ? "" : "暂无保存对局。" })}
-            </section>
-          `
-      }
-      ${renderSharePanel()}
     </section>
   `;
 }

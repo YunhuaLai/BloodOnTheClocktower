@@ -23,7 +23,7 @@ import {
 } from "./catalog-indexes.js";
 import { reportCaught } from "./error-report.js";
 import { captureGoogleReturn } from "./google-login.js";
-import { ensureNotesState, flushNotesState } from "./notes-state.js";
+import { closeNotesSheets, ensureNotesState, flushNotesState } from "./notes-state.js";
 import { saveCatalogForOffline } from "./offline-data.js";
 import { setPageMeta } from "./page-head.js";
 import { getPageMeta } from "./page-meta.js";
@@ -186,10 +186,7 @@ async function drawRoute(isCurrentRender) {
   if (!isNotesRoute) {
     setSiteNav(getSiteNavOf(route)); // /notes: once it is drawn, see notes-shell.js
     // Left the game page (back button, a link) with a bottom sheet open: it is gone, so is its scroll lock.
-    if (state.notes?.ui) {
-      state.notes.ui.timelineComposeOpen = false;
-      state.notes.ui.phasePickerOpen = false;
-    }
+    closeNotesSheets();
     notesRoute?.releaseNotesSheet();
     notesRoute?.leaveNotesBack?.();
   }
@@ -546,7 +543,7 @@ document.addEventListener("pointerdown", (event) => {
   const swipe = event.target.closest("[data-swipe-game-id]");
   if (
     !swipe ||
-    event.target.closest(".notes-saved-check, .notes-saved-star, .notes-saved-delete, .notes-saved-share")
+    event.target.closest(".notes-saved-star, .notes-saved-more")
   ) {
     return;
   }

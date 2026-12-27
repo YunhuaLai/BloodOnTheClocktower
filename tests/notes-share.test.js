@@ -691,7 +691,7 @@ test("an expired or unknown link, a malformed link and a lost connection each sa
   assert.equal(share.retryable, true);
   modules.render.renderShareReceivePage();
   assert.match(modules.app.innerHTML, /share-retry-load/);
-  assert.match(modules.app.innerHTML, /返回对局房间/);
+  assert.match(modules.app.innerHTML, /返回对局列表<\/button>/);
 });
 
 test("invalid shared data is refused, and nothing is saved", async (t) => {
@@ -852,7 +852,7 @@ test("取消 leaves the games alone and takes ?share= out of the address", async
   assert.equal(modules.state.notes.games.length, 1);
   assert.equal(modules.share.isIncomingShareActive(), false);
   assert.deepEqual(modules.replaced.slice(-1), ["/notes"]);
-  assert.match(modules.app.innerHTML, /对局房间/);
+  assert.match(modules.app.innerHTML, /<h1>对局<\/h1>/);
 });
 
 test("a settlement without its game here says nothing of the internal id", async t => {

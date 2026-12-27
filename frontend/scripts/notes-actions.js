@@ -10,7 +10,7 @@ import { savePhase } from "./notes/notes-replay.js";
 import { timerAction, timerSetting } from "./notes/notes-timers.js";
 import { kitAction } from "./notes/field-kit.js";
 import { arrangeSeats, editRoster } from "./notes/notes-roster.js";
-import { dropMissingGames, flushNotesState, getMissingGames, getNotesSaveProblem, getNotesSpaceId } from "./notes-state.js";
+import { closeNotesSheets, dropMissingGames, flushNotesState, getMissingGames, getNotesSaveProblem, getNotesSpaceId } from "./notes-state.js";
 import { saveNotesState, ensureNotesState, getActiveGame, getNotesSpaceToken, markNotesSetupDraftEdited } from "./notes-state.js";
 import {
   moveHistory,
@@ -42,7 +42,8 @@ import { handlePlayerUiAction } from "./notes/notes-player-ui-actions.js";
 import { handleRoomAction } from "./notes/notes-room-actions.js";
 import { handleCloudAction, handleCloudFieldChange } from "./notes/notes-cloud-actions.js";
 import { handleShareAction } from "./notes/notes-share-actions.js";
-import { handleSavedGameAction } from "./notes/notes-saved-actions.js";
+import { handleSavedGameAction, setSavedQuery } from "./notes/notes-saved-actions.js";
+import { refreshSavedGames } from "./notes/notes-home-render.js";
 import { handleSetupAction } from "./notes/notes-setup-actions.js";
 import { refreshSetupScriptSelection, renderNotesPage } from "./notes/notes-shell.js";
 import { handleStorytellerAction, handleStorytellerFieldChange, openNextGuideSeat, refreshNightGuide, showGameEnd } from "./notes/notes-storyteller-ui-actions.js";
@@ -134,6 +135,11 @@ export function commitTypedName(target, when = "") {
 
 export function handleNotesFieldChange(target, refreshInterface = false) {
   if (timerSetting(target)) return;
+  if (target.dataset?.savedQuery !== undefined) {
+    setSavedQuery(ensureNotesState(), target.value);
+    refreshSavedGames();
+    return;
+  }
   if (target.dataset?.rosterField) {
     editRoster(ensureNotesState().ui.setupDraft, target, getNotesSpaceId());
     markNotesSetupDraftEdited();
@@ -456,22 +462,30 @@ function applyClaimEdit(game,target) {
 
 // Leaving the 玩家 tab or the game closes the player sheet: end its edit session first. The "+ 记一条" sheet closes
 // too; what was typed in it is kept for when it is opened again.
-function closeGameSheets(notes) {
+function closeGameSheets() {
   finishPlayerEdit();
-  notes.ui.timelineComposeOpen = false;
-  notes.ui.phasePickerOpen = false;
+  closeNotesSheets();
 }
 
 /** 返回列表 for the back button: also from the setup form, whose draft is kept, and from a game under 防窥. */
 export function goToGameList() {
   const notes = ensureNotesState();
-  closeGameSheets(notes);
+  closeGameSheets();
   setOpenSeatPickerKey("");
   handleSetupAction("go-home", null, notes);
 }
 
 export function handleNotesAction(button) {
   if (isRepeatedTap(button)) return;
+  // What a menu offers opens something else or changes the page behind it: the menu is done.
+  const isMenuItem = button.dataset.menuItem !== undefined;
+  if (isMenuItem) closeNotesSheets();
+  runNotesAction(button);
+  // Nothing was drawn again (a question answered with 取消, a file saved): the menu is still on the page.
+  if (isMenuItem && button.isConnected) renderNotesPage();
+}
+
+function runNotesAction(button) {
   const action = button.dataset.notesAction;
   if (action === "retry-save") {
     if (getNotesSaveProblem() !== "write-failed") return;
@@ -489,11 +503,18 @@ export function handleNotesAction(button) {
     renderNotesPage();
     return;
   }
+  const notes = ensureNotesState();
+  if (action === "close-menu") {
+    closeNotesSheets();
+    renderNotesPage();
+    return;
+  }
   if (action === "import-games") {
+    // Out of the menu first: drawing the page replaces the file field.
+    if (button.dataset.menuItem !== undefined) renderNotesPage();
     pickNotesBackup();
     return;
   }
-  const notes = ensureNotesState();
   const game = getActiveGame();
 
   if (game && (action === "brief" || action?.startsWith("task-"))) {
@@ -594,7 +615,7 @@ export function handleNotesAction(button) {
   }
 
   if (["switch-tab", "go-home"].includes(action)) {
-    closeGameSheets(notes);
+    closeGameSheets();
   }
 
   if (handleCloudAction(action, button)) {
