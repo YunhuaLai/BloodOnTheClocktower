@@ -100,7 +100,7 @@ test("在昵称里按回车等于按主按钮：表单的第一个提交按钮�
 test("从详情返回大厅：先画出来的名单，请求失败也留着，读到了照常更新", async (t) => {
   const { mountTeams } = await load("routes/teams.js");
   await setUp();
-  const previous = { fetch: global.fetch, setTimeout: global.setTimeout, setInterval: global.setInterval, clearInterval: global.clearInterval, hidden: document.hidden };
+  const previous = { fetch: global.fetch, setTimeout: global.setTimeout, setInterval: global.setInterval, hidden: document.hidden };
   const history = window.history;
   t.after(() => {
     const { hidden, ...globals } = previous;
@@ -111,9 +111,19 @@ test("从详情返回大厅：先画出来的名单，请求失败也留着，�
   });
   const soon = []; // 隔一会儿再看的
   let poll = () => {};
-  global.setTimeout = (callback, ms) => (ms > 60000 ? 0 : soon.push(callback));
-  global.setInterval = (callback) => { poll = callback; return 1; };
-  global.clearInterval = () => {};
+  // 只收下 team-live.js 要的。别的（页面等到开局的、Node 自己的）交给原来的，还回去的也是真的定时器。
+  const isLive = () => Error().stack.includes("team-live.js");
+  const idle = () => previous.setTimeout(() => {}, 0);
+  global.setTimeout = (callback, ...rest) => {
+    if (!isLive()) return previous.setTimeout(callback, ...rest);
+    soon.push(callback);
+    return idle();
+  };
+  global.setInterval = (callback, ...rest) => {
+    if (!isLive()) return previous.setInterval(callback, ...rest);
+    poll = callback;
+    return idle();
+  };
   const wait = () => new Promise((resolve) => previous.setTimeout(resolve, 30));
   let answer = () => [TEAM];
   global.fetch = async (url) => {
