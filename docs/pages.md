@@ -44,13 +44,19 @@
 - 点进搜索框才取目录资料（`loadBootstrapCatalog`，压缩后约 370 KB），不要改成打开页面就取
 - 停下来 120 毫秒才找，所以列着的可能还是上一个词的结果。回车和上下键先用 `updateNow` 按现在的字找一遍，再用列出来的；资料没取到时回车等着（`enteredBox`），改了字、走开、换了页就作废
 - 匹配规则和目录页共用 `roleMatchesSearch` / `scriptMatchesSearch` / `termMatchesSearch`，「全部 N 个角色」带着要搜的字去目录页，两边的数目才对得上
+- 要搜的字写在那个链接自己的 `#search=…` 里，在新标签页里打开也有；路由打开它时放进 `state`，不留在地址里（`takeDirectorySearch`）。不要改成点下去再改 `state`：按着 Ctrl 点时换的是另一个标签页
 
 ## 百科的页面
 
 - 几种页面共用的排法在 `catalog-layout.js`：左边一条竖色带的分组、三列的名字、搜索框、返回。样式分三份：`catalog.css` 是目录和共用的，`catalog-detail.css` 是详情页，`studio.css` 是自制剧本
 - 板子页的「角色 / 首夜 / 其他夜晚 / 介绍」是四个单选按钮，手机上靠 CSS 只显示选中的一块，宽屏全部显示。四块内容都要在服务端下发的页面里，不要改成点了再画；切换不进历史记录，返回键直接离开这一页
 - 名字点一下在原地展开能力，它本身仍是角色页的链接。按着 Ctrl、Shift 点链接是要在新标签页或新窗口打开，不要拦（`router.js` 的 `opensElsewhere`）
+- 屏幕上下被固定的几条占掉多少，写在 `html:has(.script-page)`、`html:has(.studio)` 的 `scroll-padding` 里：键盘走到的条目、刚展开的能力（`redraw-in-place.js` 的 `toggleRoleBox`）停在它们之间。改了标签、按钮或底部导航的高度要一起改，由 `tests/wiki-styles.test.js` 对照
+- 打印板子页时四块内容、每个角色的能力和折叠的相克都摊开，不印导航和按钮（`catalog-detail.css` 最后的 `@media print`）。A4 纸按手机的宽度排，信纸按宽屏的，改了排法两种都打印出来看看
+- 页面上的角色类型用 `getShownRoleType` / `getRoleTypeLabel`，不直接看 `role.type`：资料里有几个旅行者写的是 `traveller2`，直接比会数进去却列不出来
 - 返回键和详情页的「返回」回到原来的位置，选着的标签和展开的内容也还在：离开时记在 `router.js` 的 `places` 里，只在内存里，不写进 `history.state`。搜索的字和筛选在 `state` 里
 - 手机上详情页的「返回」回到站内的上一页（`history.state.inside` 说明有上一页），没有上一页时去目录；宽屏上写着目录的名字，总是去目录
 - 收藏在 localStorage 的 `botc.catalog.favorites.v1`（`role:r001`、`script:s001`），都经过 `catalog-favorites.js`。服务端不知道收没收藏，星星先是空的，由 `syncFavorites` 补上
 - 自制剧本是 `/scripts#studio`，`studio.js` 用到时才加载。井号后面的服务端看不到，下发的是板子目录的空壳。已经发出去的链接（`/scripts#studio=name=…&ids=…`）和存着的版本（`clock-studio-v1`）要一直能打开，两种格式都不能改，由 `tests/studio.test.js` 检查
+- 自制剧本存版本前重新读一次 `clock-studio-v1`：另一个标签页可能刚存过。读不懂的版本略过，读得懂的不能丢
+- 自制剧本导出 JSON 时，靠英文标识认不回自己的角色（和别的角色撞名）写成带中文名、类型和能力的一条，其余仍是官方格式的字符串；导入按 `notes/notes-script-import.js` 的规则认

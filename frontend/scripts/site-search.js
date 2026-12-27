@@ -4,7 +4,7 @@ import { getRoleScriptSummary, getScriptStatusLabel, isPublishedScript, isRoleIn
 import { loadBootstrapCatalog } from "./catalog-data.js";
 import { getRoleTypeLabel, getShownRoleType } from "./catalog-helpers.js";
 import { icon } from "./icons.js";
-import { detailPath } from "./page-routes.js";
+import { detailPath, matchRoute } from "./page-routes.js";
 import { state } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
@@ -83,7 +83,25 @@ export function searchCatalog(text) {
     .sort((left, right) => left.hits[0].tier - right.hits[0].tier);
 }
 
-function renderGroup({ kind, label, unit, hits, showAll = false }) {
+// 「全部 12 个角色」：目录页上列出来的就是这 12 个，搜索的字带过去，类型和范围放开。
+const DIRECTORY_SEARCH = {
+  roles: (roleQuery) => ({ roleQuery, activeFilter: "all", roleScope: "all", roleStarred: false }),
+  scripts: (scriptQuery) => ({ scriptQuery, scriptStatusFilter: "all", scriptLevelFilter: "all", scriptStarred: false }),
+};
+
+// 字写在链接的 # 后面：在新标签页里打开也有，服务器收不到。
+const getDirectoryLink = (kind, text) => `/${kind}#${new URLSearchParams({ search: text })}`;
+
+/** 要打开的地址（router.js）是上面那种链接时，把字放进目录页的搜索框，返回 true。字不留在地址里，他接着会改。 */
+export function takeDirectorySearch({ pathname, hash }) {
+  const text = /^#search=/.test(hash) ? new URLSearchParams(hash.slice(1)).get("search").trim() : "";
+  const getSearch = text && DIRECTORY_SEARCH[matchRoute(pathname).page];
+  if (!getSearch) return false;
+  Object.assign(state, getSearch(text));
+  return true;
+}
+
+function renderGroup({ kind, label, unit, hits, showAll = false }, text) {
   const shown = showAll ? hits : hits.slice(0, SHOWN_PER_GROUP);
   const rows = shown.map(
     ({ item, describe }) => `
@@ -92,7 +110,7 @@ function renderGroup({ kind, label, unit, hits, showAll = false }) {
   return `
     <p class="site-search-group" aria-hidden="true">${label}</p>
     <ul aria-label="${label}">${rows.join("")}
-      ${hits.length > shown.length ? `<li><a class="site-search-all" href="/${kind}" data-link data-search-all="${kind}">全部 ${hits.length} ${unit}</a></li>` : ""}
+      ${hits.length > shown.length ? `<li><a class="site-search-all" href="${escapeHtml(getDirectoryLink(kind, text))}" data-link>全部 ${hits.length} ${unit}</a></li>` : ""}
     </ul>`;
 }
 
@@ -126,7 +144,7 @@ function leave(box) {
 function showResults(box, text) {
   const groups = searchCatalog(text);
   setPanel(box, groups.length
-    ? { status: `找到 ${groups.map(({ hits, unit }) => `${hits.length} ${unit}`).join("、")}`, isMessage: false, results: groups.map(renderGroup).join("") }
+    ? { status: `找到 ${groups.map(({ hits, unit }) => `${hits.length} ${unit}`).join("、")}`, isMessage: false, results: groups.map((group) => renderGroup(group, text)).join("") }
     : { status: "没有匹配的角色、板子或术语。" });
   if (enteredBox !== box) return;
   enteredBox = null;
@@ -197,15 +215,6 @@ export function closeSiteSearch() {
   closePanel(box);
 }
 
-// 「全部 12 个角色」：把搜索的字和范围带到目录页，那里列出来的就是这 12 个。
-function carryToDirectory(kind, text) {
-  if (kind === "roles") {
-    Object.assign(state, { roleQuery: text, activeFilter: "all", roleScope: "all", roleStarred: false });
-  } else if (kind === "scripts") {
-    Object.assign(state, { scriptQuery: text, scriptStatusFilter: "all", scriptLevelFilter: "all", scriptStarred: false });
-  }
-}
-
 function handleKeydown(event) {
   const box = getBox(event.target);
   if (!box || event.isComposing || event.keyCode === 229) return; // 拼音还没选完，回车是上屏；Safari 只给 229
@@ -266,12 +275,8 @@ export function initSiteSearch() {
     if (header && !header.contains(event.target)) leave(header);
   });
 
-  // 在路由之前：它听的也是 document 上的点按，点下去就换页了。
   document.addEventListener("click", (event) => {
     const box = getBox(event.target);
-    if (!box) return;
-    const all = event.target.closest("[data-search-all]");
-    if (all) carryToDirectory(all.dataset.searchAll, inputOf(box).value.trim());
-    else if (event.target.closest("[data-search-retry]")) void update(box);
-  }, true);
+    if (box && event.target.closest("[data-search-retry]")) void update(box);
+  });
 }

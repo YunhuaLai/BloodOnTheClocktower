@@ -215,6 +215,27 @@ test("the full catalog comes from the two current endpoints, with details added 
   assert.deepEqual(state.roles[0].abilityData, { abilityMeta: {} });
 });
 
+test("a directory opened in a new tab from the search has the words in its search field, and no longer in the address", async (t) => {
+  const page = await loadFrontend(t, (pathname) => (pathname === "/api/catalog" ? buildCatalogData(library) : offline()));
+  const { state } = await page.load("state.js");
+  const router = await page.load("router.js");
+  const addresses = [];
+  window.history.state = { inside: true };
+  window.history.replaceState = (kept, title, address) => {
+    addresses.push([kept, address]);
+    window.location.hash = "";
+  };
+  Object.assign(window.location, { pathname: "/roles", hash: `#${new URLSearchParams({ search: "占卜" })}` });
+  await router.renderRoute();
+  assert.deepEqual([state.roleQuery, state.roleScope], ["占卜", "all"]);
+  assert.match(page.app.innerHTML, /id="searchInput" type="search" value="占卜"/);
+  assert.deepEqual(addresses, [[{ inside: true }, "/roles"]]);
+
+  state.roleQuery = "";
+  await router.renderRoute();
+  assert.equal(state.roleQuery, "", "what the reader has changed since then stays");
+});
+
 test("when the current endpoints fail, the older ones are used", async (t) => {
   const old = { rules: [], scripts: [], roles: [detail], jinxes: [], terms: [] };
   const { load } = await loadFrontend(t, (pathname) =>
