@@ -10,6 +10,8 @@
 - 加了「隐私政策」和「使用条款」两页，写明存了哪些内容、谁看得到、怎么删除，页脚和登录卡片都能打开。[#191](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/191)
 - 「我的」页可以申请删除账号：14 天内随时能撤销，好友、队友和同房间的人看得到哪天删除；到期后云端的数据永久删除，设备上的对局由你选留下还是删掉。[#192](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/192)
 - 一个搜索框同时搜角色、板子和术语：手机上在首页，电脑上每一页的页头都有。[#194](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/194)
+- 对局列表可以搜索：按局名、剧本和玩家名字找。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
+- 对局页加「记一条信息」：选谁说的、哪一晚，直接填他的技能结果；速记和文字记录也在这里。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
 
 **改进**
 
@@ -18,6 +20,11 @@
 - 换上新外观：夜色底配金色，标题改用宋体，角色类型的颜色全站统一成镇民蓝、外来者青、爪牙橙、恶魔红。其他页面这次只换颜色和字体。[#194](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/194)
 - 首页重新排过，最上面就是正在进行的那一局，点一下接着记。[#194](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/194)
 - 导航改成首页、百科、对局、组队、我的五项，手机上固定在屏幕底部；角色、板子、术语在「百科」里切换。[#194](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/194)
+- 对局页顶上收成一行：返回、撤销、阶段、防窥和「更多」。重做、计时器、待确认、剧本、分享、结束对局等都在「更多」里，座位一打开就看得到。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
+- 玩家的列表和圆桌重新排过：列表每一行直接改自称、醉/毒、状态和判断，点座位看全部记录；圆桌最多排 20 个座位，点座位在下面直接改。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
+- 座位里的判断、状态和醉/毒一下就能选中，不用一个个点过去。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
+- 对局大厅改成一行一局，创建对局用圆盘选人数和自己的座位。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
+- 电脑上的对局页分成列表、圆桌、时间线和推理三栏。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
 
 **修复**
 
