@@ -31,6 +31,19 @@ const inGame = (page, run, arg = null) => page.evaluate(`(async () => {
   return result;
 })()`);
 
+/** 玩家自己的对局开着，「更多」里有「回到房间」。 */
+const roomLink = (page) => page.getByRole("link", { name: "回到房间" });
+const openMore = (page) => page.locator('[data-notes-action="open-menu"][data-menu="more"]').click();
+async function inOwnGame(page) {
+  await openMore(page);
+  await roomLink(page).waitFor();
+  await page.keyboard.press("Escape");
+  await roomLink(page).waitFor({ state: "hidden" });
+}
+async function backToRoom(page) {
+  await openMore(page);
+  await roomLink(page).click();
+}
 /** 走到夜间向导里某一步，写下要告诉他的话（不写就用自动带出的）。 */
 async function goTo(page, name, text) {
   if (!(await guide(page).isVisible())) await tab(page, "storyteller");
@@ -265,7 +278,7 @@ await live(SEATS, async (origin) => {
     await shoot(page, `phone-${number === 1 ? "375-light" : "360-dark"}-own-check`, false);
     await page.locator("[data-own-create]").click();
     await page.waitForURL(/\/notes/);
-    await page.getByRole("link", { name: "回到房间" }).waitFor();
+    await inOwnGame(page);
     assert.equal(/共情者|厨师|%/.test(page.url()), false, "网址里没有身份：" + page.url());
     await shoot(page, `phone-${number === 1 ? "375-light" : "360-dark"}-own-game`, false);
     const game = await inGame(page, (game) => ({ id: game.id, mode: game.mode, names: game.players.map(({ seat, name }) => seat + name).join(""),
@@ -279,7 +292,7 @@ await live(SEATS, async (origin) => {
   await own(phones[5]).click();
   await says(ownBox(phones[5]), "存到你登录的账号里");
   await phones[5].locator("[data-own-create]").click();
-  await phones[5].getByRole("link", { name: "回到房间" }).waitFor();
+  await inOwnGame(phones[5]);
   assert.deepEqual(await inGame(phones[5], (game) => game.players.filter(({ seat, claim, extraInfo }) => seat === 5).map(({ claim, extraInfo }) => [claim || "", /我的身份：小恶魔/.test(extraInfo)])[0]), ["", true], "邪恶的身份不写成自称");
   step("建我的对局：没登录存在浏览器里，登录了存进账号；身份不在网址里");
 
@@ -287,7 +300,7 @@ await live(SEATS, async (origin) => {
   await inGame(phoneA, (game) => { game.players.find(({ name }) => name === "乙").extraInfo = "说话很快"; return "save"; });
   await st.setViewportSize({ width: 1280, height: 780 });
   await swap(st, 2, 4);
-  await phoneA.getByRole("link", { name: "回到房间" }).click();
+  await backToRoom(phoneA);
   await badge(phoneA, "甲");
   await says(own(phoneA), "座位有调整，更新我的对局");
   await shoot(phoneA, "phone-375-light-own-update", false);
@@ -297,13 +310,13 @@ await live(SEATS, async (origin) => {
   await shoot(phoneA, "phone-375-light-own-changes", false);
   await phoneA.waitForTimeout(600);
   await button(phoneA, "更新").click();
-  await phoneA.getByRole("link", { name: "回到房间" }).waitFor();
+  await inOwnGame(phoneA);
   const after = await inGame(phoneA, (game, _, state) => [state.notes.games.length, game.players.map(({ seat, name, extraInfo }) => seat + name + (extraInfo.includes("说话很快") ? "*" : "")).join("")]);
   assert.deepEqual(after, [1, "1甲2丁3丙4乙*5戊6己7庚8辛"]);
-  await phoneA.getByRole("link", { name: "回到房间" }).click();
+  await backToRoom(phoneA);
   await says(own(phoneA), "打开我的对局");
   await own(phoneA).click();
-  await phoneA.getByRole("link", { name: "回到房间" }).waitFor();
+  await inOwnGame(phoneA);
   assert.equal(await inGame(phoneA, (game, _, state) => state.notes.games.length), 1);
   step("换座后自己点更新，记的还在；再点一次打开原来的");
 
@@ -331,11 +344,11 @@ await live(SEATS, async (origin) => {
   await own(member).click();
   await ownBox(member).waitFor();
   await member.locator("[data-own-create]").click();
-  await member.getByRole("link", { name: "回到房间" }).waitFor();
+  await inOwnGame(member);
   assert.deepEqual(await inGame(member, (game) => [game.id, game.mode, game.players.length]), ["seat-team-" + round, "player", 5]);
   await member.goto(`${origin}/teams?id=${created.id}`);
   await member.getByRole("link", { name: "我的对局", exact: true }).click();
-  await member.getByRole("link", { name: "回到房间" }).waitFor();
+  await inOwnGame(member);
   assert.equal(await inGame(member, (game) => game.id), "seat-team-" + round);
   step("小队：成员的对局带着这一场，从小队详情也打得开");
 }, TELLS);
