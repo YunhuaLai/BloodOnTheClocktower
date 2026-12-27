@@ -51,7 +51,7 @@
 .me-heading span { font-weight: 400; }
 .me-text { padding: 10px var(--me-pad); color: var(--muted); }
 /* 上下的留白不撑开这一行，只是点得到的地方大一些。 */
-.me-text a, .account-item li a { padding-block: 11px; color: var(--gold); font-weight: 700; }
+.me-text a, .account-item li a { padding-block: 12px; color: var(--gold); font-weight: 700; }
 .me-pad { display: grid; gap: 14px; padding: 4px var(--me-pad) 20px; }
 .me-pad > .me-text { padding: 0; }
 /* 空着时不占位置；不能 display: none，不然出现文字时读屏软件不会念。 */
@@ -169,6 +169,7 @@
   font-weight: 400;
 }
 .me-search { padding: 2px var(--me-pad) 10px; }
+[data-part="received"]:not(:empty) + .me-search { padding-top: 14px; } /* 上面是一条线 */
 .me-search-field {
   display: flex;
   align-items: center;
@@ -259,6 +260,7 @@
 .me-presence { flex: none; color: var(--muted); font-size: 14px; }
 .me-presence.is-online { color: var(--teal); font-weight: 700; }
 .me-code-area:not(:empty) { padding: 8px 8px 6px var(--me-pad); }
+.me-code-area > .me-button { margin-bottom: 10px; }
 .me-code { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .me-code span { color: var(--muted); font-size: 14px; }
 .me-code .visually-hidden { color: inherit; }
