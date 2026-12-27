@@ -1,5 +1,6 @@
 import { roomLeaving } from "../account-leaving.js";
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../cloud-config.js";
+import { icon } from "../icons.js";
 import { renderBoard } from "../routes/board.js";
 import { forgetRoom, identityKey, lastRoom, readDraft, rememberRoom, writeDraft } from "./guest-store.js";
 import { renderLobby } from "./guest-lobby.js";
@@ -121,27 +122,37 @@ const AWAY = {
 };
 const CHANGED = "这份笔记在另一台设备上也改过，现在保存会盖掉那边的内容。";
 
-const PAGE = `<div class="notes-room room-guest"><p role="status">正在连接…</p>
-  <p class="room-seat" data-seat hidden><b></b><span></span></p>
+const PAGE = `<div class="notes-room room-guest">
+  <header class="room-head">
+    <div>
+      <h1 data-title>多人房间</h1>
+      <h1 data-seat hidden><b></b>座位&ensp;<span></span></h1>
+      <p role="status">正在连接…</p>
+    </div>
+    <details class="room-menu" data-manage hidden>
+      <summary aria-label="换座、退出座位">${icon("more")}</summary>
+      <div><button type="button" data-switch>换座位</button><button type="button" data-leave>退出座位</button></div>
+    </details>
+  </header>
   <p class="room-notice" data-notice aria-live="polite" hidden></p>
   <p class="account-leaving" data-leaving hidden></p>
-  ${LETTER}
-  ${TELLS}
-  ${OWN}
-  <div data-team hidden><a class="secondary-link" href="/profile?return=%2Fboard#account" data-link data-login hidden></a>
+  <div class="room-team" data-team hidden><a class="primary-link" href="/profile?return=%2Fboard#account" data-link data-login hidden></a>
     <button type="button" data-sit hidden>坐回我的座位</button>
     <button type="button" data-manual hidden>自己选座位</button></div>
   <div class="room-pick" data-pick hidden><select aria-label="座位"></select>
     <button type="button" data-claim disabled>匿名认领座位</button>
     <button type="button" data-cancel hidden>取消</button></div>
-  <div data-notes hidden><label>私人笔记<textarea maxlength="10000"></textarea></label>
+  <div data-board></div>
+  ${LETTER}
+  ${TELLS}
+  ${OWN}
+  <div class="room-memo" data-notes hidden><label>私人笔记<textarea maxlength="10000" placeholder="只有你看得到"></textarea></label>
     <button type="button" data-save>保存私人笔记</button>
     <button type="button" data-copy hidden>复制笔记</button></div>
-  <p data-feedback aria-live="polite"></p>
-  <div data-manage hidden><button type="button" data-switch>换座位</button>
-    <button type="button" data-leave>退出座位</button></div>
-  <small>笔记只有你能看到<span data-scope>，仅限当前浏览器</span>。共用设备请使用独立浏览器配置。房间关闭或过期后无法找回笔记。</small>
-  <p><a class="secondary-link" href="/" data-link>返回首页</a></p></div><div></div>${VOTES}`;
+  <p class="room-feedback" data-feedback aria-live="polite"></p>
+  <footer><small>笔记只有你能看到<span data-scope>，仅限当前浏览器</span>。共用设备请使用独立浏览器配置。房间关闭或过期后无法找回笔记。</small>
+    <a class="secondary-link" href="/" data-link>返回首页</a></footer>
+</div>${VOTES}`;
 
 // 读屏软件会把重写的文字再念一遍，哪怕一个字也没变。
 function say(node, text) {
@@ -151,8 +162,9 @@ function say(node, text) {
 export function join(app, invitation) {
   const key = identityKey(invitation);
   app.innerHTML = PAGE;
-  const [controls, board] = app.children;
+  const [controls] = app.children;
   const find = (name) => controls.querySelector(`[data-${name}]`);
+  const board = find("board");
   const status = controls.querySelector("p");
   const select = controls.querySelector("select");
   const memo = controls.querySelector("textarea");
@@ -232,7 +244,12 @@ export function join(app, invitation) {
     return { ...seen, error, mine: seat ? { claim: "seat", seat, name, memo: text } : undefined };
   }
 
-  async function call(action, payload = {}, token = null, request = null) {
+  /** 回答里的 asked：是第几次忘掉身份和夜间信息以后问的，见 letters.take()。 */
+  async function call(...args) {
+    const asked = letters.drops();
+    return { ...await ask(...args), asked };
+  }
+  async function ask(action, payload = {}, token = null, request = null) {
     const body = { action, invitation, payload: { ...payload, mark, ...letters.report() } };
     while (functions.length) {
       const [name] = functions;
@@ -397,7 +414,7 @@ export function join(app, invitation) {
     }
     settled = true;
     letters.offerTells(seen.tells);
-    letters.take(mine ? seen.letters : undefined, mine?.claim);
+    letters.take(mine ? seen.letters : undefined, mine?.claim, seen.asked);
     if (!oldServer) own.take(mine, data);
     votes.take(mine, data);
     void watchLeaving();
@@ -434,6 +451,7 @@ export function join(app, invitation) {
     const closed = data?.open === false;
     const [number, name] = find("seat").children;
     find("seat").hidden = !mine;
+    find("title").hidden = Boolean(mine);
     if (mine) {
       number.textContent = mine.seat + " 号";
       name.textContent = (mine.name || "（还没填名字）") + (mine.team ? " · 小队座位" : "");
@@ -541,6 +559,7 @@ export function join(app, invitation) {
     }, "保存失败，内容仍在编辑框，请重试。");
   };
   find("leave").onclick = () => {
+    find("manage").open = false;
     if (!mine || !confirm(`退出「${seatName(mine)}」？座位会空出来，别人可以认领。你的笔记会留着，在这台手机上重新认领后会带回来。`)) return;
     return act(async () => {
       if (await isMemoOld()) return "还没有退出。";
@@ -553,7 +572,13 @@ export function join(app, invitation) {
     }, "没有退出成功，请检查网络后重试。");
   };
   find("sit").onclick = () => act(async () => { apply(await look(true)); }, "没有成功，请检查网络后重试。");
-  find("switch").onclick = () => { switching = true; paint(); select.focus(); };
+  find("switch").onclick = () => {
+    find("manage").open = false;
+    if (!dirty) feedback.textContent = ""; // 之前那次「已保存」会挨着选座位，像是在说换座位
+    switching = true;
+    paint();
+    select.focus();
+  };
   find("cancel").onclick = () => { switching = false; paint(); };
   find("manual").onclick = () => { manual = true; paint(); select.focus(); };
   find("copy").onclick = async () => {
@@ -601,7 +626,7 @@ export function join(app, invitation) {
     if (memo.value) writeDraft(invitation, memo.value);
     forgetRoom(invitation);
     // A plain link: only the part after # differs, so the page has to load again to show the form.
-    board.innerHTML = '<p class="notes-room"><a class="secondary-link" href="/board">重新输入邀请码</a></p>';
+    board.innerHTML = '<a class="secondary-link" href="/board">重新输入邀请码</a>';
     paint();
   }
   // Back in front of the player, or back online: ask at once. Hidden pages do not poll at all.
@@ -611,9 +636,9 @@ export function join(app, invitation) {
     delay = POLL_MS;
     refresh();
   }
-  const drawBoard = (seen) => { board.innerHTML = seen.lobby ? renderLobby(seen, seen.mine) : renderBoard(seen.board, Date.now(), seen.floor?.ballot, seen.hands); };
+  const drawBoard = (seen) => { board.innerHTML = seen.lobby ? renderLobby(seen, seen.mine) : renderBoard(seen.board, Date.now(), seen.floor?.ballot, seen.hands, seen.mine?.seat); };
   function paintStatus() {
-    // 坐下以后等候室在最下面，不滑下去看不到，所以这里也写。
+    // 等候室就在下面，这里也写一遍：读屏软件只会念这一句。
     if (data && !gone && delay === POLL_MS) say(status, (data.lobby ? "等说书人开始 · " : "") + (!data.online ? "说书人暂时离线，显示上次状态" : push.isOn() ? "已连接，实时更新" : "已连接"));
   }
   /** 下一次什么时候看。有通知时只隔很久核对一次；没有、断了、没看成，照旧隔几秒看一次。 */

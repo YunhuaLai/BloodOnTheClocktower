@@ -1,5 +1,5 @@
 /* 说书人的多人房间：面板、点开的座位，和发出去之前的核对框。Imported by styles/notes.css.
-   玩家手机和公共屏幕的样式在 storyteller.css。 */
+   两边都用的在 storyteller.css，玩家手机和公共屏幕在 styles/board.css。 */
 
 dialog:is(.room-panel, .room-send) {
   box-sizing: border-box;

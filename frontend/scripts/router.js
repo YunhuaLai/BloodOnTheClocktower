@@ -223,7 +223,7 @@ async function drawRoute(isCurrentRender, returning) {
   syncNavCurrent(getNavSection(route));
   closeSiteSearch();
   if (!isNotesRoute) {
-    setSiteNav(getSiteNavOf(route, window.location.hash)); // /notes: once it is drawn, see notes-shell.js
+    setSiteNav(getSiteNavOf(route, window.location.hash, window.location.search)); // /notes: once it is drawn, see notes-shell.js
     // Left the game page (back button, a link) with a bottom sheet open: it is gone, so is its scroll lock.
     closeNotesSheets();
     notesRoute?.releaseNotesSheet();

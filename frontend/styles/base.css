@@ -177,9 +177,9 @@ textarea {
   clip-path: inset(50%);
 }
 
-/* A game, the form for a new one, a received game and /board stand without the header. On phones the encyclopedia and
-   我的 have none either, and 自制剧本, /puzzle, the pages under 我的 and the legal pages have no bar at the bottom of the
-   screen as well (site-nav.js). */
+/* A game, the form for a new one, a received game and /board stand without the header. On phones the encyclopedia, the
+   lists of /teams and 我的 have none either, and 自制剧本, a single team, /puzzle, the pages under 我的 and the legal pages
+   have no bar at the bottom of the screen as well (site-nav.js). */
 body.hide-site-chrome .topbar {
   display: none;
 }

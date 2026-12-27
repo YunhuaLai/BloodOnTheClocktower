@@ -147,7 +147,7 @@ test("the join form opens the room, and says what is wrong with anything else", 
   const app = { innerHTML: "", querySelector: (selector) => nodes[selector] };
   board.mountBoard(app);
   assert.match(app.innerHTML, /<h1>加入房间<\/h1>/);
-  assert.match(app.innerHTML, /href="\/" data-link>返回首页/);
+  assert.match(app.innerHTML, /<a class="on-cover" href="\/" data-link aria-label="返回首页">/);
 
   const submit = (value) => {
     nodes.input.value = value;

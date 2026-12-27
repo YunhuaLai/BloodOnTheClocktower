@@ -1,0 +1,956 @@
+/* /board：加入房间、玩家手机上的房间、同设备的公共屏幕。说书人的「多人房间」面板在 notes/rooms.css。 */
+
+/* 连上之前、加载失败时只有一句话。 */
+.board-wait {
+  display: grid;
+  place-content: center;
+  min-height: 60vh;
+  margin: 0;
+  padding: 24px var(--page-gutter);
+  text-align: center;
+}
+
+/* ------------------------------------------------------------------------------------------------------------------
+   加入房间 */
+
+.room-join-cover {
+  position: relative;
+  height: min(380px, 42vh);
+  overflow: hidden;
+}
+
+/* 比画框大一圈，钟面在哪种宽度都停在同一个地方。 */
+.room-join-cover img {
+  position: absolute;
+  top: -39.5%;
+  left: -21.8%;
+  width: 143.6%;
+  max-width: none;
+  height: 196.6%;
+  object-fit: cover;
+  object-position: 50% 43.5%;
+}
+
+/* 照片的下边融进页面，深浅两种底色都一样。 */
+.room-join-cover::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 150px;
+  background: linear-gradient(to top, var(--paper), rgba(var(--paper-rgb), 0));
+}
+
+.room-join-cover a {
+  position: absolute;
+  z-index: 1;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  left: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: none;
+}
+
+.room-join-form {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  max-width: 480px;
+  padding: 0 20px 32px;
+}
+
+.room-join-form h1 {
+  margin: 0;
+  font-size: 38px;
+  line-height: 1.25;
+}
+
+.room-join-form p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.room-join-form h1 + p {
+  margin-top: -10px;
+}
+
+.room-join-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.room-join-form input {
+  height: 56px;
+  padding: 0 14px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.room-join-form .room-join-error {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.room-join-error:empty {
+  display: none;
+}
+
+.room-join-form .primary-link {
+  justify-content: center;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.room-last {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+/* 回得去上次的房间时，那才是主要的按钮。 */
+.room-join-form:has(.room-last button) [data-join] {
+  color: var(--ink);
+  background: none;
+  border-color: var(--muted);
+}
+
+@media (min-width: 860px) {
+  .room-join {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: center;
+    min-height: 100vh;
+  }
+
+  .room-join-cover {
+    height: 100%;
+    min-height: 480px;
+  }
+
+  .room-join-cover::after {
+    inset: 0 0 0 auto;
+    width: 30%;
+    height: auto;
+    background: linear-gradient(to left, var(--paper), rgba(var(--paper-rgb), 0));
+  }
+
+  .room-join-form {
+    padding: 48px 32px;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------------------------
+   圆桌：公共屏幕和玩家手机用同一份（routes/board.js 的 renderBoard）。先写公共屏幕：左边圆桌，右边时间和提名。 */
+
+.public-board {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 24px 64px;
+  min-height: 100vh;
+  padding: 24px 48px;
+}
+
+.public-board svg {
+  flex: 1.35 1 420px;
+  min-width: 0;
+  max-height: calc(100vh - 48px);
+  fill: var(--ink);
+  text-anchor: middle;
+}
+
+.public-board circle {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 4;
+}
+
+.public-board .public-board-tick {
+  display: none;
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 13;
+}
+
+.public-board .public-board-tick.is-hour {
+  stroke: var(--muted);
+  stroke-width: 25;
+}
+
+.public-board-hand {
+  stroke: var(--gold);
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+
+.public-board .public-board-center {
+  fill: var(--paper);
+  stroke: var(--gold);
+  stroke-width: 5;
+}
+
+.public-board-phase {
+  font-family: var(--font-heading);
+  font-size: 74px;
+  font-weight: 900;
+}
+
+.public-board-alive {
+  fill: var(--muted);
+  font-size: 36px;
+}
+
+.public-board-number {
+  font-weight: 700;
+}
+
+.public-board-name {
+  font-weight: 500;
+}
+
+.public-board-note {
+  font-weight: 500;
+}
+
+.public-board .is-dead {
+  fill: var(--muted);
+}
+
+.public-board .is-dead circle {
+  fill: var(--paper);
+  stroke: var(--muted);
+  stroke-dasharray: 12 9;
+}
+
+.public-board .is-from circle {
+  stroke: var(--gold);
+  stroke-width: 7;
+}
+
+.public-board .is-to {
+  fill: var(--on-gold);
+}
+
+.public-board .is-to circle {
+  fill: var(--gold);
+  stroke: var(--gold);
+}
+
+.public-board-facts {
+  display: grid;
+  flex: 1 1 280px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px 16px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.public-board-facts p {
+  margin: 0;
+}
+
+.public-board-facts :is(span, b) {
+  display: block;
+}
+
+.public-board-facts span {
+  color: var(--muted);
+  font-size: 24px;
+  line-height: 1.55;
+}
+
+.public-board-facts b {
+  font-size: 40px;
+  line-height: 1.3;
+}
+
+.public-board-facts :is(.is-clock, .is-nomination, .is-ballot) {
+  grid-column: 1 / -1;
+}
+
+.public-board-facts .is-clock b {
+  font-family: var(--font-heading);
+  font-size: clamp(88px, 12vw, 176px);
+  font-weight: 900;
+  line-height: 1.05;
+}
+
+/* 没有计时。 */
+.public-board-facts .is-clock.is-empty b {
+  color: var(--line);
+}
+
+.public-board-facts .is-nomination {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.public-board-facts .is-votes:not(.is-empty) b {
+  color: var(--gold);
+}
+
+/* 圆桌在上、文字在下。 */
+@media (max-width: 860px) {
+  .public-board {
+    align-content: center;
+    gap: 20px;
+    padding: 16px;
+  }
+
+  .public-board svg {
+    flex-basis: 100%;
+    max-height: 62vh;
+  }
+
+  .public-board-facts {
+    flex-basis: 100%;
+    gap: 12px 16px;
+  }
+
+  .public-board-facts span {
+    font-size: 16px;
+  }
+
+  .public-board-facts b {
+    font-size: 24px;
+  }
+
+  .public-board-facts .is-clock b {
+    font-size: 64px;
+  }
+
+  .public-board-facts .is-nomination {
+    padding-top: 12px;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------------------------
+   玩家手机上的房间：上面是几号、连接状态和圆桌，中间两块「按住查看」，下面是自己的对局和私人笔记。 */
+
+.room-guest {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  min-height: 100vh;
+  padding: 0;
+}
+
+.room-guest p {
+  margin: 0;
+}
+
+.room-head {
+  display: flex;
+  align-items: flex-start;
+  min-height: 57px;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 4px 6px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* 状态固定留两行的地方（等候室里前面多半句，留三行），变长变短都不挤动下面的圆桌和按钮。 */
+.room-head > div {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, auto) minmax(108px, 1fr);
+  align-items: center;
+  gap: 0 12px;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.room-guest:has(.room-lobby) .room-head > div {
+  min-height: 54px;
+}
+
+.room-head h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 30px;
+}
+
+.room-head h1 b {
+  font-weight: inherit;
+}
+
+.room-head h1 span {
+  display: inline-block;
+  color: var(--muted);
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+/* 在逗号后面换行，不从词中间断开。 */
+.room-head p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: right;
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 没有座位时右边没有菜单。 */
+.room-head:has(> .room-menu[hidden]) > div {
+  padding-right: 16px;
+}
+
+.room-menu {
+  position: relative;
+  flex: none;
+}
+
+.room-menu summary {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.room-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+/* 打开以后点别处就收起来。 */
+.room-menu[open] summary::before {
+  content: "";
+  position: fixed;
+  z-index: 6;
+  inset: 0;
+}
+
+.room-menu > div {
+  position: absolute;
+  z-index: 7;
+  top: 100%;
+  right: 8px;
+  display: grid;
+  width: 176px;
+  padding: 4px 0;
+  background: var(--surface);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+}
+
+.room-menu button {
+  min-height: 48px;
+  margin: 0;
+  padding: 0 16px;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  font-size: 16px;
+  font-weight: 400;
+  text-align: left;
+}
+
+.room-guest :is(.room-notice, .account-leaving) {
+  margin: 12px 16px 0;
+  padding: 10px 14px;
+  border-radius: 6px;
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* 选座位、坐回座位、去登录。 */
+.room-guest :is(.room-pick, .room-team) {
+  display: grid;
+  gap: 10px;
+  margin: 16px 16px 0;
+}
+
+.room-guest :is(.room-pick, .room-team, .room-own, .room-memo) button,
+.room-guest a {
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.room-guest :is(.room-pick, .room-team, .room-own, .room-memo) button {
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--muted);
+}
+
+.room-guest select {
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 0 14px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  font-size: 17px;
+}
+
+.room-guest :is([data-claim], [data-sit]):enabled {
+  color: var(--on-gold);
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+.room-guest button:disabled {
+  color: var(--muted);
+  background: var(--surface-3);
+  border-color: var(--line);
+}
+
+.room-guest [data-board]:empty {
+  flex: 1;
+}
+
+.room-guest [data-board] > a {
+  margin: 16px;
+  width: calc(100% - 32px);
+}
+
+/* 手机上的圆桌：外面一圈刻度，指针指着自己，有提名时指着被提名的人。 */
+.room-guest .public-board {
+  display: block;
+  min-height: 0;
+  padding: 8px 8px 0;
+}
+
+.room-guest .public-board svg {
+  display: block;
+  width: 100%;
+  max-width: 400px;
+  max-height: none;
+  margin: 0 auto;
+}
+
+.room-guest .public-board-tick {
+  display: inline;
+}
+
+.room-guest .public-board .is-to:not(.is-me) {
+  fill: var(--ink);
+}
+
+.room-guest .public-board .is-to:not(.is-me).is-dead {
+  fill: var(--muted);
+}
+
+.room-guest .public-board .is-to:not(.is-me) circle {
+  fill: var(--surface);
+  stroke-width: 14;
+  stroke-dasharray: none;
+}
+
+.room-guest .public-board .is-me {
+  fill: var(--on-gold);
+}
+
+.room-guest .public-board .is-me circle {
+  fill: var(--gold);
+  stroke: var(--gold);
+}
+
+.room-guest .public-board .is-me.is-dead {
+  fill: var(--ink);
+}
+
+.room-guest .public-board .is-me.is-dead circle {
+  fill: var(--gold-bg);
+}
+
+.room-guest .public-board .is-up circle {
+  stroke: var(--blue);
+  stroke-width: 16;
+  stroke-dasharray: none;
+}
+
+/* 高度不跟着白天黑夜、有没有提名变：下面两块不能在要按的时候挪动。 */
+.room-guest .public-board-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: center;
+  gap: 0 14px;
+  min-height: 48px;
+  margin-top: 4px;
+}
+
+.room-guest .public-board.is-night {
+  padding-bottom: 52px;
+}
+
+.room-guest .public-board-facts p {
+  height: 24px;
+  padding: 0;
+  border: 0;
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.room-guest .public-board-facts .is-empty {
+  display: none;
+}
+
+.room-guest .public-board-facts :is(span, b, .is-clock b) {
+  display: inline;
+  font: inherit;
+}
+
+.room-guest .public-board-facts :is(b, .is-clock b) {
+  font-weight: 700;
+}
+
+/* 一直不超过两行。 */
+@media (max-width: 385px) {
+  .room-guest .public-board-facts {
+    column-gap: 12px;
+  }
+
+  .room-guest .public-board-facts p {
+    font-size: 14px;
+  }
+}
+
+/* 等候室 */
+.room-guest .room-lobby {
+  margin: 0;
+  padding: 16px 16px 4px;
+  border: 0;
+  border-radius: 0;
+}
+
+.room-guest .room-lobby h2 {
+  font-size: 22px;
+  line-height: 1.35;
+}
+
+.room-guest .room-lobby p {
+  font-size: 15px;
+}
+
+.room-guest .room-lobby ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0 20px;
+  margin: 10px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.room-guest .room-lobby li {
+  gap: 8px;
+  font-size: 15px;
+}
+
+.room-guest .room-lobby li b {
+  min-width: 0;
+}
+
+/* 身份和夜间信息：每台手机上一样的位置、大小和文字。按住时不选中文字、不弹菜单、不跟着滚动。 */
+.room-letter {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px;
+  margin: 10px 16px 0;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.room-guest .room-letter button {
+  min-height: 72px;
+  margin: 0;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--muted);
+  font-weight: 400;
+}
+
+.room-guest .room-letter .room-letter-hold {
+  display: block;
+  padding: 8px 4px 8px 16px;
+  border-right: 0;
+  border-radius: 6px 0 0 6px;
+  text-align: left;
+  touch-action: none;
+}
+
+.room-letter-hold strong {
+  display: block;
+  font-family: var(--font-heading);
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.35;
+}
+
+.room-letter-hold span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.room-guest .room-letter .room-letter-tap {
+  padding: 36px 4px 8px;
+  color: var(--muted);
+  border-left-color: var(--line);
+  border-radius: 0 6px 6px 0;
+  font-size: 13px;
+  line-height: 1.4;
+  touch-action: manipulation;
+}
+
+.room-letter > .icon {
+  position: absolute;
+  top: 12px;
+  right: 34px;
+  pointer-events: none;
+}
+
+.room-letter > p {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* 打开的内容盖在圆桌上，不挤动页面。大小不看内容，长的在里面滑。高度改了，guest-letters.js 的 CARD_SPACE 也要改。 */
+.room-letter-card {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: calc(100% + 8px);
+  left: 0;
+  display: grid;
+  align-content: safe center;
+  height: min(320px, 60vh);
+  padding: 16px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--gold);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.room-letter-card.is-below {
+  top: 80px;
+  bottom: auto;
+}
+
+.room-letter-card:focus {
+  outline: none;
+}
+
+.room-letter-card p + p {
+  margin-top: 6px;
+}
+
+.room-letter-card .room-letter-name {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.room-letter-card ol {
+  align-self: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-letter-card li + li {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.room-letter-card li b {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.room-letter-card li p {
+  font-size: 18px;
+  white-space: pre-line;
+}
+
+/* 自己的对局、私人笔记 */
+.room-own {
+  margin: 16px 16px 0;
+}
+
+.room-own p {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.room-memo {
+  display: grid;
+  gap: 10px;
+  margin: 16px 16px 0;
+}
+
+.room-memo label {
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.room-memo textarea {
+  min-height: 132px;
+  padding: 10px 14px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.room-feedback {
+  padding: 8px 16px 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* 选座位时按钮在上面，结果就写在按钮下面。 */
+.room-guest:has(> .room-pick:not([hidden]), > .room-team:not([hidden])) .room-feedback ~ footer,
+.room-guest:has(> .room-pick:not([hidden]), > .room-team:not([hidden])) :is([data-board], .room-letter, .room-own, .room-memo) {
+  order: 1;
+}
+
+.room-guest footer {
+  display: grid;
+  gap: 12px;
+  margin-top: auto;
+  padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+.room-guest small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* 放在最后：上面各块自己的 display 不能盖过它。 */
+.room-guest [hidden] {
+  display: none;
+}
+
+/* 提名和举手：说书人开放以后贴在屏幕下边，出现时不挤开上面的按钮。 */
+.room-ballot {
+  position: sticky;
+  z-index: 4;
+  bottom: 0;
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--paper);
+  border-top: 1px solid var(--muted);
+}
+
+.room-ballot[hidden],
+.room-ballot [hidden] {
+  display: none;
+}
+
+.room-ballot p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.room-ballot [data-votes-title] {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.room-ballot :is([data-votes-title], [data-votes-note]):empty {
+  display: none;
+}
+
+.room-ballot-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.room-ballot :is(button, select) {
+  width: 100%;
+  min-height: 60px;
+  margin: 0;
+  padding: 8px 14px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.room-ballot select {
+  background: var(--paper);
+}
+
+.room-ballot :is(.room-ballot-hand, [data-votes-send]):enabled {
+  color: var(--on-gold);
+  background: var(--gold);
+  border-color: var(--gold);
+  font-size: 17px;
+}
+
+.room-ballot .room-ballot-hand {
+  min-height: 72px;
+  touch-action: manipulation;
+}
+
+.room-ballot .room-ballot-hand:enabled {
+  font-size: 22px;
+}
+
+.room-ballot .room-ballot-hand.is-up:enabled {
+  color: var(--ink);
+  background: var(--gold-bg);
+  border: 3px solid var(--gold);
+}
+
+.room-ballot button:disabled {
+  color: var(--muted);
+  background: var(--surface-3);
+  border-color: var(--line);
+}

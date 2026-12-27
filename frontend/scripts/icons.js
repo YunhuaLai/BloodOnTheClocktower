@@ -14,6 +14,8 @@ const SHAPES = {
   import: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14"/>',
   next: '<path d="M10 7l5 5-5 5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
+  "eye-off":
+    '<path d="M4 4l16 16M9.5 5.5A10 10 0 0 1 12 5c5 0 8.5 4 9.5 7a12 12 0 0 1-2.5 4M6.5 7.5A12 12 0 0 0 2.5 12c1 3 4.5 7 9.5 7a10 10 0 0 0 4-.8"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   down: '<path d="M7 10l5 5 5-5"/>',
   prev: '<path d="M14 7l-5 5 5 5"/>',

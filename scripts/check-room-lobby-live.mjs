@@ -115,9 +115,9 @@ await live("3", async (origin) => {
   await settled(phoneB);
   await soon("放下", () => hand(phoneB).click(), () => says(table(phones[2]), "手机举手 1 人"));
   // 误点入夜：举手自动取消，手机上收起来；撤销回来两端都没有这一次，也还是大家都看得到
-  await soon("入夜", () => toPhase(st, "night", 2), ...phones.map((page) => () => says(table(page), "第 2 夜")));
+  await soon("入夜", () => toPhase(st, "night", 2), ...phones.map((page) => () => says(table(page), "夜晚 2")));
   await toPhase(st, "day", 1);
-  await Promise.all(phones.map((page) => says(table(page), "第 1 天")));
+  await Promise.all(phones.map((page) => says(table(page), "白天 1")));
   await st.waitForTimeout(1500);
   for (const page of phones) assert.deepEqual([await page.locator(".public-board .is-up").count(), await hand(page).isVisible()], [0, false]);
   assert.doesNotMatch(await panel(st).innerText(), /正在举手/);
@@ -137,7 +137,7 @@ await live("3", async (origin) => {
   await button(st, "收起").click();
   await soon("天亮", () => toPhase(st, "day", 1), () => table(phoneA).waitFor());
   await toPhase(st, "night", 1);
-  await says(table(phoneA), "第 1 夜");
+  await says(table(phoneA), "夜晚 1");
   assert.equal(await waiting(phoneA).count(), 0);
   step("忘了点开始：天亮就结束，撤销回第 1 夜也不回来");
 

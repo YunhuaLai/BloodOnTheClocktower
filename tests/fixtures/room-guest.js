@@ -70,7 +70,8 @@ async function openRoom(t, { old = false, letters = false, setup = null, votes =
     get length() { return storage.size; },
   };
   const element = () => ({ textContent: "", innerHTML: "", value: "", hidden: false, disabled: false, options: [], focus() {}, select() {},
-    replaceChildren(...options) { this.options = options; }, setAttribute(name, value) { this[name] = value; } });
+    replaceChildren(...options) { this.options = options; }, setAttribute(name, value) { this[name] = value; },
+    classList: { toggle() {} }, getBoundingClientRect: () => ({ top: 500 }) });
   const nodes = new Map();
   const node = (selector) => {
     if (!nodes.has(selector)) nodes.set(selector, element());
@@ -166,8 +167,8 @@ async function openRoom(t, { old = false, letters = false, setup = null, votes =
   }
   await load("notes/notes-spaces.js");
   const { join } = await load("rooms/guest.js");
-  const table = element();
-  const leave = join({ children: [{ querySelector: node }, table], querySelector: node }, CODE);
+  const table = node("[data-board]");
+  const leave = join({ children: [{ querySelector: node }], querySelector: node }, CODE);
   pages.push(leave);
   await settle();
 

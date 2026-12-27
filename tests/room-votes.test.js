@@ -1055,8 +1055,10 @@ async function openPhone(t, number = 2, floor = { open: false }, live = LIVE ? {
     },
     raise: () => press("votes-hand"),
     sent: (action) => room.calls.filter((call) => call.action === action).map(({ payload }) => payload),
-    /** 现在画着的全部，不含随机编号。 */
-    screen: () => JSON.stringify([page.data("votes").hidden, text("title"), text("hand"), text("note"), page.data("votes-select").options.map((option) => option.text), page.table.innerHTML]),
+    /** 提名和举手那一条现在写的全部，不含随机编号。 */
+    screen: () => JSON.stringify([page.data("votes").hidden, text("title"), text("hand"), text("note"), page.data("votes-select").options.map((option) => option.text)]),
+    /** 圆桌下面的几个数。 */
+    facts: () => page.table.innerHTML.split("public-board-facts")[1].replace(/<[^>]*>/g, " ").replace(/^[^>]*>|\s+/g, " ").trim(),
   };
 }
 
@@ -1067,7 +1069,7 @@ test("手机：没开放时什么也没有；没坐下的人看得到圆桌上�
   page.room.floor = { ...OPEN, ballot: BALLOT };
   await page.tick();
   assert.equal(page.shown(), false);
-  assert.match(page.table.innerHTML, /1 → 5 号 · 举手中/);
+  assert.match(page.facts(), /当前提名 1 号 → 5 号 举手中 最高/);
 });
 
 test("手机：数据库没有这个功能时没有入口，新函数只试一次，别的照常", async (t) => {
@@ -1546,7 +1548,13 @@ test("换了座位或退出：上一个座位的手和提名不留下；说书�
 test("每个活着的座位看到的一样：手机不知道谁的角色会影响投票，回答里也没有别人的手", async (t) => {
   const floor = { ...OPEN, ballot: { ...BALLOT, up: false, version: 0 } };
   const screens = [];
-  for (const number of [1, 2, 5]) screens.push((await openPhone(t, number, structuredClone(floor))).screen());
+  for (const number of [1, 2, 5]) {
+    const page = await openPhone(t, number, structuredClone(floor));
+    screens.push(page.screen());
+    // 圆桌只由大家都看得到的内容和自己的座位号决定
+    const { renderBoard } = await page.load("routes/board.js");
+    assert.equal(page.table.innerHTML, renderBoard(table, 0, { from: 1, to: 5, state: "open" }, undefined, number));
+  }
   assert.equal(new Set(screens).size, 1);
   assert.doesNotMatch(screens[0], /管家|主人|中毒|醉酒|票数/);
 });
@@ -1650,16 +1658,16 @@ test("手机：举手之前就写明谁看得到；打开时圆桌上标出举�
   const hidden = await openPhone(t, 2, { open: false, ballot }, {});
   assert.equal(hidden.note(), "你没有举手。" + PRIVATE);
   assert.equal((await openPhone(t, 2, { open: false, ballot }, { lines: [] })).note(), "你没有举手。" + PRIVATE, "只是关掉了通知");
-  assert.match(hidden.table.innerHTML, /1 → 5 号 · 举手中</);
+  assert.match(hidden.facts(), /当前提名 1 号 → 5 号 举手中 最高/);
   assert.doesNotMatch(hidden.table.innerHTML, /is-up|>举手</);
 
   const page = await openPhone(t, 2, { open: false, ballot }, { hands: [] });
   assert.equal(page.note(), "你没有举手。大家都看得到谁举了手，现在还没有人。");
-  assert.match(page.table.innerHTML, /1 → 5 号 · 举手中 · 手机举手 0 人</);
+  assert.match(page.facts(), /当前提名 1 号 → 5 号 举手中 · 手机举手 0 人 最高/);
   page.room.live.hands = [1, 4];
   page.realtime.ring(phone.LINE);
   await page.pass(1000);
-  assert.match(page.table.innerHTML, /举手中 · 手机举手 2 人</);
+  assert.match(page.facts(), /举手中 · 手机举手 2 人 最高/);
   assert.equal(page.table.innerHTML.match(/ is-up"/g).length, 2);
   assert.equal(page.table.innerHTML.match(/>举手</g).length, 2);
   assert.equal(page.note(), "你没有举手。大家都看得到谁举了手：1、4 号。");

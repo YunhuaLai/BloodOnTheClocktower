@@ -398,7 +398,7 @@ test("a page that cannot be shown while offline is not reported, and looks the s
 test("a room that cannot be loaded on a player's phone", async (t) => {
   const site = await openSite(t, { url: `/board#${ROOM}`, files: { "rooms/guest.js": null } });
   (await site.load("routes/board.js")).mountBoard(site.app);
-  await site.until(() => site.app.textContent.includes("无法加载房间"));
+  await site.until(() => site.app.innerHTML.includes("无法加载房间"));
   assert.deepEqual(site.sent.map((sent) => [sent.path, sent.stack.split(":")[0]]), [["/board", "scripts/routes/board.js"]]);
   clean(site.sent);
 });

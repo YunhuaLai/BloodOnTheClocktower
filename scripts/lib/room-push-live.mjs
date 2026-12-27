@@ -9,7 +9,7 @@ export const sqlOf = (mark) => docs.match(new RegExp(`<!-- ${mark} -->\\s*\`\`\`
 export const status = (page) => page.locator(".room-guest [role=status], .room-guest p").first();
 export const lobby = (page) => page.locator("dialog [data-lobby]");
 export const waiting = (page) => page.getByRole("heading", { name: "等说书人开始" });
-export const table = (page) => page.locator(".public-board svg");
+export const table = (page) => page.locator(".public-board"); // 圆桌和下面的说明
 
 /** 数这个页面发出去的函数调用。 */
 export function watch(page) {

@@ -24,7 +24,7 @@ test("index.html 里写死的导航图标和外观按钮，和模块画的一字
 const PAGES = {
   "/": ["home", "all"],
   "/notes": ["notes", "tabs"],
-  "/teams": ["teams", "all"],
+  "/teams": ["teams", "tabs"],
   "/profile": ["profile", "tabs"],
   "/board": ["", "none"],
   "/puzzle": ["", "wide"],
@@ -87,6 +87,20 @@ test("自制剧本在板子目录的地址里，手机上整屏显示", async ()
   assert.equal(getSiteNavOf(matchRoute("/roles"), "#studio"), "tabs");
 });
 
+test("组队是一个地址带不同参数：四个标签下面有导航，小队详情、创建和编辑手机上整屏显示", async () => {
+  const [{ TEAM_TABS, getTeamView, matchRoute }, { getSiteNavOf }] = await Promise.all([load("page-routes.js"), load("site-nav.js")]);
+  const teams = matchRoute("/teams");
+  const views = {
+    "": ["all", "tabs"], "?mine": ["mine", "tabs"], "?inbox": ["inbox", "tabs"], "?crews": ["crews", "tabs"], "?id=": ["all", "tabs"], "?utm_source=qr": ["all", "tabs"],
+    "?id=a": ["detail", "wide"], "?id=a&edit": ["edit", "wide"], "?new": ["new", "wide"], "?new&crew=c": ["new", "wide"], "?again=a": ["new", "wide"], "?round=r": ["round", "wide"],
+  };
+  for (const [search, expected] of Object.entries(views)) {
+    assert.deepEqual([getTeamView(search), getSiteNavOf(teams, "", search)], expected, search);
+    assert.equal(TEAM_TABS.includes(expected[0]), expected[1] === "tabs", search);
+  }
+  assert.equal(getSiteNavOf(matchRoute("/"), "", "?id=a"), "all", "别的页面不看这些参数");
+});
+
 test("「我的」下面的几屏手机上整屏显示；主页、编辑资料的弹层和不认识的井号留着底部导航", async () => {
   const [{ matchRoute }, { getSiteNavOf }, { PROFILE_SCREENS, PROFILE_EDIT }, { getPageMeta }] = await Promise.all([
     load("page-routes.js"), load("site-nav.js"), load("profile/screens.js"), load("page-meta.js"),
@@ -101,7 +115,7 @@ test("「我的」下面的几屏手机上整屏显示；主页、编辑资料�
     assert.equal(getSiteNavOf(profile, hash), "tabs", hash);
     assert.equal(getPageMeta(profile, "", hash).title, "我的 · 血染钟楼对局房间", hash);
   }
-  assert.equal(getSiteNavOf(matchRoute("/teams"), "#account"), "all");
+  assert.equal(getSiteNavOf(matchRoute("/teams"), "#account"), "tabs", "别的页面不看井号");
 });
 
 test("显示多少写成 body 的类名，样式按类名收起页头和底部导航", async (t) => {
