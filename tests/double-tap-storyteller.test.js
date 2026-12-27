@@ -8,19 +8,21 @@ const { openGuide } = require("./fixtures/guide-page.js");
 const { openNotesDom } = require("./fixtures/notes-dom.js");
 const { openHost, settle } = require("./fixtures/room-host.js");
 
-const PLACE = { clientX: 40, clientY: 30 };
-
-/** 一根手指：down 按下去，again 是同一处紧接着的第二下，返回它算不算数。 */
+/** 一根手指：down 换一处按下去（上一次换屏的那一处不能替这一次挡着），again 是同一处紧接着的第二下，返回它算不算数。 */
 async function finger(load) {
   const { watchDoubleTaps } = await load("double-tap.js");
   const listeners = {};
   watchDoubleTaps({ addEventListener: (type, listener) => { listeners[type] = listener; } });
+  const place = { clientX: 0, clientY: 30 };
   const event = (gap = 0) => {
-    const result = { ...PLACE, detail: 1, timeStamp: performance.now() + gap, counts: true, preventDefault() {}, stopImmediatePropagation() { result.counts = false; } };
+    const result = { ...place, detail: 1, timeStamp: performance.now() + gap, counts: true, preventDefault() {}, stopImmediatePropagation() { result.counts = false; } };
     return result;
   };
   return {
-    down: () => listeners.pointerdown(event()),
+    down() {
+      place.clientX += 100;
+      listeners.pointerdown(event());
+    },
     again(gap = 150) {
       const second = event(gap);
       listeners.click(second);
