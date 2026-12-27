@@ -8,8 +8,8 @@
 
 - 做每日推理时把手机横过来，圆桌在左边，选中的人说的话和「提交」在右边，不再盖住座位。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
 - 每日推理的页面上写着「每日推理」，不再只有「第几题」；删除好友的按钮直接写着「删除」。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
-- 公共屏幕放在横着的手机上时，圆桌在左边、时间和提名在右边，一屏看得全。
-- 小队详情左上角的返回写着去哪里：从「我的小队」「消息」「车队」进来的，就回到那里。
+- 公共屏幕放在横着的手机上时，圆桌在左边、时间和提名在右边，一屏看得全。[#205](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/205)
+- 小队详情左上角的返回写着去哪里：从「我的小队」「消息」「车队」进来的，就回到那里。[#205](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/205)
 
 **修复**
 
@@ -23,12 +23,12 @@
 - 连点两下「新增提名」只加一条，不再多出一条空的。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
 - 计时器在走时，换到时间线、推理或夜间向导的下一步，开头不会被计时那一条盖住。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
 - 批量删除对局时，确认框写明要删几局；全选以后再搜索，按钮上的数目跟着变。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
-- 「建我的对局」的核对框在每台手机上都一样，旁边的人看不出你收没收到身份；真的没有身份时，建好以后再告诉你。
-- 手机横过来看身份和夜间信息，打开的卡片不会再跑到屏幕外面。
-- 房间里切出去马上又回来，「正在重新连接」不会再多等两秒。
-- 窄屏手机上，圆桌下面的时间、提名和票数不会再折成三行；右上角的 ⋯ 可以按 Esc 收起来。
-- 换了账号以后，组队大厅不再留着上一个人的搜索词和筛选；第一次没打开时，几秒后就会再试。
-- 在「我的小队」点搜索不会再跳到别的页面；创建小队时加了候选剧本，接着按回车不会把它去掉。
+- 「建我的对局」的核对框在每台手机上都一样，旁边的人看不出你收没收到身份；真的没有身份时，建好以后再告诉你。[#205](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/205)
+- 手机横过来看身份和夜间信息，打开的卡片不会再跑到屏幕外面。[#205](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/205)
+- 房间里切出去马上又回来，「正在重新连接」不会再多等两秒。[#205](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/205)
+- 窄屏手机上，圆桌下面的时间、提名和票数不会再折成三行；右上角的 ⋯ 可以按 Esc 收起来。[#205](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/205)
+- 换了账号以后，组队大厅不再留着上一个人的搜索词和筛选；第一次没打开时，几秒后就会再试。[#205](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/205)
+- 在「我的小队」点搜索不会再跳到别的页面；创建小队时加了候选剧本，接着按回车不会把它去掉。[#205](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/205)
 - 「记一条信息」的速记写完按回车就能写入。[#201](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/201)
 - 屏幕矮的手机上，在圆桌点了座位，马上看得到下面的自称、判断和状态。[#201](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/201)
 - 弹层开着时，「最近的修改没有保存到本机」的提示也看得到。[#201](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/201)
