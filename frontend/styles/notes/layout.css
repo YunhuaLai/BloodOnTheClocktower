@@ -429,10 +429,9 @@ button.notes-text-button:hover {
   border-color: var(--red);
 }
 
-/* Panels and dialogs whose controls have no class of their own (速记、待确认、计时、交换座位、假设与方案、房间、复盘 / 历史 / 结算,
-   and some fields of a seat): the look of the page's other fields and buttons instead of the browser's. :where() keeps any
-   class rule stronger. */
-:where(.notes-sheet, .notes-inference-panel, .notes-room, .notes-replay)
+/* Sheets and panels whose controls have no class of their own (速记、待确认、计时、交换座位、假设与方案, and some fields of a
+   seat): the look of the page's other fields and buttons instead of the browser's. :where() keeps any class rule stronger. */
+:where(.notes-sheet, .notes-inference-panel)
   :where(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])) {
   min-height: 46px;
   padding: 8px 12px;
@@ -444,12 +443,12 @@ button.notes-text-button:hover {
   font-size: 16px;
 }
 
-:where(.notes-sheet, .notes-inference-panel, .notes-room, .notes-replay) :where(select, textarea, input):focus-visible {
+:where(.notes-sheet, .notes-inference-panel) :where(select, textarea, input):focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: -1px;
 }
 
-:where(.notes-inference-panel, .notes-room, .notes-replay) :where(button:not([class])) {
+:where(.notes-inference-panel) :where(button:not([class])) {
   min-height: 44px;
   margin-block: 3px;
   padding: 8px 14px;
@@ -457,6 +456,29 @@ button.notes-text-button:hover {
   background: none;
   border: 1px solid var(--muted);
   border-radius: 6px;
+  font-weight: 700;
+}
+
+/* The same for 房间 and 复盘 / 历史 / 结算, which are laid out as before. */
+:where(.notes-room, .notes-replay)
+  :where(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])) {
+  min-height: 44px;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+:where(.notes-room, .notes-replay) :where(button:not([class])) {
+  min-height: 44px;
+  margin-block: 3px;
+  padding: 8px 14px;
+  color: var(--ink);
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+  border-radius: 8px;
   font-weight: 700;
 }
 

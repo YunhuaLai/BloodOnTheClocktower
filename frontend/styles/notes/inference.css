@@ -75,6 +75,23 @@
   font-size: 13px;
 }
 
+/* 历史回放的弹窗里也有座位占比和冲突提示：弹窗自己有边距，字和推理页一样大。 */
+:where(.notes-replay) .notes-analysis-signals {
+  padding-inline: 0;
+}
+
+:where(.notes-replay) .notes-analysis-signals :is(h4, p, ul) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+:where(.notes-replay) .notes-analysis-signals ul {
+  padding-left: 18px;
+  color: inherit;
+}
+
 .notes-inference-panel :is(.notes-suspected-roles, .notes-inference-memo) h2 {
   display: flex;
   flex-wrap: wrap;
@@ -312,7 +329,7 @@
 
 .notes-world-violations,
 .notes-world-conflict li,
-.notes-inference-panel .notes-world-conflict h4 {
+.notes-analysis-signals.notes-world-conflict h4 {
   color: var(--red);
 }
 
@@ -352,6 +369,12 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+@media (max-width: 560px) {
+  .notes-seat-share-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .notes-seat-share-item {
