@@ -73,6 +73,11 @@
   text-align: center;
 }
 
+.team-empty .team-text-button {
+  display: block;
+  margin: 12px auto 0;
+}
+
 /* 列表和说明底下的一句话。 */
 .team-hint {
   padding: 14px 20px;

@@ -8,7 +8,7 @@ const at = (days) => new Date(Date.now() + days * DAY).toISOString();
 const plain = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 
 global.location = { pathname: "/teams", search: "", origin: "https://example.org" };
-global.document = { querySelector: () => null };
+global.document = { hidden: true, querySelector: () => null, addEventListener() {}, removeEventListener() {} }; // hidden：不连实时更新
 global.window = { location, localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, removeEventListener() {} };
 global.fetch = async () => { throw Error("测试里不连网"); };
 
@@ -59,6 +59,27 @@ test("地址决定是哪一页：四个标签有「组队」和标签，别的�
       assert.match(app.innerHTML, /data-op="back" href="\/teams" aria-label="返回组队大厅"/);
       assert.match(app.innerHTML, /data-op="share"[^>]* hidden/, "分享等小队读到了再出现");
     }
+  }
+});
+
+test("没读到的时候也有「刷新」：名单的在底下，单独一个小队的写在那句话下面", async () => {
+  const { mountTeams } = await load("routes/teams.js");
+  for (const [search, isList] of [["", true], ["?crews", true], ["?id=a", false], ["?id=a&edit", false]]) {
+    location.search = search;
+    const parts = {};
+    const page = { isConnected: true, remove() {}, querySelector: (selector) => (parts[selector] ||= { innerHTML: "", querySelector: () => null }) };
+    const app = { innerHTML: "", querySelector: () => page };
+    const close = mountTeams(app, () => {});
+    const frame = app.innerHTML;
+    for (let wait = 0; wait < 200 && !parts[".team-body"].innerHTML; wait += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+    close();
+    const body = parts[".team-body"].innerHTML;
+    if (search === "?crews") {
+      assert.match(body, /登录后组队/, "没登录看不到车队，不会去问");
+    } else {
+      assert.match(body, /加载失败，正在重试/, search);
+    }
+    assert.deepEqual([frame, body].map((html) => html.includes('data-op="reload"')), [isList, !isList], search);
   }
 });
 

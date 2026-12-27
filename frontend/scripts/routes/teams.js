@@ -22,6 +22,7 @@ const TABS = [["all", "/teams", "全部小队"], ["mine", "/teams?mine", "我的
 // 登录在「我的」页顶部；登录后回到当前这一页（列表或某个小队）。
 const login = () => `<a class="primary-link" href="/profile?return=${encodeURIComponent(location.pathname + location.search)}#account" data-link data-keyboard>登录后组队</a>`;
 const renderNote = (text) => `<p class="team-empty">${text}</p>`;
+const RELOAD = '<button type="button" class="team-text-button" data-op="reload">刷新</button>';
 const localTime = (value) => `${dayValue(value)} ${clockText(value)}`;
 // 按着这些键点链接，是在别的标签页或窗口里打开，这一页不动。
 const opensElsewhere = (event) => event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
@@ -49,7 +50,7 @@ function renderFrame(view, signed) {
     <nav class="team-tabs" aria-label="组队">${TABS.map(([name, href, label]) =>
       `<a data-link href="${href}" ${name === view ? 'aria-current="page"' : ""}>${label}${name === "inbox" ? "<span data-unread></span>" : ""}</a>`).join("")}</nav>
     <div class="team-body">${renderNote("正在加载…")}</div>
-    <div class="team-foot">${signed && (view === "all" || view === "mine") ? create("secondary-link") : ""}<button type="button" class="team-text-button" data-op="reload">刷新</button></div>
+    <div class="team-foot">${signed && (view === "all" || view === "mine") ? create("secondary-link") : ""}${RELOAD}</div>
     <div class="team-said" role="status"></div>`;
 }
 
@@ -86,7 +87,8 @@ export function mountTeams(app, navigate) {
     indicator.textContent=failed?"同步延迟，正在重试":mode;
   };
   const off = onNotesSpaceChange(()=>{ if(active) reload(); });
-  const say = text => { root.innerHTML = renderNote(text); };
+  // 名单底下有「刷新」，小队详情的在 ⋯ 里；小队没读到就没有 ⋯，写在这句话下面。
+  const say = text => { root.innerHTML = renderNote(isList ? text : text + RELOAD); };
   const drawDetail = () => {
     page.className="teams is-detail"; // 打开的是编辑，小队却已经不能编辑了：也照详情画
     page.querySelector(".team-head h1")?.remove();
