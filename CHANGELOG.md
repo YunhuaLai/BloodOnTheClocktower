@@ -16,6 +16,7 @@
 
 **修复**
 
+- 说书人在电脑上或横过来的手机上打开「多人房间」时，面板四周不再露出魔典，来扫码的人看不到身份。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
 - 连着看几道往日题以后，按一次返回就能离开；打开没有题的日期，手机上也有返回。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
 - 小屏手机上点开信息多的人，他的座位不会再被下面的内容盖住。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
 - 网络慢时打开每日推理，标题不再中途换一次字体。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
