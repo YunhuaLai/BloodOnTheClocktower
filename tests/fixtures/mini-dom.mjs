@@ -48,6 +48,7 @@ export class MiniElement {
   }
 
   get type() { return this.getAttribute("type") || ""; }
+  set type(value) { this.setAttribute("type", value); }
   get defaultValue() { return this.tag === "textarea" ? this.textContent : this.getAttribute("value") ?? ""; }
   /** 最后一段。文字在 children 里只是字符串，这里包一层，改它的 textContent 就只换掉那一段。 */
   get lastChild() {
@@ -84,16 +85,24 @@ export class MiniElement {
   addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); }
   removeEventListener(type, listener) { this.listeners[type] = (this.listeners[type] || []).filter((each) => each !== listener); }
   dispatch(type) {
-    const event = { type, target: this, preventDefault() {}, stopPropagation() {} };
-    for (let element = this; element; element = element.parent) (element.listeners[type] || []).forEach((listener) => listener(event));
+    const event = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {} };
+    for (let element = this; element; element = element.parent) {
+      element[`on${type}`]?.(event);
+      (element.listeners[type] || []).forEach((listener) => listener(event));
+    }
+    return event;
   }
   /** 点一下。禁用、藏起来的按钮点不到，测试里点它就是写错了。 */
   click() {
     for (let element = this; element; element = element.parent) {
       assert.ok(!element.hidden && !element.disabled, `点不到：${this.tag} ${[...this.attributes].join(" ")}`);
     }
-    this.dispatch("click");
+    const { defaultPrevented } = this.dispatch("click");
+    const fold = this.closest("summary")?.parent; // 折叠是浏览器自己开关的
+    if (fold && !defaultPrevented) fold.open = !fold.open;
   }
+  showModal() { this.open = true; }
+  close() { this.open = false; this.onclose?.({ type: "close", target: this }); }
   focus() { this.page.focused = this; }
   blur() { if (this.page.focused === this) this.page.focused = null; }
   select() {}

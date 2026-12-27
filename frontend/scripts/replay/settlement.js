@@ -13,6 +13,8 @@ import { getSettlementPrefill } from "./settlement-prefill.js";
 
 const details = {reason:"怎么赢的", bluffs:"恶魔伪装", storyteller:"说书人备注", reflection:"个人总结"};
 const sides = {good:"善良",evil:"邪恶","":"未知"};
+// 每一行的阵营也带着 data-side（只为上色），点它是展开那一行。
+const SIDE_BUTTONS = ".settle-sides [data-side]";
 const fields = {initialRole:"初始身份",initialAlignment:"初始阵营",finalRole:"最终身份",finalAlignment:"最终阵营",
   changes:"变化阶段及身份、阵营变化", impairment:"实际醉毒（阶段及原因）"};
 function input(key,label,value = "") {
@@ -93,7 +95,7 @@ function drawSettlement(root, game) {
   const settle = () => cells.forEach(cell => { cell.base = valueOf(cell); });
   /** 三个按钮哪个按下，每一行现在填的身份和阵营。 */
   function paint() {
-    for (const button of root.querySelectorAll("[data-side]")) button.setAttribute("aria-pressed",String(button.dataset.side === root.querySelector('[name="winner"]').value));
+    for (const button of root.querySelectorAll(SIDE_BUTTONS)) button.setAttribute("aria-pressed",String(button.dataset.side === root.querySelector('[name="winner"]').value));
     sections.forEach(box => {
       const {finalRole,finalAlignment} = read(box,{finalRole:1,finalAlignment:1});
       const role = box.querySelector("[data-final-role]"), side = box.querySelector("[data-final-side]");
@@ -128,7 +130,7 @@ function drawSettlement(root, game) {
 
   root.oninput = keepChanges;
   root.onclick = ({target}) => {
-    const button = target.closest?.("[data-side]");
+    const button = target.closest?.(SIDE_BUTTONS);
     if (!button) return;
     root.querySelector('[name="winner"]').value = button.dataset.side;
     keepChanges();
