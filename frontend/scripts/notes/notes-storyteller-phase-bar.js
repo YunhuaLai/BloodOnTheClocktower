@@ -1,12 +1,12 @@
-import { getSettlementLabel } from "../replay/settlement-draft.js";
 import { escapeHtml } from "../utils.js";
 import { formatPhaseLabel } from "./notes-core.js";
 import { getDayRecord, hasDayPublicSummary, resolveDayExecution } from "./notes-day-records.js";
 import { getNightDeathSeats } from "./notes-death.js";
 import { renderVotes } from "../rooms/votes-state.js";
 
-// One tap from the day into the night (and back, for a night without a guide): the same step as the + in
-// the header (advance-phase), placed where the storyteller's thumb is when the phase ends.
+// What stands above the storyteller's seats: the day in a few lines, and what has to be decided about the end of the game.
+// One tap from the day into the night (and back, for a night without a guide) is the same step as › in the bar
+// (advance-phase), placed where the storyteller's thumb is when the phase ends.
 
 function describeDay(game) {
   const record = getDayRecord(game, Number(game.phaseNumber) || 1);
@@ -23,24 +23,52 @@ function describeLastNight(game) {
   return seats.length ? `昨夜死亡：${seats.map((seat) => `${seat}号`).join("、")}` : "昨夜无人死亡";
 }
 
+/** 隐藏私密信息: one tap away on every screen of the storyteller's page. */
+export const renderHideButton = () =>
+  '<button type="button" class="notes-text-button story-hide" data-notes-action="toggle-story-privacy" aria-pressed="false">隐藏私密信息</button>';
+
+const isDay = (game) => game.mode === "storyteller" && game.phaseType === "day" && !game.endedAt;
+
+export const renderNightfallButton = (game) =>
+  `<button type="button" class="notes-dock-button is-main" data-notes-action="begin-night">入夜，进入${escapeHtml(formatPhaseLabel("night", Number(game.phaseNumber) + 1))}</button>`;
+
+export const renderDaybreakButton = (game) =>
+  `<button type="button" class="notes-dock-button is-main" data-notes-action="begin-day">天亮，进入${escapeHtml(formatPhaseLabel("day", game.phaseNumber))}</button>`;
+
+/** What the players have sent from their phones, and the two ways out of the grimoire by day. */
+const renderDayLinks = (game) => `
+  ${renderVotes(game, "note")}
+  <div class="story-phase-links">
+    <button type="button" class="notes-text-button" data-notes-action="switch-tab" data-tab="timeline" data-show="nominations">去记提名</button>
+    ${renderHideButton()}
+  </div>
+`;
+
+/** Above the ring there is room for these only: the seat picked on it has its buttons on the same screen. */
+export const renderDayTop = (game) => `<div class="story-phase-bar is-slim">${renderDayLinks(game)}</div>`;
+
 /**
- * The day in a few lines. For the storyteller's own page (`isOwnPage`) also who died last night, the way to the
- * nominations, and who recovers or is poisoned again at dusk (`ended`, `begun`: notes-storyteller-guide-marks.js); the
- * bar on 时间线 stands under the nominations, and that page is looked at with the players.
+ * The day in a few lines, on the storyteller's own page: who died last night, what today has come to, and who recovers or
+ * is poisoned again at dusk (`ended`, `begun`: notes-storyteller-guide-marks.js). `hasLinks`: with renderDayLinks under it.
  */
-export function renderNightfallBar(game, { isOwnPage = false, ended = "", begun = "" } = {}) {
-  if (game.mode !== "storyteller" || game.phaseType !== "day" || game.endedAt) {
-    return "";
-  }
-  const night = formatPhaseLabel("night", Number(game.phaseNumber) + 1);
+export function renderDayStrip(game, { ended = "", begun = "", hasLinks = true } = {}) {
+  if (!isDay(game)) return "";
   return `
     <section class="story-phase-bar" data-story-day>
-      <p>${isOwnPage ? `<strong>${escapeHtml(describeLastNight(game))}</strong>` : ""}<strong>${escapeHtml(describeDay(game))}</strong><span>入夜前核对处决、死亡和状态到期。</span>${ended ? `<span>入夜时恢复：${escapeHtml(ended)}</span>` : ""}${begun ? `<span>入夜时重新生效：${escapeHtml(begun)}</span>` : ""}</p>
+      <p><strong>${escapeHtml(describeLastNight(game))}</strong><strong>${escapeHtml(describeDay(game))}</strong><span>入夜前核对处决、死亡和状态到期。</span>${ended ? `<span>入夜时恢复：${escapeHtml(ended)}</span>` : ""}${begun ? `<span>入夜时重新生效：${escapeHtml(begun)}</span>` : ""}</p>
+      ${hasLinks ? renderDayLinks(game) : ""}
+    </section>
+  `;
+}
+
+/** And under the nominations of 时间线, a page that is looked at with the players: only what is public. */
+export function renderNightfallBar(game) {
+  if (!isDay(game)) return "";
+  return `
+    <section class="story-phase-bar" data-story-day>
+      <p><strong>${escapeHtml(describeDay(game))}</strong><span>入夜前核对处决、死亡和状态到期。</span></p>
       ${renderVotes(game, "note")}
-      <div class="story-phase-actions">
-        ${isOwnPage ? '<button type="button" class="secondary-link" data-notes-action="switch-tab" data-tab="timeline" data-show="nominations">去记提名</button>' : ""}
-        <button type="button" class="primary-link" data-notes-action="begin-night">入夜 · 进入${escapeHtml(night)}</button>
-      </div>
+      <div class="story-phase-actions">${renderNightfallButton(game)}</div>
     </section>
   `;
 }
@@ -56,7 +84,7 @@ export function renderEndingHint(ending, { role = null, heirs = [] } = {}) {
     : heirs.length ? "" : "如果有人接任恶魔，先在下面改他的真实身份。";
   const notes = [ending.note, ...heirs.map(({ note }) => `${note}。`)].filter(Boolean);
   return `
-    <section class="story-phase-bar story-ending-hint" data-story-ending>
+    <section class="story-phase-bar is-notice" data-story-ending>
       <p><strong>${escapeHtml(ending.title)}</strong>${notes.map((note) => `<span>${escapeHtml(note)}</span>`).join("")}<span>${escapeHtml(successor)}有能力会改变胜负时，可以忽略。</span></p>
       <div class="story-phase-actions">
         <button type="button" class="secondary-link" data-notes-action="ignore-ending" data-ending="${escapeHtml(ending.key)}">忽略</button>
@@ -70,7 +98,7 @@ export function renderEndingHint(ending, { role = null, heirs = [] } = {}) {
 /** In the place of that hint, once somebody has taken over by its button: the way back. */
 export function renderHeirBar({ player, role, former }) {
   return `
-    <section class="story-phase-bar" data-story-heir>
+    <section class="story-phase-bar is-notice" data-story-heir>
       <p><strong>${escapeHtml(`${player.seat}号 ${former.name}接任${role.name}`)}</strong><span>真实身份已改好，阵营不变，记得告诉他。</span></p>
       <div class="story-phase-actions">
         <button type="button" class="secondary-link" data-notes-action="heir-succeed" data-player-id="${escapeHtml(player.id)}">撤回</button>
@@ -79,25 +107,20 @@ export function renderHeirBar({ player, role, former }) {
   `;
 }
 
-/** What comes next once the game is over, in the place of 入夜 and 天亮. */
-export function renderEndedBar(game) {
-  return `
-    <section class="story-phase-bar" data-story-ended>
-      <p><strong>对局已结束</strong><span>在赛后结算里核对胜方和每个人的身份，保存后才计入统计。</span></p>
-      <div class="story-phase-actions">
-        <button type="button" class="secondary-link" data-notes-action="game-end">继续对局</button>
-        <button type="button" class="primary-link" data-notes-action="settlement">${getSettlementLabel(game)}</button>
-      </div>
-    </section>
-  `;
-}
+/** What comes next once the game is over; its buttons are at the foot of the screen (notes-storyteller-dock.js). */
+export const renderEndedBar = ({ isWide = false } = {}) => `
+  <section class="story-phase-bar" data-story-ended>
+    <p><strong>对局已结束</strong><span>在赛后结算里核对胜方和每个人的身份，保存后才计入统计。</span></p>
+    ${isWide ? "" : `<div class="story-phase-links">${renderHideButton()}</div>`}
+  </section>
+`;
 
-/** `isQuiet`: the characters are still being chosen, so the day is not what comes next. */
-export function renderDaybreakBar(game, { isQuiet = false } = {}) {
-  return `
-    <section class="story-phase-bar">
-      <p><span>天亮前核对死亡和状态到期。</span></p>
-      <button type="button" class="${isQuiet ? "secondary-link" : "primary-link"}" data-notes-action="begin-day">天亮 · 进入${escapeHtml(formatPhaseLabel("day", game.phaseNumber))}</button>
-    </section>
-  `;
-}
+/** A night without a guide. `isQuiet`: the characters are still being chosen, so the day is not what comes next. */
+export const renderDaybreakBar = (game, { isQuiet = false, isWide = false } = {}) => `
+  <section class="story-phase-bar">
+    <p><span>天亮前核对死亡和状态到期。</span></p>
+    ${isQuiet
+      ? `<button type="button" class="secondary-link" data-notes-action="begin-day">天亮，进入${escapeHtml(formatPhaseLabel("day", game.phaseNumber))}</button>`
+      : isWide ? "" : `<div class="story-phase-links">${renderHideButton()}</div>`}
+  </section>
+`;

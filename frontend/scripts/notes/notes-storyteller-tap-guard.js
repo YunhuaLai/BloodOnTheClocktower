@@ -21,6 +21,6 @@ export function isScreenSettling() {
 /** Going back several steps in quick taps loses nothing, so 上一步 after 上一步 always counts. */
 export function isRepeatedTap(button) {
   return isScreenSettling()
-    && Boolean(button.closest?.("[data-guide], .story-phase-bar"))
+    && Boolean(button.closest?.("[data-guide], .story-phase-bar, .story-dock"))
     && !(changedByBack && button.matches?.(BACK_BUTTON));
 }
