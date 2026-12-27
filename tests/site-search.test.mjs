@@ -63,7 +63,9 @@ function openBox(place) {
   const find = (selector) => box.querySelector(selector);
   return {
     box, input, find,
-    focus: () => fire("focusin", input),
+    focus() { input.focus(); fire("focusin", input); },
+    // 点页面上别的地方。
+    leave() { fire("pointerdown", page.app.querySelector("h1")); input.blur(); },
     async type(text, more) {
       input.value = text;
       fire("input", input, more);
@@ -72,6 +74,17 @@ function openBox(place) {
       pending = null;
       await settle();
       return isWaiting;
+    },
+    // 打了字，还没等到结果就走了。
+    async typeAndLeave(text) {
+      this.focus();
+      input.value = text;
+      fire("input", input);
+      pending();
+      const wasOpen = this.isOpen();
+      this.leave();
+      await settle();
+      return wasOpen;
     },
     key: (key, target = input, more) => fire("keydown", target, { key, ...more }),
     isOpen: () => !find(".site-search-panel").hidden,
@@ -100,6 +113,8 @@ test("点进搜索框才取资料；没取到时说明并给重试", async (t) =
   await home.type("占卜师");
   assert.equal(home.status(), "资料没能加载，可能是网络断开了。");
   assert.equal(home.find("[data-search-retry]").textContent, "重试");
+  assert.equal(await header.typeAndLeave("占卜师"), true);
+  assert.equal(header.isOpen(), false, "已经点到别处，没取到也不弹出来");
 
   isOnline = true;
   release = () => {};
@@ -192,11 +207,49 @@ test("键盘：上下键走结果，回车打开第一个，Esc 清空", async (
   assert.deepEqual([header.input.value, header.isOpen()], ["", false]);
 });
 
+test("宽屏上没等到结果就点到别处：取到了也不弹出来，点回来才有", async () => {
+  const load = (isLoaded) => { state.catalog.bootstrapLoaded = isLoaded; };
+  load(false);
+  assert.equal(await header.typeAndLeave("占卜师"), true, "点开时写着正在加载");
+  assert.equal(header.isOpen(), false);
+
+  // 刚打完字、还没开始找就走了；拼音是在走的时候才上屏的。
+  load(true);
+  header.focus();
+  fire("input", header.input);
+  header.leave();
+  fire("compositionend", header.input);
+  pending();
+  await settle();
+  assert.equal(header.isOpen(), false);
+
+  header.focus();
+  await settle();
+  assert.equal(header.isOpen(), true);
+  // 点的地方没有拿走焦点：接着打字还是有结果。
+  fire("pointerdown", page.app.querySelector("h1"));
+  assert.equal(header.isOpen(), false);
+  await header.type("白天");
+  assert.equal(header.status(), "找到 1 个术语");
+  closeSiteSearch();
+
+  // 手机上回车是收起键盘看结果，不算走开。
+  load(false);
+  home.input.value = "占卜师";
+  home.focus();
+  home.key("Enter");
+  home.leave();
+  await settle();
+  load(true);
+  assert.equal(home.status(), "找到 8 个角色、1 个板子、1 个术语");
+});
+
 test("宽屏的结果是下拉的：点到别处或换了页就收起；手机上搜索时搜索框移到最上面，回车收起键盘", async () => {
+  header.focus();
   await header.type("占卜师");
   fire("pointerdown", header.links()[0]);
   assert.equal(header.isOpen(), true, "点的是结果");
-  fire("pointerdown", page.app.querySelector("h1"));
+  header.leave();
   assert.deepEqual([header.isOpen(), header.input.value], [false, "占卜师"], "字留着");
   header.focus();
   await settle();
@@ -207,7 +260,6 @@ test("宽屏的结果是下拉的：点到别处或换了页就收起；手机�
   const { scrolled } = home.box;
   home.input.value = "";
   home.focus();
-  home.input.focus();
   assert.equal(home.box.scrolled, scrolled + 1);
   assert.ok(home.box.classList.contains("is-open"));
   home.key("Enter");

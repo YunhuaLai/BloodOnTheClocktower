@@ -108,6 +108,14 @@ function setPanel(box, { status = "", isMessage = true, results = "" }) {
 
 const closePanel = (box) => setPanel(box, {});
 
+// 宽屏上点到或走到别处：下拉的结果收起来，还在等的也不再弹出来，回到搜索框里才重新打开。
+let leftBox = null;
+
+function leave(box) {
+  leftBox = box;
+  closePanel(box);
+}
+
 function showResults(box, text) {
   const groups = searchCatalog(text);
   setPanel(box, groups.length
@@ -116,7 +124,7 @@ function showResults(box, text) {
 }
 
 async function update(box) {
-  const typed = () => inputOf(box).value.trim();
+  const typed = () => (box === leftBox ? "" : inputOf(box).value.trim());
   if (!typed()) {
     closePanel(box);
     return;
@@ -136,7 +144,7 @@ async function update(box) {
       return;
     }
   }
-  // 等的时候可能又打了字，或者已经清空、离开了这一页。
+  // 等的时候可能又打了字，或者已经清空、去了别处、换了页。
   if (typed()) showResults(box, typed());
   else closePanel(box);
 }
@@ -145,7 +153,10 @@ let typingTimer = null;
 
 function updateSoon(box) {
   window.clearTimeout(typingTimer);
-  typingTimer = window.setTimeout(() => update(box), TYPING_PAUSE_MS);
+  typingTimer = window.setTimeout(() => {
+    if (document.activeElement === inputOf(box)) leftBox = null; // 点的地方没有拿走焦点，他接着在打字
+    void update(box);
+  }, TYPING_PAUSE_MS);
 }
 
 // 手机上键盘占掉半个屏幕：搜索时把搜索框移到最上面，结果才有地方。样式让它这时至少占一屏，不然下面不够长，移不上去。
@@ -216,8 +227,9 @@ export function initSiteSearch() {
   document.addEventListener("focusin", (event) => {
     const box = getBox(event.target);
     const header = getHeaderBox();
-    if (header && header !== box) closePanel(header); // 去了页面上别的地方，下拉的结果收起来
+    if (header && header !== box) leave(header);
     if (!box || event.target !== inputOf(box)) return;
+    leftBox = null;
     loadBootstrapCatalog().catch(() => {}); // 先取着；没取到，打了字再说
     if (isPhoneBox(box)) openOnPhone(box);
     if (event.target.value.trim()) void update(box);
@@ -228,7 +240,7 @@ export function initSiteSearch() {
   });
   document.addEventListener("pointerdown", (event) => {
     const header = getHeaderBox();
-    if (header && !header.contains(event.target)) closePanel(header);
+    if (header && !header.contains(event.target)) leave(header);
   });
 
   // 在路由之前：它听的也是 document 上的点按，点下去就换页了。
