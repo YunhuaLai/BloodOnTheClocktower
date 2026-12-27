@@ -12,8 +12,8 @@
 - 一个搜索框同时搜角色、板子和术语：手机上在首页，电脑上每一页的页头都有。[#194](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/194)
 - 板子页的首夜和其他夜晚，每个角色后面都写着说书人要做什么。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 - 角色页和板子页的右上角可以收藏，和目录里是同一份；术语目录可以搜索。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
-- 对局列表可以搜索：按局名、剧本和玩家名字找。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
-- 对局页加「记一条信息」：选谁说的、哪一晚，直接填他的技能结果；速记和文字记录也在这里。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
+- 对局列表可以搜索：按局名、剧本和玩家名字找。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
+- 对局页加「记一条信息」：选谁说的、哪一晚，直接填他的技能结果；速记和文字记录也在这里。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
 
 **改进**
 
@@ -27,11 +27,11 @@
 - 自制剧本单独成了一屏，从板子目录最下面进；存过的版本和发出去的链接照常能打开。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 - 板子目录改用小张的配图，手机上打开时要下载的图不到原来的一半。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 - 打开不存在的网址时，是一面停在四点零四分的钟，下面可以直接去首页、角色、板子和术语。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
-- 对局页顶上收成一行：返回、撤销、阶段、防窥和「更多」。重做、计时器、待确认、剧本、分享、结束对局等都在「更多」里，座位一打开就看得到。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
-- 玩家的列表和圆桌重新排过：列表每一行直接改自称、醉/毒、状态和判断，点座位看全部记录；圆桌最多排 20 个座位，点座位在下面直接改。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
-- 座位里的判断、状态和醉/毒一下就能选中，不用一个个点过去。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
-- 对局大厅改成一行一局，创建对局用圆盘选人数和自己的座位。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
-- 电脑上的对局页分成列表、圆桌、时间线和推理三栏。[#PRNUM](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/PRNUM)
+- 对局页顶上收成一行：返回、撤销、阶段、防窥和「更多」。重做、计时器、待确认、剧本、分享、结束对局等都在「更多」里，座位一打开就看得到。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
+- 玩家的列表和圆桌重新排过：列表每一行直接改自称、醉/毒、状态和判断，点座位看全部记录；圆桌最多排 20 个座位，点座位在下面直接改。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
+- 座位里的判断、状态和醉/毒一下就能选中，不用一个个点过去。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
+- 对局大厅改成一行一局，创建对局用圆盘选人数和自己的座位。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
+- 电脑上的对局页分成列表、圆桌、时间线和推理三栏。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
 
 **修复**
 
