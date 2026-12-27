@@ -89,6 +89,11 @@ dialog:is(.room-panel, .room-send)::backdrop {
   border-color: var(--gold);
 }
 
+:is(.room-panel, .room-send) button {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
 :is(.room-panel, .room-send) button.is-main:not(:disabled) {
   color: var(--on-gold);
   background: var(--gold);
