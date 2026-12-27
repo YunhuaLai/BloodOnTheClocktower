@@ -304,6 +304,29 @@ test("?game= 直接打开的对局：返回先到列表，再回来时的那一�
   assert.equal(page.location.pathname, "/");
 });
 
+test("第一眼按网址定的导航，和画出来的一致；要打开的对局不在时是大厅，导航都在", async (t) => {
+  const page = await openPage(t);
+  const game = page.addGame("一局");
+  const { getSiteNavClasses, getSiteNavOf, setSiteNav } = await page.load("site-nav.js");
+  const classes = new Set();
+  document.body.classList = { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) };
+  const lobby = ["hide-site-header"];
+  const own = ["hide-site-chrome"];
+  for (const [search, first, drawn] of [
+    ["", lobby, lobby], ["?import=1", lobby, lobby],
+    [`?game=${game.id}`, own, own], ["?create=1", own, own], ["?share=not-a-token", own, own],
+    ["?game=not-here", own, lobby],
+  ]) {
+    const shown = getSiteNavOf({ page: "notes" }, "", search);
+    assert.deepEqual(getSiteNavClasses(shown), first, search);
+    page.state.notes.ui.screen = "home"; // 刚打开的网页，不是接着上一屏
+    setSiteNav(shown); // router.js，资料来之前
+    await page.visit(`/notes${search}`);
+    assert.deepEqual([...classes], drawn, search);
+    await page.visit("/");
+  }
+});
+
 test("?share= 的预览不加历史记录，令牌只在它自己的地址里；返回就离开", async (t) => {
   const page = await openPage(t);
   page.addGame("一局");

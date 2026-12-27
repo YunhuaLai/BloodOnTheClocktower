@@ -450,8 +450,22 @@ test("how much of the header shows, and which entry is lit, is on the page befor
   }
   assert.deepEqual(await read("/"), ["", "home"]);
   assert.deepEqual(await read("/notes"), ['class="hide-site-header"', "notes"]);
+  for (const search of ["?game=SECRET", "?create=1", "?share=SECRET"]) {
+    assert.deepEqual(await read(`/notes${search}`), ['class="hide-site-chrome"', "notes"], search);
+  }
   assert.deepEqual(await read("/puzzle"), ['class="hide-site-tabs"']);
   assert.deepEqual(await read("/no-such-page"), ['class="hide-site-header"']);
+});
+
+test("a game opened from its address, the form and a shared game have their way back before any script has run", async () => {
+  for (const search of ["?game=SECRET&panel=share", "?create=1&script=SECRET", "?share=SECRET"]) {
+    const { text } = await get(`/notes${search}`);
+    assert.match(readApp(text), /^<main id="app">\s*<header [^>]*>\s*<div [^>]*><a [^>]*href="\/notes" aria-label="返回对局列表">[^]*正在加载资料…/, search);
+    assert.ok(!text.includes("SECRET"), "what the address names stays in the address");
+  }
+  for (const address of ["/notes", "/notes?import=1", "/", "/roles?game=SECRET", "/board"]) {
+    assert.equal(readApp((await get(address)).text), '<main id="app">', address);
+  }
 });
 
 // --- the browser's side ---------------------------------------------------------------------------
@@ -759,6 +773,51 @@ test("the offline copy of the shell, and a page meant for another address, are d
     router.startApp();
     assert.deepEqual([location.pathname, location.search, location.hash], ["/profile", "", "#account"]);
     await until(() => app.innerHTML === "page:profile");
+  });
+});
+
+test("a game opened from its address has no navigation from the start; when the page does not come, all of it is there", async (t) => {
+  const open = async (t, search, respond) => {
+    const page = await openBrowser(t, { pathname: "/notes", search, respond });
+    const hidden = new Set();
+    document.body.classList.toggle = (name, on) => name.startsWith("hide-") && (on ? hidden.add(name) : hidden.delete(name));
+    return { ...page, hidden: () => [...hidden], start: () => page.router.startApp() };
+  };
+  const back = /href="\/notes" aria-label="返回对局列表"/;
+
+  await t.test("until it is drawn", async (t) => {
+    const { app, hidden, start } = await open(t, "?game=g1", () => emptyCatalog);
+    start();
+    assert.deepEqual(hidden(), ["hide-site-chrome"]);
+    assert.match(app.innerHTML, back);
+    await until(() => app.innerHTML === "page:notes");
+  });
+  await t.test("the list of games", async (t) => {
+    const { app, hidden, start } = await open(t, "", () => emptyCatalog);
+    start();
+    assert.deepEqual(hidden(), ["hide-site-header"]);
+    assert.doesNotMatch(app.innerHTML, back);
+    await until(() => app.innerHTML === "page:notes");
+  });
+  await t.test("no data", async (t) => {
+    const { app, hidden, load, start } = await open(t, "?game=g1");
+    await load("routes/notes.js");
+    global.fetch = () => new Promise((resolve) => setTimeout(resolve, 50, { ok: false, status: 503 }));
+    start();
+    assert.deepEqual(hidden(), ["hide-site-chrome"]);
+    await until(() => /加载失败/.test(app.innerHTML));
+    assert.deepEqual(hidden(), []);
+  });
+  await t.test("no script for the page", async (t) => {
+    const { app, hidden, start } = await open(t, "?game=g1", () => emptyCatalog);
+    const file = path.join(copy, "routes", "notes.js");
+    const stub = fs.readFileSync(file);
+    t.after(() => fs.writeFileSync(file, stub));
+    fs.writeFileSync(file, 'throw new Error("not there");');
+    start();
+    assert.deepEqual(hidden(), ["hide-site-chrome"]);
+    await until(() => /对局页面没能打开/.test(app.innerHTML));
+    assert.deepEqual(hidden(), []);
   });
 });
 

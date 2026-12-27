@@ -32,7 +32,7 @@ import { getPageMeta } from "./page-meta.js";
 import { LEGAL_PAGES, isStudioHash, matchRoute } from "./page-routes.js";
 import { applyView, readView, redrawInPlace, toggleRoleBox } from "./redraw-in-place.js";
 import { watchScriptImages } from "./script-image.js";
-import { getNavSection, getSiteNavOf, renderWikiTabs, setSiteNav, syncNavCurrent } from "./site-nav.js";
+import { getNavSection, getSiteNavOf, renderPageLoading, setSiteNav, syncNavCurrent } from "./site-nav.js";
 import { closeSiteSearch, initSiteSearch } from "./site-search.js";
 import { app, state } from "./state.js";
 import { holdKeyboard, releaseKeyboard } from "./keyboard-proxy.js";
@@ -421,13 +421,11 @@ function keepServerPage() {
 
 async function loadInitialCatalog() {
   if (!keepServerPage()) {
-    const { page } = matchRoute(window.location.pathname);
-    app.innerHTML = `
-      ${["roles", "scripts", "terms"].includes(page) && !isStudioHash(window.location.hash) ? renderWikiTabs(page) : ""}
-      <section class="section" aria-live="polite" aria-busy="true">
-        <div class="empty-state">正在加载资料…</div>
-      </section>
-    `;
+    const route = matchRoute(window.location.pathname);
+    const { hash, search } = window.location;
+    // As the server has sent it already, but for the shell that the Service Worker keeps: that one has the whole navigation.
+    setSiteNav(getSiteNavOf(route, hash, search));
+    app.innerHTML = renderPageLoading(route, hash, search);
     try {
       await renderRoute();
     } catch (error) {

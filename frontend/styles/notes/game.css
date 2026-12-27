@@ -723,6 +723,14 @@
   }
 }
 
+/* 还在加载的一局（site-nav.js）：返回在它画出来以后的位置。 */
+@media (min-width: 1200px) {
+  .notes-game-bar.is-loading .notes-game-bar-line {
+    min-height: 64px;
+    padding: 8px 16px;
+  }
+}
+
 /* 宽屏：顶栏写得下局名和按钮上的字 */
 .notes-game-bar.is-wide .notes-game-bar-line {
   display: grid;

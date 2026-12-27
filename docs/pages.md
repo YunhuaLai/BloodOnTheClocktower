@@ -8,7 +8,7 @@
 - 服务端和浏览器用同一份前端模块（Node 端用 `import()` 加载），改一处两边都变：`frontend/scripts/page-routes.js` 是**唯一的路由表**（`router.js` 按它画页面，服务端对表里没有的地址返回 404）
 - `page-meta.js` 是标题、简介、`canonical`、`noindex`
 - `catalog-details.js` 的 `buildDetailPage` 返回详情页的 `{ html, meta }`。
-- `site-nav.js` 说明这一页显示多少页头和导航、亮哪一项，服务端直接写进 `<body>` 的类和 `aria-current`，第一眼就对，不等脚本。
+- `site-nav.js` 说明这一页显示多少页头和导航、亮哪一项，服务端直接写进 `<body>` 的类和 `aria-current`，第一眼就对，不等脚本。网址要打开一局对局、创建对局或收到的对局时（`page-routes.js` 的 `isNotesScreen`），`#app` 里先写好返回和「正在加载资料…」（`renderPageLoading`，浏览器用同一份）；那个返回是普通链接，脚本没取到也走得出去
 - 这四个文件和它们引用的模块**在导入时和生成页面时不能碰 DOM 或 `state`**
 - 上面这些都不写进 Service Worker 存的那份空壳：断网时每个地址打开的都是它
 - 新增页面：在 `PAGE_ROUTES` 加一条、在 `page-meta.js` 的 `PAGES` 写标题和简介、在 `router.js` 的 `drawRoute` 画出来。不要在页面里直接写 `document.title`（对局页除外，它的标题随屏幕变），否则切换页面后头部对不上
@@ -25,7 +25,7 @@
 - 五项：首页、百科、对局、组队、我的，写在 `index.html`。宽屏在页头里，右边是搜索框和外观；手机上（≤720px）固定在屏幕底部，页头只剩站名和外观。样式在 `base.css`
 - 图标、搜索框和外观按钮在 `index.html` 里写死，和 `icons.js`、`renderSiteSearch`、`renderThemeToggle` 画的一字不差，由 `tests/site-nav.test.js`、`tests/site-search.test.mjs` 对照
 - 亮哪一项看 `site-nav.js` 的 `getNavSection`。「百科」没有自己的网址，指向 `/roles`，角色、板子、术语的目录和详情页都算它；三个目录页顶上用 `renderWikiTabs` 互相切换
-- 一页显示多少由 `getSiteNavOf` 定，有五种。没有页头或导航的页面要有自己的返回。新增页面时想好属于哪一种，写进 `getSiteNavOf` 和 `tests/site-nav.test.js` 的表；对局页画出来才知道，由 `renderNotesPage` 调 `setSiteNav`
+- 一页显示多少由 `getSiteNavOf` 定，有五种。没有页头或导航的页面要有自己的返回。新增页面时想好属于哪一种，写进 `getSiteNavOf` 和 `tests/site-nav.test.js` 的表；对局页先按网址定，画出来再由 `renderNotesPage` 设一次：要打开的那一局可能不在，落回大厅时导航要回来
 
   | 名字 | 手机上 | 宽屏上 | 哪些页面 |
   | --- | --- | --- | --- |

@@ -38,6 +38,7 @@
 - 玩家对局里，自称换成别的角色、清空或撤回以后再改回来，他之前每晚的记录会跟着回来，推理和回放也读得到。[#189](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/189)
 - 页头的搜索框，改完字马上按回车，打开的是新搜的第一条，不再是上一次的结果；资料还没加载完时，等加载完再打开。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 - 更新标题字体以后，设备上存着的旧字体会删掉，不再一直占着地方。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
+- 直接打开一局对局、创建对局或别人分享的对局时，页头和底部导航不再先闪一下；网慢时先看到的是返回和「正在加载资料」。[#198](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/198)
 
 ## 2026-12-26
 

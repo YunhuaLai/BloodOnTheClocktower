@@ -41,6 +41,7 @@
 ## 页头和导航
 
 - 只有对局列表显示站点的导航（手机上页头那一行让给它自己的标题和搜索）；对局里面、遮挡笔记、创建对局和收到的对局都不显示，由 `renderNotesPage` 每次画的时候设（`setSiteNav`，见 `docs/pages.md`）。这些画面要有自己的返回
+- 直接用网址打开时，画出来之前按 `page-routes.js` 的 `isNotesScreen` 定，不然导航会先闪一下。新加一种用网址打开的画面，写进 `isNotesScreen` 和 `tests/notes-back.test.js` 的表
 
 ## 弹层和返回键
 
