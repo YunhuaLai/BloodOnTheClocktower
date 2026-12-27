@@ -8,7 +8,7 @@ import {
   loadHomeCatalog,
   prefetchCatalogDetail,
 } from "./catalog-data.js";
-import { renderHome } from "./catalog-home.js";
+import { renderHome, toggleHomeRules } from "./catalog-home.js";
 import {
   renderRoleIndex,
   renderRoles,
@@ -435,6 +435,8 @@ document.addEventListener("click", (event) => {
     state.roleScope = state.roleScope === "all" ? "published" : "all";
     resetRoleRenderLimit();
     renderRoles();
+  } else if (button.dataset.catalogAction === "toggle-home-rules") {
+    toggleHomeRules(button);
   }
 });
 

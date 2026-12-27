@@ -1,37 +1,16 @@
-import { abilityBlock, compactListLinks, detailBlock, getJinxesForScript, getJinxRequiredRoleIds, getJinxRoleLabel, getJinxesForRole, getRoleById, getRoleOverview, getScriptById, getScriptRoleIds, getScriptsForRole, getTermById, renderKeywordLinks, sortScriptRoles } from "./catalog-helpers.js";
+import { abilityBlock, cleanText, compactListLinks, detailBlock, getJinxesForScript, getJinxRequiredRoleIds, getJinxRoleLabel, getJinxesForRole, getMeaningfulText, getRoleById, getRoleOverview, getScriptById, getScriptEyebrow, getScriptRoleIds, getScriptsForRole, getTermById, lineBreakTagPattern, renderKeywordLinks, sortScriptRoles } from "./catalog-helpers.js";
 import { getRoleScriptSummary, isPublishedScript, isRoleInPublishedScript } from "./catalog-indexes.js";
 import { setPageMeta } from "./page-head.js";
 import { NOT_FOUND_META, createItemMeta, getLoadErrorMeta } from "./page-meta.js";
 import { detailPath, matchRoute } from "./page-routes.js";
 import { getEnglishDisplayName, getNightActions } from "./role-texts.js";
 import { renderScriptImage } from "./script-image.js";
-import { app, roleTypeOrder, state, typeDescriptions, typeLabels } from "./state.js";
+import { app, roleTypeOrder, state, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
 const scriptRoleGroupTypes = ["townsfolk", "outsider", "minion", "demon", "traveller", "fabled", "token"];
-const lineBreakTagPattern = /(?:<br\s*\/?>\s*)+/gi;
 // A role's 所属剧本 panel lists this many scripts; the rest sit behind a 展开.
 const roleScriptListLimit = 8;
-
-function cleanText(value) {
-  if (value === undefined || value === null) {
-    return "";
-  }
-
-  if (typeof value === "object") {
-    return Object.entries(value)
-      .map(([key, nestedValue]) => {
-        const text = cleanText(nestedValue);
-        return text ? `${key}: ${text}` : "";
-      })
-      .filter(Boolean)
-      .join("；");
-  }
-
-  // Imported script texts carry literal "<br>" line breaks; escaped, they would show up as tags.
-  const text = String(value).replace(lineBreakTagPattern, " ").replace(/\s+/g, " ").trim();
-  return text && text !== "undefined" && text !== "null" && !text.startsWith("这里填写") ? text : "";
-}
 
 // One entry per paragraph of a text that uses "<br>" for its line breaks.
 function splitParagraphs(value) {
@@ -66,80 +45,23 @@ function getTypeCountText(roles) {
     .join(" / ");
 }
 
-function getScriptOverview(script, roles) {
-  const detailOverview = cleanText(script.detail?.overview);
-  if (detailOverview) {
-    return detailOverview;
-  }
-
-  const summary = cleanText(script.text) || cleanText(script.description);
-  if (summary) {
-    return summary;
-  }
-
+// For <head> only: a script without an introduction still needs a description for search engines and link previews.
+// On the page it would repeat the role sheet right below.
+function describeScriptRoles(script, roles) {
   const typeCountText = getTypeCountText(roles);
   const roleNames = roles.slice(0, 4).map((role) => role.name).join("、");
-  return `《${script.name}》收录${roles.length}个已录入角色${typeCountText ? `，包括${typeCountText}` : ""}。${roleNames ? `它围绕${roleNames}等角色的能力互动展开，适合先按角色表和夜晚顺序把整体结构读清楚。` : "它适合先按角色表和夜晚顺序把整体结构读清楚。"}`;
+  return `《${script.name}》收录 ${roles.length} 个角色${typeCountText ? `：${typeCountText}` : ""}。${roleNames ? `有${roleNames}等。` : ""}`;
 }
 
-function getCoreExperience(script, roles) {
-  const playStyle = asTextList(script.detail?.playStyle);
-  if (playStyle.length) {
-    return playStyle;
-  }
-
-  const typeCountText = getTypeCountText(roles);
-  return [
-    `这张剧本的核心体验来自${typeCountText || `${roles.length}个角色`}之间的互证与干扰：先看信息链如何形成，再判断醉酒、中毒、配置变化或邪恶伪装是否解释得通。`,
-  ];
-}
-
-function isSpecialRole(role) {
-  const ability = cleanText(role.ability || role.summary);
-  return (
-    role.type === "fabled" ||
-    role.type === "token" ||
-    role.type === "traveller" ||
-    role.type === "traveler" ||
-    /\[[^\]]+\]/.test(ability) ||
-    /疯狂|变成|阵营|复活|不会死亡|不能死亡|额外|互认|错误信息/.test(ability)
-  );
-}
-
-function uniqueValues(values) {
-  return Array.from(new Set(values.filter(Boolean)));
-}
-
-function getSpecialSummary(script, roles) {
-  const fabledRoles = roles.filter((role) => role.type === "fabled");
-  const travellerRoles = roles.filter((role) => role.type === "traveller" || role.type === "traveler");
-  const tokenRoles = roles.filter((role) => role.type === "token");
-  const specialRoles = uniqueValues([
-    ...fabledRoles.map((role) => role.name),
-    ...travellerRoles.map((role) => role.name),
-    ...tokenRoles.map((role) => role.name),
-    ...roles.filter(isSpecialRole).map((role) => role.name),
-  ]).slice(0, 7);
-  const lines = [];
-
-  if (specialRoles.length) {
-    lines.push(`特殊关注：${specialRoles.join("、")}。这些角色可能影响配置、阵营、死亡、信息可靠性或开局说明。`);
-  }
-
-  if (fabledRoles.length) {
-    lines.push(`传奇角色：${fabledRoles.map((role) => role.name).join("、")}；开局前最好先说明它们如何改变规则边界。`);
-  } else if (!specialRoles.length) {
-    lines.push("本剧本没有单独列出的传奇角色；重点放在常规角色能力之间的互证、污染和伪装空间。");
-  }
-
-  const additionalRules = Array.isArray(script.additional)
-    ? script.additional.flatMap(splitParagraphs)
-    : splitParagraphs(script.additional);
-  if (additionalRules.length) {
-    lines.push(`额外规则：${additionalRules[0]}`, ...additionalRules.slice(1));
-  }
-
-  return lines;
+// script.additional: a list of { title: text }, or plain texts. Imported scripts repeat their introduction there.
+function renderAdditionalBlocks(script, intro) {
+  const shown = (text) => getMeaningfulText(script, text) && cleanText(text) !== intro;
+  return [script.additional]
+    .flat()
+    .flatMap((entry) => (entry && typeof entry === "object" ? Object.entries(entry) : [["额外规则", entry]]))
+    .filter(([, text]) => shown(text))
+    .map(([title, text]) => renderMaybeDetailBlock(title, splitParagraphs(text)))
+    .join("");
 }
 
 function renderMaybeDetailBlock(title, content) {
@@ -313,14 +235,23 @@ function buildScriptPage(id, catalog, detailsMissing) {
 
   const roles = getScriptRoles(script, catalog);
   const jinxes = getJinxesForScript(script, catalog);
-  const overview = getScriptOverview(script, roles);
+  const intro = getMeaningfulText(script, script.detail?.overview, script.text, script.description);
+  // Only what the script's own YAML says. Most scripts have none of it, and then there is no side column either.
+  const coreExperience = renderMaybeDetailBlock("核心体验", script.detail?.playStyle);
+  const sideBlocks = [
+    coreExperience,
+    renderAdditionalBlocks(script, intro),
+    renderMaybeDetailBlock("适合玩家", script.detail?.bestFor),
+    renderMaybeDetailBlock("说书人提示", script.detail?.storytellerNotes),
+    renderMaybeDetailBlock("常见坑", script.detail?.commonPitfalls),
+  ].join("");
   const heroTags = [
     cleanText(script.mood),
     ...((script.tags || []).map(cleanText).filter(Boolean)),
   ].filter(Boolean);
   const meta = createItemMeta({
     name: script.name,
-    description: overview,
+    description: intro || describeScriptRoles(script, roles),
     path: detailPath("scripts", script.id),
     noindex: !isPublishedScript(script),
   });
@@ -329,9 +260,9 @@ function buildScriptPage(id, catalog, detailsMissing) {
       <a class="back-link" href="/scripts" data-link>返回板子目录</a>
       <div class="detail-hero-grid">
         <div>
-          <p class="eyebrow">${escapeHtml(cleanText(script.en) || cleanText(script.englishName) || script.name)} · ${escapeHtml(cleanText(script.level) || "未分级")}</p>
+          <p class="eyebrow">${escapeHtml(getScriptEyebrow(script))}</p>
           <h1>${escapeHtml(script.name)}</h1>
-          <p class="lead">${escapeHtml(overview)}</p>
+          ${intro ? `<p class="lead">${escapeHtml(intro)}</p>` : ""}
           ${
             heroTags.length
               ? `<div class="script-meta detail-tags">${heroTags.map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("")}</div>`
@@ -343,7 +274,7 @@ function buildScriptPage(id, catalog, detailsMissing) {
       </div>
     </section>
 
-    <section class="detail-layout script-detail-layout">
+    <section class="detail-layout script-detail-layout${sideBlocks ? "" : " detail-layout--side-only"}">
       <article class="detail-main">
         ${detailsMissing ? renderDetailsMissing(detailsMissing) : ""}
         ${script.nightOrderEstimated ? '<p class="script-jinx-note">夜序为推算结果，请在开局前核对原剧本。</p>' : ""}
@@ -355,13 +286,7 @@ function buildScriptPage(id, catalog, detailsMissing) {
         ${renderScriptJinxRules(jinxes)}
       </article>
 
-      <aside class="detail-side script-detail-side">
-        ${detailsMissing ? "" : detailBlock("核心体验", getCoreExperience(script, roles))}
-        ${detailBlock("特殊角色 / 规则", getSpecialSummary(script, roles))}
-        ${renderMaybeDetailBlock("适合玩家", script.detail?.bestFor)}
-        ${renderMaybeDetailBlock("说书人提示", script.detail?.storytellerNotes)}
-        ${renderMaybeDetailBlock("常见坑", script.detail?.commonPitfalls)}
-      </aside>
+      ${sideBlocks ? `<aside class="detail-side script-detail-side${coreExperience ? " has-core-experience" : ""}">${sideBlocks}</aside>` : ""}
     </section>
   `;
   return { html, meta };
@@ -484,6 +409,9 @@ function buildRolePage(id, catalog, detailsMissing) {
     noindex: !isRoleInPublishedScript(role, catalog),
   });
   const englishName = getEnglishDisplayName(role);
+  // The made-up overview ("…是《…》中的镇民。") only repeats the line above the name and 所属剧本.
+  const overview = cleanText(detail.overview);
+  const ownOverview = overview === getRoleOverview(role, catalog) ? "" : overview;
   // What only the role's own YAML has (backend/data/catalog.js), and what is empty, is left out.
   const sections = [
     detailsMissing ? renderDetailsMissing(detailsMissing) : renderNightActions(role),
@@ -504,11 +432,7 @@ function buildRolePage(id, catalog, detailsMissing) {
         </div>
       </div>
       ${abilityBlock(role, catalog.terms)}
-      <p class="lead">${escapeHtml(detail.overview || getRoleOverview(role, catalog))}</p>
-      <div class="script-meta detail-tags">
-        <span class="tag">${escapeHtml(typeLabels[role.type] || role.type)}</span>
-        <span class="tag">${escapeHtml(typeDescriptions[role.type] || "角色资料")}</span>
-      </div>
+      ${ownOverview ? `<p class="lead">${escapeHtml(ownOverview)}</p>` : ""}
     </section>
 
     <section class="detail-layout${sections.length ? "" : " detail-layout--side-only"}">

@@ -998,10 +998,6 @@
   font-size: 17px;
 }
 
-.role-detail-hero .detail-tags {
-  margin-top: 16px;
-}
-
 .role-night-action h3 {
   margin: 16px 0 0;
   font-size: 16px;
@@ -1365,7 +1361,7 @@ a.keyword-chip:hover {
 }
 
 @media (max-width: 1080px) {
-  /* One column: 核心体验 leads, ahead of the night order and the role sheet. */
+  /* One column: 核心体验, when the script has one, leads, ahead of the night order and the role sheet. */
   .script-detail-layout {
     gap: 16px;
   }
@@ -1374,7 +1370,7 @@ a.keyword-chip:hover {
     display: contents;
   }
 
-  .script-detail-side .detail-block:first-child {
+  .script-detail-side.has-core-experience .detail-block:first-child {
     order: -1;
   }
 }

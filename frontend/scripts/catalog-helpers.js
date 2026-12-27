@@ -2,6 +2,38 @@ import { importantAbilityPhrases, oneInOneOutRoleOrder, roleTypeOrder, state, ty
 import { getAbilityMetaTags } from "./ability-meta.js";
 import { escapeHtml } from "./utils.js";
 
+export const lineBreakTagPattern = /(?:<br\s*\/?>\s*)+/gi;
+
+export function cleanText(value) {
+  if (value === undefined || value === null) {
+    return "";
+  }
+
+  if (typeof value === "object") {
+    return Object.entries(value)
+      .map(([key, nestedValue]) => {
+        const text = cleanText(nestedValue);
+        return text ? `${key}: ${text}` : "";
+      })
+      .filter(Boolean)
+      .join("；");
+  }
+
+  // Imported script texts carry literal "<br>" line breaks; escaped, they would show up as tags.
+  const text = String(value).replace(lineBreakTagPattern, " ").replace(/\s+/g, " ").trim();
+  return text && text !== "undefined" && text !== "null" && !text.startsWith("这里填写") ? text : "";
+}
+
+/** The first of these texts of an item that says something: not its own name again, "无" or only punctuation. */
+export function getMeaningfulText(item, ...texts) {
+  return texts.map(cleanText).find((text) => text !== cleanText(item.name) && text !== "无" && /[\p{L}\p{N}]/u.test(text)) || "";
+}
+
+/** The line above a script's name. Most scripts have no English name, and their `en` is the Chinese one again. */
+export function getScriptEyebrow(script) {
+  return [getMeaningfulText(script, script.en), cleanText(script.level) || "未分级"].filter(Boolean).join(" · ");
+}
+
 // Lookups take the catalog to look in, normally all of it (state). A detail page opened from a link only has
 // the part that came with its item (getDetailCatalog in catalog-data.js).
 export function getScriptById(id, catalog = state) {

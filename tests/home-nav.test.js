@@ -17,7 +17,7 @@ async function loadHome(t) {
     setAttribute(name, value) { this.attributes[name] = value; },
     removeAttribute(name) { delete this.attributes[name]; },
   }));
-  // router.js registers its listeners on import; they are never fired here.
+  const listeners = []; // what router.js registers on import
   global.window = {
     clearTimeout,
     setTimeout,
@@ -30,7 +30,7 @@ async function loadHome(t) {
   };
   global.document = {
     title: "",
-    addEventListener: () => {},
+    addEventListener: (type, listener) => listeners.push([type, listener]),
     querySelector: (selector) => (selector === "#app" ? { innerHTML: "" } : null),
     querySelectorAll: (selector) => (selector === ".nav a[data-nav]" ? navLinks : []),
     getElementById: () => null,
@@ -38,7 +38,7 @@ async function loadHome(t) {
   fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
-  const modules = { home: await load("catalog-home.js"), router: await load("router.js"), navLinks };
+  const modules = { home: await load("catalog-home.js"), router: await load("router.js"), state: await load("state.js"), navLinks, listeners };
   t.after(async () => {
     global.document = previousDocument;
     global.window = previousWindow;
@@ -98,4 +98,36 @@ test("the nav marks the current section and clears it elsewhere", async (t) => {
   assert.deepEqual(current(), ["scripts"]);
   router.syncNavCurrent("");
   assert.deepEqual(current(), []);
+});
+
+test("规则速览 is folded until its button is pressed, and stays as it was when the page is drawn again", async (t) => {
+  const { home, state, listeners } = await loadHome(t);
+  global.window.scrollTo = () => {};
+  const section = () => state.app.innerHTML.match(/<section class="section (rules-section[^"]*)"/)[1];
+  const button = () => state.app.innerHTML.match(/<button [^>]*data-catalog-action="toggle-home-rules"[^>]*>[^<]*/)[0];
+  home.renderHome();
+  assert.equal(section(), "rules-section");
+  assert.match(button(), /aria-expanded="false" aria-controls="homeRules"[^>]*>展开$/);
+  // Folding is up to the styles for phones: the rules are in the page on every screen.
+  assert.match(state.app.innerHTML, /<div class="game-overview-grid" id="homeRules">[\s\S]*开局[\s\S]*胜负/);
+
+  const classes = [];
+  const pressed = {
+    dataset: { catalogAction: "toggle-home-rules" },
+    attributes: {},
+    setAttribute(name, value) { this.attributes[name] = value; },
+    closest: (selector) => ({
+      "[data-catalog-action]": pressed,
+      ".rules-section": { classList: { toggle: (name, on) => classes.push([name, on]) } },
+    })[selector] || null,
+  };
+  const press = () => listeners.filter(([type]) => type === "click").forEach(([, listener]) => listener({ target: pressed, preventDefault() {}, stopPropagation() {} }));
+  press();
+  assert.deepEqual([classes.at(-1), pressed.attributes["aria-expanded"], pressed.textContent], [["is-open", true], "true", "收起"]);
+  home.renderHome();
+  assert.equal(section(), "rules-section is-open");
+  assert.match(button(), /aria-expanded="true"[^>]*>收起$/);
+
+  press();
+  assert.deepEqual([classes.at(-1), pressed.attributes["aria-expanded"], pressed.textContent], [["is-open", false], "false", "展开"]);
 });

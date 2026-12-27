@@ -30,6 +30,13 @@ test("the home page and the list of games lead to the page for joining a room", 
   home.renderHome();
   assert.match(page.app.innerHTML, /今晚的局/);
   assert.match(page.app.innerHTML, JOIN_LINK);
+
+  // What the site is for is said to newcomers only.
+  assert.ok(page.state.notes.games.length);
+  assert.doesNotMatch(page.app.innerHTML, /class="lead"/);
+  page.state.notes.games = [];
+  home.renderHome();
+  assert.match(page.app.innerHTML, /<p class="lead">记录座位/);
 });
 
 test("多人房间 stands at the top of the storyteller's page, also while the private parts are hidden", async (t) => {

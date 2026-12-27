@@ -12,17 +12,6 @@ export const typeLabels = {
   token: "\u6807\u8bb0",
 };
 
-export const typeDescriptions = {
-  townsfolk: "善良阵营的主要信息与功能角色",
-  outsider: "善良阵营，但能力常带来负担或干扰",
-  minion: "邪恶阵营，负责保护恶魔并制造混乱",
-  demon: "邪恶阵营核心，通常决定夜晚死亡",
-  traveller: "游戏开始后可加入的特殊玩家角色，由玩家控制",
-  traveler: "游戏开始后可加入的特殊玩家角色，由玩家控制",
-  fabled: "由说书人使用的特殊规则或配置工具",
-  token: "\u53ea\u5728\u7279\u5b9a\u5267\u672c\u4e2d\u4f7f\u7528\u7684\u73a9\u5bb6\u6807\u8bb0\u6216\u4fe1\u606f\u7247",
-};
-
 export const notesStorageKey = "botc-game-notes-v3:guest";
 export const notesAuthStorageKey = "botc-notes-cloud-session-v3";
 // View preferences live apart from the game data, so the backup / import format stays unchanged.
