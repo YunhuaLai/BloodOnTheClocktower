@@ -268,7 +268,7 @@
 .is-over .puzzle-ring { width: min(330px, 100% - 20px); margin-top: 4px; }
 .is-over .puzzle-ring-hand, .is-over .puzzle-ring-seat::after { display: none; }
 .is-over .puzzle-ring-seat { border-color: var(--muted); color: var(--ink); background: var(--surface); }
-.is-over .puzzle-ring-seat.is-dead { color: var(--muted); background: var(--paper); }
+.is-over .puzzle-ring-seat.is-dead { border-color: var(--muted); color: var(--muted); background: var(--paper); }
 .is-over .puzzle-ring-seat:is([data-marked="m"], [data-marked="d"]) { border-color: var(--mark); color: var(--on-fill); background: var(--mark); }
 .is-over .puzzle-ring-seat.is-dead:is([data-marked="m"], [data-marked="d"]) { border-color: var(--on-fill); }
 .puzzle-result { display: grid; gap: 10px; padding-top: 12px; text-align: center; }
@@ -317,7 +317,7 @@
 .puzzle-rules > ul { margin-left: 20px; color: var(--muted); list-style: disc; }
 .puzzle-roles li p { color: var(--muted); }
 /* 上下各让出一截，手指好点，又不撑开行距。 */
-.puzzle-roles a { display: inline-block; margin: -11px 0; padding: 11px 0; color: var(--role-color); }
+.puzzle-roles a { display: inline-block; min-width: 44px; margin: -11px 0; padding: 11px 0; color: var(--role-color); }
 .puzzle-roles a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* 往日题 */
@@ -398,11 +398,18 @@ a.puzzle-day:hover { border-color: var(--ink); }
   .is-round .puzzle-marks button { height: 46px; color: var(--ink); }
   .is-round .puzzle-marks button[aria-pressed="true"] { color: var(--on-fill); }
   .is-list :is(.puzzle-ring, .puzzle-marks i) { display: none; }
+  /* 揭晓以后，分享那一条从一打开就钉在屏幕下方，不用等讲解露出来。 */
+  .is-over .puzzle-dock { display: contents; }
+}
+/* 五格放不下时第五格自己一行，和上一行的第一格对齐。 */
+@media (max-width: 389px) {
+  .puzzle-timeline li:nth-child(5) { padding-left: var(--pad); }
 }
 @media (max-width: 374px) {
   .puzzle-calendar, .puzzle-weekdays { gap: 3px; }
 }
 @media (max-width: 340px) {
+  .puzzle-timeline li:nth-child(2):last-child { padding-left: var(--pad); }
   .puzzle-goal { gap: 6px; }
   .puzzle-goal p button { padding-inline: 4px; }
   .puzzle-views { grid-template-columns: repeat(2, 52px); }
