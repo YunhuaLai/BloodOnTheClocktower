@@ -1,3 +1,4 @@
+import { markNewScreen } from "../double-tap.js";
 import { renderRoleNameDatalist, renderTravellerRoleNameDatalist } from "../notes-claims.js";
 import { ensureNotesState, getActiveGame, getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
 import { keepRoom } from "../rooms/status.js";
@@ -260,6 +261,19 @@ function startScreenAtTop(notes, game) {
   drawnScreen = screen;
 }
 
+let drawnView = "";
+
+// Another screen, tab or view has taken the place of the last one, whichever way: the second tap of a double tap would land
+// on whatever is there now. A phase or a seat of the same view is not another one: those are tapped quickly on purpose.
+function noteView({ ui }, game) {
+  const view = isIncomingShareActive() ? ["share"]
+    : ui.screen === "game" && game ? [game.id, ui.hiddenGame === game.id, ui.activeTab, ui.playerView]
+      : [ui.screen === "setup" ? "setup" : "home", ui.savedSelecting];
+  const key = view.join(" ");
+  if (key !== drawnView) markNewScreen();
+  drawnView = key;
+}
+
 export function renderNotesPage() {
   beforeDraw();
   detachTimers();
@@ -289,4 +303,5 @@ export function renderNotesPage() {
   // Lock or release the page behind a bottom sheet, whichever way this render went.
   syncNotesSheet();
   scheduleNotesBack();
+  noteView(notes, game);
 }

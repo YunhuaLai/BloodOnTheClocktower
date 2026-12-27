@@ -23,6 +23,7 @@ import {
   showMoreScripts,
   syncFilterButtons,
 } from "./catalog-indexes.js";
+import { markNewScreen, watchDoubleTaps } from "./double-tap.js";
 import { reportCaught } from "./error-report.js";
 import { captureGoogleReturn } from "./google-login.js";
 import { closeNotesSheets, ensureNotesState, flushNotesState } from "./notes-state.js";
@@ -375,6 +376,7 @@ async function drawRoute(isCurrentRender, returning) {
     }
     showMeta(); // the notes page then puts the game's name into the title
     notes.renderNotesRoute(previousPath);
+    markNewScreen(); // 「继续这一局」 on the home page: whatever was shown here before, it is new under that finger
     return;
   }
 
@@ -768,6 +770,7 @@ function redirectAuthLinkToNotes() {
 }
 
 export function startApp() {
+  watchDoubleTaps();
   if (!captureGoogleReturn()) redirectAuthLinkToNotes();
   watchScriptImages();
   initSiteSearch();

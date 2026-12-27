@@ -43,6 +43,13 @@
 - 只有对局列表显示站点的导航（手机上页头那一行让给它自己的标题和搜索）；对局里面、遮挡笔记、创建对局和收到的对局都不显示，由 `renderNotesPage` 每次画的时候设（`setSiteNav`，见 `docs/pages.md`）。这些画面要有自己的返回
 - 直接用网址打开时，画出来之前按 `page-routes.js` 的 `isNotesScreen` 定，不然导航会先闪一下。新加一种用网址打开的画面，写进 `isNotesScreen` 和 `tests/notes-back.test.js` 的表
 
+## 连点两下
+
+- 一下点按换掉了整屏（打开一局、回列表、换页、列表和圆桌、创建、遮挡），同一处的第二下会落在新画出来的按钮上，不小心改了对局。`double-tap.js` 把换屏后 350 毫秒里、同一处的那一下拦掉；点别处、键盘和读屏软件触发的点击照常算
+- 什么算换屏由 `notes-shell.js` 的 `noteView` 看。新加一种整屏的画面，把它写进去；特意连着点的（换阶段、撤销）不能算
+- 按钮还在原处、连点会做两遍的事（新增提名），做完自己调 `markNewScreen`
+- 夜间向导和白天条是另一套（`notes-storyteller-tap-guard.js`）：那里换了一步以后，点哪里都先不算
+
 ## 弹层和返回键
 
 - 弹层一律用 `notes-sheet.js` 的 `renderNotesSheet`（标题栏自己画的传 `head`，关闭按钮必须带 `data-sheet-close`；打开它的按钮带 `data-sheet-trigger`，点按时调 `noteSheetTrigger`），焦点、Esc、背景锁定、重画后保住正在填的那一栏都由它管。
