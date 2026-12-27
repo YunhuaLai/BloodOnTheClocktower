@@ -3,8 +3,8 @@
 // renderScriptImage 只拼 HTML（服务端直出详情页也用它）；在浏览器里换图的是 watchScriptImages。
 import { escapeHtml } from "./utils.js";
 
-// 《》「」 and the like say nothing about the name.
-function getInitial(name) {
+/** The first letter of a name: 《》「」▲ and the like say nothing about it. */
+export function getInitial(name) {
   return [...String(name || "")].find((char) => /[\p{L}\p{N}]/u.test(char)) || "?";
 }
 
@@ -39,8 +39,10 @@ export function watchScriptImages() {
   document.addEventListener("error", (event) => {
     if (event.target?.matches?.("img[data-initial]")) replaceImage(event.target);
   }, true);
-  // A detail page comes complete from the server: its picture may have failed before this script ran.
-  document.querySelectorAll('img[data-initial]:not([loading="lazy"])').forEach((image) => {
-    if (image.complete && !image.naturalWidth) replaceImage(image);
+  // A detail page comes complete from the server: its picture may have failed before this script ran. A lazy one that
+  // was not asked for yet can look the same, so neither is replaced here. Given its address again, the first fails once
+  // more, now seen by the listener, and the second goes on waiting.
+  document.querySelectorAll("img[data-initial]").forEach((image) => {
+    if (image.complete && !image.naturalWidth) image.src = image.src;
   });
 }

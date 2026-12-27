@@ -52,24 +52,28 @@ test("a picture carries what its replacement needs, escaped", async (t) => {
 test("a failed picture is replaced: when it fails, and when it had failed before the script ran", async (t) => {
   const { watchScriptImages } = await loadModule(t);
   const image = (fields = {}) => ({
-    className: "detail-image", dataset: { initial: "暗" }, complete: true, naturalWidth: 0, replacedBy: null,
+    className: "detail-image", dataset: { initial: "暗" }, complete: true, naturalWidth: 0, replacedBy: null, asked: 0,
     matches: (selector) => selector === "img[data-initial]",
     replaceWith(node) { this.replacedBy = node; },
+    get src() { return "/a.jpg"; },
+    set src(address) { if (address === "/a.jpg") this.asked += 1; },
     ...fields,
   });
   const early = image();
   const loaded = image({ naturalWidth: 800 });
   const loading = image({ complete: false });
   let onError;
-  let selector = "";
   global.document = {
     addEventListener: (type, listener, capture) => { if (type === "error" && capture === true) onError = listener; },
-    querySelectorAll: (query) => { selector = query; return [early, loaded, loading]; },
+    querySelectorAll: () => [early, loaded, loading],
     createElement: () => ({ attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } }),
   };
   watchScriptImages();
 
-  assert.match(selector, /:not\(\[loading="lazy"\]\)/, "a lazy picture not asked for yet has not failed");
+  // A lazy picture that was not asked for yet can look like a failed one: loading it again tells them apart.
+  assert.deepEqual([early, loaded, loading].map((picture) => [picture.asked, picture.replacedBy]), [[1, null], [0, null], [0, null]]);
+
+  onError({ target: early });
   assert.equal(early.replacedBy.className, "script-image-missing detail-image");
   assert.equal(early.replacedBy.textContent, "暗");
   assert.equal(early.replacedBy.attributes["aria-hidden"], "true");

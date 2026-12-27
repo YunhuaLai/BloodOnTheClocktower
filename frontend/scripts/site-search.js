@@ -1,6 +1,6 @@
 // 搜索资料：宽屏页头和手机首页上的同一个搜索框，结果分角色、板子、术语三组，点了进详情页。
 // 目录资料压缩后还有三百多 KB，打开页面时不取，点进搜索框才取（loadBootstrapCatalog）。
-import { getRoleScriptSummary, getScriptStatusLabel, isPublishedScript, isRoleInPublishedScript, roleMatchesSearch, scriptMatchesSearch } from "./catalog-indexes.js";
+import { getRoleScriptSummary, getScriptStatusLabel, isPublishedScript, isRoleInPublishedScript, roleMatchesSearch, scriptMatchesSearch, termMatchesSearch } from "./catalog-indexes.js";
 import { loadBootstrapCatalog } from "./catalog-data.js";
 import { icon } from "./icons.js";
 import { detailPath } from "./page-routes.js";
@@ -39,9 +39,6 @@ function findIn(items, { matches, names, isPublished = () => true, describe }, q
     .sort(compareHits);
 }
 
-const termMatches = (term, query) =>
-  [term.name, term.category, term.summary, ...(term.aliases || [])].join(" ").toLowerCase().includes(query.toLowerCase());
-
 const typeTag = (role) => `<b data-type="${escapeHtml(role.type)}">${escapeHtml(typeLabels[role.type] || role.type)}</b>`;
 
 // 同名的角色不少，靠类型和板子分开；板子标出草稿。
@@ -69,8 +66,8 @@ const GROUPS = [
     kind: "terms",
     label: "术语",
     unit: "个术语",
-    showAll: true, // 一共三十来个，目录页又不能搜，就都列出来
-    matches: termMatches,
+    showAll: true, // 一共三十来个，都列出来
+    matches: termMatchesSearch,
     names: (term) => [term.name, ...(term.aliases || [])],
     describe: (term) => escapeHtml(term.category),
   },
@@ -176,9 +173,9 @@ export function closeSiteSearch() {
 // 「全部 12 个角色」：把搜索的字和范围带到目录页，那里列出来的就是这 12 个。
 function carryToDirectory(kind, text) {
   if (kind === "roles") {
-    Object.assign(state, { roleQuery: text, activeFilter: "all", roleScope: "all" });
+    Object.assign(state, { roleQuery: text, activeFilter: "all", roleScope: "all", roleStarred: false });
   } else if (kind === "scripts") {
-    Object.assign(state, { scriptQuery: text, scriptStatusFilter: "all", scriptLevelFilter: "all" });
+    Object.assign(state, { scriptQuery: text, scriptStatusFilter: "all", scriptLevelFilter: "all", scriptStarred: false });
   }
 }
 

@@ -9,10 +9,14 @@ const SHAPES = {
   profile: '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5"/>',
   search: '<path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5"/>',
   create: '<path d="M12 5v14M5 12h14"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   join: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16"/>',
   import: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14"/>',
   next: '<path d="M10 7l5 5-5 5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
+  down: '<path d="M7 10l5 5 5-5"/>',
+  star: '<path d="M12 4l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/>',
+  more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/>',
   // 外观：跟随系统是半明半暗的圆，浅色是太阳，深色是月亮。
   "theme-system": '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
   "theme-light":

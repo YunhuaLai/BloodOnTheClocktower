@@ -1,4 +1,8 @@
-import { getMeaningfulText, getRoleScriptLabel, getRoleScriptNames, getScriptEyebrow, sortCatalogRoles } from "./catalog-helpers.js";
+import { getFavoriteKey, readFavorites, renderFavoriteButton } from "./catalog-favorites.js";
+import { getMeaningfulText, getRoleScriptLabel, getRoleScriptNames, getScriptLevelLabel, sortCatalogRoles } from "./catalog-helpers.js";
+import { renderBandGroup, renderSearchField } from "./catalog-layout.js";
+import { icon } from "./icons.js";
+import { detailPath } from "./page-routes.js";
 import { renderScriptImage } from "./script-image.js";
 import { renderWikiTabs } from "./site-nav.js";
 import { app, roleTypeOrder, state, typeLabels } from "./state.js";
@@ -27,152 +31,123 @@ const scriptSortOptions = [
   { value: "role-count", label: "按角色数" },
 ];
 
-const SCRIPT_PAGE_SIZE = 60;
-const ROLE_PAGE_SIZE = 60;
-let scriptRenderLimit = SCRIPT_PAGE_SIZE;
-let roleRenderLimit = ROLE_PAGE_SIZE;
+// 角色类型的按钮，手机上照这个顺序排成两行：上面四个、下面三个（catalog.css）。
+const roleFilters = [
+  { value: "townsfolk", label: "镇民" },
+  { value: "outsider", label: "外来者" },
+  { value: "minion", label: "爪牙" },
+  { value: "demon", label: "恶魔" },
+  { value: "traveller", label: "旅行者" },
+  { value: "fabled", label: "传奇" },
+  { value: "all", label: "全部" },
+];
+
+// 一次最多画这么多，剩下的点「继续显示」再画。角色按类型各算各的。
+const PAGE_SIZE = 60;
+let scriptRenderLimit = PAGE_SIZE;
+const roleRenderLimits = new Map();
+const getRoleRenderLimit = (type) => roleRenderLimits.get(type) || PAGE_SIZE;
 
 export function resetScriptRenderLimit() {
-  scriptRenderLimit = SCRIPT_PAGE_SIZE;
+  scriptRenderLimit = PAGE_SIZE;
 }
 
 export function resetRoleRenderLimit() {
-  roleRenderLimit = ROLE_PAGE_SIZE;
+  roleRenderLimits.clear();
+}
+
+// 点过的按钮重画后就不在了：键盘从新出来的第一行接着走。
+function focusRow(rows, index) {
+  document.querySelectorAll(rows)[index]?.focus({ preventScroll: true });
 }
 
 export function showMoreScripts() {
-  scriptRenderLimit += SCRIPT_PAGE_SIZE;
+  const shown = scriptRenderLimit;
+  scriptRenderLimit += PAGE_SIZE;
   renderScripts();
+  focusRow("#scriptGrid .script-row > a", shown);
 }
 
-export function showMoreRoles() {
-  roleRenderLimit += ROLE_PAGE_SIZE;
+export function showMoreRoles(type) {
+  const shown = getRoleRenderLimit(type);
+  roleRenderLimits.set(type, shown + PAGE_SIZE);
   renderRoles();
+  focusRow(`#roleGrid [data-type="${type}"] .entry-row > a`, shown);
 }
 
-export function renderTermIndex() {
-  app.innerHTML = `
-    ${renderCollectionHeader("terms", "术语目录", `${state.terms.length} 个术语`)}
-
-    <section class="section terms-section catalog-section" id="terms" aria-labelledby="termsTitle">
-      <div class="term-grid" id="termGrid"></div>
+// 三个目录同一个样子：标签、标题、搜索和筛选，下面是列表。手机上标题和总数只念给读屏软件，标签已经写着这是哪一页；
+// 滚动时只有搜索框留在最上面。count：标题旁边的总数，和 status 里的数是两回事时才写。
+function renderDirectory(page, { title, count = "", search, filters = "", status, list }) {
+  return `
+    ${renderWikiTabs(page)}
+    <section class="directory" id="${page}" aria-labelledby="${page}Title">
+      <div class="directory-head">
+        <h1 id="${page}Title">${title}</h1>
+        ${count ? `<p>${escapeHtml(count)}</p>` : ""}
+      </div>
+      <div class="directory-tools">
+        <div class="directory-search">${search}</div>
+        ${filters}
+      </div>
+      <div class="directory-status" aria-live="polite">${status}</div>
+      ${list}
     </section>
   `;
+}
 
+const renderStarredFilter = (id, action, isOn) =>
+  `<button type="button" class="star-button" id="${id}" data-catalog-action="${action}" aria-label="只看收藏" aria-pressed="${isOn}">${icon("star")}</button>`;
+
+const renderMoreButton = (action, text, attributes = "") =>
+  `<button type="button" class="directory-more" data-catalog-action="${action}"${attributes}>${text}</button>`;
+
+export function renderTermIndex() {
+  app.innerHTML = renderDirectory("terms", {
+    title: "术语目录",
+    search: renderSearchField({ id: "termSearchInput", label: "搜索术语", value: state.termQuery, placeholder: "搜术语" }),
+    status: '<span id="termResultCount"></span>',
+    list: '<div class="directory-list" id="termGrid"></div>',
+  });
   renderTerms();
 }
 
-const favoriteKey = "botc.catalog.favorites.v1";
-function readFavorites() {
-  try {
-    const ids = JSON.parse(window.localStorage.getItem(favoriteKey));
-    return new Set(Array.isArray(ids) ? ids : []);
-  } catch { return new Set(); }
-}
-let favorites = readFavorites();
-
-function favoriteButton(kind, item) {
-  const key = kind + ":" + item.id;
-  const on = favorites.has(key);
-  return `<button type="button" class="catalog-star" data-star="${escapeHtml(key)}"
-    aria-label="收藏${escapeHtml(item.name)}" aria-pressed="${on}">${on ? "★" : "☆"}</button>`;
-}
-
-function bindFavorites(kind, render, reset) {
-  const grid = document.querySelector("#" + kind + "Grid");
-  const filter = document.querySelector("#" + kind + "Stars");
-  if (!filter || !grid) return;
-  favorites = readFavorites();
-  filter.onchange = () => { reset(); render(); };
-  grid.onclick = event => {
-    const button = event.target.closest("[data-star]");
-    if (!button) return;
-    const key = button.dataset.star;
-    const next = readFavorites();
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    try { window.localStorage.setItem(favoriteKey, JSON.stringify([...next])); }
-    catch { window.alert("无法保存收藏，请检查本机存储权限。"); return; }
-    favorites = next;
-    if (filter.checked) render();
-    else {
-      button.setAttribute("aria-pressed", String(next.has(key)));
-      button.textContent = next.has(key) ? "★" : "☆";
-    }
-  };
-}
-
-export function renderScriptIndex() {
-  resetScriptRenderLimit();
-  const statusCounts = getScriptStatusCounts();
-  app.innerHTML = `
-    ${renderCollectionHeader("scripts", "板子目录", getScriptCountText(statusCounts))}
-
-    <section class="section catalog-section" id="scripts" aria-labelledby="scriptsTitle">
-      ${renderScriptControls()}
-      <details><summary>自制剧本 · 编辑、分享与打印</summary><div id="studio"></div></details>
-      <div class="script-result-row">
-        <label class="star-filter"><input type="checkbox" id="scriptStars">只看收藏</label>
-        <span id="scriptResultCount"></span>
-      </div>
-      <div class="script-grid" id="scriptGrid"></div>
-    </section>
-  `;
-
-  const studio = document.getElementById("studio");
-  if (studio?.parentElement) import("./studio.js").then(({mountStudio})=>mountStudio(studio,state));
-  bindFavorites("script",renderScripts,resetScriptRenderLimit);
+/** returning：回到这一页（返回键、详情页的「返回」），之前「继续显示」出来的还在，好回到原来的位置。 */
+export function renderScriptIndex({ returning = false } = {}) {
+  if (!returning) resetScriptRenderLimit();
+  app.innerHTML = renderDirectory("scripts", {
+    title: "板子目录",
+    count: getScriptCountText(getScriptStatusCounts()),
+    search:
+      renderSearchField({ id: "scriptSearchInput", label: "搜索板子", value: state.scriptQuery, placeholder: "搜板子、作者或标签" }) +
+      renderStarredFilter("scriptStars", "starred-scripts", state.scriptStarred),
+    filters: renderScriptFilters(),
+    status: '<span id="scriptResultCount"></span>',
+    list: `<div class="directory-list" id="scriptGrid"></div>
+      <a class="link-row studio-entry" href="/scripts#studio" data-link><span>自制剧本</span><small>编辑、分享、打印</small></a>`,
+  });
   renderScripts();
 }
 
-export function renderRoleIndex() {
-  resetRoleRenderLimit();
-  app.innerHTML = `
-    ${renderCollectionHeader("roles", "角色目录", `${state.roles.length} 个角色`)}
-
-    <section class="section role-browser catalog-section" id="roles" aria-labelledby="rolesTitle">
-      <div class="catalog-toolbar">
-        <label class="search-box">
-          <span class="visually-hidden">搜索角色</span>
-          <input id="searchInput" type="search" value="${escapeHtml(state.roleQuery)}" placeholder="搜索角色、能力关键词或板子" />
-        </label>
-
-        <div class="filters" aria-label="角色筛选">
-          <button type="button" class="filter active" data-filter="all">全部</button>
-          <button type="button" class="filter" data-filter="townsfolk">镇民</button>
-          <button type="button" class="filter" data-filter="outsider">外来者</button>
-          <button type="button" class="filter" data-filter="minion">爪牙</button>
-          <button type="button" class="filter" data-filter="demon">恶魔</button>
-          <button type="button" class="filter" data-filter="traveller">旅行者</button>
-          <button type="button" class="filter" data-filter="fabled">传奇</button>
-        </div>
-      </div>
-
-      <div class="script-result-row role-result-row" aria-live="polite">
-        <label class="star-filter"><input type="checkbox" id="roleStars">只看收藏</label>
-        <span id="roleResultCount"></span>
-        <button type="button" class="catalog-scope-toggle" id="roleScopeToggle" data-catalog-action="toggle-role-scope"></button>
-      </div>
-
-      <div class="role-grid" id="roleGrid"></div>
-    </section>
-  `;
-
-  bindFavorites("role",renderRoles,resetRoleRenderLimit);
+export function renderRoleIndex({ returning = false } = {}) {
+  if (!returning) resetRoleRenderLimit();
+  app.innerHTML = renderDirectory("roles", {
+    title: "角色目录",
+    count: `${state.roles.length} 个角色`,
+    search:
+      renderSearchField({ id: "searchInput", label: "搜索角色", value: state.roleQuery, placeholder: "搜角色、能力关键词或板子" }) +
+      renderStarredFilter("roleStars", "starred-roles", state.roleStarred),
+    filters: `<div class="directory-filters role-filters" role="group" aria-label="角色筛选">
+          ${roleFilters.map(renderRoleFilter).join("")}
+        </div>`,
+    status: `<span id="roleResultCount"></span>
+        <button type="button" id="roleScopeToggle" data-catalog-action="toggle-role-scope"></button>`,
+    list: '<div class="directory-list" id="roleGrid"></div>',
+  });
   renderRoles();
-  syncFilterButtons();
 }
 
-// Index pages are lookup tools: the tabs to the other two, one compact title row, then the list.
-function renderCollectionHeader(page, title, countText) {
-  return `
-    ${renderWikiTabs(page)}
-    <section class="collection-hero collection-hero--compact">
-      <h1 id="${page}Title">${escapeHtml(title)}</h1>
-      <p class="collection-count">${escapeHtml(countText)}</p>
-    </section>
-  `;
-}
+const renderRoleFilter = ({ value, label }) =>
+  `<button type="button" class="filter" data-filter="${value}"${value === "all" ? "" : ` data-type="${value}"`} aria-pressed="${value === state.activeFilter}">${label}</button>`;
 
 function getScriptCountText(statusCounts) {
   return [
@@ -183,42 +158,42 @@ function getScriptCountText(statusCounts) {
   ].join(" · ");
 }
 
-function renderTerms() {
+/** 名称、别名、分类或简介里有这几个字。站内搜索（site-search.js）也用它。 */
+export function termMatchesSearch(term, query) {
+  return [term.name, term.category, term.summary, ...(term.aliases || [])].join(" ").toLowerCase().includes(query.toLowerCase());
+}
+
+export function renderTerms() {
   const termGrid = document.querySelector("#termGrid");
   if (!termGrid) {
     return;
   }
 
-  termGrid.innerHTML = state.terms
-    .map(
-      (term) => `
-        <a class="term-card" href="/terms/${escapeHtml(term.id)}" data-link>
-          <small>${escapeHtml(term.category)}</small>
-          <h2>${escapeHtml(term.name)}</h2>
-          <p>${escapeHtml(term.summary)}</p>
-          ${(term.aliases || []).length ? `<div class="term-aliases">${term.aliases.map((alias) => `<span>${escapeHtml(alias)}</span>`).join("")}</div>` : ""}
-        </a>
-      `,
-    )
-    .join("");
+  const terms = state.terms.filter((term) => termMatchesSearch(term, state.termQuery.trim()));
+  const resultCount = document.querySelector("#termResultCount");
+  if (resultCount) {
+    resultCount.textContent = `${terms.length} 个术语`;
+  }
+  // 按分类排，分类照它们在资料里出现的先后。
+  termGrid.innerHTML = [...new Set(terms.map((term) => term.category))]
+    .map((category) =>
+      renderBandGroup({
+        label: category,
+        name: "terms",
+        body: `<ul class="entry-rows">${terms.filter((term) => term.category === category).map(renderTermRow).join("")}</ul>`,
+      }))
+    .join("") || '<div class="empty-state">无匹配术语。</div>';
 }
 
-export function renderRules() {
-  const ruleGrid = document.querySelector("#ruleGrid");
-  if (!ruleGrid) {
-    return;
-  }
-
-  ruleGrid.innerHTML = state.rules
-    .map(
-      (rule, index) => `
-        <details class="rule-card" ${index === 0 ? "open" : ""}>
-          <summary>${escapeHtml(rule.title)}</summary>
-          <p>${escapeHtml(rule.text)}</p>
-        </details>
-      `,
-    )
-    .join("");
+function renderTermRow(term) {
+  const aliases = (term.aliases || []).join("、");
+  return `
+    <li class="entry-row">
+      <a href="${escapeHtml(detailPath("terms", term.id))}" data-link>
+        <h3>${escapeHtml(term.name)}${aliases ? ` <small>${escapeHtml(aliases)}</small>` : ""}</h3>
+        <p>${escapeHtml(term.summary)}</p>
+      </a>
+    </li>`;
 }
 
 export function isPublishedScript(script) {
@@ -304,35 +279,16 @@ function renderOption(option, selectedValue) {
   return `<option value="${escapeHtml(option.value)}" ${option.value === selectedValue ? "selected" : ""}>${escapeHtml(option.label)}</option>`;
 }
 
-function renderScriptControls() {
+function renderScriptFilters() {
+  const renderSelect = (label, id, options, selected) => `
+          <label><span class="visually-hidden">${label}</span><select id="${id}">${options.map((option) => renderOption(option, selected)).join("")}</select>${icon("down")}</label>`;
+  // 先算难度的选项：选着的那一级可能已经不在了。
   const levelOptions = getScriptLevelOptions();
-
-  return `
-    <div class="script-tools" aria-label="板子筛选">
-      <label class="search-box script-search">
-        <span>搜索</span>
-        <input id="scriptSearchInput" type="search" value="${escapeHtml(state.scriptQuery)}" placeholder="输入板子、作者、风格或标签" />
-      </label>
-      <label class="select-box">
-        <span>状态</span>
-        <select id="scriptStatusFilter">
-          ${scriptStatusOptions.map((option) => renderOption(option, state.scriptStatusFilter)).join("")}
-        </select>
-      </label>
-      <label class="select-box">
-        <span>难度</span>
-        <select id="scriptLevelFilter">
-          ${levelOptions.map((option) => renderOption(option, state.scriptLevelFilter)).join("")}
-        </select>
-      </label>
-      <label class="select-box">
-        <span>排序</span>
-        <select id="scriptSort">
-          ${scriptSortOptions.map((option) => renderOption(option, state.scriptSort)).join("")}
-        </select>
-      </label>
-    </div>
-  `;
+  return `<div class="directory-filters script-filters" role="group" aria-label="板子筛选">${
+    renderSelect("状态", "scriptStatusFilter", scriptStatusOptions, state.scriptStatusFilter)
+  }${renderSelect("难度", "scriptLevelFilter", levelOptions, state.scriptLevelFilter)
+  }${renderSelect("顺序", "scriptSort", scriptSortOptions, state.scriptSort)}
+        </div>`;
 }
 
 export function scriptMatchesSearch(script, query) {
@@ -361,9 +317,9 @@ export function scriptMatchesSearch(script, query) {
 function getVisibleScripts() {
   const query = state.scriptQuery.trim();
   const indexedScripts = state.scripts.map((script, index) => ({ script, index }));
-  const starred = document.querySelector("#scriptStars")?.checked;
+  const favorites = state.scriptStarred ? readFavorites() : null;
   const visibleScripts = indexedScripts.filter(({ script }) => {
-    if (starred && !favorites.has("script:" + script.id)) return false;
+    if (favorites && !favorites.has(getFavoriteKey("script", script.id))) return false;
     const matchesLevel =
       state.scriptLevelFilter === "all" ||
       getScriptLevel(script) === (state.scriptLevelFilter === NO_SCRIPT_LEVEL ? "" : state.scriptLevelFilter);
@@ -418,35 +374,27 @@ export function renderScripts() {
     return;
   }
 
-  scriptGrid.innerHTML = renderedScripts
-    .map(
-      (script) => {
-        const status = getScriptStatus(script);
-        const intro = getMeaningfulText(script, script.text, script.description);
-        return `
-        <div class="star-card">${favoriteButton("script",script)}
-        <a class="script-card" href="/scripts/${escapeHtml(script.id)}" data-link>
-          ${renderScriptImage(script, { lazy: true })}
-          <div class="script-body">
-            <p class="eyebrow">${escapeHtml(getScriptEyebrow(script))}</p>
-            <div class="script-card-title">
-              <h2>${escapeHtml(script.name)}</h2>
-              <span class="status-chip status-chip--${escapeHtml(status)}">${escapeHtml(getScriptStatusLabel(script))}</span>
-            </div>
-            ${intro ? `<p>${escapeHtml(intro)}</p>` : ""}
-            <div class="script-meta">
-              ${script.mood ? `<span class="tag">${escapeHtml(script.mood)}</span>` : ""}
-              <span class="tag">${getScriptRoleCount(script)} 角色</span>
-              ${(script.tags || []).map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("")}
-            </div>
-          </div>
-        </a></div>
-      `;
-      },
-    )
-    .join("") + (renderedScripts.length < visibleScripts.length
-      ? `<button type="button" class="catalog-load-more" data-catalog-action="more-scripts">继续显示板子</button>`
-      : "");
+  const favorites = readFavorites();
+  scriptGrid.innerHTML = `<ul class="script-rows">${renderedScripts.map((script) => renderScriptRow(script, favorites)).join("")}</ul>${
+    renderedScripts.length < visibleScripts.length ? renderMoreButton("more-scripts", "继续显示板子") : ""
+  }`;
+}
+
+function renderScriptRow(script, favorites) {
+  const intro = getMeaningfulText(script, script.text, script.description);
+  return `
+    <li class="script-row">
+      <a href="${escapeHtml(detailPath("scripts", script.id))}" data-link>
+        ${renderScriptImage(script, { lazy: true })}
+        <div>
+          <h2>${escapeHtml(script.name)}</h2>
+          <p><b>${escapeHtml(getScriptLevelLabel(script))}</b> ${
+            isPublishedScript(script) ? "" : `<b class="script-status">${escapeHtml(getScriptStatusLabel(script))}</b> `
+          }${escapeHtml(intro || `${getScriptRoleCount(script)} 个角色`)}</p>
+        </div>
+      </a>
+      ${renderFavoriteButton("script", script, favorites)}
+    </li>`;
 }
 
 export function roleMatchesSearch(role, query) {
@@ -514,9 +462,10 @@ export function getRoleScriptSummary(role, catalog = state) {
  * Roles matching the type filter and search, split by scope. Most of the catalog comes from draft homebrew
  * scripts, so the default scope only lists roles that appear in a published script.
  */
-export function getRoleMatches(query, starred = false) {
+export function getRoleMatches(query, starred = state.roleStarred) {
+  const favorites = starred ? readFavorites() : null;
   const matched = state.roles.filter((role) => {
-    if (starred && !favorites.has("role:" + role.id)) return false;
+    if (favorites && !favorites.has(getFavoriteKey("role", role.id))) return false;
     const matchesFilter = state.activeFilter === "all" || role.type === state.activeFilter;
     return matchesFilter && roleMatchesSearch(role, query);
   });
@@ -537,7 +486,7 @@ export function renderRoles() {
 
   const searchInput = document.querySelector("#searchInput");
   const query = searchInput?.value.trim() || "";
-  const { visible: visibleRoles, hiddenCount, showAll } = getRoleMatches(query, document.querySelector("#roleStars")?.checked);
+  const { visible: visibleRoles, hiddenCount, showAll } = getRoleMatches(query);
   const resultCount = document.querySelector("#roleResultCount");
   if (resultCount) {
     resultCount.textContent = `${visibleRoles.length} 个角色`;
@@ -554,59 +503,41 @@ export function renderRoles() {
     return;
   }
 
-  if (state.activeFilter !== "all") {
-    const renderedRoles = visibleRoles.slice(0, roleRenderLimit);
-    roleGrid.innerHTML = renderedRoles.map((role) => renderRoleCard(role, "h2")).join("") +
-      (renderedRoles.length < visibleRoles.length
-        ? `<button type="button" class="catalog-load-more" data-catalog-action="more-roles">继续显示角色</button>`
-        : "");
-    return;
-  }
-
-  let renderedRoleCount = 0;
+  const favorites = readFavorites();
   roleGrid.innerHTML = roleTypeOrder
-    .map((type) => {
-      const matchingRoles = visibleRoles.filter((role) => role.type === type);
-      if (!matchingRoles.length) {
-        return "";
-      }
-      const roles = matchingRoles.slice(0, roleRenderLimit);
-      renderedRoleCount += roles.length;
-
-      return `
-        <section class="role-folder" data-type="${escapeHtml(type)}" aria-labelledby="roleFolder-${escapeHtml(type)}">
-          <div class="role-folder-heading">
-            <h2 id="roleFolder-${escapeHtml(type)}">${escapeHtml(typeLabels[type] || type)}</h2>
-            <span>显示 ${roles.length} / ${matchingRoles.length} 个角色</span>
-          </div>
-          <div class="role-folder-grid">
-            ${roles.map((role) => renderRoleCard(role, "h3")).join("")}
-          </div>
-        </section>
-      `;
-    })
-    .join("") + (renderedRoleCount < visibleRoles.length
-      ? `<button type="button" class="catalog-load-more" data-catalog-action="more-roles">继续显示各分类角色</button>`
-      : "");
+    .map((type) => renderRoleGroup(type, visibleRoles.filter((role) => role.type === type), favorites))
+    .join("");
 }
 
-// heading: h3 below the heading of its type, h2 in a list of one type, which has none.
-function renderRoleCard(role, heading) {
+function renderRoleGroup(type, roles, favorites) {
+  if (!roles.length) {
+    return "";
+  }
+  const shown = roles.slice(0, getRoleRenderLimit(type));
+  const rest = roles.length - shown.length;
+  return renderBandGroup({
+    type,
+    count: roles.length,
+    name: "roles",
+    body: `<ul class="entry-rows">${shown.map((role) => renderRoleRow(role, favorites)).join("")}</ul>${
+      rest ? renderMoreButton("more-roles", `继续显示${typeLabels[type]}（还有 ${rest} 个）`, ` data-type="${type}"`) : ""
+    }`,
+  });
+}
+
+function renderRoleRow(role, favorites) {
   return `
-    <div class="star-card">${favoriteButton("role",role)}
-    <a class="role-card" href="/roles/${escapeHtml(role.id)}" data-link data-type="${escapeHtml(role.type)}">
-      <header>
-        <${heading}>${escapeHtml(role.name)}</${heading}>
-        <small>${escapeHtml(typeLabels[role.type] || role.type)}</small>
-      </header>
-      <p>${escapeHtml(getRoleAbilityText(role))}</p>
-      <div class="script-name">${escapeHtml(getRoleScriptSummary(role))}</div>
-    </a></div>
-  `;
+    <li class="entry-row">
+      <a href="${escapeHtml(detailPath("roles", role.id))}" data-link>
+        <h3>${escapeHtml(role.name)}</h3>
+        <p>${escapeHtml(getRoleAbilityText(role))}</p>
+      </a>
+      ${renderFavoriteButton("role", role, favorites)}
+    </li>`;
 }
 
 export function syncFilterButtons() {
   document.querySelectorAll(".filter").forEach((button) => {
-    button.classList.toggle("active", button.dataset.filter === state.activeFilter);
+    button.setAttribute("aria-pressed", String(button.dataset.filter === state.activeFilter));
   });
 }

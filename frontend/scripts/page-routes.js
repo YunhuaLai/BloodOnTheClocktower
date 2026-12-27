@@ -51,3 +51,11 @@ export function matchRoute(pathname) {
   const path = `/${segments[0] || ""}`;
   return PAGE_ROUTES.find((route) => route.path === (path === "/index.html" ? "/" : path)) || NOT_FOUND;
 }
+
+/**
+ * Whether what follows # in /scripts opens 自制剧本: #studio, or #studio=… with a shared script in it. Only the browser
+ * knows this part of an address; to the server it is the directory of scripts.
+ */
+export function isStudioHash(hash) {
+  return /^#studio(=|$)/.test(hash);
+}

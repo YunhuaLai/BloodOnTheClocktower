@@ -29,9 +29,9 @@ export function getMeaningfulText(item, ...texts) {
   return texts.map(cleanText).find((text) => text !== cleanText(item.name) && text !== "无" && /[\p{L}\p{N}]/u.test(text)) || "";
 }
 
-/** The line above a script's name. Most scripts have no English name, and their `en` is the Chinese one again. */
-export function getScriptEyebrow(script) {
-  return [getMeaningfulText(script, script.en), cleanText(script.level) || "未分级"].filter(Boolean).join(" · ");
+/** Every script says its level, also one that has none: in the index, on its own page and on the pages of its roles. */
+export function getScriptLevelLabel(script) {
+  return cleanText(script.level) || "未分级";
 }
 
 // Lookups take the catalog to look in, normally all of it (state). A detail page opened from a link only has
@@ -109,75 +109,25 @@ function splitKeywords(keywords) {
     .filter(Boolean);
 }
 
-function isBlankDetailValue(value) {
-  if (value === undefined || value === null) {
-    return true;
-  }
-
-  const text = String(value).trim();
-  return !text || text === "undefined" || text === "null" || text.startsWith("这里填写");
-}
-
-function cleanDetailItems(items) {
-  return items.map((item) => String(item ?? "").trim()).filter((item) => !isBlankDetailValue(item));
-}
-
-function listItems(items) {
-  const cleanItems = cleanDetailItems(items);
-  return `<ul class="detail-list">${cleanItems.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
-}
-
-export function detailBlock(title, content) {
-  const cleanItems = Array.isArray(content) ? cleanDetailItems(content) : [];
-  const text = Array.isArray(content) ? "" : String(content ?? "").trim();
-  const body = Array.isArray(content)
-    ? cleanItems.length
-      ? listItems(cleanItems)
-      : `<p class="muted">暂无资料。</p>`
-    : isBlankDetailValue(text)
-      ? `<p class="muted">暂无资料。</p>`
-      : `<p>${escapeHtml(text)}</p>`;
-
+/** Items as a list of rows, each a link to its page with a word about it on the right. */
+export function renderLinkRows(items, type) {
+  const rows = items.map(
+    (item) => `
+        <li><a class="link-row" href="/${type}/${escapeHtml(item.id)}" data-link${type === "roles" ? ` data-type="${escapeHtml(item.type)}"` : ""}>
+          <span>${escapeHtml(item.name)}</span>
+          <small>${escapeHtml(getLinkLabel(item, type))}</small>
+        </a></li>`,
+  );
   return `
-    <section class="detail-block">
-      <h2>${escapeHtml(title)}</h2>
-      ${body}
-    </section>
-  `;
+      <ul class="link-rows">${rows.join("")}
+      </ul>`;
 }
 
-export function compactListLinks(items, type) {
-  if (!items.length) {
-    return `<p class="muted">无关联条目。</p>`;
-  }
-
-  return `
-    <div class="compact-list">
-      ${items
-        .map(
-          (item) => `
-            <a href="/${type}/${escapeHtml(item.id)}" data-link${type === "roles" ? ` data-type="${escapeHtml(item.type)}"` : ""}>
-              <span>${escapeHtml(item.name)}</span>
-              <small>${getCompactLabel(item, type)}</small>
-            </a>
-          `,
-        )
-        .join("")}
-    </div>
-  `;
-}
-
-function getCompactLabel(item, type) {
+function getLinkLabel(item, type) {
   if (type === "roles") {
-    return escapeHtml(typeLabels[item.type] || item.type);
+    return typeLabels[item.type] || item.type;
   }
-
-  if (type === "terms") {
-    return escapeHtml(item.category);
-  }
-
-  // A script: one without a level says so, as on its own page and in the index, instead of leaving the place empty.
-  return escapeHtml(String(item.level || "").trim() || "未分级");
+  return type === "terms" ? item.category : getScriptLevelLabel(item);
 }
 
 function getRoleTypeSortValue(role) {
@@ -306,10 +256,6 @@ export function getJinxesForRole(role, catalog = state) {
   return (catalog.jinxes || []).filter((jinx) => getJinxRequiredRoleIds(jinx).includes(role.id));
 }
 
-export function renderScriptRoleList(script, roles) {
-  return compactListLinks(sortScriptRoles(script, roles), "roles");
-}
-
 export function sortCatalogRoles(roles) {
   return roles
     .map((role, index) => ({ role, index }))
@@ -429,7 +375,7 @@ export function renderAbilityMetaTags(abilityData) {
 export function abilityBlock(role, terms = state.terms) {
   return `
     <section class="ability-block">
-      <p class="eyebrow">角色能力</p>
+      <h2 class="visually-hidden">角色能力</h2>
       <p class="ability-text">${renderRichText(role.ability || role.detail?.abilitySummary, terms)}</p>
       ${renderAbilityMetaTags(role.abilityData)}
     </section>

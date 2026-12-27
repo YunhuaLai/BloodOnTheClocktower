@@ -32,11 +32,11 @@ const TRICKY_NAME_HTML = "&lt;img src=x onerror=alert(1)&gt;&quot;甲&quot; &amp
 const library = {
   rules: [],
   scripts: [
-    { id: "s001", name: "上架板子", status: "published", level: "入门", text: "板子的介绍。", roleIds: ["r001", "r002"], travellerIds: ["r004"] },
+    { id: "s001", name: "上架板子", status: "published", level: "入门", text: "板子的介绍。", roleIds: ["r001", "r002"], travellerIds: ["r004"], nightOrder: { first: ["r002", "r001"], other: ["r001"] } },
     { id: "s002", name: `草稿"板子"`, status: "draft", roleIds: ["r001", "r003"] },
   ],
   roles: [
-    { id: "r001", name: "占卜师", englishName: "fortune-teller", type: "townsfolk", ability: "每个夜晚，你要选择两名玩家。", abilityData: { timing: "eachNight" } },
+    { id: "r001", name: "占卜师", englishName: "fortune-teller", type: "townsfolk", ability: "每个夜晚，你要选择两名玩家。", firstNightReminder: "首夜叫醒占卜师。", otherNightReminder: "之后叫醒占卜师。", abilityData: { timing: "eachNight" } },
     { id: "r002", name: TRICKY_NAME, englishName: "tricky", type: "demon", ability: `</script><script>alert("能力")</script>$'` },
     { id: "r003", name: "只在草稿里", englishName: "draft-only", type: "minion", ability: "长".repeat(400) },
     { id: "r004", name: "旅行者甲", englishName: "traveller-a", type: "traveller", ability: "白天行动。" },
@@ -165,6 +165,31 @@ test("detail pages come with their text: name, ability, scripts, jinxes, links",
   }
 });
 
+test("a script's page comes with all four of its tabs: the roles, both nights with their reminders, the introduction", async () => {
+  const script = readApp((await get("/scripts/s001")).text);
+  const panels = Object.fromEntries(script.split('<section class="script-panel script-panel--').slice(1).map((part) => [part.slice(0, part.indexOf('"')), part]));
+  assert.deepEqual(Object.keys(panels), ["roles", "first", "other", "intro"]);
+  assert.match(panels.roles, /占卜师[\s\S]*每个夜晚，你要选择两名玩家。[\s\S]*旅行者甲[\s\S]*两个角色的相克文本。/);
+  assert.match(panels.first, /href="\/roles\/r002"[\s\S]*href="\/roles\/r001"[\s\S]*首夜叫醒占卜师。/);
+  assert.match(panels.other, /href="\/roles\/r001"[\s\S]*之后叫醒占卜师。/);
+  assert.match(panels.intro, /板子的介绍。/);
+  assert.equal([...script.matchAll(/href="\/notes\?create=1&amp;script=s001"/g)].length, 2, "beside the name, and at the bottom of a phone's screen");
+});
+
+test("how much of the header shows, and which entry is lit, is on the page before any script has run", async () => {
+  const read = async (address) => {
+    const { text } = await get(address);
+    return [text.match(/<body([^>]*)>/)[1].trim(), ...[...text.matchAll(/data-nav="(\w+)" aria-current="page"/g)].map((match) => match[1])];
+  };
+  for (const address of ["/roles", "/scripts", "/terms", "/roles/r001", "/scripts/s001", "/terms/day", "/roles/r99999"]) {
+    assert.deepEqual(await read(address), ['class="hide-site-header"', "wiki"], address);
+  }
+  assert.deepEqual(await read("/"), ["", "home"]);
+  assert.deepEqual(await read("/notes"), ["", "notes"]);
+  assert.deepEqual(await read("/puzzle"), ['class="hide-site-tabs"']);
+  assert.deepEqual(await read("/no-such-page"), [""]);
+});
+
 test("隐私政策 and 使用条款 come with their text and may be indexed; /terms is still the term index", async () => {
   for (const [address, title, text] of [
     ["/privacy", "隐私政策", /账号和云端的内容可以自己删除，不用联系站长/],
@@ -195,7 +220,8 @@ test("names and texts from the library are escaped everywhere", async () => {
   assert.equal(head.ogTitle, head.title);
   assert.ok(head.description.includes(`</script><script>alert("能力")</script>$'`));
   assert.ok(text.includes(`<title>${TRICKY_NAME_HTML} · 血染钟楼百科</title>`));
-  assert.ok(text.includes(`<h1>${TRICKY_NAME_HTML}</h1>`));
+  assert.ok(text.includes(`<h1 class="is-long">${TRICKY_NAME_HTML}</h1>`));
+  assert.ok(text.includes(`aria-label="收藏${TRICKY_NAME_HTML}"`));
   assert.ok(!text.includes("<img src=x") && !text.includes("<script>alert"));
 
   // The CSP blocks inline scripts and styles: neither may come with a page.
@@ -424,6 +450,7 @@ test("the Service Worker's copy of the shell belongs to no page", async () => {
   assert.equal(readApp(text), '<main id="app">');
   assert.equal(head.title, "血染钟楼对局房间");
   assert.deepEqual([head.canonical, head.robots, head.ogTitle, head.ogUrl, head.ogImage], Array(5).fill(undefined));
+  assert.ok(text.includes("<body>") && !text.includes("aria-current"), "with the whole header, and no entry lit");
 });
 
 // --- the browser's side ---------------------------------------------------------------------------
@@ -478,6 +505,7 @@ function freshCopy() {
   stub("profile", "mountProfile");
   stub("board", "mountBoard");
   stub("puzzle", "mountPuzzle");
+  fs.writeFileSync(path.join(copy, "studio.js"), 'export function mountStudio(root) { root.innerHTML = "page:studio"; }\n');
   return copy;
 }
 
@@ -500,6 +528,7 @@ async function openBrowser(t, { pathname, search = "", hash = "", serverPage, ht
   const head = fakeHead();
   const requests = [];
   const listeners = {};
+  const windowListeners = {};
   const idle = [];
   // One of the callbacks loads the notes page: wait for that, its file cannot be removed while it is being read.
   const runIdle = async () => {
@@ -510,7 +539,7 @@ async function openBrowser(t, { pathname, search = "", hash = "", serverPage, ht
   global.window = {
     clearTimeout,
     setTimeout,
-    addEventListener: () => {},
+    addEventListener: (type, listener) => (windowListeners[type] ||= []).push(listener),
     scrollTo: () => {},
     requestIdleCallback: (callback) => idle.push(callback),
     history: { replaceState: go, pushState: go },
@@ -543,7 +572,7 @@ async function openBrowser(t, { pathname, search = "", hash = "", serverPage, ht
   });
   const router = await load("router.js");
   const { state } = await load("state.js");
-  return { app, head, listeners, load, location, requests, router, runIdle, state };
+  return { app, head, listeners, load, location, requests, router, runIdle, state, windowListeners };
 }
 
 async function settle() {
@@ -779,6 +808,102 @@ test("changing pages in the browser brings title, description, canonical address
   assert.equal((await open("/")).title, "血染钟楼对局房间");
   const keys = head.elements.map(({ tag, attributes }) => `${tag} ${attributes.name || attributes.property || attributes.rel}`);
   assert.equal(new Set(keys).size, keys.length, "no tag is there twice");
+});
+
+// The encyclopedia as the browser has it once it has loaded: a script, a role and a term.
+function fillCatalog(state) {
+  Object.assign(state.catalog, { homeLoaded: true, bootstrapLoaded: true, fullLoaded: true });
+  Object.assign(state, {
+    scripts: [{ id: "s001", name: "上架板子", detail: {} }],
+    roles: [{ id: "r001", name: "占卜师", type: "townsfolk", scriptIds: [], detail: {}, abilityData: {} }],
+    terms: [{ id: "day", name: "白天", category: "流程", detail: {} }],
+  });
+}
+
+test("back at a page the reader is where they left it; a page opened from a link starts at its top", async (t) => {
+  const { location, router, state, windowListeners } = await openBrowser(t, { pathname: "/roles" });
+  fillCatalog(state);
+  window.scrollTo = ({ top }) => { window.scrollY = top; };
+  const scroll = (top) => {
+    window.scrollY = top;
+    windowListeners.scroll.forEach((listener) => listener());
+  };
+  const open = async (pathname, hash = "") => {
+    Object.assign(location, { pathname, hash });
+    await router.renderRoute();
+    return window.scrollY;
+  };
+  const goTo = async (pathname, hash = "") => {
+    Object.assign(location, { pathname, hash });
+    scroll(77); // some browsers move the page before they say so
+    windowListeners.popstate.forEach((listener) => listener({ stopImmediatePropagation() {} }));
+    await settle();
+    return window.scrollY;
+  };
+
+  assert.equal(await open("/roles"), 0);
+  scroll(900);
+  assert.equal(await open("/roles/r001"), 0);
+  scroll(200);
+  assert.equal(await open("/scripts/s001"), 0);
+  scroll(0);
+  assert.equal(await open("/scripts", "#studio"), 0);
+  assert.equal(await open("/roles"), 0, "the entry in the navigation opens it anew");
+  scroll(500);
+  assert.equal(await open("/terms"), 0);
+  assert.equal(await goTo("/roles"), 500);
+  assert.equal(await goTo("/scripts", "#studio"), 0, "自制剧本 and the directory at the same path are two places");
+  assert.equal(await goTo("/roles/r001"), 200);
+});
+
+test("自制剧本 opens at /scripts#studio, and a shared script at the address it was sent with; not at other pages", async (t) => {
+  const { app, location, requests, router, state } = await openBrowser(t, { pathname: "/scripts" });
+  const classes = new Set();
+  document.body.classList.toggle = (name, on) => (on ? classes.add(name) : classes.delete(name));
+  fillCatalog(state);
+  for (const [pathname, hash, isStudio] of [
+    ["/scripts", "#studio", true],
+    ["/scripts", "", false],
+    ["/scripts", "#studio=name=%E5%89%A7%E6%9C%AC&ids=r001%2Cr002", true],
+    ["/scripts/", "#studio", true],
+    ["/roles", "#studio", false],
+    ["/scripts/s001", "#studio", false],
+  ]) {
+    Object.assign(location, { pathname, hash });
+    await router.renderRoute();
+    assert.equal(app.innerHTML === "page:studio", isStudio, `${pathname}${hash}`);
+    assert.equal(document.title === "自制剧本 · 血染钟楼百科", isStudio, `${pathname}${hash}`);
+    assert.deepEqual([...classes], isStudio ? ["hide-site-header", "hide-site-tabs"] : ["hide-site-header"], `${pathname}${hash}`);
+  }
+  assert.deepEqual(requests, []);
+});
+
+test("返回 of a detail page: on a phone to the page before if the site has one, else to the directory", async (t) => {
+  const { app, listeners, location, router, state } = await openBrowser(t, { pathname: "/roles/r001" });
+  fillCatalog(state);
+  let isPhone = true;
+  let wentBack = 0;
+  window.matchMedia = () => ({ matches: isPhone });
+  window.history.back = () => { wentBack += 1; };
+  await router.renderRoute();
+  const [, href] = app.innerHTML.match(/<a class="back-link" href="([^"]+)" data-link data-back>/);
+  const click = async (keys = {}) => {
+    location.pathname = "/roles/r001";
+    let prevented = false;
+    const link = { href: `${location.origin}${href}`, hasAttribute: (name) => name === "data-back" };
+    const target = { closest: (selector) => (selector === "a[data-link]" ? link : null) };
+    listeners.click.forEach((listener) => listener({ target, preventDefault: () => { prevented = true; }, ...keys }));
+    await settle();
+    return [prevented, wentBack, location.pathname];
+  };
+
+  window.history.state = null; // opened from a search engine
+  assert.deepEqual(await click(), [true, 0, "/roles"]);
+  window.history.state = { inside: true };
+  assert.deepEqual(await click(), [true, 1, "/roles/r001"], "the browser changes the address, and says so with popstate");
+  isPhone = false;
+  assert.deepEqual(await click(), [true, 1, "/roles"], "on a wide screen it names the directory");
+  assert.deepEqual(await click({ ctrlKey: true }), [false, 1, "/roles/r001"], "a new tab is the browser's business");
 });
 
 test("a page that could not be loaded keeps its address, with a title that says so", async (t) => {

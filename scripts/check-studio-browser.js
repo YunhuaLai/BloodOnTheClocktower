@@ -18,35 +18,51 @@ async function check(browser, origin, width) {
   page.setDefaultTimeout(15000);
   try {
     await page.goto(origin + "/scripts", { waitUntil: "domcontentloaded" });
-    const studio = page.locator("#studio");
-    await page.locator("summary").filter({ hasText: "自制剧本" }).first().click();
-    await studio.locator("input").first().fill("验收");
+    await page.locator(".studio-entry").click();
+    const studio = page.locator(".studio");
+    const press = locator => (mobile ? locator.tap() : locator.click());
+    await studio.locator("#studioName").fill("验收");
+    const results = studio.locator(".studio-results");
+    assert.equal(await results.isVisible(), !mobile, "The whole list only where there is room beside the script");
     const add = async name => {
-      const button = studio.locator("[data-add]").filter({ hasText: name }).first();
-      if (mobile) await button.tap();
-      else await button.click();
+      await studio.locator("#studioSearch").fill(name);
+      await press(studio.locator("[data-studio-pick]").filter({ hasText: name }).first());
     };
     await add("厨师");
-    const rows = studio.locator("[data-role]");
-    assert.equal(await rows.count(), 1, "First selection after renaming");
+    const names = studio.locator(".studio-script [data-role-name]");
+    assert.equal(await names.count(), 1, "First selection after renaming");
     await add("共情者");
-    const initial = await rows.allTextContents();
+    await studio.locator("#studioSearch").fill("");
+    const initial = await names.allTextContents();
     assert.equal(initial.length, 2);
-    await studio.locator("[data-save]").click();
-    if (!mobile) {
-      await rows.first().dragTo(rows.last());
-      assert.deepEqual(await rows.allTextContents(), [...initial].reverse());
+    await press(studio.locator('[data-studio="save"]'));
+    if (mobile) {
+      await press(names.first());
+      await press(studio.locator('[data-studio-move="1"]:visible'));
+    } else {
+      await names.first().dragTo(names.last());
     }
-    await studio.locator("[data-remove]").first().click();
-    await studio.locator("select").selectOption("0");
-    assert.deepEqual(await rows.allTextContents(), initial);
+    assert.deepEqual(await names.allTextContents(), [...initial].reverse());
+    if (!mobile) await press(names.first());
+    await press(studio.locator("[data-studio-remove]:visible"));
+    assert.equal(await names.count(), 1);
+    const menu = studio.locator(".studio-menu summary");
+    await press(menu);
+    await studio.locator("[data-studio-versions]").selectOption("0");
+    assert.deepEqual(await names.allTextContents(), initial, "The saved version is not changed by what came after it");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    assert.ok(await studio.locator(".studio-results").evaluate(list => list.clientHeight < 200 && list.scrollHeight > 200));
-    const [sheet] = await Promise.all([page.waitForEvent("popup"), studio.locator("[data-print]").click()]);
+    await press(menu);
+    const [sheet] = await Promise.all([page.waitForEvent("popup"), press(studio.locator('[data-studio="print"]'))]);
     assert.equal(await sheet.locator("p[data-role]").count(), 2);
     assert.equal(await sheet.locator("button").count(), 0);
     assert.equal(await sheet.locator("p").first().evaluate(row => getComputedStyle(row).breakInside), "avoid");
     await sheet.close();
+    const ids = await names.evaluateAll(links => links.map(link => link.dataset.roleName));
+    await page.goto("about:blank");
+    await page.goto(`${origin}/scripts#studio=${new URLSearchParams({ name: "分享", ids: ids.join(",") })}`);
+    await names.nth(1).waitFor();
+    assert.deepEqual(await names.allTextContents(), initial, "A shared link");
+    assert.equal(await studio.locator("#studioName").inputValue(), "分享");
     assert.deepEqual(errors, []);
     console.log(width, "studio OK");
   } finally { await page.close(); }

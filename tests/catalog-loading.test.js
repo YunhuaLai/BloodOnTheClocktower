@@ -149,7 +149,7 @@ test("offline, a detail page is read from the cached full catalog", async (t) =>
 });
 
 // What the server sends since the slimming: tables as columns, and single items with `related`.
-const { buildCatalogData, buildDetailsData } = require("../backend/data/catalog-payloads.js");
+const { buildCatalogData, buildDetailsData, buildRelated } = require("../backend/data/catalog-payloads.js");
 
 const library = {
   rules: [],
@@ -410,6 +410,74 @@ test("script and term pages use the stored catalog too, also the copy an older v
   await router.renderRoute();
   assert.ok(app.innerHTML.includes("甲板") && app.innerHTML.includes("小恶魔"));
   assert.deepEqual(requests, ["/api/terms/t1"]);
+});
+
+test("a script's page says what the storyteller does at night, wherever it was opened from", async (t) => {
+  const nights = {
+    ...library,
+    scripts: [{ ...library.scripts[0], nightOrder: { first: ["r2", "r1"], other: ["r1"] } }, library.scripts[1]],
+    roles: [{ ...library.roles[0], firstNightReminder: "首夜叫醒占卜师。", otherNightReminder: "之后叫醒占卜师。" }, library.roles[1]],
+  };
+  const [script] = nights.scripts;
+  const related = buildRelated("scripts", script, nights, {
+    rolesById: new Map(nights.roles.map((item) => [item.id, item])),
+    scriptsById: new Map(nights.scripts.map((item) => [item.id, item])),
+  });
+  const open = async ({ load }, pathname) => {
+    window.location.pathname = pathname;
+    return (await load("router.js")).renderRoute();
+  };
+  const readReminders = ({ app }) => ["首夜叫醒占卜师。", "之后叫醒占卜师。"].filter((text) => app.innerHTML.includes(text)).length;
+
+  await t.test("from a link: the texts come with the script", async (t) => {
+    const page = await loadFrontend(t, (pathname) => (pathname === "/api/scripts/s1" ? { ...script, related } : offline()));
+    await open(page, "/scripts/s1");
+    assert.equal(readReminders(page), 2);
+  });
+
+  await t.test("from the directory: the rows of the catalog get them, and there are no more rows than before", async (t) => {
+    const unknown = { id: "r9", name: "目录里没有的", type: "minion", ability: "", firstNightReminder: "新来的。" };
+    const page = await loadFrontend(t, (pathname) => {
+      if (pathname === "/api/catalog") return buildCatalogData(nights);
+      return pathname === "/api/scripts/s1" ? { ...script, related: { ...related, roles: [...related.roles, unknown] } } : offline();
+    });
+    const { state } = await page.load("state.js");
+    await open(page, "/scripts");
+    assert.equal(state.roles.some((item) => "firstNightReminder" in item), false, "the lists do without");
+    await open(page, "/scripts/s1");
+    assert.equal(readReminders(page), 2);
+    assert.deepEqual(state.roles.map((item) => item.id), ["r1", "r2"]);
+    assert.deepEqual([state.catalog.fullLoaded, page.requests], [false, ["/api/catalog", "/api/scripts/s1"]]);
+  });
+
+  await t.test("from the directory with a server that hangs: out of the copy on this device, into nothing but the page", async (t) => {
+    const stored = { "/api/catalog": buildCatalogData(nights), "/api/details": buildDetailsData(nights) };
+    const page = await loadFrontend(t, (pathname) => (pathname === "/api/catalog" ? buildCatalogData(nights) : new Promise(() => {})), { stored });
+    const { state } = await page.load("state.js");
+    await open(page, "/scripts");
+    const before = structuredClone(state.roles);
+    const opening = open(page, "/scripts/s1");
+    await settle();
+    page.expire();
+    await opening;
+    assert.equal(readReminders(page), 2);
+    assert.deepEqual(state.roles, before);
+  });
+
+  await t.test("with a stored answer from before it had them: the names, and nothing empty or missing in between", async (t) => {
+    const older = { ...related, roles: related.roles.map(({ firstNightReminder, otherNightReminder, ...item }) => item) };
+    for (const names of [older, { ...older, roles: undefined }]) {
+      const page = await loadFrontend(t, (pathname) => {
+        if (pathname === "/api/catalog") return buildCatalogData(nights);
+        return pathname === "/api/scripts/s1" ? { ...script, related: names } : offline();
+      });
+      if (!names.roles) await open(page, "/scripts");
+      await open(page, "/scripts/s1");
+      assert.equal(readReminders(page), 0);
+      assert.match(page.app.innerHTML, /<span class="night-position">1<\/span>\s*<a href="\/roles\/r2" data-link>小恶魔<\/a>\s*<\/li>/);
+      assert.doesNotMatch(page.app.innerHTML, /undefined|<div><\/div>/);
+    }
+  });
 });
 
 test("a detail request that hangs with nothing stored is waited for, without downloading the catalog", async (t) => {

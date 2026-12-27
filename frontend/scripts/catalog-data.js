@@ -319,6 +319,21 @@ function readDeviceCopy() {
   return deviceCopyReading;
 }
 
+// The night order on a script's page says what the storyteller does with each role. Those texts are not in /api/catalog;
+// `source` has them for the script's roles (the answer for the script, or the copy on this device).
+const NIGHT_REMINDERS = ["firstNightReminder", "otherNightReminder"];
+
+function indexReminders(source = []) {
+  const reminders = new Map();
+  source.forEach((role) => {
+    const known = NIGHT_REMINDERS.filter((key) => role[key] !== undefined).map((key) => [key, role[key]]);
+    if (known.length) {
+      reminders.set(role.id, Object.fromEntries(known));
+    }
+  });
+  return reminders;
+}
+
 // Where the stored copy says more about an item than state does, or null. The catalog in state, when loaded,
 // goes first: it may be newer than the stored copy, which then only adds the details.
 function getDeviceCatalog(kind, id) {
@@ -337,7 +352,17 @@ function getDeviceCatalog(kind, id) {
   }
   const { roles, scripts, jinxes, terms } = state;
   const rows = getCollection(kind).map((other) => (other.id === id ? item : other));
-  return { roles, scripts, jinxes, terms, [kind]: rows };
+  if (kind !== "scripts") {
+    return { roles, scripts, jinxes, terms, [kind]: rows };
+  }
+  const awake = new Set([item.nightOrder?.first, item.nightOrder?.other].flat());
+  const reminders = indexReminders(deviceCopy.roles.filter((role) => awake.has(role.id)));
+  return {
+    roles: roles.map((role) => (reminders.has(role.id) ? { ...role, ...reminders.get(role.id) } : role)),
+    scripts: rows,
+    jinxes,
+    terms,
+  };
 }
 
 function takesLongerThan(promise, timeoutMs) {
@@ -458,6 +483,11 @@ async function loadDetail(kind, id, isWaiting) {
   }
 
   await loadBootstrapCatalog(); // a server from before `related`: the names have to come from the catalog
+  if (kind === "scripts" && related) {
+    // Onto the rows that are there. No row is added: state holds the whole catalog or nothing.
+    const reminders = indexReminders(related.roles);
+    state.roles.forEach((role) => Object.assign(role, reminders.get(role.id)));
+  }
   return replaceById(getCollection(kind), item);
 }
 
