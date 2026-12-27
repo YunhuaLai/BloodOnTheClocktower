@@ -40,6 +40,7 @@ async function loadFrontend(t, wide) {
     media,
     state: (await load("state.js")).state,
     notes: await load("notes-state.js"),
+    load,
     shell: await load("notes/notes-shell.js"),
   };
   t.after(async () => {
@@ -107,6 +108,30 @@ test("the side column keeps showing 推理 after a player is opened", async (t) 
   const html = modules.app.innerHTML;
   assert.doesNotMatch(html, /notes-timeline-panel/);
   assert.match(html, /data-tab="deduction"[^>]*aria-pressed="true"/);
+});
+
+test("a nomination is shown where it is filled in, whatever the last column showed", async (t) => {
+  const modules = await loadFrontend(t, true);
+  const { handleTimelineAction } = await modules.load("notes/notes-timeline-actions.js");
+  const game = openGame(modules, "player", "players");
+  Object.assign(game, { phaseType: "day", phaseNumber: 3 });
+  const { ui } = modules.state.notes;
+  const add = (day) => handleTimelineAction("add-nomination", { dataset: { dayNumber: String(day) } }, game);
+  const shown = () => [...modules.app.innerHTML.matchAll(/data-nomination-card="([^"]+)"/g)].map(([, id]) => id);
+  const ids = (day) => game.dayRecords.find((record) => record.dayNumber === day).nominations.map(({ id }) => id);
+
+  for (const [activeTab, timelineEditDay] of [["players", 0], ["timeline", 0], ["deduction", 0], ["timeline", 1], ["players", 1]]) {
+    Object.assign(ui, { activeTab, timelineEditDay });
+    modules.shell.renderNotesPage();
+    add(3); // under the ring: today
+    assert.deepEqual(shown(), ids(3), `${activeTab} ${timelineEditDay}`);
+  }
+  for (const activeTab of ["timeline", "players"]) {
+    Object.assign(ui, { activeTab, timelineEditDay: 1 });
+    modules.shell.renderNotesPage();
+    add(1); // in the panel of the past day itself
+    assert.deepEqual(shown(), ids(1), `the past day stays open: ${activeTab}`);
+  }
 });
 
 test("a narrow window keeps the single column and the bottom tab bar", async (t) => {

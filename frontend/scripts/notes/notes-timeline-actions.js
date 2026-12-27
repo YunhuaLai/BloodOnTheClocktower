@@ -11,7 +11,7 @@ import {
 import { noteSheetTrigger } from "./notes-sheet.js";
 import { renderNotesPage } from "./notes-shell.js";
 import { finishNight } from "./notes-storyteller-guide.js";
-import { isNominationExpanded, revealTimelineGroup, setNominationExpanded } from "./notes-timeline-render.js";
+import { getNominationDay, isNominationExpanded, revealTimelineGroup, setNominationExpanded } from "./notes-timeline-render.js";
 import { refreshShares } from "./notes-worldline-analysis.js";
 import { useVotes } from "../rooms/votes-state.js";
 import { state } from "../state.js";
@@ -80,8 +80,10 @@ export function handleTimelineAction(action, button, game) {
   if (action === "add-nomination") {
     const { ui } = state.notes;
     const dayNumber = Number(button.dataset.dayNumber || game.phaseNumber || 1);
-    // From the 玩家 tab: over to today's nominations, where it is filled in.
-    if (ui.activeTab === "players") Object.assign(ui, { activeTab: "timeline", timelineEditDay: 0 });
+    // Over to the nominations of that day, where it is filled in: the button is also on the 玩家 tab, and in a wide window
+    // under the ring, whatever the column next to it shows.
+    ui.activeTab = "timeline";
+    if (getNominationDay(game) !== dayNumber) ui.timelineEditDay = 0;
     // Starting the next nomination folds the filled-in ones back to their one-line summaries. One about the seat picked
     // on the ring has its nominee already, but not yet who nominated it and the votes: it stays open.
     const { nomineeSeat } = button.dataset;
