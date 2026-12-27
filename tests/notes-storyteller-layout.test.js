@@ -14,22 +14,22 @@ const NIGHT_1 = { phaseType: "night", phaseNumber: 1 };
 const DAY_2 = { phaseType: "day", phaseNumber: 2 };
 
 const PARTS = {
-  setup: "story-setup-panel",
+  setup: "data-story-setup",
   fold: "story-setup-fold",
-  seats: 'data-notes-action="select-story-player"',
+  seats: /data-notes-action="select-(?:story-player|seat)"/,
   guide: "data-guide",
   dawn: 'data-notes-action="begin-day"',
   day: "data-story-day",
 };
 /** The parts of the page that are there, from top to bottom. */
 const layout = (page) => Object.entries(PARTS)
-  .map(([name, mark]) => [name, page.app.innerHTML.indexOf(mark)])
+  .map(([name, mark]) => [name, page.app.innerHTML.search(mark)])
   .filter(([, index]) => index >= 0)
   .sort((left, right) => left[1] - right[1])
   .map(([name]) => name);
 const buttonClass = (page, action) => page.app.innerHTML.match(new RegExp(`<button[^>]*class="([^"]*)"[^>]*data-notes-action="${action}"`))?.[1];
 const text = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-const foldSummary = (page) => text(page.app.innerHTML.match(/story-setup-fold"[^>]*>\s*<summary>([\s\S]*?)<\/summary>/)[1]);
+const foldSummary = (page) => text(page.app.innerHTML.match(/story-setup-fold[^>]*>\s*<summary>([\s\S]*?)<\/summary>/)[1]);
 const dayBar = (page) => text(page.app.innerHTML.match(/<section[^>]*data-story-day>([\s\S]*?)<\/section>/)?.[1] || "");
 const assign = (page, seats) => {
   Object.entries(seats).forEach(([seat, trueRole]) => { page.player(Number(seat)).trueRole = trueRole; });
@@ -44,9 +44,10 @@ const narrow = (page) => {
 test("without characters the page starts with giving them out, and the way into the day is no main button", async (t) => {
   const page = await openGuide(t, { roles, seats: {}, phase: NIGHT_1 });
   assert.deepEqual(layout(page), ["setup", "seats", "dawn"]);
-  assert.equal(buttonClass(page, "random-assign-roles"), "primary-link");
+  assert.equal(buttonClass(page, "random-assign-roles"), "notes-dock-button is-main");
   assert.equal(buttonClass(page, "begin-day"), "secondary-link");
   assert.equal(buttonClass(page, "start-first-night"), undefined, "nothing to begin yet");
+  assert.match(page.app.innerHTML, /<button[^>]*disabled>开始首夜</, "its place is kept, so that a second tap on 随机分配 is not this one");
   assert.match(page.app.innerHTML, /身份分配 0\/7/);
   assert.equal([...page.app.innerHTML.matchAll(/data-storyteller-bluff="/g)].length, 3);
 });
@@ -55,17 +56,17 @@ test("the setup keeps its place while seats are filled, until 开始首夜", asy
   const page = await openGuide(t, { roles, seats: {}, phase: NIGHT_1 });
   assign(page, { 1: "共情者" });
   assert.equal(layout(page)[0], "setup");
-  assert.match(buttonClass(page, "start-first-night"), /^secondary-link/);
+  assert.match(buttonClass(page, "start-first-night"), /^notes-dock-button$/);
 
   assign(page, SEATS);
   assert.equal(layout(page)[0], "setup", "filling the last seat moves nothing");
-  assert.match(buttonClass(page, "start-first-night"), /^primary-link/);
-  assert.equal(buttonClass(page, "random-assign-roles"), "secondary-link");
+  assert.equal(buttonClass(page, "start-first-night"), "notes-dock-button is-main");
+  assert.equal(buttonClass(page, "random-assign-roles"), "notes-dock-button");
 
   page.tap("start-first-night");
-  assert.deepEqual(layout(page), ["guide", "fold", "seats"]);
+  assert.deepEqual(layout(page), ["guide", "seats", "fold"]);
   assert.equal(page.current().phaseType, "night");
-  assert.doesNotMatch(page.app.innerHTML, /<details class="story-setup-fold"[^>]*\bopen\b/);
+  assert.doesNotMatch(page.app.innerHTML, /<details class="[^"]*story-setup-fold"[^>]*\bopen\b/);
 
   page.tap("clear-assignments");
   assert.deepEqual(layout(page), ["setup", "seats", "dawn"], "nobody has a character any more");
@@ -73,7 +74,7 @@ test("the setup keeps its place while seats are filled, until 开始首夜", asy
 
 test("a game opened with its characters given out, or past its first night, does not go back to the setup", async (t) => {
   const page = await openGuide(t, { roles, seats: SEATS, phase: NIGHT_1 });
-  assert.deepEqual(layout(page), ["guide", "fold", "seats"]);
+  assert.deepEqual(layout(page), ["guide", "seats", "fold"]);
   // One character taken away to be chosen again, with nothing done in the night yet.
   page.player(2).trueRole = "";
   page.render();
@@ -91,7 +92,7 @@ test("the next phase ends the setup, whatever is still missing", async (t) => {
   const page = await openGuide(t, { roles, seats: {}, phase: NIGHT_1 });
   assign(page, { 1: "共情者", 2: "厨师" });
   page.tap("advance-phase", "下一阶段");
-  assert.deepEqual(layout(page).slice(0, 3), ["day", "fold", "seats"]);
+  assert.deepEqual(layout(page).slice(0, 3), ["day", "seats", "fold"]);
   assert.equal(foldSummary(page), "开局配置 ! 5 人还没有身份");
   // Back to the first night: it goes on from there.
   Object.assign(page.current(), NIGHT_1);
@@ -104,7 +105,7 @@ test("开局配置 says in its one line what is still wrong", async (t) => {
   assert.equal(foldSummary(page), "开局配置 ! 恶魔伪装 0/3");
   page.current().storyteller.bluffs = ["圣女", "士兵", "镇长"];
   page.render();
-  assert.equal(foldSummary(page), "开局配置 镇民 5 · 外来者 0 · 爪牙 1 · 恶魔 1");
+  assert.equal(foldSummary(page), "开局配置 镇民 5，外来者 0，爪牙 1，恶魔 1");
   assign(page, { 2: "管家" });
   assert.equal(foldSummary(page), "开局配置 ! 镇民 4/5 ! 外来者 1/0");
 });
@@ -114,12 +115,12 @@ test("on a phone a seat opens as a sheet over the page and closes again", async 
   narrow(page);
   const isOpen = () => page.app.innerHTML.includes('data-notes-sheet="story-player"');
   assert.equal(isOpen(), false);
-  assert.doesNotMatch(page.app.innerHTML, /story-grimoire-inspector/, "no fields under the last seat");
+  assert.doesNotMatch(page.app.innerHTML, /story-seat-inspector/, "no fields under the last seat");
 
   page.tap("select-story-player", "4");
   assert.equal(isOpen(), true);
   const sheet = page.app.innerHTML.slice(page.app.innerHTML.indexOf('data-notes-sheet="story-player"'));
-  assert.match(sheet, /4号/);
+  assert.match(text(sheet), /4 号， ?小恶魔/);
   assert.match(sheet, /value="小恶魔"/);
   // Drawn again while it is open, as after every field that is changed.
   page.player(4).status = "night-dead";
@@ -141,17 +142,17 @@ test("the privacy shield takes an open seat with it", async (t) => {
   page.tap("toggle-story-privacy");
   assert.doesNotMatch(page.app.innerHTML, /data-notes-sheet="story-player"/);
   // (The page also holds the list of every character's name, for the fields that suggest them.)
-  const shielded = page.app.innerHTML.slice(page.app.innerHTML.indexOf('<div class="story-console">')).split("<datalist")[0];
+  const shielded = page.app.innerHTML.slice(page.app.innerHTML.indexOf('<div class="story-console"')).split("<datalist")[0];
   assert.match(shielded, /说书人私密内容已隐藏/);
   assert.doesNotMatch(shielded, /小恶魔|select-story-player/);
 });
 
 test("with room beside the seats the fields stay there and no sheet opens", async (t) => {
-  const page = await openGuide(t, { roles, seats: SEATS, phase: DAY_2 });
-  assert.match(page.app.innerHTML, /<aside class="story-grimoire-inspector/);
+  const page = await openGuide(t, { roles, seats: SEATS, phase: DAY_2, matchMedia: (media) => ({ matches: true, media, addEventListener() {} }) });
+  assert.match(page.app.innerHTML, /class="[^"]*story-seat-inspector/);
   page.tap("select-story-player", "4");
   assert.doesNotMatch(page.app.innerHTML, /data-notes-sheet/);
-  const inspector = page.app.innerHTML.slice(page.app.innerHTML.indexOf('<aside class="story-grimoire-inspector'));
+  const inspector = page.app.innerHTML.slice(page.app.innerHTML.indexOf("story-seat-inspector"));
   assert.match(inspector, /value="小恶魔"/);
 });
 

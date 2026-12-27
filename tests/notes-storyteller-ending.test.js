@@ -37,7 +37,7 @@ const tapBar = (page, action, after = 1000) => {
   page.actions.handleNotesAction(button);
 };
 /** The storyteller's page itself, without the game's bar above it. */
-const consoleOf = (page) => page.app.innerHTML.slice(page.app.innerHTML.indexOf('<div class="story-console">')).split("<datalist")[0];
+const consoleOf = (page) => page.app.innerHTML.slice(page.app.innerHTML.indexOf('<div class="story-console"')).split("<datalist")[0];
 
 test("the demon executed: a hint above the day, which stays as it was", async (t) => {
   const page = await openGuide(t, { roles, seats: SEATS, phase: DAY_2 });
@@ -158,7 +158,8 @@ for (const [from, tab, tapEnd] of [
     tapEnd(page);
     assert.ok(page.current().endedAt);
     assert.equal(page.state.notes.ui.activeTab, "storyteller");
-    assert.match(section(page, "data-story-ended"), /class="primary-link" data-notes-action="settlement"/);
+    assert.match(text(section(page, "data-story-ended")), /^对局已结束 在赛后结算里核对/);
+    assert.match(page.app.innerHTML, /class="notes-dock-button is-main" data-notes-action="settlement"/);
     assert.equal(hint(page), "");
     assert.doesNotMatch(page.app.innerHTML, /data-notes-action="begin-(?:night|day)"/);
 
@@ -177,7 +178,7 @@ test("a night that is over has neither the guide nor 天亮; what was recorded s
   tapBar(page, "game-end");
   assert.equal(page.html(), "");
   assert.doesNotMatch(page.app.innerHTML, /data-notes-action="(?:begin-day|guide-finish)"/);
-  assert.match(page.app.innerHTML, /每晚助手/);
+  assert.match(page.app.innerHTML, /夜晚的顺序/);
   tapBar(page, "game-end");
   assert.match(page.html(), /data-guide/);
 });
@@ -206,7 +207,7 @@ async function settle(page) {
   global.document.createElement = () => {
     let html = "", own = {}, seats = [];
     const nodes = {};
-    const node = (fields) => ({ querySelector: (selector) => fields[selector.match(/^\[name="(\w+)"\]$/)?.[1]] });
+    const node = (fields) => ({ querySelector: (selector) => fields[selector.match(/^\[name="(\w+)"\]$/)?.[1]] || { dataset: {} } });
     const self = {
       setAttribute() {}, append(...items) { self.children = [...(self.children || []), ...items]; }, remove() {}, showModal() {}, close() {}, addEventListener() {},
       get innerHTML() { return html; },
@@ -217,7 +218,7 @@ async function settle(page) {
         self.sections = seats.map(node);
       },
       querySelector: (selector) => own[selector.match(/^\[name="(\w+)"\]$/)?.[1]] || (nodes[selector] ||= { textContent: "", querySelector: () => ({}) }),
-      querySelectorAll: () => self.sections,
+      querySelectorAll: (selector) => (selector === "details" ? self.sections : []),
       field: (name, seat) => (seat ? seats[seat - 1] : own)[name],
     };
     made.push(self);

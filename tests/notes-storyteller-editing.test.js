@@ -37,13 +37,14 @@ test("开局检查 counts a player marked 是酒鬼 as the outsider they are", a
   const page = await openGuide(t, {
     roles, seats: { ...SEATS, 8: "士兵" }, phase: { phaseType: "night", phaseNumber: 1 }, setup: { scriptMode: "free", playerCount: 8 },
   });
-  const chips = () => page.app.innerHTML.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").match(/镇民 \d\/\d 外来者 \d\/\d/)?.[0];
-  assert.equal(chips(), "镇民 6/5 外来者 0/1");
+  const chips = () => [...page.app.innerHTML.match(/<ul class="story-setup-counts"[\s\S]*?<\/ul>/)[0].matchAll(/<li [^>]*data-type="(?:townsfolk|outsider)"[\s\S]*?<\/li>/g)]
+    .map(([item]) => item.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()).join(" ");
+  assert.equal(chips(), "! 6 / 5 镇民 ! 0 / 1 外来者");
   assert.match(page.app.innerHTML, /类型人数需要复核/);
 
   page.player(8).storytellerNotes = "是酒鬼";
   page.render();
-  assert.equal(chips(), "镇民 5/5 外来者 1/1");
+  assert.equal(chips(), "5 / 5 镇民 1 / 1 外来者");
   assert.match(page.app.innerHTML, /类型人数符合标准配置/);
 });
 

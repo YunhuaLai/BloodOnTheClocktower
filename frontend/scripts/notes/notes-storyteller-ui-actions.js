@@ -2,6 +2,7 @@ import {
   finishPlayerEdit,
   persistPlayerDraft,
   togglePlayerStoryMarker,
+  updatePlayerField,
 } from "./notes-player-actions.js";
 import { renderNotesPage } from "./notes-shell.js";
 import {
@@ -9,9 +10,10 @@ import {
   applySetupPlan,
   clearStorytellerAssignments,
 } from "./notes-storyteller-actions.js";
-import { closeNotesSheets, getActiveGame, saveNotesState } from "../notes-state.js";
+import { closeNotesSheets, getActiveGame, getDraftOrPlayer, saveNotesState } from "../notes-state.js";
 
 import { openBoard } from "./notes-board.js";
+import { splitMarkers } from "./notes-overlay-role.js";
 import { noteSheetTrigger } from "./notes-sheet.js";
 import { isStoryShielded, toggleStoryShield } from "./notes-story-shield.js";
 import { getGuideField, refreshToldMessage, runNightGuide, updateNightGuideDraft } from "./notes-storyteller-guide.js";
@@ -22,7 +24,23 @@ import { movePhase } from "./notes-timeline-actions.js";
 
 export { openNextGuideSeat } from "./notes-storyteller-guide.js";
 
+/** 占卜师的干扰项: the marker goes from the seat that has it to the one chosen (none for ""), as one step of 撤销. */
+function moveMarker(marker, playerId) {
+  const holds = (player) => splitMarkers(getDraftOrPlayer(player).storytellerNotes).includes(marker);
+  getActiveGame().players.filter((player) => holds(player) !== (player.id === playerId)).forEach((player) => {
+    togglePlayerStoryMarker(player.id, marker);
+    persistPlayerDraft(player.id, `marker:${marker}`);
+  });
+}
+
 export function handleStorytellerFieldChange(target, committed) {
+  if (target.dataset?.storyHerring) {
+    if (committed) {
+      moveMarker(target.dataset.storyHerring, target.value);
+      renderNotesPage();
+    }
+    return true;
+  }
   if (!target.closest?.("[data-guide]") || !getGuideField(target)) return false;
   // `input` has saved it already; a `change` fired by a redraw would write the previous step back.
   const key = !committed && updateNightGuideDraft(getActiveGame(), target);
@@ -36,6 +54,10 @@ export function refreshNightGuide(target) {
 }
 
 const ENDING = "[data-story-ending]";
+// Where each face of the page begins: the guide, or the grimoire with the day in a few lines at its top. In a wide window
+// the grimoire has columns of its own, and those lines begin the third one.
+const DAY_START = ".story-grimoire, [data-story-day]";
+const PAGE_START = "[data-guide], .story-grimoire, .story-phase-bar";
 
 // Each step starts at the top of the screen, wherever the page was scrolled to; at once, not gliding there. The hint that
 // the game may be over stands above all of them, so the page starts there while it is shown.
@@ -59,10 +81,10 @@ export function showGameEnd(game, button, notes) {
     closeNotesSheets();
     notes.ui.activeTab = "storyteller";
   }
-  const isInBar = Boolean(button.closest?.(".story-phase-bar"));
+  const isInBar = Boolean(button.closest?.(".story-phase-bar, .story-dock"));
   renderNotesPage();
-  if (game.endedAt) showOnScreen("[data-story-ended]");
-  else if (isInBar) showOnScreen("[data-guide], .story-phase-bar");
+  if (game.endedAt) showOnScreen(".story-grimoire, [data-story-ended]");
+  else if (isInBar) showOnScreen(PAGE_START);
   // 继续对局 stands where 结束对局 was: the second tap of a double tap must not take the first one back.
   markScreenChange(button);
 }
@@ -85,7 +107,7 @@ export function handleStorytellerAction(action, button, notes) {
     if (game) {
       finishSettingUp(game);
       renderNotesPage();
-      showOnScreen("[data-guide], .story-phase-bar");
+      showOnScreen(PAGE_START);
       markScreenChange(button);
     }
     return true;
@@ -99,7 +121,7 @@ export function handleStorytellerAction(action, button, notes) {
     if (next) finishSettingUp(game);
     if (next === "dawn") {
       advancePhase(notes);
-      showOnScreen("[data-story-day]");
+      showOnScreen(DAY_START);
     } else if (next) {
       saveNotesState();
       renderNotesPage();
@@ -114,7 +136,7 @@ export function handleStorytellerAction(action, button, notes) {
     const game = getActiveGame();
     if (game?.phaseType === (action === "begin-night" ? "day" : "night")) {
       advancePhase(notes);
-      showOnScreen(action === "begin-night" ? "[data-guide]" : "[data-story-day]");
+      showOnScreen(action === "begin-night" ? PAGE_START : DAY_START);
       markScreenChange(button);
     }
     return true;
@@ -153,6 +175,9 @@ export function handleStorytellerAction(action, button, notes) {
 
   if (action === "select-story-player") {
     notes.ui.selectedPlayerId = button.dataset.playerId || "";
+    notes.ui.ringPlayerId = notes.ui.selectedPlayerId;
+    // 改身份 opens the sheet on that field.
+    notes.ui.storyEdit = button.dataset.edit || "";
     notes.ui.playerSheetOpen = !isSeatEditorBeside();
     if (notes.ui.playerSheetOpen) noteSheetTrigger("story-player", button);
     renderNotesPage();
@@ -162,6 +187,17 @@ export function handleStorytellerAction(action, button, notes) {
   if (action === "close-story-player") {
     notes.ui.playerSheetOpen = false;
     renderNotesPage();
+    return true;
+  }
+
+  // One of a few values of a seat's field, as a select of the same field would write it (handleNotesFieldChange).
+  if (action === "set-story-field") {
+    const { playerId, field, value } = button.dataset;
+    updatePlayerField(playerId, field, value);
+    persistPlayerDraft(playerId);
+    renderNotesPage();
+    // 记死亡 is 改回存活 now: the second tap of a double tap must not bring the player back.
+    if (button.closest?.(".story-dock")) markScreenChange(button);
     return true;
   }
 

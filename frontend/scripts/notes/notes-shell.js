@@ -18,8 +18,8 @@ import { isIncomingShareActive } from "./notes-share.js";
 import { renderSharePanel, renderShareReceivePage } from "./notes-share-render.js";
 import { captureSheetFocus, restoreSheetFocus, syncNotesSheet } from "./notes-sheet.js";
 import { isStoryShielded } from "./notes-story-shield.js";
-import { renderStorytellerTab } from "./notes-storyteller-render.js";
-import { onSeatEditorMove } from "./notes-storyteller-view.js";
+import { renderStoryActions } from "./notes-storyteller-dock.js";
+import { renderStorytellerColumns, renderStorytellerTab } from "./notes-storyteller-render.js";
 import { getNominationDay, rememberTimelineGroupState, renderInferenceTab, renderTimelineTab } from "./notes-timeline-render.js";
 import { attachTimers, clearTimerSpace, detachTimers, openTimers, renderTimerStrip } from "./notes-timers.js";
 
@@ -58,9 +58,9 @@ let splitSideTab = "timeline";
 
 const isWideWindow = () => Boolean(splitLayoutMedia?.matches);
 
-/** Whether the game is shown in columns. A storyteller's page has a layout of its own. */
+/** Whether the game is shown in columns. */
 export function isSplitLayout(game) {
-  return Boolean(game && game.mode !== "storyteller" && isWideWindow());
+  return Boolean(game && isWideWindow());
 }
 
 function getSplitSideTab() {
@@ -72,6 +72,10 @@ function getSplitSideTab() {
 }
 
 function renderSplitContent(game) {
+  if (game.mode === "storyteller") {
+    if (state.notes.ui.activeTab !== "timeline") state.notes.ui.activeTab = "storyteller";
+    return renderStorytellerColumns(game);
+  }
   const side = getSplitSideTab();
   const sideTabs = noteTabOptions.filter((tab) => tab.value === "timeline" || tab.value === "deduction");
 
@@ -92,6 +96,7 @@ function renderSplitContent(game) {
  */
 function renderGameActions(game, { isRing = false } = {}) {
   const { activeTab, playerView } = state.notes.ui;
+  if (game.mode === "storyteller" && activeTab === "storyteller") return renderStoryActions(game);
   const isPlayers = isRing || activeTab === "players";
   if (!isPlayers && activeTab !== "timeline") return "";
   const day = isPlayers ? (game.phaseType === "day" ? Number(game.phaseNumber) || 1 : 0) : getNominationDay(game);
@@ -221,13 +226,6 @@ function renderHiddenPage(game) {
 // Crossing the width of the columns redraws an open game in the other layout.
 splitLayoutMedia?.addEventListener?.("change", () => {
   if (app?.querySelector?.(".notes-shell:not(.notes-private)")) {
-    renderNotesPage();
-  }
-});
-
-// The storyteller's seats: the fields of a seat move between the page and a sheet.
-onSeatEditorMove(() => {
-  if (getActiveGame()?.mode === "storyteller" && app?.querySelector?.(".notes-shell:not(.notes-private)")) {
     renderNotesPage();
   }
 });

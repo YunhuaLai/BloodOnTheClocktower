@@ -134,16 +134,9 @@
   scroll-margin-top: 58px;
 }
 
-.notes-tab-content > :is(.player-page, .notes-panel) {
+.notes-tab-content > :is(.player-page, .story-console, .notes-panel) {
   width: min(100%, 760px);
   margin-inline: auto;
-}
-
-/* 说书人的页面照它原来的宽度和留白。 */
-.notes-tab-content > .story-console {
-  max-width: 1280px;
-  margin: 12px auto 24px;
-  padding-inline: 12px;
 }
 
 /* 底栏：最常用的两个动作，和几页之间的切换 */
@@ -256,12 +249,6 @@
 
   .notes-dock-actions + .notes-tabbar {
     border-top: 0;
-  }
-}
-
-@media (min-width: 721px) {
-  .notes-tab-content > .story-console {
-    padding-inline: 24px;
   }
 }
 

@@ -1,4 +1,4 @@
-/* 随屏幕宽度变的几条，和说书人那一页的排法。Imported by styles/notes.css. */
+/* 随屏幕宽度变的几条。Imported by styles/notes.css. */
 
 @media (max-width: 720px) {
   /* Under 16px a phone zooms the page in when the field is tapped. (自称 is larger than that by its own rule.) */
@@ -19,13 +19,7 @@
   }
 }
 
-/* 说书人的魔典、玩家和夜间提醒 */
-.story-grimoire-header h2,
-.story-panel-header h2 {
-  font-size: 18px;
-  line-height: 1.25;
-}
-
+/* 点一下换一个的按钮 */
 .notes-cycle-button {
   display: grid;
   gap: 4px;
@@ -85,120 +79,4 @@
 .notes-cycle-button--condition-poisoned {
   border-color: var(--green);
   background: rgba(var(--green-rgb), 0.12);
-}
-
-@media (min-width: 721px) {
-  .story-panel-header {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-  }
-
-  .story-grimoire-header {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-  }
-
-  .story-privacy-bar {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-
-  .story-grimoire-meta {
-    grid-template-columns: minmax(0, 1fr) minmax(320px, 0.9fr);
-    align-items: center;
-  }
-
-  .story-bluffs-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .story-player-row {
-    grid-template-columns: 64px minmax(130px, 1fr) minmax(112px, 0.65fr) minmax(144px, 0.75fr) minmax(170px, 1.1fr) auto;
-  }
-
-  .story-inspector-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(120px, 0.65fr);
-  }
-}
-
-@media (min-width: 1081px) {
-  .story-grimoire-layout {
-    grid-template-columns: minmax(660px, 1fr) minmax(320px, 0.42fr);
-    align-items: start;
-  }
-
-  .story-grimoire-board {
-    --seat-radius: 285px;
-
-    place-self: center;
-    width: min(100%, 720px);
-    aspect-ratio: 1;
-    min-height: 680px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background:
-      radial-gradient(circle at center, rgba(var(--surface-rgb), 0.96) 0 22%, transparent 22.5%),
-      radial-gradient(circle at center, rgba(var(--ink-rgb), 0.05) 0 58%, transparent 58.5%),
-      var(--surface-2);
-  }
-
-  .story-grimoire-center {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    display: grid;
-    gap: 4px;
-    justify-items: center;
-    width: 180px;
-    min-height: 132px;
-    padding: 22px 18px;
-    transform: translate(-50%, -50%);
-    color: var(--ink);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    text-align: center;
-  }
-
-  .story-grimoire-center span,
-  .story-grimoire-center small {
-    color: var(--muted);
-    font-size: 12px;
-    font-weight: 900;
-  }
-
-  .story-grimoire-center strong {
-    font-size: 28px;
-    line-height: 1;
-  }
-
-  .story-grimoire-seat {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 126px;
-    min-height: 104px;
-    transform:
-      translate(-50%, -50%)
-      rotate(var(--seat-angle))
-      translateY(calc(var(--seat-radius) * -1))
-      rotate(calc(var(--seat-angle) * -1));
-  }
-}
-
-@media (max-width: 720px) {
-  /* 伪装: the label gets a row of its own, so that a three-character name fits its field. */
-  .story-grimoire-bluffs {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-  }
-
-  .story-grimoire-bluffs span {
-    grid-column: 1 / -1;
-  }
-
-  .story-grimoire-bluffs input {
-    min-height: 44px;
-    padding: 7px 6px;
-  }
 }

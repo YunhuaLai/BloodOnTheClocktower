@@ -24,10 +24,14 @@ const copy = (value) => JSON.parse(JSON.stringify(value));
 
 /** 3 号（或后来加入的旅行者）写着 name，记了两夜；现在是第 2 夜。seat：「小恶魔」「法官」，或入座时没写角色的「法官，后填」。 */
 async function open(t, mode, seat = "小恶魔") {
-  // 手机宽度的玩家页，说书人的座位编辑区在旁边；resize 换到另一种布局，页面自己重画。
+  // 手机宽度的玩家页；宽屏的说书人页，座位编辑区在旁边。resize 换到另一种布局，页面自己重画。
   const media = {};
-  const matchMedia = (query) => (media[query] ??= { matches: query.includes("1081"), listeners: [], addEventListener(_, listener) { this.listeners.push(listener); } });
-  const resize = () => Object.entries(media).filter(([query]) => query.includes(mode === "storyteller" ? "1081" : "1200")).forEach(([, item]) => { item.matches = !item.matches; item.listeners.forEach((listener) => listener()); });
+  const matchMedia = (query) => (media[query] ??= { matches: mode === "storyteller" && query.includes("1200"), listeners: [], addEventListener(_, listener) { this.listeners.push(listener); } });
+  const resize = () => {
+    const changed = Object.entries(media).filter(([query]) => query.includes("1200")).map(([, item]) => item);
+    changed.forEach((item) => { item.matches = !item.matches; });
+    changed.forEach((item) => item.listeners.forEach((listener) => listener()));
+  };
   const page = await openGuide(t, {
     matchMedia, roles, scripts, setup: { scriptMode: "script", scriptId: "s001", scriptName: "暗流涌动", playerCount: 8 }, seats: { 1: "洗衣妇" },
   });
