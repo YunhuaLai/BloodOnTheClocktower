@@ -1,4 +1,4 @@
-import { markNewScreen } from "../double-tap.js";
+import { markMovedPage } from "../double-tap.js";
 import { setPlayerView } from "../notes-state.js";
 import { noteTagOptions } from "../state.js";
 import {
@@ -27,8 +27,8 @@ function getButtonPhase(button) {
 const getButtonRoleId = (button) => button.closest?.(".story-night-detail")?.dataset.roleId;
 
 // On a low screen the fields under the ring are behind the bar at the foot: the page moves just far enough to show them, never
-// so far that they go under the bar at the top. The ring has moved then, and a second tap in the same place would land on
-// another seat or one of the fields.
+// so far that they go under the bar at the top. Whatever the finger is on its way to has moved then: a quick tap on another seat
+// would land on a field of this one.
 function showSeatPanel() {
   const panel = document.querySelector?.("section.notes-seat-panel");
   if (!panel?.getBoundingClientRect) return;
@@ -39,7 +39,7 @@ function showSeatPanel() {
     const bar = document.querySelector(".notes-game-bar").getBoundingClientRect().bottom;
     window.scrollBy?.({ top: Math.min(bottom - foot, top - bar), behavior: "instant" });
   }
-  if (panel.getBoundingClientRect().top !== top) markNewScreen();
+  if (panel.getBoundingClientRect().top !== top) markMovedPage();
 }
 
 export function handlePlayerUiAction(action, button, notes) {
