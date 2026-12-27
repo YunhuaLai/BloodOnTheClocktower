@@ -37,7 +37,7 @@
 ## 标题字体
 
 - 在 `frontend/assets/fonts/`，和图标一样用 `/assets/...` 的绝对地址，不带版本号。`fonts.css` 里的地址带着文件内容的哈希（`?v=`），所以可以一直缓存（`immutable`），换了内容就是新地址
-- 界面用的那一片（`heading-ui.woff2`）SW 安装时就存下，第一次离线也有；其余的用到时才存，离线时没存过的退回系统的宋体。换了新的一片，旧的那份随新版本安装删掉（`sw.js` 的 `removeReplacedAssets`）
+- 界面用的那一片（`heading-ui.woff2`）SW 安装时就存下，第一次离线也有；其余的用到时才存，离线时没存过的退回系统的宋体。换了内容，旧的那份要自己删（`sw.js` 的 `removeReplacedAssets`）：界面那一片在新版本安装时删，其余的在存进新的一片时删，只删同一个文件的旧地址。别的资源地址不变，新的直接盖住旧的
 - 线上由 Vercel 直接下发（`scripts/build-vercel.js` 复制，`vercel.json` 设响应头）。字体是本站的，CSP 的 `default-src 'self'` 已经允许，不要另加 `font-src`
 
 ## 板子配图

@@ -176,23 +176,6 @@ test("a script's page comes with all four of its tabs: the roles, both nights wi
   assert.equal([...script.matchAll(/href="\/notes\?create=1&amp;script=s001"/g)].length, 2, "beside the name, and at the bottom of a phone's screen");
 });
 
-test("how much of the header shows, and which entry is lit, is on the page before any script has run", async () => {
-  const read = async (address) => {
-    const { text } = await get(address);
-    return [text.match(/<body([^>]*)>/)[1].trim(), ...[...text.matchAll(/data-nav="(\w+)" aria-current="page"/g)].map((match) => match[1])];
-  };
-  for (const address of ["/roles", "/scripts", "/terms", "/roles/r001", "/scripts/s001", "/terms/day", "/roles/r99999"]) {
-    assert.deepEqual(await read(address), ['class="hide-site-header"', "wiki"], address);
-  }
-  assert.deepEqual(await read("/"), ["", "home"]);
-  assert.deepEqual(await read("/notes"), ["", "notes"]);
-  assert.deepEqual(await read("/profile"), ['class="hide-site-header"', "profile"]);
-  for (const address of ["/puzzle", "/privacy", "/terms-of-service"]) {
-    assert.deepEqual(await read(address), ['class="hide-site-header hide-site-tabs"'], address);
-  }
-  assert.deepEqual(await read("/no-such-page"), [""]);
-});
-
 test("隐私政策 and 使用条款 come with their text and may be indexed; /terms is still the term index", async () => {
   for (const [address, title, text] of [
     ["/privacy", "隐私政策", /账号和云端的内容可以自己删除，不用联系站长/],
@@ -281,6 +264,7 @@ test("what does not exist is a 404 with a page in Chinese and a way back", async
     assert.equal(head.ogUrl, undefined);
     assert.ok(readApp(text).includes(`<h1>${message}</h1>`), address);
     assert.match(readApp(text), /<a class="primary-link" href="\/"/);
+    assert.deepEqual([...readApp(text).matchAll(/ href="([^"]+)" data-link/g)].map((link) => link[1]), ["/", "/roles", "/scripts", "/terms"]);
     assert.match(text, /src="\/v\/[0-9a-f]{16}\/scripts\/main\.js"/, "still the whole app");
   }
   const head = await get("/no-such-page", {}, "HEAD");
@@ -454,6 +438,23 @@ test("the Service Worker's copy of the shell belongs to no page", async () => {
   assert.equal(head.title, "血染钟楼对局房间");
   assert.deepEqual([head.canonical, head.robots, head.ogTitle, head.ogUrl, head.ogImage], Array(5).fill(undefined));
   assert.ok(text.includes("<body>") && !text.includes("aria-current"), "with the whole header, and no entry lit");
+});
+
+test("how much of the header shows, and which entry is lit, is on the page before any script has run", async () => {
+  const read = async (address) => {
+    const { text } = await get(address);
+    return [text.match(/<body([^>]*)>/)[1].trim(), ...[...text.matchAll(/data-nav="(\w+)" aria-current="page"/g)].map((match) => match[1])];
+  };
+  for (const address of ["/roles", "/scripts", "/terms", "/roles/r001", "/scripts/s001", "/terms/day", "/roles/r99999"]) {
+    assert.deepEqual(await read(address), ['class="hide-site-header"', "wiki"], address);
+  }
+  assert.deepEqual(await read("/"), ["", "home"]);
+  assert.deepEqual(await read("/notes"), ["", "notes"]);
+  assert.deepEqual(await read("/profile"), ['class="hide-site-header"', "profile"]);
+  for (const address of ["/puzzle", "/privacy", "/terms-of-service"]) {
+    assert.deepEqual(await read(address), ['class="hide-site-header hide-site-tabs"'], address);
+  }
+  assert.deepEqual(await read("/no-such-page"), ['class="hide-site-header"']);
 });
 
 // --- the browser's side ---------------------------------------------------------------------------

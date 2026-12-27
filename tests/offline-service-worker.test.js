@@ -575,6 +575,39 @@ test("the font of the headings opens offline at the address the stylesheet names
   await Promise.allSettled(event.waiting);
 });
 
+test("a part of the heading font that is stored as it is used replaces the old one; other files are left alone", async () => {
+  let answer = (url) => ok(`${url.pathname}${url.search}`);
+  const sw = loadServiceWorker({ network: (url) => answer(url) });
+  const use = async (url) => {
+    const event = sw.dispatchFetch(url);
+    const text = await event.responded.then((response) => response.text(), () => "no answer");
+    await Promise.allSettled(event.waiting);
+    return text;
+  };
+  const stored = () => [...sw.storage.caches.get("botc-assets-v1").entries.keys()].map((url) => url.slice(`${ORIGIN}/assets/`.length)).sort();
+  const others = ["bell.wav?v=1", "icons/icon.png?v=1", "night.jpg?v=1"];
+  for (const name of [...others, "fonts/heading-01.woff2?v=1", "fonts/heading-02.woff2?v=1"]) await use(`/assets/${name}`);
+
+  assert.equal(await use("/assets/fonts/heading-01.woff2?v=2"), "/assets/fonts/heading-01.woff2?v=2");
+  assert.deepEqual(stored(), ["bell.wav?v=1", "fonts/heading-01.woff2?v=2", "fonts/heading-02.woff2?v=1", "icons/icon.png?v=1", "night.jpg?v=1"]);
+
+  // Without the new one there is no reason to give up the old one.
+  for (const failure of [() => foreign("<html>portal</html>"), () => { throw new TypeError("offline"); }]) {
+    answer = failure;
+    await use("/assets/fonts/heading-02.woff2?v=2");
+    assert.ok(stored().includes("fonts/heading-02.woff2?v=1"));
+  }
+  answer = (url) => ok(`${url.pathname}${url.search}`);
+
+  // A page still open on the version before: its part is still stored. Using it again leaves the new one where it is.
+  await sw.storage.caches.get("botc-assets-v1").put("/assets/fonts/heading-02.woff2?v=2", ok("stored by the worker before this one"));
+  await use("/assets/fonts/heading-02.woff2?v=1");
+  assert.deepEqual(stored().filter((name) => name.startsWith("fonts/heading-02")), ["fonts/heading-02.woff2?v=1", "fonts/heading-02.woff2?v=2"]);
+
+  for (const name of others) await use(`/assets/${name.replace("v=1", "v=2")}`);
+  for (const name of others) assert.ok(stored().includes(name), name);
+});
+
 test("an icon the server does not answer for fails the install like any other precached file", async () => {
   const sw = loadServiceWorker({
     assets: ["assets/icons/icon-192.png"],

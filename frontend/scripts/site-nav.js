@@ -23,7 +23,7 @@ export function syncNavCurrent(section) {
 
 // 页头和导航显示多少。除了 "none"，说的都是手机，宽屏上页头总是在：
 // - "all"：都有；
-// - "tabs"：只有底部导航。百科：目录页最上面就是「角色 / 板子 / 术语」，详情页最上面是返回和收藏；「我的」：最上面就是昵称；
+// - "tabs"：只有底部导航。百科：目录页最上面就是「角色 / 板子 / 术语」，详情页最上面是返回和收藏；「我的」：最上面就是昵称。404 页也是；
 // - "wide"：都没有，最上面是自己的返回。自制剧本、/puzzle（下面是自己的按钮）、「我的」下面的几屏、隐私政策和使用条款；
 // - "none"：宽屏上也没有。对局里面、创建对局、收到的对局和 /board：它们有自己的工具栏和返回。
 const HIDING_CLASSES = {
@@ -55,7 +55,7 @@ export function getSiteNavOf(route, hash = "") {
   if (isScreen || page === "puzzle" || LEGAL_PAGES.includes(page)) {
     return "wide";
   }
-  return page === "profile" || getNavSection(route) === "wiki" ? "tabs" : "all";
+  return page === "profile" || page === "not-found" || getNavSection(route) === "wiki" ? "tabs" : "all";
 }
 
 // 三个目录共用的标签：导航里只有「百科」一项，从这里换到板子和术语。

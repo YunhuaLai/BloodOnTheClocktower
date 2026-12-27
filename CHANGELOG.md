@@ -24,10 +24,13 @@
 - 从目录点进一个角色或板子再返回，回到原来的位置，展开过的列表也还在。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 - 自制剧本单独成了一屏，从板子目录最下面进；存过的版本和发出去的链接照常能打开。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 - 板子目录改用小张的配图，手机上打开时要下载的图不到原来的一半。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
+- 打开不存在的网址时，是一面停在四点零四分的钟，下面可以直接去首页、角色、板子和术语。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 
 **修复**
 
 - 玩家对局里，自称换成别的角色、清空或撤回以后再改回来，他之前每晚的记录会跟着回来，推理和回放也读得到。[#189](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/189)
+- 页头的搜索框，改完字马上按回车，打开的是新搜的第一条，不再是上一次的结果；资料还没加载完时，等加载完再打开。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
+- 更新标题字体以后，设备上存着的旧字体会删掉，不再一直占着地方。[#195](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/195)
 
 ## 2026-12-26
 
