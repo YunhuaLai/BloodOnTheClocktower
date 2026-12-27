@@ -1,6 +1,6 @@
 // 搜索资料：宽屏页头和手机首页上的同一个搜索框，结果分角色、板子、术语三组，点了进详情页。
 // 目录资料压缩后还有三百多 KB，打开页面时不取，点进搜索框才取（loadBootstrapCatalog）。
-import { getRoleScriptSummary, getScriptStatusLabel, isPublishedScript, isRoleInPublishedScript, roleMatchesSearch, scriptMatchesSearch } from "./catalog-indexes.js";
+import { getRoleScriptSummary, getScriptStatusLabel, isPublishedScript, isRoleInPublishedScript, roleMatchesSearch, scriptMatchesSearch, termMatchesSearch } from "./catalog-indexes.js";
 import { loadBootstrapCatalog } from "./catalog-data.js";
 import { icon } from "./icons.js";
 import { detailPath } from "./page-routes.js";
@@ -39,9 +39,6 @@ function findIn(items, { matches, names, isPublished = () => true, describe }, q
     .sort(compareHits);
 }
 
-const termMatches = (term, query) =>
-  [term.name, term.category, term.summary, ...(term.aliases || [])].join(" ").toLowerCase().includes(query.toLowerCase());
-
 const typeTag = (role) => `<b data-type="${escapeHtml(role.type)}">${escapeHtml(typeLabels[role.type] || role.type)}</b>`;
 
 // 同名的角色不少，靠类型和板子分开；板子标出草稿。
@@ -69,8 +66,8 @@ const GROUPS = [
     kind: "terms",
     label: "术语",
     unit: "个术语",
-    showAll: true, // 一共三十来个，目录页又不能搜，就都列出来
-    matches: termMatches,
+    showAll: true, // 一共三十来个，都列出来
+    matches: termMatchesSearch,
     names: (term) => [term.name, ...(term.aliases || [])],
     describe: (term) => escapeHtml(term.category),
   },
@@ -109,7 +106,13 @@ function setPanel(box, { status = "", isMessage = true, results = "" }) {
   box.querySelector(".site-search-panel").hidden = !status;
 }
 
-const closePanel = (box) => setPanel(box, {});
+// 按了回车的搜索框：一列出结果就打开第一条。等资料的时候又改了字、收起来了（清空、点到别处、换了页），就不打开了。
+let enteredBox = null;
+
+function closePanel(box) {
+  if (enteredBox === box) enteredBox = null;
+  setPanel(box, {});
+}
 
 // 宽屏上点到或走到别处：下拉的结果收起来，还在等的也不再弹出来，回到搜索框里才重新打开。
 let leftBox = null;
@@ -124,6 +127,9 @@ function showResults(box, text) {
   setPanel(box, groups.length
     ? { status: `找到 ${groups.map(({ hits, unit }) => `${hits.length} ${unit}`).join("、")}`, isMessage: false, results: groups.map(renderGroup).join("") }
     : { status: "没有匹配的角色、板子或术语。" });
+  if (enteredBox !== box) return;
+  enteredBox = null;
+  box.querySelector(".site-search-panel a")?.click();
 }
 
 async function update(box) {
@@ -138,6 +144,7 @@ async function update(box) {
       await loadBootstrapCatalog();
     } catch (error) {
       console.error(error);
+      enteredBox = null; // 之后点「重试」是要看结果
       if (typed()) {
         setPanel(box, {
           status: "资料没能加载，可能是网络断开了。",
@@ -156,10 +163,14 @@ let typingTimer = null;
 
 function updateSoon(box) {
   window.clearTimeout(typingTimer);
-  typingTimer = window.setTimeout(() => {
-    if (document.activeElement === inputOf(box)) leftBox = null; // 点的地方没有拿走焦点，他接着在打字
-    void update(box);
-  }, TYPING_PAUSE_MS);
+  typingTimer = window.setTimeout(() => updateNow(box), TYPING_PAUSE_MS);
+}
+
+function updateNow(box) {
+  window.clearTimeout(typingTimer);
+  typingTimer = null;
+  if (document.activeElement === inputOf(box)) leftBox = null; // 点的地方没有拿走焦点，他接着在打字
+  void update(box);
 }
 
 // 手机上键盘占掉半个屏幕：搜索时把搜索框移到最上面，结果才有地方。样式让它这时至少占一屏，不然下面不够长，移不上去。
@@ -178,6 +189,7 @@ const getHeaderBox = () => document.querySelector('[data-site-search="header"]')
 /** 换了页：页头里的搜索框清空、收起。首页的那个随页面一起换掉了。 */
 export function closeSiteSearch() {
   window.clearTimeout(typingTimer);
+  typingTimer = null;
   const box = getHeaderBox();
   if (!box) return;
   inputOf(box).value = "";
@@ -187,9 +199,9 @@ export function closeSiteSearch() {
 // 「全部 12 个角色」：把搜索的字和范围带到目录页，那里列出来的就是这 12 个。
 function carryToDirectory(kind, text) {
   if (kind === "roles") {
-    Object.assign(state, { roleQuery: text, activeFilter: "all", roleScope: "all" });
+    Object.assign(state, { roleQuery: text, activeFilter: "all", roleScope: "all", roleStarred: false });
   } else if (kind === "scripts") {
-    Object.assign(state, { scriptQuery: text, scriptStatusFilter: "all", scriptLevelFilter: "all" });
+    Object.assign(state, { scriptQuery: text, scriptStatusFilter: "all", scriptLevelFilter: "all", scriptStarred: false });
   }
 }
 
@@ -197,7 +209,6 @@ function handleKeydown(event) {
   const box = getBox(event.target);
   if (!box || event.isComposing || event.keyCode === 229) return; // 拼音还没选完，回车是上屏；Safari 只给 229
   const input = inputOf(box);
-  const links = [...box.querySelectorAll(".site-search-panel a")];
 
   if (event.key === "Escape") {
     event.preventDefault();
@@ -206,9 +217,16 @@ function handleKeydown(event) {
     input.focus();
   } else if (event.key === "Enter" && event.target === input) {
     event.preventDefault();
-    if (isPhoneBox(box)) input.blur(); // 收起键盘，看结果
-    else links[0]?.click();
-  } else if (["ArrowDown", "ArrowUp"].includes(event.key) && links.length) {
+    if (isPhoneBox(box)) {
+      input.blur(); // 收起键盘，看结果
+      return;
+    }
+    enteredBox = box;
+    updateNow(box); // 刚打完字，列着的还是上一个词的结果
+  } else if (["ArrowDown", "ArrowUp"].includes(event.key)) {
+    if (typingTimer) updateNow(box); // 同上
+    const links = [...box.querySelectorAll(".site-search-panel a")];
+    if (!links.length) return;
     event.preventDefault();
     const index = links.indexOf(event.target) + (event.key === "ArrowDown" ? 1 : -1);
     (links[index] || (index < 0 ? input : links.at(-1))).focus();
@@ -219,6 +237,7 @@ function handleKeydown(event) {
 export function initSiteSearch() {
   document.addEventListener("input", (event) => {
     const box = getBox(event.target);
+    enteredBox = null;
     if (box && !event.isComposing) updateSoon(box);
   });
   document.addEventListener("compositionend", (event) => {

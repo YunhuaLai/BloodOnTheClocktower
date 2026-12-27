@@ -71,7 +71,7 @@ npm run db:check     # 数据库检查，本机没装 pglite 时跳过，CI 里�
 | 世界线推理 | `docs/deduction-redesign.md` |
 | 每日推理、成就 | `docs/puzzle.md` |
 | `/api/*`、资料的加载和缓存、角色详情页显示什么 | `docs/data-api.md` |
-| 路由、页头和导航、搜索框、页面标题、详情页直出、404、站点地图 | `docs/pages.md` |
+| 路由、页头和导航、搜索框、页面标题、详情页直出、404、站点地图、百科页面和自制剧本 | `docs/pages.md` |
 | Service Worker、预加载、懒加载、图标、音频、板子配图 | `docs/offline.md` |
 | 颜色、浅色 / 深色、标题字体 | `docs/theme.md` |
 | 前端报错上报 | `docs/client-errors.md` |
@@ -89,7 +89,7 @@ npm run db:check     # 数据库检查，本机没装 pglite 时跳过，CI 里�
 - **改名字的输入框**：不要在 `input` 事件里把名字写进对局，会清空夜间记录；见 `docs/notes-page.md`
 - **`state` 里只放完整资料**：部分资料放进去，读取存档时会删掉不认识的自定义角色
 - **前端引用自己的文件用相对路径**（`./x.js`），写成 `/scripts/...` 会跳出版本前缀，造成新旧混用；音频、图标和字体例外，用 `/assets/...`
-- **直出共用的模块**（`page-routes.js`、`page-meta.js`、`catalog-details.js` 和它们引用的）在导入和生成页面时不能碰 DOM 或 `state`
+- **直出共用的模块**（`page-routes.js`、`page-meta.js`、`site-nav.js`、`catalog-details.js` 和它们引用的）在导入和生成页面时不能碰 DOM 或 `state`
 - **颜色**：只用 `theme.css` 里的变量，其他 CSS 不写颜色字面量；新颜色要给出深色值
 
 ## 角色和资料

@@ -8,6 +8,7 @@ import {
   loadHomeCatalog,
   prefetchCatalogDetail,
 } from "./catalog-data.js";
+import { syncFavorites, toggleFavorite } from "./catalog-favorites.js";
 import { renderHome, toggleHomeRules } from "./catalog-home.js";
 import {
   renderRoleIndex,
@@ -15,6 +16,7 @@ import {
   renderScriptIndex,
   renderScripts,
   renderTermIndex,
+  renderTerms,
   resetRoleRenderLimit,
   resetScriptRenderLimit,
   showMoreRoles,
@@ -27,18 +29,17 @@ import { ensureNotesState, flushNotesState } from "./notes-state.js";
 import { saveCatalogForOffline } from "./offline-data.js";
 import { setPageMeta } from "./page-head.js";
 import { getPageMeta } from "./page-meta.js";
-import { LEGAL_PAGES, matchRoute } from "./page-routes.js";
-import { redrawInPlace } from "./redraw-in-place.js";
+import { LEGAL_PAGES, isStudioHash, matchRoute } from "./page-routes.js";
+import { applyView, readView, redrawInPlace, toggleRoleBox } from "./redraw-in-place.js";
 import { watchScriptImages } from "./script-image.js";
-import { getNavSection, getSiteNavOf, setSiteNav, syncNavCurrent } from "./site-nav.js";
+import { getNavSection, getSiteNavOf, renderWikiTabs, setSiteNav, syncNavCurrent } from "./site-nav.js";
 import { closeSiteSearch, initSiteSearch } from "./site-search.js";
 import { app, state } from "./state.js";
 import { holdKeyboard, releaseKeyboard } from "./keyboard-proxy.js";
 
 let savedSwipeState = null;
 let suppressSavedSwipeClick = false;
-let roleSearchTimer = null;
-let scriptSearchTimer = null;
+let searchTimer = null;
 
 // The /notes page is most of the app's code and the home page and encyclopedia never use it, so it is
 // loaded on demand (routes/notes.js). notesRoute is that module once it has loaded: the notes page's own
@@ -112,6 +113,33 @@ function showLoadError(error) {
   renderLoadError();
 }
 
+// Where the reader was on each page of the encyclopedia that they have left, by its address: { top, view }. Going back
+// to a list or to a script shows it as it was, with the filters and what was typed still in `state`.
+const places = new Map();
+let shownPlace = ""; // the encyclopedia page on screen; "" on other pages
+let scrolledTo = 0; // on that page: on the way back the browser may have moved it already when popstate comes
+
+const getPlaceKey = ({ pathname, hash }) => `${pathname}${isStudioHash(hash) ? "#studio" : ""}`;
+
+function leavePlace() {
+  if (shownPlace) {
+    places.set(shownPlace, { top: scrolledTo, view: readView(app) });
+    shownPlace = "";
+  }
+}
+
+// Once an encyclopedia page is drawn; until then the page before stays as it is. returning: by the back or forward
+// button, or by the page's own 返回.
+function enterPlace(returning) {
+  shownPlace = getPlaceKey(window.location);
+  const place = returning ? places.get(shownPlace) : null;
+  if (place) {
+    applyView(app, place.view);
+  }
+  scrolledTo = place ? place.top : 0;
+  window.scrollTo({ top: scrolledTo, behavior: "instant" });
+}
+
 export function scrollToHash() {
   if (!window.location.hash) {
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -119,7 +147,7 @@ export function scrollToHash() {
   }
 
   requestAnimationFrame(() => {
-    const target = document.querySelector(window.location.hash.startsWith("#studio=") ? "#studio" : window.location.hash);
+    const target = document.querySelector(window.location.hash);
     if (target) {
       target.scrollIntoView();
     }
@@ -127,11 +155,11 @@ export function scrollToHash() {
 }
 
 let closeRoute;
-export async function renderRoute() {
+export async function renderRoute({ returning = false } = {}) {
   const renderNumber = ++routeRenderCount;
   const isCurrentRender = () => renderNumber === routeRenderCount;
   try {
-    await drawRoute(isCurrentRender);
+    await drawRoute(isCurrentRender, returning);
   } catch (error) {
     // A page the user has already left failed to load: its error must not replace the page shown now.
     if (isCurrentRender()) {
@@ -143,15 +171,19 @@ export async function renderRoute() {
 
 // The page of one script, role or term. When the details do not come but the catalog has the item, the page
 // shows that much and says so; it is drawn again if the details arrive while it is still open.
-async function drawDetailRoute(kind, id, isCurrentRender) {
+async function drawDetailRoute(kind, id, isCurrentRender, returning) {
   let drawn = false;
   const draw = (detailsMissing = "") => {
     if (!isCurrentRender()) return;
-    const render = () => renderDetail(kind, id, getDetailCatalog(kind, id), { detailsMissing });
+    const render = () => {
+      renderDetail(kind, id, getDetailCatalog(kind, id), { detailsMissing });
+      syncFavorites(app);
+    };
     if (drawn) {
       redrawInPlace(app, render);
     } else {
       render();
+      enterPlace(returning);
     }
     drawn = true;
   };
@@ -170,7 +202,8 @@ async function drawDetailRoute(kind, id, isCurrentRender) {
   draw();
 }
 
-async function drawRoute(isCurrentRender) {
+async function drawRoute(isCurrentRender, returning) {
+  leavePlace();
   closeRoute?.();
   closeRoute = null;
   const previousPath = state.currentPath;
@@ -273,29 +306,41 @@ async function drawRoute(isCurrentRender) {
     return;
   }
 
-  window.scrollTo({ top: 0, behavior: "auto" });
+  if (getNavSection(route) !== "wiki") {
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
 
-  if (route.page === "scripts") {
-    await loadBootstrapCatalog();
+  // 自制剧本: a screen of its own at /scripts#studio, also with a shared script in the address.
+  if (route.page === "scripts" && isStudioHash(window.location.hash)) {
+    const catalogLoading = loadBootstrapCatalog();
+    let studio;
+    try {
+      studio = await import("./studio.js");
+    } catch (error) {
+      catalogLoading.catch(() => {});
+      console.error(error);
+      if (isCurrentRender()) {
+        reportCaught(error);
+        showMeta();
+        renderModuleLoadError("自制剧本", "已保存的版本", "/scripts");
+      }
+      return;
+    }
+    await catalogLoading;
     if (!isCurrentRender()) return;
     showMeta();
-    renderScriptIndex();
+    studio.mountStudio(app, state);
+    enterPlace(returning);
     return;
   }
 
-  if (route.page === "roles") {
+  const renderIndex = { roles: renderRoleIndex, scripts: renderScriptIndex, terms: renderTermIndex }[route.page];
+  if (renderIndex) {
     await loadBootstrapCatalog();
     if (!isCurrentRender()) return;
     showMeta();
-    renderRoleIndex();
-    return;
-  }
-
-  if (route.page === "terms") {
-    await loadBootstrapCatalog();
-    if (!isCurrentRender()) return;
-    showMeta();
-    renderTermIndex();
+    renderIndex({ returning });
+    enterPlace(returning);
     return;
   }
 
@@ -325,19 +370,30 @@ async function drawRoute(isCurrentRender) {
   }
 
   if (route.page === "detail") {
-    await drawDetailRoute(route.kind, route.id, isCurrentRender);
+    await drawDetailRoute(route.kind, route.id, isCurrentRender, returning);
     return;
   }
 
   renderNotFound();
 }
 
-function navigateTo(url) {
+// inside: this entry was reached from another page of the site, so there is one to go back to (goBack).
+function navigateTo(url, { returning = false } = {}) {
   const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
   if (url !== current) {
-    window.history.pushState({}, "", url);
+    window.history.pushState({ inside: true }, "", url);
   }
-  renderRoute().catch(showLoadError).finally(releaseKeyboard);
+  renderRoute({ returning }).catch(showLoadError).finally(releaseKeyboard);
+}
+
+// The 返回 of a detail page. On a phone it is only an arrow and goes back to the page before, such as the script whose
+// role this is; on a wide screen it names the directory and goes there.
+function goBack(directory) {
+  if (window.matchMedia("(max-width: 720px)").matches && window.history.state?.inside) {
+    window.history.back();
+  } else {
+    navigateTo(directory, { returning: true });
+  }
 }
 
 // The server sends detail pages, legal pages and not-found pages complete (backend/pages.js): #app then names the page it
@@ -359,6 +415,8 @@ function keepServerPage() {
   syncNavCurrent(getNavSection(route));
   setSiteNav(getSiteNavOf(route));
   if (route.page === "detail" && !app.querySelector(".not-found")) {
+    shownPlace = getPlaceKey(window.location);
+    syncFavorites(app);
     whenIdle(() => prefetchCatalogDetail(route.kind, route.id));
   }
   return true;
@@ -366,7 +424,9 @@ function keepServerPage() {
 
 async function loadInitialCatalog() {
   if (!keepServerPage()) {
+    const { page } = matchRoute(window.location.pathname);
     app.innerHTML = `
+      ${["roles", "scripts", "terms"].includes(page) && !isStudioHash(window.location.hash) ? renderWikiTabs(page) : ""}
       <section class="section" aria-live="polite" aria-busy="true">
         <div class="empty-state">正在加载资料…</div>
       </section>
@@ -383,9 +443,12 @@ async function loadInitialCatalog() {
   void saveCatalogForOffline();
 }
 
+// With one of these held down a click opens a link in a new tab or window, or downloads it: that is the browser's.
+const opensElsewhere = (event) => event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
+
 document.addEventListener("click", (event) => {
   const link = event.target.closest("a[data-link]");
-  if (!link) {
+  if (!link || opensElsewhere(event)) {
     return;
   }
 
@@ -395,10 +458,57 @@ document.addEventListener("click", (event) => {
   }
 
   event.preventDefault();
+  if (link.hasAttribute("data-back")) {
+    goBack(url.pathname);
+    return;
+  }
   // 去登录卡片这类链接：点按时先把键盘叫出来（iOS 不会在异步加载之后再弹），见 keyboard-proxy.js。
   if (link.hasAttribute("data-keyboard")) holdKeyboard();
   navigateTo(`${url.pathname}${url.search}${url.hash}`);
 });
+
+// A role's name on a script page: its ability opens right there. The name is also the link to its page.
+document.addEventListener("click", (event) => {
+  const name = event.target.closest("[data-role-name]");
+  if (name && !opensElsewhere(event)) {
+    event.preventDefault();
+    toggleRoleBox(app, name);
+  }
+});
+
+// Another part of a script's page. The tabs stay at the top while the part below them scrolls: the next one begins
+// at its first line. (No entry in the browser's history: 返回 leaves the page.)
+document.addEventListener("change", (event) => {
+  if (event.target.matches("[data-page-tab]")) {
+    showFromStart(".page-tabs", ".script-panels");
+  }
+});
+
+// What stays at the top may be further down the page than the first lines of the list below it.
+function showFromStart(bars, content) {
+  const bottom = Math.max(...[...document.querySelectorAll(bars)].map((bar) => bar.getBoundingClientRect().bottom));
+  const hidden = bottom - document.querySelector(content).getBoundingClientRect().top;
+  if (hidden > 0) {
+    window.scrollBy({ top: -hidden, behavior: "instant" });
+  }
+}
+
+// The three directories of the encyclopedia. What is typed and chosen lives in `state`, which outlives the page.
+const directories = {
+  roles: { render: renderRoles, resetLimit: resetRoleRenderLimit, list: "#roleGrid" },
+  scripts: { render: renderScripts, resetLimit: resetScriptRenderLimit, list: "#scriptGrid" },
+  terms: { render: renderTerms, resetLimit: () => {}, list: "#termGrid" },
+};
+
+function updateDirectory(name) {
+  const { render, resetLimit, list } = directories[name];
+  if (!document.querySelector(list)) {
+    return; // left while the last letters were still waiting
+  }
+  resetLimit();
+  render();
+  showFromStart(".directory-tools, .directory-search", list);
+}
 
 document.addEventListener("click", (event) => {
   const button = event.target.closest(".filter");
@@ -407,10 +517,15 @@ document.addEventListener("click", (event) => {
   }
 
   state.activeFilter = button.dataset.filter;
-  resetRoleRenderLimit();
   syncFilterButtons();
-  renderRoles();
+  updateDirectory("roles");
 });
+
+function toggleStarredFilter(button, name, field) {
+  state[field] = !state[field];
+  button.setAttribute("aria-pressed", String(state[field]));
+  updateDirectory(name);
+}
 
 document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-catalog-action]");
@@ -422,14 +537,29 @@ document.addEventListener("click", (event) => {
   if (button.dataset.catalogAction === "more-scripts") {
     showMoreScripts();
   } else if (button.dataset.catalogAction === "more-roles") {
-    showMoreRoles();
+    showMoreRoles(button.dataset.type);
   } else if (button.dataset.catalogAction === "toggle-role-scope") {
     state.roleScope = state.roleScope === "all" ? "published" : "all";
-    resetRoleRenderLimit();
-    renderRoles();
+    updateDirectory("roles");
+  } else if (button.dataset.catalogAction === "starred-roles") {
+    toggleStarredFilter(button, "roles", "roleStarred");
+  } else if (button.dataset.catalogAction === "starred-scripts") {
+    toggleStarredFilter(button, "scripts", "scriptStarred");
   } else if (button.dataset.catalogAction === "toggle-home-rules") {
     toggleHomeRules(button);
   }
+});
+
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-star]");
+  if (!button || !toggleFavorite(button.dataset.star)) {
+    return;
+  }
+
+  syncFavorites(app);
+  // With 只看收藏 on, what was just taken off the list goes. Neither draws anything on the other pages.
+  if (state.roleStarred) renderRoles();
+  if (state.scriptStarred) renderScripts();
 });
 
 document.addEventListener("click", (event) => {
@@ -451,20 +581,19 @@ document.addEventListener("click", (event) => {
   notesRoute?.handleNotesAction(button);
 });
 
-document.addEventListener("input", (event) => {
-  if (event.target.id === "scriptSearchInput") {
-    state.scriptQuery = event.target.value;
-    resetScriptRenderLimit();
-    window.clearTimeout(scriptSearchTimer);
-    scriptSearchTimer = window.setTimeout(renderScripts, 180);
-    return;
-  }
+// The search boxes of the directories: which directory, and where in `state` its text is kept.
+const directorySearches = new Map([
+  ["searchInput", { name: "roles", field: "roleQuery" }],
+  ["scriptSearchInput", { name: "scripts", field: "scriptQuery" }],
+  ["termSearchInput", { name: "terms", field: "termQuery" }],
+]);
 
-  if (event.target.id === "searchInput") {
-    state.roleQuery = event.target.value;
-    resetRoleRenderLimit();
-    window.clearTimeout(roleSearchTimer);
-    roleSearchTimer = window.setTimeout(renderRoles, 180);
+document.addEventListener("input", (event) => {
+  const search = directorySearches.get(event.target.id);
+  if (search) {
+    state[search.field] = event.target.value;
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(updateDirectory, 180, search.name);
     return;
   }
 
@@ -493,24 +622,9 @@ document.addEventListener("change", (event) => {
     return;
   }
 
-  if (event.target.id === "scriptStatusFilter") {
-    state.scriptStatusFilter = event.target.value;
-    resetScriptRenderLimit();
-    renderScripts();
-    return;
-  }
-
-  if (event.target.id === "scriptLevelFilter") {
-    state.scriptLevelFilter = event.target.value;
-    resetScriptRenderLimit();
-    renderScripts();
-    return;
-  }
-
-  if (event.target.id === "scriptSort") {
-    state.scriptSort = event.target.value;
-    resetScriptRenderLimit();
-    renderScripts();
+  if (["scriptStatusFilter", "scriptLevelFilter", "scriptSort"].includes(event.target.id)) {
+    state[event.target.id] = event.target.value;
+    updateDirectory("scripts");
     return;
   }
 
@@ -621,8 +735,12 @@ window.addEventListener("popstate", (event) => {
     return;
   }
   // 页面画好（或加载失败）后，点按时叫出键盘的占位输入框就没用了（keyboard-proxy.js）。
-  renderRoute().catch(showLoadError).finally(releaseKeyboard);
+  renderRoute({ returning: true }).catch(showLoadError).finally(releaseKeyboard);
 });
+
+window.addEventListener("scroll", () => {
+  scrolledTo = window.scrollY;
+}, { passive: true });
 
 window.addEventListener("pagehide", () => saveBeforeLeaving("closing"));
 

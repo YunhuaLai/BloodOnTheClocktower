@@ -145,7 +145,10 @@ export const state = {
   currentPath: "",
   scriptLevelFilter: "all",
   scriptQuery: "",
+  scriptStarred: false, // 只看收藏
   roleQuery: "",
+  roleStarred: false,
+  termQuery: "",
   scriptSort: "default",
   scriptStatusFilter: "published",
   notes: {

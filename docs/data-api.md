@@ -19,10 +19,11 @@
 - 从链接打开的详情页只请求 `/api/<类别>/<id>`，相关名称在返回的 `related` 里。
 - 这种部分资料**不能放进 `state`**：读取存档时会按 `state.roles` 删掉不认识的自定义角色。
 - 详情页用 `getDetailCatalog` 取得查找范围
+- 板子页的夜序要写每个角色的说书人提醒（`firstNightReminder` / `otherNightReminder`），catalog 里没有。从链接打开时在 `related.roles` 里；从站内点进来时，`loadDetail` 把 `related.roles` 里的这两个字段补到 `state.roles` 已有的行上，只补字段、不加行；断网或网络慢时用本机存的 details（`getDeviceCatalog`）。旧缓存里没有就只显示名字
 
 ## 角色详情页显示什么
 
-- 只显示资料里真有的内容：`detail` 的 `playTips` / `storytellerTips` / `commonMistakes` 只有 YAML 写了才有，不再用模板句补齐（旧页面拿到缺的字段显示「暂无资料。」），空的小节整节不出现。英文名和夜间提醒哪些能显示（作者代号、`1`、`5` 这类占位不显示）由 `frontend/scripts/role-texts.js` 判断，规则写在该文件里；和只在草稿板子里的角色相克的条目折叠显示
+- 只显示资料里真有的内容：`detail` 的 `playTips` / `storytellerTips` / `commonMistakes` 只有 YAML 写了才有，不再用模板句补齐（旧页面拿到缺的字段显示「暂无资料。」），空的小节整节不出现。英文名和夜间提醒哪些能显示（作者代号、`1`、`5` 这类占位不显示）由 `frontend/scripts/role-texts.js` 判断，板子页的夜序也用它，规则写在该文件里；和只在草稿板子里的角色相克的条目折叠显示
 
 ## 改格式和加接口
 

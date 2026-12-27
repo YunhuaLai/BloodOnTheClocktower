@@ -36,7 +36,7 @@ const PAGES = {
   "/roles/r001": ["wiki", "tabs"],
   "/scripts/s001": ["wiki", "tabs"],
   "/terms/day": ["wiki", "tabs"],
-  "/no-such-page": ["", "all"],
+  "/no-such-page": ["", "tabs"],
 };
 
 test("每个页面亮哪一项、显示多少：角色、板子、术语的目录和详情页都算百科，手机上只有底部导航", async () => {

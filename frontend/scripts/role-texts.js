@@ -112,10 +112,15 @@ function readReminder(value) {
     : text.split(LINE_BREAK).map((line) => line.trim()).filter(Boolean);
 }
 
+/** What the storyteller does with a role in one kind of night, "first" or "other", as paragraphs. */
+export function getNightReminder(role, night) {
+  return readReminder(night === "first" ? role?.firstNightReminder : role?.otherNightReminder);
+}
+
 /** What the storyteller does with a role at night, as [{ label, paragraphs }]; empty when there is nothing to say. */
 export function getNightActions(role) {
-  const first = readReminder(role?.firstNightReminder);
-  const other = readReminder(role?.otherNightReminder);
+  const first = getNightReminder(role, "first");
+  const other = getNightReminder(role, "other");
   if (first.length && first.join("\n") === other.join("\n")) {
     return [{ label: "首夜和其他夜晚", paragraphs: first }];
   }
