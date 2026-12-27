@@ -1,6 +1,7 @@
 // 「我的」（/profile）和它下面的几屏：每个井号地址打开哪一屏、怎么返回、登录后回到哪里，以前这一页上有的功能都还在。
 // 页面画在假 DOM 上（fixtures/mini-dom.mjs），云端是下面 answers 里的假回答。
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { createPage } from "./fixtures/mini-dom.mjs";
@@ -64,6 +65,7 @@ const { mountProfile } = await import("../frontend/scripts/routes/profile.js");
 const { PROFILE_SCREENS, getProfileScreen } = await import("../frontend/scripts/profile/screens.js");
 const cloud = await import("../frontend/scripts/notes/notes-cloud.js");
 const notes = await import("../frontend/scripts/notes-state.js");
+const { refreshFriends } = await import("../frontend/scripts/rooms/friends.js");
 const { state } = await import("../frontend/scripts/state.js");
 state.roles = [
   { id: "r001", name: "占卜师", type: "townsfolk", ability: "每晚选两名玩家。" },
@@ -389,6 +391,30 @@ test("好友：对方的好友码先看一眼再发；自己的不发", async ()
     assert.equal(await send(" b3f9 0c7e 52b2 "), "B3F90C7E52B2");
     view.leave();
   });
+});
+
+test("收到房间邀请：导航「我的」后面写着几个，前面的图标还在；退出登录就去掉", async () => {
+  const shell = await readFile(new URL("../frontend/index.html", import.meta.url), "utf8");
+  const [link] = shell.match(/<a href="\/profile"[^>]*data-nav="profile">.*?<\/a>/);
+  const view = open("/profile");
+  const bar = view.page.document.createElement("nav");
+  bar.innerHTML = link;
+  view.page.body.append(bar);
+  const entry = bar.querySelector("a");
+  const read = () => [entry.textContent.trim(), entry.getAttribute("aria-label"), entry.querySelectorAll("svg").length];
+  const none = answers["/rest/v1/rpc/player_room_social"];
+  answers["/rest/v1/rpc/player_room_social"] = () => ({ friends: [], invites: [{ id: "i1", name: "老周" }, { id: "i2", name: "阿橘" }] });
+  try {
+    await signedIn(async () => {
+      await refreshFriends();
+      assert.deepEqual(read(), ["我的 · 2", "我的，收到 2 个房间邀请", 1]);
+    });
+    await refreshFriends();
+    assert.deepEqual(read(), ["我的", "我的", 1]);
+  } finally {
+    answers["/rest/v1/rpc/player_room_social"] = none;
+    view.leave();
+  }
 });
 
 test("云端有动静时页面会重画：正在填的邮箱、焦点和滚动位置都还在", async () => {

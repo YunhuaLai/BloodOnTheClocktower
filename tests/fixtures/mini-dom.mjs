@@ -45,6 +45,14 @@ export class MiniElement {
     this.parent.children.splice(this.parent.children.indexOf(this), 1, ...holder.children);
   }
 
+  /** 最后一段。文字在 children 里只是字符串，这里包一层，改它的 textContent 就只换掉那一段。 */
+  get lastChild() {
+    const { children } = this;
+    const last = children.length - 1;
+    if (typeof children[last] !== "string") return children[last] ?? null;
+    return { get textContent() { return children[last]; }, set textContent(text) { children[last] = String(text); } };
+  }
+
   get value() {
     if (this.chosen !== undefined || this.tag !== "select") return this.chosen ?? this.getAttribute("value") ?? "";
     const options = this.querySelectorAll("option");

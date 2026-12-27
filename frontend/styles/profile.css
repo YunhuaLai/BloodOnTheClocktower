@@ -104,7 +104,7 @@
 .me-button.is-danger { color: var(--red); }
 .me-button.is-wide { width: 100%; min-height: 54px; font-size: 17px; }
 .me-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
-.me-buttons > .me-button { flex: 1 1 130px; min-height: 48px; font-size: 16px; }
+.me-buttons > .me-button { flex: 1 1 130px; min-width: fit-content; min-height: 48px; font-size: 16px; } /* 放不下就各占一行，不让一两个字掉到第二行 */
 .me-text-button, .me-edit {
   display: inline-flex;
   flex: none;
