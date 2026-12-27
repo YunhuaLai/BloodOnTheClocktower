@@ -37,9 +37,18 @@ export function mountAccount(app) {
   const panel = app.querySelector(".profile-account");
   const { signedIn, configured } = getCloudState();
   let deleting = false; // 「删除账号」的说明画出来了没有
+  const getForm = () => panel.querySelector("[data-cloud-form]")?.dataset.cloudForm;
   function update() {
+    const form = getForm();
+    const { activeElement } = document;
+    // 正在用这张表单。按的是按钮的话，它一不能点，焦点就掉到页面上了。
+    const isFilling = panel.contains(activeElement) || activeElement === document.body;
     if (!setContent(panel, renderCloudPanel() || '<h2 class="me-heading">游客空间</h2><p class="me-text">对局仅保存在本机</p>')) return;
     showGoogleLogin(panel);
+    // 邮件发出去了，或者要换个邮箱：接着填新出来的那一格。
+    if (form && getForm() && form !== getForm() && isFilling) {
+      panel.querySelector("[data-cloud-form] [data-cloud-field]").focus({ preventScroll: true });
+    }
     // 说明在按钮下面，按钮在这一屏的最底下：不滚过去就像没有反应。
     const deletion = panel.querySelector("[data-account-deletion]");
     const isReady = Boolean(deletion?.querySelector("[data-cloud-field]"));

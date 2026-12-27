@@ -37,6 +37,7 @@
 
 - 样式里要避开它们时用变量，不要写死数字：`--page-gutter` 是左右留白；`--sticky-top` 是页头占住的高度（手机上是 0），吸顶的东西和锚点从这里算；`--site-tabs-height` 是底部导航的高度（没有时是 0，含 `safe-area-inset-bottom`），`<body>` 已经留出这么多，贴着屏幕底部的东西要自己加上
 - 底部导航在 `.topbar` 里面，`.topbar` 在手机上不能有 `filter`、`transform` 或 `z-index`，不然它会困在页头里
+- 站内链接加 `data-replace`，就换掉现在这一条历史记录，不多加一条，用在同一屏换内容的地方。自己用 `pushState` 去别的页面时，状态写 `{ inside: true }`，那一页的返回才会退回来，不然它以为没有上一页
 
 ## 搜索资料
 

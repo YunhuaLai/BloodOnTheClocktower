@@ -14,7 +14,7 @@ import { solve } from "../puzzle/puzzle-solver.js";
 import { countsAsOnTime, readOverview, readProgress, saveProgress, saveSolved } from "../puzzle/puzzle-store.js";
 import {
   MARKS, NO_MARK, UNSAVED, listDead, readMarks, renderArchive, renderBrief, renderCenter, renderEndBar, renderExplanation,
-  renderGoal, renderHead, renderHints, renderNeighbours, renderRebuttal, renderResult, renderRing, renderRoles, renderSeatName,
+  renderGoal, renderHead, renderHints, renderMissing, renderNeighbours, renderRebuttal, renderResult, renderRing, renderRoles, renderSeatName,
   renderSeats, renderTimeline, shareText, shiftMonth,
 } from "../puzzle/puzzle-view.js";
 import { state } from "../state.js";
@@ -28,11 +28,7 @@ export function mountPuzzle(app) {
   const day = new URLSearchParams(window.location.search).get("day") || openedOn;
   const index = puzzleIndex(day);
   if (!(index >= 0) || day > openedOn) {
-    app.innerHTML = `<section class="puzzle puzzle-missing">
-      <h1>这一天没有题</h1>
-      <p>一天一道，到了那天才打开。</p>
-      ${puzzleIndex(openedOn) >= 0 ? `<a class="puzzle-button is-main" data-link href="/puzzle">做今天的题</a>` : `<a class="puzzle-button is-main" data-link href="/">回首页</a>`}
-    </section>`;
+    app.innerHTML = renderMissing(puzzleIndex(openedOn) >= 0);
     return () => {};
   }
 
@@ -127,11 +123,17 @@ export function mountPuzzle(app) {
     find(".puzzle-seats").setAttribute("aria-live", isRound ? "polite" : "off");
   }
 
+  // 圆桌下面钉着的那一块有多高，看他说了几句、开没开提示。座位滚到看得见的地方时要让开它（puzzle.css）。
+  function measureDock() {
+    root.style.setProperty("--dock", `${find(".puzzle-dock").offsetHeight}px`);
+  }
+
   // 圆桌上的指针指着他，下面写他说的话。
   function choose(seat) {
     find("[data-hand]").setAttribute("transform", `rotate(${(360 * (seat - 1)) / puzzle.size})`);
     findAll("[data-ring]").forEach((button) => button.setAttribute("aria-pressed", String(Number(button.dataset.ring) === seat)));
     findAll("[data-seat]").forEach((card) => card.classList.toggle("is-chosen", Number(card.dataset.seat) === seat));
+    measureDock();
   }
 
   // 只改变了的部分，不整页重画：手指还在按钮上，焦点不能丢。
@@ -165,6 +167,7 @@ export function mountPuzzle(app) {
     panel = html;
     find("[data-panel]").innerHTML = html;
     root.classList.toggle("has-panel", Boolean(html));
+    measureDock();
   }
 
   function mark(seat, code) {
@@ -306,6 +309,8 @@ export function mountPuzzle(app) {
       // 圆桌下面露出来的就是他；列表、宽屏和揭晓以后，翻到他那一行。
       const alone = root.classList.contains("is-round") && !window.matchMedia("(min-width: 961px)").matches;
       find(`[data-seat="${seat}"]`).scrollIntoView({ block: alone ? "nearest" : "center" });
+      // 他说得多，那一块变高，会盖住刚点的座位。
+      if (alone) button.scrollIntoView({ block: "nearest" });
     } else if (button?.dataset.month) {
       month = shiftMonth(month, Number(button.dataset.month));
       drawArchive();
@@ -324,7 +329,7 @@ export function mountPuzzle(app) {
   // 页面开着过了零点：题还是这一道，告诉他今天的换了。
   const onVisible = () => {
     if (!document.hidden && day === openedOn && localDay() !== openedOn) {
-      find("[data-notice]").innerHTML = `新的一天了。<a data-link href="/puzzle">去做今天的题</a>`;
+      find("[data-notice]").innerHTML = `新的一天了。<a data-link data-replace href="/puzzle">去做今天的题</a>`;
     }
   };
   document.addEventListener("visibilitychange", onVisible);

@@ -940,6 +940,26 @@ test("返回 of a detail page: on a phone to the page before if the site has one
   assert.deepEqual(await click({ ctrlKey: true }), [false, 1, "/roles/r001"], "a new tab is the browser's business");
 });
 
+test("data-replace: the new address takes the place of the one on screen, so one step back leaves", async (t) => {
+  const { listeners, location, router, state } = await openBrowser(t, { pathname: "/roles" });
+  fillCatalog(state);
+  await router.renderRoute();
+  const steps = [];
+  const go = (name) => (entry, title, url) => { steps.push([name, entry, url]); location.pathname = url; };
+  Object.assign(window.history, { state: { inside: true }, pushState: go("push"), replaceState: go("replace") });
+  const click = async (href, isReplacing) => {
+    const link = { href: `${location.origin}${href}`, hasAttribute: (name) => isReplacing && name === "data-replace" };
+    const target = { closest: (selector) => (selector === "a[data-link]" ? link : null) };
+    listeners.click.forEach((listener) => listener({ target, preventDefault: () => {} }));
+    await settle();
+  };
+  await click("/scripts", true);
+  await click("/terms", false);
+  window.history.state = null; // opened from a bookmark: replacing it does not make up a page before
+  await click("/roles", true);
+  assert.deepEqual(steps, [["replace", { inside: true }, "/scripts"], ["push", { inside: true }, "/terms"], ["replace", null, "/roles"]]);
+});
+
 test("a page that could not be loaded keeps its address, with a title that says so", async (t) => {
   const { app, head, router } = await openBrowser(t, { pathname: "/roles" });
   router.startApp();
