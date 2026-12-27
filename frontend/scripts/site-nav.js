@@ -22,7 +22,7 @@ export function syncNavCurrent(section) {
 
 // 页头和导航显示多少。除了 "none"，说的都是手机，宽屏上页头总是在：
 // - "all"：都有；
-// - "tabs"：只有底部导航。百科：目录页最上面就是「角色 / 板子 / 术语」，详情页最上面是返回和收藏；
+// - "tabs"：只有底部导航。百科：目录页最上面就是「角色 / 板子 / 术语」，详情页最上面是返回和收藏。404 页也是；
 // - "header"：只有页头。/puzzle：底部导航的位置是提交答案的按钮条；
 // - "wide"：都没有。自制剧本：上面是自己的返回，下面是自己的按钮；
 // - "none"：宽屏上也没有。对局里面、创建对局、收到的对局和 /board：它们有自己的工具栏和返回。
@@ -53,6 +53,9 @@ export function getSiteNavOf(route, hash = "") {
   }
   if (route.page === "puzzle") {
     return "header";
+  }
+  if (route.page === "not-found") {
+    return "tabs";
   }
   if (route.page === "scripts" && isStudioHash(hash)) {
     return "wide";

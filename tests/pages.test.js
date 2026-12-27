@@ -438,7 +438,7 @@ test("how much of the header shows, and which entry is lit, is on the page befor
   assert.deepEqual(await read("/"), ["", "home"]);
   assert.deepEqual(await read("/notes"), ["", "notes"]);
   assert.deepEqual(await read("/puzzle"), ['class="hide-site-tabs"']);
-  assert.deepEqual(await read("/no-such-page"), [""]);
+  assert.deepEqual(await read("/no-such-page"), ['class="hide-site-header"']);
 });
 
 // --- the browser's side ---------------------------------------------------------------------------
