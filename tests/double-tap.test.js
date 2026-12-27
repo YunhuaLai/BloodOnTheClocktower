@@ -74,6 +74,18 @@ test("下一次点按照常算：点别处马上就算，同一处过一会儿�
   assert.equal(again({ gap: 20, detail: 0, isKey: true }), true, "a click made by a program carries no count of taps");
 });
 
+test("连点「新增提名」只加一条，从玩家页和时间线都一样；看清了再点就加第二条", async (t) => {
+  const { page, press, again } = await openWithFinger(t);
+  const count = () => page.game().dayRecords.flatMap((record) => record.nominations).length;
+  for (const [tab, expected] of [["玩家", 1], ["时间线", 2]]) {
+    press("switch-tab", tab);
+    press("add-nomination", "新增提名");
+    assert.equal(count(), expected);
+    assert.equal(again(), false, tab);
+  }
+  assert.equal(again({ gap: 600 }), true);
+});
+
 test("特意连着点的不拦：换阶段、撤销", async (t) => {
   const { page, press, again } = await openWithFinger(t);
   press("advance-phase", "下一阶段");

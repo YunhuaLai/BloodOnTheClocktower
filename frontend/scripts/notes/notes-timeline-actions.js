@@ -1,3 +1,4 @@
+import { markNewScreen } from "../double-tap.js";
 import { closeNotesSheets, saveNotesState } from "../notes-state.js";
 import {
   addNominationRecord,
@@ -92,6 +93,7 @@ export function handleTimelineAction(action, button, game) {
     if (nomineeSeat) setNominationExpanded(game, id, true);
     addNominationRecord(dayNumber, nomineeSeat ? { id, nomineeSeat } : { id });
     showNomination(id);
+    markNewScreen(); // the button is still there: the second tap of a double tap would add an empty one
     return true;
   }
 
