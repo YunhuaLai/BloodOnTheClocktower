@@ -34,10 +34,20 @@ function nickname(previous) {
   return `<label>公开昵称<input name="nickname" required maxlength="30" value="${h(previous||name)}" placeholder="其他人会看到这个名字"></label>`;
 }
 
+/**
+ * 左上角的「返回」写着去哪里、真的去哪里：[网址, 名字]。from：从哪个标签点进来的；"page" 是从一个小队的详情点进来的，teamId 是那个小队。
+ * 直接打开的链接去大厅。
+ */
+function backFrom(from, teamId) {
+  if (from === "page") return [teamPath(teamId), "返回小队"];
+  const [, href, label] = TABS.find(([name]) => name !== "all" && name === from) || [];
+  return href ? [href, "返回" + label] : ["/teams", "返回组队大厅"];
+}
+
 // 名单页最上面是「组队」和四个标签；详情和表单自己有返回，没有标签。
-function renderFrame(view, signed) {
+function renderFrame(view, signed, [backHref, backName] = []) {
   const live = '<small class="team-live" data-live aria-live="polite">正在连接…</small>';
-  const back = `<a class="team-icon" data-link data-op="back" href="/teams" aria-label="返回组队大厅">${icon("back")}</a>`;
+  const back = `<a class="team-icon" data-link data-op="back" href="${h(backHref)}" aria-label="${backName}">${icon("back")}</a>`;
   if (!TEAM_TABS.includes(view)) {
     const isForm = view === "new" || view === "edit";
     return `<header class="team-head">${back}${isForm ? `<h1>${view === "edit" ? "编辑" : "创建"}小队</h1>` : ""}${live}
@@ -57,7 +67,7 @@ function renderFrame(view, signed) {
 
 // 名单最近一次的样子，只在内存里：从详情回来时先照这个画，位置才放得回去；问到新的马上换掉，换了账号就不用。
 const recent = new Map();
-// 正要从组队的哪种页面点到下一页：名单是 "list"，别的是 "page"。
+// 正要从组队的哪种页面点到下一页：名单是哪个标签（"all"、"mine"……），别的是 "page"。
 let comingFrom = "";
 
 export function mountTeams(app, navigate) {
@@ -71,7 +81,12 @@ export function mountTeams(app, navigate) {
   const rpc = (op,payload={}) => (signed?authedCloudRequest:cloudRequest)("/rest/v1/rpc/team_lobby",{
     method:"POST",body:{op,target:op==="schedule"?(payload.reinvite?again:null):id,payload}
   });
-  app.innerHTML = `<section class="teams ${isList ? "is-list " : ""}is-${view}">${renderFrame(view, signed)}</section>`;
+  // 从名单点进去再返回：名单还在原来的位置。历史里只记滚到哪里、前一页是哪种页面，不记是哪个小队。
+  if(comingFrom && !isList) window.history.replaceState({...window.history.state,teamsFrom:comingFrom},"");
+  comingFrom="";
+  // 详情从别的小队页面来时照常去大厅：退回去可能是刚交过的表单。
+  const cameFrom=[...TEAM_TABS, view!=="detail" && (id||again) ? "page" : ""].find(name=>name && name===window.history?.state?.teamsFrom) || "";
+  app.innerHTML = `<section class="teams ${isList ? "is-list " : ""}is-${view}">${renderFrame(view, signed, backFrom(cameFrom, id||again))}</section>`;
   const page = app.querySelector(".teams");
   const root = page.querySelector(".team-body");
   const msg = page.querySelector(".team-said");
@@ -108,9 +123,6 @@ export function mountTeams(app, navigate) {
     else if(active) draw?.();
   });
 
-  // 从名单点进去再返回：名单还在原来的位置。历史里只记滚到哪里、前一页是哪种页面，不记是哪个小队。
-  if(comingFrom && !isList) window.history.replaceState({...window.history.state,teamsFrom:comingFrom},"");
-  comingFrom="";
   const place = isList ? window.history?.state?.teamsScroll : undefined;
   let isPlaced = place === undefined;
   function putBack() {
@@ -206,6 +218,7 @@ export function mountTeams(app, navigate) {
       // 从详情返回时先照内存里的画了名单：没读到也留着它，读到了照常更新。
       if(!initialized && !isListDrawn) say(error?.status===404?"组队服务尚未启用":"加载失败，正在重试");
     } else initialized=true;
+    return !error;
   }
 
   async function load() {
@@ -315,13 +328,12 @@ export function mountTeams(app, navigate) {
   function leaveBy(link) {
     if(!link?.pathname) return;
     if(isList) window.history.replaceState({...window.history.state,teamsScroll:Math.round(window.scrollY)},"");
-    if(link.pathname==="/teams") comingFrom=isList?"list":"page";
+    if(link.pathname==="/teams") comingFrom=isList?view:"page";
   }
 
   // 左上角的「返回」：前一页就是要回的那一页时退回去，和手机的返回键一样；直接打开的链接就照常去大厅。
   function goBack(e) {
-    const from=window.history.state?.teamsFrom;
-    if(!from || (view==="detail" && from!=="list") || opensElsewhere(e)) return;
+    if(!cameFrom || opensElsewhere(e)) return;
     e.preventDefault();
     e.stopPropagation();
     window.history.back();
@@ -342,7 +354,8 @@ export function mountTeams(app, navigate) {
     if(op==="back") return goBack(e);
     if(op==="search") {
       if(list) list.toggleSearch();
-      else { openSearchLater(); navigate("/teams"); }
+      else if(view==="all" || (view==="mine" && signed)) openSearchLater(view); // 名单还没读到：留在这一页，读到了就展开
+      else { openSearchLater("all"); navigate("/teams"); }
       return;
     }
     if(op==="share") {

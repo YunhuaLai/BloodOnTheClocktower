@@ -1,5 +1,6 @@
 // 全部小队和我的小队：上面一排筛选，下面一行一个小队，左边是日期。
 import { teamLeaving } from "../account-leaving.js";
+import { getNotesSpaceId } from "../notes-state.js";
 import { escapeHtml as h } from "../utils.js";
 import { ROLES, clockText, dayText, dayValue, scriptName, teamPath, teamStatus, weekdayText } from "./team-format.js";
 
@@ -19,15 +20,23 @@ const NEEDS = {
   ],
 };
 
-// 从小队详情回来时，搜索词和筛选还在。只留在内存里：不写进网址，也不存到本机。
+// 从小队详情回来时，搜索词和筛选还在。只留在内存里：不写进网址，也不存到本机。换了账号就清掉。
 const NOTHING_CHOSEN = { query: "", mode: "", date: "", day: "", need: "0", isSearching: false };
-const chosen = { all: { ...NOTHING_CHOSEN }, mine: { ...NOTHING_CHOSEN } };
+let chosen = {}, chosenBy; // chosenBy：是哪个账号选的
+function choicesOf(kind) {
+  const space = getNotesSpaceId();
+  if (chosenBy !== space) {
+    chosen = {};
+    chosenBy = space;
+  }
+  return chosen[kind] ||= { ...NOTHING_CHOSEN };
+}
 
-/** 在没有名单的页面上点了搜索：打开大厅时搜索框已经展开，光标也在里面。 */
-let isSearchNext = false;
-export function openSearchLater() {
-  chosen.all.isSearching = true;
-  isSearchNext = true;
+/** 名单还没画出来（没读到，或者正开着消息、车队）就点了搜索：画出这一份名单时搜索框已经展开，光标也在里面。 */
+let searchNext = "";
+export function openSearchLater(kind) {
+  choicesOf(kind).isSearching = true;
+  searchNext = kind;
 }
 
 /** 从这一周的星期一到星期日。 */
@@ -68,7 +77,7 @@ function renderItem(team, leaving) {
  * 名单变了就叫回来的 update(teams, leaving)：搜索框、筛选和焦点不动。
  */
 export function renderTeamList(root, { kind, teams, leaving, toggle }) {
-  const choice = chosen[kind];
+  const choice = choicesOf(kind);
   const options = (list, current) => list.map(([value, label]) => `<option value="${value}" ${current === value ? "selected" : ""}>${label}</option>`).join("");
   root.innerHTML = `
     <div class="team-filters">
@@ -103,8 +112,8 @@ export function renderTeamList(root, { kind, teams, leaving, toggle }) {
     draw();
   };
   draw();
-  if (isSearchNext && kind === "all") search.focus();
-  isSearchNext = false;
+  if (searchNext === kind) search.focus();
+  searchNext = "";
   return {
     update(nextTeams, nextLeaving) {
       teams = nextTeams;

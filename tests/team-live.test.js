@@ -1,10 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-test("lobby broadcast coalesces invalidations, catches up after disconnect and releases its timers",async t=>{
+// A lobby with fake sockets and a fake clock.
+async function setUp(t) {
   const {watchLobby}=await import("../frontend/scripts/routes/team-live.js");
-  const sockets=[], timers=new Map(), modes=[];
-  let time=100000, seq=0, reads=0, release;
+  const sockets=[], timers=new Map();
+  let time=100000, seq=0;
   class Socket {
     constructor(url) {
       assert.equal(new URL(url).protocol,"wss:");
@@ -56,6 +57,13 @@ test("lobby broadcast coalesces invalidations, catches up after disconnect and r
     }
     time=end;
   }
+  return {watchLobby,sockets,timers,doc,win,advance};
+}
+
+test("lobby broadcast coalesces invalidations, catches up after disconnect and releases its timers",async t=>{
+  const {watchLobby,sockets,timers,doc,win,advance}=await setUp(t);
+  const modes=[];
+  let reads=0, release;
   const live=watchLobby(async()=>{
     reads++;
     if(reads===2) await new Promise(resolve=>{release=resolve;});
@@ -100,4 +108,37 @@ test("lobby broadcast coalesces invalidations, catches up after disconnect and r
   win.dispatchEvent(new Event("online"));
   assert.equal(timers.size,0);
   assert.ok(sockets.every(ws=>ws.closed));
+});
+
+test("a failed read is tried again soon while the connection is up, and only until it works",async t=>{
+  const {watchLobby,sockets,timers,doc,advance}=await setUp(t);
+  let reads=0, isBroken=true;
+  const live=watchLobby(async()=>{ reads++; return !isBroken; },()=>{});
+  sockets[0].join();
+  await advance(200);
+  assert.equal(reads,1);
+  await advance(4600);
+  assert.equal(reads,2,"not 45 s later");
+  isBroken=false;
+  await advance(4700);
+  assert.equal(reads,3);
+  await advance(35000);
+  assert.equal(reads,3,"it worked: back to the usual pace");
+  // Without the connection the poll is already that quick: no second timer beside it.
+  isBroken=true;
+  sockets.at(-1).onclose();
+  const before=reads;
+  await advance(900);
+  const joining=sockets.length;
+  await advance(9000);
+  assert.ok(reads-before<=3,`${reads-before} reads in 10 s`);
+  assert.ok(sockets.length>=joining);
+  // In the background nothing is asked, whatever failed before.
+  sockets.at(-1).join();
+  await advance(300);
+  doc.hidden=true;
+  doc.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(timers.size,0);
+  live.stop();
+  assert.equal(timers.size,0);
 });
