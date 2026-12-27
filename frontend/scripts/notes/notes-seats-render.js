@@ -107,17 +107,23 @@ export function renderSeatList(game, selectedPlayerId = "") {
 
 const judgementBadges = { good: "好", evil: "坏", suspect: "疑" };
 
+// With more seats than this there is room for two short marks each, under each other.
+const FULL_RING = 15;
+
 function renderRingSeat(player, game, { index, selected, claimLength }) {
   const { seat, draft, isSelf, isTraveller, isDead, isUnclear, type, tags } = describeSeat(player, game);
   const claim = [...String(draft.claim || "")];
   const judgement = judgementBadges[draft.alignment] || "";
+  const isFull = game.players.length > FULL_RING;
+  const marks = [isSelf ? (isFull ? "自" : "自己") : "", isTraveller ? "旅" : "", ...tags.map((tag) => tag.short || tag.label)].filter(Boolean).slice(0, 2);
   const badges = [
     judgement && `<b data-judgement="${draft.alignment}">${judgement}</b>`,
     isDead && `<b>${escapeHtml(getDeathBadge(draft))}</b>`,
     isUnclear && "<b>?</b>",
-    isPoisoned(draft) && "<b>醉/毒</b>",
+    isPoisoned(draft) && `<b>${isFull ? "醉" : "醉/毒"}</b>`,
   ].filter(Boolean);
-  const marks = [isSelf ? "自己" : "", isTraveller ? "旅" : "", ...tags.map((tag) => tag.short || tag.label)].filter(Boolean).slice(0, 2);
+  // The first two of all: what matters most. The rest is under the ring once the seat is picked (renderSeatPanel).
+  if (isFull) badges.splice(0, badges.length, ...[...badges, ...marks.splice(0).map((mark) => `<b>${escapeHtml(mark)}</b>`)].slice(0, 2));
   const isSelected = player.id === selected?.id;
   const label = [
     `${seat}号位`, draft.name, isSelf ? "自己" : "", isTraveller ? "旅行者" : "",
@@ -153,9 +159,9 @@ export const getRingPlayer = (game) => game.players.find((player) => player.id =
 export function renderSeatRing(game) {
   const count = game.players.length;
   const selected = getRingPlayer(game);
-  const claimLength = count > 15 ? 3 : count > 9 ? 4 : 5;
+  const claimLength = count > FULL_RING ? 3 : count > 9 ? 4 : 5;
   return `
-    <div class="notes-dial notes-ring${count > 15 ? " is-full" : count > 9 ? " is-crowded" : ""}" data-seat-count="${count}" role="group" aria-label="玩家圆桌座位盘">
+    <div class="notes-dial notes-ring${count > FULL_RING ? " is-full" : count > 9 ? " is-crowded" : ""}" data-seat-count="${count}" role="group" aria-label="玩家圆桌座位盘">
       ${renderDialFace(selected ? getSeatAngle(game.players.indexOf(selected), count) : null)}
       <div class="notes-dial-centre">
         <strong>${escapeHtml(formatPhaseLabel(game.phaseType, game.phaseNumber))}</strong>
@@ -172,8 +178,10 @@ export function renderSeatPanel(game) {
   if (!player) {
     return `<p class="notes-seat-panel is-empty">点一个座位，在这里写自称、改判断和状态。再点一次打开这个座位的全部记录。</p>`;
   }
-  const { seat, draft, type } = describeSeat(player, game);
-  const text = [draft.name, describeDeath(draft), ...getSeatRecords(draft, game), getExtraInfo(draft)].filter(Boolean).join("；");
+  const { seat, draft, type, isSelf, isTraveller, tags } = describeSeat(player, game);
+  // The ring does not have room for all the marks of a seat.
+  const marks = [isSelf ? "自己" : "", isTraveller ? "旅行者" : "", ...tags.map((tag) => tag.label)];
+  const text = [draft.name, ...marks, describeDeath(draft), ...getSeatRecords(draft, game), getExtraInfo(draft)].filter(Boolean).join("；");
   return `
     <section class="notes-seat-panel" data-type="${escapeHtml(type)}" aria-label="${seat}号位">
       <div class="notes-seat-panel-head">

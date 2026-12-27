@@ -21,6 +21,13 @@ let hiddenSheet = null;
 // screen. A sheet opened from another one goes back to what opened the first.
 let pendingTrigger = null;
 let listenersInstalled = false;
+// What stands above every sheet of the notes page: the save alert, which is behind the sheet on the page itself.
+let renderNotice = () => "";
+
+/** `render`: markup with data-sheet-notice on it. It is gone when /notes is left (releaseNotesSheet). */
+export function setSheetNotice(render) {
+  renderNotice = render;
+}
 
 /**
  * Markup of a bottom sheet. `closeAction` is the data-notes-action that closes it (backdrop, 收起 button
@@ -38,6 +45,7 @@ export function renderNotesSheet({ id, label, title, closeAction, body, classNam
   return `
     <div class="notes-sheet${className ? ` ${className}` : ""}" data-notes-sheet="${escapeHtml(id)}" role="dialog" aria-modal="true" aria-label="${escapeHtml(label)}">
       <button type="button" class="notes-sheet-backdrop" data-notes-action="${escapeHtml(closeAction)}" tabindex="-1" aria-hidden="true"></button>
+      ${renderNotice()}
       <div class="notes-sheet-panel"${scrollKey ? ` data-scroll-key="${escapeHtml(scrollKey)}"` : ""}>
         ${header}
         ${body}
@@ -145,7 +153,7 @@ export function restoreSheetFocus(focus) {
 // Focus without scrolling the page, then scroll only the sheet's own panel so the target is in view
 // (the panel is rebuilt on every render and starts at the top).
 function focusInside(sheet) {
-  const target = sheet.querySelector?.("[data-sheet-autofocus]") || getFocusable(sheet)[0];
+  const target = sheet.querySelector?.("[data-sheet-autofocus]") || getFocusable(sheet).find((element) => !element.closest?.("[data-sheet-notice]"));
   target?.focus?.({ preventScroll: true });
   const panel = sheet.querySelector?.(".notes-sheet-panel");
   if (!target || !panel?.getBoundingClientRect || !target.getBoundingClientRect) {
@@ -273,5 +281,6 @@ export function releaseNotesSheet() {
   openSheet = null;
   hiddenSheet = null;
   pendingTrigger = null;
+  renderNotice = () => "";
   unlockPage();
 }

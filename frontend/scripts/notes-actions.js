@@ -46,7 +46,7 @@ import { handleShareAction } from "./notes/notes-share-actions.js";
 import { handleSavedGameAction, setSavedQuery } from "./notes/notes-saved-actions.js";
 import { refreshSavedGames } from "./notes/notes-home-render.js";
 import { handleSetupAction } from "./notes/notes-setup-actions.js";
-import { renderNotesPage } from "./notes/notes-shell.js";
+import { focusTapped, renderNotesPage } from "./notes/notes-shell.js";
 import { refreshSetupScriptSelection } from "./notes/notes-setup-render.js";
 import { handleStorytellerAction, handleStorytellerFieldChange, openNextGuideSeat, refreshNightGuide, showGameEnd } from "./notes/notes-storyteller-ui-actions.js";
 import { isRepeatedTap } from "./notes/notes-storyteller-tap-guard.js";
@@ -165,8 +165,6 @@ export function handleNotesFieldChange(target, refreshInterface = false) {
       renderNotesPage();
     } else if (["scriptQuery", "title"].includes(setupField.dataset.setupField)) {
       refreshSetupScriptSelection({ scriptChanged: setupField.dataset.setupField === "scriptQuery" });
-    } else if (refreshInterface && setupField.dataset.setupField === "scriptName") {
-      renderNotesPage();
     }
     return;
   }
@@ -485,8 +483,10 @@ export function handleNotesAction(button) {
   if (isRepeatedTap(button)) return;
   // What a menu offers opens something else or changes the page behind it: the menu is done.
   const isMenuItem = button.dataset.menuItem !== undefined;
+  const isTypingElsewhere = document.activeElement?.matches?.("input, textarea, select");
   if (isMenuItem) closeNotesSheets();
   runNotesAction(button);
+  if (isTypingElsewhere) focusTapped(button);
   // Nothing was drawn again (a question answered with 取消, a file saved): the menu is still on the page.
   if (isMenuItem && button.isConnected) renderNotesPage();
 }
