@@ -6,7 +6,8 @@
 // - frontend/scripts/catalog-details.js: the detail and not-found pages. They come with all their text, for
 //   search engines, link previews and the first paint, and the browser keeps them as they are (keepServerPage in
 //   router.js);
-// - frontend/scripts/legal-pages.js: 隐私政策 and 使用条款, sent complete in the same way.
+// - frontend/scripts/legal-pages.js: 隐私政策 and 使用条款, sent complete in the same way;
+// - frontend/scripts/site-nav.js: how much of the header and the navigation a page shows, and which entry is lit.
 //
 // None of this goes into the copy of the shell that the Service Worker stores (/v/<version>/index.html): that one
 // is opened offline for every address and has to stay neutral.
@@ -24,7 +25,10 @@ function loadPageModules() {
       import("../frontend/scripts/catalog-format.js"),
       import("../frontend/scripts/utils.js"),
       import("../frontend/scripts/legal-pages.js"),
-    ]).then(([routes, meta, details, format, utils, legal]) => ({ ...routes, ...meta, ...details, format, ...utils, ...legal }));
+      import("../frontend/scripts/site-nav.js"),
+    ]).then(([routes, meta, details, format, utils, legal, siteNav]) => ({
+      ...routes, ...meta, ...details, format, ...utils, ...legal, ...siteNav,
+    }));
     modulesPromise.catch(() => {
       modulesPromise = null;
     });
@@ -33,23 +37,28 @@ function loadPageModules() {
 }
 
 /**
- * The page at a pathname: { status, meta, html, path }. html is the content of #app, or empty when the browser
- * has to draw the page itself; path names the page the html is for.
+ * The page at a pathname: { status, meta, html, path, bodyClasses, navSection }. html is the content of #app, or empty
+ * when the browser has to draw the page itself; path names the page the html is for.
  */
 async function buildPage(pathname, search = "") {
   const modules = await loadPageModules();
   const route = modules.matchRoute(pathname);
+  const shared = {
+    path: route.path,
+    bodyClasses: modules.getSiteNavClasses(modules.getSiteNavOf(route)),
+    navSection: modules.getNavSection(route),
+  };
   if (route.page === "not-found") {
-    return { status: 404, path: route.path, ...modules.buildNotFoundPage() };
+    return { status: 404, ...shared, ...modules.buildNotFoundPage() };
   }
 
   const catalog = route.page === "detail" ? getPageCatalog(modules.format) : null;
   if (!catalog) {
     // Empty for all but the legal pages, which need no data.
-    return { status: 200, path: route.path, meta: modules.getPageMeta(route, search), html: modules.buildLegalPage(route.page) };
+    return { status: 200, ...shared, meta: modules.getPageMeta(route, search), html: modules.buildLegalPage(route.page) };
   }
   const { html, meta, found } = modules.buildDetailPage(route.kind, route.id, catalog);
-  return { status: found ? 200 : 404, path: route.path, html, meta };
+  return { status: found ? 200 : 404, ...shared, html, meta };
 }
 
 function renderHeadTags(meta, origin, { escapeHtml, getHeadTags }) {
@@ -63,14 +72,17 @@ function renderHeadTags(meta, origin, { escapeHtml, getHeadTags }) {
 const TITLE = /<title>[^<]*<\/title>/;
 const DESCRIPTION = /<meta name="description"[^>]*>/;
 const APP = /<main id="app"><\/main>/;
+const BODY = /<body>/;
 
 /** The page put into the shell. shellHtml: index.html as renderShellHtml (offline-manifest.js) returns it. */
-async function renderPage(shellHtml, { meta, html, path }, origin) {
+async function renderPage(shellHtml, { meta, html, path, bodyClasses = [], navSection = "" }, origin) {
   const modules = await loadPageModules();
   // Replacements as functions: in a string, "$&" in a role's name would mean something.
   const page = shellHtml
     .replace(TITLE, () => `<title>${modules.escapeHtml(meta.title)}</title>`)
-    .replace(DESCRIPTION, () => renderHeadTags(meta, origin, modules).join("\n    "));
+    .replace(DESCRIPTION, () => renderHeadTags(meta, origin, modules).join("\n    "))
+    .replace(BODY, () => (bodyClasses.length ? `<body class="${bodyClasses.join(" ")}">` : "<body>"))
+    .replace(`data-nav="${navSection}"`, (entry) => `${entry} aria-current="page"`);
   return html
     ? page.replace(APP, () => `<main id="app" data-server-page="${modules.escapeHtml(path)}">${html}</main>`)
     : page;

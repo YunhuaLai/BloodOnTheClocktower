@@ -184,7 +184,7 @@ async function drawRoute(isCurrentRender) {
   syncNavCurrent(getNavSection(route));
   closeSiteSearch();
   if (!isNotesRoute) {
-    setSiteNav(getSiteNavOf(route)); // /notes: once it is drawn, see notes-shell.js
+    setSiteNav(getSiteNavOf(route, window.location.hash)); // /notes: once it is drawn, see notes-shell.js
     // Left the game page (back button, a link) with a bottom sheet open: it is gone, so is its scroll lock.
     if (state.notes?.ui) {
       state.notes.ui.timelineComposeOpen = false;
@@ -357,6 +357,7 @@ function keepServerPage() {
   }
   state.currentPath = window.location.pathname;
   syncNavCurrent(getNavSection(route));
+  setSiteNav(getSiteNavOf(route));
   if (route.page === "detail" && !app.querySelector(".not-found")) {
     whenIdle(() => prefetchCatalogDetail(route.kind, route.id));
   }

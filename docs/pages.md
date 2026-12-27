@@ -8,7 +8,9 @@
 - 服务端和浏览器用同一份前端模块（Node 端用 `import()` 加载），改一处两边都变：`frontend/scripts/page-routes.js` 是**唯一的路由表**（`router.js` 按它画页面，服务端对表里没有的地址返回 404）
 - `page-meta.js` 是标题、简介、`canonical`、`noindex`
 - `catalog-details.js` 的 `buildDetailPage` 返回详情页的 `{ html, meta }`。
-- 这三个文件和它们引用的模块**在导入时和生成页面时不能碰 DOM 或 `state`**
+- `site-nav.js` 说明这一页显示多少页头和导航、亮哪一项，服务端直接写进 `<body>` 的类和 `aria-current`，第一眼就对，不等脚本。
+- 这四个文件和它们引用的模块**在导入时和生成页面时不能碰 DOM 或 `state`**
+- 上面这些都不写进 Service Worker 存的那份空壳：断网时每个地址打开的都是它
 - 新增页面：在 `PAGE_ROUTES` 加一条、在 `page-meta.js` 的 `PAGES` 写标题和简介、在 `router.js` 的 `drawRoute` 画出来。不要在页面里直接写 `document.title`（对局页除外，它的标题随屏幕变），否则切换页面后头部对不上
 - 隐私政策（`/privacy`）和使用条款（`/terms-of-service`）的正文在 `frontend/scripts/legal-pages.js`，同样是不碰 DOM 的纯模块，服务端不管有没有资料都带着全文下发，可以收录。`/terms` 是术语目录，不是条款。改了存什么、存多久、谁看得到，要同时改正文和里面的更新日期，期限和按钮名由 `tests/legal-pages.test.js` 对照。这两个网址填在 Google 后台（见 `docs/login.md`），不要改
 - 角色、板子、术语的详情页和「未找到」页由服务端带着完整内容下发，`#app` 上的 `data-server-page` 写明是哪一页；浏览器核对地址后原样保留，首屏不等任何请求、不重画（`router.js` 的 `keepServerPage`）；页面空闲后在后台补取这一条资料（`catalog-data.js` 的 `prefetchCatalogDetail`），从别的页面返回时直接用，失败不提示，404 页不取。目录页、首页和对局等页面仍由浏览器画。相克规则没有自己的页面
@@ -23,7 +25,16 @@
 - 五项：首页、百科、对局、组队、我的，写在 `index.html`。宽屏在页头里，右边是搜索框和外观；手机上（≤720px）固定在屏幕底部，页头只剩站名和外观。样式在 `base.css`
 - 图标、搜索框和外观按钮在 `index.html` 里写死，和 `icons.js`、`renderSiteSearch`、`renderThemeToggle` 画的一字不差，由 `tests/site-nav.test.js`、`tests/site-search.test.mjs` 对照
 - 亮哪一项看 `site-nav.js` 的 `getNavSection`。「百科」没有自己的网址，指向 `/roles`，角色、板子、术语的目录和详情页都算它；三个目录页顶上用 `renderWikiTabs` 互相切换
-- 不显示的地方：对局里面、创建对局、收到的对局和 `/board` 整个页头和导航都没有，`/puzzle` 只是手机上没有底部导航。它们要有自己的返回。新增页面时想好属于哪一种，写进 `getSiteNavOf` 和 `tests/site-nav.test.js` 的表；对局页画出来才知道，由 `renderNotesPage` 调 `setSiteNav`
+- 一页显示多少由 `getSiteNavOf` 定，有五种。没有页头或导航的页面要有自己的返回。新增页面时想好属于哪一种，写进 `getSiteNavOf` 和 `tests/site-nav.test.js` 的表；对局页画出来才知道，由 `renderNotesPage` 调 `setSiteNav`
+
+  | 名字 | 手机上 | 宽屏上 | 哪些页面 |
+  | --- | --- | --- | --- |
+  | `all` | 页头和底部导航 | 页头 | 首页、对局大厅、组队、我的、隐私政策和使用条款、未找到 |
+  | `tabs` | 只有底部导航 | 页头 | 百科：目录页最上面就是「角色 / 板子 / 术语」，详情页最上面是返回和收藏 |
+  | `header` | 只有页头 | 页头 | `/puzzle`：底部是提交答案的按钮条 |
+  | `wide` | 都没有 | 页头 | 自制剧本：上面是自己的返回，下面是自己的按钮 |
+  | `none` | 都没有 | 都没有 | 对局里面、创建对局、收到的对局、`/board` |
+
 - 样式里要避开它们时用变量，不要写死数字：`--page-gutter` 是左右留白；`--sticky-top` 是页头占住的高度（手机上是 0），吸顶的东西和锚点从这里算；`--site-tabs-height` 是底部导航的高度（没有时是 0，含 `safe-area-inset-bottom`），`<body>` 已经留出这么多，贴着屏幕底部的东西要自己加上
 - 底部导航在 `.topbar` 里面，`.topbar` 在手机上不能有 `filter`、`transform` 或 `z-index`，不然它会困在页头里
 

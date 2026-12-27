@@ -28,24 +28,39 @@ const PAGES = {
   "/profile": ["profile", "all"],
   "/board": ["", "none"],
   "/puzzle": ["", "header"],
-  "/roles": ["wiki", "all"],
-  "/scripts": ["wiki", "all"],
-  "/terms": ["wiki", "all"],
+  "/roles": ["wiki", "tabs"],
+  "/scripts": ["wiki", "tabs"],
+  "/terms": ["wiki", "tabs"],
   "/privacy": ["", "all"],
   "/terms-of-service": ["", "all"],
-  "/roles/r001": ["wiki", "all"],
-  "/scripts/s001": ["wiki", "all"],
-  "/terms/day": ["wiki", "all"],
+  "/roles/r001": ["wiki", "tabs"],
+  "/scripts/s001": ["wiki", "tabs"],
+  "/terms/day": ["wiki", "tabs"],
   "/no-such-page": ["", "all"],
 };
 
-test("每个页面亮哪一项、显示多少：角色、板子、术语的目录和详情页都算百科", async () => {
+test("每个页面亮哪一项、显示多少：角色、板子、术语的目录和详情页都算百科，手机上只有底部导航", async () => {
   const [{ PAGE_ROUTES, matchRoute }, { getNavSection, getSiteNavOf }] = await Promise.all([load("page-routes.js"), load("site-nav.js")]);
   PAGE_ROUTES.forEach(({ path: address }) => assert.ok(PAGES[address], `${address} 要写进这张表`));
   for (const [address, expected] of Object.entries(PAGES)) {
     const route = matchRoute(address);
     assert.deepEqual([getNavSection(route), getSiteNavOf(route)], expected, address);
   }
+});
+
+test("自制剧本在板子目录的地址里，手机上整屏显示", async () => {
+  const [{ isStudioHash, matchRoute }, { getSiteNavOf }, { getPageMeta }] = await Promise.all([load("page-routes.js"), load("site-nav.js"), load("page-meta.js")]);
+  const scripts = matchRoute("/scripts");
+  for (const hash of ["#studio", "#studio=name=%E5%89%A7%E6%9C%AC&ids=r001"]) {
+    assert.ok(isStudioHash(hash), hash);
+    assert.equal(getSiteNavOf(scripts, hash), "wide", hash);
+    assert.equal(getPageMeta(scripts, "", hash).title, "自制剧本 · 血染钟楼百科", hash);
+  }
+  for (const hash of ["", "#", "#studio-old", "#scripts"]) {
+    assert.ok(!isStudioHash(hash), hash);
+    assert.equal(getSiteNavOf(scripts, hash), "tabs", hash);
+  }
+  assert.equal(getSiteNavOf(matchRoute("/roles"), "#studio"), "tabs");
 });
 
 test("显示多少写成 body 的类名，样式按类名收起页头和底部导航", async (t) => {
@@ -58,11 +73,17 @@ test("显示多少写成 body 的类名，样式按类名收起页头和底部�
     setSiteNav(shown);
     return [...classes];
   };
-  assert.deepEqual([after("none"), after("header"), after("all")], [["hide-site-chrome"], ["hide-site-tabs"], []]);
+  assert.deepEqual(
+    [after("none"), after("header"), after("tabs"), after("wide"), after("all")],
+    [["hide-site-chrome"], ["hide-site-tabs"], ["hide-site-header"], ["hide-site-header", "hide-site-tabs"], []],
+  );
 
   const styles = read("styles/base.css");
   assert.match(styles, /\.hide-site-chrome \.topbar[^{]*\{\s*display: none;/);
   assert.match(styles, /\.hide-site-tabs \.nav[^{]*\{\s*display: none;/);
+  // 底部导航在页头里面，所以页头不能整个 display: none，只能把自己的东西收起来。
+  assert.match(styles, /body\.hide-site-header \.topbar \{\s*min-height: 0;/);
+  assert.doesNotMatch(styles, /\.hide-site-header \.topbar[^{]*\{[^}]*display: none;/);
 });
 
 test("目录页顶上的三个标签：当前的一个标出来", async () => {
