@@ -74,7 +74,10 @@ test("历史里只记滚到哪里、前一页是哪种页面，不记是哪个�
   };
   const list = visit("");
   const link = { pathname: "/teams", search: "?id=secret-team" };
-  list.page.onclick({ target: { closest: (selector) => (selector.startsWith("a[data-link]") ? link : null) } });
+  const click = { target: { closest: (selector) => (selector.startsWith("a[data-link]") ? link : null) } };
+  list.page.onclick({ ...click, ctrlKey: true }); // 在新标签页里打开，这一页没有离开
+  assert.deepEqual(written, []);
+  list.page.onclick(click);
   list.close();
   window.history.state = null; // 新的一条
   visit("?id=secret-team").close();

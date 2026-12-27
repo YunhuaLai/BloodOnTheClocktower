@@ -23,6 +23,8 @@ const TABS = [["all", "/teams", "全部小队"], ["mine", "/teams?mine", "我的
 const login = () => `<a class="primary-link" href="/profile?return=${encodeURIComponent(location.pathname + location.search)}#account" data-link data-keyboard>登录后组队</a>`;
 const renderNote = (text) => `<p class="team-empty">${text}</p>`;
 const localTime = (value) => `${dayValue(value)} ${clockText(value)}`;
+// 按着这些键点链接，是在别的标签页或窗口里打开，这一页不动。
+const opensElsewhere = (event) => event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
 
 function nickname(previous) {
   let name = "";
@@ -211,7 +213,7 @@ export function mountTeams(app, navigate) {
       try {
         const match=await rpc("lookup",{round:params.get("round")});
         if(active && match?.id) {
-          window.history.replaceState({},"",teamPath(match.id)); // 换掉这一条，返回时不会又被送过来
+          window.history.replaceState(window.history.state,"",teamPath(match.id)); // 换掉这一条，返回时不会又被送过来
           return reload();
         }
       } catch {}
@@ -314,7 +316,7 @@ export function mountTeams(app, navigate) {
   // 左上角的「返回」：前一页就是要回的那一页时退回去，和手机的返回键一样；直接打开的链接就照常去大厅。
   function goBack(e) {
     const from=window.history.state?.teamsFrom;
-    if(!from || (view==="detail" && from!=="list")) return;
+    if(!from || (view==="detail" && from!=="list") || opensElsewhere(e)) return;
     e.preventDefault();
     e.stopPropagation();
     window.history.back();
@@ -326,7 +328,7 @@ export function mountTeams(app, navigate) {
 
   page.onclick = async e=>{
     hideMessage();
-    leaveBy(e.target.closest("a[data-link]:not([data-op])"));
+    if(!opensElsewhere(e)) leaveBy(e.target.closest("a[data-link]:not([data-op])"));
     if(share && e.target===share) return share.close(); // 点在框外面
     const button=e.target.closest("[data-op]");
     if(!button||busy) return;
