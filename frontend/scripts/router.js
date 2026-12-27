@@ -281,6 +281,13 @@ async function drawRoute(isCurrentRender, returning) {
   // 隐私政策 and 使用条款. The server sends them complete (keepServerPage); this is for links inside the app and
   // for the shell opened offline.
   if (LEGAL_PAGES.includes(route.page)) {
+    // Already on screen, a link from one section to another: nothing to load, what the reader has opened stays open,
+    // and going back returns to the link.
+    if (app.querySelector(`[data-legal="${route.page}"]`)) {
+      showMeta();
+      if (!returning) scrollToHash();
+      return;
+    }
     let legal;
     try {
       legal = await import("./legal-pages.js");
@@ -295,10 +302,8 @@ async function drawRoute(isCurrentRender, returning) {
     }
     if (!isCurrentRender()) return;
     showMeta();
-    // A link from one section to another: what the reader has opened stays open, and going back returns to the link.
-    const isOpen = previousPath === state.currentPath && app.querySelector(".legal");
-    if (!isOpen) app.innerHTML = legal.buildLegalPage(route.page);
-    if (!isOpen || !returning) scrollToHash();
+    app.innerHTML = legal.buildLegalPage(route.page);
+    scrollToHash();
     return;
   }
   if (route.page === "home") {

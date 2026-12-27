@@ -15,9 +15,10 @@ const steps = (...items) => `<ol>${items.map((item) => `<li>${item}</li>`).join(
 
 // 「先说重点」总是露着，其余一节一行，点开看。编号写在正文上而不是标题上：链接跳过来时浏览器会自己展开这一节，不会的由
 // router.js 展开。open：一开始就都展开。
-function page(title, lead, sections, { open = false } = {}) {
+// data-legal：router.js 看它认出页面上已经是哪一页。
+function page(name, title, lead, sections, { open = false } = {}) {
   return `
-    <article class="legal">
+    <article class="legal" data-legal="${name}">
       <header>
         <div class="legal-title">
           <a class="legal-back" href="/profile" data-link data-back aria-label="返回">${icon("back")}</a>
@@ -42,6 +43,7 @@ function page(title, lead, sections, { open = false } = {}) {
 }
 
 const privacy = () => page(
+  "privacy",
   "隐私政策",
   "「血染钟楼对局房间」是爱好者做的非官方中文百科和对局工具。这一页写它存了你的哪些内容、放在哪里、谁看得到、怎么删除。",
   [
@@ -162,6 +164,7 @@ const privacy = () => page(
 );
 
 const termsOfService = () => page(
+  "terms-of-service",
   "使用条款",
   "使用「血染钟楼对局房间」，就表示你接受下面几条。不接受的话，请不要使用。",
   [

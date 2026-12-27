@@ -13,7 +13,7 @@
 - 上面这些都不写进 Service Worker 存的那份空壳：断网时每个地址打开的都是它
 - 新增页面：在 `PAGE_ROUTES` 加一条、在 `page-meta.js` 的 `PAGES` 写标题和简介、在 `router.js` 的 `drawRoute` 画出来。不要在页面里直接写 `document.title`（对局页除外，它的标题随屏幕变），否则切换页面后头部对不上
 - 隐私政策（`/privacy`）和使用条款（`/terms-of-service`）的正文在 `frontend/scripts/legal-pages.js`，同样是不碰 DOM 的纯模块，服务端不管有没有资料都带着全文下发，可以收录。`/terms` 是术语目录，不是条款。改了存什么、存多久、谁看得到，要同时改正文和里面的更新日期，期限和按钮名由 `tests/legal-pages.test.js` 对照。这两个网址填在 Google 后台（见 `docs/login.md`），不要改
-- 条款的每一节是一个 `<details>`，隐私政策的先收起、使用条款的先展开。编号（`#delete-account` 这样的，别处会链过来，不要改）写在正文那一块上，不写在标题上：打开这样的地址时要看到正文，浏览器和 `router.js` 的 `scrollToHash` 才知道要展开哪一节
+- 条款的每一节是一个 `<details>`，隐私政策的先收起、使用条款的先展开。编号（`#delete-account` 这样的，别处会链过来，不要改）写在正文那一块上，不写在标题上：打开这样的地址时要看到正文，浏览器和 `router.js` 的 `scrollToHash` 才知道要展开哪一节。页面上已经是这一页时（看 `data-legal`），页内链接不加载、不重画，只展开和滚动
 - 角色、板子、术语的详情页和「未找到」页由服务端带着完整内容下发，`#app` 上的 `data-server-page` 写明是哪一页；浏览器核对地址后原样保留，首屏不等任何请求、不重画（`router.js` 的 `keepServerPage`）；页面空闲后在后台补取这一条资料（`catalog-data.js` 的 `prefetchCatalogDetail`），从别的页面返回时直接用，失败不提示，404 页不取。目录页、首页和对局等页面仍由浏览器画。相克规则没有自己的页面
 - 直出只读 `dist/data/catalog.json` 和 `details.json`（不读 YAML，也不解析 6 倍大的 `encyclopedia.json`）。没构建过时详情页下发空壳，由浏览器照常加载
 - 草稿板子、只有草稿用到的角色、对局 / 组队 / 我的 / 公共屏幕和 404 页带 `noindex`；站点地图就是其余的百科页面、每日推理、隐私政策和使用条款。`robots.txt` 不屏蔽带 `noindex` 的页面，爬虫要能打开才看得到
