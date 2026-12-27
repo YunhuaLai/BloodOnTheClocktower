@@ -1,13 +1,20 @@
 // 「云同步」卡片的按钮、输入和表单提交。
 
+import { leavingText } from "../account-leaving.js";
 import {
+  cancelAccountDeletion,
   changeEmail,
   claimUnownedGames,
+  closeAccountDeletion,
   decideGuestImport,
+  getCloudState,
+  openAccountDeletion,
+  requestAccountDeletion,
   requestEmailCode,
   resolveCloudConflict,
   restoreCloudGame,
   setCloudDraft,
+  settleLeftoverGames,
   signOut,
   startGoogleLogin,
   syncNow,
@@ -40,8 +47,36 @@ export function handleCloudAction(action, button) {
     return true;
   }
   if (action === "cloud-sign-out") {
-    if (window.confirm("退出后将返回游客空间。下次登录这个账号时，可以继续查看该账号的对局。")) {
+    const { leavingAt } = getCloudState();
+    if (window.confirm(leavingAt ? `退出后将返回游客空间。${leavingText(leavingAt)}，那天之前还能登录回来撤销。到期后回到这里，再选这台设备上的对局留下还是删掉。`
+      : "退出后将返回游客空间。下次登录这个账号时，可以继续查看该账号的对局。")) {
       void signOut();
+    }
+    return true;
+  }
+  if (action === "account-delete-open") {
+    void openAccountDeletion();
+    return true;
+  }
+  if (action === "account-delete-close") {
+    closeAccountDeletion();
+    return true;
+  }
+  if (action === "account-delete-confirm") {
+    void requestAccountDeletion();
+    return true;
+  }
+  if (action === "account-delete-cancel") {
+    void cancelAccountDeletion();
+    return true;
+  }
+  if (action === "leftover-keep") {
+    void settleLeftoverGames(true);
+    return true;
+  }
+  if (action === "leftover-drop") {
+    if (window.confirm("这些对局云端已经没有了，从这台设备上删掉后无法恢复。确定删除吗？")) {
+      void settleLeftoverGames(false);
     }
     return true;
   }
@@ -74,7 +109,7 @@ export function handleCloudFieldChange(target) {
   if (!field) {
     return false;
   }
-  setCloudDraft(field.dataset.cloudField, target.value);
+  setCloudDraft(field.dataset.cloudField, target.type === "checkbox" ? target.checked : target.value);
   return true;
 }
 

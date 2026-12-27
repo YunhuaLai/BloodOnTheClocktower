@@ -1,6 +1,6 @@
 # 登录
 
-改登录卡片、邮箱验证码、Google 登录，或 Supabase 的登录设置之前先读。
+改登录卡片、邮箱验证码、Google 登录、删除账号，或 Supabase 的登录设置之前先读。
 
 登录的唯一入口是档案页顶部的云同步卡片（`/profile#account`），别处的「登录」都带着 `?return=<站内路径>` 跳过来，登录后回去。会话、账号切换和同步在 `frontend/scripts/notes/notes-cloud.js`，卡片在 `notes-cloud-render.js`。
 
@@ -37,17 +37,81 @@ curl -s -o /dev/null -w '%{redirect_url}\n' "$SB/auth/v1/callback?error=access_d
 
 输出以这个站点的 `/notes` 开头就是在名单里。2026-12-27 查过：`https://botc-encyclopedia.vercel.app` 和 `http://localhost:3000` 在名单里，Site URL 是 `http://localhost:3000`。
 
-## 有人申请删除账号
+## 删除账号
 
-网站没有自助删除。隐私政策（`/privacy#delete-account`）请用户在 GitHub Issues 开一条「申请删除账号」，再登录着把个人签名改成「删除账号 #编号」。签名只有账号本人能改，所以不用在公开的 Issue 里报邮箱。
+入口是云同步卡片「退出登录」旁边的「删除账号」。列出到期会一起消失的东西，用户勾选「我知道到期后无法恢复」再点一次就算申请了。之后有 14 天冷静期：一切照常，登录着的任何一台设备上都能点「撤销删除」。到期那天凌晨才真的删，删了就没有恢复的办法。
 
-1. 在 Supabase 的 SQL Editor 里按签名找账号，把 `123` 换成那条 Issue 的编号：
+### 云端
 
-   ```sql
-   select p.owner_id, u.created_at, u.last_sign_in_at
-   from player_private.players p join auth.users u on u.id = p.owner_id
-   where regexp_replace(p.bio, '\s', '', 'g') in ('删除账号#123', '删除账号＃123');
-   ```
+迁移是 `supabase/migrations/20261230000000_account_deletion.sql`，依赖前面全部迁移，在 SQL Editor 里手动执行，可以重复执行。没执行时点「删除账号」只会提示云端还没有开放，其他功能不受影响。这份迁移最早的写法没有冷静期，调用就立刻删除；执行过那一版的话要再执行一次现在的，它会把旧函数去掉。
 
-2. 正好查到一个时，到「Authentication → Users」按这个 ID 找到并删除。对局、分享链接、资料、好友、房间、小队和车队都按外键一起删掉（`scripts/check-teams.mjs` 和 `tests/legal-pages.test.js` 会检查）。「Authentication → Audit Logs」里要是开着「Write audit logs to the database」，`auth.audit_log_entries` 里还有这个账号的登录记录，要另外删。
-3. 在那条 Issue 里回复已删除，不写账号的任何信息。查不到或查到多个时不要删，请对方检查签名；对方在 Issue 里写了邮箱的，删掉整条 Issue，请对方重新开（编辑过的 Issue 还能看到旧内容）。
+- `account_deletion(op)`：`look` 只看，`request` 申请，`cancel` 撤销。申请只在 `player_private.deletions` 里记一行到期时间，重复申请不会往后推。扫码认领座位的匿名会话不能用
+- **冷静期多长只写在 `player_private.deletion_due()` 里**，要改成 30 天就新开一份迁移改那里的 `14 days`，隐私政策里的天数一起改，已经申请的还按原来的日子。到期时间对齐到 20:10（UTC），每天的清理任务在 20:17，页面上只写日期，写哪天就是哪天删；两个时间要一起改
+- `purge_deleted_accounts()`：清理任务 `accounts-purge-deleted` 每天调用它。先以那个账号的身份从报了名、还没开始的小队里退出，候补才会递补，房主也收得到消息；再删 `auth.users` 里的那一行，其余的表靠外键级联。一个删不掉不影响别的，明天再试
+- **以后新建的表引用 `auth.users` 必须写 `on delete cascade`**，不然到期时会删不掉；不用外键、只存着用户 ID 的表要在清理函数里自己删
+- 会影响到别人的：他当说书人的场次一起删，别人小队里记的胜负和复盘也没了；别人收件箱里带着他昵称的通知不会一起删，满 60 天后，对方收到新通知时才清掉
+- `account_gone(account)`：只回答这个 ID 的账号还在不在，没登录也能问，给设备分清「登录过期」和「账号没了」。执行的角色必须看得全 `auth.users`，不然还在的账号也会答「不在了」，迁移开头会检查
+- Supabase 自己的日志和数据库备份不归这些函数管，按它的保留期过期。「Authentication → Audit Logs」里要是开着「Write audit logs to the database」，`auth.audit_log_entries` 里还会留着这个账号的登录记录
+
+执行后确认清理任务登记上了，应该有一行：
+
+```sql
+select jobname, schedule, active from cron.job where jobname = 'accounts-purge-deleted';
+```
+
+再确认还在的账号不会被当成删掉了，应该是 `false`：
+
+```sql
+select public.account_gone(id) from auth.users limit 1;
+```
+
+没有 `pg_cron` 的库不会登记，到期的账号要手动清：`select public.purge_deleted_accounts();`，返回删了几个。
+
+### 谁看得到
+
+不发消息，也不发邮件，只在平常的页面上写一句「账号将在 X 月 X 日删除」：好友列表、同一个小队和车队、同一个房间的手机和说书人的面板。房主走了小队会消失、队长走了车队会解散，这两种另外写明。
+
+- 都由 `account_leaving(invitation)` 回答，没有改好友、小队和房间原来的函数。只给名字和到期时间，不给账号标识；公开大厅里和自己无关的小队不说
+- 文字在 `frontend/scripts/account-leaving.js`，手机上的圆桌也用它，不要在那里引用对局笔记的模块
+- 只在打开页面、坐下、同桌的人变了的时候问，不单独定时去问，也不让房间频道响。问不到就不写，不影响别的
+- 房间里的回答是按几号说的，说书人换了座就作废重问，不能写到别人头上
+
+### 本机
+
+到期以后，设备上的对局还在，由用户选搬到当前空间，还是从本机删除。逻辑在 `notes-deleted-accounts.js`，已删除的账号记在 `botc-notes-deleted-accounts`，选好之前一直留着。
+
+- 登录着的设备在续期被拒，或同步时云端一局都没有而本机有的时候，去问 `account_gone`。答「不在了」才退出登录并给出选择；问不到就当账号还在，什么也不动
+- 早就退出了登录的设备发现不了：打开对局页或「我的」页时，本机还有哪些账号的对局就各问一次，每个账号一天最多一次。同一个邮箱重新登录的新账号里也会问
+- 没处理完的同步冲突，云端那一版也搬成一局，标题带「（冲突副本）」；云端的已经删了，这是最后一份
+- 清理会删掉键名里带这个用户 ID 的所有本机数据，所以只认完整的 UUID。新增按账号存的本机数据时，键名里要带用户 ID
+- 同一个邮箱以后再登录是一个新账号，用户 ID 不同，读不到旧空间
+
+### 写给用户看的
+
+隐私政策（`/privacy#delete-account`，正文在 `frontend/scripts/legal-pages.js`）写着怎么申请、保留几天、谁看得到、删掉什么，也写了退出登录的设备会去问账号还在不在。改了这里的做法要一起改，天数和按钮名由 `tests/legal-pages.test.js` 对照。
+
+有人在 GitHub Issues 里要求删除账号时，请对方登录后自己申请。公开的 Issue 确认不了账号是谁的，不要照里面写的邮箱去后台删。对方写了邮箱的，删掉整条 Issue，请他重新开（编辑过的 Issue 还能看到旧内容）。
+
+### 检查
+
+`npm run db:check` 包含 `scripts/check-account-deletion.mjs`（申请和撤销、到期的日子、谁看得到谁、只删到期的、每张表都不留痕迹、别人的数据还在、候补递补、没过期的令牌写不回来、所有外键都级联、重复执行、回滚）。前端规则在 `tests/account-deletion.test.js`，写给别人看的那几句在 `tests/account-leaving.test.js`。
+
+### 回滚
+
+在 SQL Editor 里执行下面整段即可，前端不用回退，点「删除账号」会提示还没有开放。还在冷静期里的申请会一起取消，已经删掉的账号不会回来。
+
+<!-- rollback:account_deletion -->
+```sql
+begin;
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.unschedule(jobid) from cron.job where jobname = 'accounts-purge-deleted';
+  end if;
+end $$;
+drop function public.account_deletion(text), public.account_leaving(uuid), public.purge_deleted_accounts(), public.account_gone(uuid);
+drop table player_private.deletions;
+drop function player_private.deletion_due();
+notify pgrst, 'reload schema';
+commit;
+```

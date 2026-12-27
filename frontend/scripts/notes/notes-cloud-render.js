@@ -1,5 +1,6 @@
 // 档案页显示完整管理面板，对局首页仅显示状态和入口。
 
+import { leavingDay, leavingText } from "../account-leaving.js";
 import { escapeHtml } from "../utils.js";
 import { getCloudState } from "./notes-cloud.js";
 
@@ -52,7 +53,22 @@ function renderOwnershipChoices(cloud) {
         <button type="button" class="secondary-link" data-notes-action="cloud-claim-unowned">${cloud.signedIn ? "认领并同步" : "认领到游客空间"}</button>
       </div>
     </section>` : "";
-  return guest + unclaimed + renderLegacyCleanup(cloud.legacyCleanup);
+  return renderLeftover(cloud) + guest + unclaimed + renderLegacyCleanup(cloud.legacyCleanup);
+}
+
+// 已经删掉的账号留在这台设备上的对局。
+function renderLeftover({ leftover, settling, signedIn }) {
+  if (!leftover) return "";
+  const disabled = settling ? "disabled" : "";
+  return `
+    <section class="notes-cloud-choice" aria-label="已删除账号的对局" data-notes-cloud-leftover>
+      <h3>已删除账号的对局怎么处理？</h3>
+      <p>这台设备上还有那个账号的 ${escapeHtml(leftover)} 局对局，云端已经没有了。选好之前会一直留着，但打不开。</p>
+      <div class="notes-cloud-actions">
+        <button type="button" class="primary-link" data-notes-action="leftover-keep" ${disabled}>${signedIn ? "搬到当前账号并同步" : "搬到游客空间"}</button>
+        <button type="button" class="secondary-link danger" data-notes-action="leftover-drop" ${disabled}>从本机删除</button>
+      </div>
+    </section>`;
 }
 
 // 升级前留下的笔记副本（迁移快照和旧键）：只有确认每一局都已经在当前空间时，才给出删除的入口。
@@ -151,6 +167,63 @@ function syncStatus(cloud) {
   return status;
 }
 
+// 「删除账号」的确认：先写清楚哪天删、谁会看到、什么会消失，再让用户勾选、点申请。
+function renderDeletion(cloud) {
+  const { deletion } = cloud;
+  if (!deletion) return "";
+  if (deletion.busy === "loading") {
+    return `
+    <section class="notes-cloud-choice" aria-label="删除账号" data-account-deletion>
+      <h3>删除账号</h3>
+      <p role="status">正在查看云端有哪些数据…</p>
+      <div class="notes-cloud-actions"><button type="button" class="secondary-link" data-notes-action="account-delete-close">取消</button></div>
+    </section>`;
+  }
+  const { until, games = 0, shares = 0, friends = 0, teams = 0, crews = 0 } = deletion.counts;
+  const day = leavingDay(until);
+  const items = [
+    `云端的 ${games} 局对局${shares ? `、${shares} 个分享链接` : ""}和常用玩家档案`,
+    `好友码${friends ? `、${friends} 位好友` : ""}，组队的报名、消息和战绩，包括你当说书人时给小队记的胜负和复盘`,
+    teams && `你发起的 ${teams} 个小队，里面有别人，到那天还没结束。<strong>小队会直接消失</strong>，可以先在<a href="/teams?mine" data-link>我的小队</a>里转让房主`,
+    crews && `你当队长的 ${crews} 支车队，队员那边也会消失`,
+  ].filter(Boolean);
+  const disabled = deletion.busy ? "disabled" : "";
+  return `
+    <section class="notes-cloud-choice" aria-label="删除账号" data-account-deletion>
+      <h3>删除账号？</h3>
+      <p>不会马上删除。账号保留到 <strong>${day}</strong>，在那之前一切照常，随时可以在这里撤销。</p>
+      <p>不会发通知，但你的好友，还有同一个小队、车队和房间里的人，会看到你的账号哪天删除。</p>
+      <p>到期后，下面这些会从云端永久删除：</p>
+      <ul>${items.map((item) => `<li>${item}</li>`).join("")}</ul>
+      <p>设备上的对局不会跟着删，到期后再选留下还是删掉。以后用同一个邮箱登录，会是一个空的新账号。</p>
+      <div class="notes-cloud-actions">
+        <button type="button" class="secondary-link" data-notes-action="export-all-games" ${disabled}>先备份全部</button>
+      </div>
+      <label class="notes-cloud-agree">
+        <input type="checkbox" data-cloud-field="agree" ${deletion.agreed ? "checked" : ""} ${disabled}>
+        <span>我知道到期后无法恢复</span>
+      </label>
+      ${deletion.error ? `<p class="is-error" role="alert">${escapeHtml(deletion.error)}</p>` : ""}
+      <div class="notes-cloud-actions">
+        <button type="button" class="secondary-link" data-notes-action="account-delete-close" ${disabled}>取消</button>
+        <button type="button" class="secondary-link danger" data-notes-action="account-delete-confirm" ${disabled}>${deletion.busy ? "正在申请…" : "申请删除"}</button>
+      </div>
+    </section>`;
+}
+
+// 申请过了，还在冷静期里。
+function renderLeaving({ leavingAt, restoring }) {
+  if (!leavingAt) return "";
+  return `
+    <section class="notes-cloud-choice" aria-label="账号将要删除" data-account-leaving>
+      <h3>${leavingText(leavingAt)}</h3>
+      <p>在那之前一切照常，随时可以撤销。好友、队友和同房间的人看得到这个日期。到期后云端的数据永久删除，设备上的对局会留下。</p>
+      <div class="notes-cloud-actions">
+        <button type="button" class="primary-link" data-notes-action="account-delete-cancel" ${restoring ? "disabled" : ""}>${restoring ? "正在撤销…" : "撤销删除"}</button>
+      </div>
+    </section>`;
+}
+
 function renderSignedIn(cloud) {
   const status = syncStatus(cloud);
   const statusTone = cloud.status === "error" ? " is-error" : "";
@@ -167,6 +240,7 @@ function renderSignedIn(cloud) {
     <p class="notes-cloud-status${statusTone}" role="status">${escapeHtml(status)}</p>
     ${renderSkipped(cloud)}
     ${renderMessage(cloud)}
+    ${renderLeaving(cloud)}
     <div class="notes-cloud-actions">
       <button type="button" class="secondary-link" data-notes-action="share-manage">管理分享链接</button>
       <button type="button" class="secondary-link" data-notes-action="sync-profiles">合并同步常用玩家</button>
@@ -175,7 +249,11 @@ function renderSignedIn(cloud) {
     ${renderOwnershipChoices(cloud)}
     ${renderConflicts(cloud.conflicts, disabled)}
     ${renderRecoverable(recoverable, disabled)}
-    <div class="profile-signout"><button type="button" class="secondary-link" data-notes-action="cloud-sign-out">退出登录</button></div>
+    <div class="profile-signout">
+      <button type="button" class="secondary-link" data-notes-action="cloud-sign-out">退出登录</button>
+      ${cloud.deletion || cloud.leavingAt ? "" : '<button type="button" class="profile-delete" data-notes-action="account-delete-open">删除账号</button>'}
+    </div>
+    ${renderDeletion(cloud)}
   `;
 }
 
@@ -261,9 +339,9 @@ function renderCloudPanelInner(cloud = getCloudState()) {
 
 function renderSummaryContent(cloud) {
   const pending = cloud.conflicts.length || cloud.unclaimed || cloud.guestImport || cloud.skipped ||
-    cloud.legacyCleanup || cloud.message?.tone === "error";
+    cloud.legacyCleanup || cloud.leftover || cloud.message?.tone === "error";
   const status = cloud.signedIn ? syncStatus(cloud) : "游客模式 · 仅存本机";
-  return `<span role="status" class="notes-cloud-status${pending || cloud.status === "error" ? " is-error" : ""}">${escapeHtml(status)}${pending ? " · 有待处理事项" : ""}</span>
+  return `<span role="status" class="notes-cloud-status${pending || cloud.leavingAt || cloud.status === "error" ? " is-error" : ""}">${escapeHtml(status)}${cloud.leavingAt ? ` · ${leavingText(cloud.leavingAt)}` : ""}${pending ? " · 有待处理事项" : ""}</span>
     ${cloud.configured && !cloud.signedIn ? '<a href="/profile?return=%2Fnotes#account" data-link data-keyboard>登录并同步</a>' : ""}
     <a href="/profile" data-link>我的档案 ›</a>`;
 }
@@ -274,7 +352,7 @@ export function renderCloudSummary() {
 
 export function renderCloudPanel() {
   const cloud = getCloudState();
-  if (!cloud.configured && !cloud.unclaimed && !cloud.legacyCleanup) {
+  if (!cloud.configured && !cloud.unclaimed && !cloud.legacyCleanup && !cloud.leftover) {
     return "";
   }
   return `

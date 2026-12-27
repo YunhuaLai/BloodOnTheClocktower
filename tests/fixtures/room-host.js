@@ -167,7 +167,7 @@ async function openHost(t, { old = false, letters = false, tells = false, votes 
   let timerId = 0;
   const realtime = fakeRealtime();
   const server = { old, letters, tells, votes, live: live && { waiting: false, hands: false, turn: 0 }, lives: [], floors: [], floorTurn: 0,
-    floor: { day: null, open: false, marks: null, calls: [], ballot: null, answered: [], ended: [] }, calls: [], sends: [], setups: [], phones: [], answers: {}, seats: [], open: true, sent: {}, told: {}, unsure: [], turn: 0, tellTurn: 0 };
+    floor: { day: null, open: false, marks: null, calls: [], ballot: null, answered: [], ended: [] }, calls: [], sends: [], setups: [], phones: [], leavings: 0, leaving: {}, answers: {}, seats: [], open: true, sent: {}, told: {}, unsure: [], turn: 0, tellTurn: 0 };
   const reply = (status, body) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) });
   // 手机上做过的事（测试直接改 server）数据库会让说书人的频道响：认领、提名和收回、举手和放下。只在 rings 时替它响。
   const readPhones = () => ({ seats: server.seats.map(({ claim }) => claim).join(), calls: server.floor.calls.map(({ id }) => id).join(),
@@ -202,6 +202,10 @@ async function openHost(t, { old = false, letters = false, tells = false, votes 
     fetch: async (url, { body }) => {
       const name = String(url).split("/").at(-1);
       const { action, payload, ...rest } = JSON.parse(body);
+      if (name === "account_leaving") {
+        server.leavings += 1;
+        return reply(200, server.leaving);
+      }
       if (!name.startsWith("notes_room")) return reply(200, {});
       if (name === "notes_room_send") {
         server.sends.push({ action, payload, invitation: rest.invitation });

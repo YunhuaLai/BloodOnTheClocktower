@@ -37,6 +37,11 @@ test("隐私政策里的期限就是代码里的期限", async () => {
   assert.match(text, /组队通知满 60 天后，在你收到新通知时清掉/);
   migration("20261222000000_social_limits.sql", /m\.sent<now\(\)-interval '60 days'/);
 
+  assert.match(text, /账号至少再保留 14 天/);
+  migration("20261230000000_account_deletion.sql", /now\(\) at time zone 'utc' \+ interval '14 days'/);
+  assert.match(text, /每个账号一天最多一次/);
+  assert.match(read("frontend", "scripts", "notes", "notes-deleted-accounts.js"), /24 \* 60 \* 60 \* 1000/);
+
   assert.match(text, /不记对局内容、玩家名字、邮箱、账号和 IP 地址，保留 30 天/);
   migration("20261229000000_client_errors.sql", /first_seen < now\(\) - interval '30 days'/);
 });
@@ -56,8 +61,8 @@ test("提到的按钮在界面上就叫这个名字", async () => {
   const { buildLegalPage } = await load();
   const names = new Set(["privacy", "terms-of-service"]
     .flatMap((page) => [...toText(buildLegalPage(page)).matchAll(/「([^」]+)」/g)].map((match) => match[1])));
-  // 不是按钮的：网站名、导航、Issue 标题和签名的写法。
-  for (const name of ["血染钟楼对局房间", "我的", "申请删除账号", "删除账号 #编号"]) assert.ok(names.delete(name), name);
+  // 不是按钮的：网站名和导航。
+  for (const name of ["血染钟楼对局房间", "我的"]) assert.ok(names.delete(name), name);
   const screens = ["notes/notes-cloud-render.js", "notes/notes-share-manage.js", "notes/notes-shell.js", "routes/profile.js"]
     .map((file) => read("frontend", "scripts", ...file.split("/"))).join("\n");
   assert.ok(names.size >= 9, [...names].join(" "));

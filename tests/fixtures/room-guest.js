@@ -53,8 +53,8 @@ function pagesOf(t) {
   return opened.get(t);
 }
 
-/** old：数据库还没执行 room_seats 迁移。votes：手机提名和举手的迁移也执行了，回答里的 floor（见 room.floor，测试直接改它）。letters：发身份的迁移也执行了。setup：建对局和夜间信息的迁移也执行了，说书人发来的座位表。live：通知的迁移也执行了，回答里多出来的（lobby、hands，见 room.live）；频道是 LINE 和「line-」加认领的编号，Date.now 改成虚拟的，用 pass(ms) 走。stored：打开前本机已有的记录（带 session 就是登录着账号）。answers：每个动作的回答。 */
-async function openRoom(t, { old = false, letters = false, setup = null, votes = null, live = null, stored = {}, answers = {} } = {}) {
+/** old：数据库还没执行 room_seats 迁移。votes：手机提名和举手的迁移也执行了，回答里的 floor（见 room.floor，测试直接改它）。letters：发身份的迁移也执行了。setup：建对局和夜间信息的迁移也执行了，说书人发来的座位表。live：通知的迁移也执行了，回答里多出来的（lobby、hands，见 room.live）；频道是 LINE 和「line-」加认领的编号，Date.now 改成虚拟的，用 pass(ms) 走。leaving：删除账号的迁移也执行了，谁的账号在冷静期里。stored：打开前本机已有的记录（带 session 就是登录着账号）。answers：每个动作的回答。 */
+async function openRoom(t, { old = false, letters = false, setup = null, votes = null, live = null, leaving, stored = {}, answers = {} } = {}) {
   const directory = copyScripts(stored === session ? "account" : "guest");
   const load = (file) => import(pathToFileURL(path.join(directory, file)).href);
 
@@ -79,7 +79,7 @@ async function openRoom(t, { old = false, letters = false, setup = null, votes =
   node("[data-seat]").children = [element(), element()];
 
   const polls = new Map(); // pending setTimeout calls that are not the 12 s request timeout
-  const room = { old, letters, setup, floor: votes, live, setups: [], visits: 0, plays: 0, phones: 0, online: true, calls: [], confirms: [], answers: { ...answers }, signups: 0 };
+  const room = { old, letters, setup, floor: votes, live, setups: [], leaving, leavings: [], visits: 0, plays: 0, phones: 0, online: true, calls: [], confirms: [], answers: { ...answers }, signups: 0 };
   const seen = (extra = {}) => ({ board, taken: [], online: true, open: true, layout: 1, ...extra });
   const reply = (status, body) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) });
   let timerId = 0;
@@ -133,6 +133,12 @@ async function openRoom(t, { old = false, letters = false, setup = null, votes =
         if (!room.setup) return reply(404, { code: "PGRST202", message: "Could not find the function public.notes_room_setup" });
         const value = typeof room.setup === "function" ? await room.setup() : room.setup;
         return value instanceof Error ? reply(value.status, { message: value.message }) : reply(200, value);
+      }
+      // 谁的账号在冷静期里。leaving 没有写：迁移还没执行。
+      if (name === "account_leaving") {
+        room.leavings.push({ as, ...rest });
+        if (!room.online) throw new TypeError("Failed to fetch");
+        return room.leaving ? reply(200, room.leaving) : reply(404, { code: "PGRST202", message: "Could not find the function public.account_leaving" });
       }
       room.calls.push({ name, action, payload, as, ...rest });
       if (!room.online) throw new TypeError("Failed to fetch");
