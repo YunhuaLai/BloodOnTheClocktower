@@ -453,7 +453,10 @@ test("how much of the header shows, and which entry is lit, is on the page befor
   for (const search of ["?game=SECRET", "?create=1", "?share=SECRET"]) {
     assert.deepEqual(await read(`/notes${search}`), ['class="hide-site-chrome"', "notes"], search);
   }
-  assert.deepEqual(await read("/puzzle"), ['class="hide-site-tabs"']);
+  assert.deepEqual(await read("/profile"), ['class="hide-site-header"', "profile"]);
+  for (const address of ["/puzzle", "/privacy", "/terms-of-service"]) {
+    assert.deepEqual(await read(address), ['class="hide-site-header hide-site-tabs"'], address);
+  }
   assert.deepEqual(await read("/no-such-page"), ['class="hide-site-header"']);
 });
 
@@ -532,7 +535,7 @@ async function openBrowser(t, { pathname, search = "", hash = "", serverPage, ht
   const app = {
     innerHTML: html,
     dataset: serverPage === undefined ? {} : { serverPage },
-    querySelector: (selector) => (app.innerHTML.includes(`class="${selector.slice(1)}"`) ? {} : null),
+    querySelector: (selector) => (app.innerHTML.includes(selector.startsWith("[") ? selector.slice(1, -1) : `class="${selector.slice(1)}"`) ? {} : null),
     querySelectorAll: () => [],
   };
   const location = { origin: "https://opened.example", pathname, search, hash };
@@ -721,6 +724,36 @@ test("legal pages: the server's page stays; from a link, or from the shell offli
     assert.equal(document.title, `${title} · 血染钟楼对局房间`);
   }
   assert.deepEqual(requests, [], "no data to wait for");
+});
+
+test("legal pages: a link to another section loads nothing and draws nothing, it only unfolds that section", async (t) => {
+  const { text } = await get("/privacy");
+  const html = readApp(text).replace(/^<main[^>]*>/, "");
+  const { app, location, router } = await openBrowser(t, { pathname: "/privacy", serverPage: "/privacy", html });
+  const { requestAnimationFrame } = global;
+  t.after(() => { global.requestAnimationFrame = requestAnimationFrame; });
+  const done = [];
+  global.requestAnimationFrame = (callback) => callback();
+  document.querySelector = (selector) => selector.startsWith("#") && {
+    closest: () => ({ setAttribute: (name) => done.push(`${name} ${selector}`) }),
+    scrollIntoView: () => done.push(`scroll to ${selector}`),
+  };
+  router.startApp();
+  await settle();
+
+  // Not awaited: on a slow or broken connection there is nothing to wait for.
+  location.hash = "#services";
+  const opened = router.renderRoute();
+  assert.deepEqual(done.splice(0), ["open #services", "scroll to #services"]);
+  await opened;
+  await router.renderRoute({ returning: true });
+  assert.deepEqual(done, [], "going back: the browser returns to the link by itself");
+  assert.equal(app.innerHTML, html);
+
+  // Pressed twice while the page is still loading: the second press must not take the page before for this one.
+  Object.assign(location, { pathname: "/terms-of-service", hash: "" });
+  await Promise.all([router.renderRoute(), router.renderRoute()]);
+  assert.match(app.innerHTML, /<h1>使用条款<\/h1>/);
 });
 
 test("data-saver mode: the item is fetched, the notes page is not", async (t) => {

@@ -14,9 +14,9 @@ const SHAPES = {
   import: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14"/>',
   next: '<path d="M10 7l5 5-5 5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
   down: '<path d="M7 10l5 5 5-5"/>',
   prev: '<path d="M14 7l-5 5 5 5"/>',
-  close: '<path d="M6 6l12 12M18 6L6 18"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/>',
   minus: '<path d="M5 12h14"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
@@ -33,6 +33,7 @@ const SHAPES = {
   flag: '<path d="M6 21V4h11l-2 4 2 4H6"/>',
   archive: '<path d="M4 5h16v4H4zM6 9v11h12V9M10 13h4"/>',
   drop: '<path d="M12 4c3.6 4.2 5.5 6.9 5.5 9.8a5.5 5.5 0 0 1-11 0C6.5 10.9 8.4 8.2 12 4z"/>',
+  calendar: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',
   // 外观：跟随系统是半明半暗的圆，浅色是太阳，深色是月亮。
   "theme-system": '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
   "theme-light":

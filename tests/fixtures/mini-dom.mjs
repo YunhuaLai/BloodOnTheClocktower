@@ -6,6 +6,7 @@ const VOID_TAGS = new Set(["br", "hr", "img", "input", "circle", "path"]);
 const ENTITIES = { "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&#039;": "'", "&amp;": "&" };
 const decode = (text) => text.replace(/&(?:lt|gt|quot|amp|#0?39);/g, (entity) => ENTITIES[entity]);
 const attributeName = (key) => `data-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+const datasetKey = (name) => name.slice(5).replace(/-(.)/g, (_, letter) => letter.toUpperCase());
 const SIMPLE = /^(?:([\w-]+)|#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:="?([^"\]]*)"?)?\]|:(disabled|checked)|:not\(([^()]+)\)|:is\(([^()]+)\))/;
 // 括号里的逗号和空格不断开：`.a :is(input, select)` 是一个选择器，两节。
 const splitOutside = (text, separator) => text.split(new RegExp(`${separator}(?![^(]*\\))`)).map((part) => part.trim()).filter(Boolean);
@@ -17,6 +18,8 @@ export class MiniElement {
     this.dataset = new Proxy({}, {
       get: (_, key) => this.attributes.get(attributeName(key)),
       set: (_, key, value) => { this.attributes.set(attributeName(key), String(value)); return true; },
+      ownKeys: () => [...this.attributes.keys()].filter((name) => name.startsWith("data-")).map(datasetKey),
+      getOwnPropertyDescriptor: (_, key) => ({ value: this.attributes.get(attributeName(key)), enumerable: true, configurable: true }),
     });
     this.classList = {
       contains: (name) => this.className.split(/\s+/).includes(name),
@@ -26,6 +29,9 @@ export class MiniElement {
     };
   }
 
+  get tagName() { return this.tag.toUpperCase(); }
+  get name() { return this.getAttribute("name") || ""; }
+  get isConnected() { return this.page.body.contains(this); }
   getAttribute(name) { return this.attributes.get(name) ?? null; }
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
   removeAttribute(name) { this.attributes.delete(name); }
@@ -43,6 +49,14 @@ export class MiniElement {
 
   get type() { return this.getAttribute("type") || ""; }
   get defaultValue() { return this.tag === "textarea" ? this.textContent : this.getAttribute("value") ?? ""; }
+  /** 最后一段。文字在 children 里只是字符串，这里包一层，改它的 textContent 就只换掉那一段。 */
+  get lastChild() {
+    const { children } = this;
+    const last = children.length - 1;
+    if (typeof children[last] !== "string") return children[last] ?? null;
+    return { get textContent() { return children[last]; }, set textContent(text) { children[last] = String(text); } };
+  }
+
   get value() {
     if (this.chosen !== undefined || this.tag !== "select") return this.chosen ?? this.defaultValue;
     const options = this.querySelectorAll("option");
@@ -68,6 +82,7 @@ export class MiniElement {
   querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
 
   addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); }
+  removeEventListener(type, listener) { this.listeners[type] = (this.listeners[type] || []).filter((each) => each !== listener); }
   dispatch(type) {
     const event = { type, target: this, preventDefault() {}, stopPropagation() {} };
     for (let element = this; element; element = element.parent) (element.listeners[type] || []).forEach((listener) => listener(event));

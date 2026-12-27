@@ -1,4 +1,4 @@
-// 本机存储的用量和持久化：「我的」页的「本机存储」卡片，以及保存对局后自动申请一次持久存储。
+// 本机存储的用量和持久化：「我的」下面的「本机存储」（profile/storage.js），以及保存对局后自动申请一次持久存储。
 // 没有持久存储时，设备空间紧张或长期不打开，浏览器可以不打招呼地清掉整个网站的数据。
 
 import { ensureNotesState, getNotesSpaceId, getNotesStorageSize } from "../notes-state.js";
@@ -76,13 +76,13 @@ function renderUsage({ persistent, estimate, backups }) {
   return `<p>当前空间 ${games} 局对局，约 ${formatBytes(textBytes(size))}。${
     free > 0 ? `浏览器给本站的空间还剩约 ${formatBytes(free)}。` : ""}</p>
     <p>${PERSISTENCE_TEXT.get(persistent)}</p>
-    ${persistent === false ? '<div class="profile-backup"><button type="button" class="secondary-link" data-storage="persist">申请持久存储</button></div>' : ""}
+    ${persistent === false ? '<div class="me-buttons"><button type="button" class="me-button" data-storage="persist">申请持久存储</button></div>' : ""}
     ${backups.map(({ savedAt, size: length, expiresAt }, index) => `<p>升级存储前的原文（${
       escapeHtml(formatDay(savedAt))}，约 ${formatBytes(textBytes(length))}），${
       escapeHtml(formatDay(expiresAt))} 后自动删除。对局都已经搬到新的存储里，它只用来恢复旧版。</p>
-    <div class="profile-backup">
-      <button type="button" class="secondary-link" data-storage="export" data-index="${index}">导出原文</button>
-      <button type="button" class="secondary-link" data-storage="remove" data-index="${index}">现在删除</button>
+    <div class="me-buttons">
+      <button type="button" class="me-button" data-storage="export" data-index="${index}">导出原文</button>
+      <button type="button" class="me-button" data-storage="remove" data-index="${index}">现在删除</button>
     </div>`).join("")}
     <p role="status"></p>`;
 }

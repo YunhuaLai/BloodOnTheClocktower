@@ -55,7 +55,7 @@ export const ACHIEVEMENTS = [
   { id: "storyteller-1", group: "storyteller", glyph: "夜", title: "执掌夜幕", description: "以说书人身份记录一局", ...count("storyteller") },
   { id: "storyteller-10", group: "storyteller", glyph: "主", title: "夜幕之主", description: "以说书人身份记录 10 局", ...count("storyteller", 10) },
 
-  { id: "friends-3", group: "social", glyph: "友", title: "固定车队", description: "在「好友与固定车队」里保存 3 位常用玩家", ...count("friends", 3) },
+  { id: "friends-3", group: "social", glyph: "友", title: "固定车队", description: "在「常用玩家」里保存 3 位玩家", ...count("friends", 3) },
 ];
 
 // 怎样算数，成就墙上「怎么解锁」的补充说明。
