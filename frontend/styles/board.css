@@ -339,6 +339,42 @@
   }
 }
 
+/* 横着放的手机：还是左边圆桌、右边文字，字小一点，一屏放得下。 */
+@media (orientation: landscape) and (max-height: 520px) {
+  .public-board {
+    flex-wrap: nowrap;
+    gap: 24px;
+    padding: 8px 24px;
+  }
+
+  .public-board svg {
+    flex: none;
+    width: min(50vw, calc(100vh - 16px));
+    max-height: calc(100vh - 16px);
+  }
+
+  .public-board-facts {
+    flex: 1 1 0;
+    gap: 8px 12px;
+  }
+
+  .public-board-facts span {
+    font-size: 15px;
+  }
+
+  .public-board-facts b {
+    font-size: 22px;
+  }
+
+  .public-board-facts .is-clock b {
+    font-size: 56px;
+  }
+
+  .public-board-facts .is-nomination {
+    padding-top: 8px;
+  }
+}
+
 /* ------------------------------------------------------------------------------------------------------------------
    玩家手机上的房间：上面是几号、连接状态和圆桌，中间两块「按住查看」，下面是自己的对局和私人笔记。 */
 
@@ -636,6 +672,17 @@
   }
 }
 
+@media (max-width: 359px) {
+  .room-guest .public-board-facts {
+    column-gap: 7px;
+    margin-inline: -5px;
+  }
+
+  .room-guest .public-board-facts p {
+    font-size: 13px;
+  }
+}
+
 /* 等候室 */
 .room-guest .room-lobby {
   margin: 0;
@@ -738,7 +785,7 @@
   line-height: 1.5;
 }
 
-/* 打开的内容盖在圆桌上，不挤动页面。大小不看内容，长的在里面滑。高度改了，guest-letters.js 的 CARD_SPACE 也要改。 */
+/* 打开的内容盖在圆桌上，不挤动页面。大小不看内容，长的在里面滑。和按钮的间隔改了，guest-letters.js 的 CARD_GAP 也要改。 */
 .room-letter-card {
   position: absolute;
   z-index: 5;
@@ -748,6 +795,7 @@
   display: grid;
   align-content: safe center;
   height: min(320px, 60vh);
+  scroll-margin: 8px;
   padding: 16px 18px;
   overflow-y: auto;
   overscroll-behavior: contain;

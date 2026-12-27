@@ -28,6 +28,7 @@ async function currentSpace() {
   return readStoredNotesSession(localStorage)?.user.id || "";
 }
 
+// 不按住就看得到，所以收到过身份和没收到的手机要一字不差：有没有，建好以后才在对局页里说。
 function describe(setup, { space, role, isElsewhere }) {
   const me = setup.players.find(({ key }) => key === setup.mine);
   const travellers = setup.players.filter(({ traveller }) => traveller).length;
@@ -38,8 +39,8 @@ function describe(setup, { space, role, isElsewhere }) {
     <p>${setup.players.length - travellers} 名玩家${travellers ? `，${travellers} 名旅行者` : ""}，你是<b>${html(me.seat + " 号" + (me.name ? " · " + me.name : ""))}</b></p>
     <p>${space ? "存到你登录的账号里，登录同一账号的设备都能打开。" : "存在这个浏览器里（没有登录）。换设备或清除浏览器数据后就没有了。"}</p>
     ${isElsewhere ? `<p>之前建的那一局在${space ? "没有登录时的笔记里" : "登录的账号里"}，这次会另建一局。</p>` : ""}
-    ${role.content ? '<p><label class="room-send-row"><input type="checkbox" data-own-role checked><span>填上说书人发给我的身份（会直接写在对局页上，看的时候留意旁边的人）</span></label></p>'
-      : role.waiting ? "<p>说书人发来的身份你还没看。看过之后再建，可以一起填上；现在建也可以，以后再填。</p>" : ""}
+    ${role.isOffered ? `<p><label class="room-send-row"><input type="checkbox" data-own-role checked><span>填上说书人发给我的身份（会直接写在对局页上，看的时候留意旁边的人）</span></label></p>
+    <p>每台手机上都有这一项。还没收到、还没看过的，建好以后会说一声，看过再填也可以。</p>` : ""}
     <p role="status" data-own-result></p>
     <button type="button" class="primary-link" data-own-create>建好并打开</button>
     <button type="button" data-own-cancel>取消</button>`;
@@ -107,11 +108,11 @@ export function createOwnGame(find, { invitation, ask, act, role, found }) {
     wait = Math.min(wait * 2, READY_MAX_MS);
   }
 
-  /** 带着座位表去对局页。 */
-  async function go(withRole) {
+  /** 带着座位表去对局页。withRole："declined" 是不要填。isMissing：要填，可是手上没有。 */
+  async function go(withRole, isMissing = false) {
     const own = record();
     const { state } = await import("../state.js");
-    state.pendingRoomGame = { invitation, space, setup, at: Date.now(), role: withRole,
+    state.pendingRoomGame = { invitation, space, setup, at: Date.now(), role: withRole, isRoleMissing: isMissing,
       phase: { phaseType: board.day ? "day" : "night", phaseNumber: board.number },
       // 名字只在变过之后问一次：玩家自己改过的叫法，不用每次打开都问。
       renamed: Boolean(own) && own.layout !== layoutOf(setup) };
@@ -128,17 +129,16 @@ export function createOwnGame(find, { invitation, ask, act, role, found }) {
     const own = readOwnGame(invitation);
     dialog.innerHTML = describe(setup, { space, role: role(), isElsewhere: Boolean(own) && own.space !== space });
     document.body.append(dialog);
-    const offered = Boolean(role().content);
     dialog.querySelector("[data-own-cancel]").onclick = dialog.onclose = close;
     dialog.querySelector("[data-own-create]").onclick = () => {
-      const isWanted = offered && dialog.querySelector("[data-own-role]").checked;
-      const { content } = role();
-      if (isWanted && !content) {
+      const { content, isOffered, isFresh } = role();
+      const isWanted = isOffered && dialog.querySelector("[data-own-role]").checked;
+      if (isWanted && !isFresh) {
         dialog.querySelector("[data-own-result]").textContent = "身份还在重新连接，请稍等再点，或者先取消勾选。";
         return;
       }
       // 没勾选的也算问过。
-      void go(isWanted ? content : offered ? "declined" : null);
+      void go(isWanted ? content : isOffered ? "declined" : null, isWanted && !content);
     };
     dialog.showModal();
   }

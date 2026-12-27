@@ -216,8 +216,108 @@ test("历史里只记滚到哪里、前一页是哪种页面，不记是哪个�
   list.close();
   window.history.state = null; // 新的一条
   visit("?id=secret-team").close();
-  assert.deepEqual(written, [{ other: 1, teamsScroll: 640 }, { teamsFrom: "list" }]);
+  assert.deepEqual(written, [{ other: 1, teamsScroll: 640 }, { teamsFrom: "all" }]);
   delete window.history;
+});
+
+test("左上角的返回写着去哪里：从哪个标签进来的就回哪里，直接打开的回大厅；从小队里进来的编辑和再约回那个小队", async (t) => {
+  const { mountTeams } = await load("routes/teams.js");
+  t.after(() => { delete window.history; location.search = ""; });
+  const pages = {
+    hall: ["返回组队大厅", "/teams"], mine: ["返回我的小队", "/teams?mine"], inbox: ["返回消息", "/teams?inbox"], crews: ["返回车队", "/teams?crews"], team: ["返回小队", "/teams?id=t1"],
+  };
+  const cases = [
+    ["?id=t1", undefined, "hall", false], ["?id=t1", "all", "hall", true], ["?id=t1", "mine", "mine", true], ["?id=t1", "inbox", "inbox", true], ["?id=t1", "crews", "crews", true],
+    ["?id=t1", "page", "hall", false], // 前一页可能是刚交过的表单
+    ["?id=t1", "list", "hall", false], // 上一版留在历史里的，不知道是哪个标签
+    ["?id=t1&edit", undefined, "hall", false], ["?id=t1&edit", "page", "team", true], ["?again=t1", "page", "team", true], ["?new", "mine", "mine", true], ["?new&crew=c", "crews", "crews", true], ["?new", undefined, "hall", false],
+  ];
+  for (const [search, from, to, goesBack] of cases) {
+    location.search = search;
+    let backs = 0, held = 0;
+    window.history = { state: from ? { teamsFrom: from } : {}, replaceState() {}, back() { backs += 1; } };
+    const page = { querySelector: () => ({}), remove() {} };
+    const app = { innerHTML: "", querySelector: () => page };
+    const close = mountTeams(app, () => {});
+    const [, href, name] = app.innerHTML.match(/data-op="back" href="([^"]*)" aria-label="([^"]*)"/);
+    assert.deepEqual([name, href], pages[to], `${search} ${from}`);
+    const back = { closest: (selector) => (selector === "[data-op]" ? { dataset: { op: "back" } } : null) };
+    page.onclick({ target: back, preventDefault() { held += 1; }, stopPropagation() {} });
+    assert.deepEqual([backs, held], goesBack ? [1, 1] : [0, 0], `${search} ${from}：不退回去的，就照链接走`);
+    page.onclick({ target: back, ctrlKey: true, preventDefault() { held += 1; }, stopPropagation() {} });
+    assert.equal(backs, goesBack ? 1 : 0, "在新标签页里打开，这一页不动");
+    close();
+  }
+});
+
+test("候选剧本：加了一个，焦点在「加一个」上；加满了在整组上；不会落在「去掉」上", async (t) => {
+  const { wireEditor, editorView } = await load("routes/team-editor.js");
+  const { state } = await setUp();
+  const scripts = state.scripts;
+  const real = global.FormData;
+  t.after(() => { global.FormData = real; state.scripts = scripts; });
+  state.scripts = Array.from({ length: 8 }, (_, index) => ({ id: "s" + index, name: "板子" + index }));
+  assert.match(editorView(), /data-candidates role="group" aria-label="候选剧本" tabindex="-1"/);
+  let picked = [], focused = "";
+  global.FormData = class { getAll() { return picked; } [Symbol.iterator]() { return [][Symbol.iterator](); } };
+  const holder = {
+    html: "", get innerHTML() { return this.html; },
+    set innerHTML(html) { this.html = html; picked = [...html.matchAll(/name="candidate" value="(\w+)"/g)].map(([, id]) => id); },
+    focus() { focused = "group"; },
+    querySelector(selector) {
+      const [first] = [...this.html.matchAll(/<(select|button)\b/g)].map(([, tag]) => tag).filter((tag) => selector.split(", ").includes(tag));
+      return first ? { focus() { focused = first; } } : null;
+    },
+  };
+  const form = { dataset: {}, addEventListener() {}, querySelector: (selector) => (selector === "[data-candidates]" ? holder : { textContent: "" }) };
+  wireEditor(form);
+  for (let index = 0; index < 6; index += 1) {
+    focused = "";
+    form.onchange({ target: { value: "s" + index, matches: () => true } });
+    assert.equal(picked.length, index + 1);
+    assert.equal(focused, index < 5 ? "select" : "group");
+  }
+  form.onclick({ target: { closest: () => ({ dataset: { drop: "s2" } }) } });
+  assert.deepEqual([picked, focused], [["s0", "s1", "s3", "s4", "s5"], "select"]);
+});
+
+test("名单还没读到就点搜索：留在这一页，读到了搜索框就是展开的，光标也在里面", async (t) => {
+  const { mountTeams } = await load("routes/teams.js");
+  await setUp();
+  const previous = { fetch: global.fetch, history: window.history };
+  let answer;
+  global.fetch = async () => {
+    await new Promise((resolve) => { answer = resolve; });
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => [TEAM], text: async () => JSON.stringify([TEAM]) };
+  };
+  window.history = { state: {}, replaceState() {} };
+  t.after(() => { global.fetch = previous.fetch; window.history = previous.history; location.search = ""; });
+  const visit = (search) => {
+    location.search = search;
+    const gone = [], classes = new Set();
+    let focused = 0;
+    const element = () => ({ innerHTML: "", textContent: "", value: "", dataset: {}, classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) }, setAttribute() {}, focus() { focused += 1; }, querySelectorAll: () => [], querySelector: () => element() });
+    const parts = {};
+    const page = { remove() {}, querySelector: (selector) => (parts[selector] ||= element()) };
+    const close = mountTeams({ innerHTML: "", querySelector: () => page }, (url) => gone.push(url));
+    const press = () => page.onclick({ target: { closest: (selector) => (selector === "[data-op]" ? { dataset: { op: "search" } } : null) } });
+    return { close, press, gone, seen: () => [classes.has("is-searching"), focused] };
+  };
+  // 消息、车队没有名单：去大厅
+  const inbox = visit("?inbox");
+  inbox.press();
+  assert.deepEqual(inbox.gone, ["/teams"]);
+  inbox.close();
+  const hall = visit("");
+  hall.press();
+  assert.deepEqual([hall.gone, hall.seen()], [[], [false, 0]]);
+  for (let wait = 0; wait < 100 && !answer; wait += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+  answer();
+  for (let wait = 0; wait < 100 && !hall.seen()[0]; wait += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual([hall.gone, hall.seen()], [[], [true, 1]]);
+  hall.press();
+  assert.equal(hall.seen()[0], false, "读到以后照常展开、收起");
+  hall.close();
 });
 
 test("小队详情：每种身份能做的都在，不能做的没有", async () => {
@@ -406,7 +506,7 @@ test("名单：搜索和筛选，一行里写清楚是哪天、几个人、现�
   pick({});
   view.toggleSearch();
   search.focused = false;
-  openSearchLater();
+  openSearchLater("all");
   renderTeamList(root, { kind: "all", teams, leaving: {}, toggle });
   assert.deepEqual([classes.has("is-searching"), search.focused], [true, true]);
   search.focused = false;
@@ -419,6 +519,22 @@ test("名单：搜索和筛选，一行里写清楚是哪天、几个人、现�
   assert.deepEqual(["1", "2", "3", "4"].map((need) => pick({ need })), ["c", "ad", "b", "d"]);
   mine.update([], {});
   assert.match(list.innerHTML, /暂无符合条件的小队/);
+
+  // 换了账号：上一个人的搜索词和筛选都不留；同一个账号里还在
+  const { switchNotesSpace } = await load("notes-state.js");
+  const drawn = (kind) => {
+    renderTeamList(root, { kind, teams, leaving: {}, toggle });
+    return [shown(), /value="别人找的"/.test(root.innerHTML), classes.has("is-searching")];
+  };
+  renderTeamList(root, { kind: "all", teams, leaving: {}, toggle });
+  pick({ query: "别人找的", mode: "线上", date: "day", day: dayValue(at(9)) });
+  assert.deepEqual(drawn("all"), ["", true, true]);
+  switchNotesSpace("22222222-2222-4222-8222-222222222222");
+  assert.deepEqual([drawn("all"), drawn("mine")], [["abcd", false, false], ["abcd", false, false]]);
+  assert.doesNotMatch(root.innerHTML, new RegExp(dayValue(at(9))));
+  assert.equal([...root.innerHTML.matchAll(/ selected/g)].length, 3, "三个下拉框都在第一项");
+  switchNotesSpace("");
+  assert.deepEqual(drawn("all"), ["abcd", false, false], "换回来也不再有");
 });
 
 test("「本周」从星期一到星期日", async () => {

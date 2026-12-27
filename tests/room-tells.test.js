@@ -828,6 +828,110 @@ test("切到后台之前的请求，回答在后台时到、回来以后才到�
   }
 });
 
+test("切走以前的请求作废以后马上再问，不等下一轮；断了也不当成连不上；每台手机一样快", async (t) => {
+  let ahead = 0;
+  const now = performance.now.bind(performance);
+  t.mock.method(performance, "now", () => now() + ahead);
+  const waits = (page) => page.delays().filter((ms) => ms !== 30000); // 去掉点开以后自己遮住的
+  for (const [way, { action, send }] of Object.entries(PATHS)) {
+    for (const isBroken of way === "举手" ? [false] : [false, true]) { // 举手断了，它自己另外再发
+      const steps = [];
+      for (const letters of [[ROLE, tell("a", TOLD)], []]) {
+        const page = await openPhone(t, () => letters, { votes: { open: true, marks: { by: [], of: [], travellers: [] }, ballot: { ...BALLOT } } });
+        const block = blockOf(page, "letter");
+        await page.settle();
+        const usual = waits(page);
+        const waiting = [];
+        const answer = async () => {
+          const failed = await new Promise((resolve) => waiting.push(resolve));
+          return failed ? phone.failure("boom", "", 500) : { mine: phone.seat(1), letters };
+        };
+        Object.assign(page.room.answers, { state: answer, save: answer, hand: answer });
+        ahead += 1000;
+        void send(page, block);
+        await page.settle();
+        const asked = page.room.calls.length;
+        await page.show(true);
+        await page.show(false);
+        const isLooking = page.room.calls.length > asked; // 举手的时候回来就能核对，保存的时候要等保存完
+        waiting.shift()(isBroken);
+        await page.settle();
+        if (isLooking) {
+          waiting.shift()(false); // 核对的回答：举过手，在那之前发出的不算数
+          await page.settle();
+        }
+        steps.push([usual, isLooking, waits(page), page.status.textContent, page.room.calls.length - asked]);
+        assert.deepEqual(waits(page), [0], `${way}，${isBroken ? "断了" : "作废"}：马上再问`);
+        assert.doesNotMatch(page.status.textContent, /连接中断/);
+        // 问到了，回到平常的快慢
+        block.open("tap");
+        assert.match(block.card.innerHTML, /正在重新连接/);
+        Object.assign(page.room.answers, { state: { mine: phone.seat(1), letters } });
+        await block.look();
+        assert.equal(block.card.hidden, true);
+        assert.deepEqual(waits(page), usual);
+        // 现在发出的断了，照旧越等越久
+        page.room.online = false;
+        await block.look();
+        assert.match(page.status.textContent, /连接中断/);
+        assert.ok(waits(page)[0] > usual[0]);
+        page.room.online = true;
+        await page.settle();
+      }
+      assert.deepEqual(steps[0], steps[1], `${way}：两台手机一样快`);
+    }
+  }
+});
+
+test("卡片开在看得到的一边；上下都不够高就把页面滑出缺的那一点。按住和点开、有没有内容都一样", async (t) => {
+  const HEIGHT = 234;
+  for (const [name, letter] of BLOCKS) {
+    for (const [top, screen, isBelow, isMoved] of [[500, 844, false, false], [100, 844, true, false], [250, 390, false, false], [227, 390, false, true], [27, 390, true, false], [350, 390, false, false]]) {
+      const seen = [];
+      for (const letters of [[letter], []]) {
+        for (const by of ["hold", "tap"]) {
+          const page = await openPhone(t, () => letters);
+          const block = blockOf(page, name);
+          const log = [];
+          let below = false;
+          window.innerHeight = screen;
+          Object.assign(page.data(name + "-hold"), { getBoundingClientRect: () => ({ top, bottom: top + 72 }) });
+          Object.assign(block.card, {
+            offsetHeight: HEIGHT, focus: (options) => log.push(["focus", options?.preventScroll]),
+            classList: { toggle: (_name, on) => { below = on; } },
+            getBoundingClientRect: () => (below ? { top: top + 80, bottom: top + 80 + HEIGHT } : { top: top - 8 - HEIGHT, bottom: top - 8 }),
+            scrollIntoView: (options) => log.push(["scroll", options.block]),
+          });
+          block.open(by);
+          assert.equal(block.card.hidden, false);
+          assert.equal(below, isBelow, `${top}/${screen}`);
+          assert.deepEqual(log.filter(([what]) => what === "scroll"), isMoved ? [["scroll", "nearest"]] : [], `${top}/${screen}`);
+          assert.ok(by === "hold" || log.some(([what, stays]) => what === "focus" && stays), "拿焦点时页面不再动");
+          seen.push([below, isMoved]);
+          block.release();
+          if (!block.card.hidden) block.open("tap");
+          await page.settle();
+        }
+      }
+      assert.equal(new Set(seen.map(String)).size, 1);
+    }
+  }
+});
+
+test("右上角的 ⋯ 按 Esc 收起来，焦点回到按钮；没打开时、按别的键不动", async (t) => {
+  const page = await openPhone(t, () => []);
+  const menu = page.data("manage");
+  let focused = 0;
+  page.node("[data-manage] summary").focus = () => { focused += 1; };
+  menu.open = true;
+  menu.onkeydown({ key: "Tab" });
+  assert.deepEqual([menu.open, focused], [true, 0]);
+  menu.onkeydown({ key: "Escape" });
+  assert.deepEqual([menu.open, focused], [false, 1]);
+  menu.onkeydown({ key: "Escape" });
+  assert.equal(focused, 1);
+});
+
 test("在后台时才发出、也在后台时回答的：两块都不算连上，回来点开时有没有内容的手机一样", async (t) => {
   for (const [name, letter] of BLOCKS) {
     const looks = [];

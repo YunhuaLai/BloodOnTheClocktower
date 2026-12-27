@@ -22,6 +22,7 @@ import { readOwnGame, rememberOwnGame } from "./guest-store.js";
 const SYNC_MS = 4000; // 新建之前最多等云同步这么久：另一台设备上可能已经建过
 const IDENTITY = "我的身份：";
 const OUT_OF_DATE = "本机笔记没有安全保存，或者在别的页面里改过。请先刷新对局页，再回到房间点一次。";
+const NO_IDENTITY = "没有填上身份：说书人还没有发，或者你还没看过。在房间里看过以后，再点「打开我的对局」就能补上。";
 const OTHER_ACCOUNT = "登录的账号变了，没有建对局。请回到房间再点一次。";
 
 const seatName = ({ seat, name }) => seat + " 号" + (name ? " · " + name : "");
@@ -308,6 +309,7 @@ export async function openOwnGame(pending) {
   const role = !own && pending.role && typeof pending.role === "object" ? pending.role : null;
   const { game: created, missed } = buildOwnGame({ setup, role, phase: pending.phase });
   created.id = id;
+  if (pending.isRoleMissing) missed.push(NO_IDENTITY);
   if (!isSynced) missed.push("账号里的对局还没同步完。要是在另一台设备上已经建过，之后会看到两局，留一局就好。");
   const active = state.notes.activeGameId;
   state.notes.games.unshift(created);

@@ -3,9 +3,12 @@ import { isAwake, openChannel } from "../live-channel.js";
 const LOBBY = "team-lobby-v1";
 
 // When to read the lobby again. No user credentials or records on the channel: a broadcast can only request a
-// rate-limited, permission-checked read. The connection itself is live-channel.js.
+// rate-limited, permission-checked read. The connection itself is live-channel.js. refresh() answers false when the read
+// failed: with the connection up nothing else would ask again for a long time.
+const RETRY_MS = 4500;
 export function watchLobby(refresh, status) {
-  let poll, debounce;
+  let poll, debounce, retry;
+  let isOnline = false;
   let stopped = false, syncing = false, queued = false, lastStart = 0;
   const available = () => !stopped && isAwake();
   function schedule() {
@@ -18,7 +21,9 @@ export function watchLobby(refresh, status) {
       syncing = true;
       lastStart = Date.now();
       try {
-        await refresh();
+        const isRead = await refresh();
+        clearTimeout(retry);
+        if (isRead === false && isOnline && available()) retry = setTimeout(schedule, RETRY_MS);
       } finally {
         syncing = false;
         if (queued) { queued = false; schedule(); }
@@ -27,13 +32,15 @@ export function watchLobby(refresh, status) {
   }
   function setMode(online) {
     clearInterval(poll);
+    clearTimeout(retry);
+    isOnline = online;
     if (!available()) {
       if (!stopped) status("已暂停同步");
       return;
     }
     status(online ? "实时更新" : "自动同步中");
     // Periodic reconciliation covers scheduled reminders and missed packets.
-    poll = setInterval(schedule,online ? 45000 : 4500);
+    poll = setInterval(schedule,online ? 45000 : RETRY_MS);
     if (online) schedule();
   }
   const channel = openChannel([LOBBY], { state: setMode, changed: schedule, resumed: schedule });
@@ -42,6 +49,7 @@ export function watchLobby(refresh, status) {
     stop() {
       stopped=true;
       clearTimeout(debounce);
+      clearTimeout(retry);
       channel.stop();
     }
   };

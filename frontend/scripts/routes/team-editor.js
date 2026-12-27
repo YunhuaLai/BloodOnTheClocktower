@@ -73,7 +73,7 @@ export function editorView(team = {}, { crews = [], selected, isRebooking = fals
     </div>
     <div class="team-script-plan">
       ${renderSegments("plan", "剧本", [["set", "剧本已定"], ["vote", "让大家投票"]], plan)}
-      <div class="team-candidates"><div class="team-chips" data-candidates>${renderCandidates(candidates)}</div>
+      <div class="team-candidates"><div class="team-chips" data-candidates role="group" aria-label="候选剧本" tabindex="-1">${renderCandidates(candidates)}</div>
         <small>选择 2 至 6 个不同剧本。更改候选范围会清空票数。</small></div>
       <label class="team-script-choice"><span class="is-set">剧本</span><span class="is-vote">最终剧本，改回「暂未决定」就重新开放投票</span>
         <select name="script">${option("", "暂未决定")}${state.scripts.map((script) => option(script.id, script.name, team.script === script.id)).join("")}</select></label>
@@ -100,7 +100,7 @@ export function wireEditor(form) {
   const redrawCandidates = (change) => {
     const ids = new FormData(form).getAll("candidate");
     holder.innerHTML = renderCandidates(change(ids));
-    holder.querySelector("select, button")?.focus();
+    (holder.querySelector("select") || holder).focus(); // 不能落在「去掉」上：接着按一下就误删了
   };
   const sayEnd = () => {
     const { starts, ends } = composeTimes(Object.fromEntries(new FormData(form)));

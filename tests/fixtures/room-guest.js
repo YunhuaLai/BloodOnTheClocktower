@@ -174,7 +174,7 @@ async function openRoom(t, { old = false, letters = false, setup = null, votes =
 
   const data = (name) => node(`[data-${name}]`);
   return {
-    room, realtime, table, listeners, polls, storage, leave, settle, data, seen, load,
+    room, realtime, node, table, listeners, polls, storage, leave, settle, data, seen, load,
     status: node("p"), select: node("select"), memo: node("textarea"),
     badge: () => (data("seat").hidden ? "" : data("seat").children.map((item) => item.textContent).join(" ")),
     choices: () => node("select").options.map((option) => option.text),
