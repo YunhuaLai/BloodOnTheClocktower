@@ -251,7 +251,7 @@ export function renderSeatFields(player, game, { isSetup = false } = {}) {
         autocomplete="off"
         autocapitalize="off"
         spellcheck="false"
-        ${state.notes.ui.storyEdit === "trueRole" ? "data-sheet-autofocus" : ""}
+        ${state.notes.ui.storyEdit === "trueRole" ? 'data-sheet-autofocus="select"' : ""}
       />
     </label>
     ${renderChoices(player, "trueAlignment", "真实阵营", alignmentOptions, alignment)}`;

@@ -106,6 +106,7 @@ export class MiniElement {
   focus() { this.page.focused = this; }
   blur() { if (this.page.focused === this) this.page.focused = null; }
   select() {}
+  setSelectionRange(start, end) { Object.assign(this, { selectionStart: start, selectionEnd: end }); }
   contains(other) { return other === this || Boolean(other?.parent && this.contains(other.parent)); }
   scrollIntoView() { this.scrolled += 1; }
 }
