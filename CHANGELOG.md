@@ -20,7 +20,7 @@
 - 创建对局时，自选角色和传奇角色的「批量添加当前显示」改短成「批量添加」。[#206](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/206)
 - 公共屏幕放在横着的手机上时，圆桌在左边、时间和提名在右边，一屏看得全。[#205](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/205)
 - 小队详情左上角的返回写着去哪里：从「我的小队」「消息」「车队」进来的，就回到那里。[#205](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/205)
-- 角色页顶上显示角色自己的图标，不再只有名字的首字；已上架板子的 676 个角色里有 589 个有图标，其余找不到原图，仍写首字。[#PR](PR)
+- 角色页顶上显示角色自己的图标，不再只有名字的首字；已上架板子的 676 个角色里有 589 个有图标，其余找不到原图，仍写首字。[#207](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/207)
 
 **修复**
 
@@ -55,7 +55,7 @@
 
 **资料**
 
-- 18 个共用同几张照片的板子换成了各自的封面，在目录里一眼分得清。[#PR](PR)
+- 18 个共用同几张照片的板子换成了各自的封面，在目录里一眼分得清。[#207](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/207)
 
 **内部**
 
