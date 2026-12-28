@@ -203,7 +203,7 @@ test("a page left open overnight no longer leads with yesterday's game when it i
   home.renderHome();
   assert.ok(isUnderWay());
 
-  t.mock.timers.enable({ apis: ["Date"], now: now + 24 * 60 * 60 * 1000 });
+  t.mock.method(Date, "now", () => now + 24 * 60 * 60 * 1000);
   global.document.hidden = true;
   look();
   assert.ok(isUnderWay(), "nothing is drawn while the page is hidden");
