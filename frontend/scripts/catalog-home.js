@@ -1,4 +1,4 @@
-// 首页：正在进行的一局、每日推理、最近的对局、百科（搜索、数量、三个板子）和规则速览。
+// 首页：正在进行的一局、每日推理、最近的对局、百科（搜索、数量、规则的入口、三个板子）。
 import { localDay } from "./achievements/store.js";
 import { isPublishedScript } from "./catalog-indexes.js";
 import { icon } from "./icons.js";
@@ -124,6 +124,7 @@ function renderHomeWiki() {
       ${renderSiteSearch("home")}
       <div class="home-counts">
         ${directories.map(({ page, label }) => `<a href="/${page}" data-link>${label} <span>${counts[page] || state[page].length}</span></a>`).join("")}
+        <a href="/rules" data-link>规则</a>
       </div>
       ${
         scripts.length
@@ -143,65 +144,6 @@ function renderHomeWiki() {
   `;
 }
 
-function renderHomeFlow() {
-  const steps = [
-    {
-      title: "开局",
-      text: "选定剧本和人数，确认旅行者、传奇角色与特殊开局说明。",
-    },
-    {
-      title: "首夜",
-      text: "说书人按夜晚顺序唤醒角色，记录身份信息、醉酒中毒和配置变化。",
-    },
-    {
-      title: "白天",
-      text: "玩家自由讨论、提名和投票；通常每天最多处决一名玩家。",
-    },
-    {
-      title: "胜负",
-      text: "善良方找出并处决恶魔；邪恶方隐藏恶魔并把局面拖到残局。",
-    },
-  ];
-
-  return steps
-    .map(
-      (step, index) => `
-        <article class="game-flow-card">
-          <span>${String(index + 1).padStart(2, "0")}</span>
-          <h3>${escapeHtml(step.title)}</h3>
-          <p>${escapeHtml(step.text)}</p>
-        </article>
-      `,
-    )
-    .join("");
-}
-
-function renderHomeRules() {
-  return state.rules
-    .map(
-      (rule) => `
-        <article class="quick-rule-card">
-          <h3>${escapeHtml(rule.title)}</h3>
-          <p>${escapeHtml(rule.text)}</p>
-        </article>
-      `,
-    )
-    .join("");
-}
-
-// On a phone 规则速览 is one line until it is opened (responsive.css); wider screens always show it all, without the
-// button. Kept here because the page is drawn again when the player's space or the games change.
-let areRulesOpen = false;
-
-const rulesToggleText = () => (areRulesOpen ? "收起" : "展开");
-
-export function toggleHomeRules(button) {
-  areRulesOpen = !areRulesOpen;
-  button.closest(".rules-section").classList.toggle("is-open", areRulesOpen);
-  button.setAttribute("aria-expanded", String(areRulesOpen));
-  button.textContent = rulesToggleText();
-}
-
 export function renderHome() {
   const savedGames = ensureNotesState().games;
   const search = app.querySelector?.('[data-site-search="home"]');
@@ -213,20 +155,6 @@ export function renderHome() {
       ${renderHomeRecentGames(savedGames)}
       ${renderHomeWiki()}
     </div>
-    <section class="section rules-section${areRulesOpen ? " is-open" : ""}" aria-labelledby="rulesTitle">
-      <div class="section-heading">
-        <h2 id="rulesTitle">规则速览</h2>
-        <button type="button" class="rules-toggle" id="rulesToggle" data-catalog-action="toggle-home-rules" aria-expanded="${areRulesOpen}" aria-controls="homeRules" aria-labelledby="rulesTitle rulesToggle">${rulesToggleText()}</button>
-      </div>
-      <div class="game-overview-grid" id="homeRules">
-        <div class="game-flow" aria-label="对局流程">
-          ${renderHomeFlow()}
-        </div>
-        <div class="quick-rule-grid" aria-label="常用规则点">
-          ${renderHomeRules()}
-        </div>
-      </div>
-    </section>
   `;
 
   // Drawn again when the games or the space change, which may be while somebody is searching: keep what they typed.

@@ -38,84 +38,9 @@ h1 {
   border-bottom: 1px solid var(--line);
 }
 
-.section-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 28px;
-}
-
 h2 {
   font-size: 42px;
   line-height: 1.15;
-}
-
-.game-overview-grid {
-  display: grid;
-  grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.1fr);
-  gap: 18px;
-  align-items: start;
-}
-
-.game-flow,
-.quick-rule-grid {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-}
-
-.game-flow {
-  counter-reset: flow;
-}
-
-.game-flow-card,
-.quick-rule-card {
-  min-width: 0;
-  padding: 18px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.game-flow-card {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-  gap: 8px 14px;
-}
-
-.game-flow-card span {
-  display: grid;
-  grid-row: span 2;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  color: var(--on-fill);
-  background: var(--ink);
-  border-radius: 8px;
-  font-weight: 900;
-}
-
-.game-flow-card h3,
-.quick-rule-card h3 {
-  margin: 0 0 6px;
-  font-size: 20px;
-  line-height: 1.2;
-}
-
-.game-flow-card p,
-.quick-rule-card p {
-  margin: 0;
-  color: var(--muted);
-  line-height: 1.55;
-}
-
-.quick-rule-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.quick-rule-card {
-  min-height: 160px;
 }
 
 .primary-link:focus-visible,
@@ -453,6 +378,12 @@ h2 {
   font-weight: 700;
 }
 
+/* 「规则」没有数量，字短，手指也要点得到。 */
+.home-counts a:last-child {
+  justify-content: flex-end;
+  min-width: 44px;
+}
+
 .home-counts a:hover {
   color: var(--gold);
 }
@@ -726,9 +657,8 @@ h2 {
   }
 
   .home-counts {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
+    justify-content: space-between;
+    gap: 4px;
     margin-bottom: 16px;
   }
 

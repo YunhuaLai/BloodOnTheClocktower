@@ -36,6 +36,11 @@ const PAGES = {
     description: "血染钟楼术语目录：中毒、醉酒、提名、处决等常见机制、状态和能力用语的中文说明。",
     path: "/terms",
   },
+  rules: {
+    title: `规则速览 · ${ENCYCLOPEDIA_TITLE}`,
+    description: "血染钟楼规则速览：从开局、首夜、白天到胜负的流程，和说书人、阵营目标、死亡玩家、信息真假几个要点。",
+    path: "/rules",
+  },
   // The puzzle of today; past ones are /puzzle?day=…, the same page to a search engine.
   puzzle: {
     title: `每日推理 · ${APP_TITLE}`,

@@ -1,4 +1,4 @@
-// 百科页面的样式里几件看不出来、改别处时容易弄丢的事：打印、贴底的按钮挡住多少、横着拿的手机、首页还在用的卡片。
+// 百科页面的样式里几件看不出来、改别处时容易弄丢的事：打印、贴底的按钮挡住多少、横着拿的手机。
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -78,10 +78,4 @@ test("on a phone held sideways the search and the filters of a directory scroll 
   assert.equal(getValue(".directory-search", "position", PHONE), "sticky");
   assert.equal(getValue(".directory :is(.directory-tools, .directory-search)", "position", low), "static");
   assert.equal(getValue(".band-text", "top", low), "calc(var(--sticky-top) + 12px)", "the type of the roles moves up to the header");
-});
-
-test("the cards of 规则速览 on the home page are as tall as their text when they stand in one column", () => {
-  assert.equal(getValue(".quick-rule-grid", "grid-template-columns", PHONE), "1fr");
-  assert.equal(getValue(".quick-rule-card", "min-height"), "160px");
-  assert.equal(getValue(".quick-rule-card", "min-height", PHONE), "0");
 });

@@ -12,6 +12,7 @@ export const PAGE_ROUTES = [
   { page: "roles", path: "/roles" },
   { page: "scripts", path: "/scripts" },
   { page: "terms", path: "/terms" }, // 术语目录; the terms of service are /terms-of-service
+  { page: "rules", path: "/rules" }, // 规则速览
   { page: "privacy", path: "/privacy" },
   { page: "terms-of-service", path: "/terms-of-service" },
 ];

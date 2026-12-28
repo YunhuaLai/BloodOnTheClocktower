@@ -31,6 +31,7 @@ const PAGES = {
   "/roles": ["wiki", "tabs"],
   "/scripts": ["wiki", "tabs"],
   "/terms": ["wiki", "tabs"],
+  "/rules": ["wiki", "tabs"],
   "/privacy": ["", "wide"],
   "/terms-of-service": ["", "wide"],
   "/roles/r001": ["wiki", "tabs"],
@@ -39,7 +40,7 @@ const PAGES = {
   "/no-such-page": ["", "tabs"],
 };
 
-test("每个页面亮哪一项、显示多少：角色、板子、术语的目录和详情页都算百科，手机上只有底部导航", async () => {
+test("每个页面亮哪一项、显示多少：角色、板子、术语的目录、详情页和规则都算百科，手机上只有底部导航", async () => {
   const [{ PAGE_ROUTES, matchRoute }, { getNavSection, getSiteNavOf }] = await Promise.all([load("page-routes.js"), load("site-nav.js")]);
   PAGE_ROUTES.forEach(({ path: address }) => assert.ok(PAGES[address], `${address} 要写进这张表`));
   for (const [address, expected] of Object.entries(PAGES)) {
@@ -64,7 +65,7 @@ test("网址要打开一局对局、创建对局或收到的对局时，一开�
   }
 
   const tabs = /<nav class="wiki-tabs"/;
-  for (const [address, hash, hasTabs] of [["/roles", "", true], ["/scripts", "", true], ["/terms", "", true], ["/scripts", "#studio", false], ["/roles/r001", "", false], ["/", "", false]]) {
+  for (const [address, hash, hasTabs] of [["/roles", "", true], ["/scripts", "", true], ["/terms", "", true], ["/rules", "", true], ["/scripts", "#studio", false], ["/roles/r001", "", false], ["/", "", false]]) {
     const route = matchRoute(address);
     assert.equal(getSiteNavOf(route, hash, "?game=G1&share=G1"), getSiteNavOf(route, hash), address);
     const html = renderPageLoading(route, hash, "?game=G1&share=G1");
@@ -141,11 +142,11 @@ test("显示多少写成 body 的类名，样式按类名收起页头和底部�
   assert.doesNotMatch(styles, /\.hide-site-header \.topbar[^{]*\{[^}]*display: none;/);
 });
 
-test("目录页顶上的三个标签：当前的一个标出来", async () => {
+test("目录页和规则顶上的四个标签：当前的一个标出来", async () => {
   const { renderWikiTabs } = await load("site-nav.js");
   const tabs = (current) => [...renderWikiTabs(current).matchAll(/<a href="([^"]+)" data-link( aria-current="page")?>([^<]+)<\/a>/g)];
-  assert.deepEqual(tabs("scripts").map(([, href, , label]) => [href, label]), [["/roles", "角色"], ["/scripts", "板子"], ["/terms", "术语"]]);
-  for (const current of ["roles", "scripts", "terms"]) {
+  assert.deepEqual(tabs("scripts").map(([, href, , label]) => [href, label]), [["/roles", "角色"], ["/scripts", "板子"], ["/terms", "术语"], ["/rules", "规则"]]);
+  for (const current of ["roles", "scripts", "terms", "rules"]) {
     assert.deepEqual(tabs(current).filter(([, , isCurrent]) => isCurrent).map(([, href]) => href), [`/${current}`]);
   }
 });

@@ -9,10 +9,11 @@ import {
   prefetchCatalogDetail,
 } from "./catalog-data.js";
 import { syncFavorites, toggleFavorite } from "./catalog-favorites.js";
-import { renderHome, toggleHomeRules } from "./catalog-home.js";
+import { renderHome } from "./catalog-home.js";
 import {
   renderRoleIndex,
   renderRoles,
+  renderRules,
   renderScriptIndex,
   renderScripts,
   renderTermIndex,
@@ -345,9 +346,9 @@ async function drawRoute(isCurrentRender, returning) {
     return;
   }
 
-  const renderIndex = { roles: renderRoleIndex, scripts: renderScriptIndex, terms: renderTermIndex }[route.page];
+  const renderIndex = { roles: renderRoleIndex, scripts: renderScriptIndex, terms: renderTermIndex, rules: renderRules }[route.page];
   if (renderIndex) {
-    await loadBootstrapCatalog();
+    await (route.page === "rules" ? loadHomeCatalog() : loadBootstrapCatalog()); // the rules come with the home page's data
     if (!isCurrentRender()) return;
     showMeta();
     renderIndex({ returning });
@@ -562,8 +563,6 @@ document.addEventListener("click", (event) => {
     toggleStarredFilter(button, "roles", "roleStarred");
   } else if (button.dataset.catalogAction === "starred-scripts") {
     toggleStarredFilter(button, "scripts", "scriptStarred");
-  } else if (button.dataset.catalogAction === "toggle-home-rules") {
-    toggleHomeRules(button);
   }
 });
 

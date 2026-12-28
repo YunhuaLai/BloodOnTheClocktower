@@ -108,7 +108,7 @@ const shorten = (text, length) => [...text].slice(0, length).join("");
 
 function renderRingSeat(player, game, { index, selected, nameLength }) {
   const seat = describeSeat(player, game);
-  const { draft, name, believes, condition, side, markers, hasNoVote, isDead, isTraveller, type } = seat;
+  const { draft, name, alignment, believes, condition, side, markers, hasNoVote, isDead, isTraveller, type } = seat;
   const isSelected = player.id === selected?.id;
   const marks = [
     believes && "以为", isTraveller && "旅", side, ...markers.map((marker) => shorten(marker, 2)),
@@ -122,6 +122,7 @@ function renderRingSeat(player, game, { index, selected, nameLength }) {
   const action = isSelected && !isSeatEditorBeside() ? openSeat(player) : `data-notes-action="select-seat" data-player-id="${escapeHtml(player.id)}"`;
   const classes = [
     "notes-dial-seat", "notes-ring-seat", isDead ? "is-dead" : "", isSelected ? "is-selected" : "", name ? "" : "is-empty",
+    type && alignment === "evil" ? "is-evil" : "",
   ].filter(Boolean).join(" ");
   return `
     <button type="button" class="${classes}" data-type="${escapeHtml(type)}" data-seat-angle="${getSeatAngle(index, game.players.length)}" data-focus-key="ring:${escapeHtml(player.id)}" ${action} aria-pressed="${isSelected ? "true" : "false"}" aria-label="${escapeHtml(describeForReader(seat))}">

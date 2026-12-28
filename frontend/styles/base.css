@@ -272,7 +272,7 @@ body.hide-site-chrome .topbar {
   }
 }
 
-/* The three directories of the encyclopedia (site-nav.js). */
+/* The three directories of the encyclopedia and its rules (site-nav.js). */
 .wiki-tabs {
   display: flex;
   padding: 0 var(--page-gutter);

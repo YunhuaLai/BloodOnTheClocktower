@@ -541,7 +541,7 @@ test.describe("server", () => {
     const precached = new Set(offline.files);
     const manifest = createOfflineManifestSource(FRONTEND_DIR).getManifest();
 
-    for (const route of ["/", "/index.html", "/roles", "/roles/r001", "/scripts", "/terms", "/notes", "/notes?create=1", "/board"]) {
+    for (const route of ["/", "/index.html", "/roles", "/roles/r001", "/scripts", "/terms", "/rules", "/notes", "/notes?create=1", "/board"]) {
       const response = await fetch(`${baseUrl}${route}`);
       const html = await response.text();
       const pathname = route.split("?")[0] === "/index.html" ? "/" : route.split("?")[0];
