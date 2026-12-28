@@ -33,7 +33,7 @@ englishName: man-tian-guo-hai
 roleIds:
   - r049
   - r097
-  - r050
+  - r140
   - r006
   - r086
   - r056
@@ -66,7 +66,7 @@ nightOrder:
     - r064
     - r006
     - r049
-    - r050
+    - r140
     - r086
   other:
     - r059
@@ -80,5 +80,5 @@ nightOrder:
     - r064
     - r006
     - r056
-    - r050
+    - r140
     - r086

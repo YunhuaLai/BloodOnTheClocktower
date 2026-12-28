@@ -1,6 +1,8 @@
 id: r140
 englishName: aeronaut
 name: 气球驾驶员
+formerNames:
+  - 热气球
 type: townsfolk
 edition: custom
 image: https://oss.gstonegames.com/data_file/clocktower/upload/202410/c_7787277188271_9eba6446.jpg
