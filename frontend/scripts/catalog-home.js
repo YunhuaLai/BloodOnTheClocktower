@@ -1,4 +1,5 @@
 // 首页：正在进行的一局、每日推理、最近的对局、百科（搜索、数量、三个板子）和规则速览。
+import { localDay } from "./achievements/store.js";
 import { isPublishedScript } from "./catalog-indexes.js";
 import { icon } from "./icons.js";
 import { ensureNotesState, getNotesSpaceId, onNotesSpaceChange, onNotesUnreadChange } from "./notes-state.js";
@@ -15,17 +16,25 @@ import { escapeHtml } from "./utils.js";
 const touchedAt = (game) => new Date(game.updatedAt || game.createdAt).getTime() || 0;
 const byLastTouched = (left, right) => touchedAt(right) - touchedAt(left);
 
-/** 首页大字写的那一局：最近动过、还没结束也没归档的。没有就是 null。 */
-export function getCurrentGame(games) {
-  return games.filter((game) => !game.endedAt && !game.archived).sort(byLastTouched)[0] || null;
+// 晚上开的局常常过了零点还没打完：早上六点才算换了一天。
+const DAY_STARTS_AT = 6 * 60 * 60 * 1000;
+const gameDay = (time) => localDay(new Date(time - DAY_STARTS_AT));
+
+/** 首页大字写的那一局：当天开始、还没结束也没归档的，有几局就是最近动过的。没有就是 null。 */
+export function getCurrentGame(games, now = Date.now()) {
+  const isToday = (game) => gameDay(Date.parse(game.createdAt)) === gameDay(now);
+  return games.filter((game) => !game.endedAt && !game.archived && isToday(game)).sort(byLastTouched)[0] || null;
 }
 
 const gamePath = (game) => `/notes?game=${encodeURIComponent(game.id)}`;
 const describeProgress = (game) => [formatPhaseLabel(game.phaseType, game.phaseNumber), `存活 ${getAliveCount(game)} / ${getTotalPlayerCount(game)}`];
 
-// 有正在进行的一局，大字是它的时段，主按钮接着记；没有就从创建对局开始。
+let shownGameId = ""; // 首屏现在写的是哪一局
+
+// 今天有一局在进行，大字是它的时段，主按钮接着记；没有就从创建对局开始。没登录时右上角有登录，登录后回到首页。
 function renderHero(games) {
   const game = getCurrentGame(games);
+  shownGameId = game?.id || "";
   const [phase, alive] = game ? describeProgress(game) : [];
   const create = (className, sign = "") => `<a class="${className}" href="/notes?create=1" data-link>${sign}创建对局</a>`;
   return `
@@ -50,6 +59,7 @@ function renderHero(games) {
           ${games.length ? "" : `<a class="secondary-link" href="/notes?import=1" data-link>${icon("import")}导入备份</a>`}
         </div>
       </div>
+      ${getNotesSpaceId() ? "" : '<a class="home-login" href="/profile?return=%2F#account" data-link data-keyboard>登录</a>'}
     </section>
   `;
 }
@@ -75,7 +85,7 @@ function renderRecentGame(game) {
         </a></li>`;
 }
 
-/** 只在宽屏上显示（home.css）：手机上接着记的那一局在最上面，别的在「对局」里。 */
+/** 只在宽屏上显示（home.css）：手机上今天的那一局在最上面，别的在「对局」里。 */
 export function renderHomeRecentGames(games) {
   if (!games.length) {
     return "";
@@ -234,5 +244,8 @@ onNotesUnreadChange(({ added }) => {
 });
 // 首页和「我的」页的入口都由这里更新。
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) refreshPuzzleCard(getNotesSpaceId());
+  if (document.hidden) return;
+  refreshPuzzleCard(getNotesSpaceId());
+  // 页面一直开着，过了一天：昨天的那一局不再写在最上面。
+  if (state.currentPath === "/" && shownGameId !== (getCurrentGame(ensureNotesState().games)?.id || "")) renderHome();
 });

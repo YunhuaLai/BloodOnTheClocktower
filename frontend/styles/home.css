@@ -207,6 +207,32 @@ h2 {
   height: 20px;
 }
 
+.home-login {
+  position: absolute;
+  top: 20px;
+  right: var(--page-gutter);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  min-height: 44px;
+  padding: 6px 16px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-weight: 700;
+}
+
+.home-login:hover {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
+.home-login:focus-visible {
+  outline-color: var(--ink);
+}
+
 .home-body {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -559,6 +585,16 @@ h2 {
 
   .home-hero-actions {
     max-width: none;
+  }
+
+  /* 和页头的外观按钮排成一行，在它左边。 */
+  .home-login {
+    top: 12px;
+    right: 56px;
+    min-width: 56px;
+    padding: 6px 10px;
+    background: none;
+    border-color: transparent;
   }
 
   .home-hero-actions a {
