@@ -3,7 +3,7 @@ import { getMeaningfulText, getRoleScriptLabel, getRoleScriptNames, getRoleTypeL
 import { renderBandGroup, renderSearchField } from "./catalog-layout.js";
 import { icon } from "./icons.js";
 import { detailPath } from "./page-routes.js";
-import { renderScriptCardImage } from "./script-image.js";
+import { renderRoleIcon, renderScriptCardImage } from "./script-image.js";
 import { renderWikiTabs } from "./site-nav.js";
 import { app, roleTypeOrder, state, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
@@ -42,11 +42,13 @@ const roleFilters = [
   { value: "all", label: "全部" },
 ];
 
-// 一次最多画这么多，剩下的点「继续显示」再画。角色按类型各算各的。
+// 一次最多画这么多，剩下的点「继续显示」再画。角色按类型各算各的，一开始少画一些：一行有一个图标，六种类型各画 60 个，
+// 每次重画（搜索时每打一个字）在手机上慢四成，40 个和没有图标时一样快。
 const PAGE_SIZE = 60;
+const FIRST_ROLES = 40;
 let scriptRenderLimit = PAGE_SIZE;
 const roleRenderLimits = new Map();
-const getRoleRenderLimit = (type) => roleRenderLimits.get(type) || PAGE_SIZE;
+const getRoleRenderLimit = (type) => roleRenderLimits.get(type) || FIRST_ROLES;
 
 export function resetScriptRenderLimit() {
   scriptRenderLimit = PAGE_SIZE;
@@ -555,8 +557,9 @@ function renderRoleGroup(type, roles, favorites) {
 
 function renderRoleRow(role, favorites) {
   return `
-    <li class="entry-row">
+    <li class="entry-row role-row">
       <a href="${escapeHtml(detailPath("roles", role.id))}" data-link>
+        ${renderRoleIcon(role)}
         <h3>${escapeHtml(role.name)}</h3>
         <p>${escapeHtml(getRoleAbilityText(role))}</p>
       </a>

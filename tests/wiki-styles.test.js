@@ -63,6 +63,16 @@ test("the lists' pictures have one shape, whatever comes, and it cuts no banner'
   }
 });
 
+test("the icon of a role takes its place before it is there, and stands on a circle where the row has the colour of its type", () => {
+  for (const [selector, size] of [[".role-icon", "28px"], [".role-row .role-icon", "40px"]]) {
+    assert.deepEqual([getValue(selector, "width"), getValue(selector, "height")], [size, size], selector);
+  }
+  assert.equal(getValue('.role-names [data-role-name][aria-expanded="true"] .role-icon', "background"), "var(--surface)");
+  assert.equal(getValue(".script-page .role-icon", "display", "@media print"), "none", "those not scrolled to have not been downloaded");
+  // A row of a script's page or a search result is a narrow place: a placeholder is a <span> like the texts around it.
+  assert.equal(getValue(".link-row span", "flex"), undefined);
+});
+
 const px = (value) => Number(value.match(/^(\d+)px/)[1]);
 
 test("on paper a script's page has all four parts and every ability, and no bars or buttons", () => {

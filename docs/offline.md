@@ -61,7 +61,10 @@
 
 ## 角色图标
 
-- 角色页顶上的圆由 `script-image.js` 的 `renderRoleToken` 画：有 `hasIcon` 的显示 `/assets/roles/<id>.webp`，没有的、打不开的写名字的首字。`hasIcon` 在 `backend/data/catalog.js` 里按文件在不在算出来，随 `/api/details` 和单条接口下发；没有图标的不引用外部图床
+- 角色页顶上的圆由 `script-image.js` 的 `renderRoleToken` 画：有 `hasIcon` 的显示 `/assets/roles/<id>.webp`，没有的、打不开的写名字的首字。`hasIcon` 在 `backend/data/catalog.js` 里按文件在不在算出来，见 `docs/data-api.md`；没有图标的不引用外部图床
+- 列表里名字前面的由 `renderRoleIcon` 画，用 `/assets/roles/small/<id>.webp`（最长边 96，平均 2.8 KB；大的平均 12 KB，一屏几十个太重）。没有图标的、打不开的、旧缓存里没有 `hasIcon` 的，都是同样大小的圆，写名字的首字。圆的颜色从外面的 `data-type` 来，用它的地方要有
+- 图标的 `alt` 是空的，名字要写在旁边。大小只有两种：角色目录 40，其余 28（`catalog.css` 的 `.role-icon`），写死在样式里，图没来也占好地方
+- 都带 `loading="lazy"`；角色表、首夜、其他夜晚里是同一个地址，只下载一次，所以别处也要用小的这一张，不要混用大的
 - 图标打开过才进 SW 的资源缓存，安装时不下载；线上由 Vercel 直接下发（`build-vercel.js` 和 `vercel.json`）。怎么加、怎么换见 `scripts/README.md` 的「角色图标」
 
 ## 本地开发和验证

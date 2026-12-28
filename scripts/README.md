@@ -190,13 +190,13 @@ npm run ability-review:audit -- --script=s001,s002,s003
 
 ## 角色图标
 
-角色页顶上的圆里显示角色的图标，只显示存在本站的（`frontend/assets/roles/<id>.webp`），不引用外部图床；没有的写名字的首字。
+角色页顶上的圆里和各个列表的名字前面显示角色的图标，只显示存在本站的，不引用外部图床；没有的写名字的首字。一个角色两张：`frontend/assets/roles/<id>.webp` 是角色页用的（192 像素以内），`frontend/assets/roles/small/<id>.webp` 是列表用的（96 像素以内，平均不到 3 KB）。
 
 1. `npm run images:cache -- --kind=roles --published`：下载原图到 `tmp/role-images/`（不提交）。图床失效的会列为 `failed`。官方图标的文件名带 `_b`（善良）或 `_r`（邪恶）的是阵营反转时用的反色版，YAML 里要写不带后缀的那张。
-2. `npm run role-icons:generate`：裁掉四周的透明边，缩到 192 像素以内，写入 `frontend/assets/roles/`，要提交。
+2. `npm run role-icons:generate`：裁掉四周的透明边，缩到 192 像素以内，写入 `frontend/assets/roles/`；再从这一张做小图标，写入 `small/`。两张都要提交。没有原图时只做小图标；`npm run role-icons:check` 会列出小图标缺哪些、哪些和大的对不上、哪些多余。换了原图加 `-- --force`，会全部重做。
 3. `npm run build`：资料里有图标的角色带上 `hasIcon`，页面靠它决定显示图标还是首字。
 
-YAML 的 `image` 仍写原网址作出处。图案的版权属于官方或剧本作者，2026-12-28 由维护者决定存放；作者要求撤下时，删掉文件再构建，页面就退回首字。
+YAML 的 `image` 仍写原网址作出处。图案的版权属于官方或剧本作者，2026-12-28 由维护者决定存放；作者要求撤下时，删掉两张再构建，页面就退回首字。
 
 ## 内部模块
 

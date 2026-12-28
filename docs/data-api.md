@@ -10,6 +10,7 @@
 - 新增 YAML 字段会自动进入 `/api/details`。前端要用 `UNSENT_ABILITY_FIELDS` 里的字段时，先把它从该列表移除（`tests/catalog-payloads.test.js` 会检查）
 
 - 板子的 `art` 写着本站存了哪几张大图：`["title", "banner", "cover", "sheet"]` 里有的那几个，按这个顺序，一张都没有就没有这个字段。地址由 id 和种类拼出来：`/assets/scripts/art/<id>-<种类>.webp`；有 `banner` 就一定有 `<id>-banner-small.webp`。在 `/api/catalog`、`/api/home` 的 `homeScripts` 和单条接口里，不在旧的 `/api/bootstrap` 里。旧缓存里没有这个字段，页面要当作没有图
+- 角色的 `hasIcon`：本站存了他的图标（`/assets/roles/<id>.webp` 和 `small/` 里的小图标），没有的没有这个字段。在 `/api/catalog` 和单条接口里（`related.roles` 里也有），不在旧的 `/api/bootstrap` 里。旧缓存里没有，页面当作没有图标
 - 有横幅的板子另有 `bannerSize`：`[宽, 高]`，建资料时从图里读出来，页面靠它在图没来时占好地方、分出长条。和 `art` 在同样的接口里，旧缓存里没有
 
 ## 哪个页面加载什么

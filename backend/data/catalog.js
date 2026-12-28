@@ -87,8 +87,8 @@ function normalizeRole(rawRole, context) {
     script: scriptNames.join(" / "),
     ability: corrected.ability || corrected.summary,
   }, "roles");
-  // The page of a role shows its picture only when it is stored here (scripts/generate-role-icons.py). The address follows
-  // from the id, so this is all the browser is sent.
+  // The pages show the icon of a role only when it is stored here (scripts/generate-role-icons.py). The addresses of the big
+  // one and the small one follow from the id, so this is all the browser is sent.
   if (normalized.image.startsWith("/assets/roles/")) normalized.hasIcon = true;
   const detail = corrected.detail ? replaceTerms(corrected.detail, context.termReplacements) : null;
 

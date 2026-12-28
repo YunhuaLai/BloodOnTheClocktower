@@ -186,6 +186,15 @@
   font-weight: 700;
 }
 
+.jinx-rows .role-icon {
+  margin-right: 5px;
+}
+
+/* 图标和它的名字不拆到两行。 */
+.jinx-rows strong [data-type] {
+  display: inline-block;
+}
+
 .jinx-rows a {
   display: inline-block;
   margin-block: -8px;
@@ -261,9 +270,9 @@ a.keyword-chip:hover {
 
 .night-rows li {
   display: grid;
-  grid-template-columns: 26px 88px minmax(0, 1fr);
+  grid-template-columns: 22px 106px minmax(0, 1fr);
   align-items: center;
-  gap: 0 8px;
+  gap: 0 6px;
   min-height: 60px;
   padding: 7px 0;
   border-bottom: 1px solid var(--line);
@@ -285,6 +294,10 @@ a.keyword-chip:hover {
   font-weight: 700;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+.night-rows .role-icon {
+  margin-right: 6px;
 }
 
 .night-rows a:hover {
@@ -685,8 +698,8 @@ html:has(.script-page) {
   }
 
   .night-rows li {
-    grid-template-columns: 26px 92px minmax(0, 1fr);
-    gap: 0 10px;
+    grid-template-columns: 22px 110px minmax(0, 1fr);
+    gap: 0 8px;
     min-height: 56px;
     padding: 6px 0;
   }
@@ -956,10 +969,6 @@ html:has(.script-page) {
     padding-inline: 16px;
   }
 
-  .night-position {
-    font-size: 20px;
-  }
-
   .script-jinxes {
     padding: 22px 20px 0;
   }
@@ -995,7 +1004,7 @@ html:has(.script-page) {
 }
 
 /* 打印：没有按钮和标签，板子页的四块内容和每个角色的能力都摊开，一行一个角色。A4 纸按手机的宽度排，信纸按宽屏的，两种都要管到。
-   浏览器一般不印底色：色带上的字用类型的颜色。配图不印，没滚到过的还没下载，会空出一大块。 */
+   浏览器一般不印底色：色带上的字用类型的颜色。配图和图标不印，没滚到过的还没下载，会空出一块。 */
 @media print {
   .back-link,
   .detail .star-button,
@@ -1007,6 +1016,7 @@ html:has(.script-page) {
   .script-banner,
   .script-title-art,
   .sheet-link,
+  .script-page .role-icon,
   .role-box a {
     display: none;
   }

@@ -225,7 +225,7 @@ test("every role stands under one of the types, also the few travellers with a t
   assert.equal(readBands().reduce((sum, [, count]) => sum + count, 0), library.roles.length);
 });
 
-test("at most 60 of a type at a time; the rest is there after going back, not after opening the list anew", async (t) => {
+test("40 of a type at first, then 60 more at a time; the rest is there after going back, not after opening the list anew", async (t) => {
   const { elements, indexes, state } = await loadCatalog(t);
   const grid = elements.get("#roleGrid");
   state.roles = Array.from({ length: 150 }, (_, index) => ({ id: `t${index}`, name: `镇民${index}`, type: "townsfolk", ability: "能力。", scriptIds: ["s1"] }))
@@ -235,13 +235,13 @@ test("at most 60 of a type at a time; the rest is there after going back, not af
     more: [...grid.innerHTML.matchAll(/data-catalog-action="more-roles" data-type="(\w+)">([^<]+)</g)].map(([, type, text]) => `${type}: ${text}`),
   });
   indexes.renderRoleIndex();
-  assert.deepEqual(read(), { rows: { t: 60, m: 60 }, more: ["townsfolk: 继续显示镇民（还有 90 个）", "minion: 继续显示爪牙（还有 1 个）"] });
+  assert.deepEqual(read(), { rows: { t: 40, m: 40 }, more: ["townsfolk: 继续显示镇民（还有 110 个）", "minion: 继续显示爪牙（还有 21 个）"] });
   assert.match(grid.innerHTML, /<span class="band-label">镇民<\/span> <span class="band-count">150<\/span>/, "the band has the whole number");
 
   indexes.showMoreRoles("townsfolk");
-  assert.deepEqual(read().rows, { t: 120, m: 60 });
+  assert.deepEqual(read().rows, { t: 100, m: 40 });
   indexes.renderRoleIndex({ returning: true });
-  assert.deepEqual(read().rows, { t: 120, m: 60 });
+  assert.deepEqual(read().rows, { t: 100, m: 40 });
   indexes.renderRoleIndex();
-  assert.deepEqual(read().rows, { t: 60, m: 60 });
+  assert.deepEqual(read().rows, { t: 40, m: 40 });
 });

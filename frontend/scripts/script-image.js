@@ -1,6 +1,6 @@
 // 已上架板子的配图存在本站（frontend/assets/scripts/），草稿板子的多数是外部图床的链接，常常失效（证书过期、图被删、图床下线）。
 // 打不开的，以及没有配图的板子，统一换成一块写着板名首字的色块，大小和图片一样，不留浏览器的裂图图标。
-// renderScriptImage 只拼 HTML（服务端直出详情页也用它）；在浏览器里换图的是 watchScriptImages。角色页的图标也在这里。
+// renderScriptImage 只拼 HTML（服务端直出详情页也用它）；在浏览器里换图的是 watchScriptImages。角色的图标也在这里。
 import { escapeHtml } from "./utils.js";
 
 /** The first letter of a name: 《》「」▲ and the like say nothing about it. */
@@ -102,6 +102,18 @@ export function renderRoleToken(role) {
     ? `<img src="/assets/roles/${escapeHtml(encodeURIComponent(role.id))}.webp" alt="" data-initial="${initial}" decoding="async" />`
     : initial;
   return `<span class="role-token" aria-hidden="true">${content}</span>`;
+}
+
+/**
+ * 列表里名字前面的小图标，大小在样式里（.role-icon）。没有图标的、旧缓存里没有 hasIcon 的，画同样大小的圆，写名字的首字；
+ * 打不开的由 replaceImage 换成一样的。圆的颜色是角色类型的，外面要有 data-type。
+ * 一页里几处用的是同一个地址，只下载一次。不写 decoding="async"：搜索时每打一个字都重画，那样图标会闪一下。
+ */
+export function renderRoleIcon(role) {
+  const initial = escapeHtml(getInitial(role.name));
+  return role.hasIcon
+    ? `<img class="role-icon" src="/assets/roles/small/${escapeHtml(encodeURIComponent(role.id))}.webp" alt="" data-initial="${initial}" loading="lazy" />`
+    : `<span class="${placeholderClass("role-icon")}" aria-hidden="true">${initial}</span>`;
 }
 
 function replaceImage(image) {
