@@ -14,6 +14,8 @@
     "official:import": "node scripts/manage-official-json.js import",
     "official:export": "node scripts/manage-official-json.js export",
     "images:cache": "node scripts/cache-library-images.js",
+    "role-icons:check": "python scripts/generate-role-icons.py",
+    "role-icons:generate": "python scripts/generate-role-icons.py --write",
     "icons:check": "node scripts/generate-app-icons.js",
     "icons:generate": "node scripts/generate-app-icons.js --write",
     "thumbs:check": "python scripts/generate-script-thumbs.py",

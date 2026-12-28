@@ -4,7 +4,7 @@ name: 提线木偶
 type: minion
 edition: custom
 image:
-  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/Icon_marionette_b.png
+  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/Icon_marionette.png
 flavor: ''
 setup: true
 setupMeta:

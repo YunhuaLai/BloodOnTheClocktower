@@ -5,7 +5,7 @@ englishName: cerenovus
 ability: 每个夜晚，你要选择一名玩家和一个善良角色。他明天白天和夜晚需要“疯狂”地证明自己是这个角色，不然他可能被处决。
 edition: custom
 image:
-  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/cerenovus_b.png
+  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/cerenovus.png
 flavor: Duck_Town
 setup: false
 setupMeta:

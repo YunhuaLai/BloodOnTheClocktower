@@ -29,7 +29,7 @@ const DEFAULT_FRONTEND_DIR = path.resolve(__dirname, "..", "frontend");
 // What the page needs to run: markup, styles, modules and the Web App Manifest (the shell links it, so
 // it moves under /v/<version>/ with the rest; the manifest's "id" keeps an installed app the same app
 // when that URL changes). Images are left out on purpose: the local ones are decorative and cached at
-// runtime, and the role art is hotlinked from other sites. The icons and sounds under assets/ are left
+// runtime, the icon of a role (assets/roles) among them. The icons and sounds under assets/ are left
 // out too, but are not cached at runtime either: see the install assets below.
 const PRECACHE_EXTENSIONS = new Set([".css", ".html", ".js", ".webmanifest"]);
 

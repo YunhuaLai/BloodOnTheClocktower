@@ -34,6 +34,20 @@
   line-height: 1;
 }
 
+/* 图标有宽有高，四角留在圆里。 */
+.role-token img {
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+}
+
+/* 图标没加载出来：和没有图标的角色一样写首字。 */
+.role-token .script-image-missing {
+  color: inherit;
+  background: none;
+  font-size: inherit;
+}
+
 .detail-title {
   display: flex;
   align-items: center;

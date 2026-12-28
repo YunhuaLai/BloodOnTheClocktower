@@ -29,9 +29,11 @@ test("every stored picture belongs to one script, which shows it", () => {
 });
 
 test("every picture on this site that a script shows has a small copy for the directory: npm run thumbs:generate", () => {
-  const stored = [...new Set([...shown.values()].filter((image) => image?.startsWith("/assets/")))];
-  assert.ok(stored.includes("/assets/clock-tower-night.jpg"));
-  assert.deepEqual(stored.map((image) => path.basename(image)).sort(), fs.readdirSync(small).sort());
+  const stored = [...shown.values()].filter((image) => image?.startsWith("/assets/")).map((image) => path.basename(image));
+  assert.ok(stored.includes("clock-tower-night.jpg"));
+  // The shared photos have one each, also while no script shows them: they are there for scripts without a picture.
+  const shared = fs.readdirSync(path.dirname(directory)).filter((file) => file.endsWith(".jpg"));
+  assert.deepEqual([...new Set([...stored, ...shared])].sort(), fs.readdirSync(small).sort());
   for (const file of fs.readdirSync(small)) {
     const { size } = fs.statSync(path.join(small, file));
     assert.ok(size < 30 * 1024, `${file} is ${Math.round(size / 1024)} KB`);

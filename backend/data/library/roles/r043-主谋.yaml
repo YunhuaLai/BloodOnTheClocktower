@@ -5,7 +5,7 @@ englishName: mastermind
 ability: 如果恶魔因为死于处决而因此导致游戏结束时，再额外进行一个夜晚和一个白天。在那个白天如果有玩家被处决，他的阵营落败。
 edition: custom
 image:
-  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/mastermind_b.png
+  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/mastermind.png
 flavor: 怪物的触手被钉在了教堂大门上。母亲和孩子们在街上跳舞。棒极了。一切都在按我的计划进行。
 setup: false
 setupMeta:
