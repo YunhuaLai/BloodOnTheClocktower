@@ -10,6 +10,11 @@ const assetDirectories = {
   scripts: path.join(FRONTEND_ASSETS_DIR, "scripts"),
 };
 
+// The pictures of a script made from the big ones (scripts/generate-script-art.py): art/<id>-<kind>.webp. A banner also
+// has a small copy, <id>-banner-small.webp, which is there whenever the banner is and not listed by itself.
+const SCRIPT_ART_DIRECTORY = path.join(assetDirectories.scripts, "art");
+const SCRIPT_ART_KINDS = ["title", "banner", "cover", "sheet"];
+
 function isRemoteImage(value) {
   return /^https?:\/\//i.test(String(value || "").trim());
 }
@@ -39,6 +44,12 @@ function findCachedImage(kind, id) {
   const itemId = String(id || "").trim();
   const file = directory && itemId ? listImages(directory).get(itemId) : "";
   return file ? `/assets/${kind}/${file}` : "";
+}
+
+// Which of them are stored for this script, in the order of SCRIPT_ART_KINDS.
+function findScriptArt(id) {
+  const files = listImages(SCRIPT_ART_DIRECTORY);
+  return SCRIPT_ART_KINDS.filter((kind) => files.has(`${id}-${kind}`));
 }
 
 function resolveCatalogImage(item, kind) {
@@ -82,6 +93,9 @@ function getImageAssetDirectories() {
 }
 
 module.exports = {
+  SCRIPT_ART_DIRECTORY,
+  SCRIPT_ART_KINDS,
+  findScriptArt,
   getImageAssetDirectories,
   isRemoteImage,
   withResolvedImage,

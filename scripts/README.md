@@ -26,6 +26,8 @@
 | 缓存远程图片 | `npm run images:cache -- [参数]` | `node scripts/cache-library-images.js [参数]` |
 | 检查下载好的角色原图有没有做成图标（要有 Python 的 `Pillow`） | `npm run role-icons:check` | `python scripts/generate-role-icons.py` |
 | 把角色原图缩成角色页的图标（写入 `frontend/assets/roles/`；`--force` 连已有的一起重做） | `npm run role-icons:generate` | `python scripts/generate-role-icons.py --write` |
+| 检查板子的大图有没有做完（要有 Python 的 `Pillow`；`-- --source=<目录>` 指定原图在哪） | `npm run script-art:check` | `python scripts/generate-script-art.py` |
+| 把板子的大图缩成页面用的大小（写入 `frontend/assets/scripts/art/`；`--force` 连已有的一起重做） | `npm run script-art:generate` | `python scripts/generate-script-art.py --write` |
 | 检查应用图标是否需要重新生成 | `npm run icons:check` | `node scripts/generate-app-icons.js` |
 | 生成应用图标（PWA / apple-touch-icon / favicon，写入 `frontend/assets/icons/`） | `npm run icons:generate` | `node scripts/generate-app-icons.js --write` |
 | 检查板子配图的小图缺不缺、是不是旧的（要有 Python 的 `Pillow`） | `npm run thumbs:check` | `python scripts/generate-script-thumbs.py` |
@@ -169,6 +171,22 @@ npm run ability-review:audit -- --script=s001,s002,s003
 - **照片**（`.jpg`，铺满裁切）：Unsplash 上免费可用的照片（Unsplash License），用 `--kind=scripts --host=images.unsplash.com` 下载，网址里写 `w=900&h=675&q=75`（页面上最窄的比例是 4:3；主体靠上时加 `crop=top`）。`s060` 的插画来源不明，也按照片放。
 - **剧本标志**（`.webp`，完整显示）：版权属于剧本作者或出版方，由维护者决定存放。从 YAML 的原网址下载后裁掉四周的透明边，缩到 900×600 以内，转成 WebP，没有改动图案。作者要求撤下时，删掉文件并把 YAML 的 `image` 换掉。
 - **专栏封面**：YAML 的 `image` 写着 `i0.hdslb.com` 的 18 张，是 B 站「钟楼剧本博物馆」（https://space.bilibili.com/44902471 ）给各个剧本做的封面，版权属于制作者或剧本作者，2026-12-28 由维护者决定存放。16:9 的缩到宽 900 存成 `.jpg`；`s005`、`s006`、`s008`、`s011` 是长条，铺满会裁掉剧名，所以存成 `.webp` 完整显示。撤下的做法和剧本标志一样。
+
+## 板子大图
+
+`frontend/assets/scripts/art/` 里是板子的剧名、横幅、封面和角色表，由 `generate-script-art.py` 从原图缩小，不要手改。
+
+| 原图 | 做成 | 最大尺寸 | 平均大小 |
+| --- | --- | --- | --- |
+| `1-剧名` | `<id>-title.webp`（透明底，裁掉透明边） | 500×200 | 36 KB |
+| `2-封面` | `<id>-cover.webp` | 宽 800 | 99 KB |
+| `3-内容` | `<id>-sheet.webp`（角色表，放大后小字要读得清） | 宽 1200 | 201 KB |
+| `4-横幅` | `<id>-banner.webp`，和目录用的 `<id>-banner-small.webp` | 宽 1080 / 560 | 68 / 24 KB |
+
+- **加图**：原图不提交。放在 `tmp/script-art/`，或用 `--source=<目录>` 指定；每个板子一个文件夹，名字以编号开头（`s001-暗流涌动`），里面是上表的四张，`.png` 或 `.jpg`，缺哪张就不做哪张。运行 `npm run script-art:generate -- --source=<目录>`，再 `npm run build`，资料里的 `art` 就写上有哪几张。
+- **换图**：换掉原图以后加 `--force --id=<编号>`，不加会一直用旧图。
+- **出处**：B 站「钟楼剧本博物馆」（https://space.bilibili.com/44902471 ）给各个剧本做的图，图上带着设计者的标记和水印（有的署的是别人，例如 `s016` 的「Lei & 摸鱼」），没有去掉。版权属于制作者或剧本作者，2026-12-28 由维护者决定存放，和上面的「专栏封面」一样。
+- **撤下**：删掉这个板子在 `art/` 里的文件，再 `npm run build`，页面就当作没有图。原图也要从原图目录里拿掉，不然下次生成又会补上。
 
 ## 角色图标
 

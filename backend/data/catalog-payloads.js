@@ -115,6 +115,12 @@ function catalogRole(role) {
   return row;
 }
 
+// art: which big pictures are stored here (image-assets.js). The directory shows them, so they are in the catalog; the
+// older /api/bootstrap goes without.
+function catalogScript(script) {
+  return { ...summarizeScript(script), art: script.art };
+}
+
 function catalogJinx(jinx) {
   return omit(summarizeJinx(jinx), ["source"]);
 }
@@ -143,7 +149,7 @@ function detailRole(role) {
 }
 
 function detailScript(script) {
-  return { id: script.id, ...omit(script, [...UNSENT_SCRIPT_FIELDS, ...Object.keys(summarizeScript(script))]) };
+  return { id: script.id, ...omit(script, [...UNSENT_SCRIPT_FIELDS, ...Object.keys(catalogScript(script))]) };
 }
 
 function detailTerm(term) {
@@ -153,7 +159,7 @@ function detailTerm(term) {
 function buildCatalogData(data) {
   const collections = {
     rules: data.rules || [],
-    scripts: packTable((data.scripts || []).map(summarizeScript)),
+    scripts: packTable((data.scripts || []).map(catalogScript)),
     roles: packTable((data.roles || []).map(catalogRole), ["abilityData"]),
     jinxes: packTable((data.jinxes || []).map(catalogJinx)),
     terms: packTable((data.terms || []).map(summarizeTerm)),

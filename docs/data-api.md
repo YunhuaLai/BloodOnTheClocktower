@@ -9,6 +9,8 @@
 - 两份是分开请求、分开缓存的，可能来自不同的数据版本：catalog 带 `revision`（自身内容的哈希），details 带它所配的 `catalogRevision`。对不上时 `ensureFullCatalog` 重取两份；断网取不到就先用不一致的这一对（新增条目可能没有 `detail`，页面要能容忍），下次再补
 - 新增 YAML 字段会自动进入 `/api/details`。前端要用 `UNSENT_ABILITY_FIELDS` 里的字段时，先把它从该列表移除（`tests/catalog-payloads.test.js` 会检查）
 
+- 板子的 `art` 写着本站存了哪几张大图：`["title", "banner", "cover", "sheet"]` 里有的那几个，按这个顺序，一张都没有就没有这个字段。地址由 id 和种类拼出来：`/assets/scripts/art/<id>-<种类>.webp`；有 `banner` 就一定有 `<id>-banner-small.webp`。在 `/api/catalog`、`/api/home` 的 `homeScripts` 和单条接口里，不在旧的 `/api/bootstrap` 里。旧缓存里没有这个字段，页面要当作没有图
+
 ## 哪个页面加载什么
 
 - 都在 `catalog-data.js` 里。首页和规则页只要 `/api/home`：规则、各类的数量和三个板子的几个字段（`homeScripts`，存在 `state.catalog` 里，不是 `state.scripts`）

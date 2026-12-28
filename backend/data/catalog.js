@@ -1,4 +1,4 @@
-const { withResolvedImage } = require("./image-assets");
+const { findScriptArt, withResolvedImage } = require("./image-assets");
 
 const ROLE_TYPES = {
   townsfolk: "镇民",
@@ -123,8 +123,12 @@ function normalizeScript(script, roleIds, termReplacements, roleIdByEnglishName 
     .map((roleReference) => mapRoleReference(roleReference, roleIdByEnglishName, roleIds))
     .filter((roleId) => roleIds.has(roleId));
 
+  // The addresses follow from the id and the kind, so the kinds are all the browser is sent.
+  const art = findScriptArt(corrected.id);
+
   return withResolvedImage({
     ...corrected,
+    ...(art.length ? { art } : {}),
     status: corrected.status || "published",
     tags: Array.isArray(corrected.tags) ? corrected.tags : [],
     roleIds: uniqueValues(corrected.roleIds || [])

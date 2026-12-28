@@ -47,6 +47,14 @@
 - 目录和板子页的配图都带 `lazy`：手机上板子页的配图在「介绍」标签里，点开才下载
 - 板子目录一行一张，用 `renderScriptImage` 的 `small`，取 `frontend/assets/scripts/small/` 里的同名小图（平均 13 KB，大图 60 多 KB）。加了或换了配图要跑 `npm run thumbs:generate`，`tests/script-image-files.test.js` 会查缺不缺
 
+### 剧名、横幅、封面、角色表
+
+- 板子的大图在 `frontend/assets/scripts/art/<id>-<种类>.webp`：`title`（剧名，透明底）、`banner`（横幅）、`cover`（竖版封面）、`sheet`（竖版角色表），横幅另有一张给目录用的 `<id>-banner-small.webp`。由 `scripts/generate-script-art.py` 从原图缩小，尺寸、出处和换图的做法见 `scripts/README.md` 的「板子大图」
+- 有哪几张写在板子的 `art` 里（`backend/data/image-assets.js` 的 `findScriptArt` 按文件在不在算），没有大图的板子不带这个字段；格式见 `docs/data-api.md`。页面只引用 `art` 里写着的
+- 横幅有两种比例：16:9 和约 3.4:1 的长条，铺满一个固定的框会裁掉长条的两头。**横幅上已经画着剧名**，再叠剧名图会重复
+- 剧名图有深有浅，不少在深色底上看不清，要垫底色
+- 和别的配图一样，打开过才进 SW 的资源缓存，安装时不下载。角色表一张 200 KB，不要预加载，点开才下载。线上由 Vercel 直接下发，用的是 `/assets/scripts/` 那一条规则
+
 ## 角色图标
 
 - 角色页顶上的圆由 `script-image.js` 的 `renderRoleToken` 画：有 `hasIcon` 的显示 `/assets/roles/<id>.webp`，没有的、打不开的写名字的首字。`hasIcon` 在 `backend/data/catalog.js` 里按文件在不在算出来，随 `/api/details` 和单条接口下发；没有图标的不引用外部图床

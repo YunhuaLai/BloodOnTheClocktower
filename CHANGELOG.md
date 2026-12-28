@@ -59,6 +59,7 @@
 
 **内部**
 
+- 49 个板子的剧名、横幅、封面和角色表大图存进本站（双重人格只有剧名），资料里写着每个板子有哪几张；页面还没有用上。[#208](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/208)
 - 对局存储和离线更新、登录和同步的两个浏览器检查脚本在新外观上重新能从头跑到尾。[#203](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/203)
 
 ## 2026-12-27
