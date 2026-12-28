@@ -127,7 +127,7 @@ test("every page of the encyclopedia has a head of its own", async () => {
     assert.equal(head.robots, undefined, address);
     assert.deepEqual(
       [head.ogTitle, head.ogDescription, head.ogType, head.ogUrl, head.ogImage],
-      [title, head.description, type, head.canonical, "http://site.example/assets/icons/icon-512.png"],
+      [title, head.description, type, head.canonical, `http://site.example${address === "/scripts/s001" ? "/assets/scripts/art/s001-banner.webp" : "/assets/icons/icon-512.png"}`],
     );
   }
   assert.ok(fs.existsSync(path.join(FRONTEND_DIR, "assets", "icons", "icon-512.png")));
@@ -761,6 +761,16 @@ test("legal pages: a link to another section loads nothing and draws nothing, it
   Object.assign(location, { pathname: "/terms-of-service", hash: "" });
   await Promise.all([router.renderRoute(), router.renderRoute()]);
   assert.match(app.innerHTML, /<h1>使用条款<\/h1>/);
+});
+
+test("opening and closing the printed sheet of a script (#sheet) draws nothing and asks for nothing", async (t) => {
+  const { app, location, requests, router } = await openBrowser(t, { pathname: "/scripts/s001", serverPage: "/scripts/s001", html: "SERVER PAGE" });
+  router.startApp();
+  await settle();
+  location.hash = "#sheet";
+  await router.renderRoute();
+  await router.renderRoute({ returning: true });
+  assert.deepEqual([app.innerHTML, requests], ["SERVER PAGE", []]);
 });
 
 test("data-saver mode: the item is fetched, the notes page is not", async (t) => {

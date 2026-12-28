@@ -93,7 +93,9 @@ function buildHomeData(data) {
     homeScripts: (data.scripts || [])
       .filter((script) => (script.status || "published") === "published")
       .slice(0, HOME_SCRIPT_LIMIT)
-      .map(({ id, name, level, tags, image, art }) => ({ id, name, level, tags, image, ...(art ? { art } : {}) })),
+      .map(({ id, name, level, tags, image, art, bannerSize }) => ({
+        id, name, level, tags, image, ...(art ? { art } : {}), ...(bannerSize ? { bannerSize } : {}),
+      })),
     counts: {
       scripts: (data.scripts || []).length,
       roles: (data.roles || []).length,

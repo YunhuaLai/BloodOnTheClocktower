@@ -3,7 +3,7 @@
 // (page-head.js), so the two always agree. Pure module: no DOM, no state. The pages of single items
 // describe themselves in catalog-details.js.
 //
-// A page's meta: { title, description, path, type, noindex }. path is set only for pages of the encyclopedia,
+// A page's meta: { title, description, path, type, noindex, image }. path is set only for pages of the encyclopedia,
 // the daily puzzle, 隐私政策 and 使用条款. The others have no canonical address on purpose: theirs may carry the token of a shared game
 // or a team (/notes?share=…, /teams?id=…), and nothing taken from a query string is ever written into <head>.
 
@@ -15,7 +15,8 @@ export const SITE_DESCRIPTION =
   "血染钟楼中文百科与对局笔记：角色、板子、术语、相克规则，记录对局并推理世界线。";
 const APP_TITLE = "血染钟楼对局房间";
 const ENCYCLOPEDIA_TITLE = "血染钟楼百科";
-// The site's own icon: link previews must not depend on pictures of other sites.
+// The site's own icon, for the pages without a picture of their own (a script's banner). Always one stored here: link
+// previews must not depend on pictures of other sites, and page-head.js reads the site's address from it.
 const PREVIEW_IMAGE = "/assets/icons/icon-512.png";
 const DESCRIPTION_LENGTH = 160;
 
@@ -127,7 +128,7 @@ export function getLoadErrorMeta(route) {
 }
 
 /** The meta of one item's page. */
-export function createItemMeta({ name, description, path, noindex = false }) {
+export function createItemMeta({ name, description, path, noindex = false, image = "" }) {
   const characters = Array.from(description); // not cut in the middle of a surrogate pair
   return {
     title: `${name} · ${ENCYCLOPEDIA_TITLE}`,
@@ -137,6 +138,7 @@ export function createItemMeta({ name, description, path, noindex = false }) {
     path,
     type: "article",
     noindex,
+    ...(image ? { image } : {}),
   };
 }
 
@@ -145,7 +147,7 @@ export function createItemMeta({ name, description, path, noindex = false }) {
  * An empty value means that the page has no such tag. origin is the site's ("https://…"); without one the
  * tags that need an absolute address are left out.
  */
-export function getHeadTags({ title, description, path = "", type = "website", noindex = false }, origin) {
+export function getHeadTags({ title, description, path = "", type = "website", noindex = false, image = PREVIEW_IMAGE }, origin) {
   const address = origin && path ? `${origin}${path}` : "";
   const meta = (attribute, name, value) => ({ tag: "meta", key: [attribute, name], attribute: "content", value });
   return [
@@ -157,6 +159,6 @@ export function getHeadTags({ title, description, path = "", type = "website", n
     meta("property", "og:title", title),
     meta("property", "og:description", description),
     meta("property", "og:url", address),
-    meta("property", "og:image", origin ? `${origin}${PREVIEW_IMAGE}` : ""),
+    meta("property", "og:image", origin ? `${origin}${image}` : ""),
   ];
 }

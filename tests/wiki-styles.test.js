@@ -46,7 +46,7 @@ const px = (value) => Number(value.match(/^(\d+)px/)[1]);
 
 test("on paper a script's page has all four parts and every ability, and no bars or buttons", () => {
   const print = "@media print";
-  for (const selector of [".topbar", ".page-tabs", ".page-tab", ".script-page > .page-bar", ".back-link", ".detail .star-button", ".detail .script-create"]) {
+  for (const selector of [".topbar", ".page-tabs", ".page-tab", ".script-page > .page-bar", ".back-link", ".detail .star-button", ".detail .script-create", ".script-banner", ".script-title-art", ".sheet-link"]) {
     assert.equal(getValue(selector, "display", print), "none", selector);
   }
   assert.equal(getValue(".script-page .role-names > .role-box", "display", print), "block", "also those that are folded");

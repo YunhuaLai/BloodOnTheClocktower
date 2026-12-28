@@ -2,11 +2,12 @@ import { renderFavoriteButton } from "./catalog-favorites.js";
 import { abilityBlock, cleanText, getJinxesForRole, getJinxesForScript, getJinxRequiredRoleIds, getJinxRoleLabel, getMeaningfulText, getRoleById, getRoleOverview, getRoleTypeLabel, getScriptById, getScriptLevelLabel, getScriptRoleIds, getScriptsForRole, getShownRoleType, getTermById, lineBreakTagPattern, renderKeywordLinks, renderLinkRows, sortScriptRoles } from "./catalog-helpers.js";
 import { isPublishedScript, isRoleInPublishedScript } from "./catalog-indexes.js";
 import { renderBackLink, renderRoleNameGroup } from "./catalog-layout.js";
+import { icon } from "./icons.js";
 import { setPageMeta } from "./page-head.js";
 import { NOT_FOUND_META, createItemMeta, getLoadErrorMeta } from "./page-meta.js";
 import { detailPath, matchRoute } from "./page-routes.js";
 import { getEnglishDisplayName, getNightActions, getNightReminder } from "./role-texts.js";
-import { renderRoleToken, renderScriptImage } from "./script-image.js";
+import { getScriptArtUrl, hasScriptArt, isStripBanner, renderRoleToken, renderScriptBanner, renderScriptCover, renderScriptImage, renderScriptTitleArt } from "./script-image.js";
 import { app, roleTypeOrder, state, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
@@ -190,6 +191,14 @@ function renderScriptJinxes(jinxes) {
         </section>`;
 }
 
+// The sheet as it was printed. A plain link to the picture, which only then is downloaded; with scripts it opens on top of
+// the page (sheet-viewer.js).
+function renderSheetLink(script) {
+  return hasScriptArt(script, "sheet")
+    ? `<a class="sheet-link" href="${escapeHtml(getScriptArtUrl(script.id, "sheet"))}" data-script-sheet="${escapeHtml(script.name)}">看原版角色表${icon("next")}</a>`
+    : "";
+}
+
 const detailsMissingTexts = {
   loading: { title: "详细资料还在获取", text: "网络较慢，先显示本机已有的内容，取到后会自动补全。" },
   failed: { title: "详细资料暂时没取到", text: "先显示本机已有的内容。联网后刷新，就能看到完整资料。" },
@@ -237,7 +246,11 @@ function buildScriptPage(id, catalog, detailsMissing) {
     description: intro || describeScriptRoles(script, roles),
     path: detailPath("scripts", script.id),
     noindex: !isPublishedScript(script),
+    image: hasScriptArt(script, "banner") ? getScriptArtUrl(script.id, "banner") : "",
   });
+  // The name is painted on both, so the title next to them is a small one. It stays: some pictures leave part of the name out.
+  const art = renderScriptBanner(script) || renderScriptTitleArt(script);
+  const headClass = ["detail-head", art && "has-art", art && isStripBanner(script) && "has-strip"].filter(Boolean).join(" ");
   // Both are on the page twice, of which catalog-detail.css shows one: below the name and beside it on a wide screen;
   // in 介绍 and at the bottom of the screen on a phone.
   const line = `<p class="detail-line"><b>${escapeHtml(getScriptLevelLabel(script))}</b> <span>${roles.length} 个角色</span> ${englishName ? `<span lang="en">${escapeHtml(englishName)}</span> ` : ""}${escapeHtml(intro)}</p>`;
@@ -245,18 +258,18 @@ function buildScriptPage(id, catalog, detailsMissing) {
   const html = `
     <article class="detail script-page">
       ${scriptTabs.map(({ name }, index) => `<input class="page-tab page-tab--${name}" type="radio" name="script-tab" id="script-tab-${name}" data-page-tab${index ? "" : " checked"} />`).join("")}
-      <header class="detail-head">
+      <header class="${headClass}">
         ${renderBackLink("/scripts", "板子目录")}
         ${renderTitle(script.name)}
         ${line}
         ${renderFavoriteButton("script", script)}
-        ${createLink}
+        ${createLink}${art}
       </header>
       <div class="page-tabs">${scriptTabs.map(({ name, label }) => `<label for="script-tab-${name}">${label}</label>`).join("")}</div>
       ${detailsMissing ? renderDetailsMissing(detailsMissing) : ""}
       <div class="script-panels">
       <section class="script-panel script-panel--roles">
-        <h2>角色</h2>
+        <h2>角色</h2>${renderSheetLink(script)}
         ${renderScriptRoleGroups(roles)}
         ${renderScriptJinxes(getJinxesForScript(script, catalog))}
       </section>
@@ -264,7 +277,7 @@ function buildScriptPage(id, catalog, detailsMissing) {
       ${renderNightPanel({ night: "other", title: "其他夜晚", emptyText: "无固定其他夜晚行动。" }, script, catalog)}
       <section class="script-panel script-panel--intro">
         <h2>介绍</h2>
-        ${renderScriptImage({ name: script.name, image: cleanText(script.image) }, { className: "detail-image", lazy: true })}
+        ${renderScriptCover(script, { className: "detail-image script-cover", lazy: true }) || renderScriptImage({ name: script.name, image: cleanText(script.image) }, { className: "detail-image", lazy: true })}
         <div class="script-intro">
           ${line}
           ${tags.length ? `<ul class="detail-tags">${tags.map((tag) => `<li>${escapeHtml(tag)}</li>`).join("")}</ul>` : ""}

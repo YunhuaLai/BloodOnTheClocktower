@@ -89,6 +89,8 @@
   --cover-line: #b1b6cc;
   --cover-gold: #ecbb62;
   --cover-on-gold: #1a1405;
+  /* Under the title of a script as a picture: its letters are dark or light, and both have to be read. */
+  --art-plate: #c5cadb;
 }
 
 /* theme-dark:start (follow the system) */
@@ -161,6 +163,7 @@
     --cover-line: #b1b6cc;
     --cover-gold: #ecbb62;
     --cover-on-gold: #1a1405;
+    --art-plate: #b1b6cc;
   }
 }
 /* theme-dark:end */
@@ -235,6 +238,7 @@
     --cover-line: #b1b6cc;
     --cover-gold: #ecbb62;
     --cover-on-gold: #1a1405;
+    --art-plate: #b1b6cc;
   }
 }
 /* theme-dark:end */

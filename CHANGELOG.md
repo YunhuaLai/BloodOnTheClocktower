@@ -21,6 +21,7 @@
 - 公共屏幕放在横着的手机上时，圆桌在左边、时间和提名在右边，一屏看得全。[#205](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/205)
 - 小队详情左上角的返回写着去哪里：从「我的小队」「消息」「车队」进来的，就回到那里。[#205](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/205)
 - 角色页顶上显示角色自己的图标，不再只有名字的首字；已上架板子的 676 个角色里有 589 个有图标，其余找不到原图，仍写首字。[#207](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/207)
+- 48 个板子的页面顶上换成横幅，「介绍」里放封面，「角色」里可以点开原版角色表，放大看清小字、长按保存；双重人格的页面顶上是剧名图。
 
 **修复**
 
