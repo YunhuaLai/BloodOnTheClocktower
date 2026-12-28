@@ -2,6 +2,7 @@
 //
 // 打开它是同一页的另一个地址（/scripts/s001#sheet），返回键就能关掉。这里只看地址画出来或收起来（syncSheetViewer，由 router.js
 // 在地址变了、页面画好以后调用）；关闭按钮和 Esc 也只是把地址退回去。图片点开才下载，下载完就是一张普通的图，能长按保存。
+// 图可能是别的版本，角色和本站的资料不一样，所以标题下面写着以板子页为准。
 import { markNewScreen } from "./double-tap.js";
 import { icon } from "./icons.js";
 import { escapeHtml } from "./utils.js";
@@ -24,7 +25,7 @@ function render({ name, address }) {
   return `
     <header class="sheet-viewer-head">
       <button type="button" data-sheet-close aria-label="关闭">${icon("back")}</button>
-      <p><strong>原版角色表</strong><span>点图片放大<span class="sheet-viewer-touch">，长按可以保存</span></span></p>
+      <p><strong>原版角色表</strong><span>版本可能不同，角色以板子页为准</span><span>点图片放大<span class="sheet-viewer-touch">，长按可以保存</span></span></p>
       <button type="button" data-sheet-zoom aria-pressed="false" disabled>放大</button>
     </header>
     <div class="sheet-viewer-body" tabindex="0" role="group" aria-label="《${escapeHtml(name)}》原版角色表">
@@ -87,6 +88,8 @@ function open(sheet) {
     if (event.target.closest("[data-sheet-close]")) {
       leave();
     } else if (event.target.closest("[data-sheet-retry]")) {
+      // 按钮这就没了：焦点放到要出现图片的地方，用键盘的人接着就能滚动，不用从头找起。
+      dialog.querySelector(".sheet-viewer-body").focus({ preventScroll: true });
       note.textContent = "正在加载角色表…";
       image.hidden = false;
       image.src = sheet.address;

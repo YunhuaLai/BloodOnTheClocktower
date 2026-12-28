@@ -192,10 +192,11 @@ function renderScriptJinxes(jinxes) {
 }
 
 // The sheet as it was printed. A plain link to the picture, which only then is downloaded; with scripts it opens on top of
-// the page (sheet-viewer.js).
+// the page (sheet-viewer.js). It may be of another version of the script than the page: said here too, for when the
+// picture opens by itself.
 function renderSheetLink(script) {
   return hasScriptArt(script, "sheet")
-    ? `<a class="sheet-link" href="${escapeHtml(getScriptArtUrl(script.id, "sheet"))}" data-script-sheet="${escapeHtml(script.name)}">看原版角色表${icon("next")}</a>`
+    ? `<a class="sheet-link" href="${escapeHtml(getScriptArtUrl(script.id, "sheet"))}" data-script-sheet="${escapeHtml(script.name)}">看原版角色表<span>版本可能不同</span>${icon("next")}</a>`
     : "";
 }
 

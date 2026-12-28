@@ -63,10 +63,18 @@ test("without any the page is what it was", async () => {
 
 test("the printed sheet is a plain link in 角色, before the names", async () => {
   const { html } = await getPage({ art: ALL, name: '"甲"' });
-  assert.match(html, /<h2>角色<\/h2><a class="sheet-link" href="\/assets\/scripts\/art\/s001-sheet\.webp" data-script-sheet="&quot;甲&quot;">看原版角色表/);
+  assert.match(html, /<h2>角色<\/h2><a class="sheet-link" href="\/assets\/scripts\/art\/s001-sheet\.webp" data-script-sheet="&quot;甲&quot;">看原版角色表<span>版本可能不同<\/span>/);
 });
 
-test("in the real library every picture on a script's page is stored here, with its real size", async () => {
+// Width and height of a stored picture, out of the frame itself and not, as image-assets.js has it, out of the file's header.
+function readPictureSize(address) {
+  const file = fs.readFileSync(path.resolve(__dirname, `../frontend${address}`));
+  const start = file.indexOf(Buffer.from([0x9d, 0x01, 0x2a]));
+  assert.ok(start > 0, `${address}: no VP8 frame`);
+  return [file.readUInt16LE(start + 3), file.readUInt16LE(start + 5)];
+}
+
+test("in the real library every picture on a script's page is stored here, and those with a size have the file's own", async () => {
   const { buildDetailPage } = await loading;
   const data = getEncyclopediaData();
   let banners = 0;
@@ -75,12 +83,14 @@ test("in the real library every picture on a script's page is stored here, with 
     const addresses = [...html.matchAll(/(?:src|href)="(\/assets\/scripts\/art\/[^"]+)"/g)].map((match) => match[1]);
     addresses.forEach((address) => assert.ok(fs.existsSync(path.resolve(__dirname, `../frontend${address}`)), address));
     assert.equal(html.includes("sheet-link"), script.art.includes("sheet"), script.id);
+    for (const { src, width, height } of getImages(html).filter((image) => image.src.includes("/art/") && image.width)) {
+      assert.deepEqual([Number(width), Number(height)], readPictureSize(src), src);
+    }
     if (script.art.includes("banner")) {
       banners += 1;
-      const [width, height] = script.bannerSize;
-      assert.equal(width, 1080, script.id);
-      assert.ok(height > 300 && height < 620, `${script.id}: ${height}`);
-      assert.equal(getHead(html)[1].includes("has-strip"), height < 400, script.id);
+      const size = readPictureSize(`/assets/scripts/art/${script.id}-banner.webp`);
+      assert.deepEqual(script.bannerSize, size, script.id);
+      assert.equal(getHead(html)[1].includes("has-strip"), size[1] < 400, script.id);
     }
   }
   assert.ok(banners > 40);
@@ -116,6 +126,31 @@ test("a banner that does not come is taken away, and the header is one without a
     remove: () => { removed += 1; },
   } });
   assert.deepEqual([[...classes], removed], [["detail-head"], 1]);
+});
+
+test("a picture that had failed before the script ran is asked for again, so that its error is seen", async (t) => {
+  const { watchScriptImages } = await loading;
+  const previous = global.document;
+  t.after(() => { global.document = previous; });
+  const asked = [];
+  const picture = (name, attribute, complete, naturalWidth) => ({
+    name, attribute, complete, naturalWidth,
+    get src() { return `/${name}.webp`; },
+    set src(address) { asked.push(address); },
+  });
+  const pictures = [
+    picture("banner-failed", "data-script-art", true, 0),
+    picture("cover-failed", "data-initial", true, 0),
+    picture("banner-shown", "data-script-art", true, 1080),
+    picture("banner-loading", "data-script-art", false, 0),
+    picture("other-failed", "data-other", true, 0),
+  ];
+  global.document = {
+    addEventListener: () => {},
+    querySelectorAll: (selector) => pictures.filter(({ attribute }) => selector.split(", ").includes(`img[${attribute}]`)),
+  };
+  watchScriptImages();
+  assert.deepEqual(asked, ["/banner-failed.webp", "/cover-failed.webp"]);
 });
 
 // The viewer (sheet-viewer.js) in as much of a browser as it needs. The history has the script's page in it.
@@ -208,6 +243,29 @@ test("opened by its address there is no page to go back to: only the address cha
   page.sync();
   page.press("[data-sheet-close]");
   assert.deepEqual([page.back, page.replaced, page.dialogs.length], [0, "/scripts/s001", 0]);
+});
+
+test("the sheet may be of another version than the page: its bar says which one counts", async (t) => {
+  const page = await openViewerPage(t, { hash: "#sheet" });
+  page.sync();
+  assert.match(page.dialogs[0].innerHTML, /<strong>原版角色表<\/strong><span>[^<]*角色以板子页为准<\/span>/);
+});
+
+test("再试一次 asks for the picture again, and the focus is not lost with the button", async (t) => {
+  const page = await openViewerPage(t, { hash: "#sheet" });
+  page.sync();
+  const [dialog] = page.dialogs;
+  const [image, note, body] = ["img", ".sheet-viewer-note", ".sheet-viewer-body"].map((selector) => dialog.querySelector(selector));
+  image.listeners.error();
+  assert.equal(image.hidden, true);
+  assert.match(note.innerHTML, /<button type="button" data-sheet-retry>再试一次/);
+
+  const focused = [];
+  body.focus = () => focused.push(note.textContent);
+  page.press("[data-sheet-retry]");
+  assert.deepEqual([image.hidden, image.src, note.textContent], [false, "/assets/scripts/art/s001-sheet.webp", "正在加载角色表…"]);
+  assert.deepEqual(focused, [undefined], "moved while the button is still there");
+  assert.match(dialog.innerHTML, /<div class="sheet-viewer-body" tabindex="0"/, "it can take the focus");
 });
 
 test("a script without a sheet ignores the address; leaving for another page closes it and touches nothing", async (t) => {

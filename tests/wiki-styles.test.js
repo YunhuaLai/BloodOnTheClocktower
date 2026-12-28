@@ -42,6 +42,12 @@ function getValue(selector, property, media = "") {
   return rules.filter((rule) => rule.media === media && rule.selectors.includes(selector) && property in rule.values).at(-1)?.values[property];
 }
 
+test("pictures that carry their size as attributes keep their shape: the attribute alone would set the height", () => {
+  for (const selector of [".script-banner", ".detail-image.script-cover", ".sheet-viewer-body img"]) {
+    assert.equal(getValue(selector, "height"), "auto", selector);
+  }
+});
+
 const px = (value) => Number(value.match(/^(\d+)px/)[1]);
 
 test("on paper a script's page has all four parts and every ability, and no bars or buttons", () => {

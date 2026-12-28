@@ -345,6 +345,13 @@ a.keyword-chip:hover {
   font-weight: 700;
 }
 
+.sheet-link span {
+  margin: 0 2px 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
 .sheet-link .icon {
   width: 20px;
   height: 20px;
@@ -380,6 +387,7 @@ html:has(.sheet-viewer[open]) {
 .sheet-viewer-head p {
   display: grid;
   flex: 1;
+  min-width: 0;
   margin: 0;
   line-height: 1.35;
 }
@@ -851,10 +859,13 @@ html:has(.script-page) {
   }
 
   .sheet-link {
-    justify-content: space-between;
     min-height: 48px;
     padding: 0 12px 0 16px;
     border-bottom: 1px solid var(--line);
+  }
+
+  .sheet-link span {
+    margin-left: auto;
   }
 
   /* 单选按钮本身看不见，也不占地方；fixed 是为了点到它时页面不跟着滚。 */
