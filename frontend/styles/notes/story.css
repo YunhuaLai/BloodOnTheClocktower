@@ -553,7 +553,39 @@
   border-color: var(--green);
 }
 
-/* 圆桌 */
+/* 圆桌：整圈是角色类型的颜色，邪恶的填满，善良的淡淡填上；死了的只剩虚线，选中的外面多一圈，都看得出原来是哪一类。 */
+.story-ring .notes-ring-seat {
+  --seat-ink: var(--ink);
+  --seat-fill: color-mix(in srgb, var(--role-color, var(--surface)) 20%, var(--surface));
+}
+
+.story-ring .notes-ring-seat.is-evil {
+  --seat-ink: var(--on-fill);
+  --seat-fill: var(--role-color);
+}
+
+.story-ring .notes-ring-seat.is-dead {
+  --seat-ink: var(--muted);
+  --seat-fill: var(--paper);
+}
+
+.story-ring .notes-ring-seat:is(.notes-dial-seat, .is-dead, .is-selected) {
+  color: var(--seat-ink);
+  background: var(--seat-fill);
+  border-color: var(--role-color, var(--muted));
+  border-width: 3px;
+}
+
+.story-ring .notes-ring-seat.is-selected {
+  z-index: 1;
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--gold);
+}
+
+.story-ring .notes-ring-seat.is-selected:focus-visible {
+  outline-color: var(--ink);
+  outline-offset: 5px;
+}
+
 .story-ring .notes-ring-seat.is-empty > span {
   color: var(--muted);
 }

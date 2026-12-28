@@ -38,7 +38,7 @@ async function loadHome(t) {
   fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
-  const modules = { home: await load("catalog-home.js"), router: await load("router.js"), nav: await load("site-nav.js"), state: await load("state.js"), navLinks, listeners };
+  const modules = { home: await load("catalog-home.js"), router: await load("router.js"), nav: await load("site-nav.js"), state: await load("state.js"), notes: await load("notes-state.js"), load, navLinks, listeners };
   t.after(async () => {
     global.document = previousDocument;
     global.window = previousWindow;
@@ -75,19 +75,57 @@ test("home lists starred games first, then the most recently updated, capped at 
   assert.equal(games[0].id, "a", "the saved list itself is not reordered");
 });
 
-test("the game in the big line is the last one touched that is neither ended nor archived", async (t) => {
+// Local times, as the page reads them: a game belongs to the evening it was started on until six in the morning.
+const at = (day, hour, minute = 0) => new Date(2026, 3, day, hour, minute);
+const started = (id, createdAt, updatedAt = createdAt, extra = {}) => game(id, updatedAt.toISOString(), { createdAt: createdAt.toISOString(), ...extra });
+
+test("the game in the big line is the last one touched of today's that are neither ended nor archived", async (t) => {
   const { home } = await loadHome(t);
+  const now = at(10, 22).getTime();
   const games = [
-    game("old", "2026-01-01T00:00:00Z"),
-    game("ended", "2026-06-01T00:00:00Z", { endedAt: "2026-06-01T00:00:00Z" }),
-    game("archived", "2026-05-01T00:00:00Z", { archived: true }),
-    game("now", "2026-04-01T00:00:00Z"),
-    game("starred", "2026-03-01T00:00:00Z", { favorite: true }),
+    started("first", at(10, 14)),
+    started("ended", at(10, 15), at(10, 21), { endedAt: at(10, 21).toISOString() }),
+    started("archived", at(10, 15), at(10, 20), { archived: true }),
+    started("now", at(10, 16), at(10, 19)),
+    started("starred", at(10, 17), at(10, 18), { favorite: true }),
   ];
-  assert.equal(home.getCurrentGame(games).id, "now", "a star does not bring an older game back");
-  assert.equal(home.getCurrentGame(games.slice(1, 3)), null);
-  assert.equal(home.getCurrentGame([]), null);
-  assert.equal(games[0].id, "old", "the saved list itself is not reordered");
+  assert.equal(home.getCurrentGame(games, now).id, "now", "a star does not bring an older game back");
+  assert.equal(home.getCurrentGame(games.slice(1, 3), now), null);
+  assert.equal(home.getCurrentGame([], now), null);
+  assert.equal(games[0].id, "first", "the saved list itself is not reordered");
+});
+
+test("a game is today's until six in the morning after it was started, whenever it was last touched", async (t) => {
+  const { home } = await loadHome(t);
+  const isCurrent = (createdAt, now, updatedAt) => Boolean(home.getCurrentGame([started("a", createdAt, updatedAt)], now.getTime()));
+
+  assert.ok(isCurrent(at(10, 20), at(10, 23, 59)));
+  assert.ok(isCurrent(at(10, 20), at(11, 0, 1)), "played on past midnight");
+  assert.ok(isCurrent(at(10, 20), at(11, 5, 59)));
+  assert.ok(!isCurrent(at(10, 20), at(11, 6)));
+  assert.ok(isCurrent(at(11, 1), at(11, 5)), "started after midnight, the same night");
+  assert.ok(!isCurrent(at(11, 1), at(11, 6)));
+  assert.ok(isCurrent(at(11, 6), at(11, 20)));
+  assert.ok(!isCurrent(at(9, 20), at(10, 20), at(10, 19)), "yesterday's, although it was touched today");
+  assert.equal(home.getCurrentGame([game("a", at(10, 20).toISOString())], at(10, 21).getTime()), null, "no time of creation");
+});
+
+test("the day turns at six by the clock, also on the days when the clocks change", async (t) => {
+  const { home } = await loadHome(t);
+  const timeZone = process.env.TZ;
+  t.after(() => {
+    if (timeZone === undefined) delete process.env.TZ;
+    else process.env.TZ = timeZone;
+  });
+  process.env.TZ = "Australia/Sydney";
+  for (const [month, day, change] of [[3, 5, 1], [9, 4, -1]]) { // the clocks go back on 5 April 2026 and forward on 4 October
+    const at = (date, hour, minute = 0) => new Date(2026, month, date, hour, minute);
+    assert.equal((at(day, 6) - at(day, 0)) / 3600000, 6 + change, "the clocks do change in this night");
+    const isCurrent = (createdAt, now) => home.getCurrentGame([game("g", createdAt.toISOString(), { createdAt: createdAt.toISOString() })], now.getTime()) !== null;
+    assert.ok(isCurrent(at(day - 1, 20), at(day, 5, 59)), "still the evening's game just before six");
+    assert.ok(!isCurrent(at(day - 1, 20), at(day, 6)), "a new day at six");
+    assert.ok(isCurrent(at(day, 6), at(day, 23)), "a game started at six belongs to the new day");
+  }
 });
 
 test("with a game under way the page leads back into it; otherwise it starts with creating one", async (t) => {
@@ -106,14 +144,18 @@ test("with a game under way the page leads back into it; otherwise it starts wit
     };
   };
   const join = ["secondary", "/board", "加入房间"];
-  const ended = game("b", "2026-03-01T00:00:00Z", { endedAt: "2026-03-01T00:00:00Z" });
+  const now = new Date();
+  const ended = started("b", now, now, { endedAt: now.toISOString() });
 
-  assert.deepEqual(draw([game("a&b", "2026-02-01T00:00:00Z"), ended]), {
+  assert.deepEqual(draw([started("a&b", now), ended]), {
     title: "正在进行的对局：夜晚 2",
     line: "对局 a&amp;b，暗流涌动，存活 6 / 7",
     isPitched: false,
     links: [["primary", "/notes?game=a%26b", "继续这一局"], ["secondary", "/notes?create=1", "创建对局"], join],
   });
+  // The same when nothing was started today, however lately an older game was touched.
+  const lastWeek = started("c", new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000), now);
+  assert.deepEqual(draw([lastWeek]), draw([ended]));
   assert.deepEqual(draw([ended]), {
     title: "今晚的局，从房间开始。",
     line: undefined,
@@ -127,6 +169,47 @@ test("with a game under way the page leads back into it; otherwise it starts wit
     isPitched: true,
     links: [["primary", "/notes?create=1", "创建对局"], join, ["secondary", "/notes?import=1", "导入备份"]],
   });
+});
+
+test("登录 stands in the first screen until somebody is logged in, and leads back to the home page", async (t) => {
+  const { home, state, notes } = await loadHome(t);
+  global.window.scrollTo = () => {};
+  state.state.currentPath = "/";
+  const link = () => state.app.innerHTML.match(/<a class="home-login" href="([^"]+)" data-link data-keyboard>([^<]+)<\/a>/)?.slice(1);
+  home.renderHome();
+  assert.deepEqual(link(), ["/profile?return=%2F#account", "登录"]);
+
+  notes.switchNotesSpace("00000000-0000-4000-8000-000000000001"); // logged in: the page is drawn again by itself
+  assert.equal(link(), undefined);
+  notes.switchNotesSpace("");
+  assert.ok(link());
+});
+
+test("on a phone the header lies over the first screen without taking the taps meant for 登录", () => {
+  const css = fs.readFileSync(path.resolve(__dirname, "../frontend/styles/home.css"), "utf8");
+  assert.match(css, /\.topbar:has\(\+ main \.home-hero\) \{\s*pointer-events: none;/);
+  assert.match(css, /\.topbar:has\(\+ main \.home-hero\) > \* \{\s*pointer-events: auto;/);
+});
+
+test("a page left open overnight no longer leads with yesterday's game when it is looked at again", async (t) => {
+  const { home, state, listeners } = await loadHome(t);
+  global.window.scrollTo = () => {};
+  state.state.currentPath = "/";
+  const now = Date.now();
+  const look = () => listeners.filter(([type]) => type === "visibilitychange").forEach(([, listener]) => listener());
+  const isUnderWay = () => state.app.innerHTML.includes("继续这一局");
+  home.renderHome();
+  state.state.notes.games = [started("a", new Date(now))];
+  home.renderHome();
+  assert.ok(isUnderWay());
+
+  t.mock.method(Date, "now", () => now + 24 * 60 * 60 * 1000);
+  global.document.hidden = true;
+  look();
+  assert.ok(isUnderWay(), "nothing is drawn while the page is hidden");
+  global.document.hidden = false;
+  look();
+  assert.ok(!isUnderWay());
 });
 
 test("each recent game links straight into that game, with its script, phase and alive count", async (t) => {
@@ -165,34 +248,22 @@ test("the nav marks the current section and clears it elsewhere", async (t) => {
   assert.deepEqual(current(), []);
 });
 
-test("规则速览 is folded until its button is pressed, and stays as it was when the page is drawn again", async (t) => {
-  const { home, state, listeners } = await loadHome(t);
+test("the rules are a page of 百科: the home page only leads there", async (t) => {
+  const { home, state, load } = await loadHome(t);
   global.window.scrollTo = () => {};
-  const section = () => state.app.innerHTML.match(/<section class="section (rules-section[^"]*)"/)[1];
-  const button = () => state.app.innerHTML.match(/<button [^>]*data-catalog-action="toggle-home-rules"[^>]*>[^<]*/)[0];
+  state.state.rules = [{ title: "死亡仍可<发言>", text: "还保留一次有效投票。" }];
   home.renderHome();
-  assert.equal(section(), "rules-section");
-  assert.match(button(), /aria-expanded="false" aria-controls="homeRules"[^>]*>展开$/);
-  // Folding is up to the styles for phones: the rules are in the page on every screen.
-  assert.match(state.app.innerHTML, /<div class="game-overview-grid" id="homeRules">[\s\S]*开局[\s\S]*胜负/);
+  assert.match(state.app.innerHTML, /<a href="\/terms" data-link>术语 <span>\d+<\/span><\/a>\s*<a href="\/rules" data-link>规则<\/a>/);
+  assert.doesNotMatch(state.app.innerHTML, /规则速览|有效投票/);
 
-  const classes = [];
-  const pressed = {
-    dataset: { catalogAction: "toggle-home-rules" },
-    attributes: {},
-    setAttribute(name, value) { this.attributes[name] = value; },
-    closest: (selector) => ({
-      "[data-catalog-action]": pressed,
-      ".rules-section": { classList: { toggle: (name, on) => classes.push([name, on]) } },
-    })[selector] || null,
-  };
-  const press = () => listeners.filter(([type]) => type === "click").forEach(([, listener]) => listener({ target: pressed, preventDefault() {}, stopPropagation() {} }));
-  press();
-  assert.deepEqual([classes.at(-1), pressed.attributes["aria-expanded"], pressed.textContent], [["is-open", true], "true", "收起"]);
-  home.renderHome();
-  assert.equal(section(), "rules-section is-open");
-  assert.match(button(), /aria-expanded="true"[^>]*>收起$/);
-
-  press();
-  assert.deepEqual([classes.at(-1), pressed.attributes["aria-expanded"], pressed.textContent], [["is-open", false], "false", "展开"]);
+  const { renderRules } = await load("catalog-indexes.js");
+  renderRules();
+  const html = state.app.innerHTML;
+  assert.match(html, /<a href="\/rules" data-link aria-current="page">规则<\/a>/);
+  assert.match(html, /<h1 id="rulesTitle">规则速览<\/h1>/);
+  assert.deepEqual([...html.matchAll(/<h3>([^<]+)<\/h3>/g)].map((match) => match[1]), ["开局", "首夜", "白天", "胜负", "死亡仍可&lt;发言&gt;"]);
+  // Without the rules of the library what is written here is still shown, and no empty group.
+  state.state.rules = [];
+  renderRules();
+  assert.equal(state.app.innerHTML.match(/class="band-group"/g).length, 1);
 });

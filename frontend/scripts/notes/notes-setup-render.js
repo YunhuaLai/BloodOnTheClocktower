@@ -264,7 +264,7 @@ function renderCustomRoleBuilder(draft) {
       </div>
       <div class="notes-role-picker-actions">
         <button type="button" class="note-icon-button" data-notes-action="add-custom-role">添加精确匹配</button>
-        <button type="button" class="note-icon-button" data-notes-action="add-filtered-custom-roles" ${matches.length ? "" : "disabled"}>批量添加当前显示</button>
+        <button type="button" class="note-icon-button" data-notes-action="add-filtered-custom-roles" aria-label="批量添加当前显示的角色" ${matches.length ? "" : "disabled"}>批量添加</button>
         <button type="button" class="note-icon-button danger" data-notes-action="clear-custom-roles" ${selectedCount ? "" : "disabled"}>清空已选</button>
       </div>
       ${renderSetupRolePickerResults(matches, draft.customRoleIds, "toggle-setup-custom-role", "没有匹配角色。", 60)}
@@ -360,7 +360,7 @@ function renderFabledRoleBuilder(draft) {
             </div>
             <div class="notes-role-picker-actions">
               <button type="button" class="note-icon-button" data-notes-action="add-fabled-role">添加精确匹配</button>
-              <button type="button" class="note-icon-button" data-notes-action="add-filtered-fabled-roles" ${matches.length ? "" : "disabled"}>批量添加当前显示</button>
+              <button type="button" class="note-icon-button" data-notes-action="add-filtered-fabled-roles" aria-label="批量添加当前显示的传奇角色" ${matches.length ? "" : "disabled"}>批量添加</button>
             </div>
             ${renderSetupRolePickerResults(matches, draft.fabledRoleIds, "toggle-setup-fabled-role", "没有匹配传奇角色。", 40)}
             ${renderFabledRoleNameDatalist(availableRoles)}

@@ -110,6 +110,7 @@ test("every page of the encyclopedia has a head of its own", async () => {
     "/roles": ["角色目录 · 血染钟楼百科", /角色目录/, "website"],
     "/scripts": ["板子目录 · 血染钟楼百科", /板子（剧本）目录/, "website"],
     "/terms": ["术语目录 · 血染钟楼百科", /术语目录/, "website"],
+    "/rules": ["规则速览 · 血染钟楼百科", /规则速览/, "website"],
     "/puzzle": ["每日推理 · 血染钟楼对局房间", /一天一道/, "website"],
     "/roles/r001": ["占卜师 · 血染钟楼百科", /^占卜师是《上架板子》《草稿"板子"》中的镇民。能力：每个夜晚，你要选择两名玩家。$/, "article"],
     "/scripts/s001": ["上架板子 · 血染钟楼百科", /^板子的介绍。$/, "article"],
@@ -317,7 +318,7 @@ test("the sitemap lists exactly the pages without noindex, robots.txt points to 
   assert.match(headers["content-type"], /^application\/xml/);
   assert.deepEqual(
     listed.sort(),
-    ["/", "/privacy", "/puzzle", "/roles", "/roles/r001", "/roles/r002", "/roles/r004", "/scripts", "/scripts/s001", "/terms", "/terms-of-service", "/terms/day"]
+    ["/", "/privacy", "/puzzle", "/roles", "/roles/r001", "/roles/r002", "/roles/r004", "/rules", "/scripts", "/scripts/s001", "/terms", "/terms-of-service", "/terms/day"]
       .map((address) => `http://site.example${address}`),
   );
   for (const address of listed) {
@@ -445,7 +446,7 @@ test("how much of the header shows, and which entry is lit, is on the page befor
     const { text } = await get(address);
     return [text.match(/<body([^>]*)>/)[1].trim(), ...[...text.matchAll(/data-nav="(\w+)" aria-current="page"/g)].map((match) => match[1])];
   };
-  for (const address of ["/roles", "/scripts", "/terms", "/roles/r001", "/scripts/s001", "/terms/day", "/roles/r99999"]) {
+  for (const address of ["/roles", "/scripts", "/terms", "/rules", "/roles/r001", "/scripts/s001", "/terms/day", "/roles/r99999"]) {
     assert.deepEqual(await read(address), ['class="hide-site-header"', "wiki"], address);
   }
   assert.deepEqual(await read("/"), ["", "home"]);

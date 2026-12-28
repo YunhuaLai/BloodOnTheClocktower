@@ -13,6 +13,11 @@
 - 赛后结算、复盘报告、历史回放和分享链接重新排过：结算一人一行，点开才填细节；复盘先写谁赢了、怎么赢的，再看恶魔座位占比的曲线。[#202](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/202)
 - 做每日推理时把手机横过来，圆桌在左边，选中的人说的话和「提交」在右边，不再盖住座位。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
 - 每日推理的页面上写着「每日推理」，不再只有「第几题」；删除好友的按钮直接写着「删除」。[#200](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/200)
+- 首页右上角可以直接登录，登录以后回到首页；登录着的时候不显示。[#206](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/206)
+- 首页的「继续这一局」只在今天开的局还没结束时出现（早上 6 点以前算前一天，打过零点也还在）；更早没结束的局在「对局」里。[#206](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/206)
+- 首页的「规则速览」搬到百科，和角色、板子、术语并排，首页留一个「规则」入口。[#206](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/206)
+- 说书人的圆桌更容易看出谁是什么：爪牙、恶魔和变成邪恶的人整圈填满颜色，其他人淡淡填上；死亡和选中的座位也留着类型的颜色。[#206](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/206)
+- 创建对局时，自选角色和传奇角色的「批量添加当前显示」改短成「批量添加」。[#206](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/206)
 - 公共屏幕放在横着的手机上时，圆桌在左边、时间和提名在右边，一屏看得全。[#205](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/205)
 - 小队详情左上角的返回写着去哪里：从「我的小队」「消息」「车队」进来的，就回到那里。[#205](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/205)
 

@@ -1,12 +1,4 @@
 @media (max-width: 1080px) {
-  .game-overview-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .quick-rule-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   h1 {
     font-size: 58px;
   }
@@ -39,19 +31,6 @@
     justify-self: start;
   }
 
-  .quick-rule-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .game-flow-card {
-    grid-template-columns: 42px minmax(0, 1fr);
-  }
-
-  .game-flow-card span {
-    width: 42px;
-    height: 42px;
-  }
-
   h1 {
     font-size: 40px;
     line-height: 1.06;
@@ -63,11 +42,6 @@
 
   .lead {
     font-size: 17px;
-  }
-
-  .section-heading {
-    align-items: stretch;
-    flex-direction: column;
   }
 }
 
@@ -90,60 +64,10 @@
   font-weight: 700;
 }
 
-.rules-section .section-heading h2 {
-  font-size: 24px;
-}
-
 /* Shared presentation and compact layouts */
 :focus-visible {
   outline: 3px solid var(--blue);
   outline-offset: 3px;
-}
-.rules-section { padding-block: 36px; }
-.rules-toggle { display: none; }
-.game-flow-card span { color: var(--gold); background: var(--gold-bg); }
-.game-flow-card, .quick-rule-card {
-  border-radius: 14px;
-  box-shadow: 0 3px 12px rgba(var(--shadow-rgb), .045);
-}
-@media (max-width: 720px) {
-  /* 规则速览 is one line until it is opened; the whole line is the button. */
-  .rules-section { padding-block: 16px; }
-  .rules-section .section-heading {
-    position: relative;
-    flex-direction: row;
-    align-items: center;
-    min-height: 48px;
-    margin-bottom: 0;
-  }
-  .rules-toggle {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0;
-    color: var(--gold);
-    background: none;
-    border: 0;
-    font: inherit;
-    font-size: 15px;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  .rules-toggle::before { content: ""; position: absolute; inset: 0; }
-  .rules-toggle::after {
-    content: "";
-    width: 7px;
-    height: 7px;
-    margin-top: -4px;
-    border: solid currentColor;
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
-  }
-  .rules-section.is-open .rules-toggle::after { margin-top: 4px; transform: rotate(225deg); }
-  .rules-section.is-open .section-heading { margin-bottom: 14px; }
-  .rules-section:not(.is-open) .game-overview-grid { display: none; }
-  /* One column: a card is as tall as its text. */
-  .quick-rule-card { min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

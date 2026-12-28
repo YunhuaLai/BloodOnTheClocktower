@@ -38,84 +38,9 @@ h1 {
   border-bottom: 1px solid var(--line);
 }
 
-.section-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 28px;
-}
-
 h2 {
   font-size: 42px;
   line-height: 1.15;
-}
-
-.game-overview-grid {
-  display: grid;
-  grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.1fr);
-  gap: 18px;
-  align-items: start;
-}
-
-.game-flow,
-.quick-rule-grid {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-}
-
-.game-flow {
-  counter-reset: flow;
-}
-
-.game-flow-card,
-.quick-rule-card {
-  min-width: 0;
-  padding: 18px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.game-flow-card {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-  gap: 8px 14px;
-}
-
-.game-flow-card span {
-  display: grid;
-  grid-row: span 2;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  color: var(--on-fill);
-  background: var(--ink);
-  border-radius: 8px;
-  font-weight: 900;
-}
-
-.game-flow-card h3,
-.quick-rule-card h3 {
-  margin: 0 0 6px;
-  font-size: 20px;
-  line-height: 1.2;
-}
-
-.game-flow-card p,
-.quick-rule-card p {
-  margin: 0;
-  color: var(--muted);
-  line-height: 1.55;
-}
-
-.quick-rule-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.quick-rule-card {
-  min-height: 160px;
 }
 
 .primary-link:focus-visible,
@@ -205,6 +130,32 @@ h2 {
 .home-hero-actions .icon {
   width: 20px;
   height: 20px;
+}
+
+.home-login {
+  position: absolute;
+  top: 20px;
+  right: var(--page-gutter);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  min-height: 44px;
+  padding: 6px 16px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-weight: 700;
+}
+
+.home-login:hover {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
+.home-login:focus-visible {
+  outline-color: var(--ink);
 }
 
 .home-body {
@@ -427,6 +378,12 @@ h2 {
   font-weight: 700;
 }
 
+/* 「规则」没有数量，字短，手指也要点得到。 */
+.home-counts a:last-child {
+  justify-content: flex-end;
+  min-width: 44px;
+}
+
 .home-counts a:hover {
   color: var(--gold);
 }
@@ -521,6 +478,15 @@ h2 {
     color: var(--cover-ink);
   }
 
+  /* 页头盖着首屏的「登录」：空着的地方让点按穿过去。 */
+  .topbar:has(+ main .home-hero) {
+    pointer-events: none;
+  }
+
+  .topbar:has(+ main .home-hero) > * {
+    pointer-events: auto;
+  }
+
   .topbar:has(+ main .home-hero) :is(.brand, .theme-toggle):focus-visible {
     outline-color: var(--cover-ink);
   }
@@ -559,6 +525,31 @@ h2 {
 
   .home-hero-actions {
     max-width: none;
+  }
+
+  /* 和页头的外观按钮排成一行，在它左边。后面是亮着灯的塔尖，字要有底色；看得见的框矮一些，和站名相称。 */
+  .home-login {
+    top: 9px;
+    right: 58px;
+    isolation: isolate;
+    min-width: 56px;
+    padding: 6px 10px;
+    background: none;
+    border: 0;
+  }
+
+  .home-login::before {
+    content: "";
+    position: absolute;
+    inset: 5px 0;
+    z-index: -1;
+    background: rgba(var(--cover-paper-rgb), 0.82);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+
+  .home-login:hover::before {
+    border-color: var(--gold);
   }
 
   .home-hero-actions a {
@@ -666,9 +657,8 @@ h2 {
   }
 
   .home-counts {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
+    justify-content: space-between;
+    gap: 4px;
     margin-bottom: 16px;
   }
 

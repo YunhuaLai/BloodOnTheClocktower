@@ -111,6 +111,34 @@ export function renderTermIndex() {
   renderTerms();
 }
 
+// 一局的四步；下面的要点来自 rules.yaml（/api/home）。
+const flowSteps = [
+  { title: "开局", text: "选定剧本和人数，确认旅行者、传奇角色与特殊开局说明。" },
+  { title: "首夜", text: "说书人按夜晚顺序唤醒角色，记录身份信息、醉酒中毒和配置变化。" },
+  { title: "白天", text: "玩家自由讨论、提名和投票；通常每天最多处决一名玩家。" },
+  { title: "胜负", text: "善良方找出并处决恶魔；邪恶方隐藏恶魔并把局面拖到残局。" },
+];
+
+/** 规则速览：和三个目录并排的一页，没有搜索。 */
+export function renderRules() {
+  const renderGroup = (label, rows, list) =>
+    renderBandGroup({
+      label,
+      name: "rules",
+      body: `<${list} class="entry-rows">${rows
+        .map(({ title, text }) => `<li class="entry-row"><div><h3>${escapeHtml(title)}</h3><p>${escapeHtml(text)}</p></div></li>`)
+        .join("")}</${list}>`,
+    });
+  app.innerHTML = `
+    ${renderWikiTabs("rules")}
+    <section class="directory rules" id="rules" aria-labelledby="rulesTitle">
+      <div class="directory-head"><h1 id="rulesTitle">规则速览</h1></div>
+      ${renderGroup("流程", flowSteps, "ol")}
+      ${state.rules.length ? renderGroup("要点", state.rules, "ul") : ""}
+    </section>
+  `;
+}
+
 /** returning：回到这一页（返回键、详情页的「返回」），之前「继续显示」出来的还在，好回到原来的位置。 */
 export function renderScriptIndex({ returning = false } = {}) {
   if (!returning) resetScriptRenderLimit();

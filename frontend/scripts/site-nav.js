@@ -6,7 +6,7 @@ import { PROFILE_SCREENS, getProfileScreen } from "./profile/screens.js";
 /** 这一页算在导航的哪一项下面；空的是哪一项都不亮。 */
 export function getNavSection(route) {
   const page = route.page === "detail" ? route.kind : route.page;
-  if (["roles", "scripts", "terms"].includes(page)) {
+  if (["roles", "scripts", "terms", "rules"].includes(page)) {
     return "wiki"; // 百科没有自己的网址，导航指向角色目录
   }
   return ["home", "notes", "teams", "profile"].includes(page) ? page : "";
@@ -66,11 +66,12 @@ export function getSiteNavOf(route, hash = "", search = "") {
   return ["profile", "notes", "not-found"].includes(page) || getNavSection(route) === "wiki" ? "tabs" : "all";
 }
 
-// 三个目录共用的标签：导航里只有「百科」一项，从这里换到板子和术语。
+// 三个目录和规则共用的标签：导航里只有「百科」一项，从这里换到另外几页。
 const WIKI_TABS = [
   { page: "roles", label: "角色" },
   { page: "scripts", label: "板子" },
   { page: "terms", label: "术语" },
+  { page: "rules", label: "规则" },
 ];
 
 export function renderWikiTabs(current) {
