@@ -166,7 +166,7 @@ test("从详情返回大厅：先画出来的名单，请求失败也留着，�
 });
 
 test("复制：不给用剪贴板接口时，文本框放在打开着的弹层里；没选中就不说已复制", async (t) => {
-  const { copyText } = await load("routes/team-share.js");
+  const { copyText } = await load("copy-text.js");
   const previous = { ...document };
   t.after(() => {
     for (const key of ["createElement", "querySelectorAll", "body", "activeElement", "execCommand"]) delete document[key];

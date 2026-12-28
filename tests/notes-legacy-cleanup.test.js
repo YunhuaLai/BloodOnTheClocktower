@@ -125,7 +125,7 @@ test("after the cleanup an old key written again is neither claimed nor reported
 });
 
 test("a game that only an old copy holds keeps the copies, and can be exported back in first", async (t) => {
-  const { notes, storage } = await loadFrontend(t, [
+  const { notes, storage, load } = await loadFrontend(t, [
     [LEGACY_V2, record([game("kept")])],
     [LEGACY_V1, record([game("kept"), game("only-in-v1")])],
   ]);
@@ -133,6 +133,11 @@ test("a game that only an old copy holds keeps the copies, and can be exported b
 
   const blocked = notes.getLegacyNotesCleanup();
   assert.deepEqual([blocked.missing, blocked.exportable, blocked.ready], [1, 1, false]);
+  const { renderCloudPanel } = await load("notes/notes-cloud-render.js");
+  assert.match(renderCloudPanel(), /再用「我的」页「对局备份」里的「导入备份」加回当前空间/);
+  global.window.navigator = { userAgent: "MicroMessenger/8.0.60" };
+  assert.match(renderCloudPanel(), /复制成文字），再粘贴到「我的」页的「对局备份」里，加回当前空间/);
+  delete global.window.navigator;
   assert.equal(notes.clearLegacyNotesCopies(), null);
   assert.equal(storage.has(LEGACY_V1), true);
 

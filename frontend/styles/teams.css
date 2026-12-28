@@ -1114,14 +1114,6 @@
   accent-color: var(--gold);
 }
 
-/* 不支持写剪贴板的浏览器：复制时临时放文字的地方（team-share.js）。 */
-.team-copy-buffer {
-  position: fixed;
-  top: 0;
-  left: -9999px;
-  opacity: 0;
-}
-
 /* 窄的手机：日期自己占一行，两个钟点不会被切掉。 */
 @media (max-width: 379px) {
   .team-times {

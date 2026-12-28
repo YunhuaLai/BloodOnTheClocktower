@@ -1,9 +1,11 @@
 import { state, noteAlignmentOptions } from "../state.js";
 import { escapeHtml as esc, getOptionLabel } from "../utils.js";
+import { openPictureDialog } from "../copy-dialog.js";
 import { icon } from "../icons.js";
+import { isWeChat } from "../wechat.js";
 import { buildDeductionInput, publicPhase, restorePhase, phaseIndex } from "../notes/notes-replay.js";
 import { loadWorldlineAnalysis } from "../notes/notes-analysis-client.js";
-import { downloadJson } from "../notes/notes-game-actions.js";
+import { downloadJson, RECORD_ONLY } from "../notes/notes-game-actions.js";
 import { formatShare } from "../notes/notes-worldline-summary-render.js";
 import { replayDialog } from "./dialog.js";
 import { phases, label } from "./history.js";
@@ -101,12 +103,17 @@ function present(root,game,rows,publicOnly) {
   }
   draw();
   if (!publicOnly) return;
-  root.querySelector("[data-json]").onclick = () => downloadJson({type:"public-review",version:1,rows},"public-review.json");
+  root.querySelector("[data-json]").onclick = () => downloadJson({type:"public-review",version:1,rows},"public-review.json",RECORD_ONLY);
   if (select) root.querySelector("[data-png]").onclick = () => {
     const canvas = document.createElement("canvas");
     chart(canvas,rows,Number(select.value),publicOnly);
+    const picture = canvas.toDataURL("image/png");
+    if (isWeChat()) {
+      openPictureDialog({title:select.value + " 号座位的曲线",src:picture,alt:select.value + " 号座位的恶魔和邪恶占比曲线"});
+      return;
+    }
     const link = document.createElement("a");
-    link.href = canvas.toDataURL("image/png");
+    link.href = picture;
     link.download = "public-review.png";
     link.click();
   };

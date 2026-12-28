@@ -1,5 +1,6 @@
 import { roomLeaving } from "../account-leaving.js";
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../cloud-config.js";
+import { copyText } from "../copy-text.js";
 import { icon } from "../icons.js";
 import { renderBoard } from "../routes/board.js";
 import { forgetRoom, identityKey, lastRoom, readDraft, rememberRoom, writeDraft } from "./guest-store.js";
@@ -585,10 +586,9 @@ export function join(app, invitation) {
   find("cancel").onclick = () => { switching = false; paint(); };
   find("manual").onclick = () => { manual = true; paint(); select.focus(); };
   find("copy").onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(memo.value);
+    if (await copyText(memo.value)) {
       feedback.textContent = "笔记已复制";
-    } catch {
+    } else {
       memo.focus();
       memo.select();
       feedback.textContent = "已选中，请手动复制";

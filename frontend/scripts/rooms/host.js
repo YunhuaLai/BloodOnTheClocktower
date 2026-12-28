@@ -1,5 +1,6 @@
 import { getActiveGame, getNotesSpaceId, getNotesSpaceToken, isNotesOutdated } from "../notes-state.js";
 import { roomLeaving } from "../account-leaving.js";
+import { copyText } from "../copy-text.js";
 import { authedCloudRequest, getCloudState } from "../notes/notes-cloud.js";
 import { profiles, saveProfiles } from "../notes/notes-roster.js";
 import { projectBoard } from "../notes/notes-board.js";
@@ -775,10 +776,9 @@ function startRoom({ quiet = false } = {}) {
     const result = dialog.querySelector("[data-copy-result]");
     copy.disabled = false;
     copy.onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(url);
+      if (await copyText(url)) {
         result.textContent = "链接已复制";
-      } catch {
+      } else {
         input.focus();
         input.select();
         result.textContent = "链接已选中，请手动复制";

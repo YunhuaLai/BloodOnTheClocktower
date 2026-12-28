@@ -178,7 +178,8 @@ function unlockPage() {
 
 function handleKeydown(event) {
   const sheet = openSheet && getSheetElement();
-  if (!sheet) {
+  // A <dialog> open above the sheet has the keys to itself: the browser closes it on Esc and keeps Tab inside it.
+  if (!sheet || document.querySelector("dialog[open]")) {
     return;
   }
 

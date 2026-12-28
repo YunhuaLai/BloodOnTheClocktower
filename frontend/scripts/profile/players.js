@@ -1,6 +1,7 @@
 // 常用玩家：存在本机的昵称和车队，开局排座时直接选（notes/notes-roster.js）。和要登录的好友是两回事。
 import { showAchievementToast } from "../achievements/notify.js";
 import { refreshAchievements } from "../achievements/progress.js";
+import { copyText } from "../copy-text.js";
 import { icon } from "../icons.js";
 import { getNotesSpaceId } from "../notes-state.js";
 import { profiles, removeProfile, saveProfiles } from "../notes/notes-roster.js";
@@ -77,8 +78,8 @@ export function mountPlayers(app) {
         removeProfile(space, remove);
         update();
       } else if (copyName !== undefined) {
-        await navigator.clipboard.writeText(getDisplayName(space));
-        status.textContent = "已复制昵称，可交给好友添加";
+        const name = getDisplayName(space);
+        status.textContent = await copyText(name) ? "已复制昵称，可交给好友添加" : `没能复制，请手动复制：${name}`;
       }
     } catch {
       status.textContent = "操作失败，请检查浏览器权限";

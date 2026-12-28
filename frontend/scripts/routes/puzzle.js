@@ -18,7 +18,7 @@ import {
   renderSeats, renderTimeline, shareText, shiftMonth,
 } from "../puzzle/puzzle-view.js";
 import { state } from "../state.js";
-import { copyText } from "./team-share.js";
+import { copyText } from "../copy-text.js";
 
 // 圆桌还是列表：换一天的题还是上次选的那种，刷新以后从圆桌开始。宽屏上两种都露出来（puzzle.css）。
 let view = "round";

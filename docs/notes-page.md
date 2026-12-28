@@ -66,6 +66,7 @@
 - 弹层一律用 `notes-sheet.js` 的 `renderNotesSheet`（标题栏自己画的传 `head`，关闭按钮必须带 `data-sheet-close`；打开它的按钮带 `data-sheet-trigger`，点按时调 `noteSheetTrigger`），焦点、Esc、背景锁定、重画后保住正在填的那一栏都由它管。
 - 关掉弹层用 `notes-state.js` 的 `closeNotesSheets`，新弹层的开关也写进去：开新弹层、换对局、回列表都靠它。从一个弹层里打开另一个时，关上后焦点回到最初那个按钮
 - 存不下的警告在页面上的那一条会被弹层挡住，所以弹层上面另有一条（`setSheetNotice`，每次画对局页时设）；防窥时没有
+- 弹层上面还开着 `<dialog>` 时，Esc 和 Tab 归它，`notes-sheet.js` 不处理，不然会先关掉底下的弹层
 - 手机返回键在 `notes-back.js`：依次关对话框、弹层、回对局列表，最后才离开。
 - 它在每次重画后和 `<dialog>` 开关时数一数开着几层，自己补上或退掉历史记录，所以新的弹层、对话框不用登记，也不要自己 `pushState`；`history.state` 只放两个数字，**不能放对局内容、编号或令牌**
 
@@ -89,6 +90,15 @@
 - 登录云同步后「分享」把对局快照存进 Supabase 表 `notes_shares`（只能经 `create_notes_share` / `get_notes_share` 两个 security definer 函数访问，迁移在 `supabase/migrations/`），得到 `/notes?share=<令牌>`，30 天后失效
 - 接收方不用登录，`routes/notes.js` 识别 `?share=` 后先预览、确认才经 `notes-state.js` 的 `importSharedGame` 存到本机。
 - 代码在 `frontend/scripts/notes/notes-share*.js`
+
+## 导出、复制和微信
+
+- 微信自带的浏览器下载不了文件，点了没有反应，用户会以为已经备份好。所以**导出文件一律先问 `wechat.js` 的 `isWeChat`**：JSON 走 `notes-game-actions.js` 的 `downloadJson`（微信里自动换成 `copy-dialog.js` 的「复制文字」弹窗），图片用 `openPictureDialog` 让人长按保存。不要另外写 `link.download`
+- `downloadJson` 默认按「能导入的对局备份」写说明；不能导入的内容（公开复盘、结算基准）传 `RECORD_ONLY`。复制成功只说「已复制，请去粘贴保存」，不说已备份
+- 复制出来的是不缩进的 JSON，内容和文件一样。太长的不给复制（`getCopyLimit`：安卓 30 万字，iPhone 和电脑 300 万字，按剪贴板的上限估的，没有在微信真机上量过），改为提示登录同步；「备份全部」另外说可以一局一局导出，那只有玩家对局能用（说书人对局的「更多」里没有「导出」）
+- 提到「下载文件」「导入备份」的提示，微信里要换成「复制对局文字」和粘贴
+- 「我的 → 对局备份」能粘贴导入（`importPastedNotesBackup`），和选文件走同一套规则；所有浏览器都有，因为文字常常是拿到系统浏览器里粘贴
+- 复制文字一律用 `copy-text.js` 的 `copyText`：不让用 `navigator.clipboard` 时退回到选中再复制，还不行就返回 `false`，由调用的地方把文字选中让人自己复制
 
 ## 世界线分析的调用
 

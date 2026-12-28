@@ -11,6 +11,7 @@ import { publicPhase } from "./notes-replay.js";
 import { ensureNotesState, getNotesSpaceToken, onNotesSpaceChange, readSharedGame } from "../notes-state.js";
 import { createGameBackupEnvelope } from "./notes-backup.js";
 import { authedCloudRequest, cloudRequest, getCloudState } from "./notes-cloud.js";
+import { isWeChat } from "../wechat.js";
 
 export const SHARE_TTL_DAYS = 30;
 // What a share may hold (JSON characters). The table refuses more than ~4 MB (pg_column_size).
@@ -172,19 +173,22 @@ export function setShareNotice(text) {
   notify("outgoing");
 }
 
+// 微信里没有「下载文件」，那个按钮是「复制对局文字」（notes-share-render.js）。
+const describeOtherWay = (files) => (isWeChat() ? "「复制对局文字」" : files);
+
 function describeCreateError(error) {
   const text = `${error?.code || ""} ${error?.message || ""}`;
   if (error?.code === "network") {
-    return "连不上云端，可能是网络断开了。请检查网络后再试，或改用发送文件。";
+    return `连不上云端，可能是网络断开了。请检查网络后再试，或改用${describeOtherWay("发送文件")}。`;
   }
   if (error?.signedOut) {
     return error.message || "登录已过期，请重新登录。";
   }
   if (/notes_share_limit_reached/.test(text)) {
-    return "你已有 50 个未过期的分享链接，达到上限。等旧链接过期后再试，或改用发送文件。";
+    return `你已有 50 个未过期的分享链接，达到上限。等旧链接过期后再试，或改用${describeOtherWay("发送文件")}。`;
   }
   if (/notes_share_too_large|notes_shares_data_size|54000|23514/.test(text) || error?.status === 413) {
-    return "这局对局太大，无法生成链接。可以改用发送文件或下载文件。";
+    return `这局对局太大，无法生成链接。可以改用${describeOtherWay("发送文件或下载文件")}。`;
   }
   if (/PGRST202|PGRST205|42883|42P01/.test(text) || error?.status === 404) {
     return "云端还没有开通对局分享，请先在 Supabase 执行 supabase/migrations 里的 notes_shares SQL。";
@@ -225,7 +229,7 @@ export async function createShareLink(gameId = outgoing.gameId, scope = "public"
   try { payload = createSharePayload(game, scope); }
   catch (error) { return fail("invalid", error.message); }
   if (JSON.stringify(payload).length > SHARE_MAX_CHARS) {
-    return fail("too-large", "这局对局太大，无法生成链接。可以改用发送文件或下载文件。");
+    return fail("too-large", `这局对局太大，无法生成链接。可以改用${describeOtherWay("发送文件或下载文件")}。`);
   }
 
   if (forPanel()) {

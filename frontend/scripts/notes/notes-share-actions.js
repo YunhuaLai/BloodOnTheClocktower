@@ -7,7 +7,9 @@ import { downloadJson, getGameBackupFilename, openGameById } from "./notes-game-
 import { finishPlayerEdit } from "./notes-player-actions.js";
 import { noteSheetTrigger } from "./notes-sheet.js";
 import { renderNotesPage } from "./notes-shell.js";
+import { copyText } from "../copy-text.js";
 import { holdKeyboard } from "../keyboard-proxy.js";
+import { isWeChat } from "../wechat.js";
 import {
   clearIncomingShare,
   closeSharePanel,
@@ -42,12 +44,11 @@ async function copyLink() {
   if (!url) {
     return;
   }
-  try {
-    await navigator.clipboard.writeText(url);
-    if (space === getNotesSpaceToken()) setShareNotice("链接已复制，可以粘贴发给对方了。");
-  } catch (error) {
-    if (space !== getNotesSpaceToken()) return;
-    console.warn("Could not copy the share link", error);
+  const isCopied = await copyText(url);
+  if (space !== getNotesSpaceToken()) return;
+  if (isCopied) {
+    setShareNotice("链接已复制，可以粘贴发给对方了。");
+  } else {
     const input = document.querySelector?.("[data-share-link-input]");
     input?.focus?.();
     input?.select?.();
@@ -84,7 +85,7 @@ async function sendGameFile() {
   } catch (error) {
     if (space === getNotesSpaceToken() && !isAbort(error)) {
       console.warn("Could not share the game file", error);
-      setShareNotice("没能发送文件，可以改用「下载文件」再手动发给对方。");
+      setShareNotice(isWeChat() ? "没能发送文件，可以改用「复制对局文字」发给对方。" : "没能发送文件，可以改用「下载文件」再手动发给对方。");
     }
   }
 }
@@ -188,8 +189,11 @@ export function handleShareAction(action, button, notes) {
   if (action === "share-download-file") {
     const { game } = getSharePanelState();
     if (game) {
-      downloadJson(createSharePayload(game), getGameBackupFilename(game));
-      setShareNotice("已下载对局文件，把它发给对方即可。");
+      downloadJson(createSharePayload(game), getGameBackupFilename(game), {
+        how: "对方在「我的 → 对局备份」里粘贴，就能导入。文字太长、聊天里发不出去时，登录后用链接分享。",
+        tooLong: "请登录后用链接分享。",
+      });
+      if (!isWeChat()) setShareNotice("已下载对局文件，把它发给对方即可。");
     }
     return true;
   }

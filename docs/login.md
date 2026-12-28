@@ -6,7 +6,7 @@
 
 ## Google 登录怎么走
 
-1. 没登录时打开「我的」或「账号和同步」，先问一次 Supabase 的 `/auth/v1/settings`。云端开着 Google、这个浏览器也能用，才有按钮；微信、QQ 等应用自带的浏览器里不显示，Google 不让在那里登录。所以在后台关掉 Google，按钮会自己消失，不用改代码。
+1. 没登录时打开「我的」或「账号和同步」，先问一次 Supabase 的 `/auth/v1/settings`。云端开着 Google、这个浏览器也能用，才有按钮；微信、QQ 等应用自带的浏览器里不显示，Google 不让在那里登录；微信里另外写一句，请用同一个邮箱收验证码。所以在后台关掉 Google，按钮会自己消失，不用改代码。
 2. 点按钮后，`google-login.js` 生成一次性的 verifier，和登录后要回的地址一起记在本机（`botc-google-login`，10 分钟内有效，用一次就删），再打开 Supabase 的授权地址（PKCE）。
 3. 授权完回到 `/notes?code=…`。`router.js` 一启动就取走授权码，把地址换成 `/profile?return=…#account`，再用授权码和 verifier 换会话。取消、过期、断网都留在「账号和同步」里说明，邮箱登录照常可用。
 

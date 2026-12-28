@@ -152,6 +152,12 @@ test("旧版页面又改了笔记：提示里说的导入按钮就在列表上",
   page.shell.renderNotesPage();
   assert.match(page.html(), /再到「对局」页点右上角的「⋯」，用「导入备份」恢复需要的对局/);
   assert.match(page.html(), /data-notes-action="open-home-more"/);
+  // 微信里导出的是一段文字，选不了文件。
+  window.navigator = { userAgent: "MicroMessenger/8.0.60" };
+  page.shell.renderNotesPage();
+  assert.match(page.html(), /点「导出旧版数据」复制出来，再到「我的 → 对局备份」里粘贴/);
+  assert.doesNotMatch(page.html(), /「导入备份」/);
+  delete window.navigator;
   page.state.notes.ui.menu = "home-more";
   page.shell.renderNotesPage();
   assert.match(page.html(), importButton);

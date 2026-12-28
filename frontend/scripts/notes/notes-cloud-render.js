@@ -3,6 +3,7 @@
 import { leavingDay, leavingText } from "../account-leaving.js";
 import { icon } from "../icons.js";
 import { escapeHtml } from "../utils.js";
+import { isWeChat } from "../wechat.js";
 import { getCloudState } from "./notes-cloud.js";
 
 function formatSyncTime(value) {
@@ -92,7 +93,9 @@ function renderLegacyCleanup(cleanup) {
       <h2>旧版副本暂不清理</h2>
       <p>本机还留着 ${copies} 份旧版笔记副本（${keys}），其中 ${escapeHtml(cleanup.missing)} 局对局不在当前空间。删掉副本它们就没有了，所以先保留着。</p>
       <p>${cleanup.exportable
-          ? "可以先导出这几局，再用「我的」页「对局备份」里的「导入备份」加回当前空间，之后这里就能清理了。"
+          ? isWeChat()
+            ? "可以先导出这几局（复制成文字），再粘贴到「我的」页的「对局备份」里，加回当前空间，之后这里就能清理了。"
+            : "可以先导出这几局，再用「我的」页「对局备份」里的「导入备份」加回当前空间，之后这里就能清理了。"
           : "有副本读不出来，先刷新页面或更新应用再看看。"}</p>
       ${cleanup.exportable
           ? `<div class="me-buttons">
@@ -320,7 +323,9 @@ function renderSignedOut(cloud) {
           </label>
           <button type="submit" class="me-button is-main" ${busy}>${cloud.busy === true ? "发送中…" : "发送登录邮件"}</button>
         </form>
-        <div class="account-google" data-google-login></div>
+        ${isWeChat()
+          ? '<p class="me-text">微信里不能用 Google 登录。以前用 Google 登录的，填同一个邮箱收验证码，进的还是原来的账号。</p>'
+          : '<div class="account-google" data-google-login></div>'}
       `;
 
   return `
