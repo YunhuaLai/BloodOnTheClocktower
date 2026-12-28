@@ -17,8 +17,15 @@ const touchedAt = (game) => new Date(game.updatedAt || game.createdAt).getTime()
 const byLastTouched = (left, right) => touchedAt(right) - touchedAt(left);
 
 // 晚上开的局常常过了零点还没打完：早上六点才算换了一天。
-const DAY_STARTS_AT = 6 * 60 * 60 * 1000;
-const gameDay = (time) => localDay(new Date(time - DAY_STARTS_AT));
+// 看钟上的时间，不是减六个小时：换夏令时的那天两者差一小时。
+const DAY_STARTS_AT = 6;
+function gameDay(time) {
+  const date = new Date(time);
+  if (date.getHours() < DAY_STARTS_AT) {
+    date.setDate(date.getDate() - 1);
+  }
+  return localDay(date);
+}
 
 /** 首页大字写的那一局：当天开始、还没结束也没归档的，有几局就是最近动过的。没有就是 null。 */
 export function getCurrentGame(games, now = Date.now()) {

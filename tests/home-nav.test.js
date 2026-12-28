@@ -110,6 +110,24 @@ test("a game is today's until six in the morning after it was started, whenever 
   assert.equal(home.getCurrentGame([game("a", at(10, 20).toISOString())], at(10, 21).getTime()), null, "no time of creation");
 });
 
+test("the day turns at six by the clock, also on the days when the clocks change", async (t) => {
+  const { home } = await loadHome(t);
+  const timeZone = process.env.TZ;
+  t.after(() => {
+    if (timeZone === undefined) delete process.env.TZ;
+    else process.env.TZ = timeZone;
+  });
+  process.env.TZ = "Australia/Sydney";
+  for (const [month, day, change] of [[3, 5, 1], [9, 4, -1]]) { // the clocks go back on 5 April 2026 and forward on 4 October
+    const at = (date, hour, minute = 0) => new Date(2026, month, date, hour, minute);
+    assert.equal((at(day, 6) - at(day, 0)) / 3600000, 6 + change, "the clocks do change in this night");
+    const isCurrent = (createdAt, now) => home.getCurrentGame([game("g", createdAt.toISOString(), { createdAt: createdAt.toISOString() })], now.getTime()) !== null;
+    assert.ok(isCurrent(at(day - 1, 20), at(day, 5, 59)), "still the evening's game just before six");
+    assert.ok(!isCurrent(at(day - 1, 20), at(day, 6)), "a new day at six");
+    assert.ok(isCurrent(at(day, 6), at(day, 23)), "a game started at six belongs to the new day");
+  }
+});
+
 test("with a game under way the page leads back into it; otherwise it starts with creating one", async (t) => {
   const { home, state } = await loadHome(t);
   global.window.scrollTo = () => {};
