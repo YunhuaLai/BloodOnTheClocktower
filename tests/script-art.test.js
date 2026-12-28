@@ -29,7 +29,8 @@ test("every picture belongs to a script, is a WebP and is not too big", () => {
     assert.ok(content.length < KILOBYTES[kind] * 1024, `${file} is ${Math.round(content.length / 1024)} KB`);
     total += content.length;
   }
-  assert.ok(total < 25 * 1024 * 1024, `${Math.round(total / 1024 / 1024)} MB together`);
+  // About 27 MB once the 64 published scripts have all four.
+  assert.ok(total < 32 * 1024 * 1024, `${Math.round(total / 1024 / 1024)} MB together`);
 });
 
 test("a script says which pictures it has, and one without any says nothing", () => {

@@ -56,6 +56,33 @@ test("说书人的旧对局：旧名字下的身份和每一夜记录读得出�
   assert.doesNotMatch(page.app.innerHTML, /formerNames/);
 });
 
+// 瞒天过海的 r050「热气球」换成了 r140「气球驾驶员」：编号和名字都变了，r050 的资料还在，只是没有板子用。
+test("瞒天过海的旧对局：热气球认成气球驾驶员，每一夜的记录都在，再记一夜也不丢", async (t) => {
+  const boards = read("scripts", new Set(["s008"]));
+  assert.ok(boards[0].roleIds.includes("r140") && !boards[0].roleIds.includes("r050"));
+  const known = read("roles", new Set([...boards[0].roleIds, "r050"]));
+  const seat = (phaseNumber, value) => ({ phaseType: "night", phaseNumber, targetEntries: [], resultEntries: [{ seat: value }] });
+  const page = await open(t, {
+    roles: known, scripts: boards, setup: { ...setup, scriptId: "s008", scriptName: "瞒天过海" },
+    seats: { 3: { trueRole: "热气球", claim: "热气球", roleInfo: { version: 3, roleId: "r050", records: [seat(1, "4"), seat(2, "5")] } } },
+  });
+  const actions = await page.load("notes/notes-player-actions.js");
+  const read3 = () => page.player(3).roleInfo.records.map((record) => [record.phaseNumber, record.resultEntries[0]?.seat]);
+  const { id } = page.player(3);
+  for (const tab of ["storyteller", "players"]) {
+    page.state.notes.ui.activeTab = tab;
+    actions.beginPlayerEdit(id);
+    assert.ok(actions.updatePlayerDraftRoleInfo(id, "result", 0, "seat", "6", { phaseType: "night", phaseNumber: 3 }), tab);
+    actions.persistPlayerDraft(id);
+    actions.finishPlayerEdit();
+    assert.equal(page.player(3).roleInfo.roleId, "r140", tab);
+    assert.deepEqual(read3(), [[1, "4"], [2, "5"], [3, "6"]], tab);
+  }
+  actions.updatePlayerField(id, "trueRole", "气球驾驶员");
+  actions.persistPlayerDraft(id);
+  assert.deepEqual(read3(), [[1, "4"], [2, "5"], [3, "6"]], "写成现在的名字也不清空");
+});
+
 test("夜间向导有他那一步；把真实身份换成现在的名字，记录还在，也不算新入场", async (t) => {
   const page = await open(t);
   const actions = await page.load("notes/notes-player-actions.js");

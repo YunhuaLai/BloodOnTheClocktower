@@ -21,7 +21,7 @@ ASSETS = Path(__file__).resolve().parent.parent / "frontend" / "assets"
 PICTURES = ASSETS / "scripts"
 THUMBS = PICTURES / "small"
 
-# 目录里的框是 13:5（catalog.css 的 .script-card-image），手机上宽约 150，宽屏 260–500，照片再裁掉上下。有横幅或剧名图的板子
+# 目录里的框是 13:5（catalog.css 的 .script-card-image），手机上宽约 150，宽屏 260–400，照片再裁掉上下。有横幅或剧名图的板子
 # 用不到这里的小图。宽屏上照片放大了一点，嫌糊就把尺寸改大再全部重做。
 SIZE = (288, 240)
 # 和重新缩小的一张平均每个像素差这么多，就是大图换过了。

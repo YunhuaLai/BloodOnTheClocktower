@@ -24,10 +24,13 @@
 | 导入官方 JSON | `npm run official:import -- <json或目录>` | `node scripts/manage-official-json.js import <json或目录>` |
 | 导出官方 JSON | `npm run official:export -- <scriptId或名称> <输出文件>` | `node scripts/manage-official-json.js export <scriptId或名称> <输出文件>` |
 | 缓存远程图片 | `npm run images:cache -- [参数]` | `node scripts/cache-library-images.js [参数]` |
-| 检查下载好的角色原图有没有做成图标（要有 Python 的 `Pillow`） | `npm run role-icons:check` | `python scripts/generate-role-icons.py` |
-| 把角色原图缩成角色页的图标（写入 `frontend/assets/roles/`；`--force` 连已有的一起重做） | `npm run role-icons:generate` | `python scripts/generate-role-icons.py --write` |
+| 列出已上架板子缺哪些大图、哪些角色没有图标（存成 `tmp/missing-images.md`） | `npm run images:audit` | `node scripts/audit-missing-images.js [--out=<文件>]` |
+| 检查拿到的新图做完没有：板子大图、角色图标、小图一起（要有 Python 的 `Pillow`） | `npm run images:check -- --source=<目录>` | `node scripts/generate-images.js --source=<目录>` |
+| 把新图全部做好，再构建资料，见「拿到新图以后怎么加」 | `npm run images:generate -- --source=<目录>` | `node scripts/generate-images.js --source=<目录> --write` |
+| 检查下载好的角色原图有没有做成图标（要有 Python 的 `Pillow`；`-- --source=<目录>` 指定原图在哪） | `npm run role-icons:check` | `python scripts/generate-role-icons.py` |
+| 把角色原图缩成角色页的图标（写入 `frontend/assets/roles/`；`--force` 连已有的一起重做，`--id=<编号>` 只看一个角色） | `npm run role-icons:generate` | `python scripts/generate-role-icons.py --write` |
 | 检查板子的大图有没有做完（要有 Python 的 `Pillow`；`-- --source=<目录>` 指定原图在哪） | `npm run script-art:check` | `python scripts/generate-script-art.py` |
-| 把板子的大图缩成页面用的大小（写入 `frontend/assets/scripts/art/`；`--force` 连已有的一起重做） | `npm run script-art:generate` | `python scripts/generate-script-art.py --write` |
+| 把板子的大图缩成页面用的大小（写入 `frontend/assets/scripts/art/`；`--force` 连已有的一起重做，`--id=<编号>` 只看一个板子） | `npm run script-art:generate` | `python scripts/generate-script-art.py --write` |
 | 检查应用图标是否需要重新生成 | `npm run icons:check` | `node scripts/generate-app-icons.js` |
 | 生成应用图标（PWA / apple-touch-icon / favicon，写入 `frontend/assets/icons/`） | `npm run icons:generate` | `node scripts/generate-app-icons.js --write` |
 | 检查板子配图的小图缺不缺、是不是旧的（要有 Python 的 `Pillow`） | `npm run thumbs:check` | `python scripts/generate-script-thumbs.py` |
@@ -164,7 +167,7 @@ npm run ability-review:audit -- --script=s001,s002,s003
 - `--host=<域名>`：只处理放在这个网站上的图片。
 - `--published`：只处理已上架的板子，和它们用到的角色（旅行者、传奇角色也算）。
 
-板子的图存在 `frontend/assets/scripts/`，文件名是 `<id>.<扩展名>`。有这个文件时页面用它，YAML 的 `image` 仍写原网址作出处，文件删掉就退回原网址。换图要先改 YAML 再加 `--force` 重新下载，忘了加会一直用旧图。加图、换图、删图之后都跑一次 `npm run thumbs:generate`，板子目录用的是 `small/` 里的小图。
+板子的图存在 `frontend/assets/scripts/`，文件名是 `<id>.<扩展名>`。有这个文件时页面用它，YAML 的 `image` 仍写原网址作出处，文件删掉就退回原网址。换图要先改 YAML 再加 `--force` 重新下载，忘了加会一直用旧图。加图、换图、删图之后都跑一次 `npm run thumbs:generate`：没有横幅和剧名图的板子，在目录和首页用的是 `small/` 里的小图。有大图的板子现在用不到自己的小图，但先留着，为什么、什么时候能删见 `docs/offline.md` 的「板子配图」。
 
 已上架板子的配图都存在本站。有几个用 `frontend/assets/` 下的公用照片（YAML 直接写 `/assets/…`），其余每个一张，分两种：
 
@@ -172,9 +175,31 @@ npm run ability-review:audit -- --script=s001,s002,s003
 - **剧本标志**（`.webp`，完整显示）：版权属于剧本作者或出版方，由维护者决定存放。从 YAML 的原网址下载后裁掉四周的透明边，缩到 900×600 以内，转成 WebP，没有改动图案。作者要求撤下时，删掉文件并把 YAML 的 `image` 换掉。
 - **专栏封面**：YAML 的 `image` 写着 `i0.hdslb.com` 的 18 张，是 B 站「钟楼剧本博物馆」（https://space.bilibili.com/44902471 ）给各个剧本做的封面，版权属于制作者或剧本作者，2026-12-28 由维护者决定存放。16:9 的缩到宽 900 存成 `.jpg`；`s005`、`s006`、`s008`、`s011` 是长条，铺满会裁掉剧名，所以存成 `.webp` 完整显示。撤下的做法和剧本标志一样。
 
-## 板子大图
+## 拿到新图以后怎么加
 
-`frontend/assets/scripts/art/` 里是板子的剧名、横幅、封面和角色表，由 `generate-script-art.py` 从原图缩小，不要手改。
+板子大图和角色图标都从原图缩小，原图不提交，缩好的要提交，不要手改。要有 Python 的 `Pillow`。
+
+1. `npm run images:audit`：列出还缺哪些，每一项写着该叫什么名字，角色另外写着在哪些板子里、YAML 里记的原图网址。同一份清单存在 `tmp/missing-images.md`。
+2. 按清单的名字放好。只认开头的编号，后面的名字给人看：
+
+   ```text
+   <目录>/板子大图/s027-群星弑元/1-剧名.png、2-封面.png、3-内容.png、4-横幅.jpg
+   <目录>/角色/r162-盲眼骑士.png
+   ```
+
+3. `npm run images:generate -- --source=<目录>`（例如 `--source="C:\血染钟楼图标"`）：做板子大图、角色的大小两张图标和板子配图的小图，再构建资料。已经有的不动，只补新的。先看会做什么，用 `images:check`。
+4. 新横幅在板子目录里会裁成 13:5，看一眼剧名有没有被切掉（见 `docs/offline.md` 的「板子配图」）；再跑 `npm run check`，把 `frontend/assets/` 里的新文件提交。
+
+**换图**不走上面这条，已经有的它不会重做。换掉原图以后单独重做这一个，再 `npm run build`：
+
+```bash
+npm run script-art:generate -- --source="<目录>/板子大图" --id=s001 --force
+npm run role-icons:generate -- --source="<目录>/角色" --id=r001 --force
+```
+
+### 板子大图
+
+`frontend/assets/scripts/art/` 里是板子的剧名、横幅、封面和角色表，由 `generate-script-art.py` 生成。
 
 | 原图 | 做成 | 最大尺寸 | 平均大小 |
 | --- | --- | --- | --- |
@@ -183,20 +208,19 @@ npm run ability-review:audit -- --script=s001,s002,s003
 | `3-内容` | `<id>-sheet.webp`（角色表，放大后小字要读得清） | 宽 1200 | 201 KB |
 | `4-横幅` | `<id>-banner.webp`，和目录用的 `<id>-banner-small.webp` | 宽 1080 / 560 | 68 / 24 KB |
 
-- **加图**：原图不提交。放在 `tmp/script-art/`，或用 `--source=<目录>` 指定；每个板子一个文件夹，名字以编号开头（`s001-暗流涌动`），里面是上表的四张，`.png` 或 `.jpg`，缺哪张就不做哪张。运行 `npm run script-art:generate -- --source=<目录>`，再 `npm run build`，资料里的 `art` 就写上有哪几张。
-- **换图**：换掉原图以后加 `--force --id=<编号>`，不加会一直用旧图。
-- **出处**：B 站「钟楼剧本博物馆」（https://space.bilibili.com/44902471 ）给各个剧本做的图，图上带着设计者的标记和水印（有的署的是别人，例如 `s016` 的「Lei & 摸鱼」），没有去掉。版权属于制作者或剧本作者，2026-12-28 由维护者决定存放，和上面的「专栏封面」一样。
-- **撤下**：删掉这个板子在 `art/` 里的文件，再 `npm run build`，页面就当作没有图。原图也要从原图目录里拿掉，不然下次生成又会补上。
+- **原图**：`.png`、`.jpg` 或 `.webp`，缺哪张就不做哪张。单独运行时默认从 `tmp/script-art/` 找，`--source` 指的是放着各个板子文件夹的那一层。资料里的 `art` 按文件在不在写，不用改 YAML。
+- **出处**：B 站「钟楼剧本博物馆」（https://space.bilibili.com/44902471 ）给各个剧本做的图，图上带着设计者的标记和水印（有的署的是别人，例如 `s016` 的「Lei & 摸鱼」），没有去掉。版权属于制作者或剧本作者，2026-12-28 由维护者决定存放，和上面的「专栏封面」一样。从别处来的图，在这里另写一条出处。
+- **撤下**：删掉这个板子在 `art/` 里的文件，再 `npm run build`，页面就当作没有大图，退回配图。原图也要从原图目录里拿掉，不然下次生成又会补上。
 
-## 角色图标
+### 角色图标
 
-角色页顶上的圆里和各个列表的名字前面显示角色的图标，只显示存在本站的，不引用外部图床；没有的写名字的首字。一个角色两张：`frontend/assets/roles/<id>.webp` 是角色页用的（192 像素以内），`frontend/assets/roles/small/<id>.webp` 是列表用的（96 像素以内，平均不到 3 KB）。
+角色页顶上的圆里和各个列表的名字前面显示角色的图标，只显示存在本站的，不引用外部图床；没有的写名字的首字。一个角色两张：`frontend/assets/roles/<id>.webp` 是角色页用的（192 像素以内），`frontend/assets/roles/small/<id>.webp` 是列表用的（96 像素以内，平均不到 3 KB），从大的那张缩小，由 `generate-role-icons.py` 生成。
 
-1. `npm run images:cache -- --kind=roles --published`：下载原图到 `tmp/role-images/`（不提交）。图床失效的会列为 `failed`。官方图标的文件名带 `_b`（善良）或 `_r`（邪恶）的是阵营反转时用的反色版，YAML 里要写不带后缀的那张。
-2. `npm run role-icons:generate`：裁掉四周的透明边，缩到 192 像素以内，写入 `frontend/assets/roles/`；再从这一张做小图标，写入 `small/`。两张都要提交。没有原图时只做小图标；`npm run role-icons:check` 会列出小图标缺哪些、哪些和大的对不上、哪些多余。换了原图加 `-- --force`，会全部重做。
-3. `npm run build`：资料里有图标的角色带上 `hasIcon`，页面靠它决定显示图标还是首字。
-
-YAML 的 `image` 仍写原网址作出处。图案的版权属于官方或剧本作者，2026-12-28 由维护者决定存放；作者要求撤下时，删掉两张再构建，页面就退回首字。
+- **原图**：要透明底，四周的透明边会裁掉。名字写 `r001.png` 或 `r001-洗衣妇.png` 都行。单独运行时默认从 `tmp/role-images/` 找；`npm run images:cache -- --kind=roles --published` 会从 YAML 的网址下载到那里，图床失效的列为 `failed`。
+- **检查**：`npm run role-icons:check` 会列出小图标缺哪些、哪些和大的对不上、哪些多余。有图标的角色在资料里带 `hasIcon`，按文件在不在算，和 YAML 的 `image` 写没写无关。
+- **反色版**：官方图标的文件名带 `_b`（善良）或 `_r`（邪恶）的是阵营反转时用的，YAML 里要写不带后缀的那张。
+- **出处**：YAML 的 `image` 写原网址；没有记、现在知道从哪来的，补上。图案的版权属于官方或剧本作者，2026-12-28 由维护者决定存放。
+- **撤下**：作者要求撤下时，删掉大小两张再 `npm run build`，页面就退回首字。原图也要从原图目录里拿掉。
 
 ## 内部模块
 

@@ -137,6 +137,15 @@ test("the list shows the abilities; the search (site-search.js) a short script l
   assert.equal(toggle.attributes["aria-pressed"], "false");
 });
 
+test("each name in the role index has its icon in front, inside the link", async (t) => {
+  const { state, indexes, elements } = await loadCatalog(t);
+  state.roles = [{ ...roles[0], hasIcon: true }, roles[1]];
+  indexes.renderRoles();
+  const html = elements.get("#roleGrid").innerHTML;
+  assert.match(html, /<a href="\/roles\/r1" data-link>\s*<img class="role-icon" src="\/assets\/roles\/small\/r1\.webp"[^>]*>\s*<h3>占卜师<\/h3>/);
+  assert.match(html, /<a href="\/roles\/r2" data-link>\s*<span class="script-image-missing role-icon"[^>]*>投<\/span>\s*<h3>投毒者<\/h3>/);
+});
+
 test("roles without script names, as /api/catalog sends them, look the names up in the scripts", async (t) => {
   const { state, indexes } = await loadCatalog(t);
   state.roles = roles.map(({ scriptNames, ...role }) => role);

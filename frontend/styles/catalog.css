@@ -171,7 +171,9 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
   width: min-content;
 }
 
+/* 13 号字：「显示全部」以后镇民有四位数，再大在 36 宽的色带里就断成两行。 */
 .band-count {
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 

@@ -28,6 +28,7 @@
 
 **修复**
 
+- 角色目录显示全部角色时，色带上镇民的人数不再断成两行。[#212](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/212)
 - 说书人收起座位、提前天亮、进入夜晚或「停止认领」时手快点了两下，第二下不会再碰到下面的「隐藏私密信息」、打开别人的座位，或者又重新开放认领。[#204](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/204)
 - 说书人撤回身份以后，「释放」不会移到手指下面；点开的座位正好没人认领了，会说明为什么关掉；在另一个标签页隐藏私密信息，这边写着的「他已经看过了」也会收起来。[#204](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/204)
 - 复盘导出的图片，字体和页面上的一样。[#204](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/204)
@@ -59,10 +60,12 @@
 
 **资料**
 
+- 瞒天过海里的「热气球」换成「气球驾驶员」，和别的板子是同一个角色，以前记的对局照样认得；瓦釜雷鸣、夜半狂欢、美愿成真的介绍里也改成这个名字。[#212](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/212)
 - 18 个共用同几张照片的板子换成了各自的封面，在目录里一眼分得清。[#207](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/207)
 
 **内部**
 
+- 加了缺图清单（还有 16 个板子的大图不全、86 个角色没有图标），拿到新图以后一条命令就能全部做好。[#212](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/212)
 - 49 个板子的剧名、横幅、封面和角色表大图存进本站（双重人格只有剧名），资料里写着每个板子有哪几张；页面还没有用上。[#208](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/208)
 - 对局存储和离线更新、登录和同步的两个浏览器检查脚本在新外观上重新能从头跑到尾。[#203](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/203)
 

@@ -3,6 +3,7 @@ const net = require("node:net");
 const path = require("node:path");
 const { loadLibraryData } = require("../backend/data/library");
 const { isRemoteImage } = require("../backend/data/image-assets");
+const { getPublishedRoleScripts, getPublishedScripts } = require("./lib/published-items");
 
 const ROOT_DIR = path.resolve(__dirname, "..");
 const FRONTEND_ASSETS_DIR = path.join(ROOT_DIR, "frontend", "assets");
@@ -126,11 +127,9 @@ function findCachedFile(directory, id) {
   return file ? path.join(directory, file.name) : "";
 }
 
-/** 已上架板子的编号，和它们用到的角色（旅行者、传奇角色也算）。 */
+/** 已上架板子的编号，和它们用到的角色。 */
 function getPublishedIds(data) {
-  const scripts = (data.scripts || []).filter((script) => (script.status || "published") === "published");
-  const lists = ["roleIds", "travellerIds", "fabledIds", "tokenIds"];
-  return new Set(scripts.flatMap((script) => [script.id, ...lists.flatMap((key) => script[key] || [])]));
+  return new Set([...getPublishedScripts(data).map((script) => script.id), ...getPublishedRoleScripts(data).keys()]);
 }
 
 function buildJobs(data, options) {

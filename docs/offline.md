@@ -45,9 +45,10 @@
 
 - `frontend/scripts/script-image.js`：板子配图。已上架板子的都存在本站：几个用 `frontend/assets/` 下的公用照片，其余每个一张，在 `frontend/assets/scripts/`（照片 `.jpg` 铺满，标志 `.webp` 完整显示，页面优先用它，见 `scripts/README.md` 的「图片缓存参数」），草稿板子的多是外部图床的链接，常失效；要显示配图时用 `renderScriptImage`，没有图或打不开时换成写着板名首字的色块
 - 目录和板子页的配图都带 `lazy`：手机上板子页的配图在「介绍」标签里，点开才下载
-- 板子目录和首页的三个板子都用 `renderScriptCardImage`：有横幅的放 `banner-small`，只有剧名图的放剧名图，两种都没有的（草稿、15 个已上架的、旧缓存里的资料）才放配图或首字，打不开时都换成首字。框一律是 13:5（`catalog.css` 的 `.script-card-image`），所以高矮一样，图来了也不跳；剧名图、标志和外站的图整个显示，垫 `--art-plate`
+- 板子目录和首页的三个板子都用 `renderScriptCardImage`：有横幅的放 `banner-small`，只有剧名图的放剧名图，两种都没有的（草稿、少数已上架的、旧缓存里的资料）才放配图或首字，打不开时都换成首字。框一律是 13:5（`catalog.css` 的 `.script-card-image`），所以高矮一样，图来了也不跳；剧名图、标志和外站的图整个显示，垫 `--art-plate`
 - 13:5 是照着 48 张横幅选的：长条左右各裁掉一成多，16:9 的上下各裁掉一成半，剧名都完整；窄到 2.2:1，长条上的剧名就切掉了。改比例或加了横幅，要把每一张都看一遍，`tests/wiki-styles.test.js` 只查留下多少
-- 没有大图的板子取 `frontend/assets/scripts/small/` 里的同名小图（平均 13 KB，大图 60 多 KB）。加了或换了配图要跑 `npm run thumbs:generate`，`tests/script-image-files.test.js` 会查缺不缺
+- 横幅和剧名图都没有的板子取 `frontend/assets/scripts/small/` 里的同名小图（平均 13 KB，大图 60 多 KB）。加了或换了配图要跑 `npm run thumbs:generate`，`tests/script-image-files.test.js` 会查缺不缺
+- 有横幅或剧名图的板子也留着小图（2026-12-28 时 61 张里有 51 张是这样，共 684 KB），因为还有这几处会去取：横幅上线前就开着的旧页面；拿到的资料里没有 `art` 的新页面（断网时用的旧缓存，和 `/api/catalog` 失败时退回的 `/api/bootstrap`）；应作者要求撤下大图的板子。取不到也只是换成首字，不会裂图。它们不进 SW 的安装，不拖慢任何页面。要删的话：等横幅上线满四周（2027-01-25 以后），`/api/bootstrap` 也不再当退路或者带上了 `art`，再把 `generate-script-thumbs.py` 和 `tests/script-image-files.test.js` 一起改成只管没有大图的板子；只删文件的话，下次生成又会补上，测试也会失败
 
 ### 剧名、横幅、封面、角色表
 
@@ -62,7 +63,7 @@
 ## 角色图标
 
 - 角色页顶上的圆由 `script-image.js` 的 `renderRoleToken` 画：有 `hasIcon` 的显示 `/assets/roles/<id>.webp`，没有的、打不开的写名字的首字。`hasIcon` 在 `backend/data/catalog.js` 里按文件在不在算出来，见 `docs/data-api.md`；没有图标的不引用外部图床
-- 列表里名字前面的由 `renderRoleIcon` 画，用 `/assets/roles/small/<id>.webp`（最长边 96，平均 2.8 KB；大的平均 12 KB，一屏几十个太重）。没有图标的、打不开的、旧缓存里没有 `hasIcon` 的，都是同样大小的圆，写名字的首字。圆的颜色从外面的 `data-type` 来，用它的地方要有
+- 列表里名字前面的由 `renderRoleIcon` 画，用 `/assets/roles/small/<id>.webp`（最长边 96，平均不到 3 KB；大的平均 12 KB，一屏几十个太重）。没有图标的、打不开的、旧缓存里没有 `hasIcon` 的，都是同样大小的圆，写名字的首字。圆的颜色从外面的 `data-type` 来，用它的地方要有
 - 图标的 `alt` 是空的，名字要写在旁边。大小只有两种：角色目录 40，其余 28（`catalog.css` 的 `.role-icon`），写死在样式里，图没来也占好地方
 - 都带 `loading="lazy"`；角色表、首夜、其他夜晚里是同一个地址，只下载一次，所以别处也要用小的这一张，不要混用大的
 - 图标打开过才进 SW 的资源缓存，安装时不下载；线上由 Vercel 直接下发（`build-vercel.js` 和 `vercel.json`）。怎么加、怎么换见 `scripts/README.md` 的「角色图标」

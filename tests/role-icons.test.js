@@ -19,14 +19,15 @@ const loading = Promise.all([import("../frontend/scripts/catalog-details.js"), i
   .then(([details, format, image]) => ({ ...details, ...format, ...image }));
 const viaJson = (value) => JSON.parse(JSON.stringify(value));
 
-test("every stored icon is a small WebP of a role whose YAML keeps the address it came from", () => {
-  // Written as one address, or as a list with one.
+test("every stored icon is a small WebP of a role, whose YAML does not give the icon itself as where it came from", () => {
+  // Written as one address, or as a list with one. Some have none, or a photo of this site that stands in for one.
   const sources = new Map(library.roles.map((role) => [role.id, String(role.image)]));
   assert.ok(files.length);
   for (const file of files) {
     const { name: id, ext } = path.parse(file);
     assert.equal(ext, ".webp", `${file}: npm run role-icons:generate makes these`);
-    assert.match(sources.get(id) || "", /^https?:\/\//, file);
+    assert.ok(sources.has(id), `${file}: no such role`);
+    assert.doesNotMatch(sources.get(id), /\/assets\/roles\//, file);
     const content = fs.readFileSync(path.join(directory, file));
     assert.equal(content.toString("latin1", 8, 12), "WEBP", file);
     assert.ok(content.length < 40 * 1024, `${file} is ${Math.round(content.length / 1024)} KB`);
@@ -77,6 +78,14 @@ test("the page learns which roles have an icon from the catalog, and from the an
   const token = getToken(role.id, merged);
   assert.doesNotMatch(token, /<img/);
   assert.match(token, /^<span class="role-token" aria-hidden="true">.<\/span>$/u);
+});
+
+test("an icon is shown whatever the YAML says about its source: nothing, a stand-in, or an address", () => {
+  const role = library.roles.find(({ id }) => id === "r001");
+  for (const image of [undefined, "", "/assets/clock-tower-night.jpg", "https://x.test/a.png"]) {
+    const { roles } = augmentEncyclopedia({ ...library, scripts: [], jinxes: [], roles: [{ ...role, image }, { ...role, id: "r000", image }] });
+    assert.deepEqual(roles.map(({ hasIcon }) => hasIcon), [true, undefined], String(image));
+  }
 });
 
 test("in a list: the small icon, or a circle of the same size with the first letter", async () => {

@@ -63,6 +63,17 @@ test("the lists' pictures have one shape, whatever comes, and it cuts no banner'
   }
 });
 
+test("a title, a logo and a picture from another site are shown whole: most of a draft's are its title", () => {
+  const whole = 'img.script-card-image:is(.script-image-logo, [src^="http"])';
+  assert.equal(getValue(whole, "object-fit"), "contain");
+  assert.equal(getValue(whole, "background"), "var(--art-plate)");
+});
+
+test("the number of a type fits the band also with four digits", () => {
+  const [band] = getValue(".band-group", "grid-template-columns").split(" ");
+  assert.ok(4 * 0.62 * px(getValue(".band-count", "font-size")) < px(band), "a bold digit is up to 0.62 of the size wide");
+});
+
 test("the icon of a role takes its place before it is there, and stands on a circle where the row has the colour of its type", () => {
   for (const [selector, size] of [[".role-icon", "28px"], [".role-row .role-icon", "40px"]]) {
     assert.deepEqual([getValue(selector, "width"), getValue(selector, "height")], [size, size], selector);
