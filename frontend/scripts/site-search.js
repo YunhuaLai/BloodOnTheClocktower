@@ -1,6 +1,6 @@
 // 搜索资料：宽屏页头和手机首页上的同一个搜索框，结果分角色、板子、术语三组，点了进详情页。
 // 目录资料压缩后还有三百多 KB，打开页面时不取，点进搜索框才取（loadBootstrapCatalog）。
-import { getRoleScriptSummary, getScriptStatusLabel, isPublishedScript, isRoleInPublishedScript, roleMatchesSearch, scriptMatchesSearch, termMatchesSearch } from "./catalog-indexes.js";
+import { getFormerNameNote, getRoleScriptSummary, getScriptStatusLabel, isPublishedScript, isRoleInPublishedScript, roleMatchesSearch, scriptMatchesSearch, termMatchesSearch } from "./catalog-indexes.js";
 import { loadBootstrapCatalog } from "./catalog-data.js";
 import { getRoleTypeLabel, getShownRoleType } from "./catalog-helpers.js";
 import { icon } from "./icons.js";
@@ -27,16 +27,17 @@ function rankName(names, query) {
   return folded.some((name) => name.includes(query)) ? 2 : 3;
 }
 
-// 一模一样的最前；然后名字里有的，再是别处有的。同一档里先列已上架的：资料大多是草稿板子。
+// 一模一样的最前；然后名字里有的，再是别处有的。同一档里先列已上架的：资料大多是草稿板子。一样准的，现在叫这个名字的在前。
 const compareHits = (left, right) =>
-  left.tier - right.tier || Number(right.published) - Number(left.published) || left.rank - right.rank;
+  left.tier - right.tier || Number(right.published) - Number(left.published) || left.rank - right.rank ||
+  Number(Boolean(left.note)) - Number(Boolean(right.note));
 
-function findIn(items, { matches, names, isPublished = () => true, describe }, query, text) {
+function findIn(items, { matches, names, isPublished = () => true, note = () => "", describe }, query, text) {
   return items
     .filter((item) => matches(item, text))
     .map((item) => {
       const rank = rankName(names(item), query);
-      return { item, rank, tier: rank && (rank < 3 ? 1 : 2), published: isPublished(item), describe };
+      return { item, rank, tier: rank && (rank < 3 ? 1 : 2), published: isPublished(item), note: note(item, text), describe };
     })
     .sort(compareHits);
 }
@@ -50,9 +51,11 @@ const GROUPS = [
     label: "角色",
     unit: "个角色",
     matches: roleMatchesSearch,
-    names: (role) => [role.name, role.englishName, role.en],
+    names: (role) => [role.name, role.englishName, role.en, ...(role.formerNames || [])],
     isPublished: (role) => isRoleInPublishedScript(role),
-    describe: (role) => `${typeTag(role)} · ${escapeHtml(getRoleScriptSummary(role))}`,
+    note: getFormerNameNote,
+    // 原名写在板子前面：板子名长，一行写不下时截掉的是板子。
+    describe: (role, note) => [typeTag(role), ...[note, getRoleScriptSummary(role)].filter(Boolean).map(escapeHtml)].join(" · "),
   },
   {
     kind: "scripts",
@@ -105,8 +108,8 @@ export function takeDirectorySearch({ pathname, hash }) {
 function renderGroup({ kind, label, unit, hits, showAll = false }, text) {
   const shown = showAll ? hits : hits.slice(0, SHOWN_PER_GROUP);
   const rows = shown.map(
-    ({ item, describe }) => `
-      <li${kind === "roles" ? ` data-type="${escapeHtml(getShownRoleType(item))}"` : ""}><a href="${escapeHtml(detailPath(kind, item.id))}" data-link><strong>${kind === "roles" ? renderRoleIcon(item) : ""}${escapeHtml(item.name)}</strong><span>${describe(item)}</span></a></li>`,
+    ({ item, note, describe }) => `
+      <li${kind === "roles" ? ` data-type="${escapeHtml(getShownRoleType(item))}"` : ""}><a href="${escapeHtml(detailPath(kind, item.id))}" data-link><strong>${kind === "roles" ? renderRoleIcon(item) : ""}${escapeHtml(item.name)}</strong><span>${describe(item, note)}</span></a></li>`,
   );
   return `
     <p class="site-search-group" aria-hidden="true">${label}</p>

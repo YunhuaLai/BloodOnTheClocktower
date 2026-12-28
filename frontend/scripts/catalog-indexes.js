@@ -381,11 +381,26 @@ export function roleMatchesSearch(role, query) {
     getRoleTypeLabel(role),
     getRoleAbilityText(role),
     role.keywords,
+    ...getFormerNames(role),
   ]
     .join(" ")
     .toLowerCase();
 
   return haystack.includes(query.toLowerCase());
+}
+
+// Catalog data of an older version, which may still come from this browser's cache, has none.
+const getFormerNames = (role) => (Array.isArray(role.formerNames) ? role.formerNames : []);
+
+/**
+ * "原名 热气球" when the search finds the role by a name it had before and not by the present one, "" otherwise: the
+ * result would look like a mistake without it. No other page shows former names.
+ */
+export function getFormerNameNote(role, query) {
+  const text = query.trim().toLowerCase();
+  const has = (name) => String(name || "").toLowerCase().includes(text);
+  const former = text && !has(role.name) && getFormerNames(role).find(has);
+  return former ? `原名 ${former}` : "";
 }
 
 // The bootstrap catalog carries the full ability text; `summary` only exists on older / detail payloads.
@@ -476,11 +491,11 @@ export function renderRoles() {
 
   const favorites = readFavorites();
   roleGrid.innerHTML = roleTypeOrder
-    .map((type) => renderRoleGroup(type, visibleRoles.filter((role) => getShownRoleType(role) === type), favorites))
+    .map((type) => renderRoleGroup(type, visibleRoles.filter((role) => getShownRoleType(role) === type), favorites, query))
     .join("");
 }
 
-function renderRoleGroup(type, roles, favorites) {
+function renderRoleGroup(type, roles, favorites, query) {
   if (!roles.length) {
     return "";
   }
@@ -490,18 +505,19 @@ function renderRoleGroup(type, roles, favorites) {
     type,
     count: roles.length,
     name: "roles",
-    body: `<ul class="entry-rows">${shown.map((role) => renderRoleRow(role, favorites)).join("")}</ul>${
+    body: `<ul class="entry-rows">${shown.map((role) => renderRoleRow(role, favorites, query)).join("")}</ul>${
       rest ? renderMoreButton("more-roles", `继续显示${typeLabels[type]}（还有 ${rest} 个）`, ` data-type="${type}"`) : ""
     }`,
   });
 }
 
-function renderRoleRow(role, favorites) {
+function renderRoleRow(role, favorites, query) {
+  const note = getFormerNameNote(role, query);
   return `
     <li class="entry-row role-row">
       <a href="${escapeHtml(detailPath("roles", role.id))}" data-link>
         ${renderRoleIcon(role)}
-        <h3>${escapeHtml(role.name)}</h3>
+        <h3>${escapeHtml(role.name)}${note ? ` <small>${escapeHtml(note)}</small>` : ""}</h3>
         <p>${escapeHtml(getRoleAbilityText(role))}</p>
       </a>
       ${renderFavoriteButton("role", role, favorites)}

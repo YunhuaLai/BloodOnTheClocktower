@@ -117,6 +117,22 @@ test("role search finds English names, with or without the hyphen", async (t) =>
   }
 });
 
+test("role search finds a role by a former name and says so; nothing else shows the former name", async (t) => {
+  const { state, indexes, elements } = await loadCatalog(t);
+  state.roles = [{ ...roles[0], name: "气球驾驶员", formerNames: ["<热气球>"] }, roles[1]];
+  const search = (query) => {
+    elements.get("#searchInput").value = query;
+    indexes.renderRoles();
+    return elements.get("#roleGrid").innerHTML;
+  };
+  assert.match(search("热气球"), /<h3>气球驾驶员 <small>原名 &lt;热气球&gt;<\/small><\/h3>/);
+  for (const query of ["", "气球驾驶员", "占", "气球", "暗流涌动"]) {
+    const html = search(query);
+    assert.doesNotMatch(html, /原名|热气球/, query);
+  }
+  assert.match(search("气球"), /<h3>气球驾驶员<\/h3>/);
+});
+
 test("the list shows the abilities; the search (site-search.js) a short script line with published scripts first", async (t) => {
   const { indexes, elements } = await loadCatalog(t);
 

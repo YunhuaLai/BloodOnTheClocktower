@@ -27,7 +27,8 @@ function summarizeRole(role) {
     englishName: role.englishName,
     name: role.name,
     // Saved games hold names: a renamed role is also found by these (frontend/scripts/deduction/role-names.js). In the
-    // catalog, not the details, because 组队 and 我的 read saved games with the catalog alone. No page shows them.
+    // catalog, not the details, because 组队 and 我的 read saved games with the catalog alone. Only a search by one of them
+    // shows it (getFormerNameNote in catalog-indexes.js).
     formerNames: role.formerNames,
     en: role.en,
     type: role.type,

@@ -83,6 +83,78 @@ test("瞒天过海的旧对局：热气球认成气球驾驶员，每一夜的�
   assert.deepEqual(read3(), [[1, "4"], [2, "5"], [3, "6"]], "写成现在的名字也不清空");
 });
 
+// 换资料前开的一局：向导里每一步的键、说书人记的技能都写着那时的编号 r050。
+async function openHoax(t) {
+  const [board] = read("scripts", new Set(["s008"]));
+  const before = JSON.parse(JSON.stringify(board).replaceAll('"r140"', '"r050"'));
+  const known = read("roles", new Set([...board.roleIds, "r050"]));
+  const page = await open(t, {
+    roles: known.map(({ formerNames, ...role }) => role), scripts: [before], phase: { phaseType: "night", phaseNumber: 1 },
+    setup: { ...setup, scriptId: "s008", scriptName: "瞒天过海" }, seats: { 3: "热气球", 4: "贵族" },
+  });
+  const { getInitialIdentities, getFormerRoles } = await page.load("notes/notes-storyteller-identity.js");
+  return {
+    page,
+    confirm(name) { page.goTo(name); page.tap("guide-done"); },
+    // 像重新打开页面一样：资料换成现在的，对局从存档里读。
+    update() {
+      Object.assign(page.state, { roles: structuredClone(known), scripts: [structuredClone(board)] });
+      const game = page.notes.normalizeGame(JSON.parse(JSON.stringify(page.current())), 0);
+      Object.assign(page.state.notes, { games: [game], activeGameId: game.id });
+      page.render();
+    },
+    initial: () => getInitialIdentities(page.current()).get(page.player(3).id),
+    former: () => getFormerRoles(page.current()).map(({ id }) => id),
+  };
+}
+
+test("赛后结算：角色换过编号，首夜记着旧编号的人仍是同一个角色", async (t) => {
+  const { page, confirm, update, initial, former } = await openHoax(t);
+  confirm("热气球");
+  const key = JSON.stringify([page.player(3).id, "r050"]);
+  assert.equal(page.nights()[1].steps[key].status, "done");
+  const before = initial();
+  assert.deepEqual(before, { role: "热气球", alignment: "good" });
+
+  update();
+  const stored = JSON.stringify(page.current());
+  assert.deepEqual(initial(), before);
+  assert.deepEqual(former(), []);
+  assert.equal(JSON.stringify(page.current()), stored, "只是读，存着的编号不改");
+
+  // 换资料以后又记了一夜，写的是新编号；身份也写成了现在的名字。
+  Object.assign(page.current(), { phaseNumber: 2 });
+  page.render();
+  confirm("气球驾驶员");
+  assert.ok(page.nights()[2].steps[JSON.stringify([page.player(3).id, "r140"])]);
+  assert.deepEqual(initial(), before);
+  page.player(3).trueRole = "气球驾驶员";
+  assert.deepEqual(initial(), { role: "气球驾驶员", alignment: "good" });
+});
+
+test("赛后结算：技能记录里的旧编号也一样；真换过角色的仍算换过，写的是现在的名字", async (t) => {
+  const { page, update, initial, former } = await openHoax(t);
+  const actions = await page.load("notes/notes-player-actions.js");
+  const { id } = page.player(3);
+  actions.beginPlayerEdit(id);
+  assert.ok(actions.updatePlayerDraftRoleInfo(id, "result", 0, "seat", "4", { phaseType: "night", phaseNumber: 1 }));
+  actions.persistPlayerDraft(id);
+  actions.finishPlayerEdit();
+  delete page.current().storyteller.nights;
+  update();
+  const items = page.current().dayRecords.flatMap((day) => day.abilityRecords);
+  assert.deepEqual(items.map(({ roleId, source }) => [roleId, source]), [["r050", "storyteller"]]);
+  assert.deepEqual(initial(), { role: "热气球", alignment: "good" });
+
+  // 第 2 夜变成了别的角色：开局是谁由首夜的记录说。
+  Object.assign(page.player(3), { trueRole: "洗脑师", trueAlignment: "evil", newRoleNight: 2 });
+  assert.deepEqual(former(), ["r140"]);
+  assert.deepEqual(initial(), { role: "气球驾驶员", alignment: "good" });
+  // 查不到是什么时候换的，就不猜。
+  delete page.player(3).newRoleNight;
+  assert.deepEqual(initial(), { role: "", alignment: "" });
+});
+
 test("夜间向导有他那一步；把真实身份换成现在的名字，记录还在，也不算新入场", async (t) => {
   const page = await open(t);
   const actions = await page.load("notes/notes-player-actions.js");

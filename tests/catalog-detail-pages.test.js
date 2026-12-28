@@ -311,3 +311,28 @@ test("opened from a link or from the index, a page is the same", async () => {
   assert.ok(withJinx.size > 100);
   withJinx.forEach((id) => same("roles", dataIndexes.rolesById.get(id), data, dataIndexes, full));
 });
+
+test("the page of a role that no script has any more points to the one that took its place", async () => {
+  const { buildDetailPage } = await loading;
+  const role = (id, name, more) => ({ id, name, type: "townsfolk", ability: "能力。", abilityData: {}, ...more });
+  const pagesOf = async (id, scripts, others) => {
+    const data = augmentEncyclopedia({ scripts, roles: [role("r1", "热气球"), ...others], jinxes: [], terms: [] });
+    const dataIndexes = { rolesById: new Map(data.roles.map((item) => [item.id, item])), scriptsById: new Map(data.scripts.map((item) => [item.id, item])) };
+    const own = getOwnCatalog("roles", data.roles.find((item) => item.id === id), data, dataIndexes);
+    const pages = [data, await getFullCatalog(data), own].map((catalog) => buildDetailPage("roles", id, catalog));
+    pages.forEach((page) => assert.equal(page.html, pages[0].html, "the same from the server, the catalog and one request"));
+    return pages[0];
+  };
+  const board = (roleIds, status = "published") => ({ id: "s1", name: "板子", status, roleIds });
+  const renamed = role("r2", "气球驾驶员", { formerNames: ["热气球"] });
+  const link = /已换成<\/h2>[\s\S]*href="\/roles\/r2"[\s\S]*气球驾驶员[\s\S]*未归属板子/;
+
+  const page = await pagesOf("r1", [board(["r2"])], [renamed]);
+  assert.match(page.html, link);
+  assert.equal(page.meta.noindex, true);
+  assert.doesNotMatch((await pagesOf("r2", [board(["r2"])], [renamed])).html, /已换成|热气球/, "the new one does not say its former name");
+  // A role of a script, even a draft, is one of its own; and what only drafts have has not taken anybody's place.
+  assert.doesNotMatch((await pagesOf("r1", [board(["r2"]), { ...board(["r1"], "draft"), id: "s2" }], [renamed])).html, /已换成/);
+  assert.doesNotMatch((await pagesOf("r1", [board(["r2"], "draft")], [renamed])).html, /已换成/);
+  assert.doesNotMatch((await pagesOf("r1", [board(["r2"])], [role("r2", "热气球")])).html, /已换成/, "only the same name");
+});

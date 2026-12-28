@@ -879,7 +879,7 @@ html:has(.script-page) {
     margin-bottom: -6px;
   }
 
-  /* 竖版的封面铺满宽度有一屏高，难度和介绍就看不到了。 */
+  /* 竖版的封面铺满宽度有一屏高，下面的介绍就看不到了。 */
   .detail-image.script-cover {
     width: min(64%, 300px);
     margin: 16px auto 0;

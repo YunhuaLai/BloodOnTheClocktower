@@ -575,7 +575,7 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
   background: var(--surface-3);
 }
 
-/* 板子目录的一行：图、名字，下面是难度和一句介绍。宽屏上是一张卡片，图在上面。 */
+/* 板子目录的一行：图、名字，下面是一句介绍。宽屏上是一张卡片，图在上面。 */
 .script-rows {
   margin: 0;
   padding: 0;

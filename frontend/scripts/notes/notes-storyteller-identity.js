@@ -14,12 +14,21 @@ import { getStepKey } from "./notes-storyteller-guide-steps.js";
 //   players[].newRoleNight         第一夜以后换上现在这个角色时，写着换上后的第一个夜晚（notes-player-actions.js 的 markNewRole）
 //
 // 都查不到、又有换过的痕迹时就是不知道：这里返回空，不猜。
+//
+// 前两种写的是当时的编号。资料后来换过编号的（瞒天过海的 r050「热气球」换成 r140「气球驾驶员」），要先认成本局现在的那个角色
+// 再比，不然没换过角色的人也像是换过；认的办法和真实身份一样（findGameRole）。只在读的时候认，存着的不改。
 
-/** The ids of the characters recorded for each player: { [player id]: { all: Set, first: Set } }, `first` on night 1. */
+/** The ids, as they are now, of the characters recorded for each player: { [player id]: { all: Set, first: Set } }, `first` on night 1. */
 function readRecordedRoles(game) {
   const recorded = Object.fromEntries(game.players.map(({ id }) => [id, { all: new Set(), first: new Set() }]));
-  const add = (playerId, roleId, isFirstNight) => {
-    if (!roleId || !recorded[playerId]) return;
+  const known = new Map();
+  const getPresentId = (id) => {
+    if (!known.has(id)) known.set(id, getRoleByLooseName(getRoleById(id)?.name, game)?.id || id);
+    return known.get(id);
+  };
+  const add = (playerId, savedId, isFirstNight) => {
+    if (!savedId || !recorded[playerId]) return;
+    const roleId = getPresentId(savedId);
     recorded[playerId].all.add(roleId);
     if (isFirstNight) recorded[playerId].first.add(roleId);
   };
