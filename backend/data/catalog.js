@@ -1,4 +1,4 @@
-const { findScriptArt, readBannerSize, withResolvedImage } = require("./image-assets");
+const { findCachedImage, findScriptArt, readBannerSize, withResolvedImage } = require("./image-assets");
 
 const ROLE_TYPES = {
   townsfolk: "镇民",
@@ -88,8 +88,9 @@ function normalizeRole(rawRole, context) {
     ability: corrected.ability || corrected.summary,
   }, "roles");
   // The pages show the icon of a role only when it is stored here (scripts/generate-role-icons.py). The addresses of the big
-  // one and the small one follow from the id, so this is all the browser is sent.
-  if (normalized.image.startsWith("/assets/roles/")) normalized.hasIcon = true;
+  // one and the small one follow from the id, so this is all the browser is sent. Asked of the files, not of `image`: some
+  // roles have no address there, or a photo that stands in for one.
+  if (findCachedImage("roles", corrected.id)) normalized.hasIcon = true;
   const detail = corrected.detail ? replaceTerms(corrected.detail, context.termReplacements) : null;
 
   // Only the overview and the ability are filled in. playTips, storytellerTips and commonMistakes are there when the

@@ -2,7 +2,7 @@
 """板子的大图：把每个板子的剧名、封面、角色表、横幅四张原图缩成页面用的大小。
 
 原图不提交，放在 tmp/script-art/，或用 --source 指定别的目录。每个板子一个文件夹，名字以编号开头（s001-暗流涌动），
-里面是 1-剧名、2-封面、3-内容、4-横幅，.png 或 .jpg，缺哪张就不做哪张。
+里面是 1-剧名、2-封面、3-内容、4-横幅，.png、.jpg 或 .webp，缺哪张就不做哪张。
 写入 frontend/assets/scripts/art/<编号>-<种类>.webp。都要提交，不要手改。
 
 用法（在仓库根目录）：
@@ -90,6 +90,7 @@ def list_jobs(originals, only, force):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="板子的大图")
     parser.add_argument("--source", type=Path, default=ORIGINALS, help="原图所在的目录，默认 tmp/script-art/")
     parser.add_argument("--id", help="只处理这个板子")
@@ -98,6 +99,12 @@ def main():
     options = parser.parse_args()
     if not options.source.is_dir():
         sys.exit(f"没有这个目录：{options.source}。用 --source=<目录> 指定原图在哪")
+
+    # 写错编号时，下面会数出「还没做的 0 张」，看着像做完了。
+    if options.id and not any(LIBRARY.glob(f"{options.id}-*.yaml")):
+        sys.exit(f"没有 {options.id} 这个板子")
+    if options.id and not any(path.is_dir() for path in options.source.glob(f"{options.id}-*")):
+        sys.exit(f"{options.source} 里没有 {options.id} 的文件夹")
 
     jobs = list_jobs(options.source, options.id, options.force)
     waiting = sum(len(targets) for _, targets in jobs)

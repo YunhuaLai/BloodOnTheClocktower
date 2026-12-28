@@ -13,26 +13,26 @@ const viaJson = (value) => JSON.parse(JSON.stringify(value));
 
 const library = augmentEncyclopedia({
   scripts: [
-    { id: "s001", name: "上架板子", status: "published", roleIds: ["r001", "r002", "r004", "r005"] },
-    { id: "s002", name: "草稿板子", status: "draft", roleIds: ["r001", "r003"] },
+    { id: "s001", name: "上架板子", status: "published", roleIds: ["r9901", "r9902", "r9904", "r9905"] },
+    { id: "s002", name: "草稿板子", status: "draft", roleIds: ["r9901", "r9903"] },
   ],
   roles: [
     {
-      id: "r001", name: "占卜师", englishName: "fortune-teller", type: "townsfolk", ability: "每个夜晚，你要选择两名玩家。",
+      id: "r9901", name: "占卜师", englishName: "fortune-teller", type: "townsfolk", ability: "每个夜晚，你要选择两名玩家。",
       firstNightReminder: "唤醒占卜师。", otherNightReminder: "唤醒<b>占卜师</b>。", abilityData: { timing: "eachNight" },
     },
-    { id: "r002", name: "小恶魔", englishName: "imp", type: "demon", ability: "杀人。", abilityData: {} },
-    { id: "r003", name: "草稿爪牙", englishName: "xitele111", type: "minion", ability: "作恶。", firstNightReminder: "1", abilityData: {} },
-    { id: "r004", name: "士兵", englishName: "soldier", type: "townsfolk", ability: "恶魔的负面能力对你无效。", abilityData: {} },
+    { id: "r9902", name: "小恶魔", englishName: "imp", type: "demon", ability: "杀人。", abilityData: {} },
+    { id: "r9903", name: "草稿爪牙", englishName: "xitele111", type: "minion", ability: "作恶。", firstNightReminder: "1", abilityData: {} },
+    { id: "r9904", name: "士兵", englishName: "soldier", type: "townsfolk", ability: "恶魔的负面能力对你无效。", abilityData: {} },
     {
-      id: "r005", name: "有讲解的", englishName: "saint", type: "outsider", ability: "能力。", keywords: "中毒 死亡", abilityData: {},
-      detail: { playTips: ["自己写的玩法。"], commonMistakes: ["自己写的误区。"], relatedRoleIds: ["r002"] },
+      id: "r9905", name: "有讲解的", englishName: "saint", type: "outsider", ability: "能力。", keywords: "中毒 死亡", abilityData: {},
+      detail: { playTips: ["自己写的玩法。"], commonMistakes: ["自己写的误区。"], relatedRoleIds: ["r9902"] },
     },
   ],
   jinxes: [
-    { id: "j001", name: "占卜师&小恶魔", roleIds: ["r001", "r002"], rule: "都在上架板子里的相克。" },
-    { id: "j002", name: "占卜师&草稿爪牙", roleIds: ["r001", "r003"], rule: "对方只在<草稿>里的相克。" },
-    { id: "j003", name: "单独一条", roleIds: ["r002"], rule: "只说小恶魔自己。" },
+    { id: "j001", name: "占卜师&小恶魔", roleIds: ["r9901", "r9902"], rule: "都在上架板子里的相克。" },
+    { id: "j002", name: "占卜师&草稿爪牙", roleIds: ["r9901", "r9903"], rule: "对方只在<草稿>里的相克。" },
+    { id: "j003", name: "单独一条", roleIds: ["r9902"], rule: "只说小恶魔自己。" },
   ],
   terms: [],
 });
@@ -71,43 +71,43 @@ function getPanel(html, name) {
 const getIntroHeadings = (html) => [...getPanel(html, "intro").matchAll(/<h3>([^<]*)<\/h3>/g)].map((match) => match[1]);
 
 test("the ability comes right after the name, before everything else", async () => {
-  const html = await getPage("roles", "r001");
+  const html = await getPage("roles", "r9901");
   const order = ["<h1>占卜师</h1>", "Fortune Teller", "每个夜晚，你要选择两名玩家。", "夜晚行动", "相克规则", "在 2 个板子里"];
   const positions = order.map((text) => html.indexOf(text));
   assert.ok(positions.every((position) => position > 0), String(positions));
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
   assert.match(html, /<span class="role-english-name" lang="en">Fortune Teller<\/span>/);
-  assert.doesNotMatch(await getPage("roles", "r003"), /role-english-name|xitele/i);
+  assert.doesNotMatch(await getPage("roles", "r9903"), /role-english-name|xitele/i);
 });
 
 test("a role without texts of its own gets no advice, and nothing empty", async () => {
-  for (const id of ["r001", "r002", "r003", "r004"]) {
+  for (const id of ["r9901", "r9902", "r9903", "r9904"]) {
     assert.doesNotMatch(await getPage("roles", id), /玩家玩法提示|说书人注意|常见误区|关键词|关联角色|暂无|无关/, id);
   }
   assert.deepEqual(Object.keys(library.roles[0].detail).sort(), ["abilitySummary", "overview", "relatedRoleIds"]);
 
-  const plain = await getPage("roles", "r004");
+  const plain = await getPage("roles", "r9904");
   assert.deepEqual(headings(plain), []);
   assert.doesNotMatch(plain, /<(section|aside|ul|div)[^>]*>\s*<\/\1>/, "nor a frame around nothing");
 });
 
 test("what a role's own YAML says is shown", async () => {
-  const html = await getPage("roles", "r005");
+  const html = await getPage("roles", "r9905");
   assert.deepEqual(headings(html), ["玩家玩法提示", "常见误区"], "and 说书人注意, which it does not have, is not filled up");
   assert.match(html, /自己写的玩法。[\s\S]*自己写的误区。/);
-  assert.match(html, /关键词[\s\S]*中毒[\s\S]*关联角色[\s\S]*href="\/roles\/r002"/);
+  assert.match(html, /关键词[\s\S]*中毒[\s\S]*关联角色[\s\S]*href="\/roles\/r9902"/);
 });
 
 test("a role page does not repeat its type and scripts in a sentence; an overview of its own is shown", async () => {
   const { buildDetailPage } = await loading;
-  for (const id of ["r001", "r002", "r003", "r004", "r005"]) {
+  for (const id of ["r9901", "r9902", "r9903", "r9904", "r9905"]) {
     assert.doesNotMatch(await getPage("roles", id), /class="lead"|detail-tags/, id);
   }
   const catalog = await getFullCatalog();
-  assert.match(buildDetailPage("roles", "r001", catalog).meta.description, /^占卜师是《上架板子》/, "search engines still get it");
+  assert.match(buildDetailPage("roles", "r9901", catalog).meta.description, /^占卜师是《上架板子》/, "search engines still get it");
 
-  const roles = catalog.roles.map((role) => (role.id === "r001" ? { ...role, detail: { ...role.detail, overview: "自己写的介绍。" } } : role));
-  assert.match(buildDetailPage("roles", "r001", { ...catalog, roles }).html, /<p class="lead">自己写的介绍。<\/p>/);
+  const roles = catalog.roles.map((role) => (role.id === "r9901" ? { ...role, detail: { ...role.detail, overview: "自己写的介绍。" } } : role));
+  assert.match(buildDetailPage("roles", "r9901", { ...catalog, roles }).html, /<p class="lead">自己写的介绍。<\/p>/);
 });
 
 test("a script page only shows what is written about the script, and nothing made up", async () => {
@@ -151,8 +151,8 @@ test("the roles of a script are links to their pages, with the ability folded un
   const panel = getPanel(await getPage("scripts", "s001"), "roles");
   assert.deepEqual([...panel.matchAll(/<span class="band-label">([^<]+)<\/span> <span class="band-count">(\d+)<\/span>/g)].map(([, label, count]) => [label, count]),
     [["镇民", "2"], ["外来者", "1"], ["恶魔", "1"]]);
-  assert.match(panel, /<a href="\/roles\/r001" data-role-name="r001" aria-expanded="false" aria-controls="role-box-r001"><span class="script-image-missing role-icon" aria-hidden="true">占<\/span>占卜师<\/a>/);
-  assert.match(panel, /<li class="role-box" id="role-box-r001" hidden><p>每个夜晚，你要选择两名玩家。<\/p><a href="\/roles\/r001" data-link>查看角色详情<\/a><\/li>/);
+  assert.match(panel, /<a href="\/roles\/r9901" data-role-name="r9901" aria-expanded="false" aria-controls="role-box-r9901"><span class="script-image-missing role-icon" aria-hidden="true">占<\/span>占卜师<\/a>/);
+  assert.match(panel, /<li class="role-box" id="role-box-r9901" hidden><p>每个夜晚，你要选择两名玩家。<\/p><a href="\/roles\/r9901" data-link>查看角色详情<\/a><\/li>/);
 });
 
 test("a script without roles says so; the number of roles is the number of names, in every script there is", async () => {
@@ -176,22 +176,22 @@ test("a script without roles says so; the number of roles is the number of names
 test("the few travellers of another type are shown as travellers", async () => {
   const { buildDetailPage } = await loading;
   const catalog = await getFullCatalog();
-  const roles = catalog.roles.map((role) => (role.id === "r003" ? { ...role, type: "traveller2" } : role));
-  const scripts = catalog.scripts.map((script) => (script.id === "s002" ? { ...script, nightOrder: { first: ["r003"], other: [] } } : script));
+  const roles = catalog.roles.map((role) => (role.id === "r9903" ? { ...role, type: "traveller2" } : role));
+  const scripts = catalog.scripts.map((script) => (script.id === "s002" ? { ...script, nightOrder: { first: ["r9903"], other: [] } } : script));
   const { html, meta } = buildDetailPage("scripts", "s002", { ...catalog, roles, scripts });
-  assert.match(getPanel(html, "roles"), /<span class="band-label">旅行者<\/span> <span class="band-count">1<\/span>[\s\S]*data-role-name="r003"/);
+  assert.match(getPanel(html, "roles"), /<span class="band-label">旅行者<\/span> <span class="band-count">1<\/span>[\s\S]*data-role-name="r9903"/);
   assert.match(getPanel(html, "first"), /<li data-type="traveller">[\s\S]*<span class="visually-hidden">旅行者<\/span>/);
   assert.match(meta.description, /收录 2 个角色：1 镇民 \/ 1 旅行者。/);
 
-  const role = buildDetailPage("roles", "r003", { ...catalog, roles }).html;
+  const role = buildDetailPage("roles", "r9903", { ...catalog, roles }).html;
   assert.match(role, /<article class="detail role-page" data-type="traveller">[\s\S]*<b>旅行者<\/b>/);
-  assert.match(buildDetailPage("roles", "r001", { ...catalog, roles }).html, /href="\/roles\/r003" data-link data-type="traveller"/);
+  assert.match(buildDetailPage("roles", "r9901", { ...catalog, roles }).html, /href="\/roles\/r9903" data-link data-type="traveller"/);
   assert.doesNotMatch(html + role, /traveller2/);
 });
 
 test("the night order says what the storyteller does, where that is known", async () => {
   const { buildDetailPage, readCollections } = await loading;
-  const nightOrder = { first: ["r002", "r001", "r003"], other: ["r001"] };
+  const nightOrder = { first: ["r9902", "r9901", "r9903"], other: ["r9901"] };
   const withOrder = (catalog, extra) => ({ ...catalog, scripts: catalog.scripts.map((script) => (script.id === "s001" ? { ...script, nightOrder, ...extra } : script)) });
   const rowsOf = (html, night) => [...getPanel(html, night).matchAll(/<li data-type="(\w+)">([\s\S]*?)<\/li>/g)].map(([, type, row]) => ({
     type,
@@ -223,16 +223,16 @@ test("the night order says what the storyteller does, where that is known", asyn
 test("long lists are folded: the scripts of a role after 8, the jinxes of a script after 12", async () => {
   const { buildDetailPage } = await loading;
   const catalog = await getFullCatalog();
-  const scripts = Array.from({ length: 11 }, (_, index) => ({ id: `s1${index}`, name: `板子${index}`, status: "published", roleIds: ["r004"] }));
-  const roles = catalog.roles.map((role) => (role.id === "r004" ? { ...role, scriptIds: scripts.map((script) => script.id) } : role));
-  const role = buildDetailPage("roles", "r004", { ...catalog, roles, scripts }).html;
+  const scripts = Array.from({ length: 11 }, (_, index) => ({ id: `s1${index}`, name: `板子${index}`, status: "published", roleIds: ["r9904"] }));
+  const roles = catalog.roles.map((role) => (role.id === "r9904" ? { ...role, scriptIds: scripts.map((script) => script.id) } : role));
+  const role = buildDetailPage("roles", "r9904", { ...catalog, roles, scripts }).html;
   assert.match(role, /在 11 个板子里/);
   const [open, folded] = role.split("<details");
   assert.equal(open.match(/href="\/scripts\/s1/g).length, 8);
   assert.match(folded, /<summary>其余 3 个板子<\/summary>/);
   assert.equal(folded.match(/href="\/scripts\/s1/g).length, 3);
 
-  const jinxes = Array.from({ length: 15 }, (_, index) => ({ id: `j${index}`, name: "占卜师 & 小恶魔", roleIds: ["r001", "r002"], rule: `第 ${index} 条。` }));
+  const jinxes = Array.from({ length: 15 }, (_, index) => ({ id: `j${index}`, name: "占卜师 & 小恶魔", roleIds: ["r9901", "r9902"], rule: `第 ${index} 条。` }));
   const panel = getPanel(buildDetailPage("scripts", "s001", { ...catalog, jinxes }).html, "roles");
   assert.match(panel, /15 条相克规则/);
   assert.equal(panel.split("<details")[0].match(/第 \d+ 条。/g).length, 12);
@@ -240,31 +240,31 @@ test("long lists are folded: the scripts of a role after 8, the jinxes of a scri
 });
 
 test("night actions are shown per night, placeholders are not", async () => {
-  const html = await getPage("roles", "r001");
+  const html = await getPage("roles", "r9901");
   assert.match(html, /<h3>首夜<\/h3>\s*<p>唤醒占卜师。<\/p>[\s\S]*<h3>其他夜晚<\/h3>\s*<p>唤醒&lt;b&gt;占卜师&lt;\/b&gt;。<\/p>/);
-  assert.doesNotMatch(await getPage("roles", "r003"), /夜晚行动/);
+  assert.doesNotMatch(await getPage("roles", "r9903"), /夜晚行动/);
 });
 
 test("jinxes name and link the other role; those with draft-only roles are folded away", async () => {
-  const html = await getPage("roles", "r001");
+  const html = await getPage("roles", "r9901");
   const [open, folded] = html.slice(html.indexOf("相克规则")).split("<details");
-  assert.match(open, /href="\/roles\/r002" data-link data-type="demon"><span class="script-image-missing role-icon" aria-hidden="true">小<\/span>小恶魔<\/a>[\s\S]*都在上架板子里的相克。/);
+  assert.match(open, /href="\/roles\/r9902" data-link data-type="demon"><span class="script-image-missing role-icon" aria-hidden="true">小<\/span>小恶魔<\/a>[\s\S]*都在上架板子里的相克。/);
   assert.doesNotMatch(open, /草稿爪牙/);
-  assert.match(folded, /<summary>另有 1 条与草稿板子里的角色相克<\/summary>[\s\S]*href="\/roles\/r003"[\s\S]*对方只在&lt;草稿&gt;里的相克。/);
+  assert.match(folded, /<summary>另有 1 条与草稿板子里的角色相克<\/summary>[\s\S]*href="\/roles\/r9903"[\s\S]*对方只在&lt;草稿&gt;里的相克。/);
 
   // Seen from the draft role, the other one is published.
-  const draft = await getPage("roles", "r003");
-  assert.match(draft, /href="\/roles\/r001"/);
+  const draft = await getPage("roles", "r9903");
+  assert.match(draft, /href="\/roles\/r9901"/);
   assert.doesNotMatch(draft, /<details/);
   // About one role alone: headed by the jinx's own name.
-  assert.match(await getPage("roles", "r002"), /<strong>单独一条<\/strong>[\s\S]*只说小恶魔自己。/);
-  assert.doesNotMatch(await getPage("roles", "r004"), /相克/);
+  assert.match(await getPage("roles", "r9902"), /<strong>单独一条<\/strong>[\s\S]*只说小恶魔自己。/);
+  assert.doesNotMatch(await getPage("roles", "r9904"), /相克/);
 });
 
 test("while the details are missing, the page has what the catalog knows", async () => {
   const { buildDetailPage, readCollections } = await loading;
   const catalog = readCollections(viaJson(buildCatalogData(library)));
-  const { html } = buildDetailPage("roles", "r001", catalog, { detailsMissing: "loading" });
+  const { html } = buildDetailPage("roles", "r9901", catalog, { detailsMissing: "loading" });
   assert.match(html, /每个夜晚，你要选择两名玩家。[\s\S]*详细资料还在获取[\s\S]*都在上架板子里的相克。/);
   assert.doesNotMatch(html, /夜晚行动/);
 });

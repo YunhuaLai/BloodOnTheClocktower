@@ -129,6 +129,7 @@ function getImageAssetDirectories() {
 module.exports = {
   SCRIPT_ART_DIRECTORY,
   SCRIPT_ART_KINDS,
+  findCachedImage,
   findScriptArt,
   getImageAssetDirectories,
   isRemoteImage,
