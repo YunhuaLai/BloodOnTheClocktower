@@ -12,7 +12,7 @@
 - 赛后结算、复盘报告、历史回放和分享链接管理用同一个 `<dialog>` 外壳（`replay/dialog.js`，样式在 `styles/notes/replay.css`）
 - 夜间向导是 `notes-storyteller-guide.js`（一步一屏，字段写进同一份技能记录，`storyteller.nights` 只存步骤状态、手改的告知和手写目标），夜序在 `notes-storyteller-night-order.js`，入夜、天亮的按钮和白天那一条在 `notes-storyteller-phase-bar.js`
 - 「说书人」页先放什么（分配身份、夜间向导或白天条）、座位的编辑区在旁边还是用弹层，由 `notes-storyteller-view.js` 决定，只记在 `state.notes.ui` 里，不随对局保存
-- 「可能分出胜负」的提示由 `notes-storyteller-ending.js` 判断（只提示，不自动结束），恶魔死后由谁接任（小恶魔那一步和这条提示里的按钮）在 `notes-storyteller-succession.js`，按 `demon_succession` 判断，赛后结算的预填在 `replay/settlement-prefill.js`，开局身份从首夜记录查（`notes-storyteller-identity.js`），查不到就留空
+- 「可能分出胜负」的提示由 `notes-storyteller-ending.js` 判断（只提示，不自动结束），恶魔死后由谁接任（小恶魔那一步和这条提示里的按钮）在 `notes-storyteller-succession.js`，按 `demon_succession` 判断，赛后结算的预填在 `replay/settlement-prefill.js`，开局身份从首夜记录查（`notes-storyteller-identity.js`；记录里写的是当时的角色编号，先按名字和旧名字认成本局现在的角色再比，换过编号的不算换过角色），查不到就留空
 
 ## 对局里面怎么放
 

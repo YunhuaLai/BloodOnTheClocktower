@@ -2,6 +2,7 @@ import { renderFavoriteButton } from "./catalog-favorites.js";
 import { abilityBlock, cleanText, getJinxesForRole, getJinxesForScript, getJinxRequiredRoleIds, getJinxRoleLabel, getMeaningfulText, getRoleById, getRoleOverview, getRoleTypeLabel, getScriptById, getScriptRoleIds, getScriptsForRole, getShownRoleType, getTermById, lineBreakTagPattern, renderKeywordLinks, renderLinkRows, sortScriptRoles } from "./catalog-helpers.js";
 import { isPublishedScript, isRoleInPublishedScript } from "./catalog-indexes.js";
 import { renderBackLink, renderRoleNameGroup } from "./catalog-layout.js";
+import { isRoleNamed } from "./deduction/role-names.js";
 import { icon } from "./icons.js";
 import { setPageMeta } from "./page-head.js";
 import { NOT_FOUND_META, createItemMeta, getLoadErrorMeta } from "./page-meta.js";
@@ -326,6 +327,16 @@ function renderRoleScripts(scripts) {
         </section>`;
 }
 
+/**
+ * The role that has taken the place of this one: in a published script, and once had this name, while no script at all
+ * has this one any more (r050 热气球, now r140 气球驾驶员). The page stays for the games that were recorded with it.
+ */
+function getSuccessor(role, catalog) {
+  if (getScriptsForRole(role, catalog).length) return null;
+  const hadName = ({ formerNames }) => isRoleNamed({ formerNames }, role.name); // not who is called so now: that may be somebody else
+  return catalog.roles.find((other) => other.id !== role.id && hadName(other) && isRoleInPublishedScript(other, catalog)) || null;
+}
+
 // The other terms or roles that a page points to; nothing when there are none.
 function renderRelated(title, items, type) {
   return items.length
@@ -457,6 +468,7 @@ function buildRolePage(id, catalog, detailsMissing) {
         ${renderTextBlock("常见误区", detail.commonMistakes)}
       </div>
       <aside class="detail-side">
+        ${renderRelated("已换成", [getSuccessor(role, catalog)].filter(Boolean), "roles")}
         ${renderRoleScripts(getScriptsForRole(role, catalog))}
         ${
           keywords

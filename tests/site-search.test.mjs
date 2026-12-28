@@ -205,6 +205,26 @@ test("「全部 N 个」的链接自己带着要搜的字：新标签页里打�
   assert.deepEqual([state.roleQuery, state.scriptQuery], ["占卜师", "a & b=1 #%"]);
 });
 
+test("按旧名字也找得到，写着原名；现在就叫这个名字的在前，别的时候不写", () => {
+  const before = state.roles;
+  state.roles = [
+    role("n1", "气球驾驶员", { formerNames: ["热气球"] }),
+    role("n2", "热气球", { scriptIds: [] }),
+  ];
+  const find = (text) => searchCatalog(text).flatMap(({ hits }) => hits).map(({ item, note, describe }) => [item.id, describe(item, note)]);
+  const present = '<b data-type="townsfolk">镇民</b> · 暗流涌动';
+  assert.deepEqual(find("热气球"), [
+    ["n1", present.replace(" · ", " · 原名 热气球 · ")], ["n2", '<b data-type="townsfolk">镇民</b> · 未归属板子'],
+  ], "没有板子用的旧角色在后面");
+  assert.equal(find("热气")[0][1], present.replace(" · ", " · 原名 热气球 · "));
+  assert.deepEqual(find("气球驾驶"), [["n1", present]]);
+  assert.deepEqual(find("气球").find(([id]) => id === "n1"), ["n1", present], "现名里就有");
+
+  state.roles = [role("n1", "气球驾驶员", { formerNames: ["热气球"] }), role("n3", "热气球")];
+  assert.deepEqual(find("热气球").map(([id]) => id), ["n3", "n1"]);
+  state.roles = before;
+});
+
 test("什么都没有时说一声；清空就收起；拼音没选完不搜", async () => {
   await home.type("没有这个");
   assert.equal(home.status(), "没有匹配的角色、板子或术语。");

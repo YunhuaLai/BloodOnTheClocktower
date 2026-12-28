@@ -20,7 +20,7 @@
 - 目录页、「组队」、「我的」用 `loadBootstrapCatalog`（只有 catalog）
 - 对局页用 `ensureFullCatalog`（catalog + details）
 - 每日推理页不等任何资料，展开「角色能力」时才取 catalog
-- 从链接打开的详情页只请求 `/api/<类别>/<id>`，相关名称在返回的 `related` 里。
+- 从链接打开的详情页只请求 `/api/<类别>/<id>`，相关名称在返回的 `related` 里。没有板子的角色，`related.roles` 里还有旧名字（`formerNames`）是他的那个角色，页面靠它写「已换成」。
 - 这种部分资料**不能放进 `state`**：读取存档时会按 `state.roles` 删掉不认识的自定义角色。
 - 详情页用 `getDetailCatalog` 取得查找范围
 - 板子页的夜序要写每个角色的说书人提醒（`firstNightReminder` / `otherNightReminder`），catalog 里没有。从链接打开时在 `related.roles` 里；从站内点进来时，`loadDetail` 把 `related.roles` 里的这两个字段补到 `state.roles` 已有的行上，只补字段、不加行；断网或网络慢时用本机存的 details（`getDeviceCatalog`）。旧缓存里没有就只显示名字
