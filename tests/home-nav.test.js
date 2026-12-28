@@ -38,7 +38,7 @@ async function loadHome(t) {
   fs.cpSync(path.resolve(__dirname, "../frontend/scripts"), directory, { recursive: true });
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
   const load = (name) => import(pathToFileURL(path.join(directory, name)).href);
-  const modules = { home: await load("catalog-home.js"), router: await load("router.js"), nav: await load("site-nav.js"), state: await load("state.js"), navLinks, listeners };
+  const modules = { home: await load("catalog-home.js"), router: await load("router.js"), nav: await load("site-nav.js"), state: await load("state.js"), notes: await load("notes-state.js"), navLinks, listeners };
   t.after(async () => {
     global.document = previousDocument;
     global.window = previousWindow;
@@ -75,19 +75,39 @@ test("home lists starred games first, then the most recently updated, capped at 
   assert.equal(games[0].id, "a", "the saved list itself is not reordered");
 });
 
-test("the game in the big line is the last one touched that is neither ended nor archived", async (t) => {
+// Local times, as the page reads them: a game belongs to the evening it was started on until six in the morning.
+const at = (day, hour, minute = 0) => new Date(2026, 3, day, hour, minute);
+const started = (id, createdAt, updatedAt = createdAt, extra = {}) => game(id, updatedAt.toISOString(), { createdAt: createdAt.toISOString(), ...extra });
+
+test("the game in the big line is the last one touched of today's that are neither ended nor archived", async (t) => {
   const { home } = await loadHome(t);
+  const now = at(10, 22).getTime();
   const games = [
-    game("old", "2026-01-01T00:00:00Z"),
-    game("ended", "2026-06-01T00:00:00Z", { endedAt: "2026-06-01T00:00:00Z" }),
-    game("archived", "2026-05-01T00:00:00Z", { archived: true }),
-    game("now", "2026-04-01T00:00:00Z"),
-    game("starred", "2026-03-01T00:00:00Z", { favorite: true }),
+    started("first", at(10, 14)),
+    started("ended", at(10, 15), at(10, 21), { endedAt: at(10, 21).toISOString() }),
+    started("archived", at(10, 15), at(10, 20), { archived: true }),
+    started("now", at(10, 16), at(10, 19)),
+    started("starred", at(10, 17), at(10, 18), { favorite: true }),
   ];
-  assert.equal(home.getCurrentGame(games).id, "now", "a star does not bring an older game back");
-  assert.equal(home.getCurrentGame(games.slice(1, 3)), null);
-  assert.equal(home.getCurrentGame([]), null);
-  assert.equal(games[0].id, "old", "the saved list itself is not reordered");
+  assert.equal(home.getCurrentGame(games, now).id, "now", "a star does not bring an older game back");
+  assert.equal(home.getCurrentGame(games.slice(1, 3), now), null);
+  assert.equal(home.getCurrentGame([], now), null);
+  assert.equal(games[0].id, "first", "the saved list itself is not reordered");
+});
+
+test("a game is today's until six in the morning after it was started, whenever it was last touched", async (t) => {
+  const { home } = await loadHome(t);
+  const isCurrent = (createdAt, now, updatedAt) => Boolean(home.getCurrentGame([started("a", createdAt, updatedAt)], now.getTime()));
+
+  assert.ok(isCurrent(at(10, 20), at(10, 23, 59)));
+  assert.ok(isCurrent(at(10, 20), at(11, 0, 1)), "played on past midnight");
+  assert.ok(isCurrent(at(10, 20), at(11, 5, 59)));
+  assert.ok(!isCurrent(at(10, 20), at(11, 6)));
+  assert.ok(isCurrent(at(11, 1), at(11, 5)), "started after midnight, the same night");
+  assert.ok(!isCurrent(at(11, 1), at(11, 6)));
+  assert.ok(isCurrent(at(11, 6), at(11, 20)));
+  assert.ok(!isCurrent(at(9, 20), at(10, 20), at(10, 19)), "yesterday's, although it was touched today");
+  assert.equal(home.getCurrentGame([game("a", at(10, 20).toISOString())], at(10, 21).getTime()), null, "no time of creation");
 });
 
 test("with a game under way the page leads back into it; otherwise it starts with creating one", async (t) => {
@@ -106,14 +126,18 @@ test("with a game under way the page leads back into it; otherwise it starts wit
     };
   };
   const join = ["secondary", "/board", "加入房间"];
-  const ended = game("b", "2026-03-01T00:00:00Z", { endedAt: "2026-03-01T00:00:00Z" });
+  const now = new Date();
+  const ended = started("b", now, now, { endedAt: now.toISOString() });
 
-  assert.deepEqual(draw([game("a&b", "2026-02-01T00:00:00Z"), ended]), {
+  assert.deepEqual(draw([started("a&b", now), ended]), {
     title: "正在进行的对局：夜晚 2",
     line: "对局 a&amp;b，暗流涌动，存活 6 / 7",
     isPitched: false,
     links: [["primary", "/notes?game=a%26b", "继续这一局"], ["secondary", "/notes?create=1", "创建对局"], join],
   });
+  // The same when nothing was started today, however lately an older game was touched.
+  const lastWeek = started("c", new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000), now);
+  assert.deepEqual(draw([lastWeek]), draw([ended]));
   assert.deepEqual(draw([ended]), {
     title: "今晚的局，从房间开始。",
     line: undefined,
@@ -127,6 +151,47 @@ test("with a game under way the page leads back into it; otherwise it starts wit
     isPitched: true,
     links: [["primary", "/notes?create=1", "创建对局"], join, ["secondary", "/notes?import=1", "导入备份"]],
   });
+});
+
+test("登录 stands in the first screen until somebody is logged in, and leads back to the home page", async (t) => {
+  const { home, state, notes } = await loadHome(t);
+  global.window.scrollTo = () => {};
+  state.state.currentPath = "/";
+  const link = () => state.app.innerHTML.match(/<a class="home-login" href="([^"]+)" data-link data-keyboard>([^<]+)<\/a>/)?.slice(1);
+  home.renderHome();
+  assert.deepEqual(link(), ["/profile?return=%2F#account", "登录"]);
+
+  notes.switchNotesSpace("00000000-0000-4000-8000-000000000001"); // logged in: the page is drawn again by itself
+  assert.equal(link(), undefined);
+  notes.switchNotesSpace("");
+  assert.ok(link());
+});
+
+test("on a phone the header lies over the first screen without taking the taps meant for 登录", () => {
+  const css = fs.readFileSync(path.resolve(__dirname, "../frontend/styles/home.css"), "utf8");
+  assert.match(css, /\.topbar:has\(\+ main \.home-hero\) \{\s*pointer-events: none;/);
+  assert.match(css, /\.topbar:has\(\+ main \.home-hero\) > \* \{\s*pointer-events: auto;/);
+});
+
+test("a page left open overnight no longer leads with yesterday's game when it is looked at again", async (t) => {
+  const { home, state, listeners } = await loadHome(t);
+  global.window.scrollTo = () => {};
+  state.state.currentPath = "/";
+  const now = Date.now();
+  const look = () => listeners.filter(([type]) => type === "visibilitychange").forEach(([, listener]) => listener());
+  const isUnderWay = () => state.app.innerHTML.includes("继续这一局");
+  home.renderHome();
+  state.state.notes.games = [started("a", new Date(now))];
+  home.renderHome();
+  assert.ok(isUnderWay());
+
+  t.mock.timers.enable({ apis: ["Date"], now: now + 24 * 60 * 60 * 1000 });
+  global.document.hidden = true;
+  look();
+  assert.ok(isUnderWay(), "nothing is drawn while the page is hidden");
+  global.document.hidden = false;
+  look();
+  assert.ok(!isUnderWay());
 });
 
 test("each recent game links straight into that game, with its script, phase and alive count", async (t) => {

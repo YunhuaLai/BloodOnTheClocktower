@@ -547,6 +547,15 @@ h2 {
     color: var(--cover-ink);
   }
 
+  /* 页头盖着首屏的「登录」：空着的地方让点按穿过去。 */
+  .topbar:has(+ main .home-hero) {
+    pointer-events: none;
+  }
+
+  .topbar:has(+ main .home-hero) > * {
+    pointer-events: auto;
+  }
+
   .topbar:has(+ main .home-hero) :is(.brand, .theme-toggle):focus-visible {
     outline-color: var(--cover-ink);
   }
@@ -587,14 +596,29 @@ h2 {
     max-width: none;
   }
 
-  /* 和页头的外观按钮排成一行，在它左边。 */
+  /* 和页头的外观按钮排成一行，在它左边。后面是亮着灯的塔尖，字要有底色；看得见的框矮一些，和站名相称。 */
   .home-login {
-    top: 12px;
-    right: 56px;
+    top: 9px;
+    right: 58px;
+    isolation: isolate;
     min-width: 56px;
     padding: 6px 10px;
     background: none;
-    border-color: transparent;
+    border: 0;
+  }
+
+  .home-login::before {
+    content: "";
+    position: absolute;
+    inset: 5px 0;
+    z-index: -1;
+    background: rgba(var(--cover-paper-rgb), 0.82);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+
+  .home-login:hover::before {
+    border-color: var(--gold);
   }
 
   .home-hero-actions a {
