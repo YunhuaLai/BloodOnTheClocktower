@@ -133,5 +133,6 @@ module.exports = {
   getImageAssetDirectories,
   isRemoteImage,
   readBannerSize,
+  readWebpSize,
   withResolvedImage,
 };

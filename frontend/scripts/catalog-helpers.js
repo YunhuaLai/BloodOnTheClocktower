@@ -1,5 +1,6 @@
 import { importantAbilityPhrases, oneInOneOutRoleOrder, roleTypeOrder, state, typeLabels } from "./state.js";
 import { getAbilityMetaTags } from "./ability-meta.js";
+import { renderRoleIcon } from "./script-image.js";
 import { escapeHtml } from "./utils.js";
 
 export const lineBreakTagPattern = /(?:<br\s*\/?>\s*)+/gi;
@@ -114,7 +115,7 @@ export function renderLinkRows(items, type) {
   const rows = items.map(
     (item) => `
         <li><a class="link-row" href="/${type}/${escapeHtml(item.id)}" data-link${type === "roles" ? ` data-type="${escapeHtml(getShownRoleType(item))}"` : ""}>
-          <span>${escapeHtml(item.name)}</span>
+          <span>${type === "roles" ? renderRoleIcon(item) : ""}${escapeHtml(item.name)}</span>
           <small>${escapeHtml(getLinkLabel(item, type))}</small>
         </a></li>`,
   );

@@ -151,7 +151,7 @@ test("the roles of a script are links to their pages, with the ability folded un
   const panel = getPanel(await getPage("scripts", "s001"), "roles");
   assert.deepEqual([...panel.matchAll(/<span class="band-label">([^<]+)<\/span> <span class="band-count">(\d+)<\/span>/g)].map(([, label, count]) => [label, count]),
     [["镇民", "2"], ["外来者", "1"], ["恶魔", "1"]]);
-  assert.match(panel, /<a href="\/roles\/r001" data-role-name="r001" aria-expanded="false" aria-controls="role-box-r001">占卜师<\/a>/);
+  assert.match(panel, /<a href="\/roles\/r001" data-role-name="r001" aria-expanded="false" aria-controls="role-box-r001"><span class="script-image-missing role-icon" aria-hidden="true">占<\/span>占卜师<\/a>/);
   assert.match(panel, /<li class="role-box" id="role-box-r001" hidden><p>每个夜晚，你要选择两名玩家。<\/p><a href="\/roles\/r001" data-link>查看角色详情<\/a><\/li>/);
 });
 
@@ -196,7 +196,7 @@ test("the night order says what the storyteller does, where that is known", asyn
   const rowsOf = (html, night) => [...getPanel(html, night).matchAll(/<li data-type="(\w+)">([\s\S]*?)<\/li>/g)].map(([, type, row]) => ({
     type,
     position: row.match(/night-position">(\d+)</)[1],
-    name: row.match(/data-link>([^<]*)<\/a>/)[1],
+    name: row.match(/data-link><span class="script-image-missing role-icon" aria-hidden="true">.<\/span>([^<]*)<\/a>/)[1],
     label: row.match(/<span class="visually-hidden">([^<]*)<\/span>/)[1],
     texts: [...row.matchAll(/<p>([^<]*)<\/p>/g)].map((match) => match[1]),
     hasBox: row.includes("<div"),
@@ -248,7 +248,7 @@ test("night actions are shown per night, placeholders are not", async () => {
 test("jinxes name and link the other role; those with draft-only roles are folded away", async () => {
   const html = await getPage("roles", "r001");
   const [open, folded] = html.slice(html.indexOf("相克规则")).split("<details");
-  assert.match(open, /href="\/roles\/r002" data-link data-type="demon">小恶魔<\/a>[\s\S]*都在上架板子里的相克。/);
+  assert.match(open, /href="\/roles\/r002" data-link data-type="demon"><span class="script-image-missing role-icon" aria-hidden="true">小<\/span>小恶魔<\/a>[\s\S]*都在上架板子里的相克。/);
   assert.doesNotMatch(open, /草稿爪牙/);
   assert.match(folded, /<summary>另有 1 条与草稿板子里的角色相克<\/summary>[\s\S]*href="\/roles\/r003"[\s\S]*对方只在&lt;草稿&gt;里的相克。/);
 

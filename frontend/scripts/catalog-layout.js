@@ -2,6 +2,7 @@
 // 只拼 HTML，不碰 DOM 和 state：详情页由服务端用同一份代码生成。
 import { icon } from "./icons.js";
 import { detailPath } from "./page-routes.js";
+import { renderRoleIcon } from "./script-image.js";
 import { typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
@@ -26,7 +27,7 @@ export function renderBandGroup({ type = "", label = bandLabels[type] || type, c
 }
 
 /**
- * 几个角色的名字排成三列，点一下在下面展开 renderBox(role)（redraw-in-place.js 的 toggleRoleBox）。
+ * 几个角色的图标和名字排成三列，点一下在下面展开 renderBox(role)（redraw-in-place.js 的 toggleRoleBox）。
  * 名字是角色页的链接：新标签页打开、没有脚本时照样能用。
  */
 export function renderRoleNames(roles, renderBox, { renderName = renderRoleNameLink } = {}) {
@@ -45,7 +46,7 @@ export function renderRoleNames(roles, renderBox, { renderName = renderRoleNameL
 }
 
 const renderRoleNameLink = (role, attributes) =>
-  `<a href="${escapeHtml(detailPath("roles", role.id))}" ${attributes}>${escapeHtml(role.name)}</a>`;
+  `<a href="${escapeHtml(detailPath("roles", role.id))}" ${attributes}>${renderRoleIcon(role)}${escapeHtml(role.name)}</a>`;
 
 /** 一类角色的名字：renderBandGroup 加 renderRoleNames。 */
 export function renderRoleNameGroup({ type, roles, name, heading, renderBox, renderName }) {

@@ -28,7 +28,7 @@ const CATALOG = {
     script("s2", "占卜师之夜", { status: "draft", level: "民间自定义剧本", author: "小熊" }),
   ],
   roles: [
-    role("r1", "占卜师", { englishName: "fortune-teller", ability: "每个夜晚，你要选择两名玩家。" }),
+    role("r1", "占卜师", { hasIcon: true, englishName: "fortune-teller", ability: "每个夜晚，你要选择两名玩家。" }),
     role("r2", "占卜师学徒", { scriptIds: ["s2"] }),
     role("r3", "大占卜师", { type: "demon" }),
     role("r4", "酒鬼", { type: "outsider", ability: "你以为你是占卜师。" }),
@@ -163,6 +163,13 @@ test("每组列五个，再给一条去目录页看全部；同名的靠类型�
   const [roles, scripts] = home.box.querySelectorAll("ul");
   const text = (element) => element.textContent.replace(/\s+/g, " ").trim();
   assert.equal(roles.getAttribute("aria-label"), "角色");
+  // 名字前面是图标；没有图标的是写着首字的圆，颜色从外面的 data-type 来。读屏软件都不念。
+  assert.deepEqual(roles.querySelectorAll(".role-icon").map((icon) => icon.getAttribute("src") || icon.textContent), ["/assets/roles/small/r1.webp", "占", "大", "占", "酒"]);
+  assert.equal(roles.querySelectorAll("li")[1].getAttribute("data-type"), "minion");
+  roles.querySelectorAll("span.role-icon").forEach((icon) => {
+    assert.equal(icon.getAttribute("aria-hidden"), "true");
+    icon.remove();
+  });
   assert.deepEqual(roles.querySelectorAll("a").map((link) => [link.getAttribute("href"), text(link)]), [
     ["/roles/r1", "占卜师镇民 · 暗流涌动"],
     ["/roles/r5", "占卜师爪牙 · 占卜师之夜"],

@@ -106,7 +106,8 @@ function packTable(items, nestedKeys = []) {
 }
 
 function catalogRole(role) {
-  const row = omit(summarizeRole(role), UNSENT_ROLE_FIELDS);
+  // hasIcon: its icon is stored here (catalog.js), and the lists show it. The older /api/bootstrap goes without.
+  const row = { ...omit(summarizeRole(role), UNSENT_ROLE_FIELDS), hasIcon: role.hasIcon };
   // Loading a saved game may renumber its seats, and which role-info fields hold a seat number is in here
   // (frontend/scripts/notes/notes-seat-remap.js). With it, 组队 and 我的 can open on the catalog alone.
   if (role.abilityData?.interactionSchema) {
@@ -126,7 +127,7 @@ function catalogJinx(jinx) {
 }
 
 function detailRole(role) {
-  const row = { id: role.id, ...omit(role, [...UNSENT_ROLE_FIELDS, ...Object.keys(summarizeRole(role))]) };
+  const row = { id: role.id, ...omit(role, [...UNSENT_ROLE_FIELDS, "hasIcon", ...Object.keys(summarizeRole(role))]) };
 
   if (role.abilityData) {
     row.abilityData = omit(role.abilityData, [...UNSENT_ABILITY_FIELDS, "interactionSchema"]);
@@ -194,7 +195,7 @@ const SCRIPT_ROLE_LISTS = ["roleIds", "travellerIds", "fabledIds", "tokenIds"];
 function buildRelated(kind, item, data, indexes) {
   const rolesOf = (ids) =>
     [...new Set(ids)].map((id) => indexes.rolesById.get(id)).filter(Boolean);
-  const roleLink = (role) => pick(role, ["id", "name", "type"]);
+  const roleLink = (role) => pick(role, ["id", "name", "type", "hasIcon"]);
 
   if (kind === "roles") {
     const jinxes = (data.jinxes || []).filter((jinx) => (jinx.roleIds || []).includes(item.id));
@@ -222,7 +223,7 @@ function buildRelated(kind, item, data, indexes) {
     const own = new Set(ownIds);
     return {
       roles: rolesOf([...ownIds, ...(item.nightOrder?.first || []), ...(item.nightOrder?.other || [])])
-        .map((role) => pick(role, ["id", "englishName", "name", "type", "ability", "summary", "firstNightReminder", "otherNightReminder"])),
+        .map((role) => pick(role, ["id", "englishName", "name", "type", "hasIcon", "ability", "summary", "firstNightReminder", "otherNightReminder"])),
       // Every jinx that could apply; the page picks with the same rule it uses on the full catalog.
       jinxes: (data.jinxes || [])
         .filter((jinx) =>

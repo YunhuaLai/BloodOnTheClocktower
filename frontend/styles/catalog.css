@@ -91,6 +91,30 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
   font-size: 36px;
 }
 
+/* 列表里名字前面的角色图标（renderRoleIcon）。大小写死，图没来也占好地方；全站的列表只有 28 和目录里的 40 两种。
+   点和拖都算在它外面那一格上：自制剧本里拖的是角色，不是这张图。 */
+.role-icon {
+  display: inline-block;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-right: 8px;
+  object-fit: contain;
+  vertical-align: middle;
+  pointer-events: none;
+}
+
+/* 没有图标或没加载出来：一样大的圆，写名字的首字，颜色是角色类型的。 */
+.script-image-missing.role-icon {
+  display: inline-grid;
+  color: var(--role-color, var(--muted));
+  background: var(--surface);
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+}
+
 /* 收藏，和目录里的「只看收藏」。 */
 .star-button {
   display: grid;
@@ -215,6 +239,23 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
   line-height: 1.5;
 }
 
+/* 角色目录：图标在左边，名字和能力排在它右边。 */
+.role-row > a {
+  padding-left: 62px;
+}
+
+.role-row .role-icon {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: 40px;
+  height: 40px;
+}
+
+.role-row .script-image-missing.role-icon {
+  font-size: 19px;
+}
+
 /* 一类角色的名字，三列；点开的那个下面整行是它的能力，同一行的名字还排在它旁边。 */
 .role-names {
   display: grid;
@@ -232,7 +273,7 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
   display: flex;
   align-items: center;
   min-height: 44px;
-  padding: 4px 4px 4px 10px;
+  padding: 4px 2px 4px 6px;
   color: inherit;
   background: none;
   border: 0;
@@ -240,7 +281,13 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
   font-weight: 700;
   line-height: 1.25;
   text-align: left;
+  text-wrap: balance;
   overflow-wrap: anywhere;
+}
+
+/* 图标两边收得很窄：360 宽的手机上，四个字的名字还在一行里。 */
+.role-names .role-icon {
+  margin-right: 5px;
 }
 
 .role-names [data-role-name]:hover {
@@ -250,6 +297,13 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
 .role-names [data-role-name][aria-expanded="true"] {
   color: var(--on-fill);
   background: var(--role-color, var(--muted));
+}
+
+/* 底色是类型的颜色，图标也多半是：垫一个圆，看得清。 */
+.role-names [data-role-name][aria-expanded="true"] .role-icon {
+  background: var(--surface);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface);
 }
 
 .role-names > .role-box {
@@ -326,13 +380,13 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
   line-height: 1.4;
 }
 
-.link-row span {
+.link-row > span {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.link-row[data-type] span {
+.link-row[data-type] > span {
   color: var(--role-color);
 }
 

@@ -7,7 +7,7 @@ import { setPageMeta } from "./page-head.js";
 import { NOT_FOUND_META, createItemMeta, getLoadErrorMeta } from "./page-meta.js";
 import { detailPath, matchRoute } from "./page-routes.js";
 import { getEnglishDisplayName, getNightActions, getNightReminder } from "./role-texts.js";
-import { getScriptArtUrl, hasScriptArt, isStripBanner, renderRoleToken, renderScriptBanner, renderScriptCover, renderScriptImage, renderScriptTitleArt } from "./script-image.js";
+import { getScriptArtUrl, hasScriptArt, isStripBanner, renderRoleIcon, renderRoleToken, renderScriptBanner, renderScriptCover, renderScriptImage, renderScriptTitleArt } from "./script-image.js";
 import { app, roleTypeOrder, state, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
@@ -130,7 +130,7 @@ function renderNightRow(role, position, night) {
   return `
           <li data-type="${escapeHtml(getShownRoleType(role))}">
             <span class="night-position">${position}</span>
-            <a href="${escapeHtml(detailPath("roles", role.id))}" data-link>${escapeHtml(role.name)}</a>
+            <a href="${escapeHtml(detailPath("roles", role.id))}" data-link>${renderRoleIcon(role)}${escapeHtml(role.name)}</a>
             <span class="visually-hidden">${escapeHtml(getRoleTypeLabel(role))}</span>
             ${paragraphs.length ? `<div>${paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("")}</div>` : ""}
           </li>`;
@@ -166,20 +166,26 @@ function renderJinxRows(rows) {
 }
 
 // Headed by the roles it is about, and by its own name too where that says something else ("偏轨启示：占星师").
-function renderScriptJinx(jinx) {
+function renderScriptJinx(jinx, catalog) {
   const roleLabel = getJinxRoleLabel(jinx) || jinx.name || "相克规则";
   const withoutSpaces = (text) => String(text || "").replace(/\s/g, "");
   const ownName = withoutSpaces(jinx.name) === withoutSpaces(roleLabel) ? "" : jinx.name;
   const unresolved = (jinx.unresolvedRoleNames || []).filter(Boolean);
+  // roleNames go with roleIds one by one; what follows them in the label are tags and names of roles not in the library.
+  const names = (jinx.roleNames || []).filter(Boolean);
+  const title = names.map((name, index) => {
+    const role = getRoleById(jinx.roleIds?.[index], catalog);
+    return role ? `<span data-type="${escapeHtml(getShownRoleType(role))}">${renderRoleIcon(role)}${escapeHtml(name)}</span>` : escapeHtml(name);
+  }).join(" & ") + escapeHtml(roleLabel.slice(names.join(" & ").length));
   return `
           <li>
-            <strong>${escapeHtml(roleLabel)}</strong>${ownName ? ` <small>${escapeHtml(ownName)}</small>` : ""}
+            <strong>${title}</strong>${ownName ? ` <small>${escapeHtml(ownName)}</small>` : ""}
             <p>${escapeHtml(jinx.rule || "暂无规则文本。")}</p>
             ${unresolved.length ? `<p class="script-note">未解析：${escapeHtml(unresolved.join("、"))}</p>` : ""}
           </li>`;
 }
 
-function renderScriptJinxes(jinxes) {
+function renderScriptJinxes(jinxes, catalog) {
   if (!jinxes.length) {
     return "";
   }
@@ -187,7 +193,7 @@ function renderScriptJinxes(jinxes) {
   return `
         <section class="script-jinxes">
           <h3>${jinxes.length} 条相克规则</h3>
-          ${renderFolded(jinxes, SCRIPT_JINX_LIMIT, "条相克规则", (shown) => renderJinxRows(shown.map(renderScriptJinx)))}
+          ${renderFolded(jinxes, SCRIPT_JINX_LIMIT, "条相克规则", (shown) => renderJinxRows(shown.map((jinx) => renderScriptJinx(jinx, catalog))))}
         </section>`;
 }
 
@@ -272,7 +278,7 @@ function buildScriptPage(id, catalog, detailsMissing) {
       <section class="script-panel script-panel--roles">
         <h2>角色</h2>${renderSheetLink(script)}
         ${renderScriptRoleGroups(roles)}
-        ${renderScriptJinxes(getJinxesForScript(script, catalog))}
+        ${renderScriptJinxes(getJinxesForScript(script, catalog), catalog)}
       </section>
       ${renderNightPanel({ night: "first", title: "首夜", emptyText: "无固定首夜行动。" }, script, catalog)}
       ${renderNightPanel({ night: "other", title: "其他夜晚", emptyText: "无固定其他夜晚行动。" }, script, catalog)}
@@ -358,7 +364,7 @@ function renderRoleJinx({ jinx, partners }) {
             ${
               partners.length
                 ? partners
-                    .map((partner) => `<a href="${escapeHtml(detailPath("roles", partner.id))}" data-link data-type="${escapeHtml(getShownRoleType(partner))}">${escapeHtml(partner.name)}</a>`)
+                    .map((partner) => `<a href="${escapeHtml(detailPath("roles", partner.id))}" data-link data-type="${escapeHtml(getShownRoleType(partner))}">${renderRoleIcon(partner)}${escapeHtml(partner.name)}</a>`)
                     .join("")
                 : `<strong>${escapeHtml(jinx.name || "相克规则")}</strong>`
             }${others.length ? ` <small>另有：${escapeHtml(others.join("、"))}</small>` : ""}

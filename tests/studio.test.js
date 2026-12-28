@@ -7,8 +7,8 @@ const { getEncyclopediaData } = require("../backend/data/encyclopedia-cache.js")
 const loading = import("../frontend/scripts/studio.js");
 
 const roles = [
-  { id: "r001", name: "占卜师", englishName: "fortune-teller", type: "townsfolk", ability: "能力甲。" },
-  { id: "r002", name: "小恶魔", englishName: "imp", type: "demon", ability: "能力乙。" },
+  { id: "r001", name: "占卜师", englishName: "fortune-teller", type: "townsfolk", ability: "能力甲。", hasIcon: true },
+  { id: "r002", name: "小恶魔", englishName: "imp", type: "demon", ability: "能力乙。", hasIcon: true },
   { id: "r003", name: "没有英文名", englishName: "", type: "minion", ability: "" },
   { id: "r004", name: "标记", englishName: "token", type: "token", ability: "" },
 ];

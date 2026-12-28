@@ -5,6 +5,7 @@ import { loadBootstrapCatalog } from "./catalog-data.js";
 import { getRoleTypeLabel, getShownRoleType } from "./catalog-helpers.js";
 import { icon } from "./icons.js";
 import { detailPath, matchRoute } from "./page-routes.js";
+import { renderRoleIcon } from "./script-image.js";
 import { state } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
@@ -105,7 +106,7 @@ function renderGroup({ kind, label, unit, hits, showAll = false }, text) {
   const shown = showAll ? hits : hits.slice(0, SHOWN_PER_GROUP);
   const rows = shown.map(
     ({ item, describe }) => `
-      <li><a href="${escapeHtml(detailPath(kind, item.id))}" data-link><strong>${escapeHtml(item.name)}</strong><span>${describe(item)}</span></a></li>`,
+      <li${kind === "roles" ? ` data-type="${escapeHtml(getShownRoleType(item))}"` : ""}><a href="${escapeHtml(detailPath(kind, item.id))}" data-link><strong>${kind === "roles" ? renderRoleIcon(item) : ""}${escapeHtml(item.name)}</strong><span>${describe(item)}</span></a></li>`,
   );
   return `
     <p class="site-search-group" aria-hidden="true">${label}</p>
