@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { getEncyclopediaData } = require("../backend/data/encyclopedia-cache.js");
 
 const FRONTEND = path.resolve(__dirname, "../frontend");
 
@@ -45,6 +46,20 @@ function getValue(selector, property, media = "") {
 test("pictures that carry their size as attributes keep their shape: the attribute alone would set the height", () => {
   for (const selector of [".script-banner", ".detail-image.script-cover", ".sheet-viewer-body img"]) {
     assert.equal(getValue(selector, "height"), "auto", selector);
+  }
+});
+
+test("the lists' pictures have one shape, whatever comes, and it cuts no banner's title", () => {
+  const WIDE = "@media (min-width: 721px)";
+  const [width, height] = getValue(".script-card-image", "aspect-ratio").split(" / ").map(Number);
+  assert.equal(getValue(".script-card-image", "object-fit"), "cover");
+  assert.equal(getValue(".script-row > .star-button", "margin-top", WIDE), `calc(100% * ${height} / ${width} + 1px)`, "the star is below the picture");
+  // Looked at with all 48: the titles are whole while three quarters of a strip's width and two thirds of a 16:9 one's height show.
+  const banners = getEncyclopediaData().scripts.filter(({ bannerSize }) => bannerSize);
+  assert.ok(banners.length > 40);
+  for (const { id, bannerSize } of banners) {
+    const ratio = width / height / (bannerSize[0] / bannerSize[1]);
+    assert.ok(ratio < 1 ? ratio > 0.75 : 1 / ratio > 0.66, id);
   }
 });
 

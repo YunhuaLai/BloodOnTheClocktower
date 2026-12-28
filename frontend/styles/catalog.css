@@ -68,6 +68,29 @@
   user-select: none;
 }
 
+/* 目录和首页里的板子（renderScriptCardImage）。框的比例写在这里，和图无关：图没来就占好地方，来了也不会高高低低。
+   13:5 不要改窄：窄到 2.2:1，长条横幅上的剧名就切掉了。 */
+.script-card-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 13 / 5;
+  object-fit: cover;
+  background: var(--surface-3);
+}
+
+/* 剧名图、标志和外站的图（多数也是剧名）：整个显示。字有深有浅，垫剧名图的底。 */
+img.script-card-image:is(.script-image-logo, [src^="http"]) {
+  padding: 5px 10px;
+  object-fit: contain;
+  background: var(--art-plate);
+}
+
+.script-image-missing.script-card-image {
+  display: grid;
+  background: var(--gold-bg);
+  font-size: 36px;
+}
+
 /* 收藏，和目录里的「只看收藏」。 */
 .star-button {
   display: grid;
@@ -496,7 +519,7 @@
   background: var(--surface-3);
 }
 
-/* 板子目录的一行：配图、名字，下面是难度和一句介绍。 */
+/* 板子目录的一行：图、名字，下面是难度和一句介绍。宽屏上是一张卡片，图在上面。 */
 .script-rows {
   margin: 0;
   padding: 0;
@@ -509,31 +532,14 @@
 
 .script-row > a {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: clamp(124px, 39.5vw, 200px) minmax(0, 1fr);
   align-items: center;
-  gap: 14px;
-  height: 100%;
-  padding-right: 52px;
+  gap: 12px;
+  padding: 10px 50px 10px 16px;
 }
 
-.script-row :is(img, .script-image-missing) {
-  width: 100%;
-  height: 82px;
-  object-fit: cover;
-}
-
-.script-row img {
-  background: var(--surface-3); /* 外站的图来得慢：先占住地方 */
-}
-
-/* 标志存成透明底的：整个显示，不裁中间一块。 */
-.script-row img.script-image-logo {
-  padding: 8px;
-  object-fit: contain;
-}
-
-.script-row .script-image-missing {
-  font-size: 36px;
+.script-row .script-card-image {
+  border-radius: 6px;
 }
 
 .script-row h2 {
@@ -565,6 +571,7 @@
 
 .script-row .script-status {
   color: var(--ink);
+  white-space: nowrap;
 }
 
 .script-row > .star-button {
@@ -661,7 +668,7 @@
 
   .script-rows {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
     gap: 16px;
   }
 
@@ -672,12 +679,29 @@
   }
 
   .script-row > a {
-    grid-template-columns: 132px minmax(0, 1fr);
-    gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 0;
+    height: 100%;
+    padding: 0;
   }
 
-  .script-row :is(img, .script-image-missing) {
-    height: 104px;
+  .script-row > a > :last-child {
+    padding: 10px 14px 14px;
+  }
+
+  .script-row .script-card-image {
+    border-radius: 0;
+  }
+
+  .script-row h2 {
+    padding-right: 38px;
+  }
+
+  /* 在名字那一行：百分数按卡片的宽度算，正好是图的高。 */
+  .script-row > .star-button {
+    bottom: auto;
+    margin-top: calc(100% * 5 / 13 + 1px);
   }
 
   .studio-entry {

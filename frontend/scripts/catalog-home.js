@@ -8,7 +8,7 @@ import { formatPhaseLabel, getAliveCount, getTotalPlayerCount } from "./notes/no
 import { detailPath } from "./page-routes.js";
 import { refreshPuzzleCard, renderHomePuzzle } from "./puzzle/puzzle-card.js";
 import { scrollToHash } from "./router.js";
-import { renderScriptImage } from "./script-image.js";
+import { renderScriptCardImage } from "./script-image.js";
 import { renderSiteSearch } from "./site-search.js";
 import { app, noteModeOptions, state } from "./state.js";
 import { escapeHtml } from "./utils.js";
@@ -139,7 +139,7 @@ function renderHomeWiki() {
               .map(
                 (script) => `
         <li><a href="${escapeHtml(detailPath("scripts", script.id))}" data-link>
-          ${renderScriptImage(script, { lazy: true })}
+          ${renderScriptCardImage(script)}
           <span><strong>${escapeHtml(script.name)}</strong><span><b>${escapeHtml(script.level)}</b>${escapeHtml((script.tags || []).join("，"))}</span></span>
         </a></li>`,
               )

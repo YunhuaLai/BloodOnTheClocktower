@@ -3,7 +3,7 @@ import { getMeaningfulText, getRoleScriptLabel, getRoleScriptNames, getRoleTypeL
 import { renderBandGroup, renderSearchField } from "./catalog-layout.js";
 import { icon } from "./icons.js";
 import { detailPath } from "./page-routes.js";
-import { renderScriptImage } from "./script-image.js";
+import { renderScriptCardImage } from "./script-image.js";
 import { renderWikiTabs } from "./site-nav.js";
 import { app, roleTypeOrder, state, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
@@ -413,7 +413,7 @@ function renderScriptRow(script, favorites) {
   return `
     <li class="script-row">
       <a href="${escapeHtml(detailPath("scripts", script.id))}" data-link>
-        ${renderScriptImage(script, { lazy: true, small: true })}
+        ${renderScriptCardImage(script)}
         <div>
           <h2>${escapeHtml(script.name)}</h2>
           <p><b>${escapeHtml(getScriptLevelLabel(script))}</b> ${
