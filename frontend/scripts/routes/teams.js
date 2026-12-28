@@ -13,7 +13,8 @@ import { escapeHtml as h } from "../utils.js";
 import { getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
 import { getCloudState, cloudRequest, authedCloudRequest, loadLeaving } from "../notes/notes-cloud.js";
 import { downloadCalendar, overlappingTeams } from "./team-calendar.js";
-import { recruitText, copyText } from "./team-share.js";
+import { copyText } from "../copy-text.js";
+import { recruitText } from "./team-share.js";
 import { submitErrorText } from "./team-errors.js";
 
 const DAY_MS = 86400000;

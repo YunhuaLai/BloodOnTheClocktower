@@ -90,6 +90,14 @@
 - 接收方不用登录，`routes/notes.js` 识别 `?share=` 后先预览、确认才经 `notes-state.js` 的 `importSharedGame` 存到本机。
 - 代码在 `frontend/scripts/notes/notes-share*.js`
 
+## 导出、复制和微信
+
+- 微信自带的浏览器下载不了文件，点了没有反应，用户会以为已经备份好。所以**导出文件一律先问 `wechat.js` 的 `isWeChat`**：JSON 走 `notes-game-actions.js` 的 `downloadJson`（微信里自动换成 `copy-dialog.js` 的「复制文字」弹窗），图片用 `openPictureDialog` 让人长按保存。不要另外写 `link.download`
+- `downloadJson` 默认按「能导入的对局备份」写说明；不能导入的内容（公开复盘、结算基准）传 `RECORD_ONLY`。复制成功只说「已复制，请去粘贴保存」，不说已备份
+- 复制出来的是不缩进的 JSON，内容和文件一样。太长的不给复制（`getCopyLimit`：安卓 30 万字，iPhone 和电脑 300 万字，按剪贴板的上限估的，没有在微信真机上量过），改为提示登录同步
+- 「我的 → 对局备份」能粘贴导入（`importPastedNotesBackup`），和选文件走同一套规则；所有浏览器都有，因为文字常常是拿到系统浏览器里粘贴
+- 复制文字一律用 `copy-text.js` 的 `copyText`：不让用 `navigator.clipboard` 时退回到选中再复制，还不行就返回 `false`，由调用的地方把文字选中让人自己复制
+
 ## 世界线分析的调用
 
 - 世界线推理（`frontend/scripts/deduction/`）在笔记页里由浏览器的模块 Web Worker 运行，`POST /api/deduction/analyze` 复用同一份代码作为回退（在 `worker_threads` 里单并发排队，见 `backend/deduction-queue.js`）

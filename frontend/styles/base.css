@@ -520,6 +520,110 @@ body:is(.notes-route, .hide-site-chrome) .footer {
   pointer-events: none;
 }
 
+/* 不支持写剪贴板的浏览器：复制时临时放文字的地方（copy-text.js）。 */
+.copy-buffer {
+  position: fixed;
+  top: 0;
+  left: -9999px;
+  opacity: 0;
+}
+
+/* 微信里代替下载的弹窗（copy-dialog.js）：复制成文字，或者长按保存图片。 */
+.copy-dialog {
+  width: min(480px, 100% - 24px);
+  max-width: none;
+  max-height: 88vh;
+  max-height: 88dvh;
+  padding: 6px 0 18px;
+  border: 0;
+  border-top: 2px solid var(--gold);
+  color: var(--ink);
+  background: var(--paper);
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.copy-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.copy-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 6px 0 18px;
+}
+
+.copy-dialog h2 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.copy-dialog h2:focus {
+  outline: none;
+}
+
+.copy-dialog [data-copy-close] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  background: none;
+}
+
+.copy-dialog > :is(p, textarea, img) {
+  margin: 8px 18px 0;
+}
+
+.copy-dialog > :is(textarea, img) {
+  width: calc(100% - 36px);
+}
+
+.copy-dialog > img {
+  display: block;
+  height: auto;
+}
+
+.copy-dialog textarea {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 16px;
+}
+
+.copy-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 18px 0;
+}
+
+.copy-dialog [hidden] {
+  display: none;
+}
+
+.copy-dialog .copy-dialog-actions > * {
+  flex: 1 1 130px;
+  justify-content: center;
+  min-height: 48px;
+  margin: 0;
+}
+
+.copy-dialog-status {
+  color: var(--gold);
+  font-weight: 700;
+}
+
 /* On paper: no header (on a phone the bar at the bottom of the screen is inside it) and no links to other pages. */
 @media print {
   body {

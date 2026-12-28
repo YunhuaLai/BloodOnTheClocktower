@@ -2,7 +2,9 @@ import { actualPhase, advance, rememberSeats } from "./notes-replay.js";
 import { captureSummaries } from "./notes-phase-summary.js";
 import { applyRoster } from "./notes-roster.js";
 import { announceAchievements } from "../achievements/notify.js";
-import { getNotesSpaceId } from "../notes-state.js";
+import { openCopyDialog } from "../copy-dialog.js";
+import { getNotesSpaceId, onNotesSpaceChange } from "../notes-state.js";
+import { isDesktopWeChat, isWeChat } from "../wechat.js";
 import { acknowledgeLegacyNotesChange, clampNumber, clearLegacyNotesCopies, cloneSuspectedRoles, closeNotesSheets, createActiveGameBackup, createAllGamesBackup, createDefaultPlayer, createDefaultSetupDraft, createDefaultStorytellerState, createGameFromSetup, createLegacyCopiesBackup, ensureNotesState, getActiveGame, getLegacyNotesBackup, getLegacyNotesCleanup, getDefaultTravellerJoinedDay, getNotesSpaceToken, getUnreadGames, importNotesBackup, previewNotesImport, markNotesSetupDraftEdited, normalizeJoinedDay, resolveScriptQuery, saveNotesState, validateSetupDraft } from "../notes-state.js";
 import { filterRoleOptions, findCatalogRole, getAvailableTravellerOptions, getBaseRoleOptions, getGameScript, getSetupFabledRoleOptions, isFabledRole, isTravellerRole } from "../notes-claims.js";
 import { remapGameSeats } from "./notes-seat-remap.js";
@@ -1039,7 +1041,32 @@ export function exportGameById(gameId) {
   return true;
 }
 
-export function downloadJson(data, filename) {
+const BACKUP_HOW = "复制后，到手机或电脑的浏览器里打开本站，在「我的 → 对局备份」里粘贴，就能恢复；也可以先存进备忘录。文字很长，发在聊天里可能发不出去。";
+const BACKUP_TOO_LONG = "请登录云同步，再到别的浏览器登录同一个账号，就能看到这些对局。";
+
+/** 复盘和结算基准：给人看、排查用的，不是对局备份。 */
+export const RECORD_ONLY = {
+  how: "复制后存进备忘录，或者发给要看的人。这不是对局备份，不能导入。",
+  tooLong: "请到手机或电脑的浏览器里登录同一个账号，打开这一局再导出。",
+};
+
+/**
+ * 导出一个 JSON 文件。微信里下载不了，改成复制文字：how 说复制以后怎么用，tooLong 是长得复制不了时改说的话，
+ * 不给就当是能导入的对局备份。
+ */
+export function downloadJson(data, filename, { how = BACKUP_HOW, tooLong = BACKUP_TOO_LONG } = {}) {
+  if (!isWeChat()) {
+    saveJsonFile(data, filename);
+    return;
+  }
+  const download = isDesktopWeChat() ? () => saveJsonFile(data, filename) : null;
+  const dialog = openCopyDialog({ text: JSON.stringify(data), how, tooLong, download });
+  // 里面是这个空间的对局：换了账号就收起来。
+  const stop = onNotesSpaceChange(() => dialog.close());
+  dialog.addEventListener("close", stop);
+}
+
+function saveJsonFile(data, filename) {
   const blob = new Blob([JSON.stringify(data, null, 2)], {
     type: "application/json;charset=utf-8",
   });
@@ -1150,9 +1177,34 @@ export async function importNotesBackupFile(file, onImported = renderNotesPage) 
   }
 
   const spaceToken = getNotesSpaceToken();
+  let text;
   try {
-    const text = await file.text();
+    text = await file.text();
+  } catch (error) {
     if (spaceToken !== getNotesSpaceToken()) return false;
+    console.warn("Failed to read the backup file", error);
+    window.alert(error instanceof Error ? error.message : "备份导入失败。");
+    return false;
+  }
+  if (spaceToken !== getNotesSpaceToken()) return false;
+  return importBackupText(text, onImported, "这个文件不是有效的对局备份，可能没有下载完整。没有导入任何对局。");
+}
+
+/** 「我的 → 对局备份」里粘贴的文字，和备份文件的内容一样。 */
+export function importPastedNotesBackup(text, onImported) {
+  if (!text.trim()) {
+    window.alert("请先把备份文字粘贴到框里。");
+    return false;
+  }
+  if (text.length > 20 * 1024 * 1024) {
+    window.alert("备份文字超过 20 MB，无法导入。");
+    return false;
+  }
+  return importBackupText(text, onImported, "这段文字不是有效的对局备份，可能没有复制完整。没有导入任何对局。");
+}
+
+function importBackupText(text, onImported, invalid) {
+  try {
     const payload = JSON.parse(text);
     const { changed, same } = previewNotesImport(payload);
     const keepBoth = changed > 0 && window.confirm(
@@ -1164,11 +1216,8 @@ export async function importNotesBackupFile(file, onImported = renderNotesPage) 
     window.alert(describeImport(importedCount, same, keepBoth ? 0 : changed));
     return true;
   } catch (error) {
-    if (spaceToken !== getNotesSpaceToken()) return false;
     console.warn("Failed to import game notes", error);
-    window.alert(error instanceof SyntaxError
-      ? "这个文件不是有效的对局备份，可能没有下载完整。没有导入任何对局。"
-      : error instanceof Error ? error.message : "备份导入失败。");
+    window.alert(error instanceof SyntaxError ? invalid : error instanceof Error ? error.message : "备份导入失败。");
     return false;
   }
 }

@@ -6,6 +6,7 @@ import { ensureNotesState, getNotesSpaceId } from "../notes-state.js";
 import { app, noteModeOptions } from "../state.js";
 import { renderThemeToggle } from "../theme.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
+import { isWeChat } from "../wechat.js";
 import { renderPageBar } from "./notes-chrome.js";
 import { formatPhaseLabel, getTotalPlayerCount, getTravellerPlayers } from "./notes-core.js";
 import { renderNotesSheet } from "./notes-sheet.js";
@@ -54,10 +55,6 @@ export function canShareFiles() {
   }
 }
 
-function canUseClipboard() {
-  return typeof navigator !== "undefined" && typeof navigator.clipboard?.writeText === "function";
-}
-
 function canUseSystemShare() {
   return typeof navigator !== "undefined" && typeof navigator.share === "function";
 }
@@ -67,13 +64,15 @@ function renderFileOptions(lead) {
     <p class="notes-share-text">${escapeHtml(lead)}</p>
     <div class="notes-share-actions">
       ${canShareFiles() ? `<button type="button" class="primary-link" data-notes-action="share-send-file">发送文件</button>` : ""}
-      <button type="button" class="secondary-link" data-notes-action="share-download-file">下载文件</button>
+      <button type="button" class="secondary-link" data-notes-action="share-download-file">${isWeChat() ? "复制对局文字" : "下载文件"}</button>
     </div>
   `;
 }
 
-const IMPORT_HOW = "对方打开「对局」页，点右上角的「⋯」，再点「导入备份」选这个文件即可。";
-const FILE_LEAD = `也可以把对局文件发给对方：${IMPORT_HOW}`;
+// 微信里下载不了文件，给对方的是一段文字。
+const describeFile = () => (isWeChat()
+  ? "把对局复制成文字发给对方：对方打开「我的 → 对局备份」，粘贴后导入即可。"
+  : "把对局文件发给对方：对方打开「对局」页，点右上角的「⋯」，再点「导入备份」选这个文件即可。");
 
 function renderNotice(panel) {
   return panel.notice ? `<p class="notes-share-notice" role="status">${escapeHtml(panel.notice)}</p>` : "";
@@ -91,7 +90,7 @@ function renderLinkState(panel) {
       <div class="notes-share-actions">
         <button type="button" class="primary-link" data-notes-action="share-retry">重试</button>
       </div>
-      ${renderFileOptions(FILE_LEAD)}
+      ${renderFileOptions(`也可以${describeFile()}`)}
     `;
   }
 
@@ -102,11 +101,12 @@ function renderLinkState(panel) {
       <input type="text" readonly value="${escapeHtml(panel.url)}" data-share-link-input data-sheet-autofocus />
     </label>
     <div class="notes-share-actions">
-      ${canUseClipboard() ? `<button type="button" class="primary-link" data-notes-action="share-copy-link">复制链接</button>` : ""}
+      <button type="button" class="primary-link" data-notes-action="share-copy-link">复制链接</button>
       ${canUseSystemShare() ? `<button type="button" class="secondary-link" data-notes-action="share-system">系统分享</button>` : ""}
     </div>
     ${renderNotice(panel)}
     <ul class="notes-share-notes">
+      ${isWeChat() ? "<li>请点「复制链接」再发给对方。微信右上角「···」转发的可能只是当前页面，不是这个链接。</li>" : ""}
       <li>链接 ${SHARE_TTL_DAYS} 天后失效${expires ? `（${escapeHtml(expires)} 到期）` : ""}。</li>
       <li>这是当前的快照，之后的修改需要重新分享。</li>
       <li>对方打开链接不用登录，预览后可以存到自己的设备上。</li>
@@ -125,14 +125,14 @@ function renderSharePanelBody(panel) {
 
   let body;
   if (!panel.configured) {
-    body = renderFileOptions(`把对局文件发给对方：${IMPORT_HOW}`);
+    body = renderFileOptions(describeFile());
   } else if (!panel.signedIn) {
     body = `
       <p class="notes-share-text">登录云同步后，可以生成一个链接发给别人（对方不用登录）。</p>
       <div class="notes-share-actions">
         <button type="button" class="secondary-link" data-notes-action="share-sign-in">去登录云同步</button>
       </div>
-      ${renderFileOptions(`不登录也可以把对局文件发给对方：${IMPORT_HOW}`)}
+      ${renderFileOptions(`不登录也可以${describeFile()}`)}
       ${renderNotice(panel)}
     `;
   } else {

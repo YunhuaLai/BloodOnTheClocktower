@@ -2,7 +2,7 @@ import { replayDialog } from "./dialog.js";
 import { getActiveGame, saveNotesState } from "../notes-state.js";
 import { escapeHtml as esc } from "../utils.js";
 import { state } from "../state.js";
-import { downloadJson } from "../notes/notes-game-actions.js";
+import { downloadJson, RECORD_ONLY } from "../notes/notes-game-actions.js";
 import { buildDeductionInput, actualPhase } from "../notes/notes-replay.js";
 import { findOverlayRole, getShownAlignment } from "../notes/notes-overlay-role.js";
 import { getRoleByLooseName } from "../notes/notes-storyteller-actions.js";
@@ -158,6 +158,6 @@ function drawSettlement(root, game) {
     status.textContent = fresh.length ? "结算已保存。解锁成就：" + fresh.map(item => item.title).join("、") : "结算已保存";
   };
   root.querySelector("[data-export]").onclick = () => {
-    if (getActiveGame() === game) downloadJson(benchmark(game,collect(),state.roles),"deduction-benchmark.json");
+    if (getActiveGame() === game) downloadJson(benchmark(game,collect(),state.roles),"deduction-benchmark.json",RECORD_ONLY);
   };
 }

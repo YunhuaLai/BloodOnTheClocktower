@@ -1,3 +1,7 @@
+import { openCopyDialog } from "../copy-dialog.js";
+import { isWeChat } from "../wechat.js";
+import { calendarText } from "./team-share.js";
+
 export function overlappingTeams(candidate, teams) {
   return teams.filter(team => !team.cancelled && team.id !== candidate.id &&
     team.mine !== "removed" && Date.parse(team.starts) < Date.parse(candidate.ends) &&
@@ -38,6 +42,14 @@ export function teamCalendar(team, origin, now = Date.now()) {
 }
 
 export function downloadCalendar(team) {
+  if (isWeChat()) {
+    openCopyDialog({
+      title: "微信里不能导出日历",
+      text: calendarText(team, new URL("/teams?id=" + encodeURIComponent(team.id), location.origin).href),
+      how: "复制后粘贴到手机的日历或备忘录里。要导出日历文件，请在手机的浏览器里打开这个小队。",
+    });
+    return;
+  }
   const blob = new Blob([teamCalendar(team, location.origin)], { type: "text/calendar;charset=utf-8" });
   const anchor = document.createElement("a");
   anchor.href = URL.createObjectURL(blob);

@@ -1,5 +1,6 @@
 // 好友：房间邀请、好友码、加好友、收到和发出的申请。在线状态和房间邀请由 rooms/friends.js 画进来。
 import { leavingText } from "../account-leaving.js";
+import { copyText } from "../copy-text.js";
 import { icon } from "../icons.js";
 import { getCloudState, loadLeaving } from "../notes/notes-cloud.js";
 import { bindInbox, refreshFriends, showCurrentPresence } from "../rooms/friends.js";
@@ -156,10 +157,9 @@ export function mountFriends(app) {
   }
 
   async function copyCode() {
-    try {
-      await navigator.clipboard.writeText(getSocial().profile.code);
+    if (await copyText(getSocial().profile.code)) {
       status.textContent = "已复制好友码";
-    } catch {
+    } else {
       const range = document.createRange();
       range.selectNodeContents(screen.querySelector("code"));
       const selection = window.getSelection();

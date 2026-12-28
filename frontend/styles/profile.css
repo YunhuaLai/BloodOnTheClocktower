@@ -168,6 +168,19 @@
   font-size: 16px;
   font-weight: 400;
 }
+.me-field textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 16px;
+  font-weight: 400;
+}
+.backup-paste { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.backup-paste .me-button { min-height: 48px; font-size: 16px; }
 .me-search { padding: 2px var(--me-pad) 10px; }
 [data-part="received"]:not(:empty) + .me-search { padding-top: 14px; } /* 上面是一条线 */
 .me-search-field {

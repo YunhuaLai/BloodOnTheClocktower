@@ -1,5 +1,6 @@
 import { getActiveGame, getNotesSpaceId } from "../notes-state.js";
 import { state } from "../state.js";
+import { isWeChat } from "../wechat.js";
 import { actualPhase, phaseIndex, visible } from "./notes-replay.js";
 import { getDayExecutionThreshold, isExileNomination, normalizeVoteSeats } from "./notes-day-records.js";
 import { isDeadStatus, isDeadVoterOnDay, isGhostVoteUsed } from "./notes-death.js";
@@ -72,6 +73,10 @@ export function projectBoard(game, timer = {}) {
 
 let channel;
 export function openBoard() {
+  // 微信里只有一个窗口，对局和公共屏幕不能同时开着。
+  if (isWeChat()) {
+    return window.alert("微信里不能打开同设备公共屏幕。请在手机或电脑的浏览器里打开本站；微信里的对局不会自动跟过去，要先登录云同步，或在「我的 → 对局备份」里复制过去。\n\n只想让别的手机看公共圆桌，用「多人房间」就可以。");
+  }
   if (!window.BroadcastChannel) return window.alert("此浏览器不支持同设备公共屏幕。");
   const gameId = getActiveGame().id;
   const space = getNotesSpaceId();

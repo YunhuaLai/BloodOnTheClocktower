@@ -2,12 +2,15 @@
 // 版本存在本浏览器的 clock-studio-v1；分享出去的链接是 /scripts#studio=name=…&ids=…。这两样的格式不能变。
 import { isRoleInPublishedScript } from "./catalog-indexes.js";
 import { renderBackLink, renderBandGroup, renderRoleNameGroup, renderSearchField } from "./catalog-layout.js";
+import { openCopyDialog } from "./copy-dialog.js";
+import { copyText } from "./copy-text.js";
 import { icon } from "./icons.js";
 import { SCRIPT_IMPORT_MAX_BYTES, buildScriptRoleIndex, importScriptJson, normalizeScriptRoleKey } from "./notes/notes-script-import.js";
 import { applyView, readView } from "./redraw-in-place.js";
 import { getEnglishDisplayName } from "./role-texts.js";
 import { typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
+import { isWeChat } from "./wechat.js";
 
 const STORAGE_KEY = "clock-studio-v1";
 const VERSION_LIMIT = 50;
@@ -312,21 +315,29 @@ export function mountStudio(root, state) {
     },
     async share() {
       const url = `${location.origin}${location.pathname}${toStudioHash(draft)}`;
-      try {
-        await navigator.clipboard.writeText(url);
+      if (await copyText(url)) {
         say("链接已复制");
-      } catch {
+      } else {
         window.prompt("复制剧本链接", url);
       }
     },
     export() {
+      const text = toScriptJson(draft.name, getChosen(), state.roles);
+      if (isWeChat()) {
+        openCopyDialog({ text, how: "创建对局时选「自选角色」，打开「导入剧本 JSON」粘贴就能用；官方剧本工具也认得。" });
+        return;
+      }
       const link = document.createElement("a");
       link.download = `${draft.name}.json`;
-      link.href = URL.createObjectURL(new Blob([toScriptJson(draft.name, getChosen(), state.roles)], { type: "application/json" }));
+      link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     },
     print() {
+      if (isWeChat()) {
+        say("微信里不能打印。先点「分享链接」复制，到浏览器里打开再打印。");
+        return;
+      }
       const printed = window.open("", "_blank");
       if (!printed) {
         say("请允许打印窗口");
