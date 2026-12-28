@@ -1,7 +1,7 @@
 id: s017
 englishName: item
 name: 秘探教廷
-en: 秘探教廷
+en: Church of Spies
 author: Andrew Nathenson
 logo: https://i.postimg.cc/L8n6Sdw6/image.png
 description: ''
@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 教会主题：夜里没人死，要分清是谁挡住了，还是恶魔没动手。
 image: https://i.postimg.cc/L8n6Sdw6/image.png
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/905954202132414584
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 珀可以忍一晚不杀人，普卡选中的人要到下一晚才死，僧侣和驱魔人又都能挡下死亡。夜里没人死时，要分清是哪一种。异教领袖每晚会跟着邻座换阵营，如果所有善良玩家都同意加入他的教派，他的阵营直接获胜。
   bestFor: []
   playStyle: []
   storytellerNotes: []

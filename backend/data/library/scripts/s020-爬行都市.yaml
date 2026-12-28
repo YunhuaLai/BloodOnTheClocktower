@@ -1,7 +1,7 @@
 id: s020
 englishName: item
 name: 爬行都市
-en: 爬行都市
+en: 'Reptiles II: Lizard in the City'
 author: Aero
 logo: https://i.postimg.cc/sg24K4Yf/2-1.png
 description: ''
@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 恶魔只有哈迪寂亚：每晚公开选人，由他们自己决定生死。
 image: https://images.unsplash.com/photo-1573912675615-a8099bda36db?auto=format&fit=crop&w=900&h=675&q=75
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/973216087214653456
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 恶魔只有哈迪寂亚。他每晚可以选三个人，所有人都知道选了谁；三个人各自秘密决定生死，如果都选择活，就一起死。谁活了、谁死了，白天都要解释。弄臣、茶艺师、旅店老板还能让人不死，结果更难读。
   bestFor: []
   playStyle: []
   storytellerNotes: []

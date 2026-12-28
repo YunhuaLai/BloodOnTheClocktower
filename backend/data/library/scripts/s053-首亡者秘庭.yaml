@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 第一个死亡的人成为主理人，带大家通灵。
 image: https://i0.hdslb.com/bfs/new_dyn/31cd217e55f8f3d127c3db32dd57241544902471.png
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1211949185805320201
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 第一个死亡的人成为主理人。每个白天，一名存活玩家和一名死亡玩家可以把死者的投票标记交给他，三人一起通灵，由说书人选其中一人，从几个能力里挑一个来用。三人里有邪恶玩家，通灵就如同中毒；有恶魔的话，恶魔还会得到一次巫师的能力。
   bestFor: []
   playStyle: []
   storytellerNotes: []

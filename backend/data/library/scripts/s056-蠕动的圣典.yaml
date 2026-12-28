@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 枯木教徒在场时，开局没有恶魔，第三夜才出现。
 image: https://images.unsplash.com/photo-1660985759158-76fc3fbc296f?auto=format&fit=crop&w=900&h=675&q=75
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 枯木教徒在场时开局没有恶魔：他前三晚各选一个祭品，第三夜结束时，其中一人变成邪恶的枯木，其他祭品中毒。画皮能让一个人死了却仍被当作存活，蛊雕会让好人误以为某人是邪恶的。也可能遇到军团，那时半数以上的玩家都是军团。
   bestFor: []
   playStyle: []
   storytellerNotes: []

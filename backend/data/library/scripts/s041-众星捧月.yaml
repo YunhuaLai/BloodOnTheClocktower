@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 开局人人都以为自己是好人，恶魔也不例外。
 image: https://i0.hdslb.com/bfs/new_dyn/9fcfc5b8b9f77dcc15f362afd6af6e5544902471.jpg
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1123453278756012087
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 盲抽袋里全是善良角色，恶魔绮月和爪牙凶星也以为自己是好人，要靠信息盘出谁和谁是一边。凶星死亡当晚会得知恶魔，之后每晚参与杀人。每个白天被处决的人要立刻猜谁是恶魔、谁是爪牙：猜对善良获胜，善良玩家猜错的次数多过邪恶人数则邪恶获胜。
   bestFor: []
   playStyle: []
   storytellerNotes: []

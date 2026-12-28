@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 航天员遇上恶魔超新星，会变成场上唯一的爪牙。
 image: https://images.unsplash.com/photo-1702404275992-929c62049bfe?auto=format&fit=crop&w=900&h=675&q=75
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1200103996734308355
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 恶魔超新星以为自己是善良角色。如果他和航天员开局都在场，航天员会换成邪恶的航线，成为唯一的爪牙，并拥有其他所有爪牙的能力。圣洁之魂规定邪恶玩家最多比开局多一名，所以能换阵营的人很有限。
   bestFor: []
   playStyle: []
   storytellerNotes: []

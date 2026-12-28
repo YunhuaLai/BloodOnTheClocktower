@@ -93,8 +93,9 @@ function buildHomeData(data) {
     homeScripts: (data.scripts || [])
       .filter((script) => (script.status || "published") === "published")
       .slice(0, HOME_SCRIPT_LIMIT)
-      .map(({ id, name, level, tags, image, art, bannerSize }) => ({
-        id, name, level, tags, image, ...(art ? { art } : {}), ...(bannerSize ? { bannerSize } : {}),
+      // level and tags: only pages of an older frontend version that are still open show them.
+      .map(({ id, name, level, tags, text, image, art, bannerSize }) => ({
+        id, name, level, tags, text, image, ...(art ? { art } : {}), ...(bannerSize ? { bannerSize } : {}),
       })),
     counts: {
       scripts: (data.scripts || []).length,

@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 第三个白天结束后，游戏回到首夜之前重来。
 image: https://i0.hdslb.com/bfs/new_dyn/601049153ba5d54edef28aced57b62f244902471.png
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1196324017491935234
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 第三个白天结束后，一切回到首夜之前，但已经死去的人仍会在对应的时间死亡。大家带着前三天的记忆重来，首夜能力和限次能力也都重置，第二次怎么用是关键。时空碎片的能力由死亡玩家的部分能力拼成，要到最后一个白天或死后才能知道是什么。
   bestFor: []
   playStyle: []
   storytellerNotes: []

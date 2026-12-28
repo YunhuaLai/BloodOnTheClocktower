@@ -1,7 +1,7 @@
 id: s013
 englishName: item
 name: 毒线蔓延
-en: 毒线蔓延
+en: Extension Cord
 author: Viva La Sam
 logo: https://i.postimg.cc/3JxYqwMN/image.png
 description: ''
@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 恶魔只有诺-达鲺，他身边可能坐着提线木偶。
 image: https://i.postimg.cc/3JxYqwMN/image.png
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/906935975841628183
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 恶魔只有诺-达鲺，与他邻近的两名镇民会中毒；提线木偶也和他邻座，却以为自己是善良角色。所以离恶魔越近，话越不能信。间谍可能被当作好人，陌客可能被当作坏人，信息对不上时先想到他们。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 两名说书人，一个只说真话，一个只说假话。
 image: https://images.unsplash.com/photo-1602523961358-f9f03dd557db?auto=format&fit=crop&w=900&h=675&q=75
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1097549351728709637
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 致敬逻辑学家雷蒙德·斯穆里安的三神谜题：两名说书人一真一假，恶魔知道谁是谁。每次拿信息前，要先选由哪一位来答；中毒或醉酒的人，得到的真假还会对调。要开这个板子，得先找到两位说书人。
   bestFor: []
   playStyle: []
   storytellerNotes: []

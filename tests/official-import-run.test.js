@@ -71,6 +71,7 @@ test("an import writes the script, reuses a character whose name only differs by
   // The order comes from the file's firstNight / otherNight numbers.
   assert.deepEqual(script.nightOrder, { first: ["r111", "r110"], other: ["r110", "r111"] });
   assert.deepEqual([script.level, script.tags], ["民间自定义剧本", ["民间剧本"]]);
+  assert.doesNotMatch(JSON.stringify([script.text, script.detail]), /这里填写/, "no introduction in the file: none is made up");
 
   // 仓库里的资料库没有被这次导入碰到。
   assert.equal(fs.existsSync(path.join(LIBRARY_DIR, "roles", "r111-新来的人.yaml")), false);

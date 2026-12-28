@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 快被处决时，可以申请和提名者决斗。
 image: /assets/clock-tower-night.jpg
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 即将被处决的人可以向说书人申请，和提名者决斗：两人轮流公开说一个邪恶角色，说出不在场的，就可能立即被处决。恶魔也各不相同：亚瑟王能和被他杀死的爪牙交换角色，塞壬会让镇民的信息全错，恶堕会让死亡的外来者胜负对调。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 恶魔做任务拿进修点，换来别的恶魔的能力。
 image: https://images.unsplash.com/photo-1768573264357-4ca7fa7142c0?auto=format&fit=crop&w=900&h=675&q=75
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1097273644903563264
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 小恶魔和亡骨魔各有四个任务，每完成一个得一个进修点；晚上花掉进修点，就能叠加一种别的恶魔的能力，黎明时全场会听到所选学院的格言。四个任务都完成后，还能选择让邪恶在下个黄昏直接获胜。规则不少，适合熟手。
   bestFor: []
   playStyle: []
   storytellerNotes: []

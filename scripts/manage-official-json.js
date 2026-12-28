@@ -782,7 +782,7 @@ function stripHtml(value) {
 
 // 「官方 JSON」说的是文件格式，不是出处：集石上的板子绝大多数是玩家自己写的。以前导入时一律标成「官方剧本」，
 // 八百多个民间板子因此标错。现在只看作者一栏：写着具体的人或社团的，按民间剧本标；没写作者的，或者作者一栏
-// 像官方的（官方机构，或游戏作者、TPI 成员署名——后者算不算官方由站长定），不替人判断，留空（页面显示「未分级」），
+// 像官方的（官方机构，或游戏作者、TPI 成员署名——后者算不算官方由站长定），不替人判断，留空，
 // 等核对过出处的人填。人名要写全：单独一个「Ben」可能是任何人（Ben & Jams、Ben Jammin 都是玩家）。
 const OFFICIAL_AUTHOR_PATTERN = /官方|\bTP[IX]\b|Pandemonium|clocktower con|Steven Medway|Ben Burns|Evin Donohoe/i;
 
@@ -797,7 +797,7 @@ function getImportedScriptLabels(author) {
 }
 
 function makeScriptDetail(meta) {
-  const overview = stripHtml(meta.additional?.[0]?.["剧本介绍"] || meta.description || "这里填写剧本介绍。");
+  const overview = stripHtml(meta.additional?.[0]?.["剧本介绍"] || meta.description);
 
   return {
     overview,

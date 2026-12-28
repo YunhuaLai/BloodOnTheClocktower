@@ -429,11 +429,6 @@ h2 {
   font-size: 15px;
 }
 
-.home-scripts b {
-  margin-right: 1em;
-  color: var(--gold);
-}
-
 /* 放得下两栏的宽度：百科单独占一行，三个板子并排。 */
 @media (min-width: 721px) and (max-width: 1099px) {
   .home-wiki:nth-of-type(3) {

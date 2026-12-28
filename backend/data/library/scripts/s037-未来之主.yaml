@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 角色由玩家自己选，撞了的人里有一半会醉酒。
 image: https://i0.hdslb.com/bfs/new_dyn/5e5131cf8d5a2dcc71c22c00f0e547ed44902471.png
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1199517299873153026
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 每人自己选角色，所以同一个角色可能有好几个人，其中一半（向下取整）会醉酒。穿越者能让撞了角色的醉酒玩家换成别的角色，修正者可以一次杀死几个角色相同的人。拉普拉斯首夜就选定一半玩家，他们全死，他的阵营获胜。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -30,11 +30,6 @@ export function getMeaningfulText(item, ...texts) {
   return texts.map(cleanText).find((text) => text !== cleanText(item.name) && text !== "无" && /[\p{L}\p{N}]/u.test(text)) || "";
 }
 
-/** Every script says its level, also one that has none: in the index, on its own page and on the pages of its roles. */
-export function getScriptLevelLabel(script) {
-  return cleanText(script.level) || "未分级";
-}
-
 // Lookups take the catalog to look in, normally all of it (state). A detail page opened from a link only has
 // the part that came with its item (getDetailCatalog in catalog-data.js).
 export function getScriptById(id, catalog = state) {
@@ -112,13 +107,14 @@ function splitKeywords(keywords) {
 
 /** Items as a list of rows, each a link to its page with a word about it on the right. */
 export function renderLinkRows(items, type) {
-  const rows = items.map(
-    (item) => `
+  const rows = items.map((item) => {
+    const label = getLinkLabel(item, type);
+    return `
         <li><a class="link-row" href="/${type}/${escapeHtml(item.id)}" data-link${type === "roles" ? ` data-type="${escapeHtml(getShownRoleType(item))}"` : ""}>
           <span>${type === "roles" ? renderRoleIcon(item) : ""}${escapeHtml(item.name)}</span>
-          <small>${escapeHtml(getLinkLabel(item, type))}</small>
-        </a></li>`,
-  );
+          ${label ? `<small>${escapeHtml(label)}</small>` : ""}
+        </a></li>`;
+  });
   return `
       <ul class="link-rows">${rows.join("")}
       </ul>`;
@@ -128,7 +124,8 @@ function getLinkLabel(item, type) {
   if (type === "roles") {
     return getRoleTypeLabel(item);
   }
-  return type === "terms" ? item.category : getScriptLevelLabel(item);
+  // Not every script names its author, and one from an old cache may not either.
+  return type === "terms" ? item.category : getMeaningfulText(item, item.author);
 }
 
 function getRoleTypeSortValue(role) {

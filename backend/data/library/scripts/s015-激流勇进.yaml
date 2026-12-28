@@ -1,22 +1,22 @@
 id: s015
 englishName: item
 name: 激流勇进
-en: 激流勇进
+en: Over the River
 author: Andrew Nathenson
 logo: https://www.helloimg.com/i/2024/11/05/67299b1adc7ee.png
-description: 激流勇进
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 官方推荐自定义剧本
 mood: ''
-text: 激流勇进
+text: 5–6 人的小板子：间谍和陌客会带偏祖母、钟表匠的信息。
 image: https://images.unsplash.com/photo-1747585003133-b01e8e4fc0eb?auto=format&fit=crop&w=900&h=675&q=75
 tags:
   - 官方推荐
   - 自定义剧本
 sourceUrl: https://bloodontheclocktower.com/pages/custom-scripts
 detail:
-  overview: 激流勇进
+  overview: 祖母首夜得知一名善良玩家和他的角色，但间谍也可能被当作善良的镇民或外来者。钟表匠得知恶魔和爪牙的距离，而陌客可能被当作爪牙或恶魔。人少，每条信息都很重要，也都可能被这两个人带偏。
   bestFor: []
   playStyle: []
   storytellerNotes: []

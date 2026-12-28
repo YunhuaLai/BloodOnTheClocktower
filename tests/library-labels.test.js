@@ -1,4 +1,4 @@
-// 板子的分级和术语页的小节（2026-12 站长定下的）：「官方剧本」只给有作者、出处像官方的板子；没写作者的不分级；
+// 板子的分级、介绍和术语页的小节（2026-12 站长定下的）。分级只在资料里分清出处，页面上不显示：「官方剧本」只给有作者、出处像官方的板子；没写作者的不分级；
 // 「社区剧本」并进「民间自定义剧本」；术语里占位的「实战提示」删掉，没有内容的小节整节不出现。
 // 读 YAML（和构建同一条路），页面用和服务端直出同一个 buildDetailPage。
 const test = require("node:test");
@@ -97,23 +97,43 @@ test("a term page leaves out a section with nothing in it", async () => {
   assert.deepEqual(headings(await getTermPage({ howItWorks: "", commonMistakes: [" "], examples: null })), []);
 });
 
-test("a role page names the level of each of its scripts, and says 未分级 for one that has none", async () => {
+test("a role page names the author of each of its scripts, and nothing for one that has none", async () => {
   const { buildDetailPage } = await frontend;
   let roleId;
   const catalog = await getCatalog((data) => {
-    // Two published scripts that share a character: one is given a level, the other loses its own.
+    // Two published scripts that share a character: one is given an author, the other loses its own.
     const published = data.scripts.filter((script) => (script.status || "published") === "published");
     const [first, second] = published.flatMap((script) =>
       published.filter((other) => other !== script && other.roleIds.some((id) => script.roleIds.includes(id))).slice(0, 1).map((other) => [script, other]))[0];
     roleId = first.roleIds.find((id) => second.roleIds.includes(id));
-    Object.assign(first, { id: "s-test-level", level: "试验分级" });
-    Object.assign(second, { id: "s-test-none", level: " " });
+    Object.assign(first, { id: "s-test-author", author: "试验作者", level: "试验分级" });
+    Object.assign(second, { id: "s-test-none", author: " " });
     return data;
   });
   const { html } = buildDetailPage("roles", roleId, catalog);
-  const labelOf = (id) => html.match(new RegExp(`href="/scripts/${id}"[^>]*>\\s*<span>[^<]*</span>\\s*<small>([^<]*)</small>`))?.[1];
-  assert.equal(labelOf("s-test-level"), "试验分级");
-  assert.equal(labelOf("s-test-none"), "未分级");
-  // The other lists drawn by the same function are as they were: a term by its category, a role by its type.
-  assert.equal(/<small><\/small>/.test(html), false, "no empty label");
+  const rowOf = (id) => html.match(new RegExp(`href="/scripts/${id}"[^>]*>([\\s\\S]*?)</a>`))[1];
+  assert.match(rowOf("s-test-author"), /<small>试验作者<\/small>/);
+  assert.doesNotMatch(rowOf("s-test-none"), /<small>/, "no empty label");
+  assert.doesNotMatch(html, /试验分级|未分级/);
+});
+
+// 上架的板子：介绍要说这个板子自己的事。占位句、只有板子名、「无」都不算；没得写就留空，页面不显示。
+const isFiller = (script, value) => {
+  const text = String(value ?? "").trim();
+  return text !== "" && (text.startsWith("这里填写") || text === script.name || text === "无" || !/[\p{L}\p{N}]/u.test(text)
+    || /^\d+ 个角色，适合.*人。$/.test(text) || /^来源页更新于/.test(text));
+};
+
+test("no script has a sentence that only holds the place of an introduction", () => {
+  const wrong = source.scripts.filter((script) =>
+    [script.text, script.description, ...Object.values(script.detail || {}).flat()].some((value) => typeof value !== "object" && isFiller(script, value)));
+  assert.deepEqual(wrong.map(({ id }) => id), []);
+});
+
+test("every published script says something of its own, short enough for a row of the index", () => {
+  const published = source.scripts.filter((script) => (script.status || "published") === "published");
+  assert.deepEqual(published.filter((script) => !script.text?.trim() || !script.detail?.overview?.trim()).map(({ id }) => id), []);
+  assert.deepEqual(published.filter((script) => [...script.text].length > 40).map(({ id }) => id), []);
+  const overviews = published.map((script) => script.detail.overview);
+  assert.equal(new Set(overviews).size, overviews.length, "none has the introduction of another");
 });

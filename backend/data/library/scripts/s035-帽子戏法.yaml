@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 邪恶玩家提名邪恶同伴，两人会立即交换角色。
 image: https://z1.ax1x.com/2023/11/28/piBgDyj.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 至少还有六人存活时，邪恶玩家提名另一名活着的邪恶玩家，两人立即交换角色，恶魔可能就这样换了人。白天如果没有活着的善良玩家被别人提名，邪恶会在黄昏获胜。有怀疑论者时，场上还会有一名不在角色表里的爪牙。
   bestFor: []
   playStyle: []
   storytellerNotes: []

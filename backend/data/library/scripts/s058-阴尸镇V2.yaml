@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 死人可能被当作活着，你也可以猜自己已经死了。
 image: https://clocktower-wiki.gstonegames.com/images/thumb/9/97/Bootlegger.png/200px-Bootlegger.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 赶尸人、画皮、无常都会让死去的人继续被当作存活，这些人还会被视为邪恶。每人有一次机会公开猜自己已经死亡：猜对就复活，猜错就立即死亡，但仍被当作存活。
   bestFor: []
   playStyle: []
   storytellerNotes: []

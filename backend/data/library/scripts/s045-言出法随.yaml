@@ -4,18 +4,18 @@ name: 言出法随
 en: 言出法随
 author: 讷之
 logo: ''
-description: 言出法随
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 言出法随
+text: 很多能力要靠白天说话触发，太沉默反而可能出事。
 image: https://i0.hdslb.com/bfs/new_dyn/e3decfd16b175895e5f785c806881b4944902471.png
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1199690013382541318
 detail:
-  overview: 言出法随
+  overview: 恶魔只有牙噶巴卜：他白天公开说出秘密短语，就可能有人死。送报童、韦斯莱兄弟、懂王也要公开说话才能用能力，被妖猫选中的人只能说“喵喵喵”。前三个白天，说书人各公布一条错误信息，其中之一可能在当晚成真。
   bestFor: []
   playStyle: []
   storytellerNotes: []

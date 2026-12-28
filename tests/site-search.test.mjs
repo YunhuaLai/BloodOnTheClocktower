@@ -178,7 +178,7 @@ test("每组列五个，再给一条去目录页看全部；同名的靠类型�
     ["/roles/r4", "酒鬼外来者 · 暗流涌动"],
     [`/roles#search=${encodeURIComponent("占卜师")}`, "全部 8 个角色"],
   ]);
-  assert.equal(text(scripts), "占卜师之夜草稿 · 民间自定义剧本 · 小熊");
+  assert.equal(text(scripts), "占卜师之夜草稿 · 小熊");
 });
 
 test("「全部 N 个」的链接自己带着要搜的字：新标签页里打开也有，点它的那一页不动", async () => {
@@ -195,9 +195,9 @@ test("「全部 N 个」的链接自己带着要搜的字：新标签页里打�
   assert.equal(open(link.getAttribute("href")), true);
   assert.deepEqual(read(), { roleQuery: "占卜师", activeFilter: "all", roleScope: "all", roleStarred: false });
 
-  Object.assign(state, { scriptQuery: "", scriptStatusFilter: "draft", scriptLevelFilter: "入门", scriptStarred: true });
+  Object.assign(state, { scriptQuery: "", scriptStatusFilter: "draft", scriptStarred: true });
   assert.equal(open(`/scripts#${new URLSearchParams({ search: "a & b=1 #%" })}`), true);
-  assert.deepEqual([state.scriptQuery, state.scriptStatusFilter, state.scriptLevelFilter, state.scriptStarred], ["a & b=1 #%", "all", "all", false]);
+  assert.deepEqual([state.scriptQuery, state.scriptStatusFilter, state.scriptStarred], ["a & b=1 #%", "all", false]);
 
   for (const address of ["/roles", "/roles#search=", "/roles#search", "/roles/r1#search=x", "/#search=x", "/terms#search=x", "/scripts#studio=name=x&ids=r1"]) {
     assert.equal(open(address), false, address);

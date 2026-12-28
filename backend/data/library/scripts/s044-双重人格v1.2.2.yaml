@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 每人拿到两个角色，只有一个是真的。
 image: https://www.bloodstar.xyz//p//Deodar2//double//newcharacter_double.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 每人会收到两个角色，其中只有一个是真实的身份和阵营。爪牙和恶魔开局互不相认，到第三天，或存活人数不超过一半时，当晚才相认。选了不合规则的目标，说书人不会提醒，只会当作没有行动。
   bestFor: []
   playStyle: []
   storytellerNotes: []

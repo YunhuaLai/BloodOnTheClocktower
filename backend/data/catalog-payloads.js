@@ -205,7 +205,7 @@ function buildRelated(kind, item, data, indexes) {
       scripts: (item.scriptIds || [])
         .map((id) => indexes.scriptsById.get(id))
         .filter(Boolean)
-        .map((script) => pick(script, ["id", "name", "level", "status"])),
+        .map((script) => pick(script, ["id", "name", "author", "level", "status"])),
       // The page puts jinxes with roles that only drafts have apart (isRoleInPublishedScript in catalog-indexes.js):
       // the scripts of those roles are not sent, so whether one of them is published is.
       roles: rolesOf([...(item.detail?.relatedRoleIds || []), ...partnerIds])

@@ -25,6 +25,9 @@
 - 板子目录和首页的三个板子换成画着剧名的横幅，每张一样大，一眼认得出是哪个板子；没有横幅的仍用原来的图，草稿的剧名图不再被裁掉。[#210](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/210)
 - 角色目录、板子页的角色表和夜序、相克规则、关联角色、站内搜索和自制剧本里，角色的名字前面都有图标；没有图标的是写着首字的圆，颜色是角色类型的。[#211](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/211)
 - 手机上搜索资料时，板子名太长不再把角色的名字挤没。[#211](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/211)
+- 64 个已上架板子的介绍重新写过：只说这个板子特有的角色和规则，空话、占位的字和写错的角色都去掉了；草稿里占位的字也清掉，没有介绍的不留空位。[#213](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/213)
+- 板子页写出作者，角色页的「在 N 个板子里」也写；没有查到作者的不写。[#213](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/213)
+- 板子不再标「民间自定义剧本」这类分级，板子目录的「难度」筛选和排序也去掉了；目录和首页写的是一句介绍。[#213](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/213)
 
 **修复**
 

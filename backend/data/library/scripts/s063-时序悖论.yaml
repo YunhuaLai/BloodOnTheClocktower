@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 角色全是自制，围绕夜里谁先行动、谁后行动。
 image: https://i0.hdslb.com/bfs/new_dyn/d9f9d067ccc15064666d50cec1ffc6fe44902471.png
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1201774786267578376
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 角色全是自制的，很多能力要看夜里的行动：变量能调换最多三个角色的行动顺位，日之塔能把当晚的死亡都推迟到黎明，队长会得知三个人当晚一共选了几次。死人很快，大约四天结束。
   bestFor: []
   playStyle: []
   storytellerNotes: []

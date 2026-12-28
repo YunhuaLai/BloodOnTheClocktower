@@ -1,7 +1,7 @@
 id: s016
 englishName: item
 name: 大权在握
-en: 大权在握
+en: With Great Power
 author: ''
 logo: https://oss.gstonegames.com/data_file/clocktower/upload/1689598024_197011_9289.png
 description: ''
@@ -9,12 +9,12 @@ townsfolkName: 镇民
 additional: []
 level: ''
 mood: ''
-text: ''
+text: 混合剧本世界杯八强：四个恶魔里有三个会让人中毒。
 image: https://oss.gstonegames.com/data_file/clocktower/upload/1689598024_197011_9289.png
 tags: []
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/808008199049314313
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 普卡、诺-达鲺、痢蛭、投毒者和寡妇都会让人中毒，信息很难全信；剩下的沙巴洛斯一晚要杀两个人。善良一方也有硬手段：贞洁者首次被提名，如果提名他的是镇民，那人会立刻被处决；艺术家可以直接问说书人一个是非问题。
   bestFor: []
   playStyle: []
   storytellerNotes: []

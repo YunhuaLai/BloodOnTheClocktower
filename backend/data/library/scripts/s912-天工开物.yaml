@@ -5,23 +5,22 @@ status: draft
 en: ''
 author: 薛定谔的熊
 logo: ''
-description: 26 个角色，适合 7-15 人。
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 26 个角色，适合 7-15 人。
+text: ''
 image: /assets/clock-tower-night.jpg
 tags:
   - 民间剧本
   - 官混
 sourceUrl: https://ran.dogyupi.com/scripts/upload-71e46b77fbcaeed3
 detail:
-  overview: 26 个角色，适合 7-15 人。
+  overview: ''
   bestFor: []
   playStyle: []
-  storytellerNotes:
-    - 来源页更新于 2026-12-07。首夜和其他夜晚的行动顺序根据本地剧本推算，开局前请核对。
+  storytellerNotes: []
   commonPitfalls: []
 roleIds:
   - r049

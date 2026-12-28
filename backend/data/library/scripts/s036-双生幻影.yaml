@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 善良玩家有主、副两个角色，死一次才换成主角色。
 image: /assets/clock-tower-night.jpg
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 善良玩家开局用的是副角色，死后变成主角色并复活；恶魔和爪牙则一直同时有两个角色的能力。机灵鬼选中的人，能力会一定正确或一定错误，看他是主角色还是副角色。糊涂蛋以为自己是机灵鬼，其实是爪牙。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 恶魔可能是妄想乐园：那时好人全都以为自己是爪牙。
 image: /assets/clock-tower-night.jpg
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 妄想乐园在场时有两到四名，没有爪牙，所有善良玩家都是乐园游民，而且以为自己是爪牙。这时只要处决任何一名妄想乐园，邪恶就输。其他恶魔是僵怖、方古和亡骨魔，要先弄清这局是哪一种。
   bestFor: []
   playStyle: []
   storytellerNotes: []

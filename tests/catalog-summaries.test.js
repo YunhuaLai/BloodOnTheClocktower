@@ -11,8 +11,8 @@ const data = {
 };
 
 test("home data contains only rules, collection counts and the first three published boards", () => {
-  const board = (id, more = {}) => ({ id, name: `剧本 ${id}`, level: "入门", tags: ["低混乱"], image: `/${id}.jpg`, detail: { hidden: true }, ...more });
-  const shown = (id) => ({ id, name: `剧本 ${id}`, level: "入门", tags: ["低混乱"], image: `/${id}.jpg` });
+  const board = (id, more = {}) => ({ id, name: `剧本 ${id}`, level: "入门", tags: ["低混乱"], text: "一句介绍。", image: `/${id}.jpg`, detail: { hidden: true }, ...more });
+  const shown = (id) => ({ id, name: `剧本 ${id}`, level: "入门", tags: ["低混乱"], text: "一句介绍。", image: `/${id}.jpg` });
   const scripts = [board("s1"), board("s2", { status: "draft" }), board("s3", { status: "published" }), board("s4"), board("s5")];
   assert.deepEqual(buildHomeData({ ...data, scripts }), {
     rules: data.rules,

@@ -1,22 +1,22 @@
 id: s026
 englishName: item
 name: 逐底竞争
-en: 逐底竞争
+en: Race to the Bottom
 author: Evin Donohoe
 logo: https://www.helloimg.com/i/2024/12/01/674c7879b1837.png
-description: 逐底竞争
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 官方推荐自定义剧本
 mood: ''
-text: 逐底竞争
+text: 5–6 人的小板子：恶魔是涡流，镇民的信息全是错的。
 image: https://images.unsplash.com/photo-1601629736795-3da639aa9f23?auto=format&fit=crop&w=900&h=675&q=75
 tags:
   - 官方推荐
   - 自定义剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/736651315948552228
 detail:
-  overview: 逐底竞争
+  overview: 恶魔是涡流：镇民得到的信息全是错的，而且白天没人被处决，邪恶就直接获胜。既然知道信息是错的，反过来用就有价值。至少还有四人存活时，每人还可以通过末日预言者公开要求杀死一名同阵营的玩家，限一次。
   bestFor: []
   playStyle: []
   storytellerNotes: []

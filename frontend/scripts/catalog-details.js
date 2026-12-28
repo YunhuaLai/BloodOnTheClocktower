@@ -1,5 +1,5 @@
 import { renderFavoriteButton } from "./catalog-favorites.js";
-import { abilityBlock, cleanText, getJinxesForRole, getJinxesForScript, getJinxRequiredRoleIds, getJinxRoleLabel, getMeaningfulText, getRoleById, getRoleOverview, getRoleTypeLabel, getScriptById, getScriptLevelLabel, getScriptRoleIds, getScriptsForRole, getShownRoleType, getTermById, lineBreakTagPattern, renderKeywordLinks, renderLinkRows, sortScriptRoles } from "./catalog-helpers.js";
+import { abilityBlock, cleanText, getJinxesForRole, getJinxesForScript, getJinxRequiredRoleIds, getJinxRoleLabel, getMeaningfulText, getRoleById, getRoleOverview, getRoleTypeLabel, getScriptById, getScriptRoleIds, getScriptsForRole, getShownRoleType, getTermById, lineBreakTagPattern, renderKeywordLinks, renderLinkRows, sortScriptRoles } from "./catalog-helpers.js";
 import { isPublishedScript, isRoleInPublishedScript } from "./catalog-indexes.js";
 import { renderBackLink, renderRoleNameGroup } from "./catalog-layout.js";
 import { icon } from "./icons.js";
@@ -17,6 +17,10 @@ const ROLE_SCRIPT_LIMIT = 8;
 const SCRIPT_JINX_LIMIT = 12;
 // A title longer than this is set smaller: on a phone it would take half the screen.
 const LONG_TITLE_LENGTH = 8;
+// What a script without a picture of its own has as its image.
+const STOCK_IMAGE = "/assets/clock-tower-night.jpg";
+// Tags that sort scripts by where they come from. Nearly all have the same one: it tells a reader nothing.
+const SOURCE_TAGS = new Set(["官方剧本", "官方推荐", "自定义剧本", "民间剧本"]);
 
 // The four parts of a script's page. On a phone the reader picks one, on a wide screen all of them show at once
 // (catalog-detail.css). The tabs are radio buttons: they work without scripts, keep no history of their own, and the
@@ -239,7 +243,9 @@ function buildScriptPage(id, catalog, detailsMissing) {
   const intro = getMeaningfulText(script, script.detail?.overview, script.text, script.description);
   // Most scripts have no English name, and their `en` is the Chinese one again.
   const englishName = getMeaningfulText(script, script.en);
-  const tags = [script.mood, ...(script.tags || [])].map(cleanText).filter(Boolean);
+  // Not every script has one, and catalog data from an old cache may not either: then nothing is said about it.
+  const author = getMeaningfulText(script, script.author);
+  const tags = [script.mood, ...(script.tags || [])].map(cleanText).filter((tag) => tag && !SOURCE_TAGS.has(tag));
   // Only what the script's own YAML says. Most scripts have none of it.
   const blocks = [
     renderTextBlock("核心体验", script.detail?.playStyle, "h3"),
@@ -248,6 +254,11 @@ function buildScriptPage(id, catalog, detailsMissing) {
     renderTextBlock("说书人提示", script.detail?.storytellerNotes, "h3"),
     renderTextBlock("常见坑", script.detail?.commonPitfalls, "h3"),
   ].join("");
+  const cover = renderScriptCover(script, { className: "detail-image script-cover", lazy: true });
+  // On a wide screen the line stands in the head: with no more than that, 介绍 would be a heading over the stock picture.
+  const image = cleanText(script.image);
+  const hasPicture = cover || (image && image !== STOCK_IMAGE);
+  const introClass = `script-panel script-panel--intro${tags.length || blocks || hasPicture ? "" : " is-empty"}`;
   const meta = createItemMeta({
     name: script.name,
     description: intro || describeScriptRoles(script, roles),
@@ -260,7 +271,7 @@ function buildScriptPage(id, catalog, detailsMissing) {
   const headClass = ["detail-head", art && "has-art", art && isStripBanner(script) && "has-strip"].filter(Boolean).join(" ");
   // Both are on the page twice, of which catalog-detail.css shows one: below the name and beside it on a wide screen;
   // in 介绍 and at the bottom of the screen on a phone.
-  const line = `<p class="detail-line"><b>${escapeHtml(getScriptLevelLabel(script))}</b> <span>${roles.length} 个角色</span> ${englishName ? `<span lang="en">${escapeHtml(englishName)}</span> ` : ""}${escapeHtml(intro)}</p>`;
+  const line = `<p class="detail-line"><span>${roles.length} 个角色</span> ${author ? `<span class="script-author">作者：${escapeHtml(author)}</span> ` : ""}${englishName ? `<span lang="en">${escapeHtml(englishName)}</span> ` : ""}${intro ? `<span class="script-lead">${escapeHtml(intro)}</span>` : ""}</p>`;
   const createLink = `<a class="primary-link script-create" href="/notes?create=1&amp;script=${escapeHtml(encodeURIComponent(script.id))}" data-link>用这个板子开一局</a>`;
   const html = `
     <article class="detail script-page">
@@ -282,9 +293,9 @@ function buildScriptPage(id, catalog, detailsMissing) {
       </section>
       ${renderNightPanel({ night: "first", title: "首夜", emptyText: "无固定首夜行动。" }, script, catalog)}
       ${renderNightPanel({ night: "other", title: "其他夜晚", emptyText: "无固定其他夜晚行动。" }, script, catalog)}
-      <section class="script-panel script-panel--intro">
+      <section class="${introClass}">
         <h2>介绍</h2>
-        ${renderScriptCover(script, { className: "detail-image script-cover", lazy: true }) || renderScriptImage({ name: script.name, image: cleanText(script.image) }, { className: "detail-image", lazy: true })}
+        ${cover || renderScriptImage({ name: script.name, image }, { className: "detail-image", lazy: true })}
         <div class="script-intro">
           ${line}
           ${tags.length ? `<ul class="detail-tags">${tags.map((tag) => `<li>${escapeHtml(tag)}</li>`).join("")}</ul>` : ""}

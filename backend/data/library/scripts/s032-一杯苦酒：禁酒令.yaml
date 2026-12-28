@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 每人每局可以向说书人讨一次酒，五种酒效果各不相同。
 image: https://free.picui.cn/free/2025/09/23/68d2158abe8a0.png
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1097534602823598083
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 每个白天提名前，活着的玩家可以向酒神讨酒，整局每人只能成功一次：有的让你立刻醉酒，有的保你今晚不死，有的告诉你今天几个人喝了酒。生死和醉酒中毒缠在一起：疗养师让中毒或醉酒的人不会死，珀和别西卜又能一晚杀多人。
   bestFor: []
   playStyle: []
   storytellerNotes: []
