@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 恶魔是利维坦：前两个白天不提名，改成两两决斗。
 image: https://oss.gstonegames.com/data_file/clocktower/web/icons/leviathan.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 恶魔是利维坦，全场都知道他在场：多于一名善良玩家被处决，或者第五个白天结束，邪恶都会获胜。前两个白天的提名换成决斗，形式自定，输掉的玩家之一会在当晚死亡。镇民里的击剑手、狂战士、追猎者也能在夜里杀人。
   bestFor: []
   playStyle: []
   storytellerNotes: []

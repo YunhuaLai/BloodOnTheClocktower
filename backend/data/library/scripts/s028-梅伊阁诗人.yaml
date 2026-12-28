@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 镇民得到的大多是说书人的主观判断，不是确切信息。
 image: https://s2.loli.net/2025/06/10/UOjyoMLlV1RYBws.png
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1076797341075243012
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 镇民大多拿不到确切信息，而是听说书人的判断：谁是你最重要的队友、恶魔现在是什么情绪、谁做错了什么。说书人的语气越严肃，这条信息越重要。恶魔只有骇愕兽和铠甲骑士，和骇愕兽意见不同的人可能会死。
   bestFor: []
   playStyle: []
   storytellerNotes: []

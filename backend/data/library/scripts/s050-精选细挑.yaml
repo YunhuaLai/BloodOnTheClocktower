@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 镇民大多要在夜里选人，邪恶专门改掉他们的目标。
 image: https://images.unsplash.com/photo-1719229948875-83fd418687f1?auto=format&fit=crop&w=900&h=675&q=75
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 镇民大多要在夜里选人，而指点江山、空间大盗、食梦貘都会把目标换掉，得到的结果说的可能是另一个人。每个白天要表决一名玩家去问说书人：昨晚有多少人的能力没有正常生效。邪恶或已死亡的玩家去了超过两次，邪恶就获胜。
   bestFor: []
   playStyle: []
   storytellerNotes: []

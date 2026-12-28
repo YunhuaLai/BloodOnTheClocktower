@@ -121,18 +121,33 @@ test("a script page only shows what is written about the script, and nothing mad
     const { html, meta } = getScriptPage(extra);
     assert.doesNotMatch(html, /class="lead"|核心体验|特殊关注|<aside/, JSON.stringify(extra));
     assert.deepEqual(getIntroHeadings(html), []);
-    assert.match(html, /<p class="detail-line"><b>未分级<\/b> <span>4 个角色<\/span> <\/p>/, "the name is not said twice");
+    assert.match(html, /<p class="detail-line"><span>4 个角色<\/span> <\/p>/, "the name is not said twice");
+    assert.doesNotMatch(html, /作者|未知|detail-tags/);
     assert.match(meta.description, /^《上架板子》收录 4 个角色：2 镇民 \/ 1 外来者 \/ 1 恶魔。/);
+  }
+
+  // With nothing but the line that a wide screen has in the head, 介绍 is left out there: a heading over a stock picture.
+  const bare = { id: "s9999", name: "没有图的板子", status: "draft", roleIds: ["r9901"] };
+  const getBarePage = (extra) => buildDetailPage("scripts", "s9999", { ...catalog, scripts: [{ ...bare, ...extra }] }).html;
+  for (const extra of [{}, { text: "一句介绍。" }, { image: "/assets/clock-tower-night.jpg" }]) {
+    assert.match(getBarePage(extra), /<section class="script-panel script-panel--intro is-empty">/, JSON.stringify(extra));
+  }
+  for (const extra of [{ image: "https://example.test/own.png" }, { tags: ["自己的标签"] }, { detail: { storytellerNotes: ["一条提示。"] } }]) {
+    assert.match(getBarePage(extra), /<section class="script-panel script-panel--intro">/, JSON.stringify(extra));
   }
 
   const { html, meta } = getScriptPage({
     en: "Published",
+    author: "写板子的人",
     level: "入门",
+    tags: ["民间剧本", "自己的标签"],
     detail: { overview: "自己写的介绍。", playStyle: ["自己写的体验。"], bestFor: ["新手"] },
     additional: [{ 剧本介绍: "第一段。<br><br>第二段。" }, "一条规则。", { 剧本介绍: "自己写的介绍。" }, { 剧本介绍: "" }],
   });
   assert.equal(meta.description, "自己写的介绍。");
-  assert.match(html, /<p class="detail-line"><b>入门<\/b> <span>4 个角色<\/span> <span lang="en">Published<\/span> 自己写的介绍。<\/p>/);
+  assert.match(html, /<p class="detail-line"><span>4 个角色<\/span> <span class="script-author">作者：写板子的人<\/span> <span lang="en">Published<\/span> <span class="script-lead">自己写的介绍。<\/span><\/p>/);
+  assert.doesNotMatch(html, /入门|民间剧本|is-empty/, "neither the level nor a tag that says the same");
+  assert.match(html, /<ul class="detail-tags"><li>自己的标签<\/li><\/ul>/);
   assert.deepEqual(getIntroHeadings(html), ["核心体验", "剧本介绍", "额外规则", "适合玩家"], "the introduction is not shown twice");
   assert.match(html, /<li>第一段。<\/li><li>第二段。<\/li>/);
 });
@@ -161,7 +176,7 @@ test("a script without roles says so; the number of roles is the number of names
   const scripts = [{ id: "s003", name: "空草稿", status: "draft", roleIds: [] }];
   const empty = buildDetailPage("scripts", "s003", { ...catalog, scripts }).html;
   assert.match(getPanel(empty, "roles"), /<p class="script-note">0 个已录入角色<\/p>/);
-  assert.match(empty, /<p class="detail-line"><b>[^<]+<\/b> <span>0 个角色<\/span> <\/p>/);
+  assert.match(empty, /<p class="detail-line"><span>0 个角色<\/span> <\/p>/);
   assert.doesNotMatch(await getPage("scripts", "s001"), /已录入角色/);
 
   const library = await getFullCatalog(getEncyclopediaData());

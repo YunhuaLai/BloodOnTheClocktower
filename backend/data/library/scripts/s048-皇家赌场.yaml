@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 勒西弗在场时有三名赌徒，最后一名赌徒猜错就可能输掉。
 image: https://images.unsplash.com/photo-1627831389670-d20f5a01c536?auto=format&fit=crop&w=900&h=675&q=75
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 恶魔勒西弗在场时会有三名赌徒，他首夜就知道是谁；最后一名活着的赌徒死于自己的能力，邪恶直接获胜。零号特工首夜会领到一条秘密任务，完成就有报酬。醉面客夜里被恶魔杀死后，下一名被处决的人还是邪恶的，邪恶也获胜。
   bestFor: []
   playStyle: []
   storytellerNotes: []

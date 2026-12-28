@@ -140,7 +140,7 @@ function renderHomeWiki() {
                 (script) => `
         <li><a href="${escapeHtml(detailPath("scripts", script.id))}" data-link>
           ${renderScriptCardImage(script)}
-          <span><strong>${escapeHtml(script.name)}</strong><span><b>${escapeHtml(script.level)}</b>${escapeHtml((script.tags || []).join("，"))}</span></span>
+          <span><strong>${escapeHtml(script.name)}</strong><span>${escapeHtml(script.text)}</span></span>
         </a></li>`,
               )
               .join("")}

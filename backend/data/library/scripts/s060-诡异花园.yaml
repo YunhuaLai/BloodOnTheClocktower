@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 角色全是原创，第三、第四夜能力会“生长”。
 image: https://www.bloodstar.xyz/p/kuikuisama/guiyihuayuan/_meta.png
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1201915429223661609
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 角色全是原创，多以植物命名。第三夜，存活的镇民和邪恶玩家会生长，能力随之改变；第四夜轮到存活的外来者。枯木杀死爪牙后，善良玩家都不再生长；树妖每晚也会诅咒一名玩家。角色和规则都要现学，建议老手来玩。
   bestFor: []
   playStyle: []
   storytellerNotes: []

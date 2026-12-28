@@ -62,7 +62,7 @@ const GROUPS = [
     names: (script) => [script.name, script.englishName, script.en],
     isPublished: isPublishedScript,
     describe: (script) =>
-      escapeHtml([isPublishedScript(script) ? "" : getScriptStatusLabel(script), script.level, script.author || (script.tags || []).join("、")].filter(Boolean).join(" · ")),
+      escapeHtml([isPublishedScript(script) ? "" : getScriptStatusLabel(script), script.author || `${(script.roleIds || []).length} 个角色`].filter(Boolean).join(" · ")),
   },
   {
     kind: "terms",
@@ -87,7 +87,7 @@ export function searchCatalog(text) {
 // 「全部 12 个角色」：目录页上列出来的就是这 12 个，搜索的字带过去，类型和范围放开。
 const DIRECTORY_SEARCH = {
   roles: (roleQuery) => ({ roleQuery, activeFilter: "all", roleScope: "all", roleStarred: false }),
-  scripts: (scriptQuery) => ({ scriptQuery, scriptStatusFilter: "all", scriptLevelFilter: "all", scriptStarred: false }),
+  scripts: (scriptQuery) => ({ scriptQuery, scriptStatusFilter: "all", scriptStarred: false }),
 };
 
 // 字写在链接的 # 后面：在新标签页里打开也有，服务器收不到。

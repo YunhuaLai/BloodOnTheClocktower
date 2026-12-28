@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 除首夜外，每晚降临一种情绪，影响到第二天。
 image: https://images.unsplash.com/photo-1622737133809-d95047b9e673?auto=format&fit=crop&w=900&h=675&q=75
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 除首夜外，每晚会降临喜、怒、忧、思、悲、恐、惊中的一种，黎明时公布，出现过的不再出现。喜让被处决的人不死，只失去能力；忧让恶魔旁边的镇民信息颠倒；恐让两个人失去能力，还不能发言。每个白天提名前还有一段造谣时间，说的话有可能成真。
   bestFor: []
   playStyle: []
   storytellerNotes: []

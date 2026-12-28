@@ -2,20 +2,20 @@ id: s059
 englishName: item
 name: 鱼跃龙门
 en: 鱼跃龙门
-author: 北风
+author: 北风三刀
 logo: https://clocktower-wiki.gstonegames.com/images/thumb/9/97/Bootlegger.png/200px-Bootlegger.png
 description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 开局的恶魔一定是小怪宝，连续照顾他两次的人会变成新恶魔。
 image: https://clocktower-wiki.gstonegames.com/images/thumb/9/97/Bootlegger.png/200px-Bootlegger.png
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1118803757644120069
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 开局的恶魔一定是小怪宝，每晚由爪牙决定谁来照顾他。同一名邪恶玩家连续照顾两次，就要选择变成一个新的恶魔，本板还有阎罗、珀、混沌和痢蛭。恶魔什么时候换了、换成了谁，要从死亡和中毒里看出来。
   bestFor: []
   playStyle: []
   storytellerNotes: []

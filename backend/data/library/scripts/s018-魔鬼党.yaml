@@ -1,7 +1,7 @@
 id: s018
 englishName: item
 name: 魔鬼党
-en: 魔鬼党
+en: Comrade Demon
 author: Zets
 logo: https://i.postimg.cc/K8YwZpdq/image.png
 description: ''
@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 5–6 人的小板子：革命者会公开一对始终同阵营的邻座玩家。
 image: https://images.unsplash.com/photo-1646633632840-1c95d61c909e?auto=format&fit=crop&crop=top&w=900&h=675&q=75
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/905707954465931283
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 革命者会公开一对邻座玩家：他们整局都是同一阵营，但其中一人可能有一次被当作别的角色或阵营。小怪宝在场时，每晚由爪牙决定谁来当恶魔，可能每晚都不同。间谍能看魔典，也可能被当作好人，查到的结果不能全信。
   bestFor: []
   playStyle: []
   storytellerNotes: []

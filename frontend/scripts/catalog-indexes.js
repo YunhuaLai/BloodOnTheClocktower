@@ -1,5 +1,5 @@
 import { getFavoriteKey, readFavorites, renderFavoriteButton } from "./catalog-favorites.js";
-import { getMeaningfulText, getRoleScriptLabel, getRoleScriptNames, getRoleTypeLabel, getScriptLevelLabel, getShownRoleType, sortCatalogRoles } from "./catalog-helpers.js";
+import { getMeaningfulText, getRoleScriptLabel, getRoleScriptNames, getRoleTypeLabel, getShownRoleType, sortCatalogRoles } from "./catalog-helpers.js";
 import { renderBandGroup, renderSearchField } from "./catalog-layout.js";
 import { icon } from "./icons.js";
 import { detailPath } from "./page-routes.js";
@@ -26,7 +26,6 @@ const scriptStatusOptions = [
 const scriptSortOptions = [
   { value: "default", label: "默认顺序" },
   { value: "name", label: "按名称" },
-  { value: "level", label: "按难度" },
   { value: "status", label: "按状态" },
   { value: "role-count", label: "按角色数" },
 ];
@@ -259,51 +258,8 @@ function getScriptRoleCount(script) {
   ].length;
 }
 
-// What the 难度 select stands for when a script has no level. No level is called this: a level is a label in Chinese.
-const NO_SCRIPT_LEVEL = "(none)";
-
-const getScriptLevel = (script) => String(script.level || "").trim();
-
 const matchesScriptStatus = (script) =>
   state.scriptStatusFilter === "all" || getScriptStatus(script) === state.scriptStatusFilter;
-
-/**
- * The levels to choose from: those of the scripts with the chosen status, so that none of them finds nothing (the
- * levels of drafts are not offered among the published scripts), and 未分级 last when one of these scripts has no level.
- * A level chosen before that is not among them (the status was changed, or the page was left and opened again) goes
- * back to 全部难度, here, so that the list and the select always say the same.
- */
-function getScriptLevelOptions() {
-  const levels = new Set(state.scripts.filter(matchesScriptStatus).map(getScriptLevel));
-  const named = [...levels].filter(Boolean).sort((left, right) => left.localeCompare(right, "zh-Hans-CN"));
-  const options = [
-    { value: "all", label: "全部难度" },
-    ...named.map((level) => ({ value: level, label: level })),
-    ...(levels.has("") ? [{ value: NO_SCRIPT_LEVEL, label: "未分级" }] : []),
-  ];
-  if (!options.some((option) => option.value === state.scriptLevelFilter)) {
-    state.scriptLevelFilter = "all";
-  }
-  return options;
-}
-
-// The options each select was last given: only the select is written again, and only when they change, so the search
-// box beside it keeps its text, caret and focus.
-const shownLevelOptions = new WeakMap();
-
-function syncScriptLevelSelect() {
-  const options = getScriptLevelOptions();
-  const select = document.querySelector("#scriptLevelFilter");
-  if (!select) {
-    return;
-  }
-  const key = JSON.stringify(options);
-  if (shownLevelOptions.get(select) !== key) {
-    select.innerHTML = options.map((option) => renderOption(option, state.scriptLevelFilter)).join("");
-    shownLevelOptions.set(select, key);
-  }
-  select.value = state.scriptLevelFilter;
-}
 
 function renderOption(option, selectedValue) {
   return `<option value="${escapeHtml(option.value)}" ${option.value === selectedValue ? "selected" : ""}>${escapeHtml(option.label)}</option>`;
@@ -312,11 +268,8 @@ function renderOption(option, selectedValue) {
 function renderScriptFilters() {
   const renderSelect = (label, id, options, selected) => `
           <label><span class="visually-hidden">${label}</span><select id="${id}">${options.map((option) => renderOption(option, selected)).join("")}</select>${icon("down")}</label>`;
-  // 先算难度的选项：选着的那一级可能已经不在了。
-  const levelOptions = getScriptLevelOptions();
   return `<div class="directory-filters script-filters" role="group" aria-label="板子筛选">${
     renderSelect("状态", "scriptStatusFilter", scriptStatusOptions, state.scriptStatusFilter)
-  }${renderSelect("难度", "scriptLevelFilter", levelOptions, state.scriptLevelFilter)
   }${renderSelect("顺序", "scriptSort", scriptSortOptions, state.scriptSort)}
         </div>`;
 }
@@ -331,7 +284,6 @@ export function scriptMatchesSearch(script, query) {
     script.en,
     script.englishName,
     script.author,
-    script.level,
     script.mood,
     script.text,
     script.description,
@@ -350,23 +302,13 @@ function getVisibleScripts() {
   const favorites = state.scriptStarred ? readFavorites() : null;
   const visibleScripts = indexedScripts.filter(({ script }) => {
     if (favorites && !favorites.has(getFavoriteKey("script", script.id))) return false;
-    const matchesLevel =
-      state.scriptLevelFilter === "all" ||
-      getScriptLevel(script) === (state.scriptLevelFilter === NO_SCRIPT_LEVEL ? "" : state.scriptLevelFilter);
-    return matchesScriptStatus(script) && matchesLevel && scriptMatchesSearch(script, query);
+    return matchesScriptStatus(script) && scriptMatchesSearch(script, query);
   });
 
   visibleScripts.sort((left, right) => {
     if (state.scriptSort === "name") {
       return String(left.script.name || "").localeCompare(
         String(right.script.name || ""),
-        "zh-Hans-CN",
-      );
-    }
-
-    if (state.scriptSort === "level") {
-      return String(left.script.level || "").localeCompare(
-        String(right.script.level || ""),
         "zh-Hans-CN",
       );
     }
@@ -391,7 +333,6 @@ export function renderScripts() {
     return;
   }
 
-  syncScriptLevelSelect();
   const visibleScripts = getVisibleScripts();
   const renderedScripts = visibleScripts.slice(0, scriptRenderLimit);
   const resultCount = document.querySelector("#scriptResultCount");
@@ -418,7 +359,7 @@ function renderScriptRow(script, favorites) {
         ${renderScriptCardImage(script)}
         <div>
           <h2>${escapeHtml(script.name)}</h2>
-          <p><b>${escapeHtml(getScriptLevelLabel(script))}</b> ${
+          <p>${
             isPublishedScript(script) ? "" : `<b class="script-status">${escapeHtml(getScriptStatusLabel(script))}</b> `
           }${escapeHtml(intro || `${getScriptRoleCount(script)} 个角色`)}</p>
         </div>

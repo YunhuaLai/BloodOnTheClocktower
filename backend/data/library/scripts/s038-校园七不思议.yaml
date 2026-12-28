@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 所有人都知道恶魔是谁，但他不会死。
 image: /assets/clock-tower-night.jpg
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 恶魔是议，身份公开，而且不会死亡、醉酒或中毒。开局没有爪牙，议每晚选一个人，让他变成邪恶的爪牙，可能出现的爪牙有七种。善良一方不用找恶魔，而是要让死去的邪恶玩家达到初始配置的数量。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -4,18 +4,18 @@ name: 亡者乐歌
 en: 亡者乐歌
 author: 沐枫
 logo: ''
-description: 无
+description: ''
 townsfolkName: 村民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 无
+text: 有人因你而死，你就得到他的能力，用到下个黄昏。
 image: /assets/clock-tower-night.jpg
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 无
+  overview: 殉道者之吻的规则是：有角色因你死亡，你就获得他的能力，直到下个黄昏。如果他是邪恶的，你可能会以为自己得到的是善良角色的能力。六六六在场时，醉酒或中毒的玩家不适用这条规则；哈米吉多顿在场时，整条失效。
   bestFor: []
   playStyle: []
   storytellerNotes: []

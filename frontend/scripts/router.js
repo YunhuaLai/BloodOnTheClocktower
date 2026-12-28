@@ -665,7 +665,7 @@ document.addEventListener("change", (event) => {
     return;
   }
 
-  if (["scriptStatusFilter", "scriptLevelFilter", "scriptSort"].includes(event.target.id)) {
+  if (["scriptStatusFilter", "scriptSort"].includes(event.target.id)) {
     state[event.target.id] = event.target.value;
     updateDirectory("scripts");
     return;

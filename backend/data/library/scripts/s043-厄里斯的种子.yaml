@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 不看恶魔死没死，改为比分数：金苹果、存活玩家都算分。
 image: https://www.bloodstar.xyz/p/westwind/Goldapple/_meta.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 原来的获胜条件取消，终局时分数多的一方获胜：金苹果和存活玩家都算分。赫拉、阿芙洛狄忒、雅典娜开局各有一个金苹果，可以转赠，死亡会掉落。每人还有金币，可以买技能卡；第四天会拍卖死亡玩家，拍到的人决定他的生死。
   bestFor: []
   playStyle: []
   storytellerNotes: []

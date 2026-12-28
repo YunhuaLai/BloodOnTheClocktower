@@ -18,6 +18,17 @@
   margin-right: 0.7em;
 }
 
+/* 「作者：」和名字不拆成两行。 */
+.detail-line .script-author {
+  display: inline-block;
+}
+
+/* 板子的介绍另起一行，不和角色数、作者连在一起。 */
+.detail-line .script-lead {
+  display: block;
+  margin: 6px 0 0;
+}
+
 .role-token {
   display: grid;
   flex: none;
@@ -714,6 +725,10 @@ html:has(.script-page) {
     grid-template-columns: minmax(240px, 360px) minmax(0, 1fr);
     align-items: start;
     gap: 0 44px;
+  }
+
+  .script-panel--intro.is-empty {
+    display: none;
   }
 
   .script-panel--intro > h2 {

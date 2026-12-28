@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 鼓励处决：处决错了，全场有一次机会投票让他复活。
 image: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/6/65/jof805zm4qml0so7sezo7t631l34hxq.png
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1097281040835149841
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 每局有一次平反：全场表决，过半数就能让上个白天因投票被处决的人复活。还有一次代罪：一名善良玩家可以代替当天要被处决的人。史官、御史要有人被处决才有信息；判决者点出两个人后，第二天不处决其中之一或恶魔，邪恶就获胜。
   bestFor: []
   playStyle: []
   storytellerNotes: []

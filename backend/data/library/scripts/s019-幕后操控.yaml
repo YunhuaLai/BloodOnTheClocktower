@@ -1,22 +1,22 @@
 id: s019
 englishName: item
 name: 幕后操控
-en: 幕后操控
+en: Strings Pulling
 author: Ben Burns
 logo: https://www.helloimg.com/i/2024/12/01/674c3823b42a0.png
-description: 幕后操控
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 官方推荐自定义剧本
 mood: ''
-text: 幕后操控
+text: 就是《暗流涌动》，多了一个爪牙：提线木偶。
 image: https://images.unsplash.com/photo-1624234594485-d7d329f6b515?auto=format&fit=crop&w=900&h=675&q=75
 tags:
   - 官方推荐
   - 自定义剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1006196166156615814
 detail:
-  overview: 幕后操控
+  overview: 镇民、外来者和恶魔都和《暗流涌动》一样，爪牙多了提线木偶：他以为自己是善良角色，其实是坐在恶魔旁边的爪牙。熟悉《暗流涌动》的人可以直接上手，但要多想一步：自己会不会就是提线木偶。
   bestFor: []
   playStyle: []
   storytellerNotes: []

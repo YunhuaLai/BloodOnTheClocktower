@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 死亡玩家可以放弃投票标记，换一件旅行者的道具。
 image: https://i0.hdslb.com/bfs/new_dyn/a66613421bacb9d30dab410a89525cb444902471.jpg
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1097546933653733384
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 死去的玩家可以在旅行商人那里用投票标记换一件道具，票和道具只能留一样。还要提防谜题魔：只剩五人以内而邪恶落败时，全场要同时猜谁是谜题魔，猜中的善良玩家少于两名，邪恶反而获胜。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -1,7 +1,7 @@
 id: s023
 englishName: item
 name: 五星大厨
-en: 五星大厨
+en: Chefs Deluxe
 author: Harald
 logo: https://i.postimg.cc/ydGKGP5m/1-1.png
 description: ''
@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 围绕厨师的数字：间谍、陌客、提线木偶和军团都会影响它。
 image: https://images.unsplash.com/photo-1670819916552-67698b1c86ae?auto=format&fit=crop&w=900&h=675&q=75
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/973213488795090960
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 厨师首夜得知有多少对邪恶玩家邻座。间谍可能不算邪恶，陌客可能被算进去，提线木偶一定坐在恶魔旁边，军团在场时更有半数以上的人是邪恶。另外还有无神论者：他在场时，这局根本没有邪恶玩家。
   bestFor: []
   playStyle: []
   storytellerNotes: []

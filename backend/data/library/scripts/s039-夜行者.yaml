@@ -2,20 +2,20 @@ id: s039
 englishName: item
 name: 夜行者
 en: 夜行者
-author: 小烯社群—段时
+author: 段时 & 小烯C2H43g
 logo: ''
 description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 镇民全是守夜人，靠谁认识谁来倒推恶魔。
 image: https://i0.hdslb.com/bfs/new_dyn/3aa0762889219c65a038809c5fc96aca44902471.png
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1159115165307764742
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 镇民只有守夜人，而且有很多个。每人有一次机会，在夜里让另一名玩家知道自己是守夜人，大家靠这些关系倒推恶魔。科学怪人会给恶魔一个不在场的善良角色的能力；善良玩家提名被亡命徒选中的人，会立刻死亡。
   bestFor: []
   playStyle: []
   storytellerNotes: []

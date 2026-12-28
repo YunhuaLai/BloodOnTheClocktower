@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 每晚公布天气，全场都受它影响。
 image: https://images.unsplash.com/photo-1545132147-d037e6c54cfd?auto=format&fit=crop&w=900&h=675&q=75
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1097543845586927624
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 恶魔是天气之子，每晚选三种天气，其中两种会在当天生效，全场都知道效果：暴雨禁止私聊，沙尘把白天缩短到三分钟，高温下没有发起提名的人可能遇到不好的事。气象员能让一种天气整局都不出现。
   bestFor: []
   playStyle: []
   storytellerNotes: []

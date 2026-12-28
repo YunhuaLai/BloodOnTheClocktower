@@ -2,19 +2,19 @@ id: s061
 englishName: item
 name: 含光承影
 en: 含光承影
-author: ''
+author: 小虫
 logo: ''
 description: ''
 townsfolkName: 镇民
 additional: []
 level: ''
 mood: ''
-text: ''
+text: 一面看不见的镜子把全场分成两半，要盘出它在哪。
 image: https://i0.hdslb.com/bfs/new_dyn/36ee9c23274de56b5b580d0c9905f77644902471.jpg
 tags: []
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1097269646290059265
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 夜里广场中间有一面单向镜子，把玩家平分成两半，位置整局不变，但没人知道在哪；恶魔一定在镜中。镜外的人看不到镜中的人，只能看到镜外玩家的倒影，得到的信息会因此错位。织衣匠每天可以查一个人是否和自己在同一侧。支持 6–14 人，人数要是双数。
   bestFor: []
   playStyle: []
   storytellerNotes: []

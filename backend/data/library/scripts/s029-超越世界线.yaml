@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 每用掉一个限次能力，恶魔就在黄昏换成另一种。
 image: https://free.picui.cn/free/2025/09/24/68d2c71cd7b55.png
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1097254768522297345
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 有角色用掉每局限次的能力，恶魔就会在下个黄昏切换，整局在两种恶魔之间来回。用能力之前，要想好换过去是好是坏。异端分子在场时胜负对调，算计的方向也要反过来。
   bestFor: []
   playStyle: []
   storytellerNotes: []

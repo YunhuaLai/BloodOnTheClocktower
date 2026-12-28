@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 恶魔首夜召来一种凶兽，全场也有一次机会请神兽。
 image: https://images.unsplash.com/photo-1567266565446-d9c40ccf59a4?auto=format&fit=crop&w=900&h=675&q=75
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 首夜，恶魔从三种凶兽里秘密选一种，比如混沌会让善良玩家在某一晚的信息全错。白天，全场有一次机会选一名存活玩家，由他请来一种神兽，白虎、玄武、朱雀的保护各不相同。有召唤师时开局没有恶魔，凶兽由他来选。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -1,7 +1,7 @@
 id: s012
 englishName: item
 name: 尔虞我诈
-en: 尔虞我诈
+en: Are You Evil?
 author: ''
 logo: https://oss.gstonegames.com/data_file/clocktower/upload/1689598234_197011_6241.png
 description: ''
@@ -9,12 +9,12 @@ townsfolkName: 镇民
 additional: []
 level: ''
 mood: ''
-text: ''
+text: 混合剧本世界杯十六强：邪恶阵营也未必认得清自己人。
 image: https://oss.gstonegames.com/data_file/clocktower/upload/1689598234_197011_6241.png
 tags: []
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/808008288987775080
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 有魔术师在，恶魔以为他是爪牙，爪牙以为他是恶魔。莽夫会变成当晚第一个选中他的人的阵营，异端分子会把胜负对调。洗脑师和小精灵又让人有理由说自己是别的角色，跳出来的身份要多核对。
   bestFor: []
   playStyle: []
   storytellerNotes: []

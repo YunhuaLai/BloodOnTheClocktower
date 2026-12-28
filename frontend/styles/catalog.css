@@ -617,7 +617,7 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
   font-size: 14px;
   line-height: 1.5;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
 }
 
 .script-row b {
@@ -833,7 +833,7 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
   }
 
   .script-filters {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
 

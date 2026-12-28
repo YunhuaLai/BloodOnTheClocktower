@@ -1,22 +1,22 @@
 id: s021
 englishName: item
 name: 蚀月之日
-en: 蚀月之日
+en: Lunar Eclipse
 author: Ekin
 logo: https://www.helloimg.com/i/2024/12/01/674c3822414e4.png
-description: 蚀月之日
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 官方推荐自定义剧本
 mood: ''
-text: 蚀月之日
+text: 风格接近《黯月初升》，围绕疯子、僵怖和半兽人。
 image: https://images.unsplash.com/photo-1523597020744-b68b1edd3e1c?auto=format&fit=crop&w=900&h=675&q=75
 tags:
   - 官方推荐
   - 自定义剧本
 sourceUrl: https://bloodontheclocktower.com/pages/custom-scripts
 detail:
-  overview: 蚀月之日
+  overview: 疯子以为自己是恶魔；僵怖第一次死亡后其实还活着；半兽人每晚也要选人，选中善良玩家，对方就死，当晚恶魔杀不了人。夜里的人是谁杀的，白天处决的恶魔是不是真的死了，都要多想一步。
   bestFor: []
   playStyle: []
   storytellerNotes: []

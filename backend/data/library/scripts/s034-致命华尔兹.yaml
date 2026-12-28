@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 每人有两个角色，第一次死亡只会“暴露”。
 image: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/f/f7/62f4ys3dd8tqhfbueg97o1g3bq1957s.png
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1168568727654891539
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 每人从两个盲袋里各抽一个角色，同时有两份能力。第一次死亡不会真的死，只是“暴露”，自己也不知道；每个黎明，说书人公布暴露的人数，并让其中一人死亡。恶魔和爪牙不能相认，只知道同一个接头暗号。适合 5–9 人。
   bestFor: []
   playStyle: []
   storytellerNotes: []

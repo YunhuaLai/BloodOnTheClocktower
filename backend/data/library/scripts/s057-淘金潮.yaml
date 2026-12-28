@@ -9,13 +9,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 四名镇民和四名外来者互换了角色类型。
 image: https://images.unsplash.com/photo-1737815914093-becb6c9ac064?auto=format&fit=crop&w=900&h=675&q=75
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1198199934620270596
 detail:
-  overview: 这里填写剧本介绍。
+  overview: 交换生规则让四名镇民和四名外来者互换类型，部分角色的能力也有增减，开局前要重读一遍。钛金化会让一名玩家多一个不在场的能力，直到他死亡；善良玩家选中他，就能从他那里得到。恶魔里的大将每晚点两个人猜拳，输的人死。
   bestFor: []
   playStyle: []
   storytellerNotes: []

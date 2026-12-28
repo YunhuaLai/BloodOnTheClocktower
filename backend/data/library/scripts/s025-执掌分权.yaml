@@ -1,21 +1,21 @@
 id: s025
 englishName: item
 name: 执掌分权
-en: 执掌分权
+en: Separation of Church and State
 author: Aero
 logo: https://www.helloimg.com/i/2024/12/01/674c38245c82f.png
-description: 执掌分权
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 执掌分权
+text: 围绕镇长、军团和工程师，说书人还会公布一个受保护的角色。
 image: https://images.unsplash.com/photo-1700129881658-bdde9a7e7cda?auto=format&fit=crop&w=900&h=675&q=75
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1006537285327388680
 detail:
-  overview: 执掌分权
+  overview: 暴风捕手让说书人在开局公布一个善良角色：他在场的话只能死于处决，但邪恶玩家都知道他是谁。只剩三人存活、镇长还在且白天没人被处决，他的阵营就获胜。工程师可以把恶魔或爪牙换成别的角色；军团在场时，半数以上的人都是军团。
   bestFor: []
   playStyle: []
   storytellerNotes: []
