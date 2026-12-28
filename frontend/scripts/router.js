@@ -34,6 +34,7 @@ import { getPageMeta } from "./page-meta.js";
 import { LEGAL_PAGES, isStudioHash, matchRoute } from "./page-routes.js";
 import { applyView, readView, redrawInPlace, toggleRoleBox } from "./redraw-in-place.js";
 import { watchScriptImages } from "./script-image.js";
+import { closeSheetViewer, getSheetAddress, isSheetStep, syncSheetViewer } from "./sheet-viewer.js";
 import { getNavSection, getSiteNavOf, renderPageLoading, setSiteNav, syncNavCurrent } from "./site-nav.js";
 import { closeSiteSearch, initSiteSearch, takeDirectorySearch } from "./site-search.js";
 import { app, state } from "./state.js";
@@ -160,6 +161,11 @@ export function scrollToHash() {
 
 let closeRoute;
 export async function renderRoute({ returning = false } = {}) {
+  // The sheet of a script opened on top of its page, or closed again (/scripts/s001#sheet): the page stays as it is.
+  if (isSheetStep() && shownPlace && shownPlace === getPlaceKey(window.location)) {
+    syncSheetViewer(app);
+    return;
+  }
   const renderNumber = ++routeRenderCount;
   const isCurrentRender = () => renderNumber === routeRenderCount;
   try {
@@ -188,6 +194,7 @@ async function drawDetailRoute(kind, id, isCurrentRender, returning) {
     } else {
       render();
       enterPlace(returning);
+      syncSheetViewer(app);
     }
     drawn = true;
   };
@@ -212,6 +219,7 @@ async function drawRoute(isCurrentRender, returning) {
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
   }
   leavePlace();
+  closeSheetViewer();
   closeRoute?.();
   closeRoute = null;
   const previousPath = state.currentPath;
@@ -434,6 +442,7 @@ function keepServerPage() {
     shownPlace = getPlaceKey(window.location);
     syncFavorites(app);
     whenIdle(() => prefetchCatalogDetail(route.kind, route.id));
+    syncSheetViewer(app);
   }
   // /privacy#services: the section is folded, and not every browser opens it by itself.
   if (document.getElementById(window.location.hash.slice(1))?.closest("details:not([open])")) {
@@ -491,6 +500,15 @@ document.addEventListener("click", (event) => {
   if (name && !opensElsewhere(event)) {
     event.preventDefault();
     toggleRoleBox(app, name);
+  }
+});
+
+// 看原版角色表: a link to the picture, shown on top of the page instead of leaving it.
+document.addEventListener("click", (event) => {
+  const address = opensElsewhere(event) ? "" : getSheetAddress(event.target);
+  if (address) {
+    event.preventDefault();
+    navigateTo(address);
   }
 });
 

@@ -39,6 +39,8 @@ test("a script says which pictures it has, and one without any says nothing", ()
     const kinds = stored.get(script.id) || [];
     assert.deepEqual(script.art, kinds.length ? SCRIPT_ART_KINDS.filter((kind) => kinds.includes(kind)) : undefined, script.id);
     assert.equal("art" in script, kinds.length > 0, script.id);
+    // Its size keeps the place free (script-page-art.test.js compares it with the picture).
+    assert.equal("bannerSize" in script, kinds.includes("banner"), script.id);
     // Whoever shows the small banner only asks for "banner".
     assert.equal(kinds.includes("banner"), kinds.includes("banner-small"), script.id);
   }
@@ -48,9 +50,14 @@ test("a script says which pictures it has, and one without any says nothing", ()
 test("it is sent with the catalog and the home page, not a second time with the details, nor to old pages", () => {
   const { values, rows } = buildCatalogData(data).scripts.columns.art;
   assert.deepEqual(rows.map((row) => values[row]), data.scripts.map((script) => script.art));
-  assert.equal(buildDetailsData(data).scripts.columns.art, undefined);
-  assert.ok(buildBootstrapData(data).scripts.every((script) => !("art" in script)));
-  for (const script of buildHomeData(data).homeScripts) assert.deepEqual(script.art, scripts.get(script.id).art);
+  const details = buildDetailsData(data).scripts.columns;
+  assert.deepEqual([details.art, details.bannerSize], [undefined, undefined]);
+  assert.ok(buildCatalogData(data).scripts.columns.bannerSize);
+  assert.ok(buildBootstrapData(data).scripts.every((script) => !("art" in script) && !("bannerSize" in script)));
+  for (const script of buildHomeData(data).homeScripts) {
+    const { art, bannerSize } = scripts.get(script.id);
+    assert.deepEqual([script.art, script.bannerSize], [art, bannerSize]);
+  }
 });
 
 test("Vercel hands the pictures out as files, with the header the Service Worker looks for", () => {

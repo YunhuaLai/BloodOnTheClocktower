@@ -127,7 +127,7 @@ test("every page of the encyclopedia has a head of its own", async () => {
     assert.equal(head.robots, undefined, address);
     assert.deepEqual(
       [head.ogTitle, head.ogDescription, head.ogType, head.ogUrl, head.ogImage],
-      [title, head.description, type, head.canonical, "http://site.example/assets/icons/icon-512.png"],
+      [title, head.description, type, head.canonical, `http://site.example${address === "/scripts/s001" ? "/assets/scripts/art/s001-banner.webp" : "/assets/icons/icon-512.png"}`],
     );
   }
   assert.ok(fs.existsSync(path.join(FRONTEND_DIR, "assets", "icons", "icon-512.png")));
@@ -761,6 +761,81 @@ test("legal pages: a link to another section loads nothing and draws nothing, it
   Object.assign(location, { pathname: "/terms-of-service", hash: "" });
   await Promise.all([router.renderRoute(), router.renderRoute()]);
   assert.match(app.innerHTML, /<h1>使用条款<\/h1>/);
+});
+
+test("opening and closing the printed sheet of a script (#sheet) draws nothing and asks for nothing", async (t) => {
+  const { app, location, requests, router } = await openBrowser(t, { pathname: "/scripts/s001", serverPage: "/scripts/s001", html: "SERVER PAGE" });
+  router.startApp();
+  await settle();
+  location.hash = "#sheet";
+  await router.renderRoute();
+  await router.renderRoute({ returning: true });
+  assert.deepEqual([app.innerHTML, requests], ["SERVER PAGE", []]);
+});
+
+const sheetScript = { id: "s001", name: "甲", status: "published", art: ["sheet"], roleIds: [], detail: {}, related: { roles: [], jinxes: [], terms: [] } };
+
+// A script's page in a browser that can show a dialog. `sheets` are the ones on screen.
+async function openSheetPage(t, options) {
+  const sheets = [];
+  const page = await openBrowser(t, { pathname: "/scripts/s001", respond: (url) => url === "/api/scripts/s001" && sheetScript, ...options });
+  const link = { dataset: { scriptSheet: "甲" }, getAttribute: () => "/assets/scripts/art/s001-sheet.webp" };
+  const { querySelector } = page.app;
+  page.app.querySelector = (selector) => (selector === "a[data-script-sheet]" ? (page.app.innerHTML.includes("data-script-sheet=") ? link : null) : querySelector(selector));
+  const { createElement } = document;
+  document.createElement = (tag) => (tag !== "dialog" ? createElement(tag) : {
+    setAttribute() {}, addEventListener() {}, showModal() {}, close() {},
+    querySelector: () => ({ addEventListener() {} }),
+    remove() { sheets.splice(sheets.indexOf(this), 1); },
+  });
+  document.body.append = (sheet) => sheets.push(sheet);
+  // What a click on 看原版角色表 comes to: [the browser is kept from following the link, the hash, sheets on screen].
+  const click = async (keys = {}) => {
+    let prevented = false;
+    const target = { closest: (selector) => (selector === "a[data-script-sheet]" ? link : null) };
+    page.listeners.click.forEach((listener) => listener({ target, preventDefault: () => { prevented = true; }, ...keys }));
+    await settle();
+    return [prevented, page.location.hash, sheets.length];
+  };
+  return { ...page, click, sheets };
+}
+const sheetPage = { serverPage: "/scripts/s001", html: '<a data-script-sheet="甲">' };
+
+test("看原版角色表 opens on top of the page; with Ctrl or the like held down the browser opens the picture itself", async (t) => {
+  const { click, listeners, router } = await openSheetPage(t, sheetPage);
+  router.startApp();
+  await settle();
+  for (const key of ["ctrlKey", "metaKey", "shiftKey", "altKey"]) {
+    assert.deepEqual(await click({ [key]: true }), [false, "", 0], key);
+  }
+  assert.equal(listeners.auxclick, undefined, "a click with the middle button is one of these, and nobody listens");
+  assert.deepEqual(await click(), [true, "#sheet", 1]);
+});
+
+test("an address with #sheet opens the sheet, on the page the server sent and on one drawn here", async (t) => {
+  for (const [name, options] of [["sent", sheetPage], ["drawn", {}]]) {
+    await t.test(name, async (t) => {
+      const { app, router, sheets } = await openSheetPage(t, { hash: "#sheet", ...options });
+      router.startApp();
+      await until(() => app.innerHTML.includes("data-script-sheet="));
+      await settle();
+      assert.equal(sheets.length, 1);
+      assert.match(sheets[0].innerHTML, /src="\/assets\/scripts\/art\/s001-sheet\.webp"/);
+    });
+  }
+});
+
+test("leaving the page takes the sheet away before the next page is there", async (t) => {
+  const { app, click, location, router, sheets } = await openSheetPage(t, sheetPage);
+  router.startApp();
+  await settle();
+  await click();
+  assert.equal(sheets.length, 1);
+  Object.assign(location, { pathname: "/privacy", hash: "" });
+  const leaving = router.renderRoute();
+  assert.equal(sheets.length, 0);
+  await leaving;
+  assert.match(app.innerHTML, /<h1>隐私/);
 });
 
 test("data-saver mode: the item is fetched, the notes page is not", async (t) => {

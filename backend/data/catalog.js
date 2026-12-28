@@ -1,4 +1,4 @@
-const { findScriptArt, withResolvedImage } = require("./image-assets");
+const { findScriptArt, readBannerSize, withResolvedImage } = require("./image-assets");
 
 const ROLE_TYPES = {
   townsfolk: "镇民",
@@ -125,10 +125,12 @@ function normalizeScript(script, roleIds, termReplacements, roleIdByEnglishName 
 
   // The addresses follow from the id and the kind, so the kinds are all the browser is sent.
   const art = findScriptArt(corrected.id);
+  const bannerSize = readBannerSize(corrected.id);
 
   return withResolvedImage({
     ...corrected,
     ...(art.length ? { art } : {}),
+    ...(bannerSize ? { bannerSize } : {}),
     status: corrected.status || "published",
     tags: Array.isArray(corrected.tags) ? corrected.tags : [],
     roleIds: uniqueValues(corrected.roleIds || [])

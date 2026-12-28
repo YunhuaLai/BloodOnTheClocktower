@@ -30,6 +30,54 @@ export function renderScriptImage(script, { className = "", lazy = false, small 
     data-initial="${initial}"${lazy ? ' loading="lazy"' : ""} decoding="async" />`;
 }
 
+/** 这个板子在本站有没有这一张大图：title、banner、cover、sheet。没有大图的、旧缓存里的板子没有 art。 */
+export function hasScriptArt(script, kind) {
+  return Boolean(script?.art?.includes(kind));
+}
+
+export function getScriptArtUrl(id, kind) {
+  return `/assets/scripts/art/${encodeURIComponent(id)}-${kind}.webp`;
+}
+
+const BANNER_WIDTHS = { banner: 1080, "banner-small": 560 };
+
+/** 横幅有约 16:9 的，也有 3.4:1 的长条。 */
+export function isStripBanner(script) {
+  const [width, height] = script?.bannerSize || [];
+  return width > height * 2.5;
+}
+
+/**
+ * 横幅，整张显示；没有横幅的返回 ""。宽高写在属性里，图没来就占好地方。small：宽 560 的那一张，给一行一张的目录用。
+ * 图上画着剧名，名字又总在旁边，所以 alt 是空的；打不开时整张拿掉（removeArt），不留裂图。
+ */
+export function renderScriptBanner(script, { className = "script-banner", lazy = false, small = false } = {}) {
+  if (!hasScriptArt(script, "banner")) {
+    return "";
+  }
+  const kind = small ? "banner-small" : "banner";
+  const [width, height] = script.bannerSize || [];
+  const size = width && height ? ` width="${BANNER_WIDTHS[kind]}" height="${Math.round((height * BANNER_WIDTHS[kind]) / width)}"` : "";
+  return `<img class="${escapeHtml(className)}" src="${escapeHtml(getScriptArtUrl(script.id, kind))}"${size} alt="" data-script-art${
+    lazy ? ' loading="lazy"' : ""
+  } decoding="async" />`;
+}
+
+/** 剧名图，透明底，字有深有浅：底色和大小在样式里（.script-title-art）。没有的返回 ""。 */
+export function renderScriptTitleArt(script) {
+  return hasScriptArt(script, "title")
+    ? `<img class="script-title-art" src="${escapeHtml(getScriptArtUrl(script.id, "title"))}" alt="" data-script-art decoding="async" />`
+    : "";
+}
+
+/** 竖版封面，都是 800×1080。打不开时和配图一样换成首字。没有的返回 ""。 */
+export function renderScriptCover(script, { className = "", lazy = false } = {}) {
+  return hasScriptArt(script, "cover")
+    ? `<img class="${escapeHtml(className)}" src="${escapeHtml(getScriptArtUrl(script.id, "cover"))}" width="800" height="1080" alt="${escapeHtml(script.name)}封面"
+    data-initial="${escapeHtml(getInitial(script.name))}"${lazy ? ' loading="lazy"' : ""} decoding="async" />`
+    : "";
+}
+
 /**
  * 角色页顶上的圆：图标存在本站的角色（hasIcon）显示图标，别的写名字的首字。图标打不开时和板子配图一样换成首字。
  * 名字就在旁边，图标不用再读一遍。
@@ -50,15 +98,22 @@ function replaceImage(image) {
   image.replaceWith(placeholder);
 }
 
+// A banner or a title that does not come: the page goes back to how it is without one, with the name as its title.
+function removeArt(image) {
+  image.closest(".has-art")?.classList.remove("has-art", "has-strip");
+  image.remove();
+}
+
 /** Call once. An image's error event does not bubble, so it is caught on the way down. */
 export function watchScriptImages() {
   document.addEventListener("error", (event) => {
     if (event.target?.matches?.("img[data-initial]")) replaceImage(event.target);
+    else if (event.target?.matches?.("img[data-script-art]")) removeArt(event.target);
   }, true);
   // A detail page comes complete from the server: its picture may have failed before this script ran. A lazy one that
   // was not asked for yet can look the same, so neither is replaced here. Given its address again, the first fails once
   // more, now seen by the listener, and the second goes on waiting.
-  document.querySelectorAll("img[data-initial]").forEach((image) => {
+  document.querySelectorAll("img[data-initial], img[data-script-art]").forEach((image) => {
     if (image.complete && !image.naturalWidth) image.src = image.src;
   });
 }

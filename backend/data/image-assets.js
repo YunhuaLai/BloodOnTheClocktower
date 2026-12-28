@@ -52,6 +52,40 @@ function findScriptArt(id) {
   return SCRIPT_ART_KINDS.filter((kind) => files.has(`${id}-${kind}`));
 }
 
+// Width and height from the first bytes of a WebP, or null. https://developers.google.com/speed/webp/docs/riff_container
+function readWebpSize(header) {
+  if (header.toString("latin1", 0, 4) !== "RIFF" || header.toString("latin1", 8, 12) !== "WEBP") return null;
+  switch (header.toString("latin1", 12, 16)) {
+    case "VP8 ":
+      return [header.readUInt16LE(26) & 0x3fff, header.readUInt16LE(28) & 0x3fff];
+    case "VP8L": {
+      const bits = header.readUInt32LE(21);
+      return [(bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1];
+    }
+    case "VP8X":
+      return [header.readUIntLE(24, 3) + 1, header.readUIntLE(27, 3) + 1];
+    default:
+      return null;
+  }
+}
+
+/**
+ * [width, height] of a script's banner, or null without one. They come in two shapes, and the page has to keep the right
+ * place free before the picture is there.
+ */
+function readBannerSize(id) {
+  const file = listImages(SCRIPT_ART_DIRECTORY).get(`${id}-banner`);
+  if (!file) return null;
+  const header = Buffer.alloc(30);
+  const descriptor = fs.openSync(path.join(SCRIPT_ART_DIRECTORY, file), "r");
+  try {
+    fs.readSync(descriptor, header, 0, header.length, 0);
+  } finally {
+    fs.closeSync(descriptor);
+  }
+  return readWebpSize(header);
+}
+
 function resolveCatalogImage(item, kind) {
   const sourceImage = String(item?.image || "").trim();
   if (!sourceImage) {
@@ -98,5 +132,6 @@ module.exports = {
   findScriptArt,
   getImageAssetDirectories,
   isRemoteImage,
+  readBannerSize,
   withResolvedImage,
 };

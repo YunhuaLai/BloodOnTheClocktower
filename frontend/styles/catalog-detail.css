@@ -312,6 +312,157 @@ a.keyword-chip:hover {
   font-size: 96px;
 }
 
+/* 横幅按自己的比例整张显示：约 16:9，或 3.4:1 的长条（has-strip）。图上已经有剧名，旁边的名字就写小（下面两种宽度各一处）；
+   图打不开时 script-image.js 拿掉 has-art，回到没有图的样子。 */
+.script-banner {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--surface-3);
+}
+
+.script-title-art {
+  display: block;
+  width: 100%;
+  height: 168px;
+  padding: 14px 20px;
+  object-fit: contain;
+  background: var(--art-plate);
+}
+
+/* height：不然图片属性里的 1080 会盖过比例。 */
+.detail-image.script-cover {
+  height: auto;
+  aspect-ratio: 800 / 1080;
+}
+
+.sheet-link {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.sheet-link span {
+  margin: 0 2px 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.sheet-link .icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* 原版角色表铺满整屏（sheet-viewer.js），两套配色下都是深色的底。 */
+html:has(.sheet-viewer[open]) {
+  overflow: hidden;
+}
+
+.sheet-viewer {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sheet-viewer[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.sheet-viewer-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px 6px 4px;
+}
+
+.sheet-viewer-head p {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.35;
+}
+
+.sheet-viewer-head span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (hover: hover) {
+  .sheet-viewer-touch {
+    display: none;
+  }
+}
+
+.sheet-viewer button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  font-weight: 700;
+}
+
+.sheet-viewer button[data-sheet-close] {
+  padding: 0;
+  border: 0;
+}
+
+.sheet-viewer button:disabled {
+  opacity: 0.5;
+}
+
+.sheet-viewer button[aria-pressed="true"] {
+  color: var(--on-gold);
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+.sheet-viewer-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet-viewer-body img {
+  display: block;
+  width: min(100%, 900px);
+  height: auto;
+  margin: 0 auto;
+  cursor: zoom-in;
+}
+
+.sheet-viewer-body :is(img, p)[hidden] {
+  display: none;
+}
+
+.sheet-viewer.is-zoomed img {
+  width: clamp(940px, 250%, 1800px);
+  max-width: none;
+  cursor: zoom-out;
+}
+
+.sheet-viewer-note {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 24px 20px;
+  text-align: center;
+}
+
 .detail-image.script-image-logo {
   padding: 16px;
   object-fit: contain;
@@ -378,6 +529,41 @@ html:has(.script-page) {
     grid-column: 2;
   }
 
+  /* 左边是图，右边从上到下是名字、介绍和按钮。 */
+  .detail-head.has-art {
+    grid-template-columns: minmax(0, 11fr) minmax(0, 13fr) auto;
+    grid-template-rows: auto auto auto 1fr;
+    align-items: start;
+    column-gap: 32px;
+  }
+
+  .detail-head.has-strip {
+    grid-template-columns: minmax(0, 13fr) minmax(0, 11fr) auto;
+  }
+
+  .detail-head > :is(.script-banner, .script-title-art) {
+    grid-row: 2 / span 3;
+    grid-column: 1;
+    border-radius: 6px;
+  }
+
+  .has-art > :is(h1, h1.is-long) {
+    grid-row: 2;
+    grid-column: 2;
+    align-self: center;
+    font-size: 24px;
+  }
+
+  .has-art > .star-button {
+    grid-row: 2;
+    grid-column: 3;
+  }
+
+  .has-art > .detail-line {
+    grid-row: 3;
+    grid-column: 2 / -1;
+  }
+
   .script-create {
     grid-row: 2 / span 2;
     grid-column: 3;
@@ -386,6 +572,12 @@ html:has(.script-page) {
     min-height: 54px;
     margin: 0;
     font-size: 17px;
+  }
+
+  .has-art > .script-create {
+    grid-row: 4;
+    grid-column: 2 / -1;
+    margin-top: 20px;
   }
 
   .detail-title {
@@ -462,7 +654,15 @@ html:has(.script-page) {
   }
 
   .script-panel--roles {
+    position: relative;
     grid-row: span 2;
+  }
+
+  /* 在「角色」那一行的右边。 */
+  .sheet-link {
+    position: absolute;
+    top: -6px;
+    right: 0;
   }
 
   .script-panel > h2 {
@@ -638,6 +838,36 @@ html:has(.script-page) {
     display: none;
   }
 
+  /* 图在返回、名字和收藏那一行下面，从屏幕左边到右边。 */
+  .script-page .has-art > :is(h1, h1.is-long) {
+    font-size: 17px;
+  }
+
+  .has-art > :is(.script-banner, .script-title-art) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(100% + 8px);
+    max-width: none;
+    margin-bottom: -6px;
+  }
+
+  /* 竖版的封面铺满宽度有一屏高，难度和介绍就看不到了。 */
+  .detail-image.script-cover {
+    width: min(64%, 300px);
+    margin: 16px auto 0;
+    border-radius: 6px;
+  }
+
+  .sheet-link {
+    min-height: 48px;
+    padding: 0 12px 0 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .sheet-link span {
+    margin-left: auto;
+  }
+
   /* 单选按钮本身看不见，也不占地方；fixed 是为了点到它时页面不跟着滚。 */
   .page-tab {
     position: fixed;
@@ -774,6 +1004,9 @@ html:has(.script-page) {
   .page-tabs,
   .script-page > .page-bar,
   .script-page .detail-image,
+  .script-banner,
+  .script-title-art,
+  .sheet-link,
   .role-box a {
     display: none;
   }
@@ -798,6 +1031,10 @@ html:has(.script-page) {
 
   .script-page h1 {
     text-align: left;
+  }
+
+  .script-page .has-art > :is(h1, h1.is-long) {
+    font-size: 28px;
   }
 
   .script-page .script-intro > .detail-line {

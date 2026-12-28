@@ -42,11 +42,17 @@ function getValue(selector, property, media = "") {
   return rules.filter((rule) => rule.media === media && rule.selectors.includes(selector) && property in rule.values).at(-1)?.values[property];
 }
 
+test("pictures that carry their size as attributes keep their shape: the attribute alone would set the height", () => {
+  for (const selector of [".script-banner", ".detail-image.script-cover", ".sheet-viewer-body img"]) {
+    assert.equal(getValue(selector, "height"), "auto", selector);
+  }
+});
+
 const px = (value) => Number(value.match(/^(\d+)px/)[1]);
 
 test("on paper a script's page has all four parts and every ability, and no bars or buttons", () => {
   const print = "@media print";
-  for (const selector of [".topbar", ".page-tabs", ".page-tab", ".script-page > .page-bar", ".back-link", ".detail .star-button", ".detail .script-create"]) {
+  for (const selector of [".topbar", ".page-tabs", ".page-tab", ".script-page > .page-bar", ".back-link", ".detail .star-button", ".detail .script-create", ".script-banner", ".script-title-art", ".sheet-link"]) {
     assert.equal(getValue(selector, "display", print), "none", selector);
   }
   assert.equal(getValue(".script-page .role-names > .role-box", "display", print), "block", "also those that are folded");

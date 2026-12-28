@@ -115,10 +115,10 @@ function catalogRole(role) {
   return row;
 }
 
-// art: which big pictures are stored here (image-assets.js). The directory shows them, so they are in the catalog; the
-// older /api/bootstrap goes without.
+// art, bannerSize: which big pictures are stored here, and the shape of the banner (image-assets.js). The directory shows
+// them, so they are in the catalog; the older /api/bootstrap goes without.
 function catalogScript(script) {
-  return { ...summarizeScript(script), art: script.art };
+  return { ...summarizeScript(script), art: script.art, bannerSize: script.bannerSize };
 }
 
 function catalogJinx(jinx) {
