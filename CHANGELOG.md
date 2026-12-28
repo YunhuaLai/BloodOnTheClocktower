@@ -23,8 +23,8 @@
 - 角色页顶上显示角色自己的图标，不再只有名字的首字；已上架板子的 676 个角色里有 589 个有图标，其余找不到原图，仍写首字。[#207](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/207)
 - 48 个板子的页面顶上换成横幅，「介绍」里放封面，「角色」里可以点开原版角色表，放大看清小字、长按保存（图可能是别的版本，角色以页面为准）；双重人格的页面顶上是剧名图。[#209](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/209)
 - 板子目录和首页的三个板子换成画着剧名的横幅，每张一样大，一眼认得出是哪个板子；没有横幅的仍用原来的图，草稿的剧名图不再被裁掉。[#210](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/210)
-- 角色目录、板子页的角色表和夜序、相克规则、关联角色、站内搜索和自制剧本里，角色的名字前面都有图标；没有图标的是写着首字的圆，颜色是角色类型的。
-- 手机上搜索资料时，板子名太长不再把角色的名字挤没。
+- 角色目录、板子页的角色表和夜序、相克规则、关联角色、站内搜索和自制剧本里，角色的名字前面都有图标；没有图标的是写着首字的圆，颜色是角色类型的。[#211](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/211)
+- 手机上搜索资料时，板子名太长不再把角色的名字挤没。[#211](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/211)
 
 **修复**
 
