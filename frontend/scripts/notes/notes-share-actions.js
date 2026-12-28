@@ -85,7 +85,7 @@ async function sendGameFile() {
   } catch (error) {
     if (space === getNotesSpaceToken() && !isAbort(error)) {
       console.warn("Could not share the game file", error);
-      setShareNotice("没能发送文件，可以改用「下载文件」再手动发给对方。");
+      setShareNotice(isWeChat() ? "没能发送文件，可以改用「复制对局文字」发给对方。" : "没能发送文件，可以改用「下载文件」再手动发给对方。");
     }
   }
 }

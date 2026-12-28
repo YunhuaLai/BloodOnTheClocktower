@@ -13,6 +13,7 @@
 
 - 在微信里点导出、备份和下载不再没有反应：改成复制文字，并说明怎么保存和恢复；复盘的曲线图改成长按保存，小队日历改成复制活动信息。[#215](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/215)
 - 不让网页直接写剪贴板的浏览器里，分享链接、房间链接、好友码、昵称、手机上的笔记和自制剧本的链接也能一点就复制。[#215](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/215)
+- 用键盘时，弹层上面又开了一个窗口，按 Esc 只关最上面的那个，不再先关掉底下的弹层。[#215](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/215)
 - 瞒天过海换角色以前开的对局，「赛后结算」又会自动填上「热气球」玩家开局时的身份和阵营。[#214](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/214)
 - 搜角色以前的名字也找得到他，结果里写着「原名」；已经没有板子用的「热气球」页面，会链接到现在的「气球驾驶员」。[#214](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/214)
 

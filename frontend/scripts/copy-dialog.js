@@ -16,8 +16,9 @@ function openDialog(title, body) {
     <header><h2 id="copyDialogTitle" tabindex="-1" autofocus>${escapeHtml(title)}</h2>
       <button type="button" data-copy-close aria-label="关闭">${icon("close")}</button></header>
     ${body}`;
-  // 换了一页就不该还开着；对局页自己会一层一层关。
-  const onLeave = () => { if (!isNotesPage()) dialog.close(); };
+  // 换了一页就不该还开着。在对局页里打开的，那一页自己会一层一层关；从别的页面退回到对局页的，那一页不知道有它。
+  const isOnNotes = isNotesPage();
+  const onLeave = () => { if (!isOnNotes || !isNotesPage()) dialog.close(); };
   window.addEventListener("popstate", onLeave);
   dialog.onclose = () => {
     window.removeEventListener("popstate", onLeave);

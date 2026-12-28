@@ -62,7 +62,7 @@ function createDom() {
     get activeElement() {
       return dom.activeElement;
     },
-    querySelector: (selector) => (selector === "[data-notes-sheet]" ? dom.sheet : null),
+    querySelector: (selector) => ({ "[data-notes-sheet]": dom.sheet, "dialog[open]": dom.dialog })[selector] || null,
     querySelectorAll: (selector) => {
       const match = selector.match(/data-sheet-trigger="([^"]+)"/);
       return match ? dom.triggers.filter((trigger) => trigger.dataset.sheetTrigger === match[1]) : [];
@@ -207,6 +207,15 @@ test("Esc closes the open sheet, but not while an input method is composing; Tab
   assert.equal(dom.activeElement, dom.sheet.close);
   assert.equal(dom.key("Tab", { shiftKey: true }).defaultPrevented, true);
   assert.equal(dom.activeElement, dom.sheet.submit);
+
+  // A <dialog> open above the sheet has the keys to itself.
+  dom.dialog = {};
+  assert.equal(dom.key("Escape").defaultPrevented, false);
+  assert.equal(dom.key("Tab").defaultPrevented, false);
+  assert.equal(dom.sheet.close.clicked, 1);
+  dom.dialog = null;
+  dom.key("Escape");
+  assert.equal(dom.sheet.close.clicked, 2);
 
   // No sheet: keys are left alone.
   dom.sheet = null;

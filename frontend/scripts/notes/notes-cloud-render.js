@@ -93,7 +93,9 @@ function renderLegacyCleanup(cleanup) {
       <h2>旧版副本暂不清理</h2>
       <p>本机还留着 ${copies} 份旧版笔记副本（${keys}），其中 ${escapeHtml(cleanup.missing)} 局对局不在当前空间。删掉副本它们就没有了，所以先保留着。</p>
       <p>${cleanup.exportable
-          ? "可以先导出这几局，再用「我的」页「对局备份」里的「导入备份」加回当前空间，之后这里就能清理了。"
+          ? isWeChat()
+            ? "可以先导出这几局（复制成文字），再粘贴到「我的」页的「对局备份」里，加回当前空间，之后这里就能清理了。"
+            : "可以先导出这几局，再用「我的」页「对局备份」里的「导入备份」加回当前空间，之后这里就能清理了。"
           : "有副本读不出来，先刷新页面或更新应用再看看。"}</p>
       ${cleanup.exportable
           ? `<div class="me-buttons">

@@ -159,6 +159,25 @@ test("太长的不给复制，说明另外的办法；电脑版微信还留着�
   assert.equal(downloads.length, 1);
 });
 
+test("「备份全部」太长：玩家对局可以一局一局导出，说书人对局没有「导出」，不这样说", () => {
+  const describe = (...modes) => {
+    const saved = notes.ensureNotesState();
+    saved.games = modes.map((mode, index) => notes.createGameFromSetup({ title: `第 ${index + 1} 局`, scriptMode: "free", playerCount: 7, mode }));
+    saved.games[0].players[0].notes = "长".repeat(300_000);
+    newPage("android");
+    actions.exportAllGames();
+    assert.match(say(getDialog()), /请登录云同步/);
+    return say(getDialog());
+  };
+  const byGame = /在「更多」里点「导出」，一局一局复制/;
+  const onlyPlayers = describe("player", "player");
+  assert.match(onlyPlayers, byGame);
+  assert.doesNotMatch(onlyPlayers, /说书人/);
+  assert.match(describe("player", "storyteller"), /玩家对局也可以打开一局.*说书人对局没有「导出」，只能登录云同步/);
+  assert.doesNotMatch(describe("storyteller", "storyteller"), /「导出」/);
+  assert.doesNotMatch(describe("player"), byGame, "只有一局，单独导出一样长");
+});
+
 test("不能导入的内容不写成对局备份", () => {
   newPage("android");
   actions.downloadJson({ type: "public-review" }, "public-review.json", actions.RECORD_ONLY);
@@ -167,11 +186,13 @@ test("不能导入的内容不写成对局备份", () => {
 });
 
 test("换了一页就收起来；对局页的返回键由那一页自己管", () => {
-  for (const [pathname, isOpen] of [["/roles", false], ["/notes", true]]) {
-    newPage("android", pathname);
+  // popstate 来的时候，地址已经是返回以后的那一页。
+  for (const [from, to, isOpen] of [["/profile", "/profile", false], ["/profile", "/notes", false], ["/notes", "/notes", true], ["/notes", "/profile", false]]) {
+    newPage("android", from);
     actions.downloadJson({}, "x.json");
+    window.location.pathname = to;
     (listeners.popstate || []).forEach((listener) => listener({ type: "popstate" }));
-    assert.equal(Boolean(getDialog()), isOpen, pathname);
+    assert.equal(Boolean(getDialog()), isOpen, `${from} → ${to}`);
     getDialog()?.close();
     assert.deepEqual(listeners.popstate, [], "关掉以后不再听");
   }
@@ -194,6 +215,21 @@ test("分享面板：微信里给文字，不说已下载", async () => {
   await copyAll();
   assert.equal(notes.previewNotesImport(JSON.parse(clipboard.text)).changed + notes.previewNotesImport(JSON.parse(clipboard.text)).same, 1, "复制出来的能导入");
   assert.doesNotMatch(clipboard.text, /私人笔记/, "和分享的文件一样只有公开信息");
+});
+
+test("发送文件没成功：说的是面板上有的那个按钮", async (t) => {
+  t.after(() => { delete navigator.share; });
+  navigator.share = async () => { throw new Error("NotAllowedError"); };
+  t.mock.method(console, "warn", () => {});
+  for (const [agent, button] of [["chrome", "下载文件"], ["android", "复制对局文字"]]) {
+    newPage(agent, "/notes");
+    openSharePanel(withGame().id);
+    handleShareAction("share-send-file", { dataset: {} }, notes.ensureNotesState());
+    await settle();
+    const html = renderSharePanel();
+    assert.ok(html.includes(`没能发送文件，可以改用「${button}」`), agent);
+    assert.ok(html.includes(`data-notes-action="share-download-file">${button}<`), agent);
+  }
 });
 
 test("登录卡片、公共屏幕、对局备份在微信里各有说明，别处没有", () => {

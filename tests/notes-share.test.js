@@ -597,6 +597,29 @@ test("creating a link: the 50-link limit, a missing table and a lost connection 
   assert.match(modules.render.renderSharePanel(), /share-retry/);
 });
 
+test("微信里没有「下载文件」：生成不了链接、发不出文件时，说的是「复制对局文字」", async (t) => {
+  const modules = await loadFrontend(t);
+  await signIn(modules);
+  const game = addGame(modules, "太长");
+  const errors = async () => {
+    const seen = [];
+    for (const [offline, message] of [[false, "notes_share_too_large"], [false, "notes_share_limit_reached"], [true, ""]]) {
+      Object.assign(modules.supabase.control, { offline, createError: { status: 400, body: { code: "P0001", message } } });
+      seen.push((await modules.share.createShareLink(game.id)).error);
+    }
+    Object.assign(modules.supabase.control, { offline: false, createError: null });
+    game.title = "长".repeat(3_500_001); // 太大的在本机就拦下
+    seen.push((await modules.share.createShareLink(game.id)).error);
+    game.title = "太长";
+    return seen;
+  };
+  const elsewhere = await errors();
+  assert.deepEqual(elsewhere.map((text) => /改用(.+)。$/.exec(text)[1]), ["发送文件或下载文件", "发送文件", "发送文件", "发送文件或下载文件"]);
+
+  global.window.navigator = { userAgent: "Mozilla/5.0 (Linux; Android 15) MicroMessenger/8.0.60" };
+  assert.deepEqual((await errors()).map((text) => /改用(.+)。$/.exec(text)[1]), Array(4).fill("「复制对局文字」"));
+});
+
 test("switching accounts clears cached links and drops an older account's delayed link", async (t) => {
   const modules = await loadFrontend(t);
   await signIn(modules);

@@ -1044,6 +1044,14 @@ export function exportGameById(gameId) {
 const BACKUP_HOW = "复制后，到手机或电脑的浏览器里打开本站，在「我的 → 对局备份」里粘贴，就能恢复；也可以先存进备忘录。文字很长，发在聊天里可能发不出去。";
 const BACKUP_TOO_LONG = "请登录云同步，再到别的浏览器登录同一个账号，就能看到这些对局。";
 
+// 「备份全部」太长时，玩家对局还能一局一局导出；说书人对局的「更多」里没有「导出」。
+function describeTooManyGames(games) {
+  const players = games.filter((game) => game.mode !== "storyteller").length;
+  if (!players || games.length < 2) return BACKUP_TOO_LONG;
+  const byGame = "打开一局，点右上角的「⋯」，在「更多」里点「导出」，一局一局复制。";
+  return `${BACKUP_TOO_LONG}${players === games.length ? `也可以${byGame}` : `玩家对局也可以${byGame}说书人对局没有「导出」，只能登录云同步。`}`;
+}
+
 /** 复盘和结算基准：给人看、排查用的，不是对局备份。 */
 export const RECORD_ONLY = {
   how: "复制后存进备忘录，或者发给要看的人。这不是对局备份，不能导入。",
@@ -1096,7 +1104,7 @@ export function exportAllGames() {
   }
 
   const date = new Date().toISOString().slice(0, 10);
-  downloadJson(backup, `血染钟楼-对局备份-${date}.json`);
+  downloadJson(backup, `血染钟楼-对局备份-${date}.json`, { tooLong: describeTooManyGames(backup.games) });
 }
 
 // The 「旧版页面修改了笔记」 banner: the games an old page created or changed under the old key after the
