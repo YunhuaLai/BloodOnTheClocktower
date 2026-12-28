@@ -171,8 +171,8 @@ test("the script list and a script's own page use the picture that gives way to 
   elements.set("#scriptGrid", grid);
   state.scripts = [{ ...scripts[0], image: "https://x.test/a.png" }, { ...scripts[1], image: "" }];
   indexes.renderScripts();
-  assert.match(grid.innerHTML, /<img src="https:\/\/x\.test\/a\.png"[^>]* data-initial="暗" loading="lazy"/);
-  assert.match(grid.innerHTML, /<span class="script-image-missing" aria-hidden="true">黯<\/span>/);
+  assert.match(grid.innerHTML, /<img class="script-card-image" src="https:\/\/x\.test\/a\.png"[^>]* data-initial="暗" loading="lazy"/);
+  assert.match(grid.innerHTML, /<span class="script-image-missing script-card-image" aria-hidden="true">黯<\/span>/);
 
   const { buildDetailPage } = await load("catalog-details.js");
   const page = (id) => buildDetailPage("scripts", id, { scripts: state.scripts, roles: [], terms: [], jinxes: [] }).html;

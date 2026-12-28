@@ -70,6 +70,20 @@ export function renderScriptTitleArt(script) {
     : "";
 }
 
+/**
+ * 目录和首页里一个板子一张的图，框都是 13:5（.script-card-image）：横幅铺满，没有横幅的放剧名图，两种都没有的放配图或首字。
+ * 13:5 在横幅的两种比例之间：长条裁掉一点两头，16:9 的裁掉上下，画着的剧名都还完整。打不开时换成首字，格子不会空着。
+ */
+export function renderScriptCardImage(script) {
+  const className = "script-card-image";
+  const kind = hasScriptArt(script, "banner") ? "banner-small" : hasScriptArt(script, "title") ? "title" : "";
+  if (!kind) {
+    return renderScriptImage(script, { className, lazy: true, small: true });
+  }
+  return `<img class="${className}${kind === "title" ? " script-image-logo" : ""}" src="${escapeHtml(getScriptArtUrl(script.id, kind))}" alt=""
+    data-initial="${escapeHtml(getInitial(script.name))}" loading="lazy" decoding="async" />`;
+}
+
 /** 竖版封面，都是 800×1080。打不开时和配图一样换成首字。没有的返回 ""。 */
 export function renderScriptCover(script, { className = "", lazy = false } = {}) {
   return hasScriptArt(script, "cover")

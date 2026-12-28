@@ -50,6 +50,19 @@ test("a list shows the small copy of a picture stored here; other sites have non
   assert.match(draw("/assets/scripts/s012.webp"), /^<img class="script-image-logo" src="\/assets\/scripts\/small\/s012\.webp"/);
 });
 
+test("in the lists: the banner, else the title, else the small picture, else the first character; each can give way to it", async (t) => {
+  const { renderScriptCardImage } = await loadModule(t);
+  const image = "/assets/scripts/s001.jpg";
+  const draw = (fields) => renderScriptCardImage({ id: "s001", name: "《甲》", image, ...fields }).replace(/\s+/g, " ");
+  const rest = 'data-initial="甲" loading="lazy" decoding="async" />';
+  assert.equal(draw({ art: ["title", "banner", "cover"], bannerSize: [1080, 317] }), `<img class="script-card-image" src="/assets/scripts/art/s001-banner-small.webp" alt="" ${rest}`);
+  assert.equal(draw({ art: ["title"] }), `<img class="script-card-image script-image-logo" src="/assets/scripts/art/s001-title.webp" alt="" ${rest}`);
+  // No art, as in a catalog that was stored before there was any.
+  assert.equal(draw({}), `<img class="script-card-image" src="/assets/scripts/small/s001.jpg" alt="《甲》氛围图" ${rest}`);
+  assert.equal(draw({ image: "" }), '<span class="script-image-missing script-card-image" aria-hidden="true">甲</span>');
+  assert.match(draw({ id: '"><b>', name: '"><i>乙', art: ["banner"] }), /src="\/assets\/scripts\/art\/%22%3E%3Cb%3E-banner-small\.webp" alt="" data-initial="i"/);
+});
+
 test("a picture carries what its replacement needs, escaped", async (t) => {
   const { renderScriptImage } = await loadModule(t);
   const html = renderScriptImage({ name: '"><b>甲', image: 'https://x.test/a.png?"><i>' }, { lazy: true });

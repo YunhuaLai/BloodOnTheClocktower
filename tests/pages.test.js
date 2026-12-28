@@ -701,7 +701,7 @@ test("the page the server sent stays as it is: it waits for nothing and is not d
 });
 
 test("opening the home page asks for its own few rows, not for the catalog", async (t) => {
-  const homeScripts = [{ id: "s001", name: "暗流涌动", level: "入门", tags: ["推荐首局"], image: "" }];
+  const homeScripts = [{ id: "s001", name: "暗流涌动", level: "入门", tags: ["推荐首局"], image: "", art: ["banner"], bannerSize: [1080, 317] }];
   const { app, requests, router, runIdle, state } = await openBrowser(t, {
     pathname: "/",
     respond: (url) => url === "/api/home" && { rules: [], homeScripts, counts: { roles: 3744, scripts: 919, jinxes: 1, terms: 32 } },
@@ -715,6 +715,7 @@ test("opening the home page asks for its own few rows, not for the catalog", asy
   assert.deepEqual(requests, ["/api/home"]);
   assert.match(app.innerHTML, /href="\/roles" data-link>角色 <span>3744<\/span>/);
   assert.match(app.innerHTML, /href="\/scripts\/s001" data-link>[\s\S]*暗流涌动[\s\S]*入门[\s\S]*推荐首局/);
+  assert.match(app.innerHTML, /class="script-card-image" src="\/assets\/scripts\/art\/s001-banner-small\.webp"/);
   assert.deepEqual([state.scripts, state.catalog.bootstrapLoaded], [[], false], "three rows are not the collection");
 });
 
