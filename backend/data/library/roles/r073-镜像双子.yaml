@@ -5,7 +5,7 @@ englishName: evil-twin
 ability: 你与一名对立阵营的玩家互相知道对方是什么角色。如果其中善良玩家被处决，邪恶阵营获胜。如果你们都存活，善良阵营无法获胜。
 edition: custom
 image:
-  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/evil_twin_b.png
+  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/evil_twin.png
 flavor: ''
 setup: false
 setupMeta:

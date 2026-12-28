@@ -5,7 +5,7 @@ englishName: barber
 ability: 如果你死亡，在当晚恶魔可以选择两名玩家（不能选择其他恶魔）交换角色。
 edition: custom
 image:
-  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/barber_r.png
+  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/barber.png
 flavor: 对了，你以前知不知道，理发师和手术医生其实是同一个职业？不知道？那现在你知道了。
 setup: false
 setupMeta:

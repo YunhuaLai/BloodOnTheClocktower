@@ -24,6 +24,8 @@
 | 导入官方 JSON | `npm run official:import -- <json或目录>` | `node scripts/manage-official-json.js import <json或目录>` |
 | 导出官方 JSON | `npm run official:export -- <scriptId或名称> <输出文件>` | `node scripts/manage-official-json.js export <scriptId或名称> <输出文件>` |
 | 缓存远程图片 | `npm run images:cache -- [参数]` | `node scripts/cache-library-images.js [参数]` |
+| 检查下载好的角色原图有没有做成图标（要有 Python 的 `Pillow`） | `npm run role-icons:check` | `python scripts/generate-role-icons.py` |
+| 把角色原图缩成角色页的图标（写入 `frontend/assets/roles/`；`--force` 连已有的一起重做） | `npm run role-icons:generate` | `python scripts/generate-role-icons.py --write` |
 | 检查应用图标是否需要重新生成 | `npm run icons:check` | `node scripts/generate-app-icons.js` |
 | 生成应用图标（PWA / apple-touch-icon / favicon，写入 `frontend/assets/icons/`） | `npm run icons:generate` | `node scripts/generate-app-icons.js --write` |
 | 检查板子配图的小图缺不缺、是不是旧的（要有 Python 的 `Pillow`） | `npm run thumbs:check` | `python scripts/generate-script-thumbs.py` |
@@ -158,13 +160,25 @@ npm run ability-review:audit -- --script=s001,s002,s003
 - `--limit=<数量>`：限制本次处理数量。
 - `--id=<id>`：只处理指定角色或剧本。
 - `--host=<域名>`：只处理放在这个网站上的图片。
+- `--published`：只处理已上架的板子，和它们用到的角色（旅行者、传奇角色也算）。
 
-存下来的图放在 `frontend/assets/scripts/`（或 `roles/`），文件名是 `<id>.<扩展名>`。有这个文件时页面用它，YAML 的 `image` 仍写原网址作出处，文件删掉就退回原网址。角色图片没有页面显示，不用存。换图要先改 YAML 再加 `--force` 重新下载，忘了加会一直用旧图。加图、换图、删图之后都跑一次 `npm run thumbs:generate`，板子目录用的是 `small/` 里的小图。
+板子的图存在 `frontend/assets/scripts/`，文件名是 `<id>.<扩展名>`。有这个文件时页面用它，YAML 的 `image` 仍写原网址作出处，文件删掉就退回原网址。换图要先改 YAML 再加 `--force` 重新下载，忘了加会一直用旧图。加图、换图、删图之后都跑一次 `npm run thumbs:generate`，板子目录用的是 `small/` 里的小图。
 
-已上架板子的配图都存在本站。有 25 个用 `frontend/assets/` 下的公用照片（YAML 直接写 `/assets/…`），其余每个一张，分两种：
+已上架板子的配图都存在本站。有几个用 `frontend/assets/` 下的公用照片（YAML 直接写 `/assets/…`），其余每个一张，分两种：
 
 - **照片**（`.jpg`，铺满裁切）：Unsplash 上免费可用的照片（Unsplash License），用 `--kind=scripts --host=images.unsplash.com` 下载，网址里写 `w=900&h=675&q=75`（页面上最窄的比例是 4:3；主体靠上时加 `crop=top`）。`s060` 的插画来源不明，也按照片放。
 - **剧本标志**（`.webp`，完整显示）：版权属于剧本作者或出版方，由维护者决定存放。从 YAML 的原网址下载后裁掉四周的透明边，缩到 900×600 以内，转成 WebP，没有改动图案。作者要求撤下时，删掉文件并把 YAML 的 `image` 换掉。
+- **专栏封面**：YAML 的 `image` 写着 `i0.hdslb.com` 的 18 张，是 B 站「钟楼剧本博物馆」（https://space.bilibili.com/44902471 ）给各个剧本做的封面，版权属于制作者或剧本作者，2026-12-28 由维护者决定存放。16:9 的缩到宽 900 存成 `.jpg`；`s005`、`s006`、`s008`、`s011` 是长条，铺满会裁掉剧名，所以存成 `.webp` 完整显示。撤下的做法和剧本标志一样。
+
+## 角色图标
+
+角色页顶上的圆里显示角色的图标，只显示存在本站的（`frontend/assets/roles/<id>.webp`），不引用外部图床；没有的写名字的首字。
+
+1. `npm run images:cache -- --kind=roles --published`：下载原图到 `tmp/role-images/`（不提交）。图床失效的会列为 `failed`。官方图标的文件名带 `_b`（善良）或 `_r`（邪恶）的是阵营反转时用的反色版，YAML 里要写不带后缀的那张。
+2. `npm run role-icons:generate`：裁掉四周的透明边，缩到 192 像素以内，写入 `frontend/assets/roles/`，要提交。
+3. `npm run build`：资料里有图标的角色带上 `hasIcon`，页面靠它决定显示图标还是首字。
+
+YAML 的 `image` 仍写原网址作出处。图案的版权属于官方或剧本作者，2026-12-28 由维护者决定存放；作者要求撤下时，删掉文件再构建，页面就退回首字。
 
 ## 内部模块
 

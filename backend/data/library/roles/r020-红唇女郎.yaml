@@ -5,7 +5,7 @@ englishName: scarlet-woman
 ability: 如果大于等于五名玩家存活时（旅行者不计算在内）恶魔死亡，你变成那个恶魔。
 edition: custom
 image:
-  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/scarlet_woman_b.png
+  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/scarlet_woman.png
 flavor: 你曾向我展示了紫焰议会的秘密。我们也曾一起在烈火里拥抱，在欲望中交欢，在兽性的驱使下耳鬓厮磨，我将永生永世侍奉于你。但今晚，我亲爱的，我是你的主人。
 setup: false
 setupMeta:

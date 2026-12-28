@@ -14,22 +14,31 @@ function isRemoteImage(value) {
   return /^https?:\/\//i.test(String(value || "").trim());
 }
 
+// directory -> { mtimeMs, files }. Asked once for each of the thousands of roles: the directory is only read again after
+// a file was added or removed, which changes its time.
+const listings = new Map();
+
+function listImages(directory) {
+  const mtimeMs = fs.statSync(directory, { throwIfNoEntry: false })?.mtimeMs;
+  if (mtimeMs === undefined) return new Map();
+  const known = listings.get(directory);
+  if (known?.mtimeMs === mtimeMs) return known.files;
+
+  const files = new Map(
+    fs
+      .readdirSync(directory, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && IMAGE_EXTENSIONS.has(path.extname(entry.name).toLowerCase()))
+      .map((entry) => [entry.name.slice(0, entry.name.indexOf(".")), entry.name]),
+  );
+  listings.set(directory, { mtimeMs, files });
+  return files;
+}
+
 function findCachedImage(kind, id) {
   const directory = assetDirectories[kind];
   const itemId = String(id || "").trim();
-  if (!directory || !itemId || !fs.existsSync(directory)) {
-    return "";
-  }
-
-  const file = fs
-    .readdirSync(directory, { withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .find((entry) => {
-      const extension = path.extname(entry.name).toLowerCase();
-      return IMAGE_EXTENSIONS.has(extension) && entry.name.startsWith(`${itemId}.`);
-    });
-
-  return file ? `/assets/${kind}/${file.name}` : "";
+  const file = directory && itemId ? listImages(directory).get(itemId) : "";
+  return file ? `/assets/${kind}/${file}` : "";
 }
 
 function resolveCatalogImage(item, kind) {

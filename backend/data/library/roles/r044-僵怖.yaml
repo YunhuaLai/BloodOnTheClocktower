@@ -7,7 +7,7 @@ englishName: zombuul
 ability: 每个夜晚*，如果今天白天没有人死亡，你会被唤醒并要选择一名玩家：他死亡。当你首次死亡后，你仍存活，但会被当作死亡。
 edition: custom
 image:
-  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/zombuul_b.png
+  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/zombuul.png
 flavor: 我不。明白。你的。方式。人类。同类。向我。指引。泥土。那是。圣地。静卧。安睡。我也。必须。长眠。立刻。
 setup: false
 setupMeta:

@@ -4,7 +4,7 @@ name: 赏金猎人
 type: townsfolk
 edition: custom
 image:
-  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/Icon_bountyhunter_r.png
+  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/Icon_bountyhunter.png
 flavor: “我一个人在这铺满腐败恶臭的街道上行走着。邪恶不请自来，在我的鼻腔里蠕动，将厌恶点燃，将期待烧光。这个令人不悦的地方一天比一天更加病态。而我……我会是这些罪恶的解药。”
 setup: true
 setupMeta:

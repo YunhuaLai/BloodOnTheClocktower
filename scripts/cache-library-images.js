@@ -1,4 +1,5 @@
 const fs = require("node:fs");
+const net = require("node:net");
 const path = require("node:path");
 const { loadLibraryData } = require("../backend/data/library");
 const { isRemoteImage } = require("../backend/data/image-assets");
@@ -6,8 +7,9 @@ const { isRemoteImage } = require("../backend/data/image-assets");
 const ROOT_DIR = path.resolve(__dirname, "..");
 const FRONTEND_ASSETS_DIR = path.join(ROOT_DIR, "frontend", "assets");
 const CACHE_KINDS = {
+  // 角色原图只是半成品：放在不提交的 tmp/，再由 generate-role-icons.py 缩成页面用的小图。
   roles: {
-    assetDirectory: path.join(FRONTEND_ASSETS_DIR, "roles"),
+    assetDirectory: path.join(ROOT_DIR, "tmp", "role-images"),
     getItems: (data) => data.roles || [],
   },
   scripts: {
@@ -27,6 +29,9 @@ const CONTENT_TYPE_EXTENSIONS = {
 const DEFAULT_CONCURRENCY = 8;
 const DEFAULT_TIMEOUT_MS = 25000;
 
+// Node 给每个地址只留 250 毫秒来连接，远一点的图床（www.bloodstar.xyz）会全部被当成连不上。
+net.setDefaultAutoSelectFamilyAttemptTimeout?.(5000);
+
 function parseArgs(argv) {
   return argv.reduce(
     (options, arg) => {
@@ -36,6 +41,10 @@ function parseArgs(argv) {
 
       if (arg === "--force") {
         return { ...options, force: true };
+      }
+
+      if (arg === "--published") {
+        return { ...options, published: true };
       }
 
       const [key, value = ""] = arg.split("=");
@@ -64,6 +73,7 @@ function parseArgs(argv) {
       id: "",
       kind: "roles",
       limit: 0,
+      published: false,
     },
   );
 }
@@ -116,13 +126,22 @@ function findCachedFile(directory, id) {
   return file ? path.join(directory, file.name) : "";
 }
 
+/** 已上架板子的编号，和它们用到的角色（旅行者、传奇角色也算）。 */
+function getPublishedIds(data) {
+  const scripts = (data.scripts || []).filter((script) => (script.status || "published") === "published");
+  const lists = ["roleIds", "travellerIds", "fabledIds", "tokenIds"];
+  return new Set(scripts.flatMap((script) => [script.id, ...lists.flatMap((key) => script[key] || [])]));
+}
+
 function buildJobs(data, options) {
+  const publishedIds = options.published ? getPublishedIds(data) : null;
   return getKinds(options.kind).flatMap((kind) => {
     const config = CACHE_KINDS[kind];
     const items = config
       .getItems(data)
       .filter((item) => item?.id && isRemoteImage(item.image))
       .filter((item) => !options.id || item.id === options.id)
+      .filter((item) => !publishedIds || publishedIds.has(item.id))
       .filter((item) => !options.host || getHost(item.image) === options.host.toLowerCase());
 
     return items.map((item) => ({

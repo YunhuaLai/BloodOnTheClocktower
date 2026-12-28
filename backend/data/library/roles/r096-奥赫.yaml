@@ -5,7 +5,7 @@ englishName: ojo
 ability: 每个夜晚*，你要选择一个角色：他死亡。如果该角色不在场，则由说书人来决定谁会被你杀死。
 edition: custom
 image:
-  - https://i.postimg.cc/691sR26W/Icon-ojo-b.png
+  - https://oss.gstonegames.com/data_file/clocktower/web/icons/ojo.png
 flavor: ''
 setup: false
 setupMeta:

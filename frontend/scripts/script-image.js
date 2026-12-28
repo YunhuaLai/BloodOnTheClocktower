@@ -1,6 +1,6 @@
 // 已上架板子的配图存在本站（frontend/assets/scripts/），草稿板子的多数是外部图床的链接，常常失效（证书过期、图被删、图床下线）。
 // 打不开的，以及没有配图的板子，统一换成一块写着板名首字的色块，大小和图片一样，不留浏览器的裂图图标。
-// renderScriptImage 只拼 HTML（服务端直出详情页也用它）；在浏览器里换图的是 watchScriptImages。
+// renderScriptImage 只拼 HTML（服务端直出详情页也用它）；在浏览器里换图的是 watchScriptImages。角色页的图标也在这里。
 import { escapeHtml } from "./utils.js";
 
 /** The first letter of a name: 《》「」▲ and the like say nothing about it. */
@@ -28,6 +28,18 @@ export function renderScriptImage(script, { className = "", lazy = false, small 
   const address = small ? image.replace(STORED, "/assets/scripts/small/$1") : image;
   return `<img${classes ? ` class="${escapeHtml(classes)}"` : ""} src="${escapeHtml(address)}" alt="${escapeHtml(script.name)}氛围图"
     data-initial="${initial}"${lazy ? ' loading="lazy"' : ""} decoding="async" />`;
+}
+
+/**
+ * 角色页顶上的圆：图标存在本站的角色（hasIcon）显示图标，别的写名字的首字。图标打不开时和板子配图一样换成首字。
+ * 名字就在旁边，图标不用再读一遍。
+ */
+export function renderRoleToken(role) {
+  const initial = escapeHtml(getInitial(role.name));
+  const content = role.hasIcon
+    ? `<img src="/assets/roles/${escapeHtml(encodeURIComponent(role.id))}.webp" alt="" data-initial="${initial}" decoding="async" />`
+    : initial;
+  return `<span class="role-token" aria-hidden="true">${content}</span>`;
 }
 
 function replaceImage(image) {

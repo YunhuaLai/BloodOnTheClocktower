@@ -5,7 +5,7 @@ englishName: courtier
 ability: 每局游戏限一次，在夜晚时，你可以选择一个角色：如果该角色在场，一个该角色从当晚开始醉酒三天三夜。
 edition: custom
 image:
-  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/courtier_r.png
+  - https://picbed-1362790562.cos.ap-shanghai.myqcloud.com/courtier.png
 flavor: 比起一只羊带领的一百头狮子，我更害怕一头狮子带领的一百只羊。
 setup: false
 setupMeta:

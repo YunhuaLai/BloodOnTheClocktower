@@ -6,7 +6,7 @@ import { setPageMeta } from "./page-head.js";
 import { NOT_FOUND_META, createItemMeta, getLoadErrorMeta } from "./page-meta.js";
 import { detailPath, matchRoute } from "./page-routes.js";
 import { getEnglishDisplayName, getNightActions, getNightReminder } from "./role-texts.js";
-import { getInitial, renderScriptImage } from "./script-image.js";
+import { renderRoleToken, renderScriptImage } from "./script-image.js";
 import { app, roleTypeOrder, state, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
@@ -408,7 +408,7 @@ function buildRolePage(id, catalog, detailsMissing) {
       <header class="detail-head">
         ${renderBackLink("/roles", "角色目录")}
         <div class="detail-title">
-          <span class="role-token" aria-hidden="true">${escapeHtml(getInitial(role.name))}</span>
+          ${renderRoleToken(role)}
           <div>
             ${renderTitle(role.name)}
             <p class="detail-line"><b>${escapeHtml(getRoleTypeLabel(role))}</b>${englishName ? ` <span class="role-english-name" lang="en">${escapeHtml(englishName)}</span>` : ""}</p>

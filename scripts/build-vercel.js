@@ -11,9 +11,9 @@ fs.mkdirSync(output, { recursive: true });
 for (const name of ["home", "catalog", "details", "bootstrap", "encyclopedia"]) {
   fs.copyFileSync(path.join(output, "../data", name + ".json"), path.join(output, name + ".json"));
 }
-// A page of the script list asks for dozens of pictures at once, every page for the heading font, and the home page
-// opens with its picture (vercel.json has their headers).
-for (const asset of ["assets/scripts", "assets/fonts", "assets/clock-tower-night.jpg"]) {
+// A page of the script list asks for dozens of pictures at once, the page of a role for its icon, every page for the
+// heading font, and the home page opens with its picture (vercel.json has their headers).
+for (const asset of ["assets/scripts", "assets/roles", "assets/fonts", "assets/clock-tower-night.jpg"]) {
   fs.cpSync(path.join(frontend, asset), path.join(output, asset), { recursive: true });
 }
 for (const file of manifest.files) {
