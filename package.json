@@ -20,6 +20,8 @@
     "icons:generate": "node scripts/generate-app-icons.js --write",
     "thumbs:check": "python scripts/generate-script-thumbs.py",
     "thumbs:generate": "python scripts/generate-script-thumbs.py --write",
+    "script-art:check": "python scripts/generate-script-art.py",
+    "script-art:generate": "python scripts/generate-script-art.py --write",
     "font:check": "python scripts/generate-heading-font.py",
     "font:generate": "python scripts/generate-heading-font.py --write",
     "puzzles:check": "node scripts/generate-daily-puzzles.mjs",

@@ -1,4 +1,4 @@
-// 存在本站的板子配图（frontend/assets/scripts/）：每张都有板子在用、确实是图片、不会太大；图库照片不再依赖外部网站。
+// 存在本站的板子配图（frontend/assets/scripts/；art/ 里的大图在 script-art.test.js）：每张都有板子在用、确实是图片、不会太大；图库照片不再依赖外部网站。
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -9,7 +9,7 @@ const { loadLibraryData } = require("../backend/data/library");
 
 const directory = getImageAssetDirectories().find((name) => path.basename(name) === "scripts");
 const small = path.join(directory, "small");
-const files = fs.readdirSync(directory).filter((file) => file !== "small");
+const files = fs.readdirSync(directory).filter((file) => !["small", "art"].includes(file));
 const sources = new Map(loadLibraryData().scripts.map((script) => [script.id, script.image]));
 const shown = new Map(augmentEncyclopedia(loadLibraryData()).scripts.map((script) => [script.id, script.image]));
 
