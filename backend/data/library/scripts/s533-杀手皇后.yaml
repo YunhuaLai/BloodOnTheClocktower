@@ -1,22 +1,22 @@
 id: s533
 englishName: providence
-name: 杀手皇后-神秘人&Providence
-status: draft
-en: 杀手皇后-神秘人&Providence
+name: 杀手皇后
+status: published
+en: 杀手皇后
 author: 神秘人&Providence
 logo: https://www.helloimg.com/i/2025/03/30/67e907e74fb1c.png
-description: 杀手皇后
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 杀手皇后
+text: 无神论者和异端分子都在，怎样才算赢要先想清楚。
 image: https://www.helloimg.com/i/2025/03/30/67e907e74fb1c.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 杀手皇后
+  overview: 无神论者在场时没有邪恶角色，处决说书人，善良就获胜；异端分子在场时胜负对调，他死了也一样，只有处决说书人的结果改不了。赏金猎人在场，会有一名镇民变成邪恶。有三个恶魔一晚能杀好几个人：沙巴洛斯选两个，珀停一晚后要一次选三个，哈迪寂亚选的三个人大家都会知道，由他们各自决定生死，都选活就全部死亡。
   bestFor: []
   playStyle: []
   storytellerNotes: []

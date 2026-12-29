@@ -158,6 +158,11 @@ function jinxAppliesToRoleSet(jinx, roleIdSet, { sourceScriptId = "" } = {}) {
   const hasSourceMatch =
     scriptId && (jinx?.sourceScriptIds || []).includes(scriptId);
 
+  // 某个板子自己的房规：别的板子有同样的角色也不算。和 frontend/scripts/catalog-helpers.js 一致。
+  if (jinx?.appliesWhen === "source") {
+    return Boolean(hasSourceMatch);
+  }
+
   return hasResolvedMatch || hasScriptScopeMatch || hasSourceMatch;
 }
 
