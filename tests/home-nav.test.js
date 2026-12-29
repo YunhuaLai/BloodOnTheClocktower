@@ -257,13 +257,36 @@ test("the rules are a page of 百科: the home page only leads there", async (t)
   assert.doesNotMatch(state.app.innerHTML, /规则速览|有效投票/);
 
   const { renderRules } = await load("catalog-indexes.js");
-  renderRules();
+  // 每一组的名字和下面的标题，照页面上的先后。
+  const shown = () => {
+    renderRules();
+    return [...state.app.innerHTML.matchAll(/band-label">([^<]*)<|<h3>([^<]*)<\/h3>/g)].map(([, section, title]) => (section ? `【${section}】` : title));
+  };
+  state.state.rules = [
+    { section: "流程", title: "首夜", text: "大家闭眼。", termId: "first-night" },
+    { section: "角色", title: "配置", text: "超过 15 人的当旅行者。", table: "player-counts" },
+    { section: "流程", title: "死亡仍可<发言>", text: "整局<一票>。" },
+  ];
+  assert.deepEqual(shown(), ["【流程】", "首夜", "死亡仍可&lt;发言&gt;", "【角色】", "配置"]);
   const html = state.app.innerHTML;
   assert.match(html, /<a href="\/rules" data-link aria-current="page">规则<\/a>/);
   assert.match(html, /<h1 id="rulesTitle">规则速览<\/h1>/);
-  assert.deepEqual([...html.matchAll(/<h3>([^<]+)<\/h3>/g)].map((match) => match[1]), ["开局", "首夜", "白天", "胜负", "死亡仍可&lt;发言&gt;"]);
-  // Without the rules of the library what is written here is still shown, and no empty group.
+  assert.match(html, /<a href="\/terms\/first-night" data-link><h3>首夜<\/h3><p>大家闭眼。<\/p><\/a>/, "the row leads to the term that says more");
+  assert.match(html, /<div><h3>死亡仍可&lt;发言&gt;<\/h3><p>整局&lt;一票&gt;。<\/p><\/div>/, "no term, no link");
+
+  // How many of each kind at 5 to 15 players.
+  const table = [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map(([, row]) => [...row.matchAll(/<t[hd][^>]*>([^<]*)</g)].map(([, cell]) => cell).join(" "));
+  assert.deepEqual(table, [
+    "人数 5 6 7 8 9 10 11 12 13 14 15",
+    "镇民 3 3 5 5 5 7 7 7 9 9 9",
+    "外来者 0 1 0 1 2 0 1 2 0 1 2",
+    "爪牙 1 1 1 1 1 2 2 2 3 3 3",
+    "恶魔 1 1 1 1 1 1 1 1 1 1 1",
+  ]);
+
+  // An older copy of /api/home that the browser kept has no sections; without rules there is no empty group.
+  state.state.rules = [{ title: "目标", text: "找出恶魔。" }];
+  assert.deepEqual(shown(), ["【要点】", "目标"]);
   state.state.rules = [];
-  renderRules();
-  assert.equal(state.app.innerHTML.match(/class="band-group"/g).length, 1);
+  assert.deepEqual(shown(), []);
 });

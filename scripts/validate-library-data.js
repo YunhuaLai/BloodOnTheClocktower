@@ -331,22 +331,65 @@ function validateEvilInfo(role) {
   }
 }
 
+const TERM_TEXT_LISTS = ["howItWorks", "commonMistakes", "examples"];
+
 function validateTerms(terms) {
   const termIds = new Set(terms.map((term) => term?.id).filter(Boolean));
+  const termByName = new Map();
 
   terms.forEach((term) => {
-    requireString(term, "id", "term");
-    requireString(term, "name", "term");
+    ["id", "name", "englishName", "category", "summary"].forEach((field) => requireString(term, field, "term"));
 
     if (!Array.isArray(term?.aliases)) {
       addWarning(`term ${label(term)} should have an aliases array`);
     }
+
+    // An ability text links each of these words to one term.
+    [term?.name, ...(term?.aliases || [])].forEach((name) => {
+      if (termByName.has(name)) {
+        addError(`term ${label(term)} has the name or alias "${name}" of term ${label(termByName.get(name))}`);
+      }
+      termByName.set(name, term);
+    });
+
+    TERM_TEXT_LISTS.forEach((field) => {
+      const texts = term?.detail?.[field] ?? [];
+      if (!Array.isArray(texts) || texts.some((text) => typeof text !== "string" || !text.trim())) {
+        addError(`term ${label(term)} detail.${field} must be a list of texts`);
+      }
+    });
 
     (term.relatedTermIds || []).forEach((termId) => {
       if (!termIds.has(termId)) {
         addError(`term ${label(term)} relatedTermIds references missing term "${termId}"`);
       }
     });
+  });
+}
+
+// The rules page (renderRules in frontend/scripts/catalog-indexes.js). Pages of an older version only read title and text.
+const RULE_FIELDS = new Set(["section", "title", "text", "termId", "table"]);
+const RULE_TABLES = new Set(["player-counts"]);
+
+function validateRules(rules, termIds) {
+  rules.forEach((rule, index) => {
+    const name = `rules.yaml item ${index + 1} (${rule?.title || "no title"})`;
+    ["section", "title", "text"].forEach((field) => {
+      if (typeof rule?.[field] !== "string" || !rule[field].trim()) {
+        addError(`${name} is missing ${field}`);
+      }
+    });
+    Object.keys(rule || {}).filter((field) => !RULE_FIELDS.has(field)).forEach((field) => addError(`${name} has an unknown field "${field}"`));
+    if (rule?.termId !== undefined && !termIds.has(rule.termId)) {
+      addError(`${name} references missing term "${rule.termId}"`);
+    }
+    if (rule?.table !== undefined && !RULE_TABLES.has(rule.table)) {
+      addError(`${name} has unknown table "${rule.table}"`);
+    }
+    // The whole row is the link, and a link with a table in it is read out cell by cell.
+    if (rule?.table !== undefined && rule?.termId !== undefined) {
+      addError(`${name} has both a table and a termId`);
+    }
   });
 }
 
@@ -846,6 +889,7 @@ function main() {
   validateJinxes(rawData.jinxes, roleIds, scriptIds);
   validateTerms(rawData.terms);
   const termIds = new Set(rawData.terms.map((term) => term.id));
+  validateRules(rawData.rules, termIds);
   validateRoleAbilities(rawData.roles, rawData.roleAbilities, termIds);
   validateRelatedRoles(data, new Set(data.roles.map((role) => role.id)));
   validateOrphans(data);

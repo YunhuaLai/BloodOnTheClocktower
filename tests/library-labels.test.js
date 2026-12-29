@@ -1,5 +1,5 @@
 // 板子的分级、介绍和术语页的小节（2026-12 站长定下的）。分级只在资料里分清出处，页面上不显示：「官方剧本」只给有作者、出处像官方的板子；没写作者的不分级；
-// 「社区剧本」并进「民间自定义剧本」；术语里占位的「实战提示」删掉，没有内容的小节整节不出现。
+// 「社区剧本」并进「民间自定义剧本」；术语里占位的例子删掉，没有内容的小节整节不出现。
 // 读 YAML（和构建同一条路），页面用和服务端直出同一个 buildDetailPage。
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -93,12 +93,12 @@ async function getTermPage(detail) {
 
 test("a term page leaves out a section with nothing in it", async () => {
   const html = await getTermPage({ howItWorks: ["第一条说明。"], commonMistakes: ["第一个误区。"], examples: [] });
-  assert.deepEqual(headings(html), ["怎么理解", "常见误区"]);
+  assert.deepEqual(headings(html), ["规则", "常见误区"]);
   assert.equal(html.includes("暂无资料"), false);
 
-  // One that has an example shows it.
-  const shown = await getTermPage({ howItWorks: ["第一条说明。"], commonMistakes: [], examples: ["一个真的例子。"] });
-  assert.deepEqual(headings(shown), ["怎么理解", "实战提示"]);
+  // One that has an example shows it, after the rules it is an example of.
+  const shown = await getTermPage({ howItWorks: ["第一条说明。"], commonMistakes: ["第一个误区。"], examples: ["一个真的例子。"] });
+  assert.deepEqual(headings(shown), ["规则", "例子", "常见误区"]);
   assert.match(shown, /一个真的例子。/);
 
   // Nothing at all, or no such fields: no empty headings, and the page still opens.

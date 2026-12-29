@@ -4,858 +4,998 @@ replacements:
   - from: 猩红女郎
     to: 红唇女郎
 terms:
-  - id: day
-    name: 白天
-    aliases:
-      - 白昼
-      - 白天阶段
-    category: 流程
-    summary: 玩家公开讨论、提名、投票和处决的主要阶段。
-    detail:
-      overview: 玩家公开讨论、提名、投票和处决的主要阶段。
-      howItWorks:
-        - 白天是全桌共享信息和制造压力的时间。
-        - 提名、辩解、投票、处决通常都在白天完成。
-        - 死亡玩家仍然可以发言，但只剩一次有效投票。
-      commonMistakes:
-        - 把白天只当作聊天时间，忘记用提名和投票创造信息。
-        - 过早结束讨论，导致夜晚信息无法被交叉验证。
-        - 死亡玩家忘记自己还能参与发言。
-      examples: []
-    relatedTermIds:
-      - night
-      - nomination
-      - vote
-      - execution
-    relatedRoleIds:
-      - undertaker
-      - virgin
-      - slayer
-      - saint
-  - id: night
-    name: 夜晚
-    aliases:
-      - 黑天
-      - 夜里
-      - 夜间
-      - 夜晚阶段
-      - 每晚
-    category: 流程
-    summary: 玩家闭眼后由说书人依照夜晚顺序处理角色能力的阶段。
-    detail:
-      overview: 玩家闭眼后由说书人依照夜晚顺序处理角色能力的阶段。
-      howItWorks:
-        - 很多角色会在夜晚醒来行动或获得信息。
-        - 首夜和其他夜晚的行动顺序可能不同。
-        - 夜晚死亡、保护、醉酒、中毒等结果会影响第二天讨论。
-      commonMistakes:
-        - 把所有死亡都直接归因于恶魔。
-        - 忘记首夜与其他夜晚的行动顺序不同。
-        - 没有记录夜晚异常，导致白天无法复盘。
-      examples: []
-    relatedTermIds:
-      - first-night
-      - other-night
-      - poisoned
-      - drunk
-    relatedRoleIds:
-      - monk
-      - poisoner
-      - imp
-      - chambermaid
   - id: setup
-    name: 设置
+    name: 初始设置
+    englishName: Setup
     aliases:
       - 配置
-      - 初始配置
-      - setup
     category: 流程
-    summary: 游戏开始前决定角色分配、额外标记和人数配置调整的阶段。
+    summary: 开局前，说书人按人数选好角色，放进袋子给大家抽。
     detail:
-      overview: 游戏开始前决定角色分配、额外标记和人数配置调整的阶段。
       howItWorks:
-        - 设置效果通常在玩家拿到角色或首夜开始前完成。
-        - 有些角色会改变外来者数量、加入额外角色或影响初始身份。
-        - 说书人需要把设置结果记录进魔典，避免夜晚结算时遗漏。
+        - 镇民、外来者、爪牙、恶魔各有几名，由人数决定，旅行者不算。「规则」页有一张表。
+        - 能力里方括号中的内容只在这一步起作用。男爵写着「[+2 外来者]」：多两名外来者，少两名镇民。
+        - 酒鬼不进袋子：放进去的是一个镇民，抽到的人以为自己就是这个镇民。
       commonMistakes:
-        - 把设置效果拖到游戏开始后才临时决定。
-        - 忘记设置类角色可能改变人数配置。
-        - 没有记录设置来源，导致后续复盘难以解释。
-      examples: []
+        - 中途才变成男爵，不会再多出外来者。
+      examples:
+        - 10 人局本来是 7 名镇民、0 名外来者、2 名爪牙、1 名恶魔。有男爵在场，就是 5 名镇民、2 名外来者。
     relatedTermIds:
-      - grimoire
-      - ability
-      - storyteller
+      - townsfolk
+      - outsider
+      - in-play
+      - you-think
     relatedRoleIds:
-      - baron
-      - drunk
-      - engineer
-      - kazali
+      - r019
+      - r040
+      - r079
+      - r080
+      - r015
   - id: first-night
     name: 首夜
+    englishName: First night
     aliases:
-      - 第一夜
       - 首个夜晚
-      - 开局
     category: 流程
-    summary: 游戏开始后的第一个夜晚，许多开局信息角色会在此时获得线索。
+    summary: 游戏的第一个夜晚。很多镇民在这一夜得到信息；7 人或更多时，爪牙和恶魔互相认识。
     detail:
-      overview: 游戏开始后的第一个夜晚，许多开局信息角色会在此时获得线索。
       howItWorks:
-        - 首夜通常用于确认初始配置、开局信息和邪恶方互认。
-        - 开局信息不等于绝对真相，仍可能受到角色效果影响。
-        - 说书人需要提前准备好首夜顺序和要给出的信息。
+        - 大多数恶魔首夜不杀人，所以第一次天亮时通常没有人死亡。
+        - 写着「每个夜晚」的角色首夜也行动；写着「每个夜晚*」的，从第二夜开始。
+        - 写着「在你的首个夜晚」的角色，中途才得到这个能力时，当晚行动。
       commonMistakes:
-        - 开局信息一出就直接定死身份。
-        - 忘记部分角色只在首夜行动。
-        - 说书人临场才决定关键信息，导致局面失衡。
-      examples: []
+        - 首夜的信息也可能是假的：投毒者和普卡首夜就能下毒。
     relatedTermIds:
-      - night
+      - evil-info
+      - other-night
+      - night-order
       - information
-      - drunk
-      - poisoned
     relatedRoleIds:
-      - washerwoman
-      - librarian
-      - investigator
-      - chef
-      - clockmaker
-  - id: other-night
-    name: 其他夜晚
-    aliases:
-      - 后续夜晚
-      - 非首夜
-      - 每晚*
-      - 每个夜晚*
+      - r001
+      - r002
+      - r003
+      - r004
+      - r048
+  - id: day
+    name: 白天
+    englishName: Day
+    aliases: []
     category: 流程
-    summary: 首夜之后的夜晚，更多持续能力、击杀、保护和信息结算会发生。
+    summary: 大家睁着眼的阶段：讨论，提名，投票，处决。
     detail:
-      overview: 首夜之后的夜晚，更多持续能力、击杀、保护和信息结算会发生。
       howItWorks:
-        - 许多持续型角色每个其他夜晚都会行动。
-        - 恶魔击杀、保护、醉酒、中毒和死亡触发常在此阶段交错。
-        - 每天记录夜晚结果能帮助复盘能力链。
-      commonMistakes:
-        - 沿用首夜顺序处理后续夜晚。
-        - 漏掉死亡触发型角色。
-        - 没有区分当晚行动和前一晚遗留效果。
-      examples: []
+        - 天亮时，说书人宣布夜里谁死了，不说死因，也不公布他的角色。
+        - 讨论可以公开说，也可以私下说。死亡的玩家照常参加。
+        - 说书人宣布开始提名以后，才能提名。
+        - 每天最多处决一人，处决以后天就黑了。
     relatedTermIds:
+      - nomination
+      - vote
+      - execution
       - night
-      - death
-      - protected
-      - poisoned
     relatedRoleIds:
-      - empath
-      - fortune-teller
-      - monk
-      - ravenkeeper
-  - id: poisoned
-    name: 中毒
-    aliases:
-      - 投毒
-      - 被毒
-    category: 状态
-    summary: 角色能力变得不可靠或不能正常生效的状态，通常由其他角色造成。
+      - r022
+      - r057
+      - r060
+  - id: night
+    name: 夜晚
+    englishName: Night
+    aliases: []
+    category: 流程
+    summary: 大家闭上眼睛，说书人按顺序叫醒要行动的角色。
     detail:
-      overview: 角色能力变得不可靠或不能正常生效的状态，通常由其他角色造成。
       howItWorks:
-        - 中毒玩家一般不知道自己中毒。
-        - 中毒会让信息、保护、击杀或其他能力出现异常。
-        - 中毒不是说玩家变成邪恶，而是能力层面出了问题。
+        - 被叫醒的玩家不出声，用手势和说书人交流。
+        - 夜里死亡的玩家，天亮时才公布。
       commonMistakes:
-        - 看到矛盾信息就把玩家直接打成邪恶。
-        - 以为中毒一定会产生明显错误结果。
-        - 忘记中毒的时间点会影响哪些能力。
-      examples: []
-    relatedTermIds:
-      - drunk
-      - information
-      - ability
-    relatedRoleIds:
-      - poisoner
-      - pukka
-      - no-dashii
-      - vigormortis
-  - id: drunk
-    name: 醉酒
-    aliases:
-      - 喝醉
-      - 酒鬼状态
-    category: 状态
-    summary: 角色能力不可靠或不能正常生效的状态，常用于制造善良方信息污染。
-    detail:
-      overview: 角色能力不可靠或不能正常生效的状态，常用于制造善良方信息污染。
-      howItWorks:
-        - 醉酒和中毒很像，都会让能力不可靠。
-        - 醉酒玩家通常仍以为自己的能力正常运作。
-        - 醉酒可以来自角色本身，也可以来自其他角色效果。
-      commonMistakes:
-        - 把醉酒和角色阵营混为一谈。
-        - 认为醉酒信息一定完全相反。
-        - 忘记醉酒可能只持续一段时间。
-      examples: []
-    relatedTermIds:
-      - poisoned
-      - information
-      - ability
-    relatedRoleIds:
-      - drunk
-      - sailor
-      - innkeeper
-      - courtier
-      - minstrel
-  - id: ability
-    name: 能力
-    aliases:
-      - 角色能力
-      - 技能
-    category: 规则
-    summary: 角色在特定时机触发、行动或影响局面的规则文本。
-    detail:
-      overview: 角色在特定时机触发、行动或影响局面的规则文本。
-      howItWorks:
-        - 能力可能在首夜、其他夜晚、白天、死亡时或整局持续生效。
-        - 能力是否正常生效取决于醉酒、中毒、死亡、保护等状态。
-        - 说书人需要按时机和优先级处理能力。
-      commonMistakes:
-        - 只看能力强弱，不看触发时机。
-        - 忽略能力可能被醉酒或中毒影响。
-        - 把能力解释成玩家可以自由选择的所有行为。
-      examples: []
+        - 夜里死亡的人不一定是恶魔杀的：赌徒、教父、刺客也会造成死亡。
+        - 没有人死亡，不一定是有人保护：恶魔可能醉酒、中毒，也可能选了已经死亡的玩家。
     relatedTermIds:
       - first-night
       - other-night
-      - drunk
-      - poisoned
+      - night-order
+      - protected
     relatedRoleIds:
-      - philosopher
-      - mathematician
-      - pit-hag
-  - id: information
-    name: 信息
+      - r021
+      - r028
+      - r040
+      - r042
+  - id: other-night
+    name: 其他夜晚
+    englishName: Other nights
     aliases:
-      - 情报
-      - 线索
-    category: 推理
-    summary: 角色、投票、死亡和发言共同提供的可用于推理的内容。
+      - 每个夜晚*
+    category: 流程
+    summary: 首夜以外的每个夜晚。能力里写作「每个夜晚*」，带星号的首夜不行动。
     detail:
-      overview: 角色、投票、死亡和发言共同提供的可用于推理的内容。
       howItWorks:
-        - 信息不只来自角色能力，也来自投票、提名、死亡顺序和发言变化。
-        - 好信息需要交叉验证，而不是孤立使用。
-        - 错误信息也可能反向帮助定位醉酒、中毒或邪恶角色。
-      commonMistakes:
-        - 只相信角色给出的数字或是非结果。
-        - 把所有矛盾都归因于有人说谎。
-        - 没有记录信息来源和时间点。
-      examples: []
+        - 没有星号的「每个夜晚」，首夜也算。
+        - 「在夜晚时*」也一样，首夜不能用。
+      examples:
+        - 小恶魔写着「每个夜晚*」，首夜不杀人；投毒者写着「每个夜晚」，首夜就能下毒。
     relatedTermIds:
-      - poisoned
-      - drunk
-      - red-herring
-      - storyteller
+      - night
+      - first-night
+      - night-order
     relatedRoleIds:
-      - savant
-      - artist
-      - dreamer
-      - washerwoman
+      - r021
+      - r017
+      - r008
+      - r007
+  - id: dusk
+    name: 黄昏
+    englishName: Dusk
+    aliases: []
+    category: 流程
+    summary: 白天结束、夜晚刚开始的时候。
+    detail:
+      howItWorks:
+        - 夜里开始的「直到下个黄昏」，当晚和第二天白天都有效，第二天天黑时结束。
+        - 「直到明天黄昏」也是到第二天天黑为止。
+      examples:
+        - 水手让一名玩家醉酒直到下个黄昏：当晚和第二天白天，他的能力都失效。
+    relatedTermIds:
+      - dawn
+      - night
+      - drunk
+    relatedRoleIds:
+      - r024
+      - r027
+      - r032
+      - r038
+  - id: dawn
+    name: 黎明
+    englishName: Dawn
+    aliases: []
+    category: 流程
+    summary: 夜晚结束、大家睁眼之前的时候。
+    detail:
+      howItWorks:
+        - 黎明过后，说书人宣布夜里谁死亡、谁复活，白天开始。
+        - 夜里开始的「直到下个黎明」，天亮就结束。
+        - 数学家写着「从上个黎明到你被唤醒时」：今天白天，加上今晚叫醒他之前。
+    relatedTermIds:
+      - dusk
+      - day
+      - resurrected
+    relatedRoleIds:
+      - r053
+      - r109
+  - id: victory
+    name: 胜负
+    englishName: Winning and losing
+    aliases:
+      - 获胜
+      - 落败
+    category: 流程
+    summary: 恶魔死亡，善良获胜；只剩两名玩家存活，邪恶获胜。
+    detail:
+      howItWorks:
+        - 有几名恶魔时，要全部死亡，善良才获胜。
+        - 数最后两名玩家时，旅行者不算。
+        - 两边同时达成时，善良获胜。
+        - 死亡的玩家和自己的阵营一起输赢。
+        - 有些角色另有条件，以角色能力为准，比如镇长、圣徒、呆瓜、涡流、镜像双子、主谋、哥布林。
+      commonMistakes:
+        - 恶魔死亡，游戏不一定结束：红唇女郎可能变成恶魔；小恶魔夜里选了自己，会有一名存活的爪牙变成小恶魔。
+      examples:
+        - 镇长活着，只剩三名玩家存活，当天没有人被处决，镇长的阵营获胜。旅行者也算在这三名里。
+    relatedTermIds:
+      - demon
+      - alive
+      - execution
+      - alignment
+    relatedRoleIds:
+      - r012
+      - r014
+      - r072
+      - r083
+      - r073
+      - r043
+      - r641
   - id: nomination
     name: 提名
-    aliases:
-      - 提人
-      - 发起提名
-    category: 白天
-    summary: 白天由玩家发起的处决候选流程，通常会进入辩解和投票。
+    englishName: Nomination
+    aliases: []
+    category: 投票
+    summary: 白天点出一名玩家，让大家投票要不要处决他。
     detail:
-      overview: 白天由玩家发起的处决候选流程，通常会进入辩解和投票。
       howItWorks:
-        - 提名能迫使目标和提名者公开立场。
-        - 有些角色会因提名触发能力或风险。
-        - 提名本身也是行为信息。
+        - 只有存活的玩家能提名，每人每天一次。
+        - 每名玩家每天只能被提名一次。
+        - 可以提名自己，也可以提名死亡的玩家。
+        - 一次只处理一个提名：提名的人说理由，被提名的人辩解，然后投票。
       commonMistakes:
-        - 把提名只当作攻击，不用来测试信息。
-        - 害怕提名导致白天没有可分析投票。
-        - 忽略谁在关键时刻发起或回避提名。
-      examples: []
+        - 死亡的玩家不能提名，但可以发起流放。
     relatedTermIds:
-      - day
       - vote
+      - about-to-die
       - execution
+      - exile
     relatedRoleIds:
-      - virgin
-      - witch
-      - town-crier
-      - saint
+      - r010
+      - r074
+      - r055
+      - r131
   - id: vote
     name: 投票
-    aliases:
-      - 举手
-      - 票型
-    category: 白天
-    summary: 玩家对提名对象是否进入处决进行表态的流程。
+    englishName: Vote
+    aliases: []
+    category: 投票
+    summary: 有人被提名以后，同意处决他的玩家举手。
     detail:
-      overview: 玩家对提名对象是否进入处决进行表态的流程。
       howItWorks:
-        - 投票能展示站边、保护和切割关系。
-        - 死亡玩家通常只剩一次有效投票，要谨慎使用。
-        - 投票轨迹常常比单次发言更难伪装。
+        - 存活的玩家每次提名都能投票；死亡的玩家整局只有一票。
+        - 说书人沿顺时针方向数，最后数到被提名的玩家。数到你时手还举着才算。
+        - 得票至少要有存活人数的一半，才可能处决他。
       commonMistakes:
-        - 只看谁说了什么，不看谁投了什么。
-        - 死亡玩家过早浪费唯一投票。
-        - 忽略恶魔或爪牙可能通过投票伪装善良。
-      examples: []
+        - 票够了不一定处决，还要比当天别的人都多。
+        - 死亡玩家的票算进得票，但计算「一半」时不算他。
+      examples:
+        - 7 名玩家存活要 4 票，8 名存活也是 4 票，9 名存活要 5 票。
     relatedTermIds:
       - nomination
-      - execution
-      - dead-vote
-    relatedRoleIds:
-      - butler
-      - flowergirl
-      - mayor
-  - id: execution
-    name: 处决
-    aliases:
-      - 公投处死
-      - 白天处死
-    category: 白天
-    summary: 白天投票结果造成的死亡方式，是善良方主动推进游戏的重要工具。
-    detail:
-      overview: 白天投票结果造成的死亡方式，是善良方主动推进游戏的重要工具。
-      howItWorks:
-        - 处决不只是杀人，也是在验证信息和压缩范围。
-        - 某些角色会因处决触发额外结果。
-        - 是否处决、处决谁、谁推动处决都是重要线索。
-      commonMistakes:
-        - 因为怕错而长期不处决。
-        - 把夜晚死亡和白天处决触发混淆。
-        - 处决后不复盘投票与发言。
-      examples: []
-    relatedTermIds:
-      - day
-      - vote
-      - death
-    relatedRoleIds:
-      - undertaker
-      - saint
-      - virgin
-      - mastermind
-  - id: death
-    name: 死亡
-    aliases:
-      - 死了
-      - 阵亡
-    category: 状态
-    summary: 玩家死亡后失去大多数行动能力，但通常仍可发言并保留一次有效投票。
-    detail:
-      overview: 玩家死亡后失去大多数行动能力，但通常仍可发言并保留一次有效投票。
-      howItWorks:
-        - 死亡不等于出局，死者仍能参与讨论。
-        - 死亡来源可能来自恶魔、处决、角色能力或说书人选择。
-        - 死亡时间点会影响许多角色能力。
-      commonMistakes:
-        - 死亡后就不再参与讨论。
-        - 把所有死亡都归因于恶魔。
-        - 忘记死亡玩家只剩一次有效投票。
-      examples: []
-    relatedTermIds:
-      - alive
+      - about-to-die
       - dead-vote
       - execution
-      - night
     relatedRoleIds:
-      - ravenkeeper
-      - undertaker
-      - tinker
-      - moonchild
-  - id: alive
-    name: 存活
-    aliases:
-      - 活着
-      - 生还
-    category: 状态
-    summary: 玩家当前没有死亡，仍可正常参与投票和大多数能力互动。
-    detail:
-      overview: 玩家当前没有死亡，仍可正常参与投票和大多数能力互动。
-      howItWorks:
-        - 许多能力只影响存活玩家。
-        - 存活人数会影响胜负判断和某些角色结算。
-        - 异常存活常常是保护、醉酒、中毒或恶魔类型的线索。
-      commonMistakes:
-        - 忽略死亡后相邻关系或目标范围变化。
-        - 看到没死人就只归因于保护。
-        - 没有关注残局存活人数。
-      examples: []
-    relatedTermIds:
-      - death
-      - protected
-      - mayor-win
-    relatedRoleIds:
-      - soldier
-      - fool
-      - zombuul
-      - mayor
+      - r013
+      - r054
+      - r124
+      - r128
   - id: dead-vote
     name: 死亡投票
+    englishName: Dead vote
     aliases:
       - 鬼票
       - 死票
+      - 投票标记
     category: 投票
-    summary: 死亡玩家通常保留的一次有效投票，是残局里非常关键的资源。
+    summary: 玩家死亡以后，整局还能投一票。
     detail:
-      overview: 死亡玩家通常保留的一次有效投票，是残局里非常关键的资源。
       howItWorks:
-        - 死亡玩家可以继续发言，但有效投票通常只有一次。
-        - 死票越到残局越珍贵。
-        - 死票使用时机能体现玩家对局面的判断。
-      commonMistakes:
-        - 死亡后忘记自己还能投一次。
-        - 太早使用死票导致残局缺票。
-        - 没有记录哪些死亡玩家已经投过有效票。
-      examples: []
+        - 死亡的玩家有一枚投票标记，投票时交出去，之后就不能再投。
+        - 他投的人最后没有被处决，这一票也算用掉了。
+        - 支持流放不用这一票，次数不限。
     relatedTermIds:
       - death
       - vote
+      - exile
+    relatedRoleIds:
+      - r130
+      - r147
+  - id: about-to-die
+    name: 即将被处决
+    englishName: About to die
+    aliases:
+      - 上处决台
+      - 处决台
+    category: 投票
+    summary: 得票够数，而且是当天最多的玩家。提名结束时，处决的就是他。
+    detail:
+      howItWorks:
+        - 后面有人得票更多，就换成那个人。
+        - 后面有人得票一样多，两个人都不处决；之后的人得票要超过他们才行。
+        - 即将被处决的玩家，当天还能提名别人。
+      examples:
+        - 8 名玩家存活，要 4 票。甲得 4 票，即将被处决。乙得 5 票，换成乙。丙也得 5 票，乙和丙都不处决。丁要得 6 票，才会被处决。
+    relatedTermIds:
+      - vote
+      - nomination
+      - execution
+    relatedRoleIds: []
+  - id: execution
+    name: 处决
+    englishName: Execution
+    aliases: []
+    category: 投票
+    summary: 白天的提名结束后，处决得票最多的玩家。每天最多一次。
+    detail:
+      howItWorks:
+        - 一天可以一个人都不处决。
+        - 处决以后当天就结束了，不能再提名。贞洁者让提名他的镇民立刻被处决，也是一样。
+        - 被处决的玩家通常会死亡，但处决不等于死亡：弄臣、茶艺师、和平主义者、魔鬼代言人都可能让他活下来。这一天仍然算处决过。
+        - 死亡的玩家也能被处决，只是不会再死一次。
+      commonMistakes:
+        - 旅行者不能被处决，只能流放。替罪羊例外：他可能代替同阵营的玩家被处决。
+        - 夜里被恶魔杀死、被女巫咒死，都不算处决：圣徒这样死亡，他的阵营不会落败。
+    relatedTermIds:
+      - about-to-die
+      - nomination
+      - death
+      - exile
+    relatedRoleIds:
+      - r007
+      - r014
+      - r010
+      - r041
+      - r034
+      - r129
+  - id: exile
+    name: 流放
+    englishName: Exile
+    aliases:
+      - 放逐
+    category: 投票
+    summary: 旅行者不能被处决，只能流放。被流放的旅行者通常会死亡。
+    detail:
+      howItWorks:
+        - 白天随时可以发起，死亡的玩家也能发起。
+        - 支持的人达到全部玩家的一半就成功。死亡的玩家也能支持，也算在「全部」里。
+        - 每名旅行者每天只能被发起一次；一天可以流放几名旅行者。
+        - 能力影响不了流放的过程，但有的能力能让他不死，比如茶艺师。
+        - 流放不是提名、投票或处决，不用掉死亡玩家的那一票。
+      commonMistakes:
+        - 流放以后，当天仍然可以处决一人。
+      examples:
+        - 一共 10 名玩家，不管死活，要 5 人支持。
+    relatedTermIds:
+      - traveler
+      - execution
+      - dead-vote
+    relatedRoleIds:
+      - r739
+      - r033
+  - id: alive
+    name: 存活
+    englishName: Alive
+    aliases: []
+    category: 状态
+    summary: 还没有死亡的玩家，能提名、投票和使用能力。
+    detail:
+      howItWorks:
+        - 存活的人数决定处决要几票，也决定游戏什么时候结束。
+        - 能力写着「邻近的两名存活的玩家」时，中间死亡的玩家跳过。
+        - 有的角色看起来死了，其实还存活：僵怖首次死亡以后，善良还没有获胜。但他会被当作死亡，不能提名，也只剩一票。
+    relatedTermIds:
+      - death
+      - neighbor
+      - victory
+    relatedRoleIds:
+      - r044
+      - r035
+      - r024
+  - id: death
+    name: 死亡
+    englishName: Dead
+    aliases: []
+    category: 状态
+    summary: 失去能力，不能提名，整局只剩一票。照常讨论，也照常和自己的阵营一起输赢。
+    detail:
+      howItWorks:
+        - 一死亡就失去能力，他造成的持续效果也同时结束。写着「即使你已死亡」的除外。
+        - 死亡时才触发的能力照常触发，比如守鸦人和月之子。
+        - 说书人只公布谁死了，不公布死因和他的角色。
+        - 死亡的玩家不会再死一次。
+      examples:
+        - 投毒者死亡，被他下毒的玩家马上恢复健康。
+    relatedTermIds:
+      - alive
+      - dead-vote
+      - execution
+      - resurrected
+    relatedRoleIds:
+      - r009
+      - r037
+      - r036
+      - r072
+  - id: resurrected
+    name: 复活
+    englishName: Resurrected
+    aliases:
+      - 起死回生
+      - 反刍
+    category: 状态
+    summary: 死亡的玩家重新存活，能力也恢复。
+    detail:
+      howItWorks:
+        - 「每局游戏限一次」的能力，用过了也能再用一次。
+        - 「在你的首个夜晚」的能力，复活的当晚再用一次。
+        - 天亮时说书人宣布谁复活了，不说原因。
+    relatedTermIds:
+      - death
+      - alive
+      - once-per-game
+    relatedRoleIds:
+      - r031
+      - r046
+  - id: poisoned
+    name: 中毒
+    englishName: Poisoned
+    aliases: []
+    category: 状态
+    summary: 能力失效，本人不知道。说书人照常叫醒他，给他的信息可以是假的。
+    detail:
+      howItWorks:
+        - 中毒的玩家照常行动，但不起作用：僧侣保护不了人，恶魔杀不了人。
+        - 中毒时用掉「每局游戏限一次」的能力，也算用过了。
+        - 下毒的玩家死亡或失去能力，他下的毒通常也解除。
+        - 下毒的玩家自己醉酒或中毒时，他下的毒先失效；他恢复时还没到期，毒又生效。
+      commonMistakes:
+        - 信息不一定是假的，说书人也可以给真的。
+        - 中毒不改变玩家的角色和阵营。
+      examples:
+        - 共情者中毒，他两边都是好人，也可能得知「1」。
+    relatedTermIds:
+      - drunk
+      - information
+      - ability
+    relatedRoleIds:
+      - r017
+      - r045
+      - r082
+      - r080
+      - r078
+  - id: drunk
+    name: 醉酒
+    englishName: Drunk
+    aliases: []
+    category: 状态
+    summary: 能力失效，本人不知道。和中毒的效果一样，只是来源不同。
+    detail:
+      howItWorks:
+        - 没有醉酒叫「清醒」，没有中毒叫「健康」。
+        - 同时醉酒和中毒，不会互相抵消。
+        - 让人醉酒的玩家死亡或失去能力，对方通常马上清醒。
+        - 让人醉酒的玩家自己醉酒或中毒时，对方先清醒；他恢复时还没到期，对方又会醉酒。
+      commonMistakes:
+        - 「酒鬼」是一个角色，「醉酒」是一种状态。酒鬼从来没有他以为的那个能力，也就不会清醒过来。
+        - 得到的信息不一定是反的，说书人也可以给真的。
+    relatedTermIds:
+      - poisoned
+      - you-think
+      - information
+      - dusk
+    relatedRoleIds:
+      - r024
+      - r027
+      - r030
+      - r032
+      - r015
+  - id: madness
+    name: 疯狂
+    englishName: Madness
+    aliases: []
+    category: 状态
+    summary: 努力让别人相信某件事。有的能力要你这样做，有的能力不许你这样做。
+    detail:
+      howItWorks:
+        - 是不是在努力，由说书人判断。暗示也算。
+        - 说「我疯狂了」「我被逼着这么说」，不算在努力。
+        - 后果看角色的能力；写着「可能」的，说书人可以不追究。
+      examples:
+        - 洗脑师选中的玩家，第二天白天和夜晚都要努力让大家相信他是某个善良角色，不然可能被处决。
+        - 畸形秀演员努力让大家相信自己是外来者，就可能被处决。
+    relatedTermIds:
+      - storyteller
       - execution
     relatedRoleIds:
-      - butler
-      - saint
-      - mayor
+      - r075
+      - r067
   - id: protected
     name: 保护
-    aliases:
-      - 免死
-      - 保护效果
+    englishName: Protected
+    aliases: []
     category: 状态
-    summary: 角色或能力让玩家免受某些死亡或负面效果影响。
+    summary: 不会因为某种原因死亡或受影响。挡得住什么，看角色的能力。
     detail:
-      overview: 角色或能力让玩家免受某些死亡或负面效果影响。
       howItWorks:
-        - 保护通常有来源、范围和时机限制。
-        - 无死亡不一定代表保护成功，也可能是醉酒、中毒或恶魔选择导致。
-        - 保护信息需要结合死亡结果和公开身份判断。
+        - 僧侣保护的玩家，当晚不受恶魔伤害，但白天仍然可能被处决。
+        - 旅店老板选的两名玩家，当晚因为什么原因都不会死亡，只有刺客例外。
+        - 提供保护的玩家死亡、醉酒或中毒时，保护不起作用。
       commonMistakes:
-        - 把所有无死亡都归功于保护角色。
-        - 忘记保护可能只针对特定死亡来源。
-        - 公开保护路线后让邪恶方轻松绕开。
-      examples: []
+        - 夜里没有人死亡，不一定是有人保护：恶魔可能醉酒、中毒，也可能选了已经死亡的玩家。
     relatedTermIds:
-      - night
       - death
-      - drunk
+      - night
+      - execution
       - poisoned
     relatedRoleIds:
-      - monk
-      - innkeeper
-      - tea-lady
-      - soldier
+      - r008
+      - r027
+      - r033
+      - r011
+      - r042
   - id: alignment
     name: 阵营
-    aliases:
-      - 善恶
-      - 阵营归属
+    englishName: Alignment
+    aliases: []
     category: 身份
-    summary: 玩家属于善良或邪恶一方，决定其胜利目标。
+    summary: 善良或邪恶。决定你和谁一起输赢。
     detail:
-      overview: 玩家属于善良或邪恶一方，决定其胜利目标。
       howItWorks:
-        - 阵营和角色类型相关，但并非永远不可变化。
-        - 有些能力会造成阵营变化或阵营误判。
-        - 推理时要区分角色身份、阵营、侦测结果三件事。
-      commonMistakes:
-        - 把角色类型等同于绝对阵营。
-        - 忽略转阵营或侦测误判。
-        - 只凭一个角色名判断玩家目标。
-      examples: []
+        - 镇民和外来者开局通常是善良，爪牙和恶魔开局是邪恶，旅行者由说书人决定。
+        - 阵营和角色是两回事：换了阵营，角色和能力不变；换了角色，阵营通常也不变。
+        - 阵营变了，说书人会告诉本人。就算他醉酒或中毒，这句话也是真的。食人魔例外：他不知道自己变成了哪一边。
+      examples:
+        - 莽夫变成邪恶，仍然是莽夫，和邪恶一起输赢。
+        - 麻脸巫婆把一名镇民变成爪牙，他还是善良的。
     relatedTermIds:
       - good
       - evil
-      - townsfolk
-      - outsider
-      - minion
-      - demon
+      - registers-as
+      - victory
     relatedRoleIds:
-      - goon
-      - snake-charmer
-      - fang-gu
-      - evil-twin
+      - r038
+      - r052
+      - r079
+      - r076
+      - r092
   - id: good
     name: 善良
+    englishName: Good
     aliases:
       - 好人
-      - 善良阵营
-    category: 阵营
-    summary: 通常以找出并处决恶魔为目标的阵营。
+    category: 身份
+    summary: 镇民和外来者的阵营。恶魔死亡就获胜。
     detail:
-      overview: 通常以找出并处决恶魔为目标的阵营。
       howItWorks:
-        - 善良玩家不一定都拥有正面能力，外来者也属于善良阵营。
-        - 善良方需要整合信息、发言和投票，而不是各自为战。
-        - 善良阵营也可能因为醉酒、中毒或误判提供错误信息。
+        - 善良玩家人多，但开局时不知道别人是谁。
+        - 善良玩家也可以说谎，比如不想让恶魔知道自己是谁。
       commonMistakes:
-        - 认为所有善良角色都应该给正确信息。
-        - 忽视外来者也有善良胜利目标。
-        - 善良方互相不共享关键推理。
-      examples: []
+        - 外来者也是善良，和镇民一起输赢。
     relatedTermIds:
+      - evil
       - alignment
       - townsfolk
       - outsider
-      - evil
-    relatedRoleIds:
-      - washerwoman
-      - saint
-      - drunk
+      - victory
+    relatedRoleIds: []
   - id: evil
     name: 邪恶
+    englishName: Evil
     aliases:
       - 坏人
-      - 邪恶阵营
-    category: 阵营
-    summary: 通常以保护恶魔、误导善良方并活到胜利条件为目标的阵营。
+    category: 身份
+    summary: 爪牙和恶魔的阵营。只剩两名玩家存活就获胜。
     detail:
-      overview: 通常以保护恶魔、误导善良方并活到胜利条件为目标的阵营。
       howItWorks:
-        - 邪恶方通常知道更多初始信息，但人数更少。
-        - 爪牙要帮助恶魔建立可信伪装。
-        - 邪恶方也可以通过牺牲、切割和假信息获得空间。
-      commonMistakes:
-        - 邪恶方只被动隐藏，不主动构造故事。
-        - 爪牙只顾自己活，不帮恶魔。
-        - 善良方认为邪恶玩家一定会投票一致。
-      examples: []
+        - 邪恶玩家人少，但 7 人或更多时，首夜就互相认识。
+        - 爪牙全都死亡也不算输，恶魔还活着就行。
     relatedTermIds:
+      - good
       - alignment
       - minion
       - demon
-      - good
-    relatedRoleIds:
-      - spy
-      - baron
-      - imp
-      - vortox
+      - evil-info
+      - victory
+    relatedRoleIds: []
   - id: townsfolk
     name: 镇民
-    aliases:
-      - 镇民角色
-    category: 角色类型
-    summary: 善良阵营的主要功能角色，通常提供信息、保护、击杀或残局能力。
+    englishName: Townsfolk
+    aliases: []
+    category: 身份
+    summary: 善良角色，能力对善良有帮助。一局里人数最多。
     detail:
-      overview: 善良阵营的主要功能角色，通常提供信息、保护、击杀或残局能力。
       howItWorks:
-        - 镇民能力通常对善良方有帮助。
-        - 镇民也可能醉酒、中毒或被其他机制影响。
-        - 镇民身份可信度需要靠信息和行为建立。
-      commonMistakes:
-        - 镇民一跳身份就被全桌无条件相信。
-        - 忽略镇民能力可能失效。
-        - 只保护强信息位，忽略残局角色。
-      examples: []
+        - 5、6 人局 3 名，7–9 人局 5 名，10–12 人局 7 名，13–15 人局 9 名。有的角色会改变这个数。
+        - 每个角色一局里通常只有一名。两个人自称同一个镇民，多半有一个不是。
     relatedTermIds:
       - good
-      - ability
+      - outsider
       - information
+      - setup
     relatedRoleIds:
-      - washerwoman
-      - fortune-teller
-      - mayor
+      - r001
+      - r006
+      - r008
+      - r022
   - id: outsider
     name: 外来者
-    aliases:
-      - 外来者角色
-    category: 角色类型
-    summary: 善良阵营中带有负担、风险或信息干扰的角色类型。
+    englishName: Outsider
+    aliases: []
+    category: 身份
+    summary: 善良角色，但能力往往给善良添麻烦。
     detail:
-      overview: 善良阵营中带有负担、风险或信息干扰的角色类型。
       howItWorks:
-        - 外来者属于善良阵营，但能力常常给善良方制造麻烦。
-        - 外来者数量会影响配置判断。
-        - 邪恶方常利用外来者身份解释异常。
-      commonMistakes:
-        - 把外来者当作不可信或不重要。
-        - 只看外来者声明，不看配置数量。
-        - 忘记外来者也需要参与推理和投票。
-      examples: []
+        - 5、7、10、13 人局没有，6、8、11、14 人局 1 名，9、12、15 人局 2 名。
+        - 有的角色会改变这个数，比如男爵、教父、方古、亡骨魔。
+      examples:
+        - 10 人局本来没有外来者。有两个人自称外来者，可能是男爵在场，也可能是有人说谎。
     relatedTermIds:
       - good
-      - drunk
-      - alignment
+      - townsfolk
+      - setup
     relatedRoleIds:
-      - librarian
-      - drunk
-      - recluse
-      - mutant
+      - r015
+      - r016
+      - r013
+      - r014
   - id: minion
     name: 爪牙
-    aliases:
-      - 爪牙角色
-    category: 角色类型
-    summary: 邪恶阵营的辅助角色，负责制造混乱、保护恶魔和扰乱信息。
+    englishName: Minion
+    aliases: []
+    category: 身份
+    summary: 邪恶角色，帮恶魔活下去。
     detail:
-      overview: 邪恶阵营的辅助角色，负责制造混乱、保护恶魔和扰乱信息。
       howItWorks:
-        - 爪牙通常知道恶魔是谁，并围绕恶魔胜利行动。
-        - 爪牙能力常制造错误信息、额外死亡或社交压力。
-        - 爪牙可以通过牺牲自己换取恶魔更安全。
-      commonMistakes:
-        - 爪牙只追求自己不被处决。
-        - 善良方忽略爪牙能力导致的信息污染。
-        - 把所有异常都归到恶魔身上，漏掉爪牙。
-      examples: []
+        - 5–9 人局 1 名，10–12 人局 2 名，13–15 人局 3 名。有的角色会改变这个数，比如小怪宝。
+        - 7 人或更多时，爪牙首夜就知道恶魔和别的爪牙是谁。
+        - 处决了爪牙，恶魔还活着，游戏通常不会结束。
     relatedTermIds:
       - evil
       - demon
-      - poisoned
+      - evil-info
+      - setup
     relatedRoleIds:
-      - poisoner
-      - spy
-      - witch
-      - mastermind
+      - r017
+      - r018
+      - r019
+      - r020
+      - r103
   - id: demon
     name: 恶魔
-    aliases:
-      - 恶魔角色
-    category: 角色类型
-    summary: 邪恶阵营核心，通常负责夜晚死亡，也是善良方最主要的处决目标。
+    englishName: Demon
+    aliases: []
+    category: 身份
+    summary: 邪恶的首领，大多在夜里杀人。恶魔死亡，善良获胜。
     detail:
-      overview: 邪恶阵营核心，通常负责夜晚死亡，也是善良方最主要的处决目标。
       howItWorks:
-        - 大多数剧本里处决恶魔是善良方核心胜利路线。
-        - 不同恶魔会改变死亡节奏、信息可靠性和残局判断。
-        - 恶魔可能被接替、转移或伪装成其他身份。
-      commonMistakes:
-        - 只按死亡数量判断恶魔类型。
-        - 处决疑似恶魔后停止推理。
-        - 忽略恶魔可能转移或被爪牙保护。
-      examples: []
+        - 一局通常只有一名。
+        - 7 人或更多时，恶魔首夜知道爪牙是谁，还会得知三个不在场的善良角色。
+        - 恶魔可能中途换人：小恶魔夜里选自己，一名存活的爪牙会变成小恶魔；恶魔死亡时，红唇女郎可能变成恶魔。
     relatedTermIds:
       - evil
       - minion
-      - death
-      - night
+      - bluff
+      - victory
     relatedRoleIds:
-      - imp
-      - zombuul
-      - fang-gu
-      - vortox
+      - r021
+      - r045
+      - r044
+      - r079
+      - r083
+  - id: traveler
+    name: 旅行者
+    englishName: Traveller
+    aliases: []
+    category: 身份
+    summary: 给晚到、早走的人，或超过 15 人时多出来的人。角色公开，阵营保密。
+    detail:
+      howItWorks:
+        - 阵营由说书人决定，只告诉他本人。邪恶的旅行者会得知恶魔是谁，但不知道爪牙是谁。
+        - 和别的玩家一样提名、投票。
+        - 不能被处决，只能流放。
+        - 数最后两名存活的玩家时，旅行者不算。
+    relatedTermIds:
+      - exile
+      - alignment
+      - victory
+      - setup
+    relatedRoleIds:
+      - r129
+      - r738
+      - r124
+      - r128
+      - r130
+  - id: fabled
+    name: 传奇角色
+    englishName: Fabled
+    aliases: []
+    category: 身份
+    summary: 说书人用来调整规则的角色，不属于任何玩家和阵营。
+    detail:
+      howItWorks:
+        - 在场的传奇角色要告诉所有人。
+        - 多数在开局前放好，有些可以中途加入或拿掉。
+        - 传奇角色不是玩家，不会死亡。
+        - 民间板子常用它写自己特有的规则。
+    relatedTermIds:
+      - jinx
+      - storyteller
+    relatedRoleIds:
+      - r118
+      - r143
+      - r160
+  - id: evil-info
+    name: 邪恶互认
+    englishName: Minion info and Demon info
+    aliases:
+      - 爪牙信息
+      - 恶魔信息
+    category: 身份
+    summary: 7 人或更多时，爪牙和恶魔在首夜互相认识。
+    detail:
+      howItWorks:
+        - 爪牙得知恶魔是谁、别的爪牙是谁。
+        - 恶魔得知爪牙是谁，还有三个不在场的善良角色，用来伪装。
+        - 只知道是哪几名玩家，不知道各自是什么角色。
+        - 5、6 人局没有这一步，爪牙和恶魔互相不认识。旅行者不算在人数里。
+        - 有的角色会改变它，比如罂粟种植者和魔术师。
+    relatedTermIds:
+      - first-night
+      - bluff
+      - minion
+      - demon
+    relatedRoleIds:
+      - r066
+      - r115
+      - r098
+      - r121
+  - id: bluff
+    name: 伪装
+    englishName: Bluff
+    aliases: []
+    category: 身份
+    summary: 恶魔在首夜得知的三个不在场的善良角色，可以拿来自称。
+    detail:
+      howItWorks:
+        - 由说书人挑选，通常是两个镇民、一个外来者。
+        - 恶魔可以告诉爪牙，也可以不用，自称别的角色。
+        - 5、6 人局没有。
+        - 平时说的「伪装」也指自称别的角色。
+    relatedTermIds:
+      - evil-info
+      - in-play
+      - demon
+    relatedRoleIds:
+      - r098
+      - r113
+  - id: in-play
+    name: 在场
+    englishName: In play
+    aliases:
+      - 不在场
+    category: 身份
+    summary: 这一局里真的有这个角色，不管他是死是活。
+    detail:
+      howItWorks:
+        - 「不在场」的角色：板子上有，但这一局没有人是他。
+        - 玩家自以为的角色不算：酒鬼以为自己是共情者，真正在场的是酒鬼。
+      examples:
+        - 侍臣选了不在场的角色，什么也不会发生，能力也用掉了。
+    relatedTermIds:
+      - setup
+      - bluff
+      - you-think
+    relatedRoleIds:
+      - r002
+      - r030
+      - r059
+      - r076
+  - id: ability
+    name: 能力
+    englishName: Ability
+    aliases:
+      - 技能
+    category: 能力
+    summary: 角色标记上写的那段话，说明这个角色能做什么。
+    detail:
+      howItWorks:
+        - 写着「你要选择」的必须选；写着「你可以选择」的，也可以不用。
+        - 没写由谁决定的，由说书人决定。写着「可能」的，发不发生也由他决定。
+        - 方括号里的内容只在初始设置时起作用。
+        - 死亡、醉酒、中毒时能力失效；写着「即使你已死亡」的，死后仍然有效。
+        - 能力和基本规则冲突时，以能力为准。
+        - 两个能力冲突、文字说不清时，看官方的角色详解；还不清楚，由说书人决定。
+      examples:
+        - 规则说每天最多处决一人，但屠夫在场时可能有第二次：第一次处决以后，他还能再发起一次提名。
+    relatedTermIds:
+      - once-per-game
+      - setup
+      - poisoned
+      - drunk
+    relatedRoleIds:
+      - r059
+      - r053
+      - r125
+  - id: information
+    name: 信息
+    englishName: Information
+    aliases: []
+    category: 能力
+    summary: 说书人因为角色能力告诉玩家的内容，比如一个数字、一个角色。
+    detail:
+      howItWorks:
+        - 能力正常时是真的；醉酒或中毒时可以是假的。
+        - 涡流存活、能力有效时，镇民靠能力得到的信息一定是假的，就算这名镇民醉酒或中毒。
+        - 有人被「当作」别的角色或阵营时，别人得到的信息会和他真正的身份不一样。
+        - 玩家问规则，说书人总是说真话。玩家的角色或阵营变了，说书人告诉他的也是真的，变成酒鬼、疯子的除外。
+    relatedTermIds:
+      - poisoned
+      - drunk
+      - registers-as
+      - red-herring
+      - storyteller
+    relatedRoleIds:
+      - r005
+      - r006
+      - r057
+      - r060
+      - r083
+  - id: registers-as
+    name: 当作
+    englishName: Registers as
+    aliases:
+      - 登记
+    category: 能力
+    summary: 别的能力检查这名玩家时，看到的不是他真正的角色或阵营。
+    detail:
+      howItWorks:
+        - 「可能会被当作」：每次由说书人决定，同一夜对不同的能力也可以不一样。
+        - 他真正的角色、阵营和能力都不变，输赢也按真正的阵营算。
+        - 僵怖首次死亡以后「被当作死亡」：提名和投票都照死亡的玩家算，但他其实还存活。
+      examples:
+        - 共情者旁边坐着陌客。陌客是善良的，但共情者可能得知「1」。
+    relatedTermIds:
+      - information
+      - alignment
+      - red-herring
+    relatedRoleIds:
+      - r016
+      - r018
+      - r044
+      - r099
+  - id: you-think
+    name: 你以为
+    englishName: You think
+    aliases:
+      - 认知覆盖
+    category: 能力
+    summary: 玩家拿到的不是自己真正的角色，但他不知道。说书人照他以为的角色对待他，能力没有效果。
+    detail:
+      howItWorks:
+        - 他照常被叫醒、行动，得到的信息可以是假的。
+        - 说书人知道他真正的角色；疯子和提线木偶，恶魔也知道。
+        - 和醉酒不同，他从来没有那个能力，所以不会「恢复」。
+    relatedTermIds:
+      - drunk
+      - in-play
+      - information
+    relatedRoleIds:
+      - r015
+      - r039
+      - r121
+  - id: neighbor
+    name: 邻近
+    englishName: Neighbor
+    aliases:
+      - 相邻
+      - 邻座
+    category: 能力
+    summary: 左边和右边最近的玩家。写了条件时，跳过不符合的人。
+    detail:
+      howItWorks:
+        - 「邻近的两名存活的玩家」：向左、向右各找最近的一名存活玩家，中间死亡的跳过。
+        - 「邻近的两名镇民」：向左、向右各找最近的一名镇民，中间别的角色跳过，死亡的镇民也算。
+        - 没写条件的「邻座」，就是紧挨着的座位。
+        - 旅行者也是玩家，一样会算进去。
+      examples:
+        - 共情者左边的玩家死了，就看再往左的那一名。
+    relatedTermIds:
+      - alive
+      - townsfolk
+      - traveler
+    relatedRoleIds:
+      - r005
+      - r033
+      - r082
+      - r004
+  - id: once-per-game
+    name: 每局游戏限一次
+    englishName: Once per game
+    aliases:
+      - 整局游戏限一次
+    category: 能力
+    summary: 整局只能用一次，不管有没有效果。
+    detail:
+      howItWorks:
+        - 醉酒或中毒时用了，没有效果，也算用过。
+        - 写着「可以」的，可以先不用，留到以后。
+        - 复活的玩家可以再用一次。
+    relatedTermIds:
+      - ability
+      - poisoned
+      - drunk
+      - resurrected
+    relatedRoleIds:
+      - r022
+      - r060
+      - r031
+      - r030
+      - r058
+  - id: red-herring
+    name: 干扰项
+    englishName: Red herring
+    aliases:
+      - 红鲱鱼
+    category: 能力
+    summary: 一名善良玩家，占卜师的能力始终把他当作恶魔。
+    detail:
+      howItWorks:
+        - 由说书人在开局时选定，整局不变。可以是占卜师自己。
+        - 占卜师不知道他是谁。
+        - 占卜师选的两人里有他，得知的就是「是」。
+      commonMistakes:
+        - 得知「是」，不代表两人里一定有恶魔。
+    relatedTermIds:
+      - information
+      - registers-as
+    relatedRoleIds:
+      - r006
+  - id: jinx
+    name: 相克规则
+    englishName: Jinx
+    aliases: []
+    category: 能力
+    summary: 两个角色的能力互相冲突时，另外加的一条规则。
+    detail:
+      howItWorks:
+        - 两个角色都在板子上，就要在开局时告诉所有人，不管这一局有没有他们。
+        - 板子页的角色表下面和角色页里，都列着有关的相克规则。
+    relatedTermIds:
+      - fabled
+      - ability
+    relatedRoleIds:
+      - r118
   - id: storyteller
     name: 说书人
+    englishName: Storyteller
     aliases:
-      - 主持
       - 主持人
       - ST
-    category: 规则
-    summary: 主持游戏、结算能力、发放信息并维护游戏体验的人。
+    category: 说书人
+    summary: 主持游戏的人，不属于任何阵营。
     detail:
-      overview: 主持游戏、结算能力、发放信息并维护游戏体验的人。
       howItWorks:
-        - 说书人不是阵营玩家，目标是让游戏公平、有张力、可复盘。
-        - 说书人需要处理夜晚顺序、信息给法、死亡和胜负判断。
-        - 很多模糊情况需要说书人根据规则和体验做选择。
-      commonMistakes:
-        - 把说书人当作善良方或邪恶方队友。
-        - 说书人给信息只追求迷惑，而不考虑可推理性。
-        - 玩家忘记向说书人确认规则细节。
-      examples: []
+        - 他选角色、叫醒玩家、给信息、数票，也宣布谁死亡。
+        - 能力没写由谁决定的，由他决定。
+        - 玩家的能力失效时，他可以给假信息；问他规则，他总是说真话。
+        - 规则不清楚时，可以私下问他。
     relatedTermIds:
       - grimoire
+      - night-order
       - information
-      - ability
     relatedRoleIds: []
   - id: grimoire
     name: 魔典
-    aliases:
-      - 说书人面板
-      - 魔法书
-    category: 工具
-    summary: 说书人用于记录角色、状态、提示标记和夜晚信息的核心工具。
+    englishName: Grimoire
+    aliases: []
+    category: 说书人
+    summary: 说书人记录全局的地方：每名玩家真正的角色、死活和各种标记。
     detail:
-      overview: 说书人用于记录角色、状态、提示标记和夜晚信息的核心工具。
       howItWorks:
-        - 魔典记录角色身份、阵营、死亡、中毒、醉酒等状态。
-        - 说书人依靠魔典维护夜晚顺序和信息一致性。
-        - 玩家通常不能查看魔典，少数角色例外。
-      commonMistakes:
-        - 说书人不及时更新状态标记。
-        - 忘记记录一次性能力是否已使用。
-        - 让玩家看到不该公开的信息。
-      examples: []
+        - 只有说书人能看，间谍和寡妇的能力例外。
     relatedTermIds:
       - storyteller
-      - poisoned
-      - drunk
-      - death
+      - reminder-token
     relatedRoleIds:
-      - spy
-  - id: red-herring
-    name: 干扰项
+      - r018
+      - r078
+  - id: night-order
+    name: 夜晚顺序
+    englishName: Night order
     aliases:
-      - 红鲱鱼
-      - 误导目标
-    category: 推理
-    summary: 某些能力中用于制造误导的特殊目标或结果。
+      - 夜序
+      - 行动顺序
+    category: 说书人
+    summary: 夜里叫醒角色的先后。首夜和其他夜晚各有一张表。
     detail:
-      overview: 某些能力中用于制造误导的特殊目标或结果。
       howItWorks:
-        - 干扰项能让善良信息出现合理偏差。
-        - 它不是随机捣乱，而是剧本设计的一部分。
-        - 识别干扰项需要结合多晚信息和全局行为。
-      commonMistakes:
-        - 把干扰项当成说书人随意欺骗。
-        - 一次命中就直接处决候选人。
-        - 忽略干扰项也可能帮助解释矛盾信息。
-      examples: []
+        - 板子页的「首夜」和「其他夜晚」里列着这个板子的顺序。
+        - 先行动的会影响后行动的：投毒者先下毒，后面的玩家当晚就可能得到假信息。
+        - 表是给说书人参考的，和能力不一致时以能力为准。
+      examples:
+        - 恶魔先杀人，共情者后行动：共情者旁边的玩家当晚死亡，就看再过去的那一名。
     relatedTermIds:
-      - information
-      - poisoned
-      - drunk
+      - night
+      - first-night
+      - other-night
+      - storyteller
     relatedRoleIds:
-      - fortune-teller
-  - id: madness
-    name: 疯狂
+      - r017
+      - r005
+  - id: reminder-token
+    name: 提醒标记
+    englishName: Reminder token
     aliases:
-      - 疯狂机制
-      - 装作
-    category: 社交机制
-    summary: 玩家被要求努力让他人相信某件事，否则可能承担后果的机制。
+      - 提示标记
+    category: 说书人
+    summary: 说书人放在魔典里的小标记，提醒自己谁中毒了、谁受保护、谁的能力用掉了。
     detail:
-      overview: 玩家被要求努力让他人相信某件事，否则可能承担后果的机制。
       howItWorks:
-        - 疯狂关注的是玩家是否真诚努力表现，而不只是说了哪句话。
-        - 疯狂常和身份宣称、处决风险、信息混乱有关。
-        - 说书人要判断玩家是否在认真维持疯狂。
-      commonMistakes:
-        - 把疯狂理解成不能说某个词。
-        - 玩家机械重复一句话，缺少真实说服行为。
-        - 说书人用疯狂惩罚玩家的正常推理空间。
-      examples: []
+        - 放上和拿掉都不用告诉玩家。
     relatedTermIds:
-      - execution
+      - grimoire
       - storyteller
-      - ability
-    relatedRoleIds:
-      - mutant
-      - cerenovus
-  - id: traveler
-    name: 旅行者
-    aliases:
-      - 旅行者角色
-      - traveler
-      - traveller
-      - traveller2
-    category: 角色类型
-    summary: 适合中途加入或离开的特殊角色类型，规则上和普通角色有所不同。
-    detail:
-      overview: 适合中途加入或离开的特殊角色类型，规则上和普通角色有所不同。
-      howItWorks:
-        - 旅行者可以用于处理玩家临时加入或离场。
-        - 旅行者的角色是公开的，阵营不公开。
-        - 是否使用旅行者取决于局面和说书人安排。
-      commonMistakes:
-        - 把旅行者当作普通角色完全同等处理。
-        - 没有提前说明旅行者阵营和流放规则。
-        - 用旅行者打乱新手局节奏。
-      examples: []
-    relatedTermIds:
-      - alignment
-      - storyteller
-      - exile
     relatedRoleIds: []
-  - id: fabled
-    name: 传奇角色
-    aliases:
-      - 传奇
-      - fabled
-    category: 角色类型
-    summary: 由说书人加入剧本以调整规则、流程或游戏体验的特殊角色类型。
-    detail:
-      overview: 由说书人加入剧本以调整规则、流程或游戏体验的特殊角色类型。
-      howItWorks:
-        - 传奇角色通常不是普通玩家身份，而是影响整局规则的工具。
-        - 使用前应向玩家说明它改变了哪些流程、配置或信息规则。
-        - 它适合解决剧本、人数或场地需求，而不是临场随意改局。
-      commonMistakes:
-        - 把传奇角色当成普通玩家角色记录。
-        - 没有在开局前说明传奇角色的影响。
-        - 用传奇角色掩盖原本应该由剧本设计解决的问题。
-      examples: []
-    relatedTermIds:
-      - storyteller
-      - ability
-    relatedRoleIds: []
-  - id: jinx
-    name: 相克规则
-    aliases:
-      - 相克
-      - jinx
-      - jinxed
-      - jinxes
-    category: 规则
-    summary: 两个或多个角色同时在剧本中出现时需要使用的额外规则修正。
-    detail:
-      overview: 两个或多个角色同时在剧本中出现时需要使用的额外规则修正。
-      howItWorks:
-        - 相克规则用于处理角色能力之间可能产生的冲突或失衡。
-        - 它通常只在特定角色组合同时出现在剧本中时生效。
-        - 说书人应在开局前确认剧本使用了哪些相克规则。
-      commonMistakes:
-        - 忘记检查当前剧本是否触发相克规则。
-        - 把相克规则当作单个角色的普通能力。
-        - 临场才解释相克规则，导致玩家无法预期结算方式。
-      examples: []
-    relatedTermIds:
-      - ability
-      - storyteller
-      - setup
-    relatedRoleIds: []
-  - id: exile
-    name: 流放
-    aliases:
-      - 放逐
-      - 驱逐旅行者
-    category: 流程
-    summary: 针对旅行者的特殊移除流程，不等同于普通处决。
-    detail:
-      overview: 针对旅行者的特殊移除流程，不等同于普通处决。
-      howItWorks:
-        - 流放主要用于处理旅行者。
-        - 流放和处决在触发能力上通常不是一回事。
-        - 进行流放前应让全桌清楚它与处决的区别。
-      commonMistakes:
-        - 把流放误当成处决触发。
-        - 没有说明为什么要流放旅行者。
-        - 把旅行者死亡、流放和普通处决混在一起记录。
-      examples: []
-    relatedTermIds:
-      - traveler
-      - execution
-      - day
-    relatedRoleIds: []
-  - id: mayor-win
-    name: 镇长胜利
-    aliases:
-      - 镇长结算
-      - 镇长残局
-    category: 胜负
-    summary: 与镇长相关的特殊胜利路径，需要说书人准确判断残局条件。
-    detail:
-      overview: 与镇长相关的特殊胜利路径，需要说书人准确判断残局条件。
-      howItWorks:
-        - 镇长相关胜利通常发生在特定残局条件下。
-        - 镇长是否可信会影响善良方是否愿意走这条路线。
-        - 邪恶方通常需要在残局前处理镇长威胁。
-      commonMistakes:
-        - 把镇长当作普通无信息镇民。
-        - 残局前没有确认存活人数和胜负条件。
-        - 所有夜晚异常都强行解释为镇长效果。
-      examples: []
-    relatedTermIds:
-      - alive
-      - demon
-      - good
-    relatedRoleIds:
-      - mayor
-      - monk
-      - soldier
-      - imp

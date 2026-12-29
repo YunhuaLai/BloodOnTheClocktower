@@ -13,6 +13,8 @@ const LIBRARY_DIR = path.join(ROOT, "backend", "data", "library");
 const ROLE_TEMPLATE = fs.readFileSync(path.join(LIBRARY_DIR, "roles", "r000-角色模板.yaml"), "utf8");
 const SCRIPT_TEMPLATE = fs.readFileSync(path.join(LIBRARY_DIR, "scripts", "s000-剧本模板.yaml"), "utf8");
 
+const TERM = "  - { id: townsfolk, name: 镇民, englishName: Townsfolk, aliases: [], category: 身份, summary: 善良的角色。 }\n";
+
 const rename = (text, names) => Object.entries(names).reduce((result, [from, to]) => result.replaceAll(from, to), text);
 
 function makeLibrary(t, files = {}) {
@@ -25,7 +27,7 @@ function makeLibrary(t, files = {}) {
     "roles/r001-新角色.yaml": rename(ROLE_TEMPLATE, { r000: "r001", 角色模板: "新角色", "role-template": "new-role" }),
     "scripts/s001-新剧本.yaml": rename(SCRIPT_TEMPLATE, { s000: "s001", r000: "r001", 剧本模板: "新剧本", "script-template": "new-script" }),
     // The role template's termIds name this term.
-    "terms.yaml": "terms:\n  - id: townsfolk\n    name: 镇民\n    aliases: []\n",
+    "terms.yaml": `terms:\n${TERM}`,
     ...files,
   };
 
@@ -108,6 +110,38 @@ test("validate:data checks formerNames, the names a character had before", (t) =
   const misspelt = validate(makeLibrary(t, { "roles/r001-新角色.yaml": `${role.trimEnd()}\nformerName: [旧角色]\n` }));
   assert.equal(misspelt.status, 1, misspelt.output);
   assert.match(misspelt.output, /Error: role r001 \(新角色\) has formerName, which nothing reads/);
+});
+
+test("validate:data checks the glossary: what a term needs, and no word that two terms share", (t) => {
+  const withTerms = (more, own = TERM) => validate(makeLibrary(t, { "terms.yaml": `terms:\n${own}${more}` }));
+  const outsider = (fields) => `  - { id: outsider, name: 外来者, englishName: Outsider, category: 身份, summary: 也是善良的角色。, ${fields} }\n`;
+  assert.equal(withTerms(outsider("aliases: [外人], detail: { howItWorks: [人数看一局有几人。] }")).status, 0);
+  for (const [output, message] of [
+    [withTerms("", "  - { id: townsfolk, name: 镇民, aliases: [] }\n").output, /Error: term townsfolk \(镇民\) is missing englishName[\s\S]*is missing category[\s\S]*is missing summary/],
+    [withTerms(outsider("aliases: [镇民]")).output, /Error: term outsider \(外来者\) has the name or alias "镇民" of term townsfolk \(镇民\)/],
+    [withTerms(outsider("aliases: [], detail: { examples: 一句话 }")).output, /Error: term outsider \(外来者\) detail\.examples must be a list of texts/],
+  ]) {
+    assert.match(output, message);
+  }
+});
+
+test("validate:data checks the rules page: every rule has a section, and leads to a term that exists or holds the table", (t) => {
+  const withRule = (rule) => validate(makeLibrary(t, { "rules.yaml": `- ${JSON.stringify(rule)}\n` }));
+  const rule = { section: "胜负", title: "善良获胜", text: "恶魔死亡。" };
+  assert.equal(withRule({ ...rule, termId: "townsfolk" }).status, 0);
+  assert.equal(withRule({ ...rule, table: "player-counts" }).status, 0);
+  for (const [wrong, message] of [
+    [{ ...rule, section: " " }, "is missing section"],
+    [{ ...rule, text: undefined }, "is missing text"],
+    [{ ...rule, termId: "townfolk" }, 'references missing term "townfolk"'],
+    [{ ...rule, table: "roles" }, 'has unknown table "roles"'],
+    [{ ...rule, table: "player-counts", termId: "townsfolk" }, "has both a table and a termId"],
+    [{ ...rule, term: "townsfolk" }, 'has an unknown field "term"'],
+  ]) {
+    const { status, output } = withRule(wrong);
+    assert.equal(status, 1, output);
+    assert.ok(output.includes(`Error: rules.yaml item 1 (善良获胜) ${message}`), output);
+  }
 });
 
 test("validate:data reports a copy that kept the template's id, and a missing template", (t) => {

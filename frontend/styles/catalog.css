@@ -467,6 +467,63 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
   top: calc(var(--below-tabs) + 12px);
 }
 
+/* 整行是链接的，右边有和 .link-row 一样的箭头。 */
+.rules .entry-row > a {
+  position: relative;
+  padding-right: 38px;
+}
+
+.rules .entry-row > a::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 4px);
+  right: 17px;
+  width: 8px;
+  height: 8px;
+  border: solid var(--muted);
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+
+.rules .entry-row > a:hover h3 {
+  color: var(--gold);
+}
+
+/* 5 到 15 人的配置：十二列，320 宽的手机上也不用横着滚。 */
+.player-counts {
+  width: 100%;
+  max-width: 560px;
+  margin: 4px 0 8px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 32px;
+  text-align: center;
+}
+
+.player-counts :is(th, td) {
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.player-counts tr > :first-child {
+  width: 48px;
+  text-align: left;
+}
+
+/* 窄屏上小一点，不然 10 到 15 挤成一串。 */
+.player-counts thead th {
+  color: var(--muted);
+  font-size: min(15px, 4vw);
+  font-weight: 500;
+}
+
+.player-counts tbody tr {
+  color: var(--role-color);
+  font-weight: 700;
+}
+
 /* 目录。上面的「角色 / 板子 / 术语 / 规则」（base.css 的 .wiki-tabs）一直吸顶，46 高加一条线；搜索框和色带上的字从它下面算起。
    没有这四个标签的页面（详情页、自制剧本）没有这个变量。 */
 .directory {

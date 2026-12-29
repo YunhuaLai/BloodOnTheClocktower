@@ -348,14 +348,18 @@ function renderRichText(value, terms) {
 
   let html = "";
   let cursor = 0;
+  const linked = new Set(); // A term is a link where it is first named, not every time.
   matches.forEach((match) => {
     html += escapeHtml(source.slice(cursor, match.start));
     const text = escapeHtml(source.slice(match.start, match.end));
 
-    if (match.type === "term") {
-      html += `<a class="inline-term" href="/terms/${escapeHtml(match.id)}" data-link>${text}</a>`;
-    } else {
+    if (match.type === "strong") {
       html += `<strong>${text}</strong>`;
+    } else if (linked.has(match.id)) {
+      html += text;
+    } else {
+      linked.add(match.id);
+      html += `<a class="inline-term" href="/terms/${escapeHtml(match.id)}" data-link>${text}</a>`;
     }
 
     cursor = match.end;
