@@ -8,7 +8,7 @@ roleNames:
   - 帽匠
   - 小怪宝
 unresolvedRoleNames: []
-rule: 如果恶魔选择了小怪宝，则还需要选择一个爪牙角色，他变成这个爪牙且当晚照看小怪宝。
+rule: 如果帽匠死亡，恶魔选择了小怪宝，则还需要选择变成一个爪牙角色。
 audience: both
 sourceScriptIds: []
 source:

@@ -8,7 +8,7 @@ roleNames:
   - 炼金术士
   - 主谋
 unresolvedRoleNames: []
-rule: 如果炼金术士本应该获得主谋的能力，那么他不会拥有该能力并改为主谋一定不在场。
+rule: 如果炼金术士本应获得主谋的能力，那么他不会拥有该能力并改为主谋一定不在场。
 audience: both
 sourceScriptIds: []
 source:

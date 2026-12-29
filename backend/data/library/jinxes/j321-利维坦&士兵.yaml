@@ -8,7 +8,7 @@ roleNames:
   - 利维坦
   - 士兵
 unresolvedRoleNames: []
-rule: 如果利维坦在场，士兵免疫所有邪恶阵营的负面效果。
+rule: 如果利维坦提名并处决了士兵，善良阵营获胜。
 audience: both
 sourceScriptIds: []
 source:

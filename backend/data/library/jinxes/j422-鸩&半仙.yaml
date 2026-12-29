@@ -1,0 +1,18 @@
+id: j422
+kind: jinx
+name: 鸩&半仙
+roleIds:
+  - r606
+  - r891
+roleNames:
+  - 鸩
+  - 半仙
+unresolvedRoleNames: []
+rule: 如果鸩选择了半仙，半仙会中毒并死亡。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

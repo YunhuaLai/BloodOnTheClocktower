@@ -1,0 +1,18 @@
+id: j437
+kind: jinx
+name: 利维坦&和尚
+roleIds:
+  - r384
+  - r632
+roleNames:
+  - 利维坦
+  - 和尚
+unresolvedRoleNames: []
+rule: 如果利维坦提名并处决了与和尚邻近的其中一名存活玩家，善良阵营获胜。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

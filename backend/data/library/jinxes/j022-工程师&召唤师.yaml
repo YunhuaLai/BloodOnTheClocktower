@@ -8,7 +8,7 @@ roleNames:
   - 工程师
   - 召唤师
 unresolvedRoleNames: []
-rule: 如果工程师的能力使得召唤师在使用自己的能力前离场，召唤师会在此前立即使用自己的能力。
+rule: 如果存活的召唤师从游戏中离场，说书人会获得召唤师的能力。
 audience: both
 sourceScriptIds: []
 source:

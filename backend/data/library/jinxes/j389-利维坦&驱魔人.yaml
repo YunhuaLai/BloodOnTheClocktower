@@ -1,0 +1,18 @@
+id: j389
+kind: jinx
+name: 利维坦&驱魔人
+roleIds:
+  - r384
+  - r026
+roleNames:
+  - 利维坦
+  - 驱魔人
+unresolvedRoleNames: []
+rule: 如果利维坦提名并处决了驱魔人上个夜晚选择的那名玩家，善良阵营获胜。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

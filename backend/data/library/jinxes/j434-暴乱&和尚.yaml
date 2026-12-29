@@ -1,0 +1,18 @@
+id: j434
+kind: jinx
+name: 暴乱&和尚
+roleIds:
+  - r929
+  - r632
+roleNames:
+  - 暴乱
+  - 和尚
+unresolvedRoleNames: []
+rule: 如果暴乱提名并处决了与和尚邻近的其中一名存活玩家，善良阵营获胜。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

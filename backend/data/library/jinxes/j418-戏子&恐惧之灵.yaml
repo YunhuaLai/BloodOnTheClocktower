@@ -1,0 +1,18 @@
+id: j418
+kind: jinx
+name: 戏子&恐惧之灵
+roleIds:
+  - r1191
+  - r117
+roleNames:
+  - 戏子
+  - 恐惧之灵
+unresolvedRoleNames: []
+rule: 戏子无法反转由恐惧之灵的能力产生的胜负结果。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

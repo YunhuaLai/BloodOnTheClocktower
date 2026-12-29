@@ -8,7 +8,7 @@ roleNames:
   - 召唤师
   - 提线木偶
 unresolvedRoleNames: []
-rule: 在初始设置时，提线木偶会与召唤师邻座。召唤师会得知谁是提线木偶。
+rule: 如果提线木偶本应初始在场，他们会在恶魔之后进场并与恶魔邻座。
 audience: both
 sourceScriptIds: []
 source:

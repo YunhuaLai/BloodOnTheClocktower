@@ -8,7 +8,7 @@ roleNames:
   - 主谋
   - 亡骨魔
 unresolvedRoleNames: []
-rule: 数学家会得知疯子是否攻击了与真正恶魔不同的目标。
+rule: 如果亡骨魔死亡，被亡骨魔杀死的主谋依然保留能力。
 audience: both
 sourceScriptIds: []
 source:

@@ -8,7 +8,7 @@ roleNames:
   - 卡扎力
   - 赏金猎人
 unresolvedRoleNames: []
-rule: 在卡扎力行动完毕后，如果赏金猎人仍然在场，才会创造邪恶镇民。
+rule: 如果卡扎力把赏金猎人变成了爪牙，赏金猎人不会带来邪恶的镇民。
 audience: both
 sourceScriptIds: []
 source:

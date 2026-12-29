@@ -8,7 +8,7 @@ roleNames:
   - 提线木偶
   - 小怪宝
 unresolvedRoleNames: []
-rule: 提线木偶会与一名爪牙玩家邻座，而不是恶魔。提线木偶不会被唤醒来决定是否照看小怪宝，也不会在照看小怪宝时得知自己是提线木偶。
+rule: 如果提线木偶本应初始在场，他们会在恶魔之后进场并与恶魔邻座。
 audience: both
 sourceScriptIds: []
 source:

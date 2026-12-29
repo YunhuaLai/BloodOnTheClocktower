@@ -1,0 +1,18 @@
+id: j446
+kind: jinx
+name: 梼杌&工程师
+roleIds:
+  - r689
+  - r061
+roleNames:
+  - 梼杌
+  - 工程师
+unresolvedRoleNames: []
+rule: 如果梼杌变成了其他恶魔，因为梼杌而失去能力的爪牙会立即死亡。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

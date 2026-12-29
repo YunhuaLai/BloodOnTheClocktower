@@ -1,0 +1,18 @@
+id: j407
+kind: jinx
+name: 街头风琴手&管家
+roleIds:
+  - r337
+  - r013
+roleNames:
+  - 街头风琴手
+  - 管家
+unresolvedRoleNames: []
+rule: 如果街头风琴手使得玩家需要闭眼投票，管家可以自由举手投票，但只在他的主人投票时他的票才会被统计。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

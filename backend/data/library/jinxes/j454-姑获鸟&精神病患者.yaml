@@ -1,0 +1,18 @@
+id: j454
+kind: jinx
+name: 姑获鸟&精神病患者
+roleIds:
+  - r635
+  - r077
+roleNames:
+  - 姑获鸟
+  - 精神病患者
+unresolvedRoleNames: []
+rule: 如果姑获鸟获得了精神病患者的能力，他会在被处决时死亡。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

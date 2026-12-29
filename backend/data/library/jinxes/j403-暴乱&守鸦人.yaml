@@ -1,0 +1,18 @@
+id: j403
+kind: jinx
+name: 暴乱&守鸦人
+roleIds:
+  - r929
+  - r009
+roleNames:
+  - 暴乱
+  - 守鸦人
+unresolvedRoleNames: []
+rule: 每个夜晚*，暴乱要选择一名存活的善良玩家（与之前的每个夜晚不同）：如果守鸦人被选择，他的能力生效但不会死亡。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

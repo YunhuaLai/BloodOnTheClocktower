@@ -1,0 +1,18 @@
+id: j426
+kind: jinx
+name: 科学怪人&悟道者
+roleIds:
+  - r336
+  - r823
+roleNames:
+  - 科学怪人
+  - 悟道者
+unresolvedRoleNames: []
+rule: 恶魔无法拥有悟道者的能力。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

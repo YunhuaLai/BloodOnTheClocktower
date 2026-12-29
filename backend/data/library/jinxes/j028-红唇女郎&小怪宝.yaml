@@ -8,7 +8,7 @@ roleNames:
   - 红唇女郎
   - 小怪宝
 unresolvedRoleNames: []
-rule: 如果在五名及以上的玩家存活时照看小怪宝的玩家死亡，当晚红唇女郎必须要照看小怪宝。
+rule: 如果在五名及以上的玩家存活时照看小怪宝的玩家死亡，之后红唇女郎必须要一直照看小怪宝。
 audience: both
 sourceScriptIds: []
 source:

@@ -1,0 +1,18 @@
+id: j442
+kind: jinx
+name: 梼杌&街头风琴手
+roleIds:
+  - r689
+  - r337
+roleNames:
+  - 梼杌
+  - 街头风琴手
+unresolvedRoleNames: []
+rule: 当梼杌被处决时，如果街头风琴手具有能力，说书人会宣布“无人被处决”。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

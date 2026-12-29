@@ -8,7 +8,7 @@ roleNames:
   - 梼杌
   - 舞蛇人
 unresolvedRoleNames: []
-rule: 如果梼杌的角色发生了交换，不会因此移除原本梼杌的“失去能力”提示标记。
+rule: 如果梼杌的角色发生了交换，因为梼杌失去能力的爪牙依然失去能力。
 audience: both
 sourceScriptIds: []
 source:

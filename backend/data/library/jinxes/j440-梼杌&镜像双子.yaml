@@ -1,0 +1,18 @@
+id: j440
+kind: jinx
+name: 梼杌&镜像双子
+roleIds:
+  - r689
+  - r073
+roleNames:
+  - 梼杌
+  - 镜像双子
+unresolvedRoleNames: []
+rule: 镜像双子在梼杌的能力判断中被当作“不具有能力”。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

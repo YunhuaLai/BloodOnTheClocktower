@@ -8,7 +8,7 @@ roleNames:
   - 祖母
   - 暴乱
 unresolvedRoleNames: []
-rule: 如果暴乱在场，孙子在白天死亡，祖母会一同死亡。
+rule: 如果暴乱在场，孙子死于处决，邪恶阵营获胜。
 audience: both
 sourceScriptIds: []
 source:

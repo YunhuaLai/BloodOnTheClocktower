@@ -1,0 +1,18 @@
+id: j450
+kind: jinx
+name: 姑获鸟&驱魔人
+roleIds:
+  - r635
+  - r026
+roleNames:
+  - 姑获鸟
+  - 驱魔人
+unresolvedRoleNames: []
+rule: 一名已获得过爪牙能力的姑获鸟被驱魔人选中，他能够因为爪牙的能力被唤醒。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

@@ -1,0 +1,18 @@
+id: j396
+kind: jinx
+name: 魔术师&维齐尔
+roleIds:
+  - r115
+  - r1613
+roleNames:
+  - 魔术师
+  - 维齐尔
+unresolvedRoleNames: []
+rule: 如果维齐尔在场，魔术师不会拥有能力，但他会免疫维齐尔的能力。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

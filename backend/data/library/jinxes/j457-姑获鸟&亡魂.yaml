@@ -1,0 +1,18 @@
+id: j457
+kind: jinx
+name: 姑获鸟&亡魂
+roleIds:
+  - r635
+  - r1361
+roleNames:
+  - 姑获鸟
+  - 亡魂
+unresolvedRoleNames: []
+rule: 如果姑获鸟本应获得亡魂的能力，改为亡魂保留能力。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

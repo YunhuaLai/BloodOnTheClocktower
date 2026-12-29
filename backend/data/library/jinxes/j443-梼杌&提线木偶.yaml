@@ -1,0 +1,18 @@
+id: j443
+kind: jinx
+name: 梼杌&提线木偶
+roleIds:
+  - r689
+  - r121
+roleNames:
+  - 梼杌
+  - 提线木偶
+unresolvedRoleNames: []
+rule: 梼杌不会得知谁是提线木偶。在梼杌使得提线木偶失去能力后，梼杌会得知对应的那一名提线木偶是谁，但提线木偶会仍然以为自己是一个善良角色。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

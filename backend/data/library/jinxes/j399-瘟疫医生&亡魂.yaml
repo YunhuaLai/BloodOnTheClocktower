@@ -1,0 +1,18 @@
+id: j399
+kind: jinx
+name: 瘟疫医生&亡魂
+roleIds:
+  - r159
+  - r1361
+roleNames:
+  - 瘟疫医生
+  - 亡魂
+unresolvedRoleNames: []
+rule: 如果说书人本应获得亡魂的能力，改为一名爪牙玩家获得此能力，且他会得知此事。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

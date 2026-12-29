@@ -1,0 +1,18 @@
+id: j397
+kind: jinx
+name: 瘟疫医生&镜像双子
+roleIds:
+  - r159
+  - r073
+roleNames:
+  - 瘟疫医生
+  - 镜像双子
+unresolvedRoleNames: []
+rule: 如果说书人本应获得镜像双子的能力，改为一名玩家会变成镜像双子。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

@@ -1,0 +1,18 @@
+id: j395
+kind: jinx
+name: 魔术师&军团
+roleIds:
+  - r115
+  - r099
+roleNames:
+  - 魔术师
+  - 军团
+unresolvedRoleNames: []
+rule: 如果魔术师在场，军团将被分组唤醒并得知非魔术师的善良玩家。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

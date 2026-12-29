@@ -1,0 +1,18 @@
+id: j391
+kind: jinx
+name: 利维坦&守鸦人
+roleIds:
+  - r384
+  - r009
+roleNames:
+  - 利维坦
+  - 守鸦人
+unresolvedRoleNames: []
+rule: 每个夜晚*，利维坦要选择一名存活的善良玩家（与之前的每个夜晚不同）：如果守鸦人被选择，他的能力生效但不会死亡。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

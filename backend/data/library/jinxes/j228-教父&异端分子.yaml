@@ -8,7 +8,7 @@ roleNames:
   - 教父
   - 异端分子
 unresolvedRoleNames: []
-rule: 异端分子会被教父当作一个不在场的外来者，异端分子会知道是哪个外来者。
+rule: 互为克星的角色在同一时间里只能有其中一个角色在场。
 audience: both
 sourceScriptIds: []
 source:

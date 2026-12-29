@@ -8,7 +8,7 @@ roleNames:
   - 召唤师
   - 麻脸巫婆
 unresolvedRoleNames: []
-rule: 召唤师无法创造已经在场的恶魔。如果召唤师创造了一名不在场的恶魔，当晚的死亡由说书人决定。
+rule: 如果召唤师创造了第二个存活的恶魔，当晚的死亡由说书人决定。
 audience: both
 sourceScriptIds: []
 source:

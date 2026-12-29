@@ -1,0 +1,18 @@
+id: j384
+kind: jinx
+name: 炼金术士&亡魂
+roleIds:
+  - r155
+  - r1361
+roleNames:
+  - 炼金术士
+  - 亡魂
+unresolvedRoleNames: []
+rule: 如果炼金术士本应获得亡魂的能力，那么他不会拥有该能力并改为亡魂一定在场。每次处决后，存活的炼金术士可以公开猜测一名存活玩家是亡魂：如果猜对了，恶魔当晚必须选择亡魂。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

@@ -1,0 +1,18 @@
+id: j451
+kind: jinx
+name: 姑获鸟&主谋
+roleIds:
+  - r635
+  - r043
+roleNames:
+  - 姑获鸟
+  - 主谋
+unresolvedRoleNames: []
+rule: 如果姑获鸟死亡，获得主谋能力的姑获鸟保留主谋的能力。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''
