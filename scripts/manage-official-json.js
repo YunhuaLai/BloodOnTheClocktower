@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const { isDeepStrictEqual } = require("node:util");
 const { applyAbilityTermMetadata } = require("./lib/ability-term-metadata");
 const { inferDeductionData } = require("./lib/deduction-profile-inference");
 const { hasHandReviewedAbilityData } = require("./lib/ability-review");
@@ -412,7 +413,7 @@ function shouldMergeJinxIntoFabled(officialRole) {
   return MERGED_FABLED_JINX_NAMES.has(officialRole.name);
 }
 
-function mergeJinxAbilityIntoFabledRole(roles, officialRole) {
+function mergeJinxAbilityIntoFabledRole(roles, officialRole, createdRoles) {
   const entry = roles.find(
     (roleEntry) =>
       roleEntry.data?.name === officialRole.name &&
@@ -425,47 +426,57 @@ function mergeJinxAbilityIntoFabledRole(roles, officialRole) {
 
   const roleData = entry.data;
   const jinxAbility = String(officialRole.ability || "").trim();
-  if (!jinxAbility || String(roleData.ability || "").includes(jinxAbility)) {
+  // 只补这次导入刚建的角色；库里原来就有的不改，文字不同由导入结果列出来。
+  if (!jinxAbility || String(roleData.ability || "").includes(jinxAbility) || !createdRoles.some(({ id }) => id === roleData.id)) {
     return entry;
   }
 
-  roleData.ability = `${String(roleData.ability || "").trim()}${jinxAbility ? jinxAbility : ""}`;
+  roleData.ability = `${String(roleData.ability || "").trim()}${jinxAbility}`;
   const mergedOfficialRole = {
     ...officialRole,
     id: roleData.abilityData?.sourceAbility?.officialId || roleData.englishName || roleData.id,
     team: TYPE_TO_TEAM[roleData.type] || roleData.type,
     ability: roleData.ability,
   };
-  roleData.abilityData = stripEmbeddedAbilityFields(
-    hasHandReviewedAbilityData(roleData.abilityData)
-      ? makeExistingRoleAbilityData(
-          { id: roleData.id, englishName: roleData.englishName, name: roleData.name, ...roleData.abilityData },
-          roleData,
-          mergedOfficialRole,
-        )
-      : makeRoleAbilityData(roleData, mergedOfficialRole),
-  );
+  roleData.abilityData = stripEmbeddedAbilityFields(makeRoleAbilityData(roleData, mergedOfficialRole));
   writeYamlFile(entry.filePath, roleData);
   return entry;
 }
 
-function makeRoleData(existingRole, officialRole) {
+const DISPLAY_FIELDS = ["edition", "image", "flavor"];
+const REMINDER_FIELDS = ["reminders", "remindersGlobal", "firstNightReminder", "otherNightReminder"];
+
+// 只差标点和空格的不算不同；「*」要算，「每个夜晚*」和「每个夜晚」不是一回事。
+function isSameRuleText(left, right) {
+  return normalizeJinxRuleText(left) === normalizeJinxRuleText(right);
+}
+
+// 库里已有的角色是核对过的，剧本 JSON 里常常是旧文字，或者没写提醒：只补库里空着的，别的都不改。
+// 提醒是跟着能力写的，能力文字一样才补；审核过的角色，空着也是核对过的结果，不补。
+function keepLibraryRole(existingRole, officialRole) {
+  const isEmpty = (value) => !value || (Array.isArray(value) && !value.length);
+  const fillable = isSameRuleText(existingRole.ability, officialRole.ability) && !hasHandReviewedAbilityData(existingRole.abilityData)
+    ? [...DISPLAY_FIELDS, ...REMINDER_FIELDS]
+    : DISPLAY_FIELDS;
+  const filled = fillable.filter((field) => isEmpty(existingRole[field]) && !isEmpty(officialRole[field]));
+
+  return { ...existingRole, ...Object.fromEntries(filled.map((field) => [field, officialRole[field]])) };
+}
+
+function makeRoleData(roleId, officialRole) {
   const type = TEAM_TO_TYPE[officialRole.team] || officialRole.team || "townsfolk";
-  const base = existingRole ? { ...existingRole } : {};
-  const ability = officialRole.ability || base.ability || "";
+  const ability = officialRole.ability || "";
 
   return {
-    ...base,
-    id: base.id,
-    englishName: base.englishName || slugify(officialRole.id || officialRole.name),
-    // 按旧名字对上的不改回旧名字。
-    name: wasNamed(base, officialRole.name) ? base.name : officialRole.name,
+    id: roleId,
+    englishName: slugify(officialRole.id || officialRole.name),
+    name: officialRole.name,
     type,
-    edition: officialRole.edition || base.edition || "custom",
-    image: officialRole.image || base.image || "",
-    flavor: officialRole.flavor || base.flavor || "",
+    edition: officialRole.edition || "custom",
+    image: officialRole.image || "",
+    flavor: officialRole.flavor || "",
     setup: Boolean(officialRole.setup),
-    setupMeta: base.setupMeta || inferSetupMeta({ ...officialRole, ability }, type),
+    setupMeta: inferSetupMeta({ ...officialRole, ability }, type),
     reminders: officialRole.reminders || [],
     remindersGlobal: officialRole.remindersGlobal || [],
     firstNightReminder: officialRole.firstNightReminder || "",
@@ -608,12 +619,13 @@ function importOfficialJson(inputPath) {
   const createdRoleAbilities = [];
   const reviewRoles = [];
   const roleMatchReviews = [];
+  const roleTextDifferences = [];
 
   officialRoles.forEach((officialRole) => {
     const roleMatch = findRoleEntry(roles, officialRole);
     const existingRole = roleMatch.entry;
     const roleId = existingRole?.data?.id || nextNumericId(roles, "r");
-    const roleData = makeRoleData(existingRole?.data ? { ...existingRole.data, id: roleId } : { id: roleId }, officialRole);
+    const roleData = existingRole ? keepLibraryRole(existingRole.data, officialRole) : makeRoleData(roleId, officialRole);
     const filePath = existingRole?.filePath || path.join(ROLES_DIR, `${roleId}-${safeFileName(officialRole.name)}.yaml`);
     const importReviewReason = existingRole ? "" : makeRoleMatchReviewReason(roleMatch);
 
@@ -632,17 +644,39 @@ function importOfficialJson(inputPath) {
       }
     } else {
       reusedRoles.push({ id: roleId, name: officialRole.name });
+      if (officialRole.ability && !isSameRuleText(roleData.ability, officialRole.ability)) {
+        roleTextDifferences.push(makeTextDifference(roleData, officialRole, meta.name));
+      }
+    }
+
+    roleIdByOfficialRole.set(officialRole, roleId);
+
+    const remindersFilled = existingRole && REMINDER_FIELDS.some((field) => roleData[field] !== existingRole.data[field]);
+    if (roleData.abilityData && !remindersFilled) {
+      if (!isDeepStrictEqual(roleData, existingRole.data)) {
+        writeYamlFile(filePath, roleData);
+        changed.push(relativeToRoot(filePath));
+      }
+      if (roleData.abilityData.needsReview) {
+        reviewRoles.push({ id: roleId, name: officialRole.name });
+      }
+      return;
     }
 
     const existingAbility = roleData.abilityData
       ? { id: roleData.id, englishName: roleData.englishName, name: roleData.name, ...roleData.abilityData }
       : null;
     const abilityData = existingAbility
-      ? makeExistingRoleAbilityData(existingAbility, roleData, officialRole)
-      : makeRoleAbilityData(roleData, officialRole);
+      ? makeExistingRoleAbilityData(existingAbility, roleData, {
+          ...officialRole,
+          id: existingAbility.sourceAbility?.officialId || officialRole.id,
+          ability: roleData.ability,
+          setup: roleData.setup,
+        })
+      : makeRoleAbilityData(roleData, { ...officialRole, ability: roleData.ability });
 
     if (!abilityData.deduction && !hasHandReviewedAbilityData(abilityData)) {
-      const deduction = inferDeductionData(abilityData, { ...roleData, ability: officialRole.ability || roleData.ability || "" });
+      const deduction = inferDeductionData(abilityData, roleData);
       if (deduction) {
         abilityData.deduction = deduction;
       }
@@ -661,7 +695,6 @@ function importOfficialJson(inputPath) {
 
     roleData.abilityData = stripEmbeddedAbilityFields(abilityData);
     writeYamlFile(filePath, roleData);
-    roleIdByOfficialRole.set(officialRole, roleId);
     changed.push(relativeToRoot(filePath));
 
     if (!existingAbility) {
@@ -681,11 +714,11 @@ function importOfficialJson(inputPath) {
 
   officialJinxes.forEach((officialRole) => {
     if (shouldMergeJinxIntoFabled(officialRole)) {
-      const mergedEntry = mergeJinxAbilityIntoFabledRole(roles, officialRole);
+      const mergedEntry = mergeJinxAbilityIntoFabledRole(roles, officialRole, createdRoles);
       if (mergedEntry?.filePath) {
-        changed.push(relativeToRoot(mergedEntry.filePath));
-        if (mergedEntry.data?.id) {
-          mergedFabledJinxRoleIds.push(mergedEntry.data.id);
+        mergedFabledJinxRoleIds.push(mergedEntry.data.id);
+        if (!normalizeJinxRuleText(mergedEntry.data.ability).includes(normalizeJinxRuleText(officialRole.ability))) {
+          roleTextDifferences.push(makeTextDifference(mergedEntry.data, officialRole, meta.name));
         }
         return;
       }
@@ -713,15 +746,8 @@ function importOfficialJson(inputPath) {
       reusedJinxes.push({ id: jinxId, name: officialRole.name });
     }
 
-    if (keepsLibraryText && draft.rule && normalizeJinxRuleText(draft.rule) !== normalizeJinxRuleText(jinxData.rule)) {
-      jinxTextDifferences.push({
-        id: jinxId,
-        name: jinxData.name,
-        importedName: officialRole.name,
-        libraryRule: jinxData.rule,
-        importedRule: draft.rule,
-        scriptName: meta.name,
-      });
+    if (keepsLibraryText && draft.rule && !isSameRuleText(draft.rule, jinxData.rule)) {
+      jinxTextDifferences.push(makeTextDifference(jinxData, officialRole, meta.name));
     }
 
     if (jinxData.unresolvedRoleNames?.length) {
@@ -805,6 +831,7 @@ function importOfficialJson(inputPath) {
     createdRoleAbilities,
     reviewRoles,
     roleMatchReviews,
+    roleTextDifferences,
   };
 }
 
@@ -968,12 +995,24 @@ function formatRoleMatchReviewList(items, limit = 6) {
   return `${names.join("、")}${items.length > limit ? ` 等 ${items.length} 个` : ""}`;
 }
 
+// 角色的能力或相克的规则，库里的和 JSON 里的不同。
+function makeTextDifference(data, officialRole, scriptName) {
+  return {
+    id: data.id,
+    name: data.name,
+    importedName: officialRole.name,
+    libraryText: data.rule || data.ability,
+    importedText: String(officialRole.ability).trim(),
+    scriptName,
+  };
+}
+
 // 一次导入很多剧本时，同一条旧文字会出现很多遍：合成一条，后面写上有哪些剧本。
-function groupJinxTextDifferences(items) {
+function groupTextDifferences(items) {
   const groups = new Map();
 
   items.forEach(({ scriptName, ...item }) => {
-    const key = `${item.id}|${item.importedName}|${normalizeJinxRuleText(item.importedRule)}`;
+    const key = `${item.id}|${item.importedName}|${normalizeJinxRuleText(item.importedText)}`;
     const group = groups.get(key) || { ...item, scriptNames: [] };
     if (!group.scriptNames.includes(scriptName)) {
       group.scriptNames.push(scriptName);
@@ -982,6 +1021,23 @@ function groupJinxTextDifferences(items) {
   });
 
   return [...groups.values()].sort((left, right) => left.id.localeCompare(right.id, "en", { numeric: true }));
+}
+
+function printTextDifferences(label, items) {
+  const differences = groupTextDifferences(items);
+  if (!differences.length) {
+    return;
+  }
+
+  console.log(`${label}和本站不同，保留了本站的，要不要改请对照后手动处理：${differences.length}`);
+  differences.forEach((item) => {
+    // 「疯子（改）」会当成「疯子」认：写出原名，才看得出 JSON 说的可能是另一个角色。
+    const importedName = item.importedName === item.name ? "" : `（JSON 里叫「${item.importedName}」）`;
+    console.log(`- ${item.id} ${item.name}${importedName}`);
+    console.log(`  本站：${item.libraryText}`);
+    console.log(`  JSON：${item.importedText}`);
+    console.log(`  剧本：${item.scriptNames.join("、")}`);
+  });
 }
 
 function printUsage() {
@@ -1030,18 +1086,8 @@ function main() {
       }
     });
 
-    const textDifferences = groupJinxTextDifferences(result.imported.flatMap((item) => item.jinxTextDifferences));
-    if (textDifferences.length) {
-      console.log(`相克文字和本站不同，保留了本站的，要不要改请对照后手动处理：${textDifferences.length}`);
-      textDifferences.forEach((item) => {
-        // 「疯子（改）」会当成「疯子」认：写出原名，才看得出 JSON 说的可能是另一个角色。
-        const importedName = item.importedName === item.name ? "" : `（JSON 里叫「${item.importedName}」）`;
-        console.log(`- ${item.id} ${item.name}${importedName}`);
-        console.log(`  本站：${item.libraryRule}`);
-        console.log(`  JSON：${item.importedRule}`);
-        console.log(`  剧本：${item.scriptNames.join("、")}`);
-      });
-    }
+    printTextDifferences("角色能力", result.imported.flatMap((item) => item.roleTextDifferences));
+    printTextDifferences("相克文字", result.imported.flatMap((item) => item.jinxTextDifferences));
 
     if (result.failed.length) {
       console.log(`导入失败：${result.failed.length}`);

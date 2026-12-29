@@ -106,3 +106,79 @@ test("a file that still has the name a character used to have reuses it, and doe
   assert.deepEqual(roles.map(({ id, name }) => [id, name]).sort(), [["r110", "新俑匠"], ["r111", "新来的人"]]);
   assert.deepEqual(roles.find(({ id }) => id === "r110").formerNames, [existingRole.name]);
 });
+
+// 库里已有的角色：能力是核对过的，提醒和标记有的是人写的，民间剧本的 JSON 里常常是旧文字，或者干脆没写。
+const importEntries = (workspace, name, entries) => {
+  const filePath = path.join(workspace.directory, `${name}.json`);
+  fs.writeFileSync(filePath, JSON.stringify([{ id: "_meta", name, author: "青衫" }, ...entries]));
+  const run = runImport(workspace.library, filePath);
+  assert.equal(run.status, 0, run.output);
+  return run.output;
+};
+const readRole = (library, name) => readAll(library, "roles").find(({ data }) => data.name === name)?.data;
+
+test("a character the library has is left as it is, and a different ability text is listed", (t) => {
+  const workspace = makeWorkspace(t);
+  const rolePath = path.join(workspace.library, "roles", EXISTING_ROLE_FILE);
+  const before = fs.readFileSync(rolePath, "utf8");
+  const oldAbility = existingRole.ability.replace("只会死于处决", "只能死于处决");
+  assert.notEqual(oldAbility, existingRole.ability);
+
+  const output = importEntries(workspace, "旧文字板", [{
+    id: "9_meta", name: existingRole.name, team: existingRole.type, ability: oldAbility, edition: "别的版本", image: "https://example.com/old.png",
+    setup: 1, reminders: ["别的标记"], remindersGlobal: ["别的全局标记"], firstNightReminder: "别的首夜提醒。", otherNightReminder: "别的提醒。",
+  }]);
+
+  assert.equal(fs.readFileSync(rolePath, "utf8"), before, "the file is not even written again");
+  assert.deepEqual(readAll(workspace.library, "scripts")[0].data.roleIds, ["r110"]);
+  assert.match(output, /角色能力和本站不同，保留了本站的.*：1/);
+  assert.ok(output.includes(`- r110 ${existingRole.name}\n  本站：${existingRole.ability}\n  JSON：${oldAbility}\n  剧本：旧文字板\n`), output);
+});
+
+test("what a file leaves out is not cleared, and a missing star in 「每个夜晚*」 is a different text", (t) => {
+  const workspace = makeWorkspace(t);
+  const ability = "每个夜晚*，你要选择一名玩家：你得知他的阵营。";
+  const complete = { id: "a", name: "新来的人", team: "townsfolk", ability, image: "https://example.com/a.png", flavor: "你好。", setup: 1, reminders: ["已得知"], otherNightReminder: "唤醒新来的人。" };
+  const first = importEntries(workspace, "第一个板", [complete]);
+  assert.doesNotMatch(first, /JSON：/, "a character this import made has nothing to differ from");
+  const created = readRole(workspace.library, "新来的人");
+
+  const output = importEntries(workspace, "第二个板", [{ id: "b", name: "新来的人", team: "townsfolk", ability: ability.replace("*", "") }]);
+  assert.deepEqual(readRole(workspace.library, "新来的人"), created);
+  assert.match(output, /JSON：每个夜晚，你要选择一名玩家/);
+});
+
+test("empty fields are filled in when the ability is the same, except the reminders of a reviewed character", (t) => {
+  const workspace = makeWorkspace(t);
+  const entry = { id: "a", name: "新来的人", team: "townsfolk", ability: "每个夜晚*，你要选择一名玩家：你得知他的阵营。", reminders: ["已得知"] };
+  importEntries(workspace, "第一个板", [entry]);
+  const created = readRole(workspace.library, "新来的人");
+  const additions = { image: "https://example.com/a.png", flavor: "你好。", otherNightReminder: "唤醒他。" };
+
+  importEntries(workspace, "第二个板", [
+    { ...entry, ...additions, id: "b", reminders: ["别的标记"] },
+    { id: "c", name: existingRole.name, team: existingRole.type, ability: existingRole.ability, flavor: "泥土做的人。", firstNightReminder: "别的首夜提醒。" },
+  ]);
+
+  const { abilityData, ...filled } = readRole(workspace.library, "新来的人");
+  const { abilityData: createdAbilityData, ...rest } = created;
+  assert.deepEqual(filled, { ...rest, ...additions }, "the reminder token that was there stays");
+  assert.notEqual(abilityData.sourceAbility.sourceHash, createdAbilityData.sourceAbility.sourceHash, "the note structure knows the new reminder");
+  assert.equal(abilityData.sourceAbility.officialId, "a");
+  assert.deepEqual(readRole(workspace.library, existingRole.name), { ...existingRole, flavor: "泥土做的人。" });
+});
+
+test("a rule that is written as a jinx is joined to the fabled character made by the same file, not to one the library has", (t) => {
+  const workspace = makeWorkspace(t);
+  const fabled = (id, ability) => ({ id, name: "活跃", team: "fabled", ability });
+  const rule = (id, ability) => ({ id, name: "活跃", team: "a jinxed", ability });
+  importEntries(workspace, "第一个板", [fabled("a", "活跃的玩家可以提名。"), rule("b", "死亡的玩家不算活跃。")]);
+  const joined = "活跃的玩家可以提名。死亡的玩家不算活跃。";
+  assert.equal(readRole(workspace.library, "活跃").ability, joined);
+
+  const output = importEntries(workspace, "第二个板", [rule("c", "旅行者不算活跃。")]);
+  const role = readRole(workspace.library, "活跃");
+  assert.equal(role.ability, joined);
+  assert.deepEqual(readAll(workspace.library, "scripts")[1].data.fabledIds, [role.id]);
+  assert.match(output, /JSON：旅行者不算活跃。/);
+});
