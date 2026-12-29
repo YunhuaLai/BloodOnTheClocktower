@@ -71,10 +71,10 @@ const GROUPS = [
     kind: "terms",
     label: "术语",
     unit: "个术语",
-    showAll: true, // 一共三十来个，都列出来
+    showAll: true, // 一共四十来个，都列出来
     matches: termMatchesSearch,
-    names: (term) => [term.name, ...(term.aliases || [])],
-    describe: (term) => escapeHtml(term.category),
+    names: (term) => [term.name, term.englishName, ...(term.aliases || [])],
+    describe: (term) => escapeHtml(term.summary),
   },
 ];
 

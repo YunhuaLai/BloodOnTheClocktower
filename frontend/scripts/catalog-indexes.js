@@ -1,6 +1,7 @@
 import { getFavoriteKey, readFavorites, renderFavoriteButton } from "./catalog-favorites.js";
 import { getMeaningfulText, getRoleScriptLabel, getRoleScriptNames, getRoleTypeLabel, getShownRoleType, sortCatalogRoles } from "./catalog-helpers.js";
 import { renderBandGroup, renderSearchField } from "./catalog-layout.js";
+import { getStandardSetup } from "./deduction/setup.js";
 import { icon } from "./icons.js";
 import { detailPath } from "./page-routes.js";
 import { renderRoleIcon, renderScriptCardImage } from "./script-image.js";
@@ -112,30 +113,40 @@ export function renderTermIndex() {
   renderTerms();
 }
 
-// 一局的四步；下面的要点来自 rules.yaml（/api/home）。
-const flowSteps = [
-  { title: "开局", text: "选定剧本和人数，确认旅行者、传奇角色与特殊开局说明。" },
-  { title: "首夜", text: "说书人按夜晚顺序唤醒角色，记录身份信息、醉酒中毒和配置变化。" },
-  { title: "白天", text: "玩家自由讨论、提名和投票；通常每天最多处决一名玩家。" },
-  { title: "胜负", text: "善良方找出并处决恶魔；邪恶方隐藏恶魔并把局面拖到残局。" },
-];
+// 5 到 15 人各有几名。人数横着排，十一列在 320 宽的手机上也放得下。
+function renderPlayerCounts() {
+  const counts = Array.from({ length: 11 }, (_, index) => index + 5);
+  return `
+    <table class="player-counts">
+      <thead><tr><th scope="col">人数</th>${counts.map((count) => `<th scope="col">${count}</th>`).join("")}</tr></thead>
+      <tbody>${["townsfolk", "outsider", "minion", "demon"]
+        .map((type) => `<tr data-type="${type}"><th scope="row">${typeLabels[type]}</th>${counts.map((count) => `<td>${getStandardSetup(count)[type]}</td>`).join("")}</tr>`)
+        .join("")}</tbody>
+    </table>`;
+}
 
-/** 规则速览：和三个目录并排的一页，没有搜索。 */
+// 写着 termId 的整行是链接，去讲得更细的那个术语。
+function renderRuleRow({ title, text, termId, table }) {
+  const body = `<h3>${escapeHtml(title)}</h3>${table === "player-counts" ? renderPlayerCounts() : ""}<p>${escapeHtml(text)}</p>`;
+  return `<li class="entry-row">${
+    termId ? `<a href="${escapeHtml(detailPath("terms", termId))}" data-link>${body}</a>` : `<div>${body}</div>`
+  }</li>`;
+}
+
+/** 规则速览：和三个目录并排的一页，没有搜索。内容、分组和先后都照 rules.yaml（/api/home）。 */
 export function renderRules() {
-  const renderGroup = (label, rows, list) =>
+  const getSection = ({ section }) => section || "要点"; // 浏览器里存着的旧资料没有分组
+  const sections = [...new Set(state.rules.map(getSection))].map((label) =>
     renderBandGroup({
       label,
       name: "rules",
-      body: `<${list} class="entry-rows">${rows
-        .map(({ title, text }) => `<li class="entry-row"><div><h3>${escapeHtml(title)}</h3><p>${escapeHtml(text)}</p></div></li>`)
-        .join("")}</${list}>`,
-    });
+      body: `<ul class="entry-rows">${state.rules.filter((rule) => getSection(rule) === label).map(renderRuleRow).join("")}</ul>`,
+    }));
   app.innerHTML = `
     ${renderWikiTabs("rules")}
     <section class="directory rules" id="rules" aria-labelledby="rulesTitle">
       <div class="directory-head"><h1 id="rulesTitle">规则速览</h1></div>
-      ${renderGroup("流程", flowSteps, "ol")}
-      ${state.rules.length ? renderGroup("要点", state.rules, "ul") : ""}
+      ${sections.join("")}
     </section>
   `;
 }
@@ -187,9 +198,9 @@ function getScriptCountText(statusCounts) {
   ].join(" · ");
 }
 
-/** 名称、别名、分类或简介里有这几个字。站内搜索（site-search.js）也用它。 */
+/** 名称、英文名、别名、分类或简介里有这几个字。站内搜索（site-search.js）也用它。 */
 export function termMatchesSearch(term, query) {
-  return [term.name, term.category, term.summary, ...(term.aliases || [])].join(" ").toLowerCase().includes(query.toLowerCase());
+  return [term.name, term.englishName, term.category, term.summary, ...(term.aliases || [])].join(" ").toLowerCase().includes(query.toLowerCase());
 }
 
 export function renderTerms() {

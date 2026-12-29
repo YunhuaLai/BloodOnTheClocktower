@@ -126,6 +126,11 @@ function catalogJinx(jinx) {
   return omit(summarizeJinx(jinx), ["source"]);
 }
 
+// englishName: the glossary and the search find a term by it. The older /api/bootstrap goes without.
+function catalogTerm(term) {
+  return { ...summarizeTerm(term), englishName: term.englishName };
+}
+
 function detailRole(role) {
   const row = { id: role.id, ...omit(role, [...UNSENT_ROLE_FIELDS, "hasIcon", ...Object.keys(summarizeRole(role))]) };
 
@@ -154,7 +159,7 @@ function detailScript(script) {
 }
 
 function detailTerm(term) {
-  return { id: term.id, ...omit(term, Object.keys(summarizeTerm(term))) };
+  return { id: term.id, ...omit(term, Object.keys(catalogTerm(term))) };
 }
 
 function buildCatalogData(data) {
@@ -163,7 +168,7 @@ function buildCatalogData(data) {
     scripts: packTable((data.scripts || []).map(catalogScript)),
     roles: packTable((data.roles || []).map(catalogRole), ["abilityData"]),
     jinxes: packTable((data.jinxes || []).map(catalogJinx)),
-    terms: packTable((data.terms || []).map(summarizeTerm)),
+    terms: packTable((data.terms || []).map(catalogTerm)),
   };
   const revision = createHash("sha256").update(JSON.stringify(collections)).digest("hex").slice(0, 16);
   return { revision, ...collections };

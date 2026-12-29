@@ -226,7 +226,7 @@ npm run role-icons:generate -- --source="<目录>/角色" --id=r001 --force
 
 - `lib/library-io.js`：共享路径和 YAML 读写。
 - `lib/ability-generator.js`：从技能原文生成 abilityData（导入与重新生成共用）。
-- `lib/ability-term-metadata.js`：技能术语与模式推断。
+- `lib/ability-term-metadata.js`：技能术语与模式推断。认术语用的词表也在这里，不是 `terms.yaml` 的别名。
 - `lib/deduction-profile-inference.js`：笔记页推理画像推断。
 - `lib/ability-review.js`：审核状态判断、源文本 hash、审核报告用的字段检查。
 - `lib/puzzle-story.mjs`：编一局暗流涌动，让每个人照规则开口，得到一道题和它的真相（出题和测试用）。

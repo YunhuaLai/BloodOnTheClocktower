@@ -35,7 +35,12 @@ const CATALOG = {
     role("r5", "占卜师", { type: "minion", scriptIds: ["s2"] }),
     ...[6, 7, 8].map((number) => role(`r${number}`, `骑士${number}`, { ability: "和占卜师一起行动。" })),
   ],
-  terms: [term("night", "夜晚", { aliases: ["黑天"], summary: "占卜师在这时行动。" }), term("day", "白天")],
+  terms: [
+    term("night", "夜晚", { aliases: ["黑天"], summary: "占卜师在这时行动。" }),
+    term("day", "白天"),
+    term("ghost-vote", "死亡投票", { englishName: "Ghost vote", summary: "死亡以后还有一票。" }),
+    term("voting", "投票", { englishName: "Vote", summary: "举手<表决>。" }),
+  ],
 };
 
 // 取资料：答应哪些地址、等不等。
@@ -179,6 +184,17 @@ test("每组列五个，再给一条去目录页看全部；同名的靠类型�
     [`/roles#search=${encodeURIComponent("占卜师")}`, "全部 8 个角色"],
   ]);
   assert.equal(text(scripts), "占卜师之夜草稿 · 小熊");
+});
+
+test("术语按英文名也找得到，对得准的在前；名字下面写的是它的意思", async () => {
+  assert.deepEqual(names("vote"), [["terms", "voting", "ghost-vote"]]);
+  assert.deepEqual(names("Ghost Vote"), [["terms", "ghost-vote"]]);
+  await home.type("vote");
+  const rows = home.box.querySelectorAll("li a");
+  assert.deepEqual(rows.map((link) => [link.getAttribute("href"), link.textContent.replace(/\s+/g, " ").trim()]), [
+    ["/terms/voting", "投票举手<表决>。"],
+    ["/terms/ghost-vote", "死亡投票死亡以后还有一票。"],
+  ]);
 });
 
 test("「全部 N 个」的链接自己带着要搜的字：新标签页里打开也有，点它的那一页不动", async () => {

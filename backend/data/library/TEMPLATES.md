@@ -104,6 +104,14 @@
 
   只标了 `effectType: poison_drunk`、没有写 `worldEffects`（或只写了 `victims: recorded`、`source`）的角色在场时，推理只能用代价更高的通用"可能失能"假设。`effectType` 不限于 `status: world_effect`：既能被记录信息、又会让人中毒的角色可以是 `status: candidate`（或 `manual`、`supported`）加 `effectType: poison_drunk`。`sync-deduction-profiles.js` 重新推断推理画像时会保留手写的 `worldEffects`。
 
+术语（`terms.yaml`）和规则速览（`rules.yaml`）：
+
+- 术语必填 `name`、`englishName`（官方的英文说法）、`category`、`summary`。`summary` 用一两句话说清它是什么，目录和搜索结果里直接显示。`detail.howItWorks` 是「规则」，`examples` 是「例子」，`commonMistakes` 是「常见误区」，误区直接写对的说法。每一句都对照官方规则核对；没得写就不写，不写占位句
+- `aliases` 写在名字旁边，能搜到，角色能力里第一次出现的地方也会连到这个术语。所以只收大家真的会这么叫的词，不收在能力里有别的意思的：「死了」会连上「杀死了」，「免死」会连上「避免死亡」。一个词只能属于一个术语
+- 角色的 `abilityData.termIds` 由 `scripts/lib/ability-term-metadata.js` 自己的词表（`ROLE_TERM_WORDS`）推断，不看这里的名字和别名：加术语、改别名都不用重新生成角色文件
+- 名字里有标题字体没有的字时，跑 `npm run build` 和 `npm run font:generate`，见 `docs/theme.md`
+- 规则每条写 `section`（页面上的分组）、`title` 和 `text`，照文件里的先后显示。可选 `termId`（整行链接到那个术语）或 `table: player-counts`（画出 5 到 15 人的配置表），两个不能一起写
+
 注意：
 
 - 程序实际依赖的是文件内容里的 `id`，不是文件名

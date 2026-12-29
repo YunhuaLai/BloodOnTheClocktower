@@ -48,7 +48,7 @@ function makeRole(reviewStatus, overrides = {}) {
       sourceHashFields: [],
     },
     tags: ["每晚"],
-    termIds: [],
+    termIds: ["night", "townsfolk"], // what its text and type give it
     abilityPattern: "manual_record",
     abilitySemantics: {
       schemaVersion: 1,

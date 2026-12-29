@@ -6,12 +6,15 @@
 
 **改进**
 
+- 「规则」页重写：按胜负、角色、流程、投票、状态、能力、旅行者分开，加上 5 到 15 人各有几名镇民、外来者、爪牙和恶魔的表；点一条规则，就到讲得更细的那个术语。[#220](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/220)
+- 术语写上了英文名，也能按英文名搜到；搜索结果里直接写着这个词的意思。角色能力里，同一个术语只在第一次出现的地方是链接。[#220](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/220)
 - 百科里「角色、板子、术语、规则」这一行一直留在屏幕顶部，往下滑也能直接换；换回来时停在原来看到的地方，再点一次当前的标签就回到顶部。[#216](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/216)
 - 备份可以粘贴文字导入：在「我的 → 对局备份」里，把另一个浏览器复制出来的备份贴进去就行，和选文件导入一样不会盖掉原有对局。[#215](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/215)
 - 在微信里打开时，登录、同设备公共屏幕和自制剧本的打印会说明微信里用不了、改用什么；「对局备份」和分享面板也写明微信里要注意的地方。[#215](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/215)
 
 **修复**
 
+- 角色能力里的「杀死了」「避免死亡」不再有一半被当成术语。[#220](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/220)
 - 在微信里点导出、备份和下载不再没有反应：改成复制文字，并说明怎么保存和恢复；复盘的曲线图改成长按保存，小队日历改成复制活动信息。[#215](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/215)
 - 不让网页直接写剪贴板的浏览器里，分享链接、房间链接、好友码、昵称、手机上的笔记和自制剧本的链接也能一点就复制。[#215](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/215)
 - 用键盘时，弹层上面又开了一个窗口，按 Esc 只关最上面的那个，不再先关掉底下的弹层。[#215](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/215)
@@ -21,6 +24,7 @@
 
 **资料**
 
+- 术语重写了一遍，从 32 个增加到 45 个：写清规则、例子和常见误区，新加胜负、黄昏、黎明、即将被处决、复活、在场、伪装、当作、邻近等；「镇长胜利」并进了「胜负」。由 Claude 写，对照官方百科核对过，不是人工审核。[#220](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/220)
 - 新上架 124 个民间剧本，每个都写了一句话简介和介绍，已上架的从 64 个增加到 188 个；还没有自己的图的先显示剧名首字，12 个剧名去掉了作者后缀。简介和介绍由 Claude 写，对照角色能力核对过，不是人工审核。[#217](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/217)
 - 从生死狭间、百密一疏、宾至如归、志怪书的首夜里去掉梼杌：他第一个夜晚不行动。戏法师的能力开头去掉多出来的引号。[#217](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/217)
 - 去掉作者后缀的 12 个剧本，页面上作者旁边也不再写着带后缀的旧名。[#218](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/218)
@@ -28,6 +32,10 @@
 - 夜行者照原版角色表改：夜间向导不再让说书人告诉爪牙落难少女在场，介绍写明科学怪人只会给恶魔守夜人的能力。[#219](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/219)
 - 新上架 9 个带私货商人的民间剧本：十八层地狱、瓦路易基的胡须、惊鸿照影、果皇登基、天外来宝、少管闲事、以身试法、杀手皇后、亡骸密院，已上架的增加到 197 个；其中瓦路易基的胡须、亡骸密院照原版角色表写上了各自的房规。[#221](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/221)
 - 私货商人名下的房规只在自己的剧本里显示，不再出现在别的剧本、角色页和自制剧本的相克规则里。[#221](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/221)
+
+**内部**
+
+- 角色文件里记的术语改用单独的词表来认，加术语、改别名不再牵动几千个角色文件；数据校验开始检查术语和规则。[#220](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/220)
 
 ## 2026-12-28
 

@@ -495,6 +495,7 @@ function buildTermPage(id, catalog, detailsMissing) {
   const detail = term.detail || {};
   const relatedTerms = (term.relatedTermIds || []).map((termId) => getTermById(termId, catalog)).filter(Boolean);
   const relatedRoles = (term.relatedRoleIds || []).map((roleId) => getRoleById(roleId, catalog)).filter(Boolean);
+  const englishName = cleanText(term.englishName);
   const aliases = (term.aliases || []).map(cleanText).filter(Boolean).join("、");
   const overview = cleanText(detail.overview) || cleanText(term.summary);
   const related = renderRelated("关联术语", relatedTerms, "terms") + renderRelated("关联角色", relatedRoles, "roles");
@@ -512,7 +513,7 @@ function buildTermPage(id, catalog, detailsMissing) {
         <div class="detail-title">
           <div>
             ${renderTitle(term.name)}
-            <p class="detail-line"><b>${escapeHtml(term.category)}</b> ${escapeHtml(aliases)}</p>
+            <p class="detail-line"><b>${escapeHtml(term.category)}</b>${englishName ? ` <span lang="en">${escapeHtml(englishName)}</span>` : ""}${aliases ? ` <span>${escapeHtml(aliases)}</span>` : ""}</p>
           </div>
         </div>
       </header>
@@ -521,9 +522,9 @@ function buildTermPage(id, catalog, detailsMissing) {
         ${
           detailsMissing
             ? renderDetailsMissing(detailsMissing)
-            : `${renderTextBlock("怎么理解", detail.howItWorks)}
-        ${renderTextBlock("常见误区", detail.commonMistakes)}
-        ${renderTextBlock("实战提示", detail.examples)}`
+            : `${renderTextBlock("规则", detail.howItWorks)}
+        ${renderTextBlock("例子", detail.examples)}
+        ${renderTextBlock("常见误区", detail.commonMistakes)}`
         }
       </div>
       ${related ? `<aside class="detail-side">${related}</aside>` : ""}

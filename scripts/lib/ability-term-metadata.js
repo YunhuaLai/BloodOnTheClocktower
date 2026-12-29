@@ -1,6 +1,43 @@
 const { hasHandReviewedAbilityData } = require("./ability-review");
 const { TERMS_FILE, readYamlFile } = require("./library-io");
 
+// The words that give a role its termIds, in the order the ids are written. A list of its own, not the names and aliases
+// in terms.yaml: termIds are in thousands of role files, and a new term or another alias on the glossary page must not
+// put all of those out of date. The keys are ids of terms.yaml.
+const ROLE_TERM_WORDS = {
+  day: ["白天", "白昼"],
+  night: ["夜晚", "夜间", "每晚"],
+  setup: ["设置", "配置"],
+  "first-night": ["首夜", "第一夜", "首个夜晚", "开局"],
+  "other-night": ["其他夜晚", "后续夜晚", "非首夜", "每晚*", "每个夜晚*"],
+  poisoned: ["中毒", "投毒", "被毒"],
+  drunk: ["醉酒", "喝醉"],
+  ability: ["能力", "技能"],
+  information: ["信息", "情报", "线索"],
+  nomination: ["提名"],
+  vote: ["投票", "举手"],
+  execution: ["处决"],
+  death: ["死亡", "死了"],
+  alive: ["存活"],
+  "dead-vote": ["死亡投票", "鬼票", "死票"],
+  protected: ["保护", "免死"],
+  alignment: ["阵营"],
+  good: ["善良"],
+  evil: ["邪恶"],
+  townsfolk: ["镇民"],
+  outsider: ["外来者"],
+  minion: ["爪牙"],
+  demon: ["恶魔"],
+  storyteller: ["说书人", "主持"],
+  grimoire: ["魔典"],
+  "red-herring": ["干扰项", "红鲱鱼"],
+  madness: ["疯狂"],
+  traveler: ["旅行者", "traveller", "traveller2"],
+  fabled: ["传奇"],
+  jinx: ["相克"],
+  exile: ["流放", "放逐"],
+};
+const ROLE_TERM_IDS = Object.keys(ROLE_TERM_WORDS);
 const WEAK_TEXT_TERM_IDS = new Set(["ability"]);
 const IGNORED_UNMATCHED_KEYWORDS = new Set(["a"]);
 
@@ -88,9 +125,9 @@ function makeTermAliasRecords(terms) {
     .sort((left, right) => right.normalizedAlias.length - left.normalizedAlias.length);
 }
 
-function inferTermIds(roleData = {}, abilityData = {}, termsConfig = readTermsConfig()) {
-  const { terms, replacements } = termsConfig;
-  const aliases = makeTermAliasRecords(terms);
+const roleTermRecords = makeTermAliasRecords(ROLE_TERM_IDS.map((id) => ({ id, aliases: ROLE_TERM_WORDS[id] })));
+
+function inferTermIds(roleData = {}, abilityData = {}, { replacements } = readTermsConfig()) {
   const explicitTokens = new Set([
     ...splitKeywords(roleData.keywords),
     ...splitKeywords(roleData.type),
@@ -98,7 +135,7 @@ function inferTermIds(roleData = {}, abilityData = {}, termsConfig = readTermsCo
   ]);
   const matchedTermIds = new Set();
 
-  aliases.forEach(({ termId, normalizedAlias }) => {
+  roleTermRecords.forEach(({ termId, normalizedAlias }) => {
     if (explicitTokens.has(normalizedAlias)) {
       matchedTermIds.add(termId);
     }
@@ -112,7 +149,7 @@ function inferTermIds(roleData = {}, abilityData = {}, termsConfig = readTermsCo
     replacements,
   );
 
-  aliases.forEach(({ termId, normalizedAlias }) => {
+  roleTermRecords.forEach(({ termId, normalizedAlias }) => {
     if (
       normalizedAlias.length > 1 &&
       !WEAK_TEXT_TERM_IDS.has(termId) &&
@@ -122,7 +159,7 @@ function inferTermIds(roleData = {}, abilityData = {}, termsConfig = readTermsCo
     }
   });
 
-  return terms.map((term) => term.id).filter((termId) => matchedTermIds.has(termId));
+  return ROLE_TERM_IDS.filter((termId) => matchedTermIds.has(termId));
 }
 
 function getFields(abilityData = {}, sectionKey) {
@@ -217,7 +254,7 @@ function orderRoleAbilityFields(abilityData) {
 
 function applyAbilityTermMetadata(abilityData = {}, roleData = {}, termsConfig = readTermsConfig()) {
   const termIds = inferTermIds(roleData, abilityData, termsConfig);
-  // termIds are glossary links derived from text and stay in sync; a reviewed abilityPattern was set by hand.
+  // termIds are derived from the text and stay in sync; a reviewed abilityPattern was set by hand.
   const abilityPattern =
     hasHandReviewedAbilityData(abilityData) && abilityData.abilityPattern
       ? abilityData.abilityPattern
@@ -244,6 +281,7 @@ function getUnmatchedKeywordTokens(roleData = {}, abilityData = {}, termsConfig 
 }
 
 module.exports = {
+  ROLE_TERM_IDS,
   applyAbilityTermMetadata,
   inferAbilityPattern,
   getUnmatchedKeywordTokens,

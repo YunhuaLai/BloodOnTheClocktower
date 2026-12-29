@@ -65,7 +65,8 @@
 - 板子不显示分级（`level`），也不能按它筛选、排序和搜索，2026-12 站长定的：几乎全是「民间自定义剧本」，看不出什么。`level` 和「民间剧本」这几种标签留在资料里分清出处，接口还照发，打开着的旧页面要用
 - 「看原版角色表」是图片的普通链接，没有脚本时直接打开。有脚本时是同一页的另一个地址（`#sheet`），`sheet-viewer.js` 按地址打开或收起，`router.js` 的 `renderRoute` 先看这一步，不重画页面。关闭按钮和 Esc 只把地址退回去，不要直接关对话框，不然历史记录里会多一条
 - 原版角色表有的是别的版本（更早或更新），和资料里的角色对不上，所以链接上写「版本可能不同」（在新标签页或没有脚本时直接打开图片，看不到别的说明），`sheet-viewer.js` 的标题下写以板子页为准。换图或改排法时两处都要留着
-- 规则（`/rules`）和目录用同一种分组，由 `catalog-indexes.js` 的 `renderRules` 画：四步流程写在代码里，要点来自 `rules.yaml`。它只要首页那一份资料（`/api/home`），不等整份目录
+- 规则（`/rules`）和目录用同一种分组，由 `catalog-indexes.js` 的 `renderRules` 画，内容、分组和先后都照 `rules.yaml`：写了 `termId` 的整行链接到那个术语；配置表的数字来自推理也在用的 `getStandardSetup`，不要另写一份。它只要首页那一份资料（`/api/home`），不等整份目录
+- 角色能力里的术语只在第一次出现的地方是链接（`catalog-helpers.js` 的 `renderRichText`），认的是术语的名字和 `aliases`。哪些词不能当别名，见 `backend/data/library/TEMPLATES.md`
 - 首页首屏的「登录」压在手机的页头下面，页头空着的地方不接点按（`home.css`）；往首屏顶上加东西时不要去掉
 - 名字点一下在原地展开能力，它本身仍是角色页的链接。按着 Ctrl、Shift 点链接是要在新标签页或新窗口打开，不要拦（`router.js` 的 `opensElsewhere`）
 - 屏幕上下被固定的几条占掉多少，写在 `html:has(.script-page)`、`html:has(.studio)` 的 `scroll-padding` 里：键盘走到的条目、刚展开的能力（`redraw-in-place.js` 的 `toggleRoleBox`）停在它们之间。改了标签、按钮或底部导航的高度要一起改，由 `tests/wiki-styles.test.js` 对照

@@ -1,4 +1,4 @@
-// 术语目录（frontend/scripts/catalog-indexes.js）：按分类排，搜索框按名称、别名、分类和简介找。
+// 术语目录（frontend/scripts/catalog-indexes.js）：按分类排，搜索框按名称、英文名、别名、分类和简介找。
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -9,7 +9,7 @@ const { removeTempDirectory } = require("./fixtures/temp-directory.js");
 
 const terms = [
   { id: "day", name: "白天", category: "流程", aliases: ["日间"], summary: "公开讨论的阶段。" },
-  { id: "poisoned", name: "中毒", category: "状态", aliases: [], summary: "能力失效，本人不知道。" },
+  { id: "poisoned", name: "中毒", englishName: "Poisoned", category: "状态", aliases: [], summary: "能力失效，本人不知道。" },
   { id: "night", name: "夜晚", category: "流程", summary: "说书人逐个叫醒玩家。" },
   { id: "tricky", name: "<b>", category: "状态", aliases: ["Drunk"], summary: '"引号"' },
 ];
@@ -51,10 +51,11 @@ test("按分类排，分类照资料里的先后；别名写在名字后面", as
   assert.equal(page.count(), "4 个术语");
 });
 
-test("搜索框按名称、别名、分类和简介找，不分大小写", async (t) => {
+test("搜索框按名称、英文名、别名、分类和简介找，不分大小写", async (t) => {
   const page = await loadIndex(t);
   for (const [query, expected] of [
     ["中毒", ["状态", "poisoned"]],
+    ["poison", ["状态", "poisoned"]],
     ["日间", ["流程", "day"]],
     ["  叫醒 ", ["流程", "night"]],
     ["drunk", ["状态", "tricky"]],
