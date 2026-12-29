@@ -113,11 +113,30 @@ test("what the keyboard goes to, and an ability that opens, stops above the butt
   assert.ok(getPadding("html:has(.studio)").startsWith(`calc(${studioBar}px + `), `${studioBar}px`);
 });
 
-test("on a phone held sideways the search and the filters of a directory scroll away", () => {
+test("角色 / 板子 / 术语 / 规则 stay at the top, and the search sticks right below them", () => {
+  assert.equal(getValue(".wiki-tabs", "position"), "sticky");
+  assert.equal(getValue(".wiki-tabs", "top"), "var(--sticky-top)");
+  assert.equal(getValue(".wiki-tabs", "background"), "var(--paper)");
+  const height = px(getValue(".wiki-tabs a", "min-height")) + px(getValue(".wiki-tabs", "border-bottom"));
+  assert.equal(getValue(".directory", "--below-tabs"), `calc(var(--sticky-top) + ${height}px)`);
+  assert.equal(getValue(".directory-tools", "top", "@media (min-width: 721px)"), "var(--below-tabs)");
+  assert.equal(getValue(".directory-search", "top", PHONE), "var(--below-tabs, 0px)", "自制剧本 has the search without the tabs");
+  assert.ok(Number(getValue(".wiki-tabs", "z-index")) > Number(getValue(".directory-search", "z-index", PHONE)));
+  assert.equal(getValue(".band-text", "top"), "calc(var(--below-tabs, var(--sticky-top)) + 84px)");
+  assert.equal(getValue(".rules .band-text", "top"), "calc(var(--below-tabs) + 12px)");
+  assert.equal(getValue(".directory-list :is(a, button)", "scroll-margin-top"), "calc(var(--below-tabs) + 72px)");
+  // It closes the gap to the tabs. In 自制剧本 it would cover the line under the script's name, which also shows the focus.
+  assert.equal(getValue(".directory .directory-search", "box-shadow", PHONE), "0 -1px var(--paper)");
+  assert.equal(getValue(".directory-search", "box-shadow", PHONE), undefined);
+});
+
+test("on a phone held sideways the tabs, the search and the filters of a directory scroll away", () => {
   // Not on one held upright: with the keyboard open its screen is as low, and the search field is being typed in.
   const low = "@media (min-width: 500px) and (max-height: 500px)";
   assert.equal(getValue(".directory-tools", "position", "@media (min-width: 721px)"), "sticky");
   assert.equal(getValue(".directory-search", "position", PHONE), "sticky");
   assert.equal(getValue(".directory :is(.directory-tools, .directory-search)", "position", low), "static");
+  assert.equal(getValue(".wiki-tabs", "position", low), "static");
+  assert.equal(getValue(".directory", "--below-tabs", low), "var(--sticky-top)");
   assert.equal(getValue(".band-text", "top", low), "calc(var(--sticky-top) + 12px)", "the type of the roles moves up to the header");
 });

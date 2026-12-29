@@ -162,7 +162,7 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
 
 .band-text {
   position: sticky;
-  top: calc(var(--sticky-top) + 84px);
+  top: calc(var(--below-tabs, var(--sticky-top)) + 84px);
   display: grid;
   justify-items: center;
 }
@@ -458,16 +458,26 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
   outline-offset: -3px;
 }
 
-/* 规则速览：上面没有搜索框，色带上的字停在页头下面一点。 */
+/* 规则速览：上面没有搜索框，色带上的字停在标签下面一点。 */
 .rules .band-group + .band-group {
   margin-top: 24px;
 }
 
 .rules .band-text {
-  top: calc(var(--sticky-top) + 12px);
+  top: calc(var(--below-tabs) + 12px);
 }
 
-/* 目录 */
+/* 目录。上面的「角色 / 板子 / 术语 / 规则」（base.css 的 .wiki-tabs）一直吸顶，46 高加一条线；搜索框和色带上的字从它下面算起。
+   没有这四个标签的页面（详情页、自制剧本）没有这个变量。 */
+.directory {
+  --below-tabs: calc(var(--sticky-top) + 47px);
+}
+
+/* 键盘走到的那一行停在搜索框（72 高）下面。平板上筛选折成第二行时，还会挡住一点。 */
+.directory-list :is(a, button) {
+  scroll-margin-top: calc(var(--below-tabs) + 72px);
+}
+
 .directory-search {
   display: flex;
   align-items: center;
@@ -671,7 +681,7 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
 
   .directory-tools {
     position: sticky;
-    top: var(--sticky-top);
+    top: var(--below-tabs);
     z-index: 5;
     display: flex;
     flex-wrap: wrap;
@@ -679,6 +689,7 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
     gap: 8px 16px;
     padding: 14px 0 10px;
     background: var(--paper);
+    box-shadow: 0 -1px var(--paper);
   }
 
   .directory-search {
@@ -767,10 +778,15 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
   }
 }
 
-/* 横着拿的手机：屏幕很矮，搜索和筛选不吸顶。竖着拿时弹出键盘也很矮，那时搜索框要留着，所以宽度从 500 起算。 */
+/* 横着拿的手机：屏幕很矮，标签、搜索和筛选都不吸顶。竖着拿时弹出键盘也很矮，那时搜索框要留着，所以宽度从 500 起算。 */
 @media (min-width: 500px) and (max-height: 500px) {
+  .wiki-tabs,
   .directory :is(.directory-tools, .directory-search) {
     position: static;
+  }
+
+  .directory {
+    --below-tabs: var(--sticky-top);
   }
 
   .band-text {
@@ -791,17 +807,22 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
     clip-path: inset(50%);
   }
 
-  /* 只有搜索框留在最上面，所以这一层不能自己成为一块。 */
+  /* 只有搜索框留在标签下面，筛选要滚走，所以这一层不能自己成为一块。 */
   .directory-tools {
     display: contents;
   }
 
   .directory-search {
     position: sticky;
-    top: 0;
+    top: var(--below-tabs, 0px);
     z-index: 5;
     padding: 12px 8px 10px 16px;
     background: var(--paper);
+  }
+
+  /* 自制剧本的搜索框没有：它上面紧挨着剧本名的下边线，会盖住。 */
+  .directory .directory-search {
+    box-shadow: 0 -1px var(--paper);
   }
 
   .directory-search > :only-child {

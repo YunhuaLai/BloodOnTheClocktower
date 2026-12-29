@@ -118,7 +118,8 @@ function showLoadError(error) {
 }
 
 // Where the reader was on each page of the encyclopedia that they have left, by its address: { top, view }. Going back
-// to a list or to a script shows it as it was, with the filters and what was typed still in `state`.
+// to a list or to a script shows it as it was, with the filters and what was typed still in `state`. So do the tabs
+// 角色 / 板子 / 术语 / 规则, which are always in reach.
 const places = new Map();
 let shownPlace = ""; // the encyclopedia page on screen; "" on other pages
 let scrolledTo = 0; // on that page: on the way back the browser may have moved it already when popstate comes
@@ -133,7 +134,7 @@ function leavePlace() {
 }
 
 // Once an encyclopedia page is drawn; until then the page before stays as it is. returning: by the back or forward
-// button, or by the page's own 返回.
+// button, by the page's own 返回, or by its tab from another tab.
 function enterPlace(returning) {
   shownPlace = getPlaceKey(window.location);
   const place = returning ? places.get(shownPlace) : null;
@@ -402,6 +403,7 @@ async function drawRoute(isCurrentRender, returning) {
 // replace: the new address takes the place of this one, and going back leads to where this one was opened from.
 function navigateTo(url, { returning = false, replace = false } = {}) {
   const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  scrolledTo = window.scrollY; // the event of the last scroll may still be on its way
   if (url !== current && replace) {
     window.history.replaceState(window.history.state, "", url);
   } else if (url !== current) {
@@ -491,7 +493,10 @@ document.addEventListener("click", (event) => {
   }
   // 去登录卡片这类链接：点按时先把键盘叫出来（iOS 不会在异步加载之后再弹），见 keyboard-proxy.js。
   if (link.hasAttribute("data-keyboard")) holdKeyboard();
-  navigateTo(`${url.pathname}${url.search}${takeDirectorySearch(url) ? "" : url.hash}`, { replace: link.hasAttribute("data-replace") });
+  navigateTo(`${url.pathname}${url.search}${takeDirectorySearch(url) ? "" : url.hash}`, {
+    replace: link.hasAttribute("data-replace"),
+    returning: link.matches(".wiki-tabs a:not([aria-current])"), // the tab of the page on screen leads to its top
+  });
 });
 
 // A role's name on a script page: its ability opens right there. The name is also the link to its page.
