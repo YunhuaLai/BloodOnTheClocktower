@@ -15,6 +15,7 @@
 - 导入剧本 JSON 时不再改动库里已有的相克规则（剧本自己的房规除外）：文字不同的列出来给人对照，同一对角色不会多出一条，编号碰巧一样的别的相克也不会顶掉原来的。[#223](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/223)
 - 导入剧本 JSON 时也不再改动库里已有的角色：以前 JSON 里的旧能力会盖掉本站的，没写的提醒和标记会被清空，审核过的角色会被打回重审。现在只补空着的，能力不同的列出来给人对照。[#225](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/225)
 - 导入剧本 JSON 时，别的板子的同名房规不再顶掉原来那条：各个板子各有一条，只跟着自己的文件更新，另建的会列出来。[#226](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/226)
+- 推理接口的测试不再靠计时：电脑忙的时候，`npm run check` 不会再卡在「排队和超时」那条。[#227](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/227)
 
 ## 2026-12-29
 

@@ -2,6 +2,7 @@
 // queue is full, a run times out, the body is too large, or one address asks too often.
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { EventEmitter, once } = require("node:events");
 const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
@@ -14,7 +15,16 @@ const workerPath = path.join(__dirname, "fixtures/deduction/fake-worker.js");
 
 // server.js creates its queue and limiter when it loads, so each test loads a fresh copy.
 async function startServer(t, queueOptions) {
-  deductionQueue.createDeductionQueue = () => createDeductionQueue(queueOptions);
+  const arrivals = new EventEmitter();
+  deductionQueue.createDeductionQueue = () => {
+    const queue = createDeductionQueue(queueOptions);
+    const analyze = (...job) => {
+      const answer = queue.analyze(...job);
+      arrivals.emit("job");
+      return answer;
+    };
+    return { ...queue, analyze };
+  };
   const serverPath = require.resolve("../backend/server.js");
   delete require.cache[serverPath];
   const { server } = require(serverPath);
@@ -28,8 +38,9 @@ async function startServer(t, queueOptions) {
   const { port } = server.address();
   // pieces: the body as buffers, each sent (and received) as a chunk of its own.
   const send = (pathname, body, { signal, pieces } = {}) => new Promise((resolve, reject) => {
+    // A connection of its own: the server closes an idle one after 5 s, which a slow test can take between two requests.
     const request = http.request(
-      { port, host: "127.0.0.1", path: pathname, method: body === undefined ? "GET" : "POST", signal },
+      { port, host: "127.0.0.1", path: pathname, method: body === undefined ? "GET" : "POST", signal, agent: false },
       (response) => {
         const chunks = [];
         response.on("data", (chunk) => chunks.push(chunk));
@@ -45,7 +56,23 @@ async function startServer(t, queueOptions) {
     request.end(body === undefined || pieces ? undefined : JSON.stringify(body));
   });
   send.port = port;
+  // Resolves when the queue has the next analysis. Ask before sending it.
+  send.nextJob = () => once(arrivals, "job");
   return send;
+}
+
+// The timers of exactly this length: calling the result makes the oldest one go off now. On a busy computer
+// no short time is long enough for one step and short enough for another.
+function holdTimers(t, length) {
+  const held = [];
+  const start = global.setTimeout;
+  t.mock.method(global, "setTimeout", (callback, ms, ...args) => {
+    if (ms === length) {
+      held.push(callback);
+    }
+    return start(callback, ms, ...args);
+  });
+  return () => held.shift()();
 }
 
 const URL_PATH = "/api/deduction/analyze";
@@ -94,11 +121,15 @@ test("a game too large for the worker's memory gets an answer in Chinese", async
 });
 
 test("a full queue is 503, a run past the timeout is 504, and other requests are served meanwhile", async (t) => {
-  const send = await startServer(t, { workerPath, maxQueued: 1, runTimeoutMs: 1500 });
+  const runTimeoutMs = 44_000;
+  const passRunTimeout = holdTimers(t, runTimeoutMs);
+  const send = await startServer(t, { workerPath, maxQueued: 1, runTimeoutMs });
+  const running = send.nextJob();
   const hanging = send(URL_PATH, { game: game({ act: "hang" }) });
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  await running;
+  const waiting = send.nextJob();
   const queued = send(URL_PATH, { game: game({ name: "queued" }) });
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  await waiting;
 
   const refused = await send(URL_PATH, { game: game() });
   assert.equal(refused.status, 503);
@@ -106,6 +137,7 @@ test("a full queue is 503, a run past the timeout is 504, and other requests are
   assert.ok(Number(refused.headers["retry-after"]) > 0);
   assert.equal((await send("/api/home")).status, 200);
 
+  passRunTimeout();
   const timedOut = await hanging;
   assert.equal(timedOut.status, 504);
   assert.match(timedOut.body.error, /超时/);
@@ -115,8 +147,9 @@ test("a full queue is 503, a run past the timeout is 504, and other requests are
 test("a client that disconnects gives its place back", async (t) => {
   const send = await startServer(t, { workerPath, maxQueued: 0, runTimeoutMs: 60_000 });
   const leaving = new AbortController();
+  const running = send.nextJob();
   const abandoned = send(URL_PATH, { game: game({ act: "hang" }) }, { signal: leaving.signal });
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  await running;
   assert.equal((await send(URL_PATH, { game: game() })).status, 503);
   leaving.abort();
   await assert.rejects(abandoned);
