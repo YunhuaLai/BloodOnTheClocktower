@@ -8,7 +8,7 @@ roleNames:
   - 召唤师
   - 典狱长
 unresolvedRoleNames: []
-rule: 召唤师可以在第二个夜晚将一名玩家变成典狱长。
+rule: 召唤师可以在第二个夜晚召唤典狱长来替代第三个夜晚的召唤。
 audience: both
 sourceScriptIds: []
 source:

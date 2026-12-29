@@ -8,7 +8,7 @@ roleNames:
   - 维齐尔
   - 调查员
 unresolvedRoleNames: []
-rule: 如果调查员的能力使其得知了维齐尔，则说书人不会告知所有人维齐尔在场。
+rule: 说书人不会宣布维齐尔在场。
 audience: both
 sourceScriptIds: []
 source:

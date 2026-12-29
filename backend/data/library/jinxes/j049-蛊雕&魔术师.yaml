@@ -8,7 +8,7 @@ roleNames:
   - 蛊雕
   - 魔术师
 unresolvedRoleNames: []
-rule: 蛊雕飞行时会越过魔术师。
+rule: 蛊雕会跳过魔术师。
 audience: both
 sourceScriptIds: []
 source:

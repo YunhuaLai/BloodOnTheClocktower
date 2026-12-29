@@ -8,7 +8,7 @@ roleNames:
   - 利维坦
   - 镇长
 unresolvedRoleNames: []
-rule: 如果利维坦在场，镇长存活且第五天没有处决发生，则善良阵营获胜。
+rule: 如果利维坦和镇长在第五天存活且没有处决发生，善良阵营获胜。
 audience: both
 sourceScriptIds: []
 source:

@@ -8,7 +8,7 @@ roleNames:
   - 戏子
   - 无神论者
 unresolvedRoleNames: []
-rule: 无神论者在剧本中时，处决说书人导致的胜负结果不会被反转，无神论者不会因为戏子的能力醉酒。
+rule: 戏子无法反转处决说书人导致的胜负结果。
 audience: both
 sourceScriptIds: []
 source:

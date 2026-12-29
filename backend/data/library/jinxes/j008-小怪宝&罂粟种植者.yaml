@@ -8,7 +8,7 @@ roleNames:
   - 小怪宝
   - 罂粟种植者
 unresolvedRoleNames: []
-rule: 如果罂粟种植者在场，爪牙们不会同时醒来选择照看小怪宝。他们会依次单独被唤醒，直到其中一人选择照看小怪宝。
+rule: 如果小怪宝和罂粟种植者都存活，爪牙们会依次单独被唤醒，直到其中一名玩家选择照看小怪宝。
 audience: both
 sourceScriptIds: []
 source:

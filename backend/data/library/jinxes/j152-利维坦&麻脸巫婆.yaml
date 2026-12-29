@@ -8,7 +8,7 @@ roleNames:
   - 利维坦
   - 麻脸巫婆
 unresolvedRoleNames: []
-rule: 在第五个白天之后，麻脸巫婆无法创造利维坦。
+rule: 利维坦不能在第五天之后加入游戏。
 audience: both
 sourceScriptIds: []
 source:

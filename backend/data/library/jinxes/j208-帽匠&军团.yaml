@@ -8,7 +8,7 @@ roleNames:
   - 帽匠
   - 军团
 unresolvedRoleNames: []
-rule: 如果帽匠死亡时军团在场，则无事发生。如果帽匠死亡时一名邪恶玩家选择变成军团，当前所有邪恶玩家都会一同变成军团。
+rule: 如果帽匠创造了军团，所有邪恶玩家会变成军团。如果军团在场，帽匠失去能力。
 audience: both
 sourceScriptIds: []
 source:

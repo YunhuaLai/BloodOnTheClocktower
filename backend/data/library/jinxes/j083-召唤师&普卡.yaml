@@ -8,7 +8,7 @@ roleNames:
   - 召唤师
   - 普卡
 unresolvedRoleNames: []
-rule: 召唤师可以选择在第二个夜晚将一名玩家变成普卡。
+rule: 召唤师可以在第二个夜晚召唤普卡来替代第三个夜晚的召唤。
 audience: both
 sourceScriptIds: []
 source:

@@ -8,7 +8,7 @@ roleNames:
   - 召唤师
   - 侍臣
 unresolvedRoleNames: []
-rule: 如果存活的召唤师失去能力，说书人会获得召唤师的能力。
+rule: 如果存活的召唤师失去能力，说书人会获得召唤师能力。
 audience: both
 sourceScriptIds: []
 source:

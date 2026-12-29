@@ -8,7 +8,7 @@ roleNames:
   - 哈迪寂亚
   - 主谋
 unresolvedRoleNames: []
-rule: 如果哈迪寂亚死于处决，且主谋存活，当晚哈迪寂亚要选择三名善良玩家：如果他们的选择一致，善良阵营落败。否则，善良阵营获胜。
+rule: 如果哈迪寂亚死于处决，且主谋存活，当晚哈迪寂亚要选择三名善良玩家：如果他们都选择存活，邪恶阵营获胜。否则，善良阵营获胜。
 audience: both
 sourceScriptIds: []
 source:

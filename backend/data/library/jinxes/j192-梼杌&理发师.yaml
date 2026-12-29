@@ -8,7 +8,7 @@ roleNames:
   - 梼杌
   - 理发师
 unresolvedRoleNames: []
-rule: 如果梼杌变成了其他角色，因为梼杌而失去能力的爪牙会立即死亡。
+rule: 如果梼杌的角色发生了交换，因为梼杌失去能力的爪牙依然失去能力。
 audience: both
 sourceScriptIds: []
 source:

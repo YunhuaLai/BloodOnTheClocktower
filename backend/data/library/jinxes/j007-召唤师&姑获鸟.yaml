@@ -8,7 +8,7 @@ roleNames:
   - 召唤师
   - 姑获鸟
 unresolvedRoleNames: []
-rule: 如果召唤师成功召唤了姑获鸟，召唤师会变成一个不在场的爪牙，姑获鸟本局游戏中无法获得爪牙能力。
+rule: 在第三个夜晚后，如果说书人决定让姑获鸟获得召唤师的能力，那么姑获鸟会获得一个不在场的爪牙能力作为替代。
 audience: both
 sourceScriptIds: []
 source:

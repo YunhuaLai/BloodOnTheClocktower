@@ -8,7 +8,7 @@ roleNames:
   - 巡山人
   - 提线木偶
 unresolvedRoleNames: []
-rule: 如果提线木偶抽到了巡山人，也会增加落难少女。
+rule: 如果提线木偶抽到了巡山人，在设置调整阶段会增加落难少女。
 audience: both
 sourceScriptIds: []
 source:
