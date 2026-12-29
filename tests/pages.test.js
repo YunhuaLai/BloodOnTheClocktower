@@ -1032,6 +1032,37 @@ test("back at a page the reader is where they left it; a page opened from a link
   assert.equal(await goTo("/roles/r001"), 200);
 });
 
+test("角色 / 板子 / 术语 / 规则: each tab leads back to where the reader was on it, the tab of the page on screen to its top", async (t) => {
+  const { app, listeners, location, router, state } = await openBrowser(t, { pathname: "/roles" });
+  fillCatalog(state);
+  window.scrollTo = ({ top }) => { window.scrollY = top; };
+  const tap = async (href) => {
+    const [, attributes] = app.innerHTML.match(new RegExp(`<a href="${href}" data-link([^>]*)>`));
+    const link = {
+      href: `${location.origin}${href}`,
+      hasAttribute: () => false,
+      matches: (selector) => selector === ".wiki-tabs a:not([aria-current])" && !attributes.includes("aria-current"),
+    };
+    const target = { closest: (selector) => (selector === "a[data-link]" ? link : null) };
+    listeners.click.forEach((listener) => listener({ target, preventDefault: () => {} }));
+    await settle();
+    return [location.pathname, window.scrollY];
+  };
+  await router.renderRoute();
+  // Set without the event: on a busy phone it comes after the tap.
+  window.scrollY = 900;
+  assert.deepEqual(await tap("/scripts"), ["/scripts", 0], "not opened before");
+  window.scrollY = 300;
+  assert.deepEqual(await tap("/rules"), ["/rules", 0]);
+  window.scrollY = 40;
+  assert.deepEqual(await tap("/roles"), ["/roles", 900]);
+  assert.deepEqual(await tap("/scripts"), ["/scripts", 300]);
+  assert.deepEqual(await tap("/rules"), ["/rules", 40]);
+  assert.deepEqual(await tap("/rules"), ["/rules", 0]);
+  assert.deepEqual(await tap("/roles"), ["/roles", 900]);
+  assert.deepEqual(await tap("/rules"), ["/rules", 0], "where they were last");
+});
+
 test("自制剧本 opens at /scripts#studio, and a shared script at the address it was sent with; not at other pages", async (t) => {
   const { app, location, requests, router, state } = await openBrowser(t, { pathname: "/scripts" });
   const classes = new Set();
@@ -1090,7 +1121,7 @@ test("data-replace: the new address takes the place of the one on screen, so one
   const go = (name) => (entry, title, url) => { steps.push([name, entry, url]); location.pathname = url; };
   Object.assign(window.history, { state: { inside: true }, pushState: go("push"), replaceState: go("replace") });
   const click = async (href, isReplacing) => {
-    const link = { href: `${location.origin}${href}`, hasAttribute: (name) => isReplacing && name === "data-replace" };
+    const link = { href: `${location.origin}${href}`, hasAttribute: (name) => isReplacing && name === "data-replace", matches: () => false };
     const target = { closest: (selector) => (selector === "a[data-link]" ? link : null) };
     listeners.click.forEach((listener) => listener({ target, preventDefault: () => {} }));
     await settle();

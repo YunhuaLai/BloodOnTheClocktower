@@ -77,7 +77,7 @@ export function showMoreRoles(type) {
 }
 
 // 三个目录同一个样子：标签、标题、搜索和筛选，下面是列表。手机上标题和总数只念给读屏软件，标签已经写着这是哪一页；
-// 滚动时只有搜索框留在最上面。count：标题旁边的总数，和 status 里的数是两回事时才写。
+// 滚动时标签和搜索框留在最上面。count：标题旁边的总数，和 status 里的数是两回事时才写。
 function renderDirectory(page, { title, count = "", search, filters = "", status, list }) {
   return `
     ${renderWikiTabs(page)}

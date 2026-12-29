@@ -272,11 +272,18 @@ body.hide-site-chrome .topbar {
   }
 }
 
-/* The three directories of the encyclopedia and its rules (site-nav.js). */
+/* The three directories of the encyclopedia and its rules (site-nav.js). They stay at the top while the list below them
+   scrolls; what sticks there too starts at --below-tabs (catalog.css). The shadow closes the gap to the bar above: a line
+   of 1px is a little less on many screens, and the list would show through. */
 .wiki-tabs {
+  position: sticky;
+  top: var(--sticky-top);
+  z-index: 6;
   display: flex;
   padding: 0 var(--page-gutter);
+  background: var(--paper);
   border-bottom: 1px solid var(--line);
+  box-shadow: 0 -1px var(--paper);
 }
 
 .wiki-tabs a {
