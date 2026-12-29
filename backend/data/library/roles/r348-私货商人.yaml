@@ -3,7 +3,7 @@ englishName: smuggler
 name: 私货商人
 type: fabled
 edition: custom
-image: https://www.bloodstar.xyz/p/C2H43g/chargement-day/40_chargementday.png
+image: https://oss.gstonegames.com/data_file/clocktower/web/icons/bootlegger.png
 flavor: ''
 setup: false
 setupMeta:
@@ -22,15 +22,15 @@ reminders: []
 remindersGlobal: []
 firstNightReminder: ''
 otherNightReminder: ''
-ability: 建议巫师的线索形式为始终有一名善良玩家得知较为具体的线索，以提高军团的不在场威慑力
+ability: 这个剧本包含有自制角色或自制规则。
 abilityData:
   schemaVersion: 2
   generatedFromOfficial: true
   sourceAbility:
     source: role-file
     roleId: r348
-    officialId: 40_chargementday
-    sourceHash: 4d600cf65599d47b633390725ed24e4067514d20
+    officialId: bootlegger
+    sourceHash: 215f1f56f7c93eb6dda0dd36a5934b7136803302
     sourceHashFields:
       - ability
       - type
@@ -42,8 +42,6 @@ abilityData:
   tags:
     - 被动
   termIds:
-    - information
-    - good
     - fabled
   abilityPattern: no_input
   abilitySemantics:
@@ -61,9 +59,9 @@ abilityData:
     review:
       reviewer: claude-opus-5-5
       reviewerKind: ai
-      reviewedAt: '2026-11-23'
-      scope: 常用角色第二批审核（被 ≥30 个剧本收录）
-      note: 现有结构合理，未改动
+      reviewedAt: '2026-12-29'
+      scope: 改回官方原文
+      note: 原来的文字是审判日（s857）的房规，另存为 r4164；各剧本自己的房规写在相克规则里
   abilityMeta:
     pageType: no_input
     phaseTiming: passive
