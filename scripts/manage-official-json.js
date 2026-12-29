@@ -1,17 +1,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { isDeepStrictEqual } = require("node:util");
-const { applyAbilityTermMetadata } = require("./lib/ability-term-metadata");
 const { inferDeductionData } = require("./lib/deduction-profile-inference");
-const { hasHandReviewedAbilityData } = require("./lib/ability-review");
+const { hasHandReviewedAbilityData, makeSourceAbilityHash } = require("./lib/ability-review");
 const { inferSetupMeta } = require("./lib/setup-meta");
-const {
-  carryFieldAliases,
-  hasOnlyGeneratedFields,
-  makeAbilitySemantics,
-  makeRoleAbilityData,
-  makeSourceAbilityData,
-} = require("./lib/ability-generator");
+const { makeRoleAbilityData } = require("./lib/ability-generator");
 const {
   isJinxTeam,
   isSameJinxCharacters,
@@ -19,7 +12,6 @@ const {
   makeJinxConflictKey,
   makeRoleLookup,
   normalizeJinxResolution,
-  normalizeJinxRuleText,
   resolveJinxRoleNames,
   splitJinxRoleNames,
 } = require("./lib/jinx-utils");
@@ -409,46 +401,39 @@ function makeJinxData(existingJinx, officialRole, roleLookup, scriptId) {
   };
 }
 
-function shouldMergeJinxIntoFabled(officialRole) {
-  return MERGED_FABLED_JINX_NAMES.has(officialRole.name);
-}
+// 有些剧本把传奇角色的规则另写成一条同名的相克：先接到同一个文件里那个传奇角色的能力后面，再去对照库里的。
+// 文件里没有这个角色的留在相克里，导入时用库里的同名传奇。
+function joinFabledRules(officialEntries) {
+  const officialRoles = officialEntries.filter((entry) => !isJinxTeam(entry.team)).map((entry) => ({ ...entry }));
+  const officialJinxes = officialEntries.filter((entry) => isJinxTeam(entry.team)).filter((jinx) => {
+    const fabled = MERGED_FABLED_JINX_NAMES.has(jinx.name)
+      ? officialRoles.find((role) => role.name === jinx.name && getOfficialRoleType(role) === "fabled")
+      : null;
+    if (!fabled) {
+      return true;
+    }
 
-function mergeJinxAbilityIntoFabledRole(roles, officialRole, createdRoles) {
-  const entry = roles.find(
-    (roleEntry) =>
-      roleEntry.data?.name === officialRole.name &&
-      roleEntry.data?.type === "fabled",
-  );
+    const ability = String(fabled.ability || "").trim();
+    const rule = String(jinx.ability || "").trim();
+    if (!ability.includes(rule)) {
+      fabled.ability = `${ability}${rule}`;
+    }
+    return false;
+  });
 
-  if (!entry?.data) {
-    return null;
-  }
-
-  const roleData = entry.data;
-  const jinxAbility = String(officialRole.ability || "").trim();
-  // 只补这次导入刚建的角色；库里原来就有的不改，文字不同由导入结果列出来。
-  if (!jinxAbility || String(roleData.ability || "").includes(jinxAbility) || !createdRoles.some(({ id }) => id === roleData.id)) {
-    return entry;
-  }
-
-  roleData.ability = `${String(roleData.ability || "").trim()}${jinxAbility}`;
-  const mergedOfficialRole = {
-    ...officialRole,
-    id: roleData.abilityData?.sourceAbility?.officialId || roleData.englishName || roleData.id,
-    team: TYPE_TO_TEAM[roleData.type] || roleData.type,
-    ability: roleData.ability,
-  };
-  roleData.abilityData = stripEmbeddedAbilityFields(makeRoleAbilityData(roleData, mergedOfficialRole));
-  writeYamlFile(entry.filePath, roleData);
-  return entry;
+  return { officialRoles, officialJinxes };
 }
 
 const DISPLAY_FIELDS = ["edition", "image", "flavor"];
 const REMINDER_FIELDS = ["reminders", "remindersGlobal", "firstNightReminder", "otherNightReminder"];
 
-// 只差标点和空格的不算不同；「*」要算，「每个夜晚*」和「每个夜晚」不是一回事。
+// 只差标点、空格、全角半角的不算不同。「*」和「+1」「-1」「0/1」要算：「每个夜晚*」和「每个夜晚」不是一回事。
+function normalizeRuleText(value) {
+  return stripHtml(value).normalize("NFKC").toLowerCase().replace(/(?![*/-])[\p{P}\s]/gu, "");
+}
+
 function isSameRuleText(left, right) {
-  return normalizeJinxRuleText(left) === normalizeJinxRuleText(right);
+  return normalizeRuleText(left) === normalizeRuleText(right);
 }
 
 // 库里已有的角色是核对过的，剧本 JSON 里常常是旧文字，或者没写提醒：只补库里空着的，别的都不改。
@@ -460,7 +445,18 @@ function keepLibraryRole(existingRole, officialRole) {
     : DISPLAY_FIELDS;
   const filled = fillable.filter((field) => isEmpty(existingRole[field]) && !isEmpty(officialRole[field]));
 
-  return { ...existingRole, ...Object.fromEntries(filled.map((field) => [field, officialRole[field]])) };
+  const roleData = { ...existingRole, ...Object.fromEntries(filled.map((field) => [field, officialRole[field]])) };
+
+  // 提醒也算在能力原文的校验值里，补了就更新它。笔记结构不重新生成：里面有人工标的东西（`told`）。
+  const sourceAbility = existingRole.abilityData?.sourceAbility;
+  if (sourceAbility?.sourceHash === makeSourceAbilityHash(existingRole)) {
+    roleData.abilityData = {
+      ...existingRole.abilityData,
+      sourceAbility: { ...sourceAbility, sourceHash: makeSourceAbilityHash(roleData) },
+    };
+  }
+
+  return roleData;
 }
 
 function makeRoleData(roleId, officialRole) {
@@ -488,77 +484,6 @@ function makeRoleData(roleId, officialRole) {
 function stripEmbeddedAbilityFields(abilityData) {
   const { id, englishName, name, ...rest } = abilityData;
   return rest;
-}
-
-function makeExistingRoleAbilityData(existingAbilityData, roleData, officialRole) {
-  const ability = officialRole.ability || roleData.ability || "";
-  const generatedAbilityData = makeRoleAbilityData(roleData, officialRole);
-  const sourceAbility = makeSourceAbilityData(roleData, officialRole);
-  const sourceChanged =
-    existingAbilityData.sourceAbility?.source === sourceAbility.source &&
-    existingAbilityData.sourceAbility?.sourceHash &&
-    existingAbilityData.sourceAbility.sourceHash !== sourceAbility.sourceHash;
-
-  // Untouched generator output for the old text: generate again from the new text instead of keeping stale fields.
-  if (
-    sourceChanged &&
-    !hasHandReviewedAbilityData(existingAbilityData) &&
-    existingAbilityData.generatedFromOfficial === true &&
-    hasOnlyGeneratedFields(existingAbilityData, ability)
-  ) {
-    // Saved notes use the old keys: renamed fields keep them as aliases.
-    return carryFieldAliases(existingAbilityData, generatedAbilityData);
-  }
-
-  const nextData = {
-    ...existingAbilityData,
-    schemaVersion: Math.max(Number(existingAbilityData.schemaVersion) || 1, 2),
-    generatedFromOfficial: true,
-    sourceAbility,
-  };
-
-  if (sourceChanged && hasHandReviewedAbilityData(existingAbilityData)) {
-    // Keep the hand-checked semantics, fields and review record; only flag the role for re-review.
-    nextData.abilitySemantics = {
-      ...existingAbilityData.abilitySemantics,
-      reviewStatus: "source_changed",
-    };
-    nextData.needsReview = true;
-    nextData.reviewReason = "Official ability text changed after review; re-check semantics and note fields.";
-  } else if (!existingAbilityData.abilitySemantics || sourceChanged) {
-    const abilityMeta = existingAbilityData.abilityMeta || generatedAbilityData.abilityMeta || {};
-    const interactionSchema = existingAbilityData.interactionSchema || generatedAbilityData.interactionSchema || {};
-    const target = interactionSchema.target || generatedAbilityData.interactionSchema.target;
-    const result = interactionSchema.result || generatedAbilityData.interactionSchema.result;
-
-    nextData.abilitySemantics = makeAbilitySemantics({
-      ability,
-      officialRole,
-      roleData,
-      target,
-      result,
-      pageType: abilityMeta.pageType || generatedAbilityData.abilityMeta.pageType,
-      phaseTiming:
-        Object.prototype.hasOwnProperty.call(abilityMeta, "phaseTiming")
-          ? abilityMeta.phaseTiming
-          : generatedAbilityData.abilityMeta.phaseTiming,
-      eventTiming:
-        Object.prototype.hasOwnProperty.call(abilityMeta, "eventTiming")
-          ? abilityMeta.eventTiming
-          : generatedAbilityData.abilityMeta.eventTiming,
-      usagePattern: abilityMeta.usagePattern || generatedAbilityData.abilityMeta.usagePattern,
-      needsReview: sourceChanged || Boolean(existingAbilityData.needsReview ?? generatedAbilityData.needsReview),
-    });
-
-    if (sourceChanged) {
-      nextData.abilitySemantics.reviewStatus = "source_changed";
-      nextData.needsReview = true;
-      nextData.reviewReason =
-        nextData.reviewReason || "Official ability text changed; review semantics and note fields.";
-    }
-  }
-
-  return applyAbilityTermMetadata(nextData, { ...roleData, ability });
 }
 
 function orderRoleIds(officialRoles, roleIdByOfficialRole, fieldName) {
@@ -600,8 +525,7 @@ function appendReviewReason(existingReason, nextReason) {
 
 function importOfficialJson(inputPath) {
   const { meta, roles: officialEntries } = normalizeOfficialInput(inputPath);
-  const officialRoles = officialEntries.filter((role) => !isJinxTeam(role.team));
-  const officialJinxes = officialEntries.filter((role) => isJinxTeam(role.team));
+  const { officialRoles, officialJinxes } = joinFabledRules(officialEntries);
   const scripts = readYamlCollection(SCRIPTS_DIR);
   const roles = readYamlCollection(ROLES_DIR);
   const jinxes = readYamlCollection(JINXES_DIR);
@@ -651,11 +575,11 @@ function importOfficialJson(inputPath) {
 
     roleIdByOfficialRole.set(officialRole, roleId);
 
-    const remindersFilled = existingRole && REMINDER_FIELDS.some((field) => roleData[field] !== existingRole.data[field]);
-    if (roleData.abilityData && !remindersFilled) {
+    if (existingRole?.data.abilityData) {
       if (!isDeepStrictEqual(roleData, existingRole.data)) {
         writeYamlFile(filePath, roleData);
         changed.push(relativeToRoot(filePath));
+        existingRole.data = roleData;
       }
       if (roleData.abilityData.needsReview) {
         reviewRoles.push({ id: roleId, name: officialRole.name });
@@ -663,17 +587,7 @@ function importOfficialJson(inputPath) {
       return;
     }
 
-    const existingAbility = roleData.abilityData
-      ? { id: roleData.id, englishName: roleData.englishName, name: roleData.name, ...roleData.abilityData }
-      : null;
-    const abilityData = existingAbility
-      ? makeExistingRoleAbilityData(existingAbility, roleData, {
-          ...officialRole,
-          id: existingAbility.sourceAbility?.officialId || officialRole.id,
-          ability: roleData.ability,
-          setup: roleData.setup,
-        })
-      : makeRoleAbilityData(roleData, { ...officialRole, ability: roleData.ability });
+    const abilityData = makeRoleAbilityData(roleData, { ...officialRole, ability: roleData.ability });
 
     if (!abilityData.deduction && !hasHandReviewedAbilityData(abilityData)) {
       const deduction = inferDeductionData(abilityData, roleData);
@@ -697,9 +611,7 @@ function importOfficialJson(inputPath) {
     writeYamlFile(filePath, roleData);
     changed.push(relativeToRoot(filePath));
 
-    if (!existingAbility) {
-      createdRoleAbilities.push({ id: roleId, name: officialRole.name });
-    }
+    createdRoleAbilities.push({ id: roleId, name: officialRole.name });
 
     if (abilityData.needsReview) {
       reviewRoles.push({ id: roleId, name: officialRole.name });
@@ -713,15 +625,15 @@ function importOfficialJson(inputPath) {
   }
 
   officialJinxes.forEach((officialRole) => {
-    if (shouldMergeJinxIntoFabled(officialRole)) {
-      const mergedEntry = mergeJinxAbilityIntoFabledRole(roles, officialRole, createdRoles);
-      if (mergedEntry?.filePath) {
-        mergedFabledJinxRoleIds.push(mergedEntry.data.id);
-        if (!normalizeJinxRuleText(mergedEntry.data.ability).includes(normalizeJinxRuleText(officialRole.ability))) {
-          roleTextDifferences.push(makeTextDifference(mergedEntry.data, officialRole, meta.name));
-        }
-        return;
+    const fabledRole = MERGED_FABLED_JINX_NAMES.has(officialRole.name)
+      ? roles.find(({ data }) => data?.name === officialRole.name && data.type === "fabled")
+      : null;
+    if (fabledRole) {
+      mergedFabledJinxRoleIds.push(fabledRole.data.id);
+      if (!normalizeRuleText(fabledRole.data.ability).includes(normalizeRuleText(officialRole.ability))) {
+        roleTextDifferences.push(makeTextDifference(fabledRole.data, officialRole, meta.name));
       }
+      return;
     }
 
     const draft = makeOfficialJinxDraft(officialRole, roleLookup);
@@ -1012,7 +924,7 @@ function groupTextDifferences(items) {
   const groups = new Map();
 
   items.forEach(({ scriptName, ...item }) => {
-    const key = `${item.id}|${item.importedName}|${normalizeJinxRuleText(item.importedText)}`;
+    const key = `${item.id}|${item.importedName}|${normalizeRuleText(item.importedText)}`;
     const group = groups.get(key) || { ...item, scriptNames: [] };
     if (!group.scriptNames.includes(scriptName)) {
       group.scriptNames.push(scriptName);
@@ -1121,5 +1033,4 @@ module.exports = {
   importOfficialJson,
   importOfficialJsonPath,
   exportOfficialJson,
-  makeExistingRoleAbilityData,
 };
