@@ -2,7 +2,7 @@ const { augmentEncyclopedia } = require("../backend/data/catalog");
 const { TEMPLATE_IDS, loadLibraryWithTemplates } = require("../backend/data/library");
 // Set in the entry point below: the deduction core is ESM (frontend/scripts/deduction).
 let validateWorldEffect, validateWorldEffects;
-const { isHouseRule, makeJinxConflictKey } = require("./lib/jinx-utils");
+const { findRepeatedJinxes } = require("./lib/jinx-utils");
 const { hasReviewedSourceDrift, isReviewedAbilityData } = require("./lib/ability-review");
 const { findDemonsWithoutStep } = require("./lib/night-order");
 
@@ -403,8 +403,6 @@ function validateRules(rules, termIds) {
 
 function validateJinxes(jinxes, roleIds, scriptIds) {
   const unresolved = [];
-  const conflictKeyOwners = new Map();
-  const duplicateConflictKeys = [];
 
   jinxes.forEach((jinx) => {
     requireString(jinx, "id", "jinx");
@@ -445,17 +443,9 @@ function validateJinxes(jinxes, roleIds, scriptIds) {
       unresolved.push(label(jinx));
     }
 
-    // 房规各个板子各算各的，文字一样也不算重复；同一个板子里的才算。
-    const ownScripts = isHouseRule(jinx) ? `|${(jinx.sourceScriptIds || []).join("&")}` : "";
-    const conflictKey = makeJinxConflictKey(jinx) && `${makeJinxConflictKey(jinx)}${ownScripts}`;
-    if (conflictKey) {
-      if (conflictKeyOwners.has(conflictKey)) {
-        duplicateConflictKeys.push(`${label(conflictKeyOwners.get(conflictKey))} / ${label(jinx)}`);
-      } else {
-        conflictKeyOwners.set(conflictKey, jinx);
-      }
-    }
   });
+
+  const duplicateConflictKeys = findRepeatedJinxes(jinxes).map((pair) => pair.map(label).join(" / "));
 
   if (unresolved.length) {
     addWarning(

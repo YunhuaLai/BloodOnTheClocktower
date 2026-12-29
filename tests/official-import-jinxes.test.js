@@ -248,7 +248,7 @@ test("another script's house rule by the same name is a rule of its own, and the
     assert.deepEqual(own, HOUSE_RULE);
     assert.deepEqual([other.id, other.name, other.roleIds, other.rule, other.appliesWhen, other.sourceScriptIds], ["j148", HOUSE_RULE.name, ["r071", "r348"], ability, "source", ["s040"]]);
     assert.deepEqual(rest, []);
-    assert.match(output, /已有同名房规，没有改，另建了只给这个板子用的：j148 落难少女&私货商人（已有 j147，s039 的）/);
+    assert.match(output, /同样的角色已有房规，没有改，另建了只给这个板子用的：j148 落难少女&私货商人（已有 j147，s039 的）/);
   }
 });
 
@@ -259,7 +259,8 @@ test("each script's import updates its own house rule and adds no more", (t) => 
   // 改了文字、换了编号、名字倒过来写，都还是自己那一条。
   const again = importScript(workspace, "乙板", [{ id: "5_meta", name: "私货商人&落难少女", ability: "乙板改过的规则。" }]);
   assert.deepEqual(rulesOf(workspace), [["j147", HOUSE_RULE.rule, "source", "s039"], ["j148", "乙板改过的规则。", "source", "s040"]]);
-  assert.doesNotMatch(again, /已有同名房规/);
+  assert.doesNotMatch(again, /另建了/);
+  assert.match(again, /改了这个板子的房规：j148 私货商人&落难少女\n {4}原来：乙板自己的规则。\n {4}现在：乙板改过的规则。\n/);
 
   importScript(workspace, "自己的板", [{ id: "5_meta", name: HOUSE_RULE.name, ability: "自己的板改过的规则。" }]);
   assert.deepEqual(rulesOf(workspace), [["j147", "自己的板改过的规则。", "source", "s039"], ["j148", "乙板改过的规则。", "source", "s040"]]);
@@ -283,9 +284,34 @@ test("an official jinx for the same characters is left alone, and so is a house 
   importScript(withOfficial, "自己的板", [{ id: "5_meta", name: HOUSE_RULE.name, ability: "自己的板改过的规则。" }]);
   assert.deepEqual(rulesOf(withOfficial), [["j010", "官方的规则。", undefined, ""], ["j147", "自己的板改过的规则。", "source", "s039"]]);
 
+  // 文件里官方的旧文字写在前面，也不能把后面那条房规冲掉；和官方文字一样的，不算改过的房规。
+  for (const ability of ["官方的旧规则。", official.rule]) {
+    const both = makeHouseRuleWorkspace(t, [official, HOUSE_RULE]);
+    const result = importScript(both, "自己的板", [{ id: "28_meta", name: HOUSE_RULE.name, ability }, { id: "5_meta", name: HOUSE_RULE.name, ability: HOUSE_RULE.rule }]);
+    assert.deepEqual(rulesOf(both), [["j010", official.rule, undefined, "s039"], ["j147", HOUSE_RULE.rule, "source", "s039"]]);
+    assert.equal(result.includes(`JSON：${ability}`), ability !== official.rule);
+  }
+
+  // 文件里只写了官方那条，编号还和房规一样：房规也不会变成官方的文字。
+  const onlyOfficial = makeHouseRuleWorkspace(t, [official, HOUSE_RULE]);
+  importScript(onlyOfficial, "自己的板", [{ id: HOUSE_RULE.source.officialId, name: HOUSE_RULE.name, ability: official.rule }]);
+  assert.deepEqual(rulesOf(onlyOfficial).map(([id, rule]) => [id, rule]), [["j010", official.rule], ["j147", HOUSE_RULE.rule]]);
+
   // 人手动写成两个板子共用的：一个板子的文件不能替另一个板子改。
   const shared = makeHouseRuleWorkspace(t, [{ ...HOUSE_RULE, sourceScriptIds: ["s039", "s500"] }]);
   const output = importScript(shared, "自己的板", [{ id: "5_meta", name: HOUSE_RULE.name, ability: "自己的板改过的规则。" }]);
   assert.deepEqual(rulesOf(shared), [["j147", HOUSE_RULE.rule, "source", "s039,s500"]]);
   assert.match(output, /JSON：自己的板改过的规则。/);
+});
+
+test("the same text twice is a repeat when one script would show both", () => {
+  const { findRepeatedJinxes } = require("../scripts/lib/jinx-utils");
+  const rule = (id, sourceScriptIds, appliesWhen = "source") => ({ ...HOUSE_RULE, id, sourceScriptIds, appliesWhen });
+  const repeats = (...jinxes) => findRepeatedJinxes(jinxes).map((pair) => pair.map(({ id }) => id).join());
+
+  assert.deepEqual(repeats(rule("a", ["s039"]), rule("b", ["s040"])), []);
+  assert.deepEqual(repeats(rule("a", ["s039"]), { ...rule("b", ["s039"]), rule: "另一条。" }), []);
+  assert.deepEqual(repeats(rule("a", ["s039"]), rule("b", ["s040"]), rule("c", ["s041", "s040"])), ["b,c"]);
+  assert.deepEqual(repeats(rule("a", ["s039"]), rule("b", [], "")), ["a,b"]);
+  assert.deepEqual(repeats(rule("a", [], ""), rule("b", [], "")), ["a,b"]);
 });
