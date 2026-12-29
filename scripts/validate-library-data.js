@@ -2,7 +2,7 @@ const { augmentEncyclopedia } = require("../backend/data/catalog");
 const { TEMPLATE_IDS, loadLibraryWithTemplates } = require("../backend/data/library");
 // Set in the entry point below: the deduction core is ESM (frontend/scripts/deduction).
 let validateWorldEffect, validateWorldEffects;
-const { makeJinxConflictKey } = require("./lib/jinx-utils");
+const { isHouseRule, makeJinxConflictKey } = require("./lib/jinx-utils");
 const { hasReviewedSourceDrift, isReviewedAbilityData } = require("./lib/ability-review");
 const { findDemonsWithoutStep } = require("./lib/night-order");
 
@@ -445,7 +445,9 @@ function validateJinxes(jinxes, roleIds, scriptIds) {
       unresolved.push(label(jinx));
     }
 
-    const conflictKey = makeJinxConflictKey(jinx);
+    // 房规各个板子各算各的，文字一样也不算重复；同一个板子里的才算。
+    const ownScripts = isHouseRule(jinx) ? `|${(jinx.sourceScriptIds || []).join("&")}` : "";
+    const conflictKey = makeJinxConflictKey(jinx) && `${makeJinxConflictKey(jinx)}${ownScripts}`;
     if (conflictKey) {
       if (conflictKeyOwners.has(conflictKey)) {
         duplicateConflictKeys.push(`${label(conflictKeyOwners.get(conflictKey))} / ${label(jinx)}`);

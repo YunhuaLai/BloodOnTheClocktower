@@ -6,6 +6,7 @@ const { hasHandReviewedAbilityData, makeSourceAbilityHash } = require("./lib/abi
 const { inferSetupMeta } = require("./lib/setup-meta");
 const { makeRoleAbilityData } = require("./lib/ability-generator");
 const {
+  isHouseRule,
   isJinxTeam,
   isSameJinxCharacters,
   jinxAppliesToRoleSet,
@@ -302,12 +303,6 @@ function makeScriptId(existingScripts, scriptName) {
   return existing?.data?.id || nextId;
 }
 
-function makeJinxId(existingJinxes, jinxName) {
-  const nextId = nextNumericId(existingJinxes, "j");
-  const existing = existingJinxes.find((entry) => entry.data?.name === jinxName);
-  return existing?.data?.id || nextId;
-}
-
 function makeOfficialJinxDraft(officialRole, roleLookup) {
   const resolved = normalizeJinxResolution(
     resolveJinxRoleNames(splitJinxRoleNames(officialRole.name), roleLookup),
@@ -320,6 +315,19 @@ function makeOfficialJinxDraft(officialRole, roleLookup) {
   };
 }
 
+// 房规各算各的：只看这个板子自己的，而且排在同名的官方相克前面。这个文件里前面一条已经用掉的房规，
+// 文字不同就是另一条，不能再拿来改。
+function getJinxCandidates(jinxes, draft, scriptId, usedHouseRuleIds) {
+  const isOwn = ({ data }) => isHouseRule(data) && (data.sourceScriptIds || []).includes(scriptId);
+  const isFree = ({ data }) => !usedHouseRuleIds.has(data.id) || isSameRuleText(data.rule, draft.rule);
+
+  return [
+    ...jinxes.filter((entry) => isOwn(entry) && isFree(entry)),
+    ...jinxes.filter((entry) => !isHouseRule(entry.data)),
+  ];
+}
+
+// `jinxes` 是 getJinxCandidates 选过的，里面没有别的板子的房规。
 function findJinxEntry(jinxes, officialRole, draft) {
   const conflictKey = makeJinxConflictKey(draft);
   const namesSeveralRoles = splitJinxRoleNames(draft.name).length >= 2;
@@ -334,10 +342,10 @@ function findJinxEntry(jinxes, officialRole, draft) {
       ? jinxes.find((entry) => makeJinxConflictKey(entry.data) === conflictKey)
       : null) ||
     jinxes.find((entry) => entry.data?.name === officialRole.name) ||
-    // 名字的先后不同、文字也不同，还是同一对角色。房规（appliesWhen）只给自己的板子用，不拿来顶替；
+    // 名字的先后不同、文字也不同，还是同一对角色。改能力的（appliesWhen: script）不拿来顶替；
     // 只写了一个角色的多半是剧本自己的说明（「偏轨启示：占星师」），角色一样也可能是两条。
     (namesSeveralRoles
-      ? jinxes.find((entry) => !entry.data?.appliesWhen && isSameJinxCharacters(entry.data, draft))
+      ? jinxes.find(({ data }) => (!data?.appliesWhen || isHouseRule(data)) && isSameJinxCharacters(data, draft))
       : null) ||
     null
   );
@@ -539,6 +547,8 @@ function importOfficialJson(inputPath) {
   const reusedJinxes = [];
   const unresolvedJinxes = [];
   const jinxTextDifferences = [];
+  const createdHouseRules = [];
+  const usedHouseRuleIds = new Set();
   const mergedFabledJinxRoleIds = [];
   const createdRoleAbilities = [];
   const reviewRoles = [];
@@ -637,14 +647,20 @@ function importOfficialJson(inputPath) {
     }
 
     const draft = makeOfficialJinxDraft(officialRole, roleLookup);
-    const existingJinx = findJinxEntry(jinxes, officialRole, draft);
-    const jinxId = existingJinx?.data?.id || makeJinxId(jinxes, officialRole.name);
-    // 写了 appliesWhen 的是剧本自己的房规，跟着剧本的文件走。
-    const keepsLibraryText = Boolean(existingJinx?.data) && !existingJinx.data.appliesWhen;
+    const existingJinx = findJinxEntry(getJinxCandidates(jinxes, draft, scriptId, usedHouseRuleIds), officialRole, draft);
+    const jinxId = existingJinx?.data?.id || nextNumericId(jinxes, "j");
+    // 同一对角色已经有房规（多半是别的板子的）：这一条也当房规，只给这个板子用。
+    const otherHouseRules = existingJinx
+      ? []
+      : jinxes.map(({ data }) => data).filter((data) =>
+          isHouseRule(data) && (data.name === officialRole.name || isSameJinxCharacters(data, draft)));
+    // 写了 appliesWhen 的跟着剧本的文件走；人写成几个板子共用的房规除外，一个板子的文件不能替别的板子改。
+    const isShared = isHouseRule(existingJinx?.data) && existingJinx.data.sourceScriptIds.length > 1;
+    const keepsLibraryText = Boolean(existingJinx?.data) && (!existingJinx.data.appliesWhen || isShared);
     const jinxData = keepsLibraryText
       ? keepLibraryJinx(existingJinx.data, officialRole, draft, scriptId)
       : makeJinxData(
-          existingJinx?.data ? { ...existingJinx.data, id: jinxId } : { id: jinxId },
+          existingJinx?.data || { id: jinxId, ...(otherHouseRules.length ? { appliesWhen: "source" } : {}) },
           officialRole,
           roleLookup,
           scriptId,
@@ -654,8 +670,19 @@ function importOfficialJson(inputPath) {
     if (!existingJinx) {
       jinxes.push({ fileName: path.basename(filePath), filePath, data: jinxData });
       createdJinxes.push({ id: jinxId, name: officialRole.name });
+      if (otherHouseRules.length) {
+        createdHouseRules.push({
+          id: jinxId,
+          name: officialRole.name,
+          others: otherHouseRules.map((data) => ({ id: data.id, scriptIds: data.sourceScriptIds || [] })),
+        });
+      }
     } else {
       reusedJinxes.push({ id: jinxId, name: officialRole.name });
+      existingJinx.data = jinxData;
+    }
+    if (isHouseRule(jinxData)) {
+      usedHouseRuleIds.add(jinxId);
     }
 
     if (keepsLibraryText && draft.rule && !isSameRuleText(draft.rule, jinxData.rule)) {
@@ -739,6 +766,7 @@ function importOfficialJson(inputPath) {
     createdJinxes,
     reusedJinxes,
     unresolvedJinxes,
+    createdHouseRules,
     jinxTextDifferences,
     createdRoleAbilities,
     reviewRoles,
@@ -991,6 +1019,13 @@ function main() {
       if (item.createdJinxes.length) {
         // 逐条写全：旧 JSON 里官方已经删掉的规则，也会当成新的建回来，要人看一眼。
         console.log(`  新建的相克：${formatRoleList(item.createdJinxes, Infinity)}`);
+      }
+      if (item.createdHouseRules.length) {
+        const names = item.createdHouseRules.map((jinx) => {
+          const others = jinx.others.map((other) => `${other.id}，${other.scriptIds.join("、")} 的`);
+          return `${jinx.id} ${jinx.name}（已有 ${others.join("；")}）`;
+        });
+        console.log(`  已有同名房规，没有改，另建了只给这个板子用的：${names.join("、")}`);
       }
       if (item.unresolvedJinxes.length) {
         const names = item.unresolvedJinxes.map((jinx) => `${jinx.id} ${jinx.name}（${jinx.unresolvedRoleNames.join("、")}）`);

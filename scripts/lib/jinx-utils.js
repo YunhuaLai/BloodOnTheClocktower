@@ -167,6 +167,11 @@ function isScriptScopedJinx(jinx) {
   return String(jinx?.appliesWhen || jinx?.scope || "").toLowerCase() === "script";
 }
 
+// 某个板子自己的房规：只在 sourceScriptIds 里的板子显示，各个板子可以有同名的。
+function isHouseRule(jinx) {
+  return jinx?.appliesWhen === "source";
+}
+
 function jinxAppliesToRoleSet(jinx, roleIdSet, { sourceScriptId = "" } = {}) {
   const jinxRoleIds = (jinx?.roleIds || []).filter(Boolean);
   const scriptId = String(sourceScriptId || "").trim();
@@ -179,8 +184,8 @@ function jinxAppliesToRoleSet(jinx, roleIdSet, { sourceScriptId = "" } = {}) {
   const hasSourceMatch =
     scriptId && (jinx?.sourceScriptIds || []).includes(scriptId);
 
-  // 某个板子自己的房规：别的板子有同样的角色也不算。和 frontend/scripts/catalog-helpers.js 一致。
-  if (jinx?.appliesWhen === "source") {
+  // 别的板子有同样的角色也不算。和 frontend/scripts/catalog-helpers.js 一致。
+  if (isHouseRule(jinx)) {
     return Boolean(hasSourceMatch);
   }
 
@@ -189,6 +194,7 @@ function jinxAppliesToRoleSet(jinx, roleIdSet, { sourceScriptId = "" } = {}) {
 
 module.exports = {
   getJinxConflictRoleIds,
+  isHouseRule,
   isJinxTeam,
   isSameJinxCharacters,
   isScriptScopedJinx,
