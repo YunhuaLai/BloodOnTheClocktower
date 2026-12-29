@@ -1,0 +1,18 @@
+id: j409
+kind: jinx
+name: 戏子&麻脸巫婆
+roleIds:
+  - r1191
+  - r076
+roleNames:
+  - 戏子
+  - 麻脸巫婆
+unresolvedRoleNames: []
+rule: 互为克星的角色在同一时间里只能有其中一个角色在场。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

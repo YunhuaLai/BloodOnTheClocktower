@@ -1,0 +1,18 @@
+id: j406
+kind: jinx
+name: 食人族&管家
+roleIds:
+  - r091
+  - r013
+roleNames:
+  - 食人族
+  - 管家
+unresolvedRoleNames: []
+rule: 如果食人族获得了管家的能力，他会得知这一信息。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

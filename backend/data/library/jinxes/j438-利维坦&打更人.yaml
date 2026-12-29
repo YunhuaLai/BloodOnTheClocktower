@@ -1,0 +1,18 @@
+id: j438
+kind: jinx
+name: 利维坦&打更人
+roleIds:
+  - r384
+  - r484
+roleNames:
+  - 利维坦
+  - 打更人
+unresolvedRoleNames: []
+rule: 如果利维坦提名并处决了打更人上个夜晚猜测的其中一名玩家，善良阵营获胜。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

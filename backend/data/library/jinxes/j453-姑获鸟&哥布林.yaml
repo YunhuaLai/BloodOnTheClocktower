@@ -1,0 +1,18 @@
+id: j453
+kind: jinx
+name: 姑获鸟&哥布林
+roleIds:
+  - r635
+  - r641
+roleNames:
+  - 姑获鸟
+  - 哥布林
+unresolvedRoleNames: []
+rule: 姑获鸟无法获得哥布林的能力。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

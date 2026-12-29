@@ -1,0 +1,18 @@
+id: j404
+kind: jinx
+name: 间谍&罂粟种植者
+roleIds:
+  - r018
+  - r066
+roleNames:
+  - 间谍
+  - 罂粟种植者
+unresolvedRoleNames: []
+rule: 如果罂粟种植者拥有能力，间谍无法查看魔典。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

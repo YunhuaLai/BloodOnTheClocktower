@@ -1,0 +1,18 @@
+id: j412
+kind: jinx
+name: 戏子&亡魂
+roleIds:
+  - r1191
+  - r1361
+roleNames:
+  - 戏子
+  - 亡魂
+unresolvedRoleNames: []
+rule: 互为克星的角色在同一时间里只能有其中一个角色在场。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

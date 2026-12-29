@@ -1,0 +1,18 @@
+id: j419
+kind: jinx
+name: 狸猫&教授
+roleIds:
+  - r329
+  - r031
+roleNames:
+  - 狸猫
+  - 教授
+unresolvedRoleNames: []
+rule: 如果狸猫与使用过能力的教授交换角色，新教授仍然失去能力。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

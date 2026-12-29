@@ -1,0 +1,18 @@
+id: j441
+kind: jinx
+name: 梼杌&主谋
+roleIds:
+  - r689
+  - r043
+roleNames:
+  - 梼杌
+  - 主谋
+unresolvedRoleNames: []
+rule: 主谋在梼杌的能力判断中被当作“不具有能力”。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

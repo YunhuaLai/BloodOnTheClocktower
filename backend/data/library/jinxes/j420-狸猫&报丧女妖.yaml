@@ -1,0 +1,18 @@
+id: j420
+kind: jinx
+name: 狸猫&报丧女妖
+roleIds:
+  - r329
+  - r233
+roleNames:
+  - 狸猫
+  - 报丧女妖
+unresolvedRoleNames: []
+rule: 如果狸猫与报丧女妖交换角色，不会触发报丧女妖的能力。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

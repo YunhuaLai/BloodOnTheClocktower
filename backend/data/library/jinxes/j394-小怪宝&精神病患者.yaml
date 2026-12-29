@@ -1,0 +1,18 @@
+id: j394
+kind: jinx
+name: 小怪宝&精神病患者
+roleIds:
+  - r103
+  - r077
+roleNames:
+  - 小怪宝
+  - 精神病患者
+unresolvedRoleNames: []
+rule: 如果精神病患者正照看小怪宝，他会在被处决时死亡。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

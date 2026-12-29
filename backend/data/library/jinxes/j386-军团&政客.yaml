@@ -1,0 +1,18 @@
+id: j386
+kind: jinx
+name: 军团&政客
+roleIds:
+  - r099
+  - r135
+roleNames:
+  - 军团
+  - 政客
+unresolvedRoleNames: []
+rule: 政客可能会被军团当作邪恶玩家。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

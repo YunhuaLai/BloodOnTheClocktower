@@ -1,0 +1,18 @@
+id: j405
+kind: jinx
+name: 维齐尔&戏法师
+roleIds:
+  - r1613
+  - r334
+roleNames:
+  - 维齐尔
+  - 戏法师
+unresolvedRoleNames: []
+rule: 说书人不会宣布维齐尔在场。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

@@ -1,0 +1,18 @@
+id: j429
+kind: jinx
+name: 蛊雕&炼金术士
+roleIds:
+  - r609
+  - r155
+roleNames:
+  - 蛊雕
+  - 炼金术士
+unresolvedRoleNames: []
+rule: 如果炼金术士本应获得蛊雕的能力，那么他不会拥有该能力并改为蛊雕一定在场。每次处决后，存活的炼金术士可以公开猜测一名存活玩家是蛊雕：如果猜对了，恶魔当晚必须选择蛊雕。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

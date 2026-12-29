@@ -1,0 +1,18 @@
+id: j445
+kind: jinx
+name: 梼杌&麻脸巫婆
+roleIds:
+  - r689
+  - r076
+roleNames:
+  - 梼杌
+  - 麻脸巫婆
+unresolvedRoleNames: []
+rule: 如果梼杌变成了其他角色，因为梼杌而失去能力的爪牙会立即死亡。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

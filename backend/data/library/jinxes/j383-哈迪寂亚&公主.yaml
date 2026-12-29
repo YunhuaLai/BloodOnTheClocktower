@@ -1,0 +1,18 @@
+id: j383
+kind: jinx
+name: 哈迪寂亚&公主
+roleIds:
+  - r081
+  - r106
+roleNames:
+  - 哈迪寂亚
+  - 公主
+unresolvedRoleNames: []
+rule: 如果公主在首个白天提名并处决了一名玩家，没有人会因为哈迪寂亚而死亡。（公主与哈迪寂亚角色互动结果本应如此，此条仅作说明）
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''
