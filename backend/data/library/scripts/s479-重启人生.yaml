@@ -1,7 +1,7 @@
 id: s479
 englishName: item
 name: 重启人生
-status: draft
+status: published
 en: 重启人生
 author: 靶子
 logo: https://i.postimg.cc/mrYVdX1H/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 死了的人可能看着还活着，死人也可能真的活过来。
 image: https://i.postimg.cc/mrYVdX1H/image.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 画皮首夜让一个人死亡，别人却以为他还活着，他下一次死亡时会重生。教授能救活一名镇民，沙巴洛斯也可能让上一晚的死者复活。逆臣和首夜选的人绑在一起，谁先被处决，另一个就变成邪恶。打更人猜中首个死者离自己多远，当晚其他人都不会死。
   bestFor: []
   playStyle: []
   storytellerNotes: []

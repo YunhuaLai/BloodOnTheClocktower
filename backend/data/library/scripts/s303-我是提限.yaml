@@ -1,7 +1,7 @@
 id: s303
 englishName: item
 name: 我是提限
-status: draft
+status: published
 en: 我是提限
 author: 刘中奇
 logo: https://www.helloimg.com/i/2024/12/07/675346a06d17a.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 有几个外来者，限就让全体镇民在第几夜中毒。
 image: https://www.helloimg.com/i/2024/12/07/675346a06d17a.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 限在场时外来者数量不定，数清外来者才知道哪一夜的信息不能用；酒保还会让一名好人邻座醉酒，死了也一样。暴君每晚选的人数不能和上一晚的死亡人数相同，典狱长要看白天处决了谁，从死亡人数可以倒推是哪个恶魔。刀客得知一个在场的爪牙角色，找对人就能当场杀死。
   bestFor: []
   playStyle: []
   storytellerNotes: []

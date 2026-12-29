@@ -1,4 +1,4 @@
-// 已上架板子的配图存在本站（frontend/assets/scripts/），草稿板子的多数是外部图床的链接，常常失效（证书过期、图被删、图床下线）。
+// 最早上架的 64 个板子配图存在本站（frontend/assets/scripts/），后来上架的和草稿多数是外部图床的链接，常常失效（证书过期、图被删、图床下线）。
 // 打不开的，以及没有配图的板子，统一换成一块写着板名首字的色块，大小和图片一样，不留浏览器的裂图图标。
 // renderScriptImage 只拼 HTML（服务端直出详情页也用它）；在浏览器里换图的是 watchScriptImages。角色的图标也在这里。
 import { escapeHtml } from "./utils.js";

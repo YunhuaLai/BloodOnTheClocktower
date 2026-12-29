@@ -1,7 +1,7 @@
 id: s501
 englishName: item
 name: 孤军统帅
-status: draft
+status: published
 en: 孤军统帅
 author: Kole寂殇
 logo: https://s2.loli.net/2025/06/15/7lhWcmDVfg5zF4i.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 国王没有唱诗男孩护着，恶魔又从一开始就认得他。
 image: https://s2.loli.net/2025/06/15/7lhWcmDVfg5zF4i.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 恶魔知道谁是国王，这里没有唱诗男孩，杀他不用付代价；他要等死人不少于活人，才能每晚得知一个存活的角色。沙巴洛斯一晚选两个人，人数降得快；半兽人选中好人会杀死他，但当晚恶魔就不再造成死亡。史官在白天有人被处决后得知还剩几名镇民，将军得知哪边占优。
   bestFor: []
   playStyle: []
   storytellerNotes: []

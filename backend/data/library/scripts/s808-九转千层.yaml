@@ -1,7 +1,7 @@
 id: s808
 englishName: item
 name: 九转千层
-status: draft
+status: published
 en: 九转千层
 author: Henrik
 logo: https://i.postimg.cc/667DdX7M/LOGO-copy.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 告密者让爪牙首夜就有三个伪装，撒起谎来更有底气。
 image: https://i.postimg.cc/667DdX7M/LOGO-copy.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 告密者在场时，爪牙首夜会得知三个伪装，对质不容易拆穿他们。灵言师等着好人说出关键词，洗脑师逼人扮演别的角色，女巫选中的人一提名就死。旅行者配了五个：黑帮每天能在一名邻座同意下杀死另一名邻座，法官能让一次提名直接处决或作废。
   bestFor: []
   playStyle: []
   storytellerNotes: []

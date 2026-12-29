@@ -1,7 +1,7 @@
 id: s340
 englishName: item
 name: 无限恩赐
-status: draft
+status: published
 en: 无限恩赐
 author: TPX
 logo: https://www.helloimg.com/i/2024/12/07/67533bb757c40.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 官方剧本
 mood: ''
-text: ''
+text: 数清外来者有几个，就知道限会在哪一夜毒倒全体镇民。
 image: https://www.helloimg.com/i/2024/12/07/67533bb757c40.png
 tags:
   - 官方剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 限在场时外来者可以是任意数量，有几个就在第几夜让全体镇民中毒，图书管理员和自报的外来者都能帮着数。科学怪人让恶魔拥有一个不在场善良角色的能力，夜里的怪事可能是恶魔借来的。瘟疫医生死后，说书人会得到一个爪牙能力。
   bestFor: []
   playStyle: []
   storytellerNotes: []

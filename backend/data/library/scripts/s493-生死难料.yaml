@@ -1,22 +1,22 @@
 id: s493
 englishName: item
-name: 生死难料-芝士薯条
-status: draft
+name: 生死难料
+status: published
 en: 生死难料-芝士薯条
 author: 芝士薯条
 logo: https://img.picui.cn/free/2025/03/12/67d06cc91464a.png
-description: 生死难料
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 生死难料
+text: 谁真的死了很难说：有人死了像活着，僵怖活着却像死了。
 image: https://img.picui.cn/free/2025/03/12/67d06cc91464a.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 生死难料
+  overview: 赶尸人邻近的镇民第一次死亡时仍被当作活着，画皮首夜杀的人也看不出来；僵怖第一次死亡后却还活着。水手不会死，俑匠在死者里没有邪恶玩家时只会死于处决，和平主义者可能让被处决的好人活下来。主谋在场时，处决恶魔后还要再过一天。
   bestFor: []
   playStyle: []
   storytellerNotes: []

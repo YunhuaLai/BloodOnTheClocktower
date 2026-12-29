@@ -1,7 +1,7 @@
 id: s583
 englishName: item
 name: 光阴似箭
-status: draft
+status: published
 en: 光阴似箭
 author: Delta
 logo: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/1/15/rfsch7cswrmejfrn906ia1ws76mpwkv.png
@@ -10,14 +10,14 @@ townsfolkName: 镇民
 additional: []
 level: 官方推荐自定义剧本
 mood: ''
-text: ''
+text: 巫师向说书人许一个愿，成真时可能留下代价和线索。
 image: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/1/15/rfsch7cswrmejfrn906ia1ws76mpwkv.png
 tags:
   - 官方推荐
   - 自定义剧本
 sourceUrl: https://bloodontheclocktower.com/pages/custom-scripts
 detail:
-  overview: ''
+  overview: 巫师一局能许一次愿，愿望实现时可能带来代价和线索，出了怪事先想想是不是他。公主在首个白天提名并处决一个人，当晚恶魔就不会造成死亡；工程师能换掉恶魔或所有爪牙。精神病患者每个白天能杀一个人，处决炸弹人会让除三个人外的所有人死亡，节奏很快。
   bestFor: []
   playStyle: []
   storytellerNotes: []

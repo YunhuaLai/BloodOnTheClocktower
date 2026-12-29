@@ -1,7 +1,7 @@
 id: s682
 englishName: item
 name: 烟雨赋
-status: draft
+status: published
 en: 烟雨赋
 author: 苏通染
 logo: https://i.postimg.cc/wvJWK6tz/LOGO.png
@@ -10,13 +10,13 @@ townsfolkName: 村民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/wvJWK6tz/LOGO.png
+text: 谁死了、谁是坏人，都可能被赶尸人、画皮和蛊雕遮住。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 赶尸人和画皮让死去的人看起来还活着，蛊雕让一名好人中毒，还让其他好人以为他是蛊雕。阎罗首夜看魔典，定下第三夜必死的人，每晚死的是上一晚选中的；穷奇让外来者都可能被当成邪恶玩家。驿使每天能公开说一个角色，当晚得知他在不在场。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -1,7 +1,7 @@
 id: s399
 englishName: item
 name: 不精独乐·天
-status: draft
+status: published
 en: 不精独乐·天
 author: 贾卡jaques
 logo: https://i.postimg.cc/4dD6msJQ/LOGO.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 典狱长盯着处决，暴君盯着死亡人数，夜里的规律可以推。
 image: https://i.postimg.cc/4dD6msJQ/LOGO.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 典狱长每晚选至多三个人，第二天处决了其中一个，上次选中的其他人当晚就死；暴君每晚选的人数不能和上一晚的死亡人数相同。知府每晚得知白天有没有镇民以外的人死亡。入殓师提名恶魔并处决成功，自己会变成恶魔，谁来提名要先商量。
   bestFor: []
   playStyle: []
   storytellerNotes: []

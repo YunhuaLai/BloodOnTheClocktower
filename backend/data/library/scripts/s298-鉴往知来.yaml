@@ -1,7 +1,7 @@
 id: s298
 englishName: item
 name: 鉴往知来
-status: draft
+status: published
 en: 鉴往知来
 author: 钟楼剧本博物馆
 logo: https://www.helloimg.com/i/2025/01/01/6775438bddde4.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 邪恶玩家可能全部坐在一起，夜里死人也可能是半兽人做的。
 image: https://www.helloimg.com/i/2025/01/01/6775438bddde4.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 堤丰之首在场时，邪恶玩家全部相邻，恶魔坐在正中。半兽人每晚选一个人，选中好人就杀死他，当晚恶魔便不再造成死亡。摆渡人让死者在最后一天重新拿到投票标记；圣洁之魂限制邪恶玩家最多比开局多一个，方古的转化也算在内。
   bestFor: []
   playStyle: []
   storytellerNotes: []

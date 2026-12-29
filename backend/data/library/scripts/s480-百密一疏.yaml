@@ -1,7 +1,7 @@
 id: s480
 englishName: item
 name: 百密一疏
-status: draft
+status: published
 en: 百密一疏
 author: 兰斯洛特
 logo: https://postimg.cc/xXTvktX4
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 处决恶魔后先别庆祝，主谋还能再拖一夜一天。
 image: https://postimg.cc/xXTvktX4
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 主谋在场时，处决恶魔后要再过一夜一天，那天被处决的人所在的阵营落败。梼杌杀死外来者后当晚能再杀一次，方古杀死外来者会换人当恶魔，两者都会多一个外来者。赏金猎人得知一名邪恶玩家，代价是有一名镇民变成邪恶。
   bestFor: []
   playStyle: []
   storytellerNotes: []
@@ -53,7 +53,6 @@ fabledIds:
 nightOrder:
   first:
     - r059
-    - r689
     - r1250
     - r101
     - r103

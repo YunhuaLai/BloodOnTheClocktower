@@ -1,7 +1,7 @@
 id: s852
 englishName: item
 name: 蛮熊搬家
-status: draft
+status: published
 en: 蛮熊搬家
 author: 蓝铃兰
 logo: https://s2.loli.net/2025/06/05/pDzXHQguxsVchAv.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 熊孩子每晚都要让一个镇民角色的信息出错。
 image: https://s2.loli.net/2025/06/05/pDzXHQguxsVchAv.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 熊孩子是镇民，却每晚都得选一个镇民角色，让他们给出错误信息；店小二认识两名好人，其中一人一直醉着。暴风捕手让说书人开局宣布一个善良角色，他在场就只能死于处决，但邪恶玩家都知道他是谁。旅行者往生者没有阵营，还原魔典就获胜。
   bestFor: []
   playStyle: []
   storytellerNotes: []

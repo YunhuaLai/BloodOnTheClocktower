@@ -1,7 +1,7 @@
 id: s363
 englishName: item
 name: 疯狂科研
-status: draft
+status: published
 en: 疯狂科研
 author: Foxx
 logo: https://postimg.cc/hht71GPX
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 死人能活过来：教授救镇民，沙巴洛斯也可能吐出一个。
 image: https://postimg.cc/hht71GPX
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 教授一局能救活一名死去的镇民，沙巴洛斯上一晚选过的死者也可能复活，旅行者集骨者还能让死者暂时找回能力。炼金术士是好人却有爪牙能力。旅行者配了五个：主教在场时只有说书人能提名，法官能让一次提名直接处决或作废。
   bestFor: []
   playStyle: []
   storytellerNotes: []

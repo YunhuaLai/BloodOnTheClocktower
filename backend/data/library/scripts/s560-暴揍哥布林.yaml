@@ -1,7 +1,7 @@
 id: s560
 englishName: item
 name: 暴揍哥布林
-status: draft
+status: published
 en: 暴揍哥布林
 author: 太一
 logo: https://i.postimg.cc/SQHM7r7n/LOGO.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/SQHM7r7n/LOGO.png
+text: 有人自称哥布林时，处决他可能直接输掉。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 哥布林被提名后声明身份，当天又被处决，邪恶就获胜，别人也可能拿这句话来挡提名。涡流在场时每天都必须处决一个人，两头为难。戏法师每天公开猜爪牙和恶魔，猜对善良获胜；杂耍艺人在首个白天最多猜五次角色，当晚得知猜对几个。
   bestFor: []
   playStyle: []
   storytellerNotes: []

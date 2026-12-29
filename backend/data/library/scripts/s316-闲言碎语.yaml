@@ -1,7 +1,7 @@
 id: s316
 englishName: item
 name: 闲言碎语
-status: draft
+status: published
 en: 闲言碎语
 author: SUI染钟楼剧本制作组
 logo: https://i.postimg.cc/14xZQSZv/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/14xZQSZv/image.png
+text: 提名和投票都留下线索：卖花女孩和城镇公告员盯着邪恶玩家。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 卖花女孩得知恶魔今天投没投票，城镇公告员得知爪牙有没有提名；狂热者在至少五人存活时必须每次都投票，别因此怀疑他。戏法师每天能公开猜一次爪牙和恶魔，猜对就赢，哥布林则等着被处决。处决一名爪牙后，吟游诗人会让其他人都醉到第二天黄昏。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -1,7 +1,7 @@
 id: s510
 englishName: item
 name: 于无声处·听惊雷
-status: draft
+status: published
 en: 于无声处·听惊雷
 author: 张顺风
 logo: https://free.picui.cn/free/2025/12/03/6930231f3dcd5.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 镇民的信息可能集体出错，来源有涡流、混沌和限。
 image: https://free.picui.cn/free/2025/12/03/6930231f3dcd5.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 涡流在场时镇民的信息一直是错的；混沌杀死邻座的镇民，善良玩家中毒到下个黄昏；限只在某一夜让全体镇民中毒，第几夜就看开局有几个外来者；吟游诗人在爪牙被处决后，也会让其他人醉到第二天黄昏。对照出错的时间，就能分清是哪一种。
   bestFor: []
   playStyle: []
   storytellerNotes: []

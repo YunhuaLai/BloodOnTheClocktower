@@ -1,7 +1,7 @@
 id: s486
 englishName: item
 name: 光阴副本
-status: draft
+status: published
 en: 光阴副本
 author: 弦舞
 logo: https://img.picui.cn/free/2025/04/06/67f17bb582912.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 日子要算准：方士、限、召唤师都在特定的夜晚起作用。
 image: https://img.picui.cn/free/2025/04/06/67f17bb582912.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 方士首夜选一个数字，到那一夜得知同样数量的在场角色；限在等于外来者数量的那一夜让全体镇民中毒；召唤师第三夜才让恶魔出现。混沌杀死邻座的镇民，善良玩家又会全体中毒到下个黄昏。史官在白天有人被处决后，得知还有几名镇民活着。
   bestFor: []
   playStyle: []
   storytellerNotes: []

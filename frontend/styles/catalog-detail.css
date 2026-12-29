@@ -492,6 +492,13 @@ html:has(.sheet-viewer[open]) {
   object-fit: contain;
 }
 
+/* 外站的图多数是剧名，和目录里一样整个显示，垫剧名图的底。 */
+img.detail-image[src^="http"] {
+  padding: 16px;
+  object-fit: contain;
+  background: var(--art-plate);
+}
+
 /* 屏幕上下被固定的几条占掉多少（宽屏是页头，手机上是标签、按钮和底部导航）：键盘走到的条目、刚展开的能力
    （redraw-in-place.js）停在它们之间。 */
 html:has(.script-page) {

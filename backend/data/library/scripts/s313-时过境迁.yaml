@@ -1,7 +1,7 @@
 id: s313
 englishName: item
 name: 时过境迁
-status: draft
+status: published
 en: 时过境迁
 author: 清清Jungle
 logo: https://www.helloimg.com/i/2024/10/23/67191ba39e23a.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 三种恶魔都会让人中毒，位置和时间各不相同。
 image: https://www.helloimg.com/i/2024/10/23/67191ba39e23a.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 普卡每晚毒一个人，下一晚他就死；诺-达鲺毒最近的两名镇民；痢蛭整局毒着首夜选中的那一个。杂技演员选中醉酒或中毒的人自己会死，反过来也能帮忙找毒。狐媚娘被处决后，首夜被他选中的人会变成邪恶，那个人事先知道狐媚娘在场。
   bestFor: []
   playStyle: []
   storytellerNotes: []

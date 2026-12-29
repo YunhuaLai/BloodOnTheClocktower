@@ -1,7 +1,7 @@
 id: s358
 englishName: item
 name: 刺杀金牛座
-status: draft
+status: published
 en: 刺杀金牛座
 author: Etreides
 logo: https://i.postimg.cc/hPf8LJy8/d9b6ea94a1e85abb215e6761642d781e44902471-png-1192w.avif
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/hPf8LJy8/d9b6ea94a1e85abb215e6761642d781e44902471-png-1192w.avif
+text: 厨师的数字可能很大：堤丰之首让邪恶玩家全部坐在一起。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 堤丰之首在场时邪恶玩家全部相邻，恶魔在正中，还会多一个爪牙，厨师和共情者的信息就很有用。涡流在场时这些信息反而全错，白天没人被处决邪恶还会获胜。召唤师在场则开局没有恶魔，第三夜才选人变成恶魔。
   bestFor: []
   playStyle: []
   storytellerNotes: []

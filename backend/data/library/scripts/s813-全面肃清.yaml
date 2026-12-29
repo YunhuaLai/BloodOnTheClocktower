@@ -1,7 +1,7 @@
 id: s813
 englishName: item
 name: 全面肃清
-status: draft
+status: published
 en: 全面肃清
 author: Soup
 logo: https://oss.gstonegames.com/data_file/clocktower/upload/1689597974_197011_913.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 说书人开局宣布一个善良角色，他在场就只能死于处决。
 image: https://oss.gstonegames.com/data_file/clocktower/upload/1689597974_197011_913.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 暴风捕手让说书人开局宣布一个善良角色：他在场的话只能死于处决，但邪恶玩家都知道他是谁。小怪宝每晚由爪牙决定谁来照看，方古杀死外来者会换人当恶魔，红唇女郎在至少五人存活时能接任死去的恶魔，昨天认准的人今天未必还是恶魔。
   bestFor: []
   playStyle: []
   storytellerNotes: []

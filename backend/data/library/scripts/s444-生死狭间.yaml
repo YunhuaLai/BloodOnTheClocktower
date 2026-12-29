@@ -1,7 +1,7 @@
 id: s444
 englishName: item
 name: 生死狭间
-status: draft
+status: published
 en: 生死狭间
 author: 猫棉
 logo: https://i.postimg.cc/SRJWPcf5/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/SRJWPcf5/image.png
+text: 看着活着的人可能早就死了：赶尸人会瞒住身边的死者。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 赶尸人邻近的两名镇民第一次死亡时，仍会被当作活着。梼杌杀死外来者后当晚能再杀一次，穷奇让外来者都可能被当成邪恶玩家，外来者在这里特别危险。狐媚娘被处决后，首夜被他选中的人会变成邪恶；提名养蛊人的人当晚就死。
   bestFor: []
   playStyle: []
   storytellerNotes: []
@@ -52,7 +52,6 @@ fabledIds: []
 nightOrder:
   first:
     - r059
-    - r689
     - r820
     - r103
     - r040

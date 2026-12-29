@@ -1,7 +1,7 @@
 id: s203
 englishName: item
 name: 劳资蜀道山
-status: draft
+status: published
 en: 劳资蜀道山
 author: 墨兰花开
 logo: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/f/f2/0x3upr8p8o0taot0jp8qdcev1ilc9dc.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 镇民集体出错，可能是限的那一夜，也可能一直都是涡流。
 image: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/f/f2/0x3upr8p8o0taot0jp8qdcev1ilc9dc.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 限在场时外来者数量不定，有几个外来者，全体镇民就在第几夜中毒；涡流在场则镇民的信息一直是错的。寡妇首夜看过魔典还会毒一个人，但有一名善良玩家知道他在场。信息对不上时，要分清是哪一种。
   bestFor: []
   playStyle: []
   storytellerNotes: []

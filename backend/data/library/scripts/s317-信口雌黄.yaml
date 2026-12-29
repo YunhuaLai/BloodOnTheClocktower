@@ -1,7 +1,7 @@
 id: s317
 englishName: item
 name: 信口雌黄
-status: draft
+status: published
 en: 信口雌黄
 author: 努力努力
 logo: https://i.postimg.cc/3NHJVjtH/Title.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/3NHJVjtH/Title.png
+text: 话不能乱说：造谣者说中了会死人，牙噶巴卜说暗号也可能死人。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 造谣者每天公开说一句话，说对了当晚就多死一个人；牙噶巴卜每次公开说出秘密短语，当天也可能死人。奥赫按角色杀人，报出真身份等于给他指路。半兽人选中好人会杀死他，但当晚恶魔就不再造成死亡，夜里的死者要分清是谁做的。
   bestFor: []
   playStyle: []
   storytellerNotes: []

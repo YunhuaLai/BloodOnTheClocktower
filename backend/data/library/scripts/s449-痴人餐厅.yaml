@@ -1,7 +1,7 @@
 id: s449
 englishName: item
 name: 痴人餐厅
-status: draft
+status: published
 en: 痴人餐厅
 author: 苏通染
 logo: https://i.postimg.cc/FRhr33Q7/image.jpg
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 可能过半的人都是恶魔，也可能一个邪恶玩家都没有。
 image: https://i.postimg.cc/FRhr33Q7/image.jpg
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 军团在场时半数以上的玩家是军团；无神论者在场时没有邪恶角色，处决说书人善良就获胜，两种局要分清。异教领袖每晚跟着邻座换阵营，还可以提议全员入教，所有善良玩家都同意，他的阵营就赢。精神病患者每个白天能公开杀一个人。
   bestFor: []
   playStyle: []
   storytellerNotes: []

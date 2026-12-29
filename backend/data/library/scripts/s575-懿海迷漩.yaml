@@ -1,7 +1,7 @@
 id: s575
 englishName: item
 name: 懿海迷漩
-status: draft
+status: published
 en: 懿海迷漩
 author: fbb
 logo: https://s2.loli.net/2025/06/26/4qbdRhWuHzCYGSE.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 醉酒和中毒的来源特别多，咖啡师能让一个人恢复正常。
 image: https://s2.loli.net/2025/06/26/4qbdRhWuHzCYGSE.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 涡流让镇民信息全错，诺-达鲺毒邻近的镇民，痢蛭和寡妇各毒一个人，水手、解谜大师又会带来醉酒。数学家每晚得知有几个人的能力没有正常生效；旅行者咖啡师能让一个人不受醉酒和中毒影响。舞蛇人、理发师和麻脸巫婆会让角色中途换手。
   bestFor: []
   playStyle: []
   storytellerNotes: []

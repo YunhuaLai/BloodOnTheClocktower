@@ -1,7 +1,7 @@
 id: s357
 englishName: item
 name: 瓷牛商会
-status: draft
+status: published
 en: 瓷牛商会
 author: autumn
 logo: https://i.postimg.cc/ZK28VT2G/da4320444903b0f85e2f44ccbe24c32a44902471-png-1192w.avif
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/ZK28VT2G/da4320444903b0f85e2f44ccbe24c32a44902471-png-1192w.avif
+text: 好人不容易死：弄臣、茶艺师、旅店老板、和平主义者都在。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 弄臣第一次不会死，茶艺师保护两名善良邻座，旅店老板每晚保两个人，和平主义者让被处决的好人可能活下来；魔鬼代言人也能保人，被处决没死不等于是好人。堤丰之首在场时，邪恶玩家全部坐在一起，恶魔在正中。
   bestFor: []
   playStyle: []
   storytellerNotes: []

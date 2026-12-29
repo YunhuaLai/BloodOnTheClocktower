@@ -1,7 +1,7 @@
 id: s585
 englishName: item
 name: 只若初见
-status: draft
+status: published
 en: 只若初见
 author: 海雾和他最棒的玩家们
 logo: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/9/93/ntit068wyrpfdoc2up812h83fw4w0ff.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 公主首日提名并处决一个人，当晚恶魔就不会造成死亡。
 image: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/9/93/ntit068wyrpfdoc2up812h83fw4w0ff.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 公主在首个白天提名并处决一个人，当晚恶魔就不会造成死亡，等于拿第一次处决换一晚平安。恶魔是小恶魔或痢蛭，痢蛭要宿主死了才死。限在场时外来者数量不定，有几个就在第几夜让全体镇民中毒；食人魔首夜选谁，就悄悄变成谁的阵营。
   bestFor: []
   playStyle: []
   storytellerNotes: []

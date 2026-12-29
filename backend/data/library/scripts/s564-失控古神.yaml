@@ -1,7 +1,7 @@
 id: s564
 englishName: item
 name: 失控古神
-status: draft
+status: published
 en: 失控古神
 author: 热心
 logo: https://www.helloimg.com/i/2024/11/07/672cdeef099e5.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 胜负条件处处能变：异端分子、恐惧之灵、圣徒和无神论者。
 image: https://www.helloimg.com/i/2024/11/07/672cdeef099e5.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 异端分子把胜负对调；恐惧之灵提名自己选中的人并处决成功，那人的阵营落败；处决圣徒，善良落败；无神论者在场则没有邪恶角色，处决说书人善良就赢。恶魔里的涡流让镇民信息全错，痢蛭要宿主死了才死。每一次处决都要先想后果。
   bestFor: []
   playStyle: []
   storytellerNotes: []

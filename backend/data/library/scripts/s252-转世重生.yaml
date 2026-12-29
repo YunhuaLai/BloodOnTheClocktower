@@ -1,7 +1,7 @@
 id: s252
 englishName: item
 name: 转世重生
-status: draft
+status: published
 en: 转世重生
 author: 努力努力
 logo: https://i.postimg.cc/4dd2Jfwr/LOGO.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/4dd2Jfwr/LOGO.png
+text: 身份和阵营会中途改变，也可能根本没有邪恶玩家。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 恶魔只有方古，他第一次杀死外来者时，那名外来者会变成新的方古，他自己死去。舞蛇人选中恶魔就和他互换角色和阵营；狐媚娘被处决后，首夜选中的人会变成邪恶；农夫夜里死亡会有人接替。无神论者在场时没有邪恶角色，处决说书人善良就获胜。
   bestFor: []
   playStyle: []
   storytellerNotes: []

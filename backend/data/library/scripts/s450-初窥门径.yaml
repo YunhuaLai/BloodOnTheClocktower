@@ -1,7 +1,7 @@
 id: s450
 englishName: item
 name: 初窥门径
-status: draft
+status: published
 en: 初窥门径
 author: 追命丶
 logo: https://www.helloimg.com/i/2025/01/08/677e7b9e68841.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 大半是《暗流涌动》的角色，加进卡扎力、科学怪人和戏法师。
 image: https://www.helloimg.com/i/2025/01/08/677e7b9e68841.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 玩过《暗流涌动》就能很快上手，新东西集中在几处：卡扎力开局自己决定谁当什么爪牙，科学怪人让恶魔多一个善良角色的能力，炼金术士是镇民却有爪牙能力。戏法师每天公开猜一次爪牙和恶魔，猜对善良就获胜；报丧女妖被恶魔杀死后每次能投两票。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -1,7 +1,7 @@
 id: s308
 englishName: item
 name: 沸反盈天
-status: draft
+status: published
 en: 沸反盈天
 author: Richard Black
 logo: https://i.postimg.cc/qB5qMZrb/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 白天就会死人：精神病患者、女巫、魔像都能在处决之外杀人。
 image: https://i.postimg.cc/qB5qMZrb/image.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 精神病患者每个白天可以公开杀一个人，被处决时还要和提名者猜拳；被女巫选中的人一提名就死，魔像提名的不是恶魔，对方也会死。白天死过人，僵怖当晚就不会出手，所以死亡的时间也是线索。赏金猎人在场时，有一名镇民是邪恶的。
   bestFor: []
   playStyle: []
   storytellerNotes: []

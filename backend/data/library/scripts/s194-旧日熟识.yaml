@@ -1,7 +1,7 @@
 id: s194
 englishName: item
 name: 旧日熟识
-status: draft
+status: published
 en: 旧日熟识
 author: 老许&王鑫
 logo: https://i.postimg.cc/cCZfQdjD/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 全用三个基础剧本里的角色，恶魔是小恶魔、涡流或方古。
 image: https://i.postimg.cc/cCZfQdjD/image.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 角色都出自《暗流涌动》《黯月初升》《梦殒春宵》。涡流在场时，镇民得到的信息全是错的，白天没人被处决邪恶还会直接获胜，所以先要分清是不是涡流。方古杀死外来者会换人当恶魔；呆瓜死时选中邪恶玩家，善良就落败。
   bestFor: []
   playStyle: []
   storytellerNotes: []

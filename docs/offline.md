@@ -43,9 +43,10 @@
 
 ## 板子配图
 
-- `frontend/scripts/script-image.js`：板子配图。已上架板子的都存在本站：几个用 `frontend/assets/` 下的公用照片，其余每个一张，在 `frontend/assets/scripts/`（照片 `.jpg` 铺满，标志 `.webp` 完整显示，页面优先用它，见 `scripts/README.md` 的「图片缓存参数」），草稿板子的多是外部图床的链接，常失效；要显示配图时用 `renderScriptImage`，没有图或打不开时换成写着板名首字的色块
+- `frontend/scripts/script-image.js`：板子配图。最早上架的 64 个都存在本站：几个用 `frontend/assets/` 下的公用照片，其余每个一张，在 `frontend/assets/scripts/`（照片 `.jpg` 铺满，标志 `.webp` 完整显示，页面优先用它，见 `scripts/README.md` 的「图片缓存参数」），2026-12-29 起上架的和草稿还是外部图床的链接，常失效；要显示配图时用 `renderScriptImage`，没有图或打不开时换成写着板名首字的色块
+- 有的图床对删掉的图回 404，内容却是一张能显示的占位图（`i.postimg.cc` 是蓝底的「image not found」），浏览器照样画出来，不会换成首字。上架前逐个看 HTTP 状态，不是 200 的把 YAML 的 `image` 写成 `''`，原网址留在 `logo`；图上写着别的板子名字的也这样处理
 - 目录和板子页的配图都带 `lazy`：手机上板子页的配图在「介绍」标签里，点开才下载
-- 板子目录和首页的三个板子都用 `renderScriptCardImage`：有横幅的放 `banner-small`，只有剧名图的放剧名图，两种都没有的（草稿、少数已上架的、旧缓存里的资料）才放配图或首字，打不开时都换成首字。框一律是 13:5（`catalog.css` 的 `.script-card-image`），所以高矮一样，图来了也不跳；剧名图、标志和外站的图整个显示，垫 `--art-plate`
+- 板子目录和首页的三个板子都用 `renderScriptCardImage`：有横幅的放 `banner-small`，只有剧名图的放剧名图，两种都没有的（草稿、2026-12-29 起上架的、旧缓存里的资料）才放配图或首字，打不开时都换成首字。框一律是 13:5（`catalog.css` 的 `.script-card-image`），所以高矮一样，图来了也不跳；剧名图、标志和外站的图整个显示，垫 `--art-plate`
 - 13:5 是照着 48 张横幅选的：长条左右各裁掉一成多，16:9 的上下各裁掉一成半，剧名都完整；窄到 2.2:1，长条上的剧名就切掉了。改比例或加了横幅，要把每一张都看一遍，`tests/wiki-styles.test.js` 只查留下多少
 - 横幅和剧名图都没有的板子取 `frontend/assets/scripts/small/` 里的同名小图（平均 13 KB，大图 60 多 KB）。加了或换了配图要跑 `npm run thumbs:generate`，`tests/script-image-files.test.js` 会查缺不缺
 - 有横幅或剧名图的板子也留着小图（2026-12-28 时 61 张里有 51 张是这样，共 684 KB），因为还有这几处会去取：横幅上线前就开着的旧页面；拿到的资料里没有 `art` 的新页面（断网时用的旧缓存，和 `/api/catalog` 失败时退回的 `/api/bootstrap`）；应作者要求撤下大图的板子。取不到也只是换成首字，不会裂图。它们不进 SW 的安装，不拖慢任何页面。要删的话：等横幅上线满四周（2027-01-25 以后），`/api/bootstrap` 也不再当退路或者带上了 `art`，再把 `generate-script-thumbs.py` 和 `tests/script-image-files.test.js` 一起改成只管没有大图的板子；只删文件的话，下次生成又会补上，测试也会失败

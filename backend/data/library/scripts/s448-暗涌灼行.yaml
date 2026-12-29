@@ -1,7 +1,7 @@
 id: s448
 englishName: item
 name: 暗涌灼行
-status: draft
+status: published
 en: 暗涌灼行
 author: 钟楼剧本博物馆
 logo: https://www.helloimg.com/i/2024/11/11/6731f5b9489a5.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 引路人查谁被邪恶碰过，巡察守住两个善良角色。
 image: https://www.helloimg.com/i/2024/11/11/6731f5b9489a5.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 洗衣妇、图书管理员、调查员和厨师给出首夜信息，引路人之后每晚查至多三个人有没有被邪恶能力碰过。巡察每晚选两个善良角色，都活着的话当晚就不会死。提刑官第一次提名能查出对方的角色，但恶魔会显示成善良角色；煞星死后，邻座可能跟着死。
   bestFor: []
   playStyle: []
   storytellerNotes: []

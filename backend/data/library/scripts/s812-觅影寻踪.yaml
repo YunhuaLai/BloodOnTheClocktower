@@ -1,7 +1,7 @@
 id: s812
 englishName: item
 name: 觅影寻踪
-status: draft
+status: published
 en: 觅影寻踪
 author: Narninian & Zaba
 logo: https://oss.gstonegames.com/data_file/clocktower/upload/1689599160_197011_9782.png
@@ -10,14 +10,14 @@ townsfolkName: 镇民
 additional: []
 level: 官方推荐自定义剧本
 mood: ''
-text: ''
+text: 巡山人和爪牙抢着找落难少女，先找到的一方占便宜。
 image: https://oss.gstonegames.com/data_file/clocktower/upload/1689599160_197011_9782.png
 tags:
   - 官方推荐
   - 自定义剧本
 sourceUrl: https://bloodontheclocktower.com/pages/custom-scripts
 detail:
-  overview: ''
+  overview: 落难少女在场时爪牙都知道，公开猜中她善良就落败；巡山人一局能选一次人，选中她就把她变成一个不在场的镇民。传教士能让选中的爪牙失去能力。灵言师会把第一个说出关键词的好人变成邪恶，圣洁之魂则限制邪恶玩家最多比开局多一个。
   bestFor: []
   playStyle: []
   storytellerNotes: []

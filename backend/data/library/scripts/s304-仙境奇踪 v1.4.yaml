@@ -1,7 +1,7 @@
 id: s304
 englishName: v1-4
 name: 仙境奇踪 v1.4
-status: draft
+status: published
 en: 仙境奇踪 v1.4
 author: 摸鱼
 logo: https://i.postimg.cc/wTfSH8kR/LOGO.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/wTfSH8kR/LOGO.png
+text: 卡扎力亲自挑选爪牙，帽匠死后邪恶还能再换一轮角色。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 卡扎力开局决定谁当什么爪牙，外来者数量也可能跟着变；帽匠死亡当晚，爪牙和恶魔又能换成新角色。这里没有巡山人，落难少女只能自己藏好，被爪牙公开猜中善良就落败。传教士每晚选一个人，选中的爪牙会失去能力。
   bestFor: []
   playStyle: []
   storytellerNotes: []

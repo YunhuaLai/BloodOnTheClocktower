@@ -1,7 +1,7 @@
 id: s345
 englishName: item
 name: 伊戈学步
-status: draft
+status: published
 en: 伊戈学步
 author: The Panda Money Couch
 logo: https://i.postimg.cc/MG0DnBTK/Title.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 《黯月初升》的角色，把主谋换成科学怪人。
 image: https://i.postimg.cc/MG0DnBTK/Title.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 除了科学怪人，角色都和《黯月初升》一样。科学怪人让恶魔多一个不在场善良角色的能力，他自己和恶魔都知道是哪个，所以僵怖、普卡、沙巴洛斯和珀可能还会保人、查人。原本靠死亡人数分辨恶魔的办法，要多留一份余地。
   bestFor: []
   playStyle: []
   storytellerNotes: []

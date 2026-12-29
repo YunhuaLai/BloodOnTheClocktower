@@ -1,7 +1,7 @@
 id: s371
 englishName: v1-2-0
 name: 魅语连珠v1.2.0
-status: draft
+status: published
 en: 魅语连珠v1.2.0
 author: Luxray,Justin & sabenite
 logo: https://i.postimg.cc/HnDtqmwQ/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/HnDtqmwQ/image.png
+text: 爪牙靠话术：洗脑师逼人演戏，灵言师等人说出关键词。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 洗脑师每晚让一个人“疯狂”地扮成某个善良角色，灵言师等着第一个说出关键词的好人变成邪恶，提线木偶以为自己是好人，间谍每晚看魔典。四种恶魔里，涡流让镇民信息全错，诺-达鲺和亡骨魔会让镇民中毒，军团则占了半数以上。
   bestFor: []
   playStyle: []
   storytellerNotes: []

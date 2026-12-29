@@ -1,7 +1,7 @@
 id: s355
 englishName: item
 name: 不完备定理
-status: draft
+status: published
 en: 不完备定理
 author: Midnight
 logo: https://www.helloimg.com/i/2025/01/08/677e4c3188d5d.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 解谜大师猜醉酒的人，戏法师猜恶魔，失忆者猜自己。
 image: https://www.helloimg.com/i/2025/01/08/677e4c3188d5d.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 解谜大师在场就有一个人醉酒，猜中是谁就能得知恶魔，猜错得到的是假的；戏法师每天公开猜爪牙和恶魔，猜对善良就赢；失忆者每天向说书人猜自己的能力。限还会在某一夜让全体镇民中毒，第几夜就看开局有几个外来者。
   bestFor: []
   playStyle: []
   storytellerNotes: []

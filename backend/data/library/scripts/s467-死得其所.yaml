@@ -1,7 +1,7 @@
 id: s467
 englishName: item
 name: 死得其所
-status: draft
+status: published
 en: 死得其所
 author: Pakchoi
 logo: https://i.postimg.cc/KvyfZ0qL/LOGO.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/KvyfZ0qL/LOGO.png
+text: 不少角色死了才起作用：报丧女妖、理发师和帽匠。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 报丧女妖被恶魔杀死后能提名两次、投两票；恶魔杀死国王，唱诗男孩就得知谁是恶魔。理发师死后恶魔能交换两个人的角色，帽匠死后爪牙和恶魔能换角色。连爪牙死了也有影响：亡骨魔杀死的爪牙保留能力，姑获鸟可能得到被处决爪牙的能力。
   bestFor: []
   playStyle: []
   storytellerNotes: []

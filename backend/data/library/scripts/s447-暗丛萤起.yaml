@@ -1,7 +1,7 @@
 id: s447
 englishName: item
 name: 暗丛萤起
-status: draft
+status: published
 en: 暗丛萤起
 author: 际尘
 logo: https://i.postimg.cc/43dr4kVP/3-1.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/43dr4kVP/3-1.png
+text: 大半是《暗流涌动》的角色，加进引路人、鸩、秉笔和俑匠。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 恶魔只有小恶魔。引路人每晚查至多三个人里有没有被邪恶能力碰过的；俑匠在死者里没有邪恶玩家时，只会死于处决；秉笔死后得知一名玩家的阵营。鸩可以让一个镇民角色醉酒并死亡，能试探谁在冒充；书童首夜选一个人，之后邪恶的能力碰到他，书童当晚就死。
   bestFor: []
   playStyle: []
   storytellerNotes: []

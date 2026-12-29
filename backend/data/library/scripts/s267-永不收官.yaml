@@ -1,7 +1,7 @@
 id: s267
 englishName: item
 name: 永不收官
-status: draft
+status: published
 en: 永不收官
 author: Siv
 logo: https://www.helloimg.com/i/2024/12/10/675800114510b.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 最后一天，死去的玩家都能重新拿到投票标记。
 image: https://www.helloimg.com/i/2024/12/10/675800114510b.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 摆渡人让所有死者在最后一天重新获得投票标记，死后留着的票不用太省。恶魔只有亡骨魔，他杀死的爪牙保留能力，还会毒到邻近的镇民。传教士选中的爪牙会失去能力；食人魔首夜选一个人，跟着变成他的阵营，自己却不知道是哪边。
   bestFor: []
   playStyle: []
   storytellerNotes: []

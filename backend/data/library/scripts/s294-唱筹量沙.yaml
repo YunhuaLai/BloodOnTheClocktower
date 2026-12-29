@@ -1,7 +1,7 @@
 id: s294
 englishName: item
 name: 唱筹量沙
-status: draft
+status: published
 en: 唱筹量沙
 author: 钟楼剧本博物馆
 logo: https://i.postimg.cc/P5q4yggN/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 一晚可能死好几个人：珀歇一晚能杀三个，饕餮凑齐不同类型也行。
 image: https://i.postimg.cc/P5q4yggN/image.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 饕餮每晚可以选任意多人，只要他们的角色类型各不相同就全部死亡；珀歇一晚，下次杀三个。混沌杀死邻座的镇民，善良玩家全体中毒到下个黄昏。巡察选两个善良角色，都活着的话当晚就都不会死；引路人能查三个人里有没有被邪恶能力碰过的。
   bestFor: []
   playStyle: []
   storytellerNotes: []

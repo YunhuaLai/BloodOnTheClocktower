@@ -1,7 +1,7 @@
 id: s821
 englishName: v2-2-0
 name: 银河漫步v2.2.0
-status: draft
+status: published
 en: 银河漫步v2.2.0
 author: Ekin
 logo: https://www.helloimg.com/i/2025/02/16/67b0c418599f3.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 夜里被杀也有收获：贤者和守鸦人死后都能得到信息。
 image: https://www.helloimg.com/i/2025/02/16/67b0c418599f3.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 贤者被恶魔杀死，得知两个人里有一个是恶魔；守鸦人夜里死亡，能查一个人的角色，恶魔挑人要冒险。帽匠死后，爪牙和恶魔能换成新角色，麻脸巫婆每晚也能改一个人的角色。解谜大师在场必有一人醉酒，数学家每晚得知有几个人失灵，可以互相对照。
   bestFor: []
   playStyle: []
   storytellerNotes: []

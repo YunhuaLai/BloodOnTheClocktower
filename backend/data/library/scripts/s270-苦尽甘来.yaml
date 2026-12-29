@@ -1,7 +1,7 @@
 id: s270
 englishName: item
 name: 苦尽甘来
-status: draft
+status: published
 en: 苦尽甘来
 author: Moll
 logo: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/3/37/esax4e7hklqleck289qq4d3fnn1bj1k.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 爪牙在找落难少女，巡山人也在找她。
 image: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/3/37/esax4e7hklqleck289qq4d3fnn1bj1k.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 爪牙都知道落难少女在场，公开猜中她，善良就落败；巡山人一局能选一次人，选中她就把她变成一个不在场的镇民。戏法师反过来公开猜爪牙和恶魔，猜对善良获胜。间谍每晚看魔典，查起来可能像好人；涡流在场时镇民的信息全错。
   bestFor: []
   playStyle: []
   storytellerNotes: []

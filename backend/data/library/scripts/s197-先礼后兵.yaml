@@ -1,7 +1,7 @@
 id: s197
 englishName: item
 name: 先礼后兵
-status: draft
+status: published
 en: 先礼后兵
 author: MtyJ
 logo: https://www.helloimg.com/i/2024/12/10/67581a62eca52.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 镇民也要拿命换信息：道士、杂技演员、秉笔都可能死。
 image: https://www.helloimg.com/i/2024/12/10/67581a62eca52.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 道士夜里选中恶魔就会死，恶魔也跟着醉到下个黎明；杂技演员选中醉酒或中毒的人也会死；秉笔死后才有信息，白天死得知一名善良玩家，夜晚死得知一名邪恶玩家。混沌杀死邻座的镇民，善良玩家全体中毒到下个黄昏。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -1,7 +1,7 @@
 id: s559
 englishName: item
 name: 蛛丝马迹
-status: draft
+status: published
 en: 蛛丝马迹
 author: 言覃
 logo: https://i.postimg.cc/htSWd9zP/copy.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/htSWd9zP/copy.png
+text: 异教领袖每晚跟着邻座换阵营，还能提议全村入教。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 异教领袖每晚变成一名存活邻座的阵营，所有善良玩家都同意入教，他的阵营就获胜，答应之前先想想他现在是哪边。炸弹人被处决时，除三个人外全部死亡；主谋在场时，处决恶魔后还要再过一天。麻脸巫婆能把人变成别的角色，珀会憋一晚再杀三个。
   bestFor: []
   playStyle: []
   storytellerNotes: []

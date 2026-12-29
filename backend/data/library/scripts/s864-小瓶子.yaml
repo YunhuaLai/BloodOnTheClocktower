@@ -1,7 +1,7 @@
 id: s864
 englishName: item
 name: 小瓶子
-status: draft
+status: published
 en: 小瓶子
 author: ⼩諧星ChinHoYiu
 logo: https://s2.loli.net/2025/06/06/h1XByEjoUeONJW2.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 提名有代价：魔像一局一次，被女巫选中的人一提名就死。
 image: https://s2.loli.net/2025/06/06/h1XByEjoUeONJW2.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 魔像整局只能提名一次，对方不是恶魔就会死；被女巫选中的人一提名就死；第一个提名贞洁者的如果是镇民，他立刻被处决。堤丰之首在场时邪恶玩家全部相邻，钟表匠和共情者会特别有用。罂粟种植者活着时，爪牙和恶魔互不认识，告密者却让爪牙有三个伪装。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -1,7 +1,7 @@
 id: s678
 englishName: item
 name: 曲尽其妙
-status: draft
+status: published
 en: 曲尽其妙
 author: 墨兰花开
 logo: https://www.helloimg.com/i/2025/01/07/677d46614926f.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 歌伶请人看演出，恶魔要是成了观众，歌伶当晚就死。
 image: https://www.helloimg.com/i/2025/01/07/677d46614926f.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 歌伶一局能演出一次，从同意的人里挑观众，观众里有恶魔他当晚就会死，等于用命圈出恶魔。史官在白天有人被处决后得知还有几名镇民活着，知府得知白天有没有镇民以外的人死亡。画皮首夜杀的人看上去还活着；入殓师提名恶魔并处决成功，会变成新恶魔。
   bestFor: []
   playStyle: []
   storytellerNotes: []

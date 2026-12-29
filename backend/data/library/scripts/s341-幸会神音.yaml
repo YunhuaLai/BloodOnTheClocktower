@@ -1,7 +1,7 @@
 id: s341
 englishName: item
 name: 幸会神音
-status: draft
+status: published
 en: 幸会神音
 author: Ben Burns
 logo: https://i.postimg.cc/qqbqVdTb/LOGO-copy.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 官方剧本
 mood: ''
-text: ''
+text: 恶魔只有利维坦：五天之内找出他，好人只能错杀一个。
 image: https://i.postimg.cc/qqbqVdTb/LOGO-copy.png
 tags:
   - 官方剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 恶魔只有利维坦，全场都知道他在场。第五个白天结束邪恶就获胜，被处决的好人超过一名也算输，所以每次提名都要谨慎。夜里仍可能死人：赌徒猜错、造谣者说对、刺客出手、杂技演员选中醉酒或中毒的人。灵言师的关键词还会把第一个说出它的好人变成邪恶。
   bestFor: []
   playStyle: []
   storytellerNotes: []

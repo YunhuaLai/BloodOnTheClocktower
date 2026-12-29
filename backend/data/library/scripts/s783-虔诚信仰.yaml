@@ -1,7 +1,7 @@
 id: s783
 englishName: item
 name: 虔诚信仰
-status: draft
+status: published
 en: 虔诚信仰
 author: Emerald
 logo: https://i.postimg.cc/zXSZd7nN/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 解谜大师猜中谁醉酒就知道恶魔，猜错拿到的是假答案。
 image: https://i.postimg.cc/zXSZd7nN/image.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 解谜大师在场就有一个人醉酒，他一局能猜一次是谁，猜对得知恶魔。痢蛭和寡妇各毒一个人，魔术师让恶魔和爪牙认错对方，数学家每晚得知有几个人的能力没有正常生效。卡扎力自己决定谁当爪牙，军团在场时半数以上是军团，先要弄清邪恶有多少人。
   bestFor: []
   playStyle: []
   storytellerNotes: []

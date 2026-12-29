@@ -1,22 +1,22 @@
 id: s382
 englishName: riggs
-name: 邪眼还巢-Riggs
-status: draft
+name: 邪眼还巢
+status: published
 en: 邪眼还巢-Riggs
 author: Riggs
 logo: https://www.helloimg.com/i/2024/11/01/6724599a81ec6.png
-description: 邪眼还巢
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 邪眼还巢
-image: https://www.helloimg.com/i/2024/11/01/6724599a81ec6.png
+text: 小怪宝每晚由爪牙商量交给谁，今天的恶魔明天未必还是。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 邪眼还巢
+  overview: 恶魔是小怪宝或奥赫。小怪宝每晚由爪牙秘密决定谁来照看，照看的人就是恶魔；奥赫则按角色杀人，选的角色不在场就由说书人决定谁死。告密者让爪牙首夜得到三个伪装，瘟疫医生死后说书人会得到一个爪牙能力，外来者也在帮邪恶的忙。
   bestFor: []
   playStyle: []
   storytellerNotes: []

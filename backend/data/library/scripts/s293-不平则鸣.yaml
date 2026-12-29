@@ -1,7 +1,7 @@
 id: s293
 englishName: item
 name: 不平则鸣
-status: draft
+status: published
 en: 不平则鸣
 author: 靶子
 logo: https://i.postimg.cc/X7jgz9NB/8-2.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/X7jgz9NB/8-2.png
+text: 利维坦不杀人，只等第五天；哈迪寂亚公开选三个人定生死。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 利维坦在场时人人都知道，第五个白天结束邪恶就赢，处决超过一名好人也算输，每次处决都很宝贵。哈迪寂亚每晚可以选三个人，各自秘密决定生死，三个都选活就一起死。爪牙里的炸弹人、哥布林和恐惧之灵又都盼着有人被处决。
   bestFor: []
   playStyle: []
   storytellerNotes: []

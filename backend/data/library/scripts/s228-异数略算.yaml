@@ -1,7 +1,7 @@
 id: s228
 englishName: item
 name: 异数略算
-status: draft
+status: published
 en: 异数略算
 author: TPI
 logo: https://www.helloimg.com/i/2024/11/01/6724599adcc46.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 官方剧本
 mood: ''
-text: ''
+text: 让能力失灵的来源很多，数学家每晚得知有几个人的能力出了错。
 image: https://www.helloimg.com/i/2024/11/01/6724599adcc46.png
 tags:
   - 官方剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 诺-达鲺毒邻近的镇民，痢蛭毒首夜选中的人，涡流让镇民信息全错，水手每晚让自己或别人醉酒；数学家每晚得知有多少人的能力没有正常生效，可以拿来对照。村夫可能有好几个，其中一个是醉的；赏金猎人在场时，有一名镇民其实是邪恶的。
   bestFor: []
   playStyle: []
   storytellerNotes: []

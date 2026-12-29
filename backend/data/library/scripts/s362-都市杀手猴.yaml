@@ -1,22 +1,22 @@
 id: s362
 englishName: item
-name: 都市杀手猴-未实名
-status: draft
+name: 都市杀手猴
+status: published
 en: 都市杀手猴-未实名
-author: 未实名
+author: ''
 logo: https://www.helloimg.com/i/2024/11/01/6724599a81ec6.png
-description: 都市杀手猴
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 都市杀手猴
-image: https://www.helloimg.com/i/2024/11/01/6724599a81ec6.png
+text: 街头风琴手让全场闭眼投票，水手、弄臣和士兵又都难杀。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 都市杀手猴
+  overview: 街头风琴手在场时，投票要闭眼，票数也不公布，只能靠问才知道谁投了票；他选择自己醉酒的那天照常投票。水手不会死，弄臣能躲过第一次，士兵不怕恶魔，旅店老板每晚还保两个人，夜里平安不一定是恶魔没动手。驱魔人选中恶魔，恶魔当晚就不会行动。
   bestFor: []
   playStyle: []
   storytellerNotes: []

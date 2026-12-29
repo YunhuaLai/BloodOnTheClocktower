@@ -1,7 +1,7 @@
 id: s584
 englishName: item
 name: 失之交臂
-status: draft
+status: published
 en: 失之交臂
 author: 小巷
 logo: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/3/3f/6y8j91c1cwydogjgpcrtbtofortjoch.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 约一半的角色能直接改写胜负，走错一步游戏就结束。
 image: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/3/3f/6y8j91c1cwydogjgpcrtbtofortjoch.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 戏法师猜对善良获胜，异教领袖让所有善良玩家入教也能获胜；反过来，圣徒被处决、呆瓜选中邪恶玩家、落难少女被猜中、哥布林求死成功、恐惧之灵得手，都会立刻分出胜负。异端分子又把结果对调，主谋还能多拖一天。利维坦在场时，只有五天时间。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -1,7 +1,7 @@
 id: s685
 englishName: item
 name: 子规泣鸣
-status: draft
+status: published
 en: 子规泣鸣
 author: 泽渡哥摧毁停车场
 logo: https://i.postimg.cc/yY7BqGQQ/9-1.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/yY7BqGQQ/9-1.png
+text: 处决会牵动夜里：典狱长、姑获鸟都要看白天处决了谁。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 典狱长选中的人里有一个被处决，上次选中的其他人当晚都会死；姑获鸟可能得到上一个被处决的爪牙的能力。鸩能让一个镇民角色醉酒并死亡，可以试探谁在冒充。书童首夜选一个人，之后那个人被邪恶能力碰到，书童当晚就死；阎罗则早早定下第三夜必死的人。
   bestFor: []
   playStyle: []
   storytellerNotes: []

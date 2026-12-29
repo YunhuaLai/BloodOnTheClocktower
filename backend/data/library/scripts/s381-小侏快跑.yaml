@@ -1,7 +1,7 @@
 id: s381
 englishName: item
 name: 小侏快跑
-status: draft
+status: published
 en: 小侏快跑
 author: Clijmart
 logo: https://www.helloimg.com/i/2024/12/01/674c382430d10.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 配了五个旅行者，侏儒能在同伴被提名时杀死提名者。
 image: https://www.helloimg.com/i/2024/12/01/674c382430d10.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 侏儒加入时，全场得知一名和他同阵营的玩家，此后谁提名那个人，侏儒都可以把提名者杀掉。女舍监每天能让人换座位，共情者、茶艺师、诺-达鲺这些看座位的角色都会受影响。窃贼和官员改变票数，异教领袖每晚跟着邻座换阵营。
   bestFor: []
   playStyle: []
   storytellerNotes: []

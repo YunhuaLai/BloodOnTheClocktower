@@ -1,7 +1,7 @@
 id: s254
 englishName: item
 name: 大诚小镇
-status: draft
+status: published
 en: 大诚小镇
 author: Milk
 logo: https://www.helloimg.com/i/2024/10/29/67207dc832536.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 有人认错自己的身份，有人会中途倒向邪恶。
 image: https://www.helloimg.com/i/2024/10/29/67207dc832536.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 酒鬼以为自己是镇民，疯子以为自己是恶魔，提线木偶以为自己是好人。灵言师首夜得知一个关键词，第一个说出它的善良玩家当晚变成邪恶。政客如果是害自己阵营落败的头号人物，反而转变阵营一起获胜。将军每晚得知说书人认为哪边占优。
   bestFor: []
   playStyle: []
   storytellerNotes: []

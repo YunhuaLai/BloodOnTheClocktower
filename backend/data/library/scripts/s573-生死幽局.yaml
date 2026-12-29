@@ -1,7 +1,7 @@
 id: s573
 englishName: item
 name: 生死幽局
-status: draft
+status: published
 en: 生死幽局
 author: fbb
 logo: https://s2.loli.net/2025/06/26/qpOHmBx6EXFA7oj.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 生死都能翻转：有人该死没死，有人死了又回来。
 image: https://s2.loli.net/2025/06/26/qpOHmBx6EXFA7oj.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 弄臣、水手、茶艺师、僧侣、和平主义者和魔鬼代言人都能让人不死，教授能救活镇民，沙巴洛斯可能让死者复活，僵怖第一次死亡后还活着。枪手能杀刚投过票的人，替罪羊可能代替同伴被处决。最后一天，摆渡人让死者重新拿到投票标记。
   bestFor: []
   playStyle: []
   storytellerNotes: []

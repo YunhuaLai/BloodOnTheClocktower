@@ -1,22 +1,22 @@
 id: s568
 englishName: item
-name: 雾尽鸦鸣-皮卡麒
-status: draft
+name: 雾尽鸦鸣
+status: published
 en: 雾尽鸦鸣-皮卡麒
 author: 皮卡麒
 logo: https://img.picui.cn/free/2025/04/13/67faadcc3f847.png
-description: 雾尽鸦鸣
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 雾尽鸦鸣
+text: 工程师能换掉恶魔或所有爪牙，麻脸巫婆每晚能改一个人。
 image: https://img.picui.cn/free/2025/04/13/67faadcc3f847.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 雾尽鸦鸣
+  overview: 工程师一局能有一次把恶魔换成他选的恶魔，或把爪牙全换成他选的爪牙；麻脸巫婆每晚能把一个人变成不在场的角色；舞蛇人选中恶魔就和他对调。昨天查到的身份，今天可能已经变了。罂粟种植者活着时，爪牙和恶魔互相不认识。
   bestFor: []
   playStyle: []
   storytellerNotes: []

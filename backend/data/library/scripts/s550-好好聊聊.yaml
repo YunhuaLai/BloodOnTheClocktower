@@ -1,7 +1,7 @@
 id: s550
 englishName: item
 name: 好好聊聊
-status: draft
+status: published
 en: 好好聊聊
 author: 诸神无限
 logo: https://i.postimg.cc/nctMygqn/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/nctMygqn/image.png
+text: 聊天本身有风险：灵言师的关键词，好人先说出口就会变坏。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 第一个说出灵言师关键词的好人，当晚会变成邪恶；被洗脑师选中的人要“疯狂”地扮成别的角色；落难少女一旦聊漏了嘴，被爪牙公开猜中善良就落败。女祭司每晚得知最该和谁交流。异端分子还会把胜负对调，要在结束之前把他聊出来。
   bestFor: []
   playStyle: []
   storytellerNotes: []

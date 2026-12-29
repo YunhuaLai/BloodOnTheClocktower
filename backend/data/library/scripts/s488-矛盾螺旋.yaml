@@ -1,7 +1,7 @@
 id: s488
 englishName: item
 name: 矛盾螺旋
-status: draft
+status: published
 en: 矛盾螺旋
 author: 弦舞
 logo: https://www.bloodstar.xyz/p/Kingle/111/_meta.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 暴君和珀的杀人数都有规律，可以从前一晚倒推。
 image: https://www.bloodstar.xyz/p/Kingle/111/_meta.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 暴君每晚选的人数不能和上一晚的死亡人数相同；珀歇过一晚，下次就要杀三个；小怪宝每晚由爪牙决定谁是恶魔。酒鬼、悟道者、提线木偶都不知道自己真正的角色，郎中每晚得到一个和对方能力相关的词，可以拿来核对他们说的话。
   bestFor: []
   playStyle: []
   storytellerNotes: []

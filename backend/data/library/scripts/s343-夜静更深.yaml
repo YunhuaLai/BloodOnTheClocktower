@@ -1,7 +1,7 @@
 id: s343
 englishName: item
 name: 夜静更深
-status: draft
+status: published
 en: 夜静更深
 author: The Good Couch
 logo: https://i.postimg.cc/B6tB3k5t/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 夜里没死人有很多解释：被保护、没有恶魔，或选中了士兵。
 image: https://i.postimg.cc/B6tB3k5t/image.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 旅店老板、僧侣能保人，士兵不受恶魔伤害；召唤师在场时，前两夜根本没有恶魔。反过来，造谣者、修补匠和刺客又会多添死亡，镇长还可能让别人替死。间谍每晚看魔典，查起来可能像好人；涡流在场时镇民的信息全错。
   bestFor: []
   playStyle: []
   storytellerNotes: []

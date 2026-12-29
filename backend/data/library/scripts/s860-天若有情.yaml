@@ -1,7 +1,7 @@
 id: s860
 englishName: item
 name: 天若有情
-status: draft
+status: published
 en: 天若有情
 author: 长湴
 logo: https://i.postimg.cc/prDW0817/LOGO.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/prDW0817/LOGO.png
+text: 村夫可能不止一个，其中有一个是醉的。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 村夫最多三个，每晚各查一个人的阵营，多于一个时其中一人醉酒，要比对着找出谁的结果不对。异教领袖每晚跟着邻座换阵营。理发师死后恶魔能交换两个人的角色，麻脸巫婆也能改角色，之前查到的阵营和身份都可能过时。
   bestFor: []
   playStyle: []
   storytellerNotes: []

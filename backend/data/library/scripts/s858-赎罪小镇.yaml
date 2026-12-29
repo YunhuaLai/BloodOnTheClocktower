@@ -1,7 +1,7 @@
 id: s858
 englishName: item
 name: 赎罪小镇
-status: draft
+status: published
 en: 赎罪小镇
 author: 星火乐
 logo: https://www.helloimg.com/i/2024/11/19/673b7fce267e0.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 道士赔上性命也要让恶魔醉一晚，赶尸人却在掩盖死亡。
 image: https://www.helloimg.com/i/2024/11/19/673b7fce267e0.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 道士夜里选中恶魔就会死，恶魔也醉到下个黎明；可要是道士坐在赶尸人旁边，他第一次死亡时仍被当作活着。侍臣能让一个角色醉三天三夜。恶魔差别很大：僵怖第一次死不了，痢蛭要宿主死了才死，珀能一晚杀三个，利维坦五天后直接获胜。
   bestFor: []
   playStyle: []
   storytellerNotes: []
