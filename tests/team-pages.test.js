@@ -370,7 +370,7 @@ test("小队详情：该写的都写着，集合信息、公告、票数和谁�
   const { view } = await setUp();
   const text = (...args) => plain(view(...args));
   const stranger = text({});
-  assert.match(stranger, /^招募说书人 周六&lt;局&gt; \d+ 月 \d+ 日周[日一二三四五六]，\d\d:\d\d 至 .* 线下，静安区，AA 详细地址或会议链接仅房主与正式成员可见。/);
+  assert.match(stranger, /^招募说书人 周六&lt;局&gt; (?:\d{4} 年 )?\d+ 月 \d+ 日周[日一二三四五六]，\d\d:\d\d 至 .* 线下，静安区，AA 详细地址或会议链接仅房主与正式成员可见。/);
   assert.match(stranger, /玩家 1 \/ 12 说书人 0 \/ 1 候补 1/);
   assert.match(stranger, /介绍 欢迎新人 房主 阿钟 说书人 招募中 人数 最低 5，目标 10 加入方式 直接加入/);
   assert.match(stranger, /报名 公开昵称 人数仅统计玩家。满员后开放候补，空位按顺序递补。/);
