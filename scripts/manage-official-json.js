@@ -318,7 +318,9 @@ function makeOfficialJinxDraft(officialRole, roleLookup) {
 // 房规各算各的：只看这个板子自己的，而且排在同名的官方相克前面。文字对得上的先认；对不上的，才当作
 // 这个板子改过的房规，但文件里别的条目写着那条房规的，不能拿来改。
 function getJinxCandidates(jinxes, draft, drafts, scriptId) {
-  const isSameRule = (data, other) => isSameRuleText(data.rule, other.rule) && isSameJinxCharacters(data, other);
+  // 只有一个名字又认不出的（「特殊规则」），比不了角色，看名字。
+  const isSameRule = (data, other) =>
+    isSameRuleText(data.rule, other.rule) && (data.name === other.name || isSameJinxCharacters(data, other));
   const own = jinxes.filter(({ data }) => isHouseRule(data) && (data.sourceScriptIds || []).includes(scriptId));
   const sameOwn = own.filter(({ data }) => isSameRule(data, draft));
   if (sameOwn.length) {

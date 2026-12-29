@@ -277,6 +277,17 @@ test("two house rules of one script for the same characters are both kept, a rep
   }
 });
 
+test("two house rules under one name that is no character are both kept", (t) => {
+  const named = (id, rule) => ({ ...HOUSE_RULE, id, name: "特殊规则", roleIds: [], roleNames: [], unresolvedRoleNames: ["特殊规则"], rule });
+  const workspace = makeHouseRuleWorkspace(t, [named("j147", "一。"), named("j148", "二。")]);
+  const entry = (ability) => ({ name: "特殊规则", ability });
+
+  const own = importScript(workspace, "自己的板", [entry("一。"), entry("二。")]);
+  assert.doesNotMatch(own, /改了这个板子的房规/);
+  importScript(workspace, "乙板", [entry("三。"), entry("四。")]);
+  assert.deepEqual(rulesOf(workspace), [["j147", "一。", "source", "s039"], ["j148", "二。", "source", "s039"], ["j149", "三。", "source", "s040"], ["j150", "四。", "source", "s040"]]);
+});
+
 test("an official jinx for the same characters is left alone, and so is a house rule that scripts share", (t) => {
   const official = { ...HOUSE_RULE, id: "j010", rule: "官方的规则。", appliesWhen: undefined, sourceScriptIds: [] };
   delete official.appliesWhen;
