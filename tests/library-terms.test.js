@@ -31,6 +31,12 @@ test("an ability links a term where it is first named, by its name or an alias, 
   assert.deepEqual(await getLinks("他不会死亡。如果他已死亡，", glossary), ["死亡→death"]);
 });
 
+test("an ability is text, whatever is written in it", async () => {
+  const { abilityBlock } = await import("../frontend/scripts/catalog-helpers.js");
+  const html = abilityBlock({ ability: '死亡<img src=x onerror=alert(1)>死亡"&' }, [{ id: "death", name: "死亡" }]);
+  assert.ok(html.includes('data-link>死亡</a>&lt;img src=x onerror=alert(1)&gt;死亡&quot;&amp;</p>'), html);
+});
+
 test("words that say something else in an ability are not taken for a term", async () => {
   for (const [ability, expected] of [
     ["如果你被恶魔杀死了，", ["恶魔→demon"]], // 死了

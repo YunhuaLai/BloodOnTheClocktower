@@ -135,6 +135,16 @@ test("the names a character had before are in the catalog, for every page that r
   assert.doesNotMatch(JSON.stringify(page), /从前的叫法/);
 });
 
+test("a term is found by its English name before the details are there; the format older pages ask for goes without", async () => {
+  const { readCollections } = await load("catalog-format.js");
+  const { termMatchesSearch } = await load("catalog-indexes.js");
+  const { buildBootstrapData } = require("../backend/data/catalog-summaries.js");
+  const { terms } = readCollections(JSON.parse(catalogJson));
+  assert.deepEqual(terms.filter((term) => !term.englishName).map(({ id }) => id), []);
+  assert.deepEqual(terms.filter((term) => !termMatchesSearch(term, term.englishName.toUpperCase())).map(({ id }) => id), []);
+  assert.equal(buildBootstrapData(full).terms.some((term) => "englishName" in term), false);
+});
+
 test("details name the catalog they belong to; editing only details leaves the catalog as it was", () => {
   assert.equal(JSON.parse(detailsJson).catalogRevision, JSON.parse(catalogJson).revision);
 

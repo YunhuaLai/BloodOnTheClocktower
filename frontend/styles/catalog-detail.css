@@ -91,7 +91,9 @@
   font-weight: 700;
 }
 
+/* 两个术语挨着时（「阵营获胜」）下划线要断开，看得出是两个链接。 */
 .inline-term {
+  margin: 0 1px;
   color: var(--gold);
   font-weight: 700;
   text-decoration: underline;

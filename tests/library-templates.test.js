@@ -28,6 +28,7 @@ function makeLibrary(t, files = {}) {
     "scripts/s001-新剧本.yaml": rename(SCRIPT_TEMPLATE, { s000: "s001", r000: "r001", 剧本模板: "新剧本", "script-template": "new-script" }),
     // The role template's termIds name this term.
     "terms.yaml": `terms:\n${TERM}`,
+    "rules.yaml": "- { section: 胜负, title: 善良获胜, text: 恶魔死亡。 }\n",
     ...files,
   };
 
@@ -120,6 +121,7 @@ test("validate:data checks the glossary: what a term needs, and no word that two
     [withTerms("", "  - { id: townsfolk, name: 镇民, aliases: [] }\n").output, /Error: term townsfolk \(镇民\) is missing englishName[\s\S]*is missing category[\s\S]*is missing summary/],
     [withTerms(outsider("aliases: [镇民]")).output, /Error: term outsider \(外来者\) has the name or alias "镇民" of term townsfolk \(镇民\)/],
     [withTerms(outsider("aliases: [], detail: { examples: 一句话 }")).output, /Error: term outsider \(外来者\) detail\.examples must be a list of texts/],
+    [withTerms(outsider("aliases: [], detail: { example: [一句话] }")).output, /Error: term outsider \(外来者\) detail has an unknown field "example"/],
   ]) {
     assert.match(output, message);
   }
@@ -141,6 +143,12 @@ test("validate:data checks the rules page: every rule has a section, and leads t
     const { status, output } = withRule(wrong);
     assert.equal(status, 1, output);
     assert.ok(output.includes(`Error: rules.yaml item 1 (善良获胜) ${message}`), output);
+  }
+  // Wrapped the way terms.yaml is, or empty: nothing of it would be on the page.
+  for (const content of [`rules:\n  - ${JSON.stringify(rule)}\n`, "", null]) {
+    const { status, output } = validate(makeLibrary(t, { "rules.yaml": content }));
+    assert.equal(status, 1, output);
+    assert.match(output, /Error: rules\.yaml must be a list of rules, with at least one/);
   }
 });
 

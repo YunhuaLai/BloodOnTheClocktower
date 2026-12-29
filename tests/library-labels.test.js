@@ -106,6 +106,24 @@ test("a term page leaves out a section with nothing in it", async () => {
   assert.deepEqual(headings(await getTermPage({ howItWorks: "", commonMistakes: [" "], examples: null })), []);
 });
 
+test("beside a term's name: its category, the English name and the other names it goes by", async () => {
+  const { buildDetailPage } = await frontend;
+  const getLine = async (fields) => {
+    let id;
+    const catalog = await getCatalog((data) => {
+      id = data.terms[0].id;
+      Object.assign(data.terms[0], fields);
+      return data;
+    });
+    return buildDetailPage("terms", id, catalog).html.match(/<p class="detail-line">(.*?)<\/p>/)[1];
+  };
+  assert.equal(
+    await getLine({ category: "状态", englishName: "Dead & gone", aliases: ["<b>死了</b>", "出局"] }),
+    '<b>状态</b> <span lang="en">Dead &amp; gone</span> <span>&lt;b&gt;死了&lt;/b&gt;、出局</span>',
+  );
+  assert.equal(await getLine({ category: "状态", englishName: undefined, aliases: [] }), "<b>状态</b>", "as in data from before there were English names");
+});
+
 test("a role page names the author of each of its scripts, and nothing for one that has none", async () => {
   const { buildDetailPage } = await frontend;
   let roleId;

@@ -358,6 +358,9 @@ function validateTerms(terms) {
         addError(`term ${label(term)} detail.${field} must be a list of texts`);
       }
     });
+    Object.keys(term?.detail || {}).filter((field) => !TERM_TEXT_LISTS.includes(field)).forEach((field) => {
+      addError(`term ${label(term)} detail has an unknown field "${field}"`);
+    });
 
     (term.relatedTermIds || []).forEach((termId) => {
       if (!termIds.has(termId)) {
@@ -372,6 +375,11 @@ const RULE_FIELDS = new Set(["section", "title", "text", "termId", "table"]);
 const RULE_TABLES = new Set(["player-counts"]);
 
 function validateRules(rules, termIds) {
+  // What is not a list is loaded as an empty one (backend/data/library.js), and the page would have only its title.
+  if (!rules.length) {
+    addError("rules.yaml must be a list of rules, with at least one");
+  }
+
   rules.forEach((rule, index) => {
     const name = `rules.yaml item ${index + 1} (${rule?.title || "no title"})`;
     ["section", "title", "text"].forEach((field) => {
