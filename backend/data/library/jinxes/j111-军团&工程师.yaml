@@ -8,7 +8,7 @@ roleNames:
   - 军团
   - 工程师
 unresolvedRoleNames: []
-rule: 军团和工程师不能在初始时同时在场。如果工程师创造了军团，那么包括所有邪恶玩家在内的绝大多数玩家都会变成邪恶的军团。
+rule: 如果工程师创造了军团，所有邪恶玩家会变成军团。如果军团在场，工程师失去能力并改为得知这一信息。
 audience: both
 sourceScriptIds: []
 source:

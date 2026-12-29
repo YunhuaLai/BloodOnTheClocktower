@@ -8,7 +8,7 @@ roleNames:
   - 帽匠
   - 利维坦
 unresolvedRoleNames: []
-rule: 如果帽匠在第五个白天或之后死亡，恶魔不能选择变成利维坦。
+rule: 利维坦不能在第五天之后加入游戏。
 audience: both
 sourceScriptIds: []
 source:

@@ -8,7 +8,7 @@ roleNames:
   - 男爵
   - 异端分子
 unresolvedRoleNames: []
-rule: 如果异端分子在剧本中，男爵的效果可能会只增加一个而非两个外来者。（全追慎用）
+rule: 互为克星的角色在同一时间里只能有其中一个角色在场。
 audience: both
 sourceScriptIds: []
 source:

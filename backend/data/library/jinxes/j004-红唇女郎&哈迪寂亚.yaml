@@ -8,7 +8,7 @@ roleNames:
   - 红唇女郎
   - 哈迪寂亚
 unresolvedRoleNames: []
-rule: 如果出现两名存活的哈迪寂亚，则红唇女郎变成的哈迪寂亚会变回红唇女郎。
+rule: 如果即将出现两名存活的恶魔，其中之一是由红唇女郎转变的，则红唇女郎变成的恶魔会变回红唇女郎。
 audience: both
 sourceScriptIds: []
 source:

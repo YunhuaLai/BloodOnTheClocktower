@@ -1,0 +1,18 @@
+id: j387
+kind: jinx
+name: 军团&传教士
+roleIds:
+  - r099
+  - r101
+roleNames:
+  - 军团
+  - 传教士
+unresolvedRoleNames: []
+rule: 如果传教士选中了军团，军团仍然保留能力，但传教士可能会得知自己选中了军团。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

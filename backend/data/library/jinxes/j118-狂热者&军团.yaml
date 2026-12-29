@@ -8,7 +8,7 @@ roleNames:
   - 狂热者
   - 军团
 unresolvedRoleNames: []
-rule: 军团的能力可能会将狂热者当作邪恶阵营。
+rule: 狂热者可能会被军团当作邪恶玩家。
 audience: both
 sourceScriptIds: []
 source:

@@ -8,7 +8,7 @@ roleNames:
   - 传教士
   - 召唤师
 unresolvedRoleNames: []
-rule: 如果召唤师在第三个夜晚或之前被传教士选中，由召唤师来选择创造哪种恶魔，由说书人来决定哪名玩家发生转变。
+rule: 如果存活的召唤师失去能力，说书人会获得召唤师能力。
 audience: both
 sourceScriptIds: []
 source:

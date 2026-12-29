@@ -8,7 +8,7 @@ roleNames:
   - 气球驾驶员
   - 提线木偶
 unresolvedRoleNames: []
-rule: 如果提线木偶抽到了气球驾驶员，也可能会+1外来者。
+rule: 如果提线木偶抽到了气球驾驶员，在设置调整阶段可能会+1外来者。
 audience: both
 sourceScriptIds: []
 source:

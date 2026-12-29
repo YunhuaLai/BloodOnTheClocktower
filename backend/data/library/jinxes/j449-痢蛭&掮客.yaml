@@ -1,0 +1,18 @@
+id: j449
+kind: jinx
+name: 痢蛭&掮客
+roleIds:
+  - r141
+  - r822
+roleNames:
+  - 痢蛭
+  - 掮客
+unresolvedRoleNames: []
+rule: 痢蛭的宿主及其中毒效果无法被转移。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

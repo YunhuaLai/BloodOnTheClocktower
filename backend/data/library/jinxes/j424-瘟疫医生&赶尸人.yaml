@@ -1,0 +1,18 @@
+id: j424
+kind: jinx
+name: 瘟疫医生&赶尸人
+roleIds:
+  - r159
+  - r633
+roleNames:
+  - 瘟疫医生
+  - 赶尸人
+unresolvedRoleNames: []
+rule: 如果说书人本应获得赶尸人的能力，改为一名爪牙玩家获得此能力，且他会得知此事。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

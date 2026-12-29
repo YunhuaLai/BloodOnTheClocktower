@@ -1,0 +1,18 @@
+id: j390
+kind: jinx
+name: 利维坦&僧侣
+roleIds:
+  - r384
+  - r008
+roleNames:
+  - 利维坦
+  - 僧侣
+unresolvedRoleNames: []
+rule: 如果利维坦提名并处决了僧侣上个夜晚保护的那名玩家，善良阵营获胜。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

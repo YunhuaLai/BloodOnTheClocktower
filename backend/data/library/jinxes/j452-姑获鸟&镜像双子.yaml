@@ -1,0 +1,18 @@
+id: j452
+kind: jinx
+name: 姑获鸟&镜像双子
+roleIds:
+  - r635
+  - r073
+roleNames:
+  - 姑获鸟
+  - 镜像双子
+unresolvedRoleNames: []
+rule: 如果姑获鸟获得了镜像双子的能力，新对立双子会知道“姑获鸟在场”，但不会知道姑获鸟是谁。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

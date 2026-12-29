@@ -1,0 +1,18 @@
+id: j428
+kind: jinx
+name: 孟婆&红唇女郎
+roleIds:
+  - r1259
+  - r020
+roleNames:
+  - 孟婆
+  - 红唇女郎
+unresolvedRoleNames: []
+rule: 如果恶魔选择死亡且红唇女郎即将变成恶魔，改为恶魔与红唇女郎交换角色，随后原恶魔死亡。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

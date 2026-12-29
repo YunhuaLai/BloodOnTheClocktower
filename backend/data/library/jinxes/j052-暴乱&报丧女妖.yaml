@@ -8,7 +8,7 @@ roleNames:
   - 暴乱
   - 报丧女妖
 unresolvedRoleNames: []
-rule: 如果暴乱提名并杀死了报丧女妖，所有玩家都会得知报丧女妖死亡，随后报丧女妖可以立即提名两名玩家。（同时或按顺序结算这两条提名链。）
+rule: 每个夜晚*，暴乱要选择一名存活的善良玩家（与之前的每个夜晚不同）：如果报丧女妖被选择，他死亡并能力生效。
 audience: both
 sourceScriptIds: []
 source:

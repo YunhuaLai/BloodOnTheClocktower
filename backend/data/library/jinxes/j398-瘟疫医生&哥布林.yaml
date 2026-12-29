@@ -1,0 +1,18 @@
+id: j398
+kind: jinx
+name: 瘟疫医生&哥布林
+roleIds:
+  - r159
+  - r641
+roleNames:
+  - 瘟疫医生
+  - 哥布林
+unresolvedRoleNames: []
+rule: 如果说书人本应获得哥布林的能力，改为一名爪牙玩家获得此能力，且他会得知此事。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

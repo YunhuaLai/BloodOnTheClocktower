@@ -1,0 +1,18 @@
+id: j400
+kind: jinx
+name: 暴乱&无神论者
+roleIds:
+  - r929
+  - r065
+roleNames:
+  - 暴乱
+  - 无神论者
+unresolvedRoleNames: []
+rule: 在暴乱的提名链中，如果说书人被提名，玩家要进行投票。如果说书人“即将被处决”，游戏结束；否则，说书人要重新发起提名。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

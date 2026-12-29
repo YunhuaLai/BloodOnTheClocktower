@@ -8,7 +8,7 @@ roleNames:
   - 利维坦
   - 巡察
   
-rule: 如果利维坦在场，被巡察选择的两个善良角色都存活，他们都免疫免疫所有邪恶阵营的负面效果，直到下个黄昏。
+rule: 如果利维坦提名并处决了巡察上个夜晚保护的其中一名玩家，善良阵营获胜。
 audience: both
 sourceScriptIds: []
 source:

@@ -8,7 +8,7 @@ roleNames:
   - 召唤师
   - 罂粟种植者
 unresolvedRoleNames: []
-rule: 如果召唤师创造恶魔时罂粟种植者存活，由召唤师来选择创造哪种恶魔，由说书人来决定哪名玩家发生转变。
+rule: 如果罂粟种植者在第三个夜晚存活，由召唤师来选择创造哪种恶魔，由说书人来决定哪名玩家发生转变。
 audience: both
 sourceScriptIds: []
 source:

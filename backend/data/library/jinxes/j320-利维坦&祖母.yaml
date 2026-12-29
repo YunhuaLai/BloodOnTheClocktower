@@ -8,7 +8,7 @@ roleNames:
   - 利维坦
   - 祖母
 unresolvedRoleNames: []
-rule: 如果利维坦在场，孙子死于处决，祖母会一同死亡。
+rule: 如果利维坦在场，孙子死于处决，邪恶阵营获胜。
 audience: both
 sourceScriptIds: []
 source:

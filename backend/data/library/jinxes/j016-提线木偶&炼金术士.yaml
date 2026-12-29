@@ -8,7 +8,7 @@ roleNames:
   - 提线木偶
   - 炼金术士
 unresolvedRoleNames: []
-rule: 若存在获得了提线木偶能力的炼金术士，说书人会公开宣布此事。
+rule: 如果炼金术士本应获得提线木偶的能力，那么他不会拥有该能力并改为提线木偶一定在场。
 audience: both
 sourceScriptIds: []
 source:

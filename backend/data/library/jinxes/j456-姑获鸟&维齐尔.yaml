@@ -1,0 +1,18 @@
+id: j456
+kind: jinx
+name: 姑获鸟&维齐尔
+roleIds:
+  - r635
+  - r1613
+roleNames:
+  - 姑获鸟
+  - 维齐尔
+unresolvedRoleNames: []
+rule: 姑获鸟无法获得维齐尔的能力。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

@@ -1,0 +1,18 @@
+id: j423
+kind: jinx
+name: 悟道者&数学家
+roleIds:
+  - r823
+  - r053
+roleNames:
+  - 悟道者
+  - 数学家
+unresolvedRoleNames: []
+rule: 数学家会得知悟道者产生了错误信息或“能力未正常生效”。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

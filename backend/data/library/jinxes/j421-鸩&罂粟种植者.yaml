@@ -1,0 +1,18 @@
+id: j421
+kind: jinx
+name: 鸩&罂粟种植者
+roleIds:
+  - r606
+  - r066
+roleNames:
+  - 鸩
+  - 罂粟种植者
+unresolvedRoleNames: []
+rule: 如果鸩选择了罂粟种植者，罂粟种植者不会因为鸩的能力中毒。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

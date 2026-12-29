@@ -1,0 +1,18 @@
+id: j413
+kind: jinx
+name: 戏子&堤丰之首
+roleIds:
+  - r1191
+  - r683
+roleNames:
+  - 戏子
+  - 堤丰之首
+unresolvedRoleNames: []
+rule: 堤丰之首和戏子不能在初始时同时在场。如果有角色能力能够使得善良玩家在第一个夜晚变成戏子，说书人会在这一效果生效之前先告知堤丰之首两侧的玩家是邪恶的爪牙。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

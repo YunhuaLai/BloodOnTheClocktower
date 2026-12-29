@@ -1,0 +1,18 @@
+id: j427
+kind: jinx
+name: 孟婆&罂粟种植者
+roleIds:
+  - r1259
+  - r066
+roleNames:
+  - 孟婆
+  - 罂粟种植者
+unresolvedRoleNames: []
+rule: 如果孟婆选中了罂粟种植者，罂粟种植者会得知自己被孟婆选中并死亡。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

@@ -1,0 +1,18 @@
+id: j401
+kind: jinx
+name: 暴乱&旅店老板
+roleIds:
+  - r929
+  - r027
+roleNames:
+  - 暴乱
+  - 旅店老板
+unresolvedRoleNames: []
+rule: 如果暴乱提名并处决了旅店老板上个夜晚保护的其中一名玩家，善良阵营获胜。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

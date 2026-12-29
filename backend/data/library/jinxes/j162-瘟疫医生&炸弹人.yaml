@@ -8,7 +8,7 @@ roleNames:
   - 瘟疫医生
   - 炸弹人
 unresolvedRoleNames: []
-rule: 如果瘟疫医生死于处决且说书人会因此获得炸弹人的能力，那么炸弹人的能力会立即被触发。
+rule: 如果说书人本应获得炸弹人的能力，改为一名玩家会变成炸弹人。
 audience: both
 sourceScriptIds: []
 source:

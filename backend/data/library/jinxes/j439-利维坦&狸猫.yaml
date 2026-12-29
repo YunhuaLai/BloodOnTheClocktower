@@ -1,0 +1,18 @@
+id: j439
+kind: jinx
+name: 利维坦&狸猫
+roleIds:
+  - r384
+  - r329
+roleNames:
+  - 利维坦
+  - 狸猫
+unresolvedRoleNames: []
+rule: 每个夜晚*，利维坦要选择一名存活的善良玩家（与之前的每个夜晚不同）：如果“太子”被选择，他会与狸猫交换角色但不会死亡。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

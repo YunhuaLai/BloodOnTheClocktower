@@ -8,7 +8,7 @@ roleNames:
   - 暴乱
   - 农夫
 unresolvedRoleNames: []
-rule: 如果暴乱提名并杀死了农夫，当晚会有一名存活的善良玩家变成农夫。
+rule: 每个夜晚*，暴乱要选择一名存活的善良玩家（与之前的每个夜晚不同）：如果农夫被选择，他的能力生效但不会死亡。
 audience: both
 sourceScriptIds: []
 source:

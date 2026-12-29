@@ -8,7 +8,7 @@ roleNames:
   - 小怪宝
   - 维齐尔
 unresolvedRoleNames: []
-rule: 照看小怪宝的维齐尔能够死于处决。
+rule: 如果维齐尔正照看小怪宝，他会在被处决时死亡。
 audience: both
 sourceScriptIds: []
 source:

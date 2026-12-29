@@ -1,0 +1,18 @@
+id: j425
+kind: jinx
+name: 异端分子&狐媚娘
+roleIds:
+  - r116
+  - r235
+roleNames:
+  - 异端分子
+  - 狐媚娘
+unresolvedRoleNames: []
+rule: 互为克星的角色在同一时间里只能有其中一个角色在场。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

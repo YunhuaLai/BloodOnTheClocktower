@@ -8,7 +8,7 @@ roleNames:
   - 麻脸巫婆
   - 异端分子
 unresolvedRoleNames: []
-rule: 麻脸巫婆无法创造异端分子。
+rule: 互为克星的角色在同一时间里只能有其中一个角色在场。
 audience: both
 sourceScriptIds: []
 source:

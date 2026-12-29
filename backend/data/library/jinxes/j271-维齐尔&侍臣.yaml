@@ -8,7 +8,7 @@ roleNames:
   - 维齐尔
   - 侍臣
 unresolvedRoleNames: []
-rule: 如果维齐尔失去能力，他会得知这一信息。如果侍臣在剧本列表中，且维齐尔在具有能力时被处决，他的阵营获胜。
+rule: 如果维齐尔失去能力，他会得知此事，但不会在白天死亡。
 audience: both
 sourceScriptIds: []
 source:

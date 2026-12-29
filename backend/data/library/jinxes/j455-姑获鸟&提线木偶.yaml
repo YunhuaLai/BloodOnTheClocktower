@@ -1,0 +1,18 @@
+id: j455
+kind: jinx
+name: 姑获鸟&提线木偶
+roleIds:
+  - r635
+  - r121
+roleNames:
+  - 姑获鸟
+  - 提线木偶
+unresolvedRoleNames: []
+rule: 姑获鸟无法获得提线木偶的能力。
+audience: both
+sourceScriptIds: []
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''

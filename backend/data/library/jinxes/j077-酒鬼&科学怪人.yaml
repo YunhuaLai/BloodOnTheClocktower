@@ -8,7 +8,7 @@ roleNames:
   - 酒鬼
   - 科学怪人
 unresolvedRoleNames: []
-rule: 如果恶魔拥有酒鬼的能力，改为由科学怪人选择一名玩家：如果他是镇民，他醉酒。
+rule: 恶魔无法拥有酒鬼的能力。
 audience: both
 sourceScriptIds:
   - s514

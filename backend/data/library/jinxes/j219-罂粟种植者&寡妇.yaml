@@ -8,7 +8,7 @@ roleNames:
   - 罂粟种植者
   - 寡妇
 unresolvedRoleNames: []
-rule: 如果罂粟种植者在场，直到其死亡前寡妇无法查看魔典。寡妇会在罂粟种植者死后的首个夜晚触发自身的能力。
+rule: 如果罂粟种植者拥有能力，寡妇无法查看魔典。
 audience: both
 sourceScriptIds: []
 source:
