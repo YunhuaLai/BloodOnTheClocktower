@@ -60,6 +60,15 @@ test("社区剧本 is not a level or a tag: those scripts are 民间自定义剧
   assert.deepEqual(source.scripts.filter((script) => levelOf(script) === "社区剧本" || tagsOf(script).includes("社区剧本")).map(({ id }) => id), []);
 });
 
+test("a published script's name is without its author, and so is the one its page shows beside the author", () => {
+  const published = source.scripts.filter((script) => (script.status || "published") === "published");
+  assert.ok(published.length > 0);
+  const marked = ({ name, en, author }) => [name, en || ""].some((value) =>
+    value.startsWith("#") || value.startsWith(`${name}-`) || Boolean(author) && value.endsWith(`-${author}`));
+  assert.ok(marked({ name: "甲", en: "甲-乙", author: "乙" }) && marked({ name: "甲-乙", en: "", author: "乙" }) && marked({ name: "#甲", author: "" }));
+  assert.deepEqual(published.filter(marked).map(({ id }) => id), []);
+});
+
 test("no term has a sentence that only holds the place of an example", () => {
   assert.ok(source.terms.length > 0, "the terms are read");
   const placeholders = ["可以在关联角色的详情页里看到这个关键词如何影响实际局面。", "这是通用规则词，适合先理解概念，再结合具体角色查看。"];
