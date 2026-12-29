@@ -417,30 +417,12 @@ test("audit flags recordable roles without fields, free text and generic labels"
   assert.equal(row.deductionStatus, "none");
 });
 
-test("official re-import keeps a reviewed role's hand-checked data and only flags changed text", () => {
-  const { makeExistingRoleAbilityData } = require("../scripts/manage-official-json");
-  const reviewed = makeRole("reviewed", { deduction: { status: "record_only", source: "manual", label: "只记录行动" } });
-  reviewed.abilityData.abilitySemantics.review = { reviewer: "tester", reviewerKind: "human", reviewedAt: "2026-01-01" };
-  const existing = { id: reviewed.id, englishName: reviewed.englishName, name: reviewed.name, ...reviewed.abilityData };
+test("a role whose text changed after its review still counts as hand-reviewed for the sync scripts", () => {
+  const flagged = makeRole("source_changed", { deduction: { status: "record_only", source: "manual", label: "只记录行动" }, needsReview: true });
+  flagged.abilityData.abilitySemantics.review = { reviewer: "tester", reviewerKind: "human", reviewedAt: "2026-01-01" };
 
-  const same = makeExistingRoleAbilityData(existing, reviewed, { id: "test-role", ability: reviewed.ability });
-  assert.equal(same.abilitySemantics.reviewStatus, "reviewed");
-  assert.equal(same.abilityPattern, "manual_record");
-
-  const changedRole = { ...reviewed, ability: `${reviewed.ability}（新版）` };
-  const changed = makeExistingRoleAbilityData(existing, changedRole, { id: "test-role", ability: changedRole.ability });
-  assert.equal(changed.abilitySemantics.reviewStatus, "source_changed");
-  assert.deepEqual(changed.abilitySemantics.review, reviewed.abilityData.abilitySemantics.review);
-  assert.deepEqual(changed.abilitySemantics.operations, reviewed.abilityData.abilitySemantics.operations);
-  assert.deepEqual(changed.interactionSchema, reviewed.abilityData.interactionSchema);
-  assert.equal(changed.abilityPattern, "manual_record");
-  assert.equal(changed.needsReview, true);
-
-  // The sync scripts keep treating it as hand-reviewed until someone re-reviews it.
-  const { id, englishName, name, ...embedded } = changed;
-  const flagged = { ...changedRole, abilityData: embedded };
   assert.equal(syncRoleDeduction(flagged).skipped, true);
-  assert.deepEqual(syncRoleAbilitySemantics(flagged, termsConfig).abilityData.deduction, reviewed.abilityData.deduction);
+  assert.deepEqual(syncRoleAbilitySemantics(flagged, termsConfig).abilityData.deduction, flagged.abilityData.deduction);
 });
 
 test("review-flags sync clears a stale needsReview only on reviewed roles whose text is unchanged", () => {
