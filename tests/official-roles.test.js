@@ -55,3 +55,23 @@ test("《蚀月之日》的镇民、外来者、爪牙、恶魔人数和官网�
   const count = (type) => roleIds.filter((id) => roleById.get(id).type === type).length;
   assert.deepEqual(["townsfolk", "outsider", "minion", "demon"].map(count), [13, 4, 5, 3]);
 });
+
+// 私货商人（r348）只说「有自制的东西」，各个剧本自己的房规写在相克规则里。原来存的是草稿《审判日》的房规，几十个剧本都跟着错。
+test("私货商人是官方原文，《审判日》自己的那条另有一个角色", () => {
+  const smuggler = roleById.get("r348");
+  assert.deepEqual([smuggler.name, smuggler.type, smuggler.ability], ["私货商人", "fabled", "这个剧本包含有自制角色或自制规则。"]);
+  assert.notEqual(roleById.get("r4164").name, smuggler.name);
+  const users = data.scripts.filter(({ fabledIds }) => (fabledIds || []).includes("r4164")).map(({ id }) => id);
+  assert.deepEqual(users.filter((id) => id !== "s857"), []);
+});
+
+test("《夜行者》照原版角色表的两条房规：爪牙不会得知落难少女，科学怪人只给守夜人的能力", () => {
+  const { fabledIds, roleIds, nightOrder } = data.scripts.find(({ id }) => id === "s039");
+  assert.ok(fabledIds.includes("r348"));
+  for (const [id, words] of [["r071", "爪牙不会得知落难少女在场"], ["r336", "科学怪人只会赋予恶魔守夜人的能力"]]) {
+    assert.ok(roleIds.includes(id), id);
+    assert.ok(data.jinxes.some((jinx) => jinx.roleIds.includes(id) && jinx.roleIds.includes("r348") && jinx.rule.includes(words)), words);
+  }
+  // 夜序里有他，夜间向导就会叫说书人告诉爪牙。
+  assert.equal([...nightOrder.first, ...nightOrder.other].includes("r071"), false);
+});
