@@ -1,8 +1,8 @@
 id: s837
 englishName: v1-1-0-ember
-name: '#亡骸密院v1.1.0-Ember'
-status: draft
-en: '#亡骸密院v1.1.0-Ember'
+name: 亡骸密院v1.1.0
+status: published
+en: 亡骸密院v1.1.0
 author: Ember
 logo: https://www.bloodstar.xyz/p/SerraEvelyn/wanghaimiyuan/_meta.png
 description: ''
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 第四夜，死去的人一起投票，送给一名活着的人一个恩惠。
 image: https://www.bloodstar.xyz/p/SerraEvelyn/wanghaimiyuan/_meta.png
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1047811886715764768
 detail:
-  overview: ''
+  overview: 第四个夜晚开始时，所有死去的玩家一起醒来，秘密投票选一名活着的人，他会得到一个由说书人决定的恩惠。巡山人在场就一定有落难少女，她怕被爪牙公开猜中；巡山人选中她，她就变成一个不在场的镇民。灵言师的关键词被好人说出口，第一个说的人当晚变成邪恶。
   bestFor: []
   playStyle: []
   storytellerNotes: []
@@ -41,6 +41,7 @@ roleIds:
   - r071
   - r075
   - r113
+  - r020
   - r019
   - r107
   - r021
@@ -48,7 +49,7 @@ roleIds:
   - r080
 travellerIds: []
 fabledIds:
-  - r348
+  - r4165
 nightOrder:
   first:
     - r059
@@ -61,10 +62,12 @@ nightOrder:
     - r006
     - r100
   other:
+    - r4165
     - r059
     - r008
     - r075
     - r107
+    - r020
     - r113
     - r021
     - r083

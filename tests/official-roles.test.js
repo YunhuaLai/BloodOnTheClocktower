@@ -72,6 +72,18 @@ test("《夜行者》照原版角色表的两条房规：爪牙不会得知落�
     assert.ok(roleIds.includes(id), id);
     assert.ok(data.jinxes.some((jinx) => jinx.roleIds.includes(id) && jinx.roleIds.includes("r348") && jinx.rule.includes(words)), words);
   }
+  // 和「私货商人」相克的都是某个板子自己的房规，不能跟着角色套到别的板子上。
+  const houseRules = data.jinxes.filter((jinx) => jinx.roleIds.includes("r348"));
+  assert.deepEqual(houseRules.filter((jinx) => jinx.appliesWhen !== "source" || !jinx.sourceScriptIds.length).map(({ id }) => id), []);
   // 夜序里有他，夜间向导就会叫说书人告诉爪牙。
   assert.equal([...nightOrder.first, ...nightOrder.other].includes("r071"), false);
+});
+
+test("《亡骸密院》《瓦路易基的胡须》用自己的房规，前者第四夜有一步", () => {
+  for (const [id, own, words] of [["s837", "r4165", "第四个夜晚"], ["s263", "r4166", "旅店老板和军团"]]) {
+    const { fabledIds, nightOrder } = data.scripts.find((script) => script.id === id);
+    assert.ok(fabledIds.includes(own) && !fabledIds.includes("r348"), id);
+    assert.ok(roleById.get(own).ability.includes(words), own);
+    assert.equal(nightOrder.other.includes(own), Boolean(roleById.get(own).otherNightReminder), own);
+  }
 });

@@ -1,22 +1,22 @@
 id: s402
 englishName: item
-name: 果皇登基-刘中奇
-status: draft
-en: 果皇登基-刘中奇
+name: 果皇登基
+status: published
+en: 果皇登基
 author: 刘中奇
 logo: https://img.picui.cn/free/2025/03/31/67ea12e4bb033.png
-description: 果皇登基
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 果皇登基
-image: https://img.picui.cn/free/2025/03/31/67ea12e4bb033.png
+text: 入殓师提名并处决了恶魔，自己就会变成邪恶的恶魔。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 入殓师提名了恶魔，恶魔又死于这次处决，他就会变成邪恶的恶魔；只剩四人或更少存活时，他才失去能力。卡扎力由自己决定谁是什么爪牙。暴君每晚最多杀两人，但选的人数不能和上个夜晚的死亡人数一样，死了两个以上也按两个算。限会在夜数等于开局外来者人数的那一晚，让所有镇民中毒。
   bestFor: []
   playStyle: []
   storytellerNotes: []

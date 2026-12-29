@@ -434,6 +434,13 @@ function validateJinxes(jinxes, roleIds, scriptIds) {
       }
     });
 
+    if (jinx?.appliesWhen && !["script", "source"].includes(jinx.appliesWhen)) {
+      addError(`jinx ${label(jinx)} has unknown appliesWhen "${jinx.appliesWhen}"`);
+    }
+    if (jinx?.appliesWhen === "source" && !(jinx.sourceScriptIds || []).length) {
+      addError(`jinx ${label(jinx)} appliesWhen "source" needs sourceScriptIds, or no script shows it`);
+    }
+
     if ((jinx?.unresolvedRoleNames || []).length) {
       unresolved.push(label(jinx));
     }

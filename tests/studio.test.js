@@ -93,6 +93,13 @@ function createDevice(t, { stored = null, hash = "" } = {}) {
 }
 let tabs = 0;
 
+test("相克核对和打印的内容不带别的剧本自己的房规", async () => {
+  const { sheet } = await loading;
+  const jinx = { name: "占卜师&小恶魔", roleIds: ["r001", "r002"], rule: "这两个角色的规则。" };
+  assert.match(sheet(roles.slice(0, 2), [jinx], []), /这两个角色的规则。/);
+  assert.doesNotMatch(sheet(roles.slice(0, 2), [{ ...jinx, appliesWhen: "source", sourceScriptIds: ["s039"] }], []), /这两个角色的规则。/);
+});
+
 test("本机存着的版本照样读得出；存坏了就当没有", async (t) => {
   const { checkScript, readVersions } = await loading;
   const device = createDevice(t, {

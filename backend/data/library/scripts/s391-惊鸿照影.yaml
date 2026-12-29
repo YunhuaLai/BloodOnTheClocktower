@@ -1,7 +1,7 @@
 id: s391
 englishName: item
 name: 惊鸿照影
-status: draft
+status: published
 en: 惊鸿照影
 author: 追命丶
 logo: https://i.postimg.cc/0jg5dZZD/LOGO.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/0jg5dZZD/LOGO.png
+text: 养蛊人等着被提名，提刑官却得提名才能查身份。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 养蛊人活着时谁提名他，谁当晚就会死；提刑官却要靠第一次提名，才能在当晚得知对方的角色，而恶魔会显示成善良角色。书生怕恶魔私下找说书人猜中他，猜中了，恶魔当晚能多杀一个人。姑获鸟可能拥有上一个死于处决的爪牙的能力，处决爪牙也未必就安心了。
   bestFor: []
   playStyle: []
   storytellerNotes: []

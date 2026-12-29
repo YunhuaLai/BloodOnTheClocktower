@@ -1,7 +1,7 @@
 id: s150
 englishName: item
 name: 十八层地狱
-status: draft
+status: published
 en: 十八层地狱
 author: 影+18核心成员
 logo: https://i.postimg.cc/SRk89Yfv/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/SRk89Yfv/image.png
+text: 穷奇让外来者都可能被认成坏人，酿酒师还能改镇民的信息。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 穷奇在场时，外来者都可能被当作邪恶阵营、爪牙或恶魔，占卜师和贵族的结果就不好认。酿酒师每晚选一个镇民角色，让他下一次得到的信息换成自己给的。帽匠死后，爪牙和恶魔可以换成新的角色；召唤师在场时开局没有恶魔，第三夜才由他挑一个人当。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -1,7 +1,7 @@
 id: s263
 englishName: item
 name: 瓦路易基的胡须
-status: draft
+status: published
 en: 瓦路易基的胡须
 author: Luxray
 logo: https://img.picui.cn/free/2025/05/13/682357841edcc.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://img.picui.cn/free/2025/05/13/682357841edcc.png
+text: 军团和旅店老板不能同时在场；奥赫按角色杀人，不认人。
+image: ''
 tags:
   - 民间剧本
-sourceUrl: ''
+sourceUrl: https://www.bilibili.com/opus/1066111698680676372
 detail:
-  overview: ''
+  overview: 军团在场时，半数以上的玩家都是军团，只有邪恶玩家投票的提名不算数，城镇公告员也会把军团当成爪牙。奥赫每晚选的是角色，选中不在场的，就由说书人决定谁死。这个剧本的私货商人规定：旅店老板不能和军团同时在场，除非他其实是酒鬼；游戏结束时，邪恶玩家要学瓦路易基喊“WAAAAA”（说书人可以不用这条）。
   bestFor: []
   playStyle: []
   storytellerNotes: []
@@ -47,9 +47,10 @@ roleIds:
   - r099
   - r083
   - r047
-travellerIds: []
+travellerIds:
+  - r741
 fabledIds:
-  - r348
+  - r4166
 nightOrder:
   first:
     - r121

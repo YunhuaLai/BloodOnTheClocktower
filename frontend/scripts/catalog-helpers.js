@@ -223,6 +223,11 @@ function isScriptScopedJinx(jinx) {
   return String(jinx?.appliesWhen || jinx?.scope || "").toLowerCase() === "script";
 }
 
+// A house rule of one script: other scripts with the same two characters do not play by it.
+export function isOwnScriptJinx(jinx) {
+  return jinx?.appliesWhen === "source";
+}
+
 export function isJinxObservedForRoleIds(jinx, roleIds) {
   const roleIdSet = roleIds instanceof Set
     ? roleIds
@@ -251,6 +256,10 @@ export function getJinxesForRoleIds(roleIds, { sourceScriptId = "", jinxes = sta
     const hasSourceMatch =
       scriptId && (jinx.sourceScriptIds || []).includes(scriptId);
 
+    if (isOwnScriptJinx(jinx)) {
+      return hasSourceMatch;
+    }
+
     return hasResolvedMatch || hasScriptScopeMatch || hasSourceMatch;
   });
 }
@@ -262,9 +271,9 @@ export function getJinxesForScript(script, catalog = state) {
   });
 }
 
-/** Every jinx a role is part of, whatever script it is played in. */
+/** Every jinx a role is part of, whatever script it is played in: so without the house rules of one script. */
 export function getJinxesForRole(role, catalog = state) {
-  return (catalog.jinxes || []).filter((jinx) => getJinxRequiredRoleIds(jinx).includes(role.id));
+  return (catalog.jinxes || []).filter((jinx) => !isOwnScriptJinx(jinx) && getJinxRequiredRoleIds(jinx).includes(role.id));
 }
 
 export function sortCatalogRoles(roles) {

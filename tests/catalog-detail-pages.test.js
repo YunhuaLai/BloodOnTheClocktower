@@ -276,6 +276,27 @@ test("jinxes name and link the other role; those with draft-only roles are folde
   assert.doesNotMatch(await getPage("roles", "r9904"), /相克/);
 });
 
+// 写在「私货商人」名下的房规只属于一个板子：别的板子就算也有这两个角色，也不照它玩。
+test("a house rule of one script is on the page of that script only", async () => {
+  const { buildDetailPage } = await loading;
+  const { jinxAppliesToRoleSet } = require("../scripts/lib/jinx-utils.js");
+  const rule = { id: "j1", name: "占卜师&小恶魔", roleIds: ["r9901", "r9902"], roleNames: ["占卜师", "小恶魔"], rule: "只在这个板子里的房规。" };
+  const scripts = ["s001", "s002"].map((id) => ({ id, name: id, status: "published", roleIds: ["r9901", "r9902"] }));
+  const roles = library.roles.filter(({ id }) => ["r9901", "r9902"].includes(id));
+  const shownOn = async (jinx) => {
+    const catalog = await getFullCatalog(augmentEncyclopedia({ scripts, roles, jinxes: [jinx], terms: [] }));
+    const pages = [["scripts", "s001"], ["scripts", "s002"], ["roles", "r9901"]];
+    const shown = pages.filter(([kind, id]) => buildDetailPage(kind, id, catalog).html.includes(rule.rule)).map(([, id]) => id);
+    // The export of a script takes the same ones.
+    const exported = scripts.filter(({ id }) => jinxAppliesToRoleSet(jinx, new Set(["r9901", "r9902"]), { sourceScriptId: id })).map(({ id }) => id);
+    assert.deepEqual(exported, shown.filter((id) => id !== "r9901"));
+    return shown;
+  };
+  assert.deepEqual(await shownOn({ ...rule, appliesWhen: "source", sourceScriptIds: ["s002"] }), ["s002"]);
+  // Any other jinx goes with its characters, wherever it was first seen.
+  assert.deepEqual(await shownOn({ ...rule, sourceScriptIds: ["s002"] }), ["s001", "s002", "r9901"]);
+});
+
 test("while the details are missing, the page has what the catalog knows", async () => {
   const { buildDetailPage, readCollections } = await loading;
   const catalog = readCollections(viaJson(buildCatalogData(library)));

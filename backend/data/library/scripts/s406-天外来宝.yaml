@@ -1,22 +1,22 @@
 id: s406
 englishName: item
-name: 天外来宝-斯派德米
-status: draft
-en: 天外来宝-斯派德米
+name: 天外来宝
+status: published
+en: 天外来宝
 author: 斯派德米
 logo: https://img.picui.cn/free/2025/04/10/67f746696f88d.png
-description: 天外来宝
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 天外来宝
-image: https://img.picui.cn/free/2025/04/10/67f746696f88d.png
+text: 小怪宝每晚由爪牙决定谁来照看，照看的人就是恶魔。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 天外来宝
+  overview: 小怪宝在场时会多一名爪牙，每晚由爪牙们秘密决定谁来照看它，那个人就“是恶魔”，今天查到的恶魔明天可能换人。狐媚娘首夜选一名玩家，如果狐媚娘死于处决，那人当晚就变成邪恶。街头风琴手让大家闭眼投票，票数也不公开，除非他前一晚选择让自己醉酒。酒保会让相邻的一名善良玩家醉酒，死后也一样。
   bestFor: []
   playStyle: []
   storytellerNotes: []

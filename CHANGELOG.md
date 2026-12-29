@@ -30,6 +30,8 @@
 - 去掉作者后缀的 12 个剧本，页面上作者旁边也不再写着带后缀的旧名。[#218](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/218)
 - 私货商人换成官方原文和官方图标：原来写的是另一个剧本的房规，夜行者、皇家赌场、蠕动的圣典都跟着错。[#219](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/219)
 - 夜行者照原版角色表改：夜间向导不再让说书人告诉爪牙落难少女在场，介绍写明科学怪人只会给恶魔守夜人的能力。[#219](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/219)
+- 新上架 9 个带私货商人的民间剧本：十八层地狱、瓦路易基的胡须、惊鸿照影、果皇登基、天外来宝、少管闲事、以身试法、杀手皇后、亡骸密院，已上架的增加到 197 个；其中瓦路易基的胡须、亡骸密院照原版角色表写上了各自的房规。[#221](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/221)
+- 私货商人名下的房规只在自己的剧本里显示，不再出现在别的剧本、角色页和自制剧本的相克规则里。[#221](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/221)
 
 **内部**
 
