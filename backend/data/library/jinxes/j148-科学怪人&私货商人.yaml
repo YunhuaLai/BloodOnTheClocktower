@@ -8,9 +8,11 @@ roleNames:
   - 科学怪人
   - 私货商人
 unresolvedRoleNames: []
+appliesWhen: source
 rule: 科学怪人只会赋予恶魔守夜人的能力。
 audience: both
-sourceScriptIds: []
+sourceScriptIds:
+  - s039
 source:
   roleId: r1728
   englishName: 12-yexingzhe

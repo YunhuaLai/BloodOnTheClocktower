@@ -1,22 +1,22 @@
 id: s497
 englishName: item
-name: 以身试法-斯派德米
-status: draft
-en: 以身试法-斯派德米
+name: 以身试法
+status: published
+en: 以身试法
 author: 斯派德米
 logo: https://img.picui.cn/free/2025/03/28/67e647a926b39.png
-description: 以身试法
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 以身试法
-image: https://img.picui.cn/free/2025/03/28/67e647a926b39.png
+text: 奸佞白天不投票，夜里就能行动两次，谁没举手要记清。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 以身试法
+  overview: 奸佞当天没有投票，当晚就可以行动两次；卖花女孩每晚得知恶魔白天有没有投过票，正好对着看。道士夜里选中恶魔，自己会死，恶魔也醉到下个黎明。涡流在场时，白天没人被处决就是邪恶获胜。死人里还没有邪恶玩家时，俑匠只会死于处决。
   bestFor: []
   playStyle: []
   storytellerNotes: []

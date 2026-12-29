@@ -8,9 +8,11 @@ roleNames:
   - 私货商人
   - 召唤师
 unresolvedRoleNames: []
+appliesWhen: source
 rule: 召唤师不会因莽夫的能力而醉酒。
 audience: both
-sourceScriptIds: []
+sourceScriptIds:
+  - s431
 source:
   roleId: r1814
   englishName: 2-jinxed

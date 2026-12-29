@@ -8,9 +8,11 @@ roleNames:
   - 落难少女
   - 私货商人
 unresolvedRoleNames: []
+appliesWhen: source
 rule: 爪牙不会得知落难少女在场
 audience: both
-sourceScriptIds: []
+sourceScriptIds:
+  - s039
 source:
   roleId: r1727
   englishName: 11-yexingzhe

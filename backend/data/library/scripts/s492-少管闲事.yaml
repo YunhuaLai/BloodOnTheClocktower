@@ -1,22 +1,22 @@
 id: s492
 englishName: jc
-name: 少管闲事-JC
-status: draft
-en: 少管闲事-JC
+name: 少管闲事
+status: published
+en: 少管闲事
 author: JC
 logo: https://img.picui.cn/free/2025/03/12/67d1a2843f82c.png
-description: 少管闲事
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 少管闲事
-image: https://img.picui.cn/free/2025/03/12/67d1a2843f82c.png
+text: 处决未必死人，处决炸弹人却会炸得只剩三个人。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 少管闲事
+  overview: 处决未必死人：魔鬼代言人每晚能保一个人，和平主义者可能让好人不死，弄臣第一次要死时不会死，精神病患者还要和提名他的人猜拳，输了才死。处决炸弹人则只留下三个人，倒数后被最多人指着的那个也会死。哨兵让外来者可能多一个或少一个，圣洁之魂规定邪恶玩家最多比开局多一名。
   bestFor: []
   playStyle: []
   storytellerNotes: []

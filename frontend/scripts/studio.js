@@ -1,5 +1,6 @@
 // 自制剧本（/scripts#studio）：找角色拼一个剧本，核对相克和夜序，保存、分享、导入导出、打印。
 // 版本存在本浏览器的 clock-studio-v1；分享出去的链接是 /scripts#studio=name=…&ids=…。这两样的格式不能变。
+import { isOwnScriptJinx } from "./catalog-helpers.js";
 import { isRoleInPublishedScript } from "./catalog-indexes.js";
 import { renderBackLink, renderBandGroup, renderRoleNameGroup, renderSearchField } from "./catalog-layout.js";
 import { openCopyDialog } from "./copy-dialog.js";
@@ -70,10 +71,10 @@ export function toScriptJson(name, chosen, allRoles) {
   ]);
 }
 
-/** 剧本里的角色两两（或更多）相克的规则。 */
+/** 剧本里的角色两两（或更多）相克的规则，不含别的剧本自己的房规。 */
 function findJinxes(roles, jinxes) {
   const ids = new Set(roles.map((role) => role.id));
-  return jinxes.filter((jinx) => jinx.roleIds?.length >= 2 && jinx.roleIds.every((id) => ids.has(id)));
+  return jinxes.filter((jinx) => !isOwnScriptJinx(jinx) && jinx.roleIds?.length >= 2 && jinx.roleIds.every((id) => ids.has(id)));
 }
 
 /** 夜序照着和它共同角色最多的板子排，只列剧本里有的角色。 */

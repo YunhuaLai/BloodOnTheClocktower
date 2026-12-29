@@ -8,9 +8,11 @@ roleNames:
   - 洗脑师
   - 私货商人
 unresolvedRoleNames: []
+appliesWhen: source
 rule: 洗脑师可以选择将玩家洗脑成提线木偶。（每局游戏限一次）
 audience: both
-sourceScriptIds: []
+sourceScriptIds:
+  - s430
 source:
   roleId: r1810
   englishName: 28-buyaoxiwoya
