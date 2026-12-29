@@ -406,19 +406,18 @@ function makeJinxData(existingJinx, officialRole, roleLookup, scriptId) {
 function joinFabledRules(officialEntries) {
   const officialRoles = officialEntries.filter((entry) => !isJinxTeam(entry.team)).map((entry) => ({ ...entry }));
   const officialJinxes = officialEntries.filter((entry) => isJinxTeam(entry.team)).filter((jinx) => {
+    // 同一个角色可能写了两遍，每一遍都要接，不然会当成两个角色。
     const fabled = MERGED_FABLED_JINX_NAMES.has(jinx.name)
-      ? officialRoles.find((role) => role.name === jinx.name && getOfficialRoleType(role) === "fabled")
-      : null;
-    if (!fabled) {
-      return true;
-    }
-
-    const ability = String(fabled.ability || "").trim();
+      ? officialRoles.filter((role) => role.name === jinx.name && getOfficialRoleType(role) === "fabled")
+      : [];
     const rule = String(jinx.ability || "").trim();
-    if (!ability.includes(rule)) {
-      fabled.ability = `${ability}${rule}`;
-    }
-    return false;
+    fabled.forEach((role) => {
+      const ability = String(role.ability || "").trim();
+      if (!ability.includes(rule)) {
+        role.ability = `${ability}${rule}`;
+      }
+    });
+    return !fabled.length;
   });
 
   return { officialRoles, officialJinxes };
@@ -428,8 +427,9 @@ const DISPLAY_FIELDS = ["edition", "image", "flavor"];
 const REMINDER_FIELDS = ["reminders", "remindersGlobal", "firstNightReminder", "otherNightReminder"];
 
 // 只差标点、空格、全角半角的不算不同。「*」和「+1」「-1」「0/1」要算：「每个夜晚*」和「每个夜晚」不是一回事。
+// 只去掉英文的 HTML 标签：能力里有「你拥有<吸盘触手>」这样的写法。
 function normalizeRuleText(value) {
-  return stripHtml(value).normalize("NFKC").toLowerCase().replace(/(?![*/-])[\p{P}\s]/gu, "");
+  return String(value || "").replace(/<\/?[a-z][^>]*>/gi, "").normalize("NFKC").toLowerCase().replace(/(?![*/-])[\p{P}\s]/gu, "");
 }
 
 function isSameRuleText(left, right) {
