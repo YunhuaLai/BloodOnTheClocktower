@@ -167,6 +167,34 @@ function isScriptScopedJinx(jinx) {
   return String(jinx?.appliesWhen || jinx?.scope || "").toLowerCase() === "script";
 }
 
+// 某个板子自己的房规：只在 sourceScriptIds 里的板子显示，各个板子可以有同名的。
+function isHouseRule(jinx) {
+  return jinx?.appliesWhen === "source";
+}
+
+// 角色和文字都一样、又会在同一个板子里一起显示的相克，两两一组。房规各个板子可以各有一条，不算重复。
+function findRepeatedJinxes(jinxes) {
+  const byKey = new Map();
+  const repeated = [];
+
+  jinxes.forEach((jinx) => {
+    const key = makeJinxConflictKey(jinx);
+    if (!key) {
+      return;
+    }
+
+    const earlier = byKey.get(key) || [];
+    const twin = earlier.find((other) =>
+      !isHouseRule(jinx) || !isHouseRule(other) || (jinx.sourceScriptIds || []).some((id) => (other.sourceScriptIds || []).includes(id)));
+    if (twin) {
+      repeated.push([twin, jinx]);
+    }
+    byKey.set(key, [...earlier, jinx]);
+  });
+
+  return repeated;
+}
+
 function jinxAppliesToRoleSet(jinx, roleIdSet, { sourceScriptId = "" } = {}) {
   const jinxRoleIds = (jinx?.roleIds || []).filter(Boolean);
   const scriptId = String(sourceScriptId || "").trim();
@@ -179,8 +207,8 @@ function jinxAppliesToRoleSet(jinx, roleIdSet, { sourceScriptId = "" } = {}) {
   const hasSourceMatch =
     scriptId && (jinx?.sourceScriptIds || []).includes(scriptId);
 
-  // 某个板子自己的房规：别的板子有同样的角色也不算。和 frontend/scripts/catalog-helpers.js 一致。
-  if (jinx?.appliesWhen === "source") {
+  // 别的板子有同样的角色也不算。和 frontend/scripts/catalog-helpers.js 一致。
+  if (isHouseRule(jinx)) {
     return Boolean(hasSourceMatch);
   }
 
@@ -188,7 +216,9 @@ function jinxAppliesToRoleSet(jinx, roleIdSet, { sourceScriptId = "" } = {}) {
 }
 
 module.exports = {
+  findRepeatedJinxes,
   getJinxConflictRoleIds,
+  isHouseRule,
   isJinxTeam,
   isSameJinxCharacters,
   isScriptScopedJinx,

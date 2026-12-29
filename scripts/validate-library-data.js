@@ -2,7 +2,7 @@ const { augmentEncyclopedia } = require("../backend/data/catalog");
 const { TEMPLATE_IDS, loadLibraryWithTemplates } = require("../backend/data/library");
 // Set in the entry point below: the deduction core is ESM (frontend/scripts/deduction).
 let validateWorldEffect, validateWorldEffects;
-const { makeJinxConflictKey } = require("./lib/jinx-utils");
+const { findRepeatedJinxes } = require("./lib/jinx-utils");
 const { hasReviewedSourceDrift, isReviewedAbilityData } = require("./lib/ability-review");
 const { findDemonsWithoutStep } = require("./lib/night-order");
 
@@ -403,8 +403,6 @@ function validateRules(rules, termIds) {
 
 function validateJinxes(jinxes, roleIds, scriptIds) {
   const unresolved = [];
-  const conflictKeyOwners = new Map();
-  const duplicateConflictKeys = [];
 
   jinxes.forEach((jinx) => {
     requireString(jinx, "id", "jinx");
@@ -445,15 +443,9 @@ function validateJinxes(jinxes, roleIds, scriptIds) {
       unresolved.push(label(jinx));
     }
 
-    const conflictKey = makeJinxConflictKey(jinx);
-    if (conflictKey) {
-      if (conflictKeyOwners.has(conflictKey)) {
-        duplicateConflictKeys.push(`${label(conflictKeyOwners.get(conflictKey))} / ${label(jinx)}`);
-      } else {
-        conflictKeyOwners.set(conflictKey, jinx);
-      }
-    }
   });
+
+  const duplicateConflictKeys = findRepeatedJinxes(jinxes).map((pair) => pair.map(label).join(" / "));
 
   if (unresolved.length) {
     addWarning(

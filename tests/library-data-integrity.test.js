@@ -8,7 +8,7 @@ const { augmentEncyclopedia } = require("../backend/data/catalog");
 const { buildCatalogData, buildDetailsData, buildRelated } = require("../backend/data/catalog-payloads");
 const { buildBootstrapData, buildHomeData } = require("../backend/data/catalog-summaries");
 const { TEMPLATE_IDS, loadLibraryDataAsync, loadLibraryWithTemplates } = require("../backend/data/library");
-const { makeJinxConflictKey } = require("../scripts/lib/jinx-utils");
+const { findRepeatedJinxes, isHouseRule } = require("../scripts/lib/jinx-utils");
 const { afterRename } = require("./fixtures/renamed-role.js");
 
 const LIBRARY_DIR = path.resolve(__dirname, "../backend/data/library");
@@ -103,12 +103,14 @@ test("no name has a space before or after it", () => {
 });
 
 test("the same characters have one jinx between them", () => {
-  const keys = source.jinxes.map(makeJinxConflictKey).filter(Boolean);
-  assert.ok(keys.length > 250, "the jinxes are read");
-  assert.deepEqual(keys.filter((key, index) => keys.indexOf(key) !== index), [], "the same rule twice");
+  assert.deepEqual(findRepeatedJinxes(source.jinxes).map((pair) => pair.map(({ id }) => id)), [], "the same rule twice");
+
+  // 房规只在自己的板子显示，不同的板子可以各有一条。
+  const jinxes = source.jinxes.filter((jinx) => !isHouseRule(jinx));
+  assert.ok(jinxes.length > 250, "the jinxes are read");
 
   const byCharacters = new Map();
-  for (const jinx of source.jinxes) {
+  for (const jinx of jinxes) {
     const ids = [...new Set(jinx.roleIds || [])].sort();
     if (ids.length >= 2) {
       byCharacters.set(ids.join("&"), [...(byCharacters.get(ids.join("&")) || []), jinx.id]);
