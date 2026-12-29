@@ -1,7 +1,7 @@
 id: s440
 englishName: item
 name: 横尸遍野
-status: draft
+status: published
 en: 横尸遍野
 author: 影
 logo: https://i.postimg.cc/x1bJKJJg/LOGO-copy.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/x1bJKJJg/LOGO-copy.png
+text: 死人很快：恶魔一晚能杀几个，爪牙白天夜里都能动手。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 典狱长、饕餮、珀都可能一晚造成多人死亡，精神病患者每个白天能公开杀一个，提名养蛊人的人当晚会死。和尚能挡下每晚第一次落到邻座身上的邪恶能力，旅店老板每晚保两个人。恶魔知道书生在场，猜中他就能再杀一个人。
   bestFor: []
   playStyle: []
   storytellerNotes: []

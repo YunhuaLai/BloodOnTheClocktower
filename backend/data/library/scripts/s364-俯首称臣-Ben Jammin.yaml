@@ -1,22 +1,22 @@
 id: s364
 englishName: ben-jammin
 name: 俯首称臣-Ben Jammin
-status: draft
+status: published
 en: 俯首称臣-Ben Jammin
 author: Ben Jammin
 logo: https://www.helloimg.com/i/2024/11/01/6724599a81ec6.png
-description: 俯首称臣
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 官方剧本
 mood: ''
-text: 俯首称臣
-image: https://www.helloimg.com/i/2024/11/01/6724599a81ec6.png
+text: 首夜信息很多：事务官、骑士、贵族、厨师都只看第一晚。
+image: ''
 tags:
   - 官方剧本
 sourceUrl: ''
 detail:
-  overview: 俯首称臣
+  overview: 事务官、骑士、贵族和厨师在首夜就拿到全部信息，之后要靠聊天把它们拼起来，普卡首夜就能让其中一个中毒。管家要跟着选中的人才能投票；政客可能暗中帮着对面，因为害自己阵营落败的头号人物能转变阵营获胜。茶艺师和旅店老板负责保人。
   bestFor: []
   playStyle: []
   storytellerNotes: []

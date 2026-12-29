@@ -1,7 +1,7 @@
 id: s561
 englishName: item
 name: 大幕将启
-status: draft
+status: published
 en: 大幕将启
 author: 海雾
 logo: https://www.helloimg.com/i/2024/11/11/6732007e44783.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 杂技演员拿命找醉酒和中毒的人，寡妇首夜就毒下一个。
 image: https://www.helloimg.com/i/2024/11/11/6732007e44783.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 寡妇首夜看过魔典再毒一个人，但会有一名好人知道他在场；杂技演员每晚选一个人，选中醉酒或中毒的就会死，他的死能指出毒在哪里。奥赫按角色杀人，报身份要当心；小怪宝每晚由爪牙决定谁来照看。莽夫会跟着第一个选中他的人换阵营。
   bestFor: []
   playStyle: []
   storytellerNotes: []

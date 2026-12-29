@@ -1,7 +1,7 @@
 id: s305
 englishName: item
 name: 一面之辞
-status: draft
+status: published
 en: 一面之辞
 author: 摸鱼&靶子
 logo: https://www.helloimg.com/i/2024/10/29/67207dc84d87f.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 提名能换来信息，也可能出人命：看提刑官和魔像。
 image: https://www.helloimg.com/i/2024/10/29/67207dc84d87f.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 提刑官第一次提名后，当晚得知对方的角色，不过恶魔会显示成善良角色；魔像整局只能提名一次，提名的不是恶魔，对方就死。科学怪人让恶魔多一个不在场善良角色的能力；沙巴洛斯一晚选两人，还可能让上一晚的死者活过来；教授也能救回一名镇民。
   bestFor: []
   playStyle: []
   storytellerNotes: []

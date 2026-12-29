@@ -1,22 +1,22 @@
 id: s361
 englishName: lucifermomingstar
 name: 地狱将至-LuciferMomingstar
-status: draft
+status: published
 en: 地狱将至-LuciferMomingstar
 author: LuciferMomingstar
 logo: https://www.helloimg.com/i/2024/11/01/6724599a81ec6.png
-description: 地狱将至
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 地狱将至
-image: https://www.helloimg.com/i/2024/11/01/6724599a81ec6.png
+text: 夜里多死的人，可能要算在赌徒、造谣者、修补匠或教父头上。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 地狱将至
+  overview: 赌徒猜错会死，造谣者说对会多死一个人，修补匠随时可能死，教父在白天有外来者死亡后多杀一个，刺客一局能杀一次。恶魔里的珀也会歇一晚再杀三个，死亡人数要一个个对来源。女祭司每晚得知最该和谁交流，可以从那里聊起。
   bestFor: []
   playStyle: []
   storytellerNotes: []

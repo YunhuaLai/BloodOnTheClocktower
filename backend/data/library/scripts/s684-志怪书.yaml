@@ -1,7 +1,7 @@
 id: s684
 englishName: item
 name: 志怪书
-status: draft
+status: published
 en: 志怪书
 author: 苏通染
 logo: https://www.helloimg.com/i/2024/11/12/673235d844161.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 提名也会招来祸事：养蛊人、魔像、入殓师都要提防。
 image: https://www.helloimg.com/i/2024/11/12/673235d844161.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 提名养蛊人的人当晚就死，养蛊人被处决了也一样；魔像提名的不是恶魔，对方会死；入殓师提名恶魔并处决成功，自己变成恶魔。四种恶魔的死亡规律不同：普卡隔一晚，梼杌杀死外来者能再杀一次，典狱长看处决，暴君看上一晚死了几个。
   bestFor: []
   playStyle: []
   storytellerNotes: []
@@ -52,7 +52,6 @@ fabledIds: []
 nightOrder:
   first:
     - r098
-    - r689
     - r040
     - r610
     - r045

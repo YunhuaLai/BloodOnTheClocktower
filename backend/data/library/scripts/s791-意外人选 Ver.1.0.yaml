@@ -1,22 +1,22 @@
 id: s791
 englishName: ver-1-0
 name: 意外人选 Ver.1.0
-status: draft
+status: published
 en: 意外人选 Ver.1.0
-author: 【作者】Taylor & Viva La Sam
+author: Taylor & Viva La Sam
 logo: https://i.postimg.cc/0yW43BjT/image.png
 description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 召唤师在场时，第三夜才挑一个人当恶魔，好人也可能被选中。
 image: https://i.postimg.cc/0yW43BjT/image.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 召唤师在场时开局没有恶魔，第三夜他挑一个人变成邪恶的恶魔，好人也会因此换边。落难少女怕被爪牙公开猜中，巡山人能把她变成镇民。旅行者配了五个：流莺能问出一个人的角色，但两人可能一起死；主教在场时只有说书人能提名。
   bestFor: []
   playStyle: []
   storytellerNotes: []

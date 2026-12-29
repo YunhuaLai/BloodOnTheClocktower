@@ -1,7 +1,7 @@
 id: s214
 englishName: item
 name: 信息时代
-status: draft
+status: published
 en: 信息时代
 author: 柳柳
 logo: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/6/62/naex5i3cfvsmq3r7ebd0ty8bbpl01qv.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 投票也是线索：奸佞白天不投票，晚上就能行动两次。
 image: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/6/62/naex5i3cfvsmq3r7ebd0ty8bbpl01qv.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 奸佞白天没投过票，当晚可以行动两次；卖花女孩能得知恶魔今天投没投票，城镇公告员能得知爪牙有没有提名，两边正好对着来。涡流在场时，这些信息又全是错的。哨兵可能让外来者多一个或少一个。
   bestFor: []
   playStyle: []
   storytellerNotes: []

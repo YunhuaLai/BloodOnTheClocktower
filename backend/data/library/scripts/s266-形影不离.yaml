@@ -1,7 +1,7 @@
 id: s266
 englishName: item
 name: 形影不离
-status: draft
+status: published
 en: 形影不离
 author: Pengums
 logo: https://www.helloimg.com/i/2024/12/10/6757e55d674a7.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 有一对邻座整局同阵营，全场都知道是哪两个人。
 image: https://www.helloimg.com/i/2024/12/10/6757e55d674a7.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 革命者会公开宣布一对邻座的玩家始终是同一阵营，不过其中一人可能有一次被当成别的角色或阵营。厨师、修行者看的也是座位，可以放在一起推。罂粟种植者活着时，爪牙和恶魔互相不认识；修补匠随时可能死，夜里多死一个人未必是恶魔做的。
   bestFor: []
   playStyle: []
   storytellerNotes: []

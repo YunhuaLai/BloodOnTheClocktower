@@ -1,7 +1,7 @@
 id: s269
 englishName: item
 name: 章鱼博士
-status: draft
+status: published
 en: 章鱼博士
 author: Bambi and FMJason
 logo: https://www.helloimg.com/i/2024/12/04/674fec0a5b8d5.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 恶魔只有诺-达鲺：信息总出错的镇民，可能就坐在他旁边。
 image: https://www.helloimg.com/i/2024/12/04/674fec0a5b8d5.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 恶魔只有诺-达鲺，离他最近的两名镇民一直中毒，哪里的信息总是对不上，恶魔就可能在哪里。数学家每晚得知有多少人的能力没有正常生效，正好对照。提线木偶一定坐在恶魔旁边，却以为自己是好人；莽夫会变成每晚第一个选中他的人的阵营。
   bestFor: []
   playStyle: []
   storytellerNotes: []

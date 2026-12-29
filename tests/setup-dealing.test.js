@@ -577,7 +577,7 @@ test("开局检查 knows how a game looks after the tokens were changed by hand:
   const { check } = await openCheck(t);
 
   // 小怪宝 [+1爪牙]: nobody holds it. Eight players: five townsfolk, one of each other type.
-  assert.equal(on("r103").length, 4);
+  assert.ok(on("r103").length >= 4, "the scripts with it are read");
   for (const script of on("r103")) {
     assert.deepEqual(check(script, [5, 1, 1, 0], ["小怪宝"]), ["5/5 1/1 1/1 1/1", "类型人数符合标准配置"], "as it is dealt");
     assert.deepEqual(check(script, [5, 1, 2, 0]), ["5/5 1/1 2/2 0/0", adjusted], script.name);

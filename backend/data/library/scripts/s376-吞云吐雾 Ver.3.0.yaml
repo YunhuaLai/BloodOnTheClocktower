@@ -1,22 +1,22 @@
 id: s376
 englishName: ver-3-0
 name: 吞云吐雾 Ver.3.0
-status: draft
+status: published
 en: 吞云吐雾 Ver.3.0
-author: 【作者】Thomassaurus
+author: Thomassaurus
 logo: https://i.postimg.cc/1Xk7cpML/image.png
 description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 恶魔只有小恶魔，但开局可能还没有恶魔。
 image: https://i.postimg.cc/1Xk7cpML/image.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 召唤师在场时开局没有恶魔，第三夜他才选一个人变成恶魔，前两夜的死亡都另有来源。魔术师让恶魔和爪牙认错对方，疯子以为自己是恶魔。落难少女、圣徒和哥布林都能让游戏突然结束：一个怕被猜中，一个怕被处决，一个等着被处决。
   bestFor: []
   playStyle: []
   storytellerNotes: []

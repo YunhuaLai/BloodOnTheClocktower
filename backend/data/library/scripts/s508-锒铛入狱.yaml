@@ -1,7 +1,7 @@
 id: s508
 englishName: item
 name: 锒铛入狱
-status: draft
+status: published
 en: 锒铛入狱
 author: 小灰灰
 logo: https://free.picui.cn/free/2025/11/12/69140f60e23b6.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 酿酒师能编好一条假信息，等某个镇民自己送上门。
 image: https://free.picui.cn/free/2025/11/12/69140f60e23b6.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 酿酒师每晚选一个镇民角色，他下一次靠能力得到的信息，会换成酿酒师给出的内容，听上去可能完全合理。限会在某一夜让全体镇民中毒；狐媚娘被处决后，首夜被他选中的人变成邪恶。恶魔的样子也多变：军团过半，小怪宝每晚可以换人照看。
   bestFor: []
   playStyle: []
   storytellerNotes: []

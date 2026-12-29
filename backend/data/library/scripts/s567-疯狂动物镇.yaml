@@ -1,7 +1,7 @@
 id: s567
 englishName: item
 name: 疯狂动物镇
-status: draft
+status: published
 en: 疯狂动物镇
 author: 陆泠夭
 logo: https://www.helloimg.com/i/2025/01/12/67835c5a8bbf1.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 好人也会在夜里杀人：半兽人杀死好人，赌徒和杂技演员会赔上自己。
 image: https://www.helloimg.com/i/2025/01/12/67835c5a8bbf1.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 半兽人选中好人就杀死他，当晚恶魔便不再造成死亡；赌徒猜错、杂技演员选中醉酒或中毒的人，自己会死。普卡、诺-达鲺、痢蛭都会让人中毒，堤丰之首则让邪恶玩家全部坐在一起。街头风琴手在场时，投票要闭眼，票数不公开。
   bestFor: []
   playStyle: []
   storytellerNotes: []

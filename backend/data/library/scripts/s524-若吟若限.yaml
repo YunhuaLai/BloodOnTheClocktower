@@ -1,7 +1,7 @@
 id: s524
 englishName: item
 name: 若吟若限
-status: draft
+status: published
 en: 若吟若限
 author: 际尘
 logo: >-
@@ -11,14 +11,14 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 吟游诗人和限，一个让全场醉酒，一个让镇民中毒。
 image: >-
   https://patchwiki.biligame.com/images/jbzlbwgwjcygf/thumb/a/a4/r43ookutzpgr5ctw9whqmqr4mivs6wf.png/1600px-%E8%8B%A5%E5%90%9F%E8%8B%A5%E9%99%90logo.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 处决一名爪牙后，吟游诗人会让其他人都醉到第二天黄昏；限在等于开局外来者数量的那一夜，让全体镇民中毒。阎罗首夜看过魔典，定下第三夜必死的人，每晚杀的又是上一晚选中的；普卡也要隔一晚才杀死人。方士自己选一个夜晚，得知同样数量的在场角色。
   bestFor: []
   playStyle: []
   storytellerNotes: []

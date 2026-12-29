@@ -1,7 +1,7 @@
 id: s295
 englishName: item
 name: 疯帽之宴
-status: draft
+status: published
 en: 疯帽之宴
 author: Sui染钟楼
 logo: https://z1.ax1x.com/2023/12/01/pisKLge.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 帽匠一死，爪牙和恶魔当晚可以换成别的角色。
 image: https://z1.ax1x.com/2023/12/01/pisKLge.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 帽匠死亡当晚，爪牙和恶魔可以选新的爪牙和恶魔角色，之前推出来的结论都要重看；要是死在白天，教父当晚还会多杀一个人。鹰身女妖逼一个人“疯狂”地指认另一个人，旅店老板和侍臣会带来醉酒，罂粟种植者活着时爪牙和恶魔互不认识。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -1,7 +1,7 @@
 id: s258
 englishName: night-vision-goggles
 name: 窥夜之境
-status: draft
+status: published
 en: 窥夜之境 Night Vision Goggles
 author: Axolator
 logo: https://www.bloodstar.xyz/p/Kingle/11/_meta.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 恶魔可能中途换人：小怪宝轮流照看，帽匠死后还能重选角色。
 image: https://www.bloodstar.xyz/p/Kingle/11/_meta.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 小怪宝由爪牙每晚秘密决定交给谁，拿到的人就是恶魔；帽匠死亡当晚，爪牙和恶魔可以换成新的角色；麻脸巫婆也能改变别人的角色。罂粟种植者活着时，爪牙和恶魔互相不认识。限在场的话，有几个外来者，全体镇民就在第几夜中毒。
   bestFor: []
   playStyle: []
   storytellerNotes: []

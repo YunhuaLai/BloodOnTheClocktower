@@ -1,7 +1,7 @@
 id: s396
 englishName: item
 name: 不精独乐·骨
-status: draft
+status: published
 en: 不精独乐·骨
 author: 贾卡jaques
 logo: https://i.postimg.cc/ZqqFQw7p/LOGO.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 自称外来者的人，可能是还没醒悟的镇民悟道者。
 image: https://i.postimg.cc/ZqqFQw7p/LOGO.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 悟道者以为自己是外来者，邪恶能力影响到他时，他会先变成一个不在场的镇民。书童首夜选一个人，之后那个人被邪恶能力选中或影响，书童当晚就死。食人魔跟着首夜选的人换阵营。恶魔是小恶魔或卡扎力，卡扎力自己挑爪牙。
   bestFor: []
   playStyle: []
   storytellerNotes: []

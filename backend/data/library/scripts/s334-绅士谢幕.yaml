@@ -1,7 +1,7 @@
 id: s334
 englishName: item
 name: 绅士谢幕
-status: draft
+status: published
 en: 绅士谢幕
 author: Aggie & Jams
 logo: https://i.postimg.cc/RCyqZsdk/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/RCyqZsdk/image.png
+text: 好人自己也会制造醉酒：水手、旅店老板、侍臣、心上人。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 水手每晚让自己或别人醉酒，旅店老板保两个人却会让其中一个醉酒，侍臣能让一个角色醉三天三夜，心上人死后也会有人开始醉酒。加上投毒者和痢蛭，信息对不上时来源很多。哨兵可能让外来者多一个或少一个，数外来者也不一定准。
   bestFor: []
   playStyle: []
   storytellerNotes: []

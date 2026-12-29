@@ -1,22 +1,22 @@
 id: s489
 englishName: item
 name: 貌合神离-芝士薯条
-status: draft
+status: published
 en: 貌合神离-芝士薯条
 author: 芝士薯条
 logo: https://img.picui.cn/free/2025/03/12/67d1a1bfcc9fe.png
-description: 貌合神离
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 貌合神离
+text: 好人也会给好人添乱：熊孩子每晚让一个镇民角色的信息出错。
 image: https://img.picui.cn/free/2025/03/12/67d1a1bfcc9fe.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 貌合神离
+  overview: 熊孩子每晚必须选一个镇民角色，让他们的能力给出错误信息；鸩能让一个镇民角色醉酒并死亡；赏金猎人在场时有一名镇民是邪恶的。混沌杀死邻座的镇民，善良玩家全体中毒到下个黄昏。街头风琴手让全场闭眼投票，票数不公开。
   bestFor: []
   playStyle: []
   storytellerNotes: []

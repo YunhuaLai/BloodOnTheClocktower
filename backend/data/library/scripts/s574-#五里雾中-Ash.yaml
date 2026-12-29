@@ -1,7 +1,7 @@
 id: s574
 englishName: ash
 name: '#五里雾中-Ash'
-status: draft
+status: published
 en: '#五里雾中-Ash'
 author: Ash
 logo: https://youke1.picui.cn/s1/2025/09/09/68c01cd8ce7cb.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 酒鬼、疯子、提线木偶都认错自己，隐士还有全部外来者的能力。
 image: https://youke1.picui.cn/s1/2025/09/09/68c01cd8ce7cb.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 酒鬼以为自己是镇民，疯子以为自己是恶魔，提线木偶以为自己是好人，隐士则拥有所有外来者的能力。魔术师又让恶魔和爪牙认错对方。旅行者往生者没有阵营，靠每天向说书人提问来还原魔典，还原成功就获胜。涡流在场时，镇民的信息全是错的。
   bestFor: []
   playStyle: []
   storytellerNotes: []

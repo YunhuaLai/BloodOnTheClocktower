@@ -1,7 +1,7 @@
 id: s329
 englishName: item
 name: 滚出我的沼泽！！
-status: draft
+status: published
 en: 滚出我的沼泽！！
 author: Jams & Aero
 logo: https://i.postimg.cc/9XydLDTd/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/9XydLDTd/image.png
+text: 恶魔知道谁是国王，食人魔却不知道自己是哪边的。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 国王在死人不少于活人的夜晚得知一个存活的角色，恶魔从一开始就认得他；可恶魔杀了他，唱诗男孩就会得知谁是恶魔。食人魔首夜选一个人，变成他的阵营，结果没人告诉他。士兵不受恶魔的负面能力影响，僧侣每晚也能护住一个人。
   bestFor: []
   playStyle: []
   storytellerNotes: []

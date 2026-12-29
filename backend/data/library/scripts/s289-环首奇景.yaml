@@ -1,23 +1,22 @@
 id: s289
 englishName: item
 name: 环首奇景
-status: draft
+status: published
 en: 环首奇景
 author: Navean
 logo: https://s1.ax1x.com/2023/01/24/pSY6KoV.png
 description: ''
 townsfolkName: 镇民
-additional:
-  - 剧本介绍: ''
+additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 处决不一定见效：魔鬼代言人能保人，痢蛭和僵怖也不好杀。
 image: https://s1.ax1x.com/2023/01/24/pSY6KoV.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 被处决的人可能活下来：魔鬼代言人能保一个人，弄臣第一次不会死，痢蛭要宿主死了才死，僵怖第一次“死”后其实还活着。处决炸弹人更危险，除三个人外全都会死，再由大家指出这三人里谁死。水手不会死，但每晚会让自己或别人醉酒。
   bestFor: []
   playStyle: []
   storytellerNotes: []

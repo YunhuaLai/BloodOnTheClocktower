@@ -1,7 +1,7 @@
 id: s330
 englishName: item
 name: 胡维尔镇风波
-status: draft
+status: published
 en: 胡维尔镇风波
 author: Ekin
 logo: https://s2.loli.net/2025/06/14/vcljQSFPLMwyWiC.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 隐士一个人有所有外来者的能力，往生者不属于任何阵营。
 image: https://s2.loli.net/2025/06/14/vcljQSFPLMwyWiC.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 隐士拥有所有外来者的能力，陌客、畸形秀演员、帽匠的都算，所以他死后爪牙和恶魔也能换角色。旅行者往生者没有阵营也不入村，每天向说书人问是非问题，还原出魔典就获胜。半兽人选中好人会杀死他，当晚恶魔便不再造成死亡。
   bestFor: []
   playStyle: []
   storytellerNotes: []

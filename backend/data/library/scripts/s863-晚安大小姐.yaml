@@ -1,7 +1,7 @@
 id: s863
 englishName: item
 name: 晚安大小姐
-status: draft
+status: published
 en: 晚安大小姐
 author: ⼩諧星ChinHoYiu
 logo: https://s2.loli.net/2025/06/19/E9nwViPkC5XO3fS.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 牙噶巴卜有秘密短语，灵言师有关键词，说话都得小心。
 image: https://s2.loli.net/2025/06/19/E9nwViPkC5XO3fS.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 牙噶巴卜公开说出自己的秘密短语，当天就可能死人；灵言师的关键词被好人说出口，第一个说的人当晚变成邪恶。鹰身女妖又逼人“疯狂”地指认别人。街头风琴手让全场闭眼投票，票数不公开。这里没有巡山人，落难少女被爪牙公开猜中善良就落败。
   bestFor: []
   playStyle: []
   storytellerNotes: []

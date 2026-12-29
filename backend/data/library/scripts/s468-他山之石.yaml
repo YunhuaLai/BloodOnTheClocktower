@@ -1,7 +1,7 @@
 id: s468
 englishName: item
 name: 他山之石
-status: draft
+status: published
 en: 他山之石
 author: 荒蜃
 logo: https://www.helloimg.com/i/2025/01/07/677d4864be52d.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 能力会借来借去：炼金术士、食人族、科学怪人、姑获鸟。
 image: https://www.helloimg.com/i/2025/01/07/677d4864be52d.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 炼金术士是镇民，却有一个爪牙的能力；食人族接过被处决者的能力；科学怪人让恶魔拥有一个不在场善良角色的能力；姑获鸟可能拥有上一个被处决的爪牙的能力。看到某个能力生效，不等于那个角色在场。罂粟种植者活着时，爪牙和恶魔互不认识。
   bestFor: []
   playStyle: []
   storytellerNotes: []

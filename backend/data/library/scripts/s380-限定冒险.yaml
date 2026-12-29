@@ -1,7 +1,7 @@
 id: s380
 englishName: item
 name: 限定冒险
-status: draft
+status: published
 en: 限定冒险
 author: Lyfey
 logo: https://www.helloimg.com/i/2025/01/08/677e4c2fc120b.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 可能有一夜全体镇民都中毒，投票时也可能要闭着眼。
 image: https://www.helloimg.com/i/2025/01/08/677e4c2fc120b.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 限在场时，开局有几个外来者，第几夜全体镇民就会中毒；杂技演员选中醉酒或中毒的人会死，平时能帮着找毒。街头风琴手让全场闭眼投票，票数不公开。科学怪人再给恶魔一个善良角色的能力，普卡、沙巴洛斯、亡骨魔、奥赫都会更难认。
   bestFor: []
   playStyle: []
   storytellerNotes: []

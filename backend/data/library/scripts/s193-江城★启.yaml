@@ -1,7 +1,7 @@
 id: s193
 englishName: item
 name: 江城★启
-status: draft
+status: published
 en: 江城★启
 author: 板
 logo: https://i.postimg.cc/BQfSbDpt/3.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 歌伶请人看演出，戏法师公开猜邪恶，哥布林等着被处决。
 image: https://i.postimg.cc/BQfSbDpt/3.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 歌伶可以请大家看演出，恶魔成了观众，歌伶当晚就会死。戏法师每天能公开猜一次谁是爪牙、谁是恶魔，猜对善良直接获胜。哥布林被提名后声明身份，当天又被处决，邪恶就赢；有人喊自己是哥布林时，处不处决都要想清楚。
   bestFor: []
   playStyle: []
   storytellerNotes: []

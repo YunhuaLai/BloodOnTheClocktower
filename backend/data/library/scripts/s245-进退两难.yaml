@@ -1,7 +1,7 @@
 id: s245
 englishName: item
 name: 进退两难
-status: draft
+status: published
 en: 进退两难
 author: 刘中奇
 logo: https://www.helloimg.com/i/2025/01/07/677d3b341166d.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 恶魔只有穷奇：每个外来者都可能被当成邪恶玩家。
 image: https://www.helloimg.com/i/2025/01/07/677d3b341166d.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 恶魔只有穷奇，外来者都可能被当作邪恶阵营、爪牙或恶魔，查到坏人未必是真的。养蛊人活着时，谁提名他，谁当晚就死。悟道者以为自己是外来者，被邪恶能力影响时才变成一个不在场的镇民；落难少女则要躲开爪牙的公开猜测。
   bestFor: []
   playStyle: []
   storytellerNotes: []

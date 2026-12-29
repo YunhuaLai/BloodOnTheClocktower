@@ -1,7 +1,7 @@
 id: s520
 englishName: item
 name: 哈寂蜜
-status: draft
+status: published
 en: 哈寂蜜
 author: 蓝铃兰
 logo: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/b/b6/rwg04ywkuqh5zm0vwt0dkrmqfvth1lu.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 恶魔只有哈迪寂亚，被选中的三个人要自己决定生死。
 image: https://patchwiki.biligame.com/images/jbzlbwgwjcygf/b/b6/rwg04ywkuqh5zm0vwt0dkrmqfvth1lu.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 恶魔只有哈迪寂亚，他每晚可以公开选三个人，三人各自秘密决定生死，全都选活就一起死。赶尸人会让邻近镇民的第一次死亡看不出来，科学怪人又给恶魔一个善良角色的能力，公开的结果也不一定完整。疯子以为自己是恶魔，他选了谁，真恶魔都知道。
   bestFor: []
   playStyle: []
   storytellerNotes: []

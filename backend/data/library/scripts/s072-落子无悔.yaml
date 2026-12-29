@@ -1,7 +1,7 @@
 id: s072
 englishName: item
 name: 落子无悔
-status: draft
+status: published
 en: 落子无悔
 author: 海雾
 logo: https://www.helloimg.com/i/2025/01/21/678fafbd59d1d.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 三种恶魔杀人都要隔一天，夜里的死亡要往前推。
 image: https://www.helloimg.com/i/2025/01/21/678fafbd59d1d.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 普卡先让人中毒，下一晚才死；阎罗杀的是上一晚选中的人，首夜还能看魔典，定下谁在第三夜必死；典狱长要看白天处决了谁，才定得下当晚谁死。葬仪师每天能问到一条和死亡有关的信息，但前一晚有死亡被避免或强制发生时，信息是错的。打更人靠猜首个死者离自己多远来保人。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -1,7 +1,7 @@
 id: s789
 englishName: item
 name: 异星复仇
-status: draft
+status: published
 en: 异星复仇
 author: Ropeperson
 logo: https://i.postimg.cc/6QqkpNF6/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 最后一刻最容易翻盘：异端分子对调胜负，主谋多拖一天。
 image: https://i.postimg.cc/6QqkpNF6/image.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 异端分子在场时胜负对调；主谋在场时，处决恶魔后还要再过一夜一天；政客如果最该为落败负责，会转变阵营跟着获胜。镜像双子都活着善良就赢不了，但处决了其中的好人，邪恶直接获胜。恶魔是小恶魔、普卡或方古，找到他之后怎么收尾更难。
   bestFor: []
   playStyle: []
   storytellerNotes: []

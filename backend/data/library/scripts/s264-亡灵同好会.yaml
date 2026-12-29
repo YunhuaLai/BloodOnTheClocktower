@@ -1,7 +1,7 @@
 id: s264
 englishName: item
 name: 亡灵同好会
-status: draft
+status: published
 en: 亡灵同好会
 author: Natlove
 logo: https://www.helloimg.com/i/2024/12/04/674fec0a3f786.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 恶魔只有亡骨魔：死掉的爪牙可能还在使用能力。
 image: https://www.helloimg.com/i/2024/12/04/674fec0a3f786.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 恶魔只有亡骨魔，被他杀死的爪牙保留能力，还会让邻近的一名镇民中毒，所以夜里死的人也不能轻易当成好人。亡骨魔会少一个外来者，男爵又会多两个，外来者的数量可以拿来对照。农夫夜里死亡，会有另一名好人接着当农夫。
   bestFor: []
   playStyle: []
   storytellerNotes: []

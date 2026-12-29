@@ -1,7 +1,7 @@
 id: s505
 englishName: item
 name: 四方通明
-status: draft
+status: published
 en: 四方通明
 author: 四方通明
 logo: https://s2.loli.net/2025/09/08/ieRKGIEkUS8nt96.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 阵营会中途改变：逆臣、狐媚娘、舞蛇人都能让人换边。
 image: https://s2.loli.net/2025/09/08/ieRKGIEkUS8nt96.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 逆臣首夜选一个人，两人中谁先被处决，另一个当晚就变成邪恶；狐媚娘被处决后，他首夜选中的人也变成邪恶；舞蛇人选中恶魔就和他互换。蛊雕每晚让一名好人中毒，还让其他好人以为他才是蛊雕，被指认的人未必真有问题。
   bestFor: []
   playStyle: []
   storytellerNotes: []

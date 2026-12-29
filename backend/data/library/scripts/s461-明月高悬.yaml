@@ -1,7 +1,7 @@
 id: s461
 englishName: item
 name: 明月高悬
-status: draft
+status: published
 en: 明月高悬
 author: 果染&刘中奇
 logo: https://www.helloimg.com/i/2024/10/28/671f6835d0fcd.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 《黯月初升》的变体：换进传教士、鸩和科学怪人，少了水手、和平主义者和僵怖。
 image: https://www.helloimg.com/i/2024/10/28/671f6835d0fcd.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 大部分角色和《黯月初升》相同，重点仍是谁死了、怎么死的。传教士选中的爪牙会失去能力；鸩能让一个镇民角色醉酒并死亡，夜里又多一种死法；科学怪人让恶魔拥有一个不在场善良角色的能力。主谋在场时，处决恶魔后还要再过一天。
   bestFor: []
   playStyle: []
   storytellerNotes: []

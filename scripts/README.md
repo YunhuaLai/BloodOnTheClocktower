@@ -169,7 +169,7 @@ npm run ability-review:audit -- --script=s001,s002,s003
 
 板子的图存在 `frontend/assets/scripts/`，文件名是 `<id>.<扩展名>`。有这个文件时页面用它，YAML 的 `image` 仍写原网址作出处，文件删掉就退回原网址。换图要先改 YAML 再加 `--force` 重新下载，忘了加会一直用旧图。加图、换图、删图之后都跑一次 `npm run thumbs:generate`：没有横幅和剧名图的板子，在目录和首页用的是 `small/` 里的小图。有大图的板子现在用不到自己的小图，但先留着，为什么、什么时候能删见 `docs/offline.md` 的「板子配图」。
 
-已上架板子的配图都存在本站。有几个用 `frontend/assets/` 下的公用照片（YAML 直接写 `/assets/…`），其余每个一张，分两种：
+最早上架的 64 个板子，配图都存在本站；2026-12-29 起上架的还是外部图床的链接。存在本站的有几个用 `frontend/assets/` 下的公用照片（YAML 直接写 `/assets/…`），其余每个一张，分两种：
 
 - **照片**（`.jpg`，铺满裁切）：Unsplash 上免费可用的照片（Unsplash License），用 `--kind=scripts --host=images.unsplash.com` 下载，网址里写 `w=900&h=675&q=75`（页面上最窄的比例是 4:3；主体靠上时加 `crop=top`）。`s060` 的插画来源不明，也按照片放。
 - **剧本标志**（`.webp`，完整显示）：版权属于剧本作者或出版方，由维护者决定存放。从 YAML 的原网址下载后裁掉四周的透明边，缩到 900×600 以内，转成 WebP，没有改动图案。作者要求撤下时，删掉文件并把 YAML 的 `image` 换掉。

@@ -1,7 +1,7 @@
 id: s342
 englishName: item
 name: 凶鸟戏画
-status: draft
+status: published
 en: 凶鸟戏画
 author: edders from Patterseddtv
 logo: https://i.postimg.cc/9QqMm1Rj/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 处决处处是陷阱：圣徒、炸弹人、痢蛭都不能随便动。
 image: https://i.postimg.cc/9QqMm1Rj/image.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 处决圣徒善良就落败，处决炸弹人会让除三个人外的所有人死亡，处决痢蛭却不一定有用，要他的宿主死了才行。僵怖第一次死亡后其实还活着，只有白天没死人时才在夜里出手。这里没有巡山人，落难少女只能自己藏好。
   bestFor: []
   playStyle: []
   storytellerNotes: []

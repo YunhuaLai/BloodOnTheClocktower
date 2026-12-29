@@ -1,7 +1,7 @@
 id: s513
 englishName: item
 name: 捕风捉影
-status: draft
+status: published
 en: 捕风捉影
 author: momo
 logo: https://free.picui.cn/free/2025/12/09/6937e45da0a87.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 其他好人会把某个好人当成蛊雕，其实他只是被蛊雕选中。
 image: https://free.picui.cn/free/2025/12/09/6937e45da0a87.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 蛊雕每晚选左边或右边，那个方向最近的存活好人会中毒，其他好人还会以为他是邪恶的蛊雕，直到下个黄昏。郎中每晚得到一个和对方能力相关的词，可以拿来对照。恶魔知道书生在场，猜中他当晚就能多杀一个人；贤者被恶魔杀死，则得知两个人里有一个是恶魔。
   bestFor: []
   playStyle: []
   storytellerNotes: []

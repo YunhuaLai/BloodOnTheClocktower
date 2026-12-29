@@ -64,9 +64,11 @@ test("the lists' pictures have one shape, whatever comes, and it cuts no banner'
 });
 
 test("a title, a logo and a picture from another site are shown whole: most of a draft's are its title", () => {
-  const whole = 'img.script-card-image:is(.script-image-logo, [src^="http"])';
-  assert.equal(getValue(whole, "object-fit"), "contain");
-  assert.equal(getValue(whole, "background"), "var(--art-plate)");
+  for (const whole of ['img.script-card-image:is(.script-image-logo, [src^="http"])', 'img.detail-image[src^="http"]']) {
+    assert.equal(getValue(whole, "object-fit"), "contain", whole);
+    assert.equal(getValue(whole, "background"), "var(--art-plate)", whole);
+  }
+  assert.equal(getValue(".detail-image.script-image-logo", "object-fit"), "contain");
 });
 
 test("the number of a type fits the band also with four digits", () => {

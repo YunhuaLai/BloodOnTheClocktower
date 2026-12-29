@@ -1,7 +1,7 @@
 id: s442
 englishName: item
 name: 机关算尽
-status: draft
+status: published
 en: 机关算尽
 author: 诸神无限
 logo: https://i.postimg.cc/Hs7Ss8qH/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/Hs7Ss8qH/image.png
+text: 处决了恶魔也未必结束：主谋会多拖一天，入殓师会变成新恶魔。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 恶魔被处决时如果主谋在场，要再过一夜一天，那天被处决的人所在的阵营落败；入殓师亲自提名恶魔并处决成功，就会变成邪恶的恶魔。麻脸巫婆还能把人变成新的恶魔。动手之前，要想好由谁来提名、处决之后怎么办。
   bestFor: []
   playStyle: []
   storytellerNotes: []

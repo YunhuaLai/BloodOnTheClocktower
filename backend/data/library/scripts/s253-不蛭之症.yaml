@@ -1,7 +1,7 @@
 id: s253
 englishName: item
 name: 不蛭之症
-status: draft
+status: published
 en: 不蛭之症
 author: Flyingludicolo
 logo: https://www.helloimg.com/i/2024/12/04/674fec0a52892.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 恶魔只有痢蛭：找到他还不够，还要找到他的宿主。
 image: https://www.helloimg.com/i/2024/12/04/674fec0a52892.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 恶魔只有痢蛭，他首夜选一个人中毒，这个人死了他才会死，先处决他本人没有用，所以要找出谁一直在给错误信息。麻脸巫婆可能把人变成别的角色，甚至新的恶魔；镜像双子都活着时，善良阵营赢不了。
   bestFor: []
   playStyle: []
   storytellerNotes: []

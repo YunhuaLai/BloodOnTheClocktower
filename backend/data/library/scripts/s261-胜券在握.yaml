@@ -1,7 +1,7 @@
 id: s261
 englishName: item
 name: 胜券在握
-status: draft
+status: published
 en: 胜券在握
 author: Chiz
 logo: https://www.helloimg.com/i/2024/10/29/67207dc831f7f.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 恶魔认得国王，杀不杀他却很为难。
 image: https://www.helloimg.com/i/2024/10/29/67207dc831f7f.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 恶魔知道谁是国王，可杀了他，唱诗男孩就会得知谁是恶魔；留着他，等死人不少于活人时，他每晚能得知一个存活的角色。沙巴洛斯一晚选两人，珀歇一晚后一次杀三人，死得快时国王的信息也来得早。教授还能救活一名死去的镇民。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -1,7 +1,7 @@
 id: s509
 englishName: item
 name: 旧诗歌集
-status: draft
+status: published
 en: 旧诗歌集
 author: 张顺风
 logo: https://free.picui.cn/free/2025/11/29/6929e6718d4c8.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 狸猫会和被恶魔杀死的人换身份，道士则专找恶魔。
 image: https://free.picui.cn/free/2025/11/29/6929e6718d4c8.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 狸猫每晚选一个人，恶魔当晚杀了他，两人就交换角色，狸猫随后醉酒。道士选中恶魔会死，恶魔也醉酒到下个黎明。姑获鸟可能得到上一个被处决的爪牙的能力，混沌杀死邻座的镇民会让善良玩家全体中毒，处决谁、谁坐在旁边都要留意。
   bestFor: []
   playStyle: []
   storytellerNotes: []

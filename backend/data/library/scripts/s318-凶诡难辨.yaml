@@ -1,7 +1,7 @@
 id: s318
 englishName: item
 name: 凶诡难辨
-status: draft
+status: published
 en: 凶诡难辨
 author: 鸭木布拉夫钟楼小镇
 logo: https://www.helloimg.com/i/2024/09/16/66e7c774dd1ac.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 牙噶巴卜靠白天说暗号杀人，沙巴洛斯夜里一次选两个。
 image: https://www.helloimg.com/i/2024/09/16/66e7c774dd1ac.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 牙噶巴卜白天公开说出秘密短语，之后就可能有人死，可能在白天，也可能在夜里；沙巴洛斯一晚选两个人，还可能让上一晚的死者活过来；诺-达鲺会毒邻近的镇民。女巫、魔像、造谣者、修补匠也都会带来死亡，要把每一次死亡对上来源。
   bestFor: []
   playStyle: []
   storytellerNotes: []

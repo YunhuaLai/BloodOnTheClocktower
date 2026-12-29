@@ -1,22 +1,22 @@
 id: s528
 englishName: item
 name: 大橘已定-斯派德米
-status: draft
+status: published
 en: 大橘已定-斯派德米
 author: 斯派德米
 logo: https://img.picui.cn/free/2025/03/16/67d65b567092f.png
-description: 大橘已定
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 大橘已定
+text: 异端分子会把胜负对调，看似赢定的局可能正好相反。
 image: https://img.picui.cn/free/2025/03/16/67d65b567092f.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 大橘已定
+  overview: 异端分子在场时，胜负结果对调，死了也一样，临门一脚前要先确认他在不在。无神论者在场则没有邪恶角色，处决说书人善良就获胜；军团在场又是半数以上的人都是军团。灵言师等着好人说出关键词，第一个说的人当晚变成邪恶。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -1,7 +1,7 @@
 id: s328
 englishName: item
 name: 管中窥豹
-status: draft
+status: published
 en: 管中窥豹
 author: Katjam
 logo: https://i.postimg.cc/SxHfnb86/Title.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/SxHfnb86/Title.png
+text: 失忆者每天猜自己的能力，戏法师每天猜谁是恶魔。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 失忆者不知道自己的能力，每天能找说书人猜一次，得知猜得多准；戏法师每天公开猜爪牙和恶魔，猜对善良就赢。处决炸弹人会让除三个人外的所有人死亡。恶魔是涡流时镇民信息全错，而且每天都得处决一个人，否则邪恶获胜。
   bestFor: []
   playStyle: []
   storytellerNotes: []

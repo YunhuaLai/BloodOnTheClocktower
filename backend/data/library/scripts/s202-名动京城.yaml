@@ -1,7 +1,7 @@
 id: s202
 englishName: item
 name: 名动京城
-status: draft
+status: published
 en: 名动京城
 author: 北京赛事组
 logo: https://free.picui.cn/free/2025/12/15/693fe053b56ca.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 入殓师提名恶魔并处决成功，自己就会变成恶魔。
 image: https://free.picui.cn/free/2025/12/15/693fe053b56ca.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 入殓师提名恶魔并处决成功，就会变成邪恶的恶魔，剩四人以内时才没有这个风险；隐士拥有所有外来者的能力，由他来提名也一样。提刑官第一次提名后，当晚得知对方的角色，但恶魔在他看来是善良角色。
   bestFor: []
   playStyle: []
   storytellerNotes: []

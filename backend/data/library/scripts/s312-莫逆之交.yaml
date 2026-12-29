@@ -1,7 +1,7 @@
 id: s312
 englishName: item
 name: 莫逆之交
-status: draft
+status: published
 en: 莫逆之交
 author: 板
 logo: https://i.postimg.cc/HxDJVdnH/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/HxDJVdnH/image.png
+text: 食人魔选谁就跟谁同阵营，小怪宝由爪牙商量着照看。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 食人魔首夜选一个人，变成他的阵营，自己却不知道结果。小怪宝会多一个爪牙，每晚由爪牙秘密决定谁来当恶魔。洗脑师逼人“疯狂”地扮成别的角色，鹰身女妖逼人“疯狂”地指认别人，白天听到的自报和指控，要想想是不是被逼的。
   bestFor: []
   playStyle: []
   storytellerNotes: []

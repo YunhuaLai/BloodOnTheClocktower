@@ -1,7 +1,7 @@
 id: s326
 englishName: item
 name: 喋喋不休？
-status: draft
+status: published
 en: 喋喋不休？
 author: Patters
 logo: https://i.postimg.cc/g0VjtYpB/image.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
-image: https://i.postimg.cc/g0VjtYpB/image.png
+text: 造谣者、畸形秀演员、牙噶巴卜，都靠白天开口起作用。
+image: ''
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 造谣者的声明说对了，当晚会死人；牙噶巴卜公开说出秘密短语，当天可能死人；畸形秀演员“疯狂”地自称外来者，可能被处决。小精灵又要“疯狂”地扮成首夜得知的镇民，才能接过他的能力。听别人说话时，要想想他为什么这么说。
   bestFor: []
   playStyle: []
   storytellerNotes: []

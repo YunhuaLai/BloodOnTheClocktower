@@ -1,22 +1,22 @@
 id: s498
 englishName: item
 name: 召个破牛呀！-焦恩蛋
-status: draft
+status: published
 en: 召个破牛呀！-焦恩蛋
 author: 焦恩蛋
 logo: https://img.picui.cn/free/2025/04/07/67f2ba5083573.png
-description: 召个破牛呀！
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 召个破牛呀！
+text: 召唤师在场时开局没有恶魔，第三夜才有人变成恶魔。
 image: https://img.picui.cn/free/2025/04/07/67f2ba5083573.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 召个破牛呀！
+  overview: 召唤师首夜得到三个伪装，第三夜选一个人变成恶魔。三种恶魔各有特点：珀能憋一晚杀三个，牙噶巴卜靠白天说暗号杀人，堤丰之首让邪恶玩家全部坐在一起。限在场时，开局有几个外来者，第几夜全体镇民就中毒。
   bestFor: []
   playStyle: []
   storytellerNotes: []

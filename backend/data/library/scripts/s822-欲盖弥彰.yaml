@@ -1,7 +1,7 @@
 id: s822
 englishName: item
 name: 欲盖弥彰
-status: draft
+status: published
 en: 欲盖弥彰
 author: Milk
 logo: https://oss.gstonegames.com/data_file/clocktower/upload/1689598808_197011_9920.webp
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 四种爪牙都会露出痕迹，可知道了也不一定敢处决。
 image: https://oss.gstonegames.com/data_file/clocktower/upload/1689598808_197011_9920.webp
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 镜像双子里的好人知道对方是谁，寡妇在场会有一名好人知道，恐惧之灵换目标时全场都会得知，哥布林想靠被处决获胜，就得在被提名后公开身份。难的是怎么处理：处决错了双子、处决了哥布林，或者让恐惧之灵提名得手，都可能直接输掉。
   bestFor: []
   playStyle: []
   storytellerNotes: []

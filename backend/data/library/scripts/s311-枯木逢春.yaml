@@ -1,22 +1,22 @@
 id: s311
 englishName: item
 name: 枯木逢春
-status: draft
+status: published
 en: 枯木逢春
 author: Cody
 logo: https://i.postimg.cc/7Z0nYSpc/image.png
-description: 报丧女妖体验剧本
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 报丧女妖体验剧本
+text: 围绕报丧女妖：恶魔杀了他，全场都知道，他反而更能提名和投票。
 image: https://i.postimg.cc/7Z0nYSpc/image.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 报丧女妖体验剧本
+  overview: 报丧女妖被恶魔杀死时，所有人都会得知，从此他每天能提名两次，每次投两票；哲学家也可以选他的能力。守鸦人夜里死亡能查一个人，恶魔动手前要多想想。麻脸巫婆每晚能把一个人变成不在场的角色，舞蛇人选中恶魔就和他对调。
   bestFor: []
   playStyle: []
   storytellerNotes: []

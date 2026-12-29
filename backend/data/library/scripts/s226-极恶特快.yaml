@@ -1,7 +1,7 @@
 id: s226
 englishName: item
 name: 极恶特快
-status: draft
+status: published
 en: 极恶特快
 author: Ben Burns
 logo: https://www.helloimg.com/i/2024/11/01/6724599a863e7.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 官方剧本
 mood: ''
-text: ''
+text: 街头风琴手在场时闭眼投票，谁投了、有几票都看不见。
 image: https://www.helloimg.com/i/2024/11/01/6724599a863e7.png
 tags:
   - 官方剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 街头风琴手在场，所有人投票时都要闭眼，票数也不公布，卖花女孩这时就更重要；他也可以选择自己醉酒，那天照常投票。狂热者在至少五人存活时，每次提名都得投票；报丧女妖被恶魔杀死后每天能提名两次、每次投两票。瘟疫医生死后，说书人会得到一个爪牙能力。
   bestFor: []
   playStyle: []
   storytellerNotes: []

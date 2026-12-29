@@ -1,7 +1,7 @@
 id: s260
 englishName: item
 name: 善意谎言
-status: draft
+status: published
 en: 善意谎言
 author: Rhydings
 logo: https://www.helloimg.com/i/2024/10/30/6721d2121cd8e.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 好人也可能带着爪牙能力，处决之前先问清楚。
 image: https://www.helloimg.com/i/2024/10/30/6721d2121cd8e.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 炼金术士是镇民，却拥有一个爪牙的能力；瘟疫医生死后，说书人也会得到一个爪牙能力。食人族会接过被处决者的能力，但死的是邪恶玩家他就中毒。镜像双子里的好人被处决，邪恶直接获胜；哥布林也盼着自己被处决。
   bestFor: []
   playStyle: []
   storytellerNotes: []

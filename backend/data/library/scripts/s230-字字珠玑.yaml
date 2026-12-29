@@ -1,7 +1,7 @@
 id: s230
 englishName: item
 name: 字字珠玑
-status: draft
+status: published
 en: 字字珠玑
 author: Ben Burns
 logo: https://www.helloimg.com/i/2024/11/01/6724599a94037.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 官方剧本
 mood: ''
-text: ''
+text: 说出口的话有分量：牙噶巴卜的短语、哥布林的声明、戏法师的猜测。
 image: https://www.helloimg.com/i/2024/11/01/6724599a94037.png
 tags:
   - 官方剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 牙噶巴卜每次公开说出秘密短语，当天就可能死人；哥布林声明身份后被处决，邪恶获胜；戏法师猜对爪牙和恶魔，善良获胜。堤丰之首在场时邪恶玩家全部坐在一起，军团在场时半数以上都是军团，钟表匠和修行者的信息会很不一样。
   bestFor: []
   playStyle: []
   storytellerNotes: []

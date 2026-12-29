@@ -1,22 +1,22 @@
 id: s490
 englishName: item
 name: 魔高一丈-斯派德米
-status: draft
+status: published
 en: 魔高一丈-斯派德米
 author: 斯派德米
 logo: https://img.picui.cn/free/2025/03/18/67d84a971836f.png
-description: 魔高一丈
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 魔高一丈
+text: 恶魔白天的举动也算数：奸佞不投票，晚上就能行动两次。
 image: https://img.picui.cn/free/2025/03/18/67d84a971836f.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 魔高一丈
+  overview: 奸佞白天没投票，当晚可以行动两次，卖花女孩正好能得知恶魔有没有投票。典狱长要看白天处决了谁，涡流则逼着每天都得处决一个人。堤丰之首在场时邪恶玩家全部相邻。驿使每天公开说一个角色，当晚得知他在不在场，只要有一次不在就失去能力。
   bestFor: []
   playStyle: []
   storytellerNotes: []

@@ -1,7 +1,7 @@
 id: s482
 englishName: item
 name: 宾至如归
-status: draft
+status: published
 en: 宾至如归
 author: 老许
 logo: https://www.helloimg.com/i/2024/12/12/6759ca1551525.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 三种恶魔都会多一个外来者，也都冲着外来者来。
 image: https://www.helloimg.com/i/2024/12/12/6759ca1551525.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 方古杀死外来者会把他变成新的方古，梼杌杀死外来者后当晚能再杀一次，穷奇让外来者都可能被当成邪恶玩家。悟道者以为自己是外来者，其实是镇民，图书管理员能帮着分辨。赶尸人和画皮还会让死去的人看起来活着。
   bestFor: []
   playStyle: []
   storytellerNotes: []
@@ -53,7 +53,6 @@ fabledIds: []
 nightOrder:
   first:
     - r098
-    - r689
     - r610
     - r302
     - r040

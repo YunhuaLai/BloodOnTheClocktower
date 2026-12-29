@@ -1,22 +1,22 @@
 id: s321
 englishName: item
 name: 长夜险恶
-status: draft
+status: published
 en: 长夜险恶
 author: 鸭木布拉夫钟楼小镇
 logo: https://www.helloimg.com/i/2024/09/16/66e7c7778341b.png
-description: 凶诡难辨
+description: ''
 townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: 凶诡难辨
+text: 恶魔差别很大：有的憋一晚杀三个，有的五天后直接赢。
 image: https://www.helloimg.com/i/2024/09/16/66e7c7778341b.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: 凶诡难辨
+  overview: 珀可以忍一晚，再一次杀三个；牙噶巴卜靠白天说暗号杀人；痢蛭要宿主死了才死；利维坦在场人人都知道，第五个白天结束邪恶就获胜。召唤师在场时开局没有恶魔，第三夜才把一个人变成恶魔。先从死亡的节奏判断是哪一种。
   bestFor: []
   playStyle: []
   storytellerNotes: []

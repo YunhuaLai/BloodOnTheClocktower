@@ -1,7 +1,7 @@
 id: s368
 englishName: v2-0-0
 name: 结党营私v2.0.0
-status: draft
+status: published
 en: 结党营私v2.0.0
 author: CaffeineBoost
 logo: https://s2.loli.net/2025/07/26/rxt1UeRyqn2fISm.png
@@ -10,13 +10,13 @@ townsfolkName: 镇民
 additional: []
 level: 民间自定义剧本
 mood: ''
-text: ''
+text: 邪恶的人数说不准：军团过半，灵言师还能拉人入伙。
 image: https://s2.loli.net/2025/07/26/rxt1UeRyqn2fISm.png
 tags:
   - 民间剧本
 sourceUrl: ''
 detail:
-  overview: ''
+  overview: 军团在场时半数以上的玩家是军团，只有邪恶玩家投票的提名无效；灵言师的关键词被好人说出口，第一个说的人当晚变成邪恶；卡扎力则自己决定谁当什么爪牙。处决炸弹人会让除三个人外的所有人死亡，猜准了才好动手。
   bestFor: []
   playStyle: []
   storytellerNotes: []
