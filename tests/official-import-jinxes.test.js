@@ -156,6 +156,7 @@ test("a new pair is added, even when its id in the file is one the library alrea
   assert.deepEqual([added.id, added.name, added.roleIds, added.rule, added.sourceScriptIds], ["j002", "祖母&暴乱", ["r003", "r004"], "如果孙子死于处决，邪恶阵营获胜。", ["s001"]]);
   assert.deepEqual(rest, []);
   assert.match(output, /新相克：1；已有相克：0；文字不同：0/);
+  assert.match(output, /新建的相克：j002 祖母&暴乱\n/);
 });
 
 test("a jinx with a name nobody knows is added and pointed out", (t) => {

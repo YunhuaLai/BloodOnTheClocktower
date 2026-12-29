@@ -1020,6 +1020,10 @@ function main() {
       if (item.createdJinxes.length || item.reusedJinxes.length) {
         console.log(`  新相克：${item.createdJinxes.length}；已有相克：${item.reusedJinxes.length}；文字不同：${item.jinxTextDifferences.length}`);
       }
+      if (item.createdJinxes.length) {
+        // 逐条写全：旧 JSON 里官方已经删掉的规则，也会当成新的建回来，要人看一眼。
+        console.log(`  新建的相克：${formatRoleList(item.createdJinxes, Infinity)}`);
+      }
       if (item.unresolvedJinxes.length) {
         const names = item.unresolvedJinxes.map((jinx) => `${jinx.id} ${jinx.name}（${jinx.unresolvedRoleNames.join("、")}）`);
         console.log(`  认不出角色名的相克：${names.join("、")}`);
