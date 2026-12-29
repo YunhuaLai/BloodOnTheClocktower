@@ -40,6 +40,27 @@ function makeJinxConflictKey(jinx) {
   return `${roleIds.join("&")}|${rule}`;
 }
 
+// 两条相克说的是不是同一组角色，不看先后和文字。有名字认不出时只比名字。
+function isSameJinxCharacters(left, right) {
+  const nameKey = makeJinxNameKey(left?.name);
+
+  if (nameKey && nameKey === makeJinxNameKey(right?.name)) {
+    return true;
+  }
+
+  if (left?.unresolvedRoleNames?.length || right?.unresolvedRoleNames?.length) {
+    return false;
+  }
+
+  const [leftKey, rightKey] = [left, right].map((jinx) => [...getJinxConflictRoleIds(jinx), ...(jinx?.ruleTags || [])]);
+  return leftKey.length > 0 && leftKey.join("&") === rightKey.join("&");
+}
+
+function makeJinxNameKey(name) {
+  const names = splitJinxRoleNames(name).map(normalizeLookupText).sort();
+  return names.length >= 2 ? names.join("&") : "";
+}
+
 function stripRoleNameHint(value) {
   return String(value || "")
     .trim()
@@ -169,6 +190,7 @@ function jinxAppliesToRoleSet(jinx, roleIdSet, { sourceScriptId = "" } = {}) {
 module.exports = {
   getJinxConflictRoleIds,
   isJinxTeam,
+  isSameJinxCharacters,
   isScriptScopedJinx,
   jinxAppliesToRoleSet,
   makeJinxConflictKey,

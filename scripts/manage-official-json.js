@@ -13,10 +13,12 @@ const {
 } = require("./lib/ability-generator");
 const {
   isJinxTeam,
+  isSameJinxCharacters,
   jinxAppliesToRoleSet,
   makeJinxConflictKey,
   makeRoleLookup,
   normalizeJinxResolution,
+  normalizeJinxRuleText,
   resolveJinxRoleNames,
   splitJinxRoleNames,
 } = require("./lib/jinx-utils");
@@ -313,32 +315,61 @@ function makeJinxId(existingJinxes, jinxName) {
   return existing?.data?.id || nextId;
 }
 
-function makeOfficialJinxConflictDraft(officialRole, roleLookup) {
+function makeOfficialJinxDraft(officialRole, roleLookup) {
   const resolved = normalizeJinxResolution(
     resolveJinxRoleNames(splitJinxRoleNames(officialRole.name), roleLookup),
   );
 
   return {
-    roleIds: resolved.roleIds,
-    rule: officialRole.ability || "",
+    ...resolved,
+    name: officialRole.name,
+    rule: String(officialRole.ability || "").trim(),
   };
 }
 
-function findJinxEntry(jinxes, officialRole, roleLookup) {
-  const conflictKey = makeJinxConflictKey(
-    makeOfficialJinxConflictDraft(officialRole, roleLookup),
-  );
+function findJinxEntry(jinxes, officialRole, draft) {
+  const conflictKey = makeJinxConflictKey(draft);
+  const namesSeveralRoles = splitJinxRoleNames(draft.name).length >= 2;
 
   return (
+    // 「28_meta」「2_jinxed」这种编号很多剧本文件都在用：编号一样，角色也一样，才是同一条。
     (officialRole.id
-      ? jinxes.find((entry) => entry.data?.source?.officialId === officialRole.id)
+      ? jinxes.find((entry) =>
+          entry.data?.source?.officialId === officialRole.id && isSameJinxCharacters(entry.data, draft))
       : null) ||
     (conflictKey
       ? jinxes.find((entry) => makeJinxConflictKey(entry.data) === conflictKey)
       : null) ||
     jinxes.find((entry) => entry.data?.name === officialRole.name) ||
+    // 名字的先后不同、文字也不同，还是同一对角色。房规（appliesWhen）只给自己的板子用，不拿来顶替；
+    // 只写了一个角色的多半是剧本自己的说明（「偏轨启示：占星师」），角色一样也可能是两条。
+    (namesSeveralRoles
+      ? jinxes.find((entry) => !entry.data?.appliesWhen && isSameJinxCharacters(entry.data, draft))
+      : null) ||
     null
   );
+}
+
+// 库里已有的相克是核对过的，剧本 JSON 里常常是旧版：只记下这个剧本也列了它，补上库里空着的，别的都不改。
+function keepLibraryJinx(existingJinx, officialRole, draft, scriptId) {
+  const resolvesMore = (existingJinx.unresolvedRoleNames || []).length > draft.unresolvedRoleNames.length;
+  const source = existingJinx.source || {};
+
+  return {
+    ...existingJinx,
+    ...(resolvesMore
+      ? { roleIds: draft.roleIds, roleNames: draft.roleNames, unresolvedRoleNames: draft.unresolvedRoleNames }
+      : {}),
+    rule: existingJinx.rule || draft.rule,
+    sourceScriptIds: [...new Set([...(existingJinx.sourceScriptIds || []), scriptId])],
+    source: {
+      ...source,
+      officialId: source.officialId || officialRole.id || "",
+      officialTeam: source.officialTeam || officialRole.team || "",
+      edition: source.edition || officialRole.edition || "",
+      image: source.image || officialRole.image || "",
+    },
+  };
 }
 
 function makeJinxData(existingJinx, officialRole, roleLookup, scriptId) {
@@ -572,6 +603,7 @@ function importOfficialJson(inputPath) {
   const createdJinxes = [];
   const reusedJinxes = [];
   const unresolvedJinxes = [];
+  const jinxTextDifferences = [];
   const mergedFabledJinxRoleIds = [];
   const createdRoleAbilities = [];
   const reviewRoles = [];
@@ -659,14 +691,19 @@ function importOfficialJson(inputPath) {
       }
     }
 
-    const existingJinx = findJinxEntry(jinxes, officialRole, roleLookup);
+    const draft = makeOfficialJinxDraft(officialRole, roleLookup);
+    const existingJinx = findJinxEntry(jinxes, officialRole, draft);
     const jinxId = existingJinx?.data?.id || makeJinxId(jinxes, officialRole.name);
-    const jinxData = makeJinxData(
-      existingJinx?.data ? { ...existingJinx.data, id: jinxId } : { id: jinxId },
-      officialRole,
-      roleLookup,
-      scriptId,
-    );
+    // 写了 appliesWhen 的是剧本自己的房规，跟着剧本的文件走。
+    const keepsLibraryText = Boolean(existingJinx?.data) && !existingJinx.data.appliesWhen;
+    const jinxData = keepsLibraryText
+      ? keepLibraryJinx(existingJinx.data, officialRole, draft, scriptId)
+      : makeJinxData(
+          existingJinx?.data ? { ...existingJinx.data, id: jinxId } : { id: jinxId },
+          officialRole,
+          roleLookup,
+          scriptId,
+        );
     const filePath = existingJinx?.filePath || path.join(JINXES_DIR, `${jinxId}-${safeFileName(officialRole.name)}.yaml`);
 
     if (!existingJinx) {
@@ -676,7 +713,18 @@ function importOfficialJson(inputPath) {
       reusedJinxes.push({ id: jinxId, name: officialRole.name });
     }
 
-    if (jinxData.unresolvedRoleNames.length) {
+    if (keepsLibraryText && draft.rule && normalizeJinxRuleText(draft.rule) !== normalizeJinxRuleText(jinxData.rule)) {
+      jinxTextDifferences.push({
+        id: jinxId,
+        name: jinxData.name,
+        importedName: officialRole.name,
+        libraryRule: jinxData.rule,
+        importedRule: draft.rule,
+        scriptName: meta.name,
+      });
+    }
+
+    if (jinxData.unresolvedRoleNames?.length) {
       unresolvedJinxes.push({
         id: jinxId,
         name: officialRole.name,
@@ -753,6 +801,7 @@ function importOfficialJson(inputPath) {
     createdJinxes,
     reusedJinxes,
     unresolvedJinxes,
+    jinxTextDifferences,
     createdRoleAbilities,
     reviewRoles,
     roleMatchReviews,
@@ -919,6 +968,22 @@ function formatRoleMatchReviewList(items, limit = 6) {
   return `${names.join("、")}${items.length > limit ? ` 等 ${items.length} 个` : ""}`;
 }
 
+// 一次导入很多剧本时，同一条旧文字会出现很多遍：合成一条，后面写上有哪些剧本。
+function groupJinxTextDifferences(items) {
+  const groups = new Map();
+
+  items.forEach(({ scriptName, ...item }) => {
+    const key = `${item.id}|${item.importedName}|${normalizeJinxRuleText(item.importedRule)}`;
+    const group = groups.get(key) || { ...item, scriptNames: [] };
+    if (!group.scriptNames.includes(scriptName)) {
+      group.scriptNames.push(scriptName);
+    }
+    groups.set(key, group);
+  });
+
+  return [...groups.values()].sort((left, right) => left.id.localeCompare(right.id, "en", { numeric: true }));
+}
+
 function printUsage() {
   console.log(`用法:
   node scripts/manage-official-json.js import <official.json|folder>
@@ -952,7 +1017,27 @@ function main() {
       if (item.roleMatchReviews.length) {
         console.log(`  同名角色检查：${formatRoleMatchReviewList(item.roleMatchReviews)}`);
       }
+      if (item.createdJinxes.length || item.reusedJinxes.length) {
+        console.log(`  新相克：${item.createdJinxes.length}；已有相克：${item.reusedJinxes.length}；文字不同：${item.jinxTextDifferences.length}`);
+      }
+      if (item.unresolvedJinxes.length) {
+        const names = item.unresolvedJinxes.map((jinx) => `${jinx.id} ${jinx.name}（${jinx.unresolvedRoleNames.join("、")}）`);
+        console.log(`  认不出角色名的相克：${names.join("、")}`);
+      }
     });
+
+    const textDifferences = groupJinxTextDifferences(result.imported.flatMap((item) => item.jinxTextDifferences));
+    if (textDifferences.length) {
+      console.log(`相克文字和本站不同，保留了本站的，要不要改请对照后手动处理：${textDifferences.length}`);
+      textDifferences.forEach((item) => {
+        // 「疯子（改）」会当成「疯子」认：写出原名，才看得出 JSON 说的可能是另一个角色。
+        const importedName = item.importedName === item.name ? "" : `（JSON 里叫「${item.importedName}」）`;
+        console.log(`- ${item.id} ${item.name}${importedName}`);
+        console.log(`  本站：${item.libraryRule}`);
+        console.log(`  JSON：${item.importedRule}`);
+        console.log(`  剧本：${item.scriptNames.join("、")}`);
+      });
+    }
 
     if (result.failed.length) {
       console.log(`导入失败：${result.failed.length}`);
