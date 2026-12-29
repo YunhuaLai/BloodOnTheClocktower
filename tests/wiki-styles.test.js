@@ -122,6 +122,12 @@ test("角色 / 板子 / 术语 / 规则 stay at the top, and the search sticks r
   assert.equal(getValue(".directory-tools", "top", "@media (min-width: 721px)"), "var(--below-tabs)");
   assert.equal(getValue(".directory-search", "top", PHONE), "var(--below-tabs, 0px)", "自制剧本 has the search without the tabs");
   assert.ok(Number(getValue(".wiki-tabs", "z-index")) > Number(getValue(".directory-search", "z-index", PHONE)));
+  assert.equal(getValue(".band-text", "top"), "calc(var(--below-tabs, var(--sticky-top)) + 84px)");
+  assert.equal(getValue(".rules .band-text", "top"), "calc(var(--below-tabs) + 12px)");
+  assert.equal(getValue(".directory-list :is(a, button)", "scroll-margin-top"), "calc(var(--below-tabs) + 72px)");
+  // It closes the gap to the tabs. In 自制剧本 it would cover the line under the script's name, which also shows the focus.
+  assert.equal(getValue(".directory .directory-search", "box-shadow", PHONE), "0 -1px var(--paper)");
+  assert.equal(getValue(".directory-search", "box-shadow", PHONE), undefined);
 });
 
 test("on a phone held sideways the tabs, the search and the filters of a directory scroll away", () => {

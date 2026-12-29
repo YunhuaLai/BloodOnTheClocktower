@@ -473,7 +473,7 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
   --below-tabs: calc(var(--sticky-top) + 47px);
 }
 
-/* 键盘走到的那一行停在搜索框（72 高）下面，不被挡住。 */
+/* 键盘走到的那一行停在搜索框（72 高）下面。平板上筛选折成第二行时，还会挡住一点。 */
 .directory-list :is(a, button) {
   scroll-margin-top: calc(var(--below-tabs) + 72px);
 }
@@ -818,6 +818,10 @@ img.script-card-image:is(.script-image-logo, [src^="http"]) {
     z-index: 5;
     padding: 12px 8px 10px 16px;
     background: var(--paper);
+  }
+
+  /* 自制剧本的搜索框没有：它上面紧挨着剧本名的下边线，会盖住。 */
+  .directory .directory-search {
     box-shadow: 0 -1px var(--paper);
   }
 
