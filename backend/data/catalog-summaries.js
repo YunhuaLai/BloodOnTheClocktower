@@ -3,6 +3,8 @@ function summarizeScript(script) {
     id: script.id,
     englishName: script.englishName,
     name: script.name,
+    // Saved games hold the name a script had then (frontend/scripts/game-script.js).
+    formerNames: script.formerNames,
     en: script.en,
     status: script.status,
     author: script.author,
@@ -98,11 +100,10 @@ function buildHomeData(data) {
       .map(({ id, name, level, tags, text, image, art, bannerSize }) => ({
         id, name, level, tags, text, image, ...(art ? { art } : {}), ...(bannerSize ? { bannerSize } : {}),
       })),
-    // Saved games keep the name a script had: the home page looks up here what it is called now, without the collection.
-    // A Chinese `en` that is not the name is the one from before (TEMPLATES.md).
+    // What the scripts of saved games are called now, for the home page, which does not have the collection.
     renamedScripts: (data.scripts || [])
-      .filter(({ name, en }) => en && en !== name && !/[a-z]/i.test(en))
-      .map(({ id, name, en }) => ({ id, name, en })),
+      .filter(({ formerNames }) => formerNames?.length)
+      .map(({ id, name, formerNames }) => ({ id, name, formerNames })),
     counts: {
       scripts: (data.scripts || []).length,
       roles: (data.roles || []).length,

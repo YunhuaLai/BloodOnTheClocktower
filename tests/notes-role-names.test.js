@@ -320,4 +320,10 @@ test("改过名字的旅行者：读存档时仍在本局里，玩家的座位�
   Object.assign(page.state.notes, { games: [game], activeGameId: game.id });
   const { describeSetup } = await page.load("rooms/host-tells.js");
   assert.deepEqual(describeSetup(game).travellers, { t1: "r9001" });
+
+  // 板子也是：发给玩家手机的是现在的名字，对局里存着的不改。
+  Object.assign(game, { scriptMode: "script", scriptId: "s402", scriptName: "果皇登基" });
+  page.state.scripts = [...page.state.scripts, { id: "s402", name: "果帝登基", roleIds: [] }];
+  assert.equal(describeSetup(game).script.name, "果帝登基");
+  assert.equal(game.scriptName, "果皇登基");
 });

@@ -117,7 +117,7 @@ function renderScriptSheet(game) {
   return renderMenuSheet({
     id: "script",
     label: "当前剧本角色",
-    title: `<span class="notes-own-name">${escapeHtml(script?.name || game.scriptName || "可选角色")}</span>`,
+    title: `<span class="notes-own-name">${escapeHtml(script?.name || getGameScriptName(game, state.scripts) || "可选角色")}</span>`,
     className: "notes-script-sheet",
     scrollKey: "script-sheet",
     body: `

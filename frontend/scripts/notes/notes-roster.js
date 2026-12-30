@@ -1,4 +1,6 @@
+import { getGameScriptName } from "../game-script.js";
 import { icon } from "../icons.js";
+import { state } from "../state.js";
 import { escapeHtml } from "../utils.js";
 import { notesSpaceKey } from "./notes-spaces.js";
 
@@ -110,7 +112,7 @@ export function renderRoster(draft, last, space) {
       <button type="button" class="secondary-link" data-notes-action="roster-copy" ${last ? "" : "disabled"}>复制上局名单</button>
       <button type="button" class="secondary-link" data-notes-action="roster-shuffle">随机排座</button>
     </div>
-    <datalist id="notesProfiles">${saved.map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml([p.group, p.script].filter(Boolean).join(" · "))}</option>`).join("")}</datalist>
+    <datalist id="notesProfiles">${saved.map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml([p.group, getGameScriptName({ scriptName: p.script }, state.scripts)].filter(Boolean).join(" · "))}</option>`).join("")}</datalist>
     ${seats(draft).map((p, i) => `<div class="notes-roster-row">
       <span>${i + 1}号</span>
       <input aria-label="${i + 1}号昵称" maxlength="80" data-roster-seat="${i}" data-roster-field="name" list="notesProfiles" placeholder="昵称" value="${escapeHtml(p.name)}">

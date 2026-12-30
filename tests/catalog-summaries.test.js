@@ -14,11 +14,11 @@ test("home data contains only rules, collection counts, the first three publishe
   const board = (id, more = {}) => ({ id, name: `剧本 ${id}`, level: "入门", tags: ["低混乱"], text: "一句介绍。", image: `/${id}.jpg`, detail: { hidden: true }, ...more });
   const shown = (id) => ({ id, name: `剧本 ${id}`, level: "入门", tags: ["低混乱"], text: "一句介绍。", image: `/${id}.jpg` });
   const scripts = [board("s1"), board("s2", { status: "draft" }), board("s3", { status: "published" }), board("s4", { en: "Board Four" }),
-    board("s5", { name: "新名", en: "旧名" }), board("s6", { name: "没改过", en: "没改过" })];
+    board("s5", { name: "新名", en: "新名", formerNames: ["旧名"] }), board("s6", { name: "没改过", en: "没改过" })];
   assert.deepEqual(buildHomeData({ ...data, scripts }), {
     rules: data.rules,
     homeScripts: ["s1", "s3", "s4"].map(shown),
-    renamedScripts: [{ id: "s5", name: "新名", en: "旧名" }],
+    renamedScripts: [{ id: "s5", name: "新名", formerNames: ["旧名"] }],
     counts: { scripts: 6, roles: 1, jinxes: 1, terms: 1 },
   });
 });

@@ -1,6 +1,8 @@
 id: s837
 englishName: v1-1-0-ember
 name: 亡骸密院v1.1.0
+formerNames:
+  - '#亡骸密院v1.1.0-Ember'
 status: published
 en: 亡骸密院v1.1.0
 author: Ember

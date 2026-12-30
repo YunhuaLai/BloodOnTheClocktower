@@ -6,6 +6,7 @@
 // 具体原因只写在核对框和向导里（那都是说书人自己看的）；多人房间的面板旁边有给玩家扫的二维码，不写谁收到了几条。
 import { isRoleNamed } from "../deduction/role-names.js";
 import { markNewScreen } from "../double-tap.js";
+import { getGameScriptName } from "../game-script.js";
 import { isCustomRoleGame } from "../notes-claims.js";
 import { getTravellerPlayers } from "../notes/notes-core.js";
 import { findOverlayRole } from "../notes/notes-overlay-role.js";
@@ -43,7 +44,7 @@ export function describeSetup(game) {
     [getRoleByLooseName(name, game), ...state.roles.filter((role) => isRoleNamed(role, name))].find(isTraveller)).find(Boolean)?.id || "";
   return {
     match: game.id, residents,
-    script: { mode: game.scriptMode, id: game.scriptId || "", name: game.scriptMode === "free" ? "" : game.scriptName || "",
+    script: { mode: game.scriptMode, id: game.scriptId || "", name: game.scriptMode === "free" ? "" : getGameScriptName(game, state.scripts),
       ...(isShort ? { short: true } : {}), roles: isCustom && !isShort ? game.customRoleIds : [], fabled: game.fabledRoleIds || [] },
     travellers: Object.fromEntries(visitors.map((player) => [player.id, publicRole(player)])),
   };

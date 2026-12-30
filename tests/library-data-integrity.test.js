@@ -185,3 +185,16 @@ test("characters that share a name are told apart by the script being played", a
   assert.equal(await found("s001", "共情者"), "r005");
   assert.equal(await found("s001", "战车"), "r1037");
 });
+
+test("改过名的板子：旧名字都写进了 formerNames，首页也带着；没有和别的板子重的", () => {
+  // en 里有汉字又不是现在的名字，就是改名时留下的旧名。
+  const unlisted = source.scripts.filter(({ name, en, formerNames }) => /\p{Script=Han}/u.test(en || "") && en !== name && !formerNames?.includes(en));
+  assert.deepEqual(unlisted.map(({ id, name, en }) => [id, name, en]), [], "写进 formerNames，不然首页还显示旧名字");
+
+  const names = source.scripts.flatMap(({ name, formerNames = [] }) => [name, ...formerNames]);
+  assert.deepEqual(names.filter((name, index) => names.indexOf(name) !== index), []);
+
+  const { renamedScripts } = buildHomeData(source);
+  assert.deepEqual(renamedScripts.find(({ id }) => id === "s402"), { id: "s402", name: "果帝登基", formerNames: ["果皇登基-刘中奇", "果皇登基"] });
+  assert.deepEqual(renamedScripts.find(({ id }) => id === "s353")?.formerNames, ["奥法集会-Ember"]);
+});

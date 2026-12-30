@@ -238,7 +238,7 @@ test("each recent game links straight into that game, with its script, phase and
   // A script that was renamed: /api/home says what it is called now, the collection does too once it is there.
   const renamed = { archived: true, scriptId: "s402", scriptName: "果皇登基" };
   assert.equal(line(renamed), "果皇登基，已归档", "data from an older offline copy does not have them");
-  state.state.catalog.renamedScripts = [{ id: "s402", name: "果帝登基", en: "果皇登基" }];
+  state.state.catalog.renamedScripts = [{ id: "s402", name: "果帝登基", formerNames: ["果皇登基"] }];
   assert.equal(line(renamed), "果帝登基，已归档");
   state.state.scripts = [{ id: "s402", name: "又改了" }];
   assert.equal(line(renamed), "又改了，已归档");
