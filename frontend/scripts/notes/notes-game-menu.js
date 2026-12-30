@@ -1,4 +1,5 @@
 import { getJinxesForRoleIds, getJinxRoleLabel, isJinxObservedForRoleIds } from "../catalog-helpers.js";
+import { getGameScriptName } from "../game-script.js";
 import { icon } from "../icons.js";
 import { findCatalogRole, getAvailableTravellerOptions, getClaimRoleOptions, getGameScript, getRoomFabledRoleOptions, getRoomRoleOptions, getRoomTokenRoleOptions, isCustomRoleGame, isFreeRoleGame } from "../notes-claims.js";
 import { getDefaultTravellerJoinedDay, getDraftOrPlayer, getNotesSpaceId } from "../notes-state.js";
@@ -204,7 +205,7 @@ function renderAbout(game) {
   const config = getStandardSetup(game.playerCount);
   const travellers = getTravellerPlayers(game).length;
   const line = [
-    game.scriptName || (isWithoutScript(game) ? getRoleSourceLabel(game) : "未选剧本"),
+    getGameScriptName(game, state.scripts) || (isWithoutScript(game) ? getRoleSourceLabel(game) : "未选剧本"),
     `${game.playerCount} 人`,
     travellers ? `旅行者 ${travellers}` : "",
     `${getOptionLabel(noteModeOptions, game.mode)}视角`,

@@ -1,6 +1,7 @@
+import { getGameScriptName, getGameScriptNames } from "../game-script.js";
 import { icon } from "../icons.js";
 import { ensureNotesState, getNotesImportOptions } from "../notes-state.js";
-import { app, noteModeOptions } from "../state.js";
+import { app, noteModeOptions, state } from "../state.js";
 import { renderThemeToggle } from "../theme.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
 import { renderIconButton, renderPageBar, renderTile } from "./notes-chrome.js";
@@ -15,10 +16,10 @@ const winnerLabels = { good: "善良获胜", evil: "邪恶获胜" };
 
 const normalizeSearch = (value) => String(value ?? "").normalize("NFKC").toLowerCase();
 
-/** Whether a saved game has every word of the query in its title, its script or one of its players' names. */
+/** Whether a saved game has every word of the query in its title, its script (by the name it has now or had then) or one of its players' names. */
 export function matchesSavedQuery(game, query) {
   const words = normalizeSearch(query).split(/\s+/).filter(Boolean);
-  const texts = [game.title, game.scriptName, ...(game.players || []).map((player) => player.name)].map(normalizeSearch);
+  const texts = [game.title, ...getGameScriptNames(game, state.scripts), ...(game.players || []).map((player) => player.name)].map(normalizeSearch);
   return words.every((word) => texts.some((text) => text.includes(word)));
 }
 
@@ -53,7 +54,7 @@ function renderSavedGame(game, notes) {
   const title = escapeHtml(game.title);
   const text = `
         <span class="notes-saved-title"><strong>${title}</strong><small>${escapeHtml(getOptionLabel(noteModeOptions, game.mode))}</small></span>
-        <span class="notes-saved-line">${escapeHtml(game.scriptName || "未选剧本")}，${renderSavedStatus(game)}</span>`;
+        <span class="notes-saved-line">${escapeHtml(getGameScriptName(game, state.scripts) || "未选剧本")}，${renderSavedStatus(game)}</span>`;
 
   // While games are being picked for deleting, the whole row is the checkbox.
   if (notes.ui.savedSelecting) {

@@ -17,7 +17,7 @@
 
 ## 哪个页面加载什么
 
-- 都在 `catalog-data.js` 里。首页和规则页只要 `/api/home`：规则、各类的数量和三个板子的几个字段（`homeScripts`，存在 `state.catalog` 里，不是 `state.scripts`）
+- 都在 `catalog-data.js` 里。首页和规则页只要 `/api/home`：规则、各类的数量、三个板子的几个字段（`homeScripts`），和改过名的板子（`renamedScripts`，`en` 是中文又和 `name` 不同的，首页最近的对局靠它写现在的名字）。后两样存在 `state.catalog` 里，不是 `state.scripts`
 - 页头和首页的搜索框点进去才用 `loadBootstrapCatalog`
 - 目录页、「组队」、「我的」用 `loadBootstrapCatalog`（只有 catalog）
 - 对局页用 `ensureFullCatalog`（catalog + details）

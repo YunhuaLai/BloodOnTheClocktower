@@ -141,6 +141,7 @@ export async function loadHomeCatalog() {
           ...(data.counts || {}),
         };
         state.catalog.homeScripts = data.homeScripts; // three rows for the home page, never part of state.scripts
+        state.catalog.renamedScripts = data.renamedScripts; // the same: for the names of games on the home page
         state.catalog.homeLoaded = true;
       })
       .catch((error) => {

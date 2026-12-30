@@ -1,3 +1,4 @@
+import { getGameScriptName } from "../game-script.js";
 import { state } from "../state.js";
 import { escapeHtml } from "../utils.js";
 import { renderIconButton } from "./notes-chrome.js";
@@ -42,7 +43,8 @@ export function renderGameBar(game, { wide = false } = {}) {
   const hide = renderIconButton({ name: "hide", label: "防窥", text: wide ? "防窥" : "", action: "privacy" });
   const more = renderIconButton({ name: "more", label: "更多工具", action: "open-menu", "data-menu": "more", "data-sheet-trigger": "more", "aria-haspopup": "dialog" });
   const isStoryteller = game.mode === "storyteller";
-  const line = game.scriptName ? `${game.scriptName}，${game.playerCount} 人` : `${game.playerCount} 人`;
+  const scriptName = getGameScriptName(game, state.scripts);
+  const line = scriptName ? `${scriptName}，${game.playerCount} 人` : `${game.playerCount} 人`;
 
   return `
     <header class="notes-game-bar${wide ? " is-wide" : ""}">

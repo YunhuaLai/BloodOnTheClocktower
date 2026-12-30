@@ -1,6 +1,7 @@
 // 首页：正在进行的一局、每日推理、最近的对局、百科（搜索、数量、规则的入口、三个板子）。
 import { localDay } from "./achievements/store.js";
 import { isPublishedScript } from "./catalog-indexes.js";
+import { getGameScriptName } from "./game-script.js";
 import { icon } from "./icons.js";
 import { ensureNotesState, getNotesSpaceId, onNotesSpaceChange, onNotesUnreadChange } from "./notes-state.js";
 import { renderUnreadNotice } from "./notes/notes-unread-notice.js";
@@ -34,6 +35,8 @@ export function getCurrentGame(games, now = Date.now()) {
 }
 
 const gamePath = (game) => `/notes?game=${encodeURIComponent(game.id)}`;
+// 首页打开时没有全部板子，/api/home 里只带了改过名的那几个。
+const nameScript = (game) => getGameScriptName(game, state.scripts.length ? state.scripts : state.catalog.renamedScripts || []);
 const describeProgress = (game) => [formatPhaseLabel(game.phaseType, game.phaseNumber), `存活 ${getAliveCount(game)} / ${getTotalPlayerCount(game)}`];
 
 let shownGameId = ""; // 首屏现在写的是哪一局
@@ -52,7 +55,7 @@ function renderHero(games) {
           game
             ? `<div>
           <h1><span class="visually-hidden">正在进行的对局：</span>${escapeHtml(phase)}</h1>
-          <p>${escapeHtml([game.title, game.scriptName, alive].filter(Boolean).join("，"))}</p>
+          <p>${escapeHtml([game.title, nameScript(game), alive].filter(Boolean).join("，"))}</p>
         </div>`
             : `<div>
           <h1 class="home-hero-greeting"><span>今晚的局，</span><span>从房间开始。</span></h1>
@@ -87,7 +90,7 @@ function renderRecentGame(game) {
   const mode = noteModeOptions.find(({ value }) => value === game.mode)?.label || "";
   return `
         <li><a href="${gamePath(game)}" data-link>
-          <span><strong>${escapeHtml(game.title)}</strong><span>${escapeHtml([game.scriptName, ...progress].filter(Boolean).join("，"))}</span></span>
+          <span><strong>${escapeHtml(game.title)}</strong><span>${escapeHtml([nameScript(game), ...progress].filter(Boolean).join("，"))}</span></span>
           <span class="home-recent-mode">${mode}${icon("next")}</span>
         </a></li>`;
 }

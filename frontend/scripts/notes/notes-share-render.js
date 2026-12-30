@@ -1,9 +1,10 @@
 // 对局分享的界面：发送方的「分享」面板（底部弹层，见 notes-sheet.js），和打开 /notes?share=<令牌> 时的
 // 预览页。分享来的内容是别人写的：显示的每个值都经过 escapeHtml。
 
+import { getGameScriptName } from "../game-script.js";
 import { mergeTruth } from "./notes-share-truth.js";
 import { ensureNotesState, getNotesSpaceId } from "../notes-state.js";
-import { app, noteModeOptions } from "../state.js";
+import { app, noteModeOptions, state } from "../state.js";
 import { renderThemeToggle } from "../theme.js";
 import { escapeHtml, getOptionLabel } from "../utils.js";
 import { isWeChat } from "../wechat.js";
@@ -35,7 +36,7 @@ function formatDate(value) {
 function describeGame(game) {
   const travellers = getTravellerPlayers(game).length;
   return {
-    script: game.scriptName || "未选剧本",
+    script: getGameScriptName(game, state.scripts) || "未选剧本",
     phase: formatPhaseLabel(game.phaseType, game.phaseNumber),
     players: `${Number(game.playerCount) || getTotalPlayerCount(game)} 人${travellers ? ` · 旅行者 ${travellers}` : ""}`,
     mode: `${getOptionLabel(noteModeOptions, game.mode)}视角`,

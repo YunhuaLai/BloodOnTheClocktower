@@ -57,6 +57,18 @@ test("搜索：局名、剧本、玩家名字都算，几个词都要对上，�
   for (const query of ["周六", "小雨 梦殒", "玩家", "undefined"]) assert.ok(!finds(query), query);
 });
 
+test("板子改过名：列表写现在的名字，新旧名字都搜得到；存着的不改", async (t) => {
+  const { page } = await openLobby(t, { title: "改名前的局" });
+  const game = page.game("改名前的局");
+  Object.assign(game, { scriptMode: "script", scriptId: "s402", scriptName: "果皇登基" });
+  page.state.scripts = [...page.state.scripts, { id: "s402", name: "果帝登基", en: "果皇登基", roleIds: [] }];
+  page.shell.renderNotesPage();
+  assert.match(page.html(), /<span class="notes-saved-line">果帝登基，/);
+  assert.doesNotMatch(page.html(), /果皇登基/);
+  for (const query of ["果帝", "果皇登基"]) assert.ok(page.home.matchesSavedQuery(game, query), query);
+  assert.equal(game.scriptName, "果皇登基");
+});
+
 test("搜索框打着字：只换掉下面的列表，输入框还是原来那个；归档的也找得到", async (t) => {
   const { page } = await openLobby(t,
     { title: "周五", updatedAt: day(3), names: ["阿哲"] },
