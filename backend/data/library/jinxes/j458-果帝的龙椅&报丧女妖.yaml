@@ -1,0 +1,20 @@
+id: j458
+kind: jinx
+name: 果帝的龙椅&报丧女妖
+roleIds:
+  - r1766
+  - r233
+roleNames:
+  - 果帝的龙椅
+  - 报丧女妖
+unresolvedRoleNames: []
+appliesWhen: source
+rule: 如果龙椅上的角色是报丧女妖且成功发动了能力，在这之后说书人每天可以发起两次提名。
+audience: both
+sourceScriptIds:
+  - s402
+source:
+  officialId: ''
+  officialTeam: a jinxed
+  edition: custom
+  image: ''
