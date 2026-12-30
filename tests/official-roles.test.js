@@ -79,8 +79,8 @@ test("《夜行者》照原版角色表的两条房规：爪牙不会得知落�
   assert.equal([...nightOrder.first, ...nightOrder.other].includes("r071"), false);
 });
 
-test("《亡骸密院》《瓦路易基的胡须》用自己的房规，前者第四夜有一步", () => {
-  for (const [id, own, words] of [["s837", "r4165", "第四个夜晚"], ["s263", "r4166", "旅店老板和军团"]]) {
+test("《亡骸密院》《瓦路易基的胡须》《果帝登基》用自己的房规，《亡骸密院》第四夜有一步", () => {
+  for (const [id, own, words] of [["s837", "r4165", "第四个夜晚"], ["s263", "r4166", "旅店老板和军团"], ["s402", "r1766", "龙椅是空的"]]) {
     const { fabledIds, nightOrder } = data.scripts.find((script) => script.id === id);
     assert.ok(fabledIds.includes(own) && !fabledIds.includes("r348"), id);
     assert.ok(roleById.get(own).ability.includes(words), own);

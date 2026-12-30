@@ -22,7 +22,7 @@ reminders: []
 remindersGlobal: []
 firstNightReminder: ''
 otherNightReminder: ''
-ability: 在游戏开始时，额外预留一个位置是龙椅，龙椅是空的但正常发角色。每局游戏限一次，说书人可以代表龙椅上的角色发言，并可以参与提名。说书人决定在扮演龙椅上的角色时，该如何行动。
+ability: 在游戏开始时，额外预留一个位置是龙椅。龙椅是空的但正常发放角色。每局游戏限一次，说书人可以代表龙椅上的角色发言，并可以参与提名。说书人决定在扮演龙椅上的角色时，该如何行动。
 abilityData:
   schemaVersion: 2
   generatedFromOfficial: true
@@ -30,7 +30,7 @@ abilityData:
     source: role-file
     roleId: r1766
     officialId: 1c021b77-ef60-4977-b6f1-38cc4d87dfca
-    sourceHash: 33b532dab11cb505e3738592bec2f80679636957
+    sourceHash: 00424b92254932c04794752783bc1e346feb4037
     sourceHashFields:
       - ability
       - type
@@ -39,10 +39,8 @@ abilityData:
       - remindersGlobal
       - firstNightReminder
       - otherNightReminder
-  needsReview: true
-  reviewReason: 官方能力文本包含复杂结算，需人工确认笔记页记录字段。
   tags:
-    - 事件触发
+    - 一次性
   termIds:
     - nomination
     - storyteller
@@ -50,21 +48,26 @@ abilityData:
   abilityPattern: rule_modifier
   abilitySemantics:
     schemaVersion: 1
-    reviewStatus: needs_review
-    confidence: 0.45
+    reviewStatus: reviewed
+    confidence: 0.9
     timing:
       phase: null
-      event: on_nomination
+      event: null
       frequency: once_per_game
     actor:
-      drivenBy: system
+      drivenBy: storyteller
     operations:
-      - kind: event_trigger
-        eventTiming: on_nomination
+      - kind: passive_rule
+    review:
+      reviewer: claude-opus-5-6
+      reviewerKind: ai
+      reviewedAt: '2026-12-30'
+      scope: 文字照原版角色表核对
+      note: 果帝登基（s402）的房规
   abilityMeta:
     pageType: rule_modifier
     phaseTiming: null
-    eventTiming: on_nomination
+    eventTiming: null
     usagePattern: once_per_game
     activationMode: conditional
     drivenBy: storyteller

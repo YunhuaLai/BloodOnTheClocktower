@@ -11,6 +11,8 @@
 **资料**
 
 - 又有 104 个板子配上了横幅、剧名图和封面，其中 103 个还能看原版角色表：已上架的 197 个里，有横幅的从 48 个增加到 152 个，目录里也换成了横幅。[#229](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/229)
+- 「果帝登基」的角色和原版角色表对齐：气球驾驶员、渔夫、入殓师换成占卜师、博学者、煞星，写上房规「果帝的龙椅」，介绍也重写了。[#230](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/230)
+- 「异数略算」改名为「异数算略」，「凶诡难辨」改名为「凶诡难辩」，和图上写的一致；搜原来的名字也找得到。[#230](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/230)
 - 「果皇登基」改名为「果帝登基」，「梅伊阁诗人」改名为「梅姨阁诗人」，和图上写的一致；搜原来的名字也找得到。[#229](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/229)
 - 官方角色之间的相克规则逐条对照钟楼百科的现行版：改了 78 条，例如炼金术士遇到间谍、寡妇或召唤师，异端分子遇到男爵、教父、麻脸巫婆、寡妇或痢蛭，利维坦、暴乱遇到能保护人的角色；补上原来没有的 75 条，例如魔术师遇到军团、食人族遇到管家。[#222](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/222)
 - 去掉 15 条不该有的相克规则：把「食人魔」写成「食人族」的两条、和别的重复的 6 条、7 条官方已经删掉的旧规则。[#222](https://github.com/YunhuaLai/BloodOnTheClocktower/pull/222)
