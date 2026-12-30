@@ -24,7 +24,7 @@ export function rolesOfGame(game, every, catalog, scripts) {
 }
 
 // 这一局的板子现在叫什么：先按编号认，改过名的板子新旧对局才算在一行。没有编号的按完整的名字认，en 里留着旧名字；
-// 不用 getGameScript，它会把「瞒天过海」认成「瞒天过海v8」。自选角色的局，名字是自己起的，不认。
+// 不用 getGameScript，它找不到时会取名字相近的板子。自选角色的局，名字是自己起的，不认。
 function indexScripts(scripts) {
   const byId = new Map(scripts.map(script => [script.id, script]));
   const byName = new Map();
