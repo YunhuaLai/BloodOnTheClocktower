@@ -108,10 +108,12 @@ function renderTitle(name, content = escapeHtml(name)) {
   return `<h1${Array.from(name).length > LONG_TITLE_LENGTH ? ' class="is-long"' : ""}>${content}</h1>`;
 }
 
-// On a phone the title picture stands for the name: .title-drawn is hidden there, but still read out. What the pictures
-// leave out, a version or what follows a colon, is written below.
+// What the title pictures leave out of a name: v2, Ver.1.0 and whatever comes after it; 2.3; what follows a colon.
+const UNDRAWN_ENDS = [/^(.*[^a-z\s]\s*)(v(?:er\.?)?\s*\d.*)$/iu, /^(.*[^a-z\d.\s]\s*)(\d+(?:\.\d+)+\D*)$/iu, /^(.+?[：:])(.+)$/u];
+
+// On a phone the picture stands for the name: .title-drawn is hidden there, but still read out, and the rest is written below.
 function renderDrawnTitle(name) {
-  const [, drawn, rest] = name.match(/^(.*[^a-z\s]\s*)(v(?:er\.?)?\s*\d[\d.]*)$/iu) || name.match(/^(.+?[：:])(.+)$/u) || ["", name, ""];
+  const [, drawn, rest] = UNDRAWN_ENDS.map((end) => name.match(end)).find(Boolean) || ["", name, ""];
   return renderTitle(name, `<span class="title-drawn">${escapeHtml(drawn)}</span>${escapeHtml(rest)}`);
 }
 

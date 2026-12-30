@@ -44,6 +44,8 @@ FAINT = 16
 OUTLINE = (243, 239, 230)
 OUTLINE_WIDTH = 3
 SOLID = 110
+# 描过边还不到这么多像素、又不和别的连着的，是原图里的杂点，去掉。
+SPECK = 200
 
 
 def read(source):
@@ -58,13 +60,42 @@ def read(source):
     return picture.crop(box)
 
 
+def find_specks(mask):
+    """只有 0 和 255 的图里，不到 SPECK 像素的孤立小块。"""
+    width, height = mask.size
+    # 四周留一圈空的，找相邻的像素时不会越界。
+    stride = width + 2
+    padded = Image.new("L", (stride, height + 2))
+    padded.paste(mask, (1, 1))
+    waiting = bytearray(padded.tobytes())
+    specks = bytearray(len(waiting))
+    for start in range(len(waiting)):
+        if not waiting[start]:
+            continue
+        waiting[start] = 0
+        blob = [start]
+        for pixel in blob:
+            for near in (pixel - 1, pixel + 1, pixel - stride, pixel + stride):
+                if waiting[near]:
+                    waiting[near] = 0
+                    blob.append(near)
+        if len(blob) < SPECK:
+            for pixel in blob:
+                specks[pixel] = 255
+    return Image.frombytes("L", padded.size, bytes(specks)).crop((1, 1, width + 1, height + 1))
+
+
 def add_outline(picture):
     edge = OUTLINE_WIDTH * 2
     lettering = Image.new("RGBA", (picture.width + edge * 2, picture.height + edge * 2))
     lettering.paste(picture, (edge, edge))
     solid = lettering.getchannel("A").point(lambda alpha: 255 if alpha > SOLID else 0)
+    outline = solid.filter(ImageFilter.MaxFilter(OUTLINE_WIDTH * 2 + 1))
+    specks = find_specks(outline)
+    outline.paste(0, mask=specks)
+    lettering.paste((0, 0, 0, 0), mask=specks)
     result = Image.new("RGBA", lettering.size, (*OUTLINE, 0))
-    result.putalpha(solid.filter(ImageFilter.MaxFilter(OUTLINE_WIDTH * 2 + 1)).filter(ImageFilter.GaussianBlur(0.8)))
+    result.putalpha(outline.filter(ImageFilter.GaussianBlur(0.8)))
     result.alpha_composite(lettering)
     return result
 

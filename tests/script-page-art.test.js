@@ -54,6 +54,7 @@ test("what the title picture leaves out of the name is apart from the rest, whic
   const getTitle = async (name) => (await getPage({ art: ["title"], name })).html.match(/<h1[^>]*>(.*)<\/h1>/)[1];
   for (const [drawn, rest] of [
     ["恶魔学院", "V2.0"], ["双重人格", "v1.2.2"], ["意外人选 ", "Ver.1.0"], ["一杯苦酒：", "禁酒令"],
+    ["酬神纳吉", "2.3"], ["歌剧魅影", "3.0（鸭镇图标）"], ["氓山走阴", "7.5.1"], ["血色不夜城", "V1.2正式版"], ["9转千层", "2.4.0"], ["群星2 ", "v3"],
     ["暗流涌动", ""], ["Nov 5", ""], ["v2", ""], ["第 2 夜", ""],
   ]) {
     assert.equal(await getTitle(drawn + rest), `<span class="title-drawn">${drawn}</span>${rest}`);
@@ -172,6 +173,21 @@ test("a picture that had failed before the script ran is asked for again, so tha
   };
   watchScriptImages();
   assert.deepEqual(asked, ["/banner-failed.webp", "/cover-failed.webp"]);
+});
+
+test("turned or resized to the other width, the picture is asked for again: a browser does not say that it failed", async (t) => {
+  const { watchScriptImages } = await loading;
+  const previous = { document: global.document, matchMedia: global.matchMedia };
+  t.after(() => { Object.assign(global, previous); });
+  const asked = [];
+  const picture = { complete: true, naturalWidth: 1080, get src() { return "/banner.webp"; }, set src(address) { asked.push(address); } };
+  let turn;
+  global.document = { addEventListener: () => {}, querySelectorAll: () => [picture] };
+  global.matchMedia = (query) => ({ addEventListener: (type, listener) => { turn = () => listener({ type, query }); } });
+  watchScriptImages();
+  assert.deepEqual(asked, []);
+  turn();
+  assert.deepEqual(asked, ["/banner.webp"]);
 });
 
 // The viewer (sheet-viewer.js) in as much of a browser as it needs. The history has the script's page in it.

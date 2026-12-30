@@ -70,14 +70,17 @@ export function renderScriptTitleArt(script) {
     : "";
 }
 
+// 和 catalog-detail.css 分手机、宽屏的是同一个宽度。
+const PHONE = "(max-width: 720px)";
+
 /**
- * 板子页页头的图：宽屏放横幅，没有横幅的放剧名图；手机（和 catalog-detail.css 同一个宽度）放描过边的剧名图，代替名字和横幅。
+ * 板子页页头的图：宽屏放横幅，没有横幅的放剧名图；手机放描过边的剧名图，代替名字和横幅。
  * 写成 <picture>，只下载用得上的那一张。没有剧名图的板子，手机上也是横幅；两种都没有的返回 ""。
  */
 export function renderScriptHeadArt(script) {
   const art = renderScriptBanner(script) || renderScriptTitleArt(script);
   return hasScriptArt(script, "title")
-    ? `<picture><source media="(max-width: 720px)" srcset="${escapeHtml(getScriptArtUrl(script.id, "title-outline"))}" />${art}</picture>`
+    ? `<picture><source media="${PHONE}" srcset="${escapeHtml(getScriptArtUrl(script.id, "title-outline"))}" />${art}</picture>`
     : art;
 }
 
@@ -147,6 +150,13 @@ export function watchScriptImages() {
     if (event.target?.matches?.("img[data-initial]")) replaceImage(event.target);
     else if (event.target?.matches?.("img[data-script-art]")) removeArt(event.target);
   }, true);
+  // Turned or resized across that width, a <picture> takes its other file, and says nothing when that does not come.
+  // Given its address again, it does.
+  globalThis.matchMedia?.(PHONE).addEventListener?.("change", () => {
+    document.querySelectorAll("img[data-script-art]").forEach((image) => {
+      image.src = image.src;
+    });
+  });
   // A detail page comes complete from the server: its picture may have failed before this script ran. A lazy one that
   // was not asked for yet can look the same, so neither is replaced here. Given its address again, the first fails once
   // more, now seen by the listener, and the second goes on waiting.
