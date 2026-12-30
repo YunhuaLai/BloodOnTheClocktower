@@ -27,6 +27,20 @@ test("known winners only, grouped by perspective, final alignment and initial ro
   const host = summarize(games,roles,true);
   assert.deepEqual([host.count,host.known,host.nominations,host.votes,host.guesses],[1,0,2,2,0]);
 });
+test("a script that was renamed is one row, under the name it has now", async () => {
+  const { summarize } = await import(source);
+  const scripts = [{ id:"s1", name:"异数算略", en:"异数略算" }, { id:"s2", name:"瞒天过海v8", en:"Boozling" }, { id:"s3", name:"旧名", en:"旧名" },
+    { id:"s4", name:"改了", en:"旧名" }];
+  const rows = (...games) => [...summarize(games.map(game => ({ ...sample(), ...game })),roles,false,scripts).scripts.values()]
+    .map(({ label, count }) => [label,count]);
+  assert.deepEqual(rows({ scriptId:"s1", scriptName:"异数略算" },{ scriptId:"s1", scriptName:"异数算略" },
+    { scriptName:"异数略算" }),[["异数算略",3]],"by its id, and without one by the name it had");
+  assert.deepEqual(rows({ scriptId:"s1", scriptName:"旧名" }),[["异数算略",1]],"the id goes before the name");
+  assert.deepEqual(rows({ scriptName:"旧名" }),[["旧名",1]],"a name some script has now goes before one another had");
+  assert.deepEqual(rows({ scriptId:"", scriptName:"瞒天过海" },{ scriptId:"s9", scriptName:"撤下的板子" },{ scriptName:"" }),
+    [["瞒天过海",1],["撤下的板子",1],["未选剧本",1]],"what is not known keeps the name in the game");
+  assert.deepEqual(rows({ scriptMode:"custom", scriptId:"", scriptName:"异数略算" }),[["异数略算",1]],"own names are left alone");
+});
 test("ambiguous guesses, missing death phase and unknown teams do not inflate denominators", async () => {
   const { summarize } = await import(source);
   const g = sample();

@@ -1,4 +1,4 @@
-import { sortCatalogRoles, sortScriptRoles } from "./catalog-helpers.js";
+import { getScriptEnglishName, sortCatalogRoles, sortScriptRoles } from "./catalog-helpers.js";
 import { findRoleByName, normalizeMatchText } from "./deduction/role-names.js";
 import { state, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
@@ -420,9 +420,7 @@ export function renderScriptNameDatalist() {
     <datalist id="scriptNameList">
       ${state.scripts
         .map((script) => {
-          const label = [script.en, script.englishName]
-            .filter(Boolean)
-            .join(" / ");
+          const label = getScriptEnglishName(script);
           return `<option value="${escapeHtml(script.name)}"${label ? ` label="${escapeHtml(label)}"` : ""}></option>`;
         })
         .join("")}

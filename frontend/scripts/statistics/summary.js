@@ -1,5 +1,5 @@
 import { getClaimRoleOptions, getGameScript } from "../deduction/claims.js";
-import { indexRolesByName } from "../deduction/role-names.js";
+import { indexRolesByName, normalizeMatchText } from "../deduction/role-names.js";
 
 const list = value => Array.isArray(value) ? value : [];
 const team = value => value === "good" || value === "evil";
@@ -23,6 +23,22 @@ export function rolesOfGame(game, every, catalog, scripts) {
   return { get, has:name => Boolean(get(name)) };
 }
 
+// 这一局的板子现在叫什么：先按编号认，改过名的板子新旧对局才算在一行。没有编号的按完整的名字认，en 里留着旧名字；
+// 不用 getGameScript，它找不到时会取名字相近的板子。自选角色的局，名字是自己起的，不认。
+function indexScripts(scripts) {
+  const byId = new Map(scripts.map(script => [script.id, script]));
+  const byName = new Map();
+  for (const field of ["en","name"]) for (const script of scripts) {
+    const name = normalizeMatchText(script[field]);
+    if (name) byName.set(name,script);
+  }
+  return game => {
+    const stored = text(game.scriptName);
+    if (game.scriptMode === "custom" || game.scriptMode === "free") return stored;
+    return (byId.get(game.scriptId) || byName.get(normalizeMatchText(stored)))?.name || stored;
+  };
+}
+
 // 结束阶段保存的「我的推测」是否猜中恶魔：true / false；身份不完整或推测不唯一时为 null。成就（achievements/catalog.js）也用它。
 export function judgement(game, truth, roles, end) {
   const index = end.phaseNumber * 2 + Number(end.phaseType === "day");
@@ -40,6 +56,7 @@ export function judgement(game, truth, roles, end) {
 
 export function summarize(games, catalog, storyteller = false, scripts = []) {
   const everyRole = indexRolesByName(catalog);
+  const nameScript = indexScripts(scripts);
   const stats = { count:0, excluded:0, wins:0, known:0, nominations:0, votes:0, targets:0,
     deaths:0, survival:0, rounds:0, guesses:0, hits:0, good:0,
     scripts:new Map(), characters:new Map(), teams:new Map(), partners:new Map(), pairs:new Map() };
@@ -60,7 +77,7 @@ export function summarize(games, catalog, storyteller = false, scripts = []) {
       if (won) stats.wins++;
       bump(stats.teams,row.finalAlignment,won);
     }
-    bump(stats.scripts,text(game.scriptName) || "未选剧本",storyteller ? winner === "good" : won);
+    bump(stats.scripts,nameScript(game) || "未选剧本",storyteller ? winner === "good" : won);
     const role = text(row?.initialRole);
     if (role) bump(stats.characters,roles.get(role)?.name || role,won);
     const names = new Set(players.filter(p => p !== self).map(p => text(p.name)).filter(Boolean));
