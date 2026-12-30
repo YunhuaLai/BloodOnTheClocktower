@@ -1,5 +1,6 @@
 // 「我的」主页：是谁、对局存在哪里，下面一行一项，点进各自的一屏；再往下是今天的每日推理和最近编辑的对局。
 import { refreshAchievements } from "../achievements/progress.js";
+import { getGameScriptName } from "../game-script.js";
 import { icon } from "../icons.js";
 import { ensureNotesState, getNotesSpaceId } from "../notes-state.js";
 import { checkGoogleLogin, getCloudState } from "../notes/notes-cloud.js";
@@ -7,6 +8,7 @@ import { profiles } from "../notes/notes-roster.js";
 import { describeUnreadGames, renderUnreadNotice } from "../notes/notes-unread-notice.js";
 import { renderPuzzleCard } from "../puzzle/puzzle-card.js";
 import { bindInbox } from "../rooms/friends.js";
+import { state } from "../state.js";
 import { escapeHtml as html } from "../utils.js";
 import { renderAccountEntry } from "./account.js";
 import { countMarks } from "./codex.js";
@@ -41,9 +43,10 @@ function renderNumbers(games) {
 
 function renderRecentGame(game) {
   const date = new Date(game.updatedAt);
-  const about = [game.scriptName, `${game.playerCount} 人`, game.mode === "storyteller" ? "说书人" : "玩家"].filter(Boolean).join(" · ");
+  const scriptName = getGameScriptName(game, state.scripts);
+  const about = [scriptName, `${game.playerCount} 人`, game.mode === "storyteller" ? "说书人" : "玩家"].filter(Boolean).join(" · ");
   return `<li><a class="me-row me-game" href="/notes?game=${encodeURIComponent(game.id)}" data-link>
-    <span><strong>${html(game.title || game.scriptName || "未命名对局")}</strong><small>${html(about)}</small></span>
+    <span><strong>${html(game.title || scriptName || "未命名对局")}</strong><small>${html(about)}</small></span>
     <span class="me-row-note">${Number.isFinite(date.getTime()) ? date.toLocaleDateString("zh-CN") : ""}</span>${icon("next")}
   </a></li>`;
 }

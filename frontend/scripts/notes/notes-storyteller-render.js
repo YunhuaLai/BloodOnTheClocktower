@@ -1,3 +1,4 @@
+import { getGameScriptName } from "../game-script.js";
 import { state } from "../state.js";
 import { renderMenuRow, renderSegments } from "./notes-chrome.js";
 import { formatPhaseLabel } from "./notes-core.js";
@@ -60,7 +61,7 @@ const renderNightGuide = (game) =>
 const renderFirstNight = (game) =>
   (hasNightGuide(game) ? renderNightGuide(game) : `${renderNightList(game)}${renderDaybreakBar(game, { isQuiet: true })}`);
 
-const getRingCentre = (game, stage) => (stage === "setup" ? [`${game.playerCount} 人`, game.scriptName || "未选剧本"] : undefined);
+const getRingCentre = (game, stage) => (stage === "setup" ? [`${game.playerCount} 人`, getGameScriptName(game, state.scripts) || "未选剧本"] : undefined);
 
 const renderRows = (game, { hasRoom = true } = {}) => `
   <div class="story-rows">

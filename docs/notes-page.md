@@ -53,6 +53,10 @@
 - 只有对局列表显示站点的导航（手机上页头那一行让给它自己的标题和搜索）；对局里面、遮挡笔记、创建对局和收到的对局都不显示，由 `renderNotesPage` 每次画的时候设（`setSiteNav`，见 `docs/pages.md`）。这些画面要有自己的返回
 - 直接用网址打开时，画出来之前按 `page-routes.js` 的 `isNotesScreen` 定，不然导航会先闪一下。新加一种用网址打开的画面，写进 `isNotesScreen` 和 `tests/notes-back.test.js` 的表
 
+## 板子的名字
+
+- 对局里存着板子的编号和当时的名字。板子会改名，所以显示、搜索和统计都用 `game-script.js`：`getGameScriptName(game, state.scripts)` 是现在的名字，`getGameScriptNames` 是搜索时算数的全部名字。不要直接写 `game.scriptName`，也不要回去改存着的，那会让每一局都显得改过
+
 ## 连点两下
 
 - 一下点按换掉了整屏（打开一局、回列表、换页、列表和圆桌、创建、遮挡），或者开关了弹层，同一处的第二下会落在新画出来的按钮上，不小心改了对局。`double-tap.js` 把换屏后 350 毫秒里、同一处的那一下拦掉；点别处、键盘和读屏软件触发的点击照常算；用键盘换的屏（Esc 收起弹层）也不拦下一次点按

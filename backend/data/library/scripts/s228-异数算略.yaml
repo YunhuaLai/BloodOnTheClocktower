@@ -1,6 +1,8 @@
 id: s228
 englishName: item
 name: 异数算略
+formerNames:
+  - 异数略算
 status: published
 en: 异数略算
 author: TPI

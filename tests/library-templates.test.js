@@ -98,7 +98,7 @@ test("validate:data still checks what is in a template", (t) => {
   );
 });
 
-test("validate:data checks formerNames, the names a character had before", (t) => {
+test("validate:data checks formerNames, the names a character or a script had before", (t) => {
   const role = rename(ROLE_TEMPLATE, { r000: "r001", 角色模板: "新角色", "role-template": "new-role" });
   const withNames = (names) => validate(makeLibrary(t, { "roles/r001-新角色.yaml": `${role.trimEnd()}\nformerNames: ${JSON.stringify(names)}\n` }));
   assert.equal(withNames(["旧角色", "更旧的"]).status, 0);
@@ -111,6 +111,12 @@ test("validate:data checks formerNames, the names a character had before", (t) =
   const misspelt = validate(makeLibrary(t, { "roles/r001-新角色.yaml": `${role.trimEnd()}\nformerName: [旧角色]\n` }));
   assert.equal(misspelt.status, 1, misspelt.output);
   assert.match(misspelt.output, /Error: role r001 \(新角色\) has formerName, which nothing reads/);
+
+  const script = rename(SCRIPT_TEMPLATE, { s000: "s001", r000: "r001", 剧本模板: "新剧本", "script-template": "new-script" });
+  const scriptWith = (line) => validate(makeLibrary(t, { "scripts/s001-新剧本.yaml": `${script.trimEnd()}\n${line}\n` }));
+  assert.equal(scriptWith("formerNames: [旧剧本]").status, 0);
+  assert.match(scriptWith("formerNames: 旧剧本").output, /Error: script s001 \(新剧本\) formerNames must be a list of names/);
+  assert.match(scriptWith("formerNames: [新剧本]").output, /Error: script s001 \(新剧本\) formerNames repeats a name, or lists the name the script has now/);
 });
 
 test("validate:data checks the glossary: what a term needs, and no word that two terms share", (t) => {

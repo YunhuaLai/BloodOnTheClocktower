@@ -1,3 +1,5 @@
+import { getGameScriptName } from "../game-script.js";
+import { state } from "../state.js";
 import { escapeHtml as esc } from "../utils.js";
 import { findGameRole } from "../notes-claims.js";
 import { formatShare } from "../notes/notes-worldline-summary-render.js";
@@ -14,7 +16,7 @@ const shareOf = (row,seat,field) => row?.seats?.find(p => p.seat === seat)?.[fie
 /** 最上面的结果：哪一局、谁赢了、怎么赢的。只在玩家报告里，脱敏预览不写结算的内容。 */
 export function renderOutcome(game) {
   const {winner,reason} = game.settlement || {};
-  const line = [game.title,game.scriptName,game.playerCount + " 人"].filter(Boolean).join("，");
+  const line = [game.title,getGameScriptName(game,state.scripts),game.playerCount + " 人"].filter(Boolean).join("，");
   return `<header class="report-outcome"><p>${esc(line)}</p>
     <h3${WINNERS[winner] ? ` data-side="${winner}"` : ""}>${WINNERS[winner] || "胜负未知"}</h3>
     ${reason ? `<p class="report-reason">${esc(reason)}</p>` : ""}
