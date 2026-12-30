@@ -39,6 +39,7 @@ export function getScriptArtUrl(id, kind) {
   return `/assets/scripts/art/${encodeURIComponent(id)}-${kind}.webp`;
 }
 
+// 最宽是这么多，原图小的不放大。
 const BANNER_WIDTHS = { banner: 1080, "banner-small": 560 };
 
 /** 横幅有约 16:9 的，也有 3.4:1 的长条。 */
@@ -57,7 +58,8 @@ export function renderScriptBanner(script, { className = "script-banner", lazy =
   }
   const kind = small ? "banner-small" : "banner";
   const [width, height] = script.bannerSize || [];
-  const size = width && height ? ` width="${BANNER_WIDTHS[kind]}" height="${Math.round((height * BANNER_WIDTHS[kind]) / width)}"` : "";
+  const shown = Math.min(BANNER_WIDTHS[kind], width);
+  const size = width && height ? ` width="${shown}" height="${Math.round((height * shown) / width)}"` : "";
   return `<img class="${escapeHtml(className)}" src="${escapeHtml(getScriptArtUrl(script.id, kind))}"${size} alt="" data-script-art${
     lazy ? ' loading="lazy"' : ""
   } decoding="async" />`;
