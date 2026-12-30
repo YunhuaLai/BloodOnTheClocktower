@@ -11,7 +11,8 @@ const assetDirectories = {
 };
 
 // The pictures of a script made from the big ones (scripts/generate-script-art.py): art/<id>-<kind>.webp. A banner also
-// has a small copy, <id>-banner-small.webp, which is there whenever the banner is and not listed by itself.
+// has a small copy, <id>-banner-small.webp, and a title an outlined one, <id>-title-outline.webp: they are there whenever
+// the picture is and not listed by themselves.
 const SCRIPT_ART_DIRECTORY = path.join(assetDirectories.scripts, "art");
 const SCRIPT_ART_KINDS = ["title", "banner", "cover", "sheet"];
 

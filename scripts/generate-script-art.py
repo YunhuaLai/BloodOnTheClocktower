@@ -21,7 +21,7 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 ORIGINALS = ROOT / "tmp" / "script-art"
@@ -31,13 +31,21 @@ ART = ROOT / "frontend" / "assets" / "scripts" / "art"
 # 原图 -> 做成哪几张：种类、最大的宽和高、画质。种类的名字也写在 backend/data/image-assets.js 里。
 # 角色表的画质以最小的一行字（相克规则）放大后读得清为准。
 KINDS = {
-    "1-剧名": [("title", (500, 200), 72)],
+    "1-剧名": [("title", (500, 200), 72), ("title-outline", (500, 200), 72)],
     "2-封面": [("cover", (800, 1200), 52)],
     "3-内容": [("sheet", (1200, 1700), 48)],
     "4-横幅": [("banner", (1080, 640), 62), ("banner-small", (560, 320), 64)],
 }
 # 比这更淡的是剧名四周的影子，裁边时不算。
 FAINT = 16
+
+# title-outline 四周那一圈：手机上的板子页把剧名图直接放在页面底色上，不描边的话，深色的字在深色模式里看不清。
+# 颜色接近浅色模式的底色，在那里几乎看不出来。比 SOLID 更淡的当作影子，不跟着描。
+OUTLINE = (243, 239, 230)
+OUTLINE_WIDTH = 3
+SOLID = 110
+# 描过边还不到这么多像素、又不和别的连着的，是原图里的杂点，去掉。
+SPECK = 200
 
 
 def read(source):
@@ -52,6 +60,46 @@ def read(source):
     return picture.crop(box)
 
 
+def find_specks(mask):
+    """只有 0 和 255 的图里，不到 SPECK 像素的孤立小块。"""
+    width, height = mask.size
+    # 四周留一圈空的，找相邻的像素时不会越界。
+    stride = width + 2
+    padded = Image.new("L", (stride, height + 2))
+    padded.paste(mask, (1, 1))
+    waiting = bytearray(padded.tobytes())
+    specks = bytearray(len(waiting))
+    for start in range(len(waiting)):
+        if not waiting[start]:
+            continue
+        waiting[start] = 0
+        blob = [start]
+        for pixel in blob:
+            for near in (pixel - 1, pixel + 1, pixel - stride, pixel + stride):
+                if waiting[near]:
+                    waiting[near] = 0
+                    blob.append(near)
+        if len(blob) < SPECK:
+            for pixel in blob:
+                specks[pixel] = 255
+    return Image.frombytes("L", padded.size, bytes(specks)).crop((1, 1, width + 1, height + 1))
+
+
+def add_outline(picture):
+    edge = OUTLINE_WIDTH * 2
+    lettering = Image.new("RGBA", (picture.width + edge * 2, picture.height + edge * 2))
+    lettering.paste(picture, (edge, edge))
+    solid = lettering.getchannel("A").point(lambda alpha: 255 if alpha > SOLID else 0)
+    outline = solid.filter(ImageFilter.MaxFilter(OUTLINE_WIDTH * 2 + 1))
+    specks = find_specks(outline)
+    outline.paste(0, mask=specks)
+    lettering.paste((0, 0, 0, 0), mask=specks)
+    result = Image.new("RGBA", lettering.size, (*OUTLINE, 0))
+    result.putalpha(outline.filter(ImageFilter.GaussianBlur(0.8)))
+    result.alpha_composite(lettering)
+    return result
+
+
 def make(job):
     """读一张原图，写出它的几张。返回出错的原因，没有就是空的。"""
     source, targets = job
@@ -60,6 +108,8 @@ def make(job):
         for target, size, quality in targets:
             fresh = picture.copy()
             fresh.thumbnail(size, Image.LANCZOS)
+            if target.stem.endswith("-title-outline"):
+                fresh = add_outline(fresh)
             fresh.save(target, quality=quality, alpha_quality=70, method=6)
     except (OSError, ValueError) as error:
         return f"读不了：{source.parent.name}/{source.name}（{error}）"

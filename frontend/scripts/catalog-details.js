@@ -8,7 +8,7 @@ import { setPageMeta } from "./page-head.js";
 import { NOT_FOUND_META, createItemMeta, getLoadErrorMeta } from "./page-meta.js";
 import { detailPath, matchRoute } from "./page-routes.js";
 import { getEnglishDisplayName, getNightActions, getNightReminder } from "./role-texts.js";
-import { getScriptArtUrl, hasScriptArt, isStripBanner, renderRoleIcon, renderRoleToken, renderScriptBanner, renderScriptCover, renderScriptImage, renderScriptTitleArt } from "./script-image.js";
+import { getScriptArtUrl, hasScriptArt, isStripBanner, renderRoleIcon, renderRoleToken, renderScriptCover, renderScriptHeadArt, renderScriptImage } from "./script-image.js";
 import { app, roleTypeOrder, state, typeLabels } from "./state.js";
 import { escapeHtml } from "./utils.js";
 
@@ -104,8 +104,17 @@ function renderTextBlock(title, content, heading = "h2") {
   `;
 }
 
-function renderTitle(name) {
-  return `<h1${Array.from(name).length > LONG_TITLE_LENGTH ? ' class="is-long"' : ""}>${escapeHtml(name)}</h1>`;
+function renderTitle(name, content = escapeHtml(name)) {
+  return `<h1${Array.from(name).length > LONG_TITLE_LENGTH ? ' class="is-long"' : ""}>${content}</h1>`;
+}
+
+// What the title pictures leave out of a name: v2, Ver.1.0 and whatever comes after it; 2.3; what follows a colon.
+const UNDRAWN_ENDS = [/^(.*[^a-z\s]\s*)(v(?:er\.?)?\s*\d.*)$/iu, /^(.*[^a-z\d.\s]\s*)(\d+(?:\.\d+)+\D*)$/iu, /^(.+?[：:])(.+)$/u];
+
+// On a phone the picture stands for the name: .title-drawn is hidden there, but still read out, and the rest is written below.
+function renderDrawnTitle(name) {
+  const [, drawn, rest] = UNDRAWN_ENDS.map((end) => name.match(end)).find(Boolean) || ["", name, ""];
+  return renderTitle(name, `<span class="title-drawn">${escapeHtml(drawn)}</span>${escapeHtml(rest)}`);
 }
 
 function getNightOrderRoles(orderIds, catalog) {
@@ -267,9 +276,10 @@ function buildScriptPage(id, catalog, detailsMissing) {
     noindex: !isPublishedScript(script),
     image: hasScriptArt(script, "banner") ? getScriptArtUrl(script.id, "banner") : "",
   });
-  // The name is painted on both, so the title next to them is a small one. It stays: some pictures leave part of the name out.
-  const art = renderScriptBanner(script) || renderScriptTitleArt(script);
-  const headClass = ["detail-head", art && "has-art", art && isStripBanner(script) && "has-strip"].filter(Boolean).join(" ");
+  // The name is painted on all of them, so the title next to them is a small one. It stays: some pictures leave part of the name out.
+  const art = renderScriptHeadArt(script);
+  const hasTitle = hasScriptArt(script, "title");
+  const headClass = ["detail-head", art && "has-art", art && isStripBanner(script) && "has-strip", hasTitle && "has-title"].filter(Boolean).join(" ");
   // Both are on the page twice, of which catalog-detail.css shows one: below the name and beside it on a wide screen;
   // in 介绍 and at the bottom of the screen on a phone.
   const line = `<p class="detail-line"><span>${roles.length} 个角色</span> ${author ? `<span class="script-author">作者：${escapeHtml(author)}</span> ` : ""}${englishName ? `<span lang="en">${escapeHtml(englishName)}</span> ` : ""}${intro ? `<span class="script-lead">${escapeHtml(intro)}</span>` : ""}</p>`;
@@ -279,7 +289,7 @@ function buildScriptPage(id, catalog, detailsMissing) {
       ${scriptTabs.map(({ name }, index) => `<input class="page-tab page-tab--${name}" type="radio" name="script-tab" id="script-tab-${name}" data-page-tab${index ? "" : " checked"} />`).join("")}
       <header class="${headClass}">
         ${renderBackLink("/scripts", "板子目录")}
-        ${renderTitle(script.name)}
+        ${hasTitle ? renderDrawnTitle(script.name) : renderTitle(script.name)}
         ${line}
         ${renderFavoriteButton("script", script)}
         ${createLink}${art}

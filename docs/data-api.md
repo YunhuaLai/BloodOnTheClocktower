@@ -9,7 +9,7 @@
 - 两份是分开请求、分开缓存的，可能来自不同的数据版本：catalog 带 `revision`（自身内容的哈希），details 带它所配的 `catalogRevision`。对不上时 `ensureFullCatalog` 重取两份；断网取不到就先用不一致的这一对（新增条目可能没有 `detail`，页面要能容忍），下次再补
 - 新增 YAML 字段会自动进入 `/api/details`。前端要用 `UNSENT_ABILITY_FIELDS` 里的字段时，先把它从该列表移除（`tests/catalog-payloads.test.js` 会检查）
 
-- 板子的 `art` 写着本站存了哪几张大图：`["title", "banner", "cover", "sheet"]` 里有的那几个，按这个顺序，一张都没有就没有这个字段。地址由 id 和种类拼出来：`/assets/scripts/art/<id>-<种类>.webp`；有 `banner` 就一定有 `<id>-banner-small.webp`。在 `/api/catalog`、`/api/home` 的 `homeScripts` 和单条接口里；旧的 `/api/encyclopedia` 是整份资料，也有；旧的 `/api/bootstrap` 里没有。旧缓存里没有这个字段，页面要当作没有图
+- 板子的 `art` 写着本站存了哪几张大图：`["title", "banner", "cover", "sheet"]` 里有的那几个，按这个顺序，一张都没有就没有这个字段。地址由 id 和种类拼出来：`/assets/scripts/art/<id>-<种类>.webp`；有 `banner` 就一定有 `<id>-banner-small.webp`，有 `title` 就一定有 `<id>-title-outline.webp`。在 `/api/catalog`、`/api/home` 的 `homeScripts` 和单条接口里；旧的 `/api/encyclopedia` 是整份资料，也有；旧的 `/api/bootstrap` 里没有。旧缓存里没有这个字段，页面要当作没有图
 - 角色的 `hasIcon`：本站存了他的图标（`/assets/roles/<id>.webp` 和 `small/` 里的小图标），没有的没有这个字段。只看文件在不在，和 YAML 的 `image` 写了什么无关。在 `/api/catalog` 和单条接口里（`related.roles` 里也有），旧的 `/api/encyclopedia` 里也有，`/api/details` 和旧的 `/api/bootstrap` 里没有。旧缓存里没有，页面当作没有图标
 - 有横幅的板子另有 `bannerSize`：`[宽, 高]`，建资料时从图里读出来，页面靠它在图没来时占好地方、分出长条。和 `art` 在同样的接口里，旧缓存里没有
 - 术语的 `englishName` 在 `/api/catalog` 里（目录和搜索框按它找），单条接口和旧的 `/api/encyclopedia` 里也有；`/api/details` 里不重复，旧的 `/api/bootstrap` 里没有。旧缓存里没有，页面就不写

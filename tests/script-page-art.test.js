@@ -23,8 +23,8 @@ const getHead = (html) => html.match(/<header class="([^"]*)">([\s\S]*?)<\/heade
 test("a banner stands in the header with its own size, and the name stays as the title", async () => {
   const { html, meta } = await getPage({ art: ALL, bannerSize: [1080, 605] });
   const [, headClass, head] = getHead(html);
-  assert.equal(headClass, "detail-head has-art");
-  assert.match(head, /<h1>甲<\/h1>/);
+  assert.equal(headClass, "detail-head has-art has-title");
+  assert.match(head, /<h1><span class="title-drawn">甲<\/span><\/h1>/);
   assert.match(head, /class="detail-line"[\s\S]*data-star="script:s001"[\s\S]*用这个板子开一局/, "all that was there still is");
   const [banner, cover, ...others] = getImages(html);
   assert.deepEqual([banner.src, banner.width, banner.height, banner.alt, banner.loading], ["/assets/scripts/art/s001-banner.webp", "1080", "605", "", undefined]);
@@ -33,16 +33,38 @@ test("a banner stands in the header with its own size, and the name stays as the
   assert.doesNotMatch(html, /style=|onerror/, "the CSP forbids both");
   assert.equal(meta.image, "/assets/scripts/art/s001-banner.webp");
 
-  assert.equal(getHead((await getPage({ art: ALL, bannerSize: [1080, 317] })).html)[1], "detail-head has-art has-strip");
+  assert.equal(getHead((await getPage({ art: ALL, bannerSize: [1080, 317] })).html)[1], "detail-head has-art has-strip has-title");
   // A catalog stored on the device from before the size was sent.
   const older = await getPage({ art: ALL });
-  assert.equal(getHead(older.html)[1], "detail-head has-art");
+  assert.equal(getHead(older.html)[1], "detail-head has-art has-title");
   assert.equal(getImages(older.html)[0].height, undefined);
+});
+
+test("a phone gets the outlined title instead, and only that one; without a title the banner and the name stay", async () => {
+  const { html } = await getPage({ art: ALL, bannerSize: [1080, 605] });
+  assert.match(getHead(html)[2], /<picture><source media="\(max-width: 720px\)" srcset="\/assets\/scripts\/art\/s001-title-outline\.webp" \/><img class="script-banner" [^>]*><\/picture>/);
+
+  const banner = getHead((await getPage({ art: ["banner", "cover"], bannerSize: [1080, 605] })).html);
+  assert.equal(banner[1], "detail-head has-art");
+  assert.match(banner[2], /<h1>甲<\/h1>/);
+  assert.doesNotMatch(banner[2], /<picture>|title-outline/);
+});
+
+test("what the title picture leaves out of the name is apart from the rest, which a phone hides", async () => {
+  const getTitle = async (name) => (await getPage({ art: ["title"], name })).html.match(/<h1[^>]*>(.*)<\/h1>/)[1];
+  for (const [drawn, rest] of [
+    ["恶魔学院", "V2.0"], ["双重人格", "v1.2.2"], ["意外人选 ", "Ver.1.0"], ["一杯苦酒：", "禁酒令"],
+    ["酬神纳吉", "2.3"], ["歌剧魅影", "3.0（鸭镇图标）"], ["氓山走阴", "7.5.1"], ["血色不夜城", "V1.2正式版"], ["9转千层", "2.4.0"], ["群星2 ", "v3"],
+    ["暗流涌动", ""], ["Nov 5", ""], ["v2", ""], ["第 2 夜", ""],
+  ]) {
+    assert.equal(await getTitle(drawn + rest), `<span class="title-drawn">${drawn}</span>${rest}`);
+  }
+  assert.equal(await getTitle("<i>：$&<b>"), '<span class="title-drawn">&lt;i&gt;：</span>$&amp;&lt;b&gt;');
 });
 
 test("only the title as a picture: it takes the banner's place", async () => {
   const { html, meta } = await getPage({ art: ["title"] });
-  assert.equal(getHead(html)[1], "detail-head has-art");
+  assert.equal(getHead(html)[1], "detail-head has-art has-title");
   assert.deepEqual(getImages(html).map(({ class: name, src }) => [name, src]), [
     ["script-title-art", "/assets/scripts/art/s001-title.webp"],
     ["detail-image", "/assets/scripts/s001.jpg"],
@@ -80,7 +102,7 @@ test("in the real library every picture on a script's page is stored here, and t
   let banners = 0;
   for (const script of data.scripts.filter(({ art }) => art)) {
     const { html } = buildDetailPage("scripts", script.id, data);
-    const addresses = [...html.matchAll(/(?:src|href)="(\/assets\/scripts\/art\/[^"]+)"/g)].map((match) => match[1]);
+    const addresses = [...html.matchAll(/(?:src|srcset|href)="(\/assets\/scripts\/art\/[^"]+)"/g)].map((match) => match[1]);
     addresses.forEach((address) => assert.ok(fs.existsSync(path.resolve(__dirname, `../frontend${address}`)), address));
     assert.equal(html.includes("sheet-link"), script.art.includes("sheet"), script.id);
     for (const { src, width, height } of getImages(html).filter((image) => image.src.includes("/art/") && image.width)) {
@@ -118,7 +140,7 @@ test("a banner that does not come is taken away, and the header is one without a
   let onError;
   global.document = { addEventListener: (type, listener) => { onError = listener; }, querySelectorAll: () => [] };
   watchScriptImages();
-  const classes = new Set(["detail-head", "has-art", "has-strip"]);
+  const classes = new Set(["detail-head", "has-art", "has-strip", "has-title"]);
   let removed = 0;
   onError({ target: {
     matches: (selector) => selector === "img[data-script-art]",
@@ -151,6 +173,21 @@ test("a picture that had failed before the script ran is asked for again, so tha
   };
   watchScriptImages();
   assert.deepEqual(asked, ["/banner-failed.webp", "/cover-failed.webp"]);
+});
+
+test("turned or resized to the other width, the picture is asked for again: a browser does not say that it failed", async (t) => {
+  const { watchScriptImages } = await loading;
+  const previous = { document: global.document, matchMedia: global.matchMedia };
+  t.after(() => { Object.assign(global, previous); });
+  const asked = [];
+  const picture = { complete: true, naturalWidth: 1080, get src() { return "/banner.webp"; }, set src(address) { asked.push(address); } };
+  let turn;
+  global.document = { addEventListener: () => {}, querySelectorAll: () => [picture] };
+  global.matchMedia = (query) => ({ addEventListener: (type, listener) => { turn = () => listener({ type, query }); } });
+  watchScriptImages();
+  assert.deepEqual(asked, []);
+  turn();
+  assert.deepEqual(asked, ["/banner.webp"]);
 });
 
 // The viewer (sheet-viewer.js) in as much of a browser as it needs. The history has the script's page in it.

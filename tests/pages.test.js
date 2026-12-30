@@ -156,7 +156,7 @@ test("detail pages come with their text: name, ability, scripts, jinxes, links",
   assert.doesNotMatch(readApp((await get("/roles/r003")).text), /相克规则/);
 
   const script = readApp((await get("/scripts/s001")).text);
-  assert.match(script, /<h1>上架板子<\/h1>/);
+  assert.match(script, /<h1><span class="title-drawn">上架板子<\/span><\/h1>/);
   assert.match(script, /href="\/roles\/r001"/);
   assert.match(script, /两个角色的相克文本。/);
 

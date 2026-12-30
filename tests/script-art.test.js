@@ -10,7 +10,9 @@ const { buildBootstrapData, buildHomeData } = require("../backend/data/catalog-s
 const { loadLibraryData } = require("../backend/data/library");
 const { createOfflineManifestSource } = require("../backend/offline-manifest");
 
-const KILOBYTES = { title: 60, banner: 125, "banner-small": 45, cover: 160, sheet: 300 };
+const KILOBYTES = { title: 60, "title-outline": 45, banner: 125, "banner-small": 45, cover: 160, sheet: 300 };
+// Copies that are there whenever the picture they are made from is, and are not listed by themselves.
+const COPIES = { "banner-small": "banner", "title-outline": "title" };
 const files = fs.readdirSync(SCRIPT_ART_DIRECTORY);
 const data = augmentEncyclopedia(loadLibraryData());
 const scripts = new Map(data.scripts.map((script) => [script.id, script]));
@@ -18,7 +20,7 @@ const parse = (file) => /^(s\d+)-([a-z-]+)\.webp$/.exec(file)?.slice(1) || [];
 
 test("every picture belongs to a script, is a WebP and is not too big", () => {
   assert.ok(files.length);
-  assert.deepEqual(Object.keys(KILOBYTES).filter((kind) => kind !== "banner-small").sort(), [...SCRIPT_ART_KINDS].sort());
+  assert.deepEqual(Object.keys(KILOBYTES).filter((kind) => !COPIES[kind]).sort(), [...SCRIPT_ART_KINDS].sort());
   let total = 0;
   for (const file of files) {
     const [id, kind] = parse(file);
@@ -42,8 +44,8 @@ test("a script says which pictures it has, and one without any says nothing", ()
     assert.equal("art" in script, kinds.length > 0, script.id);
     // Its size keeps the place free (script-page-art.test.js compares it with the picture).
     assert.equal("bannerSize" in script, kinds.includes("banner"), script.id);
-    // Whoever shows the small banner only asks for "banner".
-    assert.equal(kinds.includes("banner"), kinds.includes("banner-small"), script.id);
+    // Whoever shows a copy only asks for the picture.
+    for (const [copy, kind] of Object.entries(COPIES)) assert.equal(kinds.includes(copy), kinds.includes(kind), `${script.id}-${copy}`);
   }
 });
 
