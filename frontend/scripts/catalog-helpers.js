@@ -30,6 +30,14 @@ export function getMeaningfulText(item, ...texts) {
   return texts.map(cleanText).find((text) => text !== cleanText(item.name) && text !== "无" && /[\p{L}\p{N}]/u.test(text)) || "";
 }
 
+/**
+ * A script's English name, or "". Most have none: their `en` is the Chinese name again, or the one they had before,
+ * which is kept so that searches and old games still find them.
+ */
+export function getScriptEnglishName(script) {
+  return /[a-z]/i.test(script?.en || "") ? getMeaningfulText(script, script.en) : "";
+}
+
 // Lookups take the catalog to look in, normally all of it (state). A detail page opened from a link only has
 // the part that came with its item (getDetailCatalog in catalog-data.js).
 export function getScriptById(id, catalog = state) {

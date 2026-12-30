@@ -1,5 +1,5 @@
 import { renderFavoriteButton } from "./catalog-favorites.js";
-import { abilityBlock, cleanText, getJinxesForRole, getJinxesForScript, getJinxRequiredRoleIds, getJinxRoleLabel, getMeaningfulText, getRoleById, getRoleOverview, getRoleTypeLabel, getScriptById, getScriptRoleIds, getScriptsForRole, getShownRoleType, getTermById, lineBreakTagPattern, renderKeywordLinks, renderLinkRows, sortScriptRoles } from "./catalog-helpers.js";
+import { abilityBlock, cleanText, getJinxesForRole, getJinxesForScript, getJinxRequiredRoleIds, getJinxRoleLabel, getMeaningfulText, getRoleById, getRoleOverview, getRoleTypeLabel, getScriptById, getScriptEnglishName, getScriptRoleIds, getScriptsForRole, getShownRoleType, getTermById, lineBreakTagPattern, renderKeywordLinks, renderLinkRows, sortScriptRoles } from "./catalog-helpers.js";
 import { isPublishedScript, isRoleInPublishedScript } from "./catalog-indexes.js";
 import { renderBackLink, renderRoleNameGroup } from "./catalog-layout.js";
 import { isRoleNamed } from "./deduction/role-names.js";
@@ -251,8 +251,7 @@ function buildScriptPage(id, catalog, detailsMissing) {
 
   const roles = getScriptRoles(script, catalog);
   const intro = getMeaningfulText(script, script.detail?.overview, script.text, script.description);
-  // Most scripts have no English name: their `en` is the Chinese one again, or the one they had before, kept for searches.
-  const englishName = /[a-z]/i.test(script.en || "") ? getMeaningfulText(script, script.en) : "";
+  const englishName = getScriptEnglishName(script);
   // Not every script has one, and catalog data from an old cache may not either: then nothing is said about it.
   const author = getMeaningfulText(script, script.author);
   const tags = [script.mood, ...(script.tags || [])].map(cleanText).filter((tag) => tag && !SOURCE_TAGS.has(tag));

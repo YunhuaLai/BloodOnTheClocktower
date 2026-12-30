@@ -130,6 +130,21 @@ test("the script search resolves exact names first and reports fuzzy picks", asy
   assert.equal(state.notes.ui.setupDraft.scriptQuery, "");
 });
 
+test("the list of scripts shows an English name, not the name a script had before; that one still finds it", async (t) => {
+  const { app, notes, state, shell } = await loadFrontend(t);
+  state.scripts.push({ id: "s228", name: "异数算略", en: "异数略算", englishName: "item", roleIds: ["town", "demon"] });
+  state.notes.ui.creatingGame = true;
+  state.notes.ui.screen = "setup";
+  state.notes.ui.setupDraft = notes.createDefaultSetupDraft();
+  shell.renderNotesPage();
+  const options = [...app.innerHTML.matchAll(/<option value="[^"]*"[^>]*><\/option>/g)].map(([option]) => option);
+  assert.ok(options.includes('<option value="暗流涌动" label="Trouble Brewing"></option>'));
+  assert.ok(options.includes('<option value="美愿成真"></option>'));
+  assert.ok(options.includes('<option value="异数算略"></option>'));
+  assert.doesNotMatch(app.innerHTML, /异数略算/);
+  assert.equal(notes.resolveScriptQuery("异数略算").script?.id, "s228");
+});
+
 test("the create page refuses a script that does not resolve and keeps the draft", async (t) => {
   const { app, notes, state, actions } = await loadFrontend(t);
   state.notes.ui.creatingGame = true;
