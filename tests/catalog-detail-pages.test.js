@@ -117,7 +117,7 @@ test("a script page only shows what is written about the script, and nothing mad
   const getScriptPage = (extra) => buildDetailPage("scripts", "s001", withScript(extra));
 
   // Nothing at all, and what importers leave behind.
-  for (const extra of [{}, { text: "上架板子", en: "上架板子" }, { text: "无" }, { text: "。。。" }, { detail: { overview: "这里填写剧本介绍。" } }]) {
+  for (const extra of [{}, { text: "上架板子", en: "上架板子" }, { en: "原来的名字" }, { text: "无" }, { text: "。。。" }, { detail: { overview: "这里填写剧本介绍。" } }]) {
     const { html, meta } = getScriptPage(extra);
     assert.doesNotMatch(html, /class="lead"|核心体验|特殊关注|<aside/, JSON.stringify(extra));
     assert.deepEqual(getIntroHeadings(html), []);

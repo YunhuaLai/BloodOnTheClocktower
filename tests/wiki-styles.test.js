@@ -54,7 +54,7 @@ test("the lists' pictures have one shape, whatever comes, and it cuts no banner'
   const [width, height] = getValue(".script-card-image", "aspect-ratio").split(" / ").map(Number);
   assert.equal(getValue(".script-card-image", "object-fit"), "cover");
   assert.equal(getValue(".script-row > .star-button", "margin-top", WIDE), `calc(100% * ${height} / ${width} + 1px)`, "the star is below the picture");
-  // Looked at with all 48: the titles are whole while three quarters of a strip's width and two thirds of a 16:9 one's height show.
+  // Looked at with all 152: the titles are whole, but for the edge of a letter of s294, while three quarters of a strip's width and two thirds of a 16:9 one's height show.
   const banners = getEncyclopediaData().scripts.filter(({ bannerSize }) => bannerSize);
   assert.ok(banners.length > 40);
   for (const { id, bannerSize } of banners) {

@@ -123,6 +123,7 @@ test("the small banner has the same shape; a script without one has none", async
   const html = renderScriptBanner({ id: "s001", art: ALL, bannerSize: [1080, 317] }, { small: true, lazy: true, className: "row-banner" });
   assert.equal(html, '<img class="row-banner" src="/assets/scripts/art/s001-banner-small.webp" width="560" height="164" alt="" data-script-art loading="lazy" decoding="async" />');
   assert.equal(renderScriptBanner({ id: "s044", art: ["title"] }), "");
+  assert.match(renderScriptBanner({ id: "s442", art: ALL, bannerSize: [927, 272] }), / width="927" height="272" /);
   assert.equal(renderScriptBanner({ id: "s027" }), "");
 });
 

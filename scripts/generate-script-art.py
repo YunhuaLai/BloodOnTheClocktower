@@ -36,6 +36,8 @@ KINDS = {
     "3-内容": [("sheet", (1200, 1700), 48)],
     "4-横幅": [("banner", (1080, 640), 62), ("banner-small", (560, 320), 64)],
 }
+# 页面上写着封面是 800×1080。原图的比例差一点点，缩完会差一两个像素，直接缩成这么大。
+COVER = (800, 1080)
 # 比这更淡的是剧名四周的影子，裁边时不算。
 FAINT = 16
 
@@ -108,6 +110,8 @@ def make(job):
         for target, size, quality in targets:
             fresh = picture.copy()
             fresh.thumbnail(size, Image.LANCZOS)
+            if target.stem.endswith("-cover") and fresh.size != COVER and max(abs(a - b) for a, b in zip(fresh.size, COVER)) <= 3:
+                fresh = picture.resize(COVER, Image.LANCZOS)
             if target.stem.endswith("-title-outline"):
                 fresh = add_outline(fresh)
             fresh.save(target, quality=quality, alpha_quality=70, method=6)
