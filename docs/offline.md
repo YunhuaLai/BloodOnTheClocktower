@@ -53,12 +53,13 @@
 
 ### 剧名、横幅、封面、角色表
 
-- 板子的大图在 `frontend/assets/scripts/art/<id>-<种类>.webp`：`title`（剧名，透明底）、`banner`（横幅）、`cover`（竖版封面）、`sheet`（竖版角色表），横幅另有一张给目录用的 `<id>-banner-small.webp`。由 `scripts/generate-script-art.py` 从原图缩小，尺寸、出处和换图的做法见 `scripts/README.md` 的「板子大图」
+- 板子的大图在 `frontend/assets/scripts/art/<id>-<种类>.webp`：`title`（剧名，透明底）、`banner`（横幅）、`cover`（竖版封面）、`sheet`（竖版角色表），横幅另有一张给目录用的 `<id>-banner-small.webp`，剧名另有一张描过边的 `<id>-title-outline.webp`，给手机上的板子页用。由 `scripts/generate-script-art.py` 从原图缩小，尺寸、出处和换图的做法见 `scripts/README.md` 的「板子大图」
 - 有哪几张写在板子的 `art` 里（`backend/data/image-assets.js` 的 `findScriptArt` 按文件在不在算），没有大图的板子不带这个字段；格式见 `docs/data-api.md`。页面只引用 `art` 里写着的
-- 都由 `script-image.js` 画：`renderScriptBanner`（`small` 是宽 560 的那张）、`renderScriptTitleArt`、`renderScriptCover`；有没有哪一张用 `hasScriptArt` 问，地址用 `getScriptArtUrl`
+- 都由 `script-image.js` 画：`renderScriptBanner`（`small` 是宽 560 的那张）、`renderScriptTitleArt`、`renderScriptCover`，板子页的页头用 `renderScriptHeadArt`；有没有哪一张用 `hasScriptArt` 问，地址用 `getScriptArtUrl`
 - 横幅有两种比例：16:9 和约 3.4:1 的长条（`isStripBanner`），铺满一个固定的框会裁掉长条的两头。宽高从 `bannerSize` 写进属性，图没来就占好地方。**横幅上已经画着剧名**，再叠剧名图会重复
 - 横幅和剧名图带 `data-script-art`，打不开时整张拿掉，外面那层的 `has-art` 也拿掉，名字变回大标题；封面打不开时换成首字的色块
-- 剧名图有深有浅，不少在深色底上看不清，垫 `--art-plate`
+- 剧名图有深有浅，不少在深色底上看不清，垫 `--art-plate`；不垫底、直接放在页面上的，用描过边的 `title-outline`
+- 板子页的页头是 `<picture>`：手机上换成 `title-outline`，宽屏还是横幅，只下载用得上的那一张。`<img>` 只有一个，class 是宽屏那张图的，手机的样式写在 `.has-title` 下面
 - 和别的配图一样，打开过才进 SW 的资源缓存，安装时不下载。角色表一张 200 KB，不要预加载，在板子页点「看原版角色表」才下载（`sheet-viewer.js`）。线上由 Vercel 直接下发，用的是 `/assets/scripts/` 那一条规则
 
 ## 角色图标

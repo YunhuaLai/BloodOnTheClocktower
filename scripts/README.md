@@ -205,7 +205,7 @@ npm run role-icons:generate -- --source="<目录>/角色" --id=r001 --force
 
 | 原图 | 做成 | 最大尺寸 | 平均大小 |
 | --- | --- | --- | --- |
-| `1-剧名` | `<id>-title.webp`（透明底，裁掉透明边） | 500×200 | 36 KB |
+| `1-剧名` | `<id>-title.webp`（透明底，裁掉透明边），和手机上板子页用的 `<id>-title-outline.webp`（描一圈浅色边） | 500×200，描边另加 | 36 / 18 KB |
 | `2-封面` | `<id>-cover.webp` | 宽 800 | 99 KB |
 | `3-内容` | `<id>-sheet.webp`（角色表，放大后小字要读得清） | 宽 1200 | 201 KB |
 | `4-横幅` | `<id>-banner.webp`，和目录用的 `<id>-banner-small.webp` | 宽 1080 / 560 | 68 / 24 KB |

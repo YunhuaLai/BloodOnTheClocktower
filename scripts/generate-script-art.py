@@ -21,7 +21,7 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 ORIGINALS = ROOT / "tmp" / "script-art"
@@ -31,13 +31,19 @@ ART = ROOT / "frontend" / "assets" / "scripts" / "art"
 # 原图 -> 做成哪几张：种类、最大的宽和高、画质。种类的名字也写在 backend/data/image-assets.js 里。
 # 角色表的画质以最小的一行字（相克规则）放大后读得清为准。
 KINDS = {
-    "1-剧名": [("title", (500, 200), 72)],
+    "1-剧名": [("title", (500, 200), 72), ("title-outline", (500, 200), 72)],
     "2-封面": [("cover", (800, 1200), 52)],
     "3-内容": [("sheet", (1200, 1700), 48)],
     "4-横幅": [("banner", (1080, 640), 62), ("banner-small", (560, 320), 64)],
 }
 # 比这更淡的是剧名四周的影子，裁边时不算。
 FAINT = 16
+
+# title-outline 四周那一圈：手机上的板子页把剧名图直接放在页面底色上，不描边的话，深色的字在深色模式里看不清。
+# 颜色接近浅色模式的底色，在那里几乎看不出来。比 SOLID 更淡的当作影子，不跟着描。
+OUTLINE = (243, 239, 230)
+OUTLINE_WIDTH = 3
+SOLID = 110
 
 
 def read(source):
@@ -52,6 +58,17 @@ def read(source):
     return picture.crop(box)
 
 
+def add_outline(picture):
+    edge = OUTLINE_WIDTH * 2
+    lettering = Image.new("RGBA", (picture.width + edge * 2, picture.height + edge * 2))
+    lettering.paste(picture, (edge, edge))
+    solid = lettering.getchannel("A").point(lambda alpha: 255 if alpha > SOLID else 0)
+    result = Image.new("RGBA", lettering.size, (*OUTLINE, 0))
+    result.putalpha(solid.filter(ImageFilter.MaxFilter(OUTLINE_WIDTH * 2 + 1)).filter(ImageFilter.GaussianBlur(0.8)))
+    result.alpha_composite(lettering)
+    return result
+
+
 def make(job):
     """读一张原图，写出它的几张。返回出错的原因，没有就是空的。"""
     source, targets = job
@@ -60,6 +77,8 @@ def make(job):
         for target, size, quality in targets:
             fresh = picture.copy()
             fresh.thumbnail(size, Image.LANCZOS)
+            if target.stem.endswith("-title-outline"):
+                fresh = add_outline(fresh)
             fresh.save(target, quality=quality, alpha_quality=70, method=6)
     except (OSError, ValueError) as error:
         return f"读不了：{source.parent.name}/{source.name}（{error}）"

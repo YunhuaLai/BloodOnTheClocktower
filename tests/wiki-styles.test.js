@@ -93,6 +93,8 @@ test("on paper a script's page has all four parts and every ability, and no bars
   for (const selector of [".topbar", ".page-tabs", ".page-tab", ".script-page > .page-bar", ".back-link", ".detail .star-button", ".detail .script-create", ".script-banner", ".script-title-art", ".sheet-link"]) {
     assert.equal(getValue(selector, "display", print), "none", selector);
   }
+  assert.equal(getValue(".has-title .title-drawn", "position", PHONE), "absolute", "on a phone the picture says the name");
+  assert.deepEqual(["position", "width", "height", "clip-path"].map((property) => getValue(".has-title .title-drawn", property, print)), ["static", "auto", "auto", "none"], "which is not printed");
   assert.equal(getValue(".script-page .role-names > .role-box", "display", print), "block", "also those that are folded");
   const shown = rules.find((rule) => rule.media === print && rule.values.display === "block" && rule.selectors.some((selector) => selector.includes(".script-panel)")));
   assert.ok(shown, "also those whose tab is not chosen");

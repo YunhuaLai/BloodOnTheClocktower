@@ -71,6 +71,17 @@ export function renderScriptTitleArt(script) {
 }
 
 /**
+ * 板子页页头的图：宽屏放横幅，没有横幅的放剧名图；手机（和 catalog-detail.css 同一个宽度）放描过边的剧名图，代替名字和横幅。
+ * 写成 <picture>，只下载用得上的那一张。没有剧名图的板子，手机上也是横幅；两种都没有的返回 ""。
+ */
+export function renderScriptHeadArt(script) {
+  const art = renderScriptBanner(script) || renderScriptTitleArt(script);
+  return hasScriptArt(script, "title")
+    ? `<picture><source media="(max-width: 720px)" srcset="${escapeHtml(getScriptArtUrl(script.id, "title-outline"))}" />${art}</picture>`
+    : art;
+}
+
+/**
  * 目录和首页里一个板子一张的图，框都是 13:5（.script-card-image）：横幅铺满，没有横幅的放剧名图，两种都没有的放配图或首字。
  * 13:5 在横幅的两种比例之间：长条裁掉一点两头，16:9 的裁掉上下，画着的剧名都还完整。打不开时换成首字，格子不会空着。
  */
@@ -126,7 +137,7 @@ function replaceImage(image) {
 
 // A banner or a title that does not come: the page goes back to how it is without one, with the name as its title.
 function removeArt(image) {
-  image.closest(".has-art")?.classList.remove("has-art", "has-strip");
+  image.closest(".has-art")?.classList.remove("has-art", "has-strip", "has-title");
   image.remove();
 }
 
